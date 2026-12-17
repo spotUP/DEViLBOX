@@ -394,8 +394,10 @@ export function themeInMode(theme: Theme, mode: ThemeMode): Theme {
   let layers = theme.layers;
   if (layers) {
     // The look's own chrome variables follow the chrome, then the bevels are re-derived from the new panel.
+    // A `-bg` variable is a surface whatever its lightness: a black sample screen slides with the panels, it is not mirrored to white as text.
+    const screen = seats.chrome.slide ? { ...seats.chrome, text: Infinity } : seats.chrome;
     const cssVars = layers.cssVars && flips.chrome
-      ? Object.fromEntries(Object.entries(layers.cssVars).map(([name, value]) => [name, flipColor(value, seats.chrome)])) as FormatThemeLayers['cssVars']
+      ? Object.fromEntries(Object.entries(layers.cssVars).map(([name, value]) => [name, flipColor(value, name.endsWith('-bg') ? screen : seats.chrome)])) as FormatThemeLayers['cssVars']
       : layers.cssVars;
     // A derived colour is off the hardware palette by definition: no palette snapping in the generated variant.
     layers = tonalLayers({ ...layers, cssVars, palette: undefined, rowGrad: flips.grid ? layers.rowGrad?.map((c) => flipColor(c, seats.grid)) : layers.rowGrad }, colors);

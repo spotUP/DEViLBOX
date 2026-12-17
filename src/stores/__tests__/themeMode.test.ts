@@ -4,7 +4,7 @@ import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type Theme } from '../useThemeStore';
 import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import { linearToLab, parse } from '../instrumentCategoryColors';
-import { colorsInMode, flipColor, flipLightness, isGreyPanel, modeFlips } from '../themeMode';
+import { colorsInMode, flipColor, flipLightness, isGreyPanel, isMidPanel, modeFlips } from '../themeMode';
 
 /**
  * Dark and light variants of every theme (owner 2026-12-17): the generated
@@ -103,24 +103,63 @@ describe('theme dark / light mode', () => {
     for (const key of ['trackerRowEven', 'trackerRowOdd', 'trackerNote', 'cellNote', 'trackerRowCursor'] as const) expect(dark[key]).toBe(pt.colors[key]);
   });
 
-  it('gives every grey-panel look a dark panel and a dark grid in dark mode, and keeps it as designed in light mode', () => {
+  // Owner 2026-12-17, on the 39 coloured mid-tone panels (Impulse Tracker 2, Commodore 64, ...): "Darken them too".
+  it('gives every mid-panel look, grey or coloured, a dark panel and a dark grid in dark mode, and keeps it as designed in light mode', () => {
+    const hue = (color: string) => { const [, a, b] = linearToLab(parse(color).rgb); return Math.atan2(b, a) * 180 / Math.PI; };
+    const chroma = (color: string) => { const [, a, b] = linearToLab(parse(color).rgb); return Math.hypot(a, b); };
     const looks = new Map(themes.map((theme) => [JSON.stringify(theme.colors), theme]));
     let grey = 0;
+    let coloured = 0;
     for (const theme of looks.values()) {
       const dark = themeInMode(theme, 'dark').colors;
-      if (!isGreyPanel(theme.colors.bg)) {
-        // Coloured mid panels and dark themes keep their panel.
+      if (!isMidPanel(theme.colors.bg)) {
+        // Dark themes keep their panel.
         if (lightness(theme.colors.text) > lightness(theme.colors.bg) || L(theme.colors.bg) < 0.88) expect(dark.bg, theme.id).toBe(theme.colors.bg);
         continue;
       }
-      grey++;
       expect(themeInMode(theme, 'light'), theme.id).toBe(theme);
       expect(Math.abs(L(dark.bg) - 0.3), theme.id).toBeLessThan(0.01);
-      expect(L(dark.trackerRowEven), theme.id).toBeLessThan(0.31);
+      for (const row of [dark.trackerRowEven, dark.trackerRowOdd]) expect(L(row), theme.id).toBeLessThan(0.31);
       expect(contrastRatio(dark.text, dark.bg), theme.id).toBeGreaterThanOrEqual(4.5);
       expect(lightness(dark.accent), theme.id).toBeGreaterThan(lightness(dark.bgTertiary));
+      // Owner 2026-12-17: white text on the dark panels is "too contrasty"; text is light grey, the steps stay apart.
+      // Above the light grey only as far as 4.5:1 on the look's lightest face needs.
+      const faces = [dark.bg, dark.bgSecondary, dark.bgTertiary, dark.bgHover, dark.bgActive];
+      for (const text of [dark.text, dark.textSecondary, dark.textMuted]) {
+        if (L(text) > 0.85) expect(Math.min(...faces.map((face) => contrastRatio(text, face))), theme.id).toBeLessThan(4.8);
+      }
+      if (isGreyPanel(theme.colors.bg)) { grey++; continue; }
+      coloured++;
+      // The panel keeps its own hue, as a tint: more than a grey, far less than the designed colour.
+      const turn = Math.abs(hue(dark.bg) - hue(theme.colors.bg));
+      expect(Math.min(turn, 360 - turn), theme.id).toBeLessThan(8);
+      expect(chroma(dark.bg), theme.id).toBeGreaterThan(0.03);
+      expect(chroma(dark.bg), theme.id).toBeLessThanOrEqual(0.055);
     }
     expect(grey).toBe(43); // thoughts/shared/design/editor-palettes/grey-dark-variant-2026-12-17.md
+    expect(coloured).toBe(39); // thoughts/shared/design/editor-palettes/coloured-dark-variant-2026-12-17.md
+
+    // Second count, from the registry list: every platform look a format references, plus the app themes.
+    const formatOf = new Map<string, string>();
+    for (const [key, { platform }] of Object.entries(formatThemeRegistry.formats)) if (platform && !formatOf.has(platform)) formatOf.set(platform, key);
+    const listed = [
+      ...hardcoreThemes,
+      ...Object.keys(formatThemeRegistry.platforms).flatMap((id) => {
+        const key = formatOf.get(id);
+        return key ? [resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: [key] })] : [];
+      }),
+    ].filter((theme) => isMidPanel(theme.colors.bg) && !isGreyPanel(theme.colors.bg));
+    expect(listed.length).toBe(39);
+  });
+
+  // Owner 2026-12-17: "the white texts and other elements needs to be light grey they are too contrasty".
+  it('draws ProTracker 2.3 text light grey in dark mode and keeps its black sample screen black', () => {
+    const pt = themeInMode(resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: ['mod'] }, pt23LookRegistry()), 'dark');
+    expect(L(pt.colors.text)).toBeCloseTo(0.84, 2);
+    expect(L(pt.colors.textMuted)).toBeLessThan(L(pt.colors.text));
+    expect(contrastRatio(pt.colors.textMuted, pt.colors.bgSecondary)).toBeGreaterThanOrEqual(4.5);
+    expect(L(pt.layers?.cssVars?.['--ft-value-text'] ?? '')).toBeCloseTo(0.84, 2);
+    expect(pt.layers?.cssVars?.['--ft-waveform-bg']).toBe('#000000');
   });
 
   // Owner 2026-12-17: light mode turned mid-grey looks with white text, and ProTracker's black grid, light.

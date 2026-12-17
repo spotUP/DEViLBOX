@@ -23,6 +23,10 @@ import type { ThemeColors } from './useThemeStore';
  * TFMX Editor look. The panels slide down together to the TFMX panel lightness,
  * so the steps between panel, field, bevel and border stay; dark text mirrors to
  * light; accents keep their hue at the TFMX accent lightness; a dark grid stays.
+ *
+ * Coloured mid-tone panels (Impulse Tracker 2, Commodore 64, Workbench 1.3 blue) take the same path
+ * (owner 2026-12-17: "Darken them too"): one rule, `isMidPanel`. Their panel hue stays as a tint
+ * (`DARK_TINT_CHROMA`), so the dark variant is the TFMX structure in the look's own colour.
  */
 export type ThemeMode = 'original' | 'dark' | 'light';
 export const THEME_MODES: readonly { value: ThemeMode; label: string }[] = [
@@ -43,7 +47,7 @@ const COLOR = /^(#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(.*\))$/i;
 const lightnessOf = (color: string): number => linearToLab(parse(color.trim()).rgb)[0];
 
 /** `color` at lightness `toL(L)` and chroma `toC(C)`; hue and alpha kept. Anything that is not a colour comes back as is. */
-function recolor(color: string, toL: (L: number) => number, toC = (chroma: number) => chroma): string {
+function recolor(color: string, toL: (L: number) => number, toC = (chroma: number, _L: number) => chroma): string {
   const source = color.trim();
   if (!COLOR.test(source)) return color;
   const { rgb, alpha } = parse(source);
@@ -51,7 +55,7 @@ function recolor(color: string, toL: (L: number) => number, toC = (chroma: numbe
   const hue = Math.atan2(b, a) * 180 / Math.PI;
   const flipped = toL(L);
   let hex: string | null = null;
-  for (let chroma = toC(Math.hypot(a, b)); !hex && chroma > 0; chroma -= 0.004) hex = lchToHex(flipped, chroma, hue);
+  for (let chroma = toC(Math.hypot(a, b), L); !hex && chroma > 0; chroma -= 0.004) hex = lchToHex(flipped, chroma, hue);
   hex ??= lchToHex(flipped, 0, 0) ?? source;
   if (alpha >= 1) return hex;
   if (source.startsWith('#')) return hex + Math.round(alpha * 255).toString(16).padStart(2, '0');
@@ -61,14 +65,17 @@ function recolor(color: string, toL: (L: number) => number, toC = (chroma: numbe
 /**
  * `color` at the mirrored lightness; hue, chroma and alpha kept.
  * `seat` moves the surface side of a region after the mirror (see `seatOf`); a `slide` seat (see `slideSeatOf`)
- * moves the surface side without a mirror and mirrors the text side only when the text is the dark side.
+ * moves the surface side without a mirror and mirrors the text side only when the text is the dark side;
+ * a slid surface keeps its hue as a tint (`DARK_TINT_CHROMA`) and the text side lands on light grey (`softenBright`).
  */
 export function flipColor(color: string, seat?: Seat): string {
-  return recolor(color, (L) => {
-    const at = seat?.slide ? L : flipLightness(L);
-    if (seat && Math.abs(at - seat.surface) < Math.abs(at - seat.text)) return Math.min(1, Math.max(0, at + seat.shift));
-    return seat?.slide && seat.text < seat.surface ? flipLightness(L) : at;
-  });
+  const at = (L: number) => (seat?.slide ? L : flipLightness(L));
+  const onSurface = (L: number) => !!seat && Math.abs(at(L) - seat.surface) < Math.abs(at(L) - seat.text);
+  return recolor(
+    color,
+    (L) => (seat && onSurface(L) ? Math.min(1, Math.max(0, at(L) + seat.shift)) : seat?.slide ? softenBright(seat.text < seat.surface ? flipLightness(L) : L) : at(L)),
+    (chroma, L) => (seat?.slide && onSurface(L) ? Math.min(chroma, DARK_TINT_CHROMA) : chroma),
+  );
 }
 
 /** Mirrored lightness of a region's surface and text, and how far its surfaces move to sit in the new mode. */
@@ -80,6 +87,19 @@ const DARK_GRID = 0.15;
 /** Accent lightness of the grey looks' dark variant: the TFMX Editor accent (#8ab9ff, OKLab L 0.78) and its chroma floor. */
 const DARK_ACCENT = 0.78;
 const DARK_ACCENT_CHROMA = 0.1;
+/**
+ * Most chroma a slid surface keeps: a coloured panel (Workbench blue #0055aa, chroma 0.153) becomes a tint of its
+ * hue on the TFMX panel, not a saturated dark colour. Above every grey look's panel chroma (GREY_CHROMA_MAX).
+ */
+const DARK_TINT_CHROMA = 0.05;
+/**
+ * Text and other bright marks of a dark variant are light grey, not white (owner 2026-12-17: white is "too contrasty"
+ * on the dark panels). Lightness above the knee is compressed so white lands on DARK_TEXT and the text steps
+ * (text, secondary, muted) stay apart; DARK_TEXT on the L 0.30 panel is about 9:1, well above 4.5:1.
+ */
+const DARK_TEXT = 0.84;
+const DARK_TEXT_KNEE = 0.7;
+const softenBright = (L: number): number => (L <= DARK_TEXT_KNEE ? L : DARK_TEXT_KNEE + ((L - DARK_TEXT_KNEE) * (DARK_TEXT - DARK_TEXT_KNEE)) / (1 - DARK_TEXT_KNEE));
 /** Below this chroma a colour has no hue to keep. */
 const HUE_CHROMA_MIN = 0.02;
 const LIGHT_SURFACE_MIN = 0.88;
@@ -130,37 +150,46 @@ export const GREY_CHROMA_MAX = 0.035;
  * MED #9999aa). The light variant of its theme, whatever side its text is on.
  */
 export function isGreyPanel(panel: string): boolean {
-  const [L, a, b] = linearToLab(parse(panel.trim()).rgb);
-  return Math.hypot(a, b) <= GREY_CHROMA_MAX && L > DARK_PANEL_MAX && L < LIGHT_SURFACE_MIN;
+  const [, a, b] = linearToLab(parse(panel.trim()).rgb);
+  return Math.hypot(a, b) <= GREY_CHROMA_MAX && isMidPanel(panel);
 }
 
 /**
- * A region not in `mode` yet. For `dark` a light surface flips, and so does every region of a grey-panel
+ * A mid-tone panel, grey or coloured (Impulse Tracker 2 #a58669, Commodore 64 #6c5eb5): neither a dark nor a
+ * light surface. The rule of the dark variant; `isGreyPanel` only names its neutral part.
+ */
+export function isMidPanel(panel: string): boolean {
+  const L = lightnessOf(panel);
+  return L > DARK_PANEL_MAX && L < LIGHT_SURFACE_MIN;
+}
+
+/**
+ * A region not in `mode` yet. For `dark` a light surface flips, and so does every region of a mid-panel
  * look that is not dark (its panels always; its grid when the grid is light). For `light` only a clearly
  * dark theme flips (its main panel `bg` at or below DARK_PANEL_MAX): grey and coloured panels, and the
- * black grid they frame, are kept as designed. Coloured mid panels are kept in both modes.
+ * black grid they frame, are kept as designed.
  */
 const outOfMode = (text: string, surface: string, mode: 'dark' | 'light', panel: string): boolean =>
   modeOf(text, surface) !== mode &&
-  (mode === 'light' ? lightnessOf(panel) <= DARK_PANEL_MAX : lightnessOf(surface) >= LIGHT_SURFACE_MIN || isGreyPanel(panel));
+  (mode === 'light' ? lightnessOf(panel) <= DARK_PANEL_MAX : lightnessOf(surface) >= LIGHT_SURFACE_MIN || isMidPanel(panel));
 
 /** Which regions of `colors` are not in `mode` yet. */
 export function modeFlips(colors: ThemeColors, mode: ThemeMode): ModeFlips {
   if (mode === 'original') return { chrome: false, grid: false };
   return {
-    // A grey panel under light text (NoiseTracker) is not dark either.
-    chrome: (mode === 'dark' && isGreyPanel(colors.bg)) || outOfMode(colors.text, colors.bg, mode, colors.bg),
-    // Grey rows under light text (SidMon #777777) slide with the grey panels.
-    grid: (mode === 'dark' && isGreyPanel(colors.bg) && isGreyPanel(colors.trackerRowEven)) ||
+    // A mid panel under light text (NoiseTracker grey, Workbench blue) is not dark either.
+    chrome: (mode === 'dark' && isMidPanel(colors.bg)) || outOfMode(colors.text, colors.bg, mode, colors.bg),
+    // Mid rows under light text (SidMon #777777) slide with the panels.
+    grid: (mode === 'dark' && isMidPanel(colors.bg) && isMidPanel(colors.trackerRowEven)) ||
       outOfMode(colors.trackerNote ?? colors.cellNote, colors.trackerRowEven, mode, colors.bg),
   };
 }
 
 export interface Seats { chrome: Seat; grid: Seat }
-/** A grey look only ever flips to dark, by sliding; every other look mirrors. */
+/** A mid-panel look only ever flips to dark, by sliding; every other look mirrors. */
 export const seatsOf = (colors: ThemeColors): Seats => {
   const gridText = colors.trackerNote ?? colors.cellNote;
-  return isGreyPanel(colors.bg)
+  return isMidPanel(colors.bg)
     ? { chrome: slideSeatOf(colors.bg, colors.text, DARK_SURFACE_MAX), grid: slideSeatOf(colors.trackerRowEven, gridText, DARK_GRID) }
     : { chrome: seatOf(colors.bg, colors.text), grid: seatOf(colors.trackerRowEven, gridText) };
 };
