@@ -166,6 +166,10 @@
 [data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *:not(.vibe-panel *)::after {
   border-radius: 0 !important;
 }
+/* A spinner is a circle: square corners turn it into a square (owner 2026-12-17). Same specificity, later wins. */
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body :is(.loading-spinner, .animate-spin, [data-ui="button-spinner"]):not(.vibe-panel *) {
+  border-radius: 50% !important;
+}
 /* <Badge>: the edge in the label's own colour, not a 40% blend of it (inline style, hence !important). */
 [data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) [data-ui="badge"] {
   border-color: currentColor !important;
