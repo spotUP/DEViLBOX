@@ -19,7 +19,7 @@ export const PlaitsSpeechTextInput: React.FC<PlaitsSpeechTextInputProps> = ({ va
 
   return (
     <label className={`flex flex-col gap-1 text-[10px] font-mono text-text-secondary ${className ?? ''}`}>
-      Typed Text (word bank, Morph picks the phrase)
+      Typed Text (spoken in the word bank zone)
       <input
         type="text"
         value={draft}

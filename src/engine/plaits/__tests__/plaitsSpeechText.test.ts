@@ -36,6 +36,14 @@ describe('Plaits typed speech text', () => {
     expect(plaitsSpeechPhrases('hello world')).toHaveLength(1);
     expect(plaitsSpeechPhrases('hello, world? ...')).toEqual(['hello,', ' world?']);
     expect(plaitsSpeechRecords('').length).toBe(0);
+    // a comma is a pause inside one word, never a word break (owner 2026-12-17)
+    const two = plaitsSpeechRecords('hello, world');
+    const starts = [];
+    for (let i = 0; i < two.length; i += PLAITS_SPEECH_RECORD_SIZE) starts.push(two[i] & 1);
+    expect(starts.filter(Boolean)).toHaveLength(1);
+    const silent = [];
+    for (let i = 0; i < two.length; i += PLAITS_SPEECH_RECORD_SIZE) if (two[i + 1] === 0 && two[i + 13] === 150) silent.push(i);
+    expect(silent).toHaveLength(1);
   });
 
   it('keeps the text with the instrument config and out of the numeric parameters', () => {
