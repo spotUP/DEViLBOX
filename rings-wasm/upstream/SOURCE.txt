@@ -1,0 +1,8 @@
+Mutable Instruments Rings, Copyright Emilie Gillet, MIT License (upstream/LICENSE, stmlib/LICENSE).
+
+github.com/pichenettes/eurorack f4cfa7697095a28d292bff758beb51deb49b5a86
+github.com/pichenettes/stmlib  d18def816c51d1da0c108236928b2bbd25c17481 (the eurorack submodule pin)
+
+rings/dsp/**, rings/resources.{cc,h}: copied unmodified.
+stmlib/**: copied from plaits-wasm/upstream/stmlib (same pin).
+Built with -DTEST, as the upstream desktop test build.
