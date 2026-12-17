@@ -759,6 +759,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     className={`justify-self-start text-xs font-mono cursor-text ${artMode
                       ? 'instrument-art-name whitespace-pre shrink-0'
                       : 'whitespace-nowrap min-w-0 truncate'}`}
+                    style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[0] }}
                     onDoubleClick={(e) => handleStartEdit(e, instrument.id, instrument.name)}
                     title={instrumentDisplayName(instrument)}
                   >
@@ -1003,6 +1004,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                       justify-self-start text-sm whitespace-nowrap min-w-0 truncate cursor-text
                       ${isSelected ? 'text-text-primary' : 'text-text-secondary'}
                     `}
+                    style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[0] }}
                     onDoubleClick={(e) => handleStartEdit(e, instrument.id, instrument.name)}
                     title="Double-click to rename"
                   >
