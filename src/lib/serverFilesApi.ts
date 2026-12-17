@@ -31,6 +31,8 @@ export interface ServerFile {
   filename: string;
   createdAt: number;
   updatedAt: number;
+  /** Stored size in bytes (servers before this field leave it out). */
+  size?: number;
 }
 
 export interface ServerFileWithData extends ServerFile {

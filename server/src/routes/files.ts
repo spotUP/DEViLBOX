@@ -180,10 +180,10 @@ router.get('/', authenticateToken, (req: AuthRequest, res: Response) => {
     const type = req.query.type as string || 'songs';
 
     const rows = db.prepare(`
-      SELECT id, filename, created_at, updated_at FROM files
+      SELECT id, filename, created_at, updated_at, length(CAST(data AS BLOB)) AS size FROM files
       WHERE user_id = ? AND type = ?
       ORDER BY updated_at DESC
-    `).all(userId, type) as { id: string; filename: string; created_at: number; updated_at: number }[];
+    `).all(userId, type) as { id: string; filename: string; created_at: number; updated_at: number; size: number }[];
 
     // Deduplicate by filename — keep only the most recently updated entry per filename
     const seen = new Map<string, typeof rows[0]>();
@@ -198,6 +198,7 @@ router.get('/', authenticateToken, (req: AuthRequest, res: Response) => {
       filename: row.filename,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
+      size: row.size,
     }));
 
     res.json({ files });

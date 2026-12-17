@@ -19,13 +19,14 @@ import {
 } from '@/lib/serato';
 import { useDJStore } from '@/stores/useDJStore';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { SortHeaderCell } from '@components/common/SortHeaderCell';
+import { sortEntries, formatFileSize, type SortState } from '@/lib/file/sortEntries';
 
 // ============================================================================
 // TYPES
 // ============================================================================
 
-type SortKey = 'title' | 'artist' | 'bpm' | 'key' | 'duration' | 'genre';
-type SortDir = 'asc' | 'desc';
+type SortKey = 'title' | 'artist' | 'bpm' | 'key' | 'duration' | 'size';
 
 interface DJSeratoBrowserProps {
   onClose?: () => void;
@@ -60,8 +61,7 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
   const [error, setError] = useState<string | null>(null);
   const [selectedCrate, setSelectedCrate] = useState<string | null>(null); // null = "All Tracks"
   const [query, setQuery] = useState('');
-  const [sortKey, setSortKey] = useState<SortKey>('title');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: 'title', dir: 'asc' });
   const searchRef = useRef<HTMLInputElement>(null);
 
   // ── Auto-detect on mount ───────────────────────────────────────────────
@@ -136,31 +136,16 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
       );
     }
 
-    // Sort
-    const dir = sortDir === 'asc' ? 1 : -1;
-    tracks.sort((a, b) => {
-      switch (sortKey) {
-        case 'bpm': return (a.bpm - b.bpm) * dir;
-        case 'duration': return (a.duration - b.duration) * dir;
-        case 'artist': return a.artist.localeCompare(b.artist) * dir;
-        case 'key': return a.key.localeCompare(b.key) * dir;
-        case 'genre': return a.genre.localeCompare(b.genre) * dir;
-        default: return a.title.localeCompare(b.title) * dir;
-      }
-    });
+    return sortEntries(tracks, sort, {
+      title: (t) => t.title || t.filePath.split(/[/\\]/).pop(),
+      artist: (t) => t.artist,
+      bpm: (t) => (t.bpm > 0 ? t.bpm : undefined),
+      key: (t) => t.key,
+      duration: (t) => (t.duration > 0 ? t.duration : undefined),
+      size: (t) => (t.fileSize > 0 ? t.fileSize : undefined),
+    }, { tieBreak: 'title' });
+  }, [library, selectedCrate, query, sort]);
 
-    return tracks;
-  }, [library, selectedCrate, query, sortKey, sortDir]);
-
-  // ── Sort toggle ────────────────────────────────────────────────────────
-  const toggleSort = useCallback((key: SortKey) => {
-    if (sortKey === key) {
-      setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortKey(key);
-      setSortDir('asc');
-    }
-  }, [sortKey]);
 
   // ── Not loaded yet — show setup ────────────────────────────────────────
   if (!library && !loading) {
@@ -297,26 +282,12 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
 
       {/* Column headers */}
       <div className="flex items-center gap-2 px-2 py-1 text-[10px] font-mono text-text-muted border-b border-dark-borderLight">
-        {([
-          ['title', 'Title', 'flex-1 min-w-0'],
-          ['artist', 'Artist', 'w-[120px]'],
-          ['bpm', 'BPM', 'w-[50px] text-right'],
-          ['key', 'Key', 'w-[40px]'],
-          ['duration', 'Len', 'w-[40px] text-right'],
-        ] as const).map(([key, label, cls]) => (
-          <button
-            key={key}
-            onClick={() => toggleSort(key)}
-            className={`${cls} hover:text-text-primary transition-colors text-left truncate ${
-              sortKey === key ? 'text-accent-primary' : ''
-            }`}
-          >
-            {label}
-            {sortKey === key && (
-              <span className="ml-0.5">{sortDir === 'asc' ? '\u25B2' : '\u25BC'}</span>
-            )}
-          </button>
-        ))}
+        <SortHeaderCell column="title" label="Title" sort={sort} onSort={setSort} className="flex-1" />
+        <SortHeaderCell column="artist" label="Artist" sort={sort} onSort={setSort} className="w-[120px]" />
+        <SortHeaderCell column="bpm" label="BPM" sort={sort} onSort={setSort} className="w-[50px]" align="right" />
+        <SortHeaderCell column="key" label="Key" sort={sort} onSort={setSort} className="w-[40px]" />
+        <SortHeaderCell column="duration" label="Length" sort={sort} onSort={setSort} className="w-[48px]" align="right" />
+        <SortHeaderCell column="size" label="Size" sort={sort} onSort={setSort} className="w-[56px]" align="right" />
         <div className="w-[60px]" /> {/* space for deck buttons */}
       </div>
 
@@ -349,8 +320,11 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
                 <div className="w-[40px] text-[10px] font-mono text-text-muted">
                   {track.key || '--'}
                 </div>
-                <div className="w-[40px] text-right text-[10px] font-mono text-text-muted">
+                <div className="w-[48px] text-right text-[10px] font-mono text-text-muted">
                   {formatDuration(track.duration)}
+                </div>
+                <div className="w-[56px] text-right text-[10px] font-mono text-text-muted">
+                  {formatFileSize(track.fileSize > 0 ? track.fileSize : undefined)}
                 </div>
 
                 {/* Load to deck buttons */}

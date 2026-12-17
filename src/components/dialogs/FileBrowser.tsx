@@ -16,6 +16,8 @@ import { useModalClose } from '@hooks/useDialogKeyboard';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useDialogTypingTrap } from '@hooks/useDialogTypingTrap';
 import { Button } from '@components/ui/Button';
+import { SortHeaderCell } from '@components/common/SortHeaderCell';
+import { formatFileSize } from '@/lib/file/sortEntries';
 
 interface FileBrowserProps {
   isOpen: boolean;
@@ -363,6 +365,14 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                       </div>
                     </div>
                   )}
+                  {/* Sortable column headers, aligned with the row cells below */}
+                  <div className="flex items-center gap-3 px-3">
+                    <div className="w-[18px] flex-shrink-0" />
+                    <SortHeaderCell column="name" label="Name" sort={nav.sort} onSort={nav.setSort} className="flex-1" />
+                    <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className="w-16" align="right" />
+                    <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className="w-20" align="right" />
+                    <div className="w-16 flex-shrink-0" />
+                  </div>
                   {nav.files.map((file) => (
                     <div
                       key={file.id}
@@ -404,13 +414,14 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                             ? <FileAudio size={18} />
                             : <File size={18} />}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-text-primary truncate">{file.name}</div>
-                        <div className="text-xs text-text-muted">
-                          {file.size ? `${(file.size / 1024).toFixed(1)} KB` : ''}
-                          {file.modifiedAt && ` • ${file.modifiedAt.toLocaleDateString()}`}
-                        </div>
+                      <div className="flex-1 min-w-0 font-medium text-text-primary truncate">{file.name}</div>
+                      <div className="w-16 flex-shrink-0 text-right text-xs font-mono text-text-muted">
+                        {file.isDirectory ? '' : formatFileSize(file.size)}
                       </div>
+                      <div className="w-20 flex-shrink-0 text-right text-xs font-mono text-text-muted">
+                        {file.modifiedAt?.toLocaleDateString() ?? ''}
+                      </div>
+                      <div className="w-16 flex-shrink-0 flex items-center justify-end gap-1">
                       {/* Version history button for cloud files */}
                       {file.source === 'cloud' && file.cloudId && (
                         <Button variant="ghost" size="sm"
@@ -436,6 +447,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                       >
                         <Trash2 size={14} />
                       </Button>}
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -18,7 +18,8 @@ import {
 } from '@/lib/fileSystemAccess';
 import type { FileEntry } from '@/lib/fileSystemAccess';
 import { hasElectronFS } from '@utils/electron';
-import { readFileBrowserMemory, updateFileBrowserMemory, rememberScroll, scrollKey } from './fileBrowserMemory';
+import { readFileBrowserMemory, updateFileBrowserMemory, rememberScroll, scrollKey, type FileSortKey } from './fileBrowserMemory';
+import { sortEntries, type SortState } from '@/lib/file/sortEntries';
 import {
   isServerFSAvailable,
   isManifestAvailable,
@@ -194,11 +195,20 @@ export function useFileNavigation({
     }
     _setSearchQuery(q);
   }, [pickMode]);
+  const [sort, _setSort] = useState<SortState<FileSortKey>>(() => readFileBrowserMemory().sort);
+  const setSort = useCallback((next: SortState<FileSortKey>) => {
+    updateFileBrowserMemory({ sort: next });
+    _setSort(next);
+  }, []);
   const files = useMemo(() => {
-    if (!searchQuery.trim()) return rawFiles;
-    const q = searchQuery.toLowerCase();
-    return rawFiles.filter(f => f.name.toLowerCase().includes(q));
-  }, [rawFiles, searchQuery]);
+    const q = searchQuery.trim().toLowerCase();
+    const shown = q ? rawFiles.filter(f => f.name.toLowerCase().includes(q)) : rawFiles;
+    return sortEntries(shown, sort, {
+      name: (f) => f.name,
+      size: (f) => (f.isDirectory ? undefined : f.size),
+      modified: (f) => f.modifiedAt?.getTime(),
+    }, { isFolder: (f) => f.isDirectory, tieBreak: 'name' });
+  }, [rawFiles, searchQuery, sort]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<FileItem | null>(null);
@@ -340,11 +350,11 @@ export function useFileNavigation({
           name: f.filename,
           isDirectory: false,
           path: f.filename,
+          size: f.size,
           modifiedAt: new Date(f.updatedAt),
           source: 'cloud' as const,
           cloudId: f.id,
         }));
-        items.sort((a, b) => a.name.localeCompare(b.name));
         setFiles(items);
         setIsLoading(false);
         return;
@@ -370,11 +380,6 @@ export function useFileNavigation({
             source: 'filesystem' as const,
           }));
 
-          items.sort((a, b) => {
-            if (a.isDirectory && !b.isDirectory) return -1;
-            if (!a.isDirectory && b.isDirectory) return 1;
-            return a.name.localeCompare(b.name);
-          });
         }
       } else {
         // Start with the build-time manifest (bundled static files — works everywhere including iOS)
@@ -395,9 +400,14 @@ export function useFileNavigation({
           try {
             const targetPath = currentPath || 'songs';
             const entries = await listServerDirectory(targetPath);
-            const existingIds = new Set(items.map(i => i.id));
+            const existing = new Map(items.map(i => [i.id, i]));
             for (const e of entries) {
-              if (!existingIds.has(e.path)) {
+              const known = existing.get(e.path);
+              if (known) {
+                // The static manifest lists names only: take size and date from the server.
+                known.size = e.size;
+                known.modifiedAt = e.modifiedAt ? new Date(e.modifiedAt) : undefined;
+              } else {
                 items.push({
                   id: e.path,
                   name: e.name,
@@ -427,12 +437,6 @@ export function useFileNavigation({
         if (extensions) {
           items = items.filter(i => i.isDirectory || extensions.includes(i.name.slice(i.name.lastIndexOf('.')).toLowerCase()));
         }
-
-        items.sort((a, b) => {
-          if (a.isDirectory && !b.isDirectory) return -1;
-          if (!a.isDirectory && b.isDirectory) return 1;
-          return a.name.localeCompare(b.name);
-        });
 
         if (items.length === 0 && !pickMode) {
           const dirHandle = getCurrentDirectory();
@@ -822,6 +826,8 @@ export function useFileNavigation({
   return {
     // State
     files,
+    sort,
+    setSort,
     searchQuery,
     setSearchQuery,
     isLoading,

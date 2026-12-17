@@ -6,7 +6,7 @@
 
 import { readFileBrowserMemory, updateFileBrowserMemory } from './fileBrowserMemory';
 import { acquireModlandCompanions } from '@/lib/song/acquireSource';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Folder, FileAudio, ArrowLeft, Globe, Search, Loader2, Download, AlertCircle, Play, Square } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
@@ -47,6 +47,9 @@ interface ModlandPanelProps {
 
 import { DownloadProgressBorder, useDownloadProgress } from './downloadProgress';
 import { Button } from '../ui/Button';
+import { SortHeaderCell } from '@components/common/SortHeaderCell';
+import { sortEntries, formatFileSize, type SortState } from '@/lib/file/sortEntries';
+import type { OnlineSortKey } from './fileBrowserMemory';
 const MODLAND_LIMIT = 50;
 
 export const ModlandPanel: React.FC<ModlandPanelProps> = ({ isOpen, onLoadTrackerModule, onClose }) => {
@@ -671,6 +674,8 @@ interface OnlineResult {
   vote_count?: number;
   /** The Mod Archive only: the real file name (filename above carries the title). */
   archiveFilename?: string;
+  /** Bytes, when the source reports it (HVSC, The Mod Archive; Modland does not). */
+  size?: number;
 }
 
 function modlandToResult(f: ModlandFile): OnlineResult {
@@ -678,11 +683,11 @@ function modlandToResult(f: ModlandFile): OnlineResult {
 }
 
 function hvscToResult(e: HVSCEntry): OnlineResult {
-  return { source: 'hvsc', key: e.path, filename: e.name, format: 'SID', author: e.author || '', avg_rating: e.avg_rating, vote_count: e.vote_count };
+  return { source: 'hvsc', key: e.path, filename: e.name, format: 'SID', author: e.author || '', avg_rating: e.avg_rating, vote_count: e.vote_count, size: e.size };
 }
 
 function modarchiveToResult(f: ModArchiveFile): OnlineResult {
-  return { source: 'modarchive', key: String(f.id), filename: modArchiveDisplayName(f), format: f.format || f.extension.toUpperCase(), author: f.author, archiveFilename: f.filename };
+  return { source: 'modarchive', key: String(f.id), filename: modArchiveDisplayName(f), format: f.format || f.extension.toUpperCase(), author: f.author, archiveFilename: f.filename, size: f.bytes || undefined };
 }
 
 interface OnlinePanelProps {
@@ -712,6 +717,17 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
   const [hasMore, setHasMore] = useState(remembered?.hasMore ?? false);
   const [downloading, setDownloading] = useState<Set<string>>(new Set());
   const downloadProgress = useDownloadProgress();
+  const [sort, _setSort] = useState<SortState<OnlineSortKey>>(() => readFileBrowserMemory().onlineSort);
+  const setSort = useCallback((next: SortState<OnlineSortKey>) => {
+    updateFileBrowserMemory({ onlineSort: next });
+    _setSort(next);
+  }, []);
+  const sortedResults = useMemo(() => sortEntries(results, sort, {
+    name: (r) => r.filename,
+    format: (r) => r.format,
+    author: (r) => r.author,
+    size: (r) => r.size,
+  }, { tieBreak: 'name' }), [results, sort]);
   const ratings = useRatingsStore((s) => s.ratings);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const isLoggedIn = useAuthStore(s => !!s.token);
@@ -770,8 +786,6 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
         combined.push(...data.results.map(modarchiveToResult));
         moreResults = page < data.totalPages;
       }
-
-      if (src === 'all') combined.sort((a, b) => a.filename.localeCompare(b.filename));
 
       if (append) {
         setResults(prev => [...prev, ...combined]);
@@ -1040,7 +1054,16 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
             </div>
           ) : (
             <>
-              {results.map((item) => (
+              <div className="flex items-center gap-3 px-3">
+                <div className="w-4 flex-shrink-0" />
+                <div className="flex-1 min-w-0 flex items-center gap-3">
+                  <SortHeaderCell column="name" label="Name" sort={sort} onSort={setSort} />
+                  <SortHeaderCell column="format" label="Format" sort={sort} onSort={setSort} />
+                  <SortHeaderCell column="author" label="Author" sort={sort} onSort={setSort} />
+                </div>
+                <SortHeaderCell column="size" label="Size" sort={sort} onSort={setSort} className="w-16 flex-shrink-0" align="right" />
+              </div>
+              {sortedResults.map((item) => (
                 <div
                   key={`${item.source}:${item.key}`}
                   className="relative overflow-hidden flex items-center gap-3 px-3 py-2 bg-dark-bgTertiary rounded border border-transparent
@@ -1099,6 +1122,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                       </Button>
                     </>
                   )}
+                  <div className="w-16 flex-shrink-0 text-right text-xs font-mono text-text-muted">{formatFileSize(item.size)}</div>
                   {downloading.has(item.key) && <DownloadProgressBorder progress={downloadProgress.progress[item.key]} />}
                 </div>
               ))}

@@ -13,6 +13,8 @@ import { estimateSongDuration } from '@/engine/dj/DJBeatDetector';
 import { isUADECached } from '@/engine/dj/DJUADEPrerender';
 import { loadFileToDeck, parseDeckFile } from '@/engine/dj/DJTrackLoader';
 import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
+import { SortHeaderCell } from '@components/common/SortHeaderCell';
+import { sortEntries, formatFileSize, type SortState } from '@/lib/file/sortEntries';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
 interface LoadedFile {
@@ -24,7 +26,10 @@ interface LoadedFile {
   rawBuffer?: ArrayBuffer; // Raw file buffer for pipeline rendering
   isUADE?: boolean;
   isCached?: boolean; // Whether module is pre-rendered in cache
+  size: number; // bytes
 }
+
+type DJFileSortKey = 'name' | 'format' | 'bpm' | 'size';
 
 interface DJFileBrowserProps {
   onClose?: () => void;
@@ -34,7 +39,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
   const [files, setFiles] = useState<LoadedFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<'name' | 'bpm' | 'format'>('name');
+  const [sort, setSort] = useState<SortState<DJFileSortKey>>({ key: 'name', dir: 'asc' });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -53,7 +58,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
         const parsed = await parseDeckFile(file.name, buffer);
         if (!parsed.song) {
           // Regular audio file (MP3, WAV, etc.)
-          newFiles.push({ name: file.name, bpm: 0, duration: 0, format: fileExt.toUpperCase(), rawBuffer: buffer });
+          newFiles.push({ name: file.name, bpm: 0, duration: 0, format: fileExt.toUpperCase(), rawBuffer: buffer, size: file.size });
         } else {
           // Tracker module; flag whether it is already pre-rendered in cache
           newFiles.push({
@@ -65,6 +70,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
             rawBuffer: buffer,
             isUADE: parsed.isUADE,
             isCached: await isUADECached(buffer),
+            size: file.size,
           });
         }
       } catch (err) {
@@ -112,17 +118,17 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
     }
   }, []);
 
-  const removeFile = useCallback((index: number) => {
-    setFiles(prev => prev.filter((_, i) => i !== index));
+  // By identity: the list on screen is sorted, so its index is not an index into `files`.
+  const removeFile = useCallback((file: LoadedFile) => {
+    setFiles(prev => prev.filter((f) => f !== file));
   }, []);
 
-  const sortedFiles = [...files].sort((a, b) => {
-    switch (sortBy) {
-      case 'bpm': return a.bpm - b.bpm;
-      case 'format': return a.format.localeCompare(b.format);
-      default: return a.name.localeCompare(b.name);
-    }
-  });
+  const sortedFiles = sortEntries(files, sort, {
+    name: (f) => f.name,
+    format: (f) => f.format,
+    bpm: (f) => (f.bpm > 0 ? f.bpm : undefined),
+    size: (f) => f.size,
+  }, { tieBreak: 'name' });
 
   const formatDuration = (seconds: number): string => {
     const m = Math.floor(seconds / 60);
@@ -171,21 +177,14 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
         </div>
       )}
 
-      {/* Sort buttons */}
-      <div className="flex gap-1 text-[10px] font-mono">
-        {(['name', 'bpm', 'format'] as const).map(key => (
-          <button data-ui="button"
-            key={key}
-            onClick={() => setSortBy(key)}
-            className={`px-2 py-0.5 rounded transition-colors ${
-              sortBy === key
-                ? 'bg-dark-bgActive text-text-primary'
-                : 'text-text-muted hover:text-text-secondary'
-            }`}
-          >
-            {key.toUpperCase()}
-          </button>
-        ))}
+      {/* Sortable column headers */}
+      <div className="flex items-center gap-2 px-2">
+        <div className="flex-1 min-w-0 flex items-center gap-3">
+          <SortHeaderCell column="name" label="Name" sort={sort} onSort={setSort} />
+          <SortHeaderCell column="format" label="Format" sort={sort} onSort={setSort} />
+          <SortHeaderCell column="bpm" label="BPM" sort={sort} onSort={setSort} />
+        </div>
+        <SortHeaderCell column="size" label="Size" sort={sort} onSort={setSort} className="w-14 flex-shrink-0" align="right" />
       </div>
 
       {/* File list */}
@@ -273,12 +272,13 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
                   </button>
                 )}
                 <button
-                  onClick={() => removeFile(i)}
+                  onClick={() => removeFile(file)}
                   className="p-0.5 text-text-muted hover:text-accent-error transition-colors
                              opacity-0 group-hover:opacity-100"
                 >
                   <X size={10} />
                 </button>
+                <div className="w-14 flex-shrink-0 text-right text-[10px] font-mono text-text-muted">{formatFileSize(file.size)}</div>
               </div>
             ))}
           </div>

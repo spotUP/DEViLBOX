@@ -6,6 +6,8 @@
  * still serves the current page when storage is blocked).
  */
 
+import type { SortState } from '@/lib/file/sortEntries';
+
 const KEY = 'dvbx_file_browser_memory_v1';
 const MAX_REMEMBERED_RESULTS = 500;
 const MAX_REMEMBERED_SCROLLS = 200;
@@ -27,6 +29,22 @@ export interface FileBrowserMemory {
   electronDirectory: string | null;
   scroll: Record<string, number>;
   online: OnlineMemory | null;
+  /** Column sort of the folder / cloud list. */
+  sort: SortState<FileSortKey>;
+  /** Column sort of the Online search results. */
+  onlineSort: SortState<OnlineSortKey>;
+}
+
+export type FileSortKey = 'name' | 'size' | 'modified';
+export type OnlineSortKey = 'name' | 'format' | 'author' | 'size';
+const FILE_SORT_KEYS: readonly string[] = ['name', 'size', 'modified'];
+const ONLINE_SORT_KEYS: readonly string[] = ['name', 'format', 'author', 'size'];
+
+function readSort<K extends string>(v: unknown, keys: readonly string[], fallbackKey: K): SortState<K> {
+  if (isRecord(v) && typeof v.key === 'string' && keys.includes(v.key) && (v.dir === 'asc' || v.dir === 'desc')) {
+    return { key: v.key as K, dir: v.dir };
+  }
+  return { key: fallbackKey, dir: 'asc' };
 }
 
 const EMPTY: FileBrowserMemory = {
@@ -35,6 +53,8 @@ const EMPTY: FileBrowserMemory = {
   electronDirectory: null,
   scroll: {},
   online: null,
+  sort: { key: 'name', dir: 'asc' },
+  onlineSort: { key: 'name', dir: 'asc' },
 };
 
 let fallback: FileBrowserMemory = { ...EMPTY, scroll: {} };
@@ -55,6 +75,8 @@ export function readFileBrowserMemory(): FileBrowserMemory {
       electronDirectory: typeof p.electronDirectory === 'string' ? p.electronDirectory : null,
       scroll: isRecord(p.scroll) ? (p.scroll as Record<string, number>) : {},
       online: isRecord(p.online) && Array.isArray(p.online.results) ? (p.online as unknown as OnlineMemory) : null,
+      sort: readSort<FileSortKey>(p.sort, FILE_SORT_KEYS, 'name'),
+      onlineSort: readSort<OnlineSortKey>(p.onlineSort, ONLINE_SORT_KEYS, 'name'),
     };
   } catch {
     return fallback;
