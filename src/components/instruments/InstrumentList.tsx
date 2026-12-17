@@ -663,11 +663,11 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
         </div>
       )}
 
-      {/* Scrollable list */}
+      {/* Scrollable list: the pattern editor's background in every theme (owner 2026-12-17) */}
       <div
         ref={listRef}
         data-instrument-list=""
-        className={`flex-1 overflow-y-auto ${isFT2 ? 'scrollbar-ft2 min-h-0' : 'scrollbar-modern'}${artMode ? ' overflow-x-auto instrument-list--art' : ''}`}
+        className={`flex-1 overflow-y-auto bg-tracker-row-even ${isFT2 ? 'scrollbar-ft2 min-h-0' : 'scrollbar-modern'}${artMode ? ' overflow-x-auto instrument-list--art' : ''}`}
         style={!isFT2 ? { maxHeight } : undefined}
       >
         <div className={`grid${artMode ? ' w-max min-w-full' : ''}`} style={{ gridTemplateColumns: gridTemplate }}>

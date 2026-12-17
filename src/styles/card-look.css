@@ -310,13 +310,17 @@
   border-radius: 0;
 }
 
-/* Order list and instrument list in the editor's list colours; the selected row keeps the cursor colours. */
-[data-format-treatments~="sideList"] :is([data-order-list], [data-instrument-list]) {
+/* Order list in the editor's list colours; the selected row keeps the cursor colours.
+ * The instrument list keeps the pattern editor's background (owner 2026-12-17), so its rows take the pattern note colour. */
+[data-format-treatments~="sideList"] [data-order-list] {
   background: var(--ft-side-bg, var(--color-bg-secondary));
   color: var(--ft-side-text, inherit);
 }
-[data-format-treatments~="sideList"] :is([data-order-list] [draggable]:not([data-current]), .instrument-list-item:not(.bg-ft2-cursor)) {
+[data-format-treatments~="sideList"] [data-order-list] [draggable]:not([data-current]) {
   color: var(--ft-side-text, inherit);
+}
+[data-format-treatments~="sideList"] .instrument-list-item:not(.bg-ft2-cursor) {
+  color: var(--color-cell-note);
 }
 
 /* Gap colour between the framed panels: the editor row (lists + pattern) and the scopes sit 4px apart on it. */

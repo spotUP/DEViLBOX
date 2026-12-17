@@ -212,8 +212,14 @@
 }
 
 [data-format-device] [data-order-host] > :not([data-tracker-editor]),
-[data-format-device] :is([data-order-list], [data-instrument-list]) {
+[data-format-device] [data-order-list] {
   background-color: var(--ft-side-bg, var(--color-tracker-row-highlight)); /* the card's `sideBg` where it has one */
+  border-color: transparent;
+}
+
+/* The instrument list keeps the pattern editor's background (owner 2026-12-17). */
+[data-format-device] [data-instrument-list] {
+  background-color: var(--color-tracker-row-even);
   border-color: transparent;
 }
 
