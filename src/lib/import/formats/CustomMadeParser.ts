@@ -27,8 +27,9 @@
  * prefixes (cm.*, rk.*, rkb.*) as a lightweight metadata-only stub.
  *
  * UADE handles actual audio playback. The grid is the module's own track bytes walked from the voice lists
- * (decodeCustomMadeGrid): cell = typed note byte + 1, voice-list transpose in layout.playTranspose
- * (docs/FORMAT_TYPED_NOTE_GRID.md; compiled driver, no native editor, so the stored byte is the typed note).
+ * (decodeCustomMadeGrid): cell = the HEARD note, track note byte + voice-list transpose baked in (owner decision 2026-12-17:
+ * compiled driver with no editor, so there is no typed note to show; docs/FORMAT_TYPED_NOTE_GRID.md exception).
+ * Edits write the heard note minus the cell's own transpose back to the byte; layout storeNote / playedNote map shared tracks.
  *
  * Reference:
  *   third-party/uade-3.05/amigasrc/players/wanted_team/CustomMade/CustomMade_v1.asm
@@ -42,6 +43,7 @@ import { createSamplerInstrument } from './AmigaUtils';
 import { RK_FX } from './commandStreamEffectGlyphs';
 import { addCellEffect, effectEditPatches } from './cellEffectSlots';
 import type { TrackerCell } from '@/types';
+import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -306,13 +308,15 @@ export async function parseCustomMadeFile(
   const grid = isDelitracker ? null : decodeCustomMadeGrid(buf);
   const totalRows = grid ? Math.max(64, ...grid.channels.map((c) => c.rows)) : 64;
   const numPatterns = Math.ceil(totalRows / 64);
+  // The last pattern ends where the song pass ends, so the grid loops when the player restarts the song.
+  const rowsIn = (p: number) => Math.min(64, totalRows - p * 64);
   const emptyCell = () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
   const eventAt = (pattern: number, row: number, channel: number) => grid?.channels[channel]?.events.get(pattern * 64 + row);
-  // Typed note byte (docs/FORMAT_TYPED_NOTE_GRID.md); the instrument the player uses for the note (the voice's last stored $82,
+  // Heard note (byte + voice-list transpose); the instrument the player uses for the note (the voice's last stored $82,
   // on every note, as the replayer has no "keep previous" state to hide); the step's $80/$84 commands and a $81 portamento
   // speed as effects (Ron Klaren ids: same player family, same command bytes).
   const cellOf = (ev: CustomMadeEvent): TrackerCell => {
-    const cell: TrackerCell = { ...emptyCell(), note: ev.byte + CM_NOTE_BASE, instrument: ev.instrument };
+    const cell: TrackerCell = { ...emptyCell(), note: cmHeardNote(ev.byte, ev.transpose), instrument: ev.instrument };
     for (const f of ev.fx) addCellEffect(cell, f.typ, f.val);
     return cell;
   };
@@ -320,7 +324,7 @@ export async function parseCustomMadeFile(
   const patterns = Array.from({ length: numPatterns }, (_, p) => ({
     id: `pattern-${p}`,
     name: `Pattern ${p}`,
-    length: 64,
+    length: rowsIn(p),
     channels: Array.from({ length: 4 }, (_, ch) => ({
       id: `channel-${ch}`,
       name: `Channel ${ch + 1}`,
@@ -333,7 +337,7 @@ export async function parseCustomMadeFile(
       color: null,
       // A step carries up to two commands ($80/$84 or $81): show both effect columns, the default shows one.
       channelMeta: { importedFromMOD: false, effectCols: 2 },
-      rows: Array.from({ length: 64 }, (_, r) => {
+      rows: Array.from({ length: rowsIn(p) }, (_, r) => {
         const ev = eventAt(p, r, ch);
         return ev ? cellOf(ev) : emptyCell();
       }),
@@ -366,6 +370,8 @@ export async function parseCustomMadeFile(
     uadeEditableFileName: filename,
     // The decoded grid counts the player's own interrupts (CIA-A Timer A stays 0); without it there is no grid to follow.
     uadePlayerTickGrid: grid ? true : undefined,
+    // The player restarts the song one tick after the pass ends (UADE log: hiscore, viking_child).
+    uadePassTicks: grid ? grid.passTicks + 1 : undefined,
     uadePatternLayout: {
       formatId: 'customMade',
       patternDataFileOffset: 0,
@@ -376,10 +382,16 @@ export async function parseCustomMadeFile(
       moduleSize: buffer.byteLength,
       // A cell is its note byte in the track; track repeats and reused tracks share it.
       getCellFileOffset: (pattern: number, row: number, channel: number) => eventAt(pattern, row, channel)?.noteOffset ?? -1,
-      // The voice-list transpose the player adds (cell = typed byte, which sounds as heard with transpose CM_TRANSPOSE_ZERO).
-      playTranspose: (pattern: number, row: number, channel: number) => {
+      // Cells hold the heard note; the stored field is the raw track byte, so a track shared at two transposes maps between them.
+      storeNote: (pattern: number, row: number, channel: number, gridNote: number) => {
         const ev = eventAt(pattern, row, channel);
-        return ev ? ev.transpose - CM_TRANSPOSE_ZERO : 0;
+        const byte = ev ? cmTrackByte(gridNote, ev.transpose) : null;
+        return byte === null ? null : { note: byte };
+      },
+      playedNote: (pattern: number, row: number, channel: number, stored: Partial<TrackerCell>) => {
+        const ev = eventAt(pattern, row, channel);
+        const note = ev && stored.note !== undefined ? cmHeardNote(stored.note, ev.transpose) : 0;
+        return note || null;
       },
       propagateSharedCells: true,
       encodeOverStored: true,
@@ -396,8 +408,8 @@ export async function parseCustomMadeFile(
         const refusal = fx?.refusal ?? ins?.refusal ?? null;
         if (!grid || !(cell.note > 0)) return { patches, noteUnchanged: true, refusal };
         if (!ev) return { patches, noteUnchanged: false, refusal }; // a row inside a held note: layoutPatch hands it to insertNote
-        const value = cell.note - CM_NOTE_BASE;
-        if (value < 0 || value > 0x7F) return { patches, noteUnchanged: true, refusal };
+        const value = cmTrackByte(cell.note, ev.transpose);
+        if (value === null) return { patches, noteUnchanged: true, refusal };
         return { patches: [...patches, [ev.noteOffset, value]], noteUnchanged: true, refusal };
       },
     } as UADEPatternLayout,
@@ -406,9 +418,16 @@ export async function parseCustomMadeFile(
 
 // ── Grid decoder (CustomMade_v1.asm InitPlayer scan + per-voice track walk) ─
 
-/** Cell note = track note byte + 1: replayer period-table index 24 is 1712 = C-0, and voice lists mostly play at transpose $18. */
-const CM_NOTE_BASE = 1;
-const CM_TRANSPOSE_ZERO = 0x18;
+/** Replayer period-table index = track byte + voice-list transpose; index 24 is 1712 = C-0 (pitch 1). */
+const CM_INDEX_C0 = 24;
+/** The grid note a track byte plays at under a voice-list transpose (0 when the grid has no such note). */
+const cmHeardNote = (byte: number, transpose: number): number => pitchToNoteValue(byte + transpose - CM_INDEX_C0 + 1);
+/** The track byte that plays a grid note under a voice-list transpose; null when no byte 0..$7F does. */
+function cmTrackByte(note: number, transpose: number): number | null {
+  const pitch = noteValueToPitch(note);
+  const byte = pitch === null ? -1 : pitch - 1 + CM_INDEX_C0 - transpose;
+  return byte >= 0 && byte <= 0x7F ? byte : null;
+}
 
 interface CustomMadeEvent {
   noteOffset: number; byte: number; transpose: number; instrument: number;
@@ -421,6 +440,8 @@ interface CustomMadeEvent {
 export interface CustomMadeGrid {
   channels: Array<{ rows: number; events: Map<number, CustomMadeEvent> }>;
   bpm: number;
+  /** Player ticks of one song pass: the longest voice's first pass (the song ends once every voice has looped). */
+  passTicks: number;
   /** Address the module is loaded at minus its file offset 0 (a file offset + base is a track pointer). */
   base: number;
   /** Every voice-list entry: where its track pointer sits in the file and the track it plays. */
@@ -480,11 +501,14 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
   const fileOff = (ptr: number) => ptr - base;
 
   const entries: CustomMadeGrid['entries'] = [];
-  const channels = [0, 1, 2, 3].map((voice) => {
+  // Each voice loops its own list at the -1 marker; the song ends (UADE restarts it) once every voice has looped, i.e.
+  // after the longest voice's first pass. Shorter voices are walked on through their loop up to that tick, so the grid
+  // holds what plays there instead of empty rows (the_plague voice 2: 704 of 896 rows).
+  const walkVoice = (voice: number, stopTick: number) => {
     const events = new Map<number, CustomMadeEvent>();
     const list = fileOff(u32BE(buf, songsTab + voice * 4));
     let tick = 0;
-    if (list < 0 || list + 12 > len) return { rows: 0, events };
+    if (list < 0 || list + 12 > len) return { rows: 0, events, firstPass: 0 };
     let entry = list;
     let instrument = 0;
     let fx: CustomMadeEvent['fx'] = [];
@@ -495,10 +519,12 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
       instAt = -1;
     };
     // One pass over the voice list: each entry's track played (repeat) times, up to the -1 loop marker or a song-end command.
-    walk: while (entry + 12 <= len && u32BE(buf, entry) !== 0xFFFFFFFF) {
+    let firstPass = -1;
+    walk: for (;;) {
+     while (entry + 12 <= len && u32BE(buf, entry) !== 0xFFFFFFFF) {
       const track = fileOff(u32BE(buf, entry));
       const transpose = s16(buf, entry + 6);
-      entries.push({ at: entry, track });
+      if (firstPass < 0) entries.push({ at: entry, track });
       let repeat = u16BE(buf, entry + 10);
       if (repeat === 0x270F) repeat = 0x3E;
       repeat = Math.max(1, repeat);
@@ -506,7 +532,7 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
       for (let rep = 0; rep < repeat; rep++) {
         let p = track;
         for (let guard = 0; guard < 0x10000; guard++) {
-          if (tick / 4 >= MAX_GRID_ROWS || p + 1 >= len) break walk;
+          if (tick / 4 >= MAX_GRID_ROWS || tick >= stopTick || p + 1 >= len) break walk;
           let b = buf[p];
           if (b === 0x80) { fx.push({ typ: RK_FX.arpeggio, at: p + 1, val: buf[p + 1] }); p += 2; b = buf[p]; }
           if (b === 0x81) {
@@ -530,13 +556,23 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
         }
       }
       entry += 12;
+     }
+      if (firstPass < 0) firstPass = tick;
+      // Not at the -1 loop marker (list overrun), or a pass without a step: no loop to walk on.
+      if (entry + 12 > len || tick === 0 || tick >= stopTick || stopTick === Infinity) break;
+      entry = list;
     }
-    return { rows: Math.ceil(tick / 4), events };
-  });
+    return { rows: Math.ceil(Math.min(tick, stopTick) / 4), events, firstPass: firstPass < 0 ? tick : firstPass };
+  };
+  const firstPasses = [0, 1, 2, 3].map((voice) => walkVoice(voice, Infinity).firstPass);
+  const passTicks = Math.max(...firstPasses);
+  entries.length = 0;
+  const channels = [0, 1, 2, 3].map((voice) => walkVoice(voice, passTicks));
 
   return {
     channels,
     bpm: timer > 0 ? Math.round(1773447 / timer) : 125,
+    passTicks,
     base,
     entries,
   };
@@ -583,8 +619,8 @@ export function insertCustomMadeNote(bytes: Uint8Array, channel: number, row: nu
   const ev = ch.events.get(r0);
   if (!ev || r0 === row) return null;
   const dur = bytes[ev.durOffset];
-  const value = note - CM_NOTE_BASE;
-  if (value < 0 || value > 0x7F || dur > 63 || r0 + dur <= row) return null;
+  const value = cmTrackByte(note, ev.transpose);
+  if (value === null || dur > 63 || r0 + dur <= row) return null;
   const evEnd = ev.durOffset + 1;
   const trackEnd = customMadeTrackEnd(bytes, ev.trackStart);
   const copy = new Uint8Array(trackEnd - ev.trackStart + 2);

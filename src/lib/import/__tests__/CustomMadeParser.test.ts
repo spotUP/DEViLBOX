@@ -105,8 +105,8 @@ describe('Custom Made note on an empty row', () => {
   });
 });
 
-describe('Custom Made grid shows the typed track bytes (docs/FORMAT_TYPED_NOTE_GRID.md)', () => {
-  it('cm.viking_child: a cell is its note byte + 1, the voice-list transpose stays in playTranspose, $81 is tone portamento', async () => {
+describe('Custom Made grid shows the heard note (owner decision 2026-12-17, docs/FORMAT_TYPED_NOTE_GRID.md exception)', () => {
+  it('cm.viking_child: a cell is its note byte + 1 + the voice-list transpose - $18, $81 is tone portamento', async () => {
     const bytes = new Uint8Array(readFileSync(resolve(REF, 'custommade/cm.viking_child')));
     const song = await parseCustomMadeFile(bytes.slice().buffer, 'cm.viking_child');
     const layout = song.uadePatternLayout!;
@@ -115,14 +115,15 @@ describe('Custom Made grid shows the typed track bytes (docs/FORMAT_TYPED_NOTE_G
     song.patterns.forEach((pat, p) => pat.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
       if (cell.note <= 0) return;
       const at = layout.getCellFileOffset!(p, r, c);
-      expect(cell.note).toBe(bytes[at] + 1);
-      transposes.add(layout.playTranspose!(p, r, c));
+      expect(layout.storeNote!(p, r, c, cell.note)).toEqual({ note: bytes[at] });
+      expect(layout.playedNote!(p, r, c, { note: bytes[at] })).toBe(cell.note);
+      transposes.add(cell.note - (bytes[at] + 1));
       if (cell.effTyp === 3) { expect(bytes[at - 1]).toBe(0x81); expect(cell.eff).toBe(bytes[at + 1]); porta++; }
       checked++;
     })));
     expect(checked).toBeGreaterThan(500);
     expect(porta).toBeGreaterThan(0);
-    // Voice 3 plays track $1F89 at transpose $0C and $0A: one typed note, two play transposes.
+    // Voice 3 plays track $1F89 at transpose $0C and $0A: one stored byte, two heard notes.
     expect([...transposes].sort((a, b) => a - b)).toEqual([-14, -12, 0]);
   });
 });

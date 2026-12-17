@@ -25,6 +25,7 @@ type Wasm = PaulaLogHost & {
 
 const SONGS: string[] = (process.env.UADE_TICK_SONGS ?? [
   'custommade/cm.viking_child',
+  'custommade/battle squadron hiscore.cm',
   'images-music-system/chip5.ims',
   'multimedia-sound/bottle popper.mms',
   'tcb-tracker/cannonfodder.tcb',
@@ -43,6 +44,12 @@ const NOTE_RULE: Record<string, NoteOnRule> = {
   'desire/batmanreturns.dsr': 'volRise',
 };
 
+// Seconds to run, past the song's restart where that is pinned (CustomMade: viking_child 73 s, hiscore 43.6 s per pass).
+const SECONDS: Record<string, number> = {
+  'custommade/cm.viking_child': 80,
+  'custommade/battle squadron hiscore.cm': 95,
+};
+
 describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => {
   for (const rel of SONGS) {
     it(rel, async () => {
@@ -53,7 +60,7 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
       const grid: TickGrid = {
         speed: song.initialSpeed, songPositions: song.songPositions,
         patternLengths: song.patterns.map((p) => p.length), loopFrom: song.restartPosition ?? 0,
-        firstTick: song.uadePlayerFirstTick,
+        firstTick: song.uadePlayerFirstTick, passTicks: song.uadePassTicks,
       };
       // The rows the player really plays, as UADEEngine builds its grid.
       const played = playedRowsOf(song, { loopFrom: song.restartPosition ?? 0 });
@@ -70,7 +77,7 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
       const wrong: string[] = [];
       let checked = 0;
       let timerATicks = 0;
-      const blocks = Math.ceil((48000 * 15) / 128);
+      const blocks = Math.ceil((48000 * (SECONDS[rel] ?? 15)) / 128);
       for (let b = 0; b < blocks; b++) {
         proc._lastChannelPost = -1; // open the 50 ms throttle: this block posts its position
         const before = posted.length;

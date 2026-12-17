@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCustomMadeFile } from '../CustomMadeParser';
 import { RK_FX } from '../commandStreamEffectGlyphs';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
 const FILE = join(__dirname, '../../../../../public/data/songs/custommade/cm.viking_child');
 
@@ -29,11 +30,14 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     // Rows inside a held step stay empty (duration byte 04 at $1D80 covers rows 2..5).
     for (const row of [1, 3, 4, 5, 7]) expect(cell(row, 0).note).toBe(0);
 
-    // Voice 3 track $1E61: 82 04 | 15 02 | 15 04, voice-list transpose $0C (playTranspose -12), cell keeps the typed byte.
+    // Voice 3 track $1E61: 82 04 | 15 02 | 15 04, voice-list transpose $0C: the cell is the heard note, byte + 1 - 12
+    // (UADE period 1016 = A-0 at row 0, research custommade-notes-vs-sound-2026-12-17.md), and the byte stays the stored note.
     expect([...bytes.subarray(0x1e61, 0x1e67)]).toEqual([0x82, 0x04, 0x15, 0x02, 0x15, 0x04]);
-    expect(cell(0, 3)).toMatchObject({ note: 0x15 + 1, instrument: 0x04 + 1 });
-    expect(cell(2, 3)).toMatchObject({ note: 0x15 + 1 });
-    expect(layout.playTranspose!(0, 0, 3)).toBe(0x0c - 0x18);
+    expect(cell(0, 3)).toMatchObject({ note: 0x15 + 1 - 12, instrument: 0x04 + 1 });
+    expect(cell(0, 3).note).toBe(periodToGridNote(1016));
+    expect(cell(2, 3)).toMatchObject({ note: 0x15 + 1 - 12 });
+    expect(layout.playTranspose).toBeUndefined();
+    expect(layout.storeNote!(0, 0, 3, cell(0, 3).note)).toEqual({ note: 0x15 });
 
     // Voice 2 track $1EC4: step bytes at $1ECA / $1ECE / $1ED0 land 32 rows apart.
     expect(cell(0, 2).note).toBe(bytes[0x1eca] + 1);
@@ -93,12 +97,16 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     [0x1d3c, 0x1d48, 0x1d54, 0x1d60].forEach((entry, i) => {
       expect([u16(entry), u16(entry + 2)]).toEqual([u16(0x1d3c), u16(0x1d3e)]); // same track pointer in all four
       expect(u16(entry + 10)).toBe(2);
-      expect(layout.playTranspose!(10 + i, 0, 3)).toBe(((u16(entry + 6) << 16) >> 16) - 0x18);
+      // the heard note: stored byte + 1 + (voice-list transpose - $18)
+      const byte = bytes[layout.getCellFileOffset!(10 + i, 0, 3)];
+      expect(song.patterns[10 + i].channels[3].rows[0].note).toBe(byte + 1 + ((u16(entry + 6) << 16) >> 16) - 0x18);
     });
-    expect([10, 11, 12, 13].map(p => layout.playTranspose!(p, 0, 3))).toEqual([0x0c - 0x18, 0x0a - 0x18, 0x0c - 0x18, 0x0a - 0x18]);
-    // same typed note at the start of each entry: the transpose lives in playTranspose, never in the cell
-    const firstNote = song.patterns[10].channels[3].rows[0].note;
-    expect(firstNote).toBeGreaterThan(0);
-    for (const p of [11, 12, 13]) expect(song.patterns[p].channels[3].rows[0].note).toBe(firstNote);
+    expect([10, 11, 12, 13].map((p) => u16([0x1d3c, 0x1d48, 0x1d54, 0x1d60][p - 10] + 6))).toEqual([0x0c, 0x0a, 0x0c, 0x0a]);
+    // one stored track at two transposes: the cells differ by the 2 semitones you hear, the stored byte is the same
+    const n = [10, 11, 12, 13].map((p) => song.patterns[p].channels[3].rows[0].note);
+    expect(n[0] - n[1]).toBe(2);
+    expect(n[2]).toBe(n[0]);
+    expect(n[3]).toBe(n[1]);
+    expect(layout.storeNote!(10, 0, 3, n[0])).toEqual(layout.storeNote!(11, 0, 3, n[1]));
   });
 });

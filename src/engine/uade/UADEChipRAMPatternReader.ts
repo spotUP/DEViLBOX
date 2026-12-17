@@ -33,6 +33,9 @@ export async function populatePatternsFromChipRAM(
   // A layout that writes its own cells (writeCell) has no per-cell byte view
   // to decode: its parser's grid is the song.
   if (layout.writeCell) return { patternsRead: 0, cellsDecoded: 0, nonEmptyCells: 0 };
+  // The MOD fallback decoder reads 4 bytes: a narrower cell (CustomMade's 1-byte note) decoded as MOD turned every note
+  // byte into a bogus note and instrument ((byte & 15) << 8 as a period) 500 ms after play started.
+  if (!layout.decodeCell && layout.bytesPerCell !== 4) return { patternsRead: 0, cellsDecoded: 0, nonEmptyCells: 0 };
 
   const moduleBase = await chipEditor.getModuleBase();
   if (!moduleBase || moduleBase === 0) {
