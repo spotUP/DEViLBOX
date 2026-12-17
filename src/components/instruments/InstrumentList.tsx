@@ -808,21 +808,22 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   const toggle = (e: React.MouseEvent) => { e.stopPropagation(); setRolePickerFor(open ? null : instrument.id); };
                   return (
                     <div className="instrument-badge instrument-badge--role relative shrink-0">
-                      <span
-                        className={`text-[9px] px-1 py-0.5 rounded font-mono font-bold border shrink-0 cursor-pointer ${
+                      {(() => { const chip = instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0],
                           isSelected
                             ? 'bg-ft2-bg/20 text-ft2-bg border-ft2-bg/30'
                             : label
                               ? 'bg-accent-highlight/15 text-accent-highlight border-accent-highlight/40'
                               : unused || (verdict && verdict.confidence < 0.6)
                                 ? 'text-text-muted border-dark-borderLight'
-                                : 'bg-accent-success/10 text-accent-success border-accent-success/30'
-                        }`}
+                                : 'bg-accent-success/10 text-accent-success border-accent-success/30');
+                      return <span
+                        className={`${chip.className} shrink-0 cursor-pointer`}
+                        style={chip.style}
                         title={label ? 'Labelled by you — click to change' : unused ? 'Not played in this song — click to hear and label' : `Analyzer ${Math.round((verdict?.confidence ?? 0) * 100)} % — click to hear and label`}
                         onClick={toggle}
                       >
                         {text.toUpperCase()}
-                      </span>
+                      </span>; })()}
                       {open && (
                         <InstrumentRolePicker
                           current={label ?? null}
@@ -842,7 +843,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   <span className="min-w-0">
                     {instrument.loadError && (
                       <span
-                        className="instrument-badge block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border bg-accent-error/15 text-accent-error border-accent-error/40"
+                        {...instrumentChipProps(undefined, 'bg-accent-error/15 text-accent-error border-accent-error/40')}
                         title={instrument.loadError}
                       >
                         Load Failed
