@@ -217,6 +217,20 @@ export async function nativeExportAvailable(song: TrackerSong | null): Promise<b
   return rawOriginalAvailable();
 }
 
+/**
+ * Exporters whose file is a note exchange, not a song: a TD-3 .seq holds one 303 line and a MIDI file holds notes,
+ * neither holds the instruments, effects or other channels. Save writes .dbx for these; the file stays an Export.
+ */
+const EXPORT_ONLY_EXPORTERS: ReadonlySet<string> = new Set(['td3', 'midi']);
+
+/** Does the song's own file (null: the stores' song) hold the whole song, so Save may write it instead of .dbx? */
+export async function nativeFileHoldsSong(song: TrackerSong | null): Promise<boolean> {
+  const resolved = await resolveNativeExportSong(song);
+  if (!resolved || resolved === 'cinter') return true;
+  const id = selectNativeExporter(resolved)?.id;
+  return !id || !EXPORT_ONLY_EXPORTERS.has(id);
+}
+
 /** Exporters whose output is not an Amiga module: the dialog names them instead of the Amiga text. */
 const NATIVE_FORMAT_LABELS: Record<string, string> = {
   chipDumpFur: 'Furnace module (.fur), same chip',

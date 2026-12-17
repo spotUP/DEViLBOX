@@ -21,6 +21,7 @@ vi.mock('../moduleExportService', () => ({
   exportNativeFile: m.exportNativeFile,
   exportModuleFile: m.exportModuleFile,
   nativeExportAvailableForLiveSong: m.nativeAvailable,
+  nativeFileHoldsLiveSong: async () => true,
 }));
 vi.mock('@/lib/formatCompatibility', () => ({
   hasAnyConfirmedFormatViolation: m.violation,

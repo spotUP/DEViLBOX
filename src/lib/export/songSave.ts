@@ -3,7 +3,8 @@
  *
  * - After Save As, Save writes the format picked there (.dbx, Native, or MOD / XM / IT / S3M).
  * - Otherwise Save writes the song's own format through the native export router (the registry the Export
- *   dialog's Native mode and the MCP export_native use) and .dbx when the song has no native exporter.
+ *   dialog's Native mode and the MCP export_native use) and .dbx when the song has no native exporter, or when
+ *   its file is a note exchange that cannot hold the song (TD-3 .seq, MIDI): those are written by Export only.
  * - A native write that would lose data (a confirmed format violation, or any exporter warning such as
  *   "instruments left out" or "rows dropped") saves .dbx instead and says so in one line.
  */
@@ -16,7 +17,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { exportSong } from './exporters';
 import { downloadBytes } from './Cinter4ModSave';
-import { exportModuleFile, exportNativeFile, nativeExportAvailableForLiveSong } from './moduleExportService';
+import { exportModuleFile, exportNativeFile, nativeExportAvailableForLiveSong, nativeFileHoldsLiveSong } from './moduleExportService';
 
 /** Export dialog modes Save can repeat after Save As; any other pick (audio, ROM, chip dump) leaves Save automatic. */
 export const SAVE_AS_REPEATABLE_MODES: ReadonlySet<string> = new Set(['song', 'native', 'mod', 'xm', 'it', 's3m']);
@@ -50,7 +51,8 @@ async function writeNative(): Promise<string> {
     const n = instruments.filter(holdsEnhancedSample).length;
     if (n > 0) return dbxInstead(`${n} enhanced sample${n === 1 ? '' : 's'} hold 16-bit audio that .mod would cut to 8-bit`);
   }
-  if (!(await nativeExportAvailableForLiveSong())) return writeDbx();
+  // A TD-3 .seq or MIDI file cannot hold the song (other channels, instruments, effects): those are Exports only.
+  if (!(await nativeExportAvailableForLiveSong()) || !(await nativeFileHoldsLiveSong())) return writeDbx();
   if (hasAnyConfirmedFormatViolation()) {
     return dbxInstead(`the song no longer fits ${loadedFormatLimits()?.name ?? 'its format'}`);
   }

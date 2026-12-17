@@ -62,6 +62,12 @@ export async function nativeExportAvailableForLiveSong(): Promise<boolean> {
   return nativeExportAvailable(null);
 }
 
+/** Does the live song's own file hold the whole song? False for note-exchange files (TD-3 .seq, MIDI): Save writes .dbx. */
+export async function nativeFileHoldsLiveSong(): Promise<boolean> {
+  const { nativeFileHoldsSong } = await import('./nativeExportRouter');
+  return nativeFileHoldsSong(null);
+}
+
 /** Label of the live song's non-Amiga native format (for the dialog panel), or null. */
 export async function nativeExporterLabelForLiveSong(): Promise<string | null> {
   const { nativeExporterLabel } = await import('./nativeExportRouter');
