@@ -301,10 +301,13 @@ export const useAudioStore = create<AudioStore>()(
       batch(`fx-${effectId}`, (state) => {
         const fx = state.masterEffects.find((e) => e.id === effectId);
         if (fx) {
-          if (updates.parameters) {
-            fx.parameters = { ...getDefaultEffectParameters(fx.type), ...fx.parameters, ...updates.parameters };
+          // Parameters merge; a plain assign would replace the whole map with the
+          // partial update (a one-key lane flush wiped the Filter's type, Q, rolloff).
+          const { parameters, ...rest } = updates;
+          if (parameters) {
+            fx.parameters = { ...getDefaultEffectParameters(fx.type), ...fx.parameters, ...parameters };
           }
-          Object.assign(fx, updates);
+          Object.assign(fx, rest);
         }
       });
     },
