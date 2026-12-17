@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { VibeParamInfo } from '../VibeHostSynth';
-import { parseVibeLink, readVibeParamHelp, vibeButtonText, vibeKnobTexts, VIBE_LINK_BYTES } from '../vibeFirmwareLabels';
+import { parseVibeLink, readVibeParamHelp, vibeButtonText, vibeCaptionWords, vibeKnobTexts, VIBE_CAPTION_WORDS, VIBE_LINK_BYTES } from '../vibeFirmwareLabels';
 
 interface Core {
   x: Record<string, unknown>; dv: DataView; u8: Uint8Array; cstr(p: number): string;
@@ -60,5 +60,24 @@ describe.skipIf(!existsSync(hub('andromeda-vibe')) || !existsSync(hub('clipper')
     expect(glo.label).toBe('GLOBAL');
     expect(glo.hint).toMatch(/^GLOBAL · GLOBAL: /);
     expect(vibeButtonText('', params, { label: 'MIXER', name: 'Mixer' })).toEqual({ label: 'MIXER', hint: 'Mixer', fromFirmware: false });
+  });
+
+  it('spells out the stock FM-1 captions on every button (clipper ALGO -, drumtonic PRE + and HOLD)', async () => {
+    for (const id of ['clipper', 'drumtonic']) {
+      const { core, params } = await open(id);
+      const texts = core.labels().map((cap, i) => [cap, vibeButtonText(cap, params, { label: `B${i}`, name: `Button ${i}` }).label]);
+      for (const [cap, label] of texts) {
+        if (!cap.trim()) continue;
+        // no stock abbreviation and no bare - / + is left on a captioned button
+        for (const word of label.split(' ')) expect(Object.keys(VIBE_CAPTION_WORDS).filter((k) => VIBE_CAPTION_WORDS[k].toUpperCase() !== k)).not.toContain(word.toUpperCase());
+        expect(label).not.toMatch(/[-+<>]$/);
+      }
+    }
+    const { core, params } = await open('clipper');
+    expect(core.labels()[3]).toBe('ALGO -');
+    expect(vibeButtonText('ALGO -', params, { label: 'SAVE', name: 'Save' })).toMatchObject({ label: 'Previous Algorithm', hint: 'Previous Algorithm (printed ALGO -)' });
+    expect(vibeCaptionWords('PRE +')).toBe('Next Preset');
+    expect(vibeCaptionWords('MOOD <')).toBe('Previous MOOD');
+    expect(vibeCaptionWords('SEQ 2')).toBe('Sequence 2');
   });
 });

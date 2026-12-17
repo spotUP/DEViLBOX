@@ -60,7 +60,7 @@
 .vibe-panel .btn.round.small { font-size: 9px; letter-spacing: 0.02em; }
 .vibe-panel .btn:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
 .vibe-panel .btn.latched { outline: 2px dashed var(--fg); outline-offset: 3px; }
-.vibe-panel .btn .lab { display: block; font: 800 11.5px/1.05 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+.vibe-panel .btn .lab { display: block; font: 800 11.5px/1.05 var(--sans); letter-spacing: 0.04em; text-transform: uppercase; white-space: normal; text-wrap: balance;
   color: #F4F2EF; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); pointer-events: none; }
 .vibe-panel .btn.rec svg circle { fill: none; stroke: currentColor; stroke-width: 2.2; }
 .vibe-panel .btn.rec.bright { color: #fff; }

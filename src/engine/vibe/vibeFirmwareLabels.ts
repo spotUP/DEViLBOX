@@ -81,6 +81,25 @@ export function vibeKnobTexts(
 }
 
 /**
+ * The FM-1 stock caption words (the SDK's F / K captions, 7 characters at most) in full. Sources: the FM-1 button names
+ * (VibePanel VIBE_BUTTON_NAME) and the SDK's encoder names (vibe.h: ALGORITHM = VE_A, PRESETS = VE_B).
+ */
+export const VIBE_CAPTION_WORDS: Readonly<Record<string, string>> = {
+  FX: 'Effects', SEL: 'Select', ENV: 'Envelope', EDIT: 'Edit', GLO: 'Global', ARP: 'Arpeggio', SEQ: 'Sequence',
+  REC: 'Record', OCT: 'Octave', HOME: 'Home', SAVE: 'Save', PLAY: 'Play', LFO: 'LFO', ALGO: 'Algorithm', PRE: 'Preset',
+  HOLD: 'Hold',
+};
+
+/** A caption in full words: stock abbreviations spelled out, a trailing - or < = Previous, + or > = Next ('ALGO -'). */
+export function vibeCaptionWords(cap: string): string {
+  const m = /^(.*?)\s*([-+<>])$/.exec(cap.trim());
+  const body = (m ? m[1] : cap).trim();
+  const words = body.split(/\s+/).filter(Boolean).map((w) => VIBE_CAPTION_WORDS[w.toUpperCase()] ?? w).join(' ');
+  if (!m || !words) return words || cap.trim();
+  return `${m[2] === '-' || m[2] === '<' ? 'Previous' : 'Next'} ${words}`;
+}
+
+/**
  * An F / K button's texts. printed: the firmware's vibe_label caption ('' = none). A caption that names a param group
  * page (exactly, or as its start: GLO for GLOBAL) prints that page's full name and lists the page's params as the hint.
  */
@@ -92,9 +111,12 @@ export function vibeButtonText(
   const c = cap.toLowerCase();
   const groups = [...new Set(params.map((p) => p.group))];
   const group = groups.find((g) => pageOf(g).toLowerCase() === c) ?? groups.find((g) => pageOf(g).toLowerCase().startsWith(c));
-  if (!group) return { label: cap, hint: cap, fromFirmware: true };
+  if (!group) {
+    const label = vibeCaptionWords(cap);
+    return { label, hint: label === cap ? cap : `${label} (printed ${cap})`, fromFirmware: true };
+  }
   const page = pageOf(group);
   const names = params.filter((p) => p.group === group).map((p) => p.name);
   const list = names.length > 8 ? `${names.slice(0, 8).join(', ')} and ${names.length - 8} more` : names.join(', ');
-  return { label: page.length > cap.length ? page : cap, hint: `${group}: ${list}`, fromFirmware: true };
+  return { label: page.length > cap.length ? page : vibeCaptionWords(cap), hint: `${group}: ${list}`, fromFirmware: true };
 }
