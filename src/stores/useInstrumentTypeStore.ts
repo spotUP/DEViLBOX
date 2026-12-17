@@ -3,7 +3,9 @@
  *
  * Manages the CED worker lifecycle and stores per-instrument type results.
  *
- * Two classification paths:
+ * First, synchronously at load: fastInstrumentType (the instrument's own data) or the synth's deterministic
+ * type, so the pattern's first draw already has every colour it can get. Only instruments that settle nothing
+ * go to CED, on two paths:
  *  1. Sample instruments — PCM decoded directly from data:audio/wav;base64 URL.
  *  2. Synth instruments  — rendered via SynthBaker.bakeToSample() in the main
  *     thread (OfflineAudioContext), then PCM sent to the worker. Falls back
@@ -16,12 +18,10 @@
 import { create } from 'zustand';
 import { decodeWavDataUrl } from '@/bridge/analysis/SampleSpectrum';
 import { useUIStore } from '@/stores/useUIStore';
-import {
-  synthTypeToInstrumentType,
-  instrumentTypeToRole,
-} from '@/bridge/analysis/AudioSetInstrumentMap';
+import { synthTypeToInstrumentType } from '@/bridge/analysis/AudioSetInstrumentMap';
 import type { InstrumentTypeResult, InstrumentType } from '@/bridge/analysis/AudioSetInstrumentMap';
 import type { InstrumentConfig } from '@/types/instrument/defaults';
+import { classifyInstrument } from '@/bridge/analysis/ChannelNaming';
 
 export type { InstrumentTypeResult, InstrumentType };
 
@@ -45,6 +45,25 @@ interface InstrumentTypeState {
   getResult(instrumentId: number): InstrumentTypeResult | null;
   _onWorkerMessage(data: unknown): void;
   _setStatus(status: WorkerStatus): void;
+}
+
+/**
+ * The fast, synchronous type of an instrument from what it states about itself: native synth identity, synth
+ * parameters (AHX/HVL performance list, envelope), sample spectrum, name. The same classifier the channel naming
+ * uses (ChannelNaming.classifyInstrument). Null when it settles nothing.
+ */
+export function fastInstrumentType(inst: InstrumentConfig): InstrumentType | null {
+  const c = classifyInstrument(inst);
+  switch (c.role) {
+    case 'percussion':
+      return c.subrole === 'kick' ? 'kick' : c.subrole === 'snare' || c.subrole === 'clap' ? 'snare' : c.subrole === 'hat' ? 'hihat' : 'percussion';
+    case 'bass': return 'bass';
+    case 'pad': return 'pad';
+    case 'chord': return 'keyboard';
+    case 'skank': return 'guitar';
+    case 'lead': case 'arpeggio': case 'fx': return 'synthesizer';
+    default: return null;
+  }
 }
 
 // ── Worker singleton ──────────────────────────────────────────────────────────
@@ -189,9 +208,27 @@ export const useInstrumentTypeStore = create<InstrumentTypeState & {
     let delay = 0;
     const STAGGER_MS = 200;
 
+    // Fast pass, synchronous, before the pattern first draws: the instrument's own data (fastInstrumentType),
+    // then the synth's deterministic type. An instrument typed here never goes to CED, and a CED result never
+    // replaces a type already set (_onWorkerMessage), so a colour does not jump once it is drawn.
+    const fast = new Map(get().results);
     for (const inst of instruments) {
-      // Manual type already injected above — skip CED entirely for this instrument.
-      if (inst.manualInstrumentType) continue;
+      if (inst.manualInstrumentType || fast.has(inst.id)) continue;
+      const fastType = fastInstrumentType(inst);
+      const type = fastType ?? synthTypeToInstrumentType(inst.synthType);
+      if (!type) continue;
+      fast.set(inst.id, {
+        instrumentId: inst.id,
+        instrumentType: type,
+        topLabels: [{ label: fastType ? 'instrument data' : inst.synthType, score: 1.0 }],
+        confidence: 1.0,
+      });
+    }
+    if (fast.size !== get().results.size) set({ results: fast });
+
+    for (const inst of instruments) {
+      // Manual or fast type already set above — skip CED entirely for this instrument.
+      if (inst.manualInstrumentType || fast.has(inst.id)) continue;
 
       const url = inst.sample?.url;
       const hasSample = typeof url === 'string' && url.startsWith('data:audio/wav;base64,');
@@ -223,28 +260,7 @@ export const useInstrumentTypeStore = create<InstrumentTypeState & {
         continue;
       }
 
-      // ── Path 2a: synthType with deterministic role — no audio needed ─────
-      const deterministicType = synthTypeToInstrumentType(inst.synthType);
-      if (deterministicType !== null) {
-        if (classifiedSynthIds.has(inst.id)) continue;
-        classifiedSynthIds.add(inst.id);
-        // Resolve role immediately without CED
-        const role = instrumentTypeToRole(deterministicType);
-        set(s => {
-          const results = new Map(s.results);
-          results.set(inst.id, {
-            instrumentId: inst.id,
-            instrumentType: deterministicType,
-            topLabels: [{ label: inst.synthType, score: 1.0 }],
-            confidence: 1.0,
-          });
-          return { results };
-        });
-        void role; // used via SongRoleTimeline — satisfies linter
-        continue;
-      }
-
-      // ── Path 2b: synth instrument — bake via SynthBaker then CED ─────────
+      // ── Path 2: synth instrument the fast pass could not type — bake via SynthBaker then CED ─────────
       if (!worker || classifiedSynthIds.has(inst.id)) continue;
       classifiedSynthIds.add(inst.id);
       set(s => ({ pendingIds: new Set([...s.pendingIds, inst.id]) }));
@@ -320,7 +336,8 @@ export const useInstrumentTypeStore = create<InstrumentTypeState & {
       }
       set(s => {
         const results = new Map(s.results);
-        results.set(instrumentId, { instrumentId, topLabels, instrumentType, confidence });
+        // First type wins: an instrument typed at load (or by hand meanwhile) keeps its colour.
+        if (!results.has(instrumentId)) results.set(instrumentId, { instrumentId, topLabels, instrumentType, confidence });
         const pendingIds = new Set(s.pendingIds);
         pendingIds.delete(instrumentId);
         // Announce when the last pending result arrives
