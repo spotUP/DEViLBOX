@@ -42,6 +42,9 @@ const COLUMN_ORDER: CursorPosition['columnType'][] = [
   'note', 'instrument', 'volume', 'effTyp', 'effTyp2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability', 'ornament'
 ];
 
+// Every column of a cell: a selection with this mask cuts/copies whole cells.
+const WHOLE_CELL_COLUMNS: CursorPosition['columnType'][] = ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'];
+
 // Map column types to their digit count (the effect TYPE's count depends on the channel: digitCount)
 const DIGIT_COUNTS: Record<string, number> = {
   instrument: 2,
@@ -474,6 +477,9 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         updated.columnTypes = types;
       }
     }
+    // A span over several channels takes whole cells (FT2/Renoise): a note-to-note drag across channels
+    // used to cut only notes and leave effect commands behind.
+    if (channelIndex !== sel.startChannel) updated.columnTypes = [...WHOLE_CELL_COLUMNS];
 
     set({ selection: updated });
   },
@@ -513,7 +519,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         startChannel: channelIndex, endChannel: channelIndex,
         startRow: 0, endRow: pattern.length - 1,
         startColumn: 'note', endColumn: 'probability',
-        columnTypes: ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'],
+        columnTypes: [...WHOLE_CELL_COLUMNS],
       },
     });
   },
@@ -526,7 +532,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         startChannel: 0, endChannel: pattern.channels.length - 1,
         startRow: 0, endRow: pattern.length - 1,
         startColumn: 'note', endColumn: 'probability',
-        columnTypes: ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'],
+        columnTypes: [...WHOLE_CELL_COLUMNS],
       },
     });
   },

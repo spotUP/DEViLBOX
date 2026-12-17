@@ -69,6 +69,18 @@ describe('useCursorStore — keyboard selection spans columns like the mouse (M4
     // Same span the mouse-drag path (updateSelection) produces.
     expect(sel?.columnTypes).toEqual(['note', 'instrument', 'volume']);
   });
+
+  it('a note-to-note drag across channels takes whole cells, so a cut also clears effect commands', () => {
+    // Owner: "cutting a block doesnt cut effect commands" (mouse drag across channels).
+    useCursorStore.getState().startSelection();
+    useCursorStore.getState().updateSelection(1, 5, 'note');
+    const types = useCursorStore.getState().selection?.columnTypes ?? [];
+    expect(types).toEqual(expect.arrayContaining(['note', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1']));
+
+    // Back inside the start channel the column mask applies again.
+    useCursorStore.getState().updateSelection(0, 5, 'note');
+    expect(useCursorStore.getState().selection?.columnTypes).toEqual(['note']);
+  });
 });
 
 /**
