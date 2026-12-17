@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { ParamSection } from '../shared/ParamSection';
 import type { TulleConfig } from '@/engine/tulle/TulleSynth';
 import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
 import { TULLE_PRESETS, tulleFromUpstream, tullePresetIndex } from '@/engine/tulle/tullePresets';
@@ -73,42 +74,32 @@ export const TulleControls: React.FC<TulleControlsProps> = ({ config, onChange }
       formatValue={fmtPct}
     />
   );
-  const heading = (text: string) => (
-    <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{text}</h3>
-  );
-
   return (
-    <div className="p-4 space-y-4 text-xs">
-      <div>
-        {heading('Preset')}
+    <div className="p-4 text-xs">
+      <ParamSection title="Preset" className="break-inside-avoid mb-3">
         <CustomSelect
           value={String(tullePresetIndex(merged))}
           onChange={(v) => { const p = TULLE_PRESETS[Number(v)]; if (p) onChange(tulleFromUpstream(p)); }}
           options={PRESET_OPTIONS}
           className={SELECT_CLASS}
         />
-      </div>
-      <div>
-        {heading('Sample')}
+      </ParamSection>
+      <ParamSection title="Sample" className="break-inside-avoid mb-3">
         <CustomSelect value={String(Math.round(merged.sample))} onChange={(v) => updateParam('sample', Number(v))} options={SAMPLE_OPTIONS} className={SELECT_CLASS} />
         <div className="flex flex-wrap gap-3 mt-2">{SOURCE.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Grains')}
+      </ParamSection>
+      <ParamSection title="Grains" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{GRAINS.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Envelope')}
+      </ParamSection>
+      <ParamSection title="Envelope" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{ENVELOPE.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Filter')}
+      </ParamSection>
+      <ParamSection title="Filter" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{FILTER.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Sends')}
+      </ParamSection>
+      <ParamSection title="Sends" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{SENDS.map(({ key, label }) => knob(key, label))}</div>
-      </div>
+      </ParamSection>
     </div>
   );
 };

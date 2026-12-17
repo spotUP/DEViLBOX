@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { ParamSection } from '../shared/ParamSection';
 import type { VL1Config } from '@/engine/vl1/VL1Synth';
 import { DEFAULT_VL1, VL1_SOUND_NAMES, VL1_RHYTHM_NAMES } from '@/engine/vl1/VL1Synth';
 import { Knob } from '@components/controls/Knob';
@@ -28,10 +29,9 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
   const rhythmIdx = Math.min(9, Math.round((merged.rhythm ?? 0) * 9));
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="p-4 text-xs">
       {/* Sound Selection */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Sound</h3>
+      <ParamSection title="Sound" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-1">
           {VL1_SOUND_NAMES.map((name, i) => (
             <button
@@ -47,11 +47,10 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
             </button>
           ))}
         </div>
-      </div>
+      </ParamSection>
 
       {/* ADSR Envelope */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Envelope (ADSR)</h3>
+      <ParamSection title="Envelope (ADSR)" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
           <Knob value={merged.attack ?? 0} min={0} max={1}
             onChange={(v) => updateParam('attack', v)} label="Attack" color="#ef4444" />
@@ -64,22 +63,20 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
           <Knob value={merged.release ?? 0} min={0} max={1}
             onChange={(v) => updateParam('release', v)} label="Release" color="#3b82f6" />
         </div>
-      </div>
+      </ParamSection>
 
       {/* Modulation */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Modulation</h3>
+      <ParamSection title="Modulation" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
           <Knob value={merged.vibrato ?? 0} min={0} max={1}
             onChange={(v) => updateParam('vibrato', v)} label="Vibrato" color="#8b5cf6" />
           <Knob value={merged.tremolo ?? 0} min={0} max={1}
             onChange={(v) => updateParam('tremolo', v)} label="Tremolo" color="#a855f7" />
         </div>
-      </div>
+      </ParamSection>
 
       {/* Master */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Master</h3>
+      <ParamSection title="Master" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
           <Knob value={merged.tune ?? 1} min={0.5} max={1.5}
             onChange={(v) => updateParam('tune', v)} label="Tune" color="#64748b" />
@@ -108,11 +105,10 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
             </div>
           </div>
         </div>
-      </div>
+      </ParamSection>
 
       {/* Rhythm */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Rhythm</h3>
+      <ParamSection title="Rhythm" className="break-inside-avoid mb-3">
         <div className="flex items-center gap-3 mb-2">
           <Knob value={merged.tempo ?? 0.5} min={0} max={1}
             onChange={(v) => updateParam('tempo', v)} label="Tempo" color="#f97316" />
@@ -142,7 +138,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
             </button>
           ))}
         </div>
-      </div>
+      </ParamSection>
     </div>
   );
 };

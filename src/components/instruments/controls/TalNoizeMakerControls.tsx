@@ -5,6 +5,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { SelectControl } from '@components/instruments/shared';
 import type { TalNoizeMakerConfig } from '@/engine/tal-noizemaker/TalNoizeMakerSynth';
@@ -21,10 +22,6 @@ const FILTER_TYPE_NAMES = ['LP24', 'LP12', 'HP', 'BP'];
 const LFO_WAVE_NAMES = ['Tri', 'Saw', 'Square', 'S&H', 'Sine'];
 const LFO_DEST_NAMES = ['Filter', 'Osc', 'PW', 'Pan'];
 const FREE_AD_DEST_NAMES = ['Filter', 'Osc', 'PW', 'Pan'];
-
-const SectionHeader: React.FC<{ title: string }> = ({ title }) => (
-  <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">{title}</h3>
-);
 
 const ToggleButton: React.FC<{
   label: string; value: number;
@@ -48,10 +45,9 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
   const m = { ...DEFAULT_TAL_NOIZEMAKER, ...config } as Required<TalNoizeMakerConfig>;
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="p-4 text-xs">
       {/* ── Oscillators ── */}
-      <div>
-        <SectionHeader title="Oscillators" />
+      <ParamSection title="Oscillators" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Osc 1 */}
           <div className="p-2 rounded bg-dark-bgHover">
@@ -89,11 +85,10 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           <Knob label="Transpose" value={m.transpose} min={0} max={1} color="var(--color-warning)" bipolar onChange={(v) => update('transpose', v)} />
           <Knob label="Vintage Noise" value={m.vintageNoise} min={0} max={1} color="var(--color-text-secondary)" onChange={(v) => update('vintageNoise', v)} />
         </div>
-      </div>
+      </ParamSection>
 
       {/* ── Filter ── */}
-      <div>
-        <SectionHeader title="Filter" />
+      <ParamSection title="Filter" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3 items-end">
           <Knob label="Cutoff" value={m.cutoff} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('cutoff', v)} />
           <Knob label="Reso" value={m.resonance} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('resonance', v)} />
@@ -104,11 +99,10 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           <Knob label="High Pass" value={m.highPass} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('highPass', v)} />
           <SelectControl label="Type" value={m.filterType} options={FILTER_TYPE_NAMES} onChange={(v) => update('filterType', v)} />
         </div>
-      </div>
+      </ParamSection>
 
       {/* ── Envelopes ── */}
-      <div>
-        <SectionHeader title="Envelopes" />
+      <ParamSection title="Envelopes" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Amp Envelope */}
           <div className="p-2 rounded bg-dark-bgHover">
@@ -145,11 +139,10 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
             <SelectControl label="Dest" value={m.freeAdDestination} options={FREE_AD_DEST_NAMES} onChange={(v) => update('freeAdDestination', v)} />
           </div>
         </div>
-      </div>
+      </ParamSection>
 
       {/* ── LFOs ── */}
-      <div>
-        <SectionHeader title="LFOs" />
+      <ParamSection title="LFOs" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* LFO 1 */}
           <div className="p-2 rounded bg-dark-bgHover">
@@ -179,11 +172,10 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
             </div>
           </div>
         </div>
-      </div>
+      </ParamSection>
 
       {/* ── Effects ── */}
-      <div>
-        <SectionHeader title="Effects" />
+      <ParamSection title="Effects" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Chorus */}
           <div className="p-2 rounded bg-dark-bgHover">
@@ -221,11 +213,10 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
             </div>
           </div>
         </div>
-      </div>
+      </ParamSection>
 
       {/* ── Performance ── */}
-      <div>
-        <SectionHeader title="Performance" />
+      <ParamSection title="Performance" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3 items-end">
           <Knob label="Volume" value={m.volume} min={0} max={1} color="var(--color-success)" onChange={(v) => update('volume', v)} />
           <Knob label="Porta" value={m.portamento} min={0} max={1} color="var(--color-accent)" onChange={(v) => update('portamento', v)} />
@@ -240,7 +231,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           <Knob label="Detune" value={m.detune} min={0} max={1} color="var(--color-accent-secondary)" onChange={(v) => update('detune', v)} />
           <Knob label="Bitcrusher" value={m.oscBitcrusher} min={0} max={1} color="var(--color-warning)" onChange={(v) => update('oscBitcrusher', v)} />
         </div>
-      </div>
+      </ParamSection>
     </div>
   );
 };
