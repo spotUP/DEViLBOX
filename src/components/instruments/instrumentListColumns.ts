@@ -6,6 +6,12 @@
  * of space between the columns").
  */
 
+import type { InstrumentConfig } from '@typedefs/instrument';
+import { getInstrumentSynthInfo } from '@constants/synthCategories';
+import { getSynthBadge } from '@constants/channelTypeCompat';
+import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { sortEntries, type SortState } from '@/lib/file/sortEntries';
+
 export interface InstrumentColumnsInput {
   /** Names drawn as ASCII art: the name track is as wide as the widest name. */
   artMode: boolean;
@@ -52,4 +58,40 @@ export function instrumentGridTemplate(i: InstrumentColumnsInput): string {
       case 'actions': return 'max-content';
     }
   }).join(' ');
+}
+
+/** Columns the instrument list header can sort by; `slot` ascending is the default (slot order). */
+export type InstrumentSortColumn = 'slot' | 'name' | 'type' | 'channel';
+
+export const INSTRUMENT_SORT_LABELS: Record<InstrumentSortColumn, string> = {
+  slot: 'Number',
+  name: 'Name',
+  type: 'Type',
+  channel: 'Channel',
+};
+
+export const DEFAULT_INSTRUMENT_SORT: SortState<InstrumentSortColumn> = { key: 'slot', dir: 'asc' };
+
+/** A sample player's channel type is PCM by definition: the type badge already says it, so no channel badge. */
+export const isSamplePlayer = (synthType: string): boolean => synthType === 'Sampler' || synthType === 'Player';
+
+/** Text of the type badge, shared by the row and the sort. */
+export function instrumentTypeLabel(ins: InstrumentConfig): string {
+  return ins.metadata?.displayType || getInstrumentSynthInfo(ins)?.shortName || ins.synthType;
+}
+
+/**
+ * The list's display order. View only: returns a sorted copy and never touches
+ * slot ids, so pattern data and selection (by id) are unaffected.
+ */
+export function sortInstrumentsForView(
+  instruments: readonly InstrumentConfig[],
+  sort: SortState<InstrumentSortColumn>,
+): InstrumentConfig[] {
+  return sortEntries(instruments, sort, {
+    slot: (i) => i.id,
+    name: (i) => instrumentDisplayName(i),
+    type: (i) => instrumentTypeLabel(i),
+    channel: (i) => (isSamplePlayer(i.synthType) ? undefined : getSynthBadge(i.synthType).label),
+  }, { tieBreak: 'slot' });
 }

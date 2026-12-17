@@ -14,12 +14,16 @@ import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useShallow } from 'zustand/react/shallow';
 import { getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { getSynthBadge } from '@constants/channelTypeCompat';
-import { instrumentGridTemplate } from './instrumentListColumns';
+import {
+  instrumentGridTemplate, instrumentColumns, sortInstrumentsForView, instrumentTypeLabel, isSamplePlayer,
+  DEFAULT_INSTRUMENT_SORT, INSTRUMENT_SORT_LABELS, type InstrumentSortColumn, type InstrumentColumnsInput,
+} from './instrumentListColumns';
+import { SortHeaderCell } from '@components/common/SortHeaderCell';
+import type { SortState } from '@/lib/file/sortEntries';
 
 /** Each row takes the list's column tracks, so cells align across rows. */
 const ROW_SUBGRID: React.CSSProperties = { gridTemplateColumns: 'subgrid', gridColumn: '1 / -1' };
 
-const isSamplePlayer = (synthType: string): boolean => synthType === 'Sampler' || synthType === 'Player';
 /** A KlysSynth entry backed by a slot of the loaded klystrack song (the engine owns its instrument data). */
 const isKlysSongSlot = (inst: InstrumentConfig): boolean =>
   inst.synthType === 'KlysSynth' && !isStandaloneKlysInstrument(klysInstrumentIndex(inst.id));
@@ -154,6 +158,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   })));
 
   const instrumentColors = useInstrumentColorTable();
+  const [sort, setSort] = useState<SortState<InstrumentSortColumn>>(DEFAULT_INSTRUMENT_SORT);
   const { useHexNumbers, activeSystemPreset, showNewInstrumentBrowser, setShowNewInstrumentBrowser } = useUIStore(useShallow(s => ({
     useHexNumbers: s.useHexNumbers,
     activeSystemPreset: s.activeSystemPreset,
@@ -571,8 +576,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     }, 0);
   };
 
-  // Sort instruments by ID
-  const sortedInstruments = [...instruments].sort((a, b) => a.id - b.id);
+  // Header sort is view only: slots, ids and pattern data never change.
+  const sortedInstruments = sortInstrumentsForView(instruments, sort);
 
   // Filter by active system preset's compatible synth types (if any)
   const activePreset = activeSystemPreset
@@ -613,7 +618,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       2 + (isFT2 && (ins.synthType === 'HivelySynth' || ins.synthType === 'Sampler') ? 2 : 0) + (instruments.length > 1 ? 1 : 0)),
   );
   const hasStatus = isFT2 && visibleInstruments.some((ins) => !!ins.loadError);
-  const gridTemplate = instrumentGridTemplate({
+  const columnsInput: InstrumentColumnsInput = {
     artMode,
     longestNameLength: Math.max(0, ...visibleInstruments.map((ins) => [...instrumentDisplayName(ins)].length)),
     showBadges: isFT2 || !compact,
@@ -621,7 +626,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     hasStatus,
     hasLoop: !isFT2,
     actionSlots,
-  });
+  };
+  const gridTemplate = instrumentGridTemplate(columnsInput);
 
   // Show action bar if any action buttons are enabled
   const showActionBar = isFT2;
@@ -672,6 +678,18 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
         style={!isFT2 ? { maxHeight } : undefined}
       >
         <div className={`grid${artMode ? ' w-max min-w-full' : ''}`} style={{ gridTemplateColumns: gridTemplate }}>
+        {/* Column headers: a row of the same grid, so they line up with the cells */}
+        <div
+          style={ROW_SUBGRID}
+          data-instrument-list-header=""
+          className={`sticky top-0 z-10 grid items-center gap-x-2 py-1 bg-tracker-row-even ${isFT2 ? 'px-2' : 'px-3 border-l-2 border-transparent'}`}
+        >
+          {/* "Number" spans the slot and icon tracks: the slot track alone is too narrow for the word */}
+          {instrumentColumns(columnsInput).filter((col) => col !== 'icon').map((col) => col in INSTRUMENT_SORT_LABELS ? (
+            <SortHeaderCell key={col} column={col as InstrumentSortColumn} label={INSTRUMENT_SORT_LABELS[col as InstrumentSortColumn]}
+              sort={sort} onSort={setSort} className={col === 'slot' ? 'col-span-2' : ''} />
+          ) : <span key={col} />)}
+        </div>
         {visibleInstruments.map((instrument) => {
           // The slot number the pattern cells name - not the list position:
           // a song with empty slots keeps its gaps (micro15.mod: 13, 16, 18).
@@ -775,7 +793,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     Asked for 2026-09-22. */}
                 <span className="min-w-0">
                   <span {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : 'bg-ft2-header text-ft2-textDim border-ft2-border')}>
-                    {instrument.metadata?.displayType || synthInfo?.shortName || instrument.synthType}
+                    {instrumentTypeLabel(instrument)}
                   </span>
                 </span>
 
@@ -1016,7 +1034,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 {!compact && (
                   <span className="min-w-0">
                     <span {...instrumentChipProps(instrumentColors[instrument.id]?.[0], 'bg-dark-bgSecondary text-text-muted border-dark-border')}>
-                      {instrument.metadata?.displayType || synthInfo?.shortName || instrument.synthType}
+                      {instrumentTypeLabel(instrument)}
                     </span>
                   </span>
                 )}
