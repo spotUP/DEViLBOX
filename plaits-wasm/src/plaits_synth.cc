@@ -4,7 +4,12 @@
  * Plaits renders at its fixed 48 kHz in 12-sample blocks; each voice is linearly resampled to the host rate.
  * The module's TRIG and LEVEL jacks are driven by the note: TRIG patched = each note-on is a trigger (internal
  * decay envelope, low pass gate ping); LEVEL patched = velocity while held, zero after release (gate on the LPG).
- * The wrapper adds velocity, volume and a release fade so unpatched drones stop on note-off. */
+ * The wrapper adds velocity, volume and a release fade so unpatched drones stop on note-off.
+ * The Frequency pot follows the module's ui.cc (firmware 1.2, ENABLE_LFO_MODE): octave setting 0 = low frequency
+ * range, 1..8 = one octave with +/-7 semitones, 9 = +/-4 octaves; 0 V on V/OCT = the played note against middle C.
+ * The MODEL, FM, HARMONICS, TIMBRE and MORPH jacks take an internal source (velocity, a triangle low frequency
+ * oscillator, or a random value per note) scaled by one depth; jack gains are settings.cc's calibration scales
+ * with depth 1 = full converter range. A jack with no source is unpatched, so upstream normals it as the module does. */
 #include <new>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,9 +35,17 @@ enum {
   PP_AUX_MIX,     /* 0 = OUT, 1 = AUX */
   PP_VOLUME,
   PP_RELEASE,     /* 0..1 */
+  PP_OCTAVE,      /* 0..9: hidden parameter of the Harmonics pot (ui.cc octave_ * 10) */
+  PP_MODEL_SOURCE,     /* jack sources: 0 unpatched, 1 velocity, 2 low frequency oscillator, 3 random per note */
+  PP_FM_SOURCE,
+  PP_HARMONICS_SOURCE,
+  PP_TIMBRE_SOURCE,
+  PP_MORPH_SOURCE,
+  PP_LFO_RATE,    /* 0..1: 0.05 Hz .. 51 Hz */
+  PP_MOD_DEPTH,   /* 0..1: level of the internal sources */
   PP_NUM
 };
-static const float kDefaults[PP_NUM] = {8, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 1, 0, 0, 0.8f, 0.2f};
+static const float kDefaults[PP_NUM] = {8, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 1, 0, 0, 0.8f, 0.2f, 9, 0, 0, 0, 0, 0, 0.5f, 0.5f};
 
 enum { NV = 4, kEngineBuffer = 16384, kRender = 12 };
 static float g_sr = 48000.0f;
@@ -44,17 +57,29 @@ struct pvoice {
   int pos;
   float prev_o, cur_o, prev_a, cur_a, frac;
   int note, held, active, trig_pending;
-  float vel, gate;
+  float vel, gate, rnd;
   unsigned age;
 };
 
 struct plaits_t {
   float p[PP_NUM];
   pvoice *vc[NV];
-  unsigned clock;
+  unsigned clock, seed;
+  float lfo_phase;
 };
 
 static float clamp01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
+
+/* Jack voltage of an internal source, -1..+1 before the jack's calibration scale. */
+static float source(const plaits_t *s, const pvoice *v, int param) {
+  const float depth = clamp01(s->p[PP_MOD_DEPTH]);
+  switch ((int)(s->p[param] + 0.5f)) {
+    case 1: return v->vel * depth;
+    case 2: return (s->lfo_phase < 0.5f ? 4.0f * s->lfo_phase - 1.0f : 3.0f - 4.0f * s->lfo_phase) * depth;
+    case 3: return v->rnd * depth;
+  }
+  return 0.0f;
+}
 
 static void render_block(plaits_t *s, pvoice *v) {
   Patch patch;
@@ -65,7 +90,11 @@ static void render_block(plaits_t *s, pvoice *v) {
   patch.harmonics = clamp01(s->p[PP_HARMONICS]);
   patch.timbre = clamp01(s->p[PP_TIMBRE]);
   patch.morph = clamp01(s->p[PP_MORPH]);
-  patch.note = 60.0f + (clamp01(s->p[PP_FREQUENCY]) * 2.0f - 1.0f) * 24.0f;
+  const float transposition = clamp01(s->p[PP_FREQUENCY]) * 2.0f - 1.0f;
+  const int octave = (int)(s->p[PP_OCTAVE] + 0.5f);
+  if (octave <= 0) patch.note = -48.37f + transposition * 60.0f;        /* ui.cc Poll, ENABLE_LFO_MODE */
+  else if (octave >= 9) patch.note = 60.0f + transposition * 48.0f;
+  else patch.note = transposition * 7.0f + (float)octave * 12.0f;
   patch.frequency_modulation_amount = clamp01(s->p[PP_FM_AMOUNT]) * 2.0f - 1.0f;
   patch.timbre_modulation_amount = clamp01(s->p[PP_TIMBRE_AMOUNT]) * 2.0f - 1.0f;
   patch.morph_modulation_amount = clamp01(s->p[PP_MORPH_AMOUNT]) * 2.0f - 1.0f;
@@ -79,6 +108,15 @@ static void render_block(plaits_t *s, pvoice *v) {
   mod.trigger = (v->held && !v->trig_pending) ? 1.0f : 0.0f;
   v->trig_pending = 0;
   mod.level = v->held ? v->vel : 0.0f;
+  /* settings.cc calibration scales: MODEL 1.03, FM 60 semitones, HARMONICS 1, TIMBRE and MORPH 1.6 */
+  mod.engine = source(s, v, PP_MODEL_SOURCE) * 1.03f;
+  mod.frequency = source(s, v, PP_FM_SOURCE) * 60.0f;
+  mod.harmonics = source(s, v, PP_HARMONICS_SOURCE);
+  mod.timbre = source(s, v, PP_TIMBRE_SOURCE) * 1.6f;
+  mod.morph = source(s, v, PP_MORPH_SOURCE) * 1.6f;
+  mod.frequency_patched = s->p[PP_FM_SOURCE] >= 0.5f;
+  mod.timbre_patched = s->p[PP_TIMBRE_SOURCE] >= 0.5f;
+  mod.morph_patched = s->p[PP_MORPH_SOURCE] >= 0.5f;
   v->voice.Render(patch, mod, v->frames, kRender);
   v->pos = 0;
 }
@@ -136,6 +174,8 @@ void plaits_note_on(void *h, int note, int velocity) {
   v->active = 1;
   v->gate = 1.0f;
   v->trig_pending = 1;
+  s->seed = s->seed * 1664525u + 1013904223u;
+  v->rnd = (float)(s->seed >> 8) * (2.0f / 16777216.0f) - 1.0f;
   v->age = ++s->clock;
 }
 
@@ -194,6 +234,8 @@ void plaits_process(void *h, float *outL, float *outR, int n) {
   const float rel_sec = 0.005f * exp2f(clamp01(s->p[PP_RELEASE]) * 10.6f);
   const float rel = expf(-10.0f / (rel_sec * g_sr));
   const bool level_patched = s->p[PP_LEVEL] >= 0.5f;
+  s->lfo_phase += (float)n * 0.05f * exp2f(clamp01(s->p[PP_LFO_RATE]) * 10.0f) / g_sr;
+  s->lfo_phase -= floorf(s->lfo_phase);
   for (int i = 0; i < NV; i++) {
     pvoice *v = s->vc[i];
     if (!v->active) continue;

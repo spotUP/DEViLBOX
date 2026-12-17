@@ -3,6 +3,9 @@
  *
  * DSP: upstream Plaits 1.2 (plaits-wasm/upstream, MIT, Emilie Gillet), all 24 engines, wrapped in
  * plaits-wasm/src/plaits_synth.cc (4 voices, note-driven TRIG/LEVEL jacks, release fade, volume).
+ * The Frequency knob follows the module's octave range setting (ui.cc). The MODEL, FM, HARMONICS, TIMBRE and
+ * MORPH jacks take an internal source each (velocity, low frequency oscillator, random per note).
+ * Audit of module against DEViLBOX: thoughts/shared/research/plaits-parameter-audit-2026-12-17.md.
  * Worklet: public/plaits/Plaits.worklet.js. Integration pattern: BraidsSynth.
  */
 
@@ -27,6 +30,14 @@ export const PlaitsParam = {
   AUX_MIX: 12,
   VOLUME: 13,
   RELEASE: 14,
+  OCTAVE: 15,
+  MODEL_SOURCE: 16,
+  FM_SOURCE: 17,
+  HARMONICS_SOURCE: 18,
+  TIMBRE_SOURCE: 19,
+  MORPH_SOURCE: 20,
+  LFO_RATE: 21,
+  MODULATION_DEPTH: 22,
 } as const;
 
 /**
@@ -77,7 +88,7 @@ export interface PlaitsConfig {
   harmonics: number;     // 0..1
   timbre: number;        // 0..1
   morph: number;         // 0..1
-  frequency: number;     // 0..1: -24..+24 semitones, 0.5 = played note
+  frequency: number;     // 0..1 over the range `octave` selects, 0.5 = centre
   fmAmount: number;      // attenuverters 0..1 = -1..+1 (0.5 = off)
   timbreAmount: number;
   morphAmount: number;
@@ -88,6 +99,14 @@ export interface PlaitsConfig {
   auxMix: number;        // 0..1: OUT to AUX output
   volume: number;        // 0..1
   release: number;       // 0..1: fade after note-off
+  octave: number;        // 0..9: Frequency knob range, index into PLAITS_OCTAVE_NAMES (hidden parameter of the Harmonics pot)
+  modelSource: number;   // 0..3: what feeds the MODEL jack, index into PLAITS_SOURCE_NAMES
+  fmSource: number;      // 0..3: FM jack; patched also takes the FM attenuverter off the internal envelope
+  harmonicsSource: number; // 0..3: HARMONICS jack
+  timbreSource: number;  // 0..3: TIMBRE jack
+  morphSource: number;   // 0..3: MORPH jack
+  lfoRate: number;       // 0..1: 0.05 Hz .. 51 Hz, the internal low frequency oscillator
+  modulationDepth: number; // 0..1: level of every patched source
 }
 
 export const DEFAULT_PLAITS: PlaitsConfig = {
@@ -106,13 +125,44 @@ export const DEFAULT_PLAITS: PlaitsConfig = {
   auxMix: 0,
   volume: 0.8,
   release: 0.2,
+  octave: 9,
+  modelSource: 0,
+  fmSource: 0,
+  harmonicsSource: 0,
+  timbreSource: 0,
+  morphSource: 0,
+  lfoRate: 0.5,
+  modulationDepth: 0.5,
 };
 
 /** Index order = PlaitsParam */
 export const PLAITS_CONFIG_KEYS: (keyof PlaitsConfig)[] = [
   'engine', 'harmonics', 'timbre', 'morph', 'frequency', 'fmAmount', 'timbreAmount', 'morphAmount',
   'decay', 'lpgColour', 'triggerPatched', 'levelPatched', 'auxMix', 'volume', 'release',
+  'octave', 'modelSource', 'fmSource', 'harmonicsSource', 'timbreSource', 'morphSource', 'lfoRate', 'modulationDepth',
 ];
+
+/** Frequency knob ranges in `octave` order (ui.cc): the module's eight LEDs plus the two ends. */
+export const PLAITS_OCTAVE_NAMES = [
+  'Low Frequency Range', 'Octave 1 (C0)', 'Octave 2 (C1)', 'Octave 3 (C2)', 'Octave 4 (C3)', 'Octave 5 (C4)',
+  'Octave 6 (C5)', 'Octave 7 (C6)', 'Octave 8 (C7)', 'Full Range (8 Octaves)',
+] as const;
+
+/** What can feed a CV jack, in source-index order. */
+export const PLAITS_SOURCE_NAMES = ['Unpatched', 'Velocity', 'Low Frequency Oscillator', 'Random per Note'] as const;
+
+/** The five CV jacks with a selectable source, and the largest value of every stepped key. */
+export const PLAITS_SOURCE_KEYS = ['modelSource', 'fmSource', 'harmonicsSource', 'timbreSource', 'morphSource'] as const;
+export const PLAITS_STEPPED_MAX: Partial<Record<keyof PlaitsConfig, number>> = {
+  engine: 23, triggerPatched: 1, levelPatched: 1, octave: 9,
+  modelSource: 3, fmSource: 3, harmonicsSource: 3, timbreSource: 3, morphSource: 3,
+};
+
+/** Internal low frequency oscillator rate text (plaits_synth.cc: 0.05 Hz * 2^(10 * v)). */
+export const plaitsLfoRateLabel = (v: number): string => {
+  const hz = 0.05 * 2 ** (v * 10);
+  return `${hz < 10 ? hz.toFixed(2) : hz.toFixed(1)} Hz`;
+};
 
 /** Attenuverter knob text: 0..1 shown as -100..+100 percent. */
 export const plaitsAmountLabel = (v: number): string => {
@@ -120,9 +170,20 @@ export const plaitsAmountLabel = (v: number): string => {
   return p > 0 ? `+${p}%` : `${p}%`;
 };
 
-/** Frequency knob text: semitones around the played note. */
-export const plaitsFrequencyLabel = (v: number): string => {
-  const st = (v * 2 - 1) * 24;
+/**
+ * Semitones the Frequency knob adds to the played note (ui.cc; plaits_synth.cc sends note - 60 on V/OCT).
+ * Octave 0 is the low frequency range, 9 the full eight octaves, 1..8 one octave each with a +-7 semitone knob.
+ */
+export const plaitsFrequencySemitones = (v: number, octave: number): number => {
+  const t = v * 2 - 1;
+  if (octave <= 0) return -48.37 + t * 60 - 60;
+  if (octave >= 9) return t * 48;
+  return t * 7 + octave * 12 - 60;
+};
+
+/** Frequency knob text: semitones from the played note. */
+export const plaitsFrequencyLabel = (v: number, octave: number = DEFAULT_PLAITS.octave): string => {
+  const st = plaitsFrequencySemitones(v, octave);
   return `${st >= 0 ? '+' : ''}${st.toFixed(1)} st`;
 };
 

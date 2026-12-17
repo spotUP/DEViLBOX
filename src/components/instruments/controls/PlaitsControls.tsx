@@ -5,8 +5,8 @@
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import {
-  DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES,
-  plaitsAmountLabel, plaitsFrequencyLabel, type PlaitsConfig,
+  DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES,
+  plaitsAmountLabel, plaitsFrequencyLabel, plaitsLfoRateLabel, type PlaitsConfig,
 } from '@/engine/plaits/PlaitsSynth';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
@@ -24,6 +24,14 @@ const ENGINE_OPTIONS = PLAITS_BANK_NAMES.map((bank, b) => ({
   label: bank,
   options: PLAITS_ENGINE_NAMES.slice(b * 8, b * 8 + 8).map((name, i) => ({ value: String(b * 8 + i), label: name })),
 }));
+
+const OCTAVE_OPTIONS = PLAITS_OCTAVE_NAMES.map((label, i) => ({ value: String(i), label }));
+const SOURCE_OPTIONS = PLAITS_SOURCE_NAMES.map((label, i) => ({ value: String(i), label }));
+const JACKS: readonly (readonly [keyof PlaitsConfig, string])[] = [
+  ['modelSource', 'Model'], ['fmSource', 'Frequency Modulation'], ['harmonicsSource', 'Harmonics'],
+  ['timbreSource', 'Timbre'], ['morphSource', 'Morph'],
+];
+const SELECT = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 
 const HUES = ['cyan', 'violet'] as const;
 const noMarkerValue = () => 0;
@@ -73,7 +81,7 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
       <div>
         <h3 className={HEADING}>Oscillator</h3>
         <div className="flex flex-wrap gap-3">
-          {knob('frequency', 'Frequency', plaitsFrequencyLabel)}
+          {knob('frequency', 'Frequency', (v) => plaitsFrequencyLabel(v, merged.octave))}
           {knob('harmonics', 'Harmonics', pct, harmonicsLabel)}
           {knob('timbre', 'Timbre', pct, timbreLabel)}
           {knob('morph', 'Morph', pct, morphLabel)}
@@ -81,6 +89,10 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
         <p className="text-[9px] font-mono text-text-muted mt-1">
           Harmonics: {harmonicsLabel} / Timbre: {timbreLabel} / Morph: {morphLabel}
         </p>
+        <label className="flex items-center gap-2 mt-2 text-[10px] font-mono text-text-secondary">
+          Frequency Range
+          <CustomSelect value={String(Math.round(merged.octave))} onChange={(v) => updateParam('octave', Number(v))} options={OCTAVE_OPTIONS} className={SELECT} />
+        </label>
       </div>
       <div>
         <h3 className={HEADING}>Modulation Amounts</h3>
@@ -88,6 +100,24 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
           {knob('fmAmount', 'FM Amount', plaitsAmountLabel, 'Frequency modulation attenuverter', true)}
           {knob('timbreAmount', 'Timbre Amount', plaitsAmountLabel, 'Timbre attenuverter', true)}
           {knob('morphAmount', 'Morph Amount', plaitsAmountLabel, 'Morph attenuverter', true)}
+        </div>
+        <p className="text-[9px] font-mono text-text-muted mt-1">
+          A jack left unpatched puts its attenuverter on the internal decay envelope, as on the module.
+        </p>
+      </div>
+      <div>
+        <h3 className={HEADING}>Control Voltage Jacks</h3>
+        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 mb-2 text-[10px] font-mono text-text-secondary">
+          {JACKS.map(([key, label]) => (
+            <React.Fragment key={key}>
+              <span>{label}</span>
+              <CustomSelect value={String(Math.round(merged[key]))} onChange={(v) => updateParam(key, Number(v))} options={SOURCE_OPTIONS} className={SELECT} />
+            </React.Fragment>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {knob('lfoRate', 'Oscillator Rate', plaitsLfoRateLabel, 'Internal low frequency oscillator rate')}
+          {knob('modulationDepth', 'Depth', pct, 'Level of every patched source')}
         </div>
       </div>
       <div>

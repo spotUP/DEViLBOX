@@ -27,7 +27,7 @@ const TWEAKS: Partial<PlaitsConfig>[] = [
   { harmonics: 0.4, timbre: 0.5, morph: 0.5, decay: 0.6 },                      // Particle Noise
   { harmonics: 0.3, timbre: 0.5, morph: 0.6 },                                  // Inharmonic String
   { harmonics: 0.5, timbre: 0.5, morph: 0.6 },                                  // Modal Resonator
-  { harmonics: 0.5, timbre: 0.4, morph: 0.6, frequency: 0.25 },                 // Analog Bass Drum
+  { harmonics: 0.5, timbre: 0.4, morph: 0.6, frequency: 0.375 },                 // Analog Bass Drum
   { harmonics: 0.4, timbre: 0.5, morph: 0.5 },                                  // Analog Snare Drum
   { harmonics: 0.6, timbre: 0.7, morph: 0.4 },                                  // Analog Hi-Hat
 ];

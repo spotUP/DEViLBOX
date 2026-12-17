@@ -11,7 +11,7 @@ import type { SynthType } from '@typedefs/instrument';
 import { UADE_PARAMETER_MAP } from './uadeParameterMaps';
 import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
 import { BRAIDS_SETTINGS, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
-import { PLAITS_ENGINE_NAMES } from '@/engine/plaits/PlaitsSynth';
+import { PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import { ELEMENTS_MODEL_NAMES } from '@/engine/elements/ElementsSynth';
 import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES } from '@/engine/rings/RingsSynth';
 import {
@@ -1258,6 +1258,14 @@ export const PLAITS_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'plaits.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, page: 1, index: 4, ccNumber: 72, isAutomatable: true },
   { id: 'plaits.triggerPatched', name: 'Trigger Patched', section: NKSSection.ENVELOPE, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 1, index: 5, isAutomatable: true },
   { id: 'plaits.levelPatched', name: 'Level Patched', section: NKSSection.ENVELOPE, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 1, index: 6, isAutomatable: true },
+  { id: 'plaits.octave', name: 'Frequency Range', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 9, defaultValue: 9, valueStrings: [...PLAITS_OCTAVE_NAMES], page: 1, index: 7, isAutomatable: true },
+  { id: 'plaits.modelSource', name: 'Model Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...PLAITS_SOURCE_NAMES], page: 2, index: 0, isAutomatable: true },
+  { id: 'plaits.fmSource', name: 'FM Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...PLAITS_SOURCE_NAMES], page: 2, index: 1, isAutomatable: true },
+  { id: 'plaits.harmonicsSource', name: 'Harmonics Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...PLAITS_SOURCE_NAMES], page: 2, index: 2, isAutomatable: true },
+  { id: 'plaits.timbreSource', name: 'Timbre Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...PLAITS_SOURCE_NAMES], page: 2, index: 3, isAutomatable: true },
+  { id: 'plaits.morphSource', name: 'Morph Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...PLAITS_SOURCE_NAMES], page: 2, index: 4, isAutomatable: true },
+  { id: 'plaits.lfoRate', name: 'Low Frequency Oscillator Rate', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 5, isAutomatable: true },
+  { id: 'plaits.modulationDepth', name: 'Modulation Depth', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 6, ccNumber: 1, isAutomatable: true },
 ];
 
 // BRAIDS (macro oscillator; ids match BraidsControls paramKey)

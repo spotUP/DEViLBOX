@@ -359,11 +359,11 @@ function routeDfdAcidKnob(field: string, normalized: number, instrumentId?: numb
 }
 
 /**
- * A Plaits knob (`plaits.<key>`): the config holds 0..1 for every knob, 0..23 for `engine` and 0/1 for the patch toggles,
+ * A Plaits knob (`plaits.<key>`): the config holds 0..1 for every knob and an index for the stepped keys (PLAITS_STEPPED_MAX),
  * so the value is written through the store only (the synth follows the store), like routeDfdAcidKnob.
  */
 function routePlaitsKnob(field: string, normalized: number, instrumentId?: number): void {
-  void import('@/engine/plaits/PlaitsSynth').then(({ PLAITS_CONFIG_KEYS, DEFAULT_PLAITS }) => {
+  void import('@/engine/plaits/PlaitsSynth').then(({ PLAITS_CONFIG_KEYS, DEFAULT_PLAITS, PLAITS_STEPPED_MAX }) => {
     const key = PLAITS_CONFIG_KEYS.find(k => k === field);
     if (!key) return;
     const store = useInstrumentStore.getState();
@@ -372,7 +372,8 @@ function routePlaitsKnob(field: string, normalized: number, instrumentId?: numbe
     if (!instrument || id === null || id === undefined) return;
     const pending = _pendingConfigUpdates.get(id)?.plaits as Record<string, number> | undefined;
     const n = Math.min(1, Math.max(0, normalized));
-    const value = key === 'engine' ? Math.round(n * 23) : key === 'triggerPatched' || key === 'levelPatched' ? Math.round(n) : n;
+    const steps = PLAITS_STEPPED_MAX[key];
+    const value = steps === undefined ? n : Math.round(n * steps);
     scheduleConfigUpdate(id, { plaits: { ...DEFAULT_PLAITS, ...instrument.plaits, ...pending, [key]: value } });
   });
 }
