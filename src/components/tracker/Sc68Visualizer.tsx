@@ -49,6 +49,7 @@ export const Sc68Visualizer: React.FC = () => {
   const songName = useTrackerStore(s => s.patterns[s.currentPatternIndex]?.name ?? '');
   const editorMode = useFormatStore(s => s.editorMode);
   const scopeLabel = useFormatStore(useShallow(s => scopeFormatLabel(s)));
+  const unmatchedReason = useFormatStore(s => s.gridUnmatchedReason);
 
   const cycleMode = useCallback(() => {
     setMode(m => VIZ_MODES[(VIZ_MODES.indexOf(m) + 1) % VIZ_MODES.length]);
@@ -237,6 +238,11 @@ export const Sc68Visualizer: React.FC = () => {
           {VIZ_LABELS[mode]}
         </Button>
       </div>
+      {unmatchedReason && (
+        <div className="px-3 py-1 border-b border-dark-border text-[11px] text-text-secondary shrink-0" role="note">
+          {unmatchedReason}
+        </div>
+      )}
       {/* Canvas */}
       <div className="flex-1 min-h-0 relative cursor-pointer" onClick={cycleMode}>
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />

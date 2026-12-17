@@ -237,6 +237,8 @@ export interface FormatStore {
   sunvoxFileData: ArrayBuffer | null;
   uadeEditableFileData: ArrayBuffer | null;
   uadeEditableFileName: string | null;
+  /** Why the song has no decoded grid (TrackerSong.gridUnmatchedReason); the scope view prints it. */
+  gridUnmatchedReason: string | null;
   /** SunTronic V1.3 native-engine module bytes (attached when engine pref =
    *  'native'). Drives SunTronicSongEngine directly — see NativeEngineRouting. */
   sunTronicSongFileData: ArrayBuffer | null;
@@ -865,6 +867,7 @@ export const useFormatStore = create<FormatStore>()(
     tfmxFileData: null,
     tfmxSmplData: null,
     uadeEditableFileName: null,
+    gridUnmatchedReason: null,
     tfmxTimingTable: null,
     tfmxNative: null,
     tfmxSelectedPattern: 0,
@@ -1652,6 +1655,7 @@ export const useFormatStore = create<FormatStore>()(
         state.sunTronicCompanionPcm = (song as any).sunTronicCompanionPcm ?? null;
         state.sunTronicNative = song.sunTronicNative ?? null;
         state.uadeEditableFileName = (song as any).uadeEditableFileName ?? null;
+        state.gridUnmatchedReason = song.gridUnmatchedReason ?? null;
         // openSong names the file only after the load: its name is taken from the load here, or the theme switched twice.
         state.sourceFileName = (song as any).sourceFileName ?? useSongLoadStore.getState().fileName ?? null;
         state.sourceThemeKey = song.themeKey ?? null;
@@ -2030,6 +2034,7 @@ export const useFormatStore = create<FormatStore>()(
       state.sunvoxFileData = null;
       state.uadeEditableFileData = null;
       state.uadeEditableFileName = null;
+      state.gridUnmatchedReason = null;
       state.sunTronicSongFileData = null;
       state.sunTronicCompanionPcm = null;
       state.sunTronicNative = null;
