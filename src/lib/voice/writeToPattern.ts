@@ -219,7 +219,7 @@ export function planTakeSegments(
 }
 
 /** A new pattern for a segment, built from plain (non-draft) patterns. */
-function newSegmentPattern(source: Pattern, kind: 'copy' | 'empty'): Pattern {
+export function newSegmentPattern(source: Pattern, kind: 'copy' | 'empty'): Pattern {
   const pattern = structuredClone(source);
   pattern.id = idGenerator.generate('pattern');
   if (kind === 'empty') for (const channel of pattern.channels) channel.rows = channel.rows.map(() => ({ ...EMPTY_CELL }));
