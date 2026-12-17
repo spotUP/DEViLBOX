@@ -285,6 +285,24 @@ describe('open-firmware hardware UIs', () => {
     expect(plaits().engine).toBe(DEFAULT_PLAITS.engine + 1 + 8);
     fireEvent.click(screen.getByRole('radio', { name: PLAITS_ENGINE_NAMES[DEFAULT_PLAITS.engine + 8] }));
     expect(plaits().engine).toBe(DEFAULT_PLAITS.engine + 8);
+
+    // the drawn jacks: a CV jack steps its source, Trigger toggles its patched flag
+    const timbreJack = screen.getByRole('button', { name: 'Timbre Jack' });
+    expect(timbreJack.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(timbreJack);
+    expect(plaits().timbreSource).toBe(1);
+    expect(screen.getByRole('button', { name: 'Timbre Jack' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Trigger Jack' }));
+    expect(plaits().triggerPatched).toBe(DEFAULT_PLAITS.triggerPatched >= 0.5 ? 0 : 1);
+    // every other config key has a control on the faceplate or in the settings beside it
+    for (const name of ['Frequency', 'Harmonics', 'Morph', 'Timbre Amount', 'FM Amount', 'Morph Amount',
+      'Decay', 'Gate Colour', 'Oscillator Rate', 'Depth', 'Aux Mix', 'Release', 'Volume']) {
+      expect(screen.getByRole('slider', { name }), name).toBeTruthy();
+    }
+    for (const name of ['Model Jack', 'FM Jack', 'Morph Jack', 'Harmonics Jack', 'Level Jack']) {
+      expect(screen.getByRole('button', { name }), name).toBeTruthy();
+    }
+    expect(screen.getByTitle('Frequency Range')).toBeTruthy();
   });
 
   it('Elements: a faceplate knob writes instrument.elements, Model steps the resonator model', () => {

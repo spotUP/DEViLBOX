@@ -1,22 +1,49 @@
 /**
  * PlaitsHardwareUI.tsx - Mutable Instruments Plaits faceplate (design: Emilie Gillet, MIT).
- * Layout follows the module: engine and bank buttons over the 8-LED engine column, the big Frequency and
- * Harmonics knobs, Timbre and Morph, the three attenuverters, then the hidden LPG settings and our output.
+ * A drawing of the 12 HP front panel (own artwork, built from the eurorack/ panel parts): the two buttons over
+ * the 8-LED engine column, the big Frequency and Harmonics knobs, Timbre and Morph, the three attenuverters and
+ * the two jack rows. A jack shows a plug when something feeds it; click a CV jack to step its source.
+ * The settings the module hides behind a held button, and the DEViLBOX-only ones, sit in the panel beside it.
  * Edits the same instrument.plaits config as PlaitsControls.
+ * Deviation from the module, on purpose: Engine steps inside the bank and Bank steps the bank, so one LED column
+ * reaches all 24 engines (the module steps the pitched bank with one button and the noise bank with the other).
  */
 import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import {
-  DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES,
-  plaitsAmountLabel, plaitsFrequencyLabel, type PlaitsConfig,
+  DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES,
+  PLAITS_SOURCE_NAMES, plaitsAmountLabel, plaitsFrequencyLabel, plaitsLfoRateLabel, type PlaitsConfig,
 } from '@/engine/plaits/PlaitsSynth';
 import { Knob } from '@components/controls/Knob';
-import { Toggle } from '@components/controls/Toggle';
-import { Button } from '@components/ui/Button';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { EurorackKnob } from './eurorack/EurorackKnob';
+import { Jack, Led, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 
 const ROWS = 8;
-/** Bank LED colours: the module lights the Plaits 1.2 bank orange, the pitched bank green, the noise bank red. */
-const BANK_LED = ['bg-accent-warning', 'bg-accent-success', 'bg-accent-error'] as const;
+/** Bank LED colours: the Plaits 1.2 bank orange, the pitched bank green, the noise bank red. */
+const BANK_LED = ['#f0a030', '#3fbf5f', '#e04040'] as const;
+/** Cable colour per jack source (index = source), also the legend beside the panel. */
+const CABLE = ['#8a8c92', '#d9a441', '#4a90c9', '#b05fc0'] as const;
+const NOTE_CABLE = '#c94a4a';
+
+const PANEL_W = 256;
+const PANEL_H = 540;
+const JACK_X = [32, 80, 128, 176, 224] as const;
+/** CV jack row, left to right as on the module. */
+const CV_JACKS: readonly { key: keyof PlaitsConfig; label: string }[] = [
+  { key: 'modelSource', label: 'Model' },
+  { key: 'timbreSource', label: 'Timbre' },
+  { key: 'fmSource', label: 'FM' },
+  { key: 'morphSource', label: 'Morph' },
+  { key: 'harmonicsSource', label: 'Harmonics' },
+];
+
+const ENGINE_OPTIONS = PLAITS_BANK_NAMES.map((label, b) => ({
+  label,
+  options: PLAITS_ENGINE_NAMES.slice(b * ROWS, b * ROWS + ROWS).map((name, r) => ({ value: String(b * ROWS + r), label: name })),
+}));
+const OCTAVE_OPTIONS = PLAITS_OCTAVE_NAMES.map((label, i) => ({ value: String(i), label }));
+const SELECT = 'w-full bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-1 py-0.5';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -31,94 +58,143 @@ export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChan
   const bank = Math.floor(engine / ROWS);
   const row = engine % ROWS;
   const [harmonicsLabel, timbreLabel, morphLabel] = PLAITS_ENGINE_CONTROLS[engine];
+  const source = (key: keyof PlaitsConfig) => Math.max(0, Math.min(PLAITS_SOURCE_NAMES.length - 1, Math.round(config[key])));
 
-  const knob = (key: keyof PlaitsConfig, label: string, size: 'sm' | 'md' | 'lg', fmt: (v: number) => string, title?: string, bipolar = false) => (
-    <Knob
+  const pot = (key: keyof PlaitsConfig, label: string, cx: number, cy: number, radius: number, fmt: (v: number) => string, variant?: 'trimmer') => (
+    <EurorackKnob
+      cx={cx} cy={cy} radius={radius} variant={variant}
       value={config[key]}
-      min={0}
-      max={1}
       onChange={(v) => onChange(key, v)}
       label={label}
-      size={size}
-      bipolar={bipolar}
+      defaultValue={DEFAULT_PLAITS[key]}
+      paramKey={`plaits.${key}`}
+      formatValue={fmt}
+    />
+  );
+  const setting = (key: keyof PlaitsConfig, label: string, fmt: (v: number) => string, title?: string) => (
+    <Knob
+      value={config[key]} min={0} max={1}
+      onChange={(v) => onChange(key, v)}
+      label={label} size="sm"
       defaultValue={DEFAULT_PLAITS[key]}
       paramKey={`plaits.${key}`}
       formatValue={fmt}
       title={title}
     />
   );
+  const gate = (key: 'triggerPatched' | 'levelPatched', label: string, cx: number, on: string, off: string) => {
+    const patched = config[key] >= 0.5;
+    return (
+      <Jack cx={cx} cy={462} label={`${label} Jack`} patched={patched} cableColor={NOTE_CABLE}
+        detail={patched ? on : off} onClick={() => onChange(key, patched ? 0 : 1)} />
+    );
+  };
 
   return (
-    <div className="plaits-panel inline-flex flex-col gap-3 p-4 bg-dark-bgSecondary border border-dark-border rounded font-mono text-text-primary">
-      <div className="flex items-baseline justify-between gap-4">
-        <span className="text-base text-text-primary">Plaits</span>
-        <span className="text-[10px] text-text-muted">Macro Oscillator 2</span>
-      </div>
+    <div className="plaits-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
+      <ModulePanel width={PANEL_W} height={PANEL_H} title="Plaits" credit="Macro Oscillator 2 - design Emilie Gillet, Mutable Instruments (MIT)">
+        <PanelLabel x={104} y={52} text="Engine" size={7} />
+        <PanelLabel x={152} y={52} text="Bank" size={7} />
+        <PushButton cx={104} cy={68} label="Engine" detail="Next engine in this bank"
+          onClick={() => onChange('engine', bank * ROWS + ((row + 1) % ROWS))} />
+        <PushButton cx={152} cy={68} label="Bank" detail={`Same row in the next bank (now: ${PLAITS_BANK_NAMES[bank]})`}
+          onClick={() => onChange('engine', ((bank + 1) % PLAITS_BANK_NAMES.length) * ROWS + row)} />
 
-      <div className="flex gap-4">
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex gap-1">
-            <Button variant="default" size="sm" title="Next engine in this bank"
-              onClick={() => onChange('engine', bank * ROWS + ((row + 1) % ROWS))}>Engine</Button>
-            <Button variant="default" size="sm" title="Same row in the next bank"
-              onClick={() => onChange('engine', ((bank + 1) % PLAITS_BANK_NAMES.length) * ROWS + row)}>Bank</Button>
-          </div>
-          <div className="flex flex-col gap-1" role="radiogroup" aria-label="Engine">
-            {Array.from({ length: ROWS }, (_, r) => {
-              const idx = bank * ROWS + r;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  role="radio"
-                  aria-checked={r === row}
-                  aria-label={PLAITS_ENGINE_NAMES[idx]}
-                  title={PLAITS_ENGINE_NAMES[idx]}
-                  onClick={() => onChange('engine', idx)}
-                  className="flex items-center gap-2 text-left"
-                >
-                  <span className={`w-2.5 h-2.5 rounded-full ${r === row ? BANK_LED[bank] : 'bg-dark-bgTertiary'}`} />
-                  <span className={`text-[9px] ${r === row ? 'text-text-primary' : 'text-text-muted'}`}>{PLAITS_ENGINE_NAMES[idx]}</span>
-                </button>
-              );
-            })}
-          </div>
-          <span className="text-[9px] text-text-secondary">{PLAITS_BANK_NAMES[bank]}</span>
+        <g role="radiogroup" aria-label="Engine">
+          {Array.from({ length: ROWS }, (_, r) => {
+            const idx = bank * ROWS + r;
+            const pick = () => onChange('engine', idx);
+            return (
+              <g key={r} role="radio" tabIndex={0} aria-checked={r === row} aria-label={PLAITS_ENGINE_NAMES[idx]}
+                onClick={pick} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } }}
+                className="focus:outline-none" style={{ cursor: 'pointer' }}>
+                <title>{PLAITS_ENGINE_NAMES[idx]}</title>
+                <rect x={118} y={90 + r * 16} width={20} height={16} fill="transparent" />
+                <Led cx={128} cy={98 + r * 16} color={r === row ? BANK_LED[bank] : undefined} />
+              </g>
+            );
+          })}
+        </g>
+
+        {pot('frequency', 'Frequency', 56, 130, 30, (v) => plaitsFrequencyLabel(v, config.octave))}
+        {pot('harmonics', 'Harmonics', 200, 130, 30, pct)}
+        <PanelLabel x={56} y={180} text="Frequency" />
+        <PanelLabel x={200} y={180} text="Harmonics" />
+        {pot('timbre', 'Timbre', 56, 232, 22, pct)}
+        {pot('morph', 'Morph', 200, 232, 22, pct)}
+        <PanelLabel x={56} y={272} text="Timbre" />
+        <PanelLabel x={200} y={272} text="Morph" />
+
+        {pot('timbreAmount', 'Timbre Amount', 64, 310, 9, plaitsAmountLabel, 'trimmer')}
+        {pot('fmAmount', 'FM Amount', 128, 310, 9, plaitsAmountLabel, 'trimmer')}
+        {pot('morphAmount', 'Morph Amount', 192, 310, 9, plaitsAmountLabel, 'trimmer')}
+        <PanelLabel x={64} y={334} text="Timbre" size={7} />
+        <PanelLabel x={128} y={334} text={'Frequency\nModulation'} size={7} />
+        <PanelLabel x={192} y={334} text="Morph" size={7} />
+
+        {CV_JACKS.map(({ key, label }, i) => {
+          const src = source(key);
+          return (
+            <React.Fragment key={key}>
+              <PanelLabel x={JACK_X[i]} y={372} text={label} size={7} />
+              <Jack cx={JACK_X[i]} cy={392} label={`${label} Jack`} patched={src > 0} cableColor={CABLE[src]}
+                detail={`${PLAITS_SOURCE_NAMES[src]} (click for the next source)`}
+                onClick={() => onChange(key, (src + 1) % PLAITS_SOURCE_NAMES.length)} />
+            </React.Fragment>
+          );
+        })}
+
+        <rect x={154} y={430} width={92} height={52} rx={4} fill={PANEL_INK} />
+        <PanelLabel x={JACK_X[0]} y={442} text="Trigger" size={7} />
+        <PanelLabel x={JACK_X[1]} y={442} text="Level" size={7} />
+        <PanelLabel x={JACK_X[2]} y={442} text="V/Oct" size={7} />
+        <PanelLabel x={JACK_X[3]} y={442} text="Out" size={7} inverse />
+        <PanelLabel x={JACK_X[4]} y={442} text="Aux" size={7} inverse />
+        {gate('triggerPatched', 'Trigger', JACK_X[0], 'Each note strikes the engine', 'Unpatched: the engine drones, no internal envelope')}
+        {gate('levelPatched', 'Level', JACK_X[1], 'Note velocity and gate open the low pass gate', 'Unpatched: the internal envelope opens the low pass gate')}
+        <Jack cx={JACK_X[2]} cy={462} label="Volt per Octave Jack" patched cableColor={NOTE_CABLE} detail="The played note" />
+        <Jack cx={JACK_X[3]} cy={462} label="Out Jack" patched={config.auxMix < 1} cableColor="#e8e6e0" detail={`Main output, ${pct(1 - config.auxMix)} of the mix`} />
+        <Jack cx={JACK_X[4]} cy={462} label="Aux Jack" patched={config.auxMix > 0} cableColor="#e8e6e0" detail={`Auxiliary output, ${pct(config.auxMix)} of the mix`} />
+      </ModulePanel>
+
+      <div className="flex flex-col gap-2 w-64 shrink-0 p-2 bg-dark-bgSecondary border border-dark-border rounded">
+        <span className="text-[10px] text-text-secondary">Model</span>
+        <CustomSelect value={String(engine)} onChange={(v) => onChange('engine', Number(v))} options={ENGINE_OPTIONS} className={SELECT} title="Synthesis model" />
+        <div className="text-[9px] text-text-muted leading-tight">
+          Harmonics: {harmonicsLabel}<br />Timbre: {timbreLabel}<br />Morph: {morphLabel}
         </div>
 
-        <div className="flex flex-col gap-3">
-          <div className="flex gap-4">
-            {knob('frequency', 'Frequency', 'lg', plaitsFrequencyLabel)}
-            {knob('harmonics', 'Harmonics', 'lg', pct, harmonicsLabel)}
-          </div>
-          <div className="flex gap-4">
-            {knob('timbre', 'Timbre', 'md', pct, timbreLabel)}
-            {knob('morph', 'Morph', 'md', pct, morphLabel)}
-          </div>
-          <div className="flex gap-3">
-            {knob('timbreAmount', 'Timbre Amount', 'sm', plaitsAmountLabel, 'Timbre attenuverter', true)}
-            {knob('fmAmount', 'FM Amount', 'sm', plaitsAmountLabel, 'Frequency modulation attenuverter', true)}
-            {knob('morphAmount', 'Morph Amount', 'sm', plaitsAmountLabel, 'Morph attenuverter', true)}
-          </div>
-          <div className="text-[9px] text-text-muted leading-tight">
-            Harmonics: {harmonicsLabel}<br />Timbre: {timbreLabel}<br />Morph: {morphLabel}
-          </div>
+        <span className="text-[10px] text-text-secondary border-t border-dark-border pt-2">Hidden Settings</span>
+        <span className="text-[9px] text-text-muted leading-tight">On the module: hold a button and turn Harmonics, Timbre or Morph.</span>
+        <CustomSelect value={String(Math.round(config.octave))} onChange={(v) => onChange('octave', Number(v))} options={OCTAVE_OPTIONS} className={SELECT} title="Frequency Range" />
+        <div className="flex gap-3">
+          {setting('lpgColour', 'Gate Colour', pct, 'Low pass gate response: amplifier to filter')}
+          {setting('decay', 'Decay', pct, 'Internal envelope and low pass gate decay')}
+        </div>
+
+        <span className="text-[10px] text-text-secondary border-t border-dark-border pt-2">Jack Sources</span>
+        <div className="flex flex-col gap-0.5">
+          {PLAITS_SOURCE_NAMES.slice(1).map((name, i) => (
+            <span key={name} className="flex items-center gap-1.5 text-[9px] text-text-muted">
+              <span className="w-2 h-2 rounded-full" style={{ background: CABLE[i + 1] }} />{name}
+            </span>
+          ))}
+        </div>
+        <span className="text-[9px] text-text-muted leading-tight">
+          Click a jack to step its source. With Trigger patched, an unpatched Timbre, FM or Morph jack puts its attenuverter on the internal envelope.
+        </span>
+        <div className="flex gap-3">
+          {setting('lfoRate', 'Oscillator Rate', plaitsLfoRateLabel, 'Low frequency oscillator rate')}
+          {setting('modulationDepth', 'Depth', pct, 'Level of every jack source (modulation wheel)')}
+        </div>
+
+        <span className="text-[10px] text-text-secondary border-t border-dark-border pt-2">Output</span>
+        <div className="flex gap-3">
+          {setting('auxMix', 'Aux Mix', pct, 'Blend of the OUT and AUX outputs')}
+          {setting('release', 'Release', pct)}
+          {setting('volume', 'Volume', pct)}
         </div>
       </div>
-
-      <div className="flex flex-wrap items-end gap-3 border-t border-dark-border pt-3">
-        {knob('decay', 'Decay', 'sm', pct, 'Internal envelope and low pass gate decay')}
-        {knob('lpgColour', 'Gate Colour', 'sm', pct, 'Low pass gate response: amplifier to filter')}
-        {knob('auxMix', 'Aux Mix', 'sm', pct, 'Blend of the OUT and AUX outputs')}
-        {knob('release', 'Release', 'sm', pct)}
-        {knob('volume', 'Volume', 'sm', pct)}
-        <div className="flex flex-col gap-1">
-          <Toggle label="Trigger" value={config.triggerPatched >= 0.5} onChange={(on) => onChange('triggerPatched', on ? 1 : 0)} />
-          <Toggle label="Level" value={config.levelPatched >= 0.5} onChange={(on) => onChange('levelPatched', on ? 1 : 0)} />
-        </div>
-      </div>
-
-      <span className="text-[9px] text-text-muted">Mutable Instruments Plaits by Emilie Gillet (MIT)</span>
     </div>
   );
 };
