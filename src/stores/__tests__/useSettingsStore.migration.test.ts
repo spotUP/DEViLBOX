@@ -162,7 +162,7 @@ describe('useSettingsStore - v14 nuade format keys', () => {
     expect((fresh.formatEngine as unknown as Record<string, unknown>).mmdc).toBeUndefined();
     fresh.setFormatEngine('mmdc', 'nuade');
     const raw = JSON.parse(localStorage.getItem(STORE_KEY)!) as { version: number; state: { formatEngine: Record<string, string> } };
-    expect(raw.version).toBe(15);
+    expect(raw.version).toBe(16);
     expect(raw.state.formatEngine.mmdc).toBe('nuade');
     const again = await freshLoad();
     expect((again.formatEngine as unknown as Record<string, unknown>).mmdc).toBe('nuade');

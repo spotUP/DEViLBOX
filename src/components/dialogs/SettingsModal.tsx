@@ -269,7 +269,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
                       <label className="text-ft2-text text-xs font-mono">Instrument Colors:</label>
-                      <span className="text-[9px] text-ft2-textDim font-mono">Notes and instrument numbers take the instrument's color</span>
+                      <span className="text-[9px] text-ft2-textDim font-mono">Notes, instrument numbers and effect commands take the instrument's color</span>
                     </div>
                     <Toggle label="" value={s.instrumentColors} onChange={s.setInstrumentColors} size="sm" />
                   </div>

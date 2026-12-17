@@ -1,0 +1,118 @@
+// @vitest-environment node
+/**
+ * Instrument Colors reach the effect columns: a command takes the note colour of the row's instrument (letter and
+ * parameter), an empty effect cell the dimmed empty-dash colour; with the setting off (no table in the theme) the
+ * effect columns keep the theme's effect colours.
+ */
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('../glyph-atlas', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../glyph-atlas')>();
+  return {
+    ...real,
+    buildGlyphAtlas: (_gl: unknown, _f: string, _s: number, rowH: number, dpr: number) => ({
+      texture: {}, lookup: new Map(), glyphLogicalWidth: 8, advance: 8, glyphLogicalHeight: rowH,
+      atlasPixelWidth: 1, atlasPixelHeight: 1, dpr,
+    }),
+  };
+});
+
+import { TrackerGLRenderer } from '../TrackerGLRenderer';
+import type { TrackerRenderInput, ThemeSnapshot, CellSnapshot } from '../worker-types';
+
+type Glyph = { str: string; color: number[]; tail: number[] };
+type Color = [number, number, number, number];
+type GlyphInternals = { addGlyphString: (str: string, x: number, y: number, atlas: unknown, color: Color, bold?: boolean, tail?: Color, tailFrom?: number) => void };
+
+function stubGl(): WebGL2RenderingContext {
+  const target: Record<string, unknown> = { canvas: { width: 0, height: 0 } };
+  return new Proxy(target, {
+    get(t, prop: string) {
+      if (prop in t) return t[prop];
+      if (prop === 'getShaderParameter' || prop === 'getProgramParameter') return () => true;
+      if (/^[A-Z0-9_]+$/.test(prop)) return 1;
+      return () => ({});
+    },
+  }) as unknown as WebGL2RenderingContext;
+}
+
+const theme: ThemeSnapshot = {
+  accent: '#ff0000', accentSecondary: '#00ff00', accentGlow: 'rgba(255,0,0,0.2)', rowCurrent: '#222222',
+  bg: '#000000', rowNormal: '#101010', rowHighlight: '#181818', rowSecondaryHighlight: '#202020',
+  border: '#333333', trackerBorder: '#333333', textNote: '#ffffff', textNoteActive: '#ffffff',
+  textMuted: '#888888', textInstrument: '#ffffff', textVolume: '#ffffff', textEffect: '#0000ff',
+  lineNumber: '#888888', lineNumberHighlight: '#ffffff', selection: 'rgba(0,0,255,0.3)', bookmark: '#f59e0b',
+};
+const INST_TEXT = '#00ff00';
+const coloured: ThemeSnapshot = { ...theme, instrumentColors: { 1: [INST_TEXT, '#ff00ff'] } };
+
+const empty: CellSnapshot = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+// Row 0 names instrument 1 with command A10; row 1 carries it down with an empty effect cell and command C20 in column 2.
+const rows: CellSnapshot[] = [
+  { ...empty, note: 49, instrument: 1, effTyp: 0xA, eff: 0x10 },
+  { ...empty, effTyp2: 0xC, eff2: 0x20 },
+  ...Array.from({ length: 62 }, () => empty),
+];
+
+function input(look: ThemeSnapshot): TrackerRenderInput {
+  return {
+    patterns: [{ id: 'p0', length: 64, channels: [{ id: 'c0', effectCols: 2, rows }] }], currentPatternIndex: 0, scrollX: 0,
+    cursor: { rowIndex: 40, channelIndex: 0, columnType: 'note', digitIndex: 0 },
+    selection: null,
+    playback: { row: 40, smoothOffset: 0, patternIndex: 0, isPlaying: false },
+    theme: look,
+    ui: {
+      useHex: true, blankEmpty: false, showGhostPatterns: false,
+      columnVisibility: { flag1: false, flag2: false, probability: false },
+      trackerVisualBg: false, recordMode: false, rowHeight: 24,
+      rowHighlightInterval: 4, rowSecondaryHighlightInterval: 16,
+      showBeatLabels: false, noteDisplayOffset: 0, bookmarks: [],
+    },
+    layout: { offsets: [40], widths: [260], totalWidth: 300 },
+    dragOver: null,
+  };
+}
+
+function glyphs(look: ThemeSnapshot): Glyph[] {
+  const out: Glyph[] = [];
+  const canvas = { getContext: () => stubGl(), width: 0, height: 0 } as unknown as OffscreenCanvas;
+  const proto = TrackerGLRenderer.prototype as unknown as GlyphInternals;
+  const real = proto.addGlyphString;
+  proto.addGlyphString = function (str, x, y, atlas, color, bold, tail = color, tailFrom) {
+    out.push({ str, color: [...color], tail: [...tail] });
+    return real.call(this, str, x, y, atlas, color, bold, tail, tailFrom);
+  };
+  try {
+    const r = new TrackerGLRenderer(canvas);
+    r.resize(800, 2000, 1);
+    r.render(input(look));
+  } finally {
+    proto.addGlyphString = real;
+  }
+  return out;
+}
+
+const rgb = (g: Glyph | undefined, which: 'color' | 'tail' = 'color') => g?.[which].slice(0, 3).map((c) => Math.round(c * 255));
+const GREEN = [0, 255, 0];
+
+describe('instrument colours in the effect columns', () => {
+  it('colours commands and empty effect cells by the row instrument', () => {
+    const g = glyphs(coloured);
+    const a10 = g.find((x) => x.str === 'A10');
+    const c20 = g.find((x) => x.str === 'C20'); // carried instrument, second effect column
+    expect(rgb(a10)).toEqual(GREEN);
+    expect(rgb(a10, 'tail')).toEqual(GREEN);
+    expect(rgb(c20)).toEqual(GREEN);
+    expect(rgb(c20, 'tail')).toEqual(GREEN);
+    // Row 1's first effect column is empty: dimmed instrument colour
+    const idx = g.indexOf(c20!);
+    const emptyEff = g.slice(0, idx).reverse().find((x) => x.str === '...');
+    expect(rgb(emptyEff)).toEqual(GREEN);
+    expect(emptyEff!.color[3]).toBeLessThan(1);
+  });
+
+  it('keeps the themed effect colour with the setting off', () => {
+    const a10 = glyphs(theme).find((x) => x.str === 'A10');
+    expect(rgb(a10)).toEqual([0, 0, 255]);
+  });
+});

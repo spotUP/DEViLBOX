@@ -210,7 +210,7 @@ export const useSettingsStore = create<SettingsStore>()(
       showUnusedChannels: false,
       trackerVisualMode: 0,    // Default: spectrum bars
       channelColorBlend: 8,    // Default: 8% opacity for channel color tint
-      instrumentColors: true,
+      instrumentColors: false, // Opt-in (Settings > Instrument Colors)
       vjPatternOverlay: true, // Default: on — pattern data visible in VJ view
       vuMeterMode: 'trigger' as const,  // Default: trigger-based VU (note-on)
       vuMeterStyle: 'segments' as const,  // Default: LED segment style
@@ -439,7 +439,7 @@ export const useSettingsStore = create<SettingsStore>()(
     })),
     {
       name: 'devilbox-settings',
-      version: 15,
+      version: 16,
       migrate: (persistedState: unknown, version: number) => {
         const s = (persistedState ?? {}) as Record<string, unknown>;
         if (version < 3) {
@@ -530,6 +530,10 @@ export const useSettingsStore = create<SettingsStore>()(
         if (version < 15) {
           // v15: the seven EaglePlayer formats joined the table; their stored values were old defaults, not choices.
           dropPersistedNuadeDefaults(s.formatEngine as Record<string, unknown> | undefined, EAGLE_RUNNER_PREF_KEYS);
+        }
+        if (version < 16) {
+          // v16: Instrument Colors became opt-in. v15 saves hold the old default (on) from the day it shipped, not a choice.
+          s.instrumentColors = false;
         }
         return s;
       },

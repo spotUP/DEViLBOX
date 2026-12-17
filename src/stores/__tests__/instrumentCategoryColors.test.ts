@@ -89,3 +89,12 @@ describe('instrument category colours', () => {
     expect(instrumentColor({ ...synth, color: '#3b82f6', manualInstrumentType: 'kick' }, modernTheme)).toEqual(fitColorToTheme('#3b82f6', modernTheme));
   });
 });
+
+describe('Instrument Colors setting', () => {
+  it('is off by default, and a save from before v16 is switched off', async () => {
+    const { useSettingsStore } = await import('../useSettingsStore');
+    expect(useSettingsStore.getState().instrumentColors).toBe(false);
+    const migrate = useSettingsStore.persist.getOptions().migrate!;
+    expect((await migrate({ instrumentColors: true }, 15) as { instrumentColors: boolean }).instrumentColors).toBe(false);
+  });
+});

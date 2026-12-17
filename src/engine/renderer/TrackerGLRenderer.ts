@@ -1038,8 +1038,9 @@ export class TrackerGLRenderer {
 
             const hasEff = colEffTyp !== 0 || colEff !== 0;
             if (hasEff) {
-              this.setTmpColor(lerpWhiteRGBA(colors.textEffect, glow), cellAlpha);
-              this.setTmpColor(lerpWhiteRGBA(colors.textEffectParam, glow), cellAlpha, this.tmpColor2);
+              // Commands take the row's instrument colour like the note (letter and parameter alike).
+              this.setTmpColor(lerpWhiteRGBA(instPair ? instPair[0] : colors.textEffect, glow), cellAlpha);
+              this.setTmpColor(lerpWhiteRGBA(instPair ? instPair[0] : colors.textEffectParam, glow), cellAlpha, this.tmpColor2);
               // Symphonie DSP effects: effTyp 0x50-0x54 → type letter + value
               let effStr: string;
               if (effectNotation === 'furnace') {
@@ -1113,7 +1114,7 @@ export class TrackerGLRenderer {
               const paramDigits = effectNotation !== 'furnace' && colEffTyp >= 0x30 && colEffTyp <= 0x3F ? 1 : 2;
               this.addGlyphString(effStr, px, gy, atlas, this.tmpColor, bold, this.tmpColor2, effStr.length - paramDigits);
             } else if (!ui.blankEmpty) {
-              this.setTmpColor(lerpWhiteRGBA(colors.textMuted, 0), cellAlpha);
+              this.setTmpColor(lerpWhiteRGBA(instPair ? instPair[0] : colors.textMuted, 0), instPair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString(emptyEffectText(effectNotation), px, gy, atlas, this.tmpColor, false);
             }
             px += effCellW;
