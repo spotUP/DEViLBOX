@@ -1984,7 +1984,8 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 4px 14px 8px;
+  --ft2-toolbar-pad-x: 14px;
+  padding: 4px var(--ft2-toolbar-pad-x) 8px;
   background: var(--color-bg-secondary);
   border-bottom: 1px solid var(--color-border);
   font-family: var(--theme-font-mono, 'JetBrains Mono', monospace);
@@ -2018,6 +2019,8 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
   grid-column-start: 2;
   position: relative;
   align-self: stretch;
+  /* Over the toolbar's right padding: the logos' own inset (PlatformLogos.tsx) is the only gap to the panel edge. */
+  margin-right: calc(-1 * var(--ft2-toolbar-pad-x));
   height: auto !important;
   min-height: 0 !important;
 }

@@ -19,8 +19,8 @@ export const PlatformLogos: React.FC<PlatformLogosProps> = ({ rows }) => {
   if (!logos?.length) return null;
   return (
     <div className="ft2-logos" style={{ gridRow: `1 / span ${rows}` }}>
-      {/* Padding sits inside the absolute box, so the logos get an inset without changing the panel height; the right side gets extra, as the glyphs are cropped flush to their viewBox. */}
-      <div className={`absolute inset-0 ${rows === 2 ? 'p-2 pr-5' : 'p-1 pr-3'} flex items-center justify-end gap-3 overflow-hidden pointer-events-none`}>
+      {/* Padding sits inside the absolute box, so the logos get an inset without changing the panel height; the box reaches over the toolbar's right padding (index.css), so this inset is the whole right gap. */}
+      <div className={`absolute inset-0 ${rows === 2 ? 'p-2' : 'p-1'} flex items-center justify-end gap-3 overflow-hidden pointer-events-none`}>
         {logos.map((logo) => (
           <img key={logo} src={`/images/platform-logos/${logo}`} alt="" className="h-full w-auto min-w-0 max-w-full shrink object-contain object-right" />
         ))}
