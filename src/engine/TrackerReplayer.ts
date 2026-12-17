@@ -663,9 +663,8 @@ export interface TrackerSong {
   /** The subsong of `uadeEditableSubsongs` being played (0-based; the format store's uadeEditableCurrentSubsong). */
   uadeEditableCurrentSubsong?: number;
 
-  /** When true, the UADE playback engine should capture tick snapshots + Paula log
-   *  during normal-speed playback and reconstruct patterns after one song loop.
-   *  Used for SKIP_SCAN formats where enhanced scan crashes but playback works. */
+  /** Set by UADEParser's hybrid native routes: a grid without notes falls to the scan path, which keeps no
+   *  guessed cells. Nothing rebuilds patterns from playback any more (pattern data is never guessed). */
   uadeDeferredCapture?: boolean;
 
   /** TFMX timing table: cumulative jiffies at each (patternIndex, row) for position sync */

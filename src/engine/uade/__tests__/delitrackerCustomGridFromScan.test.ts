@@ -1,5 +1,8 @@
 /**
- * A DeliTracker Custom song (.cus) imports with a grid that holds its notes.
+ * A DeliTracker Custom song (.cus) imports through the scan with no guessed notes.
+ *
+ * Its grid once held the notes the Paula scan guessed (300+); pattern data is
+ * never guessed (owner 2026-12-17), so the scan grid is empty with a reason.
  *
  * skyfox2.cus played but its grid was one note in one pattern: the format sat
  * on the scan CRASH list ("soft reset fails after scan -> stutter"), and even
@@ -32,7 +35,7 @@ function capture(proc: WorkletProc, secs: number): Float32Array {
 }
 
 describe('DeliTracker Custom grid', { timeout: 300_000 }, () => {
-  it('skyfox2.cus imports through the scan with hundreds of notes, and plays as if never scanned', async () => {
+  it('skyfox2.cus imports through the scan with no guessed notes, and plays as if never scanned', async () => {
     const name = 'skyfox2.cus';
     const { proc, send, posted } = await startWorklet('uade', 'UADE', transform);
     const engine = {
@@ -51,14 +54,10 @@ describe('DeliTracker Custom grid', { timeout: 300_000 }, () => {
       // Sentinel: the scan ran and the player's ticks reached the ring.
       expect(loaded.shortScanTicks?.length ?? 0, 'no tick snapshots from the scan').toBeGreaterThan(1000);
 
-      const perChannel = [0, 0, 0, 0];
-      for (const p of song.patterns) p.channels.forEach((c, ch) => {
-        for (const r of c.rows) if (r.note > 0 && r.note < 97) perChannel[ch]++;
-      });
-      const notes = perChannel.reduce((a, b) => a + b, 0);
-      expect(notes, `grid notes per channel ${perChannel.join('/')}`).toBeGreaterThan(300);
-      // Paula sounds voices 0-2 in this song; each must show notes.
-      expect(perChannel.slice(0, 3).every((n) => n > 20), perChannel.join('/')).toBe(true);
+      let notes = 0;
+      for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) if (r.note !== 0) notes++;
+      expect(notes, 'notes guessed from the Paula scan').toBe(0);
+      expect(song.gridUnmatchedReason).toBeTruthy();
     } finally {
       spy.mockRestore();
     }

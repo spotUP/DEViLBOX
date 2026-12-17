@@ -891,9 +891,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
    *      events and dispatches via coordinator.dispatchEnginePosition.
    *   2. Paula register log polling (10Hz) — converts register writes to
    *      automation capture entries via decodePaulaRegister.
-   *   3. Optional deferred pattern reconstruction for SKIP_SCAN formats —
-   *      enables tick snapshots, runs reconstructPatterns() after 15s.
-   *   4. Optional TFMX timing-table position subscription via
+   *   3. Optional TFMX timing-table position subscription via
    *      onChannelData → jiffies → row math.
    *
    * Returns a cleanup function that:
@@ -1007,63 +1005,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
       cleanups.push(() => clearInterval(paulaInterval));
     }
 
-    // ── 3. Deferred pattern capture for SKIP_SCAN formats ────────────────
-    // Also enables live tick capture so patterns build up during playback.
-    if (song.uadeDeferredCapture) {
-      this.enableLiveTickCapture(true);
-      const captureEngine = this;
-      const captureSong = song;
-      const deferredTimer = window.setTimeout(async () => {
-        try {
-          // Drain accumulated live tick snapshots (or fall back to ring buffer)
-          let tickSnapshots = captureEngine.getLiveTickSnapshots();
-          if (tickSnapshots.length < 10) {
-            tickSnapshots = await captureEngine.getTickSnapshots();
-          }
-          captureEngine.enableLiveTickCapture(false);
-          if (tickSnapshots.length < 10) return;
-
-          const { reconstructPatterns } = await import('@engine/uade/UADEPatternReconstructor');
-          const samplePtrToInstrIndex = new Map<number, number>();
-          captureSong.instruments.forEach((inst, idx) => {
-            const ptr = inst.sample?.uadeSamplePtr;
-            if (ptr != null) samplePtrToInstrIndex.set(ptr, idx + 1);
-          });
-
-          const reconstructed = reconstructPatterns(
-            tickSnapshots, samplePtrToInstrIndex, captureSong.numChannels, 6,
-          );
-
-          if (reconstructed.patterns.length > 0) {
-            captureSong.patterns = reconstructed.patterns;
-            captureSong.songPositions = reconstructed.patterns.map((_, i) => i);
-            captureSong.songLength = reconstructed.patterns.length;
-            captureSong.initialSpeed = reconstructed.speed;
-            captureSong.uadeFirstTick = reconstructed.firstTick;
-            captureSong.uadeDeferredCapture = false;
-
-            // Update the TrackerStore so the UI reflects the new patterns
-            try {
-              const { useTrackerStore } = await import('@stores/useTrackerStore');
-              const store = useTrackerStore.getState();
-              store.loadPatterns(reconstructed.patterns);
-              store.setPatternOrder(reconstructed.patterns.map((_, i) => i));
-              console.log(`[UADEEngine] Deferred capture: ${reconstructed.patterns.length} patterns loaded into store`);
-            } catch (storeErr) {
-              console.warn('[UADEEngine] Could not update TrackerStore:', storeErr);
-            }
-          }
-        } catch (e) {
-          console.warn('[UADEEngine] Deferred pattern capture failed:', e);
-        }
-      }, 15000);
-      cleanups.push(() => {
-        clearTimeout(deferredTimer);
-        this.enableLiveTickCapture(false);
-      });
-    }
-
-    // ── 4. TFMX timing-table position subscription ───────────────────────
+    // ── 3. TFMX timing-table position subscription ───────────────────────
     if (song.tfmxTimingTable && song.tfmxTimingTable.length > 0) {
       const tt = song.tfmxTimingTable;
       let lastRow = -1;

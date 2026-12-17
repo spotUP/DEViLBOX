@@ -14,6 +14,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, UADEConfig } from '@/types/instrument';
 import type { Pattern, ChannelData, TrackerCell } from '@/types';
+import { EMPTY_CELL } from '@/types';
 import type { UADEEngine, UADEEnhancedScanRow, UADEMetadata, UADEPaulaSample } from '@/engine/uade/UADEEngine';
 import { enhancedSamplesAreUnusable, isDegenerateSample, nativeGridHasNotes } from '@lib/import/uadeScanQuality';
 import { uadeKeyVolume } from '@lib/import/uadeKeyLevel';
@@ -68,6 +69,21 @@ export function uadeSongName(filename: string): string {
     return base.slice(dot + 1);
   }
   return base.replace(/\.[^/.]+$/, '');
+}
+
+/** Why a song that only has UADE's Paula scan shows no cells (the scope view prints it). */
+export const SCAN_GRID_REASON = 'No pattern decoder for this format yet: UADE plays the file, the grid stays empty instead of notes guessed from the Paula output.';
+
+/**
+ * Empties a grid built from UADE's Paula scan and records why (owner 2026-12-17: "guessing pattern data is
+ * totally forbidden"). Pattern lengths and the order stay, so the row clock and the scope view keep their
+ * positions; the instruments (sample memory the scan read) and UADE audio are unchanged.
+ */
+export function dropScanCells(song: TrackerSong): void {
+  for (const pattern of song.patterns) {
+    for (const channel of pattern.channels) channel.rows = channel.rows.map(() => ({ ...EMPTY_CELL }));
+  }
+  song.gridUnmatchedReason ??= SCAN_GRID_REASON;
 }
 
 
@@ -191,6 +207,7 @@ export async function parseUADEFile(
   // Helper: inject subsong info onto song result when format has multiple subsongs.
   // Called at each exit point so the UI shows the subsong selector.
   const injectSubsongs = (song: TrackerSong): TrackerSong => {
+    if (song.gridEstimated) dropScanCells(song);
     // A parser that decoded per-tune orders (DSC, Hippel ST, Jesper Olsen) keeps its own model.
     if (metadata.subsongCount > 1 && !song.uadeEditableSubsongs) {
       // rebuild: the grid is one tune (the scan of `subsong`), so a live switch reopens the file at the new tune.
@@ -726,10 +743,10 @@ export async function parseUADEFile(
       },
       'MarkII': async () => null,
 
-      // ── Hybrid formats: native parser for samples + deferred tick reconstruction ──
+      // ── Hybrid formats: native parser for samples, UADE for audio ──
       // These parsers extract real PCM samples and metadata from the module binary.
-      // We keep that data but augment with UADE audio streaming and enable deferred
-      // tick capture so patterns get reconstructed during playback (~15s).
+      // uadeDeferredCapture marks a grid that may hold no notes: such a song takes the
+      // scan path below, which keeps no guessed cells (dropScanCells).
       'BeathovenSynthesizer': async () => {
         const { parseBeathovenSynthesizerFile } = await import('./BeathovenSynthesizerParser');
         const nativeSong = await parseBeathovenSynthesizerFile(buffer, filename);
@@ -873,7 +890,8 @@ export async function parseUADEFile(
     if (companionFiles && companionFiles.size > 0) {
       (classicSong as any).uadeCompanionFiles = companionFiles;
     }
-    return injectSubsongs(await reconstructClassicPatterns(classicSong, engine, basename, metadata.shortScanTicks));
+    engine.enableTickSnapshots(false);
+    return injectSubsongs(classicSong);
   }
 
   const FORCE_CLASSIC_PREFIXES = new Set<string>([
@@ -932,7 +950,8 @@ export async function parseUADEFile(
     if (companionFiles && companionFiles.size > 0) {
       (classicSong as any).uadeCompanionFiles = companionFiles;
     }
-    return injectSubsongs(await reconstructClassicPatterns(classicSong, engine, basename, metadata.shortScanTicks));
+    engine.enableTickSnapshots(false);
+    return injectSubsongs(classicSong);
   }
 
   // Synthesis-based formats use short macro-driven waveforms (16-32 bytes) that the
@@ -1018,7 +1037,8 @@ export async function parseUADEFile(
     if (companionFiles && companionFiles.size > 0) {
       (classicSong as any).uadeCompanionFiles = companionFiles;
     }
-    return injectSubsongs(await reconstructClassicPatterns(classicSong, engine, basename, metadata.shortScanTicks));
+    engine.enableTickSnapshots(false);
+    return injectSubsongs(classicSong);
   }
 
   // If enhanced scan data is available AND mode is 'enhanced', build editable song
@@ -1047,17 +1067,9 @@ export async function parseUADEFile(
       console.warn('[UADEParser] UADEFormatAnalyzer failed:', e);
     }
 
-    // The scan rows ARE this grid. Rebuilding it from the tick snapshots
-    // (the compiled-replayer route, reconstructClassicPatterns) was wired here
-    // too but never ran: the snapshot ring stayed empty until 2026-10-05,
-    // when it started filling from the player's real tick. Measured then on
-    // 50 corpus songs through this path, the rebuild emptied 13 grids
-    // (anthrox.fc, synth_corn.emod, space_sound.syn ... -> 0 notes) and
-    // lowered gridVsPaula on others (antmusic.mxtx 0.93 -> 0.77,
-    // crusaders1.dm 0.95 -> 0.84), while raising some compiled players
-    // (apb.dw, rebels.fred, ikari_warriors.jb). No import-time signal picks
-    // the better grid, so the scan grid stays. Capture stops here (which
-    // also clears the ring).
+    // The scan rows and the tick-snapshot rebuild were both guesses (pattern
+    // data is never guessed, owner 2026-12-17): injectSubsongs empties these
+    // cells (dropScanCells). Capture stops here, which also clears the ring.
     engine.enableTickSnapshots(false);
 
     // Fall back to classic if enhanced scan yielded no playable instruments.
@@ -1964,81 +1976,6 @@ function augmentWithUADEAudio(
 }
 
 /**
- * Try to reconstruct display patterns from CIA tick snapshots for a classic-mode song.
- * Compiled 68k replayers can't have samples extracted, but their Paula DMA triggers
- * can still be captured to approximate note/instrument display in the tracker grid.
- */
-async function reconstructClassicPatterns(
-  song: TrackerSong,
-  engine: { getTickSnapshots(): Promise<any[]>; enableTickSnapshots(on: boolean): void },
-  basename: string,
-  shortScanTicks?: any[],
-): Promise<TrackerSong> {
-  try {
-    // Use short-scan tick data if available (ring buffer was lost during WASM reinit),
-    // otherwise read from the ring buffer directly.
-    let tickSnapshots = shortScanTicks ?? [];
-    if (tickSnapshots.length < 2) {
-      tickSnapshots = await engine.getTickSnapshots();
-    }
-    engine.enableTickSnapshots(false);
-
-    if (tickSnapshots.length < 2) return song;
-
-    const { reconstructPatterns } = await import('@engine/uade/UADEPatternReconstructor');
-
-    // Build samplePtr → instrument index from the classic song's instruments.
-    // Classic songs have UADESynth at index 0 and display-only Sampler stubs after.
-    const samplePtrToInstrIndex = new Map<number, number>();
-    song.instruments.forEach((inst, idx) => {
-      const ptr = (inst as any).sample?.uadeSamplePtr;
-      if (ptr != null) samplePtrToInstrIndex.set(ptr, idx + 1);
-    });
-    // The pointers the Paula scan tied to an instrument (an attack and the loop that follows it are one)
-    for (const [ptr, instrId] of classicPointerInstruments.get(song) ?? []) samplePtrToInstrIndex.set(ptr, instrId);
-
-    // VBlank-timed formats: force speed 6
-    const vblankPrefix = basename.split('.')[0]?.toLowerCase() ?? '';
-    const VBLANK_PREFIXES = new Set(['dl', 'bd', 'fg', 'jb', 'jp', 'mc', 'dh', 'ps', 'sb', 'th', 'wb', 'kc', 'jt',
-      'cus', 'cust', 'custom', 'cm', 'rk', 'rkb']);
-    const speedHint = VBLANK_PREFIXES.has(vblankPrefix) ? 6 : undefined;
-
-    const reconstructed = reconstructPatterns(
-      tickSnapshots,
-      samplePtrToInstrIndex,
-      song.numChannels,
-      speedHint,
-    );
-
-    if (reconstructed.warnings.length > 0) {
-      console.warn('[UADEParser] Classic reconstruct warnings:', reconstructed.warnings);
-    }
-
-    if (reconstructed.patterns.length > 0) {
-      song.patterns = reconstructed.patterns;
-      song.songPositions = reconstructed.patterns.map((_: any, i: number) => i);
-      song.songLength = reconstructed.patterns.length;
-      song.initialSpeed = reconstructed.speed;
-      song.uadeFirstTick = reconstructed.firstTick;
-      console.log(
-        `[UADEParser] Classic tick reconstructor: ${reconstructed.patterns.length} patterns, speed=${reconstructed.speed}`,
-      );
-    } else {
-      // No tick data from scan — enable deferred capture during playback.
-      // This happens for SKIP_SCAN formats where the scan was skipped entirely.
-      // The UADEEngine subscribeToCoordinator() will enable live tick capture
-      // and reconstruct patterns after ~15 seconds of playback.
-      (song as any).uadeDeferredCapture = true;
-      console.log('[UADEParser] No tick data from scan — enabling deferred capture during playback');
-    }
-  } catch (e) {
-    console.warn('[UADEParser] Classic pattern reconstruction failed (non-critical):', e);
-    engine.enableTickSnapshots(false);
-  }
-  return song;
-}
-
-/**
  * Build classic UADESynth-based TrackerSong (display-only patterns).
  */
 function buildClassicSong(
@@ -2240,15 +2177,12 @@ function buildClassicSong(
     initialSpeed: 6,
     initialBPM: 125,
   };
-  classicPointerInstruments.set(song, sampleMap);
   return song;
 }
 
 /** Most samples a compiled player's Paula scan turns into instruments. */
 const MAX_CLASSIC_SAMPLES = 64;
 
-/** Grid pointer -> instrument id of a classic song, for the tick reconstruction (the scan rows name instruments by pointer). */
-const classicPointerInstruments = new WeakMap<TrackerSong, Map<number, number>>();
 
 /**
  * The samples a compiled player really plays (Paula register writes, see the worklet's _scanPaulaSamples).

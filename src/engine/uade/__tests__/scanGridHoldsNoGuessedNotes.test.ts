@@ -1,0 +1,51 @@
+/**
+ * A UADE import that only has the Paula scan keeps no guessed cells.
+ *
+ * Owner 2026-12-17: "guessing pattern data is totally forbidden". parseUADEFile
+ * used to turn the Paula register scan (and, for compiled players, CIA tick
+ * snapshots) into notes; anthrox.fc showed ~1580 of them. Every scan exit now
+ * empties the cells and records why (dropScanCells); the pattern order and
+ * the sample memory the scan read stay. Drives the real worklet and WASM
+ * through parseUADEFile; only UADEEngine.getInstance is a shim that forwards
+ * to the worklet the way UADEEngine does.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { startWorklet, songBuffer } from '@/engine/__tests__/workletHarness';
+import { UADEEngine } from '@engine/uade/UADEEngine';
+import { parseUADEFile, SCAN_GRID_REASON } from '@lib/import/formats/UADEParser';
+
+describe('generic UADE scan grid', { timeout: 300_000 }, () => {
+  it('anthrox.fc imports with no guessed notes, an honest reason, and its scanned samples', async () => {
+    const name = 'anthrox.fc';
+    const { send, posted } = await startWorklet('uade', 'UADE', async (c) => (await import('@/engine/uade/UADEEngine')).uadeTransform(c));
+    const engine = {
+      ready: async () => {}, addCompanionFile: async () => {},
+      enableTickSnapshots: (enable: boolean) => { void send({ type: 'enableTickSnapshots', enable }); },
+      resetTickSnapshots: () => { void send({ type: 'resetTickSnapshots' }); },
+      getTickSnapshots: async () => [],
+      load: async (buffer: ArrayBuffer, filenameHint: string, skipScan: boolean, subsong: number, scanTimeoutSec?: number) => {
+        await send({ type: 'load', buffer, filenameHint, skipScan, subsong, scanTimeoutSec });
+        const d = posted.find((m) => m.type === 'loaded') as Record<string, unknown>;
+        return { ...d, startSubsong: d.startSubsong ?? 0 };
+      },
+    };
+    const spy = vi.spyOn(UADEEngine, 'getInstance').mockReturnValue(engine as unknown as UADEEngine);
+    try {
+      const song = await parseUADEFile(songBuffer('public/data/songs/future-composer-1.4/' + name), name);
+      expect(song.gridEstimated).toBe(true);
+      expect(song.gridUnmatchedReason).toBe(SCAN_GRID_REASON);
+      let notes = 0, cells = 0;
+      for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) {
+        cells++;
+        if (r.note !== 0 || r.instrument !== 0 || r.volume !== 0 || r.effTyp !== 0 || r.eff !== 0) notes++;
+      }
+      expect(notes, 'cells guessed from the Paula scan').toBe(0);
+      // The order stays for the row clock, and the samples the scan read stay as instruments.
+      expect(cells).toBeGreaterThan(64);
+      expect(song.instruments.some((i) => i.synthType === 'Sampler' && i.sample?.audioBuffer)).toBe(true);
+      expect(song.uadeEditableFileData?.byteLength).toBeGreaterThan(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

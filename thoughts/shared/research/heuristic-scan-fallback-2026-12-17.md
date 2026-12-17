@@ -155,11 +155,46 @@ already sets `gridUnmatchedReason` on its no-grid path; a parser that does is sa
 - AmigaFormatParsers.ts:2860 pref=jasonBrooke parser=JasonBrookeParser injectUADE
 - AmigaFormatParsers.ts:2870 pref=laxity parser=LaxityParser injectUADE
 - AmigaFormatParsers.ts:2882 pref=earAche parser=EarAcheParser injectUADE
-- AmigaFormatParsers.ts:2907 pref=musicMaker4V parser=? injectUADE
-- AmigaFormatParsers.ts:2922 pref=musicMaker8V parser=? injectUADE
+- AmigaFormatParsers.ts:2907 pref=musicMaker4V parser=MusicMakerParser (parseMusicMaker4VFile) injectUADE
+- AmigaFormatParsers.ts:2922 pref=musicMaker8V parser=MusicMakerParser (parseMusicMaker8VFile) injectUADE
 - AmigaFormatParsers.ts:2995 pref=maniacsOfNoise parser=ManiacsOfNoiseParser injectUADE
 - AmigaFormatParsers.ts:3079 pref=glueMonParser parser=glueMonParser injectUADE
 - AmigaFormatParsers.ts:3088 pref=davidHanney parser=DavidHanneyParser injectUADE
 - AmigaFormatParsers.ts:3100 pref=ems parser=EMSParser injectUADE
 - AmigaFormatParsers.ts:3113 pref=artAndMagic parser=ArtAndMagicParser injectUADE
 - AmigaFormatParsers.ts:3121 pref=forgottenWorlds parser=ForgottenWorldsParser injectUADE
+
+## Result 2026-12-18: the scan grid keeps no guessed cells (agent afedebe4)
+
+Root fix at the one producer. `gridEstimated: true` is set only in UADEParser's module-private `buildEnhancedSong`
+and `buildClassicSong`. Every builder exit of `parseUADEFile` (FORCE_CLASSIC_FORMATS, FORCE_CLASSIC_PREFIXES,
+SYNTHESIS_FORMATS, unusable-samples classic, enhanced, final classic fallback) returns through `injectSubsongs`
+(UADEParser.ts:209). There, `dropScanCells` empties every cell and sets `gridUnmatchedReason = SCAN_GRID_REASON`.
+Pattern order and lengths stay for the row clock. The scanned samples stay as instruments. UADE plays the file
+unchanged (`uadeEditableFileData`). The song opens in the scope view (`gridOpensInScopeView`).
+
+Two other guessed-grid producers are deleted:
+- `reconstructClassicPatterns` (UADEPatternReconstructor.ts), which rebuilt classic grids from CIA tick snapshots.
+- UADEEngine's deferred live capture (`uadeDeferredCapture`). After 15 s of play it overwrote store patterns with
+  reconstructed notes, including on the hybrid native routes (BeathovenSynthesizer, RiffRaff, HowieDavies,
+  KrisHatlelid).
+
+Count method: every path below reaches the scan grid only by calling `parseUADEFile`. Checked twice.
+(1) Call graph: withFallback `callUADE`, `withEaglePlayer`, direct `callUADE`, UADEPrefixParsers, NATIVE_ROUTES miss.
+(2) Producer structure: the builders are not exported, and all 6 builder returns go through `injectSubsongs`.
+Before: all 127 listed paths (121 withNativeThenUADE sites, plus withEaglePlayer, 5 direct callUADE groups,
+NATIVE_ROUTES, and formats with no native parser) could show scan notes on a parser throw, null or stub.
+After: 0 paths produce scan notes.
+
+| Path | Reached scan grid before | After | Evidence | Fixed in |
+|------|--------------------------|-------|----------|----------|
+| withNativeThenUADE injectUADE sites (all rows above, musicMaker4V/8V included) | yes, on throw / null / isStubGrid | no | withFallback.ts:270-311 -> callUADE -> parseUADEFile -> injectSubsongs | dropScanCells commit (ledger row afedebe4) |
+| withNativeThenUADE native-pref sites (digitalSymphony, digiBoosterPro, others) | yes, by default pref and on failure | no | withFallback.ts:313-334 -> callUADE | same |
+| withEaglePlayer | yes, on !song or isStubGrid | no | withEaglePlayer.ts:81-83 -> callUADE | same |
+| Direct callUADE (QuadraComposer, TFMX/PumaTracker/IceTracker pref uade, Paul Shields) | yes | no | AmigaFormatParsers.ts direct callUADE sites | same |
+| UADEParser NATIVE_ROUTES miss / uadeDeferredCapture with no notes | yes, plus live capture overwrite after 15 s | no | UADEParser.ts hybrid routes comment; UADEEngine deferred-capture block removed | same |
+| Formats with no native parser (UADE-only) | yes, always | no (empty grid + notice) | formatRegistryData entries without nativeParser -> parseUADEFile | same |
+
+Tests: src/engine/uade/__tests__/scanGridHoldsNoGuessedNotes.test.ts (anthrox.fc: 0 cells, reason set, samples kept),
+src/engine/uade/__tests__/delitrackerCustomGridFromScan.test.ts (skyfox2.cus: 0 notes, playback after import equals a
+clean load).
