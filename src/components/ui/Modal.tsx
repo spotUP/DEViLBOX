@@ -8,7 +8,8 @@
  * - Ctrl/Cmd+Enter: force confirm even in text inputs
  */
 
-import React, { useEffect, useCallback, useRef } from 'react';
+import React, { useEffect, useCallback, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRegisterOpenModal } from './useRegisterOpenModal';
 
 /** Focusable element selector for focus trap */
@@ -62,6 +63,10 @@ export const Modal: React.FC<ModalProps> = ({
   className = '',
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
+  // The modal portals to the body of the document it is rendered in (the main window or a pop-out), so no
+  // ancestor stacking context (transform, z-index, isolate) can trap it under later siblings like the piano.
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  const anchorRef = useCallback((el: HTMLSpanElement | null) => setPortalHost(el?.ownerDocument.body ?? null), []);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   // Handle keyboard events (including focus trap)
@@ -252,6 +257,9 @@ export const Modal: React.FC<ModalProps> = ({
   `;
 
   return (
+    <>
+      <span ref={anchorRef} hidden />
+      {portalHost && createPortal(
     <div
       className={backdropClasses}
       onClick={handleBackdropClick}
@@ -266,6 +274,9 @@ export const Modal: React.FC<ModalProps> = ({
       >
         {children}
       </div>
-    </div>
+    </div>,
+        portalHost,
+      )}
+    </>
   );
 };

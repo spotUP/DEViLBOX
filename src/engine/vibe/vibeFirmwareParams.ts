@@ -24,9 +24,31 @@ const BUILTIN: VibeFirmwareEntry[] = [{
 const baseUrl = () => import.meta.env.BASE_URL || '/';
 const isBuiltin = (id: string) => BUILTIN.some((f) => f.id === id);
 
+/** URL of a file in the firmware's directory. */
+export function vibeFirmwareFileUrl(id: string, file: string): string {
+  return `${baseUrl()}vibe/${isBuiltin(id) ? 'fw' : 'hub'}/${id}/${file}`;
+}
+
 /** URL of the firmware's wasm. */
 export function vibeFirmwareUrl(id: string): string {
-  return `${baseUrl()}vibe/${isBuiltin(id) ? 'fw' : 'hub'}/${id}/firmware.wasm`;
+  return vibeFirmwareFileUrl(id, 'firmware.wasm');
+}
+
+/** The hub's hover-card fields for one firmware: <dir>/info.json, fetched by tools/vibe-hub-thumbs.ts (local only). */
+export interface VibeFirmwareInfo {
+  version: string; description: string; native: boolean; generative: boolean; untested: boolean;
+  installs: number; installs7: number; hubUrl: string;
+}
+const infoCache = new Map<string, Promise<VibeFirmwareInfo | null>>();
+export function loadVibeFirmwareInfo(id: string): Promise<VibeFirmwareInfo | null> {
+  let p = infoCache.get(id);
+  if (!p) {
+    p = fetch(vibeFirmwareFileUrl(id, 'info.json'))
+      .then((r) => (r.ok ? (r.json() as Promise<VibeFirmwareInfo>) : null))
+      .catch(() => null);
+    infoCache.set(id, p);
+  }
+  return p;
 }
 
 let listPromise: Promise<VibeFirmwareEntry[]> | null = null;
