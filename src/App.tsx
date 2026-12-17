@@ -37,6 +37,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { installSettingsLiveApply } from '@engine/settingsLiveApply';
 import { beginStartupSequence, closeStartDialog, openStartDialog } from '@lib/startup/startupSequence';
 import { holdRevealUntil, reportRevealPartWhenPainted } from '@lib/startup/revealGate';
+import { BootLook } from '@lib/startup/BootLook';
 import type { EffectConfig } from './types/instrument';
 import { Zap, Music, Sliders, Download, List } from 'lucide-react';
 import { ToastNotification } from '@components/ui/ToastNotification';
@@ -929,17 +930,7 @@ function App() {
   }
 
   if (!initialized) {
-    return (
-      <div className="h-screen flex items-center justify-center" style={{ background: '#0a0a0b', color: '#00d4aa', fontFamily: 'system-ui, sans-serif' }}>
-        <div className="p-8">
-          <div className="flex items-center gap-3">
-            {/* Default boot spinner (index.html), never themed: fixed colours, no theme classes */}
-            <div className="loading-spinner" />
-            <span>Initializing audio engine...</span>
-          </div>
-        </div>
-      </div>
-    );
+    return <BootLook text="Initializing audio engine..." />;
   }
 
   // Browser compatibility check
