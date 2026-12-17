@@ -1120,7 +1120,7 @@ const ToggleButton: React.FC<{
     onClick={() => onChange(!value)}
     className={`text-[9px] font-mono px-1.5 py-0.5 rounded border transition-colors ${
       value
-        ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+        ? 'bg-accent-primary border-accent-primary text-text-inverse'
         : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
     }`}
   >
@@ -1186,7 +1186,7 @@ const GBPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceCo
               onClick={() => updateGB({ envDir: 1 })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 gb.envDir === 1
-                  ? 'bg-accent-primary/20 border-accent-primary/50 text-accent-primary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1196,7 +1196,7 @@ const GBPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceCo
               onClick={() => updateGB({ envDir: 0 })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 gb.envDir === 0
-                  ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1560,7 +1560,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
           onClick={() => updateWS({ enabled: !ws.enabled })}
           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
             ws.enabled
-              ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+              ? 'bg-accent-primary border-accent-primary text-text-inverse'
               : 'bg-dark-bg border-dark-border text-text-muted'
           }`}
         >
@@ -1577,7 +1577,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ effect: effectIndex })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 !isDual
-                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1587,7 +1587,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ effect: 128 + Math.min(effectIndex, WAVE_SYNTH_DUAL_EFFECTS.length - 1) })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 isDual
-                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1641,7 +1641,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ global: !ws.global })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 ws.global
-                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -1651,7 +1651,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ oneShot: !ws.oneShot })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 ws.oneShot
-                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -1721,7 +1721,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
               onClick={() => updateSID3({ [key]: !sid3[key] })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 sid3[key]
-                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1745,7 +1745,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
               onClick={() => updateSID3({ [key]: !sid3[key] })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 sid3[key]
-                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -1832,7 +1832,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
                 onClick={() => updateFilter(idx, { enabled: !f.enabled })}
                 className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
                   f.enabled
-                    ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                    ? 'bg-accent-primary border-accent-primary text-text-inverse'
                     : 'bg-dark-bg border-dark-border text-text-muted'
                 }`}
               >
@@ -1881,7 +1881,7 @@ const OPLDrumPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furn
           onClick={() => onChange({ fixedDrums: !config.fixedDrums })}
           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
             config.fixedDrums
-              ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
+              ? 'bg-accent-primary border-accent-primary text-text-inverse'
               : 'bg-dark-bg border-dark-border text-text-muted'
           }`}
         >
@@ -2020,7 +2020,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
               onClick={() => updateC64({ ringMod: !c64.ringMod })}
               className={`flex-1 px-2 py-2 text-[10px] font-mono rounded border transition-colors ${
                 c64.ringMod
-                  ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2030,7 +2030,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
               onClick={() => updateC64({ oscSync: !c64.oscSync })}
               className={`flex-1 px-2 py-2 text-[10px] font-mono rounded border transition-colors ${
                 c64.oscSync
-                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2053,7 +2053,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updateC64({ toFilter: !c64.toFilter })}
             className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
               c64.toFilter
-                ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted'
             }`}
           >
@@ -2074,7 +2074,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterLP: !c64.filterLP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterLP
-                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                      ? 'bg-accent-primary border-accent-primary text-text-inverse'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2084,7 +2084,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterBP: !c64.filterBP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterBP
-                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                      ? 'bg-accent-primary border-accent-primary text-text-inverse'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2094,7 +2094,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterHP: !c64.filterHP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterHP
-                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                      ? 'bg-accent-primary border-accent-primary text-text-inverse'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2104,7 +2104,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterCh3Off: !c64.filterCh3Off })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterCh3Off
-                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                      ? 'bg-accent-primary border-accent-primary text-text-inverse'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2128,7 +2128,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updateC64({ dutyIsAbs: !c64.dutyIsAbs })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.dutyIsAbs
-                ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted'
             }`}
           >
@@ -2138,7 +2138,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updateC64({ filterIsAbs: !c64.filterIsAbs })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.filterIsAbs
-                ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted'
             }`}
           >
@@ -2148,7 +2148,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updateC64({ noTest: !c64.noTest })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.noTest
-                ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted'
             }`}
           >
@@ -2158,7 +2158,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updateC64({ resetDuty: !c64.resetDuty })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.resetDuty
-                ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted'
             }`}
           >
@@ -2168,7 +2168,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updateC64({ initFilter: !c64.initFilter })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.initFilter
-                ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted'
             }`}
           >
@@ -2217,7 +2217,7 @@ const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updatePSG({ noiseMode: 'white' })}
             className={`py-2 font-mono text-[10px] rounded border transition-colors ${
               psg.noiseMode === 'white'
-                ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted hover:bg-accent-error/10'
             }`}
           >
@@ -2227,7 +2227,7 @@ const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updatePSG({ noiseMode: 'periodic' })}
             className={`py-2 font-mono text-[10px] rounded border transition-colors ${
               psg.noiseMode === 'periodic'
-                ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                ? 'bg-accent-primary border-accent-primary text-text-inverse'
                 : 'bg-dark-bg border-dark-border text-text-muted hover:bg-accent-error/10'
             }`}
           >
@@ -2307,7 +2307,7 @@ const PCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           onClick={() => updatePCM({ loopEnabled: !pcm.loopEnabled })}
           className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
             pcm.loopEnabled
-              ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+              ? 'bg-accent-primary border-accent-primary text-text-inverse'
               : 'bg-dark-bg border-dark-border text-text-muted'
           }`}
         >
@@ -2356,7 +2356,7 @@ const AmigaPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnac
               onClick={() => updateAmiga({ useSample: !amiga.useSample })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 amiga.useSample
-                  ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2366,7 +2366,7 @@ const AmigaPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnac
               onClick={() => updateAmiga({ useWave: !amiga.useWave })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 amiga.useWave
-                  ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2376,7 +2376,7 @@ const AmigaPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnac
               onClick={() => updateAmiga({ useNoteMap: !amiga.useNoteMap })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 amiga.useNoteMap
-                  ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2450,7 +2450,7 @@ const N163Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
               onClick={() => updateN163({ perChPos: !n163.perChPos })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 n163.perChPos
-                  ? 'bg-accent-success/20 border-accent-success/50 text-accent-success'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2544,7 +2544,7 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 onClick={() => updateFDS({ initModTableWithFirstWave: !fds.initModTableWithFirstWave })}
                 className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                   fds.initModTableWithFirstWave
-                    ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                    ? 'bg-accent-primary border-accent-primary text-text-inverse'
                     : 'bg-dark-bg border-dark-border text-text-muted'
                 }`}
               >
@@ -2554,7 +2554,7 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 onClick={() => updateFDS({ compat: !fds.compat })}
                 className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                   fds.compat
-                    ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                    ? 'bg-accent-primary border-accent-primary text-text-inverse'
                     : 'bg-dark-bg border-dark-border text-text-muted'
                 }`}
               >
@@ -2731,7 +2731,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ damp: !mpcm.damp })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.damp
-                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2741,7 +2741,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ pseudoReverb: !mpcm.pseudoReverb })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.pseudoReverb
-                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2751,7 +2751,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ lfoReset: !mpcm.lfoReset })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.lfoReset
-                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2761,7 +2761,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ levelDirect: !mpcm.levelDirect })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.levelDirect
-                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2805,7 +2805,7 @@ const SoundUnitPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateSU({ switchRoles: !su.switchRoles })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 su.switchRoles
-                  ? 'bg-accent-success/20 border-accent-success/50 text-accent-success'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2923,7 +2923,7 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
               onClick={() => updateEnvelope({ k1Slow: !es.envelope.k1Slow })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 es.envelope.k1Slow
-                  ? 'bg-accent-primary/20 border-accent-primary/50 text-accent-primary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2933,7 +2933,7 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
               onClick={() => updateEnvelope({ k2Slow: !es.envelope.k2Slow })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 es.envelope.k2Slow
-                  ? 'bg-accent-primary/20 border-accent-primary/50 text-accent-primary'
+                  ? 'bg-accent-primary border-accent-primary text-text-inverse'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
