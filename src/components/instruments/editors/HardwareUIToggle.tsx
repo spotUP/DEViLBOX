@@ -19,7 +19,7 @@ export const HardwareUIToggle: React.FC<HardwareUIToggleProps> = ({ uiMode, setU
       onClick={() => setUIMode(hardware ? 'simple' : 'hardware')}
       className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 font-normal ${
         hardware
-          ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
+          ? 'bg-accent-primary text-text-inverse border border-accent-primary'
           : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
       }`}
       title={hardware ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}

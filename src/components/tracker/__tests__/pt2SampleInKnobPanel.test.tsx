@@ -9,6 +9,10 @@ import type { InstrumentConfig } from '@/types';
 vi.mock('@components/instruments/hardware/PT2Hardware', () => ({
   PT2Hardware: () => <div data-testid="pt2-sampler" />,
 }));
+// the standard sample editor the instrument editor's sample mode renders (SynthTypeDispatcher, editorMode 'sample')
+vi.mock('@components/instruments/controls/SampleControls', () => ({
+  SampleControls: () => <div data-testid="sample-editor" />,
+}));
 
 afterEach(() => { cleanup(); useUIStore.getState().setModSampleSimpleUI(false); });
 
@@ -29,10 +33,11 @@ describe('MOD sample in the tracker synth panel', () => {
 
   it('switches to the normal sample editor and back, and keeps the choice in the UI store', async () => {
     const mod = sampler({ modPlayback: { usePeriodPlayback: true } } as InstrumentConfig['metadata']);
-    render(<SynthControlsRouter instrument={mod} onUpdate={vi.fn()} fallback={<div data-testid="sample-editor" />} />);
+    render(<SynthControlsRouter instrument={mod} onUpdate={vi.fn()} />);
     expect(await screen.findByTestId('pt2-sampler')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Hardware UI/ }));
     expect(useUIStore.getState().modSampleSimpleUI).toBe(true);
+    expect(await screen.findByTestId('sample-editor')).toBeTruthy();
     expect(screen.queryByTestId('pt2-sampler')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Simple UI/ }));
     expect(await screen.findByTestId('pt2-sampler')).toBeTruthy();

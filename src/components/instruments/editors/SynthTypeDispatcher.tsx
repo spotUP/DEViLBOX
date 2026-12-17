@@ -48,7 +48,7 @@ import { ChannelOscilloscope } from '../../visualization/ChannelOscilloscope';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getChipSynthDef, resolveChipParameters } from '@constants/chipParameters';
 import { getChipCapabilities } from '@engine/mame/MAMEMacroTypes';
-import { Radio, MessageSquare, Music, Mic, Monitor, Cpu, SlidersHorizontal } from 'lucide-react';
+import { Radio, MessageSquare, Music, Mic, Cpu, SlidersHorizontal } from 'lucide-react';
 import { HardwareUIWrapper, ConfigHardwareUI, hasHardwareUI } from '../hardware/HardwareUIWrapper';
 import { HardwareUIToggle } from './HardwareUIToggle';
 import { deepGet, deepSet } from '../controls/configPath';
@@ -990,20 +990,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <FurnaceLoadInstrumentButton synthType={instrument.synthType} instrumentId={instrument.id} />
             <FurnaceSaveInstrumentButtons instrumentId={instrument.id} />
             {hasFurnaceHardware ? (
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                    : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
-                }`}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="text-[10px] font-bold uppercase">
-                  {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             ) : null}
             </>
           }
@@ -1122,20 +1109,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           showHelpButton={false}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                    : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
-                }`}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="text-[10px] font-bold uppercase tracking-tight">
-                  {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             </div>
           }
         />
@@ -2002,20 +1976,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onVizModeChange={setVizMode}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                    : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
-                }`}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="text-[10px] font-bold uppercase tracking-tight">
-                  {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             </div>
           }
         />
@@ -2707,20 +2668,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           hideVisualization={true}
           customHeaderControls={
             hasHardware ? (
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                    : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
-                }`}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="text-[10px] font-bold uppercase">
-                  {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             ) : undefined
           }
         />
@@ -2962,20 +2910,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             hasHardware ? (
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                    : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
-                }`}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="text-[10px] font-bold uppercase">
-                  {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             ) : undefined
           }
           customHeader={
@@ -2993,18 +2928,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                 <div className="flex items-center gap-2">
                   {hasHardware && (
-                    <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                      onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                      className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                        uiMode === 'hardware'
-                          ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                          : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
-                      }`}
-                      title={uiMode === 'hardware' ? 'Switch to Patch Browser' : 'Switch to Hardware UI'}
-                    >
-                      {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                      <span className="text-[10px] font-bold uppercase">{uiMode === 'hardware' ? 'Simple' : 'Hardware'}</span>
-                    </Button>
+                    <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
                   )}
 
                   <Button variant="default" size="sm"
@@ -3871,20 +3795,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                    : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
-                }`}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="text-[10px] font-bold uppercase tracking-tight">
-                  {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             </div>
           }
         />
@@ -3957,20 +3868,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                    : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
-                }`}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="text-[10px] font-bold uppercase tracking-tight">
-                  {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             </div>
           }
         />
@@ -4534,20 +4432,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             hasHW ? (
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
-                  uiMode === 'hardware'
-                    ? 'bg-accent-primary text-text-inverse'
-                    : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
-                }`}
-                onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-              >
-                {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-                <span className="hidden sm:inline">
-                  {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
-                </span>
-              </Button>
+              <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
             ) : undefined
           }
         />

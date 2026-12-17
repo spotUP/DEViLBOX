@@ -288,6 +288,9 @@ const SymphonieControls = lazy(() =>
 const FuturePlayerControls = lazy(() =>
   import('@components/instruments/controls/FuturePlayerControls').then(m => ({ default: m.FuturePlayerControls }))
 );
+const SampleControls = lazy(() =>
+  import('@components/instruments/controls/SampleControls').then(m => ({ default: m.SampleControls }))
+);
 const PT2Hardware = lazy(() =>
   import('@components/instruments/hardware/PT2Hardware').then(m => ({ default: m.PT2Hardware }))
 );
@@ -390,10 +393,12 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
   }, [instrument.parameters, onUpdate]);
 
   const content = (() => {
-    // ── MOD sample: the ProTracker 2 sampler screen, as in the instrument editor ──
-    // Simple UI falls through to the declarative Sampler layout further down.
-    if (pt2Sample && !modSampleSimpleUI) {
-      return <PT2Hardware instrument={instrument} onChange={onUpdate} />;
+    // ── MOD sample: the ProTracker 2 sampler screen or the standard sample editor,
+    // the same two views the instrument editor's sample mode switches between ──
+    if (pt2Sample) {
+      return modSampleSimpleUI
+        ? <SampleControls instrument={instrument} onChange={onUpdate} />
+        : <PT2Hardware instrument={instrument} onChange={onUpdate} />;
     }
 
     // ── WobbleBass ──────────────────────────────────────────
