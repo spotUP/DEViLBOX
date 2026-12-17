@@ -216,6 +216,11 @@ export function formatColumnColor(theme: Theme, column: { key: string; type: str
   return f.cellEffect;
 }
 
+/** Muted text of a format look (disabled labels, hints) reads at body-text contrast on its panel: the shared pass only holds it to 3:1, and the final panel can differ from the one chromeColors fitted it to. */
+function mutedReads<T extends Pick<ThemeColors, 'text' | 'textMuted' | 'bgSecondary'>>(colors: T, palette?: readonly string[]): T {
+  return { ...colors, textMuted: fit(colors.textMuted, [colors.bgSecondary], TEXT_CONTRAST, palette, colors.text) };
+}
+
 let memo: { user: Theme; modern: Theme; descriptor: FormatThemeDescriptor; platform: FormatThemeDescriptor | undefined; result: Theme } | null = null;
 
 /**
@@ -247,7 +252,7 @@ export function resolveTheme(
   const merged = { ...modern.colors, ...base.colors, ...formatColors };
   // Only a look with its own chrome gets the floor; a plain user theme stays as the user set it.
   const colors = formatColors.bgSecondary
-    ? readableColors(keepFieldStep(readableColors(floorChrome(merged), layers.palette)), layers.palette)
+    ? mutedReads(readableColors(keepFieldStep(readableColors(floorChrome(merged), layers.palette)), layers.palette), layers.palette)
     : readableColors(merged, layers.palette);
   const result: Theme = {
     ...base,

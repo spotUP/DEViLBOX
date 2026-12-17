@@ -21,7 +21,8 @@ function flagsOf(slug: string): string[] {
   const v = t.layers?.cssVars ?? {}, c = t.colors, panel = c.bgSecondary.toLowerCase();
   const flags: string[] = [];
   const light = (v['--ft-bevel-light'] ?? c.borderLight).toLowerCase(), dark = (v['--ft-bevel-dark'] ?? c.border).toLowerCase();
-  if (light === dark && dark === panel) flags.push('flat bevel');
+  // A look with the flat treatment has no bevel on purpose (text-mode editors); only an unintended flat pair is a flag.
+  if (light === dark && dark === panel && !t.layers?.treatments?.includes('flat')) flags.push('flat bevel');
   // THEME-BEVEL-TONE: every non-flat pair is its surface's own tone (on black the shadow edge is black, so no half-bevel flag).
   const btnBg = v['--ft-btn-bg'];
   const surfaces = { bevel: btnBg && HEX.test(btnBg) ? btnBg : panel, panel, bar: panel };

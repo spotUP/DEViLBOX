@@ -60,7 +60,8 @@ describe('pt23LookRegistry', () => {
     // Owner 2026-12-10: "fix color contrast issues in all themes". Light grey (#bbbbbb) labels are 1.9:1 on the
     // #888888 panel; the contrast pass (themeContrast.ts) darkens them to 4.5:1 and 3:1, never toward white.
     expect(c.textSecondary).toBe('#1e1e1e');
-    expect(c.textMuted).toBe('#3c3c3c');
+    // Format looks hold muted text to 4.5:1 on their panel as well (formatTheme.ts mutedReads, owner 2026-12-17).
+    expect(c.textMuted).toBe('#1f1f1f');
     for (const role of [c.text, c.textSecondary, c.textMuted, c.textInverse, c.accent, c.accentSecondary, c.accentHighlight, c.error, c.success, c.warning]) {
       expect(luminance(role), role).toBeLessThan(0.85);
     }
