@@ -308,10 +308,11 @@ export async function parseCustomMadeFile(
   const numPatterns = Math.ceil(totalRows / 64);
   const emptyCell = () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
   const eventAt = (pattern: number, row: number, channel: number) => grid?.channels[channel]?.events.get(pattern * 64 + row);
-  // Typed note byte (docs/FORMAT_TYPED_NOTE_GRID.md); instrument only where it changes; the step's $80/$84 commands and a $81
-  // portamento speed as effects (Ron Klaren ids: same player family, same command bytes).
+  // Typed note byte (docs/FORMAT_TYPED_NOTE_GRID.md); the instrument the player uses for the note (the voice's last stored $82,
+  // on every note, as the replayer has no "keep previous" state to hide); the step's $80/$84 commands and a $81 portamento
+  // speed as effects (Ron Klaren ids: same player family, same command bytes).
   const cellOf = (ev: CustomMadeEvent): TrackerCell => {
-    const cell: TrackerCell = { ...emptyCell(), note: ev.byte + CM_NOTE_BASE, instrument: ev.newInstrument ? ev.instrument : 0 };
+    const cell: TrackerCell = { ...emptyCell(), note: ev.byte + CM_NOTE_BASE, instrument: ev.instrument };
     for (const f of ev.fx) addCellEffect(cell, f.typ, f.val);
     return cell;
   };
@@ -330,6 +331,8 @@ export async function parseCustomMadeFile(
       pan: ch === 0 || ch === 3 ? -50 : 50,
       instrumentId: null,
       color: null,
+      // A step carries up to two commands ($80/$84 or $81): show both effect columns, the default shows one.
+      channelMeta: { importedFromMOD: false, effectCols: 2 },
       rows: Array.from({ length: 64 }, (_, r) => {
         const ev = eventAt(p, r, ch);
         return ev ? cellOf(ev) : emptyCell();
@@ -411,8 +414,6 @@ interface CustomMadeEvent {
   noteOffset: number; byte: number; transpose: number; instrument: number;
   /** File offset of the argument of this step's own `82 xx` (instrument - 1), or -1 when the step carries none. */
   instAt: number;
-  /** The instrument differs from the voice's previous note (the grid shows it only then). */
-  newInstrument: boolean;
   /** Step commands in stream order: $80 arpeggio table, $84 envelope speed, $81 portamento speed; `at` = the argument byte. */
   fx: Array<{ typ: number; at: number; val: number }>;
   durOffset: number; trackStart: number;
@@ -486,12 +487,10 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     if (list < 0 || list + 12 > len) return { rows: 0, events };
     let entry = list;
     let instrument = 0;
-    let lastInstrument = -1;
     let fx: CustomMadeEvent['fx'] = [];
     let instAt = -1;
-    const add = (row: number, ev: Omit<CustomMadeEvent, 'newInstrument' | 'fx' | 'transpose' | 'instrument' | 'trackStart' | 'instAt'>, transpose: number, trackStart: number) => {
-      events.set(row, { ...ev, transpose, instrument, trackStart, newInstrument: instrument !== lastInstrument, fx, instAt });
-      lastInstrument = instrument;
+    const add = (row: number, ev: Omit<CustomMadeEvent, 'fx' | 'transpose' | 'instrument' | 'trackStart' | 'instAt'>, transpose: number, trackStart: number) => {
+      events.set(row, { ...ev, transpose, instrument, trackStart, fx, instAt });
       fx = [];
       instAt = -1;
     };

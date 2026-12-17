@@ -22,8 +22,8 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     expect([...bytes.subarray(0x1d79, 0x1d85)]).toEqual([0x80, 0x00, 0x82, 0x05, 0x15, 0x02, 0x1c, 0x04, 0x1c, 0x02, 0x1d, 0x02]);
     const v0 = [[0, 0x15, 0x1d7d], [2, 0x1c, 0x1d7f], [6, 0x1c, 0x1d81], [8, 0x1d, 0x1d83]];
     for (const [row, byte, off] of v0) {
-      // Instrument only where it changes: $82 05 once, on the first note.
-      expect(cell(row, 0)).toMatchObject({ note: byte + 1, instrument: row === 0 ? 0x05 + 1 : 0 });
+      // The instrument the replayer plays ($82 05 from row 0) shows on every note, not only where it changes.
+      expect(cell(row, 0)).toMatchObject({ note: byte + 1, instrument: 0x05 + 1 });
       expect(layout.getCellFileOffset!(Math.floor(row / 64), row % 64, 0)).toBe(off);
     }
     // Rows inside a held step stay empty (duration byte 04 at $1D80 covers rows 2..5).
@@ -44,7 +44,7 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     expect([...bytes.subarray(0x1ec4, 0x1ece)]).toEqual([0x80, 0x0b, 0x82, 0x06, 0x84, 0x01, 0x15, 0x20, 0x80, 0x0a]);
     expect(cell(0, 0)).toMatchObject({ effTyp: RK_FX.arpeggio, eff: 0x00 });
     expect(cell(0, 2)).toMatchObject({ effTyp: RK_FX.arpeggio, eff: 0x0b, effTyp2: RK_FX.adsrSpeed, eff2: 0x01, instrument: 0x06 + 1 });
-    expect(cell(32, 2)).toMatchObject({ effTyp: RK_FX.arpeggio, eff: 0x0a, effTyp2: 0, instrument: 0 });
+    expect(cell(32, 2)).toMatchObject({ effTyp: RK_FX.arpeggio, eff: 0x0a, effTyp2: 0, instrument: 0x06 + 1 });
     // Editing an argument writes its byte; an empty instrument cell writes nothing.
     const fx = layout.effectPatches!(0, 0, 2, { ...cell(0, 2), eff: 0x0c, eff2: 0x02 });
     expect(fx.patches).toEqual([[0x1ec5, 0x0c], [0x1ec9, 0x02], [0x1eca, bytes[0x1eca]]]);
@@ -57,8 +57,48 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     for (const [at, v] of ins.patches) edited[at] = v;
     const song2 = await parseCustomMadeFile(edited.buffer as ArrayBuffer, 'cm.viking_child');
     expect(song2.patterns[0].channels[0].rows[0]).toMatchObject({ instrument: 0x09 + 1 });
-    expect(song2.patterns[0].channels[0].rows[2].instrument).toBe(0);
+    expect(song2.patterns[0].channels[0].rows[2].instrument).toBe(0x09 + 1); // the running instrument follows the edited $82
     // Row 2 carries no `82`: an instrument there would need an inserted command, so it is refused (only the note byte is written).
     expect(layout.effectPatches!(0, 2, 0, { ...cell(2, 0), instrument: 0x09 + 1 }).patches).toEqual([[0x1d7f, 0x1c]]);
+  });
+
+  it('shows the instrument on every voice 0 note and both effect columns on every channel (owner report 2026-12-17)', async () => {
+    const raw = readFileSync(FILE);
+    const bytes = new Uint8Array(raw);
+    const song = await parseCustomMadeFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, 'cm.viking_child');
+    const cell = (row: number, ch: number) => song.patterns[Math.floor(row / 64)].channels[ch].rows[row % 64];
+    // Every note on every voice carries the instrument the player uses (each voice's first step stores an $82).
+    for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) if (r.note) expect(r.instrument).toBeGreaterThan(0);
+    // Voice 0 second pass of track $1D79 (row 128) repeats its own `82 05`; track $1F16 at row 256 starts `82 00`.
+    expect(cell(128, 0)).toMatchObject({ instrument: 0x05 + 1, effTyp: RK_FX.arpeggio, eff: 0x00 });
+    expect(bytes[0x1f16]).toBe(0x82);
+    expect(cell(256, 0).instrument).toBe(bytes[0x1f17] + 1);
+    // Voice 0 track $1FAD `82 07 84 02` (row 640) and its `81 13 04 1A` portamento speed (row 704).
+    expect([...bytes.subarray(0x1fad, 0x1fb1)]).toEqual([0x82, 0x07, 0x84, 0x02]);
+    expect(cell(640, 0)).toMatchObject({ instrument: 0x07 + 1, effTyp: RK_FX.adsrSpeed, eff: 0x02 });
+    expect(cell(704, 0)).toMatchObject({ effTyp: 3, eff: 0x04 });
+    // A step holds up to two commands: every channel shows two effect columns, so voice 2 row 0's `84 01` is visible.
+    for (const p of song.patterns) for (const c of p.channels) expect(c.channelMeta?.effectCols).toBe(2);
+    expect(cell(0, 2)).toMatchObject({ effTyp2: RK_FX.adsrSpeed, eff2: 0x01 });
+  });
+
+  it('voice 3 list entries $1D3C..$1D60 (track $1F89, transpose $0C/$0A/$0C/$0A) start patterns 10..13 with their own transpose', async () => {
+    const raw = readFileSync(FILE);
+    const bytes = new Uint8Array(raw);
+    const song = await parseCustomMadeFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, 'cm.viking_child');
+    const layout = song.uadePatternLayout!;
+    // every voice list pass is 896 rows = 14 patterns; each entry starts on a pattern boundary
+    expect(song.patterns.length).toBe(14);
+    const u16 = (o: number) => (bytes[o] << 8) | bytes[o + 1];
+    [0x1d3c, 0x1d48, 0x1d54, 0x1d60].forEach((entry, i) => {
+      expect([u16(entry), u16(entry + 2)]).toEqual([u16(0x1d3c), u16(0x1d3e)]); // same track pointer in all four
+      expect(u16(entry + 10)).toBe(2);
+      expect(layout.playTranspose!(10 + i, 0, 3)).toBe(((u16(entry + 6) << 16) >> 16) - 0x18);
+    });
+    expect([10, 11, 12, 13].map(p => layout.playTranspose!(p, 0, 3))).toEqual([0x0c - 0x18, 0x0a - 0x18, 0x0c - 0x18, 0x0a - 0x18]);
+    // same typed note at the start of each entry: the transpose lives in playTranspose, never in the cell
+    const firstNote = song.patterns[10].channels[3].rows[0].note;
+    expect(firstNote).toBeGreaterThan(0);
+    for (const p of [11, 12, 13]) expect(song.patterns[p].channels[3].rows[0].note).toBe(firstNote);
   });
 });
