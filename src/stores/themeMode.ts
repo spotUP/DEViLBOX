@@ -15,9 +15,14 @@ import type { ThemeColors } from './useThemeStore';
  *
  * A theme has two regions with their own native mode, chrome (panels, text,
  * accents) and pattern grid (rows, cells): a look with white panels around a
- * black grid (FamiTracker) only gets its panels flipped for `dark`. Mid-grey
- * panels under dark text (ProTracker 2.3 and the other Amiga editors) are
- * already a dark-mode look and stay as designed (owner 2026-12-17).
+ * black grid (FamiTracker) only gets its panels flipped for `dark`.
+ *
+ * Grey panels (ProTracker 2.3 and the other neutral mid-lightness editor looks,
+ * `isGreyPanel`) are the light variant of their theme (owner 2026-12-17): `light`
+ * and `original` show them as designed, `dark` gives them the structure of the
+ * TFMX Editor look. The panels slide down together to the TFMX panel lightness,
+ * so the steps between panel, field, bevel and border stay; dark text mirrors to
+ * light; accents keep their hue at the TFMX accent lightness; a dark grid stays.
  */
 export type ThemeMode = 'original' | 'dark' | 'light';
 export const THEME_MODES: readonly { value: ThemeMode; label: string }[] = [
@@ -37,29 +42,46 @@ const COLOR = /^(#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(.*\))$/i;
 
 const lightnessOf = (color: string): number => linearToLab(parse(color.trim()).rgb)[0];
 
-/**
- * `color` at the mirrored lightness; hue, chroma and alpha kept. Anything that is not a colour comes back as is.
- * `seat` moves the surface side of a region after the mirror (see `seatOf`).
- */
-export function flipColor(color: string, seat?: Seat): string {
+/** `color` at lightness `toL(L)` and chroma `toC(C)`; hue and alpha kept. Anything that is not a colour comes back as is. */
+function recolor(color: string, toL: (L: number) => number, toC = (chroma: number) => chroma): string {
   const source = color.trim();
   if (!COLOR.test(source)) return color;
   const { rgb, alpha } = parse(source);
   const [L, a, b] = linearToLab(rgb);
   const hue = Math.atan2(b, a) * 180 / Math.PI;
-  let flipped = flipLightness(L);
-  if (seat && Math.abs(flipped - seat.surface) < Math.abs(flipped - seat.text)) flipped = Math.min(1, Math.max(0, flipped + seat.shift));
+  const flipped = toL(L);
   let hex: string | null = null;
-  for (let chroma = Math.hypot(a, b); !hex && chroma > 0; chroma -= 0.004) hex = lchToHex(flipped, chroma, hue);
+  for (let chroma = toC(Math.hypot(a, b)); !hex && chroma > 0; chroma -= 0.004) hex = lchToHex(flipped, chroma, hue);
   hex ??= lchToHex(flipped, 0, 0) ?? source;
   if (alpha >= 1) return hex;
   if (source.startsWith('#')) return hex + Math.round(alpha * 255).toString(16).padStart(2, '0');
   return `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, ${alpha})`;
 }
 
+/**
+ * `color` at the mirrored lightness; hue, chroma and alpha kept.
+ * `seat` moves the surface side of a region after the mirror (see `seatOf`); a `slide` seat (see `slideSeatOf`)
+ * moves the surface side without a mirror and mirrors the text side only when the text is the dark side.
+ */
+export function flipColor(color: string, seat?: Seat): string {
+  return recolor(color, (L) => {
+    const at = seat?.slide ? L : flipLightness(L);
+    if (seat && Math.abs(at - seat.surface) < Math.abs(at - seat.text)) return Math.min(1, Math.max(0, at + seat.shift));
+    return seat?.slide && seat.text < seat.surface ? flipLightness(L) : at;
+  });
+}
+
 /** Mirrored lightness of a region's surface and text, and how far its surfaces move to sit in the new mode. */
-export interface Seat { surface: number; text: number; shift: number }
+export interface Seat { surface: number; text: number; shift: number; slide?: boolean }
+/** Where a dark variant's panel sits: the TFMX Editor panel (#292c33, OKLab L 0.293). */
 const DARK_SURFACE_MAX = 0.3;
+/** Where a slid grid sits: near black, as the TFMX grid, with room for the rows drawn darker than the even row. */
+const DARK_GRID = 0.15;
+/** Accent lightness of the grey looks' dark variant: the TFMX Editor accent (#8ab9ff, OKLab L 0.78) and its chroma floor. */
+const DARK_ACCENT = 0.78;
+const DARK_ACCENT_CHROMA = 0.1;
+/** Below this chroma a colour has no hue to keep. */
+const HUE_CHROMA_MIN = 0.02;
 const LIGHT_SURFACE_MIN = 0.88;
 /**
  * Mid-grey panels mirror to mid grey (ProTracker 2.3: #787878 to #9a9a9a), which is neither mode. The colours on
@@ -72,6 +94,16 @@ export function seatOf(surface: string, text: string): Seat {
   const shift = t > s ? Math.min(0, DARK_SURFACE_MAX - s) : Math.max(0, LIGHT_SURFACE_MIN - s);
   return { surface: s, text: t, shift };
 }
+
+/**
+ * Seat of a grey look's dark variant: `surface` and `text` are the designed (unmirrored) lightnesses, the surface
+ * side slides down to `target` in one piece. Panel, field, bevel and border keep their order, as in the TFMX look
+ * (a mirror would put the lighter field below the panel).
+ */
+const slideSeatOf = (surface: string, text: string, target: number): Seat => {
+  const s = lightnessOf(surface);
+  return { surface: s, text: lightnessOf(text), shift: Math.min(0, target - s), slide: true };
+};
 
 /** Tokens drawn in the pattern grid; every other colour token is chrome. */
 const isGridKey = (key: string): boolean =>
@@ -90,30 +122,55 @@ export interface ModeFlips { chrome: boolean; grid: boolean }
  */
 const DARK_PANEL_MAX = flipLightness(LIGHT_SURFACE_MIN);
 
+/** Chroma at or below which a panel reads as grey. Over the looks the tinted greys end at 0.033 (IceTracker) and the coloured panels start at 0.040. */
+export const GREY_CHROMA_MAX = 0.035;
+
 /**
- * A region not in `mode` yet. For `dark` only a light surface flips: dark text on a mid-grey panel
- * (ProTracker 2.3, #888888) is how those editors look in the dark and is never inverted. For `light`
- * only a clearly dark theme flips (its main panel `bg` at or below DARK_PANEL_MAX): mid-grey and
- * coloured panels, and the black grid they frame, are kept as designed.
+ * A grey panel: neutral, and neither a dark nor a light surface (ProTracker 2.3 #787878, NoiseTracker #676767,
+ * MED #9999aa). The light variant of its theme, whatever side its text is on.
+ */
+export function isGreyPanel(panel: string): boolean {
+  const [L, a, b] = linearToLab(parse(panel.trim()).rgb);
+  return Math.hypot(a, b) <= GREY_CHROMA_MAX && L > DARK_PANEL_MAX && L < LIGHT_SURFACE_MIN;
+}
+
+/**
+ * A region not in `mode` yet. For `dark` a light surface flips, and so does every region of a grey-panel
+ * look that is not dark (its panels always; its grid when the grid is light). For `light` only a clearly
+ * dark theme flips (its main panel `bg` at or below DARK_PANEL_MAX): grey and coloured panels, and the
+ * black grid they frame, are kept as designed. Coloured mid panels are kept in both modes.
  */
 const outOfMode = (text: string, surface: string, mode: 'dark' | 'light', panel: string): boolean =>
   modeOf(text, surface) !== mode &&
-  (mode === 'light' ? lightnessOf(panel) <= DARK_PANEL_MAX : lightnessOf(surface) >= LIGHT_SURFACE_MIN);
+  (mode === 'light' ? lightnessOf(panel) <= DARK_PANEL_MAX : lightnessOf(surface) >= LIGHT_SURFACE_MIN || isGreyPanel(panel));
 
 /** Which regions of `colors` are not in `mode` yet. */
 export function modeFlips(colors: ThemeColors, mode: ThemeMode): ModeFlips {
   if (mode === 'original') return { chrome: false, grid: false };
   return {
-    chrome: outOfMode(colors.text, colors.bg, mode, colors.bg),
-    grid: outOfMode(colors.trackerNote ?? colors.cellNote, colors.trackerRowEven, mode, colors.bg),
+    // A grey panel under light text (NoiseTracker) is not dark either.
+    chrome: (mode === 'dark' && isGreyPanel(colors.bg)) || outOfMode(colors.text, colors.bg, mode, colors.bg),
+    // Grey rows under light text (SidMon #777777) slide with the grey panels.
+    grid: (mode === 'dark' && isGreyPanel(colors.bg) && isGreyPanel(colors.trackerRowEven)) ||
+      outOfMode(colors.trackerNote ?? colors.cellNote, colors.trackerRowEven, mode, colors.bg),
   };
 }
 
 export interface Seats { chrome: Seat; grid: Seat }
-export const seatsOf = (colors: ThemeColors): Seats => ({
-  chrome: seatOf(colors.bg, colors.text),
-  grid: seatOf(colors.trackerRowEven, colors.trackerNote ?? colors.cellNote),
-});
+/** A grey look only ever flips to dark, by sliding; every other look mirrors. */
+export const seatsOf = (colors: ThemeColors): Seats => {
+  const gridText = colors.trackerNote ?? colors.cellNote;
+  return isGreyPanel(colors.bg)
+    ? { chrome: slideSeatOf(colors.bg, colors.text, DARK_SURFACE_MAX), grid: slideSeatOf(colors.trackerRowEven, gridText, DARK_GRID) }
+    : { chrome: seatOf(colors.bg, colors.text), grid: seatOf(colors.trackerRowEven, gridText) };
+};
+
+const ACCENT_KEYS = new Set(['accent', 'accentSecondary', 'accentHighlight', 'accentGlow', 'error', 'success', 'warning']);
+/** Panels and their edges are surface whatever their lightness (a bevel edge near the text lightness is not text). */
+const isSurfaceKey = (key: string): boolean => key.startsWith('bg') || key.startsWith('border') || key === 'panelShadow';
+/** An accent of a dark-text grey look in its dark variant: its own hue at the TFMX accent lightness (the contrast pass had darkened it to read on grey). */
+const liftAccent = (color: string): string =>
+  recolor(color, () => DARK_ACCENT, (chroma) => (chroma >= HUE_CHROMA_MIN ? Math.max(chroma, DARK_ACCENT_CHROMA) : chroma));
 
 /** The colour tokens of the flipped regions mirrored and seated; no contrast fit (see `fitFlipped`). Works on a partial set too. */
 export function flipRegions<T extends Partial<ThemeColors>>(colors: T, flips: ModeFlips, seats: Seats): T {
@@ -121,7 +178,13 @@ export function flipRegions<T extends Partial<ThemeColors>>(colors: T, flips: Mo
   for (const [key, value] of Object.entries(colors)) {
     const grid = isGridKey(key);
     if (KEPT.has(key) || !(grid ? flips.grid : flips.chrome)) continue;
-    const seat = grid ? seats.grid : seats.chrome;
+    let seat = grid ? seats.grid : seats.chrome;
+    if (seat.slide && ACCENT_KEYS.has(key)) {
+      // Accents already read on a grey panel under light text; under dark text they were fitted dark.
+      if (typeof value === 'string' && seat.text < seat.surface) out[key] = liftAccent(value);
+      continue;
+    }
+    if (seat.slide && isSurfaceKey(key)) seat = { ...seat, text: Infinity };
     if (typeof value === 'string') out[key] = flipColor(value, seat);
     else if (Array.isArray(value)) out[key] = value.map((v) => (typeof v === 'string' ? flipColor(v, seat) : v));
   }

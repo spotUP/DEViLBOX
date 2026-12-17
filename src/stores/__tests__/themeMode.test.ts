@@ -4,7 +4,7 @@ import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type Theme } from '../useThemeStore';
 import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import { linearToLab, parse } from '../instrumentCategoryColors';
-import { colorsInMode, flipColor, flipLightness, modeFlips } from '../themeMode';
+import { colorsInMode, flipColor, flipLightness, isGreyPanel, modeFlips } from '../themeMode';
 
 /**
  * Dark and light variants of every theme (owner 2026-12-17): the generated
@@ -25,6 +25,8 @@ const themes: Theme[] = [
 ];
 const MODES = ['dark', 'light'] as const;
 const lightness = (color: string) => contrastRatio(color, '#000000');
+/** OKLab lightness. */
+const L = (color: string) => linearToLab(parse(color).rgb)[0];
 
 describe('theme dark / light mode', () => {
   it('keeps every token pair readable in every theme in both modes', () => {
@@ -65,7 +67,7 @@ describe('theme dark / light mode', () => {
     for (const theme of themes) {
       expect(themeInMode(theme, 'original')).toBe(theme);
       const flips = MODES.map((mode) => modeFlips(theme.colors, mode));
-      // Each region is native to at least one of the two modes (a mid-grey panel under dark text to both).
+      // Each region is native to at least one of the two modes (a coloured mid panel to both).
       expect(flips[0].chrome && flips[1].chrome).toBe(false);
       expect(flips[0].grid && flips[1].grid).toBe(false);
       for (const [i, mode] of MODES.entries()) if (!flips[i].chrome && !flips[i].grid) expect(themeInMode(theme, mode)).toBe(theme);
@@ -73,22 +75,52 @@ describe('theme dark / light mode', () => {
     expect(themeInMode(modernTheme, 'dark')).toBe(modernTheme);
   });
 
-  // Owner 2026-12-17: "the protracker dark theme has regressions since we added dark/light mode".
-  it('keeps ProTracker 2.3 and every mid-grey editor look as designed in dark mode', () => {
-    const pt = resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: ['mod'] }, pt23LookRegistry());
-    const dark = themeInMode(pt, 'dark');
-    expect(dark).toBe(pt);
-    // Pre-variant values (a00b04401b^): grey panel, black text, black grid.
-    expect([dark.colors.bg, dark.colors.text, dark.colors.trackerRowEven]).toEqual(['#888888', '#000000', '#000000']);
-    let kept = 0;
-    for (const theme of themes) {
-      const midGreyDarkText = lightness(theme.colors.text) < lightness(theme.colors.bg) && linearToLab(parse(theme.colors.bg).rgb)[0] < 0.88; // OKLab L below a light surface
-      if (!midGreyDarkText) continue;
-      kept++;
-      expect(themeInMode(theme, 'dark').colors.bg, theme.id).toBe(theme.colors.bg);
-      expect(themeInMode(theme, 'dark').colors.text, theme.id).toBe(theme.colors.text);
+  // Owner 2026-12-17: "this protracker theme should be considered the light theme, we need a dark theme
+  // similiar to the tfmx theme. this applies to all grey themes".
+  it('gives ProTracker 2.3 a dark variant with the TFMX Editor structure', () => {
+    const format = (key: string, registry?: ReturnType<typeof pt23LookRegistry>) =>
+      resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: [key] }, registry);
+    const pt = format('mod', pt23LookRegistry());
+    const tfmx = format('tfmx').colors;
+    expect([pt.colors.bg, pt.colors.text, pt.colors.trackerRowEven]).toEqual(['#888888', '#000000', '#000000']);
+    expect(themeInMode(pt, 'light')).toBe(pt);
+    const dark = themeInMode(pt, 'dark').colors;
+    expect(Math.abs(L(dark.bg) - L(tfmx.bg))).toBeLessThan(0.02);
+    // TFMX order: near-black divider, panel, fields and button faces no darker than it, light bevel edge, accent, text.
+    const faces = [dark.bgSecondary, dark.bgTertiary, dark.bgHover, dark.bgActive].map(L);
+    expect(L(dark.border)).toBeLessThan(L(dark.bg));
+    expect(Math.min(...faces)).toBeGreaterThanOrEqual(L(dark.bg));
+    expect(Math.max(...faces)).toBeLessThan(L(dark.borderLight));
+    expect(L(dark.borderLight)).toBeLessThan(L(dark.accent));
+    expect(L(dark.accent)).toBeLessThan(L(dark.text));
+    expect(Math.abs(L(dark.accent) - L(tfmx.accent))).toBeLessThan(0.03);
+    // The shipped look keeps its own red at the TFMX accent lightness, not the TFMX blue.
+    const shipped = themeInMode(format('mod'), 'dark').colors.accent;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(shipped.slice(i, i + 2), 16));
+    expect([shipped, r > b && b > g]).toEqual([shipped, true]);
+    for (const surface of [dark.bg, dark.bgSecondary, dark.bgTertiary, dark.bgHover, dark.bgActive]) expect(contrastRatio(dark.text, surface)).toBeGreaterThanOrEqual(4.5);
+    // The grid was dark already and is the designed one.
+    for (const key of ['trackerRowEven', 'trackerRowOdd', 'trackerNote', 'cellNote', 'trackerRowCursor'] as const) expect(dark[key]).toBe(pt.colors[key]);
+  });
+
+  it('gives every grey-panel look a dark panel and a dark grid in dark mode, and keeps it as designed in light mode', () => {
+    const looks = new Map(themes.map((theme) => [JSON.stringify(theme.colors), theme]));
+    let grey = 0;
+    for (const theme of looks.values()) {
+      const dark = themeInMode(theme, 'dark').colors;
+      if (!isGreyPanel(theme.colors.bg)) {
+        // Coloured mid panels and dark themes keep their panel.
+        if (lightness(theme.colors.text) > lightness(theme.colors.bg) || L(theme.colors.bg) < 0.88) expect(dark.bg, theme.id).toBe(theme.colors.bg);
+        continue;
+      }
+      grey++;
+      expect(themeInMode(theme, 'light'), theme.id).toBe(theme);
+      expect(Math.abs(L(dark.bg) - 0.3), theme.id).toBeLessThan(0.01);
+      expect(L(dark.trackerRowEven), theme.id).toBeLessThan(0.31);
+      expect(contrastRatio(dark.text, dark.bg), theme.id).toBeGreaterThanOrEqual(4.5);
+      expect(lightness(dark.accent), theme.id).toBeGreaterThan(lightness(dark.bgTertiary));
     }
-    expect(kept).toBeGreaterThan(10);
+    expect(grey).toBe(43); // thoughts/shared/design/editor-palettes/grey-dark-variant-2026-12-17.md
   });
 
   // Owner 2026-12-17: light mode turned mid-grey looks with white text, and ProTracker's black grid, light.
