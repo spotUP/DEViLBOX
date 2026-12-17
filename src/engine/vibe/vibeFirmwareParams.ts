@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { VibeParamInfo } from './VibeHostSynth';
+import { readVibeParamHelp, type VibeParamWithHelp } from './vibeFirmwareLabels';
 
 export interface VibeFirmwareEntry {
   id: string; name: string; author: string; licence: string; sourceUrl: string;
@@ -21,7 +22,7 @@ const BUILTIN: VibeFirmwareEntry[] = [{
   sourceUrl: 'https://github.com/Vibe-FM-SDK/vibe-fm-sdk/tree/bf4b58f8d85a8ead9baae9d456412a438deaa630/firmwares/obervave-src',
 }];
 
-const baseUrl = () => import.meta.env.BASE_URL || '/';
+export const baseUrl = (): string => import.meta.env.BASE_URL || '/';
 const isBuiltin = (id: string) => BUILTIN.some((f) => f.id === id);
 
 /** URL of a file in the firmware's directory. */
@@ -94,23 +95,27 @@ export function useVibeFirmwareList(): VibeFirmwareEntry[] {
   return list;
 }
 
-interface VibeCoreModule { VibeCore: { create(wasm: ArrayBuffer): Promise<{ params(): VibeParamInfo[] }> } }
+interface VibeCoreModule {
+  VibeCore: { create(wasm: ArrayBuffer): Promise<{ params(): VibeParamInfo[]; x: Record<string, unknown>; dv: DataView; cstr(p: number): string }> };
+}
 
-/** The param table the firmware itself reports (param_info), from one instance on the main thread. */
-async function paramsFromFirmware(id: string): Promise<VibeParamInfo[]> {
+/** The param table the firmware itself reports (param_info) with each param's vibe_param_help, from one instance on the main thread. */
+async function paramsFromFirmware(id: string): Promise<VibeParamWithHelp[]> {
   const r = await fetch(vibeFirmwareUrl(id));
   if (!r.ok) return [];
   const mod = (await import(/* @vite-ignore */ `${baseUrl()}vibe/vibeCore.js`)) as VibeCoreModule;
-  return (await mod.VibeCore.create(await r.arrayBuffer())).params();
+  const core = await mod.VibeCore.create(await r.arrayBuffer());
+  const params = core.params(), help = readVibeParamHelp(core, params.length);
+  return params.map((p, i) => (help[i] ? { ...p, help: help[i] } : p));
 }
 
-const cache = new Map<string, Promise<VibeParamInfo[]>>();
+const cache = new Map<string, Promise<VibeParamWithHelp[]>>();
 
-export function loadVibeFirmwareParams(firmwareId: string): Promise<VibeParamInfo[]> {
+export function loadVibeFirmwareParams(firmwareId: string): Promise<VibeParamWithHelp[]> {
   let p = cache.get(firmwareId);
   if (!p) {
     p = (isBuiltin(firmwareId)
-      ? fetch(`${baseUrl()}vibe/fw/${firmwareId}/params.json`).then((r) => (r.ok ? (r.json() as Promise<VibeParamInfo[]>) : []))
+      ? fetch(`${baseUrl()}vibe/fw/${firmwareId}/params.json`).then((r) => (r.ok ? (r.json() as Promise<VibeParamWithHelp[]>) : []))
       : paramsFromFirmware(firmwareId))
       .catch((err: unknown) => { console.error(`[VIBE] params of ${firmwareId}:`, err); cache.delete(firmwareId); return []; });
     cache.set(firmwareId, p);
@@ -118,8 +123,8 @@ export function loadVibeFirmwareParams(firmwareId: string): Promise<VibeParamInf
   return p;
 }
 
-export function useVibeFirmwareParams(firmwareId: string): VibeParamInfo[] {
-  const [params, setParams] = useState<VibeParamInfo[]>([]);
+export function useVibeFirmwareParams(firmwareId: string): VibeParamWithHelp[] {
+  const [params, setParams] = useState<VibeParamWithHelp[]>([]);
   useEffect(() => {
     let live = true;
     setParams([]);
