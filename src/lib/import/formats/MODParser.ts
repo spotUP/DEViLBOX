@@ -5,6 +5,7 @@
  * Based on ProTracker format specification and Amiga MOD format
  */
 
+import { readPSKcWords, colorsFromPSKcWords } from '@/lib/amiga/pskcColors';
 import { songNameFromFilename } from '../songNameFromFilename';
 import type {
   ParsedInstrument,
@@ -213,6 +214,9 @@ export async function parseMOD(buffer: ArrayBuffer, filename: string): Promise<{
   const rawBytes = (off: number, len: number) => String.fromCharCode(...new Uint8Array(buffer, off, len));
   metadata.modData!.rawTitle = rawBytes(0, 20);
   metadata.modData!.rawSampleNames = Array.from({ length: 31 }, (_, i) => rawBytes(20 + i * 30, 22));
+  // ProTracker 2.3FC by PSK: per-sample colours in a trailing PSKc chunk, kept as read for a byte-exact save.
+  const pskcWords = readPSKcWords(buffer);
+  if (pskcWords) metadata.modData!.pskcWords = pskcWords;
   if (header.patternDataOffset > 1084) metadata.modData!.rawTagExtra = rawBytes(1084, header.patternDataOffset - 1084);
 
   return { header, patterns, instruments, metadata };
@@ -538,6 +542,9 @@ export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promi
   );
   trimAtPatternBreaks(converted.patterns);
   const instruments = convertParsedInstruments(parsedInstruments, 'MOD');
+  // ProTracker 2.3FC by PSK sample colours, empty slots included (PT2.3FC paints fades with note-less empty samples).
+  const pskc = metadata.modData?.pskcWords && colorsFromPSKcWords(metadata.modData.pskcWords);
+  if (pskc) for (const inst of instruments) { const c = pskc.get(inst.id); if (c) inst.color = c; }
   const initialSpeed  = metadata.modData?.initialSpeed ?? 6;
   const initialBPM    = metadata.modData?.initialBPM ?? 125;
 

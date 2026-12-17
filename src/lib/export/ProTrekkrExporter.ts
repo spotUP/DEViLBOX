@@ -105,7 +105,7 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
       // Renamed slot: the name as 20 bytes. The importer trims and shows an empty name as `Instrument N`,
       // so an unedited name stays as the file holds it.
       const held = m.UTF8ToString(m._ptk_instrument_name(inst.id - 1)).trim();
-      if (inst.name !== (held || `Instrument ${inst.id}`)) {
+      if (held ? inst.name !== held : inst.name !== `Instrument ${inst.id}`) {
         const name = new TextEncoder().encode(inst.name).slice(0, 20);
         m.HEAPU8.fill(0, buf, buf + CELL_BYTES);
         m.HEAPU8.set(name, buf);

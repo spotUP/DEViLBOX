@@ -25,6 +25,7 @@ import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { bufferToAmigaPcm8 } from '@lib/audio/amigaPcm8';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
 import { exportLoopPoints } from './exportLoopPoints';
+import { buildPSKcChunk } from '@/lib/amiga/pskcColors';
 
 export interface ModExportOptions {
   bakeSynths?: boolean;
@@ -178,7 +179,9 @@ export async function exportSongToMOD(
   const HEADER = 1084 + extraHeader;
   const patternBytes = numPatterns * ROWS * NUM_CHANNELS * 4;
   const pcmBytes = slots.reduce((s, sl) => s + sl.pcm.length, 0);
-  const output = new Uint8Array(HEADER + patternBytes + pcmBytes);
+  // ProTracker 2.3FC by PSK: instrument colours go in a trailing PSKc chunk; no colour, no chunk.
+  const pskc = buildPSKcChunk((n) => song.instruments.find((x) => x.id === n)?.color, modData?.pskcWords);
+  const output = new Uint8Array(HEADER + patternBytes + pcmBytes + (pskc?.length ?? 0));
   const tagExtra = modData?.rawTagExtra;
   if (extraHeader && tagExtra?.length === 4) for (let i = 0; i < 4; i++) output[1084 + i] = tagExtra.charCodeAt(i) & 0xFF;
   else if (extraHeader && file) output.set(file.subarray(1084, 1088), 1084);
@@ -251,6 +254,7 @@ export async function exportSongToMOD(
       pos += s.pcm.length;
     }
   }
+  if (pskc) output.set(pskc, pos);
 
   const baseName = title.replace(/[^a-zA-Z0-9_\-. ]/g, '').slice(0, 40) || 'untitled';
   return {

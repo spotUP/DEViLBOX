@@ -524,6 +524,8 @@ export interface ImportMetadata {
     rawSampleNames?: string[];
     /** Header bytes between the tag and the pattern data, as read (Digital Tracker FA0x: 4 bytes). */
     rawTagExtra?: string;
+    /** ProTracker 2.3FC PSKc chunk words as read (entry 0 default, 1..31 samples, 0xFFFF = no colour); written back byte-exact. */
+    pskcWords?: number[];
   };
 
   // Preserve original samples
