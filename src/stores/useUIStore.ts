@@ -141,6 +141,8 @@ interface UIStore {
 
   // Responsive layout state
   knobPanelCollapsed: boolean;
+  /** Expanded synth panel on a MOD sample: the normal sample editor instead of the ProTracker 2 sampler screen. Persisted; additive, so no version bump. */
+  modSampleSimpleUI: boolean;
   scCollapsed: boolean;
   cmiCollapsed: boolean;
   /** Order / position matrix above the pattern editor folded up to its handle. Shared by every format view; not persisted, starts expanded. */
@@ -248,6 +250,7 @@ interface UIStore {
   // Responsive layout actions
   toggleKnobPanelCollapsed: () => void;
   setKnobPanelCollapsed: (collapsed: boolean) => void;
+  setModSampleSimpleUI: (simple: boolean) => void;
   toggleSCCollapsed: () => void;
   setSCCollapsed: (collapsed: boolean) => void;
   toggleCMICollapsed: () => void;
@@ -371,6 +374,7 @@ export const useUIStore = create<UIStore>()(
 
       // Responsive layout state (default to expanded/visible)
       knobPanelCollapsed: true, // TB-303 panel ALWAYS collapsed by default
+      modSampleSimpleUI: false,
       scCollapsed: true, // SC panel collapsed by default
       cmiCollapsed: false, // CMI panel expanded by default to show rich editor
       orderMatrixCollapsed: false,
@@ -616,6 +620,11 @@ export const useUIStore = create<UIStore>()(
       setKnobPanelCollapsed: (collapsed) =>
         set((state) => {
           state.knobPanelCollapsed = collapsed;
+        }),
+
+      setModSampleSimpleUI: (simple) =>
+        set((state) => {
+          state.modSampleSimpleUI = simple;
         }),
 
       toggleSCCollapsed: () =>
@@ -968,6 +977,7 @@ export const useUIStore = create<UIStore>()(
         showMacroLanes: state.showMacroLanes,
         showMacroSlots: state.showMacroSlots,
         knobPanelCollapsed: state.knobPanelCollapsed,
+        modSampleSimpleUI: state.modSampleSimpleUI,
         scCollapsed: state.scCollapsed,
         cmiCollapsed: state.cmiCollapsed,
         orderMatrixHeight: state.orderMatrixHeight,

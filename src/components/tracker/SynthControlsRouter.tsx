@@ -59,6 +59,8 @@ import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
 import { songHasSid303 } from '@/lib/gtultra/sid303';
 import { Sid303VoicePanel } from '@/components/gtultra/Sid303VoicePanel';
 import { isPT2Sample } from '@components/instruments/hardware/isPT2Sample';
+import { HardwareUIToggle } from '@components/instruments/editors/HardwareUIToggle';
+import { useUIStore } from '@stores/useUIStore';
 import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmParamEditor';
 import { isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
@@ -364,6 +366,9 @@ interface SynthControlsRouterProps {
 
 export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instrument, onUpdate, fallback }) => {
   const synthType = instrument.synthType;
+  const pt2Sample = synthType === 'Sampler' && isPT2Sample(instrument);
+  const modSampleSimpleUI = useUIStore((s) => s.modSampleSimpleUI);
+  const setModSampleSimpleUI = useUIStore((s) => s.setModSampleSimpleUI);
 
   /** Wrap onUpdate to also push live config to running WASM synth engine */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -386,7 +391,8 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
 
   const content = (() => {
     // ── MOD sample: the ProTracker 2 sampler screen, as in the instrument editor ──
-    if (synthType === 'Sampler' && isPT2Sample(instrument)) {
+    // Simple UI falls through to the declarative Sampler layout further down.
+    if (pt2Sample && !modSampleSimpleUI) {
       return <PT2Hardware instrument={instrument} onChange={onUpdate} />;
     }
 
@@ -880,7 +886,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     ? <SoundFactoryControls instrument={instrument} onChange={onUpdate} />
     : null;
 
-  if (!content && !soundFactory) return fallback ? <>{fallback}</> : null;
+  if (!content && !soundFactory && !pt2Sample) return fallback ? <>{fallback}</> : null;
 
   // the open-firmware synths: the same View select (Editor / Full / Rack / Display) as their instrument editor
   const synthControls = content && hasVibeView(instrument.synthType)
@@ -889,6 +895,14 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
 
   return (
     <Suspense fallback={<LoadingFallback />}>
+      {pt2Sample && (
+        <div className="flex justify-end px-2 pt-1">
+          <HardwareUIToggle
+            uiMode={modSampleSimpleUI ? 'simple' : 'hardware'}
+            setUIMode={(mode) => setModSampleSimpleUI(mode === 'simple')}
+          />
+        </div>
+      )}
       {synthControls}
       {soundFactory}
     </Suspense>
