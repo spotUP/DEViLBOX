@@ -4,6 +4,7 @@
  */
 
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
+import { useSynthThumbs } from '@hooks/useSynthThumbs';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { SYNTH_CATEGORIES, getSynthInfo, type SynthInfo } from '@constants/synthCategories';
@@ -50,6 +51,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
   createMode = false,
 }) => {
   const synthLock = useAllowedSynthTypes();
+  const thumbs = useSynthThumbs();
   // Use selectors for proper reactivity - don't use the getter!
   const currentInstrumentId = useInstrumentStore(state => state.currentInstrumentId);
   const instruments = useInstrumentStore(state => state.instruments);
@@ -321,6 +323,13 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           </div>
         )}
 
+        {/* Screenshot of the synth's own UI, in a fixed box so the card does not jump when it loads */}
+        {thumbs[synth.type] && (
+          <div className="aspect-video mb-3 rounded-md overflow-hidden bg-dark-bgTertiary border border-dark-border">
+            <img src={thumbs[synth.type]} alt={synth.name} loading="lazy" className="w-full h-full object-contain" />
+          </div>
+        )}
+
         {/* Icon + Name row */}
         <div className="flex items-center gap-3 mb-2">
           <div className={`p-2 rounded-md bg-dark-bgTertiary ${synth.color}`}>
@@ -403,7 +412,11 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                   }
                 `}
               >
-                <IconComponent size={14} className={synth.color} />
+                {thumbs[synth.type] ? (
+                  <img src={thumbs[synth.type]} alt={synth.name} loading="lazy" className="w-8 h-5 shrink-0 rounded-sm object-cover object-top bg-dark-bgTertiary" />
+                ) : (
+                  <IconComponent size={14} className={synth.color} />
+                )}
                 <span className={`text-sm truncate ${isSelected ? 'text-accent-primary' : 'text-text-secondary'}`}>
                   {synth.shortName}
                 </span>
