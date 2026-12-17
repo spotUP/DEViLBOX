@@ -39,6 +39,6 @@ describe('VibeCore note input', () => {
   it('flags keybed-only firmwares and not note-playing ones', () => {
     const f = flags as Record<string, { noteInput?: string }>;
     expect(f.atek303?.noteInput).toBe('keys');
-    expect(f.amb).toBeUndefined();
+    expect(f.amb?.noteInput).toBeUndefined();
   });
 });

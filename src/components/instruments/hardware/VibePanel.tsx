@@ -47,6 +47,8 @@ export interface VibeButton {
   onUp?: () => void;
   /** the key turns a knob instead: [knob index, detents] */
   turn?: [number, number];
+  /** the loaded firmware does not use it: not drawn, the controls after it close up (vibeFirmwareControls.ts) */
+  hidden?: boolean;
 }
 
 export interface VibePanelProps {
@@ -191,6 +193,10 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
   const view = useVibeView();
   const rack = view === 'rack', display = view === 'display';
   const L = display ? DISPLAY : rack ? RACK : FULL;
+  // hidden keys are not drawn; the rest take the slots in order. Each list keeps its key's original index (F number, pad number, transport icon)
+  const shown = (row: Array<VibeButton | undefined>) => row.flatMap((b, i) => (b && !b.hidden ? [{ b, i }] : []));
+  const fShown = shown(fRow), kShown = shown(kRow), navShown = shown(nav ?? []);
+  const roundShown = shown([back ?? { name: 'Return (not used)' }, home, shift]);
   const knobAt = rack ? KNOB_AT.map((k, i) => ({ ...k, x: RACK_KNOB_XY[i][0], y: RACK_KNOB_XY[i][1] })) : KNOB_AT;
 
   useEffect(() => {
@@ -259,7 +265,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
             </div>
             {display && (
               <div className="biglabels" style={{ left: 0, top: 374, width: L.w }}>
-                {fRow.map((b, i) => <span key={i}><b>F{i + 1}</b>{b.label || '–'}</span>)}
+                {fShown.map(({ b, i }) => <span key={i}><b>F{i + 1}</b>{b.label || '–'}</span>)}
               </div>
             )}
             {!display && <>
@@ -267,9 +273,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
                 <div className="kring" /><div className="knob"><div className="grip" /><div className="cap" /></div>
               </div>
               <div className="print small" style={{ left: L.vol[0], top: L.vol[1] + (rack ? 38 : 42) }}>VOLUME</div>
-              {button(back ?? { name: 'Return (not used)' }, 'btn round', at([L.round[0], L.round[1], 50, 50]), <Icon>{ICON.return}</Icon>)}
-              {button(home, 'btn round', at([L.round[0], L.round[1] + L.round[2], 50, 50]), <Icon>{ICON.home}</Icon>)}
-              {button(shift, 'btn round small', at([L.round[0], L.round[1] + 2 * L.round[2], 50, 50]), 'SHIFT')}
+              {roundShown.map(({ b, i }, n) => button(b, i === 2 ? 'btn round small' : 'btn round', at([L.round[0], L.round[1] + n * L.round[2], 50, 50]), i === 2 ? 'SHIFT' : <Icon>{i ? ICON.home : ICON.return}</Icon>))}
 
               {knobAt.map((k, i) => <Encoder key={i} at={k} name={knobs[i].name} paramKey={knobs[i].paramKey} hover={knobs[i].hint ? hoverProps(knobs[i].hint) : undefined} angle={angles[i]} onTurn={n => turn(i, n)} onPush={onPush && (d => onPush(i, d))} />)}
               {knobAt.map((k, i) => (i > VIBE_KNOB.jog
@@ -284,11 +288,11 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
 
               {/* the player hides the wordmark of an FM-1 firmware in the Rack view (panel.js layFm1) */}
               {!rack && <div className="wordmark" style={{ left: 534, top: 196 }}>{wordmark[0]}<b>{wordmark[1]}</b><i>{wordmark[2]}</i></div>}
-              {fRow.map((b, i) => button(b, 'btn', at(L.f(i)), lab(b)))}
-              {kRow.map((b, i) => button({ dim: K_DIM, ...b }, 'btn', at(L.k(i)), lab(b)))}
+              {fShown.map(({ b }, n) => button(b, 'btn', at(L.f(n)), lab(b)))}
+              {kShown.map(({ b }, n) => button({ dim: K_DIM, ...b }, 'btn', at(L.k(n)), lab(b)))}
 
-              {!rack && Array.from({ length: 16 }, (_, i) => {
-                const box = { left: 1200 + (i % 4) * 92, top: 40 + Math.floor(i / 4) * 92, width: 82, height: 82 };
+              {!rack && Array.from({ length: 16 }, (_, i) => i).filter(i => !pads?.[i]?.hidden).map((i, n) => {
+                const box = { left: 1200 + (n % 4) * 92, top: 40 + Math.floor(n / 4) * 92, width: 82, height: 82 };
                 return pads?.[i]
                   ? button(pads[i], 'pad live', { ...box, '--c': pads[i].color ?? '#888', '--l': pads[i].lit ? 1 : pads[i].dim ?? 0 } as React.CSSProperties, <span className="pn">{i + 1}</span>)
                   : <div key={i} className="pad" aria-hidden="true" style={box}><span className="pn">{i + 1}</span></div>;
@@ -296,8 +300,8 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
 
               <div className="playpanel" style={at(L.play)}><span>PLAY</span></div>
               {/* the Rack view has no keys, so no octave keys either (vibe.css .device.boxview .btn.oct) */}
-              {TRANSPORT.map(({ icon, cls }, i) => (rack && i < 2 ? null : button(transport[i], cls, at([...L.tr(i), 72, 72]), <Icon>{icon}</Icon>)))}
-              {nav?.map((b, i) => button(b, 'btn', at(rack ? [1158 + i * 100, 478, 84, 40] : [64 + i * 96, 716, 84, 44]), lab(b)))}
+              {shown(transport.slice(0, TRANSPORT.length)).filter(({ i }) => !(rack && i < 2)).map(({ b, i }, n) => button(b, TRANSPORT[i].cls, at([...L.tr(n + (rack ? 2 : 0)), 72, 72]), <Icon>{TRANSPORT[i].icon}</Icon>))}
+              {navShown.map(({ b }, n) => button(b, 'btn', at(rack ? [1158 + n * 100, 478, 84, 40] : [64 + n * 96, 716, 84, 44]), lab(b)))}
               {!rack && <>
                 <div className="print small left" style={{ left: 40, top: 812 }}>ENCODER A/B · TRANSPORT</div>
                 <div className="keybed" style={{ left: 490, top: 430, width: 1070, height: 430 }} />

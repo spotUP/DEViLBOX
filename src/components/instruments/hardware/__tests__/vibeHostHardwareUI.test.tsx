@@ -30,6 +30,7 @@ vi.mock('@/utils/audio-context', async (orig) => ({
 
 import { VibeHostHardwareUI } from '../VibeHostHardwareUI';
 import { setVibeRearShown } from '../vibeView';
+import { vibeButtonShown, vibePadShown } from '@/engine/vibe/vibeFirmwareControls';
 import { VibeHostSynth, VIBE_EVENT, DEFAULT_VIBE_HOST, type VibeFrame, type VibeHostRequests } from '@/engine/vibe/VibeHostSynth';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -85,8 +86,8 @@ const DUPES = (() => { const l = [...NONE]; ['ON', 'ON', 'Mixer', '', 'OFF', 'OF
 
 interface Control { name: string; press: () => void; want: Sent[] }
 
-/** Every control on the Full view with the events it must send. */
-function controls(): Control[] {
+/** Every control the firmware uses on the Full view, with the events it must send; unused ones are hidden and the rest close up */
+function controls(fw: string, labels: string[]): Control[] {
   const panel = document.querySelector('.vibe-panel') as HTMLElement;
   const buttons = [...panel.querySelectorAll('button')];
   const pressBtn = (el: Element, type: number, id: number, name: string): Control => ({
@@ -96,11 +97,12 @@ function controls(): Control[] {
   const named = (label: string) => buttons.find(b => b.getAttribute('aria-label') === label)!;
   const out: Control[] = [];
   // F row y 300, K row y 354, x 534 + i * 108 (VibePanel FULL)
-  for (let i = 0; i < 6; i++) out.push(pressBtn(at(534 + i * 108, 300), VIBE_EVENT.BUTTON, i, `F${i + 1}`));
-  for (let i = 0; i < 6; i++) out.push(pressBtn(at(534 + i * 108, 354), VIBE_EVENT.BUTTON, 10 + i, `K${i + 1}`));
+  const used = (id: number) => vibeButtonShown(fw, id, labels[id]);
+  [0, 1, 2, 3, 4, 5].filter(used).forEach((id, n) => out.push(pressBtn(at(534 + n * 108, 300), VIBE_EVENT.BUTTON, id, `F${id + 1}`)));
+  [10, 11, 12, 13, 14, 15].filter(used).forEach((id, n) => out.push(pressBtn(at(534 + n * 108, 354), VIBE_EVENT.BUTTON, id, `K${id - 9}`)));
   for (const [label, id] of [['Return', 16], ['Home', 17], ['Shift', 6], ['Enter', 9], ['Left', 18], ['Menu', 19], ['Right', 20],
-    ['Octave Down', 7], ['Octave Up', 8], ['Record', 21], ['Stop', 22], ['Play', 23]] as const) out.push(pressBtn(named(label), VIBE_EVENT.BUTTON, id, label));
-  for (let i = 0; i < 16; i++) out.push(pressBtn(named(`Pad ${i + 1}`), VIBE_EVENT.PAD, i, `Pad ${i + 1}`));
+    ['Octave Down', 7], ['Octave Up', 8], ['Record', 21], ['Stop', 22], ['Play', 23]] as const) if (used(id)) out.push(pressBtn(named(label), VIBE_EVENT.BUTTON, id, label));
+  for (let i = 0; i < 16; i++) if (vibePadShown(fw, i)) out.push(pressBtn(named(`Pad ${i + 1}`), VIBE_EVENT.PAD, i, `Pad ${i + 1}`));
   for (let k = 0; k < 27; k++) out.push(pressBtn(screen.getByTestId(`vibe-key-${k}`), VIBE_EVENT.KEY, k, `Key ${k + 1}`));
   // knobs (VibePanel order 1..4, DATA, A, B): one detent turns only that encoder; a click with no turn pushes DATA only
   const enc = [0, 1, 2, 3, 6, 4, 5];
@@ -126,7 +128,7 @@ describe('VIBE faceplate: each control fires only itself', () => {
   for (const [fw, labels] of [['obervave', NONE], ['drumlab', NONE], ['halation-vibe', HALATION], ['duplicate captions', DUPES]] as const) {
     it(fw, async () => {
       const { sent } = await mount(fw, [...labels]);
-      const list = controls();
+      const list = controls(fw, [...labels]);
       const bad: string[] = [];
       for (const c of list) {
         sent.length = 0;
@@ -135,7 +137,12 @@ describe('VIBE faceplate: each control fires only itself', () => {
       }
       console.info(`[VIBE-CROSS-TRIGGER] ${fw}: ${list.length - bad.length} of ${list.length} controls fire only themselves`);
       expect(bad).toEqual([]);
-      expect(list.length).toBe(6 + 6 + 12 + 16 + 27 + 14 + 1);
+      // obervave has no measurement: every control; drumlab (measured, no labels at boot): F6, Return, Home, Shift, Right, the octave keys, Play, 16 pads
+      if (fw === 'obervave') expect(list.length).toBe(6 + 6 + 12 + 16 + 27 + 14 + 1);
+      if (fw === 'drumlab') expect(list.length).toBe(1 + 0 + 7 + 16 + 27 + 14 + 1);
+      // nothing hidden is drawn: the panel holds exactly the buttons listed (12 F/K + 12 others + 16 pads at most)
+      const drawn = [...document.querySelectorAll('.vibe-panel button')].filter(b => !b.closest('[data-testid="vibe-under-data"]')).length;
+      expect(drawn).toBe(list.filter(c => !c.name.startsWith('Key ') && !c.name.endsWith(' turn') && !c.name.endsWith(' click') && c.name !== 'Screen tap').length);
     });
   }
 });

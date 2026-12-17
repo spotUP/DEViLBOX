@@ -17,6 +17,7 @@ import { VibeRenderButton } from './VibeRenderButton';
 import { VibeRearPanel } from './VibeRearPanel';
 import { useVibeRearShown } from './vibeView';
 import { useVibeFirmwareParams } from '@/engine/vibe/vibeFirmwareParams';
+import { vibeButtonShown, vibePadShown } from '@/engine/vibe/vibeFirmwareControls';
 import { parseVibeLink, vibeKnobTexts, vibeButtonText } from '@/engine/vibe/vibeFirmwareLabels';
 
 const SCREEN = { w: 480, h: 320 };
@@ -124,6 +125,7 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
     return {
       name: t?.fromFirmware ? t.label : name, label: t?.label, hint: t?.hint ?? name, lit: level > 0, color: level > 0 && frame ? hex(frame.leds.buttonRgb[id]) : color,
       onDown: () => send(VIBE_EVENT.BUTTON, id, true), onUp: () => send(VIBE_EVENT.BUTTON, id, false),
+      hidden: level === 0 && !vibeButtonShown(firmwareId, id, frame?.labels[id]),
     };
   };
   const rearShown = useVibeRearShown();
@@ -132,6 +134,7 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
   const pads: VibeButton[] = Array.from({ length: 16 }, (_, i) => ({
     name: `Pad ${i + 1}`, lit: (frame?.leds.padLevel[i] ?? 0) > 0, color: hex(frame?.leds.padRgb[i] ?? 0),
     onDown: () => send(VIBE_EVENT.PAD, i, true, 0.8), onUp: () => send(VIBE_EVENT.PAD, i, false),
+    hidden: (frame?.leds.padLevel[i] ?? 0) === 0 && !vibePadShown(firmwareId, i),
   }));
 
   return (
