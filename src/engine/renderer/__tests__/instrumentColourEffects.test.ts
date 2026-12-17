@@ -17,7 +17,7 @@ vi.mock('../glyph-atlas', async (importOriginal) => {
   };
 });
 
-import { TrackerGLRenderer } from '../TrackerGLRenderer';
+import { TrackerGLRenderer, EMPTY_INSTRUMENT_ALPHA } from '../TrackerGLRenderer';
 import type { TrackerRenderInput, ThemeSnapshot, CellSnapshot } from '../worker-types';
 
 type Glyph = { str: string; color: number[]; tail: number[] };
@@ -54,9 +54,9 @@ const rows: CellSnapshot[] = [
   ...Array.from({ length: 62 }, () => empty),
 ];
 
-function input(look: ThemeSnapshot): TrackerRenderInput {
+function input(look: ThemeSnapshot, chRows: CellSnapshot[] = rows): TrackerRenderInput {
   return {
-    patterns: [{ id: 'p0', length: 64, channels: [{ id: 'c0', effectCols: 2, rows }] }], currentPatternIndex: 0, scrollX: 0,
+    patterns: [{ id: 'p0', length: 64, channels: [{ id: 'c0', effectCols: 2, rows: chRows }] }], currentPatternIndex: 0, scrollX: 0,
     cursor: { rowIndex: 40, channelIndex: 0, columnType: 'note', digitIndex: 0 },
     selection: null,
     playback: { row: 40, smoothOffset: 0, patternIndex: 0, isPlaying: false },
@@ -73,7 +73,7 @@ function input(look: ThemeSnapshot): TrackerRenderInput {
   };
 }
 
-function glyphs(look: ThemeSnapshot): Glyph[] {
+function glyphs(look: ThemeSnapshot, chRows: CellSnapshot[] = rows): Glyph[] {
   const out: Glyph[] = [];
   const canvas = { getContext: () => stubGl(), width: 0, height: 0 } as unknown as OffscreenCanvas;
   const proto = TrackerGLRenderer.prototype as unknown as GlyphInternals;
@@ -85,7 +85,7 @@ function glyphs(look: ThemeSnapshot): Glyph[] {
   try {
     const r = new TrackerGLRenderer(canvas);
     r.resize(800, 2000, 1);
-    r.render(input(look));
+    r.render(input(look, chRows));
   } finally {
     proto.addGlyphString = real;
   }
@@ -109,6 +109,26 @@ describe('instrument colours in the effect columns', () => {
     const emptyEff = g.slice(0, idx).reverse().find((x) => x.str === '...');
     expect(rgb(emptyEff)).toEqual(GREEN);
     expect(emptyEff!.color[3]).toBeLessThan(1);
+  });
+
+  it('draws the instrument digits in the digits colour and empty cells at the dimmed carried colour', () => {
+    const g = glyphs(coloured);
+    expect(rgb(g.find((x) => x.str === '01'))).toEqual([255, 0, 255]);
+    const dots = g.find((x) => x.str === '..' && rgb(x)?.join() === GREEN.join()); // row 1 carries instrument 1
+    expect(dots!.color[3]).toBeCloseTo(EMPTY_INSTRUMENT_ALPHA);
+  });
+
+  it('carries the colour of an instrument number written without a note (PT2.3FC colour fades)', () => {
+    const fade: CellSnapshot[] = [
+      { ...empty, note: 49, instrument: 1 },
+      { ...empty, instrument: 2 }, // no note: only repaints the channel
+      { ...empty, effTyp: 0xC, eff: 0x10 },
+      ...Array.from({ length: 61 }, () => empty),
+    ];
+    const look: ThemeSnapshot = { ...theme, instrumentColors: { 1: [INST_TEXT, '#ff00ff'], 2: ['#ffff00', '#808000'] } };
+    const g = glyphs(look, fade);
+    expect(rgb(g.find((x) => x.str === '02'))).toEqual([128, 128, 0]);
+    expect(rgb(g.find((x) => x.str === 'C10'))).toEqual([255, 255, 0]); // the row below takes instrument 2's colour
   });
 
   it('keeps the themed effect colour with the setting off', () => {

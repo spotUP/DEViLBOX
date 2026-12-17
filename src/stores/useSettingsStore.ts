@@ -10,6 +10,7 @@ import { dropPersistedNuadeDefaults, EAGLE_RUNNER_PREF_KEYS } from '@/engine/nua
 import type { FormatEngineChoice, UADEImportMode, FormatEnginePreferences } from '@/types/formatEngine';
 import type { SidChipModelSetting, SidClockSetting, SidBufferSizeSetting } from '@/lib/sid/SIDHeaderParser';
 import { registerSettingsStore } from './storeAccess';
+import type { InstrumentColorMode } from './instrumentCategoryColors';
 export type { FormatEngineChoice, UADEImportMode, FormatEnginePreferences };
 
 
@@ -63,6 +64,7 @@ interface SettingsStore {
   trackerVisualMode: number; // Current visualizer mode index (0-5)
   channelColorBlend: number; // Channel color background tint opacity (0-100, default 8)
   instrumentColors: boolean; // Pattern notes, instrument digits and list numbers take the instrument's colour
+  instrumentColorMode: InstrumentColorMode; // Settings > Color By: category, or a PT2.3FC palette by instrument number
   patternEdgeFade: boolean; // Fade the pattern grid's top and bottom rows into the background (barrel effect)
   patternEdgeFadeAmount: number; // 0..1: fraction of the grid height that fades, half per edge
   vjPatternOverlay: boolean; // Show pattern data overlay on VJ view
@@ -119,6 +121,7 @@ interface SettingsStore {
   setTrackerVisualMode: (mode: number) => void;
   setChannelColorBlend: (blend: number) => void;
   setInstrumentColors: (on: boolean) => void;
+  setInstrumentColorMode: (mode: InstrumentColorMode) => void;
   setPatternEdgeFade: (on: boolean) => void;
   setPatternEdgeFadeAmount: (amount: number) => void;
   setVjPatternOverlay: (enabled: boolean) => void;
@@ -215,6 +218,7 @@ export const useSettingsStore = create<SettingsStore>()(
       trackerVisualMode: 0,    // Default: spectrum bars
       channelColorBlend: 8,    // Default: 8% opacity for channel color tint
       instrumentColors: false, // Opt-in (Settings > Instrument Colors)
+      instrumentColorMode: 'category',
       patternEdgeFade: false, // Opt-in (Settings > Fade Pattern Edges)
       patternEdgeFadeAmount: 0.35,
       vjPatternOverlay: true, // Default: on — pattern data visible in VJ view
@@ -390,6 +394,11 @@ export const useSettingsStore = create<SettingsStore>()(
       setInstrumentColors: (instrumentColors) =>
         set((state) => {
           state.instrumentColors = instrumentColors;
+        }),
+
+      setInstrumentColorMode: (instrumentColorMode) =>
+        set((state) => {
+          state.instrumentColorMode = instrumentColorMode;
         }),
 
       setPatternEdgeFade: (patternEdgeFade) =>
@@ -588,6 +597,8 @@ export const useSettingsStore = create<SettingsStore>()(
         trackerVisualMode: state.trackerVisualMode,
         channelColorBlend: state.channelColorBlend,
         instrumentColors: state.instrumentColors,
+        // Additive: a save without it merges in the default ('category'), no version bump.
+        instrumentColorMode: state.instrumentColorMode,
         // Additive: a save without them merges in the defaults (off, 0.35), no version bump.
         patternEdgeFade: state.patternEdgeFade,
         patternEdgeFadeAmount: state.patternEdgeFadeAmount,

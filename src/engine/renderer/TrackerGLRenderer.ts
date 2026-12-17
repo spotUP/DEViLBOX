@@ -235,7 +235,7 @@ const CHANNEL_STRIPE_COLOR: [number, number, number, number] = [0, 0, 0, CHANNEL
 const MUTED_OVERLAY_COLOR: [number, number, number, number] = [0, 0, 0, MUTED_OVERLAY_ALPHA];
 
 /** Empty note / instrument dashes in an instrument's colour are drawn at this alpha, so notes stand out from the run under them. */
-const EMPTY_INSTRUMENT_ALPHA = 0.5;
+export const EMPTY_INSTRUMENT_ALPHA = 0.35; // PT2.3FC draws empty cells at about 30-40% of the instrument colour
 
 export class TrackerGLRenderer {
   private readonly gl: WebGL2RenderingContext;

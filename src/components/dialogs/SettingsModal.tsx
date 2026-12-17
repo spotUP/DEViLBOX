@@ -30,6 +30,7 @@ import { KeyBindingEditor } from '@components/dialogs/KeyBindingEditor';
 import { EDIT_BEHAVIOUR_OPTIONS, ENTRY_PROFILES, type EditBehaviourChoice } from '@/lib/tracker/entryAdvanceProfiles';
 import { KeyboardNormalizer } from '@engine/keyboard/KeyboardNormalizer';
 import { CustomSelect } from '@components/common/CustomSelect';
+import type { InstrumentColorMode } from '@stores/instrumentCategoryColors';
 import { AIKeysPanel } from '@components/ai/AIKeysPanel';
 import { PlaybackEnginesPanel } from '@components/dialogs/PlaybackEnginesPanel';
 import { SettingsSection, SettingsVisibleSectionsContext } from '@components/dialogs/SettingsSection';
@@ -274,6 +275,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     </div>
                     <Toggle label="" value={s.instrumentColors} onChange={s.setInstrumentColors} size="sm" />
                   </div>
+                  {s.instrumentColors && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex flex-col">
+                        <label className="text-ft2-text text-xs font-mono">Color By:</label>
+                        <span className="text-[9px] text-ft2-textDim font-mono">Palettes from ProTracker 2.3FC, by instrument number</span>
+                      </div>
+                      <CustomSelect
+                        value={s.instrumentColorMode}
+                        onChange={(v) => s.setInstrumentColorMode(v as InstrumentColorMode)}
+                        options={[
+                          { value: 'category', label: 'Category' },
+                          { value: 'c64', label: 'C64 Palette' },
+                          { value: 'fantasy', label: 'Fantasy Palette' },
+                          { value: 'nanner', label: 'Nanner Palette' },
+                        ]}
+                        className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
+                      />
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
                       <label className="text-ft2-text text-xs font-mono">Fade Pattern Edges:</label>

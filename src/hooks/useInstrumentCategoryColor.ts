@@ -14,13 +14,13 @@ export type InstrumentColorTable = Record<number, ColourPair>;
 
 /** Every coloured instrument's pair in `theme`; undefined when the setting is off. */
 export function instrumentColorTable(theme: Theme): InstrumentColorTable | undefined {
-  if (!useSettingsStore.getState().instrumentColors) return undefined;
+  const { instrumentColors, instrumentColorMode } = useSettingsStore.getState();
+  if (!instrumentColors) return undefined;
   const results = useInstrumentTypeStore.getState().results;
   const table: InstrumentColorTable = {};
   for (const inst of useInstrumentStore.getState().instruments) {
     // results is a Map in the app; tests mock the store with a plain object
-    const pair = instrumentColor(inst, theme, results instanceof Map ? results.get(inst.id)?.instrumentType : undefined);
-    if (pair) table[inst.id] = pair;
+    table[inst.id] = instrumentColor(inst, theme, results instanceof Map ? results.get(inst.id)?.instrumentType : undefined, instrumentColorMode);
   }
   return table;
 }
@@ -30,7 +30,7 @@ export const gridThemeSnapshot = (theme: Theme): ThemeSnapshot => ({ ...themeSna
 
 /** Changes exactly when the colour table can change (not on knob moves), for effect deps. */
 export function useInstrumentColorsKey(): string {
-  const on = useSettingsStore((s) => s.instrumentColors);
+  const on = useSettingsStore((s) => `${s.instrumentColors}:${s.instrumentColorMode}`);
   const instruments = useInstrumentStore((s) => s.instruments.map((i) => `${i.id}:${i.color ?? ''}:${i.manualInstrumentType ?? ''}:${i.synthType}`).join('|'));
   const types = useInstrumentTypeStore((s) => (s.results instanceof Map ? [...s.results].map(([id, r]) => `${id}:${r.instrumentType}`).join('|') : ''));
   const theme = useThemeStore((s) => { const c = s.getCurrentTheme().colors; return [c.trackerRowEven, c.trackerRowOdd, c.trackerRowHighlight, c.trackerRowCurrent, c.trackerCursorBg, c.accent, c.accentGlow, c.trackerNote, c.textSecondary].join(); });
