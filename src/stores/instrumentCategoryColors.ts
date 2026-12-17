@@ -294,3 +294,18 @@ export function instrumentColor(inst: ColouredInstrument, theme: Theme, classifi
   const n = COLOUR_CATEGORIES.length;
   return themeCategoryColors(theme)[byIndex ? COLOUR_CATEGORIES[((inst.id % n) + n) % n] : category];
 }
+
+/** A channel role (classifier or mixer pick; Dub Deck words included) and the category colour it borrows. */
+const ROLE_CATEGORY: Partial<Record<string, ColourCategory>> = {
+  percussion: 'percussion', bass: 'bass', lead: 'synth', chord: 'keys', skank: 'keys', arpeggio: 'guitar', pad: 'pad',
+};
+
+/**
+ * THE colour of a channel: its own where set, else (Settings > Channel Role Colors) its role's category colour
+ * fitted to the theme. Header, grid tint and VU meters all read it. Undefined: no colour (excluded, fx, unknown).
+ */
+export function effectiveChannelColor(own: string | null | undefined, role: string | null | undefined, roleColors: boolean, theme: Theme): string | undefined {
+  if (own) return own;
+  const cat = roleColors && role ? ROLE_CATEGORY[role] : undefined;
+  return cat ? themeCategoryColors(theme)[cat][0] : undefined;
+}

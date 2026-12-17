@@ -631,9 +631,10 @@ export class TrackerGLRenderer {
         const ac = colors.accent;
         this.addRect(colX, 0, chW, height, [ac[0], ac[1], ac[2], CURSOR_CHANNEL_TINT_ALPHA]);
       }
-      // Channel color tint
-      if (chData.color) {
-        const c = parseColor(chData.color);
+      // Channel color tint: its own colour, else its role colour (effectiveChannelColor)
+      const tint = chData.color || ui.roleColors?.[ch];
+      if (tint) {
+        const c = parseColor(tint);
         this.addRect(colX, 0, chW, height, [c[0], c[1], c[2], CHANNEL_COLOR_TINT_ALPHA]);
       }
       // Muted / non-solo darkening overlay
@@ -781,8 +782,9 @@ export class TrackerGLRenderer {
       this.addRect(colX + chW, 0, 1, height, colors.border);
 
       // Left stripe
-      if (chData.color) {
-        const c = parseColor(chData.color);
+      const stripe = chData.color || ui.roleColors?.[ch];
+      if (stripe) {
+        const c = parseColor(stripe);
         const stripeW = chData.collapsed ? 4 : 2;
         this.addRect(colX, 0, stripeW, height, [c[0], c[1], c[2], 0.4]);
       }

@@ -11,6 +11,7 @@ import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useE
 import { formatThemeActive } from '@stores/useThemeStore';
 import { gridRowUnits } from '@stores/formatTheme';
 import { gridThemeSnapshot, useInstrumentColorsKey, useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
+import { effectiveChannelColor } from '@stores/instrumentCategoryColors';
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
@@ -1540,6 +1541,18 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const formatThemeKeys = useThemeStore((state) => (formatThemeActive(state) ? state.activeFormatKeys : null));
   const instrumentColorsKey = useInstrumentColorsKey(); // repost the theme when an instrument's colour changes
   const instrumentColors = useInstrumentColorTable();
+  // THE channel colour: its own, else its role's (Settings > Channel Role Colors). Header, grid tint and VU meters.
+  const channelRoleColorsOn = useSettingsStore(s => s.channelRoleColors);
+  const channelColorOf = (idx: number, own?: string | null) =>
+    effectiveChannelColor(own, mixerChannels[idx]?.dubRole || autoRoles[idx], channelRoleColorsOn, getCurrentTheme());
+  const roleColors = channelRoleColorsOn ? pattern?.channels.map((_, i) => channelColorOf(i)) : undefined;
+  const roleColorsRef = useRef(roleColors);
+  roleColorsRef.current = roleColors;
+  const vuColorList = pattern?.channels.map((c, i) => channelColorOf(i, c.color));
+  const vuColorsKey = vuColorList?.join() ?? '';
+  // Stable across renders while the colours hold, so the memoised VU overlay does not re-render every frame.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const vuChannelColors = useMemo(() => vuColorList, [vuColorsKey]);
 
   // Visual Parameter Editor state
   const [parameterEditorState, setParameterEditorState] = useState<{
@@ -1671,6 +1684,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       perChannelRowNumbers,
       noteDisplayOffset:  getTrackerReplayer().getSong()?.noteDisplayOffset ?? 0,
       bookmarks:          editor.bookmarks,
+      roleColors:         roleColorsRef.current,
     };
     if (isFormatMode && formatColumns) {
       base.columns = formatColumns.map(toColumnSpec);
@@ -2634,7 +2648,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, []);
 
   // Every non-layout input of the layout message, folded into one dependency.
-  const layoutKey = `${dimensions.width}x${dimensions.height}+${deckOffset}@${fitScale}#${layoutTick}`;
+  const layoutKey = `${dimensions.width}x${dimensions.height}+${deckOffset}@${fitScale}#${layoutTick}/${roleColors?.join() ?? ''}`;
   const postedLayoutKeyRef = useRef('');
 
   // Forward layout changes to worker when channel widths/offsets change
@@ -3407,10 +3421,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                       const channelWidth = channelWidths[idx];
                       if (channelWidth <= 0) return null; // hidden (FormatChannel.hidden)
                       const isActive = idx === activeChannelIndex;
-                      const accentColor = channel?.color || 'var(--color-accent)';
+                      const chColor = channel ? channelColorOf(idx, channel.color) : undefined;
+                      const accentColor = chColor || 'var(--color-accent)';
                       // Stack box-shadows: left stripe (existing) + bottom border when active
                       const shadowParts: string[] = [];
-                      const stripe = channel?.color ?? instrumentColors[channel?.instrumentId ?? -1]?.[0]; // own colour, else its instrument's
+                      const stripe = chColor ?? instrumentColors[channel?.instrumentId ?? -1]?.[0]; // own (or role) colour, else its instrument's
                       if (stripe) shadowParts.push(`inset 2px 0 0 ${stripe}`);
                       if (isActive && channel) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
 
@@ -3425,7 +3440,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             ${channel?.solo ? 'bg-accent-primary/10' : ''}`}
                           style={{
                             width: channelWidth,
-                            backgroundColor: channel?.color ? `${channel.color}${blendHex}` : undefined,
+                            backgroundColor: chColor ? `${chColor}${blendHex}` : undefined,
                             boxShadow: shadowParts.length > 0 ? shadowParts.join(', ') : undefined,
                           }}
                         >
@@ -3629,10 +3644,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
                     const isCollapsed = channel.collapsed;
                     const isActive = idx === activeChannelIndex;
-                    const accentColor = channel.color || 'var(--color-accent)';
+                    const chColor = channelColorOf(idx, channel.color);
+                    const accentColor = chColor || 'var(--color-accent)';
                     // Stack box-shadows: left stripe (existing) + bottom border when active
                     const shadowParts: string[] = [];
-                    const stripe = channel.color ?? instrumentColors[channel.instrumentId ?? -1]?.[0]; // own colour, else its instrument's
+                    const stripe = chColor ?? instrumentColors[channel.instrumentId ?? -1]?.[0]; // own (or role) colour, else its instrument's
                     if (stripe) shadowParts.push(`inset 2px 0 0 ${stripe}`);
                     if (isActive) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
 
@@ -3647,7 +3663,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           ${channel.solo ? 'bg-accent-primary/10' : ''}`}
                         style={{
                           width: channelWidth,
-                          backgroundColor: channel.color ? `${channel.color}${blendHex}` : undefined,
+                          backgroundColor: chColor ? `${chColor}${blendHex}` : undefined,
                           boxShadow: shadowParts.length > 0 ? shadowParts.join(', ') : undefined,
                         }}
                       >
@@ -3817,6 +3833,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             scale={fitScale}
             gutter={lnwCanvasPx}
             channelIndexOffset={formatChannelOffset}
+            channelColors={isFormatMode ? undefined : vuChannelColors}
           />
         </div>
         )}

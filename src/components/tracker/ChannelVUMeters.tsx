@@ -89,9 +89,11 @@ interface ChannelVUMetersProps {
    * row-number digits). Defaults to the 3-digit gutter at `scale`.
    */
   gutter?: number;
+  /** Per local column: the channel's colour (effectiveChannelColor); a coloured channel's meter is drawn in it, the rest keep the theme look. */
+  channelColors?: (string | undefined)[];
 }
 
-export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], meterCenters, scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1, gutter: gutterProp, channelIndexOffset = 0 }) => {
+export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], meterCenters, scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1, gutter: gutterProp, channelIndexOffset = 0, channelColors }) => {
   const { patterns, currentPatternIndex } = useTrackerStore(useShallow(s => ({
     patterns: s.patterns,
     currentPatternIndex: s.currentPatternIndex
@@ -121,6 +123,8 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
   const channelIndexOffsetRef = useRef(channelIndexOffset);
   useEffect(() => { channelIndexOffsetRef.current = channelIndexOffset; }, [channelIndexOffset]);
   useEffect(() => { feedRef.current = feed; }, [feed]);
+  const channelColorsRef = useRef(channelColors);
+  useEffect(() => { channelColorsRef.current = channelColors; }, [channelColors]);
   useEffect(() => { numChannelsRef.current = numChannels; }, [numChannels]);
   useEffect(() => { scrollLeftRef.current = scrollLeftProp; }, [scrollLeftProp]);
   useEffect(() => { channelOffsetsRef.current = channelOffsets; }, [channelOffsets]);
@@ -309,11 +313,13 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
         const ery = editRowBandRef.current.top;
         const erb = editRowBandRef.current.bottom;
 
+        const chColor = channelColorsRef.current?.[i];
         if (vuStyle === 'fill') {
-          // Fill style: theme-colored rectangle, very subtle
+          // Fill style: theme-colored (or channel-colored) rectangle, very subtle
           const fillHeight = Math.round(meter.level * (ery > 0 ? ery : ch / 2));
           if (fillHeight > 0) {
-            ctx.fillStyle = `rgba(${ar},${ag},${ab},0.12)`;
+            const [fr, fg, fb] = chColor ? parseColor(chColor) : [ar, ag, ab];
+            ctx.fillStyle = `rgba(${fr},${fg},${fb},0.12)`;
             // Upward from edit row
             ctx.fillRect(Math.round(channelX), ery - fillHeight, channelW, fillHeight);
             if (mirrorEnabled) {
@@ -337,7 +343,9 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
 
             // Determine color
             let color: string;
-            if (vuRamp) {
+            if (chColor) {
+              color = chColor;
+            } else if (vuRamp) {
               color = vuRamp[ratio < 0.6 ? 0 : ratio < 0.85 ? 1 : 2];
             } else if (vuColor) {
               color = vuColor;

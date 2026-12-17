@@ -306,7 +306,8 @@ export class TrackerCanvas2DRenderer {
       };
       if (isStripedChannel(ch)) overlay('#000000', CHANNEL_STRIPE_ALPHA);
       if (ch === cursor.channelIndex) overlay(theme.accent, CURSOR_CHANNEL_TINT_ALPHA);
-      if (chan.color) overlay(chan.color, CHANNEL_COLOR_TINT_ALPHA);
+      const tint = chan.color || ui.roleColors?.[ch]; // own colour, else role colour (effectiveChannelColor)
+      if (tint) overlay(tint, CHANNEL_COLOR_TINT_ALPHA);
       if (isDimmed) overlay('#000000', MUTED_OVERLAY_ALPHA);
       ctx.globalAlpha = 1;
 

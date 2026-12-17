@@ -296,6 +296,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   )}
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
+                      <label className="text-ft2-text text-xs font-mono">Channel Role Colors:</label>
+                      <span className="text-[9px] text-ft2-textDim font-mono">Channels take the color of their role (bass, drums, lead); a channel's own color wins</span>
+                    </div>
+                    <Toggle label="" value={s.channelRoleColors} onChange={s.setChannelRoleColors} size="sm" />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex flex-col">
                       <label className="text-ft2-text text-xs font-mono">Fade Pattern Edges:</label>
                       <span className="text-[9px] text-ft2-textDim font-mono">Barrel effect: top and bottom rows fade out</span>
                     </div>

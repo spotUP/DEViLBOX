@@ -150,6 +150,8 @@ export interface UIStateSnapshot {
   bookmarks: number[];         // Sorted bookmarked row indices
   /** Auto Dub part tints (lib/dub/partTints): pattern index -> flat [row, channel, lengthRows, DUB_PART_PALETTE index (echo lanes: the lighter half), ...]; absent when Auto Dub is off. */
   partTints?: Record<number, number[]>;
+  /** Per channel: its role colour (effectiveChannelColor with no own colour); a channel's own colour wins. Absent when Channel Role Colors is off. */
+  roleColors?: (string | undefined)[];
 }
 
 // ─── Column specification ────────────────────────────────────────────────────
