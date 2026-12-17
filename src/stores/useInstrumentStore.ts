@@ -1024,6 +1024,12 @@ export const useInstrumentStore = create<InstrumentStore>()(
               }
             }
 
+            // TR-909 panel knobs: per-trigger params, handed to the running instrument (no recreation).
+            if (updatedInstrument.synthType === 'TR909' && updates.tr909) {
+              engine.updateComplexSynthParameters(id, updatedInstrument.tr909);
+              return; // Handled
+            }
+
             // PinkTrombone speech synth — uses applyConfig pattern
             if (updatedInstrument.synthType === 'PinkTrombone' && updatedInstrument.pinkTrombone && updates.pinkTrombone) {
               engine.updateComplexSynthParameters(id, updatedInstrument.pinkTrombone);

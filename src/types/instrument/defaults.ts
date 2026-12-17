@@ -284,6 +284,8 @@ export interface InstrumentConfig {
   polySynth?: PolySynthConfig;
   organ?: OrganConfig;
   drumMachine?: DrumMachineConfig;
+  /** TR-909 per-drum knob values (0-100), written by the TR909 panel as tr909.<drum>.<param>. */
+  tr909?: import('../../engine/tr909/TR909Synth').TR909KitConfig;
   chipSynth?: ChipSynthConfig;
   pwmSynth?: PWMSynthConfig;
   stringMachine?: StringMachineConfig;

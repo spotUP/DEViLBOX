@@ -53,6 +53,9 @@ export interface TR909Params {
   pitchMultiplier?: number;
 }
 
+/** Per-drum knob values of the TR909 panel, keyed by drum. */
+export type TR909KitConfig = Partial<Record<TR909DrumType, Partial<Omit<TR909Params, 'pitchMultiplier'>>>>;
+
 export interface TR909Resources {
   bassdrum: { attack: AudioBuffer; cycle: AudioBuffer };
   snaredrum: { tone: AudioBuffer; noise: AudioBuffer };

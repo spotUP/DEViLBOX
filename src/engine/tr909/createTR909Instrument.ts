@@ -5,7 +5,7 @@
  * Follows the exact same pattern as createIO808Instrument.ts.
  */
 import * as Tone from 'tone';
-import { TR909Synth, type TR909DrumType, type TR909Params } from './TR909Synth';
+import { TR909Synth, type TR909DrumType, type TR909Params, type TR909KitConfig } from './TR909Synth';
 import type { InstrumentConfig } from '../../types/instrument';
 import { getNormalizedVolume } from '../factories/volumeNormalization';
 import type { DrumType } from '../../types/instrument/drums';
@@ -108,14 +108,18 @@ export function createTR909Instrument(config: InstrumentConfig): Tone.ToneAudioN
 
   // Extract default params from config
   const baseParams = extractTR909Params(config);
+  // Panel knobs (config.tr909.<drum>.<param>), read per trigger so a knob move is heard on the next hit.
+  let kit: TR909KitConfig = config.tr909 ?? {};
 
   // TR909Synth constructor auto-starts shared resource loading
 
   /** Trigger helper — resolves note to drum type + pitch multiplier */
   const triggerDrum = (note: string, time: number, velocity: number) => {
     const { drumType, pitchMultiplier } = resolveTR909Note(note, noteMode, defaultDrumType);
-    const level = velocity * 100;
+    const { level: knobLevel, ...knobs } = kit[drumType] ?? {};
+    const level = velocity * (knobLevel ?? 100);
     const params: TR909Params = { level, ...baseParams };
+    for (const [k, v] of Object.entries(knobs)) if (v !== undefined) params[k as keyof TR909Params] = v;
     if (pitchMultiplier !== 1) {
       params.pitchMultiplier = pitchMultiplier;
     }
@@ -137,7 +141,8 @@ export function createTR909Instrument(config: InstrumentConfig): Tone.ToneAudioN
       volumeNode.dispose();
       bridgeGain.dispose();
     },
-    applyConfig: () => { /* TR909 params are per-trigger, nothing to update live */ },
+    // The store passes the tr909 block on a knob move (useInstrumentStore TR909 branch).
+    applyConfig: (next: TR909KitConfig | undefined) => { kit = next ?? {}; },
     volume: volumeNode.volume,
   } as unknown as Tone.ToneAudioNode;
 }
