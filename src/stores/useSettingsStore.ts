@@ -68,7 +68,7 @@ interface SettingsStore {
   channelRoleColors: boolean; // Channels without their own colour take their role's colour (bass, drums, ...)
   channelColorAccents: boolean; // Scopes, VU meters and channel labels draw in the channel colour; off = theme colours
   patternEdgeFade: boolean; // Fade the pattern grid's top and bottom rows into the background (barrel effect)
-  patternEdgeFadeAmount: number; // 0..1: fraction of the grid height that fades, half per edge
+  patternEdgeFadeAmount: number; // 0..1: fullness of the barrel curve (how far the edge shade reaches into the middle rows)
   vjPatternOverlay: boolean; // Show pattern data overlay on VJ view
   vuMeterMode: 'trigger' | 'realtime'; // VU meter mode: trigger=note-on, realtime=continuous audio levels
   vuMeterStyle: 'segments' | 'fill'; // VU meter style: segments=LED bars, fill=solid background

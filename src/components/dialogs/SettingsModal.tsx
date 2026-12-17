@@ -324,7 +324,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
                       <label className="text-ft2-text text-xs font-mono">Fade Pattern Edges:</label>
-                      <span className="text-[9px] text-ft2-textDim font-mono">Barrel effect: top and bottom rows fade out</span>
+                      <span className="text-[9px] text-ft2-textDim font-mono">Barrel effect: rows fade in a curve from the centre row to the top and bottom</span>
                     </div>
                     <Toggle label="" value={s.patternEdgeFade} onChange={s.setPatternEdgeFade} size="sm" />
                   </div>
@@ -332,7 +332,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <div className="flex items-center justify-between">
                       <div className="flex flex-col">
                         <label className="text-ft2-text text-xs font-mono">Edge Fade:</label>
-                        <span className="text-[9px] text-ft2-textDim font-mono">Share of the pattern height that fades, split top and bottom</span>
+                        <span className="text-[9px] text-ft2-textDim font-mono">How far the edge shade curves in towards the centre row</span>
                       </div>
                       <Knob
                         value={s.patternEdgeFadeAmount}
