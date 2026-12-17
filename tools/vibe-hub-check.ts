@@ -1,7 +1,8 @@
 /**
  * vibe-hub-check.ts - headless check of every hub firmware in public/vibe/hub/manifest.json through VibeCore (the
  * module the VibeHost worklet runs): instantiate, note 60 on, render half a second, RMS > 0, screen frame not blank.
- * A firmware silent on a MIDI note gets more tries: a key press, the pads, the Play button, a transport start (sequencers, drones).
+ * A firmware silent on a MIDI note gets more tries: a key press, the pads, the Play button, a transport start (sequencers, drones),
+ * then every param at its max (drones whose level knobs are zero at their centred default).
  *
  *   nice -n 19 npx tsx tools/vibe-hub-check.ts [--only <id>] [--failed] [--force]
  *
@@ -20,7 +21,7 @@ const TIMEOUT_MS = 60_000;
 /** vibe.h enum vibe_button: VIBE_BTN_PLAY */
 const PLAY_BUTTON = 23;
 
-interface Row { id: string; ok: boolean; step: string; error?: string; params?: number; rms?: number; trigger?: 'midi' | 'key' | 'pads' | 'play' | 'transport'; screenPixels?: number; at: string }
+interface Row { id: string; ok: boolean; step: string; error?: string; params?: number; rms?: number; trigger?: 'midi' | 'key' | 'pads' | 'play' | 'transport' | 'knobs'; screenPixels?: number; at: string }
 
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : undefined; };
 
@@ -46,6 +47,8 @@ async function checkOne(id: string): Promise<Row> {
       ['pads', () => { for (let p = 0; p < 16; p++) { core.event(VIBE_EV.PAD, p, 1, 100); } }],
       ['play', () => { for (let p = 0; p < 16; p++) core.event(VIBE_EV.PAD, p, 0); core.event(VIBE_EV.BUTTON, PLAY_BUTTON, 1); core.event(VIBE_EV.BUTTON, PLAY_BUTTON, 0); }],
       ['transport', () => core.event(VIBE_EV.TRANSPORT, 0, 1)],
+      // drones whose level knobs sit at zero on their centred default (modelar): every param to its max
+      ['knobs', () => core.params().forEach((p, i) => core.paramSet(i, p.max))],
     ];
     for (const [name, fire] of tries) {
       if (row.rms > 0) break;
@@ -57,7 +60,7 @@ async function checkOne(id: string): Promise<Row> {
     let drawn = 0;
     for (let i = 0; i < VIBE_SCREEN_W * VIBE_SCREEN_H; i++) if (px[i] !== px[0]) drawn++;
     row.screenPixels = drawn;
-    if (!(row.rms > 0)) throw new Error('silent after note 60, key 12, all pads, Play button and transport start');
+    if (!(row.rms > 0)) throw new Error('silent after note 60, key 12, all pads, Play button, transport start and every param at max');
     if (drawn === 0) throw new Error('screen frame is one flat colour');
     row.step = 'done'; row.ok = true;
   } catch (e) {
