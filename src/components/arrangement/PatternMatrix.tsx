@@ -26,6 +26,7 @@ import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
 import type { Pattern, TrackerCell } from '@/types/tracker';
 import { Copy, Trash2, Plus, VolumeX, Volume2 } from 'lucide-react';
 import { isChannelDimmed } from '@/lib/tracker/channelDim';
+import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -575,6 +576,11 @@ export const PatternMatrix: React.FC = () => {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
+  // Track colour: the channel's colour (own, role) with channel colour accents on, else the matrix palette.
+  const { accentOf: channelAccentOf, labelOf: channelLabelColorOf } = useChannelColorOf();
+  const ownColorOf = (ch: number) => patterns[patternOrder[0] ?? 0]?.channels[ch]?.color;
+  const trackColor = (ch: number) => channelAccentOf(ch, ownColorOf(ch)) ?? TRACK_COLORS[ch % TRACK_COLORS.length];
+
   // Channel names from first pattern
   const channelNames = useMemo(() => {
     const pat = patterns[patternOrder[0] ?? 0];
@@ -610,7 +616,7 @@ export const PatternMatrix: React.FC = () => {
           {channelNames.map((name, ch) => {
             const muted = getChannelMuted(ch);
             const soloed = getChannelSoloed(ch);
-            const color = TRACK_COLORS[ch % TRACK_COLORS.length];
+            const color = trackColor(ch);
             const dimmed = isChannelDimmed(muted, soloed, anySolo);
             return (
               <div
@@ -627,7 +633,7 @@ export const PatternMatrix: React.FC = () => {
                   style={{ backgroundColor: color }}
                 />
                 {/* Track name */}
-                <div className="text-[7px] font-mono text-text-muted leading-none truncate w-full text-center px-0.5">
+                <div className="text-[7px] font-mono text-text-muted leading-none truncate w-full text-center px-0.5" style={{ color: channelLabelColorOf(ch, ownColorOf(ch)) }}>
                   {name.length > 5 ? name.slice(0, 5) : name}
                 </div>
                 {/* Track number */}
@@ -682,7 +688,7 @@ export const PatternMatrix: React.FC = () => {
                 const selected = isInSelection(posIdx, ch);
                 const isDragTarget = dragOver?.pos === posIdx && dragOver?.ch === ch;
                 const isRepeated = repeatedSlots.has(slotKey(posIdx, ch));
-                const color = TRACK_COLORS[ch % TRACK_COLORS.length];
+                const color = trackColor(ch);
 
                 return (
                   <div

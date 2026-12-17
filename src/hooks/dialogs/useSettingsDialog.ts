@@ -178,6 +178,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setInstrumentColorMode = useSettingsStore((s) => s.setInstrumentColorMode);
   const channelRoleColors = useSettingsStore((s) => s.channelRoleColors);
   const setChannelRoleColors = useSettingsStore((s) => s.setChannelRoleColors);
+  const channelColorAccents = useSettingsStore((s) => s.channelColorAccents);
+  const setChannelColorAccents = useSettingsStore((s) => s.setChannelColorAccents);
   const patternEdgeFade = useSettingsStore((s) => s.patternEdgeFade);
   const setPatternEdgeFade = useSettingsStore((s) => s.setPatternEdgeFade);
   const patternEdgeFadeAmount = useSettingsStore((s) => s.patternEdgeFadeAmount);
@@ -380,6 +382,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     channelColorBlend, setChannelColorBlend, instrumentColors, setInstrumentColors,
     instrumentColorMode, setInstrumentColorMode,
     channelRoleColors, setChannelRoleColors,
+    channelColorAccents, setChannelColorAccents,
     patternEdgeFade, setPatternEdgeFade, patternEdgeFadeAmount, setPatternEdgeFadeAmount,
     sidEngine, setSidEngine,
     asidEnabled, setAsidEnabled, asidDeviceId, setAsidDeviceId,

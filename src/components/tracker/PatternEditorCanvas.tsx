@@ -11,7 +11,7 @@ import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useE
 import { formatThemeActive } from '@stores/useThemeStore';
 import { gridRowUnits } from '@stores/formatTheme';
 import { gridThemeSnapshot, useInstrumentColorsKey, useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
-import { effectiveChannelColor } from '@stores/instrumentCategoryColors';
+import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
@@ -1544,12 +1544,14 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const instrumentColors = useInstrumentColorTable();
   // THE channel colour: its own, else its role's (Settings > Channel Role Colors). Header, grid tint and VU meters.
   const channelRoleColorsOn = useSettingsStore(s => s.channelRoleColors);
-  const channelColorOf = (idx: number, own?: string | null) =>
-    effectiveChannelColor(own, mixerChannels[idx]?.dubRole || autoRoles[idx], channelRoleColorsOn, getCurrentTheme());
+  const { colorOf: channelColorOf, accentOf: channelAccentOf, labelOf: channelLabelColorOf } = useChannelColorOf();
   const roleColors = channelRoleColorsOn ? pattern?.channels.map((_, i) => channelColorOf(i)) : undefined;
   const roleColorsRef = useRef(roleColors);
   roleColorsRef.current = roleColors;
-  const vuColorList = pattern?.channels.map((c, i) => channelColorOf(i, c.color));
+  // Format mode: one meter per format column; only pattern-backed columns have a channel colour.
+  const vuColorList = isFormatMode
+    ? formatChannels?.map((ch, i) => (ch.isPatternChannel ? channelAccentOf(i, pattern?.channels[i]?.color) : undefined))
+    : pattern?.channels.map((c, i) => channelAccentOf(i, c.color));
   const vuColorsKey = vuColorList?.join() ?? '';
   // Stable across renders while the colours hold, so the memoised VU overlay does not re-render every frame.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3466,7 +3468,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                               <div className="flex items-center gap-1.5 overflow-hidden flex-1 min-w-0">
                                 <span
                                   className="font-bold font-mono text-[11px] flex-shrink-0 opacity-80"
-                                  style={{ color: channel.color || 'var(--color-accent)' }}
+                                  style={{ color: channelLabelColorOf(idx, channel.color) || channel.color || 'var(--color-accent)' }}
                                 >
                                   {(idx + 1).toString().padStart(2, '0')}
                                 </span>
@@ -3672,7 +3674,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           <div className="flex items-center gap-1.5 overflow-hidden flex-1 min-w-0">
                           <span
                             className="font-bold font-mono text-[11px] flex-shrink-0 opacity-80"
-                            style={{ color: channel.color || 'var(--color-accent)' }}
+                            style={{ color: channelLabelColorOf(idx, channel.color) || channel.color || 'var(--color-accent)' }}
                           >
                             {(idx + 1).toString().padStart(2, '0')}
                           </span>
@@ -3834,7 +3836,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             scale={fitScale}
             gutter={lnwCanvasPx}
             channelIndexOffset={formatChannelOffset}
-            channelColors={isFormatMode ? undefined : vuChannelColors}
+            channelColors={vuChannelColors}
           />
         </div>
         )}

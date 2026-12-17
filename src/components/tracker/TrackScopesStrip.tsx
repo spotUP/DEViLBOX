@@ -19,6 +19,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { channelLayout, scopeCells, subscribeChannelLayout } from './channelLayout';
 import { channelScopeSource } from './channelScopeSource';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
+import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 
 const STRIP_HEIGHT = 72;
 
@@ -43,6 +44,9 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
   const oscActiveRef = useRef(oscActive);
   const analysersEnabledRef = useRef(false);
   const invalidateRef = useRef<() => void>(() => {});
+  const channelColors = useChannelColorOf();
+  const channelColorsRef = useRef(channelColors);
+  channelColorsRef.current = channelColors;
 
   useEffect(() => { numChRef.current = numChannels; }, [numChannels]);
   useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
@@ -172,7 +176,9 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         // Under the bevel look the strip has a 2px outer frame: keep the boxes inside it.
         const y = framed ? 2 : 1;
         const h = ch - 2 * y;
-        const chColor = scopeTrace ?? (patternChannels?.[i]?.color || theme.accent);
+        // Channel colour accents on: a coloured channel (own or role) draws in it, also under a format look.
+        const own = patternChannels?.[i]?.color;
+        const chColor = channelColorsRef.current.accentOf(i, own) ?? scopeTrace ?? (own || theme.accent);
         const isMuted = mixState[i]?.muted ?? false;
         const color = isMuted ? (flat ? (theme.trackerLineNumber ?? theme.textMuted) : theme.textMuted) : chColor;
 
@@ -215,7 +221,7 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         const label = (useOsc && useOscilloscopeStore.getState().channelNames[i])
           || mixState[i]?.name
           || `${i + 1}`;
-        ctx.fillStyle = scopeTrace ? (theme.trackerLineNumber ?? color) : color;
+        ctx.fillStyle = (!isMuted && channelColorsRef.current.labelOf(i, own)) || (scopeTrace ? (theme.trackerLineNumber ?? color) : color);
         ctx.font = scopeTrace ? `${current.layers?.font?.cellPx ?? 8}px ${current.layers?.font?.family ?? theme.monoFontFamily ?? 'monospace'}` : '9px monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -256,6 +262,7 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
     ],
   });
   useEffect(() => { invalidateRef.current = invalidate; }, [invalidate]);
+  useEffect(() => { invalidateRef.current(); }, [channelColors.accentOf]); // role colour / setting / theme change
 
   // Click a channel scope to toggle its mute (solo with modifier): the cell
   // under the pointer, laid out like the drawing (scopeCells).
