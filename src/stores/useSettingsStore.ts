@@ -63,6 +63,8 @@ interface SettingsStore {
   trackerVisualMode: number; // Current visualizer mode index (0-5)
   channelColorBlend: number; // Channel color background tint opacity (0-100, default 8)
   instrumentColors: boolean; // Pattern notes, instrument digits and list numbers take the instrument's colour
+  patternEdgeFade: boolean; // Fade the pattern grid's top and bottom rows into the background (barrel effect)
+  patternEdgeFadeAmount: number; // 0..1: fraction of the grid height that fades, half per edge
   vjPatternOverlay: boolean; // Show pattern data overlay on VJ view
   vuMeterMode: 'trigger' | 'realtime'; // VU meter mode: trigger=note-on, realtime=continuous audio levels
   vuMeterStyle: 'segments' | 'fill'; // VU meter style: segments=LED bars, fill=solid background
@@ -117,6 +119,8 @@ interface SettingsStore {
   setTrackerVisualMode: (mode: number) => void;
   setChannelColorBlend: (blend: number) => void;
   setInstrumentColors: (on: boolean) => void;
+  setPatternEdgeFade: (on: boolean) => void;
+  setPatternEdgeFadeAmount: (amount: number) => void;
   setVjPatternOverlay: (enabled: boolean) => void;
   setVuMeterMode: (mode: 'trigger' | 'realtime') => void;
   setVuMeterStyle: (style: 'segments' | 'fill') => void;
@@ -211,6 +215,8 @@ export const useSettingsStore = create<SettingsStore>()(
       trackerVisualMode: 0,    // Default: spectrum bars
       channelColorBlend: 8,    // Default: 8% opacity for channel color tint
       instrumentColors: false, // Opt-in (Settings > Instrument Colors)
+      patternEdgeFade: false, // Opt-in (Settings > Fade Pattern Edges)
+      patternEdgeFadeAmount: 0.35,
       vjPatternOverlay: true, // Default: on — pattern data visible in VJ view
       vuMeterMode: 'trigger' as const,  // Default: trigger-based VU (note-on)
       vuMeterStyle: 'segments' as const,  // Default: LED segment style
@@ -384,6 +390,16 @@ export const useSettingsStore = create<SettingsStore>()(
       setInstrumentColors: (instrumentColors) =>
         set((state) => {
           state.instrumentColors = instrumentColors;
+        }),
+
+      setPatternEdgeFade: (patternEdgeFade) =>
+        set((state) => {
+          state.patternEdgeFade = patternEdgeFade;
+        }),
+
+      setPatternEdgeFadeAmount: (amount) =>
+        set((state) => {
+          state.patternEdgeFadeAmount = Math.max(0, Math.min(1, amount));
         }),
 
       setChannelColorBlend: (channelColorBlend) =>
@@ -572,6 +588,9 @@ export const useSettingsStore = create<SettingsStore>()(
         trackerVisualMode: state.trackerVisualMode,
         channelColorBlend: state.channelColorBlend,
         instrumentColors: state.instrumentColors,
+        // Additive: a save without them merges in the defaults (off, 0.35), no version bump.
+        patternEdgeFade: state.patternEdgeFade,
+        patternEdgeFadeAmount: state.patternEdgeFadeAmount,
         vjPatternOverlay: state.vjPatternOverlay,
         vuMeterMode: state.vuMeterMode,
         vuMeterStyle: state.vuMeterStyle,

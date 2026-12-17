@@ -33,7 +33,7 @@ export function filterSettingsEntries(
 
 export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { id: 'theme', tab: 'general', section: 'Theme', keywords: ['Theme', 'Copy colors from', 'custom colors'] },
-  { id: 'display', tab: 'general', section: 'Display', keywords: ['Number Format', 'Blank Empty Cells', 'Hide empty rows', 'Fullscreen', 'Ghost Patterns', 'Show adjacent patterns dimmed behind current', 'Smooth Scrolling', 'Interpolated scrolling instead of stepped rows'] },
+  { id: 'display', tab: 'general', section: 'Display', keywords: ['Number Format', 'Blank Empty Cells', 'Hide empty rows', 'Fullscreen', 'Ghost Patterns', 'Show adjacent patterns dimmed behind current', 'Smooth Scrolling', 'Interpolated scrolling instead of stepped rows', 'Fade Pattern Edges', 'Edge Fade', 'Barrel effect: top and bottom rows fade out'] },
   { id: 'layout', tab: 'general', section: 'Layout', keywords: ['Knob Panel', 'Oscilloscope'] },
   { id: 'engine', tab: 'audio', section: 'Engine', keywords: ['Amiga Limits', 'Clamp periods to 113-856', 'Sample Interpolation', 'Linear (clean) vs None (crunchy)', 'BLEP Synthesis', 'Band-limited (reduces aliasing)', 'Startup Jingle', 'Disable when using MCP', 'Welcome Dialog', 'Tips and what is new at start', 'Next Subsong at End', 'the song stops when its subsong ends'] },
   { id: 'stereo', tab: 'audio', section: 'Stereo Separation', keywords: ['Algorithm', 'Headphones'] },

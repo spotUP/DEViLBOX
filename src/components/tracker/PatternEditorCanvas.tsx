@@ -6,6 +6,7 @@
  */
 
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
+import { patternEdgeFadeStyle } from './patternEdgeFade';
 import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore } from '@stores';
 import { formatThemeActive } from '@stores/useThemeStore';
 import { gridRowUnits } from '@stores/formatTheme';
@@ -477,6 +478,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   const trackerVisualBg = useSettingsStore(s => s.trackerVisualBg);
   const channelColorBlend = useSettingsStore(s => s.channelColorBlend);
+  const edgeFadeStyle = patternEdgeFadeStyle(
+    useSettingsStore(s => s.patternEdgeFade),
+    useSettingsStore(s => s.patternEdgeFadeAmount),
+  );
   // FT2 frames the pattern view in red while record (edit) mode is active.
   const recordMode = useEditorStore(s => s.recordMode);
   // Convert blend % (0-100) to 2-digit hex alpha for CSS color suffix
@@ -3766,7 +3771,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   className={`flex-1 relative overflow-hidden touch-none focus:outline-none focus:ring-1 focus:ring-accent-primary/30 ${trackerVisualBg ? 'bg-transparent' : 'bg-dark-bg'} ${recordModeBorderClass(recordMode)}`}
                   data-pattern-editor="true"
                   // Row height as the worker draws it (the canvas's own fitScale, not the published trackerScale).
-                  style={fitRows ? { flex: '0 1 auto', minHeight: 0, height: fitRows * Math.round(baseRowUnits * fitScale) } : undefined}
+                  style={fitRows ? { flex: '0 1 auto', minHeight: 0, height: fitRows * Math.round(baseRowUnits * fitScale), ...edgeFadeStyle } : edgeFadeStyle}
                   {...(separateEditor ? { [POSITION_MATRIX_ATTR]: 'true' } : {})}
         /* No min height: the dub deck takes up to 75cqh of this column, and a floor
            here made the grid overflow its slot and paint over the deck's top. */

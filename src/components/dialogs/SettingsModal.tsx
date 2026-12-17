@@ -11,6 +11,7 @@ import { type SIDEngineType } from '@stores/useSettingsStore';
 import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
 import { Toggle } from '@components/controls/Toggle';
+import { Knob } from '@components/controls/Knob';
 import { ORIGINAL_SCHEME_LABELS } from '@lib/tracker/formatModeKeyOwnership';
 import { KeyboardShortcutSheet } from '@components/tracker/KeyboardShortcutSheet';
 import { MacroSlotsPanel } from '@components/tracker/MacroSlotsPanel';
@@ -273,6 +274,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     </div>
                     <Toggle label="" value={s.instrumentColors} onChange={s.setInstrumentColors} size="sm" />
                   </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex flex-col">
+                      <label className="text-ft2-text text-xs font-mono">Fade Pattern Edges:</label>
+                      <span className="text-[9px] text-ft2-textDim font-mono">Barrel effect: top and bottom rows fade out</span>
+                    </div>
+                    <Toggle label="" value={s.patternEdgeFade} onChange={s.setPatternEdgeFade} size="sm" />
+                  </div>
+                  {s.patternEdgeFade && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex flex-col">
+                        <label className="text-ft2-text text-xs font-mono">Edge Fade:</label>
+                        <span className="text-[9px] text-ft2-textDim font-mono">Share of the pattern height that fades, split top and bottom</span>
+                      </div>
+                      <Knob
+                        value={s.patternEdgeFadeAmount}
+                        min={0.05}
+                        max={1}
+                        step={0.01}
+                        defaultValue={0.35}
+                        onChange={s.setPatternEdgeFadeAmount}
+                        size="sm"
+                        formatValue={(v) => `${Math.round(v * 100)}%`}
+                      />
+                    </div>
+                  )}
 
                   {/* Fullscreen */}
                   <div className="flex items-center justify-between">
