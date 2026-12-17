@@ -42,6 +42,8 @@ import { MdaJX10Synth } from '../mda-jx10/MdaJX10Synth';
 import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
 import { BraidsSynth } from '../braids/BraidsSynth';
 import { PlaitsSynth } from '../plaits/PlaitsSynth';
+import { ElementsSynth } from '../elements/ElementsSynth';
+import { RingsSynth } from '../rings/RingsSynth';
 import { LaceSynth } from '../lace/LaceSynth';
 import { TulleSynth } from '../tulle/TulleSynth';
 import { Bass303Synth } from '../bass303/Bass303Synth';
@@ -1496,3 +1498,21 @@ export function createModularSynth(config: InstrumentConfig): DevilboxSynth {
   return synth;
 }
 
+
+/**
+ * Create Elements modal synthesis voice (upstream Mutable Instruments Elements, mono WASM)
+ */
+export function createElements(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new ElementsSynth(config.elements || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Elements', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create Rings resonator (upstream Mutable Instruments Rings, notes strum the internal exciter)
+ */
+export function createRings(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new RingsSynth(config.rings || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Rings', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}

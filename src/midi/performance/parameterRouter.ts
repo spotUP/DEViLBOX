@@ -376,6 +376,41 @@ function routePlaitsKnob(field: string, normalized: number, instrumentId?: numbe
     scheduleConfigUpdate(id, { plaits: { ...DEFAULT_PLAITS, ...instrument.plaits, ...pending, [key]: value } });
   });
 }
+/**
+ * An Elements or Rings knob (`elements.<key>`, `rings.<key>`): the config holds 0..1 for every knob and an index for
+ * the discrete selectors, so the value is written through the store only (the synth follows the store), like routePlaitsKnob.
+ */
+function routeElementsKnob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/elements/ElementsSynth').then(({ ELEMENTS_CONFIG_KEYS, DEFAULT_ELEMENTS, ELEMENTS_MODEL_NAMES }) => {
+    const key = ELEMENTS_CONFIG_KEYS.find(k => k === field);
+    if (!key) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.elements as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const value = key === 'model' ? Math.round(n * (ELEMENTS_MODEL_NAMES.length - 1)) : n;
+    scheduleConfigUpdate(id, { elements: { ...DEFAULT_ELEMENTS, ...instrument.elements, ...pending, [key]: value } });
+  });
+}
+
+function routeRingsKnob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/rings/RingsSynth').then(({ RINGS_CONFIG_KEYS, DEFAULT_RINGS, RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES }) => {
+    const key = RINGS_CONFIG_KEYS.find(k => k === field);
+    if (!key) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.rings as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const steps = key === 'model' ? RINGS_MODEL_NAMES.length : key === 'polyphony' ? RINGS_POLYPHONY_NAMES.length : key === 'fx' ? RINGS_FX_NAMES.length : 0;
+    const value = steps ? Math.round(n * (steps - 1)) : n;
+    scheduleConfigUpdate(id, { rings: { ...DEFAULT_RINGS, ...instrument.rings, ...pending, [key]: value } });
+  });
+}
+
 
 /**
  * A Mini-Tone TB-303 knob (`miniTone303.<id>`): the config holds the firmware raw units (MINITONE303_PARAMS lo..hi), so the
@@ -1159,6 +1194,24 @@ export function routeParameterToEngine(
     routeAtek303Knob(param.slice(8), normalizedValue, instrumentId);
     return;
   }
+
+  if (param.startsWith('elements.')) {
+
+    routeElementsKnob(param.slice(9), normalizedValue, instrumentId);
+
+    return;
+
+  }
+
+
+  if (param.startsWith('rings.')) {
+
+    routeRingsKnob(param.slice(6), normalizedValue, instrumentId);
+
+    return;
+
+  }
+
 
   if (param.startsWith('plaits.')) {
     routePlaitsKnob(param.slice(7), normalizedValue, instrumentId);

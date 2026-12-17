@@ -26,6 +26,8 @@ import { DEFAULT_MDA_JX10 } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10 } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS } from '@engine/braids/BraidsSynth';
 import { DEFAULT_PLAITS } from '@engine/plaits/PlaitsSynth';
+import { DEFAULT_ELEMENTS } from '@engine/elements/ElementsSynth';
+import { DEFAULT_RINGS } from '@engine/rings/RingsSynth';
 import { DEFAULT_LACE } from '@engine/lace/LaceSynth';
 import { DEFAULT_TULLE } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303 } from '@engine/bass303/Bass303Synth';
@@ -111,6 +113,12 @@ const MdaJX10Controls = lazy(() =>
 );
 const MdaDX10Controls = lazy(() =>
   import('@components/instruments/controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls }))
+);
+const ElementsControls = lazy(() =>
+  import('@components/instruments/controls/ElementsControls').then(m => ({ default: m.ElementsControls }))
+);
+const RingsControls = lazy(() =>
+  import('@components/instruments/controls/RingsControls').then(m => ({ default: m.RingsControls }))
 );
 const PlaitsControls = lazy(() =>
   import('@components/instruments/controls/PlaitsControls').then(m => ({ default: m.PlaitsControls }))
@@ -484,6 +492,14 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'Plaits') {
       const cfg = { ...DEFAULT_PLAITS, ...(instrument.plaits || {}) };
       return <PlaitsControls config={cfg} onChange={(u) => onUpdate({ plaits: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'Elements') {
+      const cfg = { ...DEFAULT_ELEMENTS, ...(instrument.elements || {}) };
+      return <ElementsControls config={cfg} onChange={(u) => onUpdate({ elements: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'Rings') {
+      const cfg = { ...DEFAULT_RINGS, ...(instrument.rings || {}) };
+      return <RingsControls config={cfg} onChange={(u) => onUpdate({ rings: { ...cfg, ...u } })} />;
     }
     if (synthType === 'Braids') {
       const cfg = { ...DEFAULT_BRAIDS, ...(instrument.braids || {}) };

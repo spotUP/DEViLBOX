@@ -198,6 +198,8 @@ export function getEditorMode(
   if (synthType === 'Sfizz') return 'sfizz';
   if (synthType === 'Braids') return 'braids';
   if (synthType === 'Plaits') return 'plaits';
+  if (synthType === 'Elements') return 'elements';
+  if (synthType === 'Rings') return 'rings';
   if (synthType === 'Lace') return 'lace';
   if (synthType === 'Tulle') return 'tulle';
   if (synthType === 'Bass303') return 'bass303';

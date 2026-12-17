@@ -62,6 +62,8 @@ import { VIBE_VIEWS, VibeViewSelect, getVibeView, setVibeView } from '../vibeVie
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { DEFAULT_PLAITS, PLAITS_ENGINE_NAMES } from '@/engine/plaits/PlaitsSynth';
+import { DEFAULT_ELEMENTS, ELEMENTS_MODEL_NAMES } from '@/engine/elements/ElementsSynth';
+import { DEFAULT_RINGS, RINGS_FX_NAMES, RINGS_MODEL_NAMES } from '@/engine/rings/RingsSynth';
 import { DEFAULT_LACE } from '@/engine/lace/LaceSynth';
 import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
 import { TULLE_PRESETS } from '@/engine/tulle/tullePresets';
@@ -86,7 +88,7 @@ const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
 
 describe('open-firmware hardware UIs', () => {
   it('registers the open-firmware synths as hardware UI alternatives, knob panel first', () => {
-    for (const type of ['Chordism', 'Fm1Dub', 'KWasub', 'Braids', 'Plaits', 'Lace', 'Tulle', 'Bass303', 'Fm1Amb', 'Monk'] as const) {
+    for (const type of ['Chordism', 'Fm1Dub', 'KWasub', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'Tulle', 'Bass303', 'Fm1Amb', 'Monk'] as const) {
       expect(hasHardwareUI(type)).toBe(true);
       expect(hardwareUIIsDefault(type)).toBe(false);
     }
@@ -283,6 +285,31 @@ describe('open-firmware hardware UIs', () => {
     expect(plaits().engine).toBe(DEFAULT_PLAITS.engine + 1 + 8);
     fireEvent.click(screen.getByRole('radio', { name: PLAITS_ENGINE_NAMES[DEFAULT_PLAITS.engine + 8] }));
     expect(plaits().engine).toBe(DEFAULT_PLAITS.engine + 8);
+  });
+
+  it('Elements: a faceplate knob writes instrument.elements, Model steps the resonator model', () => {
+    mount('Elements', { elements: DEFAULT_ELEMENTS });
+    const el = () => useInstrumentStore.getState().instruments[0].elements!;
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Geometry' }), { key: 'ArrowUp' });
+    expect(el().geometry).toBeGreaterThan(DEFAULT_ELEMENTS.geometry);
+    fireEvent.click(screen.getByRole('button', { name: 'Model' }));
+    expect(el().model).toBe(DEFAULT_ELEMENTS.model + 1);
+    fireEvent.click(screen.getByRole('radio', { name: ELEMENTS_MODEL_NAMES[2] }));
+    expect(el().model).toBe(2);
+  });
+
+  it('Rings: faceplate knob, Polyphony and Resonator buttons write instrument.rings; effect list only on Disastrous Peace', () => {
+    mount('Rings', { rings: DEFAULT_RINGS });
+    const rg = () => useInstrumentStore.getState().instruments[0].rings!;
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Structure' }), { key: 'ArrowUp' });
+    expect(rg().structure).toBeGreaterThan(DEFAULT_RINGS.structure);
+    fireEvent.click(screen.getByRole('button', { name: 'Polyphony' }));
+    expect(rg().polyphony).toBe(1);
+    expect(screen.queryByRole('radio', { name: RINGS_FX_NAMES[1] })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: RINGS_MODEL_NAMES[6] }));
+    expect(rg().model).toBe(6);
+    fireEvent.click(screen.getByRole('radio', { name: RINGS_FX_NAMES[1] }));
+    expect(rg().fx).toBe(1);
   });
 
   it('Lace: a panel knob writes instrument.lace, and the panel shows the upstream preset by name', () => {

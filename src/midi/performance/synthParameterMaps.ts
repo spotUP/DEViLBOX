@@ -12,6 +12,8 @@ import { UADE_PARAMETER_MAP } from './uadeParameterMaps';
 import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
 import { BRAIDS_SETTINGS, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { PLAITS_ENGINE_NAMES } from '@/engine/plaits/PlaitsSynth';
+import { ELEMENTS_MODEL_NAMES } from '@/engine/elements/ElementsSynth';
+import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES } from '@/engine/rings/RingsSynth';
 import {
   TR808_NKS_PARAMETERS, TR909_NKS_PARAMETERS,
   MAMECMI_NKS_PARAMETERS, MAME_PCM_NKS_PARAMETERS,
@@ -1204,6 +1206,41 @@ export const TULLE_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// ELEMENTS (modal synthesis voice (ids match the elements controls and faceplate paramKey)
+export const ELEMENTS_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'elements.model', name: 'Resonator Model', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 2, defaultValue: 0, valueStrings: [...ELEMENTS_MODEL_NAMES], page: 0, index: 0, isAutomatable: true },
+  { id: 'elements.geometry', name: 'Geometry', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.4, page: 0, index: 1, isAutomatable: true },
+  { id: 'elements.brightness', name: 'Brightness', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 2, ccNumber: 74, isAutomatable: true },
+  { id: 'elements.damping', name: 'Damping', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.6, page: 0, index: 3, ccNumber: 73, isAutomatable: true },
+  { id: 'elements.position', name: 'Position', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 0, index: 4, isAutomatable: true },
+  { id: 'elements.space', name: 'Space', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 0, index: 5, isAutomatable: true },
+  { id: 'elements.contour', name: 'Contour', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 6, isAutomatable: true },
+  { id: 'elements.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 0, index: 7, isAutomatable: true },
+  { id: 'elements.bow', name: 'Bow', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 0, isAutomatable: true },
+  { id: 'elements.blow', name: 'Blow', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 1, isAutomatable: true },
+  { id: 'elements.strike', name: 'Strike', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 1, index: 2, isAutomatable: true },
+  { id: 'elements.bowTimbre', name: 'Bow Timbre', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 3, isAutomatable: true },
+  { id: 'elements.flow', name: 'Flow', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 4, isAutomatable: true },
+  { id: 'elements.blowTimbre', name: 'Blow Timbre', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 5, isAutomatable: true },
+  { id: 'elements.mallet', name: 'Mallet', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 6, isAutomatable: true },
+  { id: 'elements.strikeTimbre', name: 'Strike Timbre', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 7, isAutomatable: true },
+  { id: 'elements.coarse', name: 'Coarse', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 0, isAutomatable: true },
+  { id: 'elements.fine', name: 'Fine', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 1, isAutomatable: true },
+];
+
+// RINGS (resonator (ids match the rings controls and faceplate paramKey)
+export const RINGS_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'rings.model', name: 'Resonator Model', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 6, defaultValue: 0, valueStrings: [...RINGS_MODEL_NAMES], page: 0, index: 0, isAutomatable: true },
+  { id: 'rings.structure', name: 'Structure', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.25, page: 0, index: 1, ccNumber: 71, isAutomatable: true },
+  { id: 'rings.brightness', name: 'Brightness', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 2, ccNumber: 74, isAutomatable: true },
+  { id: 'rings.damping', name: 'Damping', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 3, ccNumber: 73, isAutomatable: true },
+  { id: 'rings.position', name: 'Position', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 0, index: 4, isAutomatable: true },
+  { id: 'rings.frequency', name: 'Frequency', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 5, isAutomatable: true },
+  { id: 'rings.polyphony', name: 'Polyphony', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 2, defaultValue: 0, valueStrings: [...RINGS_POLYPHONY_NAMES], page: 0, index: 6, isAutomatable: true },
+  { id: 'rings.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 0, index: 7, isAutomatable: true },
+  { id: 'rings.fx', name: 'Disastrous Peace Effect', section: NKSSection.EFFECTS, type: NKSParameterType.SELECTOR, min: 0, max: 5, defaultValue: 0, valueStrings: [...RINGS_FX_NAMES], page: 1, index: 0, isAutomatable: true },
+];
+
 // PLAITS (macro oscillator; ids match PlaitsControls / PlaitsHardwareUI paramKey)
 export const PLAITS_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'plaits.engine', name: 'Engine', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 23, defaultValue: 8, valueStrings: [...PLAITS_ENGINE_NAMES], page: 0, index: 0, isAutomatable: true },
@@ -1824,6 +1861,8 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'MdaDX10': MDADX10_NKS_PARAMETERS,
   'Braids': BRAIDS_NKS_PARAMETERS,
   'Plaits': PLAITS_NKS_PARAMETERS,
+  'Elements': ELEMENTS_NKS_PARAMETERS,
+  'Rings': RINGS_NKS_PARAMETERS,
   'Lace': LACE_NKS_PARAMETERS,
   'Monk': MONK_NKS_PARAMETERS,
   'Chordism': CHORDISM_NKS_PARAMETERS,

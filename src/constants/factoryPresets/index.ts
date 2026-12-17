@@ -37,6 +37,8 @@ import { ZYNTHIAN_PRESETS } from '../zynthianPresets';
 import { HIVELY_PRESETS } from '../hivelyPresets';
 import { KLYS_FACTORY_PRESETS } from '../klysPresets';
 import { PLAITS_PRESETS } from '@engine/plaits/plaitsPresets';
+import { ELEMENTS_PRESETS } from '@engine/elements/elementsPresets';
+import { RINGS_PRESETS } from '@engine/rings/ringsPresets';
 
 // Re-export all per-category preset arrays
 export { BASS_PRESETS } from './bass';
@@ -116,6 +118,14 @@ for (const [category, bank] of [
   ['Strings', V2_STRINGS_PRESETS], ['Synths', V2_SYNTHS_PRESETS], ['Init Patches', V2_INITPATCHES_PRESETS],
 ] as const) tagPresetGroup(bank, { category });
 
+// Elements and Rings: one preset per resonator model (engine/elements, engine/rings)
+const ELEMENTS_FACTORY_PRESETS: InstrumentPreset['config'][] = ELEMENTS_PRESETS.map((p) => ({
+  type: 'synth' as const, name: p.name, synthType: 'Elements' as const, volume: -8, pan: 0, effects: [], elements: { ...p.config },
+}));
+const RINGS_FACTORY_PRESETS: InstrumentPreset['config'][] = RINGS_PRESETS.map((p) => ({
+  type: 'synth' as const, name: p.name, synthType: 'Rings' as const, volume: -8, pan: 0, effects: [], rings: { ...p.config },
+}));
+
 // Plaits: one preset per upstream engine (engine/plaits/plaitsPresets.ts)
 const PLAITS_FACTORY_PRESETS: InstrumentPreset['config'][] = PLAITS_PRESETS.map((p) => ({
   type: 'synth' as const,
@@ -194,6 +204,8 @@ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   // Odin2 bundled banks, derived from the one preset index
   ...ODIN2_FACTORY_PRESETS,
   ...PLAITS_FACTORY_PRESETS,
+  ...ELEMENTS_FACTORY_PRESETS,
+  ...RINGS_FACTORY_PRESETS,
   // Player Init
   {
     type: 'synth' as const,
@@ -264,6 +276,8 @@ export const PRESET_CATEGORIES = {
   'Up Rough': UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   Odin2: ODIN2_FACTORY_PRESETS,
   Plaits: PLAITS_FACTORY_PRESETS,
+  Elements: ELEMENTS_FACTORY_PRESETS,
+  Rings: RINGS_FACTORY_PRESETS,
   ...NOSTALGICPLAYER_BANKS,
 };
 

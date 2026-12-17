@@ -58,6 +58,8 @@ import { DEFAULT_MDA_JX10, type MdaJX10Config } from '@engine/mda-jx10/MdaJX10Sy
 import { DEFAULT_MDA_DX10, type MdaDX10Config } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS, type BraidsConfig } from '@engine/braids/BraidsSynth';
 import { DEFAULT_PLAITS, type PlaitsConfig } from '@engine/plaits/PlaitsSynth';
+import { DEFAULT_ELEMENTS, type ElementsConfig } from '@engine/elements/ElementsSynth';
+import { DEFAULT_RINGS, type RingsConfig } from '@engine/rings/RingsSynth';
 import { DEFAULT_LACE, type LaceConfig } from '@engine/lace/LaceSynth';
 import { DEFAULT_TULLE, type TulleConfig } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303, type Bass303Config } from '@engine/bass303/Bass303Synth';
@@ -147,6 +149,8 @@ const MdaJX10Controls = lazy(() => import('../controls/MdaJX10Controls').then(m 
 const MdaDX10Controls = lazy(() => import('../controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls })));
 const BraidsControls = lazy(() => import('../controls/BraidsControls').then(m => ({ default: m.BraidsControls })));
 const PlaitsControls = lazy(() => import('../controls/PlaitsControls').then(m => ({ default: m.PlaitsControls })));
+const ElementsControls = lazy(() => import('../controls/ElementsControls').then(m => ({ default: m.ElementsControls })));
+const RingsControls = lazy(() => import('../controls/RingsControls').then(m => ({ default: m.RingsControls })));
 const LaceControls = lazy(() => import('../controls/LaceControls').then(m => ({ default: m.LaceControls })));
 const TulleControls = lazy(() => import('../controls/TulleControls').then(m => ({ default: m.TulleControls })));
 const Bass303Controls = lazy(() => import('../controls/Bass303Controls').then(m => ({ default: m.Bass303Controls })));
@@ -266,7 +270,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'plaits' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'plaits' | 'elements' | 'rings' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -699,6 +703,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handlePlaitsChange = useCallback((updates: Partial<PlaitsConfig>) => {
     handleChange({ plaits: { ...DEFAULT_PLAITS, ...instrument.plaits, ...updates } });
   }, [instrument.plaits, handleChange]);
+  const handleElementsChange = useCallback((updates: Partial<ElementsConfig>) => {
+    handleChange({ elements: { ...DEFAULT_ELEMENTS, ...instrument.elements, ...updates } });
+  }, [instrument.elements, handleChange]);
+  const handleRingsChange = useCallback((updates: Partial<RingsConfig>) => {
+    handleChange({ rings: { ...DEFAULT_RINGS, ...instrument.rings, ...updates } });
+  }, [instrument.rings, handleChange]);
 
   // Handle Lace config updates
   const handleLaceChange = useCallback((updates: Partial<LaceConfig>) => {
@@ -3308,6 +3318,72 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <PlaitsControls
                 config={{ ...DEFAULT_PLAITS, ...(instrument.plaits || {}) }}
                 onChange={handlePlaitsChange}
+              />
+            </OpenFirmwareView>
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // ELEMENTS (modal voice): opens on its own faceplate, the knob view is the alternative
+  // ============================================================================
+  if (editorMode === 'elements') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
+        />
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
+          <Suspense fallback={<LoadingControls />}>
+            <OpenFirmwareView instrument={instrument}>
+              <ElementsControls
+                config={{ ...DEFAULT_ELEMENTS, ...(instrument.elements || {}) }}
+                onChange={handleElementsChange}
+              />
+            </OpenFirmwareView>
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // RINGS (resonator): opens on its own faceplate, the knob view is the alternative
+  // ============================================================================
+  if (editorMode === 'rings') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
+        />
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
+          <Suspense fallback={<LoadingControls />}>
+            <OpenFirmwareView instrument={instrument}>
+              <RingsControls
+                config={{ ...DEFAULT_RINGS, ...(instrument.rings || {}) }}
+                onChange={handleRingsChange}
               />
             </OpenFirmwareView>
           </Suspense>
