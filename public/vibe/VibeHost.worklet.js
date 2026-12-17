@@ -39,6 +39,13 @@ class VibeHostProcessor extends AudioWorkletProcessor {
     if (msg.type === 'dispose') { this.alive = false; this.core = null; return; }
     const core = this.core;
     if (!core) return;
+    // A throw here would vanish with the async handler and leave the caller's promise hanging: report it
+    try { await this.handle(core, msg); } catch (err) {
+      this.port.postMessage({ type: 'error', message: `${msg.type}: ${String(err && err.message || err)}` });
+    }
+  }
+
+  async handle(core, msg) {
     switch (msg.type) {
       case 'noteOn':
       case 'noteOff':

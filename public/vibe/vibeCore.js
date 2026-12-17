@@ -20,7 +20,21 @@ export const VIBE_KEY_COUNT = 25;
 /** the rate every firmware runs at here; the core resamples to the context rate (plan section 7: 44.1 kHz) */
 export const VIBE_RATE = 48000;
 
-const utf8 = new TextDecoder();
+// No TextDecoder/TextEncoder in AudioWorkletGlobalScope (Chrome): decode and encode UTF-8 by hand,
+// same as FurnaceDispatch.worklet.js. A top-level `new TextDecoder()` kept the worklet from registering.
+const utf8 = {
+  decode(bytes) {
+    let raw = '';
+    for (let i = 0; i < bytes.length; i++) raw += String.fromCharCode(bytes[i]);
+    try { return decodeURIComponent(escape(raw)); } catch { return raw; } // not valid UTF-8: keep Latin-1
+  },
+};
+function utf8Encode(text) {
+  const raw = unescape(encodeURIComponent(text));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
 
 export class VibeCore {
   /**
@@ -57,8 +71,7 @@ export class VibeCore {
 
   get u8() { return new Uint8Array(this.x.memory.buffer); }
   get dv() { return new DataView(this.x.memory.buffer); }
-  /** a copy first: TextDecoder refuses a view on a SharedArrayBuffer */
-  str(p, n) { return p ? utf8.decode(this.u8.slice(p, p + n)) : ''; }
+    str(p, n) { return p ? utf8.decode(this.u8.slice(p, p + n)) : ''; }
   cstr(p) { if (!p) return ''; const m = this.u8; let e = p; while (m[e]) e++; return utf8.decode(m.slice(p, e)); }
 
   store(op, np, nl, dp, len) {
@@ -70,7 +83,7 @@ export class VibeCore {
       case 3: return this.files.delete(name) ? 0 : -1;
       case 4: {
         let n = 0; const out = [];
-        for (const k of [...this.files.keys()].sort()) { const b = new TextEncoder().encode(k + '\n'); if (n + b.length > len) break; out.push(b); n += b.length; }
+        for (const k of [...this.files.keys()].sort()) { const b = utf8Encode(k + '\n'); if (n + b.length > len) break; out.push(b); n += b.length; }
         let at = dp; for (const b of out) { m.set(b, at); at += b.length; }
         return n;
       }
@@ -159,7 +172,12 @@ export class VibeCore {
   }
 
   /** the screen as RGB565, a copy */
-  screen() { const p = this.x.vibe_wasm_draw(); return new Uint16Array(this.x.memory.buffer.slice(p, p + VIBE_SCREEN_W * VIBE_SCREEN_H * 2)); }
+  screen() {
+    // copy into a plain ArrayBuffer: firmware memory is shared, and a SharedArrayBuffer cannot be transferred
+    const p = this.x.vibe_wasm_draw(), n = VIBE_SCREEN_W * VIBE_SCREEN_H * 2, out = new Uint8Array(n);
+    out.set(this.u8.subarray(p, p + n));
+    return new Uint16Array(out.buffer);
+  }
   /** pad, button and ring lights (struct leds in vibe_sdk.c) */
   leds() {
     const p = this.x.vibe_wasm_leds(), b = this.x.memory.buffer;

@@ -8,7 +8,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getToneEngine } from '../../../engine/ToneEngine';
-import { VibeHostSynth, VIBE_EVENT, type VibeFrame } from '@/engine/vibe/VibeHostSynth';
+import { VibeHostSynth, VIBE_EVENT, DEFAULT_VIBE_HOST, type VibeFrame } from '@/engine/vibe/VibeHostSynth';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 import { Led, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 
@@ -138,6 +138,18 @@ export const VibeHostFaceplate: React.FC<VibeHostFaceplateProps> = ({ send, fram
   );
 };
 
+/** Params the firmware changed itself (encoders, pages, its own preset load) go into the instrument config,
+ *  so the song keeps the patch and the editor knobs follow. */
+function storeChangedParams(instrumentId: number, changed: VibeFrame['changed']): void {
+  if (changed.length === 0) return;
+  const store = useInstrumentStore.getState();
+  const cur = store.instruments.find(i => i.id === instrumentId)?.vibeHost ?? DEFAULT_VIBE_HOST;
+  const params = { ...cur.params };
+  let diff = false;
+  for (const [i, v] of changed) if (params[i] !== v) { params[i] = v; diff = true; }
+  if (diff) store.updateInstrument(instrumentId, { vibeHost: { ...cur, params } });
+}
+
 /** Store and engine adapter: finds the live VibeHostSynth, draws its screen and LEDs, sends panel events to it. */
 export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
   const firmwareId = useInstrumentStore(s => s.instruments.find(i => i.id === instrumentId)?.vibeHost?.firmwareId) ?? 'obervave';
@@ -171,6 +183,7 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
             ctx.putImageData(image, 0, 0);
           }
           if (live) setFrame(f);
+          storeChangedParams(instrument.id, f.changed);
         }
         timer = window.setTimeout(() => { void tick(); }, 50);
       };
