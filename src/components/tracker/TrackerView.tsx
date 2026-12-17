@@ -27,6 +27,7 @@ import { ScaleVolumeDialog } from './ScaleVolumeDialog';
 import { FadeVolumeDialog } from './FadeVolumeDialog';
 import { RemapInstrumentDialog } from './RemapInstrumentDialog';
 import { RandomizeDialog } from '@components/dialogs/RandomizeDialog';
+import { AcidPatternGeneratorDialog } from '@components/dialogs/AcidPatternGeneratorDialog';
 import { PatternOrderModal } from '@components/dialogs/PatternOrderModal';
 import { StrumDialog } from '@components/dialogs/StrumDialog';
 import { CleanupDialog } from '@components/dialogs/CleanupDialog';
@@ -119,7 +120,6 @@ const MinimapWrapper: React.FC = () => {
 };
 
 /** Stable no-op: an inline arrow broke PatternEditorCanvas's React.memo on every TrackerView render. */
-const noAcidGenerator = (_channelIndex: number): void => {};
 
 /** Wrapper: renders PatternEditorCanvas (visual background now lives inside the grid) */
 const TrackerEditorWithBg: React.FC<{
@@ -241,6 +241,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   // Randomize dialog
   const [showRandomize, setShowRandomize] = useState(false);
   const [randomizeChannel, setRandomizeChannel] = useState(0);
+  // Acid generator dialog (channel header Fill menu)
+  const [acidGeneratorChannel, setAcidGeneratorChannel] = useState<number | null>(null);
   // Pattern order modal
   const [showPatternOrder, setShowPatternOrder] = useState(false);
   const hasC64Sid = useFormatStore((state) => state.c64SidFileData !== null);
@@ -450,6 +452,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
     setRandomizeChannel(channelIndex);
     setShowRandomize(true);
   }, []);
+  // Stable so PatternEditorCanvas's React.memo holds.
+  const handleAcidGenerator = useCallback((channelIndex: number) => setAcidGeneratorChannel(channelIndex), []);
 
   // GT Ultra DAW mode flag
   const isGTDAWMode = editorMode === 'goattracker' && gtViewMode === 'daw';
@@ -574,7 +578,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                   <SongPositionTable />
                   <TrackerEditorWithBg
                     trackerVisualBg={trackerVisualBg}
-                    onAcidGenerator={noAcidGenerator}
+                    onAcidGenerator={handleAcidGenerator}
                     onRandomize={handleRandomize}
                     onSwipeLeft={handleSwipeLeft}
                     onSwipeRight={handleSwipeRight}
@@ -881,6 +885,12 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         <RandomizeDialog
           channelIndex={randomizeChannel}
           onClose={() => setShowRandomize(false)}
+        />
+      )}
+      {acidGeneratorChannel !== null && (
+        <AcidPatternGeneratorDialog
+          channelIndex={acidGeneratorChannel}
+          onClose={() => setAcidGeneratorChannel(null)}
         />
       )}
       {/* Mounts once here; at home DockedPanel places it into the modal's slot, so moving it never remounts it. */}
