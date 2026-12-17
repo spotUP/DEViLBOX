@@ -90,11 +90,13 @@ describe('instrument list status column', () => {
 });
 
 describe('column template', () => {
-  const base = { artMode: false, longestNameLength: 10, showBadges: true, hasRole: false, hasStatus: false, actionSlots: 3 };
+  const base = { artMode: false, longestNameLength: 10, showIcon: true, showBadges: true, hasRole: false, hasStatus: false, actionSlots: 3 };
   it('sizes the name track to the widest art name and drops absent columns', () => {
     expect(instrumentGridTemplate({ ...base, artMode: true, longestNameLength: 31 })).toContain('31ch');
     expect(instrumentColumns({ ...base })).not.toContain('status');
     expect(instrumentColumns({ ...base, hasStatus: true })).toContain('status');
     expect(instrumentColumns({ ...base, showBadges: false })).toEqual(['slot', 'icon', 'name', 'actions']);
+    expect(instrumentColumns({ ...base, showIcon: false, showBadges: false })).toEqual(['slot', 'name', 'actions']);
+    expect(instrumentGridTemplate({ ...base, showIcon: false })).not.toContain('1rem');
   });
 });

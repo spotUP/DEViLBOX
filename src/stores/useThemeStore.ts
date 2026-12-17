@@ -385,6 +385,10 @@ const resolveFormat = (userTheme: Theme, selection: ThemeSelection): Theme =>
 const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
   themeInMode(resolveFormat(userTheme, selection), selection.themeMode ?? 'original');
 
+/** Whether the default look shows: Modern picked and no format look over it. Instrument-list icons only show there. */
+export const isDefaultLook = (s: ThemeSelection & { currentThemeId: string }): boolean =>
+  s.currentThemeId === 'modern' && resolveFormat(modernTheme, s) === modernTheme;
+
 /** Whether the loaded format's theme is in effect: for components that read the format keys themselves. */
 export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean }): boolean =>
   s.formatThemesEnabled && !s.defaultThemeOnly;

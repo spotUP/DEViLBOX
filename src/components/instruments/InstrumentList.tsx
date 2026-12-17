@@ -8,6 +8,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo, memo } from '
 import { namesContainArt } from '@/lib/instruments/asciiArtNames';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useThemeStore, isDefaultLook } from '@stores/useThemeStore';
 import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
@@ -600,6 +601,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
    * Memoised because it walks every name and the list re-renders on each
    * selection, hover and classification result.
    */
+  const showIcon = useThemeStore(isDefaultLook);
   const artMode = useMemo(
     () => namesContainArt(visibleInstruments.map((i) => i.name ?? '')),
     [visibleInstruments],
@@ -620,6 +622,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   const hasStatus = isFT2 && visibleInstruments.some((ins) => !!ins.loadError);
   const columnsInput: InstrumentColumnsInput = {
     artMode,
+    showIcon,
     longestNameLength: Math.max(0, ...visibleInstruments.map((ins) => [...instrumentDisplayName(ins)].length)),
     showBadges: isFT2 || !compact,
     hasRole: isFT2 && !!analysis,
@@ -742,10 +745,11 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   }
                 </span>
 
-                {/* Icon */}
-                <span className="flex items-center" title={synthInfo?.name ?? instrument.synthType} data-instrument-type-icon="">
-                  <IconComponent size={12} className={`shrink-0 ${isSelected ? 'text-ft2-bg' : 'text-ft2-textDim'}`} />
-                </span>
+                {showIcon && (
+                  <span className="flex items-center" title={synthInfo?.name ?? instrument.synthType} data-instrument-type-icon="">
+                    <IconComponent size={12} className={`shrink-0 ${isSelected ? 'text-ft2-bg' : 'text-ft2-textDim'}`} />
+                  </span>
+                )}
 
                 {/* Name (double-click to edit) */}
                 {editingId === instrument.id ? (
@@ -994,13 +998,14 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   {String(displayNum).padStart(2, '0')}
                 </span>
 
-                {/* Synth type icon */}
-                <span className="flex items-center" title={synthInfo?.name ?? instrument.synthType} data-instrument-type-icon="">
-                  <IconComponent
-                    size={compact ? 12 : 14}
-                    className={`shrink-0 ${isSelected ? 'text-accent-primary' : 'text-text-muted'}`}
-                  />
-                </span>
+                {showIcon && (
+                  <span className="flex items-center" title={synthInfo?.name ?? instrument.synthType} data-instrument-type-icon="">
+                    <IconComponent
+                      size={compact ? 12 : 14}
+                      className={`shrink-0 ${isSelected ? 'text-accent-primary' : 'text-text-muted'}`}
+                    />
+                  </span>
+                )}
 
                 {/* Instrument name (double-click to edit) */}
                 {editingId === instrument.id ? (

@@ -17,6 +17,8 @@ export interface InstrumentColumnsInput {
   artMode: boolean;
   /** Longest visible name in characters; sizes the name track in art mode. */
   longestNameLength: number;
+  /** Synth-type icon column is shown (default look only). */
+  showIcon: boolean;
   /** Type and channel badges are shown. */
   showBadges: boolean;
   /** The song analyzer's role chip is shown. */
@@ -35,6 +37,7 @@ export type InstrumentColumn = (typeof INSTRUMENT_COLUMN_ORDER)[number];
 /** Which columns exist for this list, in order. */
 export function instrumentColumns(i: InstrumentColumnsInput): InstrumentColumn[] {
   return INSTRUMENT_COLUMN_ORDER.filter((c) => {
+    if (c === 'icon') return i.showIcon;
     if (c === 'type' || c === 'channel') return i.showBadges;
     if (c === 'role') return i.showBadges && i.hasRole;
     if (c === 'status') return i.hasStatus;
