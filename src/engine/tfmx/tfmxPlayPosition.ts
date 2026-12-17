@@ -142,7 +142,13 @@ export function createTfmxTrackRows(): (
       for (let i = 0; i + 2 < stacked.length; i += 3) if (!cells.has(stacked[i])) cells.set(stacked[i], [stacked[i + 1], stacked[i + 2]]);
       cellsOf = { layout, pattern, rowCount };
     }
+    // A new step starts every track on the same tick, when the first track's pattern ended: the ticks of the new step
+    // already played are the most any track has left after waiting out its old command. A track cut off in the middle
+    // of a wait has none left by its own count, and ran one row late for the whole step when a report missed the step's
+    // first tick (mdat.hbtitle step 3: columns 2 and 3 one row behind, a 0.17 row back-step where the hi-hat looped).
+    let stepPlayed = -1;
     if (tracks[0] !== step || rows.length !== layout.numChannels) {
+      if (tracks[0] !== step) for (const at of seen) if (at && at.offset >= 0) stepPlayed = Math.max(stepPlayed, ticksPassed - at.wait - 1, 0);
       step = tracks[0];
       rows = new Array<number>(layout.numChannels).fill(0);
     }
@@ -155,7 +161,7 @@ export function createTfmxTrackRows(): (
       let at = seen[t];
       // A new command, or the same one read again (a loop onto itself starts its wait again).
       // A new command: the track waited out the old one (its wait, then the tick that reads on); the ticks passed beyond that it has played of this one.
-      if (!at || at.offset !== offset || wait > at.wait) at = seen[t] = { offset, wait, top: wait + (at && at.offset >= 0 ? Math.max(0, ticksPassed - at.wait - 1) : 0) };
+      if (!at || at.offset !== offset || wait > at.wait) at = seen[t] = { offset, wait, top: wait + (stepPlayed >= 0 ? stepPlayed : at && at.offset >= 0 ? Math.max(0, ticksPassed - at.wait - 1) : 0) };
       else at.wait = wait;
       const cell = offset >= 0 ? cells.get(offset) : undefined;
       if (!cell) continue;

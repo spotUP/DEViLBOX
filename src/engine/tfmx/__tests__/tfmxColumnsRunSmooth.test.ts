@@ -112,5 +112,6 @@ describe.each(SONGS)('TFMX columns run smoothly: %s', (name, mdatPath, smplPath)
 // hbtitle has 20 ms ticks, shorter than one 23.2 ms report: 1 stutter in 60 s at 60 fps is left there (485 before).
 // One row per tick (2026-12-17): mean row-speed change per frame fell from up to 0.6 (rows of different length) to
 // at most 0.29 (hbtitle column 3, two tracks in one voice column; every other column is under 0.12).
-// hbtitle column 3 at 60 fps: one back-step of 0.17 row in 60 s, just before its 8-tick loop (7.994 to 7.828).
-const BACK = 1, STOPPED = 2, LURCH = 0.3;
+// hbtitle column 3 at 60 fps had one back-step of 0.17 row in 60 s (7.994 to 7.828): its snare track ran one row late
+// after a step change whose first tick no report saw, and the column fell back to it where the hi-hat track looped.
+const BACK = 0, STOPPED = 2, LURCH = 0.3;
