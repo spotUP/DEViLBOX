@@ -10,9 +10,10 @@ import {
 } from '@/lib/persistence/migrations/themeHardcoreV1';
 import { THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
 import { useUIStore } from './useUIStore';
-import { themeHues, themeHueWashes } from '@/components/ui/controlColor';
+import { contrastRatio, themeHues, themeHueWashes } from '@/components/ui/controlColor';
 import type { MainView } from './uiViews';
-import { OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
+import { OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, themeInMode, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
+import type { ThemeMode } from './themeMode';
 import { laneCurveColors } from './themeContrast';
 
 export interface ThemeColors {
@@ -360,6 +361,9 @@ interface ThemeStore {
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
   setFormatThemesEnabled: (enabled: boolean) => void;
+  /** Settings > Theme mode. `original`: every theme as designed; `dark` / `light`: the generated variant where a theme is not in that mode. */
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
   setActiveFormat: (keys: readonly string[] | null) => void;
   /** True while a view that always shows the user's theme (DJ, drum pad) is open. Runtime only. */
   defaultThemeOnly: boolean;
@@ -372,11 +376,14 @@ let appliedLayerVars: string[] = [];
 
 // Apply theme to CSS variables. `userTheme` is the user's pick; the format
 // theme (if any) is resolved here so every call site gets it.
-type ThemeSelection = FormatThemeSelection & { defaultThemeOnly?: boolean };
+type ThemeSelection = FormatThemeSelection & { defaultThemeOnly?: boolean; themeMode?: ThemeMode };
 
 /** The user's theme with the loaded format's theme on top, unless the open view always shows the user's theme. */
-const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
+const resolveFormat = (userTheme: Theme, selection: ThemeSelection): Theme =>
   resolveTheme(userTheme, modernTheme, selection.defaultThemeOnly ? { ...selection, formatThemesEnabled: false } : selection, pt23LookRegistry());
+/** ... then in the dark / light mode of Settings. */
+const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
+  themeInMode(resolveFormat(userTheme, selection), selection.themeMode ?? 'original');
 
 /** Whether the loaded format's theme is in effect: for components that read the format keys themselves. */
 export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean }): boolean =>
@@ -386,6 +393,8 @@ const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.
   const root = document.documentElement;
   const theme = resolveSelected(userTheme, selection);
   const { colors, layers } = theme;
+  // Native scrollbars and form controls follow the surface.
+  root.style.colorScheme = contrastRatio(colors.text, '#000000') >= contrastRatio(colors.bg, '#000000') ? 'dark' : 'light';
 
   for (const [key, cssVar] of Object.entries(OPTIONAL_COLOR_VARS) as [keyof typeof OPTIONAL_COLOR_VARS, string][]) {
     const value = colors[key];
@@ -449,7 +458,7 @@ const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.
   const codeFont = layers?.font?.family || colors.monoFontFamily || defaultMono;
   root.style.setProperty('--theme-font-code', codeFont);
   // Modern (no format look on top) draws font-mono chrome labels in its proportional face; every other look keeps mono.
-  const proportionalLabels = theme === userTheme && userTheme.id === modernTheme.id;
+  const proportionalLabels = resolveFormat(userTheme, selection) === userTheme && userTheme.id === modernTheme.id;
   root.style.setProperty('--theme-font-mono', proportionalLabels ? (colors.fontFamily || defaultSans) : codeFont);
   root.style.setProperty('--theme-font-size', colors.fontSize || '12px');
 
@@ -473,6 +482,12 @@ export const useThemeStore = create<ThemeStore>()(
       formatThemesEnabled: true,
       activeFormatKeys: null,
       defaultThemeOnly: false,
+      themeMode: 'original',
+
+      setThemeMode: (mode: ThemeMode) => {
+        set({ themeMode: mode });
+        applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
+      },
 
       setFormatThemesEnabled: (enabled: boolean) => {
         set({ formatThemesEnabled: enabled });

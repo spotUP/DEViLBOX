@@ -19,6 +19,7 @@ import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
 import { BORDER_CONTRAST, fit, MUTED_CONTRAST, readableColors, TEXT_CONTRAST } from './themeContrast';
 import { contrastRatio } from '@/components/ui/controlColor';
+import { fitFlipped, flipColor, flipRegions, modeFlips, seatsOf, type ThemeMode } from './themeMode';
 import { DEVICE_LOOKS } from './deviceLooks';
 import { withCardLooks } from './cardLooks';
 import { pt23LookFormats, withPt23Layout } from './pt23Look';
@@ -370,6 +371,33 @@ function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>): F
     out[`--ft-${name}-dark`] = sunken ? edge.light : edge.dark;
   }
   return { ...layers, cssVars: out };
+}
+
+let modeMemo: { theme: Theme; mode: ThemeMode; result: Theme } | undefined;
+
+/**
+ * `theme` (a user theme or a resolved format theme) in dark or light mode; see ./themeMode.ts.
+ * Returns `theme` itself when the mode is `original` or the theme is already in it.
+ * One-slot memo: consumers call getCurrentTheme() in selectors and need a stable object.
+ */
+export function themeInMode(theme: Theme, mode: ThemeMode): Theme {
+  const flips = modeFlips(theme.colors, mode);
+  if (!flips.chrome && !flips.grid) return theme;
+  const seats = seatsOf(theme.colors);
+  if (modeMemo && modeMemo.theme === theme && modeMemo.mode === mode) return modeMemo.result;
+  const colors = fitFlipped(flipRegions(theme.colors, flips, seats));
+  let layers = theme.layers;
+  if (layers) {
+    // The look's own chrome variables follow the chrome, then the bevels are re-derived from the new panel.
+    const cssVars = layers.cssVars && flips.chrome
+      ? Object.fromEntries(Object.entries(layers.cssVars).map(([name, value]) => [name, flipColor(value, seats.chrome)])) as FormatThemeLayers['cssVars']
+      : layers.cssVars;
+    // A derived colour is off the hardware palette by definition: no palette snapping in the generated variant.
+    layers = tonalLayers({ ...layers, cssVars, palette: undefined, rowGrad: flips.grid ? layers.rowGrad?.map((c) => flipColor(c, seats.grid)) : layers.rowGrad }, colors);
+  }
+  const result: Theme = { ...theme, colors, formatColors: theme.formatColors && flipRegions(theme.formatColors, flips, seats), layers };
+  modeMemo = { theme, mode, result };
+  return result;
 }
 
 /** Nearest palette entry by RGB distance; `color` itself when there is no palette. */
