@@ -22,9 +22,19 @@
  * Prefixes: cm, rk, rkb
  * UADE eagleplayer.conf: CustomMade  prefixes=cm,rk,rkb
  *
- * Note: A full Ron Klaren parser with note/pattern decoding exists as RonKlarenParser.ts.
- * This CustomMade parser provides the UADE DTP_Check2 detection covering all three
- * prefixes (cm.*, rk.*, rkb.*) as a lightweight metadata-only stub.
+ * Grid and instrument list follow CustomMade_v1.asm (the replayer UADE runs), rule by rule; proof is
+ * src/engine/__tests__/customMadeTickExactUade.test.ts (per-tick period, retrigger, sample address and length).
+ * Track grammar (parse at lbC0002E8, when the voice's duration counter is 0), checked in this order:
+ *   80 nn            arpeggio table nn (12 bytes), then on          (lbC000304)
+ *   81 note spd dur  portamento to note, no retrigger, ends the step (lbC000338)
+ *   82 nn            instrument = SamplesInfo entry nn, then on      (lbC000374)
+ *   83               song end                                         (lbC0003BC)
+ *   84 nn            envelope speed, then on                          (lbC0003D8)
+ *   85               song end                                         (lbC0003E6)
+ *   any other byte with bit 7 set: track end (replay while the repeat counter is not 0, else next 12-byte list entry)
+ *   note 00          sets the voice's note and period without a step, then parses on (lbC000444); not shown in the grid
+ *   note dur         note step of ((dur << 2) - 1 as a byte) + 1 ticks, retrigger (lbC000466)
+ * There is no other command byte, so the grid has no unknown bytes to mark.
  *
  * UADE handles actual audio playback. The grid is the module's own track bytes walked from the voice lists
  * (decodeCustomMadeGrid): cell = the HEARD note, track note byte + voice-list transpose baked in (owner decision 2026-12-17:
@@ -212,82 +222,22 @@ export async function parseCustomMadeFile(
           }
         }
       }
-    } else {
-      // CustomMade (cm/rk/rkb): look for the voice-clear signature location
-      // and then scan after it for sample data
-      const scanStart = 8;
-      const scanEnd = Math.min(scanStart + 400, buf.length - 12);
-
-      let sigOffset = -1;
-      for (let off = scanStart; off <= scanEnd; off += 2) {
-        if (
-          u32BE(buf, off + 0) === 0x42280030 &&
-          u32BE(buf, off + 4) === 0x42280031 &&
-          u32BE(buf, off + 8) === 0x42280032
-        ) {
-          sigOffset = off + 12;
-          break;
-        }
-      }
-
-      // Scan for LEA instructions after the signature to find sample tables
-      // and extract inline PCM data: each entry is [u32 len] [u16 period] [len bytes PCM]
-      if (sigOffset > 0) {
-        for (let off = sigOffset; off < Math.min(sigOffset + 512, buf.length - 4); off += 2) {
-          const op = u16BE(buf, off);
-          if (op === 0x41FA && off + 4 <= buf.length) {
-            const disp = u16BE(buf, off + 2);
-            const signedDisp = disp < 0x8000 ? disp : disp - 0x10000;
-            const target = off + 2 + signedDisp;
-            if (target > 0 && target + 8 <= buf.length) {
-              // First pass: count entries to validate
-              let count = 0;
-              let soff = target;
-              for (let i = 0; i < 64 && soff + 6 <= buf.length; i++) {
-                const len = u32BE(buf, soff);
-                if (len === 0 || len > 0x100000) break;
-                const period = u16BE(buf, soff + 4);
-                if (period === 0) break;
-                count++;
-                soff += 6 + len;
-              }
-              if (count >= 2) {
-                sampleCount = count;
-                // Second pass: extract PCM samples
-                soff = target;
-                for (let i = 0; i < count && soff + 6 <= buf.length; i++) {
-                  const len = u32BE(buf, soff);
-                  const period = u16BE(buf, soff + 4);
-                  const pcmStart = soff + 6;
-                  const pcmEnd = Math.min(pcmStart + len, buf.length);
-                  if (pcmEnd > pcmStart && len > 0) {
-                    const pcm = buf.slice(pcmStart, pcmEnd);
-                    // Convert period to sample rate: PAL clock / period
-                    const sampleRate = period > 0 ? Math.round(3546895 / period) : 8287;
-                    instruments.push(createSamplerInstrument(
-                      i + 1, `${variantLabel} ${i + 1}`, pcm, 64, sampleRate, 0, 0,
-                    ));
-                  } else {
-                    instruments.push({
-                      id: i + 1, name: `${variantLabel} ${i + 1}`,
-                      type: 'synth' as const, synthType: 'Synth' as const,
-                      effects: [], volume: 0, pan: 0,
-                    } as InstrumentConfig);
-                  }
-                  soff += 6 + len;
-                }
-                break;
-              }
-            }
-          }
-        }
-      }
     }
   } catch {
     // Binary scan failed — use defaults
   }
 
-  // ── Build instrument list (fallback if PCM extraction didn't populate) ──
+  // ── Note grid and instrument list decoded from the module's own replayer data ──
+
+  const grid = isDelitracker ? null : decodeCustomMadeGrid(buf);
+  // One instrument per SamplesInfo entry, in table order, so a cell's `82 nn` number names the entry the player uses.
+  // The wave is the entry's own sample (address, length in words); a one-shot entry does not loop (player sets length 1).
+  for (const [i, ins] of (grid?.instruments ?? []).entries()) {
+    const pcm = buf.slice(Math.max(0, ins.sample), Math.max(0, Math.min(buf.length, ins.sample + ins.words * 2)));
+    // shortcut: the keyboard preview rate is the PAL C-2 rate, not measured per instrument; audio comes from UADE.
+    instruments.push(createSamplerInstrument(i + 1, '', pcm, 64, 8287, 0, ins.oneShot ? 0 : pcm.length));
+  }
+  if (instruments.length > 0) sampleCount = instruments.length;
 
   if (instruments.length === 0) {
     for (let i = 0; i < sampleCount; i++) {
@@ -303,9 +253,6 @@ export async function parseCustomMadeFile(
     }
   }
 
-  // ── Note grid decoded from the module's own replayer data ─────────────────
-
-  const grid = isDelitracker ? null : decodeCustomMadeGrid(buf);
   const totalRows = grid ? Math.max(64, ...grid.channels.map((c) => c.rows)) : 64;
   const numPatterns = Math.ceil(totalRows / 64);
   // The last pattern ends where the song pass ends, so the grid loops when the player restarts the song.
@@ -446,6 +393,8 @@ export interface CustomMadeGrid {
   base: number;
   /** Every voice-list entry: where its track pointer sits in the file and the track it plays. */
   entries: Array<{ at: number; track: number }>;
+  /** SamplesInfo entries in table order (instrument n = entry n-1): sample file offset, length in words, one-shot flag. */
+  instruments: Array<{ sample: number; words: number; oneShot: boolean }>;
 }
 
 const MAX_GRID_ROWS = 64 * 256;
@@ -465,6 +414,7 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
   let a3: number | null = null;
   let a4: number | null = null;
   let periodTab = -1;
+  let samplesInfo = -1;
   let a0 = 0;
   for (let it = 0; it < 0x800 && a0 + 4 <= len; it++) {
     const l = u32BE(buf, a0);
@@ -484,6 +434,8 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
         else if (u16BE(buf, a0 + 32) === 0xc000) a3 = u32BE(buf, a0 + 22);
         else a3 = u32BE(buf, a0 + 32);
       }
+    } else if (l === 0x42a8001c) {
+      samplesInfo = a0 + 6 + s16(buf, a0 + 6); // CustomMade_v1.asm i_6
     } else if ((l === 0xe44843fa || l === 0xe448207b) && a4 !== null) {
       const at = a0 + 4 + s16(buf, a0 + 4);
       if (at >= 0 && at + 4 <= len && origin === null) origin = u32BE(buf, at) - a4;
@@ -491,7 +443,8 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
       a4 = a0 + 6 + s16(buf, a0 + 6);
     }
     a0 += 2;
-    if (a0 + 4 <= len && u32BE(buf, a0) === 0x1AC01940) { periodTab = a0; break; }
+    // The module's own period table: the scan goes on behind it, as InitPlayer's does (all $800 steps).
+    if (periodTab < 0 && a0 + 4 <= len && u32BE(buf, a0) === 0x1AC01940) periodTab = a0;
   }
   if (origin === null || songsTab < 0 || periodTab < 0) return null;
   songsTab += ptoff;
@@ -499,6 +452,15 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
   const base = origin;
 
   const fileOff = (ptr: number) => ptr - base;
+
+  // SamplesInfo: 32-byte entries; entry+0 points at a wave header (sample address long, length word), entry+8 is the
+  // one-shot flag, and the list ends at the first entry whose long at +28 is not 0 (CustomMade_v1.asm NextSam).
+  const instruments: CustomMadeGrid['instruments'] = [];
+  for (let e = samplesInfo; e >= 0 && e + 32 <= len && u32BE(buf, e + 28) === 0 && instruments.length < 128; e += 32) {
+    const wave = fileOff(u32BE(buf, e));
+    if (wave < 0 || wave + 6 > len) break;
+    instruments.push({ sample: fileOff(u32BE(buf, wave)), words: u16BE(buf, wave + 4), oneShot: buf[e + 8] !== 0 });
+  }
 
   const entries: CustomMadeGrid['entries'] = [];
   // Each voice loops its own list at the -1 marker; the song ends (UADE restarts it) once every voice has looped, i.e.
@@ -508,9 +470,11 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     const events = new Map<number, CustomMadeEvent>();
     const list = fileOff(u32BE(buf, songsTab + voice * 4));
     let tick = 0;
-    if (list < 0 || list + 12 > len) return { rows: 0, events, firstPass: 0 };
+    if (list < 0 || list + 12 > len) return { rows: 0, events, firstPass: 0, stopTick: Infinity };
     let entry = list;
-    let instrument = 0;
+    // A voice starts on SamplesInfo entry 0 (lbC000036), so a note before the first `82 nn` plays instrument 1.
+    let instrument = 1;
+    let stopped = Infinity;
     let fx: CustomMadeEvent['fx'] = [];
     let instAt = -1;
     const add = (row: number, ev: Omit<CustomMadeEvent, 'fx' | 'transpose' | 'instrument' | 'trackStart' | 'instAt'>, transpose: number, trackStart: number) => {
@@ -521,19 +485,24 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     // One pass over the voice list: each entry's track played (repeat) times, up to the -1 loop marker or a song-end command.
     let firstPass = -1;
     walk: for (;;) {
-     while (entry + 12 <= len && u32BE(buf, entry) !== 0xFFFFFFFF) {
+     // The list ends at an entry whose first byte is negative (lbC000408: TST.B (A4) / BPL).
+     while (entry + 12 <= len && !(buf[entry] & 0x80)) {
       const track = fileOff(u32BE(buf, entry));
       const transpose = s16(buf, entry + 6);
       if (firstPass < 0) entries.push({ at: entry, track });
+      // The voice's counter is the repeat word - 1 as a 16-bit word, replayed while not 0: a word of 0 gives 65536 plays.
+      // Only the first entry of a list has $270F patched to $3E (lbC000036, NoIntro).
       let repeat = u16BE(buf, entry + 10);
-      if (repeat === 0x270F) repeat = 0x3E;
-      repeat = Math.max(1, repeat);
+      if (entry === list && repeat === 0x270F) repeat = 0x3E;
+      repeat = ((repeat - 1) & 0xFFFF) + 1;
       if (track < 0 || track >= len) break;
       for (let rep = 0; rep < repeat; rep++) {
         let p = track;
         for (let guard = 0; guard < 0x10000; guard++) {
-          if (tick / 4 >= MAX_GRID_ROWS || tick >= stopTick || p + 1 >= len) break walk;
+          if (tick / 4 >= MAX_GRID_ROWS || tick >= stopTick || p >= len) break walk;
           let b = buf[p];
+          // A track may end on the file's last byte (the_plague voice 2); only a one-byte command fits there.
+          if (p + 1 >= len && b !== 0x83 && b < 0x85) break walk;
           if (b === 0x80) { fx.push({ typ: RK_FX.arpeggio, at: p + 1, val: buf[p + 1] }); p += 2; b = buf[p]; }
           if (b === 0x81) {
             fx.push({ typ: 3, at: p + 2, val: buf[p + 2] }); // portamento speed as tone portamento
@@ -543,9 +512,10 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
             continue;
           }
           if (b === 0x82) { instrument = buf[p + 1] + 1; instAt = p + 1; p += 2; b = buf[p]; }
-          if (b === 0x83) break walk;
+          // $83 and $85 end the whole song (Back: SongEnd), not only this voice.
+          if (b === 0x83) { stopped = tick; break walk; }
           if (b === 0x84) { fx.push({ typ: RK_FX.adsrSpeed, at: p + 1, val: buf[p + 1] }); p += 2; b = buf[p]; }
-          if (b === 0x85) break walk;
+          if (b === 0x85) { stopped = tick; break walk; }
           if (b & 0x80) break; // track end
           const dur = buf[p + 1];
           if (dur !== 0) {
@@ -562,10 +532,11 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
       if (entry + 12 > len || tick === 0 || tick >= stopTick || stopTick === Infinity) break;
       entry = list;
     }
-    return { rows: Math.ceil(Math.min(tick, stopTick) / 4), events, firstPass: firstPass < 0 ? tick : firstPass };
+    return { rows: Math.ceil(Math.min(tick, stopTick) / 4), events, firstPass: firstPass < 0 ? tick : firstPass, stopTick: stopped };
   };
-  const firstPasses = [0, 1, 2, 3].map((voice) => walkVoice(voice, Infinity).firstPass);
-  const passTicks = Math.max(...firstPasses);
+  const firstWalks = [0, 1, 2, 3].map((voice) => walkVoice(voice, Infinity));
+  // One pass ends when every voice has looped, or earlier at the first $83/$85 any voice reaches.
+  const passTicks = Math.min(Math.max(...firstWalks.map((w) => w.firstPass)), ...firstWalks.map((w) => w.stopTick));
   entries.length = 0;
   const channels = [0, 1, 2, 3].map((voice) => walkVoice(voice, passTicks));
 
@@ -575,6 +546,7 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     passTicks,
     base,
     entries,
+    instruments,
   };
 }
 
