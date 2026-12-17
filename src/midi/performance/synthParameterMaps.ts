@@ -2023,9 +2023,8 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'MAMEVLM5030': MAME_PCM_NKS_PARAMETERS,
   'MAMEZSG2': MAME_PCM_NKS_PARAMETERS,
 
-  // Roland D-50 / Ensoniq VFX
+  // Roland D-50
   'D50': D50_NKS_PARAMETERS,
-  'VFX': D50_NKS_PARAMETERS,
 
   // C64 SID (alias to Furnace C64)
   'C64SID': FURNACE_C64_NKS_PARAMETERS,
