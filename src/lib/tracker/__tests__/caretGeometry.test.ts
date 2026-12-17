@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeCaretRect, computeFieldRect, type CaretGeometryInput } from '../caretGeometry';
+import { computeCaretRect, computeFieldRect, computeFormatCaretRect, type CaretGeometryInput } from '../caretGeometry';
 
 // charWidth = 10: note = 34, group = 34+4 + 20+4 + 20+4 = 86.
 // inst field starts at paramBase = 38, vol at 38+24 = 62, effects at noteCols*86.
@@ -93,5 +93,20 @@ describe('computeFieldRect — outline spans the whole field', () => {
       .toEqual({ offX: 38, width: 20 });
     expect(computeFieldRect({ ...base, columnType: 'volume', digitIndex: 1 }))
       .toEqual({ offX: 62, width: 20 });
+  });
+});
+
+describe('computeFormatCaretRect: data-driven format grid caret', () => {
+  // charWidth 10, gap 4: note at 0..30, two hex columns at 34..54 and 58..78.
+  const cols = [{ type: 'note', charWidth: 3 }, { type: 'hex', charWidth: 2 }, { type: 'hex', charWidth: 2 }];
+  it('covers the whole note, like the tracker cards draw the cursor', () => {
+    expect(computeFormatCaretRect(cols, 0, 0, 10, 4)).toEqual({ caret: { offX: 0, width: 30 }, field: { offX: 0, width: 30 } });
+  });
+  it('sits on one digit of a hex column, never the whole cell, with the field outline around the column', () => {
+    expect(computeFormatCaretRect(cols, 1, 0, 10, 4)).toEqual({ caret: { offX: 34, width: 10 }, field: { offX: 34, width: 20 } });
+    expect(computeFormatCaretRect(cols, 2, 1, 10, 4)).toEqual({ caret: { offX: 68, width: 10 }, field: { offX: 58, width: 20 } });
+  });
+  it('clamps the digit to the column', () => {
+    expect(computeFormatCaretRect(cols, 1, 9, 10, 4).caret).toEqual({ offX: 44, width: 10 });
   });
 });

@@ -115,5 +115,24 @@ export function computeFieldRect(input: CaretGeometryInput): CaretRect {
   }
 }
 
+/**
+ * Caret and field of a data-driven (format) column, relative to the channel's content origin. A note column's caret
+ * is the whole note; a hex column's caret is the one digit typed next (`digitIndex`, held inside the column) and the
+ * field is the whole column, the same shape the fixed columns draw.
+ */
+export function computeFormatCaretRect(
+  columns: ReadonlyArray<{ charWidth: number; headerChars?: number; type?: string }>,
+  colIdx: number, digitIndex: number, charWidth: number, colGap: number,
+): { caret: CaretRect; field: CaretRect } {
+  let offX = 0;
+  for (let ci = 0; ci < colIdx && ci < columns.length; ci++) offX += columnChars(columns[ci]) * charWidth + colGap;
+  const col = columns[colIdx];
+  const chars = col?.charWidth ?? 1;
+  const field = { offX, width: chars * charWidth };
+  if (!col || col.type === 'note' || chars < 2) return { caret: field, field };
+  const d = Math.min(Math.max(digitIndex, 0), chars - 1);
+  return { caret: { offX: offX + d * charWidth, width: charWidth }, field };
+}
+
 /** Shared look of the field outline: border and fill alpha over the theme accent, outline padding in px. */
 export const FIELD_OUTLINE_STYLE = { borderAlpha: 0.85, fillAlpha: 0.12, pad: 1 } as const;

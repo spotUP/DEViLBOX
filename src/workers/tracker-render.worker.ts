@@ -281,9 +281,10 @@ function loadThemeFont(t: ThemeSnapshot | null): void {
   });
 }
 
-/** CSS size of the last drawn frame, reported to the main thread (see the 'drawn' reply). */
+/** CSS size and grid background of the last drawn frame, reported to the main thread (see the 'drawn' reply). */
 let drawnW = -1;
 let drawnH = -1;
+let drawnBg = '';
 
 function renderFrame(): void {
   if (!renderer || !theme) return;
@@ -322,9 +323,9 @@ function renderFrame(): void {
     fade: tween.fade,
   };
   renderer.render(lastPicture);
-  if (width !== drawnW || height !== drawnH) {
-    drawnW = width; drawnH = height;
-    (self as unknown as Worker).postMessage({ type: 'drawn', w: width, h: height } satisfies TrackerWorkerReply);
+  if (width !== drawnW || height !== drawnH || theme.bg !== drawnBg) {
+    drawnW = width; drawnH = height; drawnBg = theme.bg;
+    (self as unknown as Worker).postMessage({ type: 'drawn', w: width, h: height, bg: theme.bg } satisfies TrackerWorkerReply);
   }
 }
 

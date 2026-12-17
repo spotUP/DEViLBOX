@@ -55,9 +55,9 @@ const rows: CellSnapshot[] = [
   ...Array.from({ length: 62 }, () => empty),
 ];
 
-function input(look: ThemeSnapshot, chRows: CellSnapshot[] = rows): TrackerRenderInput {
+function input(look: ThemeSnapshot, chRows: CellSnapshot[] = rows, channel: { noteCols?: number; noteColDelay?: boolean } = {}): TrackerRenderInput {
   return {
-    patterns: [{ id: 'p0', length: 64, channels: [{ id: 'c0', effectCols: 2, rows: chRows }] }], currentPatternIndex: 0, scrollX: 0,
+    patterns: [{ id: 'p0', length: 64, channels: [{ id: 'c0', effectCols: 2, rows: chRows, ...channel }] }], currentPatternIndex: 0, scrollX: 0,
     cursor: { rowIndex: 40, channelIndex: 0, columnType: 'note', digitIndex: 0 },
     selection: null,
     playback: { row: 40, smoothOffset: 0, patternIndex: 0, isPlaying: false },
@@ -74,7 +74,7 @@ function input(look: ThemeSnapshot, chRows: CellSnapshot[] = rows): TrackerRende
   };
 }
 
-function glyphs(look: ThemeSnapshot, chRows: CellSnapshot[] = rows): Glyph[] {
+function glyphs(look: ThemeSnapshot, chRows: CellSnapshot[] = rows, channel: { noteCols?: number; noteColDelay?: boolean } = {}): Glyph[] {
   const out: Glyph[] = [];
   const canvas = { getContext: () => stubGl(), width: 0, height: 0 } as unknown as OffscreenCanvas;
   const proto = TrackerGLRenderer.prototype as unknown as GlyphInternals;
@@ -86,7 +86,7 @@ function glyphs(look: ThemeSnapshot, chRows: CellSnapshot[] = rows): Glyph[] {
   try {
     const r = new TrackerGLRenderer(canvas);
     r.resize(800, 2000, 1);
-    r.render(input(look, chRows));
+    r.render(input(look, chRows, channel));
   } finally {
     proto.addGlyphString = real;
   }
@@ -130,6 +130,16 @@ describe('instrument colours in the effect columns', () => {
     const g = glyphs(look, fade);
     expect(rgb(g.find((x) => x.str === '02'))).toEqual([128, 128, 0]);
     expect(rgb(g.find((x) => x.str === 'C10'))).toEqual([255, 255, 0]); // the row below takes instrument 2's colour
+  });
+
+  it('colours the delay of an extra note column by the instrument that column names', () => {
+    const delayed: CellSnapshot[] = [
+      { ...empty, note: 49, instrument: 1, extraNotes: [{ note: 52, instrument: 1, delay: 0x37 }] },
+      ...Array.from({ length: 63 }, () => empty),
+    ];
+    const two = { noteCols: 2, noteColDelay: true };
+    expect(rgb(glyphs(coloured, delayed, two).find((x) => x.str === '37'))).toEqual(GREEN);
+    expect(rgb(glyphs(theme, delayed, two).find((x) => x.str === '37'))).toEqual([0, 0, 255]);
   });
 
   it('keeps the themed effect colour with the setting off', () => {

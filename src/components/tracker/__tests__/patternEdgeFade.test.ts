@@ -14,6 +14,10 @@ describe('patternEdgeFadeStyle', () => {
     });
   });
 
+  it('adds no overlay before the grid has drawn a frame', () => {
+    expect(patternEdgeFadeStyle(true, 0.35, undefined)).toBeUndefined();
+  });
+
   it('clamps the amount to 0..1', () => {
     expect(patternEdgeFadeStyle(true, 3, '#000')?.background).toContain('transparent 50%, transparent 50%');
   });

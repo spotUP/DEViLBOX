@@ -28,7 +28,7 @@ import { MA_EFFECT_GLYPH } from '@/lib/import/formats/maEffectGlyphs';
 import { BTH_EFFECT_GLYPH } from '@/lib/import/formats/beathovenEffectGlyphs';
 import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { DL_EFFECT_GLYPH } from '@/lib/import/formats/daveLoweEffectGlyphs';
-import { columnChars, computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
+import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import {
@@ -460,15 +460,12 @@ export class TrackerCanvas2DRenderer {
       let fieldX: number;
       let fieldW: number;
       if (!isNaN(colIdx) && chColumns) {
-        // DATA-DRIVEN column caret — span the numeric column.
-        let offX = 0;
-        for (let ci = 0; ci < colIdx && ci < chColumns.length; ci++) {
-          offX += columnChars(chColumns[ci]) * cw + colGap;
-        }
-        caretX = chanX + 2 + offX;
-        caretW = (chColumns[colIdx]?.charWidth ?? 1) * cw;
-        fieldX = caretX;
-        fieldW = caretW;
+        // DATA-DRIVEN column caret: the shared format geometry (note = whole note, hex = the digit typed next).
+        const { caret, field } = computeFormatCaretRect(chColumns, colIdx, cursor.digitIndex, cw, colGap);
+        caretX = chanX + 2 + caret.offX;
+        caretW = caret.width;
+        fieldX = chanX + 2 + field.offX;
+        fieldW = field.width;
       } else {
         // FIXED-COLUMN per-nibble caret from the shared geometry helper.
         const hasAcid = hasTd3FlagColumns(chan?.rows[0]);

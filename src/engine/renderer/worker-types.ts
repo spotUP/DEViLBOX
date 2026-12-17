@@ -268,8 +268,10 @@ export type TrackerWorkerReply =
   | { type: 'ready' }
   | { type: 'booting' }
   /** A frame at this CSS size (px) was just drawn: the main thread sizes the canvas box to it only now, so the
-   *  browser never scales an old-size bitmap into a new-size box (text stretched during a panel resize). */
-  | { type: 'drawn'; w: number; h: number }
+   *  browser never scales an old-size bitmap into a new-size box (text stretched during a panel resize).
+   *  `bg` is the grid background of that frame: the edge-fade overlay takes its colour from it, so the overlay
+   *  changes look with the grid and never before it. */
+  | { type: 'drawn'; w: number; h: number; bg: string }
   | { type: 'webgl-unsupported' }
   | { type: 'error'; message: string }
   | { type: 'diag'; stage: string }

@@ -373,6 +373,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   // True while the pattern-grid worker loads; shows "starting" instead of a blank grid.
   const [workerStarting, setWorkerStarting] = useState(false);
+  // Grid background of the frame the worker drew last; unset until the first frame.
+  const [drawnGridBg, setDrawnGridBg] = useState<string>();
   // Main-thread Canvas2D renderer ref (iOS fallback)
   const mainThreadRendererRef = useRef<TrackerCanvas2DRenderer | null>(null);
   const mainThreadRafRef = useRef<number>(0);
@@ -421,6 +423,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [formatCursor]);
   // Hex-column typing: how many digits of the current cell are in (a two-digit column takes two keys)
   const formatHexTypedRef = useRef<{ ch: number; row: number; col: number; digits: number } | null>(null);
+  // Worker cursor of the format grid: in a half-typed hex cell the caret sits on the digit typed next.
+  const formatCursorSnapshot = (rowIndex = formatCursorRef.current.rowIndex) => {
+    const c = formatCursorRef.current, t = formatHexTypedRef.current;
+    const digitIndex = t && t.ch === c.channelIndex && t.row === c.rowIndex && t.col === c.columnIndex ? t.digits : 0;
+    return { rowIndex, channelIndex: c.channelIndex, columnType: String(c.columnIndex), digitIndex, noteColumnIndex: 0 };
+  };
 
   // Format mode selection: normalized range (startRow <= endRow, startCol <= endCol)
   const [formatSelection, setFormatSelection] = useState<{
@@ -480,10 +488,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   const trackerVisualBg = useSettingsStore(s => s.trackerVisualBg);
   const channelColorBlend = useSettingsStore(s => s.channelColorBlend);
+  const storeGridBg = useThemeStore(s => s.getCurrentTheme().colors.trackerRowEven);
   const edgeFadeStyle = patternEdgeFadeStyle(
     useSettingsStore(s => s.patternEdgeFade),
     useSettingsStore(s => s.patternEdgeFadeAmount),
-    useThemeStore(s => s.getCurrentTheme().colors.trackerRowEven),
+    // The worker grid takes a new look one or more frames after the theme store does: the overlay follows the
+    // drawn frame, so both change in the same frame. The main-thread fallback draws straight from the store.
+    webglUnsupported ? storeGridBg : drawnGridBg,
   );
   // FT2 frames the pattern view in red while record (edit) mode is active.
   const recordMode = useEditorStore(s => s.recordMode);
@@ -2146,6 +2157,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       onMessage: (msg) => {
         if (msg.type === 'drawn') {
           releaseGrid();
+          setDrawnGridBg(msg.bg);
           // The box follows the bitmap, never ahead of it (see the 'drawn' reply).
           canvas.style.width = `${msg.w}px`;
           canvas.style.height = `${msg.h}px`;
@@ -2603,7 +2615,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
       // ── Read cursor/selection ──────────────────────────────────────
       const cursor = isFormatModeRef.current
-        ? { rowIndex: formatCursorRef.current.rowIndex, channelIndex: formatCursorRef.current.channelIndex, columnType: String(formatCursorRef.current.columnIndex), digitIndex: 0, noteColumnIndex: 0 }
+        ? formatCursorSnapshot()
         : { rowIndex: cs.cursor.rowIndex, channelIndex: cs.cursor.channelIndex,
             columnType: cs.cursor.columnType, digitIndex: cs.cursor.digitIndex,
             noteColumnIndex: cs.cursor.noteColumnIndex ?? 0 };
@@ -2723,15 +2735,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (!isFormatMode) return;
     bridgeRef.current?.post({
       type: 'cursor',
-      cursor: {
-        rowIndex:     formatCursor.rowIndex,
-        channelIndex: formatCursor.channelIndex,
-        columnType:   String(formatCursor.columnIndex),
-        digitIndex:   0,
-      },
+      cursor: formatCursorSnapshot(),
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFormatMode, formatCursor]);
+  }, [isFormatMode, formatCursor, formatChannels]);
 
   // Format mode: sync selection to worker
   useEffect(() => {
@@ -2858,12 +2865,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             // (the cursor the worker draws is the shared cursor, never the play head's row)
             // A following position matrix draws its cursor on the playing position: the shared cursor row is
             // the PATTERN row while follow-playback runs.
-            bridge.post({ type: 'cursor', cursor: {
-              rowIndex:     formatRowsArePositionsRef.current && viewFollows ? newRow : formatCursorRef.current.rowIndex,
-              channelIndex: formatCursorRef.current.channelIndex,
-              columnType:   String(formatCursorRef.current.columnIndex),
-              digitIndex:   0,
-            }});
+            bridge.post({ type: 'cursor', cursor: formatCursorSnapshot(formatRowsArePositionsRef.current && viewFollows ? newRow : undefined) });
           }
         }
 

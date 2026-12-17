@@ -31,7 +31,7 @@ import { MA_EFFECT_GLYPH } from '@/lib/import/formats/maEffectGlyphs';
 import { BTH_EFFECT_GLYPH } from '@/lib/import/formats/beathovenEffectGlyphs';
 import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { DL_EFFECT_GLYPH } from '@/lib/import/formats/daveLoweEffectGlyphs';
-import { columnChars, computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
+import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
@@ -702,12 +702,11 @@ export class TrackerGLRenderer {
         // DATA-DRIVEN CURSOR — format mode uses numeric column indices
         const dataContentWidth = chColumns.reduce((s, c) => s + columnChars(c) * CHAR_WIDTH + COL_GAP, 0) - COL_GAP;
         cursorX = colX + Math.floor((chW - dataContentWidth) / 2);
-        for (let ci = 0; ci < colIdx && ci < chColumns.length; ci++) {
-          caretOffX += columnChars(chColumns[ci]) * CHAR_WIDTH + COL_GAP;
-        }
-        caretW = (chColumns[colIdx]?.charWidth ?? 1) * CHAR_WIDTH;
-        fieldOffX = caretOffX;
-        fieldW = caretW;
+        const { caret, field } = computeFormatCaretRect(chColumns, colIdx, cursor.digitIndex, CHAR_WIDTH, COL_GAP);
+        caretOffX = caret.offX;
+        caretW = caret.width;
+        fieldOffX = field.offX;
+        fieldW = field.width;
       } else {
         // FIXED-COLUMN CURSOR
         const cursorEffectCols = chData?.effectCols ?? 2;
@@ -1006,10 +1005,10 @@ export class TrackerGLRenderer {
             if (nc > 0 && chData.noteColDelay === true) {
               const delay = getColumnField(cell, nc, 'delay') ?? 0;
               if (delay !== 0) {
-                this.setTmpColor(lerpWhiteRGBA(colors.textEffect, glow), cellAlpha);
+                this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textEffect, glow), cellAlpha);
                 this.addGlyphString(HEX_TABLE[delay & 0xFF], px, gy, atlas, this.tmpColor, bold);
               } else if (!ui.blankEmpty) {
-                this.setTmpColor(lerpWhiteRGBA(colors.textMuted, 0), cellAlpha);
+                this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
                 this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
               }
               continue;

@@ -8,8 +8,8 @@ import type { CSSProperties } from 'react';
  * canvas and the Canvas2D fallback.
  * `amount` (0..1) is the fraction of the grid height that fades, half per edge.
  */
-export function patternEdgeFadeStyle(on: boolean, amount: number, bg: string): CSSProperties | undefined {
-  if (!on) return undefined;
+export function patternEdgeFadeStyle(on: boolean, amount: number, bg: string | undefined): CSSProperties | undefined {
+  if (!on || !bg) return undefined; // no colour: the grid has drawn no frame yet
   const edge = Math.round(Math.max(0, Math.min(1, amount)) * 50 * 100) / 100;
   if (edge === 0) return undefined;
   return {
