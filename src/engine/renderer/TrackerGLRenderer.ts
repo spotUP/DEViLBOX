@@ -837,7 +837,7 @@ export class TrackerGLRenderer {
       // Line number — use pre-computed hex/dec tables
       // Glow trails behind the playhead: active row = white, rows above fade out
       let behind = isPlaying && !isGhostRow ? barRow - i : -1;
-      let glow = noteGlow(behind, dwell);
+      let glow = noteGlow(behind, dwell, !!colors.cursorRowText);
       let bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
       const grad = this.rowGrad;
@@ -880,7 +880,7 @@ export class TrackerGLRenderer {
         // shared one the highlight hopped between the row in the bar and its neighbour.
         const chBar = columnBarRow(playRow, chPlayRow, barRow);
         behind = isPlaying && !isGhostRow ? chBar - i : -1;
-        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? barDwell(chFrac, true) : dwell);
+        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? barDwell(chFrac, true) : dwell, !!colors.cursorRowText);
         bold = behind === 0 && !theme.font;
         this.rowText = i === chBar && !isGhostRow ? colors.cursorRowText
           : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - chBar + (grad.length >> 1)))] : null;

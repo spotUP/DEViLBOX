@@ -87,9 +87,13 @@ export const GLOW_TRAIL_ROWS = 3;
  * Note glow (0..1) of a row `behind` rows above the bar row. The bar row is
  * white; a row that left the bar fades from 1 to 0 over `GLOW_TRAIL_ROWS`
  * rows of play time, following `dwell` so the fade runs every frame, not per row.
+ * `lookLightsBar`: the look sets a current-row text colour (TrackerGLRenderer `cursorRowText`).
  */
-export function noteGlow(behind: number, dwell: number): number {
+export function noteGlow(behind: number, dwell: number, lookLightsBar = false): number {
   if (behind < 0) return 0;
   if (behind === 0) return 1;
+  // A look with its own current-row text colour draws the bar row in that colour, not white, so a white
+  // trail would light each note only after it left the bar. That colour is the flash; no trail.
+  if (lookLightsBar) return 0;
   return Math.max(0, 1 - (behind - 1 + dwell) / GLOW_TRAIL_ROWS);
 }

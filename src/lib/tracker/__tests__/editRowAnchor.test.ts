@@ -62,6 +62,11 @@ describe('note glow trail', () => {
     expect(noteGlow(3, 0.999)).toBeCloseTo(0, 2);
     expect(noteGlow(4, 0.5)).toBe(0);
   });
+  it('a look with its own bar-row text lights the note on the bar, never after it left', () => {
+    // Bar row: the renderer draws it in cursorRowText, so the only light is there.
+    expect(noteGlow(0, 0, true)).toBe(1);
+    for (const behind of [1, 2, 3]) for (const dwell of [0, 0.5, 0.99]) expect(noteGlow(behind, dwell, true)).toBe(0);
+  });
   it('dwell restarts where the bar changes rows', () => {
     expect(barDwell(0.25, false)).toBe(0.25);
     expect(barDwell(0, true)).toBe(0.5);
