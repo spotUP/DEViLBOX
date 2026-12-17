@@ -47,6 +47,12 @@ export function detectBPM(song: TrackerSong): BPMDetectionResult {
  * Estimate total song duration in seconds based on patterns, BPM, and speed.
  */
 export function estimateSongDuration(song: TrackerSong): number {
+  // TFMX rows are decoder ticks of varying length and command lines take no time: its timing table
+  // holds the real start of every row in 50 Hz jiffies. shortcut: stops at the last row's start
+  // (one tick short), upgrade if the table gains a total.
+  const tfmx = song.tfmxTimingTable;
+  if (tfmx && tfmx.length > 0) return tfmx[tfmx.length - 1].cumulativeJiffies / 50;
+
   let totalRows = 0;
   for (let pos = 0; pos < song.songLength; pos++) {
     const patternIndex = song.songPositions[pos];
