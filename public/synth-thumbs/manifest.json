@@ -10,6 +10,7 @@
   "Fm1Amb": "Fm1Amb.webp",
   "Fm1Dub": "Fm1Dub.webp",
   "Helm": "Helm.webp",
+  "HivelySynth": "HivelySynth.webp",
   "KWasub": "KWasub.webp",
   "Lace": "Lace.webp",
   "MAMERSA": "MAMERSA.webp",
@@ -19,8 +20,11 @@
   "Monk": "Monk.webp",
   "OBXf": "OBXf.webp",
   "Odin2": "Odin2.webp",
+  "OidosSynth": "OidosSynth.webp",
   "Plaits": "Plaits.webp",
   "Rings": "Rings.webp",
   "TB303": "TB303.webp",
-  "Tulle": "Tulle.webp"
+  "Tulle": "Tulle.webp",
+  "VibeHost": "VibeHost.webp",
+  "WaveSabreSynth": "WaveSabreSynth.webp"
 }
