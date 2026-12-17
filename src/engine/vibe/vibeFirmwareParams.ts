@@ -11,11 +11,13 @@ export interface VibeFirmwareEntry {
   id: string; name: string; author: string; licence: string; sourceUrl: string;
   /** true: built from source into public/vibe/fw/ (ships); false: hub binary in public/vibe/hub/ */
   builtin: boolean;
+  /** the hub's category (synth, groove, drums, chords, tracker, other); missing for many hub firmwares */
+  kind?: string;
 }
 
 // shortcut: one built-in firmware, written here; read an index from tools/vibe-build-firmwares.ts once it builds more
 const BUILTIN: VibeFirmwareEntry[] = [{
-  id: 'obervave', name: 'OBERVAVE', author: 'zvenson', licence: 'GPL-3.0', builtin: true,
+  id: 'obervave', name: 'OBERVAVE', author: 'zvenson', licence: 'GPL-3.0', builtin: true, kind: 'synth',
   sourceUrl: 'https://github.com/Vibe-FM-SDK/vibe-fm-sdk/tree/bf4b58f8d85a8ead9baae9d456412a438deaa630/firmwares/obervave-src',
 }];
 
@@ -34,9 +36,30 @@ export function loadVibeFirmwareList(): Promise<VibeFirmwareEntry[]> {
     .then((r) => (r.ok ? (r.json() as Promise<Omit<VibeFirmwareEntry, 'builtin'>[]>) : []))
     .catch(() => [])
     .then((hub) => [...BUILTIN, ...hub.filter((f) => !isBuiltin(f.id)).map((f) => ({
-      id: f.id, name: f.name, author: f.author, licence: f.licence, sourceUrl: f.sourceUrl, builtin: false,
+      id: f.id, name: f.name, author: f.author, licence: f.licence, sourceUrl: f.sourceUrl, builtin: false, kind: f.kind,
     }))]);
   return listPromise;
+}
+
+/** The firmware browser's categories, in chip order. A firmware with no or an unlisted kind counts as other. */
+export const VIBE_FIRMWARE_KINDS = ['synth', 'groove', 'drums', 'chords', 'tracker', 'other'] as const;
+export type VibeFirmwareKind = (typeof VIBE_FIRMWARE_KINDS)[number];
+export const VIBE_FIRMWARE_KIND_LABELS: Record<VibeFirmwareKind, string> = {
+  synth: 'Synth', groove: 'Groovebox', drums: 'Drums', chords: 'Chords', tracker: 'Tracker', other: 'Other',
+};
+
+export function vibeFirmwareKind(f: Pick<VibeFirmwareEntry, 'kind'>): VibeFirmwareKind {
+  return (VIBE_FIRMWARE_KINDS as readonly string[]).includes(f.kind ?? '') ? (f.kind as VibeFirmwareKind) : 'other';
+}
+
+export interface VibeFirmwareFilter { query: string; kind: VibeFirmwareKind | 'all'; sort: 'hub' | 'name' }
+
+/** The browser's visible list: search over name, maker and id, then category, in hub order or A to Z. */
+export function filterVibeFirmwares(list: readonly VibeFirmwareEntry[], { query, kind, sort }: VibeFirmwareFilter): VibeFirmwareEntry[] {
+  const q = query.trim().toLowerCase();
+  const out = list.filter((f) => (kind === 'all' || vibeFirmwareKind(f) === kind)
+    && (!q || [f.name, f.author, f.id].some((s) => s.toLowerCase().includes(q))));
+  return sort === 'name' ? out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })) : out;
 }
 
 export function useVibeFirmwareList(): VibeFirmwareEntry[] {
