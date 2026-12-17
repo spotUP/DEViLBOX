@@ -1118,6 +1118,23 @@ export const LACE_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'lace.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 1, isAutomatable: true },
   { id: 'lace.delaySend', name: 'Delay Send', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 2, isAutomatable: true },
   { id: 'lace.reverbSend', name: 'Reverb Send', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.236, page: 1, index: 3, isAutomatable: true },
+  { id: 'lace.sustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 0, index: 4, isAutomatable: true },
+  { id: 'lace.material', name: 'Material', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 5, isAutomatable: true },
+  { id: 'lace.exciter', name: 'Exciter', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 6, isAutomatable: true },
+  { id: 'lace.stretch', name: 'Stretch', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 1, index: 7, isAutomatable: true },
+  { id: 'lace.spread', name: 'Spread', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 2, index: 0, isAutomatable: true },
+  { id: 'lace.filterType', name: 'Filter Type', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 1, isAutomatable: true },
+  { id: 'lace.keytrack', name: 'Key Tracking', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 2, index: 2, isAutomatable: true },
+  { id: 'lace.lowCut', name: 'Low Cut', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 3, isAutomatable: true },
+  { id: 'lace.filterEnv', name: 'Filter Envelope Amount', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 2, index: 4, isAutomatable: true },
+  { id: 'lace.filterAttack', name: 'Filter Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 5, isAutomatable: true },
+  { id: 'lace.filterDecay', name: 'Filter Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.472, page: 2, index: 6, isAutomatable: true },
+  { id: 'lace.filterSustain', name: 'Filter Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 2, index: 7, isAutomatable: true },
+  { id: 'lace.filterRelease', name: 'Filter Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.315, page: 3, index: 0, isAutomatable: true },
+  { id: 'lace.mode', name: 'Voice Mode', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 1, isAutomatable: true },
+  { id: 'lace.octave', name: 'Octave', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 2, isAutomatable: true },
+  { id: 'lace.glide', name: 'Glide', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 3, index: 3, isAutomatable: true },
+  { id: 'lace.pan', name: 'Pan', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 3, index: 4, isAutomatable: true },
 ];
 
 // ============================================================================

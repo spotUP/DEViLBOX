@@ -19,6 +19,15 @@ export const LACE_MATERIAL_NAMES = [
 /** Exciter order = lace.h LX_* */
 export const LACE_EXCITER_NAMES = ['Mallet', 'Noise', 'Bow'] as const;
 
+/** Filter type order = synth.c FT_* (TP_FTYPE) */
+export const LACE_FILTER_TYPE_NAMES = ['Low Pass 24', 'Ladder', 'Low Pass 12', 'High Pass 12', 'Band Pass 12', 'Off'] as const;
+
+/** Voice mode order = synth.c TP_MODE */
+export const LACE_MODE_NAMES = ['Poly', 'Mono', 'Legato', 'Retrigger'] as const;
+
+/** Octave index 0..4 = -2..+2 (synth.c TP_OCT) */
+export const LACE_OCTAVE_NAMES = ['-2', '-1', '0', '+1', '+2'] as const;
+
 export interface LaceConfig {
   material: number;  // index into LACE_MATERIAL_NAMES
   bright: number;    // 0..1
@@ -37,6 +46,18 @@ export interface LaceConfig {
   resonance: number; // 0..1
   delaySend: number; // 0..1: send to the delay (upstream FX I)
   reverbSend: number; // 0..1: send to the reverb (upstream FX II)
+  filterType: number; // index into LACE_FILTER_TYPE_NAMES
+  filterEnv: number;  // 0..1, 0.5 (64/127) = none, bipolar +-6 octaves
+  filterAttack: number;  // 0..1
+  filterDecay: number;   // 0..1
+  filterSustain: number; // 0..1
+  filterRelease: number; // 0..1
+  keytrack: number;   // 0..1
+  pan: number;        // 0..1, 64/127 = centre
+  octave: number;     // index into LACE_OCTAVE_NAMES, 2 = no shift
+  lowCut: number;     // 0..1, 0 = off
+  mode: number;       // index into LACE_MODE_NAMES
+  glide: number;      // 0..1, mono modes only
 }
 
 /** Upstream lace.py "lace" preset, its 0..127 values scaled to 0..1 (lace_synth.c DEFAULTS) */
@@ -58,14 +79,37 @@ export const DEFAULT_LACE: LaceConfig = {
   resonance: 0,
   delaySend: 0,
   reverbSend: 30 / 127,
+  filterType: 0,
+  filterEnv: 64 / 127,
+  filterAttack: 0,
+  filterDecay: 60 / 127,
+  filterSustain: 0,
+  filterRelease: 40 / 127,
+  keytrack: 64 / 127,
+  pan: 64 / 127,
+  octave: 2,
+  lowCut: 0,
+  mode: 0,
+  glide: 0,
 };
 
 /** Index order = LP_* in lace_synth.c */
 export const LACE_CONFIG_KEYS: (keyof LaceConfig)[] = [
   'material', 'bright', 'damp', 'position', 'exciter', 'stretch', 'spread', 'hardness',
   'attack', 'decay', 'sustain', 'release', 'volume', 'cutoff', 'resonance', 'delaySend', 'reverbSend',
+  'filterType', 'filterEnv', 'filterAttack', 'filterDecay', 'filterSustain', 'filterRelease', 'keytrack', 'pan',
+  'octave', 'lowCut', 'mode', 'glide',
 ];
 const CONFIG_KEYS = LACE_CONFIG_KEYS;
+
+/** The stepped keys and their top index (MIDI maps 0..1 onto 0..max) */
+export const LACE_STEPPED_MAX: Partial<Record<keyof LaceConfig, number>> = {
+  material: LACE_MATERIAL_NAMES.length - 1,
+  exciter: LACE_EXCITER_NAMES.length - 1,
+  filterType: LACE_FILTER_TYPE_NAMES.length - 1,
+  octave: LACE_OCTAVE_NAMES.length - 1,
+  mode: LACE_MODE_NAMES.length - 1,
+};
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);

@@ -399,6 +399,26 @@ function routeBraidsKnob(field: string, normalized: number, instrumentId?: numbe
 
 
 /**
+ * A Lace knob (`lace.<key>`): the config holds 0..1 for every knob and an index for the stepped keys (LACE_STEPPED_MAX),
+ * so the value is written through the store only (the synth follows the store), like routeElementsKnob.
+ */
+function routeLaceKnob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/lace/LaceSynth').then(({ LACE_CONFIG_KEYS, DEFAULT_LACE, LACE_STEPPED_MAX }) => {
+    const key = LACE_CONFIG_KEYS.find(k => k === field);
+    if (!key) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.lace as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const steps = LACE_STEPPED_MAX[key];
+    const value = steps === undefined ? n : Math.round(n * steps);
+    scheduleConfigUpdate(id, { lace: { ...DEFAULT_LACE, ...instrument.lace, ...pending, [key]: value } });
+  });
+}
+
+/**
  * An Elements or Rings knob (`elements.<key>`, `rings.<key>`): the config holds 0..1 for every knob and an index for
  * the discrete selectors, so the value is written through the store only (the synth follows the store), like routePlaitsKnob.
  */
@@ -1218,6 +1238,11 @@ export function routeParameterToEngine(
     return;
   }
 
+
+  if (param.startsWith('lace.')) {
+    routeLaceKnob(param.slice(5), normalizedValue, instrumentId);
+    return;
+  }
 
   if (param.startsWith('elements.')) {
 

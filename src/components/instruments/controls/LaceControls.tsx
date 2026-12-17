@@ -5,7 +5,9 @@
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { LaceConfig } from '@/engine/lace/LaceSynth';
-import { DEFAULT_LACE, LACE_MATERIAL_NAMES, LACE_EXCITER_NAMES } from '@/engine/lace/LaceSynth';
+import {
+  DEFAULT_LACE, LACE_MATERIAL_NAMES, LACE_EXCITER_NAMES, LACE_FILTER_TYPE_NAMES, LACE_MODE_NAMES, LACE_OCTAVE_NAMES,
+} from '@/engine/lace/LaceSynth';
 import { LACE_PRESETS, laceFromUpstream, lacePresetIndex } from '@/engine/lace/lacePresets';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -19,11 +21,15 @@ export interface LaceControlsProps {
 const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...LACE_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
 const MATERIAL_OPTIONS = LACE_MATERIAL_NAMES.map((n, i) => ({ value: String(i), label: n }));
 const EXCITER_OPTIONS = LACE_EXCITER_NAMES.map((n, i) => ({ value: String(i), label: n }));
+const FILTER_TYPE_OPTIONS = LACE_FILTER_TYPE_NAMES.map((n, i) => ({ value: String(i), label: n }));
+const MODE_OPTIONS = LACE_MODE_NAMES.map((n, i) => ({ value: String(i), label: n }));
+const OCTAVE_OPTIONS = LACE_OCTAVE_NAMES.map((n, i) => ({ value: String(i), label: n }));
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 
 const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
 
-type KnobKey = Exclude<keyof LaceConfig, 'material' | 'exciter'>;
+type SelectKey = 'material' | 'exciter' | 'filterType' | 'mode' | 'octave';
+type KnobKey = Exclude<keyof LaceConfig, SelectKey>;
 const TONE: { key: KnobKey; label: string }[] = [
   { key: 'bright', label: 'Brightness' },
   { key: 'damp', label: 'Damping' },
@@ -44,6 +50,19 @@ const ENVELOPE: { key: KnobKey; label: string }[] = [
 const FILTER: { key: KnobKey; label: string }[] = [
   { key: 'cutoff', label: 'Cutoff' },
   { key: 'resonance', label: 'Resonance' },
+  { key: 'keytrack', label: 'Key Tracking' },
+  { key: 'lowCut', label: 'Low Cut' },
+];
+const FILTER_ENV: { key: KnobKey; label: string }[] = [
+  { key: 'filterEnv', label: 'Amount' },
+  { key: 'filterAttack', label: 'Attack' },
+  { key: 'filterDecay', label: 'Decay' },
+  { key: 'filterSustain', label: 'Sustain' },
+  { key: 'filterRelease', label: 'Release' },
+];
+const VOICE: { key: KnobKey; label: string }[] = [
+  { key: 'glide', label: 'Glide' },
+  { key: 'pan', label: 'Pan' },
 ];
 const SENDS: { key: KnobKey; label: string }[] = [
   { key: 'delaySend', label: 'Delay Send' },
@@ -96,7 +115,18 @@ export const LaceControls: React.FC<LaceControlsProps> = ({ config, onChange }) 
         <div className="flex flex-wrap gap-3">{ENVELOPE.map(({ key, label }) => knob(key, label))}</div>
       </ParamSection>
       <ParamSection title="Filter" className="break-inside-avoid mb-3">
+        <CustomSelect value={String(Math.round(merged.filterType))} onChange={(v) => updateParam('filterType', Number(v))} options={FILTER_TYPE_OPTIONS} className={SELECT_CLASS} />
         <div className="flex flex-wrap gap-3">{FILTER.map(({ key, label }) => knob(key, label))}</div>
+      </ParamSection>
+      <ParamSection title="Filter Envelope" className="break-inside-avoid mb-3">
+        <div className="flex flex-wrap gap-3">{FILTER_ENV.map(({ key, label }) => knob(key, label))}</div>
+      </ParamSection>
+      <ParamSection title="Voice" className="break-inside-avoid mb-3">
+        <div className="flex flex-wrap gap-3">
+          <CustomSelect value={String(Math.round(merged.mode))} onChange={(v) => updateParam('mode', Number(v))} options={MODE_OPTIONS} className={SELECT_CLASS} />
+          <CustomSelect value={String(Math.round(merged.octave))} onChange={(v) => updateParam('octave', Number(v))} options={OCTAVE_OPTIONS} className={SELECT_CLASS} />
+        </div>
+        <div className="flex flex-wrap gap-3">{VOICE.map(({ key, label }) => knob(key, label))}</div>
       </ParamSection>
       <ParamSection title="Sends" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{SENDS.map(({ key, label }) => knob(key, label))}</div>

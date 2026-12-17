@@ -1,63 +1,170 @@
 /**
- * LaceHardwareUI.tsx - Lace (the LOOM-8 modal resonator port) on the FM-1 panel the other open-firmware synths use.
- * Edits the same instrument.lace config as LaceControls. The PRESETS jog loads the upstream presets.
+ * LaceHardwareUI.tsx - Lace (the LOOM-8 modal resonator, charlesvestal/fm1-loom, MPL-2.0) drawn as one front panel.
+ * LOOM-8 runs on the FM-1, whose four knobs page through the track parameters; this panel lays every Lace page
+ * out at once instead: resonator and exciter on top, filter and filter envelope in the middle, amp envelope,
+ * voice and sends below, the PLAY button and the jack row at the bottom. Stepped settings (material, exciter,
+ * filter type, voice mode, octave) are click-stepped knobs, as on the FM-1 encoders.
+ * Edits the same instrument.lace config as LaceControls.
+ * Inventory: thoughts/shared/research/lace-parameter-audit-2026-12-17.md.
  */
 import React, { useEffect, useRef } from 'react';
+import * as Tone from 'tone';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { DEFAULT_LACE, LACE_MATERIAL_NAMES, LACE_EXCITER_NAMES, type LaceConfig } from '@/engine/lace/LaceSynth';
+import {
+  DEFAULT_LACE, LACE_EXCITER_NAMES, LACE_FILTER_TYPE_NAMES, LACE_MATERIAL_NAMES, LACE_MODE_NAMES, LACE_OCTAVE_NAMES,
+  LACE_STEPPED_MAX, type LaceConfig,
+} from '@/engine/lace/LaceSynth';
 import { LACE_PRESETS, laceFromUpstream, lacePresetIndex } from '@/engine/lace/lacePresets';
-import { FM1Panel, type FM1Button, type FM1Knob } from './FM1Panel';
+import { getToneEngine } from '../../../engine/ToneEngine';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { EurorackKnob } from './eurorack/EurorackKnob';
+import { Jack, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 
 type Key = keyof LaceConfig;
-// eslint-disable-next-line react-refresh/only-export-components
-export const LACE_HW_PAGES: [FM1Button, string, ([Key, string] | null)[]][] = [
-  ['HOME', 'Resonator', [['material', 'Material'], ['bright', 'Brightness'], ['damp', 'Damping'], ['position', 'Position']]],
-  ['EDIT', 'Exciter', [['exciter', 'Exciter'], ['stretch', 'Stretch'], ['spread', 'Spread'], ['hardness', 'Hardness']]],
-  ['ENV', 'Envelope', [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]],
-  ['GLO', 'Output', [['volume', 'Volume'], null, null, null]],
-  ['FX', 'Filter and Sends', [['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['delaySend', 'Delay Send'], ['reverbSend', 'Reverb Send']]],
-];
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const NAMES: Partial<Record<Key, readonly string[]>> = {
+  material: LACE_MATERIAL_NAMES, exciter: LACE_EXCITER_NAMES, filterType: LACE_FILTER_TYPE_NAMES,
+  mode: LACE_MODE_NAMES, octave: LACE_OCTAVE_NAMES,
+};
 
-const NAMED: Partial<Record<Key, readonly string[]>> = { material: LACE_MATERIAL_NAMES, exciter: LACE_EXCITER_NAMES };
+const PANEL_W = 760;
+const PANEL_H = 500;
+const STEP = 60;
+const NOTE_CABLE = '#c94a4a';
+const OUT_CABLE = '#e8e6e0';
+const PLAY_NOTE = 'C3';
+
+/** One row of sections: section title, then its knobs (key, label). */
+type Section = readonly [string, readonly (readonly [Key, string])[]];
+const ROWS: readonly (readonly [number, readonly Section[]])[] = [
+  [96, [
+    ['Resonator', [['material', 'Material'], ['bright', 'Brightness'], ['damp', 'Damping'], ['position', 'Position']]],
+    ['Exciter', [['exciter', 'Exciter'], ['stretch', 'Stretch'], ['spread', 'Spread'], ['hardness', 'Hardness']]],
+  ]],
+  [210, [
+    ['Filter', [['filterType', 'Type'], ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['keytrack', 'Key Tracking'], ['lowCut', 'Low Cut']]],
+    ['Filter Envelope', [['filterEnv', 'Amount'], ['filterAttack', 'Attack'], ['filterDecay', 'Decay'], ['filterSustain', 'Sustain'], ['filterRelease', 'Release']]],
+  ]],
+  [324, [
+    ['Amp Envelope', [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]],
+    ['Voice', [['mode', 'Mode'], ['octave', 'Octave'], ['glide', 'Glide'], ['pan', 'Pan'], ['volume', 'Volume']]],
+    ['Sends', [['delaySend', 'Delay'], ['reverbSend', 'Reverb']]],
+  ]],
+];
+const BOTTOM_Y = 440;
+
+export interface LaceFaceplateProps {
+  config: LaceConfig;
+  onChange: (next: LaceConfig) => void;
+  /** PLAY held or released. Absent: the button is drawn but plays nothing. */
+  onGate?: (on: boolean) => void;
+}
+
+/** The panel itself, store-free so tests and the store adapter share it. */
+export const LaceFaceplate: React.FC<LaceFaceplateProps> = ({ config, onChange, onGate }) => {
+  const configRef = useRef(config);
+  useEffect(() => { configRef.current = config; });
+  const held = useRef(false);
+  const pressed = useRef(false);
+  const gate = (on: boolean) => { if (held.current !== on) { held.current = on; onGate?.(on); } };
+  const set = (key: Key, value: number) => onChange({ ...configRef.current, [key]: value });
+  const preset = lacePresetIndex(config);
+
+  const knob = (key: Key, label: string, cx: number, cy: number) => {
+    const max = LACE_STEPPED_MAX[key];
+    const names = NAMES[key];
+    // Stepped keys hold an index; the knob turns over 0..1 and lands on the nearest step.
+    const value = max === undefined ? config[key] : config[key] / max;
+    return (
+      <React.Fragment key={key}>
+        <EurorackKnob cx={cx} cy={cy} radius={max === undefined ? 18 : 14} value={value} label={label}
+          onChange={(v) => set(key, max === undefined ? v : Math.round(v * max))}
+          paramKey={`lace.${key}`} defaultValue={max === undefined ? DEFAULT_LACE[key] : DEFAULT_LACE[key] / max}
+          formatValue={(v) => (names && max !== undefined ? names[Math.round(v * max)] ?? '' : pct(v))}
+          variant={max === undefined ? undefined : 'trimmer'} />
+        <PanelLabel x={cx} y={cy + 32} text={label} size={7} />
+        {names && <PanelLabel x={cx} y={cy + 42} text={names[Math.round(config[key])] ?? ''} size={7} />}
+      </React.Fragment>
+    );
+  };
+
+  let x0 = 0;
+  return (
+    <div className="lace-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
+      <ModulePanel width={PANEL_W} height={PANEL_H} title="Lace" credit="Modal resonator from LOOM-8 - Charles Vestal (MPL-2.0)">
+        {ROWS.map(([y, sections]) => {
+          x0 = 48;
+          return sections.map(([title, knobs]) => {
+            const start = x0;
+            x0 += knobs.length * STEP + 22;
+            const centre = start + ((knobs.length - 1) * STEP) / 2;
+            return (
+              <React.Fragment key={title}>
+                <PanelLabel x={centre} y={y - 34} text={title} size={8} />
+                <line x1={start - 18} y1={y - 28} x2={start + (knobs.length - 1) * STEP + 18} y2={y - 28} stroke={PANEL_INK} strokeWidth={0.6} opacity={0.5} />
+                {knobs.map(([key, label], i) => knob(key, label, start + i * STEP, y))}
+              </React.Fragment>
+            );
+          });
+        })}
+
+        <PushButton cx={48} cy={BOTTOM_Y} label="Play" detail="Hold to play a note"
+          onPress={() => { pressed.current = true; gate(true); }} onRelease={() => gate(false)}
+          // Keyboard activation has no press and release: play a short note. The click that ends a pointer press plays nothing more.
+          onClick={() => {
+            if (pressed.current) { pressed.current = false; return; }
+            if (onGate) { onGate(true); window.setTimeout(() => onGate(false), 300); }
+          }} />
+        <PanelLabel x={48} y={BOTTOM_Y + 26} text="Play" size={7} />
+        <PanelLabel x={130} y={BOTTOM_Y - 20} text="Pitch" size={7} />
+        <Jack cx={130} cy={BOTTOM_Y} label="Pitch Jack" patched cableColor={NOTE_CABLE} detail="Note pitch from the keyboard and pattern" />
+        <PanelLabel x={194} y={BOTTOM_Y - 20} text="Gate" size={7} />
+        <Jack cx={194} cy={BOTTOM_Y} label="Gate Jack" patched cableColor={NOTE_CABLE} detail="Note on and off, velocity sets strike strength" />
+
+        <rect x={PANEL_W - 160} y={BOTTOM_Y - 32} width={124} height={56} rx={4} fill={PANEL_INK} />
+        <PanelLabel x={PANEL_W - 130} y={BOTTOM_Y - 20} text="Out Left" size={7} inverse />
+        <Jack cx={PANEL_W - 130} cy={BOTTOM_Y} label="Left Output Jack" patched cableColor={OUT_CABLE} detail="Main output" />
+        <PanelLabel x={PANEL_W - 66} y={BOTTOM_Y - 20} text="Out Right" size={7} inverse />
+        <Jack cx={PANEL_W - 66} cy={BOTTOM_Y} label="Right Output Jack" patched cableColor={OUT_CABLE} detail="Main output, right side" />
+      </ModulePanel>
+
+      <div className="flex flex-col gap-2 w-56 shrink-0 p-2 bg-dark-bgSecondary border border-dark-border rounded">
+        <span className="text-[10px] text-text-secondary">Presets</span>
+        <CustomSelect
+          value={preset >= 0 ? String(preset) : ''}
+          options={LACE_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))}
+          onChange={(v) => { const p = LACE_PRESETS[Number(v)]; if (p) onChange(laceFromUpstream(p)); }}
+          placeholder="Edited"
+        />
+        <span className="text-[9px] text-text-muted leading-tight">
+          On the FM-1 the four knobs page through these settings and the jog wheel loads presets. Here every page is on the panel at once.
+        </span>
+      </div>
+    </div>
+  );
+};
 
 export const LaceHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
   const stored = useInstrumentStore(s => s.instruments.find(i => i.id === instrumentId)?.lace);
   const updateInstrument = useInstrumentStore(s => s.updateInstrument);
   const config: LaceConfig = { ...DEFAULT_LACE, ...stored };
-  const configRef = useRef(config);
-  useEffect(() => { configRef.current = config; });
+  const held = useRef(false);
 
-  const write = (next: LaceConfig) => { if (instrumentId !== undefined) updateInstrument(instrumentId, { lace: next }); };
-
-  const knob = (spec: [Key, string] | null): FM1Knob | null => {
-    if (!spec) return null;
-    const [key, label] = spec;
-    const names = NAMED[key];
-    const value = config[key];
-    return {
-      label, value, min: 0, max: names ? names.length - 1 : 1, step: names ? 1 : 0.01,
-      text: names ? names[Math.round(value)] ?? String(value) : `${Math.round(value * 100)}%`,
-      onChange: v => write({ ...configRef.current, [key]: names ? Math.round(v) : v }),
-    };
+  const onChange = (next: LaceConfig) => { if (instrumentId !== undefined) updateInstrument(instrumentId, { lace: next }); };
+  // Through the engine, the same way the instrument list auditions: it makes the voice on first use.
+  const onGate = (on: boolean) => {
+    const instrument = useInstrumentStore.getState().instruments.find(i => i.id === instrumentId);
+    if (!instrument) return;
+    const engine = getToneEngine();
+    held.current = on;
+    if (!on) { engine.triggerNoteRelease(instrument.id, PLAY_NOTE, Tone.now(), instrument); return; }
+    void engine.ensureInstrumentReady(instrument).then(() => {
+      // A short press can end before the voice is ready: then no note starts, so none can hang.
+      if (held.current) engine.triggerNoteAttack(instrument.id, PLAY_NOTE, Tone.now(), 0.8, instrument);
+    });
   };
 
-  const preset = lacePresetIndex(config);
-  const presetKnob: FM1Knob = {
-    label: 'Preset', value: Math.max(0, preset), min: 0, max: LACE_PRESETS.length - 1,
-    text: LACE_PRESETS[preset]?.name ?? 'Edited',
-    onChange: v => { const p = LACE_PRESETS[Math.round(v)]; if (p) write(laceFromUpstream(p)); },
-  };
-
-  return (
-    <FM1Panel
-      wordmark={['LAC', 'E', 'Modal Resonator']}
-      patchName={LACE_PRESETS[preset]?.name ?? 'Edited'}
-      pages={LACE_HW_PAGES.map(([button, name, knobs]) => ({ button, name, knobs: knobs.map(knob) }))}
-      presets={presetKnob}
-      algorithm={knob(['material', 'Material'])}
-      instrumentId={instrumentId}
-    />
-  );
+  return <LaceFaceplate config={config} onChange={onChange} onGate={onGate} />;
 };
 
 export default LaceHardwareUI;

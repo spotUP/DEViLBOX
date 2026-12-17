@@ -197,7 +197,6 @@ describe('open-firmware hardware UIs', () => {
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }, 'DUB-1Dub Techno Machine'],
       ['KWasub', { kwasub: DEFAULT_KWASUB }, 'K-WASUBBass Synthesizer'],
       ['Chordism', { chordism: DEFAULT_CHORDISM }, 'CHORDISMChord Synth'],
-      ['Lace', { lace: DEFAULT_LACE }, 'LACEModal Resonator'],
       ['Tulle', { tulle: DEFAULT_TULLE }, 'TULLEGrain Synth'],
       ['Bass303', { bass303: DEFAULT_BASS303 }, 'BASS303Acid Synth'],
       ['Monk', { monk: DEFAULT_MONK }, 'MONKVocal Synth'],
@@ -213,7 +212,7 @@ describe('open-firmware hardware UIs', () => {
   it('every open-firmware synth draws the Full, Rack and Display views, and the Editor view leaves the panel as Full', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }], ['KWasub', { kwasub: DEFAULT_KWASUB }], ['Chordism', { chordism: DEFAULT_CHORDISM }],
-      ['Lace', { lace: DEFAULT_LACE }], ['Tulle', { tulle: DEFAULT_TULLE }], ['Bass303', { bass303: DEFAULT_BASS303 }],
+      ['Tulle', { tulle: DEFAULT_TULLE }], ['Bass303', { bass303: DEFAULT_BASS303 }],
       ['Monk', { monk: DEFAULT_MONK }],
     ];
     for (const [type, extra] of cases) {
@@ -388,13 +387,13 @@ describe('open-firmware hardware UIs', () => {
   });
 
   it('Lace: a panel knob writes instrument.lace, and the panel shows the upstream preset by name', () => {
-    mount('Lace', { lace: DEFAULT_LACE });
+    // Lace has its own drawn front panel (MODULE_VIEW_SYNTHS), not the FM-1 device panel.
+    const { container } = mount('Lace', { lace: DEFAULT_LACE });
     const lace = () => useInstrumentStore.getState().instruments[0].lace!;
-    expect(screen.getByTestId('fm1-screen').textContent).toContain(LACE_PRESETS[0].name);
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 2' }), { key: 'ArrowUp' });
-    expect(lace().bright).toBeCloseTo(DEFAULT_LACE.bright + 0.01);
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Up' }));
-    expect(lace().material).toBe(DEFAULT_LACE.material + 1);
+    expect(container.querySelector('svg[aria-label$="front panel"]')).not.toBeNull();
+    expect(container.textContent).toContain(LACE_PRESETS[0].name);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Brightness' }), { key: 'ArrowUp' });
+    expect(lace().bright).toBeGreaterThan(DEFAULT_LACE.bright);
   });
 
   it('Tulle: a panel knob writes instrument.tulle, and the panel shows the upstream preset by name', () => {
@@ -443,7 +442,7 @@ describe('open-firmware hardware UIs', () => {
   // sent as a MIDI number played 53 Hz for F3 (21 semitones low). Decode what reaches the synth as the synth does.
   it('every FM-1 panel key reaches the synth at the pitch the tracker sends for the same note', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
-      ['Chordism', { chordism: DEFAULT_CHORDISM }], ['Lace', { lace: DEFAULT_LACE }],
+      ['Chordism', { chordism: DEFAULT_CHORDISM }],
       ['Monk', { monk: DEFAULT_MONK }],   // AMB-1 shares this FM1Panel key path; its panel waits on WASM data the test has not
     ];
     const got: Array<{ on: boolean; f: number | string }> = [];

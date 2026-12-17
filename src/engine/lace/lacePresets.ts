@@ -3,10 +3,12 @@
  * Copyright (c) 2026 Charles Vestal). Values are upstream's 0..127 knobs; laceFromUpstream scales them to LaceConfig.
  * filter is upstream's lp24 [cutoff, resonance] (every lace preset keeps lib.py's default 127 / 0, keytrack 64);
  * sends are [delay (FX I), reverb (FX II)].
- * Not carried over: upstream's per-preset LFO (Bowed Wire) and octave shift (Wood Block +1, Gong -1).
+ * octave (upstream offset, Wood Block +1, Gong -1) and mode (Bowed Wire mono) are carried; the rest of the track page
+ * stays at synth.c's tp_info defaults. Not carried: Bowed Wire's LFO (the port has no LFO, see the parameter audit).
  */
 
 import type { LaceConfig } from './LaceSynth';
+import { DEFAULT_LACE } from './LaceSynth';
 
 export interface LacePreset {
   name: string;
@@ -17,6 +19,8 @@ export interface LacePreset {
   volume: number;
   filter: [cutoff: number, resonance: number];
   sends: [delay: number, reverb: number];
+  octave?: number;   // upstream octave offset, -2..+2
+  mode?: number;     // synth.c TP_MODE, 0 poly
 }
 
 export const LACE_PRESETS: LacePreset[] = [
@@ -27,10 +31,10 @@ export const LACE_PRESETS: LacePreset[] = [
   { name: 'Glass Harp', material: 3, knobs: [70, 20, 30], amp: [70, 64, 127, 90], exciter: [2, 64, 90, 60], volume: 110, filter: [127, 0], sends: [0, 45] },
   { name: 'Air Glass', material: 3, knobs: [60, 25, 40], amp: [80, 64, 127, 96], exciter: [1, 64, 100, 40], volume: 104, filter: [127, 0], sends: [0, 50] },
   { name: 'Harp', material: 5, knobs: [70, 56, 16], amp: [0, 64, 127, 80], exciter: [0, 66, 70, 70], volume: 116, filter: [127, 0], sends: [0, 30] },
-  { name: 'Bowed Wire', material: 5, knobs: [80, 40, 24], amp: [50, 64, 127, 70], exciter: [2, 64, 40, 80], volume: 104, filter: [127, 0], sends: [0, 30] },
+  { name: 'Bowed Wire', mode: 1, material: 5, knobs: [80, 40, 24], amp: [50, 64, 127, 70], exciter: [2, 64, 40, 80], volume: 104, filter: [127, 0], sends: [0, 30] },
   { name: 'Steel Plate', material: 4, knobs: [96, 36, 12], amp: [0, 64, 127, 100], exciter: [0, 70, 110, 120], volume: 100, filter: [127, 0], sends: [10, 40] },
-  { name: 'Wood Block', material: 6, knobs: [80, 60, 30], amp: [0, 64, 127, 40], exciter: [0, 64, 30, 110], volume: 116, filter: [127, 0], sends: [0, 0] },
-  { name: 'Gong', material: 7, knobs: [50, 24, 40], amp: [0, 64, 127, 112], exciter: [0, 64, 100, 30], volume: 110, filter: [127, 0], sends: [0, 45] },
+  { name: 'Wood Block', octave: 1, material: 6, knobs: [80, 60, 30], amp: [0, 64, 127, 40], exciter: [0, 64, 30, 110], volume: 116, filter: [127, 0], sends: [0, 0] },
+  { name: 'Gong', octave: -1, material: 7, knobs: [50, 24, 40], amp: [0, 64, 127, 112], exciter: [0, 64, 100, 30], volume: 110, filter: [127, 0], sends: [0, 45] },
   { name: 'Storm Bell', material: 2, knobs: [40, 36, 30], amp: [60, 64, 127, 100], exciter: [1, 64, 110, 50], volume: 104, filter: [127, 0], sends: [0, 50] },
   { name: 'Prayer Bowl', material: 8, knobs: [50, 20, 30], amp: [0, 64, 127, 118], exciter: [0, 64, 90, 40], volume: 110, filter: [127, 0], sends: [0, 40] },
   { name: 'Rubbed Bowl', material: 8, knobs: [56, 16, 40], amp: [80, 64, 127, 100], exciter: [2, 64, 100, 50], volume: 106, filter: [127, 0], sends: [0, 45] },
@@ -39,6 +43,9 @@ export const LACE_PRESETS: LacePreset[] = [
 export function laceFromUpstream(p: LacePreset): LaceConfig {
   const k = (v: number) => v / 127;
   return {
+    ...DEFAULT_LACE,
+    octave: 2 + (p.octave ?? 0),
+    mode: p.mode ?? 0,
     material: p.material,
     bright: k(p.knobs[0]),
     damp: k(p.knobs[1]),

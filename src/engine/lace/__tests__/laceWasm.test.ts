@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { DEFAULT_LACE, LACE_CONFIG_KEYS } from '../LaceSynth';
+import { DEFAULT_LACE, LACE_CONFIG_KEYS, LACE_STEPPED_MAX } from '../LaceSynth';
 import { LACE_PRESETS, laceFromUpstream } from '../lacePresets';
 
 interface LaceModule {
@@ -46,9 +46,8 @@ describe('Lace WASM', () => {
     for (const p of LACE_PRESETS) {
       const c = laceFromUpstream(p);
       for (const k of LACE_CONFIG_KEYS) {
-        if (k === 'material') expect(c[k]).toBeLessThan(9);
-        else if (k === 'exciter') expect(c[k]).toBeLessThan(3);
-        else expect(c[k], `${p.name} ${k}`).toBeLessThanOrEqual(1);
+        expect(c[k], `${p.name} ${k}`).toBeLessThanOrEqual(LACE_STEPPED_MAX[k] ?? 1);
+        expect(c[k], `${p.name} ${k}`).toBeGreaterThanOrEqual(0);
       }
     }
   });
