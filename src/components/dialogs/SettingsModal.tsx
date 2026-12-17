@@ -316,8 +316,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
-                      <label className="text-ft2-text text-xs font-mono">Channel Colors on Scopes, Meters and Labels:</label>
-                      <span className="text-[9px] text-ft2-textDim font-mono">Off: scopes, VU meters and channel labels keep the theme colors</span>
+                      <label className="text-ft2-text text-xs font-mono">Channel Colors on Meters and Labels:</label>
+                      <span className="text-[9px] text-ft2-textDim font-mono">Scopes always draw in the channel color. Off: VU meters and channel labels keep the theme colors</span>
                     </div>
                     <Toggle label="" value={s.channelColorAccents} onChange={s.setChannelColorAccents} size="sm" />
                   </div>

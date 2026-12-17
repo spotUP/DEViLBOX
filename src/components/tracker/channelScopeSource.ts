@@ -45,3 +45,11 @@ export function channelScopeSource(
   }
   return engine ? { data: engine, isFloat: false } : null;
 }
+
+/**
+ * The trace colour of a channel scope: the channel's colour (useChannelColorOf().colorOf, the same colour as its
+ * pattern header), else the format look's trace colour, else the theme accent.
+ */
+export function channelScopeColor(channelColor: string | undefined, formatTrace: string | undefined, themeAccent: string): string {
+  return channelColor ?? formatTrace ?? themeAccent;
+}

@@ -17,7 +17,7 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { useThemeStore } from '@stores/useThemeStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { channelLayout, scopeCells, subscribeChannelLayout } from './channelLayout';
-import { channelScopeSource } from './channelScopeSource';
+import { channelScopeSource, channelScopeColor } from './channelScopeSource';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 
@@ -176,9 +176,9 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         // Under the bevel look the strip has a 2px outer frame: keep the boxes inside it.
         const y = framed ? 2 : 1;
         const h = ch - 2 * y;
-        // Channel colour accents on: a coloured channel (own or role) draws in it, also under a format look.
+        // A coloured channel (own or role) draws in its header colour, also under a format look.
         const own = patternChannels?.[i]?.color;
-        const chColor = channelColorsRef.current.accentOf(i, own) ?? scopeTrace ?? (own || theme.accent);
+        const chColor = channelScopeColor(channelColorsRef.current.colorOf(i, own), scopeTrace, theme.accent);
         const isMuted = mixState[i]?.muted ?? false;
         const color = isMuted ? (flat ? (theme.trackerLineNumber ?? theme.textMuted) : theme.textMuted) : chColor;
 
@@ -262,7 +262,7 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
     ],
   });
   useEffect(() => { invalidateRef.current = invalidate; }, [invalidate]);
-  useEffect(() => { invalidateRef.current(); }, [channelColors.accentOf]); // role colour / setting / theme change
+  useEffect(() => { invalidateRef.current(); }, [channelColors.colorOf, channelColors.labelOf]); // role colour / setting / theme change
 
   // Click a channel scope to toggle its mute (solo with modifier): the cell
   // under the pointer, laid out like the drawing (scopeCells).

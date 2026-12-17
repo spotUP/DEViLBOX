@@ -6,9 +6,9 @@ import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
 import { effectiveChannelColor, fitColorToTheme } from '@stores/instrumentCategoryColors';
 
 export interface ChannelColorLookup {
-  /** effectiveChannelColor for (channel index, its own colour): pattern header and grid tint. */
+  /** effectiveChannelColor for (channel index, its own colour): pattern header, grid tint and channel scope trace. */
   colorOf: (idx: number, own?: string | null) => string | undefined;
-  /** The same colour for scopes and VU meters; undefined while Settings > Channel Colors on Scopes, Meters and Labels is off. */
+  /** The same colour for VU meters and labels; undefined while Settings > Channel Colors on Meters and Labels is off. */
   accentOf: (idx: number, own?: string | null) => string | undefined;
   /** accentOf fitted to the theme, for label text that must read on light and dark themes. */
   labelOf: (idx: number, own?: string | null) => string | undefined;

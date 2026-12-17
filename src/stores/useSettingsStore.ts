@@ -66,7 +66,7 @@ interface SettingsStore {
   instrumentColors: boolean; // Pattern notes, instrument digits and list numbers take the instrument's colour
   instrumentColorMode: InstrumentColorMode; // Settings > Color By: category, or a PT2.3FC palette by instrument number
   channelRoleColors: boolean; // Channels without their own colour take their role's colour (bass, drums, ...)
-  channelColorAccents: boolean; // Scopes, VU meters and channel labels draw in the channel colour; off = theme colours
+  channelColorAccents: boolean; // VU meters and channel labels draw in the channel colour; off = theme colours
   patternEdgeFade: boolean; // Fade the pattern grid's top and bottom rows into the background (barrel effect)
   patternEdgeFadeAmount: number; // 0..1: fullness of the barrel curve (how far the edge shade reaches into the middle rows)
   vjPatternOverlay: boolean; // Show pattern data overlay on VJ view
@@ -224,7 +224,7 @@ export const useSettingsStore = create<SettingsStore>()(
       instrumentColors: false, // Opt-in (Settings > Instrument Colors)
       instrumentColorMode: 'category',
       channelRoleColors: false, // Opt-in (Settings > Channel Role Colors)
-      channelColorAccents: false, // Opt-in (Settings > Channel Colors on Scopes, Meters and Labels)
+      channelColorAccents: false, // Opt-in (Settings > Channel Colors on Meters and Labels)
       patternEdgeFade: false, // Opt-in (Settings > Fade Pattern Edges)
       patternEdgeFadeAmount: 0.58,
       vjPatternOverlay: true, // Default: on — pattern data visible in VJ view
