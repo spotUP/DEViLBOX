@@ -1,0 +1,9 @@
+Mutable Instruments Plaits, Copyright Emilie Gillet, MIT License (upstream/LICENSE, stmlib/LICENSE).
+
+github.com/pichenettes/eurorack f4cfa7697095a28d292bff758beb51deb49b5a86 (Plaits 1.2, 24 engines)
+github.com/pichenettes/stmlib  d18def816c51d1da0c108236928b2bbd25c17481 (the eurorack submodule pin)
+
+plaits/dsp/**, plaits/resources.{cc,h}, plaits/user_data.h: copied unmodified.
+stmlib/stmlib.h, stmlib/dsp/**, stmlib/utils/**, stmlib/LICENSE: copied unmodified (stmlib/dsp/*.py dropped).
+Built with -DTEST: user_data.h then returns no flash user data, so every engine plays its factory data
+(the six-op FM engines play the built-in DX7 banks in resources.cc).
