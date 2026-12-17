@@ -1,0 +1,181 @@
+/**
+ * vibeCore.js - one instance of a VIBE SDK firmware (SDK 31, host protocol 7), as plain JavaScript so the same code
+ * runs in the AudioWorklet (VibeHost.worklet.js), the firmware build's smoke test (tools/vibe-build-firmwares.ts) and
+ * the unit test. ABI: vibe-wasm/sdk/sdk/src/vibe_sdk.c (VIBE_EXPORT lines). The firmware exports its own shared memory.
+ * Store: ops 0-5 (read, write, size, delete, list, read at) on an in-memory file map the instrument saves; the media,
+ * scale and key ops (6-18) answer -1, the reply of an older host.
+ */
+
+export const VIBE_EV = {
+  PAD: 1, KEY: 2, BUTTON: 3, ENCODER: 4, MIDI: 5, PEDAL: 6, CLOCK: 7, TRANSPORT: 8, NOTE: 9, PARAM: 10,
+  TOUCH: 16, FADER: 17, SAVE: 18,
+};
+export const VIBE_SCREEN_W = 480;
+export const VIBE_SCREEN_H = 320;
+export const VIBE_MAX_BLOCK = 256;
+export const VIBE_BUTTON_COUNT = 25;
+export const VIBE_ENCODER_COUNT = 7;
+export const VIBE_PAD_COUNT = 16;
+export const VIBE_KEY_COUNT = 25;
+/** the rate every firmware runs at here; the core resamples to the context rate (plan section 7: 44.1 kHz) */
+export const VIBE_RATE = 48000;
+
+const utf8 = new TextDecoder();
+
+export class VibeCore {
+  /**
+   * @param {WebAssembly.Module | BufferSource} wasm
+   * @param {{ files?: Map<string, Uint8Array>, log?: (s: string) => void, outRate?: number }} [opts]
+   */
+  static async create(wasm, opts = {}) {
+    const core = new VibeCore(opts);
+    const imports = { env: {
+      vibe_host_log: (p, n) => core.log(core.str(p, n)),
+      vibe_host_request: () => {},
+      vibe_host_store: (op, np, nl, dp, len) => core.store(op, np, nl, dp, len),
+    } };
+    const inst = wasm instanceof WebAssembly.Module
+      ? await WebAssembly.instantiate(wasm, imports)
+      : (await WebAssembly.instantiate(wasm, imports)).instance;
+    core.x = inst.exports;
+    core.x.vibe_wasm_init(VIBE_RATE);
+    core.ioPtr = core.x.vibe_wasm_io();
+    return core;
+  }
+
+  constructor({ files, log, outRate } = {}) {
+    /** @type {Map<string, Uint8Array>} */
+    this.files = files ?? new Map();
+    this.log = log ?? (() => {});
+    this.outRate = outRate ?? VIBE_RATE;
+    // resampler: firmware frames waiting to be read, and the read position between frame `pos` and `pos + 1`
+    this.bufL = new Float32Array(VIBE_MAX_BLOCK + 2);
+    this.bufR = new Float32Array(VIBE_MAX_BLOCK + 2);
+    this.have = 0;
+    this.pos = 0;
+  }
+
+  get u8() { return new Uint8Array(this.x.memory.buffer); }
+  get dv() { return new DataView(this.x.memory.buffer); }
+  /** a copy first: TextDecoder refuses a view on a SharedArrayBuffer */
+  str(p, n) { return p ? utf8.decode(this.u8.slice(p, p + n)) : ''; }
+  cstr(p) { if (!p) return ''; const m = this.u8; let e = p; while (m[e]) e++; return utf8.decode(m.slice(p, e)); }
+
+  store(op, np, nl, dp, len) {
+    const name = this.str(np, nl), f = this.files.get(name), m = this.u8;
+    switch (op) {
+      case 0: { if (!f) return -1; const n = Math.min(len, f.length); m.set(f.subarray(0, n), dp); return n; }
+      case 1: this.files.set(name, m.slice(dp, dp + len)); return 0;
+      case 2: return f ? f.length : -1;
+      case 3: return this.files.delete(name) ? 0 : -1;
+      case 4: {
+        let n = 0; const out = [];
+        for (const k of [...this.files.keys()].sort()) { const b = new TextEncoder().encode(k + '\n'); if (n + b.length > len) break; out.push(b); n += b.length; }
+        let at = dp; for (const b of out) { m.set(b, at); at += b.length; }
+        return n;
+      }
+      case 5: {
+        if (!f) return -1;
+        const off = this.dv.getUint32(dp, true), n = Math.max(0, Math.min(len, f.length - off));
+        if (n) m.set(f.subarray(off, off + n), dp);
+        return n;
+      }
+      default: return -1;
+    }
+  }
+
+  event(type, id, down, value = 0, midi = 0) { this.x.vibe_wasm_event(type, id, down ? 1 : 0, value, midi); }
+  /** a MIDI message of up to three bytes */
+  midi(b0, b1 = 0, b2 = 0) { this.event(VIBE_EV.MIDI, 0, 1, 0, (b0 & 255) | (b1 & 255) << 8 | (b2 & 255) << 16); }
+  noteOn(note, velocity) { this.midi(0x90, note, Math.max(1, Math.min(127, Math.round(velocity)))); }
+  noteOff(note) { this.midi(0x80, note, 0); }
+  allNotesOff() { this.midi(0xB0, 123, 0); }
+  /** before the instrument is saved: the firmware writes its state into the store */
+  save() { this.event(VIBE_EV.SAVE, 0, 1); return this.files; }
+
+  /** one firmware block of `frames` (<= 256) into bufL/bufR from index `at` */
+  pull(at, frames) {
+    this.x.vibe_wasm_audio(frames, 0);
+    const io = new Float32Array(this.x.memory.buffer, this.ioPtr, VIBE_MAX_BLOCK * 4);
+    this.bufL.set(io.subarray(VIBE_MAX_BLOCK, VIBE_MAX_BLOCK + frames), at);
+    this.bufR.set(io.subarray(VIBE_MAX_BLOCK * 2, VIBE_MAX_BLOCK * 2 + frames), at);
+  }
+
+  /** `n` output frames at outRate into outL / outR (linear interpolation when outRate is not 48 kHz) */
+  render(outL, outR, n) {
+    if (this.outRate === VIBE_RATE) {
+      for (let done = 0; done < n;) {
+        const f = Math.min(VIBE_MAX_BLOCK, n - done);
+        this.pull(0, f);
+        outL.set(this.bufL.subarray(0, f), done); outR.set(this.bufR.subarray(0, f), done);
+        done += f;
+      }
+      return;
+    }
+    const step = VIBE_RATE / this.outRate;
+    for (let i = 0; i < n; i++) {
+      while (this.pos + 1 >= this.have) {
+        // keep the last frame, pull a fresh block behind it
+        const keep = this.have > 0 ? 1 : 0;
+        if (keep) { this.bufL[0] = this.bufL[this.have - 1]; this.bufR[0] = this.bufR[this.have - 1]; this.pos -= this.have - 1; }
+        this.pull(keep, 128);
+        this.have = keep + 128;
+      }
+      const k = Math.floor(this.pos), t = this.pos - k;
+      outL[i] = this.bufL[k] + (this.bufL[k + 1] - this.bufL[k]) * t;
+      outR[i] = this.bufR[k] + (this.bufR[k + 1] - this.bufR[k]) * t;
+      this.pos += step;
+    }
+  }
+
+  paramCount() { return this.x.vibe_wasm_param_count(); }
+  /** the firmware's parameter list: vibe_param in vibe.h, 32 bytes on wasm32 */
+  params() {
+    const out = [];
+    for (let i = 0; i < this.paramCount(); i++) {
+      const p = this.x.vibe_wasm_param_info(i), dv = this.dv;
+      const steps = dv.getInt32(p + 24, true), cp = dv.getUint32(p + 28, true);
+      const choices = [];
+      if (cp && steps > 0) for (let c = 0; c < steps; c++) { const s = dv.getUint32(cp + c * 4, true); if (!s) break; choices.push(this.cstr(s)); }
+      const g = this.x.vibe_wasm_param_group ? this.x.vibe_wasm_param_group(i) : 0;
+      out.push({
+        index: i, id: this.cstr(dv.getUint32(p, true)), name: this.cstr(dv.getUint32(p + 4, true)),
+        min: dv.getFloat32(p + 8, true), max: dv.getFloat32(p + 12, true), def: dv.getFloat32(p + 16, true),
+        unit: this.cstr(dv.getUint32(p + 20, true)), steps, choices, group: g ? this.cstr(g) : '',
+      });
+    }
+    return out;
+  }
+  paramValue(i) { return this.x.vibe_wasm_param_value(i); }
+  paramSet(i, v) { this.x.vibe_wasm_param_set(i, v); }
+  /** [index, value] of every parameter the firmware changed since the last call */
+  changed() {
+    const out = [], n = this.paramCount();
+    for (let w = 0; w * 32 < n; w++) {
+      let bits = this.x.vibe_wasm_param_changed(w) >>> 0;
+      while (bits) { const b = 31 - Math.clz32(bits); bits &= ~(1 << b); const i = w * 32 + b; if (i < n) out.push([i, this.paramValue(i)]); }
+    }
+    return out;
+  }
+
+  /** the screen as RGB565, a copy */
+  screen() { const p = this.x.vibe_wasm_draw(); return new Uint16Array(this.x.memory.buffer.slice(p, p + VIBE_SCREEN_W * VIBE_SCREEN_H * 2)); }
+  /** pad, button and ring lights (struct leds in vibe_sdk.c) */
+  leds() {
+    const p = this.x.vibe_wasm_leds(), b = this.x.memory.buffer;
+    const pb = VIBE_PAD_COUNT, bb = VIBE_BUTTON_COUNT, eb = VIBE_ENCODER_COUNT;
+    let o = p;
+    const take = (Ctor, n) => { const a = new Ctor(b.slice(o, o + n * 4)); o += n * 4; return a; };
+    return {
+      padRgb: take(Uint32Array, pb), padLevel: take(Float32Array, pb), buttonRgb: take(Uint32Array, bb),
+      buttonLevel: take(Float32Array, bb), ring: take(Float32Array, eb), ringBipolar: take(Float32Array, eb),
+    };
+  }
+  /** the button labels the firmware prints, 8 characters each */
+  labels() {
+    const p = this.x.vibe_wasm_labels(), out = [];
+    const m = this.u8.slice(p, p + VIBE_BUTTON_COUNT * 8);
+    for (let i = 0; i < VIBE_BUTTON_COUNT; i++) { const s = m.subarray(i * 8, i * 8 + 8), z = s.indexOf(0); out.push(utf8.decode(z < 0 ? s : s.subarray(0, z))); }
+    return out;
+  }
+}

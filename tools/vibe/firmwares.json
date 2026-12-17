@@ -1,0 +1,16 @@
+{
+  "sdk": { "repo": "https://github.com/Vibe-FM-SDK/vibe-fm-sdk", "commit": "bf4b58f8d85a8ead9baae9d456412a438deaa630", "licence": "Apache-2.0" },
+  "firmwares": [
+    {
+      "id": "obervave",
+      "name": "OberVave 3",
+      "author": "zvenson",
+      "licence": "GPL-3.0",
+      "repo": "https://github.com/Vibe-FM-SDK/vibe-fm-sdk",
+      "commit": "bf4b58f8d85a8ead9baae9d456412a438deaa630",
+      "srcDir": "firmwares/obervave-src",
+      "upstream": "https://github.com/zvenson/obervave/tree/f90e541a7748b0922be3ff7a2c43deafe7660dbf",
+      "note": "zvenson/obervave@f90e541a77 holds the FM-1 hardware firmware and its web sim, not the VIBE wasm ABI; the VIBE-native OberVave 3 source (same author, GPL-3.0) ships in the SDK repo under firmwares/obervave-src."
+    }
+  ]
+}

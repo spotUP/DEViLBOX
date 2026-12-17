@@ -1,0 +1,6 @@
+OberVave 3 by zvenson, licence GPL-3.0.
+Built from https://github.com/Vibe-FM-SDK/vibe-fm-sdk/tree/bf4b58f8d85a8ead9baae9d456412a438deaa630/firmwares/obervave-src
+Upstream project: https://github.com/zvenson/obervave/tree/f90e541a7748b0922be3ff7a2c43deafe7660dbf
+zvenson/obervave@f90e541a77 holds the FM-1 hardware firmware and its web sim, not the VIBE wasm ABI; the VIBE-native OberVave 3 source (same author, GPL-3.0) ships in the SDK repo under firmwares/obervave-src.
+Linked with the VIBE FM SDK (Apache-2.0, vibe-wasm/sdk: sdk/src/vibe_sdk.c, sdk/src/vibe_font.c; fonts SIL OFL 1.1).
+Build: tools/vibe-build-firmwares.ts, toolchain vibe-wasm/TOOLCHAIN.md. The full licence text is in LICENSE next to this file.

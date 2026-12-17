@@ -1,0 +1,12 @@
+{
+  "name": "OBERVAVE",
+  "version": "3.2",
+  "author": "zvenson",
+  "description": "4 tracks · analog poly · arp · sequencer · mixer with drive and master – native VIBE firmware",
+  "license": "GPL-3.0",
+  "order": 0,
+  "id": "obervave",
+  "commit": "bf4b58f8d85a8ead9baae9d456412a438deaa630",
+  "repo": "https://github.com/Vibe-FM-SDK/vibe-fm-sdk",
+  "srcDir": "firmwares/obervave-src"
+}

@@ -1,0 +1,4 @@
+repo https://github.com/Vibe-FM-SDK/vibe-fm-sdk
+commit bf4b58f8d85a8ead9baae9d456412a438deaa630
+copied sdk/ (include, src, LICENSE, NOTICE, LICENSE-FONTS), tools/build.sh, tools/vibe-check.mjs, tools/media-host.mjs, LICENSE, NOTICE
+nothing copied from emulator/ (all rights reserved)
