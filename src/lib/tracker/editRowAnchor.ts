@@ -44,6 +44,15 @@ export function editBarRow(playRow: number, smoothOffset: number, rowH: number):
 }
 
 /**
+ * `editBarRow` for a column that plays its own fractional row `chPlayRow` (TFMX) in a view on
+ * `playRow`: the column slides by its own fraction, so its bar row is rounded from that fraction,
+ * not from the view's. `barRow` (the view's) for a column with no row of its own (< 0).
+ */
+export function columnBarRow(playRow: number, chPlayRow: number, barRow: number): number {
+  return chPlayRow >= 0 ? editBarRow(playRow, chPlayRow - Math.floor(chPlayRow), 1) : barRow;
+}
+
+/**
  * The edit bar in CSS px of the grid element, as the renderer draws it. The
  * renderer lays the grid out in logical px (every length divided by `scale`)
  * and draws it `scale` times larger, so the bar's screen edges are the logical

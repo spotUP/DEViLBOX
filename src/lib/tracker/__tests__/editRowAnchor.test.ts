@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { barDwell, editBarRow, editRowTop, editRowWindow, noteGlow } from '../editRowAnchor';
+import { barDwell, columnBarRow, editBarRow, editRowTop, editRowWindow, noteGlow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -67,5 +67,28 @@ describe('note glow trail', () => {
     expect(barDwell(0, true)).toBe(0.5);
     expect(barDwell(0.5, true)).toBe(0); // editBarRow rounds 0.5 up: bar row just changed
     expect(barDwell(0.75, true)).toBe(0.25);
+  });
+});
+
+describe('highlighted row of a column with its own play row (TFMX, smooth scrolling)', () => {
+  // TrackerGLRenderer: slot i of the column shows cell i + floor(chRow) - playRow at
+  // barTop + (i - playRow - frac(chRow)) * rowH. Offset of the highlighted cell from the bar, in rows:
+  const offBar = (barSlot: number, playRow: number, chRow: number) => barSlot - playRow - (chRow - Math.floor(chRow));
+
+  it('does not jump between two positions while the shared row and the column run at different phases', () => {
+    let worstShared = 0;
+    let worstOwn = 0;
+    for (let t = 0; t < 8; t += 1 / 64) {
+      const shared = 16 + t;         // the furthest column: the view scrolls by its fraction
+      const chRow = 3.4 + t * 0.7;   // another track, slower rows
+      const playRow = Math.floor(shared);
+      const viewBar = editBarRow(playRow, (shared - playRow) * ROW_H, ROW_H);
+      worstShared = Math.max(worstShared, Math.abs(offBar(viewBar, playRow, chRow)));
+      worstOwn = Math.max(worstOwn, Math.abs(offBar(columnBarRow(playRow, chRow, viewBar), playRow, chRow)));
+    }
+    expect(worstShared).toBeGreaterThan(0.9); // the bug: bar row from the shared fraction, almost a full row off the bar
+    expect(worstOwn).toBeLessThanOrEqual(0.5);
+    expect(columnBarRow(16, -1, 17)).toBe(17); // no row of its own: the view's bar row
+    expect(columnBarRow(16, 5, 16)).toBe(16);  // stepped scrolling: whole rows, the play row
   });
 });

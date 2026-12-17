@@ -11,7 +11,7 @@
  */
 
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { noteGlow } from '@/lib/tracker/editRowAnchor';
+import { barDwell, noteGlow } from '@/lib/tracker/editRowAnchor';
 import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
@@ -35,7 +35,7 @@ import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
-import { editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { columnBarRow, editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
   PatternSnapshot,
@@ -836,9 +836,9 @@ export class TrackerGLRenderer {
 
       // Line number — use pre-computed hex/dec tables
       // Glow trails behind the playhead: active row = white, rows above fade out
-      const behind = isPlaying && !isGhostRow ? barRow - i : -1;
-      const glow = noteGlow(behind, dwell);
-      const bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
+      let behind = isPlaying && !isGhostRow ? barRow - i : -1;
+      let glow = noteGlow(behind, dwell);
+      let bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
       const grad = this.rowGrad;
       this.rowText = i === barRow && !isGhostRow ? colors.cursorRowText
@@ -874,7 +874,16 @@ export class TrackerGLRenderer {
         const cellRow = chPlayRow >= 0 ? rowIndex + chWhole - playRow : rowIndex;
         const cell = chData.rows[cellRow];
         if (!cell) continue;
-        const chDy = chPlayRow >= 0 ? smoothOffset - (chPlayRow - chWhole) * rowH : 0;
+        const chFrac = chPlayRow - chWhole;
+        const chDy = chPlayRow >= 0 ? smoothOffset - chFrac * rowH : 0;
+        // The column slides by its own fraction, so its bar row comes from that fraction too: on the
+        // shared one the highlight hopped between the row in the bar and its neighbour.
+        const chBar = columnBarRow(playRow, chPlayRow, barRow);
+        behind = isPlaying && !isGhostRow ? chBar - i : -1;
+        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? barDwell(chFrac, true) : dwell);
+        bold = behind === 0 && !theme.font;
+        this.rowText = i === chBar && !isGhostRow ? colors.cursorRowText
+          : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - chBar + (grad.length >> 1)))] : null;
         // PT2.3 FC rule: note, instrument digits and empty dashes take the colour of the instrument sounding on the row.
         const instPair = this.instColors?.get(cell.instrument || carriedInstrument(chData.rows, cellRow)) ?? null;
 
