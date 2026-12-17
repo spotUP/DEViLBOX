@@ -208,7 +208,7 @@ import { CZ101PatchBrowser } from '../controls/CZ101PatchBrowser';
 import { FurnaceLoadInstrumentButton } from '../controls/FurnaceLoadInstrumentButton';
 import { FurnaceSaveInstrumentButtons } from '../controls/FurnaceSaveInstrumentButtons';
 import { Button } from '../../ui/Button';
-import { VibeViewSelect, useVibeView } from '../hardware/vibeView';
+import { VibeViewSelect, useVibeView, useVibePanelShown } from '../hardware/vibeView';
 import { OpenFirmwareView } from '../hardware/OpenFirmwareView';
 const KlysControls = lazy(() => import('../controls/KlysControls').then(m => ({ default: m.KlysControls })));
 const SonixControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixControls })));
@@ -302,6 +302,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 }) => {
   const [sidViewMode, setSidViewMode] = useState<'original' | 'unified'>('original');
   const vibeView = useVibeView();
+  const vibePanelShown = useVibePanelShown(instrument.synthType);
 
   // Shared header props for branded header components
   const headerProps: SynthHeaderProps = {
@@ -3109,6 +3110,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3140,6 +3142,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
@@ -3171,6 +3174,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3258,6 +3262,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
@@ -3292,6 +3297,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3322,6 +3328,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3355,6 +3362,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3388,6 +3396,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3421,6 +3430,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3454,6 +3464,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3487,6 +3498,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3520,6 +3532,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3553,6 +3566,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3582,6 +3596,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3612,6 +3627,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3642,6 +3658,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          hideVisualization={vibePanelShown}
           customHeaderControls={hardwareToggle}
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>

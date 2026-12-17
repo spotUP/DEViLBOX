@@ -23,6 +23,7 @@ const TrackerView = lazy(() =>
 const UnifiedInstrumentEditor = lazy(() =>
   import('../instruments/editors/UnifiedInstrumentEditor').then(m => ({ default: m.UnifiedInstrumentEditor }))
 );
+import { useVibePanelShown } from '../instruments/hardware/vibeView';
 const TestKeyboard = lazy(() =>
   import('../instruments/shared/TestKeyboard').then(m => ({ default: m.TestKeyboard }))
 );
@@ -161,6 +162,7 @@ const InstrumentPanelContent: React.FC = () => {
   const setCurrentInstrument = useInstrumentStore(s => s.setCurrentInstrument);
 
   const current = instruments.find(i => i.id === currentId) ?? instruments[0];
+  const vibePanelShown = useVibePanelShown(current?.synthType);
   const sorted = [...instruments].sort((a, b) => a.id - b.id);
   const idx = sorted.findIndex(i => i.id === currentId);
 
@@ -202,11 +204,11 @@ const InstrumentPanelContent: React.FC = () => {
         </Suspense>
       </div>
       {/* Test keyboard — on-screen piano for auditioning sounds */}
-      <div className="shrink-0 border-t border-dark-border">
+      {!vibePanelShown && <div className="shrink-0 border-t border-dark-border">
         <Suspense fallback={null}>
           <TestKeyboard instrument={current} />
         </Suspense>
-      </div>
+      </div>}
     </div>
   );
 };

@@ -17,6 +17,7 @@ import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, getInstrumentSynthInfo } fro
 import { UnifiedInstrumentEditor } from './editors';
 import { TestKeyboard, CategorizedSynthSelector } from './shared';
 import { hasBuiltInInput, hardwareUIIsDefault } from './hardware/HardwareUIWrapper';
+import { useVibePanelShown } from './hardware/vibeView';
 import { SavePresetDialog } from './presets';
 import { InstrumentList } from './InstrumentList';
 import * as LucideIcons from 'lucide-react';
@@ -81,6 +82,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   const [synthSearch, setSynthSearch] = useState('');
   const [instrumentName, setInstrumentName] = useState('Sampler');
   const [tempInstrument, setTempInstrument] = useState<InstrumentConfig | null>(null);
+  const vibePanelShown = useVibePanelShown((isCreating ? tempInstrument : currentInstrument)?.synthType);
 
   // Edit mode state
   const [activeTab, setActiveTab] = useState<EditorTab>('sound');
@@ -399,7 +401,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
               </div>
 
               {/* Test Keyboard — hidden when hardware UI has its own step sequencer/keyboard */}
-              {tempInstrument && !hasBuiltInInput(tempInstrument.synthType as SynthType) && (
+              {tempInstrument && !hasBuiltInInput(tempInstrument.synthType as SynthType) && !vibePanelShown && (
                 <div className="p-2 border-t border-dark-border bg-dark-bgSecondary shrink-0">
                   <TestKeyboard instrument={tempInstrument} />
                 </div>
@@ -650,7 +652,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
             )}
 
             {/* Test Keyboard (Collapsible) — hidden when hardware UI has its own input */}
-            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && (
+            {currentInstrument && !hasBuiltInInput(currentInstrument.synthType as SynthType) && !vibePanelShown && (
               <div className="border-t border-dark-border">
                 <Button variant="default" size="sm"
                   onClick={() => setShowKeyboard(!showKeyboard)}

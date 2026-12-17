@@ -29,14 +29,15 @@ export const VIBE_VIEWS: Array<{ value: VibeView; label: string }> = [
   { value: 'rack', label: 'Rack' }, { value: 'display', label: 'Display' },
 ];
 
-const KEY = 'devilbox.vibe.view';
+// v2: the default changed to Full (owner 2026-12-17), so old stored 'editor' picks do not keep the knob panel first
+const KEY = 'devilbox.vibe.view.v2';
 type Base = Exclude<VibeView, 'display'>;
 const readBase = (): Base => {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === 'full' || v === 'rack') return v;
+    if (v === 'editor' || v === 'full' || v === 'rack') return v;
   } catch { /* storage off */ }
-  return 'editor';   // the synths open on their knob panel
+  return 'full';   // the synths open on their full VIBE FM panel
 };
 let base: Base = readBase();
 let big = false;
@@ -61,17 +62,23 @@ export const setVibeView = (v: VibeView): void => {
 // eslint-disable-next-line react-refresh/only-export-components
 export const useVibeView = (): VibeView => useSyncExternalStore(subscribe, current, current);
 
+/** True while the VIBE FM device panel is on screen: it draws its own scope and keyboard, so the editor's are hidden */
+// eslint-disable-next-line react-refresh/only-export-components
+export const useVibePanelShown = (synthType: SynthType | undefined): boolean => {
+  const view = useVibeView();
+  return synthType !== undefined && hasVibeView(synthType) && !MODULE_VIEW_SYNTHS.has(synthType) && view !== 'editor';
+};
+
 /** the editor header's view select: the one place the view is chosen */
 export const VibeViewSelect: React.FC<{ synthType?: SynthType }> = ({ synthType }) => {
   const viewNow = useVibeView();
   const isModule = synthType !== undefined && MODULE_VIEW_SYNTHS.has(synthType);
   const view = isModule && viewNow !== 'editor' ? 'full' : viewNow;
   return (
-    <label className="flex items-center gap-1 text-[10px] font-mono text-text-muted">
+    <label className="flex items-center gap-1 text-[10px] text-text-muted">
       View
       <CustomSelect
         value={view} onChange={v => setVibeView(v as VibeView)} options={isModule ? MODULE_VIEWS : VIBE_VIEWS} title="Panel view"
-        className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs"
       />
     </label>
   );

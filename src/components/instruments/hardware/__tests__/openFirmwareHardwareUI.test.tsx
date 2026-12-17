@@ -257,7 +257,7 @@ describe('open-firmware hardware UIs', () => {
       expect(getVibeView()).toBe(value);
       expect(select().textContent ?? '', value).toContain(VIBE_VIEWS.find(v => v.value === value)!.label);
     }
-    expect(localStorage.getItem('devilbox.vibe.view')).toBe('rack');   // Display lies over the last stored view
+    expect(localStorage.getItem('devilbox.vibe.view.v2')).toBe('rack');   // Display lies over the last stored view
   });
 
   it('Braids: the display shows the model code, the encoder steps the model, every pot and jack writes instrument.braids', () => {

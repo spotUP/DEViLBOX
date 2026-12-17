@@ -11,6 +11,7 @@ import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { UnifiedInstrumentEditor } from './editors';
 import { TestKeyboard } from './shared';
+import { useVibePanelShown } from './hardware/vibeView';
 import { InstrumentEffectsModal } from '@components/effects/InstrumentEffectsModal';
 import { SavePresetDialog } from './presets';
 import * as LucideIcons from 'lucide-react';
@@ -30,6 +31,7 @@ export const InstrumentEditorPopout: React.FC = () => {
   const setCurrentInstrument = useInstrumentStore((state) => state.setCurrentInstrument);
 
   const currentInstrument = instruments.find((inst) => inst.id === currentInstrumentId) || null;
+  const vibePanelShown = useVibePanelShown(currentInstrument?.synthType);
 
   // Debug: verify store is shared (log on mount)
   useEffect(() => {
@@ -186,8 +188,8 @@ export const InstrumentEditorPopout: React.FC = () => {
       </div>
       <InstrumentEffectsModal isOpen={showFx} onClose={() => setShowFx(false)} />
 
-      {/* Test Keyboard (Collapsible) */}
-      <div className="border-t border-dark-border shrink-0">
+      {/* Test Keyboard (Collapsible) — the VIBE FM panel draws its own */}
+      {!vibePanelShown && <div className="border-t border-dark-border shrink-0">
         <Button variant="default" size="sm"
           onClick={() => setShowKeyboard(!showKeyboard)}
           className="w-full px-4 py-2 flex items-center justify-between text-sm text-text-muted hover:text-text-primary hover:bg-dark-bgHover transition-colors"
@@ -204,7 +206,7 @@ export const InstrumentEditorPopout: React.FC = () => {
             <TestKeyboard instrument={currentInstrument} />
           </div>
         )}
-      </div>
+      </div>}
 
       {/* Save Preset Dialog */}
       {showSaveDialog && (
