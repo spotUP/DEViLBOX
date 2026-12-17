@@ -16,6 +16,7 @@ import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { notify } from '@stores/useNotificationStore';
 import { FM1DUB_HELP } from './fm1dubHelp';
+import { useFirmwareScreen } from './useFirmwareScreen';
 import { VibePanel, VIBE_BUTTON_NAME, VIBE_K_ROW, VIBE_KNOB, VIBE_REC_LED, type VibeButton } from './VibePanel';
 
 // MASTER is not wired: the sound is the fm1dub engine's, its level the instrument's volume.
@@ -29,23 +30,14 @@ const KNOBS = [
 const bit = (b: Fm1DubButton) => 1 << FM1DUB_BUTTONS.indexOf(b);
 
 export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const uiRef = useRef<Fm1DubUi | null>(null);
-  const heldRef = useRef(0);
-  const latchedRef = useRef(0);
-  const [shift, setShift] = useState(false);   // SHIFT armed: the next button press latches
-  const keysRef = useRef(0);
-  const [lit, setLit] = useState({ buttons: 0, keys: 0 });
-  const [held, setHeld] = useState({ buttons: 0, latched: 0 });
   const [cpu, setCpu] = useState(0);
-  const [error, setError] = useState<string | null>(null);
   const [sets, setSets] = useState<Fm1DubReadySet[]>([]);
   const [chosen, setChosen] = useState<{ name: string; bytes: Uint8Array } | null>(null);
   const [resetArmed, setResetArmed] = useState(false);
   const config = useInstrumentStore(s => s.instruments.find(i => i.id === instrumentId)?.fm1dub);
   const updateInstrument = useInstrumentStore(s => s.updateInstrument);
   const configRef = useRef(config);
-  configRef.current = config;
+  useEffect(() => { configRef.current = config; }, [config]);
 
   const writeStore = useCallback((changes: Array<[number, number]>) => {
     if (instrumentId === undefined || !changes.length) return;
@@ -54,57 +46,19 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     updateInstrument(instrumentId, { fm1dub: { ...DEFAULT_FM1DUB, ...configRef.current, params } });
   }, [instrumentId, updateInstrument]);
 
-  // store -> firmware: any value the firmware does not hold yet (knob panel, MIDI, undo)
-  const pushStore = useCallback((params: ReadonlyArray<number | undefined> | undefined) => {
-    const ui = uiRef.current;
-    if (!ui || !params) return;
-    params.forEach((v, k) => { if (v !== undefined && k < ui.numParams && ui.parGet(k) !== Math.round(v)) ui.parSet(k, v); });
-  }, []);
-
-  useEffect(() => { pushStore(config?.params); }, [config?.params, pushStore]);
+  const { canvasRef, uiRef, lit, held, shift, setShift, buttonDown: down, buttonUp: up, onKey, error } = useFirmwareScreen<Fm1DubUi>({
+    start: () => loadFm1DubUi().then(ui => { ui.boot(); return ui; }),
+    size: FM1DUB_SCREEN, params: config?.params, writeParams: writeStore,
+    onFrame: ui => setCpu(ui.cpu()),
+  });
+  const buttonDown = (b: Fm1DubButton, latch: boolean) => down(bit(b), latch);
+  const buttonUp = (b: Fm1DubButton) => up(bit(b));
 
   useEffect(() => {
-    let raf = 0, alive = true, lastT = performance.now(), lastBlits = -1;
-    let img: ImageData | null = null;   // made from the context: jsdom has no ImageData
-    loadFm1DubUi().then(ui => {
-      if (!alive) return;
-      ui.boot();
-      uiRef.current = ui;
-      pushStore(configRef.current?.params);
-      ui.changed();
-      const frame = (t: number) => {
-        if (!alive) return;
-        ui.tick(Math.min(50, Math.max(1, Math.round(t - lastT))));
-        lastT = t;
-        writeStore(ui.changed());
-        const b = ui.blits();
-        const ctx = canvasRef.current?.getContext('2d');
-        if (b !== lastBlits && ctx) { lastBlits = b; img ??= ctx.createImageData(FM1DUB_SCREEN, FM1DUB_SCREEN); ui.screenRGBA(img.data); ctx.putImageData(img, 0, 0); }
-        const buttons = ui.litButtons(), keys = ui.litKeys();
-        setLit(l => (l.buttons === buttons && l.keys === keys ? l : { buttons, keys }));
-        setCpu(ui.cpu());
-        raf = requestAnimationFrame(frame);
-      };
-      raf = requestAnimationFrame(frame);
-    }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    let alive = true;
     loadFm1DubReadySets().then(s => { if (alive) setSets(s); }).catch(() => { /* ready-made sets are optional */ });
-    return () => { alive = false; cancelAnimationFrame(raf); uiRef.current = null; };
-  }, [pushStore, writeStore]);
-
-  const sendButtons = () => {
-    uiRef.current?.buttons(heldRef.current | latchedRef.current);
-    setHeld({ buttons: heldRef.current, latched: latchedRef.current });
-  };
-  const buttonDown = (b: Fm1DubButton, latch: boolean) => {
-    if (shift || latch) { latchedRef.current ^= bit(b); setShift(false); }   // SHIFT, shift- or right-click latches
-    else heldRef.current |= bit(b);
-    sendButtons();
-  };
-  const buttonUp = (b: Fm1DubButton) => { if (heldRef.current & bit(b)) { heldRef.current &= ~bit(b); sendButtons(); } };
-  const onKey = (k: number, on: boolean) => {
-    keysRef.current = on ? keysRef.current | (1 << k) : keysRef.current & ~(1 << k);
-    uiRef.current?.keys(keysRef.current);
-  };
+    return () => { alive = false; };
+  }, []);
 
   const loadSet = () => {
     const ui = uiRef.current;

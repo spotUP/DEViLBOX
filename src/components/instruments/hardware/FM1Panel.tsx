@@ -62,7 +62,8 @@ const KNOB_LABELS = [
 
 /** Same route as the other hardware panels' keyboards: the live synth of this instrument.
  *  `note` is MIDI; the synths' triggerAttack takes a number as Hz (Tone convention), so it goes over as Hz. */
-function playNote(instrumentId: number | undefined, note: number, on: boolean): void {
+// eslint-disable-next-line react-refresh/only-export-components -- one key route for every FM-1 panel (FM1Panel, K-WASUB)
+export function playNote(instrumentId: number | undefined, note: number, on: boolean): void {
   if (instrumentId === undefined) return;
   try {
     const synth = getToneEngine().instruments.get((instrumentId << 16) | 0xFFFF) as unknown as {

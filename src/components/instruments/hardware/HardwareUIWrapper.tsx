@@ -42,6 +42,7 @@ import { ChordismHardwareUI } from './ChordismHardwareUI';
 import { Fm1AmbHardwareUI } from './Fm1AmbHardwareUI';
 import { MonkHardwareUI } from './MonkHardwareUI';
 import { Fm1DubHardwareUI } from './Fm1DubHardwareUI';
+import { KWasubHardwareUI } from './KWasubHardwareUI';
 import { hasVibeView } from './vibeView';
 import { BraidsHardwareUI } from './BraidsHardwareUI';
 import { LaceHardwareUI } from './LaceHardwareUI';
@@ -126,6 +127,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   Atek303: Atek303HardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Chordism: ChordismHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Dub: Fm1DubHardwareUI as unknown as React.ComponentType<HWComponentProps>,
+  KWasub: KWasubHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Amb: Fm1AmbHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Monk: MonkHardwareUI as unknown as React.ComponentType<HWComponentProps>,
 

@@ -10,7 +10,7 @@ import type { SynthType } from '@typedefs/instrument';
 /** the synths with the player's views: Editor is their knob panel, Full / Rack / Display the hardware panel (one list) */
 // eslint-disable-next-line react-refresh/only-export-components
 export const VIBE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>([
-  'Fm1Amb', 'Fm1Dub', 'Chordism', 'Monk', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303',
+  'Fm1Amb', 'Fm1Dub', 'KWasub', 'Chordism', 'Monk', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303',
 ]);
 // eslint-disable-next-line react-refresh/only-export-components
 export const hasVibeView = (synthType: SynthType): boolean => VIBE_VIEW_SYNTHS.has(synthType);

@@ -34,6 +34,27 @@ vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
     loadFm1DubReadySets: async () => JSON.parse(fs.readFileSync(path.join(dir, 'sets/sets.json'), 'utf8')),
   };
 });
+// The K-WASUB engine data (presets) and screen module, from disk the same way.
+vi.mock('@/engine/kwasub/kwasubWasm', async (orig) => {
+  const m = await orig<typeof import('@/engine/kwasub/kwasubWasm')>();
+  const dir = path.resolve(__dirname, '../../../../../public/kwasub');
+  let cached: ReturnType<typeof m.readKWasubWasmData> | null = null;
+  return {
+    ...m,
+    loadKWasubWasmData: () => (cached ??= m.readKWasubWasmData(
+      fs.readFileSync(path.join(dir, 'KWasub.js'), 'utf8'), fs.readFileSync(path.join(dir, 'KWasub.wasm')))),
+  };
+});
+const kwBox: { ui: import('@/engine/kwasub/kwasubUiWasm').KWasubUi | null } = { ui: null };
+vi.mock('@/engine/kwasub/kwasubUiWasm', async (orig) => {
+  const m = await orig<typeof import('@/engine/kwasub/kwasubUiWasm')>();
+  const dir = path.resolve(__dirname, '../../../../../public/kwasub-ui');
+  return {
+    ...m,
+    loadKWasubUi: async () => (kwBox.ui = await m.createKWasubUi(
+      fs.readFileSync(path.join(dir, 'KWasubUI.js'), 'utf8'), fs.readFileSync(path.join(dir, 'KWasubUI.wasm')))),
+  };
+});
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
 import { vibePanelScale } from '../VibePanel';
@@ -49,12 +70,13 @@ import { LACE_PRESETS } from '@/engine/lace/lacePresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
 import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
+import { DEFAULT_KWASUB } from '@/engine/kwasub/kwasubParams';
 import { DEFAULT_MONK } from '@/engine/monk/monkParams';
 import { getToneEngine } from '@engine/ToneEngine';
 import { noteToMidi } from '@/utils/audio-context';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
-afterEach(() => { cleanup(); setVibeView('editor'); });
+afterEach(() => { cleanup(); setVibeView('editor'); kwBox.ui = null; });
 
 const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
   useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType, ...extra } as InstrumentConfig] });
@@ -63,7 +85,7 @@ const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
 
 describe('open-firmware hardware UIs', () => {
   it('registers the open-firmware synths as hardware UI alternatives, knob panel first', () => {
-    for (const type of ['Chordism', 'Fm1Dub', 'Braids', 'Lace', 'Tulle', 'Bass303', 'Fm1Amb', 'Monk'] as const) {
+    for (const type of ['Chordism', 'Fm1Dub', 'KWasub', 'Braids', 'Lace', 'Tulle', 'Bass303', 'Fm1Amb', 'Monk'] as const) {
       expect(hasHardwareUI(type)).toBe(true);
       expect(hardwareUIIsDefault(type)).toBe(false);
     }
@@ -110,6 +132,45 @@ describe('open-firmware hardware UIs', () => {
     await waitFor(() => expect(ui.parGet(226)).toBe(next[226]));
   });
 
+  it('K-WASUB: the firmware draws its screen, a firmware knob writes the store, and a store change reaches the firmware', async () => {
+    mount('KWasub', { kwasub: DEFAULT_KWASUB });
+    await waitFor(() => expect(kwBox.ui).not.toBeNull());
+    const ui = kwBox.ui!;
+    expect(screen.getByTestId('kwasub-screen')).toBeTruthy();
+    await waitFor(() => expect(ui.blits()).toBeGreaterThan(0));
+    const params = () => useInstrumentStore.getState().instruments[0].kwasub!.params;
+    // the firmware's start screen stays until a touch, and that touch does nothing else (ksub_ui.c ui_input)
+    const knob1 = screen.getByRole('slider', { name: 'Knob 1' });
+    fireEvent.keyDown(knob1, { key: 'ArrowUp' });
+    const shown = ui.blits();
+    await waitFor(() => expect(ui.blits()).toBeGreaterThan(shown));
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(knob1, { key: 'ArrowUp' });
+    await waitFor(() => expect(params().some(v => v !== undefined)).toBe(true));
+    const k = params().findIndex(v => v !== undefined);
+    expect(params()[k]).toBe(ui.parGet(k));
+
+    const next = [...params()];
+    const j = (k + 1) % ui.numParams;
+    next[j] = ui.parGet(j) === 0 ? 1 : 0;   // as the knob panel or MIDI would write it
+    useInstrumentStore.getState().updateInstrument(1, { kwasub: { ...DEFAULT_KWASUB, params: next } });
+    await waitFor(() => expect(ui.parGet(j)).toBe(next[j]));
+  });
+
+  it('K-WASUB: a panel key plays the engine at the firmware octave (every session starts at -1: F2)', async () => {
+    const got: Array<{ on: boolean; f: number | string }> = [];
+    const synth = { triggerAttack: (f: number | string) => got.push({ on: true, f }), triggerRelease: (f: number | string) => got.push({ on: false, f }) };
+    (getToneEngine().instruments as Map<number, unknown>).set((1 << 16) | 0xFFFF, synth);
+    mount('KWasub', { kwasub: DEFAULT_KWASUB });
+    await waitFor(() => expect(kwBox.ui).not.toBeNull());
+    for (const [k, name] of [[0, 'F2'], [7, 'C3'], [26, 'G4']] as const) {
+      got.length = 0;
+      const key = screen.getByTestId(`vibe-key-${k}`);
+      fireEvent.pointerDown(key); fireEvent.pointerUp(key);
+      expect(got.map(g => [g.on, noteToMidi(g.f)]), `key ${k}`).toEqual([[true, noteToMidi(name)], [false, noteToMidi(name)]]);
+    }
+    (getToneEngine().instruments as Map<number, unknown>).clear();
+  });
+
   it('DUB-1: each key shows the firmware\'s light from the start, before any click', async () => {
     mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
     await waitFor(() => expect(uiBox.ui).not.toBeNull());
@@ -131,6 +192,7 @@ describe('open-firmware hardware UIs', () => {
   it('every open-firmware synth draws the shared panel under its own name', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>, string][] = [
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }, 'DUB-1Dub Techno Machine'],
+      ['KWasub', { kwasub: DEFAULT_KWASUB }, 'K-WASUBBass Synthesizer'],
       ['Chordism', { chordism: DEFAULT_CHORDISM }, 'CHORDISMChord Synth'],
       ['Braids', { braids: DEFAULT_BRAIDS }, 'BRAIDSMacro Oscillator'],
       ['Lace', { lace: DEFAULT_LACE }, 'LACEModal Resonator'],
@@ -148,7 +210,7 @@ describe('open-firmware hardware UIs', () => {
 
   it('every open-firmware synth draws the Full, Rack and Display views, and the Editor view leaves the panel as Full', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
-      ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }], ['Chordism', { chordism: DEFAULT_CHORDISM }],
+      ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }], ['KWasub', { kwasub: DEFAULT_KWASUB }], ['Chordism', { chordism: DEFAULT_CHORDISM }],
       ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }], ['Tulle', { tulle: DEFAULT_TULLE }], ['Bass303', { bass303: DEFAULT_BASS303 }],
       ['Monk', { monk: DEFAULT_MONK }],
     ];

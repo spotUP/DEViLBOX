@@ -3110,13 +3110,16 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            <KWasubControls
-              config={{ ...DEFAULT_KWASUB, ...(instrument.kwasub || {}) }}
-              onChange={handleKWasubChange}
-            />
+            <OpenFirmwareView instrument={instrument}>
+              <KWasubControls
+                config={{ ...DEFAULT_KWASUB, ...(instrument.kwasub || {}) }}
+                onChange={handleKWasubChange}
+              />
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
