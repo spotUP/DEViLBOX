@@ -74,4 +74,34 @@ describe('a master FX rebuild never plays the dry passthrough', () => {
     expect(created).toHaveLength(2);
     expect(readyAtSwap).toEqual([true, true]);
   });
+
+  // Page reload (2026-12-17: "loud at song start but only after reload of page"):
+  // the restored chain's first build has no old chain to keep, only the dry link
+  // from engine construction. Play pressed while the effects are still being
+  // created must hear nothing, not the dry song.
+  it('cuts the dry link while the first chain after page load is being built', { timeout: 30_000 }, async () => {
+    const blepInput = {};
+    let dryLinked = true; // engine construction: input -> blepInput
+    const input = {
+      connect: vi.fn((dest: unknown) => { if (dest === blepInput) dryLinked = true; }),
+      disconnect: vi.fn((dest?: unknown) => { if (dest === undefined || dest === blepInput) dryLinked = false; }),
+    };
+    const ctx = {
+      masterEffectsInput: input,
+      blepInput,
+      masterEffectsNodes: [],
+      masterEffectConfigs: new Map(),
+      masterEffectAnalysers: new Map(),
+      masterEffectsRebuildVersion: 0,
+      _isPlaying: false,
+      _notifyNoiseEffectsPlaying: () => {},
+      applyEffectParametersDiff: () => {},
+      updateBpmSyncedEffects: async () => {},
+    } as unknown as MasterEffectsContext;
+
+    const build = rebuildMasterEffects(ctx, [fx('maximizer')]);
+    await new Promise((r) => setTimeout(r, 20)); // effect created, worklet not ready yet
+    expect(dryLinked).toBe(false);
+    await build;
+  });
 });

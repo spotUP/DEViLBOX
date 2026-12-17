@@ -236,12 +236,24 @@ export async function waitForEffectsReady(nodes: readonly unknown[], superseded:
   }
 }
 
+/** Chains (keyed by their input node) that a rebuild has wired at least once. */
+const wiredChains = new WeakSet<Tone.Gain>();
+
 export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
   // Version guard: taken before the first await, so every call - the fast path
   // included - supersedes a rebuild still in flight. Otherwise a fast path
   // compared against the chain that in-flight rebuild was about to replace,
   // and the stale chain landed last (Auto FX toggled quickly, 2026-12-10).
   const myVersion = ++ctx.masterEffectsRebuildVersion;
+  // First build after page load: the only "old chain" to keep live is the dry
+  // link the engine was constructed with, so play pressed before the effects
+  // exist (context resume, first WASM compile) played loud and unprocessed
+  // (MASTER-FX-LEAK-RELOAD). Hold silence instead; every terminal path below
+  // reconnects the input through teardownOldChain.
+  const firstBuild = !wiredChains.has(ctx.masterEffectsInput);
+  if (firstBuild && effects.some((fx) => fx.enabled)) {
+    try { ctx.masterEffectsInput.disconnect(ctx.blepInput); } catch { /* not connected */ }
+  }
   // 8-bit songs get the preset's Amiga curve in front, in the built chain only:
   // the store (and the user's saved chain) never holds it.
   lastEightBit = isEightBitSongLoaded();
@@ -260,7 +272,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // Fast path: if only parameters changed (no add/remove/reorder), just update params.
   // Not when the slots change hands: the global chain can be empty both before
   // and after (an effect only on channels, then No FX), yet the slots must fill or empty.
-  if (aimsChannels === slotsHoldOrAwaitMasterEffects() && canUseParameterUpdatePath(ctx, effects)) {
+  if (!firstBuild && aimsChannels === slotsHoldOrAwaitMasterEffects() && canUseParameterUpdatePath(ctx, effects)) {
     updateEffectParameters(ctx, effects);
     return;
   }
@@ -322,6 +334,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
 
   /** Tear down the old chain that was snapshotted before we started async work. */
   const teardownOldChain = () => {
+    wiredChains.add(ctx.masterEffectsInput); // every caller connects the input right after
     ctx.masterEffectsInput.disconnect();
     oldNodes.forEach((node) => {
       releaseSidechainTap(node);
