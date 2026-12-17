@@ -33,6 +33,8 @@ export interface UADEModule {
   _uade_wasm_cleanup(): void;
   _uade_wasm_set_looping(loop: number): void;
   _uade_wasm_set_one_subsong(on: number): void;
+  /** New UADE state on the same wasm memory (entry.c uade_wasm_full_reset); 0 = ok. The worklet runs it before a reload. */
+  _uade_wasm_full_reset(): number;
   /** Full IPC reset + replay of this subsong (entry.c uade_wasm_set_subsong). */
   _uade_wasm_set_subsong(subsong: number): void;
   _uade_wasm_get_total_frames(): number;

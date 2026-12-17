@@ -1009,6 +1009,9 @@ int uade_wasm_full_reset(void) {
     uade_config_set_option(cfg, UC_FREQUENCY,
         s_sample_rate == 44100 ? "44100" : "48000");
     uade_config_set_option(cfg, UC_PANNING_VALUE, "1.0");
+    /* Same as uade_wasm_init: the new state must also play one tune at a time. Without this every load that runs a
+     * reset (the worklet's short-scan load, any load after a render) let a tune that ends advance to the next subsong. */
+    uade_config_set_option(cfg, UC_ONE_SUBSONG, NULL);
 
     if (guarded_new_state(cfg) != 0) {
         free(cfg);
