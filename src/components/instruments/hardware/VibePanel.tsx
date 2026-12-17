@@ -70,6 +70,10 @@ export interface VibePanelProps {
   pads?: VibeButton[];
   /** a knob pushed (a click with no turn): knob index, pressed */
   onPush?: (knob: number, down: boolean) => void;
+  /** drawn under the DATA knob's print (Full) or above the DATA knob (Rack, no room under it); absent: nothing */
+  underData?: React.ReactNode;
+  /** ENTER, LEFT, MENU, RIGHT (vibe.h 9, 18, 19, 20; the FM-1 art has none): a row in the PLAY field; absent: not drawn */
+  nav?: VibeButton[];
 }
 
 const KNOB_AT: Array<{ x: number; y: number; r: number; jog?: boolean }> = [
@@ -107,6 +111,7 @@ const KEYS: Array<{ k: number; white: boolean; box: React.CSSProperties }> = [
   ...WHITE_K.map((k, i) => ({ k, white: true, box: { left: 498 + i * KEY_PITCH + 1.5, top: 452, width: KEY_PITCH - 3, height: 402 } })),
   ...BLACK_K.map((k, i) => ({ k, white: false, box: { left: 498 + (BLACK_AFTER[i] + 1) * KEY_PITCH - 20, top: 452, width: 40, height: 255 } })),
 ];
+const UNDER_DATA_H = 24;   // the compact firmware picker's height (CustomSelect h-6)
 const DRAG_PX = 5;        // the player: 5 px of drag a detent
 const DETENT_DEG = 7.5;   // and 7.5 degrees of knob a detent (the jog: 15)
 const ICON = {
@@ -160,6 +165,8 @@ const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: numbe
       ref={wrapRef} role="slider" aria-label={name} data-param-key={paramKey} tabIndex={0} className={`knobwrap${at.jog ? ' jogwrap' : ''}`}
       style={{ left: at.x - at.r - pad, top: at.y - at.r - pad, width: 2 * (at.r + pad), height: 2 * (at.r + pad), '--a': `${angle - 135}deg` } as React.CSSProperties}
       onPointerDown={onPointerDown}
+      // a drag must not leave focus here, or the tracker's arrow keys turn this knob
+      onMouseDown={(e) => e.preventDefault()}
       onWheel={(e) => { if (Math.abs(e.deltaY) >= 50) onTurn(-Math.sign(e.deltaY)); }}
       onKeyDown={(e) => {
         const n = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
@@ -167,12 +174,13 @@ const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: numbe
       }}
     >
       <div className="kring" />
-      <div className="knob"><div className="cap" />{at.jog && <div className="dimple" />}</div>
+      {/* the body, its shadow and the cap's light stay still; only the knurl and the jog's dimple turn */}
+      <div className="knob"><div className="grip" /><div className="cap" />{at.jog && <div className="ind"><div className="dimple" /></div>}</div>
     </div>
   );
 };
 
-export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, onTurn, home, shift, fRow, kRow, transport, litKeys, onKey, back, pads, onPush }) => {
+export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, onTurn, home, shift, fRow, kRow, transport, litKeys, onKey, back, pads, onPush, underData, nav }) => {
   const fitRef = useRef<HTMLDivElement>(null);
   const [angles, setAngles] = useState<number[]>(() => KNOB_AT.map(() => 0));
   const [heldKeys, setHeldKeys] = useState(0);
@@ -212,10 +220,12 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
     const up = () => b.onUp?.();
     return (
       <button
-        key={b.name} type="button" aria-label={b.name} aria-pressed={!!b.lit} disabled={!b.onDown && !b.turn}
+        key={`${cls}@${box.left},${box.top}`} type="button" aria-label={b.name} aria-pressed={!!b.lit} disabled={!b.onDown && !b.turn}
         style={{ ...box, '--led': b.color ?? '#E6D1B9', '--lvl': b.lit ? 1 : b.dim ?? 0 } as React.CSSProperties}
         className={`${cls}${b.lit ? ' bright' : ''}${b.down ? ' down' : ''}${b.latched ? ' latched' : ''}`}
         onPointerDown={(e) => down(e.shiftKey || e.button === 2)} onPointerUp={up} onPointerLeave={up}
+        // a click must not leave focus here, or the tracker's Space/Enter replays this button
+        onMouseDown={(e) => e.preventDefault()}
         onKeyDown={(e) => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) down(false); }}
         onKeyUp={(e) => { if (e.key === ' ' || e.key === 'Enter') up(); }}
         onContextMenu={(e) => e.preventDefault()}
@@ -248,7 +258,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
             )}
             {!display && <>
               <div className="knobwrap ringed" aria-hidden="true" style={{ left: L.vol[0] - 35, top: L.vol[1] - 35, width: 70, height: 70, cursor: 'default', '--a': '27deg', '--e': '162deg' } as React.CSSProperties}>
-                <div className="kring" /><div className="knob"><div className="cap" /></div>
+                <div className="kring" /><div className="knob"><div className="grip" /><div className="cap" /></div>
               </div>
               <div className="print small" style={{ left: L.vol[0], top: L.vol[1] + (rack ? 38 : 42) }}>VOLUME</div>
               {button(back ?? { name: 'Return (not used)' }, 'btn round', at([L.round[0], L.round[1], 50, 50]), <Icon>{ICON.return}</Icon>)}
@@ -259,6 +269,12 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
               {knobAt.map((k, i) => (i > VIBE_KNOB.jog
                 ? <div key={i} className="print name left" style={rack ? { left: k.x + 56, top: k.y - 46 } : { left: k.x + 58, top: k.y - 8 }}>{knobs[i].label}</div>
                 : <div key={i} className={`print ${k.jog ? '' : 'name'}`} style={{ left: k.x, top: rack ? (k.jog ? 196 : 152) : k.jog ? 210 : 168 }}>{knobs[i].label}</div>))}
+
+              {underData && (() => {
+                // spans the F5 / F6 column under DATA; Full: one F-to-K row gap above the F row; Rack: above the knob (no room under it)
+                const f5 = L.f(4), f6 = L.f(5), gap = L.k(0)[1] - (f5[1] + f5[3]);
+                return <div data-testid="vibe-under-data" style={{ left: f5[0], top: rack ? 8 : f5[1] - gap - UNDER_DATA_H, width: f6[0] + f6[2] - f5[0], height: UNDER_DATA_H, zIndex: 2 }}>{underData}</div>;
+              })()}
 
               {/* the player hides the wordmark of an FM-1 firmware in the Rack view (panel.js layFm1) */}
               {!rack && <div className="wordmark" style={{ left: 534, top: 196 }}>{wordmark[0]}<b>{wordmark[1]}</b><i>{wordmark[2]}</i></div>}
@@ -275,15 +291,17 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
               <div className="playpanel" style={at(L.play)}><span>PLAY</span></div>
               {/* the Rack view has no keys, so no octave keys either (vibe.css .device.boxview .btn.oct) */}
               {TRANSPORT.map(({ icon, cls }, i) => (rack && i < 2 ? null : button(transport[i], cls, at([...L.tr(i), 72, 72]), <Icon>{icon}</Icon>)))}
+              {nav?.map((b, i) => button(b, 'btn', at(rack ? [1158 + i * 100, 478, 84, 40] : [64 + i * 96, 716, 84, 44]), lab(b)))}
               {!rack && <>
                 <div className="print small left" style={{ left: 40, top: 812 }}>ENCODER A/B · TRANSPORT</div>
                 <div className="keybed" style={{ left: 490, top: 430, width: 1070, height: 430 }} />
-                <div role="group" aria-label="Keys" style={{ inset: 0 }}>
+                {/* the group spans the device so the keys keep device coordinates; it must not take the clicks meant for the pads, buttons and transport drawn before it */}
+                <div role="group" aria-label="Keys" style={{ inset: 0, pointerEvents: 'none' }}>
                   {KEYS.map(({ k, white, box }) => (
                     <div
                       key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!(litKeys & (1 << k))}
                       data-testid={`vibe-key-${k}`} data-lit={litKeys & (1 << k) ? '1' : '0'}
-                      className={`key ${white ? 'white' : 'black'}${heldKeys & (1 << k) ? ' down' : ''}`} style={{ position: 'absolute', ...box }}
+                      className={`key ${white ? 'white' : 'black'}${heldKeys & (1 << k) ? ' down' : ''}`} style={{ position: 'absolute', pointerEvents: 'auto', ...box }}
                       onPointerDown={() => key(k, true)} onPointerUp={() => key(k, false)} onPointerLeave={() => key(k, false)}
                     />
                   ))}

@@ -70,11 +70,14 @@
 
 .vibe-panel .knobwrap { cursor: ns-resize; touch-action: none; border-radius: 50%; }
 .vibe-panel .knobwrap:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+/* the knob is lit from one fixed side: the body (shadow, edge light) and the cap (highlight) never rotate;
+   .grip (the knurl) and .ind (the jog's dimple) are the only layers that turn with --a */
 .vibe-panel .knob {
-  position: absolute; inset: 6px; border-radius: 50%; transform: rotate(var(--a, -135deg));
-  background: repeating-conic-gradient(from 0deg, #1d1f23 0deg 4deg, #62656d 4deg 6deg, #2a2c31 6deg 8deg);
+  position: absolute; inset: 6px; border-radius: 50%;
   box-shadow: 0 8px 14px rgba(0, 0, 0, 0.65), 0 3px 0 #0b0c0e, inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
+.vibe-panel .knob .grip, .vibe-panel .knob .ind { position: absolute; inset: 0; border-radius: 50%; transform: rotate(var(--a, -135deg)); }
+.vibe-panel .knob .grip { background: repeating-conic-gradient(from 0deg, #1d1f23 0deg 4deg, #62656d 4deg 6deg, #2a2c31 6deg 8deg); }
 .vibe-panel .knob .cap { position: absolute; inset: 13%; border-radius: 50%; background: radial-gradient(circle at 40% 28%, #5d6068 0%, #3a3d43 45%, #26282d 100%); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.6); }
 /* the encoder's ring of light: one light at the knob's position that runs round with it; .ringed = a value arc */
 .vibe-panel .kring { position: absolute; inset: -5px; border-radius: 50%; pointer-events: none;
@@ -84,9 +87,11 @@
 .vibe-panel .knobwrap.ringed .kring { background: conic-gradient(from 225deg, var(--accent) 0 var(--e, 0deg), #2B2E35 0 270deg, transparent 0); }
 .vibe-panel .jogwrap { cursor: grab; }
 .vibe-panel .jogwrap .kring { inset: -9px; }
-.vibe-panel .jogwrap .knob { inset: 0; background: repeating-conic-gradient(from 0deg, #1d1f23 0deg 2.5deg, #555860 2.5deg 4deg, #2a2c31 4deg 5deg); }
+.vibe-panel .jogwrap .knob { inset: 0; }
+.vibe-panel .jogwrap .knob .grip { background: repeating-conic-gradient(from 0deg, #1d1f23 0deg 2.5deg, #555860 2.5deg 4deg, #2a2c31 4deg 5deg); }
 .vibe-panel .jogwrap .knob .cap { inset: 9%; background: radial-gradient(circle at 42% 30%, #4a4d55 0%, #2e3036 50%, #222428 100%); }
-.vibe-panel .jogwrap .dimple { position: absolute; left: 62%; top: 22%; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 60% 65%, #2a2c31, #0c0d0f); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.08); }
+/* the dimple orbits with .ind but turns back on itself, so its shading keeps the fixed light */
+.vibe-panel .jogwrap .dimple { position: absolute; left: 62%; top: 22%; width: 26px; height: 26px; border-radius: 50%; transform: rotate(calc(-1 * var(--a, -135deg))); background: radial-gradient(circle at 60% 65%, #2a2c31, #0c0d0f); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.08); }
 
 .vibe-panel .pad {
   border-radius: 9px; background: radial-gradient(circle at 50% 45%, #3a3c42 0%, #2a2c31 75%);

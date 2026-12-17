@@ -1,0 +1,178 @@
+/** VIBE-CROSS-TRIGGER, VIBE-KNOB-LIGHT, VIBE-IOBAR-MOUNT: the VIBE FM faceplate sends exactly one ABI event per control,
+ *  its knob lighting stays still while the knurl turns, and the I/O bar shows only for firmwares that ask for input. */
+import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
+import { render, cleanup, fireEvent, screen, waitFor, act } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
+
+vi.mock('@engine/ToneEngine', () => {
+  const engine = {
+    instruments: new Map<string, unknown>(),
+    getInstrumentKey: (id: number) => `${id}:-1`,
+    ensureInstrumentReady: () => Promise.resolve(),
+  };
+  return { getToneEngine: () => engine, ToneEngine: { getInstance: () => engine } };
+});
+// the picker fetches the firmware index; not under test here
+vi.mock('../../controls/VibeFirmwarePicker', () => ({ VibeFirmwarePicker: () => null }));
+vi.mock('@/utils/audio-context', async (orig) => ({
+  ...(await orig<typeof import('@/utils/audio-context')>()),
+  getDevilboxAudioContext: () => ({ createAnalyser: () => ({ fftSize: 512, getFloatTimeDomainData: () => {} }) }),
+}));
+
+import { VibeHostHardwareUI } from '../VibeHostHardwareUI';
+import { VibeHostSynth, VIBE_EVENT, DEFAULT_VIBE_HOST, type VibeFrame, type VibeHostRequests } from '@/engine/vibe/VibeHostSynth';
+import { getToneEngine } from '@engine/ToneEngine';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import type { InstrumentConfig } from '@typedefs/instrument';
+
+const ID = 901;
+type Sent = [type: number, id: number, down: boolean];
+
+/** A VibeHostSynth with no worklet: records sendEvent, serves one fixed frame, holds the given requests. */
+function fakeSynth(labels: string[], requests: Partial<VibeHostRequests> = {}) {
+  const sent: Sent[] = [];
+  const frame: VibeFrame = {
+    screen: new Uint16Array(0), labels, changed: [],
+    leds: { padRgb: new Uint32Array(16), padLevel: new Float32Array(16), buttonRgb: new Uint32Array(25), buttonLevel: new Float32Array(25), ring: new Float32Array(0), ringBipolar: new Float32Array(0) },
+  };
+  const s = Object.assign(Object.create(VibeHostSynth.prototype, { ready: { value: true } }) as VibeHostSynth, {
+    requestFrame: () => Promise.resolve(frame),
+    sendEvent: (type: number, id: number, down: boolean) => { sent.push([type, id, down]); },
+    input: { connect: () => {}, disconnect: () => {} },
+    _requests: { audioInput: false, media: false, mediaAddSeq: 0, ...requests },
+    _requestListeners: new Set(),
+  });
+  return { s, sent };
+}
+
+async function mount(firmwareId: string, labels: string[], requests?: Partial<VibeHostRequests>) {
+  const { s, sent } = fakeSynth(labels, requests);
+  const engine = getToneEngine() as unknown as { instruments: Map<string, unknown> };
+  engine.instruments.set(`${ID}:-1`, s);
+  useInstrumentStore.setState({
+    instruments: [{ id: ID, name: 'VIBE', synthType: 'VibeHost', vibeHost: { ...DEFAULT_VIBE_HOST, firmwareId } } as unknown as InstrumentConfig],
+  });
+  const view = render(<VibeHostHardwareUI instrumentId={ID} />);
+  // let the synth lookup and the first frame land
+  await act(async () => { await new Promise(r => setTimeout(r, 80)); });
+  return { sent, view };
+}
+
+beforeAll(() => {
+  if (typeof globalThis.AudioContext === 'undefined') (globalThis as { AudioContext?: unknown }).AudioContext = class {};
+  // happy-dom has no pointer capture
+  HTMLElement.prototype.setPointerCapture ??= () => {};
+});
+afterEach(() => { cleanup(); });
+
+const NONE = Array<string>(25).fill('');
+// labels read from the firmwares after boot (VibeCore.labels()): obervave and drumlab print none;
+// halation-vibe prints its own F and K captions
+const HALATION = (() => { const l = [...NONE]; ['SCALE', 'MIXER', 'SLOTS', 'BEAT'].forEach((s, i) => { l[i] = s; }); ['SOUND', 'ENV', 'LFO', 'ARP', 'FX', 'SEQ'].forEach((s, i) => { l[10 + i] = s; }); return l; })();
+// a row whose captions repeat, and repeat a fallback name: the case where caption-based React keys collide
+const DUPES = (() => { const l = [...NONE]; ['ON', 'ON', 'Mixer', '', 'OFF', 'OFF'].forEach((s, i) => { l[i] = s; }); ['A', 'A', 'A', 'B', 'B', 'B'].forEach((s, i) => { l[10 + i] = s; }); return l; })();
+
+interface Control { name: string; press: () => void; want: Sent[] }
+
+/** Every control on the Full view with the events it must send. */
+function controls(): Control[] {
+  const panel = document.querySelector('.vibe-panel') as HTMLElement;
+  const buttons = [...panel.querySelectorAll('button')];
+  const pressBtn = (el: Element, type: number, id: number, name: string): Control => ({
+    name, press: () => { fireEvent.pointerDown(el); fireEvent.pointerUp(el); }, want: [[type, id, true], [type, id, false]],
+  });
+  const at = (x: number, y: number) => buttons.find(b => b.style.left === `${x}px` && b.style.top === `${y}px`)!;
+  const named = (label: string) => buttons.find(b => b.getAttribute('aria-label') === label)!;
+  const out: Control[] = [];
+  // F row y 300, K row y 354, x 534 + i * 108 (VibePanel FULL)
+  for (let i = 0; i < 6; i++) out.push(pressBtn(at(534 + i * 108, 300), VIBE_EVENT.BUTTON, i, `F${i + 1}`));
+  for (let i = 0; i < 6; i++) out.push(pressBtn(at(534 + i * 108, 354), VIBE_EVENT.BUTTON, 10 + i, `K${i + 1}`));
+  for (const [label, id] of [['Return', 16], ['Home', 17], ['Shift', 6], ['Enter', 9], ['Left', 18], ['Menu', 19], ['Right', 20],
+    ['Octave Down', 7], ['Octave Up', 8], ['Record', 21], ['Stop', 22], ['Play', 23]] as const) out.push(pressBtn(named(label), VIBE_EVENT.BUTTON, id, label));
+  for (let i = 0; i < 16; i++) out.push(pressBtn(named(`Pad ${i + 1}`), VIBE_EVENT.PAD, i, `Pad ${i + 1}`));
+  for (let k = 0; k < 27; k++) out.push(pressBtn(screen.getByTestId(`vibe-key-${k}`), VIBE_EVENT.KEY, k, `Key ${k + 1}`));
+  // knobs (VibePanel order 1..4, DATA, A, B): one detent turns only that encoder; a click with no turn pushes DATA only
+  const enc = [0, 1, 2, 3, 6, 4, 5];
+  [...panel.querySelectorAll('[role="slider"]')].forEach((el, i) => {
+    const n = el.getAttribute('aria-label');
+    out.push({ name: `${n} turn`, press: () => { fireEvent.keyDown(el, { key: 'ArrowUp' }); }, want: [[VIBE_EVENT.ENCODER, enc[i], false]] });
+    out.push({
+      name: `${n} click`,
+      press: () => { fireEvent.pointerDown(el, { clientY: 100 }); fireEvent.pointerUp(document, { clientY: 100 }); },
+      want: enc[i] === 6 ? [[VIBE_EVENT.BUTTON, 24, true], [VIBE_EVENT.BUTTON, 24, false]] : [],
+    });
+  });
+  const scr = screen.getByTestId('vibehost-screen');
+  out.push({
+    name: 'Screen tap',
+    press: () => { fireEvent.pointerDown(scr, { pointerId: 1 }); fireEvent.pointerUp(scr, { pointerId: 1 }); },
+    want: [[VIBE_EVENT.TOUCH, 0, true], [VIBE_EVENT.TOUCH, 2, false]],
+  });
+  return out;
+}
+
+describe('VIBE faceplate: each control fires only itself', () => {
+  for (const [fw, labels] of [['obervave', NONE], ['drumlab', NONE], ['halation-vibe', HALATION], ['duplicate captions', DUPES]] as const) {
+    it(fw, async () => {
+      const { sent } = await mount(fw, [...labels]);
+      const list = controls();
+      const bad: string[] = [];
+      for (const c of list) {
+        sent.length = 0;
+        c.press();
+        if (JSON.stringify(sent) !== JSON.stringify(c.want)) bad.push(`${c.name}: sent ${JSON.stringify(sent)} want ${JSON.stringify(c.want)}`);
+      }
+      console.info(`[VIBE-CROSS-TRIGGER] ${fw}: ${list.length - bad.length} of ${list.length} controls fire only themselves`);
+      expect(bad).toEqual([]);
+      expect(list.length).toBe(6 + 6 + 12 + 16 + 27 + 14 + 1);
+    });
+  }
+});
+
+describe('VIBE faceplate keeps focus off its controls', () => {
+  it('a mouse press on a button or knob does not take focus, so tracker keys cannot replay it', async () => {
+    await mount('obervave', [...NONE]);
+    const targets = [screen.getByRole('button', { name: 'Play' }), ...screen.getAllByRole('slider')];
+    // fireEvent returns false when the default (focus on mousedown) was prevented
+    const kept = targets.filter(el => fireEvent.mouseDown(el));
+    console.info(`[VIBE-CROSS-TRIGGER] focus guard: ${targets.length - kept.length} of ${targets.length} controls refuse focus on click`);
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('VIBE knob lighting', () => {
+  it('only the knurl turns; the body shadow and the cap highlight stay still', async () => {
+    const style = document.createElement('style');
+    style.textContent = fs.readFileSync(path.resolve(__dirname, '../VibePanel.css'), 'utf8');
+    document.head.appendChild(style);
+    await mount('obervave', [...NONE]);
+    const wrap = document.querySelector('.vibe-panel [role="slider"]') as HTMLElement;
+    const read = () => ({
+      knob: getComputedStyle(wrap.querySelector('.knob')!).transform,
+      cap: getComputedStyle(wrap.querySelector('.cap')!).transform,
+      grip: getComputedStyle(wrap.querySelector('.grip')!).transform,
+      angle: wrap.style.getPropertyValue('--a'),
+    });
+    const at0 = read();
+    for (let i = 0; i < 36; i++) fireEvent.keyDown(wrap, { key: 'ArrowUp' });
+    const atMax = read();
+    console.info('[VIBE-KNOB-LIGHT]', JSON.stringify({ at0, atMax }));
+    for (const v of [at0.knob, at0.cap, atMax.knob, atMax.cap]) expect(['', 'none']).toContain(v);
+    expect(at0.grip).toMatch(/rotate/);
+    expect(atMax.angle).not.toBe(at0.angle);
+    style.remove();
+  });
+});
+
+describe('VIBE I/O bar mount', () => {
+  it('shows for a firmware that asks for audio input (vox), absent for obervave', async () => {
+    await mount('vox', [...NONE], { audioInput: true });
+    await waitFor(() => expect(screen.getByText('Audio input')).toBeTruthy());
+    console.info('[VIBE-IOBAR-MOUNT] vox: bar in DOM');
+    cleanup();
+    await mount('obervave', [...NONE]);
+    expect(screen.queryByText('Audio input')).toBeNull();
+    console.info('[VIBE-IOBAR-MOUNT] obervave: bar absent');
+  });
+});
