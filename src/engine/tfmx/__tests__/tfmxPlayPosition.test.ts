@@ -12,7 +12,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
+import { parseTFMXFile, tfmxTrackTiming } from '@/lib/import/formats/TFMXParser';
 import { tfmxGridPositionAt } from '@/engine/tfmx/tfmxPlayPosition';
 
 const bytes = readFileSync('public/data/songs/tfmx/mdat.turrican_bonus');
@@ -82,7 +82,8 @@ describe('TFMX: the grid follows the decoder position (mdat.turrican_bonus)', ()
           // a track's command sits in the column of the voice it plays on, so look in every column
           let row = 0;
           while (row < ticks.length && !Array.from({ length: layout.numChannels }, (_, c) => layout.getCellFileOffset!(p, row, c)).includes(cmd.fileOffset)) row++;
-          expect(row, `step ${step.stepIndex} track ${ch} shows offset ${cmd.fileOffset}`).toBeLessThan(ticks.length);
+          // only a command the step ends before (first F0 of any track) is left out
+          if (row === ticks.length) { expect(tick, `step ${step.stepIndex} track ${ch} shows offset ${cmd.fileOffset}`).toBeGreaterThanOrEqual(ticks[ticks.length - 1]); break; }
           expect(ticks[row], `step ${step.stepIndex} voice ${ch} offset ${cmd.fileOffset}`).toBe(tick);
           tick += holds(cmd.fileOffset);
           compared++;
@@ -90,6 +91,34 @@ describe('TFMX: the grid follows the decoder position (mdat.turrican_bonus)', ()
       }
     }
     expect(compared).toBeGreaterThan(song.patterns.length * 4);
+  });
+
+  // Owner 2026-12-17: "the tfmx channels do they have different length? it looks like we draw empty positions
+  // where there should be none". A step ends on the first F0 any track reaches; the grid drew every track's
+  // whole pattern (turrican 2 level 0-intro step 3: 195 rows drawn, 35 played) and nothing for a held track.
+  it('a grid pattern ends where its step ends, and a held track shows its pattern on from there', () => {
+    const layout = song.uadePatternLayout!;
+    const native = song.tfmxNative!;
+    const buf = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let ended = 0, held = 0, heldShown = 0;
+    for (let p = 0; p < song.patterns.length; p++) {
+      const ticks = native.gridRowTicks[p];
+      const step = native.tracksteps.find((t) => t.stepIndex === native.gridSteps[p])!;
+      const ends = step.voices.filter((v) => v && !v.isStop && !v.isHold)
+        .map((v) => tfmxTrackTiming(buf, native.patternPointers, native.patternPointers[v.patternNum]).endTick).filter((t) => t >= 0);
+      if (ends.length > 0) { expect(ticks[ticks.length - 1], `step ${step.stepIndex} rows past its end`).toBeLessThanOrEqual(Math.min(...ends)); ended++; }
+      const before = native.tracksteps.find((t) => t.stepIndex === native.gridSteps[p] - 1);
+      step.voices.forEach((v, t) => {
+        const was = before?.voices[t];
+        if (!v?.isHold || !was || was.isStop || was.isHold || before!.isEFFE) return;
+        held++;
+        const offsets = new Set((native.patterns[was.patternNum] ?? []).map((c) => c.fileOffset));
+        for (let row = 0; row < ticks.length; row++) for (let c = 0; c < layout.numChannels; c++) if (offsets.has(layout.getCellFileOffset!(p, row, c))) { heldShown++; return; }
+      });
+    }
+    expect(ended).toBeGreaterThan(song.patterns.length / 2);
+    // this song holds no track; measured on turrican 2 level 0-intro (not in the repo): track reports off the grid 1450 -> 89 in 120 s
+    expect(heldShown).toBe(held);
   });
 
   it('while a voice waits on a note, the cursor moves down the ticks of that wait', () => {

@@ -27,13 +27,14 @@ import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 
 const DIR = resolve(import.meta.dirname, '../../../../public/data/songs/tfmx');
 
-/** Notes per voice in one TFMX pattern, read from the raw bytes the way the decoder routes them. */
-function rawNotesPerVoice(mdat: Uint8Array, patternOffset: number): number[] {
+/** Notes per voice in one TFMX pattern up to a pattern tick, read from the raw bytes the way the decoder routes them. */
+function rawNotesPerVoice(mdat: Uint8Array, patternOffset: number, lastTick: number): number[] {
   const perVoice = [0, 0, 0, 0];
-  for (let o = patternOffset, i = 0; i < 512 && o + 4 <= mdat.length; i++, o += 4) {
+  for (let o = patternOffset, i = 0, tick = 0; i < 512 && o + 4 <= mdat.length && tick <= lastTick; i++, o += 4) {
     const aa = mdat[o];
     if (aa === 0xF0 || aa === 0xF4) break;
     if (aa < 0xF0) perVoice[mdat[o + 2] & 3]++;
+    tick += aa >= 0x7F && aa < 0xC0 ? mdat[o + 3] + 1 : aa === 0xF3 ? mdat[o + 1] + 1 : 0;
   }
   return perVoice;
 }
@@ -52,13 +53,21 @@ describe('TFMX grid: a note sits in the column of the voice it plays on (mdat.tu
     let voice3Notes = 0;
     native.gridSteps.forEach((step, gridPattern) => {
       const entry = native.tracksteps.find((t) => t.stepIndex === step)!;
-      const expected = [0, 0, 0, 0];
+      // The step ends on the first F0 any track reaches: notes before that tick are shown, notes after it are
+      // not, and a note on that tick only when its track runs before the ending one.
+      const ticks = native.gridRowTicks[gridPattern];
+      const end = ticks[ticks.length - 1];
+      const before = [0, 0, 0, 0], upTo = [0, 0, 0, 0];
       entry.voices.forEach((v) => {
         if (v.patternNum < 0) return;
-        rawNotesPerVoice(mdat, native.patternPointers[v.patternNum]).forEach((n, voice) => { expected[voice] += n; });
+        rawNotesPerVoice(mdat, native.patternPointers[v.patternNum], end - 1).forEach((n, voice) => { before[voice] += n; });
+        rawNotesPerVoice(mdat, native.patternPointers[v.patternNum], end).forEach((n, voice) => { upTo[voice] += n; });
       });
       const shown = song.patterns[gridPattern].channels.slice(0, 4).map((c) => c.rows.filter((r) => r.note > 0 && r.note < 97).length);
-      expect({ step, shown }).toEqual({ step, shown: expected });
+      shown.forEach((n, voice) => {
+        expect(n, `step ${step} voice ${voice}`).toBeGreaterThanOrEqual(before[voice]);
+        expect(n, `step ${step} voice ${voice}`).toBeLessThanOrEqual(upTo[voice]);
+      });
       voice3Notes += shown[3];
     });
     // The drums: voice 3 (the owner's "channel 4") carries notes.

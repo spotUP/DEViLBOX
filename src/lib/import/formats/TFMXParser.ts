@@ -649,6 +649,8 @@ export function parseTFMXFile(
   }
   // stepJiffiesPerTick[trackerPatIdx] = jiffies one pattern tick lasts for that grid pattern
   const stepJiffiesPerTick: number[] = [];
+  // Per track: the pattern it runs and the pattern tick it is at when the step starts (0 unless held, PT 0x80).
+  const carried: ({ patNum: number; from: number } | null)[] = Array.from({ length: NUM_CHANNELS }, () => null);
 
   for (let stepIdx = firstStep; stepIdx <= lastStep; stepIdx++) {
     const stepOff = trackstepOff + stepIdx * TFMX_TRACKSTEP_ENTRY_SIZE;
@@ -680,11 +682,13 @@ export function parseTFMXFile(
       if (hi === TFMX_TRACK_END || hi >= 0xFE) {
         // 0xFF = stop voice, 0xFE = stop voice indicated in low byte — no pattern
         voicePatNums.push(-1);
+        carried[ch] = null;
       } else if (hi === TFMX_TRACK_HOLD) {
-        // Hold previous pattern (no new assignment)
-        voicePatNums.push(-1);
+        // Hold: the track plays its pattern on from where the last step left it
+        voicePatNums.push(carried[ch]?.patNum ?? -1);
       } else {
         voicePatNums.push(hi);
+        carried[ch] = { patNum: hi, from: 0 };
       }
     }
 
@@ -702,6 +706,27 @@ export function parseTFMXFile(
     // command names (tfmxCommandVoice), so a track's pattern can play on any voice (Turrican's drum
     // patterns run on tracks 0-2 and play on voice 3). A command that names no voice (wait, loop,
     // end, ...) sits in the column of the voice its track last played, or will first play.
+    //
+    // The step ends on the first F0 any track reaches (TFMXDecoder::run: the track loop breaks there and
+    // restarts on the new step in the same tick), so the grid holds only the commands that play in this
+    // step: a track before the ending one still runs that tick, a track after it does not. A held track
+    // shows its pattern from the tick it had reached.
+    // shortcut: a held track's start is decoder ticks on as-written rows, exact only while its pattern has
+    // not looped; carry the decoder's own track state across steps if a held looping pattern shows wrong.
+    const timings = voicePatNums.map((patNum, t) => {
+      if (patNum < 0 || !(patternPointers[patNum] > 0 && patternPointers[patNum] < buf.length)) return null;
+      const timing = tfmxTrackTiming(buf, patternPointers, patternPointers[patNum]);
+      const from = carried[t]?.from ?? 0;
+      if (from === 0) return timing;
+      const firstTick = new Map<number, number>();
+      for (const [offset, tick] of timing.firstTick) if (tick >= from) firstTick.set(offset, tick - from);
+      const runs: number[] = [];
+      for (let i = 0; i + 1 < timing.runs.length; i += 2) if (timing.runs[i + 1] >= from) runs.push(timing.runs[i], timing.runs[i + 1] - from);
+      return { endTick: timing.endTick >= from ? timing.endTick - from : -1, firstTick, runs };
+    });
+    const ends = timings.map((t) => t?.endTick ?? -1).filter((t) => t >= 0);
+    const endTick = ends.length > 0 ? Math.min(...ends) : Infinity;
+    const endTrack = timings.findIndex((t) => t?.endTick === endTick);
     const voiceTicks: Map<number, DecodedTFMXCommand[]>[] = Array.from({ length: NUM_CHANNELS }, () => new Map());
     let lastTick = 0;
     for (let track = 0; track < NUM_CHANNELS; track++) {
@@ -713,16 +738,23 @@ export function parseTFMXFile(
         const first = tfmxCommandVoice(buf, cmd.fileOffset, sevenVoice);
         if (first >= 0) { column = first; break; }
       }
-      let tick = 0;
+      let tick = -(carried[track]?.from ?? 0);
       for (const cmd of cmds) {
+        if (tick > endTick || (tick === endTick && track > endTrack)) break;
         const voice = tfmxCommandVoice(buf, cmd.fileOffset, sevenVoice);
         if (voice >= 0) column = voice;
-        const byTick = voiceTicks[column];
-        const at = byTick.get(tick);
-        if (at) at.push(cmd); else byTick.set(tick, [cmd]);
-        lastTick = Math.max(lastTick, tick);
+        if (tick >= 0) {
+          const byTick = voiceTicks[column];
+          const at = byTick.get(tick);
+          if (at) at.push(cmd); else byTick.set(tick, [cmd]);
+          lastTick = Math.max(lastTick, tick);
+        }
         tick += tfmxCommandTicks(buf, cmd.fileOffset);
       }
+    }
+    for (let track = 0; track < NUM_CHANNELS; track++) {
+      const c = carried[track];
+      if (c && endTrack >= 0) c.from += endTick + (track < endTrack ? 1 : 0);
     }
 
     const channelRows: TrackerCell[][] = Array.from({ length: NUM_CHANNELS }, () => []);
@@ -744,10 +776,7 @@ export function parseTFMXFile(
 
     // Decoder time of each row: the step ends on the first F0 any track reaches (the next step starts on that
     // same tick); a row plays when its first command first runs, so rows after a pattern loop are not linear.
-    const timings = voicePatNums.map((patNum) => (patNum >= 0 && patternPointers[patNum] > 0 && patternPointers[patNum] < buf.length
-      ? tfmxTrackTiming(buf, patternPointers, patternPointers[patNum]) : null));
-    const ends = timings.map((t) => t?.endTick ?? -1).filter((t) => t >= 0);
-    const stepLen = ends.length > 0 ? Math.min(...ends) : lastTick + 1;
+    const stepLen = endTrack >= 0 ? endTick : lastTick + 1;
     let prevRow = 0, prevTime = 0;
     rowDecoderTicks.push(rowTicks.map((tick, row) => {
       const runs = offsetMap.map((offs) => offs[row]).filter((o) => o >= 0)
