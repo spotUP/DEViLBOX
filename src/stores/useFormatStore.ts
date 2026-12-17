@@ -49,6 +49,7 @@ import { writeSnesChipFlags, type SnesChipFlags } from '@/lib/furnace/snesDsp';
 import { chipKeysFor } from '@engine/furnace-dispatch/chipKey';
 import { applyEditorCellEdit, type SeqCellWrite } from '@lib/import/furnaceEditorCells';
 import type { TrackerCell } from '@/types/tracker';
+import { useSongLoadStore } from './useSongLoadStore';
 // Type-only — erased at build time, no runtime cycle. Mirrors useCursorStore.ts
 // pattern so getState() can be cast without `any`.
 import type { useTrackerStore as _TrackerStoreType } from './useTrackerStore';
@@ -1514,17 +1515,16 @@ export const useFormatStore = create<FormatStore>()(
     setOriginalModuleData: (data) => set((state) => { state.originalModuleData = data; }),
 
     applyEditorMode: (song) => {
+      useEditorStore.getState().setLinearPeriods(song.linearPeriods ?? false);
+      // Clear automation capture data from previous song
+      import('../engine/automation/AutomationCapture').then(m => m.getAutomationCapture().clear());
+      const newEditorMode: EditorMode = editorModeOfSong(song);
+      // One store update: the format theme (subscriber below) resolves once per song, from its complete state.
       set((state) => {
         state.songFormat = song.format ?? null;
         state.songSourceFormat = song.sourceFormat ?? null;
         state.activeFormatId = lockFormatId(song) || null;
         state.projectDocument = song.projectDocument ?? false;
-      });
-      useEditorStore.getState().setLinearPeriods(song.linearPeriods ?? false);
-      // Clear automation capture data from previous song
-      import('../engine/automation/AutomationCapture').then(m => m.getAutomationCapture().clear());
-      const newEditorMode: EditorMode = editorModeOfSong(song);
-      set((state) => {
         state.c64SidFileData = song.c64SidFileData ?? null;
         state.c64MemPatches = (song as any).c64MemPatches ?? null;
         state.goatTrackerData = song.goatTrackerData ?? null;
@@ -1652,7 +1652,8 @@ export const useFormatStore = create<FormatStore>()(
         state.sunTronicCompanionPcm = (song as any).sunTronicCompanionPcm ?? null;
         state.sunTronicNative = song.sunTronicNative ?? null;
         state.uadeEditableFileName = (song as any).uadeEditableFileName ?? null;
-        state.sourceFileName = (song as any).sourceFileName ?? null;
+        // openSong names the file only after the load: its name is taken from the load here, or the theme switched twice.
+        state.sourceFileName = (song as any).sourceFileName ?? useSongLoadStore.getState().fileName ?? null;
         state.sourceThemeKey = song.themeKey ?? null;
         state.maxTraxFileData = (song as any).maxTraxFileData ?? null;
         state.maxTraxFileName = (song as any).maxTraxFileName ?? null;

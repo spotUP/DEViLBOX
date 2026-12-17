@@ -40,6 +40,8 @@ interface SongLoadState {
   depth: number;
   /** What is loading (file name), for the status line. */
   label: string;
+  /** The file an openSong load opens (set once acquired): its song applies under this name, so the format theme switches once. */
+  fileName: string | null;
   /** The outgoing song was already unloaded by the opener of this load. */
   unloadedForLoad: boolean;
   /** Where the load is now. 'idle' when nothing loads. */
@@ -64,6 +66,7 @@ export const useSongLoadStore = create<SongLoadState>(() => ({
   generation: 0,
   depth: 0,
   label: '',
+  fileName: null,
   unloadedForLoad: false,
   phase: 'idle',
   startedAt: 0,

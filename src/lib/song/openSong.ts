@@ -456,7 +456,7 @@ export async function openSong(src: SongSourceRef | StoredSongSource, o: OpenOpt
       const { file, companions } = await acquire(source);
       name = file.name;
       companionCount = companions?.size ?? 0;
-      useSongLoadStore.setState({ label: name });
+      useSongLoadStore.setState({ label: name, fileName: name });
       throwIfCancelled();
       kind ??= await classifySong(file);
       if (!kind) return { success: false, error: `Unsupported file format: ${file.name}` } as FileLoadResult;
