@@ -8,6 +8,7 @@ import {
   DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES,
   plaitsAmountLabel, plaitsFrequencyLabel, plaitsLfoRateLabel, type PlaitsConfig, type PlaitsParamKey, PLAITS_SPEECH_ENGINE,
 } from '@/engine/plaits/PlaitsSynth';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -37,7 +38,6 @@ const SELECT = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-t
 const HUES = ['cyan', 'violet'] as const;
 const noMarkerValue = () => 0;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
-const HEADING = 'text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1';
 
 export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange }) => {
   const configRef = useRef(config);
@@ -69,53 +69,48 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
   );
 
   return (
-    <div className="p-4 space-y-4 text-xs">
-      <div>
-        <h3 className={HEADING}>Engine</h3>
+    <div className="p-4 text-xs">
+      <ParamSection title="Engine" className="break-inside-avoid mb-3">
         <CustomSelect
           value={String(engine)}
           onChange={(v) => updateParam('engine', Number(v))}
           options={ENGINE_OPTIONS}
           className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1"
         />
-      </div>
-      <div>
-        <h3 className={HEADING}>Oscillator</h3>
+      </ParamSection>
+      <ParamSection title="Oscillator" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {knob('frequency', 'Frequency', (v) => plaitsFrequencyLabel(v, merged.octave))}
           {knob('harmonics', 'Harmonics', pct, harmonicsLabel)}
           {knob('timbre', 'Timbre', pct, timbreLabel)}
           {knob('morph', 'Morph', pct, morphLabel)}
         </div>
-        <p className="text-[9px] font-mono text-text-muted mt-1">
+        <p className="text-[9px] font-mono text-text-muted">
           Harmonics: {harmonicsLabel} / Timbre: {timbreLabel} / Morph: {morphLabel}
         </p>
         {engine === PLAITS_SPEECH_ENGINE && (
           <PlaitsSpeechTextInput
-            className="mt-2"
             value={merged.speechText ?? ''}
             onCommit={(speechText) => onChange({ ...configRef.current, speechText })}
           />
         )}
-        <label className="flex items-center gap-2 mt-2 text-[10px] font-mono text-text-secondary">
+        <label className="flex items-center gap-2 text-[10px] font-mono text-text-secondary">
           Frequency Range
           <CustomSelect value={String(Math.round(merged.octave))} onChange={(v) => updateParam('octave', Number(v))} options={OCTAVE_OPTIONS} className={SELECT} />
         </label>
-      </div>
-      <div>
-        <h3 className={HEADING}>Modulation Amounts</h3>
+      </ParamSection>
+      <ParamSection title="Modulation Amounts" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {knob('fmAmount', 'FM Amount', plaitsAmountLabel, 'Frequency modulation attenuverter', true)}
           {knob('timbreAmount', 'Timbre Amount', plaitsAmountLabel, 'Timbre attenuverter', true)}
           {knob('morphAmount', 'Morph Amount', plaitsAmountLabel, 'Morph attenuverter', true)}
         </div>
-        <p className="text-[9px] font-mono text-text-muted mt-1">
+        <p className="text-[9px] font-mono text-text-muted">
           A jack left unpatched puts its attenuverter on the internal decay envelope, as on the module.
         </p>
-      </div>
-      <div>
-        <h3 className={HEADING}>Control Voltage Jacks</h3>
-        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 mb-2 text-[10px] font-mono text-text-secondary">
+      </ParamSection>
+      <ParamSection title="Control Voltage Jacks" className="break-inside-avoid mb-3">
+        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 text-[10px] font-mono text-text-secondary">
           {JACKS.map(([key, label]) => (
             <React.Fragment key={key}>
               <span>{label}</span>
@@ -127,10 +122,9 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
           {knob('lfoRate', 'Oscillator Rate', plaitsLfoRateLabel, 'Internal low frequency oscillator rate')}
           {knob('modulationDepth', 'Depth', pct, 'Level of every patched source')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Low Pass Gate</h3>
-        <div className="grid grid-cols-2 gap-2 mb-2">
+      </ParamSection>
+      <ParamSection title="Low Pass Gate" className="break-inside-avoid mb-3">
+        <div className="grid grid-cols-2 gap-2">
           {gatePlots.map((plot) => (
             <CurveCanvas
               key={plot.curve.label}
@@ -150,15 +144,14 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
             <Toggle label="Level" value={merged.levelPatched >= 0.5} onChange={(on) => updateParam('levelPatched', on ? 1 : 0)} />
           </div>
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Output</h3>
+      </ParamSection>
+      <ParamSection title="Output" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {knob('auxMix', 'Aux Mix', pct, 'Blend of the OUT and AUX outputs')}
           {knob('release', 'Release')}
           {knob('volume', 'Volume')}
         </div>
-      </div>
+      </ParamSection>
       <p className="text-[9px] font-mono text-text-muted">Mutable Instruments Plaits by Emilie Gillet (MIT)</p>
     </div>
   );

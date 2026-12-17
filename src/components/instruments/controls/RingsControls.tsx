@@ -11,6 +11,7 @@ import {
   ringsAmountLabel, ringsFrequencyAmountLabel, ringsFrequencyLabel, ringsLfoRateLabel,
   type RingsConfig, type RingsParamKey,
 } from '@/engine/rings/RingsSynth';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -25,7 +26,6 @@ export interface RingsControlsProps {
 
 const options = (names: readonly string[]) => names.map((name, i) => ({ value: String(i), label: name }));
 const pct = (v: number) => `${Math.round(v * 100)}%`;
-const HEADING = 'text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1';
 const SELECT = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 const HUES = ['cyan', 'violet', 'green', 'fuchsia', 'sky'] as const;
 const noMarkerValue = () => 0;
@@ -58,36 +58,31 @@ export const RingsControls: React.FC<RingsControlsProps> = ({ config, onChange }
   );
 
   return (
-    <div className="p-4 space-y-4 text-xs">
-      <div className="flex flex-wrap gap-3">
-        <div>
-          <h3 className={HEADING}>Resonator Model</h3>
+    <div className="p-4 text-xs">
+      <>
+        <ParamSection title="Resonator Model" className="break-inside-avoid mb-3">
           <CustomSelect value={String(Math.round(merged.model))} onChange={(v) => updateParam('model', Number(v))}
             options={options(RINGS_MODEL_NAMES)} className={SELECT} />
-        </div>
-        <div>
-          <h3 className={HEADING}>Polyphony</h3>
+        </ParamSection>
+        <ParamSection title="Polyphony" className="break-inside-avoid mb-3">
           <CustomSelect value={String(Math.round(merged.polyphony))} onChange={(v) => updateParam('polyphony', Number(v))}
             options={options(RINGS_POLYPHONY_NAMES)} className={SELECT} />
-        </div>
+        </ParamSection>
         {Math.round(merged.model) === RINGS_MODEL_NAMES.length - 1 && (
-          <div>
-            <h3 className={HEADING}>Disastrous Peace Effect</h3>
+          <ParamSection title="Disastrous Peace Effect" className="break-inside-avoid mb-3">
             <CustomSelect value={String(Math.round(merged.fx))} onChange={(v) => updateParam('fx', Number(v))}
               options={options(RINGS_FX_NAMES)} className={SELECT} />
-          </div>
+          </ParamSection>
         )}
-      </div>
-      <div>
-        <h3 className={HEADING}>Resonator</h3>
+      </>
+      <ParamSection title="Resonator" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {knob('frequency', 'Frequency', ringsFrequencyLabel)}{knob('structure', 'Structure')}
           {knob('brightness', 'Brightness')}{knob('damping', 'Damping')}{knob('position', 'Position')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Modulation Jacks and Attenuverters</h3>
-        <div className="grid grid-cols-2 gap-2 mb-2">
+      </ParamSection>
+      <ParamSection title="Modulation Jacks and Attenuverters" className="break-inside-avoid mb-3">
+        <div className="grid grid-cols-2 gap-2">
           {plots.map((plot) => (
             <CurveCanvas key={plot.curve.label} curve={plot.curve} series={plot.series} readout={plot.readout}
               accent={plot.series[0]?.color ?? ''} get={noMarkerValue} />
@@ -104,19 +99,17 @@ export const RingsControls: React.FC<RingsControlsProps> = ({ config, onChange }
           {knob('lfoRate', 'Oscillator Rate', ringsLfoRateLabel)}
           {knob('modulationDepth', 'Modulation Depth')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Patching</h3>
+      </ParamSection>
+      <ParamSection title="Patching" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap items-center gap-4">
           {toggle('strumPatched', 'Strum Jack: each note strums')}
           {toggle('notePatched', 'Volt per Octave Jack: notes set the pitch')}
           {toggle('evenPatched', 'Even Jack: odd and even partials on separate sides')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Output</h3>
+      </ParamSection>
+      <ParamSection title="Output" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{knob('volume', 'Volume')}</div>
-      </div>
+      </ParamSection>
       <p className="text-[9px] font-mono text-text-muted">Mutable Instruments Rings by Emilie Gillet (MIT)</p>
     </div>
   );
