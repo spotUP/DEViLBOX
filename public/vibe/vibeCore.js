@@ -2,8 +2,11 @@
  * vibeCore.js - one instance of a VIBE SDK firmware (SDK 31, host protocol 7), as plain JavaScript so the same code
  * runs in the AudioWorklet (VibeHost.worklet.js), the firmware build's smoke test (tools/vibe-build-firmwares.ts) and
  * the unit test. ABI: vibe-wasm/sdk/sdk/src/vibe_sdk.c (VIBE_EXPORT lines). The firmware exports its own shared memory.
- * Store: ops 0-5 (read, write, size, delete, list, read at) on an in-memory file map the instrument saves; the media,
- * scale and key ops (6-18) answer -1, the reply of an older host.
+ * Store: ops 0-5 (read, write, size, delete, list, read at) on an in-memory file map the instrument saves.
+ * Media (vibe.h "media (SDK 13)"): ops 6-9 and 15 serve one read-only source, MEDIA_SOURCE, holding the files the user
+ * loaded (addMedia); writing (10-12), drops (13) and the device, scale and key ops (14, 16-18) answer -1 (older host).
+ * vibe_host_request: VIBE_REQ_AUDIO_INPUT switches IN 1 / IN 2 on (feedInput fills them); every request goes to onRequest.
+ * Design: thoughts/shared/research/vibe-host-request-design-2026-12-17.md.
  */
 
 export const VIBE_EV = {
@@ -19,6 +22,14 @@ export const VIBE_PAD_COUNT = 16;
 export const VIBE_KEY_COUNT = 25;
 /** the rate every firmware runs at here; the core resamples to the context rate (plan section 7: 44.1 kHz) */
 export const VIBE_RATE = 48000;
+/** vibe.h vibe_request() ids */
+export const VIBE_REQ = { FIRMWARE_MENU: 1, AUDIO_INPUT: 2, RESTART: 3, SPOTIFY: 4, STREAM_OFF: 5 };
+/** VIBE_EV_MEDIA (12) and its id VIBE_MEDIA_EV_SOURCES (0) */
+export const VIBE_EV_MEDIA = 12;
+/** the key of the one media source this host offers: the files the user loaded */
+export const MEDIA_SOURCE = 'files';
+/** input FIFO (context-rate frames) and how far reads trail the writes, so the read-ahead of render() never underruns */
+const IN_RING = 16384, IN_LAG = 384;
 
 // No TextDecoder/TextEncoder in AudioWorkletGlobalScope (Chrome): decode and encode UTF-8 by hand,
 // same as FurnaceDispatch.worklet.js. A top-level `new TextDecoder()` kept the worklet from registering.
@@ -39,13 +50,14 @@ function utf8Encode(text) {
 export class VibeCore {
   /**
    * @param {WebAssembly.Module | BufferSource} wasm
-   * @param {{ files?: Map<string, Uint8Array>, log?: (s: string) => void, outRate?: number }} [opts]
+   * @param {{ files?: Map<string, Uint8Array>, log?: (s: string) => void, outRate?: number,
+   *   onRequest?: (what: number | 'media' | 'media-add') => void }} [opts]
    */
   static async create(wasm, opts = {}) {
     const core = new VibeCore(opts);
     const imports = { env: {
       vibe_host_log: (p, n) => core.log(core.str(p, n)),
-      vibe_host_request: () => {},
+      vibe_host_request: (what) => core.request(what),
       vibe_host_store: (op, np, nl, dp, len) => core.store(op, np, nl, dp, len),
     } };
     const inst = wasm instanceof WebAssembly.Module
@@ -57,7 +69,17 @@ export class VibeCore {
     return core;
   }
 
-  constructor({ files, log, outRate } = {}) {
+  constructor({ files, log, outRate, onRequest } = {}) {
+    this.onRequest = onRequest ?? (() => {});
+    /** @type {Map<string, Uint8Array>} media files by name, under MEDIA_SOURCE */
+    this.media = new Map();
+    this.mediaAsked = false;
+    // IN 1 / IN 2: off until the firmware sends VIBE_REQ_AUDIO_INPUT; a ring of context-rate frames, read at 48 kHz
+    this.inputOn = false;
+    this.inL = new Float32Array(IN_RING);
+    this.inR = new Float32Array(IN_RING);
+    this.inW = 0;
+    this.inPos = 0;
     /** @type {Map<string, Uint8Array>} */
     this.files = files ?? new Map();
     this.log = log ?? (() => {});
@@ -93,7 +115,78 @@ export class VibeCore {
         if (n) m.set(f.subarray(off, off + n), dp);
         return n;
       }
+      default: return this.mediaOp(op, name, dp, len);
+    }
+  }
+
+  /** vibe_host_request(what): the firmware asks the host for something (vibe.h VIBE_REQ_*) */
+  request(what) {
+    if (what === VIBE_REQ.AUDIO_INPUT) this.inputOn = true;
+    this.onRequest(what);
+  }
+
+  /** a file the user loaded, as "<MEDIA_SOURCE>/<name>"; tells the firmware its source changed */
+  addMedia(name, bytes) {
+    this.media.set(name.replace(/[\\/\x00-\x1f\x7f]/g, '_').slice(0, 255) || 'file', bytes);
+    if (this.mediaAsked) this.event(VIBE_EV_MEDIA, 0, 1, 1);
+  }
+
+  /** media ops 6-15 (vibe_sdk.c "media (SDK 13)"); name is the path the SDK checked */
+  mediaOp(op, path, dp, len) {
+    const m = this.u8, dv = this.dv;
+    const put = (text) => { const b = utf8Encode(text); if (b.length > len) return -1; m.set(b, dp); return b.length; };
+    const file = path.startsWith(MEDIA_SOURCE + '/') ? this.media.get(path.slice(MEDIA_SOURCE.length + 1)) : undefined;
+    switch (op) {
+      case 6: // sources: "<key>\t<flags>\t<label>\n"
+        if (!this.mediaAsked) { this.mediaAsked = true; this.onRequest('media'); }
+        return Math.max(0, put(`${MEDIA_SOURCE}\t\tLoaded files\n`));
+      case 7: { // list: skip in the data's first 4 bytes; whole lines "f\t<bytes>\t<name>\n"
+        if (path !== MEDIA_SOURCE) return -1;
+        const skip = dv.getUint32(dp, true);
+        let n = 0;
+        for (const [k, v] of [...this.media].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).slice(skip)) {
+          const b = utf8Encode(`f\t${v.length}\t${k}\n`);
+          if (n + b.length > len) break;
+          m.set(b, dp + n); n += b.length;
+        }
+        return n;
+      }
+      case 8: // stat: u64 bytes, i64 mtime; 1 file, 2 folder
+        if (path === MEDIA_SOURCE) return 2;
+        if (!file) return -1;
+        if (len >= 16) { dv.setBigUint64(dp, BigInt(file.length), true); dv.setBigInt64(dp + 8, 0n, true); }
+        return 1;
+      case 9: { // read: the offset in the data's first 8 bytes
+        if (!file) return -1;
+        const off = Number(dv.getBigUint64(dp, true)), n = Math.max(0, Math.min(len, file.length - off));
+        if (n) m.set(file.subarray(off, off + n), dp);
+        return n;
+      }
+      case 15: // add a source: ask 0 = may it be offered (yes), 1 = let the user pick files now
+        if (len) this.onRequest('media-add');
+        return 1;
       default: return -1;
+    }
+  }
+
+  /** context-rate input frames for IN 1 / IN 2 (b = a for mono) */
+  feedInput(a, b, n) {
+    for (let i = 0; i < n; i++) { const w = (this.inW + i) & (IN_RING - 1); this.inL[w] = a[i]; this.inR[w] = (b ?? a)[i]; }
+    this.inW += n;
+  }
+
+  /** `frames` firmware frames of input at 48 kHz into io.in / io.in2, read IN_LAG frames behind the writes */
+  fillInput(frames) {
+    const io = new Float32Array(this.x.memory.buffer, this.ioPtr, VIBE_MAX_BLOCK * 4);
+    const step = this.outRate / VIBE_RATE;
+    if (this.inPos > this.inW - 2 || this.inPos < this.inW - IN_RING / 2) this.inPos = Math.max(0, this.inW - IN_LAG);
+    for (let i = 0; i < frames; i++) {
+      const p = this.inPos, k = Math.floor(p), t = p - k;
+      const a = k & (IN_RING - 1), b = (k + 1) & (IN_RING - 1);
+      const ok = k + 1 < this.inW;
+      io[i] = ok ? this.inL[a] + (this.inL[b] - this.inL[a]) * t : 0;
+      io[VIBE_MAX_BLOCK * 3 + i] = ok ? this.inR[a] + (this.inR[b] - this.inR[a]) * t : 0;
+      this.inPos += step;
     }
   }
 
@@ -108,7 +201,8 @@ export class VibeCore {
 
   /** one firmware block of `frames` (<= 256) into bufL/bufR from index `at` */
   pull(at, frames) {
-    this.x.vibe_wasm_audio(frames, 0);
+    if (this.inputOn) this.fillInput(frames);
+    this.x.vibe_wasm_audio(frames, this.inputOn ? 3 : 0);
     const io = new Float32Array(this.x.memory.buffer, this.ioPtr, VIBE_MAX_BLOCK * 4);
     this.bufL.set(io.subarray(VIBE_MAX_BLOCK, VIBE_MAX_BLOCK + frames), at);
     this.bufR.set(io.subarray(VIBE_MAX_BLOCK * 2, VIBE_MAX_BLOCK * 2 + frames), at);

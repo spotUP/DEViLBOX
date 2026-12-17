@@ -5,8 +5,11 @@
  *
  * Messages in:  init {wasmBinary, sampleRate, files}, noteOn {note, velocity}, noteOff {note}, allNotesOff,
  *               (note messages may carry `time`, AudioContext seconds: held in a TimedEventQueue until their frame)
- *               setParam {index, value}, event {eventType, id, down, value}, frame, save, dispose.
- * Messages out: ready {params}, error {message}, frame {screen, leds, labels, changed}, saved {files}, log {text}.
+ *               setParam {index, value}, event {eventType, id, down, value}, midi {bytes: [status, d1, d2]}, frame, save, dispose,
+ *               media {files: {name, bytes}[]} (files for the firmware's media source).
+ * Messages out: ready {params}, error {message}, frame {screen, leds, labels, changed}, saved {files}, log {text},
+ *               request {what} (vibe_host_request id, or 'media' / 'media-add': the firmware wants files).
+ * Input 0 feeds the firmware's IN 1 / IN 2 once it asked for audio input (VIBE_REQ_AUDIO_INPUT).
  */
 import { VibeCore } from './vibeCore.js';
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
@@ -29,6 +32,7 @@ class VibeHostProcessor extends AudioWorkletProcessor {
           files,
           outRate: msg.sampleRate,
           log: (text) => this.port.postMessage({ type: 'log', text }),
+          onRequest: (what) => this.port.postMessage({ type: 'request', what }),
         });
         this.port.postMessage({ type: 'ready', params: this.core.params() });
       } catch (err) {
@@ -64,6 +68,8 @@ class VibeHostProcessor extends AudioWorkletProcessor {
         }, [screen.buffer]);
         break;
       }
+      case 'midi': core.midi(msg.bytes[0], msg.bytes[1], msg.bytes[2]); break;
+      case 'media': for (const f of msg.files) core.addMedia(f.name, f.bytes); break;
       case 'save': {
         const files = await core.save();
         this.port.postMessage({ type: 'saved', files: Object.fromEntries(files) });
@@ -80,7 +86,7 @@ class VibeHostProcessor extends AudioWorkletProcessor {
     else if (ev.type === 'allNotesOff') core.allNotesOff();
   }
 
-  process(_inputs, outputs) {
+  process(inputs, outputs) {
     if (!this.alive) return false;
     const out = outputs[0];
     if (!this.core || !out || out.length === 0) return true;
@@ -88,6 +94,8 @@ class VibeHostProcessor extends AudioWorkletProcessor {
     const r = out[1] || out[0];
     // Render in segments so a queued note keys the firmware at its own frame, not at the block start
     const n = l.length;
+    const inp = inputs[0];
+    if (this.core.inputOn && inp && inp.length) this.core.feedInput(inp[0], inp[1], n);
     for (let done = 0; done < n;) {
       const now = currentTime + done / sampleRate;
       this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));

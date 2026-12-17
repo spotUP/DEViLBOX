@@ -4,7 +4,12 @@
  * A firmware silent on a MIDI note gets more tries: a key press, the pads, the Play button, a transport start (sequencers, drones),
  * then every param at its max (drones whose level knobs are zero at their centred default).
  *
+ * Firmwares that ask for audio input (vibe_host_request AUDIO_INPUT: sampler, vox) get a 220 Hz sine on IN 1 / IN 2;
+ * every firmware sees one test WAV (test.wav, 1 s 440 Hz) in the "files" media source (player).
+ *
  *   nice -n 19 npx tsx tools/vibe-hub-check.ts [--only <id>] [--failed] [--force]
+ *   npx tsx tools/vibe-hub-check.ts --sync-kinds <hub index.json>   (fill manifest `kind` from the hub's catalogue,
+ *     https://play.thefirmwarehub.com/firmware/index.json, downloaded by hand)
  *
  * Each firmware runs in its own child process with a timeout, so a firmware that hangs or traps fails only its row.
  * Rows go to test-data/vibe-hub-check.json as each finishes; a passed row is skipped unless --force or --only.
@@ -23,6 +28,15 @@ const PLAY_BUTTON = 23;
 
 interface Row { id: string; ok: boolean; step: string; error?: string; params?: number; rms?: number; trigger?: 'midi' | 'key' | 'pads' | 'play' | 'transport' | 'knobs'; screenPixels?: number; at: string }
 
+/** 16-bit mono PCM WAV: the test file for media firmwares (player). */
+function testWav(seconds = 1, hz = 440, rate = 48000): Uint8Array {
+  const n = seconds * rate, b = new DataView(new ArrayBuffer(44 + n * 2)), str = (o: number, t: string) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, rate, true); b.setUint32(28, rate * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); str(36, 'data'); b.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * hz * i / rate) * 16000), true);
+  return new Uint8Array(b.buffer);
+}
+
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : undefined; };
 
 /** Child: one firmware, prints its row as JSON on the last stdout line. */
@@ -31,10 +45,14 @@ async function checkOne(id: string): Promise<Row> {
   try {
     const core = await VibeCore.create(readFileSync(path.join(HUB, id, 'firmware.wasm')), { outRate: VIBE_RATE });
     row.step = 'params'; row.params = core.params().length;
-    const l = new Float32Array(256), r = new Float32Array(256);
+    core.addMedia('test.wav', testWav());
+    const l = new Float32Array(256), r = new Float32Array(256), sine = new Float32Array(256);
+    let phase = 0;
     const rms = (blocks: number) => {
       let sum = 0;
-      for (let b = 0; b < blocks; b++) { core.render(l, r, 256); for (let i = 0; i < 256; i++) sum += l[i] * l[i] + r[i] * r[i]; }
+      for (let b = 0; b < blocks; b++) {
+        if (core.inputOn) { for (let i = 0; i < 256; i++) sine[i] = 0.5 * Math.sin(phase += 2 * Math.PI * 220 / VIBE_RATE); core.feedInput(sine, sine, 256); }
+        core.render(l, r, 256); for (let i = 0; i < 256; i++) sum += l[i] * l[i] + r[i] * r[i]; }
       return Math.sqrt(sum / (blocks * 512));
     };
     row.step = 'render';
@@ -67,6 +85,20 @@ async function checkOne(id: string): Promise<Row> {
     row.error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
   }
   return row;
+}
+
+const kindsFrom = arg('--sync-kinds');
+if (kindsFrom) {
+  const hub: { id: string; kind?: string }[] = JSON.parse(readFileSync(kindsFrom, 'utf8'));
+  const byId = new Map(hub.map((h) => [h.id, h.kind]));
+  const file = path.join(HUB, 'manifest.json');
+  const list: { id: string; kind?: string }[] = JSON.parse(readFileSync(file, 'utf8'));
+  for (const m of list) { const k = byId.get(m.id); if (k) m.kind = k; }
+  writeFileSync(file, JSON.stringify(list, null, 1) + '\n');
+  const counts: Record<string, number> = {};
+  for (const m of list) counts[m.kind ?? '(none)'] = (counts[m.kind ?? '(none)'] ?? 0) + 1;
+  console.log(JSON.stringify(counts));
+  process.exit(0);
 }
 
 const one = arg('--one');

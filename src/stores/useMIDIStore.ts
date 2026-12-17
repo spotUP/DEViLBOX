@@ -192,6 +192,17 @@ export function routeTrackerPitchWheel(pitchBend: number): void {
   }
 }
 
+/** Synths that take raw MIDI (VibeHostSynth.midiIn: the firmware reads its own CCs, as on the hub page) get every CC
+ *  of the MIDI target instrument as well; the knob-bank routing below still runs. */
+function forwardRawMidi(status: number, d1: number, d2: number): void {
+  const target = getMidiTargetInstrument();
+  if (!target) return;
+  for (const s of getToneEngine().instancesOf(target.id)) {
+    const fwd = (s as { midiIn?: unknown } | null)?.midiIn;
+    if (typeof fwd === 'function') fwd.call(s, status, d1, d2);
+  }
+}
+
 // Grid MIDI mapping helpers
 function getGridMappingKey(channel: number, controller: number): string {
   return `${channel}:${controller}`;
@@ -660,6 +671,7 @@ export const useMIDIStore = create<MIDIStore>()(
 
               // Handle CC messages
               if (message.type === 'cc' && message.cc !== undefined && message.value !== undefined) {
+                forwardRawMidi(0xB0, message.cc, message.value);
 
                 // When a DJ controller preset is active, it handles its own CCs via DJControllerMapper.
                 // Skip useMIDIStore routing for CCs that fall in the preset's mapped range.

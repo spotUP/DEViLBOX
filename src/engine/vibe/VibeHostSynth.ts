@@ -36,6 +36,17 @@ export interface VibeFrame {
 /** VIBE ABI event types (vibe_sdk.h). */
 export const VIBE_EVENT = { PAD: 1, KEY: 2, BUTTON: 3, ENCODER: 4, TOUCH: 16, FADER: 17, SAVE: 18 } as const;
 
+/** What the firmware asked the host for (vibe_host_request, media ops): drives VibeHostIoBar. */
+export interface VibeHostRequests {
+  /** VIBE_REQ_AUDIO_INPUT: IN 1 / IN 2 are on; connect a source to `input`. */
+  audioInput: boolean;
+  /** the firmware looked for media (vibe_media_sources): offer a file loader. */
+  media: boolean;
+  /** bumped on vibe_media_add(1): the firmware's own "add" row asks the user to pick files now. */
+  mediaAddSeq: number;
+}
+const VIBE_REQ_AUDIO_INPUT = 2;
+
 const toBase64 = (bytes: Uint8Array): string => {
   let s = '';
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
@@ -46,6 +57,12 @@ const fromBase64 = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) =
 export class VibeHostSynth implements DevilboxSynth {
   readonly name = 'VibeHostSynth';
   readonly output: GainNode;
+  /** IN 1 / IN 2 of the firmware (stereo); silent until the firmware asks for audio input. */
+  readonly input: GainNode;
+  private _requests: VibeHostRequests = { audioInput: false, media: false, mediaAddSeq: 0 };
+  private _requestListeners = new Set<() => void>();
+  /** Files loaded for the media source, sent again when the firmware reloads. */
+  private _media: { name: string; bytes: Uint8Array }[] = [];
   private config: VibeHostConfig;
   private _worklet: AudioWorkletNode | null = null;
   private _ready = false;
@@ -61,6 +78,7 @@ export class VibeHostSynth implements DevilboxSynth {
   constructor(config: Partial<VibeHostConfig> = {}) {
     this.config = { ...DEFAULT_VIBE_HOST, ...config };
     this.output = getDevilboxAudioContext().createGain();
+    this.input = getDevilboxAudioContext().createGain();
     void this.init();
   }
 
@@ -84,12 +102,14 @@ export class VibeHostSynth implements DevilboxSynth {
       const buf = await wasm;
       if (gen !== this._loadGen) return;
       const wasmBinary = buf.slice(0);
-      this._worklet = new AudioWorkletNode(ctx, 'vibe-host-processor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+      this._worklet = new AudioWorkletNode(ctx, 'vibe-host-processor', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       this._worklet.port.onmessage = (e: MessageEvent) => this.onMessage(e.data);
       const files: Record<string, Uint8Array> = {};
       for (const [name, b64] of Object.entries(this.config.store)) files[name] = fromBase64(b64);
       this._worklet.port.postMessage({ type: 'init', wasmBinary, sampleRate: ctx.sampleRate, files }, [wasmBinary]);
       this._worklet.connect(this.output);
+      this.input.connect(this._worklet);
+      if (this._media.length) this.post({ type: 'media', files: this._media.map((f) => ({ name: f.name, bytes: f.bytes.slice() })) });
       connectKeepalive(this._worklet, ctx);
     } catch (err) {
       console.error('[VibeHostSynth] init failed:', err);
@@ -109,11 +129,43 @@ export class VibeHostSynth implements DevilboxSynth {
     } else if (msg.type === 'saved') {
       const files = msg.files as Record<string, Uint8Array>;
       this._saveWaiters.splice(0).forEach((w) => w(files));
+    } else if (msg.type === 'request') {
+      const r = this._requests, what = msg.what;
+      this._requests = {
+        audioInput: r.audioInput || what === VIBE_REQ_AUDIO_INPUT,
+        media: r.media || what === 'media' || what === 'media-add',
+        mediaAddSeq: r.mediaAddSeq + (what === 'media-add' ? 1 : 0),
+      };
+      this._requestListeners.forEach((l) => l());
     } else if (msg.type === 'error') {
       console.error('[VibeHostSynth]', msg.message);
     } else if (msg.type === 'log') {
       console.debug('[VibeHost firmware]', msg.text);
     }
+  }
+
+  /** What the firmware asked for so far (a new object on each change, for useSyncExternalStore). */
+  get requests(): VibeHostRequests { return this._requests; }
+  onRequestsChange(listener: () => void): () => void {
+    this._requestListeners.add(listener);
+    return () => { this._requestListeners.delete(listener); };
+  }
+
+  /** Raw MIDI to the firmware as VIBE_EV_MIDI (CCs, bend, aftertouch), the way the hub page forwards Web MIDI. */
+  midiIn(status: number, d1: number, d2: number): void {
+    if (this._ready) this.post({ type: 'midi', bytes: [status, d1, d2] });
+  }
+
+  /** Pitch wheel -1..1 (pitchWheel.ts default form) as a MIDI pitch-bend message, channel 1. */
+  pitchBend(bend: number): void {
+    const v = Math.max(0, Math.min(16383, Math.round(8192 + bend * (bend < 0 ? 8192 : 8191))));
+    this.midiIn(0xE0, v & 127, v >> 7);
+  }
+
+  /** Files (MP3, WAV, ...) for the firmware's media source; the firmware reads and decodes the raw bytes itself. */
+  addMediaFiles(files: { name: string; bytes: Uint8Array }[]): void {
+    this._media.push(...files);
+    this.post({ type: 'media', files: files.map((f) => ({ name: f.name, bytes: f.bytes.slice() })) });
   }
 
   private post(msg: Record<string, unknown>): void { this._worklet?.port.postMessage(msg); }
@@ -138,11 +190,14 @@ export class VibeHostSynth implements DevilboxSynth {
     this.stopWorklet();
     this._ready = false;
     this._params = [];
+    this._requests = { audioInput: false, media: false, mediaAddSeq: 0 };
+    this._requestListeners.forEach((l) => l());
     void this.init();
   }
 
   private stopWorklet(): void {
     this.post({ type: 'dispose' });
+    try { this.input.disconnect(); } catch { /* not connected yet */ }
     this._worklet?.disconnect();
     this._worklet = null;
   }
