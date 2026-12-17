@@ -5260,6 +5260,9 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
   "game-boy": [
     "game-boy.svg"
   ],
+  "game-boy-color": [
+    "game-boy-color.svg"
+  ],
   "sega-mark-iii": [
     "sega-mark-iii.svg"
   ],
@@ -5380,6 +5383,18 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
   "pokemon-mini": [
     "pokemon-mini.svg"
   ],
+  "fasttracker-2": [
+    "ms-dos.svg"
+  ],
+  "impulse-tracker-2": [
+    "ms-dos.svg"
+  ],
+  "scream-tracker-3": [
+    "ms-dos.svg"
+  ],
+  "scream-tracker-2": [
+    "ms-dos.svg"
+  ],
   "soundtracker-pro-ii": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
@@ -5452,6 +5467,9 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
+  "sid-wizard": [
+    "commodore-64.svg"
+  ],
   "digibooster": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
@@ -5496,6 +5514,9 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
+  "digital-symphony": [
+    "acorn-archimedes.svg"
+  ],
   "puma-tracker": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
@@ -5516,13 +5537,55 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
+  "velvet-studio": [
+    "ms-dos.svg"
+  ],
+  "tcb-tracker": [
+    "atari-st.svg"
+  ],
   "music-maker-dire-cracks": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
+  "monotone": [
+    "ms-dos.svg"
+  ],
   "stonetracker": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
+  ],
+  "nerdtracker-ii": [
+    "ms-dos.svg"
+  ],
+  "composer-669": [
+    "ms-dos.svg"
+  ],
+  "multitracker": [
+    "ms-dos.svg"
+  ],
+  "farandole-composer": [
+    "ms-dos.svg"
+  ],
+  "polytracker": [
+    "ms-dos.svg"
+  ],
+  "ultra-tracker": [
+    "ms-dos.svg"
+  ],
+  "imago-orpheus": [
+    "ms-dos.svg"
+  ],
+  "digitrakker": [
+    "ms-dos.svg"
+  ],
+  "real-tracker": [
+    "ms-dos.svg"
+  ],
+  "disorder-tracker-2": [
+    "ms-dos.svg"
+  ],
+  "fm-tracker": [
+    "ms-dos.svg"
   ],
   "sound-factory": [
     "commodore-amiga.svg"
@@ -5542,6 +5605,9 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
   "mark-ii-sound-system": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
+  ],
+  "axs": [
+    "ms-dos.svg"
   ],
   "earache": [
     "commodore-amiga.svg",

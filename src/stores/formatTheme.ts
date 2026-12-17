@@ -100,7 +100,7 @@ export interface FormatThemeLayers {
   font?: { family: string; cellPx: number; rowPx?: number; uppercase?: boolean; url?: string; big?: { family: string; url: string } };
   /** Extra CSS custom properties (device case, lens, buttons, bevel, glow ...). Keys start with `--ft-`. */
   cssVars?: Readonly<Record<`--ft-${string}`, string>>;
-  /** Platform logos shown at the right end of the top bar, as in the design card (public/images/platform-logos). */
+  /** Platform logos shown at the right side of the FT2 toolbar (PlatformLogos.tsx), from the design card (public/images/platform-logos). */
   logos?: readonly string[];
   /** Row number format of the pattern grid (design card `grid`); else the user's hex/decimal setting. */
   rowNumber?: 'hex2' | 'dec2' | 'dec3' | 'hex4';

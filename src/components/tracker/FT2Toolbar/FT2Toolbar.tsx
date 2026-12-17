@@ -36,6 +36,7 @@ import { setFormatPlaybackPlaying, resetFormatPlaybackState } from '@engine/Form
 import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useCursorStore, songStartRow } from '@stores/useCursorStore';
+import { PlatformLogos } from './PlatformLogos';
 import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones, Tags, ChevronDown } from 'lucide-react';
 import { UpRoughGenerateDialog } from '@components/dialogs/UpRoughGenerateDialog';
 import { Fm1DubGenerateDialog } from '@components/dialogs/Fm1DubGenerateDialog';
@@ -626,6 +627,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
 
   return (
     <div className="ft2-toolbar">
+      <PlatformLogos rows={!editorFullscreen && stripCollapsed ? 2 : 1} />
       {editorFullscreen ? (
         /* Fullscreen compact mode: single row with numerics + action buttons side by side */
         <div className="flex items-center gap-1.5 w-full overflow-x-auto no-scrollbar py-[3px] px-[3px]">

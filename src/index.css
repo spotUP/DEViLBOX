@@ -2000,6 +2000,28 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
   padding: 4px 14px;
 }
 
+/* Platform logos of a format look (PlatformLogos.tsx), right side, as tall as the panel.
+   Column 1 is as wide as the controls want (auto = their max-content), the logos get only the
+   room left over: they shrink, then vanish, and never squeeze a control. */
+.ft2-toolbar:has(> .ft2-logos) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.ft2-toolbar:has(> .ft2-logos) > * {
+  grid-column-start: 1;
+  min-width: 0;
+}
+
+/* !important: looks give every toolbar child one row's height (pt23-look.css); the logos span the rows. */
+.ft2-toolbar > .ft2-logos {
+  grid-column-start: 2;
+  position: relative;
+  align-self: stretch;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
 .ft2-toolbar-row {
   display: flex;
   /* Wrap, never squeeze: a narrow toolbar (side panel open) puts sections on a new line instead of overlapping them. */
