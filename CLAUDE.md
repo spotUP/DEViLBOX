@@ -93,7 +93,7 @@ These the **only** valid colour classes. Don't invent class name — not in list
 - Opacity variant: append `/<opacity>` — `bg-accent-primary/10`, `border-accent-primary/50`.
 - Focus ring: `focus:ring-accent-primary`; use `focus:ring-1` compact panel, not `focus:ring-2`.
 - Inputs / controls: `bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs`.
-- Compact panel typography: `text-[10px] font-mono` labels, `text-[9px] font-mono` badges. **Never** `text-sm font-semibold` in side panel — that for full-page layout.
+- Panel typography: labels in the UI font (Inter), sizes `text-[10px]` (knob / field label), `text-[11px]` (button, input, section title), `text-xs` (12px, modal title), `text-sm` (14px, page heading only); `text-[9px]` badges only, nothing smaller. `font-mono` only for numbers and pattern data (values, readouts, hex, note cells). No `uppercase`, no `tracking-*`, no weight above `font-medium`; buttons `font-normal`. Spec: `thoughts/shared/design/standard-theme/spec-2026-12-17.md`.
 
 #### UI component allowlist
 
