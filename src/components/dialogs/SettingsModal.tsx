@@ -83,12 +83,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   useModalClose({ isOpen: true, onClose });
 
   return (
-    <div className="fixed inset-0 bg-dark-bg/50 flex items-center justify-center z-[99990] p-4">
-      <div 
+    // No backdrop (owner 2026-12-17): settings apply live, so the app behind stays visible and clickable.
+    <div className="fixed inset-0 flex items-center justify-center z-[99990] p-4 pointer-events-none">
+      <div
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         tabIndex={-1}
-        className="bg-ft2-bg border-2 border-ft2-border w-full max-w-2xl shadow-xl outline-none"
+        className="bg-ft2-bg border-2 border-ft2-border w-full max-w-2xl shadow-xl outline-none pointer-events-auto"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-ft2-header border-b-2 border-ft2-border">
