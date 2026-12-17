@@ -25,7 +25,7 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Play, Settings } from 'lucide-react';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getActiveBpm } from '@/engine/dub/DubActions';
 import { subscribeDubRouter, subscribeDubRelease, fire as fireDub } from '@/engine/dub/DubRouter';
@@ -1458,23 +1458,19 @@ export const DubDeckStrip: React.FC = () => {
                   in the shared op panel, and act on the channel your hand is
                   on. HOLD went with them; sustained dubbing is a bus gesture
                   aimed at a target, not a per-channel switch. */}
-              <button
-                className={
-                  'px-2 py-0.5 rounded border w-full text-[10px] font-bold transition-all duration-150 ' +
-                  (isTarget
-                    ? 'bg-accent-primary/30 border-accent-primary text-accent-primary'
-                    : isHeld
-                      ? 'bg-accent-primary border-accent-primary text-text-inverse'
-                      : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted hover:text-text-primary hover:border-accent-primary')
-                }
+              <Button
+                size="sm"
+                fullWidth
+                variant={isTarget || isHeld ? 'primary' : 'default'}
+                aria-pressed={isTarget}
                 onClick={() => (isTarget ? clearOpTarget() : touchOpTarget(i))}
                 title={isTarget
                   ? `Ch ${i + 1} is what the op panel will act on — click to go back to all channels`
                   : `Aim the op panel at Ch ${i + 1}. Touching this channel's fader does the same, as it does on a desk.`}
                 disabled={!busEnabled}
               >
-                {isTarget ? 'AIMED' : 'AIM'}
-              </button>
+                Aim
+              </Button>
               </div>
               {/* Right column: fader fills the stack's height, readout under it */}
               <div className="flex flex-col items-center gap-1 shrink-0 min-h-0">
@@ -1533,28 +1529,23 @@ export const DubDeckStrip: React.FC = () => {
           like a channel card, but it is the ninth COLUMN of the device and a
           column is one thing wide. */}
       <span className="text-xs font-bold text-accent-primary leading-none">MASTER</span>
-      <button
-        className={
-          'px-1 py-0.5 rounded border w-full text-[9px] font-mono leading-none transition-colors ' +
-          (targetChannels.length === 1
-            ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-            : 'bg-dark-bgTertiary border-dark-border text-text-muted')
-        }
+      <Button
+        size="sm"
+        fullWidth
+        variant={targetChannels.length === 1 ? 'primary' : 'default'}
+        aria-pressed={targetChannels.length === 1}
         onClick={() => clearOpTarget()}
         title={targetChannels.length === 1
           ? `The ops act on ${targetLabel}. Click to act on every channel again.`
           : 'The ops act on every channel. Ride a channel fader, or press its AIM, to aim at one.'}
       >
         {targetLabel}
-      </button>
-      <button
+      </Button>
+      <Button
+        size="sm"
+        fullWidth
+        variant={anySend ? 'primary' : 'default'}
         aria-pressed={anySend}
-        className={
-          'px-2 py-1 rounded border w-full text-[9px] font-bold transition-all duration-150 ' +
-          (anySend
-            ? 'bg-accent-primary/20 border-accent-primary text-accent-primary hover:bg-accent-error/20 hover:border-accent-error hover:text-accent-error'
-            : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary hover:border-accent-primary')
-        }
         onClick={() => {
           const to = anySend ? 0 : 1.0;
           useMixerStore.getState().setAllChannelDubSends(to);
@@ -1562,8 +1553,8 @@ export const DubDeckStrip: React.FC = () => {
         title={anySend ? 'Zero all channel sends' : 'Set all channel sends to 100%'}
         disabled={!busEnabled}
       >
-        {anySend ? 'NONE' : 'ALL'}
-      </button>
+        {anySend ? 'None' : 'All'}
+      </Button>
       <div className="flex-1 min-h-0 flex items-stretch">
         <Fader
           value={masterSendValue}
@@ -1622,31 +1613,26 @@ export const DubDeckStrip: React.FC = () => {
               The target is invisible otherwise, and then aiming an op is a
               guess — the one risk the design names as fatal to the idea.
               Click to go back to every channel. */}
-          <button
-            className={
-              'px-1 py-0.5 rounded border w-full text-[9px] font-mono leading-none transition-colors ' +
-              (targetChannels.length === 1
-                ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-                : 'bg-dark-bgTertiary border-dark-border text-text-muted')
-            }
+          <Button
+            size="sm"
+            fullWidth
+            variant={targetChannels.length === 1 ? 'primary' : 'default'}
+            aria-pressed={targetChannels.length === 1}
             onClick={() => clearOpTarget()}
             title={targetChannels.length === 1
               ? `The ops act on ${targetLabel}. Click to act on every channel again.`
               : 'The ops act on every channel. Ride a channel fader, or press its AIM, to aim at one.'}
           >
             {targetLabel}
-          </button>
+          </Button>
           {/* Same skeleton as a channel card: where a channel has its role
               and filter selects, the master has ALL / NONE. The fader column
               on the right is then identical to a channel's. */}
-          <button
+          <Button
+            size="sm"
+            fullWidth
+            variant={anySend ? 'primary' : 'default'}
             aria-pressed={anySend}
-            className={
-              'px-2 py-1 rounded border w-full text-[9px] font-bold transition-all duration-150 ' +
-              (anySend
-                ? 'bg-accent-primary/20 border-accent-primary text-accent-primary hover:bg-accent-error/20 hover:border-accent-error hover:text-accent-error'
-                : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary hover:border-accent-primary')
-            }
             onClick={() => {
               if (anySend) {
                 useMixerStore.getState().setAllChannelDubSends(0);
@@ -1657,8 +1643,8 @@ export const DubDeckStrip: React.FC = () => {
             title={anySend ? 'Zero all channel sends' : 'Set all channel sends to 100%'}
             disabled={!busEnabled}
           >
-            {anySend ? 'NONE' : 'ALL'}
-          </button>
+            {anySend ? 'None' : 'All'}
+          </Button>
           {/* The Rvb / Swp row a channel card has here, as an invisible copy
               of the same markup: the master's grid then lands on exactly the
               channels' line and the card is exactly their height. A margin
@@ -1723,19 +1709,17 @@ export const DubDeckStrip: React.FC = () => {
               </button>
             );
           })}
-          <button
-            className={
-              'px-2.5 py-1 rounded border w-full text-xs font-bold transition-all duration-150 ' +
-              'bg-dark-bgTertiary border-dark-borderLight text-text-primary hover:border-accent-primary'
-            }
+          <Button
+            size="sm"
+            fullWidth
             onClick={() => {
               for (let i = 0; i < visibleChannelCount; i++) toggleHold(i);
             }}
             title="HOLD all channels — sustained dubbing on every channel (restores prior sends when released)"
             disabled={!busEnabled}
           >
-            HOLD
-          </button>
+            Hold All
+          </Button>
           </div>
           </div>
           {/* Right column: fader fills the card's height, readout under it —
@@ -1763,14 +1747,14 @@ export const DubDeckStrip: React.FC = () => {
         </div>
         {/* Separator */}
         <div className="w-px h-32 bg-dark-border shrink-0 self-center" />
-        {sendsFeedWholeMix && (
-          <span
-            className="shrink-0 self-center text-[9px] font-mono text-accent-warning [writing-mode:vertical-rl]"
-            title="This song has no separate channel outputs, so every channel send and move takes the whole mix"
-          >
-            Whole Mix
-          </span>
-        )}
+        {/* Reserved, hidden when not needed: the flag flips when the bus comes up, and mounting it then shoved every channel card sideways. */}
+        <span
+          className={'shrink-0 self-center text-[9px] font-mono text-accent-warning [writing-mode:vertical-rl]' + (sendsFeedWholeMix ? '' : ' invisible')}
+          aria-hidden={!sendsFeedWholeMix}
+          title="This song has no separate channel outputs, so every channel send and move takes the whole mix"
+        >
+          Whole Mix
+        </span>
         {Array.from({ length: visibleChannelCount }, (_, i) => renderChannelCard(i))}
       </div>
   </>);
@@ -1859,25 +1843,24 @@ export const DubDeckStrip: React.FC = () => {
         >
           Dub Deck
         </Button>
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (busEnabled
-              ? 'bg-accent-primary/10 border-accent-primary text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary')
-          }
+        {/* Toggles are design-system Buttons with aria-pressed, so every card look
+            (ProTracker bevel included) draws their on state, and their labels
+            keep one width on and off: a label that grew from "OFF" to "ON"
+            reflowed the wrapping header row (owner 2026-12-17: "it jumps"). */}
+        <Button
+          size="sm"
+          variant={busEnabled ? 'primary' : 'default'}
+          aria-pressed={busEnabled}
           onClick={() => { setDubBusPower(!busEnabled); setStripCollapsed(busEnabled); }}
-          title={busEnabled ? 'Dub Bus ON — click to disable' : 'Dub Bus OFF — click to enable'}
+          title={busEnabled ? 'Dub Bus is on — click to switch it off' : 'Dub Bus is off — click to switch it on'}
         >
-          Bus {busEnabled ? 'ON' : 'OFF'}
-        </button>
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (armed
-              ? `bg-accent-primary/20 border-accent-primary text-accent-primary ${capturedRecently ? 'animate-pulse' : ''}`
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary')
-          }
+          Bus
+        </Button>
+        <Button
+          size="sm"
+          variant={armed ? 'primary' : 'default'}
+          aria-pressed={armed}
+          className={armed && capturedRecently ? 'animate-pulse' : ''}
           onClick={() => {
             if (!armed) {
               clearDubCurvesForCurrentPattern();
@@ -1887,8 +1870,8 @@ export const DubDeckStrip: React.FC = () => {
           title={armed ? 'Recording armed — click to stop' : 'Arm recording (clears previous dub curves)'}
           disabled={!busEnabled}
         >
-          ● REC {armed ? 'armed' : 'off'}
-        </button>
+          Record
+        </Button>
         {/* Unified style — sets both engineer bus character AND AutoDub persona. */}
         <span className="text-text-muted ml-2">STYLE</span>
         <CustomSelect
@@ -1899,12 +1882,14 @@ export const DubDeckStrip: React.FC = () => {
           title="Dub style — sets the engineer sound coloring (bus EQ, echo, spring) AND the AutoDub performance persona simultaneously."
           disabled={!busEnabled}
         />
-        <button data-ui="button"
-          className="px-2 py-1 rounded border bg-dark-bgTertiary border-dark-border text-text-muted hover:text-accent-primary hover:border-accent-primary transition-colors disabled:opacity-40"
+        <Button
+          size="sm"
+          icon={<Play size={12} />}
           onClick={auditionCurrentStyle}
           disabled={!busEnabled}
           title={`Audition ${currentStyle.label} — apply channel sends + fire the signature move`}
-        >▶</button>
+          aria-label={`Audition ${currentStyle.label}`}
+        />
         <span className="text-text-muted ml-2">ECHO</span>
         <CustomSelect
           className="bg-dark-bgTertiary border border-dark-border rounded py-1 text-text-primary text-xs font-mono"
@@ -1924,28 +1909,21 @@ export const DubDeckStrip: React.FC = () => {
         {/* A/B compare — swaps live settings with the snapshot captured
             the last time a character preset was loaded. Disabled until
             the first preset load. Like a hardware desk compare button. */}
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (dubBusStash
-              ? 'bg-dark-bgTertiary border-dark-border text-text-primary hover:bg-dark-bgHover'
-              : 'bg-dark-bgTertiary border-dark-border text-text-muted opacity-50 cursor-not-allowed')
-          }
+        <Button
+          size="sm"
           onClick={() => swapDubBusStash()}
           disabled={!busEnabled || !dubBusStash}
           title={dubBusStash
-            ? `A/B — swap with stash (${dubBusStash.characterPreset})`
-            : 'A/B — load a character preset first to enable compare'}
+            ? `Compare — swap with stash (${dubBusStash.characterPreset})`
+            : 'Compare — load a character preset first to enable it'}
         >
-          A/B
-        </button>
+          Compare
+        </Button>
         {/* Auto Dub — direct toggle + gear for settings */}
-        <button data-ui="button"
-          className={`px-2.5 py-1 rounded border transition-colors text-xs font-mono ${
-            autoDubEnabled
-              ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-          }`}
+        <Button
+          size="sm"
+          variant={autoDubEnabled ? 'primary' : 'default'}
+          aria-pressed={autoDubEnabled}
           onClick={handleAutoDubToggle}
           /* Never disabled.
            *
@@ -1967,22 +1945,22 @@ export const DubDeckStrip: React.FC = () => {
               ? 'Auto Dub — click to enable autonomous dub performance'
               : 'Auto Dub — click to switch the dub bus on and start'}
         >
-          {autoDubEnabled ? '● AUTO DUB' : '○ AUTO DUB'}
-        </button>
-        <button data-ui="button"
+          Auto Dub
+        </Button>
+        <Button
           ref={autoDubSettingsBtnRef}
-          className="px-1.5 py-1 rounded border bg-dark-bgTertiary border-dark-borderLight text-text-muted hover:text-accent-primary hover:border-accent-primary transition-colors text-xs disabled:opacity-40"
+          size="sm"
+          icon={<Settings size={12} />}
           onClick={() => setAutoDubSettingsOpen(v => !v)}
           disabled={!busEnabled}
           title="Auto Dub settings — intensity and move blacklist"
-        >⚙</button>
+          aria-label="Auto Dub settings"
+        />
         {/* EQ mode — cycle Off → Sweeps → Improv → Both. Visible so user can find it. */}
-        <button data-ui="button"
-          className={`px-1.5 py-1 rounded border transition-colors text-[9px] font-mono disabled:opacity-40 ${
-            autoDubEqMode !== 'off'
-              ? 'border-accent-primary bg-accent-primary/10 text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted hover:text-text-primary'
-          }`}
+        <Button
+          size="sm"
+          variant={autoDubEqMode !== 'off' ? 'primary' : 'default'}
+          aria-pressed={autoDubEqMode !== 'off'}
           onClick={() => {
             const cycle: typeof autoDubEqMode[] = ['off', 'collaborative', 'improv', 'both'];
             const next = cycle[(cycle.indexOf(autoDubEqMode) + 1) % cycle.length];
@@ -1991,69 +1969,54 @@ export const DubDeckStrip: React.FC = () => {
           disabled={!busEnabled}
           title={`Auto Dub EQ: ${autoDubEqMode} — click to cycle Off → Sweeps → Improv → Both`}
         >
-          EQ:{autoDubEqMode === 'off' ? 'Off' : autoDubEqMode === 'collaborative' ? 'Sweeps' : autoDubEqMode === 'improv' ? 'Improv' : '★Both'}
-        </button>
+          EQ: {autoDubEqMode === 'off' ? 'Off' : autoDubEqMode === 'collaborative' ? 'Sweeps' : autoDubEqMode === 'improv' ? 'Improv' : 'Both'}
+        </Button>
         <AutoDubPanel busEnabled={busEnabled} open={autoDubSettingsOpen} onClose={() => setAutoDubSettingsOpen(false)} anchorRef={autoDubSettingsBtnRef} />
         <>
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (ghostBus
-              ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary')
-          }
+        <Button
+          size="sm"
+          variant={ghostBus ? 'primary' : 'default'}
+          aria-pressed={ghostBus}
           onClick={() => setGhostBus(!ghostBus)}
           title={ghostBus ? 'Bus Bleed ON — every channel bleeds through the dub return at -36 dB, even when muted in main' : 'Bus Bleed — parallel -36 dB bleed so muted channels stay faintly audible through the dub return'}
           disabled={!busEnabled}
         >
-          BLEED {ghostBus ? 'ON' : 'OFF'}
-        </button>
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (masterChorus
-              ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary')
-          }
+          Bus Bleed
+        </Button>
+        <Button
+          size="sm"
+          variant={masterChorus ? 'primary' : 'default'}
+          aria-pressed={masterChorus}
           onClick={() => setMasterChorus(!masterChorus)}
           title={masterChorus ? 'Master Chorus ON — dub finisher smear on the whole output' : 'Master Chorus OFF — enable for a smooth trippy polish on the full mix'}
           disabled={!busEnabled}
         >
-          CHORUS
-        </button>
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (clubSim
-              ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary')
-          }
+          Chorus
+        </Button>
+        <Button
+          size="sm"
+          variant={clubSim ? 'primary' : 'default'}
+          aria-pressed={clubSim}
           onClick={() => setClubSim(!clubSim)}
           title={clubSim ? 'Club Simulator ON — a 2.5 s sound-system room on the whole mix, 82 % added on top of the dry (venue check; turn off to mix)' : 'Club Simulator — hear the whole mix in a 2.5 s sound-system room (venue check)'}
           disabled={!busEnabled}
         >
-          CLUB
-        </button>
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (quantize
-              ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary')
-          }
+          Club Simulator
+        </Button>
+        <Button
+          size="sm"
+          variant={quantize ? 'primary' : 'default'}
+          aria-pressed={quantize}
           onClick={() => setQuantize(!quantize)}
           title={quantize ? 'Quantize ON — dub move timings snap to nearest row for cleaner lane recordings' : 'Quantize OFF — moves record at exact timing (free-form)'}
           disabled={!busEnabled}
         >
-          QUANTIZE
-        </button>
-        <button
-          className={
-            'px-2.5 py-1 rounded border transition-colors ' +
-            (chainOrder !== 'echoSpring'
-              ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-              : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary')
-          }
+          Quantize
+        </Button>
+        <Button
+          size="sm"
+          variant={chainOrder !== 'echoSpring' ? 'primary' : 'default'}
+          aria-pressed={chainOrder !== 'echoSpring'}
           onClick={() => {
             const next = chainOrder === 'echoSpring' ? 'springEcho' : chainOrder === 'springEcho' ? 'parallel' : 'echoSpring';
             setDubBus({ chainOrder: next, characterPreset: dubBusSettings.characterPreset });
@@ -2066,33 +2029,31 @@ export const DubDeckStrip: React.FC = () => {
           disabled={!busEnabled}
         >
           {chainOrder === 'echoSpring' ? 'Echo → Spring' : chainOrder === 'springEcho' ? 'Spring → Echo' : 'Echo + Spring'}
-        </button>
+        </Button>
         {/* ── Mic controls ─────────────────────────────────────────────── */}
         <div className="flex items-center gap-1.5 ml-2">
-          <button
-            className={
-              'px-2.5 py-1 rounded border transition-colors text-xs font-bold ' +
-              (micActive
-                ? 'bg-accent-primary/20 border-accent-primary text-accent-primary animate-pulse'
-                : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:text-text-primary hover:border-accent-primary')
-            }
+          <Button
+            size="sm"
+            variant={micActive ? 'primary' : 'default'}
+            aria-pressed={micActive}
+            className={micActive ? 'animate-pulse' : ''}
             onClick={() => void toggleMic()}
-            title={micActive ? 'Mic ON — routing to dub bus. Click to stop.' : 'Mic OFF — click to route microphone into dub bus (for MC vocals, dub siren, Toast)'}
+            title={micActive ? 'Microphone on — routing to dub bus. Click to stop.' : 'Microphone off — click to route the microphone into the dub bus (for MC vocals, dub siren, Toast)'}
             disabled={!busEnabled}
           >
-            MIC {micActive ? 'ON' : 'OFF'}
-          </button>
-          {micActive && (
-            <Fader
-              orientation="horizontal" size="sm" length={64}
-              min={0} max={1.5} value={micGain}
-              onChange={(g) => {
-                setMicGain(g);
-                micTapRef.current?.setGain(g);
-              }}
-              title={`Mic gain: ${micGain.toFixed(2)}×`}
-            />
-          )}
+            Microphone
+          </Button>
+          {/* Always mounted, greyed while the mic is off, so switching it on does not reflow the row. */}
+          <Fader
+            orientation="horizontal" size="sm" length={64}
+            min={0} max={1.5} value={micGain}
+            disabled={!micActive}
+            onChange={(g) => {
+              setMicGain(g);
+              micTapRef.current?.setGain(g);
+            }}
+            title={`Mic gain: ${micGain.toFixed(2)}×`}
+          />
         </div>
         </>
         <span className="flex-1" />
@@ -2103,12 +2064,10 @@ export const DubDeckStrip: React.FC = () => {
           bus sounded like a minute ago. Pointer capture so a finger that
           slides off the button still hands the colour back.
         */}
-        <button
-          className={`px-2.5 py-1 rounded font-semibold text-xs ${
-            auditioning
-              ? 'bg-accent-primary text-text-inverse'
-              : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
-          }`}
+        <Button
+          size="sm"
+          variant={auditioning ? 'primary' : 'default'}
+          aria-pressed={auditioning}
           disabled={!busEnabled}
           onPointerDown={(e) => {
             try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture optional */ }
@@ -2123,14 +2082,16 @@ export const DubDeckStrip: React.FC = () => {
           title="Hold to hear the send without its colour stages — plate, ring modulator, lo-fi, sweep and external feedback"
         >
           Audition
-        </button>
+        </Button>
         {/* The live sliders - FX WET, INTENSITY, VINYL, ECHO - sit in the
             header row with the switches, not on a row of their own. Two rows
             made the header twice as tall and the sliders ran the full width
             (owner, 2026-10-04: "the sliders are very wide, these two rows can
             be compacted to one row"). Each slider keeps a minimum width and a
             CAP, so a wide deck shows one row and a narrow one wraps. */}
-        {busEnabled && (
+        {/* Always mounted, greyed while the bus is off: mounting them on Bus ON
+            grew the header row by up to a line, which shoved the deck and the
+            pattern editor above it (owner 2026-12-17: "it jumps"). */}
         <>
           {showLiveRowSlider('dub.returnGain') && (
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
@@ -2139,6 +2100,7 @@ export const DubDeckStrip: React.FC = () => {
               <Fader
                 orientation="horizontal" size="sm" fillWidth
                 value={liveReturnGain}
+                disabled={!busEnabled}
                 onChange={(v) => setDubBus({ returnGain: v })}
                 title={`${DUB_BUS_PARAMS['dub.returnGain'].label}: ${(liveReturnGain * 100).toFixed(0)}% — the echo and reverb return's level in the mix`}
               />
@@ -2184,6 +2146,7 @@ export const DubDeckStrip: React.FC = () => {
               <Fader
                 orientation="horizontal" size="sm" fillWidth
                 min={0} max={10} value={vinylLevel}
+                disabled={!busEnabled}
                 onChange={(v) => setVinylLevel(Math.round(v * 2) / 2)}
                 title={`Vinyl wear: ${vinylLevel.toFixed(1)} / 10 — surface noise, clicks, wow and flutter, high-frequency roll-off, rumble, left/right drift. 0 = factory new, 10 = gutter-scraped Jamaican 7-inch.`}
               />
@@ -2202,6 +2165,7 @@ export const DubDeckStrip: React.FC = () => {
               <Fader
                 orientation="horizontal" size="sm" fillWidth
                 value={liveEchoIntensity}
+                disabled={!busEnabled}
                 onChange={(v) => setDubBus({ echoIntensity: v })}
                 title={`${DUB_BUS_PARAMS['dub.echoIntensity'].label}: ${(liveEchoIntensity * 100).toFixed(0)}% — the echo's feedback: how long the repeats last`}
               />
@@ -2212,7 +2176,6 @@ export const DubDeckStrip: React.FC = () => {
           </div>
           )}
         </>
-        )}
         {/* Which shape the PERFORM tab draws in. Late in the header on
             purpose: the row wraps, and what wraps should be what is reached
             for least — this is set once when the controller arrives, not
@@ -2255,13 +2218,14 @@ export const DubDeckStrip: React.FC = () => {
         />
         <DubBusPresetBar />
         </>
-        <button data-ui="button"
-          className="px-2.5 py-1 rounded bg-accent-error text-text-inverse font-semibold hover:bg-accent-error/80 text-xs"
+        <Button
+          size="sm"
+          variant="danger"
           onClick={() => { hideTooltip(); window.dispatchEvent(new Event('dub-panic')); }}
           title="Drain the bus + disarm recording"
         >
-          KILL
-        </button>
+          Kill
+        </Button>
       </div>
 
 
@@ -2271,8 +2235,10 @@ export const DubDeckStrip: React.FC = () => {
           {(['perform', 'eq', 'bus', 'school'] as const).map(tab => (
             <button
               key={tab}
+              role="tab"
+              aria-selected={activeTab === tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-3 py-1 transition-colors uppercase tracking-wide ${
+              className={`px-3 py-1 transition-colors uppercase ${
                 activeTab === tab
                   ? 'text-accent-primary border-b-2 border-accent-primary bg-dark-bgTertiary'
                   : 'text-text-muted hover:text-text-primary'
@@ -2550,16 +2516,13 @@ export const DubDeckStrip: React.FC = () => {
                 disabled={!busEnabled || liveSweepAmount === 0}
                 title="Sweep LFO rate"
               />
-              <button data-ui="button"
-                className={`self-center px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors w-16 shrink-0 ${
-                  dubBusSettings.sweepMode === 'phaser'
-                    ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
-                    : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'
-                }`}
+              <Button
+                size="sm"
+                className="self-center w-16 shrink-0"
                 onClick={() => setDubBus({ sweepMode: dubBusSettings.sweepMode === 'phaser' ? 'comb' : 'phaser', characterPreset: 'custom' })}
                 disabled={!busEnabled}
                 title="Sweep mode — Phaser or Comb"
-              >{dubBusSettings.sweepMode === 'phaser' ? 'Phaser' : 'Comb'}</button>
+              >{dubBusSettings.sweepMode === 'phaser' ? 'Phaser' : 'Comb'}</Button>
             </div>
           </div>
         </div>

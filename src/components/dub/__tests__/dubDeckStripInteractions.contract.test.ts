@@ -155,11 +155,12 @@ describe('DubDeckStrip — channel/master button semantics contract (G15)', () =
  * survives a narrow deck.
  */
 describe('DubDeckStrip — the live sliders', () => {
-  // Since 2026-10-04 the sliders sit IN the header row (a fragment under
-  // `busEnabled`), not on a row of their own: "the sliders are very wide,
-  // these two rows can be compacted to one row".
+  // Since 2026-10-04 the sliders sit IN the header row, not on a row of their
+  // own: "the sliders are very wide, these two rows can be compacted to one
+  // row". Since 2026-12-17 the fragment is always mounted (greyed while the
+  // bus is off), so switching the bus on does not reflow the row.
   const LIVE_ROW = SOURCE.match(
-    /\{busEnabled && \(\s*<>[\s\S]*?\n        <\/>\s*\)\}/,
+    /\{\/\* Always mounted, greyed while the bus is off[\s\S]*?\n        <\/>/,
   );
   const HEADER = SOURCE.match(/\{\/\* Header row \*\/\}[\s\S]*?<div className="([^"]*)">/);
 
@@ -307,7 +308,7 @@ describe('DubDeckStrip — the header row stays reachable', () => {
   });
 
   it('keeps the most-used controls first, so what wraps is what is reached for least', () => {
-    const order = ['Collapse Dub Deck', 'Bus ', 'STYLE', 'ECHO', 'AUTO DUB'];
+    const order = ['Collapse Dub Deck', '          Bus\n', 'STYLE', 'ECHO', '          Auto Dub\n'];
     let at = 0;
     for (const label of order) {
       const i = SOURCE.indexOf(label, at);
