@@ -5,7 +5,6 @@
 
 import React from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { Button } from '@components/ui/Button';
 import { toggleSort, type SortState } from '@/lib/file/sortEntries';
 
 export interface SortHeaderCellProps<K extends string> {
@@ -21,19 +20,20 @@ export interface SortHeaderCellProps<K extends string> {
 export function SortHeaderCell<K extends string>({ column, label, sort, onSort, className = '', align = 'left' }: SortHeaderCellProps<K>): React.ReactElement {
   const active = sort.key === column;
   const Icon = sort.dir === 'asc' ? ChevronUp : ChevronDown;
+  // Plain button, not the design-system Button: a table header needs no padding, height, background
+  // or hover block, and every Button size/variant adds those, so it could only be undone with `!` overrides.
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <button
+      type="button"
       onClick={() => onSort(toggleSort(sort, column))}
       aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
       title={`Sort by ${label}`}
-      className={`${className} !gap-0.5 !p-0 min-w-0 text-[10px] font-mono font-normal ${align === 'right' ? '!justify-end' : '!justify-start'} ${
-        active ? 'text-accent-primary' : 'text-text-muted hover:text-text-primary'
-      }`}
+      className={`${className} flex-shrink-0 min-w-0 flex items-center gap-0.5 bg-transparent border-0 p-0 text-[10px] font-mono font-normal cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary rounded-sm ${
+        align === 'right' ? 'justify-end text-right' : 'justify-start text-left'
+      } ${active ? 'text-accent-primary' : 'text-text-muted hover:text-text-secondary'}`}
     >
       <span className="truncate">{label}</span>
       {active && <Icon size={10} className="flex-shrink-0" />}
-    </Button>
+    </button>
   );
 }

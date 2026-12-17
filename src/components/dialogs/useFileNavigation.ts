@@ -260,8 +260,10 @@ export function useFileNavigation({
 
       setHasFilesystemAccess(hasElectron || hasWebFS);
 
-      // Check server FS availability once on open (not in loadFiles to avoid loops)
-      if (!hasElectron && !hasWebFS) {
+      // Check server FS availability once on open (not in loadFiles to avoid loops).
+      // A remembered browser folder must not skip it: outside Electron the list is still
+      // the bundled manifest, and only the server listing carries size and date.
+      if (!hasElectron) {
         const serverFS = await isServerFSAvailable();
         setHasServerFS(serverFS);
       }

@@ -366,7 +366,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                     </div>
                   )}
                   {/* Sortable column headers, aligned with the row cells below */}
-                  <div className="flex items-center gap-3 px-3">
+                  <div className="flex items-center gap-3 px-3 py-1 border-x border-transparent">
                     <div className="w-[18px] flex-shrink-0" />
                     <SortHeaderCell column="name" label="Name" sort={nav.sort} onSort={nav.setSort} className="flex-1" />
                     <SortHeaderCell column="size" label="Size" sort={nav.sort} onSort={nav.setSort} className="w-16" align="right" />
