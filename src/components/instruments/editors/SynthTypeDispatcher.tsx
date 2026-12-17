@@ -57,6 +57,7 @@ import { DEFAULT_MDA_EPIANO, type MdaEPianoConfig } from '@engine/mda-epiano/Mda
 import { DEFAULT_MDA_JX10, type MdaJX10Config } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10, type MdaDX10Config } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS, type BraidsConfig } from '@engine/braids/BraidsSynth';
+import { DEFAULT_PLAITS, type PlaitsConfig } from '@engine/plaits/PlaitsSynth';
 import { DEFAULT_LACE, type LaceConfig } from '@engine/lace/LaceSynth';
 import { DEFAULT_TULLE, type TulleConfig } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303, type Bass303Config } from '@engine/bass303/Bass303Synth';
@@ -145,6 +146,7 @@ const MdaEPianoControls = lazy(() => import('../controls/MdaEPianoControls').the
 const MdaJX10Controls = lazy(() => import('../controls/MdaJX10Controls').then(m => ({ default: m.MdaJX10Controls })));
 const MdaDX10Controls = lazy(() => import('../controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls })));
 const BraidsControls = lazy(() => import('../controls/BraidsControls').then(m => ({ default: m.BraidsControls })));
+const PlaitsControls = lazy(() => import('../controls/PlaitsControls').then(m => ({ default: m.PlaitsControls })));
 const LaceControls = lazy(() => import('../controls/LaceControls').then(m => ({ default: m.LaceControls })));
 const TulleControls = lazy(() => import('../controls/TulleControls').then(m => ({ default: m.TulleControls })));
 const Bass303Controls = lazy(() => import('../controls/Bass303Controls').then(m => ({ default: m.Bass303Controls })));
@@ -264,7 +266,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'plaits' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -693,6 +695,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleBraidsChange = useCallback((updates: Partial<BraidsConfig>) => {
     handleChange({ braids: { ...DEFAULT_BRAIDS, ...instrument.braids, ...updates } });
   }, [instrument.braids, handleChange]);
+
+  const handlePlaitsChange = useCallback((updates: Partial<PlaitsConfig>) => {
+    handleChange({ plaits: { ...DEFAULT_PLAITS, ...instrument.plaits, ...updates } });
+  }, [instrument.plaits, handleChange]);
 
   // Handle Lace config updates
   const handleLaceChange = useCallback((updates: Partial<LaceConfig>) => {
@@ -3271,6 +3277,60 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 onChange={handleBraidsChange}
               />
             </OpenFirmwareView>
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // PLAITS (macro oscillator 2): opens on its own faceplate, the knob view is the alternative
+  // ============================================================================
+  if (editorMode === 'plaits') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+          customHeaderControls={
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
+              onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
+              className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
+                uiMode === 'hardware'
+                  ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
+                  : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
+              }`}
+              title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
+            >
+              {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
+            </Button>
+          }
+        />
+        <div className="synth-editor-content overflow-y-auto">
+          <Suspense fallback={<LoadingControls />}>
+            {uiMode === 'hardware' ? (
+              <div className="p-4">
+                <HardwareUIWrapper
+                  synthType={instrument.synthType}
+                  parameters={{}}
+                  instrumentId={instrument.id}
+                  onParamChange={() => { /* the faceplate writes instrument.plaits itself */ }}
+                />
+              </div>
+            ) : (
+              <PlaitsControls
+                config={{ ...DEFAULT_PLAITS, ...(instrument.plaits || {}) }}
+                onChange={handlePlaitsChange}
+              />
+            )}
           </Suspense>
         </div>
       </div>

@@ -98,6 +98,7 @@ import {
   createMdaJX10,
   createMdaDX10,
   createBraids,
+  createPlaits,
   createLace,
   createTulle,
   createBass303,
@@ -464,6 +465,10 @@ export class InstrumentFactory {
         break;
       case 'Braids':
         instrument = createBraids(config);
+        break;
+
+      case 'Plaits':
+        instrument = createPlaits(config);
         break;
       case 'Lace':
         instrument = createLace(config);

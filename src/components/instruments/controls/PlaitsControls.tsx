@@ -1,0 +1,111 @@
+/**
+ * PlaitsControls.tsx - Plaits macro oscillator edit view: engine picker plus one control per parameter.
+ * Parameter order and ranges: src/engine/plaits/PlaitsSynth.ts (PlaitsParam).
+ */
+
+import React, { useRef, useEffect, useCallback } from 'react';
+import {
+  DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES,
+  plaitsAmountLabel, plaitsFrequencyLabel, type PlaitsConfig,
+} from '@/engine/plaits/PlaitsSynth';
+import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
+import { CustomSelect } from '@components/common/CustomSelect';
+
+export interface PlaitsControlsProps {
+  config: Partial<PlaitsConfig>;
+  onChange: (updates: Partial<PlaitsConfig>) => void;
+}
+
+const ENGINE_OPTIONS = PLAITS_BANK_NAMES.map((bank, b) => ({
+  label: bank,
+  options: PLAITS_ENGINE_NAMES.slice(b * 8, b * 8 + 8).map((name, i) => ({ value: String(b * 8 + i), label: name })),
+}));
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const HEADING = 'text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1';
+
+export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange }) => {
+  const configRef = useRef(config);
+  useEffect(() => { configRef.current = config; }, [config]);
+
+  const updateParam = useCallback((key: keyof PlaitsConfig, value: number) => {
+    onChange({ ...configRef.current, [key]: value });
+  }, [onChange]);
+
+  const merged = { ...DEFAULT_PLAITS, ...config };
+  const engine = Math.max(0, Math.min(PLAITS_ENGINE_NAMES.length - 1, Math.round(merged.engine)));
+  const [harmonicsLabel, timbreLabel, morphLabel] = PLAITS_ENGINE_CONTROLS[engine];
+
+  const knob = (key: keyof PlaitsConfig, label: string, fmt: (v: number) => string = pct, title?: string, bipolar = false) => (
+    <Knob
+      key={key}
+      value={merged[key]}
+      min={0}
+      max={1}
+      onChange={(v) => updateParam(key, v)}
+      label={label}
+      bipolar={bipolar}
+      defaultValue={DEFAULT_PLAITS[key]}
+      paramKey={`plaits.${key}`}
+      formatValue={fmt}
+      title={title}
+    />
+  );
+
+  return (
+    <div className="p-4 space-y-4 text-xs">
+      <div>
+        <h3 className={HEADING}>Engine</h3>
+        <CustomSelect
+          value={String(engine)}
+          onChange={(v) => updateParam('engine', Number(v))}
+          options={ENGINE_OPTIONS}
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1"
+        />
+      </div>
+      <div>
+        <h3 className={HEADING}>Oscillator</h3>
+        <div className="flex flex-wrap gap-3">
+          {knob('frequency', 'Frequency', plaitsFrequencyLabel)}
+          {knob('harmonics', 'Harmonics', pct, harmonicsLabel)}
+          {knob('timbre', 'Timbre', pct, timbreLabel)}
+          {knob('morph', 'Morph', pct, morphLabel)}
+        </div>
+        <p className="text-[9px] font-mono text-text-muted mt-1">
+          Harmonics: {harmonicsLabel} / Timbre: {timbreLabel} / Morph: {morphLabel}
+        </p>
+      </div>
+      <div>
+        <h3 className={HEADING}>Modulation Amounts</h3>
+        <div className="flex flex-wrap gap-3">
+          {knob('fmAmount', 'FM Amount', plaitsAmountLabel, 'Frequency modulation attenuverter', true)}
+          {knob('timbreAmount', 'Timbre Amount', plaitsAmountLabel, 'Timbre attenuverter', true)}
+          {knob('morphAmount', 'Morph Amount', plaitsAmountLabel, 'Morph attenuverter', true)}
+        </div>
+      </div>
+      <div>
+        <h3 className={HEADING}>Low Pass Gate</h3>
+        <div className="flex flex-wrap items-end gap-3">
+          {knob('decay', 'Decay', pct, 'Internal envelope and low pass gate decay')}
+          {knob('lpgColour', 'Gate Colour', pct, 'Low pass gate response: amplifier to filter')}
+          <div className="flex flex-col gap-1">
+            <Toggle label="Trigger" value={merged.triggerPatched >= 0.5} onChange={(on) => updateParam('triggerPatched', on ? 1 : 0)} />
+            <Toggle label="Level" value={merged.levelPatched >= 0.5} onChange={(on) => updateParam('levelPatched', on ? 1 : 0)} />
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3 className={HEADING}>Output</h3>
+        <div className="flex flex-wrap gap-3">
+          {knob('auxMix', 'Aux Mix', pct, 'Blend of the OUT and AUX outputs')}
+          {knob('release', 'Release')}
+          {knob('volume', 'Volume')}
+        </div>
+      </div>
+      <p className="text-[9px] font-mono text-text-muted">Mutable Instruments Plaits by Emilie Gillet (MIT)</p>
+    </div>
+  );
+};
+
+export default PlaitsControls;

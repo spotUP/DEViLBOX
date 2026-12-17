@@ -61,6 +61,7 @@ import { vibePanelScale } from '../VibePanel';
 import { VIBE_VIEWS, VibeViewSelect, getVibeView, setVibeView } from '../vibeView';
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
+import { DEFAULT_PLAITS, PLAITS_ENGINE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import { DEFAULT_LACE } from '@/engine/lace/LaceSynth';
 import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
 import { TULLE_PRESETS } from '@/engine/tulle/tullePresets';
@@ -268,6 +269,21 @@ describe('open-firmware hardware UIs', () => {
     expect(braids().model).toBe(DEFAULT_BRAIDS.model + 1);
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Envelope' }));
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Attack');
+  });
+
+  it('Plaits: opens on its faceplate; a knob writes instrument.plaits, Engine and Bank step the engine', () => {
+    expect(hasHardwareUI('Plaits')).toBe(true);
+    expect(hardwareUIIsDefault('Plaits')).toBe(true);
+    mount('Plaits', { plaits: DEFAULT_PLAITS });
+    const plaits = () => useInstrumentStore.getState().instruments[0].plaits!;
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Timbre' }), { key: 'ArrowUp' });
+    expect(plaits().timbre).toBeGreaterThan(DEFAULT_PLAITS.timbre);
+    fireEvent.click(screen.getByRole('button', { name: 'Engine' }));
+    expect(plaits().engine).toBe(DEFAULT_PLAITS.engine + 1);
+    fireEvent.click(screen.getByRole('button', { name: 'Bank' }));
+    expect(plaits().engine).toBe(DEFAULT_PLAITS.engine + 1 + 8);
+    fireEvent.click(screen.getByRole('radio', { name: PLAITS_ENGINE_NAMES[DEFAULT_PLAITS.engine + 8] }));
+    expect(plaits().engine).toBe(DEFAULT_PLAITS.engine + 8);
   });
 
   it('Lace: a panel knob writes instrument.lace, and the panel shows the upstream preset by name', () => {

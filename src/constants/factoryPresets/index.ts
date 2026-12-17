@@ -36,6 +36,7 @@ import { NOSTALGICPLAYER_BANKS } from '../nostalgicPlayerPresets';
 import { ZYNTHIAN_PRESETS } from '../zynthianPresets';
 import { HIVELY_PRESETS } from '../hivelyPresets';
 import { KLYS_FACTORY_PRESETS } from '../klysPresets';
+import { PLAITS_PRESETS } from '@engine/plaits/plaitsPresets';
 
 // Re-export all per-category preset arrays
 export { BASS_PRESETS } from './bass';
@@ -115,6 +116,17 @@ for (const [category, bank] of [
   ['Strings', V2_STRINGS_PRESETS], ['Synths', V2_SYNTHS_PRESETS], ['Init Patches', V2_INITPATCHES_PRESETS],
 ] as const) tagPresetGroup(bank, { category });
 
+// Plaits: one preset per upstream engine (engine/plaits/plaitsPresets.ts)
+const PLAITS_FACTORY_PRESETS: InstrumentPreset['config'][] = PLAITS_PRESETS.map((p) => ({
+  type: 'synth' as const,
+  name: p.name,
+  synthType: 'Plaits' as const,
+  volume: -8,
+  pan: 0,
+  effects: [],
+  plaits: { ...p.config },
+}));
+
 // Odin2 bundled banks (factory GPL bank + community packs): each entry names a .odin file that the
 // synth restores whole through its 'loadPreset' command (see engine/vstbridge/odin2Preset.ts).
 const ODIN2_FACTORY_PRESETS: InstrumentPreset['config'][] = ODIN2_PRESETS.map((p) => {
@@ -181,6 +193,7 @@ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   ...UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   // Odin2 bundled banks, derived from the one preset index
   ...ODIN2_FACTORY_PRESETS,
+  ...PLAITS_FACTORY_PRESETS,
   // Player Init
   {
     type: 'synth' as const,
@@ -250,6 +263,7 @@ export const PRESET_CATEGORIES = {
   'DJ FX': DJ_ONE_SHOT_PRESETS,
   'Up Rough': UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   Odin2: ODIN2_FACTORY_PRESETS,
+  Plaits: PLAITS_FACTORY_PRESETS,
   ...NOSTALGICPLAYER_BANKS,
 };
 

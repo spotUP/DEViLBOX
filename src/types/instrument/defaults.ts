@@ -322,6 +322,7 @@ export interface InstrumentConfig {
   mdaJX10?: import('../../engine/mda-jx10/MdaJX10Synth').MdaJX10Config;
   mdaDX10?: import('../../engine/mda-dx10/MdaDX10Synth').MdaDX10Config;
   braids?: import('../../engine/braids/BraidsSynth').BraidsConfig;
+  plaits?: import('../../engine/plaits/PlaitsSynth').PlaitsConfig;
   lace?: import('../../engine/lace/LaceSynth').LaceConfig;
   tulle?: import('../../engine/tulle/TulleSynth').TulleConfig;
   bass303?: import('../../engine/bass303/Bass303Synth').Bass303Config;

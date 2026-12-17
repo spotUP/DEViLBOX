@@ -148,6 +148,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Waves',
     color: 'text-accent-highlight',
   },
+  Plaits: {
+    type: 'Plaits',
+    categories: ['open-firmware'],
+    name: 'Plaits (Macro Oscillator)',
+    shortName: 'Plaits',
+    description: 'Mutable Instruments Plaits (Emilie Gillet, MIT) - all 24 engines of firmware 1.2: analog, FM, wavetable, chords, speech, physical models and drums, with the low-pass gate',
+    bestFor: ['Leads', 'Plucks', 'Drums', 'Vocals', 'Pads'],
+    icon: 'Waves',
+    color: 'text-accent-highlight',
+  },
   Lace: {
     type: 'Lace',
     categories: ['open-firmware'],

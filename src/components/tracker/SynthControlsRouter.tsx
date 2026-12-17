@@ -25,6 +25,7 @@ import { DEFAULT_MDA_EPIANO } from '@engine/mda-epiano/MdaEPianoSynth';
 import { DEFAULT_MDA_JX10 } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10 } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS } from '@engine/braids/BraidsSynth';
+import { DEFAULT_PLAITS } from '@engine/plaits/PlaitsSynth';
 import { DEFAULT_LACE } from '@engine/lace/LaceSynth';
 import { DEFAULT_TULLE } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303 } from '@engine/bass303/Bass303Synth';
@@ -110,6 +111,9 @@ const MdaJX10Controls = lazy(() =>
 );
 const MdaDX10Controls = lazy(() =>
   import('@components/instruments/controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls }))
+);
+const PlaitsControls = lazy(() =>
+  import('@components/instruments/controls/PlaitsControls').then(m => ({ default: m.PlaitsControls }))
 );
 const BraidsControls = lazy(() =>
   import('@components/instruments/controls/BraidsControls').then(m => ({ default: m.BraidsControls }))
@@ -477,6 +481,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <ChordismControls config={cfg} onChange={(u) => onUpdate({ chordism: { ...cfg, ...u } })} />;
     }
     // ── Braids (macro oscillator) ───────────────────────────
+    if (synthType === 'Plaits') {
+      const cfg = { ...DEFAULT_PLAITS, ...(instrument.plaits || {}) };
+      return <PlaitsControls config={cfg} onChange={(u) => onUpdate({ plaits: { ...cfg, ...u } })} />;
+    }
     if (synthType === 'Braids') {
       const cfg = { ...DEFAULT_BRAIDS, ...(instrument.braids || {}) };
       return <BraidsControls config={cfg} onChange={(u) => onUpdate({ braids: { ...cfg, ...u } })} />;

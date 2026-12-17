@@ -45,6 +45,7 @@ import { Fm1DubHardwareUI } from './Fm1DubHardwareUI';
 import { KWasubHardwareUI } from './KWasubHardwareUI';
 import { hasVibeView } from './vibeView';
 import { BraidsHardwareUI } from './BraidsHardwareUI';
+import { PlaitsHardwareUI } from './PlaitsHardwareUI';
 import { LaceHardwareUI } from './LaceHardwareUI';
 import { TulleHardwareUI } from './TulleHardwareUI';
 import { Bass303HardwareUI } from './Bass303HardwareUI';
@@ -119,6 +120,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
 
   // Open-firmware M-VAVE FM-1 synths: the VIBE FM Mk1 player panel (VibePanel: screen, knobs, keys, keybed)
   Braids: BraidsHardwareUI as unknown as React.ComponentType<HWComponentProps>,
+  Plaits: PlaitsHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Lace: LaceHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Tulle: TulleHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Bass303: Bass303HardwareUI as unknown as React.ComponentType<HWComponentProps>,

@@ -35,6 +35,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // These offsets are GUESSES. Only Dexed reliably inits in test environment.
   'MdaEPiano': 6,        // Initial estimate — Rhodes is naturally quiet
   'MdaJX10': 4,          // Initial estimate
+  'Plaits': 0,          // Not measured: upstream engines are normalised to similar output; measure with a host test like Braids
   'Braids': -4,         // Measured 2026-12-15 (braids_host_test.cc, A4, velocity 100, volume 0.8) after the per-model trim in braids_synth.c: median peak -5.2, median RMS -12.6 dBFS over 50 models
   'Lace': 0,            // Estimate, not measured: modal bank output level not yet run through a host test
   // Measured 2026-12-16 (Tulle.wasm in node, 48 kHz, A4, velocity 100, seconds 0.5-4, the 9 upstream presets with

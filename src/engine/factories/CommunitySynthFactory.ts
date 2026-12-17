@@ -41,6 +41,7 @@ import { MdaEPianoSynth } from '../mda-epiano/MdaEPianoSynth';
 import { MdaJX10Synth } from '../mda-jx10/MdaJX10Synth';
 import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
 import { BraidsSynth } from '../braids/BraidsSynth';
+import { PlaitsSynth } from '../plaits/PlaitsSynth';
 import { LaceSynth } from '../lace/LaceSynth';
 import { TulleSynth } from '../tulle/TulleSynth';
 import { Bass303Synth } from '../bass303/Bass303Synth';
@@ -869,6 +870,15 @@ export function createBraids(config: InstrumentConfig): Tone.ToneAudioNode {
 
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Braids', config.volume));
 
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create Plaits macro-oscillator (upstream Mutable Instruments Plaits, 24 engines, 4-voice WASM)
+ */
+export function createPlaits(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new PlaitsSynth(config.plaits || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Plaits', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

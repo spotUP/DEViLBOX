@@ -11,6 +11,7 @@ import type { SynthType } from '@typedefs/instrument';
 import { UADE_PARAMETER_MAP } from './uadeParameterMaps';
 import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
 import { BRAIDS_SETTINGS, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
+import { PLAITS_ENGINE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import {
   TR808_NKS_PARAMETERS, TR909_NKS_PARAMETERS,
   MAMECMI_NKS_PARAMETERS, MAME_PCM_NKS_PARAMETERS,
@@ -1203,6 +1204,25 @@ export const TULLE_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// PLAITS (macro oscillator; ids match PlaitsControls / PlaitsHardwareUI paramKey)
+export const PLAITS_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'plaits.engine', name: 'Engine', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 23, defaultValue: 8, valueStrings: [...PLAITS_ENGINE_NAMES], page: 0, index: 0, isAutomatable: true },
+  { id: 'plaits.harmonics', name: 'Harmonics', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 1, ccNumber: 71, isAutomatable: true },
+  { id: 'plaits.timbre', name: 'Timbre', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 2, ccNumber: 74, isAutomatable: true },
+  { id: 'plaits.morph', name: 'Morph', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 3, isAutomatable: true },
+  { id: 'plaits.frequency', name: 'Frequency', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 4, isAutomatable: true },
+  { id: 'plaits.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 5, ccNumber: 73, isAutomatable: true },
+  { id: 'plaits.lpgColour', name: 'LPG Colour', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 6, isAutomatable: true },
+  { id: 'plaits.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 0, index: 7, isAutomatable: true },
+  { id: 'plaits.fmAmount', name: 'FM Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 0, isAutomatable: true },
+  { id: 'plaits.timbreAmount', name: 'Timbre Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 1, isAutomatable: true },
+  { id: 'plaits.morphAmount', name: 'Morph Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 2, isAutomatable: true },
+  { id: 'plaits.auxMix', name: 'Aux Mix', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 3, isAutomatable: true },
+  { id: 'plaits.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.2, page: 1, index: 4, ccNumber: 72, isAutomatable: true },
+  { id: 'plaits.triggerPatched', name: 'Trigger Patched', section: NKSSection.ENVELOPE, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 1, index: 5, isAutomatable: true },
+  { id: 'plaits.levelPatched', name: 'Level Patched', section: NKSSection.ENVELOPE, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 1, index: 6, isAutomatable: true },
+];
+
 // BRAIDS (macro oscillator; ids match BraidsControls paramKey)
 // ============================================================================
 export const BRAIDS_NKS_PARAMETERS: NKSParameter[] = [
@@ -1803,6 +1823,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   // MDA Instrument Plugins
   'MdaDX10': MDADX10_NKS_PARAMETERS,
   'Braids': BRAIDS_NKS_PARAMETERS,
+  'Plaits': PLAITS_NKS_PARAMETERS,
   'Lace': LACE_NKS_PARAMETERS,
   'Monk': MONK_NKS_PARAMETERS,
   'Chordism': CHORDISM_NKS_PARAMETERS,

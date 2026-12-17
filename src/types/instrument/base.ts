@@ -204,6 +204,7 @@ export type SynthType =
   | 'MdaJX10'          // MDA JX-10 - Roland-inspired 8-voice polyphonic subtractive
   | 'MdaDX10'          // MDA DX10 - 2-operator FM synthesizer
   | 'Braids'           // Braids macro-oscillator - physical models and voices (LOOM-8 port, WASM)
+  | 'Plaits'           // Mutable Instruments Plaits macro-oscillator - 24 engines (upstream C++, WASM)
   | 'Lace'             // Lace modal resonator - 12 modes, 9 materials, mallet/noise/bow exciter (LOOM-8 port, WASM)
   | 'Tulle'            // Tulle grain synth - grains of a 17-sample factory bank (LOOM-8 port, WASM)
   | 'Bass303'          // Bass303 acid voice - Open303 TB-303 model (fm1-loom port, WASM)
