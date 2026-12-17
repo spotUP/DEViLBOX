@@ -20,6 +20,9 @@ export const VIBE_MAX_BLOCK = 256;
 export const VIBE_BUTTON_COUNT = 25;
 /** vibe.h enum vibe_button: VIBE_BTN_PLAY */
 export const VIBE_BTN_PLAY = 23;
+/** armPlay waits this long after the transport start: drumtonic drops a Play press 128 frames after it 1 time in 10, never
+ *  one 256 frames or more after it (measured over 1200 start times at 44.1 and 48 kHz) */
+export const VIBE_ARM_PLAY_FRAMES = 1024;
 export const VIBE_ENCODER_COUNT = 7;
 export const VIBE_PAD_COUNT = 16;
 export const VIBE_KEY_COUNT = 25;
@@ -100,7 +103,8 @@ export class VibeCore {
     this.tr = { playing: false, bpm: 0, beat: 0, clockAt: -1, clockBpm: 0, ticks: 0, startedAt: 0 };
     this.frames = 0;
     // armPlay (vibeFirmwareFlags.json, drumtonic): sounds only with its Play button on AND the transport playing; Play is
-    // pressed once, a block after the first transport start (same block = no sound, measured); later starts need no press
+    // pressed once, VIBE_ARM_PLAY_FRAMES after the first transport start (sooner = no sound, measured); later starts need
+    // no press. A Play the user presses first turns it on already, so armPlay is dropped (a second press turns it off)
     this.armPlay = !!armPlay;
   }
 
@@ -203,7 +207,10 @@ export class VibeCore {
     }
   }
 
-  event(type, id, down, value = 0, midi = 0) { this.x.vibe_wasm_event(type, id, down ? 1 : 0, value, midi); }
+  event(type, id, down, value = 0, midi = 0) {
+    if (type === VIBE_EV.BUTTON && id === VIBE_BTN_PLAY) this.armPlay = false;
+    this.x.vibe_wasm_event(type, id, down ? 1 : 0, value, midi);
+  }
   /** a MIDI message of up to three bytes */
   midi(b0, b1 = 0, b2 = 0) { if (b0 >= 0xF8) { this.realtime(b0); return; } this.event(VIBE_EV.MIDI, 0, 1, 0, (b0 & 255) | (b1 & 255) << 8 | (b2 & 255) << 16); }
   noteOn(note, velocity) {
@@ -238,7 +245,7 @@ export class VibeCore {
   fillTransport(frames) {
     const t = this.tr;
     // shortcut: the host cannot read the firmware's Play state, so a Play pressed on the faceplate first is toggled off
-    if (this.armPlay && t.playing && this.frames > t.startedAt) {
+    if (this.armPlay && t.playing && this.frames - t.startedAt >= VIBE_ARM_PLAY_FRAMES) {
       this.armPlay = false;
       this.event(VIBE_EV.BUTTON, VIBE_BTN_PLAY, 1); this.event(VIBE_EV.BUTTON, VIBE_BTN_PLAY, 0);
     }

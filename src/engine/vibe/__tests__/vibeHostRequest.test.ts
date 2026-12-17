@@ -126,18 +126,33 @@ describe('MIDI into the firmware (every message type, as on the hub page)', () =
     expect(events).toEqual([[TRANSPORT, TEMPO, 1, 125], [TRANSPORT, PLAY, 1], [TRANSPORT, TEMPO, 1, 0], [TRANSPORT, PLAY, 0]]);
   });
 
-  it('armPlay presses Play once, a block after the first transport start, never on stop or later starts', async () => {
+  it('armPlay presses Play once, 1024 frames after the first transport start, never on stop or later starts', async () => {
     const BUTTON = 3, BTN_PLAY = 23;
     const { core, events } = await midiCore();
     const presses = () => events.filter((e) => e[0] === BUTTON && e[1] === BTN_PLAY);
     Object.assign(core, { armPlay: true });
-    core.fillTransport(256);
+    core.fillTransport(128);
     expect(presses()).toEqual([]);
-    core.transport(true, 120, true); core.fillTransport(256);
+    // drumtonic drops a press 128 frames after the start 1 time in 10 (measured), so 128-frame pulls wait 1024 frames
+    core.transport(true, 120, true);
+    for (let i = 0; i < 8; i++) core.fillTransport(128);
     expect(presses()).toEqual([]);
-    core.fillTransport(256);
+    core.fillTransport(128);
     expect(presses()).toEqual([[BUTTON, BTN_PLAY, 1], [BUTTON, BTN_PLAY, 0]]);
-    core.transport(false, 0); core.fillTransport(256); core.transport(true, 120, true); core.fillTransport(256); core.fillTransport(256);
+    core.transport(false, 0); core.fillTransport(256); core.transport(true, 120, true);
+    for (let i = 0; i < 8; i++) core.fillTransport(256);
     expect(presses()).toHaveLength(2);
+  });
+
+  it('armPlay is dropped when the user presses Play first, so the auto-press does not turn Play off again', async () => {
+    const BUTTON = 3, BTN_PLAY = 23;
+    const { core, events, mod } = await midiCore();
+    // the faceplate press goes through the real VibeCore.event (fakeCore stubs it on the instance)
+    const press = (mod.VibeCore.prototype as Core).event;
+    Object.assign(core, { armPlay: true, x: { ...core.x, vibe_wasm_event: (...a: number[]) => events.push(a) } });
+    press.call(core, BUTTON, BTN_PLAY, 1); press.call(core, BUTTON, BTN_PLAY, 0);
+    core.transport(true, 120, true);
+    for (let i = 0; i < 8; i++) core.fillTransport(256);
+    expect(events.filter((e) => e[0] === BUTTON && e[1] === BTN_PLAY)).toEqual([[BUTTON, BTN_PLAY, 1, 0, 0], [BUTTON, BTN_PLAY, 0, 0, 0]]);
   });
 });
