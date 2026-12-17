@@ -272,6 +272,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const wasmPatternRef      = useRef<number | null>(null);
   // A WASM engine reports whole rows; this measures their length for Smooth Scrolling.
   const wasmRowClockRef     = useRef(createRowProgressClock());
+  const hostRowClockRef     = useRef(createRowProgressClock());
   const wasmChannelRowsClockRef = useRef(createChannelRowsClock());
   const formatCurrentRowRef = useRef(formatCurrentRow ?? 0);
   const formatIsPlayingRef  = useRef(formatIsPlaying ?? false);
@@ -2846,6 +2847,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             rowProgress = clock.row === newRow ? clock.progress : 0;
             // Stepped scrolling (default): fps.row from audio callback is used
             // directly — steps at audio-clock rate, same as GT Ultra
+          } else if (viewFollows && !formatRowsArePositionsRef.current && view.scratchFraction === null) {
+            // Host passes whole engine rows with no FormatPlaybackState clock (MusicLine per-channel rows): measure this
+            // column's own row length so it glides like the classic editor instead of stepping one row at a time.
+            rowProgress = hostRowClockRef.current.update(newRow, performance.now());
+            if (getEffectiveSmoothScrolling()) smoothOffset = rowProgress * rowHeightRef.current;
           }
 
           // Send EVERY frame during playback for smooth scrolling; dedup when stopped
