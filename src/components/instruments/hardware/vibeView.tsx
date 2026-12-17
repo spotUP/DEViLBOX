@@ -5,6 +5,7 @@
  */
 import React, { useSyncExternalStore } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 import type { SynthType } from '@typedefs/instrument';
 
 /** the synths with the player's views: Editor is their knob panel, Full / Rack / Display the hardware panel (one list) */
@@ -69,17 +70,37 @@ export const useVibePanelShown = (synthType: SynthType | undefined): boolean => 
   return synthType !== undefined && hasVibeView(synthType) && !MODULE_VIEW_SYNTHS.has(synthType) && view !== 'editor';
 };
 
+// the rear panel: folded away until asked for, the choice remembered, as the player's "Rear panel" toolbar button
+// (emulator/js/host.js showRear, localStorage 'vibe.rear')
+const REAR_KEY = 'devilbox.vibe.rear.v1';
+let rear = ((): boolean => { try { return localStorage.getItem(REAR_KEY) === '1'; } catch { return false; } })();
+const rearNow = (): boolean => rear;
+// eslint-disable-next-line react-refresh/only-export-components
+export const setVibeRearShown = (on: boolean): void => {
+  rear = on;
+  try { localStorage.setItem(REAR_KEY, on ? '1' : '0'); } catch { /* storage off */ }
+  listeners.forEach(fn => fn());
+};
+// eslint-disable-next-line react-refresh/only-export-components
+export const useVibeRearShown = (): boolean => useSyncExternalStore(subscribe, rearNow, rearNow);
+
 /** the editor header's view select: the one place the view is chosen */
 export const VibeViewSelect: React.FC<{ synthType?: SynthType }> = ({ synthType }) => {
   const viewNow = useVibeView();
   const isModule = synthType !== undefined && MODULE_VIEW_SYNTHS.has(synthType);
   const view = isModule && viewNow !== 'editor' ? 'full' : viewNow;
+  const rearOn = useVibeRearShown();
+  const select = (
+    <CustomSelect
+      prefix="View" value={view} onChange={v => setVibeView(v as VibeView)} options={isModule ? MODULE_VIEWS : VIBE_VIEWS} title="Panel view"
+    />
+  );
+  // only the SDK host has the rear jacks (IN 1/2, PEDAL, CV/Gate, CLK IN); the device panel must be on screen to show them
+  if (synthType !== 'VibeHost' || view === 'editor') return select;
   return (
-    <label className="flex items-center gap-1 text-[10px] text-text-muted">
-      View
-      <CustomSelect
-        value={view} onChange={v => setVibeView(v as VibeView)} options={isModule ? MODULE_VIEWS : VIBE_VIEWS} title="Panel view"
-      />
-    </label>
+    <div className="flex items-center gap-2">
+      {select}
+      <Toggle label="Rear panel" value={rearOn} onChange={setVibeRearShown} size="sm" title="Show the jacks on the back of the device" />
+    </div>
   );
 };

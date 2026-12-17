@@ -335,6 +335,10 @@ export class VibeCore {
       buttonLevel: take(Float32Array, bb), ring: take(Float32Array, eb), ringBipolar: take(Float32Array, eb),
     };
   }
+  /** SDK 2 rear panel (struct vibe_rear): [cv_out, gate_out, cv_in, in_mode 1, in_mode 2, in_link]; null before SDK 2 */
+  rear() { const p = this.x.vibe_wasm_rear?.(); return p ? Array.from(new Float32Array(this.x.memory.buffer, p, 6)) : null; }
+  /** the voltage at CV IN, -5..+5 V, read by vibe_cv_in() */
+  cvIn(volts) { const p = this.x.vibe_wasm_rear?.(); if (p) new Float32Array(this.x.memory.buffer, p, 6)[2] = Math.max(-5, Math.min(5, volts)); }
   /** SDK 24 Link state (encoder names and values for the page shown), 192 bytes; null on firmwares built before Link */
   link() { const p = this.x.vibe_wasm_link?.(); return p ? this.u8.slice(p, p + 192) : null; }
   /** the button labels the firmware prints, 8 characters each */
