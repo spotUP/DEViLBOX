@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
+import { useHoverTooltip, type HoverTooltipProps } from '@components/ui/HoverTooltip';
 import { useVibeView, setVibeView, lastVibeBaseView } from './vibeView';
 import './VibePanel.css';
 
@@ -33,6 +34,8 @@ export interface VibeButton {
   name: string;
   /** printed on the key (F and K rows) */
   label?: string;
+  /** hover text: what the control does in the loaded firmware */
+  hint?: string;
   /** the light's colour, and how much of it an unlit key shows */
   color?: string;
   dim?: number;
@@ -53,7 +56,7 @@ export interface VibePanelProps {
   screen: React.ReactNode;
   /** KNOB 1..4, the jog, encoder A, encoder B (VIBE_KNOB): printed label, aria name, and the parameterRouter key of
    *  the parameter it edits now (a MIDI CC on that key turns the knob, docs/CONTROL_PATTERNS.md fast path) */
-  knobs: Array<{ label: string; name: string; paramKey?: string }>;
+  knobs: Array<{ label: string; name: string; paramKey?: string; hint?: string }>;
   onTurn: (knob: number, detents: number) => void;
   home: VibeButton;
   shift: VibeButton;
@@ -135,7 +138,7 @@ export const vibePanelScale = (width: number, height: number, deviceW = 1600, de
   Math.max(0, height > 0 ? Math.min(width / deviceW, height / deviceH) : width / deviceW);
 
 /** a relative encoder: drag, wheel or arrows turn it by detents */
-const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: number; paramKey?: string; onTurn: (n: number) => void; onPush?: (down: boolean) => void }> = ({ at, name, angle, paramKey, onTurn, onPush }) => {
+const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: number; paramKey?: string; hover?: HoverTooltipProps; onTurn: (n: number) => void; onPush?: (down: boolean) => void }> = ({ at, name, angle, paramKey, hover, onTurn, onPush }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   // MIDI CC on the knob's parameter: point the cap at the value straight in the DOM, no React render.
   // shortcut: the next drag goes on from the dragged angle, not the MIDI one; fine for an endless encoder.
@@ -162,7 +165,7 @@ const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: numbe
   const pad = at.jog ? 0 : 6;
   return (
     <div
-      ref={wrapRef} role="slider" aria-label={name} data-param-key={paramKey} tabIndex={0} className={`knobwrap${at.jog ? ' jogwrap' : ''}`}
+      {...hover} ref={wrapRef} role="slider" aria-label={name} data-param-key={paramKey} tabIndex={0} className={`knobwrap${at.jog ? ' jogwrap' : ''}`}
       style={{ left: at.x - at.r - pad, top: at.y - at.r - pad, width: 2 * (at.r + pad), height: 2 * (at.r + pad), '--a': `${angle - 135}deg` } as React.CSSProperties}
       onPointerDown={onPointerDown}
       // a drag must not leave focus here, or the tracker's arrow keys turn this knob
@@ -184,6 +187,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
   const fitRef = useRef<HTMLDivElement>(null);
   const [angles, setAngles] = useState<number[]>(() => KNOB_AT.map(() => 0));
   const [heldKeys, setHeldKeys] = useState(0);
+  const { hoverProps, tooltip } = useHoverTooltip();
   const view = useVibeView();
   const rack = view === 'rack', display = view === 'display';
   const L = display ? DISPLAY : rack ? RACK : FULL;
@@ -220,6 +224,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
     const up = () => b.onUp?.();
     return (
       <button
+        {...(b.hint ? hoverProps(b.hint) : {})}
         key={`${cls}@${box.left},${box.top}`} type="button" aria-label={b.name} aria-pressed={!!b.lit} disabled={!b.onDown && !b.turn}
         style={{ ...box, '--led': b.color ?? '#E6D1B9', '--lvl': b.lit ? 1 : b.dim ?? 0 } as React.CSSProperties}
         className={`${cls}${b.lit ? ' bright' : ''}${b.down ? ' down' : ''}${b.latched ? ' latched' : ''}`}
@@ -239,6 +244,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
 
   return (
     <div ref={fitRef} data-testid="vibe-fit" className="flex-1 min-h-0 min-w-0 overflow-hidden">
+      {tooltip}
       <div className="vibe-panel" style={{ '--w': L.w, '--h': L.h } as React.CSSProperties}>
         <div
           className={`device${rack ? ' boxview' : ''}${display ? ' dispview' : ''}`} data-view={display ? 'display' : rack ? 'rack' : 'full'}
@@ -265,7 +271,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
               {button(home, 'btn round', at([L.round[0], L.round[1] + L.round[2], 50, 50]), <Icon>{ICON.home}</Icon>)}
               {button(shift, 'btn round small', at([L.round[0], L.round[1] + 2 * L.round[2], 50, 50]), 'SHIFT')}
 
-              {knobAt.map((k, i) => <Encoder key={i} at={k} name={knobs[i].name} paramKey={knobs[i].paramKey} angle={angles[i]} onTurn={n => turn(i, n)} onPush={onPush && (d => onPush(i, d))} />)}
+              {knobAt.map((k, i) => <Encoder key={i} at={k} name={knobs[i].name} paramKey={knobs[i].paramKey} hover={knobs[i].hint ? hoverProps(knobs[i].hint) : undefined} angle={angles[i]} onTurn={n => turn(i, n)} onPush={onPush && (d => onPush(i, d))} />)}
               {knobAt.map((k, i) => (i > VIBE_KNOB.jog
                 ? <div key={i} className="print name left" style={rack ? { left: k.x + 56, top: k.y - 46 } : { left: k.x + 58, top: k.y - 8 }}>{knobs[i].label}</div>
                 : <div key={i} className={`print ${k.jog ? '' : 'name'}`} style={{ left: k.x, top: rack ? (k.jog ? 196 : 152) : k.jog ? 210 : 168 }}>{knobs[i].label}</div>))}

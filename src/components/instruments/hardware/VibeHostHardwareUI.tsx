@@ -13,6 +13,9 @@ import { VibeHostSynth, VIBE_EVENT, DEFAULT_VIBE_HOST, type VibeFrame, type Vibe
 import { VibePanel, VIBE_KNOB, type VibeButton } from './VibePanel';
 import { VibeFirmwarePicker } from '../controls/VibeFirmwarePicker';
 import { VibeHostIoBar } from './VibeHostIoBar';
+import { VibeRenderButton } from './VibeRenderButton';
+import { useVibeFirmwareParams } from '@/engine/vibe/vibeFirmwareParams';
+import { parseVibeLink, vibeKnobTexts, vibeButtonText } from '@/engine/vibe/vibeFirmwareLabels';
 
 const SCREEN = { w: 480, h: 320 };
 /** vibe.h enum vibe_touch */
@@ -54,7 +57,9 @@ function setVibeHost(instrumentId: number, updates: Partial<VibeHostConfig>): vo
 
 /** Store and engine adapter: finds the live VibeHostSynth, draws its screen and LEDs, sends panel events to it. */
 export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumentId }) => {
-  const firmwareId = useInstrumentStore(s => s.instruments.find(i => i.id === instrumentId)?.vibeHost?.firmwareId) ?? 'obervave';
+  const vibeHost = useInstrumentStore(s => s.instruments.find(i => i.id === instrumentId)?.vibeHost);
+  const firmwareId = vibeHost?.firmwareId ?? 'obervave';
+  const params = useVibeFirmwareParams(firmwareId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const synthRef = useRef<VibeHostSynth | null>(null);
   const [frame, setFrame] = React.useState<VibeFrame | null>(null);
@@ -112,13 +117,15 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
   };
   const vb = (id: number, name: string, label?: string, color?: string): VibeButton => {
     const level = frame?.leds.buttonLevel[id] ?? 0;
-    // F and K rows print the label the loaded firmware sets; the obervave label until the first frame
-    const fw = label !== undefined ? frame?.labels[id]?.trim() : undefined;
+    // F and K rows print the label the loaded firmware sets (a page caption as its full name); the obervave label until the first frame
+    const t = label !== undefined ? vibeButtonText(frame?.labels[id] ?? '', params, { label, name }) : undefined;
     return {
-      name: fw || name, label: fw || label, lit: level > 0, color: level > 0 && frame ? hex(frame.leds.buttonRgb[id]) : color,
+      name: t?.fromFirmware ? t.label : name, label: t?.label, hint: t?.hint ?? name, lit: level > 0, color: level > 0 && frame ? hex(frame.leds.buttonRgb[id]) : color,
       onDown: () => send(VIBE_EVENT.BUTTON, id, true), onUp: () => send(VIBE_EVENT.BUTTON, id, false),
     };
   };
+  const kt = vibeKnobTexts(frame?.link ? parseVibeLink(frame.link) : null, params, KNOBS);
+  const knobs = KNOBS.map((k, i) => ({ ...k, label: kt[i].label, hint: kt[i].hint }));
   const pads: VibeButton[] = Array.from({ length: 16 }, (_, i) => ({
     name: `Pad ${i + 1}`, lit: (frame?.leds.padLevel[i] ?? 0) > 0, color: hex(frame?.leds.padRgb[i] ?? 0),
     onDown: () => send(VIBE_EVENT.PAD, i, true, 0.8), onUp: () => send(VIBE_EVENT.PAD, i, false),
@@ -128,7 +135,13 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
     <div className="flex flex-col gap-2 p-3 w-full h-full min-h-0 bg-dark-bg text-text-primary">
       <VibePanel
         // the real VIBE has no firmware selector, so the host's picker sits in the panel slot under DATA
-        underData={instrumentId !== undefined && <VibeFirmwarePicker compact firmwareId={firmwareId} onChange={(u) => setVibeHost(instrumentId, u)} />}
+        underData={instrumentId !== undefined && (
+          // Render (generative firmwares only, else it draws nothing) shares the row; the picker takes the rest
+          <div className="flex items-center gap-1 h-full">
+            <div className="flex-1 min-w-0"><VibeFirmwarePicker compact firmwareId={firmwareId} onChange={(u) => setVibeHost(instrumentId, u)} /></div>
+            <VibeRenderButton instrumentId={instrumentId} config={{ ...DEFAULT_VIBE_HOST, ...vibeHost }} />
+          </div>
+        )}
         wordmark={['VIBE ', 'FM', firmwareId]}
         screen={(
           <canvas
@@ -142,7 +155,7 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
             onPointerCancel={(e) => { if (touching.current) touch(e, TOUCH.up); }}
           />
         )}
-        knobs={KNOBS} onTurn={(i, n) => synthRef.current?.sendEvent(VIBE_EVENT.ENCODER, ENC_ID[i], false, n)}
+        knobs={knobs} onTurn={(i, n) => synthRef.current?.sendEvent(VIBE_EVENT.ENCODER, ENC_ID[i], false, n)}
         onPush={(i, down) => { if (i === VIBE_KNOB.jog) send(VIBE_EVENT.BUTTON, BTN.dataPush, down); }}
         back={vb(BTN.return, 'Return', undefined, '#60B0FF')}
         home={vb(BTN.home, 'Home')}

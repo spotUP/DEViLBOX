@@ -15,6 +15,14 @@ vi.mock('@engine/ToneEngine', () => {
 });
 // the picker fetches the firmware index; not under test here
 vi.mock('../../controls/VibeFirmwarePicker', () => ({ VibeFirmwarePicker: () => null }));
+// one firmware param page, as useVibeFirmwareParams reads it from the firmware: what the hint and label tests resolve against
+vi.mock('@/engine/vibe/vibeFirmwareParams', async (orig) => ({
+  ...(await orig<typeof import('@/engine/vibe/vibeFirmwareParams')>()),
+  useVibeFirmwareParams: () => [
+    { index: 0, id: 'clip', name: 'Clipper', min: 0, max: 1, def: 0, unit: '', steps: 0, choices: null, group: 'GLOBAL', help: 'Soft clip on the output' },
+    { index: 1, id: 'cut', name: 'Cutoff', min: 0, max: 1, def: 0, unit: 'Hz', steps: 0, choices: null, group: 'FILTER', help: 'Filter cutoff' },
+  ],
+}));
 vi.mock('@/utils/audio-context', async (orig) => ({
   ...(await orig<typeof import('@/utils/audio-context')>()),
   getDevilboxAudioContext: () => ({ createAnalyser: () => ({ fftSize: 512, getFloatTimeDomainData: () => {} }) }),
@@ -30,10 +38,10 @@ const ID = 901;
 type Sent = [type: number, id: number, down: boolean];
 
 /** A VibeHostSynth with no worklet: records sendEvent, serves one fixed frame, holds the given requests. */
-function fakeSynth(labels: string[], requests: Partial<VibeHostRequests> = {}) {
+function fakeSynth(labels: string[], requests: Partial<VibeHostRequests> = {}, link: Uint8Array | null = null) {
   const sent: Sent[] = [];
   const frame: VibeFrame = {
-    screen: new Uint16Array(0), labels, changed: [],
+    screen: new Uint16Array(0), labels, link, changed: [],
     leds: { padRgb: new Uint32Array(16), padLevel: new Float32Array(16), buttonRgb: new Uint32Array(25), buttonLevel: new Float32Array(25), ring: new Float32Array(0), ringBipolar: new Float32Array(0) },
   };
   const s = Object.assign(Object.create(VibeHostSynth.prototype, { ready: { value: true } }) as VibeHostSynth, {
@@ -46,8 +54,8 @@ function fakeSynth(labels: string[], requests: Partial<VibeHostRequests> = {}) {
   return { s, sent };
 }
 
-async function mount(firmwareId: string, labels: string[], requests?: Partial<VibeHostRequests>) {
-  const { s, sent } = fakeSynth(labels, requests);
+async function mount(firmwareId: string, labels: string[], requests?: Partial<VibeHostRequests>, link?: Uint8Array) {
+  const { s, sent } = fakeSynth(labels, requests, link);
   const engine = getToneEngine() as unknown as { instruments: Map<string, unknown> };
   engine.instruments.set(`${ID}:-1`, s);
   useInstrumentStore.setState({
@@ -174,5 +182,25 @@ describe('VIBE I/O bar mount', () => {
     await mount('obervave', [...NONE]);
     expect(screen.queryByText('Audio input')).toBeNull();
     console.info('[VIBE-IOBAR-MOUNT] obervave: bar absent');
+  });
+});
+
+describe('VIBE faceplate labels and hints from firmware data', () => {
+  it('a page caption prints the full page name with its params as the hint; a Link encoder prints its name', async () => {
+    const labels = [...NONE]; labels[0] = 'GLO';
+    // link_state: serial, page[20], name[7][12], value[7][12]; VE_1 named Cutoff on the FILTER page
+    const link = new Uint8Array(192);
+    const put = (at: number, t: string) => { for (let i = 0; i < t.length; i++) link[at + i] = t.charCodeAt(i); };
+    put(4, 'FILTER'); put(24, 'Cutoff'); put(24 + 7 * 12, '1200');
+    await mount('obervave', labels, undefined, link);
+    const f1 = screen.getByRole('button', { name: 'GLOBAL' });
+    expect(f1.textContent).toBe('GLOBAL');
+    fireEvent.mouseEnter(f1);
+    expect(screen.getByRole('tooltip').textContent).toBe('GLOBAL: Clipper');
+    fireEvent.mouseLeave(f1);
+    const knob = screen.getByRole('slider', { name: 'Encoder 1' });
+    fireEvent.mouseEnter(knob);
+    expect(screen.getByRole('tooltip').textContent).toBe('FILTER page - Cutoff (Hz): 1200 - Filter cutoff');
+    expect(document.querySelector('.vibe-panel')?.textContent).toContain('Cutoff');
   });
 });

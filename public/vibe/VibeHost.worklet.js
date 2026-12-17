@@ -64,7 +64,7 @@ class VibeHostProcessor extends AudioWorkletProcessor {
       case 'frame': {
         const screen = core.screen();
         this.port.postMessage({
-          type: 'frame', screen, leds: core.leds(), labels: core.labels(), changed: core.changed(),
+          type: 'frame', screen, leds: core.leds(), labels: core.labels(), link: core.link(), changed: core.changed(),
         }, [screen.buffer]);
         break;
       }

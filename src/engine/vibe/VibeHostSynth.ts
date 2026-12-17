@@ -31,6 +31,8 @@ export interface VibeFrame {
   screen: Uint16Array;
   leds: { padRgb: Uint32Array; padLevel: Float32Array; buttonRgb: Uint32Array; buttonLevel: Float32Array; ring: Float32Array; ringBipolar: Float32Array };
   labels: string[];
+  /** SDK 24 Link bytes (parseVibeLink); null when the firmware has no Link */
+  link: Uint8Array | null;
   changed: [number, number][];
 }
 
