@@ -313,6 +313,10 @@ export async function parseCustomMadeFile(
     initialSpeed: grid ? 4 : 6,
     initialBPM: grid?.bpm ?? 125,
     linearPeriods: false,
+    // No decoded grid: the song opens in the scope view over the empty pattern (never a UADE scan guess); UADE plays it.
+    ...(grid ? {} : { gridUnmatchedReason: isDelitracker
+      ? 'a Delitracker Custom module: its pattern data is not decoded'
+      : 'the replayer tables (song list, period table) were not found in the module' }),
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     // The decoded grid counts the player's own interrupts (CIA-A Timer A stays 0); without it there is no grid to follow.
