@@ -10,8 +10,14 @@ import type { SynthType } from '@typedefs/instrument';
 /** the synths with the player's views: Editor is their knob panel, Full / Rack / Display the hardware panel (one list) */
 // eslint-disable-next-line react-refresh/only-export-components
 export const VIBE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>([
-  'Fm1Amb', 'Fm1Dub', 'KWasub', 'Chordism', 'Monk', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303',
+  'Fm1Amb', 'Fm1Dub', 'KWasub', 'Chordism', 'Monk', 'Braids', 'Plaits', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303',
 ]);
+/** Eurorack modules: their own faceplate, not the FM-1 device panel, so only Editor and Faceplate (shown as 'full') */
+// eslint-disable-next-line react-refresh/only-export-components
+export const MODULE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>(['Plaits']);
+const MODULE_VIEWS: Array<{ value: VibeView; label: string }> = [
+  { value: 'editor', label: 'Editor' }, { value: 'full', label: 'Faceplate' },
+];
 // eslint-disable-next-line react-refresh/only-export-components
 export const hasVibeView = (synthType: SynthType): boolean => VIBE_VIEW_SYNTHS.has(synthType);
 
@@ -56,13 +62,15 @@ export const setVibeView = (v: VibeView): void => {
 export const useVibeView = (): VibeView => useSyncExternalStore(subscribe, current, current);
 
 /** the editor header's view select: the one place the view is chosen */
-export const VibeViewSelect: React.FC = () => {
-  const view = useVibeView();
+export const VibeViewSelect: React.FC<{ synthType?: SynthType }> = ({ synthType }) => {
+  const viewNow = useVibeView();
+  const isModule = synthType !== undefined && MODULE_VIEW_SYNTHS.has(synthType);
+  const view = isModule && viewNow !== 'editor' ? 'full' : viewNow;
   return (
     <label className="flex items-center gap-1 text-[10px] font-mono text-text-muted">
       View
       <CustomSelect
-        value={view} onChange={v => setVibeView(v as VibeView)} options={VIBE_VIEWS} title="Panel view"
+        value={view} onChange={v => setVibeView(v as VibeView)} options={isModule ? MODULE_VIEWS : VIBE_VIEWS} title="Panel view"
         className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs"
       />
     </label>

@@ -34,7 +34,7 @@ export const OpenFirmwareView: React.FC<OpenFirmwareViewProps> = ({ instrument, 
   return (
     <div className="flex flex-col min-w-0">
       <div className="flex items-center justify-end px-2 py-1 border-b border-dark-border">
-        <VibeViewSelect />
+        <VibeViewSelect synthType={instrument.synthType} />
       </div>
       {hardware ? <div className="flex flex-col min-h-0 min-w-0" style={{ height: COMPACT_HARDWARE_HEIGHT }}>{body}</div> : body}
     </div>

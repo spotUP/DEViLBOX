@@ -3034,7 +3034,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   // The open-firmware synths (DUB-1, Chordism, Braids, AMB-1) and Monk have the VIBE FM player's views: Editor is their
   // knob panel, Full / Rack / Display draw the hardware panel. One View select for all of them (vibeView.tsx).
-  const hardwareToggle = <VibeViewSelect />;
+  const hardwareToggle = <VibeViewSelect synthType={instrument.synthType} />;
   const vibeHardware = vibeView !== 'editor';
 
   // ============================================================================
@@ -3300,37 +3300,16 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
-          customHeaderControls={
-            <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-              onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-              className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                uiMode === 'hardware'
-                  ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                  : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
-              }`}
-              title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-            >
-              {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-            </Button>
-          }
+          customHeaderControls={hardwareToggle}
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {uiMode === 'hardware' ? (
-              <div className="p-4">
-                <HardwareUIWrapper
-                  synthType={instrument.synthType}
-                  parameters={{}}
-                  instrumentId={instrument.id}
-                  onParamChange={() => { /* the faceplate writes instrument.plaits itself */ }}
-                />
-              </div>
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <PlaitsControls
                 config={{ ...DEFAULT_PLAITS, ...(instrument.plaits || {}) }}
                 onChange={handlePlaitsChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>

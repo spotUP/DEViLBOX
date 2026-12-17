@@ -86,7 +86,7 @@ const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
 
 describe('open-firmware hardware UIs', () => {
   it('registers the open-firmware synths as hardware UI alternatives, knob panel first', () => {
-    for (const type of ['Chordism', 'Fm1Dub', 'KWasub', 'Braids', 'Lace', 'Tulle', 'Bass303', 'Fm1Amb', 'Monk'] as const) {
+    for (const type of ['Chordism', 'Fm1Dub', 'KWasub', 'Braids', 'Plaits', 'Lace', 'Tulle', 'Bass303', 'Fm1Amb', 'Monk'] as const) {
       expect(hasHardwareUI(type)).toBe(true);
       expect(hardwareUIIsDefault(type)).toBe(false);
     }
@@ -271,9 +271,8 @@ describe('open-firmware hardware UIs', () => {
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Attack');
   });
 
-  it('Plaits: opens on its faceplate; a knob writes instrument.plaits, Engine and Bank step the engine', () => {
+  it('Plaits: a faceplate knob writes instrument.plaits, Engine and Bank step the engine', () => {
     expect(hasHardwareUI('Plaits')).toBe(true);
-    expect(hardwareUIIsDefault('Plaits')).toBe(true);
     mount('Plaits', { plaits: DEFAULT_PLAITS });
     const plaits = () => useInstrumentStore.getState().instruments[0].plaits!;
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Timbre' }), { key: 'ArrowUp' });

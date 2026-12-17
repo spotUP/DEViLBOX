@@ -480,7 +480,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       const cfg = { ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) };
       return <ChordismControls config={cfg} onChange={(u) => onUpdate({ chordism: { ...cfg, ...u } })} />;
     }
-    // ── Braids (macro oscillator) ───────────────────────────
+    // ── Plaits and Braids (macro oscillators) ───────────────────────────
     if (synthType === 'Plaits') {
       const cfg = { ...DEFAULT_PLAITS, ...(instrument.plaits || {}) };
       return <PlaitsControls config={cfg} onChange={(u) => onUpdate({ plaits: { ...cfg, ...u } })} />;
