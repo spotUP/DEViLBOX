@@ -55,8 +55,10 @@ export function deepMerge<T extends object>(target: T, source: Partial<T>): T {
  */
 export function ensureCompleteInstrumentConfig(inst: InstrumentConfig): InstrumentConfig {
   const result = { ...inst };
-  
-  switch (inst.synthType) {
+  // 'VFX' was a second browser entry for the same engine; one synth, one type, so the editor/faceplate/MIDI routes apply.
+  if (result.synthType === 'VFX') result.synthType = 'MAMEVFX';
+
+  switch (result.synthType) {
     case 'TB303':
     case 'Buzz3o3':
       result.tb303 = deepMerge(DEFAULT_TB303, inst.tb303 || {});

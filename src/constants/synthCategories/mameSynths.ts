@@ -301,16 +301,6 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
     icon: 'Waves',
     color: 'text-pink-500',
   },
-  VFX: {
-    type: 'VFX',
-    categories: ['mame-synths'],
-    name: 'Ensoniq VFX (alias)',
-    shortName: 'VFX',
-    description: 'Ensoniq VFX transwave synthesizer - alias for MAMEVFX',
-    bestFor: ['Transwave', 'Digital', 'Pads', 'Textures'],
-    icon: 'Cpu',
-    color: 'text-accent-highlight',
-  },
   D50: {
     type: 'D50',
     categories: ['mame-synths'],
