@@ -295,6 +295,7 @@ const ModularSynthControls = lazy(() =>
   import('@components/instruments/synths/modular/ModularSynthControls').then(m => ({ default: m.ModularSynthControls }))
 );
 import { SunVoxModularEditor } from '@components/instruments/synths/modular/SunVoxModularEditor';
+import { RevealHold } from '@lib/startup/revealGate';
 const TonewheelOrganControls = lazy(() =>
   import('@components/instruments/controls/TonewheelOrganControls').then(m => ({ default: m.TonewheelOrganControls }))
 );
@@ -342,6 +343,7 @@ const FurnaceControls = lazy(() =>
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center py-8 text-text-muted text-xs">
+    <RevealHold part="synth-controls" />
     Loading controls…
   </div>
 );

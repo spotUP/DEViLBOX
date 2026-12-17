@@ -37,14 +37,21 @@
         margin: 0;
         background-color: #0a0a0b;
       }
+      /* Startup reveal gate (src/lib/startup/revealGate.ts): the root mounts and draws
+         hidden under the boot screen, then shows in one step when its first view is done. */
+      #root.boot-hidden {
+        visibility: hidden;
+      }
       .loading-screen {
         position: fixed;
         inset: 0;
+        z-index: 2147483647;
+        transition: opacity 200ms ease-out;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        background-color: #0a0a0b;
+        background-color: var(--color-bg, #0a0a0b);
         color: var(--loader-accent, #00d4aa);
         font-family: system-ui, -apple-system, sans-serif;
       }
@@ -65,6 +72,13 @@
       @keyframes spin {
         to { transform: rotate(360deg); }
       }
+      .loading-screen.boot-done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .loading-screen { transition: none; }
+      }
     </style>
     <script>
       // Read persisted accent color for loading spinner (set by applyTheme in useThemeStore)
@@ -75,12 +89,11 @@
     </script>
   </head>
   <body>
-    <div id="root">
-      <!-- Loading screen replaced when React mounts -->
-      <div class="loading-screen">
-        <div class="loading-spinner"></div>
-        <div class="loading-text">DEViLBOX</div>
-      </div>
+    <div id="root" class="boot-hidden"></div>
+    <!-- Boot screen: stays over the hidden root until the first view is drawn (revealGate.ts) -->
+    <div id="boot-screen" class="loading-screen">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">DEViLBOX</div>
     </div>
     <script src="/FurnaceChips.js"></script>
     <script src="/MAMEChips.js"></script>

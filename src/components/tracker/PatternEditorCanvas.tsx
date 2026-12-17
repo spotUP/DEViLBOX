@@ -95,6 +95,7 @@ import { DUB_ROLE_OPTIONS, channelRoleLabel } from '@components/dub/channelRoleL
 import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
 import { setChannelRole } from '@/lib/dub/channelRole';
 import { hasTd3FlagColumns, td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
+import { expectRevealPart, reportRevealPart } from '@lib/startup/revealGate';
 
 /** Header of a collapsed channel: number plus mute, solo and expand. One copy for the pattern and format headers. */
 /** The source pattern under the cursor in one channel, as the original editor's header words it (Sonic Arranger "CP:0042"). */
@@ -2122,6 +2123,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     let startState: WorkerStartState = 'loading';
     let glInitTimeoutId: ReturnType<typeof setTimeout> | undefined;
     setWorkerStarting(true);
+    // The app shows when the grid has drawn its first frame (revealGate.ts); any failure or unmount releases it too.
+    let gridHeld = true;
+    expectRevealPart('pattern-grid');
+    const releaseGrid = () => { if (gridHeld) { gridHeld = false; reportRevealPart('pattern-grid'); } };
     const startEvent = (ev: WorkerStartEvent): WorkerStartState => {
       startState = nextWorkerStartState(startState, ev);
       if (startState !== 'loading' && startState !== 'booted') {
@@ -2140,6 +2145,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       },
       onMessage: (msg) => {
         if (msg.type === 'drawn') {
+          releaseGrid();
           // The box follows the bitmap, never ahead of it (see the 'drawn' reply).
           canvas.style.width = `${msg.w}px`;
           canvas.style.height = `${msg.h}px`;
@@ -2158,9 +2164,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             }, GL_INIT_GRACE_MS);
           }
         } else if (msg.type === 'webgl-unsupported') {
+          releaseGrid();
           startEvent('ready');
           setWebglUnsupported(true);
         } else if (msg.type === 'error') {
+          releaseGrid();
           startEvent('error');
           reportSynthError(
             'Tracker Worker',
@@ -2173,6 +2181,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // Also fires when the worker script fetch or module load fails
         // (message is then empty).
         const loading = startState === 'loading';
+        releaseGrid();
         startEvent('error');
         reportSynthError(
           'Tracker Worker',
@@ -2183,6 +2192,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         );
       },
       onMessageError: () => {
+        releaseGrid();
         startEvent('error');
         reportSynthError(
           'Tracker Worker',
@@ -2341,6 +2351,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     });
 
     return () => {
+      releaseGrid();
       clearTimeout(initTimerId);
       clearTimeout(glInitTimeoutId);
       setWorkerStarting(false);

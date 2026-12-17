@@ -36,6 +36,7 @@ import { setupInstrumentSelectionSync } from './midi/instrumentSelectionWiring';
 import { getToneEngine } from '@engine/ToneEngine';
 import { installSettingsLiveApply } from '@engine/settingsLiveApply';
 import { beginStartupSequence, closeStartDialog, openStartDialog } from '@lib/startup/startupSequence';
+import { holdRevealUntil, reportRevealPartWhenPainted } from '@lib/startup/revealGate';
 import type { EffectConfig } from './types/instrument';
 import { Zap, Music, Sliders, Download, List } from 'lucide-react';
 import { ToastNotification } from '@components/ui/ToastNotification';
@@ -152,6 +153,9 @@ function AppRouter() {
   // Embed mode: ?embed=pattern-editor — minimal pattern editor for iframe embedding
   const params0 = new URLSearchParams(window.location.search);
   const embedMode = params0.get('embed');
+  const rendersApp = embedMode !== 'pattern-editor' && !isDesignSystem && !params0.get('_isolate');
+  // Routes without App report the shell part themselves (App does it for its own screens).
+  useEffect(() => { if (!rendersApp) reportRevealPartWhenPainted('app'); }, [rendersApp]);
   if (embedMode === 'pattern-editor') {
     return <Suspense fallback={<div style={{ background: '#0d0d0d', color: '#6b6b80', display: 'flex', alignItems: 'center', justifyContent: 'center', height: 'var(--app-vh)', fontFamily: 'monospace' }}>Loading pattern editor...</div>}><PatternEditorEmbed /></Suspense>;
   }
@@ -270,7 +274,18 @@ function App() {
 
   // The one start dialog: Tip of the day / What's new on every start, or the
   // collaboration modal for a ?collab=CODE link.
-  useEffect(() => { openStartDialog(currentVersion.buildNumber); }, [currentVersion.buildNumber]);
+  useEffect(() => {
+    openStartDialog(currentVersion.buildNumber);
+    // The tips dialog is a lazy chunk; the app shows with it, not before it (revealGate.ts).
+    if (useUIStore.getState().modalOpen === 'tips') holdRevealUntil('start-dialog', import('@components/dialogs/TipOfTheDay'));
+  }, [currentVersion.buildNumber]);
+
+  // The app's first real screen (or its error screen) is committed: the shell part
+  // reports once fonts are in and it has painted. Child parts (pattern grid, lazy
+  // fallbacks) expected themselves in this same commit, before this parent effect.
+  useEffect(() => {
+    if (initialized || initError) reportRevealPartWhenPainted('app');
+  }, [initialized, initError]);
 
   // A #share= link opens its song (no autoplay); SharePrompt then offers Play.
   useEffect(() => {

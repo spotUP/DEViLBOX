@@ -28,6 +28,7 @@ import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import type { TB303Config, EffectConfig, InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { InstrumentEffectsPanelHandle } from '@components/effects/InstrumentEffectsPanel';
 import type { MasterEffectsPanelHandle } from '@components/effects/MasterEffectsPanel';
+import { RevealHold } from '@lib/startup/revealGate';
 
 // Lazy-load FX panels (heavy: DnD kit, visual effect editors, etc.)
 const InstrumentEffectsPanel = lazy(() =>
@@ -369,7 +370,7 @@ SectionHeader.displayName = 'SectionHeader';
 
 // ─── FX Loading Fallback ─────────────────────────────────────────────────────
 const FxLoadingFallback = () => (
-  <div className="flex items-center justify-center h-full text-text-muted text-xs">Loading effects...</div>
+  <div className="flex items-center justify-center h-full text-text-muted text-xs"><RevealHold part="effects-panel" />Loading effects...</div>
 );
 
 // ─── Main Component ──────────────────────────────────────────────────────────

@@ -165,6 +165,10 @@ window.addEventListener('unhandledrejection', (event) => {
   );
 });
 
+// The root stays hidden until its first view is drawn (src/lib/startup/revealGate.ts).
+import { expectRevealPart } from './lib/startup/revealGate'
+expectRevealPart('app');
+
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <ResponsiveProvider>
