@@ -359,6 +359,25 @@ function routeDfdAcidKnob(field: string, normalized: number, instrumentId?: numb
 }
 
 /**
+ * A Plaits knob (`plaits.<key>`): the config holds 0..1 for every knob, 0..23 for `engine` and 0/1 for the patch toggles,
+ * so the value is written through the store only (the synth follows the store), like routeDfdAcidKnob.
+ */
+function routePlaitsKnob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/plaits/PlaitsSynth').then(({ PLAITS_CONFIG_KEYS, DEFAULT_PLAITS }) => {
+    const key = PLAITS_CONFIG_KEYS.find(k => k === field);
+    if (!key) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.plaits as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const value = key === 'engine' ? Math.round(n * 23) : key === 'triggerPatched' || key === 'levelPatched' ? Math.round(n) : n;
+    scheduleConfigUpdate(id, { plaits: { ...DEFAULT_PLAITS, ...instrument.plaits, ...pending, [key]: value } });
+  });
+}
+
+/**
  * A Mini-Tone TB-303 knob (`miniTone303.<id>`): the config holds the firmware raw units (MINITONE303_PARAMS lo..hi), so the
  * normalized value is scaled here and written through the store only, like routeParamTableKnob.
  */
@@ -1138,6 +1157,11 @@ export function routeParameterToEngine(
 
   if (param.startsWith('atek303.')) {
     routeAtek303Knob(param.slice(8), normalizedValue, instrumentId);
+    return;
+  }
+
+  if (param.startsWith('plaits.')) {
+    routePlaitsKnob(param.slice(7), normalizedValue, instrumentId);
     return;
   }
 

@@ -11,6 +11,9 @@ import {
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { resolveColor } from '@components/ui/controlColor';
+import { CurveCanvas } from '../curves/CurveCanvas';
+import { plaitsPlots } from '../curves/plaitsCurves';
 
 export interface PlaitsControlsProps {
   config: Partial<PlaitsConfig>;
@@ -22,6 +25,8 @@ const ENGINE_OPTIONS = PLAITS_BANK_NAMES.map((bank, b) => ({
   options: PLAITS_ENGINE_NAMES.slice(b * 8, b * 8 + 8).map((name, i) => ({ value: String(b * 8 + i), label: name })),
 }));
 
+const HUES = ['cyan', 'violet'] as const;
+const noMarkerValue = () => 0;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const HEADING = 'text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1';
 
@@ -36,6 +41,7 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
   const merged = { ...DEFAULT_PLAITS, ...config };
   const engine = Math.max(0, Math.min(PLAITS_ENGINE_NAMES.length - 1, Math.round(merged.engine)));
   const [harmonicsLabel, timbreLabel, morphLabel] = PLAITS_ENGINE_CONTROLS[engine];
+  const gatePlots = plaitsPlots(merged, HUES.map((hue) => resolveColor(`var(--hue-${hue})`)));
 
   const knob = (key: keyof PlaitsConfig, label: string, fmt: (v: number) => string = pct, title?: string, bipolar = false) => (
     <Knob
@@ -86,6 +92,18 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
       </div>
       <div>
         <h3 className={HEADING}>Low Pass Gate</h3>
+        <div className="grid grid-cols-2 gap-2 mb-2">
+          {gatePlots.map((plot) => (
+            <CurveCanvas
+              key={plot.curve.label}
+              curve={plot.curve}
+              series={plot.series}
+              readout={plot.readout}
+              accent={plot.series[0]?.color ?? ''}
+              get={noMarkerValue}
+            />
+          ))}
+        </div>
         <div className="flex flex-wrap items-end gap-3">
           {knob('decay', 'Decay', pct, 'Internal envelope and low pass gate decay')}
           {knob('lpgColour', 'Gate Colour', pct, 'Low pass gate response: amplifier to filter')}
