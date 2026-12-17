@@ -116,6 +116,10 @@ Gist: **never** capture `config` direct in `useCallback`; mirror in `useRef`, re
 
 Every knob in app must use `@components/controls/Knob` and pass right `paramKey` prop when value can be driven by MIDI CC — see `docs/CONTROL_PATTERNS.md` for imperative fast-path, `parameterRouter` table, knob perf invariant (no CSS transition, no idle drop-shadow, `React.memo`-skip on subscribed value, rAF-batched store write).
 
+### Pattern data — never guessed (HARD, owner 2026-12-17)
+
+Owner: "guessing pattern data is totally forbidden". Every importer decodes notes, instruments, effects and timing exactly as the format's own replayer reads them: from the replayer source or a disassembly of the real player, or from a format document. Never heuristics, never "looks like a note" byte scans, never fitted tables. Unknown bytes stay unknown and are shown as such; they are never filled with a plausible guess. Proof of a decoder is a per-tick match against the real replayer on several songs of the format, including unused or odd songs. A format whose decoder cannot be derived from the player is shown read-only with an honest notice, not with guessed cells.
+
 ### Synth / firmware ports — full port or not done (HARD, owner 2026-12-17)
 
 Any port of an open-firmware or hardware synth (Mutable, FM-1, 303 clones, and the like):
