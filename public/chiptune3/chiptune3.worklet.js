@@ -498,9 +498,12 @@ class MPT extends AudioWorkletProcessor {
 					// the play, the parse blocked the audio thread over the
 					// first notes of every Play (2026-10-23).
 					// The scopes were built in the background after the song
-					// opened ('prebuildOsc'); never parse them here, where they
-					// held the first Play of every song ~1.25 s (28-channel XM).
-					this.createOscModule_(false)
+					// opened ('prebuildOsc'), so this usually parses nothing. A
+					// Play before that build finished parses only the rest here,
+					// still silent: a channel without a scope instance stayed
+					// dead for the whole play (owner 2026-12-18, channel 4 of a
+					// 4-channel MOD), and no parse may run once the song sounds.
+					this.createOscModule_()
 				}
 				this.port.postMessage({ cmd: 'playReady' })
 				break
@@ -1420,34 +1423,25 @@ class MPT extends AudioWorkletProcessor {
 	 * of module copies. Channels past the bound send an empty waveform (no
 	 * data) instead of a bleeding one.
 	 */
-	createOscModule_(sync = true) {
+	createOscModule_() {
 		this.destroyOscModule_()
 		if (!this.moduleBuffer || !this.channels || this.channels === 0) return
 		if (!libopenmpt._openmpt_module_ext_create_from_memory) return
 		if (!libopenmpt.wasmTable || !libopenmpt.stackSave) return
 
 		const count = oscCount_(this.moduleBuffer.byteLength, this.channels)
+		// The background build's set (complete or not); only the channels it has not reached are parsed here.
 		const parked = this.unparkOscModules_()
 		const modules = parked ? parked.modules : []
-		let done = parked ? parked.done : false
-
-		if (!sync) {
-			// Play path: take what the background build has made, build nothing.
-			// The rest is built after the next stop; those channels show no data.
-			if (!parked) this.queueOscBuild_(this.moduleBuffer)
-			else if (modules.length === 0) { this.oscParked = parked; return }
-		} else {
-			while (!done && modules.length < count) {
-				const inst = this.createOscInstance_(modules.length)
-				if (!inst) break // partial set is useless for the channels that failed, keep what exists
-				modules.push(inst)
-			}
-			done = true
+		while (!(parked && parked.done) && modules.length < count) {
+			const inst = this.createOscInstance_(modules.length)
+			if (!inst) break // partial set is useless for the channels that failed, keep what exists
+			modules.push(inst)
 		}
 		if (modules.length === 0) return
 
 		this.oscModules = modules
-		this.oscDone = done || modules.length >= count
+		this.oscDone = true
 		this.oscGain = oscVoiceGain_(this.modulePtr, this.channels)
 		this.oscEnabled = true
 		this.oscLastSendTime = 0

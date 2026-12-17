@@ -139,27 +139,27 @@ describe('the first notes of a Play', () => {
     expect(p.oscModules?.length).toBe(4);
   }, 60000);
 
-  it('a Play during the build takes the scopes built so far, keeps the start seek, and the rest build after stop', () => {
+  it('a Play during the build parses the missing scopes in the silent load, so every channel has one, and none while it plays', () => {
+    // Owner 2026-12-18: channel 4 of a 4-channel MOD had no scope for the whole play.
     const p = new Ctor({}) as Proc & { modulePtr: number; oscModules: Array<{ modulePtr: number }> | null };
     const parses = countParses(p);
+    const frames: Int16Array[][] = [];
+    p.port.postMessage = (m) => { if (m.cmd === 'oscData') frames.push((m as unknown as { channels: Int16Array[] }).channels); };
     openSong(p, 2);
     expect(parses.n).toBe(2);
     p.handleMessage_({ data: { cmd: 'load', val: songBuffer() } });
-    expect(parses.n, 'the load parsed the missing scopes').toBe(2);
-    expect(p.oscModules?.length).toBe(2);
+    expect(parses.n, 'the load parsed only the missing scopes').toBe(4);
+    expect(p.oscModules?.length).toBe(4);
     p.handleMessage_({ data: { cmd: 'setOrderRow', val: { o: 0, r: 32 } } });
     p.handleMessage_({ data: { cmd: 'unpause' } });
+    (globalThis as Record<string, unknown>).currentTime = 1; // past the 30 fps send gate
     render(p, 60);
-    expect(parses.n, 'a scope parse ran while the song played').toBe(2);
+    expect(parses.n, 'a scope parse ran while the song played').toBe(4);
+    expect(frames.length, 'no scope frame was sent').toBeGreaterThan(0);
+    for (const ch of frames[frames.length - 1]) expect(ch.length, 'a channel had no scope data').toBe(256);
     const lib = (globalThis as unknown as { __libopenmpt: { _openmpt_module_get_current_row: (m: number) => number } }).__libopenmpt;
     const main = lib._openmpt_module_get_current_row(p.modulePtr);
     expect(main, 'the start seek was lost').toBeGreaterThanOrEqual(32);
     for (const m of p.oscModules!) expect(lib._openmpt_module_get_current_row(m.modulePtr)).toBe(main);
-    p.handleMessage_({ data: { cmd: 'stop' } });
-    render(p, 8);
-    expect(parses.n, 'the rest of the scopes build once stopped').toBe(4);
-    p.handleMessage_({ data: { cmd: 'load', val: songBuffer() } });
-    expect(parses.n).toBe(4);
-    expect(p.oscModules?.length).toBe(4);
   }, 60000);
 });
