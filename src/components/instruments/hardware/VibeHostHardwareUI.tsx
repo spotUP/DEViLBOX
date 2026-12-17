@@ -14,6 +14,8 @@ import { VibePanel, VIBE_KNOB, type VibeButton } from './VibePanel';
 import { VibeFirmwarePicker } from '../controls/VibeFirmwarePicker';
 import { VibeHostIoBar } from './VibeHostIoBar';
 import { VibeRenderButton } from './VibeRenderButton';
+import { VibeRearPanel } from './VibeRearPanel';
+import { useVibeRearShown } from './vibeView';
 import { useVibeFirmwareParams } from '@/engine/vibe/vibeFirmwareParams';
 import { parseVibeLink, vibeKnobTexts, vibeButtonText } from '@/engine/vibe/vibeFirmwareLabels';
 
@@ -124,6 +126,7 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
       onDown: () => send(VIBE_EVENT.BUTTON, id, true), onUp: () => send(VIBE_EVENT.BUTTON, id, false),
     };
   };
+  const rearShown = useVibeRearShown();
   const kt = vibeKnobTexts(frame?.link ? parseVibeLink(frame.link) : null, params, KNOBS);
   const knobs = KNOBS.map((k, i) => ({ ...k, label: kt[i].label, hint: kt[i].hint }));
   const pads: VibeButton[] = Array.from({ length: 16 }, (_, i) => ({
@@ -171,6 +174,13 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
         litKeys={0} onKey={(k, on) => send(VIBE_EVENT.KEY, k, on, on ? 0.8 : 0)}
       />
       <VibeHostIoBar instrumentId={instrumentId} />
+      {rearShown && frame && (
+        <VibeRearPanel
+          rear={frame.rear ?? null}
+          send={(type, id, down, value) => synthRef.current?.sendEvent(type, id, down, value)}
+          onCvIn={(v) => synthRef.current?.setCvIn(v)}
+        />
+      )}
     </div>
   );
 };

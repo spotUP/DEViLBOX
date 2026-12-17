@@ -29,6 +29,7 @@ vi.mock('@/utils/audio-context', async (orig) => ({
 }));
 
 import { VibeHostHardwareUI } from '../VibeHostHardwareUI';
+import { setVibeRearShown } from '../vibeView';
 import { VibeHostSynth, VIBE_EVENT, DEFAULT_VIBE_HOST, type VibeFrame, type VibeHostRequests } from '@/engine/vibe/VibeHostSynth';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -41,7 +42,8 @@ type Sent = [type: number, id: number, down: boolean];
 function fakeSynth(labels: string[], requests: Partial<VibeHostRequests> = {}, link: Uint8Array | null = null) {
   const sent: Sent[] = [];
   const frame: VibeFrame = {
-    screen: new Uint16Array(0), labels, link, changed: [],
+    // rear: CV OUT 0 V, GATE OUT high, CV IN 0 V, IN 1 microphone, IN 2 line, inputs linked
+    screen: new Uint16Array(0), labels, link, changed: [], rear: [0, 5, 0, 1, 0, 1],
     leds: { padRgb: new Uint32Array(16), padLevel: new Float32Array(16), buttonRgb: new Uint32Array(25), buttonLevel: new Float32Array(25), ring: new Float32Array(0), ringBipolar: new Float32Array(0) },
   };
   const s = Object.assign(Object.create(VibeHostSynth.prototype, { ready: { value: true } }) as VibeHostSynth, {
@@ -202,5 +204,30 @@ describe('VIBE faceplate labels and hints from firmware data', () => {
     fireEvent.mouseEnter(knob);
     expect(screen.getByRole('tooltip').textContent).toBe('FILTER page - Cutoff (Hz): 1200 - Filter cutoff');
     expect(document.querySelector('.vibe-panel')?.textContent).toContain('Cutoff');
+  });
+});
+
+describe('VIBE rear panel', () => {
+  afterEach(() => { setVibeRearShown(false); });
+
+  it('stays folded until the Rear panel toggle is on', async () => {
+    await mount('obervave', NONE);
+    expect(screen.queryByTestId('vibe-rear-panel')).toBeNull();
+  });
+
+  it('shows the input modes and gate, and sends pedal and clock events', async () => {
+    setVibeRearShown(true);
+    const { sent } = await mount('obervave', NONE);
+    const rear = screen.getByTestId('vibe-rear-panel');
+    expect(rear.textContent).toContain('Microphone');
+    expect(rear.textContent).toContain('Line');
+    expect(screen.getByTestId('rear-jack-GATE OUT').querySelector('.bg-accent-success')).not.toBeNull();
+    sent.length = 0;
+    const press = screen.getByRole('button', { name: 'Press' });
+    fireEvent.pointerDown(press); fireEvent.pointerUp(press);
+    expect(sent).toEqual([[VIBE_EVENT.PEDAL, 0, true], [VIBE_EVENT.PEDAL, 0, false]]);
+    sent.length = 0;
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Pulse' }));
+    expect(sent.map(e => e[0])).toEqual([VIBE_EVENT.CLOCK]);
   });
 });

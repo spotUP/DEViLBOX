@@ -33,11 +33,13 @@ export interface VibeFrame {
   labels: string[];
   /** SDK 24 Link bytes (parseVibeLink); null when the firmware has no Link */
   link: Uint8Array | null;
+  /** SDK 2 rear panel: [CV OUT volts, GATE OUT volts, CV IN volts, IN 1 mode, IN 2 mode, inputs linked]; null before SDK 2 */
+  rear: number[] | null;
   changed: [number, number][];
 }
 
 /** VIBE ABI event types (vibe_sdk.h). */
-export const VIBE_EVENT = { PAD: 1, KEY: 2, BUTTON: 3, ENCODER: 4, TRANSPORT: 8, TOUCH: 16, FADER: 17, SAVE: 18 } as const;
+export const VIBE_EVENT = { PAD: 1, KEY: 2, BUTTON: 3, ENCODER: 4, PEDAL: 6, CLOCK: 7, TRANSPORT: 8, TOUCH: 16, FADER: 17, SAVE: 18 } as const;
 
 /** What the firmware asked the host for (vibe_host_request, media ops): drives VibeHostIoBar. */
 export interface VibeHostRequests {
@@ -220,6 +222,11 @@ export class VibeHostSynth implements DevilboxSynth {
   /** Panel input: button, encoder, pad, key, touch (VIBE_EVENT types). */
   sendEvent(eventType: number, id: number, down: boolean, value = 0): void {
     this.post({ type: 'event', eventType, id, down, value });
+  }
+
+  /** The voltage at the rear CV IN jack (-5..+5 V), read by the firmware's vibe_cv_in(). */
+  setCvIn(volts: number): void {
+    this.post({ type: 'cvin', volts });
   }
 
   /** Screen (RGB565 480x320), LEDs, button labels and params the firmware changed since the last frame. */
