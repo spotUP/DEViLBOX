@@ -12,6 +12,7 @@ import { resolveColor } from '@components/ui/controlColor';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { miniTone303Plots } from '../curves/miniTone303Curves';
 import { MINITONE303_SECTIONS, MINITONE303_CREDIT } from './miniTone303Sections';
+import { ParamSection } from '../shared/ParamSection';
 
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 const HUES = ['cyan', 'violet'] as const;
@@ -61,8 +62,7 @@ export const MiniTone303Controls: React.FC<MiniTone303ControlsProps> = ({ config
       </div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         {MINITONE303_SECTIONS.map(({ title, group, keys }) => (
-          <div key={group}>
-            <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+          <ParamSection key={group} title={title} className="break-inside-avoid mb-3">
             <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${plots[group].length}, minmax(0, 1fr))` }}>
               {plots[group].map((plot) => (
                 <CurveCanvas key={plot.curve.label} curve={plot.curve} series={plot.series} readout={plot.readout}
@@ -93,7 +93,7 @@ export const MiniTone303Controls: React.FC<MiniTone303ControlsProps> = ({ config
                 );
               })}
             </div>
-          </div>
+          </ParamSection>
         ))}
       </div>
     </div>

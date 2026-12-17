@@ -13,6 +13,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { monkPlots } from '../curves/monkCurves';
+import { ParamSection } from '../shared/ParamSection';
 
 export interface MonkControlsProps {
   config: Partial<MonkConfig>;
@@ -79,8 +80,7 @@ export const MonkControls: React.FC<MonkControlsProps> = ({ config, onChange }) 
         {SECTIONS.map(({ title, group }) => {
           const list = plots[group];
           return (
-            <div key={group}>
-              <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+            <ParamSection key={group} title={title} className="break-inside-avoid mb-3">
               {list && (
                 <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
                   {list.map((plot) => (
@@ -110,7 +110,7 @@ export const MonkControls: React.FC<MonkControlsProps> = ({ config, onChange }) 
                   />
                 ))}
               </div>
-            </div>
+            </ParamSection>
           );
         })}
       </div>

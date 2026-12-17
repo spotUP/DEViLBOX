@@ -7,6 +7,7 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import type { MdaDX10Config } from '@/engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_MDA_DX10, DX10_PARAM_NAMES } from '@/engine/mda-dx10/MdaDX10Synth';
 import { Knob } from '@components/controls/Knob';
+import { ParamSection } from '../shared/ParamSection';
 
 interface MdaDX10ControlsProps {
   config: Partial<MdaDX10Config>;
@@ -51,11 +52,10 @@ export const MdaDX10Controls: React.FC<MdaDX10ControlsProps> = ({ config, onChan
   const merged = { ...DEFAULT_MDA_DX10, ...config };
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="p-4 text-xs">
       {/* Parameter groups */}
       {GROUPS.map((group) => (
-        <div key={group.label}>
-          <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">{group.label}</h3>
+        <ParamSection key={group.label} title={group.label} className="break-inside-avoid mb-3">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
             {group.keys.map((key) => {
               const idx = PARAM_KEYS.indexOf(key);
@@ -71,7 +71,7 @@ export const MdaDX10Controls: React.FC<MdaDX10ControlsProps> = ({ config, onChan
               );
             })}
           </div>
-        </div>
+        </ParamSection>
       ))}
     </div>
   );

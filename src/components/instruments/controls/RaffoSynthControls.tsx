@@ -10,6 +10,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
 
 import { Button } from '../../ui/Button';
+import { ParamSection } from '../shared/ParamSection';
 interface RaffoSynthControlsProps {
   config: Partial<RaffoSynthConfig>;
   onChange: (updates: Partial<RaffoSynthConfig>) => void;
@@ -94,18 +95,16 @@ export const RaffoSynthControls: React.FC<RaffoSynthControlsProps> = ({ config, 
   const merged = { ...DEFAULT_RAFFO, ...config } as RaffoSynthConfig;
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="p-4 text-xs">
       {/* Oscillators */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Oscillators</h3>
+      <ParamSection title="Oscillators" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {[0, 1, 2, 3].map(i => <OscGroup key={i} idx={i} merged={merged} update={updateParam} />)}
         </div>
-      </div>
+      </ParamSection>
 
       {/* Master */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Master</h3>
+      <ParamSection title="Master" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1">
             <label className="text-text-muted text-[10px]">Volume</label>
@@ -116,11 +115,10 @@ export const RaffoSynthControls: React.FC<RaffoSynthControlsProps> = ({ config, 
             <Knob value={merged.glide ?? 1} min={0} max={10} step={0.1} onChange={(v) => updateParam('glide', v)} size="sm" hideValue />
           </div>
         </div>
-      </div>
+      </ParamSection>
 
       {/* Amp Envelope */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Amp Envelope</h3>
+      <ParamSection title="Amp Envelope" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-4 gap-2">
           {(['attack', 'decay', 'sustain', 'release'] as (keyof RaffoSynthConfig)[]).map(k => (
             <div key={k} className="flex flex-col gap-1">
@@ -129,11 +127,10 @@ export const RaffoSynthControls: React.FC<RaffoSynthControlsProps> = ({ config, 
             </div>
           ))}
         </div>
-      </div>
+      </ParamSection>
 
       {/* Filter */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Filter</h3>
+      <ParamSection title="Filter" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-3 gap-2">
           <div className="flex flex-col gap-1">
             <label className="text-text-muted text-[10px]">Cutoff</label>
@@ -157,7 +154,7 @@ export const RaffoSynthControls: React.FC<RaffoSynthControlsProps> = ({ config, 
             </div>
           ))}
         </div>
-      </div>
+      </ParamSection>
     </div>
   );
 };

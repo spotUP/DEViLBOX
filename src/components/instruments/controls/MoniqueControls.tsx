@@ -10,6 +10,7 @@ import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 
 import { Button } from '../../ui/Button';
+import { ParamSection } from '../shared/ParamSection';
 interface MoniqueControlsProps {
   config: MoniqueConfig;
   onChange: (config: MoniqueConfig) => void;
@@ -170,10 +171,9 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
   const merged = { ...DEFAULT_MONIQUE, ...config } as Required<MoniqueConfig>;
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="p-4 text-xs">
       {/* Oscillators */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Oscillators</h3>
+      <ParamSection title="Oscillators" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[0, 1, 2].map(i => <OscPanel key={i} idx={i} merged={merged} update={updateParam} />)}
         </div>
@@ -187,46 +187,41 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
           <Knob value={merged.masterShift ?? 0} min={0} max={1}
             onChange={(v) => updateParam('masterShift', v)} label="Shift" color="var(--color-text-muted)" />
         </div>
-      </div>
+      </ParamSection>
 
       {/* Filters */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Filters</h3>
+      <ParamSection title="Filters" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[0, 1, 2].map(i => <FilterPanel key={i} idx={i} merged={merged} update={updateParam} />)}
         </div>
-      </div>
+      </ParamSection>
 
       {/* Envelopes */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Envelopes</h3>
+      <ParamSection title="Envelopes" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <EnvPanel idx={0} label="ENV 1 (Filter 1)" merged={merged} update={updateParam} />
           <EnvPanel idx={1} label="ENV 2 (Filter 2)" merged={merged} update={updateParam} />
           <EnvPanel idx={2} label="ENV 3 (Filter 3)" merged={merged} update={updateParam} />
           <EnvPanel idx={3} label="ENV 4 (Main)" merged={merged} update={updateParam} />
         </div>
-      </div>
+      </ParamSection>
 
       {/* LFOs */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">LFOs</h3>
+      <ParamSection title="LFOs" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[0, 1, 2].map(i => <LfoPanel key={i} idx={i} prefix="lfo" merged={merged} update={updateParam} />)}
         </div>
-      </div>
+      </ParamSection>
 
       {/* MFOs */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">MFOs</h3>
+      <ParamSection title="MFOs" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
           {[0, 1, 2, 3].map(i => <LfoPanel key={i} idx={i} prefix="mfo" merged={merged} update={updateParam} />)}
         </div>
-      </div>
+      </ParamSection>
 
       {/* Effects */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Effects</h3>
+      <ParamSection title="Effects" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
           <Knob value={merged.distortion ?? 0} min={0} max={1}
             onChange={(v) => updateParam('distortion', v)} label="Dist" color="var(--color-error)" />
@@ -251,11 +246,10 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
             onClick={() => updateParam('effectBypass', (merged.effectBypass ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.effectBypass ?? 1) > 0.5 ? 'FX ON' : 'FX OFF'}</Button>
         </div>
-      </div>
+      </ParamSection>
 
       {/* Master */}
-      <div>
-        <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">Master</h3>
+      <ParamSection title="Master" className="break-inside-avoid mb-3">
         <div className="flex gap-3 flex-wrap items-end">
           <Knob value={merged.volume ?? 0.9} min={0} max={1}
             onChange={(v) => updateParam('volume', v)} label="Volume" color="var(--color-success)" />
@@ -270,7 +264,7 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
             onClick={() => updateParam('sync', (merged.sync ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.sync ?? 1) > 0.5 ? 'SYNC ON' : 'SYNC OFF'}</Button>
         </div>
-      </div>
+      </ParamSection>
     </div>
   );
 };

@@ -10,6 +10,7 @@ import { loadKWasubWasmData, type KWasubWasmData } from '@/engine/kwasub/kwasubW
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { ParamSection } from '../shared/ParamSection';
 
 export interface KWasubControlsProps {
   config: Partial<KWasubConfig>;
@@ -128,10 +129,9 @@ export const KWasubControls: React.FC<KWasubControlsProps> = ({ config, onChange
       {data && (
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
           {sections.map(([title, indices]) => (
-            <div key={title}>
-              <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+            <ParamSection key={title} title={title} className="break-inside-avoid mb-3">
               <div className="flex flex-wrap items-end gap-3">{indices.map(control)}</div>
-            </div>
+            </ParamSection>
           ))}
         </div>
       )}

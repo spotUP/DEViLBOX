@@ -9,6 +9,7 @@ import { DEFAULT_LACE, LACE_MATERIAL_NAMES, LACE_EXCITER_NAMES } from '@/engine/
 import { LACE_PRESETS, laceFromUpstream, lacePresetIndex } from '@/engine/lace/lacePresets';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { ParamSection } from '../shared/ParamSection';
 
 export interface LaceControlsProps {
   config: Partial<LaceConfig>;
@@ -71,46 +72,35 @@ export const LaceControls: React.FC<LaceControlsProps> = ({ config, onChange }) 
       formatValue={fmtPct}
     />
   );
-  const heading = (text: string) => (
-    <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{text}</h3>
-  );
-
   return (
-    <div className="p-4 space-y-4 text-xs">
-      <div>
-        {heading('Preset')}
+    <div className="p-4 text-xs">
+      <ParamSection title="Preset" className="break-inside-avoid mb-3">
         <CustomSelect
           value={String(lacePresetIndex(merged))}
           onChange={(v) => { const p = LACE_PRESETS[Number(v)]; if (p) onChange(laceFromUpstream(p)); }}
           options={PRESET_OPTIONS}
           className={SELECT_CLASS}
         />
-      </div>
-      <div>
-        {heading('Material')}
+      </ParamSection>
+      <ParamSection title="Material" className="break-inside-avoid mb-3">
         <CustomSelect value={String(Math.round(merged.material))} onChange={(v) => updateParam('material', Number(v))} options={MATERIAL_OPTIONS} className={SELECT_CLASS} />
-      </div>
-      <div>
-        {heading('Tone')}
+      </ParamSection>
+      <ParamSection title="Tone" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{TONE.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Exciter')}
+      </ParamSection>
+      <ParamSection title="Exciter" className="break-inside-avoid mb-3">
         <CustomSelect value={String(Math.round(merged.exciter))} onChange={(v) => updateParam('exciter', Number(v))} options={EXCITER_OPTIONS} className={SELECT_CLASS} />
-        <div className="flex flex-wrap gap-3 mt-2">{EXCITE.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Envelope')}
+        <div className="flex flex-wrap gap-3">{EXCITE.map(({ key, label }) => knob(key, label))}</div>
+      </ParamSection>
+      <ParamSection title="Envelope" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{ENVELOPE.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Filter')}
+      </ParamSection>
+      <ParamSection title="Filter" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{FILTER.map(({ key, label }) => knob(key, label))}</div>
-      </div>
-      <div>
-        {heading('Sends')}
+      </ParamSection>
+      <ParamSection title="Sends" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{SENDS.map(({ key, label }) => knob(key, label))}</div>
-      </div>
+      </ParamSection>
     </div>
   );
 };
