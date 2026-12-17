@@ -94,6 +94,7 @@ const ES5506_DISPATCH = {
   LVRAMP:   15,  // reg 3: dispatch at 3*4+3=15
   RVOL:     19,  // reg 4: dispatch at 4*4+3=19
   RVRAMP:   23,  // reg 5: dispatch at 5*4+3=23
+  ECOUNT:   27,  // reg 6: dispatch at 6*4+3=27 (ramp length in chip samples, 9 bits)
   K2:       31,  // reg 7: dispatch at 7*4+3=31 (filter resonance)
   K1:       39,  // reg 9: dispatch at 9*4+3=39 (filter cutoff)
   PAGE:     63,  // reg 15: dispatch at 15*4+3=63
@@ -123,12 +124,49 @@ const ES5506_CTRL = {
   ALL_LP:  0x0300,  // Use all-lowpass 4-pole mode
 } as const;
 
+// Panel parameters, all normalized 0-1. Single source for the engine and the VFX panel defaults.
+export const VFX_PARAM_DEFAULTS = {
+  wave: 0,          // ROM bank (u14 / u15 / u16)
+  wave_start: 0,    // loop start, fraction of the bank
+  wave_end: 1 / 64, // loop end, fraction of the bank (1/64 = the first 4096 words)
+  pitch: 0.5,       // -24..+24 semitones
+  fine: 0.5,        // -100..+100 cents
+  cutoff: 0.7,      // K1, poles 1-3
+  resonance: 1,     // K2, pole 4 (the ES5506 has no resonance; this is the second cutoff)
+  filter_env: 0.5,  // amp envelope to K1 amount
+  filter_vel: 0.5,  // velocity to K1 amount
+  attack: 0,
+  decay: 0.3,
+  sustain: 0.7,
+  release: 0.3,
+  volume: 0.8,
+  // The VFX effects ran on the ES5510 ESP, which MAMEChips does not emulate: stored, not audible.
+  chorus: 0.2,
+  reverb: 0.3,
+  delay: 0,
+};
+export type VFXParamKey = keyof typeof VFX_PARAM_DEFAULTS;
+
+const CHIP_RATE = 16000000 / (16 * 32);  // 31250 Hz at the VFX clock
+const BANK_WORDS = 0x40000;               // one 512 KB wave ROM = 256K 16-bit words
+const NUM_BANKS = 3;
+
+/** Envelope stage time: 0..1 maps to 1 ms..10 s, exponential. */
+export const vfxEnvSeconds = (v: number): number => 0.001 * Math.pow(10000, v);
+/** Filter constant: 0..1 maps exponentially to 0x00FF..0xFFFF (8 octaves). */
+export const vfxFilterK = (v: number): number =>
+  Math.round(0xFFFF * Math.pow(2, -(1 - Math.max(0, Math.min(1, v))) * 8));
+
+type EnvStage = 'off' | 'attack' | 'decay' | 'sustain' | 'release';
+
 // Voice state
 interface VoiceState {
   note: number;
   velocity: number;
-  active: boolean;
+  active: boolean;   // key held
   looping: boolean;
+  stage: EnvStage;
+  level: number;     // envelope level in the chip's 16-bit log volume space
 }
 
 // VFX Patch structure
@@ -181,6 +219,7 @@ export class VFXSynth implements DevilboxSynth {
   private initPromise: Promise<void> | null = null;
   private romLoaded = false;
   private _currentPatch: VFXPatch | null = null;
+  private params: Record<VFXParamKey, number> = { ...VFX_PARAM_DEFAULTS };
 
   // ES5506 runs at approximately 16MHz for VFX
   private static readonly CLOCK = 16000000;
@@ -197,7 +236,9 @@ export class VFXSynth implements DevilboxSynth {
         note: 0,
         velocity: 0,
         active: false,
-        looping: false
+        looping: false,
+        stage: 'off',
+        level: 0,
       });
     }
   }
@@ -226,7 +267,8 @@ export class VFXSynth implements DevilboxSynth {
     console.log('[VFXSynth] Initialized with ES5506 handle:', this.handle);
 
     // Start audio rendering before ROM load so the ScriptProcessor is connected
-    this.mameEngine.attachRenderer(this.handle, this.audioContext, this.output);
+    this.mameEngine.attachRenderer(this.handle, this.audioContext, this.output, 512,
+      (frames, sampleRate) => this.tick(frames / sampleRate));
 
     // Auto-load sample ROM banks
     try {
@@ -285,24 +327,12 @@ export class VFXSynth implements DevilboxSynth {
   }
 
   /**
-   * Convert velocity to ES5506 volume
-   */
-  private velocityToVolume(velocity: number): number {
-    // ES5506 uses 16-bit volume with exponential curve
-    const linear = velocity / 127;
-    const exponential = Math.pow(linear, 2);
-    return Math.floor(exponential * 0xFFFF);
-  }
-
-  /**
    * Allocate a voice
    */
   private allocateVoice(): number {
-    let voiceIndex = this.voices.findIndex(v => !v.active);
-    if (voiceIndex === -1) {
-      voiceIndex = 0;
-    }
-    return voiceIndex;
+    let voiceIndex = this.voices.findIndex(v => v.stage === 'off');
+    if (voiceIndex === -1) voiceIndex = this.voices.findIndex(v => !v.active);
+    return voiceIndex === -1 ? 0 : voiceIndex;
   }
 
   /**
@@ -340,7 +370,6 @@ export class VFXSynth implements DevilboxSynth {
   }
 
   private keyOn(note: string | number, velocity: number): void {
-
     const midiNote = typeof note === 'string' ? noteToMidi(note) : note;
     const voiceIndex = this.allocateVoice();
     const voice = this.voices[voiceIndex];
@@ -349,51 +378,176 @@ export class VFXSynth implements DevilboxSynth {
     voice.velocity = Math.floor(velocity * 127);
     voice.active = true;
 
-    // Chip sample rate: clock / (16 * num_voices) = 16MHz / 512 = 31250 Hz
-    const chipSr = VFXSynth.CLOCK / (16 * VFXSynth.NUM_VOICES);
-    const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
-    // freqcount = accumulator increment per chip sample; integer addr = accum >> 11
-    const freqCount = Math.round(freq * 2048 / chipSr);
-    const vol = this.velocityToVolume(voice.velocity);
+    // An attack shorter than the first control block starts at full level (no 11 ms fade-in).
+    const instant = vfxEnvSeconds(this.params.attack) < 0.002;
+    voice.stage = instant ? 'decay' : 'attack';
+    voice.level = instant ? this.peakLevel(voice) : 0;
 
-    // Low page: select voice for CONTROL, FC, LVOL, RVOL
     this.setPage(voiceIndex);
-
-    // Stop voice: CONTROL = STOP1|STOP0 = 0x0003
     this.writeReg16(ES5506_DISPATCH.CONTROL, ES5506_CTRL.STOP);
+    this.writeFC(voice);
+    this.writeReg16(ES5506_DISPATCH.ECOUNT, 0);
+    this.writeReg16(ES5506_DISPATCH.LVOL, voice.level);
+    this.writeReg16(ES5506_DISPATCH.RVOL, voice.level);
+    this.writeReg16(ES5506_DISPATCH.K2, vfxFilterK(this.params.resonance));
+    this.writeReg16(ES5506_DISPATCH.K1, this.filterK1(voice));
 
-    // Set freqcount (FC reg, 17-bit). Dispatch at offset 7.
-    // Bits [16]: offset 5 (latch[23:16])
-    // Bits [15:8]: offset 6 (latch[15:8])
-    // Bits [7:0]: offset 7 (latch[7:0]) — triggers dispatch
-    if ((freqCount >> 16) & 0x01) this.w(5, (freqCount >> 16) & 0x01);
-    this.w(6, (freqCount >> 8) & 0xFF);
-    this.w(7, freqCount & 0xFF);
-
-    // Set volume: LVOL (reg 2, dispatch at 11) and RVOL (reg 4, dispatch at 19)
-    this.writeReg16(ES5506_DISPATCH.LVOL, vol);
-    this.writeReg16(ES5506_DISPATCH.RVOL, vol);
-
-    // Open filter: K1=0xFFFF (cutoff, reg 9, dispatch at 39) — default K1=0 blocks all audio
-    // K2=0xFFFF (resonance, reg 7, dispatch at 31)
-    this.writeReg16(ES5506_DISPATCH.K2, 0xFFFF);
-    this.writeReg16(ES5506_DISPATCH.K1, 0xFFFF);
-
-    // High page: set voice START and END addresses
+    // High page: loop window inside the selected bank
     this.setPage(voiceIndex + 0x20);
+    const { start, end } = this.loopWords();
+    this.writeReg32(ES5506_DISPATCH.HP_START, (start << 11) >>> 0);
+    this.writeReg32(ES5506_DISPATCH.HP_END, (end << 11) >>> 0);
+    this.writeReg32(ES5506_DISPATCH.HP_ACCUM, (start << 11) >>> 0);
 
-    // START = 0 (beginning of ROM bank 0). Reg 1 in high page, dispatch at 7.
-    this.w(ES5506_DISPATCH.HP_START, 0x00);
-
-    // END = first 4096 samples. Integer addr 0x1000 → raw = 0x1000 << 11 = 0x800000.
-    // END data = raw & 0xffffff80. Dispatch at offset 11.
-    this.w(8, 0x00); this.w(9, 0x80); this.w(10, 0x00); this.w(11, 0x00);
-
-    // Return to low page and start playback with looping
+    // Low page: run with loop, all-lowpass filter, bank bits 14-15
     this.setPage(voiceIndex);
+    this.writeReg16(ES5506_DISPATCH.CONTROL, this.controlWord());
+  }
 
-    // CONTROL = LPE | ALL_LP: loop enable + all-lowpass filter mode, STOP bits cleared
-    this.writeReg16(ES5506_DISPATCH.CONTROL, ES5506_CTRL.LPE | ES5506_CTRL.ALL_LP);
+  /** Write a 32-bit register (START/END/ACCUM) by its dispatch offset. */
+  private writeReg32(dispatchOffset: number, value: number): void {
+    this.w(dispatchOffset - 3, value >>> 24);
+    this.w(dispatchOffset - 2, value >>> 16);
+    this.w(dispatchOffset - 1, value >>> 8);
+    this.w(dispatchOffset, value);
+  }
+
+  private controlWord(): number {
+    return ES5506_CTRL.LPE | ES5506_CTRL.ALL_LP | (this.bank() << 14);
+  }
+
+  private bank(): number {
+    return Math.min(NUM_BANKS - 1, Math.floor(this.params.wave * NUM_BANKS));
+  }
+
+  /** Loop start/end in words inside one bank; end stays above start and inside the ROM. */
+  private loopWords(): { start: number; end: number } {
+    const start = Math.min(BANK_WORDS - 0x100, Math.floor(this.params.wave_start * BANK_WORDS));
+    const end = Math.max(start + 0x80, Math.min(BANK_WORDS - 1, Math.floor(this.params.wave_end * BANK_WORDS)));
+    return { start, end };
+  }
+
+  /** FC register (17 bits): note + pitch (+-24 semitones) + fine (+-100 cents). */
+  private writeFC(voice: VoiceState): void {
+    const semis = voice.note - 69 + (this.params.pitch - 0.5) * 48 + (this.params.fine - 0.5) * 2;
+    const freq = 440 * Math.pow(2, semis / 12);
+    const fc = Math.max(0, Math.min(0x1FFFF, Math.round(freq * 2048 / CHIP_RATE)));
+    this.writeReg32(ES5506_DISPATCH.FC, fc);
+  }
+
+  /** Peak volume: 0x1000 per 6 dB. Volume spans 48 dB, velocity 24 dB. */
+  private peakLevel(voice: VoiceState): number {
+    if (this.params.volume <= 0) return 0;
+    const steps = ((1 - this.params.volume) * 48 + (1 - voice.velocity / 127) * 24) / 6;
+    return Math.max(0, Math.round(0xFFFF - steps * 0x1000));
+  }
+
+  private sustainLevel(peak: number): number {
+    if (this.params.sustain <= 0) return 0;
+    return Math.max(0, Math.round(peak - (1 - this.params.sustain) * 0x8000));
+  }
+
+  /** K1 = cutoff, lowered by soft velocity, opened by the envelope. */
+  private filterK1(voice: VoiceState): number {
+    const peak = this.peakLevel(voice);
+    const envNorm = peak > 0 ? voice.level / peak : 0;
+    const pos = this.params.cutoff
+      - this.params.filter_vel * (1 - voice.velocity / 127) * 0.5
+      + this.params.filter_env * envNorm * 0.5;
+    return vfxFilterK(pos);
+  }
+
+  /**
+   * Control-rate envelope, run once per render block. The chip's own ramps last at most 511 samples
+   * (16 ms), so the VFX firmware drove envelopes from the CPU; this does the same and lets the chip
+   * ramp LVOL/RVOL across the block to avoid steps.
+   */
+  tick(blockSeconds: number): void {
+    if (this.handle === 0) return;
+    const n = Math.max(1, Math.min(511, Math.round(blockSeconds * CHIP_RATE)));
+    for (let i = 0; i < this.voices.length; i++) {
+      const voice = this.voices[i];
+      if (voice.stage === 'off') continue;
+      const from = voice.level;
+      const peak = this.peakLevel(voice);
+      const sus = this.sustainLevel(peak);
+      const span = Math.max(peak, 1);
+      switch (voice.stage) {
+        case 'attack':
+          voice.level += span * blockSeconds / vfxEnvSeconds(this.params.attack);
+          if (voice.level >= peak) { voice.level = peak; voice.stage = 'decay'; }
+          break;
+        case 'decay':
+          voice.level -= span * blockSeconds / vfxEnvSeconds(this.params.decay);
+          if (voice.level <= sus) { voice.level = sus; voice.stage = 'sustain'; }
+          break;
+        case 'sustain':
+          voice.level = sus;
+          break;
+        case 'release':
+          voice.level -= 0xFFFF * blockSeconds / vfxEnvSeconds(this.params.release);
+          break;
+      }
+      this.setPage(i);
+      if (voice.stage === 'release' && voice.level <= 0) {
+        voice.level = 0;
+        voice.stage = 'off';
+        this.writeReg16(ES5506_DISPATCH.CONTROL, ES5506_CTRL.STOP);
+        continue;
+      }
+      const ramp = Math.max(-128, Math.min(127, Math.round((voice.level - from) / n)));
+      this.writeReg16(ES5506_DISPATCH.LVOL, Math.round(from));
+      this.writeReg16(ES5506_DISPATCH.RVOL, Math.round(from));
+      this.writeReg16(ES5506_DISPATCH.LVRAMP, (ramp & 0xFF) << 8);
+      this.writeReg16(ES5506_DISPATCH.RVRAMP, (ramp & 0xFF) << 8);
+      this.writeReg16(ES5506_DISPATCH.ECOUNT, ramp === 0 ? 0 : n);
+      this.writeReg16(ES5506_DISPATCH.K1, this.filterK1(voice));
+    }
+  }
+
+  /** Set a panel parameter (0-1). Applies to the next note and live to sounding voices. */
+  setParam(key: string, value: number): void {
+    if (!(key in VFX_PARAM_DEFAULTS) || !Number.isFinite(value)) return;
+    const k = key as VFXParamKey;
+    this.params[k] = Math.max(0, Math.min(1, value));
+    if (this.handle === 0) return;
+    for (let i = 0; i < this.voices.length; i++) {
+      const voice = this.voices[i];
+      if (voice.stage === 'off') continue;
+      switch (k) {
+        case 'pitch': case 'fine':
+          this.setPage(i); this.writeFC(voice); break;
+        case 'resonance':
+          this.setPage(i); this.writeReg16(ES5506_DISPATCH.K2, vfxFilterK(this.params.resonance)); break;
+        case 'wave':
+          this.setPage(i); this.writeReg16(ES5506_DISPATCH.CONTROL, this.controlWord()); break;
+        case 'wave_start': case 'wave_end': {
+          const { start, end } = this.loopWords();
+          this.setPage(i + 0x20);
+          this.writeReg32(ES5506_DISPATCH.HP_START, (start << 11) >>> 0);
+          this.writeReg32(ES5506_DISPATCH.HP_END, (end << 11) >>> 0);
+          break;
+        }
+        // cutoff, filter_env, filter_vel and the envelope keys are applied by tick()
+      }
+    }
+  }
+
+  /** MIDI CC path (parameterRouter flush calls set(param, value)). */
+  set(key: string, value: number): void {
+    this.setParam(key, value);
+  }
+
+  /** Apply stored instrument parameters (unknown keys are ignored). */
+  applyParameters(parameters: Record<string, unknown> | undefined): void {
+    if (!parameters) return;
+    for (const [key, value] of Object.entries(parameters)) {
+      if (typeof value === 'number') this.setParam(key, value);
+    }
+  }
+
+  getHandle(): number {
+    return this.handle;
   }
 
   /**
@@ -424,10 +578,7 @@ export class VFXSynth implements DevilboxSynth {
 
     const voice = this.voices[voiceIndex];
     voice.active = false;
-
-    this.setPage(voiceIndex);
-    // Stop voice immediately
-    this.writeReg16(ES5506_DISPATCH.CONTROL, ES5506_CTRL.STOP);
+    voice.stage = 'release';  // tick() fades it out and stops it
   }
 
   /**
@@ -442,23 +593,13 @@ export class VFXSynth implements DevilboxSynth {
   }
 
   /**
-   * Set filter parameters (K1=cutoff, K2=resonance, both 0-1 normalized)
-   */
-  setFilter(voice: number, cutoff: number, resonance: number): void {
-    // K2 is reg 7 (dispatch at 31), K1 is reg 9 (dispatch at 39)
-    this.setPage(voice);
-    this.writeReg16(31, Math.floor(cutoff * 0xFFFF));    // K2
-    this.writeReg16(39, Math.floor(resonance * 0xFFFF)); // K1
-  }
-
-  /**
    * Get status
    */
   getStatus(): { initialized: boolean; romLoaded: boolean; activeVoices: number } {
     return {
       initialized: this.isInitialized,
       romLoaded: this.romLoaded,
-      activeVoices: this.voices.filter(v => v.active).length
+      activeVoices: this.voices.filter(v => v.stage !== 'off').length
     };
   }
 

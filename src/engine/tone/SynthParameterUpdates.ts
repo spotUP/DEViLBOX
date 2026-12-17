@@ -2,6 +2,7 @@ import * as Tone from 'tone';
 import type { InstrumentConfig, EffectConfig, MAMEConfig } from '@typedefs/instrument';
 import { DB303Synth, DB303Synth as JC303Synth } from '../db303';
 import { MAMESynth } from '../MAMESynth';
+import { VFXSynth } from '../vfx/VFXSynth';
 import { MAMEBaseSynth } from '../mame/MAMEBaseSynth';
 import { WAMSynth } from '../wam/WAMSynth';
 import { applyToneVoiceOptions, staticFilterOptions, toneVoiceTypeOf } from './toneSynthKnobs';
@@ -155,8 +156,8 @@ export function updateHarmonicSynthParameters(ctx: SynthUpdateContext, instrumen
 export function getMAMESynthHandle(ctx: SynthUpdateContext, instrumentId: number): number {
   const key = ctx.getInstrumentKey(instrumentId, -1);
   const instrument = ctx.instruments.get(key);
-  if (instrument instanceof MAMESynth) {
-    return (instrument as unknown as { getHandle: () => number }).getHandle();
+  if (instrument instanceof MAMESynth || instrument instanceof VFXSynth) {
+    return instrument.getHandle();
   }
   return 0;
 }
@@ -200,13 +201,12 @@ export function updateMAMEParameters(ctx: SynthUpdateContext, instrumentId: numb
  * @param value - Parameter value
  */
 export function updateMAMEChipParam(ctx: SynthUpdateContext, instrumentId: number, key: string, value: number): void {
-  const instrumentKey = ctx.getInstrumentKey(instrumentId, -1);
-  const instrument = ctx.instruments.get(instrumentKey);
-  if (!instrument) return;
-  const inst = instrument as unknown as { setParam?: (key: string, value: number) => void };
-  if (typeof inst.setParam === 'function') {
-    inst.setParam(key, value);
-  }
+  // Every live instance: the shared one and the per-channel ones the tracker plays.
+  ctx.instruments.forEach((instrument, instrumentKey) => {
+    if ((instrumentKey >>> 16) !== instrumentId) return;
+    const inst = instrument as unknown as { setParam?: (key: string, value: number) => void };
+    if (typeof inst.setParam === 'function') inst.setParam(key, value);
+  });
 }
 
 /**

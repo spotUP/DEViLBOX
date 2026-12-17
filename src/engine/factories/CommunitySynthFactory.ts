@@ -1189,6 +1189,7 @@ export function createSCSP(config: InstrumentConfig): Tone.ToneAudioNode {
 
 export function createVFX(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new VFXSynth();
+  synth.applyParameters(config.parameters);
   synth.init().then(() => {
     if (synth.getStatus().romLoaded) {
       import('../../stores/useInstrumentStore').then(({ useInstrumentStore }) => {

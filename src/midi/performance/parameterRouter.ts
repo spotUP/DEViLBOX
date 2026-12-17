@@ -775,6 +775,24 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
 // ============================================================================
 
 const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
+  // ── MAME VFX (ES5506): VFXSynth.set(<key>) via the direct path, store via parameters.<key> ──
+  'mamevfx.wave': { type: 'config', path: 'parameters.wave' },
+  'mamevfx.wave_start': { type: 'config', path: 'parameters.wave_start' },
+  'mamevfx.wave_end': { type: 'config', path: 'parameters.wave_end' },
+  'mamevfx.pitch': { type: 'config', path: 'parameters.pitch' },
+  'mamevfx.fine': { type: 'config', path: 'parameters.fine' },
+  'mamevfx.cutoff': { type: 'config', path: 'parameters.cutoff' },
+  'mamevfx.resonance': { type: 'config', path: 'parameters.resonance' },
+  'mamevfx.filter_env': { type: 'config', path: 'parameters.filter_env' },
+  'mamevfx.filter_vel': { type: 'config', path: 'parameters.filter_vel' },
+  'mamevfx.attack': { type: 'config', path: 'parameters.attack' },
+  'mamevfx.decay': { type: 'config', path: 'parameters.decay' },
+  'mamevfx.sustain': { type: 'config', path: 'parameters.sustain' },
+  'mamevfx.release': { type: 'config', path: 'parameters.release' },
+  'mamevfx.volume': { type: 'config', path: 'parameters.volume' },
+  'mamevfx.chorus': { type: 'config', path: 'parameters.chorus' },
+  'mamevfx.reverb': { type: 'config', path: 'parameters.reverb' },
+  'mamevfx.delay': { type: 'config', path: 'parameters.delay' },
   // ── 303 Main ──────────────────────────────────────────────────────
   'cutoff':       { type: 'config', path: 'tb303.filter.cutoff' },
   'resonance':    { type: 'config', path: 'tb303.filter.resonance' },

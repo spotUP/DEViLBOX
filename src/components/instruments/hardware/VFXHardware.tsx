@@ -8,6 +8,7 @@
 
 import React from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
+import { VFX_PARAM_DEFAULTS } from '@/engine/vfx/VFXSynth';
 
 interface VFXHardwareProps {
   parameters: Record<string, number>;
@@ -161,32 +162,37 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
           <div className="flex gap-5 justify-center">
             <VFXKnob
               label="Wave"
-              value={parameters.wave || 0.0}
+              value={parameters.wave ?? VFX_PARAM_DEFAULTS.wave}
               onChange={(value) => onParamChange('wave', value)}
+              paramKey="mamevfx.wave"
               size="medium"
             />
             <VFXKnob
               label="Start"
-              value={parameters.wave_start || 0.0}
+              value={parameters.wave_start ?? VFX_PARAM_DEFAULTS.wave_start}
               onChange={(value) => onParamChange('wave_start', value)}
+              paramKey="mamevfx.wave_start"
               size="medium"
             />
             <VFXKnob
               label="End"
-              value={parameters.wave_end || 1.0}
+              value={parameters.wave_end ?? VFX_PARAM_DEFAULTS.wave_end}
               onChange={(value) => onParamChange('wave_end', value)}
+              paramKey="mamevfx.wave_end"
               size="medium"
             />
             <VFXKnob
               label="Pitch"
-              value={parameters.pitch || 0.5}
+              value={parameters.pitch ?? VFX_PARAM_DEFAULTS.pitch}
               onChange={(value) => onParamChange('pitch', value)}
+              paramKey="mamevfx.pitch"
               size="medium"
             />
             <VFXKnob
               label="Fine"
-              value={parameters.fine || 0.5}
+              value={parameters.fine ?? VFX_PARAM_DEFAULTS.fine}
               onChange={(value) => onParamChange('fine', value)}
+              paramKey="mamevfx.fine"
               size="small"
             />
           </div>
@@ -200,26 +206,30 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
           <div className="flex gap-5 justify-center">
             <VFXKnob
               label="Cutoff"
-              value={parameters.cutoff || 0.7}
+              value={parameters.cutoff ?? VFX_PARAM_DEFAULTS.cutoff}
               onChange={(value) => onParamChange('cutoff', value)}
+              paramKey="mamevfx.cutoff"
               size="medium"
             />
             <VFXKnob
-              label="Reso"
-              value={parameters.resonance || 0.3}
+              label="Filter 2"
+              value={parameters.resonance ?? VFX_PARAM_DEFAULTS.resonance}
               onChange={(value) => onParamChange('resonance', value)}
+              paramKey="mamevfx.resonance"
               size="medium"
             />
             <VFXKnob
               label="Env Amt"
-              value={parameters.filter_env || 0.5}
+              value={parameters.filter_env ?? VFX_PARAM_DEFAULTS.filter_env}
               onChange={(value) => onParamChange('filter_env', value)}
+              paramKey="mamevfx.filter_env"
               size="medium"
             />
             <VFXKnob
               label="Vel Amt"
-              value={parameters.filter_vel || 0.5}
+              value={parameters.filter_vel ?? VFX_PARAM_DEFAULTS.filter_vel}
               onChange={(value) => onParamChange('filter_vel', value)}
+              paramKey="mamevfx.filter_vel"
               size="small"
             />
           </div>
@@ -233,32 +243,37 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
           <div className="flex gap-5 justify-center">
             <VFXKnob
               label="Attack"
-              value={parameters.attack || 0.0}
+              value={parameters.attack ?? VFX_PARAM_DEFAULTS.attack}
               onChange={(value) => onParamChange('attack', value)}
+              paramKey="mamevfx.attack"
               size="medium"
             />
             <VFXKnob
               label="Decay"
-              value={parameters.decay || 0.3}
+              value={parameters.decay ?? VFX_PARAM_DEFAULTS.decay}
               onChange={(value) => onParamChange('decay', value)}
+              paramKey="mamevfx.decay"
               size="medium"
             />
             <VFXKnob
               label="Sustain"
-              value={parameters.sustain || 0.7}
+              value={parameters.sustain ?? VFX_PARAM_DEFAULTS.sustain}
               onChange={(value) => onParamChange('sustain', value)}
+              paramKey="mamevfx.sustain"
               size="medium"
             />
             <VFXKnob
               label="Release"
-              value={parameters.release || 0.3}
+              value={parameters.release ?? VFX_PARAM_DEFAULTS.release}
               onChange={(value) => onParamChange('release', value)}
+              paramKey="mamevfx.release"
               size="medium"
             />
             <VFXKnob
               label="Volume"
-              value={parameters.volume || 0.8}
+              value={parameters.volume ?? VFX_PARAM_DEFAULTS.volume}
               onChange={(value) => onParamChange('volume', value)}
+              paramKey="mamevfx.volume"
               size="medium"
             />
           </div>
@@ -269,23 +284,30 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
           <div className="text-xs font-bold text-accent-primary uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
             Effects
           </div>
+          {/* The ES5510 effects processor is not emulated: these knobs are stored with the patch only. */}
+          <div className="text-[10px] text-text-muted text-center mb-2">
+            Effects processor not emulated: stored with the patch, no sound change
+          </div>
           <div className="flex gap-5 justify-center">
             <VFXKnob
               label="Chorus"
-              value={parameters.chorus || 0.2}
+              value={parameters.chorus ?? VFX_PARAM_DEFAULTS.chorus}
               onChange={(value) => onParamChange('chorus', value)}
+              paramKey="mamevfx.chorus"
               size="medium"
             />
             <VFXKnob
               label="Reverb"
-              value={parameters.reverb || 0.3}
+              value={parameters.reverb ?? VFX_PARAM_DEFAULTS.reverb}
               onChange={(value) => onParamChange('reverb', value)}
+              paramKey="mamevfx.reverb"
               size="medium"
             />
             <VFXKnob
               label="Delay"
-              value={parameters.delay || 0.0}
+              value={parameters.delay ?? VFX_PARAM_DEFAULTS.delay}
               onChange={(value) => onParamChange('delay', value)}
+              paramKey="mamevfx.delay"
               size="medium"
             />
           </div>

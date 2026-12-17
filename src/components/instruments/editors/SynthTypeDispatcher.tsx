@@ -2853,7 +2853,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <HardwareUIWrapper
               synthType={instrument.synthType}
               parameters={(instrument.parameters || {}) as Record<string, number>}
-              onParamChange={(key, value) => handleChange({ parameters: { ...instrument.parameters, [key]: value } })}
+              onParamChange={(key, value) => {
+                handleChange({ parameters: { ...instrument.parameters, [key]: value } });
+                getToneEngine().updateMAMEChipParam(instrument.id, key, value);
+              }}
               instrumentId={instrument.id}
             />
           </div>

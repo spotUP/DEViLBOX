@@ -257,6 +257,7 @@ export class MAMEEngine {
     context: BaseAudioContext,
     output: AudioNode,
     bufferSize: number = 512,
+    beforeBlock?: (frames: number, sampleRate: number) => void,
   ): ScriptProcessorNode | null {
     if (!context.createScriptProcessor) {
       console.warn('[MAMEEngine] ScriptProcessorNode not available');
@@ -265,6 +266,8 @@ export class MAMEEngine {
     const processor = context.createScriptProcessor(bufferSize, 0, 2);
     processor.onaudioprocess = (e: AudioProcessingEvent) => {
       if (handle === 0) return;
+      // Control-rate drivers (envelopes) write the chip once per block, before it renders.
+      beforeBlock?.(bufferSize, context.sampleRate);
       const { left, right } = this.render(handle, bufferSize, e.playbackTime, context.sampleRate);
       e.outputBuffer.getChannelData(0).set(left);
       e.outputBuffer.getChannelData(1).set(right);
