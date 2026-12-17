@@ -1,7 +1,7 @@
 /**
  * The TFMX grid is a time grid: a row is a pattern tick, and a command sits on the tick it plays (TFMXParser,
  * tfmxCommandTicks). A grid edit that changes how many ticks a command holds the track (the wait of a Wait command
- * or of a note-with-wait) moves every later command of that voice, and the busiest-voice sub-rows after it. The
+ * or of a note-with-wait) moves every later command of that voice. The
  * layout is not patched cell by cell: the grid is decoded again from the edited bytes by the same parse the import
  * runs (useFormatStore.reprojectTFMXGrid), so there is one layout path.
  */
@@ -18,7 +18,12 @@ export function editChangesTfmxTicks(song: TrackerSong, edits: readonly LiveCell
     const at = layout.getCellFileOffset!(pattern, row, channel);
     if (at < 0 || at + 4 > bytes.length) return false;
     const stored = layout.encodeOverStored ? bytes.slice(at, at + layout.bytesPerCell) : undefined;
-    return tfmxCommandTicks(layout.encodeCell(cell, stored), 0) !== tfmxCommandTicks(bytes, at);
+    // A stacked row encodes to several commands: compare the ticks of them all.
+    const encoded = layout.encodeCell(cell, stored, channel, pattern, row);
+    if (at + encoded.length > bytes.length) return false;
+    let before = 0, after = 0;
+    for (let i = 0; i + 4 <= encoded.length; i += 4) { after += tfmxCommandTicks(encoded, i); before += tfmxCommandTicks(bytes, at + i); }
+    return after !== before;
   });
 }
 

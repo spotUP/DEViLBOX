@@ -50,7 +50,8 @@ describe('TFMX channel meters and scopes per grid voice column', () => {
   it('hbtitle step 4: the empty third column gets no note starts, the fourth gets its drums', async () => {
     const { starts, gridNotes, scopeChannels } = await meterStep('hbtitle', 4);
     expect(scopeChannels).toBe(8);
-    expect(gridNotes.slice(0, 4)).toEqual([4, 6, 0, 7]);
+    // seven drum notes, two of them on one tick: a row is a tick, so six rows hold a note
+    expect(gridNotes.slice(0, 4)).toEqual([4, 6, 0, 6]);
     expect(starts[2]).toBe(0);
     expect(starts[3]).toBeGreaterThan(0);
   }, 120000);

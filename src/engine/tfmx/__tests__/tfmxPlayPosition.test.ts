@@ -82,6 +82,7 @@ describe('TFMX: the grid follows the decoder position (mdat.turrican_bonus)', ()
           // a track's command sits in the column of the voice it plays on, so look in every column
           let row = 0;
           while (row < ticks.length && !Array.from({ length: layout.numChannels }, (_, c) => layout.getCellFileOffset!(p, row, c)).includes(cmd.fileOffset)) row++;
+          if (row === ticks.length) { const s = native.gridStackOffsets?.[p] ?? []; for (let i = 0; i < s.length; i += 3) if (s[i] === cmd.fileOffset) row = s[i + 2]; } // stacked on its tick
           // only a command the step ends before (first F0 of any track) is left out
           if (row === ticks.length) { expect(tick, `step ${step.stepIndex} track ${ch} shows offset ${cmd.fileOffset}`).toBeGreaterThanOrEqual(ticks[ticks.length - 1]); break; }
           expect(ticks[row], `step ${step.stepIndex} voice ${ch} offset ${cmd.fileOffset}`).toBe(tick);

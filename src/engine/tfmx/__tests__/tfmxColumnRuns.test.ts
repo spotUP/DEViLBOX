@@ -25,7 +25,7 @@ function columnRunsOf(p: number): number[][] {
   const ends = timings.map((t) => t?.endTick ?? -1).filter((t) => t >= 0);
   const rows = song.patterns[p].length;
   const offsetMap = Array.from({ length: layout.numChannels }, (_, ch) => Array.from({ length: rows }, (_, row) => layout.getCellFileOffset!(p, row, ch)));
-  return tfmxColumnRuns(timings.map((t) => t?.runs ?? null), offsetMap, Math.min(...ends));
+  return tfmxColumnRuns(timings.map((t) => t?.runs ?? null), offsetMap, Math.min(...ends), native.gridStackOffsets?.[p]);
 }
 
 describe('TFMX: a voice column shared by two tracks scrolls through its notes (mdat.hbtitle)', () => {
@@ -38,7 +38,7 @@ describe('TFMX: a voice column shared by two tracks scrolls through its notes (m
       expect(row, `tick ${tick}`).toBeGreaterThanOrEqual(prev);
       prev = row;
     }
-    expect(prev).toBeGreaterThan(50); // it reaches the snare notes far down the column
+    expect(prev).toBeGreaterThan(47); // a row is a tick: at tick 47.75 the column is on row 47.75, at the snare notes
   });
 
   it('a column only one track plays keeps its own loop (hi-hat column 3 of step 1 jumps back every 8 ticks)', () => {

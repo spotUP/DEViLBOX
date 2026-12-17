@@ -66,14 +66,14 @@ describe.each(['turrican_bonus', 'hbtitle'])('TFMX columns follow the decoder tr
         const offset = tracks![1 + 2 * t], wait = tracks![2 + 2 * t];
         if (!came[t] || came[t].offset !== offset || wait > came[t].top) came[t] = { offset, top: wait };
         if (offset < 0) continue;
-        for (let ch = 0; ch < layout.numChannels; ch++) {
-          for (let row = 0; row < length; row++) {
-            if (layout.getCellFileOffset!(pattern, row, ch) !== offset) continue;
-            places[ch].push([row, came[t].top - wait]);
-            cells.set(ch, Math.max(cells.get(ch) ?? -1, row));
-            ch = layout.numChannels; break;
-          }
-        }
+        // A command stacked on a tick after the first of its voice is in gridStackOffsets, the first in the cell map.
+        let cell: [number, number] | null = null;
+        const stack = native.gridStackOffsets?.[pattern] ?? [];
+        for (let i = 0; i < stack.length && !cell; i += 3) if (stack[i] === offset) cell = [stack[i + 1], stack[i + 2]];
+        for (let ch = 0; ch < layout.numChannels && !cell; ch++) for (let row = 0; row < length && !cell; row++) if (layout.getCellFileOffset!(pattern, row, ch) === offset) cell = [ch, row];
+        if (!cell) continue;
+        places[cell[0]].push([cell[1], came[t].top - wait]);
+        cells.set(cell[0], Math.max(cells.get(cell[0]) ?? -1, cell[1]));
       }
       rows.forEach((row, ch) => {
         if (places[ch].length === 0) return;

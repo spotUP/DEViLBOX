@@ -4,8 +4,9 @@
  * The decoder (TFMXDecoder::getPlayPosition) reports the trackstep it plays, the mdat file
  * offset of the pattern command its first playing voice is on, and the ticks that voice
  * still waits on it. The grid has one pattern per shown trackstep (TFMXNativeData.gridSteps)
- * and its rows are pattern ticks (TFMXNativeData.gridRowTicks); a command sits on the row of
- * the tick it plays, with its file offset (UADEPatternLayout.getCellFileOffset). The row is
+ * and its rows are pattern ticks, one row per tick (TFMXNativeData.gridRowTicks); a command sits on
+ * the row of the tick it plays, with its file offset (UADEPatternLayout.getCellFileOffset for a row's
+ * first command, TFMXNativeData.gridStackOffsets for the commands stacked after it). The row is
  * the command's tick plus the ticks of its wait already played; no time is guessed.
  */
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -31,14 +32,20 @@ export function tfmxGridPositionAt(
   offset: number,
   /** Ticks the voice still waits on the command (decoder tr.pattern.wait); -1 when unknown. */
   wait: number,
+  /** TFMXNativeData.gridStackOffsets: the commands stacked after a row's first one. */
+  stackOffsets?: readonly (readonly number[])[],
 ): TFMXGridPosition | null {
   const pattern = gridSteps.indexOf(step);
   if (pattern < 0 || !layout.getCellFileOffset) return null;
   const ticks = gridRowTicks[pattern];
   const rows = rowCount(pattern);
+  const stacked = stackOffsets?.[pattern] ?? [];
+  const at = stacked.indexOf(offset);
+  // shortcut: indexOf also matches a column or row number equal to the offset; offsets are file offsets past the 512-byte header and rows/columns are small, check i % 3 if a pattern ever runs past 512 ticks
+  const stackedAt = at >= 0 && at % 3 === 0 ? [stacked[at + 1], stacked[at + 2]] : null;
   for (let ch = 0; ch < layout.numChannels; ch++) {
     for (let row = 0; row < rows; row++) {
-      if (layout.getCellFileOffset(pattern, row, ch) !== offset) continue;
+      if (stackedAt ? ch !== stackedAt[0] || row !== stackedAt[1] : layout.getCellFileOffset(pattern, row, ch) !== offset) continue;
       if (!ticks || wait < 0) return { pattern, row };
       // The command's ticks run to the tick of the voice's next command.
       const tick = ticks[row];
@@ -48,8 +55,8 @@ export function tfmxGridPositionAt(
       if (duration <= 0) return { pattern, row };
       // wait counts down from duration - 1 to 0 over the command's ticks.
       const target = tick + Math.min(duration - 1, Math.max(0, duration - 1 - wait));
-      const at = ticks.indexOf(target, row);
-      return { pattern, row: at < 0 ? row : at };
+      const targetRow = ticks.indexOf(target, row);
+      return { pattern, row: targetRow < 0 ? row : targetRow };
     }
   }
   return null;
@@ -76,7 +83,7 @@ export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: nu
   });
 }
 
-/** The fractional row of pattern tick `local`, at or after `row` (rows are pattern ticks; one tick can hold several rows). */
+/** The fractional row of pattern tick `local`, at or after `row` (rows are pattern ticks, one row per tick). */
 function rowAtTick(rowTicks: readonly number[], row: number, local: number): number {
   let at = row;
   while (at + 1 < rowTicks.length && rowTicks[at + 1] <= local) at++;
@@ -104,7 +111,7 @@ function rowAtTick(rowTicks: readonly number[], row: number, local: number): num
  */
 export function createTfmxTrackRows(): (
   layout: Pick<UADEPatternLayout, 'getCellFileOffset' | 'numChannels'>,
-  grid: Pick<TFMXNativeData, 'gridRowTicks' | 'gridChannelRuns' | 'gridJiffiesPerTick'>,
+  grid: Pick<TFMXNativeData, 'gridRowTicks' | 'gridChannelRuns' | 'gridJiffiesPerTick' | 'gridStackOffsets'>,
   pattern: number,
   /** Rows of the grid pattern (the tracker pattern's length). */
   rowCount: number,
@@ -131,6 +138,8 @@ export function createTfmxTrackRows(): (
           if (offset >= 0 && !cells.has(offset)) cells.set(offset, [ch, row]);
         }
       }
+      const stacked = grid.gridStackOffsets?.[pattern] ?? [];
+      for (let i = 0; i + 2 < stacked.length; i += 3) if (!cells.has(stacked[i])) cells.set(stacked[i], [stacked[i + 1], stacked[i + 2]]);
       cellsOf = { layout, pattern, rowCount };
     }
     if (tracks[0] !== step || rows.length !== layout.numChannels) {
@@ -235,7 +244,8 @@ export function tfmxTimingChannelRows(
 /**
  * The play runs of one grid step's columns (TFMXNativeData.gridChannelRuns): flat [decoderTick, row, ...]
  * per column, sorted by tick. `trackRuns[track]` is that track's decoder walk (tfmxTrackTiming runs: flat
- * [fileOffset, tick, ...]) or null; `offsetMap[column][row]` is the file offset a row shows (-1: none);
+ * [fileOffset, tick, ...]) or null; `offsetMap[column][row]` is the file offset a row shows (-1: none), and
+ * `stackOffsets` (flat [fileOffset, column, row, ...]) the commands stacked in a row after its first;
  * runs at or after `stepLen` (the step's end) are dropped.
  *
  * A column is a Paula voice, so several tracks can show commands in it (mdat.hbtitle step 4: a hi-hat track
@@ -247,9 +257,11 @@ export function tfmxColumnRuns(
   trackRuns: readonly (readonly number[] | null)[],
   offsetMap: readonly (readonly number[])[],
   stepLen: number,
+  stackOffsets: readonly number[] = [],
 ): number[][] {
   const rowOf = new Map<number, [number, number]>();
   offsetMap.forEach((offs, ch) => offs.forEach((o, row) => { if (o >= 0 && !rowOf.has(o)) rowOf.set(o, [ch, row]); }));
+  for (let i = 0; i + 2 < stackOffsets.length; i += 3) if (!rowOf.has(stackOffsets[i])) rowOf.set(stackOffsets[i], [stackOffsets[i + 1], stackOffsets[i + 2]]);
   // perTrack[track][column] = that track's [tick, row] runs in the column
   const perTrack = trackRuns.map((runs) => {
     const cols: [number, number][][] = offsetMap.map(() => []);

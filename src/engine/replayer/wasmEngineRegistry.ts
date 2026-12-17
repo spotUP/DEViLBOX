@@ -165,7 +165,9 @@ const GRID_FRAME_SEEK = {
  */
 export function tfmxStartFrame(song: TrackerSong, songPos: number, row: number, sampleRate: number): number | null {
   const pattern = song.songPositions[songPos] ?? songPos;
-  const at = song.tfmxTimingTable?.find((e) => e.patternIndex === pattern && e.row === row);
+  // A trackstep command line takes no time (no table entry): play starts on the next line that plays.
+  const at = song.tfmxTimingTable?.find((e) => e.patternIndex === pattern && e.row === row)
+    ?? song.tfmxTimingTable?.find((e) => e.patternIndex > pattern);
   return at ? Math.round((at.cumulativeJiffies * sampleRate) / 50) : null;
 }
 

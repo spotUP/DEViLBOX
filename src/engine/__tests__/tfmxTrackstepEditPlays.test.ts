@@ -62,8 +62,9 @@ describe('TFMX: a trackstep matrix edit is what the next play plays', { timeout:
     const to = [...used].find((p) => p >= 0 && p !== a.voices[0].patternNum)!;
     expect(to, 'the song has another pattern to choose').toBeGreaterThanOrEqual(0);
     const tr = ((b.voices[1].transpose + 5 + 128) % 256) - 128;
-    const gridIdx = steps.indexOf(a);
-    const before = JSON.stringify(useTrackerStore.getState().patterns[gridIdx].channels[0].rows.map((c) => c.note));
+    const gridIdx = native.gridSteps.indexOf(a.stepIndex);
+    // every column: a track's notes sit in the column of the voice they play on, and a row is a tick
+    const before = JSON.stringify(useTrackerStore.getState().patterns[gridIdx].channels.map((ch) => ch.rows.map((c) => c.note)));
 
     swapModule.mockClear();
     useFormatStore.getState().setTFMXTrackstepVoice(a.stepIndex, 0, to, a.voices[0].transpose);
@@ -71,7 +72,7 @@ describe('TFMX: a trackstep matrix edit is what the next play plays', { timeout:
     await settle();
 
     // the grid the pattern editor shows holds the new pattern on that step, voice 1
-    const after = JSON.stringify(useTrackerStore.getState().patterns[gridIdx].channels[0].rows.map((c) => c.note));
+    const after = JSON.stringify(useTrackerStore.getState().patterns[gridIdx].channels.map((ch) => ch.rows.map((c) => c.note)));
     expect(after, 'the grid shows the new pattern').not.toBe(before);
 
     // the next play's module carries both edits

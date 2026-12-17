@@ -238,12 +238,17 @@ export interface TFMXNativeData {
   macroPointerTableOffset: number;
   /** File offset of trackstep 0 (an entry is 16 bytes: 8 voices of pattern byte + transpose byte) */
   trackstepOffset?: number;
-  /** The trackstep index each grid pattern shows, by grid pattern index (EFFE lines and
-   *  all-stop steps get no grid pattern). Maps the step the decoder plays to the grid. */
+  /** The trackstep index each grid pattern shows, by grid pattern index. Every trackstep line from
+   *  firstStep has a grid pattern (an EFFE command line or all-stop step an empty one-row pattern), so
+   *  the grid position is the row of `tracksteps`: one song position for every view. Maps the step
+   *  the decoder plays to the grid. */
   gridSteps: number[];
-  /** Rows are pattern ticks: gridRowTicks[gridPattern][row] is the tick (from the step's
-   *  start) that row plays at. Commands on the same tick share a tick's rows on every voice. */
+  /** Rows are pattern ticks, one row per tick: gridRowTicks[gridPattern][row] is the tick (from the
+   *  step's start) that row plays at (= row). Commands a voice runs on one tick stack in that row. */
   gridRowTicks: number[][];
+  /** gridStackOffsets[gridPattern] = flat [fileOffset, column, row, ...]: the commands stacked in a row
+   *  after its first one (the first is UADEPatternLayout.getCellFileOffset). */
+  gridStackOffsets?: number[][];
   /** gridChannelRuns[gridPattern][column] = flat [decoderTick, row, ...] pairs sorted by tick: the row
    *  each column reaches at each decoder tick from the step's start, loop passes included. */
   gridChannelRuns?: number[][][];

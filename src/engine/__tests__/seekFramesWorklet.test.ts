@@ -168,14 +168,14 @@ describe('TFMX module seek lands on the grid row', () => {
       expect(wasm._tfmx_module_position(ctx, ptr)).toBeTruthy();
       const [step, patternOffset, wait] = new Int32Array(wasm.HEAPU8.buffer, ptr, 3);
       return { p, at: tfmxGridPositionAt(song.uadePatternLayout!, native.gridSteps, native.gridRowTicks,
-        (q) => song.patterns[q]?.length ?? 0, step, patternOffset, wait) };
+        (q) => song.patterns[q]?.length ?? 0, step, patternOffset, wait, native.gridStackOffsets) };
     };
     // The frame is the step's start: one jiffy earlier the decoder is still on the previous position, at the
-    // frame it has run the position's first tick (rows 0-3 share tick 0, so play-follow shows row 1).
+    // frame it is on the position's first tick (a row is a tick, so play-follow shows row 0).
     const before = await positionAfterSeek(frame - 48000 / 50);
     expect(before.at?.pattern).toBe(song.songPositions[POS - 1]);
     const { p: seeked, at } = await positionAfterSeek(frame);
-    expect(at).toEqual({ pattern: song.songPositions[POS], row: ROW + 1 });
+    expect(at).toEqual({ pattern: song.songPositions[POS], row: ROW });
 
     const b = render(seeked, BLOCK);
     expect(equal(b, atFrame)).toBe(true);

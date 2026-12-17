@@ -15,7 +15,7 @@
  */
 
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
-import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useFormatStore, useUIStore } from '@stores';
 import { useTrackerStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -47,24 +47,17 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
 
   const matrixH = matrixCollapsed ? TFMX_MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight;
 
-  // Build mapping: flattened pattern index → native trackstep index
-  const flatToTrackstep = useMemo(() => {
-    if (!native) return [];
-    return native.tracksteps
-      .map((step, idx) => ({ step, idx }))
-      .filter(({ step }) => !step.isEFFE);
-  }, [native]);
 
   // Auto-follow playback: map position → trackstep → voice pattern
   const effectivePosition = wasmActive ? wasmSongPos : currentPositionIndex;
   useEffect(() => {
     if (!isPlaying || !native) return;
-    const mapping = flatToTrackstep[effectivePosition];
-    if (!mapping) return;
+    // One song position for every view: the grid position names its trackstep (gridSteps), the matrix shows that line.
+    const idx = native.tracksteps.findIndex((s) => s.stepIndex === native.gridSteps[effectivePosition]);
+    const step = native.tracksteps[idx];
+    if (!step) return;
 
-    setActiveStepIdx(mapping.idx);
-
-    const step = mapping.step;
+    setActiveStepIdx(idx);
     if (!step.isEFFE) {
       for (const voice of step.voices) {
         if (voice.patternNum >= 0 && !voice.isHold && !voice.isStop) {
@@ -73,7 +66,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         }
       }
     }
-  }, [isPlaying, effectivePosition, native, flatToTrackstep, setSelectedPattern]);
+  }, [isPlaying, effectivePosition, native, setSelectedPattern]);
 
   // Measure container width
   const containerRef = useRef<HTMLDivElement>(null);
