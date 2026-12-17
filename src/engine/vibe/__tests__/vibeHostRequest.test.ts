@@ -125,4 +125,19 @@ describe('MIDI into the firmware (every message type, as on the hub page)', () =
     core.transport(true, 125, true); core.transport(true, 125); core.transport(false, 0);
     expect(events).toEqual([[TRANSPORT, TEMPO, 1, 125], [TRANSPORT, PLAY, 1], [TRANSPORT, TEMPO, 1, 0], [TRANSPORT, PLAY, 0]]);
   });
+
+  it('armPlay presses Play once, a block after the first transport start, never on stop or later starts', async () => {
+    const BUTTON = 3, BTN_PLAY = 23;
+    const { core, events } = await midiCore();
+    const presses = () => events.filter((e) => e[0] === BUTTON && e[1] === BTN_PLAY);
+    Object.assign(core, { armPlay: true });
+    core.fillTransport(256);
+    expect(presses()).toEqual([]);
+    core.transport(true, 120, true); core.fillTransport(256);
+    expect(presses()).toEqual([]);
+    core.fillTransport(256);
+    expect(presses()).toEqual([[BUTTON, BTN_PLAY, 1], [BUTTON, BTN_PLAY, 0]]);
+    core.transport(false, 0); core.fillTransport(256); core.transport(true, 120, true); core.fillTransport(256); core.fillTransport(256);
+    expect(presses()).toHaveLength(2);
+  });
 });

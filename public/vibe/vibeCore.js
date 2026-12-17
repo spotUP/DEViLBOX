@@ -18,6 +18,8 @@ export const VIBE_SCREEN_W = 480;
 export const VIBE_SCREEN_H = 320;
 export const VIBE_MAX_BLOCK = 256;
 export const VIBE_BUTTON_COUNT = 25;
+/** vibe.h enum vibe_button: VIBE_BTN_PLAY */
+export const VIBE_BTN_PLAY = 23;
 export const VIBE_ENCODER_COUNT = 7;
 export const VIBE_PAD_COUNT = 16;
 export const VIBE_KEY_COUNT = 25;
@@ -54,7 +56,7 @@ export class VibeCore {
   /**
    * @param {WebAssembly.Module | BufferSource} wasm
    * @param {{ files?: Map<string, Uint8Array>, log?: (s: string) => void, outRate?: number,
-   *   onRequest?: (what: number | 'media' | 'media-add') => void, noteInput?: 'midi' | 'keys' }} [opts]
+   *   onRequest?: (what: number | 'media' | 'media-add') => void, noteInput?: 'midi' | 'keys', armPlay?: boolean }} [opts]
    */
   static async create(wasm, opts = {}) {
     const core = new VibeCore(opts);
@@ -72,7 +74,7 @@ export class VibeCore {
     return core;
   }
 
-  constructor({ files, log, outRate, onRequest, noteInput } = {}) {
+  constructor({ files, log, outRate, onRequest, noteInput, armPlay } = {}) {
     this.onRequest = onRequest ?? (() => {});
     // 'keys': a keybed-only firmware (no MIDI note handling); notes go in as VIBE_EV_KEY (src/engine/vibe/vibeFirmwareFlags.json)
     this.noteInput = noteInput ?? 'midi';
@@ -95,8 +97,11 @@ export class VibeCore {
     this.have = 0;
     this.pos = 0;
     // host transport (VIBE_EV_TRANSPORT, vibe_wasm_transport): the tracker's play / BPM or a MIDI clock, last writer wins
-    this.tr = { playing: false, bpm: 0, beat: 0, clockAt: -1, clockBpm: 0, ticks: 0 };
+    this.tr = { playing: false, bpm: 0, beat: 0, clockAt: -1, clockBpm: 0, ticks: 0, startedAt: 0 };
     this.frames = 0;
+    // armPlay (vibeFirmwareFlags.json, drumtonic): sounds only with its Play button on AND the transport playing; Play is
+    // pressed once, a block after the first transport start (same block = no sound, measured); later starts need no press
+    this.armPlay = !!armPlay;
   }
 
   get u8() { return new Uint8Array(this.x.memory.buffer); }
@@ -216,7 +221,7 @@ export class VibeCore {
     const t = this.tr;
     if (fromTop) t.beat = 0;
     if (bpm !== t.bpm) { t.bpm = bpm; this.event(VIBE_EV.TRANSPORT, 1, 1, bpm); }
-    if (playing !== t.playing) { t.playing = playing; this.event(VIBE_EV.TRANSPORT, 0, playing ? 1 : 0); }
+    if (playing !== t.playing) { t.playing = playing; t.startedAt = this.frames; this.event(VIBE_EV.TRANSPORT, 0, playing ? 1 : 0); }
   }
   /** MIDI clock (F8, 24 a quarter: tempo once a quarter), START (FA, from the top), CONTINUE (FB), STOP (FC), as the hub page */
   realtime(b) {
@@ -232,6 +237,11 @@ export class VibeCore {
   /** before each block: a clock gone for a second gives the tempo back; vibe_transport_info (64 bytes) gets the position */
   fillTransport(frames) {
     const t = this.tr;
+    // shortcut: the host cannot read the firmware's Play state, so a Play pressed on the faceplate first is toggled off
+    if (this.armPlay && t.playing && this.frames > t.startedAt) {
+      this.armPlay = false;
+      this.event(VIBE_EV.BUTTON, VIBE_BTN_PLAY, 1); this.event(VIBE_EV.BUTTON, VIBE_BTN_PLAY, 0);
+    }
     if (t.clockAt >= 0 && this.frames - t.clockAt > VIBE_RATE) {
       t.clockAt = -1; t.clockBpm = 0; t.ticks = 0;
       this.transport(false, 0);

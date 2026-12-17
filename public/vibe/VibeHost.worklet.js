@@ -3,7 +3,7 @@
  * All firmware access goes through VibeCore (public/vibe/vibeCore.js), shared with the build script and tests.
  * VibeCore renders at the firmware rate (48 kHz) and resamples to the context rate.
  *
- * Messages in:  init {wasmBinary, sampleRate, files, noteInput}, noteOn {note, velocity}, noteOff {note}, allNotesOff,
+ * Messages in:  init {wasmBinary, sampleRate, files, noteInput, armPlay}, noteOn {note, velocity}, noteOff {note}, allNotesOff,
  *               (note messages may carry `time`, AudioContext seconds: held in a TimedEventQueue until their frame)
  *               setParam {index, value}, event {eventType, id, down, value}, midi {bytes: [status, d1, d2]}, transport {playing, bpm, fromTop}, cvin {volts}, frame, save, dispose,
  *               media {files: {name, bytes}[]} (files for the firmware's media source).
@@ -34,6 +34,7 @@ class VibeHostProcessor extends AudioWorkletProcessor {
           log: (text) => this.port.postMessage({ type: 'log', text }),
           onRequest: (what) => this.port.postMessage({ type: 'request', what }),
           noteInput: msg.noteInput,
+          armPlay: msg.armPlay,
         });
         this.port.postMessage({ type: 'ready', params: this.core.params() });
       } catch (err) {

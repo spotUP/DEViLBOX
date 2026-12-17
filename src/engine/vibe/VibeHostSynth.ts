@@ -117,8 +117,10 @@ export class VibeHostSynth implements DevilboxSynth {
       const files: Record<string, Uint8Array> = {};
       for (const [name, b64] of Object.entries(this.config.store)) files[name] = fromBase64(b64);
       // keybed-only firmwares (measured by tools/vibe-hub-check.ts) take tracker notes as KEY events, the rest as MIDI notes
-      const noteInput = (vibeFirmwareFlags as Record<string, { noteInput?: 'keys' }>)[id]?.noteInput ?? 'midi';
-      this._worklet.port.postMessage({ type: 'init', wasmBinary, sampleRate: ctx.sampleRate, files, noteInput }, [wasmBinary]);
+      // armPlay: Play-button-and-transport firmwares (drumtonic) get one Play press on the first song play (VibeCore)
+      const flags = (vibeFirmwareFlags as Record<string, { noteInput?: 'keys'; armPlay?: boolean }>)[id];
+      const noteInput = flags?.noteInput ?? 'midi', armPlay = flags?.armPlay ?? false;
+      this._worklet.port.postMessage({ type: 'init', wasmBinary, sampleRate: ctx.sampleRate, files, noteInput, armPlay }, [wasmBinary]);
       this._worklet.connect(this.output);
       this.input.connect(this._worklet);
       if (this._media.length) this.post({ type: 'media', files: this._media.map((f) => ({ name: f.name, bytes: f.bytes.slice() })) });
