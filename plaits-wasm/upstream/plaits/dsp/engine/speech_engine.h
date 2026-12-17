@@ -38,6 +38,12 @@
 
 namespace plaits {
 
+// DEViLBOX: word bank built from typed text, shared by every voice. While
+// it holds data, the LPC word-bank zone of the Harmonics knob plays it instead
+// of the factory banks (Morph picks the phrase, Timbre shifts the formants).
+// size 0 turns it off. The caller keeps the data alive until the next call.
+void SetTypedWordBank(const uint8_t* data, size_t size);
+
 class SpeechEngine : public Engine {
  public:
   SpeechEngine() { }
@@ -68,6 +74,7 @@ class SpeechEngine : public Engine {
   
   LPCSpeechSynthController lpc_speech_synth_controller_;
   LPCSpeechSynthWordBank lpc_speech_synth_word_bank_;
+  int typed_word_bank_generation_;  // DEViLBOX
   
   float* temp_buffer_[2];
   float prosody_amount_;

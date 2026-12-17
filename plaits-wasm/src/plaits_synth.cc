@@ -16,6 +16,7 @@
 #include <string.h>
 #include <math.h>
 #include "plaits/dsp/voice.h"
+#include "plaits/dsp/engine/speech_engine.h"
 
 using namespace plaits;
 
@@ -121,6 +122,99 @@ static void render_block(plaits_t *s, pvoice *v) {
   v->pos = 0;
 }
 
+/* ---- Typed-text word bank ------------------------------------------------
+   Input records (15 bytes each) come from DEViLBOX's text-to-phoneme path
+   (src/engine/speech/tms5220PhonemeMap.ts): flags (bit 0 = first frame of a
+   phrase, bit 1 = unvoiced), energy 0..15, pitch 0..31 (TMS5100 5-bit index),
+   K1..K10 indices, duration in ms (little endian 16 bit). They are packed here
+   into the bitstream LPCSpeechSynthWordBank::LoadNextWord reads: energy 4,
+   repeat 1, period 6, K 5 5 4 4 (+ 4 4 4 3 3 3 when voiced), 0xF ends a
+   phrase and pads to a byte. Bits go LSB first because BitStream reverses
+   every byte before reading it. */
+enum { kTypedBytes = 8192, kTypedMaxFrames = 1000, kTypedMaxWords = 31, kRecordSize = 15 };
+static uint8_t g_typed[kTypedBytes];
+
+/* TMS5100 pitch table (period in 8 kHz samples), as in tms5220PhonemeMap.ts */
+static const uint8_t kTms5100Period[32] = {
+  0, 41, 43, 45, 47, 49, 51, 53, 55, 58, 60, 63, 66, 70, 73, 76,
+  79, 83, 87, 90, 94, 99, 103, 107, 112, 118, 123, 129, 134, 140, 147, 153
+};
+/* LPCSpeechSynthWordBank::period_lut_ (private upstream, copied verbatim) */
+static const uint8_t kPlaitsPeriod[64] = {
+  0, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+ 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 45, 47, 49, 51, 53,
+ 54, 57, 59, 61, 63, 66, 69, 71, 73, 77, 79, 81, 85, 87, 92, 95, 99,
+ 102, 106, 110, 115, 119, 123, 128, 133, 138, 143, 149, 154, 160
+};
+
+struct bitwriter { int pos, bit; bool full; };
+
+static void put_bits(bitwriter *w, unsigned value, int n) {
+  for (int i = n - 1; i >= 0; i--) {
+    if (w->pos >= kTypedBytes) { w->full = true; return; }
+    if (w->bit == 0) g_typed[w->pos] = 0;
+    if ((value >> i) & 1) g_typed[w->pos] |= (uint8_t)(1 << w->bit);
+    if (++w->bit == 8) { w->bit = 0; w->pos++; }
+  }
+}
+
+static void end_word(bitwriter *w) {
+  put_bits(w, 0xF, 4);
+  if (w->bit) { w->bit = 0; w->pos++; }
+}
+
+static int plaits_period_index(int tms_pitch) {
+  if (tms_pitch <= 0 || tms_pitch > 31) return 0;
+  const int period = kTms5100Period[tms_pitch];
+  int best = 1;
+  for (int i = 2; i < 64; i++) {
+    if (abs(kPlaitsPeriod[i] - period) < abs(kPlaitsPeriod[best] - period)) best = i;
+  }
+  return best;
+}
+
+/* Packs the records into the bank and returns its size in bytes (0 = off). */
+static int pack_typed_bank(const uint8_t *rec, int count) {
+  bitwriter w = {0, 0, false};
+  int frames = 0, words = 0;
+  bool open = false;
+  for (int r = 0; r < count; r++, rec += kRecordSize) {
+    if ((rec[0] & 1) && open) {
+      end_word(&w);
+      open = false;
+      if (words >= kTypedMaxWords) break;
+    }
+    if (!open) { words++; open = true; }
+    const int energy = rec[1] > 14 ? 14 : rec[1];  /* 15 is the stop code */
+    const int period = (rec[0] & 2) ? 0 : plaits_period_index(rec[2]);
+    const int ms = rec[13] | (rec[14] << 8);
+    int repeat = (ms + 12) / 25;  /* 40 frames per second */
+    if (repeat < 1) repeat = 1;
+    for (int f = 0; f < repeat && frames < kTypedMaxFrames; f++, frames++) {
+      put_bits(&w, (unsigned)energy, 4);
+      if (!energy) continue;
+      put_bits(&w, 0, 1);
+      put_bits(&w, (unsigned)period, 6);
+      put_bits(&w, rec[3] & 31, 5);
+      put_bits(&w, rec[4] & 31, 5);
+      put_bits(&w, rec[5] & 15, 4);
+      put_bits(&w, rec[6] & 15, 4);
+      if (period) {
+        put_bits(&w, rec[7] & 15, 4);
+        put_bits(&w, rec[8] & 15, 4);
+        put_bits(&w, rec[9] & 15, 4);
+        put_bits(&w, rec[10] & 7, 3);
+        put_bits(&w, rec[11] & 7, 3);
+        put_bits(&w, rec[12] & 7, 3);
+      }
+    }
+    if (frames >= kTypedMaxFrames) break;
+  }
+  if (open) end_word(&w);
+  /* Out of room: drop the bank rather than hand the reader a cut phrase. */
+  return w.full || frames == 0 ? 0 : w.pos;
+}
+
 extern "C" {
 
 void *plaits_create(float sample_rate) {
@@ -200,6 +294,14 @@ void plaits_set_param(void *h, int index, float value) {
 float plaits_get_param(void *h, int index) {
   plaits_t *s = (plaits_t *)h;
   return s && index >= 0 && index < PP_NUM ? s->p[index] : 0.0f;
+}
+
+/* Typed text for the Speech model's word-bank zone; count 0 restores the
+   factory banks. Shared by every voice. Returns the bank size. */
+int plaits_set_speech_frames(const uint8_t *records, int count) {
+  const int size = records && count > 0 ? pack_typed_bank(records, count) : 0;
+  SetTypedWordBank(size ? g_typed : 0, (size_t)size);
+  return size;
 }
 
 int plaits_get_num_params(void) { return PP_NUM; }

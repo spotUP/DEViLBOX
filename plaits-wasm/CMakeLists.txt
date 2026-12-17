@@ -39,6 +39,7 @@ set(EXPORTED_FUNCTIONS
   "_plaits_get_num_engines"
   "_plaits_get_active_engine"
   "_plaits_get_active_voices"
+  "_plaits_set_speech_frames"
   "_malloc"
   "_free"
 )

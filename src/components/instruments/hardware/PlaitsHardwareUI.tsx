@@ -12,10 +12,11 @@ import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import {
   DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES,
-  PLAITS_SOURCE_NAMES, plaitsAmountLabel, plaitsFrequencyLabel, plaitsLfoRateLabel, type PlaitsConfig,
+  PLAITS_SOURCE_NAMES, plaitsAmountLabel, plaitsFrequencyLabel, plaitsLfoRateLabel, type PlaitsConfig, type PlaitsParamKey, PLAITS_SPEECH_ENGINE,
 } from '@/engine/plaits/PlaitsSynth';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { PlaitsSpeechTextInput } from '../controls/PlaitsSpeechTextInput';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 import { Jack, Led, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
 
@@ -30,7 +31,7 @@ const PANEL_W = 256;
 const PANEL_H = 540;
 const JACK_X = [32, 80, 128, 176, 224] as const;
 /** CV jack row, left to right as on the module. */
-const CV_JACKS: readonly { key: keyof PlaitsConfig; label: string }[] = [
+const CV_JACKS: readonly { key: PlaitsParamKey; label: string }[] = [
   { key: 'modelSource', label: 'Model' },
   { key: 'timbreSource', label: 'Timbre' },
   { key: 'fmSource', label: 'FM' },
@@ -49,18 +50,20 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export interface PlaitsFaceplateProps {
   config: PlaitsConfig;
-  onChange: (key: keyof PlaitsConfig, value: number) => void;
+  onChange: (key: PlaitsParamKey, value: number) => void;
+  /** Speech model typed text; the input shows only when this is given. */
+  onSpeechText?: (text: string) => void;
 }
 
 /** The panel itself, store-free so tests and the store adapter share it. */
-export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChange }) => {
+export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChange, onSpeechText }) => {
   const engine = Math.max(0, Math.min(PLAITS_ENGINE_NAMES.length - 1, Math.round(config.engine)));
   const bank = Math.floor(engine / ROWS);
   const row = engine % ROWS;
   const [harmonicsLabel, timbreLabel, morphLabel] = PLAITS_ENGINE_CONTROLS[engine];
-  const source = (key: keyof PlaitsConfig) => Math.max(0, Math.min(PLAITS_SOURCE_NAMES.length - 1, Math.round(config[key])));
+  const source = (key: PlaitsParamKey) => Math.max(0, Math.min(PLAITS_SOURCE_NAMES.length - 1, Math.round(config[key])));
 
-  const pot = (key: keyof PlaitsConfig, label: string, cx: number, cy: number, radius: number, fmt: (v: number) => string, variant?: 'trimmer') => (
+  const pot = (key: PlaitsParamKey, label: string, cx: number, cy: number, radius: number, fmt: (v: number) => string, variant?: 'trimmer') => (
     <EurorackKnob
       cx={cx} cy={cy} radius={radius} variant={variant}
       value={config[key]}
@@ -71,7 +74,7 @@ export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChan
       formatValue={fmt}
     />
   );
-  const setting = (key: keyof PlaitsConfig, label: string, fmt: (v: number) => string, title?: string) => (
+  const setting = (key: PlaitsParamKey, label: string, fmt: (v: number) => string, title?: string) => (
     <Knob
       value={config[key]} min={0} max={1}
       onChange={(v) => onChange(key, v)}
@@ -163,6 +166,9 @@ export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChan
         <div className="text-[9px] text-text-muted leading-tight">
           Harmonics: {harmonicsLabel}<br />Timbre: {timbreLabel}<br />Morph: {morphLabel}
         </div>
+        {engine === PLAITS_SPEECH_ENGINE && onSpeechText && (
+          <PlaitsSpeechTextInput value={config.speechText ?? ''} onCommit={onSpeechText} />
+        )}
 
         <span className="text-[10px] text-text-secondary border-t border-dark-border pt-2">Hidden Settings</span>
         <span className="text-[9px] text-text-muted leading-tight">On the module: hold a button and turn Harmonics, Timbre or Morph.</span>
@@ -206,11 +212,15 @@ export const PlaitsHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; });
 
-  const onChange = (key: keyof PlaitsConfig, value: number) => {
+  const onChange = (key: PlaitsParamKey, value: number) => {
     if (instrumentId !== undefined) updateInstrument(instrumentId, { plaits: { ...configRef.current, [key]: value } });
   };
 
-  return <PlaitsFaceplate config={config} onChange={onChange} />;
+  const onSpeechText = (speechText: string) => {
+    if (instrumentId !== undefined) updateInstrument(instrumentId, { plaits: { ...configRef.current, speechText } });
+  };
+
+  return <PlaitsFaceplate config={config} onChange={onChange} onSpeechText={onSpeechText} />;
 };
 
 export default PlaitsHardwareUI;

@@ -45,6 +45,22 @@ class PlaitsProcessor extends AudioWorkletProcessor {
           this.module._plaits_set_param(this.engine, data.index, data.value);
         }
         break;
+      case 'setSpeechFrames':
+        // Typed text for the Speech model's word bank: 15-byte records, packed into LPC frames in C++
+        if (this.engine && this.module._plaits_set_speech_frames) {
+          const records = data.records;
+          const count = records ? Math.floor(records.length / 15) : 0;
+          if (count === 0) {
+            this.module._plaits_set_speech_frames(0, 0);
+          } else {
+            const ptr = this.module._malloc(records.length);
+            const heapU8 = this.module.HEAPU8 || new Uint8Array(this.module.wasmMemory.buffer);
+            heapU8.set(records, ptr);
+            this.module._plaits_set_speech_frames(ptr, count);
+            this.module._free(ptr);
+          }
+        }
+        break;
       case 'allNotesOff':
         // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
         if (this.engine) {

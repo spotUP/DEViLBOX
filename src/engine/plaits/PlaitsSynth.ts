@@ -12,6 +12,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { plaitsSpeechRecords } from './plaitsSpeechText';
 
 /** Parameter indices, matching PP_* in plaits_synth.cc */
 export const PlaitsParam = {
@@ -107,7 +108,15 @@ export interface PlaitsConfig {
   morphSource: number;   // 0..3: MORPH jack
   lfoRate: number;       // 0..1: 0.05 Hz .. 51 Hz, the internal low frequency oscillator
   modulationDepth: number; // 0..1: level of every patched source
+  /** Speech model: typed text that replaces the factory word banks (empty or absent = factory banks). */
+  speechText?: string;
 }
+
+/** Engine index of the Speech model, the one that plays `speechText`. */
+export const PLAITS_SPEECH_ENGINE = 15;
+
+/** The numeric keys, one per plaits_synth.cc parameter. */
+export type PlaitsParamKey = Exclude<keyof PlaitsConfig, 'speechText'>;
 
 export const DEFAULT_PLAITS: PlaitsConfig = {
   engine: 8,
@@ -136,7 +145,7 @@ export const DEFAULT_PLAITS: PlaitsConfig = {
 };
 
 /** Index order = PlaitsParam */
-export const PLAITS_CONFIG_KEYS: (keyof PlaitsConfig)[] = [
+export const PLAITS_CONFIG_KEYS: PlaitsParamKey[] = [
   'engine', 'harmonics', 'timbre', 'morph', 'frequency', 'fmAmount', 'timbreAmount', 'morphAmount',
   'decay', 'lpgColour', 'triggerPatched', 'levelPatched', 'auxMix', 'volume', 'release',
   'octave', 'modelSource', 'fmSource', 'harmonicsSource', 'timbreSource', 'morphSource', 'lfoRate', 'modulationDepth',
@@ -153,7 +162,7 @@ export const PLAITS_SOURCE_NAMES = ['Unpatched', 'Velocity', 'Low Frequency Osci
 
 /** The five CV jacks with a selectable source, and the largest value of every stepped key. */
 export const PLAITS_SOURCE_KEYS = ['modelSource', 'fmSource', 'harmonicsSource', 'timbreSource', 'morphSource'] as const;
-export const PLAITS_STEPPED_MAX: Partial<Record<keyof PlaitsConfig, number>> = {
+export const PLAITS_STEPPED_MAX: Partial<Record<PlaitsParamKey, number>> = {
   engine: 23, triggerPatched: 1, levelPatched: 1, octave: 9,
   modelSource: 3, fmSource: 3, harmonicsSource: 3, timbreSource: 3, morphSource: 3,
 };
@@ -278,6 +287,12 @@ export class PlaitsSynth implements DevilboxSynth {
     PLAITS_CONFIG_KEYS.forEach((key, index) => {
       this._worklet?.port.postMessage({ type: 'setParam', index, value: this.config[key] });
     });
+    if (this.config.speechText) this.sendSpeechText();
+  }
+
+  /** Converts the typed text and hands it to the engine, which packs it into a word bank. */
+  private sendSpeechText(): void {
+    this._worklet?.port.postMessage({ type: 'setSpeechFrames', records: plaitsSpeechRecords(this.config.speechText ?? '') });
   }
 
   applyConfig(config: Partial<PlaitsConfig>): void {
@@ -289,6 +304,10 @@ export class PlaitsSynth implements DevilboxSynth {
       if (this._worklet && this.isInitialized) {
         this._worklet.port.postMessage({ type: 'setParam', index: i, value });
       }
+    }
+    if (config.speechText !== undefined && config.speechText !== (this.config.speechText ?? '')) {
+      this.config.speechText = config.speechText;
+      if (this._worklet && this.isInitialized) this.sendSpeechText();
     }
   }
 
@@ -324,7 +343,7 @@ export class PlaitsSynth implements DevilboxSynth {
   }
 
   set(param: string, value: number): void {
-    if (PLAITS_CONFIG_KEYS.includes(param as keyof PlaitsConfig)) {
+    if (PLAITS_CONFIG_KEYS.includes(param as PlaitsParamKey)) {
       this.applyConfig({ [param]: value } as Partial<PlaitsConfig>);
     }
   }

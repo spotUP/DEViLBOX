@@ -35,12 +35,27 @@ namespace plaits {
 using namespace std;
 using namespace stmlib;
 
+// DEViLBOX: factory banks plus the typed-text bank in the last slot.
+static LPCSpeechSynthWordBankData all_word_banks_[
+    LPC_SPEECH_SYNTH_NUM_WORD_BANKS + 1];
+static int typed_word_bank_generation = 0;
+
+void SetTypedWordBank(const uint8_t* data, size_t size) {
+  all_word_banks_[LPC_SPEECH_SYNTH_NUM_WORD_BANKS].data = data;
+  all_word_banks_[LPC_SPEECH_SYNTH_NUM_WORD_BANKS].size = data ? size : 0;
+  ++typed_word_bank_generation;
+}
+
 void SpeechEngine::Init(BufferAllocator* allocator) {
   sam_speech_synth_.Init();
   naive_speech_synth_.Init();
+  for (int i = 0; i < LPC_SPEECH_SYNTH_NUM_WORD_BANKS; ++i) {
+    all_word_banks_[i] = word_banks_[i];
+  }
+  typed_word_bank_generation_ = typed_word_bank_generation;
   lpc_speech_synth_word_bank_.Init(
-      word_banks_,
-      LPC_SPEECH_SYNTH_NUM_WORD_BANKS,
+      all_word_banks_,
+      LPC_SPEECH_SYNTH_NUM_WORD_BANKS + 1,
       allocator);
   lpc_speech_synth_controller_.Init(&lpc_speech_synth_word_bank_);
   word_bank_quantizer_.Init(LPC_SPEECH_SYNTH_NUM_WORD_BANKS + 1, 0.1f, false);
@@ -115,8 +130,17 @@ void SpeechEngine::Render(
     }
   } else {
     // Change phonemes/words for LPC.
-    const int word_bank = word_bank_quantizer_.Process(
+    int word_bank = word_bank_quantizer_.Process(
         (group - 2.0f) * 0.275f) - 1;
+    // DEViLBOX: typed text replaces the factory banks while it holds data.
+    if (typed_word_bank_generation_ != typed_word_bank_generation) {
+      lpc_speech_synth_word_bank_.Reset();
+      typed_word_bank_generation_ = typed_word_bank_generation;
+    }
+    if (word_bank >= 0 &&
+        all_word_banks_[LPC_SPEECH_SYNTH_NUM_WORD_BANKS].size) {
+      word_bank = LPC_SPEECH_SYNTH_NUM_WORD_BANKS;
+    }
     
     const bool replay_prosody = word_bank >= 0 && \
         !(parameters.trigger & TRIGGER_UNPATCHED);

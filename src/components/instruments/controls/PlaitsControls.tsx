@@ -6,11 +6,12 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import {
   DEFAULT_PLAITS, PLAITS_BANK_NAMES, PLAITS_ENGINE_CONTROLS, PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES,
-  plaitsAmountLabel, plaitsFrequencyLabel, plaitsLfoRateLabel, type PlaitsConfig,
+  plaitsAmountLabel, plaitsFrequencyLabel, plaitsLfoRateLabel, type PlaitsConfig, type PlaitsParamKey, PLAITS_SPEECH_ENGINE,
 } from '@/engine/plaits/PlaitsSynth';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { PlaitsSpeechTextInput } from './PlaitsSpeechTextInput';
 import { resolveColor } from '@components/ui/controlColor';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { plaitsPlots } from '../curves/plaitsCurves';
@@ -27,7 +28,7 @@ const ENGINE_OPTIONS = PLAITS_BANK_NAMES.map((bank, b) => ({
 
 const OCTAVE_OPTIONS = PLAITS_OCTAVE_NAMES.map((label, i) => ({ value: String(i), label }));
 const SOURCE_OPTIONS = PLAITS_SOURCE_NAMES.map((label, i) => ({ value: String(i), label }));
-const JACKS: readonly (readonly [keyof PlaitsConfig, string])[] = [
+const JACKS: readonly (readonly [PlaitsParamKey, string])[] = [
   ['modelSource', 'Model'], ['fmSource', 'Frequency Modulation'], ['harmonicsSource', 'Harmonics'],
   ['timbreSource', 'Timbre'], ['morphSource', 'Morph'],
 ];
@@ -42,7 +43,7 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const updateParam = useCallback((key: keyof PlaitsConfig, value: number) => {
+  const updateParam = useCallback((key: PlaitsParamKey, value: number) => {
     onChange({ ...configRef.current, [key]: value });
   }, [onChange]);
 
@@ -51,7 +52,7 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
   const [harmonicsLabel, timbreLabel, morphLabel] = PLAITS_ENGINE_CONTROLS[engine];
   const gatePlots = plaitsPlots(merged, HUES.map((hue) => resolveColor(`var(--hue-${hue})`)));
 
-  const knob = (key: keyof PlaitsConfig, label: string, fmt: (v: number) => string = pct, title?: string, bipolar = false) => (
+  const knob = (key: PlaitsParamKey, label: string, fmt: (v: number) => string = pct, title?: string, bipolar = false) => (
     <Knob
       key={key}
       value={merged[key]}
@@ -89,6 +90,13 @@ export const PlaitsControls: React.FC<PlaitsControlsProps> = ({ config, onChange
         <p className="text-[9px] font-mono text-text-muted mt-1">
           Harmonics: {harmonicsLabel} / Timbre: {timbreLabel} / Morph: {morphLabel}
         </p>
+        {engine === PLAITS_SPEECH_ENGINE && (
+          <PlaitsSpeechTextInput
+            className="mt-2"
+            value={merged.speechText ?? ''}
+            onCommit={(speechText) => onChange({ ...configRef.current, speechText })}
+          />
+        )}
         <label className="flex items-center gap-2 mt-2 text-[10px] font-mono text-text-secondary">
           Frequency Range
           <CustomSelect value={String(Math.round(merged.octave))} onChange={(v) => updateParam('octave', Number(v))} options={OCTAVE_OPTIONS} className={SELECT} />
