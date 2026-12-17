@@ -50,7 +50,13 @@ export const ChannelShapeSelect: React.FC<ChannelShapeSlotProps> = React.memo(({
 });
 ChannelShapeSelect.displayName = 'ChannelShapeSelect';
 
-/** The knob for the chosen effect's main parameter; nothing when Off. */
+/**
+ * The knob for the chosen effect's main parameter. Always mounted: an AutoDub
+ * channelShape hold switches the slot from Off for a bar and back, and a knob
+ * that mounted only while the slot was on grew the channel card and pushed the
+ * deck up (DUB-DECK-PT-5, owner 2026-12-18). When Off it keeps its space,
+ * hidden and disabled.
+ */
 export const ChannelShapeKnob: React.FC<ChannelShapeSlotProps> = React.memo(({ channel, disabled }) => {
   const kind = useMixerStore((s) => s.channels[channel]?.dubShape ?? 'off');
   const value = useMixerStore((s) => s.channels[channel]?.dubShapeValue ?? 0);
@@ -59,26 +65,30 @@ export const ChannelShapeKnob: React.FC<ChannelShapeSlotProps> = React.memo(({ c
   const kindRef = useRef<ChannelShapeKind>(kind);
   kindRef.current = kind;
   const onChange = useCallback((v: number) => {
-    useMixerStore.getState().setChannelDubShape(channel, kindRef.current, v);
+    if (kindRef.current !== 'off') useMixerStore.getState().setChannelDubShape(channel, kindRef.current, v);
   }, [channel]);
-  if (kind === 'off') return null;
-  const spec = CHANNEL_SHAPES[kind];
+  const off = kind === 'off';
+  // Off has no parameter; the first real kind's spec only sizes the hidden knob.
+  const shown = off ? CHANNEL_SHAPE_KINDS[1] : kind;
+  const spec = CHANNEL_SHAPES[shown];
   return (
-    <Knob
-      value={value}
-      min={spec.min}
-      max={spec.max}
-      step={spec.step}
-      logarithmic={spec.logarithmic}
-      defaultValue={spec.defaultValue}
-      onChange={onChange}
-      label={spec.paramLabel}
-      unit={spec.unit}
-      size="sm"
-      disabled={disabled}
-      formatValue={kind === 'saturation' ? (v) => `${Math.round(v * 100)}%` : undefined}
-      title={`Ch ${channel + 1} ${describeChannelShape(kind, value)}`}
-    />
+    <div className={off ? 'invisible' : undefined} aria-hidden={off || undefined}>
+      <Knob
+        value={off ? spec.defaultValue : value}
+        min={spec.min}
+        max={spec.max}
+        step={spec.step}
+        logarithmic={spec.logarithmic}
+        defaultValue={spec.defaultValue}
+        onChange={onChange}
+        label={spec.paramLabel}
+        unit={spec.unit}
+        size="sm"
+        disabled={disabled || off}
+        formatValue={shown === 'saturation' ? (v) => `${Math.round(v * 100)}%` : undefined}
+        title={`Ch ${channel + 1} ${describeChannelShape(kind, value)}`}
+      />
+    </div>
   );
 });
 ChannelShapeKnob.displayName = 'ChannelShapeKnob';
