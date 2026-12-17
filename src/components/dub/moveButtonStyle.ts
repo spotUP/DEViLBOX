@@ -50,8 +50,8 @@ export const MOVE_COLOR = {
  * every strip.
  */
 const BASE = {
-  md: 'px-2.5 py-1 rounded border text-xs font-bold whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
-  sm: 'px-1 py-0.5 rounded border text-[10px] font-bold whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+  md: 'px-2.5 py-1 rounded border text-xs font-normal whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+  sm: 'px-1 py-0.5 rounded border text-[10px] font-normal whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
 } as const;
 
 export interface MoveButtonStyle {

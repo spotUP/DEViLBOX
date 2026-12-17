@@ -104,16 +104,55 @@
   outline-offset: 0;
 }
 
-/* ── Knob: flat disc, no glow, no transition (docs/CONTROL_PATTERNS.md perf invariant) ── */
+/* ── Knob: the painted pixel knob of card-look.css (.knob-pixel) replaces the SVG here too. ── */
 
-[data-format-treatments~="panelBevel"] .knob-body svg * {
-  filter: none !important;
-  stroke-linecap: butt;
+/* ── Native range sliders: sunken groove, raised square handle (same parts as the fader). ── */
+
+[data-format-treatments~="panelBevel"] input[type="range"]::-webkit-slider-runnable-track {
+  background: var(--ft-control-bg-active);
+  border-radius: 0;
+  height: 7px;
 }
 
-[data-format-treatments~="panelBevel"] .knob-body svg circle {
-  fill: var(--color-bg-secondary);
-  stroke: var(--color-border);
+[data-format-treatments~="panelBevel"] input[type="range"]::-webkit-slider-thumb {
+  background: var(--ft-control-bg);
+  border: 0;
+  border-radius: 0;
+  width: 9px;
+  height: 11px;
+  margin-top: -2px;
+}
+
+[data-format-treatments~="panelBevel"] input[type="range"]::-moz-range-track {
+  background: var(--ft-control-bg-active);
+  border-radius: 0;
+  height: 7px;
+}
+
+[data-format-treatments~="panelBevel"] input[type="range"]::-moz-range-thumb {
+  background: var(--ft-control-bg);
+  border: 0;
+  border-radius: 0;
+  width: 9px;
+  height: 11px;
+}
+
+/* ── Dub move buttons (dub/moveButtonStyle.ts): raised when idle, sunken when lit. Their colours
+   and glow are inline in the component, hence !important. ── */
+
+[data-format-treatments~="panelBevel"] .dub-move-button {
+  background: var(--ft-control-bg) !important;
+  background-origin: border-box !important;
+  border-color: transparent !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  color: var(--color-text) !important;
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] .dub-move-button.is-active {
+  background: var(--ft-control-bg-active) !important;
+  background-origin: border-box !important;
 }
 
 [data-format-treatments~="panelBevel"] :is(.knob-label, .toggle-label, .switch3way-label) {
@@ -256,6 +295,3 @@
   fill: var(--color-text-secondary); /* active row */
 }
 
-[data-format-treatments~="panelBevel"] .knob-body svg :is(path, line) {
-  stroke: var(--color-text) !important;
-}

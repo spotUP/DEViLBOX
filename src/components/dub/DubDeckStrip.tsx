@@ -1805,11 +1805,14 @@ export const DubDeckStrip: React.FC = () => {
          cap let a deck taller than the column be clipped with no scrollbar on
          short windows or with the toolbar showing. Compact shrinks every
          button and the text-xs labels through descendant selectors, so the
-         many inline controls below need no per-control density branch. */
+         many inline controls below need no per-control density branch.
+         The scrollbar gutter is reserved: a bar that came and went with the
+         content height took its width from the wrapping header row and the
+         deck reflowed (owner 2026-12-17: "scrollbars ... pop up from time to time"). */
       contentClassName={
         deckHidden
           ? 'flex items-center px-2 py-0.5 border-t border-dark-border font-mono'
-          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto max-h-[75cqh] gap-1.5 px-2 py-1.5'
+          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto [scrollbar-gutter:stable] max-h-[75cqh] gap-1.5 px-2 py-1.5'
       }
     >
       {deckHidden ? (
@@ -1851,7 +1854,7 @@ export const DubDeckStrip: React.FC = () => {
           size="sm"
           variant={busEnabled ? 'primary' : 'default'}
           aria-pressed={busEnabled}
-          onClick={() => { setDubBusPower(!busEnabled); setStripCollapsed(busEnabled); }}
+          onClick={() => setDubBusPower(!busEnabled)}
           title={busEnabled ? 'Dub Bus is on — click to switch it off' : 'Dub Bus is off — click to switch it on'}
         >
           Bus

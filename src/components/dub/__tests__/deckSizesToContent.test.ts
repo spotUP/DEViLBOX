@@ -17,17 +17,18 @@ import { join } from 'node:path';
  */
 const SRC = readFileSync(join(process.cwd(), 'src/components/dub/DubDeckStrip.tsx'), 'utf-8');
 
-/** The classes of one prop on the deck's root, the HeightGlide the component returns. */
-const rootProp = (prop: 'className' | 'contentClassName'): string => {
-  const at = SRC.indexOf('<HeightGlide\n      ref={deckRef}');
-  expect(at, 'the deck root moved').toBeGreaterThan(-1);
-  const open = SRC.indexOf(`${prop}="`, at) + `${prop}="`.length;
-  return SRC.slice(open, SRC.indexOf('"', open));
+/** The box the editor column lays out: the wrapper that holds the resize handle and the gliding shell. */
+const rootClasses = (): string => {
+  const m = SRC.match(/<div ref=\{deckRef\} className="([^"]+)">/);
+  expect(m, 'the deck root moved').not.toBeNull();
+  return m![1];
 };
-/** The box the editor column lays out: the gliding shell. */
-const rootClasses = (): string => rootProp('className');
-/** The box sized by the deck's content, which scrolls past the cap. */
-const contentClasses = (): string => rootProp('contentClassName');
+/** The box sized by the expanded deck's content, which scrolls past the cap. */
+const contentClasses = (): string => {
+  const m = SRC.match(/contentClassName=\{\s*deckHidden\s*\? '[^']+'\s*: '([^']+)'/);
+  expect(m, 'the deck content box moved').not.toBeNull();
+  return m![1];
+};
 
 describe('the dub deck is sized by its content', () => {
   it('does not shrink below what it needs', () => {
@@ -43,11 +44,17 @@ describe('the dub deck is sized by its content', () => {
     expect(classes).toMatch(/max-h-\[/);
   });
 
-  it('the cap measures the viewport that is actually visible', () => {
-    // Plain `vh` on iOS is the height with the browser toolbar hidden, so a
-    // 60vh cap is bigger than the screen. See src/index.css --app-vh.
+  it('reserves the scrollbar gutter, so a bar that appears takes no width from the deck', () => {
+    // Owner 2026-12-17: "i think its scrollbars that moves the layout they pop up from time to time".
+    expect(contentClasses()).toContain('[scrollbar-gutter:stable]');
+  });
+
+  it('the cap measures the editor column the deck sits in', () => {
+    // Plain `vh` on iOS is the height with the browser toolbar hidden, and the
+    // viewport also counts the toolbar above the column. The column is the size
+    // container (TrackerView), so the cap is in cqh.
     const classes = contentClasses();
-    expect(classes).toContain('var(--app-vh)');
+    expect(classes).toMatch(/max-h-\[\d+cqh\]/);
     expect(classes, 'a bare vh unit is wrong on a phone').not.toMatch(/max-h-\[\d+vh\]/);
   });
 });

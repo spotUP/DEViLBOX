@@ -35,8 +35,9 @@ const stubHeight = (el: HTMLElement, h: number) =>
   Object.defineProperty(el, 'offsetHeight', { configurable: true, get: () => h });
 
 describe('the dub deck glides to the height of the opened tab', () => {
-  it('the deck root is a HeightGlide holding deckRef, so the published height is the gliding one', () => {
-    expect(SRC).toMatch(/<HeightGlide\n\s+ref=\{deckRef\}/);
+  it('deckRef wraps the HeightGlide and its resize handle, so the published height is the gliding one', () => {
+    expect(SRC).toMatch(/<div ref=\{deckRef\} className="shrink-0 flex flex-col">/);
+    expect(SRC).toMatch(/<HeightGlide\n\s+ref=\{glideRef\}/);
   });
 
   it('gives the outer box the measured content height and a height transition', () => {

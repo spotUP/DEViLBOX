@@ -247,20 +247,6 @@ export function encoderHoldGesture(
   };
 }
 
-/**
- * A readable name for a target this deck does not own.
- *
- * Full words, as every DEViLBOX label is: `dj.deckA.filter` reads "Deck A
- * Filter", not the path.
- */
-function foreignLabel(target: string): string {
-  return target
-    .replace(/^(dj|dub|param)\./, '')
-    .replace(/[._-]+/g, ' ')
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
   layout,
   layer,
@@ -509,24 +495,12 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
             title={`${def.label}${def.unit ? ` (${def.unit})` : ''}${pressTitle}`}
           />
         ) : (
-          /* An encoder the dub deck cannot drive — three of the X-Touch's
-             right-hand knobs turn DJ parameters (`dj.crossfader`,
-             `dj.deckA.filter`, `dj.deckB.filter`), which belong to the DJ
-             view. It still has to occupy a knob's full box, CAPTION INCLUDED:
-             drawn as a bare circle it was shorter than its neighbours and sat
-             at the wrong height in the row ("3 empty knobs that are
-             misaligned", 2026-09-23). */
-          <>
-            <div className="knob-label" style={{ fontSize: 9 }}>
-              {turn ? foreignLabel(turn.target) : 'Unassigned'}
-            </div>
-            <div
-              className="w-10 h-10 rounded-full border border-dashed border-dark-border bg-dark-bg/40 opacity-60"
-              title={turn
-                ? `${turn.target} — this knob drives the DJ view, not the dub bus`
-                : 'Encoder — nothing assigned'}
-            />
-          </>
+          /* An encoder the dub deck cannot drive (the X-Touch's DJ knobs) or
+             one with nothing assigned. The cell stays so the row keeps its
+             columns; the dashed stand-in circle and its caption are gone
+             (owner 2026-12-17: "placeholder knobs that are no knobs can be
+             removed from all themes"). */
+          null
         )}
       </div>
     );

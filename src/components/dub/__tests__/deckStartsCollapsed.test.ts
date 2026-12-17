@@ -17,13 +17,15 @@ describe('the dub deck starts collapsed', () => {
     expect(useDubStore.getState().stripCollapsed).toBe(true);
   });
 
-  it('only the Bus button expands the deck: no effect expands it when the bus turns on by itself', () => {
+  it('the bus never moves the deck: no effect expands it, and the Bus button leaves it open', () => {
     const src = readFileSync(join(process.cwd(), 'src/components/dub/DubDeckStrip.tsx'), 'utf-8');
     // A restored project and AutoDub enable the bus after the first render; an effect on busEnabled that set the
     // collapse state expanded the deck on every boot (2026-09-22 fixed the first render only, 2026-10-15 the rest).
     expect(src).not.toMatch(/\}, \[busEnabled, setStripCollapsed\]\)/);
     expect(src).not.toContain('prevBusEnabledRef');
-    // The button does it: arming expands (collapsed becomes false), disarming collapses.
-    expect(src).toMatch(/setDubBusPower\(!busEnabled\); setStripCollapsed\(busEnabled\)/);
+    // The Bus button sits in the open deck. Switching the bus off used to collapse the whole deck and
+    // drop the editor out of fullscreen (owner 2026-12-17: "it still shifts"); it only switches the bus now.
+    expect(src).toContain('onClick={() => setDubBusPower(!busEnabled)}');
+    expect(src).not.toMatch(/setStripCollapsed\(!?busEnabled\)/);
   });
 });

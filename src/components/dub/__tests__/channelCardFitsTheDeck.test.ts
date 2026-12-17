@@ -33,9 +33,9 @@ describe('the channel card fits the deck', () => {
   });
 
   it('keeps the ops at full size — the deck grew instead ("let the dub deck be taller")', () => {
-    const cards = DECK.match(/moveButtonProps\(op\.color, active, 'w-full text-center'\)/g) ?? [];
+    const cards = DECK.match(/moveButtonProps\(op\.color, active, 'w-full text-center', 'md', op\.moveId\)/g) ?? [];
     expect(cards.length, 'the shared op panel').toBe(1);
-    expect(DECK).toContain('max-h-[calc(var(--app-vh)*0.75)]');
+    expect(DECK).toContain('max-h-[75cqh]');
   });
 
   /**
