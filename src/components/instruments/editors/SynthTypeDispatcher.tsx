@@ -49,7 +49,9 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { getChipSynthDef, resolveChipParameters } from '@constants/chipParameters';
 import { getChipCapabilities } from '@engine/mame/MAMEMacroTypes';
 import { Radio, MessageSquare, Music, Mic, Monitor, Cpu, SlidersHorizontal } from 'lucide-react';
-import { HardwareUIWrapper, hasHardwareUI } from '../hardware/HardwareUIWrapper';
+import { HardwareUIWrapper, ConfigHardwareUI, hasHardwareUI } from '../hardware/HardwareUIWrapper';
+import { HardwareUIToggle } from './HardwareUIToggle';
+import { deepGet, deepSet } from '../controls/configPath';
 import type { MacroData } from './MAMEMacroEditor';
 import type { WavetableData } from './WavetableEditor';
 import { isFurnaceFMType } from '../hardware/FurnaceFMHardware';
@@ -2342,12 +2344,26 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     return (
       <div className="synth-editor-container bg-dark-bg">
         <V2Header {...headerProps} />
-        <Suspense fallback={<LoadingControls />}>
-          <V2Controls
-            config={deepMerge(DEFAULT_V2, instrument.v2 || {})}
-            onChange={handleV2Change}
-          />
-        </Suspense>
+        <div className="flex justify-end px-3 pt-2">
+          <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+        </div>
+        {uiMode === 'hardware' ? (
+          <div className="synth-editor-content overflow-y-auto p-3">
+            <ConfigHardwareUI
+              synthType={instrument.synthType}
+              config={deepMerge(DEFAULT_V2, instrument.v2 || {})}
+              onConfigChange={(next) => handleV2Change(next as Partial<typeof DEFAULT_V2>)}
+              instrumentId={instrument.id}
+            />
+          </div>
+        ) : (
+          <Suspense fallback={<LoadingControls />}>
+            <V2Controls
+              config={deepMerge(DEFAULT_V2, instrument.v2 || {})}
+              onChange={handleV2Change}
+            />
+          </Suspense>
+        )}
       </div>
     );
   }
@@ -2821,9 +2837,27 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           vizMode={vizMode}
           onVizModeChange={setVizMode}
           showHelpButton={false}
+          customHeaderControls={hasHardwareUI(instrument.synthType)
+            ? <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+            : undefined}
         />
 
-        {/* MAME Controls */}
+        {uiMode === 'hardware' && hasHardwareUI(instrument.synthType) ? (
+          <div className="synth-editor-content overflow-y-auto p-4 space-y-3">
+            {/* The ROM status stays visible: the drawn panel does not show it. */}
+            <span className={`inline-block px-2 py-0.5 rounded text-[9px] ${mameConfig.romsLoaded
+              ? 'bg-accent-success/20 text-accent-success'
+              : 'bg-accent-error/20 text-accent-error'}`}>
+              {mameConfig.romsLoaded ? 'ROMS READY' : 'ROMS MISSING'}
+            </span>
+            <HardwareUIWrapper
+              synthType={instrument.synthType}
+              parameters={(instrument.parameters || {}) as Record<string, number>}
+              onParamChange={(key, value) => handleChange({ parameters: { ...instrument.parameters, [key]: value } })}
+              instrumentId={instrument.id}
+            />
+          </div>
+        ) : (
         <div className="synth-editor-content overflow-y-auto p-4">
           <Suspense fallback={<LoadingControls />}>
             <MAMEControls
@@ -2833,6 +2867,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             />
           </Suspense>
         </div>
+        )}
       </div>
     );
   }
@@ -3866,11 +3901,21 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          customHeaderControls={<HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />}
         />
         <div className="synth-editor-content overflow-y-auto">
-          <Suspense fallback={<LoadingControls />}>
-            <VL1Controls config={vl1Config} onChange={handleVL1Change} />
-          </Suspense>
+          {uiMode === 'hardware' ? (
+            <ConfigHardwareUI
+              synthType={instrument.synthType}
+              config={vl1Config}
+              onConfigChange={(next) => handleVL1Change(next as Partial<VL1Config>)}
+              instrumentId={instrument.id}
+            />
+          ) : (
+            <Suspense fallback={<LoadingControls />}>
+              <VL1Controls config={vl1Config} onChange={handleVL1Change} />
+            </Suspense>
+          )}
         </div>
       </div>
     );
@@ -4743,6 +4788,16 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       const config = configKey
         ? { [configKey]: (instrument as unknown as Record<string, unknown>)[configKey] ?? instrument.parameters ?? {} }
         : instrument as unknown as Record<string, unknown>;
+      // The drawn panel binds to the same config object the layout panel edits (configKey may be dotted).
+      const hardwareAvailable = !!configKey && hasHardwareUI(instrument.synthType);
+      const showHardware = hardwareAvailable && uiMode === 'hardware';
+      const keyPath = configKey ? configKey.split('.') : [];
+      const hardwareConfig = (configKey ? deepGet(instrument, configKey) : undefined) ?? instrument.parameters ?? {};
+      const handleHardwareConfig = (next: Record<string, unknown>) => {
+        const [top, ...rest] = keyPath;
+        const current = (instrument as unknown as Record<string, unknown>)[top];
+        handleChange({ [top]: deepSet(current, rest, next) } as Partial<InstrumentConfig>);
+      };
       return (
         <div className="synth-editor-container bg-dark-bg">
           <EditorHeader
@@ -4755,14 +4810,26 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             onUnbake={handleUnbake}
             isBaked={isBaked}
             isBaking={isBaking}
+            customHeaderControls={hardwareAvailable
+              ? <HardwareUIToggle uiMode={uiMode} setUIMode={setUIMode} />
+              : undefined}
           />
           <div className="p-3 space-y-3 flex-1 min-h-0 overflow-y-auto scrollbar-modern">
+          {showHardware ? (
+            <ConfigHardwareUI
+              synthType={instrument.synthType}
+              config={hardwareConfig}
+              onConfigChange={handleHardwareConfig}
+              instrumentId={instrument.id}
+            />
+          ) : (
           <DOMSynthPanel
             layout={layout}
             config={config}
             onChange={(updates) => handleChange(updates as Partial<InstrumentConfig>)}
             instrumentId={instrument.id}
           />
+          )}
           </div>
         </div>
       );

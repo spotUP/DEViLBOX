@@ -8,6 +8,7 @@
 
 import React from 'react';
 import type { SynthType } from '@typedefs/instrument';
+import { deepGet, deepSet, flattenNumeric } from '../controls/configPath';
 import { TR707Hardware } from './TR707Hardware';
 import { TR808Hardware } from './TR808Hardware';
 import { TB303Hardware } from './TB303Hardware';
@@ -89,7 +90,7 @@ type HWComponentProps = {
 const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponentProps>>> = {
   // Drum Machines
   MAMETR707: TR707Hardware,
-  DrumMachine: TR808Hardware,   // Roland TR-808/909 Rhythm Composers (1980/1983)
+  // DrumMachine is not mapped: TR808Hardware's io-808 kit keys (kick_tone, ...) do not exist in DrumMachineConfig.
   TR808: TR808Hardware,         // Roland TR-808 (io-808 synth engine)
 
   // Synthesizers - Classic
@@ -228,8 +229,16 @@ const SYNTHS_WITH_BUILTIN_INPUT = new Set<string>([
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function hardwareUIIsDefault(synthType: SynthType): boolean {
-  return hasHardwareUI(synthType) && !hasVibeView(synthType);
+  return hasHardwareUI(synthType) && !hasVibeView(synthType) && !HARDWARE_UI_AS_ALTERNATIVE.has(synthType);
 }
+
+/**
+ * Synths whose full knob editor stays the default; the drawn panel is offered through the toggle.
+ * Their panels show a part of the parameters, or (MAMEVFX) a ROM status the panel does not show.
+ */
+const HARDWARE_UI_AS_ALTERNATIVE: ReadonlySet<SynthType> = new Set<SynthType>([
+  'TR808', 'VL1', 'TunefishSynth', 'MAMEVFX', 'V2', 'WaveSabreSynth', 'OidosSynth',
+]);
 
 /** Check if a synth type has any hardware UI (dedicated or generic) */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -315,5 +324,38 @@ export const HardwareUIWrapper: React.FC<HardwareUIWrapperProps> = ({
       <p className="text-lg mb-2">Hardware UI not available for {synthType}</p>
       <p className="text-sm">This synth uses the standard control interface.</p>
     </div>
+  );
+};
+
+interface ConfigHardwareUIProps {
+  synthType: SynthType;
+  /** Nested synth config (instrument.v2, instrument.vl1, ...). Numbers reach the panel as dot-path keys. */
+  config: object;
+  /** Receives the whole config with the changed dot-path value set. */
+  onConfigChange: (next: Record<string, unknown>) => void;
+  instrumentId?: number;
+}
+
+/**
+ * Drawn hardware panel bound to a nested config object: the one adapter for editors whose
+ * state is a config object, not the flat instrument.parameters map.
+ */
+export const ConfigHardwareUI: React.FC<ConfigHardwareUIProps> = ({ synthType, config, onConfigChange, instrumentId }) => {
+  const configRef = React.useRef(config);
+  React.useEffect(() => { configRef.current = config; });
+  const onParamChange = React.useCallback((key: string, value: number) => {
+    const current = configRef.current as Record<string, unknown>;
+    const isBool = typeof deepGet(current, key) === 'boolean';
+    const next = deepSet(current, key.split('.'), isBool ? value >= 0.5 : value) as Record<string, unknown>;
+    configRef.current = next;
+    onConfigChange(next);
+  }, [onConfigChange]);
+  return (
+    <HardwareUIWrapper
+      synthType={synthType}
+      parameters={flattenNumeric(config)}
+      onParamChange={onParamChange}
+      instrumentId={instrumentId}
+    />
   );
 };

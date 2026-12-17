@@ -5,6 +5,7 @@
  */
 
 import React, { useCallback, useRef, useEffect, useState } from 'react';
+import { deepGet, deepSet } from './configPath';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { SynthPanelLayout, SectionDescriptor, ControlDescriptor } from '@/types/synthPanel';
@@ -63,26 +64,6 @@ const ENCLOSURE_SHADOW = [
   'inset 0 1px 0 rgba(255,255,255,0.06)',
   'inset 0 -1px 0 rgba(0,0,0,0.4)',
 ].join(', ');
-
-// Deep-get a value from a nested object using dot-notation path
-const deepGet = (obj: unknown, path: string): unknown => {
-  const parts = path.split('.');
-  let current = obj;
-  for (const part of parts) {
-    if (current == null || typeof current !== 'object') return undefined;
-    current = (current as Record<string, unknown>)[part];
-  }
-  return current;
-};
-
-// Deep-set a value at a dot-notation path, returning a shallow copy
-const deepSet = (container: unknown, pathParts: string[], value: unknown): unknown => {
-  if (pathParts.length === 0) return value;
-  const [k, ...rest] = pathParts;
-  const copy = { ...(container as Record<string, unknown>) };
-  copy[k] = deepSet(copy[k], rest, value);
-  return copy;
-};
 
 export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, onChange, instrumentId }) => {
   const configRef = useRef(config);

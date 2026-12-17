@@ -119,7 +119,7 @@ export const TunefishHardware: React.FC<TunefishHardwareProps> = ({ parameters, 
           <Section label="NOISE" color="var(--color-text-secondary)">
             <TFKnob label="AMT" value={p('noiseAmount', 0)} color="var(--color-text-secondary)" onChange={set('noiseAmount')} />
             <TFKnob label="FREQ" value={p('noiseFreq')} color="var(--color-text-secondary)" onChange={set('noiseFreq')} />
-            <TFKnob label="BW" value={p('noiseBandwidth')} color="var(--color-text-secondary)" onChange={set('noiseBandwidth')} />
+            <TFKnob label="BW" value={p('noiseBw')} color="var(--color-text-secondary)" onChange={set('noiseBw')} />
           </Section>
         </div>
 
@@ -146,8 +146,7 @@ export const TunefishHardware: React.FC<TunefishHardwareProps> = ({ parameters, 
         {/* Effects */}
         <div className="grid grid-cols-3 gap-2">
           <Section label="DISTORTION" color="var(--color-error)">
-            <TFKnob label="AMT" value={p('distortionAmount', 0)} color="var(--color-error)" onChange={set('distortionAmount')} />
-            <TFKnob label="GAIN" value={p('distortionGain', 0)} color="var(--color-error)" onChange={set('distortionGain')} />
+            <TFKnob label="AMT" value={p('distortAmount', 0)} color="var(--color-error)" onChange={set('distortAmount')} />
           </Section>
           <Section label="DELAY" color="var(--color-accent-highlight)">
             <TFKnob label="LEFT" value={p('delayLeft', 0)} color="var(--color-accent-highlight)" onChange={set('delayLeft')} />
@@ -155,7 +154,7 @@ export const TunefishHardware: React.FC<TunefishHardwareProps> = ({ parameters, 
             <TFKnob label="DECAY" value={p('delayDecay', 0)} color="var(--color-accent-highlight)" onChange={set('delayDecay')} />
           </Section>
           <Section label="CHORUS / FLANGE" color="var(--color-success)">
-            <TFKnob label="RATE" value={p('chorusFreq', 0)} color="var(--color-success)" onChange={set('chorusFreq')} />
+            <TFKnob label="RATE" value={p('chorusRate', 0)} color="var(--color-success)" onChange={set('chorusRate')} />
             <TFKnob label="DEPTH" value={p('chorusDepth', 0)} color="var(--color-success)" onChange={set('chorusDepth')} />
             <TFKnob label="GAIN" value={p('chorusGain', 0)} color="var(--color-success)" onChange={set('chorusGain')} />
           </Section>
