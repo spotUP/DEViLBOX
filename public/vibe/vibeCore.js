@@ -20,6 +20,8 @@ export const VIBE_MAX_BLOCK = 256;
 export const VIBE_BUTTON_COUNT = 25;
 /** vibe.h enum vibe_button: VIBE_BTN_PLAY */
 export const VIBE_BTN_PLAY = 23;
+/** vibe.h VB_X1 (SDK 19): a device's extra buttons VB_X1 .. VB_X1 + 15; the faceplate's knob pushes 1-4, A, B = X1-X6 */
+export const VIBE_BTN_X1 = 64;
 /** armPlay waits this long after the transport start: drumtonic drops a Play press 128 frames after it 1 time in 10, never
  *  one 256 frames or more after it (measured over 1200 start times at 44.1 and 48 kHz) */
 export const VIBE_ARM_PLAY_FRAMES = 1024;
@@ -209,8 +211,16 @@ export class VibeCore {
 
   event(type, id, down, value = 0, midi = 0) {
     if (type === VIBE_EV.BUTTON && id === VIBE_BTN_PLAY) this.armPlay = false;
+    // vibe.h vibe_extras_own (SDK 19): a firmware that does not own the extra buttons VB_X1.. gets X1-X4 as pads 1-4
+    // (down / up, as hit) and nothing for the rest, so a knob push does something in every firmware
+    if (type === VIBE_EV.BUTTON && id >= VIBE_BTN_X1 && id < VIBE_BTN_X1 + 16 && !this.ownsExtras()) {
+      if (id >= VIBE_BTN_X1 + 4) return;
+      type = VIBE_EV.PAD; id -= VIBE_BTN_X1; value = down ? 1 : 0;
+    }
     this.x.vibe_wasm_event(type, id, down ? 1 : 0, value, midi);
   }
+  /** vibe_wasm_extras (SDK 19): 1 = the firmware called vibe_extras_own(1); older firmwares lack the export */
+  ownsExtras() { return typeof this.x.vibe_wasm_extras === 'function' && this.x.vibe_wasm_extras() === 1; }
   /** a MIDI message of up to three bytes */
   midi(b0, b1 = 0, b2 = 0) { if (b0 >= 0xF8) { this.realtime(b0); return; } this.event(VIBE_EV.MIDI, 0, 1, 0, (b0 & 255) | (b1 & 255) << 8 | (b2 & 255) << 16); }
   noteOn(note, velocity) {

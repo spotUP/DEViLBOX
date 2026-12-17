@@ -10,7 +10,7 @@ import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { VibeHostSynth, VIBE_EVENT, DEFAULT_VIBE_HOST, type VibeFrame, type VibeHostConfig } from '@/engine/vibe/VibeHostSynth';
-import { VibePanel, VIBE_KNOB, type VibeButton } from './VibePanel';
+import { VibePanel, type VibeButton } from './VibePanel';
 import { VibeFirmwarePicker } from '../controls/VibeFirmwarePicker';
 import { VibeHostIoBar } from './VibeHostIoBar';
 import { VibeRenderButton } from './VibeRenderButton';
@@ -36,6 +36,16 @@ const ENC_ID = [0, 1, 2, 3, 6, 4, 5];
 const KNOBS = [
   ...[1, 2, 3, 4].map(i => ({ label: String(i), name: `Encoder ${i}` })),
   { label: 'DATA', name: 'Data' }, { label: 'A', name: 'Encoder A' }, { label: 'B', name: 'Encoder B' },
+];
+/**
+ * A click on a knob (no turn) = its push. DATA = VB_DATA_PUSH (the SDK selects with it like ENTER); 1-4, A, B = the
+ * extra buttons VB_X1..X6 (SDK 19), which vibeCore.js turns into pads 1-4 for a firmware that does not handle them.
+ */
+const PUSH_ID = [64, 65, 66, 67, BTN.dataPush, 68, 69];
+const PUSH_HINT = [
+  ...[1, 2, 3, 4].map(i => `Push: Pad ${i}, or the firmware's own push function`),
+  'Push: Select (same as Enter)', 'Push: used only by firmwares that handle encoder pushes',
+  'Push: used only by firmwares that handle encoder pushes',
 ];
 
 const hex = (rgb: number) => `#${(rgb & 0xffffff).toString(16).padStart(6, '0')}`;
@@ -130,7 +140,7 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
   };
   const rearShown = useVibeRearShown();
   const kt = vibeKnobTexts(frame?.link ? parseVibeLink(frame.link) : null, params, KNOBS);
-  const knobs = KNOBS.map((k, i) => ({ ...k, label: kt[i].label, hint: kt[i].hint }));
+  const knobs = KNOBS.map((k, i) => ({ ...k, label: kt[i].label, hint: `${kt[i].hint} · ${PUSH_HINT[i]}` }));
   const pads: VibeButton[] = Array.from({ length: 16 }, (_, i) => ({
     name: `Pad ${i + 1}`, lit: (frame?.leds.padLevel[i] ?? 0) > 0, color: hex(frame?.leds.padRgb[i] ?? 0),
     onDown: () => send(VIBE_EVENT.PAD, i, true, 0.8), onUp: () => send(VIBE_EVENT.PAD, i, false),
@@ -162,7 +172,7 @@ export const VibeHostHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
           />
         )}
         knobs={knobs} onTurn={(i, n) => synthRef.current?.sendEvent(VIBE_EVENT.ENCODER, ENC_ID[i], false, n)}
-        onPush={(i, down) => { if (i === VIBE_KNOB.jog) send(VIBE_EVENT.BUTTON, BTN.dataPush, down); }}
+        onPush={(i, down) => send(VIBE_EVENT.BUTTON, PUSH_ID[i], down)}
         back={vb(BTN.return, 'Return', undefined, '#60B0FF')}
         home={vb(BTN.home, 'Home')}
         shift={vb(BTN.shift, 'Shift')}

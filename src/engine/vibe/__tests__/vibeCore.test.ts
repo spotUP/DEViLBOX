@@ -43,3 +43,25 @@ describe('VibeCore + obervave', () => {
     }
   }, 30000);
 });
+
+describe('VibeCore knob pushes (vibe.h vibe_extras_own, SDK 19)', () => {
+  type Ev = (this: unknown, type: number, id: number, down: number, value?: number) => void;
+  const run = async (extras: (() => number) | undefined) => {
+    const { VibeCore } = (await load()) as unknown as { VibeCore: { prototype: { event: Ev; ownsExtras(): boolean } } };
+    const got: number[][] = [];
+    const fake = {
+      x: { vibe_wasm_event: (...a: number[]) => { got.push(a.slice(0, 4)); }, ...(extras ? { vibe_wasm_extras: extras } : {}) },
+      ownsExtras: VibeCore.prototype.ownsExtras,
+    };
+    for (const id of [64, 67, 68, 24]) { VibeCore.prototype.event.call(fake, 3, id, 1); VibeCore.prototype.event.call(fake, 3, id, 0); }
+    return got;
+  };
+  it('a firmware without extras gets X1-X4 as pads 1-4 and nothing for X5+, DATA push unchanged', async () => {
+    const want = [[1, 0, 1, 1], [1, 0, 0, 0], [1, 3, 1, 1], [1, 3, 0, 0], [3, 24, 1, 0], [3, 24, 0, 0]];
+    expect(await run(undefined)).toEqual(want);
+    expect(await run(() => 0)).toEqual(want);
+  });
+  it('a firmware that owns its extras gets the VB_X buttons themselves', async () => {
+    expect((await run(() => 1)).map((e) => e[1])).toEqual([64, 64, 67, 67, 68, 68, 24, 24]);
+  });
+});

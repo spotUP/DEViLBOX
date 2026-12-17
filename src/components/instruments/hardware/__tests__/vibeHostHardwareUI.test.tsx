@@ -104,15 +104,16 @@ function controls(fw: string, labels: string[]): Control[] {
     ['Octave Down', 7], ['Octave Up', 8], ['Record', 21], ['Stop', 22], ['Play', 23]] as const) if (used(id)) out.push(pressBtn(named(label), VIBE_EVENT.BUTTON, id, label));
   for (let i = 0; i < 16; i++) if (vibePadShown(fw, i)) out.push(pressBtn(named(`Pad ${i + 1}`), VIBE_EVENT.PAD, i, `Pad ${i + 1}`));
   for (let k = 0; k < 27; k++) out.push(pressBtn(screen.getByTestId(`vibe-key-${k}`), VIBE_EVENT.KEY, k, `Key ${k + 1}`));
-  // knobs (VibePanel order 1..4, DATA, A, B): one detent turns only that encoder; a click with no turn pushes DATA only
-  const enc = [0, 1, 2, 3, 6, 4, 5];
+  // knobs (VibePanel order 1..4, DATA, A, B): one detent turns only that encoder; a click with no turn pushes it
+  // (DATA = VB_DATA_PUSH 24, 1-4 / A / B = VB_X1..X6 64..69; vibeCore.js makes X1-X4 pads for a firmware without extras)
+  const enc = [0, 1, 2, 3, 6, 4, 5], push = [64, 65, 66, 67, 24, 68, 69];
   [...panel.querySelectorAll('[role="slider"]')].forEach((el, i) => {
     const n = el.getAttribute('aria-label');
     out.push({ name: `${n} turn`, press: () => { fireEvent.keyDown(el, { key: 'ArrowUp' }); }, want: [[VIBE_EVENT.ENCODER, enc[i], false]] });
     out.push({
       name: `${n} click`,
       press: () => { fireEvent.pointerDown(el, { clientY: 100 }); fireEvent.pointerUp(document, { clientY: 100 }); },
-      want: enc[i] === 6 ? [[VIBE_EVENT.BUTTON, 24, true], [VIBE_EVENT.BUTTON, 24, false]] : [],
+      want: [[VIBE_EVENT.BUTTON, push[i], true], [VIBE_EVENT.BUTTON, push[i], false]],
     });
   });
   const scr = screen.getByTestId('vibehost-screen');
@@ -209,7 +210,7 @@ describe('VIBE faceplate labels and hints from firmware data', () => {
     fireEvent.mouseLeave(f1);
     const knob = screen.getByRole('slider', { name: 'Encoder 1' });
     fireEvent.mouseEnter(knob);
-    expect(screen.getByRole('tooltip').textContent).toBe('FILTER page - Cutoff (Hz): 1200 - Filter cutoff');
+    expect(screen.getByRole('tooltip').textContent).toBe("FILTER page - Cutoff (Hz): 1200 - Filter cutoff · Push: Pad 1, or the firmware's own push function");
     expect(document.querySelector('.vibe-panel')?.textContent).toContain('Cutoff');
   });
 });
