@@ -70,7 +70,7 @@ export const Fm1AmbHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
       knobs: [0, 1, 2, 3].map(k => knob(indices[k])),
       screen: plot && (
         <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout}
-          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill />
+          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill darkScreen />
       ),
     }));
   });

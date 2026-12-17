@@ -12,6 +12,8 @@
  */
 
 import React, { useRef, useEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -61,6 +63,7 @@ function generatePreset(type: WaveformThumbnailTypeProps['type'], n: number): nu
 
 export const WaveformThumbnail: React.FC<WaveformThumbnailProps> = (props) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
 
   const w        = props.width  ?? 48;
   const h        = props.height ?? 24;
@@ -81,7 +84,7 @@ export const WaveformThumbnail: React.FC<WaveformThumbnailProps> = (props) => {
     ctx.scale(dpr, dpr);
 
     // Background
-    ctx.fillStyle = '#11131a';
+    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
     ctx.fillRect(0, 0, w, h);
 
     // Get normalised data (0..1)
@@ -123,7 +126,7 @@ export const WaveformThumbnail: React.FC<WaveformThumbnailProps> = (props) => {
       ctx.closePath();
       ctx.fill();
     }
-  }, [props, w, h, drawStyle, color]);
+  }, [props, w, h, drawStyle, color, themeRevision]);
 
   return (
     <canvas

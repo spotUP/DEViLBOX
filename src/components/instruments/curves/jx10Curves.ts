@@ -207,7 +207,7 @@ export function jx10Curves(sampleRate: () => number = audioSampleRate): Record<'
       label: 'Filter Response (middle C)', xScale: 'log', xDomain: [20, 20000], yDomain: [FILTER_DB_MIN, FILTER_DB_MAX], xUnit: 'Hz', yUnit: 'dB',
       series: (get) => {
         const [closed, open] = jx10FilterSeries(get, sampleRate());
-        return [{ points: closed, color: 'rgba(255,255,255,0.35)' }, { points: open, fill: true }];
+        return [{ points: closed, color: 'var(--color-text-muted)' }, { points: open, fill: true }];
       },
       readout: (get) => {
         const f = (e: number) => fmtHz(hz(get, jx10Ff(JX10_REFERENCE_NOTE, JX10_REFERENCE_VELOCITY, e, get, sampleRate()), sampleRate()));

@@ -123,11 +123,8 @@ export const HarmonicSynthControls: React.FC<HarmonicSynthControlsProps> = ({
           height={120}
           barColor={barColor}
           highlightColor={barHighlight}
-          backgroundColor={'#111111'}
-          gridColor={'rgba(255, 255, 255, 0.06)'}
           gradient
           showLabels
-          labelColor={'rgba(255, 255, 255, 0.3)'}
           hiDpi
           onDragStart={(nx, ny) => { setIsDragging(true); setHarmonicFromNormalized(nx, ny); }}
           onDrag={setHarmonicFromNormalized}

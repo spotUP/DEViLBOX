@@ -4,6 +4,8 @@
  */
 
 import React, { useRef, useEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 interface WaveformLineCanvasProps {
   data: number[];
@@ -19,6 +21,7 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
   data, width, height, color, label, maxSamples = 256,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
 
   useEffect(() => {
     const cvs = canvasRef.current;
@@ -27,11 +30,11 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#0a0a0a';
+    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
     ctx.fillRect(0, 0, width, height);
 
     // centre line
-    ctx.strokeStyle = 'rgba(128,128,128,0.3)';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -59,7 +62,7 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
       ctx.fillText(label, 4, 10);
       ctx.globalAlpha = 1;
     }
-  }, [data, width, height, color, label, maxSamples]);
+  }, [data, width, height, color, label, maxSamples, themeRevision]);
 
   return <canvas ref={canvasRef} width={width} height={height} className="rounded" />;
 };

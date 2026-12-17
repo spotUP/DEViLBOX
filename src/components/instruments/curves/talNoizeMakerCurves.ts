@@ -407,7 +407,7 @@ export function talNoizeMakerCurves(sampleRate: () => number = audioSampleRate):
       label: 'Filter Response (middle C, full velocity)', xScale: 'log', xDomain: [20, 20000], yDomain: [FILTER_DB_MIN, FILTER_DB_MAX], xUnit: 'Hz', yUnit: 'dB',
       series: (get) => {
         const [rest, sustain, open] = talFilterSeries(get, fs(), REFERENCE_NOTE);
-        return [{ points: rest, color: 'rgba(255,255,255,0.25)' }, { points: sustain, color: 'rgba(255,255,255,0.45)' }, { points: open, fill: true }];
+        return [{ points: rest, color: 'var(--color-text-muted)' }, { points: sustain, color: 'var(--color-text-secondary)' }, { points: open, fill: true }];
       },
       readout: (get) => {
         const type = talFilterTypeOf(get);

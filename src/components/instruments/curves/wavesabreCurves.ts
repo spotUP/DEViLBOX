@@ -203,7 +203,7 @@ export function falconCurves(): Record<'carrier' | 'modulator' | 'waveform', Cur
       label: 'FM Waveform (middle C, 3 cycles)', xDomain: [0, 1], yDomain: [-1, 1],
       series: (get) => [
         { points: falconWaveform(get, 1, 1), fill: false },
-        { points: falconWaveform(get, num(get('sustain2'), 1), 1), color: 'rgba(255,255,255,0.35)' },
+        { points: falconWaveform(get, num(get('sustain2'), 1), 1), color: 'var(--color-text-muted)' },
       ],
       readout: (get) => `carrier x${falconRatio(num(get('osc1Coarse')), num(get('osc1Fine'), 0.5)).toFixed(2)}  modulator x${falconRatio(num(get('osc2Coarse')), num(get('osc2Fine'), 0.5)).toFixed(2)}  index ${(num(get('fmAmount')) ** 2 * FALCON_MODULATOR_GAIN).toFixed(1)}`,
     },
@@ -219,7 +219,7 @@ export function slaughterCurves(sampleRate: () => number = audioSampleRate): Rec
       series: (get) => {
         const fs = sampleRate();
         const sustain = num(get('filterSustain'), 0.3);
-        return [{ points: slaughterFilterSeries(get, fs, 0), color: 'rgba(255,255,255,0.35)' }, { points: slaughterFilterSeries(get, fs, sustain), fill: true }];
+        return [{ points: slaughterFilterSeries(get, fs, 0), color: 'var(--color-text-muted)' }, { points: slaughterFilterSeries(get, fs, sustain), fill: true }];
       },
       readout: (get) => `${WS_FILTER_TYPES[wsFilterType(num(get('filterType')))]}  ${fmtHz(slaughterFilterHz(get, 0))} to ${fmtHz(slaughterFilterHz(get, 1))}`,
       marker: voiceMarker(WS_SLAUGHTER_TYPE, (v) => (v.cutoff > 0 ? slaughterCornerHz(v.cutoff, sampleRate()) : null)),

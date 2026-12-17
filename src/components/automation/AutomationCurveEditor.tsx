@@ -6,7 +6,8 @@
 
 import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { resolveColor } from '@components/ui/controlColor';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useAutomationStore } from '@stores';
 import type { AutomationCurve, AutomationParameter, AutomationShape, InterpolationType } from '@typedefs/automation';
@@ -74,6 +75,7 @@ export const AutomationCurveEditor: React.FC<AutomationCurveEditorProps> = ({
   } = useAutomationStore();
 
   const curve = getAutomation(patternId, channelIndex, parameter);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
 
   // Draw grid and curve
   const draw = useCallback(() => {
@@ -122,8 +124,8 @@ export const AutomationCurveEditor: React.FC<AutomationCurveEditorProps> = ({
       const y1 = height - selectionRect.startValue * height;
       const x2 = (selectionRect.endRow / patternLength) * width;
       const y2 = height - selectionRect.endValue * height;
-      ctx.strokeStyle = 'rgba(0, 170, 255, 0.5)';
-      ctx.fillStyle = 'rgba(0, 170, 255, 0.1)';
+      ctx.strokeStyle = withAlpha('var(--color-accent-highlight)', 0.5);
+      ctx.fillStyle = withAlpha('var(--color-accent-highlight)', 0.1);
       ctx.lineWidth = 1;
       const rx = Math.min(x1, x2);
       const ry = Math.min(y1, y2);
@@ -135,7 +137,7 @@ export const AutomationCurveEditor: React.FC<AutomationCurveEditorProps> = ({
 
     // Draw automation curve
     if (curve.points.length > 0) {
-      ctx.strokeStyle = '#00aaff';
+      ctx.strokeStyle = resolveColor('var(--color-accent-highlight)');
       ctx.lineWidth = 2;
       ctx.beginPath();
 
@@ -180,18 +182,18 @@ export const AutomationCurveEditor: React.FC<AutomationCurveEditorProps> = ({
         const x = (point.row / patternLength) * width;
         const y = height - point.value * height;
         const isSelected = selectedPoints.has(point.row);
-        ctx.fillStyle = isSelected ? '#ffcc00' : '#00aaff';
+        ctx.fillStyle = isSelected ? resolveColor('var(--color-warning)') : resolveColor('var(--color-accent-highlight)');
         ctx.beginPath();
         ctx.arc(x, y, isSelected ? 5 : 4, 0, Math.PI * 2);
         ctx.fill();
         if (isSelected) {
-          ctx.strokeStyle = '#ffcc00';
+          ctx.strokeStyle = resolveColor('var(--color-warning)');
           ctx.lineWidth = 1;
           ctx.stroke();
         }
       });
     }
-  }, [curve, patternLength, width, height, selectedPoints, selectionRect]);
+  }, [curve, patternLength, width, height, selectedPoints, selectionRect, themeRevision]);
 
   useEffect(() => {
     draw();

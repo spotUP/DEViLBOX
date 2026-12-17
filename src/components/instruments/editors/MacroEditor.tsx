@@ -16,7 +16,8 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { FurnaceMacroType, type FurnaceMacro } from '@typedefs/instrument';
 import { RotateCcw, Plus, Minus, Repeat, Flag, Zap } from 'lucide-react';
-import { resolveColor } from '@components/ui/controlColor';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import { macroCode, type MacroRange } from '@/lib/furnace/chipMacroProfiles';
 
 import { Button } from '../../ui/Button';
@@ -105,19 +106,19 @@ const MACRO_TYPE_NAMES: Record<number, string> = {
 // ── ARP note reference lines (musical intervals) ──────────────────────────────
 
 const ARP_NOTE_REFS = [
-  { value: -12, label: '−Oct', color: 'rgba(90, 180, 255, 0.45)' },
-  { value:  -7, label: '−5th', color: 'rgba(90, 180, 255, 0.22)' },
-  { value:  -5, label: '−4th', color: 'rgba(90, 180, 255, 0.18)' },
-  { value:  -4, label: '−M3',  color: 'rgba(90, 180, 255, 0.18)' },
-  { value:  -3, label: '−m3',  color: 'rgba(90, 180, 255, 0.18)' },
-  { value:   0, label: 'Root', color: 'rgba(80, 255, 120, 0.65)' },
-  { value:   3, label: 'm3',   color: 'rgba(90, 180, 255, 0.18)' },
-  { value:   4, label: 'M3',   color: 'rgba(90, 180, 255, 0.18)' },
-  { value:   5, label: '4th',  color: 'rgba(90, 180, 255, 0.18)' },
-  { value:   7, label: '5th',  color: 'rgba(90, 180, 255, 0.45)' },
-  { value:   9, label: 'M6',   color: 'rgba(90, 180, 255, 0.22)' },
-  { value:  10, label: 'm7',   color: 'rgba(90, 180, 255, 0.18)' },
-  { value:  12, label: '+Oct', color: 'rgba(90, 180, 255, 0.45)' },
+  { value: -12, label: '−Oct', color: 'var(--color-accent-highlight)', alpha: 0.45 },
+  { value:  -7, label: '−5th', color: 'var(--color-accent-highlight)', alpha: 0.22 },
+  { value:  -5, label: '−4th', color: 'var(--color-accent-highlight)', alpha: 0.18 },
+  { value:  -4, label: '−M3',  color: 'var(--color-accent-highlight)', alpha: 0.18 },
+  { value:  -3, label: '−m3',  color: 'var(--color-accent-highlight)', alpha: 0.18 },
+  { value:   0, label: 'Root', color: 'var(--color-success)', alpha: 0.65 },
+  { value:   3, label: 'm3',   color: 'var(--color-accent-highlight)', alpha: 0.18 },
+  { value:   4, label: 'M3',   color: 'var(--color-accent-highlight)', alpha: 0.18 },
+  { value:   5, label: '4th',  color: 'var(--color-accent-highlight)', alpha: 0.18 },
+  { value:   7, label: '5th',  color: 'var(--color-accent-highlight)', alpha: 0.45 },
+  { value:   9, label: 'M6',   color: 'var(--color-accent-highlight)', alpha: 0.22 },
+  { value:  10, label: 'm7',   color: 'var(--color-accent-highlight)', alpha: 0.18 },
+  { value:  12, label: '+Oct', color: 'var(--color-accent-highlight)', alpha: 0.45 },
 ] as const;
 
 // ── Preset patterns ────────────────────────────────────────────────────────────
@@ -212,6 +213,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
   allowSpeed = true,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [isDragging, setIsDragging] = useState(false);
@@ -279,11 +281,11 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
       ARP_NOTE_REFS.forEach(ref => {
         if (ref.value < minValue || ref.value > maxValue) return;
         const y = h - ((ref.value - minValue) / range) * h;
-        ctx.strokeStyle = ref.color;
+        ctx.strokeStyle = withAlpha(ref.color, ref.alpha);
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
         // Label at left edge
-        ctx.fillStyle = ref.color;
+        ctx.fillStyle = withAlpha(ref.color, ref.alpha);
         ctx.font = '8px monospace';
         ctx.fillText(ref.label, 3, y - 1);
       });
@@ -302,7 +304,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     if (macro.loop >= 0 && macro.loop < macro.data.length) {
       const loopX = (macro.loop / macro.data.length) * w;
       const releaseX = macro.release >= 0 ? (macro.release / macro.data.length) * w : w;
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.10)';
+      ctx.fillStyle = withAlpha(resolveColor('var(--color-accent-highlight)'), 0.10);
       ctx.fillRect(loopX, 0, releaseX - loopX, h);
     }
 
@@ -315,8 +317,8 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
       const y = h - barHeight;
 
       const isHovered = hoveredStep?.step === i;
-      ctx.fillStyle   = isHovered ? 'rgba(255, 255, 255, 0.85)' : resolveColor(color);
-      ctx.strokeStyle = isHovered ? 'rgba(255, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.15)';
+      ctx.fillStyle   = isHovered ? resolveColor('var(--color-text)') : resolveColor(color);
+      ctx.strokeStyle = withAlpha(resolveColor('var(--color-text)'), isHovered ? 0.4 : 0.15);
       ctx.lineWidth = 1;
       ctx.fillRect(x + 1, y, barWidth - 2, barHeight);
       ctx.strokeRect(x + 1, y, barWidth - 2, barHeight);
@@ -349,10 +351,10 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     // Playback cursor (yellow diamond + line)
     if (typeof playbackPosition === 'number' && playbackPosition >= 0 && playbackPosition < macro.data.length) {
       const px = ((playbackPosition + 0.5) / macro.data.length) * w;
-      ctx.strokeStyle = 'rgba(255, 220, 0, 0.9)';
+      ctx.strokeStyle = resolveColor('var(--color-warning)');
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 220, 0, 0.9)';
+      ctx.fillStyle = resolveColor('var(--color-warning)');
       ctx.beginPath();
       ctx.moveTo(px, 4);
       ctx.lineTo(px - 5, 14);
@@ -360,7 +362,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
       ctx.lineTo(px + 5, 14);
       ctx.closePath(); ctx.fill();
     }
-  }, [macro, minValue, maxValue, color, bipolar, isArpMacro, canvasWidth, height, hoveredStep, playbackPosition]);
+  }, [macro, minValue, maxValue, color, bipolar, isArpMacro, canvasWidth, height, hoveredStep, playbackPosition, themeRevision]);
 
   useEffect(() => { drawMacro(); }, [drawMacro]);
 

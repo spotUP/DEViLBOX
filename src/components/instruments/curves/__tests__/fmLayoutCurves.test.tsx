@@ -60,6 +60,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+// The marker is drawn in the theme's text colour: give it a value jsdom can resolve, apart from the fallback grey.
+document.documentElement.style.setProperty('--color-text', '#ffffff');
 const sections = (l: SynthPanelLayout) => [...(l.sections ?? []), ...(l.tabs ?? []).flatMap((t) => t.sections)];
 const curvesOf = (l: SynthPanelLayout): CurveDescriptor[] => sections(l).flatMap((s) => s.curves ?? []);
 const polylines = () => strokes.filter((s) => s.pts.length > 8 && s.style !== '#ffffff');

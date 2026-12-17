@@ -409,7 +409,7 @@ export function synthv1Curves(page: SynthV1Page, sampleRate: () => number = audi
       label: 'Filter Response', xScale: 'log', xDomain: [20, 20000], yDomain: [FILTER_DB_MIN, FILTER_DB_MAX], xUnit: 'Hz', yUnit: 'dB',
       series: (get) => {
         const [rest, sustain, open] = synthv1FilterSeries(page, get, sampleRate());
-        return [{ points: rest, color: 'rgba(255,255,255,0.25)' }, { points: sustain, color: 'rgba(255,255,255,0.45)' }, { points: open, fill: true }];
+        return [{ points: rest, color: 'var(--color-text-muted)' }, { points: sustain, color: 'var(--color-text-secondary)' }, { points: open, fill: true }];
       },
       readout: (get) => {
         const slope = Math.round(num(get(`${d}Slope`)));

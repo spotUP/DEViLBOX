@@ -201,7 +201,7 @@ export function amsynthCurves(sampleRate: () => number = audioSampleRate): Recor
       label: 'Filter Response (middle C)', xScale: 'log', xDomain: [20, 20000], yDomain: [FILTER_DB_MIN, FILTER_DB_MAX], xUnit: 'Hz', yUnit: 'dB',
       series: (get) => {
         const fs = sampleRate();
-        return [{ points: amsynthFilterSeries(get, fs, 0), color: 'rgba(255,255,255,0.35)' }, { points: amsynthFilterSeries(get, fs, 1), fill: true }];
+        return [{ points: amsynthFilterSeries(get, fs, 0), color: 'var(--color-text-muted)' }, { points: amsynthFilterSeries(get, fs, 1), fill: true }];
       },
       readout: (get) => `${filterType(get)} ${num(get('filterSlope'), 1) >= 0.5 ? '24' : '12'} dB  ${fmtHz(amsynthCutoffHz(get, 0, -1, AMSYNTH_REFERENCE_NOTE, sampleRate()))} to ${fmtHz(amsynthCutoffHz(get, 1, -1, AMSYNTH_REFERENCE_NOTE, sampleRate()))}`,
       marker: voiceMarker(AMSYNTH_SYNTH_TYPE, (v) => (v.cutoff > 0 ? v.cutoff : null)),

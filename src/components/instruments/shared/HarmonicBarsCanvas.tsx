@@ -5,6 +5,8 @@
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
+import { resolveColor } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 interface HarmonicBarsCanvasProps {
   /** Harmonic amplitude values, 0-1 normalized */
@@ -44,16 +46,17 @@ interface HarmonicBarsCanvasProps {
 export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
   harmonics, count, width, height,
   barColor, highlightColor,
-  backgroundColor = '#0a0a0a',
-  gridColor = 'rgba(128,128,128,0.15)',
+  backgroundColor = 'var(--color-bg-secondary)',
+  gridColor = 'var(--color-border)',
   borderColor,
   gradient = false,
   showLabels = false,
-  labelColor = 'rgba(255,255,255,0.3)',
+  labelColor = 'var(--color-text-muted)',
   hiDpi = false,
   onDragStart, onDrag, onDragEnd,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const dragging = useRef(false);
   // Backing store always matches CSS size * dpr; hiDpi only picks a fluid (100%) CSS width.
   const size = useHiDpiCanvas(canvasRef, width, height);
@@ -66,11 +69,11 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
     const { width: w, height: h } = size;
 
     // Background
-    ctx.fillStyle = backgroundColor;
+    ctx.fillStyle = resolveColor(backgroundColor);
     ctx.fillRect(0, 0, w, h);
 
     // Grid
-    ctx.strokeStyle = gridColor;
+    ctx.strokeStyle = resolveColor(gridColor);
     ctx.lineWidth = 0.5;
     for (let i = 1; i < 4; i++) {
       const y = (h / 4) * i;
@@ -105,7 +108,7 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
 
       // Labels
       if (showLabels && ((i + 1) % 4 === 1 || i === 0)) {
-        ctx.fillStyle = labelColor;
+        ctx.fillStyle = resolveColor(labelColor);
         ctx.font = '9px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(String(i + 1), x + bw / 2, h - 3);
@@ -118,7 +121,7 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
       ctx.lineWidth = 1;
       ctx.strokeRect(0, 0, w, h);
     }
-  }, [harmonics, count, width, height, barColor, highlightColor, backgroundColor, gridColor, borderColor, gradient, showLabels, labelColor, size]);
+  }, [harmonics, count, width, height, barColor, highlightColor, backgroundColor, gridColor, borderColor, gradient, showLabels, labelColor, themeRevision, size]);
 
   const getCoords = useCallback((e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();

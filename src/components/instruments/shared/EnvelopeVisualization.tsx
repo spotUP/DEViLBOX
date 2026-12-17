@@ -27,14 +27,18 @@ import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { msEnvelopeLayout } from '../curves/commonCurveModels';
 import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 // ── Shared style constants ─────────────────────────────────────────────────────
 
-const COLOR_ENV        = '#7dd3fc';   // sky-300  – main envelope line
-const COLOR_SUSTAIN    = 'rgba(125, 211, 252, 0.35)'; // sustain region fill
-const COLOR_RELEASE    = 'rgba(239, 68, 68, 0.18)';   // release region fill
-const COLOR_GRID       = '#1e2a3a';
-const COLOR_BACKGROUND = '#0d1117';
+// Theme tokens, resolved at draw time so the canvas follows the theme and the colour mode.
+const COLOR_ENV        = 'var(--color-accent-highlight)'; // main envelope line
+const COLOR_GRID       = 'var(--color-border)';
+const COLOR_BACKGROUND = 'var(--color-bg-secondary)';
+const COLOR_LABEL      = 'var(--color-text-muted)';
+const sustainOf = (color: string): string => withAlpha(color, 0.35);              // sustain guide and fill
+const releaseFill = (): string => withAlpha(resolveColor('var(--color-error)'), 0.18); // release region fill
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -155,9 +159,10 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
   const isAuto = props.width === 'auto';
   const w: number = isAuto ? measuredWidth : (typeof props.width === 'number' ? props.width : 280);
   const h = props.height ?? 72;
-  const strokeColor = props.color ?? COLOR_ENV;
-  const bgColor = props.backgroundColor ?? COLOR_BACKGROUND;
-  const borderStyle = props.border ?? '1px solid rgba(255,255,255,0.06)';
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
+  const strokeColor = resolveColor(props.color ?? COLOR_ENV);
+  const bgColor = resolveColor(props.backgroundColor ?? COLOR_BACKGROUND);
+  const borderStyle = props.border ?? '1px solid var(--color-border)';
 
   // ResizeObserver for width='auto'
   useEffect(() => {
@@ -190,7 +195,7 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
     // Background + grid
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = COLOR_GRID;
+    ctx.strokeStyle = resolveColor(COLOR_GRID);
     ctx.lineWidth   = 1;
     for (let i = 1; i < 4; i++) {
       const y = (h / 4) * i;
@@ -208,7 +213,7 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
     } else {
       drawSteps(ctx, w, h, props, strokeColor);
     }
-  }, [props, w, h, strokeColor, bgColor, pixelRatio]);
+  }, [props, w, h, strokeColor, bgColor, pixelRatio, themeRevision]);
 
   useEffect(() => { draw(); }, [draw]);
 
@@ -264,7 +269,7 @@ function drawADSR(
   const ySustain = (1 - (amp * (p.sl / 15))) * h; // sustain level Y
 
   // Release region (shaded triangle)
-  ctx.fillStyle = COLOR_RELEASE;
+  ctx.fillStyle = releaseFill();
   ctx.beginPath();
   ctx.moveTo(0, yPeak);
   ctx.lineTo(xR * w, h);
@@ -274,7 +279,7 @@ function drawADSR(
 
   // Sustain guide lines
   if (p.sl < 15) {
-    ctx.strokeStyle = COLOR_SUSTAIN;
+    ctx.strokeStyle = sustainOf(color);
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(xD * w, ySustain); ctx.lineTo(w, ySustain); ctx.stroke();
@@ -303,7 +308,7 @@ function drawADSR(
   ctx.stroke();
 
   // Axis labels
-  ctx.fillStyle   = 'rgba(255,255,255,0.3)';
+  ctx.fillStyle   = resolveColor(COLOR_LABEL);
   ctx.font        = '8px monospace';
   ctx.fillText('A', xA * w + 2, yPeak - 3 > 8 ? yPeak - 3 : yPeak + 9);
   ctx.fillText('D', xD * w + 2, ySustain - 3 > 8 ? ySustain - 3 : 9);
@@ -337,7 +342,7 @@ function drawLinear(
   const ySus = yTop + (1 - s) * (h - yTop - 2);
 
   // Sustain region fill
-  ctx.fillStyle = COLOR_SUSTAIN;
+  ctx.fillStyle = sustainOf(color);
   ctx.fillRect(xD, 0, xS - xD, h);
 
   // Envelope curve
@@ -353,7 +358,7 @@ function drawLinear(
   ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillStyle = resolveColor(COLOR_LABEL);
   ctx.font      = '8px monospace';
   ctx.textAlign = 'center';
   const mid = (x1: number, x2: number) => (x1 + x2) / 2;
@@ -391,7 +396,7 @@ function drawSteps(
   // Sustain region fill
   const xSusStart = toX(atkW + decW);
   const xSusEnd   = toX(atkW + decW + susW);
-  ctx.fillStyle = COLOR_SUSTAIN;
+  ctx.fillStyle = sustainOf(color);
   ctx.fillRect(xSusStart, 0, xSusEnd - xSusStart, h);
 
   // Envelope line
@@ -413,7 +418,7 @@ function drawSteps(
   ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.fillStyle = resolveColor(COLOR_LABEL);
   ctx.font      = '8px monospace';
   ctx.fillText('A', 2,    h - 4);
   ctx.fillText('D', x1 + 2, h - 4);
@@ -421,7 +426,7 @@ function drawSteps(
   ctx.fillText('R', x3 + 2, h - 4);
 
   // Sustain level dashed guide
-  ctx.strokeStyle  = COLOR_SUSTAIN;
+  ctx.strokeStyle  = sustainOf(color);
   ctx.lineWidth    = 1;
   ctx.setLineDash([3, 5]);
   ctx.beginPath(); ctx.moveTo(x2, toY(sustainVol)); ctx.lineTo(w, toY(sustainVol)); ctx.stroke();
@@ -462,7 +467,7 @@ function drawSID(
   ctx.lineTo(xS, ySus); ctx.lineTo(w, h); ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = resolveColor(COLOR_LABEL); ctx.font = '8px monospace'; ctx.textAlign = 'center';
   const mid = (x1: number, x2: number) => (x1 + x2) / 2;
   if (xA > 12) ctx.fillText('A', mid(0, xA), h - 4);
   ctx.fillText('D', mid(xA, xD), h - 4);
@@ -494,7 +499,7 @@ function drawMS(
   ctx.fillStyle = color; ctx.globalAlpha = 0.12; ctx.fill(); ctx.globalAlpha = 1;
 
   // Sustain dashed guide
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+  ctx.strokeStyle = sustainOf(color);
   ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
   ctx.beginPath(); ctx.moveTo(xD, ySus); ctx.lineTo(xS, ySus); ctx.stroke();
   ctx.setLineDash([]);
@@ -506,7 +511,7 @@ function drawMS(
   ctx.lineTo(xS, ySus); ctx.lineTo(w, h); ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = resolveColor(COLOR_LABEL); ctx.font = '8px monospace'; ctx.textAlign = 'center';
   const mid = (x1: number, x2: number) => (x1 + x2) / 2;
   if (xA > 12) ctx.fillText('A', mid(0, xA), h - 4);
   ctx.fillText('D', mid(xA, xD), h - 4);

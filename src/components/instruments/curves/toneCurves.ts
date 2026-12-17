@@ -101,7 +101,7 @@ export function monoSynthFilterCurve(): CurveDescriptor {
       const q = webAudioLinearQ(type, get('filter.Q'));
       const { lowHz, highHz } = range(get, getText);
       return [
-        { points: filterResponsePoints(type, lowHz, q, 2, 160, 20, 20000, true), color: '#8a8a8a' },
+        { points: filterResponsePoints(type, lowHz, q, 2, 160, 20, 20000, true), color: 'var(--color-text-muted)' },
         { points: filterResponsePoints(type, highHz, q, 2, 160, 20, 20000, true), fill: true },
       ];
     },

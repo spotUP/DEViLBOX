@@ -96,7 +96,7 @@ export const ChordismHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
       button, name, knobs: keys.map(knob),
       screen: plot && (
         <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout}
-          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill />
+          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill darkScreen />
       ),
     };
   });

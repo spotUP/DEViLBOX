@@ -59,7 +59,7 @@ export const MonkHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrument
       knobs: [0, 1, 2, 3].map(k => knob(chunk[k])),
       screen: plot && (
         <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout}
-          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill />
+          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill darkScreen />
       ),
     }));
   });

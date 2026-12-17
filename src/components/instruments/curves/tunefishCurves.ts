@@ -94,7 +94,7 @@ export function tunefishCurves(sampleRate: () => number = audioSampleRate): Reco
       series: (get: Get) => {
         const on = num(get(k.on)) > 0.5;
         const points = tunefishResponse(kind, num(get(k.cutoff)), num(get(k.q)), sampleRate());
-        return [{ points, fill: on, color: on ? undefined : 'rgba(255,255,255,0.35)' }];
+        return [{ points, fill: on, color: on ? undefined : 'var(--color-text-muted)' }];
       },
       readout: (get: Get) => `${num(get(k.on)) > 0.5 ? 'on' : 'off'}  ${fmtHz(tunefishCutoffHz(kind, num(get(k.cutoff))))}`,
       marker: voiceMarker(TUNEFISH_SYNTH_TYPE, (v, get) => (num(get(k.on)) > 0.5 ? tunefishCutoffHz(kind, tunefishVoiceCutoffParam(kind, v)) : null)),

@@ -241,7 +241,7 @@ export function renderAllSections(
               sustain={instrument.envelope.sustain}
               release={instrument.envelope.release}
               width="auto" height={100}
-              color="#22c55e" backgroundColor="#0a0a0a" border="none"
+              color="#22c55e" border="none"
             />
             <div className="flex gap-2 mt-2 justify-center">
               <Knob value={instrument.envelope.attack} min={1} max={2000}
@@ -401,7 +401,6 @@ function renderEnvelopeTab(
                 width="auto"
                 height={100}
                 color="#22c55e"
-                backgroundColor="#0a0a0a"
                 border="none"
               />
             </div>

@@ -40,7 +40,7 @@ export const SIDEnvelopeSection: React.FC<Props> = ({
         mode="sid"
         attack={attack} decay={decay} sustain={sustain} release={release}
         width="auto" height={72}
-        color={accentColor} backgroundColor="#060a08" border="none"
+        color={accentColor} border="none"
       />
       <div className="flex justify-center gap-2">
         <AdsrSlider label="A" value={attack} timeMs={ATTACK_MS[attack]}

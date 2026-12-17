@@ -50,7 +50,7 @@ export const DfdAcidHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrum
       const plot = plots[group][(i / 4) % plots[group].length];
       out.push({
         button: BUTTONS[group], name: keys.length > 4 ? `${title} ${i / 4 + 1}` : title, knobs: keys.slice(i, i + 4).map(knob),
-        screen: <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout} accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill />,
+        screen: <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout} accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill darkScreen />,
       });
     }
     return out;

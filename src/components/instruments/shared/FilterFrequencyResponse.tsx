@@ -25,6 +25,8 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import {
   makeBiquad, magnitudeDb as magnitudeDB, normalisedFilterParams,
   FILTER_DB_MIN as DB_MIN, FILTER_DB_MAX as DB_MAX, type FilterType,
@@ -35,10 +37,10 @@ import {
 const N_POINTS       = 400;      // evaluation points along the frequency axis
 const DB_RANGE       = DB_MAX - DB_MIN; // 78 dB
 
-const COLOR_BG       = '#0d1117';
-const COLOR_GRID     = '#192130';
-const COLOR_ZERO_DB  = '#253040';  // brighter than regular grid at 0 dB
-const COLOR_LABEL    = '#475569';  // slate-600 for axis hints
+const COLOR_BG       = 'var(--color-bg-secondary)';
+const COLOR_GRID     = 'var(--color-border)';
+const COLOR_ZERO_DB  = 'var(--color-border-light)';  // stands out from the regular grid at 0 dB
+const COLOR_LABEL    = 'var(--color-text-muted)';  // axis hints
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -83,6 +85,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
   height = 72,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -113,7 +116,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
       (1 - (Math.max(DB_MIN, Math.min(DB_MAX, db)) - DB_MIN) / DB_RANGE) * H;
 
     // ── Background ──────────────────────────────────────────────────────────
-    ctx.fillStyle = COLOR_BG;
+    ctx.fillStyle = resolveColor(COLOR_BG);
     ctx.fillRect(0, 0, W, H);
 
     // ── Horizontal dB grid ──────────────────────────────────────────────────
@@ -123,14 +126,14 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(W, y);
-      ctx.strokeStyle = db === 0 ? COLOR_ZERO_DB : COLOR_GRID;
+      ctx.strokeStyle = resolveColor(db === 0 ? COLOR_ZERO_DB : COLOR_GRID);
       ctx.lineWidth   = db === 0 ? 1 : 0.5;
       ctx.stroke();
     }
 
     // ── Vertical frequency decade markers ───────────────────────────────────
     ctx.lineWidth = 0.5;
-    ctx.strokeStyle = COLOR_GRID;
+    ctx.strokeStyle = resolveColor(COLOR_GRID);
     for (const f of [100, 1000, 10000]) {
       const x = Math.round(freqX(f)) + 0.5;
       ctx.beginPath();
@@ -197,18 +200,18 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
     // ── Static axis hints ─────────────────────────────────────────────────────
     const zeroY = dbY(0);
     ctx.font      = '7px monospace';
-    ctx.fillStyle = COLOR_LABEL;
+    ctx.fillStyle = resolveColor(COLOR_LABEL);
     ctx.textAlign = 'right';
     ctx.fillText('0', W - 2, zeroY - 2);
 
-  }, [filterType, cutoff, resonance, poles, freqMin, freqMax, qMin, qMax, color, width, height]);
+  }, [filterType, cutoff, resonance, poles, freqMin, freqMax, qMin, qMax, color, width, height, themeRevision]);
 
   useEffect(() => { draw(); }, [draw]);
 
   return (
     <canvas
       ref={canvasRef}
-      style={{ display: 'block', borderRadius: 4, border: '1px solid rgba(255,255,255,0.06)' }}
+      style={{ display: 'block', borderRadius: 4, border: '1px solid var(--color-border)' }}
     />
   );
 };

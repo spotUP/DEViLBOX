@@ -6,6 +6,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { CurveDescriptor, CurveSeries } from '@/types/synthPanel';
 import { toPixel, xFraction, xGridValues, type PlotBox } from './curveGeometry';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
+
+/** Ink on a fixed dark hardware screen, where the app theme does not apply. */
+const SCREEN_INK = '#e4e5e8';
 
 const PAD = { padLeft: 4, padRight: 4, padTop: 4, padBottom: 4 };
 
@@ -27,10 +32,13 @@ interface CurveCanvasProps {
   instrumentId?: number;
   /** Take the height of the box it is placed in (a flex column) instead of curve.height */
   fill?: boolean;
+  /** Drawn on a fixed dark hardware screen: keep the dark wash and light ink in every theme. */
+  darkScreen?: boolean;
 }
 
-export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent, readout, get, instrumentId, fill }) => {
+export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent, readout, get, instrumentId, fill, darkScreen }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const hostRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<number | null>(null);
@@ -62,10 +70,12 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const box: PlotBox = { width, height, ...PAD };
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    const ink = (token: string, alpha: number): string =>
+      darkScreen ? withAlpha(SCREEN_INK, alpha) : resolveColor(token);
+    ctx.fillStyle = darkScreen ? 'rgba(0,0,0,0.35)' : resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.strokeStyle = ink('var(--color-border)', 0.07);
     ctx.lineWidth = 1;
     for (const gx of xGridValues(curve)) {
       const [px] = toPixel(curve, box, gx, curve.yDomain[0]);
@@ -74,7 +84,7 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
 
     for (const s of series) {
       if (s.points.length < 2) continue;
-      const color = s.color ?? accent;
+      const color = s.color?.startsWith('var(') ? ink(s.color, 0.4) : resolveColor(s.color ?? accent);
       ctx.beginPath();
       s.points.forEach(([x, y], i) => {
         const [px, py] = toPixel(curve, box, x, y);
@@ -84,7 +94,7 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
         const last = toPixel(curve, box, s.points[s.points.length - 1][0], curve.yDomain[0]);
         const first = toPixel(curve, box, s.points[0][0], curve.yDomain[0]);
         ctx.lineTo(last[0], last[1]); ctx.lineTo(first[0], first[1]); ctx.closePath();
-        ctx.fillStyle = `${color}33`; ctx.fill();
+        ctx.fillStyle = withAlpha(color, 0.2); ctx.fill();
       }
       ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
     }
@@ -92,19 +102,19 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
     if (readout) {
       ctx.font = '9px monospace';
       ctx.textAlign = 'right';
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillStyle = ink('var(--color-text-secondary)', 0.55);
       ctx.fillText(readout, width - PAD.padRight - 2, PAD.padTop + 9);
     }
 
     const m = markerRef.current;
     if (m !== null) {
       const px = PAD.padLeft + xFraction(curve, m) * (width - PAD.padLeft - PAD.padRight);
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+      ctx.strokeStyle = ink('var(--color-text)', 1); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(px + 0.5, PAD.padTop); ctx.lineTo(px + 0.5, height - PAD.padBottom); ctx.stroke();
     }
   };
 
-  useEffect(() => { draw.current(); }, [series, width, height, curve, accent, readout]);
+  useEffect(() => { draw.current(); }, [series, width, height, curve, accent, readout, darkScreen, themeRevision]);
 
   useEffect(() => {
     if (!curve.marker) return undefined;

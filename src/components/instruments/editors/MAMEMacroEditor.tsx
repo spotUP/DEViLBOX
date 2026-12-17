@@ -21,6 +21,8 @@ import { Trash2, ChevronDown } from 'lucide-react';
 import { getToneEngine } from '@engine/ToneEngine';
 import { MacroType } from '@engine/mame/MAMEMacroTypes';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 import { Button } from '../../ui/Button';
 // ============================================================================
@@ -174,9 +176,10 @@ function SingleMacroEditor({
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
 
   const { accent: effectiveColor } = useInstrumentColors(color);
-  const bgColor = '#0a0a0b';
-  const gridColor = 'rgba(100, 100, 120, 0.15)';
-  const textColor = '#888';
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
+  const bgColor = resolveColor('var(--color-bg-secondary)');
+  const gridColor = resolveColor('var(--color-border)');
+  const textColor = resolveColor('var(--color-text-muted)');
 
   const data = macro.data.length > 0 ? macro.data : [signed ? 0 : Math.floor(max / 2)];
   const length = data.length;
@@ -223,7 +226,7 @@ function SingleMacroEditor({
 
     // Zero line for signed values
     if (signed) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.strokeStyle = resolveColor('var(--color-border-light)');
       ctx.beginPath();
       ctx.moveTo(pad, h / 2);
       ctx.lineTo(w - pad, h / 2);
@@ -233,9 +236,9 @@ function SingleMacroEditor({
     // Loop point marker
     if (macro.loop >= 0 && macro.loop < length) {
       const loopX = pad + macro.loop * stepWidth;
-      ctx.fillStyle = 'rgba(0, 255, 0, 0.3)';
+      ctx.fillStyle = withAlpha(resolveColor('var(--color-success)'), 0.3);
       ctx.fillRect(loopX, 0, w - loopX, h);
-      ctx.strokeStyle = '#00ff00';
+      ctx.strokeStyle = resolveColor('var(--color-success)');
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(loopX, 0);
@@ -246,7 +249,7 @@ function SingleMacroEditor({
     // Release point marker
     if (macro.release >= 0 && macro.release < length) {
       const relX = pad + macro.release * stepWidth;
-      ctx.strokeStyle = '#ff6600';
+      ctx.strokeStyle = resolveColor('var(--color-warning)');
       ctx.lineWidth = 2;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -269,11 +272,11 @@ function SingleMacroEditor({
         const barTop = val >= 0 ? centerY - (normalizedVal - 0.5) * (h - pad * 2) : centerY;
         const barHeight = Math.abs(val) / (max - min) * (h - pad * 2);
 
-        ctx.fillStyle = selectedStep === i ? '#ffffff' : effectiveColor;
+        ctx.fillStyle = selectedStep === i ? resolveColor('var(--color-text)') : effectiveColor;
         ctx.fillRect(x + 1, barTop, stepWidth - 2, barHeight);
       } else {
         // Unsigned: draw from bottom
-        ctx.fillStyle = selectedStep === i ? '#ffffff' : effectiveColor;
+        ctx.fillStyle = selectedStep === i ? resolveColor('var(--color-text)') : effectiveColor;
         ctx.fillRect(x + 1, h - pad - barH, stepWidth - 2, barH);
       }
 
@@ -284,7 +287,7 @@ function SingleMacroEditor({
         ctx.fillText(String(i), x + 2, h - 2);
       }
     }
-  }, [data, length, height, min, max, signed, macro.loop, macro.release, selectedStep, effectiveColor, bgColor, gridColor, textColor]);
+  }, [data, length, height, min, max, signed, macro.loop, macro.release, selectedStep, effectiveColor, bgColor, gridColor, textColor, themeRevision]);
 
   useEffect(() => {
     drawMacro();
@@ -522,7 +525,7 @@ export function MAMEMacroEditor({
   }, []);
 
   const panelBg = 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg) 100%)';
-  const borderColor = 'rgba(255, 255, 255, 0.08)';
+  const borderColor = 'var(--color-border)';
 
   return (
     <div

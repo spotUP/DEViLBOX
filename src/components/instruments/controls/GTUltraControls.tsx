@@ -202,7 +202,6 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           width="auto"
           height={72}
           color={accentColor}
-          backgroundColor="#060a08"
           border="none"
         />
         <div className="flex justify-center gap-2">

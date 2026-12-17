@@ -194,7 +194,7 @@ export function raffoCurves(sampleRate: () => number = audioSampleRate): Record<
       label: 'Filter Response', xScale: 'log', xDomain: [20, 20000], yDomain: [FILTER_DB_MIN, FILTER_DB_MAX], xUnit: 'Hz', yUnit: 'dB',
       series: (get) => {
         const [sustain, open] = raffoFilterSeries(get, sampleRate());
-        return [{ points: sustain, color: 'rgba(255,255,255,0.35)' }, { points: open, fill: true }];
+        return [{ points: sustain, color: 'var(--color-text-muted)' }, { points: open, fill: true }];
       },
       readout: (get) => `${fmtHz(raffoCutoffHz(num(get('filterCutoff'), 3000), num(get('filterSustain'), 0.7)))} to ${fmtHz(raffoCutoffHz(num(get('filterCutoff'), 3000), 1))}`,
       marker: voiceMarker(RAFFO_SYNTH_TYPE, (v) => (v.cutoff > 0 ? v.cutoff : null)),

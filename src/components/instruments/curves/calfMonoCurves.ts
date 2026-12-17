@@ -174,7 +174,7 @@ export function calfMonoCurves(sampleRate: () => number = audioSampleRate): Reco
     series: (get) => {
       const env = calfEnvelope(knobs(get));
       const lines: Array<{ points: Array<[number, number]>; fill?: boolean; color?: string }> = [{ points: env.points, fill: true }];
-      if (num(get(ampKey)) > 0) lines.push({ points: calfAmpContour(env, knobs(get).sustain), color: 'rgba(255,255,255,0.55)' });
+      if (num(get(ampKey)) > 0) lines.push({ points: calfAmpContour(env, knobs(get).sustain), color: 'var(--color-text-secondary)' });
       return lines;
     },
     readout: (get) => readout(knobs(get)),
@@ -192,7 +192,7 @@ export function calfMonoCurves(sampleRate: () => number = audioSampleRate): Reco
         const fs = sampleRate();
         const closed = calfFilterSeries(get, fs, 0, 0);
         const open = calfFilterSeries(get, fs, 1, 1);
-        return [...closed.map((points) => ({ points, color: 'rgba(255,255,255,0.35)' })), ...open.map((points) => ({ points, fill: true }))];
+        return [...closed.map((points) => ({ points, color: 'var(--color-text-muted)' })), ...open.map((points) => ({ points, fill: true }))];
       },
       readout: (get) => `${fmtHz(calfCutoffHz(get, 0, 0))} to ${fmtHz(calfCutoffHz(get, 1, 1))}`,
       marker: voiceMarker(CALF_MONO_SYNTH_TYPE, (v) => (v.cutoff > 0 ? v.cutoff : null)),

@@ -199,7 +199,7 @@ export function oidosCurves(sampleRate: () => number = audioSampleRate): Record<
         const ts = Array.from({ length: 60 }, (_, i) => (i / 59) * window);
         return [
           { points: ts.map((t) => [t, edge(t, 'low')] as [number, number]) },
-          { points: ts.map((t) => [t, edge(t, 'high')] as [number, number]), color: 'rgba(255,255,255,0.55)' },
+          { points: ts.map((t) => [t, edge(t, 'high')] as [number, number]), color: 'var(--color-text-secondary)' },
         ];
       },
       readout: (get) => { const p = oidosParams(get); return `low ${p.fLow.toFixed(0)} st ${p.sweepLow >= 0 ? '+' : ''}${p.sweepLow.toFixed(0)}/s  high ${p.fHigh.toFixed(0)} st ${p.sweepHigh >= 0 ? '+' : ''}${p.sweepHigh.toFixed(0)}/s`; },

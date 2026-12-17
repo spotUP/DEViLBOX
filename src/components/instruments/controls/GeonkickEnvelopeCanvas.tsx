@@ -9,6 +9,8 @@
  */
 
 import React, { useRef, useCallback, useEffect, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 export interface EnvelopePoint {
   x: number;
@@ -44,6 +46,7 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
   accentColor = '#60a5fa',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const dragIndexRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
   const pointsRef = useRef(points);
@@ -76,11 +79,11 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     ctx.scale(dpr, dpr);
 
     // Background
-    ctx.fillStyle = '#0d1117';
+    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
     ctx.fillRect(0, 0, width, height);
 
     // Grid lines at 25% intervals
-    ctx.strokeStyle = '#1e2a3a';
+    ctx.strokeStyle = resolveColor('var(--color-border)');
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const frac = i / 4;
@@ -99,7 +102,7 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     }
 
     // Axis labels
-    ctx.fillStyle = '#6b7280';
+    ctx.fillStyle = resolveColor('var(--color-text-muted)');
     ctx.font = '9px monospace';
     ctx.textAlign = 'center';
     // X axis labels
@@ -119,7 +122,7 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     ctx.translate(10, PADDING_TOP + plotH / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#9ca3af';
+    ctx.fillStyle = resolveColor('var(--color-text-secondary)');
     ctx.font = '10px sans-serif';
     ctx.fillText(yLabel, 0, 0);
     ctx.restore();
@@ -156,13 +159,13 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
 
       ctx.beginPath();
       ctx.arc(cx, cy, isActive ? POINT_RADIUS + 2 : POINT_RADIUS, 0, Math.PI * 2);
-      ctx.fillStyle = isActive ? '#ffffff' : accentColor;
+      ctx.fillStyle = isActive ? resolveColor('var(--color-text)') : accentColor;
       ctx.fill();
-      ctx.strokeStyle = '#0d1117';
+      ctx.strokeStyle = resolveColor('var(--color-bg-secondary)');
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-  }, [width, height, plotW, plotH, toCanvasX, toCanvasY, yLabel, accentColor]);
+  }, [width, height, plotW, plotH, toCanvasX, toCanvasY, yLabel, accentColor, themeRevision]);
 
   useEffect(() => {
     draw();

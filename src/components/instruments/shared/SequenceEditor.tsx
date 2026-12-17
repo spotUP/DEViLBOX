@@ -36,6 +36,8 @@
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Repeat, Flag, Zap, Minus, Plus, RotateCcw } from 'lucide-react';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 import { Button } from '../../ui/Button';
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -96,11 +98,11 @@ export interface SequenceEditorProps {
 // ── Musical interval reference lines ──────────────────────────────────────────
 
 const NOTE_REFS = [
-  { value: -12, label: '−Oct', color: 'rgba(90, 180, 255, 0.45)' },
-  { value:  -7, label: '−5th', color: 'rgba(90, 180, 255, 0.22)' },
-  { value:   0, label: 'Root', color: 'rgba(80, 255, 120, 0.65)' },
-  { value:   7, label: '5th',  color: 'rgba(90, 180, 255, 0.45)' },
-  { value:  12, label: '+Oct', color: 'rgba(90, 180, 255, 0.45)' },
+  { value: -12, label: '−Oct', color: 'var(--color-accent-highlight)', alpha: 0.45 },
+  { value:  -7, label: '−5th', color: 'var(--color-accent-highlight)', alpha: 0.22 },
+  { value:   0, label: 'Root', color: 'var(--color-success)', alpha: 0.65 },
+  { value:   7, label: '5th',  color: 'var(--color-accent-highlight)', alpha: 0.45 },
+  { value:  12, label: '+Oct', color: 'var(--color-accent-highlight)', alpha: 0.45 },
 ] as const;
 
 // ── Value format helpers ───────────────────────────────────────────────────────
@@ -151,6 +153,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
   cellFormat = 'dec',
 }) => {
   const canvasRef   = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [isDragging,      setIsDragging]      = useState(false);
@@ -187,11 +190,11 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     const h = height;
 
     // Background
-    ctx.fillStyle = '#1a1a2e';
+    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
     ctx.fillRect(0, 0, w, h);
 
     // Horizontal grid
-    ctx.strokeStyle = '#2a2a4e';
+    ctx.strokeStyle = resolveColor('var(--color-border)');
     ctx.lineWidth   = 1;
     for (let i = 0; i <= 4; i++) {
       const y = (h / 4) * i;
@@ -201,7 +204,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     // Zero line for bipolar
     if (bipolar && min < 0) {
       const zeroY = h * (max / range);
-      ctx.strokeStyle = '#5a5a8e';
+      ctx.strokeStyle = resolveColor('var(--color-border-light)');
       ctx.lineWidth   = 1;
       ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(w, zeroY); ctx.stroke();
     }
@@ -212,10 +215,10 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
       NOTE_REFS.forEach(ref => {
         if (ref.value < min || ref.value > max) return;
         const y = h - ((ref.value - min) / range) * h;
-        ctx.strokeStyle = ref.color;
+        ctx.strokeStyle = withAlpha(ref.color, ref.alpha);
         ctx.lineWidth   = 1;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-        ctx.fillStyle = ref.color;
+        ctx.fillStyle = withAlpha(ref.color, ref.alpha);
         ctx.font      = '8px monospace';
         ctx.fillText(ref.label, 3, y - 1);
       });
@@ -223,7 +226,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     }
 
     // Vertical grid (every 4 steps)
-    ctx.strokeStyle = '#2a2a4e';
+    ctx.strokeStyle = resolveColor('var(--color-border)');
     ctx.lineWidth   = 1;
     for (let i = 0; i < data.length; i += 4) {
       const x = (i / data.length) * w;
@@ -234,7 +237,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     if (loop >= 0 && loop < data.length) {
       const loopX = (loop / data.length) * w;
       const endX  = end >= 0 ? (end / data.length) * w : w;
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.10)';
+      ctx.fillStyle = withAlpha(resolveColor('var(--color-accent-highlight)'), 0.10);
       ctx.fillRect(loopX, 0, endX - loopX, h);
     }
 
@@ -247,8 +250,8 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
       const y    = h - barH;
 
       const isHovered = hoveredStep?.step === i;
-      ctx.fillStyle   = isHovered ? 'rgba(255,255,255,0.85)' : color;
-      ctx.strokeStyle = isHovered ? 'rgba(255,255,255,0.4)'  : 'rgba(255,255,255,0.12)';
+      ctx.fillStyle   = isHovered ? resolveColor('var(--color-text)') : resolveColor(color);
+      ctx.strokeStyle = withAlpha(resolveColor('var(--color-text)'), isHovered ? 0.4 : 0.12);
       ctx.lineWidth   = 1;
       ctx.fillRect  (x + 1, y, barWidth - 2, barH);
       ctx.strokeRect(x + 1, y, barWidth - 2, barH);
@@ -257,10 +260,10 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     // Loop marker (blue arrow down)
     if (loop >= 0 && loop < data.length) {
       const lx = (loop / data.length) * w;
-      ctx.strokeStyle = '#3b82f6';
+      ctx.strokeStyle = resolveColor('var(--color-accent-highlight)');
       ctx.lineWidth   = 2;
       ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, h); ctx.stroke();
-      ctx.fillStyle = '#3b82f6';
+      ctx.fillStyle = resolveColor('var(--color-accent-highlight)');
       ctx.beginPath();
       ctx.moveTo(lx - 6, 10); ctx.lineTo(lx, 0); ctx.lineTo(lx + 6, 10);
       ctx.closePath(); ctx.fill();
@@ -269,27 +272,27 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     // End/release marker (red square)
     if (end >= 0 && end < data.length) {
       const ex = (end / data.length) * w;
-      ctx.strokeStyle = '#ef4444';
+      ctx.strokeStyle = resolveColor('var(--color-error)');
       ctx.lineWidth   = 2;
       ctx.beginPath(); ctx.moveTo(ex, 0); ctx.lineTo(ex, h); ctx.stroke();
-      ctx.fillStyle = '#ef4444';
+      ctx.fillStyle = resolveColor('var(--color-error)');
       ctx.fillRect(ex - 5, 5, 10, 10);
     }
 
     // Playback cursor (yellow diamond)
     if (typeof playbackPosition === 'number' && playbackPosition >= 0 && playbackPosition < data.length) {
       const px = ((playbackPosition + 0.5) / data.length) * w;
-      ctx.strokeStyle = 'rgba(255, 220, 0, 0.9)';
+      ctx.strokeStyle = resolveColor('var(--color-warning)');
       ctx.lineWidth   = 2;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 220, 0, 0.9)';
+      ctx.fillStyle = resolveColor('var(--color-warning)');
       ctx.beginPath();
       ctx.moveTo(px, 4); ctx.lineTo(px - 5, 14);
       ctx.lineTo(px, 24); ctx.lineTo(px + 5, 14);
       ctx.closePath(); ctx.fill();
     }
   }, [data, min, max, range, bipolar, showNoteNames, loop, end,
-      playbackPosition, hoveredStep, color, canvasWidth, height]);
+      playbackPosition, hoveredStep, color, canvasWidth, height, themeRevision]);
 
   useEffect(() => { draw(); }, [draw]);
 
@@ -552,7 +555,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
                     width: '36px',
                     background:   'var(--color-bg-tertiary)',
                     borderColor:  v !== 0 ? 'var(--color-border)' : 'var(--color-border)',
-                    color:        v !== 0 ? '#7dd3fc' : 'var(--color-text-muted)',
+                    color:        v !== 0 ? 'var(--color-accent-highlight)' : 'var(--color-text-muted)',
                   }}
                 />
               </div>

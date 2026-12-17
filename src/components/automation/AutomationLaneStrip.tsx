@@ -7,6 +7,8 @@ import {
 import { getAutomationCapture, type CaptureEntry } from '../../engine/automation/AutomationCapture';
 import { useRegisterLaneStore } from '../../stores/useRegisterLaneStore';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 
 interface AutomationLaneStripProps {
   format: AutomationFormat;
@@ -114,6 +116,7 @@ const LaneCurveCanvas: React.FC<{
   isPlaying: boolean;
 }> = ({ paramId, paramDef: _paramDef, patternLength, height, currentRow, isPlaying }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const containerRef = useRef<HTMLDivElement>(null);
   const widthRef = useRef(800);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -152,7 +155,7 @@ const LaneCurveCanvas: React.FC<{
     const entries = capture.getAll(paramId);
 
     if (entries.length === 0) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.strokeStyle = resolveColor('var(--color-border-light)');
       ctx.lineWidth = 1;
       ctx.setLineDash([6, 6]);
       ctx.beginPath();
@@ -168,14 +171,14 @@ const LaneCurveCanvas: React.FC<{
         const py = (1 - entries[i].value) * h;
         ctx.beginPath();
         ctx.arc(px, py, 3, 0, Math.PI * 2);
-        ctx.fillStyle = i === dragIdx ? 'rgba(255,255,255,0.9)' : 'rgba(96, 165, 250, 0.7)';
+        ctx.fillStyle = i === dragIdx ? resolveColor('var(--color-text)') : withAlpha(resolveColor('var(--color-accent-highlight)'), 0.7);
         ctx.fill();
       }
     }
 
     if (isPlaying && patternLength > 0) {
       const px = (currentRow / patternLength) * w;
-      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.strokeStyle = withAlpha(resolveColor('var(--color-text)'), 0.4);
       ctx.lineWidth = 2;
       ctx.setLineDash([]);
       ctx.beginPath();
@@ -185,7 +188,7 @@ const LaneCurveCanvas: React.FC<{
     }
 
     return isPlaying && patternLength > 0;
-  }, [paramId, patternLength, currentRow, isPlaying, dragIdx]);
+  }, [paramId, patternLength, currentRow, isPlaying, dragIdx, themeRevision]);
 
   // Draw once on mount / prop change so the static curve is visible when stopped.
   useEffect(() => { renderFrame(); }, [renderFrame]);
@@ -302,7 +305,7 @@ function drawCurve(
     else ctx.lineTo(x, y);
   }
 
-  ctx.strokeStyle = 'rgba(96, 165, 250, 0.8)';
+  ctx.strokeStyle = withAlpha(resolveColor('var(--color-accent-highlight)'), 0.8);
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -310,6 +313,6 @@ function drawCurve(
   ctx.lineTo((lastEntry.tick / maxTick) * w, h);
   ctx.lineTo((entries[0].tick / maxTick) * w, h);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(96, 165, 250, 0.08)';
+  ctx.fillStyle = withAlpha(resolveColor('var(--color-accent-highlight)'), 0.08);
   ctx.fill();
 }

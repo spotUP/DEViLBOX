@@ -292,7 +292,7 @@ export function zynCurves(sampleRate: () => number = audioSampleRate): ZynCurves
       label: 'Filter Response (middle C)', xScale: 'log', xDomain: [20, 20000], yDomain: [FILTER_DB_MIN, FILTER_DB_MAX], xUnit: 'Hz', yUnit: 'dB',
       series: (get) => {
         const [rest, open] = zynFilterSeries(get, fs(), ZYN_REFERENCE_NOTE);
-        return [{ points: rest, color: 'rgba(255,255,255,0.35)' }, { points: open, fill: true }];
+        return [{ points: rest, color: 'var(--color-text-muted)' }, { points: open, fill: true }];
       },
       readout: (get) => {
         const type = Math.round(num(get('filterType')));
