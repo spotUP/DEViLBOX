@@ -1192,6 +1192,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
         get().updateInstrument(id, updates);
         return;
       }
+      // DrumMachine (808/909 Tone.js kit) is rebuilt from drumMachine on every change; only
+      // updateInstrument invalidates it, so knobs sent here alone changed the store, not the sound.
+      if (current.synthType === 'DrumMachine' && updates.drumMachine) {
+        batch.flush();
+        get().updateInstrument(id, updates);
+        return;
+      }
 
       // Shallow-merge nested objects (same logic as updateInstrument's set())
       const merged = { ...current } as Record<string, any>;
@@ -1299,6 +1306,10 @@ export const useInstrumentStore = create<InstrumentStore>()(
           const variant = mergedInst.wavesabre.slaughter ? mergedInst.wavesabre.slaughter
             : mergedInst.wavesabre.falcon ? mergedInst.wavesabre.falcon : null;
           if (variant) engine.updateComplexSynthParameters(id, variant);
+        }
+        // TR-909 panel knobs: per-trigger params, handed to the running kit (same as updateInstrument).
+        else if (mergedInst.synthType === 'TR909' && updates.tr909) {
+          engine.updateComplexSynthParameters(id, mergedInst.tr909);
         }
         // Retromulator
         else if (mergedInst.synthType === 'ReRebirth303' && mergedInst.rebirth303 && updates.rebirth303) {
