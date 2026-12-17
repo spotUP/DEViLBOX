@@ -10,6 +10,7 @@ import {
   DEFAULT_ELEMENTS, ELEMENTS_MODEL_NAMES, ELEMENTS_SOURCE_NAMES, elementsAmountLabel, elementsCoarseLabel,
   elementsFineLabel, elementsLfoRateLabel, type ElementsConfig, type ElementsParamKey,
 } from '@/engine/elements/ElementsSynth';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -37,7 +38,6 @@ const HUES = ['cyan', 'violet'] as const;
 const noMarkerValue = () => 0;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const fmAmountLabel = (v: number) => elementsAmountLabel(v, 4);
-const HEADING = 'text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1';
 
 export const ElementsControls: React.FC<ElementsControlsProps> = ({ config, onChange }) => {
   const configRef = useRef(config);
@@ -62,9 +62,8 @@ export const ElementsControls: React.FC<ElementsControlsProps> = ({ config, onCh
   );
 
   return (
-    <div className="p-4 space-y-4 text-xs">
-      <div>
-        <h3 className={HEADING}>Resonator Model</h3>
+    <div className="p-4 text-xs">
+      <ParamSection title="Resonator Model" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap items-center gap-4">
           <CustomSelect value={String(Math.round(merged.model))} onChange={(v) => updateParam('model', Number(v))} options={MODEL_OPTIONS} className={SELECT} />
           <Toggle label="Ominous Voice" value={merged.easterEgg >= 0.5} onChange={(on) => updateParam('easterEgg', on ? 1 : 0)} />
@@ -72,9 +71,8 @@ export const ElementsControls: React.FC<ElementsControlsProps> = ({ config, onCh
         <p className="text-[9px] font-mono text-text-muted mt-1">
           Ominous Voice is the module's hidden second voice (hold the button, on the module): two detuned oscillators into a filter, on the same knobs.
         </p>
-      </div>
-      <div>
-        <h3 className={HEADING}>Exciter</h3>
+      </ParamSection>
+      <ParamSection title="Exciter" className="break-inside-avoid mb-3">
         {plot(plots.contour)}
         <div className="flex flex-wrap gap-3">
           {knob('contour', 'Contour', pct, 'Envelope shape of the bow and blow exciters')}
@@ -84,25 +82,22 @@ export const ElementsControls: React.FC<ElementsControlsProps> = ({ config, onCh
           {knob('bowTimbre', 'Bow Timbre')}{knob('flow', 'Flow')}{knob('blowTimbre', 'Blow Timbre')}
           {knob('mallet', 'Mallet')}{knob('strikeTimbre', 'Strike Timbre')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Pitch</h3>
+      </ParamSection>
+      <ParamSection title="Pitch" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {knob('coarse', 'Coarse', elementsCoarseLabel)}
           {knob('fine', 'Fine', elementsFineLabel, undefined, true)}
           {knob('fmAmount', 'FM Amount', fmAmountLabel, 'Frequency modulation attenuverter', true)}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Resonator</h3>
+      </ParamSection>
+      <ParamSection title="Resonator" className="break-inside-avoid mb-3">
         {plot(plots.modes)}
         <div className="flex flex-wrap gap-3">
           {knob('geometry', 'Geometry')}{knob('brightness', 'Brightness')}{knob('damping', 'Damping')}
           {knob('position', 'Position')}{knob('space', 'Space')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Modulation Amounts</h3>
+      </ParamSection>
+      <ParamSection title="Modulation Amounts" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {amount('bowTimbreAmount', 'Bow Timbre')}{amount('flowAmount', 'Flow')}{amount('blowTimbreAmount', 'Blow Timbre')}
           {amount('malletAmount', 'Mallet')}{amount('strikeTimbreAmount', 'Strike Timbre')}
@@ -111,9 +106,8 @@ export const ElementsControls: React.FC<ElementsControlsProps> = ({ config, onCh
           {amount('geometryAmount', 'Geometry')}{amount('brightnessAmount', 'Brightness')}{amount('dampingAmount', 'Damping')}
           {amount('positionAmount', 'Position')}{amount('spaceAmount', 'Space')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Control Voltage Jacks</h3>
+      </ParamSection>
+      <ParamSection title="Control Voltage Jacks" className="break-inside-avoid mb-3">
         {plot(plots.oscillator)}
         <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 mb-2 max-w-md text-[10px] font-mono text-text-secondary">
           {JACKS.map(([key, label]) => (
@@ -130,11 +124,10 @@ export const ElementsControls: React.FC<ElementsControlsProps> = ({ config, onCh
           {knob('lfoRate', 'Oscillator Rate', elementsLfoRateLabel, 'Internal low frequency oscillator rate')}
           {knob('modulationDepth', 'Depth', pct, 'Level of every patched source')}
         </div>
-      </div>
-      <div>
-        <h3 className={HEADING}>Output</h3>
+      </ParamSection>
+      <ParamSection title="Output" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">{knob('volume', 'Volume')}</div>
-      </div>
+      </ParamSection>
       <p className="text-[9px] font-mono text-text-muted">Mutable Instruments Elements by Emilie Gillet (MIT)</p>
     </div>
   );
