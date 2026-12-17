@@ -104,4 +104,66 @@ describe('a master FX rebuild never plays the dry passthrough', () => {
     expect(dryLinked).toBe(false);
     await build;
   });
+
+  // Owner retest of the case above failed (MASTER-FX-RELOAD-2): the store is
+  // empty when the playback hook mounts, so the first build is the EMPTY chain
+  // and wires the dry link; the restored project's effects come in a later
+  // build, which kept that dry link live as its "old chain".
+  it('cuts the dry link when restored effects follow an empty first build', { timeout: 30_000 }, async () => {
+    const blepInput = {};
+    let dryLinked = true;
+    const input = {
+      connect: vi.fn((dest: unknown) => { if (dest === blepInput) dryLinked = true; }),
+      disconnect: vi.fn((dest?: unknown) => { if (dest === undefined || dest === blepInput) dryLinked = false; }),
+    };
+    const ctx = {
+      masterEffectsInput: input,
+      blepInput,
+      masterEffectsNodes: [],
+      masterEffectConfigs: new Map(),
+      masterEffectAnalysers: new Map(),
+      masterEffectsRebuildVersion: 0,
+      _isPlaying: false,
+      _notifyNoiseEffectsPlaying: () => {},
+      applyEffectParametersDiff: () => {},
+      updateBpmSyncedEffects: async () => {},
+    } as unknown as MasterEffectsContext;
+
+    await rebuildMasterEffects(ctx, []); // mount, store not restored yet
+    expect(dryLinked).toBe(true);
+    const build = rebuildMasterEffects(ctx, [fx('maximizer')]); // project restored
+    await new Promise((r) => setTimeout(r, 20));
+    expect(dryLinked).toBe(false);
+    // Restore superseded by an empty chain: the input must not stay cut.
+    await rebuildMasterEffects(ctx, []);
+    expect(dryLinked).toBe(true);
+    await build;
+    expect(dryLinked).toBe(true);
+  });
+
+  it('keeps the dry link while a song plays and the first effect is added', { timeout: 30_000 }, async () => {
+    const blepInput = {};
+    let dryLinked = true;
+    const input = {
+      connect: vi.fn((dest: unknown) => { if (dest === blepInput) dryLinked = true; }),
+      disconnect: vi.fn((dest?: unknown) => { if (dest === undefined || dest === blepInput) dryLinked = false; }),
+    };
+    const ctx = {
+      masterEffectsInput: input,
+      blepInput,
+      masterEffectsNodes: [],
+      masterEffectConfigs: new Map(),
+      masterEffectAnalysers: new Map(),
+      masterEffectsRebuildVersion: 0,
+      _isPlaying: true,
+      _notifyNoiseEffectsPlaying: () => {},
+      applyEffectParametersDiff: () => {},
+      updateBpmSyncedEffects: async () => {},
+    } as unknown as MasterEffectsContext;
+
+    const build = rebuildMasterEffects(ctx, [fx('maximizer')]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(dryLinked).toBe(true);
+    await build;
+  });
 });

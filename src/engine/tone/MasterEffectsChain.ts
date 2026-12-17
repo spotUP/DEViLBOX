@@ -236,8 +236,8 @@ export async function waitForEffectsReady(nodes: readonly unknown[], superseded:
   }
 }
 
-/** Chains (keyed by their input node) that a rebuild has wired at least once. */
-const wiredChains = new WeakSet<Tone.Gain>();
+/** Chain inputs whose dry link is cut while their first effects are being built. */
+const heldSilent = new WeakSet<Tone.Gain>();
 
 export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
   // Version guard: taken before the first await, so every call - the fast path
@@ -245,13 +245,16 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // compared against the chain that in-flight rebuild was about to replace,
   // and the stale chain landed last (Auto FX toggled quickly, 2026-12-10).
   const myVersion = ++ctx.masterEffectsRebuildVersion;
-  // First build after page load: the only "old chain" to keep live is the dry
-  // link the engine was constructed with, so play pressed before the effects
-  // exist (context resume, first WASM compile) played loud and unprocessed
-  // (MASTER-FX-LEAK-RELOAD). Hold silence instead; every terminal path below
-  // reconnects the input through teardownOldChain.
-  const firstBuild = !wiredChains.has(ctx.masterEffectsInput);
-  if (firstBuild && effects.some((fx) => fx.enabled)) {
+  // The "old chain" kept live during a rebuild may be the bare dry link: after
+  // a page load the store is empty at mount (that build wires the dry link),
+  // and the restored project's effects arrive later, then wait for the context
+  // to resume and the WASM to compile. Play pressed meanwhile played loud and
+  // unprocessed (MASTER-FX-RELOAD-2). With nothing playing, silence costs
+  // nothing: cut the dry link now; every terminal path below reconnects the
+  // input through teardownOldChain. While a song plays the dry link stays, so
+  // adding the first effect live does not drop the audio.
+  if (ctx.masterEffectsNodes.length === 0 && !ctx._isPlaying && effects.some((fx) => fx.enabled)) {
+    heldSilent.add(ctx.masterEffectsInput);
     try { ctx.masterEffectsInput.disconnect(ctx.blepInput); } catch { /* not connected */ }
   }
   // 8-bit songs get the preset's Amiga curve in front, in the built chain only:
@@ -272,7 +275,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // Fast path: if only parameters changed (no add/remove/reorder), just update params.
   // Not when the slots change hands: the global chain can be empty both before
   // and after (an effect only on channels, then No FX), yet the slots must fill or empty.
-  if (!firstBuild && aimsChannels === slotsHoldOrAwaitMasterEffects() && canUseParameterUpdatePath(ctx, effects)) {
+  if (!heldSilent.has(ctx.masterEffectsInput) && aimsChannels === slotsHoldOrAwaitMasterEffects() && canUseParameterUpdatePath(ctx, effects)) {
     updateEffectParameters(ctx, effects);
     return;
   }
@@ -334,7 +337,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
 
   /** Tear down the old chain that was snapshotted before we started async work. */
   const teardownOldChain = () => {
-    wiredChains.add(ctx.masterEffectsInput); // every caller connects the input right after
+    heldSilent.delete(ctx.masterEffectsInput); // every caller connects the input right after
     ctx.masterEffectsInput.disconnect();
     oldNodes.forEach((node) => {
       releaseSidechainTap(node);
