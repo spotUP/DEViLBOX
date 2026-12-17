@@ -30,7 +30,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   // Base classes for all buttons
-  const baseClasses = 'inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary focus-visible:ring-offset-1 focus-visible:ring-offset-dark-bg';
+  const baseClasses = 'inline-flex items-center justify-center gap-1.5 font-normal whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary focus-visible:ring-offset-1 focus-visible:ring-offset-dark-bg';
 
   // Variant classes
   const variantClasses: Record<string, string> = {
@@ -40,7 +40,7 @@ export const Button: React.FC<ButtonProps> = ({
     icon: 'btn-icon',
     danger: 'btn-danger',
     ft2: '', // FT2 handled separately with color variants
-    compact: 'btn-compact', // Compact toggle style for dense panels (9px font-mono with border)
+    compact: 'btn-compact', // Compact toggle style for dense panels (18px high, 10px text, with border)
   };
 
   // Size modifier classes (applied to all button variants)

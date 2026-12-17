@@ -31,7 +31,7 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
   };
 
   return (
-    <div data-ui="modal-footer" className={`flex gap-2 px-4 py-3 ${borderClasses} ${themeClasses} ${alignmentMap[align]}`}>
+    <div data-ui="modal-footer" className={`flex gap-2 ${theme === 'retro' ? 'px-4 py-3' : 'px-3 py-2'} ${borderClasses} ${themeClasses} ${alignmentMap[align]}`}>
       {children}
     </div>
   );

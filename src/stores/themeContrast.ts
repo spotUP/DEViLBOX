@@ -13,6 +13,8 @@ export const TEXT_CONTRAST = 4.5;
 export const MUTED_CONTRAST = 3;
 /** A border that stays visible on its surface. */
 export const BORDER_CONTRAST = 1.5;
+/** A recessed divider (darker than every panel) against the panel colour it separates. */
+export const DIVIDER_CONTRAST = 1.2;
 
 export type ContrastToken = 'bg' | 'bgSecondary' | 'bgTertiary' | 'bgHover' | 'bgActive' | 'border' | 'borderLight'
   | 'accent' | 'accentSecondary' | 'accentHighlight' | 'text' | 'textSecondary' | 'textMuted' | 'textInverse' | 'error' | 'success' | 'warning'
@@ -37,7 +39,8 @@ export const CONTRAST_RULES: readonly (readonly [readonly ContrastToken[], reado
   [['textMuted'], SURFACES, MUTED_CONTRAST],
   [ACCENTS, PANELS, TEXT_CONTRAST],
   [['textInverse'], ACCENTS, TEXT_CONTRAST],
-  [['border', 'borderLight'], PANELS, BORDER_CONTRAST],
+  // `border` is not a row: it is a divider, held by `dividerReads` below.
+  [['borderLight'], PANELS, BORDER_CONTRAST],
   [GRID_TEXT, GRID_ROWS, MUTED_CONTRAST],
 ];
 
@@ -76,6 +79,18 @@ export function fit(fg: string, bgs: readonly string[], min: number, palette?: r
 }
 
 /**
+ * The `border` rule. A divider reads in one of two ways: as an outline (BORDER_CONTRAST on every panel, the
+ * old rule, what every hardware look does), or as a recessed edge: darker than every panel it can sit between
+ * and DIVIDER_CONTRAST below the panel colour (the Modern theme; a line darker than a dark floor cannot reach
+ * 1.5 on it, pure black reaches 1.15 on #141518).
+ */
+export function dividerReads(colors: Pick<ThemeColors, 'border' | (typeof PANELS)[number]>): boolean {
+  const panels = PANELS.map((key) => colors[key]);
+  if (!HEX.test(colors.border) || worst(colors.border, panels) >= BORDER_CONTRAST) return true;
+  return panels.every((panel) => lightness(colors.border) < lightness(panel)) && contrastRatio(colors.border, colors.bgSecondary) >= DIVIDER_CONTRAST;
+}
+
+/**
  * `colors` with every CONTRAST_RULES pair readable. Foregrounds move first; a
  * surface moves only when neither white nor black text could be read on it
  * (mid-tone panels). `palette`: the
@@ -93,9 +108,11 @@ export function readableColors<T extends Pick<ThemeColors, ContrastToken>>(color
       const value = o[fg];
       if (value === undefined) continue;
       const like = fg === 'textSecondary' || fg === 'textMuted' ? out.text : undefined;
-      o[fg] = fit(value, bgs.flatMap((bg) => o[bg] ?? []), min, palette, like, fg === 'border');
+      o[fg] = fit(value, bgs.flatMap((bg) => o[bg] ?? []), min, palette, like);
     }
   }
+  // keepSide: a bevel edge that flips side turns the bevel inside out (THEME-PANEL-FLOOR).
+  if (!dividerReads(out)) out.border = fit(out.border, PANELS.map((key) => out[key]), BORDER_CONTRAST, palette, undefined, true);
   return out;
 }
 

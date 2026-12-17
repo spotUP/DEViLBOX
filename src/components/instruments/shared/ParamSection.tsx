@@ -7,7 +7,7 @@
 
 import React from 'react';
 
-export const PARAM_LABEL = 'text-[10px] font-mono text-text-secondary';
+export const PARAM_LABEL = 'text-[10px] text-text-secondary';
 
 export interface ParamSectionProps {
   title?: string;
@@ -22,7 +22,7 @@ export const ParamSection: React.FC<ParamSectionProps> = ({ title, actions, clas
   <div className={`flex flex-col gap-2 p-2 rounded border border-dark-border bg-dark-bgSecondary ${className}`} style={style}>
     {title !== undefined && (
       <div className="flex items-center gap-1">
-        <span className="flex-1 text-[10px] font-mono uppercase tracking-widest text-accent-primary">{title}</span>
+        <span className="flex-1 text-[11px] font-medium text-text-secondary">{title}</span>
         {actions}
       </div>
     )}
@@ -38,6 +38,6 @@ export interface ParamKnobCellProps {
 export const ParamKnobCell: React.FC<ParamKnobCellProps> = ({ label, children }) => (
   <div className="flex flex-col items-center w-[72px]">
     {children}
-    <span className="text-[9px] font-mono text-text-muted text-center leading-tight">{label}</span>
+    <span className="text-[10px] text-text-secondary text-center leading-tight">{label}</span>
   </div>
 );

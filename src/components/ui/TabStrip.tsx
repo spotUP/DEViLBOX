@@ -1,5 +1,5 @@
 /**
- * TabStrip - one row of tab buttons (role=tablist). Shared by the DJ deck panel
+ * TabStrip - one segmented row of tab buttons (role=tablist). Shared by the DJ deck panel
  * tabs and the deck FX pad pages, so a tab looks and behaves one way.
  * Wraps rather than overflows: a long strip never widens its container.
  */
@@ -24,7 +24,7 @@ export interface TabStripProps<Id extends string> {
 
 export function TabStrip<Id extends string>({ tabs, active, onChange, ariaLabel, className = '', dense = false, tabHeight }: TabStripProps<Id>) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={`flex flex-wrap items-center gap-1 min-w-0 ${className}`}>
+    <div role="tablist" aria-label={ariaLabel} className={`flex flex-wrap items-stretch min-w-0 rounded border border-dark-borderLight bg-dark-bg overflow-hidden ${className}`}>
       {tabs.map((tab) => {
         const selected = tab.id === active;
         return (
@@ -36,10 +36,8 @@ export function TabStrip<Id extends string>({ tabs, active, onChange, ariaLabel,
             onClick={() => onChange(tab.id)}
             title={tab.title}
             style={tabHeight ? { minHeight: tabHeight } : undefined}
-            className={`flex-1 whitespace-nowrap ${dense ? 'px-1' : 'px-2.5'} py-1 rounded text-xs font-bold transition-colors ${
-              selected
-                ? 'bg-accent-primary/20 text-accent-primary border border-accent-primary/40'
-                : 'bg-dark-bgTertiary text-text-muted border border-dark-border hover:text-text-secondary'
+            className={`flex-1 whitespace-nowrap ${dense ? 'px-1' : 'px-2.5'} min-h-[22px] text-[11px] border-r border-dark-borderLight last:border-r-0 transition-colors ${
+              selected ? 'bg-dark-bgActive text-text-primary' : 'text-text-secondary hover:text-text-primary'
             }`}
           >
             {tab.label}

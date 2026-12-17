@@ -224,7 +224,7 @@ export const Modal: React.FC<ModalProps> = ({
   // Theme-based classes
   const themeClasses = theme === 'retro'
     ? 'bg-ft2-bg border-ft2-border'
-    : 'bg-dark-bg border-dark-border';
+    : 'bg-dark-bgSecondary border-dark-borderLight';
 
   // Border classes
   const borderClasses = theme === 'retro'
@@ -246,7 +246,7 @@ export const Modal: React.FC<ModalProps> = ({
     ${borderClasses}
     ${roundedClasses}
     ${animationMap[animation]}
-    ${size !== 'fullscreen' ? 'shadow-xl max-h-[90vh] overflow-hidden' : ''}
+    ${size !== 'fullscreen' ? 'shadow-2xl max-h-[90vh] overflow-hidden' : ''}
     ${className}
     flex flex-col outline-none
   `;

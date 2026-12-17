@@ -123,52 +123,52 @@ export const modernTheme: Theme = {
   colors: {
     // Every text / surface pair here is held to WCAG ratios by src/stores/__tests__/themeContrast.test.ts.
     // Background layers (light → dark: bg, surface, elevated, raised, hover, active)
-    bg: '#1a1a1a',
-    bgSecondary: '#222222',   // bgSurface — panels, strips
-    bgTertiary: '#2c2c2c',    // bgElevated — toolbars, dock
-    bgHover: '#3a3a3a',
-    bgActive: '#444444',
+    bg: '#141518',
+    bgSecondary: '#232427',   // bgSurface — panels, strips
+    bgTertiary: '#2d2e32',    // bgElevated — toolbars, dock
+    bgHover: '#37393d',
+    bgActive: '#3f4146',
 
-    // Borders
-    border: '#484848',
-    borderLight: '#5a5a5a',   // borderMid — separators
+    // Borders: the divider is darker than every surface (recessed); borderLight is the control edge
+    border: '#0e0f11',
+    borderLight: '#4a4c52',   // borderMid — separators
 
-    // Accent: warm amber
-    accent: '#f59e0b',
-    accentSecondary: '#e07b00',   // accentDim
-    accentHighlight: '#22d3ee',
-    accentGlow: 'rgba(245, 158, 11, 0.25)',
+    // Accent: toned amber; accentHighlight is neutral so amber is the only accent
+    accent: '#e9a23b',
+    accentSecondary: '#c98a2e',   // accentDim
+    accentHighlight: '#c9cacf',
+    accentGlow: 'rgba(233, 162, 59, 0.25)',   // not a glow any more (shadow-glow is none): the pattern selection and graph fill wash
 
     // Text
-    text: '#f0f0f0',
-    textSecondary: '#b2b2b2',
-    textMuted: '#909090',
-    textInverse: '#1a1a1a',
+    text: '#e4e5e8',
+    textSecondary: '#acaeb3',
+    textMuted: '#8e9096',
+    textInverse: '#141518',
 
     // Semantic
-    error: '#f87171',
-    success: '#22c55e',
-    warning: '#f59e0b',
+    error: '#ea716c',
+    success: '#56b877',
+    warning: '#d8c04a',
 
     // Tracker rows — neutral grey; amber stays on the cursor and accents only
-    trackerRowEven: '#1e1e1e',
-    trackerRowOdd: '#222222',
-    trackerRowHighlight: '#282828',
-    trackerRowCurrent: '#3a3a3a',
-    trackerRowCursor: '#f59e0b33',
-    trackerBorder: '#282828',
+    trackerRowEven: '#17181b',
+    trackerRowOdd: '#17181b',
+    trackerRowHighlight: '#1e1f23',
+    trackerRowCurrent: '#2d2e32',
+    trackerRowCursor: '#e9a23b',
+    trackerBorder: '#0e0f11',
 
     // Cell colors
-    cellNote: '#f0f0f0',
-    cellInstrument: '#fbbf24',
-    cellVolume: '#22c55e',
-    cellEffect: '#f59e0b',
+    cellNote: '#e4e5e8',
+    cellInstrument: '#d6b06a',
+    cellVolume: '#7fb894',
+    cellEffect: '#8fb0d6',
     cellAccent: '#fbbf24',
     cellSlide: '#a0a0a0',
-    cellEmpty: '#404040',
+    cellEmpty: '#3a3c40',
     playbackCursor: '#f59e0b',
     currentRowText: '#ffffff',
-    panelShadow: '#111111',
+    panelShadow: '#0e0f11',
   },
 };
 

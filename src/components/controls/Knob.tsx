@@ -3,7 +3,7 @@
  * Supports automation, bipolar mode, logarithmic scaling, touch input, and more
  */
 
-import React, { useRef, useCallback, useEffect, useLayoutEffect, useState, useId } from 'react';
+import React, { useRef, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
@@ -147,7 +147,6 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   // readout would stay at the value the knob mounted with.
   const valueTextRef = useRef<HTMLDivElement>(null);
   const tooltipTextRef = useRef<HTMLDivElement>(null);
-  const gradientId = useId();
   // Stable refs for values needed during drag (avoids stale closures).
   // Synced during render (not useEffect) to eliminate the timing gap between
   // paint and effect — a useEffect leaves refs stale for one frame, which
@@ -164,15 +163,12 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   logarithmicRef.current = logarithmic;
   stepRef.current = step;
 
-  const resolvedColor = resolveControlTone(tone, colorProp, '#00d4aa');
+  const resolvedColor = resolveControlTone(tone, colorProp, 'var(--color-accent)');
   const color = resolvedColor;
 
-  // Theme-aware grey colors
-  const bgTrackColor = '#2a2a2a';
-  const knobStrokeColor = '#444';
-  const gradientTop = '#4a4a4a';
-  const gradientMid = '#3a3a3a';
-  const gradientBot = '#2a2a2a';
+  // Flat body from the theme tokens: no gradient, no glow in any state.
+  const bgTrackColor = 'var(--color-bg-active)';
+  const knobStrokeColor = 'var(--color-border-light)';
 
   // Size configurations
   const sizes = {
@@ -695,7 +691,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
             fill="none"
             stroke={bgTrackColor}
             strokeWidth={stroke}
-            strokeLinecap="round"
+            strokeLinecap="butt"
           />
 
           {/* Value arc */}
@@ -711,10 +707,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
                 fill="none"
                 stroke={color}
                 strokeWidth={stroke}
-                strokeLinecap="round"
-                style={{
-                  filter: isActive ? `drop-shadow(0 0 4px ${color})` : undefined,
-                }}
+                strokeLinecap="butt"
               />
             )
           ) : (
@@ -725,10 +718,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
               fill="none"
               stroke={color}
               strokeWidth={stroke}
-              strokeLinecap="round"
-              style={{
-                filter: isActive ? `drop-shadow(0 0 4px ${color})` : undefined,
-              }}
+              strokeLinecap="butt"
             />
           )}
 
@@ -737,7 +727,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
             cx={center}
             cy={center}
             r={radius - stroke - 4}
-            fill={`url(#kg-${gradientId})`}
+            fill="var(--color-bg-tertiary)"
             stroke={knobStrokeColor}
             strokeWidth="1"
           />
@@ -749,23 +739,14 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
             y1={indicatorStart.y}
             x2={indicatorEnd.x}
             y2={indicatorEnd.y}
-            stroke={color}
+            stroke="var(--color-text)"
             strokeWidth="2"
-            strokeLinecap="round"
+            strokeLinecap="butt"
             style={{
-              filter: isActive ? `drop-shadow(0 0 3px ${color})` : undefined,
               willChange: 'transform',
             }}
           />
 
-          {/* Gradient definitions */}
-          <defs>
-            <linearGradient id={`kg-${gradientId}`} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor={gradientTop} />
-              <stop offset="50%" stopColor={gradientMid} />
-              <stop offset="100%" stopColor={gradientBot} />
-            </linearGradient>
-          </defs>
         </svg>
         {/* Painted filmstrip, shown in place of the SVG by the bevel looks (card-look.css):
             one layer per palette ink, each a mask of the strip filled with its token colour. */}
@@ -791,7 +772,6 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
           style={{
             fontSize,
             color: isActive ? color : undefined,
-            textShadow: isActive ? `0 0 4px color-mix(in srgb, ${color} 50%, transparent)` : 'none',
           }}
         >
           {shownText}
@@ -804,7 +784,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
       <div
         ref={tooltipTextRef}
         data-ui="knob-popup"
-        className="fixed pointer-events-none z-[99990] px-2 py-1 bg-dark-bg/90 border border-accent-primary rounded text-xs font-mono font-bold text-text-primary shadow-xl transform -translate-x-1/2 -translate-y-full"
+        className="fixed pointer-events-none z-[99990] px-2 py-1 bg-dark-bgSecondary border border-dark-borderLight rounded text-[11px] font-mono text-text-primary shadow-xl transform -translate-x-1/2 -translate-y-full"
         style={{
           left: (knobRef.current?.getBoundingClientRect().left || 0) + knobSize / 2,
           top: (knobRef.current?.getBoundingClientRect().top || 0) - 8,

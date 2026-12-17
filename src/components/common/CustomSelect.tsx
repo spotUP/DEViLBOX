@@ -6,6 +6,7 @@
  */
 
 import React, { useMemo } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { DropdownButton, type MenuItemType } from './ContextMenu';
 
 /* ── Public types ───────────────────────────────────────────────────────── */
@@ -100,7 +101,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   );
 
   const defaultClassName =
-    'h-6 px-2 whitespace-nowrap bg-dark-bgSecondary text-text-secondary text-[10px] font-mono border border-dark-border rounded cursor-pointer hover:text-text-primary hover:border-accent-highlight/50 transition-colors';
+    'h-6 pl-2 pr-1.5 whitespace-nowrap bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded cursor-pointer hover:bg-dark-bgHover transition-colors';
 
   return (
     <DropdownButton
@@ -111,7 +112,10 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
       disabled={disabled}
       zIndex={zIndex}
     >
-      <span className="whitespace-nowrap" title={title}>{selectedLabel} ▾</span>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap" title={title}>
+        {selectedLabel}
+        <ChevronDown size={12} className="text-text-secondary shrink-0" aria-hidden />
+      </span>
     </DropdownButton>
   );
 };

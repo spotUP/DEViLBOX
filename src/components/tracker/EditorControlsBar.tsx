@@ -196,7 +196,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           <Button
             variant="compact"
             onClick={onToggleVoicePanel}
-            className={"h-6 " + (showVoicePanel ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
+            className={"h-6 " + (showVoicePanel ? 'btn-on' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
             title="Record your voice and turn it into notes"
           >
             <Mic size={11} />
@@ -208,7 +208,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <Button
           variant="compact"
           onClick={c.handleToggleRecord}
-          className={"h-6 " + (c.recordMode ? 'bg-accent-error border-transparent text-text-inverse animate-pulse' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
+          className={"h-6 " + (c.recordMode ? 'btn-on-danger' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
           title="Toggle Recording Mode (Space)"
         >
           <div className={`w-2 h-2 rounded-full ${c.recordMode ? 'bg-white' : 'bg-accent-error'}`} />
@@ -229,7 +229,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <Button
           variant="compact"
           onClick={() => setShowGrooveSettings(true)}
-          className={"h-6 " + (c.grooveActive ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
+          className={"h-6 " + (c.grooveActive ? 'btn-on' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
           title={`Groove Settings (Current: ${GROOVE_TEMPLATES.find(g => g.id === c.grooveTemplateId)?.name || 'None'})`}
         >
           Groove
@@ -243,7 +243,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         {/* Status Message (ProTracker Style) */}
         {c.statusMessage && (
           <div className="flex items-center px-3 ml-2 pl-3 border-l border-dark-border">
-            <span key={c.statusMessage} className="text-accent-primary font-bold tracking-[0.3em] text-[11px] animate-pulse-brief font-mono">
+            <span key={c.statusMessage} className="text-text-secondary text-[11px] animate-pulse-brief">
               {c.statusMessage.toUpperCase()}
             </span>
           </div>
@@ -252,7 +252,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         {/* IT Mask Indicator (persistent when itMaskVariables behavior is active) */}
         {c.maskDisplay && (
           <div className="flex items-center px-2 ml-1 pl-2 border-l border-dark-border">
-            <span className="text-accent-primary font-bold text-[10px] font-mono tracking-wider">
+            <span className="text-text-secondary text-[11px]">
               [MASK: {c.maskDisplay}]
             </span>
           </div>
@@ -266,13 +266,8 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         {/* FPS / Quality Indicator - Compact */}
       <div
         className={`
-          flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold font-mono rounded border
-          ${quality === 'low'
-            ? 'bg-accent-error/20 text-accent-error border-accent-error/40'
-            : quality === 'medium'
-            ? 'bg-accent-warning/20 text-accent-warning border-accent-warning/40'
-            : 'bg-accent-success/20 text-accent-success border-accent-success/40'
-          }
+          flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono rounded border border-transparent
+          ${quality === 'low' ? 'text-accent-error' : quality === 'medium' ? 'text-accent-warning' : 'text-text-secondary'}
         `}
         title={`Performance: ${quality.toUpperCase()} | Avg FPS: ${avgFps} | Current: ${fps.fps}`}
       >

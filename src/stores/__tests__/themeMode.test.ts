@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
-import { CONTRAST_RULES, MUTED_CONTRAST } from '../themeContrast';
+import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type Theme } from '../useThemeStore';
 import { formatThemeRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import { colorsInMode, flipColor, flipLightness, modeFlips } from '../themeMode';
@@ -45,6 +45,7 @@ describe('theme dark / light mode', () => {
       for (const key of ['cellAccent', 'cellSlide'] as const) for (const row of [colors.trackerRowEven, colors.trackerRowOdd]) {
         if (colors !== theme.colors && contrastRatio(colors[key], row) < MUTED_CONTRAST) failures.push(`${key} ${colors[key]} on row ${row}`);
       }
+      if (!dividerReads(colors)) failures.push(`border ${colors.border}: neither an outline nor a recessed divider`);
       if (failures.length) report.push(`${theme.id} ${mode} (${failures.length})\n  ${failures.join('\n  ')}`);
     }
     if (process.env.THEME_MODE_REPORT) console.log(`looks ${seen.size}, generated ${generated}, failing ${report.length}\n${report.join('\n')}`);

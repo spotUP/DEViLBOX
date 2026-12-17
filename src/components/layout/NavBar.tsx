@@ -145,15 +145,15 @@ const NavBarComponent: React.FC = () => {
           it bled into the centered transport and the Tour button overlapped Play
           Song. auto side tracks size to their content and never overflow; the 1fr
           middle absorbs the slack and centers the transport in the gap. */}
-      <nav className="grid grid-cols-[auto_1fr_auto] items-center px-4 py-2 border-b border-dark-border">
+      <nav className="grid grid-cols-[auto_1fr_auto] items-center h-9 px-3 border-b border-dark-border">
         {/* Left: App Title */}
         <div className="flex items-center gap-4">
-          <h1 className="font-bold text-lg tracking-tight">
+          <h1 className="font-medium text-[13px]">
             <span className="text-text-primary">DEViLBOX</span>
           </h1>
           <span
             data-version-chip
-            className="inline-flex items-center h-6 text-xs font-medium text-text-inverse bg-accent-primary px-2 rounded cursor-help"
+            className="inline-flex items-center h-6 text-[11px] font-mono text-text-muted cursor-help"
             title={`${BUILD_HASH} • ${BUILD_DATE}`}
           >
             1.0.{BUILD_NUMBER}
@@ -168,25 +168,25 @@ const NavBarComponent: React.FC = () => {
               iconPosition="left"
               title="Download Desktop App"
             >
-              <span className="hidden sm:inline uppercase whitespace-nowrap">Desktop App</span>
+              <span className="hidden sm:inline whitespace-nowrap">Desktop App</span>
             </Button>
           )}
           <button data-ui="button"
             onClick={() => openModal('tips', { initialTab: 'tips' })}
-            className="flex items-center gap-1.5 h-6 px-2.5 rounded bg-accent-warning/10 text-accent-warning hover:bg-accent-warning/20 transition-colors"
+            className="flex items-center gap-1.5 h-6 px-2.5 rounded text-text-secondary hover:text-text-primary hover:bg-dark-bgHover transition-colors"
             title="Tip of the Day"
           >
             <Lightbulb size={14} />
-            <span className="text-xs font-bold uppercase tracking-tight">Tips</span>
+            <span className="text-[11px]">Tips</span>
           </button>
           {!tourActive && (
             <button data-ui="button"
               onClick={handleStartTour}
-              className="flex items-center gap-1.5 h-6 px-2.5 rounded bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 transition-colors"
+              className="flex items-center gap-1.5 h-6 px-2.5 rounded text-text-secondary hover:text-text-primary hover:bg-dark-bgHover transition-colors"
               title="Start guided tour (Ctrl+Shift+T)"
             >
               <Play size={14} />
-              <span className="text-xs font-bold uppercase tracking-tight">Tour</span>
+              <span className="text-[11px]">Tour</span>
             </button>
           )}
           {!tourActive && (
@@ -259,7 +259,7 @@ const NavBarComponent: React.FC = () => {
             onClick={() => useUIStore.getState().openModal('collab')}
             className={`flex items-center gap-1 h-6 px-2 text-[10px] font-medium rounded transition-colors ${
               n.collabStatus === 'connected'
-                ? 'bg-accent-primary/20 text-accent-primary'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'text-text-secondary hover:text-text-primary hover:bg-dark-bgHover'
             }`}
             title={n.collabStatus === 'connected' ? 'Collaboration active' : 'Start live collaboration'}

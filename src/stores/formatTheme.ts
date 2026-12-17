@@ -458,7 +458,8 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     textVolume:          c.cellVolume,
     textEffect:          c.cellEffect,
     cursorBg:            caretOnBar ? barText : c.trackerCursorBg,
-    cursorText:          caretOnBar ? c.trackerRowCurrent : c.trackerCursorText,
+    // A caret left on the accent is a solid block: its glyph takes the inverse text (held to 4.5 on accent by CONTRAST_RULES).
+    cursorText:          caretOnBar ? c.trackerRowCurrent : c.trackerCursorText ?? (c.trackerCursorBg ? undefined : c.textInverse),
     cursorRowText:       c.trackerCursorRowText,
     textEffectParam:     c.trackerEffectParam,
     font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: GRID_CELL_UNITS, cellPx: theme.layers.font.cellPx, rowPx: gridRowUnits(theme.layers.font), url: theme.layers.font.url, big: theme.layers.font.big },

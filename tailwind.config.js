@@ -135,11 +135,16 @@ export default {
       fontSize: {
         'tracker': '12px',
       },
+      // One radius scale: 2 (badges), 3 (controls), 4 (cards, dialogs), 6 (large sheets).
+      // rounded-full stays for dots and meters only.
       borderRadius: {
-        'sm': '4px',
-        'md': '6px',
-        'lg': '8px',
-        'xl': '12px',
+        'sm': '2px',
+        DEFAULT: '3px',
+        'md': '3px',
+        'lg': '4px',
+        'xl': '6px',
+        '2xl': '6px',
+        '3xl': '6px',
       },
       borderColor: {
         DEFAULT: 'var(--color-border)',
@@ -148,9 +153,10 @@ export default {
         DEFAULT: 'var(--color-border)',
       },
       boxShadow: {
-        'glow': '0 0 20px var(--color-accent-glow)',
-        'glow-sm': '0 0 10px var(--color-accent-glow)',
-        'inner-glow': 'inset 0 0 20px var(--color-accent-glow)',
+        // No glows: colour means state, drawn as a fill. Kept as keys so existing class sites stay valid.
+        'glow': 'none',
+        'glow-sm': 'none',
+        'inner-glow': 'none',
       },
       keyframes: {
         // Indeterminate progress bar — a bright chunk sweeping left-to-right

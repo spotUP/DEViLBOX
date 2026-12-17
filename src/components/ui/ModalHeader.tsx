@@ -36,22 +36,22 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
 
   const closeButtonClasses = theme === 'retro'
     ? 'p-1 hover:bg-ft2-border transition-colors text-ft2-text hover:text-ft2-highlight focus:outline-none'
-    : 'p-2 rounded-lg hover:bg-dark-bgHover text-text-muted hover:text-text-primary transition-colors focus:outline-none';
+    : 'w-6 h-6 inline-flex items-center justify-center rounded text-text-secondary hover:bg-dark-bgHover hover:text-text-primary transition-colors focus:outline-none';
 
   return (
-    <div data-ui="modal-header" className={`flex items-center justify-between px-4 py-3 ${borderClasses} ${themeClasses} ${className}`}>
-      <div className="flex items-center gap-3">
+    <div data-ui="modal-header" className={`flex items-center justify-between ${theme === 'retro' ? 'px-4 py-3' : 'min-h-9 pl-3 pr-1.5 py-1'} ${borderClasses} ${themeClasses} ${className}`}>
+      <div className="flex items-center gap-2">
         {icon && (
-          <div className="text-accent-primary">
+          <div className={theme === 'retro' ? 'text-accent-primary' : 'text-text-secondary'}>
             {icon}
           </div>
         )}
         <div className="flex flex-col">
-          <h2 className={`font-bold tracking-wide ${theme === 'retro' ? 'text-sm' : 'text-base'}`}>
+          <h2 className={theme === 'retro' ? 'font-bold tracking-wide text-sm' : 'text-xs font-medium text-text-primary'}>
             {title}
           </h2>
           {subtitle && (
-            <p className={`text-text-secondary ${theme === 'retro' ? 'text-xs' : 'text-sm'}`}>
+            <p className={theme === 'retro' ? 'text-text-secondary text-xs' : 'text-[11px] text-text-muted'}>
               {subtitle}
             </p>
           )}

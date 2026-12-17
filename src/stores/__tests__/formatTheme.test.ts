@@ -94,9 +94,9 @@ describe('themeSnapshot', () => {
 });
 
 describe('themeSnapshot cursor roles', () => {
-  it('leaves them unset for a plain theme so the grid keeps accent, and carries a palette that has them', () => {
+  it('leaves them unset for a plain theme so the grid keeps accent (glyph in inverse text on the solid caret), and carries a palette that has them', () => {
     const plain = themeSnapshot(user);
-    expect([plain.cursorBg, plain.cursorText, plain.cursorRowText, plain.textEffectParam]).toEqual([undefined, undefined, undefined, undefined]);
+    expect([plain.cursorBg, plain.cursorText, plain.cursorRowText, plain.textEffectParam]).toEqual([undefined, user.colors.textInverse, undefined, undefined]);
     const s = themeSnapshot(resolveTheme(user, modern, on(['caret']), registry));
     expect([s.cursorBg, s.cursorText, s.cursorRowText, s.textEffectParam]).toEqual(['#dd0044', '#010101', '#020202', '#3344ff']);
   });

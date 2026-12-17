@@ -1,5 +1,5 @@
 /**
- * Toggle - On/Off switch control styled like hardware toggles
+ * Toggle - On/Off switch: a flat rectangular track, colours from the theme tokens
  */
 
 import React from 'react';
@@ -41,22 +41,22 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
   disabled = false,
   title,
 }) => {
-  const resolvedColor = resolveControlTone(tone, colorProp, '#00d4aa');
+  const resolvedColor = resolveControlTone(tone, colorProp, 'var(--color-accent)');
   const color = resolvedColor;
-  const offBgColor = '#1a1a1f';
+  const offBgColor = 'var(--color-bg)';
   const offBorderColor = 'var(--color-border-light)';
-  const thumbOffColor = '#666';
+  const thumbOffColor = 'var(--color-text-muted)';
 
   const sizes = {
-    sm: { width: 36, height: 18, fontSize: 9 },
-    md: { width: 44, height: 22, fontSize: 10 },
+    sm: { width: 28, height: 14 },
+    md: { width: 34, height: 16 },
   };
-  const { width, height, fontSize } = sizes[size];
+  const { width, height } = sizes[size];
 
   return (
     <div className="toggle-container" style={{ minWidth: hideLabel ? width + 4 : width + 10, opacity: disabled ? 0.4 : 1 }}>
       {!hideLabel && (
-        <div className="toggle-label" style={{ fontSize: fontSize - 1 }}>
+        <div className="toggle-label" style={{ fontSize: 10 }}>
           {label}
         </div>
       )}
@@ -70,23 +70,23 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
         style={{
           width,
           height,
-          borderRadius: height / 2,
+          borderRadius: 3,
+          padding: 1,
           backgroundColor: value ? color : offBgColor,
-          border: `2px solid ${value ? color : offBorderColor}`,
+          border: `1px solid ${value ? color : offBorderColor}`,
           cursor: disabled ? 'not-allowed' : 'pointer',
         }}
       >
         <div
           className="toggle-thumb"
           style={{
-            width: height - 6,
-            height: height - 6,
-            borderRadius: '50%',
-            backgroundColor: value ? '#fff' : thumbOffColor,
-            // Track inner width = width - 8 (2px border + 2px padding each side); thumb = height - 6.
-            transform: `translateX(${value ? width - height - 2 : 0}px)`,
-            transition: 'transform 0.15s ease-out, background-color 0.15s',
-            boxShadow: value ? `0 0 6px ${color}` : 'none',
+            width: height - 4,
+            height: height - 4,
+            borderRadius: 2,
+            backgroundColor: value ? 'var(--color-text-inverse)' : thumbOffColor,
+            // Track inner width = width - 4 (1px border + 1px padding each side); thumb = height - 4.
+            transform: `translateX(${value ? width - height : 0}px)`,
+            transition: 'transform 120ms ease-out, background-color 120ms',
           }}
         />
       </button>

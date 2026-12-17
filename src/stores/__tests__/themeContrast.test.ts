@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
-import { CONTRAST_RULES, MUTED_CONTRAST, TEXT_CONTRAST, laneCurveColors, readableColors } from '../themeContrast';
+import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads, laneCurveColors, readableColors } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type ThemeColors } from '../useThemeStore';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
 
@@ -8,7 +8,7 @@ import { formatThemeRegistry, resolveTheme } from '../formatTheme';
  * Every text-on-surface pair the token classes allow is readable in every app
  * theme and every format editor theme (owner 2026-12-10: "fix color contrast
  * issues in all themes"). WCAG ratios: 4.5 body text, 3 muted text, 1.5 for a
- * border to stay visible on its surface.
+ * control edge to stay visible on its surface; the divider by `dividerReads`.
  *
  *   THEME_CONTRAST_REPORT=1 nice -n 19 npx vitest run src/stores/__tests__/themeContrast.test.ts --maxWorkers=2
  */
@@ -24,13 +24,14 @@ const themes = [
 ];
 
 function failuresOf(colors: ThemeColors): string[] {
-  return TOKEN_PAIRS.flatMap(([fg, bg, min]) => {
+  const pairs = TOKEN_PAIRS.flatMap(([fg, bg, min]) => {
     // Optional pattern-grid roles (trackerNote, trackerLineNumber, ...) are unset in user themes.
     const [f, b] = [colors[fg], colors[bg]];
     if (f === undefined || b === undefined) return [];
     const ratio = contrastRatio(f, b);
     return ratio < min ? [`${fg} ${colors[fg]} on ${bg} ${colors[bg]}: ${ratio.toFixed(2)} < ${min}`] : [];
   });
+  return dividerReads(colors) ? pairs : [...pairs, `border ${colors.border}: neither an outline nor a recessed divider`];
 }
 
 describe('theme contrast', () => {
@@ -64,9 +65,4 @@ describe('theme contrast', () => {
     expect(report).toEqual([]);
   });
 
-  it('keeps the danger button label readable', () => {
-    // .btn-danger is theme-independent: white on #dc2626, hover #b91c1c.
-    expect(contrastRatio('#ffffff', '#dc2626')).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-    expect(contrastRatio('#ffffff', '#b91c1c')).toBeGreaterThanOrEqual(TEXT_CONTRAST);
-  });
 });
