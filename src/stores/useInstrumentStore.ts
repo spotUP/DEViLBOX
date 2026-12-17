@@ -2,6 +2,7 @@
  * Instrument Store - Instrument Bank & Preset Management
  */
 
+import { isTd3LegatoSynth } from '@/engine/td3Step';
 import { isSelfSavedSunVoxPatch } from '@/engine/sunvox-modular/selfSavedPatches';
 import { setbfreeConfigFromNativeValues } from '@engine/setbfree/SetBfreeSynth';
 import { SETBFREE_NATIVE_FACTORY_PRESETS } from '@engine/setbfree/setbfreeNativePresets';
@@ -536,8 +537,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
           useGTUltraStore.getState().setCurrentInstrument(id);
         }).catch(() => { /* ignore if store not ready */ });
       }
-      // Auto-enable 303 flag columns when selecting a TB-303/Buzz3o3 instrument
-      if (inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3' || inst.gtUltra?.sid303) {
+      // Auto-enable the TD-3 flag columns when selecting any 303 that takes the step commands
+      if (isTd3LegatoSynth(inst.synthType) || inst.gtUltra?.sid303) {
         import('./useEditorStore').then(({ useEditorStore }) => {
           const vis = useEditorStore.getState().columnVisibility;
           if (!vis.flag1 || !vis.flag2 || !vis.flag3 || !vis.flag4) {
