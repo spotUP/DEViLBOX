@@ -20,7 +20,6 @@ function deepSet(obj: any, path: string[], value: any): any {
 
 const ACCENT = 'var(--color-accent)';
 const PANEL_BG = 'var(--color-bg)';
-const SECTION_BG = 'var(--color-bg-secondary)';
 const MODES = ['classic', 'reese', 'fm', 'growl', 'hybrid'] as const;
 const WAVE_TYPES = ['sawtooth', 'square', 'triangle', 'sine'] as const;
 const WAVE_LABELS: Record<string, string> = { sawtooth: 'SAW', square: 'SQR', triangle: 'TRI', sine: 'SIN' };
@@ -44,7 +43,7 @@ const VOWELS = ['A', 'E', 'I', 'O', 'U'] as const;
 /* ── sub-components ──────────────────────────────────────── */
 
 import { resolveColor } from '@components/ui/controlColor';
-import { SectionLabel } from '@components/instruments/shared';
+import { ParamSection } from '../shared/ParamSection';
 
 import { Button } from '../../ui/Button';
 const Toggle: React.FC<{ on: boolean; onToggle: () => void; label?: string }> = ({ on, onToggle, label }) => (
@@ -73,11 +72,10 @@ const BtnGroup: React.FC<{ items: readonly string[]; labels?: Record<string, str
 );
 
 const Section: React.FC<{ label: string; controls?: React.ReactNode; children: React.ReactNode; className?: string }> = ({ label, controls, children, className }) => (
-  <div className={`rounded-lg p-2.5 ${className ?? ''}`} style={{ background: SECTION_BG }}>
-    <SectionLabel label={label} color="var(--color-text-secondary)" />
+  <ParamSection title={label} className={`break-inside-avoid mb-3 ${className ?? ''}`}>
     <div className="flex flex-wrap items-start gap-2">{children}</div>
-    {controls && <div className="flex flex-wrap items-center gap-2 mt-2">{controls}</div>}
-  </div>
+    {controls && <div className="flex flex-wrap items-center gap-2">{controls}</div>}
+  </ParamSection>
 );
 
 const KnobWrap: React.FC<{ label: string; value: number; min: number; max: number; onChange: (v: number) => void;
@@ -113,7 +111,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
   const fmtMs = (v: number) => v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`;
 
   return (
-    <div className="flex flex-col gap-2 p-3 rounded-xl select-none" style={{ background: PANEL_BG, fontFamily: 'system-ui' }}>
+    <div className="flex flex-col gap-2 p-4 text-xs rounded-xl select-none" style={{ background: PANEL_BG, fontFamily: 'system-ui' }}>
       {/* ── MODE SELECTOR ─────────────────────────── */}
       <div className="flex items-center gap-3">
         <span className="text-[11px] font-bold uppercase tracking-widest text-text-muted">Mode</span>
@@ -122,7 +120,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
 
       {/* ── OSCILLOSCOPE ──────────────────────────── */}
       {instrumentId != null && (
-        <div style={{ background: SECTION_BG, borderRadius: 8, padding: '4px 6px' }}>
+        <ParamSection className="break-inside-avoid mb-3">
           <InstrumentOscilloscope
             instrumentId={instrumentId}
             width="auto"
@@ -131,7 +129,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
             backgroundColor="transparent"
             lineWidth={1.5}
           />
-        </div>
+        </ParamSection>
       )}
 
       {/* ── ROW 1: OSCILLATORS ────────────────────── */}

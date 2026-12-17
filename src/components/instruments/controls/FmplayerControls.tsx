@@ -19,7 +19,7 @@ import type {
 } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { SectionLabel } from '@components/instruments/shared';
+import { ParamSection } from '../shared/ParamSection';
 import {
   FmplayerEngine,
   FM_SLOT_PARAM,
@@ -46,7 +46,7 @@ export const FmplayerControls: React.FC<FmplayerControlsProps> = ({ config, onCh
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { accent, knob, panelStyle } = useInstrumentColors('#ff6644');
+  const { knob, panelStyle } = useInstrumentColors('#ff6644');
 
   // Fetch channel data from WASM if config is empty
   useEffect(() => {
@@ -150,7 +150,7 @@ export const FmplayerControls: React.FC<FmplayerControlsProps> = ({ config, onCh
   ];
 
   return (
-    <div className="flex flex-col gap-2 p-3 text-xs" style={panelStyle}>
+    <div className="flex flex-col gap-2 p-4 text-xs" style={panelStyle}>
       {/* Channel tabs */}
       <div className="flex gap-1 border-b border-dark-border pb-1 flex-wrap">
         {allTabs.map(({ label, tab }) => {
@@ -177,7 +177,6 @@ export const FmplayerControls: React.FC<FmplayerControlsProps> = ({ config, onCh
           setSlotParam={setFmSlotParam}
           setChParam={setFmChParam}
           knobColor={knob}
-          accent={accent}
         />
       )}
 
@@ -188,7 +187,6 @@ export const FmplayerControls: React.FC<FmplayerControlsProps> = ({ config, onCh
           channel={config.ssgChannels[activeTab.ch]}
           setParam={setSsgParam}
           knobColor={knob}
-          accent={accent}
         />
       )}
 
@@ -211,15 +209,14 @@ interface FmChannelPanelProps {
   setSlotParam: (ch: number, slot: number, paramId: number, value: number) => void;
   setChParam: (ch: number, paramId: number, value: number) => void;
   knobColor: string;
-  accent: string;
 }
 
 const FmChannelPanel: React.FC<FmChannelPanelProps> = ({
-  ch, channel, setSlotParam, setChParam, knobColor, accent,
+  ch, channel, setSlotParam, setChParam, knobColor,
 }) => (
   <div className="flex flex-col gap-3 p-1">
     {/* Channel params */}
-    <SectionLabel label={`${FM_CH_NAMES[ch]} — Algorithm & Feedback`} color={accent} />
+    <ParamSection title={`${FM_CH_NAMES[ch]} — Algorithm & Feedback`} className="break-inside-avoid mb-3">
     <div className="flex items-center gap-3 flex-wrap">
       <div className="flex flex-col items-center gap-1">
         <span className="text-text-muted text-[10px]">Algorithm</span>
@@ -241,6 +238,7 @@ const FmChannelPanel: React.FC<FmChannelPanelProps> = ({
         </label>
       </div>
     </div>
+    </ParamSection>
 
     {/* 4 operators */}
     {channel.slots.map((slot, si) => (
@@ -251,7 +249,6 @@ const FmChannelPanel: React.FC<FmChannelPanelProps> = ({
         slot={slot}
         setParam={setSlotParam}
         knobColor={knobColor}
-        accent={accent}
       />
     ))}
   </div>
@@ -265,15 +262,13 @@ interface FmOperatorPanelProps {
   slot: FmplayerSlotConfig;
   setParam: (ch: number, slot: number, paramId: number, value: number) => void;
   knobColor: string;
-  accent: string;
 }
 
 const FmOperatorPanel: React.FC<FmOperatorPanelProps> = ({
-  ch, slotIdx, slot, setParam, knobColor, accent,
+  ch, slotIdx, slot, setParam, knobColor,
 }) => (
-  <div className="border border-dark-border/30 rounded p-2">
-    <SectionLabel label={OP_NAMES[slotIdx]} color={accent} />
-    <div className="flex items-end gap-2 flex-wrap mt-1">
+  <ParamSection title={OP_NAMES[slotIdx]} className="break-inside-avoid mb-3">
+    <div className="flex items-end gap-2 flex-wrap">
       <div className="flex flex-col items-center gap-0.5">
         <Knob value={slot.tl} min={0} max={127} step={1} size="sm" color={knobColor}
           onChange={(v) => setParam(ch, slotIdx, FM_SLOT_PARAM.TL, Math.round(v))} />
@@ -318,7 +313,7 @@ const FmOperatorPanel: React.FC<FmOperatorPanelProps> = ({
         <CustomSelect value={String(slot.ks)} onChange={(v) => setParam(ch, slotIdx, FM_SLOT_PARAM.KS, Number(v))} options={['0', '1', '2', '3'].map(v => ({ value: v, label: v }))} />
       </div>
     </div>
-  </div>
+  </ParamSection>
 );
 
 // ── SSG Channel Panel ─────────────────────────────────────────────────────
@@ -328,14 +323,13 @@ interface SsgChannelPanelProps {
   channel: FmplayerSsgConfig;
   setParam: (ch: number, paramId: number, value: number) => void;
   knobColor: string;
-  accent: string;
 }
 
 const SsgChannelPanel: React.FC<SsgChannelPanelProps> = ({
-  ch, channel, setParam, knobColor, accent,
+  ch, channel, setParam, knobColor,
 }) => (
   <div className="flex flex-col gap-3 p-1">
-    <SectionLabel label={`${SSG_CH_NAMES[ch]} — PSG/AY Channel`} color={accent} />
+    <ParamSection title={`${SSG_CH_NAMES[ch]} — PSG/AY Channel`} className="break-inside-avoid mb-3">
     <div className="flex items-center gap-3 flex-wrap">
       <div className="flex flex-col items-center gap-1">
         <Knob value={channel.volume} min={0} max={15} step={1} size="sm" color={knobColor}
@@ -358,7 +352,8 @@ const SsgChannelPanel: React.FC<SsgChannelPanelProps> = ({
         </label>
       </div>
     </div>
-    <SectionLabel label="Tone Period" color={accent} />
+    </ParamSection>
+    <ParamSection title="Tone Period" className="break-inside-avoid mb-3">
     <div className="flex items-center gap-3">
       <div className="flex flex-col items-center gap-1">
         <Knob value={channel.toneL} min={0} max={255} step={1} size="sm" color={knobColor}
@@ -371,5 +366,6 @@ const SsgChannelPanel: React.FC<SsgChannelPanelProps> = ({
         <span className="text-text-muted text-[10px]">Coarse</span>
       </div>
     </div>
+    </ParamSection>
   </div>
 );

@@ -18,6 +18,7 @@ import {
 } from '@/engine/synthv1/SynthV1Synth';
 
 import { Button } from '../../ui/Button';
+import { ParamSection } from '../shared/ParamSection';
 interface SynthV1ControlsProps {
   config: SynthV1Config;
   onChange: (config: SynthV1Config) => void;
@@ -30,14 +31,6 @@ const OCTAVE_OPTIONS = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
 /** Helper: builds a page-specific config key from prefix + page number */
 const pk = (section: string, field: string, page: 1 | 2): keyof SynthV1Config =>
   `${section}${page}${field}` as unknown as keyof SynthV1Config;
-
-/** Reusable section header */
-const SectionHeader: React.FC<{ title: string }> = ({ title }) => (
-  <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1 text-xs uppercase tracking-wider">
-    {title}
-  </h3>
-);
-
 
 /** Reusable ADSR knob row */
 const ADSRRow: React.FC<{
@@ -74,8 +67,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
   const renderSynthPage = (page: 1 | 2) => (
     <div className="grid grid-cols-4 gap-2 p-2">
       {/* DCO — Oscillators */}
-      <div className="p-3 rounded bg-dark-bgHover">
-        <SectionHeader title={`DCO ${page} — Oscillators`} />
+      <ParamSection title={`DCO ${page} — Oscillators`} className="break-inside-avoid mb-3">
         <div className="grid grid-cols-2 gap-4 mb-3">
           {/* Oscillator 1 */}
           <div className="flex flex-col gap-2">
@@ -143,11 +135,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
             >{(merged[dcoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</Button>
           </div>
         </div>
-      </div>
+      </ParamSection>
 
       {/* DCF — Filter */}
-      <div className="p-3 rounded bg-dark-bgHover">
-        <SectionHeader title={`DCF ${page} — Filter`} />
+      <ParamSection title={`DCF ${page} — Filter`} className="break-inside-avoid mb-3">
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[dcfK('Cutoff', page)] as number} min={0} max={1}
             onChange={(v) => update(dcfK('Cutoff', page), v)}
@@ -187,11 +178,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           onS={(v) => update(dcfK('Sustain', page), v)} onR={(v) => update(dcfK('Release', page), v)}
           color="var(--color-accent-secondary)"
         />
-      </div>
+      </ParamSection>
 
       {/* DCA — Amplifier */}
-      <div className="p-3 rounded bg-dark-bgHover">
-        <SectionHeader title={`DCA ${page} — Amplifier`} />
+      <ParamSection title={`DCA ${page} — Amplifier`} className="break-inside-avoid mb-3">
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[dcaK('Volume', page)] as number} min={0} max={1}
             onChange={(v) => update(dcaK('Volume', page), v)}
@@ -210,11 +200,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           onS={(v) => update(dcaK('Sustain', page), v)} onR={(v) => update(dcaK('Release', page), v)}
           color="var(--color-error)"
         />
-      </div>
+      </ParamSection>
 
       {/* LFO */}
-      <div className="p-3 rounded bg-dark-bgTertiary">
-        <SectionHeader title={`LFO ${page}`} />
+      <ParamSection title={`LFO ${page}`} className="break-inside-avoid mb-3">
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[lfoK('Rate', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Rate', page), v)}
@@ -251,7 +240,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
             onClick={() => update(lfoK('Sync', page), (merged[lfoK('Sync', page)] as number) > 0.5 ? 0 : 1)}
           >{(merged[lfoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</Button>
         </div>
-      </div>
+      </ParamSection>
 
       {/* Filter Velocity */}
       <div className="p-3 rounded bg-dark-bgTertiary">
@@ -267,8 +256,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
   const renderEffects = () => (
     <div className="grid grid-cols-4 gap-2 p-2">
       {/* Chorus */}
-      <div className="p-3 rounded bg-dark-bgHover">
-        <SectionHeader title="Chorus" />
+      <ParamSection title="Chorus" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-5 gap-3">
           <Knob value={merged.chorusWet} min={0} max={1}
             onChange={(v) => update('chorusWet', v)} label="Wet" color="var(--color-accent-highlight)" />
@@ -281,11 +269,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           <Knob value={merged.chorusMod} min={0} max={1}
             onChange={(v) => update('chorusMod', v)} label="Mod" color="var(--color-accent-highlight)" />
         </div>
-      </div>
+      </ParamSection>
 
       {/* Flanger */}
-      <div className="p-3 rounded bg-dark-bgHover">
-        <SectionHeader title="Flanger" />
+      <ParamSection title="Flanger" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.flangerWet} min={0} max={1}
             onChange={(v) => update('flangerWet', v)} label="Wet" color="var(--color-success)" />
@@ -296,11 +283,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           <Knob value={merged.flangerDaft} min={0} max={1}
             onChange={(v) => update('flangerDaft', v)} label="Daft" color="var(--color-success)" />
         </div>
-      </div>
+      </ParamSection>
 
       {/* Phaser */}
-      <div className="p-3 rounded bg-dark-bgHover">
-        <SectionHeader title="Phaser" />
+      <ParamSection title="Phaser" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-5 gap-3">
           <Knob value={merged.phaserWet} min={0} max={1}
             onChange={(v) => update('phaserWet', v)} label="Wet" color="var(--color-accent-secondary)" />
@@ -313,11 +299,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           <Knob value={merged.phaserDaft} min={0} max={1}
             onChange={(v) => update('phaserDaft', v)} label="Daft" color="var(--color-accent-secondary)" />
         </div>
-      </div>
+      </ParamSection>
 
       {/* Delay */}
-      <div className="p-3 rounded bg-dark-bgTertiary">
-        <SectionHeader title="Delay" />
+      <ParamSection title="Delay" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.delayWet} min={0} max={1}
             onChange={(v) => update('delayWet', v)} label="Wet" color="var(--color-warning)" />
@@ -328,18 +313,17 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           <Knob value={merged.delayBpm} min={0} max={360}
             onChange={(v) => update('delayBpm', v)} label="BPM Sync" color="var(--color-warning)" />
         </div>
-      </div>
+      </ParamSection>
 
       {/* Reverb */}
-      <div className="p-3 rounded bg-dark-bgHover">
-        <SectionHeader title="Reverb" />
+      <ParamSection title="Reverb" className="break-inside-avoid mb-3">
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.reverbWet} min={0} max={1}
             onChange={(v) => update('reverbWet', v)} label="Wet" color="var(--color-error)" />
           <Knob value={merged.reverbRoom} min={0} max={1}
             onChange={(v) => update('reverbRoom', v)} label="Room" color="var(--color-error)" />
         </div>
-      </div>
+      </ParamSection>
     </div>
   );
 

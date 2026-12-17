@@ -16,7 +16,7 @@ import type {
 } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { SectionLabel } from '@components/instruments/shared';
+import { ParamSection } from '../shared/ParamSection';
 import { EupminiEngine } from '@/engine/eupmini/EupminiEngine';
 import { FM_SLOT_PARAM, FM_CH_PARAM } from '@/engine/fmplayer/FmplayerEngine';
 
@@ -34,7 +34,7 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { accent, knob, panelStyle } = useInstrumentColors('#44cc66');
+  const { knob, panelStyle } = useInstrumentColors('#44cc66');
 
   // Fetch FM instrument data from WASM
   useEffect(() => {
@@ -118,7 +118,7 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
   }
 
   return (
-    <div className="flex flex-col gap-2 p-3 text-xs" style={panelStyle}>
+    <div className="flex flex-col gap-2 p-4 text-xs" style={panelStyle}>
       {/* Instrument selector */}
       <div className="flex items-center gap-2 mb-1">
         <span className="text-text-muted">FM Patch:</span>
@@ -126,7 +126,7 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
       </div>
 
       {/* Channel params */}
-      <SectionLabel label={`FM Patch ${selectedInst} — Algorithm & Feedback`} color={accent} />
+      <ParamSection title={`FM Patch ${selectedInst} — Algorithm & Feedback`} className="break-inside-avoid mb-3">
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex flex-col items-center gap-1">
           <span className="text-text-muted text-[10px]">Algorithm</span>
@@ -148,12 +148,12 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
           </label>
         </div>
       </div>
+      </ParamSection>
 
       {/* 4 operators */}
       {inst.slots.map((slot, si) => (
-        <div key={si} className="border border-dark-border/30 rounded p-2">
-          <SectionLabel label={OP_NAMES[si]} color={accent} />
-          <div className="flex items-end gap-2 flex-wrap mt-1">
+        <ParamSection key={si} title={OP_NAMES[si]} className="break-inside-avoid mb-3">
+          <div className="flex items-end gap-2 flex-wrap">
             <KnobParam label="TL" value={slot.tl} max={127} color={knob}
               onChange={(v) => setSlotParam(selectedInst, si, FM_SLOT_PARAM.TL, v)} />
             <KnobParam label="AR" value={slot.ar} max={31} color={knob}
@@ -177,7 +177,7 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
               <CustomSelect value={String(slot.ks)} onChange={(v) => setSlotParam(selectedInst, si, FM_SLOT_PARAM.KS, Number(v))} options={['0', '1', '2', '3'].map(v => ({ value: v, label: v }))} />
             </div>
           </div>
-        </div>
+        </ParamSection>
       ))}
     </div>
   );
