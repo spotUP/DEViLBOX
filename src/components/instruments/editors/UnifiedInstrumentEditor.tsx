@@ -10,7 +10,8 @@
  * that imports specialized controls as needed.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
+import { useColumnBalance } from '@/hooks/useColumnBalance';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { EditorHeader, type VizMode } from '../shared/EditorHeader';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
@@ -338,7 +339,18 @@ interface UnifiedInstrumentEditorProps {
   onChange: (updates: Partial<InstrumentConfig>) => void;
 }
 
-export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = ({
+/** Every synth editor renders through here, so the equal-height column pass is mounted once. */
+export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (props) => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useColumnBalance(rootRef);
+  return (
+    <div ref={rootRef} className="contents">
+      <UnifiedInstrumentEditorBody {...props} />
+    </div>
+  );
+};
+
+const UnifiedInstrumentEditorBody: React.FC<UnifiedInstrumentEditorProps> = ({
   instrument,
   onChange,
 }) => {
