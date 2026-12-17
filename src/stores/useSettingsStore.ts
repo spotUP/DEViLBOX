@@ -223,7 +223,7 @@ export const useSettingsStore = create<SettingsStore>()(
       instrumentColorMode: 'category',
       channelRoleColors: false, // Opt-in (Settings > Channel Role Colors)
       patternEdgeFade: false, // Opt-in (Settings > Fade Pattern Edges)
-      patternEdgeFadeAmount: 0.35,
+      patternEdgeFadeAmount: 0.58,
       vjPatternOverlay: true, // Default: on — pattern data visible in VJ view
       vuMeterMode: 'trigger' as const,  // Default: trigger-based VU (note-on)
       vuMeterStyle: 'segments' as const,  // Default: LED segment style

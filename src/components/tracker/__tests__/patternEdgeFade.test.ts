@@ -18,9 +18,9 @@ describe('patternEdgeFadeStyle', () => {
     expect(patternEdgeFadeStyle(true, 3, '#000')?.background).toContain('transparent 50%, transparent 50%');
   });
 
-  it('defaults to off at 0.35', () => {
+  it('defaults to off at 0.58', () => {
     const s = useSettingsStore.getState();
     expect(s.patternEdgeFade).toBe(false);
-    expect(s.patternEdgeFadeAmount).toBe(0.35);
+    expect(s.patternEdgeFadeAmount).toBe(0.58);
   });
 });
