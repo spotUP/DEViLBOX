@@ -128,6 +128,10 @@ describe('theme dark / light mode', () => {
       for (const text of [dark.text, dark.textSecondary, dark.textMuted]) {
         if (L(text) > 0.85) expect(Math.min(...faces.map((face) => contrastRatio(text, face))), theme.id).toBeLessThan(4.8);
       }
+      // The same for every mark of the dark variant, grid included: nothing but a surface stays white.
+      for (const [key, value] of Object.entries(dark)) {
+        if (typeof value === 'string' && !/^bg|border|piano/i.test(key)) expect(value, `${theme.id} ${key}`).not.toMatch(/^#(f[c-f]){3}$/i);
+      }
       if (isGreyPanel(theme.colors.bg)) { grey++; continue; }
       coloured++;
       // The panel keeps its own hue, as a tint: more than a grey, far less than the designed colour.
@@ -137,7 +141,7 @@ describe('theme dark / light mode', () => {
       expect(chroma(dark.bg), theme.id).toBeLessThanOrEqual(0.055);
     }
     expect(grey).toBe(43); // thoughts/shared/design/editor-palettes/grey-dark-variant-2026-12-17.md
-    expect(coloured).toBe(39); // thoughts/shared/design/editor-palettes/coloured-dark-variant-2026-12-17.md
+    expect(coloured).toBe(40); // thoughts/shared/design/editor-palettes/coloured-dark-variant-2026-12-17.md
 
     // Second count, from the registry list: every platform look a format references, plus the app themes.
     const formatOf = new Map<string, string>();
@@ -149,7 +153,7 @@ describe('theme dark / light mode', () => {
         return key ? [resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: [key] })] : [];
       }),
     ].filter((theme) => isMidPanel(theme.colors.bg) && !isGreyPanel(theme.colors.bg));
-    expect(listed.length).toBe(39);
+    expect(listed.length).toBe(40);
   });
 
   // Owner 2026-12-17: "the white texts and other elements needs to be light grey they are too contrasty".

@@ -203,9 +203,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "uade_ins": {
       "platform": "instereo"
     },
-    "synthesis": {
-      "platform": "instereo"
-    },
     "tfmx": {
       "platform": "tfmx-editor"
     },
@@ -2396,7 +2393,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#ffffff",
         "separator": "#ffffff",
         "channelHeaderBg": "#ffffff",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#0000aa"
       },
       "chrome": {
         "panel": "#0000aa",
@@ -3370,6 +3368,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz",
       "btnBg": "#000000",
+      "btnBorder": "#000000",
       "labelText": "#4488ff",
       "sideBg": "#002222"
     },
@@ -3697,7 +3696,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "btnBorder": "#ddffdd",
       "btnText": "#ddffdd"
     },
-    "formats": []
+    "formats": [
+      "synthesis"
+    ]
   },
   "delta-music-ii": {
     "card": {
@@ -4192,6 +4193,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     ],
     "btnBg": "#babba9",
     "btnBorder": "#1c1c1c",
+    "flat": true,
     "labelText": "#010000",
     "sideBg": "#1c1c1c",
     "sideText": "#bcbcb8",
@@ -4235,6 +4237,12 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffffff",
       "#000000"
     ],
+    "btnBg": "#aaaaaa",
+    "btnBorder": "#000000",
+    "btnText": "#000000",
+    "labelText": "#ffffff",
+    "sideBg": "#aaaaaa",
+    "sideText": "#000000",
     "scope": "#000000"
   },
   "symphonie-pro": {
@@ -4319,6 +4327,8 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#f5e5c4",
       "#76573a"
     ],
+    "btnBg": "#b59679",
+    "btnBorder": "#76573a",
     "labelText": "#0b0000",
     "sideBg": "#000000",
     "scope": "#459a49"
@@ -4489,6 +4499,29 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "labelText": "#a6bcce",
     "sideBg": "#73899b",
     "scope": "#445577"
+  },
+  "aegis-sonix": {
+    "font": "topaz",
+    "bevel": [
+      "#ffffff",
+      "#000000"
+    ],
+    "barBevel": [
+      "#ffffff",
+      "#000000"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#000000",
+      "#ffffff"
+    ],
+    "btnBg": "#ffffff",
+    "btnBorder": "#000000",
+    "btnText": "#000000",
+    "labelText": "#ffffff",
+    "sideBg": "#ffffff",
+    "sideText": "#000000",
+    "scope": "#ffffff"
   },
   "renoise": {
     "font": "vga",
@@ -5364,6 +5397,10 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "amiga-checkmark.svg"
   ],
   "voices-8": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "aegis-sonix": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],

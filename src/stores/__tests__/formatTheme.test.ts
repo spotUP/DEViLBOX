@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { contrastRatio } from '@/components/ui/controlColor';
 import {
   formatColumnColor,
   resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
@@ -138,7 +139,7 @@ describe('themeSnapshot edit-row bar bevel', () => {
     expect(bevelOf(keyOf('protracker-2-3-devilbox-layout'))).toEqual({ light: expect.any(String), dark: expect.any(String) });
   });
   it('raises the bar in the MusicLine look with its button bevel, in the button face tone', () => {
-    expect(bevelOf('musicline')).toEqual({ light: '#dadada', dark: '#777777' });
+    expect(bevelOf('musicline')).toEqual({ light: '#e6e6e6', dark: '#7f7f7f' });
   });
   it('lights the bar from the top right in the OctaMED look', () => {
     expect(bevelOf(keyOf('octamed'))?.topRight).toBe(true);
@@ -265,5 +266,19 @@ describe('OctaMED MMD1 song theme', () => {
     expect(theme.colors.textInverse).toBe('#cccccc');
     expect(theme.colors.vuMeter).toBe('#e4b4b8');
     expect(theme.colors.trackerCursorBg).toBe('#ff0000');
+  });
+});
+
+describe('muted text of a format look', () => {
+  it('reads at 4.5:1 on the panels in every look, while the grid keeps the dim empty-cell colour', () => {
+    const low: string[] = [];
+    for (const reg of [formatThemeRegistry, pt23LookRegistry()]) {
+      for (const key of Object.keys(reg.formats)) {
+        const t = resolveTheme(modernTheme, modernTheme, on([key]), reg);
+        if (contrastRatio(t.colors.textMuted, t.colors.bgSecondary) < 4.5) low.push(key);
+        expect(themeSnapshot(t).textMuted, key).toBe(t.colors.cellEmpty);
+      }
+    }
+    expect(low).toEqual([]);
   });
 });

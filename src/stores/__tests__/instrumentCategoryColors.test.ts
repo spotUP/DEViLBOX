@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
 import { hardcoreThemes, modernTheme, themes, type Theme } from '../useThemeStore';
-import { formatThemeRegistry, pt23LookRegistry, resolveTheme } from '../formatTheme';
+import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import {
   COLOUR_CATEGORIES, CONTRAST_FLOOR, MIN_AVOID_DISTANCE, MIN_TEXT_DISTANCE,
   colourDistance, fitColorToTheme, instrumentCategory, instrumentColor, paletteColor, themeCategoryColors, themeSurfaces, washOn,
@@ -125,6 +125,22 @@ describe('instrument category colours', () => {
       }
     }
     expect(spreads).toEqual([]);
+  });
+
+  it('category and picked colours read on every theme in Theme mode Light and Dark', () => {
+    const problems: string[] = [];
+    for (const [id, base] of all) {
+      for (const mode of ['light', 'dark'] as const) {
+        const theme = themeInMode(base, mode);
+        if (theme === base) continue;
+        const set = themeCategoryColors(theme);
+        for (const category of COLOUR_CATEGORIES) problems.push(...clashes(`${id} ${mode} ${category}`, set[category], theme));
+        for (const pick of ['#000000', '#ffffff', '#ef4444']) {
+          problems.push(...clashes(`${id} ${mode} override ${pick}`, fitColorToTheme(pick, theme), theme).filter((p) => p.includes('contrast')));
+        }
+      }
+    }
+    expect(problems.slice(0, 20)).toEqual([]);
   });
 
   it('draws instrument digits darker than the note on a dark theme (PT2.3FC)', () => {

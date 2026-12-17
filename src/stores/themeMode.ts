@@ -46,6 +46,13 @@ const COLOR = /^(#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(.*\))$/i;
 
 const lightnessOf = (color: string): number => linearToLab(parse(color.trim()).rgb)[0];
 
+/** No hue to speak of: a grey, black or white. Anything that is not a colour is not neutral. */
+const isNeutral = (color: string): boolean => {
+  if (!COLOR.test(color.trim())) return false;
+  const [, a, b] = linearToLab(parse(color.trim()).rgb);
+  return Math.hypot(a, b) <= GREY_CHROMA_MAX;
+};
+
 /** `color` at lightness `toL(L)` and chroma `toC(C)`; hue and alpha kept. Anything that is not a colour comes back as is. */
 function recolor(color: string, toL: (L: number) => number, toC = (chroma: number, _L: number) => chroma): string {
   const source = color.trim();
@@ -67,13 +74,14 @@ function recolor(color: string, toL: (L: number) => number, toC = (chroma: numbe
  * `seat` moves the surface side of a region after the mirror (see `seatOf`); a `slide` seat (see `slideSeatOf`)
  * moves the surface side without a mirror and mirrors the text side only when the text is the dark side;
  * a slid surface keeps its hue as a tint (`DARK_TINT_CHROMA`) and the text side lands on light grey (`softenBright`).
+ * A mirror to dark (`seat.text` above `seat.surface`) lands its text side on the same light grey.
  */
 export function flipColor(color: string, seat?: Seat): string {
   const at = (L: number) => (seat?.slide ? L : flipLightness(L));
   const onSurface = (L: number) => !!seat && Math.abs(at(L) - seat.surface) < Math.abs(at(L) - seat.text);
   return recolor(
     color,
-    (L) => (seat && onSurface(L) ? Math.min(1, Math.max(0, at(L) + seat.shift)) : seat?.slide ? softenBright(seat.text < seat.surface ? flipLightness(L) : L) : at(L)),
+    (L) => (seat && onSurface(L) ? Math.min(1, Math.max(0, at(L) + seat.shift)) : seat?.slide ? softenBright(seat.text < seat.surface ? flipLightness(L) : L) : seat && seat.text > seat.surface ? softenBright(at(L)) : at(L)),
     (chroma, L) => (seat?.slide && onSurface(L) ? Math.min(chroma, DARK_TINT_CHROMA) : chroma),
   );
 }
@@ -206,11 +214,17 @@ export function flipRegions<T extends Partial<ThemeColors>>(colors: T, flips: Mo
   const out: Record<string, unknown> = { ...colors };
   for (const [key, value] of Object.entries(colors)) {
     const grid = isGridKey(key);
-    if (KEPT.has(key) || !(grid ? flips.grid : flips.chrome)) continue;
+    if (KEPT.has(key)) continue;
+    if (!(grid ? flips.grid : flips.chrome)) {
+      // A dark grid kept under a panel that went dark is part of the dark variant: its white marks go light grey with the chrome text.
+      // Only its neutral marks: a coloured mark stays the designed colour (instrument colours are fitted against it).
+      if (grid && flips.chrome && (seats.chrome.slide || seats.chrome.text > seats.chrome.surface) && typeof value === 'string' && isNeutral(value)) out[key] = recolor(value, softenBright);
+      continue;
+    }
     let seat = grid ? seats.grid : seats.chrome;
     if (seat.slide && ACCENT_KEYS.has(key)) {
       // Accents already read on a grey panel under light text; under dark text they were fitted dark.
-      if (typeof value === 'string' && seat.text < seat.surface) out[key] = liftAccent(value);
+      if (typeof value === 'string') out[key] = seat.text < seat.surface ? liftAccent(value) : recolor(value, softenBright);
       continue;
     }
     if (seat.slide && isSurfaceKey(key)) seat = { ...seat, text: Infinity };
