@@ -63,7 +63,7 @@ describe('the dub deck asks the right question in each place', () => {
 
   it('keeps the raw send for ALL / NONE and the drain', () => {
     // These are about whether any value is non-zero, floor included.
-    expect(DECK).toContain("{anySend ? 'NONE' : 'ALL'}");
+    expect(DECK).toContain("{anySend ? 'None' : 'All'}");
     expect(DECK).toContain('if (wasActive && !anySend && busEnabled)');
   });
 

@@ -30,7 +30,7 @@ import { advanceNativeSubsong } from './nativeSubsongPlayback';
 import { useWasmPositionStore } from '../../stores/useWasmPositionStore';
 import { JamCrackerEngine } from '../jamcracker/JamCrackerEngine';
 import { getActiveDubBus } from '../dub/DubBus';
-import { asIsolationCapable, getPlayingIsolationEngine, setPlayingIsolationEngine, type IsolationCapableEngine } from '../tone/ChannelRoutedEffects';
+import { asIsolationCapable, getChannelRoutedEffectsManager, getPlayingIsolationEngine, setPlayingIsolationEngine, type IsolationCapableEngine } from '../tone/ChannelRoutedEffects';
 import { needsPaulaOutputStage } from '@engine/paulaOutput';
 import { editedModuleForPlay } from './editedModuleForPlay';
 import { isRowClipPlayer } from '@engine/rowPreview/rowClipPlayer';
@@ -1061,6 +1061,12 @@ export async function startNativeEngines(
               const voiceOutputs = c64SidEngine.getVoiceOutputs();
               if (voiceOutputs) {
                 dubBus.registerSidVoiceTaps(voiceOutputs);
+                // Seed each voice chain from the deck (shape, reverb, sweep).
+                const routed = getChannelRoutedEffectsManager();
+                for (let v = 0; v < voiceOutputs.length; v++) {
+                  const fx = dubBus.getSidPerChannelFx(v);
+                  if (fx) routed?.seedPerChannelFx(v, fx);
+                }
                 console.log('[NativeEngineRouting] Per-voice SID dub taps registered');
               }
               // Make-up boost: when the dub bus is live the SID's dry output

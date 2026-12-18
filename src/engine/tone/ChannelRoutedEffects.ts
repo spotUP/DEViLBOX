@@ -233,6 +233,8 @@ export class ChannelRoutedEffectsManager {
   private channelDubGains: (GainNode | null)[] = new Array(MAX_DUB_CHANNELS).fill(null);
   /** DubBus dry spring input the per-channel FX chains feed; set with the wiring. */
   private drySpringBus: AudioNode | null = null;
+  /** The bus wired in setupDubBusWiring; its SID per-voice chains stand in for ours in SID mode. */
+  private dubBus: import('../dub/DubBus').DubBus | null = null;
   private perChannelFx: Map<number, import('../dub/PerChannelDubFx').PerChannelDubFx> = new Map();
   /** Target gain value each channel should ramp to. Persists across engine rebuilds. */
   private channelDubSendValues: number[] = new Array(MAX_DUB_CHANNELS).fill(0);
@@ -521,6 +523,7 @@ export class ChannelRoutedEffectsManager {
     // - 32 gains and 32 per-channel FX chains, about 200 nodes, processed
     // every quantum on a 7-channel song.
     this.drySpringBus = drySpringBus;
+    this.dubBus = dubBus ?? null;
     const seedFrom = ctx.currentTime;
     for (let ch = 0; ch < MAX_DUB_CHANNELS; ch++) {
       const target = seeded[ch] ?? 0;
@@ -555,19 +558,7 @@ export class ChannelRoutedEffectsManager {
       const fx = new PerChannelDubFx(ctx, busInput, this.drySpringBus);
       g.connect(fx.input);
       this.perChannelFx.set(ch, fx);
-      // Re-apply any stored channel settings (survive song reload / bus recreate)
-      try {
-        const mixer = getMixerStoreRefOrNull();
-        const chState = (mixer?.getState() as { channels?: MixerChannelState[] } | undefined)?.channels?.[ch];
-        if (chState) {
-          fx.setReverbSend(chState.dubReverbSend ?? 0);
-          fx.setSweepAmount(chState.dubSweepAmount ?? 0);
-          fx.setSweepRate(chState.dubSweepRateHz ?? 0.8);
-          fx.setSweepDepth(chState.dubSweepDepthMs ?? 8);
-          fx.setSweepFeedback(chState.dubSweepFeedback ?? 0.5);
-        }
-      } catch { /* ok — store may not be ready on first init */ }
-      this._applyShapeTo(ch, fx);
+      this.seedPerChannelFx(ch, fx);
     } else {
       g.connect(busInput);
     }
@@ -593,9 +584,30 @@ export class ChannelRoutedEffectsManager {
    * lands; Off on an unbuilt channel builds nothing.
    */
   applyChannelShape(ch: number): void {
-    const fx = this.perChannelFx.get(ch);
+    const fx = this.getPerChannelFx(ch);
     if (fx) this._applyShapeTo(ch, fx);
     else if (this.getEffectiveChannelShape(ch).kind !== 'off') this._ensureDubChannel(ch);
+  }
+
+  /**
+   * Put a channel chain at the store's settings: reverb, sweep and shape.
+   * Our own chains call it when built (survives song reload / bus recreate);
+   * the SID per-voice chains DubBus builds call it when registered, or they
+   * start at zero and never hear the deck.
+   */
+  seedPerChannelFx(ch: number, fx: import('../dub/PerChannelDubFx').PerChannelDubFx): void {
+    try {
+      const mixer = getMixerStoreRefOrNull();
+      const chState = (mixer?.getState() as { channels?: MixerChannelState[] } | undefined)?.channels?.[ch];
+      if (chState) {
+        fx.setReverbSend(chState.dubReverbSend ?? 0);
+        fx.setSweepAmount(chState.dubSweepAmount ?? 0);
+        fx.setSweepRate(chState.dubSweepRateHz ?? 0.8);
+        fx.setSweepDepth(chState.dubSweepDepthMs ?? 8);
+        fx.setSweepFeedback(chState.dubSweepFeedback ?? 0.5);
+      }
+    } catch { /* ok — store may not be ready on first init */ }
+    this._applyShapeTo(ch, fx);
   }
 
   private _applyShapeTo(ch: number, fx: import('../dub/PerChannelDubFx').PerChannelDubFx): void {
@@ -605,7 +617,9 @@ export class ChannelRoutedEffectsManager {
 
   /** Get the per-channel effect chain for a tracker channel. */
   getPerChannelFx(ch: number): import('../dub/PerChannelDubFx').PerChannelDubFx | null {
-    return this.perChannelFx.get(ch) ?? null;
+    // SID mode: the voice's chain lives on the bus (registerSidVoiceTaps), and
+    // the deck's shape / reverb / sweep must reach it, not a chain with no input.
+    return this.perChannelFx.get(ch) ?? this.dubBus?.getSidPerChannelFx(ch) ?? null;
   }
 
   private _teardownDubWiring(): void {
@@ -624,6 +638,7 @@ export class ChannelRoutedEffectsManager {
     this.channelDubRetried.clear();
     this.dubBusInput = null;
     this.drySpringBus = null;
+    this.dubBus = null;
   }
 
   /**
