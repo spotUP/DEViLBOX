@@ -15,8 +15,9 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
+import { encodeSynTrackerCell } from '@/lib/import/formats/SynTrackerParser';
 
-const PATTERN_BASE = 0x0800;
+const PATTERN_BASE = 0x0A14;
 const ROWS_PER_PATTERN = 32;
 const BYTES_PER_CELL = 4;
 const BYTES_PER_PATTERN = ROWS_PER_PATTERN * BYTES_PER_CELL; // 128
@@ -49,10 +50,7 @@ export function exportSynTrackerFile(song: TrackerSong): Uint8Array {
         const cellOff = patOff + row * BYTES_PER_CELL;
         if (cellOff + BYTES_PER_CELL > out.length) break;
         const cell = channel.rows[row];
-        out[cellOff] = (cell?.note ?? 0) & 0xff;
-        out[cellOff + 1] = (cell?.instrument ?? 0) & 0xff;
-        out[cellOff + 2] = (cell?.effTyp ?? 0) & 0xff;
-        out[cellOff + 3] = (cell?.eff ?? 0) & 0xff;
+        if (cell) out.set(encodeSynTrackerCell(cell), cellOff);
       }
     }
   }
