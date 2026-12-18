@@ -148,11 +148,19 @@ const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 
 // Pre-compute all 256 hex byte strings
 const HEX_TABLE: string[] = new Array(256);
 const DEC_TABLE: string[] = new Array(256);
-const DEC3_TABLE: string[] = new Array(256);
 for (let i = 0; i < 256; i++) {
   HEX_TABLE[i] = i.toString(16).toUpperCase().padStart(2, '0');
   DEC_TABLE[i] = i.toString(10).padStart(2, '0');
-  DEC3_TABLE[i] = i.toString(10).padStart(3, '0');
+}
+
+/**
+ * Row number text. Base: the user's Number Format setting (Settings > Number Format), always.
+ * Digit count: the design card's `grid` format (hex2/dec2/dec3/hex4, which also sizes the gutter), else 2.
+ */
+export function rowNumberText(rowNum: number, card: ThemeSnapshot['rowNumber'], useHex: boolean): string {
+  const digits = card ? Number(card.slice(-1)) : 2;
+  if (digits === 2 && rowNum < 256) return (useHex ? HEX_TABLE : DEC_TABLE)[rowNum];
+  return rowNum.toString(useHex ? 16 : 10).toUpperCase().padStart(digits, '0');
 }
 
 // Pre-compute single hex digit strings (0-F)
@@ -842,9 +850,7 @@ export class TrackerGLRenderer {
         const tick = (rowNum % hlInterval) + 1;
         lineNumStr = `${beat}.${tick}`;
       } else {
-        const numbers = theme.rowNumber ?? (ui.useHex ? 'hex2' : 'dec2');
-        lineNumStr = numbers === 'hex4' ? rowNum.toString(16).toUpperCase().padStart(4, '0')
-          : (numbers === 'hex2' ? HEX_TABLE : numbers === 'dec3' ? DEC3_TABLE : DEC_TABLE)[rowNum & 0xFF];
+        lineNumStr = rowNumberText(rowNum, theme.rowNumber, ui.useHex);
       }
       const lnColor = this.lit(isHL ? colors.lineNumberHighlight : colors.lineNumber, glow);
       this.setTmpColor(lnColor, ghostAlpha);
@@ -948,8 +954,8 @@ export class TrackerGLRenderer {
             } else {
               switch (col.hexDigits) {
                 case 1:  str = HEX1_TABLE[val & 0xF]; break;
-                case 2:  str = HEX_TABLE[val & 0xFF]; break;
-                case 3:  str = (val & 0xFFF).toString(16).toUpperCase().padStart(3, '0'); break;
+                case 2:  str = col.instrument && !ui.useHex ? DEC_TABLE[val & 0xFF] : HEX_TABLE[val & 0xFF]; break;
+                case 3:  str = (val & 0xFFF).toString(col.instrument && !ui.useHex ? 10 : 16).toUpperCase().padStart(3, '0'); break;
                 default: str = (val & 0xFFFF).toString(16).toUpperCase().padStart(4, '0'); break;
               }
             }
@@ -995,7 +1001,8 @@ export class TrackerGLRenderer {
 
             if (inst !== 0) {
               this.setTmpColor(this.lit(pair ? pair[1] : colors.textInstrument, glow), cellAlpha);
-              this.addGlyphString(HEX_TABLE[inst & 0xFF], px, gy, atlas, this.tmpColor, bold);
+              // Instrument numbers follow Number Format like the instrument list; effect and volume bytes stay hex (nibble commands).
+              this.addGlyphString((ui.useHex ? HEX_TABLE : DEC_TABLE)[inst & 0xFF], px, gy, atlas, this.tmpColor, bold);
             } else if (!ui.blankEmpty) {
               this.setTmpColor(this.lit(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
