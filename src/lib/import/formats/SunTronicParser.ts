@@ -425,6 +425,11 @@ export function parseSunTronicFile(
     // placeholder and UADE handles the audio. A fake offset-0 MOD-cell
     // layout would only game the round-trip ratchet (carrier over garbage),
     // which the honesty rule forbids. Editable score lives on the V1.3 path.
+    // An empty editable grid over a playing song is itself a false statement, so
+    // the song opens in the scope view with the reason (grammar for these
+    // generations: thoughts/shared/research/suntronic-true-pattern-data-2026-12-18.md).
+    gridUnmatchedReason:
+      'this SunTronic file is a raw rip of an early replayer generation; its score is not decoded yet, so no pattern data is shown',
   };
 
   // Smoke validation

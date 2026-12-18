@@ -238,3 +238,15 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     });
   }
 });
+
+describe('SunTronic raw rips (early replayer generations)', () => {
+  const dir = join(process.cwd(), 'public/data/songs/suntronic');
+  for (const name of ['msx-cracktro 2.sun', 'msx-cracktro.sun', 'msx-intro.sun', 'shades.sun', 'shades2.sun']) {
+    it(`${name}: no decoded score, so the song says so instead of showing an empty grid as data`, () => {
+      const data = readFileSync(join(dir, name));
+      const song = parseSunTronicFile(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer, name);
+      expect(song.gridUnmatchedReason).toMatch(/not decoded/);
+      expect(song.patterns.every((p) => p.channels.every((c) => c.rows.every((r) => r.note === 0)))).toBe(true);
+    });
+  }
+});
