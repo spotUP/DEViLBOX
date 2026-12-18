@@ -11,6 +11,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { startWorklet, loadSharedWorkletScripts, songBuffer, stereoOutputs } from '../../__tests__/workletHarness';
 import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
+import { TFMX_NOTE_EFFTYP } from '@/types/tfmxNative';
 
 beforeAll(loadSharedWorkletScripts);
 
@@ -21,7 +22,10 @@ async function meterStep(name: string, step: number): Promise<{ starts: number[]
   const mdat = songBuffer(`public/data/songs/tfmx/mdat.${name}`);
   const song = parseTFMXFile(mdat.slice(0), `mdat.${name}`);
   const pattern = song.patterns[song.tfmxNative!.gridSteps.indexOf(step)];
-  const gridNotes = pattern.channels.map((c) => c.rows.filter((r) => r.note > 0 && r.note < 97).length);
+  // A row is the song's step (owner 2026-12-17): notes of one voice in one row stack, the note column holds one and
+  // each other one shows as a K effect column. Nothing is dropped, so both count.
+  const typs = ['effTyp', 'effTyp2', 'effTyp3', 'effTyp4', 'effTyp5', 'effTyp6', 'effTyp7', 'effTyp8'] as const;
+  const gridNotes = pattern.channels.map((c) => c.rows.reduce((n, r) => n + (r.note > 0 && r.note < 97 ? 1 : 0) + typs.filter((k) => r[k] === TFMX_NOTE_EFFTYP).length, 0));
 
   const { proc, send, posted } = await startWorklet('tfmx', 'TFMX');
   await send({ type: 'loadModule', mdatBuffer: mdat, smplBuffer: songBuffer(`public/data/songs/tfmx/smpl.${name}`), subsong: 0 });
@@ -50,8 +54,8 @@ describe('TFMX channel meters and scopes per grid voice column', () => {
   it('hbtitle step 4: the empty third column gets no note starts, the fourth gets its drums', async () => {
     const { starts, gridNotes, scopeChannels } = await meterStep('hbtitle', 4);
     expect(scopeChannels).toBe(8);
-    // seven drum notes, two of them on one tick: a row is a tick, so six rows hold a note
-    expect(gridNotes.slice(0, 4)).toEqual([4, 6, 0, 6]);
+    // seven drum notes, two of them on one tick: nothing is dropped (owner 2026-12-17), one is in the note column and one in a K effect column, so the grid shows seven
+    expect(gridNotes.slice(0, 4)).toEqual([4, 6, 0, 7]);
     expect(starts[2]).toBe(0);
     expect(starts[3]).toBeGreaterThan(0);
   }, 120000);

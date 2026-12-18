@@ -243,14 +243,22 @@ export interface TFMXNativeData {
    *  the grid position is the row of `tracksteps`: one song position for every view. Maps the step
    *  the decoder plays to the grid. */
   gridSteps: number[];
-  /** Rows are pattern ticks, one row per tick: gridRowTicks[gridPattern][row] is the tick (from the
-   *  step's start) that row plays at (= row). Commands a voice runs on one tick stack in that row. */
+  /** Rows are pattern ticks, gridTicksPerRow ticks apart: gridRowTicks[gridPattern][row] is the tick (from the
+   *  step's start) that row starts at (= row * gridTicksPerRow). Commands a voice runs within one row stack in that row. */
   gridRowTicks: number[][];
+  /** Pattern ticks one grid row spans, one value for the song: the GCD of the ticks of every command, so
+   *  every command sits on a row. A song whose ticks share no step gets its most common wait; commands off a
+   *  row's tick then carry a delay (gridDelays, TFMX_DELAY_EFFTYP). 1: one row per tick. */
+  gridTicksPerRow?: number;
+  /** gridDelays[gridPattern] = flat [fileOffset, delay, column, ...]: the commands of a column that play
+   *  `delay` ticks after their row's own tick (gridRowTicks). Empty when every command sits on a row's tick. */
+  gridDelays?: number[][];
   /** gridStackOffsets[gridPattern] = flat [fileOffset, column, row, ...]: the commands stacked in a row
    *  after its first one (the first is UADEPatternLayout.getCellFileOffset). */
   gridStackOffsets?: number[][];
   /** gridChannelRuns[gridPattern][column] = flat [decoderTick, row, ...] pairs sorted by tick: the row
-   *  each column reaches at each decoder tick from the step's start, loop passes included. */
+   *  each column reaches at each decoder tick from the step's start, loop passes included. The row of a
+   *  command with a delay (gridDelays) is its row plus delay / gridTicksPerRow, so it is not a whole number. */
   gridChannelRuns?: number[][][];
   /** Jiffies (1/50 s) one pattern tick lasts, by grid pattern. */
   gridJiffiesPerTick?: number[];
@@ -272,6 +280,10 @@ export const TFMX_NOTE_EFFTYP = 20;
 export const TFMX_VOLUME_EFFTYP = 21;
 export const TFMX_MACRO_EFFTYP = 22;
 export const TFMX_KEYUP_EFFTYP = 30;
+/** Grid effTyp of a row delay, base-36 'T': the pattern ticks after the row's own tick that the row's commands
+ *  from this column on (up to the next 'T') play at; in front of every other column it also holds for the note
+ *  column. Only in songs whose command ticks share no step (gridTicksPerRow). Editing it moves those commands. */
+export const TFMX_DELAY_EFFTYP = 29;
 
 /** Grid effTyp of a TFMX pattern command byte (F0-FF) shown as its raw nibble, with the colliding ones moved to their own codes. */
 export function tfmxCommandEffTyp(b0: number): number {

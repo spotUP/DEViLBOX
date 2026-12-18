@@ -29,6 +29,16 @@ describe.each(['mdat.hbtitle', 'mdat.turrican_bonus', 'mdat.rocknroll'])('TFMX s
       at.offsets.push(offset);
     }
   });
+  // A row is the song's step (owner 2026-12-17) and can hold several ticks: the note column is the note that sounds
+  // on the row's first tick group (the last note of the commands with the first command's delay). Every other note,
+  // of that tick or a later one, shows as K/M/L.
+  const delayOf = (p: number, offset: number): number => {
+    const d = song.tfmxNative!.gridDelays?.[p] ?? [];
+    for (let i = 0; i < d.length; i += 3) if (d[i] === offset) return d[i + 1];
+    return 0;
+  };
+  const soundingOf = (r: { p: number; offsets: number[] }): number | undefined =>
+    r.offsets.filter((o) => buf[o] < 0xF0 && delayOf(r.p, o) === delayOf(r.p, r.offsets[0])).at(-1);
   const cellOf = (r: { p: number; ch: number; row: number }): TrackerCell => song.patterns[r.p].channels[r.ch].rows[r.row];
   const written = (r: { p: number; ch: number; row: number }, cell: TrackerCell): Uint8Array => {
     const out = buf.slice();
@@ -42,14 +52,15 @@ describe.each(['mdat.hbtitle', 'mdat.turrican_bonus', 'mdat.rocknroll'])('TFMX s
     for (const r of rows) expect(Buffer.compare(written(r, cellOf(r)), buf), `pattern ${r.p} column ${r.ch} row ${r.row}`).toBe(0);
   });
 
-  it('every note of a stack but the last shows as K/M/L effect columns, raw from its bytes, and edits its own command', () => {
+  it('every note of a stack but the one in the note column shows as K/M/L effect columns, raw from its bytes, and edits its own command', () => {
     let shown = 0, split = 0;
     for (const r of rows) {
       const notes = r.offsets.filter((o) => buf[o] < 0xF0);
       const cell = cellOf(r);
       const typs = SLOTS.map(([t]) => cell[t] ?? 0), pars = SLOTS.map(([, v]) => cell[v] ?? 0);
       let from = 0;
-      for (const o of notes.slice(0, -1)) {
+      const sounding = soundingOf(r);
+      for (const o of notes.filter((n) => n !== sounding)) {
         const k = typs.indexOf(TFMX_NOTE_EFFTYP, from);
         if (k < 0 || k + 2 >= SLOTS.length) break; // more than the 8 effect columns hold
         from = k + 1;
@@ -71,7 +82,7 @@ describe.each(['mdat.hbtitle', 'mdat.turrican_bonus', 'mdat.rocknroll'])('TFMX s
   it('a note typed on a stacked row changes the command of the note that sounds, wherever it is stored', () => {
     let apart = 0;
     for (const r of rows) {
-      const sounding = r.offsets.filter((o) => buf[o] < 0xF0).at(-1);
+      const sounding = soundingOf(r);
       const cell = cellOf(r);
       if (sounding === undefined || cell.note < 1 || cell.note >= 76) continue;
       const out = written(r, { ...cell, note: cell.note + 1 });

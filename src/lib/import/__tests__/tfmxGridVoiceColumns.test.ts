@@ -24,6 +24,7 @@ vi.mock('@stores/useInstrumentTypeStore', () => ({
 vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: async () => null }));
 
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
+import { TFMX_NOTE_EFFTYP } from '@/types/tfmxNative';
 
 const DIR = resolve(import.meta.dirname, '../../../../public/data/songs/tfmx');
 
@@ -57,17 +58,19 @@ describe('TFMX grid: a note sits in the column of the voice it plays on (mdat.tu
       // not, and a note on that tick only when its track runs before the ending one.
       const ticks = native.gridRowTicks[gridPattern];
       const end = ticks[ticks.length - 1];
-      // A row is a tick: notes of one voice on the same tick share a row (the last one is the note heard).
-      const before = [0, 1, 2, 3].map(() => new Set<number>()), upTo = [0, 1, 2, 3].map(() => new Set<number>());
+      // A row is the song's step (owner 2026-12-17): notes of one voice in one row stack, the note column holds one
+      // and each other one shows as a K effect column. Nothing is dropped, so every note command counts.
+      const before = [0, 0, 0, 0], upTo = [0, 0, 0, 0];
       entry.voices.forEach((v) => {
         if (v.patternNum < 0) return;
-        rawNoteTicksPerVoice(mdat, native.patternPointers[v.patternNum], end - 1).forEach((ticks, voice) => ticks.forEach((t) => before[voice].add(t)));
-        rawNoteTicksPerVoice(mdat, native.patternPointers[v.patternNum], end).forEach((ticks, voice) => ticks.forEach((t) => upTo[voice].add(t)));
+        rawNoteTicksPerVoice(mdat, native.patternPointers[v.patternNum], end - 1).forEach((ticks, voice) => { before[voice] += ticks.length; });
+        rawNoteTicksPerVoice(mdat, native.patternPointers[v.patternNum], end).forEach((ticks, voice) => { upTo[voice] += ticks.length; });
       });
-      const shown = song.patterns[gridPattern].channels.slice(0, 4).map((c) => c.rows.filter((r) => r.note > 0 && r.note < 97).length);
+      const typs = ['effTyp', 'effTyp2', 'effTyp3', 'effTyp4', 'effTyp5', 'effTyp6', 'effTyp7', 'effTyp8'] as const;
+      const shown = song.patterns[gridPattern].channels.slice(0, 4).map((c) => c.rows.reduce((n, r) => n + (r.note > 0 && r.note < 97 ? 1 : 0) + typs.filter((k) => r[k] === TFMX_NOTE_EFFTYP).length, 0));
       shown.forEach((n, voice) => {
-        expect(n, `step ${step} voice ${voice}`).toBeGreaterThanOrEqual(before[voice].size);
-        expect(n, `step ${step} voice ${voice}`).toBeLessThanOrEqual(upTo[voice].size);
+        expect(n, `step ${step} voice ${voice}`).toBeGreaterThanOrEqual(before[voice]);
+        expect(n, `step ${step} voice ${voice}`).toBeLessThanOrEqual(upTo[voice]);
       });
       voice3Notes += shown[3];
     });
@@ -144,7 +147,8 @@ describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
         for (let i = 0; i + 1 < runs.length; i += 2) {
           if (i >= 2) expect(runs[i]).toBeGreaterThanOrEqual(runs[i - 2]);
           if (i >= 2 && runs[i + 1] < runs[i - 1]) rewinds++;
-          expect(offsetMap(gridPattern, runs[i + 1], ch)).toBeGreaterThanOrEqual(0);
+          // a command off its row's tick has a run row with a fraction (its delay / ticks per row)
+          expect(offsetMap(gridPattern, Math.floor(runs[i + 1]), ch)).toBeGreaterThanOrEqual(0);
         }
       });
     });

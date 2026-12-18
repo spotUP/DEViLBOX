@@ -44,8 +44,8 @@ describe.each(SONGS)('TFMX columns run smoothly: %s', (name, mdatPath, smplPath)
     const buffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
     const song = await parseModuleToSong(new File([mdat], 'mdat.x'), undefined, undefined, undefined, new Map([['smpl.x', buffer(smpl)]]));
     const native = song.tfmxNative!, layout = song.uadePatternLayout!;
-    // One row is one tick in every pattern, so every column scrolls at the same rate whatever its commands wait.
-    native.gridRowTicks.forEach((ticks, p) => ticks.forEach((tick, row) => { if (tick !== row) throw new Error(`pattern ${p} row ${row} is tick ${tick}`); }));
+    // One row is the same number of ticks in every pattern, so every column scrolls at the same rate whatever its commands wait.
+    native.gridRowTicks.forEach((ticks, p) => ticks.forEach((tick, row) => { if (tick !== row * native.gridTicksPerRow!) throw new Error(`pattern ${p} row ${row} is tick ${tick}`); }));
     // The grid position is the trackstep line: the matrix row, the FT2 Pos and the sequence editor show one number.
     native.gridSteps.forEach((step, p) => { if (native.tracksteps[p].stepIndex !== step) throw new Error(`grid position ${p} is step ${step}`); });
     let differs: string | undefined;
@@ -53,23 +53,39 @@ describe.each(SONGS)('TFMX columns run smoothly: %s', (name, mdatPath, smplPath)
     const session = host.open(new Uint8Array(mdat), native.activeSubsong ?? 0, new Uint8Array(smpl));
     const trackRows = createTfmxTrackRows();
     let lastPhase = -1;
-    const reports: { at: number; phase: number; tickSec: number; pattern: number; rows: ReturnType<typeof trackRows> }[] = [];
+    const lastOffsets: number[] = [], lastWaits: number[] = [];
+    const columnOf = (pattern: number, offset: number): number => {
+      const stack = native.gridStackOffsets?.[pattern] ?? [];
+      for (let i = 0; i < stack.length; i += 3) if (stack[i] === offset) return stack[i + 1];
+      for (let ch = 0; ch < layout.numChannels; ch++) for (let row = 0; row < song.patterns[pattern].length; row++) if (layout.getCellFileOffset!(pattern, row, ch) === offset) return ch;
+      return -1;
+    };
+    const reports: { looped: number[]; at: number; phase: number; tickSec: number; pattern: number; rows: ReturnType<typeof trackRows> }[] = [];
     for (let samples = 1024; samples <= SECONDS * RATE; samples += 1024) {
       session.render(1024);
       const tracks = session.tracks()!;
       const clock = session.tickClock();
       expect(clock, 'the decoder reports its tick clock').not.toBeNull();
       const pattern = native.gridSteps.indexOf(tracks[0]);
-      const passed = lastPhase < 0 ? 0 : tfmxTicksPassed(1024, clock![1], lastPhase, clock![0]);
+      // The first report counts the ticks begun since the song started.
+      const passed = tfmxTicksPassed(1024, clock![1], Math.max(0, lastPhase), clock![0]);
       lastPhase = clock![0];
       if (pattern < 0) continue;
       // The decoder's own trackstep line against the grid position, and against the count of lines that are no
       // command line (what the FT2 Pos and the sequence editor showed before).
       const line = tracks[0] - native.firstStep;
       if (pattern !== line) throw new Error(`decoder on trackstep line ${line}, grid position ${pattern}`);
+      // Columns a track went back in (loop, goto): the decoder's own command offset got lower, it read the same
+      // command again (its wait went up).
+      const looped: number[] = [];
+      for (let t = 0; 2 + 2 * t < tracks.length; t++) {
+        const offset = tracks[1 + 2 * t], wait = tracks[2 + 2 * t];
+        if (offset >= 0 && lastOffsets[t] !== undefined && (offset < lastOffsets[t] || (offset === lastOffsets[t] && wait > lastWaits[t]))) looped.push(columnOf(pattern, offset));
+        lastOffsets[t] = offset; lastWaits[t] = wait;
+      }
       const counted = native.tracksteps.slice(0, line).filter((s) => !s.isEFFE).length;
       if (counted !== line) differs ??= `line ${line} was position ${counted} at ${(samples / RATE).toFixed(1)} s`;
-      reports.push({ phase: clock![0], at: samples / RATE, tickSec: clock![1] / RATE, pattern, rows: trackRows(layout, native, pattern, song.patterns[pattern].length, tracks, clock![0], passed) });
+      reports.push({ looped, phase: clock![0], at: samples / RATE, tickSec: clock![1] / RATE, pattern, rows: trackRows(layout, native, pattern, song.patterns[pattern].length, tracks, clock![0], passed) });
     }
 
     console.log(`${name}: trackstep lines ${native.tracksteps.map((s) => (s.isEFFE ? 'E' : 'S')).join('')}; first position that differed before: ${differs ?? 'none in 60 s'}`);
@@ -88,7 +104,11 @@ describe.each(SONGS)('TFMX columns run smoothly: %s', (name, mdatPath, smplPath)
         const rows = timeline.rowsAt(t);
         if (previous && shown === pattern) rows.forEach((row, ch) => {
           const d = row - previous![ch];
-          if (d < -1.5) { step[ch] = NaN; return; }   // the track looped
+          // The track looped. A row is the song's step (owner 2026-12-17), so a loop can be shorter than a row and a
+          // half (hbtitle hi-hat: 8 ticks = one row); then the decoder's own track position says it went back.
+          // Or the step changed: a frame reads the next report once its tick has begun (createTfmxRowTimeline), so it can show
+          // the new step's rows one report before `shown` changes (hbtitle 54.72 s, step 15 to 16: column 0 from 0.895 to 0.020).
+          if (d < -1.5 || (d < -0.001 && reports.some((r) => Math.abs(r.at - t) <= 0.06 && (r.looped.includes(ch) || r.pattern !== shown)))) { step[ch] = NaN; return; }
           frames[ch]++;
           if (d < -0.001) { back[ch]++; firstBack ||= `column ${ch} at ${t.toFixed(3)} s pattern ${shown}: ${previous![ch].toFixed(3)} to ${row.toFixed(3)}`; }
           // A stutter: the column stops and moves again within three frames (a column its track has left rests longer).

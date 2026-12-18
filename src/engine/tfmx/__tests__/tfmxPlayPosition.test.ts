@@ -12,8 +12,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseTFMXFile, tfmxTrackTiming } from '@/lib/import/formats/TFMXParser';
-import { tfmxGridPositionAt } from '@/engine/tfmx/tfmxPlayPosition';
+import { parseTFMXFile, tfmxCommandTicks, tfmxTrackTiming } from '@/lib/import/formats/TFMXParser';
+import { tfmxCommandDelay, tfmxGridPositionAt } from '@/engine/tfmx/tfmxPlayPosition';
 
 const bytes = readFileSync('public/data/songs/tfmx/mdat.turrican_bonus');
 const song = parseTFMXFile(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, 'mdat.turrican_bonus');
@@ -85,7 +85,12 @@ describe('TFMX: the grid follows the decoder position (mdat.turrican_bonus)', ()
           if (row === ticks.length) { const s = native.gridStackOffsets?.[p] ?? []; for (let i = 0; i < s.length; i += 3) if (s[i] === cmd.fileOffset) row = s[i + 2]; } // stacked on its tick
           // only a command the step ends before (first F0 of any track) is left out
           if (row === ticks.length) { expect(tick, `step ${step.stepIndex} track ${ch} shows offset ${cmd.fileOffset}`).toBeGreaterThanOrEqual(ticks[ticks.length - 1]); break; }
-          expect(ticks[row], `step ${step.stepIndex} voice ${ch} offset ${cmd.fileOffset}`).toBe(tick);
+          // A row is the song's step (owner 2026-12-17), so a command off the step sits on its row with a delay:
+          // row tick + delay is the tick the decoder plays it.
+          let delay = 0;
+          const delays = native.gridDelays?.[p] ?? [];
+          for (let i = 0; i < delays.length; i += 3) if (delays[i] === cmd.fileOffset) delay = delays[i + 1];
+          expect(ticks[row] + delay, `step ${step.stepIndex} voice ${ch} offset ${cmd.fileOffset}`).toBe(tick);
           tick += holds(cmd.fileOffset);
           compared++;
         }
@@ -130,17 +135,27 @@ describe('TFMX: the grid follows the decoder position (mdat.turrican_bonus)', ()
     for (let p = 0; p < song.patterns.length && checked < 50; p++) {
       const ticks = native.gridRowTicks[p];
       for (let row = 0; row < ticks.length; row++) {
-        const offset = layout.getCellFileOffset!(p, row, 0);
-        if (offset < 0) continue;
-        let next = row + 1;
-        while (next < ticks.length && layout.getCellFileOffset!(p, next, 0) < 0) next++;
-        const duration = next < ticks.length ? ticks[next] - ticks[row] : 0;
+        const first = layout.getCellFileOffset!(p, row, 0);
+        if (first < 0) continue;
+        // The row's command that holds the voice: its first, or one stacked after it (a note, then an F3 wait).
+        const stacked = native.gridStackOffsets?.[p] ?? [];
+        const inRow = [first];
+        for (let i = 0; i + 2 < stacked.length; i += 3) if (stacked[i + 1] === 0 && stacked[i + 2] === row) inRow.push(stacked[i]);
+        const offset = inRow.find((o) => tfmxCommandTicks(bytes, o) >= 3);
+        if (offset === undefined) continue;
+        // A row is the song's step (owner 2026-12-17), not a tick: the command plays on row tick + delay, holds the
+        // ticks the decoder gives it (Chris/Pattern.cpp), and the cursor is on the row that holds the tick playing.
+        const rowStep = native.gridTicksPerRow ?? 1;
+        const start = ticks[row] + tfmxCommandDelay(native.gridDelays?.[p], offset, 0);
+        const held = tfmxCommandTicks(bytes, offset);
+        const duration = start + held <= ticks[ticks.length - 1] + rowStep ? held : 0; // the hold ends inside the pattern
         if (duration < 3) continue;
         // decoder wait counts down duration - 1 .. 0 while the voice holds this command
         for (let wait = duration - 1; wait >= 0; wait--) {
-          const at = tfmxGridPositionAt(layout, native.gridSteps, native.gridRowTicks, rowCount, native.gridSteps[p], offset, wait)!;
+          const at = tfmxGridPositionAt(layout, native.gridSteps, native.gridRowTicks, rowCount, native.gridSteps[p], offset, wait, native.gridStackOffsets, native.gridDelays)!;
           expect(at.pattern).toBe(p);
-          expect(ticks[at.row], `pattern ${p} row ${row} wait ${wait}`).toBe(ticks[row] + duration - 1 - wait);
+          const playing = start + duration - 1 - wait;
+          expect(ticks[at.row], `pattern ${p} row ${row} wait ${wait}`).toBe(playing - (playing % rowStep));
         }
         checked++;
       }

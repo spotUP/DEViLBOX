@@ -852,7 +852,7 @@ export async function startNativeEngines(
             const { uadePatternLayout: layout, tfmxNative } = useFormatStore.getState();
             if (!layout || !tfmxNative) return;
             const patterns = useTrackerStore.getState().patterns;
-            const at = tfmxGridPositionAt(layout, tfmxNative.gridSteps, tfmxNative.gridRowTicks, (p) => patterns[p]?.length ?? 0, u.step, u.patternOffset, u.wait ?? -1, tfmxNative.gridStackOffsets);
+            const at = tfmxGridPositionAt(layout, tfmxNative.gridSteps, tfmxNative.gridRowTicks, (p) => patterns[p]?.length ?? 0, u.step, u.patternOffset, u.wait ?? -1, tfmxNative.gridStackOffsets, tfmxNative.gridDelays);
             if (!at) return;
             const ms = u.elapsedMs ?? 0;
             if (u.step !== stepStart.step) stepStart = { step: u.step, ms };
@@ -860,7 +860,8 @@ export async function startNativeEngines(
             const jiffiesPerTick = tfmxNative.gridJiffiesPerTick?.[at.pattern];
             // Columns follow the decoder's own track positions; the parser's time model only without them (a decoder build before tfmx_module_track_positions).
             const tickNow = u.audioTime !== undefined && u.tickPhase !== undefined && u.tickSec ? { at: u.audioTime, phase: u.tickPhase } : null;
-            const ticksPassed = tickNow && lastTick ? tfmxTicksPassed(tickNow.at - lastTick.at, u.tickSec!, lastTick.phase, tickNow.phase) : 0;
+            // The first report of a song (within two report intervals of its start) counts the ticks begun since the song started, from the decoder's own elapsed time.
+            const ticksPassed = !tickNow ? 0 : lastTick ? tfmxTicksPassed(tickNow.at - lastTick.at, u.tickSec!, lastTick.phase, tickNow.phase) : ms <= 50 ? tfmxTicksPassed(ms / 1000, u.tickSec!, 0, tickNow.phase) : 0;
             lastTick = tickNow;
             const rowsAt = u.tracks ? trackRows(layout, tfmxNative, at.pattern, patterns[at.pattern]?.length ?? 0, u.tracks, u.tickPhase ?? 0, ticksPassed) : undefined;
             const channelRows = rowsAt

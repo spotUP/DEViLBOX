@@ -9,7 +9,11 @@ import type { TrackerSong } from '../TrackerReplayer';
 import type { LiveCellEdit } from '../replayer/liveCellEdits';
 import { tfmxCommandTicks } from '@/lib/import/formats/TFMXParser';
 
-/** True when one of the edited cells holds its voice a different number of ticks than the command it replaces. */
+/**
+ * True when one of the edited cells gives a command a different number of ticks than the command it replaces.
+ * Each command word is compared on its own: a delay edit (TFMX_DELAY_EFFTYP) takes ticks from one wait and gives
+ * them to another, so the row's sum stays the same while its commands move.
+ */
 export function editChangesTfmxTicks(song: TrackerSong, edits: readonly LiveCellEdit[]): boolean {
   const layout = song.uadePatternLayout;
   const bytes = song.tfmxFileData ? new Uint8Array(song.tfmxFileData) : null;
@@ -21,13 +25,12 @@ export function editChangesTfmxTicks(song: TrackerSong, edits: readonly LiveCell
     // A stacked row encodes to several commands: compare the ticks of them all.
     const encoded = layout.encodeCell(cell, stored, channel, pattern, row);
     if (at + encoded.length > bytes.length) return false;
-    let before = 0, after = 0;
-    for (let i = 0; i + 4 <= encoded.length; i += 4) { after += tfmxCommandTicks(encoded, i); before += tfmxCommandTicks(bytes, at + i); }
+    for (let i = 0; i + 4 <= encoded.length; i += 4) if (tfmxCommandTicks(encoded, i) !== tfmxCommandTicks(bytes, at + i)) return true;
     for (const run of layout.extraCellRuns?.(pattern, row, channel, cell) ?? []) {
       if (run.offset + 4 > bytes.length) continue;
-      after += tfmxCommandTicks(run.bytes, 0); before += tfmxCommandTicks(bytes, run.offset);
+      if (tfmxCommandTicks(run.bytes, 0) !== tfmxCommandTicks(bytes, run.offset)) return true;
     }
-    return after !== before;
+    return false;
   });
 }
 
