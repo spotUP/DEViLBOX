@@ -109,7 +109,8 @@ export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: nu
 function rowAtTick(rowTicks: readonly number[], row: number, local: number): number {
   let at = row;
   while (at + 1 < rowTicks.length && rowTicks[at + 1] <= local) at++;
-  const span = at + 1 < rowTicks.length ? rowTicks[at + 1] - rowTicks[at] : 0;
+  // The last row is as long as the row before it: it runs on to the pattern's end and does not stand still.
+  const span = at + 1 < rowTicks.length ? rowTicks[at + 1] - rowTicks[at] : at > 0 ? rowTicks[at] - rowTicks[at - 1] : 0;
   return span > 0 ? at + Math.min(1, (local - rowTicks[at]) / span) : at;
 }
 
@@ -145,6 +146,7 @@ export function createTfmxTrackRows(): (
   let cells = new Map<number, [number, number]>();
   let cellsOf: { layout: unknown; pattern: number; rowCount: number } | null = null;
   let step = -1;
+  let stepTick = 0;
   let rows: number[] = [];
   // Per track: the command it is on and its wait when it came there (top).
   const seen: { offset: number; wait: number; top: number }[] = [];
@@ -171,9 +173,13 @@ export function createTfmxTrackRows(): (
     let stepPlayed = -1;
     if (tracks[0] !== step || rows.length !== layout.numChannels) {
       if (tracks[0] !== step) for (const at of seen) if (at && at.offset >= 0) stepPlayed = Math.max(stepPlayed, ticksPassed - at.wait - 1, 0);
+      // The tick of the step now playing: at a new step the ticks it has played, at the first report the ticks begun since the song started.
+      if (tracks[0] !== step) stepTick = step < 0 ? ticksPassed : Math.max(stepPlayed, 0);
+      else stepTick += ticksPassed;
       step = tracks[0];
       rows = new Array<number>(layout.numChannels).fill(0);
-    }
+    } else stepTick += ticksPassed;
+    const stepAt = stepTick + tickPhase;
     const rowTicks = grid.gridRowTicks[pattern];
     const runs = grid.gridChannelRuns?.[pattern];
     // Per playing track: its column, whether it owns the column, the command's row, and the pattern tick it is at (-1: the pattern has no tick table).
@@ -195,14 +201,18 @@ export function createTfmxTrackRows(): (
       playing.push([ch, owns, cellRow, rowTicks && rowTicks[cellRow] !== undefined ? rowTicks[cellRow] + tfmxCommandDelay(grid.gridDelays?.[pattern], offset, ch) + (at.top - wait) + tickPhase : -1]);
     }
     const held = rows;
-    const rowsAt: TfmxRowsAt = (aheadTicks) => {
+    const rowsAt: TfmxRowsAt = (aheadTicks, shared) => {
       const owner: (number | undefined)[] = [];
       const other: (number | undefined)[] = [];
       for (const [ch, owns, cellRow, tick] of playing) {
         const into = owns ? owner : other;
         into[ch] = Math.max(into[ch] ?? -1, tick >= 0 && rowTicks ? rowAtTick(rowTicks, cellRow, tick + aheadTicks) : cellRow);
       }
-      return held.map((row, ch) => owner[ch] ?? other[ch] ?? row);
+      if (!shared) return held.map((row, ch) => owner[ch] ?? other[ch] ?? row);
+      // One row for the whole grid: the step's own tick, counted from the decoder's tick clock. No track's row serves:
+      // a track that loops is behind the step, and one that stopped holds at its last command.
+      const row = rowTicks && rowTicks.length > 0 ? rowAtTick(rowTicks, 0, stepAt + aheadTicks) : Math.max(0, ...held);
+      return held.map(() => row);
     };
     rows = rowsAt(0);
     last = { rowsAt, phase: tickPhase };
@@ -215,8 +225,12 @@ export function tfmxTicksPassed(dtSec: number, tickSec: number, phaseBefore: num
   return Math.max(0, Math.round(dtSec / tickSec + phaseBefore - phaseNow));
 }
 
-/** Column rows `aheadTicks` pattern ticks after one position report (createTfmxTrackRows). */
-export type TfmxRowsAt = (aheadTicks: number) => number[];
+/**
+ * Column rows `aheadTicks` pattern ticks after one position report (createTfmxTrackRows). With `shared` every
+ * column is on one row, the furthest playing track's: the grid scrolls as one, as a tracker's does (owner
+ * 2026-12-18: columns each on their own track's row stopped, jumped and slid out of the grid one by one).
+ */
+export type TfmxRowsAt = (aheadTicks: number, shared?: boolean) => number[];
 
 /**
  * The column rows on the audio clock. Position reports come every 1024 samples and reach the display

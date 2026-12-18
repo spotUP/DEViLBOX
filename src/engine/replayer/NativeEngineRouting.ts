@@ -863,7 +863,9 @@ export async function startNativeEngines(
             // The first report of a song (within two report intervals of its start) counts the ticks begun since the song started, from the decoder's own elapsed time.
             const ticksPassed = !tickNow ? 0 : lastTick ? tfmxTicksPassed(tickNow.at - lastTick.at, u.tickSec!, lastTick.phase, tickNow.phase) : ms <= 50 ? tfmxTicksPassed(ms / 1000, u.tickSec!, 0, tickNow.phase) : 0;
             lastTick = tickNow;
-            const rowsAt = u.tracks ? trackRows(layout, tfmxNative, at.pattern, patterns[at.pattern]?.length ?? 0, u.tracks, u.tickPhase ?? 0, ticksPassed) : undefined;
+            const trackRowsAt = u.tracks ? trackRows(layout, tfmxNative, at.pattern, patterns[at.pattern]?.length ?? 0, u.tracks, u.tickPhase ?? 0, ticksPassed) : undefined;
+            // The grid scrolls as one: every column on the furthest playing track's row (TfmxRowsAt shared).
+            const rowsAt = trackRowsAt && ((aheadTicks: number) => trackRowsAt(aheadTicks, true));
             const channelRows = rowsAt
               ? rowsAt(0)
               : runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, (ms - stepStart.ms) / 20 / jiffiesPerTick, tfmxNative.gridRowTicks[at.pattern]) : undefined;

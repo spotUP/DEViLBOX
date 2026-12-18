@@ -751,7 +751,10 @@ export function parseTFMXFile(
     const stacks = new Map<number, TFMXStackEntry[]>();
     const stackOffsets: number[] = [];
     let used = 0, overflow = false;
-    for (let tick = 0, row = 0; tick <= lastTick; tick += step, row++) {
+    // Rows run to the step's end, not only to its last command as written: a track that loops, or waits on its last
+    // command, plays on past it, and with no rows there the play row stood still until the step changed (owner
+    // 2026-12-18, mdat.hbtitle step 4: 9 rows shown of a 16-row step, the grid stopped for 1.3 s, then jumped).
+    for (let tick = 0, row = 0; tick <= Math.max(lastTick, stepLen - 1); tick += step, row++) {
       rowTicks.push(tick);
       for (let ch = 0; ch < NUM_CHANNELS; ch++) {
         const cmds: DecodedTFMXCommand[] = [], delays: number[] = [];

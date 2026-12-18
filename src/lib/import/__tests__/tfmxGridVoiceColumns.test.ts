@@ -105,8 +105,8 @@ describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
     expect(tfmxChannelRowsAt(runs, 1, rowTicks)).toEqual([0.5, 0.5]); // before its first run column 1 runs from row 0 on the step clock
     expect(tfmxChannelRowsAt(runs, 3, rowTicks)).toEqual([1.5, 1.5]);
     expect(tfmxChannelRowsAt(runs, 6, rowTicks)).toEqual([2.5, 2.5]);
-    expect(tfmxChannelRowsAt(runs, 9.5, rowTicks)).toEqual([3, 3]); // last row: no later tick to run to
-    expect(tfmxChannelRowsAt(runs, 11, rowTicks)).toEqual([0.5, 3]); // loop pass rewinds column 0 only
+    expect(tfmxChannelRowsAt(runs, 9.5, rowTicks)).toEqual([3.375, 3.375]); // last row: as long as the row before it, it runs on to the step's end
+    expect(tfmxChannelRowsAt(runs, 11, rowTicks)).toEqual([0.5, 3.75]); // loop pass rewinds column 0 only
   });
 
   it('a column never falls back to the shared row (-1): idle columns rest, late columns run on the step clock', async () => {
@@ -117,7 +117,7 @@ describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
     const runs = [[0, 0], [4, 2], []];
     expect(tfmxChannelRowsAt(runs, 2, rowTicks)).toEqual([1, 1, 0]);
     expect(tfmxChannelRowsAt(runs, 4, rowTicks)).toEqual([2, 2, 0]); // column 1 meets its first command without a jump
-    expect(tfmxChannelRowsAt(runs, 9, rowTicks)).toEqual([3, 3, 0]);
+    expect(tfmxChannelRowsAt(runs, 9, rowTicks)).toEqual([3.25, 3.25, 0]);
     expect(tfmxChannelRowsAt([[], [3, 1]], 1)).toEqual([0, 0]); // no row ticks: row 0 until the first run
   });
 
