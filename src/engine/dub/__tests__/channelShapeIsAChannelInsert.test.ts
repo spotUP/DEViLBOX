@@ -80,6 +80,8 @@ interface RenderOpts {
   send?: number;
   /** 'wholeMix': no isolation engine, the engine reports it cannot isolate. */
   engine?: 'channels' | 'wholeMix';
+  /** Give channel 0 a mixer insert effect, so a mixer slot isolates it (the owner's MOD case). */
+  insert?: boolean;
 }
 
 async function render(opts: RenderOpts): Promise<Render> {
@@ -160,6 +162,13 @@ async function render(opts: RenderOpts): Promise<Render> {
   const send = opts.send ?? 1;
   store.setChannelDubSend(0, send);
   store.setChannelDubSend(1, send);
+  if (opts.insert) {
+    // Store state, then the store's own slot rebuild; addChannelInsertEffect would
+    // also wire the Tone strip, which lives on another context in this rig.
+    const fx = { id: 'shape-test-comp', category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: {}, selectedChannels: [] };
+    useMixerStore.setState(s => ({ channels: s.channels.map((c, i) => (i === 0 ? { ...c, insertEffects: [fx] } : c)) }) as never);
+    await (await import('@stores/useMixerStore')).rebuildWasmEffectsNow();
+  }
   await realDelay(300);
   store.setChannelDubShape(0, opts.shape, opts.value ?? CHANNEL_SHAPES[opts.shape].defaultValue);
   // The swap runs inside a 6 ms duck on the rig's audio-locked clock; land it,
@@ -183,12 +192,13 @@ async function render(opts: RenderOpts): Promise<Render> {
     merger.connect(ctx.destination);
     rig.node<GainNode>('master').gain.value = 0;
   }
-  const stage = mgr.getPerChannelFx(0)?.shape ?? null;
+  const stage = mgr.getSlotForChannel(0)?.shapeStage ?? mgr.getPerChannelFx(0)?.shape ?? null;
   const kindInGraph = stage?.kind ?? null;
   const builds = stage?.builds ?? 0;
   const out = await rig.render([{ at: 0, run: () => rig.bus.setSettings({ enabled: true, returnGain: opts.returnGain ?? 0.85, springWet: 0, plateStage: 'off' }) }]);
   cre.disposeChannelRoutedEffectsManager();
   store.setChannelDubShape(0, 'off');
+  if (opts.insert) useMixerStore.setState(s => ({ channels: s.channels.map((c, i) => (i === 0 ? { ...c, insertEffects: [] } : c)) }) as never);
   store.setChannelDubSend(0, 0);
   store.setChannelDubSend(1, 0);
   return { out, kindInGraph, builds };
@@ -246,14 +256,14 @@ describe('a channel shaping slot is an insert on its own channel', () => {
 });
 
 describe('the Low Pass cutoff is heard on the dry mix with every send at 0', () => {
-  it.each(['channels', 'wholeMix'] as const)('%s engine', async (engine) => {
-    const dry = { measure: 'master' as const, returnGain: 0, send: 0, engine };
+  it.each([['channels', false], ['wholeMix', false], ['channels', true]] as const)('%s engine, channel insert effect %s', async (engine, insert) => {
+    const dry = { measure: 'master' as const, returnGain: 0, send: 0, engine, insert };
     const off = await render({ ...dry, shape: 'off' });
     const open = await render({ ...dry, shape: 'lpf', value: 8000 });
     const shut = await render({ ...dry, shape: 'lpf', value: 200 });
     expect(shut.kindInGraph, 'the store action never reached strip 1\'s chain').toBe('lpf');
     const cutoffMove = diffDb(open.out, shut.out);
-    console.log(`[shape] ${engine}: cutoff 8000 -> 200 Hz moves the dry master ${cutoffMove.toFixed(1)} dBFS; off -> 200 Hz ${diffDb(off.out, shut.out).toFixed(1)}`);
+    console.log(`[shape] ${engine}${insert ? ' + insert' : ''}: cutoff 8000 -> 200 Hz moves the dry master ${cutoffMove.toFixed(1)} dBFS; off -> 200 Hz ${diffDb(off.out, shut.out).toFixed(1)}`);
     expect(cutoffMove, 'moving the cutoff did nothing to the dry mix').toBeGreaterThan(MASTER_CHANGE_DBFS);
     expect(diffDb(off.out, shut.out), 'a shut Low Pass did nothing to the dry mix').toBeGreaterThan(MASTER_CHANGE_DBFS);
   }, 180_000);

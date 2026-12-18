@@ -195,6 +195,13 @@ interface IsolationSlot {
   routedCount: number;
   /** Nodes the master FX graph made around the routed effects (calibration gains, bass-lock split); disposed with the slot. */
   graphNodes: Tone.ToneAudioNode[];
+  /**
+   * The channel's dub shape slot as the first insert of a one-channel slot
+   * (outputGain -> stage -> shapeOut -> effects). The slot already takes the
+   * channel out of the main mix, so a second slot for the shape would play it twice.
+   */
+  shapeStage: ChannelShapeStage | null;
+  shapeOut: GainNode | null;
 }
 
 /** Sends a channel strip into a node, or back to the master input with null (ToneEngine.setChannelStripDestination). */
@@ -656,6 +663,9 @@ export class ChannelRoutedEffectsManager {
   /** Put the channel's insert at the store's shape: built for a kind, released for Off (bypass). */
   private async _syncShapeInsert(ch: number, engine?: IsolationCapableEngine): Promise<void> {
     const { kind, value } = this.getEffectiveChannelShape(ch);
+    // A channel alone in a mixer-insert slot gets the shape at the head of that slot (the owner's MOD case: every strip had inserts, so no channel got a shape insert).
+    const own = this.slots.find(s => s?.shapeStage && s.channels[0] === ch);
+    if (own?.shapeStage) { own.shapeStage.set(kind, value); return; }
     if (kind === 'off' && !this.shapeInserts.has(ch)) return;
     if (!engine) engine = (await getActiveIsolationEngine()) ?? undefined;
     const ins = this.shapeInserts.get(ch); // re-read: another sync may have run during the await
@@ -1215,8 +1225,12 @@ export class ChannelRoutedEffectsManager {
         : null;
       const chain: IsolationSlot['effectNodes'] = [...effectNodes.slice(0, insertNodeCount), ...(graph ? [graph.input] : [])];
       const chainOut = graph ? graph.output : chain[chain.length - 1];
+      // shortcut: a slot shared by several channels has no per-channel point, so their shape stays on the send; upgrade by giving each channel its own slot.
+      const shapeOut = planned.channels.length === 1 ? audioContext.createGain() : null;
+      const shapeStage = shapeOut ? new ChannelShapeStage(audioContext, outputGain, shapeOut, shapeOut.gain) : null;
+      if (shapeStage) { const { kind, value } = this.getEffectiveChannelShape(planned.channels[0]); shapeStage.set(kind, value); }
       try {
-        connectAudio(outputGain, chain[0]);
+        connectAudio(shapeOut ?? outputGain, chain[0]);
         for (let i = 0; i < chain.length - 1; i++) {
           connectAudio(chain[i], chain[i + 1]);
         }
@@ -1225,6 +1239,8 @@ export class ChannelRoutedEffectsManager {
         console.warn(`[ChannelRoutedEffects] Failed to wire the effects of ch${planned.channels.map(c => c + 1).join('+')}, channels back in the main mix:`, e);
         try { workletNode.disconnect(outputGain, outputIndex); } catch { /* */ }
         engine.removeIsolation(slotIdx);
+        shapeStage?.dispose();
+        try { shapeOut?.disconnect(); } catch { /* */ }
         for (const n of [...effectNodes, ...(graph?.owned ?? [])]) { try { n.dispose(); } catch { /* */ } }
         continue;
       }
@@ -1250,6 +1266,8 @@ export class ChannelRoutedEffectsManager {
         stripJunction,
         routedCount: planned.routed.length,
         graphNodes: graph?.owned ?? [],
+        shapeStage,
+        shapeOut,
       };
 
       console.log(`[ChannelRoutedEffects] Slot ${slotIdx}: ch${planned.channels.map(c => c + 1).join('+')} → ${enabledEffects.map(e => e.type).join(' → ')} (mask=0x${channelMask.toString(16)}) via worklet output[${outputIndex}]`);
@@ -1416,6 +1434,8 @@ export class ChannelRoutedEffectsManager {
         try { node.disconnect(); } catch { /* */ }
         try { node.dispose(); } catch { /* */ }
       }
+      slot.shapeStage?.dispose();
+      try { slot.shapeOut?.disconnect(); } catch { /* */ }
       try { slot.outputGain.disconnect(); } catch { /* */ }
       // Drop the worklet -> outputGain edge too. Left in place, every Auto FX
       // toggle stacked one more dead GainNode on each slot output (8 toggles:
