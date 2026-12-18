@@ -16,7 +16,10 @@ honest notice (section 2, step 8) and keep UADE playback.
 
 1. **Get the real player.** `third-party/uade-3.05/amigasrc/players/wanted_team/CustomMade/CustomMade_v1.asm`. It scans
    the module for code signatures (`InitPlayer`) and runs its own embedded replayer, so it is exactly what UADE plays.
-   Look for the same layout under `third-party/uade-3.05/amigasrc/players/` for the next format.
+   For the next format, look first in `third-party/nuade/players/<format>/`: nuade holds C ports of
+   125 Amiga players (SunTronic, TFMX-class composers, Hippel, Rob Hubbard, Ben Daglish and more), the
+   easiest source to read the grammar from and the same code nuade-wasm runs, so its per-tick state is
+   the reference trace. Then check against the assembly under `third-party/uade-3.05/amigasrc/players/`.
 2. **Write the grammar down with line numbers** before touching code. The research note is
    `thoughts/shared/research/custommade-decode-from-player-2026-12-17.md` (git-ignored, local). It holds: the
    signature table (what `InitPlayer` finds: arpeggio table, play routine, SongsTab, SamplesInfo), the instrument
@@ -91,7 +94,7 @@ honest notice (section 2, step 8) and keep UADE playback.
 
 ## 4. Checklist for the next format
 
-1. Find the player source under `third-party/uade-3.05/amigasrc/players/`; none: stop at the honest notice.
+1. Find the player source: first `third-party/nuade/players/<format>/` (C port), then `third-party/uade-3.05/amigasrc/players/` (assembly); neither: stop at the honest notice.
 2. Write `thoughts/shared/research/<format>-decode-from-player-<date>.md`: signatures, records, command table with line
    numbers, then a guess-vs-player table for the current parser.
 3. Fix `src/lib/import/formats/<Format>Parser.ts` (decoder in wasm/C++ if the project rule for that format family
