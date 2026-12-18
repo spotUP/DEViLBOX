@@ -2694,9 +2694,14 @@ export async function tryRouteFormat(
   }
 
   // ── SynTracker (.synmod) ──────────────────────────────────────────────────
+  // Dispatch on our own detection, never on UADE's reported player name: that name
+  // did not match the SynTracker route, so the file fell to the scan grid.
   if (matchesExt(filename, ['synmod'])) {
-    const { parseUADEFile } = await import('@lib/import/formats/UADEParser');
-    return parseUADEFile(buffer, toUADEPrefixName(originalFileName, ['synmod']), prefs.uade ?? 'enhanced', subsong, preScannedMeta, companionFiles, uadeEngine);
+    const synCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['synmod']) };
+    const { isSynTrackerFormat, parseSynTrackerFile } = await import('@lib/import/formats/SynTrackerParser');
+    return withNativeThenUADE('syntracker', synCtx,
+      (buf: Uint8Array | ArrayBuffer, name: string) => isSynTrackerFormat(buf as ArrayBuffer) ? parseSynTrackerFile(buf as ArrayBuffer, name) : null,
+      'SynTrackerParser', { injectUADE: true });
   }
   // ── Mark II (.mk2 / .mkii / MK2.* prefix) ────────────────────────────────
   // Editable step grid (MarkIIParser.ts); playback is the native replayer.
