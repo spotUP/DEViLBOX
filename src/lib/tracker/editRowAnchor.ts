@@ -93,6 +93,25 @@ export function noteGlow(behind: number, dwell: number): number {
   return Math.max(0, 1 - (behind - 1 + dwell) / GLOW_TRAIL_ROWS);
 }
 
+/** Grid note value of a note-off; it ends a note, so it does not light the cell. */
+const NOTE_OFF = 97;
+
+/**
+ * Whether a channel's cell holds a note that sounds on its row, the only thing note glow may light.
+ * Effect, volume or instrument data alone never glow. Format columns (`columns` + `params`): any
+ * non-empty note column; fixed columns: any note column with a note other than note-off.
+ */
+export function cellGlows(
+  cell: { note?: number; extraNotes?: readonly { note?: number }[]; params?: readonly number[] },
+  columns?: readonly { type: string; emptyValue: number }[] | null,
+): boolean {
+  if (columns && cell.params) {
+    return columns.some((c, i) => c.type === 'note' && (cell.params![i] ?? c.emptyValue) !== c.emptyValue);
+  }
+  const sounds = (n: number | undefined) => !!n && n !== NOTE_OFF;
+  return sounds(cell.note) || !!cell.extraNotes?.some((x) => sounds(x.note));
+}
+
 type RGBA = [number, number, number, number];
 
 /**

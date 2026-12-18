@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { columnBarRow, editBarRow, glowDwell, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
+import { cellGlows, columnBarRow, editBarRow, glowDwell, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -123,5 +123,19 @@ describe('highlighted row of a column with its own play row (TFMX, smooth scroll
     expect(worstOwn).toBeLessThanOrEqual(0.5);
     expect(columnBarRow(16, -1, 17)).toBe(17); // no row of its own: the view's bar row
     expect(columnBarRow(16, 5, 16)).toBe(16);  // stepped scrolling: whole rows, the play row
+  });
+});
+
+describe('cellGlows', () => {
+  const cols = [{ type: 'note', emptyValue: 0 }, { type: 'hex', emptyValue: 0 }];
+  it('a cell with a note glows', () => {
+    expect(cellGlows({ note: 49 })).toBe(true);
+    expect(cellGlows({ note: 0, extraNotes: [{ note: 30 }] })).toBe(true);
+    expect(cellGlows({ params: [12, 0] }, cols)).toBe(true);
+  });
+  it('effect, volume or instrument data alone never glows', () => {
+    expect(cellGlows({ note: 0 })).toBe(false);
+    expect(cellGlows({ note: 97 })).toBe(false);
+    expect(cellGlows({ params: [0, 0x0f] }, cols)).toBe(false);
   });
 });

@@ -11,7 +11,7 @@
  */
 
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
+import { cellGlows, glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
 import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
@@ -838,7 +838,6 @@ export class TrackerGLRenderer {
       // row before it sounds when scrolling smoothly. Active row = white, rows above fade out.
       const heardBehind = isPlaying && !isGhostRow ? currentRow - i : -1;
       let behind = heardBehind;
-      let glow = noteGlow(behind, dwell);
       let bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
       const grad = this.rowGrad;
@@ -852,7 +851,8 @@ export class TrackerGLRenderer {
       } else {
         lineNumStr = rowNumberText(rowNum, theme.rowNumber, ui.useHex);
       }
-      const lnColor = this.lit(isHL ? colors.lineNumberHighlight : colors.lineNumber, glow);
+      // The row number never glows: only a cell holding a sounding note does (cellGlows).
+      const lnColor = this.lit(isHL ? colors.lineNumberHighlight : colors.lineNumber, 0);
       this.setTmpColor(lnColor, ghostAlpha);
       this.addGlyphString(lineNumStr, 4, y + (rowH - atlas.glyphLogicalHeight) / 2,
         atlas, this.tmpColor, bold);
@@ -880,7 +880,6 @@ export class TrackerGLRenderer {
         const chBar = columnBarRow(playRow, chPlayRow, barRow);
         // A column on its own row clock shows its heard cell at currentRow too, and fades on its own fraction.
         behind = heardBehind;
-        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? chFrac : dwell);
         bold = behind === 0 && !theme.font;
         this.rowText = i === chBar && !isGhostRow ? colors.cursorRowText
           : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - chBar + (grad.length >> 1)))] : null;
@@ -901,6 +900,9 @@ export class TrackerGLRenderer {
         const previewNote = preview && !isGhostRow && ch === preview.channelIndex
           && rowIndex >= preview.startRow && rowIndex < preview.startRow + preview.notes.length
           ? preview.notes[rowIndex - preview.startRow] : null;
+        // Only a cell with a sounding note glows; effect, volume or instrument data alone stays unlit.
+        const glow = cellGlows(cell, ui.columns ? chData.columnSpecs ?? ui.columns : null)
+          ? noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? chFrac : dwell) : 0;
         if (previewNote !== null) {
           const ac = colors.accent;
           this.addRect(colX, y, chW, rowH, [ac[0], ac[1], ac[2], 0.12]);
