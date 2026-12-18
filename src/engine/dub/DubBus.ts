@@ -37,6 +37,8 @@ import { RingModEffect } from '../effects/RingModEffect';
 import { BittaEffect } from '../effects/BittaEffect';
 import { generateIR, CLUB_IR_PRESETS } from './generateIR';
 import { PerChannelDubFx } from './PerChannelDubFx';
+import { ChannelShapeStage } from './ChannelShapeStage';
+import type { ChannelShapeKind } from '@/lib/dub/channelShape';
 import { getNativeAudioNode } from '@utils/audio-context';
 import type { DJMixerEngine } from '../dj/DJMixerEngine';
 import type { DeckId } from '../dj/DeckEngine';
@@ -1769,6 +1771,18 @@ export class DubBus {
    *  whole-mix fallback must stay out of the way. Kept in sync with the
    *  format store's editorMode by `_watchIsolationCapability()`. */
   private _preferChannelIsolation = false;
+  /**
+   * Whole-mix engines (websid, GTUltra, PreTracker: no per-channel audio) run
+   * the whole programme through strip 1's controls (owner 2026-12-18): this
+   * stage is the dry insert at the head of the master insert, `_wholeMixFx`
+   * the send chain the whole-mix taps feed. Both stand idle while channel
+   * isolation is preferred, where each channel has its own insert.
+   */
+  private wholeMixShape!: ChannelShapeStage;
+  private _wholeMixShapeWanted: { kind: ChannelShapeKind; value: number } = { kind: 'off', value: 0 };
+  private _wholeMixFx: PerChannelDubFx | null = null;
+  /** Strip 1's chain changed (whole-mix chain built, or isolation flipped): ChannelRoutedEffects re-seeds it. */
+  onWholeMixRouteChanged: (() => void) | null = null;
   /** Whether the editor mode's engines expose per-channel outputs. */
   private _modeIsolation = false;
   /**
@@ -2140,7 +2154,11 @@ export class DubBus {
     this.masterToneTrim = this.context.createGain();
     this.masterToneTrim.gain.value = 1;
     this.masterToneTrim.connect(this.masterHpf);
-    this.masterInsertHead = this.masterToneTrim;
+    const wholeMixShapeIn = this.context.createGain();
+    const wholeMixShapeOut = this.context.createGain();
+    wholeMixShapeOut.connect(this.masterToneTrim);
+    this.wholeMixShape = new ChannelShapeStage(this.context, wholeMixShapeIn, wholeMixShapeOut, wholeMixShapeOut.gain);
+    this.masterInsertHead = wholeMixShapeIn;
     this.masterInsertEnvelope = this.context.createGain();
     this.masterInsertEnvelope.gain.value = 1;
     // Use native connect (not Tone.connect) for Tone→native boundary so the
@@ -2937,6 +2955,8 @@ export class DubBus {
     const next = effectiveChannelIsolation(this._modeIsolation, this._engineIsolation);
     if (next === this._preferChannelIsolation) return;
     this._preferChannelIsolation = next;
+    this._applyWholeMixShape();
+    this.onWholeMixRouteChanged?.();
     if (next) {
       // A tap registered before the flip is already open at max-of-sliders.
       this._silenceWholeMixTaps();
@@ -3102,9 +3122,33 @@ export class DubBus {
     this._sidPerChannelFx.get(voiceIndex)?.setReverbSend(Math.max(0, Math.min(1, amount)));
   }
 
+  /** Strip 1's shape slot for the whole mix; acts only when no channel isolation is preferred. */
+  setWholeMixShape(kind: ChannelShapeKind, value: number): void {
+    this._wholeMixShapeWanted = { kind, value };
+    this._applyWholeMixShape();
+  }
+
+  private _applyWholeMixShape(): void {
+    const { kind, value } = this._preferChannelIsolation ? { kind: 'off' as const, value: 0 } : this._wholeMixShapeWanted;
+    this.wholeMixShape.set(kind, value);
+  }
+
+  /** The whole-mix send chain strip 1 drives, or null while channels are isolated. */
+  getWholeMixFx(): PerChannelDubFx | null {
+    return this._preferChannelIsolation ? null : this._ensureWholeMixFx();
+  }
+
+  private _ensureWholeMixFx(): PerChannelDubFx {
+    if (!this._wholeMixFx) {
+      this._wholeMixFx = new PerChannelDubFx(this.context, this.input, this.drySpringBus);
+      this.onWholeMixRouteChanged?.();
+    }
+    return this._wholeMixFx;
+  }
+
   /** Get the per-channel FX chain for a SID voice. */
   getSidPerChannelFx(voiceIndex: number): import('./PerChannelDubFx').PerChannelDubFx | null {
-    return this._sidPerChannelFx.get(voiceIndex) ?? null;
+    return this._sidHasPerVoiceTaps ? this._sidPerChannelFx.get(voiceIndex) ?? null : null;
   }
 
   /**
@@ -5970,7 +6014,7 @@ export class DubBus {
       : this.getWholeMixTargetForBaseline(Math.max(0, Math.min(1, baseline)));
     try {
       source.connect(busGain);
-      busGain.connect(this.input);
+      busGain.connect(this._ensureWholeMixFx().input);
     } catch (e) {
       console.warn(`[DubBus] registerWholeMixTap(${key}) connect failed:`, e);
       try { busGain.disconnect(); } catch { /* ok */ }
@@ -8782,6 +8826,9 @@ export class DubBus {
       try { entry.busGain.disconnect(); } catch { /* ok */ }
     }
     this.wholeMixTaps.clear();
+    this._wholeMixFx?.dispose();
+    this._wholeMixFx = null;
+    this.wholeMixShape.dispose();
     // Deck-channel taps are OWNED by the bus (we created the busGain).
     // Tear down every entry: disconnect the source side, disconnect the
     // bus gain, clear the map.

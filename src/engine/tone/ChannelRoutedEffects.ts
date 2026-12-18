@@ -25,6 +25,7 @@ import { dubSendToGain, storedDubSendGains } from '@/lib/dub/dubSendCurve';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { applyEffectParametersDiff, setEffectWet } from './EffectParameterEngine';
 import { PerChannelDubFx } from '../dub/PerChannelDubFx';
+import { ChannelShapeStage } from '../dub/ChannelShapeStage';
 import { DubChannelLifecycle, type DubChannelAction } from '@/lib/dub/dubChannelLifecycle';
 import { getMixerStoreRefOrNull, getTrackerStoreRef, registerRebuildDubConnections } from '@stores/storeAccess';
 import { useDubStore } from '@stores/useDubStore';
@@ -218,6 +219,15 @@ export class ChannelRoutedEffectsManager {
   private sidechainConsumers = new Map<number, Set<AudioNode>>();
   /** slotIndex -1: a copy tap on the channel's dub-send output (engines without isolation slots). */
   private sidechainTaps = new Map<number, { slotIndex: number; outputGain: GainNode; worklet?: AudioWorkletNode }>();
+  /**
+   * The shape slot as an insert on the channel (owner 2026-12-18: "insert on
+   * channel"): an isolation slot takes the channel out of the main mix and it
+   * comes back into the master input through its own shape stage, so a Low Pass
+   * is heard on the dry channel with the send at 0. The send keeps its own stage
+   * at the same kind and value, so what it sends is the shaped channel. Torn
+   * down and rebuilt with the slots, like the sidechain taps.
+   */
+  private shapeInserts = new Map<number, { slotIndex: number; tap: GainNode; stage: ChannelShapeStage; out: GainNode; worklet: AudioWorkletNode }>();
 
   /**
    * Dub bus wiring — per-channel GainNode array. Each gain:
@@ -393,6 +403,7 @@ export class ChannelRoutedEffectsManager {
     const usedSlots = new Set<number>();
     for (const slot of this.slots) { if (slot) usedSlots.add(slot.slotIndex); }
     for (const tap of this.sidechainTaps.values()) usedSlots.add(tap.slotIndex);
+    for (const ins of this.shapeInserts.values()) usedSlots.add(ins.slotIndex);
 
     let freeSlot = -1;
     for (let i = 0; i < (engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS); i++) {
@@ -524,6 +535,8 @@ export class ChannelRoutedEffectsManager {
     // every quantum on a 7-channel song.
     this.drySpringBus = drySpringBus;
     this.dubBus = dubBus ?? null;
+    { const { kind, value } = this.getEffectiveChannelShape(0); this.dubBus?.setWholeMixShape(kind, value); }
+    if (this.dubBus) this.dubBus.onWholeMixRouteChanged = () => { const fx = this.getPerChannelFx(0); if (fx) this.seedPerChannelFx(0, fx); };
     const seedFrom = ctx.currentTime;
     for (let ch = 0; ch < MAX_DUB_CHANNELS; ch++) {
       const target = seeded[ch] ?? 0;
@@ -584,6 +597,9 @@ export class ChannelRoutedEffectsManager {
    * lands; Off on an unbuilt channel builds nothing.
    */
   applyChannelShape(ch: number): void {
+    // The whole mix follows strip 1 when the engine gives no per-channel audio.
+    if (ch === 0) { const { kind, value } = this.getEffectiveChannelShape(0); this.dubBus?.setWholeMixShape(kind, value); }
+    void this._syncShapeInsert(ch);
     const fx = this.getPerChannelFx(ch);
     if (fx) this._applyShapeTo(ch, fx);
     else if (this.getEffectiveChannelShape(ch).kind !== 'off') this._ensureDubChannel(ch);
@@ -619,7 +635,75 @@ export class ChannelRoutedEffectsManager {
   getPerChannelFx(ch: number): import('../dub/PerChannelDubFx').PerChannelDubFx | null {
     // SID mode: the voice's chain lives on the bus (registerSidVoiceTaps), and
     // the deck's shape / reverb / sweep must reach it, not a chain with no input.
-    return this.perChannelFx.get(ch) ?? this.dubBus?.getSidPerChannelFx(ch) ?? null;
+    // Whole-mix engines: strip 1's reverb, sweep and shape drive the one whole-mix chain.
+    return this.dubBus?.getSidPerChannelFx(ch)
+      ?? (ch === 0 ? this.dubBus?.getWholeMixFx() : null) ?? this.perChannelFx.get(ch) ?? null;
+  }
+
+  // ── Shape slot as a channel insert ────────────────────────────────
+
+  private _releaseShapeInsert(ch: number, engine?: { removeIsolation: (slotIndex: number) => void }): void {
+    const ins = this.shapeInserts.get(ch);
+    if (!ins) return;
+    this.shapeInserts.delete(ch);
+    try { ins.worklet.disconnect(ins.tap, ins.slotIndex + 1); } catch { /* ok */ }
+    ins.stage.dispose();
+    try { ins.tap.disconnect(); } catch { /* ok */ }
+    try { ins.out.disconnect(); } catch { /* ok */ }
+    engine?.removeIsolation(ins.slotIndex);
+  }
+
+  /** Put the channel's insert at the store's shape: built for a kind, released for Off (bypass). */
+  private async _syncShapeInsert(ch: number, engine?: IsolationCapableEngine): Promise<void> {
+    const { kind, value } = this.getEffectiveChannelShape(ch);
+    if (kind === 'off' && !this.shapeInserts.has(ch)) return;
+    if (!engine) engine = (await getActiveIsolationEngine()) ?? undefined;
+    const ins = this.shapeInserts.get(ch); // re-read: another sync may have run during the await
+    if (ins) {
+      if (kind === 'off') this._releaseShapeInsert(ch, engine);
+      else ins.stage.set(kind, value);
+      return;
+    }
+    if (kind === 'off' || !engine?.isAvailable()) return;
+    // shortcut: engines with no isolation slots (TFMX, SunTronic...) cannot take the channel out of the mix, so the slot stays on the send there; upgrade with a slot-capable worklet.
+    if (engine.supportsIsolationSlots?.() === false) return;
+    // A channel another slot already isolates (mixer inserts, a sidechain key) keeps the shape on its send: a second slot would bring it back twice.
+    if (this.sidechainTaps.has(ch) || this.slots.some(s => s?.channels.includes(ch))) return;
+    const worklet = engine.getWorkletNode();
+    const ctx = engine.getAudioContext();
+    const masterIn = getNativeAudioNode(this.masterEffectsInput);
+    if (!worklet || !ctx || !masterIn) return;
+    const used = new Set<number>();
+    for (const s of this.slots) if (s) used.add(s.slotIndex);
+    for (const t of this.sidechainTaps.values()) used.add(t.slotIndex);
+    for (const i of this.shapeInserts.values()) used.add(i.slotIndex);
+    let slotIndex = -1;
+    for (let i = 0; i < (engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS); i++) if (!used.has(i)) { slotIndex = i; break; }
+    if (slotIndex < 0) { console.warn(`[ChannelRoutedEffects] No free isolation slot for ch${ch + 1}'s shape insert; it stays on the send`); return; }
+    const tap = ctx.createGain();
+    const out = ctx.createGain();
+    const stage = new ChannelShapeStage(ctx, tap, out, out.gain);
+    engine.addIsolation(slotIndex, 1 << ch);
+    try {
+      worklet.connect(tap, slotIndex + 1);
+      out.connect(masterIn);
+    } catch (e) {
+      console.warn(`[ChannelRoutedEffects] ch${ch + 1} shape insert connect failed:`, e);
+      engine.removeIsolation(slotIndex);
+      stage.dispose();
+      try { tap.disconnect(); out.disconnect(); } catch { /* ok */ }
+      return;
+    }
+    stage.set(kind, value);
+    this.shapeInserts.set(ch, { slotIndex, tap, stage, out, worklet });
+  }
+
+  /** Every channel whose store shape is not Off gets its insert (after a rebuild freed the slots). */
+  private async _syncAllShapeInserts(engine?: IsolationCapableEngine): Promise<void> {
+    const channels = (getMixerStoreRefOrNull()?.getState() as { channels?: MixerChannelState[] } | undefined)?.channels ?? [];
+    for (let ch = 0; ch < Math.min(channels.length, MAX_DUB_CHANNELS); ch++) {
+      if ((channels[ch]?.dubShape ?? 'off') !== 'off') await this._syncShapeInsert(ch, engine);
+    }
   }
 
   private _teardownDubWiring(): void {
@@ -1040,7 +1124,7 @@ export class ChannelRoutedEffectsManager {
     const sidechainWiring: Array<{ node: Tone.ToneAudioNode; source: number }> = [];
     // Sidechain taps take free slots after the effects, so leave room for the
     // ones already asked for.
-    const capacity = (engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS) - this.sidechainConsumers.size;
+    const capacity = (engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS) - this.sidechainConsumers.size - this.shapeInserts.size;
     const plan = planIsolationSlots(channelEffects, routedEffects);
     if (plan.length > capacity) {
       const dropped = plan.slice(Math.max(capacity, 0)).flatMap(p => p.channels).map(c => `ch${c + 1}`);
@@ -1185,8 +1269,11 @@ export class ChannelRoutedEffectsManager {
       }
     }
 
+    // Shape inserts take the slots left over, as the sidechain taps do.
+    await this._syncAllShapeInserts(engine);
+
     // Request diagnostic from worklet after a short delay to let messages settle
-    const activeSlots = slotIdx + this.sidechainTaps.size;
+    const activeSlots = slotIdx + this.sidechainTaps.size + this.shapeInserts.size;
     if (activeSlots > 0 && engine.diagIsolation) {
       const diagEngine = engine;
       setTimeout(() => diagEngine.diagIsolation!(), 200);
@@ -1280,7 +1367,7 @@ export class ChannelRoutedEffectsManager {
     channelEffects: ReadonlyMap<number, EffectConfig[]>,
     routedEffects: ReadonlyMap<number, EffectConfig[]>,
   ): boolean {
-    if (this.slotsWorklet !== workletNode || this.sidechainTaps.size > 0 || this.sidechainConsumers.size > 0) return false;
+    if (this.slotsWorklet !== workletNode || this.sidechainTaps.size > 0 || this.sidechainConsumers.size > 0 || this.shapeInserts.size > 0) return false;
     const wanted = planIsolationSlots(channelEffects, routedEffects);
     const built = this.slots.filter((s): s is IsolationSlot => s !== null);
     if (wanted.length === 0 || built.length !== wanted.length) return false;
@@ -1361,6 +1448,7 @@ export class ChannelRoutedEffectsManager {
       }
     }
     this.sidechainTaps.clear();
+    for (const ch of [...this.shapeInserts.keys()]) this._releaseShapeInsert(ch, engine);
     // A disposed sidechain effect gives its key back, or the rebuild re-taps
     // its channel into a slot that plays past mute and solo. After the clear,
     // so the release only drops the consumer and frees no slot asynchronously.

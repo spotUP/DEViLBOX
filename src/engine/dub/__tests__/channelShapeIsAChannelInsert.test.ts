@@ -14,8 +14,14 @@
  *  2. measured at the two channels' send outputs in the same render, channel
  *     0's send changes and channel 1's send is IDENTICAL to the unshaped
  *     render — the slot is on its own channel's send and nowhere else;
- *  3. with the bus return closed, the master is identical — the slot never
- *     touches the dry channel, only what it sends.
+ *  3. with the bus return closed, the master changes too — the slot is an
+ *     INSERT on the channel (owner 2026-12-18, "insert on channel"): an
+ *     isolation slot takes the channel out of the mix and brings it back
+ *     through its own shape stage, so a cutoff is heard with the send at 0.
+ *
+ * Plus, with every send and the return at 0: moving the Low Pass cutoff moves
+ * the dry master, on an isolating engine and on a whole-mix engine (websid,
+ * GTUltra, PreTracker: no per-channel audio, strip 1 drives one whole-mix chain).
  *
  * Why (2) is measured at the sends rather than on the master with channel 0
  * silent: the master carries the bus's worklets, and a render that starts one
@@ -64,7 +70,19 @@ type Measure = 'master' | 'sends';
 
 interface Render { out: AudioBuffer; kindInGraph: ChannelShapeKind | null; builds: number }
 
-async function render(opts: { shape: ChannelShapeKind; measure: Measure; returnGain?: number }): Promise<Render> {
+interface RenderOpts {
+  shape: ChannelShapeKind;
+  measure: Measure;
+  returnGain?: number;
+  /** Shape value; the kind's default when absent. */
+  value?: number;
+  /** Dub send for both channels (default 1). */
+  send?: number;
+  /** 'wholeMix': no isolation engine, the engine reports it cannot isolate. */
+  engine?: 'channels' | 'wholeMix';
+}
+
+async function render(opts: RenderOpts): Promise<Render> {
   const rig = await makeDubBusRig(SECONDS);
   bus = rig.bus;
   const ctx = rig.ctx;
@@ -99,37 +117,59 @@ async function render(opts: { shape: ChannelShapeKind; measure: Measure; returnG
   rig.bus.registerMasterInsertPoint(masterIn, dest);
   rig.bus.registerWholeMixTap('tracker-master-input', masterIn);
 
-  const mgr = cre.getChannelRoutedEffectsManager({} as never);
+  const wholeMix = opts.engine === 'wholeMix';
+  rig.bus.setEngineIsolation(!wholeMix);
+  cre.disposeChannelRoutedEffectsManager();
+  const mgr = cre.getChannelRoutedEffectsManager(masterIn as never);
   mgr.setupDubBusWiring(rig.bus.inputNode, rig.bus);
   cre.setPlayingIsolationEngine(null);
-  // An isolation engine rendering each channel into its own dub output.
+  // An isolation engine rendering each channel into its own dub output; an
+  // isolation slot takes its channels out of the main mix and renders them on
+  // output slot + 1, as the worklet does.
+  const slotMasks = new Map<number, number>();
+  const chans = [ch0, ch1];
+  const inMix = (c: number) => ![...slotMasks.values()].some(m => m & (1 << c));
   const engine = {
     isAvailable: () => true,
     getAudioContext: () => ctx,
-    addIsolation() {}, removeIsolation() {},
+    addIsolation(slot: number, mask: number) {
+      slotMasks.set(slot, mask);
+      chans.forEach((g, c) => { if (!inMix(c)) try { g.disconnect(masterIn); } catch { /* not connected */ } });
+    },
+    removeIsolation(slot: number) {
+      slotMasks.delete(slot);
+      chans.forEach((g, c) => { if (inMix(c)) try { g.disconnect(masterIn); } catch { /* ok */ } finally { g.connect(masterIn); } });
+    },
     getWorkletNode: () => ({
       numberOfOutputs: 40,
       port: { postMessage() {} },
       connect: (d: AudioNode, output?: number) => {
-        const src = output === cre.DUB_OUTPUT_BASE ? ch0 : output === cre.DUB_OUTPUT_BASE + 1 ? ch1 : null;
+        const isoMask = output !== undefined ? slotMasks.get(output - 1) : undefined;
+        const src = output === cre.DUB_OUTPUT_BASE ? ch0 : output === cre.DUB_OUTPUT_BASE + 1 ? ch1
+          : isoMask !== undefined ? chans.find((_, c) => isoMask & (1 << c)) ?? null
+          : null;
         src?.connect(d);
         return d;
       },
       disconnect() {},
     }),
   };
-  cre.registerIsolationEngineResolver(async () => engine as never, 'classic');
+  cre.registerIsolationEngineResolver(async () => (wholeMix ? null : engine) as never, 'classic');
 
   const store = useMixerStore.getState();
-  store.setChannelDubSend(0, 1);
-  store.setChannelDubSend(1, 1);
+  const send = opts.send ?? 1;
+  store.setChannelDubSend(0, send);
+  store.setChannelDubSend(1, send);
   await realDelay(300);
-  store.setChannelDubShape(0, opts.shape, CHANNEL_SHAPES[opts.shape].defaultValue);
+  store.setChannelDubShape(0, opts.shape, opts.value ?? CHANNEL_SHAPES[opts.shape].defaultValue);
   // The swap runs inside a 6 ms duck on the rig's audio-locked clock; land it,
   // then wait for a worklet effect's module, WASM and 'ready'.
   vi.advanceTimersByTime(20);
   await audioLoadsSettled();
   await realDelay(200);
+  // The channel insert is built after the engine lookup resolves, so its duck lands now.
+  vi.advanceTimersByTime(20);
+  await audioLoadsSettled();
 
   if (opts.measure === 'sends') {
     // Left = channel 0's send, right = channel 1's, straight off each
@@ -147,7 +187,7 @@ async function render(opts: { shape: ChannelShapeKind; measure: Measure; returnG
   const kindInGraph = stage?.kind ?? null;
   const builds = stage?.builds ?? 0;
   const out = await rig.render([{ at: 0, run: () => rig.bus.setSettings({ enabled: true, returnGain: opts.returnGain ?? 0.85, springWet: 0, plateStage: 'off' }) }]);
-  void mgr.dispose();
+  cre.disposeChannelRoutedEffectsManager();
   store.setChannelDubShape(0, 'off');
   store.setChannelDubSend(0, 0);
   store.setChannelDubSend(1, 0);
@@ -176,7 +216,7 @@ function channelDiffDb(a: AudioBuffer, b: AudioBuffer, ch: number): number {
   return toDb(Math.sqrt(sum / n));
 }
 
-describe('a channel shaping slot changes only its own channel send', () => {
+describe('a channel shaping slot is an insert on its own channel', () => {
   let master: AudioBuffer;
   let sends: AudioBuffer;
   let dry: AudioBuffer;
@@ -199,6 +239,22 @@ describe('a channel shaping slot changes only its own channel send', () => {
     expect(channelDiffDb(sends, atSends, 1), `${kind} on channel 0 changed channel 1's send`).toBeLessThan(IDENTICAL_DBFS);
 
     const dryShaped = await render({ shape: kind, measure: 'master', returnGain: 0 });
-    expect(diffDb(dry, dryShaped.out), `${kind} reached the dry channel`).toBeLessThan(IDENTICAL_DBFS);
+    const dryChange = diffDb(dry, dryShaped.out);
+    console.log(`[shape] ${kind}: ${dryChange.toFixed(1)} dBFS change on the dry master`);
+    expect(dryChange, `${kind} never reached the dry channel`).toBeGreaterThan(MASTER_CHANGE_DBFS);
+  }, 180_000);
+});
+
+describe('the Low Pass cutoff is heard on the dry mix with every send at 0', () => {
+  it.each(['channels', 'wholeMix'] as const)('%s engine', async (engine) => {
+    const dry = { measure: 'master' as const, returnGain: 0, send: 0, engine };
+    const off = await render({ ...dry, shape: 'off' });
+    const open = await render({ ...dry, shape: 'lpf', value: 8000 });
+    const shut = await render({ ...dry, shape: 'lpf', value: 200 });
+    expect(shut.kindInGraph, 'the store action never reached strip 1\'s chain').toBe('lpf');
+    const cutoffMove = diffDb(open.out, shut.out);
+    console.log(`[shape] ${engine}: cutoff 8000 -> 200 Hz moves the dry master ${cutoffMove.toFixed(1)} dBFS; off -> 200 Hz ${diffDb(off.out, shut.out).toFixed(1)}`);
+    expect(cutoffMove, 'moving the cutoff did nothing to the dry mix').toBeGreaterThan(MASTER_CHANGE_DBFS);
+    expect(diffDb(off.out, shut.out), 'a shut Low Pass did nothing to the dry mix').toBeGreaterThan(MASTER_CHANGE_DBFS);
   }, 180_000);
 });

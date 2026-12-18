@@ -88,6 +88,8 @@ describe('master insert gain staging', () => {
 
   it('puts the trim ahead of the boosting stages, not after them', () => {
     expect(bus).toContain('this.masterToneTrim.connect(this.masterHpf);');
-    expect(bus).toContain('this.masterInsertHead = this.masterToneTrim;');
+    // Strip 1's whole-mix shape stage sits ahead of the trim (no boost there).
+    expect(bus).toContain('wholeMixShapeOut.connect(this.masterToneTrim);');
+    expect(bus).toContain('this.masterInsertHead = wholeMixShapeIn;');
   });
 });

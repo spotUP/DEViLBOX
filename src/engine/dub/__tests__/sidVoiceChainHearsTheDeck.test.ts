@@ -26,7 +26,8 @@ describe('SID per-voice dub chain', () => {
     const mgr = Object.create(ChannelRoutedEffectsManager.prototype) as ChannelRoutedEffectsManager;
     Object.assign(mgr, {
       perChannelFx: new Map(),
-      dubBus: { getSidPerChannelFx: (v: number) => (v === 0 ? sidFx : null) },
+      shapeInserts: new Map(),
+      dubBus: { getSidPerChannelFx: (v: number) => (v === 0 ? sidFx : null), getWholeMixFx: () => null, setWholeMixShape() {} },
     });
 
     const ch0 = useMixerStore.getState().channels[0];

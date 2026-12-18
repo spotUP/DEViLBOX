@@ -106,7 +106,7 @@ describe('idle audio graph', () => {
     const before = made.length;
     const busInput = Object.assign(ctx.createGain(), { context: ctx });
     const drySpring = ctx.createGain();
-    mgr.setupDubBusWiring(busInput as unknown as AudioNode, { drySpringBusNode: drySpring } as never);
+    mgr.setupDubBusWiring(busInput as unknown as AudioNode, { drySpringBusNode: drySpring, setWholeMixShape() {}, getWholeMixFx: () => null, getSidPerChannelFx: () => null } as never);
     // Two open sends: two chains, not 32. Measured 2026-09-28: all 32 were
     // built up front on a 7-channel song, about 200 nodes processed per quantum.
     expect(mgr.getPerChannelFx(1)).not.toBeNull();
