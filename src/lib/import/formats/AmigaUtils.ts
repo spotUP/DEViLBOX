@@ -155,6 +155,9 @@ export function createSamplerInstrument(
   return createSamplerInstrumentFromWav(id, name, wavBuf, pcm.length, volume, sampleRate, loopStart, loopEnd, 0, ft2Naming);
 }
 
+/** Paula's PAL rate at period 428, the C-2 an Amiga sampler instrument sounds at unshifted. */
+export const AMIGA_RATE_AT_C2 = 8287;
+
 /**
  * The instrument shape of createSamplerInstrument for a format whose samples
  * are already a WAV (16-bit or decoded PCM). Every sampler instrument a parser

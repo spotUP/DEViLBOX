@@ -24,6 +24,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { STK_FX_BASE } from './synTrackerEffectGlyphs';
 
 const SYNTRACKER_MAGIC = 'SYNTRACKER-SONG:';
@@ -37,6 +38,11 @@ const TRANSPOSE_BASE = 0x0814;
 const NAME_BASE = 0x0014;
 const NAME_SIZE = 32;
 const NUM_INSTRUMENTS = 32;
+const INSTRUMENT_BASE = 0x0414;
+const INSTRUMENT_SIZE = 16;
+const NUM_SYNTHS = 16; // instruments 1-16 play a 32-byte wave, 17-32 a sample
+const SYNTH_WAVE_BYTES = 32;
+const MAX_PATTERN_OFFSET = 0x12;
 const NUM_CHANNELS = 4;
 
 /** The player's period table (syntracker.c k_periods): note byte n plays K_PERIODS[n - 1]. */
@@ -59,8 +65,7 @@ function readString(data: Uint8Array, offset: number, maxLen: number): string {
   let end = offset;
   const limit = Math.min(offset + maxLen, data.length);
   while (end < limit && data[end] !== 0) end++;
-  const bytes = data.slice(offset, end);
-  return String.fromCharCode(...bytes).replace(/[\x00-\x1f]/g, '').trim();
+  return String.fromCharCode(...data.slice(offset, end).filter((c) => c >= 0x20)).trim();
 }
 
 /** The 4 file bytes of a grid cell: note byte, instrument byte, command letter (ASCII), parameter. */
@@ -73,6 +78,37 @@ export function encodeSynTrackerCell(cell: TrackerCell): Uint8Array {
 
 export function decodeSynTrackerCell(raw: Uint8Array): TrackerCell {
   return { note: NOTE_OF_BYTE[raw[0]], instrument: raw[1], volume: 0, effTyp: raw[2] ? STK_FX_BASE + raw[2] : 0, eff: raw[3], effTyp2: 0, eff2: 0 } as TrackerCell;
+}
+
+/**
+ * One instrument as the player reads it (syntracker.c stk_instrument_pcm). A synth instrument gives its start wave,
+ * looped; the player morphs and filters that wave while a note sounds. An instrument without data in the file keeps
+ * its slot only when the file names it, because composers write messages there.
+ */
+function readInstrument(data: Uint8Array, view: DataView, i: number): InstrumentConfig | null {
+  const name = readString(data, NAME_BASE + i * NAME_SIZE, NAME_SIZE);
+  const rec = INSTRUMENT_BASE + i * INSTRUMENT_SIZE;
+  const base = PATTERN_BASE + (view.getUint16(MAX_PATTERN_OFFSET) + 1) * BYTES_PER_PATTERN + view.getUint32(rec);
+  const lengthWords = view.getUint16(rec + 4);
+  const volume = Math.min(view.getUint16(rec + 6), 64);
+  const isSynth = i < NUM_SYNTHS;
+  const startOffset = isSynth ? 0 : view.getUint16(rec + 8);
+  const start = base + startOffset;
+  let end = start + (isSynth ? SYNTH_WAVE_BYTES : lengthWords * 2);
+  if (lengthWords === 0 || end > data.length) {
+    return name.trim() === '' ? null : { id: i + 1, name, type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  }
+  let loopStart = 0;
+  let loopEnd = isSynth ? SYNTH_WAVE_BYTES : 0;
+  const repeatStart = view.getUint16(rec + 10);
+  const repeatWords = view.getUint16(rec + 12);
+  const repeatEnd = base + repeatStart + repeatWords * 2;
+  if (!isSynth && repeatWords > 1 && repeatStart >= startOffset && repeatEnd <= data.length) {
+    loopStart = repeatStart - startOffset;
+    loopEnd = repeatEnd - start;
+    end = Math.max(end, repeatEnd);
+  }
+  return createSamplerInstrument(i + 1, name, data.subarray(start, end), volume, AMIGA_RATE_AT_C2, loopStart, loopEnd);
 }
 
 export function isSynTrackerFormat(buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
@@ -103,8 +139,6 @@ export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): Trac
 
   // Header (syntracker.c stk_module_parse)
   const songLength = Math.max(1, Math.min(view.getUint16(0x10), POSITION_LIST_SIZE));
-  const instrumentNames: string[] = [];
-  for (let i = 0; i < NUM_INSTRUMENTS; i++) instrumentNames.push(readString(data, NAME_BASE + i * NAME_SIZE, NAME_SIZE));
 
   // Per-voice pattern numbers and transposes, one per position
   const positionLists: number[][] = [];
@@ -163,14 +197,8 @@ export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): Trac
     return off < data.length && data[off] !== 0 && r.note === 0 && !(data[off + 1] >= 0x40 && data[off + 1] <= 0x4f);
   })));
 
-  // Instruments: the 32 names the file holds (audio comes from the replayer)
-  const instruments: InstrumentConfig[] = instrumentNames.map((name, i) => ({
-    id: i + 1,
-    name,
-    type: 'synth' as const,
-    synthType: 'Synth' as const,
-    effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const instruments = Array.from({ length: NUM_INSTRUMENTS }, (_, i) => readInstrument(data, view, i))
+    .filter((inst): inst is InstrumentConfig => inst !== null);
 
   return {
     name: `${moduleName} [SynTracker]`,

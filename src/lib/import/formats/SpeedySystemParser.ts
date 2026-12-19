@@ -6,7 +6,7 @@
  */
 
 import { songNameFromFilename } from '../songNameFromFilename';
-import { createSamplerInstrument } from './AmigaUtils';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -96,7 +96,6 @@ const TAG_BODY = 0x424f4459;
 const TAG_NAME = 0x4e414d45;
 const IFF_BODY_PLAIN = 0x28; // the chunk after VHDR: BODY, or NAME with BODY at IFF_BODY_NAMED
 const IFF_BODY_NAMED = 0x60;
-const RATE_AT_C2 = 8287; // Paula's PAL rate at period 428
 
 /** The bytes the player sends to Paula for one sample, its loop in bytes (0, 0 = none) and the IFF NAME text; null when the file holds none. */
 function readSample(b: Uint8Array, base: number, sample: number): { pcm: Uint8Array; loopStart: number; loopEnd: number; name: string } | null {
@@ -150,7 +149,7 @@ function readInstruments(b: Uint8Array, base: number): InstrumentConfig[] {
   const out: InstrumentConfig[] = [];
   for (let i = 0; i < PLAYABLE_SAMPLES; i++) {
     const s = readSample(b, base, i);
-    if (s) out.push(createSamplerInstrument(i + 1, s.name, s.pcm, 64, RATE_AT_C2, s.loopStart, s.loopEnd));
+    if (s) out.push(createSamplerInstrument(i + 1, s.name, s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd));
   }
   return out;
 }

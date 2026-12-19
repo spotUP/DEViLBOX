@@ -1,0 +1,43 @@
+/**
+ * Compares the instruments an importer makes with what the format's real player plays.
+ * The expected rows are the output of the player's own sample export (third-party/nuade/players, compiled natively) for
+ * the song, not of the importer.
+ */
+import { expect } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { samplePcm8 } from '@/lib/export/chipRamSamplePatch';
+import { noteToPeriod } from '@/lib/amiga/periodNotes';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
+
+/** Instrument number, bytes, loop start, loop bytes (0 = plays once), md5 of the PCM from byte `from` on, file's name. */
+export type PlayerRow = [id: number, bytes: number, loopStart: number, loopBytes: number, md5: string, name: string, from?: number];
+
+export const songFile = (path: string) => new Uint8Array(readFileSync(resolve(process.cwd(), 'public/data/songs', path)));
+
+export const samplers = (song: TrackerSong) => song.instruments.filter((i) => i.synthType === 'Sampler');
+
+export function expectPlayerSample(song: TrackerSong, [id, bytes, loopStart, loopBytes, md5, name, from = 0]: PlayerRow): void {
+  const inst = samplers(song).find((i) => i.id === id)!;
+  expect(inst.name).toBe(name);
+  const sample = inst.sample!;
+  const pcm = samplePcm8(sample)!;
+  expect(createHash('md5').update(new Uint8Array(pcm.buffer, pcm.byteOffset + from, bytes - from)).digest('hex')).toBe(md5);
+  expect(sample.loop).toBe(loopBytes > 0);
+  if (loopBytes > 0) expect([sample.loopStart, sample.loopEnd]).toEqual([loopStart, loopStart + loopBytes]);
+  // createSamplerInstrument makes a short sample longer: the loop again and again, or silence after a one-shot.
+  for (let i = bytes; i < pcm.length; i++) {
+    if (pcm[i] !== (loopBytes > 0 ? pcm[i - loopBytes] : 0)) expect.fail(`instrument ${id}: byte ${i} after the sample's end`);
+  }
+  // Period 428 (grid note 25, C-2) plays the sample at its own rate.
+  expect(sample.baseNote).toBe('C3');
+  expect(Math.round(inst.metadata!.modPlayback!.periodMultiplier! / noteToPeriod(25))).toBe(sample.sampleRate);
+}
+
+/** The instrument numbers on the note rows of the grid that have no instrument. */
+export function gridInstrumentsMissing(song: TrackerSong): number[] {
+  const used = new Set(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note > 0 && r.instrument > 0).map((r) => r.instrument))));
+  expect(used.size).toBeGreaterThan(0);
+  return [...used].filter((id) => !song.instruments.some((i) => i.id === id));
+}
