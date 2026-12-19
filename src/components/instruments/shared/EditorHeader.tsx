@@ -383,12 +383,15 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               </Button>
             )}
 
-            <PresetDropdown
-              synthType={instrument.synthType}
-              machineType={instrument.buzzmachine?.machineType}
-              currentPresetName={instrument.name}
-              onChange={onChange}
-            />
+            {/* SunVox presets are .sunsynth files: its editor passes its own picker (SunVoxPresetSelect) */}
+            {instrument.synthType !== 'SunVoxSynth' && instrument.synthType !== 'SunVoxModular' && (
+              <PresetDropdown
+                synthType={instrument.synthType}
+                machineType={instrument.buzzmachine?.machineType}
+                currentPresetName={instrument.name}
+                onChange={onChange}
+              />
+            )}
             {showHelpButton && onHelpToggle && (
               <Button variant="default" size="sm" data-ui="button" aria-pressed={showHelp}
                 onClick={onHelpToggle}

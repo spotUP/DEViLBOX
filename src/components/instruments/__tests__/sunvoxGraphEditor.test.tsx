@@ -69,6 +69,7 @@ vi.mock('@/engine/ToneEngine', () => ({
   }),
 }));
 // The preset dropdown hands its onChange to the test; every other dropdown renders nothing.
+vi.mock('../presets/PresetDropdown', () => ({ PresetDropdown: () => <div data-testid="generic-presets" /> }));
 vi.mock('@components/common/CustomSelect', () => ({
   CustomSelect: ({ placeholder, onChange }: { placeholder?: string; onChange: (v: string) => void }) => {
     if (placeholder?.startsWith('Presets')) fake.pick = onChange;
@@ -76,6 +77,7 @@ vi.mock('@components/common/CustomSelect', () => ({
   },
 }));
 
+import { EditorHeader } from '../shared/EditorHeader';
 import { UnifiedInstrumentEditor } from '@/components/instruments/editors/UnifiedInstrumentEditor';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
@@ -276,6 +278,23 @@ describe('changing the SunVox preset in the instrument editor', () => {
       await pick(name);
       await expectPreset(name);
     }
+  });
+});
+
+describe('the preset picker in the instrument header', () => {
+  const header = (synthType: string) => ({ id: ID, name: 'Inst', synthType, sunvox: { ...DEFAULT_SUNVOX }, effects: [], volume: -6, pan: 0 }) as unknown as InstrumentConfig;
+
+  it.each(['SunVoxSynth', 'SunVoxModular'])('is only the SunVox one for %s', async (synthType) => {
+    fake.pick = null;
+    useInstrumentStore.setState({ instruments: [header(synthType)] });
+    render(<UnifiedInstrumentEditor instrument={header(synthType)} onChange={() => {}} />);
+    await waitFor(() => expect(fake.pick, 'SunVox picker').toBeTruthy());
+    expect(screen.queryAllByTestId('generic-presets')).toHaveLength(0);
+  });
+
+  it('stays the generic one for another synth', () => {
+    render(<EditorHeader instrument={header('FMSynth')} onChange={() => {}} vizMode={'oscilloscope' as never} onVizModeChange={() => {}} hideVisualization />);
+    expect(screen.getAllByTestId('generic-presets')).toHaveLength(1);
   });
 });
 
