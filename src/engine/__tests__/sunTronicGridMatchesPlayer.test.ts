@@ -79,6 +79,9 @@ function walkCells(score: SunV13Score, walk: SunSongWalk): WalkCell[][] {
 
 /** Songs whose voices run on different row clocks: no row-aligned grid can be their walk. */
 const PER_VOICE_SPEED = ['smooth'];
+/** Songs where voice 1 decodes far fewer rows than the others, so a shared row index cannot
+ *  hold every fired note (measured against UADE: sunTronicTickExactUade.test.ts). Notice, no grid. */
+const NOT_AT_ROW: string[] = [];
 
 describe('SunTronic V1.3 grid is the replayer walk', () => {
   it('every corpus song: notes, instruments and commands per voice per row equal the replayer walk', () => {
@@ -86,7 +89,9 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
     const rowsBefore = walkStats.rows;
     const failures: string[] = [];
     const unmatched: string[] = [];
+    const notAtRow: string[] = [];
     let aligned = 0;
+    let noticed = 0;
     for (const { name, bytes } of ALL) {
       const score = parseSunTronicV13Score(bytes);
       const walk = walkSunTronic(score);
@@ -101,8 +106,24 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
         if (song.uadeVariableLayout || song.sunTronicNative) failures.push(`${name}: scope-view song still carries an editable layout`);
         continue;
       }
+      if (song.gridUnmatchedReason) {
+        // The parser's honest notices for row-aligned songs, each re-derived here from the walk.
+        const base = walk.voices[0];
+        const rowLengths = new Set(base.slice(1).map((g, i) => g.step - base[i].step));
+        const unnamed = walk.voices.flat().flatMap((g) => g.notes).some((n) => n.fired && n.pitch > 68);
+        const reason = song.gridUnmatchedReason;
+        if (rowLengths.size > 1) {
+          if (!/row length changes/.test(reason)) failures.push(`${name}: row length varies but reason is "${reason}"`);
+        } else if (unnamed) {
+          if (!/outside the range the grid can name/.test(reason)) failures.push(`${name}: unnamed pitch but reason is "${reason}"`);
+        } else if (/not at their row/.test(reason)) {
+          notAtRow.push(name);
+        } else failures.push(`${name}: aligned song opened in the scope view ("${reason}")`);
+        if (song.uadeVariableLayout || song.sunTronicNative) failures.push(`${name}: notice song still carries an editable layout`);
+        noticed++;
+        continue;
+      }
       aligned++;
-      if (song.gridUnmatchedReason) failures.push(`${name}: aligned song opened in the scope view`);
       const bad = compareGridToWalk(song, walkCells(score, walk), { limit: 4 });
       for (const b of bad) failures.push(`${name}: ${b}`);
       // Rows: the grid holds exactly the rows the walk decoded (padding to whole patterns is empty).
@@ -112,7 +133,9 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
     expect(failures.slice(0, 20)).toEqual([]);
     expect(unmatched.sort()).toEqual(PER_VOICE_SPEED);
     // Sentinel: the comparison ran over every aligned song and many thousands of rows.
-    expect(aligned).toBe(ALL.length - PER_VOICE_SPEED.length);
+    expect(notAtRow.sort()).toEqual(NOT_AT_ROW);
+    expect(aligned + noticed).toBe(ALL.length - PER_VOICE_SPEED.length);
+    expect(aligned).toBeGreaterThan(150);
     expect(walkStats.rows - rowsBefore).toBeGreaterThan(100_000);
   }, 120_000);
 
@@ -129,7 +152,7 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
   });
 
   it('a grid shifted one row off the walk is reported (the comparison has teeth)', () => {
-    const e = find('analgestic2.src');
+    const e = find('mic-0001.src');
     const score = parseSunTronicV13Score(e.bytes);
     const cells = walkCells(score, walkSunTronic(score));
     const song = parseSunTronicFile(toBuffer(e), e.name);

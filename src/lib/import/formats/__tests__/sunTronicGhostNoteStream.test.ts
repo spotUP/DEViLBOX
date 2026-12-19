@@ -73,8 +73,9 @@ function verdict(g: number[], p: number[]): { match: boolean; at: number } {
 }
 
 describe('SunTronic V1.3 ghost-note oracle — grid onsets == player onsets', () => {
-  it('analgestic2.src — every voice matches the player fire order (no phantoms)', () => {
-    const { grid, play } = noteStreams('analgestic2.src');
+  // analgestic2.src (the original report) now shows the notice; its sibling keeps the grid.
+  it('analgestic.src — every voice matches the player fire order (no phantoms)', () => {
+    const { grid, play } = noteStreams('analgestic.src');
     for (let ch = 0; ch < 4; ch++) {
       const v = verdict(grid[ch], play[ch]);
       expect(

@@ -38,8 +38,8 @@ describe('setSunTronicPositionCell', () => {
 
 // ── Reprojection regression ──────────────────────────────────────────────────
 // Asserts that setSunTronicPositionCell re-projects the display grid atomically:
-// displayNote = poolNote - transpose (pool decoded at transpose 0), so pool note
-// 40 with new transpose 5 = 35 must appear in the tracker store patterns.
+// the player reads table index = pool index - transpose and a lower index is a higher note, so pool
+// note 40 (index 17) with new transpose 5 = index 12 = note 45 must appear in the tracker store patterns.
 // This test FAILS before reprojectSunGrid is wired into the action (fails-on-revert).
 
 describe('setSunTronicPositionCell re-projects display grid', () => {
@@ -55,7 +55,7 @@ describe('setSunTronicPositionCell re-projects display grid', () => {
     channels: [
       makeChannel([
         {
-          // Display note = pool note 40 - transpose 0 (initial state)
+          // Display note = pool note 40, transpose 0 (initial state)
           note: 40,
           instrument: 0,
           volume: -1,
@@ -80,13 +80,13 @@ describe('setSunTronicPositionCell re-projects display grid', () => {
     useTrackerStore.setState({ patterns: [makeDisplayPattern()] });
   });
 
-  it('re-projects cell note after transpose edit (pool 40 - tr 5 = 35)', () => {
+  it('re-projects cell note after transpose edit (pool 40 + tr 5 = 45)', () => {
     useFormatStore.getState().setSunTronicPositionCell(0, 0, 'transpose', 5);
 
     // Transpose stored correctly
     expect(useFormatStore.getState().sunTronicNative!.positions[0].transpose[0]).toBe(5);
-    // Display note re-projected: 40 - 5 = 35
+    // Display note re-projected: 40 + 5 = 45
     const note = useTrackerStore.getState().patterns[0].channels[0].rows[0].note;
-    expect(note).toBe(35);
+    expect(note).toBe(45);
   });
 });

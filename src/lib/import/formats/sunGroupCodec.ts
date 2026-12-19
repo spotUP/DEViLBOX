@@ -17,7 +17,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { sunCommandLen, sunPitchToNote } from './SunTronicV13';
+import { sunCommandLen, sunPitchToNote, noteToSunPitch } from './SunTronicV13';
 import type { SunCmdWidths } from './SunTronicV13';
 import { SUN_EFFECT_BY_OP, sunEncodeEffect } from './sunEffectMap';
 import { SUN_FX } from './sunEffectGlyphs';
@@ -193,15 +193,7 @@ export function decodeSunGroup(
 // encodeSunGroup — display cell → group bytes
 // ---------------------------------------------------------------------------
 
-/**
- * Inverse of sunPitchToNote.
- *
- * sunPitchToNote(raw) = raw + 13  (valid when 1 <= raw+13 <= 96)
- * noteToSunPitch(note) = note - 13  (inverse; caller must pass note in 13..96)
- */
-export function noteToSunPitch(note: number): number {
-  return note - 13;
-}
+export { noteToSunPitch };
 
 /**
  * FX columns in TrackerCell order (slot 0→4).
@@ -290,9 +282,9 @@ export function encodeSunGroup(
       const rateSibling = cols.find(c => c.effTyp === SUN_FX.volSlideRate);
       out.push(enc.op);
       out.push(...enc.argBytes); // amount byte
-      if (rateSibling !== undefined) {
-        out.push(rateSibling.param & 0xff); // rate byte
-      }
+      // Always two bytes: this player reads the next byte as the rate, so a missing one swallows the
+      // note. Without a rate column, 1 = the rate the one-byte player variant has fixed in code.
+      out.push((rateSibling?.param ?? 1) & 0xff);
     } else {
       out.push(enc.op);
       out.push(...enc.argBytes);
@@ -300,14 +292,11 @@ export function encodeSunGroup(
   }
 
   // Emit note byte (+ optional instrument-select byte).
-  // EXCEPTION: when an effTyp-3 (0x94 setPitchNoRetrig) column is present,
-  // the pitch is already carried as the 0x94 arg byte — do NOT also emit a
-  // standalone note byte (that would produce a double-carrier and corrupt the
-  // stream). The instrument-select byte still emits after the 0x94 opcode(s).
-  const noteCarriedByGlide = cols.some(c => c.effTyp === 3);
-
-  if (!noteCarriedByGlide && cell.note && cell.note > 0) {
-    const pitch = noteToSunPitch(cell.note) + transpose;
+  // A 0x94 glide (effTyp 3) is an effect and never carries the cell's note, so a note typed on a
+  // glide row needs its own byte.
+  if (cell.note) {
+    const tablePitch = noteToSunPitch(cell.note);
+    const pitch = tablePitch < 0 ? -1 : tablePitch + transpose;
     if (pitch < 0 || pitch > 71) {
       throw new Error(
         `encodeSunGroup: note ${cell.note} at transpose ${transpose} is unrepresentable ` +
@@ -320,9 +309,7 @@ export function encodeSunGroup(
   }
 
   // Emit instrument select only when instrument changed from the running cursor.
-  // This applies regardless of whether the note was carried by 0x94 or emitted
-  // as a standalone note byte.
-  if (cell.note && cell.note > 0) {
+  if (cell.note) {
     const id = cell.instrument ?? 0;
     if (id > 0 && id !== curInstr) {
       const sel = id > numSampled ? (0x40 | (id - numSampled - 1)) : id;

@@ -380,7 +380,11 @@ function poolWithGridEdits(song: TrackerSong, original: Uint8Array): SunTronicNa
           poolCell[f] = e[f] ?? 0;
           touched = true;
         }
-        if (touched) poolCell.sunRaw = undefined;
+        if (!touched) continue;
+        // The pool is decoded with no staged instrument, so a bare note byte reads as note 0 there:
+        // take the note from the grid, or the re-encode drops it.
+        if (e.note) applySunNoteEdit(native, bi, ri, ch, e.note, pos);
+        poolCell.sunRaw = undefined;
       }
     }
   }

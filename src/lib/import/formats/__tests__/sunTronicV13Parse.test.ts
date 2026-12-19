@@ -51,20 +51,25 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     expect(isSunTronicV13Format(new Uint8Array(4096))).toBe(false);
   });
 
-  it('mule.src: decodes real notes into the grid and loads the n-chord.x sidecar', () => {
-    const song = parseSunTronicFile(loadModule('mule.src'), 'mule.src', loadCompanions());
-
-    expect(song.patterns.length).toBeGreaterThan(0);
+  it('gliders.src: decodes real notes into the grid on every voice', () => {
+    const song = parseSunTronicFile(loadModule('gliders.src'), 'gliders.src', loadCompanions());
+    expect(song.gridUnmatchedReason).toBeFalsy();
     expect(song.numChannels).toBe(4);
-
-    // >= 1 real note per active channel across the song
     const notesPerChannel = [0, 0, 0, 0];
     for (const pat of song.patterns) {
       pat.channels.forEach((ch, i) => {
-        for (const row of ch.rows) if (row.note > 0) notesPerChannel[i]++;
+        for (const row of ch.rows) if (row.note !== 0) notesPerChannel[i]++;
       });
     }
     expect(notesPerChannel.filter((n) => n > 0).length, `notes/channel = ${notesPerChannel.join(',')}`).toBeGreaterThanOrEqual(3);
+  });
+
+  it('mule.src: shows the notice (66 notes below the nameable range) and loads the n-chord.x sidecar', () => {
+    const song = parseSunTronicFile(loadModule('mule.src'), 'mule.src', loadCompanions());
+    expect(song.numChannels).toBe(4);
+    // Table indices 69..71 (periods 3624..4064) fire 66 times in one pass (UADE oracle): no guessed cells.
+    expect(song.gridUnmatchedReason).toMatch(/^66 notes play outside the range the grid can name/);
+    expect(song.uadeVariableLayout).toBeFalsy();
 
     // sampled instrument from the module's own name table, PCM from instr/ sidecar
     const nchord = song.instruments.find((i) => i.name === 'n-chord.x');
@@ -89,20 +94,25 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     expect(totalNotes).toBeGreaterThan(0);
   });
 
-  it('mule.src: applies per-voice sequence transpose to displayed pitch', () => {
-    // Voice 1 (channel index 1) carries a −4 semitone sequence transpose from
-    // sequence entry 4 onward (entries 0–3 are transpose 0). The replayer
-    // computes pitch = (~byte) − transpose, so the grid must show the
+  it('gliders.src: applies per-voice sequence transpose to displayed pitch', () => {
+    // The replayer computes pitch = (~byte) − transpose, so the grid must show the
     // transposed note, NOT the raw decoded byte.
     //
-    // Fixture witness: mule.src channel 1, pattern 2, row 0 (global row 128 =
-    // entry 4 at 32 rows/position) decodes raw pitch 47. With transpose −4 the
-    // displayed note is sunPitchToNote(47 − (−4)) = sunPitchToNote(51) = 64.
-    // Without the transpose (the reverted bug) it would be sunPitchToNote(47) =
-    // 60 — this assertion fails on revert.
+    // Fixture witness: channel 1, pattern 0, row 32 holds note byte 0xE8 (table index 23)
+    // under sequence transpose −4: index 27, period 320 = F-2 (30). Without the
+    // transpose it would be index 23, period 254 = A-2 (34).
+    const song = parseSunTronicFile(loadModule('gliders.src'), 'gliders.src', loadCompanions());
+    const cell = song.patterns[0].channels[1].rows[32];
+    expect(cell.sunRaw![0]).toBe(0xe8);
+    expect(song.sunTronicNative!.positions[cell.sunPosition!].transpose[1]).toBe(-4);
+    expect(cell.note).toBe(30);
+  });
+
+  it('mule.src: a song with notes below the nameable range shows the notice', () => {
     const song = parseSunTronicFile(loadModule('mule.src'), 'mule.src', loadCompanions());
-    const cell = song.patterns[2].channels[1].rows[0];
-    expect(cell.note, 'voice-1 transposed cell shows +4 semitones from raw').toBe(64);
+    // mule fires table index 71 (period 4064), below the lowest note the grid names, so it
+    // shows the notice instead of a grid with empty cells where notes play.
+    expect(song.gridUnmatchedReason).toMatch(/outside the range the grid can name/);
   });
 
   it('mule.src: decodes the 0x24 synth record into a full descriptor (replayer-verified fields)', () => {
@@ -187,16 +197,15 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     expect(score.blocks.length).toBeGreaterThan(0);
 
     // Full parse loads all 14 sampled instruments as sample-type from the
-    // module's own name table + instr/ sidecars, and lays real notes into the grid.
+    // module's own name table + instr/ sidecars. Its row length changes (3 and 6 vblanks),
+    // which one grid speed cannot show: the notice, not a guessed grid.
     const song = parseSunTronicFile(loadModule('suntronic-donner.src'), 'suntronic-donner.src', loadCompanions());
     expect(song.instruments.length).toBe(14);
     expect(song.instruments.every((i) => i.type === 'sample')).toBe(true);
-    const totalNotes = song.patterns.reduce((n, p) =>
-      n + p.channels.reduce((m, c) => m + c.rows.filter((r) => r.note > 0).length, 0), 0);
-    expect(totalNotes).toBeGreaterThan(0);
+    expect(song.gridUnmatchedReason).toMatch(/row length changes during the song \(3, 6 vblanks\)/);
   });
 
-  for (const name of ['mule.src', 'kompo.pc']) {
+  for (const name of ['gliders.src', 'kompo.pc']) {
     it(`${name}: layout carriers are HONEST — blockRawBytes equals the file slice and the encoder reproduces it`, () => {
       const buf = loadModule(name);
       const fileBytes = new Uint8Array(buf);

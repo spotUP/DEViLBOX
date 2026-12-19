@@ -58,11 +58,11 @@ beforeAll(() => { vi.stubGlobal('AudioWorkletNode', FakeNode); vi.useFakeTimers(
 afterAll(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('SunTronic native engine reports the row the music is on', () => {
-  it('analgestic2: the reported row is the walk row the music is on, one row at a time', async () => {
-    const bytes = new Uint8Array(readFileSync(join(CORPUS, 'analgestic2.src')));
+  it('tsm-first: the reported row is the walk row the music is on, one row at a time', async () => {
+    const bytes = new Uint8Array(readFileSync(join(CORPUS, 'tsm-first.src')));
     const { SunTronicSongEngine } = await import('../SunTronicSongEngine');
     const { parseSunTronicFile } = await import('@/lib/import/formats/SunTronicParser');
-    const song = parseSunTronicFile(bytes.slice().buffer as ArrayBuffer, 'analgestic2.src');
+    const song = parseSunTronicFile(bytes.slice().buffer as ArrayBuffer, 'tsm-first.src');
     const grid = song.patterns.flatMap((p) => p.channels[0].rows);
 
     const engine = SunTronicSongEngine.getInstance();
@@ -103,13 +103,13 @@ describe('SunTronic native engine reports the row the music is on', () => {
     expect(flats.filter((f) => grid[f]?.note > 0).length).toBeGreaterThan(5);
   }, 60_000);
 
-  it('analgestic2: a seek before play starts the stream and the playhead at that frame', async () => {
-    const bytes = new Uint8Array(readFileSync(join(CORPUS, 'analgestic2.src')));
+  it('tsm-first: a seek before play starts the stream and the playhead at that frame', async () => {
+    const bytes = new Uint8Array(readFileSync(join(CORPUS, 'tsm-first.src')));
     const { SunTronicSongEngine } = await import('../SunTronicSongEngine');
     const { SunTronicNativeRenderer } = await import('../SunTronicNativeRender');
     const { parseSunTronicFile } = await import('@/lib/import/formats/SunTronicParser');
     const { gridStartFrame } = await import('@/engine/replayer/gridStartFrame');
-    const song = parseSunTronicFile(bytes.slice().buffer as ArrayBuffer, 'analgestic2.src');
+    const song = parseSunTronicFile(bytes.slice().buffer as ArrayBuffer, 'tsm-first.src');
     const frame = gridStartFrame(song, 3, 0, SAMPLE_RATE) ?? 0;
     expect(frame).toBeGreaterThan(0);
 

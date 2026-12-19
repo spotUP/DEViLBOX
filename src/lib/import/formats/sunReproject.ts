@@ -15,18 +15,8 @@
 import type { SunTronicNativeData } from './sunNativeData';
 import type { Pattern } from '../../../types/tracker';
 import { decodeSunGroup } from './sunGroupCodec';
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
-/** Clamp a display note to the valid SunTronic range (1..96). 0 is pass-through
- *  (0 means "empty" / no-note in the grid). */
-function clampNote(n: number): number {
-  if (n <= 0) return 0;
-  if (n > 96) return 96;
-  return n;
-}
+import { sunPitchToNote, noteToSunPitch, SUN_PERIODS } from './SunTronicV13';
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -67,18 +57,16 @@ export function applySunNoteEdit(
   if (voice < 0 || voice > 3) return;
 
   const transpose = sunPosition.transpose[voice as 0 | 1 | 2 | 3];
-  // Invert the DISPLAY transform. The grid walk (decodeSunGroup) shows
-  //   displayNote = poolNote - transpose
-  // (pool is decoded at transpose 0, so poolNote = rawByte+13 and the display
-  // subtracts the position transpose). The inverse therefore ADDS transpose to
-  // recover the pool note. (Previously subtracted — wrong sign; it only appeared
-  // to work because reprojectSunGrid ALSO used the wrong sign, so the two
-  // cancelled for the edited cell at its own position while corrupting every
-  // other position that reuses the block and every transposed position.)
-  // Rest stays a rest (pool note 0). A real note maps to a real pool note (>=1);
-  // clamp so an edit above the transpose ceiling cannot become a silently-dropped
-  // non-positive raw that encodeSunGroup would discard.
-  const rawNote = editedNote <= 0 ? 0 : Math.max(1, editedNote + transpose);
+  // Invert the display transform: the grid shows the note of table index (pool index - transpose).
+  // Table index, not note arithmetic: the replayer reads PERIODS[~byte - transpose], so the
+  // pool index is the typed note's index plus the transpose (kept inside the nameable 0..68).
+  // A typed note the table lacks (57, above 58, below index 68) goes to the next lower table
+  // note, or the lowest one; only an empty or note-off cell writes a rest.
+  let rawNote = 0;
+  if (isPitchedNote(editedNote)) {
+    const typedPitch = SUN_PERIODS.findIndex((_, i) => i === 68 || sunPitchToNote(i) <= editedNote);
+    rawNote = sunPitchToNote(Math.max(0, Math.min(68, typedPitch + transpose)));
+  }
 
   const poolCell = block[rowInBlock];
   poolCell.note = rawNote;
@@ -156,7 +144,7 @@ export function reprojectSunGrid(
           // plain note. displayNote = poolNote - transpose. Advance curInstr from
           // the grid cell's original group bytes so later cells stay in sync.
           const poolNote = poolCell.note;
-          cell.note = poolNote === 0 ? 0 : clampNote(poolNote - transpose);
+          cell.note = poolNote === 0 ? 0 : sunPitchToNote((noteToSunPitch(poolNote) - transpose) & 0xff);
           curInstr = advanceCurInstr(cell.sunRaw, curInstr, native);
         }
       }

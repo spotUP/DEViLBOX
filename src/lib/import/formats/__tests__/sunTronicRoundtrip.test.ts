@@ -33,7 +33,7 @@ import { join } from 'path';
 import { encodeVariableBlock } from '@/engine/uade/UADEPatternEncoder';
 import { parseSunTronicFile } from '../SunTronicParser';
 
-const FIXTURE = join(process.cwd(), 'public/data/songs/suntronic/mule.src');
+const FIXTURE = join(process.cwd(), 'public/data/songs/suntronic/mic-0001.src');
 
 function loadModule(): ArrayBuffer {
   const raw = new Uint8Array(readFileSync(FIXTURE));
@@ -44,7 +44,7 @@ describe('SunTronic V1.3 variable-block round-trip (byte-exact carrier)', () => 
   it('reproduces every unedited score block byte-for-byte from honest file offsets', () => {
     const buf = loadModule();
     const fileBytes = new Uint8Array(buf);
-    const song = parseSunTronicFile(buf, 'mule.src');
+    const song = parseSunTronicFile(buf, 'mic-0001.src');
 
     const layout = song.uadeVariableLayout;
     expect(layout, 'V1.3 variable layout present').toBeTruthy();

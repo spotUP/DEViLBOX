@@ -23,14 +23,17 @@ import { exportAsSunTronic } from '../SunTronicExporter';
 
 const FIXTURE = join(process.cwd(), 'public/data/songs/suntronic/mule.src');
 
-function loadModuleBytes(): Uint8Array {
-  return new Uint8Array(readFileSync(FIXTURE));
+/** mule.src plays notes the grid cannot name, so it has the notice and no layout; this one has a grid. */
+const GRID_FIXTURE = join(process.cwd(), 'public/data/songs/suntronic/gliders.src');
+
+function loadModuleBytes(path: string): Uint8Array {
+  return new Uint8Array(readFileSync(path));
 }
 
-function loadSong(): { song: TrackerSong; bytes: Uint8Array } {
-  const bytes = loadModuleBytes();
+function loadSong(path = FIXTURE): { song: TrackerSong; bytes: Uint8Array } {
+  const bytes = loadModuleBytes(path);
   const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  const song = parseSunTronicFile(ab, 'mule.src');
+  const song = parseSunTronicFile(ab, path.split('/').pop()!);
   return { song, bytes };
 }
 
@@ -49,7 +52,7 @@ describe('SunTronic V1.3 native export', () => {
   });
 
   it('(b) a one-note edit splices in place and re-parses with exactly one byte changed', () => {
-    const { song, bytes } = loadSong();
+    const { song, bytes } = loadSong(GRID_FIXTURE);
     const layout = song.uadeVariableLayout!;
     expect(layout.formatId).toBe('sunTronic');
 

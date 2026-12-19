@@ -17,7 +17,8 @@ import { reprojectSunGrid } from '../sunReproject';
  * Fails-on-revert: swap reprojectSunGrid back to the linear model and shades.src
  * reports 75 changed cells.
  */
-const FILES = ['shades.src', 'analgestic2.src', 'ready'];
+// shades.src and analgestic2.src now show the notice (no grid); mic-0001.src carries 437 glide cells.
+const FILES = ['mic-0001.src', 'analgestic.src', 'ready'];
 
 describe('SunTronic reproject identity on unchanged pool (glide-safe)', () => {
   for (const name of FILES) {

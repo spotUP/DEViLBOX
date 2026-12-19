@@ -29,6 +29,7 @@ import {
   parseSunTronicV13Score,
   sunCommandLen,
   sunPitchToNote,
+  noteToSunPitch,
   type SunV13Score,
 } from '../SunTronicV13';
 import { SunTronicPlayer } from '../../../../engine/suntronic/SunTronicPlayer';
@@ -217,8 +218,9 @@ describe('SunTronic provenance coverage — every played row is editable (short-
   // resolves each row's TRUE owning (block,row) from the cursor offset via
   // buildPoolRowIndex. analgestic2 pos 72-83 reuse a rowCount=1 block across
   // 16-row positions — reverting the fix leaves ~200 noted cells unprovenanced.
-  it('analgestic2.src — every noted grid cell carries provenance resolving to its pool cell', () => {
-    const song = parseSunTronicFile(readFixture('analgestic2.src'), 'analgestic2.src');
+  // analgestic2.src now shows the notice; gliders.src has 240 cells past their start block.
+  it('gliders.src — every noted grid cell carries provenance resolving to its pool cell', () => {
+    const song = parseSunTronicFile(readFixture('gliders.src'), 'gliders.src');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const native = (song as any).sunTronicNative;
     expect(native, 'sunTronicNative present').toBeTruthy();
@@ -228,7 +230,7 @@ describe('SunTronic provenance coverage — every played row is editable (short-
     for (const pat of song.patterns) {
       for (let ch = 0; ch < 4; ch++) {
         for (const cell of pat.channels[ch].rows) {
-          if (!cell || !cell.note || cell.note <= 0) continue;
+          if (!cell || !cell.note || cell.note === 97) continue; // negative = octave -1, a real note
           const bi = cell.sunBlockIndex;
           const ri = cell.sunRowInBlock;
           const pos = cell.sunPosition;
@@ -241,7 +243,7 @@ describe('SunTronic provenance coverage — every played row is editable (short-
           // Pool decodes at transpose 0; display subtracts the position transpose.
           const poolNote: number = block[ri].note;
           const t: number = native.positions[pos].transpose[ch];
-          const expected = poolNote === 0 ? 0 : sunPitchToNote(poolNote - 13 - t);
+          const expected = poolNote === 0 ? 0 : sunPitchToNote((noteToSunPitch(poolNote) - t) & 0xff);
           // Only count as a mismatch when neither side clamps to a rest (0):
           // near the 1..96 boundary the raw-domain clamp legitimately diverges.
           if (expected !== 0 && cell.note !== 0 && expected !== cell.note) poolMismatch++;

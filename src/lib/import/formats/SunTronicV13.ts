@@ -27,6 +27,7 @@
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '@/engine/uade/UADEPatternEncoder';
 import type { SunTronicConfig } from '@typedefs/sunTronicInstrument';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
 // ── Binary helpers ──────────────────────────────────────────────────────────
 
@@ -457,13 +458,33 @@ export function decodeSunBlock(h1: Uint8Array, start: number, limit: number, wid
 }
 
 /**
- * Map a raw stream pitch (0x00-0x47, from `~noteByte`) to a tracker note.
- * Offset 13 places raw 0 at C-1 (display convention; carriers keep the raw
- * byte so this mapping never affects the round-trip).
+ * The replayer's PERIODS table for note indices 0..71 (`lea $11ae(a6),a2`): the period
+ * Paula gets for stream pitch `~noteByte - transpose`. A replayer constant, the same
+ * words in every V1.3 module; sunTronicTickExactUade.test.ts reads each corpus file's own
+ * table against this one. Index 0 is the HIGHEST pitch: a larger index plays lower.
+ */
+export const SUN_PERIODS: readonly number[] = [
+  62, 71, 75, 80, 85, 90, 95, 101, 107, 113, 120, 127,
+  135, 143, 151, 160, 170, 180, 190, 202, 214, 226, 240, 254,
+  269, 285, 302, 320, 339, 360, 381, 404, 428, 453, 480, 508,
+  538, 570, 604, 640, 678, 720, 762, 808, 856, 906, 960, 1016,
+  1076, 1140, 1208, 1280, 1356, 1440, 1524, 1616, 1712, 1812, 1920, 2032,
+  2152, 2280, 2416, 2560, 2712, 2880, 3048, 3232, 3424, 3624, 3840, 4064,
+];
+
+/**
+ * The grid note of a stream pitch (0x00-0x47, `~noteByte - transpose`): the note of the
+ * period the replayer plays for it (428 = C-2). 0 for a pitch outside the table, and for
+ * indices 69..71, whose periods lie below the lowest note the grid can name.
  */
 export function sunPitchToNote(rawPitch: number): number {
-  const n = rawPitch + 13;
-  return (n >= 1 && n <= 96) ? n : 0;
+  const period = SUN_PERIODS[rawPitch];
+  return period ? periodToGridNote(period) : 0;
+}
+
+/** The stream pitch whose period plays grid note `note`; -1 when the table has none. */
+export function noteToSunPitch(note: number): number {
+  return note ? SUN_PERIODS.findIndex((p) => periodToGridNote(p) === note) : -1;
 }
 
 /**

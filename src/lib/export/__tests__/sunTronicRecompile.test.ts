@@ -51,13 +51,13 @@ describe('SunTronic recompile on length change', () => {
     const otherNote = nd.blocks[otherBlock][otherRow].note;
 
     // applySunNoteEdit takes the DISPLAY note at a position and stores the raw
-    // pool note. Proven convention: display = poolNote - transpose, so the edit
-    // inverse ADDS transpose (raw = displayNote + transpose). The pool is decoded
+    // pool note. The player reads index = ~byte - transpose and a lower index is a
+    // higher note, so display = poolNote + transpose. The pool is decoded
     // at transpose 0, so to land `newRaw` in the pool we pass the display note for
-    // position 0 = newRaw - positions[0].transpose[voice]. (`ready`'s position-0
+    // position 0 = newRaw + positions[0].transpose[voice]. (`ready`'s position-0
     // transpose is non-zero, so a literal 0 would shift the stored raw.)
     const pos0Transpose = nd.positions[0].transpose[0];
-    applySunNoteEdit(nd, fp, row, 0, newRaw - pos0Transpose, 0); // -> raw = newRaw
+    applySunNoteEdit(nd, fp, row, 0, newRaw + pos0Transpose, 0); // -> raw = newRaw
     song.uadeVariableLayout!.blockRows![fp][row] = nd.blocks[fp][row];
 
     const res = exportAsSunTronic(song);
@@ -104,5 +104,25 @@ describe('SunTronic recompile on length change', () => {
     expect(effects(reparsed.patterns)).toBe(0);
     // the song's own pool was not mutated by the export
     expect(notes(song.patterns)).toBe(before);
+  });
+
+  it('an effect-only edit on a bare note (no instrument byte) keeps the note', () => {
+    // The pool is decoded with no staged instrument, so such a note is 0 there while the grid shows it.
+    const song = parseSunTronicFile(readFixture('nebulus5a.src'), 'nebulus5a.src');
+    const pool = song.sunTronicNative!.blocks;
+    let at: [number, number, number] | undefined;
+    song.patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+      if (!at && cell.note && cell.effTyp === 0 && cell.sunBlockIndex !== undefined && cell.sunBlockIndex >= 0
+        && pool[cell.sunBlockIndex][cell.sunRowInBlock!].note === 0) at = [pi, c, r];
+    })));
+    expect(at, 'the song has a bare note').toBeDefined();
+    const [pi, c, r] = at!;
+    const edited = structuredClone({ patterns: song.patterns }).patterns;
+    const cell = edited[pi].channels[c].rows[r];
+    cell.effTyp = 12;
+    cell.eff = 0x20;
+    const res = exportAsSunTronic({ ...song, patterns: edited });
+    const back = parseSunTronicFile(res.data.slice().buffer as ArrayBuffer, 'nebulus5a.src').patterns[pi].channels[c].rows[r];
+    expect([back.note, back.effTyp, back.eff]).toEqual([cell.note, 12, 0x20]);
   });
 });

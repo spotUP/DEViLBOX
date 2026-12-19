@@ -34,6 +34,7 @@ import {
   sunSynthToConfig,
 } from './SunTronicV13';
 import type { SunV13Score, SunCmdWidths } from './SunTronicV13';
+import { sunPitchToNote } from './SunTronicV13';
 import { decodeSunGroup, encodeSunGroup } from './sunGroupCodec';
 import { decodeSunBlockPool, buildSunTronicNativeData, buildPoolRowIndex } from './sunNativeData';
 import { walkSunTronic, sunWalkClockSkew } from '@/engine/suntronic/SunTronicWalk';
@@ -286,7 +287,7 @@ function extractSamples(buf: Uint8Array, ptrDA: number, ptrE2: number, ptrD6: nu
     const fileOff = fileOffsets[i];
     if (fileOff < 0 || fileOff >= buf.length) {
       instruments.push({
-        id: i + 1, name: `SunTronic ${i + 1}`, type: 'synth' as const,
+        id: i + 1, name: '', type: 'synth' as const,
         synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
       } as InstrumentConfig);
       continue;
@@ -302,11 +303,11 @@ function extractSamples(buf: Uint8Array, ptrDA: number, ptrE2: number, ptrD6: nu
     if (pcmLength > 0 && fileOff + pcmLength <= buf.length) {
       const pcm = buf.slice(fileOff, fileOff + pcmLength);
       instruments.push(createSamplerInstrument(
-        i + 1, `SunTronic ${i + 1}`, pcm, 64, 8287, 0, 0,
+        i + 1, '', pcm, 64, 8287, 0, 0,
       ));
     } else {
       instruments.push({
-        id: i + 1, name: `SunTronic ${i + 1}`, type: 'synth' as const,
+        id: i + 1, name: '', type: 'synth' as const,
         synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
       } as InstrumentConfig);
     }
@@ -317,7 +318,7 @@ function extractSamples(buf: Uint8Array, ptrDA: number, ptrE2: number, ptrD6: nu
 
 function makePlaceholderInstruments(count: number): InstrumentConfig[] {
   return Array.from({ length: count }, (_, i) => ({
-    id: i + 1, name: `SunTronic ${i + 1}`, type: 'synth' as const,
+    id: i + 1, name: '', type: 'synth' as const,
     synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig));
 }
@@ -742,7 +743,31 @@ function parseSunTronicV13File(
   // the reason recorded, and carries no editable grid.
   let unmatched: string | null = null;
   try {
-    unmatched = sunWalkClockSkew(walkSunTronic(score)).reason;
+    const walk = walkSunTronic(score);
+    unmatched = sunWalkClockSkew(walk).reason;
+    // Speed = the vblanks the replayer spends on a row (voice 1's decode steps), not a default.
+    const base = walk.voices[0];
+    const rowLengths = new Set(base.slice(1).map((g, i) => g.step - base[i].step));
+    if (rowLengths.size === 1) song.initialSpeed = [...rowLengths][0];
+    else if (!unmatched && rowLengths.size > 1) {
+      unmatched = `the row length changes during the song (${[...rowLengths].sort((x, y) => x - y).join(', ')} vblanks) and the grid shows one speed`;
+    }
+    // A fired pitch the grid cannot name (table index above 68: periods 3624..4064, or outside
+    // the 72-entry table) would show as an empty cell.
+    const unnamed = walk.voices.flat().flatMap((g) => g.notes).filter((n) => n.fired && n.pitch > 68).length;
+    if (!unmatched && unnamed > 0) {
+      unmatched = `${unnamed} notes play outside the range the grid can name (period 3624 and longer)`;
+    }
+    // Every note the replayer fires must sit in the grid at its row (measured against UADE:
+    // sunTronicTickExactUade.test.ts); a song where one does not is not shown.
+    const missing = walk.voices.reduce((count, groups, ch) => {
+      const rows = song.songPositions.flatMap((p) => song.patterns[p].channels[ch].rows);
+      return count + groups.slice(0, rows.length).filter((g, r) => {
+        const last = g.notes.filter((n) => n.fired).pop();
+        return last !== undefined && rows[r].note !== sunPitchToNote(last.pitch);
+      }).length;
+    }, 0);
+    if (!unmatched && missing > 0) unmatched = `${missing} notes the replayer plays are not at their row in the grid`;
   } catch (err) {
     unmatched = `the replayer could not walk the song: ${err instanceof Error ? err.message : String(err)}`;
   }

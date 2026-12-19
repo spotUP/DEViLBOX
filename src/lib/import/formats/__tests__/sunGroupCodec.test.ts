@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { decodeSunGroup, encodeSunGroup } from '../sunGroupCodec';
 import { SUN_FX } from '../sunEffectGlyphs';
-import { sunPitchToNote } from '../SunTronicV13';
+import { sunPitchToNote, noteToSunPitch } from '../SunTronicV13';
 
 const W = { arpShift: 4, volSlideRateFromStream: false };
 
@@ -47,17 +47,17 @@ describe('decodeSunGroup', () => {
     // after, leaving a small negative that sunPitchToNote mapped to a REAL note —
     // a note shown in the grid that never plays.
     //
-    // noteByte 0xB8, transpose 80: u8(~0xB8 - 80) = 247 -> out of range -> note 0.
-    // The buggy `((~b)&0xff) - transpose` = 71 - 80 = -9 -> sunPitchToNote(-9) = 4,
-    // a phantom. Assert the grid matches the player (blank) and the byte-wrap.
-    const h1 = new Uint8Array([0x05, 0xb8, 0x00]); // select 5, note 0xB8, terminator
+    // noteByte 0xC0 (table index 63, period 2560), transpose 80:
+    // u8(~0xC0 - 80) = 239 -> outside PERIODS -> note 0.
+    // (0xB8 = index 71 is no fixture: its period 4064 lies below the lowest grid note.)
+    const h1 = new Uint8Array([0x05, 0xc0, 0x00]); // select 5, note 0xC0, terminator
     const g = decodeSunGroup(h1, 0, 80, 0, 0, W);  // transpose=80
     expect(g.cell.note).toBe(0);                                   // blank — matches player
-    expect(g.cell.note).toBe(sunPitchToNote((~0xb8 - 80) & 0xff)); // exact player byte-wrap
+    expect(g.cell.note).toBe(sunPitchToNote((~0xc0 - 80) & 0xff)); // exact player byte-wrap
     // Sanity: with no transpose the same note byte is a real, shown note.
     const g0 = decodeSunGroup(h1, 0, 0, 0, 0, W);
-    expect(g0.cell.note).toBeGreaterThan(0);
-    expect(g0.cell.note).toBe(sunPitchToNote((~0xb8 - 0) & 0xff));
+    expect(g0.cell.note).not.toBe(0);                             // index 63 = a negative (octave -1) grid note
+    expect(g0.cell.note).toBe(sunPitchToNote((~0xc0 - 0) & 0xff));
   });
 
   it('0x9a two-byte variant emits amount (effTyp 10) AND rate (volSlideRate)', () => {
@@ -83,27 +83,23 @@ describe('decodeSunGroup', () => {
   });
 
   it('instrument mapping uses numSampled for synth select (sel >= 0x40)', () => {
-    // Note byte 0xb8 = first valid note (0xb8 >= 0xb8), followed by synth select 0x40+3=0x43
+    // Note byte 0xc0 (table index 63, a nameable note), followed by synth select 0x40+3=0x43
     // sunCommandLen for a note with a trailing select gives len=2.
     // numSampled=5: expected instrument = 5 + (0x43 & 0x3f) + 1 = 5 + 3 + 1 = 9
-    const h1 = new Uint8Array([0xb8, 0x43, 0x00]);
+    const h1 = new Uint8Array([0xc0, 0x43, 0x00]);
     const g = decodeSunGroup(h1, 0, 0, 0, 5, W);
-    expect(g.cell.note).toBeGreaterThan(0);
+    expect(g.cell.note).not.toBe(0);
     expect(g.cell.instrument).toBe(9); // 5 + (0x43 & 0x3f) + 1
   });
 });
 
 describe('encodeSunGroup', () => {
-  it('noteToSunPitch is the exact inverse of sunPitchToNote for all encodable notes (13..84)', () => {
-    // sunPitchToNote(raw) = raw + 13, valid when result is 1..96
-    // noteToSunPitch(note) = note - 13
-    // Note bytes in the stream are 0xB8..0xFF → raw = (~byte)&0xff = 0..71
-    // → valid note round-trip range without transpose: note=13..84 (raw 0..71)
-    // Notes 85..96 map to raw 72..83 → byte 0xB0..0xB7 which are NOT note bytes
-    // (below the 0xB8 threshold), so only 13..84 round-trips through encodeSunGroup.
-    for (let n = 13; n <= 84; n++) {
-      // Verify the algebraic inverse: sunPitchToNote(noteToSunPitch(n)) === n
-      expect(sunPitchToNote(n - 13)).toBe(n);
+  it('noteToSunPitch is the exact inverse of sunPitchToNote for every nameable table index (1..68)', () => {
+    // Index 0 (period 62) shares its note with no other entry but sits above the
+    // table's regular semitone run; 69..71 are below the lowest note the grid names.
+    for (let raw = 1; raw <= 68; raw++) {
+      const n = sunPitchToNote(raw);
+      expect(noteToSunPitch(n)).toBe(raw);
       // Verify the byte-level round-trip through encodeSunGroup/decodeSunGroup
       // curInstr=1 throughout: a note is only decoded/encoded against a staged
       // instrument (the player note-on gate). Threading it consistently keeps
@@ -173,6 +169,18 @@ describe('encodeSunGroup', () => {
     const rate   = cols.find(c => c.typ === SUN_FX.volSlideRate);
     expect(amount?.val).toBe(0x30);
     expect(rate?.val).toBe(0x02);
+  });
+
+  // -------------------------------------------------------------------------
+  // A volume slide typed without a rate column must not swallow the note
+  // -------------------------------------------------------------------------
+
+  it('re-encodes a volSlide without a rate column as two bytes and keeps the note', () => {
+    const W2 = { arpShift: 4, volSlideRateFromStream: true };
+    const { cell } = decodeSunGroup(new Uint8Array([0x00]), 0, 0, 0, 0, W2);
+    const bytes = encodeSunGroup({ ...cell, note: 25 as typeof cell.note, effTyp: 10, eff: 0x30 }, 0, 1, 0, W2);
+    expect(bytes.slice(0, 3)).toEqual([0x9a, 0x30, 0x01]);
+    expect(decodeSunGroup(new Uint8Array(bytes), 0, 0, 1, 0, W2).cell.note).toBe(25);
   });
 
   // -------------------------------------------------------------------------

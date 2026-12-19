@@ -38,7 +38,13 @@ describe('SunTronic: a position matrix edit is what the next play loads', () => 
     const v = nd.positions[0].blockIndex.findIndex((b) => b >= 0);
     expect(v, 'position 0 has a voice with a block').toBeGreaterThanOrEqual(0);
     const was = nd.positions[0].blockIndex[v];
-    const to = nd.blocks.findIndex((b, i) => i !== was && JSON.stringify(b) !== JSON.stringify(nd.blocks[was]));
+    // swap in a block the song already plays, of the same row count (cells per block): a block of another length moves
+    // the position's end off the other voices' rows, and the reparse then shows the notice, not a grid.
+    // The first row must match too: here it holds the song's speed command (0x98 05), and a block without it
+    // makes the row length change during the song, which is also the notice.
+    const used = new Set(nd.positions.flatMap((p) => p.blockIndex.filter((b) => b >= 0)));
+    const to = nd.blocks.findIndex((b, i) => i !== was && used.has(i) && b.length === nd.blocks[was].length
+      && JSON.stringify(b[0]) === JSON.stringify(nd.blocks[was][0]) && JSON.stringify(b) !== JSON.stringify(nd.blocks[was]));
     expect(to, 'the pool has another block').toBeGreaterThanOrEqual(0);
     const wantBlock = JSON.stringify(nd.blocks[to]);
 
@@ -46,7 +52,9 @@ describe('SunTronic: a position matrix edit is what the next play loads', () => 
     useFormatStore.getState().setSunTronicPositionCell(0, v, 'blockIndex', to);
     const bytes = await bytesChanged(before);
 
-    const replayed = parseSunTronicFile(bytes.slice(0), 'ready').sunTronicNative!;
+    const reparsed = parseSunTronicFile(bytes.slice(0), 'ready');
+    expect(reparsed.gridUnmatchedReason ?? null).toBeNull();
+    const replayed = reparsed.sunTronicNative!;
     expect(JSON.stringify(replayed.blocks[replayed.positions[0].blockIndex[v]])).toBe(wantBlock);
     // the grid is the new song, not a pending edit
     expect(useFormatStore.getState().sunTronicNative!.positions[0].blockIndex[v])

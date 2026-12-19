@@ -27,14 +27,14 @@ describe('applySunNoteEdit + reprojectSunGrid', () => {
   it('writes raw pitch = editedNote + transpose and invalidates sunRaw', () => {
     const nd = fixture();
     applySunNoteEdit(nd, 0, 0, 0, /*editedNote*/ 52, /*position*/ 1); // position 1 transpose +12
-    expect(nd.blocks[0][0].note).toBe(64);            // 52 + 12 = 64 (pool = display + transpose)
+    expect(nd.blocks[0][0].note).toBe(40);            // table index + 12 = one octave lower (pool = display index + transpose)
     expect(nd.blocks[0][0].sunRaw).toBeUndefined();   // forces re-encode
   });
 
   it('editing at transpose +12 changes the raw note when the edit differs', () => {
     const nd = fixture();
     applySunNoteEdit(nd, 0, 0, 0, /*editedNote*/ 55, /*position*/ 1);
-    expect(nd.blocks[0][0].note).toBe(67);            // 55 + 12
+    expect(nd.blocks[0][0].note).toBe(43);            // table index + 12 = 12 semitones lower
     expect(nd.blocks[0][0].sunRaw).toBeUndefined();
   });
 
@@ -84,7 +84,7 @@ describe('applySunNoteEdit + reprojectSunGrid', () => {
     ];
     reprojectSunGrid(patterns, nd);
     const cell = patterns[0].channels[0].rows[0];
-    expect(cell.note).toBe(28);        // 40 - 12
+    expect(cell.note).toBe(52);        // table index - 12 = 12 semitones higher
     expect(cell.effTyp).toBe(7);       // FX untouched
     expect(cell.eff).toBe(0x55);       // FX untouched
     expect(cell.instrument).toBe(5);   // instrument untouched

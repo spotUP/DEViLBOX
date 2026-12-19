@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { parseSunTronicFile, readFixture } from './sunTestUtil';
 import { applySunNoteEdit } from '../sunReproject';
-import { decodeSunGroup } from '../sunGroupCodec';
-import { parseSunTronicV13Score } from '../SunTronicV13';
+import { decodeSunGroup, encodeSunGroup } from '../sunGroupCodec';
+import { parseSunTronicV13Score, SUN_PERIODS } from '../SunTronicV13';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import type { SunTronicNativeData } from '../sunNativeData';
 
 describe('SunTronic edited block re-encodes (writeback)', () => {
@@ -20,15 +21,19 @@ describe('SunTronic edited block re-encodes (writeback)', () => {
     // capture originalNote (raw, transpose=0) BEFORE applySunNoteEdit mutates the pool cell
     const originalRawNote = nd.blocks[fp][row].note;
 
-    // The pool stores raw notes (decoded at transpose=0). applySunNoteEdit takes a
-    // DISPLAY note and undoes the position's transpose: rawNote = editedNote + transpose
-    // (display = poolNote - transpose, so the inverse ADDS transpose). Use voice=0,
-    // position=0 and find the actual transpose so we can compute the expected pool
-    // value and assert the round-trip correctly.
+    // The pool stores notes decoded at transpose=0 (pool table index = ~byte). The
+    // replayer plays PERIODS[~byte - transpose], so the grid shows table index
+    // (poolIdx - transpose) and applySunNoteEdit stores (typedIdx + transpose).
+    // Expected values come straight from the PERIODS table, not from the codec.
+    const idxOf = (note: number) => SUN_PERIODS.findIndex((p) => periodToGridNote(p) === note);
+    const noteAt = (idx: number) => periodToGridNote(SUN_PERIODS[idx]);
     const transpose0 = nd.positions[0].transpose[0];
-    const originalDisplayNote = originalRawNote - transpose0;   // what the grid shows
-    const editedDisplayNote = originalDisplayNote + 2;          // display note 2 semitones up
-    const expectedPoolNote = editedDisplayNote + transpose0;    // = originalRawNote + 2
+    const displayIdx = idxOf(originalRawNote) - transpose0;      // what the grid shows
+    const editedIdx = displayIdx - 2;                            // 2 table steps = 2 semitones up
+    expect(editedIdx + transpose0).toBeGreaterThanOrEqual(1);
+    expect(editedIdx + transpose0).toBeLessThanOrEqual(68);
+    const editedDisplayNote = noteAt(editedIdx);
+    const expectedPoolNote = noteAt(editedIdx + transpose0);
 
     const before = Array.from(L.encoder.encodePattern(nd.blocks[fp], 0));
     applySunNoteEdit(nd, fp, row, 0, editedDisplayNote, 0); // voice=0, position=0
@@ -73,18 +78,44 @@ describe('SunTronic edited block re-encodes (writeback)', () => {
     expect(nd.blocks[0][0].note).toBe(0); // must be 0 (rest), not -5
   });
 
-  it('real note edit below transpose floor clamps to pool note 1 (not non-positive)', () => {
-    // rawNote = editedNote + transpose. A negative position transpose can push a real
-    // display note below 1; the encoder silently drops non-positive raw notes, so we
-    // clamp to max(1, ...). Here 3 + (-5) = -2 -> clamped to 1.
-    const nd: SunTronicNativeData = {
+  it('a typed note whose pool index leaves the nameable table clamps to its edge (never blank)', () => {
+    // Pool index = typed index + transpose. Past index 68 (period 3424, the lowest note the
+    // grid names) the edit clamps to 68; below index 0 it clamps to 0. Never a rest.
+    const mk = (t: number): SunTronicNativeData => ({
       blocks: [[{ note: 40, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }]],
-      positions: [{ blockIndex: [0, 0, 0, 0], transpose: [-5, -5, -5, -5] }],
+      positions: [{ blockIndex: [0, 0, 0, 0], transpose: [t, t, t, t] }],
       widths: { arpShift: 4, volSlideRateFromStream: false },
       numSampled: 0,
-    };
-    applySunNoteEdit(nd, 0, 0, 0, 3, 0); // editedNote=3, transpose=-5 -> raw would be -2
-    expect(nd.blocks[0][0].note).toBe(1); // clamped to 1, not -2
+    });
+    const low = mk(5);
+    applySunNoteEdit(low, 0, 0, 0, periodToGridNote(SUN_PERIODS[66]), 0); // 66 + 5 = 71
+    expect(low.blocks[0][0].note).toBe(periodToGridNote(SUN_PERIODS[68]));
+    const high = mk(-5);
+    applySunNoteEdit(high, 0, 0, 0, periodToGridNote(SUN_PERIODS[2]), 0); // 2 - 5 = -3
+    expect(high.blocks[0][0].note).toBe(periodToGridNote(SUN_PERIODS[0]));
+  });
+
+  it('a typed note the period table lacks goes to the nearest table note, never to a rest', () => {
+    const mk = (): SunTronicNativeData => ({
+      blocks: [[{ note: 40, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }]],
+      positions: [{ blockIndex: [0, 0, 0, 0], transpose: [0, 0, 0, 0] }],
+      widths: { arpShift: 4, volSlideRateFromStream: false },
+      numSampled: 0,
+    });
+    const typed = (note: number) => { const nd = mk(); applySunNoteEdit(nd, 0, 0, 0, note, 0); return nd.blocks[0][0].note; };
+    expect(typed(57)).toBe(periodToGridNote(SUN_PERIODS[1]));  // no entry between indices 0 (58) and 1 (56)
+    expect(typed(96)).toBe(periodToGridNote(SUN_PERIODS[0]));
+    expect(typed(-12)).toBe(periodToGridNote(SUN_PERIODS[68]));
+    expect(typed(97)).toBe(0);                                 // note-off is no pitch
+  });
+
+  it('a note typed on a glide row (0x94) keeps its own note byte', () => {
+    const widths = { arpShift: 4, volSlideRateFromStream: false } as const;
+    const glide = decodeSunGroup(Uint8Array.from([0x94, 0xdc, 0x00]), 0, 0, 1, 2, widths, 3).cell;
+    expect(glide.note).toBe(0);
+    const bytes = encodeSunGroup({ ...glide, note: 25, instrument: 1, sunRaw: undefined }, 0, 1, 2, widths);
+    const back = decodeSunGroup(Uint8Array.from(bytes), 0, 0, 1, 2, widths, bytes.length).cell;
+    expect([back.note, back.effTyp, back.eff]).toEqual([25, glide.effTyp, glide.eff]);
   });
 
   it('unedited blocks still encode byte-exact (verbatim path intact)', () => {
