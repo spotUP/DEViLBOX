@@ -18,6 +18,7 @@ import { isZoundMonitorFormat } from './formats/ZoundMonitorDetect';
 import { hasMonotoneSignature } from './formats/monotoneGrid';
 import { isPieceFormat } from './formats/PieceParser';
 import { isSpeedyA1Format } from './formats/SpeedyA1SystemParser';
+import { isPaulRobothamFormat } from './formats/PaulRobothamParser';
 import { FORMAT_REGISTRY, type FormatDefinition } from './formatRegistryData';
 import { detectFormat } from './formatFilenameMatcher';
 import { isFamiTrackerModule } from './formats/FamiTrackerDetect';
@@ -108,6 +109,9 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
   // shortcut: no Ace Tracker entry yet, so no format claims an AM01 file; return byKey('aceTracker') once the WASM replayer lands (thoughts/shared/plans/2026-12-09_ace-tracker-support.md)
   if (isAceTrackerModule(bytes)) return null;
 
+  // A 7-Zip archive is no song whatever its name starts with (UFO.7z); nothing here unpacks one.
+  if (ascii(0, '7z\xbc\xaf\x27\x1c')) return null;
+
   if (!byName && isExtensionlessZoundMonitor(filename, bytes)) return byKey('zoundMonitor');
 
   // An AdPlug extension beats a name prefix (sonic.a2m, digi.rad, ss.adlib): a
@@ -173,6 +177,21 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
     case 'ems':
       // EMS 1.24 and EMS v6 share .ems; v6 carries the tag 'E.M.S. V6' at offset 0.
       if (ascii(0, 'E.M.S. V6')) return byKey('emsv6');
+      break;
+    case 'dat':
+      // .dat is a name any program uses (Ken's AdLib Music ships an insts.dat instrument bank): only a file
+      // that passes the Paul Robotham player's own check is a song. 'SAdT' is Surprise! AdLib Tracker (AdPlug sa2).
+      if (ascii(0, 'SAdT')) return adplug;
+      if (byName?.key === 'paulRobotham' && !isPaulRobothamFormat(bytes)) return null;
+      break;
+    case 'fmt':
+      // libopenmpt reads Davey W Taylor's FM Tracker, whose files open with this magic and version (Load_fmt.cpp).
+      // Morten Stenshorne's FMTRK editor shares the extension and no engine here reads it.
+      if (!ascii(0, 'FMTracker\x01\x01')) return null;
+      break;
+    case 'dsm':
+      // DSIK ('RIFF....DSMF' or 'DSMF') and Dynamic Studio ('DSm\x1a'); assembler listings share the extension.
+      if (byName?.key === 'dsm' && !ascii(8, 'DSMF') && !ascii(0, 'DSMF') && !ascii(0, 'DSm\x1a')) return null;
       break;
     case 'sas':
       // Speedy A1 System passes its player's own check; any other .sas is Sonic Arranger (the loader asks in the same order).
