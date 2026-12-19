@@ -15,6 +15,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeForgottenWorldsCell, decodeForgottenWorldsCell, FORGOTTEN_WORLDS_PERIODS } from '@/engine/uade/encoders/ForgottenWorldsEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 const DATA_BASE = 0x10;
 const NUM_CH = 4;
@@ -181,6 +182,30 @@ function insertForgottenWorldsNote(buf: Uint8Array, pattern: number, row: number
   return repoint(out, voices.map((v) => v.start), channel, stream, copy, patternTable, calls) ? out : null;
 }
 
+/**
+ * The sample of every instrument number, as the player reads it (third-party/nuade/players/forgottenworlds): the number
+ * selects an envelope record of eight bytes whose first byte is the low byte of the sample record's offset, the high byte
+ * being that of the envelope's own offset. Null where the record holds no sample.
+ */
+function readForgottenWorldsSamples(buf: Uint8Array): Array<{ pcm: Uint8Array; loopStart: number; loopEnd: number } | null> {
+  const envelopes = DATA_BASE + u32BE(buf, 8);
+  const samples = DATA_BASE + u32BE(buf, 12);
+  const count = Math.max(0, Math.min(128, (samples - envelopes) >> 3)); // the instrument command holds seven bits
+  return Array.from({ length: count }, (_, n) => {
+    const offset = ((((n * 8) & ~0xff) | (buf[envelopes + n * 8] ?? 0)) << 16) >> 16;
+    const start = samples + s16BE(buf, samples + offset);
+    const words = u16BE(buf, samples + offset + 2);
+    const loop = s16BE(buf, samples + offset + 4); // from the sample's start
+    const loopWords = u16BE(buf, samples + offset + 6);
+    if (words === 0 || start < 0 || start >= buf.length) return null;
+    const bytes = Math.min(words * 2, buf.length - start);
+    // A loop of one word is the player's "no loop". A loop may end after the part that plays first.
+    if (loopWords <= 1 || loop < 0 || loop > bytes) return { pcm: buf.slice(start, start + bytes), loopStart: 0, loopEnd: 0 };
+    const loopEnd = Math.min(loop + loopWords * 2, buf.length - start);
+    return { pcm: buf.slice(start, start + Math.max(bytes, loopEnd)), loopStart: loop, loopEnd };
+  });
+}
+
 export function parseForgottenWorldsFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isForgottenWorldsFormat(buf)) throw new Error('Not a Forgotten Worlds module');
@@ -215,9 +240,13 @@ export function parseForgottenWorldsFile(buffer: ArrayBuffer, filename: string):
     };
   });
 
-  const instruments: InstrumentConfig[] = [{
-    id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig];
+  // A number whose record holds no sample keeps an empty slot.
+  const found = readForgottenWorldsSamples(buf);
+  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, found.length) }, (_, i) => {
+    const s = found[i];
+    if (s) return createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
+    return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   return {
     name: `${moduleName} [Forgotten Worlds]`,
