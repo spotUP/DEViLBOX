@@ -12,6 +12,7 @@ import { fredEffectToString } from './import/formats/fredEffectGlyphs';
 import { soundMasterEffectToString } from './import/formats/soundMasterEffectGlyphs';
 import { actionamicsEffectToString } from './import/formats/actionamicsEffectGlyphs';
 import { activisionProEffectToString } from './import/formats/activisionProEffectGlyphs';
+import { jesperOlsenEffectToString } from './import/formats/jesperOlsenEffectGlyphs';
 import { tonyWilliamsEffectToString } from './import/formats/tonyWilliamsEffectGlyphs';
 import { daveLoweEffectToString } from './import/formats/daveLoweEffectGlyphs';
 import { jxsEffectToString } from './import/formats/jxsEffectGlyphs';
@@ -277,6 +278,10 @@ export function xmEffectToString(effTyp: number, eff: number): string {
   // David Whittaker track commands (reserved block 0xC0..0xD4).
   const dw = davidWhittakerEffectToString(effTyp, eff);
   if (dw !== null) return dw;
+
+  // Jesper Olsen set-words (reserved block 0x80..0x8E).
+  const jo = jesperOlsenEffectToString(effTyp, eff);
+  if (jo !== null) return jo;
 
   // Tony Williams stream commands (reserved block 0x90..0x9F).
   const tw = tonyWilliamsEffectToString(effTyp, eff);
