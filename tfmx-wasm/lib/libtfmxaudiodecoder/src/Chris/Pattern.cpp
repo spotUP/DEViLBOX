@@ -90,8 +90,15 @@ void TFMXDecoder::pattCmd_End(Track& tr) {
     tr.PT = 0xff;
     if (sequencer.step.current == sequencer.step.last) {
         songEnd = true;
-        triggerRestart = true;
-        return;
+        if (!loopMode) {
+            triggerRestart = true;
+            return;
+        }
+        // Loop mode: as the real player does (docs/formats/Replayers/TFMX/TFMX.s, the code before tfmx25:
+        // CMP.W 2(A5),D0 / MOVE.W 0(A5),4(A5)), the last step is followed by the first one on the same tick,
+        // with the speed and the voices as they are. A restart would start the first step one interrupt
+        // later instead of one tick later and reset the speed.
+        sequencer.step.current = sequencer.step.first;
     }
     else {
         sequencer.step.current++;

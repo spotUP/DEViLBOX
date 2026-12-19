@@ -102,7 +102,10 @@ class TFMXDecoder : public Decoder {
     std::vector<ubyte> vSongs;
     udword songPosCurrent;
     int voices;
-    bool loopMode, triggerRestart;
+    bool triggerRestart;  // loopMode is the base member (Decoder::loopMode), the one setLoopMode() writes
+    // The song data stopped the player (track command Stop, or no track left to play): it ends even in
+    // loop mode, as on the real player. Only a song that runs off its last step starts again.
+    bool stopped;
 
     struct ModuleOffsets {
         udword header;

@@ -104,6 +104,7 @@ void TFMXDecoder::processTrackStep() {
 void TFMXDecoder::trackCmd_Stop(udword stepOffset) {
     songEnd = true;
     triggerRestart = true;
+    stopped = true;
 }
 
 void TFMXDecoder::trackCmd_Loop(udword stepOffset) {

@@ -57,6 +57,7 @@ void TFMXDecoder::reset() {
     songPosCurrent = 0;
     tickFPadd = 0;
     triggerRestart = false;
+    stopped = false;
 
     sequencer.step.next = false;
     sequencer.loops = -1;
@@ -610,7 +611,7 @@ int TFMXDecoder::run() {
         return 0;
     }
     for (ubyte v=0; v<voices; v++) {
-        if ( !songEnd || loopMode ) {
+        if ( !songEnd || (loopMode && !stopped) ) {
             VoiceVars& voice = voiceVars[v];
 
             // Pretend we have an interrupt handler that has evaluated
@@ -643,7 +644,7 @@ int TFMXDecoder::run() {
         }
     }
     
-    if ( !previewOnly && (!songEnd || loopMode) ) {
+    if ( !previewOnly && (!songEnd || (loopMode && !stopped)) ) {
         if (--admin.count < 0) {
             admin.count = admin.speed;  // reload
             do {
@@ -674,6 +675,7 @@ int TFMXDecoder::run() {
                 if ( !sequencer.step.next && countInactive == sequencer.tracks) {
                     songEnd = true;
                     triggerRestart = true;
+                    stopped = true;
                 }
                 if ( !sequencer.step.next && (countInactive+countInfinite) == sequencer.tracks) {
                     songEnd = true;
@@ -682,7 +684,7 @@ int TFMXDecoder::run() {
             } while (sequencer.step.next);
         }
     }
-    if (songEnd && loopMode) {
+    if (songEnd && loopMode && !stopped) {
         songEnd = false;
         if (triggerRestart) {
             restart();
