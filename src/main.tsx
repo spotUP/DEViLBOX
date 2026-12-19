@@ -168,11 +168,15 @@ window.addEventListener('unhandledrejection', (event) => {
 // The root stays hidden until its first view is drawn (src/lib/startup/revealGate.ts).
 import { expectRevealPart } from './lib/startup/revealGate'
 expectRevealPart('app');
+// ?drafts (development builds only): the visual drafts page takes the place of the app.
+import { Suspense } from 'react'
+import { draftsPageFor } from './components/drafts/draftsFlag'
+const DraftsPage = import.meta.env.DEV ? draftsPageFor(window.location.search) : null;
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <ResponsiveProvider>
-      <App />
+      {DraftsPage ? <Suspense fallback={null}><DraftsPage /></Suspense> : <App />}
     </ResponsiveProvider>
   </ErrorBoundary>,
 )

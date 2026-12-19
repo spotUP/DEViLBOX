@@ -1,0 +1,94 @@
+/**
+ * Visual drafts page: http://localhost:5174/?quiet&drafts (development builds only, see draftsFlag.ts).
+ * Looks to compare before a feature is built. Demo state only: no audio, no store writes, no wiring.
+ *
+ * Add a draft: write one file here that default-exports a component, then add one row to DRAFTS.
+ * `&draft=<id>` opens a draft directly; `&mode=light|dark|original` sets the app theme mode on load.
+ */
+import React, { useEffect, useState } from 'react';
+import { Button } from '@components/ui/Button';
+import { TabStrip } from '@components/ui/TabStrip';
+import { useThemeStore } from '@stores/useThemeStore';
+import { THEME_MODES, type ThemeMode } from '@stores/themeMode';
+import { reportRevealPartWhenPainted } from '@/lib/startup/revealGate';
+import { SolidBadge } from './draftParts';
+import EqSpectrumDraft from './EqSpectrumDraft';
+import SendPanColumnsDraft from './SendPanColumnsDraft';
+import MixerDraft from './MixerDraft';
+import AutomationDraft from './AutomationDraft';
+
+interface DraftEntry {
+  id: string;
+  title: string;
+  summary: string;
+  Component: React.ComponentType;
+}
+
+const DRAFTS: DraftEntry[] = [
+  { id: 'gf1', title: 'Spectrum behind equaliser curve', summary: 'The live signal drawn behind the curve of the parametric equaliser.', Component: EqSpectrumDraft },
+  { id: 'gf2', title: 'Send and pan columns', summary: 'Pan and send amounts as pattern columns beside note, instrument, volume and effect.', Component: SendPanColumnsDraft },
+  { id: 'gf3', title: 'Mixer groups, slots and delay', summary: 'Eight channels, two group buses and the master. Eight inserts and six sends per strip.', Component: MixerDraft },
+  { id: 'gf4', title: 'Automation lanes and blend modes', summary: 'Song-wide lanes next to pattern lanes, a blend mode per lane, and lanes made by touching a knob.', Component: AutomationDraft },
+];
+
+const params = new URLSearchParams(window.location.search);
+const MODE_TABS = THEME_MODES.map((m) => ({ id: m.value, label: m.label }));
+
+const DraftsPage: React.FC = () => {
+  const [activeId, setActiveId] = useState(() => DRAFTS.find((d) => d.id === params.get('draft'))?.id ?? DRAFTS[0].id);
+  const themeMode = useThemeStore((s) => s.themeMode);
+  const setThemeMode = useThemeStore((s) => s.setThemeMode);
+
+  useEffect(() => {
+    const mode = params.get('mode');
+    if (THEME_MODES.some((m) => m.value === mode)) setThemeMode(mode as ThemeMode);
+    reportRevealPartWhenPainted('app');
+  }, [setThemeMode]);
+
+  const select = (id: string) => {
+    setActiveId(id);
+    const next = new URLSearchParams(window.location.search);
+    next.set('draft', id);
+    window.history.replaceState(null, '', `?${next.toString().replace(/=(?=&|$)/g, '')}`);
+  };
+
+  const active = DRAFTS.find((d) => d.id === activeId) ?? DRAFTS[0];
+  return (
+    <div className="h-screen flex flex-col bg-dark-bg text-text-primary font-sans">
+      <header className="h-9 shrink-0 px-3 flex items-center gap-2 bg-dark-bgSecondary border-b border-dark-border">
+        <span className="text-xs font-medium">DEViLBOX visual drafts</span>
+        <SolidBadge>Draft</SolidBadge>
+        <span className="text-[11px] text-text-secondary">Looks only. Nothing here plays sound or changes a song.</span>
+        <span className="ml-auto text-[11px] text-text-secondary">Theme mode</span>
+        <TabStrip tabs={MODE_TABS} active={themeMode} onChange={setThemeMode} ariaLabel="Theme mode" className="w-64" />
+      </header>
+      <div className="flex-1 min-h-0 flex">
+        <nav aria-label="Drafts" className="w-60 shrink-0 p-2 flex flex-col gap-1 bg-dark-bgSecondary border-r border-dark-border overflow-y-auto">
+          {DRAFTS.map((d) => (
+            <Button
+              key={d.id}
+              variant="ghost"
+              size="sm"
+              fullWidth
+              aria-current={d.id === active.id}
+              onClick={() => select(d.id)}
+              className={`!justify-start !h-auto py-1.5 text-left whitespace-normal font-normal ${d.id === active.id ? 'bg-dark-bgActive text-text-primary' : ''}`}
+            >
+              {d.title}
+            </Button>
+          ))}
+        </nav>
+        <main className="flex-1 min-w-0 overflow-auto p-4 flex flex-col gap-3">
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-sm font-medium">{active.title}</h1>
+            <SolidBadge>Draft</SolidBadge>
+            <span className="text-[11px] text-text-secondary">{active.summary}</span>
+          </div>
+          <active.Component />
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default DraftsPage;
