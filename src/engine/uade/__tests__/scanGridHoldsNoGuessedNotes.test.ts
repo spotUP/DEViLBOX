@@ -11,29 +11,35 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { startWorklet, songBuffer } from '@/engine/__tests__/workletHarness';
+import { existsSync } from 'node:fs';
 import { UADEEngine } from '@engine/uade/UADEEngine';
-import { parseUADEFile, SCAN_GRID_REASON } from '@lib/import/formats/UADEParser';
+import { parseUADEFile, POKEYNOISE_GRID_REASON, SCAN_GRID_REASON } from '@lib/import/formats/UADEParser';
 
 describe('generic UADE scan grid', { timeout: 300_000 }, () => {
-  it('anthrox.fc imports with no guessed notes, an honest reason, and its scanned samples', async () => {
-    const name = 'anthrox.fc';
+  it.each([
+    ['future-composer-1.4', 'anthrox.fc', SCAN_GRID_REASON],
+    ['pokeynoise/Adam Gilmore', 'pn.draconus', POKEYNOISE_GRID_REASON],
+  ])('%s/%s imports with no guessed notes, an honest reason, and its scanned samples', async (dir, name, reason) => {
     const { send, posted } = await startWorklet('uade', 'UADE', async (c) => (await import('@/engine/uade/UADEEngine')).uadeTransform(c));
+    // The tune's icon (pn.draconus.info) carries the song range: the companion resolver hands it over in the app.
+    const path = `public/data/songs/${dir}/${name}`;
+    const companions = existsSync(`${path}.info`) ? [{ filename: `${name}.info`, buffer: songBuffer(`${path}.info`) }] : [];
     const engine = {
       ready: async () => {}, addCompanionFile: async () => {},
       enableTickSnapshots: (enable: boolean) => { void send({ type: 'enableTickSnapshots', enable }); },
       resetTickSnapshots: () => { void send({ type: 'resetTickSnapshots' }); },
       getTickSnapshots: async () => [],
       load: async (buffer: ArrayBuffer, filenameHint: string, skipScan: boolean, subsong: number, scanTimeoutSec?: number) => {
-        await send({ type: 'load', buffer, filenameHint, skipScan, subsong, scanTimeoutSec });
+        await send({ type: 'load', buffer, filenameHint, skipScan, subsong, scanTimeoutSec, companions });
         const d = posted.find((m) => m.type === 'loaded') as Record<string, unknown>;
         return { ...d, startSubsong: d.startSubsong ?? 0 };
       },
     };
     const spy = vi.spyOn(UADEEngine, 'getInstance').mockReturnValue(engine as unknown as UADEEngine);
     try {
-      const song = await parseUADEFile(songBuffer('public/data/songs/future-composer-1.4/' + name), name);
+      const song = await parseUADEFile(songBuffer(path), name);
       expect(song.gridEstimated).toBe(true);
-      expect(song.gridUnmatchedReason).toBe(SCAN_GRID_REASON);
+      expect(song.gridUnmatchedReason).toBe(reason);
       let notes = 0, cells = 0;
       for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) {
         cells++;

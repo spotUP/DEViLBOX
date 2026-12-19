@@ -1,24 +1,8 @@
 /**
- * SpeedySystemParser.ts — Speedy System (.ss) and Speedy A1 System (.sas)
- * Amiga music format detector/stub loader
- *
- * Two distinct Amiga formats share this parser:
- *
- * 1. Speedy System (.ss) by Michael Winterberg
- *    Magic: 'SPEEDY-SYSTEM\x00' (14 ASCII bytes) at offset 0.
- *    UADE eagleplayer.conf: SpeedySystem  prefixes=ss
- *
- * 2. Speedy A1 System (.sas) — a variant by the same author
- *    No ASCII magic. Heuristic detection (empirical from reference files):
- *      bytes[0..2]  == 0x00, 0x00, 0x00
- *      bytes[3]     in 1..31  (track/channel count — always small and nonzero)
- *      bytes[14..15] == 0x02, 0x00
- *    UADE eagleplayer.conf: SpeedyA1System  prefixes=sas
- *
- * Actual audio playback is always delegated to UADE. This parser creates a
- * metadata-only TrackerSong stub.
- *
- * Reference: UADE eagleplayer.conf, empirical analysis of reference files.
+ * SpeedySystemParser.ts - Speedy System (.ss) song as an editable grid, read as the player reads it
+ * (third-party/nuade/players/speedysystem/ss_module.c). The 0x1190 long that ends the header is the base of the pointer
+ * tables; the byte before it is the song speed (ticks per row = speed + 1). Speedy A1 System (.sas) is another format with
+ * its own player: SpeedyA1SystemParser.ts.
  */
 
 import { songNameFromFilename } from '../songNameFromFilename';
@@ -29,47 +13,28 @@ import { speedySystemEncoder, unpackSpeedySystemPattern, SS_ROWS } from '@/engin
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const SS_MAGIC     = 'SPEEDY-SYSTEM\x00'; // 14 bytes
+const SS_MAGIC = 'SPEEDY-SYSTEM';
 const NUM_CHANNELS = 4;
-const MIN_SS_SIZE  = 14;
-const MIN_SAS_SIZE = 16;
+const MARKER = 0x00001190;
+const MARKER_FIRST = 14;
+const MARKER_STEPS = 128;
 
-// ── Format detection ──────────────────────────────────────────────────────────
+const NO_GRID_REASON = 'This file has no readable Speedy System position table, so it holds no notes to show.';
 
-function checkSSMagic(buf: Uint8Array): boolean {
-  if (buf.length < MIN_SS_SIZE) return false;
-  for (let i = 0; i < SS_MAGIC.length; i++) {
-    if (buf[i] !== SS_MAGIC.charCodeAt(i)) return false;
-  }
-  return true;
-}
+const u32 = (b: Uint8Array, o: number): number => o >= 0 && o + 4 <= b.length ? ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0 : 0;
 
-function checkSASSignature(buf: Uint8Array): boolean {
-  if (buf.length < MIN_SAS_SIZE) return false;
-  // bytes[0..2] must all be 0x00
-  if (buf[0] !== 0x00 || buf[1] !== 0x00 || buf[2] !== 0x00) return false;
-  // bytes[3] must be a small nonzero value (track/channel count)
-  if (buf[3] === 0x00 || buf[3] > 31) return false;
-  // bytes[14..15] == 0x02, 0x00 (observed in all reference .sas files)
-  if (buf[14] !== 0x02 || buf[15] !== 0x00) return false;
-  return true;
-}
-
-/**
- * Returns true if the buffer is a Speedy System (.ss) or Speedy A1 System (.sas) module.
- */
+/** Check2 of the player: the magic text, then the 0x1190 long within 128 words from byte 14. */
 export function isSpeedySystemFormat(buffer: ArrayBuffer): boolean {
   const buf = new Uint8Array(buffer);
-  return checkSSMagic(buf) || checkSASSignature(buf);
+  for (let i = 0; i < SS_MAGIC.length; i++) if (buf[i] !== SS_MAGIC.charCodeAt(i)) return false;
+  for (let i = 0; i < MARKER_STEPS; i++) if (u32(buf, MARKER_FIRST + i * 2) === MARKER) return true;
+  return false;
 }
 
 // ── Pattern grid (ss_module.c): pointer tables of 4 voices x 256 longs at the marker, offsets relative to it ──
 
-const MARKER = 0x00001190;
 const POSITIONS = 256;
 const VOICE_TABLE = 0x400;
-
-const u32 = (b: Uint8Array, o: number): number => o >= 0 && o + 4 <= b.length ? ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0 : 0;
 
 function findBase(b: Uint8Array): number {
   for (let o = 0x12; o + 4 <= b.length; o += 2) if (u32(b, o) === MARKER) return o;
@@ -97,15 +62,18 @@ function parseSpeedySystemGrid(buf: Uint8Array, base: number): { patterns: Patte
   for (let pos = 0; pos < POSITIONS; pos++) {
     const fps = [0, 1, 2, 3].map((v) => fileIndex.get(offsetOf(v, pos)) ?? -1);
     if (fps.some((f) => f < 0)) break;
+    // an end cell of voice 0 restarts the song at once, so its row is not played; the rows below it stay in the file block
+    const end = stored[fps[0]]!.rows.findIndex((r) => r.effTyp === 0xff);
+    if (end === 0 && patterns.length > 0) break;
     trackMap.push(fps);
     patterns.push({
-      id: `pattern-${pos}`, name: `Position ${pos}`, length: SS_ROWS,
+      id: `pattern-${pos}`, name: `Position ${pos}`, length: end > 0 ? end : SS_ROWS,
       channels: fps.map((fp, ch) => ({
         id: `channel-${ch}`, name: `Channel ${ch + 1}`, muted: false, solo: false, collapsed: false, volume: 100,
         pan: [-50, 50, 50, -50][ch], instrumentId: null, color: null, rows: stored[fp]!.rows.map((r) => ({ ...r })),
       })),
     } as Pattern);
-    if (stored[fps[0]]!.rows.some((r) => r.effTyp === 0xff)) break;
+    if (end >= 0) break;
   }
   if (patterns.length === 0) return null;
   const layout: UADEVariablePatternLayout = {
@@ -120,19 +88,12 @@ function parseSpeedySystemGrid(buf: Uint8Array, base: number): { patterns: Patte
 
 // ── Parser ────────────────────────────────────────────────────────────────────
 
-/**
- * Parse a Speedy System or Speedy A1 System module into a metadata-only
- * TrackerSong stub. Actual audio playback is delegated to UADE.
- * Returns a resolved promise (never throws).
- */
+/** Parse a Speedy System module. A file whose tables cannot be read gives an empty grid with a notice (never throws). */
 export async function parseSpeedySystemFile(
   buffer: ArrayBuffer,
   filename: string,
 ): Promise<TrackerSong> {
   const buf = new Uint8Array(buffer);
-  const isSAS = !checkSSMagic(buf) && checkSASSignature(buf);
-  const label = isSAS ? 'Speedy A1 System' : 'Speedy System';
-
   const songName = songNameFromFilename(filename);
 
   const instruments: InstrumentConfig[] = Array.from({ length: 16 }, (_, i) => ({
@@ -153,7 +114,8 @@ export async function parseSpeedySystemFile(
   // Amiga LRRL panning
   const CHAN_PAN = [-50, 50, 50, -50];
 
-  const grid = isSAS ? null : (() => { const base = findBase(buf); return base < 0 ? null : parseSpeedySystemGrid(buf, base); })();
+  const base = findBase(buf);
+  const grid = base < 0 ? null : parseSpeedySystemGrid(buf, base);
 
   const pattern = {
     id:      'pattern-0',
@@ -182,16 +144,16 @@ export async function parseSpeedySystemFile(
   };
 
   return {
-    name:            `${songName} [${label}]`,
+    name:            `${songName} [Speedy System]`,
     format:          'MOD' as TrackerFormat,
     patterns:        grid ? grid.patterns : [pattern],
     instruments:     grid ? Array.from({ length: 50 }, (_, i) => ({ ...instruments[0], id: i + 1 })) : instruments,
     songPositions:   grid ? grid.patterns.map((_, i) => i) : [0],
     songLength:      grid ? grid.patterns.length : 1,
-    ...(grid ? { uadeVariableLayout: grid.layout } : {}),
+    ...(grid ? { uadeVariableLayout: grid.layout } : { gridUnmatchedReason: NO_GRID_REASON }),
     restartPosition: 0,
     numChannels:     NUM_CHANNELS,
-    initialSpeed:    6,
+    initialSpeed:    base < 0 ? 6 : buf[base - 1] + 1,
     initialBPM:      125,
     linearPeriods:   false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

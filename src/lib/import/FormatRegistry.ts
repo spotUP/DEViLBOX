@@ -17,6 +17,7 @@ import { isIffSmusHeader } from './formats/IffSmusDetect';
 import { isZoundMonitorFormat } from './formats/ZoundMonitorDetect';
 import { hasMonotoneSignature } from './formats/monotoneGrid';
 import { isPieceFormat } from './formats/PieceParser';
+import { isSpeedyA1Format } from './formats/SpeedyA1SystemParser';
 import { FORMAT_REGISTRY, type FormatDefinition } from './formatRegistryData';
 import { detectFormat } from './formatFilenameMatcher';
 import { isFamiTrackerModule } from './formats/FamiTrackerDetect';
@@ -173,6 +174,9 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
       // EMS 1.24 and EMS v6 share .ems; v6 carries the tag 'E.M.S. V6' at offset 0.
       if (ascii(0, 'E.M.S. V6')) return byKey('emsv6');
       break;
+    case 'sas':
+      // Speedy A1 System passes its player's own check; any other .sas is Sonic Arranger (the loader asks in the same order).
+      return byKey(isSpeedyA1Format(bytes) ? 'sonicArrangerSas' : 'sonicArranger');
     case 'pmd':
       // Studio Pixel PiyoPiyo starts 'PMD'; PC-98 PMD98 files start with a version byte.
       if (ascii(0, 'PMD')) return byKey('piyoPiyo');

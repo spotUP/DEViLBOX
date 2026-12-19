@@ -69,7 +69,7 @@ describe('Speedy System editable grid', () => {
       // the stored pattern with the shortest slot: filling all 16 rows with distinct notes always outgrows it
       const fp = lay.trackMap[0][0];
       target = fp; refs = lay.sectionRefs!.at[fp];
-      song.patterns[0].channels[0].rows = song.patterns[0].channels[0].rows.map((r, i) => ({ ...r, note: 1 + i, instrument: 1, eff: 0x11 }));
+      song.patterns[0].channels[0].rows = song.patterns[0].channels[0].rows.map((r, i) => ({ ...r, note: 2 + i, instrument: 1, eff: 0x11 }));
     });
     const orig = new Uint8Array(load());
     expect(out.length).toBeGreaterThan(orig.length);

@@ -185,6 +185,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   composer667: 'pass',
   customMade: 'pass',
   daveLowe: 'pass',
+  speedySystem: 'pass',
+  sonicArrangerSas: 'pass',
   davidWhittaker: 'pass',
   deltaMusic1: 'pass',
   deltaMusic2: 'pass',
@@ -384,6 +386,9 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   // customMade: a note edit patches the track byte of an existing note (layoutPatch); a note on a blank row cuts the covering held note and the track moves to the file end (insertCustomMadeNote).
   customMade: 'pass',
   daveLowe: 'pass',
+  // Measured: the exported module reloads without the new note (SpeedyA1Exporter writes no cell the player runs no note in).
+  speedySystem: 'fail',
+  sonicArrangerSas: 'fail',
   davidWhittaker: 'pass',
   deltaMusic1: 'pass',
   deltaMusic2: 'pass',
@@ -496,6 +501,8 @@ export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replay
 export const WALK_GRIDS: Record<string, string> = {
   // C++ walk of the EUP event stream (eup_grid.cpp); the test plays EUPPlayer and compares every note.
   eupmini: 'src/lib/import/__tests__/eupminiWasmGridMatchesPlayer.test.ts',
+  speedySystem: 'src/lib/import/formats/__tests__/speedyTickExactNuade.test.ts',
+  sonicArrangerSas: 'src/lib/import/formats/__tests__/speedyTickExactNuade.test.ts',
   protrekkr: 'src/lib/import/__tests__/protrekkrWasmGridMatchesPlayer.test.ts',
   sidmon1: 'src/engine/__tests__/sidmon1GridMatchesUade.test.ts',
   fred: 'src/lib/import/__tests__/fredEditorGridMatchesPlayer.test.ts',
@@ -527,6 +534,7 @@ export const WALK_GRIDS: Record<string, string> = {
 /** Scope view by design: no pattern grid exists or can exist. */
 export const SCOPE_GRIDS: Record<string, string> = {
   c64sid: 'SIDParser runs 6502 and intercepts SID writes (player program, register log) [h: 39p/7488r/5796n]',
+  uade_pn: 'Pokeynoise: the file is an Atari 6502 program that writes POKEY registers (nuade pn_cpu.c runs it), no score in it',
   vgm: 'VGMParser rebuilds notes from chip register writes (register log) [h: 1p/768r/298n]',
   ym: 'ZxtuneParser shell; engine plays [h: 17th.ym THROW fileName.replace]',
   nsf: 'GameMusicParser: header only, scope view (parser comment) [h: 1p/320r/0n]',
@@ -559,7 +567,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   soundFactory: 'G11-soundFactory',
   ronKlaren: 'U12',
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
-  speedySystem: 'G11-speedySystem',
   medley: 'G11-medley',
   lme: 'G11-lme',
   infogrames: 'U25',
@@ -619,7 +626,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   seanConnolly: 'G11-seanConnolly',
   mikeDavies: 'G11-mikeDavies',
   markII: 'G11-markII',
-  sonicArrangerSas: 'G11-sonicArrangerSas',
   aProSys: 'G11-aProSys',
   amiga_formats_catchall: 'G11-amiga_formats_catchall',
   uade_abk: 'G11-uade-only',
@@ -639,7 +645,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   uade_sog: 'G11-uade-only',
   uade_mok: 'G11-uade-only',
   uade_mso: 'G11-uade-only',
-  uade_pn: 'G11-uade-only',
   uade_sa_p: 'G11-uade-only',
   uade_lion: 'G11-uade-only',
   uade_sa_old: 'G11-uade-only',

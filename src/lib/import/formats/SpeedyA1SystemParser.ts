@@ -24,6 +24,7 @@ const CELL_BYTES = 3;
 const ORDER_END = 0xffff;
 const END_CELL = 0xff;
 const EFFECT_FIRST = 0x50;
+const EFFECT_LAST_SHOWN = 0x51;
 /** Effect byte -> grid effect: 0x50 adds to the period every tick (pitch down, MOD 2xx), 0x51 subtracts (pitch up, MOD 1xx). */
 export const SA1_SLIDE_EFFTYP: Readonly<Record<number, number>> = { 0x50: 2, 0x51: 1 };
 const TAG = 0x200;
@@ -75,6 +76,7 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
   const columnBytes: NonNullable<UADEVariablePatternLayout['columnBytes']> = [];
   const usedInstruments = new Set<number>();
+  let hidden = 0; // played cells that hold something the grid cannot show
   for (let position = start, walked = 0; walked < MAX_POSITIONS; walked++) {
     const nums = [0, 1, 2, 3].map((v) => u16(buf, ORDER_OFFSET + position * 8 + v * 2));
     if (nums.some((n) => n === ORDER_END || PATTERNS_OFFSET + (n + 1) * PATTERN_BYTES > buf.length)) break;
@@ -91,14 +93,16 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
           const offset = PATTERNS_OFFSET + n * PATTERN_BYTES + row * CELL_BYTES;
           const slide = SA1_SLIDE_EFFTYP[buf[offset]];
           if (slide) {
+            if (buf[offset + 1] !== 0) hidden++;
             // amount = (second << 8) | third, added to / subtracted from the period every tick; the grid shows the low byte
             columnBytes.push({ pattern: pi, channel: ch, row, offset: offset + 2, fields: ['effTyp', 'eff'] });
             return { ...emptyCell(), effTyp: slide, eff: buf[offset + 2] };
           }
+          if (buf[offset] > EFFECT_LAST_SHOWN && buf[offset] < END_CELL) hidden++;
           const note = length > 0 ? speedyA1GridNote(buf[offset]) : 0;
           if (note === 0) return emptyCell();
           const sample = buf[offset + 2];
-          if (sample > MAX_SAMPLE) return emptyCell();
+          if (sample > MAX_SAMPLE) { hidden++; return emptyCell(); }
           usedInstruments.add(sample + 1);
           noteBytes.push({ pattern: pi, channel: ch, row, offset, note });
           columnBytes.push({ pattern: pi, channel: ch, row, offset: offset + 1, fields: ['volume'] });
@@ -140,6 +144,10 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
     id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig));
 
+  const gridUnmatchedReason = !patterns.length
+    ? 'This file has no playable Speedy A1 System position, so it holds no notes to show.'
+    : hidden > 0 ? `${hidden} cells of this Speedy A1 System song hold effects the grid cannot show, so the grid stays hidden.` : undefined;
+
   const baseName = filename.split('/').pop() ?? filename;
   const songPositions = patterns.map((_, i) => i);
   return {
@@ -155,6 +163,7 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
     initialBPM: 125,
     linearPeriods: false,
     ...(layout ? { uadeVariableLayout: layout } : {}),
+    ...(gridUnmatchedReason ? { gridUnmatchedReason } : {}),
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
   } as TrackerSong;

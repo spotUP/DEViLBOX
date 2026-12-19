@@ -74,6 +74,10 @@ export function uadeSongName(filename: string): string {
 /** Why a song that only has UADE's Paula scan shows no cells (the scope view prints it). */
 export const SCAN_GRID_REASON = 'No pattern decoder for this format yet: UADE plays the file, the grid stays empty instead of notes guessed from the Paula output.';
 
+/** A pokeynoise file (pn.*) is an Atari 6502 program that writes POKEY registers (nuade pn_cpu.c runs it): it holds no score. */
+export const POKEYNOISE_GRID_REASON = 'Pokeynoise files are Atari 6502 programs, not songs with patterns. The player runs the program, so there are no notes in the file to show.';
+const isPokeynoiseName = (filename: string): boolean => /(^|\/)pn\.[^/]*$|\.pn$/i.test(filename);
+
 /**
  * Empties a grid built from UADE's Paula scan and records why (owner 2026-12-17: "guessing pattern data is
  * totally forbidden"). Pattern lengths and the order stay, so the row clock and the scope view keep their
@@ -207,6 +211,7 @@ export async function parseUADEFile(
   // Helper: inject subsong info onto song result when format has multiple subsongs.
   // Called at each exit point so the UI shows the subsong selector.
   const injectSubsongs = (song: TrackerSong): TrackerSong => {
+    if (isPokeynoiseName(filename)) song.gridUnmatchedReason = POKEYNOISE_GRID_REASON;
     if (song.gridEstimated) dropScanCells(song);
     // A parser that decoded per-tune orders (DSC, Hippel ST, Jesper Olsen) keeps its own model.
     if (metadata.subsongCount > 1 && !song.uadeEditableSubsongs) {

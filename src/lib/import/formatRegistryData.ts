@@ -826,7 +826,7 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
   {
     key: 'speedySystem',
     label: 'Speedy System',
-    description: 'Speedy System A1 — Apple IIgs',
+    description: 'Speedy System — Amiga tracker (.ss, ss.* prefix)',
     family: 'amiga-native',
     matchMode: 'both',
     extRegex: /\.ss$/i,
