@@ -10,8 +10,9 @@
  *   0x84: ChangeAdsrSpeed + 1 byte
  *   0xFF: EndOfTrack
  *
- * Note mapping: the grid note names the period (periodNotes.ts), the file stores the period-table index.
- * Index 36 = period 856 = pitch 13, one index per semitone, so index = pitch + 23.
+ * Note mapping: the file stores a period-table index, one per semitone, index 36 = period 856. The grid note is the
+ * name of that period (periodNotes.ts) plus the instrument's audible shift (audibleShift.ts): a synthesis instrument
+ * loops a wave of 8 to 32 bytes and sounds octaves above the name its period has for a recorded sample.
  *
  * The encoder produces 2-byte note cells (note byte + waitCount).
  * For note cells, getCellFileOffset points to the note byte in the track stream.
@@ -25,24 +26,28 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
-import { noteValueToPitch } from '@/lib/tracker/noteValue';
+import { noteValueToPitch, pitchToNoteValue, PITCH_LOWEST, PITCH_HIGHEST } from '@/lib/tracker/noteValue';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
 
-/** Table index 36 (period 856) is pitch 13 (C-1). */
-const RK_INDEX_OFFSET = 36 - 13;
-const RK_PERIODS_LEN = 70;
+const RK_INDEX_OFFSET = 36 - periodToPitch(856);
+/** A byte of 0x80 and up is a command. */
+const RK_NOTE_BYTE_MAX = 0x7f;
 
-/**
- * Grid note → Ron Klaren period-table index, the octave below C-0 (stored as -12..-1) included. The one
- * mapping for file bytes and live edits of the WASM replayer. -1 for an empty cell.
- */
-export function ronKlarenNoteIndex(gridNote: number): number {
+/** Grid note → stored note byte for an instrument with this audible shift. -1 for an empty cell. */
+export function ronKlarenNoteIndex(gridNote: number, shift = 0): number {
   const pitch = noteValueToPitch(gridNote);
-  return pitch === null ? -1 : Math.max(0, Math.min(RK_PERIODS_LEN - 1, pitch + RK_INDEX_OFFSET));
+  return pitch === null ? -1 : Math.max(0, Math.min(RK_NOTE_BYTE_MAX, pitch - shift + RK_INDEX_OFFSET));
 }
 
-export function encodeRonKlarenCell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
+/** Inverse of ronKlarenNoteIndex; 0 when the grid has no name for the note. */
+export function ronKlarenGridNote(index: number, shift = 0): number {
+  const pitch = index - RK_INDEX_OFFSET + shift;
+  return pitch < PITCH_LOWEST || pitch > PITCH_HIGHEST ? 0 : pitchToNoteValue(pitch);
+}
+
+export function encodeRonKlarenCell(cell: TrackerCell, stored?: Uint8Array, shift = 0): Uint8Array {
   const out = new Uint8Array(2);
-  const noteIdx = ronKlarenNoteIndex(cell.note ?? 0);
+  const noteIdx = ronKlarenNoteIndex(cell.note ?? 0, shift);
   // The wait byte is the row's duration: the grid derives its rows from it and
   // has no field for it, so an edit keeps the stored one (as rk_set_cell does
   // on the native replayer). A different byte would shift every later row.
@@ -70,4 +75,5 @@ export function encodeRonKlarenCell(cell: TrackerCell, stored?: Uint8Array): Uin
   return out;
 }
 
-registerPatternEncoder('ronKlaren', () => encodeRonKlarenCell);
+// The registry passes the channel third, which is no shift.
+registerPatternEncoder('ronKlaren', () => (cell: TrackerCell, stored?: Uint8Array) => encodeRonKlarenCell(cell, stored));

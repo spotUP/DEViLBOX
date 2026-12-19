@@ -72,7 +72,8 @@ function findCell(song: TrackerSong, want: (cell: TrackerCell) => boolean): Pos 
 
 const EDITS: Array<{ kind: string; want: (x: TrackerCell) => boolean; edit: (x: TrackerCell) => Partial<TrackerCell>; field: keyof TrackerCell }> = [
   { kind: 'note', want: (x) => x.note > 24 && x.note < 60, edit: (x) => ({ note: x.note + 1 }), field: 'note' },
-  { kind: 'instrument', want: (x) => x.instrument > 0 && x.instrument < 15 && x.note > 24 && x.note < 60, edit: (x) => ({ instrument: x.instrument === 1 ? 2 : 1 }), field: 'instrument' },
+  // Not instrument 1: in astra 2.rk it has no envelope, and the grid leaves silent notes out.
+  { kind: 'instrument', want: (x) => x.instrument > 0 && x.instrument < 15 && x.note > 24 && x.note < 60, edit: (x) => ({ instrument: x.instrument === 2 ? 3 : 2 }), field: 'instrument' },
   { kind: 'effect', want: (x) => x.effTyp > 0 && x.eff > 0, edit: (x) => ({ eff: x.eff ^ 1 }), field: 'eff' },
 ];
 

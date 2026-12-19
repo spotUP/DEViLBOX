@@ -74,6 +74,8 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
   private engine: WholeSongKeyboardEngine;
   private _disposed = false;
   private _instrumentIndex = 0;
+  /** Semitones the grid names this instrument's notes above their period (audibleShift.ts). */
+  private _noteShift = 0;
   private _ownsEngineConnection = false;
 
   /** One connection from each engine output into a synth output (engines are singletons). */
@@ -94,7 +96,7 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed || note === undefined) return;
-    const period = keyboardNoteToPeriod(note);
+    const period = Math.round(keyboardNoteToPeriod(note) * 2 ** (this._noteShift / 12));
     if (period <= 0) return;
     this.engine.noteOn(this._instrumentIndex, period, Math.round((velocity ?? 0.8) * 64), time);
   }
@@ -109,6 +111,7 @@ export class WholeSongKeyboardSynth implements DevilboxSynth {
   set(param: string, value: number): void {
     if (param === 'volume') this.output.gain.value = Math.max(0, Math.min(1, value));
     else if (param === 'instrumentIndex') this._instrumentIndex = Math.max(0, Math.round(value));
+    else if (param === 'noteShift') this._noteShift = value;
   }
 
   get(param: string): number | undefined {

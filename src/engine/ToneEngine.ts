@@ -7,6 +7,7 @@ import { isTd3Voice } from './td3Step';
 import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
+import { audibleShift } from '@/lib/amiga/audibleShift';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
@@ -2910,6 +2911,8 @@ export class ToneEngine {
         if (hasWholeSongKeyboard(config.synthType)) {
           const ws = new WholeSongKeyboardSynth(config.synthType!);
           ws.set('instrumentIndex', typeof config.id === 'number' ? config.id - 1 : 0);
+          // The Ron Klaren grid names a looped wave by the pitch heard; the key must play that note's period.
+          if (config.ronKlaren && !config.ronKlaren.isSample) ws.set('noteShift', audibleShift(config.ronKlaren.waveformData?.length ?? 0));
           instrument = ws;
           break;
         }

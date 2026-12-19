@@ -70,9 +70,10 @@
  * Period table (from Tables.cs): 70 entries, index 0-69.
  *   Index 36 = 856 = ProTracker C-1 = grid note 13.
  *
- * Grid note = the note heard (stored index + the track entry's transpose). The modules are compiled; no Ron Klaren
- * editor exists that shows a typed note (docs/FORMAT_TYPED_NOTE_GRID.md, same decision as CustomMade). The stored
- * index alone cannot be shown: the corpus stores indexes down to 2 (period 6096), below the lowest grid note.
+ * Grid note = the stored (typed) note; the track entry's transpose is the layout's playTranspose
+ * (docs/FORMAT_TYPED_NOTE_GRID.md). Octave: the name of the stored index's period plus the instrument's audible
+ * shift. Synthesis instruments loop a wave of 8 to 32 bytes: 8 bytes at period 1712 sound at 259 Hz (middle C),
+ * where the plain period name is C-0.
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -81,9 +82,9 @@ import type { RonKlarenConfig } from '@/types/instrument/exotic';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { RK_FX } from './commandStreamEffectGlyphs';
 import { addCellEffect, effectColumnsMeta, effectEditPatches } from './cellEffectSlots';
-import { encodeRonKlarenCell, ronKlarenNoteIndex } from '@/engine/uade/encoders/RonKlarenEncoder';
+import { encodeRonKlarenCell, ronKlarenGridNote } from '@/engine/uade/encoders/RonKlarenEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { audibleShift } from '@/lib/amiga/audibleShift';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -139,11 +140,6 @@ function s8(v: number): number {
 function periodToRate(period: number): number {
   if (period <= 0) return 8287;
   return Math.round(PAL_CLOCK / (2 * period));
-}
-
-/** Period table index → grid note; 0 when the period lies below the lowest note the grid can name. */
-function heardGridNote(index: number): number {
-  return periodToGridNote(RK_PERIODS[index] ?? 0);
 }
 
 // ── Format Identification ──────────────────────────────────────────────────
@@ -645,6 +641,10 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     return cfg;
   }
 
+  /** Semitones the grid names this instrument's notes above their period: 0 for a recorded sample (audibleShift.ts). */
+  const shiftOf = (instr: RkInstrument): number =>
+    instr.isSample ? 0 : audibleShift((loadedSamples[instr.sampleNumber]?.lengthInWords ?? 0) * 2);
+
   // ── Build InstrumentConfig[] ───────────────────────────────────────────
   const instrumentConfigs: InstrumentConfig[] = [];
 
@@ -679,6 +679,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       const loopEnd = (!instr.isSample && pcmBytes.length > 0) ? pcmBytes.length : 0;
 
       const samplerInstr = createSamplerInstrument(id, '', pcmBytes, 64, sampleRate, loopStart, loopEnd);
+      // The sampler plays grid note N at periodMultiplier / noteToPeriod(N) bytes per second; N is named with the shift.
+      if (samplerInstr.metadata?.modPlayback) samplerInstr.metadata.modPlayback.periodMultiplier = PAL_CLOCK * 2 ** (-shiftOf(instr) / 12);
       // Attach RonKlaren config to all instruments (sample or synthesis)
       const rkConfig = buildRonKlarenConfig(instr, pcm);
       samplerInstr.ronKlaren = rkConfig;
@@ -729,7 +731,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   interface RkEvent {
     tick: number;
     ticks: number;
-    /** Heard period index (transpose added, clamped as the replayer does); -1 for a portamento, which starts no note. */
+    /** Stored period index (typed, transpose not added); -1 for a portamento, which starts no note. */
     noteIdx: number;
     instrNum: number;
     /** File offset of the note byte; -1 for a portamento. */
@@ -778,7 +780,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       const wait = data[pos + 1];
       // Wait 0 takes no time and starts no note. (The New Song blank uses one to name its highest instrument,
       // which keeps every instrument loaded.)
-      if (wait > 0) emit(Math.max(0, Math.min(RK_PERIODS.length - 1, data[pos] + entry.transpose)), start + pos, waitTicks(wait));
+      if (wait > 0) emit(data[pos], start + pos, waitTicks(wait));
       pos += 2;
     }
   }
@@ -818,8 +820,9 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   }
   // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) is a rest: it shows empty.
   const silent = (e: RkEvent): boolean => instruments[e.instrNum]?.adsr.every((a) => a.point === 0) ?? false;
-  if (!gridUnmatchedReason && walks.some((w) => w.events.some((e) => e.noteIdx >= 0 && !silent(e) && heardGridNote(e.noteIdx) === 0))) {
-    gridUnmatchedReason = 'This Ron Klaren song plays notes below the lowest note the grid can show, so no notes are shown.';
+  const instrShift = (index: number): number => (instruments[index] ? shiftOf(instruments[index]) : 0);
+  if (!gridUnmatchedReason && walks.some((w) => w.events.some((e) => e.noteIdx >= 0 && !silent(e) && ronKlarenGridNote(e.noteIdx, instrShift(e.instrNum)) === 0))) {
+    gridUnmatchedReason = 'This Ron Klaren song holds notes outside the range the grid can show, so no notes are shown.';
   }
   if (gridUnmatchedReason) songTicks = 0;
 
@@ -828,19 +831,19 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   rowTicks = Math.max(RK_WAIT_TICKS, rowTicks);
   const songRows = songTicks / rowTicks;
 
-  interface RkLine { cell: TrackerCell; at: number; src: Array<{ typ: number; at: number }>; instrAt: number; transpose: number; position: number }
+  interface RkLine { cell: TrackerCell; at: number; src: Array<{ typ: number; at: number }>; instrAt: number; instr: number; transpose: number; position: number }
   const lines = walks.map((w): RkLine[] => {
     const line: RkLine[] = [];
     if (songRows === 0) return line;
     for (const e of w.events) {
       const note = e.noteIdx >= 0 && !silent(e);
-      const cell: TrackerCell = { note: note ? heardGridNote(e.noteIdx) : 0, instrument: note ? e.instrNum + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+      const cell: TrackerCell = { note: note ? ronKlarenGridNote(e.noteIdx, instrShift(e.instrNum)) : 0, instrument: note ? e.instrNum + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
       const src: Array<{ typ: number; at: number }> = [];
       for (const a of e.args) if (addCellEffect(cell, a.typ, a.val)) src.push({ typ: a.typ, at: a.at });
-      line.push({ cell, src, transpose: e.transpose, position: e.position, at: e.at, instrAt: e.at >= 0 ? e.instrAt : -1 });
+      line.push({ cell, src, transpose: e.transpose, position: e.position, at: e.at, instrAt: e.at >= 0 ? e.instrAt : -1, instr: e.instrNum });
       // Hold rows fill the note's ticks; they have no file position.
       for (let t = rowTicks; t < e.ticks; t += rowTicks) {
-        line.push({ cell: { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, src: [], transpose: e.transpose, position: e.position, at: -1, instrAt: -1 });
+        line.push({ cell: { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, src: [], transpose: e.transpose, position: e.position, at: -1, instrAt: -1, instr: e.instrNum });
       }
     }
     return line;
@@ -852,13 +855,16 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   // Per pattern, channel and row: the stream byte behind each effect of the cell (file offset, slot order) and the cell as parsed.
   const effectSourceMap: Array<Array<Array<Array<{ typ: number; at: number }>>>> = [];
   const parsedCells: TrackerCell[][][] = [];
-  // Per pattern, channel and row: the sequence entry's transpose, which the grid note carries on top of the stored period index.
+  // Per pattern, channel and row: the position-list entry's transpose, which the replayer adds to the typed note.
   const transposeMap: number[][][] = [];
   // Per pattern, channel and row: the position-list entry the row plays from (-1: none). The replayer's setCell takes it.
   const positionMap: number[][][] = [];
   // Per pattern, channel and row: the file offset of the SetInstrument argument byte behind the cell's instrument (-1: none). One byte serves every
   // note until the next SetInstrument, so an instrument edit is written there and shows on each of those rows after a re-parse.
   const instrSourceMap: number[][][] = [];
+  // Per pattern, channel and row: the instrument the replayer has selected (0-based), and the same by note byte offset for decodeCell.
+  const playedInstrMap: number[][][] = [];
+  const shiftByOffset = new Map<number, number>();
 
   for (let start = 0; start < songRows; start += ROWS_PER_TRACK) {
     const sliceRows = Math.min(ROWS_PER_TRACK, songRows - start);
@@ -871,6 +877,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     transposeMap.push(pick((l) => l.transpose, 0));
     positionMap.push(pick((l) => l.position, -1));
     instrSourceMap.push(pick((l) => l.instrAt, -1));
+    playedInstrMap.push(pick((l) => l.instr, 0));
     effectSourceMap.push(pick((l) => l.src, []));
     parsedCells.push(channelRows.map((rows) => rows.map((c) => ({ ...c }))));
     const posIdx = trackerPatterns.length;
@@ -938,6 +945,13 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   // The replayer ticks at the CIA rate (PAL 709379 Hz / ciaValue); a tracker tick rate is BPM / 2.5.
   const bpm = ciaValue > 0 ? Math.round((709379 / ciaValue) * 2.5) : 125;
 
+  for (const line of lines) for (const l of line) if (l.at >= 0 && !shiftByOffset.has(l.at)) shiftByOffset.set(l.at, instrShift(l.instr));
+  /** The audible shift the cell's note is named with: an instrument edit counts when it can be written. */
+  const cellShift = (pattern: number, row: number, channel: number, cell: TrackerCell): number => {
+    const writable = (instrSourceMap[pattern]?.[channel]?.[row] ?? -1) >= 0 && cell.instrument >= 1 && cell.instrument <= instruments.length;
+    return instrShift(writable ? cell.instrument - 1 : playedInstrMap[pattern]?.[channel]?.[row] ?? 0);
+  };
+
   // Build uadePatternLayout with getCellFileOffset for track indirection
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'ronKlaren',
@@ -947,12 +961,12 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     numChannels: 4,
     numPatterns: trackerPatterns.length,
     moduleSize: bytes.byteLength,
-    encodeCell: encodeRonKlarenCell,
+    encodeCell: (cell, stored, channel = 0, pattern = 0, row = 0) => encodeRonKlarenCell(cell, stored, cellShift(pattern, row, channel, cell)),
     encodeOverStored: true,
-    decodeCell: (raw: Uint8Array): TrackerCell => {
+    decodeCell: (raw: Uint8Array, fileOffset?: number): TrackerCell => {
       // 2 bytes: noteIdx, waitCount
       const noteIdx = raw[0];
-      const note = heardGridNote(noteIdx);
+      const note = ronKlarenGridNote(noteIdx, shiftByOffset.get(fileOffset ?? -1) ?? 0);
       // Byte-exact carrier: the note is a lossy clamp and waitCount (raw[1]) is dropped
       // entirely from the XM view, so neither byte inverts. Stash both source bytes in the
       // invisible period carrier; encodeRonKlarenCell reproduces them verbatim. Private to
@@ -969,17 +983,12 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       const patches = fx.refusal ? [] : fx.patches;
       const instrAt = instrSourceMap[pattern]?.[channel]?.[row] ?? -1;
       if (instrAt >= 0 && cell.instrument !== was.instrument && cell.instrument >= 1 && cell.instrument <= 256) patches.push([instrAt, cell.instrument - 1]);
-      // A track played under a transpose stores the grid note minus that transpose: write the note byte here (the wait byte stays),
-      // as the generic cell encoder knows no transpose.
-      const transpose = transposeMap[pattern]?.[channel]?.[row] ?? 0;
-      const at = cellOffsetMap[pattern]?.[channel]?.[row] ?? -1;
-      if (transpose !== 0 && at >= 0 && cell.note !== was.note) {
-        const idx = ronKlarenNoteIndex(cell.note);
-        patches.push([at, idx < 0 ? 0 : Math.max(0, Math.min(RK_PERIODS.length - 1, idx - transpose))]);
-        return { patches, noteUnchanged: true, refusal: fx.refusal };
-      }
-      return { patches, noteUnchanged: cell.note === was.note, refusal: fx.refusal };
+      // An instrument with another wave length names the same period differently: the note byte follows, so the grid note stays.
+      const noteUnchanged = cell.note === was.note
+        && (cell.note === 0 || cellShift(pattern, row, channel, cell) === cellShift(pattern, row, channel, was));
+      return { patches, noteUnchanged, refusal: fx.refusal };
     },
+    playTranspose: (pattern, row, channel) => transposeMap[pattern]?.[channel]?.[row] ?? 0,
     sourcePosition: (pattern, row, channel) => positionMap[pattern]?.[channel]?.[row] ?? -1,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       if (pattern < 0 || pattern >= cellOffsetMap.length) return -1;

@@ -11,6 +11,10 @@ import { getCellFileOffset } from '@/engine/uade/UADEPatternEncoder';
 import { getEditableFormat } from '@/lib/formats/EditableFormatRegistry';
 import '@/lib/formats/EditableFormatRegistry.builtins';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { noteValueToPitch, PITCH_LOWEST } from '@/lib/tracker/noteValue';
+import { ronKlarenGridNote, ronKlarenNoteIndex } from '@/engine/uade/encoders/RonKlarenEncoder';
 
 const NAME = 'astra 2.rk';
 const raw = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/ron-klaren', NAME)));
@@ -26,7 +30,7 @@ describe('Ron Klaren is editable', () => {
     expect(Array.from((await exportRonKlaren(load())).data)).toEqual(Array.from(raw));
   });
 
-  // Finds a placed note cell; `transposed` picks one whose stored period index differs from the grid note (track transpose).
+  // Finds a placed note cell; `transposed` picks one played under a track transpose.
   function findCell(song: ReturnType<typeof load>, transposed: boolean) {
     const layout = song.uadePatternLayout!;
     for (let p = 0; p < song.patterns.length; p++) {
@@ -34,7 +38,7 @@ describe('Ron Klaren is editable', () => {
         for (let i = 0; i < song.patterns[p].channels[c].rows.length; i++) {
           const n = song.patterns[p].channels[c].rows[i].note;
           const at = getCellFileOffset(layout, p, i, c);
-          if (n > 14 && n < 60 && at >= 0 && (raw[at] !== n + 23) === transposed) return { p, c, i, at };
+          if (n > 14 && n < 60 && at >= 0 && (layout.playTranspose!(p, i, c) !== 0) === transposed) return { p, c, i, at };
         }
       }
     }
@@ -56,4 +60,16 @@ describe('Ron Klaren is editable', () => {
       setGridBaseline(null);
     });
   }
+
+  it('maps every period-table index to the grid note of its period and back, for each wave length', () => {
+    const periods = [6848, 6464, 6096, 5760, 5424, 5120, 4832, 4560, 4304, 4064, 3840, 3616].flatMap((p, k) => [0, 1, 2, 3, 4].map((o) => ({ index: k + 12 * o, period: p / 2 ** o })));
+    for (const shift of [0, audibleShift(8), audibleShift(16), audibleShift(32)]) {
+      for (const { index, period } of periods) {
+        const note = ronKlarenGridNote(index, shift);
+        if (note === 0) { expect(periodToPitch(period) + shift).toBeLessThan(PITCH_LOWEST); continue; }
+        expect(noteValueToPitch(note)).toBe(periodToPitch(period) + shift);
+        expect(ronKlarenNoteIndex(note, shift)).toBe(index);
+      }
+    }
+  });
 });

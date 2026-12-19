@@ -1,7 +1,7 @@
 /**
  * The app's load entry point (parseModuleToSong) hands every Ron Klaren song, `<name>.rk` and `rk.<name>`, to
  * RonKlarenParser: the same grid, never a UADE scan grid. Saved
- * untouched, the song is byte-identical.
+ * untouched, the song is byte-identical. The grid holds the typed note in the octave the instrument sounds in.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { detectFormatFromContent } from '@lib/import/FormatRegistry';
 import { parseRonKlarenFile } from '@lib/import/formats/RonKlarenParser';
 import { exportRonKlaren } from '@/lib/export/RonKlarenExporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
-import { isPitchedNote } from '@/lib/tracker/noteValue';
+import { isPitchedNote, noteValueName, noteValueToMidi } from '@/lib/tracker/noteValue';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
 const DIR = resolve(process.cwd(), 'public/data/songs/ron-klaren');
@@ -20,6 +20,32 @@ const cells = (song: TrackerSong) => song.patterns.map((p) => p.channels.map((c)
 
 describe('Ron Klaren load path reaches RonKlarenParser', () => {
   it('finds the corpus', () => expect(FILES.length).toBe(3));
+
+  it('shows one stored note the same under every transpose, in the octave it sounds in', async () => {
+    const raw = new Uint8Array(readFileSync(resolve(DIR, 'rk.journey')));
+    const song = await parseModuleToSong(new File([raw], 'rk.journey'));
+    const layout = song.uadePatternLayout!;
+    const shown = new Map<string, number>();
+    const transposes = new Map<string, Set<number>>();
+    song.patterns.forEach((p, pi) => p.channels.forEach((c, ch) => c.rows.forEach((cell, row) => {
+      const at = layout.getCellFileOffset!(pi, row, ch);
+      if (!isPitchedNote(cell.note) || at < 0) return;
+      const key = `${at}/${cell.instrument}`;
+      expect(shown.get(key) ?? cell.note, key).toBe(cell.note);
+      shown.set(key, cell.note);
+      transposes.set(key, (transposes.get(key) ?? new Set()).add(layout.playTranspose!(pi, row, ch)));
+    })));
+    expect([...transposes.values()].some((t) => t.size > 1), 'a track played under two transposes').toBe(true);
+
+    // The first note of channel 1: period 1712 on a looped wave of 8 bytes, 259 Hz, is middle C (MIDI 60).
+    const first = song.patterns[0].channels[0].rows[0];
+    const wave = song.instruments[first.instrument - 1].ronKlaren!.waveformData!.length;
+    const heard = raw[layout.getCellFileOffset!(0, 0, 0)] + layout.playTranspose!(0, 0, 0);
+    const hz = 3546895 / ((856 * 2 ** ((36 - heard) / 12)) * wave);
+    expect(hz).toBeCloseTo(259, 0);
+    expect(noteValueToMidi(first.note + layout.playTranspose!(0, 0, 0))).toBe(Math.round(69 + 12 * Math.log2(hz / 440)));
+    expect(noteValueName(first.note)).not.toMatch(/-?[01]$/);
+  }, 60_000);
 
   it.each(FILES)('%s', async (name) => {
     const raw = new Uint8Array(readFileSync(resolve(DIR, name)));

@@ -43,7 +43,6 @@ import type { TrackerCell } from '@/types';
 import { UADEChipEditor } from './UADEChipEditor';
 import { UADEEngine } from './UADEEngine';
 import { getCellFileOffset } from './UADEPatternEncoder';
-import { ronKlarenNoteIndex } from './encoders/RonKlarenEncoder';
 
 export async function writeCellToChipRam(
   song: TrackerSong | null | undefined,
@@ -67,10 +66,13 @@ export async function writeCellToChipRam(
 
   // 2. Ron Klaren WASM replayer: the note of the track command the cell maps
   //    to. The replayer keeps the command's wait byte (the row's duration the
-  //    grid derives its rows from) and removes the position's transpose.
+  //    grid derives its rows from) and takes the note heard, so the typed
+  //    note's byte goes out with the position's transpose added.
   if (song.ronKlarenFileData && layout) {
     const offset = getCellFileOffset(layout, patternIdx, row, channel);
-    const note = ronKlarenNoteIndex(cell.note ?? 0);
+    const note = cell.note
+      ? layout.encodeCell(cell, undefined, channel, patternIdx, row)[0] + (layout.playTranspose?.(patternIdx, row, channel) ?? 0)
+      : -1;
     try {
       const { RonKlarenEngine } = await import('../ronklaren/RonKlarenEngine');
       if (RonKlarenEngine.hasInstance()) {
