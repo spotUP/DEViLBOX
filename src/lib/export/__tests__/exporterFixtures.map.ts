@@ -119,7 +119,8 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   jasonBrooke: 'public/data/songs/jason-brooke/ikari warriors.jb',
   mikeDavies: 'public/data/songs/mike-davies/strider.md',
   scumm: 'public/data/songs/scumm/zaktitle.scumm',
-  sunTronic: 'public/data/songs/suntronic/mule.src',
+  // mule.src has the notice and no layout (its grid cannot name every fired note), so the exporter would wrap its own mule.src template: nothing measured
+  sunTronic: 'public/data/songs/suntronic/gliders.src',
   tonyWilliams: 'public/data/songs/sound-images/future basketball main.tw',
   jxs: 'public/data/songs/jaytrax/popcorn.jxs',
   kdm: 'public/data/songs/ken-silverman-kdm/flysong.kdm',

@@ -39,7 +39,12 @@ vi.mock('@/engine/klystrack/KlysEngine', async (orig) => ({
 /** Hippel 7V draws its grid from the decoder's played pitches (the app's import supplies them); without them the grid is empty. */
 const parseAs = (rel: string, raw: Uint8Array) => /\.hip7$/i.test(rel)
   ? parseHippel7VPlayed(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, rel.split('/').pop()!)
-  : parseAsPlain(rel, raw);
+  : parseAsPlain(rel, raw).then((song) => {
+    // The app's load route (AmigaFormatParsers) keeps the module bytes on a TFMX song and the exporter patches those; without
+    // them the exporter builds a new module from the grid, which a loaded song never does.
+    if (/(^|\/)mdat\.[^/]+$/i.test(rel)) (song as { tfmxFileData?: ArrayBuffer }).tfmxFileData = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
+    return song;
+  });
 
 const DIR = join(process.cwd(), 'src/lib/export/__tests__');
 const OWN_RATCHET = join(DIR, 'exporterEditRoundtrip.ratchet.json');
