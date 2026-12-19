@@ -24,15 +24,19 @@
  *
  * Track format: variable-length stream of commands
  *   0x00-0x7F: note byte (0-based index into period table) followed by waitCount byte
- *     - waitCount == 0: continue processing (no wait), set next note immediately
- *     - waitCount > 0: trigger note, wait waitCount*4-1 ticks
+ *     - waitCount == 0: set the period and read on in the same tick; no sample starts, so it takes no row
+ *     - waitCount > 0: trigger note; it lasts ((waitCount*4-1) & 0xff) + 1 ticks (an 8-bit counter)
  *   0x80 (SetArpeggio): + 1 byte arpeggio number
- *   0x81 (SetPortamento): + endNote(1) + increment(1) + waitCount(1)
+ *   0x81 (SetPortamento): + endNote(1) + increment(1) + waitCount(1). Slides the sounding note; starts none.
  *   0x82 (SetInstrument): + 1 byte instrument number
- *   0x83 (EndSong): restart/loop
+ *   0x83 (EndSong): the whole song restarts, all four channels
  *   0x84 (ChangeAdsrSpeed): + 1 byte speed
- *   0x85 (EndSong2): restart/loop
+ *   0x85 (EndSong2): as 0x83
  *   0xFF (EndOfTrack): end of this track, advance to next track in position list
+ *   The replayer tests for 80, 81, 82, 83, 84, 85 in that order, once each per pass; a byte >= 0x80 that is
+ *   left after that (unknown, or a command out of order) ends the track (parse_track_data in
+ *   third-party/nuade/players/ronklaren/ronklaren.c).
+ *   Instrument, arpeggio and ADSR speed stay set from one track to the next.
  *
  * Track list (per voice per sub-song):
  *   Sequence of: uint32 BE trackOffset(from hunk start) + uint16 skip + int16 transpose + uint16 skip + uint16 repeatTimes
@@ -64,7 +68,11 @@
  *   uint16 BE length (in words → bytes = length*2)
  *
  * Period table (from Tables.cs): 70 entries, index 0-69.
- *   Index 36 = 856 = ProTracker C-2 = XM C-3 = note 37.
+ *   Index 36 = 856 = ProTracker C-1 = grid note 13.
+ *
+ * Grid note = the note heard (stored index + the track entry's transpose). The modules are compiled; no Ron Klaren
+ * editor exists that shows a typed note (docs/FORMAT_TYPED_NOTE_GRID.md, same decision as CustomMade). The stored
+ * index alone cannot be shown: the corpus stores indexes down to 2 (period 6096), below the lowest grid note.
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -75,6 +83,7 @@ import { RK_FX } from './commandStreamEffectGlyphs';
 import { addCellEffect, effectColumnsMeta, effectEditPatches } from './cellEffectSlots';
 import { encodeRonKlarenCell, ronKlarenNoteIndex } from '@/engine/uade/encoders/RonKlarenEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -89,7 +98,7 @@ const PAL_CLOCK = 3546895;
 /**
  * Ron Klaren period table (verbatim from Tables.cs).
  * 70 entries indexed 0-69.
- * Index 36 = period 856 = ProTracker C-2 = XM C-3 = XM note 37.
+ * Index 36 = period 856 = ProTracker C-1 = grid note 13.
  */
 const RK_PERIODS: number[] = [
   6848, 6464, 6096, 5760, 5424, 5120, 4832, 4560, 4304, 4064, 3840, 3616,
@@ -100,9 +109,8 @@ const RK_PERIODS: number[] = [
    214,  202,  190,  180,  170,  160,  151,  143,  135,  127,
 ];
 
-// RK period index 36 → period 856 → XM note 13 (displays "C-1")
-const RK_REFERENCE_IDX = 36;
-const XM_REFERENCE_NOTE = 13;
+/** Longest grid the parser builds; a song that repeats later than this gets the notice. */
+const MAX_ROWS = 65536;
 
 // ── Utilities ──────────────────────────────────────────────────────────────
 
@@ -133,11 +141,9 @@ function periodToRate(period: number): number {
   return Math.round(PAL_CLOCK / (2 * period));
 }
 
-/** Convert Ron Klaren period table index (0-based) to XM note number */
-function rkNoteToXM(noteIdx: number): number {
-  if (noteIdx < 0 || noteIdx >= RK_PERIODS.length) return 0;
-  const xm = XM_REFERENCE_NOTE + (noteIdx - RK_REFERENCE_IDX);
-  return Math.max(1, Math.min(96, xm));
+/** Period table index → grid note; 0 when the period lies below the lowest note the grid can name. */
+function heardGridNote(index: number): number {
+  return periodToGridNote(RK_PERIODS[index] ?? 0);
 }
 
 // ── Format Identification ──────────────────────────────────────────────────
@@ -280,7 +286,7 @@ function scanModuleCode(bytes: Uint8Array): ScanResult | null {
   }
   if (index + 4 > bufLen) return null;
 
-  let globalOffset = ((buf[index + 2] << 8) | buf[index + 3]) + index + 2;
+  const globalOffset = s16BE(buf, index + 2) + index + 2; // PC-relative displacement, signed
   // Make globalOffset absolute from start of file
   const globalOffsetAbs = globalOffset + AMIGA_HUNK_SIZE;
   index += 4;
@@ -298,16 +304,14 @@ function scanModuleCode(bytes: Uint8Array): ScanResult | null {
       buf[index + 6] === 0xe9 && buf[index + 7] === 0x48 &&
       buf[index + 8] === 0x47 && buf[index + 9] === 0xf0
     ) {
-      subSongInfoOffset = globalOffset + ((buf[index + 10] << 8) | buf[index + 11]) + AMIGA_HUNK_SIZE;
+      subSongInfoOffset = globalOffset + s16BE(buf, index + 10) + AMIGA_HUNK_SIZE;
       break;
     }
     index += 2;
   }
 
-  if (subSongInfoOffset === 0 || subSongInfoOffset >= fileLen) {
-    // Heuristic fallback for VBlank player: sub-song info right after header
-    subSongInfoOffset = 0x40 + AMIGA_HUNK_SIZE;
-  }
+  // The replayer refuses a module without this code; a guessed offset would give invented notes.
+  if (subSongInfoOffset <= 0 || subSongInfoOffset >= fileLen) return null;
 
   // ── Find instrument and arpeggio offsets ───────────────────────────────
   let instrumentOffset = 0, arpeggioOffset = 0;
@@ -318,7 +322,7 @@ function scanModuleCode(bytes: Uint8Array): ScanResult | null {
         // Look for LEA (0x49 0xfa) nearby
         for (let j = i; j + 4 <= bufLen; j += 2) {
           if (buf[j] === 0x49 && buf[j + 1] === 0xfa) {
-            instrumentOffset = ((buf[j + 2] << 8) | buf[j + 3]) + j + 2 + AMIGA_HUNK_SIZE;
+            instrumentOffset = s16BE(buf, j + 2) + j + 2 + AMIGA_HUNK_SIZE;
             break;
           }
         }
@@ -326,7 +330,7 @@ function scanModuleCode(bytes: Uint8Array): ScanResult | null {
       if (buf[i + 3] === 0x80) {
         for (let j = i; j + 4 <= bufLen; j += 2) {
           if (buf[j] === 0x49 && buf[j + 1] === 0xfa) {
-            arpeggioOffset = ((buf[j + 2] << 8) | buf[j + 3]) + j + 2 + AMIGA_HUNK_SIZE;
+            arpeggioOffset = s16BE(buf, j + 2) + j + 2 + AMIGA_HUNK_SIZE;
             break;
           }
         }
@@ -433,9 +437,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       const repeatTimes = u16BE(bytes, off + 10);
       const trackAbsOffset = rawTrackOffset + AMIGA_HUNK_SIZE;
 
-      if (trackAbsOffset >= 0 && trackAbsOffset < fileLen) {
-        tracks.push({ trackNumber: trackAbsOffset, transpose, repeatTimes });
-      }
+      if (trackAbsOffset >= fileLen) return null; // the replayer refuses the module
+      tracks.push({ trackNumber: trackAbsOffset, transpose, repeatTimes });
       off += 12;
     }
     return tracks.length > 0 ? tracks : null;
@@ -443,13 +446,12 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
   for (let i = 0; i < subSongTrackOffsets.length; i++) {
     const positions: RkTrack[][] = [];
-    let valid = true;
     for (let ch = 0; ch < 4; ch++) {
       const trackList = loadTrackListClean(subSongTrackOffsets[i][ch]);
-      if (!trackList) { valid = false; break; }
+      if (!trackList) return null;
       positions.push(trackList);
     }
-    if (valid) subSongs.push({ positions });
+    subSongs.push({ positions });
   }
 
   if (subSongs.length === 0) return null;
@@ -491,8 +493,6 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         // ChangeAdsrSpeed: 1 arg
         if (off < fileLen) data.push(bytes[off++]);
       }
-      // 0x83, 0x85 stop processing but loop back — stop here
-      if (cmd === 0x83 || cmd === 0x85) break;
     }
     trackDataArrays.push(new Uint8Array(data));
     return idx;
@@ -673,7 +673,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
     if (pcm && sample.lengthInWords > 0) {
       const pcmBytes = new Uint8Array(pcm.buffer);
-      const period = RK_PERIODS[RK_REFERENCE_IDX];
+      const period = RK_PERIODS[36]; // 856, C-1
       const sampleRate = periodToRate(period);
       const loopStart = instr.isSample ? 0 : 0;
       const loopEnd = (!instr.isSample && pcmBytes.length > 0) ? pcmBytes.length : 0;
@@ -703,7 +703,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   if (instrumentConfigs.length === 0 || instrumentConfigs[0].id !== 1) {
     instrumentConfigs.unshift({
       id: 0,
-      name: 'Empty',
+      name: '',
       type: 'synth' as const,
       synthType: 'RonKlarenWasmSynth' as const,
       effects: [],
@@ -712,151 +712,139 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     } as InstrumentConfig);
   }
 
-  // ── Decode tracks into note rows ───────────────────────────────────────
-  interface RkRow { noteIdx: number; instrNum: number; hasNote: boolean; /** Replayer ticks the row lasts: wait * 4 (0: the next command runs in the same tick). */ ticks: number; /** Track-relative position of the SetInstrument argument byte the row's instrument comes from; -1 when none precedes. */ instrAt: number; }
-  /** One argument byte of a command that precedes a note: the grid effect id, the track-relative position of the byte and its value. */
-  interface RkArg { typ: number; at: number; val: number; }
-
-  function decodeTrackToRows(data: Uint8Array, transpose: number): { rows: RkRow[]; notePositions: number[]; args: RkArg[][]; ended: boolean } {
-    let ended = false; // EndSong: the channel plays nothing after this track
-    let currentInstrAt = -1;
-    const rows: RkRow[] = [];
-    const args: RkArg[][] = [];
-    let pending: RkArg[] = []; // commands read since the last note row; they show on the next one
-    const notePositions: number[] = []; // position of note cmd byte within data[]
-    let pos = 0;
-    let currentInstr = 0;
-
-    // One row per note command; the grid builder spreads it over its ticks.
-    function emitRow(noteIdx: number, instrId: number, dataPos: number, waitCount: number): void {
-      rows.push({ noteIdx, instrNum: instrId, hasNote: true, instrAt: currentInstrAt, ticks: waitCount * 4 });
-      notePositions.push(dataPos);
-      args.push(pending);
-      pending = [];
-    }
-
-    while (pos < data.length) {
-      const cmdPos = pos; // position of the command byte
-      const cmd = data[pos++];
-
-      if (cmd === 0xff) {
-        // EndOfTrack
-        break;
-      }
-
-      if (cmd === 0x80) {
-        // SetArpeggio: the arpeggio number shows as an effect on the next note row
-        if (pos < data.length) { pending.push({ typ: RK_FX.arpeggio, at: pos, val: data[pos] }); pos++; }
-        continue;
-      }
-
-      if (cmd === 0x81) {
-        // SetPortamento: endNote(1) + increment(1) + waitCount(1)
-        if (pos + 2 < data.length) {
-          const endNote = data[pos];
-          const increment = data[pos + 1];
-          const waitCount = data[pos + 2];
-          pending.push({ typ: RK_FX.portamentoEnd, at: pos, val: endNote }, { typ: RK_FX.portamentoIncrement, at: pos + 1, val: increment }, { typ: RK_FX.portamentoWait, at: pos + 2, val: waitCount });
-          pos += 3;
-          // Portamento: emit note row with current period and wait
-          const transposedEnd = Math.min(endNote + transpose, RK_PERIODS.length - 1);
-          // shortcut: wait 0 makes the replayer's counter wrap to 256 ticks; no song uses it, so no row is shown.
-          if (waitCount > 0) emitRow(transposedEnd, currentInstr, cmdPos, waitCount);
-          void increment; // used by playback only
-        }
-        continue;
-      }
-
-      if (cmd === 0x82) {
-        // SetInstrument
-        if (pos < data.length) { currentInstrAt = pos; currentInstr = data[pos++]; }
-        continue;
-      }
-
-      if (cmd === 0x83 || cmd === 0x85) {
-        // EndSong / EndSong2 — stop
-        ended = true;
-        break;
-      }
-
-      if (cmd === 0x84) {
-        // ChangeAdsrSpeed: the speed shows as an effect on the next note row
-        if (pos < data.length) { pending.push({ typ: RK_FX.adsrSpeed, at: pos, val: data[pos] }); pos++; }
-        continue;
-      }
-
-      if (cmd < 0x80) {
-        // Note
-        const noteIdx = cmd;
-        const waitCount = pos < data.length ? data[pos++] : 0;
-
-        const transposedNote = Math.min(noteIdx + transpose, RK_PERIODS.length - 1);
-        const clampedNote = Math.max(0, transposedNote);
-
-        // Wait 0: the replayer sets the period and reads on in the same tick, without playing the note, so it takes no row.
-        // (The New Song blank uses one to name its highest instrument, which keeps every instrument loaded.)
-        if (waitCount > 0) emitRow(clampedNote, currentInstr, cmdPos, waitCount);
-        continue;
-      }
-    }
-
-    return { rows, notePositions, args, ended };
-  }
-
-  // ── Build TrackerSong patterns ─────────────────────────────────────────
+  // ── Walk the channels ──────────────────────────────────────────────────
   // Sub-song 0. The replayer walks each channel's position list on its own, so the channels
-  // share one time line (docs/FORMAT_COMMAND_STREAM_GRID.md §4): every channel's tracks are laid
-  // end to end, untruncated; the line is as long as the longest single pass, a shorter channel
-  // loops its list to fill it (EndSong ends a channel); the line is cut into 64-row patterns.
-  // A note lasts wait * 4 replayer ticks; one grid row is the gcd of those durations (at least the
-  // 4-tick wait unit), so grid time equals audio time and every note starts on a row.
-  // A track entry plays repeatTimes times (the replayer counts repeatTimes - 1 down to 0).
+  // share one time line (docs/FORMAT_COMMAND_STREAM_GRID.md §4), cut into 64-row patterns.
+  // The line ends where the song repeats: at the first EndSong, which restarts all channels, else
+  // where all lists start together again; a shorter channel loops its list until then.
+  // One grid row is the gcd of all note durations, so grid time equals audio time and every note
+  // starts on a row.
 
   const primarySong = subSongs[0];
   const ROWS_PER_TRACK = 64; // rows per grid slice
+  const RK_WAIT_TICKS = 4; // one wait unit
+
+  /** One argument byte of a command before a note: the grid effect id, the file offset of the byte and its value. */
+  interface RkArg { typ: number; at: number; val: number }
+  interface RkEvent {
+    tick: number;
+    ticks: number;
+    /** Heard period index (transpose added, clamped as the replayer does); -1 for a portamento, which starts no note. */
+    noteIdx: number;
+    instrNum: number;
+    /** File offset of the note byte; -1 for a portamento. */
+    at: number;
+    /** File offset of the SetInstrument argument byte the instrument comes from; -1 when none precedes. */
+    instrAt: number;
+    args: RkArg[];
+    transpose: number;
+    position: number;
+  }
+  interface RkWalk { events: RkEvent[]; tick: number; ended: boolean; instr: number; instrAt: number; pending: RkArg[] }
+
+  const waitTicks = (wait: number): number => ((wait * RK_WAIT_TICKS - 1) & 0xff) + 1;
+  const MAX_TICKS = MAX_ROWS * RK_WAIT_TICKS;
+
+  /** Play one track once, as parse_track_data reads it. */
+  function walkTrack(w: RkWalk, entry: RkTrack, position: number): void {
+    const data = trackDataArrays[entry.trackNumber];
+    const start = trackFileStarts[entry.trackNumber];
+    let pos = 0;
+    const arg = (typ: number): void => { w.pending.push({ typ, at: start + pos, val: data[pos] }); pos++; };
+    const emit = (noteIdx: number, at: number, ticks: number): void => {
+      w.events.push({
+        tick: w.tick, ticks, noteIdx, at, instrNum: w.instr, instrAt: w.instrAt, args: w.pending,
+        transpose: entry.transpose, position,
+      });
+      w.pending = [];
+      w.tick += ticks;
+    };
+    while (pos < data.length) {
+      if (data[pos] === 0x80) { pos++; arg(RK_FX.arpeggio); }
+      if (data[pos] === 0x81) {
+        pos++;
+        const ticks = waitTicks(data[pos + 2]);
+        arg(RK_FX.portamentoEnd);
+        arg(RK_FX.portamentoIncrement);
+        arg(RK_FX.portamentoWait);
+        emit(-1, -1, ticks);
+        continue;
+      }
+      if (data[pos] === 0x82) { pos++; w.instrAt = start + pos; w.instr = data[pos++]; }
+      if (data[pos] === 0x83) { w.ended = true; return; }
+      if (data[pos] === 0x84) { pos++; arg(RK_FX.adsrSpeed); }
+      if (data[pos] === 0x85) { w.ended = true; return; }
+      if (!(data[pos] < 0x80)) return;
+      const wait = data[pos + 1];
+      // Wait 0 takes no time and starts no note. (The New Song blank uses one to name its highest instrument,
+      // which keeps every instrument loaded.)
+      if (wait > 0) emit(Math.max(0, Math.min(RK_PERIODS.length - 1, data[pos] + entry.transpose)), start + pos, waitTicks(wait));
+      pos += 2;
+    }
+  }
+
+  /** Play a channel's position list once. */
+  function walkList(w: RkWalk, list: RkTrack[]): void {
+    list.forEach((entry, position) => {
+      // The replayer's 16-bit counter plays a repeat count of 0 65536 times.
+      for (let rep = entry.repeatTimes || 65536; rep > 0 && !w.ended && w.tick < MAX_TICKS; rep--) {
+        const before = w.tick;
+        walkTrack(w, entry, position);
+        if (w.tick === before) break; // a track without notes takes no time, however often it repeats
+      }
+    });
+  }
+
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const walks = primarySong.positions.map((list): RkWalk => {
+    const w: RkWalk = { events: [], tick: 0, ended: false, instr: 0, instrAt: -1, pending: [] };
+    walkList(w, list);
+    return w;
+  });
+  const passTicks = walks.map((w) => w.tick);
+  let songTicks = walks.some((w) => w.ended)
+    ? Math.min(...walks.filter((w) => w.ended).map((w) => w.tick))
+    : passTicks.filter((t) => t > 0).reduce((a, b) => (a / gcd(a, b)) * b, 1);
+  if (passTicks.every((t) => t === 0)) songTicks = 0;
+
+  let gridUnmatchedReason: string | undefined;
+  if (songTicks >= MAX_TICKS) {
+    gridUnmatchedReason = 'The channels of this Ron Klaren song repeat together only after more rows than the grid can hold, so no notes are shown.';
+  } else {
+    walks.forEach((w, ch) => {
+      while (!w.ended && passTicks[ch] > 0 && w.tick < songTicks) walkList(w, primarySong.positions[ch]);
+      w.events = w.events.filter((e) => e.tick < songTicks);
+    });
+  }
+  // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) is a rest: it shows empty.
+  const silent = (e: RkEvent): boolean => instruments[e.instrNum]?.adsr.every((a) => a.point === 0) ?? false;
+  if (!gridUnmatchedReason && walks.some((w) => w.events.some((e) => e.noteIdx >= 0 && !silent(e) && heardGridNote(e.noteIdx) === 0))) {
+    gridUnmatchedReason = 'This Ron Klaren song plays notes below the lowest note the grid can show, so no notes are shown.';
+  }
+  if (gridUnmatchedReason) songTicks = 0;
+
+  let rowTicks = 0;
+  for (const w of walks) for (const e of w.events) rowTicks = gcd(rowTicks, e.ticks);
+  rowTicks = Math.max(RK_WAIT_TICKS, rowTicks);
+  const songRows = songTicks / rowTicks;
 
   interface RkLine { cell: TrackerCell; at: number; src: Array<{ typ: number; at: number }>; instrAt: number; transpose: number; position: number }
-  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-  const decodedLists = Array.from({ length: 4 }, (_, ch) => (primarySong.positions[ch] ?? [])
-    .map((entry, position) => ({ entry, position }))
-    .filter(({ entry }) => entry.trackNumber < trackDataArrays.length)
-    .map(({ entry, position }) => ({ entry, position, decoded: decodeTrackToRows(trackDataArrays[entry.trackNumber], entry.transpose) })));
-  let rowTicks = 0;
-  for (const list of decodedLists) for (const { decoded } of list) for (const row of decoded.rows) rowTicks = gcd(rowTicks, row.ticks);
-  rowTicks = Math.max(4, rowTicks);
-
-  const lines: RkLine[][] = [];
-  const lineEnded: boolean[] = [];
-  for (let ch = 0; ch < 4; ch++) {
+  const lines = walks.map((w): RkLine[] => {
     const line: RkLine[] = [];
-    let ended = false;
-    for (const { entry, position, decoded } of decodedLists[ch]) {
-      const trackStart = trackFileStarts[entry.trackNumber];
-      for (let rep = Math.max(1, entry.repeatTimes); rep > 0; rep--) decoded.rows.forEach((row, ri) => {
-        // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) is a rest: it shows empty.
-        const silent = instruments[row.instrNum]?.adsr.every((a) => a.point === 0) ?? false;
-        const cell: TrackerCell = { note: row.hasNote && !silent ? rkNoteToXM(row.noteIdx) : 0, instrument: silent ? 0 : row.instrNum + 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
-        const src: Array<{ typ: number; at: number }> = [];
-        for (const arg of decoded.args[ri]) {
-          if (trackStart >= 0 && addCellEffect(cell, arg.typ, arg.val)) src.push({ typ: arg.typ, at: trackStart + arg.at });
-        }
-        const relPos = decoded.notePositions[ri];
-        line.push({
-          cell, src, transpose: entry.transpose, position,
-          at: relPos >= 0 && trackStart >= 0 ? trackStart + relPos : -1,
-          instrAt: row.hasNote && row.instrAt >= 0 && trackStart >= 0 ? trackStart + row.instrAt : -1,
-        });
-        // Hold rows fill the note's ticks; they have no file position.
-        for (let t = rowTicks; t < row.ticks; t += rowTicks) {
-          line.push({ cell: { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, src: [], transpose: entry.transpose, position, at: -1, instrAt: -1 });
-        }
-      });
-      if (decoded.ended) { ended = true; break; }
+    if (songRows === 0) return line;
+    for (const e of w.events) {
+      const note = e.noteIdx >= 0 && !silent(e);
+      const cell: TrackerCell = { note: note ? heardGridNote(e.noteIdx) : 0, instrument: note ? e.instrNum + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+      const src: Array<{ typ: number; at: number }> = [];
+      for (const a of e.args) if (addCellEffect(cell, a.typ, a.val)) src.push({ typ: a.typ, at: a.at });
+      line.push({ cell, src, transpose: e.transpose, position: e.position, at: e.at, instrAt: e.at >= 0 ? e.instrAt : -1 });
+      // Hold rows fill the note's ticks; they have no file position.
+      for (let t = rowTicks; t < e.ticks; t += rowTicks) {
+        line.push({ cell: { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, src: [], transpose: e.transpose, position: e.position, at: -1, instrAt: -1 });
+      }
     }
-    lines.push(line);
-    lineEnded.push(ended);
-  }
-  const songRows = Math.max(0, ...lines.map((l) => l.length));
+    return line;
+  });
 
   const trackerPatterns: Pattern[] = [];
   // Per pattern, channel and row: the file offset of the cell's command byte (-1: a hold row).
@@ -874,12 +862,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
   for (let start = 0; start < songRows; start += ROWS_PER_TRACK) {
     const sliceRows = Math.min(ROWS_PER_TRACK, songRows - start);
-    const at = (ch: number, r: number): RkLine | null => {
-      const line = lines[ch];
-      const t = start + r;
-      if (t < line.length) return line[t];
-      return line.length > 0 && !lineEnded[ch] ? line[t % line.length] : null;
-    };
+    const at = (ch: number, r: number): RkLine | null => lines[ch][start + r] ?? null;
     const pick = <T,>(f: (l: RkLine) => T, none: T): T[][] =>
       Array.from({ length: 4 }, (_, ch) => Array.from({ length: sliceRows }, (_, r) => { const l = at(ch, r); return l ? f(l) : none; }));
     const channelRows = pick((l) => ({ ...l.cell }), { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 } as TrackerCell)
@@ -969,10 +952,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     decodeCell: (raw: Uint8Array): TrackerCell => {
       // 2 bytes: noteIdx, waitCount
       const noteIdx = raw[0];
-      // rkNoteToXM: xm = 13 + (noteIdx - 36) = noteIdx - 23
-      const note = (noteIdx > 0 && noteIdx < RK_PERIODS.length)
-        ? Math.max(1, Math.min(96, XM_REFERENCE_NOTE + (noteIdx - RK_REFERENCE_IDX)))
-        : 0;
+      const note = heardGridNote(noteIdx);
       // Byte-exact carrier: the note is a lossy clamp and waitCount (raw[1]) is dropped
       // entirely from the XM view, so neither byte inverts. Stash both source bytes in the
       // invisible period carrier; encodeRonKlarenCell reproduces them verbatim. Private to
@@ -1020,6 +1000,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     songLength: trackerPatterns.length,
     restartPosition: 0,
     numChannels: 4,
+    ...(gridUnmatchedReason ? { gridUnmatchedReason } : {}),
     initialSpeed: rowTicks,
     initialBPM: Math.max(32, Math.min(255, bpm)),
     linearPeriods: false,

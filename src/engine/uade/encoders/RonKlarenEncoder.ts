@@ -10,10 +10,8 @@
  *   0x84: ChangeAdsrSpeed + 1 byte
  *   0xFF: EndOfTrack
  *
- * Note mapping (reverse of parser's rkNoteToXM):
- *   Parser: xmNote = XM_REFERENCE_NOTE + (noteIdx - RK_REFERENCE_IDX)
- *           where XM_REFERENCE_NOTE = 13, RK_REFERENCE_IDX = 36
- *   Encoder: noteIdx = xmNote - XM_REFERENCE_NOTE + RK_REFERENCE_IDX = xmNote - 13 + 36 = xmNote + 23
+ * Note mapping: the grid note names the period (periodNotes.ts), the file stores the period-table index.
+ * Index 36 = period 856 = pitch 13, one index per semitone, so index = pitch + 23.
  *
  * The encoder produces 2-byte note cells (note byte + waitCount).
  * For note cells, getCellFileOffset points to the note byte in the track stream.
@@ -27,19 +25,19 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { noteValueToPitch } from '@/lib/tracker/noteValue';
 
-const XM_REFERENCE_NOTE = 13;
-const RK_REFERENCE_IDX = 36;
+/** Table index 36 (period 856) is pitch 13 (C-1). */
+const RK_INDEX_OFFSET = 36 - 13;
 const RK_PERIODS_LEN = 70;
 
 /**
- * Grid note → Ron Klaren period-table index (reverse of the parser's rkNoteToXM:
- * xmNote = XM_REFERENCE_NOTE + (noteIdx - RK_REFERENCE_IDX)). The one mapping
- * for file bytes and live edits of the WASM replayer. -1 for an empty cell.
+ * Grid note → Ron Klaren period-table index, the octave below C-0 (stored as -12..-1) included. The one
+ * mapping for file bytes and live edits of the WASM replayer. -1 for an empty cell.
  */
-export function ronKlarenNoteIndex(xmNote: number): number {
-  if (!(xmNote > 0 && xmNote <= 96)) return -1;
-  return Math.max(0, Math.min(RK_PERIODS_LEN - 1, xmNote - XM_REFERENCE_NOTE + RK_REFERENCE_IDX));
+export function ronKlarenNoteIndex(gridNote: number): number {
+  const pitch = noteValueToPitch(gridNote);
+  return pitch === null ? -1 : Math.max(0, Math.min(RK_PERIODS_LEN - 1, pitch + RK_INDEX_OFFSET));
 }
 
 export function encodeRonKlarenCell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
