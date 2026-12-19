@@ -4,8 +4,6 @@
  * Falls back to static manifest for GitHub Pages (no backend).
  */
 
-import fileManifest from '@generated/file-manifest.json';
-
 import { API_URL as API_BASE } from '@lib/apiBase';
 
 export interface ServerFileEntry {
@@ -36,10 +34,22 @@ export async function isServerFSAvailable(): Promise<boolean> {
   }
 }
 
+let manifestPromise: Promise<string[]> | null = null;
+
+/** The build-time manifest is 1+ MB: fetched as its own chunk on first use, never part of the initial bundle. A failed load is retried on the next call. */
+export function loadManifest(): Promise<string[]> {
+  manifestPromise ??= import('@generated/file-manifest.json').then(m => m.default as string[]).catch(err => {
+    manifestPromise = null;
+    throw new Error(`Could not load the file list: ${err instanceof Error ? err.message : String(err)}`);
+  });
+  return manifestPromise;
+}
+
 /**
- * Check if static manifest is available (always true when bundled)
+ * Check if static manifest is available (loads it on first call)
  */
-export function isManifestAvailable(): boolean {
+export async function isManifestAvailable(): Promise<boolean> {
+  const fileManifest = await loadManifest();
   return Array.isArray(fileManifest) && fileManifest.length > 0;
 }
 
@@ -48,13 +58,14 @@ export function isManifestAvailable(): boolean {
  * Used on GitHub Pages where no backend API exists.
  * Manifest paths are like "/public/data/songs/foo.mod" — we strip "/public/data/" to get relative paths.
  */
-export function listManifestDirectory(dirPath: string): ServerFileEntry[] {
+export async function listManifestDirectory(dirPath: string): Promise<ServerFileEntry[]> {
+  const fileManifest = await loadManifest();
   const cleanDir = dirPath.replace(/^\/+/, '').replace(/\/+$/, ''); // e.g. "songs" or "instruments/furnace"
 
   const dirs = new Set<string>();
   const files: ServerFileEntry[] = [];
 
-  for (const raw of fileManifest as string[]) {
+  for (const raw of fileManifest) {
     // Strip "/public/data/" prefix to get relative path like "songs/mod/break the box.mod"
     const rel = raw.replace(/^\/public\/data\//, '');
 

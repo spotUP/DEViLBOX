@@ -16,8 +16,8 @@ describe('sunvoxPatchConfigFromFile', () => {
 });
 
 describe('bundled SunVox presets', () => {
-  it('lists every bundled instrument (sunsynth, xi, wav) grouped by category', () => {
-    const presets = listBundledSunVoxPresets();
+  it('lists every bundled instrument (sunsynth, xi, wav) grouped by category', async () => {
+    const presets = await listBundledSunVoxPresets();
     // 528 .sunsynth + 65 .xi + 28 .wav in public/data/instruments/sunvox/instruments
     expect(presets).toHaveLength(621);
     expect(new Set(presets.map(p => p.category.split('/')[0]))).toEqual(new Set(

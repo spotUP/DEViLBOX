@@ -384,9 +384,9 @@ export function useFileNavigation({
         }
       } else {
         // Start with the build-time manifest (bundled static files — works everywhere including iOS)
-        if (isManifestAvailable()) {
+        if (await isManifestAvailable()) {
           const targetPath = currentPath || '';
-          const entries = listManifestDirectory(targetPath);
+          const entries = await listManifestDirectory(targetPath);
           items = entries.map((e: ServerFileEntry) => ({
             id: e.path,
             name: e.name,
@@ -618,7 +618,7 @@ export function useFileNavigation({
       if (onPickFile) {
         // Pick-file mode: bundled bytes (static first, then server API) go to the caller untouched.
         let picked: ArrayBuffer | null = null;
-        if (selectedFile.path && isManifestAvailable()) {
+        if (selectedFile.path && await isManifestAvailable()) {
           try { picked = await readStaticFile(selectedFile.path); } catch { /* not in static bundle */ }
         }
         if (!picked && selectedFile.path && hasServerFS) {
@@ -653,7 +653,7 @@ export function useFileNavigation({
             // Try static file first (bundled in deploy, works on all platforms including iOS),
             // then fall back to server API for files only available on the backend.
             let loaded = false;
-            if (isManifestAvailable()) {
+            if (await isManifestAvailable()) {
               try {
                 buffer = await readStaticFile(selectedFile.path);
                 loaded = true;
@@ -709,7 +709,7 @@ export function useFileNavigation({
       } else if (selectedFile.path) {
         // Try static first, then server API (same priority as binary files)
         let buffer: ArrayBuffer | null = null;
-        if (isManifestAvailable()) {
+        if (await isManifestAvailable()) {
           try { buffer = await readStaticFile(selectedFile.path); } catch { /* not in static bundle */ }
         }
         if (!buffer && hasServerFS) {
@@ -721,7 +721,7 @@ export function useFileNavigation({
       } else if (selectedFile.handle) {
         const content = await readFile(selectedFile.handle as FileSystemFileHandle);
         data = isXmlFile ? content : JSON.parse(content);
-      } else if (selectedFile.path && isManifestAvailable()) {
+      } else if (selectedFile.path && await isManifestAvailable()) {
         const buffer = await readStaticFile(selectedFile.path);
         const text = new TextDecoder().decode(buffer);
         data = isXmlFile ? text : JSON.parse(text);

@@ -2,11 +2,11 @@
  * SunVoxPresetSelect - the bundled SunVox instrument library as a preset picker.
  * Picking a patch replaces this instrument's graph (same path as loading a .sunsynth file).
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { InstrumentConfig } from '@/types/instrument';
 import { CustomSelect, type SelectOptions } from '@components/common/CustomSelect';
 import { groupPresets, presetGroupToSelectOptions } from '@lib/presets/presetGroups';
-import { listBundledSunVoxPresets, sunvoxPatchConfigFromUrl } from '@/engine/sunvox/sunvoxPatchConfig';
+import { listBundledSunVoxPresets, type SunVoxBundledPreset, sunvoxPatchConfigFromUrl } from '@/engine/sunvox/sunvoxPatchConfig';
 import { notify } from '@stores/useNotificationStore';
 
 export interface SunVoxPresetSelectProps {
@@ -15,7 +15,10 @@ export interface SunVoxPresetSelectProps {
 }
 
 export const SunVoxPresetSelect: React.FC<SunVoxPresetSelectProps> = ({ instrument, onChange }) => {
-  const presets = useMemo(() => listBundledSunVoxPresets(), []);
+  const [presets, setPresets] = useState<SunVoxBundledPreset[]>([]);
+  useEffect(() => {
+    listBundledSunVoxPresets().then(setPresets).catch(err => notify.error(String(err instanceof Error ? err.message : err)));
+  }, []);
   // Folder path "bass/Elfferich Big basses pack": first segment is the category, the rest the subcategory.
   const groups = useMemo<SelectOptions>(() => presetGroupToSelectOptions(
     groupPresets(presets, p => {

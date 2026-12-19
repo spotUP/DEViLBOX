@@ -31,13 +31,13 @@ export interface SunVoxBundledPreset {
 }
 
 /** The bundled instrument patches, read from the build-time file manifest (no hand-kept index). */
-export function listBundledSunVoxPresets(): SunVoxBundledPreset[] {
+export async function listBundledSunVoxPresets(): Promise<SunVoxBundledPreset[]> {
   const presets: SunVoxBundledPreset[] = [];
   // Categories hold patches directly and in pack subfolders (bass/Elfferich Big basses pack/...): walk every level.
-  const walk = (category: string) => {
-    for (const entry of listManifestDirectory(`${SUNVOX_INSTRUMENTS_DIR}/${category}`)) {
+  const walk = async (category: string): Promise<void> => {
+    for (const entry of await listManifestDirectory(`${SUNVOX_INSTRUMENTS_DIR}/${category}`)) {
       const path = `${category}/${entry.name}`;
-      if (entry.isDirectory) walk(path);
+      if (entry.isDirectory) await walk(path);
       else if (SUNVOX_MODULE_FILE.test(entry.name)) {
         presets.push({
           category,
@@ -47,7 +47,7 @@ export function listBundledSunVoxPresets(): SunVoxBundledPreset[] {
       }
     }
   };
-  for (const dir of listManifestDirectory(SUNVOX_INSTRUMENTS_DIR)) if (dir.isDirectory) walk(dir.name);
+  for (const dir of await listManifestDirectory(SUNVOX_INSTRUMENTS_DIR)) if (dir.isDirectory) await walk(dir.name);
   return presets;
 }
 
