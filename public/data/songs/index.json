@@ -17053,6 +17053,7 @@
     },
     "/data/songs/custommade": {
       "siblings": [
+        "battle squadron hiscore.cm",
         "cm.viking_child",
         "the viking child crack.cm",
         "the_plague_game_end.cm",
@@ -21997,6 +21998,7 @@
     },
     "/data/songs/devilbox": {
       "siblings": [
+        "303-Demo.dbx",
         "afterburn-run.fur",
         "ironwing.fur"
       ]
@@ -40075,7 +40077,15 @@
         "MAX.DinosaurDetective music1",
         "MAX.DinosaurDetective music2",
         "MAX.DinosaurDetective music3",
+        "SMP.DinosaurDetective gamedat",
         "SMP.DinosaurDetective intro",
+        "SMP.DinosaurDetective level1",
+        "SMP.DinosaurDetective level2",
+        "SMP.DinosaurDetective level3",
+        "SMP.DinosaurDetective level4",
+        "SMP.DinosaurDetective music1",
+        "SMP.DinosaurDetective music2",
+        "SMP.DinosaurDetective music3",
         "SMP.set"
       ]
     },

@@ -98,6 +98,15 @@ export function isInSampleDirectory(relPath: string): boolean {
   return parts.slice(0, -1).some((d) => SAMPLE_DIR_NAMES.has(d.toLowerCase()));
 }
 
+/** Documents, pictures, backups and Workbench icons. `.instr` is a Sonix instrument; no registry entry plays one as a song. */
+const NON_SONG_EXTENSIONS: ReadonlySet<string> = new Set(['.json', '.md', '.txt', '.png', '.jpg', '.jpeg', '.webp', '.html', '.instr', '.bak', '.info']);
+
+/** Whether `name` is a hidden file or carries an extension that never holds a song. */
+export function isDocumentFile(name: string): boolean {
+  const dot = name.lastIndexOf('.');
+  return name.startsWith('.') || (dot > 0 && NON_SONG_EXTENSIONS.has(name.slice(dot).toLowerCase()));
+}
+
 /**
  * Files that sit in a song directory but are not songs. The DefleMask corpus
  * holds only `.dmf` modules; its folders also carry wavetable (`.dmw`), FM

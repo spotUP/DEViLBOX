@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
  * Generate a manifest of all importable files in /public/data
+ * (demo songs: every song the app can open).
  * This avoids issues with special characters in filenames when using import.meta.glob
  */
 
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { buildSync } from 'esbuild';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,6 +44,25 @@ function patchDirExtensions() {
 const PATCH_EXTENSIONS = patchDirExtensions();
 if (PATCH_EXTENSIONS.length === 0) throw new Error('synthPatchDirs.ts: no extensions found');
 
+// Types the app opens without a FORMAT_REGISTRY entry. Recordings and JSON lie beside demo songs but are none.
+const NOT_A_SONG = new Set(['.json', '.wav', '.mp3', '.ogg', '.flac', '.aif', '.aiff']);
+const OTHER_SONG_EXTENSIONS = new Set(EXTENSIONS.filter((e) => !NOT_A_SONG.has(e)));
+
+// The demo songs are chosen by the app's own format detection (scripts/lib/demoSongs.ts), since Amiga songs carry
+// their format as a name prefix (mdat.x, MAX.x). Bundled in memory because plain Node cannot import TypeScript.
+async function demoSongs() {
+  const { outputFiles } = buildSync({
+    entryPoints: [path.join(__dirname, 'lib/demoSongs.ts')],
+    tsconfig: path.join(__dirname, '../tsconfig.app.json'),
+    bundle: true, format: 'esm', platform: 'node', write: false,
+  });
+  const { songGroups, isOpenable, webPath } = await import(
+    `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+  return songGroups().flatMap((g) => g.files)
+    .filter((f) => isOpenable(f, OTHER_SONG_EXTENSIONS))
+    .map((f) => `/public${webPath(f.path)}`);
+}
+
 function scanDirectory(dir, baseDir = dir) {
   const files = [];
   
@@ -55,6 +76,7 @@ function scanDirectory(dir, baseDir = dir) {
     const fullPath = path.join(dir, entry.name);
     const relativePath = path.relative(baseDir, fullPath);
     
+    if (relativePath === 'songs') continue; // demoSongs()
     if (entry.isDirectory()) {
       files.push(...scanDirectory(fullPath, baseDir));
     } else if (entry.isFile()) {
@@ -71,7 +93,7 @@ function scanDirectory(dir, baseDir = dir) {
 
 // Scan the directory
 console.log('Scanning', PUBLIC_DATA_DIR);
-const files = scanDirectory(PUBLIC_DATA_DIR);
+const files = [...scanDirectory(PUBLIC_DATA_DIR), ...await demoSongs()];
 console.log(`Found ${files.length} files`);
 
 // Create output directory if it doesn't exist
