@@ -756,14 +756,26 @@ export function parseTFMXFile(
   const loopCopies = new WeakSet<DecodedTFMXCommand>(); // commands laid out again by a later loop pass
   const commandAt = new Map<number, DecodedTFMXCommand>(); // file offset -> its decoded command
   for (const cmds of decodedPatterns) for (const cmd of cmds) commandAt.set(cmd.fileOffset, cmd);
+  // The most common time between two ticks a column runs commands on (the last one: to the step's end), in the
+  // given steps; the shortest of equally common ones. Read from the ticks the decoder plays the commands on, so a
+  // column fed by several tracks, or by a loop, counts what it plays.
+  const commonGap = (layouts: readonly StepLayout[], ch: number): number | undefined => {
+    const gaps = new Map<number, number>();
+    for (const { voiceTicks, stepLen } of layouts) {
+      const events = [...voiceTicks[ch].keys()].filter((tick) => tick < stepLen).sort((a, b) => a - b);
+      events.forEach((tick, i) => {
+        const gap = (events[i + 1] ?? stepLen) - tick;
+        gaps.set(gap, (gaps.get(gap) ?? 0) + 1);
+      });
+    }
+    return [...gaps].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+  };
   // The rows of one step, column by column (owner 2026-12-19: true patterns per channel). A column has a row on
   // every tick it runs commands, at that exact tick, so no command needs a delay. The time between two such rows
-  // is filled with empty rows one row unit apart: the column's most common wait in this step (`songStep` when it
-  // has none, or the multiple of it that reaches `songStep`), so a row lasts as long as the pattern's own step
-  // and a slow pattern is not drawn one tick a row. Columns differ in row count: the pattern is as long as its
-  // longest column, the others are padded with empty cells past their own end (channelTicks holds a column's own
-  // rows only).
-  const layoutRows = ({ voiceTicks, stepLen }: StepLayout, songStep: number) => {
+  // is filled with empty rows one row unit apart (`units`, one per column), so a slow pattern is not drawn one
+  // tick a row. Columns differ in row count: the pattern is as long as its longest column, the others are padded
+  // with empty cells past their own end (channelTicks holds a column's own rows only).
+  const layoutRows = ({ voiceTicks, stepLen }: StepLayout, units: readonly number[]) => {
     const channelRows: TrackerCell[][] = Array.from({ length: NUM_CHANNELS }, () => []);
     const offsetMap: (number | -1)[][] = Array.from({ length: NUM_CHANNELS }, () => []);
     const channelTicks: number[][] = [];
@@ -774,13 +786,7 @@ export function parseTFMXFile(
     for (let ch = 0; ch < NUM_CHANNELS; ch++) {
       const byTick = voiceTicks[ch];
       const events = [...byTick.keys()].sort((a, b) => a - b);
-      const waits = new Map<number, number>();
-      for (const cmds of byTick.values()) for (const cmd of cmds) {
-        const wait = tfmxCommandTicks(buf, cmd.fileOffset);
-        if (wait > 0) waits.set(wait, (waits.get(wait) ?? 0) + 1);
-      }
-      const common = [...waits].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? songStep;
-      const unit = common >= songStep ? common : common * Math.ceil(songStep / common);
+      const unit = units[ch];
       // Rows run to the step's end, not only to the column's last command: a track that loops, or waits on its
       // last command, plays on past it (owner 2026-12-18, mdat.hbtitle step 4: the grid stopped, then jumped).
       const ticks: number[] = [];
@@ -1020,7 +1026,8 @@ export function parseTFMXFile(
     const stepLen = endTrack >= 0 ? endTick : lastTick + 1;
     const layout: StepLayout = { voiceTicks, lastTick, timings, stepLen, waitBefore, endTick, endTrack, columns };
     stepLayouts[trackerPatterns.length] = layout;
-    const rows = layoutRows(layout, 1);
+    // A first layout with the step's own row units; every step is laid out again with the song's column units below.
+    const rows = layoutRows(layout, voiceTicks.map((_, ch) => commonGap([layout], ch) ?? 1));
     maxEffectCols = Math.max(maxEffectCols, rows.used);
     gridRowTicks.push(rows.rowTicks);
     rowDecoderTicks.push(rows.decoderTicks);
@@ -1039,10 +1046,10 @@ export function parseTFMXFile(
   // Ensure at least one pattern
   if (trackerPatterns.length === 0) pushEmptyStep(-1, 1);
 
-  // The song step: the row unit of a column with no wait of its own in a step (an idle column, a column of
+  // The song step: the row unit of a column with no wait of its own in the song (an idle column, a column of
   // commands that take no time), and the least any column's row unit is. It is the most pattern ticks that every
   // command tick of the song is a multiple of (the GCD); a song whose ticks share no step gets its most common
-  // wait. Every column's rows are laid out again with it (layoutRows).
+  // wait.
   let gcd = 0;
   const waits = new Map<number, number>();
   stepLayouts.forEach((layout) => layout.voiceTicks.forEach((byTick) => {
@@ -1055,9 +1062,18 @@ export function parseTFMXFile(
     }
   }));
   const ticksPerRow = gcd > 1 ? gcd : [...waits].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
+  // One row unit per column for the whole song (owner 2026-12-19: a column that changed its row length from step
+  // to step changed scroll speed with no tempo change in the song): the most common time between its command rows
+  // over all steps, or the multiple of it that reaches the song step. It is derived from the song's bytes alone, so
+  // the same file always gets the same units; an edit of waits that makes another gap the most common in the song
+  // changes that column's unit at the relayout, as a reload of the saved file would.
+  const columnUnits = Array.from({ length: NUM_CHANNELS }, (_, ch) => {
+    const common = commonGap(stepLayouts.filter(Boolean), ch) ?? ticksPerRow;
+    return common >= ticksPerRow ? common : common * Math.ceil(ticksPerRow / common);
+  });
   let hiddenStacks = 0;
   stepLayouts.forEach((layout, p) => {
-    const rows = layoutRows(layout, ticksPerRow);
+    const rows = layoutRows(layout, columnUnits);
     trackerPatterns[p].channels.forEach((ch, c) => { ch.rows = rows.channelRows[c]; ch.ownRows = rows.channelTicks[c].length; });
     trackerPatterns[p].length = rows.rowTicks.length;
     channelOffsetMaps[p] = rows.offsetMap;
