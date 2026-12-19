@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { parseMaximumEffectFile } from '@/lib/import/formats/MaximumEffectParser';
 import { encodeMaximumEffectCell, decodeMaximumEffectCell } from '@/engine/uade/encoders/MaximumEffectEncoder';
 
+const DIR = 'public/data/songs/maximum-effect/';
 const path = 'public/data/songs/maximum-effect/MAX.DinosaurDetective music1';
 const load = () => { const b = readFileSync(path); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 const noteCell = (song: ReturnType<typeof parseMaximumEffectFile>) => {
@@ -72,14 +73,44 @@ describe('Maximum Effect export (exporter direct)', () => {
     expect(diff).toEqual([off + 1]);
   });
 
-  it('every MAX.* corpus file (including the 0xD4-damaged complete and intro) parses to a grid', () => {
-    const dir = 'public/data/songs/maximum-effect/';
-    const names = readdirSync(dir).filter((f) => f.startsWith('MAX.'));
+  it('an edited command byte is written in place; the player would refuse the rest, so the grid does too', () => {
+    let edited = 0;
+    for (const f of readdirSync(DIR).filter((n) => n.startsWith('MAX.'))) {
+      const b = readFileSync(DIR + f);
+      const song = parseMaximumEffectFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, f);
+      const layout = song.uadePatternLayout;
+      if (!layout) continue;
+      song.patterns.forEach((pat, p) => pat.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+        if (!cell.effTyp) return;
+        const same = layout.effectPatches!(p, r, c, cell);
+        expect(same.refusal, f).toBeNull();
+        for (const [at, value] of same.patches) expect(value, f).toBe(b[at]);
+        const value = cell.eff ^ 2;
+        const edit = layout.effectPatches!(p, r, c, { ...cell, eff: value });
+        if (edit.refusal === null) {
+          expect(edit.patches.filter(([at, v]) => b[at] !== v).map(([, v]) => v), f).toEqual([value]);
+          edited++;
+        }
+        expect(layout.effectPatches!(p, r, c, { ...cell, effTyp: cell.effTyp === 3 ? 5 : 3 }).refusal, f).not.toBeNull();
+        if (cell.effTyp === 7 || cell.effTyp === 8) {
+          expect(layout.effectPatches!(p, r, c, { ...cell, eff: 0x48 }).refusal, f).toMatch(/period table offset/);
+        }
+      })));
+    }
+    expect(edited).toBeGreaterThan(20);
+  });
+
+  it('12 corpus songs show notes; the 0xD4-damaged complete and intro show the notice and no cells', () => {
+    const names = readdirSync(DIR).filter((f) => f.startsWith('MAX.'));
     expect(names.length).toBe(14);
     for (const f of names) {
-      const b = readFileSync(dir + f);
+      const b = readFileSync(DIR + f);
       const song = parseMaximumEffectFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, f);
-      expect(song.patterns.length, f).toBeGreaterThan(0);
+      const damaged = /complete|intro/.test(f);
+      expect(Boolean(song.gridUnmatchedReason), f).toBe(damaged);
+      expect(song.uadePatternLayout === undefined, f).toBe(damaged);
+      expect(song.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.note > 0))), f).toBe(!damaged);
+      expect(song.instruments.every((i) => i.name === ''), f).toBe(true);
     }
   });
 });

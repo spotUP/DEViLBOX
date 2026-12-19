@@ -2510,7 +2510,8 @@ export async function tryRouteFormat(
   if (matchesExt(filename, ['max'])) {
     const { isMaximumEffectFormat, parseMaximumEffectFile } = await import('@lib/import/formats/MaximumEffectParser');
     return withNativeThenUADE('maximumEffect', ctx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isMaximumEffectFormat(buf as ArrayBuffer)) return parseMaximumEffectFile(buf as ArrayBuffer, name); return null; },
+      // A MAX.<name> file the player refuses goes to the parser too: it returns the notice instead of UADE's scanned cells.
+      (buf: Uint8Array | ArrayBuffer, name: string) => (/(^|\/)max\./i.test(name) || isMaximumEffectFormat(buf) ? parseMaximumEffectFile(buf as ArrayBuffer, name) : null),
       'MaximumEffectParser', { injectUADE: true });
   }
 
