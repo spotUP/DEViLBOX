@@ -53,7 +53,7 @@ export function playingDescriptor(song: TrackerSong): NativeEngineDescriptor | n
 
 /** Where a grid edit of a song goes (one per branch of sendCellEditsToEngine). */
 export type LiveEditRoute =
-  | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'voices8-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module' | 'protrekkr-module' | 'jamcracker-module'
+  | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'voices8-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module' | 'protrekkr-module' | 'jamcracker-module' | 'pretracker-track'
   | 'track-index' | 'grid-cell' | 'engine-swap' | 'eagleplayer-module' | 'hippelst-module' | 'med-module' | 'chip-ram' | 'uade-module' | 'none';
 
 /**
@@ -85,6 +85,8 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.key === 'ProTrekkr') return at('protrekkr-module');
   // JamCracker keeps a UADE layout for its byte encoding, but plays in its own WASM: a chip-RAM write is not heard.
   if (desc?.key === 'JamCracker') return at('jamcracker-module');
+  // PreTracker carries the .prt for UADE too, but plays in its own WASM: a chip-RAM write is not heard.
+  if (desc?.key === 'PreTracker') return at('pretracker-track');
   if (desc && isTrackIndexEngine(desc.key)) return at('track-index');
   if (desc?.gridCellEdits || desc?.gridCellEditsWhen?.(song)) return at('grid-cell');
   if (desc?.liveSwap) return at('engine-swap');
@@ -213,6 +215,12 @@ export async function sendCellEditsToEngine(
     case 'protrekkr-module': {
       const { applyProTrekkrLiveEdits } = await import('../protrekkr/protrekkrLiveEdits');
       await applyProTrekkrLiveEdits(song, edits);
+      return;
+    }
+    // PreTracker: a grid cell is 3 bytes of a track; the bytes go to the running replayer.
+    case 'pretracker-track': {
+      const { applyPreTrackerGridEdits } = await import('../pretracker/preTrackerGridEdits');
+      applyPreTrackerGridEdits(song, edits);
       return;
     }
     // Engines with their own track pool: the replayer's index, not the grid's pattern.
