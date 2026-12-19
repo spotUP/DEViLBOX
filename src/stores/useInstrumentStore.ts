@@ -825,9 +825,10 @@ function routeEngineUpdate(
 }
 
 /** Edits that updateInstrumentRealtime hands to updateInstrument because only it does their work:
- *  sample-edit propagation, native preset preprocessing, and XML preset rebuild. */
+ *  sample-edit propagation, native preset preprocessing, and the rebuild for an XML preset or a SunVox patch
+ *  (knob moves in the SunVox graph go to the module, so `sunvox` here is always a picked patch). */
 const REALTIME_FORWARD_KEYS = [
-  'sample', 'zynaddsubfxXmlPreset',
+  'sample', 'zynaddsubfxXmlPreset', 'sunvox',
   'synthv1NativePatch', 'calfMonoNativePatch', 'talNativePatch', 'raffoNativePatch', 'setbfreeNativePatch',
 ];
 /** Edits whose synth is rebuilt from the config (invalidateInstrument) when routeEngineUpdate has no live route:

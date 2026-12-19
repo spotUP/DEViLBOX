@@ -15,6 +15,7 @@ import { registerSunVoxModules } from '@/engine/sunvox-modular/SunVoxModuleDescr
 import { sunvoxGraphToConfig } from '@/engine/sunvox-modular/graphToConfig';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getToneEngine } from '@engine/ToneEngine';
+import { isSelfSavedSunVoxPatch } from '@/engine/sunvox-modular/selfSavedPatches';
 import type { SunVoxModularSynth } from '@/engine/sunvox-modular/SunVoxModularSynth';
 import { PatchLoadButton } from '@components/instruments/controls/PatchLoadButton';
 import { Button } from '@components/ui/Button';
@@ -50,18 +51,25 @@ export const SunVoxModularEditor: React.FC<SunVoxModularEditorProps> = ({ config
   const configRef = useRef(config);
   configRef.current = config;
 
+  const refreshCount = useRef(0);
   const refreshFromEngine = useCallback(async () => {
+    const refresh = ++refreshCount.current;
     const synth = await getGraphSynth(configRef.current);
     if (!synth) return;
     const graph = await synth.getModuleGraph();
-    if (graph.length === 0) return;
+    // A later refresh reads a newer voice: this answer is the old graph.
+    if (graph.length === 0 || refresh !== refreshCount.current) return;
     setPatchConfig({ ...sunvoxGraphToConfig(graph), viewMode: patchRef.current.viewMode });
   }, []);
 
-  // A preset or loaded patch rebuilds the engine with a new graph: re-read it.
+  // A picked patch rebuilds the engine with a new graph: re-read it. Bytes the engine saved itself are the shown graph.
+  const shownId = useRef<number | null>(null);
+  const patchData = config.sunvox?.patchData;
   useEffect(() => {
+    if (shownId.current === config.id && isSelfSavedSunVoxPatch(patchData)) return;
+    shownId.current = config.id;
     void refreshFromEngine().catch(() => { /* ToneEngine not ready yet */ });
-  }, [config.id, config.sunvox?.patchName, refreshFromEngine]);
+  }, [config.id, patchData, refreshFromEngine]);
 
   const handlePatchChange = useCallback((newPatch: ModularPatchConfig) => {
     const prev = patchRef.current;

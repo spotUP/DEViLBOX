@@ -14,6 +14,9 @@ export interface SunVoxPresetSelectProps {
   onChange: (updates: Partial<InstrumentConfig>) => void;
 }
 
+/** Number of the latest pick per instrument: a slower download of an earlier pick must not win. */
+const latestPick = new Map<number, number>();
+
 export const SunVoxPresetSelect: React.FC<SunVoxPresetSelectProps> = ({ instrument, onChange }) => {
   const [presets, setPresets] = useState<SunVoxBundledPreset[]>([]);
   useEffect(() => {
@@ -30,9 +33,13 @@ export const SunVoxPresetSelect: React.FC<SunVoxPresetSelectProps> = ({ instrume
   const current = presets.find(p => p.name === instrument.sunvox?.patchName);
 
   const handlePick = async (url: string) => {
+    const pick = (latestPick.get(instrument.id) ?? 0) + 1;
+    latestPick.set(instrument.id, pick);
     try {
       const { name, config } = await sunvoxPatchConfigFromUrl(url);
-      onChange({ name, sunvox: config });
+      if (latestPick.get(instrument.id) !== pick) return;
+      // A module of a loaded song (SunVoxModular) shares the song's engine; its picked preset needs an own voice.
+      onChange({ name, synthType: 'SunVoxSynth', sunvox: config, sunvoxModular: undefined });
     } catch (err) {
       console.error('[SunVoxPresetSelect] Preset load failed:', err);
       notify.error(`Could not load SunVox preset: ${err instanceof Error ? err.message : String(err)}`);

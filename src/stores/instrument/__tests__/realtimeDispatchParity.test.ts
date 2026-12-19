@@ -45,7 +45,7 @@ for (const k of ['volume', 'pan', 'name', 'synthType', 'sample', 'gtUltra', 'id'
 // Blocks whose full-chain edit only invalidates and whose realtime edit does nothing. 'mame' is by design:
 // its panel pushes registers live and a rebuild per knob tick cuts the sound. The rest are unverified
 // (their editors may push to the engine directly); a key leaves this list once checked. Do not add to it.
-const REALTIME_GAP_KEYS = new Set<string>(['amsynth','chiptuneModule','drumKit','mame','modularSynth','organ','sam','sidMon','soundMon','sunvox','symphonie','uade','wam','wavesabre']);
+const REALTIME_GAP_KEYS = new Set<string>(['amsynth','chiptuneModule','drumKit','mame','modularSynth','organ','sam','sidMon','soundMon','symphonie','uade','wam','wavesabre']);
 
 describe('updateInstrumentRealtime reaches the same engine calls as updateInstrument', () => {
   it('reads the dispatch keys from the store', () => {

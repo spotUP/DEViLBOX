@@ -76,7 +76,8 @@ export function donatePreloadedHandle(handle: number): void {
     getHandle: () => _sharedSongHandle,
     getInstruments: () => {
       try {
-        return useInstrumentStore.getState().instruments;
+        // Module ids of an instrument with its own handle mean nothing in the song handle.
+        return useInstrumentStore.getState().instruments.filter(i => i.synthType === 'SunVoxModular' && i.sunvox?.isSong);
       } catch { return []; }
     },
     getPattern: () => {
@@ -203,6 +204,19 @@ export class SunVoxModularSynth implements DevilboxSynth {
     }
   }
 
+  /** Take an engine slot. False when the synth was disposed meanwhile: the slot is given back. */
+  private async _openHandle(): Promise<boolean> {
+    await this.engine.ready();
+    if (this._disposed) return false;
+    const handle = await this.engine.createHandle(this.audioContext.sampleRate);
+    if (this._disposed) {
+      this.engine.destroyHandle(handle);
+      return false;
+    }
+    this._handle = handle;
+    return true;
+  }
+
   private async _initInstrument(recipe: ModularPatchConfig, binding: SunVoxInstrumentBinding): Promise<void> {
     if (!binding.patchData && binding.defaultPatchUrl) {
       try {
@@ -215,17 +229,15 @@ export class SunVoxModularSynth implements DevilboxSynth {
       }
     }
     if (binding.patchData && binding.isSong) {
-      await this.engine.ready();
-      this._handle = await this.engine.createHandle(this.audioContext.sampleRate);
+      if (!await this._openHandle()) return;
       await this.engine.loadSong(this._handle, binding.patchData);
       await this._mapGraphIds();
       return;
     }
     if (binding.patchData) {
-      await this.engine.ready();
-      this._handle = await this.engine.createHandle(this.audioContext.sampleRate);
+      if (!await this._openHandle()) return;
       const modId = await this.engine.loadSynth(this._handle, binding.patchData);
-      if (modId > 0) {
+      if (modId > 0 && !this._disposed) {
         await this.engine.connectModules(this._handle, modId, 0);
         // The loaded .sunsynth module is the instrument, whatever its type.
         this._noteTargetSvId = modId;
@@ -240,6 +252,7 @@ export class SunVoxModularSynth implements DevilboxSynth {
 
   /** Key the graph by SunVox ids (sv_m{id}), the ids sunvoxGraphToConfig gives the editor. */
   private async _mapGraphIds(): Promise<void> {
+    if (this._disposed) return;
     const graph = await this.engine.getModuleGraph(this._handle);
     this.uiToSv.clear();
     this.svToUi.clear();
@@ -282,10 +295,10 @@ export class SunVoxModularSynth implements DevilboxSynth {
   }
 
   private async _buildGraph(config: ModularPatchConfig): Promise<void> {
-    await this.engine.ready();
-    this._handle = await this.engine.createHandle(this.audioContext.sampleRate);
+    if (!await this._openHandle()) return;
 
     for (const mod of config.modules) {
+      if (this._disposed) return;
       const typeString = SV_ID_TO_TYPE_STRING.get(mod.descriptorId);
       if (!typeString) continue;
 
@@ -307,6 +320,7 @@ export class SunVoxModularSynth implements DevilboxSynth {
     }
 
     for (const conn of config.connections) {
+      if (this._disposed) return;
       const srcSvId = this.uiToSv.get(conn.source.moduleId);
       const dstSvId = this.uiToSv.get(conn.target.moduleId);
       if (srcSvId !== undefined && dstSvId !== undefined) {

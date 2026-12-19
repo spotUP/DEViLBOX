@@ -5,9 +5,10 @@
  * -> ToneEngine.getInstrument -> InstrumentFactory builds SunVoxModularSynth bound to the instrument (bundled default patch)
  * -> Add Module -> knob -> engine.setModuleControl. Round trip: the debounced saveSong writes the handle bytes into
  * `sunvox.patchData`; a rebuild from the stored config has the same graph. Migration: schema 26 folds SunVoxModular.
+ * Preset change: the editors write through updateInstrumentRealtime; the sound, the store and the shown graph follow the pick.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 
 type Entry = { id: number; name: string; typeName: string; flags: number; inputs: number[]; outputs: number[]; controls: Array<{ name: string; min: number; max: number; value: number; type: number; group: number }> };
 
@@ -32,9 +33,15 @@ const fake = vi.hoisted(() => {
     saveSong: async (h: number) => new TextEncoder().encode(JSON.stringify(handles.get(h))).buffer,
     loadSong: async (h: number, data: ArrayBuffer) => { handles.set(h, JSON.parse(new TextDecoder().decode(data))); },
     // Bundled .sunsynth presets are MetaModules (ACheney Analog Synth: STYP MetaModule).
-    loadSynth: async (h: number) => engine.newModule(h, 'MetaModule'),
+    // The module is named by the file bytes, so a test sees which preset a handle holds.
+    loadSynth: async (h: number, data: ArrayBuffer) => {
+      const id = await engine.newModule(h, 'MetaModule');
+      find(h, id).name = new TextDecoder().decode(data);
+      return id;
+    },
     noteOn: () => {},
     noteOff: () => {},
+    setModuleMuteState: () => {},
     sendMessage: () => {},
   };
   const recorded = new Proxy(engine, {
@@ -43,7 +50,7 @@ const fake = vi.hoisted(() => {
       return typeof v === 'function' ? (...args: unknown[]) => { calls.push({ fn: k, args }); return (v as (...a: unknown[]) => unknown)(...args); } : v;
     },
   });
-  return { calls, handles, engine: recorded, synths: new Map<number, unknown>(), create: null as null | ((config: never) => unknown) };
+  return { calls, handles, engine: recorded, synths: new Map<number, unknown>(), create: null as null | ((config: never) => unknown), pick: null as null | ((url: string) => void) };
 });
 
 vi.mock('@/engine/sunvox/SunVoxEngine', () => ({ SunVoxEngine: { getInstance: () => fake.engine } }));
@@ -55,8 +62,18 @@ vi.mock('@/engine/ToneEngine', () => ({
       if (!fake.synths.has(id)) fake.synths.set(id, fake.create!(config));
       return fake.synths.get(id);
     },
-    invalidateInstrument: (id: number) => { fake.synths.delete(id); },
+    invalidateInstrument: (id: number) => {
+      (fake.synths.get(id) as { dispose(): void } | undefined)?.dispose();
+      fake.synths.delete(id);
+    },
   }),
+}));
+// The preset dropdown hands its onChange to the test; every other dropdown renders nothing.
+vi.mock('@components/common/CustomSelect', () => ({
+  CustomSelect: ({ placeholder, onChange }: { placeholder?: string; onChange: (v: string) => void }) => {
+    if (placeholder?.startsWith('Presets')) fake.pick = onChange;
+    return null;
+  },
 }));
 
 import { UnifiedInstrumentEditor } from '@/components/instruments/editors/UnifiedInstrumentEditor';
@@ -64,7 +81,9 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
 import { DEFAULT_SUNVOX, DEFAULT_SUNVOX_SYNTH_PATCH } from '@typedefs/instrument/defaults';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { SunVoxModularSynth } from '@/engine/sunvox-modular/SunVoxModularSynth';
+import { donatePreloadedHandle, resetSharedSunVoxHandle, type SunVoxModularSynth } from '@/engine/sunvox-modular/SunVoxModularSynth';
+import { useTrackerStore } from '@stores/useTrackerStore';
+import { useMixerStore } from '@stores/useMixerStore';
 import { migrateSavedProject } from '@/lib/persistence/migrations';
 import { DEFAULT_SUNVOX_PATCH_URL } from '@/engine/sunvox/sunvoxPatchConfig';
 
@@ -74,10 +93,18 @@ const stored = () => useInstrumentStore.getState().instruments.find((i) => i.id 
 const types = (g: Entry[]) => g.map((m) => `${m.id}:${m.typeName}>${m.outputs.join(',')}`).sort();
 
 const PRESET = new Uint8Array([0x53, 0x56, 0x4f, 0x58]).buffer;
-const fetchMock = vi.fn(async () => new Response(PRESET));
+/** Presets whose download waits for the test. */
+const held = new Map<string, Promise<void>>();
+const presetUrl = (name: string) => `/data/presets/${name}.sunsynth`;
+const fetchMock = vi.fn(async (url: string) => {
+  const name = /^\/data\/presets\/(.+)\.sunsynth$/.exec(url)?.[1];
+  if (!name) return new Response(PRESET);
+  await held.get(name);
+  return new Response(new TextEncoder().encode(name));
+});
 vi.stubGlobal('fetch', fetchMock);
 
-beforeEach(() => { fake.calls.length = 0; fake.handles.clear(); fake.synths.clear(); fetchMock.mockClear(); });
+beforeEach(() => { cleanup(); held.clear(); fake.pick = null; fake.calls.length = 0; fake.handles.clear(); fake.synths.clear(); fetchMock.mockClear(); });
 
 describe('the SunVox graph editor', () => {
   it('starts a new instrument from the bundled default patch, adds a module and sends a knob move to the engine, then round-trips', async () => {
@@ -143,6 +170,132 @@ describe('the SunVox graph editor', () => {
     synth.triggerAttack('C4');
     expect(fake.calls.filter((c) => c.fn === 'noteOn').map((c) => c.args[1])).toEqual([1]);
     synth.dispose();
+  });
+});
+
+describe('changing the SunVox preset in the instrument editor', () => {
+  const names = (g: Entry[]) => g.filter((m) => m.id > 0).map((m) => m.name);
+  const voice = () => fake.synths.get(ID) as SunVoxModularSynth;
+  const pick = (name: string) => act(async () => { fake.pick!(presetUrl(name)); });
+  const settle = (ms = 0) => act(async () => { await new Promise((res) => setTimeout(res, ms)); });
+
+  // Every instrument editor (popout, studio, edit dialog) passes updateInstrumentRealtime.
+  const open = async (over: Partial<InstrumentConfig> = {}) => {
+    const inst = { id: ID, name: 'SunVox', synthType: 'SunVoxSynth', sunvox: { ...DEFAULT_SUNVOX }, effects: [], volume: -6, pan: 0, ...over } as unknown as InstrumentConfig;
+    useInstrumentStore.setState({ instruments: [inst] });
+    const Host = () => {
+      const current = useInstrumentStore((s) => s.instruments.find((i) => i.id === ID)!);
+      return <UnifiedInstrumentEditor instrument={current} onChange={(u) => useInstrumentStore.getState().updateInstrumentRealtime(ID, u)} />;
+    };
+    render(<Host />);
+    fireEvent.click(await screen.findByRole('button', { name: 'rack' }));
+    await settle(20);
+  };
+
+  /** The sounding graph, the stored patch and the shown graph are all `name`, on one engine slot. */
+  const expectPreset = async (name: string) => {
+    await settle(20);
+    expect(names(await voice().getModuleGraph()), 'sounding graph').toEqual([name]);
+    fake.calls.length = 0;
+    voice().triggerAttack('C4');
+    const [note] = fake.calls.filter((c) => c.fn === 'noteOn');
+    expect(names(fake.handles.get(note.args[0] as number)!), 'graph the note plays').toEqual([name]);
+    expect(stored().name).toBe(name);
+    expect(stored().sunvox?.patchName).toBe(name);
+    expect(stored().sunvox?.isSong, 'saved by the new voice').toBe(true);
+    expect(names(JSON.parse(new TextDecoder().decode(stored().sunvox!.patchData!))), 'stored graph').toEqual([name]);
+    expect(screen.queryAllByText(name).length, 'shown graph').toBeGreaterThan(0);
+  };
+
+  it('plays, stores and shows the new preset: A, then B, then A again', async () => {
+    await open();
+    for (const name of ['PatchA', 'PatchB', 'PatchA']) {
+      await pick(name);
+      await expectPreset(name);
+      expect(fake.handles.size, 'engine slots in use').toBe(1);
+    }
+  });
+
+  it('keeps the last of two quick picks when the first download ends last', async () => {
+    await open();
+    let release = () => {};
+    held.set('PatchA', new Promise<void>((res) => { release = res; }));
+    await pick('PatchA');
+    await pick('PatchB');
+    await settle(20);
+    release();
+    await expectPreset('PatchB');
+  });
+
+  it('frees the engine slot of a voice replaced while it still loads', async () => {
+    await open();
+    const store = useInstrumentStore.getState();
+    for (const name of ['PatchC', 'PatchD']) {
+      const sunvox = { ...DEFAULT_SUNVOX, patchData: new TextEncoder().encode(name).buffer as ArrayBuffer, patchName: name, isSong: false, noteTargetModuleId: undefined };
+      store.updateInstrument(ID, { name, sunvox });
+      fake.synths.set(ID, fake.create!(stored() as never));
+    }
+    await settle(20);
+    expect(fake.handles.size).toBe(1);
+    expect(names([...fake.handles.values()][0])).toEqual(['PatchD']);
+  });
+
+  it('drops the pending save of a knob edit when another preset is picked', async () => {
+    await open();
+    await pick('PatchA');
+    await settle(20);
+    voice().set('sv_m1.0', 17);
+    await pick('PatchB');
+    await settle(400);
+    await expectPreset('PatchB');
+  });
+
+  it('picks another preset, and the same preset again, after a saved knob edit', async () => {
+    await open();
+    await pick('PatchA');
+    await settle(20);
+    voice().set('sv_m1.0', 17);
+    await settle(400);
+    expect((await voice().getModuleGraph())[1].controls[0].value, 'sentinel: knob edit').toBe(17);
+    await pick('PatchA');
+    await expectPreset('PatchA');
+    expect((await voice().getModuleGraph())[1].controls[0].value).toBe(128);
+    await pick('PatchB');
+    await expectPreset('PatchB');
+  });
+
+  it('gives an instrument of a loaded .sunvox song its own voice with the picked preset', async () => {
+    const song = new TextEncoder().encode(JSON.stringify([
+      { id: 0, name: 'Output', typeName: 'Output', flags: 0, inputs: [4], outputs: [], controls: [] },
+      { id: 4, name: 'SongLead', typeName: 'Generator', flags: 0, inputs: [], outputs: [0], controls: [] },
+    ])).buffer as ArrayBuffer;
+    await open({ synthType: 'SunVoxModular', sunvoxModular: DEFAULT_SUNVOX_SYNTH_PATCH,
+      sunvox: { ...DEFAULT_SUNVOX, patchData: song, patchName: 'Song', isSong: true, noteTargetModuleId: 4 } });
+    expect(names(await voice().getModuleGraph()), 'sentinel: song module').toEqual(['SongLead']);
+    for (const name of ['PatchA', 'PatchB', 'PatchA']) {
+      await pick(name);
+      await expectPreset(name);
+    }
+  });
+});
+
+describe('muting a channel of a loaded .sunvox song', () => {
+  it('mutes song modules only, not the module id of an instrument with its own voice', () => {
+    const module = (id: number, synthType: string, noteTargetModuleId: number) =>
+      ({ id, name: `I${id}`, synthType, sunvox: { ...DEFAULT_SUNVOX, isSong: true, noteTargetModuleId }, effects: [], volume: 0, pan: 0 }) as unknown as InstrumentConfig;
+    useInstrumentStore.setState({ instruments: [module(1, 'SunVoxModular', 4), module(2, 'SunVoxSynth', 1)] });
+    const { patterns } = useTrackerStore.getState();
+    useTrackerStore.setState({ currentPatternIndex: 0, patterns: [{ ...patterns[0], channels: patterns[0].channels.slice(0, 2).map((c, i) => ({ ...c, instrumentId: i + 1 })) }] });
+    donatePreloadedHandle(99);
+    try {
+      useMixerStore.getState().setChannelMute(0, true);
+      useMixerStore.getState().setChannelMute(1, true);
+      expect(fake.calls.filter((c) => c.fn === 'setModuleMuteState').at(-1)?.args).toEqual([99, [], [4]]);
+    } finally {
+      useMixerStore.getState().setChannelMute(0, false);
+      useMixerStore.getState().setChannelMute(1, false);
+      resetSharedSunVoxHandle();
+    }
   });
 });
 
