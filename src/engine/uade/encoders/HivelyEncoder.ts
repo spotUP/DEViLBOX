@@ -17,8 +17,8 @@
  *     byte[3]: fxParam
  *     byte[4]: fxbParam
  *
- * XM note → HVL/AHX note: The parser maps note directly (with transpose applied).
- *   HVL note 1-60 → XM note (after transpose). Reverse: clamp to 0-60.
+ * Grid note → HVL/AHX note: hivelyNoteFromCell (grid C-1..B-5 = note 1-60); a note
+ *   outside that range has no byte and is written empty.
  *
  * Effect reverse mapping: mapHvlEffect is applied during parsing.
  * We reverse the most common mappings:
@@ -42,6 +42,7 @@
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
 import { registerPatternEncoder, registerVariableEncoder } from '../UADEPatternEncoder';
+import { hivelyNoteFromCell } from '@/lib/amiga/periodNotes';
 
 /** Reverse XM effect type → HVL effect command */
 function xmEffectToHvl(cell: TrackerCell): { fx: number; fxParam: number } {
@@ -105,7 +106,7 @@ function xmEffect2ToHvl(cell: TrackerCell): { fxb: number; fxbParam: number } {
  */
 export function encodeAHXCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(3);
-  const note = Math.max(0, Math.min(63, cell.note ?? 0)) & 0x3F;
+  const note = hivelyNoteFromCell(cell.note ?? 0) ?? 0;
   const instr = Math.max(0, Math.min(63, cell.instrument ?? 0)) & 0x3F;
   const { fx, fxParam } = xmEffectToHvl(cell);
 
@@ -142,7 +143,7 @@ export const hivelyHVLEncoder: VariableLengthEncoder = {
     const buf: number[] = [];
 
     for (const cell of rows) {
-      const note = cell.note ?? 0;
+      const note = hivelyNoteFromCell(cell.note ?? 0) ?? 0;
       const instr = cell.instrument ?? 0;
       const { fx, fxParam } = xmEffectToHvl(cell);
       const { fxb, fxbParam } = xmEffect2ToHvl(cell);

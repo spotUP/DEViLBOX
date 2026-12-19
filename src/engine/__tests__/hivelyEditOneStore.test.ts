@@ -55,7 +55,7 @@ describe('Hively: one edit, every copy of the cell', () => {
     native.positions.forEach((pos, p) => {
       pos.track.forEach((t, ch) => {
         if (t !== trackIdx) return;
-        expect(patterns[p].channels[ch].rows[row].note, `position ${p} channel ${ch}`).toBe(value);
+        expect(patterns[p].channels[ch].rows[row].note, `position ${p} channel ${ch}`).toBe(value + 12);
       });
     });
   });
@@ -96,5 +96,19 @@ describe('Hively: one edit, every copy of the cell', () => {
     let seen = 0;
     native.positions.forEach((p, i) => p.track.forEach((t, c) => { if (t === trackIdx) { expect(patterns[i].channels[c].rows[2].instrument).toBe(7); seen++; } }));
     expect(seen).toBeGreaterThan(1);
+  });
+
+  it('the tracker grid writes the byte HivelyTracker stores: C-3 is 25, B-5 is 60; a note below C-1 is refused', async () => {
+    const stored = () => { const n = useFormatStore.getState().hivelyNative!; return n.tracks[n.positions[0].track[0]].steps[6].note; };
+    const { setCell } = useTrackerStore.getState();
+    setCell(0, 6, { note: 37 }, 0);
+    await vi.waitFor(() => expect(stored()).toBe(25));
+    setCell(0, 6, { note: 72 }, 0);
+    await vi.waitFor(() => expect(stored()).toBe(60));
+    setCell(0, 6, { note: 12 }, 0);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(stored()).toBe(60);
+    setCell(0, 6, { note: 0 }, 0);
+    await vi.waitFor(() => expect(stored()).toBe(0));
   });
 });

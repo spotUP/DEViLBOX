@@ -169,8 +169,8 @@ function hivelyKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: boolean
   const fkey = /^F([1-5])$/.exec(e.key);
   if (fkey) {
     const n = Number(fkey[1]);
-    // F1-F5 set basekey = (F-1) * 12 (gui.c:6842): typing octave F-1, Z = note (F-1)*12 + 1. Never cut/copy/paste here.
-    if (!e.shiftKey) return act(() => useEditorStore.getState().setCurrentOctave(n - 1));
+    // F1-F5 set basekey = (F-1) * 12 (gui.c:6842): typing octave F, Z = note (F-1)*12 + 1 = C of that octave. Never cut/copy/paste here.
+    if (!e.shiftKey) return act(() => useEditorStore.getState().setCurrentOctave(n));
     // Shift+F3 cut, Shift+F4 copy, Shift+F5 paste the whole track under the cursor (the track buffer).
     if (n < 3) return false;
     return act(() => {

@@ -15,7 +15,7 @@ import type { ProjectMetadata } from '@/types/project';
 import type { MixerSnapshot } from '@stores/useMixerStore';
 import type { DubBusSettings } from '@/types/dub';
 import { needsMigration, migrateProject } from '@/lib/migration';
-import { migrateGridOctaveBias, migrateNoteColumns, migrateSunVoxModularInstruments } from '@/lib/persistence/migrations';
+import { migrateGridOctaveBias, migrateHivelyNoteNames, migrateNoteColumns, migrateSunVoxModularInstruments } from '@/lib/persistence/migrations';
 import { decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
@@ -99,6 +99,9 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     patterns as unknown as Array<{ channels: Array<{ rows: Array<Record<string, unknown>> }> }>,
     instruments as unknown as Array<{ metadata?: Record<string, unknown> }>,
   );
+  const engine = decodeNativeEngineFields(data.nativeEngineData, data.nativeEngineMeta, data.linearPeriods, data.nativeCompanionFiles) as SongToApply['engine'];
+  // AHX / HVL grids saved with the file's note bytes: HivelyTracker's names.
+  migrateHivelyNoteNames(patterns, engine.hivelyNative, data.gridBaseline);
   // SunVoxModular instruments are SunVoxSynth graphs now (schema 26).
   migrateSunVoxModularInstruments(instruments);
 
@@ -142,7 +145,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     speed: data.speed ?? 6,
     metadata: data.metadata,
     originalModuleData: data.originalModuleData?.base64 ? (data.originalModuleData as SongToApply['originalModuleData']) : null,
-    engine: decodeNativeEngineFields(data.nativeEngineData, data.nativeEngineMeta, data.linearPeriods, data.nativeCompanionFiles) as SongToApply['engine'],
+    engine,
     extras,
     gridBaseline: data.gridBaseline ?? null,
     gridBaselineExtra: data.gridBaselineExtra ?? null,

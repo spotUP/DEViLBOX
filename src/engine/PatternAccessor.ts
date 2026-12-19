@@ -16,6 +16,7 @@ import type {
   HivelyNativeStep,
 } from '@/types';
 import { EMPTY_CELL } from '@/types';
+import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 import { mapFurnaceEffect } from '@/lib/import/formats/furnace';
 
 export type AccessorMode = 'classic' | 'furnace' | 'hively';
@@ -304,11 +305,11 @@ export class PatternAccessor {
    * Convert a HivelyNativeStep to TrackerCell, applying position transpose.
    */
   private convertHivelyStep(step: HivelyNativeStep, transpose: number): TrackerCell {
-    // HVL note: 0=empty, 1-60 = C-0 to B-4
+    // HVL note: 0=empty, 1-60 = C-1 to B-5 (hivelyNoteToCell)
     // XM note: 0=empty, 1-96 = notes, 97=off
     let note = 0;
     if (step.note > 0 && step.note <= 60) {
-      note = Math.min(96, Math.max(1, step.note + transpose));
+      note = Math.min(96, Math.max(1, hivelyNoteToCell(step.note) + transpose));
     }
 
     // HVL instrument: 0=empty, 1-63

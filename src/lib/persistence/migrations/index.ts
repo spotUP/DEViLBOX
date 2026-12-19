@@ -13,6 +13,9 @@
  */
 
 import { pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
+import { hashCell } from '@/lib/song/gridBaseline';
+import type { HivelyNativeData, Pattern } from '@/types/tracker';
 
 /**
  * Lowest `schemaVersion` the current code can forward-migrate and load.
@@ -174,6 +177,37 @@ export function migrateGridOctaveBias<P extends { channels: Array<{ rows: Array<
     }
   }
   return { patterns, instruments, shifted };
+}
+
+/**
+ * AHX / HVL grids saved before 2026-12-19 hold the file's note byte itself, an octave below HivelyTracker's
+ * names (hivelyNoteToCell). Keyed on the saved native steps, one pattern per position: a grid that agrees with
+ * the raw bytes more often than with the names is an old one. So it is idempotent. `baseline` (the hashes of the
+ * unedited cells) moves along, or every note would count as a user edit. Mutates its arguments.
+ */
+export function migrateHivelyNoteNames(patterns: Pattern[], native: HivelyNativeData | null | undefined, baseline?: number[][] | null): void {
+  if (!native?.tracks || !native.positions) return;
+  let old = 0, named = 0;
+  patterns.forEach((p, pi) => p.channels.forEach((ch, c) => {
+    const steps = native.tracks[native.positions[pi]?.track[c]]?.steps;
+    if (steps) ch.rows.forEach((cell, r) => {
+      const byte = steps[r]?.note;
+      if (!byte) return;
+      if (cell.note === byte) old++;
+      else if (cell.note === hivelyNoteToCell(byte)) named++;
+    });
+  }));
+  if (old <= named) return;
+  patterns.forEach((p, pi) => {
+    let flat = 0;
+    for (const ch of p.channels) for (const cell of ch.rows) {
+      const i = flat++;
+      if (!cell.note) continue;
+      const unedited = baseline?.[pi]?.[i] === hashCell(cell);
+      cell.note = hivelyNoteToCell(cell.note);
+      if (unedited) baseline![pi][i] = hashCell(cell);
+    }
+  });
 }
 
 /**

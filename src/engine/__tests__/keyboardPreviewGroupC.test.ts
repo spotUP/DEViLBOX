@@ -279,7 +279,8 @@ describe('Hively / AHX: a typed note is the replayer voice the song plays, at th
           const sr = powS(sl.subarray(startTick * FPT), sR.subarray(startTick * FPT)), pr = powS(p.l, p.r);
           if (process.env.PV_DEBUG) console.log('HV', name, key, JSON.stringify(n), ticks, startTick, sr.map((v) => v.toFixed(3)).join(','), '|', pr.map((v) => v.toFixed(3)).join(','));
           const sPitch = risingEdges(mixS.subarray(0, ticks * FPT)), pPitch = risingEdges(mixP.subarray(0, ticks * FPT));
-          if (sPitch > 8) expect(Math.abs(pPitch / sPitch - 1), `${name} note ${key}: rising edges preview ${pPitch} song ${sPitch}`).toBeLessThan(0.08);
+          // Under half a semitone (3 percent): a preview one semitone off passed the 8 percent this had before.
+          if (sPitch > 8) expect(Math.abs(pPitch / sPitch - 1), `${name} note ${key}: rising edges preview ${pPitch} song ${sPitch}`).toBeLessThan(0.028);
           expect(Math.abs(db(totalRms(pr), totalRms(sr))), `${name} note ${key}: overall level, dB`).toBeLessThan(1.5);
           checked++;
         }

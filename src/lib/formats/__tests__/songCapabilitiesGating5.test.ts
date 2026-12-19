@@ -12,9 +12,10 @@ describe('gating 5: note-off, HVL note range, editor modes from the registry', (
     expect(limitCellEntry(FORMAT_LIMITS.XM, 'note', NOTE_OFF_VALUE)).toEqual({ ok: true, value: NOTE_OFF_VALUE });
   });
 
-  it('HVL notes stop at 60', () => {
-    expect(limitCellEntry(FORMAT_LIMITS.HVL, 'note', 60).ok).toBe(true);
-    expect(limitCellEntry(FORMAT_LIMITS.HVL, 'note', 61).ok).toBe(false);
+  it('HVL notes run C-1 to B-5', () => {
+    expect(limitCellEntry(FORMAT_LIMITS.HVL, 'note', 72).ok).toBe(true);
+    expect(limitCellEntry(FORMAT_LIMITS.HVL, 'note', 73).ok).toBe(false);
+    expect(limitCellEntry(FORMAT_LIMITS.HVL, 'note', 12).ok).toBe(false);
   });
 
   it('editor mode resolves through the registry; SC68 has no own grid editor', () => {

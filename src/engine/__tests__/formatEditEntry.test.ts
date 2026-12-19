@@ -88,9 +88,9 @@ describe('a typed note is drawn as the note typed, in every canvas-owned mode', 
       }
     });
   }
-  it('a note the format cannot hold is refused (Hively tops out at B-4)', () => {
+  it('a note the format cannot hold is refused (Hively tops out at B-5)', () => {
     const col = HIVELY_COLUMNS.find((c) => c.type === 'note')!;
     expect(typedNoteValue(col, typedPitch('z', 6)!)).toBeNull();
-    expect(typedNoteValue(col, typedPitch('z', 4)!)).not.toBeNull();
+    expect(typedNoteValue(col, typedPitch('z', 5)!)).not.toBeNull();
   });
 });

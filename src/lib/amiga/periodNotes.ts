@@ -162,10 +162,31 @@ export const DEFAULT_TYPING_OCTAVE = 4;
 
 /**
  * HivelyTracker's default basekey is 24 (gui.c:80) and a piano key writes
- * note i + basekey + 1 (gui.c:7859, note 1 = the lowest C), so Z types
- * semitone 24 above the bottom: typing octave 2. F1-F5 set basekey (F-1)*12.
+ * note i + basekey + 1 (gui.c:7859, note 1 = the lowest C, named C-1), so Z
+ * types C-3: typing octave 3. F1-F5 set basekey (F-1)*12 = octaves 1-5.
  */
-export const HIVELY_TYPING_OCTAVE = 2;
+export const HIVELY_TYPING_OCTAVE = 3;
+
+/**
+ * AHX / HVL grid notes carry HivelyTracker's names, not the period's: its table
+ * (gui.c notenames[]) names note 1 C-1 and note 60 B-5. Owner decision
+ * 2026-12-19, the written exception in docs/FORMAT_TYPED_NOTE_GRID.md. The
+ * native step keeps the file's byte; only the grid cell is this much higher.
+ */
+export const HIVELY_CELL_NOTE_OFFSET = 12;
+const HIVELY_NOTE_MAX = 60;
+
+/** Grid cell note of a native AHX/HVL note byte; 0 for an empty or unnamed (61+) byte. */
+export function hivelyNoteToCell(note: number): number {
+  return note > 0 && note <= HIVELY_NOTE_MAX ? note + HIVELY_CELL_NOTE_OFFSET : 0;
+}
+
+/** Native AHX/HVL note byte of a grid cell note; null when the format cannot hold it. */
+export function hivelyNoteFromCell(cellNote: number): number | null {
+  if (cellNote === 0) return 0;
+  const note = cellNote - HIVELY_CELL_NOTE_OFFSET;
+  return note >= 1 && note <= HIVELY_NOTE_MAX ? note : null;
+}
 const HIVELY_FORMATS: ReadonlySet<string> = new Set(['AHX', 'HVL']);
 
 /** The typing octave a song of this format starts with. */

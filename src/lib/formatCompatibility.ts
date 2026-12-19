@@ -168,7 +168,7 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   },
   HVL: {
     name: 'HVL',
-    noteRange: [1, 60], // HivelyTracker C-0..B-4 (cell note = HVL note, hivelyStepToCell)
+    noteRange: [13, 72], // HivelyTracker C-1..B-5 (hivelyNoteToCell)
     noteOff: false,
     maxChannels: 16,
     maxPatterns: 256,
@@ -185,7 +185,7 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   },
   AHX: {
     name: 'AHX',
-    noteRange: [1, 60], // HivelyTracker C-0..B-4 (cell note = HVL note, hivelyStepToCell)
+    noteRange: [13, 72], // HivelyTracker C-1..B-5 (hivelyNoteToCell)
     noteOff: false,
     maxChannels: 4,
     maxPatterns: 256,

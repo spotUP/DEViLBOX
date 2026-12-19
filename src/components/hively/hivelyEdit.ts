@@ -16,6 +16,7 @@ import { hivelyStepToCell } from '@/lib/import/formats/HivelyParser';
 import type { HivelyNativeStep } from '@/types/tracker';
 import type { OnCellChange } from '@/components/shared/format-editor-types';
 import { limitedEntry } from '@/hooks/useSongCapabilities';
+import { HIVELY_CELL_NOTE_OFFSET, hivelyNoteFromCell } from '@/lib/amiga/periodNotes';
 
 /** The native step update a column value means (fx columns pack effect << 8 | parameter). */
 export function hivelyStepUpdate(columnKey: string, value: number): Partial<HivelyNativeStep> | null {
@@ -73,14 +74,22 @@ export function editHivelyCell(position: number, channelIdx: number, rowIdx: num
   const native = fmt.hivelyNative;
   // Format limits (note range, no note-off, instrument count), same gate as tracker keys. FX params stay raw: C 0x50-0xE0 is master volume.
   const field = columnKey === 'note' ? 'note' : columnKey === 'instrument' ? 'instrument' : null;
-  const limited = field ? limitedEntry(field, value) : value;
-  if (limited === null) return;
-  const update = hivelyStepUpdate(columnKey, limited);
+  // The gate speaks grid notes; the step stores the native byte.
+  const gated = field === 'note' && value > 0 ? value + HIVELY_CELL_NOTE_OFFSET : value;
+  if (field && limitedEntry(field, gated) === null) return;
+  const update = hivelyStepUpdate(columnKey, value);
   const trackIdx = native?.positions[position]?.track[channelIdx];
   if (!native || !update || trackIdx === undefined || trackIdx < 0 || !native.tracks[trackIdx]?.steps[rowIdx]) return;
   fmt.setHivelyTrackStep(trackIdx, rowIdx, update);
   projectHivelyTrack(trackIdx, [rowIdx]);
   pushHivelyTrackToEngine(trackIdx, [rowIdx]);
+}
+
+/** Write a tracker-grid note: the native byte, or the gate's refusal when the format cannot hold it (never a silent clear). */
+export function editHivelyGridNote(position: number, channelIdx: number, rowIdx: number, cellNote: number): void {
+  const note = hivelyNoteFromCell(cellNote);
+  if (note === null) limitedEntry('note', cellNote);
+  else editHivelyCell(position, channelIdx, rowIdx, 'note', note);
 }
 
 /**

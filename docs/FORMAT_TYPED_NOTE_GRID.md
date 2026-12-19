@@ -93,6 +93,17 @@ Symptoms of the mistake:
   - preview pitch = song pitch adds `playTranspose`: the per-format blocks in
     `src/engine/__tests__/keyboardPreviewReplayers.test.ts`
 
+## Exception: AHX and HVL carry HivelyTracker's names
+
+Owner decision 2026-12-19, for these two formats only. Every other Amiga format names a note after the period the
+replayer writes (`periodToNote`). AHX and HVL grids show the names HivelyTracker prints (`notenames[]` in its
+`gui.c`): note byte 1 is C-1, byte 25 is C-3, byte 60 is B-5.
+
+- The native step (`hivelyNative`), the files and the engine keep the raw byte. Only the grid cell is 12 higher.
+- The shift lives in one place: `hivelyNoteToCell` / `hivelyNoteFromCell` in `src/lib/amiga/periodNotes.ts`. Never add
+  or subtract 12 by hand.
+- Byte 0 and cell 0 are empty. A grid note outside C-1 to B-5 has no byte and is refused, not clamped or cleared.
+
 ## Exception: Ron Klaren recorded samples show the heard note
 
 Owner decision 2026-12-19. In `rk.journey` channel 4 the recorded samples store C-0 (period 1712) under a position

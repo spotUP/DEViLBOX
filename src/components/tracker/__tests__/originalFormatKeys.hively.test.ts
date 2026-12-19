@@ -56,12 +56,12 @@ describe('HivelyTracker original keys', () => {
   it('F1-F5 set the octave and never cut, copy or paste', () => {
     const host = makeHost();
     expect(handleOriginalFormatKey(key('F1'), host)).toBe(true);
-    expect(useEditorStore.getState().currentOctave).toBe(0);
+    expect(useEditorStore.getState().currentOctave).toBe(1);
     handleOriginalFormatKey(key('F5'), host);
-    expect(useEditorStore.getState().currentOctave).toBe(4);
+    expect(useEditorStore.getState().currentOctave).toBe(5);
     handleOriginalFormatKey(key('F3'), host);
     handleOriginalFormatKey(key('F4'), host);
-    expect(useEditorStore.getState().currentOctave).toBe(3);
+    expect(useEditorStore.getState().currentOctave).toBe(4);
     expect(host.copy).not.toHaveBeenCalled();
     expect(cmd.copyHivelyTrack).not.toHaveBeenCalled();
     expect(cmd.pasteHivelyTrack).not.toHaveBeenCalled();

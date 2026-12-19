@@ -20,6 +20,7 @@ import type {
 } from '@/types';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeAHXCell, hivelyHVLEncoder } from '@/engine/uade/encoders/HivelyEncoder';
+import { hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 
 // ── HVL Internal Types ──────────────────────────────────────────────────────
 
@@ -600,7 +601,7 @@ export function hvlColumnEffectEdit(
 
 /**
  * One Hively track step as the grid cell: the TYPED step note, as HivelyTracker's track editor shows it
- * (HVL note 1 = C-0 = XM note 1; effects map many-to-one onto XM columns). The per-position transpose stays in
+ * (HVL note 1 = C-1, hivelyNoteToCell; effects map many-to-one onto XM columns). The per-position transpose stays in
  * the position list and is applied only at play time (HivelyEngine, PatternAccessor.getHivelyRow). The ONE projection of a native
  * step into the tracker grid: the importer builds every cell with it, and an edit of a native step is
  * projected into the grid with it (hivelyEdit.ts), so the two never disagree.
@@ -608,8 +609,7 @@ export function hvlColumnEffectEdit(
 export function hivelyStepToCell(
   step: { note: number; instrument: number; fx: number; fxParam: number; fxb: number; fxbParam: number },
 ): TrackerCell {
-  // HVL note 1-60 = XM note 1-60 (1 = C-0); 0 = empty
-  const xmNote = step.note > 0 && step.note <= 60 ? step.note : 0;
+  const xmNote = hivelyNoteToCell(step.note);
 
   // Map primary effect
   const fx1 = mapHvlEffect(step.fx, step.fxParam);
@@ -818,7 +818,7 @@ function buildHivelyPatternLayout(mod: HivelyModule): {
         const fx = b1 & 0xf;
         const fxMap = mapHvlEffect(fx, b2);
         const cell: TrackerCell = {
-          note: note > 0 && note <= 60 ? note : 0,
+          note: hivelyNoteToCell(note),
           instrument,
           volume: fxMap.volume ?? 0,
           effTyp: fxMap.effTyp,
@@ -872,7 +872,7 @@ function buildHivelyPatternLayout(mod: HivelyModule): {
       const fx1 = mapHvlEffect(step.fx, step.fxParam);
       const fx2 = mapHvlEffect(step.fxb, step.fxbParam);
       const cell: TrackerCell = {
-        note: step.note > 0 && step.note <= 60 ? step.note : 0,
+        note: hivelyNoteToCell(step.note),
         instrument: step.instrument,
         volume: fx1.volume ?? fx2.volume ?? 0,
         effTyp: fx1.effTyp,

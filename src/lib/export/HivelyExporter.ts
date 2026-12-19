@@ -12,6 +12,7 @@
 import type { TrackerCell, HivelyNativeData } from '../../types/tracker';
 import type { HivelyConfig } from '../../types/instrument';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { hivelyNoteFromCell } from '@/lib/amiga/periodNotes';
 
 export interface HivelyExportOptions {
   format?: 'hvl' | 'ahx';
@@ -156,6 +157,7 @@ export function exportAsHively(
     const emptyHash = hashTrack(emptySteps, trkl);
     trackMap.set(emptyHash, { steps: emptySteps, index: 0 });
 
+    let unnamed = 0;
     positionTracks = [];
     for (const patIdx of song.songPositions) {
       const pat = song.patterns[patIdx];
@@ -172,7 +174,11 @@ export function exportAsHively(
           continue;
         }
 
-        const steps = channel.rows.slice(0, trkl);
+        const steps = channel.rows.slice(0, trkl).map((cell) => {
+          const note = hivelyNoteFromCell(cell.note ?? 0);
+          if (note === null) unnamed++;
+          return { ...cell, note: note ?? 0 };
+        });
         while (steps.length < trkl) {
           steps.push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
         }
@@ -193,6 +199,7 @@ export function exportAsHively(
       orderedTracks[index] = steps;
     }
     hasBlankTrack0 = true;
+    if (unnamed) warnings.push(`${unnamed} notes outside C-1 to B-5 (the HVL/AHX range) were left out.`);
   }
 
   const trkn = orderedTracks.length - 1; // Track count (0-indexed, track 0 is separate)

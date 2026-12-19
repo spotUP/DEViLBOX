@@ -13,18 +13,19 @@ import type { DevilboxSynth } from '@/types/synth';
 import type { HivelyConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { HivelyEngine } from './HivelyEngine';
+import { HIVELY_CELL_NOTE_OFFSET } from '@/lib/amiga/periodNotes';
 import { deepMerge } from '@/lib/migration';
 import { DEFAULT_HIVELY } from '@/types/instrument/defaults';
 
 /**
- * The replayer note a typed key plays. The key's grid note is MIDI - 11
- * (xmConversions.noteToMidi: C-0 = 12). The replayer plays a step note n at
- * period index n - 1 and the grid shows the note a step plays, so the preview
- * takes that grid note + 1. Measured against the song voice
- * (keyboardPreviewGroupC.test.ts) the old MIDI + 1 was 11 semitones sharp.
+ * The replayer note a typed key plays: the byte the key's grid note stores. The
+ * grid note is MIDI - 11 (xmConversions.noteToMidi: C-0 = 12) and stands
+ * HIVELY_CELL_NOTE_OFFSET above the byte. Song and keyboard player both look up
+ * period index byte - 1 (hvl_replay.c), so no further offset: the + 1 this had
+ * before played one semitone sharp (keyboardPreviewGroupC.test.ts).
  */
 export function hvlNoteForKey(midiNote: number): number {
-  return Math.max(1, Math.min(60, midiNote - 10));
+  return Math.max(1, Math.min(60, midiNote - 11 - HIVELY_CELL_NOTE_OFFSET));
 }
 
 export class HivelySynth implements DevilboxSynth {

@@ -78,10 +78,10 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
   it.each([
     ['HVL', 'public/data/songs/hivelytracker/waiting for a message.hvl'],
     ['AHX', 'public/data/songs/ahx/amanda.ahx'],
-  ])('%s opens at HivelyTracker typing octave 2', async (_label, rel) => {
+  ])('%s opens at HivelyTracker typing octave 3', async (_label, rel) => {
     useEditorStore.getState().setCurrentOctave(4);
     expect((await open(rel)).ok).toBe(true);
-    expect(useEditorStore.getState().currentOctave).toBe(2);
+    expect(useEditorStore.getState().currentOctave).toBe(3);
   });
 
   // The replayer cannot be built in node (Tone needs a browser): its period mode is the same rule by reference.
@@ -91,7 +91,7 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
   });
 
   it('the rule: only the note-number and chip formats keep octave 4', () => {
-    for (const f of ['HVL', 'AHX']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(2); }
+    for (const f of ['HVL', 'AHX']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(3); }
     for (const f of ['XM', 'IT', 'S3M', 'AdPlug', 'SID', 'NSF', 'VGM']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(4); }
     for (const f of ['MOD', 'UADE', 'OKT', 'MED', 'FC', 'JamCracker', 'ML']) { expect(songUsesAmigaPeriods(f)).toBe(true); expect(typingOctaveFor(f)).toBe(2); }
   });

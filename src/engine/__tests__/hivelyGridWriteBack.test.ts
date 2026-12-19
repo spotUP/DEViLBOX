@@ -35,7 +35,7 @@ describe('Hively: a grid setCell edit reaches the native track and the engine', 
     const trackIdx = useFormatStore.getState().hivelyNative!.positions[0].track[0];
     const before = useFormatStore.getState().hivelyNative!.tracks[trackIdx].steps[row].note;
     const note = before === 25 ? 26 : 25;
-    useTrackerStore.getState().setCell(0, row, { note }, 0);
+    useTrackerStore.getState().setCell(0, row, { note: note + 12 }, 0); // grid C-3 / C#3 = HVL 25 / 26
 
     await vi.waitFor(() => expect(setTrackStep).toHaveBeenCalled(), { timeout: 5000 });
     expect(useFormatStore.getState().hivelyNative!.tracks[trackIdx].steps[row].note).toBe(note);

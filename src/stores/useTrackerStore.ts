@@ -1120,21 +1120,22 @@ export const useTrackerStore = create<TrackerStore>()(
       // Effect columns go back through hvlEffectFromCell, volume/flag1/flag2 through hvlColumnEffectEdit
       // (inverses of the importer's mapHvlEffect); a grid effect HVL has no equivalent or slot for is not written back.
       if (!hivelyEditInFlight && useFormatStore.getState().hivelyNative) {
-        const fields = (['note', 'instrument'] as const).filter((k) => cellUpdate[k] !== undefined);
+        const fields = cellUpdate.note !== undefined || cellUpdate.instrument !== undefined;
         const fx1 = cellUpdate.effTyp !== undefined || cellUpdate.eff !== undefined;
         const fx2 = cellUpdate.effTyp2 !== undefined || cellUpdate.eff2 !== undefined;
         // Only columns the edit changes: a full-cell write (note entry) must not clear an untouched C/4/9.
         const prevCell = beforePattern?.channels[channelIndex]?.rows[rowIndex];
         const colFx = (['volume', 'flag1', 'flag2'] as const).filter((k) => k in cellUpdate && cellUpdate[k] !== prevCell?.[k]);
-        if (fields.length || fx1 || fx2 || colFx.length) {
+        if (fields || fx1 || fx2 || colFx.length) {
           // Read now: an earlier edit's projection may rewrite this cell before the import resolves.
           const cell = get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex];
           void Promise.all([import('@/components/hively/hivelyEdit'), import('@/lib/import/formats/HivelyParser')])
-            .then(([{ editHivelyCell }, { hvlEffectFromCell, hvlColumnEffectEdit }]) => {
+            .then(([{ editHivelyCell, editHivelyGridNote }, { hvlEffectFromCell, hvlColumnEffectEdit }]) => {
               const fxValue = (t: number, e: number) => { const h = hvlEffectFromCell(t, e); return h ? (h.fx << 8) | h.fxParam : null; };
               hivelyEditInFlight = true;
               try {
-                for (const k of fields) editHivelyCell(patternIndex, channelIndex, rowIndex, k, cellUpdate[k] as number);
+                if (cellUpdate.note !== undefined) editHivelyGridNote(patternIndex, channelIndex, rowIndex, cellUpdate.note);
+                if (cellUpdate.instrument !== undefined) editHivelyCell(patternIndex, channelIndex, rowIndex, 'instrument', cellUpdate.instrument);
                 const v1 = fx1 && cell ? fxValue(cell.effTyp, cell.eff) : null;
                 if (v1 !== null) editHivelyCell(patternIndex, channelIndex, rowIndex, 'fx1', v1);
                 const v2 = fx2 && cell ? fxValue(cell.effTyp2, cell.eff2) : null;

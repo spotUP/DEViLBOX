@@ -5,6 +5,7 @@
 import type { ColumnDef, FormatCell, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import type { HivelyNativeData } from '@/types/tracker';
 import { headerChars } from '@/lib/tracker/caretGeometry';
+import { HIVELY_CELL_NOTE_OFFSET, hivelyNoteToCell } from '@/lib/amiga/periodNotes';
 import type { HivelyConfig } from '@/types/instrument';
 
 const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
@@ -13,7 +14,7 @@ function noteToString(note: number, transpose: number): string {
   if (note === 0) return '---';
   const t = note + transpose;
   if (t < 1 || t > 60) return '???';
-  const n = t - 1;
+  const n = hivelyNoteToCell(t) - 1;
   return `${NOTE_NAMES[n % 12]}${Math.floor(n / 12)}`;
 }
 
@@ -37,7 +38,8 @@ export const HIVELY_COLUMNS: ColumnDef[] = [
     emptyColor: 'var(--color-border-light)',
     emptyValue: 0,
     formatter: (val: number) => noteToString(val, 0), // transpose applied during rendering
-    noteBase: 1,
+    noteBase: 1 - HIVELY_CELL_NOTE_OFFSET, // value 1 = C-1
+    noteMin: HIVELY_CELL_NOTE_OFFSET,
     noteCount: 60,
   },
   {
@@ -151,7 +153,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     formatter: (val: number) => noteToString(val, 0),
-    noteBase: 1,
+    noteBase: 1 - HIVELY_CELL_NOTE_OFFSET, // value 1 = C-1
+    noteMin: HIVELY_CELL_NOTE_OFFSET,
     noteCount: 60,
   },
   {
