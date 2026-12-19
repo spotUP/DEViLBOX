@@ -16,6 +16,11 @@ import EqSpectrumDraft from './EqSpectrumDraft';
 import SendPanColumnsDraft from './SendPanColumnsDraft';
 import MixerDraft from './MixerDraft';
 import AutomationDraft from './AutomationDraft';
+import PatternLibraryDraft from './PatternLibraryDraft';
+import SideBySideDraft from './SideBySideDraft';
+import SoundFontZonesDraft from './SoundFontZonesDraft';
+import ClipLauncherDraft from './ClipLauncherDraft';
+import McpSwitchDraft from './McpSwitchDraft';
 
 interface DraftEntry {
   id: string;
@@ -29,6 +34,11 @@ const DRAFTS: DraftEntry[] = [
   { id: 'gf2', title: 'Send and pan columns', summary: 'Pan and send amounts as pattern columns beside note, instrument, volume and effect.', Component: SendPanColumnsDraft },
   { id: 'gf3', title: 'Mixer groups, slots and delay', summary: 'Eight channels, two group buses and the master. Eight inserts and six sends per strip.', Component: MixerDraft },
   { id: 'gf4', title: 'Automation lanes and blend modes', summary: 'Song-wide lanes next to pattern lanes, a blend mode per lane, and lanes made by touching a knob.', Component: AutomationDraft },
+  { id: 'gf5', title: 'Pattern library', summary: 'Patterns kept in the browser to search, preview and insert, and a bundle file to share them.', Component: PatternLibraryDraft },
+  { id: 'gf6', title: 'Patterns side by side', summary: 'Two or three patterns open at once, each editable, with copy and paste between them.', Component: SideBySideDraft },
+  { id: 'gf7', title: 'SoundFont zone editor', summary: 'Key and velocity zones of a SoundFont instrument, with root key, tuning, loop and sample per zone.', Component: SoundFontZonesDraft },
+  { id: 'gf8', title: 'Clip launcher', summary: 'A view of its own: a column per channel, a row per scene, clips that queue and loop.', Component: ClipLauncherDraft },
+  { id: 'gf9', title: 'AI agent control switch', summary: 'The setting that lets an AI agent control the app, the pairing step and the sign while one is connected.', Component: McpSwitchDraft },
 ];
 
 const params = new URLSearchParams(window.location.search);
