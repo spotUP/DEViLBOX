@@ -39,7 +39,7 @@ import type { Pattern, ChannelData, TrackerCell } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeMODCell, decodeMODCell as decodeStdMODCell } from '@/engine/uade/encoders/MODEncoder';
-import { periodToNoteIndex, amigaNoteToXM } from './AmigaUtils';
+import { AMIGA_RATE_AT_C2, amigaNoteToXM, createSamplerInstrument, periodToNoteIndex } from './AmigaUtils';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -84,16 +84,21 @@ interface FTLayout {
   songLength: number;
 }
 
+/** The address the embedded player is linked at: the long before its first `move.l abs.l,abs.l`. -1 when there is none. */
+function codeOrigin(buf: Uint8Array, end: number): number {
+  for (let o = 4; o < end; o += 2) {
+    if (u16BE(buf, o) === 0x2379) return u32BE(buf, o - 4);
+  }
+  return -1;
+}
+
 /**
  * Locate pattern data, order table and song length from the embedded player code.
  * Returns null when the code does not carry the expected opcodes (corrupt module).
  */
 export function locateFashionTrackerLayout(buf: Uint8Array): FTLayout | null {
   const end = Math.min(CODE_SCAN_LEN, buf.length - 4);
-  let origin = -1;
-  for (let o = 4; o < end; o += 2) {
-    if (u16BE(buf, o) === 0x2379) { origin = u32BE(buf, o - 4); break; }
-  }
+  const origin = codeOrigin(buf, end);
   if (origin < 0) return null;
 
   let patternBase = -1;
@@ -114,6 +119,33 @@ export function locateFashionTrackerLayout(buf: Uint8Array): FTLayout | null {
   const patternDataOff = patternBase + BYTES_PER_ROW;
   if (patternDataOff <= 0 || patternDataOff >= buf.length) return null;
   return { patternDataOff, orderOff, songLength };
+}
+
+/** A cell selects the instrument with one nibble; 0 keeps the current one. */
+const INSTRUMENT_SLOTS = 16;
+
+/**
+ * The sample of an instrument slot, as ft_instrument_pcm reads it (third-party/nuade/players/fashiontracker): the tables
+ * are the operands around the `move.l (a1),abs.l` ($23D1) of the embedded player. A slot is a sample number
+ * and a volume; a sample is a start (long), a length in words and a flag that loops it whole. Null when it has none.
+ */
+function readFashionTrackerSample(buf: Uint8Array, slot: number): { pcm: Uint8Array; volume: number; looped: boolean } | null {
+  const end = Math.min(CODE_SCAN_LEN, buf.length - 4);
+  const origin = codeOrigin(buf, end);
+  let at = 0;
+  while (at < end && u16BE(buf, at) !== 0x23D1) at += 2;
+  if (origin < 0 || at >= end) return null;
+
+  const entry = u32BE(buf, at - 0x1E) - origin + slot * 4;
+  const sample = u16BE(buf, entry) * 4;
+  const start = u32BE(buf, u32BE(buf, at - 6) - origin + sample) - origin;
+  const bytes = u16BE(buf, u32BE(buf, at + 8) - origin + sample + 2) * 2;
+  if (bytes === 0 || start < 0 || start >= buf.length) return null;
+  return {
+    pcm: buf.slice(start, start + bytes),
+    volume: Math.min(64, u16BE(buf, entry + 2)),
+    looped: buf[u32BE(buf, at + 0x18) - origin + sample + 3] === 1,
+  };
 }
 
 // ── MOD cell decoder ───────────────────────────────────────────────────────
@@ -326,25 +358,14 @@ export function parseFashionTrackerFile(buffer: ArrayBuffer, filename: string): 
   }
   if (songPositions.length === 0) songPositions.push(0);
 
-  // ── Instrument placeholders ───────────────────────────────────────────────
-  // Sample PCM data follows pattern data; since Fashion Tracker is a compiled
-  // 68k executable played by UADE, we create placeholder instruments for any
-  // sample indices found in the pattern data. UADE handles actual sample playback.
+  // ── Instruments ───────────────────────────────────────────────────────────
 
-  const numInstruments = Math.max(1, maxSampleIdx);
-  const instruments: InstrumentConfig[] = [];
-
-  for (let i = 1; i <= numInstruments; i++) {
-    instruments.push({
-      id: i,
-      name: '',
-      type: 'synth' as const,
-      synthType: 'Synth' as const,
-      effects: [],
-      volume: 0,
-      pan: 0,
-    } as InstrumentConfig);
-  }
+  const numInstruments = Math.max(INSTRUMENT_SLOTS - 1, maxSampleIdx);
+  const instruments: InstrumentConfig[] = Array.from({ length: numInstruments }, (_, i) => {
+    const s = readFashionTrackerSample(buf, i + 1);
+    if (s) return createSamplerInstrument(i + 1, '', s.pcm, s.volume, AMIGA_RATE_AT_C2, 0, s.looped ? s.pcm.length : 0);
+    return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   // ── UADE pattern layout for chip RAM editing ──────────────────────────────
 
