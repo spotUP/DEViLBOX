@@ -25,6 +25,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeLMECell, decodeLMECell } from '@/engine/uade/encoders/LMEEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { songNameFromFilename } from '@/lib/import/songNameFromFilename';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────
@@ -109,6 +110,37 @@ function readStream(buf: Uint8Array, start: number, budget: { left: number }): S
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive the module name)
  */
+/** Bytes of an instrument record. */
+const INSTRUMENT_SIZE = 0x3a;
+/** The wave type of an instrument that plays a sample; the others play synthetic waves. */
+const WAVE_SAMPLE = 0;
+
+/**
+ * The sample of every instrument record (third-party/nuade/players/legglessmusiceditor). The records end where the first
+ * position list starts. Null for a record that plays a synthetic wave, or a sample outside the file.
+ */
+function readLMESamples(buf: Uint8Array): Array<{ pcm: Uint8Array; loopStart: number; loopEnd: number; volume: number } | null> {
+  const records = u32BE(buf, TABLE_BASE);
+  const sampleBase = TABLE_BASE + u32BE(buf, TABLE_BASE + 12);
+  const lists = Array.from({ length: ((records >> 4) - 1) * 4 }, (_, i) => u32BE(buf, TABLE_BASE + 16 + 4 * i));
+  const count = Math.max(0, Math.floor((Math.min(u32BE(buf, TABLE_BASE + 4), ...lists) - records) / INSTRUMENT_SIZE));
+  return Array.from({ length: count }, (_, i) => {
+    const at = TABLE_BASE + records + i * INSTRUMENT_SIZE;
+    if (at + INSTRUMENT_SIZE > buf.length || u16BE(buf, at + 0x26) !== WAVE_SAMPLE) return null;
+    const offset = u32BE(buf, at) & ~1;
+    const bytes = u16BE(buf, at + 4) * 2;
+    const start = sampleBase + offset;
+    if (bytes === 0 || start + bytes > buf.length) return null;
+    const loopStart = (u32BE(buf, at + 8) & ~1) - offset;
+    const loopBytes = u16BE(buf, at + 12) * 2;
+    const loops = loopBytes > 2 && loopStart >= 0 && loopStart + loopBytes <= bytes;
+    return {
+      pcm: buf.slice(start, start + bytes), volume: u16BE(buf, at + 6),
+      loopStart: loops ? loopStart : 0, loopEnd: loops ? loopStart + loopBytes : 0,
+    };
+  });
+}
+
 export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
 
@@ -200,9 +232,13 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
     }
   });
 
-  const instruments: InstrumentConfig[] = [{
-    id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig];
+  // A number whose record holds no sample keeps an empty slot.
+  const found = readLMESamples(buf);
+  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, found.length) }, (_, i) => {
+    const s = found[i];
+    if (s) return createSamplerInstrument(i + 1, '', s.pcm, Math.min(64, s.volume), AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
+    return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   return {
     name: `${moduleName} [LME]`,
