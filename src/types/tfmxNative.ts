@@ -253,9 +253,18 @@ export interface TFMXNativeData {
   /** gridDelays[gridPattern] = flat [fileOffset, delay, column, ...]: the commands of a column that play
    *  `delay` ticks after their row's own tick (gridRowTicks). Empty when every command sits on a row's tick. */
   gridDelays?: number[][];
+  /** gridDelayRows[gridPattern][i] = the row of gridDelays entry i (its i-th triple). A command a loop plays again
+   *  sits in several rows of a column, and each pass has its own delay; the row tells the passes apart. */
+  gridDelayRows?: number[][];
   /** gridStackOffsets[gridPattern] = flat [fileOffset, column, row, ...]: the commands stacked in a row
    *  after its first one (the first is UADEPatternLayout.getCellFileOffset). */
   gridStackOffsets?: number[][];
+  /** gridRepeats[gridPattern] = flat [row, column, ...]: the cells that hold only later loop passes of their
+   *  commands (a TFMX track loop laid out again, pass by pass). Drawn like any cell (owner 2026-12-18); same stored command as the first pass. */
+  gridRepeats?: number[][];
+  /** File offsets of the commands shown in more than one grid cell (loop passes, or one TFMX pattern in several
+   *  steps): an edit of any of those cells lays the grid out again so every copy shows it (tfmxWaitRelayout). */
+  gridSharedOffsets?: number[];
   /** gridChannelRuns[gridPattern][column] = flat [decoderTick, row, ...] pairs sorted by tick: the row
    *  each column reaches at each decoder tick from the step's start, loop passes included. The row of a
    *  command with a delay (gridDelays) is its row plus delay / gridTicksPerRow, so it is not a whole number. */

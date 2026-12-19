@@ -23,9 +23,34 @@ export interface TFMXGridPosition {
  * pattern or the offset is no command of it (the grid then stays where it was).
  */
 /** Pattern ticks after its row's own tick that the command at `offset` of `column` plays at (TFMXNativeData.gridDelays[gridPattern]: flat [fileOffset, delay, column, ...]); 0 for a command on the row's tick. */
-export function tfmxCommandDelay(delays: readonly number[] | undefined, offset: number, column: number): number {
-  for (let i = 0; delays && i + 2 < delays.length; i += 3) if (delays[i] === offset && delays[i + 2] === column) return delays[i + 1];
+export function tfmxCommandDelay(
+  delays: readonly number[] | undefined,
+  offset: number,
+  column: number,
+  /** TFMXNativeData.gridDelayRows of the pattern and the cell's row: a command a loop plays again sits in several rows, each pass with its own delay. Without them the first entry counts. */
+  delayRows?: readonly number[],
+  row?: number,
+): number {
+  for (let i = 0; delays && i + 2 < delays.length; i += 3) {
+    if (delays[i] === offset && delays[i + 2] === column && (!delayRows || row === undefined || delayRows[i / 3] === row)) return delays[i + 1];
+  }
   return 0;
+}
+
+/**
+ * file offset -> [column, row] of the first cell that shows the command: its lowest row (the first loop pass), then
+ * its lowest column. The decoder reports a command by its offset, and a later loop pass shows the same offset again
+ * further down; a stacked command (`stacked`: flat [fileOffset, column, row, ...]) counts like a row's first one.
+ */
+export function tfmxFirstCells(numChannels: number, rows: number, offsetAt: (row: number, ch: number) => number, stacked: readonly number[] = []): Map<number, [number, number]> {
+  const cells = new Map<number, [number, number]>();
+  const put = (offset: number, ch: number, row: number) => {
+    const at = cells.get(offset);
+    if (offset >= 0 && (!at || row < at[1] || (row === at[1] && ch < at[0]))) cells.set(offset, [ch, row]);
+  };
+  for (let ch = 0; ch < numChannels; ch++) for (let row = 0; row < rows; row++) put(offsetAt(row, ch), ch, row);
+  for (let i = 0; i + 2 < stacked.length; i += 3) put(stacked[i], stacked[i + 1], stacked[i + 2]);
+  return cells;
 }
 
 export function tfmxGridPositionAt(
@@ -42,43 +67,40 @@ export function tfmxGridPositionAt(
   stackOffsets?: readonly (readonly number[])[],
   /** TFMXNativeData.gridDelays: the commands that play after their row's own tick. */
   delays?: readonly (readonly number[])[],
+  /** TFMXNativeData.gridDelayRows: the row of each gridDelays entry. */
+  delayRows?: readonly (readonly number[])[],
 ): TFMXGridPosition | null {
   const pattern = gridSteps.indexOf(step);
   if (pattern < 0 || !layout.getCellFileOffset) return null;
   const ticks = gridRowTicks[pattern];
   const rows = rowCount(pattern);
   const stacked = stackOffsets?.[pattern] ?? [];
-  const at = stacked.indexOf(offset);
-  // shortcut: indexOf also matches a column or row number equal to the offset; offsets are file offsets past the 512-byte header and rows/columns are small, check i % 3 if a pattern ever runs past 512 ticks
-  const stackedAt = at >= 0 && at % 3 === 0 ? [stacked[at + 1], stacked[at + 2]] : null;
-  for (let ch = 0; ch < layout.numChannels; ch++) {
-    for (let row = 0; row < rows; row++) {
-      if (stackedAt ? ch !== stackedAt[0] || row !== stackedAt[1] : layout.getCellFileOffset(pattern, row, ch) !== offset) continue;
-      if (!ticks || wait < 0) return { pattern, row };
-      // The command's ticks run to the tick of the voice's next command: a later tick group of its own row,
-      // else the first command of the next row that holds one.
-      const tickOf = (at: number, o: number): number => ticks[at] + tfmxCommandDelay(delays?.[pattern], o, ch);
-      const tick = tickOf(row, offset);
-      let nextTick = Infinity;
-      for (let i = 0; i + 2 < stacked.length; i += 3) {
-        if (stacked[i + 1] === ch && stacked[i + 2] === row && tickOf(row, stacked[i]) > tick) nextTick = Math.min(nextTick, tickOf(row, stacked[i]));
-      }
-      if (nextTick === Infinity) {
-        let next = row + 1;
-        while (next < rows && (layout.getCellFileOffset(pattern, next, ch) ?? -1) < 0) next++;
-        if (next < rows) nextTick = tickOf(next, layout.getCellFileOffset(pattern, next, ch));
-      }
-      const duration = nextTick === Infinity ? 0 : nextTick - tick;
-      if (duration <= 0) return { pattern, row };
-      // wait counts down from duration - 1 to 0 over the command's ticks.
-      const target = tick + Math.min(duration - 1, Math.max(0, duration - 1 - wait));
-      // The row that tick is in: a row can span several ticks (TFMXNativeData.gridTicksPerRow).
-      let targetRow = row;
-      while (targetRow + 1 < rows && ticks[targetRow + 1] <= target) targetRow++;
-      return { pattern, row: targetRow };
-    }
+  const getOffset = layout.getCellFileOffset;
+  const first = tfmxFirstCells(layout.numChannels, rows, (row, ch) => getOffset(pattern, row, ch) ?? -1, stacked).get(offset);
+  if (!first) return null;
+  const [ch, row] = first;
+  if (!ticks || wait < 0) return { pattern, row };
+  // The command's ticks run to the tick of the voice's next command: a later tick group of its own row,
+  // else the first command of the next row that holds one.
+  const tickOf = (at: number, o: number): number => ticks[at] + tfmxCommandDelay(delays?.[pattern], o, ch, delayRows?.[pattern], at);
+  const tick = tickOf(row, offset);
+  let nextTick = Infinity;
+  for (let i = 0; i + 2 < stacked.length; i += 3) {
+    if (stacked[i + 1] === ch && stacked[i + 2] === row && tickOf(row, stacked[i]) > tick) nextTick = Math.min(nextTick, tickOf(row, stacked[i]));
   }
-  return null;
+  if (nextTick === Infinity) {
+    let next = row + 1;
+    while (next < rows && (layout.getCellFileOffset(pattern, next, ch) ?? -1) < 0) next++;
+    if (next < rows) nextTick = tickOf(next, layout.getCellFileOffset(pattern, next, ch));
+  }
+  const duration = nextTick === Infinity ? 0 : nextTick - tick;
+  if (duration <= 0) return { pattern, row };
+  // wait counts down from duration - 1 to 0 over the command's ticks.
+  const target = tick + Math.min(duration - 1, Math.max(0, duration - 1 - wait));
+  // The row that tick is in: a row can span several ticks (TFMXNativeData.gridTicksPerRow).
+  let targetRow = row;
+  while (targetRow + 1 < rows && ticks[targetRow + 1] <= target) targetRow++;
+  return { pattern, row: targetRow };
 }
 
 /**
@@ -134,7 +156,7 @@ function rowAtTick(rowTicks: readonly number[], row: number, local: number): num
  */
 export function createTfmxTrackRows(): (
   layout: Pick<UADEPatternLayout, 'getCellFileOffset' | 'numChannels'>,
-  grid: Pick<TFMXNativeData, 'gridRowTicks' | 'gridChannelRuns' | 'gridJiffiesPerTick' | 'gridStackOffsets' | 'gridDelays'>,
+  grid: Pick<TFMXNativeData, 'gridRowTicks' | 'gridChannelRuns' | 'gridJiffiesPerTick' | 'gridStackOffsets' | 'gridDelays' | 'gridDelayRows'>,
   pattern: number,
   /** Rows of the grid pattern (the tracker pattern's length). */
   rowCount: number,
@@ -155,15 +177,7 @@ export function createTfmxTrackRows(): (
     // A new tick: the columns stand where the display ran the last report to (the start of this tick), so a column its track has left rests there and does not step back to where the last report saw it.
     if (last && ticksPassed > 0) rows = last.rowsAt(ticksPassed - last.phase);
     if (!cellsOf || cellsOf.layout !== layout || cellsOf.pattern !== pattern || cellsOf.rowCount !== rowCount) {
-      cells = new Map();
-      for (let ch = 0; ch < layout.numChannels; ch++) {
-        for (let row = 0; row < rowCount; row++) {
-          const offset = layout.getCellFileOffset?.(pattern, row, ch) ?? -1;
-          if (offset >= 0 && !cells.has(offset)) cells.set(offset, [ch, row]);
-        }
-      }
-      const stacked = grid.gridStackOffsets?.[pattern] ?? [];
-      for (let i = 0; i + 2 < stacked.length; i += 3) if (!cells.has(stacked[i])) cells.set(stacked[i], [stacked[i + 1], stacked[i + 2]]);
+      cells = tfmxFirstCells(layout.numChannels, rowCount, (row, ch) => layout.getCellFileOffset?.(pattern, row, ch) ?? -1, grid.gridStackOffsets?.[pattern]);
       cellsOf = { layout, pattern, rowCount };
     }
     // A new step starts every track on the same tick, when the first track's pattern ended: the ticks of the new step
@@ -198,7 +212,7 @@ export function createTfmxTrackRows(): (
       const owned = runs?.[ch];
       let owns = !owned || owned.length === 0;
       for (let i = 1; !owns && owned && i < owned.length; i += 2) owns = Math.floor(owned[i]) === cellRow;
-      playing.push([ch, owns, cellRow, rowTicks && rowTicks[cellRow] !== undefined ? rowTicks[cellRow] + tfmxCommandDelay(grid.gridDelays?.[pattern], offset, ch) + (at.top - wait) + tickPhase : -1]);
+      playing.push([ch, owns, cellRow, rowTicks && rowTicks[cellRow] !== undefined ? rowTicks[cellRow] + tfmxCommandDelay(grid.gridDelays?.[pattern], offset, ch, grid.gridDelayRows?.[pattern], cellRow) + (at.top - wait) + tickPhase : -1]);
     }
     const held = rows;
     const rowsAt: TfmxRowsAt = (aheadTicks, shared) => {
@@ -305,16 +319,16 @@ export function tfmxColumnRuns(
   stackOffsets: readonly number[] = [],
   delays: readonly number[] = [],
   ticksPerRow = 1,
+  /** The row of each `delays` entry (TFMXNativeData.gridDelayRows). */
+  delayRows?: readonly number[],
 ): number[][] {
-  const rowOf = new Map<number, [number, number]>();
-  offsetMap.forEach((offs, ch) => offs.forEach((o, row) => { if (o >= 0 && !rowOf.has(o)) rowOf.set(o, [ch, row]); }));
-  for (let i = 0; i + 2 < stackOffsets.length; i += 3) if (!rowOf.has(stackOffsets[i])) rowOf.set(stackOffsets[i], [stackOffsets[i + 1], stackOffsets[i + 2]]);
+  const rowOf = tfmxFirstCells(offsetMap.length, Math.max(0, ...offsetMap.map((offs) => offs.length)), (row, ch) => offsetMap[ch][row] ?? -1, stackOffsets);
   // perTrack[track][column] = that track's [tick, row] runs in the column
   const perTrack = trackRuns.map((runs) => {
     const cols: [number, number][][] = offsetMap.map(() => []);
     for (let i = 0; runs && i + 1 < runs.length; i += 2) {
       const at = rowOf.get(runs[i]);
-      if (at && runs[i + 1] < stepLen) cols[at[0]].push([runs[i + 1], at[1] + tfmxCommandDelay(delays, runs[i], at[0]) / ticksPerRow]);
+      if (at && runs[i + 1] < stepLen) cols[at[0]].push([runs[i + 1], at[1] + tfmxCommandDelay(delays, runs[i], at[0], delayRows, at[1]) / ticksPerRow]);
     }
     return cols;
   });

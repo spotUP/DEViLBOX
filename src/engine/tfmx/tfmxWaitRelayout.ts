@@ -34,6 +34,26 @@ export function editChangesTfmxTicks(song: TrackerSong, edits: readonly LiveCell
   });
 }
 
+/**
+ * True when an edited cell holds a command the grid shows in more than one cell (TFMXNativeData.gridSharedOffsets:
+ * the passes of a track loop, or one TFMX pattern in several steps). The copies are one stored command, so the
+ * grid is laid out again from the edited bytes and every copy shows the edit.
+ */
+export async function editHitsSharedTfmxCommand(edits: readonly LiveCellEdit[]): Promise<boolean> {
+  // The format store holds the grid as laid out last (reprojectTFMXGrid); the song handed to the edit route does not carry tfmxNative.
+  const { useFormatStore } = await import('@stores/useFormatStore');
+  const native = useFormatStore.getState().tfmxNative;
+  const offsetOf = useFormatStore.getState().uadePatternLayout?.getCellFileOffset;
+  if (!native?.gridSharedOffsets?.length || !offsetOf) return false;
+  const shared = new Set(native.gridSharedOffsets);
+  return edits.some(({ pattern, row, channel }) => {
+    if (shared.has(offsetOf(pattern, row, channel))) return true;
+    const stack = native.gridStackOffsets?.[pattern] ?? [];
+    for (let i = 0; i + 2 < stack.length; i += 3) if (stack[i + 1] === channel && stack[i + 2] === row && shared.has(stack[i])) return true;
+    return false;
+  });
+}
+
 /** Lay the grid out again from the edited bytes (and hand the running tune the module). */
 export async function relayoutTfmxGrid(): Promise<void> {
   const { useFormatStore } = await import('@stores/useFormatStore');

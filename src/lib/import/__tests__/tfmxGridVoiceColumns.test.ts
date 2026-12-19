@@ -25,17 +25,22 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { TFMX_NOTE_EFFTYP } from '@/types/tfmxNative';
+import { tfmxTrackTiming } from '@/lib/import/formats/TFMXParser';
 
 const DIR = resolve(import.meta.dirname, '../../../../public/data/songs/tfmx');
 
 /** Ticks with a note, per voice, in one TFMX pattern up to a pattern tick, read from the raw bytes the way the decoder routes them. */
-function rawNoteTicksPerVoice(mdat: Uint8Array, patternOffset: number, lastTick: number): number[][] {
+function rawNoteTicksPerVoice(mdat: Uint8Array, pointers: number[], patternOffset: number, lastTick: number, step: number): number[][] {
   const perVoice: number[][] = [[], [], [], []];
-  for (let o = patternOffset, i = 0, tick = 0; i < 512 && o + 4 <= mdat.length && tick <= lastTick; i++, o += 4) {
-    const aa = mdat[o];
-    if (aa === 0xF0 || aa === 0xF4) break;
-    if (aa < 0xF0) perVoice[mdat[o + 2] & 3].push(tick);
-    tick += aa >= 0x7F && aa < 0xC0 ? mdat[o + 3] + 1 : aa === 0xF3 ? mdat[o + 1] + 1 : 0;
+  // The decoder's own walk (tfmxTrackTiming, Chris/Pattern.cpp), loop passes included: the grid shows each pass
+  // (owner 2026-12-18). A pass that repeats inside one row is shown once.
+  const runs = tfmxTrackTiming(mdat, pointers, patternOffset).runs;
+  const seen = new Set<string>();
+  for (let i = 0; i + 1 < runs.length; i += 2) {
+    const o = runs[i], tick = runs[i + 1], key = `${o}:${Math.floor(tick / step)}`;
+    if (tick > lastTick || mdat[o] >= 0xF0 || seen.has(key)) continue;
+    seen.add(key);
+    perVoice[mdat[o + 2] & 3].push(tick);
   }
   return perVoice;
 }
@@ -63,8 +68,8 @@ describe('TFMX grid: a note sits in the column of the voice it plays on (mdat.tu
       const before = [0, 0, 0, 0], upTo = [0, 0, 0, 0];
       entry.voices.forEach((v) => {
         if (v.patternNum < 0) return;
-        rawNoteTicksPerVoice(mdat, native.patternPointers[v.patternNum], end - 1).forEach((ticks, voice) => { before[voice] += ticks.length; });
-        rawNoteTicksPerVoice(mdat, native.patternPointers[v.patternNum], end).forEach((ticks, voice) => { upTo[voice] += ticks.length; });
+        rawNoteTicksPerVoice(mdat, native.patternPointers, native.patternPointers[v.patternNum], end - 1, native.gridTicksPerRow ?? 1).forEach((ticks, voice) => { before[voice] += ticks.length; });
+        rawNoteTicksPerVoice(mdat, native.patternPointers, native.patternPointers[v.patternNum], end, native.gridTicksPerRow ?? 1).forEach((ticks, voice) => { upTo[voice] += ticks.length; });
       });
       const typs = ['effTyp', 'effTyp2', 'effTyp3', 'effTyp4', 'effTyp5', 'effTyp6', 'effTyp7', 'effTyp8'] as const;
       const shown = song.patterns[gridPattern].channels.slice(0, 4).map((c) => c.rows.reduce((n, r) => n + (r.note > 0 && r.note < 97 ? 1 : 0) + typs.filter((k) => r[k] === TFMX_NOTE_EFFTYP).length, 0));

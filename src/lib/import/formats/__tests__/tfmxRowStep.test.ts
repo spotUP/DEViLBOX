@@ -9,13 +9,13 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseTFMXFile, tfmxTrackTiming } from '@/lib/import/formats/TFMXParser';
-import { tfmxGridPositionAt } from '@/engine/tfmx/tfmxPlayPosition';
+import { tfmxCommandDelay, tfmxGridPositionAt } from '@/engine/tfmx/tfmxPlayPosition';
 import { exportTFMX } from '@/lib/export/TFMXExporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { TFMX_DELAY_EFFTYP } from '@/types/tfmxNative';
 
-// [file, ticks per row the song gets, commands that need a delay]
-const SONGS: [string, number, number][] = [['mdat.hbtitle', 8, 376], ['mdat.rocknroll', 2, 0], ['mdat.turrican_bonus', 2, 172]];
+// [file, ticks per row the song gets, delays shown: one per command and loop pass off its row's tick]
+const SONGS: [string, number, number][] = [['mdat.hbtitle', 8, 376], ['mdat.rocknroll', 2, 0], ['mdat.turrican_bonus', 2, 192]];
 
 function load(name: string, bytes?: Uint8Array) {
   const raw = bytes ?? new Uint8Array(readFileSync(`public/data/songs/tfmx/${name}`));
@@ -26,14 +26,16 @@ function load(name: string, bytes?: Uint8Array) {
 }
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 type Loaded = ReturnType<typeof load>;
-/** `column:offset` -> [row, tick] of every command a grid pattern shows: the row's tick plus the command's delay. */
-function shown({ native, layout }: Loaded, p: number): Map<string, [number, number]> {
+/** The tick a command plays in one of its cells: the row's tick plus the delay it has in that row (a loop pass has its own). */
+function cellTick({ native }: Loaded, p: number, ch: number, offset: number, row: number): number {
+  return native.gridRowTicks[p][row] + tfmxCommandDelay(native.gridDelays![p], offset, ch, native.gridDelayRows![p], row);
+}
+/** `column:offset` -> [row, tick] of the first cell of every command a grid pattern shows (a loop shows a command again further down). */
+function shown(loaded: Loaded, p: number): Map<string, [number, number]> {
+  const { native, layout } = loaded;
   const ticks = native.gridRowTicks[p];
-  const delay = new Map<string, number>();
-  const delayed = native.gridDelays![p];
-  for (let i = 0; i + 2 < delayed.length; i += 3) delay.set(`${delayed[i + 2]}:${delayed[i]}`, delayed[i + 1]);
   const out = new Map<string, [number, number]>();
-  const put = (ch: number, offset: number, row: number) => out.set(`${ch}:${offset}`, [row, ticks[row] + (delay.get(`${ch}:${offset}`) ?? 0)]);
+  const put = (ch: number, offset: number, row: number) => { if (!(out.get(`${ch}:${offset}`)?.[0]! <= row)) out.set(`${ch}:${offset}`, [row, cellTick(loaded, p, ch, offset, row)]); };
   const stacked = native.gridStackOffsets![p];
   for (let i = 0; i + 2 < stacked.length; i += 3) put(stacked[i + 1], stacked[i], stacked[i + 2]);
   ticks.forEach((_, row) => { for (let ch = 0; ch < layout.numChannels; ch++) { const o = layout.getCellFileOffset!(p, row, ch); if (o >= 0) put(ch, o, row); } });
@@ -58,12 +60,14 @@ describe.each(SONGS)('TFMX row step: %s', (name, expectedStep, expectedDelayed) 
         expect(tick - ticks[row]).toBeLessThan(step);
       }
       // Every delay is shown: a row's delay columns hold the delays of its commands, in tick order.
-      const delayed = native.gridDelays![p];
+      // gridDelayRows names the row of each delay: a loop pass further down has its own.
+      const delayed = native.gridDelays![p], delayedRows = native.gridDelayRows![p];
+      expect(delayedRows.length).toBe(delayed.length / 3);
       delayedCount += delayed.length / 3;
       pattern.channels.forEach((channel, ch) => channel.rows.forEach((cell, row) => {
         const want = new Set<number>();
         for (let i = 0; i + 2 < delayed.length; i += 3) {
-          if (delayed[i + 2] === ch && at.get(`${ch}:${delayed[i]}`)![0] === row) want.add(delayed[i + 1]);
+          if (delayed[i + 2] === ch && delayedRows[i / 3] === row) want.add(delayed[i + 1]);
         }
         expect(delayColumns(cell as unknown as Record<string, unknown>), `pattern ${p} row ${row} column ${ch}`).toEqual([...want].sort((a, b) => a - b));
       }));
@@ -74,9 +78,6 @@ describe.each(SONGS)('TFMX row step: %s', (name, expectedStep, expectedDelayed) 
         const start = native.patternPointers[voice.patternNum];
         if (voice.isHold || voice.isStop || !(start > 0 && start < raw.length)) continue;
         const timing = tfmxTrackTiming(raw, native.patternPointers, start);
-        // A track that loops or jumps is laid out in read order (rowDecoderTicks holds its decoder time): only a
-        // track read straight through has grid tick = decoder tick.
-        if (timing.runs.some((o, i) => i >= 2 && i % 2 === 0 && o !== timing.runs[i - 2] + 4)) continue;
         for (const [offset, tick] of timing.firstTick) {
           if (tick >= ticks.length * step) continue;
           const cells = [...Array(loaded.layout.numChannels).keys()].map((ch) => at.get(`${ch}:${offset}`)?.[1]).filter((t) => t !== undefined);
@@ -111,7 +112,14 @@ describe.each(SONGS)('TFMX row step: %s', (name, expectedStep, expectedDelayed) 
     const out = await bytes();
     const changed = [...out.keys()].filter((i) => out[i] !== raw[i]);
     expect(changed.length).toBeGreaterThan(0);
-    expect(changed.every((i) => i >= at && i < at + 4)).toBe(true);
+    // The note's own command word: the row's first command, or one stacked in the row after it (a loop pass puts the
+    // loop command first and the note it plays again after it: mdat.rocknroll pattern 0 row 1).
+    const stacked = song.tfmxNative!.gridStackOffsets![p];
+    const words = [at, ...stacked.flatMap((o, i) => (i % 3 === 0 && stacked[i + 1] === c && stacked[i + 2] === r ? [o] : []))];
+    const word = words.filter((w) => changed.some((i) => i >= w && i < w + 4));
+    expect(word.length).toBe(1);
+    expect(raw[word[0]]).toBeLessThan(0xf0);
+    expect(changed.every((i) => i >= word[0] && i < word[0] + 4)).toBe(true);
   });
 
   it('the decoder position (step, command offset, wait left) maps to the row of the tick it plays', () => {
@@ -128,12 +136,12 @@ describe.each(SONGS)('TFMX row step: %s', (name, expectedStep, expectedDelayed) 
         const column: [number, number, number][] = [];
         for (let row = 0; row < pattern.length; row++) {
           const o = layout.getCellFileOffset!(p, row, ch);
-          if (o >= 0) column.push([o, row, at.get(`${ch}:${o}`)![1]]);
+          if (o >= 0) column.push([o, row, cellTick(loaded, p, ch, o, row)]);
         }
-        for (let k = 0; k + 2 < stacked.length; k += 3) if (stacked[k + 1] === ch) column.push([stacked[k], stacked[k + 2], at.get(`${ch}:${stacked[k]}`)![1]]);
+        for (let k = 0; k + 2 < stacked.length; k += 3) if (stacked[k + 1] === ch) column.push([stacked[k], stacked[k + 2], cellTick(loaded, p, ch, stacked[k], stacked[k + 2])]);
         column.sort((a, b) => a[2] - b[2]);
         column.forEach(([offset, row, tick], i) => {
-          const pos = (wait: number) => tfmxGridPositionAt(layout, native.gridSteps, native.gridRowTicks, rowCount, native.gridSteps[p], offset, wait, native.gridStackOffsets, native.gridDelays);
+          const pos = (wait: number) => tfmxGridPositionAt(layout, native.gridSteps, native.gridRowTicks, rowCount, native.gridSteps[p], offset, wait, native.gridStackOffsets, native.gridDelays, native.gridDelayRows);
           // only the first cell holding this offset is the one the position names (a pattern two tracks play shows twice)
           const first = pos(-1)!;
           if (first.pattern !== p || first.row !== row || [...at.keys()].find((k) => k.endsWith(`:${offset}`)) !== `${ch}:${offset}`) return;

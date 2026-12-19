@@ -597,7 +597,7 @@ async function reprojectTFMXFromBytes(get: () => FormatStore): Promise<void> {
     useFormatStore.setState({
       uadePatternLayout: song.uadePatternLayout ?? null,
       tfmxTimingTable: song.tfmxTimingTable ?? null,
-      ...(native && song.tfmxNative ? { tfmxNative: { ...native, gridSteps: song.tfmxNative.gridSteps, gridRowTicks: song.tfmxNative.gridRowTicks, gridTicksPerRow: song.tfmxNative.gridTicksPerRow, gridDelays: song.tfmxNative.gridDelays, gridStackOffsets: song.tfmxNative.gridStackOffsets, gridChannelRuns: song.tfmxNative.gridChannelRuns, gridJiffiesPerTick: song.tfmxNative.gridJiffiesPerTick } } : {}),
+      ...(native && song.tfmxNative ? { tfmxNative: { ...native, gridSteps: song.tfmxNative.gridSteps, gridRowTicks: song.tfmxNative.gridRowTicks, gridTicksPerRow: song.tfmxNative.gridTicksPerRow, gridDelays: song.tfmxNative.gridDelays, gridDelayRows: song.tfmxNative.gridDelayRows, gridStackOffsets: song.tfmxNative.gridStackOffsets, gridRepeats: song.tfmxNative.gridRepeats, gridSharedOffsets: song.tfmxNative.gridSharedOffsets, gridChannelRuns: song.tfmxNative.gridChannelRuns, gridJiffiesPerTick: song.tfmxNative.gridJiffiesPerTick } } : {}),
     } as Partial<FormatStore>);
     const update: { patterns: typeof song.patterns; patternOrder?: number[] } = { patterns: song.patterns };
     if (song.songPositions.length !== tracker.patternOrder.length) update.patternOrder = [...song.songPositions];

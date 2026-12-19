@@ -54,8 +54,12 @@ describe('TFMX channel meters and scopes per grid voice column', () => {
   it('hbtitle step 4: the empty third column gets no note starts, the fourth gets its drums', async () => {
     const { starts, gridNotes, scopeChannels } = await meterStep('hbtitle', 4);
     expect(scopeChannels).toBe(8);
-    // seven drum notes, two of them on one tick: nothing is dropped (owner 2026-12-17), one is in the note column and one in a K effect column, so the grid shows seven
-    expect(gridNotes.slice(0, 4)).toEqual([4, 6, 0, 7]);
+    // The tracks of the first and fourth column loop: the decoder plays four passes in this step and the grid shows
+    // each pass (owner 2026-12-18), so 4 x 4 and 4 x 7 notes. The seven drum notes of a pass hold two on one tick:
+    // nothing is dropped (owner 2026-12-17), one is in the note column and one in a K effect column.
+    expect(gridNotes.slice(0, 4)).toEqual([16, 6, 0, 28]);
+    // The real decoder starts the first column's notes that often in the step (measured: starts 16, 3, 0, 16).
+    expect(starts[0]).toBe(gridNotes[0]);
     expect(starts[2]).toBe(0);
     expect(starts[3]).toBeGreaterThan(0);
   }, 120000);
