@@ -7,6 +7,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
+// openSong loads 1400 modules, over a minute on a busy machine, and is not what these tests check.
+vi.mock('@/lib/song/openSong', () => ({ openSong: vi.fn(async () => ({ ok: true })) }));
 vi.mock('@/bridge/handlers/writeHandlers', () => ({ loadFile: vi.fn(), dismissErrors: vi.fn(), dismissModal: vi.fn(), play: vi.fn() }));
 
 const INDEX = { gaps: [], dirs: [], entries: [{ id: 'actionamics', label: 'actionamics', formatKey: 'uade_ast', files: ['/data/songs/actionamics/dynablaster.ast'], total: 1, dir: '/data/songs/actionamics' }] };

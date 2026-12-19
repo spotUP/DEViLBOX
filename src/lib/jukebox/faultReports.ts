@@ -260,9 +260,11 @@ export function isGoodVerdict(v: JukeboxVerdict | undefined): boolean {
  * server the whole time; nothing read them back.
  *
  * Returns a map of row id to the verdict the server holds, or an empty map
- * when the tracker is not running.
+ * when the tracker is not running. `aliases` (merged row id -> the row that
+ * stays) shows a merged row's verdict on its remaining row, unless that row has
+ * one of its own. The tracker's data is not changed.
  */
-export async function loadVerdicts(): Promise<Record<string, JukeboxVerdict>> {
+export async function loadVerdicts(aliases: Record<string, string> = {}): Promise<Record<string, JukeboxVerdict>> {
   try {
     const res = await fetch(`${TRACKER}/get-data`);
     if (!res.ok) return {};
@@ -275,6 +277,9 @@ export async function loadVerdicts(): Promise<Record<string, JukeboxVerdict>> {
         view: entry.view || undefined,
         status: entry.status, patternQuality: entry.patternQuality, notes: entry.notes,
       };
+    }
+    for (const [from, to] of Object.entries(aliases)) {
+      if (out[from]) out[to] ??= out[from];
     }
     return out;
   } catch {

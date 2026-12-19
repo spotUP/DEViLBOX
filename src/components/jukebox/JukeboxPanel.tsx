@@ -38,6 +38,8 @@ import {
   type JukeboxVerdict, type JukeboxFault,
 } from '@/lib/jukebox/faultReports';
 import { searchModland } from '@/lib/modlandApi';
+import { detectFormat } from '@/lib/import/FormatRegistry';
+import { canonicalFormatKey } from '@/lib/import/formatIdentity';
 import { reportLoadFailure } from '@/lib/song/reportLoadFailure';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 
@@ -53,6 +55,7 @@ interface IndexEntry {
    *  fetches one from Modland on demand. 121 of the registry's formats are in
    *  this state, and a list that simply omitted them would hide the gap. */
   fromModland?: boolean;
+  modlandFormat?: string;
   /** A single corpus file found by name. `id` stays the format row's id, so a
    *  report lands on that row; `uid` tells this row from the format row. */
   uid?: string;
@@ -63,7 +66,10 @@ interface SongIndex {
   registryTotal: number;
   covered: number;
   entries: IndexEntry[];
-  gaps: Array<{ formatKey: string; label: string }>;
+  /** `modlandFormat` is Modland's own name for the format; absent when Modland has none of it. */
+  gaps: Array<{ formatKey: string; label: string; modlandFormat?: string }>;
+  /** Ids of rows merged into another -> that row, so their verdicts still show. */
+  aliases?: Record<string, string>;
 }
 
 const ROW_HEIGHT = 20;
@@ -93,7 +99,10 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
   // Verdicts already on the server. They were written there all along; not
   // reading them back is what made every reload throw the sweep away.
-  useEffect(() => { void loadVerdicts().then((v) => setJudged((j) => ({ ...v, ...j }))); }, []);
+  useEffect(() => {
+    if (!index) return;
+    void loadVerdicts(index.aliases).then((v) => setJudged((j) => ({ ...v, ...j })));
+  }, [index]);
 
   useEffect(() => {
     void fetch('/data/songs/index.json')
@@ -115,6 +124,7 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       // Modland download brings whatever it brings.
       dir: '',
       fromModland: true,
+      modlandFormat: g.modlandFormat,
     }));
     return [...index.entries, ...gapRows];
   }, [index]);
@@ -257,18 +267,25 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const play = useCallback(async () => {
     if (!row) return;
 
-    // No local song — ask Modland for one. The index knows which formats are
-    // in this state; searching by the format's own label is the best handle
-    // available, and whatever comes back is named in the status line so a
-    // wrong match is visible rather than silently judged.
+    // No local song: ask Modland for one of this format. Only Modland's own
+    // format filter is used; a search for the label found other formats' songs.
     if (row.fromModland) {
       setStatus(`searching Modland for ${row.label.replace('  (Modland)', '')}…`);
       setPlayingId(row.uid ?? row.id);
       try {
-        const term = row.label.replace('  (Modland)', '').trim();
-        const res = await searchModland({ q: term, limit: 1 });
-        const hit = res.results?.[0];
-        if (!hit) { setStatus(`Modland has nothing for "${term}"`); return; }
+        const results = row.modlandFormat
+          ? (await searchModland({ format: row.modlandFormat, limit: 20 })).results ?? []
+          : [];
+        // A sample file can come first in a folder, so prefer a name the registry gives this format.
+        const hit = results.find((r) => {
+          const key = detectFormat(r.filename)?.key;
+          return !!key && canonicalFormatKey(key) === row.formatKey;
+        }) ?? results[0];
+        if (!hit) {
+          setPlayingId(null);
+          setStatus(`Modland has no ${row.label.replace('  (Modland)', '').trim()} songs`);
+          return;
+        }
         setModlandFiles((m) => ({ ...m, [row.id]: hit.full_path }));
         const name = hit.filename ?? 'song';
         // The partner files Modland lists beside the hit are fetched by openSong.
