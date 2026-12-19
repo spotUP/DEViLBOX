@@ -346,9 +346,10 @@ export function reportEnginePosition(
   channelRows?: number[],
   channelPositions?: number[],
   channelRowsAt?: (nowMs: number) => number[],
+  songPosAt?: (nowMs: number) => number | undefined,
 ): void {
   if (!_runningEngineKeys.has(key)) return;
-  useWasmPositionStore.getState().setPosition(row, songPos, channelRows, channelPositions, channelRowsAt);
+  useWasmPositionStore.getState().setPosition(row, songPos, channelRows, channelPositions, channelRowsAt, songPosAt);
   _engineRowListener?.(row, songPos);
 }
 
@@ -834,17 +835,20 @@ export async function startNativeEngines(
         if (desc.key === 'TFMXModule') {
           const tfmx = instance as unknown as import('@/engine/tfmx/TFMXEngine').TFMXEngine;
           const { tfmxGridPositionAt, tfmxChannelRowsAt, createTfmxTrackRows, createTfmxRowTimeline, tfmxTicksPassed } = await import('@/engine/tfmx/tfmxPlayPosition');
-          const { displayRingTime } = await import('@/engine/audioLatency');
+          const { displayRingTime, outputLatencySec } = await import('@/engine/audioLatency');
           const { getDevilboxAudioContext } = await import('@/utils/audio-context');
           // The step start (first report of a new step) only clocks the time model, used when the decoder reports no track positions.
           let stepStart = { step: -1, ms: 0 };
           const trackRows = createTfmxTrackRows();
           // The columns on the audio clock: each frame reads the rows of its own audio time (the house display clock).
-          // shortcut: no output-latency hold, the columns lead the ear by the output latency as the reported pattern does; delay both together if that lead shows
+          // Reports are stamped with the HEARD time (render time + output latency, as every display ring writer and the note
+          // flashes are), and the frame reads rows and pattern from the same report: stamped with the render time, the grid
+          // ran one output latency ahead of the sound and of its own note flashes (owner 2026-12-19: audio/visual desync).
           const timeline = createTfmxRowTimeline();
           const audioContext = getDevilboxAudioContext();
           let lastTick: { at: number; phase: number } | null = null;
           const rowsAtFrame = (nowMs: number): number[] => timeline.rowsAt(displayRingTime(audioContext, nowMs));
+          const patternAtFrame = (nowMs: number): number | undefined => timeline.patternAt(displayRingTime(audioContext, nowMs));
           const { useFormatStore } = await import('@stores/useFormatStore');
           const { useTrackerStore } = await import('@stores/useTrackerStore');
           trackSubscription(tfmx.onPositionUpdate((u) => {
@@ -871,8 +875,8 @@ export async function startNativeEngines(
               : runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, (ms - stepStart.ms) / 20 / jiffiesPerTick, tfmxNative.gridRowTicks[at.pattern]) : undefined;
             // Without the tick clock (a decoder build before tfmx_module_tick_clock) the display runs the reports on its own clock.
             const onAudioClock = rowsAt !== undefined && tickNow !== null;
-            if (onAudioClock) timeline.push(u.audioTime!, u.tickPhase ?? 0, u.tickSec!, rowsAt);
-            reportEnginePosition(desc.key, at.row, at.pattern, channelRows, undefined, onAudioClock ? rowsAtFrame : undefined);
+            if (onAudioClock) timeline.push(u.audioTime! + outputLatencySec(audioContext), u.tickPhase ?? 0, u.tickSec!, rowsAt, at.pattern);
+            reportEnginePosition(desc.key, at.row, at.pattern, channelRows, undefined, onAudioClock ? rowsAtFrame : undefined, onAudioClock ? patternAtFrame : undefined);
           }));
         }
 

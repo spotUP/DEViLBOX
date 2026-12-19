@@ -31,6 +31,8 @@ interface TfmxWasm {
   _tfmx_module_position(ctx: number, out: number): number;
   _tfmx_module_track_positions?(ctx: number, out: number): number;
   _tfmx_module_tick_clock?(ctx: number, out: number): number;
+  _tfmx_module_scope_channels?(ctx: number): number;
+  _tfmx_module_channel_note_starts?(ctx: number): number;
 }
 
 /** A song loaded in the decoder with its walk on. */
@@ -46,6 +48,8 @@ export interface TfmxWalkSession {
   tracks(): number[] | null;
   /** The pattern tick clock (tfmx_module_tick_clock): [how far the running tick has played 0..1, one tick in output samples]; null when the decoder reports none. */
   tickClock(): [number, number] | null;
+  /** The notes the decoder has started so far on each editor-grid channel (tfmx_module_channel_note_starts): the replayer's own note-on count. */
+  noteStarts(): number[];
   /** The walk records from record `from` on. */
   records(from?: number): HippelWalkRecord[];
 }
@@ -108,6 +112,10 @@ export async function loadTfmxWalkModule(): Promise<TfmxWalkHost> {
         if (!w._tfmx_module_tick_clock?.(ctx, pos)) return null;
         const v = new Int32Array(w.HEAPU8.buffer, pos, 2);
         return [v[0] / 65536, v[1] / 256];
+      },
+      noteStarts() {
+        const channels = w._tfmx_module_scope_channels?.(ctx) ?? 0, at = w._tfmx_module_channel_note_starts?.(ctx) ?? 0;
+        return at ? Array.from(new Uint32Array(w.HEAPU8.buffer, at, channels)) : [];
       },
       records(from = 0) {
         const count = w._tfmx_module_walk_count(ctx);

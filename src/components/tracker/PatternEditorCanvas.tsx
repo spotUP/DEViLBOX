@@ -2968,7 +2968,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         }
         // Row and pattern come from the SAME clock — see wasmPatternHold.ts.
         const resolved = resolveWasmPattern({
-          songPos: wasmPos.songPos,
+          // The engine's pattern for this frame, when it has one on the clock of its rows (TFMX): the reported one leads the ear.
+          songPos: wasmPos.songPosAt?.(performance.now()) ?? wasmPos.songPos,
           patternOrder: trackerState.patternOrder,
           held: wasmPatternRef.current,
           fallback: activePatternIdx,

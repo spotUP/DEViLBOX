@@ -256,22 +256,33 @@ export type TfmxRowsAt = (aheadTicks: number, shared?: boolean) => number[];
  * `maxAheadSec`, so a stopped song holds). Times going back (a new context) start over.
  */
 export function createTfmxRowTimeline(maxAheadSec = 0.05): {
-  push(at: number, tickPhase: number, tickSec: number, rows: TfmxRowsAt): void;
+  /** `pattern`: the grid pattern the report is in; a frame reads it from the same report as its rows (patternAt). */
+  push(at: number, tickPhase: number, tickSec: number, rows: TfmxRowsAt, pattern?: number): void;
   /** Empty before the first report. */
   rowsAt(t: number): number[];
+  /** The grid pattern of the report rowsAt(t) reads: rows and pattern change in the same frame at a step change. */
+  patternAt(t: number): number | undefined;
 } {
-  let queue: { at: number; phase: number; tickSec: number; rows: TfmxRowsAt }[] = [];
+  let queue: { at: number; phase: number; tickSec: number; rows: TfmxRowsAt; pattern?: number }[] = [];
+  // The report a frame at `t` reads, and how far (ticks) to run it.
+  const entryAt = (t: number) => {
+    while (queue.length > 1 && queue[1].at <= t) queue.shift();
+    const r = queue[0], next = queue[1];
+    if (next && t >= next.at - next.phase * next.tickSec) return { entry: next, ahead: (t - next.at) / next.tickSec };
+    return r ? { entry: r, ahead: Math.min(Math.max(0, t - r.at), maxAheadSec) / r.tickSec } : null;
+  };
   return {
-    push(at, phase, tickSec, rows) {
+    push(at, phase, tickSec, rows, pattern) {
       if (queue.length > 0 && at < queue[queue.length - 1].at) queue = [];
-      queue.push({ at, phase, tickSec, rows });
+      queue.push({ at, phase, tickSec, rows, pattern });
       if (queue.length > 256) queue.shift();
     },
     rowsAt(t) {
-      while (queue.length > 1 && queue[1].at <= t) queue.shift();
-      const r = queue[0], next = queue[1];
-      if (next && t >= next.at - next.phase * next.tickSec) return next.rows((t - next.at) / next.tickSec);
-      return r ? r.rows(Math.min(Math.max(0, t - r.at), maxAheadSec) / r.tickSec) : [];
+      const e = entryAt(t);
+      return e ? e.entry.rows(e.ahead) : [];
+    },
+    patternAt(t) {
+      return entryAt(t)?.entry.pattern;
     },
   };
 }
