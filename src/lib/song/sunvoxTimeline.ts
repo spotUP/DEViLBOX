@@ -61,26 +61,24 @@ export function sunVoxNoteFitsCell(note: number): boolean {
   return note < NOTE_OFF_CELL || note === NOTE_OFF_SUNVOX;
 }
 
-export function sunVoxEventToCell(ev: SunVoxNoteEvent, instrumentOfModule: ReadonlyMap<number, number>): TrackerCell {
-  const ee = ev.ctl & 0xff;
-  const cc = ev.ctl >> 8;
+/**
+ * A cell holds the event's own bytes, in the columns SunVox's editor writes them: note, module column MM
+ * (module number + 1), velocity VV (1..81 hex), then CCEE and XXYY as the two effect columns. Nothing is scaled.
+ */
+export function sunVoxEventToCell(ev: SunVoxNoteEvent): TrackerCell {
+  const mm = ev.module + 1;
   return {
     note: ev.note === NOTE_OFF_SUNVOX ? NOTE_OFF_CELL : sunVoxNoteFitsCell(ev.note) ? ev.note : 0,
-    instrument: instrumentOfModule.get(ev.module) ?? 0,
-    volume: ev.vel === 0 ? 0 : Math.max(1, Math.round(ev.vel * 64 / 129)),
-    effTyp: ee, eff: ee ? ev.ctlVal : 0,
-    effTyp2: cc, eff2: cc ? ev.ctlVal : 0,
+    instrument: mm > 0xff ? 0 : mm,
+    volume: ev.vel,
+    effTyp: ev.ctl >> 8, eff: ev.ctl & 0xff,
+    effTyp2: ev.ctlVal >> 8, eff2: ev.ctlVal & 0xff,
   };
 }
 
 /** How many events the grid cannot show in full; the SunVox player still plays them. */
-export function countSunVoxEventsNotShown(
-  patterns: readonly SunVoxPatternData[], instrumentOfModule: ReadonlyMap<number, number>,
-): number {
-  return patterns.flatMap((p) => p.notes.flat()).filter((ev) =>
-    !sunVoxNoteFitsCell(ev.note)
-    || (ev.module >= 0 && !instrumentOfModule.has(ev.module))
-    || ev.ctlVal > (ev.ctl ? 0xff : 0)).length;
+export function countSunVoxEventsNotShown(patterns: readonly SunVoxPatternData[]): number {
+  return patterns.flatMap((p) => p.notes.flat()).filter((ev) => !sunVoxNoteFitsCell(ev.note) || ev.module + 1 > 0xff).length;
 }
 
 /**
@@ -89,17 +87,15 @@ export function countSunVoxEventsNotShown(
  */
 export function sunVoxPatternEvent(
   source: SunVoxSource | undefined, row: number, cell: TrackerCell, changed: Partial<TrackerCell>,
-  moduleOfInstrument: (instrument: number) => number | undefined,
 ): { pat: number; track: number; line: number; nn: number; vv: number; mm: number; ccee: number; xxyy: number } | null {
   if (!source || source.line + row >= source.lines) return null;
   const effect = ['effTyp', 'eff', 'effTyp2', 'eff2'].some((k) => k in changed);
-  const module = cell.instrument > 0 ? moduleOfInstrument(cell.instrument) : undefined;
   return {
     pat: source.pattern, track: source.track, line: source.line + row,
     nn: 'note' in changed ? (cell.note === NOTE_OFF_CELL ? NOTE_OFF_SUNVOX : cell.note) : -1,
-    vv: 'volume' in changed ? Math.round(Math.min(64, Math.max(0, cell.volume)) * 129 / 64) : -1,
-    mm: !('instrument' in changed) ? -1 : cell.instrument === 0 ? 0 : module === undefined ? -1 : module + 1,
-    ccee: effect ? (cell.effTyp & 0xff) | ((cell.effTyp2 & 0xff) << 8) : -1,
-    xxyy: effect ? (cell.effTyp ? cell.eff : cell.eff2) & 0xffff : -1,
+    vv: 'volume' in changed ? Math.min(129, Math.max(0, cell.volume)) : -1,
+    mm: 'instrument' in changed ? cell.instrument : -1,
+    ccee: effect ? ((cell.effTyp & 0xff) << 8) | (cell.eff & 0xff) : -1,
+    xxyy: effect ? (((cell.effTyp2 ?? 0) & 0xff) << 8) | ((cell.eff2 ?? 0) & 0xff) : -1,
   };
 }

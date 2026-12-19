@@ -669,7 +669,8 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
 
       // Identify generator modules → one instrument each
       const generators = findGeneratorModules(graph);
-      // Build SunVox module ID → instrument index (1-based) mapping
+      // SunVox module number -> instrument id. The id is the module column value (module number + 1),
+      // so the instrument column of a cell and the instrument list show the same number as SunVox.
       const svModToInstrIdx = new Map<number, number>();
 
       // The song's instruments, built here and applied with the rest of the
@@ -679,7 +680,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
         for (let g = 0; g < generators.length; g++) {
           const gen = generators[g];
           const subGraph = sunvoxSubGraphForGenerator(graph, gen.id);
-          svInstruments.push(buildInstrumentConfig(svInstruments.length + 1, {
+          svInstruments.push(buildInstrumentConfig(gen.id + 1, {
             name: gen.name || `SV Module ${gen.id}`,
             synthType: 'SunVoxModular' as const,
             sunvoxModular: subGraph,
@@ -731,16 +732,16 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
               id: `ch-svox-${Date.now()}-${sliceIdx}-${c}`,
               name: moduleNameMap.get(module) ?? `Track ${c + 1}`,
               muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
-              instrumentId: svModToInstrIdx.get(module) ?? 1,
+              instrumentId: svModToInstrIdx.get(module) ?? svInstruments[0].id,
               color: channelColors[c % channelColors.length],
-              // SunVox effect and controller codes are raw bytes, written as two hex digits.
-              channelMeta: { importedFromMOD: false, effectCols: 2, effectNotation: 'furnace' as const, sunvoxSource: ch?.source },
+              // SunVox's own columns: velocity as a hex byte, then CCEE and XXYY as four hex digits each.
+              channelMeta: { importedFromMOD: false, effectCols: 2, effectNotation: 'furnace' as const, volumeHex: true, sunvoxSource: ch?.source },
               rows: Array.from({ length: slice.length }, (_, r) =>
-                ch?.events[r] ? sunVoxEventToCell(ch.events[r], svModToInstrIdx) : { ...emptyRow }),
+                ch?.events[r] ? sunVoxEventToCell(ch.events[r]) : { ...emptyRow }),
             };
           }),
         }));
-        const notShown = countSunVoxEventsNotShown(svPatterns, svModToInstrIdx);
+        const notShown = countSunVoxEventsNotShown(svPatterns);
         if (notShown > 0) {
           notify.warning(`${notShown} SunVox events hold a value the grid cannot show in full. The song plays them as written.`);
         }
@@ -750,7 +751,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
           id: `svox-${Date.now()}`, name, length: PATTERN_LEN,
           channels: generators.map((gen, idx) => ({
             id: `ch-svox-${Date.now()}-${idx}`, name: gen.name, muted: false, solo: false, collapsed: false,
-            volume: 100, pan: 0, instrumentId: svModToInstrIdx.get(gen.id) ?? 1,
+            volume: 100, pan: 0, instrumentId: gen.id + 1,
             color: channelColors[idx % channelColors.length],
             rows: Array.from({ length: PATTERN_LEN }, () => ({ ...emptyRow })),
           })),

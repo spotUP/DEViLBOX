@@ -939,8 +939,7 @@ function writeSunVoxCell(
   engine: SunVoxEngineType, handle: number, channel: ChannelData | undefined, row: number,
   cell: TrackerCell, changed: Partial<TrackerCell>,
 ): void {
-  const ev = sunVoxPatternEvent(channel?.channelMeta?.sunvoxSource, row, cell, changed,
-    (id) => useInstrumentStore.getState().getInstrument(id)?.sunvox?.noteTargetModuleId);
+  const ev = sunVoxPatternEvent(channel?.channelMeta?.sunvoxSource, row, cell, changed);
   if (ev) engine.setPatternEvent(handle, ev.pat, ev.track, ev.line, ev.nn, ev.vv, ev.mm, ev.ccee, ev.xxyy);
 }
 
