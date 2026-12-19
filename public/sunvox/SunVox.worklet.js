@@ -52,6 +52,8 @@ class SunVoxProcessor extends AudioWorkletProcessor {
     this.handles = {};
 
     this._playReceived = false;
+    /** The song whose line is reported: {handle, playId, start, stale, last, latency, queue}. Null: no reports. */
+    this._linePosition = null;
     this._debuggedNonZero = false;
     this._debugZeroCount = 0;
     this._warnedNoHeap = false;
@@ -575,7 +577,18 @@ class SunVoxProcessor extends AudioWorkletProcessor {
           // Do NOT call sv_stop before sv_play — a double-stop puts the engine in
           // standby mode (no audio). sv_play_from_beginning already resets state.
           m._sv_volume(data.handle, 256); // max volume (0-256)
-          if (data.fromBeginning) {
+          if (this._linePosition?.handle === data.handle) this._linePosition = null;
+          if (Number.isFinite(data.line)) {
+            // Start at a line of the song and report the lines as they are heard.
+            if (!m._sv_end_of_song(data.handle)) m._sv_stop(data.handle); // playing: a seek silences the old notes
+            this._linePosition = {
+              handle: data.handle, playId: data.playId, start: data.line, last: null, queue: [],
+              stale: m._sv_get_current_line(data.handle), // SunVox still names this line for a block or two
+              latency: data.latencyFrames > 0 ? data.latencyFrames / sampleRate : 0,
+            };
+            m._sv_rewind(data.handle, data.line);
+            m._sv_play(data.handle);
+          } else if (data.fromBeginning) {
             m._sv_stop(data.handle);
             m._sv_play_from_beginning(data.handle);
           } else {
@@ -591,6 +604,7 @@ class SunVoxProcessor extends AudioWorkletProcessor {
 
       case 'stop':
         this.noteEvents.cancelFrom(-Infinity, (e) => e.handle === data.handle);
+        if (this._linePosition?.handle === data.handle) this._linePosition = null;
         if (m) m._sv_stop(data.handle);
         break;
 
@@ -833,6 +847,19 @@ class SunVoxProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** After a rendered segment [from, to) in context seconds: note a new song line, post the lines now heard. */
+  _reportLine(from, to) {
+    const pos = this._linePosition;
+    if (!pos || !this.handles[pos.handle]) return;
+    const line = this.svlib._sv_get_current_line(pos.handle);
+    if (line !== pos.stale || line === pos.start) pos.stale = null;
+    if (pos.stale === null && line >= 0 && line !== pos.last) {
+      pos.last = line;
+      pos.queue.push({ type: 'position', handle: pos.handle, playId: pos.playId, line, audioTime: from });
+    }
+    while (pos.queue.length > 0 && pos.queue[0].audioTime + pos.latency < to) this.port.postMessage(pos.queue.shift());
+  }
+
   process(_inputs, outputs, _parameters) {
     if (!this.initialized || !this.svlib) return true;
 
@@ -864,6 +891,7 @@ class SunVoxProcessor extends AudioWorkletProcessor {
         const at = this.noteEvents.nextOffset(now, numSamples - done, sampleRate);
         const len = Math.min(at > 0 ? at : numSamples - done, this._renderBufFrames);
         m._sv_audio_callback(this._renderBuf, len, 0, m._sv_get_ticks());
+        this._reportLine(now, now + len / sampleRate);
         for (let i = 0; i < len; i++) {
           outputL[done + i] = heapF32[off + i * 2];
           outputR[done + i] = heapF32[off + i * 2 + 1];

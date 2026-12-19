@@ -449,14 +449,15 @@ export class SunVoxModularSynth implements DevilboxSynth {
 
   // ── Sequencer control (used by NativeEngineRouting for song-mode playback) ──
 
-  async startSequencer(fromBeginning = false): Promise<void> {
+  /** Play the song from `line`, which also makes the engine report its line; without it, from where it stopped. */
+  async startSequencer(line?: number): Promise<void> {
     await this._initPromise;
     if (this._disposed || this._handle < 0) {
       console.warn('[SunVoxModularSynth] startSequencer: disposed or no handle', this._disposed, this._handle);
       return;
     }
-    console.log('[SunVoxModularSynth] startSequencer: playing handle', this._handle, 'fromBeginning:', fromBeginning);
-    this.engine.play(this._handle, fromBeginning);
+    console.log('[SunVoxModularSynth] startSequencer: playing handle', this._handle, 'line:', line);
+    this.engine.play(this._handle, false, line);
   }
 
   stopSequencer(): void {

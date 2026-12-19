@@ -51,6 +51,8 @@ export function isReplacedInstrument(inst: InstrumentConfig, furnaceSequencer: b
   if (inst.synthType === 'Sampler' || inst.synthType === 'Player') return false;
   if (NATIVE_WHOLE_PLAYER_TYPES.has(inst.synthType || '')) return false;
   if (furnaceSequencer && moduleIns2Of(inst) !== null) return false;
+  // A module of a loaded .sunvox song: the SunVox player plays it. The same synth in another song stays hybrid.
+  if (inst.synthType === 'SunVoxModular' && inst.sunvox?.isSong === true) return false;
   return true;
 }
 

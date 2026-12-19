@@ -34,6 +34,12 @@ describe('which instruments hybrid playback plays itself', () => {
     expect(isReplacedInstrument(inst('FurnaceOPN', { rawBinaryData: ins2 }), false)).toBe(true);
   });
 
+  it('leaves the modules of a SunVox song to SunVox, and plays a SunVox synth used elsewhere', () => {
+    const module = { ...inst('SunVoxModular'), sunvox: { isSong: true } } as unknown as InstrumentConfig;
+    expect(isReplacedInstrument(module, false)).toBe(false);
+    expect(isReplacedInstrument(inst('SunVoxModular'), false)).toBe(true);
+  });
+
   it('never plays samples or whole-player instruments', () => {
     expect(isReplacedInstrument(inst('Sampler'), true)).toBe(false);
     expect(isReplacedInstrument(inst('Player'), false)).toBe(false);

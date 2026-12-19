@@ -14,6 +14,8 @@ const NOTE_OFF_CELL = 97;
 export interface SunVoxSource { pattern: number; track: number; line: number; lines: number }
 
 export interface SunVoxSlice {
+  /** The song line of row 0. */
+  start: number;
   length: number;
   names: string[];
   /** One entry per lane track; null where no SunVox pattern covers the lane in this slice. */
@@ -41,6 +43,7 @@ export function sliceSunVoxTimeline(patterns: readonly SunVoxPatternData[]): Sun
     const end = starts[i + 1] ?? songEnd;
     const active = lanes.map((l) => l.patterns.find((p) => p.x < end && p.x + p.lines > start));
     return {
+      start,
       length: end - start,
       names: active.flatMap((p) => (p?.patName ? [p.patName] : [])),
       channels: lanes.flatMap((lane, li) => Array.from({ length: lane.width }, (_, track) => {
@@ -54,6 +57,29 @@ export function sliceSunVoxTimeline(patterns: readonly SunVoxPatternData[]): Sun
       })),
     };
   });
+}
+
+interface SunVoxOrder {
+  patterns: readonly { length: number; sunvoxStartLine?: number }[];
+  songPositions: readonly number[];
+}
+
+/** The order position and row that show a line of the song; null for a line no position shows. */
+export function sunVoxLineToPosition(line: number, song: SunVoxOrder): { songPos: number; row: number } | null {
+  for (let songPos = 0; songPos < song.songPositions.length; songPos++) {
+    const pattern = song.patterns[song.songPositions[songPos]];
+    if (pattern?.sunvoxStartLine === undefined) continue;
+    const row = line - pattern.sunvoxStartLine;
+    if (row >= 0 && row < pattern.length) return { songPos, row };
+  }
+  return null;
+}
+
+/** The line SunVox starts at for an order position and row; undefined when the song has no SunVox timeline. */
+export function sunVoxPositionToLine(songPos: number, row: number, song: SunVoxOrder): number | undefined {
+  const pattern = song.patterns[song.songPositions[songPos]];
+  if (pattern?.sunvoxStartLine === undefined) return undefined;
+  return Math.max(0, pattern.sunvoxStartLine + (row < pattern.length ? row : 0)); // SunVox plays from line 0 on
 }
 
 /** SunVox notes the cell format has no value for: pitches above B-7, and the player commands (129 and up). */

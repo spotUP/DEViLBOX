@@ -9,6 +9,10 @@
  * via a Promise queue keyed by response type + optional handle.
  */
 
+import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
+import type { TrackerSong } from '@engine/TrackerReplayer';
+import { outputLatencyFrames } from '@engine/audioLatency';
+import { sunVoxLineToPosition } from '@/lib/song/sunvoxTimeline';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
   WASMSingletonBase,
@@ -103,6 +107,10 @@ export class SunVoxEngine extends WASMSingletonBase {
   private _moduleGraphQueue: Map<number, PendingResolvers<SunVoxModuleGraphEntry[]>> = new Map();
   private _moduleScopeQueue: Map<string, PendingResolvers<Float32Array>> = new Map();
   private _moduleLevelsQueue: Map<number, PendingResolvers<Float32Array>> = new Map();
+
+  /** The song whose line the worklet reports, and the last line heard. playId drops reports from before a seek. */
+  private _songClock = { handle: -1, playId: 0, heard: null as { line: number; audioTime: number } | null };
+  private _onSongLine: ((line: number, audioTime: number) => void) | null = null;
 
   private constructor() {
     super();
@@ -227,8 +235,17 @@ export class SunVoxEngine extends WASMSingletonBase {
     destId?: number;
     result?: number;
     levels?: ArrayBuffer;
+    playId?: number;
+    line?: number;
+    audioTime?: number;
   }): void {
     switch (data.type) {
+      case 'position':
+        if (data.playId !== this._songClock.playId) break;
+        this._songClock.heard = { line: data.line!, audioTime: data.audioTime! };
+        this._onSongLine?.(data.line!, data.audioTime!);
+        break;
+
       case 'ready':
         console.log('[SunVoxEngine] WASM ready');
         if (this._resolveInit) {
@@ -597,8 +614,31 @@ export class SunVoxEngine extends WASMSingletonBase {
     this.sendMessage({ type: 'setMuteMask', handle, mask });
   }
 
-  play(handle: number, fromBeginning = false): void {
-    this.sendMessage({ type: 'play', handle, fromBeginning });
+  /** With `line`, SunVox starts at that line of the song and reports each line when it is heard. */
+  play(handle: number, fromBeginning = false, line?: number): void {
+    if (line === undefined) {
+      this.sendMessage({ type: 'play', handle, fromBeginning });
+      return;
+    }
+    const playId = this._songClock.playId + 1;
+    this._songClock = { handle, playId, heard: null };
+    this.sendMessage({ type: 'play', handle, line, playId, latencyFrames: outputLatencyFrames(this.audioContext) });
+  }
+
+  /** Move the playing song to another line. */
+  seekSong(line: number): void {
+    if (this._songClock.handle >= 0) this.play(this._songClock.handle, false, line);
+  }
+
+  /** Drive the playhead from the line SunVox plays. */
+  subscribeToCoordinator(coordinator: PlaybackCoordinator, song: TrackerSong): () => void {
+    this._onSongLine = (line, audioTime) => {
+      const at = sunVoxLineToPosition(line, song);
+      if (at) coordinator.dispatchEnginePosition(at.row, at.songPos, audioTime);
+    };
+    const heard = this._songClock.heard; // the song may have started before the replayer subscribes
+    if (heard) this._onSongLine(heard.line, heard.audioTime);
+    return () => { this._onSongLine = null; };
   }
 
   /**

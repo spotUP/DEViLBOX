@@ -37,6 +37,7 @@ import { isRowClipPlayer } from '@engine/rowPreview/rowClipPlayer';
 import { rowPreviewSupports } from '@engine/rowPreview/supportedEngines';
 import { registerPitchEngine, unregisterPitchEngine } from './nativeEnginePitch';
 import { isSunVoxSongPlayer } from '@/engine/sunvox/sunvoxPatchConfig';
+import { sunVoxPositionToLine } from '@/lib/song/sunvoxTimeline';
 import { WASM_ENGINES, shouldActivate, songFromStores, type NativeEngineDescriptor, type PatternLoopRange, type WASMSingletonStatic, type WASMSingletonEngine } from './wasmEngineRegistry';
 
 export { WASM_ENGINES, shouldActivate, playsOnDedicatedEngine } from './wasmEngineRegistry';
@@ -1235,7 +1236,7 @@ export async function startNativeEngines(
         if (firstSynth && 'startSequencer' in firstSynth) {
           const synth = firstSynth as import('@/engine/sunvox-modular/SunVoxModularSynth').SunVoxModularSynth;
           await Promise.race([
-            synth.startSequencer(),
+            synth.startSequencer(sunVoxPositionToLine(startPosition?.songPos ?? 0, startPosition?.row ?? 0, song)),
             new Promise<void>(resolve => setTimeout(resolve, 10000)),
           ]);
           console.log('[NativeEngineRouting] SunVox modular sequencer started');

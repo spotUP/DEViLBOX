@@ -723,6 +723,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
           id: `svpat-${Date.now()}-${sliceIdx}`,
           name: slice.names.join(' + ') || `Position ${sliceIdx + 1}`,
           length: slice.length,
+          sunvoxStartLine: slice.start,
           channels: slice.channels.map((ch, c) => {
             // The channel carries the name of the module most of its events address.
             const counts = new Map<number, number>();

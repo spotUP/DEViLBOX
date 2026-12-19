@@ -240,6 +240,8 @@ export interface Pattern {
   importMetadata?: ImportMetadata; // MOD/XM import metadata
   /** TD-3 .seq: the record slot of the source file this pattern was read from (the import skips empty slots). */
   td3Slot?: number;
+  /** SunVox: the song line of row 0. The playhead is read from the line the SunVox player reports. */
+  sunvoxStartLine?: number;
   /**
    * Per-pattern dub automation lane. Phase 1 of the Tracker Dub Studio.
    * Undefined = pattern has never been dubbed — loads + plays identically to

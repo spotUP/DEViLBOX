@@ -715,6 +715,7 @@ import { cellPeriod, songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
 import { isTrackerScratchCommand } from './dj/DJScratchEngine';
 import { heldModuleBytes } from './formatFileDataFields';
 import { instrumentChannelUsage } from '@/lib/song/instrumentChannelUsage';
+import { sunVoxPositionToLine } from '@/lib/song/sunvoxTimeline';
 
 export class TrackerReplayer {
   // Song data
@@ -975,6 +976,8 @@ export class TrackerReplayer {
   private _mlPositionUnsub: (() => void) | null = null;
   private _klysPositionUnsub: (() => void) | null = null;
   private _scPositionUnsub: (() => void) | null = null;
+  /** SunVox plays the song and its reported line drives the playhead. */
+  private _sunvoxClock: { engine: import('./sunvox/SunVoxEngine').SunVoxEngine; unsubscribe: () => void } | null = null;
   // Composite UADE cleanup returned by UADEEngine.subscribeToCoordinator;
   // unwinds position subscription + Paula log polling + deferred pattern
   // reconstruction + TFMX channel subscription in one call.
@@ -1111,6 +1114,18 @@ export class TrackerReplayer {
       this.skipNextReload = false;
     }, TrackerReplayer.SKIP_RELOAD_WINDOW_MS);
 
+    // SunVox owns the clock: move the player itself, or start it. The scheduler below would run without it.
+    if (this._sunvoxClock && this.playing) {
+      this.seekTo(songPos, pattPos);
+      return;
+    }
+    if (!this.playing && this._hasPlayedOnce && this.sunvoxLine() !== undefined) {
+      void this.play();
+      const store = useTransportStore.getState();
+      if (!store.isPlaying) store.play();
+      return;
+    }
+
     // Forward to libopenmpt synchronously if active (zero-latency seek)
     if (this.useLibopenmptPlayback) {
       const Mpt = getLibopenmptSync();
@@ -1153,6 +1168,11 @@ export class TrackerReplayer {
       const store = useTransportStore.getState();
       if (!store.isPlaying) store.play();
     }
+  }
+
+  /** The SunVox line at the current position; undefined when SunVox does not play this song by line. */
+  private sunvoxLine(): number | undefined {
+    return this.song ? sunVoxPositionToLine(this.songPos, this.pattPos, this.song) : undefined;
   }
 
   /** Get total song positions */
@@ -1326,7 +1346,7 @@ export class TrackerReplayer {
    * @returns true when the engine was seeked and this position should be dropped.
    */
   private enforcePatternLoopOnEngine(position: number): boolean {
-    if (!this.useLibopenmptPlayback) return false;
+    if (!this.useLibopenmptPlayback && !this._sunvoxClock) return false;
     if (!shouldSeekBackToLoop(
       position, this.patternLoopActive, this.patternLoopStartPos, this.patternLoopEndPos,
     )) return false;
@@ -2941,6 +2961,17 @@ export class TrackerReplayer {
         }
       }
 
+      // SunVox: the playhead follows the line its player reports.
+      if (this.sunvoxLine() !== undefined) {
+        const { SunVoxEngine } = await import('@engine/sunvox/SunVoxEngine');
+        if (gen !== this._playGeneration) return;
+        if (SunVoxEngine.hasInstance()) {
+          const engine = SunVoxEngine.getInstance();
+          this._sunvoxClock = { engine, unsubscribe: engine.subscribeToCoordinator(this.coordinator, this.song) };
+          this.coordinator.markDispatchActive();
+        }
+      }
+
       // UADE setup — position subscription with CIA-tick→row math, Paula log
       // polling for automation capture, optional deferred pattern reconstruction
       // for SKIP_SCAN formats, and optional TFMX timing-table position sync.
@@ -3619,6 +3650,8 @@ export class TrackerReplayer {
       this._scPositionUnsub();
       this._scPositionUnsub = null;
     }
+    this._sunvoxClock?.unsubscribe();
+    this._sunvoxClock = null;
 
     // Clean up UADE composite cleanup (position, Paula log, deferred capture,
     // TFMX channel — all rolled into the unsubscribe returned from
@@ -3694,6 +3727,11 @@ export class TrackerReplayer {
   }
 
   pause(): void {
+    // SunVox starts at any line: stop it here, resume() plays on from the row it reached.
+    if (this._sunvoxClock) {
+      this.stop(false);
+      return;
+    }
     // Clear the scheduler interval
     if (this.schedulerTimerId !== null) {
       clearInterval(this.schedulerTimerId);
@@ -3721,6 +3759,10 @@ export class TrackerReplayer {
 
   resume(): void {
     if (this.song && !this.playing) {
+      if (this.sunvoxLine() !== undefined) {
+        void this.play();
+        return;
+      }
       this.playing = true;
 
       // Resume WASM sequencer from current position
@@ -4682,6 +4724,17 @@ export class TrackerReplayer {
         return;
       }
 
+      // SunVox: rewind the player in place; the row shows at once and its reported line takes over.
+      if (this._sunvoxClock) {
+        const pattern = this.song.songPositions[this.songPos] ?? 0;
+        if (this.pattPos >= (this.song.patterns[pattern]?.length ?? 0)) this.pattPos = 0;
+        this._sunvoxClock.engine.seekSong(this.sunvoxLine() ?? 0);
+        this.clearStateQueue();
+        cancelPendingRowUpdate();
+        this.onRowChange?.(this.pattPos, pattern, this.songPos);
+        return;
+      }
+
       // Furnace WASM sequencer: furnace_seq_seek jumps it in place, it plays on from the new row.
       if (this.useWasmSequencer) {
         const order = this.songPos;
@@ -4696,19 +4749,6 @@ export class TrackerReplayer {
         void this.play();
         return;
       }
-
-      // Stop SunVox sequencer during seek — it runs independently in the WASM
-      // worklet and would keep playing from its old position, causing double audio.
-      // It will restart on the next play().
-      import('@/engine/sunvox-modular/SunVoxModularSynth').then(({ getSharedSunVoxHandle }) => {
-        if (getSharedSunVoxHandle() >= 0) {
-          import('@/engine/sunvox/SunVoxEngine').then(({ SunVoxEngine }) => {
-            if (SunVoxEngine.hasInstance()) {
-              SunVoxEngine.getInstance().stop(getSharedSunVoxHandle());
-            }
-          }).catch(() => {});
-        }
-      }).catch(() => {});
 
       // Per-channel seek: all channels jump to the requested position
       if (this.song.channelTrackTables) {
