@@ -112,12 +112,13 @@ export class SoundFactory2Engine extends WASMChannelOutputsEngine {
     this.workletNode.connect(this.output, 0);
   }
 
-  /** `rowStep` = ticks per grid row (the song's initialSpeed): the playhead row is floor(tick / rowStep). */
-  async loadTune(buffer: ArrayBuffer, rowStep = 1): Promise<void> {
+  /** `rowStep` = ticks per grid row (the song's initialSpeed): the playhead row is floor(tick / rowStep). Past `totalRows` the playhead
+   *  goes round the last `loopRows` rows as the replayer does (0: the song ends, it holds the last row). */
+  async loadTune(buffer: ArrayBuffer, rowStep = 1, totalRows = 0, loopRows = 0): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('SoundFactory2Engine not initialized');
     const answered = this.beginModuleLoad();
-    this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer, rowStep });
+    this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer, rowStep, totalRows, loopRows });
     await answered;
     this._hasModule = true;
   }

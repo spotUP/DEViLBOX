@@ -10,8 +10,10 @@ import { tokenizeSoundFactory } from '../soundFactoryStream';
 
 const DIRS: Record<string, string> = { 'goldrunner.psf': 'soundfactory', 'oriental.psf': 'soundfactory' };
 const load = (n: string) => new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs', DIRS[n], n)));
-/** Notes on the replayer's single pass (findings file: 2078 note tokens in the whole opcode region, all reachable). */
+/** Stored note tokens in the whole opcode region, all reachable. The replayer's full state first repeats after the
+ *  voices have gone round part of their loops, so 60 of them are heard a second time before the grid's loop point. */
 const GOLDRUNNER_NOTES = 2078;
+const GOLDRUNNER_HEARD = 2138;
 
 function walk(name: string) {
   const bytes = load(name);
@@ -33,7 +35,9 @@ describe('Sound Factory voice walk', () => {
   it('goldrunner: one pass of the song, no phantom 0x8000 durations, 6 effects', () => {
     const { parse, events } = walk('goldrunner.psf');
     expect(events.filter((e) => e.duration >= 0x8000)).toEqual([]);
-    expect(events.filter((e) => e.isNote).length).toBe(GOLDRUNNER_NOTES);
+    const notes = events.filter((e) => e.isNote);
+    expect(new Set(notes.map((e) => e.fileOffset)).size).toBe(GOLDRUNNER_NOTES);
+    expect(notes.length).toBe(GOLDRUNNER_HEARD);
     expect(parse.effectsSeen).toBe(6);
   });
 });

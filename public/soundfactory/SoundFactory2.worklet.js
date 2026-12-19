@@ -36,6 +36,8 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
         try {
           if (this.handle) { this.module._sf_destroy(this.handle); this.handle = 0; }
           this.rowStep = data.rowStep > 0 ? data.rowStep : 1;
+          this.totalRows = data.totalRows > 0 ? data.totalRows : 0;
+          this.loopRows = data.loopRows > 0 ? data.loopRows : 0;
           const uint8Data = new Uint8Array(data.moduleData);
           const wasmPtr = this.module._malloc(uint8Data.length);
           if (!wasmPtr) { this.port.postMessage({ type: 'error', message: 'malloc failed' }); return; }
@@ -193,7 +195,11 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
     // patterns of 64 rows (soundFactoryGrid.ts), so the global row is floor(tick / rowStep); posted when it changes (the engine's onPositionUpdate).
     const playTick = this.module._sf_get_play_tick(this.handle);
     if (playTick >= 0) {
-      const globalRow = Math.floor(playTick / (this.rowStep || 1));
+      let globalRow = Math.floor(playTick / (this.rowStep || 1));
+      // Past the grid: round the song's loop (the same rule as lib/tracker/tickGridPosition loopRows), or hold the last row.
+      if (this.totalRows > 0 && globalRow >= this.totalRows) {
+        globalRow = this.loopRows > 0 ? this.totalRows - this.loopRows + (globalRow - this.totalRows) % this.loopRows : this.totalRows - 1;
+      }
       const songPos = Math.floor(globalRow / 64), playRow = globalRow % 64;
       if (songPos !== this._lastSongPos || playRow !== this._lastRow) {
         this._lastSongPos = songPos; this._lastRow = playRow;

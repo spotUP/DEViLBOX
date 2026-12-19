@@ -73,7 +73,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeSoundFactoryCell } from '@/engine/uade/encoders/SoundFactoryEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { readSfInstrParams, SF_INSTR_HEADER_SIZE, type SfInstrParams } from './soundFactoryInstrumentParams';
-import { buildSfGrid, type SfEffect } from './soundFactoryGrid';
+import { buildSfGrid, sfMainStep, type SfEffect } from './soundFactoryGrid';
 import { sfDecodeOperands, sfPresenceEffect } from './soundFactoryEffects';
 import {
   soundFactoryGridNote, soundFactoryOpcodeFor, soundFactoryPeriodMultiplier,
@@ -379,7 +379,19 @@ export interface NoteEvent {
   isNote: boolean;    // false: a pause
   fileOffset: number; // absolute file offset of this opcode (-1 if none)
   effects?: SfEffect[]; // effect opcodes that take effect at this event
+  /** What the replayer holds when it starts this event: note number played (opcode + transpose, 7 bits), instrument slot, transpose, pitch inputs. */
+  playedNote?: number;
+  slot?: number;
+  transpose?: number;
+  pitch?: SoundFactoryPitchParams;
 }
+
+/** The grid holds at most this many ticks of a song (about 22 minutes); a longer one gets a notice instead of a cut grid. */
+const MAX_TICKS = 65536;
+/** The replayer gives up on a voice that reads this many commands without a duration (soundfactory.c sf_next_note). */
+const MAX_COMMANDS_PER_TICK = 10000;
+/** Entries the replayer's GoSub / For stack holds (soundfactory.c SF_MAX_STACK); a push on a full stack is lost. */
+const SF_MAX_STACK = 64;
 
 export interface SoundFactoryParse {
   song: TrackerSong;
@@ -518,179 +530,154 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
     }
   }
 
-  // ── Extract notes from opcode stream ──────────────────────────────────
-  // Walk the opcode stream for each channel of the first sub-song and extract
-  // note events with their durations. Convert to a flat sequence of rows.
+  // ── Run the sequencer ─────────────────────────────────────────────────
+  // The replayer's own tick loop without its sound (soundfactory.c sf_play_tick, sf_handle_fade, sf_next_note): voices
+  // 3 to 0 share one instrument table, one request counter and the fade, so they are run together, tick by tick.
 
-  /** Walk one voice's stream into `events`; effect opcodes wait in `pending` for the next note or pause. */
-  function walkVoice(startOffset: number, events: NoteEvent[], pending: SfEffect[]): void {
-    let offset = startOffset;
-    let currentInstrId = 0;
-    let currentTranspose = 0; // SetTranspose: signed, added to every note opcode (soundfactory.c:549)
-    let currentVolume = 64;
-    const callStack: number[] = [];
-    const forStack: Array<{ count: number; returnOffset: number }> = [];
-    const visitedCmd = new Set<number>(); // start offset of every command walked so far
-    let steps = 0;
+  /** The voices' events over the whole song; `loopTick` is the tick it goes round to (-1: it ends), null when neither comes within MAX_TICKS. */
+  function runSequencer(startOffsets: readonly number[], mask: number): { events: NoteEvent[][]; ticks: number; loopTick: number } | null {
+    const voices = startOffsets.map((start, ch) => ({
+      start, pos: start, enabled: (mask & (1 << ch)) !== 0, duration: 1, transpose: 0, slot: 0, volume: 64,
+      stack: [] as number[], pending: [] as SfEffect[], events: [] as NoteEvent[], onset: 0,
+    }));
+    type Voice = (typeof voices)[number];
+    const soundTable = new Map<number, number>(); // slot -> record offset
+    let tableKey = '';
+    let requests = 0, waited = false;
+    let fade = 0, fadeSpeed = 0, fadeCounter = 0, fadeVolume = 0; // fade: 1 in, -1 out; volume 0 = full
 
-    while (offset < opcodes.length && steps < 65536) {
-      steps++;
+    /** The next stream byte; past the end the replayer reads 0 and stays. */
+    const next = (v: Voice): number => (v.pos >= 0 && v.pos < opcodes.length ? opcodes[v.pos++] : 0);
+    const word = (v: Voice): number => { const hi = next(v); return (hi << 8) | next(v); };
+    const long = (v: Voice): number => { const hi = word(v); return (hi << 16) | word(v); };
+    const push = (v: Voice, value: number): void => { if (v.stack.length < SF_MAX_STACK) v.stack.push(value); };
+    const instrumentOf = (v: Voice): number => instrOffsetToId.get(soundTable.get(v.slot) ?? -1) ?? 0;
 
-      visitedCmd.add(offset);
-      const opcode = u8(opcodes, offset++);
-
-      if (opcode < 0x80) {
-        // Note (0x00-0x7F) followed by uint16 duration
-        if (offset + 2 > opcodes.length) break;
-        const noteFileOff = HEADER_SIZE + (offset - 1); // file offset of note opcode byte
-        // Bit 15 only suppresses the envelope restart; the duration is the low 15 bits (soundfactory.c:561, :593).
-        const duration = u16BE(opcodes, offset) & 0x7fff; offset += 2;
-        const pitch = pitchForInstrument(currentInstrId);
-        const xmNote = soundFactoryGridNote(pitch, opcode + currentTranspose);
-        cellContext.set(noteFileOff, { pitch, transpose: currentTranspose });
-        events.push({ note: xmNote, instrId: currentInstrId, volume: currentVolume, duration, isNote: true, fileOffset: noteFileOff, effects: pending.splice(0) });
-        continue;
-      }
-
-      switch (opcode) {
-        case Op.Pause:
-        case Op.StopAndPause: {
-          if (offset + 2 > opcodes.length) return;
-          const pauseFileOff = HEADER_SIZE + (offset - 1); // file offset of pause opcode
-          cellContext.set(pauseFileOff, { pitch: pitchForInstrument(currentInstrId), transpose: currentTranspose });
-          const dur = u16BE(opcodes, offset); offset += 2;
-          events.push({ note: 0, instrId: 0, volume: 0, duration: dur, isNote: false, fileOffset: pauseFileOff, effects: pending.splice(0) });
-          // StopAndPause only mutes the channel for the pause; the voice then reads on (soundfactory.c:1019-1023).
-          break;
+    const readVoice = (v: Voice, tick: number): void => {
+      let instrId = instrumentOf(v); // looked up once a tick and on UseInstrument: a DefineInstrument alone is heard from the next tick
+      const emit = (e: Pick<NoteEvent, 'note' | 'isNote' | 'fileOffset'> & { playedNote?: number }): void => {
+        const pitch = pitchForInstrument(instrId);
+        if (e.fileOffset >= 0 && !cellContext.has(e.fileOffset)) cellContext.set(e.fileOffset, { pitch, transpose: v.transpose });
+        v.events.push({ ...e, instrId: e.isNote ? instrId : 0, volume: e.isNote ? v.volume : 0, duration: 0, effects: v.pending.splice(0), slot: v.slot, transpose: v.transpose, pitch });
+        v.onset = tick;
+      };
+      for (let n = 0; n < MAX_COMMANDS_PER_TICK; n++) {
+        const at = v.pos;
+        const opcode = next(v);
+        if (opcode < 0x80) {
+          // Bit 15 only suppresses the envelope restart; the duration is the low 15 bits. Duration 0: muted at once, reads on.
+          v.duration = word(v) & 0x7fff;
+          if (v.duration === 0) continue;
+          const played = opcode + v.transpose;
+          emit({ note: soundFactoryGridNote(pitchForInstrument(instrId), played), isNote: true, fileOffset: HEADER_SIZE + at, playedNote: played & 127 });
+          return;
         }
-
-        case Op.UseInstrument: {
-          if (offset < opcodes.length) {
-            const slot = u8(opcodes, offset++);
-            // Find instrument by slot index (sequential order)
-            if (slot < instrArray.length) currentInstrId = slot + 1;
-          }
-          break;
-        }
-
-        case Op.DefineInstrument: {
-          if (offset + 3 > opcodes.length) return;
-          offset++; // slot
-          const wordCount = u16BE(opcodes, offset); offset += 2;
-          const instrOffset = offset;
-          currentInstrId = instrOffsetToId.get(instrOffset) ?? currentInstrId;
-          const remaining = wordCount * 2 - 4;
-          if (remaining > 0) offset += remaining;
-          break;
-        }
-
-        case Op.Return:
-          if (callStack.length > 0) {
-            offset = callStack.pop()!;
-          } else {
+        switch (opcode) {
+          case Op.Pause:
+          case Op.StopAndPause:
+            v.duration = word(v);
+            emit({ note: 0, isNote: false, fileOffset: HEADER_SIZE + at });
             return;
+          case Op.UseInstrument:
+            v.slot = next(v);
+            instrId = instrumentOf(v);
+            break;
+          case Op.DefineInstrument: {
+            const slot = next(v);
+            const words = word(v);
+            soundTable.set(slot, v.pos);
+            tableKey = [...soundTable].sort((x, y) => x[0] - y[0]).join(';');
+            v.pos += words * 2 - 4;
+            break;
           }
-          break;
-
-        case Op.GoSub: {
-          if (offset + 4 > opcodes.length) return;
-          const rel = s32BE(opcodes, offset); offset += 4;
-          callStack.push(offset);
-          offset = (offset + rel) >>> 0; // relative to the end of the operand (soundfactory.c:744-757)
-          break;
-        }
-
-        case Op.Goto: {
-          if (offset + 4 > opcodes.length) return;
-          const rel = s32BE(opcodes, offset); offset += 4;
-          const target = (offset + rel) >>> 0; // relative to the end of the operand (soundfactory.c:744-757)
-          // Goto outside any sub-routine or For loop that lands on a command already walked is the song's loop
-          // point: one pass of the voice is done.
-          if (callStack.length === 0 && forStack.length === 0 && visitedCmd.has(target)) return;
-          offset = target;
-          break;
-        }
-
-        case Op.For: {
-          if (offset < opcodes.length) {
-            const count = u8(opcodes, offset++);
-            forStack.push({ count, returnOffset: offset });
+          case Op.Return: v.pos = v.stack.pop() ?? 0; break;
+          case Op.GoSub: { const rel = long(v); push(v, v.pos); v.pos += rel; break; } // relative to the end of the operand
+          case Op.Goto: { const rel = long(v); v.pos += rel; break; }
+          case Op.For: { const count = next(v); push(v, count); push(v, v.pos); break; }
+          case Op.Next: {
+            const back = v.stack.pop() ?? 0;
+            const count = ((v.stack.pop() ?? 0) - 1) & 255;
+            if (count !== 0) { v.pos = back; push(v, count); push(v, back); }
+            break;
           }
-          break;
-        }
-
-        case Op.Next: {
-          if (forStack.length > 0) {
-            const top = forStack[forStack.length - 1];
-            top.count--;
-            if (top.count > 0) {
-              offset = top.returnOffset;
-            } else {
-              forStack.pop();
-            }
+          case Op.Request: requests = (requests + 1) & 255; break;
+          case Op.WaitForRequest:
+            waited = true;
+            if (next(v) === requests) break;
+            v.pos -= 2; // asks again on the next tick
+            v.duration = 1;
+            emit({ note: 0, isNote: false, fileOffset: -1 });
+            return;
+          case Op.Loop:
+            v.pos = v.start; // the duration stays 0, so the 16-bit count runs a full round before the voice reads again
+            v.duration = 0;
+            emit({ note: 0, isNote: false, fileOffset: -1 });
+            return;
+          case Op.End: v.enabled = false; return;
+          default: {
+            // One effect per operand byte (soundFactoryEffects.ts), kept with its file offset for write-back.
+            const base = v.pos;
+            const ops = sfDecodeOperands(opcode, (i) => opcodes[base + i] ?? 0);
+            if (!ops) break;
+            const presence = sfPresenceEffect(opcode) !== undefined;
+            ops.forEach((o, i) => v.pending.push({ id: o.id, value: o.value, fileOffset: HEADER_SIZE + (presence ? base - 1 : base + i) }));
+            if (!presence) v.pos += ops.length;
+            const value = ops[0]?.value ?? 0;
+            if (opcode === Op.SetVolume) v.volume = Math.min(64, value);
+            else if (opcode === Op.SetTranspose) v.transpose = (value << 24) >> 24;
+            else if (opcode === Op.FadeOut) { fade = -1; fadeSpeed = value; fadeCounter = 0; }
+            else if (opcode === Op.FadeIn) { fade = 1; fadeSpeed = value; fadeCounter = 0; if (fadeVolume === 0) fadeVolume = 1; }
           }
-          break;
         }
+      }
+      v.enabled = false;
+    };
 
-        case Op.Loop:
-          // Restart from beginning — stop extraction to avoid infinite loop
-          return;
+    /** One tick of the fade; true when a fade out has ended the song. */
+    const stepFade = (): boolean => {
+      if (fade === 0) return false;
+      const sum = (fadeCounter + fadeSpeed) & 255;
+      fadeCounter = sum & 3;
+      const step = sum >> 2;
+      if (fade > 0) {
+        fadeVolume += step;
+        if (fadeVolume >= 256) { fade = 0; fadeVolume = 0; }
+        return false;
+      }
+      const full = fadeVolume === 0;
+      fadeVolume -= step;
+      if (!full && fadeVolume <= 0) return true;
+      fadeVolume &= 255;
+      return false;
+    };
 
-        case Op.End:
-          return;
-
-        case Op.Nop:
-        case Op.Request:
-          break;
-
-        case Op.WaitForRequest:
-          if (offset < opcodes.length) offset++;
-          break;
-
-        case Op.SetVolume:
-        case Op.SetFineTune:
-        case Op.SetTranspose:
-        case Op.FadeOut:
-        case Op.FadeIn:
-        case Op.Led:
-        case Op.OneShot:
-        case Op.Looping:
-        case Op.Portamento:
-        case Op.Tremolo:
-        case Op.Filter:
-        case Op.Arpeggio:
-        case Op.Vibrato:
-        case Op.Phasing:
-        case Op.SetAdsr: {
-          // One effect per operand byte (soundFactoryEffects.ts), kept with its file offset for write-back.
-          const base = offset;
-          const ops = sfDecodeOperands(opcode, (i) => (base + i < opcodes.length ? u8(opcodes, base + i) : undefined));
-          if (!ops) return;
-          const presence = sfPresenceEffect(opcode) !== undefined;
-          ops.forEach((o, i) => pending.push({ id: o.id, value: o.value, fileOffset: HEADER_SIZE + (presence ? base - 1 : base + i) }));
-          if (!presence) offset += ops.length;
-          if (opcode === Op.SetVolume) currentVolume = Math.min(64, ops[0].value);
-          if (opcode === Op.SetTranspose) currentTranspose = (ops[0].value << 24) >> 24;
-          break;
-        }
-
-        default:
-          break;
+    const seen = new Map<string, number>();
+    const finish = (ticks: number, loopTick: number) => {
+      for (const v of voices) {
+        if (v.enabled && v.events.length > 0) v.events[v.events.length - 1].duration = ticks - v.onset; // sounds across the end of the pass
+        // Effects after the last note or pause ride a zero-length trailing event.
+        if (v.pending.length > 0) v.events.push({ note: 0, instrId: 0, volume: 0, duration: 0, isNote: false, fileOffset: -1, effects: v.pending });
+      }
+      return { events: voices.map((v) => v.events), ticks, loopTick };
+    };
+    for (let tick = 0; tick <= MAX_TICKS; tick++) {
+      if (!voices.some((v) => v.enabled)) return finish(tick > 0 ? tick - 1 : 0, -1);
+      const key = `${voices.map((v) => (v.enabled ? `${v.pos},${v.duration},${v.transpose},${v.slot},${v.stack}` : '-')).join('|')}|${fade},${fadeSpeed},${fadeCounter},${fadeVolume}|${waited ? requests : ''}|${tableKey}`;
+      const before = seen.get(key);
+      // Played on to the next row start, so the grid has no cut last row.
+      if (before !== undefined && tick % sfMainStep(voices.map((v) => v.events)) === 0) return finish(tick, before);
+      if (before === undefined) seen.set(key, tick);
+      if (stepFade()) return finish(tick, -1);
+      for (let ch = voices.length - 1; ch >= 0; ch--) {
+        const v = voices[ch];
+        if (!v.enabled) continue;
+        v.duration = (v.duration - 1) & 0xffff;
+        if (v.duration !== 0) continue;
+        if (v.events.length > 0) v.events[v.events.length - 1].duration = tick - v.onset;
+        readVoice(v, tick);
       }
     }
-
-    return;
-  }
-
-  /** The events of a voice; effects after the last note or pause ride a zero-length trailing event. */
-  function extractNotesFromVoice(startOffset: number): NoteEvent[] {
-    const events: NoteEvent[] = [];
-    const pending: SfEffect[] = [];
-    walkVoice(startOffset, events, pending);
-    if (pending.length > 0) {
-      events.push({ note: 0, instrId: 0, volume: 0, duration: 0, isNote: false, fileOffset: -1, effects: pending.splice(0) });
-    }
-    return events;
+    return null;
   }
 
   // ── Build patterns from first sub-song ───────────────────────────────
@@ -699,22 +686,15 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
   const ROWS_PER_PATTERN = 64;
   const AMIGA_PAN = [-50, 50, 50, -50]; // LRRL
 
-  // Extract note events for each channel
-  const channelEvents: NoteEvent[][] = [];
-  for (let ch = 0; ch < NUM_CHANNELS; ch++) {
-    const startOff = song0.opcodeStartOffsets[ch];
-    const enabled = (song0.enabledChannels & (1 << ch)) !== 0;
-    if (enabled && startOff < opcodes.length) {
-      channelEvents.push(extractNotesFromVoice(startOff));
-    } else {
-      channelEvents.push([]);
-    }
-  }
-
   // Step grid (soundFactoryGrid.ts): 1 row = 1 song step on one fixed clock, notes off the step carry a delay,
   // a second note in a row goes to note column 2. File offsets stay parallel to the rows for getCellFileOffset.
   const MAX_ROWS = 16384; // safety cap to prevent browser freeze
-  const sfGrid = buildSfGrid(channelEvents, MAX_ROWS);
+  const run = runSequencer(song0.opcodeStartOffsets, song0.enabledChannels);
+  const fits = run !== null && Math.ceil(run.ticks / sfMainStep(run.events)) <= MAX_ROWS;
+  const gridUnmatchedReason = fits ? undefined
+    : 'This Sound Factory song neither ends nor repeats within the length the grid can hold, so no notes are shown.';
+  const channelEvents: NoteEvent[][] = fits ? run.events : [[], [], [], []];
+  const sfGrid = buildSfGrid(channelEvents, fits ? MAX_ROWS : ROWS_PER_PATTERN);
   const flatChannelRows = sfGrid.rows;
   const flatChannelOffsets = sfGrid.offsets;
 
@@ -805,6 +785,14 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
       const note = soundFactoryGridNote(ctx?.pitch ?? EMPTY_INSTRUMENT_PITCH, opcode + (ctx?.transpose ?? 0));
       return { note, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, ...carriers };
     },
+    // A GoSub or For body is stored once and heard several times: its grid cells are one stored cell, unless they are
+    // played with another instrument or transpose, where the same bytes are another note.
+    propagateSharedCells: true,
+    sharedCellKey: (pattern: number, row: number, channel: number): string => {
+      const globalRow = pattern * ROWS_PER_PATTERN + row;
+      const e = channelEvents[channel]?.[sfGrid.anchors[channel]?.[globalRow] ?? -1];
+      return e && e.fileOffset >= 0 ? `${e.fileOffset}:${e.transpose}:${e.instrId}` : `own:${channel}:${globalRow}`;
+    },
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       const globalRow = pattern * ROWS_PER_PATTERN + row;
       if (channel < 0 || channel >= flatChannelOffsets.length) return -1;
@@ -826,8 +814,12 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
     initialSpeed: sfGrid.step,
     initialBPM: 125, // a tick is 20 ms (50 Hz CIA): speed = step ticks per row at 125 BPM
     linearPeriods: false,
+    // Past its last row the replayer goes on from the tick it loops to, not from the top.
+    // shortcut: whole rows only, a loop that is not a multiple of the step shows up to one row off; needs a tick loop in TickGrid.
+    ...(fits && run.loopTick >= 0 ? { uadeLoopRows: Math.max(1, Math.round((run.ticks - run.loopTick) / sfGrid.step)) } : {}),
+    ...(gridUnmatchedReason ? { gridUnmatchedReason } : {}),
     soundFactoryFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-    uadePatternLayout,
+    ...(gridUnmatchedReason ? {} : { uadePatternLayout }),
   };
   return {
     song, effectOffsets: sfGrid.effectOffsets, voiceEvents: channelEvents, anchors: sfGrid.anchors, colAnchors: sfGrid.colAnchors, eventContext: cellContext,

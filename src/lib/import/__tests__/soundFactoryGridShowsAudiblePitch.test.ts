@@ -34,36 +34,38 @@ describe('Sound Factory grid shows the audible pitch', () => {
     expect(vi.mocked(parseSoundFactoryFile)).toHaveBeenCalledTimes(1);
 
     const notes = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.map((r) => r.note))).filter((n) => n > 0);
-    expect(notes.length).toBe(2078); // one pass of the song: the walk ends at the Goto loop point (was 4444 = loop body repeated up to the grid cap)
+    expect(notes.length).toBe(2138); // 2078 stored notes, 60 of them heard twice before the replayer's state repeats
     expect(notes.every((n) => n >= 1 && n <= 96)).toBe(true);
     // Every note inside the period table plays; the old naming left 319 past it.
     // The 9 left are real pitches above B-5 (instrument 1's 8-byte wave at C-7)
     // and one clamp, beyond noteToPeriod's 72-note table.
     expect(notes.filter((n) => noteToPeriod(n) <= 0).length).toBe(8); // one pass of the song (was 12: loop-body notes repeated by the buggy walk)
 
-    // Pattern 0, channel 2, row 5 (tick 30 on the 6-tick step; row 30 before the step grid): opcode 47 (B, octave 3) on instrument 1, an
-    // 8-byte looped wave at sampling period 428, octave 6. The replayer period
-    // is floor(428 * 17359 / 32768) * 8 = 1808, which sounds 3546895 / (1808 * 8)
-    // = 245.2 Hz: B3 (MIDI 59), grid note 48. The old grid showed opcode + 13 = 60.
+    // Pattern 0, channel 2, row 5 plays slot 14, the 1280-byte drum another voice defined (the slots are shared). The old
+    // per-voice walk missed that definition and named instrument 1 here.
+    expect(song.patterns[0].channels[1].rows[5].instrument).toBe(8);
+
+    // Pattern 1, channel 1, row 1 (tick 390): opcode 50 (D, octave 4) on instrument 1, an 8-byte looped wave at sampling
+    // period 428, octave 6. The replayer period floor(428 * 0.8909) * 4 = 1524 sounds 3546895 / (1524 * 8) = 290.9 Hz: D4 (MIDI 62), grid note 51.
     const layout = song.uadePatternLayout!;
-    const off = layout.getCellFileOffset!(0, 5, 1);
+    const off = layout.getCellFileOffset!(1, 1, 0);
     const opcode = raw[off];
-    const cell = song.patterns[0].channels[1].rows[5];
+    const cell = song.patterns[1].channels[0].rows[1];
     const inst = song.instruments.find((i) => i.id === cell.instrument)!;
     const pitch = inst.metadata!.soundFactoryPitch!;
-    expect({ opcode, instrument: cell.instrument }).toEqual({ opcode: 47, instrument: 1 });
+    expect({ opcode, instrument: cell.instrument }).toEqual({ opcode: 50, instrument: 1 });
     const period = soundFactoryPeriod(pitch, opcode);
-    expect(period).toBe(1808);
+    expect(period).toBe(1524);
     const heardHz = PAL / (period * pitch.sampleLength * 2);
-    expect(cell.note).toBe(48);
+    expect(cell.note).toBe(51);
     expect(Math.abs(xmNoteToMidi(cell.note)! - freqToMidi(heardHz))).toBeLessThan(0.5);
 
-    // The Sampler at that grid note plays the replayer's byte rate (3546895 / 1808
-    // = 1961.8 bytes/s) within table rounding.
+    // The Sampler at that grid note plays the replayer's byte rate (3546895 / 1524
+    // = 2327.4 bytes/s) within table rounding.
     const productBytesPerSec = samplePlaybackRate(inst, cell.note) * (inst.sample?.sampleRate ?? 0);
     expect(Math.abs(productBytesPerSec / (PAL / period) - 1)).toBeLessThan(0.015);
 
     // decodeCell (chip RAM read-back) names the stored opcode the same way.
-    expect(layout.decodeCell!(raw.slice(off, off + 3), off).note).toBe(48);
+    expect(layout.decodeCell!(raw.slice(off, off + 3), off).note).toBe(51);
   });
 });

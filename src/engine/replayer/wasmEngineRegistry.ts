@@ -1113,7 +1113,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     suppressNotes: true,
     fileDataKey: 'soundFactoryFileData',
     loadMethod: 'loadTune',
-    getLoadArgs: (song) => [song.initialSpeed],
+    getLoadArgs: (song) => [song.initialSpeed, song.songPositions.reduce((n, p) => n + (song.patterns[p]?.length ?? 0), 0), song.uadeLoopRows ?? 0],
     supportsPause: false,
     supportsResume: false,
     needsDirectRouting: true,

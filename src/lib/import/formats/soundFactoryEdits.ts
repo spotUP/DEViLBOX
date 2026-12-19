@@ -14,7 +14,7 @@
  */
 import type { Pattern, TrackerCell } from '@/types';
 import { getColumnField, maxNoteColumns } from '@/lib/tracker/noteColumns';
-import { parseSoundFactoryWithEffects } from './SoundFactoryParser';
+import { parseSoundFactoryWithEffects, type NoteEvent } from './SoundFactoryParser';
 import { SF_FX_ROW_OFFSET, SF_MAX_EFFECT_SLOTS } from './soundFactoryGrid';
 import { sfEncodeEffects, sfNormalizeEffects } from './soundFactoryEffects';
 import { soundFactoryOpcodeFor } from './soundFactoryPitch';
@@ -93,18 +93,37 @@ export function writeSoundFactory(sourceBytes: Uint8Array, edited: readonly Patt
   const duration = (i: number): number => (bytes[i][1] << 8) | bytes[i][2];
   const setDuration = (i: number, d: number): void => { bytes[i][1] = (d >> 8) & 255; bytes[i][2] = d & 255; };
   const base = parse.song.patterns;
-  /** Set the note of the command token `tok` (its event opcode at `fileOffset`): pause <-> note, pitch from the recorded context. */
-  const writeNote = (toks: Uint8Array[], tok: number, fileOffset: number, note: number, where: string): void => {
-    const ctx = parse.eventContext.get(fileOffset);
+  // A command in a GoSub or For body is heard several times but stored once: each of its edits is written once.
+  const written = new Map<string, string>();
+  /** True the first time `what` is written; a later cell with another value for the same command gets a warning. */
+  const once = (what: string, value: string, where: string): boolean => {
+    const had = written.get(what);
+    if (had === undefined) { written.set(what, value); return true; }
+    if (had !== value) warnings.push(`${where}: this command is shared with an earlier row that was changed differently; not written`);
+    return false;
+  };
+  /** How often each command is heard, per voice. */
+  const heard = parse.voiceEvents.map((ev) => ev.reduce((m, e) => m.set(e.fileOffset, (m.get(e.fileOffset) ?? 0) + 1), new Map<number, number>()));
+
+  /** Set the note of the command token `tok` (the opcode of event `ev`): pause <-> note, pitch from the event's own instrument and transpose. */
+  const writeNote = (toks: Uint8Array[], tok: number, ev: NoteEvent, note: number, where: string): void => {
+    const ctx = ev.pitch ? { pitch: ev.pitch, transpose: ev.transpose ?? 0 } : undefined;
+    const opcode = note === 0 ? OP_PAUSE : ctx ? soundFactoryOpcodeFor(ctx.pitch, note, ctx.transpose) : -1;
+    if (!once(`note:${tok}`, String(opcode), where)) return;
     if (toks[tok][0] === 0x99) warnings.push(`${where}: a stop-and-pause command keeps its note`);
-    else if (note === 0) toks[tok][0] = OP_PAUSE;
-    else if (ctx) toks[tok][0] = soundFactoryOpcodeFor(ctx.pitch, note, ctx.transpose);
+    else if (opcode >= 0) toks[tok][0] = opcode;
     else warnings.push(`${where}: no pitch context for this command; note not written`);
   };
 
   /** Move the onset of event `ai` (command token `anchor`) later by `d` ticks: the previous event's duration grows, its own shrinks. */
   const moveOnset = (c: number, ai: number, anchor: number, insertAt: number, d: number, shown: number, where: string): void => {
+    if (!once(`delay:${anchor}`, String(d), where)) return;
     const prev = ai > 0 ? parse.voiceEvents[c][ai - 1] : undefined;
+    const times = heard[c].get(parse.voiceEvents[c][ai].fileOffset) ?? 1;
+    if (times !== (prev ? heard[c].get(prev.fileOffset) ?? 1 : 1)) {
+      warnings.push(`${where}: delay ${shown} would shift the repeats of this command; not written`);
+      return;
+    }
     const prevTok = prev && prev.fileOffset >= 0 ? at(prev.fileOffset) : -1;
     if (prevTok >= 0 && duration(prevTok) + d >= 0 && duration(anchor) - d >= 0 && duration(prevTok) + d <= 0xffff) {
       setDuration(prevTok, duration(prevTok) + d);
@@ -143,7 +162,7 @@ export function writeSoundFactory(sourceBytes: Uint8Array, edited: readonly Patt
       if (!xev || xTok < 0) { warnings.push(`${where} note column ${k + 1}: no command to edit here; not written`); continue; }
       sfWriterStats.extraColumnWrites++;
       res.patched++;
-      if (xNoteChanged) writeNote(bytes, xTok, xev.fileOffset, nowNote, where);
+      if (xNoteChanged) writeNote(bytes, xTok, xev, nowNote, where);
       if (xDelay !== xDelayWas) {
         const fx = [...new Set((xev.effects ?? []).map((f) => at(f.fileOffset)))].sort((x, y) => x - y);
         moveOnset(c, xi, xTok, fx.length > 0 ? fx[0] : xTok, xDelay - xDelayWas, xDelay, `${where} note column ${k + 1}`);
@@ -163,10 +182,10 @@ export function writeSoundFactory(sourceBytes: Uint8Array, edited: readonly Patt
     if (delayChanged) moveOnset(c, ai, anchor, insertAt, now.delay - old.delay, now.delay, where);
 
     if (noteChanged) {
-      writeNote(bytes, anchor, ev.fileOffset, a.note ?? 0, where);
+      writeNote(bytes, anchor, ev, a.note ?? 0, where);
     }
 
-    if (fxChanged) {
+    if (fxChanged && once(`fx:${anchor}`, JSON.stringify(sfNormalizeEffects(now.fx)), where)) {
       for (const i of fxTokens) edit.dropped.add(i);
       insert(insertAt, sfEncodeEffects(sfNormalizeEffects(now.fx), warnings, where));
     }
