@@ -332,3 +332,53 @@ export function buildJasonBrookeGrid(buf: Uint8Array): JbGrid | null {
   };
   return { pattern, layout, rowTicks };
 }
+
+export interface JbSample { pcm: Uint8Array; loopStart: number; loopEnd: number }
+
+/**
+ * The samples by the number the grid shows less one, as the player reads them (third-party/nuade/players/jasonbrooke).
+ * Version A: records of ten bytes (period multiplier, file offset, length in bytes, loop start or a negative number),
+ * up to the first sample they point at; a loop runs to the sample's end. The silent and the pulse-width sample are none.
+ * Version B: looped blocks of 128 bytes, up to the first table after them.
+ */
+export function jasonBrookeSamples(b: Uint8Array): Array<JbSample | null> {
+  const a = jasonBrookeATables(b);
+  if (!a) return jasonBrookeBTables(b) ? versionBBlocks(b) : [];
+  const entry = findVersionA(b), end = entry + SEARCH;
+  const pulse = find(b, entry, end, '41fa xxxx');
+  const site = find(b, entry, end, 'c2fc 000a 45fa xxxx');
+  const own = find(b, site, end, '4bfa xxxx 45fa xxxx');
+  const silence = own >= 0 ? own : find(b, site, end, '43fa xxxx 45fa xxxx');
+  if (pulse < 0 || site < 0 || silence < 0) return [];
+  const unused = [pc16(b, pulse + 2), pc16(b, silence + 2)];
+  const out: Array<JbSample | null> = [];
+  for (let limit = b.length, at = a.samples; out.length < 256 && at + 10 <= limit; at += 10) {
+    const start = ((u16(b, at + 2) << 16) | u16(b, at + 4)) >>> 0;
+    const bytes = u16(b, at + 6), loop = s16(b, at + 8);
+    if (start + bytes > b.length) break;
+    const real = !unused.includes(start);
+    if (start > a.samples && real) limit = Math.min(limit, start);
+    const loops = loop >= 0 && loop < bytes;
+    out.push(real && bytes > 0 ? { pcm: b.slice(start, start + bytes), loopStart: loops ? loop : 0, loopEnd: loops ? bytes : 0 } : null);
+  }
+  return out;
+}
+
+function versionBBlocks(b: Uint8Array): JbSample[] {
+  const at = (p: string, from = 0) => find(b, from, SEARCH, p);
+  const pitch = at('43fa xxxx'), start = at('103b 00xx');
+  const master = at('123a xxxx b23c 0040', start), periods = at('323b 00xx', start);
+  const codes = at('117b 00xx 0016'), site = at('ef40 45fa xxxx d4c0'), song = at('137b 00xx');
+  const relative = at('1171 00xx 000f', start);
+  if ([pitch, start, periods, codes, site, song].some((o) => o < 0)) return [];
+  const pitches = pc16(b, pitch + 2);
+  const ownBase = u16(b, start - 4) === 0x45fa;
+  if (!ownBase && relative < 0) return [];
+  const envelope = ownBase ? pc16(b, start - 2) : pitches + ((u8(b, relative + 3) << 24) >> 24);
+  const blocks = pc16(b, site + 4);
+  const tables = [master < 0 ? 0 : pc16(b, master + 2), pitches, pc8(b, start + 2), envelope, pc8(b, periods + 2), pc8(b, codes + 2), pc8(b, song + 2) - 1];
+  const end = Math.min(b.length, ...tables.filter((o) => o > blocks));
+  return Array.from({ length: Math.max(0, (end - blocks) >> 7) }, (_, n) => ({
+    pcm: b.slice(blocks + n * 128, blocks + (n + 1) * 128), loopStart: 0, loopEnd: 128,
+  }));
+}

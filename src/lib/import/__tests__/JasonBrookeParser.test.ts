@@ -43,10 +43,9 @@ describe('parseJasonBrookeFile — 1943.jb', () => {
     expect(report.numChannels).toBeGreaterThan(0);
   });
 
-  it('creates 1 placeholder instrument (no names in format)', () => {
+  it('creates one instrument per sample record (no names in format)', () => {
     const song = parseJasonBrookeFile(loadBuf(FILE1), '1943.jb');
-    // Jason Brooke is a compiled 68k executable — single placeholder instrument
-    expect(song.instruments).toHaveLength(1);
+    expect(song.instruments).toHaveLength(13);
     expect(song.instruments[0].name).toBe('');
   });
 
@@ -73,8 +72,8 @@ describe('parseJasonBrookeFile — afterburner ii.jb', () => {
     expect(report.numChannels).toBeGreaterThan(0);
   });
 
-  it('creates 1 placeholder instrument', () => {
+  it('creates one instrument per sample record', () => {
     const song = parseJasonBrookeFile(loadBuf(FILE2), 'afterburner ii.jb');
-    expect(song.instruments).toHaveLength(1);
+    expect(song.instruments).toHaveLength(13);
   });
 });

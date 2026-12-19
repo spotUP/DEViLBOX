@@ -20,7 +20,8 @@ import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder'
  * Extension format (common rips): songname.jcbo, songname.jcb, songname.jb
  * Checks jcbo. before jcb. to avoid false matches.
  */
-import { buildJasonBrookeGrid } from './JasonBrookeGrid';
+import { buildJasonBrookeGrid, jasonBrookeSamples } from './JasonBrookeGrid';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 export function isJasonBrookeFormat(
   _buffer: ArrayBuffer | Uint8Array,
@@ -42,10 +43,13 @@ export function parseJasonBrookeFile(buffer: ArrayBuffer, filename: string): Tra
   // Strip any recognised prefix
   const moduleName = baseName.replace(/^(jcbo|jcb|jb)\./i, '') || baseName;
 
-  const instruments: InstrumentConfig[] = [{
-    id: 1, name: '', type: 'synth' as const,
-    synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig];
+  // A number whose record holds no sample keeps an empty slot.
+  const found = jasonBrookeSamples(new Uint8Array(buffer));
+  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, found.length) }, (_, i) => {
+    const s = found[i];
+    if (s) return createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
+    return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   const emptyRows = Array.from({ length: 64 }, () => ({
     note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
