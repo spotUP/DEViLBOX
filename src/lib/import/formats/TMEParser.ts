@@ -32,6 +32,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { decodeTmeCell, encodeTmeCell, tmeFieldPatches, tmeStoredNote, TME_STEP_SIZE } from '@/engine/uade/encoders/TMEEncoder';
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -51,6 +52,8 @@ const POSITIONS_OFFSET = 0x1aaa;
 const VOICES = 4;
 const POSITION_SIZE = VOICES * 3;
 const ROWS = 32;
+const COMMAND_LIST_COUNT = 256;
+const COMMAND_SIZE = 4;
 const TRACK_SIZE = ROWS * TME_STEP_SIZE;
 const FLAG_ABSOLUTE_NOTE = 0x04;
 const FLAG_ABSOLUTE_INSTRUMENT = 0x08;
@@ -106,11 +109,52 @@ export function isTMEFormat(buffer: ArrayBuffer | Uint8Array): boolean {
 
 // ── Main parser ─────────────────────────────────────────────────────────────
 
+/** The samples follow the steps and the 256 command lists, each of which ends with a command whose first byte is 0. */
+function sampleBase(buf: Uint8Array): number {
+  let at = POSITIONS_OFFSET + u16BE(buf, POSITION_COUNT_OFFSET) * POSITION_SIZE + u16BE(buf, STEP_COUNT_OFFSET) * TME_STEP_SIZE;
+  for (let list = 0; list < COMMAND_LIST_COUNT; list++) {
+    while (at < buf.length && buf[at] !== 0) at += COMMAND_SIZE;
+    at += COMMAND_SIZE;
+  }
+  return at;
+}
+
+/**
+ * The instruments as the player reads them (musicalenlightenment.c parse_instruments, tme_instrument_pcm): a record
+ * without a name has no sample. A named one whose sample the file does not hold keeps its name in an empty slot.
+ */
+function readInstruments(buf: Uint8Array): InstrumentConfig[] {
+  const out: InstrumentConfig[] = [];
+  let at = sampleBase(buf);
+  for (let i = 0; i < INSTRUMENT_COUNT; i++) {
+    const rec = INSTRUMENTS_OFFSET + i * INSTRUMENT_SIZE;
+    if (buf[rec + INSTRUMENT_NAME_AT] === 0) continue;
+    let name = '';
+    for (let j = 0; j < 32 && buf[rec + INSTRUMENT_NAME_AT + j] !== 0; j++) {
+      const c = buf[rec + INSTRUMENT_NAME_AT + j];
+      if (c >= 0x20 && c < 0x7f) name += String.fromCharCode(c);
+    }
+    const bytes = Math.min((u16BE(buf, rec + 0x0a) || 0x10000) * 2, buf.length - at); // a length of 0 plays 65536 words
+    if (bytes <= 0) {
+      out.push({ id: i + 1, name, type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig);
+      continue;
+    }
+    const loopStart = u32BE(buf, rec + 0x0c) * 2;
+    const loopWords = u16BE(buf, rec + 0x12);
+    const loops = loopWords > 1 && loopStart < bytes;
+    const start = at & ~1; // Paula reads from an even address
+    out.push(createSamplerInstrument(i + 1, name, buf.subarray(start, start + bytes), Math.min(buf[rec + 0x38], 64),
+      AMIGA_RATE_AT_C2, loops ? loopStart : 0, loops ? Math.min(loopStart + loopWords * 2, bytes) : 0));
+    at += u32BE(buf, rec + 4);
+  }
+  return out;
+}
+
 /**
  * Parse a TME module file into a TrackerSong.
  *
- * Extracts the subsong count from the binary header and builds 31 placeholder
- * instruments. Actual audio playback is always delegated to UADE.
+ * Extracts the subsong count from the binary header, the instruments and the
+ * grid. Actual audio playback is always delegated to UADE.
  *
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive the module name)
@@ -136,17 +180,7 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
   const rawSubsongs = buf[5];
   const subsongCount = Math.min(Math.max(rawSubsongs + 1, 1), MAX_SUBSONGS);
 
-  // ── Instruments: the names the module stores ────────────────────────────
-
-  const instruments: InstrumentConfig[] = Array.from({ length: INSTRUMENT_COUNT }, (_, i) => {
-    const at = INSTRUMENTS_OFFSET + i * INSTRUMENT_SIZE + INSTRUMENT_NAME_AT;
-    let name = '';
-    for (let j = 0; j < 32 && buf[at + j] !== 0; j++) {
-      const c = buf[at + j];
-      if (c >= 0x20 && c < 0x7f) name += String.fromCharCode(c);
-    }
-    return { id: i + 1, name, type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
-  });
+  const instruments = readInstruments(buf);
 
   // ── Grid: one pattern per position, four voices of the position's tracks (32 rows) ──
 
