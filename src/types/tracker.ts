@@ -8,6 +8,7 @@ import type { ChopEvent, ChopOptions } from '@/lib/audio/BreakPatternGenerator';
 import type { SampleSlicing, SliceHitClass } from './beatSlicer';
 import type { EffectNotation } from '@/lib/tracker/effectNotation';
 import type { NoteColumnCell } from '@/lib/tracker/noteColumns';
+import type { SunVoxSource } from '@/lib/song/sunvoxTimeline';
 
 /**
  * XM-Compatible Note Value
@@ -211,6 +212,7 @@ export interface ChannelData {
     maxVoices?: number;  // Max simultaneous voices per channel (default unlimited; 1-16)
     systemId?: number | string; // System preset identifier (number for Furnace fileID)
     sunvoxModuleId?: number; // SunVox module ID for SunVox channels
+    sunvoxSource?: SunVoxSource; // The SunVox pattern, track and line these rows were read from
   };
 }
 

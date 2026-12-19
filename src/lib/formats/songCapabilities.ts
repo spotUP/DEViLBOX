@@ -14,6 +14,7 @@ export { editorOfMode, hasOwnGridEditor } from './EditableFormatRegistry';
 import type { FormatConstraints } from '@lib/formatCompatibility';
 import { furnaceChipFamilies } from './furnaceChipFamilies';
 import type { SynthType } from '@typedefs/instrument';
+import { TRACKER_SUB_VIEWS } from '@/stores/uiViews';
 import { isPitchedNote, noteValueName, NOTE_HIGHEST } from '@lib/tracker/noteValue';
 
 export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid' | 'note-off' | 'pattern-edit'
@@ -356,8 +357,8 @@ export function formatColumnVisibility<T extends { volume: boolean; effect2: boo
 
 /**
  * Tracker sub-views a song can open: Matrix, Grid and Piano Roll edit the tracker store's pattern grid,
- * so a stream format keeps Tracker only. GoatTracker projects its song into that store (gtTrackerProjection).
+ * so a stream format keeps Tracker only. A stored name that is no sub-view (any more) fits no song. GoatTracker projects its song into that store (gtTrackerProjection).
  */
 export function trackerViewFits(caps: Pick<SongCapabilities, 'has' | 'ui'>, mode: string): boolean {
-  return mode === 'tracker' || caps.has('pattern-grid');
+  return mode === 'tracker' || ((TRACKER_SUB_VIEWS as readonly string[]).includes(mode) && caps.has('pattern-grid'));
 }

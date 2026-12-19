@@ -36,6 +36,7 @@ import { computeSongDBHash, lookupSongDB } from '@/lib/songdb';
 
 import { clearExplicitlySaved } from '@/lib/persistence/explicitSave';
 import { applySong } from '@/lib/song/applySong';
+import { countSunVoxEventsNotShown, sliceSunVoxTimeline, sunVoxEventToCell } from '@/lib/song/sunvoxTimeline';
 import { parseSongFile, songFileToSong } from '@/lib/uprough/songFile';
 import { emptyPattern } from '@/lib/import/formats/Sc68Parser';
 import { nativeGridHasNotes } from '@/lib/import/uadeScanQuality';
@@ -709,126 +710,63 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
       const bpm = meta?.bpm && meta.bpm > 0 ? meta.bpm : 125;
 
       // --- Build DEViLBOX patterns from real SunVox pattern data ---
-      // SunVox uses a 2D timeline: patterns at (x, y) where x=time position,
-      // y=track offset. Patterns at the same x play simultaneously (different voices).
       const svPatterns = preSunVoxPatterns as SunVoxPatternData[] | null;
-      if (svPatterns) {
-        const xGroups = new Map<number, number>();
-        for (const p of svPatterns) { xGroups.set(p.x, (xGroups.get(p.x) ?? 0) + 1); }
-        console.log('[SunVox] pattern layout:', svPatterns.length, 'patterns,',
-          xGroups.size, 'unique x positions, tracks per pattern:',
-          svPatterns.slice(0, 10).map(p => `pat${p.patIndex} "${p.patName}" x=${p.x} y=${p.y} ${p.tracks}t/${p.lines}l clone=${p.cloneOf}`));
-      }
       const channelColors = [
         '#facc15', '#34d399', '#60a5fa', '#f472b6', '#a78bfa',
         '#fb923c', '#38bdf8', '#4ade80', '#e879f9', '#fbbf24',
       ];
 
-      let patternsToLoad;
+      let patternsToLoad: Pattern[];
       if (svPatterns && svPatterns.length > 0) {
-        // ── Timeline-aware pattern merging ──
-        // SunVox uses a 2D timeline: patterns at the same X position play simultaneously.
-        // Group by X, merge tracks from all patterns in the group into one multi-channel
-        // tracker pattern. This lets the user mute/solo individual parts.
-
-        // Helper: convert a SunVox event to a tracker row
-        const eventToRow = (ev: { note: number; vel: number; module: number; ctl: number; ctlVal: number } | undefined, fallbackInstrId: number) => {
-          if (!ev || (ev.note === 0 && ev.vel === 0 && ev.module < 0 && ev.ctl === 0)) return { ...emptyRow };
-          const volume = ev.vel === 0 ? 0 : Math.max(1, Math.round(ev.vel * 64 / 129));
-          const evInstrId = ev.module >= 1 ? (svModToInstrIdx.get(ev.module) ?? fallbackInstrId) : fallbackInstrId;
-          const note = ev.note === 128 ? 97 : (ev.note >= 129 ? 0 : ev.note);
-          const ee = ev.ctl & 0xFF;
-          const cc = (ev.ctl >> 8) & 0xFF;
-          return { note, instrument: evInstrId, volume, effTyp: ee, eff: ee > 0 ? ev.ctlVal : 0, effTyp2: cc, eff2: cc > 0 ? ev.ctlVal : 0 };
-        };
-
-        // Helper: build channels from a single SunVox pattern
-        const buildChannels = (svPat: typeof svPatterns[0], colorOffset: number) => {
-          return Array.from({ length: svPat.tracks }, (_, t) => {
-            const modCounts = new Map<number, number>();
-            for (let l = 0; l < svPat.lines; l++) {
-              const ev = svPat.notes[t]?.[l];
-              if (ev && ev.module >= 1) modCounts.set(ev.module, (modCounts.get(ev.module) ?? 0) + 1);
-            }
-            let dominantMod = -1, maxCnt = 0;
-            for (const [id, cnt] of modCounts) { if (cnt > maxCnt) { maxCnt = cnt; dominantMod = id; } }
-            const chName = dominantMod >= 0 ? (moduleNameMap.get(dominantMod) ?? (svPat.patName || `Track ${t + 1}`)) : (svPat.patName || `Track ${t + 1}`);
-            const instrId = dominantMod >= 0 ? (svModToInstrIdx.get(dominantMod) ?? 1) : 1;
-            return { chName, instrId, svPat, trackIdx: t, colorIdx: colorOffset + t };
-          });
-        };
-
-        // Group patterns by X position (simultaneous patterns share an X)
-        const xMap = new Map<number, typeof svPatterns>();
-        for (const p of svPatterns) {
-          const group = xMap.get(p.x) ?? [];
-          group.push(p);
-          xMap.set(p.x, group);
+        patternsToLoad = sliceSunVoxTimeline(svPatterns).map((slice, sliceIdx) => ({
+          id: `svpat-${Date.now()}-${sliceIdx}`,
+          name: slice.names.join(' + ') || `Position ${sliceIdx + 1}`,
+          length: slice.length,
+          channels: slice.channels.map((ch, c) => {
+            // The channel carries the name of the module most of its events address.
+            const counts = new Map<number, number>();
+            for (const ev of ch?.events ?? []) if (ev.module >= 1) counts.set(ev.module, (counts.get(ev.module) ?? 0) + 1);
+            const module = [...counts].sort((x, y) => y[1] - x[1])[0]?.[0] ?? -1;
+            return {
+              id: `ch-svox-${Date.now()}-${sliceIdx}-${c}`,
+              name: moduleNameMap.get(module) ?? `Track ${c + 1}`,
+              muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
+              instrumentId: svModToInstrIdx.get(module) ?? 1,
+              color: channelColors[c % channelColors.length],
+              // SunVox effect and controller codes are raw bytes, written as two hex digits.
+              channelMeta: { importedFromMOD: false, effectCols: 2, effectNotation: 'furnace' as const, sunvoxSource: ch?.source },
+              rows: Array.from({ length: slice.length }, (_, r) =>
+                ch?.events[r] ? sunVoxEventToCell(ch.events[r], svModToInstrIdx) : { ...emptyRow }),
+            };
+          }),
+        }));
+        const notShown = countSunVoxEventsNotShown(svPatterns, svModToInstrIdx);
+        if (notShown > 0) {
+          notify.warning(`${notShown} SunVox events hold a value the grid cannot show in full. The song plays them as written.`);
         }
-        // Sort by X position (timeline order)
-        const sortedXPositions = [...xMap.keys()].sort((a, b) => a - b);
-
-        let globalChIdx = 0;
-        patternsToLoad = sortedXPositions.map((xPos, groupIdx) => {
-          const group = xMap.get(xPos)!;
-          // Sort within group by Y position (vertical track order)
-          group.sort((a, b) => a.y - b.y);
-
-          // Find the longest pattern in this group (pad shorter ones with empty rows)
-          const maxLines = Math.max(...group.map(p => p.lines));
-
-          // Build channels from all patterns in this group
-          const channels: any[] = [];
-          const names: string[] = [];
-          for (const svPat of group) {
-            const chInfos = buildChannels(svPat, globalChIdx);
-            for (const info of chInfos) {
-              const rows = Array.from({ length: maxLines }, (_, l) =>
-                l < info.svPat.lines ? eventToRow(info.svPat.notes[info.trackIdx]?.[l], info.instrId) : { ...emptyRow }
-              );
-              channels.push({
-                id: `ch-svox-${Date.now()}-${groupIdx}-${channels.length}`,
-                name: info.chName, muted: false, solo: false, collapsed: false,
-                volume: 100, pan: 0, instrumentId: info.instrId,
-                color: channelColors[info.colorIdx % channelColors.length], rows,
-              });
-            }
-            names.push(svPat.patName || '');
-            globalChIdx += svPat.tracks;
-          }
-
-          // Name: join pattern names in the group, or use first non-empty
-          const patName = names.filter(Boolean).join(' + ') || `Position ${groupIdx + 1}`;
-          return { id: `svpat-${Date.now()}-${groupIdx}`, name: patName, length: maxLines, channels };
-        });
-        console.log('[SunVox] loaded', patternsToLoad.length, 'merged patterns from', svPatterns.length, 'SunVox patterns',
-          `(${sortedXPositions.length} timeline positions)`,
-          patternsToLoad.slice(0, 5).map(p => `"${p.name}":${p.channels.length}ch/${p.length}l`));
       } else {
-        // Fallback: single pattern with one channel per generator
-        const now = Date.now();
-        const channels = generators.map((gen, idx) => {
-          const instrId = svModToInstrIdx.get(gen.id) ?? 1;
-          const rows = Array.from({ length: PATTERN_LEN }, (_, i) =>
-            i === 0 ? { note: 49, instrument: instrId, volume: 64, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 } : { ...emptyRow }
-          );
-          return { id: `ch-svox-${now}-${idx}`, name: gen.name, muted: false, solo: false, collapsed: false, volume: 100, pan: 0, instrumentId: instrId, color: channelColors[idx % channelColors.length], rows };
-        });
-        patternsToLoad = [{ id: `svox-${Date.now()}`, name, length: PATTERN_LEN, channels }];
+        // A project without patterns: one empty channel per generator.
+        patternsToLoad = [{
+          id: `svox-${Date.now()}`, name, length: PATTERN_LEN,
+          channels: generators.map((gen, idx) => ({
+            id: `ch-svox-${Date.now()}-${idx}`, name: gen.name, muted: false, solo: false, collapsed: false,
+            volume: 100, pan: 0, instrumentId: svModToInstrIdx.get(gen.id) ?? 1,
+            color: channelColors[idx % channelColors.length],
+            rows: Array.from({ length: PATTERN_LEN }, () => ({ ...emptyRow })),
+          })),
+        }];
       }
 
       await applySong({
-        instruments: svInstruments, patterns: patternsToLoad as Pattern[], order: patternsToLoad.map((_, i) => i),
-        bpm, speed: 6,
+        instruments: svInstruments, patterns: patternsToLoad, order: patternsToLoad.map((_, i) => i),
+        bpm, speed: meta?.speed && meta.speed > 0 ? meta.speed : 6,
         metadata: { name, description: `Imported from ${file.name} (${generators.length} instruments, ${extractedModules.length} modules)` },
         originalModuleData: null,
         engine: { sunvoxFileData: preReadBuf!.slice(0) },
       }, 'import');
       if (svInstruments.length > 0) useInstrumentStore.getState().setCurrentInstrument(svInstruments[0].id);
 
-      // Auto-switch to SunVox channel view
       useUIStore.getState().setActiveView('tracker');
-      useUIStore.getState().setTrackerViewMode('sunvox');
 
       return { success: true, message: `Loaded SunVox: ${name} — ${generators.length} instruments, ${patternsToLoad.length} pattern(s)` };
     }
@@ -845,11 +783,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
         controlValues: {} as Record<string, number>,
       },
     });
-    const rows = Array.from({ length: PATTERN_LEN }, (_, i) =>
-      i === 0
-        ? { note: 49, instrument: songInstrument.id, volume: 64, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }
-        : { ...emptyRow }
-    );
+    const rows = Array.from({ length: PATTERN_LEN }, () => ({ ...emptyRow }));
     const pattern = {
       id: `svox-${Date.now()}`,
       name,
@@ -878,9 +812,9 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
     }, 'import');
     useInstrumentStore.getState().setCurrentInstrument(songInstrument.id);
 
-    // Auto-switch to SunVox channel view
     useUIStore.getState().setActiveView('tracker');
-    useUIStore.getState().setTrackerViewMode('sunvox');
+    // The sequencer plays the song, but its patterns could not be read.
+    notify.warning(`The patterns of "${name}" could not be read. The song plays, but the grid is empty.`);
 
     return { success: true, message: `Loaded SunVox project: ${name}` };
   }

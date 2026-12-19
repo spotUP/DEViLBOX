@@ -8,12 +8,15 @@
  * The MCP tool once offered 'mixer', 'studio', 'arrangement', 'split' and
  * 'pianoroll' and wrote them straight into activeView, which leaves the page
  * with no view mounted (2026-10-12).
+ *
+ * A sub-view is listed here only while TrackerView draws it: the 'sunvox' name outlived its Pixi view and
+ * left every SunVox song on an empty editor (2026-12-19).
  */
 
 export const MAIN_VIEWS = ['tracker', 'dj', 'drumpad', 'vj'] as const;
 export type MainView = typeof MAIN_VIEWS[number];
 
-export const TRACKER_SUB_VIEWS = ['tracker', 'grid', 'pianoroll', 'matrix', 'sunvox'] as const;
+export const TRACKER_SUB_VIEWS = ['tracker', 'grid', 'pianoroll', 'matrix'] as const;
 export type TrackerSubView = typeof TRACKER_SUB_VIEWS[number];
 
 /** Every name a view switch accepts: the main views plus the tracker sub-views. */

@@ -45,6 +45,8 @@ import { hippelLinkedEdits, hippelSpansFor } from '@/engine/hippel/hippelLinkedC
 import { aonLinkedEdits } from '@/lib/import/formats/artOfNoiseGrid';
 import { buzLinkedEdits } from '@/lib/import/formats/buzGrid';
 import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
+import { sunVoxPatternEvent } from '@/lib/song/sunvoxTimeline';
+import type { SunVoxEngine as SunVoxEngineType } from '@engine/sunvox/SunVoxEngine';
 import { isCoSo } from '@/engine/hippel/rebuildHippelModule';
 import { moduleHeldIn } from '@/engine/formatFileDataFields';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
@@ -932,6 +934,16 @@ function resetChannelMismatchWarnings() {
   _warnedMismatches.clear();
 }
 
+/** Write an edited cell to the SunVox pattern, track and line it was read from. */
+function writeSunVoxCell(
+  engine: SunVoxEngineType, handle: number, channel: ChannelData | undefined, row: number,
+  cell: TrackerCell, changed: Partial<TrackerCell>,
+): void {
+  const ev = sunVoxPatternEvent(channel?.channelMeta?.sunvoxSource, row, cell, changed,
+    (id) => useInstrumentStore.getState().getInstrument(id)?.sunvox?.noteTargetModuleId);
+  if (ev) engine.setPatternEvent(handle, ev.pat, ev.track, ev.line, ev.nn, ev.vv, ev.mm, ev.ccee, ev.xxyy);
+}
+
 /**
  * A fresh, empty channel as `addChannel` creates it. Shared by the user-facing
  * `addChannel` and by `addOverlayChannels`, so both produce the same shape.
@@ -1098,12 +1110,7 @@ export const useTrackerStore = create<TrackerStore>()(
             if (handle < 0) return;
             return import('@engine/sunvox/SunVoxEngine').then(({ SunVoxEngine }) => {
               if (!SunVoxEngine.hasInstance()) return;
-              const nn = fullCell.note ?? 0;
-              const vv = fullCell.volume >= 0 ? fullCell.volume : -1;
-              const mm = fullCell.instrument >= 0 ? fullCell.instrument + 1 : 0; // 0-based → 1-based
-              const ccee = fullCell.effTyp > 0 ? (fullCell.effTyp | ((fullCell.eff >> 8) << 8)) : 0;
-              const xxyy = fullCell.eff & 0xFFFF;
-              SunVoxEngine.getInstance().setPatternEvent(handle, patternIndex, channelIndex, rowIndex, nn, vv, mm, ccee, xxyy);
+              writeSunVoxCell(SunVoxEngine.getInstance(), handle, get().patterns[patternIndex]?.channels[channelIndex], rowIndex, fullCell, cellUpdate);
             });
           }).catch(() => { /* SunVox not active */ });
         }
@@ -1209,7 +1216,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (handle < 0) return;
         return import('@engine/sunvox/SunVoxEngine').then(({ SunVoxEngine }) => {
           if (!SunVoxEngine.hasInstance()) return;
-          SunVoxEngine.getInstance().setPatternEvent(handle, patternIndex, channelIndex, rowIndex, 0, 0, 0, 0, 0);
+          writeSunVoxCell(SunVoxEngine.getInstance(), handle, get().patterns[patternIndex]?.channels[channelIndex], rowIndex, EMPTY_CELL, EMPTY_CELL);
         });
       }).catch(() => { /* SunVox not active */ });
       // Sync note clear to SunTronic pool block and re-project display grid.

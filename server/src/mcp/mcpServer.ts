@@ -1141,7 +1141,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
   server.tool(
     'set_active_view',
     'Switch the main view',
-    { view: z.enum(['tracker', 'dj', 'drumpad', 'vj', 'grid', 'pianoroll', 'matrix', 'sunvox']).describe('Main view, or a tracker sub-view (grid, pianoroll, matrix, sunvox) which opens the tracker in that mode') },
+    { view: z.enum(['tracker', 'dj', 'drumpad', 'vj', 'grid', 'pianoroll', 'matrix']).describe('Main view, or a tracker sub-view (grid, pianoroll, matrix) which opens the tracker in that mode') },
     (p) => call('set_active_view', p),
   );
 

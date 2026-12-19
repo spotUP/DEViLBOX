@@ -66,7 +66,7 @@ describe('every branch behind openSong is reached through it', { timeout: 120000
 
   // The editor mode of a branch comes from its format (applyEditorMode on the
   // song's engine fields): the branches that fill their own store without a
-  // custom editor (SunVox has its own pattern view, V2M and MIDI play through
+  // custom editor (SunVox has its own sequencer, V2M and MIDI play through
   // a feeder) open in the classic editor; only GoatTracker has an editor mode.
   it.each([
     ['MIDI', 'public/data/songs/midi/drum_song.mid', 'project', 'loadSongFile', 'classic'],

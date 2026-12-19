@@ -13,7 +13,7 @@ const server = readFileSync(join(process.cwd(), 'server/src/mcp/mcpServer.ts'), 
 
 describe('set_active_view', () => {
   it('refuses a name that is no view', () => {
-    for (const name of ['mixer', 'studio', 'arrangement', 'split', '', undefined, 3]) {
+    for (const name of ['mixer', 'studio', 'arrangement', 'split', 'sunvox', '', undefined, 3]) {
       expect(resolveViewTarget(name)).toBeNull();
     }
   });
@@ -21,7 +21,6 @@ describe('set_active_view', () => {
   it('opens every main view, and a tracker sub-view inside the tracker', () => {
     for (const v of MAIN_VIEWS) expect(resolveViewTarget(v)?.activeView).toBe(v);
     expect(resolveViewTarget('pianoroll')).toEqual({ activeView: 'tracker', trackerViewMode: 'pianoroll' });
-    expect(resolveViewTarget('sunvox')).toEqual({ activeView: 'tracker', trackerViewMode: 'sunvox' });
   });
 
   it('the bridge resolves the name before writing the store', () => {

@@ -133,6 +133,8 @@ describe('per-value limits', () => {
     expect(trackerViewFits(sid, 'matrix')).toBe(false);
     expect(trackerViewFits(songCapabilities({ activeFormatId: 'xm' }, LIMITS), 'pianoroll')).toBe(true);
     expect(trackerViewFits(songCapabilities({}, LIMITS), 'grid')).toBe(true);
+    // A stored name whose view is gone must not leave the editor empty.
+    expect(trackerViewFits(songCapabilities({}, LIMITS), 'sunvox')).toBe(false);
   });
 
   it('GoatTracker opens Grid, Piano Roll and Matrix: its song is projected into the tracker store (gtTrackerProjection)', () => {
