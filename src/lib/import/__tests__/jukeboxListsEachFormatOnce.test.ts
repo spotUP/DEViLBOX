@@ -8,12 +8,12 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { FORMAT_REGISTRY } from '../formatRegistryData';
-import { MODLAND_FORMAT, canonicalFormatKey } from '../formatIdentity';
+import { MODLAND_FORMAT, MODLAND_SONG, canonicalFormatKey } from '../formatIdentity';
 
 interface Row { id: string; label: string; formatKey: string | null; subformat?: string; dir: string; files: string[] }
 interface Index {
   entries: Row[];
-  gaps: Array<{ formatKey: string; label: string; modlandFormat?: string }>;
+  gaps: Array<{ formatKey: string; label: string; modlandFormat?: string; modlandSong?: string }>;
   aliases?: Record<string, string>;
 }
 const index = JSON.parse(readFileSync(process.env.SONG_INDEX ?? 'public/data/songs/index.json', 'utf8')) as Index;
@@ -50,9 +50,20 @@ describe('the jukebox lists each format and each song once', { timeout: 300000 }
   });
 
   it('names the Modland format of a row, and sends merged rows to a listed row', () => {
-    for (const g of index.gaps) expect(g.modlandFormat).toBe(MODLAND_FORMAT[g.formatKey]);
+    for (const g of index.gaps) {
+      expect(g.modlandFormat).toBe(MODLAND_FORMAT[g.formatKey]);
+      expect(g.modlandSong).toBe(MODLAND_SONG[g.formatKey]);
+      if (g.modlandSong) expect(g.modlandSong).toContain(`/${g.modlandFormat}/`);
+    }
     const ids = new Set([...index.entries.map((e) => e.id), ...index.gaps.map((g) => `modland-${g.formatKey}`)]);
     expect(index.aliases?.['modland-uade_ah']).toBe(index.entries.find((e) => e.formatKey === 'ashleyHogg')?.id);
     expect(Object.entries(index.aliases ?? {}).filter(([from, to]) => ids.has(from) || !ids.has(to))).toEqual([]);
+  });
+
+  it('gives Speedy A1 System its own row, and keeps verdicts given to its old Modland row', () => {
+    const row = index.entries.find((e) => e.formatKey === 'sonicArrangerSas');
+    expect(row?.files).toEqual(['/data/songs/speedy-a1-system/digital voyage.sas']);
+    expect(index.aliases?.['modland-sonicArrangerSas']).toBe(row?.id);
+    expect(index.aliases?.['modland-inStereo1']).toBe('instereo!');
   });
 });

@@ -34,6 +34,8 @@ const SAME_FORMAT: Readonly<Record<string, string>> = {
   martinWalker: 'activisionPro',
   // Both test the marker MSOB.
   medley: 'uade_mso',
+  // Both test the marker "ISM!V1.2"; inStereoAmbiguous then tells 1.0 from 2.0 by the bytes.
+  inStereo1: 'inStereoAmbiguous',
   // Prefix with no UADE player and no file on Modland.
   uade_ntsp: 'ntsp',
   uade_mxt: 'maxTrax', uade_mxtx: 'maxTrax',
@@ -59,7 +61,9 @@ export const canonicalFormatKey = (key: string): string => SAME_FORMAT[key] ?? k
 
 /**
  * Modland's own format name, for the formats with no local song. A format left
- * out here has no songs on Modland (its format list, checked 2026-12-19).
+ * out here has no song the jukebox can offer (checked 2026-12-19 against Modland's
+ * format list, extensions and file names). Two of those are unproven, not absent:
+ * `nst` and `stk` songs may sit among the .mod files of Modland's "Soundtracker".
  */
 export const MODLAND_FORMAT: Readonly<Record<string, string>> = {
   axs: 'AXS',
@@ -67,6 +71,8 @@ export const MODLAND_FORMAT: Readonly<Record<string, string>> = {
   buz: 'Buzzic 2',
   easyTrax: 'EasyTrax',
   fmp: 'FM sound driver (FMP)',
+  // ICE.md: SoundTracker 2.6, marker "MTN".
+  iceTracker: 'Soundtracker 2.6',
   kris: 'Chiptracker',
   laxity: 'Powertracker',
   magneticFieldsPacker: 'Magnetic Fields Packer',
@@ -75,10 +81,23 @@ export const MODLAND_FORMAT: Readonly<Record<string, string>> = {
   monotone: 'Monotone',
   novoTradePacker: 'NovoTrade Packer',
   piece: 'PiECE music driver',
+  // "the drainer.ptm" there has the name of our local FORM/MODL song.
+  pt36: 'Protracker IFF',
   qsf: 'Capcom Q-Sound Format',
   uade_dz: 'Darius Zendeh',
   uade_hip: 'Hippel',
   uade_lion: 'Lionheart',
+  uade_tfmx1_5: 'TFMX', uade_tfmx7v: 'TFMX',
   xmf: 'Astroidea XMF',
   zxtune: 'Spectrum',
+};
+
+/**
+ * The one song to open, for a format whose Modland folder also holds other
+ * variants. UADE's own test (tfmxtest, amifilemagic.c) names the variant of our
+ * local copy of each song; the folder itself does not tell them apart.
+ */
+export const MODLAND_SONG: Readonly<Record<string, string>> = {
+  uade_tfmx1_5: 'pub/modules/TFMX/Chris Huelsbeck/mdat.danger freak',
+  uade_tfmx7v: 'pub/modules/TFMX/Chris Huelsbeck/mdat.turrican 3 intro',
 };

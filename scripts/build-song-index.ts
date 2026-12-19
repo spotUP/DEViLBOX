@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { FORMAT_REGISTRY, detectFormatFromContent } from '../src/lib/import/FormatRegistry';
-import { MODLAND_FORMAT, canonicalFormatKey } from '../src/lib/import/formatIdentity';
+import { MODLAND_FORMAT, MODLAND_SONG, canonicalFormatKey } from '../src/lib/import/formatIdentity';
 import { SONGS_ROOT, dirs, listingFor, songGroups, webPath } from './lib/demoSongs';
 
 const ROOT = process.cwd();
@@ -183,6 +183,7 @@ const gaps = FORMAT_REGISTRY
     formatKey: f.key,
     label: f.label,
     ...(MODLAND_FORMAT[f.key] ? { modlandFormat: MODLAND_FORMAT[f.key] } : {}),
+    ...(MODLAND_SONG[f.key] ? { modlandSong: MODLAND_SONG[f.key] } : {}),
   }))
   .sort((a, b) => a.label.localeCompare(b.label));
 
@@ -244,7 +245,6 @@ for (const id of Object.keys(aliases)) {
 writeFileSync(OUT, `${JSON.stringify({
   generated: new Date().toISOString(),
   perEntry: PER_ENTRY,
-  registryTotal: FORMAT_REGISTRY.length,
   covered: covered.size,
   entries,
   dirs,
@@ -253,8 +253,8 @@ writeFileSync(OUT, `${JSON.stringify({
 }, null, 2)}\n`);
 
 console.log(
-  `[song-index] ${entries.length} rows (${covered.size}/${FORMAT_REGISTRY.length} registry formats covered, `
-  + `${gaps.length} with no test song) → ${relative(ROOT, OUT)}`,
+  `[song-index] ${entries.length} rows (${covered.size} formats with a local song, `
+  + `${gaps.filter((g) => g.modlandFormat).length} through Modland, ${gaps.filter((g) => !g.modlandFormat).length} without a song) → ${relative(ROOT, OUT)}`,
 );
 
 /**

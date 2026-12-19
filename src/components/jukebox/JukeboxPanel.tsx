@@ -4,7 +4,7 @@
  * 466 rows: one per format directory, split by machine where a format has
  * several (Furnace's chips get a row each). The list is the instrument; the
  * pattern editor beside it is what you are judging, and it never leaves the
- * screen.
+ * screen. Formats with no song, here or on Modland, come last and have no Play.
  *
  * Keyboard, because reaching for a mouse 466 times is the thing that makes an
  * audit not happen:
@@ -52,10 +52,11 @@ interface IndexEntry {
   total: number;
   dir: string;
   /** No local song: the corpus cannot demonstrate this format, so the row
-   *  fetches one from Modland on demand. 121 of the registry's formats are in
-   *  this state, and a list that simply omitted them would hide the gap. */
+   *  fetches one from Modland on demand. A list that simply omitted them
+   *  would hide the gap. */
   fromModland?: boolean;
   modlandFormat?: string;
+  modlandSong?: string;
   /** A single corpus file found by name. `id` stays the format row's id, so a
    *  report lands on that row; `uid` tells this row from the format row. */
   uid?: string;
@@ -63,14 +64,18 @@ interface IndexEntry {
 
 interface SongIndex {
   generated: string;
-  registryTotal: number;
+  /** Formats with a local song. */
   covered: number;
   entries: IndexEntry[];
-  /** `modlandFormat` is Modland's own name for the format; absent when Modland has none of it. */
-  gaps: Array<{ formatKey: string; label: string; modlandFormat?: string }>;
+  /** `modlandFormat` is Modland's own name for the format; absent when no song is known.
+   *  `modlandSong` is the song to open when that folder also holds other variants. */
+  gaps: Array<{ formatKey: string; label: string; modlandFormat?: string; modlandSong?: string }>;
   /** Ids of rows merged into another -> that row, so their verdicts still show. */
   aliases?: Record<string, string>;
 }
+
+/** No song on disk and none on Modland: listed last, nothing to play. */
+const hasNoSong = (row: IndexEntry | undefined): boolean => !!row?.fromModland && !row.modlandFormat;
 
 const ROW_HEIGHT = 20;
 const PAGE = 12;
@@ -111,12 +116,12 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       .catch(() => setStatus('no index — run: npx tsx --tsconfig tsconfig.app.json scripts/build-song-index.ts'));
   }, []);
 
-  /** Corpus rows, then the registry formats with nothing local to play. */
+  /** Corpus rows, then the formats played through Modland, then those without a song. */
   const allEntries = useMemo<IndexEntry[]>(() => {
     if (!index) return [];
     const gapRows: IndexEntry[] = index.gaps.map((g) => ({
       id: `modland-${g.formatKey}`,
-      label: `${g.label}  (Modland)`,
+      label: g.modlandFormat ? `${g.label}  (Modland)` : g.label,
       formatKey: g.formatKey,
       files: [],
       total: 0,
@@ -125,8 +130,9 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       dir: '',
       fromModland: true,
       modlandFormat: g.modlandFormat,
+      modlandSong: g.modlandSong,
     }));
-    return [...index.entries, ...gapRows];
+    return [...index.entries, ...gapRows.filter((r) => !hasNoSong(r)), ...gapRows.filter(hasNoSong)];
   }, [index]);
 
   /** Every corpus file [path, format row id], fetched when a filter is first typed. */
@@ -170,7 +176,7 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       });
       if (fileRows.length >= MAX_FILE_ROWS) break;
     }
-    return [...formatRows, ...fileRows];
+    return [...formatRows.filter((r) => !hasNoSong(r)), ...fileRows, ...formatRows.filter(hasNoSong)];
   }, [index, allEntries, filter, fileIndex]);
 
   const row = rows[Math.min(selected, rows.length - 1)];
@@ -266,6 +272,7 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
   const play = useCallback(async () => {
     if (!row) return;
+    if (hasNoSong(row)) { setStatus(`No song available for ${row.label}`); return; }
 
     // No local song: ask Modland for one of this format. Only Modland's own
     // format filter is used; a search for the label found other formats' songs.
@@ -273,9 +280,9 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       setStatus(`searching Modland for ${row.label.replace('  (Modland)', '')}…`);
       setPlayingId(row.uid ?? row.id);
       try {
-        const results = row.modlandFormat
-          ? (await searchModland({ format: row.modlandFormat, limit: 20 })).results ?? []
-          : [];
+        const results = row.modlandSong
+          ? [{ filename: row.modlandSong.split('/').pop() ?? 'song', full_path: row.modlandSong }]
+          : (await searchModland({ format: row.modlandFormat, limit: 20 })).results ?? [];
         // A sample file can come first in a folder, so prefer a name the registry gives this format.
         const hit = results.find((r) => {
           const key = detectFormat(r.filename)?.key;
@@ -367,16 +374,16 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       : `${JUKEBOX_VISUALIZER.label} — tracker offline (:4444)`);
   }, []);
 
-  /** Good is exclusive: it empties the fault set. Then on to the next row. */
+  /** Good is exclusive: it empties the fault set. Then on to the next row that has a song. */
   const markGood = useCallback(async () => {
     if (!row || !file) return;
     judgedRef.current = { ...judgedRef.current, [row.id]: keepView(verdictOf(JUKEBOX_OK), judgedRef.current[row.id]) };
     setJudged(judgedRef.current);
     const ok = await reportGood({ format: row.id, file: file.split('/').pop() ?? file });
     setStatus(ok ? `${row.label}: ${JUKEBOX_OK.label}` : `${JUKEBOX_OK.label} — tracker offline (:4444)`);
-    setSelected((i) => Math.min(i + 1, rows.length - 1));
+    setSelected((i) => (rows[i + 1] && !hasNoSong(rows[i + 1]) ? i + 1 : i));
     setTake(0);
-  }, [row, file, rows.length]);
+  }, [row, file, rows]);
 
   const move = useCallback((delta: number) => {
     setSelected((i) => Math.max(0, Math.min(rows.length - 1, i + delta)));
@@ -459,12 +466,15 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
     );
   }
 
+  const withoutSong = index.gaps.filter((g) => !g.modlandFormat).length;
+  const firstWithoutSong = rows.findIndex(hasNoSong);
+
   return (
     <div className="w-[22rem] shrink-0 bg-dark-bgSecondary border-r border-dark-border flex flex-col min-h-0">
       <div className="flex items-center gap-2 px-2 py-1 border-b border-dark-border">
         <span className="text-[10px] font-mono text-accent-primary">JUKEBOX</span>
         <span className="text-[9px] font-mono text-text-muted">
-          {index.covered}/{index.registryTotal} local · {index.gaps.length} via Modland
+          {`${index.covered} local · ${index.gaps.length - withoutSong} through Modland · ${withoutSong} without a song`}
         </span>
         <Button variant="ghost" onClick={onClose} title="Close (Ctrl+Shift+J)">Close</Button>
       </div>
@@ -490,8 +500,11 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           const isSel = i === Math.min(selected, rows.length - 1);
           const verdict = judged[e.id];
           return (
+            <React.Fragment key={e.uid ?? e.id}>
+            {i === firstWithoutSong && (
+              <div className="px-2 pt-2 pb-1 border-b border-dark-border text-[11px] font-sans text-text-muted">No song available</div>
+            )}
             <div
-              key={e.uid ?? e.id}
               data-selected={isSel}
               // Finger: one tap plays, through playRequest so play() sees the row it selected.
               onClick={() => { setSelected(i); setTake(0); if (coarsePointer) setPlayRequest((n) => n + 1); }}
@@ -523,6 +536,7 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
                 </span>
               )}
             </div>
+            </React.Fragment>
           );
         })}
         {rows.length === 0 && <div className="px-2 py-1 text-text-muted">nothing matches</div>}
@@ -530,14 +544,20 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
       <div className="border-t border-dark-border p-2 flex flex-col gap-1">
         <div className="text-[9px] font-mono text-text-muted truncate" title={status}>
-          {!row ? '' : row.fromModland
+          {!row ? '' : hasNoSong(row)
+            ? `${row.label} · no song available`
+            : row.fromModland
             ? `${row.label} · no local song`
             : `${row.label} · song ${(take % Math.max(1, row.files.length)) + 1}/${row.files.length} of ${row.total}`}
         </div>
         <div className="text-[9px] font-mono text-text-secondary truncate">{status}</div>
         <div className="flex gap-1">
-          <Button variant="primary" size="sm" onClick={() => void play()} title="Play (Enter)">Play</Button>
-          <Button variant="default" size="sm" onClick={nextSong} title="Play the next song of this format (Alt+N)">Next Song</Button>
+          {!hasNoSong(row) && (
+            <>
+              <Button variant="primary" size="sm" onClick={() => void play()} title="Play (Enter)">Play</Button>
+              <Button variant="default" size="sm" onClick={nextSong} title="Play the next song of this format (Alt+N)">Next Song</Button>
+            </>
+          )}
           <Button variant="primary" size="sm" onClick={() => void markGood()} title="Good (Alt+0) — clears every fault">Good</Button>
         </div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-1">

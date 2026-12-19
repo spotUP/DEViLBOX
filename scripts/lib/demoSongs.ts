@@ -195,7 +195,8 @@ export function songGroups(folders: readonly string[] = songFolders()): SongGrou
       const byExtension = namedByExtension(name);
       let det: ReturnType<typeof detectFormatFromContent> | undefined;
       if (!byExtension) {
-        const head = headOf(path);
+        // Speedy A1 System is told from Sonic Arranger by a table behind the patterns, so a .sas is read whole.
+        const head = headOf(path, name.endsWith('.sas') ? statSync(path).size : undefined);
         det = detectFormatFromContent(name, head);
         // Plain text that no format claims (appetizer/lieder/Bitte Lesen !), or claimed only by a name prefix
         // (nsf/.../nsf.cpp), is a note or source file. A format's own extension keeps text-headed songs (RAD, EdLib).

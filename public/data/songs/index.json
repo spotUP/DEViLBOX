@@ -1,8 +1,7 @@
 {
-  "generated": "2026-12-19T13:56:50.006Z",
+  "generated": "2026-12-19T16:57:06.991Z",
   "perEntry": 6,
-  "registryTotal": 303,
-  "covered": 208,
+  "covered": 209,
   "entries": [
     {
       "id": "8 Voices",
@@ -2798,6 +2797,16 @@
       ],
       "total": 17,
       "dir": "/data/songs/special-fx-st/- unknown"
+    },
+    {
+      "id": "speedy-a1-system",
+      "label": "speedy-a1-system",
+      "formatKey": "sonicArrangerSas",
+      "files": [
+        "/data/songs/speedy-a1-system/digital voyage.sas"
+      ],
+      "total": 1,
+      "dir": "/data/songs/speedy-a1-system"
     },
     {
       "id": "speedy-system",
@@ -93020,11 +93029,8 @@
     },
     {
       "formatKey": "iceTracker",
-      "label": "IceTracker"
-    },
-    {
-      "formatKey": "inStereo1",
-      "label": "InStereo! 1"
+      "label": "IceTracker",
+      "modlandFormat": "Soundtracker 2.6"
     },
     {
       "formatKey": "itp",
@@ -93118,7 +93124,8 @@
     },
     {
       "formatKey": "pt36",
-      "label": "ProTracker 3.6"
+      "label": "ProTracker 3.6",
+      "modlandFormat": "Protracker IFF"
     },
     {
       "formatKey": "qsf",
@@ -93130,16 +93137,16 @@
       "label": "Sierra AGI"
     },
     {
-      "formatKey": "sonicArrangerSas",
-      "label": "Sonic Arranger SAS"
-    },
-    {
       "formatKey": "uade_tfmx1_5",
-      "label": "TFMX 1.5"
+      "label": "TFMX 1.5",
+      "modlandFormat": "TFMX",
+      "modlandSong": "pub/modules/TFMX/Chris Huelsbeck/mdat.danger freak"
     },
     {
       "formatKey": "uade_tfmx7v",
-      "label": "TFMX 7V"
+      "label": "TFMX 7V",
+      "modlandFormat": "TFMX",
+      "modlandSong": "pub/modules/TFMX/Chris Huelsbeck/mdat.turrican 3 intro"
     },
     {
       "formatKey": "uade_tfhd1_5",
@@ -94325,7 +94332,6 @@
     "special-fx-st-Keith Tinman": "special-fx-st-- unknown",
     "special-fx-st-Matthew Cannon": "special-fx-st-- unknown",
     "special-fx-st": "special-fx-st-- unknown",
-    "speedy-a1-system": "sonic-arranger",
     "startrekker-am": "amigaklang",
     "startrekker-flt8": "amigaklang",
     "studio-pixel---piyopiyo": "pmd-piyoPiyo",
@@ -94421,6 +94427,7 @@
     "modland-quadraComposer": "quadra-composer",
     "modland-sonicArranger": "sonic-arranger",
     "modland-inStereo2": "instereo!-2.0",
+    "modland-inStereo1": "instereo!",
     "modland-inStereoAmbiguous": "instereo!",
     "modland-hippelCoso": "hippel-coso",
     "modland-robHubbard": "rob-hubbard",
@@ -94599,6 +94606,7 @@
     "modland-dirkBialluch": "dirk-bialluch",
     "modland-artAndMagic": "art-and-magic",
     "modland-markII": "mark-ii",
+    "modland-sonicArrangerSas": "speedy-a1-system",
     "modland-aProSys": "aprosys",
     "modland-xrns": "wavesabre",
     "modland-mod": "amigaklang",

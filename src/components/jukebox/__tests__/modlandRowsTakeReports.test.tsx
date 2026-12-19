@@ -44,7 +44,7 @@ describe('jukebox Modland rows', { timeout: 60000 }, () => {
       if (u.pathname === '/data/songs/index.json') {
         return new Response(JSON.stringify({ ...INDEX, gaps: [
           { formatKey: 'bladePacker', label: 'Blade Packer', modlandFormat: 'Unique Development' },
-          { formatKey: 'iceTracker', label: 'IceTracker' },
+          { formatKey: 'agi', label: 'Sierra AGI' },
         ] }));
       }
       if (u.pathname.endsWith('/modland/search')) { searches.push(u); return new Response(JSON.stringify({ results: [] })); }
@@ -57,10 +57,10 @@ describe('jukebox Modland rows', { timeout: 60000 }, () => {
     await findByText('Modland has no Blade Packer songs');
     expect(searches.map((u) => [u.searchParams.get('format'), u.searchParams.get('q')])).toEqual([['Unique Development', null]]);
 
-    const iceTracker = (await findAllByText(/IceTracker/))[0];
-    fireEvent.click(iceTracker);
-    fireEvent.doubleClick(iceTracker);
-    await findByText('Modland has no IceTracker songs');
+    const agi = (await findAllByText(/Sierra AGI/))[0];
+    fireEvent.click(agi);
+    fireEvent.doubleClick(agi);
+    await findByText('No song available for Sierra AGI');
     expect(searches).toHaveLength(1);
   });
 
