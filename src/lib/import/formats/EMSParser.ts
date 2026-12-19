@@ -16,6 +16,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { periodToNote, cellPeriod } from '@/lib/amiga/periodNotes';
 
 const POSITION_COUNT_OFFSET = 2;
@@ -32,6 +33,8 @@ const PATTERN_LIMIT = 0x3f;
 const VERSION_LIMIT = 0x25;
 const DEFAULT_SPEED = 6;
 const INSTRUMENT_COUNT = 15;
+const INSTRUMENTS_OFFSET = 0x86;
+const INSTRUMENT_SIZE = 12;
 
 function u16BE(buf: Uint8Array, off: number): number {
   return ((buf[off] << 8) | buf[off + 1]) >>> 0;
@@ -76,6 +79,31 @@ export function encodeEMSCell(cell: TrackerCell, stored?: Uint8Array): Uint8Arra
   out[1] = period & 0xff;
   out[2] = ((cell.instrument & 0x0f) << 4) | (cell.effTyp & 0x0f);
   out[3] = cell.eff & 0xff;
+  return out;
+}
+
+/**
+ * The samples behind the last pattern, one after the other, as the player walks them (ems.c parse_instruments). The
+ * player clears the first word of each sample. The format stores no instrument names.
+ */
+function readInstruments(buf: Uint8Array, patternMax: number): InstrumentConfig[] {
+  const out: InstrumentConfig[] = [];
+  let at = PATTERNS_OFFSET + (patternMax + 1) * PATTERN_BYTES - 2;
+  for (let i = 0; i < INSTRUMENT_COUNT; i++) {
+    const rec = INSTRUMENTS_OFFSET + i * INSTRUMENT_SIZE;
+    const bytes = u16BE(buf, rec + 4) * 2;
+    if (bytes === 0) continue;
+    if (at >= buf.length) break;
+    const pcm = new Uint8Array(bytes); // a sample cut by the end of the file plays on as silence
+    pcm.set(buf.subarray(at, at + bytes));
+    pcm.fill(0, 0, 2);
+    at += bytes;
+    const loopStart = u16BE(buf, rec + 6) * 2;
+    const loopWords = u16BE(buf, rec + 8);
+    const loops = loopWords > 1 && loopStart < bytes;
+    out.push(createSamplerInstrument(i + 1, '', pcm, Math.min(u16BE(buf, rec + 10), 64), AMIGA_RATE_AT_C2,
+      loops ? loopStart : 0, loops ? Math.min(loopStart + loopWords * 2, bytes) : 0));
+  }
   return out;
 }
 
@@ -126,15 +154,7 @@ export function parseEMSFile(buffer: ArrayBuffer, filename: string): TrackerSong
     songPositions.push(p < patternCount ? p : 0);
   }
 
-  const instruments: InstrumentConfig[] = Array.from({ length: INSTRUMENT_COUNT }, (_, i) => ({
-    id: i + 1,
-    name: '',
-    type: 'synth' as const,
-    synthType: 'Synth' as const,
-    effects: [],
-    volume: 0,
-    pan: 0,
-  } as InstrumentConfig));
+  const instruments = readInstruments(buf, patternMax);
 
   const layout: UADEPatternLayout = {
     formatId: 'ems',
