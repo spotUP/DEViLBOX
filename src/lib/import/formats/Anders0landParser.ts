@@ -44,6 +44,7 @@ import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeAnders0landCell, decodeAnders0landCell } from '@/engine/uade/encoders/Anders0landEncoder';
 import { periodToNote } from '@/lib/amiga/periodNotes';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -280,6 +281,46 @@ export function insertAnders0landNote(bytes: Uint8Array, channel: number, step: 
   return out;
 }
 
+// ── Samples ──────────────────────────────────────────────────────────────────
+
+/**
+ * The sample an instrument starts, as ao_sample_pcm reads it (third-party/nuade/players/andersoland): the attack and the
+ * loop are two runs in the msm chunk, with their own start (long) and length (word) tables, and are cut as one sample.
+ * Null when the instrument starts none. The volume is the envelope's, so the sample itself is at full volume.
+ */
+function readAnders0landSample(buf: Uint8Array, index: number): { pcm: Uint8Array; loopStart: number; loopEnd: number } | null {
+  const mdtAt = u32BE(buf, 4);
+  const mdt = mdtAt + 8;
+  const table = (i: number): number => mdt + i16BE(buf, mdt + 2 * i);
+  const instruments = table(6);
+  if (index >= Math.floor((table(7) - instruments) / INSTRUMENT_SIZE)) return null;
+  const sample = buf[instruments + index * INSTRUMENT_SIZE + 2] ?? 0;
+  if (sample >= ((table(10) - table(9)) & 0xffff) >> 2) return null;
+
+  const samples = mdtAt + u32BE(buf, mdtAt + 4) + 8;
+  // A file cut short within a sample: the player fills the missing end with silence.
+  const cut = (start: number, end: number): Uint8Array => {
+    const pcm = new Uint8Array(end - start);
+    pcm.set(buf.subarray(start, end));
+    return pcm;
+  };
+  const run = (starts: number, lengths: number) => {
+    const at = (samples + u32BE(buf, starts + sample * 4)) & ~1;
+    const words = u16BE(buf, lengths + sample * 2);
+    return { at, words, end: at >= buf.length ? at : at + words * 2 };
+  };
+  const attack = run(table(9), table(10));
+  const loop = run(table(11), table(12));
+  const hasAttack = attack.words !== 0 && attack.at < attack.end;
+  const hasLoop = loop.words > 1 && loop.at < loop.end; // a loop of one word is the player's "no loop"
+  if (!hasAttack && !hasLoop) return null;
+  if (!hasAttack) return { pcm: cut(loop.at, loop.end), loopStart: 0, loopEnd: loop.end - loop.at };
+  if (!hasLoop) return { pcm: cut(attack.at, attack.end), loopStart: 0, loopEnd: 0 };
+  // A loop that does not continue the attack has no place in a single sample.
+  if (loop.at < attack.at || loop.at > attack.end || loop.end < attack.end) return null;
+  return { pcm: cut(attack.at, loop.end), loopStart: loop.at - attack.at, loopEnd: loop.end - attack.at };
+}
+
 // ── Parser ───────────────────────────────────────────────────────────────────
 
 export async function parseAnders0landFile(
@@ -299,9 +340,11 @@ export async function parseAnders0landFile(
   let usedInstruments = 0;
   if (played) for (const ev of grid.voices.flat()) if (ev.instrumentAt >= 0) usedInstruments = Math.max(usedInstruments, (buf[ev.instrumentAt] & 0x7f) + 1);
   const numInstruments = Math.max(played ? grid.instrumentCount : 1, usedInstruments);
-  const instruments: InstrumentConfig[] = Array.from({ length: numInstruments }, (_, i) => ({
-    id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const instruments: InstrumentConfig[] = Array.from({ length: numInstruments }, (_, i) => {
+    const s = readAnders0landSample(buf, i);
+    if (s) return createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
+    return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   // Per voice: the event that starts at each step (the rows an event holds after its first stay empty).
   const byStep = Array.from({ length: NUM_CHANNELS }, (_, c) => {

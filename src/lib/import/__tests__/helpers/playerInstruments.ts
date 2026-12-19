@@ -26,9 +26,10 @@ export function expectPlayerSample(song: TrackerSong, [id, bytes, loopStart, loo
   expect(createHash('md5').update(new Uint8Array(pcm.buffer, pcm.byteOffset + from, bytes - from)).digest('hex')).toBe(md5);
   expect(sample.loop).toBe(loopBytes > 0);
   if (loopBytes > 0) expect([sample.loopStart, sample.loopEnd]).toEqual([loopStart, loopStart + loopBytes]);
-  // createSamplerInstrument makes a short sample longer: the loop again and again, or silence after a one-shot.
+  // createSamplerInstrument makes a short sample longer: a looped one from its start again, or silence after a one-shot.
+  // Nothing behind a loop's end is ever heard.
   for (let i = bytes; i < pcm.length; i++) {
-    if (pcm[i] !== (loopBytes > 0 ? pcm[i - loopBytes] : 0)) expect.fail(`instrument ${id}: byte ${i} after the sample's end`);
+    if (pcm[i] !== (loopBytes > 0 ? pcm[i % bytes] : 0)) expect.fail(`instrument ${id}: byte ${i} after the sample's end`);
   }
   // Period 428 (grid note 25, C-2) plays the sample at its own rate.
   expect(sample.baseNote).toBe('C3');
