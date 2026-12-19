@@ -34,6 +34,7 @@ import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { writableA2mVersion } from './A2mExporter';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
 import { composedFurnaceChip, withFurnaceDefaults } from './furnaceChipSpec';
+import { instrumentsLeftOutOfModule } from './moduleSampleInstruments';
 import { isFamiTrackerModule } from '@lib/import/formats/FamiTrackerDetect';
 
 /** `song.format` of the playback-only chip-dump families (census class 1, 2026-12-12 gap list). */
@@ -243,6 +244,7 @@ const NATIVE_FORMAT_LABELS: Record<string, string> = {
   beRoTracker: 'BeRoTracker (.brt)',
   ned: 'NerdTracker II (.ned)',
   proTrekkr: 'ProTrekkr (.ptk)',
+  dbx: 'DEViLBOX project (.dbx)',
 };
 
 /** Human label of the matched non-Amiga exporter for the song (live song when null), or null for the Amiga text. */
@@ -655,6 +657,11 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // The DSMI AMF parser reports format 'XM' with no layout; without this entry the OpenMPT writer converts it.
   { id: 'amfDsmi', matches: (s) => s.patterns?.[0]?.importMetadata?.sourceFormat === 'AMF_DSMI' && !!s.libopenmptFileData,
     run: async (s, baseName) => { const { exportAMF } = await import('./AMFExporter'); return exportAMF(s, baseName); } },
+  // A new song (no module it was loaded from) with an instrument the tracker modules cannot hold: its own file is the project.
+  { id: 'dbx', matches: (s) => ['XM', 'IT', 'S3M', 'MOD'].includes(songIds(s).format) && !songIds(s).formatId && !s.furnaceNative
+      && !s.patterns?.[0]?.importMetadata?.sourceFormat && !s.libopenmptFileData && !holdsOwnModule(s)
+      && instrumentsLeftOutOfModule(s.instruments ?? []).length > 0,
+    run: async () => { const { songDbxBytes } = await import('./exporters'); const { bytes, filename } = songDbxBytes(); return { data: bytes, filename, warnings: [] }; } },
   { id: 'openMpt', matches: (s) => ['XM', 'IT', 'S3M'].includes(songIds(s).format) && !s.furnaceNative
       && (!songIds(s).layoutFormatId || songIds(s).layoutFormatId === songIds(s).format.toLowerCase()),
     run: async (s, baseName) => {
@@ -782,15 +789,15 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   // (pumaGridToNote looks the note up in the player's period table, which reaches two octaves below C-0), and
   // SunTronic (noteToSunPitch does the same in its PERIODS table, which names the whole octave below C-0), and
   // Ron Klaren (ronKlarenNoteIndex writes the period index, three octaves of which lie below period 856).
-  // Every other native writer would drop such a note or write it an octave off: refuse the song instead.
-  const holdsLowOctave = (!!song.hippelFileData && (layoutFormatId === 'hippelCoSo' || layoutFormatId === 'tfmx7v'))
+  // The project file (.dbx) stores the grid as it is. Every other native writer would drop such a note or write it an octave off: refuse the song instead.
+  const exporter = NATIVE_EXPORTERS.find((e) => e.matches(song));
+  const holdsLowOctave = exporter?.id === 'dbx' || (!!song.hippelFileData && (layoutFormatId === 'hippelCoSo' || layoutFormatId === 'tfmx7v'))
     || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren';
   if (!holdsLowOctave) {
     const refusal = lowOctaveExportRefusal(song.patterns ?? [], layoutFormatId || format || 'This format');
     if (refusal) throw new Error(refusal);
   }
 
-  const exporter = NATIVE_EXPORTERS.find((e) => e.matches(song));
   let result: RawExportResult | null = exporter ? await exporter.run(song, baseName) : null;
 
   // A format with a fixed cell layout and no exporter of its own (Dave Lowe, Sound Player ...): the module the song was loaded from with

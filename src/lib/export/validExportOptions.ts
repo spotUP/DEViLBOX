@@ -8,6 +8,8 @@
  *  - Chip log (VGM/SAP/...) is built from recorded chip register writes, so only a song with synth voices has any.
  */
 import type { ExportMode } from '@/hooks/dialogs/useExportDialog';
+import type { SynthType } from '@/types/instrument';
+import { writesAsModuleSample } from './moduleSampleInstruments';
 
 /** Channel limits of the OpenMPT module writers (same table the module panel clamps to). */
 export const MODULE_CHANNEL_MAX = { mod: 32, xm: 32, it: 64, s3m: 32 } as const;
@@ -17,7 +19,7 @@ export interface ValidExportInput {
   maxChannels: number;
   instrumentCount: number;
   /** synthType of each instrument. */
-  synthTypes: readonly string[];
+  synthTypes: readonly SynthType[];
   /** Formats the song's own native player exporters accept. */
   nativeAvailable: boolean;
   adfAvailable: boolean;
@@ -34,16 +36,14 @@ export interface ValidExportInput {
   gtPlayer?: boolean;
 }
 
-const isSampleVoice = (t: string) => t === 'Sampler' || t === 'Player';
-
 export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
   const v = new Set<ExportMode>(['song', 'audio', 'midi']); // valid for every song
   if (i.instrumentCount > 0) { v.add('instrument'); v.add('sfx'); v.add('nano'); }
-  const hasSamples = i.synthTypes.some(isSampleVoice);
+  const hasSamples = i.synthTypes.some((synthType) => writesAsModuleSample({ synthType }));
   for (const f of ['mod', 'xm', 'it', 's3m'] as const) {
     if (hasSamples && i.maxChannels <= MODULE_CHANNEL_MAX[f]) v.add(f);
   }
-  if (i.synthTypes.some((t) => !isSampleVoice(t))) v.add('chip');
+  if (i.synthTypes.some((synthType) => !writesAsModuleSample({ synthType }))) v.add('chip');
   const add = (ok: boolean, ...modes: ExportMode[]) => { if (ok) modes.forEach((m) => v.add(m)); };
   add(i.isFurnaceEditor || i.furnaceModuleAvailable, 'fur', 'furText', 'dmf');
   add(i.furnaceAyAvailable.arcade || i.furnaceAyAvailable.vectrex || i.furnaceAyAvailable.zx128 || i.furnaceAyAvailable.zxbeeper, 'furAy');

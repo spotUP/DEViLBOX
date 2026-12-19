@@ -50,7 +50,8 @@ export async function exportModuleFile(
 export async function exportNativeFile(options: ExportNativeOptions = {}): Promise<NativeExportResult | null> {
   const { exportNativeSong } = await import('./nativeExportRouter');
   const r = await exportNativeSong(null, options);
-  return r && { ...r, warnings: [...r.warnings, ...laneDropWarnings(useAutomationStore.getState().curves, r.filename.split('.').pop()?.toUpperCase() ?? 'this format')] };
+  if (!r || r.filename.endsWith('.dbx')) return r; // the project file holds the automation lanes
+  return { ...r, warnings: [...r.warnings, ...laneDropWarnings(useAutomationStore.getState().curves, r.filename.split('.').pop()?.toUpperCase() ?? 'this format')] };
 }
 
 /**

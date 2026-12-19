@@ -26,7 +26,7 @@ describe('validExportOptions', () => {
     expect(s).toEqual([...ALWAYS, 'chip', 'dmf', 'fur', 'furText', 'instrument', 'nano', 'nesRom', 'nsfe', 'sfx'].sort());
   });
   it('SID: chip log + C64 prg, no module formats', () => {
-    const s = set({ synthTypes: ['SidSynth'], c64Prg: true, maxChannels: 3 });
+    const s = set({ synthTypes: ['C64SID'], c64Prg: true, maxChannels: 3 });
     expect(s).toContain('c64Prg'); expect(s).toContain('chip');
     expect(s).not.toContain('atariStPrg');
     expect(set({ atariStPrg: true })).toContain('atariStPrg');
