@@ -7,13 +7,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseRonKlarenFile } from '@/lib/import/formats/RonKlarenParser';
 import { exportRonKlaren } from '@/lib/export/RonKlarenExporter';
+import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { getCellFileOffset } from '@/engine/uade/UADEPatternEncoder';
 import { getEditableFormat } from '@/lib/formats/EditableFormatRegistry';
 import '@/lib/formats/EditableFormatRegistry.builtins';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { audibleShift } from '@/lib/amiga/audibleShift';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
-import { noteValueToPitch, PITCH_LOWEST } from '@/lib/tracker/noteValue';
+import { isLowOctaveNote, noteValueToPitch, PITCH_LOWEST } from '@/lib/tracker/noteValue';
 import { ronKlarenGridNote, ronKlarenNoteIndex } from '@/engine/uade/encoders/RonKlarenEncoder';
 
 const NAME = 'astra 2.rk';
@@ -60,6 +61,84 @@ describe('Ron Klaren is editable', () => {
       setGridBaseline(null);
     });
   }
+
+  it('a song with notes in the octave below C-0 saves in its own format', async () => {
+    const song = load();
+    expect(song.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => isLowOctaveNote(r.note))))).toBe(true);
+    const res = await exportNativeSong(song);
+    expect(Array.from(res!.data)).toEqual(Array.from(raw));
+  });
+
+  type Cells = Array<{ note: number; instrument: number; transpose: number }>;
+  const line = (song: ReturnType<typeof load>, c: number): Cells => song.patterns.flatMap((p, pi) =>
+    p.channels[c].rows.map((r, i) => ({ note: r.note, instrument: r.instrument, transpose: song.uadePatternLayout!.playTranspose!(pi, i, c) })));
+
+  /** Type notes on rows inside a wait, save, load the result. */
+  async function typeInWaits(edits: Array<{ c: number; i: number; note: number; instrument?: number }>) {
+    const song = load();
+    setGridBaseline(baselineOf(song.patterns));
+    for (const { c, i, note, instrument } of edits) {
+      expect(getCellFileOffset(song.uadePatternLayout!, 0, i, c), 'the row is inside a wait').toBe(-1);
+      song.patterns[0].channels[c].rows[i] = { ...song.patterns[0].channels[c].rows[i], note, instrument: instrument ?? 0 };
+    }
+    const res = await exportRonKlaren(song);
+    setGridBaseline(null);
+    return { res, back: parseRonKlarenFile(res.data, NAME)! };
+  }
+  /** Rows whose cell differs, as [channel, row, note]. */
+  const changed = (back: ReturnType<typeof load>) => [0, 1, 2, 3].flatMap((c) => {
+    const was = line(load(), c);
+    const now = line(back, c);
+    expect(now.length).toBe(was.length);
+    return now.flatMap((v, i) => (JSON.stringify(v) === JSON.stringify(was[i]) ? [] : [[c, i, v.note, v.instrument]]));
+  });
+  /** A wait of the first pattern that follows a sounding note: the first row inside it. */
+  const waitAfterNote = (c: number) => {
+    const song = load();
+    const rows = song.patterns[0].channels[c].rows;
+    const i = rows.findIndex((r, k) => r.note > 0 && getCellFileOffset(song.uadePatternLayout!, 0, k + 1, c) === -1);
+    expect(i).toBeGreaterThanOrEqual(0);
+    return { i: i + 1, note: rows[i].note, instrument: rows[i].instrument };
+  };
+
+  it('a note typed inside a wait is saved, and nothing else moves', async () => {
+    const { i, note, instrument } = waitAfterNote(0);
+    const { res, back } = await typeInWaits([{ c: 0, i, note: note + 1 }]);
+    expect(res.warnings).toEqual([]);
+    const diff = changed(back);
+    expect(diff).toContainEqual([0, i, note + 1, instrument]);
+    // Other rows change only where the same track plays again: the same typed note.
+    expect(diff.every((d) => d[2] === note + 1)).toBe(true);
+  });
+
+  it('a note typed inside a wait with another instrument leaves the instruments after it alone', async () => {
+    const { i, note, instrument } = waitAfterNote(0);
+    const other = load().patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).find((r) => r.note > 0 && r.instrument !== instrument)!.instrument;
+    const { res, back } = await typeInWaits([{ c: 0, i, note: note + 1, instrument: other }]);
+    expect(res.warnings).toEqual([]);
+    const diff = changed(back);
+    expect(diff).toContainEqual([0, i, note + 1, other]);
+    expect(diff.every((d) => d[2] === note + 1 && d[3] === other)).toBe(true);
+  });
+
+  it('two notes typed inside waits are both saved', async () => {
+    const a = waitAfterNote(0);
+    const b = waitAfterNote(1);
+    const { res, back } = await typeInWaits([{ c: 0, i: a.i, note: a.note + 1 }, { c: 1, i: b.i, note: b.note + 1 }]);
+    expect(res.warnings).toEqual([]);
+    expect(line(back, 0)[a.i].note).toBe(a.note + 1);
+    expect(line(back, 1)[b.i].note).toBe(b.note + 1);
+  });
+
+  it('the grown module is still one loadable Amiga code hunk with its relocations behind it', async () => {
+    const { i, note } = waitAfterNote(0);
+    const { res: { data } } = await typeInWaits([{ c: 0, i, note: note + 1 }]);
+    const u32 = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset).getUint32(at);
+    const end = (b: Uint8Array) => 32 + u32(b, 28) * 4;
+    expect(u32(data, 20) & 0x3fffffff).toBe(u32(data, 28));
+    expect(data.length - raw.length).toBe(end(data) - end(raw));
+    expect(Array.from(data.subarray(end(data)))).toEqual(Array.from(raw.subarray(end(raw))));
+  });
 
   it('maps every period-table index to the grid note of its period and back, for each wave length', () => {
     const periods = [6848, 6464, 6096, 5760, 5424, 5120, 4832, 4560, 4304, 4064, 3840, 3616].flatMap((p, k) => [0, 1, 2, 3, 4].map((o) => ({ index: k + 12 * o, period: p / 2 ** o })));

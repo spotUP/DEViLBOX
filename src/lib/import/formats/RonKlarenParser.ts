@@ -82,7 +82,7 @@ import type { RonKlarenConfig } from '@/types/instrument/exotic';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { RK_FX } from './commandStreamEffectGlyphs';
 import { addCellEffect, effectColumnsMeta, effectEditPatches } from './cellEffectSlots';
-import { encodeRonKlarenCell, ronKlarenGridNote } from '@/engine/uade/encoders/RonKlarenEncoder';
+import { encodeRonKlarenCell, ronKlarenGridNote, ronKlarenNoteIndex } from '@/engine/uade/encoders/RonKlarenEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { audibleShift } from '@/lib/amiga/audibleShift';
 
@@ -741,6 +741,9 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     args: RkArg[];
     transpose: number;
     position: number;
+    /** Index of the track the event was read from, and the file offset of its wait byte. */
+    track: number;
+    waitAt: number;
   }
   interface RkWalk { events: RkEvent[]; tick: number; ended: boolean; instr: number; instrAt: number; pending: RkArg[] }
 
@@ -753,10 +756,10 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     const start = trackFileStarts[entry.trackNumber];
     let pos = 0;
     const arg = (typ: number): void => { w.pending.push({ typ, at: start + pos, val: data[pos] }); pos++; };
-    const emit = (noteIdx: number, at: number, ticks: number): void => {
+    const emit = (noteIdx: number, at: number, ticks: number, waitAt: number): void => {
       w.events.push({
         tick: w.tick, ticks, noteIdx, at, instrNum: w.instr, instrAt: w.instrAt, args: w.pending,
-        transpose: entry.transpose, position,
+        transpose: entry.transpose, position, track: entry.trackNumber, waitAt,
       });
       w.pending = [];
       w.tick += ticks;
@@ -769,7 +772,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         arg(RK_FX.portamentoEnd);
         arg(RK_FX.portamentoIncrement);
         arg(RK_FX.portamentoWait);
-        emit(-1, -1, ticks);
+        emit(-1, -1, ticks, start + pos - 1);
         continue;
       }
       if (data[pos] === 0x82) { pos++; w.instrAt = start + pos; w.instr = data[pos++]; }
@@ -780,7 +783,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       const wait = data[pos + 1];
       // Wait 0 takes no time and starts no note. (The New Song blank uses one to name its highest instrument,
       // which keeps every instrument loaded.)
-      if (wait > 0) emit(data[pos], start + pos, waitTicks(wait));
+      if (wait > 0) emit(data[pos], start + pos, waitTicks(wait), start + pos + 1);
       pos += 2;
     }
   }
@@ -952,6 +955,72 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     return instrShift(writable ? cell.instrument - 1 : playedInstrMap[pattern]?.[channel]?.[row] ?? 0);
   };
 
+  /**
+   * Put a note on a row inside a wait: the wait [n][w] becomes [n][a][note][w - a], so nothing after it moves. The track
+   * grows, so it is written again at the end of the code hunk and every position-list entry that plays it points there.
+   * An instrument other than the playing one is selected before the note and the old one again before the next note.
+   */
+  const insertNote = (buf: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell): Uint8Array | null => {
+    // Every insert grows the module, so a buffer of another length has its tracks elsewhere: read it again.
+    if (buf.length !== fileLen) return parseRonKlarenFile(buf, filename)?.uadePatternLayout?.insertNote?.(buf, pattern, row, channel, cell) ?? null;
+    if (row >= ROWS_PER_TRACK) return null;
+    const tick = (pattern * ROWS_PER_TRACK + row) * rowTicks;
+    const events = walks[channel]?.events ?? [];
+    const e = events.find((ev) => tick >= ev.tick && tick < ev.tick + ev.ticks);
+    if (!e) return null;
+    const playing = e.instrAt >= 0 ? buf[e.instrAt] : e.instrNum;
+    const instr = cell.instrument >= 1 && cell.instrument <= instruments.length ? cell.instrument - 1 : playing;
+    if (silent({ ...e, instrNum: instr })) return null; // it would be a rest
+    const shift = instrShift(instr);
+    const index = ronKlarenNoteIndex(cell.note ?? 0, shift);
+    if (index < 0 || ronKlarenGridNote(index, shift) !== cell.note) return null;
+
+    if (tick === e.tick) {
+      // Another place that plays this track put a note here already. The start of a portamento takes no note.
+      if (e.at < 0 || instr !== playing) return null;
+      const out = buf.slice();
+      out[e.at] = index;
+      return out;
+    }
+
+    const start = trackFileStarts[e.track];
+    const end = start + trackDataArrays[e.track].length;
+    const before = (tick - e.tick) / RK_WAIT_TICKS;
+    const head = [...buf.subarray(start, e.waitAt), before];
+    const tail = [...buf.subarray(e.waitAt + 1, end)];
+    if (instr !== playing) {
+      // The instrument to go back to must be the same wherever the track plays.
+      const ownInstr = e.instrAt >= start && e.instrAt < end;
+      if (!ownInstr && (subSongs.length > 1 || walks.some((w) => w.events.some((o) => o.waitAt === e.waitAt && o.instrNum !== e.instrNum)))) return null;
+      head.push(0x82, instr);
+      // The replayer reads a SetInstrument after an arpeggio or portamento command, never before one.
+      let next = 0;
+      while (tail[next] === 0x80 || tail[next] === 0x81) next += tail[next] === 0x80 ? 2 : 4;
+      if (![0x82, 0x83, 0x85].includes(tail[next])) tail.splice(next, 0, 0x82, playing);
+    }
+    const track = [...head, index, e.ticks / RK_WAIT_TICKS - before, ...tail];
+
+    // The module is an Amiga executable with one code hunk; what follows the hunk (relocations) moves along.
+    const longs = u32BE(buf, 28);
+    const hunkEnd = AMIGA_HUNK_SIZE + longs * 4;
+    if (u32BE(buf, 0) !== 0x3f3 || u32BE(buf, 8) !== 1 || (u32BE(buf, 20) & 0x3fffffff) !== longs || hunkEnd > buf.length) return null;
+    const grow = Math.ceil(track.length / 4);
+    const out = new Uint8Array(buf.length + grow * 4);
+    out.set(buf.subarray(0, hunkEnd));
+    out.set(track, hunkEnd);
+    out.set(buf.subarray(hunkEnd), hunkEnd + grow * 4);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(20, dv.getUint32(20) + grow);
+    dv.setUint32(28, longs + grow);
+    const lists = new Set(subSongTrackOffsets.flat());
+    for (const list of lists) {
+      for (let at = list; s32BE(buf, at) >= 0; at += 12) {
+        if (s32BE(buf, at) + AMIGA_HUNK_SIZE === start) dv.setUint32(at, hunkEnd - AMIGA_HUNK_SIZE);
+      }
+    }
+    return out;
+  };
+
   // Build uadePatternLayout with getCellFileOffset for track indirection
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'ronKlaren',
@@ -988,6 +1057,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         && (cell.note === 0 || cellShift(pattern, row, channel, cell) === cellShift(pattern, row, channel, was));
       return { patches, noteUnchanged, refusal: fx.refusal };
     },
+    insertNote,
     playTranspose: (pattern, row, channel) => transposeMap[pattern]?.[channel]?.[row] ?? 0,
     sourcePosition: (pattern, row, channel) => positionMap[pattern]?.[channel]?.[row] ?? -1,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {

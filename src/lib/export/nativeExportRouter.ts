@@ -780,9 +780,11 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   // plays: Hippel (TFMX/7V and CoSo, patched in place; an unplayable note comes back in `refused`) and Future
   // Player, Custom Made, Major Tom, Infogrames, Tronic and Steve Barrett (patched in place through the module's period table), and PumaTracker
   // (pumaGridToNote looks the note up in the player's period table, which reaches two octaves below C-0), and
-  // SunTronic (noteToSunPitch does the same in its PERIODS table, which names the whole octave below C-0). Every other native writer would drop such a note or write it an octave off: refuse the song instead.
+  // SunTronic (noteToSunPitch does the same in its PERIODS table, which names the whole octave below C-0), and
+  // Ron Klaren (ronKlarenNoteIndex writes the period index, three octaves of which lie below period 856).
+  // Every other native writer would drop such a note or write it an octave off: refuse the song instead.
   const holdsLowOctave = (!!song.hippelFileData && (layoutFormatId === 'hippelCoSo' || layoutFormatId === 'tfmx7v'))
-    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic';
+    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren';
   if (!holdsLowOctave) {
     const refusal = lowOctaveExportRefusal(song.patterns ?? [], layoutFormatId || format || 'This format');
     if (refusal) throw new Error(refusal);
