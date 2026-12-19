@@ -7,7 +7,7 @@
       "ciSeconds": 1066
     },
     {
-      "file": "src/engine/dub/__tests__/channelShapeChangesOnlyItsSend.test.ts",
+      "file": "src/engine/dub/__tests__/channelShapeIsAChannelInsert.test.ts",
       "ciSeconds": 510
     },
     {
