@@ -60,6 +60,7 @@ import { haptics } from '@/utils/haptics';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
+import { rowAtUnits, rowTop } from '@/lib/tracker/rowHeights';
 import { createChannelRowsClock, createRowProgressClock, sharedRowOfChannels } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { displayRingTime } from '@engine/audioLatency';
@@ -816,7 +817,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       transportState.currentRow,
       cursor.rowIndex,
     );
-    const rowIndex = currentRow + rowOffset;
+    let rowIndex = currentRow + rowOffset;
 
     let channelIndex = 0;
     let foundChannel = false;
@@ -838,6 +839,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         return null;
       }
     }
+
+    // A column with rows of unequal height: the row drawn under the pointer (the inverse of the renderer's placement).
+    const rowTops = pattern.channels[channelIndex]?.rowTops;
+    if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current);
 
     // Determine column type
     const isCollapsed = pattern.channels[channelIndex]?.collapsed;
@@ -1736,6 +1741,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           solo: ch.solo,
           collapsed: ch.collapsed,
           ownRows: ch.ownRows,
+          rowTops: ch.rowTops,
           effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
           noteCols: ch.channelMeta?.noteCols,
@@ -2557,6 +2563,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 id: ch.id, name: ch.name, color: ch.color ?? undefined,
                 muted: ch.muted, solo: ch.solo, collapsed: ch.collapsed,
                 ownRows: ch.ownRows,
+          rowTops: ch.rowTops,
                 effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,
                 noteCols: ch.channelMeta?.noteCols,

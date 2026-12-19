@@ -50,6 +50,7 @@ import type { TFMXNativeData, TFMXTrackstepEntry, TFMXPatternCommand, TFMXComman
 import { TFMX_DELAY_EFFTYP, TFMX_STOP_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP, TFMX_KEYUP_EFFTYP, tfmxCommandEffTyp } from '@/types/tfmxNative';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { insertTFMXCommand } from '@/lib/export/tfmxInsertNote';
+import { rowTopsFromTicks } from '@/lib/tracker/rowHeights';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -1074,7 +1075,12 @@ export function parseTFMXFile(
   let hiddenStacks = 0;
   stepLayouts.forEach((layout, p) => {
     const rows = layoutRows(layout, columnUnits);
-    trackerPatterns[p].channels.forEach((ch, c) => { ch.rows = rows.channelRows[c]; ch.ownRows = rows.channelTicks[c].length; });
+    trackerPatterns[p].channels.forEach((ch, c) => {
+      ch.rows = rows.channelRows[c];
+      ch.ownRows = rows.channelTicks[c].length;
+      // A row is drawn as high as it is long, so the column scrolls at one speed (rowHeights.ts).
+      ch.rowTops = rowTopsFromTicks(rows.channelTicks[c], layout.stepLen, columnUnits[c]);
+    });
     trackerPatterns[p].length = rows.rowTicks.length;
     channelOffsetMaps[p] = rows.offsetMap;
     gridRowTicks[p] = rows.rowTicks;

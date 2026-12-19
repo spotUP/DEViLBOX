@@ -187,6 +187,8 @@ export interface ChannelData {
    *  plays its own pattern at its own step). `rows` is padded with empty cells to the pattern's length; the pattern
    *  view draws only the own rows and scrolls each such channel through them on its own play row. */
   ownRows?: number;
+  /** Rows of unequal height (src/lib/tracker/rowHeights.ts): where each own row starts and the last one ends, in row units. Absent when every row lasts one unit. */
+  rowTops?: number[];
   muted: boolean;
   solo: boolean;
   collapsed: boolean; // Collapse channel to narrow width

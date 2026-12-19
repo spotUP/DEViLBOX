@@ -92,6 +92,8 @@ export interface ChannelSnapshot {
   rows: CellSnapshot[];
   /** ChannelData.ownRows: rows of the channel's own pattern; `rows` past it are padding and are not drawn. */
   ownRows?: number;
+  /** ChannelData.rowTops: rows of unequal height (src/lib/tracker/rowHeights.ts). */
+  rowTops?: number[];
   /** Per-channel column specs — overrides global ui.columns when present */
   columnSpecs?: ColumnSpec[];
 }

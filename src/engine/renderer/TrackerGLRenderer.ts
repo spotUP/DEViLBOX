@@ -38,6 +38,7 @@ import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/track
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { columnBarRow, editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { rowHeight, rowsHeight, rowTop, unitsAtRow } from '@/lib/tracker/rowHeights';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
   PatternSnapshot,
@@ -313,6 +314,8 @@ export class TrackerGLRenderer {
   private readonly tmpColor2: [number, number, number, number] = [0, 0, 0, 1];
   // Format-theme text overrides for this frame: current-row text colour, and the caret rect whose glyphs take cursorText
   private rowText: [number, number, number, number] | null = null;
+  /** Height scale of the glyphs being added: below 1 on a row drawn lower than its text (rowHeights.ts). */
+  private glyphScaleY = 1;
   private rowGrad: [number, number, number, number][] | null = null;
   // Per-instrument colours (theme.instrumentColors parsed): id -> [note text, instrument digits]
   private instColors: Map<number, [[number, number, number, number], [number, number, number, number]]> | null = null;
@@ -745,7 +748,8 @@ export class TrackerGLRenderer {
       const caretY = centerLineTop + barEdge;
       this.caretX0 = caretX; this.caretX1 = caretX + caretW;
       this.caretY0 = centerLineTop; this.caretY1 = centerLineTop + rowH;
-      const caretH = rowH - 2 * barEdge;
+      // On a row drawn lower than the bar the caret is as low as the row (rowHeights.ts).
+      const caretH = rowH * Math.min(1, rowHeight(chData?.rowTops, cursor.rowIndex)) - 2 * barEdge;
       // Field outline: lights up the whole field the caret is in.
       const { borderAlpha, fillAlpha, pad } = FIELD_OUTLINE_STYLE;
       const [cr, cg, cb] = colors.cursor;
@@ -803,39 +807,38 @@ export class TrackerGLRenderer {
     const ghostBase = isPlaying ? activePatternIdx : currentPatternIndex;
     const prevGhost = ghostBase - 1 >= 0 ? patterns[ghostBase - 1] : patterns[patterns.length - 1] ?? null;
     const nextGhost = ghostBase + 1 < patterns.length ? patterns[ghostBase + 1] : patterns[0] ?? null;
-    for (let i = vStart; i < visibleEnd; i++) {
-      let rowIndex: number;
+    // Columns with rows of unequal height (rowHeights.ts) place their rows themselves, and more of them can be in
+    // view than the shared row count, so the loop runs wider for them; all other columns keep the shared rows.
+    let varChannels: boolean[] | null = null;
+    for (let ch = 0; ch < numChannels; ch++) {
+      if (pattern.channels[ch]?.rowTops || prevGhost?.channels[ch]?.rowTops || nextGhost?.channels[ch]?.rowTops) {
+        (varChannels ??= new Array<boolean>(numChannels).fill(false))[ch] = true;
+      }
+    }
+    const widen = varChannels ? visibleLines : 0;
+    for (let i = vStart - widen; i < visibleEnd + widen; i++) {
+      let rowIndex = i;
       let isGhostRow = false;
       let sourcePattern = pattern;
+      // The shared row exists (a row of this pattern or of the ghost before or after it).
+      let shared = true;
 
       if (i < 0 || i >= pattern.length) {
-        if (!showGhost) continue;
-        if (i < 0) {
-          const prevIdx = isPlaying ? activePatternIdx - 1 : currentPatternIndex - 1;
-          const gp = prevIdx >= 0 ? patterns[prevIdx] : patterns[patterns.length - 1] ?? null;
-          if (!gp) continue;
-          rowIndex = gp.length + i;
-          if (rowIndex < 0 || rowIndex >= gp.length) continue;
-          sourcePattern = gp;
-        } else {
-          const nextIdx = isPlaying ? activePatternIdx + 1 : currentPatternIndex + 1;
-          const gp = nextIdx < patterns.length ? patterns[nextIdx] : patterns[0] ?? null;
-          if (!gp) continue;
-          rowIndex = i - pattern.length;
-          if (rowIndex < 0 || rowIndex >= gp.length) continue;
-          sourcePattern = gp;
-        }
+        const gp = i < 0 ? prevGhost : nextGhost;
+        rowIndex = i < 0 ? (gp?.length ?? 0) + i : i - pattern.length;
+        if (!showGhost || !gp || rowIndex < 0 || rowIndex >= gp.length) shared = false;
+        else sourcePattern = gp;
         isGhostRow = true;
-      } else {
-        rowIndex = i;
       }
 
       const y = baseY + (i - vStart) * rowH;
-      if (y + rowH < 0 || y > height) continue;
+      const inView = shared && i >= vStart && i < visibleEnd && y + rowH >= 0 && y <= height;
+      if (!inView && !varChannels) continue;
+      this.glyphScaleY = 1;
 
       const ghostAlpha = isGhostRow ? 0.35 : 1.0;
       // Per-row alpha for ghost; per-channel mute alpha computed in channel loop below
-      const rowNum = sourcePattern.rowNumbers?.[rowIndex] ?? rowIndex;
+      const rowNum = (shared ? sourcePattern.rowNumbers?.[rowIndex] : undefined) ?? rowIndex;
       const isHL2b = hl2Interval > 0 && rowNum % hl2Interval === 0;
       const isHL = rowNum % hlInterval === 0 || isHL2b;
 
@@ -860,7 +863,7 @@ export class TrackerGLRenderer {
       // The row number never glows: only a cell holding a sounding note does (cellGlows).
       const lnColor = this.lit(isHL ? colors.lineNumberHighlight : colors.lineNumber, 0);
       this.setTmpColor(lnColor, ghostAlpha);
-      this.addGlyphString(lineNumStr, 4, y + (rowH - atlas.glyphLogicalHeight) / 2,
+      if (inView) this.addGlyphString(lineNumStr, 4, y + (rowH - atlas.glyphLogicalHeight) / 2,
         atlas, this.tmpColor, bold);
 
       // Each channel
@@ -875,10 +878,15 @@ export class TrackerGLRenderer {
         // The row may be fractional: whole rows pick the cell, the fraction slides the text, so the
         // column scrolls smoothly on its own clock (the shared smoothOffset is undone for it).
         const chWhole = Math.floor(chPlayRow);
+        const ownPlay = chPlayRow >= 0 && ownRows !== undefined;
+        // Rows of unequal height: while its own rows play, and when no play row drives the column (stopped).
+        const varRows = varChannels !== null && varChannels[ch] && (ownPlay || chPlayRow < 0);
+        if (!varRows && !inView) continue;
+        if (!ownPlay && !shared) continue;
         let chSource = sourcePattern;
         let cellRow = rowIndex;
         let chGhost = isGhostRow;
-        if (chPlayRow >= 0 && ownRows !== undefined) {
+        if (ownPlay) {
           // A column with its own rows (ChannelSnapshot.ownRows) runs through them by itself: its own play row is
           // at the center line, and where its own rows end the pattern before or after goes on, in that column only.
           const own = i + chWhole - playRow;
@@ -916,7 +924,29 @@ export class TrackerGLRenderer {
         const effectCols = chData.effectCols ?? 2;
         const effectNotation = chData.effectNotation;
         const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
-        const gy = y + chDy + (rowH - atlas.glyphLogicalHeight) / 2;
+        // Where the cell is drawn: the shared row, or the column's own place and height (rowHeights.ts).
+        let cellY = y;
+        let cellH = rowH;
+        let textY = y + chDy;
+        this.glyphScaleY = 1;
+        if (varRows) {
+          const curTops = pattern.channels[ch]?.rowTops;
+          const curRows = ownPlay ? ownRows : pattern.length;
+          const before = ownPlay ? i + chWhole - playRow < 0 : i < 0;
+          // Top of the cell in row units from the top of the playing pattern's column.
+          const top = !chGhost ? rowTop(curTops, cellRow)
+            : before ? rowTop(chData.rowTops, cellRow) - (ownPlay ? rowsHeight(chData.rowTops, chData.ownRows ?? chSource.length) : rowTop(chData.rowTops, chSource.length))
+            : (ownPlay ? rowsHeight(curTops, curRows) : rowTop(curTops, curRows)) + rowTop(chData.rowTops, cellRow);
+          // The play position runs through the true row lengths, so the column moves at one speed per tick.
+          const at = ownPlay ? unitsAtRow(curTops, chPlayRow) : rowTop(curTops, currentRow);
+          cellY = centerLineTop - (ownPlay ? 0 : smoothOffset) + (top - at) * rowH;
+          cellH = rowHeight(chData.rowTops, cellRow) * rowH;
+          if (cellH <= 0 || cellY + cellH < 0 || cellY > height) continue;
+          textY = cellY;
+          // Text on a row lower than a glyph is squeezed to the row, so it never lies on the next row's text.
+          this.glyphScaleY = Math.min(1, cellH / atlas.glyphLogicalHeight);
+        }
+        const gy = textY + (Math.min(cellH, rowH) - atlas.glyphLogicalHeight * this.glyphScaleY) / 2;
 
         // Voice to Notes ghost note for this cell (null = no preview here)
         const previewNote = preview && !chGhost && ch === preview.channelIndex
@@ -927,7 +957,7 @@ export class TrackerGLRenderer {
           ? noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? chFrac : dwell) : 0;
         if (previewNote !== null) {
           const ac = colors.accent;
-          this.addRect(colX, y, chW, rowH, [ac[0], ac[1], ac[2], 0.12]);
+          this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], 0.12]);
         }
 
         if (isCollapsed) {
@@ -1206,24 +1236,25 @@ export class TrackerGLRenderer {
         if (sel && !chGhost && ch >= minSelCh && ch <= maxSelCh
             && cellRow >= minSelRow && cellRow <= maxSelRow) {
           const [sr, sg, sb, sa] = colors.selection;
-          this.addRect(colX, y, chW, rowH, [sr, sg, sb, sa]);
+          this.addRect(colX, cellY, chW, cellH, [sr, sg, sb, sa]);
         }
 
         if (cell.highlight && !chGhost) {
           const ac = colors.accent;
-          this.addRect(colX, y, chW, rowH, [ac[0], ac[1], ac[2], 0.2]);
+          this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], 0.2]);
         }
 
         // Drag-over highlight
         if (dragOver && !chGhost
             && ch === dragOver.channelIndex && cellRow === dragOver.rowIndex) {
           const ac = colors.accent;
-          this.addRect(colX, y, chW, rowH, [ac[0], ac[1], ac[2], 0.4]);
+          this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], 0.4]);
         }
       }
     }
 
     this.rowText = null;
+    this.glyphScaleY = 1;
 
     // Flush final batches
     this.flushRects();
@@ -1277,7 +1308,7 @@ export class TrackerGLRenderer {
     this.glyphData[off+0]  = x;
     this.glyphData[off+1]  = y;
     this.glyphData[off+2]  = info.logicalWidth;
-    this.glyphData[off+3]  = info.logicalHeight;
+    this.glyphData[off+3]  = info.logicalHeight * this.glyphScaleY;
     this.glyphData[off+4]  = info.u0;
     this.glyphData[off+5]  = info.v0;
     this.glyphData[off+6]  = info.u1;
@@ -1314,7 +1345,7 @@ export class TrackerGLRenderer {
   ): void {
     // Test the glyph's middle: at a fractional fit scale the atlas cell is a little taller than the row, so its top
     // sits just above the bar and the next row's top just inside it (the caret text tinted the row below).
-    const mid = y + atlas.glyphLogicalHeight / 2;
+    const mid = y + atlas.glyphLogicalHeight * this.glyphScaleY / 2;
     const caretText = mid >= this.caretY0 && mid < this.caretY1 ? this.colors.cursorText : null;
     for (let si = 0; si < str.length; si++) {
       const info = atlas.lookup.get(str[si]);
