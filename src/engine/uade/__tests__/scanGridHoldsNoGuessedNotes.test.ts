@@ -13,6 +13,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { startWorklet, songBuffer } from '@/engine/__tests__/workletHarness';
 import { existsSync } from 'node:fs';
 import { UADEEngine } from '@engine/uade/UADEEngine';
+import { parseModuleToSong } from '@lib/import/parseModuleToSong';
+import { prepareModuleImport } from '@lib/import/prepareModuleImport';
 import { parseUADEFile, POKEYNOISE_GRID_REASON, SCAN_GRID_REASON } from '@lib/import/formats/UADEParser';
 
 describe('generic UADE scan grid', { timeout: 300_000 }, () => {
@@ -50,6 +52,43 @@ describe('generic UADE scan grid', { timeout: 300_000 }, () => {
       expect(cells).toBeGreaterThan(64);
       expect(song.instruments.some((i) => i.synthType === 'Sampler' && i.sample?.audioBuffer)).toBe(true);
       expect(song.uadeEditableFileData?.byteLength).toBeGreaterThan(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it.each([
+    ['opened alone shows the Pokeynoise notice', [], null],
+    ['with its .info still reports a load error', [new File([new ArrayBuffer(4)], 'pn.draconus.info')], /refused/],
+  ])('a pn.* file the player refuses, %s', async (_what, companions, error) => {
+    const { send, posted } = await startWorklet('uade', 'UADE', async (c) => (await import('@/engine/uade/UADEEngine')).uadeTransform(c));
+    const engine = {
+      ready: async () => {}, reinitIfNeeded: async () => {}, onInitProgress: () => () => {}, enableTickSnapshots: () => {}, resetTickSnapshots: () => {},
+      load: async (buffer: ArrayBuffer, filenameHint: string, skipScan: boolean, subsong: number, scanTimeoutSec?: number) => {
+        await send({ type: 'load', buffer: buffer.slice(0), filenameHint, skipScan, subsong, scanTimeoutSec, companions: [] });
+        const failed = posted.find((m) => m.type === 'error');
+        expect(failed, 'the player needs the .info').toBeDefined();
+        throw new Error(`refused: ${String(failed!.message)}`);
+      },
+    };
+    const spy = vi.spyOn(UADEEngine, 'getInstance').mockReturnValue(engine as unknown as UADEEngine);
+    try {
+      const raw = songBuffer('public/data/songs/pokeynoise/Adam Gilmore/pn.draconus');
+      const file = new File([raw], 'pn.draconus');
+      const companionMap = new Map(await Promise.all(companions.map(async (c) => [c.name, await c.arrayBuffer()] as const)));
+      // Both steps of an open: the dialog reads the file, then the import parses it.
+      const prepare = prepareModuleImport(file, companions);
+      const parse = (): ReturnType<typeof parseModuleToSong> => parseModuleToSong(file, 0, undefined, undefined, companionMap);
+      if (error) {
+        await expect(prepare).rejects.toThrow(error);
+        await expect(parse()).rejects.toThrow(error);
+        return;
+      }
+      expect((await prepare).uadeMetadata).toBeUndefined();
+      const song = await parse();
+      expect(song.gridUnmatchedReason).toContain(POKEYNOISE_GRID_REASON);
+      expect(song.gridUnmatchedReason).toContain('pn.draconus.info');
+      expect(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).every((r) => r.note === 0 && r.instrument === 0)).toBe(true);
     } finally {
       spy.mockRestore();
     }

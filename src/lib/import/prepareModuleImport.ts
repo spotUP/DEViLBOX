@@ -13,7 +13,7 @@
  */
 import { songNameFromFilename } from './songNameFromFilename';
 import { loadModuleFile, type ModuleInfo } from './ModuleLoader';
-import { isUADEFormat } from './formats/UADEParser';
+import { isUADEFormat, missingPokeynoiseInfo } from './formats/UADEParser';
 import { getNativeFormatMetadata, getNativeFormatExtendedMetadata } from './NativeFormatMetadata';
 import { FormatRefusedError } from './FormatRefusedError';
 import { detectFormat, detectFormatFromContent, isAceTrackerModule, ACE_TRACKER_NOT_PLAYABLE, type FormatDefinition } from './FormatRegistry';
@@ -99,6 +99,16 @@ export async function prepareModuleImport(file: File, companions: File[] = [], h
       return {
         info: {
           metadata: { title: songNameFromFilename(fname), type: 'SunTronic/TSM', channels: 4, patterns: 1, orders: 1, instruments: 0, samples: 0, duration: 0 },
+          arrayBuffer: buf,
+          file,
+        },
+      };
+    }
+    // The scan of a lone pn.* file throws; parseUADEFile opens it with the notice that says which file is missing.
+    if (missingPokeynoiseInfo(file.name, companions.map((c) => c.name))) {
+      return {
+        info: {
+          metadata: { title: songNameFromFilename(file.name), type: 'Pokeynoise', channels: 4, patterns: 1, orders: 1, instruments: 0, samples: 0, duration: 0 },
           arrayBuffer: buf,
           file,
         },

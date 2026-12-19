@@ -78,6 +78,13 @@ export const SCAN_GRID_REASON = 'No pattern decoder for this format yet: UADE pl
 export const POKEYNOISE_GRID_REASON = 'Pokeynoise files are Atari 6502 programs, not songs with patterns. The player runs the program, so there are no notes in the file to show.';
 const isPokeynoiseName = (filename: string): boolean => /(^|\/)pn\.[^/]*$|\.pn$/i.test(filename);
 
+/** The `<file>.info` a pokeynoise file was opened without, or null. Its player loads nothing without it (pokeynoise.c load_info). */
+export function missingPokeynoiseInfo(filename: string, companions: Iterable<string>): string | null {
+  const info = `${filename.split('/').pop()}.info`;
+  if (!isPokeynoiseName(filename) || [...companions].some((f) => f.split('/').pop()!.toLowerCase() === info.toLowerCase())) return null;
+  return info;
+}
+
 /**
  * Empties a grid built from UADE's Paula scan and records why (owner 2026-12-17: "guessing pattern data is
  * totally forbidden"). Pattern lengths and the order stay, so the row clock and the scope view keep their
@@ -205,7 +212,18 @@ export async function parseUADEFile(
   const { getScanParams } = await import('@engine/uade/uadeScanLists');
   const { skipScan, scanTimeoutSec } = getScanParams(basename);
 
-  const metadata = preScannedMeta ?? await engine.load(buffer, filename, skipScan, 0, scanTimeoutSec, undefined, false, companionFiles);
+  let metadata: UADEMetadata;
+  try {
+    metadata = preScannedMeta ?? await engine.load(buffer, filename, skipScan, 0, scanTimeoutSec, undefined, false, companionFiles);
+  } catch (err) {
+    // The player refuses a pn.* file without its .info: the song opens silent, with the reason.
+    const info = missingPokeynoiseInfo(filename, companionFiles?.keys() ?? []);
+    if (!info || (err instanceof Error && err.name === 'AbortError')) throw err;
+    const silent = buildClassicSong(name, ext, filename, buffer, { player: 'Pokeynoise', formatName: 'Pokeynoise', minSubsong: 0, maxSubsong: 0, subsongCount: 1 }, [], periodToNoteIndex, []);
+    silent.gridUnmatchedReason = `${POKEYNOISE_GRID_REASON} This one is silent: the player also needs the file ${info}. Open both files together.`;
+    dropScanCells(silent);
+    return silent;
+  }
   const scanRows = metadata.scanData ?? [];
 
   // Helper: inject subsong info onto song result when format has multiple subsongs.
