@@ -78,7 +78,8 @@ describe('TFMX: a note typed on a later loop pass edits the one command (mdat.hb
     expect(cellsOf(layout, native, p, patterns[p].length).get(offset)!.length / 2, 'the command is shown more than once').toBeGreaterThan(1);
 
     useTrackerStore.getState().setCell(ch, row, { note: note + 1 }, p);
-    await new Promise((done) => setTimeout(done, 150));
+    // The grid is laid out again behind dynamic imports (measured 220 ms on a busy machine): wait for the byte, not for a fixed time.
+    await vi.waitFor(() => expect(new Uint8Array(useFormatStore.getState().tfmxFileData!)[offset]).not.toBe(original[offset]), { timeout: 10000, interval: 25 });
 
     const after = useTrackerStore.getState().patterns, layoutAfter = useFormatStore.getState().uadePatternLayout!, nativeAfter = useFormatStore.getState().tfmxNative!;
     const data = new Uint8Array(useFormatStore.getState().tfmxFileData!);
