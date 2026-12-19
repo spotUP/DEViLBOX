@@ -35,7 +35,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | EMS v6 (`EMSv6Parser.ts`, fixed 2026-12-07) | track-list transpose 0xFDnn, instrument shift 0xFCnn (`playInstrumentTranspose`) | typed note, typed instrument |
 | The Musical Enlightenment (`TMEParser.ts`, fixed 2026-12-07) | position note transpose, track instrument transpose (`playInstrumentTranspose`); neither on a step flagged absolute | typed note, typed instrument |
 | Tronic (`TronicParser.ts`, fixed 2026-12-07) | sequence step transpose (period-table index steps) | typed note |
-| Ron Klaren (`RonKlarenParser.ts`, fixed 2026-12-19) | position-list entry transpose (period-table index steps) | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
+| Ron Klaren (`RonKlarenParser.ts`, fixed 2026-12-19) | position-list entry transpose (period-table index steps) | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`); EXCEPTION for recorded samples, see below |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
 | CustomMade (`CustomMadeParser.ts`, 2026-12-17) | none: EXCEPTION, the voice-list entry transpose is baked into the cell (owner decision 2026-12-17: compiled driver with no editor, so the grid shows the heard note; layout `storeNote` / `playedNote` map it back to the track byte) | heard note = byte + 1 + transpose - $18 |
 
@@ -92,6 +92,20 @@ Symptoms of the mistake:
   - round trip keeps the typed note: `src/lib/import/__tests__/medTypedNoteRoundTrip.test.ts`
   - preview pitch = song pitch adds `playTranspose`: the per-format blocks in
     `src/engine/__tests__/keyboardPreviewReplayers.test.ts`
+
+## Exception: Ron Klaren recorded samples show the heard note
+
+Owner decision 2026-12-19. In `rk.journey` channel 4 the recorded samples store C-0 (period 1712) under a position
+transpose of +24, and play at period 428. Their cells show C-2, the period the sample plays at.
+
+- Which instruments: the type byte of the instrument record, the one the replayer branches on
+  (`RonKlarenConfig.isSample`). Looped waves keep the typed note and the `audibleShift.ts` name.
+- The cell's name is stored index + the transpose of the position that row plays. Nothing is a fixed offset: a track
+  played under two transposes shows two names, each the note heard there, and both cells write the same stored byte.
+- `playTranspose` is 0 on these cells, so playback and keyboard audition do not add the transpose a second time.
+  `entryTranspose` always gives the transpose the replayer adds to the stored byte.
+- Writing a note subtracts the same transpose. A note that has no byte, or that the period table does not reach under
+  that transpose, is refused with a reason and never stored as another note.
 
 ## Not this rule
 
