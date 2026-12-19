@@ -9,7 +9,7 @@ import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { speedySystemEncoder, unpackSpeedySystemPattern, SS_ROWS } from '@/engine/uade/encoders/SpeedySystemEncoder';
+import { isSpeedySystemEndCell, speedySystemEncoder, unpackSpeedySystemPattern, SS_ROWS } from '@/engine/uade/encoders/SpeedySystemEncoder';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -63,7 +63,7 @@ function parseSpeedySystemGrid(buf: Uint8Array, base: number): { patterns: Patte
     const fps = [0, 1, 2, 3].map((v) => fileIndex.get(offsetOf(v, pos)) ?? -1);
     if (fps.some((f) => f < 0)) break;
     // an end cell of voice 0 restarts the song at once, so its row is not played; the rows below it stay in the file block
-    const end = stored[fps[0]]!.rows.findIndex((r) => r.effTyp === 0xff);
+    const end = stored[fps[0]]!.rows.findIndex(isSpeedySystemEndCell);
     if (end === 0 && patterns.length > 0) break;
     trackMap.push(fps);
     patterns.push({

@@ -1,4 +1,4 @@
-# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett)
+# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System)
 
 Source: src/lib/import/formats/commandStreamEffectGlyphs.ts, the table the grid renderer imports. These formats store compiled per-channel command streams; the editor shows them as a tick grid. None of their commands is a standard effect: a cell stores the effTyp below and the one-byte eff operand verbatim (the stream's argument byte). effTyp is one global id space, so write exactly these numbers with set_cells; the standard table (topic pc-tracker-composing) does not apply.
 
@@ -126,6 +126,16 @@ Formats: steveBarrett.
 - effTyp 1485 (0x5CD), grid Cxx: chord. Parameter: chord table bit mask.
 - effTyp 1486 (0x5CE), grid Yxx: slide e. Parameter: none, eff 0 (a slide or glide the nuade port does not play).
 - effTyp 1487 (0x5CF), grid Zxx: slide f. Parameter: none, eff 0 (a slide or glide the nuade port does not play).
+
+### Speedy System (3-byte cell; the period slides are standard 1xx / 2xx with the low byte of the 16-bit amount, H in the second effect column is its high byte; a cell holds a note or a slide, never both)
+
+Formats: speedySystem.
+
+- effTyp 1488 (0x5D0), grid Dxx: delays. Parameter: high nibble attack delay, low nibble release delay; FF starts no sound; only beside a note.
+- effTyp 1489 (0x5D1), grid Hxx: amount high. Parameter: high byte of the slide amount, second effect column beside 1xx or 2xx.
+- effTyp 1490 (0x5D2), grid Exx: slide end. Parameter: the opcode byte, 0x52..0x8F, all alike.
+- effTyp 1491 (0x5D3), grid Xxx: no sample. Parameter: the stored sample byte, above 0x30; second effect column beside a note.
+- effTyp 1492 (0x5D4), grid Nxx: unknown note. Parameter: the stored note byte, outside the period table.
 
 ## Not verified
 

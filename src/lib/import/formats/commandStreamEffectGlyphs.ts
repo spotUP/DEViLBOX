@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554, 0x560..0x56F, 0x5b0 and 0x5c0..0x5cf
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554, 0x560..0x56F, 0x5b0, 0x5c0..0x5cf and 0x5d0..0x5d4
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -185,8 +185,26 @@ export const SBR_FX = {
   slideF: SBR_FX_BASE + 0xf,
 } as const;
 
+export const SS_FX_BASE = 0x5d0;
+/**
+ * Speedy System cell bytes (speedysystem.c start_note / start_effect). The period slides 0x50 (add) and 0x51 (subtract)
+ * are the standard 2xx and 1xx with the low byte of their 16-bit amount, as in Speedy A1 System.
+ */
+export const SS_FX = {
+  /** D: second byte of a note: attack delay nibble, release delay nibble; FF starts no sound. */
+  delays: SS_FX_BASE,
+  /** H: high byte of the 16-bit slide amount, beside 1xx or 2xx. */
+  amountHigh: SS_FX_BASE + 1,
+  /** E: opcode 0x52..0x8F, ends the slide; the parameter is the opcode. */
+  slideEnd: SS_FX_BASE + 2,
+  /** X: third byte of a note above 0x30, which starts no sample. */
+  noSample: SS_FX_BASE + 3,
+  /** N: a note byte outside the player's period table; the parameter is the byte. */
+  unknownNote: SS_FX_BASE + 4,
+} as const;
+
 export const CS_FX_MIN = RR_FX_BASE;
-export const CS_FX_MAX = SBR_FX.slideF;
+export const CS_FX_MAX = SS_FX.unknownNote;
 
 export const CS_EFFECT_GLYPH: Record<number, string> = {
   [RR_FX.setVolume]: 'V', [RR_FX.volumeSlide]: 'S', [RR_FX.volumeSlideRate]: 'R', [RR_FX.masterFade]: 'F',
@@ -205,6 +223,7 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [AMC_FX.arpeggio]: 'J',
   [SBR_FX.envelope]: 'E', [SBR_FX.vibratoDelay]: 'D', [SBR_FX.slideB]: 'X', [SBR_FX.chordHold]: 'H', [SBR_FX.chord]: 'C',
   [SBR_FX.slideE]: 'Y', [SBR_FX.slideF]: 'Z',
+  [SS_FX.delays]: 'D', [SS_FX.amountHigh]: 'H', [SS_FX.slideEnd]: 'E', [SS_FX.noSample]: 'X', [SS_FX.unknownNote]: 'N',
 };
 
 /** A command of these formats as a 3-char grid token, or null outside the blocks. */
