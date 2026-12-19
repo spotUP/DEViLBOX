@@ -325,8 +325,8 @@ interface DesireItem { off: number; ticks: number; note: number; inst: number; i
 
 /**
  * Grid note = (byte + 0x84 transpose + instrument transpose) - 24. Measured from the player (asm 0x71e-0x76c): the pitch index is
- * that sum, +2 semitones, period = 8192 >> octave scaled by the 8-steps-per-semitone table; sum 48 = period 512 = A-1 (PT 508) = note 22
- * by periodNotes.ts (428 = C-2 = 25). shortcut: the glide/vibrato terms (a0@2, @72, @198) are taken as 0.
+ * that sum * 8 + 16 steps, 96 steps per octave: quotient = octave shift, remainder = word in the period table. Sum 48 = octave 4,
+ * step 16 = 0x3904 >> 5 = period 456 = B-1 (PT 453) = note 24 by periodNotes.ts (428 = C-2 = 25). shortcut: the glide/vibrato terms (a0@2, @72, @198) are taken as 0.
  */
 export const DESIRE_PITCH_BASE = 24;
 

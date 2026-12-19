@@ -40,6 +40,7 @@
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
+import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { createSamplerInstrument } from './AmigaUtils';
 import { encodeSynthesisCell } from '@/engine/uade/encoders/SynthesisEncoder';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -81,10 +82,13 @@ function s8(v: number): number {
   return v < 128 ? v : v - 256;
 }
 
-/** Convert Amiga Synthesis note index → XM note number (0 = no note). */
+/**
+ * The grid note of a Synthesis note index. 0 = no note, or a note the grid cannot name: the player's table goes
+ * down to index 1 (period 13696), the grid to index 25 (period 3424 = c_1). The encoder keeps such a stored byte.
+ */
 function synNoteToXM(n: number): number {
   if (n === 0) return 0;
-  return XM_REFERENCE_NOTE + (n - SYN_REFERENCE_IDX);
+  return pitchToNoteValue(XM_REFERENCE_NOTE + (n - SYN_REFERENCE_IDX));
 }
 
 /** Decode a null-terminated ASCII/Latin-1 string from buf[off..off+len). */
@@ -476,7 +480,7 @@ function parseSynthesis(bytes: Uint8Array, filename: string): TrackerSong | null
 
         // Note: the typed line note, as the native editor shows it. The position's note transpose
         // applies at play time only (layout.playTranspose); the track lines stay shared.
-        if (tl.note !== 0) xmNote = Math.max(1, Math.min(96, synNoteToXM(tl.note)));
+        xmNote = synNoteToXM(tl.note);
 
         // Instrument: apply soundTranspose to select the instrument
         if (tl.instrument !== 0) {
@@ -580,8 +584,7 @@ function parseSynthesis(bytes: Uint8Array, filename: string): TrackerSong | null
       const effectArg = raw[3];
       const effect = byte2 & 0x0F;
 
-      // synNoteToXM: xm = 13 + (noteIdx - 49) = noteIdx - 36
-      const note = noteIdx > 0 ? Math.max(1, Math.min(96, noteIdx - 36)) : 0;
+      const note = synNoteToXM(noteIdx);
       return {
         note, instrument, volume: 0,
         effTyp: (effect !== 0 || effectArg !== 0) ? effect : 0,

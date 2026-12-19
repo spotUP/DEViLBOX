@@ -17,6 +17,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { parseSynthesisFile } from '../SynthesisParser';
 import { getCellFileOffset } from '@engine/uade/UADEPatternEncoder';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
 const FIXTURE = join(process.cwd(), 'public/data/songs/synthesis/space sound.syn');
 
@@ -65,5 +66,27 @@ describe('Synthesis blank template: instrument 0 is audible on a key', () => {
     const wave = Int8Array.from(t.subarray(0x204, 0x204 + 32), (b) => (b << 24) >> 24);
     expect(Math.max(...wave)).toBeGreaterThan(100);
     expect(Math.min(...wave)).toBeLessThan(-100);
+  });
+});
+
+// The player's table (third-party/nuade/players/synthesis/synthesis.c) is full for indexes 1..108: 25 = 3424 ... 49 = 856.
+describe('Synthesis notes below C-0 keep their pitch', () => {
+  const layout = parseSynthesisFile(new Uint8Array(readFileSync('public/data/songs/synthesis/space_sound.syn')), 'space_sound.syn')!.uadePatternLayout!;
+  const line = (idx: number) => new Uint8Array([idx, 1, 0x20, 0]);
+
+  it('names index 25..36 c_1..b_1 and stores them back', () => {
+    for (let idx = 25; idx <= 36; idx++) {
+      const cell = layout.decodeCell!(line(idx));
+      expect(cell.note, `index ${idx}`).toBe(periodToGridNote(3424 / 2 ** ((idx - 25) / 12)));
+      expect(layout.encodeCell(cell, line(idx))[0]).toBe(idx);
+    }
+  });
+
+  it('does not show a deeper note as C-0, and another edit of its cell keeps the stored byte', () => {
+    const cell = layout.decodeCell!(line(24));
+    expect(cell.note).toBe(0);
+    expect(layout.encodeCell({ ...cell, instrument: 2 }, line(24))[0]).toBe(24);
+    expect(layout.encodeCell({ ...cell, note: 13 }, line(24))[0]).toBe(49);
+    expect(layout.encodeCell({ ...cell, note: 0 }, line(49))[0]).toBe(0); // deleting a shown note still works
   });
 });

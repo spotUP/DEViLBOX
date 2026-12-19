@@ -26,6 +26,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
+import { noteValueToPitch } from '@/lib/tracker/noteValue';
 import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Utility ────────────────────────────────────────────────────────────────
@@ -50,8 +51,8 @@ function writeString(buf: Uint8Array, off: number, str: string, len: number): vo
  * Reverse: synIdx = xmNote - 13 + 49 = xmNote + 36
  */
 function xmNoteToSynIdx(xmNote: number): number {
-  if (xmNote <= 0) return 0;
-  const synIdx = xmNote + 36;
+  if (xmNote === 0) return 0;
+  const synIdx = (noteValueToPitch(xmNote) ?? xmNote) + 36;
   return Math.max(1, Math.min(108, synIdx));
 }
 
