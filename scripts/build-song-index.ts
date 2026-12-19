@@ -235,7 +235,23 @@ const rowOfFormat = new Map<string, string>([
 for (const { key } of FORMAT_REGISTRY) {
   const id = rowOfFormat.get(canonicalFormatKey(key));
   if (id && id !== `modland-${key}`) aliases[`modland-${key}`] = id;
+  // The old formats/ folder had a row per format; its reports still carry those ids.
+  if (id) aliases[`formats-${key}`] = id;
 }
+// Rows of folders that have since been renamed or sorted, with reports on them.
+Object.assign(aliases, {
+  packed_etc: 'packed-etc',
+  pmd: 'pmd-piyoPiyo',
+  'composer-670-cdfm': 'composer-670-cdfm-cdfm67',
+  'deflemask-DevEd-dmf': 'deflemask-DevEd',
+  'formats-SUNTronicTunes-suntronic': 'suntronic-suntronic',
+  'modland-uade_emsv6': 'ems-emsv6',
+  // Rows that lost a wrong format name when detection began to ask the file itself.
+  "ad-lib-Ken's AdLib Music-paulRobotham": "ad-lib-Ken's AdLib Music-unknown",
+  'nsf-Music Source Code-dsm': 'nsf-Music Source Code',
+  'nsf-Music Source Code-unknown': 'nsf-Music Source Code',
+  'nsf-WAV Files-ufo': 'nsf-WAV Files',
+});
 const listed = new Set([...entries.map((e) => e.id), ...gaps.map((g) => `modland-${g.formatKey}`)]);
 for (const id of Object.keys(aliases)) {
   while (aliases[aliases[id]] && !listed.has(aliases[id])) aliases[id] = aliases[aliases[id]];
