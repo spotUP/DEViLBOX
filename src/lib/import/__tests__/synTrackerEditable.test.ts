@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseSynTrackerFile } from '@/lib/import/formats/SynTrackerParser';
+import { parseSynTrackerFile, decodeSynTrackerCell, synTrackerNoteByte } from '@/lib/import/formats/SynTrackerParser';
 import { exportSynTrackerFile } from '@/lib/export/SynTrackerExporter';
 import { patchModuleByLayout } from '@/lib/export/layoutPatch';
 import { getEditableFormat } from '@/lib/formats/EditableFormatRegistry';
@@ -34,14 +34,14 @@ describe('SynTracker is editable', () => {
     let pos = -1, ch = -1, row = -1;
     for (let p = 0; p < song.patterns.length && row < 0; p++) {
       for (let c = 0; c < 4 && row < 0; c++) {
-        const r = song.patterns[p].channels[c].rows.findIndex((x) => x.note > 0 && x.note < 70);
+        const r = song.patterns[p].channels[c].rows.findIndex((x) => x.note > 0 && synTrackerNoteByte(x.note) < 70);
         if (r >= 0) { pos = p; ch = c; row = r; }
       }
     }
     expect(row).toBeGreaterThanOrEqual(0);
     const at = layout.getCellFileOffset!(pos, row, ch);
-    expect(raw[at]).toBe(song.patterns[pos].channels[ch].rows[row].note);
-    song.patterns[pos].channels[ch].rows[row] = { ...song.patterns[pos].channels[ch].rows[row], note: raw[at] + 1 };
+    expect(raw[at]).toBe(synTrackerNoteByte(song.patterns[pos].channels[ch].rows[row].note));
+    song.patterns[pos].channels[ch].rows[row] = { ...song.patterns[pos].channels[ch].rows[row], note: decodeSynTrackerCell(Uint8Array.of(raw[at] + 1, 0, 0, 0)).note };
 
     const viaExporter = exportSynTrackerFile(song);
     expect(diffAt(viaExporter, raw)).toEqual([at]);

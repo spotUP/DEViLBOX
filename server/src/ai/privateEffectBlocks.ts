@@ -21,6 +21,7 @@ import * as sf from '../../../src/lib/import/formats/soundFactoryEffectGlyphs';
 import * as sm from '../../../src/lib/import/formats/soundMasterEffectGlyphs';
 import * as spl from '../../../src/lib/import/formats/soundPlayerEffectGlyphs';
 import * as sun from '../../../src/lib/import/formats/sunEffectGlyphs';
+import * as stk from '../../../src/lib/import/formats/synTrackerEffectGlyphs';
 import * as tw from '../../../src/lib/import/formats/tonyWilliamsEffectGlyphs';
 
 export const PRIVATE_EFFECTS_TOPIC = 'format-private-effects';
@@ -60,6 +61,7 @@ export const PRIVATE_EFFECT_BLOCKS: readonly EffectBlock[] = [
   { formats: ['soundMaster'], title: 'Sound Master', rows: rowsFromFx(sm.SM_FX, sm.SM_EFFECT_GLYPH) },
   { formats: ['soundPlayer'], title: 'Sound Player', rows: rowsFromFx(spl.SPL_FX, spl.SPL_EFFECT_GLYPH) },
   { formats: ['suntronic'], title: 'SunTronic', rows: rowsFromFx(sun.SUN_FX, sun.SUN_EFFECT_GLYPH) },
+  { formats: ['synTracker'], title: 'SynTracker', rows: Object.entries(stk.STK_EFFECTS).map(([id, e]) => ({ effTyp: Number(id), glyph: stk.STK_EFFECT_GLYPH[Number(id)], name: e.name, parameter: e.meaning })) },
   { formats: ['tonyWilliams'], title: 'Tony Williams', rows: rowsFromNames(tw.TW_EFFECT_NAMES, tw.TW_FX_BASE, tw.TW_EFFECT_GLYPH, twMeaning) },
 ];
 

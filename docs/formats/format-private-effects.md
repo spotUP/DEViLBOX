@@ -316,6 +316,23 @@ Formats: suntronic.
 - effTyp 75 (0x4B), grid Pxx: prng seed. Parameter: parameter meaning not documented.
 - effTyp 76 (0x4C), grid Oxx: cia tempo. Parameter: parameter meaning not documented.
 
+### SynTracker
+
+Formats: synTracker.
+
+- effTyp 1601 (0x641), grid Axx: Arpeggio. Parameter: adds two notes: the low digit is the first semitone offset, the high digit the second.
+- effTyp 1602 (0x642), grid Bxx: Position Jump. Parameter: jumps to this song position; 00 goes to the next position.
+- effTyp 1604 (0x644), grid Dxx: Slide Down. Parameter: adds the value to the period once, down to the lowest note.
+- effTyp 1605 (0x645), grid Exx: Portamento. Parameter: slides from this note to the next note of the voice.
+- effTyp 1606 (0x646), grid Fxx: LED Filter. Parameter: switches the Amiga low-pass filter.
+- effTyp 1607 (0x647), grid Gxx: Volume Decay. Parameter: lowers the volume on every tick; with no instrument on the row the volume restarts from full.
+- effTyp 1612 (0x64C), grid Lxx: Volume. Parameter: sets the volume of the voice.
+- effTyp 1613 (0x64D), grid Mxx: Morph Speed. Parameter: sets the speed of the waveform morph.
+- effTyp 1615 (0x64F), grid Oxx: Arpeggio Speed. Parameter: sets the arpeggio speed; 00 is ignored.
+- effTyp 1619 (0x653), grid Sxx: Speed. Parameter: sets the ticks per row; 00 is ignored.
+- effTyp 1621 (0x655), grid Uxx: Slide Up. Parameter: subtracts the value from the period once, while the period stays at 57 or above.
+- effTyp 1622 (0x656), grid Vxx: Vibrato. Parameter: starts the vibrato: the high digit is the speed, the low digit the depth.
+
 ### Tony Williams
 
 Formats: tonyWilliams.

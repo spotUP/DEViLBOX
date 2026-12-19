@@ -14,7 +14,8 @@
  *
  * Note byte n (1..72) plays period k_periods[n + transpose - 1]; the grid cell holds the typed
  * note (the period of n), the position's transpose goes in the layout's playTranspose.
- * The instrument byte, command letter and parameter are kept as the file has them.
+ * The instrument byte and parameter are kept as the file has them; the command letter sits in its own
+ * effTyp block (synTrackerEffectGlyphs.ts).
  *
  * UADE eagleplayer.conf: SynTracker  prefixes=st,synmod
  */
@@ -23,6 +24,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { STK_FX_BASE } from './synTrackerEffectGlyphs';
 
 const SYNTRACKER_MAGIC = 'SYNTRACKER-SONG:';
 const PATTERN_BASE = 0x0A14;
@@ -63,11 +65,14 @@ function readString(data: Uint8Array, offset: number, maxLen: number): string {
 
 /** The 4 file bytes of a grid cell: note byte, instrument byte, command letter (ASCII), parameter. */
 export function encodeSynTrackerCell(cell: TrackerCell): Uint8Array {
-  return Uint8Array.of(synTrackerNoteByte(cell.note ?? 0), (cell.instrument ?? 0) & 0xff, (cell.effTyp ?? 0) & 0xff, (cell.eff ?? 0) & 0xff);
+  const typ = cell.effTyp ?? 0;
+  // The effect column types letters as 10..35 (A..Z): the module stores them in ASCII.
+  const command = typ >= 10 && typ <= 35 ? typ + 0x37 : typ & 0xff;
+  return Uint8Array.of(synTrackerNoteByte(cell.note ?? 0), (cell.instrument ?? 0) & 0xff, command, (cell.eff ?? 0) & 0xff);
 }
 
 export function decodeSynTrackerCell(raw: Uint8Array): TrackerCell {
-  return { note: NOTE_OF_BYTE[raw[0]], instrument: raw[1], volume: 0, effTyp: raw[2], eff: raw[3], effTyp2: 0, eff2: 0 } as TrackerCell;
+  return { note: NOTE_OF_BYTE[raw[0]], instrument: raw[1], volume: 0, effTyp: raw[2] ? STK_FX_BASE + raw[2] : 0, eff: raw[3], effTyp2: 0, eff2: 0 } as TrackerCell;
 }
 
 export function isSynTrackerFormat(buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {

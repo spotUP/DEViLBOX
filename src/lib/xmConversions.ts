@@ -15,6 +15,7 @@ import { activisionProEffectToString } from './import/formats/activisionProEffec
 import { jesperOlsenEffectToString } from './import/formats/jesperOlsenEffectGlyphs';
 import { tonyWilliamsEffectToString } from './import/formats/tonyWilliamsEffectGlyphs';
 import { daveLoweEffectToString } from './import/formats/daveLoweEffectGlyphs';
+import { synTrackerEffectToString } from './import/formats/synTrackerEffectGlyphs';
 import { jxsEffectToString } from './import/formats/jxsEffectGlyphs';
 import { davidWhittakerEffectToString } from './import/formats/davidWhittakerEffectGlyphs';
 import { benDaglishEffectToString } from './import/formats/benDaglishEffectGlyphs';
@@ -178,13 +179,6 @@ const EFFECT_TYPE_MAP: Record<string, number> = {
 };
 
 /**
- * Reverse effect type map for display
- */
-const EFFECT_CHAR_MAP: Record<number, string> = Object.fromEntries(
-  Object.entries(EFFECT_TYPE_MAP).map(([char, type]) => [type, char])
-);
-
-/**
  * Convert effect string to XM effect type and parameter
  *
  * @param effectStr Effect string ("A05", "E31", null)
@@ -291,6 +285,10 @@ export function xmEffectToString(effTyp: number, eff: number): string {
   const dl = daveLoweEffectToString(effTyp, eff);
   if (dl !== null) return dl;
 
+  // SynTracker command letters (reserved block 0x600..0x6FF).
+  const stk = synTrackerEffectToString(effTyp, eff);
+  if (stk !== null) return stk;
+
   // JayTrax row scripts (reserved block 0x100..).
   const jx = jxsEffectToString(effTyp, eff);
   if (jx !== null) return jx;
@@ -323,7 +321,8 @@ export function xmEffectToString(effTyp: number, eff: number): string {
   const cs = commandStreamEffectToString(effTyp, eff);
   if (cs !== null) return cs;
 
-  const typeChar = EFFECT_CHAR_MAP[effTyp] ?? '0';
+  // As the pattern renderers draw it: 0-9 and A-Z, '?' for a type no table knows.
+  const typeChar = effTyp >= 0 && effTyp < 36 ? effTyp.toString(36).toUpperCase() : '?';
   return `${typeChar}${HEX_BYTE[eff] ?? '00'}`;
 }
 

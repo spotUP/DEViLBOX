@@ -14,6 +14,7 @@ import { TW_FX_BASE, TW_EFFECT_MEANINGS } from '@/lib/import/formats/tonyWilliam
 import { jxsDescribe } from '@/lib/import/formats/jxsEffectGlyphs';
 import { AMC_FX, SS_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { DL_FX_VOL_ENV, DL_FX_PORTAMENTO, DL_FX_VIBRATO, DL_FX_PORTAMENTO_OFF, DL_FX_VIBRATO_OFF, DL_FX_FILTER, DL_FX_FLAG } from '@/lib/import/formats/daveLoweEffectGlyphs';
+import { STK_EFFECTS } from '@/lib/import/formats/synTrackerEffectGlyphs';
 import { scratchEffectSlot, SCRATCH_PATTERNS } from '@/engine/dj/DJScratchEngine';
 
 export interface EffectCellDescription {
@@ -61,6 +62,9 @@ export function describeEffectCell(effTyp: number, eff: number): EffectCellDescr
   if (effTyp === SS_FX.slideEnd) return { command, name: 'Slide End', meaning: 'Speedy System: ends the pitch slide.', value: '' };
   if (effTyp === SS_FX.noSample) return { command, name: 'No Sample', meaning: 'Speedy System: the sample byte of this note is above 30, so the player starts no sample.', value: byte };
   if (effTyp === SS_FX.unknownNote) return { command, name: 'Unknown Note', meaning: 'Speedy System: a note byte outside the period table of the player, kept as stored.', value: byte };
+
+  const stk = STK_EFFECTS[effTyp];
+  if (stk) return { command, name: stk.name, meaning: `SynTracker: ${stk.meaning}.`, value: byte };
 
   // X (0x21): the tracker scratch command (SCR-TRACKER P11.3); X1x/X2x are extra fine portamento in note-number songs.
   if (effTyp === 0x21) {

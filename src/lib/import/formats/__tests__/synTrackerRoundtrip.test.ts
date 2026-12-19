@@ -48,7 +48,7 @@ describe('SynTracker parse + export round-trip', () => {
     const song = parseSynTrackerFile(buf, `synmod.${files[0]}`);
     // The product sets the grid baseline at load; the exporter writes the cells edited since.
     setGridBaseline(baselineOf(song.patterns));
-    const edit = { note: 40, instrument: 3, volume: 0, effTyp: 0x53, eff: 6, effTyp2: 0, eff2: 0 };
+    const edit = { note: 40, instrument: 3, volume: 0, effTyp: 0x653, eff: 6, effTyp2: 0, eff2: 0 };
     // SynTracker patterns can be shared across song positions (per-channel position lists);
     // export is last-position-wins, so edit channel-0 row-0 in every position for a
     // deterministic result regardless of which position writes the shared pattern last.
@@ -58,7 +58,7 @@ describe('SynTracker parse + export round-trip', () => {
     const cell = reparsed.patterns[0].channels[0].rows[0];
     expect(cell.note).toBe(40);
     expect(cell.instrument).toBe(3);
-    expect(cell.effTyp).toBe(0x53);
+    expect(cell.effTyp).toBe(0x653);
     expect(cell.eff).toBe(6);
     setGridBaseline(null);
   });

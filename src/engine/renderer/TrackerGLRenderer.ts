@@ -32,6 +32,7 @@ import { BTH_EFFECT_GLYPH } from '@/lib/import/formats/beathovenEffectGlyphs';
 import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { DL_EFFECT_GLYPH } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { JO_EFFECT_GLYPH } from '@/lib/import/formats/jesperOlsenEffectGlyphs';
+import { STK_EFFECT_GLYPH } from '@/lib/import/formats/synTrackerEffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
@@ -1143,6 +1144,9 @@ export class TrackerGLRenderer {
               } else if (DL_EFFECT_GLYPH[colEffTyp] !== undefined) {
                 // Dave Lowe / Dave Lowe New volume envelope (0x400)
                 effStr = DL_EFFECT_GLYPH[colEffTyp] + HEX_TABLE[colEff & 0xFF];
+              } else if (STK_EFFECT_GLYPH[colEffTyp] !== undefined) {
+                // SynTracker command letters (block 0x600..0x6FF)
+                effStr = STK_EFFECT_GLYPH[colEffTyp] + HEX_TABLE[colEff & 0xFF];
               } else {
                 effStr = (EFFECT_CHARS[colEffTyp] ?? '?') + HEX_TABLE[colEff & 0xFF];
               }
