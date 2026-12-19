@@ -6,7 +6,8 @@
  * is an effect and 0xFF ends the song. The grid is the order list as it plays: one display pattern per position. Every
  * played file pattern is a block of 16 carrier rows (the three file bytes), so unedited blocks encode back byte-exact;
  * `noteBytes` pair each note cell with its file byte for the exporter, and each empty cell (note 0) with the byte a typed
- * note goes to. Period slides 0x50/0x51 show as MOD 2xx/1xx
+ * note goes to. An end cell ends the song at its voice: the voices before it still start their notes and the row lasts
+ * its full time (speedya1system.c run_row), so that row is shown; from the ending voice on nothing is read. Period slides 0x50/0x51 show as MOD 2xx/1xx
  * (amount low byte; `columnBytes` name that byte); other effects and the delays are not shown or edited.
  * Pitch: the replayer writes the table period to Paula unchanged, so the grid note is periodToNote(period).
  */
@@ -80,17 +81,24 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
   let hidden = 0; // played cells that hold something the grid cannot show
   for (let position = start, walked = 0; walked < MAX_POSITIONS; walked++) {
     const nums = [0, 1, 2, 3].map((v) => u16(buf, ORDER_OFFSET + position * 8 + v * 2));
-    if (nums.some((n) => n === ORDER_END || PATTERNS_OFFSET + (n + 1) * PATTERN_BYTES > buf.length)) break;
-    let length = SA1_ROWS;
-    for (let row = 0; row < SA1_ROWS && length === SA1_ROWS; row++) {
-      if (nums.some((n) => buf[PATTERNS_OFFSET + n * PATTERN_BYTES + row * CELL_BYTES] === END_CELL)) length = row;
+    // voices read on the song's last row: those before the voice whose order word or cell ends the song
+    let endVoice = nums.indexOf(ORDER_END);
+    if (endVoice === 0) break;
+    if (nums.slice(0, endVoice < 0 ? NUM_CHANNELS : endVoice).some((n) => PATTERNS_OFFSET + (n + 1) * PATTERN_BYTES > buf.length)) break;
+    let endRow = endVoice < 0 ? SA1_ROWS : 0;
+    for (let row = 0; row < SA1_ROWS && row <= endRow; row++) {
+      const v = nums.findIndex((n, ch) => (endVoice < 0 || ch < endVoice) && buf[PATTERNS_OFFSET + n * PATTERN_BYTES + row * CELL_BYTES] === END_CELL);
+      if (v >= 0) { endVoice = v; endRow = row; break; }
     }
+    const length = endRow < SA1_ROWS && endVoice > 0 ? endRow + 1 : endRow;
     const pi = patterns.length;
     patterns.push({
       id: `pattern-${pi}`, name: `Position ${position}`, length: Math.max(1, length),
       channels: nums.map((n, ch) => {
-        blocks.add(n);
+        const read = (row: number): boolean => row < endRow || (row === endRow && ch < endVoice);
+        if (read(0)) blocks.add(n);
         const rows = Array.from({ length: Math.max(1, length) }, (_, row): TrackerCell => {
+          if (!read(row)) return emptyCell();
           const offset = PATTERNS_OFFSET + n * PATTERN_BYTES + row * CELL_BYTES;
           const slide = SA1_SLIDE_EFFTYP[buf[offset]];
           if (slide) {
@@ -100,7 +108,7 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
             return { ...emptyCell(), effTyp: slide, eff: buf[offset + 2] };
           }
           if (buf[offset] > EFFECT_LAST_SHOWN && buf[offset] < END_CELL) hidden++;
-          const note = length > 0 ? speedyA1GridNote(buf[offset]) : 0;
+          const note = speedyA1GridNote(buf[offset]);
           if (note === 0) {
             if (buf[offset] < EFFECT_FIRST) {
               noteBytes.push({ pattern: pi, channel: ch, row, offset, note: 0 });
@@ -124,7 +132,7 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
         };
       }),
     } as Pattern);
-    if (length < SA1_ROWS || ++position === end) break;
+    if (endRow < SA1_ROWS || ++position === end) break;
   }
 
   const sorted = [...blocks].sort((a, b) => a - b);

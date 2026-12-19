@@ -3,7 +3,7 @@
  * reports a song position, so the test counts ticks: grid row n starts at tick n * ticks-per-row. At every tick of the
  * whole song each voice must hold the note and the sample of the last grid note that sounded on its channel, so a wrong
  * note, instrument, order entry, speed or row time shows as a mismatch from that tick on. The same comparison proves a note
- * typed on an empty row (saved, reloaded, played).
+ * typed on an empty row (saved, reloaded, played) and the last row of an A1 song that a voice's end cell cuts.
  */
 import { describe, it, expect, afterAll } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -160,4 +160,41 @@ describe('a note typed on an empty row is saved and the replayer plays it', () =
     expect(res.warnings).toEqual([expect.stringContaining('needs instrument')]);
     expect(res.data).toEqual(bytes);
   });
+});
+
+describe('Speedy A1: the row a voice ends the song on shows the notes of the voices before it', () => {
+  const a1 = FORMATS[1];
+  const name = 'digital voyage.sas';
+  const raw = new Uint8Array(readFileSync(resolve(SONGS, a1.dir, name)));
+  const END_VOICE = 2;
+
+  // The demo song ends in its order list at its first voice (no cut row), so the cut row is made in a copy of it.
+  it.each(['cell', 'order'] as const)('end in the %s', async (kind) => {
+    const full = parseSpeedyA1File(raw.slice().buffer, name);
+    const num = (i: number) => (raw[0x10 + i * 2] << 8) | raw[0x11 + i * 2];
+    // first play of END_VOICE's file pattern, so its end cell cuts this position and no earlier one
+    const firstPlay = (p: number) => !Array.from({ length: p * 4 + END_VOICE }, (_, i) => num(i)).includes(num(p * 4 + END_VOICE));
+    const at = full.uadeVariableLayout!.noteBytes!.find((n) => n.pattern > 40 && n.channel < END_VOICE && n.note > 0
+      && (kind === 'order' ? n.row === 0 : n.row > 0 && firstPlay(n.pattern)))!;
+    expect(at).toBeDefined();
+    const bytes = raw.slice();
+    const order = 0x10 + at.pattern * 8 + END_VOICE * 2; // the song starts at position 0
+    if (kind === 'order') bytes.set([0xff, 0xff], order);
+    else {
+      // the highest pattern number stays: the sample tables lie behind the patterns
+      const spare = 0x1010 + ((raw[order] << 8) | raw[order + 1]) * 0x30 + at.row * 3;
+      bytes[spare] = 0xff;
+    }
+    const song = parseSpeedyA1File(bytes.slice().buffer, name);
+    const last = song.patterns[song.patterns.length - 1];
+    const row = last.length - 1;
+    const played = last.channels.map((c) => c.rows[row]);
+    played.slice(END_VOICE).forEach((c) => expect(c.note).toBe(0));
+    expect(song.uadeVariableLayout!.noteBytes!.some((n) => n.pattern === song.patterns.length - 1 && n.row === row && n.channel >= END_VOICE)).toBe(false);
+    expect([song.patterns.length - 1, row]).toEqual([at.pattern, at.row]);
+    expect(played[at.channel].note).toBe(at.note);
+    const r = await check(await NuadeHeadless.create(RATE), bytes, name, a1.player, song, a1.sounds);
+    console.log(`CUTROW ${kind}: patterns=${song.patterns.length} row=${row} notes=${played.filter((c) => c.note > 0).length} ticks=${r.ticks} mismatches=${r.mismatches.length}`);
+    expect(r.mismatches).toEqual([]);
+  }, 300_000);
 });
