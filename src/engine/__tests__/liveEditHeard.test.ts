@@ -51,7 +51,7 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 const ROOT = process.cwd();
 const SONGS = join(ROOT, 'public/data/songs');
-const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['pxtone', 'Pxtone'], ['digmug', 'DigMugEdit'], ['ixalance', 'IxalanceEdit'], ['cpsycle', 'CpsycleEdit'], ['eupmini', 'EupminiEdit'], ['dtl', 'Dtl'], ['amf', 'AmfEdit'], ['psm', 'PsmEdit'], ['gdm', 'GdmEdit'], ['rtm', 'RtmEdit']];
+const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['pxtone', 'Pxtone'], ['digmug', 'DigMugEdit'], ['ixalance', 'IxalanceEdit'], ['cpsycle', 'CpsycleEdit'], ['eupmini', 'EupminiEdit'], ['dtl', 'Dtl'], ['amf', 'AmfEdit'], ['psm', 'PsmEdit'], ['gdm', 'GdmEdit'], ['rtm', 'RtmEdit'], ['p40a', 'P40aEdit']];
 
 // The app's module graph is transformed on first import (minutes on a busy machine, nice 19): paid here, under its
 // own limit, not inside the first row's 180 s. applySong awaits the AutoDub import after setPatternOrder.
@@ -94,6 +94,7 @@ beforeAll(async () => {
   await (await import('@/lib/export/PSMExporter')).psmEditModule(async () => (await import('../../../public/psm/PsmEdit.js')).default(at('psm')));
   await (await import('@/lib/export/GDMExporter')).gdmEditModule(async () => (await import('../../../public/gdm/GdmEdit.js')).default(at('gdm')));
   await (await import('@/lib/export/RTMExporter')).rtmEditModule(async () => (await import('../../../public/rtm/RtmEdit.js')).default(at('rtm')));
+  await (await import('@/lib/import/formats/thePlayer40Codec')).loadP40aCodec(async () => (await import('../../../public/p40a/P40aEdit.js')).default(at('p40a')));
 });
 
 const files: string[] = [];
@@ -114,7 +115,8 @@ const OFF_CORPUS_ABSENT = Object.keys(OFF_CORPUS).filter((key) => !existsSync(jo
 
 /** The song of each format the table runs (an explicit file wins over the registry's extension match). */
 const FILE: Record<string, string> = {
-  suntronic: 'suntronic/mule.src',
+  // mule.src opens with the notice (no grid to edit) since the grid is held to the replayer's rows and periods
+  suntronic: 'suntronic/mic-0001.src',
   eupmini: 'euphony/Mondschein/Mondschein.eup',
   // the walker reads the song player; the sfx-only blinkys file is a variant it does not parse
   tonyWilliams: 'sound-images/future basketball main.tw',
@@ -159,6 +161,9 @@ const FILE: Record<string, string> = {
   med: 'octamed-mmd3/bounty hunter - outro (remixed).mmd3',
   sidmon2: 'sidmon-2/bruno_time.sid2',
   jamcracker: 'jamcracker/analogue_vibes.jam',
+  // SnareDrum.ss is a sample that shares the extension
+  speedySystem: 'speedy-system/pauker_rap_2.ss',
+  sonicArrangerSas: 'speedy-a1-system/digital voyage.sas',
   ...Object.fromEntries(Object.entries(OFF_CORPUS).filter(([, rel]) => existsSync(join(SONGS, rel)))),
 };
 /** Formats UADE plays from the module bytes: the Paula stream is the sound. */

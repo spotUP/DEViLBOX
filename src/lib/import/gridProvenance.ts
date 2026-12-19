@@ -248,6 +248,10 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   stp: 'pass',
   stx: 'pass',
   suntronic: 'pass',
+  preTracker: 'pass',
+  thePlayer40: 'pass',
+  soundFactory: 'pass',
+  ronKlaren: 'pass',
   synthDream: 'pass',
   timFollin: 'pass',
   tonyWilliams: 'pass',
@@ -450,6 +454,11 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   stp: 'pass',
   stx: 'pass',
   suntronic: 'pass',
+  preTracker: 'pass',
+  thePlayer40: 'pass',
+  soundFactory: 'pass',
+  // ronKlaren: a note on a row inside a wait splits it ([n][w] -> [n][a][note][w - a]); the grown track moves to the code hunk end and its track-list entries are repointed (RonKlarenParser.ts insertNote).
+  ronKlaren: 'pass',
   // synthDream: a note on a row inside a held command cuts that command and inserts a note command; the grown stream moves to the file end and every track entry is repointed (synthDreamEdits.ts).
   synthDream: 'pass',
   // timFollin: a note on a row inside a held note splits it ([note][length] -> [note][d][new][length - d]), the stream addresses after the cut move by 2 (timFollinEdits.ts addNote).
