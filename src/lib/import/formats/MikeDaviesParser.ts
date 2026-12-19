@@ -22,6 +22,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { mikeDaviesEncoder } from '@/engine/uade/encoders/MikeDaviesEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 const NUM_CHANNELS = 4;
 const MAX_TICKS = 24000;
@@ -92,6 +93,31 @@ export function mikeDaviesTables(b: Uint8Array): MdTables | null {
   if (!SUPPORTED_PERIODS.has(periods) || subsongCount < 1 || subsongCount > 0x800) return null;
   if (subsongs < 0 || subsongs + subsongCount * 16 > b.length || tables.instruments < 0 || tables.instrumentsLimit > b.length) return null;
   return tables;
+}
+
+const INSTRUMENT_BYTES = 24;
+
+interface MdSample { pcm: Uint8Array; volume: number; loopStart: number; loopEnd: number }
+
+/**
+ * The samples of the module by instrument number, as md_instrument_pcm in mikedavies.c reads them: six longs per
+ * instrument (sample address, length in words, period, volume, transpose, loop offset). A loop runs from its offset to
+ * the end of the sample; offset 0 plays once.
+ */
+function mikeDaviesSamples(b: Uint8Array, t: MdTables): Map<number, MdSample> {
+  const samples = new Map<number, MdSample>();
+  for (let at = t.instruments, id = 1; at < t.instrumentsLimit && at + INSTRUMENT_BYTES <= b.length; at += INSTRUMENT_BYTES, id++) {
+    const start = Math.floor((u32(b, at) - t.base) / 2) * 2; // Paula ignores bit 0 of the address
+    const bytes = 2 * u16(b, at + 6);
+    if (start < 0 || bytes === 0 || start + bytes > b.length) continue;
+    const loop = s16(b, at + 22);
+    const loops = loop > 0 && loop + 2 < bytes;
+    samples.set(id, {
+      pcm: b.slice(start, start + bytes), volume: Math.min(64, u16(b, at + 14)),
+      loopStart: loops ? loop : 0, loopEnd: loops ? bytes : 0,
+    });
+  }
+  return samples;
 }
 
 /** Bytes of the track entry at `o`, or 0 for a terminator. */
@@ -279,9 +305,13 @@ export function parseMikeDaviesFile(buffer: ArrayBuffer, filename: string): Trac
     noteBytes,
   } : undefined;
 
-  const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, c) => a - c).map((id) => ({
-    id, name: '', /* format stores no names */ type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const samples = layout && t ? mikeDaviesSamples(buf, t) : new Map<number, MdSample>();
+  const instruments: InstrumentConfig[] = [...new Set([...usedInstruments, ...samples.keys()])].sort((a, c) => a - c).map((id) => {
+    const s = samples.get(id); // the format stores no names
+    return s
+      ? createSamplerInstrument(id, '', s.pcm, s.volume, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd)
+      : { id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   return {
     name: `${name} [Mike Davies]`,
