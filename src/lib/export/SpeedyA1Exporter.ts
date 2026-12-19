@@ -1,9 +1,9 @@
 /**
  * SpeedyA1Exporter.ts - save a Speedy A1 System (.sas) song: the module it was loaded from, with each edited grid note
  * written into the file cell that plays it (SpeedyA1SystemParser.ts noteBytes) and each changed instrument into that
- * cell's sample byte. A note maps to the table byte whose period names it; where the table repeats a pitch (the octave
- * overlaps) the byte nearest the loaded one is kept. Same length, byte-exact where nothing was edited. A note where the
- * file plays none, a removed note, a note outside the table and two different edits of one shared cell are warnings.
+ * cell's sample byte. A note typed in an empty cell (noteBytes note 0) fills that cell's three bytes. A note maps to the table byte whose period names it; where the table repeats a pitch (the octave
+ * overlaps) the byte nearest the loaded one is kept. Same length, byte-exact where nothing was edited. A note where
+ * the player reads no cell or an effect the grid cannot show, a typed note without a sample, a removed note, a note outside the table and two different edits of one shared cell are warnings.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { editedCells } from '@/lib/song/gridBaseline';
@@ -45,11 +45,11 @@ export async function exportSpeedyA1(song: TrackerSong): Promise<SpeedyA1ExportR
     }
     const n = at.get(`${pattern}:${channel}:${row}`);
     if (!n) {
-      if (cell.note !== 0) warnings.push(`${where}: a note where the player runs none is not written`);
+      if (cell.note !== 0) warnings.push(`${where}: the player reads no note here; the note is not written`);
       continue;
     }
     if (cell.note === 0) {
-      warnings.push(`${where}: removing a note is not written`);
+      warnings.push(n.note === 0 ? `${where}: an instrument, volume or effect without a note is not written` : `${where}: removing a note is not written`);
       continue;
     }
     let byte = loaded[n.offset];
@@ -62,6 +62,10 @@ export async function exportSpeedyA1(song: TrackerSong): Promise<SpeedyA1ExportR
       byte = fits.reduce((best, b) => (Math.abs(b - loaded[n.offset]) < Math.abs(best - loaded[n.offset]) ? b : best));
     }
     const sample = cell.instrument - 1;
+    if (n.note === 0 && (sample < 0 || sample > MAX_SAMPLE)) {
+      warnings.push(`${where}: a note needs instrument 1 to ${MAX_SAMPLE + 1}; not written`);
+      continue;
+    }
     const sampleByte = sample >= 0 && sample <= MAX_SAMPLE ? sample : loaded[n.offset + 2];
     const envelope = cell.volume & 0xff; // attack nibble high, release nibble low
     const value = `${byte}:${sampleByte}:${envelope}`;

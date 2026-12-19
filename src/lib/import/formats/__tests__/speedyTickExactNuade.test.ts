@@ -2,9 +2,10 @@
  * Speedy System and Speedy A1 System grids vs the real replayers, tick by tick (nuade C ports, Nuade.wasm). Neither player
  * reports a song position, so the test counts ticks: grid row n starts at tick n * ticks-per-row. At every tick of the
  * whole song each voice must hold the note and the sample of the last grid note that sounded on its channel, so a wrong
- * note, instrument, order entry, speed or row time shows as a mismatch from that tick on.
+ * note, instrument, order entry, speed or row time shows as a mismatch from that tick on. The same comparison proves a note
+ * typed on an empty row (saved, reloaded, played).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NuadeHeadless } from '@/engine/nuade/nuadeHeadless';
@@ -12,6 +13,10 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { parseSpeedySystemFile } from '../SpeedySystemParser';
 import { parseSpeedyA1File } from '../SpeedyA1SystemParser';
+import { exportSpeedySystem } from '@/lib/export/SpeedySystemExporter';
+import { exportSpeedyA1 } from '@/lib/export/SpeedyA1Exporter';
+import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
+import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 
 const SONGS = resolve(process.cwd(), 'public/data/songs');
 const RATE = 48000;
@@ -80,4 +85,79 @@ describe.each(FORMATS)('$player grid matches the nuade replayer per tick', ({ pl
     expect(r.mismatches).toEqual([]);
     expect(r.notes).toBeGreaterThan(1000);
   }, 300_000);
+});
+
+afterAll(() => setGridBaseline(null));
+
+const grid = (s: TrackerSong) => s.patterns.map((p) => p.channels.map((c) => c.rows));
+
+/** Types a cell as the tracker store does: the other grid cells of the same stored cell follow. */
+function type(song: TrackerSong, p: number, ch: number, row: number, cell: Partial<TrackerCell>): void {
+  const before = structuredClone(song.patterns[p]);
+  Object.assign(song.patterns[p].channels[ch].rows[row], cell);
+  for (const e of sharedCellEdits(song.uadeVariableLayout!, p, before, song.patterns[p], song.patterns)) {
+    Object.assign(song.patterns[e.pattern].channels[e.channel].rows[e.row], e.values);
+  }
+}
+
+describe('a note typed on an empty row is saved and the replayer plays it', () => {
+  it('Speedy System: a pattern that outgrows its slot and ends in a run code', async () => {
+    const [ss] = FORMATS;
+    const name = 'pauker_rap_2.ss';
+    const bytes = new Uint8Array(readFileSync(resolve(SONGS, ss.dir, name)));
+    const song = await ss.parse(bytes.slice().buffer, name);
+    const before = structuredClone(grid(song));
+    setGridBaseline(baselineOf(song.patterns));
+    expect(before[0][2][1].note).toBe(0);
+    type(song, 0, 2, 1, { note: 40, instrument: before[0][2][0].instrument });
+    const res = await exportSpeedySystem(song);
+    expect(res.warnings).toEqual([]);
+    const re = await ss.parse(res.data.slice().buffer, name);
+    expect(re.uadeVariableLayout).toBeTruthy();
+    const got = structuredClone(grid(re));
+    expect(got[0][2][1]).toMatchObject({ note: 40, instrument: before[0][2][0].instrument });
+    const map = song.uadeVariableLayout!.trackMap;
+    got.forEach((p, pi) => p.forEach((rows, ch) => {
+      if (map[pi][ch] !== map[0][2]) return;
+      expect(rows[1].note).toBe(40);
+      rows[1] = before[pi][ch][1];
+    }));
+    expect(got).toEqual(before);
+    const r = await check(await NuadeHeadless.create(RATE), res.data, name, ss.player, re, ss.sounds);
+    expect(r.mismatches).toEqual([]);
+  }, 300_000);
+
+  it('Speedy A1: fills the three bytes of the empty cell, at every play of it', async () => {
+    const a1 = FORMATS[1];
+    const name = 'digital voyage.sas';
+    const bytes = new Uint8Array(readFileSync(resolve(SONGS, a1.dir, name)));
+    const song = await a1.parse(bytes.slice().buffer, name);
+    setGridBaseline(baselineOf(song.patterns));
+    const nb = song.uadeVariableLayout!.noteBytes!;
+    const plays = (offset: number) => nb.filter((n) => n.offset === offset);
+    const x = nb.find((n) => n.note === 0 && n.row > 0 && plays(n.offset).length > 1)!;
+    const instrument = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).find((c) => c.instrument > 0)!.instrument;
+    type(song, x.pattern, x.channel, x.row, { note: 40, instrument });
+    for (const n of plays(x.offset)) expect(song.patterns[n.pattern].channels[n.channel].rows[n.row]).toMatchObject({ note: 40, instrument });
+    const res = await exportSpeedyA1(song);
+    expect(res.warnings).toEqual([]);
+    expect(res.data.length).toBe(bytes.length);
+    res.data.forEach((b, i) => { if (b !== bytes[i] && (i < x.offset || i > x.offset + 2)) throw new Error(`byte ${i} changed`); });
+    const re = await a1.parse(res.data.slice().buffer, name);
+    expect(grid(re)).toEqual(grid(song));
+    const r = await check(await NuadeHeadless.create(RATE), res.data, name, a1.player, re, a1.sounds);
+    expect(r.mismatches).toEqual([]);
+  }, 300_000);
+
+  it('Speedy A1: says so when the typed note has no instrument', async () => {
+    const name = 'digital voyage.sas';
+    const bytes = new Uint8Array(readFileSync(resolve(SONGS, 'speedy-a1-system', name)));
+    const song = parseSpeedyA1File(bytes.slice().buffer, name);
+    setGridBaseline(baselineOf(song.patterns));
+    const x = song.uadeVariableLayout!.noteBytes!.find((n) => n.note === 0)!;
+    song.patterns[x.pattern].channels[x.channel].rows[x.row].note = 40;
+    const res = await exportSpeedyA1(song);
+    expect(res.warnings).toEqual([expect.stringContaining('needs instrument')]);
+    expect(res.data).toEqual(bytes);
+  });
 });

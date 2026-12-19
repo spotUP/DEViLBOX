@@ -59,7 +59,9 @@ describe('Speedy A1 System grid and export', () => {
     const song = load();
     setGridBaseline(baselineOf(song.patterns));
     const nbs = song.uadeVariableLayout!.noteBytes!;
-    const x = nbs.find((y) => bytesOf(y.note + 1).length === 1 && nbs.filter((z) => z.offset === y.offset).length === 1)!;
+    const plays = new Map<number, number>();
+    for (const y of nbs) plays.set(y.offset, (plays.get(y.offset) ?? 0) + 1);
+    const x = nbs.find((y) => y.note > 0 && plays.get(y.offset) === 1 && bytesOf(y.note + 1).length === 1)!;
     expect(x).toBeDefined();
     song.patterns[x.pattern].channels[x.channel].rows[x.row].note = x.note + 1;
     const out = await exportNativeSong(song, {});

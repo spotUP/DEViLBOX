@@ -5,7 +5,8 @@
  * A note cell is [byte, delays, sample]; byte < 0x50 indexes the replayer's period table (0 entries are no note), 0x50..0xFE
  * is an effect and 0xFF ends the song. The grid is the order list as it plays: one display pattern per position. Every
  * played file pattern is a block of 16 carrier rows (the three file bytes), so unedited blocks encode back byte-exact;
- * `noteBytes` pair each note cell with its file byte for the exporter. Period slides 0x50/0x51 show as MOD 2xx/1xx
+ * `noteBytes` pair each note cell with its file byte for the exporter, and each empty cell (note 0) with the byte a typed
+ * note goes to. Period slides 0x50/0x51 show as MOD 2xx/1xx
  * (amount low byte; `columnBytes` name that byte); other effects and the delays are not shown or edited.
  * Pitch: the replayer writes the table period to Paula unchanged, so the grid note is periodToNote(period).
  */
@@ -100,12 +101,19 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
           }
           if (buf[offset] > EFFECT_LAST_SHOWN && buf[offset] < END_CELL) hidden++;
           const note = length > 0 ? speedyA1GridNote(buf[offset]) : 0;
-          if (note === 0) return emptyCell();
+          if (note === 0) {
+            if (buf[offset] < EFFECT_FIRST) {
+              noteBytes.push({ pattern: pi, channel: ch, row, offset, note: 0 });
+              columnBytes.push({ pattern: pi, channel: ch, row, offset: offset + 1, fields: ['instrument', 'volume'] });
+            }
+            return emptyCell();
+          }
           const sample = buf[offset + 2];
           if (sample > MAX_SAMPLE) { hidden++; return emptyCell(); }
           usedInstruments.add(sample + 1);
           noteBytes.push({ pattern: pi, channel: ch, row, offset, note });
           columnBytes.push({ pattern: pi, channel: ch, row, offset: offset + 1, fields: ['volume'] });
+          columnBytes.push({ pattern: pi, channel: ch, row, offset: offset + 2, fields: ['instrument'] });
           // second byte: envelope, attack nibble high / release nibble low (0 = none); shown as the hex volume field
           return { ...emptyCell(), note, instrument: sample + 1, volume: buf[offset + 1] };
         });

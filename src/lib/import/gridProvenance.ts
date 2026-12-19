@@ -386,9 +386,10 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   // customMade: a note edit patches the track byte of an existing note (layoutPatch); a note on a blank row cuts the covering held note and the track moves to the file end (insertCustomMadeNote).
   customMade: 'pass',
   daveLowe: 'pass',
-  // Measured: the exported module reloads without the new note (SpeedyA1Exporter writes no cell the player runs no note in).
-  speedySystem: 'fail',
-  sonicArrangerSas: 'fail',
+  // speedySystem: a note on an empty row makes the voice's event stream longer; a stream that outgrows its slot moves to the file end (SpeedySystemExporter.ts).
+  speedySystem: 'pass',
+  // sonicArrangerSas: an empty cell holds note 0; the typed note is written into it (SpeedyA1Exporter.ts).
+  sonicArrangerSas: 'pass',
   davidWhittaker: 'pass',
   deltaMusic1: 'pass',
   deltaMusic2: 'pass',

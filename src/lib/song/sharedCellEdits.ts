@@ -152,11 +152,12 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
     colKey.set(`${c.pattern}:${c.channel}:${c.row}:${c.fields.join()}`, key);
   }
   const changed = new Set<keyof TrackerCell>();
+  const columnsHere = (layout.columnBytes ?? []).filter((c) => c.pattern === patternIndex);
   after.channels.forEach((ch, channel) => ch.rows.forEach((cell, row) => {
     const old = before.channels[channel]?.rows[row];
     if (!old) return;
-    for (const c of layout.columnBytes ?? []) {
-      if (c.pattern !== patternIndex || c.channel !== channel || c.row !== row) continue;
+    for (const c of columnsHere) {
+      if (c.channel !== channel || c.row !== row) continue;
       if (c.fields.every((f) => cell[f] === old[f])) continue;
       for (const a of colGroups.get(colKey.get(`${patternIndex}:${channel}:${row}:${c.fields.join()}`) ?? '') ?? []) {
         if (a.pattern === patternIndex && a.channel === channel && a.row === row) continue;
