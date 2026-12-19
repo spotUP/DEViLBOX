@@ -17,6 +17,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { artAndMagicEncoder } from '@/engine/uade/encoders/ArtAndMagicEncoder';
 
@@ -232,6 +233,63 @@ export function aamVoiceEvents(b: Uint8Array, l: AamLayout, channel: number): { 
   return { events, steps: step };
 }
 
+const INSTRUMENT_SIZE = 8;
+const INSTRUMENT_SAMPLE_AT = 7;
+const FORM_TAG = 0x464f524d;
+const MAX_SAMPLES = 256;
+
+interface AamSample { name: string; pcm: Uint8Array; loopStart: number; loopEnd: number }
+
+/**
+ * The 8SVX forms of the sample area as the driver's init code walks them (artandmagic.c read_sample_form,
+ * build_samples): the header, NAME, ANNO, BODY. The init code packs the bodies together, so a sample longer than its
+ * body runs on into the next one. It also writes part of its address table over the first bytes of the first sample;
+ * those bytes depend on the load address, so this keeps the bytes of the file.
+ */
+function readSamples(b: Uint8Array, l: AamLayout): AamSample[] {
+  const image = b.slice();
+  const forms: { start: number; length: number; repeat: number; name: string }[] = [];
+  let form = l.firstForm;
+  let dest = l.firstForm;
+  while (forms.length < MAX_SAMPLES && rd32(b, form) === FORM_TAG) {
+    const nameChunk = form + 20 + rd32(b, form + 16);
+    const annoChunk = nameChunk + 8 + rd32(b, nameChunk + 4);
+    const bodyChunk = annoChunk + 8 + rd32(b, annoChunk + 4);
+    const body = bodyChunk + 8;
+    const bodyEnd = body + rd32(b, bodyChunk + 4);
+    if (bodyEnd > b.length) break;
+    const repeat = rd32(b, form + 24);
+    const text = b.subarray(nameChunk + 8, annoChunk);
+    const nul = text.indexOf(0);
+    forms.push({
+      start: dest, length: rd32(b, form + 20) + repeat, repeat,
+      name: String.fromCharCode(...(nul < 0 ? text : text.subarray(0, nul))),
+    });
+    image.copyWithin(dest, body, bodyEnd);
+    dest += bodyEnd - body;
+    form = bodyEnd;
+  }
+  return forms.map(({ start, length, repeat, name }) => {
+    const inFile = start + length <= image.length;
+    const loops = repeat > 2;
+    return {
+      name, pcm: inFile ? image.subarray(start, start + length) : image.subarray(0, 0),
+      loopStart: loops ? length - repeat : 0, loopEnd: loops ? length : 0,
+    };
+  });
+}
+
+/** The instruments the song can select; the id is the number the grid shows. The volume is the instrument's envelope. */
+function readInstruments(b: Uint8Array, l: AamLayout, count: number): InstrumentConfig[] {
+  const samples = readSamples(b, l);
+  const out: InstrumentConfig[] = [];
+  for (let i = 0; i < count; i++) {
+    const s = samples[b[l.instruments + i * INSTRUMENT_SIZE + INSTRUMENT_SAMPLE_AT]];
+    if (s && s.pcm.length > 0) out.push(createSamplerInstrument(i + 1, s.name, s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd));
+  }
+  return out;
+}
+
 /** Load an Art and Magic module as an editable step grid over UADE playback. */
 export function parseArtAndMagicFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const b = new Uint8Array(buffer);
@@ -301,9 +359,7 @@ export function parseArtAndMagicFile(buffer: ArrayBuffer, filename: string): Tra
     noteBytes,
   };
 
-  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, maxInstrument) }, (_, i) => ({
-    id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const instruments = readInstruments(b, l, maxInstrument);
 
   const moduleName = (filename.split('/').pop() ?? filename).replace(/^aam\./i, '').replace(/\.aam$/i, '');
   const songPositions = patterns.map((_, i) => i);
