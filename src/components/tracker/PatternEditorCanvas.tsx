@@ -1735,6 +1735,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           muted: ch.muted,
           solo: ch.solo,
           collapsed: ch.collapsed,
+          ownRows: ch.ownRows,
           effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
           noteCols: ch.channelMeta?.noteCols,
@@ -2555,6 +2556,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               channels: p.channels.map((ch): ChannelSnapshot => ({
                 id: ch.id, name: ch.name, color: ch.color ?? undefined,
                 muted: ch.muted, solo: ch.solo, collapsed: ch.collapsed,
+                ownRows: ch.ownRows,
                 effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,
                 noteCols: ch.channelMeta?.noteCols,

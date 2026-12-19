@@ -167,8 +167,8 @@ describe('TFMX module seek lands on the grid row', () => {
       const ptr = wasm._malloc(12);
       expect(wasm._tfmx_module_position(ctx, ptr)).toBeTruthy();
       const [step, patternOffset, wait] = new Int32Array(wasm.HEAPU8.buffer, ptr, 3);
-      return { p, at: tfmxGridPositionAt(song.uadePatternLayout!, native.gridSteps, native.gridRowTicks,
-        (q) => song.patterns[q]?.length ?? 0, step, patternOffset, wait, native.gridStackOffsets) };
+      return { p, at: tfmxGridPositionAt(song.uadePatternLayout!, native,
+        (q: number) => song.patterns[q]?.length ?? 0, step, patternOffset, wait) };
     };
     // The frame is the step's start: one jiffy earlier the decoder is still on the previous position, at the
     // frame it is on the position's first tick (a row is a tick, so play-follow shows row 0).

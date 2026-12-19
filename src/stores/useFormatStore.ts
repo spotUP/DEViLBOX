@@ -50,6 +50,7 @@ import { chipKeysFor } from '@engine/furnace-dispatch/chipKey';
 import { applyEditorCellEdit, type SeqCellWrite } from '@lib/import/furnaceEditorCells';
 import type { TrackerCell } from '@/types/tracker';
 import { useSongLoadStore } from './useSongLoadStore';
+import { notify } from './useNotificationStore';
 // Type-only — erased at build time, no runtime cycle. Mirrors useCursorStore.ts
 // pattern so getState() can be cast without `any`.
 import type { useTrackerStore as _TrackerStoreType } from './useTrackerStore';
@@ -577,27 +578,36 @@ const clearNative = (state: any) => {
  */
 async function reprojectTFMXFromBytes(get: () => FormatStore): Promise<void> {
   try {
-    const [{ parseTFMXFile }, { writeEditedTFMXCells }, gridBaseline] = await Promise.all([
+    const [{ parseTFMXFile }, { writeEditedTFMXCells }, gridBaseline, { rememberTFMXInsert }] = await Promise.all([
       import('@/lib/import/formats/TFMXParser'),
       import('@/lib/export/TFMXExporter'),
       import('@/lib/song/gridBaseline'),
+      import('@/lib/export/tfmxInsertNote'),
     ]);
     const fmt = get();
     if (!fmt.tfmxFileData || !fmt.tfmxNative) return;
     const trackerStore = getTrackerStoreRef();
     const tracker = trackerStore.getState() as ReturnType<typeof _TrackerStoreType.getState>;
-    if (fmt.uadePatternLayout) writeEditedTFMXCells(new Uint8Array(fmt.tfmxFileData), fmt.uadePatternLayout, tracker.patterns, []);
+    const warnings: string[] = [];
+    const before = new Uint8Array(fmt.tfmxFileData);
+    const module = fmt.uadePatternLayout ? writeEditedTFMXCells(before, fmt.uadePatternLayout, tracker.patterns, warnings) : before;
+    const tfmxFileData = module.slice().buffer as ArrayBuffer;
+    if (warnings.length > 0) notify.warning(warnings.length === 1 ? warnings[0] : `${warnings[0]} (and ${warnings.length - 1} more)`);
 
-    const song = parseTFMXFile(fmt.tfmxFileData, fmt.uadeEditableFileName ?? 'mdat.edited', fmt.tfmxNative.activeSubsong);
+    const song = parseTFMXFile(tfmxFileData, fmt.uadeEditableFileName ?? 'mdat.edited', fmt.tfmxNative.activeSubsong);
     const samplesEdited = gridBaseline.sampleIsEdited();
-    gridBaseline.setGridBaseline(gridBaseline.baselineOf(song.patterns), gridBaseline.extraBaselineOf(song.patterns));
+    const laidOut = gridBaseline.getGridBaseline(), laidOutExtra = gridBaseline.getGridBaselineExtra();
+    const cells = gridBaseline.baselineOf(song.patterns), extra = gridBaseline.extraBaselineOf(song.patterns);
+    if (module.length > before.length && laidOut && laidOutExtra) rememberTFMXInsert([laidOut, laidOutExtra], [cells, extra], before.slice(), module);
+    gridBaseline.setGridBaseline(cells, extra);
     if (samplesEdited) gridBaseline.markSampleEdited();
     // gridSteps, gridRowTicks and the stacks follow the grid as parsed again
     const native = get().tfmxNative;
     useFormatStore.setState({
+      tfmxFileData,
       uadePatternLayout: song.uadePatternLayout ?? null,
       tfmxTimingTable: song.tfmxTimingTable ?? null,
-      ...(native && song.tfmxNative ? { tfmxNative: { ...native, gridSteps: song.tfmxNative.gridSteps, gridRowTicks: song.tfmxNative.gridRowTicks, gridTicksPerRow: song.tfmxNative.gridTicksPerRow, gridDelays: song.tfmxNative.gridDelays, gridDelayRows: song.tfmxNative.gridDelayRows, gridStackOffsets: song.tfmxNative.gridStackOffsets, gridRepeats: song.tfmxNative.gridRepeats, gridSharedOffsets: song.tfmxNative.gridSharedOffsets, gridChannelRuns: song.tfmxNative.gridChannelRuns, gridJiffiesPerTick: song.tfmxNative.gridJiffiesPerTick } } : {}),
+      ...(native && song.tfmxNative ? { tfmxNative: { ...native, patternPointers: song.tfmxNative.patternPointers, patterns: song.tfmxNative.patterns, gridSteps: song.tfmxNative.gridSteps, gridRowTicks: song.tfmxNative.gridRowTicks, gridTicksPerRow: song.tfmxNative.gridTicksPerRow, gridDelays: song.tfmxNative.gridDelays, gridDelayRows: song.tfmxNative.gridDelayRows, gridStackOffsets: song.tfmxNative.gridStackOffsets, gridRepeats: song.tfmxNative.gridRepeats, gridSharedOffsets: song.tfmxNative.gridSharedOffsets, gridChannelRowTicks: song.tfmxNative.gridChannelRowTicks, gridStepTicks: song.tfmxNative.gridStepTicks, gridHiddenStacks: song.tfmxNative.gridHiddenStacks, gridJiffiesPerTick: song.tfmxNative.gridJiffiesPerTick } } : {}),
     } as Partial<FormatStore>);
     const update: { patterns: typeof song.patterns; patternOrder?: number[] } = { patterns: song.patterns };
     if (song.songPositions.length !== tracker.patternOrder.length) update.patternOrder = [...song.songPositions];
@@ -605,7 +615,7 @@ async function reprojectTFMXFromBytes(get: () => FormatStore): Promise<void> {
 
     // The running tune takes the patched module and plays on from where it is
     const { TFMXEngine } = await import('@/engine/tfmx/TFMXEngine');
-    if (TFMXEngine.hasInstance()) TFMXEngine.getInstance().swapModule(fmt.tfmxFileData.slice(0));
+    if (TFMXEngine.hasInstance()) TFMXEngine.getInstance().swapModule(tfmxFileData.slice(0));
   } catch (err) {
     console.warn('[setTFMXTrackstepVoice] grid re-projection failed:', err);
   }

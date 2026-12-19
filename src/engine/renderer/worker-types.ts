@@ -90,6 +90,8 @@ export interface ChannelSnapshot {
   /** from channelMeta.volumeHex: the volume field draws as a plain hex byte (any value). */
   volumeHex?: boolean;
   rows: CellSnapshot[];
+  /** ChannelData.ownRows: rows of the channel's own pattern; `rows` past it are padding and are not drawn. */
+  ownRows?: number;
   /** Per-channel column specs — overrides global ui.columns when present */
   columnSpecs?: ColumnSpec[];
 }

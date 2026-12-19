@@ -183,6 +183,10 @@ export interface ChannelData {
   name: string;
   shortName?: string;
   rows: TrackerCell[];
+  /** Rows of this channel's own pattern, when the channels of one pattern differ in length (TFMX: every channel
+   *  plays its own pattern at its own step). `rows` is padded with empty cells to the pattern's length; the pattern
+   *  view draws only the own rows and scrolls each such channel through them on its own play row. */
+  ownRows?: number;
   muted: boolean;
   solo: boolean;
   collapsed: boolean; // Collapse channel to narrow width

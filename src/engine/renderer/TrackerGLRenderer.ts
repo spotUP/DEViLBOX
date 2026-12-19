@@ -798,6 +798,10 @@ export class TrackerGLRenderer {
     // Pre-compute note lookup table outside the loop
     const noteTable = getNoteTable(ui.noteDisplayOffset);
 
+    // The patterns shown before and after the playing one (ghost rows).
+    const ghostBase = isPlaying ? activePatternIdx : currentPatternIndex;
+    const prevGhost = ghostBase - 1 >= 0 ? patterns[ghostBase - 1] : patterns[patterns.length - 1] ?? null;
+    const nextGhost = ghostBase + 1 < patterns.length ? patterns[ghostBase + 1] : patterns[0] ?? null;
     for (let i = vStart; i < visibleEnd; i++) {
       let rowIndex: number;
       let isGhostRow = false;
@@ -864,14 +868,30 @@ export class TrackerGLRenderer {
         const chW  = channelWidths[ch];
         if (chW <= 0 || colX + chW < 0 || colX > width) continue; // width 0 = hidden channel
 
-        const chData = sourcePattern.channels[ch];
-        if (!chData) continue;
         // A channel with its own play row (TFMX voices) shows its own rows at the center line.
-        const chPlayRow = isPlaying && sourcePattern === pattern ? playChannelRows?.[ch] ?? -1 : -1;
+        const ownRows = pattern.channels[ch]?.ownRows;
+        const chPlayRow = isPlaying && (sourcePattern === pattern || ownRows !== undefined) ? playChannelRows?.[ch] ?? -1 : -1;
         // The row may be fractional: whole rows pick the cell, the fraction slides the text, so the
         // column scrolls smoothly on its own clock (the shared smoothOffset is undone for it).
         const chWhole = Math.floor(chPlayRow);
-        const cellRow = chPlayRow >= 0 ? rowIndex + chWhole - playRow : rowIndex;
+        let chSource = sourcePattern;
+        let cellRow = rowIndex;
+        let chGhost = isGhostRow;
+        if (chPlayRow >= 0 && ownRows !== undefined) {
+          // A column with its own rows (ChannelSnapshot.ownRows) runs through them by itself: its own play row is
+          // at the center line, and where its own rows end the pattern before or after goes on, in that column only.
+          const own = i + chWhole - playRow;
+          chGhost = own < 0 || own >= ownRows;
+          if (chGhost && !showGhost) continue;
+          const gp = own < 0 ? prevGhost : own >= ownRows ? nextGhost : pattern;
+          if (!gp) continue;
+          chSource = gp;
+          cellRow = own < 0 ? (gp.channels[ch]?.ownRows ?? gp.length) + own : own >= ownRows ? own - ownRows : own;
+        } else if (chPlayRow >= 0) cellRow = rowIndex + chWhole - playRow;
+        const chData = chSource.channels[ch];
+        if (!chData) continue;
+        // Rows past a column's own rows are padding to the pattern's length: nothing is there.
+        if (cellRow < 0 || cellRow >= (chData.ownRows ?? Infinity)) continue;
         const cell = chData.rows[cellRow];
         if (!cell) continue;
         const chFrac = chPlayRow - chWhole;
@@ -880,16 +900,16 @@ export class TrackerGLRenderer {
         // shared one the highlight hopped between the row in the bar and its neighbour.
         const chBar = columnBarRow(playRow, chPlayRow, barRow);
         // A column on its own row clock shows its heard cell at currentRow too, and fades on its own fraction.
-        behind = heardBehind;
+        behind = chGhost === isGhostRow ? heardBehind : isPlaying && !chGhost ? currentRow - i : -1;
         bold = behind === 0 && !theme.font;
-        this.rowText = i === chBar && !isGhostRow ? colors.cursorRowText
+        this.rowText = i === chBar && !chGhost ? colors.cursorRowText
           : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - chBar + (grad.length >> 1)))] : null;
         // PT2.3 FC rule: note, instrument digits and empty dashes take the colour of the instrument sounding on the row.
         const instPair = this.instColors?.get(cell.instrument || carriedInstrument(chData.rows, cellRow)) ?? null;
 
         // Combined alpha: ghost dimming × mute/solo dimming
         const chDimmed = isChannelDimmed(!!chData.muted, !!chData.solo, anySolo);
-        const cellAlpha = ghostAlpha * (chDimmed ? MUTED_TEXT_ALPHA : 1.0);
+        const cellAlpha = (chGhost ? 0.35 : 1.0) * (chDimmed ? MUTED_TEXT_ALPHA : 1.0);
 
         const isCollapsed = chData.collapsed;
         const effectCols = chData.effectCols ?? 2;
@@ -898,9 +918,9 @@ export class TrackerGLRenderer {
         const gy = y + chDy + (rowH - atlas.glyphLogicalHeight) / 2;
 
         // Voice to Notes ghost note for this cell (null = no preview here)
-        const previewNote = preview && !isGhostRow && ch === preview.channelIndex
-          && rowIndex >= preview.startRow && rowIndex < preview.startRow + preview.notes.length
-          ? preview.notes[rowIndex - preview.startRow] : null;
+        const previewNote = preview && !chGhost && ch === preview.channelIndex
+          && cellRow >= preview.startRow && cellRow < preview.startRow + preview.notes.length
+          ? preview.notes[cellRow - preview.startRow] : null;
         // Only a cell with a sounding note glows; effect, volume or instrument data alone stays unlit.
         const glow = cellGlows(cell, ui.columns ? chData.columnSpecs ?? ui.columns : null)
           ? noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? chFrac : dwell) : 0;
@@ -1179,20 +1199,20 @@ export class TrackerGLRenderer {
         } // end fixed-column path
 
         // Selection highlight (rect pass would be cleaner but we need to do it here per row)
-        if (sel && !isGhostRow && ch >= minSelCh && ch <= maxSelCh
-            && rowIndex >= minSelRow && rowIndex <= maxSelRow) {
+        if (sel && !chGhost && ch >= minSelCh && ch <= maxSelCh
+            && cellRow >= minSelRow && cellRow <= maxSelRow) {
           const [sr, sg, sb, sa] = colors.selection;
           this.addRect(colX, y, chW, rowH, [sr, sg, sb, sa]);
         }
 
-        if (cell.highlight && !isGhostRow) {
+        if (cell.highlight && !chGhost) {
           const ac = colors.accent;
           this.addRect(colX, y, chW, rowH, [ac[0], ac[1], ac[2], 0.2]);
         }
 
         // Drag-over highlight
-        if (dragOver && !isGhostRow
-            && ch === dragOver.channelIndex && rowIndex === dragOver.rowIndex) {
+        if (dragOver && !chGhost
+            && ch === dragOver.channelIndex && cellRow === dragOver.rowIndex) {
           const ac = colors.accent;
           this.addRect(colX, y, chW, rowH, [ac[0], ac[1], ac[2], 0.4]);
         }

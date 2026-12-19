@@ -4,8 +4,7 @@
  * but no notes"). Owner decision: "unroll as ghost rows/duplicates but editing any of them should edit all". Then: "repeated loops
  * should not be dimmed they should just be repeated": a later pass looks exactly like its source row.
  *
- * 1. Fed with the real decoder's position stream: every command a track is on (a held note, or the wait after a
- *    note) has a grid cell at the time it plays, on every loop pass.
+ * 1. Every command a track is on has a cell on the tick it plays, on every loop pass: tfmxOwnRowsMatchDecoder.test.ts.
  * 2. Through the real open path and the pattern editor's own cell edit: a note typed on a later pass writes the
  *    one stored command, and every cell of that command shows it.
  * The unedited export staying the file is held by tfmxExportByteExact.test.ts and tfmxEditNotes.test.ts.
@@ -28,15 +27,10 @@ vi.mock('@engine/TrackerReplayer', async (orig) => {
   return { ...(await orig<object>()), getTrackerReplayer: () => replayer, peekTrackerReplayer: () => null };
 });
 
-import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
-import { loadTfmxWalkModule } from '@/engine/__tests__/helpers/tfmxWalkHost';
-import { createTfmxTrackRows, tfmxTicksPassed } from '@/engine/tfmx/tfmxPlayPosition';
-import { tfmxCommandTicks } from '@/lib/import/formats/TFMXParser';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TFMXNativeData } from '@/types/tfmxNative';
 
 const DIR = 'public/data/songs/tfmx';
-const SECONDS = 60, RATE = 44100, REPORT = 1024;
 const bytesOf = (rel: string): ArrayBuffer => {
   const b = readFileSync(rel);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
@@ -51,47 +45,6 @@ function cellsOf(layout: UADEPatternLayout, native: TFMXNativeData, p: number, r
   for (let i = 0; i < stack.length; i += 3) add(stack[i], stack[i + 2], stack[i + 1]);
   return at;
 }
-
-describe.each(['hbtitle', 'turrican_bonus'])('TFMX loop passes are in the grid: mdat.%s', (name) => {
-  it('every command a track is on has a grid cell at the time it plays', async () => {
-    const mdat = new Uint8Array(bytesOf(`${DIR}/mdat.${name}`)), smpl = bytesOf(`${DIR}/smpl.${name}`);
-    const song = await parseModuleToSong(new File([mdat], 'mdat.x'), undefined, undefined, undefined, new Map([['smpl.x', smpl]]));
-    const native = song.tfmxNative!, layout = song.uadePatternLayout!;
-    const perRow = native.gridTicksPerRow!;
-    expect(native.gridRepeats!.some((flat) => flat.length > 0), 'the song has looped tracks').toBe(true);
-    const session = (await loadTfmxWalkModule()).open(mdat, native.activeSubsong ?? 0, new Uint8Array(smpl));
-    const trackRows = createTfmxTrackRows();
-    const shown = new Map<number, Map<number, number[]>>();
-    let lastPhase = -1, notes = 0;
-    const bad: string[] = [];
-    for (let samples = REPORT; samples <= SECONDS * RATE; samples += REPORT) {
-      session.render(REPORT);
-      const tracks = session.tracks()!, clock = session.tickClock()!;
-      const passed = tfmxTicksPassed(REPORT, clock[1], Math.max(0, lastPhase), clock[0]);
-      lastPhase = clock[0];
-      const pattern = native.gridSteps.indexOf(tracks[0]);
-      if (pattern < 0) continue;
-      const rowCount = song.patterns[pattern].length;
-      const row = trackRows(layout, native, pattern, rowCount, tracks, clock[0], passed)(0, true)[0];
-      const now = row * perRow;
-      if (!shown.has(pattern)) shown.set(pattern, cellsOf(layout, native, pattern, rowCount));
-      for (let t = 0; 2 + 2 * t < tracks.length; t++) {
-        const offset = tracks[1 + 2 * t], wait = tracks[2 + 2 * t];
-        // The decoder names the command a track is on: a note that holds its voice, or the wait that follows a note.
-        if (offset < 0 || offset + 3 >= mdat.length) continue;
-        notes++;
-        // The track is on this command: it read it at most its hold ago and, by the decoder's count, at most `wait` ticks from now.
-        const from = now - tfmxCommandTicks(mdat, offset) - perRow - 1, to = now + Math.max(0, wait) + perRow + 1;
-        const cells = shown.get(pattern)!.get(offset) ?? [];
-        let hit = false;
-        for (let i = 0; i < cells.length && !hit; i += 2) { const tick = native.gridRowTicks[pattern][cells[i]]; hit = tick >= from && tick <= to; }
-        if (!hit) bad.push(`${(samples / RATE).toFixed(2)} s pattern ${pattern} row ${row.toFixed(1)} track ${t}: command at 0x${offset.toString(16)} is on rows ${cells.filter((_, i) => i % 2 === 0).join(',') || 'none'}`);
-      }
-    }
-    expect(notes).toBeGreaterThan(1000);
-    expect(bad.slice(0, 12), `${bad.length} of ${notes} track reports have no cell`).toEqual([]);
-  }, 120000);
-});
 
 describe('TFMX: a note typed on a later loop pass edits the one command (mdat.hbtitle)', { timeout: 300000 }, () => {
   beforeAll(async () => {

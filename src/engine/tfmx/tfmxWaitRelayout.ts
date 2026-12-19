@@ -20,7 +20,8 @@ export function editChangesTfmxTicks(song: TrackerSong, edits: readonly LiveCell
   if (!layout?.encodeCell || !layout.getCellFileOffset || !bytes) return false;
   return edits.some(({ pattern, row, channel, cell }) => {
     const at = layout.getCellFileOffset!(pattern, row, channel);
-    if (at < 0 || at + 4 > bytes.length) return false;
+    if (at < 0) return true; // splits the wait it lies in, or is refused: both show in the grid laid out again
+    if (at + 4 > bytes.length) return false;
     const stored = layout.encodeOverStored ? bytes.slice(at, at + layout.bytesPerCell) : undefined;
     // A stacked row encodes to several commands: compare the ticks of them all.
     const encoded = layout.encodeCell(cell, stored, channel, pattern, row);

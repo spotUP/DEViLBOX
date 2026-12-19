@@ -68,3 +68,20 @@ export function sharedRowOfChannels(rows: readonly number[]): { row: number; pro
   const top = Math.max(-1, ...rows);
   return top < 0 ? null : { row: Math.floor(top), progress: top - Math.floor(top) };
 }
+
+/**
+ * The fractional row of `tick` in a column that has its own rows: `ticks[row]` is the tick each row starts at
+ * (ascending) and `end` the tick the last row ends at. A row lasts until the next row's tick, so the column
+ * moves through a short row faster than through a long one and columns of one pattern can differ in row
+ * count (TFMX, where every channel plays its own pattern at its own step). Rows of no length are passed at
+ * once. 0 before the first row; the row count at or after `end`.
+ */
+export function rowAtChannelTick(ticks: readonly number[], end: number, tick: number): number {
+  const n = ticks.length;
+  if (n === 0 || tick <= ticks[0]) return 0;
+  if (tick >= end) return n;
+  let at = 0;
+  while (at + 1 < n && ticks[at + 1] <= tick) at++;
+  const span = (at + 1 < n ? ticks[at + 1] : end) - ticks[at];
+  return span > 0 ? at + Math.min(1, (tick - ticks[at]) / span) : at;
+}

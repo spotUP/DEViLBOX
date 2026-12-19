@@ -27,7 +27,8 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
-import { editedCells } from '@/lib/song/gridBaseline';
+import { editedCells, getGridBaseline, getGridBaselineExtra } from '@/lib/song/gridBaseline';
+import { moduleOfOtherInsertSide } from './tfmxInsertNote';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -59,27 +60,39 @@ export interface TFMXExportResult {
 }
 
 /**
- * Write each grid cell that differs from the decoded baseline into `out` (module bytes) at its command word.
- * The writer the exporter uses, and the one a trackstep edit uses to keep unsaved grid edits when the grid is
- * decoded again from the bytes.
+ * `module` with each grid cell that differs from the decoded baseline written at its command word; a cell on a row no
+ * command word covers splits the wait it lies in (the layout's growCell), so the module returned can be longer. An edit that
+ * cannot be written leaves a warning. The writer the exporter uses, and the one that keeps unsaved grid edits when the
+ * grid is decoded again from the bytes.
  */
 export function writeEditedTFMXCells(
-  out: Uint8Array,
+  module: Uint8Array,
   layout: NonNullable<TrackerSong['uadePatternLayout']>,
   patterns: TrackerSong['patterns'],
   warnings: string[],
-): void {
-  if (!layout.encodeCell || !layout.getCellFileOffset) return;
-  for (const { pattern, row, channel, cell } of editedCells(patterns)) {
+): Uint8Array {
+  let out: Uint8Array = module.slice();
+  if (!layout.encodeCell || !layout.getCellFileOffset) return out;
+  const laidOut = getGridBaseline(), laidOutExtra = getGridBaselineExtra();
+  const otherSide = laidOut && laidOutExtra ? moduleOfOtherInsertSide(module, [laidOut, laidOutExtra], patterns) : null;
+  if (otherSide) return otherSide;
+  const onEmptyRows: ReturnType<typeof editedCells> = [];
+  for (const edit of editedCells(patterns)) {
+    const { pattern, row, channel, cell } = edit;
     const at = layout.getCellFileOffset(pattern, row, channel);
-    const bytes = at < 0 ? null : layout.encodeCell(cell, undefined, channel, pattern, row);
-    if (!bytes || at + bytes.length > out.length) {
-      if ((cell.note ?? 0) > 0) warnings.push(`pattern ${pattern} voice ${channel + 1} row ${row}: a note on a row no command word covers needs a longer pattern; not written`);
-      continue;
-    }
+    if (at < 0) { onEmptyRows.push(edit); continue; }
+    const bytes = layout.encodeCell(cell, undefined, channel, pattern, row);
+    if (at + bytes.length > out.length) continue;
     out.set(bytes, at);
     for (const run of layout.extraCellRuns?.(pattern, row, channel, cell) ?? []) if (run.offset + run.bytes.length <= out.length) out.set(run.bytes, run.offset);
   }
+  // Last: the words above are written at the offsets of the module as laid out, and an insert moves its pattern.
+  for (const { pattern, row, channel, cell } of onEmptyRows) {
+    const grown = layout.growCell?.(out, pattern, row, channel, cell) ?? 'its row has no command';
+    if (typeof grown === 'string') warnings.push(`Pattern ${pattern}, voice ${channel + 1}, row ${row} was not written: ${grown}`);
+    else out = grown;
+  }
+  return out;
 }
 
 export async function exportTFMX(song: TrackerSong): Promise<TFMXExportResult> {
@@ -92,8 +105,7 @@ export async function exportTFMX(song: TrackerSong): Promise<TFMXExportResult> {
   const loaded = song.tfmxFileData;
   const layout = song.uadePatternLayout;
   if (loaded && layout?.encodeCell && layout.getCellFileOffset) {
-    const out = new Uint8Array(loaded.slice(0));
-    writeEditedTFMXCells(out, layout, song.patterns, warnings);
+    const out = writeEditedTFMXCells(new Uint8Array(loaded), layout, song.patterns, warnings);
     const name = (song.name || 'untitled').replace(/[^a-zA-Z0-9_.-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'untitled';
     return { data: new Blob([out.slice().buffer as ArrayBuffer], { type: 'application/octet-stream' }), filename: `mdat.${name}`, warnings };
   }

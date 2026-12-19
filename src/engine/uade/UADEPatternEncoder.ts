@@ -155,6 +155,9 @@ export interface UADEPatternLayout {
    * reason it cannot. The module grows, so later offsets of this layout are stale: the caller parses the result again.
    */
   growCell?: (module: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => Uint8Array | string;
+  /** The command that holds a track over `tick` of a grid pattern: its file offset, the tick it starts on, the ticks it holds
+   *  (0: it ends the step there) and the commands its track reads on `tick`. Undefined when no track runs there (TFMX). */
+  commandCovering?: (pattern: number, tick: number, channel: number) => { offset: number; tick: number; ticks: number; commandsOnTick: number } | undefined;
   /**
    * The layout of a module growCell returned (the format's parser run again). Set: patchModuleByLayout grows the module
    * itself (every writer, next play and Export alike); unset: the format's own exporter calls growCell.

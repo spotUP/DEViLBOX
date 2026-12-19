@@ -243,12 +243,11 @@ export interface TFMXNativeData {
    *  the grid position is the row of `tracksteps`: one song position for every view. Maps the step
    *  the decoder plays to the grid. */
   gridSteps: number[];
-  /** Rows are pattern ticks, gridTicksPerRow ticks apart: gridRowTicks[gridPattern][row] is the tick (from the
-   *  step's start) that row starts at (= row * gridTicksPerRow). Commands a voice runs within one row stack in that row. */
+  /** gridRowTicks[gridPattern][row] = the tick (from the step's start) the row starts at in the pattern's longest
+   *  column (gridChannelRowTicks): the pattern's own rows, for the gutter, the cursor row and the timing table. */
   gridRowTicks: number[][];
-  /** Pattern ticks one grid row spans, one value for the song: the GCD of the ticks of every command, so
-   *  every command sits on a row. A song whose ticks share no step gets its most common wait; commands off a
-   *  row's tick then carry a delay (gridDelays, TFMX_DELAY_EFFTYP). 1: one row per tick. */
+  /** The song step in pattern ticks: the row unit of a column with no wait of its own in a step, and the least
+   *  any column's row unit is. The GCD of the ticks of every command, else the song's most common wait. */
   gridTicksPerRow?: number;
   /** gridDelays[gridPattern] = flat [fileOffset, delay, column, ...]: the commands of a column that play
    *  `delay` ticks after their row's own tick (gridRowTicks). Empty when every command sits on a row's tick. */
@@ -265,10 +264,15 @@ export interface TFMXNativeData {
   /** File offsets of the commands shown in more than one grid cell (loop passes, or one TFMX pattern in several
    *  steps): an edit of any of those cells lays the grid out again so every copy shows it (tfmxWaitRelayout). */
   gridSharedOffsets?: number[];
-  /** gridChannelRuns[gridPattern][column] = flat [decoderTick, row, ...] pairs sorted by tick: the row
-   *  each column reaches at each decoder tick from the step's start, loop passes included. The row of a
-   *  command with a delay (gridDelays) is its row plus delay / gridTicksPerRow, so it is not a whole number. */
-  gridChannelRuns?: number[][][];
+  /** gridChannelRowTicks[gridPattern][column][row] = the pattern tick (from the step's start) that column's own
+   *  row starts at. Every column has its own rows: one on every tick it runs commands, and empty rows one row
+   *  unit of that column apart in between. Only a column's own rows are listed; the grid pattern is as long as
+   *  its longest column and pads the others with empty cells. */
+  gridChannelRowTicks?: number[][][];
+  /** Pattern ticks each grid pattern's step lasts: the tick its columns' last rows end at. */
+  gridStepTicks?: number[];
+  /** Rows whose commands need more than the 8 effect columns of a cell, so some are not shown (bytes kept). 0 in every demo song. */
+  gridHiddenStacks?: number;
   /** Jiffies (1/50 s) one pattern tick lasts, by grid pattern. */
   gridJiffiesPerTick?: number[];
 }
