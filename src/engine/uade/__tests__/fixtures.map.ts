@@ -136,7 +136,8 @@ export const ENCODER_FIXTURES: EncoderFixture[] = [
   { formatId: "stm", fixture: "public/data/songs/scream-tracker-2/slideshow i.stm", kind: "fixed" },
   { formatId: "stp", fixture: "public/data/songs/soundtracker-pro-ii/noname.stp", kind: "fixed" },
   { formatId: "stx", fixture: "public/data/songs/screamtracker-stmik/futurebrain.stx", kind: "variable" },
-  { formatId: "sunTronic", fixture: "public/data/songs/suntronic/mule.src", kind: "variable" },
+  // mule.src has no layout since c2f672d67d: its grid cannot name every note.
+  { formatId: "sunTronic", fixture: "public/data/songs/suntronic/gliders.src", kind: "variable" },
   { formatId: "tcbTracker", fixture: "public/data/songs/tcb-tracker/cannonfodder.tcb", kind: "fixed" },
   { formatId: "tfmx", fixture: "public/data/songs/tfmx/mdat.rocknroll", kind: "fixed" },
   { formatId: "tfmx7v", fixture: "public/data/songs/hippel-7v/ghostbattle_gameover.hip7", kind: "fixed" },
