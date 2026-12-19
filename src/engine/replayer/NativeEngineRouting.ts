@@ -351,12 +351,13 @@ export function reportEnginePosition(
 ): void {
   if (!_runningEngineKeys.has(key)) return;
   useWasmPositionStore.getState().setPosition(row, songPos, channelRows, channelPositions, channelRowsAt, songPosAt);
-  _engineRowListener?.(row, songPos);
+  // Own rows per column on one shared pattern (TFMX); with channelPositions each column is in its own pattern, which the row meters do not read.
+  _engineRowListener?.(row, songPos, channelPositions ? undefined : channelRows);
 }
 
-let _engineRowListener: ((row: number, songPos?: number) => void) | null = null;
+let _engineRowListener: ((row: number, songPos?: number, channelRows?: readonly number[]) => void) | null = null;
 /** Every position a running engine reports, unthrottled (TrackerReplayer fires the row's meters from it); null clears. */
-export function setEngineRowListener(cb: ((row: number, songPos?: number) => void) | null): void {
+export function setEngineRowListener(cb: ((row: number, songPos?: number, channelRows?: readonly number[]) => void) | null): void {
   _engineRowListener = cb;
 }
 

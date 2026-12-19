@@ -74,4 +74,43 @@ describe('engine-reported rows drive the channel meters', () => {
     expect(m.total).toBeGreaterThan(100);
     expect(m.matched / m.total, `matched ${m.matched}/${m.total} at offset ${m.offset} ms`).toBeGreaterThan(0.97);
   });
+  // TFMX-OWNER-FAIL "some vu's are living their own life firing or not firing": every TFMX column has its own rows, and
+  // the meters read one shared row index in all of them. Each column fires the notes of the rows it reaches itself.
+  it('TFMX hbtitle: a column fires for the notes of its own rows, not for the playhead row of another column', { timeout: 120000 }, async () => {
+    const { parseTFMXFile } = await import('@/lib/import/formats/TFMXParser');
+    const { tfmxStepChannelRows } = await import('../tfmx/tfmxPlayPosition');
+    const { isPitchedNote } = await import('@/lib/tracker/noteValue');
+    const b = readFileSync('public/data/songs/tfmx/mdat.hbtitle');
+    const song = parseTFMXFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, 'mdat.hbtitle');
+    const native = song.tfmxNative!;
+    useTrackerStore.setState({ patterns: song.patterns } as never);
+    const replayer = new TrackerReplayer();
+    replayer.loadSong(song);
+    replayer.setSuppressNotes(true);
+    const r = replayer as unknown as {
+      playing: boolean; driveMetersFromEngineRows(on: boolean): void;
+      engineRowReported(row: number, songPos: number, channelRows?: readonly number[]): void;
+    };
+    r.playing = true;
+    r.driveMetersFromEngineRows(true);
+    meter.hits.length = 0;
+    const columns = song.patterns[0].channels.length;
+    const want = new Array<number>(columns).fill(0);
+    let columnsApart = 0;
+    for (let pos = 0; pos < song.songPositions.length; pos++) {
+      const pattern = song.songPositions[pos];
+      const reached = Array.from({ length: columns }, () => new Set<number>());
+      for (let tick = 0; tick < native.gridStepTicks![pattern]; tick += 0.25) {
+        const rows = tfmxStepChannelRows(native, pattern, tick)!;
+        if (rows.some((row) => Math.floor(row) !== Math.floor(rows[0]))) columnsApart++;
+        rows.forEach((row, ch) => reached[ch].add(Math.floor(row)));
+        r.engineRowReported(Math.floor(rows[0]), pos, rows);   // as the TFMX position report gives it
+      }
+      reached.forEach((set, ch) => set.forEach((row) => { if (isPitchedNote(song.patterns[pattern].channels[ch].rows[row]?.note)) want[ch]++; }));
+    }
+    expect(columnsApart, 'columns are on different rows of their own').toBeGreaterThan(100);
+    expect(want.reduce((a, n) => a + n, 0)).toBeGreaterThan(100);
+    const got = want.map((_, ch) => meter.hits.filter((h) => h.ch === ch).length);
+    expect(got).toEqual(want);
+  });
 });

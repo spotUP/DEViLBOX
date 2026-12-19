@@ -890,6 +890,7 @@ export class TrackerReplayer {
   /** Engine-reported rows fire the channel meters (driveMetersFromEngineRows); scheduler rows do not. */
   private _engineRowMeters = false;
   private _lastEngineMeterRow = -1;
+  private _lastEngineMeterRows: number[] = [];
   private _lastEngineMeterPos = -1;
   private tempoMultiplier = 1.0;      // Scheduler BPM multiplier (from pitch slider)
   private pitchMultiplier = 1.0;      // Sample playback rate multiplier
@@ -1472,7 +1473,8 @@ export class TrackerReplayer {
     return noteStartLevel(row, useFormatStore.getState().editorMode, instrumentVolume);
   }
 
-  private triggerVUMetersForRow(time: number, songPos = this.songPos, pattPos = this.pattPos): void {
+  /** `channelRows`: each column's own row to fire (undefined: that column fires nothing); without it every column reads `pattPos`. */
+  private triggerVUMetersForRow(time: number, songPos = this.songPos, pattPos = this.pattPos, channelRows?: readonly (number | undefined)[]): void {
     if (!this._suppressNotes || !this.song) return;
     // Read pattern data live from the tracker store so user edits are visible
     const storePatterns = useTrackerStore.getState().patterns;
@@ -1480,7 +1482,8 @@ export class TrackerReplayer {
     const livePattern = storePatterns[patternNum];
     if (!livePattern) return;
     for (let ch = 0; ch < Math.min(this.channels.length, livePattern.channels.length); ch++) {
-      const row = livePattern.channels[ch]?.rows[pattPos];
+      const at = channelRows ? channelRows[ch] : pattPos;
+      const row = at === undefined ? undefined : livePattern.channels[ch]?.rows[at];
       if (row && isPitchedNote(row.note)) this.scheduleChannelMeter(ch, this.rowMeterLevel(row), time);
     }
   }
@@ -1495,13 +1498,28 @@ export class TrackerReplayer {
     this._engineRowMeters = on;
     this._lastEngineMeterPos = -1;
     this._lastEngineMeterRow = -1;
+    this._lastEngineMeterRows = [];
     setRowsCarryNotes(on);
-    setEngineRowListener(on ? (row, songPos) => this.engineRowReported(row, songPos ?? this.songPos) : null);
+    setEngineRowListener(on ? (row, songPos, channelRows) => this.engineRowReported(row, songPos ?? this.songPos, channelRows) : null);
   }
 
   /** One engine position report: the row's notes flash when the engine reaches a row it was not on. */
-  private engineRowReported(row: number, songPos: number): void {
+  private engineRowReported(row: number, songPos: number, channelRows?: readonly number[]): void {
     if (!this.playing || this.coordinator.hasActiveDispatch) return;
+    if (channelRows) {
+      // Each column has its own rows (TFMX: a column's row n is not the playhead's row n): a column fires the note of
+      // its own row, when it reaches that row. One shared row index read the wrong cell in every other column.
+      const samePos = songPos === this._lastEngineMeterPos;
+      const reached = channelRows.map((r, ch) => {
+        const own = Math.floor(r);
+        return samePos && own === this._lastEngineMeterRows[ch] ? undefined : own;
+      });
+      this._lastEngineMeterPos = songPos;
+      this._lastEngineMeterRow = row;
+      this._lastEngineMeterRows = channelRows.map((r) => Math.floor(r));
+      if (reached.some((r) => r !== undefined)) this.triggerVUMetersForRow(Tone.getContext().rawContext.currentTime, songPos, row, reached);
+      return;
+    }
     if (row === this._lastEngineMeterRow && songPos === this._lastEngineMeterPos) return;
     this._lastEngineMeterRow = row;
     this._lastEngineMeterPos = songPos;
