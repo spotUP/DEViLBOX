@@ -26,6 +26,7 @@ import type { TrackerCell, Pattern, InstrumentConfig } from '@/types';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { HC_FX } from './commandStreamEffectGlyphs';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 const HEADER_SIZE = 0x12;
 const SEQUENCE_SIZE = 64;
@@ -43,6 +44,11 @@ const INFO_INSTRUMENT = 0x3F;
 const MAX_TABLE_SIZE = 0x7FFF;
 
 interface McmdTables {
+  fseqCount: number;
+  vseqs: number;
+  samples: number;
+  sampleCount: number;
+  sampleData: number;
   patterns: number;
   patternCount: number;
   patternSize: number;
@@ -72,11 +78,12 @@ function layoutTables(b: Uint8Array): McmdTables | null {
   const patterns = vseqs + sizes[1];
   const tracks = patterns + sizes[2];
   const subsongs = tracks + sizes[3];
-  const sampleData = subsongs + sizes[4] + sizes[5];
+  const samples = subsongs + sizes[4];
+  const sampleData = samples + sizes[5];
   if (sampleData > b.length) return null;
   const first = be16(b, subsongs), last = be16(b, subsongs + 2), loop = be16(b, subsongs + 6);
   if (!(first <= loop && loop <= last && last < trackRows)) return null;
-  return { patterns, patternCount, patternSize, tracks, trackRows, subsongs, vseqCount, first, last, speed: be16(b, subsongs + 4) };
+  return { fseqCount, vseqs, samples, sampleCount, sampleData, patterns, patternCount, patternSize, tracks, trackRows, subsongs, vseqCount, first, last, speed: be16(b, subsongs + 4) };
 }
 
 export function isMcmdFormat(buffer: ArrayBuffer | Uint8Array): boolean {
@@ -132,6 +139,65 @@ export function encodeMcmdCell(cell: TrackerCell, stored?: Uint8Array): Uint8Arr
   return out;
 }
 
+/** Ticks of a frequency sequence that count for the instrument it stands for. */
+const SEQUENCE_TICKS = 256;
+
+/**
+ * The sample a frequency sequence plays and the pitch value it plays it at: the pair heard on most ticks, the first one of
+ * equals (a sequence may start with one tick of another sample, or step through chord notes). Commands as run_fseq of
+ * third-party/nuade/players/mcmd/mcmd.c runs them. Null when no sample is started.
+ */
+function sequenceSound(b: Uint8Array, t: McmdTables, fseq: number): { sample: number; value: number } | null {
+  const heard = new Map<number, number>();
+  let at = HEADER_SIZE + fseq * SEQUENCE_SIZE;
+  let sample = -1, value = 0;
+  if (fseq >= t.fseqCount) return null;
+  for (let tick = 0, steps = 0; tick < SEQUENCE_TICKS && steps < 4 * SEQUENCE_TICKS; steps++) {
+    const c = b[at] ?? 0xe1, arg = b[at + 1] ?? 0;
+    let ticks = 0;
+    if (c < 0xe0) { value = c; at++; ticks = 1; }
+    else if (c === 0xe0) at = HEADER_SIZE + fseq * SEQUENCE_SIZE + arg;
+    else if (c === 0xe1) ticks = SEQUENCE_TICKS - tick;
+    else if (c === 0xe2 || c === 0xe4 || c === 0xe5) { sample = arg; at += 2; }
+    else if (c === 0xe3) at += 3;
+    else if (c === 0xe6) at++;
+    else if (c === 0xe7) { if (arg >= t.fseqCount) break; fseq = arg; at = HEADER_SIZE + fseq * SEQUENCE_SIZE; }
+    else if (c === 0xe8) { at += 2; ticks = arg; }
+    else break;
+    if (ticks > 0 && sample >= 0) heard.set((sample << 8) | value, (heard.get((sample << 8) | value) ?? 0) + ticks);
+    tick += ticks;
+  }
+  const most = [...heard].reduce<[number, number] | null>((best, e) => (best && best[1] >= e[1] ? best : e), null);
+  return most && { sample: most[0] >> 8, value: most[0] & 0xff };
+}
+
+/** The period table (hip_note_period) holds 113, the period of note 47, for 48..59; from 60 the octave below note 0 follows. */
+const periodOctaveNote = (note: number): number => (note < 48 ? note : note < 60 ? 47 : note - 72);
+
+/** The instrument of a volume sequence: the sample its frequency sequence plays, under the name the file stores for it. */
+function mcmdInstrument(b: Uint8Array, t: McmdTables, vseq: number): InstrumentConfig {
+  const sound = vseq < t.vseqCount ? sequenceSound(b, t, b[t.vseqs + vseq * SEQUENCE_SIZE + 1] ?? 0) : null;
+  const record = t.samples + (sound?.sample ?? 0) * SAMPLE_SIZE;
+  const start = t.sampleData + ((be16(b, record + 18) << 16) | be16(b, record + 20));
+  const bytes = be16(b, record + 22) * 2;
+  if (!sound || sound.sample >= t.sampleCount || bytes === 0 || start < t.sampleData || start + bytes > b.length) {
+    return { id: vseq + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  }
+  const name = String.fromCharCode(...b.subarray(record, record + 18)).split('\0')[0];
+  const loopStart = be16(b, record + 24), loopBytes = be16(b, record + 26) * 2;
+  const loops = loopBytes > 2 && loopStart + loopBytes <= bytes;
+  // The value is added to the note. With its top bit set it is the note itself (drums): right on C-2, the sample's own rate.
+  const note = sound.value & NOTE_MASK;
+  const shift = sound.value & 0x80 ? periodOctaveNote(note) - 24 : sound.value;
+  const tuning = 2 ** (shift / 12);
+  const inst = createSamplerInstrument(vseq + 1, name, b.slice(start, start + bytes), 64,
+    Math.round(AMIGA_RATE_AT_C2 * tuning), loops ? loopStart : 0, loops ? loopStart + loopBytes : 0);
+  // A period-played Sampler takes its pitch from periodMultiplier; the sample rate alone does not move it.
+  const play = inst.metadata?.modPlayback;
+  if (play) play.periodMultiplier *= tuning;
+  return inst;
+}
+
 export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const b = new Uint8Array(buffer);
   const t = layoutTables(b);
@@ -175,9 +241,7 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
     },
   }));
 
-  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, t.vseqCount) }, (_, i) => ({
-    id: i + 1, name: `MCMD ${i + 1}`, type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, t.vseqCount) }, (_, i) => mcmdInstrument(b, t, i));
 
   const layout: UADEPatternLayout = {
     formatId: 'mcmd',
