@@ -3,7 +3,8 @@
  * a subgrid of it, so slot, icon, name, badges, status and actions line up row
  * to row. Badge, status and action tracks are max-content: as wide as the
  * widest cell in the list and no wider (owner 2026-10-07: "very wide with lots
- * of space between the columns").
+ * of space between the columns"). Type and channel may shrink below that in a
+ * narrow panel; their chips then end in an ellipsis.
  */
 
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -50,11 +51,12 @@ export function instrumentColumns(i: InstrumentColumnsInput): InstrumentColumn[]
 export function instrumentGridTemplate(i: InstrumentColumnsInput): string {
   return instrumentColumns(i).map((c): string => {
     switch (c) {
-      case 'slot': return '1.75rem';
+      // With an icon column the word "Number" spans slot and icon; alone, the track must fit it.
+      case 'slot': return i.showIcon ? '1.75rem' : 'minmax(1.75rem, max-content)';
       case 'icon': return '1rem';
-      case 'name': return i.artMode ? `${Math.max(8, i.longestNameLength)}ch` : 'minmax(5rem, 1fr)';
-      case 'type': return 'max-content';
-      case 'channel': return 'max-content';
+      case 'name': return i.artMode ? `${Math.max(8, i.longestNameLength)}ch` : 'minmax(4rem, 1fr)';
+      case 'type': return 'minmax(0, max-content)';
+      case 'channel': return 'minmax(0, max-content)';
       case 'role': return 'max-content';
       case 'status': return 'max-content';
       case 'loop': return 'max-content';

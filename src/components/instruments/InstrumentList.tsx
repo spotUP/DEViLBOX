@@ -687,10 +687,10 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
           data-instrument-list-header=""
           className={`sticky top-0 z-10 grid items-center gap-x-2 py-1 bg-tracker-row-even ${isFT2 ? 'px-2' : 'px-3 border-l-2 border-transparent'}`}
         >
-          {/* "Number" spans the slot and icon tracks: the slot track alone is too narrow for the word */}
+          {/* "Number" spans the slot and icon tracks; without an icon track it must not, or every later header shifts one column */}
           {instrumentColumns(columnsInput).filter((col) => col !== 'icon').map((col) => col in INSTRUMENT_SORT_LABELS ? (
             <SortHeaderCell key={col} column={col as InstrumentSortColumn} label={INSTRUMENT_SORT_LABELS[col as InstrumentSortColumn]}
-              sort={sort} onSort={setSort} className={col === 'slot' ? 'col-span-2' : ''} />
+              sort={sort} onSort={setSort} className={col === 'slot' ? (showIcon ? 'col-span-2' : '') : col === 'name' ? '' : 'instrument-badge-header'} />
           ) : <span key={col} />)}
         </div>
         {visibleInstruments.map((instrument) => {
@@ -762,25 +762,19 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     onBlur={handleSaveEdit}
                     onKeyDown={handleEditKeyDown}
                     onClick={(e) => e.stopPropagation()}
-                    className="justify-self-start text-xs font-mono bg-ft2-bg border border-ft2-cursor px-1 py-0.5 rounded text-ft2-text focus:outline-none w-24"
+                    className="justify-self-start text-xs font-mono bg-ft2-bg border border-ft2-cursor px-1 py-0.5 rounded text-ft2-text focus:outline-none w-24 max-w-full"
                     autoFocus
                   />
                 ) : (
                   <span
-                    /* `shrink-0` with no truncation meant a long name grew the
-                       row past the panel and the panel's own overflow-hidden
-                       cut it mid-glyph — no ellipsis, no clue there was more.
-                       `min-w-0 truncate` lets it shrink and end in an ellipsis;
-                       the full name is already on the title attribute. */
-                    /* The row wraps rather than clipping, so the name keeps a
-                       readable floor and the badges drop to a second line in a
-                       narrow panel instead of being pushed outside it.
-                       Reported 2026-09-22 with the instrument list at roughly
-                       240px: every badge — Sampler, PCM and the role — sat past
-                       the right edge with nothing to show they existed. */
+                    /* `max-w-full` is what keeps the name in its column: a
+                       left-aligned grid item is as wide as its text, so
+                       `min-w-0 truncate` alone never shortened it and the type
+                       chip was painted over its end. The full name is in the
+                       title. */
                     className={`justify-self-start text-xs font-mono cursor-text ${artMode
                       ? 'instrument-art-name whitespace-pre shrink-0'
-                      : 'whitespace-nowrap min-w-0 truncate'}`}
+                      : 'whitespace-nowrap min-w-0 max-w-full truncate'}`}
                     style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[0] }}
                     onDoubleClick={(e) => handleStartEdit(e, instrument.id, instrument.name)}
                     title={instrumentDisplayName(instrument)}
@@ -795,21 +789,21 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     name is `shrink-0` with no flex basis, so each row's badges
                     began at a different x and the column read as noise.
                     Asked for 2026-09-22. */}
-                <span className="min-w-0">
-                  <span {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : 'bg-ft2-header text-ft2-textDim border-ft2-border')}>
+                <span className="min-w-0 max-w-full">
+                  <span title={instrumentTypeLabel(instrument)} {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : 'bg-ft2-header text-ft2-textDim border-ft2-border')}>
                     {instrumentTypeLabel(instrument)}
                   </span>
                 </span>
 
                 {/* Channel Type Badge (hardware affinity) */}
-                <span className="min-w-0">
+                <span className="min-w-0 max-w-full">
                 {(() => {
                   const badge = getSynthBadge(instrument.synthType);
                   // A sample player's channel type is PCM by definition: the
                   // synth type badge already says it.
                   if (isSamplePlayer(instrument.synthType)) return null;
                   return (
-                    <span {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : badge.className)}>
+                    <span title={badge.label} {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : badge.className)}>
                       {badge.label}
                     </span>
                   );
@@ -877,7 +871,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
                 {/* Actions column (visible on hover, always when selected) */}
                 {showActions && (
-                  <div className={`instrument-action-buttons flex gap-0.5 justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity`}>
+                  <div data-selected={isSelected ? '' : undefined} className={`instrument-action-buttons flex gap-0.5 justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity`}>
                     <Button variant="ghost" size="sm"
                       onClick={(e) => handlePopOut(e, instrument.id)}
                       className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-highlight'}`}
@@ -1018,18 +1012,18 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     onBlur={handleSaveEdit}
                     onKeyDown={handleEditKeyDown}
                     onClick={(e) => e.stopPropagation()}
-                    className="justify-self-start text-sm bg-dark-bg border border-accent-primary px-1 py-0.5 rounded text-text-primary focus:outline-none w-28"
+                    className="justify-self-start text-sm bg-dark-bg border border-accent-primary px-1 py-0.5 rounded text-text-primary focus:outline-none w-28 max-w-full"
                     autoFocus
                   />
                 ) : (
                   <span
                     className={`
-                      justify-self-start text-sm whitespace-nowrap min-w-0 truncate cursor-text
+                      justify-self-start text-sm whitespace-nowrap min-w-0 max-w-full truncate cursor-text
                       ${isSelected ? 'text-text-primary' : 'text-text-secondary'}
                     `}
                     style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[0] }}
                     onDoubleClick={(e) => handleStartEdit(e, instrument.id, instrument.name)}
-                    title="Double-click to rename"
+                    title={`${instrumentDisplayName(instrument)} (double-click to rename)`}
                   >
                     {instrumentDisplayName(instrument)}
                   </span>
@@ -1037,8 +1031,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
                 {/* Synth type badge (non-compact only) */}
                 {!compact && (
-                  <span className="min-w-0">
-                    <span {...instrumentChipProps(instrumentColors[instrument.id]?.[0], 'bg-dark-bgSecondary text-text-muted border-dark-border')}>
+                  <span className="min-w-0 max-w-full">
+                    <span title={instrumentTypeLabel(instrument)} {...instrumentChipProps(instrumentColors[instrument.id]?.[0], 'bg-dark-bgSecondary text-text-muted border-dark-border')}>
                       {instrumentTypeLabel(instrument)}
                     </span>
                   </span>
@@ -1046,11 +1040,11 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
                 {/* Channel Type Badge (non-compact only) */}
                 {!compact && (
-                  <span className="min-w-0">
+                  <span className="min-w-0 max-w-full">
                     {!isSamplePlayer(instrument.synthType) && (() => {
                       const badge = getSynthBadge(instrument.synthType);
                       return (
-                        <span {...instrumentChipProps(instrumentColors[instrument.id]?.[0], badge.className)}>
+                        <span title={badge.label} {...instrumentChipProps(instrumentColors[instrument.id]?.[0], badge.className)}>
                           {badge.label}
                         </span>
                       );

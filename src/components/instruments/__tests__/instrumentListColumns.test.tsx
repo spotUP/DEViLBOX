@@ -5,10 +5,12 @@
  * icon is one neutral token colour (the Sampler's rose read as an error) with
  * a tooltip naming the type.
  */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { InstrumentList } from '../InstrumentList';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useThemeStore } from '@stores/useThemeStore';
 import { instrumentColumns, instrumentGridTemplate } from '../instrumentListColumns';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
@@ -56,6 +58,32 @@ describe.each(['ft2', 'default'] as const)('instrument list columns (%s)', (vari
     }
   });
 
+  // A nowrap grid item that is not stretched never shrinks below its full text, so `truncate` alone let
+  // a long name run under the type badge (owner 2026-12-19, storm.synmod). Only a max-width stops it.
+  it('keeps name, type and channel inside their own columns and gives the full text in a tooltip', () => {
+    load([LIST[0], LIST[3]]);
+    const { container } = render(<InstrumentList variant={variant} />);
+    for (const el of rows(container)) {
+      for (const cell of [2, 3, 4]) expect((el.children[cell] as HTMLElement).className).toMatch(/\bmax-w-full\b/);
+      expect((el.children[2] as HTMLElement).className).toMatch(/\btruncate\b/);
+      expect((el.children[3].firstElementChild as HTMLElement).title).toBe(el.children[3].textContent);
+    }
+    expect((rows(container)[1].children[2] as HTMLElement).title).toContain(LIST[3].name);
+  });
+
+  it('puts every header over its own column when the look has no icon column', () => {
+    load(LIST);
+    const before = useThemeStore.getState();
+    useThemeStore.setState({ currentThemeId: 'not-the-default' } as never);
+    const { container } = render(<InstrumentList variant={variant} />);
+    const header = container.querySelector('[data-instrument-list-header]')!;
+    expect(container.querySelector('[data-instrument-type-icon]')).toBeNull();
+    expect(header.querySelector('.col-span-2')).toBeNull();
+    expect(header.children.length).toBe(rows(container)[0].children.length);
+    cleanup();
+    useThemeStore.setState(before, true);
+  });
+
   it('shows no name for an unnamed instrument and keeps art spacing verbatim', () => {
     load(LIST);
     const { container } = render(<InstrumentList variant={variant} />);
@@ -98,5 +126,17 @@ describe('column template', () => {
     expect(instrumentColumns({ ...base, showBadges: false })).toEqual(['slot', 'icon', 'name', 'actions']);
     expect(instrumentColumns({ ...base, showIcon: false, showBadges: false })).toEqual(['slot', 'name', 'actions']);
     expect(instrumentGridTemplate({ ...base, showIcon: false })).not.toContain('1rem');
+  });
+
+  it('lets the type and channel columns give way before anything is cut at the right edge', () => {
+    const template = instrumentGridTemplate(base);
+    expect(template.match(/minmax\(0, max-content\)/g)).toHaveLength(2);
+  });
+
+  it('moves the row actions out of the columns on a narrow panel', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    const rule = /@container instrument-panel \(max-width: 24rem\) \{[\s\S]*?\n\}/.exec(css)?.[0] ?? '';
+    expect(rule).toMatch(/\.instrument-action-buttons \{\s*display: none/);
+    expect(rule).toMatch(/\.instrument-action-buttons\[data-selected\] \{[^}]*grid-column: 1 \/ -1/);
   });
 });
