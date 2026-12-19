@@ -33,14 +33,14 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
     if (fx?.noteUnchanged) continue;
     const offset = getCellFileOffset(layout, pattern, row, channel);
     if (offset < 0 || offset + layout.bytesPerCell > buf.length) {
-      if ((cell.note ?? 0) > 0) unplaced.push({ pattern, row, channel });
+      if ((cell.note ?? 0) !== 0) unplaced.push({ pattern, row, channel });
       continue;
     }
     const stored = layout.encodeOverStored ? buf.slice(offset, offset + layout.bytesPerCell) : undefined;
     const encoded = encodeStoredCell(layout, pattern, row, channel, cell, stored);
     if (!encoded) { unplaced.push({ pattern, row, channel }); continue; }
     // A typed note the encoder had to drop (the byte kept, no note in it): an insert can still place it.
-    const dropped = layout.insertNote && stored && (cell.note ?? 0) > 0 && encoded.every((v, i) => v === stored[i]) && layout.decodeCell?.(encoded).note !== cell.note;
+    const dropped = layout.insertNote && stored && (cell.note ?? 0) !== 0 && encoded.every((v, i) => v === stored[i]) && layout.decodeCell?.(encoded).note !== cell.note;
     if (dropped) { unplaced.push({ pattern, row, channel }); continue; }
     for (let i = 0; i < encoded.length; i++) if (buf[offset + i] !== encoded[i]) { buf[offset + i] = encoded[i]; patched++; }
   }

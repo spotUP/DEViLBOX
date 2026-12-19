@@ -66,12 +66,13 @@ export async function writeCellToChipRam(
 
   // 2. Ron Klaren WASM replayer: the note of the track command the cell maps
   //    to. The replayer keeps the command's wait byte (the row's duration the
-  //    grid derives its rows from) and takes the note heard, so the typed
-  //    note's byte goes out with the position's transpose added.
+  //    grid derives its rows from) and takes the note heard, so the stored
+  //    byte goes out with the position's transpose added. A refused edit is not sent.
   if (song.ronKlarenFileData && layout) {
     const offset = getCellFileOffset(layout, patternIdx, row, channel);
-    const note = cell.note
-      ? layout.encodeCell(cell, undefined, channel, patternIdx, row)[0] + (layout.playTranspose?.(patternIdx, row, channel) ?? 0)
+    const fx = layout.effectPatches?.(patternIdx, row, channel, cell);
+    const note = cell.note && !fx?.refusal
+      ? layout.encodeCell(cell, undefined, channel, patternIdx, row)[0] + (layout.entryTranspose?.(patternIdx, row, channel) ?? 0)
       : -1;
     try {
       const { RonKlarenEngine } = await import('../ronklaren/RonKlarenEngine');
@@ -81,7 +82,7 @@ export async function writeCellToChipRam(
         if (offset >= 0 && note >= 0 && position >= 0) engine.setCell(position, channel, offset, note);
         // The argument bytes the cell shows: the SetInstrument byte the row's instrument comes from (one byte serves every
         // following note until the next SetInstrument), and effect arguments.
-        for (const [at, value] of layout.effectPatches?.(patternIdx, row, channel, cell).patches ?? []) engine.setTrackByte(at, value);
+        for (const [at, value] of fx?.patches ?? []) engine.setTrackByte(at, value);
       }
     } catch { /* Ron Klaren not active */ }
   }

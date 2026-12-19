@@ -74,8 +74,11 @@
  * (docs/FORMAT_TYPED_NOTE_GRID.md). Octave: the name of the stored index's period plus the instrument's audible
  * shift. Synthesis instruments loop a wave of 8 to 32 bytes: 8 bytes at period 1712 sound at 259 Hz (middle C),
  * where the plain period name is C-0.
+ * Exception: a recorded sample's cell shows the note heard, stored index plus the position's transpose, so its
+ * playTranspose is 0 (owner decision 2026-12-19). `entryTranspose` is the transpose the replayer adds, for every cell.
  */
 
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { RonKlarenConfig } from '@/types/instrument/exotic';
@@ -823,8 +826,13 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   }
   // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) is a rest: it shows empty.
   const silent = (e: RkEvent): boolean => instruments[e.instrNum]?.adsr.every((a) => a.point === 0) ?? false;
-  const instrShift = (index: number): number => (instruments[index] ? shiftOf(instruments[index]) : 0);
-  if (!gridUnmatchedReason && walks.some((w) => w.events.some((e) => e.noteIdx >= 0 && !silent(e) && ronKlarenGridNote(e.noteIdx, instrShift(e.instrNum)) === 0))) {
+  // Semitones from the stored note to the name in the grid. A wave: its audible shift. A recorded sample: the position-list entry's
+  // transpose, so the cell names the period the sample plays at (owner decision 2026-12-19, docs/FORMAT_TYPED_NOTE_GRID.md).
+  const nameShift = (index: number, transpose: number): number => {
+    const instr = instruments[index];
+    return !instr ? 0 : instr.isSample ? transpose : shiftOf(instr);
+  };
+  if (!gridUnmatchedReason && walks.some((w) => w.events.some((e) => e.noteIdx >= 0 && !silent(e) && ronKlarenGridNote(e.noteIdx, nameShift(e.instrNum, e.transpose)) === 0))) {
     gridUnmatchedReason = 'This Ron Klaren song holds notes outside the range the grid can show, so no notes are shown.';
   }
   if (gridUnmatchedReason) songTicks = 0;
@@ -840,7 +848,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     if (songRows === 0) return line;
     for (const e of w.events) {
       const note = e.noteIdx >= 0 && !silent(e);
-      const cell: TrackerCell = { note: note ? ronKlarenGridNote(e.noteIdx, instrShift(e.instrNum)) : 0, instrument: note ? e.instrNum + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+      const cell: TrackerCell = { note: note ? ronKlarenGridNote(e.noteIdx, nameShift(e.instrNum, e.transpose)) : 0, instrument: note ? e.instrNum + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
       const src: Array<{ typ: number; at: number }> = [];
       for (const a of e.args) if (addCellEffect(cell, a.typ, a.val)) src.push({ typ: a.typ, at: a.at });
       line.push({ cell, src, transpose: e.transpose, position: e.position, at: e.at, instrAt: e.at >= 0 ? e.instrAt : -1, instr: e.instrNum });
@@ -948,12 +956,21 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   // The replayer ticks at the CIA rate (PAL 709379 Hz / ciaValue); a tracker tick rate is BPM / 2.5.
   const bpm = ciaValue > 0 ? Math.round((709379 / ciaValue) * 2.5) : 125;
 
-  for (const line of lines) for (const l of line) if (l.at >= 0 && !shiftByOffset.has(l.at)) shiftByOffset.set(l.at, instrShift(l.instr));
-  /** The audible shift the cell's note is named with: an instrument edit counts when it can be written. */
+  for (const line of lines) for (const l of line) if (l.at >= 0 && !shiftByOffset.has(l.at)) shiftByOffset.set(l.at, nameShift(l.instr, l.transpose));
+  const transposeAt = (pattern: number, row: number, channel: number): number => transposeMap[pattern]?.[channel]?.[row] ?? 0;
+  /** The shift the cell's note is named with: an instrument edit counts when it can be written (on a row inside a wait, insertNote writes it). */
   const cellShift = (pattern: number, row: number, channel: number, cell: TrackerCell): number => {
-    const writable = (instrSourceMap[pattern]?.[channel]?.[row] ?? -1) >= 0 && cell.instrument >= 1 && cell.instrument <= instruments.length;
-    return instrShift(writable ? cell.instrument - 1 : playedInstrMap[pattern]?.[channel]?.[row] ?? 0);
+    const inWait = (cellOffsetMap[pattern]?.[channel]?.[row] ?? -1) < 0;
+    const writable = (inWait || (instrSourceMap[pattern]?.[channel]?.[row] ?? -1) >= 0) && cell.instrument >= 1 && cell.instrument <= instruments.length;
+    return nameShift(writable ? cell.instrument - 1 : playedInstrMap[pattern]?.[channel]?.[row] ?? 0, transposeAt(pattern, row, channel));
   };
+  /** Whether the stream can hold the note and the replayer has a period for it under this transpose. */
+  const playable = (note: number, shift: number, transpose: number): boolean => {
+    const index = ronKlarenNoteIndex(note, shift);
+    return index >= 0 && index + transpose >= 0 && index + transpose < RK_PERIODS.length;
+  };
+  const noteRefused = (pattern: number, row: number, channel: number, cell: TrackerCell): boolean =>
+    isPitchedNote(cell.note) && !playable(cell.note, cellShift(pattern, row, channel, cell), transposeAt(pattern, row, channel));
 
   /**
    * Put a note on a row inside a wait: the wait [n][w] becomes [n][a][note][w - a], so nothing after it moves. The track
@@ -971,9 +988,9 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     const playing = e.instrAt >= 0 ? buf[e.instrAt] : e.instrNum;
     const instr = cell.instrument >= 1 && cell.instrument <= instruments.length ? cell.instrument - 1 : playing;
     if (silent({ ...e, instrNum: instr })) return null; // it would be a rest
-    const shift = instrShift(instr);
-    const index = ronKlarenNoteIndex(cell.note ?? 0, shift);
-    if (index < 0 || ronKlarenGridNote(index, shift) !== cell.note) return null;
+    const shift = nameShift(instr, e.transpose);
+    if (!playable(cell.note ?? 0, shift, e.transpose)) return null;
+    const index = ronKlarenNoteIndex(cell.note, shift);
 
     if (tick === e.tick) {
       // Another place that plays this track put a note here already. The start of a portamento takes no note.
@@ -1030,7 +1047,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     numChannels: 4,
     numPatterns: trackerPatterns.length,
     moduleSize: bytes.byteLength,
-    encodeCell: (cell, stored, channel = 0, pattern = 0, row = 0) => encodeRonKlarenCell(cell, stored, cellShift(pattern, row, channel, cell)),
+    // A note the replayer cannot play leaves the stored command alone (effectPatches gives the reason).
+    encodeCell: (cell, stored, channel = 0, pattern = 0, row = 0) => stored && cell.period === undefined && noteRefused(pattern, row, channel, cell) ? stored.slice() : encodeRonKlarenCell(cell, stored, cellShift(pattern, row, channel, cell)),
     encodeOverStored: true,
     decodeCell: (raw: Uint8Array, fileOffset?: number): TrackerCell => {
       // 2 bytes: noteIdx, waitCount
@@ -1048,17 +1066,22 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     effectPatches: (pattern, row, channel, cell) => {
       const was = parsedCells[pattern]?.[channel]?.[row];
       if (!was) return { patches: [], noteUnchanged: false };
+      const sameNote = cell.note === was.note
+        && (cell.note === 0 || cellShift(pattern, row, channel, cell) === cellShift(pattern, row, channel, was));
+      if (!sameNote && noteRefused(pattern, row, channel, cell)) {
+        return { patches: [], noteUnchanged: false, refusal: 'The Ron Klaren player has no such note for this instrument here' };
+      }
       const fx = effectEditPatches(cell, was, effectSourceMap[pattern][channel][row] ?? []);
       const patches = fx.refusal ? [] : fx.patches;
       const instrAt = instrSourceMap[pattern]?.[channel]?.[row] ?? -1;
       if (instrAt >= 0 && cell.instrument !== was.instrument && cell.instrument >= 1 && cell.instrument <= 256) patches.push([instrAt, cell.instrument - 1]);
-      // An instrument with another wave length names the same period differently: the note byte follows, so the grid note stays.
-      const noteUnchanged = cell.note === was.note
-        && (cell.note === 0 || cellShift(pattern, row, channel, cell) === cellShift(pattern, row, channel, was));
-      return { patches, noteUnchanged, refusal: fx.refusal };
+      // An instrument with another shift names the same period differently: the note byte follows, so the grid note stays.
+      return { patches, noteUnchanged: sameNote, refusal: fx.refusal };
     },
     insertNote,
-    playTranspose: (pattern, row, channel) => transposeMap[pattern]?.[channel]?.[row] ?? 0,
+    // A recorded sample's cell holds the transpose already.
+    playTranspose: (pattern, row, channel) => (instruments[playedInstrMap[pattern]?.[channel]?.[row] ?? -1]?.isSample ? 0 : transposeAt(pattern, row, channel)),
+    entryTranspose: transposeAt,
     sourcePosition: (pattern, row, channel) => positionMap[pattern]?.[channel]?.[row] ?? -1,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       if (pattern < 0 || pattern >= cellOffsetMap.length) return -1;

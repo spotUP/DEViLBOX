@@ -46,7 +46,7 @@ describe('Ron Klaren live edit', () => {
           const offset = getCellFileOffset(layout, p, r, ch);
           if (offset < 0) return;
           const got = mod._rk_get_cell(handle, offset);
-          const played = (got >> 8) + layout.playTranspose!(p, r, ch);
+          const played = (got >> 8) + layout.entryTranspose!(p, r, ch);
           if (got >= 0 && played !== got >> 8 && played >= 0 && played + 2 < 70) found = { p, r, ch, offset, raw: got >> 8, wait: got & 0xff };
         });
       }

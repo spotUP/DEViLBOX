@@ -33,10 +33,11 @@ const RK_INDEX_OFFSET = 36 - periodToPitch(856);
 /** A byte of 0x80 and up is a command. */
 const RK_NOTE_BYTE_MAX = 0x7f;
 
-/** Grid note → stored note byte for an instrument with this audible shift. -1 for an empty cell. */
+/** Grid note → stored note byte for an instrument with this audible shift. -1 for an empty cell and for a note no byte holds. */
 export function ronKlarenNoteIndex(gridNote: number, shift = 0): number {
   const pitch = noteValueToPitch(gridNote);
-  return pitch === null ? -1 : Math.max(0, Math.min(RK_NOTE_BYTE_MAX, pitch - shift + RK_INDEX_OFFSET));
+  const index = pitch === null ? -1 : pitch - shift + RK_INDEX_OFFSET;
+  return index < 0 || index > RK_NOTE_BYTE_MAX ? -1 : index;
 }
 
 /** Inverse of ronKlarenNoteIndex; 0 when the grid has no name for the note. */

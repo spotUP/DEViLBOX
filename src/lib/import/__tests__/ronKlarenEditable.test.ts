@@ -63,10 +63,19 @@ describe('Ron Klaren is editable', () => {
   }
 
   it('a song with notes in the octave below C-0 saves in its own format', async () => {
+    // The corpus has no such note of its own: type B-1 (below C-0) on the first cell whose instrument and transpose can play it.
     const song = load();
-    expect(song.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => isLowOctaveNote(r.note))))).toBe(true);
+    const layout = song.uadePatternLayout!;
+    setGridBaseline(baselineOf(song.patterns));
+    const low = song.patterns.flatMap((p, pi) => p.channels.flatMap((c, ch) => c.rows.flatMap((cell, row) => (
+      cell.note && getCellFileOffset(layout, pi, row, ch) >= 0 && !layout.effectPatches!(pi, row, ch, { ...cell, note: -1 }).refusal ? [{ pi, ch, row }] : []))))[0];
+    expect(low, 'a cell that can hold B-1').toBeDefined();
+    const rows = song.patterns[low.pi].channels[low.ch].rows;
+    rows[low.row] = { ...rows[low.row], note: -1 };
+    expect(isLowOctaveNote(rows[low.row].note)).toBe(true);
     const res = await exportNativeSong(song);
-    expect(Array.from(res!.data)).toEqual(Array.from(raw));
+    setGridBaseline(null);
+    expect(parseRonKlarenFile(res!.data as Uint8Array, NAME)!.patterns[low.pi].channels[low.ch].rows[low.row].note).toBe(-1);
   });
 
   type Cells = Array<{ note: number; instrument: number; transpose: number }>;

@@ -59,7 +59,7 @@ describe('Ron Klaren grid = replayer, per tick and voice', () => {
         if (pass % song.initialSpeed === 0 && layout.getCellFileOffset!(pattern, pos.row, ch) >= 0) {
           const typed = cell.note ? layout.encodeCell(cell, undefined, ch, pattern, pos.row)[0] : -1;
           if (cell.note && typed !== bytes[getCellFileOffset(layout, pattern, pos.row, ch)]) mismatches.push(`row ${pos.row} ch${ch} typed ${typed}`);
-          last[ch] = { index: cell.note ? typed + layout.playTranspose!(pattern, pos.row, ch) : null, instrument: cell.instrument, since: pass };
+          last[ch] = { index: cell.note ? typed + layout.entryTranspose!(pattern, pos.row, ch) : null, instrument: cell.instrument, since: pass };
           if (cell.note) notes++; else rests++;
         }
         const want = last[ch];

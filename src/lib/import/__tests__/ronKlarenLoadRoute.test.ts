@@ -1,7 +1,8 @@
 /**
  * The app's load entry point (parseModuleToSong) hands every Ron Klaren song, `<name>.rk` and `rk.<name>`, to
  * RonKlarenParser: the same grid, never a UADE scan grid. Saved
- * untouched, the song is byte-identical. The grid holds the typed note in the octave the instrument sounds in.
+ * untouched, the song is byte-identical. The grid holds the typed note in the octave the instrument sounds in; recorded
+ * samples hold the heard note (ronKlarenSampleHeardNote.test.ts).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -21,7 +22,7 @@ const cells = (song: TrackerSong) => song.patterns.map((p) => p.channels.map((c)
 describe('Ron Klaren load path reaches RonKlarenParser', () => {
   it('finds the corpus', () => expect(FILES.length).toBe(3));
 
-  it('shows one stored note the same under every transpose, in the octave it sounds in', async () => {
+  it('shows one stored note of a looped wave the same under every transpose, in the octave it sounds in', async () => {
     const raw = new Uint8Array(readFileSync(resolve(DIR, 'rk.journey')));
     const song = await parseModuleToSong(new File([raw], 'rk.journey'));
     const layout = song.uadePatternLayout!;
@@ -29,7 +30,7 @@ describe('Ron Klaren load path reaches RonKlarenParser', () => {
     const transposes = new Map<string, Set<number>>();
     song.patterns.forEach((p, pi) => p.channels.forEach((c, ch) => c.rows.forEach((cell, row) => {
       const at = layout.getCellFileOffset!(pi, row, ch);
-      if (!isPitchedNote(cell.note) || at < 0) return;
+      if (!isPitchedNote(cell.note) || at < 0 || song.instruments[cell.instrument - 1]?.ronKlaren?.isSample) return;
       const key = `${at}/${cell.instrument}`;
       expect(shown.get(key) ?? cell.note, key).toBe(cell.note);
       shown.set(key, cell.note);

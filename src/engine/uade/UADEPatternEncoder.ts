@@ -113,6 +113,8 @@ export interface UADEPatternLayout {
   /** Grids laid on a shared time line: the per-channel position-list entry a cell plays from (Ron Klaren's replayer setCell takes it). */
   sourcePosition?: (pattern: number, row: number, channel: number) => number;
   playTranspose?: (pattern: number, row: number, channel: number) => number;
+  /** The transpose the player adds to the STORED note, also where the cell already shows the note heard and playTranspose is 0 (Ron Klaren samples). */
+  entryTranspose?: (pattern: number, row: number, channel: number) => number;
 
   /** Instrument numbers the player adds to the typed grid instrument at (pattern,row,channel) (InStereo! 1.0 position sound transpose). */
   playInstrumentTranspose?: (pattern: number, row: number, channel: number) => number;
