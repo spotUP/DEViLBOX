@@ -42,17 +42,12 @@ import {
   type ServerFile,
   type FileRevision,
 } from '@/lib/serverFilesApi';
-import { getSupportedExtensions } from '@/lib/import/ModuleLoader';
-import { getSupportedMIDIExtensions } from '@/lib/import/MIDIImporter';
+import { FILE_DIALOG_EXTENSIONS } from '@/lib/file/fileDialogExtensions';
 import { demoSongEntries } from '@/lib/file/demoSongEntries';
 import { acquireNeighbourCompanions } from '@/lib/song/acquireSource';
 
 // Build comprehensive accept string for file inputs (400+ supported formats)
-export const ACCEPTED_FILE_FORMATS = [
-  '.json', '.dbx', '.dbox', '.xml',
-  ...getSupportedExtensions(),
-  ...getSupportedMIDIExtensions()
-].join(',');
+export const ACCEPTED_FILE_FORMATS = FILE_DIALOG_EXTENSIONS.join(',');
 
 export interface FileItem {
   id: string;

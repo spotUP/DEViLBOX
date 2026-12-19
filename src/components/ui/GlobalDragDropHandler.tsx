@@ -11,7 +11,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload } from 'lucide-react';
-import { getFormatExtensions, isSupportedFormat, isSupportedByHeader } from '@lib/import/FormatRegistry';
+import { isSupportedFormat, isSupportedByHeader } from '@lib/import/FormatRegistry';
+import { isSpeedySystemFormat } from '@lib/import/formats/SpeedySystemParser';
+import { FILE_DIALOG_EXTENSIONS, PROJECT_JSON_EXTENSIONS } from '@/lib/file/fileDialogExtensions';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { presetFileExtensions } from '@/lib/presetImport';
 
@@ -23,31 +25,26 @@ interface GlobalDragDropHandlerProps {
   children: React.ReactNode;
 }
 
-// All supported file extensions — module formats from ModuleLoader + app-specific
+// Everything the file dialog opens, plus the files only a drop imports
 const SUPPORTED_EXTENSIONS = new Set([
-  // DEViLBOX projects
-  '.dbx',
+  ...FILE_DIALOG_EXTENSIONS,
   // DEViLBOX instruments
   '.dbi',
   // SunVox patches and projects
   '.sunsynth', '.sunvox',
-  // DB303 patterns/presets
-  '.xml',
   // Behringer TD-3 patterns
   '.sqs', '.seq',
-  // MIDI
-  '.mid', '.midi',
   // Audio samples
   '.wav', '.mp3', '.ogg', '.flac', '.aiff', '.aif', '.m4a', '.iff', '.8svx',
   // Synth preset files (DX7 / CZ SysEx, ...)
   ...presetFileExtensions(),
-  // All tracker/module formats (MOD, XM, IT, S3M, Furnace, HVL, UADE exotic, etc.)
-  ...getFormatExtensions(),
 ]);
+
+const extensionOf = (filename: string): string => filename.slice(filename.lastIndexOf('.')).toLowerCase();
 
 function isSupportedFile(filename: string): boolean {
   const lower = filename.toLowerCase();
-  const ext = lower.slice(lower.lastIndexOf('.'));
+  const ext = extensionOf(filename);
   if (SUPPORTED_EXTENSIONS.has(ext)) return true;
   // Also check prefix-based formats (e.g. sog.*, mcmd.*, hip.*)
   return isSupportedFormat(lower);
@@ -59,19 +56,23 @@ function isSupportedFile(filename: string): boolean {
  * `newest_play`, `paradroid.final`, etc. — the name reveals nothing, the DELIRIUM
  * magic is unambiguous). Reads only the header of each name-rejected candidate.
  */
-async function pickMainFile(files: File[]): Promise<File | undefined> {
+async function pickMainFile(dropped: File[]): Promise<File | undefined> {
+  const companion = await Promise.all(dropped.map(isCompanionFile));
+  const candidates = dropped.filter((_, i) => !companion[i]);
+  // A .json beside a song is usually its metadata, so it is main only when the drop holds nothing else to load
+  const isProjectJson = (f: File) => PROJECT_JSON_EXTENSIONS.includes(extensionOf(f.name));
+  const files = candidates.filter((f) => !isProjectJson(f));
   // An .sfz drop carries its .wav samples, which are supported files too: the .sfz is the main file
   // A TD-3 .seq/.sqs drop carries its .dbi sidecar: the pattern is the main file, never the instrument
-  const byName = files.find((f) => /\.sfz$/i.test(f.name)) ?? files.find((f) => /\.(seq|sqs)$/i.test(f.name)) ?? files.find((f) => isSupportedFile(f.name) && !isCompanionOnly(f.name));
+  const byName = files.find((f) => /\.sfz$/i.test(f.name)) ?? files.find((f) => /\.(seq|sqs)$/i.test(f.name)) ?? files.find((f) => isSupportedFile(f.name));
   if (byName) return byName;
   for (const f of files) {
-    if (isCompanionOnly(f.name)) continue;
     try {
       const head = new Uint8Array(await f.slice(0, 0x1000).arrayBuffer()); // 8 Voices needs 0xD00
       if (isSupportedByHeader(head, f.name)) return f;
     } catch { /* unreadable candidate — skip */ }
   }
-  return undefined;
+  return companion.includes(true) ? undefined : candidates.find(isProjectJson);
 }
 
 // Sonix instrument (.instr / .ss) and tech-routine (.tech — FORM/MIDI/SampledSound/
@@ -81,6 +82,12 @@ async function pickMainFile(files: File[]): Promise<File | undefined> {
 // as companions so the Sonix WASM memfs can resolve them.
 export function isCompanionOnly(filename: string): boolean {
   return /\.(instr|ss|tech)$/i.test(filename);
+}
+
+/** .ss is also the Speedy System song extension, so the content decides which one a file is. */
+async function isCompanionFile(file: File): Promise<boolean> {
+  if (!isCompanionOnly(file.name)) return false;
+  return !(/\.ss$/i.test(file.name) && isSpeedySystemFormat(await file.slice(0, 0x200).arrayBuffer())); // the check reads 272 bytes
 }
 
 async function readFilesFromEntry(entry: FileSystemEntry): Promise<File[]> {
