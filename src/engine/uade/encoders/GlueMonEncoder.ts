@@ -83,6 +83,42 @@ function encodeGlueMonCell(cell: TrackerCell): Uint8Array {
   return new Uint8Array([GLUE_REST]);
 }
 
+/**
+ * Voice 4 of a percussion song (voice 4 envelope bytes 2-3 are "RM"): bytes 0xC8-0xCF are drum commands, not notes.
+ * Each command loads its own period and slide step (player code 0x3cc-0x4d8), and the slide runs once before the first
+ * write, so AUD3PER starts at period - step and moves on every tick. The grid names that first written period; the
+ * instrument number 1..8 is the command, so two commands that start on the same note stay apart.
+ */
+const GLUE_DRUM_FIRST_PERIODS: readonly number[] = [
+  0x710 + 255, 0x710 - 20, 0x1c4 + 50, 0x25c + 50, 0x388 + 50, 0x4b8 + 50, 0x25c + 10, 0x25c + 10,
+];
+const GLUE_DRUM_NOTES = GLUE_DRUM_FIRST_PERIODS.map(periodToGridNote);
+const GLUE_DRUM_FIRST = 0xc8;
+
+/** The drum command (0..7) whose sound starts on a grid note, `prefer` if it is one of them; -1 when none does. */
+export function glueMonDrumOfNote(note: number, prefer = -1): number {
+  return GLUE_DRUM_NOTES[prefer] === note ? prefer : GLUE_DRUM_NOTES.indexOf(note);
+}
+
+/** What the drum lane shows for a stored byte. Any other byte is neither note nor command there and shows empty. */
+export function glueMonDrumShown(v: number): { note: number; instrument: number } {
+  const note = GLUE_DRUM_NOTES[v - GLUE_DRUM_FIRST];
+  return note === undefined ? { note: 0, instrument: 0 } : { note, instrument: v - GLUE_DRUM_FIRST + 1 };
+}
+
+/** Encode a drum-lane cell. It never writes a note byte or 0xFE: the player would play pattern bytes as a waveform. */
+export function encodeGlueMonDrumCell(cell: TrackerCell): Uint8Array {
+  const note = cell.note ?? 0;
+  const instr = cell.instrument ?? 0;
+  const carrier = (cell.period ?? GLUE_REST) & 0xff;
+  const shown = glueMonDrumShown(carrier);
+  if (shown.note === note && shown.instrument === instr) return new Uint8Array([carrier]);
+  // A new instrument number alone selects that command; a new note selects the command that starts on it.
+  const byInstrument = instr >= 1 && instr <= 8 && instr !== shown.instrument && (note === 0 || note === shown.note);
+  const drum = byInstrument ? instr - 1 : glueMonDrumOfNote(note, instr - 1);
+  return new Uint8Array([drum < 0 ? GLUE_REST : GLUE_DRUM_FIRST + drum]);
+}
+
 registerPatternEncoder('glueMon', () => encodeGlueMonCell);
 
 export { encodeGlueMonCell };

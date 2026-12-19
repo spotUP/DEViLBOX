@@ -17,7 +17,8 @@
  *
  * Pattern data is one byte per voice per row: a note byte up to 0x61 (an even
  * index into the player's period table, bit 0 = tie), 0xFF = rest, 0xFE =
- * note-off, 0xC8-0xCF = sample marker in the 4th lane.
+ * note-off. In a percussion song (file[0x1A..0x1B] == "RM") voice 4 holds drum
+ * commands 0xC8-0xCF instead of notes.
  *
  * 4-channel Amiga format (LRRL panning).
  * Actual audio playback is delegated to UADE.
@@ -31,7 +32,9 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeGlueMonCell, glueMonByteToNote, glueMonNoteToByte } from '@/engine/uade/encoders/GlueMonEncoder';
+import {
+  encodeGlueMonCell, encodeGlueMonDrumCell, glueMonByteToNote, glueMonDrumOfNote, glueMonDrumShown, glueMonNoteToByte,
+} from '@/engine/uade/encoders/GlueMonEncoder';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -110,8 +113,8 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
   // and it builds 64 pattern pointers each patternBase + i*(rows*4). The order list
   // at file[159] (0xFF-terminated) references the patterns actually used, so the
   // real pattern count = max(order)+1. Each pattern is `rows` rows of 4 bytes —
-  // one byte per voice [v0,v1,v2,v3]; the v3 lane also carries command markers
-  // (0xC8-0xCF). No PCM: the 4 synth-waveform tables live in the header, so the
+  // one byte per voice [v0,v1,v2,v3]; the v3 lane of a percussion song carries drum
+  // commands (0xC8-0xCF). No PCM: the 4 synth-waveform tables live in the header, so the
   // pattern region runs to EOF.
   const B = 8; // struct base offset: a3 = module base + 8
   const rowsPerPattern = buf.length > B + 29 ? buf[B + 21] : 0;
@@ -136,16 +139,16 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
   // (glueMonByteToNote, the player's own table); the exact source byte, with its
   // tie/portamento bit 0, rides in the invisible `period` carrier for byte-exact export.
   //
-  // Sentinels: 0xFF = rest/hold, 0xFE = note-off → empty. In 3-voice modules the
-  // 4th (command) lane carries sample-select markers 0xC8-0xCF; surface these as an
-  // instrument so the channel shows activity instead of appearing empty.
-  const decodeGlueCell = (raw: Uint8Array): TrackerCell => {
+  // Sentinels: 0xFF = rest/hold, 0xFE = note-off → empty. Voice 4 of a percussion song holds drum commands: each shows
+  // the note its sound starts on and its command number as the instrument.
+  const isPercussionSong = buf[B + 18] === 0x52 && buf[B + 19] === 0x4d; // "RM", the player's own test
+  const isDrumLane = (ch: number | undefined): boolean => isPercussionSong && ch === 3;
+  const decodeGlueCell = (raw: Uint8Array, fileOffset?: number): TrackerCell => {
     const v = raw[0];
-    const note = glueMonByteToNote(v);
-    let instrument = 0;
-    if (v >= 0xc8 && v <= 0xcf) {
-      instrument = v - 0xc7; // command lane: sample-select marker → instrument 1..8
-    }
+    const drumLane = fileOffset !== undefined && isDrumLane((fileOffset - patternBase) % NUM_CHANNELS);
+    const { note, instrument } = drumLane
+      ? glueMonDrumShown(v)
+      : { note: glueMonByteToNote(v), instrument: v >= 0xc8 && v <= 0xcf ? v - 0xc7 : 0 };
     return {
       note: note as TrackerCell['note'],
       instrument: instrument as TrackerCell['instrument'],
@@ -176,7 +179,7 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
           color: null,
           rows: Array.from({ length: rowsPerPattern }, (_, r) => {
             const off = patternBase + p * patternLen + r * NUM_CHANNELS + ch;
-            return off < buf.length ? decodeGlueCell(buf.subarray(off, off + 1)) : { ...emptyRow };
+            return off < buf.length ? decodeGlueCell(buf.subarray(off, off + 1), off) : { ...emptyRow };
           }),
         })),
         importMetadata: {
@@ -252,10 +255,11 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
       numChannels: NUM_CHANNELS,
       numPatterns,
       moduleSize: buffer.byteLength,
-      encodeCell: encodeGlueMonCell,
+      encodeCell: (cell, _stored, channel) => (isDrumLane(channel) ? encodeGlueMonDrumCell(cell) : encodeGlueMonCell(cell)),
       decodeCell: decodeGlueCell,
-      // The grid note is the stored note; a note the player's table lacks is refused (exporter warns), not clamped.
-      storeNote: (_p, _r, _c, note) => (glueMonNoteToByte(note) === null ? null : { note }),
+      // The grid note is the stored note; a note the player's table or drum commands lack is refused (exporter warns), not clamped.
+      storeNote: (_p, _r, c, note) =>
+        (isDrumLane(c) ? glueMonDrumOfNote(note) < 0 : glueMonNoteToByte(note) === null) ? null : { note },
       playedNote: (_p, _r, _c, stored) => stored.note ?? null,
     } as UADEPatternLayout,
   };
