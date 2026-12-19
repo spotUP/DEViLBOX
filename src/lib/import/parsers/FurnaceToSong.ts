@@ -506,6 +506,13 @@ async function parseFurnaceFileTS(buffer: ArrayBuffer, _fileName: string, subson
     };
   });
 
+  // Effects as Furnace stores them (code + value), from the native rows as on the WASM path: the cells above hold
+  // folded letters, and -1 for an empty effect slot.
+  const { upgradeFurnaceEffectNotation } = await import('@/lib/import/furnaceEditorCells');
+  const native = result.furnaceNative;
+  upgradeFurnaceEffectNotation(convertedPatterns, patternOrder.length > 0 ? patternOrder : convertedPatterns.map((_, i) => i), native);
+  furnaceSubsongs.forEach((sub, i) => upgradeFurnaceEffectNotation(sub.patterns, sub.songPositions, { ...native, activeSubsong: i }));
+
   const furnaceData = result.metadata.furnaceData;
   return {
     name: result.metadata.sourceFile.replace(/\.[^/.]+$/, ''),
