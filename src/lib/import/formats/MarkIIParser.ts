@@ -22,6 +22,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { markIIEncoder } from '@/engine/uade/encoders/MarkIIEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 export function isMarkIIFormat(_buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
   if (filename) {
@@ -89,6 +90,26 @@ export function markIIPeriodCount(b: Uint8Array, l: MarkIILayout): number {
  */
 export const markIIGridNote = (byte: number, transpose: number, down: boolean): number =>
   ((down ? byte - transpose : byte + transpose) & 0xff) + 1;
+
+const INSTRUMENT_BYTES = 8;
+
+/**
+ * The samples of the module by instrument number, as mk2_instrument_pcm in markii.c reads them: the table of (offset
+ * long, word, length in words) entries lies behind the song variables and ends at the period table. The player never
+ * sets a repeat, so Paula plays the whole sound again and again. An entry of one word is the empty sound.
+ */
+function markIISamples(b: Uint8Array, l: MarkIILayout): Map<number, Uint8Array> {
+  const samples = new Map<number, Uint8Array>();
+  // In every version the sample offset follows the sequence offset, and the table follows the rows and block size words.
+  const sampleStart = l.data + u32(b, l.sequenceOffset + 4);
+  const table = l.songRows + 4;
+  for (let at = table, id = 1; at < l.periods; at += INSTRUMENT_BYTES, id++) {
+    const start = Math.floor((sampleStart + u32(b, at)) / 2) * 2;
+    const bytes = 2 * u16(b, at + 6);
+    if (bytes > 2 && start + bytes <= b.length) samples.set(id, b.slice(start, start + bytes));
+  }
+  return samples;
+}
 
 const ROW_BYTES = 8;
 const STEP_BYTES = 4;
@@ -213,9 +234,13 @@ export function parseMarkIIFile(buffer: ArrayBuffer, filename: string): TrackerS
     propagateSharedCells: true,
   } : undefined;
 
-  const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, c) => a - c).map((id) => ({
-    id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const samples = layout && l ? markIISamples(buf, l) : new Map<number, Uint8Array>();
+  const instruments: InstrumentConfig[] = [...new Set([...usedInstruments, ...samples.keys()])].sort((a, c) => a - c).map((id) => {
+    const pcm = samples.get(id);
+    return pcm
+      ? createSamplerInstrument(id, '', pcm, 64, AMIGA_RATE_AT_C2, 0, pcm.length)
+      : { id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   const songPositions = patterns.map((_, i) => i);
   return {
