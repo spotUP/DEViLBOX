@@ -4,7 +4,8 @@
  *
  * The grid's own clock (tickGridPosition with the song's loop rows) puts the playhead on a row; a note of that row starts after
  * the row's delay. On that tick the replayer holds that note and instrument slot, and on every other tick it keeps the
- * note it had: no note is missing from the grid and none is extra.
+ * note it had: no note is missing from the grid and none is extra. The cell is the typed note: the stored opcode, which is
+ * the player's note less the voice transpose the layout reports (playTranspose).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -39,7 +40,7 @@ describe('Sound Factory grid = replayer, per tick and voice', () => {
     expect(h.start(0)).toBe(true);
     const mismatches: string[] = [];
     const held: Array<{ note: number; slot: number } | null> = [null, null, null, null];
-    let notes = 0;
+    let notes = 0, transposed = 0;
     const ticks = song.uadeLoopRows ? Math.floor(songTicks * 1.5) : songTicks;
     for (let t = 0; t < ticks; t++) {
       h.render(FRAMES, true);
@@ -57,7 +58,10 @@ describe('Sound Factory grid = replayer, per tick and voice', () => {
           const e = parse.voiceEvents[ch][k === 0 ? parse.anchors[ch][globalRow] : parse.colAnchors[ch].get(globalRow)![k - 1]];
           const now = state.voices[ch];
           const instrument = k === 0 ? cell.instrument : getColumnField(cell, k, 'instrument') ?? 0;
-          if (soundFactoryGridNote(e.pitch!, now.note) !== note || instrument !== e.instrId) mismatches.push(`tick ${t} ch${ch} grid ${note}/${instrument} player ${JSON.stringify(now)}`);
+          const transpose = k === 0 ? song.uadePatternLayout!.playTranspose!(pattern, pos.row, ch) : e.transpose!;
+          const typed = (now.note - transpose) & 127;
+          if (transpose) transposed++;
+          if (bytes[e.fileOffset] !== typed || soundFactoryGridNote(e.pitch!, typed) !== note || instrument !== e.instrId) mismatches.push(`tick ${t} ch${ch} grid ${note}/${instrument} player ${JSON.stringify(now)}`);
           held[ch] = { note: e.playedNote!, slot: e.slot! };
           notes++;
         }
@@ -66,7 +70,7 @@ describe('Sound Factory grid = replayer, per tick and voice', () => {
       }
     }
     h.close();
-    console.log(`${name}: step ${step}, ${songTicks} ticks of grid, loop ${song.uadeLoopRows ?? 0} rows, ${ticks} compared, ${notes} notes, ${mismatches.length} mismatches`);
+    console.log(`${name}: step ${step}, ${songTicks} ticks of grid, loop ${song.uadeLoopRows ?? 0} rows, ${ticks} compared, ${notes} notes (${transposed} transposed), ${mismatches.length} mismatches`);
     expect(mismatches.slice(0, 8)).toEqual([]);
     expect(notes).toBeGreaterThan(100);
   }, 300_000);

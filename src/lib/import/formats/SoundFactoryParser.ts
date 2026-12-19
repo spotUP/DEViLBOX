@@ -402,8 +402,8 @@ export interface SoundFactoryParse {
   anchors: number[][];
   /** Per voice: global row -> event index of each further note column's onset (index 0 = note column 2). */
   colAnchors: Array<Map<number, number[]>>;
-  /** Per event opcode file offset: the instrument pitch and transpose in force there. */
-  eventContext: Map<number, { pitch: SoundFactoryPitchParams; transpose: number }>;
+  /** Per event opcode file offset: the instrument pitch in force there. */
+  eventContext: Map<number, SoundFactoryPitchParams>;
   /** Effect operands in the stream walk vs. placed in a cell slot, and per effect id. */
   effectsSeen: number;
   effectsPlaced: number;
@@ -484,9 +484,9 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
   }
   // Replayer pitch inputs per instrument id-1 (grid naming, playback rate, codec inverse).
   const instrPitch: SoundFactoryPitchParams[] = instrArray.map(pitchParams);
-  // Per note-opcode file offset: the instrument pitch and transpose in force there, so
+  // Per note-opcode file offset: the instrument pitch in force there, so
   // decodeCell names a stored opcode exactly as the import walk did.
-  const cellContext = new Map<number, { pitch: SoundFactoryPitchParams; transpose: number }>();
+  const cellContext = new Map<number, SoundFactoryPitchParams>();
   const pitchForInstrument = (instrument: number): SoundFactoryPitchParams =>
     instrument > 0 && instrument <= instrPitch.length ? instrPitch[instrument - 1] : EMPTY_INSTRUMENT_PITCH;
 
@@ -557,7 +557,7 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
       let instrId = instrumentOf(v); // looked up once a tick and on UseInstrument: a DefineInstrument alone is heard from the next tick
       const emit = (e: Pick<NoteEvent, 'note' | 'isNote' | 'fileOffset'> & { playedNote?: number }): void => {
         const pitch = pitchForInstrument(instrId);
-        if (e.fileOffset >= 0 && !cellContext.has(e.fileOffset)) cellContext.set(e.fileOffset, { pitch, transpose: v.transpose });
+        if (e.fileOffset >= 0 && !cellContext.has(e.fileOffset)) cellContext.set(e.fileOffset, pitch);
         v.events.push({ ...e, instrId: e.isNote ? instrId : 0, volume: e.isNote ? v.volume : 0, duration: 0, effects: v.pending.splice(0), slot: v.slot, transpose: v.transpose, pitch });
         v.onset = tick;
       };
@@ -568,8 +568,7 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
           // Bit 15 only suppresses the envelope restart; the duration is the low 15 bits. Duration 0: muted at once, reads on.
           v.duration = word(v) & 0x7fff;
           if (v.duration === 0) continue;
-          const played = opcode + v.transpose;
-          emit({ note: soundFactoryGridNote(pitchForInstrument(instrId), played), isNote: true, fileOffset: HEADER_SIZE + at, playedNote: played & 127 });
+          emit({ note: soundFactoryGridNote(pitchForInstrument(instrId), opcode), isNote: true, fileOffset: HEADER_SIZE + at, playedNote: (opcode + v.transpose) & 127 });
           return;
         }
         switch (opcode) {
@@ -763,8 +762,7 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
     numChannels: NUM_CHANNELS,
     numPatterns: trackerPatterns.length,
     moduleSize: bytes.byteLength,
-    // Edited cells have no transpose context: they encode with transpose 0 (the opcode that
-    // plays the grid note on the cell's instrument when the voice is not transposed).
+    // The cell is the typed note: it encodes to its own opcode, whatever the voice transpose is.
     encodeCell: (cell: TrackerCell): Uint8Array =>
       encodeSoundFactoryCell(cell, (note, instrument) => soundFactoryOpcodeFor(pitchForInstrument(instrument), note)),
     decodeCell: (raw: Uint8Array, fileOffset?: number): TrackerCell => {
@@ -780,19 +778,21 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
         // Pause/rest (0x80+)
         return { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, ...carriers };
       }
-      // Audible-pitch naming in the instrument/transpose context the import walk recorded.
+      // Named on the instrument the import walk recorded at this opcode.
       const ctx = fileOffset !== undefined ? cellContext.get(fileOffset) : undefined;
-      const note = soundFactoryGridNote(ctx?.pitch ?? EMPTY_INSTRUMENT_PITCH, opcode + (ctx?.transpose ?? 0));
+      const note = soundFactoryGridNote(ctx ?? EMPTY_INSTRUMENT_PITCH, opcode);
       return { note, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, ...carriers };
     },
     // A GoSub or For body is stored once and heard several times: its grid cells are one stored cell, unless they are
-    // played with another instrument or transpose, where the same bytes are another note.
+    // played with another instrument, where the same bytes are another note name.
     propagateSharedCells: true,
     sharedCellKey: (pattern: number, row: number, channel: number): string => {
       const globalRow = pattern * ROWS_PER_PATTERN + row;
       const e = channelEvents[channel]?.[sfGrid.anchors[channel]?.[globalRow] ?? -1];
-      return e && e.fileOffset >= 0 ? `${e.fileOffset}:${e.transpose}:${e.instrId}` : `own:${channel}:${globalRow}`;
+      return e && e.fileOffset >= 0 ? `${e.fileOffset}:${e.instrId}` : `own:${channel}:${globalRow}`;
     },
+    playTranspose: (pattern: number, row: number, channel: number): number =>
+      channelEvents[channel]?.[sfGrid.anchors[channel]?.[pattern * ROWS_PER_PATTERN + row] ?? -1]?.transpose ?? 0,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       const globalRow = pattern * ROWS_PER_PATTERN + row;
       if (channel < 0 || channel >= flatChannelOffsets.length) return -1;

@@ -1,11 +1,11 @@
 /**
- * Sound Factory (.psf) grid notes name the pitch the song SOUNDS at, and the
+ * Sound Factory (.psf) grid notes sit in the octave the song SOUNDS in, and the
  * imported instruments play at the replayer's rate for that note.
  *
  * Before the fix the grid showed opcode + 13: 36 to 60 semitones above the
  * sound for goldrunner.psf, with 319 notes past the period table (silent on
- * the keyboard). The replayer period comes from the opcode, the voice
- * transpose and the instrument's octave (soundfactory.c sf_calc_period); a
+ * the keyboard). The cell is the typed note: its period comes from the
+ * opcode and the instrument's octave (soundfactory.c sf_calc_period), without the voice transpose (playTranspose); a
  * looped wave of L bytes at period P sounds at 3546895 / (P * L) Hz.
  */
 import { describe, it, expect, vi } from 'vitest';

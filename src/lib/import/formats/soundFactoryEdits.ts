@@ -105,10 +105,9 @@ export function writeSoundFactory(sourceBytes: Uint8Array, edited: readonly Patt
   /** How often each command is heard, per voice. */
   const heard = parse.voiceEvents.map((ev) => ev.reduce((m, e) => m.set(e.fileOffset, (m.get(e.fileOffset) ?? 0) + 1), new Map<number, number>()));
 
-  /** Set the note of the command token `tok` (the opcode of event `ev`): pause <-> note, pitch from the event's own instrument and transpose. */
+  /** Set the note of the command token `tok` (the opcode of event `ev`): pause <-> note, the typed note on the event's own instrument. */
   const writeNote = (toks: Uint8Array[], tok: number, ev: NoteEvent, note: number, where: string): void => {
-    const ctx = ev.pitch ? { pitch: ev.pitch, transpose: ev.transpose ?? 0 } : undefined;
-    const opcode = note === 0 ? OP_PAUSE : ctx ? soundFactoryOpcodeFor(ctx.pitch, note, ctx.transpose) : -1;
+    const opcode = note === 0 ? OP_PAUSE : ev.pitch ? soundFactoryOpcodeFor(ev.pitch, note) : -1;
     if (!once(`note:${tok}`, String(opcode), where)) return;
     if (toks[tok][0] === 0x99) warnings.push(`${where}: a stop-and-pause command keeps its note`);
     else if (opcode >= 0) toks[tok][0] = opcode;

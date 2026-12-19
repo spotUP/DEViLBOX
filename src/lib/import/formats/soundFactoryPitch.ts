@@ -16,11 +16,13 @@
  * instruments are short looped waves (8-64 bytes in goldrunner.psf), so a
  * looped buffer of L bytes played at period P sounds at
  * AMIGA_PAL_FREQUENCY / (P * L) Hz, several octaves above what ProTracker
- * naming of P alone says (that naming assumes a recorded sample). The grid
- * note is therefore periodToPitch(P) plus the instrument's audible shift: the
+ * naming of P alone says (that naming assumes a recorded sample).
+ * Owner decision 2026-12-19: the cell holds the TYPED note, so P is the period
+ * of the stored opcode alone; the voice transpose is the layout's playTranspose
+ * (docs/FORMAT_TYPED_NOTE_GRID.md). The octave base stays the audible one: the
+ * grid note is periodToPitch(P) plus the instrument's audible shift: the
  * semitones between the periodNotes naming of a period and the pitch a loop of
- * this length sounds at that period (measured through xmNoteToMidi /
- * freqToMidi, no hand-written base). A one-shot or empty instrument has no
+ * this length sounds at that period (audibleShift.ts, no hand-written base). A one-shot or empty instrument has no
  * cycle, so its shift is 0 (plain periodNotes naming).
  *
  * The product plays a period-mode Sampler at periodMultiplier / noteToPeriod(N)
@@ -28,9 +30,8 @@
  * periodMultiplier = AMIGA_PAL_FREQUENCY * 2^(-shift / 12): grid note N then
  * plays the replayer's own byte rate (soundFactoryPeriodMultiplier).
  */
-import { noteToPeriod, periodToPitch, PT_FIRST_NOTE } from '@/lib/amiga/periodNotes';
-import { xmNoteToMidi } from '@/lib/xmConversions';
-import { freqToMidi } from '@/engine/mame/MAMEPitchUtils';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { AMIGA_PAL_FREQUENCY } from '@/engine/replayer/PeriodTables';
 
 /** The instrument header fields the replayer's period math reads. */
@@ -56,7 +57,7 @@ export const SOUND_FACTORY_EMPTY_INSTRUMENT: SoundFactoryPitchParams = {
 const MULTIPLY_TABLE = [32768, 30929, 29193, 27555, 26008, 24549, 23171, 21870, 20643, 19484, 18391, 17359];
 const SAMPLE_TABLE = [54728, 51656, 48757, 46020, 43437, 40999, 38698, 36526, 34476, 32541, 30715, 28964];
 
-/** The period the replayer writes for a note (already opcode + transpose). Port of sf_calc_period. */
+/** The period the replayer writes for a note (the opcode, or opcode + transpose for the note heard). Port of sf_calc_period. */
 export function soundFactoryPeriod(p: SoundFactoryPitchParams, voiceNote: number): number {
   const note = voiceNote & 127;
   const octave = Math.floor(note / 12);
@@ -79,11 +80,7 @@ export function soundFactoryPeriod(p: SoundFactoryPitchParams, voiceNote: number
 
 /** Semitones between the periodNotes naming of a period and what a loop of this instrument sounds at it. */
 export function soundFactoryAudibleShift(p: SoundFactoryPitchParams): number {
-  const loopBytes = p.sampleLength * 2;
-  if (!p.looped || loopBytes <= 0) return 0;
-  const named = xmNoteToMidi(PT_FIRST_NOTE) ?? 0;
-  const heard = freqToMidi(AMIGA_PAL_FREQUENCY / (noteToPeriod(PT_FIRST_NOTE) * loopBytes));
-  return Math.round(heard - named);
+  return p.looped ? audibleShift(p.sampleLength * 2) : 0;
 }
 
 /** The periodMultiplier that makes grid note N (shifted naming) play the replayer's byte rate. */
@@ -91,7 +88,7 @@ export function soundFactoryPeriodMultiplier(p: SoundFactoryPitchParams): number
   return AMIGA_PAL_FREQUENCY * 2 ** (-soundFactoryAudibleShift(p) / 12);
 }
 
-/** Grid note (1..96) for a voice note; 0 when the replayer's period is 0. */
+/** Grid note (1..96) for a note opcode; 0 when the replayer's period is 0. */
 export function soundFactoryGridNote(p: SoundFactoryPitchParams, voiceNote: number): number {
   const period = soundFactoryPeriod(p, voiceNote);
   if (period <= 0) return 0;
@@ -100,14 +97,14 @@ export function soundFactoryGridNote(p: SoundFactoryPitchParams, voiceNote: numb
 }
 
 /**
- * The note opcode (0..127) that plays grid note `gridNote` on this instrument
- * under `transpose`: the inverse of soundFactoryGridNote. Several opcodes can
+ * The note opcode (0..127) stored for grid note `gridNote` on this instrument:
+ * the inverse of soundFactoryGridNote. Several opcodes can
  * name one note when the period table saturates; the lowest wins. -1 when no
  * opcode reaches the note.
  */
-export function soundFactoryOpcodeFor(p: SoundFactoryPitchParams, gridNote: number, transpose = 0): number {
+export function soundFactoryOpcodeFor(p: SoundFactoryPitchParams, gridNote: number): number {
   for (let op = 0; op < 128; op++) {
-    if (soundFactoryGridNote(p, op + transpose) === gridNote) return op;
+    if (soundFactoryGridNote(p, op) === gridNote) return op;
   }
   return -1;
 }

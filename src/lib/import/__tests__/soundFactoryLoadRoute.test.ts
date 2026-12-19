@@ -27,8 +27,20 @@ describe('Sound Factory load path reaches SoundFactoryParser', () => {
     expect(cells(song)).toEqual(cells(direct.song));
     expect(Buffer.from(await save(song)).equals(Buffer.from(raw))).toBe(true);
 
-    // The note heard most often: edited on every row that shares its cell, as the pattern editor does.
+    // Typed notes: one stored byte on one instrument shows one note, whatever transpose it is played under.
     const layout = song.uadePatternLayout!;
+    const shown = new Map<string, Set<number>>(), transposes = new Map<string, Set<number>>();
+    const add = (m: Map<string, Set<number>>, k: string, v: number) => m.set(k, (m.get(k) ?? new Set()).add(v));
+    song.patterns.forEach((pat, p) => pat.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+      if (!cell.note) return;
+      const key = `${layout.getCellFileOffset!(p, r, c)}:${cell.instrument}`;
+      add(shown, key, cell.note);
+      add(transposes, key, layout.playTranspose!(p, r, c));
+    })));
+    expect([...shown].filter(([, n]) => n.size > 1)).toEqual([]);
+    const underSeveral = [...transposes.values()].filter((t) => t.size > 1).length;
+
+    // The note heard most often: edited on every row that shares its cell, as the pattern editor does.
     expect(layout.propagateSharedCells).toBe(true);
     const places = new Map<string, Array<{ p: number; c: number; r: number }>>();
     song.patterns.forEach((pat, p) => pat.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
@@ -44,7 +56,7 @@ describe('Sound Factory load path reaches SoundFactoryParser', () => {
       rows[r] = { ...rows[r], note };
     }
     const out = await save(song);
-    console.log(`${name}: byte ${offset} heard ${at.length} times`);
+    console.log(`${name}: byte ${offset} heard ${at.length} times; ${underSeveral} bytes under several transposes`);
     expect(Array.from(out).flatMap((b, k) => (b !== raw[k] ? [k] : []))).toEqual([offset]);
     expect(out[offset]).toBe(raw[offset] + 1);
     const again = parseSoundFactoryWithEffects(out, name)!.song;

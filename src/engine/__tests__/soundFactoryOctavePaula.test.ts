@@ -1,5 +1,5 @@
 /**
- * Sound Factory octave: the grid names the AUDIBLE pitch (owner decision 2026-11-04), i.e.
+ * Sound Factory octave: typed note + voice transpose (layout playTranspose) = the AUDIBLE pitch (owner decision 2026-11-04), i.e.
  * periodToPitch(period Paula plays) + the instrument's audible shift (soundFactoryAudibleShift).
  * Measured through the UADE AUDxPER log on real songs, not from the replayer source: every grid
  * channel that lines up with a Paula voice differs from that voice's period pitch by exactly the
@@ -29,8 +29,8 @@ describe('Sound Factory octave', { timeout: 180_000 }, () => {
       const shiftOf = new Map(song.instruments.map((i) => [i.id, soundFactoryAudibleShift(i.metadata!.soundFactoryPitch!)]));
       const order = song.songPositions?.length ? song.songPositions : song.patterns.map((_, i) => i);
       const grid: { note: number; shift: number }[][] = song.patterns[0].channels.map(() => []);
-      for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r) => {
-        if (r.note > 0 && r.note < 97) grid[ch].push({ note: r.note, shift: shiftOf.get(r.instrument) ?? 0 });
+      for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r, row) => {
+        if (r.note > 0 && r.note < 97) grid[ch].push({ note: r.note + song.uadePatternLayout!.playTranspose!(p, row, ch), shift: shiftOf.get(r.instrument) ?? 0 });
       }));
       const paula = await paulaNotes(mod, bytes, name, join(ROOT, rel, '..'), 30);
       expect([...shiftOf.values()].some((s) => s >= 12), 'looped short waves sound octaves above their period naming').toBe(true);
