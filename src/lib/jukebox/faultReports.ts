@@ -259,32 +259,29 @@ export function isGoodVerdict(v: JukeboxVerdict | undefined): boolean {
  * the one thing a long audit cannot afford. They were being WRITTEN to the
  * server the whole time; nothing read them back.
  *
- * Returns a map of row id to the verdict the server holds, or an empty map
- * when the tracker is not running. `aliases` (merged row id -> the row that
- * stays) shows a merged row's verdict on its remaining row, unless that row has
- * one of its own. The tracker's data is not changed.
+ * Returns a map of row id to the verdict the server holds. Throws when the
+ * server does not answer: an empty map would say "nothing reported", which is
+ * how 160 stored reports looked lost (2026-12-19). `aliases` (merged row id ->
+ * the row that stays) shows a merged row's verdict on its remaining row, unless
+ * that row has one of its own. The tracker's data is not changed.
  */
 export async function loadVerdicts(aliases: Record<string, string> = {}): Promise<Record<string, JukeboxVerdict>> {
-  try {
-    const res = await fetch(`${TRACKER}/get-data`);
-    if (!res.ok) return {};
-    const data = await res.json() as Record<string, JukeboxVerdict>;
-    const out: Record<string, JukeboxVerdict> = {};
-    for (const [key, entry] of Object.entries(data)) {
-      if ((!entry?.status || entry.status === 'untested') && !entry?.patternQuality && !entry?.faults?.length && !entry?.view) continue;
-      out[key] = {
-        faults: Array.isArray(entry.faults) ? entry.faults : undefined,
-        view: entry.view || undefined,
-        status: entry.status, patternQuality: entry.patternQuality, notes: entry.notes,
-      };
-    }
-    for (const [from, to] of Object.entries(aliases)) {
-      if (out[from]) out[to] ??= out[from];
-    }
-    return out;
-  } catch {
-    return {};
+  const res = await fetch(`${TRACKER}/get-data`);
+  if (!res.ok) throw new Error(`HTTP ${res.status} from the report server`);
+  const data = await res.json() as Record<string, JukeboxVerdict>;
+  const out: Record<string, JukeboxVerdict> = {};
+  for (const [key, entry] of Object.entries(data)) {
+    if ((!entry?.status || entry.status === 'untested') && !entry?.patternQuality && !entry?.faults?.length && !entry?.view) continue;
+    out[key] = {
+      faults: Array.isArray(entry.faults) ? entry.faults : undefined,
+      view: entry.view || undefined,
+      status: entry.status, patternQuality: entry.patternQuality, notes: entry.notes,
+    };
   }
+  for (const [from, to] of Object.entries(aliases)) {
+    if (out[from]) out[to] ??= out[from];
+  }
+  return out;
 }
 
 /** The verdict one fault alone writes (or Good). */

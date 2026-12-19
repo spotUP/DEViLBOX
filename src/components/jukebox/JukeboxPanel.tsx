@@ -82,6 +82,9 @@ const PAGE = 12;
 /** Songs found by file name shown at most; a one-letter filter would match thousands. */
 const MAX_FILE_ROWS = 200;
 
+/** How long to wait before asking a report server that did not answer again. */
+const REPORTS_RETRY_MS = 5000;
+
 export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [index, setIndex] = useState<SongIndex | null>(null);
   const [filter, setFilter] = useState('');
@@ -95,6 +98,8 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const [status, setStatus] = useState('');
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [judged, setJudged] = useState<Record<string, JukeboxVerdict>>({});
+  /** The report server did not answer, so the list shows no stored reports. */
+  const [reportsOffline, setReportsOffline] = useState(false);
   /** The same map, current at once — two quick clicks must both see the first. */
   const judgedRef = useRef<Record<string, JukeboxVerdict>>({});
   judgedRef.current = judged;
@@ -106,7 +111,25 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   // reading them back is what made every reload throw the sweep away.
   useEffect(() => {
     if (!index) return;
-    void loadVerdicts(index.aliases).then((v) => setJudged((j) => ({ ...v, ...j })));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let closed = false;
+    const load = (): void => {
+      loadVerdicts(index.aliases).then(
+        (v) => {
+          if (closed) return;
+          setJudged((j) => ({ ...v, ...j }));
+          setReportsOffline(false);
+        },
+        () => {
+          // The report server is a local tool: a visitor of the hosted page has none, so nothing is missing there.
+          if (closed || !['localhost', '127.0.0.1'].includes(window.location.hostname)) return;
+          setReportsOffline(true);
+          timer = setTimeout(load, REPORTS_RETRY_MS);
+        },
+      );
+    };
+    load();
+    return () => { closed = true; clearTimeout(timer); };
   }, [index]);
 
   useEffect(() => {
@@ -551,6 +574,11 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             : `${row.label} · song ${(take % Math.max(1, row.files.length)) + 1}/${row.files.length} of ${row.total}`}
         </div>
         <div className="text-[9px] font-mono text-text-secondary truncate">{status}</div>
+        {reportsOffline && (
+          <div role="status" className="text-[9px] text-accent-warning">
+            Saved reports not shown: report server (:4444) does not answer. Trying again.
+          </div>
+        )}
         <div className="flex gap-1">
           {!hasNoSong(row) && (
             <>

@@ -61,9 +61,9 @@ describe('a verdict says which fault it is', () => {
     expect(Object.keys(v)).toEqual(['judged']);
   });
 
-  it('survives the tracker being down', async () => {
+  it('throws when the tracker is down, so the panel cannot show stored reports as none', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
-    expect(await loadVerdicts()).toEqual({});
+    await expect(loadVerdicts()).rejects.toThrow('ECONNREFUSED');
   });
 });
 
