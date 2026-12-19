@@ -17,6 +17,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { decodeAProSysCell, encodeAProSysCell } from '@/engine/uade/encoders/AProSysEncoder';
 
 const MAGIC = 'ADRVPACK';
@@ -24,6 +25,12 @@ const STEP_SIZE = 26;
 const INSTRUMENT_SIZE = 26;
 const NUM_CH = 4;
 const NO_NOTE = 0x3f;
+const SAMPLE_RECORD_SIZE = 6;
+// Sample record kinds (aprosys_internal.h ApsSampleKind); the others generate a wave or move a window over a sample.
+const KIND_LOOP = 0;
+const KIND_ONCE = 1;
+const KIND_CHAIN = 2;
+const KIND_SILENCE = 0xd;
 
 export function isAProSysFormat(_buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
   if (filename) {
@@ -49,13 +56,43 @@ function readSections(buf: Uint8Array): Section[] | null {
   return out;
 }
 
+/**
+ * The sample an instrument starts, as the player chains its records (aprosys.c aps_sample_pcm): parts that follow each
+ * other in the sample data, the last one looped or not. Null for an instrument that has no plain sample.
+ */
+function readSample(buf: Uint8Array, first: number, records: Section, data: Section): { pcm: Uint8Array; loopStart: number; loopEnd: number } | null {
+  const u16 = (at: number) => (buf[at] << 8) | buf[at + 1];
+  const count = Math.floor(records.len / SAMPLE_RECORD_SIZE);
+  let start = -1;
+  let end = -1;
+  let loopStart = 0;
+  let loopEnd = 0;
+  for (let r = first; r < count; r++) {
+    const rec = records.at + r * SAMPLE_RECORD_SIZE;
+    const kind = buf[rec] >> 4;
+    if (start >= 0 && kind === KIND_SILENCE) break;
+    if (kind !== KIND_LOOP && kind !== KIND_ONCE && kind !== KIND_CHAIN) return null;
+    const at = data.at + ((buf[rec + 1] << 16) | u16(rec + 2)) * 2;
+    const words = u16(rec + 4);
+    if (words === 0 || at + words * 2 > buf.length || (start >= 0 && at !== end)) return null;
+    if (start < 0) start = at;
+    end = at + words * 2;
+    if (kind === KIND_LOOP && words > 1) {
+      loopStart = at - start;
+      loopEnd = end - start;
+    }
+    if (kind !== KIND_CHAIN) break;
+  }
+  return start < 0 ? null : { pcm: buf.subarray(start, end), loopStart, loopEnd };
+}
+
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
 export function parseAProSysFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
   const sections = readSections(buf);
   if (!sections) throw new Error('AProSys: not an ADRVPACK module');
-  const [order, steps, tracks, , instr] = sections;
+  const [order, steps, tracks, , instr, , sampleRecords, sampleData] = sections;
   const numSteps = Math.floor(steps.len / STEP_SIZE);
   if (numSteps === 0) throw new Error('AProSys: module has no steps');
 
@@ -127,11 +164,13 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
   }));
 
   const numInstruments = Math.floor(instr.len / INSTRUMENT_SIZE);
-  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, numInstruments) }, (_, i) => ({
-    id: i + 1, name: '',
-    type: 'synth' as const, synthType: 'Synth' as const,
-    effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  // The format stores no names. An instrument that generates its wave has no sample and stays an empty slot.
+  const instruments: InstrumentConfig[] = Array.from({ length: numInstruments }, (_, i) => {
+    const s = readSample(buf, buf[instr.at + i * INSTRUMENT_SIZE], sampleRecords, sampleData);
+    return s
+      ? createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd)
+      : { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
 
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^aps\./i, '').replace(/\.aps$/i, '') || baseName;
