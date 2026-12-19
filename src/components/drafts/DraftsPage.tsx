@@ -21,6 +21,8 @@ import SideBySideDraft from './SideBySideDraft';
 import SoundFontZonesDraft from './SoundFontZonesDraft';
 import ClipLauncherDraft from './ClipLauncherDraft';
 import McpSwitchDraft from './McpSwitchDraft';
+import TfmxTimeDraft from './TfmxTimeDraft';
+import TfmxOriginalDraft from './TfmxOriginalDraft';
 
 interface DraftEntry {
   id: string;
@@ -39,6 +41,8 @@ const DRAFTS: DraftEntry[] = [
   { id: 'gf7', title: 'SoundFont zone editor', summary: 'Key and velocity zones of a SoundFont instrument, with root key, tuning, loop and sample per zone.', Component: SoundFontZonesDraft },
   { id: 'gf8', title: 'Clip launcher', summary: 'A view of its own: a column per channel, a row per scene, clips that queue and loop.', Component: ClipLauncherDraft },
   { id: 'gf9', title: 'AI agent control switch', summary: 'The setting that lets an AI agent control the app, the pairing step and the sign while one is connected.', Component: McpSwitchDraft },
+  { id: 'tfmx-a', title: 'TFMX on one time axis', summary: 'Arrangement and pattern lanes in song time: tracks as lanes, patterns as blocks, every command at its own tick.', Component: TfmxTimeDraft },
+  { id: 'tfmx-b', title: 'TFMX as its own editor', summary: 'The trackstep table and one command list per track, each at its own position.', Component: TfmxOriginalDraft },
 ];
 
 const params = new URLSearchParams(window.location.search);
