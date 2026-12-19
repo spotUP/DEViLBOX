@@ -18,7 +18,7 @@ import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
-import { editHivelyCell } from '@/components/hively/hivelyEdit';
+import { editHivelyCell, editHivelyGridNote } from '@/components/hively/hivelyEdit';
 import { LAYOUT_EXPORTERS } from '../nativeExportRouter';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import { readFixture, parseAs as parseAsPlain, invokeLayoutExport, invokeNamedExport } from './exporterHarness.shared';
@@ -142,10 +142,10 @@ async function measure(id: string): Promise<Row> {
       const orig = fresh.patterns[p].channels[c].rows[r];
       const nv = orig[field] === probe ? probe + 1 : probe;
       if (fresh.hivelyNative) {
-        // Hively keeps a native store the exporter reads; the app edits it through editHivelyCell, so the probe does too.
+        // Hively keeps a native store the exporter reads; the app edits it through editHivelyCell, so the probe does too (grid notes through editHivelyGridNote).
         useFormatStore.setState({ hivelyNative: structuredClone(fresh.hivelyNative) });
         useTrackerStore.setState({ patterns: structuredClone(fresh.patterns), currentPatternIndex: 0 });
-        editHivelyCell(p, c, r, field, nv);
+        if (field === 'note') editHivelyGridNote(p, c, r, nv); else editHivelyCell(p, c, r, field, nv);
         fresh.hivelyNative = useFormatStore.getState().hivelyNative!;
       } else {
         const before = structuredClone(fresh.patterns[p]);
