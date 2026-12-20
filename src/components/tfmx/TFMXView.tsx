@@ -5,7 +5,7 @@
  * ┌──────────────────────────────────────────────────┐
  * │ Toolbar (song name, tempo, info; subsong = FT2) │
  * ├──────────────────────────────────────────────────┤
- * │ Trackstep Matrix (~200px, collapsible)           │
+ * │ Arrangement on the time axis, or the raw trackstep table (second view, collapsible) │
  * ├──────────────────────────────────────────────────┤
  * │ Pattern Editor (selected pattern from pool)      │ Pattern Pool (TFMXPatternPool, right column)
  * └──────────────────────────────────────────────────┘
@@ -24,6 +24,13 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 // tfmxAdapter used for format-mode single-pattern view (reserved for future per-pattern editing)
 import { TFMXTrackstepMatrix, TFMX_MATRIX_COLLAPSED_HEIGHT } from './TFMXTrackstepMatrix';
 import { TFMXPatternPool, TFMX_POOL_WIDTH } from './TFMXPatternPool';
+import { TFMXArrangement } from './TFMXArrangement';
+import { TabStrip } from '@components/ui/TabStrip';
+import { Button } from '@components/ui/Button';
+
+const SONG_VIEWS = [{ id: 'time', label: 'Arrangement' }, { id: 'table', label: 'Trackstep table' }] as const;
+type SongView = (typeof SONG_VIEWS)[number]['id'];
+const SONG_VIEW_H = 24;
 
 const TOOLBAR_H = 36;
 
@@ -35,6 +42,9 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   const currentPositionIndex = useTrackerStore(s => s.currentPositionIndex);
   const wasmActive = useWasmPositionStore(s => s.active);
   const wasmSongPos = useWasmPositionStore(s => s.songPos);
+  const wasmRow = useWasmPositionStore(s => s.row);
+  const fileData = useFormatStore(s => s.tfmxFileData);
+  const [songView, setSongView] = useState<SongView>('time');
 
   // Use WASM position when available (TFMXModule engine), fall back to transport store
   const isPlaying = transportPlaying || wasmActive;
@@ -155,9 +165,27 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         flexShrink: 0,
         overflow: 'hidden',
       }}>
+        {!matrixCollapsed && fileData && (
+          <div className="flex items-center bg-dark-bgSecondary border-b border-dark-border px-1" style={{ height: SONG_VIEW_H }}>
+            <TabStrip tabs={SONG_VIEWS} active={songView} onChange={setSongView} ariaLabel="Song view" className="w-64" dense />
+            {songView === 'time' && <Button variant="compact" size="sm" className="ml-auto" onClick={toggleOrderMatrixCollapsed}>Collapse</Button>}
+          </div>
+        )}
+        {!matrixCollapsed && fileData && songView === 'time' ? (
+        <TFMXArrangement
+          width={containerWidth - TFMX_POOL_WIDTH}
+          height={matrixH - SONG_VIEW_H}
+          native={native}
+          fileData={fileData}
+          position={effectivePosition}
+          row={wasmActive ? wasmRow : 0}
+          selectedPattern={selectedPattern}
+          onSelectPattern={handleSelectPattern}
+        />
+        ) : (
         <TFMXTrackstepMatrix
           width={containerWidth - (editorFullscreen ? 0 : TFMX_POOL_WIDTH)}
-          height={matrixH}
+          height={matrixCollapsed || !fileData ? matrixH : matrixH - SONG_VIEW_H}
           native={native}
           activeStep={activeStepIdx}
           isPlaying={isPlaying}
@@ -167,6 +195,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
           collapsed={matrixCollapsed}
           onToggleCollapse={toggleOrderMatrixCollapsed}
         />
+        )}
       </div>
       </ResponsivePanel>
       )}
