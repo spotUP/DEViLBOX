@@ -68,6 +68,7 @@ static int s_open_arena = -1; /* the arena nw_loop_open opens its song in, -1 th
 /* room for the module's own copies of its data plus the player's tables and buffers */
 static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t)4 * (size_t)(len > 0 ? len : 0); }
 #include "nuade/players/medley.h"
+#include "nuade/players/aprosys.h"
 #include "nuade/players/seanconran.h"
 #include "nuade/players/bendaglishsid.h"
 #include "nuade/players/dariuszendeh.h"
@@ -569,7 +570,7 @@ EMSCRIPTEN_KEEPALIVE int nw_instrument_write(int instrument, int param, int valu
 
 /* ---- keyboard voice: single notes of one song instrument through the format's own replayer ----
  * A second song opened on the same module and parked: its player keeps ticking, no track runs, and a key starts the
- * replayer's own note start on voice 0 (Medley: mdl_key_on, nuade-wasm/patches/0002). Rendered apart from the playing
+ * replayer's own note start on voice 0 (Medley: mdl_key_on, nuade-wasm/patches/0002; AProSys: aps_key_on, 0009). Rendered apart from the playing
  * song and added to the output by the worklet, so a key sounds while the song plays or is stopped. */
 #define NW_KEY_VOICE 0
 static float *s_key_voices = NULL;
@@ -584,8 +585,10 @@ EMSCRIPTEN_KEEPALIVE void nw_key_close(void) {
 static int key_park(void) {
   if (!s_key || !nuade_start(s_key, s_key_subsong, s_rate)) return 0;
   MdlPlayer *mdl = mdl_from_nuade(s_key);
-  if (!mdl) return 0;
-  mdl_key_park(mdl);
+  ApsPlayer *aps = aps_from_nuade(s_key);
+  if (mdl) mdl_key_park(mdl);
+  else if (aps) aps_key_park(aps);
+  else return 0;
   return 1;
 }
 
@@ -596,7 +599,7 @@ EMSCRIPTEN_KEEPALIVE int nw_key_open(const uint8_t *data, int len, const char *n
   if (r != 0) return r;
   nuade_set_stereo_separation(s_key, 0.0f);
   s_key_subsong = subsong < 0 ? 0u : (uint32_t)subsong;
-  if (!mdl_from_nuade(s_key)) {
+  if (!mdl_from_nuade(s_key) && !aps_from_nuade(s_key)) {
     snprintf(s_error, sizeof s_error, "no keyboard voice for this player");
     nw_key_close();
     return -4;
@@ -612,6 +615,8 @@ EMSCRIPTEN_KEEPALIVE int nw_key_open(const uint8_t *data, int len, const char *n
 /* Key down: `instrument` is the replayer's instrument number, `sounding` the note value its pitch code works on. */
 EMSCRIPTEN_KEEPALIVE int nw_key_on(int instrument, int sounding) {
   if (!s_key) return 0;
+  ApsPlayer *aps = aps_from_nuade(s_key);
+  if (aps) return (!aps->ended || key_park()) && aps_key_on(aps, NW_KEY_VOICE, instrument, sounding) ? 1 : 0;
   MdlPlayer *mdl = mdl_from_nuade(s_key);
   if (!mdl) return 0;
   if (mdl->ended && !key_park()) return 0;
@@ -621,6 +626,8 @@ EMSCRIPTEN_KEEPALIVE int nw_key_on(int instrument, int sounding) {
 EMSCRIPTEN_KEEPALIVE void nw_key_off(void) {
   MdlPlayer *mdl = s_key ? mdl_from_nuade(s_key) : NULL;
   if (mdl) mdl_key_off(mdl, NW_KEY_VOICE);
+  ApsPlayer *aps = s_key ? aps_from_nuade(s_key) : NULL;
+  if (aps) aps_key_off(aps, NW_KEY_VOICE);
 }
 
 /* Renders `frames` of the keyboard voice into `stereo` (interleaved L/R, overwritten): voice 0 centred in both

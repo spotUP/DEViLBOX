@@ -1,0 +1,144 @@
+--- a/include/nuade/players/aprosys.h	2026-12-20 00:29:54
++++ b/include/nuade/players/aprosys.h	2026-12-20 00:56:59
+@@ -107,6 +107,7 @@
+     uint8_t period_base; // period table position of note 0
+     bool looped;
+     bool ended;
++    bool key_only; // keyboard voice (DEViLBOX, nuade-wasm/patches/0009): the voices run, the sequencer does not
+ 
+     int8_t* chip; // the player's chip allocations: the silent block, the wave memory at APS_SILENCE_DISTANCE, then the
+                   // Paula tail (nuade_paula_padded_copy of APS_CHIP_BYTES)
+@@ -140,6 +141,16 @@
+ 
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ ApsPlayer* aps_from_nuade(NuadeSong* song);
++
++// Keyboard voice (DEViLBOX, nuade-wasm/patches/0009): a second player on the song's module plays single notes of one
++// instrument through the player's own note start, envelopes and wave generators, with no sequencer running.
++// aps_key_park silences every voice of a started player and holds its sequencer.
++void aps_key_park(ApsPlayer* player);
++// Starts `note` (an index into the period table, 0 = period 1710) with the 0-based `instrument` on `voice`, at unity
++// entry level and full channel volume. False when the number names no instrument or the note no period.
++bool aps_key_on(ApsPlayer* player, int voice, int instrument, int note);
++// Key up: a row without a note, so the release sample and envelope take over; the voice stops at the envelope's end.
++void aps_key_off(ApsPlayer* player, int voice);
+ 
+ #ifdef __cplusplus
+ }
+--- a/players/aprosys/aprosys.c	2026-12-20 00:29:54
++++ b/players/aprosys/aprosys.c	2026-12-20 00:56:59
+@@ -300,6 +300,7 @@
+     p->period_base = 0;
+     p->looped = false;
+     p->ended = false;
++    p->key_only = false;
+     for (uint32_t i = 0; i < APS_VOICES; i++) {
+         p->voices[i] = (ApsVoice) { .instrument = APS_ADDR_VECTORS,
+                                     .arpeggio = APS_ADDR_VECTORS,
+@@ -328,6 +329,28 @@
+     return true;
+ }
+ 
++// Keyboard voice (DEViLBOX, nuade-wasm/patches/0009): the voices' tick. In a song a released note lasts until the voice's
++// next note; many release envelopes hold or repeat a level above 0. No next note comes to a key, so the voice stops
++// once its release envelope is through: its last pair is over and the stream jumps back (or the envelope does not run).
++static void key_update_voices(ApsPlayer* p) {
++    uint32_t stream[APS_VOICES];
++    bool pair_over[APS_VOICES];
++    for (uint32_t i = 0; i < APS_VOICES; i++) {
++        stream[i] = p->voices[i].env[0].stream;
++        pair_over[i] = p->voices[i].env[0].remaining == 0;
++    }
++    aps_update_voices(p);
++    for (uint32_t i = 0; i < APS_VOICES; i++) {
++        ApsVoice* v = &p->voices[i];
++        if (!v->note_on && v->channel_volume != 0 && pair_over[i] && v->env[0].stream <= stream[i]) {
++            v->channel_volume = 0;
++            nuade_paula_channel_dma_off(&v->paula);
++            v->irq_enabled = false;
++            v->irq_pending = false;
++        }
++    }
++}
++
+ ApsTickResult aps_tick(ApsPlayer* p, NuadeVoices* voices) {
+     if (p->ended) {
+         return (ApsTickResult) { .ended = true };
+@@ -338,10 +361,14 @@
+     }
+ 
+     p->jump_budget = JUMP_BUDGET;
+-    aps_update_voices(p);
+-    p->ticks_left--;
+-    if (!run_sequencer(p, SequencerPhase_AfterRow)) {
+-        stop_audio(p);
++    if (p->key_only) {
++        key_update_voices(p);
++    } else {
++        aps_update_voices(p);
++        p->ticks_left--;
++        if (!run_sequencer(p, SequencerPhase_AfterRow)) {
++            stop_audio(p);
++        }
+     }
+     for (uint32_t i = 0; i < APS_VOICES; i++) {
+         aps_service_interrupts(p, &p->voices[i]);
+@@ -413,4 +440,58 @@
+ ApsVoiceState aps_voice_state(const ApsPlayer* p, int voice) {
+     const ApsVoice* v = &p->voices[voice];
+     return (ApsVoiceState) { .note = v->shown_note, .instrument = v->shown_instrument };
++}
++
++// ---- Keyboard voice (DEViLBOX, nuade-wasm/patches/0009) ----
++// The sequencer is held, so a parked voice reads its track entry at an address nothing holds: an entry of zeros, a
++// plain note without arpeggio.
++#define KEY_TRACK 0x61000000u
++// An entry level of 32 is unity (volume = level * channel volume >> 5), a cell's volume column ends at 63 << 2
++#define KEY_LEVEL 32
++#define KEY_CHANNEL_VOLUME 252
++
++void aps_key_park(ApsPlayer* p) {
++    if (p == nullptr) {
++        return;
++    }
++    stop_audio(p);
++    for (uint32_t i = 0; i < APS_VOICES; i++) {
++        p->voices[i].channel_volume = 0;
++        p->voices[i].note_on = false;
++        p->voices[i].kick = false;
++        p->voices[i].track = KEY_TRACK;
++    }
++    p->period_base = 0;
++    p->row = 0; // the fourth envelope restarts on row 0 only
++    p->ended = false;
++    p->key_only = true;
++}
++
++bool aps_key_on(ApsPlayer* p, int voice, int instrument, int note) {
++    if (p == nullptr || voice < 0 || voice >= APS_VOICES || instrument < 0 || instrument >= aps_sample_count(p) ||
++        note < 0 || note >= APS_NO_NOTE || aps_period_lookup(p, (uint8_t)note) == 0) {
++        return false;
++    }
++    ApsVoice* v = &p->voices[voice];
++    const ApsCell cell = { .note = (uint8_t)note, .restart_env3 = true, .instrument = (uint8_t)instrument };
++    const ApsTrackEntry entry = { .key = true, .level = KEY_LEVEL };
++    v->kick = false;
++    v->channel_volume = KEY_CHANNEL_VOLUME;
++    v->slide = 0;
++    start_note(p, v, &cell, &entry);
++    if (v->kick) {
++        v->irq_enabled = true;
++        v->irq_pending = true;
++    }
++    return true;
++}
++
++void aps_key_off(ApsPlayer* p, int voice) {
++    if (p == nullptr || voice < 0 || voice >= APS_VOICES || p->voices[voice].shown_instrument < 0) {
++        return;
++    }
++    ApsVoice* v = &p->voices[voice];
++    const ApsCell cell = { .note = APS_NO_NOTE, .instrument = (uint8_t)v->shown_instrument };
++    const ApsTrackEntry entry = { .note = APS_NO_NOTE };
++    release_note(p, v, &cell, &entry);
+ }

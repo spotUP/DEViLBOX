@@ -38,6 +38,7 @@ import { HippelCoSoSynth } from './hippelcoso/HippelCoSoSynth';
 import { RobHubbardSynth } from './robhubbard/RobHubbardSynth';
 import { HippelStSynth, hippelStInstrumentIndex } from './hippelst/HippelStSynth';
 import { MedleySynth } from './medley/MedleySynth';
+import { AProSysSynth } from './aprosys/AProSysSynth';
 import { SteveTurnerSynth } from './steveturner/SteveTurnerSynth';
 import { StartrekkerAMSynth } from './startrekker-am/StartrekkerAMSynth';
 import { SidMon1Synth } from './sidmon1/SidMon1Synth';
@@ -978,6 +979,15 @@ export class InstrumentFactory {
           console.error('[InstrumentFactory] Medley keyboard voice load failed:', err)
         );
         instrument = mdlSynth;
+        break;
+      }
+      case 'AProSysSynth': {
+        const apsSynth = new AProSysSynth();
+        apsSynth.setInstrumentNumber(config.id);
+        apsSynth.setInstrument().catch(err =>
+          console.error('[InstrumentFactory] AProSys keyboard voice load failed:', err)
+        );
+        instrument = apsSynth;
         break;
       }
       case 'HippelStSynth': {

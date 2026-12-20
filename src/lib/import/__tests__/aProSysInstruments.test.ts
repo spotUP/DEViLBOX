@@ -1,7 +1,7 @@
 /**
  * The AProSys parser made nameless placeholders and never read the sample records.
- * Expected: aps_sample_pcm of third-party/nuade/players/aprosys. Instruments that generate their wave have no sample and
- * stay empty slots; the format stores no names.
+ * Expected: aps_sample_pcm of third-party/nuade/players/aprosys. Instruments that generate their wave have no sample
+ * (aProSysKeyboardVoice.test.ts plays them); the format stores no names.
  */
 import { describe, it, expect } from 'vitest';
 import { exportAProSys } from '@/lib/export/AProSysExporter';

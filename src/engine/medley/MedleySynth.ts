@@ -23,11 +23,11 @@ import { loadMedleyStandaloneModule, medleySongLoaded, MEDLEY_STANDALONE_FILE_NA
 const GRID_NOTE_OF_MIDI_0 = -11;
 
 export class MedleySynth implements DevilboxSynth {
-  readonly name = 'MedleySynth';
+  readonly name: string = 'MedleySynth';
   readonly output: GainNode;
 
   private _disposed = false;
-  private _instrument = 1;
+  protected instrumentNumber = 1;
 
   constructor() {
     this.output = getDevilboxAudioContext().createGain();
@@ -35,20 +35,29 @@ export class MedleySynth implements DevilboxSynth {
   }
 
   /** The instrument's number in the song's instrument table (the stream's Instrument command value). */
-  setInstrumentNumber(n: number): void { this._instrument = n; }
+  setInstrumentNumber(n: number): void { this.instrumentNumber = n; }
 
   async ensureInitialized(): Promise<void> { await this.loadKeyModule(); }
 
   async setInstrument(_config?: unknown): Promise<void> { await this.loadKeyModule(); }
 
   /** The Medley song's module, or the standalone module when no Medley song is loaded (instrument made on its own). */
-  private async loadKeyModule(): Promise<ArrayBuffer | null> {
+  protected async loadKeyModule(): Promise<ArrayBuffer | null> {
     const song = medleySongLoaded();
     const module = song ? keyboardModuleOnNuade() : await loadMedleyStandaloneModule();
     if (!module) return null;
     const name = song ? useFormatStore.getState().nuadeFileName || 'song.mso' : MEDLEY_STANDALONE_FILE_NAME;
     await NuadeEngine.getInstance().keyLoad(module, 'medley', name);
     return module;
+  }
+
+  /** Starts the key on the loaded module (AProSysSynth has its own note numbers). */
+  protected startKey(module: ArrayBuffer, midi: number): void {
+    const buf = new Uint8Array(module);
+    const tables = medleyTables(buf);
+    if (!tables) return;
+    const sounding = medleySoundingForGridNote(buf, tables, this.instrumentNumber, midi + GRID_NOTE_OF_MIDI_0);
+    if (sounding !== null) NuadeEngine.getInstance().keyOn(this.instrumentNumber, sounding);
   }
 
   /**
@@ -78,11 +87,7 @@ export class MedleySynth implements DevilboxSynth {
     const midi = typeof note === 'string' ? noteToMidi(note) : (note ?? 48);
     void this.loadKeyModule().then((module) => {
       if (!module || this._disposed || press !== this._press || this._released) return;
-      const buf = new Uint8Array(module);
-      const tables = medleyTables(buf);
-      if (!tables) return;
-      const sounding = medleySoundingForGridNote(buf, tables, this._instrument, midi + GRID_NOTE_OF_MIDI_0);
-      if (sounding !== null) NuadeEngine.getInstance().keyOn(this._instrument, sounding);
+      this.startKey(module, midi);
     });
   }
 

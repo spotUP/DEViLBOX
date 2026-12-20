@@ -40,6 +40,9 @@ export function isAProSysFormat(_buffer: ArrayBuffer | Uint8Array, filename?: st
   return false;
 }
 
+/** True when the bytes themselves are an AProSys module. */
+export function isAProSysModule(buf: Uint8Array): boolean { return readSections(buf) !== null; }
+
 interface Section { at: number; len: number }
 
 function readSections(buf: Uint8Array): Section[] | null {
@@ -164,12 +167,17 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
   }));
 
   const numInstruments = Math.floor(instr.len / INSTRUMENT_SIZE);
-  // The format stores no names. An instrument that generates its wave has no sample and stays an empty slot.
+  // The format stores no names. An instrument that generates its wave or moves a window over a sample has no plain
+  // sample: its key plays on the player itself (AProSysSynth). One that starts with silence has no sound of its own.
   const instruments: InstrumentConfig[] = Array.from({ length: numInstruments }, (_, i) => {
-    const s = readSample(buf, buf[instr.at + i * INSTRUMENT_SIZE], sampleRecords, sampleData);
-    return s
-      ? createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd)
-      : { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+    const first = buf[instr.at + i * INSTRUMENT_SIZE];
+    const s = readSample(buf, first, sampleRecords, sampleData);
+    if (s) return createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
+    const record = first * SAMPLE_RECORD_SIZE;
+    const silent = record >= sampleRecords.len || buf[sampleRecords.at + record] >> 4 === KIND_SILENCE;
+    return {
+      id: i + 1, name: '', type: 'synth', synthType: silent ? 'Synth' : 'AProSysSynth', effects: [], volume: 0, pan: 0,
+    } as InstrumentConfig;
   });
 
   const baseName = filename.split('/').pop() ?? filename;
