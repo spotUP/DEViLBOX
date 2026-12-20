@@ -638,7 +638,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (showAcid ? td3FlagBlockWidth(CW) : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
-        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : CHANNEL_PAD) + laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1') + rowNumberRoom);
+        // A channel with several text columns (ChannelData.textLanes, rowHeights.ts) is that many cells wide.
+        minWidths.push((channel?.textLanes ?? 1) * (noteWidth + paramWidth + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom) + laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1'));
       }
     }
 
@@ -841,8 +842,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
 
     // A column with rows of unequal height: the row drawn under the pointer (the inverse of the renderer's placement).
+    // With several text columns (rowHeights.ts) the pointer's text column picks the row, and x counts from that column.
     const rowTops = pattern.channels[channelIndex]?.rowTops;
-    if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current);
+    const textLanes = pattern.channels[channelIndex]?.collapsed ? 1 : pattern.channels[channelIndex]?.textLanes ?? 1;
+    const laneW = (channelWidths[channelIndex] ?? 0) / textLanes;
+    const lane = textLanes > 1 ? Math.max(0, Math.min(textLanes - 1, Math.floor((relativeX - (channelOffsets[channelIndex] ?? 0)) / laneW))) : 0;
+    if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current, pattern.channels[channelIndex]?.rowLanes, lane);
 
     // Determine column type
     const isCollapsed = pattern.channels[channelIndex]?.collapsed;
@@ -864,9 +869,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
       + (hasOrn ? CHAR_WIDTH + 4 : 0);
     // The renderer draws at fitScale, so cell geometry is measured in scale-1 px.
-    const chW = (channelWidths[channelIndex] ?? 0) / fitScale;
+    const chW = laneW / fitScale;
     const centeringOffset = Math.floor((chW - chContentWidth) / 2);
-    const localX = Math.max(0, (relativeX - (channelOffsets[channelIndex] ?? 0)) / fitScale - centeringOffset);
+    const localX = Math.max(0, (relativeX - (channelOffsets[channelIndex] ?? 0) - lane * laneW) / fitScale - centeringOffset);
 
     // Pure decider resolves the exact column AND nibble (see cellHitTest.ts).
     const hit = resolveCellColumn({
@@ -1741,7 +1746,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           solo: ch.solo,
           collapsed: ch.collapsed,
           ownRows: ch.ownRows,
-          rowTops: ch.rowTops,
+          rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes,
           effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
           noteCols: ch.channelMeta?.noteCols,
@@ -2563,7 +2568,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 id: ch.id, name: ch.name, color: ch.color ?? undefined,
                 muted: ch.muted, solo: ch.solo, collapsed: ch.collapsed,
                 ownRows: ch.ownRows,
-          rowTops: ch.rowTops,
+          rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes,
                 effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,
                 noteCols: ch.channelMeta?.noteCols,

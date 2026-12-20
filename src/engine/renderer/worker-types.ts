@@ -94,6 +94,9 @@ export interface ChannelSnapshot {
   ownRows?: number;
   /** ChannelData.rowTops: rows of unequal height (src/lib/tracker/rowHeights.ts). */
   rowTops?: number[];
+  /** ChannelData.rowLanes / textLanes: the text column of each own row, and how many the channel is wide. */
+  rowLanes?: number[];
+  textLanes?: number;
   /** Per-channel column specs — overrides global ui.columns when present */
   columnSpecs?: ColumnSpec[];
 }

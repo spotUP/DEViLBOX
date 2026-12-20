@@ -39,7 +39,7 @@ import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/track
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { columnBarRow, editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
-import { rowHeight, rowsHeight, rowTop, unitsAtRow } from '@/lib/tracker/rowHeights';
+import { rowsHeight, rowTop, unitsAtRow } from '@/lib/tracker/rowHeights';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
   PatternSnapshot,
@@ -316,7 +316,6 @@ export class TrackerGLRenderer {
   // Format-theme text overrides for this frame: current-row text colour, and the caret rect whose glyphs take cursorText
   private rowText: [number, number, number, number] | null = null;
   /** Height scale of the glyphs being added: below 1 on a row drawn lower than its text (rowHeights.ts). */
-  private glyphScaleY = 1;
   private rowGrad: [number, number, number, number][] | null = null;
   // Per-instrument colours (theme.instrumentColors parsed): id -> [note text, instrument digits]
   private instColors: Map<number, [[number, number, number, number], [number, number, number, number]]> | null = null;
@@ -691,9 +690,10 @@ export class TrackerGLRenderer {
 
     // Cursor caret background — drawn behind text so notes remain readable
     if (!pattern.channels[cursor.channelIndex]?.collapsed) {
-      const colX = channelOffsets[cursor.channelIndex] - scrollX;
-      const chW  = channelWidths[cursor.channelIndex];
       const chData = pattern.channels[cursor.channelIndex];
+      // The caret is in the text column of its row (ChannelData.rowLanes).
+      const chW  = channelWidths[cursor.channelIndex] / (chData?.textLanes ?? 1);
+      const colX = channelOffsets[cursor.channelIndex] - scrollX + (chData?.rowLanes?.[cursor.rowIndex] ?? 0) * chW;
       const chColumns = chData?.columnSpecs ?? ui.columns;
       const colIdx = parseInt(cursor.columnType, 10);
 
@@ -749,8 +749,7 @@ export class TrackerGLRenderer {
       const caretY = centerLineTop + barEdge;
       this.caretX0 = caretX; this.caretX1 = caretX + caretW;
       this.caretY0 = centerLineTop; this.caretY1 = centerLineTop + rowH;
-      // On a row drawn lower than the bar the caret is as low as the row (rowHeights.ts).
-      const caretH = rowH * Math.min(1, rowHeight(chData?.rowTops, cursor.rowIndex)) - 2 * barEdge;
+      const caretH = rowH - 2 * barEdge;
       // Field outline: lights up the whole field the caret is in.
       const { borderAlpha, fillAlpha, pad } = FIELD_OUTLINE_STYLE;
       const [cr, cg, cb] = colors.cursor;
@@ -835,7 +834,6 @@ export class TrackerGLRenderer {
       const y = baseY + (i - vStart) * rowH;
       const inView = shared && i >= vStart && i < visibleEnd && y + rowH >= 0 && y <= height;
       if (!inView && !varChannels) continue;
-      this.glyphScaleY = 1;
 
       const ghostAlpha = isGhostRow ? 0.35 : 1.0;
       // Per-row alpha for ghost; per-channel mute alpha computed in channel loop below
@@ -869,8 +867,8 @@ export class TrackerGLRenderer {
 
       // Each channel
       for (let ch = 0; ch < numChannels; ch++) {
-        const colX = channelOffsets[ch] - scrollX;
-        const chW  = channelWidths[ch];
+        let colX = channelOffsets[ch] - scrollX;
+        let chW  = channelWidths[ch];
         if (chW <= 0 || colX + chW < 0 || colX > width) continue; // width 0 = hidden channel
 
         // A channel with its own play row (TFMX voices) shows its own rows at the center line.
@@ -904,6 +902,12 @@ export class TrackerGLRenderer {
         if (cellRow < 0 || cellRow >= (chData.ownRows ?? Infinity)) continue;
         const cell = chData.rows[cellRow];
         if (!cell) continue;
+        // Several text columns (ChannelData.textLanes): the cell is drawn in the text column of its row.
+        const textLanes = chData.collapsed ? 1 : chData.textLanes ?? 1;
+        if (textLanes > 1) {
+          chW /= textLanes;
+          colX += (chData.rowLanes?.[cellRow] ?? 0) * chW;
+        }
         const chFrac = chPlayRow - chWhole;
         const chDy = chPlayRow >= 0 ? smoothOffset - chFrac * rowH : 0;
         // The column slides by its own fraction, so its bar row comes from that fraction too: on the
@@ -927,9 +931,8 @@ export class TrackerGLRenderer {
         const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
         // Where the cell is drawn: the shared row, or the column's own place and height (rowHeights.ts).
         let cellY = y;
-        let cellH = rowH;
+        const cellH = rowH;
         let textY = y + chDy;
-        this.glyphScaleY = 1;
         if (varRows) {
           const curTops = pattern.channels[ch]?.rowTops;
           const curRows = ownPlay ? ownRows : pattern.length;
@@ -941,13 +944,11 @@ export class TrackerGLRenderer {
           // The play position runs through the true row lengths, so the column moves at one speed per tick.
           const at = ownPlay ? unitsAtRow(curTops, chPlayRow) : rowTop(curTops, currentRow);
           cellY = centerLineTop - (ownPlay ? 0 : smoothOffset) + (top - at) * rowH;
-          cellH = rowHeight(chData.rowTops, cellRow) * rowH;
-          if (cellH <= 0 || cellY + cellH < 0 || cellY > height) continue;
+          // Text is always one full row high at the row's exact tick (rowHeights.ts); it is never squeezed.
+          if (cellY + cellH < 0 || cellY > height) continue;
           textY = cellY;
-          // Text on a row lower than a glyph is squeezed to the row, so it never lies on the next row's text.
-          this.glyphScaleY = Math.min(1, cellH / atlas.glyphLogicalHeight);
         }
-        const gy = textY + (Math.min(cellH, rowH) - atlas.glyphLogicalHeight * this.glyphScaleY) / 2;
+        const gy = textY + (rowH - atlas.glyphLogicalHeight) / 2;
 
         // Voice to Notes ghost note for this cell (null = no preview here)
         const previewNote = preview && !chGhost && ch === preview.channelIndex
@@ -1258,7 +1259,6 @@ export class TrackerGLRenderer {
     }
 
     this.rowText = null;
-    this.glyphScaleY = 1;
 
     // Flush final batches
     this.flushRects();
@@ -1312,7 +1312,7 @@ export class TrackerGLRenderer {
     this.glyphData[off+0]  = x;
     this.glyphData[off+1]  = y;
     this.glyphData[off+2]  = info.logicalWidth;
-    this.glyphData[off+3]  = info.logicalHeight * this.glyphScaleY;
+    this.glyphData[off+3]  = info.logicalHeight;
     this.glyphData[off+4]  = info.u0;
     this.glyphData[off+5]  = info.v0;
     this.glyphData[off+6]  = info.u1;
@@ -1349,7 +1349,7 @@ export class TrackerGLRenderer {
   ): void {
     // Test the glyph's middle: at a fractional fit scale the atlas cell is a little taller than the row, so its top
     // sits just above the bar and the next row's top just inside it (the caret text tinted the row below).
-    const mid = y + atlas.glyphLogicalHeight * this.glyphScaleY / 2;
+    const mid = y + atlas.glyphLogicalHeight / 2;
     const caretText = mid >= this.caretY0 && mid < this.caretY1 ? this.colors.cursorText : null;
     for (let si = 0; si < str.length; si++) {
       const info = atlas.lookup.get(str[si]);

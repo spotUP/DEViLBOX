@@ -50,7 +50,7 @@ import type { TFMXNativeData, TFMXTrackstepEntry, TFMXPatternCommand, TFMXComman
 import { TFMX_DELAY_EFFTYP, TFMX_STOP_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP, TFMX_KEYUP_EFFTYP, tfmxCommandEffTyp } from '@/types/tfmxNative';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { insertTFMXCommand } from '@/lib/export/tfmxInsertNote';
-import { rowTopsFromTicks } from '@/lib/tracker/rowHeights';
+import { placeTextLanes, rowTopsFromTicks } from '@/lib/tracker/rowHeights';
 import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
 import { tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
@@ -764,8 +764,11 @@ export function parseTFMXFile(
   const ticksPerRow = tfmxRulerUnit(walkTfmxSong(buf, { tracksteps: nativeTracksteps, patternPointers, firstStep, lastStep, songTempos, activeSubsong: clampedSong }));
   // The rows of one step, column by column, on one time axis (owner 2026-12-20). Every column has a row on each
   // ruler line (every `unit` ticks from the step's start), and a row on every tick it runs commands, at that exact
-  // tick, so no command needs a delay and none is moved to a ruler line. A row is drawn as high as it is long
-  // (rowHeights.ts), so a tick is the same height in every column. Columns differ in row count: the pattern is as
+  // tick, so no command needs a delay and none is moved to a ruler line. A row's text is drawn at its tick, at
+  // full height (rowHeights.ts), so a tick is the same height in every column. An empty ruler row is left out
+  // where its text would lie on other text: within one row of a command of the column, or less than one row
+  // before the step's end (the next step's first row); the row on tick 0 always stays, the column's time starts
+  // there. Columns differ in row count: the pattern is as
   // long as its longest column, the others are padded with empty cells past their own end (channelTicks holds a
   // column's own rows only).
   const layoutRows = ({ voiceTicks, stepLen }: StepLayout, unit: number) => {
@@ -782,7 +785,9 @@ export function parseTFMXFile(
       // Rows run to the step's end, not only to the column's last command: a track that loops, or waits on its
       // last command, plays on past it (owner 2026-12-18, mdat.hbtitle step 4: the grid stopped, then jumped).
       const marks = new Set(events.filter((tick) => tick < stepLen));
-      for (let tick = 0; tick < stepLen; tick += unit) marks.add(tick);
+      for (let tick = 0; tick < stepLen; tick += unit) {
+        if (tick === 0 || (tick + unit <= stepLen && !events.some((at) => Math.abs(at - tick) < unit))) marks.add(tick);
+      }
       const ticks = [...marks].sort((a, b) => a - b);
       // Commands the decoder still runs on the tick the step ends (a track before the ending one): rows of no length.
       for (const tick of events) if (tick >= stepLen) ticks.push(tick);
@@ -1038,7 +1043,7 @@ export function parseTFMXFile(
     trackerPatterns[p].channels.forEach((ch, c) => {
       ch.rows = rows.channelRows[c];
       ch.ownRows = rows.channelTicks[c].length;
-      // A row is drawn as high as it is long, so every column scrolls at the same speed (rowHeights.ts).
+      // Every row at its exact tick, so every column scrolls at the same speed (rowHeights.ts).
       ch.rowTops = rowTopsFromTicks(rows.channelTicks[c], layout.stepLen, ticksPerRow);
     });
     trackerPatterns[p].length = rows.rowTicks.length;
@@ -1052,6 +1057,23 @@ export function parseTFMXFile(
     maxEffectCols = Math.max(maxEffectCols, rows.used);
     hiddenStacks += rows.overflow;
   });
+
+  // Text columns: a row closer than one row height to the text before it goes to the channel's next text column,
+  // so no text is squeezed (rowHeights.ts). A channel is as many text columns wide as its fullest spot in the
+  // whole song needs, in every pattern, so it never changes width while the song plays.
+  for (let c = 0; c < NUM_CHANNELS; c++) {
+    // In ticks, as drawn: a pattern without rowTops (even rows, an empty step) is drawn one row unit per row.
+    const placed = placeTextLanes(trackerPatterns.map((pattern, p) => {
+      const ticks = gridChannelRowTicks[p][c];
+      return pattern.channels[c].rowTops
+        ? { ticks, end: Math.max(stepTicks[p], ticks[ticks.length - 1]) }
+        : { ticks: ticks.map((_, row) => row * ticksPerRow), end: ticks.length * ticksPerRow };
+    }), ticksPerRow);
+    trackerPatterns.forEach((pattern, p) => {
+      pattern.channels[c].rowLanes = placed.count > 1 ? placed.lanes[p] : undefined;
+      pattern.channels[c].textLanes = placed.count > 1 ? placed.count : undefined;
+    });
+  }
 
   // Every channel draws the effect columns the fullest stacked row needs.
   if (maxEffectCols > 1) for (const p of trackerPatterns) for (const ch of p.channels) ch.channelMeta = { importedFromMOD: false, ...ch.channelMeta, effectCols: maxEffectCols };

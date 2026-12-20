@@ -4,7 +4,9 @@
  * Owner report (2026-12-19): "the change speed during playback to compensate i doubt that is correct?". Every
  * row had the same height, so a column ran through a row shorter than its row unit at double speed (hbtitle:
  * 0.3 to 8 % of the time, depending on the column). Owner decision: "Shorter rows drawn lower": the height of
- * a row follows its length in ticks (src/lib/tracker/rowHeights.ts, ChannelData.rowTops).
+ * a row follows its length in ticks (src/lib/tracker/rowHeights.ts, ChannelData.rowTops). Since 2026-12-20 the
+ * text of a row is never squeezed: it is a full row high at the row's tick, in the channel's next text column
+ * when the text before it is closer than one row (tfmxTextNeverSqueezed.test.ts).
  *
  * The test walks every step of the song (the steps the song loops over included) in quarter ticks, takes the
  * play position the way the view does (rowAtChannelTick, then unitsAtRow) and asks that the drawn distance per
@@ -26,7 +28,7 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { rowAtChannelTick } from '@/engine/rowProgressClock';
-import { MIN_ROW_HEIGHT, drawnRowTops, rowAtPlayUnits, rowAtUnits, rowHeight, rowTop, rowTopsFromTicks, rowsHeight, unitsAtRow } from '@/lib/tracker/rowHeights';
+import { rowAtPlayUnits, rowAtUnits, rowTop, rowTopsFromTicks, rowsHeight, unitsAtRow } from '@/lib/tracker/rowHeights';
 
 const SONGS = resolve(import.meta.dirname, '../../../../public/data/songs/tfmx');
 
@@ -69,22 +71,19 @@ describe.each(['hbtitle', 'turrican_bonus'])('TFMX row height follows row length
   it('the row found at a drawn position is the row drawn there, for every row', async () => {
     const { song } = await load(name);
     const wrong: string[] = [];
-    let low = 0;
     song.patterns.forEach((pattern, p) => pattern.channels.forEach((channel, ch) => {
       const tops = channel.rowTops;
       const rows = channel.ownRows ?? pattern.length;
       for (let row = 0; row < rows; row++) {
-        const top = rowTop(tops, row), height = rowHeight(tops, row);
-        if (height < MIN_ROW_HEIGHT - 1e-9) low++;
-        if (height <= 0) continue;
-        for (const units of [top, top + height / 2, top + height - 1e-6]) {
-          if (rowAtUnits(tops, units) !== row) wrong.push(`step ${p} column ${ch + 1} row ${row} at ${units}`);
+        // A text is one row high from its row's top, in its own text column.
+        const top = rowTop(tops, row);
+        for (const units of [top, top + 0.5, top + 1 - 1e-6]) {
+          if (rowAtUnits(tops, units, channel.rowLanes, channel.rowLanes?.[row] ?? 0) !== row) wrong.push(`step ${p} column ${ch + 1} row ${row} at ${units}`);
         }
         if (tops && Math.abs(unitsAtRow(tops, rowAtPlayUnits(tops, tops[row] + 1e-6)) - tops[row] - 1e-6) > 1e-9) wrong.push(`play position, step ${p} column ${ch + 1} row ${row}`);
       }
     }));
     expect(wrong.slice(0, 10)).toEqual([]);
-    expect(low, 'rows drawn lower than the least height').toBe(0);
   });
 });
 
@@ -93,7 +92,6 @@ describe('rows of one height draw as before', () => {
     expect(rowTopsFromTicks([0, 8, 16, 24], 32, 8)).toBeUndefined();
     for (const row of [-3, 0, 1, 7, 64, 200]) {
       expect(rowTop(undefined, row)).toBe(row);
-      expect(rowHeight(undefined, row)).toBe(1);
       expect(rowAtUnits(undefined, row + 0.4)).toBe(row);
       expect(unitsAtRow(undefined, row + 0.4)).toBe(row + 0.4);
       expect(rowAtPlayUnits(undefined, row + 0.4)).toBe(row + 0.4);
@@ -101,14 +99,14 @@ describe('rows of one height draw as before', () => {
     expect(rowsHeight(undefined, 64)).toBe(64);
   });
 
-  it('a half-length row is half as high, a double-length row twice, and a row of no length takes half a row from the one before', () => {
+  it('a row is at its exact tick whatever its length, and a row of no length shares its tick with the next', () => {
     // ticks: row 0 lasts 8, row 1 lasts 4, row 2 lasts 16, row 3 lasts 8, row 4 lasts 0, row 5 lasts 8 (unit 8)
     const tops = rowTopsFromTicks([0, 8, 12, 28, 36, 36], 44, 8)!;
     expect(tops).toEqual([0, 1, 1.5, 3.5, 4.5, 4.5, 5.5]);
-    expect(drawnRowTops(tops)).toEqual([0, 1, 1.5, 3.5, 4, 4.5, 5.5]);
-    expect([0, 1, 2, 3, 4, 5].map((row) => rowHeight(tops, row))).toEqual([1, 0.5, 2, 0.5, 0.5, 1]);
+    expect([0, 1, 2, 3, 4, 5].map((row) => rowTop(tops, row))).toEqual([0, 1, 1.5, 3.5, 4.5, 4.5]);
     expect(rowTop(tops, 8)).toBe(7.5); // padding rows go on one unit apart
-    expect(rowAtUnits(tops, 4.2)).toBe(4);
+    expect(rowAtUnits(tops, 4.2)).toBe(3);
+    expect(rowAtUnits(tops, 4.6)).toBe(5);
     expect(rowAtUnits(tops, 6.6)).toBe(7);
   });
 });

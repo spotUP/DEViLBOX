@@ -189,6 +189,10 @@ export interface ChannelData {
   ownRows?: number;
   /** Rows of unequal height (src/lib/tracker/rowHeights.ts): where each own row starts and the last one ends, in row units. Absent when every row lasts one unit. */
   rowTops?: number[];
+  /** Text column of each own row (src/lib/tracker/rowHeights.ts placeTextLanes); absent: every row in the first. */
+  rowLanes?: number[];
+  /** Text columns the channel is wide, the same in every pattern of the song; absent: one. */
+  textLanes?: number;
   muted: boolean;
   solo: boolean;
   collapsed: boolean; // Collapse channel to narrow width

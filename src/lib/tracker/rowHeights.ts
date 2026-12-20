@@ -1,22 +1,47 @@
 /**
- * Rows of unequal height: a column whose rows do not all last one row unit (TFMX, where a command can wait less
- * or more than the column's usual wait) is drawn with every row as high as it is long, so the column scrolls at
- * one speed in pixels per tick for the whole song.
+ * Rows on a time axis: a column whose rows do not all last one row unit (TFMX, where a command can wait less or
+ * more than the column's usual wait) places every row at its exact tick, so the column scrolls at one speed in
+ * pixels per tick for the whole song.
  *
  * `tops` (ChannelData.rowTops) holds, in row units, where each row starts and, as its last entry, where the last
  * row ends: tops[row] = start tick / the column's row unit. A row unit is one normal row height. A column whose
  * rows all last one unit has no `tops` (undefined), and every function here is then the identity on row numbers,
  * which is what all other formats draw with.
  *
- * Two positions per row:
- *  - the true top (`tops`), which the play position runs through, exactly in step with the replayer's ticks;
- *  - the drawn top (`drawnRowTops`), where the text is placed. It is the true top, except that a row is never
- *    drawn lower than MIN_ROW_HEIGHT: a shorter row (down to a row of no length, a command that takes no time)
- *    takes the missing height from the end of the rows before it, so its text never lies on the next row's.
+ * Text is always drawn at full height at the row's true top; it is never squeezed (owner 2026-12-20). A row that
+ * starts less than one unit after the text before it would lie on that text, so it goes to the next text column
+ * of its channel (`placeTextLanes`, ChannelData.rowLanes): the channel is as many text columns wide as its
+ * fullest spot in the whole song needs (ChannelData.textLanes), the same width for the whole song.
  */
 
-/** The least height a row is drawn at, in row units; text is squeezed to this height at most. */
-export const MIN_ROW_HEIGHT = 0.5;
+/**
+ * The text column (lane) of every row of one grid column, over the whole song. `steps` are the column's patterns
+ * in pattern order: `ticks` the start tick of each row from the step's start (ascending), `end` the step's length
+ * in ticks. A row takes the first lane whose last text ends at or before the row's tick: a text is `unit` ticks
+ * high. Patterns are drawn one after the other in pattern order and the last is followed by the first, so lanes
+ * are placed on one running tick count and the last rows also keep clear of the first rows.
+ * The rows are all the function knows of a column, so what a column stands for (a voice, a track) is the
+ * caller's choice. Returns the lane of each row per step, and the lane count (at least 1).
+ */
+export function placeTextLanes(steps: readonly { ticks: readonly number[]; end: number }[], unit: number): { lanes: number[][]; count: number } {
+  const last: number[] = [];  // per lane: running tick of its last text
+  const first: number[] = []; // per lane: running tick of its first text
+  const total = steps.reduce((sum, step) => sum + step.end, 0);
+  let start = 0;
+  const lanes = steps.map((step) => {
+    const of = step.ticks.map((tick) => {
+      const at = start + tick;
+      let lane = 0;
+      while (lane < last.length && (last[lane] + unit > at || at + unit > first[lane] + total)) lane++;
+      if (lane === last.length) first.push(at);
+      last[lane] = at;
+      return lane;
+    });
+    start += step.end;
+    return of;
+  });
+  return { lanes, count: Math.max(1, last.length) };
+}
 
 /** `tops` of a column from its rows' start ticks, the tick its last row ends at and its row unit; undefined when every row lasts one unit. */
 export function rowTopsFromTicks(ticks: readonly number[], end: number, unit: number): number[] | undefined {
@@ -30,58 +55,36 @@ export function rowTopsFromTicks(ticks: readonly number[], end: number, unit: nu
   return tops;
 }
 
-const drawnCache = new WeakMap<readonly number[], number[]>();
-
-/** Where each row is drawn (see the file comment), built once per `tops` array. */
-export function drawnRowTops(tops: readonly number[]): number[] {
-  let drawn = drawnCache.get(tops);
-  if (!drawn) {
-    drawn = tops.slice();
-    const n = drawn.length - 1;
-    for (let r = n - 1; r >= 0; r--) drawn[r] = Math.min(drawn[r], drawn[r + 1] - MIN_ROW_HEIGHT);
-    if (drawn[0] < tops[0]) {
-      // Short rows at the column's top have no rows before them: they take the height from the rows after them.
-      const least = Math.min(MIN_ROW_HEIGHT, (tops[n] - tops[0]) / n);
-      drawn[0] = tops[0];
-      for (let r = 1; r < n; r++) drawn[r] = Math.max(drawn[r], drawn[r - 1] + least);
-    }
-    drawnCache.set(tops, drawn);
-  }
-  return drawn;
-}
-
 /** Rows a column takes in row units: where its last own row ends. `rows` is its own row count. */
 export function rowsHeight(tops: readonly number[] | undefined, rows: number): number {
   return tops ? tops[tops.length - 1] : rows;
 }
 
-/** Drawn top of `row` in row units. Rows past the column's own rows (padding) go on one unit apart. */
+/** Top of `row` in row units: its exact tick. Rows past the column's own rows (padding) go on one unit apart. */
 export function rowTop(tops: readonly number[] | undefined, row: number): number {
   if (!tops) return row;
   const n = tops.length - 1;
   if (row >= n) return tops[n] + row - n;
-  return row < 0 ? row : drawnRowTops(tops)[row];
+  return row < 0 ? row : tops[row];
 }
 
-/** Drawn height of `row` in row units. */
-export function rowHeight(tops: readonly number[] | undefined, row: number): number {
-  return tops ? rowTop(tops, row + 1) - rowTop(tops, row) : 1;
-}
-
-/** The row drawn at `units` (row units from the column's top): the inverse of rowTop, by binary search. */
-export function rowAtUnits(tops: readonly number[] | undefined, units: number): number {
+/**
+ * The row whose text is at `units` (row units from the column's top): the inverse of rowTop. A text is one unit
+ * high from its row's top. With `lanes` (ChannelData.rowLanes) and the `lane` pointed at, the row of that lane
+ * whose text holds `units`; with none there, or without lanes, the last row that starts at or above `units`.
+ */
+export function rowAtUnits(tops: readonly number[] | undefined, units: number, lanes?: readonly number[], lane = 0): number {
   if (!tops) return Math.floor(units);
   const n = tops.length - 1;
   if (units < 0) return Math.floor(units);
-  if (units >= tops[n]) return n + Math.floor(units - tops[n]);
-  const drawn = drawnRowTops(tops);
-  // The last row whose drawn top is at or above `units`; rows of no drawn height are passed over.
   let lo = 0;
   let hi = n - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (drawn[mid] <= units) lo = mid; else hi = mid - 1;
+    if (tops[mid] <= units) lo = mid; else hi = mid - 1;
   }
+  if (lanes) for (let r = lo; r >= 0 && tops[r] > units - 1; r--) if ((lanes[r] ?? 0) === lane && tops[r] <= units) return r;
+  if (units >= tops[n]) return n + Math.floor(units - tops[n]);
   return lo;
 }
 
