@@ -25,11 +25,29 @@ export function getCategoryForSynth(synthType: SynthType): SynthCategory | undef
   return SYNTH_CATEGORIES.find((cat) => cat.synths.some((s) => s.type === synthType));
 }
 
-/** Types without a catalog entry: only a loaded song or a preset makes one. They are shown under their format's name. */
-const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
-  OscBass: 'Osc Bass', CrushBass: 'Crush Bass', SonarPing: 'Sonar Ping', RadioRiser: 'Radio Riser', SubSwell: 'Sub Swell', Oidos: 'Oidos', WaveSabreSynth: 'WaveSabre', VFX: 'Ensoniq VFX', AUPlugin: 'AU Plugin',
+/**
+ * Types without a catalog entry: only a loaded song or a preset makes one. They are shown under their format's name.
+ * Why each stays out of the synth browser (checked 2026-12-20 against InstrumentFactory and the engine registry):
+ * - Oidos: legacy alias; the browser lists OidosSynth. WaveSabreSynth: the browser lists its variants (WaveSabreSlaughter
+ *   ...), whose key is not the type, so a loaded WaveSabre instrument needs this name. VFX: alias of MAMEVFX (listed).
+ *   AUPlugin: a native Audio Unit through the bridge, picked in the AU plugin picker.
+ * - UADEEditableSynth, NuadeSynth, EaglePlayerSynth: whole-song emulators of an Amiga player; no instrument of their own.
+ * - DeltaMusic1Wasm, DeltaMusic2Wasm, DigMugWasm, InStereo2Wasm, SonicArrangerWasm: preset-bank keys of the listed
+ *   DeltaMusic1/DeltaMusic2/DigMug/InStereo2/SonicArranger synths (same keyboard voice). JxsSynth: the voice of the listed
+ *   JxsWasmSynth.
+ * - QuadraComposerWasm, Voices8Wasm, DssWasm, GmcWasm, OktalyzerWasm, SoundFxWasm, KdmWasm: plain PCM (sample with
+ *   volume/finetune/loop); a Sampler does the same.
+ * - StoneTracker, MusicMaker V8, Ron Klaren, Art of Noise, Music Assembler, Ben Daglish, PumaTracker, Jochen Hippel,
+ *   Fred Editor (FredReplayerWasm2), TFMXModule: whole-song replayers (WHOLE_SONG_SYNTH_TYPES) with no keyboard voice in
+ *   InstrumentFactory; a key would fall to the default Tone synth. The browser lists RonKlarenWasm, Fred, TFMX, HippelCoSo
+ *   and HippelSt for keys.
+ * - PiyoPiyo, PxTone, Organya, Ixalance, Psycle, V2M, ZXTune, Aylet, Psgplay, GME, S98, TFM, QSF, ASAP, FMP, MDX, PMD:
+ *   whole-song players of a song file (WHOLE_SONG_SYNTH_TYPES); no per-instrument key entry.
+ */
+export const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
+  Oidos: 'Oidos', WaveSabreSynth: 'WaveSabre', VFX: 'Ensoniq VFX', AUPlugin: 'AU Plugin',
   UADEEditableSynth: 'UADE', NuadeSynth: 'nuade', EaglePlayerSynth: 'Eagleplayer',
-  MedleySynth: 'Medley', AProSysSynth: 'AProSys', LMESynth: 'Leggless Music Editor', GlueMonSynth: 'GlueMon', SynTrackerSynth: 'SynTracker', SunTronicSynth: 'SunTronic', StoneTrackerSynth: 'StoneTracker', MusicMakerSynth: 'MusicMaker V8', RonKlarenSynth: 'Ron Klaren',
+  StoneTrackerSynth: 'StoneTracker', MusicMakerSynth: 'MusicMaker V8', RonKlarenSynth: 'Ron Klaren',
   QuadraComposerWasmSynth: 'Quadra Composer', ArtOfNoiseSynth: 'Art of Noise', MusicAssemblerSynth: 'Music Assembler', BenDaglishSynth: 'Ben Daglish', Voices8WasmSynth: '8 Voices', PumaTrackerSynth: 'PumaTracker', HippelSynth: 'Jochen Hippel',
   DeltaMusic1WasmSynth: 'Delta Music 1', DeltaMusic2WasmSynth: 'Delta Music 2', DigMugWasmSynth: 'Digital Mugician', DssWasmSynth: 'Digital Sound Studio', FredReplayerWasmSynth2: 'Fred Editor', GmcWasmSynth: 'Game Music Creator',
   InStereo2WasmSynth: 'InStereo! 2.0', OktalyzerWasmSynth: 'Oktalyzer', SonicArrangerWasmSynth: 'Sonic Arranger', SoundFxWasmSynth: 'SoundFX', TFMXModuleSynth: 'TFMX',

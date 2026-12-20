@@ -22,7 +22,12 @@ const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.leng
 
 export class AProSysSynth extends NuadeSongKeySynth {
   override readonly name: string = 'AProSysSynth';
-  protected readonly format: NuadeKeyFormat = { playerId: 'aprosys', fileName: 'song.aps', isModule: isAProSysModule };
+  protected readonly format: NuadeKeyFormat = {
+    playerId: 'aprosys',
+    fileName: 'song.aps',
+    isModule: isAProSysModule,
+    standaloneUrl: '/data/songs/aprosys/action.aps',
+  };
 
   protected override keyBytes(module: ArrayBuffer): ArrayBuffer {
     const original = new Uint8Array(module);

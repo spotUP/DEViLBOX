@@ -4,6 +4,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { SYNTH_CATEGORIES, SYNTH_INFO } from '../synthCategories';
+import { UNCATALOGED_NAMES } from '../synthCategories/helpers';
+import type { SynthType } from '../../types/instrument/base';
 
 /** Category membership of the hand-written SYNTH_CATEGORIES list before it was derived (after e70112ca50). */
 const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
@@ -12,7 +14,7 @@ const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'drums': ['DrumKit', 'DrumMachine', 'Geonkick', 'MAMETR707', 'MembraneSynth', 'MetalSynth', 'NoiseSynth', 'Synare', 'TR808', 'TR909', 'UpRoughSoftsynth'],
   'speech': ['DECtalk', 'MAMEHC55516', 'MAMEMEA8000', 'MAMES14001A', 'MAMESP0250', 'MAMETMS5220', 'MAMEVLM5030', 'MAMEVotrax', 'Narrator', 'PinkTrombone', 'Sam', 'V2Speech'],
   'pads': ['GranularSynth', 'HarmonicSynth', 'PolySynth', 'StringMachine', 'V2', 'Wavetable'],
-  'dub': ['DubSiren', 'SpaceLaser', 'Synare', 'V2'],
+  'dub': ['CrushBass', 'DubSiren', 'OscBass', 'RadioRiser', 'SonarPing', 'SpaceLaser', 'SubSwell', 'Synare', 'V2'],
   'vintage': ['DX7', 'MAMEUPD931', 'OpenWurli', 'Organ'],
   'samples': ['ChiptuneModule', 'MusicLineSynth', 'Player', 'Sampler'],
   'plugins': ['WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth'],
@@ -20,7 +22,7 @@ const HAND_WRITTEN_MEMBERSHIP: Record<string, string[]> = {
   'furnace': ['Furnace', 'FurnaceAMIGA', 'FurnaceAY', 'FurnaceAY8930', 'FurnaceBUBBLE', 'FurnaceC140', 'FurnaceDAVE', 'FurnaceES5506', 'FurnaceESFM', 'FurnaceFDS', 'FurnaceGA20', 'FurnaceGB', 'FurnaceGBA', 'FurnaceK007232', 'FurnaceK053260', 'FurnaceLynx', 'FurnaceMMC5', 'FurnaceMSM5232', 'FurnaceMSM6258', 'FurnaceMULTIPCM', 'FurnaceN163', 'FurnaceNAMCO', 'FurnaceNDS', 'FurnaceNES', 'FurnaceOKI', 'FurnaceOPL', 'FurnaceOPL4', 'FurnaceOPLL', 'FurnaceOPM', 'FurnaceOPN', 'FurnaceOPN2203', 'FurnaceOPNA', 'FurnaceOPNB', 'FurnaceOPNBB', 'FurnaceOPZ', 'FurnacePCE', 'FurnacePCMDAC', 'FurnacePCSPKR', 'FurnacePET', 'FurnacePOKEMINI', 'FurnacePOKEY', 'FurnacePONG', 'FurnacePOWERNOISE', 'FurnacePSG', 'FurnacePV1000', 'FurnaceQSOUND', 'FurnaceRF5C68', 'FurnaceSAA', 'FurnaceSCC', 'FurnaceSCVTONE', 'FurnaceSEGAPCM', 'FurnaceSID3', 'FurnaceSID6581', 'FurnaceSID8580', 'FurnaceSM8521', 'FurnaceSNES', 'FurnaceSU', 'FurnaceSUPERVISION', 'FurnaceSWAN', 'FurnaceT6W28', 'FurnaceTED', 'FurnaceTIA', 'FurnaceUPD1771', 'FurnaceVB', 'FurnaceVERA', 'FurnaceVIC', 'FurnaceVRC6', 'FurnaceVRC7', 'FurnaceX1_010', 'FurnaceY8950', 'FurnaceYMZ280B', 'FurnaceZXBEEPER'],
   'chiptune-fm': ['FurnaceESFM', 'FurnaceOPL', 'FurnaceOPL4', 'FurnaceOPLL', 'FurnaceOPM', 'FurnaceOPN', 'FurnaceOPN2203', 'FurnaceOPNA', 'FurnaceOPNB', 'FurnaceOPNBB', 'FurnaceOPZ', 'FurnaceVRC7', 'FurnaceY8950'],
   'chiptune-console': ['FurnaceFDS', 'FurnaceGB', 'FurnaceGBA', 'FurnaceLynx', 'FurnaceMMC5', 'FurnaceN163', 'FurnaceNDS', 'FurnaceNES', 'FurnacePCE', 'FurnacePOKEMINI', 'FurnacePSG', 'FurnaceSNES', 'FurnaceSWAN', 'FurnaceVB', 'FurnaceVRC6', 'PieceWasmSynth'],
-  'chiptune-computer': ['ActionamicsWasmSynth', 'ActivisionProWasmSynth', 'AxsWasmSynth', 'BeRoTrackerWasmSynth', 'BuzWasmSynth', 'Cinter4Synth', 'DavidWhittakerSynth', 'DavidWhittakerWasmSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'DigMugSynth', 'FCSynth', 'FaceTheMusicWasmSynth', 'FredSynth', 'FurnaceAMIGA', 'FurnaceAY', 'FurnaceAY8930', 'FurnaceDAVE', 'FurnacePCSPKR', 'FurnacePET', 'FurnacePOKEY', 'FurnaceSAA', 'FurnaceSCC', 'FurnaceSID3', 'FurnaceSID6581', 'FurnaceSID8580', 'FurnaceTED', 'FurnaceTIA', 'FurnaceVERA', 'FurnaceVIC', 'FurnaceZXBEEPER', 'FutureComposerWasmSynth', 'FuturePlayerSynth', 'GTUltraSynth', 'HippelCoSoSynth', 'HippelStSynth', 'HivelySynth', 'InStereo1Synth', 'InStereo1WasmSynth', 'InStereo2Synth', 'JamCrackerSynth', 'JxsWasmSynth', 'KlysSynth', 'MaxTraxSynth', 'MonotoneWasmSynth', 'OctaMEDSynth', 'PreTrackerSynth', 'ProTrekkrSynth', 'RobHubbardSynth', 'RonKlarenWasmSynth', 'SawteethSynth', 'Sid303', 'SidMon1Synth', 'SidMonSynth', 'SonicArrangerSynth', 'SonixSynth', 'SoundControlWasmSynth', 'SoundFactory2WasmSynth', 'SoundMonSynth', 'SoundMonWasmSynth', 'StartrekkerAMSynth', 'SteveTurnerSynth', 'SymphonieSynth', 'SynthesisWasmSynth', 'T0astWasmSynth', 'TFMXSynth', 'UADESynth', 'VoodooWasmSynth'],
+  'chiptune-computer': ['AProSysSynth', 'ActionamicsWasmSynth', 'ActivisionProWasmSynth', 'AxsWasmSynth', 'BeRoTrackerWasmSynth', 'BuzWasmSynth', 'Cinter4Synth', 'DavidWhittakerSynth', 'DavidWhittakerWasmSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'DigMugSynth', 'FCSynth', 'FaceTheMusicWasmSynth', 'FredSynth', 'FurnaceAMIGA', 'FurnaceAY', 'FurnaceAY8930', 'FurnaceDAVE', 'FurnacePCSPKR', 'FurnacePET', 'FurnacePOKEY', 'FurnaceSAA', 'FurnaceSCC', 'FurnaceSID3', 'FurnaceSID6581', 'FurnaceSID8580', 'FurnaceTED', 'FurnaceTIA', 'FurnaceVERA', 'FurnaceVIC', 'FurnaceZXBEEPER', 'FutureComposerWasmSynth', 'FuturePlayerSynth', 'GTUltraSynth', 'GlueMonSynth', 'HippelCoSoSynth', 'HippelStSynth', 'HivelySynth', 'InStereo1Synth', 'InStereo1WasmSynth', 'InStereo2Synth', 'JamCrackerSynth', 'JxsWasmSynth', 'KlysSynth', 'LMESynth', 'MaxTraxSynth', 'MedleySynth', 'MonotoneWasmSynth', 'OctaMEDSynth', 'PreTrackerSynth', 'ProTrekkrSynth', 'RobHubbardSynth', 'RonKlarenWasmSynth', 'SawteethSynth', 'Sid303', 'SidMon1Synth', 'SidMonSynth', 'SonicArrangerSynth', 'SonixSynth', 'SoundControlWasmSynth', 'SoundFactory2WasmSynth', 'SoundMonSynth', 'SoundMonWasmSynth', 'StartrekkerAMSynth', 'SteveTurnerSynth', 'SunTronicSynth', 'SymphonieSynth', 'SynTrackerSynth', 'SynthesisWasmSynth', 'T0astWasmSynth', 'TFMXSynth', 'UADESynth', 'VoodooWasmSynth'],
   'chiptune-arcade': ['FurnaceBUBBLE', 'FurnaceC140', 'FurnaceES5506', 'FurnaceGA20', 'FurnaceK007232', 'FurnaceK053260', 'FurnaceMSM5232', 'FurnaceMSM6258', 'FurnaceMULTIPCM', 'FurnaceNAMCO', 'FurnaceOKI', 'FurnaceQSOUND', 'FurnaceRF5C68', 'FurnaceSEGAPCM', 'FurnaceX1_010', 'FurnaceYMZ280B'],
   'chiptune-other': ['Furnace', 'FurnacePCMDAC', 'FurnacePONG', 'FurnacePOWERNOISE', 'FurnacePV1000', 'FurnaceSCVTONE', 'FurnaceSM8521', 'FurnaceSU', 'FurnaceSUPERVISION', 'FurnaceT6W28', 'FurnaceUPD1771'],
   'buzzmachines': ['Buzz3o3', 'Buzz3o3DF', 'Buzz4FM2F', 'BuzzDTMF', 'BuzzDynamite6', 'BuzzFreqBomb', 'BuzzKick', 'BuzzKickXP', 'BuzzM3', 'BuzzM4', 'BuzzNoise', 'BuzzTrilok', 'Buzzmachine'],
@@ -55,5 +57,17 @@ describe('synth browser categories derived from SYNTH_INFO', () => {
 
   it('lists Amiga Narrator under Speech & Voice', () => {
     expect(SYNTH_CATEGORIES.find((c) => c.id === 'speech')?.synths.map((s) => s.type)).toContain('Narrator');
+  });
+
+  it('lists the per-voice synths of song formats and the dub voices (owner 2026-12-20: "there is no synth called medley")', () => {
+    const listed = new Set(SYNTH_CATEGORIES.flatMap((c) => c.synths.map((s) => s.type)));
+    const perVoice: SynthType[] = ['MedleySynth', 'AProSysSynth', 'LMESynth', 'GlueMonSynth', 'SynTrackerSynth', 'SunTronicSynth', 'OscBass', 'CrushBass', 'SonarPing', 'RadioRiser', 'SubSwell'];
+    expect(perVoice.filter((t) => !listed.has(t))).toEqual([]);
+  });
+
+  it('keeps only types the browser leaves out in the uncataloged names (each with a reason in helpers.ts)', () => {
+    const uncataloged = Object.keys(UNCATALOGED_NAMES);
+    expect(uncataloged.filter((t) => t in SYNTH_INFO)).toEqual([]);
+    expect(uncataloged).toHaveLength(47);
   });
 });
