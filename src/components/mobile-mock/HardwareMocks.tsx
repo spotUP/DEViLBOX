@@ -10,7 +10,7 @@ import { DemoKnob, noise } from '@components/drafts/draftParts';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 import { Jack, Led, ModulePanel, PANEL_INK, PanelLabel, PushButton } from '@components/instruments/hardware/eurorack/ModulePanel';
 import type { ColourCategory } from '@stores/instrumentCategoryColors';
-import { HardwareLight, LightPicker, useMockLight } from './hardwareLight';
+import { HardwareLight, LightPicker, useMockLight, type MockLight } from './hardwareLight';
 import { DB303_SILVER, Db303Knob, Db303Selector, Db303SilverDefs, Db303Switch } from './Db303SilverLook';
 import { FrameSize, LabeledSelect, TopBar, TouchButton, TouchToggle, Waveform, useForm, type Form } from './mockParts';
 import {
@@ -131,7 +131,7 @@ const Db303Tabs: React.FC<{ cols: string; twoRows?: boolean }> = ({ cols, twoRow
 };
 
 /** A panel that stands in a room with others: its light colour is fixed and its neighbours' colours spill onto it. */
-export interface RoomPanelProps { light?: ColourCategory; spill?: readonly [left: string | null, right: string | null] }
+export interface RoomPanelProps { light?: MockLight; spill?: readonly [left: string | null, right: string | null] }
 
 /**
  * DB303 for a phone. The classic TB-303 row (the knobs a player rides) never leaves the screen;
@@ -380,16 +380,19 @@ const ROOM: ReadonlyArray<{ light: ColourCategory; Panel: React.FC<RoomPanelProp
  * place, the darkness and the falloff belong to the room (`.hwl-room`, roomLight.ts), and each panel takes a
  * little of its neighbours' colour at the edge that faces them.
  */
-export const RoomMock: React.FC = () => {
+export const RoomMock: React.FC<{ neutral?: boolean }> = ({ neutral = false }) => {
   const { colors } = useMockLight();
-  const hex = (i: number): string | null => (ROOM[i] ? colors[ROOM[i].light][0] : null);
+  const hex = (i: number): string | null => (ROOM[i] && !neutral ? colors[ROOM[i].light][0] : null);
   return (
     <div className="hwl-room h-full flex overflow-x-auto">
       {ROOM.map(({ light, Panel }, i) => (
         <div key={i} className="shrink-0 w-[390px] h-full">
-          <FrameSize.Provider value={{ width: 390, height: 844 }}><Panel light={light} spill={[hex(i - 1), hex(i + 1)]} /></FrameSize.Provider>
+          <FrameSize.Provider value={{ width: 390, height: 844 }}><Panel light={neutral ? 'neutral' : light} spill={[hex(i - 1), hex(i + 1)]} /></FrameSize.Provider>
         </div>
       ))}
     </div>
   );
 };
+
+/** The same room with the neutral night lamp on every panel: no instrument colour and no spill between neighbours. */
+export const RoomNightMock: React.FC = () => <RoomMock neutral />;
