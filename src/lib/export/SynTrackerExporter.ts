@@ -8,6 +8,8 @@
  *
  * Cells are stored losslessly (raw SynTracker bytes: note, instrument, effect cmd, effect val
  * — see SynTrackerParser), so re-encoding an unedited module is byte-identical to the original.
+ * Synth instruments (slots 1-16) are written back too: the record's volume and the 64-byte wave and
+ * parameter block, edited bytes only (writeSynTrackerSynths).
  * We start from the original file bytes (uadeEditableFileData) to preserve the header, sample
  * names, position lists, and any patterns not referenced by the position lists.
  *
@@ -15,7 +17,7 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
-import { encodeSynTrackerCell } from '@/lib/import/formats/SynTrackerParser';
+import { encodeSynTrackerCell, writeSynTrackerSynths } from '@/lib/import/formats/SynTrackerParser';
 
 const PATTERN_BASE = 0x0A14;
 const ROWS_PER_PATTERN = 32;
@@ -33,7 +35,12 @@ export function exportSynTrackerFile(song: TrackerSong): Uint8Array {
   // Only the cells edited since load are written (patchModuleByLayout). Writing every position's cells would let a later
   // position that shares a pattern block with an edited one overwrite the edit with its unedited copy.
   const layout = song.uadePatternLayout;
-  if (layout) return patchModuleByLayout(original, layout, song.patterns).bytes;
+  const source = new Uint8Array(original);
+  if (layout) {
+    const { bytes } = patchModuleByLayout(original, layout, song.patterns);
+    writeSynTrackerSynths(source, bytes, song.instruments);
+    return bytes;
+  }
 
   const out = new Uint8Array(original.slice(0));
   const positions = Math.min(song.patterns.length, POSITION_LIST_SIZE);
@@ -55,5 +62,6 @@ export function exportSynTrackerFile(song: TrackerSong): Uint8Array {
     }
   }
 
+  writeSynTrackerSynths(source, out, song.instruments);
   return out;
 }

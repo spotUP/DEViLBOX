@@ -750,6 +750,38 @@ export interface SF2Config {
   columnLabels?: string[];
 }
 
+/** One step of a SynTracker envelope or filter sequence: `amount` is applied every tick for `duration` ticks. */
+export interface SynTrackerPhase { duration: number; amount: number }
+
+/**
+ * SynTracker synth instrument (slots 1-16): the record's volume and the 64-byte block the player reads
+ * (third-party/nuade/players/syntracker/syntracker.c). Plain arrays, so a saved project keeps them.
+ */
+export interface SynTrackerConfig {
+  /** Record volume (0-64) */
+  volume: number;
+  /** Start wave: 32 signed steps */
+  wave: number[];
+  /** Four phases: the level rises in 1 and 3 and falls in 2 and 4, then holds */
+  envelope: SynTrackerPhase[];
+  /** Four phases of the low-pass that runs over the sounding wave */
+  filter: SynTrackerPhase[];
+  vibratoSpeed: number;
+  vibratoDepth: number;
+  /** 64-byte block number in the sample data whose first 32 bytes are the vibrato table */
+  vibratoWave: number;
+  /** 0 = no morph, otherwise one step every morphSpeed + 1 ticks */
+  morphSpeed: number;
+  morphStart: number;
+  morphEnd: number;
+  /** Signed: added to the position at morphEnd; negative moves back and forth */
+  morphJump: number;
+  /** 64-byte block number in the sample data whose wave is morphed in */
+  morphWave: number;
+  /** The block's bytes 51, 55 and 57-63, which the player never reads; kept as the file has them */
+  unread: number[];
+}
+
 /**
  * Ron Klaren Sound Module instrument configuration.
  * Parameters extracted from the 32-byte instrument header in the Amiga HUNK binary.

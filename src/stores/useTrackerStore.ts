@@ -214,6 +214,27 @@ export function debouncedWasmEngineReexport(instrumentEdit = false): void {
             console.warn('[TrackerStore] Sonix live swap failed:', err);
           }
         })();
+      } else if (song.uadePatternLayout?.formatId === 'synTracker') {
+        // SynTracker: grid edits are sent by liveCellEdits; a synth record edit goes as the exported module, to nuade
+        // by a module swap or to UADE by a chip-RAM write.
+        if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
+        void (async () => {
+          try {
+            const [{ playingDescriptor }, { applyEditedModuleToEngine }, { applyEditedModuleToChipRam }, { liveTrackerSong }] = await Promise.all([
+              import('@/engine/replayer/liveCellEdits'),
+              import('@/engine/replayer/engineModuleSwap'),
+              import('@/engine/uade/liveModuleEdits'),
+              import('@/lib/song/liveSong'),
+            ]);
+            const live = liveTrackerSong();
+            const desc = playingDescriptor(live);
+            // An edit set back to the file's value leaves no edited module: the loaded bytes are sent then.
+            if (desc?.key === 'Nuade') await applyEditedModuleToEngine(live, desc, live.nuadeFileData);
+            else await applyEditedModuleToChipRam(live);
+          } catch (err) {
+            console.warn('[TrackerStore] SynTracker live edit failed:', err);
+          }
+        })();
       } else if (song.voices8FileData) {
         // 8 Voices: grid edits are poked live (voices8ModuleEdits); a sample/name edit reaches the playing song through
         // the engine-swap route: the exported song (Voices8Exporter) replaces its bytes (Voices8Engine.swapModule).

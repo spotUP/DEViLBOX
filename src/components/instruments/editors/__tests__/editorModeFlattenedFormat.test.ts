@@ -8,6 +8,7 @@ describe('getEditorMode with a flattened playback synthType', () => {
   it('opens the format editor when a Sampler carries a parsed format config', () => {
     const cases: Array<[Partial<InstrumentConfig>, string]> = [
       [{ ronKlaren: {} as InstrumentConfig['ronKlaren'] }, 'ronklaren'],
+      [{ synTracker: {} as InstrumentConfig['synTracker'] }, 'syntracker'],
       [{ jamCracker: {} as InstrumentConfig['jamCracker'] }, 'jamcracker'],
       [{ fred: {} as InstrumentConfig['fred'] }, 'fred'],
       [{ deltaMusic2: {} as InstrumentConfig['deltaMusic2'] }, 'deltamusic2'],

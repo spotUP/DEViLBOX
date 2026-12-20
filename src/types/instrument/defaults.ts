@@ -100,6 +100,7 @@ import type {
   SymphonieConfig,
   SF2Config,
   RonKlarenConfig,
+  SynTrackerConfig,
   PreTrackerConfig,
   StartrekkerAMConfig,
   SawteethConfig,
@@ -404,6 +405,7 @@ export interface InstrumentConfig {
   futurePlayer?: FuturePlayerConfig;
   symphonie?: SymphonieConfig;
   ronKlaren?: RonKlarenConfig;
+  synTracker?: SynTrackerConfig;
   // SunTronic V1.3 (native wavetable soft-synth, decoded from the embedded replayer)
   sunTronic?: import('../sunTronicInstrument').SunTronicConfig;
   // Geonkick (percussion synthesizer; Quamplex GPL-3 WASM port)

@@ -156,9 +156,10 @@ function isInStereo2Type(synthType: SynthType): boolean {
  * JamCracker PCM, Fred PCM, Delta Music 2 PCM). The config decides, not the wrapper.
  */
 function flattenedFormatEditorMode(
-  instrument: Pick<InstrumentConfig, 'ronKlaren' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
+  instrument: Pick<InstrumentConfig, 'ronKlaren' | 'synTracker' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
 ): EditorMode | null {
   if (instrument.ronKlaren) return 'ronklaren';
+  if (instrument.synTracker) return 'syntracker';
   if (instrument.jamCracker) return 'jamcracker';
   if (instrument.fred) return 'fred';
   if (instrument.deltaMusic2) return 'deltamusic2';
@@ -168,7 +169,7 @@ function flattenedFormatEditorMode(
 /** Get the editor mode for an instrument (exported for the dispatch test) */
 // eslint-disable-next-line react-refresh/only-export-components
 export function getEditorMode(
-  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'ronKlaren' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
+  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'ronKlaren' | 'synTracker' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
 ): EditorMode {
   const { synthType } = instrument;
   if (synthType === 'Sampler' || synthType === 'UADEEditableSynth') {

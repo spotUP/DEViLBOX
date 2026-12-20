@@ -22,6 +22,7 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
+import type { SynTrackerConfig, SynTrackerPhase } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
@@ -42,6 +43,7 @@ const INSTRUMENT_BASE = 0x0414;
 const INSTRUMENT_SIZE = 16;
 const NUM_SYNTHS = 16; // instruments 1-16 play a 32-byte wave, 17-32 a sample
 const SYNTH_WAVE_BYTES = 32;
+const SYNTH_BLOCK_BYTES = 64; // the wave, then the parameters
 const MAX_PATTERN_OFFSET = 0x12;
 const NUM_CHANNELS = 4;
 
@@ -80,6 +82,81 @@ export function decodeSynTrackerCell(raw: Uint8Array): TrackerCell {
   return { note: NOTE_OF_BYTE[raw[0]], instrument: raw[1], volume: 0, effTyp: raw[2] ? STK_FX_BASE + raw[2] : 0, eff: raw[3], effTyp2: 0, eff2: 0 } as TrackerCell;
 }
 
+/** File offset of an instrument's data (syntracker.c: sample_base + the record's data offset). */
+function instrumentDataOffset(view: DataView, i: number): number {
+  return PATTERN_BASE + (view.getUint16(MAX_PATTERN_OFFSET) + 1) * BYTES_PER_PATTERN + view.getUint32(INSTRUMENT_BASE + i * INSTRUMENT_SIZE);
+}
+
+/** Block offsets of the bytes the player never reads (19, 23 and 25-31 after the wave). */
+const UNREAD_BYTES = [19, 23, 25, 26, 27, 28, 29, 30, 31].map((b) => SYNTH_WAVE_BYTES + b);
+
+/** A synth slot's record and 64-byte block as the player reads them; null for a sample slot or a block the file does not hold. */
+export function decodeSynTrackerSynth(data: Uint8Array, i: number): SynTrackerConfig | null {
+  const rec = INSTRUMENT_BASE + i * INSTRUMENT_SIZE;
+  if (i < 0 || i >= NUM_SYNTHS || rec + INSTRUMENT_SIZE > data.length) return null;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const at = instrumentDataOffset(view, i);
+  if (view.getUint16(rec + 4) === 0 || at + SYNTH_BLOCK_BYTES > data.length) return null;
+  const p = data.subarray(at + SYNTH_WAVE_BYTES, at + SYNTH_BLOCK_BYTES);
+  const phases = (first: number) => [0, 1, 2, 3].map((n) => ({ duration: p[first + n * 2], amount: p[first + n * 2 + 1] }));
+  return {
+    volume: view.getUint16(rec + 6),
+    wave: Array.from({ length: SYNTH_WAVE_BYTES }, (_, n) => view.getInt8(at + n)),
+    envelope: phases(0),
+    filter: phases(8),
+    vibratoSpeed: p[16] >> 4,
+    vibratoDepth: p[16] & 15,
+    morphSpeed: p[17],
+    vibratoWave: p[18],
+    morphStart: p[20],
+    morphEnd: p[21],
+    morphJump: (p[22] << 24) >> 24,
+    morphWave: p[24],
+    unread: UNREAD_BYTES.map((b) => data[at + b]),
+  };
+}
+
+/** The envelope level (0-63) of every tick until the last phase ends (syntracker.c envelope_volume, 8-bit arithmetic included). */
+export function synTrackerEnvelopeLevels(envelope: readonly SynTrackerPhase[]): number[] {
+  let level = 0;
+  return envelope.flatMap((phase, n) => Array.from({ length: phase.duration }, () => {
+    const next = (n % 2 === 1 ? level - phase.amount : level + phase.amount) & 0xff;
+    if (n % 2 === 1) level = next & 0x80 ? 0 : next;
+    else level = next < 0x80 && next > 63 ? 63 : next;
+    return level & 63;
+  }));
+}
+
+/** The 64 block bytes of a synth (decodeSynTrackerSynth reversed). */
+function encodeSynthBlock(c: SynTrackerConfig): Uint8Array {
+  const out = new Uint8Array(SYNTH_BLOCK_BYTES);
+  out.set(c.wave.map((v) => v & 0xff));
+  const phases = [...c.envelope, ...c.filter].flatMap((s) => [s.duration, s.amount]);
+  out.set([
+    ...phases, (c.vibratoSpeed << 4) | (c.vibratoDepth & 15), c.morphSpeed, c.vibratoWave, 0,
+    c.morphStart, c.morphEnd, c.morphJump & 0xff, 0, c.morphWave,
+  ], SYNTH_WAVE_BYTES);
+  UNREAD_BYTES.forEach((b, n) => { out[b] = c.unread[n]; });
+  return out;
+}
+
+/**
+ * Write the edited synths of `instruments` into a module. Only bytes that differ from the module's own are written:
+ * two slots can share one block, and the slot that was not edited must not undo the other's edit.
+ */
+export function writeSynTrackerSynths(original: Uint8Array, out: Uint8Array, instruments: readonly InstrumentConfig[]): void {
+  const from = new DataView(original.buffer, original.byteOffset, original.byteLength);
+  const to = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  for (const inst of instruments) {
+    const edited = inst.synTracker;
+    const loaded = edited && decodeSynTrackerSynth(original, inst.id - 1);
+    if (!edited || !loaded) continue;
+    if (edited.volume !== loaded.volume) to.setUint16(INSTRUMENT_BASE + (inst.id - 1) * INSTRUMENT_SIZE + 6, edited.volume);
+    const at = instrumentDataOffset(from, inst.id - 1);
+    encodeSynthBlock(edited).forEach((b, n) => { if (b !== original[at + n]) out[at + n] = b; });
+  }
+}
+
 /**
  * One instrument as the player reads it (syntracker.c stk_instrument_pcm). A synth instrument gives its start wave,
  * looped; the player morphs and filters that wave while a note sounds. An instrument without data in the file keeps
@@ -88,7 +165,7 @@ export function decodeSynTrackerCell(raw: Uint8Array): TrackerCell {
 function readInstrument(data: Uint8Array, view: DataView, i: number): InstrumentConfig | null {
   const name = readString(data, NAME_BASE + i * NAME_SIZE, NAME_SIZE);
   const rec = INSTRUMENT_BASE + i * INSTRUMENT_SIZE;
-  const base = PATTERN_BASE + (view.getUint16(MAX_PATTERN_OFFSET) + 1) * BYTES_PER_PATTERN + view.getUint32(rec);
+  const base = instrumentDataOffset(view, i);
   const lengthWords = view.getUint16(rec + 4);
   const volume = Math.min(view.getUint16(rec + 6), 64);
   const isSynth = i < NUM_SYNTHS;
@@ -110,7 +187,9 @@ function readInstrument(data: Uint8Array, view: DataView, i: number): Instrument
     end = Math.max(end, repeatEnd);
   }
   const inst = createSamplerInstrument(i + 1, name, data.subarray(start, end), volume, AMIGA_RATE_AT_C2, loopStart, loopEnd);
-  return { ...inst, metadata: { ...inst.metadata, bank } };
+  // The record opens the synth editor; the start wave stays the keyboard voice's sample.
+  const synTracker = decodeSynTrackerSynth(data, i);
+  return { ...inst, metadata: { ...inst.metadata, bank }, ...(synTracker && { synTracker }) };
 }
 
 export function isSynTrackerFormat(buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
