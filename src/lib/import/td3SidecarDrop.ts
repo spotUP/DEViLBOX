@@ -5,7 +5,8 @@
  * this only fills the two drops those paths never saw: a lone .seq and a
  * lone .dbi.
  */
-import { bundledSongDir, gatherCompanions } from './companionFetch';
+import { bundledSongDir } from './companionFetch';
+import { acquireNeighbourCompanions } from '@/lib/song/acquireSource';
 import { notify } from '@stores/useNotificationStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -25,8 +26,8 @@ export async function td3DropCompanions(seq: File, dropped: File[]): Promise<Fil
   const want = td3SidecarName(seq.name).toLowerCase();
   if (dropped.some((f) => f.name.toLowerCase() === want)) return dropped;
   const dir = await bundledSongDir(seq.name);
-  const found = dir ? await gatherCompanions(seq.name, dir, undefined) : new Map<string, ArrayBuffer>();
-  const bundled = [...found].filter(([name]) => name.toLowerCase() === want).map(([name, data]) => new File([data], name));
+  const found = dir ? await acquireNeighbourCompanions(seq.name, dir, await seq.arrayBuffer()) : undefined;
+  const bundled = [...(found ?? [])].filter(([name]) => name.toLowerCase() === want).map(([name, data]) => new File([data], name));
   if (bundled.length > 0) return [...dropped, ...bundled];
   notify.warning(`${seq.name} opened with the default TB-303 sound. Drop ${td3SidecarName(seq.name)} together with it to load its saved sound and instrument effects.`);
   return dropped;
