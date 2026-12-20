@@ -3629,7 +3629,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "structure": {
       "font": "topaz",
-      "btnBg": "#1c1c1c",
+      "btnBg": "#000044",
       "btnBorder": "#1166ee",
       "labelText": "#0088ff",
       "sideBg": "#000044"
