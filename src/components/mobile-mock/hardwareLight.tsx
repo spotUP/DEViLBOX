@@ -71,12 +71,26 @@ const POOL = roomEllipse(0.9, 1.3, 0.1, 0, `${wash(POOL_PEAK)} 0%,${wash(0.08)} 
 const UNLIT = roomEllipse(0.95, 1.35, 0.1, 0, 'rgba(7,7,10,0) 0%,rgba(7,7,10,.55) 45%,rgba(7,7,10,.92) 80%');
 /** The fill lamp on the casing, lower right. */
 const BACK = `radial-gradient(ellipse 70% 80% at 100% 100%,${fill(0.16)} 0%,${fill(0)} 70%)`;
-/** A ridge that faces the lamp: brightest at the left, fading along its length. */
-const RIDGE = `linear-gradient(90deg,var(--hwl-rim) 0%,${wash(0.75)} 40%,${wash(0.18)} 100%)`;
+/**
+ * Edges are rounded, not cut: an edge that faces the lamp shows a soft streak, hottest and widest where it is
+ * nearest the lamp, tapering to nothing along its length and across its width. No edge gets a line of one
+ * brightness all the way round; shadows and far-side light are blurred, never stepped.
+ */
+const streak = (peak: number, hot = false): string => `${hot ? 'var(--hwl-rim) 0%,' : ''}${wash(peak)} ${hot ? 14 : 0}%,${wash(peak * 0.42)} 42%,${wash(peak * 0.1)} 74%,${wash(0)} 100%`;
+/** A horizontal edge that faces up: lit from the lamp's place in the room, `h` px deep at its hottest. */
+const ridgeTop = (h: number, peak: number, at = 'top', hot = false): string =>
+  `radial-gradient(ellipse calc(var(--hwl-w,100%)*.8) 100% at calc(var(--hwl-w,100%)*.1 - var(--hwl-ox,0px)) 0,${streak(peak, hot)}) ${at}/100% ${h}px no-repeat`;
+/** A vertical edge that faces left: brightest at the lamp's height, fading down the room. */
+const ridgeLeft = (w: number, peak: number, hot = false): string =>
+  `radial-gradient(ellipse 100% calc(var(--hwl-h,100%)*.85) at 0 calc(var(--hwl-oy,0px)*-1),${streak(peak, hot)}) left/${w}px 100% no-repeat`;
+/** The far edge takes the fill lamp, strongest at the lower right. */
+const RIDGE_FAR = `radial-gradient(ellipse 100% 75% at 100% 100%,${fill(0.5)} 0%,${fill(0.16)} 50%,${fill(0)} 100%) right/3px 100% no-repeat`;
+/** The soft top of a small raised block (tab head, section title). */
+const BLOCK_TOP = `linear-gradient(180deg,${wash(0.26)},${wash(0.06)} 45%,${wash(0)}) top/100% 4px no-repeat`;
 const KEY_EDGE = keyEdge('#000', '#000');
-const KEY = `border:0;background-color:#131317;background-image:linear-gradient(168deg,${wash(0.34)} 0%,${wash(0.08)} 22%,rgba(0,0,0,0) 55%,${fill(0.16)} 100%);box-shadow:inset 1px 1px 1px var(--hwl-rim),inset 0 0 0 1px ${fill(0.45)},${KEY_EDGE},2px 2px 0 1px #000,3px 4px 4px rgba(0,0,0,.7)`;
-const KEY_DOWN = `background-image:linear-gradient(180deg,${wash(0.12)},rgba(0,0,0,0));box-shadow:inset 0 0 0 1px ${wash(0.6)},${KEY_EDGE}`;
-const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c0812 45%,#120306 100%);box-shadow:0 0 0 1px #000,0 -1px 0 1px ${wash(0.4)}`;
+const KEY = `border:0;background-color:#131317;background-image:linear-gradient(168deg,${wash(0.34)} 0%,${wash(0.08)} 22%,rgba(0,0,0,0) 55%,${fill(0.16)} 100%);box-shadow:inset 1px 1px 1.5px ${wash(0.85)},inset 2px 2px 3px ${wash(0.18)},inset -1px -1px 2px ${fill(0.4)},${KEY_EDGE},2px 3px 2px rgba(0,0,0,.85),4px 6px 7px rgba(0,0,0,.55)`;
+const KEY_DOWN = `background-image:linear-gradient(180deg,${wash(0.12)},rgba(0,0,0,0));box-shadow:inset 1px 2px 3px rgba(0,0,0,.8),inset -1px -1px 2px ${wash(0.4)},${KEY_EDGE}`;
+const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c0812 45%,#120306 100%);box-shadow:0 0 0 1px #000,1px 1px 1.5px .5px ${wash(0.3)}`;
 /** A lit lamp is white hot in the middle with a red bloom, so it stays a lamp when the light itself is red. */
 const LAMP_ON = 'background:radial-gradient(circle at 46% 42%,#fff 0%,#fff3ec 32%,#ff7a66 62%,#e0281c 100%);box-shadow:0 0 0 1px #5a0e0a,0 0 3px 1px rgba(255,225,210,.95),0 0 12px 5px rgba(255,60,40,.6)';
 const DISPLAY = '#ffb39c';
@@ -94,31 +108,31 @@ ${P}{--color-bg:#0b0b0e;--color-bg-secondary:#111115;--color-bg-tertiary:#16161b
 --color-text:var(--hwl-ink);--color-text-secondary:var(--hwl-ink);--color-text-muted:var(--hwl-ink-dim);--color-text-inverse:#0b0b0e;--color-accent:#ff5a4a;--color-accent-secondary:#ff9d5c;--color-accent-highlight:#8fc7ff;
 --color-warning:#ffd36b;--color-error:#ff7a70;--color-success:#7fe0a0;background-color:#030304;background-image:${BACK}}
 ${P} *{scrollbar-color:#2a2a32 transparent}
-${P} .db303-case{background:${RIDGE} top/100% 2px no-repeat,linear-gradient(180deg,${wash(0.35)} 0,#0a0a0d 3px,#060608 12px,#000 14px) bottom/100% 14px no-repeat,linear-gradient(90deg,var(--hwl-rim) 0,${wash(0.5)} 1px,${wash(0)} 3px,${fill(0)} calc(100% - 2px),${fill(0.8)} 100%),${POOL},${UNLIT},${FLAKE},#101015;
+${P} .db303-case{background:${ridgeTop(4, 0.9, 'top', true)},${ridgeLeft(4, 0.8, true)},${RIDGE_FAR},${ridgeTop(5, 0.4, 'left 0 bottom 9px')},linear-gradient(180deg,#16161b 0,#0d0d11 4px,#060608 11px,#000 14px) bottom/100% 14px no-repeat,${POOL},${UNLIT},${FLAKE},#101015;
 box-shadow:0 0 0 1px #000,7px 14px 18px rgba(0,0,0,.8)}
-${P} .db303-top{border-bottom:2px solid #000;background:${RIDGE} top/100% 1px no-repeat,${POOL},${UNLIT},${FLAKE},#131318;box-shadow:inset 1px 0 0 ${wash(0.55)},inset -1px 0 0 ${fill(0.35)}}
-${P} .db303-mid{border-bottom:2px solid #000;background:${RIDGE} 0 1px/100% 1.5px no-repeat,${POOL},${UNLIT},${FLAKE},#101015;box-shadow:inset 1px 0 0 ${wash(0.5)},inset -1px 0 0 ${fill(0.35)},0 2px 0 #050507,0 4px 0 #0a0a0d,0 5.5px 0 ${wash(0.45)}}
-${P} .db303-mid.db303-side{border-bottom:0;border-right:2px solid #000;box-shadow:inset 1px 0 0 ${wash(0.5)},2px 0 0 #050507,4px 0 0 #0a0a0d,5.5px 0 0 ${fill(0.4)}}
-${P} .db303-kb{border:1px solid #000;background:${POOL},${UNLIT},${FLAKE},#111116;box-shadow:0 0 0 1px #08080a,0 -1px 0 1px #000,0 1px 0 1px ${fill(0.35)},inset 1px 1px 0 ${wash(0.6)},inset -1px -1px 0 ${fill(0.3)}}
+${P} .db303-top{border-bottom:2px solid #000;background:${ridgeTop(3, 0.6)},${ridgeLeft(3, 0.5)},${POOL},${UNLIT},${FLAKE},#131318;box-shadow:inset -2px 0 3px -1px ${fill(0.3)},0 3px 5px rgba(0,0,0,.7)}
+${P} .db303-mid{border-bottom:2px solid #000;background:${ridgeTop(4, 0.75)},${ridgeLeft(3, 0.5)},${POOL},${UNLIT},${FLAKE},#101015;box-shadow:inset -2px 0 3px -1px ${fill(0.3)},0 3px 5px rgba(0,0,0,.7)}
+${P} .db303-mid.db303-side{border-bottom:0;border-right:2px solid #000;box-shadow:3px 0 5px rgba(0,0,0,.7);background-attachment:scroll,scroll,local,local,local}
+${P} .db303-kb{border:1px solid #000;background:${ridgeTop(3, 0.55)},${ridgeLeft(3, 0.45)},${POOL},${UNLIT},${FLAKE},#111116;background-attachment:scroll,scroll,local,local,local;box-shadow:0 0 0 1px #08080a,-1px -1px 2px 1px #000,1px 2px 3px ${fill(0.22)},inset -2px -2px 3px -1px ${fill(0.25)}}
 ${P} .db303-scroll{background:${POOL},${UNLIT},${FLAKE},#111116}
-${P} .db303-mid.db303-side,${P} .db303-kb,${P} .db303-scroll{background-attachment:local}
-${P} .db303-groove{background:${POOL};box-shadow:inset 0 0 0 1px #000,inset 2px 2px 0 rgba(0,0,0,.5),inset -2px -2px 0 ${fill(0.25)},0 0 0 1px #08080a,0 -1px 0 1px #000,0 1px 0 1px ${wash(0.3)}}
-${P} .db303-groove h2{background:#050506;color:var(--hwl-ink);box-shadow:inset 0 1px 0 ${wash(0.5)}}
+${P} .db303-scroll{background-attachment:local}
+${P} .db303-groove{background:${POOL};box-shadow:inset 0 0 0 1px #000,inset 2px 2px 3px rgba(0,0,0,.6),inset -2px -2px 3px -1px ${fill(0.22)},-1px -1px 2px #000,1px 1px 2px ${wash(0.26)}}
+${P} .db303-groove h2{background:${BLOCK_TOP},#050506;color:var(--hwl-ink)}
 ${P} .db303-plate{border-right-color:var(--hwl-ink-dim)}
 ${P} .db303-plate span{color:var(--hwl-ink)}
 ${P} .db303-plate span:first-child,${P} .db303-plate span:last-child{border-color:var(--hwl-ink)}
-${P} .db303-scope{--color-accent:#ff6a55;border-color:#000;background-color:#140606;box-shadow:inset 2px 3px 5px rgba(0,0,0,.9),0 0 10px 1px rgba(255,70,50,.3),0 1px 0 ${fill(0.4)},0 -1px 0 ${wash(0.6)}}
+${P} .db303-scope{--color-accent:#ff6a55;border-color:#000;background-color:#140606;box-shadow:inset 2px 3px 5px rgba(0,0,0,.9),0 0 10px 1px rgba(255,70,50,.3),-1px -1px 2px #000,1px 1px 2px ${wash(0.32)}}
 ${P} button{${KEY};color:var(--hwl-ink)}
 ${P} button[aria-pressed=true],${P} button[aria-selected=true]{--color-text:${DISPLAY};color:${DISPLAY};${KEY_DOWN};transform:translate(1px,1px)}
-${P} label button{--color-text:${DISPLAY};--color-text-secondary:${DISPLAY};--color-text-muted:${DISPLAY};color:${DISPLAY};background-color:#170807;background-image:linear-gradient(180deg,#0c0403 0,#170807 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),0 0 8px rgba(255,70,50,.24),0 1px 0 ${fill(0.4)},0 -1px 0 ${wash(0.6)};transform:none}
-${P} [role=tab],${P} [role=tab][aria-selected=true]{--color-text:var(--hwl-ink);color:var(--hwl-ink);background:linear-gradient(#060607,#060607) top/100% calc(100% - 36px) no-repeat;box-shadow:inset 0 1.5px 0 ${wash(0.55)};transform:none}
+${P} label button{--color-text:${DISPLAY};--color-text-secondary:${DISPLAY};--color-text-muted:${DISPLAY};color:${DISPLAY};background-color:#170807;background-image:linear-gradient(180deg,#0c0403 0,#170807 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),0 0 8px rgba(255,70,50,.24),-1px -1px 2px #000,1px 1px 2px ${wash(0.32)};transform:none}
+${P} [role=tab],${P} [role=tab][aria-selected=true]{--color-text:var(--hwl-ink);color:var(--hwl-ink);background:${BLOCK_TOP},linear-gradient(#060607,#060607) top/100% calc(100% - 36px) no-repeat;box-shadow:none;transform:none}
 ${P} [role=tab][aria-selected=true]{--color-text:${DISPLAY};color:${DISPLAY}}
 ${P} [role=tab]::before,${P} .db303-led{${LAMP_OFF}}
 ${P} [role=tab][aria-selected=true]::before,${P} [aria-checked=true] .db303-led{${LAMP_ON}}
 ${P} [role=tab]::after,${P} .db303-key{${KEY}}
 ${P} [role=tab][aria-selected=true]::after,${P} [aria-checked=true] .db303-key{${KEY_DOWN}}
 ${P} .db303-dial>span{color:var(--hwl-ink)!important}
-${P} .db303-dial>span[style*=background]{background:#000!important;color:${DISPLAY}!important;box-shadow:0 0 0 1px ${wash(0.45)}}
+${P} .db303-dial>span[style*=background]{background:#000!important;color:${DISPLAY}!important;box-shadow:0 0 0 1px #000,1px 1px 2px 1px ${wash(0.28)}}
 ${S} [stroke="#121214"],${S} [stroke="#1c1c1e"]{stroke:var(--hwl-ink)}
 ${S} [fill="#121214"]{fill:var(--hwl-ink)}
 ${S} [fill="url(#db303-cap)"]{fill:var(--hwl-paint-cap)}
