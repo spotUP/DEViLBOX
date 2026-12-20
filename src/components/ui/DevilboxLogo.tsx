@@ -7,6 +7,7 @@
 import React from 'react';
 import { useThemeStore } from '@stores/useThemeStore';
 import type { ThemeColors } from '@stores/useThemeStore';
+import { isRetroLook } from '@stores/formatTheme';
 
 export type DevilboxLogoVariant = 'mark' | 'horizontal' | 'stacked';
 export type DevilboxLogoTone = 'dark' | 'light';
@@ -23,6 +24,8 @@ export interface DevilboxLogoProps {
   surface?: 'bg' | 'bgSecondary';
   /** Which cube drawing. Default by `size`: up to 16 px the 16 drawing, up to 32 px the 32 drawing. */
   drawing?: DevilboxLogoDrawing;
+  /** Pixel-art drawing in whole-pixel steps. Default: on in retro looks (isRetroLook in formatTheme.ts). */
+  pixel?: boolean;
   className?: string;
 }
 
@@ -103,6 +106,102 @@ const LOCKUP = {
   stacked: { wordScale: 0.6, gap: 9 },
 } as const;
 
+/**
+ * Pixel-art logo, drawn by hand on a grid (not a scaled vector). One character is one pixel:
+ * T top face, F front face, S shadow side, X ink, R the red dot of the i, '.' empty.
+ * The eyes are holes, so the face also reads on a two-colour screen.
+ */
+const PIXEL_MARK = [
+  '.F........F.',
+  '.FS......FS.',
+  '.FS..TT..FS.',
+  '.FFSTTTTFFS.',
+  'TFFSTTTTFFST',
+  'TTTTTTTTTTTT',
+  'FFTTTTTTTTSS',
+  'FFFFTTTTSSSS',
+  'FFFFFFSSSSSS',
+  'F..FFFSSS..S',
+  'F....FS....S',
+  'FFF..FS..SSS',
+  '.FFFFFSSSSS.',
+  '..FFFFSSSS..',
+  '....FFSS....',
+  '.....FS.....',
+] as const;
+const PIXEL_WORD = [
+  'XXXX..XXXXX.X...X...X....XXXX...XXX..X...X',
+  'X...X.X.....X...X.R.X....X...X.X...X.X...X',
+  'X...X.X.....X...X...X....X...X.X...X..X.X.',
+  'X...X.XXXX..X...X.X.X....XXXX..X...X...X..',
+  'X...X.X......X.X..X.X....X...X.X...X..X.X.',
+  'X...X.X......X.X..X.X....X...X.X...X.X...X',
+  'XXXX..XXXXX...X...X.XXXX.XXXX...XXX..X...X',
+] as const;
+const PIXEL_MARK_W = PIXEL_MARK[0].length;
+const PIXEL_MARK_H = PIXEL_MARK.length;
+const PIXEL_WORD_W = PIXEL_WORD[0].length;
+const PIXEL_WORD_H = PIXEL_WORD.length;
+
+/** One path of 1 x 1 squares (merged into row runs) for every `key` pixel of `rows`, moved by x0 / y0. */
+function pixelPath(rows: readonly string[], key: string, x0: number, y0: number): string {
+  let d = '';
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] !== key) continue;
+      let end = x;
+      while (row[end + 1] === key) end++;
+      d += `M${x0 + x} ${y0 + y}h${end - x + 1}v1h${x - end - 1}z`;
+      x = end;
+    }
+  });
+  return d;
+}
+
+const PixelLogo: React.FC<Pick<DevilboxLogoProps, 'size' | 'className'> & { variant: DevilboxLogoVariant; t: DevilboxLogoTone }> = ({ variant, size, className, t }) => {
+  let width = PIXEL_MARK_W;
+  let height = PIXEL_MARK_H;
+  let markX = 0;
+  let word: { x: number; y: number } | undefined;
+  if (variant === 'horizontal') {
+    word = { x: PIXEL_MARK_W + 3, y: 5 };
+    width = word.x + PIXEL_WORD_W;
+  } else if (variant === 'stacked') {
+    width = PIXEL_WORD_W;
+    markX = (PIXEL_WORD_W - PIXEL_MARK_W) / 2;
+    word = { x: 0, y: PIXEL_MARK_H + 2 };
+    height = word.y + PIXEL_WORD_H;
+  }
+  // Whole-number scale only, so every logo pixel covers the same number of screen pixels.
+  const style: React.CSSProperties = size !== undefined
+    ? { height: height * Math.max(1, Math.floor(size / height)), width: 'auto', flexShrink: 0 }
+    : { height: `round(down, 100%, ${height}px)`, flexShrink: 0 };
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label="DEViLBOX"
+      data-devilbox-logo={variant}
+      data-tone={t}
+      data-pixel=""
+      shapeRendering="crispEdges"
+      className={className}
+      style={style}
+    >
+      {(['T', 'F', 'S'] as const).map((key, face) => (
+        <path key={key} d={pixelPath(PIXEL_MARK, key, markX, 0)} fill={CUBE[t][face]} />
+      ))}
+      {word && (
+        <>
+          <path d={pixelPath(PIXEL_WORD, 'X', word.x, word.y)} fill={INK[t]} />
+          <path d={pixelPath(PIXEL_WORD, 'R', word.x, word.y)} fill={DOT} />
+        </>
+      )}
+    </svg>
+  );
+};
+
 /** Whether a theme colour is a light background (hex only; anything else counts as dark). */
 function isLightBackground(color: string | undefined): boolean {
   const hex = color?.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1];
@@ -111,9 +210,11 @@ function isLightBackground(color: string | undefined): boolean {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150;
 }
 
-export const DevilboxLogo: React.FC<DevilboxLogoProps> = ({ variant = 'mark', size, tone, surface = 'bg', drawing, className }) => {
+export const DevilboxLogo: React.FC<DevilboxLogoProps> = ({ variant = 'mark', size, tone, surface = 'bg', drawing, pixel, className }) => {
   const themeLight = useThemeStore((s) => isLightBackground(s.getCurrentTheme().colors[surface as keyof ThemeColors] as string | undefined));
+  const retro = useThemeStore((s) => isRetroLook(s.getCurrentTheme()));
   const t: DevilboxLogoTone = tone ?? (themeLight ? 'light' : 'dark');
+  if (pixel ?? retro) return <PixelLogo variant={variant} size={size} className={className} t={t} />;
   const d = DRAWINGS[drawing ?? (size !== undefined && size <= 16 ? 16 : size !== undefined && size <= 32 ? 32 : 512)];
   const scale = 100 / (d.y1 - d.y0);
   const cubeW = (d.x1 - d.x0) * scale;

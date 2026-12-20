@@ -21,6 +21,7 @@ import { BORDER_CONTRAST, fit, MUTED_CONTRAST, readableColors, TEXT_CONTRAST } f
 import { contrastRatio } from '@/components/ui/controlColor';
 import { fitFlipped, flipColor, flipRegions, modeFlips, seatsOf, type ThemeMode } from './themeMode';
 import { DEVICE_LOOKS } from './deviceLooks';
+import { isHardcoreThemeId } from '@/lib/persistence/migrations/themeHardcoreV1';
 import { withCardLooks } from './cardLooks';
 import { pt23LookFormats, withPt23Layout } from './pt23Look';
 import { SYSTEM_PRESETS } from '@constants/systemPresets';
@@ -609,3 +610,11 @@ export function headerThemeKeys(key: string | undefined, bytes: ArrayBuffer | nu
 /** The system logo files of a theme or look, or null when it has none and shows the DEViLBOX logo (PlatformLogos.tsx). */
 export const systemLogosOf = (theme: { layers?: FormatThemeLayers }): readonly string[] | null =>
   theme.layers?.logos?.length ? theme.layers.logos : null;
+
+/**
+ * Whether a theme or look is a retro one: a format look drawn in its bitmap font (the `pixelFont`
+ * treatment), or a hardcore skin. While one is active the DEViLBOX logo is drawn
+ * as pixel art (DevilboxLogo.tsx: nav bar, about, tips, changelog); every other theme keeps the vector one.
+ */
+export const isRetroLook = (theme: { id?: string; layers?: FormatThemeLayers }): boolean =>
+  Boolean(theme.layers?.treatments?.includes('pixelFont')) || isHardcoreThemeId(theme.id);
