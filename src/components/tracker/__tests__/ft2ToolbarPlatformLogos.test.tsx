@@ -1,11 +1,12 @@
 /**
  * The platform logos of a format look render in the FT2 toolbar (right side, panel height),
- * not in the top bar. A look with no system logo shows the DEViLBOX logo there (owner 2026-12-20).
+ * not in the top bar. A look with no system logo shows the animated Up Rough logo there (owner 2026-12-20).
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, waitFor } from '@testing-library/react';
 import { useThemeStore, themes, hardcoreThemes, type Theme } from '@stores/useThemeStore';
+import { upRoughLogoInner } from '@components/visualization/upRoughLogoSvg';
 import { formatThemeRegistry, systemLogosOf } from '@stores/formatTheme';
 import { PlatformLogos } from '../FT2Toolbar/PlatformLogos';
 import { CARD_LOGOS } from '@generated/formatThemePalettes';
@@ -28,29 +29,53 @@ describe('FT2 toolbar platform logos', () => {
     expect(logosFor({ activeFormatKeys: ['nsf'] })).toEqual(['/images/platform-logos/famicom.svg']);
   });
 
-  it('shows the DEViLBOX logo where the look has no system logo (default look, format looks off)', () => {
+  it('shows the Up Rough logo where the look has no system logo (default look, format looks off)', async () => {
+    // The shared file itself, served from disk.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(readFileSync('public/assets/up-rough-logo.svg', 'utf-8'))));
     for (const state of [{ activeFormatKeys: null }, { activeFormatKeys: ['mod'], formatThemesEnabled: false }]) {
       expect(logosFor(state)).toEqual([]);
-      expect(document.querySelector('.ft2-logos [role="img"]')?.getAttribute('aria-label')).toBe('DEViLBOX');
+      const logo = document.querySelector('.ft2-logos [role="img"]')!;
+      expect(logo.getAttribute('aria-label')).toBe('Up Rough');
+      expect(logo.getAttribute('class')).toMatch(/\btext-text-primary\b/); // theme text colour: reads on light and dark
+      // Sized by its view box before the file arrives: cropped to the complete logo, wider than tall.
+      expect(logo.getAttribute('viewBox')).toBe('46 174 546 129');
+      await waitFor(() => expect(logo.querySelector('style')).not.toBeNull()); // the file arrived
+      expect(document.getElementById('Comp-1')).toBeNull();
       cleanup();
     }
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.ft2-logos [data-devilbox-logo]')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
-  it('resolves every registered theme and look to a logo: its own system logos or the DEViLBOX logo', () => {
+  it('inlines the shared Up Rough file in the theme colour, with names of its own', () => {
+    const file = readFileSync('public/assets/up-rough-logo.svg', 'utf-8');
+    const inner = upRoughLogoInner(file, 'toolbar');
+    expect(inner.match(/<path/g)?.length).toBe(14);
+    expect(inner).toContain('currentColor');
+    expect(inner).not.toContain('#fff');
+    // No name shared with the visualizer's copy of the same file.
+    expect(inner).not.toMatch(/\ba\d+_/);
+    expect(inner).toContain('@keyframes toolbar1_do');
+    expect(inner).not.toContain('Comp-1');
+    expect(inner).not.toMatch(/<\/?svg/);
+  });
+
+  it('resolves every registered theme and look to a logo: its own system logos or the Up Rough logo', () => {
     // The registry itself: user themes, hardcore skins and every format look.
     const registered: Record<string, Pick<Theme, 'layers'>> = {
       ...Object.fromEntries([...themes, ...hardcoreThemes].map((t) => [`theme:${t.id}`, t])),
       ...Object.fromEntries(Object.entries(formatThemeRegistry.platforms).map(([slug, p]) => [`look:${slug}`, { layers: p.layers }])),
     };
-    const devilbox: string[] = [];
+    const upRough: string[] = [];
     for (const [id, theme] of Object.entries(registered)) {
       const own = systemLogosOf(theme);
       if (own) expect(own.filter((file) => !existsSync(`public/images/platform-logos/${file}`)), id).toEqual([]);
-      else devilbox.push(id);
+      else upRough.push(id);
     }
-    expect(devilbox).toContain('theme:modern');
-    expect(Object.keys(registered).length).toBeGreaterThan(devilbox.length); // looks with a system logo keep it
-    if (process.env.LOGO_LIST_OUT) writeFileSync(process.env.LOGO_LIST_OUT, devilbox.join('\n'));
+    expect(upRough).toContain('theme:modern');
+    expect(Object.keys(registered).length).toBeGreaterThan(upRough.length); // looks with a system logo keep it
+    if (process.env.LOGO_LIST_OUT) writeFileSync(process.env.LOGO_LIST_OUT, upRough.join('\n'));
   });
 
   it('keeps the logos off the panel edges', () => {

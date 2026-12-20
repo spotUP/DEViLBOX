@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { loadUpRoughLogoSvg } from './upRoughLogoSvg';
 
 interface LogoAnimationProps {
   height?: number;
@@ -36,9 +37,7 @@ const LogoAnimationComponent: React.FC<LogoAnimationProps> = ({
 
   // Load SVG content once on mount
   useEffect(() => {
-    const basePath = import.meta.env.BASE_URL || '/';
-    fetch(`${basePath}assets/up-rough-logo.svg`)
-      .then(res => res.text())
+    loadUpRoughLogoSvg()
       .then(text => {
         // Modify SVG colors to use currentColor for dynamic updates
         let modifiedSvg = text;
