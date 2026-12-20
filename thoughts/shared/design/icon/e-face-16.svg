@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+<path d="M2 5.5L8 2.5L14 5.5L8 8.5Z" fill="#ff5547"/>
+<path d="M2 5.5L8 8.5L8 15.5L3 11.5ZM3 7.5L7 9.5L7 12.5L4.5 11Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M8 8.5L14 5.5L13 11.5L8 15.5ZM13 7.5L9 9.5L9 12.5L11.5 11Z" fill="#a50f20" fill-rule="evenodd"/>
+<path d="M3.5 0.5L2.5 5.5L4.5 6.5L7.5 5.5Z" fill="#e01b2d"/>
+<path d="M12.5 0.5L8.5 5.5L11.5 6.5L13.5 5.5Z" fill="#e01b2d"/>
+</svg>

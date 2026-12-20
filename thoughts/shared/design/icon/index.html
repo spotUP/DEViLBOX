@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEViLBOX icon proposals</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#121214;color:#d4d4d8;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:22px;font-weight:600;margin:0 0 10px;color:#f4f4f5}
+h2{font-size:17px;font-weight:600;margin:0 0 4px;color:#f4f4f5}
+h3{font-size:13px;font-weight:500;color:#a1a1aa;margin:20px 0 8px}
+p{margin:0 0 10px;max-width:72ch}
+svg{display:block;max-width:100%}
+.card{background:#1a1a1d;border:1px solid #2b2b30;border-radius:8px;padding:16px;margin:20px 0}
+.rec{color:#ff8a7d}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.pan{border-radius:6px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-width:0}
+.dark{background:#0b0b0d;color:#ededee}
+.light{background:#f4f4f5;color:#18181b}
+.big{width:100%;max-width:256px;height:auto;aspect-ratio:1}
+.wide{width:100%;height:auto}
+.sizes{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;justify-content:center}
+figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+figcaption{font-size:11px;opacity:.65}
+.phone{background:#2a2d35;border-radius:22px;padding:18px 14px 12px;display:grid;grid-template-columns:repeat(4,56px);gap:8px 12px;justify-content:center}
+.tile{width:56px;height:56px;border-radius:13px;background:#141216;display:grid;place-items:center;overflow:hidden}
+.ph{background:#4a4e59}
+.lab{font-size:10px;text-align:center;color:#e4e4e7;margin-top:4px}
+.tabs{display:flex;align-items:flex-end;padding:8px 8px 0;border-radius:6px;width:100%;max-width:300px}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px 8px 0 0;font-size:12px;flex:1}
+.tabs.d{background:#1f2023}.d .tab{background:#35363a;color:#e8eaed}
+.tabs.l{background:#dee1e6}.l .tab{background:#fff;color:#202124}
+.x{margin-left:auto;opacity:.55}
+.round{border-radius:50%;overflow:hidden}.squircle{border-radius:22%;overflow:hidden}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="d-A" viewBox="0 0 512 512">
+<path d="M88 65.2L307.3 73.3L456 181.5L205.3 191.8Z" fill="#ff5547"/>
+<path d="M205.3 191.8L456 181.5L374.4 402.2L148.2 446.8Z" fill="#e01b2d"/>
+<path d="M88 65.2L205.3 191.8L148.2 446.8L56 287.7Z" fill="#a50f20"/>
+</symbol>
+<symbol id="d16-A" viewBox="0 0 16 16">
+<path d="M1.5 1L10 1L15.5 5L6 5.5Z" fill="#ff5547"/>
+<path d="M6 5.5L15.5 5L12.5 13.5L4 15Z" fill="#e01b2d"/>
+<path d="M1.5 1L6 5.5L4 15L0.5 9Z" fill="#a50f20"/>
+</symbol>
+<symbol id="d32-A" viewBox="0 0 32 32">
+<path d="M3 1L20 2L31.5 10L12 11Z" fill="#ff5547"/>
+<path d="M12 11L31.5 10L25 27.5L7.5 31Z" fill="#e01b2d"/>
+<path d="M3 1L12 11L7.5 31L0.5 18.5Z" fill="#a50f20"/>
+</symbol>
+<symbol id="l-A" viewBox="0 0 512 512">
+<path d="M88 65.2L307.3 73.3L456 181.5L205.3 191.8Z" fill="#f43d32"/>
+<path d="M205.3 191.8L456 181.5L374.4 402.2L148.2 446.8Z" fill="#c81426"/>
+<path d="M88 65.2L205.3 191.8L148.2 446.8L56 287.7Z" fill="#860b1a"/>
+</symbol>
+<symbol id="l16-A" viewBox="0 0 16 16">
+<path d="M1.5 1L10 1L15.5 5L6 5.5Z" fill="#f43d32"/>
+<path d="M6 5.5L15.5 5L12.5 13.5L4 15Z" fill="#c81426"/>
+<path d="M1.5 1L6 5.5L4 15L0.5 9Z" fill="#860b1a"/>
+</symbol>
+<symbol id="l32-A" viewBox="0 0 32 32">
+<path d="M3 1L20 2L31.5 10L12 11Z" fill="#f43d32"/>
+<path d="M12 11L31.5 10L25 27.5L7.5 31Z" fill="#c81426"/>
+<path d="M3 1L12 11L7.5 31L0.5 18.5Z" fill="#860b1a"/>
+</symbol>
+<symbol id="d-B" viewBox="0 0 512 512">
+<path d="M141.6 347L299.8 254.1M299.8 254.1L450 304.5M299.8 254.1L252.8 74.9" fill="none" stroke="#a50f20" stroke-width="6.04" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M141.6 347L263.9 445M141.6 347L62 148.3M263.9 445L173.6 173.3M263.9 445L450 304.5M62 148.3L173.6 173.3M62 148.3L252.8 74.9M173.6 173.3L411.6 67M450 304.5L411.6 67M252.8 74.9L411.6 67" fill="none" stroke="#e01b2d" stroke-width="12.07" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+<symbol id="l-B" viewBox="0 0 512 512">
+<path d="M141.6 347L299.8 254.1M299.8 254.1L450 304.5M299.8 254.1L252.8 74.9" fill="none" stroke="#860b1a" stroke-width="6.04" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M141.6 347L263.9 445M141.6 347L62 148.3M263.9 445L173.6 173.3M263.9 445L450 304.5M62 148.3L173.6 173.3M62 148.3L252.8 74.9M173.6 173.3L411.6 67M450 304.5L411.6 67M252.8 74.9L411.6 67" fill="none" stroke="#c81426" stroke-width="12.07" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+<symbol id="d-C" viewBox="0 0 512 512">
+<path d="M164 189.1L286.7 245L255.9 56Z" fill="#ffe6e0" opacity="0.38"/>
+<path d="M164 189.1L126.4 346.5L286.7 245Z" fill="#e01b2d" opacity="0.38"/>
+<path d="M381.5 162.7L255.9 56L286.7 245Z" fill="#ffe6e0" opacity="0.38"/>
+<path d="M291.3 367.8L286.7 245L126.4 346.5Z" fill="#e01b2d" opacity="0.38"/>
+<path d="M381.5 162.7L286.7 245L450.5 314.3Z" fill="#e01b2d" opacity="0.38"/>
+<path d="M291.3 367.8L450.5 314.3L286.7 245Z" fill="#ffe6e0" opacity="0.38"/>
+<path d="M164 189.1L255.9 56L61.5 139.8Z" fill="#e01b2d" opacity="0.38"/>
+<path d="M164 189.1L61.5 139.8L126.4 346.5Z" fill="#ffe6e0" opacity="0.38"/>
+<path d="M381.5 162.7L442.5 90L255.9 56Z" fill="#e01b2d" opacity="0.38"/>
+<path d="M291.3 367.8L126.4 346.5L282 456Z" fill="#ffe6e0" opacity="0.38"/>
+<path d="M381.5 162.7L450.5 314.3L442.5 90Z" fill="#ffe6e0" opacity="0.38"/>
+<path d="M291.3 367.8L282 456L450.5 314.3Z" fill="#e01b2d" opacity="0.38"/>
+<path d="M237 60.1L61.5 139.8L255.9 56Z" fill="#e01b2d" opacity="0.38"/>
+<path d="M120.3 321.7L126.4 346.5L61.5 139.8Z" fill="#ffe6e0" opacity="0.72"/>
+<path d="M237 60.1L255.9 56L442.5 90Z" fill="#ffe6e0" opacity="0.72"/>
+<path d="M120.3 321.7L282 456L126.4 346.5Z" fill="#e01b2d" opacity="0.72"/>
+<path d="M410.5 291.8L442.5 90L450.5 314.3Z" fill="#ffe6e0" opacity="0.72"/>
+<path d="M410.5 291.8L450.5 314.3L282 456Z" fill="#e01b2d" opacity="0.72"/>
+<path d="M237 60.1L232.6 209L61.5 139.8Z" fill="#ffe6e0" opacity="0.72"/>
+<path d="M120.3 321.7L61.5 139.8L232.6 209Z" fill="#e01b2d" opacity="0.72"/>
+<path d="M237 60.1L442.5 90L232.6 209Z" fill="#e01b2d" opacity="0.72"/>
+<path d="M120.3 321.7L232.6 209L282 456Z" fill="#ffe6e0" opacity="0.72"/>
+<path d="M410.5 291.8L232.6 209L442.5 90Z" fill="#e01b2d" opacity="0.72"/>
+<path d="M410.5 291.8L282 456L232.6 209Z" fill="#ffe6e0" opacity="0.72"/>
+</symbol>
+<symbol id="l-C" viewBox="0 0 512 512">
+<path d="M164 189.1L286.7 245L255.9 56Z" fill="#f5a096" opacity="0.38"/>
+<path d="M164 189.1L126.4 346.5L286.7 245Z" fill="#c81426" opacity="0.38"/>
+<path d="M381.5 162.7L255.9 56L286.7 245Z" fill="#f5a096" opacity="0.38"/>
+<path d="M291.3 367.8L286.7 245L126.4 346.5Z" fill="#c81426" opacity="0.38"/>
+<path d="M381.5 162.7L286.7 245L450.5 314.3Z" fill="#c81426" opacity="0.38"/>
+<path d="M291.3 367.8L450.5 314.3L286.7 245Z" fill="#f5a096" opacity="0.38"/>
+<path d="M164 189.1L255.9 56L61.5 139.8Z" fill="#c81426" opacity="0.38"/>
+<path d="M164 189.1L61.5 139.8L126.4 346.5Z" fill="#f5a096" opacity="0.38"/>
+<path d="M381.5 162.7L442.5 90L255.9 56Z" fill="#c81426" opacity="0.38"/>
+<path d="M291.3 367.8L126.4 346.5L282 456Z" fill="#f5a096" opacity="0.38"/>
+<path d="M381.5 162.7L450.5 314.3L442.5 90Z" fill="#f5a096" opacity="0.38"/>
+<path d="M291.3 367.8L282 456L450.5 314.3Z" fill="#c81426" opacity="0.38"/>
+<path d="M237 60.1L61.5 139.8L255.9 56Z" fill="#c81426" opacity="0.38"/>
+<path d="M120.3 321.7L126.4 346.5L61.5 139.8Z" fill="#f5a096" opacity="0.72"/>
+<path d="M237 60.1L255.9 56L442.5 90Z" fill="#f5a096" opacity="0.72"/>
+<path d="M120.3 321.7L282 456L126.4 346.5Z" fill="#c81426" opacity="0.72"/>
+<path d="M410.5 291.8L442.5 90L450.5 314.3Z" fill="#f5a096" opacity="0.72"/>
+<path d="M410.5 291.8L450.5 314.3L282 456Z" fill="#c81426" opacity="0.72"/>
+<path d="M237 60.1L232.6 209L61.5 139.8Z" fill="#f5a096" opacity="0.72"/>
+<path d="M120.3 321.7L61.5 139.8L232.6 209Z" fill="#c81426" opacity="0.72"/>
+<path d="M237 60.1L442.5 90L232.6 209Z" fill="#c81426" opacity="0.72"/>
+<path d="M120.3 321.7L232.6 209L282 456Z" fill="#f5a096" opacity="0.72"/>
+<path d="M410.5 291.8L232.6 209L442.5 90Z" fill="#c81426" opacity="0.72"/>
+<path d="M410.5 291.8L282 456L232.6 209Z" fill="#f5a096" opacity="0.72"/>
+</symbol>
+<symbol id="d-D" viewBox="0 0 512 512">
+<path d="M152.4 150.5L359.6 150.5L409 236.1L103 236.1Z" fill="#ff5547"/>
+<path d="M103 236.1L409 236.1L376 456L136 456Z" fill="#e01b2d"/>
+<path d="M130 189.3Q96.8 133.8 147.9 56Q152.4 122.7 209.4 150.5Z" fill="#a50f20"/>
+<path d="M382 189.3Q415.2 133.8 364.1 56Q359.6 122.7 302.6 150.5Z" fill="#a50f20"/>
+</symbol>
+<symbol id="l-D" viewBox="0 0 512 512">
+<path d="M152.4 150.5L359.6 150.5L409 236.1L103 236.1Z" fill="#f43d32"/>
+<path d="M103 236.1L409 236.1L376 456L136 456Z" fill="#c81426"/>
+<path d="M130 189.3Q96.8 133.8 147.9 56Q152.4 122.7 209.4 150.5Z" fill="#860b1a"/>
+<path d="M382 189.3Q415.2 133.8 364.1 56Q359.6 122.7 302.6 150.5Z" fill="#860b1a"/>
+</symbol>
+<symbol id="d-E" viewBox="0 0 512 512">
+<path d="M88.9 166.6L256 93.5L423.1 166.6L256 263.1Z" fill="#ff5547"/>
+<path d="M88.9 166.6L256 263.1L256 456L109.1 347.9ZM122.5 241.2L220.1 302.5L221.3 347.4L168.8 312.5Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M256 263.1L423.1 166.6L402.9 347.9L256 456ZM389.5 241.2L291.9 302.5L290.7 347.4L343.2 312.5Z" fill="#a50f20" fill-rule="evenodd"/>
+<path d="M134 56L119 166.6L165.4 192.7Z" fill="#e01b2d"/>
+<path d="M134 56L165.4 192.7L219.2 166.6Z" fill="#a50f20"/>
+<path d="M378 56L292.8 166.6L346.6 192.7Z" fill="#e01b2d"/>
+<path d="M378 56L346.6 192.7L393 166.6Z" fill="#a50f20"/>
+</symbol>
+<symbol id="d16-E" viewBox="0 0 16 16">
+<path d="M2 5.5L8 2.5L14 5.5L8 8.5Z" fill="#ff5547"/>
+<path d="M2 5.5L8 8.5L8 15.5L3 11.5ZM3 7.5L7 9.5L7 12.5L4.5 11Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M8 8.5L14 5.5L13 11.5L8 15.5ZM13 7.5L9 9.5L9 12.5L11.5 11Z" fill="#a50f20" fill-rule="evenodd"/>
+<path d="M3.5 0.5L2.5 5.5L4.5 6.5L7.5 5.5Z" fill="#e01b2d"/>
+<path d="M12.5 0.5L8.5 5.5L11.5 6.5L13.5 5.5Z" fill="#e01b2d"/>
+</symbol>
+<symbol id="d32-E" viewBox="0 0 32 32">
+<path d="M3.5 9.5L16 4L28.5 9.5L16 17Z" fill="#ff5547"/>
+<path d="M3.5 9.5L16 17L16 31.5L5 23.5ZM5.5 14.5L13.5 19.5L13.5 24L9 21Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M16 17L28.5 9.5L27 23.5L16 31.5ZM26.5 14.5L18.5 19.5L18.5 24L23 21Z" fill="#a50f20" fill-rule="evenodd"/>
+<path d="M7 0.5L5 9.5L9 12Z" fill="#e01b2d"/>
+<path d="M7 0.5L9 12L13.5 9.5Z" fill="#a50f20"/>
+<path d="M25 0.5L18.5 9.5L23 12Z" fill="#e01b2d"/>
+<path d="M25 0.5L23 12L27 9.5Z" fill="#a50f20"/>
+</symbol>
+<symbol id="l-E" viewBox="0 0 512 512">
+<path d="M88.9 166.6L256 93.5L423.1 166.6L256 263.1Z" fill="#f43d32"/>
+<path d="M88.9 166.6L256 263.1L256 456L109.1 347.9ZM122.5 241.2L220.1 302.5L221.3 347.4L168.8 312.5Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M256 263.1L423.1 166.6L402.9 347.9L256 456ZM389.5 241.2L291.9 302.5L290.7 347.4L343.2 312.5Z" fill="#860b1a" fill-rule="evenodd"/>
+<path d="M134 56L119 166.6L165.4 192.7Z" fill="#c81426"/>
+<path d="M134 56L165.4 192.7L219.2 166.6Z" fill="#860b1a"/>
+<path d="M378 56L292.8 166.6L346.6 192.7Z" fill="#c81426"/>
+<path d="M378 56L346.6 192.7L393 166.6Z" fill="#860b1a"/>
+</symbol>
+<symbol id="l16-E" viewBox="0 0 16 16">
+<path d="M2 5.5L8 2.5L14 5.5L8 8.5Z" fill="#f43d32"/>
+<path d="M2 5.5L8 8.5L8 15.5L3 11.5ZM3 7.5L7 9.5L7 12.5L4.5 11Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M8 8.5L14 5.5L13 11.5L8 15.5ZM13 7.5L9 9.5L9 12.5L11.5 11Z" fill="#860b1a" fill-rule="evenodd"/>
+<path d="M3.5 0.5L2.5 5.5L4.5 6.5L7.5 5.5Z" fill="#c81426"/>
+<path d="M12.5 0.5L8.5 5.5L11.5 6.5L13.5 5.5Z" fill="#c81426"/>
+</symbol>
+<symbol id="l32-E" viewBox="0 0 32 32">
+<path d="M3.5 9.5L16 4L28.5 9.5L16 17Z" fill="#f43d32"/>
+<path d="M3.5 9.5L16 17L16 31.5L5 23.5ZM5.5 14.5L13.5 19.5L13.5 24L9 21Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M16 17L28.5 9.5L27 23.5L16 31.5ZM26.5 14.5L18.5 19.5L18.5 24L23 21Z" fill="#860b1a" fill-rule="evenodd"/>
+<path d="M7 0.5L5 9.5L9 12Z" fill="#c81426"/>
+<path d="M7 0.5L9 12L13.5 9.5Z" fill="#860b1a"/>
+<path d="M25 0.5L18.5 9.5L23 12Z" fill="#c81426"/>
+<path d="M25 0.5L23 12L27 9.5Z" fill="#860b1a"/>
+</symbol>
+<symbol id="d-F" viewBox="0 0 512 512">
+<path d="M210.7 56L454.2 73.1L369.4 132.9L57.8 101.3Z" fill="#ff5547"/>
+<path d="M57.8 101.3L369.4 132.9L356.4 456L82.9 386ZM122.9 159.7L221.2 172.3L297.3 262.2L296.6 324.9L225.7 379.3L135.4 358.2ZM164.8 209.4L204.8 215.5L253.4 273L253.6 298.9L208.3 336.1L170.3 328Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M369.4 132.9L454.2 73.1L436 320.8L356.4 456Z" fill="#a50f20"/>
+</symbol>
+<symbol id="d16-F" viewBox="0 0 16 16">
+<path d="M5.5 0.5L15 1L14 3.5L1 2.5Z" fill="#ff5547"/>
+<path d="M1 2.5L14 3.5L13 15.5L2 13.5ZM3 4L8 4.5L11.5 8L11.5 11L8 13.5L3.5 13ZM5.5 6.5L7 7L9 9L9 9.5L7 11L6 11Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M14 3.5L15 1L14.5 10L13 15.5Z" fill="#a50f20"/>
+</symbol>
+<symbol id="d32-F" viewBox="0 0 32 32">
+<path d="M11.5 0.5L31 1.5L26.5 6.5L1 4Z" fill="#ff5547"/>
+<path d="M1 4L26.5 6.5L25 31.5L3 27ZM6 8.5L14.5 9L21 16.5L21 21.5L14.5 26.5L7 25ZM10 12.5L13 13L17 17.5L17 19.5L13 22.5L10 22Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M26.5 6.5L31 1.5L30 21L25 31.5Z" fill="#a50f20"/>
+</symbol>
+<symbol id="l-F" viewBox="0 0 512 512">
+<path d="M210.7 56L454.2 73.1L369.4 132.9L57.8 101.3Z" fill="#f43d32"/>
+<path d="M57.8 101.3L369.4 132.9L356.4 456L82.9 386ZM122.9 159.7L221.2 172.3L297.3 262.2L296.6 324.9L225.7 379.3L135.4 358.2ZM164.8 209.4L204.8 215.5L253.4 273L253.6 298.9L208.3 336.1L170.3 328Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M369.4 132.9L454.2 73.1L436 320.8L356.4 456Z" fill="#860b1a"/>
+</symbol>
+<symbol id="l16-F" viewBox="0 0 16 16">
+<path d="M5.5 0.5L15 1L14 3.5L1 2.5Z" fill="#f43d32"/>
+<path d="M1 2.5L14 3.5L13 15.5L2 13.5ZM3 4L8 4.5L11.5 8L11.5 11L8 13.5L3.5 13ZM5.5 6.5L7 7L9 9L9 9.5L7 11L6 11Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M14 3.5L15 1L14.5 10L13 15.5Z" fill="#860b1a"/>
+</symbol>
+<symbol id="l32-F" viewBox="0 0 32 32">
+<path d="M11.5 0.5L31 1.5L26.5 6.5L1 4Z" fill="#f43d32"/>
+<path d="M1 4L26.5 6.5L25 31.5L3 27ZM6 8.5L14.5 9L21 16.5L21 21.5L14.5 26.5L7 25ZM10 12.5L13 13L17 17.5L17 19.5L13 22.5L10 22Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M26.5 6.5L31 1.5L30 21L25 31.5Z" fill="#860b1a"/>
+</symbol>
+<symbol id="d-G" viewBox="0 0 512 512">
+<path d="M344 318Q446.8 361.3 441.4 258.5Q438.1 182.7 419.7 123.2" fill="none" stroke="#ff5547" stroke-width="18.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M403.8 71.5L453.3 121.9L418.1 118.1L391.3 141.1Z" fill="#ff5547"/>
+<path d="M56 146.2L227.9 107.6L381.4 155.1L198.3 214.1Z" fill="#ff5547"/>
+<path d="M198.3 214.1L381.4 155.1L361.6 352.9L200.8 440.5Z" fill="#e01b2d"/>
+<path d="M56 146.2L198.3 214.1L200.8 440.5L74.6 339.1Z" fill="#a50f20"/>
+</symbol>
+<symbol id="l-G" viewBox="0 0 512 512">
+<path d="M344 318Q446.8 361.3 441.4 258.5Q438.1 182.7 419.7 123.2" fill="none" stroke="#f43d32" stroke-width="18.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M403.8 71.5L453.3 121.9L418.1 118.1L391.3 141.1Z" fill="#f43d32"/>
+<path d="M56 146.2L227.9 107.6L381.4 155.1L198.3 214.1Z" fill="#f43d32"/>
+<path d="M198.3 214.1L381.4 155.1L361.6 352.9L200.8 440.5Z" fill="#c81426"/>
+<path d="M56 146.2L198.3 214.1L200.8 440.5L74.6 339.1Z" fill="#860b1a"/>
+</symbol>
+<symbol id="d-H" viewBox="0 0 512 512">
+<path d="M60.6 82.7L291.5 56L451.4 113.4L166.5 161.3Z" fill="#ff5547"/>
+<path d="M166.5 161.3L451.4 113.4L423.2 372.7L178.5 456ZM217.1 324L257.1 313.2L256.5 392.6L218.3 404.7ZM272.3 222.6L311.7 214.1L305.5 377L269.6 388.4ZM323 261.5L358.8 252.6L351.7 362.3L317.9 373ZM376.9 171.1L411.9 164.2L395.3 348.4L363.4 358.5Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M60.6 82.7L166.5 161.3L178.5 456L82.5 316.7Z" fill="#a50f20"/>
+</symbol>
+<symbol id="l-H" viewBox="0 0 512 512">
+<path d="M60.6 82.7L291.5 56L451.4 113.4L166.5 161.3Z" fill="#f43d32"/>
+<path d="M166.5 161.3L451.4 113.4L423.2 372.7L178.5 456ZM217.1 324L257.1 313.2L256.5 392.6L218.3 404.7ZM272.3 222.6L311.7 214.1L305.5 377L269.6 388.4ZM323 261.5L358.8 252.6L351.7 362.3L317.9 373ZM376.9 171.1L411.9 164.2L395.3 348.4L363.4 358.5Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M60.6 82.7L166.5 161.3L178.5 456L82.5 316.7Z" fill="#860b1a"/>
+</symbol>
+<symbol id="mono-E" viewBox="0 0 512 512">
+<path d="M85.6 145.6L256 70.9L426.4 145.6L256 244Z" fill="currentColor"/>
+<path d="M76.8 160.8L247.2 259.2L247.2 456L97.3 345.8ZM104.3 229.3L215.2 298.9L216.5 349.9L156.9 310.3Z" fill="currentColor" fill-rule="evenodd"/>
+<path d="M264.8 259.2L435.2 160.8L414.7 345.8L264.8 456ZM407.7 229.3L296.8 298.9L295.5 349.9L355.1 310.3Z" fill="currentColor" fill-rule="evenodd"/>
+<path d="M119.6 67.8L109.8 139.8L140 156.7Z" fill="currentColor"/>
+<path d="M135 56L159.1 161.4L200.7 141.3Z" fill="currentColor"/>
+<path d="M377 56L311.3 141.3L352.9 161.4Z" fill="currentColor"/>
+<path d="M392.4 67.8L372 156.7L402.2 139.8Z" fill="currentColor"/>
+</symbol>
+<symbol id="mask-E" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#141216"/>
+<path d="M134.9 191.2L256 138.2L377.1 191.2L256 261.1Z" fill="#ff5547"/>
+<path d="M134.9 191.2L256 261.1L256 401L149.5 322.6ZM159.2 245.3L230 289.7L230.8 322.2L192.8 296.9Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M256 261.1L377.1 191.2L362.5 322.6L256 401ZM352.8 245.3L282 289.7L281.2 322.2L319.2 296.9Z" fill="#a50f20" fill-rule="evenodd"/>
+<path d="M167.6 111L156.7 191.2L190.3 210.1Z" fill="#e01b2d"/>
+<path d="M167.6 111L190.3 210.1L229.4 191.2Z" fill="#a50f20"/>
+<path d="M344.4 111L282.6 191.2L321.7 210.1Z" fill="#e01b2d"/>
+<path d="M344.4 111L321.7 210.1L355.3 191.2Z" fill="#a50f20"/>
+</symbol>
+<symbol id="hd-E" viewBox="0 0 1011.2 240">
+<path d="M40.8 74.4L126 37.1L211.2 74.4L126 123.6Z" fill="#ff5547"/>
+<path d="M40.8 74.4L126 123.6L126 222L51.1 166.9ZM57.9 112.5L107.7 143.7L108.3 166.6L81.5 148.8Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M126 123.6L211.2 74.4L200.9 166.9L126 222ZM194.1 112.5L144.3 143.7L143.7 166.6L170.5 148.8Z" fill="#a50f20" fill-rule="evenodd"/>
+<path d="M63.8 18L56.1 74.4L79.8 87.7Z" fill="#e01b2d"/>
+<path d="M63.8 18L79.8 87.7L107.3 74.4Z" fill="#a50f20"/>
+<path d="M188.2 18L144.7 74.4L172.2 87.7Z" fill="#e01b2d"/>
+<path d="M188.2 18L172.2 87.7L195.9 74.4Z" fill="#a50f20"/>
+<g transform="translate(270 65) scale(1.1)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="hl-E" viewBox="0 0 1011.2 240">
+<path d="M40.8 74.4L126 37.1L211.2 74.4L126 123.6Z" fill="#f43d32"/>
+<path d="M40.8 74.4L126 123.6L126 222L51.1 166.9ZM57.9 112.5L107.7 143.7L108.3 166.6L81.5 148.8Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M126 123.6L211.2 74.4L200.9 166.9L126 222ZM194.1 112.5L144.3 143.7L143.7 166.6L170.5 148.8Z" fill="#860b1a" fill-rule="evenodd"/>
+<path d="M63.8 18L56.1 74.4L79.8 87.7Z" fill="#c81426"/>
+<path d="M63.8 18L79.8 87.7L107.3 74.4Z" fill="#860b1a"/>
+<path d="M188.2 18L144.7 74.4L172.2 87.7Z" fill="#c81426"/>
+<path d="M188.2 18L172.2 87.7L195.9 74.4Z" fill="#860b1a"/>
+<g transform="translate(270 65) scale(1.1)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="sd-E" viewBox="0 0 581.6 500">
+<path d="M165.5 109L290.8 54.1L416.1 109L290.8 181.3Z" fill="#ff5547"/>
+<path d="M165.5 109L290.8 181.3L290.8 326L180.6 244.9ZM190.7 164.9L263.9 210.9L264.7 244.5L225.4 218.3Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M290.8 181.3L416.1 109L401 244.9L290.8 326ZM390.9 164.9L317.7 210.9L316.9 244.5L356.2 218.3Z" fill="#a50f20" fill-rule="evenodd"/>
+<path d="M199.3 26L188.1 109L222.9 128.5Z" fill="#e01b2d"/>
+<path d="M199.3 26L222.9 128.5L263.2 109Z" fill="#a50f20"/>
+<path d="M382.3 26L318.4 109L358.7 128.5Z" fill="#e01b2d"/>
+<path d="M382.3 26L358.7 128.5L393.5 109Z" fill="#a50f20"/>
+<g transform="translate(30 380) scale(0.8)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="sl-E" viewBox="0 0 581.6 500">
+<path d="M165.5 109L290.8 54.1L416.1 109L290.8 181.3Z" fill="#f43d32"/>
+<path d="M165.5 109L290.8 181.3L290.8 326L180.6 244.9ZM190.7 164.9L263.9 210.9L264.7 244.5L225.4 218.3Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M290.8 181.3L416.1 109L401 244.9L290.8 326ZM390.9 164.9L317.7 210.9L316.9 244.5L356.2 218.3Z" fill="#860b1a" fill-rule="evenodd"/>
+<path d="M199.3 26L188.1 109L222.9 128.5Z" fill="#c81426"/>
+<path d="M199.3 26L222.9 128.5L263.2 109Z" fill="#860b1a"/>
+<path d="M382.3 26L318.4 109L358.7 128.5Z" fill="#c81426"/>
+<path d="M382.3 26L358.7 128.5L393.5 109Z" fill="#860b1a"/>
+<g transform="translate(30 380) scale(0.8)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="mono-A" viewBox="0 0 512 512">
+<path d="M102.7 65.2L309.1 72.8L442.1 169.5L208.3 179.2Z" fill="currentColor"/>
+<path d="M212 198.2L456 188.1L376.4 403.4L156.3 446.8Z" fill="currentColor"/>
+<path d="M86.6 76L193.8 191.7L139.8 433.1L56 288.5Z" fill="currentColor"/>
+</symbol>
+<symbol id="mask-A" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#141216"/>
+<path d="M134.2 117.7L293.2 123.6L401 202L219.2 209.5Z" fill="#ff5547"/>
+<path d="M219.2 209.5L401 202L341.9 362L177.8 394.3Z" fill="#e01b2d"/>
+<path d="M134.2 117.7L219.2 209.5L177.8 394.3L111 278.9Z" fill="#a50f20"/>
+</symbol>
+<symbol id="hd-A" viewBox="0 0 1011.2 240">
+<path d="M40.3 22.7L152.2 26.8L228 82L100.1 87.3Z" fill="#ff5547"/>
+<path d="M100.1 87.3L228 82L186.4 194.5L71 217.3Z" fill="#e01b2d"/>
+<path d="M40.3 22.7L100.1 87.3L71 217.3L24 136.1Z" fill="#a50f20"/>
+<g transform="translate(270 65) scale(1.1)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="hl-A" viewBox="0 0 1011.2 240">
+<path d="M40.3 22.7L152.2 26.8L228 82L100.1 87.3Z" fill="#f43d32"/>
+<path d="M100.1 87.3L228 82L186.4 194.5L71 217.3Z" fill="#c81426"/>
+<path d="M40.3 22.7L100.1 87.3L71 217.3L24 136.1Z" fill="#860b1a"/>
+<g transform="translate(270 65) scale(1.1)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="sd-A" viewBox="0 0 581.6 500">
+<path d="M164.8 32.9L329.3 39L440.8 120.1L252.8 127.9Z" fill="#ff5547"/>
+<path d="M252.8 127.9L440.8 120.1L379.6 285.6L209.9 319.1Z" fill="#e01b2d"/>
+<path d="M164.8 32.9L252.8 127.9L209.9 319.1L140.8 199.7Z" fill="#a50f20"/>
+<g transform="translate(30 380) scale(0.8)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="sl-A" viewBox="0 0 581.6 500">
+<path d="M164.8 32.9L329.3 39L440.8 120.1L252.8 127.9Z" fill="#f43d32"/>
+<path d="M252.8 127.9L440.8 120.1L379.6 285.6L209.9 319.1Z" fill="#c81426"/>
+<path d="M164.8 32.9L252.8 127.9L209.9 319.1L140.8 199.7Z" fill="#860b1a"/>
+<g transform="translate(30 380) scale(0.8)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="mono-F" viewBox="0 0 512 512">
+<path d="M209.5 56L436.3 71.9L373.6 116.2L100 88.5Z" fill="currentColor"/>
+<path d="M57.8 105.2L365.6 136.3L352.8 456L82.6 386.9ZM115.3 155.3L219.4 168.7L300 264L299.3 330.4L224.1 388L128.5 365.6ZM159.7 208L202 214.4L253.5 275.4L253.7 302.8L205.7 342.3L165.5 333.7Z" fill="currentColor" fill-rule="evenodd"/>
+<path d="M386.6 132.5L454.2 84.8L436.7 322.9L374.8 428.2Z" fill="currentColor"/>
+</symbol>
+<symbol id="mask-F" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#141216"/>
+<path d="M223.2 111L399.7 123.4L338.2 166.7L112.3 143.9Z" fill="#ff5547"/>
+<path d="M112.3 143.9L338.2 166.7L328.8 401L130.5 350.3ZM159.5 186.2L230.7 195.3L285.9 260.5L285.4 305.9L234 345.4L168.6 330.1ZM189.9 222.2L218.9 226.6L254.1 268.3L254.2 287.1L221.4 314.1L193.9 308.2Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M338.2 166.7L399.7 123.4L386.5 303L328.8 401Z" fill="#a50f20"/>
+</symbol>
+<symbol id="hd-F" viewBox="0 0 1011.2 240">
+<path d="M102.9 18L227.1 26.7L183.8 57.2L24.9 41.1Z" fill="#ff5547"/>
+<path d="M24.9 41.1L183.8 57.2L177.2 222L37.7 186.3ZM58.1 70.9L108.2 77.3L147.1 123.2L146.7 155.1L110.5 182.9L64.5 172.1ZM79.5 96.2L99.9 99.3L124.6 128.7L124.8 141.9L101.7 160.9L82.3 156.7Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M183.8 57.2L227.1 26.7L217.8 153.1L177.2 222Z" fill="#a50f20"/>
+<g transform="translate(270 65) scale(1.1)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="hl-F" viewBox="0 0 1011.2 240">
+<path d="M102.9 18L227.1 26.7L183.8 57.2L24.9 41.1Z" fill="#f43d32"/>
+<path d="M24.9 41.1L183.8 57.2L177.2 222L37.7 186.3ZM58.1 70.9L108.2 77.3L147.1 123.2L146.7 155.1L110.5 182.9L64.5 172.1ZM79.5 96.2L99.9 99.3L124.6 128.7L124.8 141.9L101.7 160.9L82.3 156.7Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M183.8 57.2L227.1 26.7L217.8 153.1L177.2 222Z" fill="#860b1a"/>
+<g transform="translate(270 65) scale(1.1)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="sd-F" viewBox="0 0 581.6 500">
+<path d="M256.9 26L439.4 38.8L375.9 83.7L142.2 60Z" fill="#ff5547"/>
+<path d="M142.2 60L375.9 83.7L366.1 326L161 273.5ZM191 103.7L264.7 113.2L321.8 180.7L321.3 227.7L268 268.4L200.4 252.6ZM222.4 141L252.4 145.6L288.8 188.8L289 208.2L255 236.1L226.5 230Z" fill="#e01b2d" fill-rule="evenodd"/>
+<path d="M375.9 83.7L439.4 38.8L425.8 224.6L366.1 326Z" fill="#a50f20"/>
+<g transform="translate(30 380) scale(0.8)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+<symbol id="sl-F" viewBox="0 0 581.6 500">
+<path d="M256.9 26L439.4 38.8L375.9 83.7L142.2 60Z" fill="#f43d32"/>
+<path d="M142.2 60L375.9 83.7L366.1 326L161 273.5ZM191 103.7L264.7 113.2L321.8 180.7L321.3 227.7L268 268.4L200.4 252.6ZM222.4 141L252.4 145.6L288.8 188.8L289 208.2L255 236.1L226.5 230Z" fill="#c81426" fill-rule="evenodd"/>
+<path d="M375.9 83.7L439.4 38.8L425.8 224.6L366.1 326Z" fill="#860b1a"/>
+<g transform="translate(30 380) scale(0.8)">
+<path d="M10 10L44 10L64 30L64 70L44 90L10 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M152 10L102 10L102 90L152 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M102 50L144 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill="currentColor"/>
+<path d="M272 38L292 38L292 100L272 100Z" fill="currentColor"/>
+<path d="M272 6L292 6L292 26L272 26Z" fill="#e01b2d"/>
+<path d="M320 0L320 90L366 90" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M394 50L432 50" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M504 10L522 10L542 30L542 70L522 90L504 90L484 70L484 30Z" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="miter" stroke-miterlimit="8"/>
+<path d="M570 0L594 0L652 100L628 100Z" fill="currentColor"/>
+<path d="M628 0L652 0L594 100L570 100Z" fill="currentColor"/>
+</g>
+</symbol>
+</svg>
+<main>
+<h1>DEViLBOX icon proposals</h1>
+<p>Eight directions for a red classic vector cube. Proposals only: nothing the app ships is changed. Today the favicon and the
+manifest icon are both the stock Vite mark (public/vite.svg), and the name is plain text in the navigation bar.</p>
+<p>How the request was read: &ldquo;classic vector cube&rdquo; is the flat-shaded or line-drawn rotating cube of Amiga demos.
+&ldquo;With a logo&rdquo; is covered both ways: the cube beside or above a DEViLBOX wordmark (the lockups), and a mark on the cube
+itself (E carries a face, F the letter D, H level bars).</p>
+<p>Every cube is a real perspective projection; marks on a face are projected with it. The wordmark is drawn as geometry and
+uses no font, so there is nothing to licence. The best three (E Face, A Tumble, F Letter) also get 16 px and 32 px drawings, a maskable version,
+a single-colour version and lockups. For the other directions the 16 and 32 px views are the full drawing scaled down.</p>
+<section class="card" id="A"><h2>A &middot; Tumble</h2><p>Solid cube in three flat reds, frozen mid-rotation. The plain classic vector cube.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-A"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-A"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-A"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 32 32" role="img"><use href="#d32-A"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#d16-A"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-A"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-A"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-A"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 32 32" role="img"><use href="#l32-A"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#l16-A"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-A"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#d16-A"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#l16-A"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+<h3>Small-size drawings, enlarged (16 px and 32 px have their own simplified geometry)</h3><div class="grid">
+<div class="pan dark"><div class="sizes"><figure><svg width="112" height="112" viewBox="0 0 16 16" role="img"><use href="#d16-A"/></svg><figcaption>16 px drawing</figcaption></figure><figure><svg width="112" height="112" viewBox="0 0 32 32" role="img"><use href="#d32-A"/></svg><figcaption>32 px drawing</figcaption></figure></div></div>
+<div class="pan light"><div class="sizes"><figure><svg width="112" height="112" viewBox="0 0 16 16" role="img"><use href="#l16-A"/></svg><figcaption>16 px drawing</figcaption></figure><figure><svg width="112" height="112" viewBox="0 0 32 32" role="img"><use href="#l32-A"/></svg><figcaption>32 px drawing</figcaption></figure></div></div>
+</div><h3>Maskable (ring = safe zone, then cropped round and rounded square) and single colour</h3><div class="grid">
+<div class="pan dark"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512"><use href="#mask-A"/><circle cx="256" cy="256" r="204.8" fill="none" stroke="#9ca3af" stroke-width="4" stroke-dasharray="14 12"/></svg><div class="round"><svg width="80" height="80" viewBox="0 0 512 512" role="img"><use href="#mask-A"/></svg></div><div class="squircle"><svg width="80" height="80" viewBox="0 0 512 512" role="img"><use href="#mask-A"/></svg></div></div></div>
+<div class="pan dark"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512" role="img"><use href="#mono-A"/></svg><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#mono-A"/></svg></div></div>
+<div class="pan light"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512" role="img"><use href="#mono-A"/></svg><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#mono-A"/></svg></div></div>
+</div><h3>Logo lockups: horizontal and stacked</h3><div class="grid">
+<div class="pan dark"><svg class="wide" viewBox="0 0 1011.2 240" role="img"><use href="#hd-A"/></svg><div style="width:60%"><svg class="wide" viewBox="0 0 581.6 500" role="img"><use href="#sd-A"/></svg></div></div>
+<div class="pan light"><svg class="wide" viewBox="0 0 1011.2 240" role="img"><use href="#hl-A"/></svg><div style="width:60%"><svg class="wide" viewBox="0 0 581.6 500" role="img"><use href="#sl-A"/></svg></div></div>
+</div>
+</section>
+<section class="card" id="B"><h2>B &middot; Wire</h2><p>Pure line vectors, all twelve edges, the hidden ones thinner.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-B"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-B"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-B"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#d-B"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-B"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-B"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-B"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-B"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#l-B"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-B"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-B"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-B"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-B"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+</section>
+<section class="card" id="C"><h2>C &middot; Glenz</h2><p>Glass vector: each face a low pyramid of four triangles in red and pale glass, the back showing through.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-C"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-C"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-C"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#d-C"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-C"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-C"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-C"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-C"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#l-C"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-C"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-C"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-C"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-C"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+</section>
+<section class="card" id="D"><h2>D &middot; Horned</h2><p>The box from the front with two horns. Reads as a devil at once, less as a demo cube.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-D"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-D"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-D"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#d-D"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-D"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-D"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-D"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-D"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#l-D"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-D"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-D"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-D"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-D"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+</section>
+<section class="card" id="E"><h2>E &middot; Face</h2><p>Corner view. One eye cut through each lower face; the perspective alone gives the frown. Two faceted horns on the top corners.</p>
+<p class="rec">Recommended: it is the only one that says both devil and vector cube, and its two eyes still read at 16 px.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-E"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-E"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-E"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 32 32" role="img"><use href="#d32-E"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#d16-E"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-E"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-E"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-E"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 32 32" role="img"><use href="#l32-E"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#l16-E"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-E"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#d16-E"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#l16-E"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+<h3>Small-size drawings, enlarged (16 px and 32 px have their own simplified geometry)</h3><div class="grid">
+<div class="pan dark"><div class="sizes"><figure><svg width="112" height="112" viewBox="0 0 16 16" role="img"><use href="#d16-E"/></svg><figcaption>16 px drawing</figcaption></figure><figure><svg width="112" height="112" viewBox="0 0 32 32" role="img"><use href="#d32-E"/></svg><figcaption>32 px drawing</figcaption></figure></div></div>
+<div class="pan light"><div class="sizes"><figure><svg width="112" height="112" viewBox="0 0 16 16" role="img"><use href="#l16-E"/></svg><figcaption>16 px drawing</figcaption></figure><figure><svg width="112" height="112" viewBox="0 0 32 32" role="img"><use href="#l32-E"/></svg><figcaption>32 px drawing</figcaption></figure></div></div>
+</div><h3>Maskable (ring = safe zone, then cropped round and rounded square) and single colour</h3><div class="grid">
+<div class="pan dark"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512"><use href="#mask-E"/><circle cx="256" cy="256" r="204.8" fill="none" stroke="#9ca3af" stroke-width="4" stroke-dasharray="14 12"/></svg><div class="round"><svg width="80" height="80" viewBox="0 0 512 512" role="img"><use href="#mask-E"/></svg></div><div class="squircle"><svg width="80" height="80" viewBox="0 0 512 512" role="img"><use href="#mask-E"/></svg></div></div></div>
+<div class="pan dark"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512" role="img"><use href="#mono-E"/></svg><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#mono-E"/></svg></div></div>
+<div class="pan light"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512" role="img"><use href="#mono-E"/></svg><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#mono-E"/></svg></div></div>
+</div><h3>Logo lockups: horizontal and stacked</h3><div class="grid">
+<div class="pan dark"><svg class="wide" viewBox="0 0 1011.2 240" role="img"><use href="#hd-E"/></svg><div style="width:60%"><svg class="wide" viewBox="0 0 581.6 500" role="img"><use href="#sd-E"/></svg></div></div>
+<div class="pan light"><svg class="wide" viewBox="0 0 1011.2 240" role="img"><use href="#hl-E"/></svg><div style="width:60%"><svg class="wide" viewBox="0 0 581.6 500" role="img"><use href="#sl-E"/></svg></div></div>
+</div>
+</section>
+<section class="card" id="F"><h2>F &middot; Letter</h2><p>The D of DEViLBOX cut through the large face, projected with the cube.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-F"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-F"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-F"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 32 32" role="img"><use href="#d32-F"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#d16-F"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-F"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-F"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-F"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 32 32" role="img"><use href="#l32-F"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#l16-F"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-F"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#d16-F"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 16 16" role="img"><use href="#l16-F"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+<h3>Small-size drawings, enlarged (16 px and 32 px have their own simplified geometry)</h3><div class="grid">
+<div class="pan dark"><div class="sizes"><figure><svg width="112" height="112" viewBox="0 0 16 16" role="img"><use href="#d16-F"/></svg><figcaption>16 px drawing</figcaption></figure><figure><svg width="112" height="112" viewBox="0 0 32 32" role="img"><use href="#d32-F"/></svg><figcaption>32 px drawing</figcaption></figure></div></div>
+<div class="pan light"><div class="sizes"><figure><svg width="112" height="112" viewBox="0 0 16 16" role="img"><use href="#l16-F"/></svg><figcaption>16 px drawing</figcaption></figure><figure><svg width="112" height="112" viewBox="0 0 32 32" role="img"><use href="#l32-F"/></svg><figcaption>32 px drawing</figcaption></figure></div></div>
+</div><h3>Maskable (ring = safe zone, then cropped round and rounded square) and single colour</h3><div class="grid">
+<div class="pan dark"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512"><use href="#mask-F"/><circle cx="256" cy="256" r="204.8" fill="none" stroke="#9ca3af" stroke-width="4" stroke-dasharray="14 12"/></svg><div class="round"><svg width="80" height="80" viewBox="0 0 512 512" role="img"><use href="#mask-F"/></svg></div><div class="squircle"><svg width="80" height="80" viewBox="0 0 512 512" role="img"><use href="#mask-F"/></svg></div></div></div>
+<div class="pan dark"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512" role="img"><use href="#mono-F"/></svg><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#mono-F"/></svg></div></div>
+<div class="pan light"><div class="sizes"><svg width="120" height="120" viewBox="0 0 512 512" role="img"><use href="#mono-F"/></svg><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#mono-F"/></svg></div></div>
+</div><h3>Logo lockups: horizontal and stacked</h3><div class="grid">
+<div class="pan dark"><svg class="wide" viewBox="0 0 1011.2 240" role="img"><use href="#hd-F"/></svg><div style="width:60%"><svg class="wide" viewBox="0 0 581.6 500" role="img"><use href="#sd-F"/></svg></div></div>
+<div class="pan light"><svg class="wide" viewBox="0 0 1011.2 240" role="img"><use href="#hl-F"/></svg><div style="width:60%"><svg class="wide" viewBox="0 0 581.6 500" role="img"><use href="#sl-F"/></svg></div></div>
+</div>
+</section>
+<section class="card" id="G"><h2>G &middot; Tail</h2><p>Flat cube with a pointed tail coming round from behind.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-G"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-G"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-G"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#d-G"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-G"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-G"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-G"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-G"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#l-G"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-G"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-G"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-G"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-G"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+</section>
+<section class="card" id="H"><h2>H &middot; Levels</h2><p>Four level bars cut through the front face: the music box.</p>
+<div class="grid">
+<div class="pan dark"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#d-H"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#d-H"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#d-H"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#d-H"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-H"/></svg><figcaption>16</figcaption></figure></div></div>
+<div class="pan light"><svg class="big" viewBox="0 0 512 512" role="img"><use href="#l-H"/></svg><div class="sizes"><figure><svg width="180" height="180" viewBox="0 0 512 512" role="img"><use href="#l-H"/></svg><figcaption>180</figcaption></figure><figure><svg width="64" height="64" viewBox="0 0 512 512" role="img"><use href="#l-H"/></svg><figcaption>64</figcaption></figure><figure><svg width="32" height="32" viewBox="0 0 512 512" role="img"><use href="#l-H"/></svg><figcaption>32</figcaption></figure><figure><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-H"/></svg><figcaption>16</figcaption></figure></div></div>
+</div><h3>Phone home screen and browser tab</h3><div class="grid">
+<div class="pan" style="background:none;padding:0"><div class="phone"><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile"><svg width="44" height="44" viewBox="0 0 512 512" role="img"><use href="#d-H"/></svg></div><div class="lab">DEViLBOX</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div><div><div class="tile ph"></div><div class="lab">&nbsp;</div></div></div></div>
+<div class="pan" style="background:none;padding:0"><div class="tabs d"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#d-H"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div><div class="tabs l"><div class="tab"><svg width="16" height="16" viewBox="0 0 512 512" role="img"><use href="#l-H"/></svg><span>DEViLBOX</span><span class="x">&#215;</span></div></div></div></div>
+</section>
+</main></body></html>
