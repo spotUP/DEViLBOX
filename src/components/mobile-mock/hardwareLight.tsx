@@ -23,6 +23,7 @@ import React, { useId, useState } from 'react';
 import { COLOUR_CATEGORIES, lchToHex, linearToLab, parse, themeCategoryColors, type ColourCategory } from '@stores/instrumentCategoryColors';
 import { useThemeStore } from '@stores/useThemeStore';
 import { TouchButton } from './mockParts';
+import { keyEdge } from './Db303SilverLook';
 
 /** The widest chroma at this lightness and hue that sRGB can show. */
 const fit = (L: number, C: number, hue: number): string => {
@@ -66,8 +67,9 @@ const UNLIT = 'radial-gradient(ellipse 95% 135% at 10% 0%,rgba(7,7,10,0) 0%,rgba
 const BACK = `radial-gradient(ellipse 70% 80% at 100% 100%,${fill(0.16)} 0%,${fill(0)} 70%)`;
 /** A ridge that faces the lamp: brightest at the left, fading along its length. */
 const RIDGE = `linear-gradient(90deg,var(--hwl-rim) 0%,${wash(0.75)} 40%,${wash(0.18)} 100%)`;
-const KEY = `border:0;background-color:#131317;background-image:linear-gradient(168deg,${wash(0.34)} 0%,${wash(0.08)} 22%,rgba(0,0,0,0) 55%,${fill(0.16)} 100%);box-shadow:inset 1px 1px 0 var(--hwl-rim),inset -1px -1px 0 ${fill(0.45)},-1px -1px 0 #000,2px 2px 0 #000,4px 6px 6px rgba(0,0,0,.6)`;
-const KEY_DOWN = `background-image:linear-gradient(180deg,${wash(0.12)},rgba(0,0,0,0));box-shadow:inset 1px 1px 0 ${wash(0.6)},-1px -1px 0 #000,1px 1px 0 #000`;
+const KEY_EDGE = keyEdge('#000', '#000');
+const KEY = `border:0;background-color:#131317;background-image:linear-gradient(168deg,${wash(0.34)} 0%,${wash(0.08)} 22%,rgba(0,0,0,0) 55%,${fill(0.16)} 100%);box-shadow:inset 1px 1px 1px var(--hwl-rim),inset 0 0 0 1px ${fill(0.45)},${KEY_EDGE},2px 2px 0 1px #000,4px 6px 6px rgba(0,0,0,.6)`;
+const KEY_DOWN = `background-image:linear-gradient(180deg,${wash(0.12)},rgba(0,0,0,0));box-shadow:inset 0 0 0 1px ${wash(0.6)},${KEY_EDGE}`;
 const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c0812 45%,#120306 100%);box-shadow:0 0 0 1px #000,0 -1px 0 1px ${wash(0.4)}`;
 /** A lit lamp is white hot in the middle with a red bloom, so it stays a lamp when the light itself is red. */
 const LAMP_ON = 'background:radial-gradient(circle at 46% 42%,#fff 0%,#fff3ec 32%,#ff7a66 62%,#e0281c 100%);box-shadow:0 0 0 1px #5a0e0a,0 0 3px 1px rgba(255,225,210,.95),0 0 12px 5px rgba(255,60,40,.6)';

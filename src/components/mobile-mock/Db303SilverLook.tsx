@@ -45,8 +45,12 @@ const RIDGE = 'linear-gradient(90deg,#fff 0%,#f4f4f8 40%,#d9d8e0 100%)';
 /** The underside of a moulded step: the face turns away from the lamp. */
 const UNDER = 'linear-gradient(180deg,rgba(52,44,88,0),rgba(52,44,88,.2))';
 /** A chrome key cap: white top and left edge, face light to darker downward, black side on the right and below, soft shadow. */
-const KEY = 'border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,-1px -1px 0 #77787a,2px 2px 0 #0e0e10,4px 6px 6px rgba(20,18,26,.42)';
-const KEY_DOWN = 'background-image:linear-gradient(180deg,#e9e9ec 0%,#dcdce0 50%,#c9c9cd 100%);box-shadow:inset 1px 1px 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,-1px -1px 0 #77787a,1px 1px 0 #0e0e10,2px 2px 3px rgba(20,18,26,.4);transform:translate(1px,1px)';
+/** The edge of a key: one grey ring and the dark side stepped one pixel at a time. Spread shadows follow the corner
+ *  radius, so the line is whole at all four corners (two offset shadows left the top right and bottom left open). */
+export const keyEdge = (ring: string, side: string): string => `0 0 0 1px ${ring},1px 1px 0 1px ${side}`;
+const KEY_EDGE = keyEdge('#77787a', '#0e0e10');
+const KEY = `border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 0 1px #0e0e10,4px 6px 6px rgba(20,18,26,.42)`;
+const KEY_DOWN = `background-image:linear-gradient(180deg,#e9e9ec 0%,#dcdce0 50%,#c9c9cd 100%);box-shadow:inset 1px 1px 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 3px rgba(20,18,26,.4);transform:translate(1px,1px)`;
 const LAMP_OFF = 'background:radial-gradient(circle at 36% 30%,#b06a80 0%,#6b1a3b 38%,#3a0a1c 100%);box-shadow:0 0 0 1px #2a1820,0 1px 0 1px rgba(255,255,255,.5)';
 const LAMP_ON = 'background:radial-gradient(circle at 42% 38%,#fff 0%,#ffd2c8 22%,#f4554f 55%,#c2271f 100%);box-shadow:0 0 0 1px #7a1a16,0 0 7px 3px rgba(244,85,79,.6),0 0 2px 1px rgba(255,190,170,.9)';
 const INK = '#121214';
