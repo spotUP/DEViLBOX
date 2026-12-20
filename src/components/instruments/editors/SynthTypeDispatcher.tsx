@@ -1930,6 +1930,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <WasmInfoEditor
             synthType={instrument.synthType}
             instrumentName={instrument.name}
+            instrumentId={instrument.id}
           />
         </Suspense>
       </div>

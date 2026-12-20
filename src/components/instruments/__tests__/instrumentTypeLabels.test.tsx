@@ -25,6 +25,9 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import { InstrumentList } from '../InstrumentList';
 import { instrumentTypeLabel } from '../instrumentListColumns';
 import { EditorHeader } from '../shared/EditorHeader';
+import { WasmInfoEditor } from '../controls/WasmInfoEditor';
+import { getEditorMode } from '../editors/UnifiedInstrumentEditor';
+import { useFormatStore } from '@stores/useFormatStore';
 
 const bytes = (path: string) => new Uint8Array(readFileSync(`public/data/songs/${path}`)).buffer;
 // The app's load route; its engine start needs a real AudioContext, so the instruments go to the store directly.
@@ -72,11 +75,45 @@ describe('instrument type labels', () => {
     expect(screen.getByTitle('Switch synth type').textContent).toBe('SunTronic');
   });
 
-  it('no instrument type is shown as "???"', () => {
+  const allTypes = () => {
     const source = readFileSync('src/types/instrument/base.ts', 'utf8');
     const union = source.slice(source.indexOf('export type SynthType ='));
     const types = [...union.slice(0, union.indexOf("';")).matchAll(/^\s*\|\s*'([^']+)'/gm)].map((m) => m[1]);
     expect(types.length).toBeGreaterThan(300);
-    expect(types.filter((t) => getInstrumentSynthInfo({ synthType: t } as InstrumentConfig).shortName === '???')).toEqual([]);
+    return types;
+  };
+
+  it('no instrument type is shown as "???"', () => {
+    expect(allTypes().filter((t) => getInstrumentSynthInfo({ synthType: t } as InstrumentConfig).shortName === '???')).toEqual([]);
+  });
+
+  it('no instrument type opens an editor that says "Unknown format"', () => {
+    const modes = allTypes().map((t) => [t, getEditorMode({ id: 1, name: '', synthType: t } as InstrumentConfig)] as const);
+    expect(modes.filter(([, mode]) => !mode)).toEqual([]);
+    const info = modes.filter(([, mode]) => mode === 'wasm-info').map(([t]) => t);
+    expect(info).toContain('AProSysSynth');
+    expect(info.filter((t) => {
+      const { container } = render(<WasmInfoEditor synthType={t as never} />);
+      const unknown = /unknown format/i.test(container.textContent ?? '');
+      cleanup();
+      return unknown;
+    })).toEqual([]);
+  });
+
+  it('cliffs.aps: the AProSys editor shows the parameters of the instrument record in the file', () => {
+    const file = bytes('aprosys/Petter A. Urkedal/cliffs.aps');
+    const view = new DataView(file);
+    let at = 8; // the instruments are the fifth length-prefixed section
+    for (let i = 0; i < 4; i++) at += 4 + view.getUint32(at);
+    const record = at + 4 + 26; // instrument 2
+    useFormatStore.setState({ uadeEditableFileData: file });
+    render(<WasmInfoEditor synthType="AProSysSynth" instrumentId={2} />);
+    const value = (name: string) => screen.getByText(name).nextElementSibling!.textContent;
+    expect(value('Note record')).toBe(String(view.getUint8(record)));
+    expect(value('Note sound')).toMatch(/Generated wave|Moving window/);
+    expect(value('Envelope 1 speed')).toBe(String(view.getUint8(record + 0x10)));
+    expect(value('Envelope 0 release start')).toBe(String(view.getUint16(record + 8)));
+    expect(value('Period offset')).toBe(String(view.getInt8(record + 0x12)));
+    useFormatStore.setState({ uadeEditableFileData: null });
   });
 });

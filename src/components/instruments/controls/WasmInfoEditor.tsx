@@ -5,7 +5,7 @@
  * Used for Tier 3/4 formats where the WASM engine has no instrument param API.
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import type { SynthType } from '@/types/instrument/base';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -13,10 +13,14 @@ import { NUADE_FORMATS } from '@/engine/nuade/nuadeFormats';
 import { nuadeSongCredit } from '@/engine/nuade/nuadeCredits';
 import { FormatEngineSelect } from '@components/common/FormatEngineSelect';
 import { ownEngineRowForFile } from '@/engine/nuade/enginePickerFormats';
+import { getSynthInfo } from '@constants/synthCategories';
+import { isAProSysModule, readAProSysInstrument } from '@lib/import/formats/AProSysParser';
+import { SectionLabel } from '@components/instruments/shared/SectionLabel';
 
 interface WasmInfoEditorProps {
   synthType: SynthType;
   instrumentName?: string;
+  instrumentId?: number;
 }
 
 const FORMAT_INFO: Record<string, { name: string; description: string; color: string }> = {
@@ -135,6 +139,11 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
     description: 'nuade (emoon/nuade): native C ports of the UADE players, one engine for the whole song. The player that runs is named by the loaded format.',
     color: 'var(--color-success)',
   },
+  AProSysSynth: {
+    name: 'AProSys',
+    description: 'AProSys by Petter A. Urkedal (Amiga). The player generates the sound every tick from four envelopes, or moves a window over a sample.',
+    color: 'var(--color-success)',
+  },
   UADESynth: {
     name: 'UADE',
     description: 'Unix Amiga Delitracker Emulator. Playback-only engine for 130+ exotic Amiga tracker formats — load a file to play, instruments are managed by the underlying replayer.',
@@ -142,8 +151,36 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
   },
 };
 
-export const WasmInfoEditor: React.FC<WasmInfoEditorProps> = ({ synthType, instrumentName }) => {
-  const info = FORMAT_INFO[synthType];
+/** The instrument's record in the loaded AProSys song, as its player reads it. */
+const AProSysParameters: React.FC<{ instrumentId: number; color: string }> = ({ instrumentId, color }) => {
+  const uadeFile = useFormatStore((s) => s.uadeEditableFileData);
+  const nuadeFile = useFormatStore((s) => s.nuadeFileData);
+  const groups = useMemo(() => {
+    const song = [uadeFile, nuadeFile].find((b) => b && isAProSysModule(new Uint8Array(b)));
+    return song ? readAProSysInstrument(new Uint8Array(song), instrumentId - 1) : null;
+  }, [uadeFile, nuadeFile, instrumentId]);
+  if (!groups) return <div className="text-text-muted text-xs">Load the AProSys song to see this instrument's parameters.</div>;
+  return (
+    <div className="grid grid-cols-2 gap-4">
+      {groups.map((group) => (
+        <div key={group.label}>
+          <SectionLabel label={group.label} color={color} />
+          {group.rows.map(([name, value]) => (
+            <div key={name} className="flex justify-between gap-2 text-xs">
+              <span className="text-text-secondary">{name}</span>
+              <span className="text-text-primary font-mono">{value}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const WasmInfoEditor: React.FC<WasmInfoEditorProps> = ({ synthType, instrumentName, instrumentId }) => {
+  // A type without its own text here is shown under its catalog name.
+  const catalog = getSynthInfo(synthType);
+  const info = FORMAT_INFO[synthType] ?? (catalog.shortName === '???' ? undefined : { name: catalog.name, description: catalog.description, color: 'var(--color-accent)' });
   // The loaded song's format, when nuade has a player for it: its engine choice is made here.
   const nuadePlayerId = useFormatStore((s) => s.nuadePlayerId);
   const sourceFileName = useFormatStore((s) => s.sourceFileName);
@@ -165,6 +202,7 @@ export const WasmInfoEditor: React.FC<WasmInfoEditorProps> = ({ synthType, instr
         <div className="text-text-muted text-xs">Instrument: {instrumentName}</div>
       )}
       <div className="text-text-muted text-xs leading-relaxed">{info.description}</div>
+      {synthType === 'AProSysSynth' && instrumentId !== undefined && <AProSysParameters instrumentId={instrumentId} color={info.color} />}
       {nuadeRow && (
         <div className="flex flex-col gap-1 mt-1">
           <div className="text-text-muted text-[10px] font-mono">{nuadeRow.label} plays on</div>
@@ -173,7 +211,9 @@ export const WasmInfoEditor: React.FC<WasmInfoEditorProps> = ({ synthType, instr
         </div>
       )}
       <div className="text-text-muted text-[10px] mt-2 border-t border-dark-border/30 pt-2">
-        Playback-only format — instrument parameters are handled internally by the WASM replayer engine.
+        {synthType === 'AProSysSynth'
+          ? 'Read from the song file. These parameters cannot be edited here.'
+          : 'Playback-only format — instrument parameters are handled internally by the WASM replayer engine.'}
       </div>
     </div>
   );
