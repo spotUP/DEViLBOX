@@ -10,7 +10,7 @@
  *   tracks: 4-byte entries, the grid cells (AProSysEncoder.ts).
  * Grid: one pattern per step (step.rows rows, 4 channels); song positions walk the order list. Each cell is the track
  * entry its voice reads at that row, so a track shared by several steps or voices is one stored cell (propagateSharedCells).
- * Grid note = stored note + the step cell's note + the octave in force when the step first plays (noteOffset).
+ * Grid note = stored note + the step cell's note + the octave in force when the step plays (noteOffset).
  * Playback stays UADE; edits reach the module in place through getCellFileOffset (fixed 4-byte cells, byte-exact).
  */
 
@@ -152,55 +152,106 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
   const voiceCell = (s: number, v: number) => stepAt(s) + 2 + v * 6;
   const rowsOf = (s: number) => Math.max(1, buf[stepAt(s) + 1]);
 
-  // Walk the order list as fetch_order does, recording the octave each step is first played with.
+  // Walk the order list as fetch_order does: a Repeat plays its part again, a Jump to an entry already read loops the song.
+  // A step played under a second octave gets a pattern of its own (after the steps' own), so every note shows as it sounds.
   const positions: number[] = [];
-  const stepOctave = new Map<number, number>();
+  const played: { step: number; octave: number | null }[] = Array.from({ length: numSteps }, (_, step) => ({ step, octave: null }));
+  const patternFor = (step: number, octave: number): number => {
+    const own = played[step]!;
+    own.octave ??= octave;
+    if (own.octave === octave) return step;
+    const at = played.findIndex((x, i) => i >= numSteps && x.step === step && x.octave === octave);
+    return at >= 0 ? at : played.push({ step, octave }) - 1;
+  };
+  const firstPosition = new Map<number, number>();
+  let restartPosition = 0;
   let octave = 0;
-  let speed = 6;
+  let speed = 0;
+  let initialSpeed = 0;
+  const speeds: number[] = []; // the order list's speed at each song position
+  let repeatLeft = -1;
   const orderEntries = order.len >> 1;
-  for (let pos = 0, guard = 0; pos >= 0 && pos < orderEntries && guard < 1024; guard++) {
+  for (let pos = 0, guard = 0; pos < orderEntries && guard < 4096; guard++) {
     const b0 = buf[order.at + pos * 2];
     const b1 = buf[order.at + pos * 2 + 1];
     const cmd = b0 & 0xe0;
+    if (!firstPosition.has(pos)) firstPosition.set(pos, positions.length);
     if (cmd === 0x00) break;
     if (cmd === 0x20) {
       for (let i = 0; i < (b0 & 0x1f); i++) {
         const s = b1 + i;
         if (s >= numSteps) continue;
-        positions.push(s);
-        if (!stepOctave.has(s)) stepOctave.set(s, octave);
+        if (positions.length === 0) initialSpeed = speed;
+        positions.push(patternFor(s, octave));
+        speeds.push(speed);
       }
+    } else if (cmd === 0x40) {
+      if (repeatLeft < 0) repeatLeft = b0 & 0x1f;
+      repeatLeft = (repeatLeft - 1) & 0xff;
+      if (repeatLeft !== 0) {
+        pos = (pos + b1) & 0xff;
+        continue;
+      }
+      repeatLeft = -1;
     } else if (cmd === 0x60) {
-      const rel = b1 >= 0x80 ? b1 - 0x100 : b1;
-      if (rel <= 0) break; // backward jump = the song loops
-      pos += rel;
-      continue;
+      pos = (pos + b1) & 0xff;
+      const target = firstPosition.get(pos);
+      if (target === undefined) continue;
+      restartPosition = target;
+      break;
     } else if (cmd === 0x80) octave = b1 & 0x3f;
-    else if (cmd === 0xa0 && b1 > 0) speed = b1;
+    else if (cmd === 0xa0) speed = b1;
     pos++;
   }
+  const numPatterns = played.length;
+  const stepOf = (p: number): number => played[p]?.step ?? -1;
 
   const cellOffset = (p: number, r: number, ch: number): number => {
-    if (p < 0 || p >= numSteps || ch < 0 || ch >= NUM_CH || r < 0 || r >= rowsOf(p)) return -1;
-    const vc = voiceCell(p, ch);
+    const step = stepOf(p);
+    if (step < 0 || ch < 0 || ch >= NUM_CH || r < 0 || r >= rowsOf(step)) return -1;
+    const vc = voiceCell(step, ch);
     if ((buf[vc] & 0x3f) === NO_NOTE) return -1; // voice silent for this step: it reads no track
     const off = tracks.at + (((buf[vc + 4] << 8) | buf[vc + 5]) + r) * 4;
     return off + 4 <= tracks.at + tracks.len ? off : -1;
   };
   const noteOffset = (p: number, _r: number, ch: number): number | null => {
-    if (p < 0 || p >= numSteps) return null;
-    const n = buf[voiceCell(p, ch)] & 0x3f;
-    return n === NO_NOTE ? null : n + (stepOctave.get(p) ?? 0);
+    const step = stepOf(p);
+    if (step < 0) return null;
+    const n = buf[voiceCell(step, ch)] & 0x3f;
+    return n === NO_NOTE ? null : n + (played[p]!.octave ?? 0);
   };
 
-  const patterns: Pattern[] = Array.from({ length: numSteps }, (_, p) => ({
+  // The player adds the step cell's instrument to the entry's; an instrument-direct entry plays the step cell's own
+  // instrument and its byte 1 moves the sample record (aprosys.c select_sound).
+  const playInstrumentTranspose = (p: number, r: number, ch: number): number => {
+    const off = cellOffset(p, r, ch);
+    if (off < 0) return 0;
+    const base = buf[voiceCell(stepOf(p), ch) + 1];
+    return buf[off + 2] & 0x80 ? base - buf[off + 1] : base;
+  };
+
+  // A row lasts the step's duration times the speed, in a byte; a started note's tempo entry replaces the duration from
+  // its row to the end of the step (aprosys.c load_step, start_note).
+  const rowTicks = positions.map((p, i) => {
+    const step = stepOf(p);
+    let ticks = (buf[stepAt(step)] * speeds[i]!) & 0xff;
+    return Array.from({ length: rowsOf(step) }, (_, r) => {
+      for (let ch = 0; ch < NUM_CH; ch++) {
+        const off = cellOffset(p, r, ch);
+        if (off >= 0 && (buf[off] & 0x3f) !== NO_NOTE && buf[off + 2] & 0x40) ticks = ((buf[off + 2] & 0x3f) * speeds[i]!) & 0xff;
+      }
+      return ticks;
+    });
+  });
+
+  const patterns: Pattern[] = played.map(({ step, octave: base }, p) => ({
     id: `pattern-${p}`,
-    name: `Step ${p}`,
-    length: rowsOf(p),
+    name: p < numSteps ? `Step ${step}` : `Step ${step}, octave base ${base}`,
+    length: rowsOf(step),
     channels: Array.from({ length: NUM_CH }, (_, ch) => ({
       id: `channel-${ch}`, name: `Channel ${ch + 1}`, muted: false, solo: false, collapsed: false, volume: 100,
       pan: ch === 0 || ch === 3 ? -50 : 50, instrumentId: null, color: null,
-      rows: Array.from({ length: rowsOf(p) }, (_, r) => {
+      rows: Array.from({ length: rowsOf(step) }, (_, r) => {
         const off = cellOffset(p, r, ch);
         if (off < 0) return emptyCell();
         const cell = decodeAProSysCell(buf.subarray(off, off + 4));
@@ -211,7 +262,7 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
     })),
     importMetadata: {
       sourceFormat: 'MOD' as const, sourceFile: filename, importedAt: new Date().toISOString(),
-      originalChannelCount: NUM_CH, originalPatternCount: numSteps, originalInstrumentCount: 0,
+      originalChannelCount: NUM_CH, originalPatternCount: numPatterns, originalInstrumentCount: 0,
     },
   }));
 
@@ -238,11 +289,12 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
     instruments,
     songPositions: positions.length ? positions : [0],
     songLength: positions.length || 1,
-    restartPosition: 0,
+    restartPosition,
     numChannels: NUM_CH,
-    initialSpeed: speed,
+    initialSpeed: initialSpeed || 6,
     initialBPM: 125,
     linearPeriods: false,
+    uadePlayerTickGrid: true,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
@@ -251,7 +303,7 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
       bytesPerCell: 4,
       rowsPerPattern: rowsOf(0),
       numChannels: NUM_CH,
-      numPatterns: numSteps,
+      numPatterns,
       moduleSize: buffer.byteLength,
       encodeCell: encodeAProSysCell,
       encodeOverStored: true,
@@ -259,6 +311,8 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
       getCellFileOffset: cellOffset,
       propagateSharedCells: true,
       noteOffset,
+      playInstrumentTranspose,
+      rowTicks,
     } satisfies UADEPatternLayout,
   };
 }

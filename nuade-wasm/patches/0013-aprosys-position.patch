@@ -1,0 +1,167 @@
+--- a/include/nuade/players/aprosys.h
++++ b/include/nuade/players/aprosys.h
+@@ -24,6 +24,7 @@
+ #define APS_TICK_LENGTH 14187
+ 
+ #define APS_ENVELOPES 4
++#define APS_ENTRY_NOT_READ 0xffffffffu
+ 
+ typedef struct ApsPlayer ApsPlayer;
+ 
+@@ -32,6 +33,16 @@
+     bool ended;  // the order list reached its end command: the player stops the audio
+ } ApsTickResult;
+ 
++// Where the song is.
++typedef struct ApsPosition {
++    bool valid;    // a step plays
++    uint32_t step; // number of the sounding step, counted along the song with its repeats written out; the song's
++                   // backward jump returns it to the step it jumps to
++    uint32_t row;  // row of that step
++    uint32_t rows;
++    uint32_t ticks; // length of that row
++} ApsPosition;
++
+ // What voice (0-based) last started: the note in semitones from C-0 (-1 if none yet) and the instrument (-1 if none).
+ typedef struct ApsVoiceState {
+     int note;
+@@ -105,6 +116,10 @@
+     uint8_t repeat_left; // passes left of a counted repeat entry; APS_NO_REPEAT when none runs
+     uint8_t jump_budget;
+     uint8_t period_base; // period table position of note 0
++    // The song position (DEViLBOX, nuade-wasm/patches/0013): the steps as they are played, repeats written out
++    uint32_t steps_started;     // steps of the song started; the sounding one is the last
++    uint32_t first_step[256];   // per order entry: steps_started when it was first read; APS_ENTRY_NOT_READ before
++    ApsPosition shown;          // the sounding row; stays on the song's last one while the player reads past the steps
+     bool looped;
+     bool ended;
+     bool key_only; // keyboard voice (DEViLBOX, nuade-wasm/patches/0009): the voices run, the sequencer does not
+@@ -139,6 +154,8 @@
+ 
+ ApsVoiceState aps_voice_state(const ApsPlayer* player, int voice);
+ 
++ApsPosition aps_position(const ApsPlayer* player);
++
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ ApsPlayer* aps_from_nuade(NuadeSong* song);
+ 
+--- a/players/aprosys/aprosys.c
++++ b/players/aprosys/aprosys.c
+@@ -123,6 +123,13 @@
+             p->voices[i].irq_pending = true;
+         }
+     }
++    if (p->step + APS_STEP_SIZE + 4 <= m->tracks) { // a length long ends the step section
++        p->shown = (ApsPosition) { .valid = true,
++                                   .step = p->steps_started - 1,
++                                   .row = p->row,
++                                   .rows = aps_step(m, p->step).rows,
++                                   .ticks = p->row_ticks };
++    }
+ }
+ 
+ // The sequencer
+@@ -130,6 +137,9 @@
+ // A step starts: the row length and each voice's first track entry
+ static void load_step(ApsPlayer* p) {
+     const ApsModule* m = &p->module;
++    if (p->step + APS_STEP_SIZE + 4 <= m->tracks) { // a length long ends the step section
++        p->steps_started++;
++    }
+     p->row_ticks = (uint8_t)(aps_step(m, p->step).duration * p->speed);
+     for (uint32_t i = 0; i < APS_VOICES; i++) {
+         p->voices[i].track = m->tracks + (uint32_t)aps_cell(m, p->step, i).track * APS_TRACK_ENTRY_SIZE;
+@@ -142,6 +152,9 @@
+         p->looped = true;
+     }
+     p->order_pos = (uint8_t)(p->order_pos + entry->param);
++    if (entry->command == ApsOrder_Jump && p->first_step[p->order_pos] != APS_ENTRY_NOT_READ) {
++        p->steps_started = p->first_step[p->order_pos];
++    }
+     return --p->jump_budget != 0;
+ }
+ 
+@@ -150,6 +163,9 @@
+     const ApsModule* m = &p->module;
+     for (uint32_t n = 0; n < SEQUENCER_LIMIT; n++) {
+         const ApsOrderEntry entry = aps_order_entry(m, p->order_pos);
++        if (p->first_step[p->order_pos] == APS_ENTRY_NOT_READ) {
++            p->first_step[p->order_pos] = p->steps_started;
++        }
+         switch (entry.command) {
+             case ApsOrder_End:
+                 return false;
+@@ -298,6 +314,11 @@
+     p->repeat_left = APS_NO_REPEAT;
+     p->jump_budget = JUMP_BUDGET;
+     p->period_base = 0;
++    p->steps_started = 0;
++    p->shown = (ApsPosition) { 0 };
++    for (uint32_t i = 0; i < 256; i++) {
++        p->first_step[i] = APS_ENTRY_NOT_READ;
++    }
+     p->looped = false;
+     p->ended = false;
+     p->key_only = false;
+@@ -437,6 +458,10 @@
+     return true;
+ }
+ 
++ApsPosition aps_position(const ApsPlayer* player) {
++    return player->shown;
++}
++
+ ApsVoiceState aps_voice_state(const ApsPlayer* p, int voice) {
+     const ApsVoice* v = &p->voices[voice];
+     return (ApsVoiceState) { .note = v->shown_note, .instrument = v->shown_instrument };
+--- a/players/aprosys/aprosys_nuade.c
++++ b/players/aprosys/aprosys_nuade.c
+@@ -7,10 +7,6 @@
+ #include <nuade/players/aprosys.h>
+ #include <stdio.h>
+ 
+-// Ticks one row of the display grid spans: rows have their own lengths (step duration times the speed command), so the
+-// grid is a display choice only.
+-#define APS_GRID_TICKS 6
+-
+ static NuadeProbe aprosys_probe(const uint8_t* data, size_t size, const char* filename) {
+     (void)filename;
+     return aps_probe(data, size) ? NuadeProbe_Supported : NuadeProbe_Unsupported;
+@@ -59,18 +55,23 @@
+ 
+ static uint32_t aprosys_voice_info(void* user_data, NuadeVoiceInfo* out, uint32_t cap) {
+     const ApsPlayer* player = (const ApsPlayer*)user_data;
++    const ApsPosition p = aps_position(player);
+     const uint32_t count = cap < APS_VOICES ? cap : APS_VOICES;
+     for (uint32_t i = 0; i < count; i++) {
+         const ApsVoiceState state = aps_voice_state(player, (int)i);
+-        out[i] = (NuadeVoiceInfo) { .note = state.note, .instrument = state.instrument };
++        out[i] = (NuadeVoiceInfo) {
++            .note = state.note, .instrument = state.instrument, .order = p.step, .row = p.row
++        };
+     }
+     return count;
+ }
+ 
+-static uint32_t aprosys_grid_ticks(void* user_data, uint32_t subsong) {
+-    (void)user_data;
+-    (void)subsong;
+-    return APS_GRID_TICKS;
++static NuadePositionResult aprosys_position(void* user_data) {
++    const ApsPosition p = aps_position((const ApsPlayer*)user_data);
++    return (NuadePositionResult) {
++        .valid = p.valid,
++        .position = { .mode = NuadeScroll_Rows, .order = p.step, .row = p.row, .rows = p.rows, .speed = p.ticks }
++    };
+ }
+ 
+ static uint32_t aprosys_sample_count(void* user_data) {
+@@ -103,7 +104,7 @@
+     .tick = aprosys_tick,
+     .metadata = aprosys_metadata,
+     .voice_info = aprosys_voice_info,
+-    .grid_ticks = aprosys_grid_ticks,
++    .position = aprosys_position,
+     .sample_count = aprosys_sample_count,
+     .sample_get = aprosys_sample_get,
+ };

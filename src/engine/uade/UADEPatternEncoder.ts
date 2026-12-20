@@ -120,6 +120,12 @@ export interface UADEPatternLayout {
   playInstrumentTranspose?: (pattern: number, row: number, channel: number) => number;
 
   /**
+   * Player ticks each row lasts, per song position, for a player whose rows have lengths of their own (AProSys: step
+   * duration times the order list's speed). Set, the grid follow counts these instead of initialSpeed per row.
+   */
+  rowTicks?: readonly (readonly number[])[];
+
+  /**
    * The general form of noteOffset, for a format whose stored note is not the grid note minus a semitone offset
    * (Delta Music 1: the track transpose moves a period-table index, and stored indices below C-0 have no note name).
    * storeNote: the cell fields that make encodeCell store the grid note at this cell, null when the note cannot be

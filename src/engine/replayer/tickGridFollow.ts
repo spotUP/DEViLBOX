@@ -3,7 +3,7 @@
  * count, or an order and row - and the song's grid is a view a parser drew. One place turns the report into the
  * `{ songPos, row }` the tracker follows, so no engine carries its own copy of the mapping.
  */
-import { tickGridPosition, gridRowSpan, type TickGrid, type GridPosition } from '@/lib/tracker/tickGridPosition';
+import { tickGridPosition, gridRowSpan, type TickGrid, type GridPosition, type PlayedRows } from '@/lib/tracker/tickGridPosition';
 import { playedRowsOf } from '@/lib/tracker/orderWalk';
 import type { RowTarget } from '@engine/rowPreview/rowTarget';
 import type { TrackerSong } from '@engine/TrackerReplayer';
@@ -12,10 +12,26 @@ import type { TrackerSong } from '@engine/TrackerReplayer';
 export interface GridFollowPosition extends GridPosition { ticks: number }
 
 export type TickGridSong = Pick<TrackerSong, 'initialSpeed' | 'songPositions' | 'patterns' | 'restartPosition'>
-  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments'>>;
+  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout'>>;
+
+/** The played rows of a song whose layout carries each row's own length. */
+function timedRows(rowTicks: readonly (readonly number[])[], loopFrom: number): PlayedRows {
+  const out: PlayedRows = { songPos: [], row: [], tick: [], endTick: 0, loopIndex: -1 };
+  rowTicks.forEach((rows, pos) => {
+    if (pos === loopFrom) out.loopIndex = out.tick.length;
+    rows.forEach((ticks, row) => {
+      out.songPos.push(pos);
+      out.row.push(row);
+      out.tick.push(out.endTick);
+      out.endTick += ticks;
+    });
+  });
+  return out;
+}
 
 /** The grid geometry a player tick count maps onto: the song as loaded (speed ticks per row, patterns in order). */
 export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number; passTicks?: number }): TickGrid {
+  const rowTicks = song.uadePatternLayout?.rowTicks;
   return {
     // Where the parser measured it: the tick of row 0 and the pass length.
     ...measured,
@@ -26,7 +42,7 @@ export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number
     loopFrom: song.restartPosition ?? 0,
     // Fxx / Dxx / Bxx in the grid move the played rows off speed-ticks-per-row (Fred Gray: a row per step, Fxx where
     // a step is 9 ticks, not 8), so the follow and the seek read the walked rows.
-    played: playedRowsOf({
+    played: rowTicks ? timedRows(rowTicks, song.restartPosition ?? 0) : playedRowsOf({
       format: song.format ?? 'MOD',
       patterns: song.patterns,
       songPositions: song.songPositions,

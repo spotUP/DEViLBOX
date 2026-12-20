@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { drainPaulaLog, PaulaNoteOns, type PaulaLogHost, type NoteOnRule } from './gridOracle';
 import { startWorklet, songBuffer, stereoOutputs } from './workletHarness';
 import { playerTickGridPosition, type TickGrid } from '@/lib/tracker/tickGridPosition';
-import { playedRowsOf } from '@/lib/tracker/orderWalk';
+import { songTickGrid } from '@/engine/replayer/tickGridFollow';
 import { uadePlayerHint } from '@/lib/import/uadePlayerHint';
 
 type Wasm = PaulaLogHost & {
@@ -33,6 +33,8 @@ const SONGS: string[] = (process.env.UADE_TICK_SONGS ?? [
   'fred-gray/blacklamp.gray',
   'gluemon/gnu-song.glue',
   'desire/batmanreturns.dsr',
+  'aprosys/Petter A. Urkedal/cliffs.aps',
+  'aprosys/Petter A. Urkedal/cmolviolin.aps',
 ].join(',')).split(',');
 
 // Major Tom rewrites every voice's sample pointers each tick (its four sequences), so a pointer write is no note
@@ -42,6 +44,9 @@ const NOTE_RULE: Record<string, NoteOnRule> = {
   'fred-gray/blacklamp.gray': 'volRise',
   'gluemon/gnu-song.glue': 'volRise',
   'desire/batmanreturns.dsr': 'volRise',
+  // AProSys rewrites a generated wave's pointers each tick.
+  'aprosys/Petter A. Urkedal/cliffs.aps': 'volRise',
+  'aprosys/Petter A. Urkedal/cmolviolin.aps': 'volRise',
 };
 
 // Seconds to run, past the song's restart where that is pinned (CustomMade: viking_child 73 s, hiscore 43.6 s per pass).
@@ -61,10 +66,9 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
         speed: song.initialSpeed, songPositions: song.songPositions,
         patternLengths: song.patterns.map((p) => p.length), loopFrom: song.restartPosition ?? 0,
         firstTick: song.uadePlayerFirstTick, passTicks: song.uadePassTicks,
+        // The rows the player really plays, as UADEEngine builds its grid.
+        played: songTickGrid(song).played,
       };
-      // The rows the player really plays, as UADEEngine builds its grid.
-      const played = playedRowsOf(song, { loopFrom: song.restartPosition ?? 0 });
-      if (played) grid.played = played;
 
       const { proc, send, posted } = await startWorklet('uade', 'UADE', async (c) => (await import('@/engine/uade/UADEEngine')).uadeTransform(c));
       await send({ type: 'load', buffer: songBuffer(path), filenameHint: uadePlayerHint(file), skipScan: true, subsong: 0, pinSubsong: false });
