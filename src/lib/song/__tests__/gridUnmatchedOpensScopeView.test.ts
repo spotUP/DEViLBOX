@@ -41,8 +41,8 @@ describe('a song with an unmatched grid opens in the scope view', () => {
     expect(song.gridUnmatchedReason).toMatch(/different row clocks/);
     expect(mode).toBe('sc68');
   }, 60_000);
-  it('analgestic2 (grid matches the walk): no reason, grid kept', async () => {
-    const { song, mode } = await apply('analgestic2.src');
+  it('tsm-first (grid matches the walk): no reason, grid kept', async () => {
+    const { song, mode } = await apply('tsm-first.src');
     expect(song.gridUnmatchedReason).toBeUndefined();
     expect(mode).not.toBe('sc68');
   }, 60_000);
