@@ -19,16 +19,18 @@
  *   0x94/0x98/0x9C/0xA4 no arguments; any other byte stops the voice.
  * Duration (psh_read_duration): one byte; 0 means a big-endian u16 follows.
  * Timing: every 50 Hz tick the duration counts down; at 0 the voice reads bytes until a note, rest or slide. The voice
- * starts with duration 1 on a NextPattern byte, so tick 0 reads the first order list entry. One grid row = one tick.
+ * starts with duration 1 on a NextPattern byte, so tick 0 reads the first order list entry. The player has no speed
+ * command; one grid row is the exact step of the song's note starts (stepRowClock.exactStepFromOnsets), `rowTicks` ticks.
  * Pitch (psh_note_period): units = note * 8 + pitch tune + sample tune; 96 units per octave; byte 60 with no tune is
  * period 27364 >> 5 = 855 (ProTracker C-1 = 856 = DEViLBOX note 13), byte 72 is 428 (note 25, C-2). So the grid note
  * is round(units / 8) - 47. The order list's PitchOffset adds to the period (a detune) and is not shown.
  *
  * Layers (docs/FORMAT_COMMAND_STREAM_GRID.md): `blockRows` carry every pattern stream a voice reaches byte-exact, one
- * carrier cell per byte (cutoff = 1, period = byte). The display grid is one row per tick. A stored note byte is played
+ * carrier cell per byte (cutoff = 1, period = byte). The display grid is one row per `rowTicks` ticks. A stored note byte is played
  * from every repeat and order list entry that reaches it, so `placements` lists each of them with the tune in force.
  */
 import type { Pattern, TrackerCell } from '@/types';
+import { exactStepFromOnsets } from './stepRowClock';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 
 export const PAUL_SHIELDS_ROWS_PER_PATTERN = 64;
@@ -137,6 +139,8 @@ export interface PaulShieldsGrid {
   blockRows: TrackerCell[][];
   placements: PaulShieldsPlacement[];
   ticks: number;
+  /** 50 Hz player ticks one grid row stands for: every note starts on a row. */
+  rowTicks: number;
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -288,14 +292,15 @@ export function buildPaulShieldsGrid(buf: Uint8Array, sourceFile: string): PaulS
   // Shorter voices keep looping (their state carries on) until the longest pass is full.
   walks.forEach((w, v) => { if (w && w.active) runUntil(v, w, ticks, false); });
 
-  const numPatterns = Math.ceil(ticks / PAUL_SHIELDS_ROWS_PER_PATTERN);
   const R = PAUL_SHIELDS_ROWS_PER_PATTERN;
+  const rowTicks = exactStepFromOnsets([0, 1, 2, 3].map(v => placements.filter(pl => pl.voice === v).map(pl => pl.tick)));
+  const numPatterns = Math.ceil(ticks / (rowTicks * R));
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => ({
     id: `pattern-${p}`, name: `Pattern ${p}`, length: R,
     channels: timelines.map((line, ch) => ({
       id: `channel-${ch}`, name: `Voice ${ch + 1}`, muted: false, solo: false, collapsed: false,
       volume: 100, pan: 0, instrumentId: null, color: null,
-      rows: Array.from({ length: R }, (_, r) => ({ ...(line[p * R + r] ?? emptyCell()) })),
+      rows: Array.from({ length: R }, (_, r) => ({ ...(line[(p * R + r) * rowTicks] ?? emptyCell()) })),
     })),
     importMetadata: {
       sourceFormat: 'MOD' as const, sourceFile, importedAt: new Date().toISOString(),
@@ -306,11 +311,11 @@ export function buildPaulShieldsGrid(buf: Uint8Array, sourceFile: string): PaulS
   const blockAt: number[][] = [[], [], [], []];
   for (const pl of placements) {
     const block = addrs.findIndex((a, i) => pl.offset >= a && pl.offset < a + sizes[i]);
-    const p = Math.floor(pl.tick / R);
+    const p = Math.floor(pl.tick / (rowTicks * R));
     if (blockAt[pl.voice][p] === undefined && block >= 0) blockAt[pl.voice][p] = block;
   }
   const trackMap = patterns.map((_, p) => [0, 1, 2, 3].map(v => blockAt[v][p] ?? -1));
-  return { variant, patterns, voices: 4, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements, ticks };
+  return { variant, patterns, voices: 4, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements, ticks, rowTicks };
 }
 
 export interface PaulShieldsEditResult { data: Uint8Array; patched: number; warnings: string[] }
@@ -327,7 +332,10 @@ export function applyPaulShieldsGridEdits(source: Uint8Array, edited: Pattern[])
   if (!base) return { data: out, patched: 0, warnings: ['the module is not a Paul Shields module'] };
   const R = PAUL_SHIELDS_ROWS_PER_PATTERN;
   const maxByte = base.variant === 'veryold' ? 0x7f : 0xff;
-  const cellAt = (voice: number, tick: number): TrackerCell | undefined => edited[Math.floor(tick / R)]?.channels[voice]?.rows[tick % R];
+  const cellAt = (voice: number, tick: number): TrackerCell | undefined => {
+    const row = tick / base.rowTicks;
+    return edited[Math.floor(row / R)]?.channels[voice]?.rows[row % R];
+  };
   const placed = new Set<string>();
   const wanted = new Map<number, Set<number>>();
   for (const pl of base.placements) {
@@ -352,7 +360,7 @@ export function applyPaulShieldsGridEdits(source: Uint8Array, edited: Pattern[])
   }
   let stray = 0;
   edited.forEach((pat, p) => pat.channels.forEach((chn, v) => chn.rows.forEach((cell, r) => {
-    if (placed.has(`${v}:${p * R + r}`)) return;
+    if (placed.has(`${v}:${(p * R + r) * base.rowTicks}`)) return;
     if (!cellFieldsEqual(cell, base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell())) stray++;
   })));
   if (stray > 0) warnings.push(`${stray} edited cell(s) are not on a note; not written (the stream would change length)`);

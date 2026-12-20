@@ -16,6 +16,8 @@ import { parseMMDCFile } from '@/lib/import/formats/MMDCParser';
 import { parseTMEFile } from '@/lib/import/formats/TMEParser';
 import { parseSynTrackerFile } from '@/lib/import/formats/SynTrackerParser';
 import { parseTomyTrackerFile } from '@/lib/import/formats/TomyTrackerParser';
+import { parsePaulShieldsFile } from '@/lib/import/formats/PaulShieldsParser';
+import { buildPaulShieldsGrid } from '@/lib/import/formats/paulShieldsGrid';
 import { parseTronicFile } from '@/lib/import/formats/TronicParser';
 import { NUADE_FORMATS } from '../nuadeFormats';
 import { NuadeHeadless } from '../nuadeHeadless';
@@ -115,6 +117,43 @@ describe('the row shown is the row the player reads', () => {
     expect(new Set(p.positions.map((x) => x.split(':')[0])).size).toBeGreaterThan(1);
     expect(p.notes).toBeGreaterThan(50);
     expect(p.heard / p.notes).toBeGreaterThan(share);
+  }, 120000);
+
+  // Owner report 2026-12-19: "plays too fast, too much space between notes". A row was one 50 Hz tick.
+  it.each([
+    ['paul-shields/jug-hiscore.ps', 4],
+    ['paul-shields/airball-gameover.ps', 8],
+  ])('Paul Shields %s: a row lasts the step the notes start on and holds the notes heard', async (path, step) => {
+    const bytes = read(path);
+    const name = path.split('/').pop()!;
+    const song = await parsePaulShieldsFile(bytes.slice().buffer, name);
+    expect(song.initialSpeed).toBe(step);
+    const follow = new GridFollow();
+    follow.setGrid(songTickGrid(song));
+    let at: GridFollowPosition = { songPos: 0, row: 0, ticks: 0 };
+    follow.onPosition((p) => { at = p; });
+    const nu = await NuadeHeadless.create(RATE);
+    nu.open(bytes, name, 'paulshields');
+    nu.start(0);
+    const played: { voices: number[]; shown: number[] }[] = [];
+    for (let frame = 0; frame < RATE * 60;) {
+      const r = nu.render(STEP, true);
+      frame += r.frames;
+      const s = nu.snapshot(frame);
+      if (s) {
+        const tick = s.row * Math.max(1, s.speed) + s.tick;
+        follow.followTicks(tick);
+        played[tick] = { voices: s.voices.map((v) => v.note), shown: song.patterns[song.songPositions[at.songPos]!]!.channels.map((ch) => ch.rows[at.row]!.note) };
+      }
+      if (r.flags & 1) break;
+    }
+    nu.close();
+    // The player reports the note byte from C-0 (byte 48, and 0 below it; ps_voice.c psh_display_note), before the tunes the grid adds.
+    const due = buildPaulShieldsGrid(bytes, name)!.placements.filter((pl) => played[pl.tick]);
+    expect(due.length).toBeGreaterThan(50);
+    // A slide (command 0x20) starts a note too, but the player keeps reporting the note before it.
+    expect(due.filter((pl) => bytes[pl.offset - 1] !== 0x20 && played[pl.tick]!.voices[pl.voice] !== Math.max(0, pl.note - pl.delta - 48)).slice(0, 5)).toEqual([]);
+    expect(due.filter((pl) => played[pl.tick]!.shown[pl.voice] !== pl.note).slice(0, 5)).toEqual([]);
   }, 120000);
 
   it('EMS v6: the song sets its speed with 0xFC07, so a grid row lasts seven ticks and holds the notes heard', async () => {

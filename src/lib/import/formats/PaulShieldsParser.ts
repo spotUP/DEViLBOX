@@ -269,7 +269,7 @@ export function parsePaulShieldsFile(buffer: ArrayBuffer, filename: string): Tra
   }
 
   // ── Tick grid ─────────────────────────────────────────────────────────────
-  // One row per 50 Hz tick, read from the voices' own order lists and pattern streams (paulShieldsGrid.ts). The
+  // One row is grid.rowTicks 50 Hz ticks (the step every note starts on), read from the voices' own order lists and pattern streams (paulShieldsGrid.ts). The
   // pattern streams ride along byte-exact as carrier blocks; note edits are written in place by PaulShieldsExporter.
   const grid = buildPaulShieldsGrid(buf, filename);
   if (!grid) throw new Error('[PaulShieldsParser] the order lists of this module could not be read');
@@ -279,7 +279,7 @@ export function parsePaulShieldsFile(buffer: ArrayBuffer, filename: string): Tra
     name: `${moduleName} [Paul Shields]`, format: 'MOD' as TrackerFormat,
     patterns: grid.patterns, instruments, songPositions: grid.patterns.map((_, i) => i),
     songLength: grid.patterns.length, restartPosition: 0, numChannels: 4,
-    initialSpeed: 1, initialBPM: 125, linearPeriods: false,
+    initialSpeed: grid.rowTicks, initialBPM: 125, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePlayerTickGrid: true,
@@ -296,7 +296,7 @@ export function parsePaulShieldsFile(buffer: ArrayBuffer, filename: string): Tra
       blockRows: grid.blockRows,
       propagateSharedCells: true,
       noteBytes: grid.placements.map(pl => ({
-        pattern: Math.floor(pl.tick / R), channel: pl.voice, row: pl.tick % R,
+        pattern: Math.floor(pl.tick / grid.rowTicks / R), channel: pl.voice, row: (pl.tick / grid.rowTicks) % R,
         offset: pl.offset, note: pl.note, base: pl.delta,
       })),
     } as UADEVariablePatternLayout,
