@@ -1,9 +1,10 @@
 /**
- * PSAExporter.ts - save a AProSys song: the module it was loaded from, with each edited grid
- * cell's bytes written where the parser's layout puts it (AProSysParser.ts getCellFileOffset / encodeAProSysCell). Same
- * length, and byte-exact where nothing was edited. Notes typed on rows the module has no place for come back as warnings.
+ * AProSysExporter.ts - save an AProSys song: the module it was loaded from, with each edited grid
+ * cell's bytes written where the parser's layout puts it (AProSysParser.ts getCellFileOffset / encodeAProSysCell). The
+ * instruments' edited bytes are written too. Same length, and byte-exact where nothing was edited. Notes typed on rows the module has no place for come back as warnings.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { writeAProSysInstruments } from '@/lib/import/formats/AProSysParser';
 import { patchModuleByLayout } from './layoutPatch';
 
 export interface AProSysExportResult {
@@ -19,6 +20,7 @@ export async function exportAProSys(song: TrackerSong): Promise<AProSysExportRes
   if (!layout) throw new Error('AProSys export needs the pattern layout the song was loaded with');
   const name = (song.uadeEditableFileName ?? 'module.aps').split('/').pop() ?? 'module.aps';
   const r = patchModuleByLayout(src, layout, song.patterns);
+  writeAProSysInstruments(new Uint8Array(src), r.bytes, song.instruments);
   return {
     data: r.bytes,
     filename: name,

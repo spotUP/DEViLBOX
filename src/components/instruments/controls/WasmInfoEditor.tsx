@@ -14,7 +14,6 @@ import { nuadeSongCredit } from '@/engine/nuade/nuadeCredits';
 import { FormatEngineSelect } from '@components/common/FormatEngineSelect';
 import { ownEngineRowForFile } from '@/engine/nuade/enginePickerFormats';
 import { getSynthInfo } from '@constants/synthCategories';
-import { isAProSysModule, readAProSysInstrument } from '@lib/import/formats/AProSysParser';
 import { isLMEFormat, readLMEInstrument } from '@lib/import/formats/LMEParser';
 import { isGlueMonFormat, readGlueMonInstrument } from '@lib/import/formats/GlueMonParser';
 import type { InstrumentParameterGroup } from '@lib/import/formats/instrumentParameters';
@@ -172,7 +171,6 @@ interface SongParameterReader {
 
 /** Types whose instrument records are read from the loaded song file. */
 const SONG_PARAMETERS: Partial<Record<SynthType, SongParameterReader>> = {
-  AProSysSynth: { name: 'AProSys', isModule: isAProSysModule, read: readAProSysInstrument },
   LMESynth: { name: 'Leggless Music Editor', isModule: isLMEFormat, read: readLMEInstrument },
   GlueMonSynth: { name: 'GlueMon', isModule: isGlueMonFormat, read: readGlueMonInstrument },
 };

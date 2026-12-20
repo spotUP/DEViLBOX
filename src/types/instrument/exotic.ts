@@ -783,6 +783,22 @@ export interface SynTrackerConfig {
 }
 
 /**
+ * AProSys instrument: the file's own bytes, named by the field table in src/lib/import/formats/aProSysInstrument.ts.
+ * The envelope points and the sample records are one table for the whole song, so every instrument holds the same ones
+ * (the instrument store copies an edit of them to the others).
+ */
+export interface AProSysConfig {
+  /** The instrument record (26 bytes) */
+  record: number[];
+  /** The song's envelope points: pairs of ticks and signed level */
+  envelopes: number[];
+  /** The song's sample records (6 bytes each) */
+  samples: number[];
+  /** Size of the song's sample data, the limit of a sample start */
+  sampleWords: number;
+}
+
+/**
  * Ron Klaren Sound Module instrument configuration.
  * Parameters extracted from the 32-byte instrument header in the Amiga HUNK binary.
  */

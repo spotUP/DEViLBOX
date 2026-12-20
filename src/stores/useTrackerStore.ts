@@ -214,8 +214,8 @@ export function debouncedWasmEngineReexport(instrumentEdit = false): void {
             console.warn('[TrackerStore] Sonix live swap failed:', err);
           }
         })();
-      } else if (song.uadePatternLayout?.formatId === 'synTracker') {
-        // SynTracker: grid edits are sent by liveCellEdits; a synth record edit goes as the exported module, to nuade
+      } else if (song.uadePatternLayout?.formatId === 'synTracker' || song.uadePatternLayout?.formatId === 'aProSys') {
+        // SynTracker and AProSys: grid edits are sent by liveCellEdits; an instrument record edit goes as the exported module, to nuade
         // by a module swap or to UADE by a chip-RAM write.
         if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
         void (async () => {
@@ -232,7 +232,7 @@ export function debouncedWasmEngineReexport(instrumentEdit = false): void {
             if (desc?.key === 'Nuade') await applyEditedModuleToEngine(live, desc, live.nuadeFileData);
             else await applyEditedModuleToChipRam(live);
           } catch (err) {
-            console.warn('[TrackerStore] SynTracker live edit failed:', err);
+            console.warn('[TrackerStore] Instrument record live edit failed:', err);
           }
         })();
       } else if (song.voices8FileData) {

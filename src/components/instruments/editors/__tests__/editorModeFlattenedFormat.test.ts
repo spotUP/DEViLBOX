@@ -9,6 +9,7 @@ describe('getEditorMode with a flattened playback synthType', () => {
     const cases: Array<[Partial<InstrumentConfig>, string]> = [
       [{ ronKlaren: {} as InstrumentConfig['ronKlaren'] }, 'ronklaren'],
       [{ synTracker: {} as InstrumentConfig['synTracker'] }, 'syntracker'],
+      [{ aProSys: {} as InstrumentConfig['aProSys'] }, 'aprosys'],
       [{ jamCracker: {} as InstrumentConfig['jamCracker'] }, 'jamcracker'],
       [{ fred: {} as InstrumentConfig['fred'] }, 'fred'],
       [{ deltaMusic2: {} as InstrumentConfig['deltaMusic2'] }, 'deltamusic2'],

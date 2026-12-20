@@ -826,10 +826,10 @@ function routeEngineUpdate(
 }
 
 /** Edits that updateInstrumentRealtime hands to updateInstrument because only it does their work:
- *  sample-edit propagation, a SynTracker record's hand-over to the playing module, native preset preprocessing, and the rebuild for an XML preset or a SunVox patch
+ *  sample-edit propagation, a SynTracker or AProSys record's hand-over to the playing module, native preset preprocessing, and the rebuild for an XML preset or a SunVox patch
  *  (knob moves in the SunVox graph go to the module, so `sunvox` here is always a picked patch). */
 const REALTIME_FORWARD_KEYS = [
-  'sample', 'zynaddsubfxXmlPreset', 'sunvox', 'synTracker',
+  'sample', 'zynaddsubfxXmlPreset', 'sunvox', 'synTracker', 'aProSys',
   'synthv1NativePatch', 'calfMonoNativePatch', 'talNativePatch', 'raffoNativePatch', 'setbfreeNativePatch',
 ];
 /** Edits whose synth is rebuilt from the config (invalidateInstrument) when routeEngineUpdate has no live route:
@@ -1098,6 +1098,14 @@ export const useInstrumentStore = create<InstrumentStore>()(
           if (synthTypeChanging && updates.synthType) {
             applySynthTypeDefaults(instrument, updates.synthType, !!isPresetLoad);
           }
+          // AProSys: the envelope points and sample records are one table of the song, so the others follow the edit.
+          const shared = updates.aProSys && instrument.aProSys;
+          if (shared) {
+            for (const other of state.instruments) {
+              if (other.aProSys?.envelopes.length !== shared.envelopes.length || other.aProSys.samples.length !== shared.samples.length) continue;
+              other.aProSys = { ...other.aProSys, envelopes: shared.envelopes, samples: shared.samples };
+            }
+          }
         }
       });
 
@@ -1118,7 +1126,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         if (!synthTypeChanging && !isPresetLoad && Object.keys(updates).every((k) => k === 'gtUltra' || k === 'name')) return;
       }
       // Its exporter writes the record, so the next play and the save carry the edit.
-      if (updates.synTracker) markInstrumentEdited();
+      if (updates.synTracker || updates.aProSys) markInstrumentEdited();
       propagateSampleEditToSong(id, editedInstrument?.sample, sampleEdit, !!editedInstrument?.uadeChipRam && editedInstrument.synthType === 'Sampler');
       // A loop-only edit reaches the keyboard voice's Players where they stand, so a held note follows
       // it; only a Player that cannot take it (a Sampler that never looped) is rebuilt below.

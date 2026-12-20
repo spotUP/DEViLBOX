@@ -4,17 +4,34 @@
  * Such an instrument has no plain sample to hand to a sampler: every tick the player builds a wave from four
  * envelopes, or moves a window over a sample (aprosys.c, ApsSampleKind 3, 4 and 5). See NuadeSongKeySynth
  * (nuade-wasm patch 0009).
+ *
+ * As in SynTrackerSynth, a key writes the instruments' edited configs into a copy of the module and plays that copy.
  */
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { NuadeSongKeySynth, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
-import { isAProSysModule } from '@/lib/import/formats/AProSysParser';
+import { isAProSysModule, writeAProSysInstruments } from '@/lib/import/formats/AProSysParser';
 
 /** The player's period table starts at 1710, so period 428 (C-2, MIDI 36) is its entry 24. */
 const PERIOD_INDEX_OF_MIDI_0 = -12;
 
+/** The last edited copy: the engine skips a module it has already opened by buffer identity. */
+let lastEdited: ArrayBuffer | null = null;
+
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+
 export class AProSysSynth extends NuadeSongKeySynth {
   override readonly name: string = 'AProSysSynth';
   protected readonly format: NuadeKeyFormat = { playerId: 'aprosys', fileName: 'song.aps', isModule: isAProSysModule };
+
+  protected override keyBytes(module: ArrayBuffer): ArrayBuffer {
+    const original = new Uint8Array(module);
+    const edited = original.slice();
+    writeAProSysInstruments(original, edited, useInstrumentStore.getState().instruments);
+    if (sameBytes(edited, original)) return module;
+    if (!lastEdited || !sameBytes(edited, new Uint8Array(lastEdited))) lastEdited = edited.buffer;
+    return lastEdited;
+  }
 
   protected override startKey(_module: ArrayBuffer, midi: number): void {
     NuadeEngine.getInstance().keyOn(this.instrumentNumber - 1, midi + PERIOD_INDEX_OF_MIDI_0);

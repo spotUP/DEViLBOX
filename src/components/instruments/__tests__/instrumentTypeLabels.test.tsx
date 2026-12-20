@@ -100,23 +100,6 @@ describe('instrument type labels', () => {
     })).toEqual([]);
   });
 
-  it('cliffs.aps: the AProSys editor shows the parameters of the instrument record in the file', () => {
-    const file = bytes('aprosys/Petter A. Urkedal/cliffs.aps');
-    const view = new DataView(file);
-    let at = 8; // the instruments are the fifth length-prefixed section
-    for (let i = 0; i < 4; i++) at += 4 + view.getUint32(at);
-    const record = at + 4 + 26; // instrument 2
-    useFormatStore.setState({ uadeEditableFileData: file });
-    render(<WasmInfoEditor synthType="AProSysSynth" instrumentId={2} />);
-    const value = (name: string) => screen.getByText(name).nextElementSibling!.textContent;
-    expect(value('Note record')).toBe(String(view.getUint8(record)));
-    expect(value('Note sound')).toMatch(/Generated wave|Moving window/);
-    expect(value('Envelope 1 speed')).toBe(String(view.getUint8(record + 0x10)));
-    expect(value('Envelope 0 release start')).toBe(String(view.getUint16(record + 8)));
-    expect(value('Period offset')).toBe(String(view.getInt8(record + 0x12)));
-    useFormatStore.setState({ uadeEditableFileData: null });
-  });
-
   it('the punisher gameover.lme: the editor shows the generated wave of the instrument record in the file', () => {
     const file = bytes('leggless-music-editor/the punisher gameover.lme');
     const view = new DataView(file);

@@ -19,14 +19,13 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { decodeAProSysCell, encodeAProSysCell } from '@/engine/uade/encoders/AProSysEncoder';
-import type { InstrumentParameterGroup } from './instrumentParameters';
+import type { AProSysConfig } from '@/types/instrument';
+import { INSTRUMENT_SIZE, SAMPLE_RECORD_SIZE } from './aProSysInstrument';
 
 const MAGIC = 'ADRVPACK';
 const STEP_SIZE = 26;
-const INSTRUMENT_SIZE = 26;
 const NUM_CH = 4;
 const NO_NOTE = 0x3f;
-const SAMPLE_RECORD_SIZE = 6;
 // Sample record kinds (aprosys_internal.h ApsSampleKind); the others generate a wave or move a window over a sample.
 const KIND_LOOP = 0;
 const KIND_ONCE = 1;
@@ -90,52 +89,36 @@ function readSample(buf: Uint8Array, first: number, records: Section, data: Sect
   return start < 0 ? null : { pcm: buf.subarray(start, end), loopStart, loopEnd };
 }
 
-const SAMPLE_KIND_NAMES: Record<number, string> = {
-  0: 'Looped sample', 1: 'Sample played once', 2: 'Chained sample', 3: 'Generated wave', 4: 'Moving window over a sample (two factors)',
-  5: 'Moving window over a sample (one factor)', 0xd: 'Silence',
-};
-
-/**
- * The parameters of one instrument (0-based), read as the player reads them (aprosys_module.c aps_instrument and
- * aps_sample_record). Null when the file is no AProSys module or has no such instrument.
- */
-export function readAProSysInstrument(buf: Uint8Array, index: number): InstrumentParameterGroup[] | null {
+/** One instrument (0-based) as the file's bytes. Null when the file is no AProSys module or has no such instrument. */
+export function decodeAProSysInstrument(buf: Uint8Array, index: number): AProSysConfig | null {
   const sections = readSections(buf);
   if (!sections) return null;
-  const [, , , , instr, , records] = sections;
-  if (index < 0 || index >= Math.floor(instr.len / INSTRUMENT_SIZE)) return null;
-  const at = instr.at + index * INSTRUMENT_SIZE;
-  const u8 = (o: number) => buf[at + o];
-  const i8 = (o: number) => (u8(o) << 24) >> 24;
-  const u16 = (o: number) => (u8(o) << 8) | u8(o + 1);
-  const kind = (record: number) => {
-    const offset = record * SAMPLE_RECORD_SIZE;
-    if (offset + SAMPLE_RECORD_SIZE > records.len) return 'Outside the file\'s records';
-    const k = buf[records.at + offset] >> 4;
-    return SAMPLE_KIND_NAMES[k] ?? `Unknown kind ${k}`;
+  const [, , , , instr, envelopes, records, data] = sections;
+  if (index < 0 || (index + 1) * INSTRUMENT_SIZE > instr.len) return null;
+  const bytes = (at: number, len: number) => Array.from(buf.subarray(at, at + len));
+  return {
+    record: bytes(instr.at + index * INSTRUMENT_SIZE, INSTRUMENT_SIZE),
+    envelopes: bytes(envelopes.at, envelopes.len),
+    samples: bytes(records.at, records.len),
+    sampleWords: data.len >> 1,
   };
-  return [
-    { label: 'Sound', rows: [
-      ['Note record', u8(0)], ['Note sound', kind(u8(0))],
-      ['Release record', u8(1)], ['Release sound', kind(u8(1))],
-    ] },
-    { label: 'Envelopes', rows: [
-      ['Envelope 0 speed', u8(3)], ['Envelope 0 start', u16(6)], ['Envelope 0 release start', u16(8)],
-      ['Envelope 1 speed', u8(0x10)], ['Envelope 1 start', u16(0xa)], ['Envelope 1 length scaling by envelope 2', u8(0x11)],
-      ['Envelope 2 speed', u8(4)], ['Envelope 2 start', u16(0xc)],
-      ['Envelope 3 speed', u8(5)], ['Envelope 3 start', u16(0xe)],
-    ] },
-    { label: 'Pitch', rows: [
-      ['Period offset', i8(0x12)],
-      ['Amount A', i8(0x13)], ['Amount A envelope', u8(0x18) >> 4], ['Amount A scaling envelope', (u8(0x18) >> 2) & 3],
-      ['Amount B', i8(0x14)], ['Amount B envelope', u8(0x18) & 3],
-    ] },
-    { label: 'Volume', rows: [
-      ['Base', i8(0x15)],
-      ['Amount A', i8(0x16)], ['Amount A envelope', u8(0x19) >> 2],
-      ['Amount B', i8(0x17)], ['Amount B envelope', u8(0x19) & 3],
-    ] },
-  ];
+}
+
+/** Write the edited bytes of the instruments' configs into `out`, a copy of `original` that can hold other edits. */
+export function writeAProSysInstruments(original: Uint8Array, out: Uint8Array, instruments: readonly InstrumentConfig[]): void {
+  const sections = readSections(original);
+  if (!sections) return;
+  const [, , , , instr, envelopes, records] = sections;
+  const write = (at: number, len: number, bytes: readonly number[]) => {
+    if (bytes.length !== len) return; // the config of another song
+    bytes.forEach((b, n) => { if (b !== original[at + n]) out[at + n] = b; });
+  };
+  for (const { id, aProSys } of instruments) {
+    if (!aProSys || id < 1 || id * INSTRUMENT_SIZE > instr.len) continue;
+    write(instr.at + (id - 1) * INSTRUMENT_SIZE, INSTRUMENT_SIZE, aProSys.record);
+    write(envelopes.at, envelopes.len, aProSys.envelopes);
+    write(records.at, records.len, aProSys.samples);
+  }
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -272,11 +255,12 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
   const instruments: InstrumentConfig[] = Array.from({ length: numInstruments }, (_, i) => {
     const first = buf[instr.at + i * INSTRUMENT_SIZE];
     const s = readSample(buf, first, sampleRecords, sampleData);
-    if (s) return createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
+    const aProSys = decodeAProSysInstrument(buf, i) ?? undefined;
+    if (s) return { ...createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd), aProSys };
     const record = first * SAMPLE_RECORD_SIZE;
     const silent = record >= sampleRecords.len || buf[sampleRecords.at + record] >> 4 === KIND_SILENCE;
     return {
-      id: i + 1, name: '', type: 'synth', synthType: silent ? 'Synth' : 'AProSysSynth', effects: [], volume: 0, pan: 0,
+      id: i + 1, name: '', type: 'synth', synthType: silent ? 'Synth' : 'AProSysSynth', effects: [], volume: 0, pan: 0, aProSys,
     } as InstrumentConfig;
   });
 
