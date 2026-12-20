@@ -14,7 +14,8 @@ import { playerTickGridPosition, type TickGrid } from '@/lib/tracker/tickGridPos
 import { songTickGrid } from '@/engine/replayer/tickGridFollow';
 import { uadePlayerHint } from '@/lib/import/uadePlayerHint';
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
-import { isReplacedInstrument, playsOwnAmigaModule } from '@/engine/replayer/hybridInstruments';
+import { isReplacedInstrument, ownModuleKeyVoices } from '@/engine/replayer/hybridInstruments';
+import type { InstrumentConfig } from '@typedefs/instrument';
 import { NuadeHeadless } from '../nuade/nuadeHeadless';
 import { cstr, heapBytes } from '../nuade/nuadeModule';
 
@@ -34,7 +35,7 @@ describe('AProSys on UADE: each note is heard once', { timeout: 300_000 }, () =>
   it.each(['cliffs', 'cmolviolin', 'mercenary'])('%s.aps: nothing plays on top of the song', async (name) => {
     const { path, file, bytes, song } = await load(`aprosys/Petter A. Urkedal/${name}.aps`);
     expect(song.uadePlayerTickGrid).toBe(true); // the rows reach the hybrid path
-    const layered = new Set(song.instruments.filter((i) => isReplacedInstrument(i, false, playsOwnAmigaModule(song))).map((i) => i.id));
+    const layered = new Set(song.instruments.filter((i) => isReplacedInstrument(i, false, ownModuleKeyVoices(song))).map((i) => i.id));
     const grid: TickGrid = {
       speed: song.initialSpeed, songPositions: song.songPositions, patternLengths: song.patterns.map((p) => p.length),
       loopFrom: song.restartPosition ?? 0, firstTick: song.uadePlayerFirstTick, passTicks: song.uadePassTicks,
@@ -88,14 +89,29 @@ describe('AProSys on UADE: each note is heard once', { timeout: 300_000 }, () =>
   });
 });
 
+const MODULE_SONGS: Record<string, string | null> = {
+  'medley/combat.mso': 'MedleySynth', 'gluemon/gnu-song.glue': 'GlueMonSynth',
+  'leggless-music-editor/the punisher gameover.lme': 'LMESynth', 'syntracker/the second world.synmod': 'SynTrackerSynth',
+  'suntronic/ko.src': 'SunTronicSynth', 'aprosys/Petter A. Urkedal/cliffs.aps': 'AProSysSynth', 'ron-klaren/rk.journey': null,
+};
+const KEY_VOICES = ['MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth', 'AProSysSynth'];
+
 describe('a loaded song leaves its own instruments to its player', { timeout: 120_000 }, () => {
-  it.each([
-    'medley/combat.mso', 'gluemon/gnu-song.glue', 'leggless-music-editor/the punisher gameover.lme',
-    'syntracker/the second world.synmod', 'suntronic/ko.src', 'ron-klaren/rk.journey',
-  ])('%s', async (rel) => {
+  it.each(Object.keys(MODULE_SONGS))('%s', async (rel) => {
     const { song } = await load(rel);
     const types = song.instruments.map((i) => i.synthType);
     console.log(`[sound-once] ${rel}: ${[...new Set(types)].join(' ')} tickGrid ${song.uadePlayerTickGrid === true}`);
-    expect(song.instruments.filter((i) => isReplacedInstrument(i, false, playsOwnAmigaModule(song))).map((i) => `${i.id} ${i.synthType}`)).toEqual([]);
+    expect(song.instruments.filter((i) => isReplacedInstrument(i, false, ownModuleKeyVoices(song))).map((i) => `${i.id} ${i.synthType}`)).toEqual([]);
+  });
+});
+
+// Owner: synths work outside their format. A key voice of another format added by hand is no instrument of the song's
+// player, so hybrid playback must sound it; only the voice of the song's own format is left to the player.
+describe('a voice of another format added by hand sounds in the song', { timeout: 120_000 }, () => {
+  it.each(Object.keys(MODULE_SONGS))('%s', async (rel) => {
+    const { song } = await load(rel);
+    const own = ownModuleKeyVoices(song);
+    const played = KEY_VOICES.filter((type) => isReplacedInstrument({ id: 99, name: 'added', synthType: type } as InstrumentConfig, false, own));
+    expect(played).toEqual(KEY_VOICES.filter((type) => type !== MODULE_SONGS[rel]));
   });
 });

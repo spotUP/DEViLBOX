@@ -18,6 +18,11 @@
 import { moduleIns2Of } from '@engine/furnace-dispatch/ins2Uploads';
 import { isWholeSongSynth } from '@engine/wholeSongSynths';
 import type { InstrumentConfig } from '@typedefs/instrument';
+import { isMedleyFormat } from '@/lib/import/formats/MedleyParser';
+import { isSynTrackerFormat } from '@/lib/import/formats/SynTrackerParser';
+import { isLMEFormat } from '@/lib/import/formats/LMEParser';
+import { isGlueMonFormat } from '@/lib/import/formats/GlueMonParser';
+import { isAProSysModule } from '@/lib/import/formats/AProSysParser';
 
 /** Synth types a whole-song player drives internally through its own engine. */
 export const NATIVE_WHOLE_PLAYER_TYPES: ReadonlySet<string> = new Set([
@@ -38,27 +43,36 @@ export const NATIVE_WHOLE_PLAYER_TYPES: ReadonlySet<string> = new Set([
   'JxsSynth',
   // ProTrekkr: the ProTrekkr WASM replayer plays the song; ProTrekkrSynth is the keyboard voice only
   'ProTrekkrSynth',
-  // AProSys: UADE or nuade plays the song; AProSysSynth is the keyboard voice only and is silent in any other song
-  'AProSysSynth',
 ]);
 
 /**
- * Keyboard voices that also sound in a song of another format (on a standalone module or their own config).
- * The player of their own module already plays them; in any other song they are the user's synth and stay hybrid.
+ * Keyboard voices that also sound in a song of another format (on a standalone module or their own config), each with
+ * the test of its own module: the same test the voice uses to pick the song's module for its keys (NuadeSongKeySynth).
  */
-const SONG_MODULE_KEY_VOICES: ReadonlySet<string> = new Set([
-  'MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth',
-]);
+const SONG_MODULE_KEY_VOICES: ReadonlyArray<readonly [string, (bytes: Uint8Array) => boolean]> = [
+  ['MedleySynth', isMedleyFormat],
+  ['SynTrackerSynth', (b) => isSynTrackerFormat(b)],
+  ['LMESynth', isLMEFormat],
+  ['GlueMonSynth', isGlueMonFormat],
+  ['AProSysSynth', isAProSysModule],
+];
 
 /**
- * Does an Amiga module player (UADE, nuade, the SunTronic engine) play this song from the song's own file?
- * shortcut: the file's format is not compared, so one of SONG_MODULE_KEY_VOICES added to an Amiga song of another
- * format stays silent in its patterns; compare the formats when that use comes up.
+ * The keyboard voices whose own module player (UADE, nuade, the SunTronic engine) plays this song from its file: those
+ * voices are the song's own instruments and the player sounds them. A voice of another format added by hand is not in
+ * the set and stays hybrid.
  */
-export function playsOwnAmigaModule(
+export function ownModuleKeyVoices(
   song: { uadeEditableFileData?: ArrayBuffer; nuadeFileData?: ArrayBuffer; sunTronicSongFileData?: ArrayBuffer },
-): boolean {
-  return !!(song.uadeEditableFileData ?? song.nuadeFileData ?? song.sunTronicSongFileData);
+): ReadonlySet<string> {
+  const own = new Set<string>();
+  if (song.sunTronicSongFileData) own.add('SunTronicSynth');
+  const file = song.uadeEditableFileData ?? song.nuadeFileData;
+  if (file) {
+    const bytes = new Uint8Array(file);
+    for (const [type, isModule] of SONG_MODULE_KEY_VOICES) if (isModule(bytes)) own.add(type);
+  }
+  return own;
 }
 
 /**
@@ -68,12 +82,14 @@ export function playsOwnAmigaModule(
  * (it carries `furnaceNative`). The sequencer plays every instrument that
  * still carries its module's INS2; one the user swapped for another synth
  * no longer does, and stays hybrid.
- * `ownAmigaModule` — see playsOwnAmigaModule.
+ * `ownModuleVoices` — see ownModuleKeyVoices.
  */
-export function isReplacedInstrument(inst: InstrumentConfig, furnaceSequencer: boolean, ownAmigaModule = false): boolean {
+export function isReplacedInstrument(
+  inst: InstrumentConfig, furnaceSequencer: boolean, ownModuleVoices: ReadonlySet<string> = new Set(),
+): boolean {
   if (inst.synthType === 'Sampler' || inst.synthType === 'Player') return false;
   if (NATIVE_WHOLE_PLAYER_TYPES.has(inst.synthType || '')) return false;
-  if (ownAmigaModule && SONG_MODULE_KEY_VOICES.has(inst.synthType || '')) return false;
+  if (ownModuleVoices.has(inst.synthType || '')) return false;
   // An instrument of a whole-song engine: the engine plays the song, its keys (WholeSongKeyboardSynth) are for auditioning.
   if (isWholeSongSynth(inst.synthType) && !inst.synthType?.startsWith('SunVox')) return false;
   if (furnaceSequencer && moduleIns2Of(inst) !== null) return false;

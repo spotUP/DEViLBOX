@@ -47,12 +47,16 @@ describe('which instruments hybrid playback plays itself', () => {
   });
 
   it('does not repeat the keyboard voices of a song its own player plays', () => {
-    expect(isReplacedInstrument(inst('AProSysSynth'), false)).toBe(false);
     expect(isReplacedInstrument(inst('RonKlarenWasmSynth'), false)).toBe(false);
-    for (const type of ['MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth']) {
-      expect(isReplacedInstrument(inst(type), false, true), type).toBe(false);
+    for (const type of ['MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth', 'AProSysSynth']) {
+      expect(isReplacedInstrument(inst(type), false, new Set([type])), type).toBe(false);
       expect(isReplacedInstrument(inst(type), false), `${type} added to another song`).toBe(true);
     }
-    expect(isReplacedInstrument(inst('TB303'), false, true)).toBe(true);
+    expect(isReplacedInstrument(inst('TB303'), false, new Set(['MedleySynth']))).toBe(true);
+  });
+
+  it('plays a voice of another format added by hand to a module song', () => {
+    expect(isReplacedInstrument(inst('LMESynth'), false, new Set(['MedleySynth']))).toBe(true);
+    expect(isReplacedInstrument(inst('MedleySynth'), false, new Set(['SunTronicSynth']))).toBe(true);
   });
 });
