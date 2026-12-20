@@ -159,3 +159,29 @@ Left out: small triangles above the jack labels (our layout has no jacks); slant
 - Our cone ribs are a concentric dashed ring; the photo shows long radial flutes in perspective, and a taller cap.
 - The real grip is mirror chrome with reflections and reaches nearer the dish rim; ours is matt.
 - Our pointer notch reaches a little onto the cap top so it reads at phone size.
+
+## Base reflections, version 6
+
+Owner on version 5: "the metal reflections on the bases looks a bit off". Confirmed meaning: the metal skirts under the knobs. The owner's worst example (`~/Pictures/claude-inbox/CleanShot 2026-12-20 at 19.54.38.png`) is the Speed rotary selector at its third position: a hard dark and bright stripe runs across the dish beside the bar.
+
+### Measured (luminance 0-255, photo white-balanced, photo and ours scaled to the same size)
+
+| Part | Photo | Version 5 | Version 6 |
+|------|-------|-----------|-----------|
+| Knob skirt, from cap edge out to rim (lower half) | rises evenly, about 0x35 to 0x85; no streak | flat 0x21-0x36 (dark bars), then a jump to 0x80; white rim line 0xfb | rises evenly, 0x31 to 0x8d; no rim line |
+| Skirt flutes | 36-40 around a small knob, 56-60 around a large one; dark part about 30 percent; rim is serrated | 30 and 44 bars, 50 percent dark, 75 percent black: reads as piano keys | 36 and 56 flutes, 35 percent dark, 60 percent strength; each rib ends in a tooth on the rim |
+| Skirt light | matt, no diagonal streak; left side slightly lighter | diagonal 0xb9 to 0x55 across the whole skirt | radial (dark under the cap, lighter at the rim) plus a weak left-to-right lamp, 20 percent |
+| Well floor around the skirt | even satin, 0x90-0xa9; soft contact shadow | 0xff to 0xa6 diagonal; hard-edged offset shadow disc | 0xec to 0xb8; soft shadow that fades out |
+| Selector dish, ring near the rim, 12 sectors | mirror: 0x4c to 0xa5, dark wall under the lamp (upper left), bright next to the bar | 0x7a to 0xee with a hard horizon band (0x77 to 0xed in 11 percent of the height) | smooth 0x7f to 0xe0: bright hollow, soft dark crescent upper left, no band |
+
+### What changed (only `Db303SilverLook.tsx`, bases only)
+- Skirt: radial matt gradient in place of the diagonal streak; thin flutes at the photo's count and duty; serrated rim in place of the white rim line; weak fixed lamp overlay.
+- Well floor: calmer gradient; contact shadow is a soft radial fade, not a hard disc.
+- Selector dish: one radial gradient centred lower right, so the wall under the lamp is the dark crescent. The banded chrome gradient is gone. The cast shadow of the bar is lighter (20 percent, was 35).
+- Light: upper left on every base. No base layer rotates with the value, so the light stays fixed. No filter, no transition; one more circle per knob than version 5.
+- Cap, outline, straight edge, sizes, casing, text, switches, theme look: unchanged.
+
+### Still different from the photo
+- The photo skirt is a cone seen in perspective, flutes longer at the front; ours is seen from straight above.
+- The real dish mirrors the room and the bar (a dark band on the bar's shadow side); ours is a clean gradient. The grip stays matt.
+- The photo's well floor is tan from room reflection; ours stays neutral.

@@ -101,9 +101,14 @@ export const Db303SilverDefs: React.FC = () => (
     <svg width={0} height={0} aria-hidden className="absolute">
       <defs>
         <radialGradient id="db303-shadow"><stop offset="0.66" stopColor="#0a0810" stopOpacity={0.6} /><stop offset="0.84" stopColor="#0a0810" stopOpacity={0.22} /><stop offset="1" stopColor="#0a0810" stopOpacity={0} /></radialGradient>
-        <linearGradient id="db303-skirt" x1="0.15" y1="0.1" x2="0.85" y2="0.9"><stop offset="0" stopColor="#b9b7bb" /><stop offset="0.45" stopColor="#8a888c" /><stop offset="1" stopColor="#555357" /></linearGradient>
-        <linearGradient id="db303-disc" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#fff" /><stop offset="0.3" stopColor="#f3f3f3" /><stop offset="0.65" stopColor="#c9c9c9" /><stop offset="1" stopColor="#a6a6a8" /></linearGradient>
-        <linearGradient id="db303-chrome" x1="0.3" y1="0" x2="0.7" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="0.22" stopColor="#d9d9dd" /><stop offset="0.45" stopColor="#77787c" /><stop offset="0.56" stopColor="#ededf0" /><stop offset="0.78" stopColor="#a6a6aa" /><stop offset="1" stopColor="#5a5a5e" /></linearGradient>
+        {/* Skirt: matt dark metal with no streak, darkest under the cap and lighter toward its rim; the lamp only lifts its left side a little. */}
+        <radialGradient id="db303-skirt"><stop offset="0.5" stopColor="#34343a" /><stop offset="0.72" stopColor="#55555b" /><stop offset="0.93" stopColor="#85858b" /><stop offset="1" stopColor="#96969c" /></radialGradient>
+        <linearGradient id="db303-skirt-lamp" x1="0" y1="0.35" x2="1" y2="0.65"><stop offset="0" stopColor="#fff" stopOpacity={0.2} /><stop offset="0.5" stopColor="#808080" stopOpacity={0} /><stop offset="1" stopColor="#000" stopOpacity={0.22} /></linearGradient>
+        {/* Well floor: even satin, a little darker than the cap. */}
+        <linearGradient id="db303-disc" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#ececef" /><stop offset="0.45" stopColor="#d6d6da" /><stop offset="1" stopColor="#b8b8bd" /></linearGradient>
+        {/* Selector dish: a bright hollow with no band across it. The lamp is upper left, so the wall under the lamp is the soft dark crescent and the far side is brightest. */}
+        <radialGradient id="db303-chrome" cx="0.61" cy="0.63" r="0.74"><stop offset="0" stopColor="#f0f0f3" /><stop offset="0.5" stopColor="#dadadf" /><stop offset="0.78" stopColor="#b6b6bd" /><stop offset="1" stopColor="#7e7e86" /></radialGradient>
+        <radialGradient id="db303-skirt-shadow"><stop offset="0.7" stopColor="#000" stopOpacity={0.4} /><stop offset="1" stopColor="#000" stopOpacity={0} /></radialGradient>
         <linearGradient id="db303-cap" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#fdfdfd" /><stop offset="0.5" stopColor="#e2e2e3" /><stop offset="1" stopColor="#b4b4b6" /></linearGradient>
       </defs>
     </svg>
@@ -133,7 +138,7 @@ const TICKS: Record<'md' | 'lg', readonly (readonly [angle: number, length: numb
 
 /**
  * A panel knob built as on the reference: printed scale marks, a thin bright bezel, a black groove and a silver
- * well; in the well a fluted cone, and on it the cap, a disc with one flat. The flat is the straight edge of the
+ * well; in the well a fluted skirt (matt, no streaks), and on it the cap, a disc with one flat. The flat is the straight edge of the
  * outline: a bevel falls from it to the rim and carries the pointer notch. The flat, the bevel and the notch
  * turn with the value; the gradients and the sheen are the lamp and stay put. The drawn hardware pot
  * (EurorackKnob: drag, arrow keys, slider role) sits under the drawing and stays the finger target (46 px and up).
@@ -147,6 +152,7 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
   // On the real unit the large knobs carry a wider cap on a lower cone than the small ones.
   const cone = lg ? 23.5 : 16;
   const cap = lg ? 19.5 : 12;
+  const flutes = lg ? 56 : 36;
   const angle = value * 300 - 150;
   const flat = `M${polar(cap, angle + FLAT)}A${cap} ${cap} 0 1 1 ${polar(cap, angle - FLAT)}Z`;
   const edge = cap * Math.cos((FLAT * Math.PI) / 180);
@@ -162,10 +168,12 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
           <circle r={r + 6.5} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
           <circle r={r + 4.8} fill="#161618" />
           <circle r={r + 3} fill="url(#db303-disc)" />
-          <circle cx={1.5} cy={cone * 0.16} r={cone + 1.5} fill="#000" opacity={0.3} />
-          <circle r={cone} fill="url(#db303-skirt)" />
-          <circle r={(cone + cap * 0.8) / 2} fill="none" stroke="#1d1d20" strokeOpacity={0.75} strokeWidth={cone - cap * 0.8} pathLength={lg ? 88 : 60} strokeDasharray="1 1" />
-          <circle r={cone - 0.3} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={0.6} />
+          <circle cx={1.5} cy={cone * 0.16} r={cone + 4} fill="url(#db303-skirt-shadow)" />
+          {/* The skirt: thin dark flutes from cap to rim, each rib ending in a tooth, so the rim is serrated as on the reference. */}
+          <circle r={cone - 0.4} fill="url(#db303-skirt)" />
+          <circle r={cone} fill="none" stroke="#8d8d93" strokeWidth={0.9} pathLength={flutes} strokeDasharray="0.65 0.35" strokeDashoffset={-0.35} />
+          <circle r={cone} fill="url(#db303-skirt-lamp)" />
+          <circle r={(cone + cap * 0.8) / 2} fill="none" stroke="#18181b" strokeOpacity={0.6} strokeWidth={cone - cap * 0.8} pathLength={flutes} strokeDasharray="0.35 0.65" />
           {/* The camera looks from a little below, so the cap stands above the middle of its cone. */}
           <g transform={`translate(0 ${-cone * 0.2})`}>
             <clipPath id={clip}><path d={flat} /></clipPath>
@@ -198,7 +206,7 @@ const GRIP_PATH = `M${-GRIP_WIDTH / 2} ${-GRIP_END}A${GRIP} ${GRIP} 0 0 1 ${GRIP
 const GRIP_TIP = `M${-GRIP_WIDTH / 2} ${-GRIP * 0.5}L${GRIP_WIDTH / 2} ${-GRIP * 0.5}L${GRIP_WIDTH / 2} ${-GRIP_END}A${GRIP} ${GRIP} 0 0 0 ${-GRIP_WIDTH / 2} ${-GRIP_END}Z`;
 
 /**
- * The rotary selector of the reference (its mode and track switches): a mirror dish in a bright bezel and a black
+ * The rotary selector of the reference (its mode and track switches): a satin dish in a bright bezel and a black
  * groove, as wide as a large knob, with a bar grip across it whose bevelled tip carries the notch. One printed dot
  * per position on the bezel, a thin leader line to each printed name, the chosen name white on a charcoal block.
  * A tap steps to the next position and wraps; a drag or the arrow keys turn it (EurorackKnob underneath, stepped).
@@ -235,7 +243,7 @@ export const Db303Selector: React.FC<{ label: string; options: readonly string[]
             <circle r={DIAL - 4} fill="url(#db303-chrome)" />
             <circle r={DIAL - 4.3} fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={0.6} />
             {/* The side of the bar that faces away from the lamp, and its shadow in the dish. */}
-            <g transform="translate(2.6 3.4)" opacity={0.35}><path d={GRIP_PATH} transform={`rotate(${angle})`} fill="#000" /></g>
+            <g transform="translate(2.6 3.4)" opacity={0.2}><path d={GRIP_PATH} transform={`rotate(${angle})`} fill="#000" /></g>
             <g transform="translate(1.5 1.9)"><path d={GRIP_PATH} transform={`rotate(${angle})`} fill="#55565b" /></g>
             <g transform={`rotate(${angle})`}>
               <path d={GRIP_PATH} fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
