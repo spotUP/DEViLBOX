@@ -246,7 +246,8 @@ export function resolveTheme(
     return memo.result;
   }
   const base = fallback === 'modern' ? modern : user;
-  const formatColors = floorChrome({ ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) });
+  const ownColors = { ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) };
+  const formatColors = floorChrome(ownColors);
   const layers = { ...platform?.layers, ...descriptor.layers };
   // A format palette lands on tokens Modern chose for its own panels (status colours, hover shades): fit them to these panels.
   const merged = { ...modern.colors, ...base.colors, ...formatColors };
@@ -260,7 +261,7 @@ export function resolveTheme(
     name: user.name,
     colors,
     formatColors,
-    layers: tonalLayers(layers, colors),
+    layers: tonalLayers(layers, colors, ownColors.bgSecondary),
   };
   memo = { user, modern, descriptor, platform, result };
   return result;
@@ -308,11 +309,13 @@ export function floorSurface(hex: string, floor: number = PANEL_FLOOR): string {
   const m = brightest(hex);
   return m < floor ? lightenHex(hex, floor - m) : hex;
 }
-export function stepAbove(face: string, panel: string): string {
+/** `ownPanel` is the look's panel before the floor lifted it: a face that was not darker than that stays above the lifted panel (owner 2026-12-20). */
+export function stepAbove(face: string, panel: string, ownPanel?: string): string {
   const f = floorSurface(face);
   const d = brightest(f) - brightest(panel);
   const step = surfaceStep(panel);
-  return Math.abs(d) < step ? lightenHex(f, step - d) : f;
+  const raised = ownPanel !== undefined && brightest(face) >= brightest(ownPanel);
+  return (raised ? d : Math.abs(d)) < step ? lightenHex(f, step - d) : f;
 }
 
 /** Fields (bgTertiary) a visible step off the panel, on the side where the text still reads. */
@@ -350,14 +353,14 @@ const lum = (hex: string) => rgb(hex).reduce((a, b) => a + b, 0);
  * Every bevel pair of the look (buttons and fields, panel frame, bars) re-derived from its surface by tonalBevel.
  * A pair kept only for direction: a sunken pair (light edge darker) stays sunken, a flat pair (one colour) stays flat.
  */
-function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>): FormatThemeLayers {
+function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>, ownPanel?: string): FormatThemeLayers {
   const v = layers.cssVars;
   const panel = colors.bgSecondary;
   if (!v || !panel || !HEX_COLOR.test(panel)) return layers;
   const out: Record<`--ft-${string}`, string> = { ...v };
   const side = v['--ft-side-bg'];
   if (side && HEX_COLOR.test(side)) out['--ft-side-bg'] = floorSurface(side);
-  const btnBg = v['--ft-btn-bg'] && HEX_COLOR.test(v['--ft-btn-bg']) ? stepAbove(v['--ft-btn-bg'], panel) : undefined;
+  const btnBg = v['--ft-btn-bg'] && HEX_COLOR.test(v['--ft-btn-bg']) ? stepAbove(v['--ft-btn-bg'], panel, ownPanel && HEX_COLOR.test(ownPanel) ? ownPanel : undefined) : undefined;
   if (btnBg) out['--ft-btn-bg'] = btnBg;
   // The panel may have been lifted under the label colour the look chose: keep the label readable on it.
   const label = v['--ft-label-text'];

@@ -2,9 +2,21 @@ import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
 import {
   formatColumnColor,
-  resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
-  fileThemeKeys, orderThemeKeys, furChipThemeKeys, headerThemeKeys, vuMeterLookScale,
-  pt23LookRegistry, type FormatThemeRegistry,
+  resolveTheme,
+  activeFormatThemeKey,
+  themeSnapshot,
+  instrumentGraphColors,
+  snapToPalette,
+  formatThemeRegistry,
+  fileThemeKeys,
+  orderThemeKeys,
+  furChipThemeKeys,
+  headerThemeKeys,
+  vuMeterLookScale,
+  pt23LookRegistry,
+  type FormatThemeRegistry,
+  stepAbove,
+  brightest,
 } from '../formatTheme';
 import { modernTheme, themes, hardcoreThemes, type Theme, type ThemeColors } from '../useThemeStore';
 
@@ -280,5 +292,18 @@ describe('muted text of a format look', () => {
       }
     }
     expect(low).toEqual([]);
+  });
+});
+
+describe('button face against a lifted panel (owner 2026-12-20: "the buttons can not be darker than the bg")', () => {
+  const look = (key: string) => resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: [key] }, formatThemeRegistry);
+  it('lifts the Syntracker button with its panel, blue tint kept', () => {
+    const t = look('uade_synmod');
+    const face = t.layers!.cssVars!['--ft-btn-bg']!;
+    expect(brightest(face)).toBeGreaterThan(brightest(t.colors.bgSecondary));
+    expect(parseInt(face.slice(5, 7), 16)).toBeGreaterThan(parseInt(face.slice(1, 3), 16));
+  });
+  it('keeps a button the look itself draws darker than its panel', () => {
+    expect(stepAbove('#383a37', '#a69255', '#a69255')).toBe('#383a37');
   });
 });
