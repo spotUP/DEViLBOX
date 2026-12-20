@@ -64,7 +64,9 @@ installPitchStateSync();
 
 // MCP Bridge: Connect to MCP server for programmatic tracker control
 // Always initialized so the AI panel's MCP tools work in any browser
-import('./bridge/MCPBridge').then(({ initMCPBridge }) => initMCPBridge());
+// Not on the ?mobile-mock page: its index shows many frames, and each would claim the relay's single browser slot.
+import { isMobileMockPage, mobileMockPageFor } from './components/mobile-mock/mobileMockFlag'
+if (!isMobileMockPage(window.location.search)) import('./bridge/MCPBridge').then(({ initMCPBridge }) => initMCPBridge());
 
 // Soak test: opt-in via ?soak=supreme URL param. Runs end-to-end auto-DJ through
 // the Supreme Synthetics playlist and dumps a timing/heap/error report on finish.
@@ -171,7 +173,8 @@ expectRevealPart('app');
 // ?drafts (development builds only): the visual drafts page takes the place of the app.
 import { Suspense } from 'react'
 import { draftsPageFor } from './components/drafts/draftsFlag'
-const DraftsPage = import.meta.env.DEV ? draftsPageFor(window.location.search) : null;
+// ?mobile-mock (development builds only): the phone and tablet mockups, in the same slot.
+const DraftsPage = import.meta.env.DEV ? (draftsPageFor(window.location.search) ?? mobileMockPageFor(window.location.search)) : null;
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
