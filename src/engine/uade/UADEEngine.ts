@@ -204,6 +204,8 @@ type ChannelCallback = (channels: UADEChannelData[], totalFrames: number) => voi
 export type UADECompanions = ReadonlyMap<string, ArrayBuffer>;
 
 export class UADEEngine extends WASMSingletonBase implements IsolationCapableEngine, RowClipPlayer {
+  /** The module bytes chip RAM holds since the last load; a new object per load (liveModuleWrite keys its state on it). */
+  loadedModule: Uint8Array | null = null;
   /** The last scan's statistics, for get_format_state (ledger F7). */
   lastScanStats: UADEScanStats | null = null;
   private static readonly MAX_ISOLATION_SLOTS = 4;
@@ -734,6 +736,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
       this._rejectLoad = reject;
     });
     const transferBuf = toBuffer(raw);
+    this.loadedModule = new Uint8Array(toBuffer(raw));
     const loadCompanions = companionList();
     this.workletNode.port.postMessage(
       scanned
@@ -842,6 +845,8 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
   stop(): void {
     meterFeed.clearHeld();
     this.workletNode?.port.postMessage({ type: 'stop' });
+    // The worklet loads the same bytes again at the next play: live writes made since the load are gone.
+    this.loadedModule = this.loadedModule?.slice() ?? null;
     this.workletNode?.port.postMessage({ type: 'disableOsc' });
     useOscilloscopeStore.getState().clear();
     // Immediately mute the output GainNode to prevent audio leaking while

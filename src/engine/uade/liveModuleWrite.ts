@@ -5,9 +5,10 @@
  * The exporter owns the byte layout (grid -> module). The 68k player owns the memory (module at the
  * address UADE loaded it, read again on every tick). So the live edit is the difference between two
  * exports: the module the song was loaded with (or the last one written) and the module the
- * stores export now. When both are the same length, every differing run is written into chip RAM at
- * the module base, and the player meets it the next time it reads that byte - the same moment
- * ProTracker hears a changed row. When the lengths differ (a grown block moved every later offset)
+ * stores export now. "Loaded with" is what the engine was given (ChipRamPort.loadedModule), not the
+ * opened file: Play after an edit loads the edited module. When both are the same length, every
+ * differing run is written into chip RAM at the module base, and the player meets it the next time it
+ * reads that byte - the same moment ProTracker hears a changed row. When the lengths differ (a grown block moved every later offset)
  * chip RAM cannot be patched without relocating the player's pointers: the edit then waits for the
  * next play (editedModuleForPlay) and the result says so.
  */
@@ -17,6 +18,8 @@ import type { TrackerSong } from '../TrackerReplayer';
 export interface ChipRamPort {
   readMemory(addr: number, len: number): Promise<Uint8Array>;
   writeMemory(addr: number, data: Uint8Array): Promise<void>;
+  /** The module bytes chip RAM was last loaded with: a new object per load. */
+  readonly loadedModule?: Uint8Array | null;
 }
 
 export type LiveModuleResult =
@@ -27,13 +30,14 @@ export type LiveModuleResult =
   /** Chip RAM does not hold the module where the base address says (the player moved or packed it). */
   | { status: 'unplaced'; why: string };
 
-/** Where the module sits in chip RAM, per loaded module (found once). */
+/** Where the module sits in chip RAM, per load (found once). */
 const placed = new WeakMap<object, number>();
 const CHIP_RAM = 0x200000;
 
-const holds = async (port: ChipRamPort, addr: number, bytes: Uint8Array): Promise<boolean> => {
-  const there = await port.readMemory(addr, bytes.length);
-  return there.length === bytes.length && there.every((v, i) => v === bytes[i]);
+/** Each byte is the old one or the new one: a cell the chip-ram route already wrote is new before this write. */
+const holds = async (port: ChipRamPort, addr: number, before: Uint8Array, after: Uint8Array): Promise<boolean> => {
+  const there = await port.readMemory(addr, before.length);
+  return there.length === before.length && there.every((v, i) => v === before[i] || v === after[i]);
 };
 
 /**
@@ -42,12 +46,12 @@ const holds = async (port: ChipRamPort, addr: number, bytes: Uint8Array): Promis
  * bytes: the window around the first change, searched in chip RAM, and accepted only when it occurs once.
  */
 async function moduleBase(key: object, baseline: Uint8Array, first: { offset: number; bytes: Uint8Array }, port: ChipRamPort): Promise<number | null> {
+  const at = baseline.slice(first.offset, first.offset + first.bytes.length);
   const known = placed.get(key);
-  if (known !== undefined && await holds(port, known + first.offset, baseline.slice(first.offset, first.offset + first.bytes.length))) return known;
+  if (known !== undefined && await holds(port, known + first.offset, at, first.bytes)) return known;
   const head = await port.readMemory(0x100, 4);
   const recorded = ((head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3]) >>> 0;
-  const at = baseline.slice(first.offset, first.offset + first.bytes.length);
-  if (recorded < CHIP_RAM && await holds(port, recorded + first.offset, at)) { placed.set(key, recorded); return recorded; }
+  if (recorded < CHIP_RAM && await holds(port, recorded + first.offset, at, first.bytes)) { placed.set(key, recorded); return recorded; }
   const from = Math.max(0, first.offset - 16);
   const window = baseline.slice(from, Math.min(baseline.length, first.offset + first.bytes.length + 16));
   const hit = await findOnceInChipRam(port, window);
@@ -71,7 +75,7 @@ export async function findOnceInChipRam(port: ChipRamPort, window: Uint8Array): 
   return hit < 0 ? null : hit;
 }
 
-/** The module as chip RAM last held it, per loaded module (the song's file data is stable across edits). */
+/** The module as the last live write left it, per load. */
 const lastWritten = new WeakMap<object, Uint8Array>();
 
 /** Differing runs between two same-length buffers; runs closer than `gap` bytes merge into one write. */
@@ -87,16 +91,19 @@ export function diffRuns(a: Uint8Array, b: Uint8Array, gap = 8): Array<{ offset:
 
 /**
  * Write the module `exported` (the native export of the stores now) into the chip RAM the song plays from.
- * `song.uadeEditableFileData` is the loaded module and the diff's first baseline.
+ * The diff's first baseline is the module the engine loaded; `song.uadeEditableFileData` when the engine was given
+ * another form of it (packed, so another length).
  */
 export async function writeEditedModuleLive(
   song: TrackerSong,
   exported: Uint8Array,
   port: ChipRamPort,
 ): Promise<LiveModuleResult> {
-  const loaded = song.uadeEditableFileData;
-  if (!loaded) return { status: 'unplaced', why: 'the song carries no module bytes' };
-  const baseline = lastWritten.get(loaded) ?? new Uint8Array(loaded);
+  if (!song.uadeEditableFileData) return { status: 'unplaced', why: 'the song carries no module bytes' };
+  const inEngine = port.loadedModule;
+  const loaded = inEngine ?? song.uadeEditableFileData;
+  const baseline = lastWritten.get(loaded)
+    ?? (inEngine?.length === exported.length ? inEngine : new Uint8Array(song.uadeEditableFileData));
   if (exported.length !== baseline.length) {
     return { status: 'next-play', why: `the export is ${exported.length} bytes, the module in memory ${baseline.length}: offsets after the change moved` };
   }
