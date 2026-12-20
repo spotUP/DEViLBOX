@@ -246,8 +246,8 @@ export interface TFMXNativeData {
   /** gridRowTicks[gridPattern][row] = the tick (from the step's start) the row starts at in the pattern's longest
    *  column (gridChannelRowTicks): the pattern's own rows, for the gutter, the cursor row and the timing table. */
   gridRowTicks: number[][];
-  /** The song step in pattern ticks: the row unit of a column with no wait of its own in a step, and the least
-   *  any column's row unit is. The GCD of the ticks of every command, else the song's most common wait. */
+  /** The ruler row in pattern ticks, one for every column of the song: the wait the song plays most often
+   *  (tfmxRulerUnit). Rows are drawn at one height per unit, so a tick is the same height in every column. */
   gridTicksPerRow?: number;
   /** gridDelays[gridPattern] = flat [fileOffset, delay, column, ...]: the commands of a column that play
    *  `delay` ticks after their row's own tick (gridRowTicks). Empty when every command sits on a row's tick. */
@@ -265,8 +265,8 @@ export interface TFMXNativeData {
    *  steps): an edit of any of those cells lays the grid out again so every copy shows it (tfmxWaitRelayout). */
   gridSharedOffsets?: number[];
   /** gridChannelRowTicks[gridPattern][column][row] = the pattern tick (from the step's start) that column's own
-   *  row starts at. Every column has its own rows: one on every tick it runs commands, and empty rows one row
-   *  unit of that column apart in between. Only a column's own rows are listed; the grid pattern is as long as
+   *  row starts at. Every column has a row on every ruler line (gridTicksPerRow) and one on every tick it runs
+   *  commands. Only a column's own rows are listed; the grid pattern is as long as
    *  its longest column and pads the others with empty cells. */
   gridChannelRowTicks?: number[][][];
   /** Pattern ticks each grid pattern's step lasts: the tick its columns' last rows end at. */
