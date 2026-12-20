@@ -23,7 +23,7 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import { useHistoryStore } from '@/stores/useHistoryStore';
-import { useAudioStore } from '@/stores/useAudioStore';
+import { restoreSongChain } from '@/stores/useAutoFxStore';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { useDubStore } from '@/stores/useDubStore';
@@ -121,7 +121,7 @@ export function applyDubExtras(x: Pick<ProjectExtras, 'dubBus' | 'autoDub'>): vo
 /** Restore a project's state beyond the song, after the song is in place. */
 async function applyProjectExtras(x: ProjectExtras): Promise<void> {
   if (x.linearPeriods != null) useEditorStore.getState().setLinearPeriods(x.linearPeriods);
-  if (x.masterEffects) useAudioStore.getState().setMasterEffects(x.masterEffects, x.masterGainCompensationDb);
+  if (x.masterEffects) restoreSongChain(x.masterEffects, x.masterGainCompensationDb);
   useTransportStore.getState().setGrooveTemplate(x.grooveTemplateId || 'straight');
   if (x.mixer) useMixerStore.getState().loadMixerState(x.mixer);
   // setDubBus merges over defaults, so an older file missing newer fields loads.

@@ -39,9 +39,10 @@ let stopWatch: (() => void) | null = null;
 // to an auto chain survive edits.
 let appliedKey: string | null = null;
 
+const AUTO_ID = 'auto-fx-';
 let idCounter = 0;
 const withIds = (chain: AutoFxEffect[]): EffectConfig[] =>
-  chain.map((e) => ({ ...e, id: `auto-fx-${Date.now()}-${idCounter++}` }));
+  chain.map((e) => ({ ...e, id: `${AUTO_ID}${Date.now()}-${idCounter++}` }));
 
 const copyChain = (chain: ReadonlyArray<EffectConfig>): EffectConfig[] =>
   chain.map((e) => ({ ...e, parameters: { ...e.parameters } }));
@@ -117,6 +118,24 @@ function arm(): void {
   };
 }
 
+/** Set the user's chain, limiter and lane bindings from before Auto. */
+function putBack(saved: AutoFxSnapshot): void {
+  // Lanes the plan D6 rebind moved into the auto chain go back to the
+  // exact effect they drove, not the first one of its type.
+  const userIds = new Set(saved.masterEffects.map((e) => e.id));
+  const automation = useAutomationStore.getState();
+  const moved = automation.curves.flatMap((c) => {
+    const was = saved.laneBindings?.[c.id];
+    const now = parseMasterFxParam(c.parameter);
+    return was !== undefined && was !== c.parameter && now !== null && !userIds.has(now.effectId)
+      ? [{ id: c.id, parameter: was }] : [];
+  });
+  const audio = useAudioStore.getState();
+  audio.setMasterEffects(copyChain(saved.masterEffects), saved.presetGainCompensationDb);
+  audio.setMasterLimiterEnabled(saved.masterLimiterEnabled);
+  for (const c of moved) automation.updateCurve(c.id, { parameter: c.parameter });
+}
+
 export const useAutoFxStore = create<AutoFxStore>()(
   persist(
     (set, get) => ({
@@ -128,9 +147,7 @@ export const useAutoFxStore = create<AutoFxStore>()(
           const audio = useAudioStore.getState();
           set({
             enabled: true,
-            // A snapshot already held (page reload with Auto on) is the user's
-            // real chain; never replace it with an auto chain.
-            saved: get().saved ?? {
+            saved: {
               masterEffects: copyChain(audio.masterEffects),
               presetGainCompensationDb: audio.presetGainCompensationDb,
               masterLimiterEnabled: audio.masterLimiterEnabled,
@@ -147,25 +164,37 @@ export const useAutoFxStore = create<AutoFxStore>()(
         const saved = get().saved;
         set({ enabled: false, saved: null });
         if (!saved) return;
-        // Lanes the plan D6 rebind moved into the auto chain go back to the
-        // exact effect they drove, not the first one of its type.
-        const userIds = new Set(saved.masterEffects.map((e) => e.id));
-        const automation = useAutomationStore.getState();
-        const moved = automation.curves.flatMap((c) => {
-          const was = saved.laneBindings?.[c.id];
-          const now = parseMasterFxParam(c.parameter);
-          return was !== undefined && was !== c.parameter && now !== null && !userIds.has(now.effectId)
-            ? [{ id: c.id, parameter: was }] : [];
-        });
-        const audio = useAudioStore.getState();
-        audio.setMasterEffects(copyChain(saved.masterEffects), saved.presetGainCompensationDb);
-        audio.setMasterLimiterEnabled(saved.masterLimiterEnabled);
-        for (const c of moved) automation.updateCurve(c.id, { parameter: c.parameter });
+        putBack(saved);
       },
     }),
-    { name: 'devilbox-auto-fx', version: 1 },
+    {
+      name: 'devilbox-auto-fx',
+      version: 2,
+      // Version 2 (owner, 2026-12-20): Auto is off by default, also where an
+      // earlier visit left it on. `saved` stays until restoreSongChain has put
+      // the user's chain back in place of the auto chain the session was saved with.
+      migrate: (old) => ({ ...(old as AutoFxStore), enabled: false }),
+    },
   ),
 );
+
+/**
+ * Set the master chain a project was saved with. One saved while Auto was on
+ * holds the auto chain; with Auto off that chain must not come back as if it
+ * were the user's.
+ */
+export function restoreSongChain(effects: EffectConfig[], gainCompensationDb?: number): void {
+  const { enabled, saved } = useAutoFxStore.getState();
+  if (!enabled && saved) useAutoFxStore.setState({ saved: null });
+  const own = effects.filter((e) => !e.id?.startsWith(AUTO_ID));
+  if (enabled || own.length === effects.length) {
+    useAudioStore.getState().setMasterEffects(effects, gainCompensationDb);
+  } else if (saved) {
+    putBack(saved);
+  } else {
+    useAudioStore.getState().setMasterEffects(own);
+  }
+}
 
 // Auto left on in an earlier visit: watch for the first song of this one.
 if (useAutoFxStore.getState().enabled) arm();

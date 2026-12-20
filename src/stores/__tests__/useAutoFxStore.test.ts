@@ -10,7 +10,7 @@ vi.mock('@/engine/ChannelEffectsManager', () => ({
   getChannelEffectsManager: () => ({ getEffects: () => [], addEffect: () => {}, removeEffect: () => {} }),
 }));
 
-import { useAutoFxStore, applyAutoFx } from '../useAutoFxStore';
+import { useAutoFxStore, applyAutoFx, restoreSongChain } from '../useAutoFxStore';
 import { useAudioStore } from '../useAudioStore';
 import { useMixerStore } from '../useMixerStore';
 import { useFormatStore } from '../useFormatStore';
@@ -119,5 +119,30 @@ describe('useAutoFxStore', () => {
     useAutoFxStore.getState().setEnabled(false);
     await flush();
     expect(types(useAudioStore.getState().masterEffects)).toEqual(['Chorus']);
+  });
+
+  it('Auto remembered as on by version 1 starts off, and the session gets the user chain back', async () => {
+    const saved = { masterEffects: [fx('user-master', 'Chorus')], presetGainCompensationDb: 2.5, masterLimiterEnabled: false };
+    localStorage.setItem('devilbox-auto-fx', JSON.stringify({ state: { enabled: true, saved }, version: 1 }));
+    await useAutoFxStore.persist.rehydrate();
+    expect(useAutoFxStore.getState().enabled).toBe(false);
+
+    restoreSongChain([fx('auto-fx-1-0', 'Maximizer')], 4);
+    const audio = useAudioStore.getState();
+    expect(audio.masterEffects.map((e) => e.id)).toEqual(['user-master']);
+    expect(audio.presetGainCompensationDb).toBe(2.5);
+    expect(useAutoFxStore.getState().saved).toBeNull();
+  });
+
+  it('a project saved with Auto on loads without the auto chain while Auto is off', () => {
+    restoreSongChain([fx('auto-fx-1-0', 'Maximizer'), fx('mine', 'Phaser')], 4);
+    expect(useAudioStore.getState().masterEffects.map((e) => e.id)).toEqual(['mine']);
+    expect(useAudioStore.getState().presetGainCompensationDb).toBe(0);
+  });
+
+  it('an explicit on is still remembered', async () => {
+    localStorage.setItem('devilbox-auto-fx', JSON.stringify({ state: { enabled: true, saved: null }, version: 2 }));
+    await useAutoFxStore.persist.rehydrate();
+    expect(useAutoFxStore.getState().enabled).toBe(true);
   });
 });

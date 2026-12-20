@@ -7,7 +7,7 @@
  * other drops shows up here - the old .dbx path dropped the mixer, tabs
  * dropped everything native.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,13 @@ function comparable(song: Record<string, unknown>) {
 }
 
 describe('song round trip', () => {
+  // Loading the importer graph cold takes most of a minute on a busy machine;
+  // here it does not count against the first song's own time limit.
+  beforeAll(async () => {
+    await import('@/lib/song/songBranches');
+    await import('../applySong');
+  }, 240000);
+
   it.each([
     ['a MOD', 'src/__tests__/fixtures/micro15-goto80.mod', 'MOD'],
     ['an AHX (native engine data)', 'public/data/songs/ahx/amanda.ahx', 'AHX'],
