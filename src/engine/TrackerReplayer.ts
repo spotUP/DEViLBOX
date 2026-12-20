@@ -23,7 +23,7 @@ import { derivedCellSyncInSong, derivedPlayState, neoGeoInstrumentIds, planStruc
 import type { DerivedFurnaceNative } from '@/lib/export/deriveFurnaceNative';
 import { composedFurnaceChip, chipVoices } from '@/lib/export/furnaceChipSpec';
 import { notify } from '@stores/useNotificationStore';
-import { isReplacedInstrument, noteVolumeIsVelocity, synthNoteVelocity } from './replayer/hybridInstruments';
+import { isReplacedInstrument, playsOwnAmigaModule, noteVolumeIsVelocity, synthNoteVelocity } from './replayer/hybridInstruments';
 import { isTonePortamentoEffect } from './replayer/SynthEffectProcessor';
 import { isPerChannelNativeSynthType } from './perChannelNativeSynths';
 import { isLowOctaveNote, isPitchedNote, noteValueToPitch } from '@/lib/tracker/noteValue';
@@ -3084,10 +3084,11 @@ export class TrackerReplayer {
       const { useInstrumentStore } = await import('@stores/useInstrumentStore');
       const instruments = useInstrumentStore.getState().instruments;
       const furnaceSequencer = !!this.song.furnaceNative;
+      const ownAmigaModule = playsOwnAmigaModule(this.song);
       for (const inst of instruments) {
         const replaced = this._derivedNeoGeo
           ? isReplacedForDerivedSong(inst, new Set(this._derivedNeoGeo.instrumentIds))
-          : isReplacedInstrument(inst, furnaceSequencer);
+          : isReplacedInstrument(inst, furnaceSequencer, ownAmigaModule);
         if (replaced) {
           this._replacedInstruments.add(inst.id);
         } else {

@@ -16,6 +16,7 @@
  * one voice apparently broken.
  */
 import { moduleIns2Of } from '@engine/furnace-dispatch/ins2Uploads';
+import { isWholeSongSynth } from '@engine/wholeSongSynths';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 /** Synth types a whole-song player drives internally through its own engine. */
@@ -37,7 +38,28 @@ export const NATIVE_WHOLE_PLAYER_TYPES: ReadonlySet<string> = new Set([
   'JxsSynth',
   // ProTrekkr: the ProTrekkr WASM replayer plays the song; ProTrekkrSynth is the keyboard voice only
   'ProTrekkrSynth',
+  // AProSys: UADE or nuade plays the song; AProSysSynth is the keyboard voice only and is silent in any other song
+  'AProSysSynth',
 ]);
+
+/**
+ * Keyboard voices that also sound in a song of another format (on a standalone module or their own config).
+ * The player of their own module already plays them; in any other song they are the user's synth and stay hybrid.
+ */
+const SONG_MODULE_KEY_VOICES: ReadonlySet<string> = new Set([
+  'MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth',
+]);
+
+/**
+ * Does an Amiga module player (UADE, nuade, the SunTronic engine) play this song from the song's own file?
+ * shortcut: the file's format is not compared, so one of SONG_MODULE_KEY_VOICES added to an Amiga song of another
+ * format stays silent in its patterns; compare the formats when that use comes up.
+ */
+export function playsOwnAmigaModule(
+  song: { uadeEditableFileData?: ArrayBuffer; nuadeFileData?: ArrayBuffer; sunTronicSongFileData?: ArrayBuffer },
+): boolean {
+  return !!(song.uadeEditableFileData ?? song.nuadeFileData ?? song.sunTronicSongFileData);
+}
 
 /**
  * Is this instrument one hybrid playback must fire itself?
@@ -46,10 +68,14 @@ export const NATIVE_WHOLE_PLAYER_TYPES: ReadonlySet<string> = new Set([
  * (it carries `furnaceNative`). The sequencer plays every instrument that
  * still carries its module's INS2; one the user swapped for another synth
  * no longer does, and stays hybrid.
+ * `ownAmigaModule` — see playsOwnAmigaModule.
  */
-export function isReplacedInstrument(inst: InstrumentConfig, furnaceSequencer: boolean): boolean {
+export function isReplacedInstrument(inst: InstrumentConfig, furnaceSequencer: boolean, ownAmigaModule = false): boolean {
   if (inst.synthType === 'Sampler' || inst.synthType === 'Player') return false;
   if (NATIVE_WHOLE_PLAYER_TYPES.has(inst.synthType || '')) return false;
+  if (ownAmigaModule && SONG_MODULE_KEY_VOICES.has(inst.synthType || '')) return false;
+  // An instrument of a whole-song engine: the engine plays the song, its keys (WholeSongKeyboardSynth) are for auditioning.
+  if (isWholeSongSynth(inst.synthType) && !inst.synthType?.startsWith('SunVox')) return false;
   if (furnaceSequencer && moduleIns2Of(inst) !== null) return false;
   // A module of a loaded .sunvox song: the SunVox player plays it. The same synth in another song stays hybrid.
   if (inst.synthType === 'SunVoxModular' && inst.sunvox?.isSong === true) return false;

@@ -45,4 +45,14 @@ describe('which instruments hybrid playback plays itself', () => {
     expect(isReplacedInstrument(inst('Player'), false)).toBe(false);
     expect(isReplacedInstrument(inst('HivelySynth'), false)).toBe(false);
   });
+
+  it('does not repeat the keyboard voices of a song its own player plays', () => {
+    expect(isReplacedInstrument(inst('AProSysSynth'), false)).toBe(false);
+    expect(isReplacedInstrument(inst('RonKlarenWasmSynth'), false)).toBe(false);
+    for (const type of ['MedleySynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'SunTronicSynth']) {
+      expect(isReplacedInstrument(inst(type), false, true), type).toBe(false);
+      expect(isReplacedInstrument(inst(type), false), `${type} added to another song`).toBe(true);
+    }
+    expect(isReplacedInstrument(inst('TB303'), false, true)).toBe(true);
+  });
 });
