@@ -16,6 +16,7 @@ import { jesperOlsenEffectToString } from './import/formats/jesperOlsenEffectGly
 import { tonyWilliamsEffectToString } from './import/formats/tonyWilliamsEffectGlyphs';
 import { daveLoweEffectToString } from './import/formats/daveLoweEffectGlyphs';
 import { synTrackerEffectToString } from './import/formats/synTrackerEffectGlyphs';
+import { voices8EffectToString } from './import/formats/voices8EffectGlyphs';
 import { jxsEffectToString } from './import/formats/jxsEffectGlyphs';
 import { davidWhittakerEffectToString } from './import/formats/davidWhittakerEffectGlyphs';
 import { benDaglishEffectToString } from './import/formats/benDaglishEffectGlyphs';
@@ -288,6 +289,10 @@ export function xmEffectToString(effTyp: number, eff: number): string {
   // SynTracker command letters (reserved block 0x600..0x6FF).
   const stk = synTrackerEffectToString(effTyp, eff);
   if (stk !== null) return stk;
+
+  // 8 Voices command letters (reserved block 0x700..0x7FF).
+  const v8 = voices8EffectToString(effTyp, eff);
+  if (v8 !== null) return v8;
 
   // JayTrax row scripts (reserved block 0x100..).
   const jx = jxsEffectToString(effTyp, eff);

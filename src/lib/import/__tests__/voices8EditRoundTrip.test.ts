@@ -70,7 +70,7 @@ describe('8 Voices edit round trip', () => {
     const got = rows(await load(await save(song)));
     expect(got[p][e.ch][e.r].note).toBe(typedA);
     const g = got[p][f.ch][f.r];
-    expect({ note: g.note, instrument: g.instrument, effTyp: g.effTyp, eff: g.eff }).toEqual({ note: 37, instrument: 2, effTyp: 0x0f, eff: 4 });
+    expect({ note: g.note, instrument: g.instrument, effTyp: g.effTyp, eff: g.eff }).toEqual({ note: 37, instrument: 2, effTyp: 0x70f, eff: 4 });
     got[p][e.ch][e.r] = before[p][e.ch][e.r];
     got[p][f.ch][f.r] = before[p][f.ch][f.r];
     expect(got).toEqual(before);

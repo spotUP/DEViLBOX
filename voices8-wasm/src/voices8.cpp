@@ -13,6 +13,7 @@
 // Short files (the owner's Demo-SongI lacks samples 9-11) never fail: missing pattern bytes
 // read as 0 and missing sample bytes as 0x40 (silence) with the header lengths kept, so
 // voice-end timing stays as the editor plays it.
+#include <cmath>
 #include <emscripten/emscripten.h>
 #include <cstdint>
 #include <cstring>
@@ -91,7 +92,7 @@ struct Player {
   int position = 0;        // $18f8
   int patBase = 0;         // $1dc8 minus row*0x20: start of the current pattern in s.pat
   uint8_t muteMask = 0xFF; // $18aa, bit (7-ch) set = channel plays
-  bool filter = false;     // LED filter state (effect f); kept, not modelled in the output
+  bool filter = false;     // LED filter state (effect f), heard in render_core
   int8_t out[4][TICK_SAMPLES];
   int8_t vout[CHANNELS][TICK_SAMPLES];   // each voice's share of its pair (sample - 0x40); a pair's two shares sum to out[p]
   bool looped = false;
@@ -211,6 +212,27 @@ int g_made = TICK_SAMPLES;   // samples of the current tick already sent
 double g_frac = 0;           // output-rate phase in 15625 Hz samples
 int64_t g_ticks = 0, g_songTicks = 0;
 
+// The Amiga's switchable low-pass ("LED filter"): 2-pole, 10k/10k/6800pF/3900pF = 3090.533 Hz, Q 0.660225. Same
+// bilinear form and values as pt2-replayer-wasm (pt2_rcfilters.c). Linear, so the filtered voices still sum to the mix.
+struct LedFilter {
+  double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  static double a1, a2, b1, b2;
+  static void setup(double rate) {
+    const double fc = 3090.533 < rate / 2 ? 3090.533 : rate / 2 - 0.0001;
+    const double a = 1.0 / tan(3.14159265358979323846 * fc / rate), b = 1.0 / 0.660225;
+    a1 = 1.0 / (1.0 + b * a + a * a); a2 = 2.0 * a1;
+    b1 = 2.0 * (1.0 - a * a) * a1; b2 = (1.0 - b * a + a * a) * a1;
+  }
+  // Always fed, so a switch in mid-song starts from the running signal; `on` picks the filtered output.
+  float run(float in, bool on) {
+    const double y = in * a1 + x1 * a2 + x2 * a1 - y1 * b1 - y2 * b2;
+    x2 = x1; x1 = in; y2 = y1; y1 = y;
+    return on ? (float)y : in;
+  }
+};
+double LedFilter::a1, LedFilter::a2, LedFilter::b1, LedFilter::b2;
+LedFilter g_led[2 + CHANNELS];   // left, right, then each voice
+
 int64_t songTicks(const Song& s) {
   Player p; p.s = s; p.init();
   int64_t n = 0;
@@ -228,6 +250,8 @@ EMSCRIPTEN_KEEPALIVE int voices8_open(const uint8_t* data, int size, int rate) {
   g_play->init();
   g_rate = rate > 0 ? rate : 48000;
   g_made = TICK_SAMPLES; g_frac = 0; g_ticks = 0;
+  LedFilter::setup(g_rate);
+  for (LedFilter& f : g_led) f = LedFilter();
   g_songTicks = songTicks(g_play->s);
   return 1;
 }
@@ -240,7 +264,8 @@ EMSCRIPTEN_KEEPALIVE int voices8_position(void) {
   return (g_play->position << 6) | (g_play->row < 0 ? 0 : g_play->row);
 }
 // Stereo float, interleaved. Paula hard pan: AUD0 + AUD3 left, AUD1 + AUD2 right. The
-// 15625 Hz stream is held per output sample (Paula holds each sample too); no output filter.
+// 15625 Hz stream is held per output sample (Paula holds each sample too), then the LED filter while
+// effect f has it on.
 // Returns frames rendered; fewer than asked = song end (wrap to position 0).
 // voices (optional): CHANNELS mono buffers of `frames` floats, channel c at voices + c*frames, each the
 // channel's share of its Paula side at the same scale; left = 0+1+6+7, right = 2+3+4+5, exactly.
@@ -256,9 +281,10 @@ static int render_core(float* out, float* voices, int frames) {
       }
     }
     const auto& o = g_play->out;
-    out[i * 2] = (o[0][g_made] + o[3][g_made]) / 256.0f;
-    out[i * 2 + 1] = (o[1][g_made] + o[2][g_made]) / 256.0f;
-    if (voices) for (int c = 0; c < CHANNELS; c++) voices[c * frames + i] = g_play->vout[c][g_made] / 256.0f;
+    const bool led = g_play->filter;
+    out[i * 2] = g_led[0].run((o[0][g_made] + o[3][g_made]) / 256.0f, led);
+    out[i * 2 + 1] = g_led[1].run((o[1][g_made] + o[2][g_made]) / 256.0f, led);
+    if (voices) for (int c = 0; c < CHANNELS; c++) voices[c * frames + i] = g_led[2 + c].run(g_play->vout[c][g_made] / 256.0f, led);
     g_frac += step;
   }
   return frames;

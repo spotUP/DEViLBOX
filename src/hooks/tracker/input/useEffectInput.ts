@@ -22,6 +22,7 @@ import { effectNotationOf, furnaceEffectTypeAfterDigit } from '@lib/tracker/effe
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
+import { voices8TypedEffect } from '@/lib/import/formats/voices8EffectGlyphs';
 import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEffects';
 
 // One warning per dropped message (channel kind + effect) per session; entry is never blocked.
@@ -178,7 +179,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
           const effParam = currentCell.eff || 0;
           const effectString = effChar + effParam.toString(16).padStart(2, '0').toUpperCase();
           setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, {
-            effTyp: effKey,
+            effTyp: voices8TypedEffect(pattern.importMetadata?.sourceFormat, effKey),
             effect: effectString
           });
           applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);

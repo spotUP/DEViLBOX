@@ -15,6 +15,7 @@ import { jxsDescribe } from '@/lib/import/formats/jxsEffectGlyphs';
 import { AMC_FX, SS_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { DL_FX_VOL_ENV, DL_FX_PORTAMENTO, DL_FX_VIBRATO, DL_FX_PORTAMENTO_OFF, DL_FX_VIBRATO_OFF, DL_FX_FILTER, DL_FX_FLAG } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { STK_EFFECTS } from '@/lib/import/formats/synTrackerEffectGlyphs';
+import { V8_EFFECTS } from '@/lib/import/formats/voices8EffectGlyphs';
 import { scratchEffectSlot, SCRATCH_PATTERNS } from '@/engine/dj/DJScratchEngine';
 
 export interface EffectCellDescription {
@@ -65,6 +66,8 @@ export function describeEffectCell(effTyp: number, eff: number): EffectCellDescr
 
   const stk = STK_EFFECTS[effTyp];
   if (stk) return { command, name: stk.name, meaning: `SynTracker: ${stk.meaning}.`, value: byte };
+  const v8 = V8_EFFECTS[effTyp];
+  if (v8) return { command, name: v8.name, meaning: `8 Voices: ${v8.meaning}.`, value: byte };
 
   // X (0x21): the tracker scratch command (SCR-TRACKER P11.3); X1x/X2x are extra fine portamento in note-number songs.
   if (effTyp === 0x21) {

@@ -33,6 +33,7 @@ import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs'
 import { DL_EFFECT_GLYPH } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { JO_EFFECT_GLYPH } from '@/lib/import/formats/jesperOlsenEffectGlyphs';
 import { STK_EFFECT_GLYPH } from '@/lib/import/formats/synTrackerEffectGlyphs';
+import { V8_EFFECT_GLYPH } from '@/lib/import/formats/voices8EffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
@@ -1177,6 +1178,9 @@ export class TrackerGLRenderer {
               } else if (STK_EFFECT_GLYPH[colEffTyp] !== undefined) {
                 // SynTracker command letters (block 0x600..0x6FF)
                 effStr = STK_EFFECT_GLYPH[colEffTyp] + HEX_TABLE[colEff & 0xFF];
+              } else if (V8_EFFECT_GLYPH[colEffTyp] !== undefined) {
+                // 8 Voices command letters (block 0x700..0x7FF)
+                effStr = V8_EFFECT_GLYPH[colEffTyp] + HEX_TABLE[colEff & 0xFF];
               } else {
                 effStr = (EFFECT_CHARS[colEffTyp] ?? '?') + HEX_TABLE[colEff & 0xFF];
               }

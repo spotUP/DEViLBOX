@@ -3,6 +3,7 @@
  * song is read by the C++ loader (voices8.cpp); this file only copies numbers out.
  */
 import type { TrackerCell } from '@/types';
+import { V8_FX_BASE } from '@/lib/import/formats/voices8EffectGlyphs';
 
 export interface Voices8EditModule {
   HEAPU8: Uint8Array;
@@ -76,7 +77,7 @@ export async function voices8Grid(bytes: Uint8Array, create?: CreateVoices8Edit)
     const h = m.HEAP32;
     return Array.from({ length: VOICES8_ROWS }, (_, r) => Array.from({ length: VOICES8_CHANNELS }, (_, c) => {
       const o = base + (r * VOICES8_CHANNELS + c) * CELL_INTS;
-      return { note: h[o], instrument: h[o + 1], volume: h[o + 2], effTyp: h[o + 3], eff: h[o + 4], effTyp2: h[o + 5], eff2: h[o + 6] };
+      return { note: h[o], instrument: h[o + 1], volume: h[o + 2], effTyp: h[o + 3] && V8_FX_BASE + h[o + 3], eff: h[o + 4], effTyp2: h[o + 5], eff2: h[o + 6] };
     }));
   });
   const samples = Array.from({ length: VOICES8_SLOTS }, (_, i) => {
@@ -97,10 +98,11 @@ export function voices8CellOffset(m: Voices8EditModule, pattern: number, row: nu
   return m._voices8_cell_offset(pattern, row, channel);
 }
 
-/** A grid cell encoded to its 4 stored bytes by C++ (voices8_encode_cell). */
+/** A grid cell encoded to its 4 stored bytes by C++ (voices8_encode_cell). A bare letter id (effect picker) is kept too. */
 export function voices8EncodeCell(m: Voices8EditModule, cell: TrackerCell): Uint8Array {
   const ptr = m._malloc(4);
-  m._voices8_encode_cell(cell.note, cell.instrument, cell.effTyp, cell.eff, ptr);
+  const effTyp = cell.effTyp >= V8_FX_BASE ? cell.effTyp - V8_FX_BASE : cell.effTyp;
+  m._voices8_encode_cell(cell.note, cell.instrument, effTyp, cell.eff, ptr);
   const out = m.HEAPU8.slice(ptr, ptr + 4);
   m._free(ptr);
   return out;

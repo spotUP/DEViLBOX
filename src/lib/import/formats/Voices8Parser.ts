@@ -5,7 +5,7 @@
  * Voices8Engine). The cells are read by the same C++ loader in the Voices8Edit build
  * (voices8Grid); this file only lays them out: one 64-row, 8-channel pattern per pattern
  * number, so the playhead (songPos = order position, row) lands and songPositions is the
- * file's order list as is. Effects keep the editor's own numbers (D, F, R, S, U).
+ * file's order list as is. The commands D, F, R, S, U have their own effect ids (voices8EffectGlyphs).
  */
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
