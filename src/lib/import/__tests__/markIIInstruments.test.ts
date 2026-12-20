@@ -4,6 +4,9 @@
  */
 import { it, expect } from 'vitest';
 import { parseMarkIIFile } from '../formats/MarkIIParser';
+import { soundlessSlotIds } from '@/lib/instruments/soundlessSlots';
+import { samplePcm8 } from '@/lib/export/chipRamSamplePatch';
+import { retagInstrumentsForUadeAudio } from '../parsers/withFallback';
 import { expectPlayerSample, gridInstrumentsMissing, samplers, songFile, type PlayerRow } from './helpers/playerInstruments';
 
 const PLAYER: PlayerRow[] = [
@@ -33,7 +36,23 @@ const PLAYER: PlayerRow[] = [
 
 it('Mark II astarrsonix.mk2: instruments hold the samples the player plays', () => {
   const song = parseMarkIIFile(songFile('mark-ii/astarrsonix.mk2').slice().buffer, 'astarrsonix.mk2');
-  expect(samplers(song).map((i) => i.id)).toEqual(PLAYER.map(([id]) => id));
+  expect(samplers(song).map((i) => i.id)).toEqual([1, ...PLAYER.map(([id]) => id)]);
   for (const row of PLAYER) expectPlayerSample(song, row);
   expect(gridInstrumentsMissing(song)).toEqual([]);
+});
+
+it('Mark II astarrsonix.mk2: slot 1 is the empty sound its steps play, not a sample that fails to sound', () => {
+  const file = songFile('mark-ii/astarrsonix.mk2');
+  const song = parseMarkIIFile(file.slice().buffer, 'astarrsonix.mk2');
+  retagInstrumentsForUadeAudio(song, file.slice().buffer, 'astarrsonix.mk2');
+  const played = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).filter((r) => r.instrument === 1);
+  expect(played.length).toBeGreaterThan(0);
+  // The first entry of the sample table: offset 0, length 1 word, and that word is zero in the file.
+  expect([...file.subarray(0x396, 0x39e)]).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
+  expect([...file.subarray(0x72fa, 0x72fc)]).toEqual([0, 0]);
+  const slot = song.instruments[0];
+  expect([slot.id, slot.name, slot.synthType, slot.metadata?.emptySound]).toEqual([1, '', 'Sampler', true]);
+  expect(samplePcm8(slot.sample!)!.every((byte) => byte === 0)).toBe(true);
+  expect([...soundlessSlotIds(song.instruments)]).toEqual([1]);
+  expect(song.instruments.filter((i) => i.metadata?.emptySound).map((i) => i.id)).toEqual([1]);
 });

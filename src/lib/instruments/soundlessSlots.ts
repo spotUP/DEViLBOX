@@ -27,6 +27,9 @@ function hasNoSound(inst: InstrumentConfig): boolean {
   return !inst.sample?.url;
 }
 
+/** The format's own empty sound: silent even where the song plays it. Any other slot the song plays may be filled by the player. */
+export const isEmptySound = (inst: InstrumentConfig): boolean => inst.metadata?.emptySound === true;
+
 export function soundlessSlotIds(instruments: readonly InstrumentConfig[]): Set<number> {
   const soundless = new Set(instruments.filter(hasNoSound).map((inst) => inst.id));
   const hasRealSample = instruments.some((inst) => inst.synthType === 'Sampler' && !soundless.has(inst.id));

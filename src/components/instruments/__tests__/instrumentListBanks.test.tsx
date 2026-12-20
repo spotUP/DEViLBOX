@@ -16,6 +16,8 @@ import { parseSynTrackerFile } from '@lib/import/formats/SynTrackerParser';
 import { parseInStereo2File } from '@lib/import/formats/InStereo2Parser';
 import { parseSunTronicFile } from '@lib/import/formats/SunTronicParser';
 import { soundlessSlotIds } from '@/lib/instruments/soundlessSlots';
+import { parseMarkIIFile } from '@lib/import/formats/MarkIIParser';
+import { useTrackerStore } from '@stores/useTrackerStore';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
 const bytes = (path: string) => new Uint8Array(readFileSync(`public/data/songs/${path}`));
@@ -92,6 +94,24 @@ describe.each(['ft2', 'default'] as const)('instrument bank tabs (%s)', (variant
     fireEvent.click(container.querySelector('[data-instrument-id="5"]')!);
     expect(useInstrumentStore.getState().currentInstrumentId).toBe(5);
     expect(dimmed()).not.toContain(5);
+  });
+});
+
+describe.each(['ft2', 'default'] as const)('the empty sound of a format (%s)', (variant) => {
+  it('astarrsonix.mk2: slot 1 reads Empty although the song plays it, slot 2 stays a sample', () => {
+    const song = parseMarkIIFile(bytes('mark-ii/astarrsonix.mk2').buffer as ArrayBuffer, 'astarrsonix.mk2');
+    const before = useTrackerStore.getState();
+    act(() => useTrackerStore.setState({ patterns: song.patterns, patternOrder: song.songPositions }));
+    load(song.instruments, 2);
+    const { container } = render(<InstrumentList variant={variant} />);
+    const row = (id: number) => container.querySelector<HTMLElement>(`[data-instrument-id="${id}"]`)!;
+    expect(row(1).hasAttribute('data-empty-slot')).toBe(true);
+    expect(row(1).textContent).toContain('Empty');
+    expect(row(1).textContent).not.toContain('Sample');
+    expect(row(1).querySelector('.instrument-badge--role')).toBeNull();
+    expect(row(2).hasAttribute('data-empty-slot')).toBe(false);
+    expect(row(2).textContent).not.toContain('Empty');
+    act(() => useTrackerStore.setState({ patterns: before.patterns, patternOrder: before.patternOrder }));
   });
 });
 

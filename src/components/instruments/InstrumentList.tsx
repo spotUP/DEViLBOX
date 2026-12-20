@@ -102,7 +102,7 @@ import { exportMusicLineInstrument } from '@lib/export/MusicLineExporter';
 import { parseMusicLineInstrument } from '@lib/import/formats/MusicLineParser';
 import { SYSTEM_PRESETS } from '@constants/systemPresets';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
-import { soundlessSlotIds } from '@/lib/instruments/soundlessSlots';
+import { isEmptySound, soundlessSlotIds } from '@/lib/instruments/soundlessSlots';
 import { TabStrip } from '@components/ui/TabStrip';
 import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { instrumentChipProps } from './instrumentChip';
@@ -186,9 +186,9 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     const labels = ownerLabels ? new Map(Object.entries(ownerLabels).map(([id, l]) => [Number(id), l])) : undefined;
     try { return analyzeSong(patterns, patternOrder, lookup, labels); } catch { return null; }
   }, [patterns, patternOrder, instruments, ownerLabels]);
-  // Slots that only carry a name (or nothing) stay in the list, dimmed. A slot the song plays is never called empty.
+  // Slots that only carry a name (or nothing) stay in the list, dimmed. A slot the song plays is called empty only when the format says so.
   const soundlessIds = useMemo(() => soundlessSlotIds(instruments), [instruments]);
-  const isSoundless = (id: number) => soundlessIds.has(id) && !analysis?.instruments.has(id);
+  const isSoundless = (inst: InstrumentConfig) => isEmptySound(inst) || (soundlessIds.has(inst.id) && !analysis?.instruments.has(inst.id));
 
   // Bank tabs, only for a format whose parser names the bank of each slot.
   // A newly selected instrument brings its own tab forward; playback changes no
@@ -738,8 +738,9 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
           const displayNum = instrument.id;
           const synthInfo = getInstrumentSynthInfo(instrument);
           const isSelected = instrument.id === currentInstrumentId;
-          const soundless = isSoundless(instrument.id);
+          const soundless = isSoundless(instrument);
           const nameTitle = `${instrumentDisplayName(instrument)}${soundless ? ' (empty slot, no sound)' : ''}`;
+          const typeLabel = isEmptySound(instrument) ? 'Empty' : instrumentTypeLabel(instrument);
           const IconComponent = getIcon(synthInfo?.icon || 'Music2');
 
           if (isFT2) {
@@ -833,8 +834,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     began at a different x and the column read as noise.
                     Asked for 2026-09-22. */}
                 <span className="min-w-0 max-w-full">
-                  <span title={instrumentTypeLabel(instrument)} {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : 'bg-ft2-header text-ft2-textDim border-ft2-border')}>
-                    {instrumentTypeLabel(instrument)}
+                  <span title={typeLabel} {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : 'bg-ft2-header text-ft2-textDim border-ft2-border')}>
+                    {typeLabel}
                   </span>
                 </span>
 
@@ -854,7 +855,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 </span>
 
                 {/* Role chip — what the song analyzer says this instrument IS; click to hear it and label it */}
-                {analysis && <span className="min-w-0">{(() => {
+                {analysis && <span className="min-w-0">{!isEmptySound(instrument) && (() => {
                   const verdict = analysis?.instruments.get(instrument.id);
                   const label = ownerLabels?.[instrument.id];
                   // Not played anywhere in the song: nothing to judge it by
@@ -1077,8 +1078,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 {/* Synth type badge (non-compact only) */}
                 {!compact && (
                   <span className="min-w-0 max-w-full">
-                    <span title={instrumentTypeLabel(instrument)} {...instrumentChipProps(instrumentColors[instrument.id]?.[0], 'bg-dark-bgSecondary text-text-muted border-dark-border')}>
-                      {instrumentTypeLabel(instrument)}
+                    <span title={typeLabel} {...instrumentChipProps(instrumentColors[instrument.id]?.[0], 'bg-dark-bgSecondary text-text-muted border-dark-border')}>
+                      {typeLabel}
                     </span>
                   </span>
                 )}

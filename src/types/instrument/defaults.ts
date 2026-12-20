@@ -118,6 +118,8 @@ import type {
 export interface InstrumentMetadata {
   /** The bank this slot belongs to, in a format that stores synths and samples in two separate banks. Set by the parser from the file's own tables, never from the sound type. */
   bank?: 'synth' | 'sample';
+  /** The format's own empty sound, which its songs play to silence a voice. Set by the parser from the file's bytes. */
+  emptySound?: boolean;
   /** ProTrekkr: this slot is the song's built-in 303 unit (0 = 303 Unit 1, 1 = 303 Unit 2), not a synth instrument. */
   protrekkr303Unit?: 0 | 1;
   importedFrom?: 'MOD' | 'XM' | 'IT' | 'S3M' | 'FUR' | 'XRNS';

@@ -96,7 +96,8 @@ const INSTRUMENT_BYTES = 8;
 /**
  * The samples of the module by instrument number, as mk2_instrument_pcm in markii.c reads them: the table of (offset
  * long, word, length in words) entries lies behind the song variables and ends at the period table. The player never
- * sets a repeat, so Paula plays the whole sound again and again. An entry of one word is the empty sound.
+ * sets a repeat, so Paula plays the whole sound again and again. An entry of one word is the empty sound, which songs
+ * play to silence a voice: it keeps its number and its bytes.
  */
 function markIISamples(b: Uint8Array, l: MarkIILayout): Map<number, Uint8Array> {
   const samples = new Map<number, Uint8Array>();
@@ -106,7 +107,7 @@ function markIISamples(b: Uint8Array, l: MarkIILayout): Map<number, Uint8Array> 
   for (let at = table, id = 1; at < l.periods; at += INSTRUMENT_BYTES, id++) {
     const start = Math.floor((sampleStart + u32(b, at)) / 2) * 2;
     const bytes = 2 * u16(b, at + 6);
-    if (bytes > 2 && start + bytes <= b.length) samples.set(id, b.slice(start, start + bytes));
+    if (bytes > 0 && start + bytes <= b.length) samples.set(id, b.slice(start, start + bytes));
   }
   return samples;
 }
@@ -235,11 +236,16 @@ export function parseMarkIIFile(buffer: ArrayBuffer, filename: string): TrackerS
   } : undefined;
 
   const samples = layout && l ? markIISamples(buf, l) : new Map<number, Uint8Array>();
-  const instruments: InstrumentConfig[] = [...new Set([...usedInstruments, ...samples.keys()])].sort((a, c) => a - c).map((id) => {
+  // The table is filled up with empty sounds behind the last real one; those are listed only when a step plays them.
+  const sounding = [...samples].filter(([, pcm]) => pcm.length > 2).map(([id]) => id);
+  const instruments: InstrumentConfig[] = [...new Set([...usedInstruments, ...sounding])].sort((a, c) => a - c).map((id) => {
     const pcm = samples.get(id);
-    return pcm
-      ? createSamplerInstrument(id, '', pcm, 64, AMIGA_RATE_AT_C2, 0, pcm.length)
-      : { id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+    if (pcm) {
+      const inst = createSamplerInstrument(id, '', pcm, 64, AMIGA_RATE_AT_C2, 0, pcm.length);
+      const isEmptySound = pcm.length === 2 && pcm.every((byte) => byte === 0);
+      return isEmptySound ? { ...inst, metadata: { ...inst.metadata!, emptySound: true } } : inst;
+    }
+    return { id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
   });
 
   const songPositions = patterns.map((_, i) => i);
