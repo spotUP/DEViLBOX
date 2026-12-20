@@ -25,10 +25,25 @@ export function getCategoryForSynth(synthType: SynthType): SynthCategory | undef
   return SYNTH_CATEGORIES.find((cat) => cat.synths.some((s) => s.type === synthType));
 }
 
-// Helper to get synth info (returns fallback for unknown types)
+/** Types without a catalog entry: only a loaded song or a preset makes one. They are shown under their format's name. */
+const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
+  OscBass: 'Osc Bass', CrushBass: 'Crush Bass', SonarPing: 'Sonar Ping', RadioRiser: 'Radio Riser', SubSwell: 'Sub Swell', Oidos: 'Oidos', WaveSabreSynth: 'WaveSabre', VFX: 'Ensoniq VFX', AUPlugin: 'AU Plugin',
+  UADEEditableSynth: 'UADE', NuadeSynth: 'nuade', EaglePlayerSynth: 'Eagleplayer',
+  MedleySynth: 'Medley', AProSysSynth: 'AProSys', SunTronicSynth: 'SunTronic', StoneTrackerSynth: 'StoneTracker', MusicMakerSynth: 'MusicMaker V8', RonKlarenSynth: 'Ron Klaren',
+  QuadraComposerWasmSynth: 'Quadra Composer', ArtOfNoiseSynth: 'Art of Noise', MusicAssemblerSynth: 'Music Assembler', BenDaglishSynth: 'Ben Daglish', Voices8WasmSynth: '8 Voices', PumaTrackerSynth: 'PumaTracker', HippelSynth: 'Jochen Hippel',
+  DeltaMusic1WasmSynth: 'Delta Music 1', DeltaMusic2WasmSynth: 'Delta Music 2', DigMugWasmSynth: 'Digital Mugician', DssWasmSynth: 'Digital Sound Studio', FredReplayerWasmSynth2: 'Fred Editor', GmcWasmSynth: 'Game Music Creator',
+  InStereo2WasmSynth: 'InStereo! 2.0', OktalyzerWasmSynth: 'Oktalyzer', SonicArrangerWasmSynth: 'Sonic Arranger', SoundFxWasmSynth: 'SoundFX', TFMXModuleSynth: 'TFMX',
+  JxsSynth: 'JayTrax', KdmWasmSynth: 'Ken Silverman KDM', PiyoPiyoSynth: 'PiyoPiyo', PxtoneSynth: 'PxTone', OrganyaSynth: 'Organya', IxalanceSynth: 'Ixalance', CpsycleSynth: 'Psycle', V2MSynth: 'Farbrausch V2M',
+  ZxtuneSynth: 'ZXTune', AyletSynth: 'ZX Spectrum AY', PsgplaySynth: 'Atari ST SNDH', GmeSynth: 'Game Music Emu', S98Synth: 'S98', TFMSynth: 'TFM Music Maker', QsfSynth: 'Capcom QSound', AsapSynth: 'Atari POKEY',
+  FmplayerSynth: 'FMP / PLAY6', MdxminiSynth: 'MDX', PmdminiSynth: 'PMD',
+};
+
 const UNKNOWN_SYNTH_INFO: SynthInfo = { type: 'Synth' as any, categories: [], name: 'Unknown', shortName: '???', description: '', bestFor: [], icon: 'Music2', color: 'text-text-secondary' };
+
+/** The synth info of a type: its catalog entry, else its format's name, else the unknown entry. */
 export function getSynthInfo(synthType: SynthType): SynthInfo {
-  return SYNTH_INFO[synthType] ?? UNKNOWN_SYNTH_INFO;
+  const name = UNCATALOGED_NAMES[synthType];
+  return SYNTH_INFO[synthType] ?? (name ? { ...UNKNOWN_SYNTH_INFO, type: synthType, name, shortName: name, description: `${name} instrument` } : UNKNOWN_SYNTH_INFO);
 }
 
 /** An Audio Sculpture AM instrument: the StarTrekker AM engine and editor, under its own name. */
@@ -46,9 +61,26 @@ const AHX_INFO: Pick<SynthInfo, 'name' | 'shortName' | 'description'> = {
   description: 'Amiga AHX chip synth with 4 waveforms, filter sweeps, and performance lists',
 };
 
-/** The synth info an instrument is shown with: its synthType's, or its variant's (Audio Sculpture on the StarTrekker AM engine, AHX on the HivelyTracker engine). */
-export function getInstrumentSynthInfo(instrument: Pick<InstrumentConfig, 'synthType' | 'startrekkerAM' | 'hively' | 'gtUltra'>): SynthInfo {
+/** A slot of a song's synth bank that plays through a generic engine (SynTracker's looped start wave, or a record without sound). */
+const SYNTH_BANK_INFO: Pick<SynthInfo, 'name' | 'shortName' | 'description' | 'icon' | 'color'> = {
+  name: 'Synth',
+  shortName: 'Synth',
+  description: "Synth instrument from the song's synth bank",
+  icon: 'Music2',
+  color: 'text-purple-400',
+};
+
+/**
+ * The synth info an instrument is shown with: its synthType's, or its variant's (Audio Sculpture on the StarTrekker AM
+ * engine, AHX on the HivelyTracker engine). Sampler and Synth only say which engine plays the slot, so in a format with
+ * two banks the bank the file put the slot in names it.
+ */
+export function getInstrumentSynthInfo(instrument: Pick<InstrumentConfig, 'synthType' | 'startrekkerAM' | 'hively' | 'gtUltra' | 'metadata'>): SynthInfo {
   const info = getSynthInfo(instrument.synthType);
+  if (instrument.synthType === 'Sampler' || instrument.synthType === 'Synth') {
+    if (instrument.metadata?.bank === 'synth') return { ...info, ...SYNTH_BANK_INFO };
+    if (instrument.metadata?.bank === 'sample') return SYNTH_INFO.Sampler;
+  }
   if (instrument.synthType === 'GTUltraSynth' && instrument.gtUltra?.sid303) return SYNTH_INFO.Sid303 ?? info;
   if (instrument.synthType === 'StartrekkerAMSynth' && instrument.startrekkerAM?.variant === 'audioSculpture') return { ...info, ...AUDIO_SCULPTURE_INFO };
   if (instrument.synthType === 'HivelySynth' && instrument.hively?.format === 'AHX') return { ...info, ...AHX_INFO };
