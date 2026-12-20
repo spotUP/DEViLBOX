@@ -3,8 +3,10 @@
  * nothing is wired to a store or plays sound. Built from the real design-system components.
  */
 import React, { createContext, useContext, useState } from 'react';
-import { Menu, Play, Square, Circle } from 'lucide-react';
+import { ChevronLeft, Play, Square, Circle } from 'lucide-react';
 import { Button } from '@components/ui/Button';
+import { Toggle } from '@components/controls/Toggle';
+import { CustomSelect } from '@components/common/CustomSelect';
 import { useResponsive } from '@/contexts/ResponsiveContext';
 import { DEMO_CHANNELS, demoCell, noise } from '@components/drafts/draftParts';
 
@@ -80,19 +82,42 @@ export const Transport: React.FC<{ compact?: boolean; vertical?: boolean }> = ({
   );
 };
 
-/** The top bar every mock shares: the menu button owns load, save and export. */
-export const TopBar: React.FC<{ title: React.ReactNode; children?: React.ReactNode }> = ({ title, children }) => (
-  <header className="h-12 shrink-0 pl-1 pr-2 flex items-center gap-1 bg-dark-bgSecondary border-b border-dark-border">
-    <IconButton label="Menu: load, save, export, settings"><Menu size={22} /></IconButton>
-    <div className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary">{title}</div>
-    {children}
-  </header>
+/** Opens another mock screen at full size: how the menu rows and the back button move between screens. */
+// eslint-disable-next-line react-refresh/only-export-components -- one tiny helper shared by the mock files
+export const openMock = (id: string): void => { window.location.search = `?mobile-mock=${id}`; };
+
+/** True inside the navigation shell, where the Menu tab owns load, save, export and the other views. */
+// eslint-disable-next-line react-refresh/only-export-components -- one tiny context shared by the mock files
+export const InShell = createContext(false);
+
+/**
+ * The top bar every mock shares. One of the five main views (inside the shell) has no leading
+ * button: the Menu tab is the only way to the menu. Every other screen is opened from the menu
+ * and leads back to it.
+ */
+export const TopBar: React.FC<{ title: React.ReactNode; children?: React.ReactNode }> = ({ title, children }) => {
+  const inShell = useContext(InShell);
+  return (
+    <header className={`h-12 shrink-0 pr-2 flex items-center gap-1 bg-dark-bgSecondary border-b border-dark-border ${inShell ? 'pl-3' : 'pl-1'}`}>
+      {!inShell && <IconButton label="Back to menu" onClick={() => openMock('menu')}><ChevronLeft size={22} /></IconButton>}
+      <div className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary">{title}</div>
+      {children}
+    </header>
+  );
+};
+
+/** The real Toggle at one and a half size inside a 60 x 44 finger target. The whole box switches it. */
+export const TouchToggle: React.FC<{ label: string; value: boolean; onChange: (value: boolean) => void }> = ({ label, value, onChange }) => (
+  <div role="switch" aria-checked={value} aria-label={label} tabIndex={0} onClick={(e) => { e.stopPropagation(); onChange(!value); }}
+    className="shrink-0 min-w-[60px] min-h-[44px] flex items-center justify-center rounded focus:outline-none focus:ring-1 focus:ring-accent-primary">
+    <div aria-hidden className="pointer-events-none scale-150"><Toggle label="" hideLabel value={value} onChange={onChange} /></div>
+  </div>
 );
 
 /** A titled panel: the side column on a tablet, the body of a sheet on a phone. */
 export const Panel: React.FC<{ title: string; className?: string; children: React.ReactNode; action?: React.ReactNode }> = ({ title, className = '', children, action }) => (
   <section className={`min-h-0 flex flex-col bg-dark-bgSecondary ${className}`}>
-    <header className="h-9 shrink-0 px-3 flex items-center border-b border-dark-border">
+    <header className={`${action ? 'h-11 pr-0' : 'h-9'} shrink-0 px-3 flex items-center border-b border-dark-border`}>
       <h3 className="flex-1 text-[11px] font-medium text-text-primary">{title}</h3>
       {action}
     </header>
@@ -176,12 +201,12 @@ export const TouchGrid: React.FC<TouchGridProps> = ({ channels, rowHeight = 32, 
 );
 
 /** A fake waveform from bars. `played` is the 0..1 share drawn as already played. */
-export const Waveform: React.FC<{ seed: number; played?: number; tone?: 'primary' | 'secondary'; className?: string }> = ({ seed, played = 0.35, tone = 'primary', className = '' }) => (
+export const Waveform: React.FC<{ seed: number; played?: number; tone?: 'primary' | 'highlight'; className?: string }> = ({ seed, played = 0.35, tone = 'primary', className = '' }) => (
   <div className={`flex items-center gap-px overflow-hidden rounded bg-dark-bg border border-dark-border px-1 ${className}`}>
     {Array.from({ length: 96 }, (_, i) => (
       <span
         key={i}
-        className={`flex-1 min-w-0 rounded-sm ${tone === 'primary' ? 'bg-accent-primary' : 'bg-accent-secondary'} ${i / 96 < played ? 'opacity-40' : ''}`}
+        className={`flex-1 min-w-0 rounded-sm ${tone === 'primary' ? 'bg-accent-primary' : 'bg-accent-highlight'} ${i / 96 < played ? 'opacity-40' : ''}`}
         style={{ height: `${18 + noise(seed * 97 + i) * 78}%` }}
       />
     ))}
@@ -191,17 +216,29 @@ export const Waveform: React.FC<{ seed: number; played?: number; tone?: 'primary
 const NATURALS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const SHARP_AFTER = [true, true, false, true, true, true, false];
 
-/** A piano strip for note entry and for testing an instrument. Keys are 44 px wide or wider. */
+/** A piano strip for note entry and for testing an instrument. White keys are 52 px or wider, black keys 44 px. */
 export const PianoStrip: React.FC<{ octaves?: number; className?: string }> = ({ octaves = 1, className = '' }) => {
   const keys = Array.from({ length: octaves * 7 }, (_, i) => i);
   return (
     <div className={`relative flex h-24 shrink-0 select-none ${className}`}>
       {keys.map((i) => (
-        <div key={i} role="button" aria-label={`${NATURALS[i % 7]} ${4 + Math.floor(i / 7)}`} className="relative flex-1 min-w-[44px] flex items-end justify-center pb-1 bg-text-primary text-text-inverse text-[10px] border-r border-dark-border rounded-b-sm">
+        <div key={i} role="button" aria-label={`${NATURALS[i % 7]} ${4 + Math.floor(i / 7)}`} className="relative flex-1 min-w-[52px] flex items-end justify-center pb-1 bg-text-primary text-text-inverse text-[10px] border-r border-dark-border rounded-b-sm">
           {NATURALS[i % 7]}
-          {SHARP_AFTER[i % 7] && <span role="button" aria-label={`${NATURALS[i % 7]} sharp`} className="absolute z-10 top-0 -right-[30%] w-[60%] h-[58%] bg-dark-bg border border-dark-borderLight rounded-b-sm" />}
+          {SHARP_AFTER[i % 7] && <span role="button" aria-label={`${NATURALS[i % 7]} sharp`} className="absolute z-10 top-0 -right-[22px] w-11 h-[58%] bg-dark-bg border border-dark-borderLight rounded-b-sm" />}
         </div>
       ))}
     </div>
+  );
+};
+
+/** A labelled drop-down at finger height, holding its own demo value. CustomSelect swaps its whole look for a caller's class list, so the list is complete. */
+export const LabeledSelect: React.FC<{ label: string; options: readonly string[]; className?: string }> = ({ label, options, className = '' }) => {
+  const [value, setValue] = useState(options[0] ?? '');
+  return (
+    <label className={`min-w-0 flex flex-col gap-1 text-[10px] text-text-secondary ${className}`}>
+      {label}
+      <CustomSelect value={value} onChange={setValue} title={label} options={options.map((o) => ({ value: o, label: o }))}
+        className="h-11 min-h-[44px] w-full pl-2 pr-1.5 whitespace-nowrap bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded cursor-pointer hover:bg-dark-bgHover transition-colors" />
+    </label>
   );
 };

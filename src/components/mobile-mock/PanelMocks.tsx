@@ -2,9 +2,8 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Play, Search, SkipForward } from 'lucide-react';
 import { TabStrip } from '@components/ui/TabStrip';
-import { Toggle } from '@components/controls/Toggle';
 import { DEMO_CHANNELS, DemoFader, DemoKnob, noise } from '@components/drafts/draftParts';
-import { IconButton, ListRow, Panel, PianoStrip, TopBar, TouchButton, Waveform, isPhoneForm, useForm } from './mockParts';
+import { IconButton, ListRow, Panel, PianoStrip, TopBar, TouchButton, TouchToggle, Waveform, isPhoneForm, useForm } from './mockParts';
 
 // ---------------------------------------------------------------- Browser and jukebox
 
@@ -30,10 +29,10 @@ export const BrowseMock: React.FC = () => {
     <div className="h-full flex flex-col">
       <TopBar title="Open a song" />
       <div className={`shrink-0 p-2 flex gap-2 bg-dark-bgSecondary border-b border-dark-border ${form === 'phonePortrait' ? 'flex-col' : 'items-center'}`}>
-        <label className="flex-1 h-11 px-3 flex items-center gap-2 bg-dark-bgTertiary border border-dark-borderLight rounded">
-          <Search size={16} className="text-text-muted shrink-0" />
+        <label className="relative flex-1 min-w-0">
+          <Search size={16} className="absolute left-3 top-3.5 text-text-muted pointer-events-none" />
           {/* 16 px text: a smaller input makes iOS Safari zoom the page on focus. */}
-          <input aria-label="Search songs" placeholder="Search title or author" className="flex-1 min-w-0 h-full bg-transparent text-base text-text-primary placeholder:text-text-muted focus:outline-none" />
+          <input aria-label="Search songs" placeholder="Search title or author" className="w-full h-11 pl-9 pr-3 bg-dark-bgTertiary border border-dark-borderLight rounded text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary" />
         </label>
         <TabStrip tabs={SOURCES} active={source} onChange={setSource} ariaLabel="Source" tabHeight={44} className={form === 'phonePortrait' ? '' : 'w-[360px]'} />
       </div>
@@ -91,28 +90,15 @@ const KnobSection: React.FC<{ name: string; size: 'md' | 'lg'; columns: string; 
   </section>
 );
 
-/** A phone shows one section at a time at large knobs; a tablet shows every section at once. A piano strip tests the sound. */
+/** A plain synth editor: a phone shows one section at a time at large knobs; a tablet shows every section at once. Hardware panels have their own screens (DB303, faceplate). */
 export const InstrumentMock: React.FC = () => {
   const form = useForm();
   const [section, setSection] = useState('Filter');
-  const [hardware, setHardware] = useState(false);
   const phone = isPhoneForm(form);
   const header = (
-    <TopBar title={<span className="flex items-center gap-1"><IconButton label="Previous instrument"><ChevronLeft size={20} /></IconButton><span className="truncate">04 Acid bass (DB303)</span><IconButton label="Next instrument"><ChevronRight size={20} /></IconButton></span>}>
-      <TouchButton latched={hardware} onClick={() => setHardware((h) => !h)}>Hardware view</TouchButton>
-    </TopBar>
+    <TopBar title={<span className="flex items-center gap-1"><IconButton label="Previous instrument"><ChevronLeft size={20} /></IconButton><span className="truncate">05 Lead saw</span><IconButton label="Next instrument"><ChevronRight size={20} /></IconButton></span>} />
   );
-  const body = hardware ? (
-    // The faceplate keeps its drawn size and every control; the finger pans it. Never scaled below a usable knob.
-    <div className="flex-1 min-h-0 overflow-auto p-3">
-      <div className="w-[860px] p-4 rounded-md bg-dark-bgTertiary border border-dark-borderLight">
-        <div className="mb-3 text-[11px] text-text-secondary">Drawn front panel at full size. Drag to pan. Every control stays.</div>
-        <div className="grid grid-cols-8 gap-4 justify-items-center">
-          {Object.values(SECTIONS).flat().slice(0, 16).map((label, i) => <DemoKnob key={`${label}${i}`} initial={noise(i + 40)} min={0} max={1} label={label} size="lg" />)}
-        </div>
-      </div>
-    </div>
-  ) : phone ? (
+  const body = phone ? (
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="shrink-0 px-2 py-1 overflow-x-auto"><TabStrip tabs={SECTION_TABS} active={section} onChange={setSection} ariaLabel="Section" tabHeight={44} className="min-w-[370px]" /></div>
       <div className="flex-1 min-h-0 overflow-y-auto p-2"><KnobSection name={section} size="lg" columns={form === 'phoneLandscape' ? 'grid-cols-6' : 'grid-cols-3'} /></div>
@@ -135,18 +121,18 @@ export const InstrumentMock: React.FC = () => {
 
 const EFFECTS = ['Equalizer', 'Compressor', 'Tape delay', 'Plate reverb'];
 
-const Strip: React.FC<{ index: number; selected: boolean; onSelect: () => void; short: boolean }> = ({ index, selected, onSelect, short }) => {
+const Strip: React.FC<{ index: number; selected: boolean; onSelect: () => void }> = ({ index, selected, onSelect }) => {
   const [mute, setMute] = useState(false);
   const [solo, setSolo] = useState(false);
   const channel = DEMO_CHANNELS[index];
   return (
     <div className={`shrink-0 w-[72px] min-h-0 py-2 flex flex-col items-center gap-2 border-r border-dark-border ${selected ? 'bg-dark-bgActive' : 'bg-dark-bgSecondary'}`}>
       <TouchButton variant="ghost" onClick={onSelect} className="!px-1 w-full"><span className="w-2 h-2 rounded-sm shrink-0" style={{ background: channel.color }} /><span className="truncate">{channel.name}</span></TouchButton>
-      {!short && <DemoKnob initial={0.5} min={0} max={1} label="Pan" size="md" bipolar />}
+      <DemoKnob initial={0.5} min={0} max={1} label="Pan" size="md" bipolar />
       <div className="flex-1 min-h-[96px] flex"><DemoFader initial={0.6 + noise(index) * 0.3} min={0} max={1} fillHeight /></div>
-      <div className={`flex gap-1 ${short ? '' : 'flex-col'}`}>
-        <TouchButton latched={mute} onClick={() => setMute((m) => !m)} className={short ? '!min-w-[32px] !px-1' : ''}>{short ? 'M' : 'Mute'}</TouchButton>
-        <TouchButton latched={solo} onClick={() => setSolo((s) => !s)} className={short ? '!min-w-[32px] !px-1' : ''}>{short ? 'S' : 'Solo'}</TouchButton>
+      <div className="flex flex-col gap-1">
+        <TouchButton latched={mute} onClick={() => setMute((m) => !m)}>Mute</TouchButton>
+        <TouchButton latched={solo} onClick={() => setSolo((s) => !s)}>Solo</TouchButton>
       </div>
     </div>
   );
@@ -160,7 +146,7 @@ const EffectChain: React.FC<{ channel: string; className?: string; withKnobs: bo
       {EFFECTS.map((name, i) => (
         <React.Fragment key={name}>
           <ListRow title={name} detail={on[i] ? 'On' : 'Bypassed'} selected={open === i} onClick={() => setOpen(i)}
-            trailing={<div className="min-w-[44px] min-h-[44px] flex items-center justify-center" onClick={(e) => e.stopPropagation()}><Toggle label="" value={on[i]} onChange={(v) => setOn((s) => s.map((x, j) => (j === i ? v : x)))} /></div>} />
+            trailing={<TouchToggle label={`${name} on`} value={on[i]} onChange={(v) => setOn((s) => s.map((x, j) => (j === i ? v : x)))} />} />
           {withKnobs && open === i && (
             <div className="p-3 grid grid-cols-4 gap-y-3 justify-items-center border-b border-dark-border bg-dark-bg">
               {['Time', 'Feedback', 'Tone', 'Mix'].map((l, k) => <DemoKnob key={l} initial={noise(i * 7 + k)} min={0} max={1} label={l} size="md" />)}
@@ -179,7 +165,7 @@ export const MixerMock: React.FC = () => {
   const short = form === 'phoneLandscape';
   const strips = (
     <div className="flex-1 min-w-0 min-h-0 flex">
-      <div className="flex-1 min-w-0 flex overflow-x-auto">{DEMO_CHANNELS.map((_, i) => <Strip key={i} index={i} selected={i === selected} onSelect={() => setSelected(i)} short={short} />)}</div>
+      <div className="flex-1 min-w-0 flex overflow-auto">{DEMO_CHANNELS.map((_, i) => <Strip key={i} index={i} selected={i === selected} onSelect={() => setSelected(i)} />)}</div>
       <div className="shrink-0 w-[72px] py-2 flex flex-col items-center gap-2 bg-dark-bgTertiary border-l border-dark-borderLight">
         <span className="min-h-[44px] flex items-center text-[11px] text-text-primary">Master</span>
         <div className="flex-1 min-h-[96px] flex"><DemoFader initial={0.8} min={0} max={1} fillHeight color="accent-highlight" /></div>
@@ -257,9 +243,7 @@ const SettingRows: React.FC<{ group: string }> = ({ group }) => {
   return (
     <>
       {SETTING_GROUPS[group].map((label) => (
-        <ListRow key={label} title={label} trailing={
-          <div className="min-w-[52px] min-h-[44px] flex items-center justify-center"><Toggle label="" value={values[label] ?? false} onChange={(v) => setValues((s) => ({ ...s, [label]: v }))} /></div>
-        } />
+        <ListRow key={label} title={label} trailing={<TouchToggle label={label} value={values[label] ?? false} onChange={(v) => setValues((s) => ({ ...s, [label]: v }))} />} />
       ))}
     </>
   );

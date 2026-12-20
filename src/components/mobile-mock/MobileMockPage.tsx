@@ -9,10 +9,11 @@ import React, { useEffect, useState } from 'react';
 import { Button } from '@components/ui/Button';
 import { reportRevealPartWhenPainted } from '@/lib/startup/revealGate';
 import { SolidBadge } from '@components/drafts/draftParts';
-import { ShellTabs, ShellDock, TrackerGridFirst, TrackerChannelFocus } from './ShellTrackerMocks';
-import { DjBothDecks, DjFocusDeck } from './DjMocks';
+import { Shell, type ShellView } from './ShellTrackerMocks';
 import { FrameSize } from './mockParts';
-import { BrowseMock, DrumPadMock, InstrumentMock, MixerMock, SettingsMock } from './PanelMocks';
+import { InstrumentMock, MixerMock, SettingsMock } from './PanelMocks';
+import { Db303Mock, FaceplateMock } from './HardwareMocks';
+import { DubDeckMock, ExportMock, MasterEffectsMock, VjMock } from './MoreMocks';
 
 interface MockScreen {
   id: string;
@@ -23,27 +24,35 @@ interface MockScreen {
   Component: React.ComponentType;
 }
 
+const inShell = (view: ShellView): React.FC => () => <Shell initial={view} />;
+
 const SCREENS: MockScreen[] = [
-  { id: 'shell-a', title: 'Navigation A: tabs and rail', recommended: true, Component: ShellTabs,
-    tradeOff: 'One tap to any main view, always visible. Costs 56 px of height on a phone in portrait.' },
-  { id: 'shell-b', title: 'Navigation B: view sheet and transport dock', Component: ShellDock,
-    tradeOff: 'Transport always under the thumb and more room for content. Changing view takes two taps.' },
-  { id: 'tracker-a', title: 'Tracker A: grid first', recommended: true, Component: TrackerGridFirst,
-    tradeOff: 'Several channels in view at finger size, entry from a dock. Effect columns need a sideways swipe on a phone.' },
-  { id: 'tracker-b', title: 'Tracker B: one channel in focus', Component: TrackerChannelFocus,
-    tradeOff: 'Every column of one channel at large rows with a piano. The other channels shrink to an overview.' },
-  { id: 'dj-a', title: 'DJ A: both decks', recommended: true, Component: DjBothDecks,
-    tradeOff: 'Both decks and the crossfader always on screen. On a phone in portrait the equalizer shares a row with the hot cues.' },
-  { id: 'dj-b', title: 'DJ B: one deck in focus', Component: DjFocusDeck,
-    tradeOff: 'Every control of one deck at full size. The other deck is a strip with play only, one tap away.' },
-  { id: 'browse', title: 'Song browser and jukebox', Component: BrowseMock,
+  { id: 'shell', title: 'Shell: Tracker', Component: inShell('tracker'),
+    tradeOff: 'The settled shell: Tracker, DJ, Pads, Browse and Menu as tabs on a phone, as a rail in landscape and on tablets. Grid first, entry from a dock.' },
+  { id: 'dj', title: 'Shell: DJ', Component: inShell('dj'),
+    tradeOff: 'Both decks and the crossfader always on screen. On a phone each deck keeps hot cues, equalizer, loop and pitch behind its own three tabs.' },
+  { id: 'pads', title: 'Shell: Pads', Component: inShell('pads'),
+    tradeOff: 'Pads fill the short side; the selected pad\'s knobs take the rest.' },
+  { id: 'browse', title: 'Shell: Browse', Component: inShell('browse'),
     tradeOff: 'Search first, sources as tabs, tall rows. A tablet adds the preview beside the list.' },
+  { id: 'menu', title: 'Shell: Menu', Component: inShell('menu'),
+    tradeOff: 'The fifth entry owns save, export and every view that is not a tab. Each row opens that screen; its back button returns here.' },
+  { id: 'db303', title: 'DB303 for a phone', Component: Db303Mock,
+    tradeOff: '75 of 75 controls placed. The classic row never leaves the screen; the five sections are tabs on a phone and all open on a tablet.' },
+  { id: 'faceplate', title: 'Hardware faceplate: Elements', Component: FaceplateMock,
+    tradeOff: '50 of 50 controls placed. The drawn panel is cut into its printed sections, one page each on a phone; a tablet shows all three.' },
   { id: 'instrument', title: 'Instrument editor', Component: InstrumentMock,
-    tradeOff: 'A phone shows one section of knobs at a time; a tablet shows all. Hardware view pans at full size.' },
+    tradeOff: 'A plain synth: a phone shows one section of knobs at a time; a tablet shows all.' },
   { id: 'mixer', title: 'Mixer and effects', Component: MixerMock,
     tradeOff: 'Strips scroll sideways, master pinned. The effect chain of the selected channel sits under or beside.' },
-  { id: 'drumpad', title: 'Drum pads', Component: DrumPadMock,
-    tradeOff: 'Pads fill the short side; the selected pad\'s knobs take the rest.' },
+  { id: 'effects', title: 'Master effects', Component: MasterEffectsMock,
+    tradeOff: 'The chain is a list with move, switch and remove at finger size; the open effect\'s knobs sit under or beside it.' },
+  { id: 'dub', title: 'Dub deck', Component: DubDeckMock,
+    tradeOff: 'Move pads take the screen; sends and bus are tabs on a phone, side panels on a tablet. Not yet the full control inventory.' },
+  { id: 'vj', title: 'VJ view', Component: VjMock,
+    tradeOff: 'The picture fills the screen; five actions in thumb reach; presets in a sheet or a side panel.' },
+  { id: 'export', title: 'Export', Component: ExportMock,
+    tradeOff: 'A full page in place of a dialog: nine kinds as a grid, targets as tall rows, one export button pinned.' },
   { id: 'settings', title: 'Settings', Component: SettingsMock,
     tradeOff: 'A full page with groups, in place of a small centred dialog.' },
 ];
