@@ -11,7 +11,7 @@
  */
 
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { cellGlows, glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
+import { cellGlows, createGlowClock, glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
 import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
@@ -273,6 +273,8 @@ export class TrackerGLRenderer {
   private height = 1;
   /** Grid height with the dub deck closed (see editRowTop); the height itself when no deck is open. */
   private referenceHeight = 1;
+  /** Note-glow fade on real time, so it moves every drawn frame (createGlowClock). */
+  private readonly glowClock = createGlowClock();
   private dpr = 1;
 
   // Cached parsed theme colors — only re-parsed when theme object changes
@@ -469,7 +471,7 @@ export class TrackerGLRenderer {
       playback, theme, ui, layout, dragOver, preview,
     } = opts;
 
-    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx, channelRows: playChannelRows, dwell = 0 } = playback;
+    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx, channelRows: playChannelRows } = playback;
     const activePatternIdx = isPlaying ? playPatternIdx : currentPatternIndex;
     const pattern = patterns[activePatternIdx];
 
@@ -523,6 +525,8 @@ export class TrackerGLRenderer {
 
     // Current row
     const currentRow = isPlaying ? playRow : cursor.rowIndex;
+    const now = performance.now();
+    if (isPlaying) this.glowClock.update(playRow, playPatternIdx, now);
 
     // Compute layout values
     const noteWidth = CHAR_WIDTH * 3 + 4;
@@ -978,7 +982,7 @@ export class TrackerGLRenderer {
           ? preview.notes[cellRow - preview.startRow] : null;
         // Only a cell with a sounding note glows; effect, volume or instrument data alone stays unlit.
         const glow = cellGlows(cell, ui.columns ? chData.columnSpecs ?? ui.columns : null)
-          ? noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? chFrac : dwell) : 0;
+          ? noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? behind - 1 + chFrac : this.glowClock.since(behind, now)) : 0;
         if (previewNote !== null) {
           const ac = colors.accent;
           this.addRect(colX, cellY, chW, cellH, [ac[0], ac[1], ac[2], 0.12]);

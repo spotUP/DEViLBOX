@@ -69,28 +69,74 @@ export function editRowBand(
   return { top, bottom: top + rowHeightPx };
 }
 
-/**
- * How far (0..1) the HEARD row (the play row) is through its time, the note-glow clock. The glow lights the
- * play row, never `editBarRow`: with sub-row scrolling the bar hands over to the next row at progress 0.5,
- * half a row before that row's notes sound (60 ms at speed 6 / 125 BPM), so a glow on the bar row fired early.
- */
-export function glowDwell(rowProgress: number): number {
-  return Math.min(Math.max(rowProgress, 0), 1) % 1;
-}
-
 /** Rows the note glow takes to fade out after leaving the edit bar. */
 export const GLOW_TRAIL_ROWS = 3;
 
 /**
- * Note glow (0..1) of a row `behind` rows above the play row (the row heard now). The play row is
- * white from the moment it sounds; a row that has played fades from 1 to 0 over `GLOW_TRAIL_ROWS`
- * rows of play time, following `dwell` so the fade runs every frame, not per row.
- * The same in every look: TrackerGLRenderer lifts a look's own row text colour toward white by this.
+ * Note glow (0..1) of a row `behind` rows above the play row (the row heard now), `since` rows of play
+ * time after it stopped sounding. The play row is white from the moment it sounds; a row that has played
+ * fades from 1 to 0 over `GLOW_TRAIL_ROWS` rows on a smoothstep, so it leaves white and lands on its own
+ * colour without a kink. The same in every look: TrackerGLRenderer lifts a look's own row text colour
+ * toward white by this.
  */
-export function noteGlow(behind: number, dwell: number): number {
+export function noteGlow(behind: number, since: number): number {
   if (behind < 0) return 0;
   if (behind === 0) return 1;
-  return Math.max(0, 1 - (behind - 1 + dwell) / GLOW_TRAIL_ROWS);
+  const x = Math.min(Math.max(since / GLOW_TRAIL_ROWS, 0), 1);
+  return 1 - x * x * (3 - 2 * x);
+}
+
+/** Row length (ms) the glow fades by until two rows have been timed: speed 6 at 125 BPM. */
+const GLOW_DEFAULT_ROW_MS = 120;
+
+/**
+ * Note-glow clock on monotonic time (ms, performance.now). Engines report whole rows a few ms to a frame
+ * late and their sub-row progress clamps at 1 or resets while a report is late, so a fade driven by that
+ * progress stalled and jumped at every row end. This clock keeps when each heard row started and fades by
+ * real time since, so the trail moves every drawn frame and never goes back.
+ */
+export function createGlowClock(): {
+  /** Feed the heard row (and its pattern) on every drawn frame. */
+  update(row: number, pattern: number, now: number): void;
+  /** Rows of play time since the row `behind` rows above the heard row stopped sounding (Infinity if not heard). */
+  since(behind: number, now: number): number;
+} {
+  let lastRow = -1;
+  let lastPattern = -1;
+  let rowMs = 0;
+  // Play time in rows, only ever advanced: a new row length speeds or slows the fade from now on but never
+  // rescales time already passed, so a trail can not brighten again when a late report changes rowMs.
+  let clock = 0;
+  let clockAt = 0;
+  // starts[k]: play time (rows) when the row k rows above the heard row started; starts[0] = the heard row.
+  const starts: number[] = [];
+  let lastStartMs = 0;
+  const playTime = (now: number): number => clock + Math.max(0, now - clockAt) / (rowMs || GLOW_DEFAULT_ROW_MS);
+  return {
+    update(row, pattern, now) {
+      clock = playTime(now);
+      clockAt = Math.max(clockAt, now);
+      if (row === lastRow && pattern === lastPattern) return;
+      // Only a plain one-row step continues the trail; a seek, loop or pattern change starts it over.
+      if (row === lastRow + 1 && pattern === lastPattern && starts.length > 0) {
+        const dt = now - lastStartMs;
+        if (dt > 5 && dt < 2000) rowMs = rowMs > 0 ? rowMs * 0.8 + dt * 0.2 : dt;
+        starts.unshift(clock);
+        if (starts.length > GLOW_TRAIL_ROWS + 2) starts.length = GLOW_TRAIL_ROWS + 2;
+      } else {
+        starts.length = 0;
+        starts.push(clock);
+      }
+      lastStartMs = now;
+      lastRow = row;
+      lastPattern = pattern;
+    },
+    since(behind, now) {
+      // The row must have been heard from its start (starts[behind]); it stopped when the next one began.
+      if (behind < 1 || starts[behind] === undefined) return Infinity;
+      return playTime(now) - starts[behind - 1];
+    },
+  };
 }
 
 /** Grid note value of a note-off; it ends a note, so it does not light the cell. */

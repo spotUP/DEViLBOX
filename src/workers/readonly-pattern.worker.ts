@@ -158,7 +158,8 @@ function startRAF(): void {
 }
 
 function renderFrame(): void {
-  if (!renderer || !dirty) return;
+  // While playing, draw every frame: the note-glow fade runs on real time between row messages.
+  if (!renderer || (!dirty && !isPlaying)) return;
   dirty = false;
   const patterns = pattern ? [pattern] : [];
   renderer.render({

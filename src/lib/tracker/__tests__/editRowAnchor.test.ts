@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cellGlows, columnBarRow, editBarRow, glowDwell, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
+import { cellGlows, columnBarRow, createGlowClock, editBarRow, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -54,13 +54,52 @@ describe('note glow trail', () => {
     expect(noteGlow(0, 0.7)).toBe(1);
     expect(noteGlow(-1, 0.7)).toBe(0);
   });
-  it('a row leaving the bar starts at full glow and fades without steps', () => {
+  it('a row leaving the bar starts at full glow and eases out to its own colour', () => {
     expect(noteGlow(1, 0)).toBe(1);
-    expect(noteGlow(1, 0.5)).toBeCloseTo(1 - 0.5 / 3);
-    // end of one dwell meets start of the next
-    expect(noteGlow(1, 0.999)).toBeCloseTo(noteGlow(2, 0), 2);
-    expect(noteGlow(3, 0.999)).toBeCloseTo(0, 2);
-    expect(noteGlow(4, 0.5)).toBe(0);
+    expect(noteGlow(3, 3)).toBe(0);
+    expect(noteGlow(4, 9)).toBe(0);
+    // Smoothstep: monotonic, no step bigger than the slope allows, flat at both ends.
+    let prev = 1;
+    for (let k = 1; k <= 300; k++) {
+      const g = noteGlow(1, k / 100);
+      expect(g).toBeLessThanOrEqual(prev);
+      expect(prev - g).toBeLessThan(0.0051); // max slope 1.5 / 3 rows per row
+      prev = g;
+    }
+    expect(1 - noteGlow(1, 0.01)).toBeLessThan(0.001);
+    expect(noteGlow(1, 2.99)).toBeLessThan(0.001);
+  });
+  it('glow clock fades by real time every frame, through late and early row reports', () => {
+    const clock = createGlowClock();
+    // Rows of 120 ms, but each report lands up to 15 ms late or early (engine report jitter).
+    const jitter = [0, 15, -10, 12, -15, 8, 0, 14, -12, 5];
+    let prevGlow = 1;
+    let lit = false;
+    for (let ms = 0; ms < 1200; ms += 4) {
+      let row = 0;
+      while (row + 1 < jitter.length && ms >= (row + 1) * 120 + jitter[row + 1]) row++;
+      clock.update(row, 0, ms);
+      // Row 2's trail: white while heard, then down every frame, never back up.
+      const behind = row - 2;
+      const g = noteGlow(behind, behind > 0 ? clock.since(behind, ms) : 0);
+      if (behind === 0) lit = true;
+      if (lit && behind > 0) {
+        expect(g).toBeLessThanOrEqual(prevGlow);
+        expect(prevGlow - g).toBeLessThan(0.03);
+      }
+      if (lit) prevGlow = g;
+    }
+    expect(prevGlow).toBe(0);
+  });
+  it('glow clock: a seek or pattern change leaves no trail on rows that were not heard', () => {
+    const clock = createGlowClock();
+    clock.update(4, 0, 0);
+    clock.update(5, 0, 120);
+    expect(clock.since(1, 180)).toBeCloseTo(0.5);
+    clock.update(20, 0, 240);
+    expect(clock.since(1, 250)).toBe(Infinity);
+    clock.update(0, 1, 360);
+    expect(clock.since(1, 370)).toBe(Infinity);
   });
   it('a lit note is white on the bar and fades above it, with and without a look bar-row colour', () => {
     const note: [number, number, number, number] = [0.2, 0.4, 0.6, 1];
@@ -70,36 +109,13 @@ describe('note glow trail', () => {
       expect(noteGlow(0, 0)).toBe(1);
       expect(glowTextColor(note, rowText, noteGlow(0, 0))).toEqual([1, 1, 1, 1]);
       // Above the bar: fading from white, ending in the row's own colour.
-      const g = [noteGlow(1, 0.5), noteGlow(2, 0.5), noteGlow(4, 0)];
+      const g = [noteGlow(1, 0.5), noteGlow(2, 1.5), noteGlow(4, 3)];
       expect(g[0]).toBeGreaterThan(g[1]);
       expect(g[1]).toBeGreaterThan(0);
       expect(glowTextColor(note, rowText, g[2])).toEqual(rowText ?? note);
     }
     // Unlit cell (empty) on the bar keeps the look's bar text colour.
     expect(glowTextColor(note, lookBarText, 0)).toEqual(lookBarText);
-  });
-  it('the glow lights a row on the frame its notes are heard, not when the bar takes it (smooth scroll)', () => {
-    // Speed 6 at 125 BPM: a row lasts 6 x 20 ms. Row 17 is heard from t=0; row 18 from t=120 ms.
-    const rowSec = 0.12;
-    const rowH = 24;
-    let firstLitMs = -1;
-    for (let ms = 0; ms < 240; ms++) {
-      const progress = (ms / 1000) / rowSec;
-      const playRow = 17 + Math.floor(progress);
-      const p = progress - Math.floor(progress);
-      // TrackerGLRenderer: glow behind = playRow - i, dwell = glowDwell(progress).
-      const glow18 = noteGlow(playRow - 18, glowDwell(p));
-      if (glow18 === 1 && firstLitMs < 0) firstLitMs = ms;
-      // The bar row hands over half a row earlier: lighting it was the 60 ms early flash.
-      if (ms === 60) expect(editBarRow(17, p * rowH, rowH)).toBe(18);
-    }
-    expect(firstLitMs).toBe(120);
-  });
-  it('glow dwell is the play row progress, clamped', () => {
-    expect(glowDwell(0)).toBe(0);
-    expect(glowDwell(0.25)).toBe(0.25);
-    expect(glowDwell(0.75)).toBe(0.75);
-    expect(glowDwell(-0.1)).toBe(0);
   });
 });
 

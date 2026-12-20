@@ -41,7 +41,7 @@ import { AutomationParameterPicker } from '../automation/AutomationParameterPick
 import { MacroLanes } from './MacroLanes';
 import { useUIStore } from '@stores/useUIStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
-import { glowDwell, editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { usePatternEditor, AUTOMATION_LANE_WIDTH } from '@hooks/views/usePatternEditor';
 import { COLLAPSED_CHANNEL_PAD, laneReserveWidth, laneChannelMask } from '@hooks/views/automationLaneReserve';
 import { ChannelVUMeter } from './ChannelVUMeter';
@@ -2509,7 +2509,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         });
         if (view.scratchFraction !== null) {
           smoothOffset = view.scratchFraction * rowHeightRef.current;
-          rowProgress = view.scratchFraction;
         }
         const fpsActive = view.rideClock;
         isPlaying = positions ? formatIsPlayingRef.current : fpsActive;
@@ -2520,7 +2519,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             playRow = clock.row;
             smoothOffset = clock.progress * rowHeightRef.current;
           }
-          rowProgress = clock.row === playRow ? clock.progress : 0;
         }
       } else {
         const ts = useTransportStore.getState();
@@ -2529,7 +2527,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           const scratch = getTrackerScratchController();
           if (scratch.isActive) {
             const ss = scratch.getScratchDisplayState(rowHeightRef.current);
-            if (ss) { playRow = ss.row; playPatIdx = ss.pattern; smoothOffset = ss.smoothOffset; rowProgress = ss.smoothOffset / rowHeightRef.current; }
+            if (ss) { playRow = ss.row; playPatIdx = ss.pattern; smoothOffset = ss.smoothOffset; }
           } else {
             const replayer = getTrackerReplayer();
             const audioTime = displayRingTime(Tone.getContext().rawContext as AudioContext);
@@ -2664,7 +2662,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           startRow: cs.selection.startRow, endRow: cs.selection.endRow,
           columnTypes: cs.selection.columnTypes,
         } : null,
-        playback: { row: playRow, smoothOffset, patternIndex: playPatIdx, isPlaying, dwell: glowDwell(rowProgress) },
+        playback: { row: playRow, smoothOffset, patternIndex: playPatIdx, isPlaying },
         theme: cachedTheme,
         ui: cachedUI,
         layout: { offsets: channelOffsetsRef.current, widths: channelWidthsRef.current, totalWidth: totalChannelsWidth },
@@ -2857,7 +2855,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           const fpsSmooth = view.rideClock;
           let newRow = view.row;
           let smoothOffset = view.scratchFraction !== null ? view.scratchFraction * rowHeightRef.current : 0;
-          let rowProgress = view.scratchFraction ?? 0;
 
           if (viewFollows && fpsSmooth && fps.rowDuration > 0) {
             const clock = getClockPosition(performance.now());
@@ -2866,13 +2863,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               newRow = clock.row;
               smoothOffset = clock.progress * rowHeightRef.current;
             }
-            rowProgress = clock.row === newRow ? clock.progress : 0;
             // Stepped scrolling (default): fps.row from audio callback is used
             // directly — steps at audio-clock rate, same as GT Ultra
           } else if (viewFollows && !formatRowsArePositionsRef.current && view.scratchFraction === null) {
             // Host passes whole engine rows with no FormatPlaybackState clock (MusicLine per-channel rows): measure this
             // column's own row length so it glides like the classic editor instead of stepping one row at a time.
-            rowProgress = hostRowClockRef.current.update(newRow, performance.now());
+            const rowProgress = hostRowClockRef.current.update(newRow, performance.now());
             if (getEffectiveSmoothScrolling()) smoothOffset = rowProgress * rowHeightRef.current;
           }
 
@@ -2886,7 +2882,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               type: 'playback',
               row: newRow,
               smoothOffset,
-              dwell: glowDwell(rowProgress),
               patternIndex: 0,
               isPlaying: newPlaying,
             });
@@ -2975,7 +2970,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         currentRow = scratchState.row;
         activePatternIdx = scratchState.pattern;
         smoothOffset = scratchState.smoothOffset;
-        rowProgress = scratchState.smoothOffset / rowHeightRef.current;
         wasmRowClockRef.current.hold(scratchState.row, scratchState.smoothOffset / rowHeightRef.current, performance.now());
       } else if (wasmPos.active) {
         currentRow = wasmPos.row;
@@ -2985,7 +2979,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         const shared = channelRows && sharedRowOfChannels(channelRows);
         if (shared) {
           currentRow = shared.row;
-          rowProgress = shared.progress;
           smoothOffset = getEffectiveSmoothScrolling() ? shared.progress * rowHeightRef.current : 0;
         }
         // Row and pattern come from the SAME clock — see wasmPatternHold.ts.
@@ -3044,7 +3037,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           type:         'playback',
           row:          currentRow,
           smoothOffset, // Send the accurately computed offset
-          dwell:        glowDwell(rowProgress),
           patternIndex: activePatternIdx,
           isPlaying:    effectiveIsPlaying,
           channelRows,
