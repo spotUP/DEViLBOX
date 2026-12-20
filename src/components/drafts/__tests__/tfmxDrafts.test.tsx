@@ -19,12 +19,12 @@ describe.skipIf(!have)('TFMX display drafts', () => {
   // Totals from the decoder (thoughts/shared/research/tfmx-column-speed-2026-12-19.md).
   it('walks Monkey Island as the decoder does', () => {
     const song = loadTfmxDraftSong(read('mdat.monkey island'), 'mdat.monkey island');
-    expect([song.walk.ticks, song.walk.visits.length, song.unit, song.tracks.length]).toEqual([3456, 1, 12, 4]);
+    expect([song.walk.ticks, song.walk.visits.length, song.unit, song.tracks.length]).toEqual([3456, 1, 6, 4]);
   });
 
   it('walks hbtitle as the decoder does', () => {
     const song = loadTfmxDraftSong(read('mdat.hbtitle'), 'mdat.hbtitle');
-    expect([song.walk.ticks, song.walk.visits.length, song.unit]).toEqual([12496, 92, 8]);
+    expect([song.walk.ticks, song.walk.visits.length, song.unit]).toEqual([12496, 92, 4]);
     expect(song.walk.blocks.filter((b) => b.visits > 1).length).toBe(136);
     expect(song.lines.every((l, i) => i === 0 || l.tick >= song.lines[i - 1].tick)).toBe(true);
   });
@@ -44,7 +44,7 @@ describe.skipIf(!have)('TFMX display drafts', () => {
       expect(slots.has(`${l.track}:${p.rowTick}:${p.slot}`)).toBe(false);
       slots.add(`${l.track}:${p.rowTick}:${p.slot}`);
     });
-    expect(song.textColumns.lanes).toBeGreaterThan(1); // both songs have commands closer than a row
+    if (file === 'mdat.monkey island') expect(song.textColumns.lanes).toBeGreaterThan(1); // it has commands closer than a row; hbtitle has none at its 4-tick row
   });
 
   it.each([['tfmx-a', TfmxTimeDraft, 'Track 1'], ['tfmx-b', TfmxOriginalDraft, 'Track 1'], ['tfmx-c', TfmxSideLanesDraft, 'Track 1'], ['tfmx-d', TfmxRulerRowsDraft, 'Track 1']] as const)('%s renders the real song', async (_id, Draft, text) => {

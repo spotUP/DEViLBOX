@@ -3,7 +3,8 @@
  * editor and in the arrangement. A TFMX song position has no length of its own and a command can wait any number
  * of ticks, so the only scale all tracks share is the song's tick clock (tfmxSongWalk.ts).
  *
- * The ruler is a reading aid only: one ruler row is the song's most used wait, chosen from the song's bytes.
+ * The ruler is a reading aid only: one ruler row is a whole part or multiple of the song's most used wait that
+ * scrolls at an ordinary module's pace (tfmxRulerUnit), chosen from the song's bytes.
  * No command is moved to a ruler row; every command keeps the tick the decoder runs it on.
  *
  * Kept apart from the views, so another display model can be built beside it.
@@ -14,14 +15,37 @@ import type { TfmxWalk, TfmxWalkEvent, TfmxWalkVisit } from './tfmxSongWalk';
 export const tfmxEventTicks = (e: Pick<TfmxWalkEvent, 'aa' | 'bb' | 'ee'>): number =>
   e.aa >= 0x7f && e.aa < 0xc0 ? e.ee + 1 : e.aa === 0xf3 ? e.bb + 1 : 0;
 
-/** One ruler row in ticks: the most used wait of the commands the song plays; of equally used ones the shortest; 1 for a song with no wait. */
-export function tfmxRulerUnit(walk: Pick<TfmxWalk, 'events'>): number {
+/** Jiffies (1/50 s) a ruler row may last at most: a row of a module at speed 6, the pace other formats scroll at. */
+export const TFMX_ROW_JIFFIES = 6;
+
+/** Jiffies one tick lasts for most of the song's ticks (TfmxWalk.tempo: [tick, seconds per tick] from that tick on). */
+export function tfmxJiffiesPerTick(walk: Pick<TfmxWalk, 'tempo' | 'ticks'>): number {
+  const spans = new Map<number, number>();
+  walk.tempo.forEach(([tick, seconds], i) => spans.set(seconds, (spans.get(seconds) ?? 0) + Math.max(0, (walk.tempo[i + 1]?.[0] ?? walk.ticks) - tick)));
+  return ([...spans].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1 / 50) * 50;
+}
+
+/**
+ * One ruler row in ticks. A row is one row height on screen, so its length in time is the scroll speed: the unit
+ * is chosen so a row lasts at most TFMX_ROW_JIFFIES and more than half of that (8.3 to 16.7 rows a second), like
+ * a module at speed 3 to 6. The song's most used wait alone gave rows of 2 to 300 jiffies: 0.17 to 25 rows a
+ * second (owner 2026-12-20: "some of them scroll extremely slowly all of them scroll slowly").
+ * Of the units in that range the longest that divides the most used wait, or is a multiple of it, is taken, so
+ * the commands still fall on ruler rows; when none does, the longest unit. A tick longer than TFMX_ROW_JIFFIES
+ * gives one tick per row: a row cannot be shorter than a tick. Read from the song's bytes alone.
+ */
+export function tfmxRulerUnit(walk: Pick<TfmxWalk, 'events' | 'tempo' | 'ticks'>): number {
   const waits = new Map<number, number>();
   for (const e of walk.events) {
     const ticks = tfmxEventTicks(e);
     if (ticks) waits.set(ticks, (waits.get(ticks) ?? 0) + 1);
   }
-  return [...waits].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
+  // The most used wait of the commands the song plays; of equally used ones the shortest; 1 for a song with no wait.
+  const wait = [...waits].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
+  const most = Math.max(1, Math.floor(TFMX_ROW_JIFFIES / tfmxJiffiesPerTick(walk) + 1e-9));
+  let unit = 1;
+  for (let c = 1; c <= most; c++) if (wait % c === 0 || c % wait === 0) unit = c;
+  return unit * 2 > most ? unit : most;
 }
 
 /** Ruler rows of one played trackstep line; the last one is shorter when the line is no whole number of rows. Row numbers restart at each line. */

@@ -18,9 +18,9 @@ const SONGS = resolve(import.meta.dirname, '../../../../public/data/songs/tfmx')
 // [song, ruler unit, ticks of one pass, lines played]; totals from thoughts/shared/research/tfmx-display-model-2026-12-19.md.
 // 0 = no total on record for that song: only the decoder match is asserted.
 const CASES: [string, number, number, number][] = [
-  ['hbtitle', 8, 12496, 92],
+  ['hbtitle', 4, 12496, 92],
   ['turrican_bonus', 0, 768, 14],
-  ['monkey island', 12, 3456, 1],
+  ['monkey island', 6, 3456, 1],
   ['rocknroll-intro', 0, 0, 0],
   ['m.u.d.s-2', 0, 0, 0],
 ];
