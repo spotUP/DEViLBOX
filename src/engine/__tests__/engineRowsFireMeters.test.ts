@@ -9,6 +9,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { TrackerReplayer } from '../TrackerReplayer';
 import { parseBenDaglishSIDFile } from '@/lib/import/formats/BenDaglishSIDParser';
+import { parseJasonBrookeFile } from '@/lib/import/formats/JasonBrookeParser';
 import { GridFollow, songTickGrid } from '../replayer/tickGridFollow';
 import { ChannelMeterFeed, registerChannelMeterSink } from '../tone/channelMeterFeed';
 import { useTrackerStore } from '@stores/useTrackerStore';
@@ -112,5 +113,42 @@ describe('engine-reported rows drive the channel meters', () => {
     expect(want.reduce((a, n) => a + n, 0)).toBeGreaterThan(100);
     const got = want.map((_, ch) => meter.hits.filter((h) => h.ch === ch).length);
     expect(got).toEqual(want);
+  });
+  // JASON-BROOKE-TRANSPORT-ROW-AHEAD: the scheduler's look-ahead rows reached the transport store while nuade played, so
+  // the status bar, minimap and piano roll stood 1-2 rows before the sound.
+  it.each([true, false])('pacland.jb song 3: the transport gets the engine rows when the engine reports (%s), else the scheduler rows', async (reports) => {
+    const bytes = new Uint8Array(readFileSync('public/data/songs/jason-brooke/pacland.jb'));
+    const song = await parseJasonBrookeFile(bytes.slice().buffer, 'pacland.jb', { count: 10, current: 2, fileName: 'pacland.jb' });
+    useTrackerStore.setState({ patterns: song.patterns } as never);
+    const replayer = new TrackerReplayer();
+    replayer.loadSong(song);
+    replayer.setSuppressNotes(true);
+    const r = replayer as unknown as {
+      playing: boolean; processTick(t: number): void; driveMetersFromEngineRows(on: boolean): void;
+      engineRowReported(row: number, songPos: number): void;
+    };
+    r.playing = true;
+    r.driveMetersFromEngineRows(true);
+    const published: string[] = [];
+    replayer.onRowChange = (row, pattern, pos) => published.push(`${pos}:${pattern}:${row}`);
+    const engine: string[] = [];
+    const follow = new GridFollow();
+    follow.setGrid(songTickGrid(song));
+    follow.onPosition((p) => {
+      const at = `${p.songPos}:${song.songPositions[p.songPos]}:${p.row}`;
+      if (engine[engine.length - 1] !== at) engine.push(at);
+      r.engineRowReported(p.row, p.songPos);
+    });
+    const AHEAD = 10;   // scheduler ticks queued before the sound
+    for (let tick = 0; tick < 400; tick++) {
+      if (reports) follow.followTicks(tick);
+      for (let t = tick ? tick + AHEAD : 0; t <= tick + AHEAD; t++) r.processTick(10 + t * 0.02);
+    }
+    if (reports) {
+      expect(engine.length).toBeGreaterThan(20);
+      expect(published).toEqual(engine);
+    } else {
+      expect(published.length).toBeGreaterThan(20);
+    }
   });
 });

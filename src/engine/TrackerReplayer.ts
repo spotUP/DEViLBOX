@@ -1514,6 +1514,7 @@ export class TrackerReplayer {
         const own = Math.floor(r);
         return samePos && own === this._lastEngineMeterRows[ch] ? undefined : own;
       });
+      this.publishEngineRow(row, songPos);
       this._lastEngineMeterPos = songPos;
       this._lastEngineMeterRow = row;
       this._lastEngineMeterRows = channelRows.map((r) => Math.floor(r));
@@ -1521,10 +1522,28 @@ export class TrackerReplayer {
       return;
     }
     if (row === this._lastEngineMeterRow && songPos === this._lastEngineMeterPos) return;
+    this.publishEngineRow(row, songPos);
     this._lastEngineMeterRow = row;
     this._lastEngineMeterPos = songPos;
     // The report arrives as the engine plays the row, and the playhead shows it then: flash now (Tone.now() adds lookahead).
     this.triggerVUMetersForRow(Tone.getContext().rawContext.currentTime, songPos, row);
+  }
+
+  /** The row a registry engine reached goes to onRowChange (transport row, pattern, position), once per row. */
+  private publishEngineRow(row: number, songPos: number): void {
+    if (!this.song || (row === this._lastEngineMeterRow && songPos === this._lastEngineMeterPos)) return;
+    // Play Pattern loads a one-entry order: an engine position past it keeps the scheduler's.
+    const pos = songPos < this.song.songPositions.length ? songPos : this.songPos;
+    this.onRowChange?.(row, this.song.songPositions[pos] ?? 0, pos);
+  }
+
+  /**
+   * The TS scheduler's row goes to onRowChange unless a registry engine has reported its own since play(). The scheduler
+   * runs ahead on the song's nominal tempo, so the transport row stood 1-2 rows before the sound (pacland.jb tune 3).
+   */
+  private publishSchedulerRow(row: number, pattern: number, songPos: number): void {
+    if (this._engineRowMeters && this._lastEngineMeterRow >= 0) return;
+    this.onRowChange?.(row, pattern, songPos);
   }
 
   /**
@@ -4478,7 +4497,7 @@ export class TrackerReplayer {
         ? ((grooves ?? [])[0] ?? fallback)
         : (speeds?.[0] ?? fallback);
       this.queueDisplayState(time + outputLatencySec(this.coordinator.context.audioContext), ch0Patt, ch0Pat, ch0Song, 0, tickInterval * ch0Speed);
-      if (this.onRowChange) this.onRowChange(ch0Patt, ch0Pat, ch0Song);
+      this.publishSchedulerRow(ch0Patt, ch0Pat, ch0Song);
     }
 
     // Sync mute state
@@ -4595,10 +4614,7 @@ export class TrackerReplayer {
       this.posJumpFlag = false;
       this.pBreakPos = 0;
       // Notify and return early — don't do normal advancement
-      if (this.onRowChange && this.song) {
-        const pattNum = this.song.songPositions[this.songPos];
-        this.onRowChange(this.pattPos, pattNum, this.songPos);
-      }
+      if (this.song) this.publishSchedulerRow(this.pattPos, this.song.songPositions[this.songPos], this.songPos);
       this.totalRowsProcessed++;
       return;
     }
@@ -4680,10 +4696,7 @@ export class TrackerReplayer {
     }
 
     // Notify
-    if (this.onRowChange && this.song) {
-      const pattNum = this.song.songPositions[this.songPos];
-      this.onRowChange(this.pattPos, pattNum, this.songPos);
-    }
+    if (this.song) this.publishSchedulerRow(this.pattPos, this.song.songPositions[this.songPos], this.songPos);
 
     this.totalRowsProcessed++;
   }
