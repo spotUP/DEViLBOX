@@ -47,4 +47,16 @@ describe('DEViLBOX logo, pixel-art version', () => {
     // The prop wins over the theme, both ways.
     expect(logoUnder({}, { pixel: false }).hasAttribute('data-pixel')).toBe(false);
   });
+
+  it('draws the animated parts (cube, horns, two eyelids) in every drawing, vector and pixel', () => {
+    for (const props of [{ drawing: 16 }, { drawing: 32 }, { drawing: 512 }, { pixel: true }] as const) {
+      const logo = logoUnder({}, { ...props, variant: 'horizontal' });
+      expect(logo.classList.contains('dvb-logo')).toBe(true);
+      expect(logo.querySelectorAll('.dvb-cube .dvb-horns path').length).toBeGreaterThanOrEqual(2);
+      const lids = logo.querySelectorAll('.dvb-cube .dvb-lid');
+      expect(lids.length).toBe(2);
+      for (const lid of lids) expect(lid.getAttribute('d')).toMatch(/^M\d/);
+      cleanup();
+    }
+  });
 });

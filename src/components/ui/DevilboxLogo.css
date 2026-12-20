@@ -1,0 +1,72 @@
+/*
+ * DEViLBOX logo motion, CSS only (owner 2026-12-20). Entrance: the cube boings in with the eyes
+ * shut, then the eyes open and the horns grow with a small boing. Idle: one eye winks, the other
+ * blinks now and then, and the cube rarely wobbles or hops. Reduced motion: static logo.
+ * Lids are face-coloured covers over the eye holes; scaleY(0) is an open eye.
+ */
+.dvb-logo .dvb-cube,
+.dvb-logo .dvb-horns,
+.dvb-logo .dvb-lid {
+  transform-box: fill-box;
+}
+.dvb-logo .dvb-cube {
+  transform-origin: 50% 100%;
+  animation: dvb-cube-enter 1.6s ease-out both, dvb-cube-idle 12s ease-in-out 1.6s infinite;
+}
+.dvb-logo .dvb-horns {
+  transform-origin: 50% 100%;
+  animation: dvb-horns-enter 1.6s ease-out both;
+}
+.dvb-logo .dvb-lid {
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+}
+.dvb-logo .dvb-lid-a {
+  animation: dvb-lid-enter 1.6s ease-out both, dvb-wink 7s ease-in-out 3s infinite;
+}
+.dvb-logo .dvb-lid-b {
+  animation: dvb-lid-enter 1.6s ease-out both, dvb-blink 13s ease-in-out 5s infinite;
+}
+
+@keyframes dvb-cube-enter {
+  0% { transform: scale(0); }
+  25% { transform: scale(1.12); }
+  35% { transform: scale(0.95); }
+  45%, 60% { transform: scale(1); }
+  72% { transform: scale(1.06, 0.94); }
+  82% { transform: scale(0.97, 1.03); }
+  90%, 100% { transform: scale(1); }
+}
+@keyframes dvb-horns-enter {
+  0%, 55% { transform: scaleY(0); }
+  72% { transform: scaleY(1.15); }
+  82%, 100% { transform: scaleY(1); }
+}
+@keyframes dvb-lid-enter {
+  0%, 58% { transform: scaleY(1); }
+  68%, 100% { transform: scaleY(0); }
+}
+@keyframes dvb-wink {
+  0%, 90%, 96%, 100% { transform: scaleY(0); }
+  92%, 94% { transform: scaleY(1); }
+}
+@keyframes dvb-blink {
+  0%, 60%, 64%, 100% { transform: scaleY(0); }
+  61.5%, 62.5% { transform: scaleY(1); }
+}
+@keyframes dvb-cube-idle {
+  0%, 40%, 44%, 47%, 80%, 89%, 100% { transform: none; }
+  42% { transform: translateY(-6%); }
+  45% { transform: scale(1.04, 0.96); }
+  82% { transform: rotate(-5deg); }
+  84% { transform: rotate(4deg); }
+  86% { transform: rotate(-2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dvb-logo .dvb-cube,
+  .dvb-logo .dvb-horns,
+  .dvb-logo .dvb-lid {
+    animation: none;
+  }
+}

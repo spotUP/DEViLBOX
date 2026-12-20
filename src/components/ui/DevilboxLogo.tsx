@@ -8,6 +8,7 @@ import React from 'react';
 import { useThemeStore } from '@stores/useThemeStore';
 import type { ThemeColors } from '@stores/useThemeStore';
 import { isRetroLook } from '@stores/formatTheme';
+import './DevilboxLogo.css';
 
 export type DevilboxLogoVariant = 'mark' | 'horizontal' | 'stacked';
 export type DevilboxLogoTone = 'dark' | 'light';
@@ -38,6 +39,8 @@ const INK: Record<DevilboxLogoTone, string> = { dark: '#ededee', light: '#18181b
 const DOT = '#e01b2d';
 
 type Face = 0 | 1 | 2;
+/** In every drawing paths 0-2 are the cube faces (front and shadow carry an eye hole as 2nd subpath), the rest are horns. */
+const FACE_PATHS = 3;
 interface Drawing { box: number; x0: number; x1: number; y0: number; y1: number; paths: readonly (readonly [Face, string])[] }
 
 const DRAWINGS: Record<DevilboxLogoDrawing, Drawing> = {
@@ -129,6 +132,15 @@ const PIXEL_MARK = [
   '....FFSS....',
   '.....FS.....',
 ] as const;
+/** Rows 0-2 of PIXEL_MARK are horn only; they grow in the entrance. */
+const PIXEL_HORN_ROWS = 3;
+/** Eyelids over the eye holes of PIXEL_MARK: L on the front face, R on the shadow side. */
+const PIXEL_LIDS = [
+  '.LL......RR.',
+  '.LLLL..RRRR.',
+  '...LL..RR...',
+] as const;
+const PIXEL_LIDS_Y = 9;
 const PIXEL_WORD = [
   'XXXX..XXXXX.X...X.R.X....XXXX...XXX..X...X',
   'X...X.X.....X...X...X....X...X.X...X.X...X',
@@ -186,12 +198,21 @@ const PixelLogo: React.FC<Pick<DevilboxLogoProps, 'size' | 'className'> & { vari
       data-tone={t}
       data-pixel=""
       shapeRendering="crispEdges"
-      className={className}
+      className={`dvb-logo${className ? ` ${className}` : ''}`}
       style={style}
     >
-      {(['T', 'F', 'S'] as const).map((key, face) => (
-        <path key={key} d={pixelPath(PIXEL_MARK, key, markX, 0)} fill={CUBE[t][face]} />
-      ))}
+      <g className="dvb-cube">
+        {(['T', 'F', 'S'] as const).map((key, face) => (
+          <path key={key} d={pixelPath(PIXEL_MARK.slice(PIXEL_HORN_ROWS), key, markX, PIXEL_HORN_ROWS)} fill={CUBE[t][face]} />
+        ))}
+        <g className="dvb-horns">
+          {(['F', 'S'] as const).map((key) => (
+            <path key={key} d={pixelPath(PIXEL_MARK.slice(0, PIXEL_HORN_ROWS), key, markX, 0)} fill={CUBE[t][key === 'F' ? 1 : 2]} />
+          ))}
+        </g>
+        <path className="dvb-lid dvb-lid-a" d={pixelPath(PIXEL_LIDS, 'L', markX, PIXEL_LIDS_Y)} fill={CUBE[t][1]} />
+        <path className="dvb-lid dvb-lid-b" d={pixelPath(PIXEL_LIDS, 'R', markX, PIXEL_LIDS_Y)} fill={CUBE[t][2]} />
+      </g>
       {word && (
         <>
           <path d={pixelPath(PIXEL_WORD, 'X', word.x, word.y)} fill={INK[t]} />
@@ -243,13 +264,24 @@ export const DevilboxLogo: React.FC<DevilboxLogoProps> = ({ variant = 'mark', si
       aria-label="DEViLBOX"
       data-devilbox-logo={variant}
       data-tone={t}
-      className={className}
+      className={`dvb-logo${className ? ` ${className}` : ''}`}
       style={size !== undefined ? { height: size, width: 'auto', flexShrink: 0 } : undefined}
     >
-      <g transform={`translate(${(cubeX - d.x0 * scale).toFixed(2)} ${(-d.y0 * scale).toFixed(2)}) scale(${scale.toFixed(4)})`}>
-        {d.paths.map(([face, path]) => (
-          <path key={path} d={path} fill={CUBE[t][face]} fillRule="evenodd" />
-        ))}
+      {/* The CSS transform sits on an outer group: on the inner one it would replace the transform attribute. */}
+      <g className="dvb-cube">
+        <g transform={`translate(${(cubeX - d.x0 * scale).toFixed(2)} ${(-d.y0 * scale).toFixed(2)}) scale(${scale.toFixed(4)})`}>
+          {d.paths.slice(0, FACE_PATHS).map(([face, path]) => (
+            <path key={path} d={path} fill={CUBE[t][face]} fillRule="evenodd" />
+          ))}
+          <g className="dvb-horns">
+            {d.paths.slice(FACE_PATHS).map(([face, path]) => (
+              <path key={path} d={path} fill={CUBE[t][face]} />
+            ))}
+          </g>
+          {d.paths.slice(1, FACE_PATHS).map(([face, path], i) => (
+            <path key={path} className={`dvb-lid ${i === 0 ? 'dvb-lid-a' : 'dvb-lid-b'}`} d={`M${path.split('ZM')[1]}`} fill={CUBE[t][face]} />
+          ))}
+        </g>
       </g>
       {word && (
         <g transform={`translate(${word.x.toFixed(1)} ${word.y.toFixed(1)}) scale(${word.scale})`}>
