@@ -32,8 +32,9 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import type { InstrumentParameterGroup } from './instrumentParameters';
 import {
-  encodeGlueMonCell, encodeGlueMonDrumCell, glueMonByteToNote, glueMonDrumOfNote, glueMonDrumShown, glueMonNoteToByte,
+  GLUE_DRUMS, GLUE_FIRST_DRUM_INSTRUMENT, encodeGlueMonCell, encodeGlueMonDrumCell, glueMonByteToNote, glueMonDrumOfNote, glueMonDrumShown, glueMonNoteToByte,
 } from '@/engine/uade/encoders/GlueMonEncoder';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -74,6 +75,49 @@ export function isGlueMonFormat(buffer: ArrayBuffer | Uint8Array): boolean {
     buf[2] === 0x55 && // U
     buf[3] === 0x45    // E
   );
+}
+
+// ── Instruments ────────────────────────────────────────────────────────────
+
+const ENVELOPES = 0x10;
+const WAVES = 0x1e;
+const WAVE_BYTES = 32;
+
+/** "RM" in the last two bytes of voice 4's envelope: the player then plays drum commands on voice 4. */
+const isPercussion = (buf: Uint8Array): boolean => buf[0x1a] === 0x52 && buf[0x1b] === 0x4d;
+
+/**
+ * The sounds the player has (gluemon.c). Every note voice plays its own wave with its own envelope. In a percussion
+ * song voice 4 plays the eight drum commands instead.
+ */
+const instrumentCount = (buf: Uint8Array): number =>
+  isPercussion(buf) ? GLUE_FIRST_DRUM_INSTRUMENT - 1 + GLUE_DRUMS.length : NUM_CHANNELS;
+
+/** The parameters of one instrument (0-based) as the player uses them; null when the file has no such instrument. */
+export function readGlueMonInstrument(buf: Uint8Array, index: number): InstrumentParameterGroup[] | null {
+  if (!isGlueMonFormat(buf) || index < 0 || index >= instrumentCount(buf) || buf.length < WAVES + NUM_CHANNELS * WAVE_BYTES) return null;
+  const waveRows = (voice: number): InstrumentParameterGroup => ({
+    label: `Wave ${voice + 1}`,
+    rows: Array.from({ length: WAVE_BYTES / 8 }, (_, i) => {
+      const at = WAVES + voice * WAVE_BYTES + i * 8;
+      return [`Bytes ${i * 8} to ${i * 8 + 7}`, Array.from(buf.subarray(at, at + 8), (b) => (b << 24) >> 24).join(' ')];
+    }),
+  });
+  const drum = isPercussion(buf) ? GLUE_DRUMS[index + 1 - GLUE_FIRST_DRUM_INSTRUMENT] : undefined;
+  if (drum) {
+    return [
+      { label: 'Drum command', rows: [
+        ['Wave', drum.wave], ['Start period', drum.period], ['Period change per tick', -drum.step],
+        ['Start volume', drum.volume], ['Volume decay per tick', drum.decrement],
+      ] },
+      ...(drum.wave.startsWith('Wave') ? [waveRows(NUM_CHANNELS - 1)] : []),
+    ];
+  }
+  const [volume, decay, lowest] = buf.subarray(ENVELOPES + index * 3);
+  return [
+    { label: 'Volume envelope', rows: [['Start volume', volume], ['Volume decay per tick', decay], ['Decay stops at', lowest]] },
+    waveRows(index),
+  ];
 }
 
 // ── Main parser ────────────────────────────────────────────────────────────
@@ -140,15 +184,16 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
   // tie/portamento bit 0, rides in the invisible `period` carrier for byte-exact export.
   //
   // Sentinels: 0xFF = rest/hold, 0xFE = note-off → empty. Voice 4 of a percussion song holds drum commands: each shows
-  // the note its sound starts on and its command number as the instrument.
-  const isPercussionSong = buf[B + 18] === 0x52 && buf[B + 19] === 0x4d; // "RM", the player's own test
+  // the note its sound starts on and its own instrument; every other voice plays its own wave.
+  const isPercussionSong = isPercussion(buf);
   const isDrumLane = (ch: number | undefined): boolean => isPercussionSong && ch === 3;
   const decodeGlueCell = (raw: Uint8Array, fileOffset?: number): TrackerCell => {
     const v = raw[0];
-    const drumLane = fileOffset !== undefined && isDrumLane((fileOffset - patternBase) % NUM_CHANNELS);
-    const { note, instrument } = drumLane
+    const voice = fileOffset === undefined ? undefined : (fileOffset - patternBase) % NUM_CHANNELS;
+    const playedNote = glueMonByteToNote(v);
+    const { note, instrument } = isDrumLane(voice)
       ? glueMonDrumShown(v)
-      : { note: glueMonByteToNote(v), instrument: v >= 0xc8 && v <= 0xcf ? v - 0xc7 : 0 };
+      : { note: playedNote, instrument: playedNote !== 0 && voice !== undefined ? voice + 1 : 0 };
     return {
       note: note as TrackerCell['note'],
       instrument: instrument as TrackerCell['instrument'],
@@ -217,17 +262,9 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
         },
       }];
 
-  const instruments: InstrumentConfig[] = [
-    {
-      id: 1,
-      name: '',
-      type: 'synth' as const,
-      synthType: 'Synth' as const,
-      effects: [],
-      volume: 0,
-      pan: 0,
-    } as InstrumentConfig,
-  ];
+  const instruments: InstrumentConfig[] = Array.from({ length: instrumentCount(buf) }, (_, i) => (
+    { id: i + 1, name: '', type: 'synth', synthType: 'GlueMonSynth', effects: [], volume: 0, pan: 0 } as InstrumentConfig
+  ));
 
   return {
     name: `${moduleName} [GlueMon]`,

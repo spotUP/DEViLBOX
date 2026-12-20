@@ -64,7 +64,7 @@ const NATIVE_AUDITION_SYNTHS = new Set([
   // AProSys: a key starts the instrument on a parked second AProSys player (nuade-wasm patch 0009).
   'AProSysSynth',
   // Generated instruments of these songs: the format's own type and editor, though a key has no voice yet.
-  'LMESynth',
+  'LMESynth', 'GlueMonSynth',
   // Ron Klaren plays on RonKlarenEngine; a key runs the instrument through the song's own track routine (rk_key),
   // so the keyboard sounds like the pattern. The parser's PCM is one waveform loop with no envelope or vibrato.
   'RonKlarenWasmSynth',

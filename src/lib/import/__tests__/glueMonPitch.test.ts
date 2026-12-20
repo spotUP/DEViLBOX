@@ -126,7 +126,7 @@ describe('memphis.glue channel 4 shows the drums it plays', () => {
   const raw = read('public/data/songs/gluemon/memphis.glue');
   const loadInApp = () => parseModuleToSong(new File([raw.slice().buffer as ArrayBuffer], 'memphis.glue'));
 
-  it('every drum command has the note its sound starts on and its command number, every rest is empty', async () => {
+  it('every drum command has the note its sound starts on and its own instrument, every rest is empty', async () => {
     expect(drumPeriods).toEqual([2063, 1788, 502, 654, 954, 1258, 614, 614]);
     const song = await loadInApp();
     let drums = 0;
@@ -134,14 +134,14 @@ describe('memphis.glue channel 4 shows the drums it plays', () => {
       const v = raw[getCellFileOffset(song.uadePatternLayout!, p, r, 3)];
       if (v === 0xff) { expect([cell.note, cell.instrument]).toEqual([0, 0]); return; }
       drums++;
-      expect([cell.note, cell.instrument], `pattern ${p} row ${r}`).toEqual([periodToGridNote(drumPeriods[v - 0xc8]), v - 0xc7]);
+      expect([cell.note, cell.instrument], `pattern ${p} row ${r}`).toEqual([periodToGridNote(drumPeriods[v - 0xc8]), v - 0xc4]);
     }));
     expect(drums).toBe(94);
     expect(diffAt((await exportGlueMon(song)).data, raw)).toEqual([]);
   });
 
   it.each([
-    ['a new instrument number selects that command', { instrument: 6 }, 0xcd, 0],
+    ['a new instrument number selects that command', { instrument: 9 }, 0xcd, 0],
     ['a typed drum note selects its command', { note: periodToGridNote(502) }, 0xca, 0],
     ['a cleared cell becomes a rest', { note: 0, instrument: 0 }, 0xff, 0],
     ['a note no command starts on is refused, never written as a note byte', { note: 25 }, null, 1],
@@ -149,7 +149,7 @@ describe('memphis.glue channel 4 shows the drums it plays', () => {
     const song = await loadInApp();
     setGridBaseline(baselineOf(song.patterns));
     const rows = song.patterns[1].channels[3].rows;
-    const row = rows.findIndex((c) => c.instrument === 1);
+    const row = rows.findIndex((c) => c.instrument === 4);
     const at = getCellFileOffset(song.uadePatternLayout!, 1, row, 3);
     rows[row] = { ...rows[row], ...edit };
     const out = await exportGlueMon(song);

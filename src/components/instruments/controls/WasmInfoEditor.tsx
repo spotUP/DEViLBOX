@@ -16,6 +16,7 @@ import { ownEngineRowForFile } from '@/engine/nuade/enginePickerFormats';
 import { getSynthInfo } from '@constants/synthCategories';
 import { isAProSysModule, readAProSysInstrument } from '@lib/import/formats/AProSysParser';
 import { isLMEFormat, readLMEInstrument } from '@lib/import/formats/LMEParser';
+import { isGlueMonFormat, readGlueMonInstrument } from '@lib/import/formats/GlueMonParser';
 import type { InstrumentParameterGroup } from '@lib/import/formats/instrumentParameters';
 import { SectionLabel } from '@components/instruments/shared/SectionLabel';
 
@@ -151,6 +152,11 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
     description: 'Leggless Music Editor (Amiga). The player generates a pulse wave every tick and changes its width. A key has no sound yet: the instrument sounds only when the song plays.',
     color: 'var(--color-success)',
   },
+  GlueMonSynth: {
+    name: 'GlueMon',
+    description: 'GlueMon by GlueMaster / Northstar (Amiga). Every voice loops its own short wave; the fourth voice can play eight built-in drum sounds. A key has no sound yet: the instrument sounds only when the song plays.',
+    color: 'var(--color-success)',
+  },
   UADESynth: {
     name: 'UADE',
     description: 'Unix Amiga Delitracker Emulator. Playback-only engine for 130+ exotic Amiga tracker formats — load a file to play, instruments are managed by the underlying replayer.',
@@ -168,6 +174,7 @@ interface SongParameterReader {
 const SONG_PARAMETERS: Partial<Record<SynthType, SongParameterReader>> = {
   AProSysSynth: { name: 'AProSys', isModule: isAProSysModule, read: readAProSysInstrument },
   LMESynth: { name: 'Leggless Music Editor', isModule: isLMEFormat, read: readLMEInstrument },
+  GlueMonSynth: { name: 'GlueMon', isModule: isGlueMonFormat, read: readGlueMonInstrument },
 };
 
 /** The instrument's record in the loaded song, as the format's player reads it. */

@@ -56,18 +56,16 @@ export function glueMonNoteToByte(note: number): number | null {
 
 function encodeGlueMonCell(cell: TrackerCell): Uint8Array {
   const note = cell.note ?? 0;
-  const instr = cell.instrument ?? 0;
   const noteByte = glueMonNoteToByte(note);
 
   // Byte-exact carrier restore: reproduce the exact source byte while the cell still shows what that byte decodes to.
-  // An edit (the grid copies the cell, carrier included) changes note or instrument, so it is encoded from them below;
-  // a note byte keeps its tie/portamento LSB.
+  // An edit (the grid copies the cell, carrier included) changes the note, so it is encoded from it below; a note byte
+  // keeps its tie/portamento LSB. The voice always plays its own wave: a note voice stores no instrument number.
   const carrier = cell.period;
   if (carrier !== undefined) {
     const v = carrier & 0xff;
     const shownNote = glueMonByteToNote(v);
-    const shownInstr = v >= 0xc8 && v <= 0xcf ? v - 0xc7 : 0;
-    if (shownNote === note && shownInstr === instr) return new Uint8Array([v]);
+    if (shownNote === note) return new Uint8Array([v]);
     if (noteByte !== null && shownNote !== 0) return new Uint8Array([noteByte | (v & 1)]);
   }
 
@@ -75,24 +73,28 @@ function encodeGlueMonCell(cell: TrackerCell): Uint8Array {
   if (noteByte !== null) return new Uint8Array([noteByte]);
   if (note === GRID_NOTE_OFF) return new Uint8Array([GLUE_NOTE_OFF]);
 
-  // Edited command-lane cell (sample-select): instrument 1..8 → marker 0xC8-0xCF.
-  if (instr >= 1 && instr <= 8) {
-    return new Uint8Array([0xc7 + instr]);
-  }
-
   return new Uint8Array([GLUE_REST]);
 }
 
 /**
  * Voice 4 of a percussion song (voice 4 envelope bytes 2-3 are "RM"): bytes 0xC8-0xCF are drum commands, not notes.
- * Each command loads its own period and slide step (player code 0x3cc-0x4d8), and the slide runs once before the first
- * write, so AUD3PER starts at period - step and moves on every tick. The grid names that first written period; the
- * instrument number 1..8 is the command, so two commands that start on the same note stay apart.
+ * Each command loads its own period and slide step (player code 0x3cc-0x4d8; k_commands in gluemon.c), and the slide
+ * runs once before the first write, so AUD3PER starts at period - step and moves on every tick. The grid names that
+ * first written period; every command is an instrument of its own, so two commands that start on the same note stay apart.
  */
-const GLUE_DRUM_FIRST_PERIODS: readonly number[] = [
-  0x710 + 255, 0x710 - 20, 0x1c4 + 50, 0x25c + 50, 0x388 + 50, 0x4b8 + 50, 0x25c + 10, 0x25c + 10,
+export const GLUE_DRUMS: readonly { wave: string; period: number; step: number; volume: number; decrement: number }[] = [
+  { wave: 'Ramp', period: 0x710, step: -255, volume: 0x40, decrement: 8 },
+  { wave: 'Noise, new every tick', period: 0x710, step: 20, volume: 0x40, decrement: 4 },
+  { wave: 'Wave 4 of the song', period: 0x1c4, step: -50, volume: 0x40, decrement: 4 },
+  { wave: 'Wave 4 of the song', period: 0x25c, step: -50, volume: 0x40, decrement: 4 },
+  { wave: 'Wave 4 of the song', period: 0x388, step: -50, volume: 0x40, decrement: 4 },
+  { wave: 'Wave 4 of the song', period: 0x4b8, step: -50, volume: 0x40, decrement: 4 },
+  { wave: 'Noise, new every tick', period: 0x25c, step: -10, volume: 0x30, decrement: 16 },
+  { wave: 'Noise, new every tick', period: 0x25c, step: -10, volume: 0x28, decrement: 2 },
 ];
-const GLUE_DRUM_NOTES = GLUE_DRUM_FIRST_PERIODS.map(periodToGridNote);
+/** In a percussion song voices 1-3 are instruments 1-3 and the drum commands follow. */
+export const GLUE_FIRST_DRUM_INSTRUMENT = 4;
+const GLUE_DRUM_NOTES = GLUE_DRUMS.map((d) => periodToGridNote(d.period - d.step));
 const GLUE_DRUM_FIRST = 0xc8;
 
 /** The drum command (0..7) whose sound starts on a grid note, `prefer` if it is one of them; -1 when none does. */
@@ -103,19 +105,20 @@ export function glueMonDrumOfNote(note: number, prefer = -1): number {
 /** What the drum lane shows for a stored byte. Any other byte is neither note nor command there and shows empty. */
 export function glueMonDrumShown(v: number): { note: number; instrument: number } {
   const note = GLUE_DRUM_NOTES[v - GLUE_DRUM_FIRST];
-  return note === undefined ? { note: 0, instrument: 0 } : { note, instrument: v - GLUE_DRUM_FIRST + 1 };
+  return note === undefined ? { note: 0, instrument: 0 } : { note, instrument: v - GLUE_DRUM_FIRST + GLUE_FIRST_DRUM_INSTRUMENT };
 }
 
 /** Encode a drum-lane cell. It never writes a note byte or 0xFE: the player would play pattern bytes as a waveform. */
 export function encodeGlueMonDrumCell(cell: TrackerCell): Uint8Array {
   const note = cell.note ?? 0;
   const instr = cell.instrument ?? 0;
+  const command = instr - GLUE_FIRST_DRUM_INSTRUMENT;
   const carrier = (cell.period ?? GLUE_REST) & 0xff;
   const shown = glueMonDrumShown(carrier);
   if (shown.note === note && shown.instrument === instr) return new Uint8Array([carrier]);
   // A new instrument number alone selects that command; a new note selects the command that starts on it.
-  const byInstrument = instr >= 1 && instr <= 8 && instr !== shown.instrument && (note === 0 || note === shown.note);
-  const drum = byInstrument ? instr - 1 : glueMonDrumOfNote(note, instr - 1);
+  const byInstrument = command in GLUE_DRUMS && instr !== shown.instrument && (note === 0 || note === shown.note);
+  const drum = byInstrument ? command : glueMonDrumOfNote(note, command);
   return new Uint8Array([drum < 0 ? GLUE_REST : GLUE_DRUM_FIRST + drum]);
 }
 

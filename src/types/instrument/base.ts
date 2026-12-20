@@ -269,6 +269,7 @@ export type SynthType =
   | 'HippelStSynth'   // Jochen Hippel Atari ST (volume/sound sequence over a YM2149 voice)
   | 'MedleySynth'     // Medley (.mso) instrument: keyboard voice of the nuade medley player (nuade-wasm patch 0002)
   | 'LMESynth'        // Leggless Music Editor (.lme) generated instrument: pulse wave made by the player every tick
+  | 'GlueMonSynth'    // GlueMon (.glue) instrument: a voice's looped wave, or a drum command of the player
   | 'AProSysSynth'    // AProSys (.aps) generated instrument: keyboard voice of the nuade AProSys player (nuade-wasm patch 0009)
   | 'SteveTurnerSynth' // Steve Turner (Amiga PCM + multi-phase envelope + vibrato table)
   | 'SidMon1Synth'    // SidMon 1.0 (ADSR + arpeggio + wavetable synthesis)

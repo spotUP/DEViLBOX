@@ -258,7 +258,7 @@ export function getEditorMode(
   if (synthType === 'EaglePlayerSynth') return 'wasm-info';
   if (synthType === 'NuadeSynth') return 'wasm-info';
   if (synthType === 'AProSysSynth') return 'wasm-info';
-  if (synthType === 'LMESynth') return 'wasm-info';
+  if (synthType === 'LMESynth' || synthType === 'GlueMonSynth') return 'wasm-info';
   if (synthType === 'MusicMakerSynth') return 'wasm-info';
   if (synthType === 'IxalanceSynth') return 'wasm-info';
   if (synthType === 'CpsycleSynth') return 'wasm-info';
