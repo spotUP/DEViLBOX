@@ -11,7 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Mic } from 'lucide-react';
 import { useUIStore } from '@stores';
-import { useAudioStore } from '@stores/useAudioStore';
+import { useAudioStore, selectMasterFxSwitchOn } from '@stores/useAudioStore';
 import { masterFxButtonState } from '@/lib/audio/masterFxButtonState';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useEditorControls } from '@hooks/views/useEditorControls';
@@ -75,6 +75,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const modalOpen = useUIStore(s => s.modalOpen);
   const masterFxBypassed = useAudioStore(s => s.masterEffectsBypassed);
   const setMasterFxBypassed = useAudioStore(s => s.setMasterEffectsBypassed);
+  const masterFxSwitchOn = useAudioStore(selectMasterFxSwitchOn);
   const masterFx = masterFxButtonState(useAudioStore(s => s.masterEffects), modalOpen === 'masterFx', masterFxBypassed);
   const dialogOpen = useUIStore(s => s.dialogOpen);
   const closeDialogCommand = useUIStore(s => s.closeDialogCommand);
@@ -157,9 +158,10 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           label="Master effects"
           hideLabel
           size="sm"
-          value={!masterFxBypassed}
-          onChange={(on) => setMasterFxBypassed(!on)}
-          title={masterFxBypassed ? 'Master effects bypassed, click to turn them back on' : 'Master effects on, click to bypass'}
+          value={masterFxSwitchOn}
+          // Empty chain: nothing to switch on, so open the panel to add an effect.
+          onChange={(on) => { if (!masterFxSwitchOn && !masterFxBypassed) { useUIStore.getState().openModal('masterFx'); } else { setMasterFxBypassed(!on); } }}
+          title={masterFxBypassed ? 'Master effects bypassed, click to turn them back on' : masterFxSwitchOn ? 'Master effects on, click to bypass' : 'No master effects, click to add one'}
         />
 
         {/* Channel Selector (grid and piano roll views) */}

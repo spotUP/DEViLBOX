@@ -360,3 +360,10 @@ export const useAudioStore = create<AudioStore>()(
   };
   })
 );
+
+/**
+ * The Master FX quick switch reads on only when there is a chain to hear:
+ * an empty chain shows off (owner, 2026-12-20), so it never claims effects run.
+ */
+export const selectMasterFxSwitchOn = (s: Pick<AudioStore, 'masterEffects' | 'masterEffectsBypassed'>): boolean =>
+  !s.masterEffectsBypassed && s.masterEffects.length > 0;
