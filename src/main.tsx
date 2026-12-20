@@ -65,8 +65,10 @@ installPitchStateSync();
 // MCP Bridge: Connect to MCP server for programmatic tracker control
 // Always initialized so the AI panel's MCP tools work in any browser
 // Not on the ?mobile-mock page: its index shows many frames, and each would claim the relay's single browser slot.
-import { isMobileMockPage, mobileMockPageFor } from './components/mobile-mock/mobileMockFlag'
+import { isMobileMockPage, mobileMockPageFor, silverLookFor } from './components/mobile-mock/mobileMockFlag'
 if (!isMobileMockPage(window.location.search)) import('./bridge/MCPBridge').then(({ initMCPBridge }) => initMCPBridge());
+// ?silver-look (DEV only): the Silver themes over the real app, for the owner's test before they join the theme list.
+if (import.meta.env.DEV && silverLookFor(window.location.search)) import('./components/mobile-mock/silverAppLook').then(({ startSilverLook }) => startSilverLook(silverLookFor(window.location.search) ?? 'day'));
 
 // Soak test: opt-in via ?soak=supreme URL param. Runs end-to-end auto-DJ through
 // the Supreme Synthetics playlist and dumps a timing/heap/error report on finish.

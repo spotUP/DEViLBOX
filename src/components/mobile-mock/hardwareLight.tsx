@@ -62,7 +62,18 @@ export function lightRig(color: string | null): LightRig {
 const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
 const fill = (alpha: number): string => `rgb(var(--hwl-fill-rgb)/${alpha})`;
 
-const FLAKE = `url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
+/**
+ * The flake tile is drawn for the silver paint (base near 200). On the dark night casing the same white specks
+ * lift about four times as far and read as dust, so a veil of the casing colour lies over the tile.
+ * Before the veil the tile showed at full strength (veil 0).
+ */
+export const NIGHT_FLAKE_VEIL = 0.85;
+/** The veil as a background layer; it goes directly above the flake tile. */
+export const NIGHT_FLAKE_VEIL_LAYER = `linear-gradient(rgba(16,16,21,${NIGHT_FLAKE_VEIL}),rgba(16,16,21,${NIGHT_FLAKE_VEIL}))`;
+/** How strong a neighbour's colour lies on the edge that faces it: a faint spill, not a wash (was 0.16 over 22%). */
+export const SPILL_PEAK = 0.045;
+const SPILL_REACH = 10;
+const FLAKE = `${NIGHT_FLAKE_VEIL_LAYER},url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
 /** The strongest the lamp gets on a matt surface; the contrast test reads it. */
 export const POOL_PEAK = 0.26;
 /** The lamp on the casing: a pool at the upper left of the room. */
@@ -94,6 +105,28 @@ const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c081
 /** A lit lamp is white hot in the middle with a red bloom, so it stays a lamp when the light itself is red. */
 const LAMP_ON = 'background:radial-gradient(circle at 46% 42%,#fff 0%,#fff3ec 32%,#ff7a66 62%,#e0281c 100%);box-shadow:0 0 0 1px #5a0e0a,0 0 3px 1px rgba(255,225,210,.95),0 0 12px 5px rgba(255,60,40,.6)';
 const DISPLAY = '#ffb39c';
+export { KEY as NIGHT_KEY, KEY_DOWN as NIGHT_KEY_DOWN, DISPLAY as NIGHT_DISPLAY };
+/** The night panel's tokens. Print is the rig's ink, so it takes the lamp's hue. */
+export const NIGHT_TOKENS = {
+  '--color-bg': '#0b0b0e',
+  '--color-bg-secondary': '#111115',
+  '--color-bg-tertiary': '#16161b',
+  '--color-bg-hover': '#1e1e25',
+  '--color-bg-active': '#26262e',
+  '--color-border': '#000',
+  '--color-border-light': '#2a2a32',
+  '--color-text': 'var(--hwl-ink)',
+  '--color-text-secondary': 'var(--hwl-ink)',
+  '--color-text-muted': 'var(--hwl-ink-dim)',
+  '--color-text-inverse': '#0b0b0e',
+  '--color-accent': '#ff5a4a',
+  '--color-accent-secondary': '#ff9d5c',
+  '--color-accent-highlight': '#8fc7ff',
+  '--color-warning': '#ffd36b',
+  '--color-error': '#ff7a70',
+  '--color-success': '#7fe0a0',
+} as const;
+export { POOL as NIGHT_POOL, UNLIT as NIGHT_UNLIT };
 const P = '.hwl .db303s';
 const S = '.hwl .db303s svg';
 const E = '.hwl svg';
@@ -102,18 +135,16 @@ const HARDWARE_LIGHT_CSS = `
 .hwl-stage{background:#030304}
 /* A neighbour's light colour on the edge that faces it. */
 .hwl-spill{position:relative}
-.hwl-spill::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--hwl-spill-l,transparent),transparent 22%,transparent 78%,var(--hwl-spill-r,transparent))}
+.hwl-spill::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--hwl-spill-l,transparent),transparent ${SPILL_REACH}%,transparent ${100 - SPILL_REACH}%,var(--hwl-spill-r,transparent))}
 /* ---- the silver DB303 at night ---- */
-${P}{--color-bg:#0b0b0e;--color-bg-secondary:#111115;--color-bg-tertiary:#16161b;--color-bg-hover:#1e1e25;--color-bg-active:#26262e;--color-border:#000;--color-border-light:#2a2a32;
---color-text:var(--hwl-ink);--color-text-secondary:var(--hwl-ink);--color-text-muted:var(--hwl-ink-dim);--color-text-inverse:#0b0b0e;--color-accent:#ff5a4a;--color-accent-secondary:#ff9d5c;--color-accent-highlight:#8fc7ff;
---color-warning:#ffd36b;--color-error:#ff7a70;--color-success:#7fe0a0;background-color:#030304;background-image:${BACK}}
+${P}{${Object.entries(NIGHT_TOKENS).map(([name, value]) => `${name}:${value}`).join(';')};background-color:#030304;background-image:${BACK}}
 ${P} *{scrollbar-color:#2a2a32 transparent}
 ${P} .db303-case{background:${ridgeTop(4, 0.9, 'top', true)},${ridgeLeft(4, 0.8, true)},${RIDGE_FAR},${ridgeTop(5, 0.4, 'left 0 bottom 9px')},linear-gradient(180deg,#16161b 0,#0d0d11 4px,#060608 11px,#000 14px) bottom/100% 14px no-repeat,${POOL},${UNLIT},${FLAKE},#101015;
 box-shadow:0 0 0 1px #000,7px 14px 18px rgba(0,0,0,.8)}
 ${P} .db303-top{border-bottom:2px solid #000;background:${ridgeTop(3, 0.6)},${ridgeLeft(3, 0.5)},${POOL},${UNLIT},${FLAKE},#131318;box-shadow:inset -2px 0 3px -1px ${fill(0.3)},0 3px 5px rgba(0,0,0,.7)}
 ${P} .db303-mid{border-bottom:2px solid #000;background:${ridgeTop(4, 0.75)},${ridgeLeft(3, 0.5)},${POOL},${UNLIT},${FLAKE},#101015;box-shadow:inset -2px 0 3px -1px ${fill(0.3)},0 3px 5px rgba(0,0,0,.7)}
 ${P} .db303-mid.db303-side{border-bottom:0;border-right:2px solid #000;box-shadow:3px 0 5px rgba(0,0,0,.7);background-attachment:scroll,scroll,local,local,local}
-${P} .db303-kb{border:1px solid #000;background:${ridgeTop(3, 0.55)},${ridgeLeft(3, 0.45)},${POOL},${UNLIT},${FLAKE},#111116;background-attachment:scroll,scroll,local,local,local;box-shadow:0 0 0 1px #08080a,-1px -1px 2px 1px #000,1px 2px 3px ${fill(0.22)},inset -2px -2px 3px -1px ${fill(0.25)}}
+${P} .db303-kb{border:1px solid #000;background:${ridgeTop(3, 0.55)},${ridgeLeft(3, 0.45)},${POOL},${UNLIT},${FLAKE},#111116;background-attachment:scroll,scroll,local,local,local,local;box-shadow:0 0 0 1px #08080a,-1px -1px 2px 1px #000,1px 2px 3px ${fill(0.22)},inset -2px -2px 3px -1px ${fill(0.25)}}
 ${P} .db303-scroll{background:${POOL},${UNLIT},${FLAKE},#111116}
 ${P} .db303-scroll{background-attachment:local}
 ${P} .db303-groove{background:${POOL};box-shadow:inset 0 0 0 1px #000,inset 2px 2px 3px rgba(0,0,0,.6),inset -2px -2px 3px -1px ${fill(0.22)},-1px -1px 2px #000,1px 1px 2px ${wash(0.26)}}
@@ -196,7 +227,7 @@ export const HardwareLight: React.FC<{ color: string | null; on?: boolean; spill
     return () => { resized.disconnect(); swapped.disconnect(); };
   }, [on]);
   if (!on) return <div ref={ref} className={className}>{children}</div>;
-  const spilled = (spill ?? []).map((c, i) => (c ? [`--hwl-spill-${i ? 'r' : 'l'}`, `rgb(${lightRig(c)['--hwl-wash-rgb']}/.16)`] : null)).filter((e) => e !== null);
+  const spilled = (spill ?? []).map((c, i) => (c ? [`--hwl-spill-${i ? 'r' : 'l'}`, `rgb(${lightRig(c)['--hwl-wash-rgb']}/${SPILL_PEAK})`] : null)).filter((e) => e !== null);
   const style = { ...lightRig(color), ...Object.fromEntries(PAINTS.map((p) => [`--hwl-paint-${p}`, `url(#${id}-${p})`])), ...Object.fromEntries(spilled) } as React.CSSProperties;
   return (
     <div ref={ref} className={`hwl${spill ? ' hwl-spill' : ''} ${className}`} style={style}>

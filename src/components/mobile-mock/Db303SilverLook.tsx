@@ -37,10 +37,13 @@ export const DB303_SILVER = {
  * Metallic flake paint: a generated tile (tools/gen-db303-flake.mjs, no photograph pixels) shown at half size,
  * so one flake is one device pixel on a 2x screen. A static bitmap: nothing is filtered while scrolling.
  */
-const FLAKE = `url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
+/** The flake tile alone, for a consumer that sets background-image and background-size apart (silverAppLook). */
+export const FLAKE_IMAGE = `url("${new URL('./db303-flake.png', import.meta.url).href}")`;
+const FLAKE = `${FLAKE_IMAGE} 0 0/160px 160px`;
 /** One lamp, upper left of the room (roomLight.ts): one soft pool for the whole instrument, falling off into violet shade toward the far edges. */
 const POOL = roomEllipse(0.8, 1.2, 0.34, 0.18, 'rgba(255,255,255,.3) 0%,rgba(255,255,255,.1) 45%,rgba(255,255,255,0) 75%');
 const SHADE = roomEllipse(0.9, 1.15, 0.4, 0.3, 'rgba(44,36,84,0) 40%,rgba(44,36,84,.2) 100%');
+export { POOL as SILVER_POOL, SHADE as SILVER_SHADE };
 /** A bevel that catches the lamp: near white at the left, fading along its length. */
 const RIDGE = 'linear-gradient(90deg,#fff 0%,#f4f4f8 40%,#d9d8e0 100%)';
 /** The underside of a moulded step: the face turns away from the lamp. */
@@ -52,6 +55,7 @@ export const keyEdge = (ring: string, side: string): string => `0 0 0 1px ${ring
 const KEY_EDGE = keyEdge('#77787a', '#0e0e10');
 const KEY = `border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 0 1px #0e0e10,3px 4px 4px rgba(20,18,26,.5)`;
 const KEY_DOWN = `background-image:linear-gradient(180deg,#e9e9ec 0%,#dcdce0 50%,#c9c9cd 100%);box-shadow:inset 1px 1px 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 3px rgba(20,18,26,.4);transform:translate(1px,1px)`;
+export { KEY as SILVER_KEY, KEY_DOWN as SILVER_KEY_DOWN };
 const LAMP_OFF = 'background:radial-gradient(circle at 36% 30%,#b06a80 0%,#6b1a3b 38%,#3a0a1c 100%);box-shadow:0 0 0 1px #2a1820,0 1px 0 1px rgba(255,255,255,.5)';
 const LAMP_ON = 'background:radial-gradient(circle at 42% 38%,#fff 0%,#ffd2c8 22%,#f4554f 55%,#c2271f 100%);box-shadow:0 0 0 1px #7a1a16,0 0 7px 3px rgba(244,85,79,.6),0 0 2px 1px rgba(255,190,170,.9)';
 const INK = '#121214';

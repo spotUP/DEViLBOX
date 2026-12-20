@@ -13,3 +13,16 @@ export function isMobileMockPage(search: string): boolean {
 export function mobileMockPageFor(search: string): LazyExoticComponent<ComponentType> | null {
   return isMobileMockPage(search) ? lazy(() => import('./MobileMockPage')) : null;
 }
+
+export const SILVER_LIGHTS = ['day', 'night', 'colour'] as const;
+export type SilverLight = typeof SILVER_LIGHTS[number];
+
+/**
+ * ?silver-look: the Silver themes drawn over the real app (silverAppLook), so the MCP bridge stays on.
+ * `?silver-look` is day; `?silver-look=night` and `?silver-look=colour` start in those lights. Null without the flag.
+ */
+export function silverLookFor(search: string): SilverLight | null {
+  const value = new URLSearchParams(search).get('silver-look');
+  if (value === null) return null;
+  return SILVER_LIGHTS.find((light) => light === value) ?? 'day';
+}
