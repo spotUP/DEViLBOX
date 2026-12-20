@@ -11,7 +11,7 @@
 }
 .dvb-logo .dvb-cube {
   transform-origin: 50% 100%;
-  animation: dvb-cube-enter 1.6s ease-out both, dvb-cube-idle 12s ease-in-out 1.6s infinite;
+  animation: dvb-cube-enter 1.6s ease-out both, dvb-cube-idle 8s ease-in-out 1.6s infinite;
 }
 .dvb-logo .dvb-horns {
   transform-origin: 50% 100%;
@@ -22,10 +22,10 @@
   transform: scaleY(0);
 }
 .dvb-logo .dvb-lid-a {
-  animation: dvb-lid-enter 1.6s ease-out both, dvb-wink 7s ease-in-out 3s infinite;
+  animation: dvb-lid-enter 1.6s ease-out both, dvb-wink 5s ease-in-out 2.5s infinite;
 }
 .dvb-logo .dvb-lid-b {
-  animation: dvb-lid-enter 1.6s ease-out both, dvb-blink 13s ease-in-out 5s infinite;
+  animation: dvb-lid-enter 1.6s ease-out both, dvb-blink 9s ease-in-out 4s infinite;
 }
 
 @keyframes dvb-cube-enter {
@@ -47,8 +47,8 @@
   68%, 100% { transform: scaleY(0); }
 }
 @keyframes dvb-wink {
-  0%, 90%, 96%, 100% { transform: scaleY(0); }
-  92%, 94% { transform: scaleY(1); }
+  0%, 86%, 96%, 100% { transform: scaleY(0); }
+  89%, 93% { transform: scaleY(1); }
 }
 @keyframes dvb-blink {
   0%, 60%, 64%, 100% { transform: scaleY(0); }
@@ -56,11 +56,11 @@
 }
 @keyframes dvb-cube-idle {
   0%, 40%, 44%, 47%, 80%, 89%, 100% { transform: none; }
-  42% { transform: translateY(-6%); }
-  45% { transform: scale(1.04, 0.96); }
-  82% { transform: rotate(-5deg); }
-  84% { transform: rotate(4deg); }
-  86% { transform: rotate(-2deg); }
+  42% { transform: translateY(-22%); }
+  45% { transform: scale(1.1, 0.9); }
+  82% { transform: rotate(-10deg); }
+  84% { transform: rotate(8deg); }
+  86% { transform: rotate(-4deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

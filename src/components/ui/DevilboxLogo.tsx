@@ -279,7 +279,9 @@ export const DevilboxLogo: React.FC<DevilboxLogoProps> = ({ variant = 'mark', si
             ))}
           </g>
           {d.paths.slice(1, FACE_PATHS).map(([face, path], i) => (
-            <path key={path} className={`dvb-lid ${i === 0 ? 'dvb-lid-a' : 'dvb-lid-b'}`} d={`M${path.split('ZM')[1]}`} fill={CUBE[t][face]} />
+            <path key={path} className={`dvb-lid ${i === 0 ? 'dvb-lid-a' : 'dvb-lid-b'}`} d={`M${path.split('ZM')[1]}`} fill={CUBE[t][face]}
+              /* Stroke in the face colour covers the anti-aliased hole edge, else the background shows as a dark rim on a shut eye. */
+              stroke={CUBE[t][face]} strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           ))}
         </g>
       </g>
