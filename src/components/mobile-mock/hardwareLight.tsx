@@ -68,7 +68,7 @@ const BACK = `radial-gradient(ellipse 70% 80% at 100% 100%,${fill(0.16)} 0%,${fi
 /** A ridge that faces the lamp: brightest at the left, fading along its length. */
 const RIDGE = `linear-gradient(90deg,var(--hwl-rim) 0%,${wash(0.75)} 40%,${wash(0.18)} 100%)`;
 const KEY_EDGE = keyEdge('#000', '#000');
-const KEY = `border:0;background-color:#131317;background-image:linear-gradient(168deg,${wash(0.34)} 0%,${wash(0.08)} 22%,rgba(0,0,0,0) 55%,${fill(0.16)} 100%);box-shadow:inset 1px 1px 1px var(--hwl-rim),inset 0 0 0 1px ${fill(0.45)},${KEY_EDGE},2px 2px 0 1px #000,4px 6px 6px rgba(0,0,0,.6)`;
+const KEY = `border:0;background-color:#131317;background-image:linear-gradient(168deg,${wash(0.34)} 0%,${wash(0.08)} 22%,rgba(0,0,0,0) 55%,${fill(0.16)} 100%);box-shadow:inset 1px 1px 1px var(--hwl-rim),inset 0 0 0 1px ${fill(0.45)},${KEY_EDGE},2px 2px 0 1px #000,3px 4px 4px rgba(0,0,0,.7)`;
 const KEY_DOWN = `background-image:linear-gradient(180deg,${wash(0.12)},rgba(0,0,0,0));box-shadow:inset 0 0 0 1px ${wash(0.6)},${KEY_EDGE}`;
 const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c0812 45%,#120306 100%);box-shadow:0 0 0 1px #000,0 -1px 0 1px ${wash(0.4)}`;
 /** A lit lamp is white hot in the middle with a red bloom, so it stays a lamp when the light itself is red. */

@@ -49,7 +49,7 @@ const UNDER = 'linear-gradient(180deg,rgba(52,44,88,0),rgba(52,44,88,.2))';
  *  radius, so the line is whole at all four corners (two offset shadows left the top right and bottom left open). */
 export const keyEdge = (ring: string, side: string): string => `0 0 0 1px ${ring},1px 1px 0 1px ${side}`;
 const KEY_EDGE = keyEdge('#77787a', '#0e0e10');
-const KEY = `border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 0 1px #0e0e10,4px 6px 6px rgba(20,18,26,.42)`;
+const KEY = `border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 0 1px #0e0e10,3px 4px 4px rgba(20,18,26,.5)`;
 const KEY_DOWN = `background-image:linear-gradient(180deg,#e9e9ec 0%,#dcdce0 50%,#c9c9cd 100%);box-shadow:inset 1px 1px 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 3px rgba(20,18,26,.4);transform:translate(1px,1px)`;
 const LAMP_OFF = 'background:radial-gradient(circle at 36% 30%,#b06a80 0%,#6b1a3b 38%,#3a0a1c 100%);box-shadow:0 0 0 1px #2a1820,0 1px 0 1px rgba(255,255,255,.5)';
 const LAMP_ON = 'background:radial-gradient(circle at 42% 38%,#fff 0%,#ffd2c8 22%,#f4554f 55%,#c2271f 100%);box-shadow:0 0 0 1px #7a1a16,0 0 7px 3px rgba(244,85,79,.6),0 0 2px 1px rgba(255,190,170,.9)';
@@ -104,7 +104,9 @@ export const Db303SilverDefs: React.FC = () => (
     <style>{DB303_SILVER_CSS}</style>
     <svg width={0} height={0} aria-hidden className="absolute">
       <defs>
-        <radialGradient id="db303-shadow"><stop offset="0.66" stopColor="#0a0810" stopOpacity={0.6} /><stop offset="0.84" stopColor="#0a0810" stopOpacity={0.22} /><stop offset="1" stopColor="#0a0810" stopOpacity={0} /></radialGradient>
+        {/* Contact shadow of a part that stands on the panel: drawn as a circle 1.5 wider than the part and moved away from the
+            lamp (lower right), so it starts at the part's edge with no lit gap, is darkest there and is gone 3 px out. */}
+        <radialGradient id="db303-shadow"><stop offset="0.86" stopColor="#0a0810" stopOpacity={0.62} /><stop offset="0.94" stopColor="#0a0810" stopOpacity={0.24} /><stop offset="1" stopColor="#0a0810" stopOpacity={0} /></radialGradient>
         {/* Skirt: matt dark metal with no streak, darkest under the cap and lighter toward its rim; the lamp only lifts its left side a little. */}
         <radialGradient id="db303-skirt"><stop offset="0.5" stopColor="#34343a" /><stop offset="0.72" stopColor="#55555b" /><stop offset="0.93" stopColor="#85858b" /><stop offset="1" stopColor="#96969c" /></radialGradient>
         <linearGradient id="db303-skirt-lamp" x1="0" y1="0.35" x2="1" y2="0.65"><stop offset="0" stopColor="#fff" stopOpacity={0.2} /><stop offset="0.5" stopColor="#808080" stopOpacity={0} /><stop offset="1" stopColor="#000" stopOpacity={0.22} /></linearGradient>
@@ -112,7 +114,7 @@ export const Db303SilverDefs: React.FC = () => (
         <linearGradient id="db303-disc" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#ececef" /><stop offset="0.45" stopColor="#d6d6da" /><stop offset="1" stopColor="#b8b8bd" /></linearGradient>
         {/* Selector dish: a bright hollow with no band across it. The lamp is upper left, so the wall under the lamp is the soft dark crescent and the far side is brightest. */}
         <radialGradient id="db303-chrome" cx="0.61" cy="0.63" r="0.74"><stop offset="0" stopColor="#f0f0f3" /><stop offset="0.5" stopColor="#dadadf" /><stop offset="0.78" stopColor="#b6b6bd" /><stop offset="1" stopColor="#7e7e86" /></radialGradient>
-        <radialGradient id="db303-skirt-shadow"><stop offset="0.7" stopColor="#000" stopOpacity={0.4} /><stop offset="1" stopColor="#000" stopOpacity={0} /></radialGradient>
+        <radialGradient id="db303-skirt-shadow"><stop offset="0.74" stopColor="#000" stopOpacity={0.6} /><stop offset="0.88" stopColor="#000" stopOpacity={0.22} /><stop offset="1" stopColor="#000" stopOpacity={0} /></radialGradient>
         <linearGradient id="db303-cap" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#fdfdfd" /><stop offset="0.5" stopColor="#e2e2e3" /><stop offset="1" stopColor="#b4b4b6" /></linearGradient>
       </defs>
     </svg>
@@ -168,13 +170,14 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
       <span className="knob-label text-[10px] text-text-primary">{label}</span>
       <svg width={half * 2} height={half * 2} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`} className="shrink-0 overflow-visible">
         {TICKS[size].map(([a, length, width]) => <line key={a} y1={-r - 9.5} y2={-r - 9.5 - length} stroke={INK} strokeWidth={width} transform={`rotate(${a})`} />)}
-        <circle cx={1} cy={r * 0.5} r={r + 8} fill="url(#db303-shadow)" />
+        <circle cx={1.1} cy={1.5} r={r + 8} fill="url(#db303-shadow)" />
         <EurorackKnob cx={0} cy={0} radius={r + 2} value={value} onChange={setValue} label={label} />
         <g pointerEvents="none">
           <circle r={r + 6.5} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
           <circle r={r + 4.8} fill="#161618" />
           <circle r={r + 3} fill="url(#db303-disc)" />
-          <circle cx={1.5} cy={cone * 0.16} r={cone + 4} fill="url(#db303-skirt-shadow)" />
+          {/* The skirt stands higher than the bezel, so its shadow in the well is longer, in the same direction. */}
+          <circle cx={2} cy={2.7} r={cone + 3} fill="url(#db303-skirt-shadow)" />
           {/* The skirt: thin dark flutes from cap to rim, each rib ending in a tooth, so the rim is serrated as on the reference. */}
           <circle r={cone - 0.4} fill="url(#db303-skirt)" />
           <circle r={cone} fill="none" stroke="#8d8d93" strokeWidth={0.9} pathLength={flutes} strokeDasharray="0.65 0.35" strokeDashoffset={-0.35} />
@@ -237,7 +240,7 @@ export const Db303Selector: React.FC<{ label: string; options: readonly string[]
               <circle cx={(DIAL + 4.5) * Math.sin((angleOf(i) * Math.PI) / 180)} cy={-(DIAL + 4.5) * Math.cos((angleOf(i) * Math.PI) / 180)} r={1.7} fill={INK} />
             </g>
           ))}
-          <circle cx={1} cy={DIAL * 0.42} r={DIAL + 5} fill="url(#db303-shadow)" />
+          <circle cx={1.1} cy={1.5} r={DIAL + 1.5} fill="url(#db303-shadow)" />
           <EurorackKnob cx={0} cy={0} radius={DIAL - 5} value={index / last} onChange={(v) => setIndex(Math.round(v * last))} label={label} steps={last} formatValue={(v) => options[Math.round(v * last)] ?? ''} />
           <g pointerEvents="none">
             <circle r={DIAL} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
