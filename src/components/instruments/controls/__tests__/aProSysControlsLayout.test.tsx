@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodeAProSysInstrument } from '@/lib/import/formats/AProSysParser';
 import {
-  INSTRUMENT_FIELDS, INSTRUMENT_SIZE, UNREAD_BYTES, envelopePairs, reachableSampleRecords, readField, sampleRecordFields, writeField,
+  INSTRUMENT_FIELDS, INSTRUMENT_SIZE, UNREAD_BYTES, SAMPLE_RECORD_SIZE, envelopeLevelField, envelopeTicksField,
+  readField, reachableSampleRecords, sampleRecordControls, sampleRecordFields, writeField, type AProSysField,
 } from '@/lib/import/formats/aProSysInstrument';
 import { AProSysControls } from '../AProSysControls';
 
@@ -44,11 +45,10 @@ describe('AProSysControls', () => {
 
   it('shows a control for every value, inside one scroller', () => {
     render(<AProSysControls config={config} onChange={() => {}} />);
-    const points = envelopes.reduce((n, e) => n + envelopePairs(config.envelopes, readField(config.record, 0, e.start)).length * 2, 0);
-    const inRecords = reachableSampleRecords(config).flatMap(({ record, role }) => sampleRecordFields(config.samples, record, role));
+    const records = config.samples.length / SAMPLE_RECORD_SIZE;
+    const inRecord = sampleRecordControls(config.samples, 0).filter((f) => !f.names && f.width > 1).length;
     const knobs = screen.getAllByRole('slider');
-    expect(inRecords.length).toBeGreaterThan(0);
-    expect(knobs).toHaveLength(recordFields.length + points + inRecords.filter((f) => !f.names && f.width > 1).length);
+    expect(knobs).toHaveLength(recordFields.length + config.envelopes.length + records * inRecord);
     for (const knob of knobs) {
       const flow = knob.closest('.synth-controls-flow');
       expect(flow!.parentElement!.className).toContain('overflow-y-auto');
@@ -61,5 +61,32 @@ describe('AProSysControls', () => {
     render(<AProSysControls config={config} onChange={onChange} />);
     fireEvent.keyDown(screen.getAllByRole('slider')[0]!, { key: 'ArrowUp' });
     expect(onChange).toHaveBeenCalledWith({ record: [config.record[0]! + 1, ...config.record.slice(1)] });
+  });
+
+  it('a field the player reads of a reached record has its control', () => {
+    for (const { record, role } of reachableSampleRecords(config)) {
+      const shown = sampleRecordControls(config.samples, record).map((f) => `${f.label} ${f.bit}`);
+      for (const f of sampleRecordFields(config.samples, record, role)) expect(shown).toContain(`${f.label} ${f.bit}`);
+    }
+  });
+
+  // Owner 2026-12-20: "when i pull some knobs new ones appear?"
+  it('no edit adds, removes or remounts a control', { timeout: 60_000 }, () => {
+    const { container, rerender } = render(<AProSysControls config={config} onChange={() => {}} />);
+    const controls = () => [...container.querySelectorAll('[role="slider"], button')];
+    const before = controls();
+    const edits: ['record' | 'envelopes' | 'samples', number, AProSysField][] = [
+      ...recordFields.map((f) => ['record', 0, f] as ['record', number, AProSysField]),
+      ...[3, 4, 7].flatMap((p) => [envelopeTicksField(p), envelopeLevelField(p)]).map((f) => ['envelopes', 0, f] as ['envelopes', number, AProSysField]),
+      ...sampleRecordControls(config.samples, 3).map((f) => ['samples', 3 * SAMPLE_RECORD_SIZE, f] as ['samples', number, AProSysField]),
+    ];
+    for (const [table, base, f] of edits) {
+      for (const value of [0, 1, 2, 3, 2 ** f.width - 1]) {
+        rerender(<AProSysControls config={{ ...config, [table]: writeField(config[table], base, f, value) }} onChange={() => {}} />);
+        const now = controls();
+        expect(now.length, `${table} ${f.label} = ${value}`).toBe(before.length);
+        expect(now.every((el, n) => el === before[n]), `${table} ${f.label} = ${value}`).toBe(true);
+      }
+    }
   });
 });

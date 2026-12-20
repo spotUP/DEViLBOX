@@ -18,7 +18,9 @@ export async function exportAProSys(song: TrackerSong): Promise<AProSysExportRes
   if (!src) throw new Error('AProSys export needs the module the song was loaded from');
   const layout = song.uadePatternLayout;
   if (!layout) throw new Error('AProSys export needs the pattern layout the song was loaded with');
-  const name = (song.uadeEditableFileName ?? 'module.aps').split('/').pop() ?? 'module.aps';
+  // The engine's name has the format first (aps.cliffs). A browser numbers a second download "aps (1).cliffs", which no
+  // file rule knows as AProSys; "cliffs (1).aps" opens.
+  const name = (song.uadeEditableFileName ?? 'module.aps').split('/').pop()!.replace(/^aps\.(.+?)(\.aps)?$/i, '$1.aps');
   const r = patchModuleByLayout(src, layout, song.patterns);
   writeAProSysInstruments(new Uint8Array(src), r.bytes, song.instruments);
   return {

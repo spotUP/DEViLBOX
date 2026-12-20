@@ -437,12 +437,19 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     updateAmigaSynth('sidMon', instrument.sidMon || DEFAULT_SIDMON, updates);
   }, [instrument.sidMon, updateAmigaSynth]);
 
+  // Two edits can arrive before a render: the second builds on the first, not on the config of the last render.
+  const latestTables = useRef({ synTracker: instrument.synTracker, aProSys: instrument.aProSys });
+  useEffect(() => {
+    latestTables.current = { synTracker: instrument.synTracker, aProSys: instrument.aProSys };
+  }, [instrument.synTracker, instrument.aProSys]);
   const handleSynTrackerChange = useCallback((updates: Partial<NonNullable<typeof instrument.synTracker>>) => {
-    if (instrument.synTracker) handleChange({ synTracker: { ...instrument.synTracker, ...updates } });
-  }, [instrument.synTracker, handleChange]);
+    const { synTracker } = latestTables.current;
+    if (synTracker) handleChange({ synTracker: (latestTables.current.synTracker = { ...synTracker, ...updates }) });
+  }, [handleChange]);
   const handleAProSysChange = useCallback((updates: Partial<NonNullable<typeof instrument.aProSys>>) => {
-    if (instrument.aProSys) handleChange({ aProSys: { ...instrument.aProSys, ...updates } });
-  }, [instrument.aProSys, handleChange]);
+    const { aProSys } = latestTables.current;
+    if (aProSys) handleChange({ aProSys: (latestTables.current.aProSys = { ...aProSys, ...updates }) });
+  }, [handleChange]);
 
   const handleRonKlarenChange = useCallback((updates: Partial<typeof instrument.ronKlaren>) => {
     updateAmigaSynth('ronKlaren', instrument.ronKlaren || DEFAULT_RONKLAREN, updates);

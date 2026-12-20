@@ -113,30 +113,40 @@ const OFFSET_B: AProSysField = { label: 'Offset B', bit: 24, width: 8 };
 const ADDRESS: AProSysField = { label: 'Sample Start (words)', bit: 8, width: 24, counts: 'sampleWords' };
 const LENGTH: AProSysField = { label: 'Length (words)', bit: 32, width: 16, counts: 'sampleWords' };
 const AMOUNT_A: AProSysField = { label: 'Amount A', bit: 32, width: 8 };
-const AMOUNT_B: AProSysField = { label: 'Amount B', bit: 40, width: 8 };
-const WINDOW_WORDS: AProSysField = { label: 'Amount B and Window Length (words)', bit: 40, width: 8 };
-const FILTER_GAIN: AProSysField = { label: 'Amount A', bit: 32, width: 4 };
+/** Kinds 4 and 5 take it as the window's length in words too. */
+const AMOUNT_B: AProSysField = { label: 'Amount B or Window Length (words)', bit: 40, width: 8 };
+const LEAKY_AMOUNT_A: AProSysField = { label: 'Leaky Filter Amount A', bit: 32, width: 8, signed: true };
+const LEAKY_AMOUNT_B: AProSysField = { label: 'Leaky Filter Amount B', bit: 40, width: 8, signed: true };
+const COMB_GAIN: AProSysField = { label: 'Comb Filter Gain', bit: 32, width: 4 };
+const UNKNOWN_OP_NAMES: Record<number, string> = {};
 
 export type AProSysRecordRole = 'sound' | 'comb' | 'leaky';
+
+const operation = (mode: number): AProSysField => ({ ...OP, names: OP_NAMES[mode] ?? UNKNOWN_OP_NAMES });
+
+/** Every field any use of a sample record reads. The same list for each record, so no edit adds or removes one. */
+export function sampleRecordControls(samples: readonly number[], record: number): AProSysField[] {
+  return [
+    KIND, ADDRESS, LENGTH,
+    MODE, operation(readField(samples, record * SAMPLE_RECORD_SIZE, MODE)), WAVE_WORDS, COMB_COUNT, LEAKY_COUNT,
+    ENVELOPE_A, AMOUNT_A, OFFSET_A, ENVELOPE_B, AMOUNT_B, OFFSET_B,
+    FILTER_INVERSE, FILTER_RESET, LEAKY_AMOUNT_A, LEAKY_AMOUNT_B, COMB_GAIN,
+  ];
+}
 
 /** The fields the player reads of a sample record, for what the record is used as. */
 export function sampleRecordFields(samples: readonly number[], record: number, role: AProSysRecordRole): AProSysField[] {
   const base = record * SAMPLE_RECORD_SIZE;
-  if (role === 'comb') return [ENVELOPE_A, FILTER_GAIN, OFFSET_A, ENVELOPE_B, AMOUNT_B, OFFSET_B];
-  if (role === 'leaky') {
-    return [
-      FILTER_INVERSE, FILTER_RESET, ENVELOPE_A, { ...AMOUNT_A, signed: true }, OFFSET_A,
-      ENVELOPE_B, { ...AMOUNT_B, signed: true }, OFFSET_B,
-    ];
-  }
+  if (role === 'comb') return [ENVELOPE_A, COMB_GAIN, OFFSET_A, ENVELOPE_B, AMOUNT_B, OFFSET_B];
+  if (role === 'leaky') return [FILTER_INVERSE, FILTER_RESET, ENVELOPE_A, LEAKY_AMOUNT_A, OFFSET_A, ENVELOPE_B, LEAKY_AMOUNT_B, OFFSET_B];
   switch (readField(samples, base, KIND)) {
     case 0: case 1: case KIND_CHAIN: return [KIND, ADDRESS, LENGTH];
-    case 4: return [KIND, ADDRESS, ENVELOPE_A, AMOUNT_A, ENVELOPE_B, WINDOW_WORDS];
-    case 5: return [KIND, ADDRESS, ENVELOPE_A, AMOUNT_A, WINDOW_WORDS];
+    case 4: return [KIND, ADDRESS, ENVELOPE_A, AMOUNT_A, ENVELOPE_B, AMOUNT_B];
+    case 5: return [KIND, ADDRESS, ENVELOPE_A, AMOUNT_A, AMOUNT_B];
     case KIND_SYNTH: {
       const mode = readField(samples, base, MODE);
       const shape = mode === 0 ? [ENVELOPE_A, AMOUNT_A, ENVELOPE_B, AMOUNT_B] : [];
-      return [KIND, MODE, { ...OP, names: OP_NAMES[mode] }, WAVE_WORDS, ...shape, COMB_COUNT, LEAKY_COUNT];
+      return [KIND, MODE, operation(mode), WAVE_WORDS, ...shape, COMB_COUNT, LEAKY_COUNT];
     }
     default: return [KIND];
   }

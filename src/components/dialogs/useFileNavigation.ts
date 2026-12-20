@@ -42,7 +42,7 @@ import {
   type ServerFile,
   type FileRevision,
 } from '@/lib/serverFilesApi';
-import { FILE_DIALOG_EXTENSIONS } from '@/lib/file/fileDialogExtensions';
+import { FILE_DIALOG_EXTENSIONS, NATIVE_PICKER_EXTENSIONS } from '@/lib/file/fileDialogExtensions';
 import { demoSongEntries } from '@/lib/file/demoSongEntries';
 import { acquireNeighbourCompanions } from '@/lib/song/acquireSource';
 
@@ -533,7 +533,7 @@ export function useFileNavigation({
             {
               description: 'All Supported Files',
               accept: {
-                'application/octet-stream': ['.dbx', '.dbox', '.mod', '.xm', '.it', '.s3m', '.fur', '.mptm', '.dmf', '.ftm', '.0cc', '.dnm', '.sqs', '.seq', '.mid', '.midi', '.xrns'],
+                'application/octet-stream': NATIVE_PICKER_EXTENSIONS,
               },
             },
           ],

@@ -7,3 +7,6 @@ export const FILE_DIALOG_EXTENSIONS = [
   ...PROJECT_JSON_EXTENSIONS, '.dbx', '.xml', '.mid', '.midi',
   ...getFormatExtensions(),
 ];
+
+/** The same list for showOpenFilePicker, which throws on an extension with other characters or over 16 long. */
+export const NATIVE_PICKER_EXTENSIONS = FILE_DIALOG_EXTENSIONS.filter((e) => /^\.[a-z0-9+.]{0,14}[a-z0-9+]$/i.test(e));

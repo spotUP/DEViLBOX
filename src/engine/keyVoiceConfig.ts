@@ -8,6 +8,6 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 
 export const keyVoiceConfig = (config: InstrumentConfig): InstrumentConfig => {
   if (config.synthType === 'Sampler' && config.synTracker) return { ...config, synthType: 'SynTrackerSynth' };
-  if ((config.synthType === 'Sampler' || config.synthType === 'Synth') && config.aProSys) return { ...config, synthType: 'AProSysSynth' };
+  if (['Sampler', 'Synth', 'UADEEditableSynth'].includes(config.synthType) && config.aProSys) return { ...config, synthType: 'AProSysSynth' };
   return config;
 };
