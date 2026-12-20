@@ -27,6 +27,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeLMECell, decodeLMECell } from '@/engine/uade/encoders/LMEEncoder';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { songNameFromFilename } from '@/lib/import/songNameFromFilename';
+import type { InstrumentParameterGroup } from './instrumentParameters';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────
 
@@ -72,22 +73,25 @@ function u16BE(buf: Uint8Array, off: number): number {
 
 /**
  * One event stream: `notes[e]` is the file offset of event e's note word, or -1 (stop event: no note);
- * `durations[e]` its length in player ticks (lme_tick counts it down; 0 wraps the 16-bit counter).
+ * `durations[e]` its length in player ticks (lme_tick counts it down; 0 wraps the 16-bit counter); `instruments[e]` the
+ * number of the instrument event e selects, or 0 when it has no instrument word (the voice keeps the one it has).
  */
-interface Stream { notes: number[]; durations: number[] }
+interface Stream { notes: number[]; durations: number[]; instruments: number[] }
 
 /** Walk one pattern's events (lme_read_event); null when it runs out of the file. */
 function readStream(buf: Uint8Array, start: number, budget: { left: number }): Stream | null {
   const notes: number[] = [];
   const durations: number[] = [];
+  const instruments: number[] = [];
   let pos = start;
   for (let first = true; ; first = false) {
     if (pos + 2 > buf.length || budget.left-- <= 0) return null;
     const flags = u16BE(buf, pos);
     pos += 2;
-    if ((flags & 0x8000) && !first) return { notes, durations };
+    if ((flags & 0x8000) && !first) return { notes, durations, instruments };
     if (pos + 2 > buf.length) return null;
-    if (flags & 0x01) { durations.push(u16BE(buf, pos) || 0x10000); pos += 2; notes.push(-1); continue; }
+    if (flags & 0x01) { durations.push(u16BE(buf, pos) || 0x10000); pos += 2; notes.push(-1); instruments.push(0); continue; }
+    const instrument = flags & 0x02 ? u16BE(buf, pos) + 1 : 0;
     if (flags & 0x02) pos += 2;
     if (flags & 0x10) {
       if (pos + 4 > buf.length) return null;
@@ -99,6 +103,7 @@ function readStream(buf: Uint8Array, start: number, budget: { left: number }): S
     if (pos + 4 > buf.length) return null;
     durations.push(u16BE(buf, pos) || 0x10000);
     pos += 2;
+    instruments.push(instrument);
     notes.push(pos);
     pos += 2;
   }
@@ -114,6 +119,8 @@ function readStream(buf: Uint8Array, start: number, budget: { left: number }): S
 const INSTRUMENT_SIZE = 0x3a;
 /** The wave type of an instrument that plays a sample; the others play synthetic waves. */
 const WAVE_SAMPLE = 0;
+const WAVE_NAMES: Record<number, string> = { 1: 'Pulse, growing first', 2: 'Pulse, shrinking first' };
+const PHASE_NAMES: Record<number, string> = { 0: 'None', 1: 'Attack', 2: 'Hold', 3: 'Decay', 4: 'Finished' };
 
 /**
  * The sample of every instrument record (third-party/nuade/players/legglessmusiceditor). The records end where the first
@@ -141,6 +148,39 @@ function readLMESamples(buf: Uint8Array): Array<{ pcm: Uint8Array; loopStart: nu
   });
 }
 
+/**
+ * The parameters of one instrument (0-based), read as the player reads them (lme_module.c). The values are the file's:
+ * steps and delays count 50 Hz ticks. Null when the file is no LME module or has no such instrument.
+ */
+export function readLMEInstrument(buf: Uint8Array, index: number): InstrumentParameterGroup[] | null {
+  if (!isLMEFormat(buf) || index < 0 || index >= readLMESamples(buf).length) return null;
+  const at = TABLE_BASE + u32BE(buf, TABLE_BASE) + index * INSTRUMENT_SIZE;
+  if (at + INSTRUMENT_SIZE > buf.length) return null;
+  const u16 = (o: number) => u16BE(buf, at + o);
+  const s16 = (o: number) => (u16(o) << 16) >> 16;
+  const s8 = (o: number) => (buf[at + o] << 24) >> 24;
+  const wave = u16(0x26);
+  const sound: InstrumentParameterGroup = wave === WAVE_SAMPLE
+    ? { label: 'Sample', rows: [['Sample offset', u32BE(buf, at)], ['Length in bytes', u16(4) * 2], ['Loop offset', u32BE(buf, at + 8)], ['Loop length in bytes', u16(0xc) * 2]] }
+    : { label: 'Wave', rows: [
+      ['Wave type', WAVE_NAMES[wave] ?? `Unknown type ${wave}`], ['Wave length in bytes', u16(4) * 2],
+      ['Pulse width', s16(0x28)], ['Growth per tick', s16(0x2a)], ['Maximum width', s16(0x2c)],
+      ['Shrink per tick', s16(0x2e)], ['Minimum width', s16(0x30)], ['First level', s8(0x33)], ['Second level', s8(0x35)],
+    ] };
+  return [
+    sound,
+    { label: 'Volume envelope', rows: [
+      ['Volume', s16(6)], ['Start phase', PHASE_NAMES[u16(0x1a)] ?? `Unknown phase ${u16(0x1a)}`], ['Attack per tick', s16(0x1c)], ['Attack maximum', s16(0x1e)],
+      ['Hold', s16(0x20)], ['Decay per tick', s16(0x22)], ['Decay minimum', s16(0x24)],
+    ] },
+    { label: 'Vibrato', rows: [
+      ['Start offset', s16(0xe)], ['Step per tick', s16(0x10)], ['Start direction', u16(0x12) ? 'Down' : 'Up'],
+      ['Maximum', s16(0x14)], ['Minimum', s16(0x16)], ['Delay', s16(0x18)],
+    ] },
+    { label: 'Retrigger', rows: [['First after', s16(0x36)], ['Repeat every', s16(0x38)]] },
+  ];
+}
+
 export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
 
@@ -161,7 +201,7 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
   // for its duration in 50 Hz ticks, a voice at its list end starts the list again, and the song ends once all four
   // have reached their end (list_ended). So the grid is one timeline per voice, the shorter ones repeated up to the
   // longest, one row per gcd of the durations, cut into 64-row patterns. Subsong 0 is the one UADE plays.
-  type Event = { at: number; ticks: number; transpose: number };
+  type Event = { at: number; ticks: number; transpose: number; instrument: number };
   const cache = new Map<number, Stream>();
   const budget = { left: MAX_EVENTS };
   const voiceEvents: Event[][] = [];
@@ -185,7 +225,7 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       const s = cache.get(start) ?? readStream(buf, start, budget);
       if (!s) break;
       cache.set(start, s);
-      s.notes.forEach((at, e) => events.push({ at, ticks: s.durations[e], transpose }));
+      s.notes.forEach((at, e) => events.push({ at, ticks: s.durations[e], transpose, instrument: s.instruments[e] }));
     }
     voiceEvents.push(events);
   }
@@ -225,19 +265,19 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       const ev = events[e];
       const p = Math.floor(row / ROWS), r = row % ROWS;
       if (ev.at >= 0) {
-        patterns[p].channels[c].rows[r] = decodeLMECell(buf.subarray(ev.at, ev.at + 2), ev.transpose);
+        patterns[p].channels[c].rows[r] = { ...decodeLMECell(buf.subarray(ev.at, ev.at + 2), ev.transpose), instrument: ev.instrument };
         cellAt[p][c][r] = ev.at;
       }
       row += rowsOf(ev.ticks);
     }
   });
 
-  // A number whose record holds no sample keeps an empty slot.
+  // A record that plays a synthetic wave has no sample: the player makes its sound every tick.
   const found = readLMESamples(buf);
   const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, found.length) }, (_, i) => {
     const s = found[i];
     if (s) return createSamplerInstrument(i + 1, '', s.pcm, Math.min(64, s.volume), AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
-    return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+    return { id: i + 1, name: '', type: 'synth', synthType: 'LMESynth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
   });
 
   return {

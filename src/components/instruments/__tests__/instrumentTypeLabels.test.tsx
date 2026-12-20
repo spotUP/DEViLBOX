@@ -116,4 +116,16 @@ describe('instrument type labels', () => {
     expect(value('Period offset')).toBe(String(view.getInt8(record + 0x12)));
     useFormatStore.setState({ uadeEditableFileData: null });
   });
+
+  it('the punisher gameover.lme: the editor shows the generated wave of the instrument record in the file', () => {
+    const file = bytes('leggless-music-editor/the punisher gameover.lme');
+    const view = new DataView(file);
+    const record = 0x28 + view.getUint32(0x28) + 0x3a; // instrument 2
+    useFormatStore.setState({ uadeEditableFileData: file });
+    render(<WasmInfoEditor synthType="LMESynth" instrumentId={2} />);
+    const value = (name: string) => screen.getByText(name).nextElementSibling!.textContent;
+    expect(value('Pulse width')).toBe(String(view.getInt16(record + 0x28)));
+    expect(value('Maximum width')).toBe(String(view.getInt16(record + 0x2c)));
+    useFormatStore.setState({ uadeEditableFileData: null });
+  });
 });

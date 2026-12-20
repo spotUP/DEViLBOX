@@ -29,7 +29,7 @@ export function getCategoryForSynth(synthType: SynthType): SynthCategory | undef
 const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
   OscBass: 'Osc Bass', CrushBass: 'Crush Bass', SonarPing: 'Sonar Ping', RadioRiser: 'Radio Riser', SubSwell: 'Sub Swell', Oidos: 'Oidos', WaveSabreSynth: 'WaveSabre', VFX: 'Ensoniq VFX', AUPlugin: 'AU Plugin',
   UADEEditableSynth: 'UADE', NuadeSynth: 'nuade', EaglePlayerSynth: 'Eagleplayer',
-  MedleySynth: 'Medley', AProSysSynth: 'AProSys', SunTronicSynth: 'SunTronic', StoneTrackerSynth: 'StoneTracker', MusicMakerSynth: 'MusicMaker V8', RonKlarenSynth: 'Ron Klaren',
+  MedleySynth: 'Medley', AProSysSynth: 'AProSys', LMESynth: 'Leggless Music Editor', SunTronicSynth: 'SunTronic', StoneTrackerSynth: 'StoneTracker', MusicMakerSynth: 'MusicMaker V8', RonKlarenSynth: 'Ron Klaren',
   QuadraComposerWasmSynth: 'Quadra Composer', ArtOfNoiseSynth: 'Art of Noise', MusicAssemblerSynth: 'Music Assembler', BenDaglishSynth: 'Ben Daglish', Voices8WasmSynth: '8 Voices', PumaTrackerSynth: 'PumaTracker', HippelSynth: 'Jochen Hippel',
   DeltaMusic1WasmSynth: 'Delta Music 1', DeltaMusic2WasmSynth: 'Delta Music 2', DigMugWasmSynth: 'Digital Mugician', DssWasmSynth: 'Digital Sound Studio', FredReplayerWasmSynth2: 'Fred Editor', GmcWasmSynth: 'Game Music Creator',
   InStereo2WasmSynth: 'InStereo! 2.0', OktalyzerWasmSynth: 'Oktalyzer', SonicArrangerWasmSynth: 'Sonic Arranger', SoundFxWasmSynth: 'SoundFX', TFMXModuleSynth: 'TFMX',

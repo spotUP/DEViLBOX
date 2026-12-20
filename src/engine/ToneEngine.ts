@@ -8,7 +8,9 @@ import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
 import { audibleShift } from '@/lib/amiga/audibleShift';
-import { isWholeSongSynth } from './wholeSongSynths';
+import { isWholeSongSynth, KEYLESS_REPLAYER_SYNTH_TYPES } from './wholeSongSynths';
+import { keyOnWholeSongPlayer } from './wholeSongKeyboard';
+import { getSynthInfo } from '@constants/synthCategories';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
 import { watchSignal, isSounding, subscribeSounding } from './audio/signalPresence';
@@ -2918,6 +2920,7 @@ export class ToneEngine {
           break;
         }
         if (isWholeSongSynth(config.synthType)) {
+          if (KEYLESS_REPLAYER_SYNTH_TYPES.has(synthTypeStr)) keyOnWholeSongPlayer(getSynthInfo(config.synthType!).name);
           instrument = null;
           break;
         }

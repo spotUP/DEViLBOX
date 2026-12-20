@@ -19,6 +19,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { decodeAProSysCell, encodeAProSysCell } from '@/engine/uade/encoders/AProSysEncoder';
+import type { InstrumentParameterGroup } from './instrumentParameters';
 
 const MAGIC = 'ADRVPACK';
 const STEP_SIZE = 26;
@@ -94,13 +95,11 @@ const SAMPLE_KIND_NAMES: Record<number, string> = {
   5: 'Moving window over a sample (one factor)', 0xd: 'Silence',
 };
 
-export interface AProSysParameterGroup { label: string; rows: [name: string, value: string | number][] }
-
 /**
  * The parameters of one instrument (0-based), read as the player reads them (aprosys_module.c aps_instrument and
  * aps_sample_record). Null when the file is no AProSys module or has no such instrument.
  */
-export function readAProSysInstrument(buf: Uint8Array, index: number): AProSysParameterGroup[] | null {
+export function readAProSysInstrument(buf: Uint8Array, index: number): InstrumentParameterGroup[] | null {
   const sections = readSections(buf);
   if (!sections) return null;
   const [, , , , instr, , records] = sections;

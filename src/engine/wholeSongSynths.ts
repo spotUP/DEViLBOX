@@ -40,6 +40,8 @@ export const WHOLE_SONG_SYNTH_TYPES: ReadonlySet<string> = new Set([
   'SteveTurnerSynth', 'SunTronicSongSynth', 'SynthesisWasmSynth', 'TFMXModuleSynth',
   'UADEEditableSynth', 'V2MSynth', 'ZxtuneSynth', 'AyletSynth', 'PiyoPiyoSynth',
   'TFMSynth', 'PsgplaySynth', 'GmeSynth', 'S98Synth', 'StoneTrackerSynth', 'MusicMakerSynth', 'EaglePlayerSynth', 'NuadeSynth', 'HippelStSongSynth',
+  // Labels of instruments the song's own player generates; no C key routine yet (KEYLESS_REPLAYER_SYNTH_TYPES).
+  'LMESynth',
   // Routed alongside the WASM engine registry but defined elsewhere.
   'UADESynth', 'SunVoxSynth', 'SunVoxModular',
   // Symphonie and the C64 engines are whole-song replayers too; they reach the
@@ -54,4 +56,4 @@ export function isWholeSongSynth(synthType: string | null | undefined): boolean 
 
 /** Picker replayer types whose WASM replayer has no note-on entry point yet: a key on them is silent,
  *  so creating one tells the user so (SILENT-VOICES G4, 2026-12-08). Remove a type once its C key routine lands. */
-export const KEYLESS_REPLAYER_SYNTH_TYPES: ReadonlySet<string> = new Set<string>([]);
+export const KEYLESS_REPLAYER_SYNTH_TYPES: ReadonlySet<string> = new Set<string>(['LMESynth']);
