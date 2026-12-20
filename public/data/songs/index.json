@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-19T23:00:44.373Z",
+  "generated": "2026-12-20T11:54:47.244Z",
   "perEntry": 6,
-  "covered": 207,
+  "covered": 206,
   "entries": [
     {
       "id": "8 Voices",
@@ -118,17 +118,6 @@
       ],
       "total": 1,
       "dir": "/data/songs/ad-lib/Ken's AdLib Music"
-    },
-    {
-      "id": "ad-lib-MUS",
-      "label": "ad-lib / MUS",
-      "formatKey": "karlMorton",
-      "subformat": "MUS",
-      "files": [
-        "/data/songs/ad-lib/MUS/Nick Jones/first samurai.mus"
-      ],
-      "total": 1,
-      "dir": "/data/songs/ad-lib/MUS"
     },
     {
       "id": "ad-lib-Screamtracker 3 AdLib-s3m",
@@ -2969,11 +2958,14 @@
       "label": "tfmx",
       "formatKey": "tfmx",
       "files": [
-        "/data/songs/tfmx/mdat.hbtitle",
-        "/data/songs/tfmx/mdat.rocknroll",
-        "/data/songs/tfmx/mdat.turrican_bonus"
+        "/data/songs/tfmx/mdat.acieed1",
+        "/data/songs/tfmx/mdat.adapt wachet auf bach",
+        "/data/songs/tfmx/mdat.alcatraz1-2",
+        "/data/songs/tfmx/mdat.apidya (end)",
+        "/data/songs/tfmx/mdat.apidya (level 1)",
+        "/data/songs/tfmx/mdat.apidya (level 2)"
       ],
-      "total": 3,
+      "total": 146,
       "dir": "/data/songs/tfmx"
     },
     {
@@ -93049,6 +93041,10 @@
       "modlandFormat": "Hippel"
     },
     {
+      "formatKey": "karlMorton",
+      "label": "Karl Morton"
+    },
+    {
       "formatKey": "kimChristensen",
       "label": "Kim Christensen"
     },
@@ -93287,6 +93283,7 @@
     "ad-lib-LucasArts": "ad-lib-Creative Music File",
     "ad-lib-MK-Jamz": "ad-lib-Creative Music File",
     "ad-lib-MPU-401 Trakker": "ad-lib-Creative Music File",
+    "ad-lib-MUS": "ad-lib-Creative Music File",
     "ad-lib-Martin Fernandez": "ad-lib-Creative Music File",
     "ad-lib-Master Tracker": "ad-lib-Creative Music File",
     "ad-lib-Mlat Adlib Tracker": "ad-lib-Creative Music File",
@@ -94755,8 +94752,7 @@
     "modland-cdfm67": "composer-670-cdfm-cdfm67",
     "formats-cdfm67": "composer-670-cdfm-cdfm67",
     "formats-easyTrax": "modland-easyTrax",
-    "modland-karlMorton": "ad-lib-MUS",
-    "formats-karlMorton": "ad-lib-MUS",
+    "formats-karlMorton": "modland-karlMorton",
     "formats-xmf": "modland-xmf",
     "formats-uax": "modland-uax",
     "modland-madTracker2": "mad-tracker-2",
