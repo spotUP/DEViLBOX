@@ -12,11 +12,42 @@ import { isDubEffectTypeForDisplay } from '@/engine/dub/moveTable';
 import { getFT2EffectDescription } from '@/utils/ft2EffectDescriptions';
 import { TW_FX_BASE, TW_EFFECT_MEANINGS } from '@/lib/import/formats/tonyWilliamsEffectGlyphs';
 import { jxsDescribe } from '@/lib/import/formats/jxsEffectGlyphs';
-import { AMC_FX, SS_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { AMC_FX, JB_FX, SS_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { DL_FX_VOL_ENV, DL_FX_PORTAMENTO, DL_FX_VIBRATO, DL_FX_PORTAMENTO_OFF, DL_FX_VIBRATO_OFF, DL_FX_FILTER, DL_FX_FLAG } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { STK_EFFECTS } from '@/lib/import/formats/synTrackerEffectGlyphs';
 import { V8_EFFECTS } from '@/lib/import/formats/voices8EffectGlyphs';
 import { scratchEffectSlot, SCRATCH_PATTERNS } from '@/engine/dj/DJScratchEngine';
+
+const JASON_BROOKE: Record<number, [name: string, meaning: string]> = {
+  [JB_FX.clearFlags]: ['Clear Flags', 'clears the slide, vibrato, note steps, tie and envelope flags of the voice'],
+  [JB_FX.slideStep]: ['Slide Step', 'pitch slide: the signed step (version B), or the high byte of the 16-bit step (version A)'],
+  [JB_FX.slideStepLow]: ['Slide Step, Low Byte', 'version A: the low byte of the 16-bit slide step'],
+  [JB_FX.slideDelay]: ['Slide Delay', 'the delay of the pitch slide'],
+  [JB_FX.noteDown]: ['Note Down', 'the note goes down one semitone per step of the row'],
+  [JB_FX.noteUp]: ['Note Up', 'the note goes up one semitone per step of the row'],
+  [JB_FX.vibratoSpeed]: ['Vibrato Speed', 'vibrato: the speed byte'],
+  [JB_FX.vibratoDepth]: ['Vibrato Depth', 'vibrato: the depth byte'],
+  [JB_FX.stop]: ['Stop', 'stops the song for all voices when this row has ended'],
+  [JB_FX.transpose]: ['Transpose', 'transposes the voice'],
+  [JB_FX.modulation]: ['Modulation', 'the Paula modulation bits (AdkCon); the player reads the byte and does nothing with it'],
+  [JB_FX.tie]: ['Tie', 'ties the next note to the one before'],
+  [JB_FX.tieNoEnvelope]: ['Tie, No Envelope', 'ties the next note and does not restart the envelope'],
+  [JB_FX.noEnvelope]: ['No Envelope', 'the next note does not restart the envelope'],
+  [JB_FX.pulseHigh]: ['Pulse High Level', 'pulse-width sample: the first level byte'],
+  [JB_FX.pulseLow]: ['Pulse Low Level', 'pulse-width sample: the second level byte'],
+  [JB_FX.pulseLength]: ['Pulse Length', 'pulse-width sample: its length byte'],
+  [JB_FX.volume]: ['Volume', 'the volume of the voice'],
+  [JB_FX.unusedByte]: ['Unused Byte', 'a byte the player skips'],
+  [JB_FX.globalTranspose]: ['Global Transpose', 'transposes all voices'],
+  [JB_FX.tempo]: ['Tempo', 'the tempo: a step lasts 256 / tempo ticks'],
+  [JB_FX.sequenceProgram]: ['Arpeggio Program', 'selects the pitch sequence (arpeggio) program'],
+  [JB_FX.loopStart]: ['Loop Start', 'starts a loop in the stream'],
+  [JB_FX.loopTwice]: ['Loop Twice', 'starts a loop that plays twice'],
+  [JB_FX.loopEnd]: ['Loop End', 'ends the loop'],
+  [JB_FX.pitchSequence]: ['Pitch Sequence', 'selects the pitch sequence (arpeggio) by its number'],
+  [JB_FX.envelope]: ['Envelope', 'selects the volume envelope'],
+  [JB_FX.unknown]: ['Unknown Command', 'version B command 0x8A..0x8F: the player ignores it'],
+};
 
 export interface EffectCellDescription {
   /** Short command text as drawn in the grid, e.g. "D05". */
@@ -63,6 +94,9 @@ export function describeEffectCell(effTyp: number, eff: number): EffectCellDescr
   if (effTyp === SS_FX.slideEnd) return { command, name: 'Slide End', meaning: 'Speedy System: ends the pitch slide.', value: '' };
   if (effTyp === SS_FX.noSample) return { command, name: 'No Sample', meaning: 'Speedy System: the sample byte of this note is above 30, so the player starts no sample.', value: byte };
   if (effTyp === SS_FX.unknownNote) return { command, name: 'Unknown Note', meaning: 'Speedy System: a note byte outside the period table of the player, kept as stored.', value: byte };
+
+  const jb = JASON_BROOKE[effTyp];
+  if (jb) return { command, name: jb[0], meaning: `Jason Brooke: ${jb[1]}.`, value: byte };
 
   const stk = STK_EFFECTS[effTyp];
   if (stk) return { command, name: stk.name, meaning: `SynTracker: ${stk.meaning}.`, value: byte };

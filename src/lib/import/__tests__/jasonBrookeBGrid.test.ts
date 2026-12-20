@@ -67,7 +67,7 @@ describe.each(['pacland.jb', 'world darts.jb', 'feud pal.jb'])('Jason Brooke ver
     cell.instrument = cell.instrument + 1;
     const out = await exportJasonBrooke(song);
     expect(diffAt(out.data, bytes)).toEqual([]);
-    expect(out.warnings.join(' ')).toMatch(/instrument, volume and effect edits are not written/);
+    expect(out.warnings.join(' ')).toMatch(/instrument and volume edits and changed effect commands are not written/);
   });
 });
 

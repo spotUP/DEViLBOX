@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554, 0x560..0x56F, 0x5b0, 0x5c0..0x5cf and 0x5d0..0x5d4
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554, 0x560..0x56F, 0x5b0, 0x5c0..0x5cf, 0x5d0..0x5d4 and 0x5e0..0x5fb
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -203,8 +203,72 @@ export const SS_FX = {
   unknownNote: SS_FX_BASE + 4,
 } as const;
 
+export const JB_FX_BASE = 0x5e0;
+/**
+ * Jason Brooke stream commands (third-party/nuade/players/jasonbrooke: jb_a.c run_command, jb_b.c sequence_step). One effect
+ * per argument byte; a command without an argument has eff 0. Envelope and pitch sequence are opcode ranges: eff is the number.
+ */
+export const JB_FX = {
+  /** C: clears the slide, vibrato, note steps, tie and envelope flags of the voice. */
+  clearFlags: JB_FX_BASE,
+  /** P: pitch slide: the signed step (version B), or the high byte of the 16-bit step (version A). */
+  slideStep: JB_FX_BASE + 0x1,
+  /** P: version A: the low byte of the 16-bit slide step. */
+  slideStepLow: JB_FX_BASE + 0x2,
+  /** W: the delay of the pitch slide. */
+  slideDelay: JB_FX_BASE + 0x3,
+  /** D: the note goes down one semitone per step of the row. */
+  noteDown: JB_FX_BASE + 0x4,
+  /** U: the note goes up one semitone per step of the row. */
+  noteUp: JB_FX_BASE + 0x5,
+  /** S: vibrato: the speed byte. */
+  vibratoSpeed: JB_FX_BASE + 0x6,
+  /** H: vibrato: the depth byte. */
+  vibratoDepth: JB_FX_BASE + 0x7,
+  /** X: stops the song for all voices when this row has ended. */
+  stop: JB_FX_BASE + 0x8,
+  /** T: transposes the voice. */
+  transpose: JB_FX_BASE + 0x9,
+  /** K: the Paula modulation bits (AdkCon); the player reads the byte and does nothing with it. */
+  modulation: JB_FX_BASE + 0xa,
+  /** I: ties the next note to the one before. */
+  tie: JB_FX_BASE + 0xb,
+  /** J: ties the next note and does not restart the envelope. */
+  tieNoEnvelope: JB_FX_BASE + 0xc,
+  /** N: the next note does not restart the envelope. */
+  noEnvelope: JB_FX_BASE + 0xd,
+  /** L: pulse-width sample: the first level byte. */
+  pulseHigh: JB_FX_BASE + 0xe,
+  /** M: pulse-width sample: the second level byte. */
+  pulseLow: JB_FX_BASE + 0xf,
+  /** G: pulse-width sample: its length byte. */
+  pulseLength: JB_FX_BASE + 0x10,
+  /** V: the volume of the voice. */
+  volume: JB_FX_BASE + 0x11,
+  /** Z: a byte the player skips. */
+  unusedByte: JB_FX_BASE + 0x12,
+  /** O: transposes all voices. */
+  globalTranspose: JB_FX_BASE + 0x13,
+  /** B: the tempo: a step lasts 256 / tempo ticks. */
+  tempo: JB_FX_BASE + 0x14,
+  /** A: selects the pitch sequence (arpeggio) program. */
+  sequenceProgram: JB_FX_BASE + 0x15,
+  /** R: starts a loop in the stream. */
+  loopStart: JB_FX_BASE + 0x16,
+  /** R: starts a loop that plays twice. */
+  loopTwice: JB_FX_BASE + 0x17,
+  /** F: ends the loop. */
+  loopEnd: JB_FX_BASE + 0x18,
+  /** Q: selects the pitch sequence (arpeggio) by its number. */
+  pitchSequence: JB_FX_BASE + 0x19,
+  /** E: selects the volume envelope. */
+  envelope: JB_FX_BASE + 0x1a,
+  /** Y: version B command 0x8A..0x8F: the player ignores it. */
+  unknown: JB_FX_BASE + 0x1b,
+} as const;
+
 export const CS_FX_MIN = RR_FX_BASE;
-export const CS_FX_MAX = SS_FX.unknownNote;
+export const CS_FX_MAX = JB_FX.unknown;
 
 export const CS_EFFECT_GLYPH: Record<number, string> = {
   [RR_FX.setVolume]: 'V', [RR_FX.volumeSlide]: 'S', [RR_FX.volumeSlideRate]: 'R', [RR_FX.masterFade]: 'F',
@@ -224,6 +288,13 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [SBR_FX.envelope]: 'E', [SBR_FX.vibratoDelay]: 'D', [SBR_FX.slideB]: 'X', [SBR_FX.chordHold]: 'H', [SBR_FX.chord]: 'C',
   [SBR_FX.slideE]: 'Y', [SBR_FX.slideF]: 'Z',
   [SS_FX.delays]: 'D', [SS_FX.amountHigh]: 'H', [SS_FX.slideEnd]: 'E', [SS_FX.noSample]: 'X', [SS_FX.unknownNote]: 'N',
+  [JB_FX.clearFlags]: 'C', [JB_FX.slideStep]: 'P', [JB_FX.slideStepLow]: 'P', [JB_FX.slideDelay]: 'W',
+  [JB_FX.noteDown]: 'D', [JB_FX.noteUp]: 'U', [JB_FX.vibratoSpeed]: 'S', [JB_FX.vibratoDepth]: 'H', [JB_FX.stop]: 'X',
+  [JB_FX.transpose]: 'T', [JB_FX.modulation]: 'K', [JB_FX.tie]: 'I', [JB_FX.tieNoEnvelope]: 'J', [JB_FX.noEnvelope]:
+  'N', [JB_FX.pulseHigh]: 'L', [JB_FX.pulseLow]: 'M', [JB_FX.pulseLength]: 'G', [JB_FX.volume]: 'V',
+  [JB_FX.unusedByte]: 'Z', [JB_FX.globalTranspose]: 'O', [JB_FX.tempo]: 'B', [JB_FX.sequenceProgram]: 'A',
+  [JB_FX.loopStart]: 'R', [JB_FX.loopTwice]: 'R', [JB_FX.loopEnd]: 'F', [JB_FX.pitchSequence]: 'Q', [JB_FX.envelope]:
+  'E', [JB_FX.unknown]: 'Y',
 };
 
 /** A command of these formats as a 3-char grid token, or null outside the blocks. */

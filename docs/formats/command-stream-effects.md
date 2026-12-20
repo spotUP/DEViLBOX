@@ -1,4 +1,4 @@
-# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System)
+# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke)
 
 Source: src/lib/import/formats/commandStreamEffectGlyphs.ts, the table the grid renderer imports. These formats store compiled per-channel command streams; the editor shows them as a tick grid. None of their commands is a standard effect: a cell stores the effTyp below and the one-byte eff operand verbatim (the stream's argument byte). effTyp is one global id space, so write exactly these numbers with set_cells; the standard table (topic pc-tracker-composing) does not apply.
 
@@ -136,6 +136,39 @@ Formats: speedySystem.
 - effTyp 1490 (0x5D2), grid Exx: slide end. Parameter: the opcode byte, 0x52..0x8F, all alike.
 - effTyp 1491 (0x5D3), grid Xxx: no sample. Parameter: the stored sample byte, above 0x30; second effect column beside a note.
 - effTyp 1492 (0x5D4), grid Nxx: unknown note. Parameter: the stored note byte, outside the period table.
+
+### Jason Brooke (commands read before a row, one effect column per argument byte; a parameter can change, a command cannot be added, removed or replaced)
+
+Formats: jasonBrooke.
+
+- effTyp 1504 (0x5E0), grid Cxx: clear flags. Parameter: none, eff 0.
+- effTyp 1505 (0x5E1), grid Pxx: slide step. Parameter: signed step; in version A the high byte of it.
+- effTyp 1506 (0x5E2), grid Pxx: slide step low. Parameter: low byte of the step, version A only.
+- effTyp 1507 (0x5E3), grid Wxx: slide delay. Parameter: delay before the slide.
+- effTyp 1508 (0x5E4), grid Dxx: note down. Parameter: none, eff 0.
+- effTyp 1509 (0x5E5), grid Uxx: note up. Parameter: none, eff 0.
+- effTyp 1510 (0x5E6), grid Sxx: vibrato speed. Parameter: speed.
+- effTyp 1511 (0x5E7), grid Hxx: vibrato depth. Parameter: depth.
+- effTyp 1512 (0x5E8), grid Xxx: stop. Parameter: none, eff 0.
+- effTyp 1513 (0x5E9), grid Txx: transpose. Parameter: signed semitones.
+- effTyp 1514 (0x5EA), grid Kxx: modulation. Parameter: modulation bits, not used.
+- effTyp 1515 (0x5EB), grid Ixx: tie. Parameter: none, eff 0.
+- effTyp 1516 (0x5EC), grid Jxx: tie no envelope. Parameter: none, eff 0.
+- effTyp 1517 (0x5ED), grid Nxx: no envelope. Parameter: none, eff 0.
+- effTyp 1518 (0x5EE), grid Lxx: pulse high. Parameter: sample level.
+- effTyp 1519 (0x5EF), grid Mxx: pulse low. Parameter: sample level.
+- effTyp 1520 (0x5F0), grid Gxx: pulse length. Parameter: length less one.
+- effTyp 1521 (0x5F1), grid Vxx: volume. Parameter: volume.
+- effTyp 1522 (0x5F2), grid Zxx: unused byte. Parameter: the skipped byte.
+- effTyp 1523 (0x5F3), grid Oxx: global transpose. Parameter: signed semitones.
+- effTyp 1524 (0x5F4), grid Bxx: tempo. Parameter: tempo.
+- effTyp 1525 (0x5F5), grid Axx: sequence program. Parameter: program number.
+- effTyp 1526 (0x5F6), grid Rxx: loop start. Parameter: number of plays.
+- effTyp 1527 (0x5F7), grid Rxx: loop twice. Parameter: none, eff 0.
+- effTyp 1528 (0x5F8), grid Fxx: loop end. Parameter: none, eff 0.
+- effTyp 1529 (0x5F9), grid Qxx: pitch sequence. Parameter: sequence number, 0..15.
+- effTyp 1530 (0x5FA), grid Exx: envelope. Parameter: envelope number, 0..31 (version B 0..39).
+- effTyp 1531 (0x5FB), grid Yxx: unknown. Parameter: the stored command byte.
 
 ## Not verified
 

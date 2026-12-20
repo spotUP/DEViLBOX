@@ -17,15 +17,19 @@
  * note off; the steps of a NoteUp/NoteDown row show the notes they reach.
  * The driver has no editor, so a cell holds the note that sounds: note byte, transposes and the first value of the pitch
  * sequence. The exporter writes the change of the note, so the byte stays exact.
+ * Every command read before a row shows in that row's effect columns (JB_FX), one column per argument byte, in stream
+ * order; `columnBytes` name the byte of each, at every play of it. NextTrack, the row length and the sample are the order
+ * of streams, the row distance and the instrument column. A Stop is read when the last row has ended, so it shows there.
  * shortcut: the later values of a pitch sequence (arpeggio), the slide and the vibrato are not in the grid note; only the
- * first play of a byte writes back; a tempo or global transpose command in mid-song stays in its own voice (no song in the
- * corpus has one) and the tempo of the song record gives the row length; a nonzero track loop start is played, but the
- * common length counts whole lists.
+ * first play of a note byte writes back; commands read just before the Stop are not shown; a tempo or global transpose
+ * command in mid-song stays in its own voice (no song in the corpus has one) and the tempo of the song record gives the
+ * row length; a nonzero track loop start is played, but the common length counts whole lists.
  */
 import type { Pattern } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { jasonBrookeEncoder } from '@/engine/uade/encoders/JasonBrookeEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { JB_FX } from './commandStreamEffectGlyphs';
 import { gcd, emptyCell, carrierRows } from './SeanConnollyGrid';
 
 const NUM_CHANNELS = 4;
@@ -40,6 +44,25 @@ type Cmd = 'rest' | 'clear' | 'slide' | 'down' | 'up' | 'next' | 'vibrato' | 'st
 const ARGS: Partial<Record<Cmd, number>> = {
   slide: 3, vibrato: 2, transpose: 1, adkcon: 1, pwm: 3, volume: 1, skip: 1, globalTranspose: 1, tempo: 1, arp: 1, loopStart: 1,
 };
+
+/** One effect column: `at` the stored byte (-1: a command with no argument), which holds `eff + base`; `max` the last value. */
+interface JbFx { typ: number; eff: number; at: number; base?: number; max?: number }
+/** The effect of each argument byte of a command, or of the command itself when it has none. */
+const COMMAND_FX: Partial<Record<Cmd, number[]>> = {
+  clear: [JB_FX.clearFlags], slide: [JB_FX.slideStep, JB_FX.slideStepLow, JB_FX.slideDelay], down: [JB_FX.noteDown], up: [JB_FX.noteUp],
+  vibrato: [JB_FX.vibratoSpeed, JB_FX.vibratoDepth], transpose: [JB_FX.transpose], adkcon: [JB_FX.modulation], tie: [JB_FX.tie],
+  tieNoEnv: [JB_FX.tieNoEnvelope], noEnv: [JB_FX.noEnvelope], pwm: [JB_FX.pulseHigh, JB_FX.pulseLow, JB_FX.pulseLength],
+  volume: [JB_FX.volume], skip: [JB_FX.unusedByte], globalTranspose: [JB_FX.globalTranspose], tempo: [JB_FX.tempo],
+  arp: [JB_FX.sequenceProgram], loopStart: [JB_FX.loopStart], loopTwice: [JB_FX.loopTwice], loopEnd: [JB_FX.loopEnd],
+};
+/** Version B commands $80.. (jb_b.c); KeyOff, NextTrack and Stop have no entry, $8A..$8F do nothing in the player. */
+const COMMAND_FX_B: Record<number, number[]> = {
+  1: [JB_FX.clearFlags], 2: [JB_FX.slideStep, JB_FX.slideDelay], 3: [JB_FX.noteDown], 4: [JB_FX.noteUp],
+  6: [JB_FX.vibratoSpeed, JB_FX.vibratoDepth], 8: [JB_FX.transpose], 9: [JB_FX.modulation],
+};
+const commandFx = (b: Uint8Array, typs: number[], args: number, at: number): JbFx[] =>
+  typs.map((typ, i) => (args ? { typ, eff: u8(b, at + i), at: at + i } : { typ, eff: 0, at: -1 }));
+const rangeFx = (typ: number, byte: number, at: number, base: number, last: number): JbFx => ({ typ, eff: byte - base, at, base, max: last - base });
 
 const u8 = (b: Uint8Array, o: number): number => (o >= 0 && o < b.length ? b[o] : 0);
 const u16 = (b: Uint8Array, o: number): number => (u8(b, o) << 8) | u8(b, o + 1);
@@ -140,8 +163,8 @@ export function jasonBrookeATables(b: Uint8Array): JbTables | null {
 }
 
 /** `at`: the byte that makes the event, -1 for a step of NoteUp/NoteDown; `off`: KeyOff or Rest. */
-/** `raw`: the player's own note number, before transposes and the pitch sequence. */
-interface JbEvent { step: number; at: number; raw: number; note: number; sample: number; off?: boolean }
+/** `raw`: the player's own note number, before transposes and the pitch sequence; `fx`: the commands read before the row. */
+interface JbEvent { step: number; at: number; raw: number; note: number; sample: number; off?: boolean; fx?: JbFx[] }
 /** `steps`: the length of the first pass (`total` null) or where the walk ended; `stop`: a Stop command ended it. */
 interface JbWalk { events: JbEvent[]; blocks: Array<{ start: number; end: number }>; steps: number; stop?: boolean }
 
@@ -198,6 +221,7 @@ function walkVoice(b: Uint8Array, t: JbTables, voice: number, subsong: number, t
     // one row: read bytes until a note or a Rest
     let ended = false;
     let sounding: number | null = null;
+    const fx: JbFx[] = [];
     move = 0;
     const heard = (note: number, sequence: number): number => {
       const mult = u16(b, t.samples + 10 * sample);
@@ -211,26 +235,30 @@ function walkVoice(b: Uint8Array, t: JbTables, voice: number, subsong: number, t
         if (byte >= 0x80 && byte < 0xe0) d = { kind: 'note', note: byte - 0x80 };
         else if (byte >= 0xe0) { sampleNext = byte - 0xe0; d = { kind: 'param' }; }
         else if (byte < t.noteLimit) { rowLength = byte; d = { kind: 'param' }; }
-        else if (byte >= 0x60) d = { kind: 'param' };
+        else if (byte >= 0x60) { fx.push(rangeFx(JB_FX.envelope, byte, p - 1, 0x60, 0x7f)); d = { kind: 'param' }; }
         else { const i = byte - 0x41; d = { kind: 'cmd', cmd: t.commands[i] ?? 'invalid' }; }
       } else if (byte < 0x80) d = { kind: 'note', note: byte };
       else if (byte < t.noteLimit) d = { kind: 'cmd', cmd: t.commands[byte - 0x80] ?? 'invalid' };
       else {
         if (byte >= 0xe0) rowLength = byte - 0xdf;
         else if (byte >= 0xa0 && byte < 0xc0) sampleNext = byte - 0xa0;
-        else if (byte < 0xa0) sequenceLoop = u8(b, t.sequence.codes + byte + 0x60);
+        else if (byte < 0xa0) {
+          sequenceLoop = u8(b, t.sequence.codes + byte + 0x60);
+          fx.push(rangeFx(JB_FX.pitchSequence, byte, p - 1, t.noteLimit, 0x9f));
+        } else fx.push(rangeFx(JB_FX.envelope, byte, p - 1, 0xc0, 0xdf));
         d = { kind: 'param' };
       }
       if (d.kind === 'note') {
         sample = sampleNext;
-        events.push({ step, at: p - 1, raw: d.note, note: heard(d.note, sequenceStart()), sample });
+        events.push({ step, at: p - 1, raw: d.note, note: heard(d.note, sequenceStart()), sample, fx });
         sounding = d.note;
         ended = true;
       } else if (d.kind === 'cmd') {
         const arg = p;
         p += ARGS[d.cmd] ?? 0;
+        fx.push(...commandFx(b, COMMAND_FX[d.cmd] ?? [], ARGS[d.cmd] ?? 0, arg));
         switch (d.cmd) {
-          case 'rest': events.push({ step, at: p - 1, raw: -1, note: NOTE_OFF, sample: 0, off: true }); ended = true; break;
+          case 'rest': events.push({ step, at: p - 1, raw: -1, note: NOTE_OFF, sample: 0, off: true, fx }); ended = true; break;
           case 'clear': move = 0; break;
           case 'up': move = move || 1; break;
           case 'down': move = -1; break;
@@ -301,6 +329,7 @@ function walkVoiceB(b: Uint8Array, t: JbBTables, voice: number, subsong: number,
     if (total !== null && step >= total) return { events, blocks: [...blocks, { start: blockStart, end: p }], steps: step };
     let ended = false;
     let sounding: number | null = null;
+    const fx: JbFx[] = [];
     let move = 0;
     const heard = (note: number, sequence: number): number =>
       gridNoteOf((pitch) => u16(b, t.periods + ((pitch << 1) & 0xff)), note + transpose, sequence);
@@ -309,12 +338,14 @@ function walkVoiceB(b: Uint8Array, t: JbBTables, voice: number, subsong: number,
       const byte = u8(b, p++);
       if (byte < 0x80) {
         const first = u8(b, t.sequences + ((sequenceLoop + 1) & 0xff));
-        events.push({ step, at: p - 1, raw: byte, note: heard(byte, first & 0x7f), sample: block });
+        events.push({ step, at: p - 1, raw: byte, note: heard(byte, first & 0x7f), sample: block, fx });
         sounding = byte;
         ended = true;
       } else if (byte < 0x90) {
+        if (byte >= 0x8a) fx.push({ typ: JB_FX.unknown, eff: byte, at: -1 });
+        else fx.push(...commandFx(b, COMMAND_FX_B[byte - 0x80] ?? [], [0x82, 0x86, 0x88, 0x89].includes(byte) ? 1 : 0, p));
         switch (byte - 0x80) {
-          case 0: events.push({ step, at: p - 1, raw: -1, note: NOTE_OFF, sample: block, off: true }); ended = true; break; // KeyOff
+          case 0: events.push({ step, at: p - 1, raw: -1, note: NOTE_OFF, sample: block, off: true, fx }); ended = true; break; // KeyOff
           case 1: move = 0; break; // ClearFlags
           case 2: p += 2; break; // Slide
           case 3: move = -1; break; // NoteDown
@@ -339,7 +370,10 @@ function walkVoiceB(b: Uint8Array, t: JbBTables, voice: number, subsong: number,
         }
       } else if (byte >= 0xe0) rowLength = byte - 0xdf;
       else if (byte >= 0xa0 && byte < 0xb8) block = byte - 0xa0;
-      else if (byte < 0xa0) sequenceLoop = u8(b, t.codes + byte + 0x60);
+      else if (byte < 0xa0) {
+        sequenceLoop = u8(b, t.codes + byte + 0x60);
+        fx.push(rangeFx(JB_FX.pitchSequence, byte, p - 1, 0x90, 0x9f));
+      } else fx.push(rangeFx(JB_FX.envelope, byte, p - 1, 0xb8, 0xdf));
     }
     if (!ended) return null;
     const length = rowLength || 256;
@@ -389,6 +423,12 @@ function songSteps(walks: Array<JbWalk | null>): number {
   return common <= MAX_ROWS ? common : Math.max(...lengths);
 }
 
+const EFFECT_FIELDS = [
+  ['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3'], ['effTyp4', 'eff4'],
+  ['effTyp5', 'eff5'], ['effTyp6', 'eff6'], ['effTyp7', 'eff7'], ['effTyp8', 'eff8'],
+] as const;
+type EffectField = (typeof EFFECT_FIELDS)[number][number];
+
 /** The grid and layout of subsong `subsong` of a version A or B module, or null when it is neither or leaves the file. */
 export function buildJasonBrookeGrid(buf: Uint8Array, subsong = 0): JbGrid | null {
   const a = jasonBrookeATables(buf);
@@ -429,17 +469,37 @@ export function buildJasonBrookeGrid(buf: Uint8Array, subsong = 0): JbGrid | nul
   };
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
   const written = new Set<number>();
+  const columnBytes: NonNullable<UADEVariablePatternLayout['columnBytes']> = [];
   voices.forEach((events, channel) => {
+    const used = new Map<number, number>();
+    let columns = 1;
+    const show = (row: number, fx: JbFx[]): void => {
+      const cell: Partial<Record<EffectField, number>> = pattern.channels[channel].rows[row];
+      for (const x of fx) {
+        const slot = used.get(row) ?? 0;
+        if (slot >= EFFECT_FIELDS.length) { console.warn(`Jason Brooke: voice ${channel + 1} row ${row} has more commands than effect columns`); return; }
+        const [typ, eff] = EFFECT_FIELDS[slot];
+        cell[typ] = x.typ;
+        cell[eff] = x.eff;
+        if (x.at >= 0) columnBytes.push({ pattern: 0, channel, row, offset: x.at, fields: [eff], base: x.base, max: x.max });
+        used.set(row, slot + 1);
+        columns = Math.max(columns, slot + 1);
+      }
+    };
     for (const e of events) {
       const row = Math.floor(e.step / rowSteps);
       if (row >= rowCount) break;
       const cell = pattern.channels[channel].rows[row];
+      show(row, e.fx ?? []);
       if (cell.note !== 0 || e.note === 0) continue;
       cell.note = e.note;
       if (e.off) continue;
       cell.instrument = e.sample + 1;
       if (e.at >= 0 && !written.has(e.at)) { written.add(e.at); noteBytes.push({ pattern: 0, channel, row, offset: e.at, note: e.note }); }
     }
+    const w = played[channel];
+    if (w?.stop && w.steps === total && total <= rowCount * rowSteps) show(rowCount - 1, [{ typ: JB_FX.stop, eff: 0, at: -1 }]);
+    pattern.channels[channel].channelMeta = { importedFromMOD: false, effectCols: columns };
   });
   // A: step k is on tick 256k/tempo rounded down and sounds one tick later, so the row length stays a fraction.
   // B: the tempo counter reloads with the tempo byte (0 counts 256).
@@ -450,7 +510,7 @@ export function buildJasonBrookeGrid(buf: Uint8Array, subsong = 0): JbGrid | nul
     filePatternAddrs: blocks.map((x) => x.start), filePatternSizes: blocks.map((x) => x.size),
     trackMap: [Array.from({ length: NUM_CHANNELS }, () => -1)],
     blockRows: blocks.map((x) => carrierRows(buf, x.start, x.size)),
-    noteBytes,
+    noteBytes, columnBytes, propagateSharedCells: true,
   };
   return { pattern, layout, rowTicks, rowSteps, steps: total, placements: voices };
 }

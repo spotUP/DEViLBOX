@@ -372,8 +372,9 @@ export interface UADEVariablePatternLayout {
   /**
    * With noteBytes + propagateSharedCells: the other columns a stored byte shows. Cells with one `offset` and `fields` share that
    * byte, so an edit of those fields in one is carried to the others (sharedCellEdits.ts).
+   * `base`, `max` (Jason Brooke): the stored byte is the shown value + base, and the value runs from 0 to max.
    */
-  columnBytes?: Array<{ pattern: number; channel: number; row: number; offset: number; fields: Array<'instrument' | 'volume' | 'effTyp' | 'eff' | 'effTyp2' | 'eff2'> }>;
+  columnBytes?: Array<{ pattern: number; channel: number; row: number; offset: number; fields: Array<'instrument' | 'volume' | 'effTyp' | 'eff' | 'effTyp2' | 'eff2' | 'eff3' | 'eff4' | 'eff5' | 'eff6' | 'eff7' | 'eff8'>; base?: number; max?: number }>;
 
   /**
    * SidMon II: rows a command holds (a speed byte after a note, or a standalone rest). A note on a held row splits the hold in
