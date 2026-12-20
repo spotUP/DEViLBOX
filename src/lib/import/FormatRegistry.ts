@@ -130,6 +130,8 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
     case 'mus':
       // AdLib Visual Composer MUS: major 1, minor 0, tune id 0 (mus.cpp); Karl Morton is the name-only answer.
       if (bytes.length > 6 && bytes[0] === 1 && bytes[1] === 0 && bytes[2] === 0 && bytes[3] === 0 && bytes[4] === 0 && bytes[5] === 0) return adplug;
+      // Nick Jones' PC driver with its music data behind it (First Samurai; nick_jones.cpp): the first three entry points.
+      if (ascii(0, 'g\x03\0\0\xeb\x03\0\0#\x04\0\0')) return adplug;
       break;
     case 'nsf':
       // a hot.* prefix (anders0land) beats the .nsf extension in the name pass: the NESM header settles it

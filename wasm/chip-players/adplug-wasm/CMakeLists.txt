@@ -113,6 +113,7 @@ add_library(bbmp_static STATIC
     ${BBMP_DIR}/adlib/lem_cr.cpp
     ${BBMP_DIR}/adlib/vib_cr.cpp
     ${BBMP_DIR}/blast/blast.c
+    src/nick_jones.cpp   # DEViLBOX: the First Samurai driver (C++17 like the rest here)
 )
 set_target_properties(bbmp_static PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 target_include_directories(bbmp_static PRIVATE ${BBMP_DIR} ${BBMP_DIR}/include ${BBMP_DIR}/blast
@@ -122,7 +123,7 @@ target_compile_options(bbmp_static PRIVATE -w)
 
 add_library(adplug_static STATIC ${ADPLUG_SOURCES})
 target_include_directories(adplug_static PUBLIC ${ADPLUG_DIR}/src ${BINIO_DIR}/src)
-target_include_directories(adplug_static PRIVATE ${BBMP_DIR})
+target_include_directories(adplug_static PRIVATE ${BBMP_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(adplug_static PRIVATE binio_static)
 set_target_properties(adplug_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(adplug_static PRIVATE stricmp=strcasecmp)

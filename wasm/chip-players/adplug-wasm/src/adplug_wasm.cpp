@@ -15,6 +15,7 @@
  */
 
 #include "bbmp_players.h"
+#include "nick_jones.h"
 #include <emscripten.h>
 #include <cstdint>
 #include <cstdlib>
@@ -129,6 +130,7 @@ enum PlayerType {
     PT_UNKNOWN = 0, PT_CMOD, PT_HSC, PT_S3M, PT_PIS, PT_D00, PT_LDS,
     PT_BMF, PT_HERAD, PT_SOP, PT_JBM, PT_ROL,
     PT_D01,         // EdLib D01 (bbmp): grid from the replayer's own event walk
+    PT_NICK_JONES,  // First Samurai's driver: its event walk fills the D00 grid
     PT_OPL_CAPTURE  // fallback: OPL register capture for any format
 };
 static PlayerType g_playerType = PT_UNKNOWN;
@@ -495,8 +497,11 @@ public:
         currType = real->gettype();
     }
 
+    std::vector<uint8_t>* writeLog = nullptr;  // adplug_tick_writes: register, value pairs
+
     void write(int reg, int val) override {
         int chip = currChip;
+        if (writeLog) { writeLog->push_back((uint8_t)reg); writeLog->push_back((uint8_t)val); }
 
         // Track shadow registers for level metering
         if (chip >= 0 && chip <= 1) {
@@ -758,7 +763,7 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
     // Detect player type for pattern extraction
     detectPlayerType();
 
-    if (g_playerType == PT_D00) d00NativeExtract();
+    if (g_playerType == PT_D00 || g_playerType == PT_NICK_JONES) d00NativeExtract();
     if (g_playerType == PT_OPL_CAPTURE) d01NativeExtract();
 
     return 0;
@@ -780,9 +785,26 @@ void adplug_rewind(uint32_t subsong) {
         if (refresh <= 0.0f) refresh = 70.0f;
         g_samplesPerTick = (double)g_sampleRate / (double)refresh;
         // the grid follows the subsong that plays
-        if (g_playerType == PT_D00) d00NativeExtract();
+        if (g_playerType == PT_D00 || g_playerType == PT_NICK_JONES) d00NativeExtract();
         if (g_playerType == PT_D01) d01NativeExtract();
     }
+}
+
+/**
+ * Run one player tick and copy out its register writes as (register, value) pairs, in order.
+ * Returns the number of pairs. For checking a player against its original driver.
+ */
+EMSCRIPTEN_KEEPALIVE
+uint32_t adplug_tick_writes(uint8_t* out, uint32_t maxPairs) {
+    if (!g_player || !g_mutingOpl) return 0;
+    std::vector<uint8_t> log;
+    g_mutingOpl->writeLog = &log;
+    g_player->update();
+    g_renderTickCount++;   // adplug_get_position / adplug_get_row follow
+    g_mutingOpl->writeLog = nullptr;
+    const uint32_t pairs = (uint32_t)(log.size() / 2);
+    memcpy(out, log.data(), (size_t)std::min(pairs, maxPairs) * 2);
+    return pairs;
 }
 
 /**
@@ -1182,7 +1204,7 @@ static uint32_t d00InstrumentCount() {
 
 // One EdLib event (D01 or D00) as a grid cell. lastVolume: the track's volume at its previous event.
 static void writeEdlibCell(D00Cell& c, const BbmpD01Event& e, int& lastVolume) {
-    if (e.rest || e.typed == 0) c.note = 97;  // key off
+    if (e.rest || e.typed == 0) c.note = 127;  // key off, as cmodNoteToXM in the extractor reads it
     else if (e.typed != 0x7e && e.freq) {     // 0x7e: effects only, no new note
         // Typed note (no order-list transpose), named by the same fnum table as every OPL grid.
         c.note = fnum_to_note((uint16_t)(e.freq & 0x3ff), (uint8_t)(e.freq >> 10));
@@ -1206,9 +1228,12 @@ static void d00NativeExtract() {
     g_d00StepTicks.clear();
     auto* dp = asD00Player();
     std::vector<BbmpD01Event> events;
-    if (!dp || !dp->filedata ||
-        !bbmpD00Events(dp->filedata, dp->filesize, dp->cursubsong, D00_MAX_ROWS, events, g_d00StepTicks) ||
-        g_d00StepTicks.size() < 4) {   // hardly a song: the OPL capture makes the grid
+    const bool extracted = g_playerType == PT_NICK_JONES
+        ? nickJonesEvents(g_player, events, g_d00StepTicks)
+        : dp && dp->filedata &&
+          bbmpD00Events(dp->filedata, dp->filesize, dp->cursubsong, D00_MAX_ROWS, events, g_d00StepTicks);
+    if (g_d00StepTicks.size() > D00_MAX_ROWS) g_d00StepTicks.resize(D00_MAX_ROWS);
+    if (!extracted || g_d00StepTicks.size() < 4) {   // hardly a song: the OPL capture makes the grid
         g_d00StepTicks.clear();
         return;
     }
@@ -1218,7 +1243,8 @@ static void d00NativeExtract() {
     for (int& v : lastVolume) v = -1;
     size_t row = 0;
     for (const auto& e : events) {   // in tick order, each on a step tick
-        while (g_d00StepTicks[row] < e.tick) row++;
+        while (row < g_d00GridRows && g_d00StepTicks[row] < e.tick) row++;
+        if (row == g_d00GridRows) break;
         writeEdlibCell(g_d00Grid[row * D00_MAX_CHANNELS + e.track], e, lastVolume[e.track]);
     }
     g_d00NativeExtracted = true;
@@ -1306,6 +1332,11 @@ static void detectPlayerType() {
     // and asD00Player's cast then read past it (memory access out of bounds on load).
     if (dynamic_cast<Cd00Player*>(g_player)) {
         g_playerType = PT_D00;
+        return;
+    }
+
+    if (nickJonesInstrumentCount(g_player) > 0) {
+        g_playerType = PT_NICK_JONES;
         return;
     }
 
@@ -1470,6 +1501,7 @@ uint32_t adplug_get_patterns() {
         return totalRows > 0 ? (totalRows + 63) / 64 : 0;
     }
     if (g_playerType == PT_D01) return (g_d01GridRows + 63) / 64;
+    if (g_playerType == PT_NICK_JONES) return (g_d00GridRows + 63) / 64;
     // D00: use native extraction grid if available, else fall back to OPL capture
     if (g_playerType == PT_D00) {
         if (g_d00NativeExtracted && g_d00GridRows > 0) {
@@ -1493,7 +1525,7 @@ uint32_t adplug_get_orders() {
     // For OPL capture and BMF, orders = identity (pattern 0, 1, 2, ...)
     if (g_playerType == PT_BMF || g_playerType == PT_OPL_CAPTURE || g_playerType == PT_D00 ||
         g_playerType == PT_D01 || g_playerType == PT_SOP || g_playerType == PT_HERAD ||
-        g_playerType == PT_JBM || g_playerType == PT_ROL) {
+        g_playerType == PT_JBM || g_playerType == PT_ROL || g_playerType == PT_NICK_JONES) {
         return adplug_get_patterns();
     }
     return g_player ? g_player->getorders() : 0;
@@ -1617,7 +1649,7 @@ uint32_t adplug_get_order_entry(uint32_t idx) {
     // BMF, SOP, HERAD, JBM, ROL, OPL capture — identity mapping
     if (g_playerType == PT_BMF || g_playerType == PT_OPL_CAPTURE || g_playerType == PT_D00 ||
         g_playerType == PT_D01 || g_playerType == PT_SOP || g_playerType == PT_HERAD ||
-        g_playerType == PT_JBM || g_playerType == PT_ROL) {
+        g_playerType == PT_JBM || g_playerType == PT_ROL || g_playerType == PT_NICK_JONES) {
         uint32_t numPats = adplug_get_patterns();
         return (idx < numPats) ? idx : 0xFFFF;
     }
@@ -1835,7 +1867,7 @@ uint32_t adplug_get_note(uint32_t pattern, uint32_t row, uint32_t channel) {
     }
 
     // ── D00 Native Extraction (preserves all effects) ──
-    if (g_playerType == PT_D00 && g_d00NativeExtracted) {
+    if ((g_playerType == PT_D00 || g_playerType == PT_NICK_JONES) && g_d00NativeExtracted) {
         uint32_t absRow = pattern * 64 + row;
         if (absRow >= g_d00GridRows || channel >= D00_MAX_CHANNELS) return 0;
         const D00Cell& cell = g_d00Grid[absRow * D00_MAX_CHANNELS + channel];
@@ -2010,6 +2042,12 @@ int adplug_get_instrument_regs(uint32_t index, uint8_t* outRegs) {
     //   data[8]  → reg 0x20+modOff  (mod AM/VIB/EG/KSR/MULT)
     //   data[9]  → reg 0xE0+modOff  (mod waveform)
     //   data[10] → reg 0xC0+ch      (feedback/connection)
+    if (const unsigned char* n = nickJonesInstrument(g_player, (int)index)) {
+        // file order: 20 20 C0 E0 E0 40 40 60 60 80 80 (modulator, carrier)
+        static const uint8_t order[11] = {0, 1, 5, 6, 7, 8, 9, 10, 3, 4, 2};
+        for (int i = 0; i < 11; i++) outRegs[i] = n[order[i]];
+        return 1;
+    }
     const unsigned char* d = nullptr;
     if (g_playerType == PT_D01) {
         if (index >= (uint32_t)bbmpD01InstrumentCount(g_player)) return 0;
@@ -2095,6 +2133,7 @@ uint32_t adplug_get_num_instruments() {
     if (g_playerType == PT_BMF) return 32;
     if (g_playerType == PT_D00) return d00InstrumentCount();
     if (g_playerType == PT_D01) return (uint32_t)bbmpD01InstrumentCount(g_player);
+    if (g_playerType == PT_NICK_JONES) return (uint32_t)nickJonesInstrumentCount(g_player);
     if (auto* hp = asHeradPlayer()) return hp->nInsts;
     if (auto* sp = asSopPlayer()) return sp->nInsts;
     if (g_playerType == PT_OPL_CAPTURE || g_playerType == PT_JBM || g_playerType == PT_ROL)

@@ -89,6 +89,7 @@
 #include "plx.h"
 #include "fmk.h"
 #include "bbmp_players.h"   // DEViLBOX: bbmp clean-room replayers
+#include "nick_jones.h"     // DEViLBOX: First Samurai's driver
 
 /***** CAdPlug *****/
 
@@ -151,6 +152,7 @@ const CPlayerDesc CAdPlug::allplayers[] = {
   CPlayerDesc(bbmpAdlibFactory, "bbmp Ad Lib replayers", ".fmf\0.ftf\0.sig\0.lem\0.vib\0"),
   CPlayerDesc(bbmpD01Factory, "EdLib D01", ".d01\0"),
   CPlayerDesc(bbmpEdlFactory, "EdLib packed song", ".edl\0"),
+  CPlayerDesc(nickJonesFactory, "Nick Jones Ad Lib driver", ".mus\0"),
   CPlayerDesc()
 };
 
