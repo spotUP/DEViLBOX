@@ -17,6 +17,7 @@
  *   { type: 'addIsolation', slotIndex, channelMask }
  *   { type: 'removeIsolation', slotIndex }
  *   { type: 'seekFrames', frame }            start-at-position (not 'seek', which Nuade and Cinter4 own): the next play renders and discards `frame` frames
+ *   { type: 'setVoiceMuteMask', mask }       bit ch set = voice ch audible (mixer mute/solo; not 'setMuteMask', which several worklets own)
  *   { type: 'setStereoSeparation', value }   value 0-100 (%), the app setting; narrowStereo() applies it
  *
  * Loaded before the engine worklet (WASMSingletonBase.loadWASMAssets), like
@@ -33,6 +34,7 @@ if (!globalThis.DevilboxChannelOutputs) {
       this.dubEnabled = new Array(MAX_DUB_CHANNELS).fill(false);
       this.slotMasks = new Array(ISOLATION_SLOTS).fill(0);
       this.isolatedMask = 0;
+      this.mutedMask = 0;
       // DEViLBOX stereo separation 0..1 (1 = full Amiga hard L/R, 0 = mono); the engine pushes the app setting.
       this.stereoSep = 1;
       // Start-at-position target in output frames, held until the next play (discardSeek).
@@ -68,6 +70,9 @@ if (!globalThis.DevilboxChannelOutputs) {
         }
         case 'seekFrames':
           this.seekFrames = Math.max(0, Math.floor(+data.frame) || 0);
+          return true;
+        case 'setVoiceMuteMask':
+          this.mutedMask = ~data.mask >>> 0;
           return true;
         case 'setStereoSeparation':
           this.stereoSep = Math.max(0, Math.min(1, (+data.value) / 100));
@@ -117,9 +122,9 @@ if (!globalThis.DevilboxChannelOutputs) {
       this.isolatedMask = m >>> 0;
     }
 
-    /** Whether voice ch is taken out of the main mix (it is in an isolation slot). */
+    /** Whether voice ch is taken out of the main mix (it is in an isolation slot, or muted). */
     isIsolated(ch) {
-      return ch < 32 && (this.isolatedMask & (1 << ch)) !== 0;
+      return ch < 32 && ((this.isolatedMask | this.mutedMask) & (1 << ch)) !== 0;
     }
 
     /**
@@ -135,7 +140,7 @@ if (!globalThis.DevilboxChannelOutputs) {
     write(outputs, voices, n, sideOf, gain = 1, dubGain = gain) {
       // Isolation slots: the voices in each mask, placed on their side.
       for (let s = 0; s < ISOLATION_SLOTS; s++) {
-        const mask = this.slotMasks[s];
+        const mask = this.slotMasks[s] & ~this.mutedMask;
         if (!mask) continue;
         const out = outputs[1 + s];
         if (!out || out.length < 2) continue;
@@ -151,7 +156,7 @@ if (!globalThis.DevilboxChannelOutputs) {
       }
       // Dub sends: a copy of each enabled voice, mono on both sides.
       for (let ch = 0; ch < voices.length && ch < MAX_DUB_CHANNELS; ch++) {
-        if (!this.dubEnabled[ch]) continue;
+        if (!this.dubEnabled[ch] || (this.mutedMask & (1 << ch))) continue;
         const out = outputs[DUB_OUTPUT_BASE + ch];
         const buf = voices[ch];
         if (!out || out.length < 2 || !buf) continue;

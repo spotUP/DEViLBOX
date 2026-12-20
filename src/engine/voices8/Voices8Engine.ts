@@ -25,6 +25,7 @@ export class Voices8Engine extends WASMChannelOutputsEngine {
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
   private _songEndCallback: (() => void) | null = null;
+  private _muteMask: number | null = null;
   private _positionCallbacks = new Set<(update: Voices8PositionUpdate) => void>();
 
   private constructor() {
@@ -74,6 +75,7 @@ export class Voices8Engine extends WASMChannelOutputsEngine {
         case 'ready':
           console.log('[Voices8Engine] WASM ready');
           this.markNodeReady();
+          if (this._muteMask !== null) this.setMuteMask(this._muteMask);
           if (this._resolveInit) { this._resolveInit(); this._resolveInit = null; }
           break;
         case 'moduleLoaded':
@@ -113,6 +115,12 @@ export class Voices8Engine extends WASMChannelOutputsEngine {
   /** Live instrument edit (engineModuleSwap): the edited song replaces the playing one's bytes; position plays on (voices8_set_song). */
   swapModule(buffer: ArrayBuffer): void {
     this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer });
+  }
+
+  /** Bit N set = channel N audible - the mixer's solo/mute. Kept, so a mask set before the worklet is ready still applies. */
+  setMuteMask(mask: number): void {
+    this._muteMask = mask;
+    this.workletNode?.port.postMessage({ type: 'setVoiceMuteMask', mask });
   }
 
   play(): void {
