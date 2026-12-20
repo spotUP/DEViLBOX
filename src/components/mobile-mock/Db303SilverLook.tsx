@@ -5,7 +5,8 @@
  * Scoped to `.db303s`, so the theme look and every shared component stay untouched. Decorative hardware palette.
  * Mock code: demo state only.
  */
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import type { KnobFace } from '@components/controls/knobFace';
 import { roomEllipse } from './roomLight';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 
@@ -55,7 +56,7 @@ export const keyEdge = (ring: string, side: string): string => `0 0 0 1px ${ring
 const KEY_EDGE = keyEdge('#77787a', '#0e0e10');
 const KEY = `border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 0 1px #0e0e10,3px 4px 4px rgba(20,18,26,.5)`;
 const KEY_DOWN = `background-image:linear-gradient(180deg,#e9e9ec 0%,#dcdce0 50%,#c9c9cd 100%);box-shadow:inset 1px 1px 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,${KEY_EDGE},2px 2px 3px rgba(20,18,26,.4);transform:translate(1px,1px)`;
-export { KEY as SILVER_KEY, KEY_DOWN as SILVER_KEY_DOWN };
+export { KEY as SILVER_KEY, KEY_DOWN as SILVER_KEY_DOWN, LAMP_ON as SILVER_LAMP_ON, LAMP_OFF as SILVER_LAMP_OFF };
 const LAMP_OFF = 'background:radial-gradient(circle at 36% 30%,#b06a80 0%,#6b1a3b 38%,#3a0a1c 100%);box-shadow:0 0 0 1px #2a1820,0 1px 0 1px rgba(255,255,255,.5)';
 const LAMP_ON = 'background:radial-gradient(circle at 42% 38%,#fff 0%,#ffd2c8 22%,#f4554f 55%,#c2271f 100%);box-shadow:0 0 0 1px #7a1a16,0 0 7px 3px rgba(244,85,79,.6),0 0 2px 1px rgba(255,190,170,.9)';
 const INK = '#121214';
@@ -141,24 +142,37 @@ const TICKS: Record<'md' | 'lg', readonly (readonly [angle: number, length: numb
   lg: Array.from({ length: 21 }, (_, i) => [-150 + i * 15, i % 2 ? 2.5 : 4.5, i === 10 ? 1.8 : 1.1] as const),
 };
 
+/** The measures of the two knob sizes. On the real unit the large knobs carry a wider cap on a lower cone. */
+const knobDims = (lg: boolean): { r: number; half: number; cone: number; cap: number; flutes: number } =>
+  lg ? { r: 26, half: 40, cone: 23.5, cap: 19.5, flutes: 56 } : { r: 19, half: 33, cone: 16, cap: 12, flutes: 36 };
+
+/** Printed scale marks and the shadow the knob throws on the panel: the parts under the control. */
+const Db303KnobBase: React.FC<{ lg: boolean }> = ({ lg }) => {
+  const { r } = knobDims(lg);
+  return (
+    <>
+      {TICKS[lg ? 'lg' : 'md'].map(([a, length, width]) => <line key={a} y1={-r - 9.5} y2={-r - 9.5 - length} stroke={INK} strokeWidth={width} transform={`rotate(${a})`} />)}
+      <circle cx={1.1} cy={1.5} r={r + 8} fill="url(#db303-shadow)" />
+    </>
+  );
+};
+
+/** Turn the cap of a drawn knob without a React render: the group rotates, the bevel (its first child) takes the light of the new angle. */
+const turnCap = (turn: SVGGElement | null, angle: number): void => {
+  turn?.setAttribute('transform', `rotate(${angle})`);
+  turn?.firstElementChild?.setAttribute('fill', facing(angle));
+};
+
 /**
- * A panel knob built as on the reference: printed scale marks, a thin bright bezel, a black groove and a silver
- * well; in the well a fluted skirt (matt, no streaks), and on it the cap, a disc with one flat. The flat is the straight edge of the
- * outline: a bevel falls from it to the rim and carries the pointer notch. The flat, the bevel and the notch
- * turn with the value. The cap top is one flat, evenly lit face and throws no shadow on the skirt. The drawn hardware pot
- * (EurorackKnob: drag, arrow keys, slider role) sits under the drawing and stays the finger target (46 px and up).
+ * The drawn knob itself: a thin bright bezel, a black groove and a silver well; in the well a fluted skirt (matt,
+ * no streaks), and on it the cap, a disc with one flat. The flat is the straight edge of the outline: a bevel falls
+ * from it to the rim and carries the pointer notch. The flat, the bevel and the notch are one group that turns with
+ * the value (`turnRef` lets the owner turn it imperatively). The cap top is one flat, evenly lit face and throws no
+ * shadow on the skirt.
  */
-export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 'lg' }> = ({ label, initial, size }) => {
-  const [value, setValue] = useState(initial);
-  const lg = size === 'lg';
-  const r = lg ? 26 : 19;
-  const half = r + 14;
-  // On the real unit the large knobs carry a wider cap on a lower cone than the small ones.
-  const cone = lg ? 23.5 : 16;
-  const cap = lg ? 19.5 : 12;
-  const flutes = lg ? 56 : 36;
-  const angle = value * 300 - 150;
-  const flat = `M${polar(cap, angle + FLAT)}A${cap} ${cap} 0 1 1 ${polar(cap, angle - FLAT)}Z`;
+const Db303KnobArt: React.FC<{ lg: boolean; angle: number; turnRef?: React.Ref<SVGGElement> }> = ({ lg, angle, turnRef }) => {
+  const { r, cone, cap, flutes } = knobDims(lg);
+  const flat = `M${polar(cap, FLAT)}A${cap} ${cap} 0 1 1 ${polar(cap, -FLAT)}Z`;
   const edge = cap * Math.cos((FLAT * Math.PI) / 180);
   const reach = cap * Math.sin((FLAT * Math.PI) / 180);
   // The camera looks from a little below, so the cap stands above the middle of its cone.
@@ -171,38 +185,78 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
     return `M${(cap * 0.9 * x).toFixed(2)} ${(cap * 0.9 * y - lift).toFixed(2)}L${((cone + 0.45) * x).toFixed(2)} ${((cone + 0.45) * y).toFixed(2)}`;
   }).join('');
   return (
+    <g pointerEvents="none">
+      <circle r={r + 6.5} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
+      <circle r={r + 4.8} fill="#161618" />
+      <circle r={r + 3} fill="url(#db303-disc)" />
+      {/* The skirt stands higher than the bezel, so its shadow in the well is longer, in the same direction. */}
+      <circle cx={2} cy={2.7} r={cone + 3} fill="url(#db303-skirt-shadow)" />
+      {/* The skirt: thin dark flutes from cap to rim, each rib ending in a tooth, so the rim is serrated as on the reference. */}
+      <circle r={cone - 0.4} fill="url(#db303-skirt)" />
+      <circle r={cone} fill="none" stroke="#8d8d93" strokeWidth={0.9} pathLength={flutes} strokeDasharray="0.65 0.35" strokeDashoffset={-0.35} />
+      <circle r={cone} fill="url(#db303-skirt-lamp)" />
+      <path d={flutePath} fill="none" stroke="#18181b" strokeOpacity={0.6} strokeWidth={0.9} />
+      <g transform={`translate(0 ${-lift})`}>
+        <g ref={turnRef} transform={`rotate(${angle})`}>
+          <path d={`M${-reach} ${-edge}L${reach} ${-edge}L${cap * 0.42} ${-cap * 0.92}L${-cap * 0.42} ${-cap * 0.92}Z`} fill={facing(angle)} stroke="#2a2a2e" strokeOpacity={0.5} strokeWidth={0.4} />
+          <path d={flat} fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
+          <line x1={-reach} x2={reach} y1={-edge} y2={-edge} stroke="#fff" strokeOpacity={0.95} strokeWidth={0.8} />
+          <line y1={-cap * 0.6} y2={-cap * 0.93} stroke="#1c1c1e" strokeWidth={lg ? 2.2 : 1.8} />
+          <line x1={lg ? -1.5 : -1.3} x2={lg ? -1.5 : -1.3} y1={-edge} y2={-cap * 0.93} stroke="#fff" strokeOpacity={0.85} strokeWidth={0.6} />
+        </g>
+      </g>
+    </g>
+  );
+};
+
+/**
+ * A panel knob built as on the reference (Db303KnobBase + Db303KnobArt). The drawn hardware pot (EurorackKnob:
+ * drag, arrow keys, slider role) sits under the drawing and stays the finger target (46 px and up).
+ */
+export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 'lg' }> = ({ label, initial, size }) => {
+  const [value, setValue] = useState(initial);
+  const lg = size === 'lg';
+  const { r, half } = knobDims(lg);
+  return (
     <div className="db303-cell flex flex-col items-center">
       <span className="knob-label text-[10px] text-text-primary">{label}</span>
       <svg width={half * 2} height={half * 2} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`} className="shrink-0 overflow-visible">
-        {TICKS[size].map(([a, length, width]) => <line key={a} y1={-r - 9.5} y2={-r - 9.5 - length} stroke={INK} strokeWidth={width} transform={`rotate(${a})`} />)}
-        <circle cx={1.1} cy={1.5} r={r + 8} fill="url(#db303-shadow)" />
+        <Db303KnobBase lg={lg} />
         <EurorackKnob cx={0} cy={0} radius={r + 2} value={value} onChange={setValue} label={label} />
-        <g pointerEvents="none">
-          <circle r={r + 6.5} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
-          <circle r={r + 4.8} fill="#161618" />
-          <circle r={r + 3} fill="url(#db303-disc)" />
-          {/* The skirt stands higher than the bezel, so its shadow in the well is longer, in the same direction. */}
-          <circle cx={2} cy={2.7} r={cone + 3} fill="url(#db303-skirt-shadow)" />
-          {/* The skirt: thin dark flutes from cap to rim, each rib ending in a tooth, so the rim is serrated as on the reference. */}
-          <circle r={cone - 0.4} fill="url(#db303-skirt)" />
-          <circle r={cone} fill="none" stroke="#8d8d93" strokeWidth={0.9} pathLength={flutes} strokeDasharray="0.65 0.35" strokeDashoffset={-0.35} />
-          <circle r={cone} fill="url(#db303-skirt-lamp)" />
-          <path d={flutePath} fill="none" stroke="#18181b" strokeOpacity={0.6} strokeWidth={0.9} />
-          <g transform={`translate(0 ${-lift})`}>
-            <g transform={`rotate(${angle})`}>
-              <path d={`M${-reach} ${-edge}L${reach} ${-edge}L${cap * 0.42} ${-cap * 0.92}L${-cap * 0.42} ${-cap * 0.92}Z`} fill={facing(angle)} stroke="#2a2a2e" strokeOpacity={0.5} strokeWidth={0.4} />
-            </g>
-            <path d={flat} fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
-            <g transform={`rotate(${angle})`}>
-              <line x1={-reach} x2={reach} y1={-edge} y2={-edge} stroke="#fff" strokeOpacity={0.95} strokeWidth={0.8} />
-              <line y1={-cap * 0.6} y2={-cap * 0.93} stroke="#1c1c1e" strokeWidth={lg ? 2.2 : 1.8} />
-              <line x1={lg ? -1.5 : -1.3} x2={lg ? -1.5 : -1.3} y1={-edge} y2={-cap * 0.93} stroke="#fff" strokeOpacity={0.85} strokeWidth={0.6} />
-            </g>
-          </g>
-        </g>
+        <Db303KnobArt lg={lg} angle={value * 300 - 150} />
       </svg>
       <span className="font-mono text-[10px] leading-tight text-text-secondary">{Math.round(value * 100)}</span>
     </div>
+  );
+};
+
+/** Drawing units of the small knob that fall on the Knob body: the md Knob (56 px) shows it at mock size. */
+const FACE_BODY = 56;
+/**
+ * The same drawn knob as a face for the shared Knob (see controls/knobFace.ts): laid over the Knob body, never a
+ * control itself. The Knob stays the pointer, keyboard and MIDI target and turns the cap through `writer` on its
+ * imperative fast path. No CSS transition and no filter, so the knob performance invariant holds.
+ */
+export const Db303KnobFace: KnobFace = ({ px, norm, writer }) => {
+  const turn = useRef<SVGGElement>(null);
+  useLayoutEffect(() => {
+    writer.current = (next) => turnCap(turn.current, next * 300 - 150);
+    return () => { writer.current = null; };
+  }, [writer]);
+  const { half } = knobDims(false);
+  const side = (px * half * 2) / FACE_BODY;
+  return (
+    <svg
+      className="db303-face"
+      aria-hidden="true"
+      width={side}
+      height={side}
+      viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`}
+      style={{ position: 'absolute', left: (px - side) / 2, top: (px - side) / 2, overflow: 'visible', pointerEvents: 'none' }}
+    >
+      <Db303KnobBase lg={false} />
+      <Db303KnobArt lg={false} angle={norm * 300 - 150} turnRef={turn} />
+    </svg>
   );
 };
 

@@ -105,7 +105,7 @@ const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c081
 /** A lit lamp is white hot in the middle with a red bloom, so it stays a lamp when the light itself is red. */
 const LAMP_ON = 'background:radial-gradient(circle at 46% 42%,#fff 0%,#fff3ec 32%,#ff7a66 62%,#e0281c 100%);box-shadow:0 0 0 1px #5a0e0a,0 0 3px 1px rgba(255,225,210,.95),0 0 12px 5px rgba(255,60,40,.6)';
 const DISPLAY = '#ffb39c';
-export { KEY as NIGHT_KEY, KEY_DOWN as NIGHT_KEY_DOWN, DISPLAY as NIGHT_DISPLAY };
+export { KEY as NIGHT_KEY, KEY_DOWN as NIGHT_KEY_DOWN, DISPLAY as NIGHT_DISPLAY, LAMP_ON as NIGHT_LAMP_ON, LAMP_OFF as NIGHT_LAMP_OFF };
 /** The night panel's tokens. Print is the rig's ink, so it takes the lamp's hue. */
 export const NIGHT_TOKENS = {
   '--color-bg': '#0b0b0e',
@@ -127,6 +127,22 @@ export const NIGHT_TOKENS = {
   '--color-success': '#7fe0a0',
 } as const;
 export { POOL as NIGHT_POOL, UNLIT as NIGHT_UNLIT };
+/** Night paint for the drawn DB303 knob and switch SVG under scope selector `S`. */
+export const nightDrawnCss = (S: string): string => `${S} [stroke="#121214"],${S} [stroke="#1c1c1e"]{stroke:var(--hwl-ink)}
+${S} [fill="#121214"]{fill:var(--hwl-ink)}
+${S} [fill="url(#db303-cap)"]{fill:var(--hwl-paint-cap)}
+${S} [stroke="#77787a"]{stroke:#000}
+${S} :is(path,circle)[stroke="#fff"]{stroke:var(--hwl-paint-rim)}
+${S} line[stroke="#fff"]{stroke:var(--hwl-rim)}
+${S} [fill="url(#db303-disc)"]{fill:var(--hwl-paint-disc)}
+${S} [fill="url(#db303-skirt)"]{fill:var(--hwl-paint-skirt)}
+${S} [fill="url(#db303-skirt-lamp)"]{fill:var(--hwl-paint-lamp)}
+${S} [fill="url(#db303-chrome)"]{fill:var(--hwl-paint-dish)}
+${S} [stroke="#8d8d93"]{stroke:#2c2c33}
+${S} [fill="#dedee1"]{fill:#17171b}
+${S} [fill="#55565b"]{fill:#000}
+/* The bevel keeps its own turn-dependent brightness (it faces the lamp or not); only its strength drops. */
+${S} path[fill^="rgb("]{fill-opacity:.5}`;
 const P = '.hwl .db303s';
 const S = '.hwl .db303s svg';
 const E = '.hwl svg';
@@ -164,21 +180,7 @@ ${P} [role=tab]::after,${P} .db303-key{${KEY}}
 ${P} [role=tab][aria-selected=true]::after,${P} [aria-checked=true] .db303-key{${KEY_DOWN}}
 ${P} .db303-dial>span{color:var(--hwl-ink)!important}
 ${P} .db303-dial>span[style*=background]{background:#000!important;color:${DISPLAY}!important;box-shadow:0 0 0 1px #000,1px 1px 2px 1px ${wash(0.28)}}
-${S} [stroke="#121214"],${S} [stroke="#1c1c1e"]{stroke:var(--hwl-ink)}
-${S} [fill="#121214"]{fill:var(--hwl-ink)}
-${S} [fill="url(#db303-cap)"]{fill:var(--hwl-paint-cap)}
-${S} [stroke="#77787a"]{stroke:#000}
-${S} :is(path,circle)[stroke="#fff"]{stroke:var(--hwl-paint-rim)}
-${S} line[stroke="#fff"]{stroke:var(--hwl-rim)}
-${S} [fill="url(#db303-disc)"]{fill:var(--hwl-paint-disc)}
-${S} [fill="url(#db303-skirt)"]{fill:var(--hwl-paint-skirt)}
-${S} [fill="url(#db303-skirt-lamp)"]{fill:var(--hwl-paint-lamp)}
-${S} [fill="url(#db303-chrome)"]{fill:var(--hwl-paint-dish)}
-${S} [stroke="#8d8d93"]{stroke:#2c2c33}
-${S} [fill="#dedee1"]{fill:#17171b}
-${S} [fill="#55565b"]{fill:#000}
-/* The bevel keeps its own turn-dependent brightness (it faces the lamp or not); only its strength drops. */
-${S} path[fill^="rgb("]{fill-opacity:.5}
+${nightDrawnCss(S)}
 /* ---- Eurorack panel parts (ModulePanel, Jack, Led, PushButton, EurorackKnob) at night ---- */
 ${E} rect[fill="#dcdde0"]{fill:var(--hwl-paint-plate);stroke:var(--hwl-paint-rim)}
 ${E} [fill="#2a2b2f"]{fill:var(--hwl-ink)}
@@ -205,6 +207,25 @@ const RIM = 'var(--hwl-rim)';
 const WASH = 'rgb(var(--hwl-wash-rgb))';
 const FILL = 'rgb(var(--hwl-fill-rgb))';
 
+/** The custom properties that point the night paint rules (nightDrawnCss) at the gradients of <NightPaints id>. */
+export const nightPaintVars = (id: string): Record<string, string> => Object.fromEntries(PAINTS.map((p) => [`--hwl-paint-${p}`, `url(#${id}-${p})`]));
+
+/** The gradient paints of the night parts. Their stops read the rig's custom properties, so mount them under the rig. */
+export const NightPaints: React.FC<{ id: string }> = ({ id }) => (
+  <svg width={0} height={0} aria-hidden className="absolute">
+    <defs>
+      {/* A dark moulded part: its edge toward the lamp is lit, its far edge takes the fill. */}
+      <linearGradient id={`${id}-cap`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.08, WASH, 0.85)}{stop(0.24, '#1b1b20')}{stop(0.6, '#0c0c0f')}{stop(0.9, '#08080a')}{stop(1, FILL, 0.6)}</linearGradient>
+      <linearGradient id={`${id}-rim`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.3, WASH, 0.7)}{stop(0.55, WASH, 0)}{stop(0.7, FILL, 0)}{stop(1, FILL, 0.7)}</linearGradient>
+      <linearGradient id={`${id}-disc`} x1="0.2" y1="0.1" x2="0.8" y2="0.95">{stop(0, WASH, 0.4)}{stop(0.45, '#101014')}{stop(1, '#070709')}</linearGradient>
+      <radialGradient id={`${id}-skirt`}>{stop(0.5, '#050506')}{stop(0.8, '#121216')}{stop(1, '#24242a')}</radialGradient>
+      <linearGradient id={`${id}-lamp`} x1="0" y1="0.25" x2="1" y2="0.75">{stop(0, WASH, 0.75)}{stop(0.45, WASH, 0)}{stop(0.6, FILL, 0)}{stop(1, FILL, 0.45)}</linearGradient>
+      <radialGradient id={`${id}-dish`} cx="0.61" cy="0.63" r="0.74">{stop(0, WASH, 0.28)}{stop(0.55, '#0c0c0f')}{stop(1, '#000')}</radialGradient>
+      <linearGradient id={`${id}-plate`} x1="0" y1="0" x2="1" y2="1">{stop(0, WASH, 0.4)}{stop(0.14, WASH, 0.16)}{stop(0.42, '#121217')}{stop(0.75, '#09090c')}{stop(0.9, FILL, 0.1)}{stop(1, FILL, 0.3)}</linearGradient>
+    </defs>
+  </svg>
+);
+
 /**
  * Puts a hardware panel under the rig: the light's custom properties, the night paint rules and the gradient
  * paints (their stops read the custom properties, so they live inside the wrapper). `color` is the
@@ -228,22 +249,11 @@ export const HardwareLight: React.FC<{ color: string | null; on?: boolean; spill
   }, [on]);
   if (!on) return <div ref={ref} className={className}>{children}</div>;
   const spilled = (spill ?? []).map((c, i) => (c ? [`--hwl-spill-${i ? 'r' : 'l'}`, `rgb(${lightRig(c)['--hwl-wash-rgb']}/${SPILL_PEAK})`] : null)).filter((e) => e !== null);
-  const style = { ...lightRig(color), ...Object.fromEntries(PAINTS.map((p) => [`--hwl-paint-${p}`, `url(#${id}-${p})`])), ...Object.fromEntries(spilled) } as React.CSSProperties;
+  const style = { ...lightRig(color), ...nightPaintVars(id), ...Object.fromEntries(spilled) } as React.CSSProperties;
   return (
     <div ref={ref} className={`hwl${spill ? ' hwl-spill' : ''} ${className}`} style={style}>
       <style>{HARDWARE_LIGHT_CSS}</style>
-      <svg width={0} height={0} aria-hidden className="absolute">
-        <defs>
-          {/* A dark moulded part: its edge toward the lamp is lit, its far edge takes the fill. */}
-          <linearGradient id={`${id}-cap`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.08, WASH, 0.85)}{stop(0.24, '#1b1b20')}{stop(0.6, '#0c0c0f')}{stop(0.9, '#08080a')}{stop(1, FILL, 0.6)}</linearGradient>
-          <linearGradient id={`${id}-rim`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.3, WASH, 0.7)}{stop(0.55, WASH, 0)}{stop(0.7, FILL, 0)}{stop(1, FILL, 0.7)}</linearGradient>
-          <linearGradient id={`${id}-disc`} x1="0.2" y1="0.1" x2="0.8" y2="0.95">{stop(0, WASH, 0.4)}{stop(0.45, '#101014')}{stop(1, '#070709')}</linearGradient>
-          <radialGradient id={`${id}-skirt`}>{stop(0.5, '#050506')}{stop(0.8, '#121216')}{stop(1, '#24242a')}</radialGradient>
-          <linearGradient id={`${id}-lamp`} x1="0" y1="0.25" x2="1" y2="0.75">{stop(0, WASH, 0.75)}{stop(0.45, WASH, 0)}{stop(0.6, FILL, 0)}{stop(1, FILL, 0.45)}</linearGradient>
-          <radialGradient id={`${id}-dish`} cx="0.61" cy="0.63" r="0.74">{stop(0, WASH, 0.28)}{stop(0.55, '#0c0c0f')}{stop(1, '#000')}</radialGradient>
-          <linearGradient id={`${id}-plate`} x1="0" y1="0" x2="1" y2="1">{stop(0, WASH, 0.4)}{stop(0.14, WASH, 0.16)}{stop(0.42, '#121217')}{stop(0.75, '#09090c')}{stop(0.9, FILL, 0.1)}{stop(1, FILL, 0.3)}</linearGradient>
-        </defs>
-      </svg>
+      <NightPaints id={id} />
       {children}
     </div>
   );

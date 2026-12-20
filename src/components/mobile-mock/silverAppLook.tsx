@@ -18,8 +18,9 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { instrumentColor, washOn } from '@stores/instrumentCategoryColors';
 import { contrastRatio } from '@components/ui/controlColor';
 import { Button } from '@components/ui/Button';
-import { DB303_SILVER, Db303SilverDefs, FLAKE_IMAGE, keyEdge, SILVER_KEY, SILVER_KEY_DOWN, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
-import { lightRig, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_KEY, NIGHT_KEY_DOWN, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
+import { setKnobFace } from '@components/controls/knobFace';
+import { DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, keyEdge, SILVER_KEY, SILVER_KEY_DOWN, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
+import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_KEY, NIGHT_KEY_DOWN, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_LIGHTS, type SilverLight } from './mobileMockFlag';
 
 export const SILVER_THEME_ID = 'silver-mock-';
@@ -127,7 +128,12 @@ const BUTTON = `${ROOT} [data-ui=button]:not(.btn-ghost,${NOT_KEY})`;
 const SMALL = `${ROOT} button:is(.btn-ghost,:not([data-ui])):not(${NOT_KEY})`;
 const ON = ':is([aria-pressed=true],[aria-checked=true],.btn-on,.btn-selected)';
 const TAB = `${ROOT} [role=tab]`;
-const KNOB = `${ROOT} .knob-body svg`;
+// The drawn 303 face (Db303KnobFace) is its own picture: the cap-and-skirt paint is for the Knob's own svg only.
+const KNOB = `${ROOT} .knob-body svg:not(.db303-face)`;
+// The real DB303 instrument editor (JC303StyledKnobPanel).
+const EDITOR = `${ROOT} .db303-editor`;
+const NIGHT_PAINT_ID = 'silver-hwl';
+const DB303_SILVER_BASE = '#c6c6d2';
 const FIELD = `${ROOT} :is(input:not([type]),input[type=text],input[type=number],input[type=search],textarea,[data-ui=select])`;
 const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,.border-b,.border-t,.border-l,.border-r):not(button,input,textarea,[data-ui])`;
 
@@ -190,7 +196,46 @@ ${KNOB}{border-radius:50%;background:${skirt};box-shadow:${night ? '3px 4px 5px 
 ${KNOB} path:first-of-type{stroke:${night ? wash(0.22) : 'rgba(18,18,20,.5)'}}
 ${KNOB} circle{fill:${night ? 'url(#silver-night-cap)' : 'url(#db303-cap)'};stroke:${night ? wash(0.6) : '#77787a'}}
 ${KNOB} line{stroke:${night ? 'var(--hwl-ink)' : '#121214'}}
-${PANEL}{${step}}`;
+${PANEL}{${step}}
+${editorCss(night, key, keyDown)}`;
+}
+
+/**
+ * The DB303 instrument editor as the 303 drawing (db303-silver-v7): flake case with moulded bands, the knobs drawn
+ * by Db303KnobFace over the real Knob, switches as a tall key under its lamp, tabs as a printed block beside a lamp
+ * and key, the scope as a dark window. Paint only: every control underneath is the real one.
+ */
+function editorCss(night: boolean, key: string, keyDown: string): string {
+  const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
+  // Toggle and the panel set their paint inline, so every declaration here has to win over a style attribute.
+  const must = (css: string): string => css.split(';').filter(Boolean).map((part) => `${part}!important`).join(';');
+  const ink = night ? 'var(--hwl-ink)' : '#121214';
+  const block = night ? '#0c0c0f' : '#38383b';
+  const frame = night ? '#000' : '#121214';
+  const lampOn = must(night ? NIGHT_LAMP_ON : SILVER_LAMP_ON);
+  const lampOff = must(night ? NIGHT_LAMP_OFF : SILVER_LAMP_OFF);
+  const selected = night ? NIGHT_DISPLAY : '#ff9a4d';
+  const tabBlock = `linear-gradient(${block},${block}) left/calc(100% - 46px) 100% no-repeat`;
+  return `${EDITOR}{border:0!important;border-radius:5px!important;box-shadow:${night ? `inset 1px 1px 0 ${wash(0.35)},0 2px 0 #000,5px 8px 14px rgba(0,0,0,.8)` : 'inset 1px 1px 0 #fff,inset -1px -1px 0 #938b94,0 2px 0 #85787d,5px 8px 14px rgba(10,8,16,.4)'}!important}
+${EDITOR} .knob-body svg:not(.db303-face){opacity:0}
+${night ? nightDrawnCss(`${EDITOR} .db303-face`) : ''}
+${EDITOR} :is(.knob-label,.knob-value,label,[style*="uppercase"]){color:${ink}!important;font-weight:500!important}
+${EDITOR} .text-xl{color:${ink};font-weight:300;font-style:normal;letter-spacing:0;padding-bottom:1px;border-bottom:4px double ${ink}}
+${EDITOR} .h-\\[2px\\]{opacity:1;background:${night ? '#000' : '#938b94'};box-shadow:${night ? `0 1px 0 ${wash(0.3)}` : '0 -1px 0 rgba(255,255,255,.6),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0'}}
+${EDITOR} .viz-frame{border:1px solid #0c0c0e;border-radius:2px;background-color:#1b1a1f;box-shadow:${night ? `inset 2px 3px 5px #000,1px 1px 1.5px ${wash(0.3)}` : 'inset 2px 3px 5px rgba(0,0,0,.8),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93,-1px 0 0 #a09da4,1px 0 0 #ebe9ee'}}
+${EDITOR} [role=tab]{position:relative;padding:3px 54px 3px 8px;border:0!important;border-radius:1px;color:#f4f4f6!important;background:${tabBlock}!important;box-shadow:inset 0 0 0 1.5px ${frame}!important;transform:none;transition:none}
+${EDITOR} [role=tab]::before{content:"";position:absolute;right:31px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;${lampOff}}
+${EDITOR} [role=tab]::after{content:"";position:absolute;right:5px;top:50%;width:22px;height:12px;margin-top:-6px;${key}}
+${EDITOR} [role=tab][aria-selected=true]{color:${selected}!important}
+${EDITOR} [role=tab][aria-selected=true]::before{${lampOn}}
+${EDITOR} [role=tab][aria-selected=true]::after{${keyDown}}
+${EDITOR} [role=tab]>span.rounded-full{${lampOn}}
+${EDITOR} [role=tab]>span.bg-dark-bgActive{${lampOff}}
+${EDITOR} .toggle-switch{position:relative;overflow:visible;width:22px!important;height:24px!important;margin-top:6px;padding:0!important;border:0!important;border-radius:1px!important;transition:none!important;${must(key)}}
+${EDITOR} .toggle-switch.toggle-on{${must(keyDown)}}
+${EDITOR} .toggle-thumb{display:none}
+${EDITOR} .toggle-switch::before{content:"";position:absolute;left:50%;top:-10px;width:8px;height:8px;margin-left:-4px;border-radius:50%;${lampOff}}
+${EDITOR} .toggle-on::before{${lampOn}}`;
 }
 
 function lookCss(theme: Theme, rig: LightRig | null): string {
@@ -201,8 +246,9 @@ function lookCss(theme: Theme, rig: LightRig | null): string {
   const metal = rig
     ? `background-image:${NIGHT_POOL},${NIGHT_UNLIT},${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE};background-size:auto,auto,auto,160px 160px;background-attachment:fixed,fixed,scroll,scroll`
     : `background-image:${FLAKE_IMAGE},${SILVER_POOL},${SILVER_SHADE};background-size:160px 160px,auto,auto;background-attachment:scroll,fixed,fixed`;
-  return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? Object.entries(rig).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
+  return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
 ${SURFACES}{${metal}}
+${EDITOR}{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
 ${controlCss(rig !== null)}`;
 }
 
@@ -238,6 +284,8 @@ const PanelLight: React.FC<{ initial: SilverLight }> = ({ initial }) => {
     <>
     {/* The knob cap gradient (url(#db303-cap)) lives in the 303 drawing's own defs. */}
     <Db303SilverDefs />
+    {/* The night paints of the drawn knob face (nightDrawnCss reads them through --hwl-paint-*). */}
+    <NightPaints id={NIGHT_PAINT_ID} />
     {/* The night cap: the lamp's rim and wash at the upper left, the fill lamp at the lower right (the mockup's cap paint). */}
     <svg width={0} height={0} aria-hidden className="absolute">
       <defs>
@@ -270,10 +318,12 @@ export function startSilverLook(initial: SilverLight): void {
   const real = useThemeStore.getState().getCurrentTheme;
   useThemeStore.setState({ getCurrentTheme: () => (useThemeStore.getState().currentThemeId.startsWith(SILVER_THEME_ID) ? current : real()) });
   style = document.head.appendChild(document.createElement('style'));
+  setKnobFace(Db303KnobFace);
   // A real theme picked in Settings shows as itself until a Panel light button is pressed again.
   useThemeStore.subscribe((state) => {
     const on = state.currentThemeId.startsWith(SILVER_THEME_ID);
     if (style) style.disabled = !on;
+    setKnobFace(on ? Db303KnobFace : null);
     document.documentElement.toggleAttribute('data-silver-look', on);
   });
   useInstrumentStore.subscribe((state, previous) => {

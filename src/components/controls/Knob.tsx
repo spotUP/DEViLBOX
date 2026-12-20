@@ -3,7 +3,8 @@
  * Supports automation, bipolar mode, logarithmic scaling, touch input, and more
  */
 
-import React, { useRef, useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import React, { useRef, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
+import { KnobFaceContext } from './knobFace';
 import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
@@ -123,6 +124,9 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   propsRef.current = props;
 
   const knobRef = useRef<HTMLDivElement>(null);
+  // Optional drawn face of the active look (see knobFace.ts); null in the normal app.
+  const Face = useContext(KnobFaceContext);
+  const faceRef = useRef<((norm: number) => void) | null>(null);
   const indicatorRef = useRef<SVGLineElement>(null);
   const arcRef = useRef<SVGPathElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -582,6 +586,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   useEffect(() => {
     const update = (norm01: number, value?: number) => {
       const safe = Math.max(0, Math.min(1, isNaN(norm01) ? 0 : norm01));
+      faceRef.current?.(safe);
       shownNormRef.current = safe;
       if (fastKey != null) fastPathShown.set(propsRef.current, safe);
       const lo = minRef.current;
@@ -762,6 +767,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
         >
           <i /><i /><i /><i />
         </span>
+        {Face && <Face px={knobSize} norm={Number.isFinite(displayNorm) ? Math.max(0, Math.min(1, displayNorm)) : 0} writer={faceRef} />}
       </div>
 
       {/* Value display */}

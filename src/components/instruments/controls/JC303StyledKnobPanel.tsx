@@ -5,6 +5,7 @@ import type { TB303Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { TB303_PRESETS, matchTB303Preset } from '@constants/tb303Presets';
 import { Knob } from '@components/controls/Knob';
+import { KnobFaceContext, useKnobFace } from '@components/controls/knobFace';
 import { tb303KnobTone } from './TB303ClassicKnobs';
 // Toggle import removed — no longer used in reference-matching layout
 import { getToneEngine } from '@engine/ToneEngine';
@@ -294,6 +295,8 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
 }) => {
   const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
   const pk = (key: string) => paramKeys?.[key] ?? key;
+  // A look may draw the knobs (see controls/knobFace.ts); null in every normal theme.
+  const knobFace = useKnobFace();
   // Defensive defaults — guard against partially-loaded configs from persistence
   const config: TB303Config = {
     ...DEFAULT_TB303,
@@ -459,12 +462,13 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
   };
 
   return (
+    <KnobFaceContext.Provider value={knobFace}>
     <div
       className="w-full overflow-x-auto overflow-y-hidden py-2 select-none"
       style={{ minHeight: `${totalHeight + 16}px` }}
     >
       <div
-        className="relative mx-auto bg-[#1a1a1a] rounded-xl shadow-lg border-b-4 border-r-2 border-dark-border/40 overflow-hidden"
+        className="db303-editor relative mx-auto bg-[#1a1a1a] rounded-xl shadow-lg border-b-4 border-r-2 border-dark-border/40 overflow-hidden"
         style={{
           width: `${PANEL_WIDTH}px`, height: `${totalHeight}px`, boxShadow: SOFT_SHADOW,
           background: 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)',
@@ -500,10 +504,12 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         <div style={style(670, 145, 65, 80)}><Knob disabled={off('volume')} paramKey={pk('volume')} value={config.volume ?? 0.75} min={0} max={1} defaultValue={0.75} onChange={(v) => onChange({ volume: v })} label="Level" size="md" color="#00ffff" formatValue={v => Math.round(v * 100) + '%'} /></div>
 
         {/* --- TAB BAR --- */}
-        <div style={{ position: 'absolute', left: 20, right: 20, top: 290, height: 30 }} className="flex items-center gap-1.5">
+        <div role="tablist" style={{ position: 'absolute', left: 20, right: 20, top: 290, height: 30 }} className="flex items-center gap-1.5">
           {tabDefs.map(t => (
             <button
               key={t.id}
+              role="tab"
+              aria-selected={effectiveTab === t.id}
               onClick={() => setActiveTab(t.id)}
               style={effectiveTab === t.id ? { boxShadow: SOFT_SHADOW } : undefined}
               className={clsx(
@@ -532,7 +538,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         </div>
 
         {/* --- TAB CONTENT --- */}
-        <div style={{ position: 'absolute', left: 0, right: 0, top: TAB_CONTENT_TOP, height: TAB_CONTENT_HEIGHT, zIndex: 5 }}>
+        <div className="db303-editor-page" style={{ position: 'absolute', left: 0, right: 0, top: TAB_CONTENT_TOP, height: TAB_CONTENT_HEIGHT, zIndex: 5 }}>
 
           {/* OSC Tab — Oscillator controls */}
           {effectiveTab === 'osc' && (
@@ -605,7 +611,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 <span className="text-[9px] font-bold text-accent-secondary/60 tracking-wider">WAVE</span>
                 <div className="flex gap-1.5 items-center">
                   {[0, 1, 2, 3, 4, 5].map(w => (
-                    <button key={w} disabled={off()} onClick={() => updateLfo({ enabled: true, waveform: w })} style={config.lfo?.waveform === w ? { boxShadow: 'var(--ft-soft-shadow, 0 0 8px rgba(168,85,247,0.4))' } : undefined} className={clsx("w-10 h-8 text-[10px] font-bold rounded-md border-2 transition-all", config.lfo?.waveform === w ? "bg-accent-secondary text-text-inverse border-accent-secondary" : "bg-dark-bg/50 text-accent-secondary/50 border-accent-secondary/25 hover:border-accent-secondary/50 hover:text-accent-secondary")}>
+                    <button key={w} aria-pressed={config.lfo?.waveform === w} disabled={off()} onClick={() => updateLfo({ enabled: true, waveform: w })} style={config.lfo?.waveform === w ? { boxShadow: 'var(--ft-soft-shadow, 0 0 8px rgba(168,85,247,0.4))' } : undefined} className={clsx("w-10 h-8 text-[10px] font-bold rounded-md border-2 transition-all", config.lfo?.waveform === w ? "bg-accent-secondary text-text-inverse border-accent-secondary" : "bg-dark-bg/50 text-accent-secondary/50 border-accent-secondary/25 hover:border-accent-secondary/50 hover:text-accent-secondary")}>
                       {['TRI', 'SAW', 'SAW▼', 'SQR', 'S&H', 'NSE'][w]}
                     </button>
                   ))}
@@ -640,7 +646,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   <span className="text-[8px] font-bold text-accent-error/60">SLIDE</span>
                   <div className="flex gap-1">
                     {(['linear', 'exponential'] as const).map(m => (
-                      <button key={m} disabled={off()} onClick={() => onChange({ slide: { ...configRef.current.slide, mode: m } })}
+                      <button key={m} aria-pressed={config.slide?.mode === m} disabled={off()} onClick={() => onChange({ slide: { ...configRef.current.slide, mode: m } })}
                         className={clsx("px-1.5 py-0.5 text-[9px] font-bold rounded border transition-all",
                           config.slide?.mode === m ? "bg-accent-error text-text-inverse border-accent-error" : "bg-dark-bg/50 text-accent-error/50 border-accent-error/25 hover:border-accent-error/50"
                         )}>
@@ -710,7 +716,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                       {[0, 1, 2, 3, 4].map(m => {
                         const activeMode = (config.chorus?.enabled && (config.chorus?.mode ?? 0) > 0) ? (config.chorus?.mode ?? 0) : 0;
                         return (
-                          <button key={m} disabled={off()} onClick={() => updateChorus({ mode: m, enabled: m > 0 })}
+                          <button key={m} aria-pressed={activeMode === m} disabled={off()} onClick={() => updateChorus({ mode: m, enabled: m > 0 })}
                             className={clsx("px-2.5 py-1 text-[10px] font-bold rounded border transition-all",
                               activeMode === m ? "bg-accent-success text-text-inverse border-accent-success" : "bg-dark-bg/50 text-accent-success/50 border-accent-success/25 hover:border-accent-success/50"
                             )}>
@@ -849,6 +855,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         </div>
       </div>
     </div>
+    </KnobFaceContext.Provider>
   );
 });
 
