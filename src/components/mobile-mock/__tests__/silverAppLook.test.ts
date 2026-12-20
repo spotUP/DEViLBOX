@@ -13,4 +13,10 @@ describe('silver app look contrast', () => {
       for (const row of rows.filter((candidate) => BODY_TEXT.includes(candidate.text))) expect(row.ratio, `${row.text} on ${row.surface}`).toBeGreaterThanOrEqual(row.text === 'textMuted' && row.surface.endsWith('under the pool') ? 4 : 4.5);
     });
   }
+
+  it('day: accent, warning, error and success print reads at 4.5:1 or more on every surface', () => {
+    const rows = silverContrast(silverTheme('day'), null).filter((row) => !BODY_TEXT.includes(row.text));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.ratio, `${row.text} on ${row.surface}`).toBeGreaterThanOrEqual(4.5);
+  });
 });

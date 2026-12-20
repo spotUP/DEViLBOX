@@ -18,7 +18,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { instrumentColor, washOn } from '@stores/instrumentCategoryColors';
 import { contrastRatio } from '@components/ui/controlColor';
 import { Button } from '@components/ui/Button';
-import { DB303_SILVER, Db303SilverDefs, FLAKE_IMAGE, SILVER_KEY, SILVER_KEY_DOWN, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
+import { DB303_SILVER, Db303SilverDefs, FLAKE_IMAGE, keyEdge, SILVER_KEY, SILVER_KEY_DOWN, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
 import { lightRig, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_KEY, NIGHT_KEY_DOWN, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_LIGHTS, type SilverLight } from './mobileMockFlag';
 
@@ -44,6 +44,19 @@ const DAY_TRACKER = {
   playbackCursor: '#c81e16',
   currentRowText: '#121214',
   accentGlow: 'rgba(200, 30, 22, 0.25)',
+} satisfies Partial<ThemeColors>;
+
+/**
+ * Coloured print on the metal by day: the 303's own accent tokens are lamp and cap colours (1.8 to 3.9:1 as text
+ * on the paint), so the whole-app look prints them darker. Each reads at 4.5:1 or more on every surface (test).
+ */
+const DAY_PRINT = {
+  accent: '#820f0b',
+  accentSecondary: DAY_TRACKER.cellInstrument,
+  accentHighlight: DAY_TRACKER.cellEffect,
+  warning: '#503a00',
+  error: DAY_TRACKER.cellAccent,
+  success: DAY_TRACKER.cellVolume,
 } satisfies Partial<ThemeColors>;
 
 const nightTracker = (rig: LightRig) => ({
@@ -84,7 +97,7 @@ export function silverTheme(light: SilverLight, color: string | null = null): Th
     ...modernTheme,
     id: `${SILVER_THEME_ID}${light}${light === 'colour' && color ? `-${color}` : ''}`,
     name: light === 'day' ? 'Silver' : 'Silver Night',
-    colors: { ...modernTheme.colors, ...(rig ? { ...tokenColors(NIGHT_TOKENS, rig), ...nightTracker(rig) } : { ...tokenColors(DB303_SILVER as Record<string, string>, null), ...DAY_TRACKER }) },
+    colors: { ...modernTheme.colors, ...(rig ? { ...tokenColors(NIGHT_TOKENS, rig), ...nightTracker(rig) } : { ...tokenColors(DB303_SILVER as Record<string, string>, null), ...DAY_PRINT, ...DAY_TRACKER }) },
   };
 }
 
@@ -107,7 +120,13 @@ export function silverContrast(theme: Theme, rig: LightRig | null): { text: stri
 const ROOT = 'html[data-silver-look]';
 const SURFACES = ['body', '.bg-dark-bg', '.bg-dark-bgSecondary', '.bg-dark-bgTertiary'].map((surface) => `${ROOT} ${surface}`).join(',');
 
-const BUTTON = `${ROOT} [data-ui=button]:not(.btn-ghost,.bg-transparent)`;
+/** Not keys: rows, menu entries, tabs, switches, text-like buttons and colour swatches (their inline colour is the content). */
+const NOT_KEY = '.bg-transparent,.w-full,.text-left,[role=tab],[role=option],[role=menuitem],[role=switch],.toggle-switch,[data-ui=select],[style*=background]';
+const BUTTON = `${ROOT} [data-ui=button]:not(.btn-ghost,${NOT_KEY})`;
+/** Toolbar icon buttons, channel-header buttons and plain <button>s: the small key. */
+const SMALL = `${ROOT} button:is(.btn-ghost,:not([data-ui])):not(${NOT_KEY})`;
+const ON = ':is([aria-pressed=true],[aria-checked=true],.btn-on,.btn-selected)';
+const TAB = `${ROOT} [role=tab]`;
 const KNOB = `${ROOT} .knob-body svg`;
 const FIELD = `${ROOT} :is(input:not([type]),input[type=text],input[type=number],input[type=search],textarea,[data-ui=select])`;
 const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,.border-b,.border-t,.border-l,.border-r):not(button,input,textarea,[data-ui])`;
@@ -122,7 +141,25 @@ function controlCss(night: boolean): string {
   const key = night ? NIGHT_KEY : SILVER_KEY;
   const keyDown = night ? NIGHT_KEY_DOWN : SILVER_KEY_DOWN;
   const ink = night ? 'var(--hwl-ink)' : '#232126';
-  const lit = night ? NIGHT_DISPLAY : '#c81e16';
+  // By day the lit legend is the lamp red printed darker: 4.8:1 on the pressed key's darkest part.
+  const lit = night ? NIGHT_DISPLAY : '#a3140e';
+  // The small key: the same cap and edge without the cast shadow (icon buttons sit 2 px apart) and without the press travel.
+  const edge = night ? keyEdge('#000', '#000') : keyEdge('#77787a', '#0e0e10');
+  const smallKey = key.slice(0, key.indexOf(edge) + edge.length);
+  const smallDown = keyDown.slice(0, keyDown.indexOf(edge) + edge.length);
+  const image = (css: string): string => /background-image:([^;]+)/.exec(css)?.[1] ?? 'none';
+  // The 303's lamp (LAMP_ON / LAMP_OFF) as a paint layer in the key's upper right corner: no element, no layout, no filter.
+  const lampAt = 'circle at calc(100% - 4px) 4px';
+  const lampOn = night
+    ? `radial-gradient(${lampAt},#fff 0,#fff3ec .8px,#ff7a66 1.7px,#e0281c 2.3px,#5a0e0a 2.7px,rgba(255,60,40,.6) 2.9px,rgba(255,60,40,0) 8px)`
+    : `radial-gradient(${lampAt},#fff 0,#ffd2c8 .7px,#f4554f 1.6px,#c2271f 2.3px,#7a1a16 2.7px,rgba(244,85,79,.5) 2.9px,rgba(244,85,79,0) 6px)`;
+  const lampOff = night
+    ? `radial-gradient(${lampAt},#5a2030 0,#2c0812 1.3px,#120306 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px)`
+    : `radial-gradient(${lampAt},#b06a80 0,#6b1a3b 1.1px,#3a0a1c 2.3px,#2a1820 2.7px,rgba(42,24,32,0) 2.9px)`;
+  // A tab is a printed block (the mockup's tab head and section title): light print on the dark block, the chosen one lit.
+  const block = night
+    ? `color:var(--hwl-ink);background-color:#0a0a0d;background-image:linear-gradient(180deg,${wash(0.26)},${wash(0.06)} 2px,${wash(0)} 4px);border-color:#000;border-radius:1px;box-shadow:inset 0 0 0 1px #000;transition:none`
+    : 'color:#f4f4f6;background-color:#38383b;background-image:none;border-color:#121214;border-radius:1px;box-shadow:inset 0 0 0 1.5px #121214;transition:none';
   // The thumb is a small key: the same face, with the edge only (a full key's cast shadow would leave the slot).
   const face = key.split(';').filter((part) => !part.startsWith('box-shadow')).map((part) => `${part}!important`).join(';');
   const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),1px 1px 1.5px ${wash(0.3)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
@@ -137,14 +174,21 @@ function controlCss(night: boolean): string {
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
   return `${BUTTON}{${key};color:${ink};transition:none}
 ${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${keyDown}}
-${BUTTON}:disabled{opacity:.55}
+${SMALL}{${smallKey};transition:none}
+${SMALL}${ON}{--color-text:${lit};color:${lit};${smallDown}}
+:is(${BUTTON},${SMALL})${ON}{background-image:${lampOn},${image(keyDown)}}
+:is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(key)}}
+${ROOT} button:not(${NOT_KEY}):disabled{opacity:.55}
+${TAB}{${block}}
+${TAB}[aria-selected=true]{--color-text:${night ? NIGHT_DISPLAY : '#ff9a4d'};color:${night ? NIGHT_DISPLAY : '#ff9a4d'};background-image:${lampOn}}
+${ROOT} .knob-label{color:${ink}}
 ${FIELD}{${window_}}
 ${ROOT} .toggle-switch{${slot}}
 ${ROOT} .toggle-thumb{${face};box-shadow:inset 1px 1px 0 ${night ? wash(0.7) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important}
 ${ROOT} .toggle-on{background-color:${night ? '#e0281c' : '#c2271f'}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)}
 ${KNOB}{border-radius:50%;background:${skirt};box-shadow:${night ? '3px 4px 5px rgba(0,0,0,.8)' : '2px 3px 4px rgba(10,8,16,.45)'}}
 ${KNOB} path:first-of-type{stroke:${night ? wash(0.22) : 'rgba(18,18,20,.5)'}}
-${KNOB} circle{fill:${night ? '#131317' : 'url(#db303-cap)'};stroke:${night ? wash(0.6) : '#77787a'}}
+${KNOB} circle{fill:${night ? 'url(#silver-night-cap)' : 'url(#db303-cap)'};stroke:${night ? wash(0.6) : '#77787a'}}
 ${KNOB} line{stroke:${night ? 'var(--hwl-ink)' : '#121214'}}
 ${PANEL}{${step}}`;
 }
@@ -194,6 +238,19 @@ const PanelLight: React.FC<{ initial: SilverLight }> = ({ initial }) => {
     <>
     {/* The knob cap gradient (url(#db303-cap)) lives in the 303 drawing's own defs. */}
     <Db303SilverDefs />
+    {/* The night cap: the lamp's rim and wash at the upper left, the fill lamp at the lower right (the mockup's cap paint). */}
+    <svg width={0} height={0} aria-hidden className="absolute">
+      <defs>
+        <linearGradient id="silver-night-cap" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+          <stop offset={0} style={{ stopColor: 'var(--hwl-rim)' }} />
+          <stop offset={0.08} style={{ stopColor: 'rgb(var(--hwl-wash-rgb))', stopOpacity: 0.85 }} />
+          <stop offset={0.24} stopColor="#1b1b20" />
+          <stop offset={0.6} stopColor="#0c0c0f" />
+          <stop offset={0.9} stopColor="#08080a" />
+          <stop offset={1} style={{ stopColor: 'rgb(var(--hwl-fill-rgb))', stopOpacity: 0.6 }} />
+        </linearGradient>
+      </defs>
+    </svg>
     <div className="fixed bottom-2 right-2 z-[99999] flex items-center gap-1 rounded border border-dark-border bg-dark-bgSecondary p-1">
       <span className="px-1 text-[10px] text-text-secondary">Panel light</span>
       {SILVER_LIGHTS.map((option) => (
