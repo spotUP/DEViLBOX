@@ -162,6 +162,31 @@ function isTextNote(head: Uint8Array): boolean {
   return printable >= head.length * 0.9;
 }
 
+/** First bytes that mark a program, archive, cartridge, picture, recording or instrument bank. */
+/* eslint-disable no-control-regex -- file signatures hold control bytes */
+const NON_SONG_MAGIC: readonly RegExp[] = [
+  /^MZ/, /^\0\0\x03\xf3/, /^[\xce\xcf]\xfa\xed\xfe/, /^\xca\xfe\xba\xbe/, /^Microsoft C\/C\+\+/, // DOS/Windows, Amiga, Mac programs, debug database
+  /^PK\x03\x04/, /^\x8bBACKUP/, /^Rar!/, /^7z\xbc\xaf/, /^\x1f\x8b/, /^..-lh\w-/s, /^ITSF/, // archives, Windows help
+  /^NES\x1a/, /^FDS\x1a/, // NES cartridge and disk images
+  /^GIF8/, /^BM.{4}\0{4}/s, /^\0\0\x01\0/, /^FORM.{4}ILBM/s, // pictures
+  /^OggS/, /^RIFF.{4}(AVI |WAVE)/s, // recordings
+  /^..ADLIB-/s, /^FTI/, // AdLib and FamiTracker instruments
+];
+/* eslint-enable no-control-regex */
+/**
+ * Files whose bytes carry no mark, so only their place tells them: the AdLib instrument bank beside Ken's songs, Sonix's
+ * own program parts, the data files of the NSF tools, and two drum samples in the Technocop source.
+ */
+const NON_SONG_PATH = /^(ad-lib\/ken's adlib music\/.*\/insts\.dat|sonix\/miscellaneous\/.*\.(tech|kybd|code)|nsf\/(chiptune tools|nsf players)\/.*\.(bin|dat|tmp)|nsf\/music source code\/.*\.s77)$/i;
+
+/** For a file no format claims only: archives and Amiga programs are real songs in the formats that use them. */
+export function holdsNoSong(path: string): boolean {
+  const head = headOf(path);
+  const text = Buffer.from(head).toString('latin1');
+  return NON_SONG_MAGIC.some((m) => m.test(text)) || isTextNote(head)
+    || NON_SONG_PATH.test(relative(SONGS_ROOT, path).split(sep).join('/'));
+}
+
 export interface SongGroup {
   /** Folder name, or `folder / machine` when the folder holds one subfolder per machine. */
   label: string;

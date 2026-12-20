@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import { basename, join } from 'path';
-import { SONGS_ROOT, isOpenable, songFolders, songGroups } from '../../../../scripts/lib/demoSongs';
+import { SONGS_ROOT, holdsNoSong, isOpenable, songFolders, songGroups } from '../../../../scripts/lib/demoSongs';
 import { gatherCompanions, resetCompanionIndexCache } from '../../import/companionFetch';
 import { demoSongEntries } from '../demoSongEntries';
 
@@ -40,6 +40,32 @@ describe('demo songs in the file dialog', () => {
 
   it('does not show a text file the server lists', () => {
     expect(shownIn('mike-davies', [])).toEqual([]);
+  });
+});
+
+/** The jukebox listed 10 rows of tools, ROMs, archives and instrument banks that no format claims (owner, 2026-12-20: hide them). */
+describe('jukebox rows no format claims', () => {
+  const { entries } = JSON.parse(readFileSync(join(SONGS_ROOT, 'index.json'), 'utf8')) as {
+    entries: Array<{ id: string; formatKey: string | null; files: string[] }>;
+  };
+  const unnamed = entries.filter((e) => e.formatKey === null);
+
+  it('lists no tool, ROM or archive', () => {
+    // nsf is a local folder that is not in git, so its files are only checked where they exist.
+    const files = unnamed.flatMap((e) => e.files).map((f) => join(process.cwd(), 'public', f)).filter((f) => existsSync(f));
+    expect(files.filter(holdsNoSong)).toEqual([]);
+    expect(entries.map((e) => e.id).filter((id) => /^(sonix-(tools|miscellaneous)|nsf-(NSFID|WAV Files|NSF Players))/.test(id))).toEqual([]);
+  });
+
+  it('keeps the rows that hold real songs', () => {
+    expect(unnamed.map((e) => e.id)).toEqual(expect.arrayContaining(['8 Voices', 'ace-tracker', 'ad-lib-FM Tracker', 'appetizer-lieder', 'behringer-td-3', 'bugmon']));
+  });
+
+  it('tells a tool from a song by its contents', () => {
+    const tools = readdirSync(join(SONGS_ROOT, 'sonix/tools')).filter((n) => !n.startsWith('.')).map((n) => join(SONGS_ROOT, 'sonix/tools', n));
+    expect(tools.length).toBeGreaterThan(0);
+    expect(tools.filter((f) => !holdsNoSong(f))).toEqual([]);
+    expect(holdsNoSong(join(SONGS_ROOT, 'ace-tracker/tiny.am'))).toBe(false);
   });
 });
 

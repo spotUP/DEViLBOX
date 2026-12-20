@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-20T11:54:47.244Z",
+  "generated": "2026-12-20T15:06:11.879Z",
   "perEntry": 6,
   "covered": 206,
   "entries": [
@@ -109,17 +109,6 @@
       "dir": "/data/songs/ad-lib/FM Tracker"
     },
     {
-      "id": "ad-lib-Ken's AdLib Music-unknown",
-      "label": "ad-lib / Ken's AdLib Music",
-      "formatKey": null,
-      "subformat": "Ken's AdLib Music",
-      "files": [
-        "/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/insts.dat"
-      ],
-      "total": 1,
-      "dir": "/data/songs/ad-lib/Ken's AdLib Music"
-    },
-    {
       "id": "ad-lib-Screamtracker 3 AdLib-s3m",
       "label": "ad-lib / Screamtracker 3 AdLib / ScreamTracker 3",
       "formatKey": "s3m",
@@ -145,17 +134,6 @@
       ],
       "total": 1,
       "dir": "/data/songs/ad-lib/Shadowlands"
-    },
-    {
-      "id": "ad-lib-Visual Composer-unknown",
-      "label": "ad-lib / Visual Composer",
-      "formatKey": null,
-      "subformat": "Visual Composer",
-      "files": [
-        "/data/songs/ad-lib/Visual Composer/OPLx/coop-Wendell Tucker/standard.bnk"
-      ],
-      "total": 1,
-      "dir": "/data/songs/ad-lib/Visual Composer"
     },
     {
       "id": "advanced-music-format",
@@ -1893,31 +1871,15 @@
       "formatKey": null,
       "subformat": "Chiptune Artists",
       "files": [
-        "/data/songs/nsf/Chiptune Artists/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_Canyon.nes",
-        "/data/songs/nsf/Chiptune Artists/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_DemoTracks.nes",
-        "/data/songs/nsf/Chiptune Artists/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_LikeTheWind.nes",
-        "/data/songs/nsf/Chiptune Artists/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_MermaysDenOST.nes",
-        "/data/songs/nsf/Chiptune Artists/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_OofMcBrewstersHauntedHouseAdventureOST.nes",
-        "/data/songs/nsf/Chiptune Artists/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_ProjectDART_OST.nes"
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GENSEQ.RSC",
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC1.ALL",
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC1.SEQ",
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC2.ALL",
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC2.SEQ",
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC3.ALL"
       ],
-      "total": 48,
+      "total": 26,
       "dir": "/data/songs/nsf/Chiptune Artists"
-    },
-    {
-      "id": "nsf-Chiptune Tools-unknown",
-      "label": "nsf / Chiptune Tools",
-      "formatKey": null,
-      "subformat": "Chiptune Tools",
-      "files": [
-        "/data/songs/nsf/Chiptune Tools/0CC-Famitracker 0.3.15.3 (2018)/0CC-FamiTracker.exe",
-        "/data/songs/nsf/Chiptune Tools/DPCMTool/dpcmtool.exe",
-        "/data/songs/nsf/Chiptune Tools/Dn-FamiTracker (2022.12.19)/Debug/Dn-FamiTracker.chm",
-        "/data/songs/nsf/Chiptune Tools/Dn-FamiTracker (2022.12.19)/Debug/Dn-FamiTracker.exe",
-        "/data/songs/nsf/Chiptune Tools/Dn-FamiTracker (2022.12.19)/Debug/Dn-FamiTracker.pdb",
-        "/data/songs/nsf/Chiptune Tools/Dn-FamiTracker (2022.12.19)/Debug/vc142.pdb"
-      ],
-      "total": 43,
-      "dir": "/data/songs/nsf/Chiptune Tools"
     },
     {
       "id": "nsf-Development-unknown",
@@ -1930,9 +1892,9 @@
         "/data/songs/nsf/Development/00-FF for ASL",
         "/data/songs/nsf/Development/BITMASK INIT",
         "/data/songs/nsf/Development/ETV D68 .nes",
-        "/data/songs/nsf/Development/FDS Explorer/FDSExplorer.exe"
+        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/001 Aniki.minigsf"
       ],
-      "total": 408,
+      "total": 329,
       "dir": "/data/songs/nsf/Development"
     },
     {
@@ -2009,64 +1971,6 @@
       "dir": "/data/songs/nsf/Development"
     },
     {
-      "id": "nsf-Music Source Code",
-      "label": "nsf / Music Source Code",
-      "formatKey": null,
-      "subformat": "Music Source Code",
-      "files": [
-        "/data/songs/nsf/Music Source Code/Technocop/TECHNOCOP/HRING.S77",
-        "/data/songs/nsf/Music Source Code/Technocop/TECHNOCOP/SNARDRUM.S77",
-        "/data/songs/nsf/Music Source Code/Technocop/TECHNOCOP/TEMP/TCSFXUK.DSM",
-        "/data/songs/nsf/Music Source Code/Technocop/TECHNOCOP/TEMP/TC_PL_FX.DSM",
-        "/data/songs/nsf/Music Source Code/Technocop/TECHNOCOP/TEMP/TECPLAT.DSM"
-      ],
-      "total": 5,
-      "dir": "/data/songs/nsf/Music Source Code"
-    },
-    {
-      "id": "nsf-NSF For Everdrive N8",
-      "label": "nsf / NSF For Everdrive N8",
-      "formatKey": null,
-      "subformat": "NSF For Everdrive N8",
-      "files": [
-        "/data/songs/nsf/NSF For Everdrive N8/8Bit Music Power (Music Player) (J) [!].nes",
-        "/data/songs/nsf/NSF For Everdrive N8/Erik The Viking An Hysterikal Voyage (NSF To NES Conversion By MrNorbert1994) (NTSC) (SFX) (U) [!] (NES - Dendy).nes",
-        "/data/songs/nsf/NSF For Everdrive N8/Erik The Viking An Hysterikal Voyage (NSF To NES Conversion By MrNorbert1994) (PAL) (SFX) (E) [!].nes",
-        "/data/songs/nsf/NSF For Everdrive N8/Gun Nac (NTSC- JP) (SFX) (NES - Dendy) (126 Tracks).nes",
-        "/data/songs/nsf/NSF For Everdrive N8/Gun Nac (NTSC- JP) (SFX) (NES - Dendy) (Reversed DPCM Bit Order) (126 Tracks).nes",
-        "/data/songs/nsf/NSF For Everdrive N8/Gun Nac (NTSC- US) (SFX) (63 Tracks).nes"
-      ],
-      "total": 12,
-      "dir": "/data/songs/nsf/NSF For Everdrive N8"
-    },
-    {
-      "id": "nsf-NSF Players-unknown",
-      "label": "nsf / NSF Players",
-      "formatKey": null,
-      "subformat": "NSF Players",
-      "files": [
-        "/data/songs/nsf/NSF Players/GNSF.exe",
-        "/data/songs/nsf/NSF Players/NSFLive 0.95.exe",
-        "/data/songs/nsf/NSF Players/NSFLive 0.98 2017 Version.exe",
-        "/data/songs/nsf/NSF Players/NSFLive 0.98 2017 Version.rar",
-        "/data/songs/nsf/NSF Players/NSFLive 0.98 2018 Version.exe",
-        "/data/songs/nsf/NSF Players/NSFLive 0.98 2018 Version.zip"
-      ],
-      "total": 59,
-      "dir": "/data/songs/nsf/NSF Players"
-    },
-    {
-      "id": "nsf-NSFID-unknown",
-      "label": "nsf / NSFID",
-      "formatKey": null,
-      "subformat": "NSFID",
-      "files": [
-        "/data/songs/nsf/NSFID/nsfid.exe"
-      ],
-      "total": 1,
-      "dir": "/data/songs/nsf/NSFID"
-    },
-    {
       "id": "nsf-VGM Files",
       "label": "nsf / VGM Files",
       "formatKey": "vgm",
@@ -2081,22 +1985,6 @@
       ],
       "total": 101,
       "dir": "/data/songs/nsf/VGM Files"
-    },
-    {
-      "id": "nsf-WAV Files",
-      "label": "nsf / WAV Files",
-      "formatKey": null,
-      "subformat": "WAV Files",
-      "files": [
-        "/data/songs/nsf/WAV Files/Cube Tech VT369 Audio Rips By NewRisingSun/Acrobatics.7z",
-        "/data/songs/nsf/WAV Files/Cube Tech VT369 Audio Rips By NewRisingSun/Air Buster.7z",
-        "/data/songs/nsf/WAV Files/Cube Tech VT369 Audio Rips By NewRisingSun/Air Socket.7z",
-        "/data/songs/nsf/WAV Files/Cube Tech VT369 Audio Rips By NewRisingSun/Animal Tennis.7z",
-        "/data/songs/nsf/WAV Files/Cube Tech VT369 Audio Rips By NewRisingSun/Backgammon.7z",
-        "/data/songs/nsf/WAV Files/Cube Tech VT369 Audio Rips By NewRisingSun/Ball Eliminator.7z"
-      ],
-      "total": 169,
-      "dir": "/data/songs/nsf/WAV Files"
     },
     {
       "id": "octamed-mmd0",
@@ -2649,36 +2537,6 @@
       ],
       "total": 2,
       "dir": "/data/songs/sonic-arranger"
-    },
-    {
-      "id": "sonix-miscellaneous-unknown",
-      "label": "sonix / miscellaneous",
-      "formatKey": null,
-      "subformat": "miscellaneous",
-      "files": [
-        "/data/songs/sonix/miscellaneous/amiga.kybd",
-        "/data/songs/sonix/miscellaneous/bootstrap",
-        "/data/songs/sonix/miscellaneous/colortone.kybd",
-        "/data/songs/sonix/miscellaneous/form.tech",
-        "/data/songs/sonix/miscellaneous/sampledsound.tech",
-        "/data/songs/sonix/miscellaneous/sonix.code"
-      ],
-      "total": 8,
-      "dir": "/data/songs/sonix/miscellaneous"
-    },
-    {
-      "id": "sonix-tools",
-      "label": "sonix / tools",
-      "formatKey": null,
-      "subformat": "tools",
-      "files": [
-        "/data/songs/sonix/tools/makecopy",
-        "/data/songs/sonix/tools/makeplay",
-        "/data/songs/sonix/tools/smuscopy",
-        "/data/songs/sonix/tools/smusinfo"
-      ],
-      "total": 4,
-      "dir": "/data/songs/sonix/tools"
     },
     {
       "id": "sound-images-Tony Williams",
@@ -94966,10 +94824,6 @@
     "composer-670-cdfm": "composer-670-cdfm-cdfm67",
     "deflemask-DevEd-dmf": "deflemask-DevEd",
     "formats-SUNTronicTunes-suntronic": "suntronic-suntronic",
-    "modland-uade_emsv6": "ems-emsv6",
-    "ad-lib-Ken's AdLib Music-paulRobotham": "ad-lib-Ken's AdLib Music-unknown",
-    "nsf-Music Source Code-dsm": "nsf-Music Source Code",
-    "nsf-Music Source Code-unknown": "nsf-Music Source Code",
-    "nsf-WAV Files-ufo": "nsf-WAV Files"
+    "modland-uade_emsv6": "ems-emsv6"
   }
 }

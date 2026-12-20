@@ -23,7 +23,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { FORMAT_REGISTRY, detectFormatFromContent } from '../src/lib/import/FormatRegistry';
 import { MODLAND_FORMAT, MODLAND_SONG, canonicalFormatKey } from '../src/lib/import/formatIdentity';
-import { SONGS_ROOT, dirs, listingFor, songGroups, webPath } from './lib/demoSongs';
+import { SONGS_ROOT, dirs, holdsNoSong, listingFor, songGroups, webPath } from './lib/demoSongs';
 
 const ROOT = process.cwd();
 const OUT = join(SONGS_ROOT, 'index.json');
@@ -151,11 +151,14 @@ for (const { label: dirLabel, dir, subformat, files } of groups) {
   }
 
   const several = byFormat.size > 1;
-  for (const [formatKey, group] of byFormat) {
+  for (const [formatKey, found] of byFormat) {
     if (formatKey) covered.add(formatKey);
     // Unnamed files in a folder of one format (nsf's tools and ROMs, sonix's
     // scripts) are not a format of their own. They stay in the file-name search.
     if (!formatKey && keysInFolder.get(topFolder(dirLabel))?.size === 1) continue;
+    // Tools, ROMs and archives are no row of their own either (owner, 2026-12-20); one possible song keeps the row.
+    const group = formatKey ? found : found.filter((f) => !holdsNoSong(f));
+    if (!group.length) continue;
     const def = formatKey ? FORMAT_REGISTRY.find((f) => f.key === formatKey) : undefined;
     // Only name the format in the label when the directory holds more than
     // one — otherwise every row would read "ahx / AHX".
