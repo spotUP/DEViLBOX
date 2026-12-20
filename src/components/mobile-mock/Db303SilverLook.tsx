@@ -1,11 +1,11 @@
 /**
  * The silver TB-303 look of the DB303 mock: the case, its three stepped bands, the knobs, keys, lamps and display
  * windows. Everything is our own drawing (gradients, shadows, one generated flake paint tile), measured from the
- * reference pictures in thoughts/shared/design/mobile-tablet/tb303-photo-analysis-2026-12-20.md.
+ * reference pictures (white balance corrected) in thoughts/shared/design/mobile-tablet/tb303-photo-analysis-2026-12-20.md.
  * Scoped to `.db303s`, so the theme look and every shared component stay untouched. Decorative hardware palette.
  * Mock code: demo state only.
  */
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 
 /**
@@ -73,10 +73,10 @@ box-shadow:0 0 0 1px #a19da9,0 -1px 0 1px #8e8995,0 1px 0 1px #dfdee6,inset 1px 
 .db303s .db303-scroll{background:${FLAKE},${POOL},${SHADE},#c6c6d2;background-attachment:local}
 .db303s .db303-groove{background:${POOL};border:0;border-radius:1px;box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(60,52,96,.2),inset -2px -2px 0 rgba(255,255,255,.5),0 0 0 1px #a39fac,0 -1px 0 1px #8e8995,0 1px 0 1px #e6e5ec}
 .db303s .db303-groove h2{margin:1.5px 1.5px 0;padding:6px 10px;background:${BLOCK};color:#f4f4f6}
-.db303s .db303-plate{height:44px;gap:7px}
+.db303s .db303-plate{height:44px;gap:7px;padding-right:8px;border-right:1px solid #232126}
 .db303s .db303-plate span{color:#232126;background:none}
 .db303s .db303-plate span:first-child{width:26px;height:26px;border:1.5px solid #232126;border-radius:1px}
-.db303s .db303-plate span:last-child{font-size:23px;font-weight:300;line-height:1;letter-spacing:0}
+.db303s .db303-plate span:last-child{font-size:23px;font-weight:300;line-height:1;letter-spacing:0;padding-bottom:1px;border-bottom:4px double #232126}
 .db303s .db303-scope{--color-accent:#ff5a4a;border:1px solid #0c0c0e;border-radius:2px;background-color:#1b1a1f;background-image:linear-gradient(158deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.03) 34%,rgba(255,255,255,0) 35%);box-shadow:inset 2px 3px 5px rgba(0,0,0,.8),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93,-1px 0 0 #a09da4,1px 0 0 #ebe9ee}
 .db303s button{${KEY};color:#232126}
 .db303s button[aria-pressed=true],.db303s button[aria-selected=true]{--color-text:#c81e16;color:#c81e16;${KEY_DOWN}}
@@ -103,55 +103,154 @@ export const Db303SilverDefs: React.FC = () => (
         <radialGradient id="db303-shadow"><stop offset="0.66" stopColor="#0a0810" stopOpacity={0.6} /><stop offset="0.84" stopColor="#0a0810" stopOpacity={0.22} /><stop offset="1" stopColor="#0a0810" stopOpacity={0} /></radialGradient>
         <linearGradient id="db303-skirt" x1="0.15" y1="0.1" x2="0.85" y2="0.9"><stop offset="0" stopColor="#b9b7bb" /><stop offset="0.45" stopColor="#8a888c" /><stop offset="1" stopColor="#555357" /></linearGradient>
         <linearGradient id="db303-disc" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#fff" /><stop offset="0.3" stopColor="#f3f3f3" /><stop offset="0.65" stopColor="#c9c9c9" /><stop offset="1" stopColor="#a6a6a8" /></linearGradient>
+        <linearGradient id="db303-chrome" x1="0.3" y1="0" x2="0.7" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="0.22" stopColor="#d9d9dd" /><stop offset="0.45" stopColor="#77787c" /><stop offset="0.56" stopColor="#ededf0" /><stop offset="0.78" stopColor="#a6a6aa" /><stop offset="1" stopColor="#5a5a5e" /></linearGradient>
         <linearGradient id="db303-cap" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#fdfdfd" /><stop offset="0.5" stopColor="#e2e2e3" /><stop offset="1" stopColor="#b4b4b6" /></linearGradient>
       </defs>
     </svg>
   </>
 );
 
-const KNOB_TICKS = Array.from({ length: 11 }, (_, i) => -150 + i * 30);
-
-/**
- * A panel knob built as on the reference: printed scale marks (thick one at the top), a grey skirt, a black
- * groove, a metal disc lit from the upper left, a knurl ring, a raised inner cap with a dark pointer notch,
- * and a soft shadow straight below. The drawn hardware pot (EurorackKnob: drag, arrow keys, slider role)
- * sits under the drawing and stays the finger target (46 px and up).
- */
-const wedge = (radius: number, angle: number, spread: number): string => {
-  const at = (deg: number) => `${(radius * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(-radius * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
-  return `M0 0L${at(angle - spread)}A${radius} ${radius} 0 0 1 ${at(angle + spread)}Z`;
-};
+/** Degrees clockwise from straight up to a point on the drawing. */
+const polar = (radius: number, deg: number): string => `${(radius * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(-radius * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
+const wedge = (radius: number, angle: number, spread: number): string => `M0 0L${polar(radius, angle - spread)}A${radius} ${radius} 0 0 1 ${polar(radius, angle + spread)}Z`;
+/** Turned metal: two bright and two dark cones that stay put while the cap turns. */
 const SHEEN: readonly (readonly [number, number, string, number])[] = [
   [-48, 26, '#fff', 0.45], [-48, 11, '#fff', 0.6], [132, 24, '#fff', 0.35], [132, 9, '#fff', 0.45],
   [42, 24, '#000', 0.1], [42, 10, '#000', 0.1], [222, 26, '#000', 0.13], [222, 11, '#000', 0.12],
 ];
+/** Half the angle the flat of a knob cap takes out of its circle: the straight edge is 72 percent of the cap width. */
+const FLAT = 46;
+/** A face that turns with the control, lit by the fixed lamp at the upper left: bright facing it, dark facing away. */
+const facing = (angle: number): string => {
+  const g = Math.round(152 + 72 * Math.cos(((angle + 45) * Math.PI) / 180));
+  return `rgb(${g - 8},${g},${g + 10})`;
+};
+/** Small knobs: 11 marks, a square block at the top. Large knobs: 21 marks, long and short in turn. */
+const TICKS: Record<'md' | 'lg', readonly (readonly [angle: number, length: number, width: number])[]> = {
+  md: Array.from({ length: 11 }, (_, i) => [-150 + i * 30, i === 5 ? 3 : 4, i === 5 ? 3 : 1] as const),
+  lg: Array.from({ length: 21 }, (_, i) => [-150 + i * 15, i % 2 ? 2.5 : 4.5, i === 10 ? 1.8 : 1.1] as const),
+};
 
+/**
+ * A panel knob built as on the reference: printed scale marks, a thin bright bezel, a black groove and a silver
+ * well; in the well a fluted cone, and on it the cap, a disc with one flat. The flat is the straight edge of the
+ * outline: a bevel falls from it to the rim and carries the pointer notch. The flat, the bevel and the notch
+ * turn with the value; the gradients and the sheen are the lamp and stay put. The drawn hardware pot
+ * (EurorackKnob: drag, arrow keys, slider role) sits under the drawing and stays the finger target (46 px and up).
+ */
 export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 'lg' }> = ({ label, initial, size }) => {
   const [value, setValue] = useState(initial);
-  const r = size === 'lg' ? 26 : 19;
+  const clip = `db303-flat-${useId().replace(/:/g, '')}`;
+  const lg = size === 'lg';
+  const r = lg ? 26 : 19;
   const half = r + 14;
+  // On the real unit the large knobs carry a wider cap on a lower cone than the small ones.
+  const cone = lg ? 23.5 : 16;
+  const cap = lg ? 19.5 : 12;
+  const angle = value * 300 - 150;
+  const flat = `M${polar(cap, angle + FLAT)}A${cap} ${cap} 0 1 1 ${polar(cap, angle - FLAT)}Z`;
+  const edge = cap * Math.cos((FLAT * Math.PI) / 180);
+  const reach = cap * Math.sin((FLAT * Math.PI) / 180);
   return (
     <div className="db303-cell flex flex-col items-center">
       <span className="knob-label text-[10px] text-text-primary">{label}</span>
       <svg width={half * 2} height={half * 2} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`} className="shrink-0 overflow-visible">
-        {KNOB_TICKS.map((a) => <line key={a} y1={-r - 9.5} y2={-r - 13.5} stroke={INK} strokeWidth={a === 0 ? 2.6 : 1} transform={`rotate(${a})`} />)}
+        {TICKS[size].map(([a, length, width]) => <line key={a} y1={-r - 9.5} y2={-r - 9.5 - length} stroke={INK} strokeWidth={width} transform={`rotate(${a})`} />)}
         <circle cx={1} cy={r * 0.5} r={r + 8} fill="url(#db303-shadow)" />
         <EurorackKnob cx={0} cy={0} radius={r + 2} value={value} onChange={setValue} label={label} />
         <g pointerEvents="none">
-          <circle r={r + 6.5} fill="url(#db303-skirt)" />
-          <circle r={r + 6.2} fill="none" stroke="#fff" strokeOpacity={0.45} strokeWidth={0.6} />
-          <circle r={r + 2.4} fill="#161618" />
-          <circle r={r} fill="url(#db303-disc)" />
-          <circle r={r - 0.4} fill="none" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.8} />
-          <circle r={r * 0.84} fill="none" stroke="#8a8a8d" strokeOpacity={0.75} strokeWidth={r * 0.1} pathLength={120} strokeDasharray="1 1" />
-          <circle cx={1} cy={1.8} r={r * 0.7} fill="#000" opacity={0.3} />
-          <circle r={r * 0.68} fill="url(#db303-cap)" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
-          {/* Turned metal: two bright and two dark cones that stay put while the pointer turns. */}
-          {SHEEN.map(([angle, spread, fill, opacity]) => <path key={`${angle}-${spread}`} d={wedge(r * 0.66, angle, spread)} fill={fill} opacity={opacity} />)}
-          <line y1={-r * 0.97} y2={-r * 0.48} stroke="#1c1c1e" strokeWidth={r > 24 ? 2.8 : 2.3} transform={`rotate(${value * 300 - 150})`} />
+          <circle r={r + 6.5} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
+          <circle r={r + 4.8} fill="#161618" />
+          <circle r={r + 3} fill="url(#db303-disc)" />
+          <circle cx={1.5} cy={cone * 0.16} r={cone + 1.5} fill="#000" opacity={0.3} />
+          <circle r={cone} fill="url(#db303-skirt)" />
+          <circle r={(cone + cap * 0.8) / 2} fill="none" stroke="#1d1d20" strokeOpacity={0.75} strokeWidth={cone - cap * 0.8} pathLength={lg ? 88 : 60} strokeDasharray="1 1" />
+          <circle r={cone - 0.3} fill="none" stroke="#fff" strokeOpacity={0.5} strokeWidth={0.6} />
+          {/* The camera looks from a little below, so the cap stands above the middle of its cone. */}
+          <g transform={`translate(0 ${-cone * 0.2})`}>
+            <clipPath id={clip}><path d={flat} /></clipPath>
+            <circle cx={0.8} cy={1.6} r={cap + 0.6} fill="#000" opacity={0.32} />
+            <g transform={`rotate(${angle})`}>
+              <path d={`M${-reach} ${-edge}L${reach} ${-edge}L${cap * 0.42} ${-cap * 0.92}L${-cap * 0.42} ${-cap * 0.92}Z`} fill={facing(angle)} stroke="#2a2a2e" strokeOpacity={0.5} strokeWidth={0.4} />
+            </g>
+            <path d={flat} fill="url(#db303-cap)" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
+            <g clipPath={`url(#${clip})`}>{SHEEN.map(([a, spread, fill, opacity]) => <path key={`${a}-${spread}`} d={wedge(cap * 0.96, a, spread)} fill={fill} opacity={opacity} />)}</g>
+            <g transform={`rotate(${angle})`}>
+              <line x1={-reach} x2={reach} y1={-edge} y2={-edge} stroke="#fff" strokeOpacity={0.95} strokeWidth={0.8} />
+              <line y1={-cap * 0.6} y2={-cap * 0.93} stroke="#1c1c1e" strokeWidth={lg ? 2.2 : 1.8} />
+              <line x1={lg ? -1.5 : -1.3} x2={lg ? -1.5 : -1.3} y1={-edge} y2={-cap * 0.93} stroke="#fff" strokeOpacity={0.85} strokeWidth={0.6} />
+            </g>
+          </g>
         </g>
       </svg>
       <span className="font-mono text-[10px] leading-tight text-text-secondary">{Math.round(value * 100)}</span>
+    </div>
+  );
+};
+
+const DIAL = 29;
+const DIAL_HALF = 33;
+const GRIP = DIAL - 7;
+const GRIP_WIDTH = 19;
+const GRIP_END = Math.sqrt(GRIP * GRIP - (GRIP_WIDTH * GRIP_WIDTH) / 4);
+/** The bar grip seen from above: a bar as long as the dish is wide, its ends cut round by the dish. */
+const GRIP_PATH = `M${-GRIP_WIDTH / 2} ${-GRIP_END}A${GRIP} ${GRIP} 0 0 1 ${GRIP_WIDTH / 2} ${-GRIP_END}L${GRIP_WIDTH / 2} ${GRIP_END}A${GRIP} ${GRIP} 0 0 1 ${-GRIP_WIDTH / 2} ${GRIP_END}Z`;
+const GRIP_TIP = `M${-GRIP_WIDTH / 2} ${-GRIP * 0.5}L${GRIP_WIDTH / 2} ${-GRIP * 0.5}L${GRIP_WIDTH / 2} ${-GRIP_END}A${GRIP} ${GRIP} 0 0 0 ${-GRIP_WIDTH / 2} ${-GRIP_END}Z`;
+
+/**
+ * The rotary selector of the reference (its mode and track switches): a mirror dish in a bright bezel and a black
+ * groove, as wide as a large knob, with a bar grip across it whose bevelled tip carries the notch. One printed dot
+ * per position on the bezel, a thin leader line to each printed name, the chosen name white on a charcoal block.
+ * A tap steps to the next position and wraps; a drag or the arrow keys turn it (EurorackKnob underneath, stepped).
+ * The names are print, not targets: the dial is the one finger target (66 px).
+ */
+export const Db303Selector: React.FC<{ label: string; options: readonly string[]; className?: string }> = ({ label, options, className = '' }) => {
+  const [index, setIndex] = useState(0);
+  const downY = useRef(0);
+  const last = Math.max(1, options.length - 1);
+  const step = Math.min(26, 110 / last);
+  const angleOf = (i: number): number => 90 + (i - (options.length - 1) / 2) * step;
+  const rowOf = (i: number): number => (i - (options.length - 1) / 2) * 12.5;
+  const angle = angleOf(index);
+  // Room for the printed names beside the dial: the widest name at 10 px, about 5.6 px a letter.
+  const legend = 10 + Math.max(...options.map((o) => o.length)) * 5.6;
+  return (
+    <div className={`db303-cell flex flex-col items-center ${className}`}>
+      <span className="knob-label text-[10px] text-text-primary">{label}</span>
+      <div className="db303-dial relative shrink-0" style={{ width: DIAL_HALF * 2 + 12 + legend, height: DIAL_HALF * 2 }}>
+        <svg width={DIAL_HALF * 2 + 14} height={DIAL_HALF * 2} viewBox={`${-DIAL_HALF} ${-DIAL_HALF} ${DIAL_HALF * 2 + 14} ${DIAL_HALF * 2}`} className="absolute left-0 top-0 overflow-visible"
+          onPointerDown={(e) => { downY.current = e.clientY; }}
+          onClick={(e) => { if (Math.abs(e.clientY - downY.current) < 4) setIndex((i) => (i + 1) % options.length); }}>
+          {options.map((o, i) => (
+            <g key={o}>
+              <path d={`M${polar(DIAL + 4.5, angleOf(i))}L${DIAL + 9} ${rowOf(i)}L${DIAL + 14} ${rowOf(i)}`} fill="none" stroke={INK} strokeWidth={0.7} />
+              <circle cx={(DIAL + 4.5) * Math.sin((angleOf(i) * Math.PI) / 180)} cy={-(DIAL + 4.5) * Math.cos((angleOf(i) * Math.PI) / 180)} r={1.7} fill={INK} />
+            </g>
+          ))}
+          <circle cx={1} cy={DIAL * 0.42} r={DIAL + 5} fill="url(#db303-shadow)" />
+          <EurorackKnob cx={0} cy={0} radius={DIAL - 5} value={index / last} onChange={(v) => setIndex(Math.round(v * last))} label={label} steps={last} formatValue={(v) => options[Math.round(v * last)] ?? ''} />
+          <g pointerEvents="none">
+            <circle r={DIAL} fill="url(#db303-cap)" stroke="#77787a" strokeWidth={0.5} />
+            <circle r={DIAL - 1.8} fill="#161618" />
+            <circle r={DIAL - 4} fill="url(#db303-chrome)" />
+            <circle r={DIAL - 4.3} fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={0.6} />
+            {/* The side of the bar that faces away from the lamp, and its shadow in the dish. */}
+            <g transform="translate(2.6 3.4)" opacity={0.35}><path d={GRIP_PATH} transform={`rotate(${angle})`} fill="#000" /></g>
+            <g transform="translate(1.5 1.9)"><path d={GRIP_PATH} transform={`rotate(${angle})`} fill="#55565b" /></g>
+            <g transform={`rotate(${angle})`}>
+              <path d={GRIP_PATH} fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
+              <path d={GRIP_TIP} fill={facing(angle)} />
+              <line x1={-GRIP_WIDTH / 2} x2={GRIP_WIDTH / 2} y1={-GRIP * 0.5} y2={-GRIP * 0.5} stroke="#fff" strokeOpacity={0.95} strokeWidth={0.8} />
+              <line y1={-GRIP * 0.62} y2={-GRIP + 0.8} stroke="#1c1c1e" strokeWidth={2} />
+              <line x1={-1.4} x2={-1.4} y1={-GRIP * 0.5} y2={-GRIP + 1} stroke="#fff" strokeOpacity={0.85} strokeWidth={0.6} />
+            </g>
+          </g>
+        </svg>
+        {options.map((o, i) => (
+          <span key={o} aria-hidden className="absolute -translate-y-1/2 px-[3px] text-[10px] leading-[12px] whitespace-nowrap rounded-[1px]"
+            style={{ left: DIAL_HALF + DIAL + 14, top: DIAL_HALF + rowOf(i), ...(i === index ? { background: BLOCK, color: '#f4f4f6' } : { color: '#232126' }) }}>{o}</span>
+        ))}
+      </div>
     </div>
   );
 };

@@ -108,3 +108,54 @@ Owner on version 3 (`28de3401a3`): knobs, buttons and displays are approved; "ca
 - Box metrics (padding, margin, border width) of every panel are unchanged; only paint changed.
 - Scroll areas use `background-attachment: local` (new class `db303-scroll` on the tab content), so the paint moves with the controls.
 - Silver grid cells share three row tracks (label above, control, text below) through `subgrid`, so a wrapped label grows away from its control. The theme look keeps its old grid.
+
+## Knob outline and selectors, version 5
+Owner on version 4 (`92e3e8088f`): "the feeling of the 303 knobs are good the shape is wrong, it has a straight edge and it has a different kind of select button", then "we need the details" and "that image is a good realistic ref in general minus the yellow tint, the white point is off". Reference: `tb303-panel.jpg` (1656 x 814, front view from slightly below).
+
+### White balance
+The photo has a yellow cast. A 40 x 20 patch of bare silver in the knob band (offset 1000, 250) reads RGB 188 188 183. A scratch copy was corrected with red x 0.997, green x 0.997, blue x 1.024, which makes that patch neutral. Shapes and relative brightness were read from the corrected copy. No colour was moved from the photo into the product: our silver palette is unchanged and stays neutral.
+
+### Small knobs (Tuning, Cut Off Freq, Resonance, Env Mod, Decay, Accent)
+- Each knob sits in a round well: thin light bezel, black groove, light dish floor. Black ring about 88 px across in the photo.
+- The knob is narrow: a darker fluted cone, about 57 px, flares out below a bright top cap of about 42 px. Because the camera looks from below, the cone shows mostly under the cap.
+- The cap is not round. It is a circle with one straight chord: a "D". The flat is on the pointer side and at right angles to the pointer.
+- From the chord a bevel slopes down to the rim. The pointer is a short notch on this bevel. The bevel is light blue-grey when it faces the light and dark when turned away.
+- The cap top is plain satin metal with no inner raised ring.
+- The D turns with the value. The highlight on the cap does not: it stays toward the upper left.
+- Scale: 11 printed marks; the top mark is a small square block, the others short lines.
+
+### Large knobs (Tempo, Volume)
+- Same D cap, but the cap dominates: ring 120 px, cone 95 px, cap 80 px. The chord is about 0.7 of the cap diameter.
+- Scale marks alternate long and short. The end marks are slanted and carry words (Slow / Fast).
+
+### Selectors (Track / Pattern Group with 7 positions, Mode with 4 positions)
+- A mirror-chrome dish in a bezel with a black groove, about 125 px: as wide as a large knob.
+- A bar grip runs across the full diameter, about 38 percent of the diameter wide. Its ends are cut round by the dish. Flat matt top, darker side face toward the lower right, chamfered tip with a short notch as pointer.
+- One printed dot per position around the bezel, each with a printed name: plain text or white text in a black box. Thin bracket lines join positions to a group name.
+
+### What ours did differently (version 4)
+- Knob: a full round disc with a knurl ring, a concentric raised cap and a radial pointer line. No straight edge, no bevel, no flared fluted cone, no well floor.
+- Choices: drop-down fields and button rows. No rotary selector at all.
+
+### What changed
+- Knob (`Db303Knob`): well with bezel, groove and floor; fluted cone; D cap whose chord and bevel turn with the value. The cap gradient and sheen are fixed and only clipped by the turning D, so the light stays still. The bevel grey is computed from its facing to the upper-left light. Sizes: medium cap 12, cone 16, well 25.5 units (66 px cell); large cap 19.5, cone 23.5 (80 px cell). Material, light and shadow are those of version 3.
+- Selector (`Db303Selector`): chrome dish, bar grip with bevelled tip and notch, one printed dot per position with a leader line to its printed name; the chosen name is white on a charcoal block. 66 px high, the same as a medium knob, so rows stay level. Drag, arrow keys or tap (tap steps to the next position and wraps). The whole dial is the touch target.
+- Theme look: both looks now use one row rule (`DB303_ROWS_CSS`, three shared row tracks through `subgrid`). It reaches the parts of the shared Knob by class name; the Knob component is unchanged.
+
+### Control mapping
+| Real control | Ours |
+|---|---|
+| Small knob | all medium knobs |
+| Large knob (Tempo, Volume) | large knobs |
+| Rotary bar selector | Filter, LFO Wave, Speed, Muffler, Oversampling, Dimension Mode, Overdrive Model (7 dials, silver look) |
+| Chrome key with lamp | the 10 on/off switches (unchanged) |
+| none (no fixed positions) | Engine and Preset stay sunken display windows: a preset list has no fixed number of positions |
+
+### Details from the photo
+Added: square top scale mark; long and short marks on large knobs; knob well with bezel, groove and floor; fluted cone; selector position dots, leader lines and boxed chosen name; printed divider line right of the name plate; double rule under the name.
+Left out: small triangles above the jack labels (our layout has no jacks); slanted end marks with words (no room at five columns, and our values show as numbers); bracket lines to group names (our positions have no groups); screws (none visible in the photo).
+
+### Still different from the photo
+- Our cone ribs are a concentric dashed ring; the photo shows long radial flutes in perspective, and a taller cap.
+- The real grip is mirror chrome with reflections and reaches nearer the dish rim; ours is matt.
+- Our pointer notch reaches a little onto the cap top so it reads at phone size.

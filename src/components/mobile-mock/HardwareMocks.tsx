@@ -9,7 +9,7 @@ import { TabStrip } from '@components/ui/TabStrip';
 import { DemoKnob, noise } from '@components/drafts/draftParts';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 import { Jack, Led, ModulePanel, PANEL_INK, PanelLabel, PushButton } from '@components/instruments/hardware/eurorack/ModulePanel';
-import { DB303_SILVER, Db303Knob, Db303SilverDefs, Db303Switch } from './Db303SilverLook';
+import { DB303_SILVER, Db303Knob, Db303Selector, Db303SilverDefs, Db303Switch } from './Db303SilverLook';
 import { LabeledSelect, TopBar, TouchButton, TouchToggle, Waveform, useForm, type Form } from './mockParts';
 import {
   DB303_CONTROLS, ELEMENTS_BUTTONS, ELEMENTS_EXCITER, ELEMENTS_JACKS, ELEMENTS_LEDS, ELEMENTS_MODELS, ELEMENTS_RESONATOR, ELEMENTS_SETTINGS,
@@ -56,6 +56,8 @@ const Db303ControlView: React.FC<{ control: Db303Control; size?: 'md' | 'lg' }> 
       </div>
     );
   }
+  // Silver: every fixed choice is a rotary selector; a long name takes a third column for its printed legend.
+  if (silver) return <Db303Selector label={control.label} options={control.options ?? []} className={(control.options ?? []).some((o) => o.length > 12) ? 'col-span-3' : 'col-span-2'} />;
   if (control.kind === 'select') return <LabeledSelect label={control.label} options={control.options ?? []} className="col-span-2 w-full px-1" />;
   return (
     <div className="col-span-full w-full px-1 flex flex-col gap-1">
@@ -68,20 +70,32 @@ const Db303ControlView: React.FC<{ control: Db303Control; size?: 'md' | 'lg' }> 
 };
 
 /**
- * Silver: every cell lays its three parts (label above, control, text below) on three row tracks shared by the whole
- * grid row, so a label that wraps grows away from the control and never moves it: knobs and switches of one row stay
- * on one line. The row gap is a cell margin, because a gap would also open between the three parts.
+ * Every cell lays its three parts (label above, control, text below) on three row tracks shared by the whole grid
+ * row, so a label that wraps grows away from the control and never moves it. Knobs and selectors sit in the middle
+ * of the control track and a switch fills it, so all control tops of one row are level. The row gap is a cell
+ * margin, because a gap would also open between the three parts. Every cell of a look has the same inner gap:
+ * a cell with its own gap would sit half the difference lower than its neighbours. Both looks: the theme look reaches the parts of
+ * the shared Knob by their class names, the Knob itself is unchanged.
  */
-const DB303_ROW_TRACKS = 'gap-y-0 -mt-3 [&>*]:mt-3 [&>*]:[grid-row:span_3] [&>.db303-cell]:!grid [&>.db303-cell]:[grid-template-rows:subgrid] [&>.db303-cell]:justify-items-center [&>.db303-cell>.knob-label]:self-end [&>.db303-cell>div]:row-start-2 [&>.db303-cell>div]:self-center [&>.db303-cell>span:last-child]:self-start [&>.db303-cell>div+span]:row-start-3';
+const DB303_ROWS_CSS = `
+.db303-rows{row-gap:0;margin-top:-12px}
+.db303-rows>*{margin-top:12px;grid-row:span 3}
+.db303-rows>:is(.db303-cell,.knob-container){display:grid;grid-template-rows:subgrid;justify-items:center;row-gap:4px}
+.db303s .db303-rows>.db303-cell{row-gap:0}
+.db303-rows>:is(.db303-cell,.knob-container)>.knob-label{align-self:end}
+.db303-rows>:is(.db303-cell,.knob-container)>:is(svg,.knob-body,.db303-dial){grid-row-start:2;align-self:center}
+.db303-rows>.db303-cell>[role=switch]{grid-row-start:2;align-self:stretch}
+.db303-rows>:is(.db303-cell,.knob-container)>:is(.knob-value,span:last-child){grid-row-start:3;align-self:start}
+`;
 
-const Db303Grid: React.FC<{ section: Db303Section; cols: string; size?: 'md' | 'lg'; className?: string }> = ({ section, cols, size, className = '' }) => {
-  const silver = useContext(Db303Silver);
+const Db303Grid: React.FC<{ section: Db303Section; cols: string; size?: 'md' | 'lg'; className?: string }> = ({ section, cols, size, className = '' }) => (
   // Long full-word labels wrap inside their column instead of running into the next knob.
-  const grid = `grid ${cols} gap-x-1 justify-items-center items-end [&>*]:!w-full [&>*]:!min-w-0 [&_.knob-label]:whitespace-normal [&_.knob-label]:text-center [&_.knob-label]:leading-tight`;
-  const cells = db303Section(section).map((c) => <Db303ControlView key={c.id} control={c} size={size} />);
-  if (!silver) return <div className={`${grid} gap-y-3 ${className}`}>{cells}</div>;
-  return <div className={`flow-root ${className}`}><div className={`${grid} ${DB303_ROW_TRACKS}`}>{cells}</div></div>;
-};
+  <div className={`flow-root ${className}`}>
+    <div className={`db303-rows grid ${cols} gap-x-1 justify-items-center items-end [&>*]:!w-full [&>*]:!min-w-0 [&_.knob-label]:whitespace-normal [&_.knob-label]:text-center [&_.knob-label]:leading-tight`}>
+      {db303Section(section).map((c) => <Db303ControlView key={c.id} control={c} size={size} />)}
+    </div>
+  </div>
+);
 
 const Db303NamePlate: React.FC = () => (
   <div className="db303-plate shrink-0 flex items-center gap-2">
@@ -122,7 +136,7 @@ export const Db303Mock: React.FC = () => {
   const panelStyle = look === 'silver' ? DB303_SILVER : undefined;
   const lookSwitch = <Db303LookSwitch look={look} onChange={setLook} />;
   const scope = <Waveform seed={5} played={1} className="db303-scope h-9" />;
-  return <Db303Silver.Provider value={look === 'silver'}>{look === 'silver' && <Db303SilverDefs />}{db303Layout(form, panelStyle, lookSwitch, scope)}</Db303Silver.Provider>;
+  return <Db303Silver.Provider value={look === 'silver'}><style>{DB303_ROWS_CSS}</style>{look === 'silver' && <Db303SilverDefs />}{db303Layout(form, panelStyle, lookSwitch, scope)}</Db303Silver.Provider>;
 };
 
 const db303Layout = (form: Form, panelStyle: React.CSSProperties | undefined, lookSwitch: React.ReactNode, scope: React.ReactNode): React.ReactElement => {
