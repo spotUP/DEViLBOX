@@ -41,7 +41,7 @@ const NAME_SIZE = 32;
 const NUM_INSTRUMENTS = 32;
 const INSTRUMENT_BASE = 0x0414;
 const INSTRUMENT_SIZE = 16;
-const NUM_SYNTHS = 16; // instruments 1-16 play a 32-byte wave, 17-32 a sample
+export const NUM_SYNTHS = 16; // instruments 1-16 play a 32-byte wave, 17-32 a sample
 const SYNTH_WAVE_BYTES = 32;
 const SYNTH_BLOCK_BYTES = 64; // the wave, then the parameters
 const MAX_PATTERN_OFFSET = 0x12;
@@ -187,7 +187,8 @@ function readInstrument(data: Uint8Array, view: DataView, i: number): Instrument
     end = Math.max(end, repeatEnd);
   }
   const inst = createSamplerInstrument(i + 1, name, data.subarray(start, end), volume, AMIGA_RATE_AT_C2, loopStart, loopEnd);
-  // The record opens the synth editor; the start wave stays the keyboard voice's sample.
+  // The record opens the synth editor and gives a key the player's own voice (keyVoiceConfig); the start wave stays as
+  // the sample that the list and a sample-only export (MOD, XM) read.
   const synTracker = decodeSynTrackerSynth(data, i);
   return { ...inst, metadata: { ...inst.metadata, bank }, ...(synTracker && { synTracker }) };
 }

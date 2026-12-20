@@ -1,0 +1,106 @@
+--- a/include/nuade/players/syntracker.h	2026-12-20 13:52:14
++++ b/include/nuade/players/syntracker.h	2026-12-20 13:52:14
+@@ -147,6 +147,7 @@
+     StkVoice voices[STK_VOICES];
+     StkChipRam ram;
+     bool looped;
++    bool key_only; // keyboard voice (DEViLBOX, nuade-wasm/patches/0010): the voices run, the sequencer does not
+     int shown_position;
+     int shown_row;
+ } StkSong;
+@@ -188,6 +189,15 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ StkPlayer* stk_from_nuade(NuadeSong* song);
+ 
++// Keyboard voice (DEViLBOX, nuade-wasm/patches/0010): a second player on the song's module plays single notes of one
++// instrument through the player's own cell start and per-tick routines, with no sequencer running.
++// stk_key_park holds the sequencer of a player that stk_start has just started (its voices are silent).
++void stk_key_park(StkPlayer* player);
++// Starts `note` (an index into the period table, 0 = period 6832) with the 0-based `instrument` on `voice`. False when
++// either is outside the module's range.
++bool stk_key_on(StkPlayer* player, int voice, int instrument, int note);
++void stk_key_off(StkPlayer* player, int voice);
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/players/syntracker/syntracker.c	2026-12-20 13:52:14
++++ b/players/syntracker/syntracker.c	2026-12-20 13:52:15
+@@ -574,13 +574,11 @@
+     }
+ }
+ 
+-// Decode the row's cell of one voice.
+-static void play_voice_row(StkPlayer* p, int voice) {
++// Play one cell on a voice.
++static void play_cell(StkPlayer* p, int voice, Track track, StkCell cell) {
+     const StkModule* m = &p->module;
+     StkSong* s = &p->song;
+     StkVoice* v = &s->voices[voice];
+-    const Track track = track_at(m, voice, s->position);
+-    const StkCell cell = cell_at(m, track.pattern, s->row);
+     const int8_t column = (int8_t)cell.instrument;
+ 
+     if (column >= COLUMN_SWAP) {
+@@ -624,6 +622,12 @@
+     apply_effect(p, v, track.pattern, cell, track.transpose);
+ }
+ 
++// Decode the row's cell of one voice.
++static void play_voice_row(StkPlayer* p, int voice) {
++    const Track track = track_at(&p->module, voice, p->song.position);
++    play_cell(p, voice, track, cell_at(&p->module, track.pattern, p->song.row));
++}
++
+ // One row: every voice decodes its cell, the row counter advances.
+ static void play_row(StkPlayer* p) {
+     StkSong* s = &p->song;
+@@ -705,10 +709,12 @@
+ StkTickResult stk_tick(StkPlayer* player, NuadeVoices* voices) {
+     StkSong* s = &player->song;
+     s->looped = false;
+-    s->tick++;
+-    if (s->tick == s->speed) {
+-        s->tick = 0;
+-        play_row(player);
++    if (!s->key_only) {
++        s->tick++;
++        if (s->tick == s->speed) {
++            s->tick = 0;
++            play_row(player);
++        }
+     }
+     update_voices(player);
+     for (int i = 0; i < STK_VOICES; i++) {
+@@ -717,6 +723,31 @@
+     return (StkTickResult) { .looped = s->looped };
+ }
+ 
++void stk_key_park(StkPlayer* player) {
++    player->song.key_only = true;
++}
++
++bool stk_key_on(StkPlayer* player, int voice, int instrument, int note) {
++    if (voice < 0 || voice >= STK_VOICES || instrument < 0 || instrument >= STK_INSTRUMENTS || note < 0
++        || note >= PERIOD_COUNT) {
++        return false;
++    }
++    StkVoice* v = &player->song.voices[voice];
++    v->arpeggio_speed = 1;
++    v->arpeggio_ticks = 0;
++    v->arpeggio_phase = 0;
++    const StkCell cell = { .note = (uint8_t)(note + 1), .instrument = (uint8_t)(instrument + 1) };
++    play_cell(player, voice, (Track) { 0 }, cell);
++    return true;
++}
++
++// The player switches the DMA of every voice on in every tick, so a key ends with the volume.
++void stk_key_off(StkPlayer* player, int voice) {
++    if (voice >= 0 && voice < STK_VOICES) {
++        player->song.voices[voice].volume = 0;
++    }
++}
++
+ const char* stk_instrument_name(const StkPlayer* player, int instrument) {
+     return instrument >= 0 && instrument < STK_INSTRUMENTS ? player->names[instrument] : "";
+ }

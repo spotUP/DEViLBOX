@@ -149,12 +149,12 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
   },
   LMESynth: {
     name: 'Leggless Music Editor',
-    description: 'Leggless Music Editor (Amiga). The player generates a pulse wave every tick and changes its width. A key has no sound yet: the instrument sounds only when the song plays.',
+    description: 'Leggless Music Editor (Amiga). The player generates a pulse wave every tick and changes its width. A key plays it on the same player.',
     color: 'var(--color-success)',
   },
   GlueMonSynth: {
     name: 'GlueMon',
-    description: 'GlueMon by GlueMaster / Northstar (Amiga). Every voice loops its own short wave; the fourth voice can play eight built-in drum sounds. A key has no sound yet: the instrument sounds only when the song plays.',
+    description: 'GlueMon by GlueMaster / Northstar (Amiga). Every voice loops its own short wave; the fourth voice can play eight built-in drum sounds. A key plays it on the same player.',
     color: 'var(--color-success)',
   },
   UADESynth: {

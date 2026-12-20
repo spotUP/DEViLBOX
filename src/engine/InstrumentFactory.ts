@@ -39,6 +39,9 @@ import { RobHubbardSynth } from './robhubbard/RobHubbardSynth';
 import { HippelStSynth, hippelStInstrumentIndex } from './hippelst/HippelStSynth';
 import { MedleySynth } from './medley/MedleySynth';
 import { AProSysSynth } from './aprosys/AProSysSynth';
+import { SynTrackerSynth } from './syntracker/SynTrackerSynth';
+import { LMESynth } from './lme/LMESynth';
+import { GlueMonSynth } from './gluemon/GlueMonSynth';
 import { SteveTurnerSynth } from './steveturner/SteveTurnerSynth';
 import { StartrekkerAMSynth } from './startrekker-am/StartrekkerAMSynth';
 import { SidMon1Synth } from './sidmon1/SidMon1Synth';
@@ -981,13 +984,17 @@ export class InstrumentFactory {
         instrument = mdlSynth;
         break;
       }
-      case 'AProSysSynth': {
-        const apsSynth = new AProSysSynth();
-        apsSynth.setInstrumentNumber(config.id);
-        apsSynth.setInstrument().catch(err =>
-          console.error('[InstrumentFactory] AProSys keyboard voice load failed:', err)
+      case 'AProSysSynth':
+      case 'SynTrackerSynth':
+      case 'LMESynth':
+      case 'GlueMonSynth': {
+        const KeySynth = { AProSysSynth, SynTrackerSynth, LMESynth, GlueMonSynth }[config.synthType];
+        const keySynth = new KeySynth();
+        keySynth.setInstrumentNumber(config.id);
+        keySynth.setInstrument().catch(err =>
+          console.error(`[InstrumentFactory] ${config.synthType} keyboard voice load failed:`, err)
         );
-        instrument = apsSynth;
+        instrument = keySynth;
         break;
       }
       case 'HippelStSynth': {

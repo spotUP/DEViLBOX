@@ -1,0 +1,117 @@
+--- a/include/nuade/players/gluemon.h	2026-12-20 13:52:14
++++ b/include/nuade/players/gluemon.h	2026-12-20 13:52:15
+@@ -93,6 +93,12 @@
+     uint32_t noise_seed;
+     int8_t noise[GM_NOISE_BYTES]; // the buffer the noise commands play
+     GmVoice voices[GM_VOICES];
++    // keyboard voice (DEViLBOX, nuade-wasm/patches/0012)
++    bool key_only;    // the fourth voice runs, the sequencer does not
++    bool key_pending; // the next tick starts this key where the sequencer would play its row
++    bool key_drum;    // the key is a percussion command: its period slides
++    uint8_t key_instrument;
++    uint8_t key_note;
+ };
+ 
+ // The eagleplayer's Check2 (the two marker longwords), plus the bounds this port needs: the position table ends with
+@@ -131,6 +137,17 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ GmPlayer* gm_from_nuade(NuadeSong* song);
+ 
++// Keyboard voice (DEViLBOX, nuade-wasm/patches/0012): a second player on the song's module plays single notes through
++// the player's own note start, percussion and volume decay, with no sequencer running. Keys sound on the fourth voice,
++// the one the percussion commands are bound to.
++// gm_key_park holds the sequencer of a player that gm_start has just started (its voices are silent).
++void gm_key_park(GmPlayer* player);
++// Starts a key at the next tick. `instrument` 0..3: the waveform and decay of that voice, at `note` (an index into the
++// period table, 0 = period 3424); 0xC8..0xCF: that percussion command, which has its own period. False when a number is
++// out of range, or the module has no percussion.
++bool gm_key_on(GmPlayer* player, int instrument, int note);
++void gm_key_off(GmPlayer* player);
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/players/gluemon/gluemon.c	2026-12-20 13:52:14
++++ b/players/gluemon/gluemon.c	2026-12-20 13:52:15
+@@ -211,18 +211,46 @@
+     player->pattern = pattern;
+ }
+ 
++// Starts the pending key; a percussion command's period slides from then on.
++
++static void play_key(GmPlayer* player) {
++    if (!player->key_pending) {
++        if (player->key_drum) {
++            slide_percussion(player);
++        }
++        return;
++    }
++    GmVoice* voice = &player->voices[GM_PERCUSSION_VOICE];
++    player->key_pending = false;
++    player->key_drum = gm_is_command(player->key_instrument);
++    if (player->key_drum) {
++        voice->envelope = player->module.envelope[GM_PERCUSSION_VOICE];
++        play_percussion(player, player->key_instrument);
++        return;
++    }
++    voice->envelope = player->module.envelope[player->key_instrument];
++    nuade_paula_channel_dma_off(&voice->paula);
++    voice->paula.lc = gm_wave(&player->module, player->key_instrument);
++    nuade_paula_channel_dma_on(&voice->paula);
++    start_note(voice, (uint8_t)(player->key_note << 1)); // a note byte is twice the index
++}
++
+ GmTickResult gm_tick(GmPlayer* player, NuadeVoices* voices) {
+     GmTickResult result = { 0 };
+     make_noise(player);
+     for (uint32_t i = 0; i < GM_VOICES; i++) {
+         decay_volume(&player->voices[i]);
+     }
+-    player->tick++;
+-    if (player->tick >= player->module.speed) {
+-        step_row(player, &result.looped);
+-        play_row(player);
+-    } else if (player->module.percussion) {
+-        slide_percussion(player);
++    if (player->key_only) {
++        play_key(player);
++    } else {
++        player->tick++;
++        if (player->tick >= player->module.speed) {
++            step_row(player, &result.looped);
++            play_row(player);
++        } else if (player->module.percussion) {
++            slide_percussion(player);
++        }
+     }
+     for (uint32_t i = 0; i < GM_VOICES; i++) {
+         // AUDxVOL is the voice volume (a word) times DeliTracker's master volume and balance (both 64), shifted right
+@@ -233,6 +261,28 @@
+     return result;
+ }
+ 
++void gm_key_park(GmPlayer* player) {
++    player->key_only = true;
++}
++
++bool gm_key_on(GmPlayer* player, int instrument, int note) {
++    const bool command = instrument >= 0 && instrument <= UINT8_MAX && gm_is_command((uint8_t)instrument);
++    if (command ? !player->module.percussion
++                : instrument < 0 || instrument >= GM_VOICES || note < 0 || note >= GM_PERIOD_COUNT) {
++        return false;
++    }
++    player->key_pending = true;
++    player->key_instrument = (uint8_t)instrument;
++    player->key_note = command ? 0 : (uint8_t)note;
++    return true;
++}
++
++void gm_key_off(GmPlayer* player) {
++    player->key_pending = false;
++    player->key_drum = false;
++    player->voices[GM_PERCUSSION_VOICE].volume = 0;
++}
++
+ void gm_title(const GmPlayer* player, char out[GM_NAME_LENGTH + 1]) {
+     size_t length = 0;
+     for (size_t i = 0; i < GM_NAME_LENGTH; i++) {

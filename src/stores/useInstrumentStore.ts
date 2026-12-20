@@ -59,7 +59,6 @@ import { applyWavesampleIdMap } from '@engine/musicline/wavesampleCleanup';
 import { isSynthAllowed, formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
 import { instrumentLockFormatId, instrumentNameLimit, capInstrumentName, type SongCapabilityInput } from '@/lib/formats/songCapabilities';
 import { notify } from './useNotificationStore';
-import { KEYLESS_REPLAYER_SYNTH_TYPES } from '@/engine/wholeSongSynths';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { FurnaceParser } from '@/lib/import/formats/FurnaceParser';
 import { DefleMaskParser } from '@/lib/import/formats/DefleMaskParser';
@@ -1298,9 +1297,6 @@ export const useInstrumentStore = create<InstrumentStore>()(
       if (config?.name) config = { ...config, name: capName(config.name) };
       const built = buildInstrumentConfig(0, config);
       if (refuseSynth(built.synthType)) return -1;
-      if (built.synthType && KEYLESS_REPLAYER_SYNTH_TYPES.has(built.synthType)) {
-        notify.warning(`${built.name || built.synthType} has no keyboard voice yet: it plays only inside a loaded song of its format.`);
-      }
       // A sample instrument in a song with a slot limit (a loaded MOD/S3M) takes the lowest empty
       // slot or is refused, the addInstrument allocator: a new id past the limit is silent and lost on save.
       if ((built.synthType === 'Sampler' || built.synthType === 'Player') && sampleSlotLimitNow() !== null) {

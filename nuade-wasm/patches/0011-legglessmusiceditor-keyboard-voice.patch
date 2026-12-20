@@ -1,0 +1,138 @@
+--- a/include/nuade/players/legglessmusiceditor.h	2026-12-20 13:52:14
++++ b/include/nuade/players/legglessmusiceditor.h	2026-12-20 13:52:15
+@@ -167,6 +167,12 @@
+     LmeModule module;
+     bool ended;
+     LmeVoice voices[LME_VOICES];
++    // keyboard voice (DEViLBOX, nuade-wasm/patches/0011)
++    bool key_only;    // the voices run, the sequencer does not
++    bool key_pending; // the next tick starts this key where the sequencer would start its event
++    uint32_t key_voice;
++    uint16_t key_instrument;
++    uint16_t key_period;
+ };
+ 
+ // The eagleplayer's Check2 (the "LME" mark and a zero longword at 0x24) plus what its InitPlayer checks, plus the
+@@ -199,6 +205,15 @@
+ // The player's state behind a song it opened; 0 when the song is another player's.
+ LmePlayer* lme_from_nuade(NuadeSong* song);
+ 
++// Keyboard voice (DEViLBOX, nuade-wasm/patches/0011): a second player on the song's module plays single notes of one
++// instrument through the player's own note start and per-tick routines, with no sequencer running.
++// lme_key_park holds the sequencer of a player that lme_start has just started (its voices are silent).
++void lme_key_park(LmePlayer* player);
++// Starts `note` (an index into the period table, 0 = period 856) with instrument record `instrument` on `voice` at the
++// next tick. False when either is outside the module's range, or the record cannot be played (an empty or bad one).
++bool lme_key_on(LmePlayer* player, uint32_t voice, uint32_t instrument, uint32_t note);
++void lme_key_off(LmePlayer* player, uint32_t voice);
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/players/legglessmusiceditor/legglessmusiceditor.c	2026-12-20 13:52:14
++++ b/players/legglessmusiceditor/legglessmusiceditor.c	2026-12-20 13:52:15
+@@ -57,6 +57,8 @@
+         return false;
+     }
+     player->ended = false;
++    player->key_only = false;
++    player->key_pending = false;
+     for (uint32_t i = 0; i < LME_VOICES; i++) {
+         const uint32_t list = lme_position_list(&player->module, subsong, i);
+         player->voices[i] = (LmeVoice) {
+@@ -411,6 +413,15 @@
+         lme_wave_step(&voice->sound.wave);
+         fill_wave(voice);
+     }
++}
++
++static void play_key(LmePlayer* player) {
++    LmeVoice* voice = &player->voices[player->key_voice];
++    voice->arpeggio.length = 0;
++    voice->slide = (LmeSlideState) { 0 };
++    select_instrument(player, voice, player->key_instrument);
++    start_note(voice, player->key_voice, player->key_period, false);
++    player->key_pending = false;
+ }
+ 
+ LmeTickResult lme_tick(LmePlayer* player, NuadeVoices* voices) {
+@@ -428,7 +439,10 @@
+     run_arpeggios(player);
+     run_envelopes(player);
+     run_retriggers(player);
+-    for (uint32_t ch = 0; ch < LME_VOICES; ch++) {
++    if (player->key_pending) {
++        play_key(player);
++    }
++    for (uint32_t ch = 0; ch < LME_VOICES && !player->key_only; ch++) {
+         LmeVoice* voice = &player->voices[ch];
+         voice->duration_ticks--;
+         if (voice->duration_ticks == 0 && !next_event(player, ch, &result.looped)) {
+@@ -451,6 +465,35 @@
+     return player->module.grid_ticks;
+ }
+ 
++void lme_key_park(LmePlayer* player) {
++    player->key_only = true;
++}
++
++bool lme_key_on(LmePlayer* player, uint32_t voice, uint32_t instrument, uint32_t note) {
++    uint16_t period = 0;
++    if (voice >= LME_VOICES || instrument >= player->module.instrument_count || note > UINT16_MAX
++        || !lme_note_period((uint16_t)note, 0, &period) || !lme_instrument_ok(&player->module, instrument)) {
++        return false;
++    }
++    player->key_pending = true;
++    player->key_voice = voice;
++    player->key_instrument = (uint16_t)instrument;
++    player->key_period = period;
++    return true;
++}
++
++// The stop event's DMA off, and nothing left that would start the voice again.
++void lme_key_off(LmePlayer* player, uint32_t voice) {
++    player->key_pending = false;
++    if (voice < LME_VOICES) {
++        LmeVoice* v = &player->voices[voice];
++        nuade_paula_channel_dma_off(&v->paula);
++        v->loop_pending = false;
++        v->dma_start = false;
++        v->sound.retrigger.period = 0;
++    }
++}
++
+ LmeVoiceState lme_voice_state(const LmePlayer* player, int voice) {
+     const LmeVoice* v = &player->voices[voice];
+     return (LmeVoiceState) { .period = v->shown_period, .instrument = v->shown_instrument };
+--- a/players/legglessmusiceditor/lme_internal.h	2026-12-20 13:52:14
++++ b/players/legglessmusiceditor/lme_internal.h	2026-12-20 13:52:15
+@@ -42,6 +42,9 @@
+ // notes, instruments, samples. Sets `grid_ticks`.
+ bool lme_module_validate(LmeModule* module);
+ 
++// Whether record `index` (below instrument_count) holds a sample inside the file or a wave the replayer can step.
++bool lme_instrument_ok(const LmeModule* module, uint32_t index);
++
+ // Where the position list of `voice` in `subsong` starts (a file offset).
+ uint32_t lme_position_list(const LmeModule* module, uint32_t subsong, uint32_t voice);
+ 
+--- a/players/legglessmusiceditor/lme_module.c	2026-12-20 13:52:14
++++ b/players/legglessmusiceditor/lme_module.c	2026-12-20 13:52:15
+@@ -340,7 +340,7 @@
+     return ok;
+ }
+ 
+-static bool instrument_ok(const LmeModule* module, uint32_t index) {
++bool lme_instrument_ok(const LmeModule* module, uint32_t index) {
+     const LmeInstrument instrument = lme_instrument(module, index);
+     if (instrument.wave.type != LmeWaveType_Sample) {
+         return wave_widths_ok(&instrument);
+@@ -383,7 +383,7 @@
+             return false;
+         }
+         if (!walk->instrument_checked[event->instrument]) {
+-            if (!instrument_ok(walk->module, event->instrument)) {
++            if (!lme_instrument_ok(walk->module, event->instrument)) {
+                 return false;
+             }
+             walk->instrument_checked[event->instrument] = true;

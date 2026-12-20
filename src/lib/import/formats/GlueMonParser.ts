@@ -84,14 +84,14 @@ const WAVES = 0x1e;
 const WAVE_BYTES = 32;
 
 /** "RM" in the last two bytes of voice 4's envelope: the player then plays drum commands on voice 4. */
-const isPercussion = (buf: Uint8Array): boolean => buf[0x1a] === 0x52 && buf[0x1b] === 0x4d;
+export const isGlueMonPercussion = (buf: Uint8Array): boolean => buf[0x1a] === 0x52 && buf[0x1b] === 0x4d;
 
 /**
  * The sounds the player has (gluemon.c). Every note voice plays its own wave with its own envelope. In a percussion
  * song voice 4 plays the eight drum commands instead.
  */
 const instrumentCount = (buf: Uint8Array): number =>
-  isPercussion(buf) ? GLUE_FIRST_DRUM_INSTRUMENT - 1 + GLUE_DRUMS.length : NUM_CHANNELS;
+  isGlueMonPercussion(buf) ? GLUE_FIRST_DRUM_INSTRUMENT - 1 + GLUE_DRUMS.length : NUM_CHANNELS;
 
 /** The parameters of one instrument (0-based) as the player uses them; null when the file has no such instrument. */
 export function readGlueMonInstrument(buf: Uint8Array, index: number): InstrumentParameterGroup[] | null {
@@ -103,7 +103,7 @@ export function readGlueMonInstrument(buf: Uint8Array, index: number): Instrumen
       return [`Bytes ${i * 8} to ${i * 8 + 7}`, Array.from(buf.subarray(at, at + 8), (b) => (b << 24) >> 24).join(' ')];
     }),
   });
-  const drum = isPercussion(buf) ? GLUE_DRUMS[index + 1 - GLUE_FIRST_DRUM_INSTRUMENT] : undefined;
+  const drum = isGlueMonPercussion(buf) ? GLUE_DRUMS[index + 1 - GLUE_FIRST_DRUM_INSTRUMENT] : undefined;
   if (drum) {
     return [
       { label: 'Drum command', rows: [
@@ -185,7 +185,7 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
   //
   // Sentinels: 0xFF = rest/hold, 0xFE = note-off → empty. Voice 4 of a percussion song holds drum commands: each shows
   // the note its sound starts on and its own instrument; every other voice plays its own wave.
-  const isPercussionSong = isPercussion(buf);
+  const isPercussionSong = isGlueMonPercussion(buf);
   const isDrumLane = (ch: number | undefined): boolean => isPercussionSong && ch === 3;
   const decodeGlueCell = (raw: Uint8Array, fileOffset?: number): TrackerCell => {
     const v = raw[0];

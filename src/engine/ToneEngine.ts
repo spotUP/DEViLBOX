@@ -8,9 +8,8 @@ import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
 import { audibleShift } from '@/lib/amiga/audibleShift';
-import { isWholeSongSynth, KEYLESS_REPLAYER_SYNTH_TYPES } from './wholeSongSynths';
-import { keyOnWholeSongPlayer } from './wholeSongKeyboard';
-import { getSynthInfo } from '@constants/synthCategories';
+import { isWholeSongSynth } from './wholeSongSynths';
+import { keyVoiceConfig } from './keyVoiceConfig';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
 import { watchSignal, isSounding, subscribeSounding } from './audio/signalPresence';
@@ -1192,6 +1191,7 @@ export class ToneEngine {
     usage?: ReadonlyMap<number, ReadonlySet<number>>,
     notes?: ReadonlyMap<number, ReadonlySet<number>>,
   ): Promise<void> {
+    configs = configs.map(keyVoiceConfig);
     // Bump generation to invalidate any in-flight preload
     const generation = ++this.preloadGeneration;
 
@@ -1234,7 +1234,7 @@ export class ToneEngine {
       // WASM player-pool synths — each has a fixed-size pool, must dedup
       'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'SidMon1Synth', 'DigMugSynth', 'JxsSynth', 'ProTrekkrSynth',
       'FredSynth', 'OctaMEDSynth',
-      'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth',
+      'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth',
       'DavidWhittakerSynth', 'SonicArrangerSynth',
       'InStereo2Synth', 'InStereo1Synth', 'StartrekkerAMSynth',
       'DeltaMusic1Synth', 'DeltaMusic2Synth',
@@ -1410,10 +1410,11 @@ export class ToneEngine {
    * Creates instances if needed and waits for their AudioWorklet WASM to be ready.
    */
   public async ensureWASMSynthsReady(configs: InstrumentConfig[], usage?: ReadonlyMap<number, ReadonlySet<number>>): Promise<void> {
+    configs = configs.map(keyVoiceConfig);
     const wasmConfigs = configs.filter((c) => 
       ['TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'Narrator', 'DECtalk', 'PinkTrombone', 'Synare', 'DubSiren', 'SpaceLaser', 'Furnace', 'HivelySynth', 'UADESynth', 'UADEEditableSynth', 'SymphonieSynth', 'MusicLineSynth',
        'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'DigMugSynth', 'JxsSynth', 'ProTrekkrSynth', 'FCSynth', 'FredSynth', 'TFMXSynth',
-       'OctaMEDSynth', 'SidMon1Synth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'DavidWhittakerSynth',
+       'OctaMEDSynth', 'SidMon1Synth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'DavidWhittakerSynth',
        'SonicArrangerSynth', 'InStereo2Synth', 'InStereo1Synth', 'DeltaMusic1Synth', 'DeltaMusic2Synth',
        'StartrekkerAMSynth', 'SunVoxSynth', 'JamCrackerSynth', 'MaxTraxSynth', 'PreTrackerSynth', 'FuturePlayerSynth',
        'KlysSynth', 'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'OPL3'].includes(c.synthType || '') ||
@@ -1429,7 +1430,7 @@ export class ToneEngine {
       if (c.synthType === 'HivelySynth' || c.synthType === 'UADESynth' || c.synthType === 'UADEEditableSynth' || c.synthType === 'SymphonieSynth' || c.synthType === 'MusicLineSynth' || c.synthType === 'JamCrackerSynth' || c.synthType === 'MaxTraxSynth' || c.synthType === 'PreTrackerSynth' || c.synthType === 'FuturePlayerSynth' || c.synthType === 'TFMXSynth' || c.synthType === 'FCSynth' || c.synthType === 'C64SID'
         || c.synthType === 'SoundMonSynth' || c.synthType === 'SidMonSynth' || c.synthType === 'SidMon2Synth' || c.synthType === 'SidMon1Synth' || c.synthType === 'DigMugSynth' || c.synthType === 'JxsSynth' || c.synthType === 'ProTrekkrSynth'
         || c.synthType === 'FredSynth' || c.synthType === 'OctaMEDSynth'
-        || c.synthType === 'HippelCoSoSynth' || c.synthType === 'RobHubbardSynth' || c.synthType === 'SteveTurnerSynth' || c.synthType === 'HippelStSynth' || c.synthType === 'MedleySynth' || c.synthType === 'AProSysSynth'
+        || c.synthType === 'HippelCoSoSynth' || c.synthType === 'RobHubbardSynth' || c.synthType === 'SteveTurnerSynth' || c.synthType === 'HippelStSynth' || c.synthType === 'MedleySynth' || c.synthType === 'AProSysSynth' || c.synthType === 'SynTrackerSynth' || c.synthType === 'LMESynth' || c.synthType === 'GlueMonSynth'
         || c.synthType === 'DavidWhittakerSynth' || c.synthType === 'SonicArrangerSynth'
         || c.synthType === 'InStereo2Synth' || c.synthType === 'InStereo1Synth' || c.synthType === 'StartrekkerAMSynth'
         || c.synthType === 'DeltaMusic1Synth' || c.synthType === 'DeltaMusic2Synth'
@@ -1467,6 +1468,7 @@ export class ToneEngine {
    * Call this before triggerNoteAttack for FurnaceDispatch and other WASM synths.
    */
   public async ensureInstrumentReady(config: InstrumentConfig): Promise<void> {
+    config = keyVoiceConfig(config);
     // Lazily-registered synths (all MAME chips) are invisible to the sync
     // SynthRegistry.get inside getInstrument until their loader has run —
     // without this await, a cold-created instrument silently falls back to a
@@ -2121,6 +2123,7 @@ export class ToneEngine {
    * Create or get instrument (per-channel to avoid automation conflicts)
    */
   public getInstrument(instrumentId: number, config: InstrumentConfig, channelIndex?: number): Tone.ToneAudioNode | DevilboxSynth | null {
+    config = keyVoiceConfig(config);
     // Ensure Tone.js context matches our native context — prevents cross-context
     // AudioNode errors when creating instruments after libopenmpt/UADE playback
     if (this._nativeContext && Tone.getContext().rawContext !== this._nativeContext) {
@@ -2145,7 +2148,7 @@ export class ToneEngine {
       'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'InStereo2WasmSynth', 'SonicArrangerWasmSynth',
       'InStereo1WasmSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
       'FCSynth', 'TFMXSynth', 'MusicLineSynth', 'SymphonieSynth', 'SunVoxSynth',
-      'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'StartrekkerAMSynth',
+      'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'StartrekkerAMSynth',
       'OctaMEDSynth', 'DavidWhittakerSynth', 'SunTronicSynth',
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
       'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular',
@@ -2776,6 +2779,9 @@ export class ToneEngine {
       case 'HippelStSynth':
       case 'MedleySynth':
       case 'AProSysSynth':
+      case 'SynTrackerSynth':
+      case 'LMESynth':
+      case 'GlueMonSynth':
       case 'SteveTurnerSynth':
       case 'DavidWhittakerSynth':
       case 'SonicArrangerSynth':
@@ -2920,7 +2926,6 @@ export class ToneEngine {
           break;
         }
         if (isWholeSongSynth(config.synthType)) {
-          if (KEYLESS_REPLAYER_SYNTH_TYPES.has(synthTypeStr)) keyOnWholeSongPlayer(getSynthInfo(config.synthType!).name);
           instrument = null;
           break;
         }
@@ -3281,6 +3286,7 @@ export class ToneEngine {
     channelIndex?: number,
     hammer?: boolean
   ): void {
+    config = keyVoiceConfig(config);
     recordNoteTrigger('triggerNoteAttack', instrumentId, note, channelIndex);
     const keyed = period === undefined; // keyboardPeriod below gives a key a period too
     const givenVelocity = velocity; // a retry after load scales it again, so it gets the unscaled one
@@ -3656,6 +3662,7 @@ export class ToneEngine {
     config: InstrumentConfig,
     channelIndex?: number
   ): void {
+    config = keyVoiceConfig(config);
     notifyInstrumentRelease(instrumentId);
 
     // AU bridge instruments — route MIDI noteOff via bridge WebSocket
@@ -3848,6 +3855,7 @@ export class ToneEngine {
     accent: boolean = false,
     slide: boolean = false
   ): void {
+    config = keyVoiceConfig(config);
     recordNoteTrigger('triggerPolyNoteAttack', instrumentId, note);
     if (config.synthType === 'SuperCollider') {
       console.log('[SC:ToneEngine] triggerPolyNoteAttack called — id:', instrumentId, 'note:', note, 'synthType:', config.synthType, 'binary:', config.superCollider?.binary ? `${config.superCollider.binary.length}b` : 'EMPTY');
@@ -4168,6 +4176,7 @@ export class ToneEngine {
     nnaAction: number = 0,  // IT New Note Action: 0=Cut, 1=Cont, 2=Off, 3=Fade
     hammer?: boolean        // TT-303 hammer: legato without pitch glide
   ): void {
+    config = keyVoiceConfig(config);
     recordNoteTrigger('triggerNote', instrumentId, note, channelIndex, time);
     velocity = keyboardVelocity(config.metadata?.modPlayback, velocity, this.amigaPeriodSong, period);
     period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period, config.sample?.detune);
