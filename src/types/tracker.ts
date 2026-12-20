@@ -193,6 +193,8 @@ export interface ChannelData {
   rowLanes?: number[];
   /** Text columns the channel is wide, the same in every pattern of the song; absent: one. */
   textLanes?: number;
+  /** Effect columns each text column draws: the most any of its rows uses in the whole song. Absent: channelMeta.effectCols in each. */
+  laneEffectCols?: number[];
   muted: boolean;
   solo: boolean;
   collapsed: boolean; // Collapse channel to narrow width

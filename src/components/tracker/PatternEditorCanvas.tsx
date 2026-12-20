@@ -60,7 +60,7 @@ import { haptics } from '@/utils/haptics';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
-import { rowAtUnits, rowTop } from '@/lib/tracker/rowHeights';
+import { rowAtUnits, rowTop, textLaneLeft, textLanesWidth } from '@/lib/tracker/rowHeights';
 import { createChannelRowsClock, createRowProgressClock, sharedRowOfChannels } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { displayRingTime } from '@engine/audioLatency';
@@ -638,8 +638,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (showAcid ? td3FlagBlockWidth(CW) : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
-        // A channel with several text columns (ChannelData.textLanes, rowHeights.ts) is that many cells wide.
-        minWidths.push((channel?.textLanes ?? 1) * (noteWidth + paramWidth + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom) + laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1'));
+        // A channel with several text columns (ChannelData.textLanes, rowHeights.ts) holds them side by side, each as
+        // wide as the effect columns it draws; the padding is the channel's, once.
+        minWidths.push(textLanesWidth(channel?.textLanes ?? 1, channel?.laneEffectCols, effectCols, noteWidth + paramWidth, effectCellWidth(CW, channel?.channelMeta?.effectNotation))
+          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom + laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1'));
       }
     }
 
@@ -841,37 +843,43 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       }
     }
 
-    // A column with rows of unequal height: the row drawn under the pointer (the inverse of the renderer's placement).
-    // With several text columns (rowHeights.ts) the pointer's text column picks the row, and x counts from that column.
-    const rowTops = pattern.channels[channelIndex]?.rowTops;
-    const textLanes = pattern.channels[channelIndex]?.collapsed ? 1 : pattern.channels[channelIndex]?.textLanes ?? 1;
-    const laneW = (channelWidths[channelIndex] ?? 0) / textLanes;
-    const lane = textLanes > 1 ? Math.max(0, Math.min(textLanes - 1, Math.floor((relativeX - (channelOffsets[channelIndex] ?? 0)) / laneW))) : 0;
-    if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current, pattern.channels[channelIndex]?.rowLanes, lane);
-
-    // Determine column type
-    const isCollapsed = pattern.channels[channelIndex]?.collapsed;
-    if (isCollapsed) return { rowIndex: Math.max(0, Math.min(rowIndex, pattern.length - 1)), channelIndex, columnType: 'note' };
-
     // Match the GL renderer's centering: content is centered within channel width
     const cell = pattern.channels[channelIndex]?.rows[0];
     const channel = pattern.channels[channelIndex];
     const hasAcid = hasTd3FlagColumns(cell);
     const hasProb = cell?.probability !== undefined;
     const hasOrn = cell?.ornament !== undefined;
-    const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
+    const channelEffectCols = formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
     const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
     // For multi-note cols: each group = note+inst+vol+gaps
     const hasVolume = effectiveColumnVisibility().volume;
     const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, hasVolume);
     const effectNotation = channel?.channelMeta?.effectNotation;
-    const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effectCellWidth(CHAR_WIDTH, effectNotation)
+    const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
+    const fullContentWidth = NOTE_COL_GROUP_W * totalNoteCols + channelEffectCols * effCellW
       + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
       + (hasOrn ? CHAR_WIDTH + 4 : 0);
+
+    // A column with rows of unequal height: the row drawn under the pointer (the inverse of the renderer's placement).
+    // With several text columns (rowHeights.ts) the pointer's text column picks the row, and x counts from that column.
+    const rowTops = channel?.rowTops;
+    const textLanes = channel?.collapsed ? 1 : channel?.textLanes ?? 1;
+    const channelX = relativeX - (channelOffsets[channelIndex] ?? 0);
+    const laneLeft = (l: number) => textLaneLeft(l, textLanes, channel?.laneEffectCols, channelEffectCols, fullContentWidth, effCellW, channelWidths[channelIndex] ?? 0);
+    let lane = 0;
+    while (lane < textLanes - 1 && channelX >= laneLeft(lane + 1)) lane++;
+    if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current, channel?.rowLanes, lane);
+
+    // Determine column type
+    if (channel?.collapsed) return { rowIndex: Math.max(0, Math.min(rowIndex, pattern.length - 1)), channelIndex, columnType: 'note' };
+
+    // The pointer's text column draws its own effect columns (ChannelData.laneEffectCols).
+    const effectCols = textLanes > 1 ? channel?.laneEffectCols?.[lane] ?? channelEffectCols : channelEffectCols;
+    const chContentWidth = fullContentWidth - (channelEffectCols - effectCols) * effCellW;
     // The renderer draws at fitScale, so cell geometry is measured in scale-1 px.
-    const chW = laneW / fitScale;
+    const chW = (laneLeft(lane + 1) - laneLeft(lane)) / fitScale;
     const centeringOffset = Math.floor((chW - chContentWidth) / 2);
-    const localX = Math.max(0, (relativeX - (channelOffsets[channelIndex] ?? 0) - lane * laneW) / fitScale - centeringOffset);
+    const localX = Math.max(0, (channelX - laneLeft(lane)) / fitScale - centeringOffset);
 
     // Pure decider resolves the exact column AND nibble (see cellHitTest.ts).
     const hit = resolveCellColumn({
@@ -1746,7 +1754,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           solo: ch.solo,
           collapsed: ch.collapsed,
           ownRows: ch.ownRows,
-          rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes,
+          rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
           effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
           noteCols: ch.channelMeta?.noteCols,
@@ -2568,7 +2576,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 id: ch.id, name: ch.name, color: ch.color ?? undefined,
                 muted: ch.muted, solo: ch.solo, collapsed: ch.collapsed,
                 ownRows: ch.ownRows,
-          rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes,
+          rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
                 effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,
                 noteCols: ch.channelMeta?.noteCols,

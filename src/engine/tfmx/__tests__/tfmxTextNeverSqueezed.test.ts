@@ -14,7 +14,15 @@
  *  - no two texts of one text column are closer than one row height, across step borders and the song's
  *    wrap too, as the renderer draws them (the pattern before and after in pattern order);
  *  - a channel has the same count of text columns in every pattern;
- *  - a click on a text finds its row, and the rows the arrow keys step through are in time order.
+ *  - a click on a text finds its row, and the rows the arrow keys step through are in time order;
+ *  - a text column draws every effect column its rows use (no command is cut off), and it is the same width in
+ *    every pattern.
+ *
+ * Owner report 2 (2026-12-20, "mdat.hbtitle", "mdat.monkey island"): "the channels are SUPER wide ... they scroll
+ * very slow as well". Every text column was a whole cell with the song's widest effect column count, so hbtitle
+ * needed 4140 px; fit-all-channels then shrank the whole pattern, rows included, to 0.59, and a smaller row is a
+ * slower scroll. A text column is now as wide as what it holds (ChannelData.laneEffectCols). Asked: the song is
+ * never wider than before, and the two owner songs fit a 2460 px pattern area at full row height.
  * The renderer has no glyph scaling left: text height is the row height, always.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -32,7 +40,20 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
-import { placeTextLanes, rowAtUnits, rowTop, rowsHeight } from '@/lib/tracker/rowHeights';
+import { placeTextLanes, rowAtUnits, rowTop, rowsHeight, textLaneLeft, textLanesWidth, TEXT_LANE_GAP } from '@/lib/tracker/rowHeights';
+import { effectCellWidth } from '@/lib/tracker/effectNotation';
+import { CHANNEL_PAD, fitChannelScale } from '@/components/tracker/channelLayout';
+import type { TrackerCell } from '@/types/tracker';
+
+/** Effect columns a cell uses: its last slot with a command, counted from 1. */
+const usedSlots = (cell: TrackerCell): number => {
+  const fields = cell as unknown as Record<string, number | undefined>;
+  let used = 0;
+  for (let i = 1; i <= 8; i++) if (fields[i === 1 ? 'effTyp' : `effTyp${i}`] || fields[i === 1 ? 'eff' : `eff${i}`]) used = i;
+  return used;
+};
+/** Width of a cell without effect columns at scale 1 (note, instrument, volume), as PatternEditorCanvas sizes it. */
+const CELL_BASE = 10 * 3 + 4 + 10 * 4 + 8;
 
 const SONGS = resolve(import.meta.dirname, '../../../../public/data/songs/tfmx');
 const NAMES = existsSync(SONGS) ? readdirSync(SONGS).filter((f) => f.startsWith('mdat.')).map((f) => f.slice(5)).sort() : [];
@@ -42,7 +63,7 @@ const check = async (name: string) => {
   const buffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   const song = await parseModuleToSong(new File([mdat], `mdat.${name}`), undefined, undefined, undefined, new Map([[`smpl.${name}`, buffer(smpl)]]));
   const native = song.tfmxNative!, layout = song.uadePatternLayout!, unit = native.gridTicksPerRow!;
-  const result = { rows: 0, commands: 0, twice: 0, missing: 0, offTick: 0, close: 0, width: 0, click: 0, order: 0, lanes: 1 };
+  const result = { rows: 0, commands: 0, twice: 0, missing: 0, offTick: 0, close: 0, width: 0, click: 0, order: 0, cut: 0, wider: 0, lanes: 1, px: 0, pxBefore: 0, pxPerSecond: 0 };
 
   // Commands: file offsets per cell (the first, then the stacked ones).
   const shown = new Set<number>();
@@ -65,8 +86,21 @@ const check = async (name: string) => {
   for (const event of walkTfmxSong(new Uint8Array(mdat), native).events) if (!shown.has(event.offset)) result.missing++;
 
   const columns = song.patterns[0]?.channels.length ?? 0;
+  const songCols = Math.max(1, ...song.patterns[0].channels.map((c) => c.channelMeta?.effectCols ?? 1));
+  const widths: number[] = [];
   for (let ch = 0; ch < columns; ch++) {
     const count = song.patterns[0].channels[ch].textLanes ?? 1;
+    const laneCols = song.patterns[0].channels[ch].laneEffectCols;
+    const cols = song.patterns[0].channels[ch].channelMeta?.effectCols ?? 1;
+    const effW = effectCellWidth(10, song.patterns[0].channels[ch].channelMeta?.effectNotation);
+    if (count > 1 && laneCols?.length !== count) result.width++;
+    const now = textLanesWidth(count, laneCols, cols, CELL_BASE + cols * effW, effW) + CHANNEL_PAD;
+    const before = count * (CELL_BASE + songCols * effW + CHANNEL_PAD); // every text column a whole cell, padded
+    if (now > before) result.wider++;
+    // The song's width: its channels that hold a command (a 4-voice song has 4 more, empty and not on screen).
+    const holds = song.patterns.some((pattern) => pattern.channels[ch].rows.slice(0, pattern.channels[ch].ownRows ?? pattern.length)
+      .some((cell) => cell.note || cell.instrument || cell.volume || usedSlots(cell)));
+    if (holds) { widths.push(now); result.pxBefore += before; }
     result.lanes = Math.max(result.lanes, count);
     const last: number[] = [], first: number[] = [];
     let base = 0;
@@ -74,12 +108,14 @@ const check = async (name: string) => {
       const channel = pattern.channels[ch], tops = channel.rowTops, rows = channel.ownRows ?? pattern.length;
       const ticks = native.gridChannelRowTicks![p][ch];
       if ((channel.textLanes ?? 1) !== count) result.width++;
+      if (JSON.stringify(channel.laneEffectCols) !== JSON.stringify(laneCols) || (channel.channelMeta?.effectCols ?? 1) !== cols) result.width++;
       for (let row = 0; row < rows; row++) {
         result.rows++;
         if (tops ? tops[row] !== ticks[row] / unit : ticks[row] !== row * unit) result.offTick++;
         if (row > 0 && ticks[row] < ticks[row - 1]) result.order++;
         const lane = channel.rowLanes?.[row] ?? 0;
         if (lane >= count) result.width++;
+        if (usedSlots(channel.rows[row]) > Math.min(cols, laneCols?.[lane] ?? cols)) result.cut++;
         const y = base + rowTop(tops, row);
         if (last[lane] !== undefined && y - last[lane] < 1 - 1e-9) result.close++;
         first[lane] ??= y;
@@ -92,6 +128,9 @@ const check = async (name: string) => {
     // The first pattern is drawn after the last one.
     last.forEach((y, lane) => { if (song.patterns.length > 1 && first[lane] + base - y < 1 - 1e-9) result.close++; });
   }
+  result.px = widths.reduce((a, b) => a + b, 0);
+  // Drawn scroll speed with fit-all-channels in a 2460 px pattern area (the owner's screenshot), 24 px rows.
+  result.pxPerSecond = 24 * fitChannelScale(widths, 0, 2460) / (unit * walkTfmxSong(new Uint8Array(mdat), native).tempo[0][1]);
   return result;
 };
 
@@ -99,6 +138,7 @@ describe.skipIf(NAMES.length === 0)('TFMX text is never squeezed', { timeout: 90
   it(`all ${NAMES.length} local songs: every command once, at its tick, a full row height clear of the text before it`, async () => {
     const bad: string[] = [];
     const total = { songs: 0, rows: 0, commands: 0, close: 0, closeSongs: 0, missing: 0, twice: 0, twoLanes: 0, widest: 0 };
+    const px: number[] = [], pxBefore: number[] = [], owner: Record<string, unknown> = {};
     for (const name of NAMES) {
       let r: Awaited<ReturnType<typeof check>>;
       try { r = await check(name); } catch (error) { bad.push(`${name}: load failed: ${String(error)}`); continue; }
@@ -107,10 +147,18 @@ describe.skipIf(NAMES.length === 0)('TFMX text is never squeezed', { timeout: 90
       if (r.lanes <= 2) total.twoLanes++;
       total.widest = Math.max(total.widest, r.lanes);
       // twice and missing are counted over all songs below: they do not come from the text layout.
-      const { rows: _rows, commands: _commands, lanes: _lanes, twice: _twice, missing: _missing, ...faults } = r;
+      const { rows: _rows, commands: _commands, lanes: _lanes, twice: _twice, missing: _missing, px: songPx, pxBefore: songPxBefore, pxPerSecond, ...faults } = r;
+      px.push(songPx); pxBefore.push(songPxBefore);
+      if (name === 'hbtitle' || name === 'monkey island') {
+        owner[name] = { px: songPx, pxBefore: songPxBefore, pxPerSecond: Math.round(pxPerSecond) };
+        // Was 4140 px (hbtitle) and 1408 px (monkey island): fit shrank hbtitle's rows to 0.59, 89 px/s.
+        expect(songPx, name).toBeLessThan(name === 'hbtitle' ? 2300 : 1300);
+        expect(pxPerSecond, name).toBeGreaterThan(name === 'hbtitle' ? 149 : 160);
+      }
       if (Object.values(faults).some((n) => n > 0)) bad.push(`${name}: ${JSON.stringify(faults)}`);
     }
-    console.log('TFMX text layout', JSON.stringify(total));
+    const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1];
+    console.log('TFMX text layout', JSON.stringify(total), 'song px median', middle(px), 'before', middle(pxBefore), 'widest', Math.max(...px), 'before', Math.max(...pxBefore), JSON.stringify(owner));
     expect(bad.length, bad.slice(0, 12).join('\n')).toBe(0);
     expect(total.rows).toBeGreaterThan(0);
     if (NAMES.length === 148) {
@@ -136,6 +184,22 @@ describe('text columns (placeTextLanes)', () => {
     // The last row of the song ends 2 ticks before the first row of the first step: not in its lane.
     expect(placeTextLanes([{ ticks: [0], end: 16 }, { ticks: [0, 14], end: 16 }], 8).lanes).toEqual([[0], [0, 1]]);
     expect(placeTextLanes([{ ticks: [0, 8, 16], end: 24 }], 8)).toEqual({ lanes: [[0, 0, 0]], count: 1 });
+  });
+
+  it('a text column is as wide as the effect columns it draws, and the channel is shared out the same way', () => {
+    // A cell with 8 effect columns of 34 px on an 82 px base: 354 px. Text columns drawing 8, 5 and 1 of them.
+    expect(textLanesWidth(1, undefined, 8, 354, 34)).toBe(354);
+    expect(textLanesWidth(3, undefined, 8, 354, 34)).toBe(3 * 354 + 2 * TEXT_LANE_GAP); // no counts: whole cells
+    expect(textLanesWidth(3, [8, 5, 1], 8, 354, 34)).toBe(354 + 252 + 116 + 2 * TEXT_LANE_GAP);
+    // Equal text columns split the channel evenly, as before.
+    expect(textLaneLeft(1, 2, undefined, 8, 354, 34, 1000)).toBe(500);
+    expect(textLaneLeft(0, 3, [8, 5, 1], 8, 354, 34, 1000)).toBe(0);
+    expect(textLaneLeft(3, 3, [8, 5, 1], 8, 354, 34, 1000)).toBe(1000);
+    // At the minimum width (content, gaps, 60 px padding) every text column has room for what it draws.
+    const width = textLanesWidth(3, [8, 5, 1], 8, 354, 34) + 60;
+    [354, 252, 116].forEach((content, lane) => {
+      expect(textLaneLeft(lane + 1, 3, [8, 5, 1], 8, 354, 34, width) - textLaneLeft(lane, 3, [8, 5, 1], 8, 354, 34, width)).toBeGreaterThanOrEqual(content + TEXT_LANE_GAP);
+    });
   });
 
   it('a click finds the row of the text column pointed at', () => {

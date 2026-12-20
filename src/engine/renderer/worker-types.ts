@@ -97,6 +97,8 @@ export interface ChannelSnapshot {
   /** ChannelData.rowLanes / textLanes: the text column of each own row, and how many the channel is wide. */
   rowLanes?: number[];
   textLanes?: number;
+  /** ChannelData.laneEffectCols: effect columns each text column draws. */
+  laneEffectCols?: number[];
   /** Per-channel column specs — overrides global ui.columns when present */
   columnSpecs?: ColumnSpec[];
 }

@@ -11,7 +11,8 @@
  * Text is always drawn at full height at the row's true top; it is never squeezed (owner 2026-12-20). A row that
  * starts less than one unit after the text before it would lie on that text, so it goes to the next text column
  * of its channel (`placeTextLanes`, ChannelData.rowLanes): the channel is as many text columns wide as its
- * fullest spot in the whole song needs (ChannelData.textLanes), the same width for the whole song.
+ * fullest spot in the whole song needs (ChannelData.textLanes), the same width for the whole song. A text column
+ * is only as wide as the effect columns its own rows use (ChannelData.laneEffectCols, `textLaneLeft`).
  */
 
 /**
@@ -41,6 +42,42 @@ export function placeTextLanes(steps: readonly { ticks: readonly number[]; end: 
     return of;
   });
   return { lanes, count: Math.max(1, last.length) };
+}
+
+/** Clear space between two text columns of one channel, in px at scale 1. */
+export const TEXT_LANE_GAP = 20;
+
+/** Content width of text column `lane`: the cell's `content` width less the effect columns the lane does not draw. */
+function textLaneContent(lane: number, laneEffectCols: readonly number[] | undefined, effectCols: number, content: number, effectCellW: number): number {
+  return content - (effectCols - (laneEffectCols?.[lane] ?? effectCols)) * effectCellW;
+}
+
+/**
+ * Width of a channel's text columns side by side, without the channel's own padding. A text column is as wide as
+ * what it holds: `laneEffectCols` (ChannelData.laneEffectCols) is the effect columns each one draws, `content` the
+ * width of a cell with all `effectCols` effect columns, `effectCellW` the width of one effect column. Without
+ * `laneEffectCols` every text column is a whole cell.
+ */
+export function textLanesWidth(lanes: number, laneEffectCols: readonly number[] | undefined, effectCols: number, content: number, effectCellW: number): number {
+  let width = (lanes - 1) * TEXT_LANE_GAP;
+  for (let lane = 0; lane < lanes; lane++) width += textLaneContent(lane, laneEffectCols, effectCols, content, effectCellW);
+  return width;
+}
+
+/**
+ * Left edge of text column `lane` from the channel's left edge, in a channel `channelWidth` wide; `lane` = `lanes`
+ * gives the right edge. The channel's width (padding and stretch included) is shared out in proportion to what
+ * each text column holds, so the pattern view, the caret and the pointer all place a text column the same way.
+ */
+export function textLaneLeft(lane: number, lanes: number, laneEffectCols: readonly number[] | undefined, effectCols: number, content: number, effectCellW: number, channelWidth: number): number {
+  let before = 0;
+  let all = 0;
+  for (let l = 0; l < lanes; l++) {
+    const weight = textLaneContent(l, laneEffectCols, effectCols, content, effectCellW) + TEXT_LANE_GAP;
+    if (l < lane) before += weight;
+    all += weight;
+  }
+  return all > 0 ? channelWidth * before / all : 0;
 }
 
 /** `tops` of a column from its rows' start ticks, the tick its last row ends at and its row unit; undefined when every row lasts one unit. */
