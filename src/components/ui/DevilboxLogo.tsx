@@ -88,8 +88,8 @@ const Wordmark: React.FC<{ ink: string }> = ({ ink }) => {
       <path d="M152 10L102 10L102 90L152 90" {...line} />
       <path d="M102 50L144 50" {...line} />
       <path d="M170 0L193 0L212 62.3L231 0L254 0L223.5 100L200.5 100Z" fill={ink} />
-      <path d="M272 38L292 38L292 100L272 100Z" fill={ink} />
-      <path d="M272 6L292 6L292 26L272 26Z" fill={DOT} />
+      <path d="M272 32L292 32L292 100L272 100Z" fill={ink} />
+      <path d="M272 0L292 0L292 20L272 20Z" fill={DOT} />
       <path d="M320 0L320 90L366 90" {...line} />
       <path d="M394 10L430 10L444 24L444 38L432 50L446 62L446 78L434 90L394 90Z" {...line} />
       <path d="M394 50L432 50" {...line} />
@@ -130,9 +130,9 @@ const PIXEL_MARK = [
   '.....FS.....',
 ] as const;
 const PIXEL_WORD = [
-  'XXXX..XXXXX.X...X...X....XXXX...XXX..X...X',
-  'X...X.X.....X...X.R.X....X...X.X...X.X...X',
-  'X...X.X.....X...X...X....X...X.X...X..X.X.',
+  'XXXX..XXXXX.X...X.R.X....XXXX...XXX..X...X',
+  'X...X.X.....X...X...X....X...X.X...X.X...X',
+  'X...X.X.....X...X.X.X....X...X.X...X..X.X.',
   'X...X.XXXX..X...X.X.X....XXXX..X...X...X..',
   'X...X.X......X.X..X.X....X...X.X...X..X.X.',
   'X...X.X......X.X..X.X....X...X.X...X.X...X',
