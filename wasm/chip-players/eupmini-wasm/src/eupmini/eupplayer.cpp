@@ -246,6 +246,7 @@ int EUPPlayer_cmd_f2(int cmd, EUPPlayer *pl)
 
 #if OVERSTEP == 0 || OVERSTEP == 2
     pl->_stepTime = 0;
+    pl->_bar++;
     // 仕様通りだとこうするべきなのだと思う
     // ただし、純正プレイヤーではさらに変なことをやってるっぽい。
 #endif
@@ -382,6 +383,7 @@ EUPPlayer::EUPPlayer()
 
     _outputDev = nullptr;
     _stepTime = 0;
+    _bar = 0;
     _tempo = -1;
     this->stopPlaying();
 }
@@ -415,6 +417,7 @@ void EUPPlayer::startPlaying(uint8_t const *ptr)
         _curP = ptr;
         _isPlaying = 1;
         _stepTime = 0;
+        _bar = 0;
     }
 
 #if 0

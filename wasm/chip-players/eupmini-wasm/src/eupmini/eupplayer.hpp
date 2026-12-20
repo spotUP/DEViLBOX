@@ -65,6 +65,7 @@ class EUPPlayer {
     int _isPlaying;
     uint8_t const *_curP;
     int _stepTime;
+    int _bar; // DEViLBOX: bar markers (0xF2) passed since the start
     int _tempo;
     friend int EUPPlayer_cmd_INVALID(int cmd, EUPPlayer *pl);
     friend int EUPPlayer_cmd_NOTSUPPORTED(int cmd, EUPPlayer *pl);
@@ -101,6 +102,8 @@ public:
     void stopPlaying();
     bool isPlaying() const;
     void nextTick();
+    int bar() const { return _bar; }
+    int stepTime() const { return _stepTime; }
     int tempo() const;
     void tempo(int t);
 };

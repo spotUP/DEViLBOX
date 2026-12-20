@@ -29,6 +29,8 @@ export interface IxalanceEditModule {
   _ixalance_init(ptr: number, size: number): number;
   _ixalance_render(buf: number, frames: number): number;
   _ixalance_stop(): void;
+  _ixalance_set_sample_rate(rate: number): void;
+  _ixalance_get_position(): number;
 }
 export type CreateIxalanceEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<IxalanceEditModule>;
 

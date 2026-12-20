@@ -5,6 +5,7 @@
  * Follows the JamCrackerEngine/FCEngine/PreTrackerEngine singleton pattern.
  */
 
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { getDevilboxAudioContext } from "@/utils/audio-context";
 import {
   WASMSingletonBase,
@@ -16,6 +17,8 @@ import {
 export class IxalanceEngine extends WASMSingletonBase {
   private static instance: IxalanceEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+
+  private readonly _positions = new PositionCallbacks();
 
   private constructor() {
     super();
@@ -53,6 +56,11 @@ export class IxalanceEngine extends WASMSingletonBase {
     };
   }
 
+  /** The order position and row the player sounds now; the playhead follows it. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void {
+    return this._positions.add(cb);
+  }
+
   protected createNode(): void {
     const ctx = this.audioContext;
 
@@ -75,6 +83,10 @@ export class IxalanceEngine extends WASMSingletonBase {
         case 'moduleLoaded':
           this.settleModuleLoad();
           console.log('[IxalanceEngine] Module loaded');
+          break;
+
+        case 'position':
+          this._positions.emit({ songPos: data.songPos, row: data.row });
           break;
 
         case 'error':

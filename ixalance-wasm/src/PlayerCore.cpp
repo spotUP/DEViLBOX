@@ -276,7 +276,7 @@ namespace IXS {
 
         IXS__MixerBase__ctor_004098d0
                 (core->ptrMixer_0x3224, IXS_AudioOutFlags_0043b888 & 0xffff,
-                 IXS_nSamplesPerSec_0043b890 & 0xffff);
+                 IXS_nSamplesPerSec_0043b890);  // DEViLBOX: no 16-bit mask, a 96 kHz context is valid
 
 
         i = 0;

@@ -15,6 +15,7 @@ class IxalanceProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.lastPosition = -1;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -65,6 +66,7 @@ class IxalanceProcessor extends AudioWorkletProcessor {
               return;
             }
 
+            this.lastPosition = -1;
             this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
@@ -185,6 +187,8 @@ class IxalanceProcessor extends AudioWorkletProcessor {
         }
       }
 
+      // The player renders at the context's rate, so the song keeps its pitch and tempo.
+      this.module._ixalance_set_sample_rate(sampleRate);
       this.updateBufferViews();
       this.initialized = true;
       this.initializing = false;
@@ -231,6 +235,11 @@ class IxalanceProcessor extends AudioWorkletProcessor {
       this.updateBufferViews();
       if (this.interleavedBuf) {
         const rendered = this.module._ixalance_render(this.interleavedPtr, numSamples);
+        const position = rendered > 0 ? this.module._ixalance_get_position() : -1;
+        if (position >= 0 && position !== this.lastPosition) {
+          this.lastPosition = position;
+          this.port.postMessage({ type: 'position', songPos: position >> 16, row: position & 0xffff });
+        }
         if (rendered > 0) {
           // Deinterleave LRLRLR... into separate L and R channels
           for (let i = 0; i < rendered; i++) {

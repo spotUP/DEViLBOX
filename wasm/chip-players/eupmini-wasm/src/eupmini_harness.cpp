@@ -24,12 +24,12 @@
 /* Global pcm struct required by eupmini library */
 struct pcm_struct pcm;
 
-#define EUP_SAMPLE_RATE 44100
 #define EUP_HEADER_SIZE 2048
 #define DEFAULT_DURATION_S 300 /* 5 minutes */
 
 /* ---- State ---- */
 
+static int g_sample_rate = 44100;
 static EUPPlayer *g_player = nullptr;
 static EUP_TownsEmulator *g_device = nullptr;
 static uint8_t *g_file_data = nullptr;
@@ -75,7 +75,7 @@ EXPORT int eupmini_init(const uint8_t *data, uint32_t size,
     g_device->outputSampleLSBFirst(true);
     g_device->outputSampleSize(2);
     g_device->outputSampleChannels(2);
-    g_device->rate(EUP_SAMPLE_RATE);
+    g_device->rate(g_sample_rate);
 
     /* Use output2File mode with tmpfile() */
     g_mem_stream = tmpfile();
@@ -135,7 +135,7 @@ EXPORT int eupmini_init(const uint8_t *data, uint32_t size,
 
     g_initialized = 1;
     g_elapsed_frames = 0;
-    g_max_frames = DEFAULT_DURATION_S * EUP_SAMPLE_RATE;
+    g_max_frames = DEFAULT_DURATION_S * g_sample_rate;
 
     return 0;
 }
@@ -200,8 +200,21 @@ EXPORT int eupmini_render(float *buf, int frames) {
     return actual_frames;
 }
 
+/* Output rate for the next eupmini_init: the AudioContext's rate, so the song keeps its pitch and tempo. */
+EXPORT void eupmini_set_sample_rate(int rate) {
+    if (rate > 0) g_sample_rate = rate;
+}
+
 EXPORT int eupmini_get_sample_rate(void) {
-    return EUP_SAMPLE_RATE;
+    return g_sample_rate;
+}
+
+/* The step the player rendered last, as (bar << 16) | row in the grid's layout (eup_grid.cpp: one pattern
+ * per bar, 16 rows of 24 steps), -1 before the first step and after the song. */
+EXPORT int eupmini_get_position(void) {
+    if (!g_initialized || !g_player || !g_player->isPlaying() || g_player->stepTime() < 1) return -1;
+    int row = (g_player->stepTime() - 1) / 24;
+    return (g_player->bar() << 16) | (row < 15 ? row : 15);
 }
 
 EXPORT void eupmini_set_channel_mute(int channel, int muted) {

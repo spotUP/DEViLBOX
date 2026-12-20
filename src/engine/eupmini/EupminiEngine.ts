@@ -5,6 +5,7 @@
  * Follows the JamCrackerEngine/FCEngine/PreTrackerEngine singleton pattern.
  */
 
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { getDevilboxAudioContext } from "@/utils/audio-context";
 import type { FmChannelData, FmSlotData } from '@/engine/fmplayer/FmplayerEngine';
 import {
@@ -22,6 +23,8 @@ export class EupminiEngine extends WASMSingletonBase {
 
   private _pendingFmRequests = new Map<number, (data: FmChannelData) => void>();
   private _pendingCountResolve: ((count: number) => void) | null = null;
+
+  private readonly _positions = new PositionCallbacks();
 
   private constructor() {
     super();
@@ -57,6 +60,11 @@ export class EupminiEngine extends WASMSingletonBase {
       wasmFile: 'Eupmini.wasm',
       jsFile: 'Eupmini.js',
     };
+  }
+
+  /** The order position and row the player sounds now; the playhead follows it. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void {
+    return this._positions.add(cb);
   }
 
   protected createNode(): void {
@@ -98,6 +106,10 @@ export class EupminiEngine extends WASMSingletonBase {
             this._pendingCountResolve = null;
           }
           break;
+        case 'position':
+          this._positions.emit({ songPos: data.songPos, row: data.row });
+          break;
+
         case 'error':
           console.error('[EupminiEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));

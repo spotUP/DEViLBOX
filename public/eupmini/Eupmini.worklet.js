@@ -16,6 +16,7 @@ class EupminiProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.lastPosition = -1;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -77,6 +78,7 @@ class EupminiProcessor extends AudioWorkletProcessor {
               return;
             }
 
+            this.lastPosition = -1;
             this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
@@ -242,6 +244,8 @@ class EupminiProcessor extends AudioWorkletProcessor {
         }
       }
 
+      // The player renders at the context's rate, so the song keeps its pitch and tempo.
+      this.module._eupmini_set_sample_rate(sampleRate);
       this.updateBufferViews();
       this.initialized = true;
       this.initializing = false;
@@ -288,6 +292,11 @@ class EupminiProcessor extends AudioWorkletProcessor {
       this.updateBufferViews();
       if (this.interleavedBuf) {
         const rendered = this.module._eupmini_render(this.interleavedPtr, numSamples);
+        const position = rendered > 0 ? this.module._eupmini_get_position() : -1;
+        if (position >= 0 && position !== this.lastPosition) {
+          this.lastPosition = position;
+          this.port.postMessage({ type: 'position', songPos: position >> 16, row: position & 0xffff });
+        }
         if (rendered > 0) {
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];
