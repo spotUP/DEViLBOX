@@ -35,6 +35,23 @@ describe('pt23LookRegistry', () => {
     expect(stp.colors.textInverse).not.toBe(stp.colors.accent); // text on an accent fill stays readable
   });
 
+  // Owner 2026-12-20: "use the protracker ui just change the colors" (four rejected button styles before it).
+  it('gives Syntracker the ProTracker interface in blue, with no button face darker than its panel', () => {
+    const modern = themes.find((t) => t.id === 'modern')!;
+    const look = (keys: string[]) => resolveTheme(modern, modern, { formatThemesEnabled: true, activeFormatKeys: keys }, pt23LookRegistry());
+    const [syn, mod] = [look(['uade_synmod']), look(['mod'])];
+    expect(syn.layers?.treatments).toEqual(mod.layers?.treatments);
+    expect(syn.layers?.font).toEqual(mod.layers?.font);
+    expect(Object.keys(syn.layers?.cssVars ?? {}).sort()).toEqual(Object.keys(mod.layers?.cssVars ?? {}).sort()); // no card button or label colours left over
+    const light = (hex: string) => Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+    const c = syn.colors;
+    for (const face of [c.bg, c.bgTertiary, c.bgHover, c.bgActive]) expect(light(face)).toBeGreaterThanOrEqual(light(c.bgSecondary));
+    expect(light(c.borderLight)).toBeGreaterThan(light(c.bgSecondary)); // raised: light edge above the face, dark edge below
+    expect(c.border < c.bgSecondary).toBe(true);
+    expect(c.trackerRowEven).toBe('#000044'); // the pattern keeps the editor's navy
+    expect(c.bgSecondary).not.toBe(mod.colors.bgSecondary);
+  });
+
   // Owner 2026-12-07: 16 px text is a redrawn face, not PT2 with every pixel doubled.
   it('names a redrawn face for 2x text, shipped and used by the large-text rule', () => {
     const modern = themes.find(t => t.id === 'modern') ?? themes[0];

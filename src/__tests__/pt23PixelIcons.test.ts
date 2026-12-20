@@ -38,7 +38,7 @@ describe('ProTracker 2.3 pixel icons', () => {
       const reachable = new Set(Object.values(registry.formats).flatMap((f) => (f.platform ? [f.platform] : [])));
       return [...reachable].filter((p) => registry.platforms[p]?.layers?.treatments?.includes('panelBevel'));
     };
-    expect(gated()).toEqual(['protracker-2-3-devilbox-layout', 'soundtracker-pro-ii-devilbox-layout']);
+    expect(gated()).toEqual(['protracker-2-3-devilbox-layout', 'soundtracker-pro-ii-devilbox-layout', 'syntracker-devilbox-layout']);
     expect(PIXEL_ICON_GATE).toBe(':is([data-format-treatments~="panelBevel"],[data-format-treatments~="pixelGrid"])');
   });
 });
