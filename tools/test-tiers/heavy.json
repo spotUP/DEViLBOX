@@ -153,6 +153,10 @@
     {
       "file": "src/engine/tone/__tests__/masterPresetParityEveryPreset.test.ts",
       "ciSeconds": 240
+    },
+    {
+      "file": "src/lib/song/__tests__/keyboardOctaveCorpus.test.ts",
+      "ciSeconds": 210
     }
   ]
 }

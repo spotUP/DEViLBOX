@@ -1,8 +1,9 @@
 /**
- * K12: opening an Amiga-period song sets the editor's typing octave to
- * ProTracker's (pt2-clone keyOctave = OCTAVE_HIGH: Z = C-2 = period 428), an XM
- * keeps the old default, and a change made by hand survives until the next
- * song is opened. One test through openSong; the rule itself is tested in place.
+ * K12: opening a ProTracker module sets the editor's typing octave to
+ * ProTracker's (pt2-clone keyOctave = OCTAVE_HIGH: Z = C-2 = period 428); every
+ * other song opens at the octave its own sampled notes sound in (songTypingOctave);
+ * chip songs keep octave 4; a change made by hand survives until the next song is
+ * opened. keyboardOctaveCorpus.test.ts checks one song of every format.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -25,6 +26,8 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 import { openSong } from '@/lib/song/openSong';
 import { useEditorStore } from '@/stores/useEditorStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import type { InstrumentConfig } from '@/types/instrument';
 import { NOTE_MAP } from '@/hooks/tracker/input/inputConstants';
 import { gridNoteOfName } from '@/engine/keyboardPeriod';
 import { noteToPeriod, typingOctaveFor, songUsesAmigaPeriods, NOTE_NUMBER_FORMATS } from '@/lib/amiga/periodNotes';
@@ -42,7 +45,7 @@ const periodOfZ = (): number => {
 };
 
 describe('the typing octave follows the opened song', { timeout: 120000 }, () => {
-  it('MOD and Jeroen Tel types ProTracker notes, XM keeps its default, a hand change lasts until the next load', async () => {
+  it('MOD types ProTracker notes, Jeroen Tel and XM open where their samples play, a hand change lasts until the next load', async () => {
     useEditorStore.getState().setCurrentOctave(4);
     expect((await open('public/data/songs/mod/a sleep so deep.mod')).ok).toBe(true);
     expect(useEditorStore.getState().currentOctave).toBe(2);
@@ -82,6 +85,27 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
     useEditorStore.getState().setCurrentOctave(4);
     expect((await open(rel)).ok).toBe(true);
     expect(useEditorStore.getState().currentOctave).toBe(3);
+  });
+
+  it('an instrument with its own octave gives the song octave back, unless the user chose another one', async () => {
+    const oct = () => useEditorStore.getState().currentOctave;
+    const list = [{ id: 1, name: 'a' }, { id: 2, name: 'bass', defaultOctave: 1 }] as InstrumentConfig[];
+    const { loadInstruments, setCurrentInstrument } = useInstrumentStore.getState();
+    loadInstruments(list);
+    await Promise.resolve(); // the store lists them in a microtask
+    setCurrentInstrument(1);
+    useEditorStore.getState().setCurrentOctave(3);
+    setCurrentInstrument(2);
+    await vi.waitFor(() => expect(oct()).toBe(1));
+    setCurrentInstrument(1);
+    await vi.waitFor(() => expect(oct()).toBe(3));
+
+    setCurrentInstrument(2);
+    await vi.waitFor(() => expect(oct()).toBe(1));
+    useEditorStore.getState().setCurrentOctave(5);
+    setCurrentInstrument(1);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(oct()).toBe(5);
   });
 
   // The replayer cannot be built in node (Tone needs a browser): its period mode is the same rule by reference.

@@ -38,7 +38,8 @@ import type { DubBusSettings } from '@/types/dub';
 import { repairStoredDubBusVoicing } from '@/types/dub';
 import { migrateDubLaneEvents } from './migrateDubLaneEvents';
 import { upgradeFurnaceEffectNotation } from '@/lib/import/furnaceEditorCells';
-import { typingOctaveFor } from '@/lib/amiga/periodNotes';
+import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
+import { songTypingOctave } from './songTypingOctave';
 import { liveSongFormat } from './liveSong';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
 import { fillEffectColumnsFromData } from '@/lib/import/formats/cellEffectSlots';
@@ -240,8 +241,13 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   const format = useFormatStore.getState();
   format.setOriginalModuleData(song.originalModuleData);
   format.applyEditorMode({ ...song.engine, sourceFormat: song.patterns[0]?.importMetadata?.sourceFormat as string | undefined });
-  // The keyboard maps like the song's own tracker (K12): ProTracker's octave for Amiga-period songs.
-  useEditorStore.getState().setCurrentOctave(typingOctaveFor(liveSongFormat()));
+  // The keyboard opens where the song's own samples play, and pitches them by the song's rule from the first key:
+  // the replayer sets the same flag only on Play, so a key before Play took the previous song's rule.
+  const songFormat = liveSongFormat();
+  const { uadePatternLayout, uadeVariableLayout } = useFormatStore.getState();
+  useEditorStore.getState().setCurrentOctave(
+    songTypingOctave(songFormat, song.patterns, song.instruments, uadePatternLayout ?? uadeVariableLayout));
+  engine.amigaPeriodSong = songUsesAmigaPeriods(songFormat);
   // GoatTracker's engine holds its own song: the GTUltra store is filled from
   // the applied song's bytes (a file open, a restore, a tab and a sync all
   // arrive here), never written beside it by an opener.

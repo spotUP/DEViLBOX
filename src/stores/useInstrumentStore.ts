@@ -122,6 +122,8 @@ function revokeInstrumentSampleUrls(sample: InstrumentConfig['sample']) {
  * Track instruments currently being baked to prevent concurrent bakes.
  */
 const bakingInstruments = new Set<number>();
+/** The octave a selected instrument's defaultOctave put in place, and the one it replaced. */
+let instrumentOctave: { forced: number; before: number } | null = null;
 
 /**
  * Nudge the WASM-engine re-export (debounced) after an instrument add/delete/edit. For
@@ -882,10 +884,15 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const engine = getToneEngine();
         engine.ensureInstrumentReady(inst);
       }).catch(() => { /* audio context unavailable (SSR / happy-dom) — safe to skip */ });
-      // Apply per-instrument default octave (e.g. bass synths start at octave 2)
-      if (inst.defaultOctave !== undefined) {
+      // Apply per-instrument default octave (e.g. bass synths start at octave 2); leaving that instrument gives the
+      // song's octave back unless the user changed it meanwhile.
+      const wanted = inst.defaultOctave;
+      if (wanted !== undefined || instrumentOctave) {
         import('./useEditorStore').then(({ useEditorStore }) => {
-          useEditorStore.getState().setCurrentOctave(inst.defaultOctave!);
+          const { currentOctave, setCurrentOctave } = useEditorStore.getState();
+          const before = instrumentOctave?.forced === currentOctave ? instrumentOctave.before : currentOctave;
+          instrumentOctave = wanted === undefined ? null : { forced: wanted, before };
+          setCurrentOctave(wanted ?? before);
         }).catch(() => { /* ignore if store not ready */ });
       }
       // GoatTracker's keyboard jam and note entry read the GT store's instrument: follow the list selection, or every
@@ -2603,6 +2610,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     // Reset to initial state (for new project/tab)
     reset: () => {
+      instrumentOctave = null;
       // First invalidate all existing instruments in the engine
       const engine = getToneEngine();
       get().instruments.forEach((inst) => {

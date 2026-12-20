@@ -583,6 +583,9 @@ export function parseSTXFile(buffer: ArrayBuffer, filename: string): TrackerSong
 
     const converted = convertToInstrument(parsedInst, id, 'S3M');
     if (converted.length > 0) {
+      // STX notes are note numbers (C-4 = the sample's own rate); the period path played a key four times too fast.
+      const mod = converted[0].metadata?.modPlayback;
+      if (mod) mod.usePeriodPlayback = false;
       instruments.push(converted[0]);
     } else {
       instruments.push(makeEmptyInstrumentConfig(id, name));

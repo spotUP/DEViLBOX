@@ -26,6 +26,7 @@ describe('PC sample instruments play at libopenmpt rate', () => {
     'src/__tests__/fixtures/classifier-corpus/banana boat ii-jogeir liljedahl.xm',
     'public/data/songs/real-tracker/odyssey.rtm',
     'public/data/songs/multi-tracker/anonymous in 4ce.mtm',
+    'public/data/songs/screamtracker-stmik/futurebrain.stx',
   ])('%s', async (path) => {
     shimOpenMptScriptTag();
     const name = path.split('/').pop()!;
@@ -35,6 +36,8 @@ describe('PC sample instruments play at libopenmpt rate', () => {
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
     const omp = await parseWithOpenMPT(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, name);
 
+    // The format name the keyboard goes by (liveSongFormat): an STX song plays as S3M but is named STX.
+    const format = (native.patterns[0]?.importMetadata?.sourceFormat as string | undefined) ?? native.format;
     const nativeTop = topNotes(native);
     expect(nativeTop.size).toBeGreaterThan(0);
     const rows: string[] = [];
@@ -43,7 +46,7 @@ describe('PC sample instruments play at libopenmpt rate', () => {
       const ni = native.instruments.find(i => i.id === id);
       const oi = omp.instruments.find(i => i.id === id);
       if (!ni?.sample || !oi?.sample) continue;
-      const n = samplePlaybackRate(ni, note, undefined, native.format);
+      const n = samplePlaybackRate(ni, note, undefined, format);
       const rel = ni.metadata?.modPlayback?.relativeNote ?? 0;
       // libopenmpt's conversion drops an XM sample's relative note (banana i19
       // keeps c5Speed 8363, i25 folds it into c5Speed but names the base D#4), so
