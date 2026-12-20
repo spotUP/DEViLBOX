@@ -50,7 +50,7 @@ const Db303ControlView: React.FC<{ control: Db303Control; size?: 'md' | 'lg' }> 
   if (control.kind === 'knob') return <DemoKnob initial={noise(seed * 7 + 3)} min={0} max={1} label={control.label} size={size} />;
   if (control.kind === 'toggle') {
     return (
-      <div className="flex flex-col items-center gap-1">
+      <div className="db303-cell flex flex-col items-center gap-1">
         {silver ? <Db303Switch label={control.label} value={on} onChange={setOn} /> : <TouchToggle label={control.label} value={on} onChange={setOn} />}
         <span className="text-[10px] text-text-secondary text-center leading-tight">{control.label}</span>
       </div>
@@ -67,12 +67,21 @@ const Db303ControlView: React.FC<{ control: Db303Control; size?: 'md' | 'lg' }> 
   );
 };
 
-const Db303Grid: React.FC<{ section: Db303Section; cols: string; size?: 'md' | 'lg'; className?: string }> = ({ section, cols, size, className = '' }) => (
+/**
+ * Silver: every cell lays its three parts (label above, control, text below) on three row tracks shared by the whole
+ * grid row, so a label that wraps grows away from the control and never moves it: knobs and switches of one row stay
+ * on one line. The row gap is a cell margin, because a gap would also open between the three parts.
+ */
+const DB303_ROW_TRACKS = 'gap-y-0 -mt-3 [&>*]:mt-3 [&>*]:[grid-row:span_3] [&>.db303-cell]:!grid [&>.db303-cell]:[grid-template-rows:subgrid] [&>.db303-cell]:justify-items-center [&>.db303-cell>.knob-label]:self-end [&>.db303-cell>div]:row-start-2 [&>.db303-cell>div]:self-center [&>.db303-cell>span:last-child]:self-start [&>.db303-cell>div+span]:row-start-3';
+
+const Db303Grid: React.FC<{ section: Db303Section; cols: string; size?: 'md' | 'lg'; className?: string }> = ({ section, cols, size, className = '' }) => {
+  const silver = useContext(Db303Silver);
   // Long full-word labels wrap inside their column instead of running into the next knob.
-  <div className={`grid ${cols} gap-x-1 gap-y-3 justify-items-center items-end [&>*]:!w-full [&>*]:!min-w-0 [&_.knob-label]:whitespace-normal [&_.knob-label]:text-center [&_.knob-label]:leading-tight ${className}`}>
-    {db303Section(section).map((c) => <Db303ControlView key={c.id} control={c} size={size} />)}
-  </div>
-);
+  const grid = `grid ${cols} gap-x-1 justify-items-center items-end [&>*]:!w-full [&>*]:!min-w-0 [&_.knob-label]:whitespace-normal [&_.knob-label]:text-center [&_.knob-label]:leading-tight`;
+  const cells = db303Section(section).map((c) => <Db303ControlView key={c.id} control={c} size={size} />);
+  if (!silver) return <div className={`${grid} gap-y-3 ${className}`}>{cells}</div>;
+  return <div className={`flow-root ${className}`}><div className={`${grid} ${DB303_ROW_TRACKS}`}>{cells}</div></div>;
+};
 
 const Db303NamePlate: React.FC = () => (
   <div className="db303-plate shrink-0 flex items-center gap-2">
@@ -97,7 +106,7 @@ const Db303Tabs: React.FC<{ cols: string; twoRows?: boolean }> = ({ cols, twoRow
           className={twoRows ? '!grid grid-cols-6 [&>button]:col-span-2 [&>button:nth-child(-n+2)]:col-span-3 [&>button:nth-child(-n+2)]:border-b [&>button]:whitespace-normal [&>button]:leading-tight' : ''} />
       </div>
       {!silver && <div className={`shrink-0 h-1 ${active.bar}`} />}
-      <div className="flex-1 min-h-0 overflow-y-auto p-2"><Db303Grid section={tab} cols={cols} /></div>
+      <div className="db303-scroll flex-1 min-h-0 overflow-y-auto p-2"><Db303Grid section={tab} cols={cols} /></div>
     </div>
   );
 };

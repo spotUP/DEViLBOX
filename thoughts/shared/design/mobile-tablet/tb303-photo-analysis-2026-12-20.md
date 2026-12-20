@@ -84,3 +84,27 @@ because every depth cue in them is explicit and measurable.
 5. Keys and tabs are wide pale rectangles with a hairline border; the reference keys are small, tall, bevelled, with a black side and a cast shadow, standing on a printed field.
 6. A third of the screen is empty silver below the last control: reads as a web page background, not as a panel.
 7. No surface texture at all, and the drop-down fields are pale boxes instead of sunken windows.
+
+## Case, version 4 (panels)
+Owner on version 3 (`28de3401a3`): knobs, buttons and displays are approved; "can we make the panels look like 303 casing?" Later the same day: the texture must scroll with the controls, wrapped labels must not move a knob or switch, and the texture "looks a little blotchy ... needs to be more even".
+
+### What was wrong in version 3
+- The grain tile sat at 8 percent alpha: invisible. Every panel was a flat CSS fill with one linear sheen.
+- Seams between header, knob band and lower plate were hard 2 px near-black lines (`#343237`, `#36333a`). The lower plate was a flat blue-grey card with a hairline frame; the body around it one flat `#b7b4bb`.
+- Bevel highlights had the same brightness along their whole length, and no panel had its own light falloff.
+
+### What the photos show (tb303.jpg, sampled)
+- Paint: violet-leaning silver (blue > red > green) with a fine flake speckle, grey standard deviation about 1.9 on a 40 px patch, no direction, no clouds.
+- Light falls off inside each band: header centre `#d2d1d7`, ends `#bbb9ca`; knob band centre `#c6c3cd`, ends `#adaab9` and `#a7a3af`.
+- Top rim: desk `#807e83`, ridge `#fcfcfc`, plate `#d8d6db`, second ridge `#f7f7f7`, surface. Two specular ridges, no dark line.
+- Step header to knob band: soft shade `#9d969d` over about 4 px, `#a9a5b6`, `#b1adbc`, one sharp highlight `#f0f6f6`, surface `#b6b2c3`. Never a black line.
+- Step knob band to lower plate: shade `#a49fa6 #958c91 #908990`, band `#ada9b7`, highlight `#d3d1de`, thin warm dark line `#988686`, then the plate, lighter and cooler (`#c2c1d1`).
+- Front lip: highlight `#dee3e7`, wall `#c2c1c9` down to `#a6a0aa`, lighter band `#c1c1cb`, warm dark edge `#918382`.
+- Printed cell frames on the lower plate are thin warm dark lines of about 1 px, not heavy black.
+
+### What changed
+- One generated paint tile, `src/components/mobile-mock/db303-flake.png` (320 x 320, grey + alpha, about 90 KB), made by `node tools/gen-db303-flake.mjs` from a seeded random generator: fine flake noise, a 2 px soft part, sparse bright flakes, fewer pits. No pixel of any photo is used. The local mean is removed in the generator, so the tile has no clouds; it wraps without a seam and is shown at 160 px, one flake per device pixel at ratio 2.
+- Each panel (header, knob band, lower plate, tablet section panels) gets the tile, a soft light pool from the upper left, a violet falloff to the far edges, a specular ridge that fades along its length and a shade ramp under each moulded step. The black seams are replaced by the measured ramp-plus-highlight steps; the lower plate is an inlaid plate with a warm 1 px line; tablet section frames are thin warm lines with a moulded edge.
+- Box metrics (padding, margin, border width) of every panel are unchanged; only paint changed.
+- Scroll areas use `background-attachment: local` (new class `db303-scroll` on the tab content), so the paint moves with the controls.
+- Silver grid cells share three row tracks (label above, control, text below) through `subgrid`, so a wrapped label grows away from its control. The theme look keeps its old grid.

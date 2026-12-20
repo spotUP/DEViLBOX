@@ -1,6 +1,6 @@
 /**
  * The silver TB-303 look of the DB303 mock: the case, its three stepped bands, the knobs, keys, lamps and display
- * windows. Everything is our own drawing (gradients, shadows, one generated grain tile), measured from the
+ * windows. Everything is our own drawing (gradients, shadows, one generated flake paint tile), measured from the
  * reference pictures in thoughts/shared/design/mobile-tablet/tb303-photo-analysis-2026-12-20.md.
  * Scoped to `.db303s`, so the theme look and every shared component stay untouched. Decorative hardware palette.
  * Mock code: demo state only.
@@ -32,12 +32,18 @@ export const DB303_SILVER = {
   '--color-success': '#23683a',
 } as React.CSSProperties;
 
-/** Paint speckle: grey noise at 7 percent, about 4 levels either way, no direction (the photograph shows +-3). */
-const GRAIN = `url("data:image/svg+xml,${encodeURIComponent(
-  "<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .08'/></filter><rect width='180' height='180' filter='url(#n)'/></svg>",
-)}")`;
-/** The light comes from the upper left: a faint sheen there, a faint shade lower right. */
-const LIGHT = 'linear-gradient(100deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 45%,rgba(20,16,30,.07) 100%)';
+/**
+ * Metallic flake paint: a generated tile (tools/gen-db303-flake.mjs, no photograph pixels) shown at half size,
+ * so one flake is one device pixel on a 2x screen. A static bitmap: nothing is filtered while scrolling.
+ */
+const FLAKE = `url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
+/** One lamp, upper left: each moulded part has a soft pool of light there and falls off into violet shade at its far edges. */
+const POOL = 'radial-gradient(ellipse 80% 120% at 34% 18%,rgba(255,255,255,.3) 0%,rgba(255,255,255,.1) 45%,rgba(255,255,255,0) 75%)';
+const SHADE = 'radial-gradient(ellipse 90% 115% at 40% 30%,rgba(44,36,84,0) 40%,rgba(44,36,84,.2) 100%)';
+/** A bevel that catches the lamp: near white at the left, fading along its length. */
+const RIDGE = 'linear-gradient(90deg,#fff 0%,#f4f4f8 40%,#d9d8e0 100%)';
+/** The underside of a moulded step: the face turns away from the lamp. */
+const UNDER = 'linear-gradient(180deg,rgba(52,44,88,0),rgba(52,44,88,.2))';
 /** A chrome key cap: white top and left edge, face light to darker downward, black side on the right and below, soft shadow. */
 const KEY = 'border:0;border-radius:2px;background-color:#e2e2e5;background-image:linear-gradient(168deg,#fbfbfc 0%,#eeeef0 22%,#d3d3d7 58%,#e3e3e6 80%,#bcbcc0 100%);box-shadow:inset 1px 1px 0 #fff,inset -1px 0 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,-1px -1px 0 #77787a,2px 2px 0 #0e0e10,4px 6px 6px rgba(20,18,26,.42)';
 const KEY_DOWN = 'background-image:linear-gradient(180deg,#e9e9ec 0%,#dcdce0 50%,#c9c9cd 100%);box-shadow:inset 1px 1px 0 #f4f4f6,inset 0 -1px 0 #b2b2b6,-1px -1px 0 #77787a,1px 1px 0 #0e0e10,2px 2px 3px rgba(20,18,26,.4);transform:translate(1px,1px)';
@@ -50,16 +56,22 @@ const DB303_SILVER_CSS = `
 .db303s{padding:10px 8px 20px;background-color:#35343a;background-image:radial-gradient(140% 100% at 20% 0%,#5d5b64 0%,#3b3a41 50%,#232227 100%)}
 .db303s *{scrollbar-width:thin;scrollbar-color:#8f8c93 transparent}
 .db303s .db303-case{flex:0 1 auto;position:relative;padding:2px 2px 14px;border-radius:5px 5px 4px 4px;
-background:linear-gradient(#f7f5fa,#f7f5fa) top/100% 2px no-repeat,linear-gradient(180deg,#4a474e 0,#6e6b72 3px,#8f8c93 6px,#a9a6ad 9px,#bcb9c0 12px,#c8c5cc 13px,#4c4950 14px) bottom/100% 14px no-repeat,linear-gradient(90deg,#f2f0f5 0,#dedce1 1px,#b7b4bb 2px,#b7b4bb calc(100% - 2px),#8f8d92 100%);
+background:${RIDGE} top/100% 2px no-repeat,linear-gradient(180deg,#e3e6eb 0,#c5c3ce 1px,#b9b6c2 4px,#a7a3af 7px,#aca9b6 10px,#c6c3cc 11px,#cbccd6 13px,#877b7e 13px) bottom/100% 14px no-repeat,linear-gradient(90deg,#f0eff4 0,#dcdae1 1px,rgba(220,218,225,0) 2px,rgba(120,116,134,0) calc(100% - 2px),#8f8c98 100%),${FLAKE},${SHADE},#b4b1be;
 box-shadow:0 0 0 1px #0b0a0d,1px 3px 3px 1px rgba(0,0,0,.6),7px 14px 18px rgba(0,0,0,.55)}
-.db303s .db303-top{position:relative;padding:8px 8px 9px;border-bottom:2px solid #343237;border-radius:3px 3px 0 0;background:${GRAIN},${LIGHT},#d6d3d9;box-shadow:inset 0 1px 0 #fbfafc,inset 0 -1px 0 #e2e0e5}
-.db303s .db303-mid{position:relative;margin:0;padding:15px 6px 10px;border:0;border-bottom:2px solid #36333a;border-radius:0;
-background:${GRAIN},${LIGHT},linear-gradient(180deg,#706e73 0,#a9a7ac 1px,#cfcdd2 2px,#e5e3e8 4px,#d2cfd6 6px,#bfbcc3 8px) top/100% 8px no-repeat,#bfbcc3;
-box-shadow:0 3px 0 #858289,0 4px 0 #adaab1,0 6px 0 #e9e6ed}
-.db303s .db303-mid.db303-side{border-bottom:0;border-right:2px solid #36333a;box-shadow:3px 0 0 #858289,4px 0 0 #adaab1,6px 0 0 #e9e6ed}
-.db303s .db303-kb{flex:0 1 auto;margin:11px 6px 6px;padding:5px;border:1px solid #5f5c63;border-radius:2px;background:${GRAIN},${LIGHT},#cdd0d9;box-shadow:0 0 0 1px #9b989f,0 -1px 0 1px #77747b,0 1px 0 1px #dedce1,inset 0 0 0 1px #eceef3}
+.db303s .db303-top{position:relative;padding:8px 8px 9px;border-bottom:2px solid #9a94a1;border-radius:3px 3px 0 0;
+background:${RIDGE} top/100% 1px no-repeat,${UNDER} bottom/100% 7px no-repeat,${FLAKE},${POOL},${SHADE},#cbc9d4;
+box-shadow:inset 1px 0 0 rgba(255,255,255,.7),inset -1px 0 0 rgba(60,52,96,.25)}
+.db303s .db303-mid{position:relative;margin:0;padding:15px 6px 10px;border:0;border-bottom:2px solid #938b94;border-radius:0;
+background:${RIDGE} 0 1px/100% 1.5px no-repeat,linear-gradient(180deg,#aaa6b4 0,#aaa6b4 1px,rgba(240,244,246,.9) 2.5px,rgba(226,225,233,.5) 4px,rgba(226,225,233,0) 9px) top/100% 9px no-repeat,${UNDER} bottom/100% 12px no-repeat,${FLAKE},${POOL},${SHADE},#bbb8c5;
+box-shadow:inset 1px 0 0 rgba(255,255,255,.6),inset -1px 0 0 rgba(60,52,96,.25),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0}
+.db303s .db303-mid.db303-side{border-bottom:0;border-right:2px solid #938b94;box-shadow:inset 1px 0 0 rgba(255,255,255,.6),2px 0 0 #a39fac,4px 0 0 #a9a3ae,5.5px 0 0 #d9d8e0}
+.db303s .db303-kb{flex:0 1 auto;margin:11px 6px 6px;padding:5px;border:1px solid #85787d;border-radius:2px;background:${FLAKE},${POOL},${SHADE},#c6c6d2;
+box-shadow:0 0 0 1px #a19da9,0 -1px 0 1px #8e8995,0 1px 0 1px #dfdee6,inset 1px 1px 0 rgba(255,255,255,.8),inset -1px -1px 0 rgba(60,52,96,.22)}
 .db303s .db303-side+.db303-kb{margin:6px 6px 6px 12px}
-.db303s .db303-groove{background:none;border:0;border-radius:1px;box-shadow:inset 0 0 0 1.5px ${INK}}
+/* Paint scrolls with the controls: every scroll area positions its layers on the scrolled content. */
+.db303s .db303-mid.db303-side,.db303s .db303-kb{background-attachment:local}
+.db303s .db303-scroll{background:${FLAKE},${POOL},${SHADE},#c6c6d2;background-attachment:local}
+.db303s .db303-groove{background:${POOL};border:0;border-radius:1px;box-shadow:inset 0 0 0 1px #5d5257,inset 2px 2px 0 rgba(60,52,96,.2),inset -2px -2px 0 rgba(255,255,255,.5),0 0 0 1px #a39fac,0 -1px 0 1px #8e8995,0 1px 0 1px #e6e5ec}
 .db303s .db303-groove h2{margin:1.5px 1.5px 0;padding:6px 10px;background:${BLOCK};color:#f4f4f6}
 .db303s .db303-plate{height:44px;gap:7px}
 .db303s .db303-plate span{color:#232126;background:none}
@@ -119,7 +131,7 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
   const r = size === 'lg' ? 26 : 19;
   const half = r + 14;
   return (
-    <div className="flex flex-col items-center">
+    <div className="db303-cell flex flex-col items-center">
       <span className="knob-label text-[10px] text-text-primary">{label}</span>
       <svg width={half * 2} height={half * 2} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`} className="shrink-0 overflow-visible">
         {KNOB_TICKS.map((a) => <line key={a} y1={-r - 9.5} y2={-r - 13.5} stroke={INK} strokeWidth={a === 0 ? 2.6 : 1} transform={`rotate(${a})`} />)}
