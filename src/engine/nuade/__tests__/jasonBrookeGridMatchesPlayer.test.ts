@@ -53,7 +53,7 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
 
     const stepTicks = grid.rowTicks / grid.rowSteps;
     const ticks = Math.floor(grid.steps * stepTicks);
-    const played: { notes: number[]; samples: number[]; row: number; state: ReturnType<typeof readVoices> }[] = [];
+    const played: { notes: number[]; samples: number[]; songPos: number; row: number; state: ReturnType<typeof readVoices> }[] = [];
     const nu = await NuadeHeadless.create(RATE);
     nu.open(bytes, name, 'jasonbrooke');
     expect(nu.start(song)).not.toBe(false);
@@ -65,7 +65,7 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
       if (s) {
         const tick = s.row * Math.max(1, s.speed) + s.tick;
         follow.followTicks(tick);
-        played[tick] ??= { notes: s.voices.map((v) => v.note), samples: s.voices.map((v) => v.instrument), row: at.row, state: readVoices(nu, buf) };
+        played[tick] ??= { notes: s.voices.map((v) => v.note), samples: s.voices.map((v) => v.instrument), songPos: at.songPos, row: at.row, state: readVoices(nu, buf) };
       }
       if (r.flags & 1 || !r.frames) break;
     }
@@ -79,15 +79,17 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
         const tick = Math.floor(e.step * stepTicks);
         const p = played[tick];
         if (!p) { wrong.push(`voice ${voice} step ${e.step}: not played`); continue; }
-        const row = Math.floor(e.step / grid.rowSteps);
-        const cell = parsed.patterns[0]!.channels[voice]!.rows[row];
+        const songRow = Math.floor(e.step / grid.rowSteps);
+        const pos = Math.floor(songRow / 64);
+        const row = songRow % 64;
+        const cell = parsed.patterns[pos]!.channels[voice]!.rows[row];
         if (cell?.note !== e.note) wrong.push(`voice ${voice} step ${e.step}: cell ${cell?.note}, decoded ${e.note}`);
         if (!e.off && p.notes[voice] !== e.raw) wrong.push(`voice ${voice} step ${e.step}: plays ${p.notes[voice]}, grid ${e.raw}`);
         if (!e.off && p.state.notes[voice] !== p.notes[voice]) wrong.push(`voice ${voice} step ${e.step}: state note ${p.state.notes[voice]}, snapshot ${p.notes[voice]}`);
         const period = played[tick + late]?.state.periods[voice];
         if (!e.off && period !== undefined && periodToGridNote(period) !== e.note) wrong.push(`voice ${voice} step ${e.step}: period ${period} is note ${periodToGridNote(period)}, grid ${e.note}`);
-        const shown = played[tick + late]?.row;
-        if (shown !== undefined && shown !== row) wrong.push(`voice ${voice} step ${e.step}: row ${shown} shown, not ${row}`);
+        const shown = played[tick + late];
+        if (shown && (shown.songPos !== pos || shown.row !== row)) wrong.push(`voice ${voice} step ${e.step}: position ${shown.songPos} row ${shown.row} shown, not ${pos} row ${row}`);
         checked++;
       }
       // A note change in the player is a note of the grid.
@@ -98,6 +100,10 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
     });
     expect(wrong.slice(0, 5)).toEqual([]);
     expect(checked).toBeGreaterThan(0);
+    // the song is cut into order positions of 64 rows (Pac-Land song 2 showed one position of 192 rows)
+    const rows = Math.ceil(grid.steps / grid.rowSteps);
+    expect(parsed.songPositions).toEqual(Array.from({ length: Math.ceil(rows / 64) }, (_, i) => i));
+    expect(parsed.patterns.reduce((n, p) => n + p.length, 0)).toBe(rows);
     expect(played.length - 1).toBe(ticks); // the player's loop or stop
   }, 120000);
 });

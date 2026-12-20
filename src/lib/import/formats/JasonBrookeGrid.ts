@@ -34,6 +34,8 @@ import { gcd, emptyCell, carrierRows } from './SeanConnollyGrid';
 
 const NUM_CHANNELS = 4;
 const MAX_ROWS = 4096;
+/** The song is cut into order positions of this many rows; the last one holds the rest. */
+const ROWS_PER_PATTERN = 64;
 const MAX_STEPS = 20000;
 const NOTE_OFF = 97;
 const SEARCH = 0x600;
@@ -406,11 +408,14 @@ export function jasonBrookeSubsongCount(b: Uint8Array): number {
 
 /** Whether subsong `subsong` has a note the grid shows. */
 export function jasonBrookeSubsongAudible(b: Uint8Array, subsong: number): boolean {
-  return !!buildJasonBrookeGrid(b, subsong)?.pattern.channels.some((c) => c.rows.some((r) => r.note > 0 && r.note < NOTE_OFF));
+  return !!buildJasonBrookeGrid(b, subsong)?.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.note > 0 && r.note < NOTE_OFF)));
 }
 
-/** `placements`: every note and note-off per voice on the step it starts; `steps`: the song length. */
-export interface JbGrid { pattern: Pattern; layout: UADEVariablePatternLayout; rowTicks: number; rowSteps: number; steps: number; placements: JbEvent[][] }
+/**
+ * `patterns`: the song cut into order positions of ROWS_PER_PATTERN rows, played in order; `placements`: every note and
+ * note-off per voice on the step it starts (row = step / rowSteps, counted from the song start); `steps`: the song length.
+ */
+export interface JbGrid { patterns: Pattern[]; layout: UADEVariablePatternLayout; rowTicks: number; rowSteps: number; steps: number; placements: JbEvent[][] }
 
 /** The steps a song lasts: to its first Stop, else until the track lists of all voices come round together. */
 function songSteps(walks: Array<JbWalk | null>): number {
@@ -504,15 +509,25 @@ export function buildJasonBrookeGrid(buf: Uint8Array, subsong = 0): JbGrid | nul
   // A: step k is on tick 256k/tempo rounded down and sounds one tick later, so the row length stays a fraction.
   // B: the tempo counter reloads with the tempo byte (0 counts 256).
   const rowTicks = rowSteps * (a ? 256 / (u8(buf, a.songs + 18 * subsong) || 256) : u8(buf, (bt?.songs ?? 0) + 10 * subsong + 1) || 256);
+  // the whole song is one tick grid; cut it into order positions, and move each byte's cell to its position
+  const patterns: Pattern[] = [];
+  for (let start = 0, p = 0; start < rowCount; start += ROWS_PER_PATTERN, p++) {
+    const length = Math.min(ROWS_PER_PATTERN, rowCount - start);
+    patterns.push({
+      ...pattern, id: `pattern-${p}`, name: `Pattern ${p}`, length,
+      channels: pattern.channels.map((c) => ({ ...c, rows: c.rows.slice(start, start + length) })),
+    });
+  }
+  for (const x of [...noteBytes, ...columnBytes]) { x.pattern = Math.floor(x.row / ROWS_PER_PATTERN); x.row %= ROWS_PER_PATTERN; }
   const layout: UADEVariablePatternLayout = {
-    formatId: 'jasonBrooke', numChannels: NUM_CHANNELS, numFilePatterns: blocks.length, rowsPerPattern: rowCount,
+    formatId: 'jasonBrooke', numChannels: NUM_CHANNELS, numFilePatterns: blocks.length, rowsPerPattern: patterns.map((x) => x.length),
     moduleSize: buf.length, encoder: jasonBrookeEncoder,
     filePatternAddrs: blocks.map((x) => x.start), filePatternSizes: blocks.map((x) => x.size),
-    trackMap: [Array.from({ length: NUM_CHANNELS }, () => -1)],
+    trackMap: patterns.map(() => Array.from({ length: NUM_CHANNELS }, () => -1)),
     blockRows: blocks.map((x) => carrierRows(buf, x.start, x.size)),
     noteBytes, columnBytes, propagateSharedCells: true,
   };
-  return { pattern, layout, rowTicks, rowSteps, steps: total, placements: voices };
+  return { patterns, layout, rowTicks, rowSteps, steps: total, placements: voices };
 }
 
 export interface JbSample { pcm: Uint8Array; loopStart: number; loopEnd: number }

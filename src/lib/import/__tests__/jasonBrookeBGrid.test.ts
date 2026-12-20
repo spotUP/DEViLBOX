@@ -27,7 +27,7 @@ describe.each(['pacland.jb', 'world darts.jb', 'feud pal.jb'])('Jason Brooke ver
     const song = load();
     expect(song.uadeVariableLayout?.formatId).toBe('jasonBrooke');
     // pacland song 0 leaves voice 3 silent (the C walker gives the same), so count voices with notes
-    const voiced = song.patterns[0].channels.filter((ch) => ch.rows.some((r) => r.note > 0)).length;
+    const voiced = [0, 1, 2, 3].filter((ch) => song.patterns.some((p) => p.channels[ch].rows.some((r) => r.note > 0))).length;
     expect(voiced).toBeGreaterThanOrEqual(3);
   });
 
@@ -50,7 +50,9 @@ describe.each(['pacland.jb', 'world darts.jb', 'feud pal.jb'])('Jason Brooke ver
     const same = await exportJasonBrooke(song);
     expect(diffAt(same.data, bytes)).toEqual([]);
     expect(same.warnings).toEqual([]);
-    const x = song.uadeVariableLayout!.noteBytes!.find((y) => bytes[y.offset] < 0x7f)!;
+    // the last note byte: in a song of several order positions it sits past position 0
+    const x = [...song.uadeVariableLayout!.noteBytes!].reverse().find((y) => bytes[y.offset] < 0x7f)!;
+    if (song.songLength > 1) expect(x.pattern).toBeGreaterThan(0);
     song.patterns[x.pattern].channels[x.channel].rows[x.row].note = x.note + 1;
     const out = await exportJasonBrooke(song);
     expect(diffAt(out.data, bytes)).toEqual([x.offset]);

@@ -75,8 +75,8 @@ export function parseJasonBrookeFile(buffer: ArrayBuffer, filename: string, tune
   if (grid) {
     return {
       name: `${moduleName} [Jason Brooke]`, format: 'MOD' as TrackerFormat,
-      patterns: [grid.pattern], instruments, songPositions: [0],
-      songLength: 1, restartPosition: 0, numChannels: 4,
+      patterns: grid.patterns, instruments, songPositions: grid.patterns.map((_, i) => i),
+      songLength: grid.patterns.length, restartPosition: 0, numChannels: 4,
       initialSpeed: grid.rowTicks, initialBPM: 125, linearPeriods: false,
       uadePlayerTickGrid: true, uadeVariableLayout: grid.layout,
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

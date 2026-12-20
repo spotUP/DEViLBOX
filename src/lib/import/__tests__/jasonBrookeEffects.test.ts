@@ -32,9 +32,9 @@ describe.each([
     for (let s = 0; s < jasonBrookeSubsongCount(bytes); s++) {
       const grid = buildJasonBrookeGrid(bytes, s);
       if (!grid) continue;
-      for (const ch of grid.pattern.channels) for (const row of ch.rows) for (const [typ] of FIELDS) if (row[typ]) seen.add(row[typ]);
-      for (const { channel, row, offset, fields: [field], base = 0 } of grid.layout.columnBytes!) {
-        expect(grid.pattern.channels[channel].rows[row][field]).toBe(bytes[offset] - base);
+      for (const pat of grid.patterns) for (const ch of pat.channels) for (const row of ch.rows) for (const [typ] of FIELDS) if (row[typ]) seen.add(row[typ]);
+      for (const { pattern, channel, row, offset, fields: [field], base = 0 } of grid.layout.columnBytes!) {
+        expect(grid.patterns[pattern].channels[channel].rows[row][field]).toBe(bytes[offset] - base);
       }
     }
     for (const typ of expected) expect(seen).toContain(typ);
@@ -47,13 +47,13 @@ describe.each([
     setGridBaseline(baselineOf(song.patterns));
     const x = song.uadeVariableLayout!.columnBytes!.find((c) => bytes[c.offset] - (c.base ?? 0) < (c.max ?? 0xff))!;
     const field = x.fields[0];
-    const cell = song.patterns[0].channels[x.channel].rows[x.row];
+    const cell = song.patterns[x.pattern].channels[x.channel].rows[x.row];
     const value = cell[field]! + 1;
     cell[field] = value;
     const out = await exportJasonBrooke(song);
     expect(out.warnings).toEqual([]);
     expect(diffAt(out.data, bytes)).toEqual([x.offset]);
-    expect(parse(out.data).patterns[0].channels[x.channel].rows[x.row][field]).toBe(value);
+    expect(parse(out.data).patterns[x.pattern].channels[x.channel].rows[x.row][field]).toBe(value);
   });
 
   it('refuses a replaced command and a parameter above its range with a warning', async () => {
@@ -61,7 +61,7 @@ describe.each([
     setGridBaseline(baselineOf(song.patterns));
     const x = song.uadeVariableLayout!.columnBytes![0];
     const typ = FIELDS.find(([, eff]) => eff === x.fields[0])![0];
-    const cell = song.patterns[0].channels[x.channel].rows[x.row];
+    const cell = song.patterns[x.pattern].channels[x.channel].rows[x.row];
     const before = cell[x.fields[0]]!;
     cell[x.fields[0]] = (x.max ?? 0xff) + 1;
     const high = await exportJasonBrooke(song);
