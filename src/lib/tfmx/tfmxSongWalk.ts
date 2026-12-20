@@ -1,6 +1,7 @@
 /**
- * Draft data for the TFMX display model drafts (tfmx-a, tfmx-b): one pass of a real TFMX song laid out on the
- * song's own tick clock, by the decoder's rules. Not product code: the product decoder is the TFMX wasm.
+ * One pass of a real TFMX song laid out on the song's own tick clock, by the decoder's rules: the data under the
+ * time-axis display (tfmxTimeAxis.ts) and the display drafts. It reads; it never plays: playback is the TFMX wasm.
+ * Proof against that decoder, tick for tick: __tests__/tfmxTimeAxis.test.ts.
  *
  * Rules, from tfmx-wasm/lib/libtfmxaudiodecoder/src/Chris:
  * - TFMXDecoder.cpp:648-684: every tick the eight tracks run in order; when one reads F0 the next trackstep

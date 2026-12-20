@@ -2,7 +2,7 @@
 import React from 'react';
 import { Button } from '@components/ui/Button';
 import { TabStrip } from '@components/ui/TabStrip';
-import { tfmxSecondsPerTick } from './tfmxSongWalk';
+import { tfmxSecondsPerTick } from '@/lib/tfmx/tfmxSongWalk';
 import { TFMX_DRAFT_SONGS, hex2, lastAtTick, type TfmxDraftSong, type TfmxDraftSongId } from './tfmxDraftSong';
 
 export interface TfmxTransportProps {

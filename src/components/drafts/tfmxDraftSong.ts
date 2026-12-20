@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
 import { tfmxNoteToString, tfmxPatternCommandText } from '@components/tfmx/tfmxAdapter';
 import type { TFMXNativeData, TFMXPatternCommand } from '@/types/tfmxNative';
-import { tfmxSecondsPerTick, walkTfmxSong, type TfmxWalk, type TfmxWalkEvent } from './tfmxSongWalk';
+import { tfmxSecondsPerTick, walkTfmxSong, type TfmxWalk, type TfmxWalkEvent } from '@/lib/tfmx/tfmxSongWalk';
+import { tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
 export const TFMX_DRAFT_SONGS = [
   { id: 'monkey', label: 'Monkey Island', file: 'mdat.monkey island' },
@@ -40,13 +41,10 @@ export function loadTfmxDraftSong(buffer: ArrayBuffer, file: string): TfmxDraftS
   if (!native) throw new Error(`${file} is not a TFMX song`);
   const walk = walkTfmxSong(new Uint8Array(buffer), native);
   const commandAt = new Map(native.patterns.flat().map((c) => [c.fileOffset, c]));
-  const waits = new Map<number, number>();
   const eventsByTrack = new Map<number, TfmxWalkEvent[]>();
   const lines: TfmxDraftLine[] = [];
   const last = new Map<number, TfmxDraftLine>();
   for (const e of walk.events) {
-    const ticks = e.aa >= 0x7f && e.aa < 0xc0 ? e.ee + 1 : e.aa === 0xf3 ? e.bb + 1 : 0;
-    if (ticks) waits.set(ticks, (waits.get(ticks) ?? 0) + 1);
     (eventsByTrack.get(e.track) ?? eventsByTrack.set(e.track, []).get(e.track)!).push(e);
     const cmd = commandAt.get(e.offset);
     const text = cmd ? commandLabel(cmd) : `${hex2(e.aa)}${hex2(e.bb)}${hex2(e.cd)}${hex2(e.ee)}`;
@@ -55,8 +53,7 @@ export function loadTfmxDraftSong(buffer: ArrayBuffer, file: string): TfmxDraftS
     if (line && line.tick === e.tick) line.text += `  ${text}`;
     else { const made = { track: e.track, tick: e.tick, text }; lines.push(made); last.set(e.track, made); }
   }
-  const unit = [...waits].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1;
-  return { native, walk, unit, tracks: [...eventsByTrack.keys()].sort((a, b) => a - b), lines, eventsByTrack, commandAt };
+  return { native, walk, unit: tfmxRulerUnit(walk), tracks: [...eventsByTrack.keys()].sort((a, b) => a - b), lines, eventsByTrack, commandAt };
 }
 
 export function useTfmxDraftSong(id: TfmxDraftSongId): { song: TfmxDraftSong | null; error: string | null } {
