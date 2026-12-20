@@ -147,6 +147,14 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/markCookseyGrid')).markCookseySubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/markCookseyGrid')).markCookseySubsongAudible(new Uint8Array(bytes), subsong),
   },
+  // Jason Brooke (version A and B): the song records of the driver (JasonBrookeGrid); nuade and UADE number them from 0.
+  jasonBrooke: {
+    key: 'jasonBrooke',
+    names: /\.(jb|jcb|jcbo)$|(^|\/)(jb|jcb|jcbo)\./,
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/JasonBrookeGrid')).jasonBrookeSubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => (await import('./formats/JasonBrookeGrid')).jasonBrookeSubsongAudible(new Uint8Array(bytes), subsong),
+  },
   jxs: {
     key: 'jxs',
     fileDataField: 'jxsFileData',

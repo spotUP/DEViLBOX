@@ -2863,8 +2863,9 @@ export async function tryRouteFormat(
   if (matchesExt(filename, ['jcbo', 'jcb', 'jb'])) {
     const jbCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['jcbo', 'jcb', 'jb']) };
     const { parseJasonBrookeFile } = await import('@lib/import/formats/JasonBrookeParser');
+    const jbTunes = await chooseFileSubsong(fileSubsongFormatByKey('jasonBrooke')!, buffer, originalFileName, requestedSubsong);
     return withNativeThenUADE('jasonBrooke', jbCtx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => parseJasonBrookeFile(buf as ArrayBuffer, name),
+      (buf: Uint8Array | ArrayBuffer, name: string) => parseJasonBrookeFile(buf as ArrayBuffer, name, jbTunes),
       'JasonBrookeParser', { injectUADE: true });
   }
 

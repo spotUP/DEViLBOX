@@ -21,6 +21,7 @@ import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder'
  * Checks jcbo. before jcb. to avoid false matches.
  */
 import { buildJasonBrookeGrid, jasonBrookeSamples } from './JasonBrookeGrid';
+import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 export function isJasonBrookeFormat(
@@ -36,7 +37,7 @@ export function isJasonBrookeFormat(
   return false;
 }
 
-export function parseJasonBrookeFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+export function parseJasonBrookeFile(buffer: ArrayBuffer, filename: string, tunes?: FileSubsongs): TrackerSong {
   if (!isJasonBrookeFormat(buffer, filename)) throw new Error('Not a Jason Brooke module');
 
   const baseName = filename.split('/').pop() ?? filename;
@@ -70,7 +71,7 @@ export function parseJasonBrookeFile(buffer: ArrayBuffer, filename: string): Tra
     },
   };
 
-  const grid = buildJasonBrookeGrid(new Uint8Array(buffer));
+  const grid = buildJasonBrookeGrid(new Uint8Array(buffer), tunes?.current ?? 0);
   if (grid) {
     return {
       name: `${moduleName} [Jason Brooke]`, format: 'MOD' as TrackerFormat,
@@ -80,6 +81,7 @@ export function parseJasonBrookeFile(buffer: ArrayBuffer, filename: string): Tra
       uadePlayerTickGrid: true, uadeVariableLayout: grid.layout,
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
       uadeEditableFileName: filename,
+      ...(tunes ? fileSubsongsField(tunes) : {}),
     };
   }
 
