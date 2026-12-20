@@ -221,6 +221,8 @@ const PairingScreen: React.FC<{ onConnect: (host: string, roomCode?: string) => 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 16, padding: 24 }}>
+      {/* Icon file, not DevilboxLogo: this bundle stays free of the theme store. */}
+      <img src="/icon.svg" alt="" width={72} height={72} />
       <div style={{ fontSize: 24, fontWeight: 'bold' }}>DEViLBOX</div>
       <div style={{ fontSize: 14, color: '#888' }}>Remote Controller</div>
       <input

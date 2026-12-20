@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Lightbulb, ChevronLeft, ChevronRight, X, Info, Sparkles, History } from 'lucide-react';
+import { Lightbulb, ChevronLeft, ChevronRight, X, Info, History } from 'lucide-react';
 import { DEVILBOX_TIPS } from '../../constants/tips';
 import { CHANGELOG, CURRENT_VERSION, BUILD_NUMBER, type ChangelogEntry } from '@generated/changelog';
 import { useThemeStore } from '@stores';
@@ -8,6 +8,7 @@ import { useSettingsStore } from '@stores/useSettingsStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
 import { Button } from '../ui/Button';
+import { DevilboxLogo } from '../ui/DevilboxLogo';
 const SEEN_VERSION_KEY = 'devilbox-seen-version';
 
 interface TipOfTheDayProps {
@@ -132,9 +133,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
           bg-dark-bgSecondary
         `}>
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-accent-primary/20 text-text-primary">
-              {activeTab === 'tips' ? <Lightbulb size={20} /> : <Sparkles size={20} />}
-            </div>
+            <DevilboxLogo size={36} surface="bgSecondary" />
             <div>
               <h2 className="font-bold text-lg tracking-tight text-text-primary uppercase">
                 {activeTab === 'tips' ? 'Tip of the Day' : "What's New"}

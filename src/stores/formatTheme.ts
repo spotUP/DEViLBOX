@@ -605,3 +605,7 @@ export function headerThemeKeys(key: string | undefined, bytes: ArrayBuffer | nu
   if (key === 'med') return tag === 'mmd0' ? ['med.mmd0'] : /^mmd[1-3]$/.test(tag) ? ['med'] : [];
   return tag ? [`${key}.${tag}`] : [];
 }
+
+/** The system logo files of a theme or look, or null when it has none and shows the DEViLBOX logo (PlatformLogos.tsx). */
+export const systemLogosOf = (theme: { layers?: FormatThemeLayers }): readonly string[] | null =>
+  theme.layers?.logos?.length ? theme.layers.logos : null;

@@ -92,6 +92,7 @@ import { useTourStore } from '@stores/useTourStore';
 import { ViewActiveContext } from '@hooks/useFrameGate';
 import { DockHost } from '@components/layout/dock/DockHost';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 
 // Lazy-loaded components for better startup performance
 const HelpModal = lazy(() => import('./components/help/HelpModal').then(m => ({ default: m.HelpModal })));
@@ -969,8 +970,8 @@ function App() {
           <div className="text-center max-w-2xl">
             {/* Logo */}
             <div className="mb-8">
-              <h1 className="text-5xl font-bold text-text-primary mb-2 tracking-tight">
-                DEViLBOX
+              <h1 className="mb-4 flex justify-center">
+                <DevilboxLogo variant="stacked" size={120} />
               </h1>
               <p className="text-lg text-text-secondary">
                 TB-303 Acid Tracker with Devil Fish Mod

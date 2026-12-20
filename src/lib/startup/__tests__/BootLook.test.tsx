@@ -9,7 +9,7 @@ describe('BootLook', () => {
     const boot = document.createElement('div');
     boot.id = 'boot-screen';
     boot.attachShadow({ mode: 'open' }).innerHTML =
-      '<style>.spinner{border-radius:50%}</style><div class="screen"><div class="spinner"></div><div class="text">DEViLBOX</div></div>';
+      '<style>.spinner{border-radius:50%}</style><div class="screen"><img class="logo" src="/icon.svg" alt="" width="72" height="72"><div class="spinner"></div><div class="text">DEViLBOX</div></div>';
     document.body.appendChild(boot);
 
     const { container } = render(<BootLook text="Initializing audio engine..." />);

@@ -14,6 +14,7 @@ import { passkeySupported } from '@lib/auth/passkey';
 import { closeStartDialog } from '@lib/startup/startupSequence';
 import { CollaborationModal } from '@components/collaboration/CollaborationModal';
 import { Button } from '@components/ui/Button';
+import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 import { openTutorial } from '@/engine/tour/tutorials';
 import { isElectron } from '@utils/electron';
 import { useNavBar } from '@hooks/views/useNavBar';
@@ -145,8 +146,8 @@ const NavBarComponent: React.FC = () => {
       <nav className="grid grid-cols-[auto_1fr_auto] items-center h-9 px-3 border-b border-dark-border">
         {/* Left: App Title */}
         <div className="flex items-center gap-4">
-          <h1 className="font-medium text-[13px]">
-            <span className="text-text-primary">DEViLBOX</span>
+          <h1 className="flex items-center">
+            <DevilboxLogo variant="horizontal" size={20} />
           </h1>
           <span
             data-version-chip

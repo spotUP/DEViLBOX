@@ -1,11 +1,12 @@
 /**
  * The platform logos of a format look render in the FT2 toolbar (right side, panel height),
- * not in the top bar, and not at all in the default look (owner 2026-12-17).
+ * not in the top bar. A look with no system logo shows the DEViLBOX logo there (owner 2026-12-20).
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { render, cleanup } from '@testing-library/react';
-import { useThemeStore } from '@stores/useThemeStore';
+import { useThemeStore, themes, hardcoreThemes, type Theme } from '@stores/useThemeStore';
+import { formatThemeRegistry, systemLogosOf } from '@stores/formatTheme';
 import { PlatformLogos } from '../FT2Toolbar/PlatformLogos';
 import { CARD_LOGOS } from '@generated/formatThemePalettes';
 
@@ -27,10 +28,29 @@ describe('FT2 toolbar platform logos', () => {
     expect(logosFor({ activeFormatKeys: ['nsf'] })).toEqual(['/images/platform-logos/famicom.svg']);
   });
 
-  it('shows nothing in the default look', () => {
-    expect(logosFor({ activeFormatKeys: null })).toEqual([]);
-    cleanup();
-    expect(logosFor({ activeFormatKeys: ['mod'], formatThemesEnabled: false })).toEqual([]);
+  it('shows the DEViLBOX logo where the look has no system logo (default look, format looks off)', () => {
+    for (const state of [{ activeFormatKeys: null }, { activeFormatKeys: ['mod'], formatThemesEnabled: false }]) {
+      expect(logosFor(state)).toEqual([]);
+      expect(document.querySelector('.ft2-logos [role="img"]')?.getAttribute('aria-label')).toBe('DEViLBOX');
+      cleanup();
+    }
+  });
+
+  it('resolves every registered theme and look to a logo: its own system logos or the DEViLBOX logo', () => {
+    // The registry itself: user themes, hardcore skins and every format look.
+    const registered: Record<string, Pick<Theme, 'layers'>> = {
+      ...Object.fromEntries([...themes, ...hardcoreThemes].map((t) => [`theme:${t.id}`, t])),
+      ...Object.fromEntries(Object.entries(formatThemeRegistry.platforms).map(([slug, p]) => [`look:${slug}`, { layers: p.layers }])),
+    };
+    const devilbox: string[] = [];
+    for (const [id, theme] of Object.entries(registered)) {
+      const own = systemLogosOf(theme);
+      if (own) expect(own.filter((file) => !existsSync(`public/images/platform-logos/${file}`)), id).toEqual([]);
+      else devilbox.push(id);
+    }
+    expect(devilbox).toContain('theme:modern');
+    expect(Object.keys(registered).length).toBeGreaterThan(devilbox.length); // looks with a system logo keep it
+    if (process.env.LOGO_LIST_OUT) writeFileSync(process.env.LOGO_LIST_OUT, devilbox.join('\n'));
   });
 
   it('keeps the logos off the panel edges', () => {

@@ -37,6 +37,7 @@ import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useCursorStore, songStartRow } from '@stores/useCursorStore';
 import { PlatformLogos } from './PlatformLogos';
+import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones, Tags, ChevronDown } from 'lucide-react';
 import { UpRoughGenerateDialog } from '@components/dialogs/UpRoughGenerateDialog';
 import { Fm1DubGenerateDialog } from '@components/dialogs/Fm1DubGenerateDialog';
@@ -863,7 +864,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
                 <LogoAnimation height={200} onComplete={() => {}} />
               </div>
               <div className="text-center py-3 px-4">
-                <div className="text-lg font-bold text-text-primary">DEViLBOX</div>
+                <DevilboxLogo variant="horizontal" size={32} drawing={512} className="mx-auto mb-1" />
                 <div className="text-xs text-text-muted">v{CURRENT_VERSION}</div>
                 <div className="text-xs text-text-muted mt-2">Music tracker &amp; chiptune workstation</div>
               </div>
