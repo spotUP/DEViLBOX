@@ -11,6 +11,8 @@ import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
 import { tfmxFollowVisit, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
 const RULER = 72, LANE = 44, HEADER = 16, ROW_PIXELS = 2;
+// A label is one 12 pixel text line (leading-3) below a 1 pixel edge: shown only where that fits, so none is cut.
+const LABEL = 13;
 
 const hex2 = (n: number): string => (n & 0xff).toString(16).toUpperCase().padStart(2, '0');
 
@@ -46,28 +48,28 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
 
   return (
     <div className="flex flex-col bg-dark-bg overflow-x-auto overflow-y-hidden" style={{ width, height }}>
-      <div className="flex shrink-0 bg-dark-bgSecondary border-b border-dark-border text-[10px] text-text-secondary" style={{ height: HEADER, lineHeight: `${HEADER}px`, width: RULER + 8 * LANE }}>
-        <div className="px-1" style={{ width: RULER }}>Line</div>
+      <div className="flex shrink-0 bg-dark-bgSecondary border-b border-dark-border text-[10px] leading-none text-text-secondary" style={{ height: HEADER, width: RULER + 8 * LANE }}>
+        <div className="flex items-center px-1" style={{ width: RULER }}>Line</div>
         {Array.from({ length: 8 }, (_, t) => (
-          <div key={t} className="px-1 border-l border-dark-border" style={{ width: LANE }}>Track {t + 1}</div>
+          <div key={t} className="flex items-center px-1 border-l border-dark-border" style={{ width: LANE }}>Track {t + 1}</div>
         ))}
       </div>
-      <div className="relative shrink-0 overflow-hidden font-mono text-[10px]" style={{ height: body, width: RULER + 8 * LANE }}>
+      <div className="relative shrink-0 overflow-hidden font-mono text-[10px] leading-3" style={{ height: body, width: RULER + 8 * LANE }}>
         {walk.visits.filter((v) => v.tick + v.ticks > from && v.tick < to).map((v) => (
           <div key={v.tick} className="absolute left-0 right-0 border-t border-dark-borderLight text-text-secondary pl-1" style={{ top: y(v.tick) }}>
-            {v.ticks * perTick >= 10 ? hex2(v.step) : ''}
+            {v.ticks * perTick >= LABEL ? hex2(v.step) : ''}
           </div>
         ))}
         {walk.blocks.filter((b) => b.ticks > 0 && b.tick + b.ticks > from && b.tick < to).map((b, i) => (
           <button
             type="button"
             key={`${b.track}-${b.tick}-${i}`}
-            className={`absolute rounded-sm border text-left pl-1 overflow-hidden ${b.pattern === selectedPattern ? 'bg-accent-primary border-accent-primary text-text-inverse' : 'bg-dark-bgActive border-dark-borderLight text-text-primary'}`}
+            className={`absolute flex items-start rounded-sm border pl-1 overflow-hidden ${b.pattern === selectedPattern ? 'bg-accent-primary border-accent-primary text-text-inverse' : 'bg-dark-bgActive border-dark-borderLight text-text-primary'}`}
             style={{ top: y(b.tick), height: Math.max(2, b.ticks * perTick - 1), left: RULER + b.track * LANE, width: LANE - 2 }}
             title={`Pattern ${hex2(b.pattern)}, transpose ${b.transpose}, ${b.ticks} ticks, over ${b.visits} trackstep ${b.visits === 1 ? 'line' : 'lines'}`}
             onClick={() => onSelectPattern(b.pattern)}
           >
-            {b.ticks * perTick >= 10 ? hex2(b.pattern) : ''}
+            {b.ticks * perTick - 1 >= LABEL + 1 ? hex2(b.pattern) : ''}
           </button>
         ))}
         <div className="absolute left-0 right-0 h-px bg-accent-highlight pointer-events-none" style={{ top: playhead }} />
