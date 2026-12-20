@@ -13,7 +13,7 @@ import { SolidBadge } from '@components/drafts/draftParts';
 import { Shell, type ShellView } from './ShellTrackerMocks';
 import { FrameSize } from './mockParts';
 import { InstrumentMock, MixerMock, SettingsMock } from './PanelMocks';
-import { Db303Mock, FaceplateMock } from './HardwareMocks';
+import { Db303Mock, FaceplateMock, RoomMock } from './HardwareMocks';
 import { DubDeckMock, ExportMock, MasterEffectsMock, VjMock } from './MoreMocks';
 
 interface MockScreen {
@@ -50,6 +50,8 @@ const SCREENS: MockScreen[] = [
     tradeOff: 'The fifth entry owns save, export and every view that is not a tab. Each row opens that screen; its back button returns here.' },
   { id: 'faceplate', title: 'Hardware faceplate: Elements', Component: FaceplateMock,
     tradeOff: '50 of 50 controls placed. The drawn panel is cut into its printed sections, one page each on a phone; a tablet shows all three.' },
+  { id: 'room', title: 'Hardware at night: one room', Component: RoomMock,
+    tradeOff: 'Three instruments under one lamp. Each keeps its own colour; the light direction, the darkness and the falloff are shared, and colours spill onto neighbours.' },
   { id: 'instrument', title: 'Instrument editor', Component: InstrumentMock,
     tradeOff: 'A plain synth: a phone shows one section of knobs at a time; a tablet shows all.' },
   { id: 'mixer', title: 'Mixer and effects', Component: MixerMock,

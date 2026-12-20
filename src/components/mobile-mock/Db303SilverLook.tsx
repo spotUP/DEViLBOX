@@ -6,6 +6,7 @@
  * Mock code: demo state only.
  */
 import React, { useRef, useState } from 'react';
+import { roomEllipse } from './roomLight';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 
 /**
@@ -37,9 +38,9 @@ export const DB303_SILVER = {
  * so one flake is one device pixel on a 2x screen. A static bitmap: nothing is filtered while scrolling.
  */
 const FLAKE = `url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
-/** One lamp, upper left: each moulded part has a soft pool of light there and falls off into violet shade at its far edges. */
-const POOL = 'radial-gradient(ellipse 80% 120% at 34% 18%,rgba(255,255,255,.3) 0%,rgba(255,255,255,.1) 45%,rgba(255,255,255,0) 75%)';
-const SHADE = 'radial-gradient(ellipse 90% 115% at 40% 30%,rgba(44,36,84,0) 40%,rgba(44,36,84,.2) 100%)';
+/** One lamp, upper left of the room (roomLight.ts): one soft pool for the whole instrument, falling off into violet shade toward the far edges. */
+const POOL = roomEllipse(0.8, 1.2, 0.34, 0.18, 'rgba(255,255,255,.3) 0%,rgba(255,255,255,.1) 45%,rgba(255,255,255,0) 75%');
+const SHADE = roomEllipse(0.9, 1.15, 0.4, 0.3, 'rgba(44,36,84,0) 40%,rgba(44,36,84,.2) 100%');
 /** A bevel that catches the lamp: near white at the left, fading along its length. */
 const RIDGE = 'linear-gradient(90deg,#fff 0%,#f4f4f8 40%,#d9d8e0 100%)';
 /** The underside of a moulded step: the face turns away from the lamp. */

@@ -13,17 +13,23 @@
  * which keeps deep blue as bright as amber and keeps the ink readable for every hue.
  *
  * Cost: custom properties and static paint only. No filter, no blend mode, no animation, no transition,
- * no script after mount; a new colour is one style write on the wrapper.
+ * no script per frame or on scroll; a new colour is one style write on the wrapper.
+ *
+ * One room: the pool and the unlit falloff are painted in the coordinates of the room (roomLight.ts), so the
+ * parts of one instrument, and several instruments inside one `.hwl-room`, share one lamp. The wrapper measures
+ * the room on mount, on resize and when a section is swapped. A panel keeps its own light colour and takes a
+ * soft spill of its neighbours' colours at the edges that face them (`spill`).
  *
  * shortcut: the night paint reaches the silver DB303 and the Eurorack parts through selectors on their
  * hardcoded paint values, so neither file is touched in the mock round. A real adoption gives those parts
  * paint variables with their daylight values as defaults (see the design note).
  */
-import React, { useId, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { COLOUR_CATEGORIES, lchToHex, linearToLab, parse, themeCategoryColors, type ColourCategory } from '@stores/instrumentCategoryColors';
 import { useThemeStore } from '@stores/useThemeStore';
 import { TouchButton } from './mockParts';
 import { keyEdge } from './Db303SilverLook';
+import { measureRoom, roomEllipse } from './roomLight';
 
 /** The widest chroma at this lightness and hue that sRGB can show. */
 const fit = (L: number, C: number, hue: number): string => {
@@ -59,10 +65,10 @@ const fill = (alpha: number): string => `rgb(var(--hwl-fill-rgb)/${alpha})`;
 const FLAKE = `url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
 /** The strongest the lamp gets on a matt surface; the contrast test reads it. */
 export const POOL_PEAK = 0.26;
-/** The lamp on the casing: a pool at the upper left. */
-const POOL = `radial-gradient(ellipse 90% 130% at 10% 0%,${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%)`;
+/** The lamp on the casing: a pool at the upper left of the room. */
+const POOL = roomEllipse(0.9, 1.3, 0.1, 0, `${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%`);
 /** Outside the pool the paint grain gets no light. */
-const UNLIT = 'radial-gradient(ellipse 95% 135% at 10% 0%,rgba(7,7,10,0) 0%,rgba(7,7,10,.55) 45%,rgba(7,7,10,.92) 80%)';
+const UNLIT = roomEllipse(0.95, 1.35, 0.1, 0, 'rgba(7,7,10,0) 0%,rgba(7,7,10,.55) 45%,rgba(7,7,10,.92) 80%');
 /** The fill lamp on the casing, lower right. */
 const BACK = `radial-gradient(ellipse 70% 80% at 100% 100%,${fill(0.16)} 0%,${fill(0)} 70%)`;
 /** A ridge that faces the lamp: brightest at the left, fading along its length. */
@@ -80,6 +86,9 @@ const E = '.hwl svg';
 
 const HARDWARE_LIGHT_CSS = `
 .hwl-stage{background:#030304}
+/* A neighbour's light colour on the edge that faces it. */
+.hwl-spill{position:relative}
+.hwl-spill::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--hwl-spill-l,transparent),transparent 22%,transparent 78%,var(--hwl-spill-r,transparent))}
 /* ---- the silver DB303 at night ---- */
 ${P}{--color-bg:#0b0b0e;--color-bg-secondary:#111115;--color-bg-tertiary:#16161b;--color-bg-hover:#1e1e25;--color-bg-active:#26262e;--color-border:#000;--color-border-light:#2a2a32;
 --color-text:var(--hwl-ink);--color-text-secondary:var(--hwl-ink);--color-text-muted:var(--hwl-ink-dim);--color-text-inverse:#0b0b0e;--color-accent:#ff5a4a;--color-accent-secondary:#ff9d5c;--color-accent-highlight:#8fc7ff;
@@ -140,6 +149,9 @@ ${E} circle[fill="#8a8c92"]{fill:#17171b}
 ${E} circle[fill="#6d6f75"]{fill:#17171b;stroke:#000}
 ${E} circle[fill="#3a3b40"]{fill:#131317;stroke:var(--hwl-paint-rim)}
 ${E} circle[fill="#55575d"]{fill:#24242b}
+/* A rack of plates is one casing surface: grain, one pool and one falloff for the whole rack, no light per plate. */
+.hwl .hwl-rack{background:${POOL},${UNLIT},${FLAKE},#111116;background-attachment:local}
+.hwl .hwl-rack rect[fill="#dcdde0"]{fill:transparent;stroke:#000}
 `;
 
 const PAINTS = ['cap', 'rim', 'disc', 'skirt', 'lamp', 'dish', 'plate'] as const;
@@ -153,12 +165,27 @@ const FILL = 'rgb(var(--hwl-fill-rgb))';
  * paints (their stops read the custom properties, so they live inside the wrapper). `color` is the
  * instrument's colour from the tracker's resolver, or null for the neutral night.
  */
-export const HardwareLight: React.FC<{ color: string | null; on?: boolean; className?: string; children: React.ReactNode }> = ({ color, on = true, className = '', children }) => {
+export const HardwareLight: React.FC<{ color: string | null; on?: boolean; spill?: readonly [left: string | null, right: string | null]; className?: string; children: React.ReactNode }> = ({ color, on = true, spill, className = '', children }) => {
   const id = `hwl-${useId().replace(/:/g, '')}`;
-  if (!on) return <div className={className}>{children}</div>;
-  const style = { ...lightRig(color), ...Object.fromEntries(PAINTS.map((p) => [`--hwl-paint-${p}`, `url(#${id}-${p})`])) } as React.CSSProperties;
+  const ref = useRef<HTMLDivElement>(null);
+  // Also in daylight (`on` false): the silver day look paints the same room-relative pool.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = (): void => measureRoom(el.closest<HTMLElement>('.hwl-room') ?? el);
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    // Child list only: the measurement writes style attributes, which must not call it again.
+    const swapped = new MutationObserver(measure);
+    swapped.observe(el, { childList: true, subtree: true });
+    return () => { resized.disconnect(); swapped.disconnect(); };
+  }, [on]);
+  if (!on) return <div ref={ref} className={className}>{children}</div>;
+  const spilled = (spill ?? []).map((c, i) => (c ? [`--hwl-spill-${i ? 'r' : 'l'}`, `rgb(${lightRig(c)['--hwl-wash-rgb']}/.16)`] : null)).filter((e) => e !== null);
+  const style = { ...lightRig(color), ...Object.fromEntries(PAINTS.map((p) => [`--hwl-paint-${p}`, `url(#${id}-${p})`])), ...Object.fromEntries(spilled) } as React.CSSProperties;
   return (
-    <div className={`hwl ${className}`} style={style}>
+    <div ref={ref} className={`hwl${spill ? ' hwl-spill' : ''} ${className}`} style={style}>
       <style>{HARDWARE_LIGHT_CSS}</style>
       <svg width={0} height={0} aria-hidden className="absolute">
         <defs>
@@ -186,9 +213,9 @@ const MOCK_LIGHTS: readonly MockLight[] = ['neutral', ...COLOUR_CATEGORIES];
  * The mock's light: `&look=night` is the neutral night, `&light=<category>` (bass, pad, kick...) the colour
  * the tracker gives that instrument category in the current theme. Page state only, nothing is stored.
  */
-export function useMockLight(): { night: boolean; setNight: (night: boolean) => void; light: MockLight; setLight: (light: MockLight) => void; color: string | null; colors: Record<ColourCategory, readonly string[]> } {
-  const [night, setNight] = useState(() => new URLSearchParams(window.location.search).get('look') === 'night');
-  const [light, setLight] = useState<MockLight>(() => MOCK_LIGHTS.find((l) => l === new URLSearchParams(window.location.search).get('light')) ?? 'neutral');
+export function useMockLight(fixed?: MockLight): { night: boolean; setNight: (night: boolean) => void; light: MockLight; setLight: (light: MockLight) => void; color: string | null; colors: Record<ColourCategory, readonly string[]> } {
+  const [night, setNight] = useState(() => fixed !== undefined || new URLSearchParams(window.location.search).get('look') === 'night');
+  const [light, setLight] = useState<MockLight>(() => fixed ?? MOCK_LIGHTS.find((l) => l === new URLSearchParams(window.location.search).get('light')) ?? 'neutral');
   const colors = themeCategoryColors(useThemeStore((s) => s.getCurrentTheme()));
   return { night, setNight, light, setLight, color: light === 'neutral' ? null : colors[light][0], colors };
 }

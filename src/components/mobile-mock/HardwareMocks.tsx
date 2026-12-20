@@ -9,9 +9,10 @@ import { TabStrip } from '@components/ui/TabStrip';
 import { DemoKnob, noise } from '@components/drafts/draftParts';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 import { Jack, Led, ModulePanel, PANEL_INK, PanelLabel, PushButton } from '@components/instruments/hardware/eurorack/ModulePanel';
+import type { ColourCategory } from '@stores/instrumentCategoryColors';
 import { HardwareLight, LightPicker, useMockLight } from './hardwareLight';
 import { DB303_SILVER, Db303Knob, Db303Selector, Db303SilverDefs, Db303Switch } from './Db303SilverLook';
-import { LabeledSelect, TopBar, TouchButton, TouchToggle, Waveform, useForm, type Form } from './mockParts';
+import { FrameSize, LabeledSelect, TopBar, TouchButton, TouchToggle, Waveform, useForm, type Form } from './mockParts';
 import {
   DB303_CONTROLS, ELEMENTS_BUTTONS, ELEMENTS_EXCITER, ELEMENTS_JACKS, ELEMENTS_LEDS, ELEMENTS_MODELS, ELEMENTS_RESONATOR, ELEMENTS_SETTINGS,
   db303Section, type Db303Control, type Db303Section, type ElementsColumn,
@@ -129,14 +130,17 @@ const Db303Tabs: React.FC<{ cols: string; twoRows?: boolean }> = ({ cols, twoRow
   );
 };
 
+/** A panel that stands in a room with others: its light colour is fixed and its neighbours' colours spill onto it. */
+export interface RoomPanelProps { light?: ColourCategory; spill?: readonly [left: string | null, right: string | null] }
+
 /**
  * DB303 for a phone. The classic TB-303 row (the knobs a player rides) never leaves the screen;
  * the five sections are tabs on a phone and all open at once on a tablet. The real panel has no
  * sequencer: accent and slide are typed per note in the pattern grid, so none is drawn here.
  */
-export const Db303Mock: React.FC = () => {
+export const Db303Mock: React.FC<RoomPanelProps> = ({ light, spill }) => {
   const form = useForm();
-  const rig = useMockLight();
+  const rig = useMockLight(light);
   const [look, setLook] = useState<Db303Look>(() => (rig.night ? 'night' : new URLSearchParams(window.location.search).get('look') === 'theme' ? 'theme' : 'silver'));
   const night = look === 'night';
   // Night is the silver drawing under the light rig; the rig's own rules repaint it (hardwareLight.tsx).
@@ -145,8 +149,8 @@ export const Db303Mock: React.FC = () => {
   const lookSwitch = <Db303LookSwitch look={look} night={rig.night} onChange={setLook} />;
   const scope = <Waveform seed={5} played={1} className="db303-scope h-9" />;
   return (
-    <HardwareLight on={night} color={rig.color} className="h-full flex flex-col">
-      {night && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
+    <HardwareLight on={night} color={rig.color} spill={spill} className="h-full flex flex-col">
+      {night && !light && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
       <div className="flex-1 min-h-0">
         <Db303Silver.Provider value={drawn}><style>{DB303_ROWS_CSS}</style>{drawn && <Db303SilverDefs />}{db303Layout(form, panelStyle, lookSwitch, scope)}</Db303Silver.Provider>
       </div>
@@ -312,7 +316,15 @@ const PlayPage: React.FC<{ width: number; stacked: boolean; plate: PlateState }>
       {ELEMENTS_JACKS.map((j, i) => {
         const x = (width * ((i % perRow) + 0.5)) / perRow;
         const y = jackTop + Math.floor(i / perRow) * 76;
-        return <g key={j}><TouchJack x={x} y={y} name={j} plate={plate} /><PanelLabel x={x} y={y + 38} text={j} /></g>;
+        // A long name takes two lines where four jacks share a phone's width, so neighbours do not run into each other.
+        const cut = stacked && j.length > 16 ? j.lastIndexOf(' ') : -1;
+        return (
+          <g key={j}>
+            <TouchJack x={x} y={y} name={j} plate={plate} />
+            <PanelLabel x={x} y={y + 38} text={cut < 0 ? j : j.slice(0, cut)} />
+            {cut >= 0 && <PanelLabel x={x} y={y + 50} text={j.slice(cut + 1)} />}
+          </g>
+        );
       })}
     </ModulePanel>
   );
@@ -325,7 +337,7 @@ const PLATE_PAGES = [{ id: 'exciter', label: 'Exciter' }, { id: 'resonator', lab
  * panel become pages, drawn with the same panel parts as the desktop faceplate, each control at finger size.
  * A tablet shows all three sections under each other.
  */
-export const FaceplateMock: React.FC = () => {
+export const FaceplateMock: React.FC<RoomPanelProps> = ({ light, spill }) => {
   const form = useForm();
   const [page, setPage] = useState('exciter');
   const [values, setValues] = useState<Record<string, number>>({});
@@ -344,15 +356,40 @@ export const FaceplateMock: React.FC = () => {
     play: <PlayPage key="play" width={width} stacked={stacked} plate={plate} />,
   };
   const phone = form === 'phonePortrait' || form === 'phoneLandscape';
-  const rig = useMockLight();
+  const rig = useMockLight(light);
   return (
-    <HardwareLight on={rig.night} color={rig.color} className={`h-full flex flex-col${rig.night ? ' hwl-stage' : ''}`}>
+    <HardwareLight on={rig.night} color={rig.color} spill={spill} className={`h-full flex flex-col${rig.night ? ' hwl-stage' : ''}`}>
       {form !== 'phoneLandscape' && <TopBar title="07 Bowed plate (Elements)" />}
-      {rig.night && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
+      {rig.night && !light && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
       {phone && <TabStrip tabs={PLATE_PAGES} active={page} onChange={setPage} ariaLabel="Panel sections" tabHeight={44} className="shrink-0" />}
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 [&>svg]:w-full [&>svg]:h-auto">
+      <div className="hwl-rack flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 [&>svg]:w-full [&>svg]:h-auto">
         {phone ? pages[page] : PLATE_PAGES.map((p) => pages[p.id])}
       </div>
     </HardwareLight>
+  );
+};
+
+/* ------------------------------------------------------------------ one room */
+
+const ROOM: ReadonlyArray<{ light: ColourCategory; Panel: React.FC<RoomPanelProps> }> = [
+  { light: 'bass', Panel: Db303Mock }, { light: 'pad', Panel: FaceplateMock }, { light: 'kick', Panel: Db303Mock },
+];
+
+/**
+ * Several instruments side by side at night. Each keeps the colour of its own instrument category; the lamp's
+ * place, the darkness and the falloff belong to the room (`.hwl-room`, roomLight.ts), and each panel takes a
+ * little of its neighbours' colour at the edge that faces them.
+ */
+export const RoomMock: React.FC = () => {
+  const { colors } = useMockLight();
+  const hex = (i: number): string | null => (ROOM[i] ? colors[ROOM[i].light][0] : null);
+  return (
+    <div className="hwl-room h-full flex overflow-x-auto">
+      {ROOM.map(({ light, Panel }, i) => (
+        <div key={i} className="shrink-0 w-[390px] h-full">
+          <FrameSize.Provider value={{ width: 390, height: 844 }}><Panel light={light} spill={[hex(i - 1), hex(i + 1)]} /></FrameSize.Provider>
+        </div>
+      ))}
+    </div>
   );
 };
