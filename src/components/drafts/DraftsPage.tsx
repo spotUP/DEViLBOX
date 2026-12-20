@@ -23,6 +23,7 @@ import ClipLauncherDraft from './ClipLauncherDraft';
 import McpSwitchDraft from './McpSwitchDraft';
 import TfmxTimeDraft from './TfmxTimeDraft';
 import TfmxOriginalDraft from './TfmxOriginalDraft';
+import { TfmxRulerRowsDraft, TfmxSideLanesDraft } from './TfmxRowsDraft';
 
 interface DraftEntry {
   id: string;
@@ -43,6 +44,8 @@ const DRAFTS: DraftEntry[] = [
   { id: 'gf9', title: 'AI agent control switch', summary: 'The setting that lets an AI agent control the app, the pairing step and the sign while one is connected.', Component: McpSwitchDraft },
   { id: 'tfmx-a', title: 'TFMX on one time axis', summary: 'Arrangement and pattern lanes in song time: tracks as lanes, patterns as blocks, every command at its own tick.', Component: TfmxTimeDraft },
   { id: 'tfmx-b', title: 'TFMX as its own editor', summary: 'The trackstep table and one command list per track, each at its own position.', Component: TfmxOriginalDraft },
+  { id: 'tfmx-c', title: 'TFMX rows: text at its own height', summary: 'Full-height rows on the ruler. A command closer than a row to the one before it moves to a second text column, at its exact height.', Component: TfmxSideLanesDraft },
+  { id: 'tfmx-d', title: 'TFMX rows: text on ruler rows', summary: 'Every command in a full-height ruler row, commands of one row side by side, a mark at each exact height.', Component: TfmxRulerRowsDraft },
 ];
 
 const params = new URLSearchParams(window.location.search);

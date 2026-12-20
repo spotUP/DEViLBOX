@@ -25,8 +25,36 @@ export interface TfmxDraftSong {
   unit: number;
   tracks: number[];
   lines: TfmxDraftLine[];
+  /** Where each of `lines` is drawn in the drafts whose text is never squeezed (placeTfmxDraftLines). */
+  places: TfmxDraftPlace[];
+  /** Text columns the widest track needs in each of those drafts, and the characters of the longest line. */
+  textColumns: { lanes: number; rows: number };
+  lineChars: number;
   eventsByTrack: Map<number, TfmxWalkEvent[]>;
   commandAt: Map<number, TFMXPatternCommand>;
+}
+
+/** Where a line is drawn at full row height with no text on another. `lane` (draft tfmx-c): the text stays on its
+ *  own tick and takes the first text lane of its track that the lines before it have left, one row after their
+ *  tick. `rowTick`, `slot` (draft tfmx-d): the text stands in the ruler row its tick is in, the lines of one row
+ *  side by side in play order. */
+export interface TfmxDraftPlace { lane: number; rowTick: number; slot: number }
+
+export function placeTfmxDraftLines(lines: readonly TfmxDraftLine[], visits: readonly { tick: number }[], unit: number): TfmxDraftPlace[] {
+  const free = new Map<number, number[]>(); // track -> the tick each of its text lanes is free from
+  const rows = new Map<number, { tick: number; used: number }>(); // track -> its last ruler row with text
+  return lines.map((l) => {
+    const ends = free.get(l.track) ?? free.set(l.track, []).get(l.track)!;
+    let lane = ends.findIndex((end) => end <= l.tick);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = l.tick + unit;
+    const start = visits[lastAtTick(visits, l.tick)]?.tick ?? 0; // ruler rows count from the trackstep line's start
+    const rowTick = start + Math.floor((l.tick - start) / unit) * unit;
+    const row = rows.get(l.track);
+    if (row?.tick === rowTick) return { lane, rowTick, slot: ++row.used };
+    rows.set(l.track, { tick: rowTick, used: 0 });
+    return { lane, rowTick, slot: 0 };
+  });
 }
 
 /** Text of one command without its wait: in a time view the wait is the room below the command. */
@@ -53,7 +81,10 @@ export function loadTfmxDraftSong(buffer: ArrayBuffer, file: string): TfmxDraftS
     if (line && line.tick === e.tick) line.text += `  ${text}`;
     else { const made = { track: e.track, tick: e.tick, text }; lines.push(made); last.set(e.track, made); }
   }
-  return { native, walk, unit: tfmxRulerUnit(walk), tracks: [...eventsByTrack.keys()].sort((a, b) => a - b), lines, eventsByTrack, commandAt };
+  const unit = tfmxRulerUnit(walk);
+  const places = placeTfmxDraftLines(lines, walk.visits, unit);
+  const textColumns = { lanes: 1 + Math.max(0, ...places.map((p) => p.lane)), rows: 1 + Math.max(0, ...places.map((p) => p.slot)) };
+  return { native, walk, unit, tracks: [...eventsByTrack.keys()].sort((a, b) => a - b), lines, places, textColumns, lineChars: Math.max(0, ...lines.map((l) => l.text.length)), eventsByTrack, commandAt };
 }
 
 export function useTfmxDraftSong(id: TfmxDraftSongId): { song: TfmxDraftSong | null; error: string | null } {
