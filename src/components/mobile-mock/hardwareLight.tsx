@@ -123,7 +123,6 @@ ${S} [fill="#dedee1"]{fill:#17171b}
 ${S} [fill="#55565b"]{fill:#000}
 /* The bevel keeps its own turn-dependent brightness (it faces the lamp or not); only its strength drops. */
 ${S} path[fill^="rgb("]{fill-opacity:.5}
-${S} path[fill="#fff"]{fill:var(--hwl-key);opacity:.16}
 /* ---- Eurorack panel parts (ModulePanel, Jack, Led, PushButton, EurorackKnob) at night ---- */
 ${E} rect[fill="#dcdde0"]{fill:var(--hwl-paint-plate);stroke:var(--hwl-paint-rim)}
 ${E} [fill="#2a2b2f"]{fill:var(--hwl-ink)}

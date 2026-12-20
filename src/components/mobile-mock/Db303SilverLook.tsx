@@ -5,7 +5,7 @@
  * Scoped to `.db303s`, so the theme look and every shared component stay untouched. Decorative hardware palette.
  * Mock code: demo state only.
  */
-import React, { useId, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 
 /**
@@ -117,12 +117,6 @@ export const Db303SilverDefs: React.FC = () => (
 
 /** Degrees clockwise from straight up to a point on the drawing. */
 const polar = (radius: number, deg: number): string => `${(radius * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(-radius * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
-const wedge = (radius: number, angle: number, spread: number): string => `M0 0L${polar(radius, angle - spread)}A${radius} ${radius} 0 0 1 ${polar(radius, angle + spread)}Z`;
-/** Turned metal: two bright and two dark cones that stay put while the cap turns. */
-const SHEEN: readonly (readonly [number, number, string, number])[] = [
-  [-48, 26, '#fff', 0.45], [-48, 11, '#fff', 0.6], [132, 24, '#fff', 0.35], [132, 9, '#fff', 0.45],
-  [42, 24, '#000', 0.1], [42, 10, '#000', 0.1], [222, 26, '#000', 0.13], [222, 11, '#000', 0.12],
-];
 /** Half the angle the flat of a knob cap takes out of its circle: the straight edge is 72 percent of the cap width. */
 const FLAT = 46;
 /** A face that turns with the control, lit by the fixed lamp at the upper left: bright facing it, dark facing away. */
@@ -140,12 +134,11 @@ const TICKS: Record<'md' | 'lg', readonly (readonly [angle: number, length: numb
  * A panel knob built as on the reference: printed scale marks, a thin bright bezel, a black groove and a silver
  * well; in the well a fluted skirt (matt, no streaks), and on it the cap, a disc with one flat. The flat is the straight edge of the
  * outline: a bevel falls from it to the rim and carries the pointer notch. The flat, the bevel and the notch
- * turn with the value; the gradients and the sheen are the lamp and stay put. The drawn hardware pot
+ * turn with the value. The cap top is one flat, evenly lit face and throws no shadow on the skirt. The drawn hardware pot
  * (EurorackKnob: drag, arrow keys, slider role) sits under the drawing and stays the finger target (46 px and up).
  */
 export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 'lg' }> = ({ label, initial, size }) => {
   const [value, setValue] = useState(initial);
-  const clip = `db303-flat-${useId().replace(/:/g, '')}`;
   const lg = size === 'lg';
   const r = lg ? 26 : 19;
   const half = r + 14;
@@ -157,6 +150,15 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
   const flat = `M${polar(cap, angle + FLAT)}A${cap} ${cap} 0 1 1 ${polar(cap, angle - FLAT)}Z`;
   const edge = cap * Math.cos((FLAT * Math.PI) / 180);
   const reach = cap * Math.sin((FLAT * Math.PI) / 180);
+  // The camera looks from a little below, so the cap stands above the middle of its cone.
+  const lift = cone * 0.2;
+  // One dark flute per gap between two rim teeth, straight from the cap edge (a little under it) to that gap.
+  const flutePath = Array.from({ length: flutes }, (_, i) => {
+    const t = ((i + 0.175) / flutes) * 2 * Math.PI;
+    const x = Math.cos(t);
+    const y = Math.sin(t);
+    return `M${(cap * 0.9 * x).toFixed(2)} ${(cap * 0.9 * y - lift).toFixed(2)}L${((cone + 0.45) * x).toFixed(2)} ${((cone + 0.45) * y).toFixed(2)}`;
+  }).join('');
   return (
     <div className="db303-cell flex flex-col items-center">
       <span className="knob-label text-[10px] text-text-primary">{label}</span>
@@ -173,16 +175,12 @@ export const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 
           <circle r={cone - 0.4} fill="url(#db303-skirt)" />
           <circle r={cone} fill="none" stroke="#8d8d93" strokeWidth={0.9} pathLength={flutes} strokeDasharray="0.65 0.35" strokeDashoffset={-0.35} />
           <circle r={cone} fill="url(#db303-skirt-lamp)" />
-          <circle r={(cone + cap * 0.8) / 2} fill="none" stroke="#18181b" strokeOpacity={0.6} strokeWidth={cone - cap * 0.8} pathLength={flutes} strokeDasharray="0.35 0.65" />
-          {/* The camera looks from a little below, so the cap stands above the middle of its cone. */}
-          <g transform={`translate(0 ${-cone * 0.2})`}>
-            <clipPath id={clip}><path d={flat} /></clipPath>
-            <circle cx={0.8} cy={1.6} r={cap + 0.6} fill="#000" opacity={0.32} />
+          <path d={flutePath} fill="none" stroke="#18181b" strokeOpacity={0.6} strokeWidth={0.9} />
+          <g transform={`translate(0 ${-lift})`}>
             <g transform={`rotate(${angle})`}>
               <path d={`M${-reach} ${-edge}L${reach} ${-edge}L${cap * 0.42} ${-cap * 0.92}L${-cap * 0.42} ${-cap * 0.92}Z`} fill={facing(angle)} stroke="#2a2a2e" strokeOpacity={0.5} strokeWidth={0.4} />
             </g>
-            <path d={flat} fill="url(#db303-cap)" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
-            <g clipPath={`url(#${clip})`}>{SHEEN.map(([a, spread, fill, opacity]) => <path key={`${a}-${spread}`} d={wedge(cap * 0.96, a, spread)} fill={fill} opacity={opacity} />)}</g>
+            <path d={flat} fill="#dedee1" stroke="#fff" strokeOpacity={0.9} strokeWidth={0.7} />
             <g transform={`rotate(${angle})`}>
               <line x1={-reach} x2={reach} y1={-edge} y2={-edge} stroke="#fff" strokeOpacity={0.95} strokeWidth={0.8} />
               <line y1={-cap * 0.6} y2={-cap * 0.93} stroke="#1c1c1e" strokeWidth={lg ? 2.2 : 1.8} />
