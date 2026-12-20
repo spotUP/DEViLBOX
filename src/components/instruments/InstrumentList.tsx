@@ -102,8 +102,12 @@ import { exportMusicLineInstrument } from '@lib/export/MusicLineExporter';
 import { parseMusicLineInstrument } from '@lib/import/formats/MusicLineParser';
 import { SYSTEM_PRESETS } from '@constants/systemPresets';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { soundlessSlotIds } from '@/lib/instruments/soundlessSlots';
+import { TabStrip } from '@components/ui/TabStrip';
 import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { instrumentChipProps } from './instrumentChip';
+
+type BankTab = 'all' | NonNullable<NonNullable<InstrumentConfig['metadata']>['bank']>;
 
 interface InstrumentListProps {
   /** Optional: Compact mode for sidebar */
@@ -182,6 +186,21 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     const labels = ownerLabels ? new Map(Object.entries(ownerLabels).map(([id, l]) => [Number(id), l])) : undefined;
     try { return analyzeSong(patterns, patternOrder, lookup, labels); } catch { return null; }
   }, [patterns, patternOrder, instruments, ownerLabels]);
+  // Slots that only carry a name (or nothing) stay in the list, dimmed. A slot the song plays is never called empty.
+  const soundlessIds = useMemo(() => soundlessSlotIds(instruments), [instruments]);
+  const isSoundless = (id: number) => soundlessIds.has(id) && !analysis?.instruments.has(id);
+
+  // Bank tabs, only for a format whose parser names the bank of each slot.
+  // A newly selected instrument brings its own tab forward; playback changes no
+  // selection, so it never moves the tab. Set while rendering, not in an
+  // effect: the scroll-to-selected effect below needs the row in this commit.
+  const [bankTab, setBankTab] = useState<BankTab>('all');
+  const [tabFollows, setTabFollows] = useState({ id: currentInstrumentId, songName });
+  if (tabFollows.id !== currentInstrumentId || tabFollows.songName !== songName) {
+    setTabFollows({ id: currentInstrumentId, songName });
+    if (tabFollows.songName !== songName) setBankTab('all');
+    else if (bankTab !== 'all') setBankTab(instruments.find((i) => i.id === currentInstrumentId)?.metadata?.bank ?? 'all');
+  }
   const [rolePickerFor, setRolePickerFor] = useState<number | null>(null);
   const hearInstrument = useCallback(async (inst: InstrumentConfig, verdict: InstrumentVerdict | undefined) => {
     try {
@@ -573,7 +592,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     
     // Reset opacity after a short delay (so it doesn't affect the drag image)
     setTimeout(() => {
-      target.style.opacity = '1';
+      target.style.opacity = '';
     }, 0);
   };
 
@@ -585,10 +604,15 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     ? SYSTEM_PRESETS.find((p) => p.id === activeSystemPreset)
     : null;
   const allowedSynthTypes = activePreset?.compatibleSynthTypes ?? null;
-  const visibleInstruments = allowedSynthTypes
+  const systemInstruments = allowedSynthTypes
     ? sortedInstruments.filter((i) => allowedSynthTypes.includes(i.synthType ?? ''))
     : sortedInstruments;
-  const isFiltered = allowedSynthTypes !== null && visibleInstruments.length < sortedInstruments.length;
+  const isFiltered = allowedSynthTypes !== null && systemInstruments.length < sortedInstruments.length;
+
+  // The tabs split what the system filter leaves, so their counts match the rows.
+  const hasBanks = instruments.some((i) => i.metadata?.bank);
+  const inBank = (bank: BankTab) => bank === 'all' ? systemInstruments : systemInstruments.filter((i) => i.metadata?.bank === bank);
+  const visibleInstruments = hasBanks ? inBank(bankTab) : systemInstruments;
 
   /**
    * Some songs spell a picture down the instrument list.
@@ -673,6 +697,21 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
         </div>
       )}
 
+      {hasBanks && (
+        <TabStrip<BankTab>
+          ariaLabel="Instrument banks"
+          className="m-1 shrink-0"
+          dense
+          active={bankTab}
+          onChange={setBankTab}
+          tabs={[
+            { id: 'all', label: `All ${inBank('all').length}`, title: 'Every instrument slot' },
+            { id: 'synth', label: `Synths ${inBank('synth').length}`, title: 'The synth bank' },
+            { id: 'sample', label: `Samples ${inBank('sample').length}`, title: 'The sample bank' },
+          ]}
+        />
+      )}
+
       {/* Scrollable list: the pattern editor's background in every theme (owner 2026-12-17) */}
       <div
         ref={listRef}
@@ -699,6 +738,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
           const displayNum = instrument.id;
           const synthInfo = getInstrumentSynthInfo(instrument);
           const isSelected = instrument.id === currentInstrumentId;
+          const soundless = isSoundless(instrument.id);
+          const nameTitle = `${instrumentDisplayName(instrument)}${soundless ? ' (empty slot, no sound)' : ''}`;
           const IconComponent = getIcon(synthInfo?.icon || 'Music2');
 
           if (isFT2) {
@@ -708,6 +749,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
               <div
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
+                data-empty-slot={soundless ? '' : undefined}
                 onClick={() => { handleSelect(instrument.id, instrument); if (coarsePointer) onEditInstrument?.(instrument.id); }}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
@@ -720,6 +762,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   instrument-list-item
                   grid items-center justify-items-end gap-x-2 px-2 py-1.5 cursor-pointer
                   transition-all duration-200 ease-out group relative ${artMode ? '' : 'overflow-hidden'}
+                  ${soundless && !isSelected ? 'opacity-50' : ''}
                   ${isSelected
                     ? 'bg-ft2-cursor text-ft2-bg'
                     : 'hover:bg-ft2-header text-ft2-text'
@@ -777,7 +820,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                       : 'whitespace-nowrap min-w-0 max-w-full truncate'}`}
                     style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[0] }}
                     onDoubleClick={(e) => handleStartEdit(e, instrument.id, instrument.name)}
-                    title={instrumentDisplayName(instrument)}
+                    title={nameTitle}
                   >
                     {instrumentDisplayName(instrument)}
                   </span>
@@ -966,6 +1009,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
               <div
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
+                data-empty-slot={soundless ? '' : undefined}
                 onClick={() => { handleSelect(instrument.id, instrument); if (coarsePointer) onEditInstrument?.(instrument.id); }}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
@@ -976,6 +1020,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 style={ROW_SUBGRID}
                 className={`
                   group grid items-center justify-items-end gap-x-2 px-3 py-2 cursor-pointer transition-all relative
+                  ${soundless && !isSelected ? 'opacity-50' : ''}
                   ${isSelected
                     ? 'bg-accent-primary/20 border-l-2 border-accent-primary'
                     : 'hover:bg-dark-bgHover border-l-2 border-transparent'
@@ -1023,7 +1068,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     `}
                     style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[0] }}
                     onDoubleClick={(e) => handleStartEdit(e, instrument.id, instrument.name)}
-                    title={`${instrumentDisplayName(instrument)} (double-click to rename)`}
+                    title={`${nameTitle} (double-click to rename)`}
                   >
                     {instrumentDisplayName(instrument)}
                   </span>
@@ -1115,7 +1160,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
           : 'px-3 py-1 border-t border-dark-border bg-dark-bgSecondary'
       }>
         <span className={isFT2 ? 'text-ft2-textDim text-[10px] font-mono' : 'text-[10px] text-text-muted'}>
-          {isFiltered
+          {visibleInstruments.length < instruments.length
             ? `${visibleInstruments.length} of ${instruments.length} instrument${instruments.length !== 1 ? 's' : ''}`
             : `${instruments.length} instrument${instruments.length !== 1 ? 's' : ''}`}
         </span>

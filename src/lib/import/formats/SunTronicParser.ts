@@ -521,6 +521,11 @@ function buildV13Instruments(
     } as InstrumentConfig);
   }
 
+  // The module stores sampled and synth records in two tables: two banks.
+  for (const inst of instruments) {
+    inst.metadata = { ...inst.metadata, bank: inst.id <= numSampled ? 'sample' : 'synth' };
+  }
+
   return instruments.length > 0 ? instruments : makePlaceholderInstruments(4);
 }
 

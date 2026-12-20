@@ -526,6 +526,11 @@ export function parseInStereo2File(bytes: Uint8Array, filename: string): Tracker
     } as unknown as InstrumentConfig);
   }
 
+  // The file numbers its two tables apart (1-63 synths, 64-127 samples): two banks.
+  for (const inst of instrConfigs) {
+    inst.metadata = { ...inst.metadata, bank: inst.id <= numberOfSamples ? 'sample' : 'synth' };
+  }
+
   // ── Build instrument number remap table ───────────────────────────────
   // In IS20 pattern cells:
   //   instrNum 0      = no instrument

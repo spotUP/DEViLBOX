@@ -92,11 +92,12 @@ function readInstrument(data: Uint8Array, view: DataView, i: number): Instrument
   const lengthWords = view.getUint16(rec + 4);
   const volume = Math.min(view.getUint16(rec + 6), 64);
   const isSynth = i < NUM_SYNTHS;
+  const bank = isSynth ? 'synth' as const : 'sample' as const;
   const startOffset = isSynth ? 0 : view.getUint16(rec + 8);
   const start = base + startOffset;
   let end = start + (isSynth ? SYNTH_WAVE_BYTES : lengthWords * 2);
   if (lengthWords === 0 || end > data.length) {
-    return name.trim() === '' ? null : { id: i + 1, name, type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+    return name.trim() === '' ? null : { id: i + 1, name, type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0, metadata: { bank } } as InstrumentConfig;
   }
   let loopStart = 0;
   let loopEnd = isSynth ? SYNTH_WAVE_BYTES : 0;
@@ -108,7 +109,8 @@ function readInstrument(data: Uint8Array, view: DataView, i: number): Instrument
     loopEnd = repeatEnd - start;
     end = Math.max(end, repeatEnd);
   }
-  return createSamplerInstrument(i + 1, name, data.subarray(start, end), volume, AMIGA_RATE_AT_C2, loopStart, loopEnd);
+  const inst = createSamplerInstrument(i + 1, name, data.subarray(start, end), volume, AMIGA_RATE_AT_C2, loopStart, loopEnd);
+  return { ...inst, metadata: { ...inst.metadata, bank } };
 }
 
 export function isSynTrackerFormat(buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
