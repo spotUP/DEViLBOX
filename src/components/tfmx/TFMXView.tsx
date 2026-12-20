@@ -30,7 +30,10 @@ import { Button } from '@components/ui/Button';
 
 const SONG_VIEWS = [{ id: 'time', label: 'Arrangement' }, { id: 'table', label: 'Trackstep table' }] as const;
 type SongView = (typeof SONG_VIEWS)[number]['id'];
-const SONG_VIEW_H = 24;
+// Fits the dense tab strip (28px with its border) plus the strip border-b.
+const SONG_VIEW_H = 30;
+// The matrix panel draws a 1px bottom border inside its height.
+const MATRIX_BORDER = 1;
 
 const TOOLBAR_H = 36;
 
@@ -142,7 +145,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
       <div style={{
         display: 'flex', alignItems: 'center', gap: '8px',
         height: `${TOOLBAR_H}px`, padding: '0 12px',
-        borderBottom: '1px solid var(--color-border)',
+        borderBottom: `${MATRIX_BORDER}px solid var(--color-border)`,
         backgroundColor: 'var(--color-bg-tertiary)',
         flexShrink: 0,
       }}>
@@ -174,7 +177,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         {!matrixCollapsed && fileData && songView === 'time' ? (
         <TFMXArrangement
           width={containerWidth - TFMX_POOL_WIDTH}
-          height={matrixH - SONG_VIEW_H}
+          height={matrixH - MATRIX_BORDER - SONG_VIEW_H}
           native={native}
           fileData={fileData}
           position={effectivePosition}
@@ -185,7 +188,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         ) : (
         <TFMXTrackstepMatrix
           width={containerWidth - (editorFullscreen ? 0 : TFMX_POOL_WIDTH)}
-          height={matrixCollapsed || !fileData ? matrixH : matrixH - SONG_VIEW_H}
+          height={(matrixCollapsed || !fileData ? matrixH : matrixH - SONG_VIEW_H) - MATRIX_BORDER}
           native={native}
           activeStep={activeStepIdx}
           isPlaying={isPlaying}
