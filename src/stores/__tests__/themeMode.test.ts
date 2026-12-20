@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
-import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
+import { BORDER_CONTRAST, CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type Theme } from '../useThemeStore';
 import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import { linearToLab, parse } from '../instrumentCategoryColors';
@@ -178,6 +178,24 @@ describe('theme dark / light mode', () => {
     }
     expect(kept).toBeGreaterThan(100);
     expect(themeInMode(modernTheme, 'light')).not.toBe(modernTheme);
+  });
+
+  // Owner 2026-12-20, pas 2 jade.symmod: "edit row and vu's are black and hard to see".
+  it('keeps the edit row and the meters of Symphonie red in dark mode, and no look in a generated mode has an edit row that sinks into the grid', () => {
+    const symphonie = themes.find((theme) => theme.colors.trackerRowCurrent === '#da030a' && theme.colors.trackerRowEven === '#aaaaaa')!;
+    const dark = themeInMode(symphonie, 'dark').colors;
+    for (const key of ['trackerRowCurrent', 'vuMeter'] as const) {
+      const [r, g, b] = parse(String(dark[key])).rgb;
+      expect(r, key).toBeGreaterThan(2 * Math.max(g, b));
+    }
+    for (const theme of themes) for (const mode of ['dark', 'light'] as const) {
+      const shown = themeInMode(theme, mode);
+      if (shown === theme) continue;
+      for (const row of [shown.colors.trackerRowEven, shown.colors.trackerRowOdd]) {
+        expect(contrastRatio(String(shown.colors.trackerRowCurrent), row), `${theme.id} ${mode} edit row`).toBeGreaterThanOrEqual(BORDER_CONTRAST - 0.01);
+        if (shown.colors.vuMeter) expect(contrastRatio(shown.colors.vuMeter, row), `${theme.id} ${mode} meter`).toBeGreaterThanOrEqual(MUTED_CONTRAST - 0.01);
+      }
+    }
   });
 
   it('returns one stable object per theme and mode', () => {

@@ -86,6 +86,19 @@ export function flipColor(color: string, seat?: Seat): string {
   );
 }
 
+/**
+ * A mark of a slid grid (Symphonie Pro's red edit bar on #aaaaaa). The grid lands near black, so a mark that slid
+ * along with it from below the rows would clamp to black. It keeps its hue and its share of the way from the rows
+ * to the text instead. A mark on the text side is drawn as text already.
+ */
+function slideMark(color: string, seat: Seat): string {
+  const span = Math.abs(seat.text - seat.surface);
+  const share = (L: number) => Math.abs(L - seat.surface) / span;
+  if (!span || !COLOR.test(color.trim()) || share(lightnessOf(color)) >= 0.5) return flipColor(color, seat);
+  const rows = seat.surface + seat.shift;
+  return recolor(color, (L) => rows + share(L) * (DARK_TEXT - rows));
+}
+
 /** Mirrored lightness of a region's surface and text, and how far its surfaces move to sit in the new mode. */
 export interface Seat { surface: number; text: number; shift: number; slide?: boolean }
 /** Where a dark variant's panel sits: the TFMX Editor panel (#292c33, OKLab L 0.293). */
@@ -136,6 +149,8 @@ const slideSeatOf = (surface: string, text: string, target: number): Seat => {
 /** Tokens drawn in the pattern grid; every other colour token is chrome. */
 const isGridKey = (key: string): boolean =>
   key.startsWith('tracker') || key.startsWith('cell') || key.startsWith('vuMeter') || key === 'currentRowText' || key === 'playbackCursor';
+/** Marks laid on the rows (edit bar, caret, meters): their colour is a step away from the rows, not a row of its own. */
+const GRID_MARKS = new Set(['trackerRowCurrent', 'trackerRowCursor', 'trackerCursorBg', 'playbackCursor', 'vuMeter', 'vuMeterRamp']);
 /** White piano keys stay white in both modes. */
 const KEPT = new Set(['pianoKeyColors']);
 
@@ -254,18 +269,21 @@ export function flipRegions<T extends Partial<ThemeColors>>(colors: T, flips: Mo
       continue;
     }
     if (seat.slide && isSurfaceKey(key)) seat = { ...seat, text: Infinity };
-    if (typeof value === 'string') out[key] = flipColor(value, seat);
-    else if (Array.isArray(value)) out[key] = value.map((v) => (typeof v === 'string' ? flipColor(v, seat) : v));
+    const flip = seat.slide && GRID_MARKS.has(key) ? slideMark : flipColor;
+    if (typeof value === 'string') out[key] = flip(value, seat);
+    else if (Array.isArray(value)) out[key] = value.map((v) => (typeof v === 'string' ? flip(v, seat) : v));
   }
   return out as T;
 }
 
-/** Step 2: the contrast pass, plus the two grid tokens its table does not hold. */
+/** Step 2: the contrast pass, plus the grid tokens its table does not hold. */
 export function fitFlipped(colors: ThemeColors): ThemeColors {
   // A bevel edge mirrored to the wrong side of its panel (black to white on a light panel) may cross back here;
   // readableColors keeps a border on its side.
   const panels = [colors.bg, colors.bgSecondary, colors.bgTertiary];
-  const out = readableColors({ ...colors, border: fit(colors.border, panels, BORDER_CONTRAST), borderLight: fit(colors.borderLight, panels, BORDER_CONTRAST) });
+  // A designed look may have a faint edit bar; a derived one must not lose it. First, because the bar's text is fitted on it.
+  const trackerRowCurrent = fit(colors.trackerRowCurrent, [colors.trackerRowEven, colors.trackerRowOdd], BORDER_CONTRAST);
+  const out = readableColors({ ...colors, trackerRowCurrent, border: fit(colors.border, panels, BORDER_CONTRAST), borderLight: fit(colors.borderLight, panels, BORDER_CONTRAST) });
   const rows = [out.trackerRowEven, out.trackerRowOdd];
   out.cellAccent = fit(out.cellAccent, rows, MUTED_CONTRAST);
   out.cellSlide = fit(out.cellSlide, rows, MUTED_CONTRAST);

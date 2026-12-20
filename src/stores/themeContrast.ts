@@ -18,7 +18,7 @@ export const DIVIDER_CONTRAST = 1.2;
 
 export type ContrastToken = 'bg' | 'bgSecondary' | 'bgTertiary' | 'bgHover' | 'bgActive' | 'border' | 'borderLight'
   | 'accent' | 'accentSecondary' | 'accentHighlight' | 'text' | 'textSecondary' | 'textMuted' | 'textInverse' | 'error' | 'success' | 'warning'
-  | 'trackerRowEven' | 'trackerRowOdd' | GridToken;
+  | 'trackerRowEven' | 'trackerRowOdd' | 'trackerRowCurrent' | 'currentRowText' | 'trackerCursorRowText' | 'vuMeter' | GridToken;
 /** Pattern-grid text (THEME-GRID-CONTRAST). The optional format roles fall back to required tokens when unset, and are skipped then. */
 type GridToken = 'cellNote' | 'cellInstrument' | 'cellVolume' | 'cellEffect'
   | 'trackerNote' | 'trackerEffectParam' | 'trackerLineNumber' | 'trackerLineNumberBeat';
@@ -42,6 +42,9 @@ export const CONTRAST_RULES: readonly (readonly [readonly ContrastToken[], reado
   // `border` is not a row: it is a divider, held by `dividerReads` below.
   [['borderLight'], PANELS, BORDER_CONTRAST],
   [GRID_TEXT, GRID_ROWS, MUTED_CONTRAST],
+  // The channel meters stand on the rows, and the edit row draws its text on its own bar.
+  [['vuMeter'], GRID_ROWS, MUTED_CONTRAST],
+  [['currentRowText', 'trackerCursorRowText'], ['trackerRowCurrent'], MUTED_CONTRAST],
 ];
 
 const WHITE = '#ffffff';

@@ -25,7 +25,7 @@ const registry: FormatThemeRegistry = {
     full: { platform: 'handheld', roles: { note: '#3c3c3c', volume: null }, layers: { treatments: ['strict'] } },
     plain: { fallback: 'user', platform: 'handheld', roles: { note: '#3c3c3c' } },
     reset: { fallback: 'modern', roles: { note: '#cccccc' } },
-    caret: { roles: { cursorBg: '#dd0044', cursorText: '#010101', cursorRowText: '#020202', effectParam: '#3344ff' } },
+    caret: { roles: { cursorRowBg: '#dddddd', cursorBg: '#dd0044', cursorText: '#010101', cursorRowText: '#020202', effectParam: '#3344ff' } },
   },
 };
 
