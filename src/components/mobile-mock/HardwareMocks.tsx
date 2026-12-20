@@ -34,18 +34,18 @@ type Db303Look = 'silver' | 'theme';
  * Decorative hardware palette, like PANEL_INK on the Eurorack faceplates.
  */
 const DB303_SILVER = {
-  '--color-bg': '#babcc0',
-  '--color-bg-secondary': '#c9cbce',
+  '--color-bg': '#cfcdd3',
+  '--color-bg-secondary': '#dcdae0',
   '--color-bg-tertiary': '#dedfe2',
   '--color-bg-hover': '#e8e9eb',
   '--color-bg-active': '#a0a2a7',
-  '--color-border': '#8f9196',
-  '--color-border-light': '#7d7f84',
-  '--color-text': '#1b1c1f',
+  '--color-border': '#45434a',
+  '--color-border-light': '#5a5860',
+  '--color-text': '#2b2930',
   '--color-text-secondary': '#303236',
   '--color-text-muted': '#3f4146',
   '--color-text-inverse': '#f6f6f7',
-  '--color-accent': '#b0281f',
+  '--color-accent': '#d3221a',
   '--color-accent-secondary': '#8a4b12',
   '--color-accent-highlight': '#1f5f8f',
   '--color-warning': '#8a6a00',
@@ -57,24 +57,27 @@ const DB303_SILVER = {
 const Db303Silver = createContext(false);
 
 /**
- * The hardware depth of the silver look, scoped to `.db303s` so the theme look and every shared component stay untouched.
- * Gradients and one-pixel shadows only: no filters, no animation. Decorative hardware palette.
+ * The hardware look of the silver panel, drawn from the TB-303 reference pictures and scoped to `.db303s`,
+ * so the theme look and every shared component stay untouched. Flat matt silver case with a lit top edge,
+ * thin printed section frames, white key caps with a lamp above (on = lit), number-key caps with red lettering
+ * when chosen, recessed display fields for the drop-downs. Gradients and one-pixel shadows only. Decorative hardware palette.
  */
+const DB303_KEY = 'border:1px solid #3a383f;border-radius:1px;background-color:#ececee;background-image:linear-gradient(180deg,#fcfcfd 0%,#e4e4e7 55%,#cdcdd2 100%);box-shadow:1px 2px 0 #77757c,2px 3px 3px rgba(0,0,0,.25),inset 1px 1px 0 #fff,inset -1px -1px 0 #a9a8ae';
 const DB303_SILVER_CSS = `
-.db303s{background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,rgba(0,0,0,.03) 1px 2px,transparent 2px 3px),linear-gradient(180deg,#d9dbde 0%,#c4c6ca 50%,#adafb4 100%);box-shadow:inset 0 2px 0 #f6f7f8,inset 0 -3px 0 #77797e,inset 2px 0 0 rgba(255,255,255,.45),inset -2px 0 0 rgba(0,0,0,.2)}
-.db303s .db303-groove{background-color:transparent;border-color:#63656a;box-shadow:0 1px 0 rgba(255,255,255,.7),inset 0 1px 0 rgba(255,255,255,.35)}
-.db303s .db303-plate{background-color:#1c1d20;background-image:linear-gradient(180deg,#34353a,#131417);color:#eceded;padding:0 10px 0 4px;height:44px;border-radius:3px;box-shadow:0 1px 0 rgba(255,255,255,.75),inset 0 1px 0 rgba(255,255,255,.18)}
-.db303s .db303-plate span{color:#eceded}
-.db303s .db303-plate span:first-child{background-color:#b0281f;background-image:linear-gradient(180deg,#d8372c,#8f1d16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
-.db303s .db303-scope{--color-accent:#ff5a4d;background-color:#111215;border-color:#08080a;box-shadow:inset 0 2px 4px #000,0 1px 0 rgba(255,255,255,.75)}
-.db303s button{background-color:#e4e5e3;background-image:linear-gradient(180deg,#f6f6f4,#d2d3d1);border:1px solid #55575c;border-bottom-color:#35363a;border-radius:3px;color:#1b1c1f;box-shadow:0 2px 0 #74767b,0 3px 3px rgba(0,0,0,.3),inset 0 1px 0 #fff}
-.db303s button[aria-pressed=true],.db303s button[aria-selected=true]{background-image:linear-gradient(180deg,#bfc0be,#d9dad8);box-shadow:0 1px 0 #74767b,inset 0 2px 3px rgba(0,0,0,.4);transform:translateY(1px)}
-.db303s [role=tablist]{background-color:#111215;border-color:#08080a;padding:5px;gap:5px;box-shadow:inset 0 2px 4px #000,0 1px 0 rgba(255,255,255,.75)}
-.db303s [role=tab]::before,.db303s .db303-led{content:'';display:block;flex:none;width:8px;height:8px;margin:0 auto 3px;border-radius:50%;background:#5c1612;box-shadow:inset 0 1px 1px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.5)}
-.db303s [role=tab][aria-selected=true]::before,.db303s [aria-checked=true] .db303-led{background:radial-gradient(circle at 35% 30%,#ffb3ab,#ff2d20 55%,#c2160c);box-shadow:0 0 5px #ff3a2e}
-.db303s .db303-slot{display:block;position:relative;width:38px;height:16px;border-radius:3px;background:#111215;box-shadow:inset 0 2px 3px #000,0 1px 0 rgba(255,255,255,.75)}
-.db303s .db303-slot::after{content:'';position:absolute;top:-2px;left:2px;width:16px;height:20px;border-radius:2px;background:linear-gradient(90deg,#8d8f94,#f2f3f4 35%,#c8cacd 60%,#77797e);box-shadow:0 2px 2px rgba(0,0,0,.55)}
-.db303s [aria-checked=true] .db303-slot::after{left:20px}
+.db303s{background-color:#cfcdd3;background-image:linear-gradient(180deg,#d8d6db 0%,#cdcbd1 45%,#c4c2c9 100%);box-shadow:inset 0 1px 0 #f3f2f5,inset 0 -2px 0 #8d8b93}
+.db303s .db303-groove{background-color:#dcdae0;border-color:#45434a;border-radius:1px;box-shadow:0 1px 0 rgba(255,255,255,.6)}
+.db303s .db303-plate{height:44px;border-bottom:1px solid #2b2930}
+.db303s .db303-plate span{color:#2b2930;background:none}
+.db303s .db303-plate span:first-child{width:28px;height:28px;border:1px solid #2b2930;border-radius:1px}
+.db303s .db303-plate span:last-child{font-size:22px;font-weight:300;line-height:1}
+.db303s .db303-scope{--color-accent:#ff4a3d;background-color:#2a292d;border-color:#1b1a1e;border-radius:1px}
+.db303s button{${DB303_KEY};color:#2b2930}
+.db303s button[aria-pressed=true],.db303s button[aria-selected=true]{--color-text:#d3221a;color:#d3221a;background-image:linear-gradient(180deg,#eeeef0,#dcdce0);box-shadow:0 1px 0 #77757c,inset 1px 1px 0 #fff,inset -1px -1px 0 #a9a8ae;transform:translateY(1px)}
+.db303s label button{background-color:#c9c8cd;background-image:linear-gradient(180deg,#b9b8be,#cfced3 35%);border-color:#5a5860;box-shadow:inset 1px 2px 2px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.7)}
+.db303s [role=tablist]{background-color:#dcdae0;border-color:#45434a;border-radius:1px;padding:6px;gap:6px}
+.db303s .db303-led{display:block;width:9px;height:9px;margin-bottom:4px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8f4f5a,#4a1420 60%,#2a0a12);box-shadow:0 0 0 1px rgba(40,30,35,.45)}
+.db303s [aria-checked=true] .db303-led{background:radial-gradient(circle at 40% 35%,#ffd6cf,#ff2a1c 50%,#cf1208);box-shadow:0 0 4px 1px rgba(255,60,40,.6)}
+.db303s .db303-key{display:block;width:20px;height:32px;${DB303_KEY}}
 `;
 
 /** The style sheet and the knob gradients of the silver look, mounted once per panel. */
@@ -83,53 +86,59 @@ const Db303SilverDefs: React.FC = () => (
     <style>{DB303_SILVER_CSS}</style>
     <svg width={0} height={0} aria-hidden className="absolute">
       <defs>
-        <linearGradient id="db303-skirt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f4f5f6" /><stop offset="1" stopColor="#7d7f84" /></linearGradient>
-        <linearGradient id="db303-shade" x1="0.15" y1="0" x2="0.85" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity={0.6} /><stop offset="0.45" stopColor="#b9bec6" stopOpacity={0.12} /><stop offset="1" stopColor="#23262d" stopOpacity={0.45} />
-        </linearGradient>
+        <linearGradient id="db303-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6f6f8" /><stop offset="1" stopColor="#8f8e95" /></linearGradient>
+        <radialGradient id="db303-cap" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stopColor="#fff" /><stop offset="0.55" stopColor="#e6e6e9" /><stop offset="1" stopColor="#a9a8af" /></radialGradient>
       </defs>
     </svg>
   </>
 );
 
 const KNOB_TICKS = Array.from({ length: 11 }, (_, i) => -150 + i * 30);
+const KNOB_INK = '#2b2930';
 
 /**
- * A silver panel knob: the drawn hardware pot (EurorackKnob: drag, arrow keys, slider role) on a skirt with
- * scale marks, a contact shadow below and a highlight above. The pot's own 44 px disc is the finger target.
+ * A silver panel knob as on the reference pictures: thin scale marks with a thick mark at the top, a dark ring,
+ * a knurled chrome rim, a white cap with a dark pointer line, and the lettering above. The drawn hardware pot
+ * (EurorackKnob: drag, arrow keys, slider role) sits under the cap and stays the 44 px finger target.
  */
 const Db303Knob: React.FC<{ label: string; initial: number; size: 'md' | 'lg' }> = ({ label, initial, size }) => {
   const [value, setValue] = useState(initial);
   const r = size === 'lg' ? 24 : 20;
-  const half = r + 9;
+  const half = r + 10;
   return (
     <div className="flex flex-col items-center">
-      <svg width={half * 2} height={half * 2} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`} className="shrink-0">
-        {KNOB_TICKS.map((a) => <line key={a} y1={-r - 6.5} y2={-r - 9} stroke={PANEL_INK} strokeWidth={1.2} transform={`rotate(${a})`} />)}
-        <ellipse cy={4} rx={r + 5.5} ry={r + 4.5} fill="#000" opacity={0.36} />
-        <circle r={r + 5} fill="url(#db303-skirt)" stroke="#4c4e53" strokeWidth={1} />
-        <EurorackKnob cx={0} cy={0} radius={r} value={value} onChange={setValue} label={label} />
-        <circle r={r + 2} fill="url(#db303-shade)" pointerEvents="none" />
-      </svg>
       <span className="knob-label text-[10px] text-text-primary">{label}</span>
+      <svg width={half * 2} height={half * 2} viewBox={`${-half} ${-half} ${half * 2} ${half * 2}`} className="shrink-0">
+        {KNOB_TICKS.map((a) => <line key={a} y1={-r - 4.5} y2={-r - 9} stroke={KNOB_INK} strokeWidth={a === 0 ? 3 : 1} transform={`rotate(${a})`} />)}
+        <circle cx={2} cy={3} r={r + 2} fill="#000" opacity={0.22} />
+        <EurorackKnob cx={0} cy={0} radius={r} value={value} onChange={setValue} label={label} />
+        <g pointerEvents="none">
+          <circle r={r + 2} fill="#45434a" />
+          <circle r={r + 0.5} fill="url(#db303-rim)" />
+          <circle r={r - 1.5} fill="none" stroke="#77757c" strokeWidth={3} strokeDasharray="1.1 1.3" opacity={0.75} />
+          <circle r={r * 0.7} fill="url(#db303-cap)" stroke="#b4b3b9" strokeWidth={0.5} />
+          <line y1={-r * 0.74} y2={-r * 0.3} stroke={KNOB_INK} strokeWidth={2} transform={`rotate(${value * 300 - 150})`} />
+        </g>
+      </svg>
       <span className="font-mono text-[10px] leading-tight text-text-secondary">{Math.round(value * 100)}</span>
     </div>
   );
 };
 
-/** A silver panel slide switch with its red lamp, in the same 60 x 44 finger target as TouchToggle. */
+/** A silver panel key with its red lamp above (lit = on), in the same 60 x 44 finger target as TouchToggle. */
 const Db303Switch: React.FC<{ label: string; value: boolean; onChange: (value: boolean) => void }> = ({ label, value, onChange }) => (
   <div role="switch" aria-checked={value} aria-label={label} tabIndex={0} onClick={() => onChange(!value)}
     onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChange(!value); } }}
-    className="shrink-0 min-w-[60px] min-h-[44px] flex flex-col items-center justify-center cursor-pointer rounded focus:outline-none focus:ring-1 focus:ring-accent-primary">
-    <span className="db303-led" /><span className="db303-slot" />
+    className="shrink-0 min-w-[60px] min-h-[44px] pb-1 flex flex-col items-center justify-center cursor-pointer rounded focus:outline-none focus:ring-1 focus:ring-accent-primary">
+    <span className="db303-led" /><span className="db303-key" />
   </div>
 );
 
+/** Solid fills only on the dark header: the chosen look is the solid accent, the other a borderless opaque fill. */
 const Db303LookSwitch: React.FC<{ look: Db303Look; onChange: (look: Db303Look) => void }> = ({ look, onChange }) => (
   <div role="group" aria-label="Panel look" className="shrink-0 flex gap-1">
-    <TouchButton selected={look === 'silver'} onClick={() => onChange('silver')}>Silver</TouchButton>
-    <TouchButton selected={look === 'theme'} onClick={() => onChange('theme')}>Theme</TouchButton>
+    <TouchButton latched={look === 'silver'} onClick={() => onChange('silver')} className="!border-transparent">Silver</TouchButton>
+    <TouchButton latched={look === 'theme'} onClick={() => onChange('theme')} className="!border-transparent">Theme</TouchButton>
   </div>
 );
 
