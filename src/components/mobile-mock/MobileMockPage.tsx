@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from '@components/ui/Button';
 import { reportRevealPartWhenPainted } from '@/lib/startup/revealGate';
+import { useThemeStore } from '@stores/useThemeStore';
 import { SolidBadge } from '@components/drafts/draftParts';
 import { Shell, type ShellView } from './ShellTrackerMocks';
 import { FrameSize } from './mockParts';
@@ -24,9 +25,19 @@ interface MockScreen {
   Component: React.ComponentType;
 }
 
+// The mockups always show the default theme. Saving is switched off first, so the user's own theme choice stays as it is.
+useThemeStore.persist.setOptions({
+  storage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+});
+useThemeStore.getState().setThemeMode('original');
+useThemeStore.getState().setFormatThemesEnabled(false);
+useThemeStore.getState().setTheme('modern');
+
 const inShell = (view: ShellView): React.FC => () => <Shell initial={view} />;
 
 const SCREENS: MockScreen[] = [
+  { id: 'db303', title: 'DB303 for a phone', Component: Db303Mock,
+    tradeOff: '75 of 75 controls placed. The classic row never leaves the screen; the five sections are tabs on a phone and all open on a tablet.' },
   { id: 'shell', title: 'Shell: Tracker', Component: inShell('tracker'),
     tradeOff: 'The settled shell: Tracker, DJ, Pads, Browse and Menu as tabs on a phone, as a rail in landscape and on tablets. Grid first, entry from a dock.' },
   { id: 'dj', title: 'Shell: DJ', Component: inShell('dj'),
@@ -37,8 +48,6 @@ const SCREENS: MockScreen[] = [
     tradeOff: 'Search first, sources as tabs, tall rows. A tablet adds the preview beside the list.' },
   { id: 'menu', title: 'Shell: Menu', Component: inShell('menu'),
     tradeOff: 'The fifth entry owns save, export and every view that is not a tab. Each row opens that screen; its back button returns here.' },
-  { id: 'db303', title: 'DB303 for a phone', Component: Db303Mock,
-    tradeOff: '75 of 75 controls placed. The classic row never leaves the screen; the five sections are tabs on a phone and all open on a tablet.' },
   { id: 'faceplate', title: 'Hardware faceplate: Elements', Component: FaceplateMock,
     tradeOff: '50 of 50 controls placed. The drawn panel is cut into its printed sections, one page each on a phone; a tablet shows all three.' },
   { id: 'instrument', title: 'Instrument editor', Component: InstrumentMock,
