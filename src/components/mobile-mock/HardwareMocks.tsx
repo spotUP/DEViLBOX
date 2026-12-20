@@ -9,6 +9,7 @@ import { TabStrip } from '@components/ui/TabStrip';
 import { DemoKnob, noise } from '@components/drafts/draftParts';
 import { EurorackKnob } from '@components/instruments/hardware/eurorack/EurorackKnob';
 import { Jack, Led, ModulePanel, PANEL_INK, PanelLabel, PushButton } from '@components/instruments/hardware/eurorack/ModulePanel';
+import { HardwareLight, LightPicker, useMockLight } from './hardwareLight';
 import { DB303_SILVER, Db303Knob, Db303Selector, Db303SilverDefs, Db303Switch } from './Db303SilverLook';
 import { LabeledSelect, TopBar, TouchButton, TouchToggle, Waveform, useForm, type Form } from './mockParts';
 import {
@@ -27,16 +28,19 @@ const DB303_TABS: ReadonlyArray<{ id: Db303Section; label: string; bar: string }
   { id: 'effects', label: 'Effects', bar: 'bg-accent-success' },
 ];
 
-type Db303Look = 'silver' | 'theme';
+const NO_STYLE: React.CSSProperties = {};
+type Db303Look = 'silver' | 'theme' | 'night';
 
 /** True inside the silver panel: knobs and switches are then drawn as hardware parts (Db303SilverLook.tsx). */
 const Db303Silver = createContext(false);
 
+/** Night is offered only on a page opened with `&look=night`, so the plain silver page stays as approved. */
 /** Solid fills only on the dark header: the chosen look is the solid accent, the other a borderless opaque fill. */
-const Db303LookSwitch: React.FC<{ look: Db303Look; onChange: (look: Db303Look) => void }> = ({ look, onChange }) => (
+const Db303LookSwitch: React.FC<{ look: Db303Look; night: boolean; onChange: (look: Db303Look) => void }> = ({ look, night, onChange }) => (
   <div role="group" aria-label="Panel look" className="shrink-0 flex gap-1">
     <TouchButton latched={look === 'silver'} onClick={() => onChange('silver')} className="!border-transparent">Silver</TouchButton>
     <TouchButton latched={look === 'theme'} onClick={() => onChange('theme')} className="!border-transparent">Theme</TouchButton>
+    {night && <TouchButton latched={look === 'night'} onClick={() => onChange('night')} className="!border-transparent">Night</TouchButton>}
   </div>
 );
 
@@ -132,11 +136,22 @@ const Db303Tabs: React.FC<{ cols: string; twoRows?: boolean }> = ({ cols, twoRow
  */
 export const Db303Mock: React.FC = () => {
   const form = useForm();
-  const [look, setLook] = useState<Db303Look>(() => (new URLSearchParams(window.location.search).get('look') === 'theme' ? 'theme' : 'silver'));
-  const panelStyle = look === 'silver' ? DB303_SILVER : undefined;
-  const lookSwitch = <Db303LookSwitch look={look} onChange={setLook} />;
+  const rig = useMockLight();
+  const [look, setLook] = useState<Db303Look>(() => (rig.night ? 'night' : new URLSearchParams(window.location.search).get('look') === 'theme' ? 'theme' : 'silver'));
+  const night = look === 'night';
+  // Night is the silver drawing under the light rig; the rig's own rules repaint it (hardwareLight.tsx).
+  const drawn = look !== 'theme';
+  const panelStyle = night ? NO_STYLE : drawn ? DB303_SILVER : undefined;
+  const lookSwitch = <Db303LookSwitch look={look} night={rig.night} onChange={setLook} />;
   const scope = <Waveform seed={5} played={1} className="db303-scope h-9" />;
-  return <Db303Silver.Provider value={look === 'silver'}><style>{DB303_ROWS_CSS}</style>{look === 'silver' && <Db303SilverDefs />}{db303Layout(form, panelStyle, lookSwitch, scope)}</Db303Silver.Provider>;
+  return (
+    <HardwareLight on={night} color={rig.color} className="h-full flex flex-col">
+      {night && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
+      <div className="flex-1 min-h-0">
+        <Db303Silver.Provider value={drawn}><style>{DB303_ROWS_CSS}</style>{drawn && <Db303SilverDefs />}{db303Layout(form, panelStyle, lookSwitch, scope)}</Db303Silver.Provider>
+      </div>
+    </HardwareLight>
+  );
 };
 
 const db303Layout = (form: Form, panelStyle: React.CSSProperties | undefined, lookSwitch: React.ReactNode, scope: React.ReactNode): React.ReactElement => {
@@ -329,13 +344,15 @@ export const FaceplateMock: React.FC = () => {
     play: <PlayPage key="play" width={width} stacked={stacked} plate={plate} />,
   };
   const phone = form === 'phonePortrait' || form === 'phoneLandscape';
+  const rig = useMockLight();
   return (
-    <div className="h-full flex flex-col">
+    <HardwareLight on={rig.night} color={rig.color} className={`h-full flex flex-col${rig.night ? ' hwl-stage' : ''}`}>
       {form !== 'phoneLandscape' && <TopBar title="07 Bowed plate (Elements)" />}
+      {rig.night && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
       {phone && <TabStrip tabs={PLATE_PAGES} active={page} onChange={setPage} ariaLabel="Panel sections" tabHeight={44} className="shrink-0" />}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 [&>svg]:w-full [&>svg]:h-auto">
         {phone ? pages[page] : PLATE_PAGES.map((p) => pages[p.id])}
       </div>
-    </div>
+    </HardwareLight>
   );
 };

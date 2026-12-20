@@ -1,0 +1,205 @@
+/**
+ * The light rig for drawn hardware panels (mock round, design note:
+ * thoughts/shared/design/hardware-light/2026-12-20-light-rig.md).
+ *
+ * A panel at night: the paint is near black and one fixed lamp at the upper left puts light on the edges that
+ * face it (case ridges, bezels, cap edges, key edges) and a pool on the casing grain. A second, dimmer lamp
+ * at the lower right (the fill, 40 degrees further round the colour wheel) lifts the far edges. The light
+ * colour is the one input: `lightRig(colour)` turns it into CSS custom properties and `<HardwareLight>` puts
+ * them, the night paint rules and the gradient paints around any panel.
+ *
+ * The colour comes from the tracker's instrument colour (stores/instrumentCategoryColors). That hex is
+ * fitted for text on pattern rows, so only its hue is used here; lightness and chroma are the rig's own,
+ * which keeps deep blue as bright as amber and keeps the ink readable for every hue.
+ *
+ * Cost: custom properties and static paint only. No filter, no blend mode, no animation, no transition,
+ * no script after mount; a new colour is one style write on the wrapper.
+ *
+ * shortcut: the night paint reaches the silver DB303 and the Eurorack parts through selectors on their
+ * hardcoded paint values, so neither file is touched in the mock round. A real adoption gives those parts
+ * paint variables with their daylight values as defaults (see the design note).
+ */
+import React, { useId, useState } from 'react';
+import { COLOUR_CATEGORIES, lchToHex, linearToLab, parse, themeCategoryColors, type ColourCategory } from '@stores/instrumentCategoryColors';
+import { useThemeStore } from '@stores/useThemeStore';
+import { TouchButton } from './mockParts';
+
+/** The widest chroma at this lightness and hue that sRGB can show. */
+const fit = (L: number, C: number, hue: number): string => {
+  for (let c = C; c > 0; c -= 0.01) { const hex = lchToHex(L, c, hue); if (hex) return hex; }
+  return lchToHex(L, 0, hue) ?? '#ffffff';
+};
+const triplet = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
+
+export type LightRig = Record<'--hwl-key' | '--hwl-rim' | '--hwl-ink' | '--hwl-ink-dim' | '--hwl-wash-rgb' | '--hwl-fill-rgb', string>;
+
+/**
+ * The rig's custom properties for one light colour; null (or a grey) is the neutral night: cool blue-white.
+ * key = the lamp as seen (swatches), rim = an edge facing the lamp, wash = the lamp on a matt surface,
+ * fill = the second lamp, ink = print and pointers.
+ */
+export function lightRig(color: string | null): LightRig {
+  const [, a, b] = color ? linearToLab(parse(color).rgb) : [0, 0, 0];
+  const neutral = Math.hypot(a, b) < 0.02;
+  const hue = neutral ? 250 : (Math.atan2(b, a) * 180) / Math.PI;
+  return {
+    '--hwl-key': neutral ? fit(0.9, 0.04, hue) : fit(0.8, 0.17, hue),
+    '--hwl-rim': neutral ? fit(0.97, 0.02, hue) : fit(0.93, 0.08, hue),
+    '--hwl-ink': neutral ? fit(0.94, 0.012, hue) : fit(0.94, 0.03, hue),
+    '--hwl-ink-dim': neutral ? fit(0.83, 0.02, hue) : fit(0.83, 0.05, hue),
+    '--hwl-wash-rgb': triplet(neutral ? fit(0.72, 0.07, hue) : fit(0.66, 0.22, hue)),
+    '--hwl-fill-rgb': triplet(neutral ? fit(0.5, 0.05, hue + 40) : fit(0.52, 0.13, hue + 40)),
+  };
+}
+
+const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
+const fill = (alpha: number): string => `rgb(var(--hwl-fill-rgb)/${alpha})`;
+
+const FLAKE = `url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
+/** The strongest the lamp gets on a matt surface; the contrast test reads it. */
+export const POOL_PEAK = 0.26;
+/** The lamp on the casing: a pool at the upper left. */
+const POOL = `radial-gradient(ellipse 90% 130% at 10% 0%,${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%)`;
+/** Outside the pool the paint grain gets no light. */
+const UNLIT = 'radial-gradient(ellipse 95% 135% at 10% 0%,rgba(7,7,10,0) 0%,rgba(7,7,10,.55) 45%,rgba(7,7,10,.92) 80%)';
+/** The fill lamp on the casing, lower right. */
+const BACK = `radial-gradient(ellipse 70% 80% at 100% 100%,${fill(0.16)} 0%,${fill(0)} 70%)`;
+/** A ridge that faces the lamp: brightest at the left, fading along its length. */
+const RIDGE = `linear-gradient(90deg,var(--hwl-rim) 0%,${wash(0.75)} 40%,${wash(0.18)} 100%)`;
+const KEY = `border:0;background-color:#131317;background-image:linear-gradient(168deg,${wash(0.34)} 0%,${wash(0.08)} 22%,rgba(0,0,0,0) 55%,${fill(0.16)} 100%);box-shadow:inset 1px 1px 0 var(--hwl-rim),inset -1px -1px 0 ${fill(0.45)},-1px -1px 0 #000,2px 2px 0 #000,4px 6px 6px rgba(0,0,0,.6)`;
+const KEY_DOWN = `background-image:linear-gradient(180deg,${wash(0.12)},rgba(0,0,0,0));box-shadow:inset 1px 1px 0 ${wash(0.6)},-1px -1px 0 #000,1px 1px 0 #000`;
+const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c0812 45%,#120306 100%);box-shadow:0 0 0 1px #000,0 -1px 0 1px ${wash(0.4)}`;
+/** A lit lamp is white hot in the middle with a red bloom, so it stays a lamp when the light itself is red. */
+const LAMP_ON = 'background:radial-gradient(circle at 46% 42%,#fff 0%,#fff3ec 32%,#ff7a66 62%,#e0281c 100%);box-shadow:0 0 0 1px #5a0e0a,0 0 3px 1px rgba(255,225,210,.95),0 0 12px 5px rgba(255,60,40,.6)';
+const DISPLAY = '#ffb39c';
+const P = '.hwl .db303s';
+const S = '.hwl .db303s svg';
+const E = '.hwl svg';
+
+const HARDWARE_LIGHT_CSS = `
+.hwl-stage{background:#030304}
+/* ---- the silver DB303 at night ---- */
+${P}{--color-bg:#0b0b0e;--color-bg-secondary:#111115;--color-bg-tertiary:#16161b;--color-bg-hover:#1e1e25;--color-bg-active:#26262e;--color-border:#000;--color-border-light:#2a2a32;
+--color-text:var(--hwl-ink);--color-text-secondary:var(--hwl-ink);--color-text-muted:var(--hwl-ink-dim);--color-text-inverse:#0b0b0e;--color-accent:#ff5a4a;--color-accent-secondary:#ff9d5c;--color-accent-highlight:#8fc7ff;
+--color-warning:#ffd36b;--color-error:#ff7a70;--color-success:#7fe0a0;background-color:#030304;background-image:${BACK}}
+${P} *{scrollbar-color:#2a2a32 transparent}
+${P} .db303-case{background:${RIDGE} top/100% 2px no-repeat,linear-gradient(180deg,${wash(0.35)} 0,#0a0a0d 3px,#060608 12px,#000 14px) bottom/100% 14px no-repeat,linear-gradient(90deg,var(--hwl-rim) 0,${wash(0.5)} 1px,${wash(0)} 3px,${fill(0)} calc(100% - 2px),${fill(0.8)} 100%),${POOL},${UNLIT},${FLAKE},#101015;
+box-shadow:0 0 0 1px #000,7px 14px 18px rgba(0,0,0,.8)}
+${P} .db303-top{border-bottom:2px solid #000;background:${RIDGE} top/100% 1px no-repeat,${POOL},${UNLIT},${FLAKE},#131318;box-shadow:inset 1px 0 0 ${wash(0.55)},inset -1px 0 0 ${fill(0.35)}}
+${P} .db303-mid{border-bottom:2px solid #000;background:${RIDGE} 0 1px/100% 1.5px no-repeat,${POOL},${UNLIT},${FLAKE},#101015;box-shadow:inset 1px 0 0 ${wash(0.5)},inset -1px 0 0 ${fill(0.35)},0 2px 0 #050507,0 4px 0 #0a0a0d,0 5.5px 0 ${wash(0.45)}}
+${P} .db303-mid.db303-side{border-bottom:0;border-right:2px solid #000;box-shadow:inset 1px 0 0 ${wash(0.5)},2px 0 0 #050507,4px 0 0 #0a0a0d,5.5px 0 0 ${fill(0.4)}}
+${P} .db303-kb{border:1px solid #000;background:${POOL},${UNLIT},${FLAKE},#111116;box-shadow:0 0 0 1px #08080a,0 -1px 0 1px #000,0 1px 0 1px ${fill(0.35)},inset 1px 1px 0 ${wash(0.6)},inset -1px -1px 0 ${fill(0.3)}}
+${P} .db303-scroll{background:${POOL},${UNLIT},${FLAKE},#111116}
+${P} .db303-mid.db303-side,${P} .db303-kb,${P} .db303-scroll{background-attachment:local}
+${P} .db303-groove{background:${POOL};box-shadow:inset 0 0 0 1px #000,inset 2px 2px 0 rgba(0,0,0,.5),inset -2px -2px 0 ${fill(0.25)},0 0 0 1px #08080a,0 -1px 0 1px #000,0 1px 0 1px ${wash(0.3)}}
+${P} .db303-groove h2{background:#050506;color:var(--hwl-ink);box-shadow:inset 0 1px 0 ${wash(0.5)}}
+${P} .db303-plate{border-right-color:var(--hwl-ink-dim)}
+${P} .db303-plate span{color:var(--hwl-ink)}
+${P} .db303-plate span:first-child,${P} .db303-plate span:last-child{border-color:var(--hwl-ink)}
+${P} .db303-scope{--color-accent:#ff6a55;border-color:#000;background-color:#140606;box-shadow:inset 2px 3px 5px rgba(0,0,0,.9),0 0 10px 1px rgba(255,70,50,.3),0 1px 0 ${fill(0.4)},0 -1px 0 ${wash(0.6)}}
+${P} button{${KEY};color:var(--hwl-ink)}
+${P} button[aria-pressed=true],${P} button[aria-selected=true]{--color-text:${DISPLAY};color:${DISPLAY};${KEY_DOWN};transform:translate(1px,1px)}
+${P} label button{--color-text:${DISPLAY};--color-text-secondary:${DISPLAY};--color-text-muted:${DISPLAY};color:${DISPLAY};background-color:#170807;background-image:linear-gradient(180deg,#0c0403 0,#170807 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),0 0 8px rgba(255,70,50,.24),0 1px 0 ${fill(0.4)},0 -1px 0 ${wash(0.6)};transform:none}
+${P} [role=tab],${P} [role=tab][aria-selected=true]{--color-text:var(--hwl-ink);color:var(--hwl-ink);background:linear-gradient(#060607,#060607) top/100% calc(100% - 36px) no-repeat;box-shadow:inset 0 1.5px 0 ${wash(0.55)};transform:none}
+${P} [role=tab][aria-selected=true]{--color-text:${DISPLAY};color:${DISPLAY}}
+${P} [role=tab]::before,${P} .db303-led{${LAMP_OFF}}
+${P} [role=tab][aria-selected=true]::before,${P} [aria-checked=true] .db303-led{${LAMP_ON}}
+${P} [role=tab]::after,${P} .db303-key{${KEY}}
+${P} [role=tab][aria-selected=true]::after,${P} [aria-checked=true] .db303-key{${KEY_DOWN}}
+${P} .db303-dial>span{color:var(--hwl-ink)!important}
+${P} .db303-dial>span[style*=background]{background:#000!important;color:${DISPLAY}!important;box-shadow:0 0 0 1px ${wash(0.45)}}
+${S} [stroke="#121214"],${S} [stroke="#1c1c1e"]{stroke:var(--hwl-ink)}
+${S} [fill="#121214"]{fill:var(--hwl-ink)}
+${S} [fill="url(#db303-cap)"]{fill:var(--hwl-paint-cap)}
+${S} [stroke="#77787a"]{stroke:#000}
+${S} :is(path,circle)[stroke="#fff"]{stroke:var(--hwl-paint-rim)}
+${S} line[stroke="#fff"]{stroke:var(--hwl-rim)}
+${S} [fill="url(#db303-disc)"]{fill:var(--hwl-paint-disc)}
+${S} [fill="url(#db303-skirt)"]{fill:var(--hwl-paint-skirt)}
+${S} [fill="url(#db303-skirt-lamp)"]{fill:var(--hwl-paint-lamp)}
+${S} [fill="url(#db303-chrome)"]{fill:var(--hwl-paint-dish)}
+${S} [stroke="#8d8d93"]{stroke:#2c2c33}
+${S} [fill="#dedee1"]{fill:#17171b}
+${S} [fill="#55565b"]{fill:#000}
+/* The bevel keeps its own turn-dependent brightness (it faces the lamp or not); only its strength drops. */
+${S} path[fill^="rgb("]{fill-opacity:.5}
+${S} path[fill="#fff"]{fill:var(--hwl-key);opacity:.16}
+/* ---- Eurorack panel parts (ModulePanel, Jack, Led, PushButton, EurorackKnob) at night ---- */
+${E} rect[fill="#dcdde0"]{fill:var(--hwl-paint-plate);stroke:var(--hwl-paint-rim)}
+${E} [fill="#2a2b2f"]{fill:var(--hwl-ink)}
+${E} [stroke="#2a2b2f"]{stroke:var(--hwl-ink)}
+${E} circle[fill="#f3f1ec"]{fill:var(--hwl-paint-cap);stroke:var(--hwl-paint-rim)}
+${E} circle[fill="#e7e4dc"]{fill:var(--hwl-paint-disc);stroke:#000}
+${E} rect[fill="#26272b"]{fill:var(--hwl-ink)}
+${E} circle[fill="#26272b"]{fill:#050506}
+${E} circle[fill="#8d9096"],${E} circle[fill="#a9abb1"]{fill:var(--hwl-paint-cap);stroke:#000}
+${E} rect[fill="#5f6166"]{fill:#000}
+${E} polygon[fill="#b4b6bc"]{fill:var(--hwl-paint-cap);stroke:var(--hwl-paint-rim)}
+${E} circle[fill="#8a8c92"]{fill:#17171b}
+${E} circle[fill="#6d6f75"]{fill:#17171b;stroke:#000}
+${E} circle[fill="#3a3b40"]{fill:#131317;stroke:var(--hwl-paint-rim)}
+${E} circle[fill="#55575d"]{fill:#24242b}
+`;
+
+const PAINTS = ['cap', 'rim', 'disc', 'skirt', 'lamp', 'dish', 'plate'] as const;
+const stop = (offset: number, color: string, opacity = 1): React.ReactElement => <stop offset={offset} style={{ stopColor: color }} stopOpacity={opacity} />;
+const RIM = 'var(--hwl-rim)';
+const WASH = 'rgb(var(--hwl-wash-rgb))';
+const FILL = 'rgb(var(--hwl-fill-rgb))';
+
+/**
+ * Puts a hardware panel under the rig: the light's custom properties, the night paint rules and the gradient
+ * paints (their stops read the custom properties, so they live inside the wrapper). `color` is the
+ * instrument's colour from the tracker's resolver, or null for the neutral night.
+ */
+export const HardwareLight: React.FC<{ color: string | null; on?: boolean; className?: string; children: React.ReactNode }> = ({ color, on = true, className = '', children }) => {
+  const id = `hwl-${useId().replace(/:/g, '')}`;
+  if (!on) return <div className={className}>{children}</div>;
+  const style = { ...lightRig(color), ...Object.fromEntries(PAINTS.map((p) => [`--hwl-paint-${p}`, `url(#${id}-${p})`])) } as React.CSSProperties;
+  return (
+    <div className={`hwl ${className}`} style={style}>
+      <style>{HARDWARE_LIGHT_CSS}</style>
+      <svg width={0} height={0} aria-hidden className="absolute">
+        <defs>
+          {/* A dark moulded part: its edge toward the lamp is lit, its far edge takes the fill. */}
+          <linearGradient id={`${id}-cap`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.08, WASH, 0.85)}{stop(0.24, '#1b1b20')}{stop(0.6, '#0c0c0f')}{stop(0.9, '#08080a')}{stop(1, FILL, 0.6)}</linearGradient>
+          <linearGradient id={`${id}-rim`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.3, WASH, 0.7)}{stop(0.55, WASH, 0)}{stop(0.7, FILL, 0)}{stop(1, FILL, 0.7)}</linearGradient>
+          <linearGradient id={`${id}-disc`} x1="0.2" y1="0.1" x2="0.8" y2="0.95">{stop(0, WASH, 0.4)}{stop(0.45, '#101014')}{stop(1, '#070709')}</linearGradient>
+          <radialGradient id={`${id}-skirt`}>{stop(0.5, '#050506')}{stop(0.8, '#121216')}{stop(1, '#24242a')}</radialGradient>
+          <linearGradient id={`${id}-lamp`} x1="0" y1="0.25" x2="1" y2="0.75">{stop(0, WASH, 0.75)}{stop(0.45, WASH, 0)}{stop(0.6, FILL, 0)}{stop(1, FILL, 0.45)}</linearGradient>
+          <radialGradient id={`${id}-dish`} cx="0.61" cy="0.63" r="0.74">{stop(0, WASH, 0.28)}{stop(0.55, '#0c0c0f')}{stop(1, '#000')}</radialGradient>
+          <linearGradient id={`${id}-plate`} x1="0" y1="0" x2="1" y2="1">{stop(0, WASH, 0.4)}{stop(0.14, WASH, 0.16)}{stop(0.42, '#121217')}{stop(0.75, '#09090c')}{stop(0.9, FILL, 0.1)}{stop(1, FILL, 0.3)}</linearGradient>
+        </defs>
+      </svg>
+      {children}
+    </div>
+  );
+};
+
+/* ---- mock page only: which light is on ---- */
+
+export type MockLight = 'neutral' | ColourCategory;
+const MOCK_LIGHTS: readonly MockLight[] = ['neutral', ...COLOUR_CATEGORIES];
+
+/**
+ * The mock's light: `&look=night` is the neutral night, `&light=<category>` (bass, pad, kick...) the colour
+ * the tracker gives that instrument category in the current theme. Page state only, nothing is stored.
+ */
+export function useMockLight(): { night: boolean; setNight: (night: boolean) => void; light: MockLight; setLight: (light: MockLight) => void; color: string | null; colors: Record<ColourCategory, readonly string[]> } {
+  const [night, setNight] = useState(() => new URLSearchParams(window.location.search).get('look') === 'night');
+  const [light, setLight] = useState<MockLight>(() => MOCK_LIGHTS.find((l) => l === new URLSearchParams(window.location.search).get('light')) ?? 'neutral');
+  const colors = themeCategoryColors(useThemeStore((s) => s.getCurrentTheme()));
+  return { night, setNight, light, setLight, color: light === 'neutral' ? null : colors[light][0], colors };
+}
+
+/** One row of lights to pick from: neutral and the twelve instrument categories, each with its lamp colour. */
+export const LightPicker: React.FC<{ light: MockLight; colors: Record<ColourCategory, readonly string[]>; onChange: (light: MockLight) => void }> = ({ light, colors, onChange }) => (
+  <div role="group" aria-label="Light colour" className="shrink-0 flex gap-1 px-2 py-1 overflow-x-auto [scrollbar-width:none] bg-dark-bgSecondary border-b border-dark-border">
+    {MOCK_LIGHTS.map((name) => (
+      <TouchButton key={name} latched={light === name} onClick={() => onChange(name)} className="shrink-0 !border-transparent">
+        <span className="inline-block w-3 h-3 rounded-full mr-1.5" style={{ background: lightRig(name === 'neutral' ? null : colors[name][0])['--hwl-key'] }} />
+        {name[0].toUpperCase() + name.slice(1)}
+      </TouchButton>
+    ))}
+  </div>
+);
