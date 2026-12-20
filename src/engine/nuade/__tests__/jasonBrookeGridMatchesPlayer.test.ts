@@ -53,7 +53,7 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
 
     const stepTicks = grid.rowTicks / grid.rowSteps;
     const ticks = Math.floor(grid.steps * stepTicks);
-    const played: { notes: number[]; samples: number[]; songPos: number; row: number; state: ReturnType<typeof readVoices> }[] = [];
+    const played: { notes: number[]; samples: number[]; songPos: number; row: number; frame: number; state: ReturnType<typeof readVoices> }[] = [];
     const nu = await NuadeHeadless.create(RATE);
     nu.open(bytes, name, 'jasonbrooke');
     expect(nu.start(song)).not.toBe(false);
@@ -65,7 +65,7 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
       if (s) {
         const tick = s.row * Math.max(1, s.speed) + s.tick;
         follow.followTicks(tick);
-        played[tick] ??= { notes: s.voices.map((v) => v.note), samples: s.voices.map((v) => v.instrument), songPos: at.songPos, row: at.row, state: readVoices(nu, buf) };
+        played[tick] ??= { notes: s.voices.map((v) => v.note), samples: s.voices.map((v) => v.instrument), songPos: at.songPos, row: at.row, frame, state: readVoices(nu, buf) };
       }
       if (r.flags & 1 || !r.frames) break;
     }
@@ -105,5 +105,16 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
     expect(parsed.songPositions).toEqual(Array.from({ length: Math.ceil(rows / 64) }, (_, i) => i));
     expect(parsed.patterns.reduce((n, p) => n + p.length, 0)).toBe(rows);
     expect(played.length - 1).toBe(ticks); // the player's loop or stop
+    // Grid time is audio time: the grid plays initialSpeed ticks a row at initialBPM (125 BPM = a 50 Hz tick), so row r
+    // starts r * initialSpeed / 50 s in; the player must reach that row's tick at that point of its output (Pac-Land:
+    // "the song position does not count up", 2026-12-20). Allowance: the snapshot is seen one render block late.
+    const tickFrames = (RATE * 2.5) / (parsed.initialBPM ?? 125);
+    const offTime: string[] = [];
+    for (let r = 0; r * parsed.initialSpeed < ticks; r++) {
+      const p = played[Math.floor(r * parsed.initialSpeed)];
+      const due = r * parsed.initialSpeed * tickFrames;
+      if (p && Math.abs(p.frame - due) > tickFrames + 240) offTime.push(`row ${r}: player at frame ${p.frame}, grid at ${due}`);
+    }
+    expect(offTime.slice(0, 3)).toEqual([]);
   }, 120000);
 });
