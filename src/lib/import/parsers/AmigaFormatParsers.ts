@@ -2858,7 +2858,7 @@ export async function tryRouteFormat(
   }
 
   // ── Jason Brooke (jcbo.* / jcb.* / jb.* prefix) ─────────────────────────
-  // Native grid (versions A and B, byte-exact tick grid); UADE plays. A module the
+  // Native grid (versions A and B, byte-exact tick grid); Nuade plays. A module the
   // decoder cannot read returns the stub grid and UADE's enhanced scan builds the grid.
   if (matchesExt(filename, ['jcbo', 'jcb', 'jb'])) {
     const jbCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['jcbo', 'jcb', 'jb']) };

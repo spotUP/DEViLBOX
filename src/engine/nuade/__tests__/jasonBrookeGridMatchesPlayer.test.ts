@@ -1,7 +1,8 @@
 /**
  * Pac-Land showed a few bogus rows of its first jingle and nothing of its other nine songs, and note-offs were left out.
  * Every song of the four files plays headless in the real player: each grid note is the note the player holds on that
- * step, the player starts no note the grid lacks, the row shown holds it, and the song ends where the grid ends.
+ * step and the period it plays is that note's, the player starts no note the grid lacks, the row shown holds it, and the
+ * song ends where the grid ends.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -9,6 +10,7 @@ import { join } from 'node:path';
 import { GridFollow, songTickGrid, type GridFollowPosition } from '@engine/replayer/tickGridFollow';
 import { buildJasonBrookeGrid, jasonBrookeSubsongCount } from '@/lib/import/formats/JasonBrookeGrid';
 import { parseJasonBrookeFile } from '@/lib/import/formats/JasonBrookeParser';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { NuadeHeadless } from '../nuadeHeadless';
 
 const SONGS = join(__dirname, '../../../../public/data/songs/jason-brooke');
@@ -19,6 +21,24 @@ const FILES: Array<[name: string, songs: number, late: number]> = [
   ['feud pal.jb', 1, 0], ['pacland.jb', 10, 0], ['world darts.jb', 2, 0], ['ikari warriors.jb', 3, 1],
 ];
 const CASES = FILES.flatMap(([name, songs, late]) => Array.from({ length: songs }, (_, song) => ({ name, songs, song, late })));
+
+/**
+ * The player state (JbPlayer in third-party/nuade/include/nuade/players/jasonbrooke.h, wasm32): the snapshot has no
+ * period. The note read beside it is held against the snapshot's, so a moved struct fails here and not as a wrong pitch.
+ * Version B keeps a vibrato running into the next note, whose period then starts up to 5 units off its pitch: the
+ * vibrato's own offset (jb_b.c `vibrato`: sum - depth / 2) is taken off the period, nothing else.
+ */
+const VOICES = [{ at: 236, size: 68, note: 20, period: 46 }, { at: 556, size: 56, note: 12, period: 24 }];
+function readVoices(nu: NuadeHeadless, buf: number): { notes: number[]; periods: number[] } {
+  const size = nu.m._nw_state_size();
+  nu.m._nw_state_read(0, size, buf);
+  const state = new DataView(nu.m.HEAPU8.buffer, buf, size);
+  const version = state.getUint32(16, true);
+  const l = VOICES[version]!;
+  const at = [0, 1, 2, 3].map((v) => l.at + v * l.size);
+  const vibrato = (o: number) => (version === 1 && state.getUint8(o) & 0x40 ? state.getUint8(o + 19) - (state.getUint8(o + 17) >> 1) : 0);
+  return { notes: at.map((o) => state.getUint8(o + l.note)), periods: at.map((o) => state.getUint16(o + l.period, true) - vibrato(o)) };
+}
 
 describe('Jason Brooke: the pattern grid is what the player plays', () => {
   it.each(CASES)('$name song $song', async ({ name, songs, song, late }) => {
@@ -33,10 +53,11 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
 
     const stepTicks = grid.rowTicks / grid.rowSteps;
     const ticks = Math.floor(grid.steps * stepTicks);
-    const played: { notes: number[]; samples: number[]; row: number }[] = [];
+    const played: { notes: number[]; samples: number[]; row: number; state: ReturnType<typeof readVoices> }[] = [];
     const nu = await NuadeHeadless.create(RATE);
     nu.open(bytes, name, 'jasonbrooke');
     expect(nu.start(song)).not.toBe(false);
+    const buf = nu.m._malloc(nu.m._nw_state_size());
     for (let frame = 0; played.length < ticks + 50;) {
       const r = nu.render(240, true);
       frame += r.frames;
@@ -44,10 +65,11 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
       if (s) {
         const tick = s.row * Math.max(1, s.speed) + s.tick;
         follow.followTicks(tick);
-        played[tick] ??= { notes: s.voices.map((v) => v.note), samples: s.voices.map((v) => v.instrument), row: at.row };
+        played[tick] ??= { notes: s.voices.map((v) => v.note), samples: s.voices.map((v) => v.instrument), row: at.row, state: readVoices(nu, buf) };
       }
       if (r.flags & 1 || !r.frames) break;
     }
+    nu.m._free(buf);
     nu.close();
 
     const wrong: string[] = [];
@@ -61,6 +83,9 @@ describe('Jason Brooke: the pattern grid is what the player plays', () => {
         const cell = parsed.patterns[0]!.channels[voice]!.rows[row];
         if (cell?.note !== e.note) wrong.push(`voice ${voice} step ${e.step}: cell ${cell?.note}, decoded ${e.note}`);
         if (!e.off && p.notes[voice] !== e.raw) wrong.push(`voice ${voice} step ${e.step}: plays ${p.notes[voice]}, grid ${e.raw}`);
+        if (!e.off && p.state.notes[voice] !== p.notes[voice]) wrong.push(`voice ${voice} step ${e.step}: state note ${p.state.notes[voice]}, snapshot ${p.notes[voice]}`);
+        const period = played[tick + late]?.state.periods[voice];
+        if (!e.off && period !== undefined && periodToGridNote(period) !== e.note) wrong.push(`voice ${voice} step ${e.step}: period ${period} is note ${periodToGridNote(period)}, grid ${e.note}`);
         const shown = played[tick + late]?.row;
         if (shown !== undefined && shown !== row) wrong.push(`voice ${voice} step ${e.step}: row ${shown} shown, not ${row}`);
         checked++;
