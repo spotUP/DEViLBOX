@@ -5,12 +5,23 @@
  * trackstep line is a marker on the ruler. The data is the song walk (lib/tfmx/tfmxSongWalk), proven against
  * the decoder tick for tick. The raw trackstep table stays the editable second view (TFMXTrackstepMatrix).
  */
-import React, { useMemo, useRef } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TFMXNativeData } from '@/types/tfmxNative';
 import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
 import { tfmxFollowVisit, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
 const RULER = 72, LANE = 44, HEADER = 16, ROW_PIXELS = 2;
+
+/** `labelWidth`: a track label on one line; `cellChrome`: the header cell's borders plus padding; `rowHeight`: the header row. */
+export interface TfmxHeaderBox { labelWidth: number; cellChrome: number; rowHeight: number }
+
+/**
+ * Lane width and header height that show the track labels whole. Bitmap-font looks pin every text to the font's own
+ * cell (index.css pixelFont: Topaz is 16 px, so "Track 8" is 56 px wide), so the default lane and header can be too small.
+ */
+export function tfmxArrangementFit(box: TfmxHeaderBox): { lane: number; header: number } {
+  return { lane: Math.max(LANE, Math.ceil(box.labelWidth + box.cellChrome)), header: Math.max(HEADER, Math.ceil(box.rowHeight)) };
+}
 // A label is one 12 pixel text line (leading-3) below a 1 pixel edge: shown only where that fits, so none is cut.
 const LABEL = 13;
 
@@ -40,21 +51,40 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
   const visit = walk.visits[found];
   const tick = visit ? visit.tick + Math.min(native.gridRowTicks[position]?.[row] ?? 0, Math.max(0, visit.ticks - 1)) : 0;
 
+  const headerRef = useRef<HTMLDivElement>(null);
+  const cellRef = useRef<HTMLDivElement>(null);
+  const [{ lane, header }, setFit] = useState({ lane: LANE, header: HEADER });
+  useLayoutEffect(() => {
+    const row = headerRef.current, cell = cellRef.current, label = cell?.firstElementChild as HTMLElement | null;
+    if (!row || !cell || !label) return;
+    const measure = () => {
+      const cs = getComputedStyle(cell);
+      const cellChrome = cell.offsetWidth - cell.clientWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+      const fit = tfmxArrangementFit({ labelWidth: label.getBoundingClientRect().width, cellChrome, rowHeight: row.offsetHeight });
+      setFit((f) => (f.lane === fit.lane && f.header === fit.header ? f : fit));
+    };
+    measure();
+    // the label's font follows the format look, which can change while the view stays mounted
+    const ro = new ResizeObserver(measure);
+    ro.observe(label);
+    return () => ro.disconnect();
+  }, []);
+
   const perTick = ROW_PIXELS / unit;
-  const body = Math.max(0, height - HEADER);
+  const body = Math.max(0, height - header);
   const playhead = Math.round(body / 3);
   const y = (t: number) => (t - tick) * perTick + playhead;
   const from = tick - playhead / perTick, to = tick + (body - playhead) / perTick;
 
   return (
     <div className="flex flex-col bg-dark-bg overflow-x-auto overflow-y-hidden" style={{ width, height }}>
-      <div className="flex shrink-0 bg-dark-bgSecondary border-b border-dark-border text-[10px] leading-none text-text-secondary" style={{ height: HEADER, width: RULER + 8 * LANE }}>
+      <div ref={headerRef} className="flex shrink-0 bg-dark-bgSecondary border-b border-dark-border text-[10px] leading-none text-text-secondary whitespace-nowrap" style={{ minHeight: HEADER, width: RULER + 8 * lane }}>
         <div className="flex items-center px-1" style={{ width: RULER }}>Line</div>
         {Array.from({ length: 8 }, (_, t) => (
-          <div key={t} className="flex items-center px-1 border-l border-dark-border" style={{ width: LANE }}>Track {t + 1}</div>
+          <div key={t} ref={t === 7 ? cellRef : undefined} className="flex items-center px-1 border-l border-dark-border" style={{ width: lane }}><span>Track {t + 1}</span></div>
         ))}
       </div>
-      <div className="relative shrink-0 overflow-hidden font-mono text-[10px] leading-3" style={{ height: body, width: RULER + 8 * LANE }}>
+      <div className="relative shrink-0 overflow-hidden font-mono text-[10px] leading-3" style={{ height: body, width: RULER + 8 * lane }}>
         {walk.visits.filter((v) => v.tick + v.ticks > from && v.tick < to).map((v) => (
           <div key={v.tick} className="absolute left-0 right-0 border-t border-dark-borderLight text-text-secondary pl-1" style={{ top: y(v.tick) }}>
             {v.ticks * perTick >= LABEL ? hex2(v.step) : ''}
@@ -65,7 +95,7 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
             type="button"
             key={`${b.track}-${b.tick}-${i}`}
             className={`absolute flex items-start rounded-sm border pl-1 overflow-hidden ${b.pattern === selectedPattern ? 'bg-accent-primary border-accent-primary text-text-inverse' : 'bg-dark-bgActive border-dark-borderLight text-text-primary'}`}
-            style={{ top: y(b.tick), height: Math.max(2, b.ticks * perTick - 1), left: RULER + b.track * LANE, width: LANE - 2 }}
+            style={{ top: y(b.tick), height: Math.max(2, b.ticks * perTick - 1), left: RULER + b.track * lane, width: lane - 2 }}
             title={`Pattern ${hex2(b.pattern)}, transpose ${b.transpose}, ${b.ticks} ticks, over ${b.visits} trackstep ${b.visits === 1 ? 'line' : 'lines'}`}
             onClick={() => onSelectPattern(b.pattern)}
           >
