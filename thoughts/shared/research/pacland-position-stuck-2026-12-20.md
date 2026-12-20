@@ -54,3 +54,24 @@ for every row r, the player reaches tick `r * initialSpeed` at output frame `r *
 
 The Nuade followBy 'tick' path (`nuadeFormats.ts`, about 85 formats) and `tickGridFollow.ts` are unchanged,
 so before and after are identical for all siblings.
+
+## Grid jitter (owner: "jitters up/down while playing", appeared with the note-data fix)
+
+Measured on the shared tab, which is hidden (rAF does not run, so the drawn frames could not be captured).
+Pac-Land subsong index 3 (order 0..5, 64 rows each, 4 ticks per row, 80 ms rows):
+
+- Engine to store (`useWasmPositionStore`, row changes): 8 s live, 101 changes, 0 steps other than +1,
+  gaps 80 ms +- 4 ms (93 of 100 in the 80 ms bin). An earlier 40 s run had 1 non-+1 step: the song loop wrap 5:63 -> 0:0.
+- `useTrackerStore` during 6 s of play: `patterns` reference never changes (no worker 'patterns' re-post,
+  no LayoutHold), `currentPatternIndex` changes once at the position boundary.
+- Main thread: 80.7% idle over 5 s (`profile_main_thread`), React commits 17%.
+- Editor path: Pac-Land opens in classic mode (no `formatColumns`), so the canvas takes the
+  `wasmPos.active` branch: row and pattern from the one engine clock plus `createRowProgressClock`.
+  The format-mode two-clock branch is not used by Jason Brooke.
+- `createRowProgressClock` with row changes quantized to display frames (simulation, 1400 frames):
+  0 backward steps at 50 Hz and 60 Hz for 80 ms and 100 ms rows; per-frame step deviation p95 0.059 rows
+  at 60 Hz / 80 ms, 0.000 at 50 Hz.
+
+Result: no backward step or two-source flip found in any layer that can be measured from a hidden tab.
+The drawn frames need a visible tab. Open: owner screen recording, or a visible-tab per-frame log of the
+'playback' messages the canvas posts to the worker (row, smoothOffset, patternIndex).
