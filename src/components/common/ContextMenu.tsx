@@ -458,9 +458,15 @@ export const useContextMenu = () => {
     setContextMenuPosition(null);
   }, []);
 
+  /** Open at a point, e.g. under a menu button. */
+  const openContextMenuAt = useCallback((x: number, y: number) => {
+    setContextMenuPosition({ x, y });
+  }, []);
+
   return {
     position: contextMenuPosition,
     open: openContextMenu,
+    openAt: openContextMenuAt,
     close: closeContextMenu,
     isOpen: contextMenuPosition !== null,
   };

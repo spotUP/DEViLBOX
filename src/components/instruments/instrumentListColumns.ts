@@ -24,7 +24,9 @@ export interface InstrumentColumnsInput {
   showBadges: boolean;
   /** The song analyzer's role chip is shown. */
   hasRole: boolean;
-  /** Rows show a loop marker column (the plain renderer). */
+  /** At least one row has a channel badge (not every instrument is a sample player). Default true. */
+  hasChannel?: boolean;
+  /** At least one row shows a loop marker (the plain renderer). */
   hasLoop?: boolean;
   /** At least one row has a load failure to report. */
   hasStatus: boolean;
@@ -39,7 +41,8 @@ export type InstrumentColumn = (typeof INSTRUMENT_COLUMN_ORDER)[number];
 export function instrumentColumns(i: InstrumentColumnsInput): InstrumentColumn[] {
   return INSTRUMENT_COLUMN_ORDER.filter((c) => {
     if (c === 'icon') return i.showIcon;
-    if (c === 'type' || c === 'channel') return i.showBadges;
+    if (c === 'type') return i.showBadges;
+    if (c === 'channel') return i.showBadges && i.hasChannel !== false;
     if (c === 'role') return i.showBadges && i.hasRole;
     if (c === 'status') return i.hasStatus;
     if (c === 'loop') return !!i.hasLoop;

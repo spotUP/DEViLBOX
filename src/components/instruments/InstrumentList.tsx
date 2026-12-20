@@ -9,7 +9,6 @@ import { namesContainArt } from '@/lib/instruments/asciiArtNames';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useThemeStore, isDefaultLook } from '@stores/useThemeStore';
-import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useShallow } from 'zustand/react/shallow';
@@ -25,55 +24,17 @@ import type { SortState } from '@/lib/file/sortEntries';
 /** Each row takes the list's column tracks, so cells align across rows. */
 const ROW_SUBGRID: React.CSSProperties = { gridTemplateColumns: 'subgrid', gridColumn: '1 / -1' };
 
-/** A KlysSynth entry backed by a slot of the loaded klystrack song (the engine owns its instrument data). */
-const isKlysSongSlot = (inst: InstrumentConfig): boolean =>
-  inst.synthType === 'KlysSynth' && !isStandaloneKlysInstrument(klysInstrumentIndex(inst.id));
-
-/** Download bytes as `<instrument name>.<ext>`. */
-function downloadInstrumentFile(bytes: Uint8Array, name: string, ext: string): void {
-  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${name.replace(/[^a-zA-Z0-9_\-]/g, '_') || 'instrument'}.${ext}`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-/** Open a file picker for `accept` and hand the chosen file's bytes to `onBytes`. */
-function pickInstrumentFile(accept: string, onBytes: (buffer: ArrayBuffer) => Promise<void> | void): void {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = accept;
-  input.onchange = async (ev: Event) => {
-    const file = (ev.target as HTMLInputElement).files?.[0];
-    if (file) await onBytes(await file.arrayBuffer());
-  };
-  input.click();
-}
 import { analyzeSong, type InstrumentRole, type DrumPart, type InstrumentVerdict } from '@/bridge/analysis/songAnalyzer';
 import { useInstrumentLabelStore, songLabelKey, type InstrumentLabel } from '@stores/useInstrumentLabelStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { xmNoteToNoteName } from '@engine/replayer/PeriodTables';
-import { Plus, Trash2, Copy, Repeat, Repeat1, Pencil, ExternalLink, Download, Upload, Save, FolderOpen } from 'lucide-react';
+import { Plus, Repeat, Repeat1, Pencil } from 'lucide-react';
 import { Button } from '@components/ui/Button';
-import { notify } from '@stores/useNotificationStore';
-import { klysInstrumentIndex } from '@/engine/klystrack/klysInstrumentFields';
-import {
-  isStandaloneKlysInstrument,
-  duplicateKlysInstrumentSlot,
-  deleteKlysInstrumentSlot,
-  loadKlysInstrumentFile,
-  saveKlysInstrumentFile,
-} from '@components/klystrack/klysInstrumentEdit';
 import * as LucideIcons from 'lucide-react';
 
-import { InstrumentContextMenu } from './InstrumentContextMenu';
+import { InstrumentContextMenu, InstrumentActionsButton } from './InstrumentContextMenu';
 import { AddInstrumentDialog } from './AddInstrumentDialog';
-import { focusPopout } from '@components/ui/PopOutWindow';
 import { subscribeInstrumentAttacks } from '@/engine/instrumentPlaybackTracker';
 import { getToneEngine } from '@engine/ToneEngine';
 import { naturalPeriod } from '@engine/keyboardPeriod';
@@ -96,10 +57,6 @@ import {
   DEFAULT_WOBBLE_BASS,
   DEFAULT_DRUMKIT,
 } from '@typedefs/instrument';
-import { exportAsAhi } from '@lib/export/HivelyExporter';
-import { parseAhiFile } from '@lib/import/formats/HivelyParser';
-import { exportMusicLineInstrument } from '@lib/export/MusicLineExporter';
-import { parseMusicLineInstrument } from '@lib/import/formats/MusicLineParser';
 import { SYSTEM_PRESETS } from '@constants/systemPresets';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { isEmptySound, soundlessSlotIds } from '@/lib/instruments/soundlessSlots';
@@ -149,16 +106,12 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     currentInstrumentId,
     setCurrentInstrument,
     createInstrument,
-    deleteInstrument,
-    cloneInstrument,
     updateInstrument,
   } = useInstrumentStore(useShallow((state) => ({
     instruments: state.instruments,
     currentInstrumentId: state.currentInstrumentId,
     setCurrentInstrument: state.setCurrentInstrument,
     createInstrument: state.createInstrument,
-    deleteInstrument: state.deleteInstrument,
-    cloneInstrument: state.cloneInstrument,
     updateInstrument: state.updateInstrument,
   })));
 
@@ -454,38 +407,6 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     if (newId >= 0) onEditInstrument?.(newId);
   };
 
-  const handleDelete = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    if (instruments.length <= 1) return;
-    // A klystrack song slot lives in the engine's song: the generic delete would leave the song table untouched.
-    const inst = instruments.find((i) => i.id === id);
-    if (inst && isKlysSongSlot(inst)) void deleteKlysInstrumentSlot(klysInstrumentIndex(id));
-    else deleteInstrument(id);
-  };
-
-  const handleClone = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    // A klystrack song slot's data lives in the engine's song: the generic clone copies only the config shell.
-    const inst = instruments.find((i) => i.id === id);
-    if (inst && isKlysSongSlot(inst)) void duplicateKlysInstrumentSlot(klysInstrumentIndex(id));
-    else cloneInstrument(id);
-  };
-
-  const handleSaveKi = useCallback(async (e: React.MouseEvent, inst: InstrumentConfig) => {
-    e.stopPropagation();
-    const bytes = await saveKlysInstrumentFile(klysInstrumentIndex(inst.id));
-    if (bytes) downloadInstrumentFile(bytes, inst.name, 'ki');
-    else notify.error('Could not save the klystrack instrument');
-  }, []);
-
-  const handleLoadKi = useCallback((e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    pickInstrumentFile('.ki', async (buffer) => {
-      if (!(await loadKlysInstrumentFile(klysInstrumentIndex(id), buffer))) {
-        notify.error('Could not load the klystrack instrument file');
-      }
-    });
-  }, []);
 
   // Start editing instrument name
   const handleStartEdit = (e: React.MouseEvent, id: number, name: string) => {
@@ -519,68 +440,6 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       handleCancelEdit();
     }
   };
-
-  // Pop out instrument editor for a specific instrument
-  const handlePopOut = (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    setCurrentInstrument(id);
-    if (isPanelPoppedOut('instrument-editor')) {
-      focusPopout('DEViLBOX — Instrument Editor');
-    } else {
-      setPanelPoppedOut('instrument-editor', true, { w: 1000, h: 800 });
-    }
-  };
-
-  const handleSaveAhi = useCallback((e: React.MouseEvent, inst: InstrumentConfig) => {
-    e.stopPropagation();
-    if (!inst.hively) return;
-    downloadInstrumentFile(exportAsAhi(inst.hively, inst.name), inst.name, 'ahi');
-  }, []);
-
-  const handleLoadAhi = useCallback((e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.ahi';
-    input.onchange = async (ev: Event) => {
-      const file = (ev.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-      try {
-        const buffer = await file.arrayBuffer();
-        const { config, name } = parseAhiFile(buffer);
-        updateInstrument(id, { hively: config, name });
-      } catch (err) {
-        console.error('[AhiLoad] Failed to parse .ahi:', err);
-      }
-    };
-    input.click();
-  }, [updateInstrument]);
-
-  const handleSaveMli = useCallback((e: React.MouseEvent, inst: InstrumentConfig) => {
-    e.stopPropagation();
-    downloadInstrumentFile(exportMusicLineInstrument(inst), inst.name, 'mli');
-  }, []);
-
-  const handleLoadMli = useCallback((e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.mli';
-    input.onchange = async (ev: Event) => {
-      const file = (ev.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-      try {
-        const buffer = await file.arrayBuffer();
-        const result = parseMusicLineInstrument(new Uint8Array(buffer));
-        if (result) {
-          updateInstrument(id, { ...result, id });
-        }
-      } catch (err) {
-        console.error('[MliLoad] Failed to parse .mli:', err);
-      }
-    };
-    input.click();
-  }, [updateInstrument]);
 
     const handleDragStart = (e: React.DragEvent, id: number) => {
     e.dataTransfer.setData('application/x-devilbox-instrument', JSON.stringify({ id }));
@@ -638,23 +497,23 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   };
 
   // One template for every row of this list: the columns line up.
-  const actionSlots = !showActions ? 0 : Math.max(
-    0,
-    ...visibleInstruments.map((ins) =>
-      2 + (isFT2 && (ins.synthType === 'HivelySynth' || ins.synthType === 'Sampler') ? 2 : 0) + (instruments.length > 1 ? 1 : 0)),
-  );
+  // Every row action lives in the row menu: one button.
+  const actionSlots = showActions ? 1 : 0;
   const hasStatus = isFT2 && visibleInstruments.some((ins) => !!ins.loadError);
   const columnsInput: InstrumentColumnsInput = {
     artMode,
     showIcon,
     longestNameLength: Math.max(0, ...visibleInstruments.map((ins) => [...instrumentDisplayName(ins)].length)),
     showBadges: isFT2 || !compact,
-    hasRole: isFT2 && !!analysis,
+    // A column that is empty on every row takes no width and has no header (owner 2026-12-21).
+    hasRole: isFT2 && !!analysis && visibleInstruments.some((ins) => !isEmptySound(ins)),
+    hasChannel: visibleInstruments.some((ins) => !isSamplePlayer(ins.synthType)),
     hasStatus,
-    hasLoop: !isFT2,
+    hasLoop: !isFT2 && visibleInstruments.some((ins) => !!ins.sample?.loop),
     actionSlots,
   };
   const gridTemplate = instrumentGridTemplate(columnsInput);
+  const columns = new Set(instrumentColumns(columnsInput));
 
   // Show action bar if any action buttons are enabled
   const showActionBar = isFT2;
@@ -727,7 +586,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
           className={`sticky top-0 z-10 grid items-center gap-x-2 py-1 bg-tracker-row-even ${isFT2 ? 'px-2' : 'px-3 border-l-2 border-transparent'}`}
         >
           {/* "Number" spans the slot and icon tracks; without an icon track it must not, or every later header shifts one column */}
-          {instrumentColumns(columnsInput).filter((col) => col !== 'icon').map((col) => col in INSTRUMENT_SORT_LABELS ? (
+          {[...columns].filter((col) => col !== 'icon').map((col) => col in INSTRUMENT_SORT_LABELS ? (
             <SortHeaderCell key={col} column={col as InstrumentSortColumn} label={INSTRUMENT_SORT_LABELS[col as InstrumentSortColumn]}
               sort={sort} onSort={setSort} className={col === 'slot' ? (showIcon ? 'col-span-2' : '') : col === 'name' ? '' : 'instrument-badge-header'} />
           ) : <span key={col} />)}
@@ -840,7 +699,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 </span>
 
                 {/* Channel Type Badge (hardware affinity) */}
-                <span className="min-w-0 max-w-full">
+                {columns.has('channel') && <span className="min-w-0 max-w-full">
                 {(() => {
                   const badge = getSynthBadge(instrument.synthType);
                   // A sample player's channel type is PCM by definition: the
@@ -852,10 +711,10 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     </span>
                   );
                 })()}
-                </span>
+                </span>}
 
                 {/* Role chip — what the song analyzer says this instrument IS; click to hear it and label it */}
-                {analysis && <span className="min-w-0">{!isEmptySound(instrument) && (() => {
+                {columns.has('role') && <span className="min-w-0">{!isEmptySound(instrument) && (() => {
                   const verdict = analysis?.instruments.get(instrument.id);
                   const label = ownerLabels?.[instrument.id];
                   // Not played anywhere in the song: nothing to judge it by
@@ -900,7 +759,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
                 {/* Status column — the sample/patch data could not be read, so
                     this instrument is a silent placeholder. */}
-                {hasStatus ? (
+                {columns.has('status') ? (
                   <span className="min-w-0">
                     {instrument.loadError && (
                       <span
@@ -913,90 +772,10 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   </span>
                 ) : null}
 
-                {/* Actions column (visible on hover, always when selected) */}
+                {/* Actions column: one button opens the row's menu (visible on hover, always when selected) */}
                 {showActions && (
-                  <div data-selected={isSelected ? '' : undefined} className={`instrument-action-buttons flex gap-0.5 justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity`}>
-                    <Button variant="ghost" size="sm"
-                      onClick={(e) => handlePopOut(e, instrument.id)}
-                      className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-highlight'}`}
-                      title="Pop out instrument editor" aria-label="Pop out instrument editor"
-                    >
-                      <ExternalLink size={10} />
-                    </Button>
-                    <Button variant="ghost" size="sm"
-                      onClick={(e) => handleClone(e, instrument.id)}
-                      className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20' : 'hover:bg-ft2-border'}`}
-                      title="Duplicate instrument" aria-label="Duplicate instrument"
-                    >
-                      <Copy size={10} />
-                    </Button>
-                    {instrument.synthType === 'HivelySynth' && (
-                      <>
-                        <Button variant="ghost" size="sm"
-                          onClick={(e) => handleSaveAhi(e, instrument)}
-                          className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
-                          title="Save instrument as .ahi file" aria-label="Save instrument as .ahi file"
-                        >
-                          <Download size={10} />
-                        </Button>
-                        <Button variant="ghost" size="sm"
-                          onClick={(e) => handleLoadAhi(e, instrument.id)}
-                          className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
-                          title="Load instrument from .ahi file" aria-label="Load instrument from .ahi file"
-                        >
-                          <Upload size={10} />
-                        </Button>
-                      </>
-                    )}
-                    {isKlysSongSlot(instrument) && (
-                      <>
-                        <Button
-                          variant="icon"
-                          size="icon"
-                          onClick={(e) => void handleSaveKi(e, instrument)}
-                          className="text-accent-warning"
-                          title="Save klystrack instrument file (.ki)" aria-label="Save klystrack instrument file"
-                        >
-                          <Save size={10} />
-                        </Button>
-                        <Button
-                          variant="icon"
-                          size="icon"
-                          onClick={(e) => handleLoadKi(e, instrument.id)}
-                          className="text-accent-warning"
-                          title="Load klystrack instrument file (.ki)" aria-label="Load klystrack instrument file"
-                        >
-                          <FolderOpen size={10} />
-                        </Button>
-                      </>
-                    )}
-                    {instrument.synthType === 'Sampler' && (
-                      <>
-                        <Button variant="ghost" size="sm"
-                          onClick={(e) => handleSaveMli(e, instrument)}
-                          className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
-                          title="Save instrument as .mli file" aria-label="Save instrument as .mli file"
-                        >
-                          <Download size={10} />
-                        </Button>
-                        <Button variant="ghost" size="sm"
-                          onClick={(e) => handleLoadMli(e, instrument.id)}
-                          className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
-                          title="Load instrument from .mli file" aria-label="Load instrument from .mli file"
-                        >
-                          <Upload size={10} />
-                        </Button>
-                      </>
-                    )}
-                    {instruments.length > 1 && (
-                      <Button variant="ghost" size="sm"
-                        onClick={(e) => handleDelete(e, instrument.id)}
-                        className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-error'}`}
-                        title="Delete instrument" aria-label="Delete instrument"
-                      >
-                        <Trash2 size={10} />
-                      </Button>
-                    )}
+                  <div data-selected={isSelected ? '' : undefined} className={`instrument-action-buttons flex justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity`}>
+                    <InstrumentActionsButton className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border'}`} iconSize={12} />
                   </div>
                 )}
               </div>
@@ -1076,7 +855,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 )}
 
                 {/* Synth type badge (non-compact only) */}
-                {!compact && (
+                {columns.has('type') && (
                   <span className="min-w-0 max-w-full">
                     <span title={typeLabel} {...instrumentChipProps(instrumentColors[instrument.id]?.[0], 'bg-dark-bgSecondary text-text-muted border-dark-border')}>
                       {typeLabel}
@@ -1085,7 +864,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 )}
 
                 {/* Channel Type Badge (non-compact only) */}
-                {!compact && (
+                {columns.has('channel') && (
                   <span className="min-w-0 max-w-full">
                     {!isSamplePlayer(instrument.synthType) && (() => {
                       const badge = getSynthBadge(instrument.synthType);
@@ -1100,7 +879,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
 
                 {/* Sample loop indicator - enhanced visibility */}
-                <span className="min-w-0">{instrument.sample?.loop && (
+                {columns.has('loop') && <span className="min-w-0">{instrument.sample?.loop && (
                   <span
                     className="flex items-center gap-0.5"
                     title={instrument.sample.loopType === 'pingpong' ? 'Ping-pong loop' : 'Forward loop'}
@@ -1117,34 +896,12 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                       </>
                     )}
                   </span>
-                )}</span>
+                )}</span>}
 
-                {/* Actions (on hover) */}
+                {/* Actions: one button opens the row's menu (on hover) */}
                 {showActions && (
-                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
-                    <Button variant="ghost" size="sm"
-                      onClick={(e) => handlePopOut(e, instrument.id)}
-                      className="p-1 text-text-muted hover:text-accent-highlight"
-                      title="Pop out instrument editor" aria-label="Pop out instrument editor"
-                    >
-                      <ExternalLink size={12} />
-                    </Button>
-                    <Button variant="ghost" size="sm"
-                      onClick={(e) => handleClone(e, instrument.id)}
-                      className="p-1 text-text-muted hover:text-accent-primary"
-                      title="Clone instrument" aria-label="Clone instrument"
-                    >
-                      <Copy size={12} />
-                    </Button>
-                    {instruments.length > 1 && (
-                      <Button variant="ghost" size="sm"
-                        onClick={(e) => handleDelete(e, instrument.id)}
-                        className="p-1 text-text-muted hover:text-accent-error"
-                        title="Delete instrument" aria-label="Delete instrument"
-                      >
-                        <Trash2 size={12} />
-                      </Button>
-                    )}
+                  <div className="instrument-action-buttons flex items-center justify-end opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
+                    <InstrumentActionsButton className="p-1 text-text-muted hover:text-accent-primary" iconSize={14} />
                   </div>
                 )}
               </div>
