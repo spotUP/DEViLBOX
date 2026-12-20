@@ -62,41 +62,44 @@ export const SynTrackerControls: React.FC<SynTrackerControlsProps> = ({ config, 
   const levels = useMemo(() => synTrackerEnvelopeLevels(config.envelope), [config.envelope]);
 
   return (
-    <div className="flex flex-col gap-2 p-3">
-      <ParamSection title="Start Wave">
-        <WavetableEditor wavetable={wave} onChange={onWave} height={160} color={accent} />
-      </ParamSection>
-      <ParamSection title="Volume and Envelope">
-        <BarChart data={levels} width={320} height={56} color={accent} maxValues={levels.length} />
-        <div className="flex flex-wrap gap-3">{param('volume', 'Volume', 64)}</div>
-        {phases('envelope', PHASE_NAMES)}
-      </ParamSection>
-      <ParamSection title="Wave Filter (low-pass, applied again every tick)">
-        {phases('filter', ['Phase 1', 'Phase 2', 'Phase 3', 'Phase 4'])}
-      </ParamSection>
-      <ParamSection title="Vibrato">
-        <div className="flex flex-wrap gap-3">
-          {param('vibratoSpeed', 'Speed', 15)}
-          {param('vibratoDepth', 'Depth', 15)}
-          {param('vibratoWave', 'Wave Block', 255)}
-        </div>
-      </ParamSection>
-      <ParamSection title="Wave Morph (speed 0 = off)">
-        <div className="flex flex-wrap gap-3">
-          {param('morphSpeed', 'Speed', 255)}
-          {param('morphStart', 'Start', 255)}
-          {param('morphEnd', 'End', 255)}
-          {param('morphJump', 'Jump at End', 127, -128)}
-          {param('morphWave', 'Wave Block', 255)}
-        </div>
-      </ParamSection>
-      <ParamSection title="Unknown bytes (the player does not read them)">
-        <div className="flex flex-wrap gap-3 text-[10px] text-text-muted">
-          {config.unread.map((v, i) => (
-            <span key={UNREAD_AT[i]}>Byte {UNREAD_AT[i]} <span className="font-mono">${v.toString(16).toUpperCase().padStart(2, '0')}</span></span>
-          ))}
-        </div>
-      </ParamSection>
+    // The scroller is outside the column flow: columns inside a height-limited box spill sideways.
+    <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="synth-controls-flow flex flex-col gap-3 p-3">
+        <ParamSection title="Start Wave">
+          <WavetableEditor wavetable={wave} onChange={onWave} height={160} color={accent} />
+        </ParamSection>
+        <ParamSection title="Volume and Envelope">
+          <BarChart data={levels} width={320} height={56} color={accent} maxValues={levels.length} />
+          <div className="flex flex-wrap gap-3">{param('volume', 'Volume', 64)}</div>
+          {phases('envelope', PHASE_NAMES)}
+        </ParamSection>
+        <ParamSection title="Wave Filter (low-pass, applied again every tick)">
+          {phases('filter', ['Phase 1', 'Phase 2', 'Phase 3', 'Phase 4'])}
+        </ParamSection>
+        <ParamSection title="Vibrato">
+          <div className="flex flex-wrap gap-3">
+            {param('vibratoSpeed', 'Speed', 15)}
+            {param('vibratoDepth', 'Depth', 15)}
+            {param('vibratoWave', 'Wave Block', 255)}
+          </div>
+        </ParamSection>
+        <ParamSection title="Wave Morph (speed 0 = off)">
+          <div className="flex flex-wrap gap-3">
+            {param('morphSpeed', 'Speed', 255)}
+            {param('morphStart', 'Start', 255)}
+            {param('morphEnd', 'End', 255)}
+            {param('morphJump', 'Jump at End', 127, -128)}
+            {param('morphWave', 'Wave Block', 255)}
+          </div>
+        </ParamSection>
+        <ParamSection title="Unknown bytes (the player does not read them)">
+          <div className="flex flex-wrap gap-3 text-[10px] text-text-muted">
+            {config.unread.map((v, i) => (
+              <span key={UNREAD_AT[i]}>Byte {UNREAD_AT[i]} <span className="font-mono">${v.toString(16).toUpperCase().padStart(2, '0')}</span></span>
+            ))}
+          </div>
+        </ParamSection>
+      </div>
     </div>
   );
 };
