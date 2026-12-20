@@ -4,30 +4,40 @@
  * the same engine output to the master through its dry gain; a hold left connected then summed the engine twice
  * (Steve Turner offroad.jpo measured 2026-12-08: rms 0.11 routed alone, 0.20-0.26 with the hold). So the hold is
  * cut while the song routing is live and restored when it is torn down: the engine reaches the master exactly once.
+ * When the holder is disposed (an instrument edit rebuilds its synth), the next living synth of the engine takes over.
  */
 
-interface Hold { owner: GainNode; songRouted: boolean }
+interface Hold { owner: GainNode; waiting: Set<GainNode>; songRouted: boolean }
 
 /** Engine output -> the synth output holding it (at most one per engine). */
 const holds = new Map<AudioNode, Hold>();
 /** Engine outputs the song currently routes, recorded even before any synth holds them. */
 const songRouted = new Set<AudioNode>();
 
-/** A synth asks to hold the engine output. True when it became the holder (the first synth of that engine). */
+/** A synth asks to hold the engine output. True when it became the holder; otherwise it waits to take over. Every caller must release. */
 export function holdEngineOutput(engineOut: AudioNode, synthOut: GainNode): boolean {
-  if (holds.has(engineOut)) return false;
+  const hold = holds.get(engineOut);
+  if (hold) {
+    if (hold.owner !== synthOut) hold.waiting.add(synthOut);
+    return false;
+  }
   const routed = songRouted.has(engineOut);
   if (!routed) engineOut.connect(synthOut);
-  holds.set(engineOut, { owner: synthOut, songRouted: routed });
+  holds.set(engineOut, { owner: synthOut, waiting: new Set(), songRouted: routed });
   return true;
 }
 
-/** The holder lets go (dispose). A later synth of that engine may hold it again. */
+/** A synth lets go (dispose). When it was the holder, the longest waiting synth of that engine holds it from now on. */
 export function releaseEngineOutput(engineOut: AudioNode, synthOut: GainNode): void {
   const hold = holds.get(engineOut);
-  if (!hold || hold.owner !== synthOut) return;
+  if (!hold) return;
+  if (hold.owner !== synthOut) { hold.waiting.delete(synthOut); return; }
   if (!hold.songRouted) { try { engineOut.disconnect(synthOut); } catch { /* already disconnected */ } }
-  holds.delete(engineOut);
+  const [next] = hold.waiting;
+  if (!next) { holds.delete(engineOut); return; }
+  hold.waiting.delete(next);
+  hold.owner = next;
+  if (!hold.songRouted) engineOut.connect(next);
 }
 
 /** NativeEngineRouting: the song routes this engine output to the master (true) or no longer does (false). */

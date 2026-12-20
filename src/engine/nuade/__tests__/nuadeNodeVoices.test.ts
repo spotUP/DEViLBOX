@@ -59,4 +59,22 @@ describe('NuadeEngine node is sized by the loaded song', () => {
     expect(rig.render(800, 11).peaks[0]).toBeGreaterThan(0.01);
     engine.stop();
   }, 60_000);
+
+  it('keyboard notes still sound after playing a song replaced the node (SynTracker: silent keys after play, stop)', async () => {
+    const path = 'public/data/songs/syntracker/autumn melodies.synmod';
+    const bytes = songBuffer(path);
+    const keyPeak = async () => {
+      await engine.keyLoad(bytes, 'syntracker', 'a.synmod'); // what every key press does (NuadeSongKeySynth)
+      engine.keyOn(1, 60);
+      const peak = rig.render(400, 1 + 4 + engine.nodeVoices).peaks[0];
+      engine.keyOff();
+      return peak;
+    };
+    expect(engine.nodeVoices).toBe(6);
+    expect(await keyPeak()).toBeGreaterThan(0.01);
+    await engine.loadTune(songBuffer(path), 'syntracker', 'a.synmod');
+    expect(engine.nodeVoices).toBe(4); // the node was replaced
+    engine.play(); rig.render(50, 9); engine.stop();
+    expect(await keyPeak()).toBeGreaterThan(0.01);
+  }, 60_000);
 });

@@ -22,6 +22,7 @@ describe('engine key hold reaches the master once', () => {
     expect(holdEngineOutput(engine, a)).toBe(true);
     expect(holdEngineOutput(engine, b)).toBe(false);
     expect([...engine.targets]).toEqual([a]);
+    releaseEngineOutput(engine, b);
     releaseEngineOutput(engine, a);
     expect(engine.targets.size).toBe(0);
   });
@@ -42,6 +43,27 @@ describe('engine key hold reaches the master once', () => {
     releaseEngineOutput(engine2, c);
     setEngineSongRouted(engine2, false);
     expect(engine2.targets.size).toBe(0);
+  });
+
+  it('keys of the other instruments still sound after the holding instrument is rebuilt', () => {
+    const engine = node(); const a = gain(); const b = gain(); const c = gain();
+    holdEngineOutput(engine, a); holdEngineOutput(engine, b); holdEngineOutput(engine, c);
+    releaseEngineOutput(engine, a);
+    expect([...engine.targets]).toEqual([b]); // exactly one
+    releaseEngineOutput(engine, c); // a waiting synth that goes never takes over
+    releaseEngineOutput(engine, b);
+    expect(engine.targets.size).toBe(0);
+  });
+
+  it('a hand-over while the song plays connects nothing until the song routing goes', () => {
+    const engine = node(); const a = gain(); const b = gain();
+    holdEngineOutput(engine, a); holdEngineOutput(engine, b);
+    setEngineSongRouted(engine, true);
+    releaseEngineOutput(engine, a);
+    expect(engine.targets.size).toBe(0);
+    setEngineSongRouted(engine, false);
+    expect([...engine.targets]).toEqual([b]);
+    releaseEngineOutput(engine, b);
   });
 
   it('NativeEngineRouting marks the dry routing', () => {

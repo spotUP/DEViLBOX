@@ -118,6 +118,7 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
       try { old.disconnect(); } catch { /* already disconnected */ }
     }
     this.workletNode = null;
+    this.forgetKeyModule(); // it was loaded in the old node; the new one ignores keyOn until keyLoad is sent again
     this.clearIsolationTracking();
     this.markNodeNotReady();
     this._initPromise = new Promise((resolve) => { this._resolveInit = resolve; });
