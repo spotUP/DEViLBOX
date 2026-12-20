@@ -109,7 +109,7 @@ describe('NS-4 nuade format table', () => {
     expect(NUADE_FORMAT_LIST.filter((f) => f.corpus.length === 0).map((f) => f.id).sort()).toEqual(['amos', 'andrewparton', 'cinemaware', 'kimchristensen', 'laxity', 'ntsp', 'onescapee', 'quartet', 'timetracker', 'ufo']);
     expect(noCorpus).toBe(10);
     expect(NUADE_FORMATS.amos!.followBy).toBe('orderRow');
-    expect(NUADE_FORMATS.mmdc!.followBy).toBe('tick');
+    expect(NUADE_FORMATS.emsv6!.followBy).toBe('tick');
   });
 
   it('follows Audio Sculpture by order and row: the player reports them, a tick count read as row * speed wraps each pattern into order 0', async () => {

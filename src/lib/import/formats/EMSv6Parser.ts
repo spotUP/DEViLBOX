@@ -46,6 +46,9 @@ const INSTRUMENTS = 64;
 const MAX_ROWS = 4096;
 const MAX_STEPS = 8192;
 const NOTE_MASK = 0x7f;
+/** The player's ticks per row before a speed command, and the 0xFCnn value from which nn is beats per minute instead. */
+const DEFAULT_SPEED = 6;
+const TEMPO_MIN = 0x20;
 /** Period table index of the first note the grid can show (grid note 1). */
 const FIRST_INDEX = 36;
 /** Table index 97 and up reads into the next fine-tune table: a real (very low) pitch, not a note-off. */
@@ -93,7 +96,8 @@ export function emsV6CommandLength(code: number): number {
 interface NoteEvent { rowStart: number; note: number; instrument: number; offset: number; shown: number; transpose: number; instrumentShift: number }
 /** A command that lasts `span` rows (note, glide or tie) at file offset `at`; `repeated` = played under a 0xF4 repeat count. */
 interface HeldEvent { rowStart: number; span: number; at: number; tie: boolean; repeated: boolean; instrument: number }
-interface ChannelRead { events: NoteEvent[]; held: HeldEvent[]; rows: number }
+/** `ticksPerRow` is the global speed a 0xFCnn command (nn < 0x20) sets on the channel's first row, else undefined. */
+interface ChannelRead { events: NoteEvent[]; held: HeldEvent[]; rows: number; ticksPerRow?: number }
 
 function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patternCount: number): ChannelRead {
   const events: NoteEvent[] = [];
@@ -103,6 +107,7 @@ function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patter
   let transpose = 0, shift = 0, instrument = 0, instrumentShift = 0, repeat = 0, speed = 1, skip = 0;
   let steps = 0;
   let repeated = false;
+  let ticksPerRow: number | undefined;
   const push = (offset: number, noteByte: number | null): void => {
     const span = speed === 0 ? 256 : speed;
     repeated = repeated || skip !== 0;
@@ -152,6 +157,8 @@ function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patter
         // Typed instrument: the player adds the list shift in effect at this command, the cell does not.
         case 0xfe: instrument = b[at + 1] & 0x3f; instrumentShift = shift; pos += 2; break;
         case 0xfd: speed = b[at + 1]; pos += 2; break;
+        // shortcut: only the speed set on row 0 times the grid; a later change needs a row clock (none in the corpus).
+        case 0xfc: if (rows === 0 && b[at + 1] < TEMPO_MIN) ticksPerRow = b[at + 1]; pos += 2; break;
         case 0xfa: case 0xfb: push(at, b[at + 1]); pos += 5; break;
         case 0xf6: push(at, null); pos += 1; break;
         case 0xf4: skip = (b[at + 1] - 1) & 0xff; pos += 2; break;
@@ -160,7 +167,7 @@ function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patter
     }
     if (!ended) break;
   }
-  return { events, held, rows: Math.min(rows, MAX_ROWS) };
+  return { events, held, rows: Math.min(rows, MAX_ROWS), ticksPerRow };
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -317,7 +324,8 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
     songLength: trackerPatterns.length,
     restartPosition: 0,
     numChannels: VOICES,
-    initialSpeed: 6,
+    // The tracks read in channel order, so the last one to set the speed on row 0 wins.
+    initialSpeed: reads.reduce((speed, r) => r.ticksPerRow ?? speed, DEFAULT_SPEED),
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
