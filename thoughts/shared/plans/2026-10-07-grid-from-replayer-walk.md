@@ -311,6 +311,7 @@ bar test first (revert check: it must fail on the old grid), then fix.
   Tests: wallyBebenGridMatchesPlayer.test.ts, daveLoweNewGridMatchesPlayer.test.ts.
 - **U17 Anders Oland + Core Design (M).** Anders0landParser.ts:404, CoreDesignParser.ts:312 (stub);
   runner voice records from amigasrc/wanted_team/Anders0land and CoreDesign.
+  Core Design half DONE 2026-12-21, checked by coreDesignTickExactNuade.test.ts (WALK). Anders Oland half unchanged.
 - **U18 Jesper Olsen finish (M).** Format 0 (guldkornsexpressen, routine inside the file) still scans;
   L playhead and the UADE CI test are open (8ff7677a5); gVP 0.61/0.74/0.36/0.34 says the L/G grid is
   not yet the walk. Test: jesperOlsenGridMatchesPlayer.test.ts.

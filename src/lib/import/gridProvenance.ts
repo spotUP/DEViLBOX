@@ -296,6 +296,9 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   specialFX: 'pass',
   jasonBrooke: 'pass',
   earAche: 'pass',
+  paulShields: 'pass',
+  infogrames: 'pass',
+  coreDesign: 'pass',
 };
 
 /**
@@ -521,6 +524,9 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   specialFX: 'fail',
   jasonBrooke: 'fail',
   earAche: 'pass',
+  paulShields: 'fail',
+  infogrames: 'fail',
+  coreDesign: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -571,6 +577,7 @@ export const WALK_GRIDS: Record<string, string> = {
   jankoMrsicFlogel: 'src/lib/import/formats/__tests__/jankoMrsicFlogelTickExactNuade.test.ts',
   paulShields: 'src/lib/import/formats/__tests__/paulShieldsTickExactNuade.test.ts',
   infogrames: 'src/lib/import/formats/__tests__/infogramesTickExactNuade.test.ts',
+  coreDesign: 'src/lib/import/formats/__tests__/coreDesignTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -630,7 +637,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   krisHatlelid: 'G11-krisHatlelid',
   ntsp: 'G11-ntsp',
   moshPacker: 'G11-moshPacker',
-  coreDesign: 'U17',
   nickPellingPacker: 'G11-nickPellingPacker',
   paulSummers: 'G11-paulSummers',
   desire: 'U26',

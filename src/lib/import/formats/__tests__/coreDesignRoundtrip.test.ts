@@ -59,7 +59,10 @@ describe('Core Design parser and exporter', () => {
     const { p, r } = firstNote(song, true);
     setGridBaseline(baselineOf(song.patterns));
     const cell = song.patterns[p].channels[0].rows[r];
-    const next = cell.instrument === 5 ? 6 : 5;
+    const L = song.uadePatternLayout!;
+    // An instrument that one of the slots holds at this place.
+    const next = Array.from({ length: 32 }, (_, i) => i + 1).find((i) => i !== cell.instrument && L.effectPatches!(p, r, 0, { ...cell, instrument: i }).patches.length === 1)!;
+    expect(L.effectPatches!(p, r, 0, { ...cell, instrument: 99 }).refusal).toMatch(/slots/);
     cell.instrument = next;
     const out = await exportCoreDesign(song);
     setGridBaseline(null);
@@ -76,7 +79,7 @@ describe('Core Design parser and exporter', () => {
     expect(song.numChannels).toBe(3);
     let at: { p: number; r: number; c: number } | null = null;
     song.patterns.forEach((pat, p) => pat.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
-      if (!at && cell.note >= 13 && cell.note < 80 && L.noteOffset!(p, r, c)) at = { p, r, c };
+      if (!at && cell.note >= 13 && cell.note < 80 && L.playTranspose!(p, r, c)) at = { p, r, c };
     })));
     if (!at) throw new Error('no transposed note');
     const { p, r, c } = at as { p: number; r: number; c: number };
