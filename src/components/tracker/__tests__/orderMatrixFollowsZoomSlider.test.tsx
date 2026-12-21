@@ -37,7 +37,10 @@ vi.mock('@/engine/TrackerReplayer', () => ({
 vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/modland/ModlandDetector', () => ({ checkModlandFile: vi.fn(async () => ({ found: true })) }));
 vi.mock('@stores/useInstrumentTypeStore', () => ({
-  useInstrumentTypeStore: { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) },
+  useInstrumentTypeStore: Object.assign(
+    (sel: (s: unknown) => unknown) => sel({ results: new Map() }),
+    { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) },
+  ),
 }));
 vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: async () => null }));
 const maskCalls: number[] = [];
