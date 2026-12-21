@@ -7,26 +7,21 @@ import {
 } from '../recoveryGate';
 
 /**
- * Feature: crash-recovery autosave (closes "never saved → tab crash → all work
- * lost"). Recovery is armed ONLY while the project was never explicitly saved;
- * once explicitly saved, the existing explicit-gated auto-save owns persistence.
+ * Feature: crash-recovery autosave (closes "tab crash or reload -> work since the
+ * last save lost"). Armed whenever there are unsaved changes, saved project or not:
+ * the explicit-slot auto-save runs only every 5 minutes.
  */
 describe('recoveryGate — shouldWriteRecovery', () => {
-  it('writes only when dirty, has content, and never explicitly saved', () => {
-    expect(shouldWriteRecovery({ explicitlySaved: false, isDirty: true, hasContent: true })).toBe(true);
-  });
-
-  it('does NOT write once the project has been explicitly saved (scope ends)', () => {
-    // Teeth: reverting the !explicitlySaved guard makes this fail.
-    expect(shouldWriteRecovery({ explicitlySaved: true, isDirty: true, hasContent: true })).toBe(false);
+  it('writes when dirty and there is content', () => {
+    expect(shouldWriteRecovery({ isDirty: true, hasContent: true })).toBe(true);
   });
 
   it('does NOT write when there are no unsaved changes', () => {
-    expect(shouldWriteRecovery({ explicitlySaved: false, isDirty: false, hasContent: true })).toBe(false);
+    expect(shouldWriteRecovery({ isDirty: false, hasContent: true })).toBe(false);
   });
 
   it('does NOT write for an empty/pristine project', () => {
-    expect(shouldWriteRecovery({ explicitlySaved: false, isDirty: true, hasContent: false })).toBe(false);
+    expect(shouldWriteRecovery({ isDirty: true, hasContent: false })).toBe(false);
   });
 });
 

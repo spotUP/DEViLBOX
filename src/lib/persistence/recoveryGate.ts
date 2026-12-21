@@ -1,11 +1,11 @@
 /**
  * Pure decision logic for crash-recovery autosave.
  *
- * Recovery snapshots exist to cover the window where a project has NEVER been
- * explicitly saved (Ctrl+S / save button). A renderer crash in that window —
- * e.g. the sample-editor OOM freeze — otherwise loses the entire session with
- * zero persistence. Once the user saves explicitly even once, the existing
- * explicit-gated auto-save owns persistence and recovery hands off.
+ * A snapshot is written whenever the project has unsaved changes, also after an
+ * explicit save. Auto-save to the explicit slot runs only every 5 minutes, so a
+ * reload or crash in between dropped everything made since the last save
+ * (2026-12-22: three instruments lost on a page reload). A successful save
+ * deletes the snapshot, and boot restores whichever slot is newer.
  *
  * No IndexedDB / React imports here on purpose: this module is the fully
  * unit-testable core, and the hook wires it to real store/IDB state.
@@ -13,11 +13,10 @@
 
 /** Should a recovery snapshot be written right now? */
 export function shouldWriteRecovery(args: {
-  explicitlySaved: boolean;
   isDirty: boolean;
   hasContent: boolean;
 }): boolean {
-  return !args.explicitlySaved && args.isDirty && args.hasContent;
+  return args.isDirty && args.hasContent;
 }
 
 /**

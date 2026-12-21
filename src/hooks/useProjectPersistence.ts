@@ -463,8 +463,7 @@ export async function saveProjectToStorage(options?: { explicit?: boolean }): Pr
       .then(() => idbPruneRevisions(MAX_REVISIONS))
       .catch(err => console.warn('[Persistence] Failed to save revision:', err));
     useProjectStore.getState().markAsSaved();
-    // First explicit save ends the never-saved window — hand off to explicit
-    // auto-save and drop the crash-recovery record.
+    // The save holds everything the crash-recovery record did: drop the record.
     idbDeleteRecovery().catch(() => {});
     return true;
   } catch (error) {
@@ -895,9 +894,8 @@ export function useProjectPersistence() {
 
   // Warn before unload if there are unsaved changes — production only.
   // In dev, the dialog blocks hot reloads / MCP page reloads and wedges the
-  // browser tab, so we silently autosave if explicitlySaved was on and skip
-  // the confirm. Dirty state persists in IndexedDB regardless via
-  // saveProjectToStorage, so nothing is actually lost.
+  // browser tab, so we skip the confirm. The recovery snapshot below holds
+  // unsaved changes up to at most RECOVERY_INTERVAL ago.
   useEffect(() => {
     if (import.meta.env.DEV) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -919,7 +917,7 @@ export function useProjectPersistence() {
   const writeRecoveryNow = useCallback(() => {
     const isDirty = useProjectStore.getState().isDirty;
     const hasContent = liveProjectHasContent();
-    if (!shouldWriteRecovery({ explicitlySaved: isExplicitlySaved(), isDirty, hasContent })) return;
+    if (!shouldWriteRecovery({ isDirty, hasContent })) return;
     try {
       idbPutRecovery(buildSavedProject()).catch((err) => {
         // IDB write rejected (quota / abort) — best-effort net, swallow.
@@ -933,7 +931,7 @@ export function useProjectPersistence() {
 
   // Debounced recovery write — coalesces edit bursts, never writes mid-drag.
   useEffect(() => {
-    if (!isDirty || isExplicitlySaved()) return;
+    if (!isDirty) return;
     if (recoveryDebounceRef.current) clearTimeout(recoveryDebounceRef.current);
     recoveryDebounceRef.current = setTimeout(writeRecoveryNow, RECOVERY_DEBOUNCE);
     return () => {
