@@ -35,6 +35,11 @@ export interface AutoFxPlan {
 export const MAX_CHANNEL_INSERTS = 4;
 
 const AMIGA_MODES = new Set(['hively', 'musicline', 'jamcracker', 'tfmx', 'maxtrax', 'suntronic']);
+/** TrackerFormat values of Amiga songs: the only clue when the song has no file name or an unregistered one. */
+const AMIGA_SONG_FORMATS = new Set([
+  'HVL', 'AHX', 'ML', '8 Voices', 'OKT', 'MED', 'DIGI', 'DBM', 'FC', 'SFX', 'SMON', 'SIDMON2', 'FRED', 'DMUG', 'UADE',
+  'StoneTracker', 'MusicMaker', 'JamCracker', 'FuturePlayer', 'SteveTurner', 'PreTracker', 'TFMX',
+]);
 const CHIP_MODES = new Set(['furnace', 'goattracker', 'sidfactory2', 'cheesecutter', 'klystrack', 'sc68']);
 
 /**
@@ -52,9 +57,12 @@ export function autoFxFamilyOf(song: {
   const family = song.registryFamily ?? '';
   if (family === 'amiga-native' || family === 'uade-only') return 'amiga';
   if (family === 'c64-chip' || family === 'chip-dump' || family === 'furnace') return 'chip';
+  // Before the MOD test: importers of PC trackers (MTM, DSM, XMF ...) tag their songs MOD too.
+  if (family === 'pc-tracker') return 'pc';
   // ProTracker MOD is Paula music even though libopenmpt plays it.
   if ((song.songFormat ?? '').toUpperCase() === 'MOD') return 'amiga';
-  if (family === 'pc-tracker' || family === 'libopenmpt') return 'pc';
+  if (family === 'libopenmpt') return 'pc';
+  if (AMIGA_SONG_FORMATS.has(song.songFormat ?? '')) return 'amiga';
   return 'other';
 }
 
@@ -63,6 +71,14 @@ function preset(name: string): { effects: AutoFxEffect[]; gain: number } {
   if (!p) throw new Error(`Auto FX: preset "${name}" is missing from FX_PRESETS`);
   return { effects: p.effects.map((e) => ({ ...e, parameters: { ...e.parameters } })), gain: p.gainCompensationDb ?? 0 };
 }
+
+/**
+ * The treble the Paula output and the A500 filter took away (owner 2026-12-22: on
+ * every Amiga format). Amount 30 is AMIGA_ENHANCER_DEFAULT_AMOUNT
+ * (a literal, so this module stays free of Tone; the test holds them equal); it boosts without
+ * makeup, so it sits before the Clipper and the ceiling, never after them.
+ */
+const AMIGA_ENHANCER: AutoFxEffect = { category: 'tonejs', type: 'AmigaSoundEnhancer', enabled: true, wet: 100, parameters: { amount: 30 } };
 
 const isCeiling = (e: AutoFxEffect): boolean => e.type === 'Maximizer' || e.type === 'Limiter';
 
@@ -95,7 +111,8 @@ function masterFor(family: AutoFxFamily): { effects: AutoFxEffect[]; gain: numbe
   // Paula: the 31-band restoration curve (rumble out, 63-100 Hz body, top softened by
   // 2-4 dB). Gentler than a mastering EQ: the role EQs already tame each channel's
   // images, and a second hard top cut on the mix makes chip leads go dark.
-  if (family === 'amiga') return { effects: presetEffect('Amiga Restoration', 'GEQ31'), gain: 0 };
+  // The curve stays first: a GEQ31-led chain gets no second Amiga head (withAmigaHead).
+  if (family === 'amiga') return { effects: [...presetEffect('Amiga Restoration', 'GEQ31'), { ...AMIGA_ENHANCER, parameters: { ...AMIGA_ENHANCER.parameters } }], gain: 0 };
   // PC tracker: mono-safe lows, a little air (the measured glue EQ).
   if (family === 'pc') return { effects: presetEffect('Modern Glue & Air', 'EQ8Band'), gain: 0 };
   // Chip and the rest: a gentle tilt.

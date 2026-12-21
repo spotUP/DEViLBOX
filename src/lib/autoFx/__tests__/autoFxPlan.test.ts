@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { planAutoFx, autoFxFamilyOf, MAX_CHANNEL_INSERTS } from '../autoFxPlan';
+import { AMIGA_ENHANCER_DEFAULT_AMOUNT } from '@engine/effects/AmigaSoundEnhancerEffect';
 import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
 
 const ALL_ROLES: ChannelRole[] = ['bass', 'lead', 'chord', 'percussion', 'arpeggio', 'pad', 'empty', 'skank', 'fx'];
@@ -16,6 +17,10 @@ describe('autoFxFamilyOf', () => {
     expect(autoFxFamilyOf({ registryFamily: 'pc-tracker', songFormat: 'XM', editorMode: 'classic' })).toBe('pc');
     expect(autoFxFamilyOf({ registryFamily: 'midi' })).toBe('other');
     expect(autoFxFamilyOf({})).toBe('other');
+    // No registered file name: the song format decides (new songs, UADE songs).
+    for (const songFormat of ['MED', 'SMON', 'FC', 'JamCracker', 'UADE', 'OKT']) expect(autoFxFamilyOf({ songFormat }), songFormat).toBe('amiga');
+    // MTM, DSM and other PC importers tag their songs MOD.
+    expect(autoFxFamilyOf({ registryFamily: 'pc-tracker', songFormat: 'MOD' })).toBe('pc');
   });
 });
 
@@ -26,19 +31,26 @@ describe('planAutoFx master chain', () => {
   it('is glue only: EQ then one ceiling, no reverb, delay or chorus on the whole mix', () => {
     for (const family of FAMILIES) {
       const { master } = planAutoFx({ family, bpm: 120, roles: ['bass', 'lead', 'percussion'] });
-      expect(master.every((e) => ['GEQ31', 'EQ8Band', 'EQ3', 'Exciter', 'Compressor', 'Clipper', 'Maximizer', 'Limiter'].includes(e.type)), family).toBe(true);
+      expect(master.every((e) => ['GEQ31', 'AmigaSoundEnhancer', 'EQ8Band', 'EQ3', 'Exciter', 'Compressor', 'Clipper', 'Maximizer', 'Limiter'].includes(e.type)), family).toBe(true);
       expect(master.some((e) => SPACE.has(e.type)), family).toBe(false);
-      expect(master.length, family).toBe(6);
+      expect(master.length, family).toBe(family === 'amiga' ? 7 : 6);
     }
   });
 
   it('keeps the family EQ: Amiga the 31-band restoration curve, PC the measured EQ8Band, chip a gentle EQ3', () => {
-    expect(types(planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master)).toEqual(['GEQ31', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
+    expect(types(planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master)).toEqual(['GEQ31', 'AmigaSoundEnhancer', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
     expect(types(planAutoFx({ family: 'pc', bpm: 125, roles: [] }).master)).toEqual(['EQ8Band', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
     expect(types(planAutoFx({ family: 'chip', bpm: 125, roles: [] }).master)).toEqual(['EQ3', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
     // The Amiga curve: no lift under 40 Hz, body at 63-100 Hz, the top softened, the midrange flat.
     const amiga = planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master[0].parameters;
     expect(amiga).toMatchObject({ band_0: -6, band_3: -1, band_6: 2, band_17: 0, band_26: -2, band_30: -4 });
+  });
+
+  it('the Amiga chain alone holds the Amiga Sound Enhancer, at its default amount', () => {
+    for (const family of FAMILIES) {
+      const found = planAutoFx({ family, bpm: 125, roles: [] }).master.filter((e) => e.type === 'AmigaSoundEnhancer');
+      expect(found.map((e) => e.parameters.amount), family).toEqual(family === 'amiga' ? [AMIGA_ENHANCER_DEFAULT_AMOUNT] : []);
+    }
   });
 
   it('every family ends in exactly one ceiling at or below -0.8 dB', () => {
