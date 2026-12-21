@@ -33,6 +33,8 @@ They were tallied for this table, not run again on today's code.
 | SNDH | 215 | Atari ST | format data | 221 pass, 1 not applicable | - |
 | AdLib .rad | 127 | DOS .com, MSX cartridge | `radFileData` | MSX 126, 1 too large | - |
 | AdLib .a2m | 277 | DOS .exe | `isA2mTune`, 256 KB | not looked up | - |
+| AdLib .hsc, .lds, .d00 | 236, 184, 141 | DOS .exe, AdPlug replayers in `public/dos/adlplay.exe` | `adlTuneExt`, file data present | 36 of 36 (12 per format, 3000 ticks) | D00 plays the first subsong only and is refused below 18.2 Hz; grid edits are not included (the dialog says so); .ld0 has no test song; not run on a DOS machine or in DOSBox |
+| NSF, NSFe | 15,188 + 3,637, 331 | .nes cartridge (mapper 5), the file's own driver | `buildNsfCartridge` refuses by rule | 40 songs: 32 pass, 7 refused, 1 fails | see "NSF cartridge" |
 | Amiga formats | 109 templates | bootable disk with the original player | `adfAvailableForLiveSong`: native export and a template in `public/amiga-adf/manifest.json` | 129 of 147 | 18 failed rows, most on scratch copies |
 
 ## Old gaps, closed or open
@@ -46,11 +48,11 @@ They were tallied for this table, not run again on today's code.
 | iff-smus, sonix | 731, 203 | template exists | SonixMusicDriver disk; matched on file prefix, not per song |
 | suntronic | 193 / 410 | template exists | SUN-Tronic disk; same caveat |
 | dave-lowe, sound-images, special-fx, quartet-psg, aprosys | 45, 33, 31, 4, 28 | template exists | same caveat |
-| ad-lib | 3,488 / 3,517 | open for about 3,080 | only .rad and .a2m have a route; each other format needs its own driver |
+| ad-lib | 3,488 / 3,517 | open for about 2,520 | .rad, .a2m, .hsc, .lds and .d00 have a route. Next by count: cmf 469 (needs a longer timer wait in `dosglue.h`), laa 284, rol 247, edl 179, amd 143, sci 104, sa2 75. raw 316 and imf 202 are register streams: excluded |
 | richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | open | no disk template seen; cause not looked up. scott-johnston .sid export refuses all 62 |
 | quartet-st | 538 / 863 | not re-examined | - |
 | special-fx-st | 35 / 37 | partly | 22 .doda files keep variables at fixed game addresses |
-| nsf, nsfe, nintendo-sound-format as cartridge | 15,188, 331, 3,637 | route existed on 12 December | not re-examined |
+| nsf, nsfe, nintendo-sound-format as cartridge | 15,188, 331, 3,637 | closed, with refusals | 898858f89e, see "NSF cartridge" |
 | vgm, s98, gym, gbs, hes, spc, kss, ym | - | not possible | rips and register logs: no song data for a driver |
 | Furnace: ESFM, Virtual Boy, OPL, MSX, OPZ, X16, AY8930, 2600, WonderSwan, Lynx, OPM, X68000, PC-98, VIC-20, YMZ280B | 39, 33, 20, 12, 12, 10, 8, 6, 6, 5, 5, 5, 4, 2, 2 | open | each needs a new target: owner decision |
 
@@ -61,6 +63,20 @@ They were tallied for this table, not run again on today's code.
 2. ZX PT3: 3 of 10 stored checks fail: Drifting in Colour, Vectrex_Torture, remark_music. Vibrato phase drifts in 6 songs.
 3. Vectrex: Second_Addition is 23,850 bytes, the bank holds 16,384.
 
+
+## NSF cartridge: what is refused and why
+
+`tools/nsf-cart-check.ts` runs the cartridge in Mesen2 and compares its sound writes with the file's own
+player for up to 1500 ticks. It compares the start song only. Rows: `test-data/nsf-cart-check.json` (git-ignored).
+
+- Refused: the driver switches memory banks while it plays; it uses the MMC5 memory registers; its PLAY does
+  not return (Ishin No Arashi waits in a loop on `$4015`); the start song depends on memory that is not in the
+  file (ryu and yuka: a pitch index past the table gives the pointer `$FF32`, outside the file).
+- When only other songs depend on such memory, the export is made and names them in a warning
+  (Rainbow Islands PAL SFX: 9 of 29 songs).
+- One failure is open: `BotB 339 ui - cream with the cream.nsf`, 2 differing writes of 27,494. The driver writes
+  back the `$4015` status it read, and a DPCM sample ends 224 CPU cycles apart (tick 873: `0b` against `1b`).
+  Whether it can be heard was not tested.
 
 ## NSFe: song data instead of a register capture
 
