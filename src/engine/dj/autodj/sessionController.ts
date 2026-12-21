@@ -52,6 +52,8 @@ export class DJSessionController {
   private now: () => number;
   private style: DJStyleProfile;
   private creativeRisk: number;
+  /** The style and risk settings as last read: a change during the session is told from the risk the controller adapted. */
+  private settingsRead: { style: string; risk: number };
   private setPlan: SetPlan | null = null;
   private played: number[] = [];
   private currentIndex = -1;
@@ -76,6 +78,7 @@ export class DJSessionController {
     this.sessionStartedAt = this.now();
     this.loadLeadSec = opts.loadLeadSec ?? 2;
     const s = useDJStore.getState();
+    this.settingsRead = { style: s.autoDJStyle, risk: s.autoDJCreativeRisk };
     this.style = getStyle(s.autoDJStyle);
     this.creativeRisk = s.autoDJCreativeRisk >= 0 ? s.autoDJCreativeRisk : this.style.riskTolerance;
   }
@@ -92,11 +95,22 @@ export class DJSessionController {
     this.currentEnergy = undefined;
     this.sessionStartedAt = this.now();
     const s = useDJStore.getState();
+    this.settingsRead = { style: s.autoDJStyle, risk: s.autoDJCreativeRisk };
     this.style = getStyle(s.autoDJStyle);
     this.creativeRisk = s.autoDJCreativeRisk >= 0 ? s.autoDJCreativeRisk : this.style.riskTolerance;
     getDecisionLog().record('SET_PHASE', [`session started with style ${this.style.name}, creative risk ${this.creativeRisk.toFixed(2)}`], { time: this.now() });
     this.currentIndex = startIndex;
     this.replanSession();
+  }
+
+  /** Follow a style or creative-risk change made while the session runs; the adapted risk stays when neither changed. */
+  private followSettings(): void {
+    const s = useDJStore.getState();
+    if (s.autoDJStyle === this.settingsRead.style && s.autoDJCreativeRisk === this.settingsRead.risk) return;
+    this.settingsRead = { style: s.autoDJStyle, risk: s.autoDJCreativeRisk };
+    this.style = getStyle(s.autoDJStyle);
+    this.creativeRisk = s.autoDJCreativeRisk >= 0 ? s.autoDJCreativeRisk : this.style.riskTolerance;
+    getDecisionLog().record('SET_PHASE', [`settings changed: style ${this.style.name}, creative risk ${this.creativeRisk.toFixed(2)}`], { time: this.now() });
   }
 
   get styleProfile(): DJStyleProfile { return this.style; }
@@ -128,6 +142,7 @@ export class DJSessionController {
 
   /** Replan the session order from the current track (plan sections 8, 10, 32). */
   replanSession(currentEnergy?: number): SetPlan {
+    this.followSettings();
     const plan = planSet({
       tracks: this.plannerTracks(),
       currentIndex: this.currentIndex,
@@ -232,6 +247,7 @@ export class DJSessionController {
     outgoing: DJTrackAnalysis | null, incoming: DJTrackAnalysis | null, decks: { outgoing: 'A' | 'B'; incoming: 'A' | 'B' }, outgoingPosition: number,
     juggleState?: TransitionPlanInput['juggleState'],
   ): DJTransitionPlan | null {
+    this.followSettings();
     if (!outgoing || !incoming) {
       getDecisionLog().record('EMERGENCY', [`no analysis for the ${!outgoing ? 'outgoing' : 'incoming'} deck: legacy crossfade`], { time: this.now() });
       this.plan = null;

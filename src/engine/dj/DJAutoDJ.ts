@@ -198,6 +198,8 @@ class DJAutoDJ {
    * a deck, `execution` the running plan.
    */
   private plan: DJTransitionPlan | null = null;
+  /** The settings `plan` was made with: a change while it is pending makes a new plan. */
+  private planSettings = '';
   private incomingAnalysis: DJTrackAnalysis | null = null;
   private execution: ExecutionHandle | null = null;
   /** A plan's rewind is running on the active deck (the tune is pulled back and plays again). */
@@ -658,6 +660,7 @@ class DJAutoDJ {
           }
           break;
         }
+        this.replanOnSettingsChange();
         if (this.plan) {
           // Plan-driven (plan section 32): trigger when the outgoing deck
           // reaches the planned mix-out point minus the load lead; the
@@ -1626,10 +1629,33 @@ class DJAutoDJ {
       if (plId) useDJPlaylistStore.getState().updateTrackMeta(plId, index, { ...playlistMetaFromSummary(summary), djSummary: summary });
       // The set plan reads the rows as written: the next track's real length, not 0 s counted as 240 s.
       controller.setTracks(this.sessionTracks());
-      const outgoing = useDJStore.getState().decks[this.activeDeck].trackAnalysis;
-      this.plan = controller.planTransitionFor(outgoing, this.incomingAnalysis, { outgoing: this.ab(this.activeDeck), incoming: this.ab(this.idleDeck) }, this.getOutgoingPosition(), this.juggleBudget());
+      this.planAnticipated();
     } catch (err) {
       console.warn('[AutoDJ] anticipatory planning failed:', err);
+      this.plan = null;
+    }
+  }
+
+  /** Plan the transition to the preloaded track, and note the settings the plan is made with. */
+  private planAnticipated(): void {
+    const outgoing = useDJStore.getState().decks[this.activeDeck].trackAnalysis;
+    this.planSettings = this.transitionSettings();
+    this.plan = getSessionController().planTransitionFor(outgoing, this.incomingAnalysis, { outgoing: this.ab(this.activeDeck), incoming: this.ab(this.idleDeck) }, this.getOutgoingPosition(), this.juggleBudget());
+  }
+
+  /** Every Auto DJ setting a transition plan is built from. */
+  private transitionSettings(): string {
+    const s = useDJStore.getState();
+    return JSON.stringify([s.autoDJStyle, s.autoDJCreativeRisk, s.autoDJTransitionBars, s.autoDJWithFilter, s.autoDJSmartCuts, s.autoDJJuggleMode, s.autoDJScratchMode]);
+  }
+
+  /** The user changed a mix setting while a plan was pending: the next transition follows the new setting. */
+  private replanOnSettingsChange(): void {
+    if (!this.plan || this.planSettings === this.transitionSettings()) return;
+    try {
+      this.planAnticipated();
+    } catch (err) {
+      console.warn('[AutoDJ] replanning after a settings change failed:', err);
       this.plan = null;
     }
   }
