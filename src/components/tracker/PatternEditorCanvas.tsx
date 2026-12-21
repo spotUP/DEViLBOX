@@ -49,6 +49,7 @@ import { ChannelVUMeters } from './ChannelVUMeters';
 import { ChannelColorPicker } from './ChannelColorPicker';
 import { ChannelHeaderContextMenu } from './ChannelHeaderContextMenu';
 import { ChannelHeaderButtons } from './ChannelHeaderButtons';
+import { HEADER_LABEL_MIN_PX, FORMAT_HEADER_LABEL_MIN_PX, channelHeaderMinPx, COLLAPSED_CHANNEL_HEADER_MIN_PX } from './channelHeaderFit';
 import type { ChannelMenuHandlers } from './useChannelMenuItems';
 import { CellContextMenu, useCellContextMenu } from './CellContextMenu';
 import { ParameterEditor } from './ParameterEditor';
@@ -148,9 +149,6 @@ const CollapsedChannelHeader: React.FC<{
 );
 
 const CHAR_WIDTH = FORMAT_CHAR_WIDTH;
-/** Room an expanded header keeps for its label group: channel number + VU meter (pattern), + role chip (format). */
-const HEADER_LABEL_MIN_PX = 36;
-const FORMAT_HEADER_LABEL_MIN_PX = 60;
 
 /** Width of the GLOBAL FX lane column rendered to the left of channel 1.
  *  Reserved when automation lanes are visible; pushes channels right by
@@ -597,6 +595,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         manualScale: mobileCanvas ? 1 : manualScale,
         maxFitScale: mobileCanvas ? 1 : ZOOM_MAX_PERCENT / 100,
         gutter: LNW,
+        // Label-only (synthetic) channels have no buttons to fit.
+        headerMinPx: mobileCanvas ? [] : formatChannels.map((ch, i) => {
+          const c = ch.isPatternChannel ? pattern?.channels[i] : undefined;
+          return !c ? 0 : c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(FORMAT_HEADER_LABEL_MIN_PX);
+        }),
       });
     }
 
@@ -654,7 +657,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Fit first (shrink the whole pattern so every channel is on screen), then stretch.
     const fitted = mobileCanvas
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
-      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, ZOOM_MAX_PERCENT / 100);
+      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, ZOOM_MAX_PERCENT / 100,
+          pattern.channels.map(c => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX))));
     const widths = fitted.widths;
     const offsets: number[] = [];
     let currentX = fitted.leftEdge;

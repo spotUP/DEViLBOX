@@ -12,7 +12,7 @@ describe('Add Channel button stays on screen', () => {
   });
 
   it('fitted channels leave room for the button too', () => {
-    const canvas = 1000;
+    const canvas = 2300;
     const { leftEdge, widths } = fitAndStretchChannelWidths(Array(12).fill(200), LEFT, channelAreaWidth(canvas, true), true);
     expect(leftEdge + sum(widths) + ADD_CHANNEL_BUTTON_PX).toBeLessThanOrEqual(canvas);
   });

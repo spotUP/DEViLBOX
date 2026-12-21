@@ -93,8 +93,8 @@ describe('tracker channel VU meters at a fitted pattern scale', () => {
     vi.restoreAllMocks();
   });
 
-  it('every meter is centred on its pattern column (within 1 px) when 12 channels are fitted below scale 1', async () => {
-    withChannels(12);
+  it('every meter is centred on its pattern column (within 1 px) when 10 channels are fitted below scale 1', async () => {
+    withChannels(10); // 10 still fit above the MIN_FIT_SCALE floor (owner 2026-12-21); 12 now scroll;
     const view = render(<div style={{ width: WIDTH, height: 600 }}><PatternEditorCanvas /></div>);
     await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
     act(() => runFrames(3));
@@ -102,7 +102,7 @@ describe('tracker channel VU meters at a fitted pattern scale', () => {
     const scale = useUIStore.getState().trackerScale;
     expect(scale).toBeLessThan(1); // the case under test: fitted, not full size
     const layout = [...posted].reverse().find((m) => m.channelLayout && m.channelLayout.widths.length > 0)!.channelLayout!;
-    expect(layout.offsets).toHaveLength(12);
+    expect(layout.offsets).toHaveLength(10);
 
     const vu = view.container.querySelector('canvas.vu-meters-canvas') as HTMLCanvasElement;
     expect(vu).not.toBeNull();
@@ -118,7 +118,7 @@ describe('tracker channel VU meters at a fitted pattern scale', () => {
       expect(Math.abs(centre - columnCentres[nearest])).toBeLessThanOrEqual(1);
       covered.add(nearest);
     }
-    expect(covered.size).toBe(12); // one meter per column, none lost
+    expect(covered.size).toBe(10); // one meter per column, none lost
   });
 
   // VU-METER-OFFSET (owner 2026-11-03: "the channel vu meters are offset from the pattern editor bar, they

@@ -1,7 +1,9 @@
 /**
  * ChannelHeaderButtons - the button row of an expanded channel header, one
  * copy for the pattern and format headers. When the header is too narrow
- * (many channels) the buttons fold into one menu button with the same actions.
+ * the colour, automation and collapse buttons fold into one menu button; mute
+ * and solo stay. Channels never get narrower than the folded header
+ * (channelHeaderMinPx); past that the pattern scrolls.
  */
 
 import React from 'react';
@@ -17,7 +19,7 @@ import {
 import { ChannelContextMenu } from './ChannelContextMenu';
 import { ChannelColorPicker } from './ChannelColorPicker';
 import type { ChannelMenuHandlers } from './useChannelMenuItems';
-import { CHANNEL_HEADER_BUTTON_CLASS, channelHeaderButtonsFit } from './channelHeaderFit';
+import { CHANNEL_HEADER_BUTTON_CLASS, channelHeaderShowsAllButtons } from './channelHeaderFit';
 
 /** Names of CHANNEL_COLORS, same order. */
 const COLOR_NAMES = ['No Color', 'Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Cyan', 'Blue', 'Purple', 'Pink', 'Gray'];
@@ -86,9 +88,32 @@ const OverflowMenu: React.FC<ChannelHeaderButtonsProps> = (p) => {
 
 export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => {
   const { channel } = p;
-  const buttonCount = 5 + (p.automationChannelIndex !== null ? 1 : 0);
-  if (!channelHeaderButtonsFit(p.headerWidth, buttonCount, p.labelMinPx)) {
-    return <div className="flex items-center flex-shrink-0 ml-1"><OverflowMenu {...p} /></div>;
+  const muteButton = (
+    <button data-ui="button"
+      onClick={p.onMute}
+      className={`${CHANNEL_HEADER_BUTTON_CLASS} ${channel.muted ? 'bg-accent-error/20 text-accent-error' : IDLE}`}
+      title={channel.muted ? 'Unmute' : 'Mute'}
+    >
+      {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+    </button>
+  );
+  const soloButton = (
+    <button data-ui="button"
+      onClick={p.onSolo}
+      className={`${CHANNEL_HEADER_BUTTON_CLASS} ${channel.solo ? 'bg-accent-primary/20 text-accent-primary' : IDLE}`}
+      title={channel.solo ? 'Unsolo' : 'Solo'}
+    >
+      <Headphones size={12} />
+    </button>
+  );
+  if (!channelHeaderShowsAllButtons(p.headerWidth, p.labelMinPx, p.automationChannelIndex !== null)) {
+    return (
+      <div className="flex items-center gap-1 flex-shrink-0 ml-1">
+        {muteButton}
+        {soloButton}
+        <OverflowMenu {...p} />
+      </div>
+    );
   }
   return (
     <div className="flex items-center gap-1 flex-shrink-0 ml-1">
@@ -103,20 +128,8 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
         {...p.menuHandlers}
       />
       <ChannelColorPicker currentColor={channel.color} onColorSelect={p.onColor} />
-      <button data-ui="button"
-        onClick={p.onMute}
-        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${channel.muted ? 'bg-accent-error/20 text-accent-error' : IDLE}`}
-        title={channel.muted ? 'Unmute' : 'Mute'}
-      >
-        {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
-      </button>
-      <button data-ui="button"
-        onClick={p.onSolo}
-        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${channel.solo ? 'bg-accent-primary/20 text-accent-primary' : IDLE}`}
-        title={channel.solo ? 'Unsolo' : 'Solo'}
-      >
-        <Headphones size={12} />
-      </button>
+      {muteButton}
+      {soloButton}
       <button data-ui="button"
         onClick={p.onCollapse}
         className={`${CHANNEL_HEADER_BUTTON_CLASS} ${IDLE}`}

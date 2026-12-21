@@ -109,10 +109,12 @@ export interface FormatChannelLayoutInput {
   manualScale?: number;
   /** Largest scale fit may grow to when the channels leave spare width (default 1: shrink only). */
   maxFitScale?: number;
+  /** Narrowest each channel's header can be (fitAndStretchChannelWidths headerMinPx). */
+  headerMinPx?: readonly number[];
 }
 
 export function formatChannelLayout(input: FormatChannelLayoutInput): FormatChannelLayout {
-  const { formatChannels, formatColumns, charWidth, leftEdge, gutter = 0, columnGap, channelPad, availableWidth, fit = false, manualScale = 1, maxFitScale = 1 } = input;
+  const { formatChannels, formatColumns, charWidth, leftEdge, gutter = 0, columnGap, channelPad, availableWidth, fit = false, manualScale = 1, maxFitScale = 1, headerMinPx = [] } = input;
   const widths: number[] = [];
   for (const channel of formatChannels) {
     if (channel.hidden) { widths.push(0); continue; }
@@ -120,7 +122,7 @@ export function formatChannelLayout(input: FormatChannelLayoutInput): FormatChan
     const contentWidth = cols.reduce((sum, col) => sum + columnChars(col) * charWidth + columnGap, 0) - columnGap;
     widths.push(contentWidth + channelPad);
   }
-  const fitted = fitAndStretchChannelWidths(widths, leftEdge, availableWidth, fit, manualScale, maxFitScale);
+  const fitted = fitAndStretchChannelWidths(widths, leftEdge, availableWidth, fit, manualScale, maxFitScale, headerMinPx);
   const offsets: number[] = [];
   let x = fitted.leftEdge;
   for (const w of fitted.widths) { offsets.push(x); x += w; }

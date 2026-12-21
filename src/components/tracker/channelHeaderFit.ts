@@ -14,6 +14,24 @@ export const CHANNEL_HEADER_BUTTON_CLASS =
 /** Header chrome around the two groups: px-2 padding (16), gap-1 (4), ml-1 (4). */
 const HEADER_CHROME_PX = 24;
 
+/** Label group room in a pattern header: channel number, a short name, VU meter. */
+export const HEADER_LABEL_MIN_PX = 48;
+/** Label group room in a format header: channel number, a short name, role chip, VU meter. */
+export const FORMAT_HEADER_LABEL_MIN_PX = 72;
+/** Buttons a folded header keeps: mute, solo and the menu button holding the rest. */
+const FOLDED_BUTTON_COUNT = 3;
+
+/**
+ * Narrowest an expanded channel may be: its folded header (label, mute, solo,
+ * menu) must fit. Below this the channels stop shrinking and the pattern scrolls.
+ */
+export function channelHeaderMinPx(labelMinPx: number): number {
+  return HEADER_CHROME_PX + labelMinPx + channelHeaderButtonsWidth(FOLDED_BUTTON_COUNT);
+}
+
+/** Narrowest a collapsed channel may be: px-1 (8), number (~12), gap 2, three 16 px buttons with 2 px gaps. */
+export const COLLAPSED_CHANNEL_HEADER_MIN_PX = 80;
+
 /** Width a row of `count` buttons takes, gaps included. */
 export function channelHeaderButtonsWidth(count: number): number {
   return count <= 0 ? 0 : count * CHANNEL_HEADER_BUTTON_PX + (count - 1) * CHANNEL_HEADER_BUTTON_GAP_PX;
@@ -25,4 +43,9 @@ export function channelHeaderButtonsWidth(count: number): number {
  */
 export function channelHeaderButtonsFit(headerWidth: number, count: number, labelMinPx: number): boolean {
   return headerWidth >= HEADER_CHROME_PX + labelMinPx + channelHeaderButtonsWidth(count);
+}
+
+/** True when a header `headerWidth` px wide holds the full button row; otherwise it folds to mute, solo and the menu. */
+export function channelHeaderShowsAllButtons(headerWidth: number, labelMinPx: number, hasAutomationPicker: boolean): boolean {
+  return channelHeaderButtonsFit(headerWidth, 5 + (hasAutomationPicker ? 1 : 0), labelMinPx);
 }

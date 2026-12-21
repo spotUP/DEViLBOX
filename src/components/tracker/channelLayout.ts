@@ -145,6 +145,15 @@ export function channelAreaWidth(canvasWidth: number, showAddChannel: boolean): 
 /** Pattern font size at scale 1 (px); the renderers draw at this size. */
 export const PATTERN_FONT_PX = 14;
 
+/**
+ * Smallest pattern font fit may shrink to (px): owner 2026-12-21 "the fit mode
+ * needs to stay within readable text size". Past it the channels stop
+ * shrinking and the pattern scrolls horizontally.
+ */
+export const MIN_FIT_FONT_PX = 12;
+/** MIN_FIT_FONT_PX as a scale of PATTERN_FONT_PX. */
+export const MIN_FIT_SCALE = MIN_FIT_FONT_PX / PATTERN_FONT_PX;
+
 /** Padding inside an open channel's minimum width (desktop main grid). */
 export const CHANNEL_PAD = 60;
 /**
@@ -154,10 +163,10 @@ export const CHANNEL_PAD = 60;
  * (default 1: never enlarge); the tracker passes the zoom maximum so a few
  * channels fill the width with readable text instead of empty side padding
  * (owner 2026-12-10: Dave Lowe text tiny, about 160% looked right).
- * There is no lower limit: fit on means every channel is on screen, however
- * small the text gets (owner 2026-10-20, after a 10 px floor left the last
- * channel of a 7-channel song half off screen). The zoom slider is the tool for
- * a readable size. Unknown width (<= 0) returns 1.
+ * No lower limit here; fitAndStretchChannelWidths holds fit at MIN_FIT_SCALE
+ * and lets the pattern scroll past it (owner 2026-12-21, replacing the
+ * 2026-10-20 "every channel on screen however small" rule). Unknown width
+ * (<= 0) returns 1.
  */
 export function fitChannelScale(
   widths: readonly number[],
@@ -186,6 +195,10 @@ export interface FittedChannelWidths {
  * Shrunk widths are floored so their sum never passes the canvas width.
  * Bitmap-font looks scale freely too: fit and zoom are never snapped to whole
  * glyph steps (that snap broke fit and the zoom slider, owner 2026-12-08).
+ * `headerMinPx[i]` is the narrowest channel i's DOM header can be (0 or left
+ * out: none). Fit stops shrinking once a channel would go below it (scale
+ * floor, at most 1) and every width is held at it, so with many channels the
+ * pattern scrolls instead of the headers overflowing (owner 2026-12-21).
  */
 export function fitAndStretchChannelWidths(
   minWidths: readonly number[],
@@ -194,10 +207,13 @@ export function fitAndStretchChannelWidths(
   fit: boolean,
   manualScale: number = 1,
   maxFitScale: number = 1,
+  headerMinPx: readonly number[] = [],
 ): FittedChannelWidths {
   // Fit on: the scale that fills the width. Fit off: the hand-set zoom (1 = the base font).
-  const scale = fit ? fitChannelScale(minWidths, leftEdge, availableWidth, maxFitScale) : manualScale;
-  const scaled = scale === 1 ? [...minWidths] : minWidths.map(w => Math.floor(w * scale));
+  let scaleFloor = 0;
+  minWidths.forEach((w, i) => { if (w > 0 && (headerMinPx[i] ?? 0) > 0) scaleFloor = Math.max(scaleFloor, Math.min(1, headerMinPx[i] / w)); });
+  const scale = fit ? Math.max(MIN_FIT_SCALE, scaleFloor, fitChannelScale(minWidths, leftEdge, availableWidth, maxFitScale)) : manualScale;
+  const scaled = minWidths.map((w, i) => (w <= 0 ? w : Math.max(scale === 1 ? w : Math.floor(w * scale), headerMinPx[i] ?? 0)));
   const edge = Math.floor(leftEdge * scale);
   return { scale, leftEdge: edge, widths: stretchChannelWidths(scaled, edge, availableWidth) };
 }
