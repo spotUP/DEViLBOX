@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDJSetStore } from '../../stores/useDJSetStore';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useClickOutside } from '@hooks/useClickOutside';
+import { Button } from '@components/ui/Button';
 
 function formatDuration(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -96,16 +97,7 @@ export const DJSetBrowser: React.FC = () => {
 
   return (
     <div ref={panelRef} style={{ position: 'relative', display: 'inline-block' }}>
-      <button
-        onClick={() => setOpen(!open)}
-        disabled={isRecording}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 4,
-          padding: '4px 8px', cursor: isRecording ? 'not-allowed' : 'pointer',
-          opacity: isRecording ? 0.5 : 1,
-          background: 'transparent', border: 'none', color: 'var(--color-text-secondary)', fontSize: 12,
-        }}
-      >
+      <Button variant="ghost" size="md" onClick={() => setOpen(!open)} disabled={isRecording}>
         <span>Sets</span>
         {total > 0 && (
           <span style={{
@@ -115,7 +107,7 @@ export const DJSetBrowser: React.FC = () => {
             {total}
           </span>
         )}
-      </button>
+      </Button>
 
       {open && (
         <div style={{

@@ -160,7 +160,7 @@ const NavBarComponent: React.FC = () => {
           {!isElectron() && (
             <Button
               variant="primary"
-              size="sm" className="h-6"
+              size="md"
               onClick={() => setShowDownloadModal(true)}
               icon={<Download size={14} />}
               iconPosition="left"
@@ -169,28 +169,30 @@ const NavBarComponent: React.FC = () => {
               <span className="hidden sm:inline whitespace-nowrap">Desktop App</span>
             </Button>
           )}
-          <button data-ui="button"
+          <Button
+            variant="ghost"
+            size="md"
             onClick={() => openModal('tips', { initialTab: 'tips' })}
-            className="flex items-center gap-1.5 h-6 px-2.5 rounded text-text-secondary hover:text-text-primary hover:bg-dark-bgHover transition-colors"
+            icon={<Lightbulb size={14} />}
             title="Tip of the Day"
           >
-            <Lightbulb size={14} />
-            <span className="text-[11px]">Tips</span>
-          </button>
+            Tips
+          </Button>
           {!tourActive && (
-            <button data-ui="button"
+            <Button
+              variant="ghost"
+              size="md"
               onClick={handleStartTour}
-              className="flex items-center gap-1.5 h-6 px-2.5 rounded text-text-secondary hover:text-text-primary hover:bg-dark-bgHover transition-colors"
+              icon={<Play size={14} />}
               title="Start guided tour (Ctrl+Shift+T)"
             >
-              <Play size={14} />
-              <span className="text-[11px]">Tour</span>
-            </button>
+              Tour
+            </Button>
           )}
           {!tourActive && (
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               icon={<GraduationCap size={14} />}
               onClick={() => openTutorial('gt-ultra')}
               title="Tutorial: write a SID song in GT Ultra, step by step"
@@ -207,23 +209,23 @@ const NavBarComponent: React.FC = () => {
         {dubDeckTransportActive && (<>
             <Button
               variant={isPlayingSong ? 'danger' : 'primary'}
-              size="sm" className="h-6"
+              size="md"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => ft2Actions.playSong?.()}
             >{isPlayingSong ? 'Stop Song' : 'Play Song'}</Button>
             <Button
               variant={isPlayingPattern ? 'danger' : 'primary'}
-              size="sm" className="h-6"
+              size="md"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => ft2Actions.playPattern?.()}
             >{isPlayingPattern ? 'Stop Pattern' : 'Play Pattern'}</Button>
             <div className="w-px h-4 bg-dark-border mx-0.5 shrink-0" />
             {/* The App-level browser: always mounted, unlike the toolbar's, which is
                 hidden by the very fullscreen this row exists for. */}
-            <Button variant="ghost" size="sm" className="h-6" onClick={() => useUIStore.getState().setShowFileBrowser(true)}>Load</Button>
-            <Button variant="ghost" size="sm" className="h-6" onClick={() => ft2Actions.save?.()}>Save</Button>
-            <Button variant="ghost" size="sm" className="h-6" onClick={() => ft2Actions.undo?.()} disabled={!canUndo()}>Undo</Button>
-            <Button variant="ghost" size="sm" className="h-6" onClick={() => ft2Actions.redo?.()} disabled={!canRedo()}>Redo</Button>
+            <Button variant="ghost" size="md" onClick={() => useUIStore.getState().setShowFileBrowser(true)}>Load</Button>
+            <Button variant="ghost" size="md" onClick={() => ft2Actions.save?.()}>Save</Button>
+            <Button variant="ghost" size="md" onClick={() => ft2Actions.undo?.()} disabled={!canUndo()}>Undo</Button>
+            <Button variant="ghost" size="md" onClick={() => ft2Actions.redo?.()} disabled={!canRedo()}>Redo</Button>
           </>)}
         </div>
 
@@ -240,7 +242,7 @@ const NavBarComponent: React.FC = () => {
           {/* Settings */}
           <Button
             variant="ghost"
-            size="sm" className="h-6"
+            size="md"
             onClick={() => setShowSettings(true)}
             icon={<Settings size={14} />}
             iconPosition="left"
@@ -253,35 +255,34 @@ const NavBarComponent: React.FC = () => {
           {(n.activeView === 'dj' || n.activeView === 'vj') && <DJSetBrowser />}
 
           {/* Collab */}
-          <button data-ui="button"
+          <Button
+            variant="ghost"
+            size="md"
+            className={n.collabStatus === 'connected' ? 'btn-on' : ''}
             onClick={() => useUIStore.getState().openModal('collab')}
-            className={`flex items-center gap-1 h-6 px-2 text-[10px] font-medium rounded transition-colors ${
-              n.collabStatus === 'connected'
-                ? 'bg-accent-primary text-text-inverse'
-                : 'text-text-secondary hover:text-text-primary hover:bg-dark-bgHover'
-            }`}
+            icon={<Users size={14} />}
             title={n.collabStatus === 'connected' ? 'Collaboration active' : 'Start live collaboration'}
           >
-            <Users size={14} />
             <span className="hidden sm:inline">Collab</span>
             {n.collabStatus === 'connected' && (
               <span className="w-1.5 h-1.5 rounded-full bg-accent-success animate-pulse" />
             )}
-          </button>
+          </Button>
 
           {/* Sign In / User Menu (far right, Web only) */}
           {!isElectron() && n.isServerAvailable && (
             <div className="relative flex" data-user-menu>
               {n.authUser ? (
                 <>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="md"
                     onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="flex items-center gap-2 h-6 px-2 rounded text-[10px] text-text-secondary hover:text-text-primary hover:bg-dark-bgHover transition-colors"
+                    icon={<User size={14} className="text-accent-success" />}
                     title={`Logged in as ${n.authUser.username}`}
                   >
-                    <User size={14} className="text-accent-success" />
                     <span className="hidden sm:inline">{n.authUser.username}</span>
-                  </button>
+                  </Button>
                   {showUserMenu && (
                     <div className="absolute right-0 top-full mt-1 bg-dark-bgTertiary border border-dark-border rounded-md shadow-lg z-[99990] min-w-[160px]">
                       <div className="px-3 py-2 border-b border-dark-border">
@@ -316,7 +317,7 @@ const NavBarComponent: React.FC = () => {
               ) : (
                 <Button
                   variant="ghost"
-                  size="sm" className="h-6"
+                  size="md"
                   onClick={() => setShowAuthModal(true)}
                   icon={<User size={14} />}
                   iconPosition="left"
