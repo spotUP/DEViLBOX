@@ -33,6 +33,7 @@ import { Knob } from '@components/controls/Knob';
 
 import { Button } from '../../ui/Button';
 import { useHoldRepeat } from '@hooks/useHoldRepeat';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 /**
  * A SunTronicSynth made in an empty song has no decoded record: write the shipped template record
  * (the one its voice already keys) into the instrument, so the full editor opens on it.
@@ -129,9 +130,8 @@ const SignedTableCanvas: React.FC<SignedTableCanvasProps> = ({
 
     const w = cssW, h = cssH, mid = h / 2;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#0a0e14';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#1a2a3a';
+    clearPlot(ctx, w, h, '#0a0e14');
+    ctx.strokeStyle = plotGrid('#1a2a3a');
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
 
@@ -146,13 +146,13 @@ const SignedTableCanvas: React.FC<SignedTableCanvasProps> = ({
     // Loop marker
     if (loop !== undefined && loop >= 0 && loop < len) {
       const lx = (loop / len) * w;
-      ctx.strokeStyle = '#ffffff30';
+      ctx.strokeStyle = plotGrid('#ffffff30');
       ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, h); ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = plotInk(color);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let i = 0; i < len; i++) {
@@ -254,18 +254,17 @@ const PreviewScope: React.FC<{ config: SunTronicConfig }> = ({ config }) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const w = cssW, h = cssH, mid = h / 2;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#0a0e14';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#1a2a3a';
+      clearPlot(ctx, w, h, '#0a0e14');
+      ctx.strokeStyle = plotGrid('#1a2a3a');
       ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
       if (pcm.length === 0) {
-        ctx.fillStyle = '#4a5a6a';
+        ctx.fillStyle = plotInk('#4a5a6a');
         ctx.font = '11px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('No output (empty wave buffer)', w / 2, mid);
         return;
       }
-      ctx.strokeStyle = PREVIEW_COLOR;
+      ctx.strokeStyle = plotInk(PREVIEW_COLOR);
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x < w; x++) {

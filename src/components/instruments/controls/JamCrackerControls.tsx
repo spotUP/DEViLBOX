@@ -31,6 +31,7 @@ import { useTrackerStore } from '@stores';
 import { SampleBrowserPane } from '@components/instruments/shared';
 
 import { Button } from '../../ui/Button';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 interface JamCrackerControlsProps {
   config: JamCrackerConfig;
   onChange: (updates: Partial<JamCrackerConfig>) => void;
@@ -88,11 +89,10 @@ function drawWaveform(
   ctx.clearRect(0, 0, w, h);
 
   // Background
-  ctx.fillStyle = '#0a0e14';
-  ctx.fillRect(0, 0, w, h);
+  clearPlot(ctx, w, h, '#0a0e14');
 
   // Center line
-  ctx.strokeStyle = '#1a2a3a';
+  ctx.strokeStyle = plotGrid('#1a2a3a');
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, mid);
@@ -101,7 +101,7 @@ function drawWaveform(
 
   if (!waveformData || waveformData.length < 64) {
     // No waveform — draw "No Data" text
-    ctx.fillStyle = '#4a5a6a';
+    ctx.fillStyle = plotInk('#4a5a6a');
     ctx.font = '12px monospace';
     ctx.textAlign = 'center';
     ctx.fillText('No AM waveform data', w / 2, mid);
@@ -111,7 +111,7 @@ function drawWaveform(
   const WAVE_SIZE = 64;
 
   // Draw the blended waveform (two phase-offset copies averaged)
-  ctx.strokeStyle = '#00ff88';
+  ctx.strokeStyle = plotInk('#00ff88');
   ctx.lineWidth = 2;
   ctx.beginPath();
 
@@ -133,7 +133,7 @@ function drawWaveform(
   ctx.stroke();
 
   // Draw the raw waveform (dimmer, for reference)
-  ctx.strokeStyle = '#00ff8840';
+  ctx.strokeStyle = plotGrid('#00ff8840');
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let x = 0; x < w; x++) {

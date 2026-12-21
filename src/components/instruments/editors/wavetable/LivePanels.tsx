@@ -10,10 +10,12 @@
  * buffer is zero-padded to the next power of 2 up to 256 samples.
  */
 
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import React, { useEffect, useRef } from 'react';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { fft } from '@/lib/audio/SpectralFilter';
 import { toFloat } from './waveformOps';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface LivePanelsProps {
   data: number[];
@@ -51,6 +53,7 @@ function computeSpectrum(buffer: Float32Array): number[] {
 export const LivePanels: React.FC<LivePanelsProps> = ({
   data, maxValue, compareData, compareMax,
 }) => {
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Fixed CSS size; the hook is only for dpr tracking (redraw on screen/zoom change).
   const { dpr } = useHiDpiCanvas(canvasRef, 260, 140);
@@ -67,13 +70,12 @@ export const LivePanels: React.FC<LivePanelsProps> = ({
 
     const cs = getComputedStyle(canvas);
     const bgColor = cs.getPropertyValue('--color-bg').trim() || '#0f0c0c';
-    const gridColor = cs.getPropertyValue('--color-bg-secondary').trim() || '#1d1818';
-    const accentColor = cs.getPropertyValue('--color-accent-highlight').trim() || '#22d3ee';
-    const compareColor = cs.getPropertyValue('--color-accent').trim() || '#10b981';
+    const gridColor = plotGrid(cs.getPropertyValue('--color-bg-secondary').trim() || '#1d1818');
+    const accentColor = plotInk(cs.getPropertyValue('--color-accent-highlight').trim() || '#22d3ee');
+    const compareColor = plotInk(cs.getPropertyValue('--color-accent').trim() || '#10b981', 1);
 
     // Background
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, bgColor);
 
     // Grid
     ctx.strokeStyle = gridColor;
@@ -121,7 +123,7 @@ export const LivePanels: React.FC<LivePanelsProps> = ({
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-  }, [data, maxValue, compareData, compareMax, dpr]);
+  }, [data, maxValue, compareData, compareMax, dpr, themeRevision]);
 
   return (
     <div className="space-y-1 p-2 bg-dark-bgSecondary rounded border border-dark-border">

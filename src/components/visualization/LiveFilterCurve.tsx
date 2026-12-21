@@ -12,8 +12,8 @@
 import React, { useRef, useCallback, useLayoutEffect, useState, useEffect } from 'react';
 import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
-import { resolveColor } from '@components/ui/controlColor';
 import { getVisualizationData } from '@stores/useVisualizationStore';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 type FilterType = 'lowpass' | 'highpass' | 'bandpass' | 'notch';
 
@@ -175,7 +175,7 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     const dpr = canvasPixelRatio();
@@ -230,11 +230,10 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
     modulatedCutoffRef.current = modCutoff;
 
     // Clear canvas
-    ctx.fillStyle = resolveColor(backgroundColor);
-    ctx.fillRect(0, 0, logicalWidth, height);
+    clearPlot(ctx, logicalWidth, height, backgroundColor);
 
     // Draw grid
-    ctx.strokeStyle = resolveColor('var(--color-border-light)');
+    ctx.strokeStyle = plotGrid('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 4]);
 
@@ -268,16 +267,16 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
       fillPath.lineTo(padding.left + graphWidth, dbToY(minDb));
       fillPath.lineTo(padding.left, dbToY(minDb));
       fillPath.closePath();
-      ctx.fillStyle = `${modulatedColor}22`;
+      ctx.fillStyle = `${plotInk(modulatedColor, 1)}22`;
       ctx.fill(fillPath);
 
       // Draw modulated curve
-      ctx.strokeStyle = modulatedColor;
+      ctx.strokeStyle = plotInk(modulatedColor, 1);
       ctx.lineWidth = 2;
       ctx.stroke(modPath);
 
       // Glow
-      ctx.shadowColor = modulatedColor;
+      ctx.shadowColor = plotInk(modulatedColor, 1);
       ctx.shadowBlur = 6;
       ctx.stroke(modPath);
       ctx.shadowBlur = 0;
@@ -291,16 +290,16 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
     fillPath.lineTo(padding.left + graphWidth, dbToY(minDb));
     fillPath.lineTo(padding.left, dbToY(minDb));
     fillPath.closePath();
-    ctx.fillStyle = `${color}22`;
+    ctx.fillStyle = `${plotInk(color)}22`;
     ctx.fill(fillPath);
 
     // Draw base curve
-    ctx.strokeStyle = hasModulation ? `${color}66` : color;
+    ctx.strokeStyle = hasModulation ? `${plotInk(color)}66` : plotInk(color);
     ctx.lineWidth = 2;
     ctx.stroke(basePath);
 
     if (!hasModulation) {
-      ctx.shadowColor = color;
+      ctx.shadowColor = plotInk(color);
       ctx.shadowBlur = 4;
       ctx.stroke(basePath);
       ctx.shadowBlur = 0;
@@ -308,7 +307,7 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
 
     // Draw cutoff line
     const cutoffX = freqToX(hasModulation ? modCutoff : cutoff);
-    ctx.strokeStyle = hasModulation ? modulatedColor : color;
+    ctx.strokeStyle = hasModulation ? plotInk(modulatedColor, 1) : plotInk(color);
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -318,7 +317,7 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
     ctx.setLineDash([]);
 
     // Draw frequency labels
-    ctx.fillStyle = resolveColor('var(--color-text-muted)');
+    ctx.fillStyle = plotInk('var(--color-text-muted)');
     ctx.font = '8px monospace';
     ctx.textAlign = 'center';
 

@@ -7,12 +7,14 @@
  * Layout: Grid of per-channel Canvas oscilloscope windows with channel labels.
  */
 
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import { useRef, useCallback, useMemo } from 'react';
 import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useOscilloscopeStore, liveScopeFrame } from '@stores/useOscilloscopeStore';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTransportStore } from '@stores';
 import { resolveColor } from '@components/ui/controlColor';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 /** Channel colors by type */
 const CHANNEL_COLORS: Record<string, string> = {
@@ -59,10 +61,11 @@ export function ChannelOscilloscope({
   const { numChannels, isActive } = useOscilloscopeStore();
   const isPlaying = useTransportStore((s) => s.isPlaying);
 
+  useThemeRevision(); // re-read the colours on a theme switch
   // Theme-dependent colors
   const bgColor = resolveColor('var(--color-bg)');
-  const gridColor = 'rgba(100, 100, 120, 0.1)';
-  const centerLineColor = 'rgba(100, 100, 120, 0.2)';
+  const gridColor = plotGrid('rgba(100, 100, 120, 0.1)');
+  const centerLineColor = plotGrid('rgba(100, 100, 120, 0.2)');
   const labelColor = 'var(--color-text-muted)';
   const panelBg = 'linear-gradient(180deg, var(--color-bg-tertiary) 0%, var(--color-bg-secondary) 100%)';
 
@@ -92,8 +95,7 @@ export function ChannelOscilloscope({
     }
 
     // Clear
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, bgColor);
 
     const pad = 4;
     const graphW = w - pad * 2;
@@ -130,7 +132,7 @@ export function ChannelOscilloscope({
     if (data && data.length > 0) {
       const color = CHANNEL_COLORS[channelName] || DEFAULT_COLOR;
 
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = plotInk(color);
       ctx.lineWidth = 1.5;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -152,7 +154,7 @@ export function ChannelOscilloscope({
       ctx.stroke();
 
       // Subtle glow effect
-      ctx.strokeStyle = hexToRgba(color, 0.2);
+      ctx.strokeStyle = hexToRgba(plotInk(color), 0.2);
       ctx.lineWidth = 4;
       ctx.stroke();
     }

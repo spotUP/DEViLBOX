@@ -464,7 +464,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
       )}
 
       {/* Main Status Bar */}
-      <div className="relative bg-dark-bgSecondary border-t border-dark-border flex items-center justify-between px-4 py-1.5 text-xs font-mono">
+      <div data-status-bar className="relative bg-dark-bgSecondary border-t border-dark-border flex items-center justify-between px-4 py-1.5 text-xs font-mono">
         {/* Left: View-specific content */}
         {activeView === 'dj' ? <DJStatusContent />
           : activeView === 'vj' ? (

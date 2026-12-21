@@ -73,6 +73,7 @@ import { SoundMonEngine } from '@/engine/soundmon/SoundMonEngine';
 import { encodeSoundMonADSR, generateSoundMonWaveform } from '@/engine/uade/chipRamEncoders';
 import { writeWaveformByte } from '@/lib/jamcracker/waveformDraw';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 interface SoundMonControlsProps {
   config: SoundMonConfig;
   onChange: (updates: Partial<SoundMonConfig>) => void;
@@ -478,11 +479,10 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#0a0e14';
-      ctx.fillRect(0, 0, cssW, cssH);
+      clearPlot(ctx, cssW, cssH, '#0a0e14');
       const mid = cssH / 2;
       // Center axis
-      ctx.strokeStyle = accent + '40';
+      ctx.strokeStyle = plotGrid(accent + '40');
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, mid);
@@ -491,7 +491,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       // Waveform
       const data = configRef.current.wavePCM;
       const len = data && data.length > 0 ? data.length : DEFAULT_WAVE_PCM_LEN;
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = plotInk(accent);
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let x = 0; x < cssW; x++) {
@@ -520,10 +520,9 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#0a0e14';
-      ctx.fillRect(0, 0, cssW, cssH);
+      clearPlot(ctx, cssW, cssH, '#0a0e14');
       const mid = cssH / 2;
-      ctx.strokeStyle = accent + '40';
+      ctx.strokeStyle = plotGrid(accent + '40');
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, mid);
@@ -531,13 +530,13 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       ctx.stroke();
       const pcm = configRef.current.pcmData;
       if (!pcm || pcm.length === 0) {
-        ctx.fillStyle = '#4a5a6a';
+        ctx.fillStyle = plotInk('#4a5a6a');
         ctx.font = '11px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('No PCM data', cssW / 2, mid + 4);
         return;
       }
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = plotInk(accent);
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x < cssW; x++) {
@@ -555,7 +554,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       if (ll > 0 && pcm.length > 0) {
         const xStart = (ls / pcm.length) * cssW;
         const xEnd = ((ls + ll) / pcm.length) * cssW;
-        ctx.strokeStyle = '#ffaa00';
+        ctx.strokeStyle = plotInk('#ffaa00', 1);
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(xStart, 0); ctx.lineTo(xStart, cssH);

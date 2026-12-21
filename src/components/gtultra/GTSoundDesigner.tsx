@@ -9,6 +9,8 @@
 import { TutorialHelpButton } from '@components/tour/TutorialHelpButton';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
@@ -114,6 +116,7 @@ interface DrawCanvasProps {
 const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const size = useHiDpiCanvas(canvasRef, 280, DRAW_H);
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const isDragging = useRef(false);
   const localValues = useRef<number[]>([...values]);
 
@@ -125,10 +128,10 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
     const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
     const { width: w, height: h } = size;
-    ctx.clearRect(0, 0, w, h);
+    clearPlot(ctx, w, h, 'var(--color-bg)');
 
     // Background grid
-    ctx.strokeStyle = resolveColor('var(--color-bg-secondary)');
+    ctx.strokeStyle = plotGrid('var(--color-bg-secondary)');
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = (i / 4) * h;
@@ -142,14 +145,14 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
       const v = vals[i] ?? 0;
       const barH = v * h;
       ctx.globalAlpha = 0.5;
-      ctx.fillStyle = color;
+      ctx.fillStyle = plotInk(color);
       ctx.fillRect(i * barW + 1, h - barH, barW - 2, barH);
       ctx.globalAlpha = 1;
     }
 
     // Line
     ctx.beginPath();
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = plotInk(color);
     ctx.lineWidth = 1.5;
     for (let i = 0; i < DRAW_STEPS; i++) {
       const x = (i + 0.5) * barW;
@@ -161,12 +164,12 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
     // Label
     if (label) {
       ctx.font = '9px monospace';
-      ctx.fillStyle = resolveColor('var(--color-text-muted)');
+      ctx.fillStyle = plotInk('var(--color-text-muted)');
       ctx.fillText(label, 4, 10);
     }
   }, [color, label, size]);
 
-  useEffect(() => { draw(); }, [draw, values]);
+  useEffect(() => { draw(); }, [draw, values, themeRevision]);
 
   const getStep = useCallback((e: React.MouseEvent) => {
     const canvas = canvasRef.current;
@@ -523,8 +526,8 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
             formatValue={(v) => `${Math.round(v * 100 / 15)} %`} onChange={(v) => writeNibble('sr', true, Math.round(v))} />
           <Knob label="Release" value={sr & 15} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${DECAY_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('sr', false, Math.round(v))} />
-          <svg viewBox="0 0 100 42" className="flex-1 min-w-16 h-10 bg-dark-bg border border-dark-border rounded">
-            <polyline points={env} fill="none" stroke={accent} strokeWidth={1.5} />
+          <svg data-lcd viewBox="0 0 100 42" className="flex-1 min-w-16 h-10 bg-dark-bg border border-dark-border rounded">
+            <polyline points={env} fill="none" stroke={plotInk('var(--color-accent)')} strokeWidth={1.5} />
           </svg>
         </div>
       </Section>

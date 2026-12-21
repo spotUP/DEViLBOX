@@ -10,6 +10,8 @@ import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { getToneEngine } from '@engine/ToneEngine';
 import { resolveColor } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface MAMEOscilloscopeProps {
   instrumentId: number;
@@ -31,11 +33,12 @@ export function MAMEOscilloscope({
   const [isActive, setIsActive] = useState(false);
 
 
+  useThemeRevision(); // re-read the colours on a theme switch
   // Theme-dependent colors
   const bgColor = resolveColor('var(--color-bg)');
-  const gridColor = 'rgba(100, 100, 120, 0.1)';
-  const centerLineColor = 'rgba(100, 100, 120, 0.2)';
-  const waveColor = color || ('#00d4aa');
+  const gridColor = plotGrid('rgba(100, 100, 120, 0.1)');
+  const centerLineColor = plotGrid('rgba(100, 100, 120, 0.2)');
+  const waveColor = plotInk(color || ('#00d4aa'));
   const panelBg = 'linear-gradient(180deg, var(--color-bg-tertiary) 0%, var(--color-bg-secondary) 100%)';
 
   // Refs for values needed inside the animation loop
@@ -93,8 +96,7 @@ export function MAMEOscilloscope({
         ctx.scale(dpr, dpr);
       }
 
-      ctx.fillStyle = bgColorRef.current;
-      ctx.fillRect(0, 0, w, h);
+      clearPlot(ctx, w, h, bgColorRef.current);
 
       const pad = 4;
       const innerW = w - pad * 2;

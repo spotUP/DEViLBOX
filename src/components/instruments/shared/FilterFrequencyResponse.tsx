@@ -25,12 +25,12 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
-import { resolveColor } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 import {
   makeBiquad, magnitudeDb as magnitudeDB, normalisedFilterParams,
   FILTER_DB_MIN as DB_MIN, FILTER_DB_MAX as DB_MAX, type FilterType,
 } from '../curves/commonCurveModels';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -116,8 +116,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
       (1 - (Math.max(DB_MIN, Math.min(DB_MAX, db)) - DB_MIN) / DB_RANGE) * H;
 
     // ── Background ──────────────────────────────────────────────────────────
-    ctx.fillStyle = resolveColor(COLOR_BG);
-    ctx.fillRect(0, 0, W, H);
+    clearPlot(ctx, W, H, COLOR_BG);
 
     // ── Horizontal dB grid ──────────────────────────────────────────────────
     ctx.lineWidth = 0.5;
@@ -126,14 +125,14 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(W, y);
-      ctx.strokeStyle = resolveColor(db === 0 ? COLOR_ZERO_DB : COLOR_GRID);
+      ctx.strokeStyle = plotGrid(db === 0 ? COLOR_ZERO_DB : COLOR_GRID);
       ctx.lineWidth   = db === 0 ? 1 : 0.5;
       ctx.stroke();
     }
 
     // ── Vertical frequency decade markers ───────────────────────────────────
     ctx.lineWidth = 0.5;
-    ctx.strokeStyle = resolveColor(COLOR_GRID);
+    ctx.strokeStyle = plotGrid(COLOR_GRID);
     for (const f of [100, 1000, 10000]) {
       const x = Math.round(freqX(f)) + 0.5;
       ctx.beginPath();
@@ -158,7 +157,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
     for (let i = 0; i < N_POINTS; i++) ctx.lineTo(xs[i], ys[i]);
     ctx.lineTo(xs[N_POINTS - 1], H);
     ctx.closePath();
-    ctx.fillStyle   = color;
+    ctx.fillStyle   = plotInk(color);
     ctx.globalAlpha = 0.14;
     ctx.fill();
     ctx.globalAlpha = 1;
@@ -167,7 +166,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
     ctx.beginPath();
     ctx.moveTo(xs[0], ys[0]);
     for (let i = 1; i < N_POINTS; i++) ctx.lineTo(xs[i], ys[i]);
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = plotInk(color);
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
     ctx.globalAlpha = 1;
@@ -179,7 +178,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
     ctx.setLineDash([3, 3]);
     ctx.moveTo(cx, 0);
     ctx.lineTo(cx, H);
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = plotInk(color);
     ctx.lineWidth   = 1;
     ctx.globalAlpha = 0.4;
     ctx.stroke();
@@ -191,7 +190,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
       ? `${(fc / 1000).toFixed(fc >= 10000 ? 0 : 1)}k`
       : `${Math.round(fc)}`;
     ctx.font        = '7px monospace';
-    ctx.fillStyle   = color;
+    ctx.fillStyle   = plotInk(color);
     ctx.globalAlpha = 0.7;
     ctx.textAlign   = cx > W * 0.8 ? 'right' : 'left';
     ctx.fillText(fcLabel, cx + (cx > W * 0.8 ? -3 : 3), H - 2);
@@ -200,7 +199,7 @@ export const FilterFrequencyResponse: React.FC<FilterFrequencyResponseProps> = (
     // ── Static axis hints ─────────────────────────────────────────────────────
     const zeroY = dbY(0);
     ctx.font      = '7px monospace';
-    ctx.fillStyle = resolveColor(COLOR_LABEL);
+    ctx.fillStyle = plotInk(COLOR_LABEL);
     ctx.textAlign = 'right';
     ctx.fillText('0', W - 2, zeroY - 2);
 

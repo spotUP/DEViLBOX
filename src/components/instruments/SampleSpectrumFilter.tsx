@@ -6,6 +6,8 @@
  * user-editable gain curve built from draggable control points.
  */
 
+import { withAlpha } from '@components/ui/controlColor';
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Button } from '@components/ui/Button';
 import {
@@ -17,6 +19,7 @@ import {
   filterAudioBuffer,
 } from '@/lib/audio/SpectralFilter';
 import { Knob } from '@components/controls/Knob';
+import { clearPlot, plotDisplay } from '@components/visualization/plotDisplay';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -37,6 +40,14 @@ function getCssVar(name: string, fallback: string): string {
 }
 
 function getCanvasColors() {
+  const lcd = plotDisplay();
+  if (lcd) {
+    const [print, instrument, volume] = lcd.inks;
+    return {
+      bg: lcd.window, spectrumBars: withAlpha(volume, 0.25), grid: lcd.grid, gridLabel: print, zeroLine: lcd.grid,
+      curve: print, curveFill: withAlpha(print, 0.08), pointActive: instrument, pointIdle: print, pointStroke: lcd.window,
+    };
+  }
   return {
     bg: getCssVar('--color-bg', '#0a0a0f'),
     spectrumBars: `rgba(99,102,241,0.25)`, // accent-primary at 25% opacity
@@ -107,6 +118,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
   onApply,
   onClose,
 }) => {
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [preset, setPreset] = useState<FilterPreset>('custom');
@@ -146,8 +158,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
     const colors = getCanvasColors();
 
     // Background
-    ctx.fillStyle = colors.bg;
-    ctx.fillRect(0, 0, W, H);
+    clearPlot(ctx, W, H, colors.bg);
 
     // Spectrum bars
     const spectrum = spectrumRef.current;
@@ -249,7 +260,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
-  }, [points, draggingIdx, audioBuffer]);
+  }, [points, draggingIdx, audioBuffer, themeRevision]);
 
   useEffect(() => { draw(); }, [draw]);
 

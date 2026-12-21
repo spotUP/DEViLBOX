@@ -23,6 +23,8 @@ import type { CapStops } from './Db303SilverLook';
 import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
+import { silverPanelCss } from './silverPanelLook';
+import { silverVisualizerCss } from './silverVisualizerLook';
 
 export { SILVER_THEME_ID };
 
@@ -184,6 +186,12 @@ const PAD = `${ROOT} :is(.dub-move-button,[data-pad-grid]>button,button[data-pad
 const CHIP = `${ROOT} :is([data-ui=badge],span.instrument-badge)`;
 const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,.border-b,.border-t,.border-l,.border-r):not(button,input,textarea,[data-ui])`;
 
+/** The moulded step's lit and shaded edges, day and night. */
+const PANEL_STEP = [
+  'inset 0 1px 0 #fff,inset 1px 0 0 rgba(240,239,244,.8),inset 0 -1px 0 rgba(52,44,88,.25),inset -1px 0 0 rgba(52,44,88,.16)',
+  'inset 0 1px 0 rgb(var(--hwl-wash-rgb)/0.3),inset 1px 0 0 rgb(var(--hwl-wash-rgb)/0.16),inset 0 -1px 0 #000',
+] as const;
+
 /**
  * The 303 hardware on the shared controls, one layer for the whole app: Button is a key, Toggle a key in a slot
  * with its lamp, Knob a cap on a skirt with a pointer, CustomSelect and text fields a display window, and a
@@ -218,12 +226,6 @@ function controlCss(night: boolean, worn: boolean): string {
   const cleanDown = night
     ? `background-image:linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,0));box-shadow:inset 0 1px 2px rgba(0,0,0,.8),0 0 0 1px #000,${cast}`
     : `background-image:linear-gradient(180deg,#cdcdd1,#dcdce0);box-shadow:inset 0 1px 2px rgba(20,18,26,.35),0 0 0 1px #77787a,${cast}`;
-  // Worn finish: each key's edges and corners are rubbed, with dirt in the seam and a rubbed halo on the panel right around it.
-  const keyWear = (css: string): string => worn
-    ? css.replace('background-image:', 'background-image:var(--silver-key-wear),').replace(cast, `${cast},0 0 0 2px ${night ? 'rgba(0,0,0,.7)' : 'rgba(48,38,26,.38)'},0 0 4px 2px ${night ? 'rgba(0,0,0,.5)' : 'rgba(66,60,58,.3)'}`)
-    : css;
-  const softKey = keyWear(cleanKey);
-  const softDown = keyWear(cleanDown);
   const important = (css: string): string => css.split(';').map((part) => `${part}!important`).join(';');
   const image = (css: string): string => /background-image:([^;]+)/.exec(css)?.[1] ?? 'none';
   // The 303's lamp (LAMP_ON / LAMP_OFF) as a paint layer in the key's upper right corner: no element, no layout, no filter.
@@ -241,26 +243,26 @@ function controlCss(night: boolean, worn: boolean): string {
   const window_ = night
     ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${wash(0.32)};transform:none`
     : 'color:#121214;background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none';
-  const step = night
-    ? `border-color:#000;box-shadow:inset 0 1px 0 ${wash(0.3)},inset 1px 0 0 ${wash(0.16)},inset 0 -1px 0 #000`
-    : 'border-color:#85787d;box-shadow:inset 0 1px 0 #fff,inset 1px 0 0 rgba(240,239,244,.8),inset 0 -1px 0 rgba(52,44,88,.25),inset -1px 0 0 rgba(52,44,88,.16)';
+  const step = `border-color:${night ? '#000' : '#85787d'};box-shadow:${PANEL_STEP[night ? 1 : 0]}`;
   const chip = night
     ? 'color:var(--hwl-ink);background:#0c0c0f;border-color:#000;border-radius:1px;box-shadow:none'
     : 'color:#f4f4f6;background:#38383b;border-color:#38383b;border-radius:1px;box-shadow:none';
   const skirt = night
     ? `radial-gradient(circle closest-side,#0a0a0d 55%,#17171c 80%,${wash(0.3)} 92%,transparent 94%)`
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
-  return `${BUTTON}{${softKey};color:${ink};transition:none}
-${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${softDown}}
-${SMALL}{${softKey};transition:none}
-${SMALL}${ON}{--color-text:${lit};color:${lit};${softDown}}
-:is(${BUTTON},${SMALL})${ON}{background-image:${lampOn},${image(softDown)}}
-:is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(softKey)}}
+  return `${BUTTON}{${cleanKey};color:${ink};transition:none}
+${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${cleanDown}}
+${SMALL}{${cleanKey};transition:none}
+${SMALL}${ON}{--color-text:${lit};color:${lit};${cleanDown}}
+:is(${BUTTON},${SMALL})${ON}{background-image:${lampOn},${image(cleanDown)}}
+:is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(cleanKey)}}
+/* A key that stacks a picture over its label (waveform pickers) grows to hold both; the fixed 18px of .btn-compact let them stick out. */
+${ROOT} .btn-compact.flex-col{height:auto}
 ${ROOT} button:not(${NOT_KEY}):disabled{opacity:.55}
-${noDrawnEdgeCss(softDown, softDown)}
+${noDrawnEdgeCss(cleanDown, cleanDown)}
 /* A tab is the same key as every button: the knob cap top, pressed with its lamp lit when chosen. */
-${TAB}{${softKey};color:${ink};transition:none}
-${TAB}[aria-selected=true]{--color-text:${lit};color:${lit};${softDown};background-image:${lampOn},${image(softDown)}}
+${TAB}{${cleanKey};color:${ink};transition:none}
+${TAB}[aria-selected=true]{--color-text:${lit};color:${lit};${cleanDown};background-image:${lampOn},${image(cleanDown)}}
 ${ROOT} :is([class*="text-accent-primary"],[class*="text-accent-error"],[style*="color: var(--color-accent)"]){color:${ink}!important}
 ${ROOT} .knob-label{color:${ink}}
 /* A chip is a printed block, the 303's reversed legend: flat, no hue, no wash. Its colours are inline or accent classes. */
@@ -269,11 +271,11 @@ ${CHIP} *{color:inherit!important}
 /* A drawn key has a frame and a cast shadow outside its box: footer keys need room for them. */
 ${ROOT} [data-pattern-footer] button:not(${NOT_KEY}){margin-inline:2px}
 ${FIELD}{${window_}}
-${SELECT}{${softKey};color:${ink};transition:none}
-${SELECT}:is(:focus-visible,[aria-expanded=true]){${softDown}}
+${SELECT}{${cleanKey};color:${ink};transition:none}
+${SELECT}:is(:focus-visible,[aria-expanded=true]){${cleanDown}}
 /* Dub move buttons and deck pads carry inline calm-palette colours: the key replaces them, the lamp shows a live one. */
-${PAD}{${important(softKey)};color:${ink}!important;transition:none}
-${PAD}:is(.is-active,[aria-pressed=true]){${important(softDown)};background-image:${lampOn},${image(softDown)}!important}
+${PAD}{${important(cleanKey)};color:${ink}!important;transition:none}
+${PAD}:is(.is-active,[aria-pressed=true]){${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
 /* Drum pad legends carry an inline pad colour; the DJ Sets panel is a 303 panel step with the shared cast. */
 ${ROOT} button[data-pad-id] span{color:${ink}!important}
 ${ROOT} [data-dj-set-panel]{border-radius:2px!important;${important(`${step},${cast}`)}}
@@ -295,9 +297,10 @@ ${ROOT} [data-ui=fader-track]>div{background-color:transparent!important}
 ${ROOT} [data-ui=fader-track]>div::after{content:"";position:absolute;border-radius:1px;${face};${thumbEdge}}
 ${ROOT} [data-ui=fader-track]>div.right-0::after{left:-3px;right:-3px;top:-5px;height:10px}
 ${ROOT} [data-ui=fader-track]>div.top-0::after{top:-3px;bottom:-3px;right:-5px;width:10px}
-/* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): its sections are moulded steps. */
-${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important;${step.replace(/;/g, '!important;')}!important}
-${editorCss(night, softKey, softDown)}${worn ? `\n${wearCss(night)}` : ''}`;
+/* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */
+${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important}
+${silverPanelCss(night)}
+${editorCss(night, cleanKey, cleanDown)}${worn ? `\n${wearCss(night)}` : ''}`;
 }
 
 /**
@@ -320,7 +323,7 @@ function editorCss(night: boolean, key: string, keyDown: string): string {
 ${EDITOR} :is(.knob-label,.knob-value,label,[style*="uppercase"]){color:${ink}!important;font-weight:500!important}
 ${EDITOR} .text-xl{color:${ink};font-weight:300;font-style:normal;letter-spacing:0;padding-bottom:1px;border-bottom:4px double ${ink}}
 ${EDITOR} .h-\\[2px\\]{opacity:1;background:${night ? '#000' : '#938b94'};box-shadow:${night ? `0 1px 0 ${wash(0.3)}` : '0 -1px 0 rgba(255,255,255,.6),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0'}}
-${EDITOR} .viz-frame{border:1px solid #0c0c0e;border-radius:2px;background-color:#1b1a1f;box-shadow:${night ? `inset 2px 3px 5px #000,1px 1px 1.5px ${wash(0.3)}` : 'inset 2px 3px 5px rgba(0,0,0,.8),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93,-1px 0 0 #a09da4,1px 0 0 #ebe9ee'}}
+${EDITOR} .viz-frame{border-width:1px;border-style:solid}
 ${EDITOR} [role=tab]{position:relative;padding:3px 54px 3px 8px;border:0!important;border-radius:1px;color:#f4f4f6!important;background:${tabBlock}!important;box-shadow:inset 0 0 0 1.5px ${frame}!important;transform:none;transition:none}
 ${EDITOR} [role=tab]::before{content:"";position:absolute;right:31px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;${lampOff}}
 ${EDITOR} [role=tab]::after{content:"";position:absolute;right:5px;top:50%;width:22px;height:12px;margin-top:-6px;${key}}
@@ -337,40 +340,175 @@ ${EDITOR} .toggle-on::before{${lampOn}}`;
 }
 
 /**
- * Worn finish (Settings > Theme, `silverWornFinish`): wear drawn by SVG noise only, no picture files. Every tile has
- * a fixed seed and is rastered once by the browser as a background or mask image: the same marks on every render,
- * no animation, nothing on the knob's hot path. Wear follows the controls, where fingers rub (owner 2026-12-21): key
- * edges and the panel right around them, a ring at each knob skirt, the knob print on the side facing its knob.
- * Open panel, display windows, values, fields and key legends are not touched.
+ * Worn finish (Settings > Theme, `silverWornFinish`). Where the wear sits is read off a museum photo of a hard-used
+ * 303 (owner 2026-12-21; thoughts/shared/research/worn-303-surface-analysis-2026-12-21.md) and follows the owner's
+ * verdicts: only the controls that are used all the time are worn, and each one in its own way; the wear is on the
+ * panel right around a control, never on its cap or key face; it is chipped paint with hard edges, not a cloud; the
+ * open surface is the clean one (same paint and light as toggle off) with a few fine scratches and a little grit on
+ * top (SCRATCHES: one sheet the size of the window, never tiled; no mottle, no stains, no flaked case edge); the
+ * print goes with the paint: a legend is missing exactly where a bare area or chip passes over it.
+ * So every worn control has its own drawing, set by hand below (KNOB_WEAR, KEY_WEAR): where the paint is gone, which
+ * islands of paint survive, where the dirt sits. Only the small facets of a chipped edge come from a fixed number
+ * sequence. Static SVG pictures: the same marks on every render, no animation, nothing on the knob's hot path.
  */
 const svgUrl = (body: string, size = ''): string =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' ${size}>${body}</svg>`)}")`;
-/** Noise cut to patches: alpha = gain * noise + offset. `inside` keeps only the patches that fall on the drawn shape. */
-const patches = (id: string, frequency: string, seed: number, gain: number, offset: number, inside = false): string =>
-  `<filter id='${id}' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='${frequency}' numOctaves='2' seed='${seed}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 ${gain} 0 0 0 ${offset}'${inside ? " result='n'/><feComposite in='SourceGraphic' in2='n' operator='in'" : ''}/></filter>`;
-/** Patches of a ring: where the silver paint is rubbed off around a knob skirt. */
-const RUB_MASK = svgUrl(`${patches('r', '0.045', 606, 8, -3.3)}<rect width='100%' height='100%' filter='url(#r)'/>`, "width='96' height='96'");
-/** A key's rubbed edges and corners. No size of its own: it is drawn at the size of the key it paints. */
-const keyWear = (night: boolean, seed: number): string => svgUrl(
-  `${patches('k', '0.09 0.12', seed, 8, -3.7, true)}<g filter='url(#k)' fill='${night ? '#8a8a90' : '#3a2f24'}' opacity='${night ? 0.4 : 0.5}'><rect width='100%' height='100%' fill='none' stroke='${night ? '#8a8a90' : '#3a2f24'}' stroke-width='5'/><circle r='5'/><circle cx='100%' r='5'/><circle cy='100%' r='5'/><circle cx='100%' cy='100%' r='5'/></g>`);
-const KEY_WEAR_SEEDS = [303, 808, 909] as const;
-/** Print rubbed on the side that faces the knob below it. The chips keep 70 % of the ink (4.5:1 on the panel), so a worn legend still reads. */
-const PRINT_MASK = svgUrl(`${patches('p', '0.13 0.19', 404, -9, 5)}<rect width='100%' height='56%' fill='#fff'/><rect y='55%' width='100%' height='45%' fill='#fff' opacity='.7'/><rect y='55%' width='100%' height='45%' filter='url(#p)'/>`);
-/** Wear sits on and around the controls only; the open panel stays clean. */
+type Point = readonly [number, number];
+type Spot = readonly [x: number, y: number, size: number];
+/** A fixed number sequence for the facets of a chipped edge. */
+const dice = (seed: number) => (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+/** A chipped paint edge through hand-set corners: straight facets 3 to 8 px long, each knocked in or out, a deeper bite now and then. */
+function chipped(corners: readonly Point[], roll: () => number, rough = 2.4): string {
+  const out: string[] = [];
+  corners.forEach(([x, y], index) => {
+    const [nextX, nextY] = corners[(index + 1) % corners.length];
+    const length = Math.hypot(nextX - x, nextY - y) || 1;
+    for (let at = 0; at < length; at += 3 + roll() * 5) {
+      const off = roll() < 0.14 ? -rough * 2.4 : (roll() - 0.5) * 2 * rough;
+      out.push(`${(x + ((nextX - x) * at - (nextY - y) * off) / length).toFixed(1)} ${(y + ((nextY - y) * at + (nextX - x) * off) / length).toFixed(1)}`);
+    }
+  });
+  return `M${out.join('L')}Z`;
+}
+/** A surviving island of paint (inside a bare area) or a stray chip (outside it): an uneven shape of 5 to 7 corners at a hand-set spot. */
+function spot([x, y, size]: Spot, roll: () => number): string {
+  const corners = 5 + Math.floor(roll() * 3);
+  return chipped(Array.from({ length: corners }, (_, index): Point => {
+    const angle = ((index + roll() * 0.6) / corners) * 2 * Math.PI;
+    const radius = size * (0.55 + roll() * 0.7);
+    return [x + radius * 1.3 * Math.cos(angle), y + radius * 0.8 * Math.sin(angle)];
+  }), roll, size / 6);
+}
+const polar = (profile: readonly Point[]): Point[] => profile.map(([degrees, radius]) => [radius * Math.cos((degrees * Math.PI) / 180), radius * Math.sin((degrees * Math.PI) / 180)]);
+/** Bare material and dirt, day and night (night: a subdued version, slightly lighter than the dark panel). */
+const bare = (night: boolean): string => (night ? "fill='#9a9aa6' fill-opacity='.24' stroke='#000' stroke-opacity='.5'" : "fill='#efede7' fill-opacity='.94' stroke='#5a554e' stroke-opacity='.34'");
+const DIRT = ['#3d342a', '#000'] as const;
+
+/**
+ * The panel around one knob, in px from the knob centre, 0 degrees to the right and 90 degrees down. `bare`: outlines
+ * of the areas where the paint is gone, as (angle, radius) corners; a radius under 33 lies under the knob face, so the
+ * paint survives up to the knob there. `spots`: islands of paint inside a bare area, stray chips outside it.
+ * `dirt`: the arc of the skirt the dirt lies against and how far it reaches out. The print has no drawing of its own: the bare areas and
+ * chips lie in front of every legend they reach, so a letter is missing exactly where the paint is gone.
+ */
+interface KnobWear { seed: number; bare: readonly (readonly Point[])[]; spots: readonly Spot[]; dirt: readonly [from: number, to: number, reach: number]}
+const KNOB_REACH = [90, 65] as const;
+/** The legends sit 32 to 47 px above the knob centre (around 270 degrees): a bare area or chip set there takes that part of the print. */
+/** Only the knobs a player turns all the time. Cutoff and Resonance are the worst and join; the others have a lobe and a few chips. */
+const KNOB_WEAR: Record<string, KnobWear> = {
+  cutoff: {
+    seed: 303,
+    bare: [[[0, 74], [18, 66], [34, 52], [52, 46], [78, 49], [98, 57], [118, 47], [138, 58], [158, 70], [178, 60], [198, 49], [216, 40], [236, 30], [250, 30], [262, 38], [272, 48], [284, 53], [296, 48], [318, 50], [340, 62]]],
+    spots: [[52, 9, 7], [-44, 27, 6], [24, 43, 4], [-52, -4, 4], [80, -14, 4], [-78, 30, 3], [-30, -52, 3], [66, 40, 3]],
+    dirt: [100, 205, 3.6],
+  },
+  resonance: {
+    seed: 808,
+    bare: [[[4, 47], [26, 56], [46, 63], [68, 52], [92, 45], [114, 53], [138, 61], [162, 74], [184, 78], [204, 60], [224, 45], [244, 50], [258, 46], [266, 30], [306, 30], [322, 43], [344, 54]]],
+    spots: [[-56, 16, 8], [36, 34, 5], [-38, -20, 4], [-10, 47, 3], [70, 8, 4], [62, -34, 3], [40, 58, 3]],
+    dirt: [135, 240, 3.2],
+  },
+  envMod: {
+    seed: 909,
+    bare: [[[100, 30], [108, 45], [128, 55], [152, 63], [178, 66], [198, 46], [214, 30]], [[286, 30], [292, 48], [306, 50], [328, 44], [338, 44], [358, 51], [14, 43], [26, 30]]],
+    spots: [[-46, 22, 5], [-70, -8, 3], [56, 22, 3], [16, 52, 4], [-20, -48, 2.5]],
+    dirt: [115, 185, 2.6],
+  },
+  decay: {
+    seed: 606,
+    bare: [[[18, 30], [28, 46], [50, 55], [74, 49], [96, 41], [106, 30]]],
+    spots: [[40, 34, 4], [-48, 30, 5], [-58, 12, 3], [62, -6, 3], [-36, 50, 2.5], [9, -40, 4]],
+    dirt: [70, 140, 2.2],
+  },
+  tuning: {
+    seed: 202,
+    bare: [[[298, 30], [314, 44], [338, 53], [0, 64], [22, 58], [40, 44], [54, 30]], [[150, 30], [158, 42], [176, 46], [192, 40], [200, 30]]],
+    spots: [[50, 6, 5], [-30, 44, 4], [-58, -22, 3], [30, 54, 3], [72, 26, 3], [10, -44, 3]],
+    dirt: [150, 225, 2.4],
+  },
+};
+/** The corners of a drawn outline, read back from its path. */
+const cornersOf = (path: string): number[][] => path.slice(1, -1).split('L').map((corner) => corner.split(' ').map(Number));
+/**
+ * Owner: "a little less polygonal and more organic and rounded". Every drawn outline (bare areas, chips, dirt, key
+ * wear) goes through here: the corners stay where they are and become the control points of one closed curve, so
+ * an edge is uneven lobes and bays with no straight facet and no sharp corner.
+ */
+const rounded = (paths: string): string => paths.split('Z').filter(Boolean).map((path) => {
+  const corners = cornersOf(`${path}Z`);
+  const mid = (index: number): string => { const [x1, y1] = corners[index % corners.length]; const [x2, y2] = corners[(index + 1) % corners.length]; return `${((x1 + x2) / 2).toFixed(1)} ${((y1 + y2) / 2).toFixed(1)}`; };
+  return `M${mid(corners.length - 1)}${corners.map(([x, y], index) => `Q${x} ${y} ${mid(index)}`).join('')}Z`;
+}).join('');
+const inside = ([x, y]: number[], shape: number[][]): boolean =>
+  shape.reduce((hit, [x1, y1], index) => { const [x2, y2] = shape[(index + shape.length - 1) % shape.length]; return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !hit : hit; }, false);
+/**
+ * The wear around one knob as two drawings. Owner: "the edges should not be in the overlaps". So no shape carries its
+ * own edge: `rim` holds only the outlines and lies under the `fill` drawings of ALL knobs; every fill is one opaque
+ * tone. Where two bare shapes overlap (inside one knob or between neighbours) the fills cover the outlines between
+ * them and the tone stays the same; only the outer half of the outline of the combined shape is left to see.
+ * A spot that lies wholly inside a bare area is an island of paint (a hole); any other spot is a chip that merges.
+ */
+function knobWear(night: boolean, { seed, bare: areas, spots, dirt: [from, to, reach] }: KnobWear, layer: 'rim' | 'fill'): string {
+  const roll = dice(seed);
+  const [width, height] = KNOB_REACH;
+  const size = `width='${width * 2}' height='${height * 2}' viewBox='${-width} ${-height} ${width * 2} ${height * 2}'`;
+  const lobes = areas.map((area) => chipped(polar(area), roll));
+  const chips = spots.map((place) => spot(place, roll));
+  if (layer === 'rim') return svgUrl(`<path d='${rounded([...lobes, ...chips].join(''))}' fill='none' stroke='${night ? '#000' : '#5a554e'}' stroke-opacity='${night ? 0.5 : 0.34}' stroke-width='1.2'/>`, size);
+  const shapes = lobes.map(cornersOf);
+  const island = (chip: string): boolean => shapes.some((shape) => cornersOf(chip).every((corner) => inside(corner, shape)));
+  // The dirt: thickest in the middle of its arc, running out to nothing at both ends; a thin wider smudge behind it.
+  const crescent = (out: number): string => chipped(polar([...Array.from({ length: 13 }, (_, step): Point => [from + ((to - from) * step) / 12, 33 + out * Math.sin((Math.PI * step) / 12) ** 0.6]), [to, 31], [from, 31]]), roll, 0.9);
+  return svgUrl(`<g fill='${night ? '#3a3b45' : '#efede7'}'><path d='${rounded([...lobes, ...chips.filter(island)].join(''))}' fill-rule='evenodd'/><path d='${rounded(chips.filter((chip) => !island(chip)).join(''))}'/></g><path d='${rounded(crescent(reach * 1.8))}' fill='${DIRT[night ? 1 : 0]}' opacity='${night ? 0.3 : 0.16}'/><path d='${rounded(crescent(reach))}' fill='${DIRT[night ? 1 : 0]}' opacity='${night ? 0.75 : 0.62}'/>`, size);
+}
+
+/**
+ * The panel just outside one key: a 96px tile whose outer 12px ring is drawn as a border image outside the key's box
+ * (the key is the 72px middle and is never drawn). `bare`: chipped paint at the key's edge; `seam`: dirt in the gap.
+ * The key's print is on its face, and the face is never worn: the print stays whole.
+ */
+interface KeyWear { seed: number; bare: readonly (readonly Point[])[]; seam: string}
+/** Only the two keys that are hit all the time: the transport. Play Song doubles as Stop. */
+const KEY_WEAR: Record<string, KeyWear> = {
+  'play-song': { seed: 404, bare: [[[3, 70], [12, 68], [12, 84], [64, 84], [76, 89], [56, 94], [30, 91], [11, 95], [2, 88]], [[70, 5], [85, 2], [93, 9], [84, 12], [72, 12]]], seam: 'M11.2 58V84.9H52' },
+  'play-pattern': { seed: 505, bare: [[[48, 84], [84, 84], [84, 72], [91, 75], [94, 88], [80, 93], [60, 90]], [[2, 30], [9, 28], [12, 45], [4, 49]]], seam: 'M62 84.9H84.8V68' },
+};
+const keyWear = (night: boolean, { seed, bare: areas, seam }: KeyWear): string => {
+  const roll = dice(seed);
+  return svgUrl(`<path d='${rounded(areas.map((area) => chipped(area, roll, 1.3)).join(''))}' ${bare(night)} stroke-width='.5'/><path d='${seam}' fill='none' stroke='${DIRT[night ? 1 : 0]}' stroke-width='1.5' opacity='${night ? 0.8 : 0.55}'/>`, "width='96' height='96'");
+};
+/**
+ * The open surface: a few fine scratches (hand-set, x1 y1 x2 y2 on a 1600 by 1000 sheet that covers the window) and
+ * a little grit. One sheet fixed to the window, never tiled; each scratch is a dark hairline with a light edge.
+ */
+const SCRATCHES: readonly (readonly [number, number, number, number])[] = [
+  [112, 208, 171, 226], [396, 71, 418, 132], [640, 318, 742, 301], [905, 142, 931, 149], [1180, 402, 1262, 447], [1422, 96, 1436, 171],
+  [268, 574, 301, 566], [512, 702, 604, 741], [838, 611, 849, 668], [1066, 792, 1151, 779], [1335, 655, 1362, 702], [188, 871, 262, 889], [727, 915, 751, 948], [1490, 884, 1548, 861],
+];
+const scratchSheet = (night: boolean): string => {
+  const roll = dice(1982);
+  const grit = Array.from({ length: 110 }, () => `<circle cx='${(roll() * 1600).toFixed(0)}' cy='${(roll() * 1000).toFixed(0)}' r='${(0.4 + roll() * 0.6).toFixed(2)}'/>`).join('');
+  const lines = (shift: number): string => SCRATCHES.map(([x1, y1, x2, y2]) => `M${x1} ${y1 + shift}L${x2} ${y2 + shift}`).join('');
+  return svgUrl(`<g fill='none' stroke-linecap='round'><path d='${lines(0.7)}' stroke='#fff' stroke-width='.6' opacity='${night ? 0.1 : 0.55}'/><path d='${lines(0)}' stroke='${night ? '#000' : '#4b4640'}' stroke-width='.6' opacity='${night ? 0.6 : 0.3}'/></g><g fill='${night ? '#000' : '#4b4640'}' opacity='${night ? 0.5 : 0.28}'>${grit}</g>`, "viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'");
+};
+/** The scratch sheet as one more layer on top of a surface's paint; the paint under it is untouched. */
+const scratched = (css: string): string =>
+  css.replace('background-image:', 'background-image:var(--silver-scratches),').replace('background-size:', 'background-size:100% 100%,').replace('background-attachment:', 'background-attachment:fixed,');
 function wearCss(night: boolean): string {
-  const key = `${ROOT} :is(button,select,[role=tab],[role=button],.toggle-switch)`;
-  const rubbed = night ? 'rgba(138,138,146,.5)' : 'rgba(66,60,58,.85)';
-  // Text-only print over a knob: a label that wraps a control is not masked.
-  const print = `${ROOT} .knob-label,${EDITOR} label:not(:has(*))`;
-  return `${ROOT}{--silver-key-wear:${keyWear(night, KEY_WEAR_SEEDS[0])}}
-${key}:nth-child(3n+2){--silver-key-wear:${keyWear(night, KEY_WEAR_SEEDS[1])}}
-${key}:nth-child(3n){--silver-key-wear:${keyWear(night, KEY_WEAR_SEEDS[2])}}
-/* Under the drawn knob face (a later positioned sibling): strongest at the skirt, fading outwards. */
-${ROOT} .knob-body:has(>.db303-face)::before{content:"";position:absolute;inset:-8px;border-radius:50%;pointer-events:none;background:radial-gradient(circle closest-side,transparent 68%,${rubbed} 75%,transparent 100%);mask-image:${RUB_MASK};mask-size:100% 100%}
-${ROOT} .knob-container:nth-child(3n+2) .knob-body::before{transform:rotate(128deg);mask-size:83% 121%}
-${ROOT} .knob-container:nth-child(3n) .knob-body::before{transform:rotate(247deg);mask-size:131% 90%}
-${print}{mask-image:${PRINT_MASK};mask-size:67px 100%}
-${ROOT} .knob-container:nth-child(2n) .knob-label{mask-position:23px 0}`;
+  // Only inside the 303 case: its knobs have free panel around them and share the case's stacking context.
+  const knob = (param: string): string => `${EDITOR} .knob-container[data-param=${param}]`;
+  const [width, height] = KNOB_REACH;
+  /* The panel around a knob, never the knob: owner: "the grit should cover labels, as they would be worn off there
+     so put the wear in front of the labels". The print lies on the paint, so the wear layers lie in front of all the
+     print of the case (z-index 1 and 2 inside the case's own stacking context) and in front of the value
+     readout under a knob, behind every knob face and under every switch with its lamp (flex items and the positioned switch lifted to z-index 3); the mask is empty inside the 33px radius of the drawn knob face. A key's wear is a border image drawn outside its box only (outset, no fill): no
+     element, no layout, no hit area; 3px to the sides, so the wear of two neighbouring keys (6px apart) never meets. The key is positioned, so
+     its wear also lies in front of panel print beside it; its own print is on the clean face and stays whole. */
+  return `${ROOT}{--silver-scratches:${scratchSheet(night)}}
+${Object.entries(KNOB_WEAR).map(([param, wear]) => `${(['rim', 'fill'] as const).map((layer) => `${knob(param)}>.knob-body::${layer === 'rim' ? 'after' : 'before'}{content:"";position:absolute;z-index:${layer === 'rim' ? 1 : 2};left:50%;top:50%;width:${width * 2}px;height:${height * 2}px;margin:${-height}px 0 0 ${-width}px;pointer-events:none;background:${knobWear(night, wear, layer)} center/100% 100% no-repeat;mask-image:radial-gradient(circle,transparent 33px,#000 33.5px)}`).join('\n')}`).join('\n')}
+${EDITOR} :is(.knob-body>*,.toggle-switch){z-index:3}
+${Object.entries(KEY_WEAR).map(([key, wear]) => `${ROOT} [data-transport=${key}]{border-style:solid!important;border-image:${keyWear(night, wear)} 12/7px 3px 9px 3px/7px 3px 9px 3px stretch!important;position:relative}`).join('\n')}
+${EDITOR}{isolation:isolate}`;
 }
 
 /** The display window frame (`.scm-lcd` of the reference drawings) on the pattern editor, the scopes strip and every visualizer frame. */
@@ -388,17 +526,19 @@ ${LCD_GLASS}::after{content:"";position:absolute;inset:0;z-index:30;pointer-even
 }
 
 function lookCss(theme: Theme, rig: LightRig | null, worn: boolean): string {
+  const paint = (css: string): string => (worn ? scratched(css) : css);
   const vars = Object.entries(theme.colors)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
     .map(([key, value]) => `--color-${kebab(key)}:${value}!important`);
   // background-image only: each surface keeps its own background-color, so hover and active fills still work.
-  const metal = rig
+  const metal = paint(rig
     ? `background-image:${NIGHT_POOL},${NIGHT_UNLIT},${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE};background-size:auto,auto,auto,160px 160px;background-attachment:fixed,fixed,scroll,scroll`
-    : `background-image:${FLAKE_IMAGE},${SILVER_POOL},${SILVER_SHADE};background-size:160px 160px,auto,auto;background-attachment:scroll,fixed,fixed`;
+    : `background-image:${FLAKE_IMAGE},${SILVER_POOL},${SILVER_SHADE};background-size:160px 160px,auto,auto;background-attachment:scroll,fixed,fixed`);
   return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
 ${SURFACES},${MORE_SURFACES}{${metal}}
 ${INLINE_SURFACES}{${metal.replace(/;/g, '!important;')}!important}
 ${lcdCss(rig !== null)}
+${silverVisualizerCss(rig !== null)}
 ${EDITOR},${ROOT} .synth-editor-container{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
 ${ROOT} .synth-editor-container{border-color:${rig ? '#000' : '#85787d'}!important}
 ${controlCss(rig !== null, worn)}`;

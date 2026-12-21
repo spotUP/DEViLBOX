@@ -46,6 +46,7 @@ import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { DeltaMusic1Engine } from '@/engine/deltamusic1/DeltaMusic1Engine';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ── DM1 instrument header byte offsets ─────────────────────────────────────
 
 const OFF_ATTACK_STEP    =  0;
@@ -519,11 +520,10 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
       const mid = h / 2;
 
       // Background
-      ctx.fillStyle = '#0a0e14';
-      ctx.fillRect(0, 0, w, h);
+      clearPlot(ctx, w, h, '#0a0e14');
 
       // Center line
-      ctx.strokeStyle = '#1a2a3a';
+      ctx.strokeStyle = plotGrid('#1a2a3a');
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, mid);
@@ -531,7 +531,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
       ctx.stroke();
 
       // Waveform: sampleData entries are signed 8-bit (-128..127)
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = plotInk(accent);
       ctx.lineWidth = 1;
       ctx.beginPath();
       const step = Math.max(1, Math.floor(sd.length / w));

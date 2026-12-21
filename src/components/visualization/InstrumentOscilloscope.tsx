@@ -12,9 +12,9 @@
 import React, { useRef, useEffect, useCallback, useState, useLayoutEffect } from 'react';
 import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
-import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getToneEngine } from '@engine/ToneEngine';
+import { clearPlot, plotDisplay, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface InstrumentOscilloscopeProps {
   instrumentId: number;
@@ -104,9 +104,12 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
       ctx.fillStyle = backgroundColor;
       ctx.fillRect(0, 0, logicalWidth, height);
     }
+    if (plotDisplay()) {
+      clearPlot(ctx, logicalWidth, height, backgroundColor);
+    }
 
     // Draw center line
-    ctx.strokeStyle = resolveColor('var(--color-border-light)');
+    ctx.strokeStyle = plotGrid('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -115,7 +118,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
 
     if (!analyser) {
       // Draw "no analyser" warning (should never happen - getInstrumentAnalyser always creates one)
-      ctx.fillStyle = `${color}80`;
+      ctx.fillStyle = `${plotInk(color)}80`;
       ctx.font = '10px monospace';
       ctx.textAlign = 'center';
       ctx.fillText(`No analyser for instrument ${instrumentId}`, logicalWidth / 2, height / 2 - 5);
@@ -128,7 +131,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
 
     // Idle state: draw a subtle static waveform hint with debug info
     if (!hasActivity) {
-      ctx.strokeStyle = `${color}30`; // Very transparent
+      ctx.strokeStyle = `${plotInk(color)}30`; // Very transparent
       ctx.lineWidth = 1;
       ctx.beginPath();
       const cycles = 3;
@@ -141,7 +144,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
       ctx.stroke();
 
       // Debug: show peak level
-      ctx.fillStyle = `${color}60`;
+      ctx.fillStyle = `${plotInk(color)}60`;
       ctx.font = '9px monospace';
       ctx.textAlign = 'left';
       ctx.fillText(`Peak: ${peak.toFixed(4)}`, 4, height - 4);
@@ -153,9 +156,9 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
     let gradient = gradientCache.get(gradientKey);
     if (!gradient) {
       gradient = ctx.createLinearGradient(0, 0, 0, height);
-      gradient.addColorStop(0, color);
-      gradient.addColorStop(0.5, color);
-      gradient.addColorStop(1, color);
+      gradient.addColorStop(0, plotInk(color));
+      gradient.addColorStop(0.5, plotInk(color));
+      gradient.addColorStop(1, plotInk(color));
       gradientCache.set(gradientKey, gradient);
     }
 
@@ -184,7 +187,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
     ctx.stroke();
 
     // Optional: Add glow effect
-    ctx.shadowColor = color;
+    ctx.shadowColor = plotInk(color);
     ctx.shadowBlur = 4;
     ctx.stroke();
     ctx.shadowBlur = 0;

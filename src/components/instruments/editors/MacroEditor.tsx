@@ -16,11 +16,12 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { FurnaceMacroType, type FurnaceMacro } from '@typedefs/instrument';
 import { RotateCcw, Plus, Minus, Repeat, Flag, Zap } from 'lucide-react';
-import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { withAlpha } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 import { macroCode, type MacroRange } from '@/lib/furnace/chipMacroProfiles';
 
 import { Button } from '../../ui/Button';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface MacroEditorProps {
@@ -256,11 +257,10 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     const range = maxValue - minValue;
 
     // Background
-    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, 'var(--color-bg-secondary)');
 
     // Horizontal grid lines (4 divisions)
-    ctx.strokeStyle = resolveColor('var(--color-border)');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = (h / 4) * i;
@@ -270,7 +270,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     // Zero line for bipolar macros
     if (bipolar && minValue < 0) {
       const zeroY = h * (maxValue / range);
-      ctx.strokeStyle = resolveColor('var(--color-border-light)');
+      ctx.strokeStyle = plotGrid('var(--color-border-light)');
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(w, zeroY); ctx.stroke();
     }
@@ -281,11 +281,11 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
       ARP_NOTE_REFS.forEach(ref => {
         if (ref.value < minValue || ref.value > maxValue) return;
         const y = h - ((ref.value - minValue) / range) * h;
-        ctx.strokeStyle = withAlpha(ref.color, ref.alpha);
+        ctx.strokeStyle = withAlpha(plotInk(ref.color, 2), ref.alpha);
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
         // Label at left edge
-        ctx.fillStyle = withAlpha(ref.color, ref.alpha);
+        ctx.fillStyle = withAlpha(plotInk(ref.color, 2), ref.alpha);
         ctx.font = '8px monospace';
         ctx.fillText(ref.label, 3, y - 1);
       });
@@ -293,7 +293,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     }
 
     // Vertical grid (every 4 steps)
-    ctx.strokeStyle = resolveColor('var(--color-border)');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth = 1;
     for (let i = 0; i < macro.data.length; i += 4) {
       const x = (i / macro.data.length) * w;
@@ -304,7 +304,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     if (macro.loop >= 0 && macro.loop < macro.data.length) {
       const loopX = (macro.loop / macro.data.length) * w;
       const releaseX = macro.release >= 0 ? (macro.release / macro.data.length) * w : w;
-      ctx.fillStyle = withAlpha(resolveColor('var(--color-accent-highlight)'), 0.10);
+      ctx.fillStyle = withAlpha(plotInk('var(--color-accent-highlight)', 1), 0.10);
       ctx.fillRect(loopX, 0, releaseX - loopX, h);
     }
 
@@ -317,8 +317,8 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
       const y = h - barHeight;
 
       const isHovered = hoveredStep?.step === i;
-      ctx.fillStyle   = isHovered ? resolveColor('var(--color-text)') : resolveColor(color);
-      ctx.strokeStyle = withAlpha(resolveColor('var(--color-text)'), isHovered ? 0.4 : 0.15);
+      ctx.fillStyle   = isHovered ? plotInk('var(--color-text)', 1) : plotInk(color);
+      ctx.strokeStyle = withAlpha(plotInk('var(--color-text)'), isHovered ? 0.4 : 0.15);
       ctx.lineWidth = 1;
       ctx.fillRect(x + 1, y, barWidth - 2, barHeight);
       ctx.strokeRect(x + 1, y, barWidth - 2, barHeight);
@@ -327,11 +327,11 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     // Loop point marker
     if (macro.loop >= 0 && macro.loop < macro.data.length) {
       const loopX = (macro.loop / macro.data.length) * w;
-      ctx.strokeStyle = resolveColor('var(--color-accent-highlight)');
+      ctx.strokeStyle = plotInk('var(--color-accent-highlight)', 1);
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(loopX, 0); ctx.lineTo(loopX, h); ctx.stroke();
       // Arrow pointing down
-      ctx.fillStyle = resolveColor('var(--color-accent-highlight)');
+      ctx.fillStyle = plotInk('var(--color-accent-highlight)', 1);
       ctx.beginPath();
       ctx.moveTo(loopX - 6, 10); ctx.lineTo(loopX, 0); ctx.lineTo(loopX + 6, 10);
       ctx.closePath(); ctx.fill();
@@ -340,21 +340,21 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     // Release point marker
     if (macro.release >= 0 && macro.release < macro.data.length) {
       const releaseX = (macro.release / macro.data.length) * w;
-      ctx.strokeStyle = resolveColor('var(--color-error)');
+      ctx.strokeStyle = plotInk('var(--color-error)', 3);
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(releaseX, 0); ctx.lineTo(releaseX, h); ctx.stroke();
       // Square marker
-      ctx.fillStyle = resolveColor('var(--color-error)');
+      ctx.fillStyle = plotInk('var(--color-error)', 3);
       ctx.fillRect(releaseX - 5, 5, 10, 10);
     }
 
     // Playback cursor (yellow diamond + line)
     if (typeof playbackPosition === 'number' && playbackPosition >= 0 && playbackPosition < macro.data.length) {
       const px = ((playbackPosition + 0.5) / macro.data.length) * w;
-      ctx.strokeStyle = resolveColor('var(--color-warning)');
+      ctx.strokeStyle = plotInk('var(--color-warning)', 2);
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
-      ctx.fillStyle = resolveColor('var(--color-warning)');
+      ctx.fillStyle = plotInk('var(--color-warning)', 2);
       ctx.beginPath();
       ctx.moveTo(px, 4);
       ctx.lineTo(px - 5, 14);

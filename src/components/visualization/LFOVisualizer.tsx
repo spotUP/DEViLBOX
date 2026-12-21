@@ -16,6 +16,7 @@ import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useVisualizationStore } from '@stores/useVisualizationStore';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 type LFOWaveform = 'sine' | 'triangle' | 'sawtooth' | 'square';
 
@@ -98,7 +99,7 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     const dpr = canvasPixelRatio();
@@ -134,11 +135,10 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
       });
 
       // Clear
-      ctx.fillStyle = resolveColor(backgroundColor); // canvas ignores var(...) strings
-      ctx.fillRect(0, 0, logicalWidth, height);
+      clearPlot(ctx, logicalWidth, height, backgroundColor);
 
       // Center line
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.strokeStyle = plotGrid('rgba(255,255,255,0.08)');
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padding.left, centerY);
@@ -146,7 +146,7 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
       ctx.stroke();
 
       // Draw waveform
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = plotInk(color);
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -162,7 +162,7 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
       ctx.stroke();
 
       // Glow
-      ctx.shadowColor = color;
+      ctx.shadowColor = plotInk(color);
       ctx.shadowBlur = 4;
       ctx.stroke();
       ctx.shadowBlur = 0;
@@ -172,20 +172,20 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
       const value = getWaveformValue(waveform, phaseRef.current);
       const dotY = centerY - value * amplitude;
 
-      ctx.fillStyle = dotColor;
-      ctx.shadowColor = dotColor;
+      ctx.fillStyle = plotInk(dotColor, 1);
+      ctx.shadowColor = plotInk(dotColor, 1);
       ctx.shadowBlur = 8;
       ctx.beginPath();
       ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = plotInk(color);
       ctx.lineWidth = 1;
       ctx.stroke();
 
       // Labels
-      ctx.fillStyle = resolveColor('var(--color-text-muted)');
+      ctx.fillStyle = plotInk('var(--color-text-muted)');
       ctx.font = '9px monospace';
       ctx.textAlign = 'left';
       ctx.fillText(label, padding.left, height - 2);

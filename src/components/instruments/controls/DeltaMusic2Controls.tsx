@@ -36,6 +36,7 @@ import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { writeWaveformByte } from '@/lib/jamcracker/waveformDraw';
 import { DeltaMusic2Engine } from '@/engine/deltamusic2/DeltaMusic2Engine';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ── DM2 instrument header byte offsets ─────────────────────────────────────
 
 /** Volume table starts at +6; each entry is 3 bytes. */
@@ -385,10 +386,9 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     const h = cssH;
     const mid = h / 2;
 
-    ctx.fillStyle = '#0a0e14';
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, '#0a0e14');
 
-    ctx.strokeStyle = '#1a2a3a';
+    ctx.strokeStyle = plotGrid('#1a2a3a');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, mid);
@@ -396,14 +396,14 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     ctx.stroke();
 
     if (!wavePCM || wavePCM.length === 0) {
-      ctx.fillStyle = '#4a5a6a';
+      ctx.fillStyle = plotInk('#4a5a6a');
       ctx.font = '12px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('No waveform data', w / 2, mid);
       return;
     }
 
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = plotInk(accent);
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = 0; x < w; x++) {

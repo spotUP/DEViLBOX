@@ -12,8 +12,8 @@
  */
 
 import React, { useRef, useEffect } from 'react';
-import { resolveColor } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
+import { clearPlot, plotInk } from '@components/visualization/plotDisplay';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -84,8 +84,7 @@ export const WaveformThumbnail: React.FC<WaveformThumbnailProps> = (props) => {
     ctx.scale(dpr, dpr);
 
     // Background
-    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, 'var(--color-bg-secondary)');
 
     // Get normalised data (0..1)
     let normData: number[];
@@ -101,14 +100,14 @@ export const WaveformThumbnail: React.FC<WaveformThumbnailProps> = (props) => {
     if (drawStyle === 'bar') {
       // Bar chart style (like MacroEditor)
       const bw = w / normData.length;
-      ctx.fillStyle = color;
+      ctx.fillStyle = plotInk(color);
       normData.forEach((v, i) => {
         const bh = v * h;
         ctx.fillRect(i * bw, h - bh, bw - 0.5, bh);
       });
     } else {
       // Smooth line
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = plotInk(color);
       ctx.lineWidth   = 1.5;
       ctx.lineJoin    = 'round';
       ctx.beginPath();
@@ -120,7 +119,7 @@ export const WaveformThumbnail: React.FC<WaveformThumbnailProps> = (props) => {
       ctx.stroke();
 
       // Subtle area fill under the line
-      ctx.fillStyle = `${color}22`;
+      ctx.fillStyle = `${plotInk(color)}22`;
       ctx.lineTo(w, h);
       ctx.lineTo(0, h);
       ctx.closePath();

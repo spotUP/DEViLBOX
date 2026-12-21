@@ -36,10 +36,11 @@
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Repeat, Flag, Zap, Minus, Plus, RotateCcw } from 'lucide-react';
-import { resolveColor, withAlpha } from '@components/ui/controlColor';
+import { withAlpha } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 
 import { Button } from '../../ui/Button';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 export interface SequencePreset {
@@ -190,11 +191,10 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     const h = height;
 
     // Background
-    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, 'var(--color-bg-secondary)');
 
     // Horizontal grid
-    ctx.strokeStyle = resolveColor('var(--color-border)');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth   = 1;
     for (let i = 0; i <= 4; i++) {
       const y = (h / 4) * i;
@@ -204,7 +204,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     // Zero line for bipolar
     if (bipolar && min < 0) {
       const zeroY = h * (max / range);
-      ctx.strokeStyle = resolveColor('var(--color-border-light)');
+      ctx.strokeStyle = plotGrid('var(--color-border-light)');
       ctx.lineWidth   = 1;
       ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(w, zeroY); ctx.stroke();
     }
@@ -215,10 +215,10 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
       NOTE_REFS.forEach(ref => {
         if (ref.value < min || ref.value > max) return;
         const y = h - ((ref.value - min) / range) * h;
-        ctx.strokeStyle = withAlpha(ref.color, ref.alpha);
+        ctx.strokeStyle = withAlpha(plotInk(ref.color, 2), ref.alpha);
         ctx.lineWidth   = 1;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-        ctx.fillStyle = withAlpha(ref.color, ref.alpha);
+        ctx.fillStyle = withAlpha(plotInk(ref.color, 2), ref.alpha);
         ctx.font      = '8px monospace';
         ctx.fillText(ref.label, 3, y - 1);
       });
@@ -226,7 +226,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     }
 
     // Vertical grid (every 4 steps)
-    ctx.strokeStyle = resolveColor('var(--color-border)');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth   = 1;
     for (let i = 0; i < data.length; i += 4) {
       const x = (i / data.length) * w;
@@ -237,7 +237,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     if (loop >= 0 && loop < data.length) {
       const loopX = (loop / data.length) * w;
       const endX  = end >= 0 ? (end / data.length) * w : w;
-      ctx.fillStyle = withAlpha(resolveColor('var(--color-accent-highlight)'), 0.10);
+      ctx.fillStyle = withAlpha(plotInk('var(--color-accent-highlight)', 1), 0.10);
       ctx.fillRect(loopX, 0, endX - loopX, h);
     }
 
@@ -250,8 +250,8 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
       const y    = h - barH;
 
       const isHovered = hoveredStep?.step === i;
-      ctx.fillStyle   = isHovered ? resolveColor('var(--color-text)') : resolveColor(color);
-      ctx.strokeStyle = withAlpha(resolveColor('var(--color-text)'), isHovered ? 0.4 : 0.12);
+      ctx.fillStyle   = isHovered ? plotInk('var(--color-text)', 1) : plotInk(color);
+      ctx.strokeStyle = withAlpha(plotInk('var(--color-text)'), isHovered ? 0.4 : 0.12);
       ctx.lineWidth   = 1;
       ctx.fillRect  (x + 1, y, barWidth - 2, barH);
       ctx.strokeRect(x + 1, y, barWidth - 2, barH);
@@ -260,10 +260,10 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     // Loop marker (blue arrow down)
     if (loop >= 0 && loop < data.length) {
       const lx = (loop / data.length) * w;
-      ctx.strokeStyle = resolveColor('var(--color-accent-highlight)');
+      ctx.strokeStyle = plotInk('var(--color-accent-highlight)', 1);
       ctx.lineWidth   = 2;
       ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, h); ctx.stroke();
-      ctx.fillStyle = resolveColor('var(--color-accent-highlight)');
+      ctx.fillStyle = plotInk('var(--color-accent-highlight)', 1);
       ctx.beginPath();
       ctx.moveTo(lx - 6, 10); ctx.lineTo(lx, 0); ctx.lineTo(lx + 6, 10);
       ctx.closePath(); ctx.fill();
@@ -272,20 +272,20 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
     // End/release marker (red square)
     if (end >= 0 && end < data.length) {
       const ex = (end / data.length) * w;
-      ctx.strokeStyle = resolveColor('var(--color-error)');
+      ctx.strokeStyle = plotInk('var(--color-error)', 3);
       ctx.lineWidth   = 2;
       ctx.beginPath(); ctx.moveTo(ex, 0); ctx.lineTo(ex, h); ctx.stroke();
-      ctx.fillStyle = resolveColor('var(--color-error)');
+      ctx.fillStyle = plotInk('var(--color-error)', 3);
       ctx.fillRect(ex - 5, 5, 10, 10);
     }
 
     // Playback cursor (yellow diamond)
     if (typeof playbackPosition === 'number' && playbackPosition >= 0 && playbackPosition < data.length) {
       const px = ((playbackPosition + 0.5) / data.length) * w;
-      ctx.strokeStyle = resolveColor('var(--color-warning)');
+      ctx.strokeStyle = plotInk('var(--color-warning)', 2);
       ctx.lineWidth   = 2;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
-      ctx.fillStyle = resolveColor('var(--color-warning)');
+      ctx.fillStyle = plotInk('var(--color-warning)', 2);
       ctx.beginPath();
       ctx.moveTo(px, 4); ctx.lineTo(px - 5, 14);
       ctx.lineTo(px, 24); ctx.lineTo(px + 5, 14);

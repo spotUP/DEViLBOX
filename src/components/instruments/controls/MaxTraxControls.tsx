@@ -32,6 +32,7 @@ import {
 import { MaxTraxEngine } from '@/engine/maxtrax/MaxTraxEngine';
 import { Button } from '@/components/ui/Button';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ─── Waveform canvas ──────────────────────────────────────────────────────────
 
 const WAVEFORM_HEIGHT = 72;
@@ -52,15 +53,16 @@ const WaveformCanvas: React.FC<{ pcm: Uint8Array }> = ({ pcm }) => {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    clearPlot(ctx, w, h, 'transparent'); // marks the canvas as a display window under a 303 look
     // Zero line
-    ctx.strokeStyle = 'rgba(128,128,160,0.22)';
+    ctx.strokeStyle = plotGrid('rgba(128,128,160,0.22)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2);
     ctx.lineTo(w, h / 2);
     ctx.stroke();
     if (pcm.length > 1) {
-      ctx.strokeStyle = WAVEFORM_COLOR;
+      ctx.strokeStyle = plotInk(WAVEFORM_COLOR);
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       for (let i = 0; i < Math.min(pcm.length, w * 2); i++) {

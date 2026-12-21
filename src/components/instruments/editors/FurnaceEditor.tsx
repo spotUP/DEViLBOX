@@ -51,6 +51,7 @@ import { EnvelopeVisualization, WaveformThumbnail, FMAlgorithmDiagram } from '@c
 import { getToneEngine } from '@engine/ToneEngine';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ============================================================================
 // CHIP-SPECIFIC PARAMETER RANGES (from Furnace insEdit.cpp)
 // ============================================================================
@@ -1462,11 +1463,10 @@ const GBEnvelopeVisualization: React.FC<{
     ctx.clearRect(0, 0, width, height);
 
     // Background
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(0, 0, width, height);
+    clearPlot(ctx, width, height, '#020617');
 
     // Grid lines
-    ctx.strokeStyle = '#1e293b';
+    ctx.strokeStyle = plotGrid('#1e293b');
     ctx.setLineDash([2, 2]);
     for (let i = 0; i <= 4; i++) {
       const y = (i / 4) * height;
@@ -1479,7 +1479,7 @@ const GBEnvelopeVisualization: React.FC<{
 
     // Draw envelope
     ctx.beginPath();
-    ctx.strokeStyle = '#34d399';
+    ctx.strokeStyle = plotInk('#34d399');
     ctx.lineWidth = 2;
 
     const startVol = envDir === 1 ? 0 : envVol;
@@ -1509,7 +1509,7 @@ const GBEnvelopeVisualization: React.FC<{
 
     // Labels
     ctx.font = '9px monospace';
-    ctx.fillStyle = '#64748b';
+    ctx.fillStyle = plotInk('#64748b');
     ctx.fillText(`V:${envVol}`, 4, 12);
     ctx.fillText(`L:${envLen}`, 4, 24);
     ctx.fillText(envDir === 1 ? '↑' : '↓', width - 12, 12);

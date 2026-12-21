@@ -13,10 +13,12 @@
  * All colors come from design tokens (CSS variables). No hardcoded hex.
  */
 
+import { useThemeRevision } from '@hooks/useThemeRevision';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import type { ChipTarget } from './chipTargets';
 import { penInterpolate } from './waveformOps';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface DrawCanvasProps {
   data: number[];
@@ -40,6 +42,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({
   showZeroCrossings = false,
   onChange,
 }) => {
+  const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const lastIdxRef = useRef<number | null>(null);
@@ -64,16 +67,15 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({
     // Resolve theme colors
     const cs = getComputedStyle(canvas);
     const bgColor = cs.getPropertyValue('--color-bg').trim() || '#0f0c0c';
-    const gridColor = cs.getPropertyValue('--color-bg-secondary').trim() || '#1d1818';
-    const borderColor = cs.getPropertyValue('--color-border').trim() || '#2f2525';
-    const accentColor = cs.getPropertyValue('--color-accent-highlight').trim() || '#22d3ee';
-    const overlayColor = cs.getPropertyValue('--color-accent').trim() || '#10b981';
-    const warnColor = cs.getPropertyValue('--color-error').trim() || '#ef4444';
-    const subtleColor = cs.getPropertyValue('--color-text-subtle').trim() || '#585050';
+    const gridColor = plotGrid(cs.getPropertyValue('--color-bg-secondary').trim() || '#1d1818');
+    const borderColor = plotGrid(cs.getPropertyValue('--color-border').trim() || '#2f2525');
+    const accentColor = plotInk(cs.getPropertyValue('--color-accent-highlight').trim() || '#22d3ee');
+    const overlayColor = plotInk(cs.getPropertyValue('--color-accent').trim() || '#10b981', 1);
+    const warnColor = plotInk(cs.getPropertyValue('--color-error').trim() || '#ef4444', 3);
+    const subtleColor = plotGrid(cs.getPropertyValue('--color-text-subtle').trim() || '#585050');
 
     // ── Background ─────────────────────────────────────────────
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, bgColor);
 
     // ── Chip constraint shading (bit-depth rows) ───────────────
     // For coarse bit depths (≤6 bits), draw horizontal bands at each allowed level.
@@ -186,7 +188,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({
     });
 
     // Overlay line
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.strokeStyle = plotInk('rgba(255,255,255,0.6)', 1);
     ctx.lineWidth = 1;
     ctx.beginPath();
     data.forEach((value, i) => {
@@ -230,7 +232,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({
         ctx.globalAlpha = 1;
       }
     }
-  }, [data, maxValue, length, height, chipTarget, compareData, chipPreviewData, showSymmetryOverlay, showZeroCrossings, dpr]);
+  }, [data, maxValue, length, height, chipTarget, compareData, chipPreviewData, showSymmetryOverlay, showZeroCrossings, dpr, themeRevision]);
 
   useEffect(() => {
     drawAll();

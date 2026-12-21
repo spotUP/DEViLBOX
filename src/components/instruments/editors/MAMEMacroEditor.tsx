@@ -25,6 +25,7 @@ import { resolveColor, withAlpha } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 
 import { Button } from '../../ui/Button';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 // ============================================================================
 // TYPES
 // ============================================================================
@@ -178,8 +179,8 @@ function SingleMacroEditor({
   const { accent: effectiveColor } = useInstrumentColors(color);
   const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
   const bgColor = resolveColor('var(--color-bg-secondary)');
-  const gridColor = resolveColor('var(--color-border)');
-  const textColor = resolveColor('var(--color-text-muted)');
+  const gridColor = plotGrid('var(--color-border)');
+  const textColor = plotInk('var(--color-text-muted)');
 
   const data = macro.data.length > 0 ? macro.data : [signed ? 0 : Math.floor(max / 2)];
   const length = data.length;
@@ -208,8 +209,7 @@ function SingleMacroEditor({
     const stepWidth = (w - pad * 2) / Math.max(1, length);
     const range = max - min;
     // Background
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, bgColor);
 
     // Grid lines
     ctx.strokeStyle = gridColor;
@@ -226,7 +226,7 @@ function SingleMacroEditor({
 
     // Zero line for signed values
     if (signed) {
-      ctx.strokeStyle = resolveColor('var(--color-border-light)');
+      ctx.strokeStyle = plotGrid('var(--color-border-light)');
       ctx.beginPath();
       ctx.moveTo(pad, h / 2);
       ctx.lineTo(w - pad, h / 2);
@@ -236,9 +236,9 @@ function SingleMacroEditor({
     // Loop point marker
     if (macro.loop >= 0 && macro.loop < length) {
       const loopX = pad + macro.loop * stepWidth;
-      ctx.fillStyle = withAlpha(resolveColor('var(--color-success)'), 0.3);
+      ctx.fillStyle = withAlpha(plotInk('var(--color-success)', 1), 0.3);
       ctx.fillRect(loopX, 0, w - loopX, h);
-      ctx.strokeStyle = resolveColor('var(--color-success)');
+      ctx.strokeStyle = plotInk('var(--color-success)', 1);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(loopX, 0);
@@ -249,7 +249,7 @@ function SingleMacroEditor({
     // Release point marker
     if (macro.release >= 0 && macro.release < length) {
       const relX = pad + macro.release * stepWidth;
-      ctx.strokeStyle = resolveColor('var(--color-warning)');
+      ctx.strokeStyle = plotInk('var(--color-warning)', 2);
       ctx.lineWidth = 2;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -272,11 +272,11 @@ function SingleMacroEditor({
         const barTop = val >= 0 ? centerY - (normalizedVal - 0.5) * (h - pad * 2) : centerY;
         const barHeight = Math.abs(val) / (max - min) * (h - pad * 2);
 
-        ctx.fillStyle = selectedStep === i ? resolveColor('var(--color-text)') : effectiveColor;
+        ctx.fillStyle = selectedStep === i ? plotInk('var(--color-text)', 1) : plotInk(effectiveColor);
         ctx.fillRect(x + 1, barTop, stepWidth - 2, barHeight);
       } else {
         // Unsigned: draw from bottom
-        ctx.fillStyle = selectedStep === i ? resolveColor('var(--color-text)') : effectiveColor;
+        ctx.fillStyle = selectedStep === i ? plotInk('var(--color-text)', 1) : plotInk(effectiveColor);
         ctx.fillRect(x + 1, h - pad - barH, stepWidth - 2, barH);
       }
 

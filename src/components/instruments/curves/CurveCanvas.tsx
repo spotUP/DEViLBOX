@@ -8,6 +8,7 @@ import type { CurveDescriptor, CurveSeries } from '@/types/synthPanel';
 import { toPixel, xFraction, xGridValues, type PlotBox } from './curveGeometry';
 import { resolveColor, withAlpha } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
+import { clearPlot, plotDisplay } from '@components/visualization/plotDisplay';
 
 /** Ink on a fixed dark hardware screen, where the app theme does not apply. */
 const SCREEN_INK = '#e4e5e8';
@@ -70,12 +71,13 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const box: PlotBox = { width, height, ...PAD };
     ctx.clearRect(0, 0, width, height);
+    const lcd = darkScreen ? null : plotDisplay(); // a fixed hardware screen keeps its own colours
     const ink = (token: string, alpha: number): string =>
-      darkScreen ? withAlpha(SCREEN_INK, alpha) : resolveColor(token);
-    ctx.fillStyle = darkScreen ? 'rgba(0,0,0,0.35)' : resolveColor('var(--color-bg)');
-    ctx.fillRect(0, 0, width, height);
+      lcd ? lcd.inks[0] : darkScreen ? withAlpha(SCREEN_INK, alpha) : resolveColor(token);
+    if (darkScreen) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, width, height); }
+    else clearPlot(ctx, width, height, 'var(--color-bg)');
 
-    ctx.strokeStyle = ink('var(--color-border)', 0.07);
+    ctx.strokeStyle = lcd ? lcd.grid : ink('var(--color-border)', 0.07);
     ctx.lineWidth = 1;
     for (const gx of xGridValues(curve)) {
       const [px] = toPixel(curve, box, gx, curve.yDomain[0]);
@@ -84,7 +86,7 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
 
     for (const s of series) {
       if (s.points.length < 2) continue;
-      const color = s.color?.startsWith('var(') ? ink(s.color, 0.4) : resolveColor(s.color ?? accent);
+      const color = lcd ? lcd.inks[series.indexOf(s) % 4] : s.color?.startsWith('var(') ? ink(s.color, 0.4) : resolveColor(s.color ?? accent);
       ctx.beginPath();
       s.points.forEach(([x, y], i) => {
         const [px, py] = toPixel(curve, box, x, y);

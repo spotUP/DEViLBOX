@@ -57,6 +57,7 @@ import type { ColumnDef, FormatChannel, FormatCell, OnCellChange } from '@/compo
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 interface SidMonControlsProps {
   config: SidMonConfig;
   onChange: (updates: Partial<SidMonConfig>) => void;
@@ -312,11 +313,10 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
     if (!ctx) return;
     const W = canvas.width;
     const H = canvas.height;
-    ctx.fillStyle = '#0a0012';
-    ctx.fillRect(0, 0, W, H);
+    clearPlot(ctx, W, H, '#0a0012');
 
     // Center line
-    ctx.strokeStyle = dim;
+    ctx.strokeStyle = plotGrid(dim);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, H / 2);
@@ -325,14 +325,14 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
 
     const data = config.pcmData;
     if (!data || data.length === 0) {
-      ctx.fillStyle = '#555';
+      ctx.fillStyle = plotInk('#555');
       ctx.font = '11px monospace';
       ctx.fillText('(no PCM data)', 8, H / 2 - 6);
       return;
     }
 
     // Waveform — treat bytes as signed 8-bit
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = plotInk(accent);
     ctx.lineWidth = 1;
     ctx.beginPath();
     const step = Math.max(1, Math.floor(data.length / W));
@@ -352,9 +352,9 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
     if (ll > 0 && ls >= 0 && ls < data.length) {
       const x1 = Math.floor((ls / data.length) * W);
       const x2 = Math.floor(((ls + ll) / data.length) * W);
-      ctx.fillStyle = accent + '22';
+      ctx.fillStyle = plotInk(accent) + '22';
       ctx.fillRect(x1, 0, Math.max(1, x2 - x1), H);
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = plotInk(accent);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x1 + 0.5, 0);

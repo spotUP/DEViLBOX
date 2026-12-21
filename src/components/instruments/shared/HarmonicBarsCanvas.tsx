@@ -5,8 +5,8 @@
 
 import React, { useRef, useEffect, useCallback } from 'react';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
-import { resolveColor } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface HarmonicBarsCanvasProps {
   /** Harmonic amplitude values, 0-1 normalized */
@@ -69,11 +69,10 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
     const { width: w, height: h } = size;
 
     // Background
-    ctx.fillStyle = resolveColor(backgroundColor);
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, backgroundColor);
 
     // Grid
-    ctx.strokeStyle = resolveColor(gridColor);
+    ctx.strokeStyle = plotGrid(gridColor);
     ctx.lineWidth = 0.5;
     for (let i = 1; i < 4; i++) {
       const y = (h / 4) * i;
@@ -94,21 +93,21 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
 
       if (gradient) {
         const grad = ctx.createLinearGradient(x, y, x, h);
-        grad.addColorStop(0, highlightColor);
-        grad.addColorStop(1, barColor);
+        grad.addColorStop(0, plotInk(highlightColor));
+        grad.addColorStop(1, plotInk(barColor));
         ctx.fillStyle = grad;
         ctx.fillRect(x, y, bw, barH);
       } else {
-        ctx.fillStyle = barColor;
+        ctx.fillStyle = plotInk(barColor);
         ctx.fillRect(x, y, bw, barH);
         // Bright top
-        ctx.fillStyle = highlightColor;
+        ctx.fillStyle = plotInk(highlightColor);
         ctx.fillRect(x, y, bw, 2);
       }
 
       // Labels
       if (showLabels && ((i + 1) % 4 === 1 || i === 0)) {
-        ctx.fillStyle = resolveColor(labelColor);
+        ctx.fillStyle = plotInk(labelColor);
         ctx.font = '9px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(String(i + 1), x + bw / 2, h - 3);
@@ -117,7 +116,7 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
 
     // Border
     if (borderColor && borderColor !== 'none') {
-      ctx.strokeStyle = borderColor;
+      ctx.strokeStyle = plotGrid(borderColor);
       ctx.lineWidth = 1;
       ctx.strokeRect(0, 0, w, h);
     }

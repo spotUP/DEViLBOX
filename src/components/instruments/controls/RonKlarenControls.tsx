@@ -19,6 +19,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel, WaveformLineCanvas } from '@components/instruments/shared';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 interface RonKlarenControlsProps {
   config: RonKlarenConfig;
   onChange: (updates: Partial<RonKlarenConfig>) => void;
@@ -181,11 +182,10 @@ const AdsrVisual: React.FC<{
     if (!ctx) return;
     const W = canvas.width;
     const H = canvas.height;
-    ctx.fillStyle = '#000a1a';
-    ctx.fillRect(0, 0, W, H);
+    clearPlot(ctx, W, H, '#000a1a');
 
     // Grid
-    ctx.strokeStyle = dimColor;
+    ctx.strokeStyle = plotGrid(dimColor);
     ctx.lineWidth = 0.5;
     for (let i = 1; i < 4; i++) {
       const x = (W / 4) * i;
@@ -196,7 +196,7 @@ const AdsrVisual: React.FC<{
     }
 
     // Draw envelope curve through 4 ADSR points
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = plotInk(color);
     ctx.lineWidth = 2;
     ctx.beginPath();
 
@@ -214,7 +214,7 @@ const AdsrVisual: React.FC<{
     ctx.stroke();
 
     // Labels
-    ctx.fillStyle = color + '88';
+    ctx.fillStyle = plotInk(color) + '88';
     ctx.font = '9px monospace';
     const labels = ['A', 'D', 'S', 'R'];
     for (let i = 0; i < Math.min(adsr.length, 4); i++) {

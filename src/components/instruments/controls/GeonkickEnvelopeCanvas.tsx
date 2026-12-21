@@ -9,8 +9,8 @@
  */
 
 import React, { useRef, useCallback, useEffect, useState } from 'react';
-import { resolveColor } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
+import { clearPlot, plotGrid, plotInk, plotWindow } from '@components/visualization/plotDisplay';
 
 export interface EnvelopePoint {
   x: number;
@@ -79,11 +79,10 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     ctx.scale(dpr, dpr);
 
     // Background
-    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
-    ctx.fillRect(0, 0, width, height);
+    clearPlot(ctx, width, height, 'var(--color-bg-secondary)');
 
     // Grid lines at 25% intervals
-    ctx.strokeStyle = resolveColor('var(--color-border)');
+    ctx.strokeStyle = plotGrid('var(--color-border)');
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const frac = i / 4;
@@ -102,7 +101,7 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     }
 
     // Axis labels
-    ctx.fillStyle = resolveColor('var(--color-text-muted)');
+    ctx.fillStyle = plotInk('var(--color-text-muted)');
     ctx.font = '9px monospace';
     ctx.textAlign = 'center';
     // X axis labels
@@ -122,7 +121,7 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     ctx.translate(10, PADDING_TOP + plotH / 2);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = 'center';
-    ctx.fillStyle = resolveColor('var(--color-text-secondary)');
+    ctx.fillStyle = plotInk('var(--color-text-secondary)');
     ctx.font = '10px sans-serif';
     ctx.fillText(yLabel, 0, 0);
     ctx.restore();
@@ -138,7 +137,7 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     }
     ctx.lineTo(toCanvasX(pts[pts.length - 1].x), toCanvasY(0));
     ctx.closePath();
-    ctx.fillStyle = accentColor + '18';
+    ctx.fillStyle = plotInk(accentColor) + '18';
     ctx.fill();
 
     // Curve line
@@ -147,7 +146,7 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
     for (let i = 1; i < pts.length; i++) {
       ctx.lineTo(toCanvasX(pts[i].x), toCanvasY(pts[i].y));
     }
-    ctx.strokeStyle = accentColor;
+    ctx.strokeStyle = plotInk(accentColor);
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -159,9 +158,9 @@ export const GeonkickEnvelopeCanvas: React.FC<GeonkickEnvelopeCanvasProps> = ({
 
       ctx.beginPath();
       ctx.arc(cx, cy, isActive ? POINT_RADIUS + 2 : POINT_RADIUS, 0, Math.PI * 2);
-      ctx.fillStyle = isActive ? resolveColor('var(--color-text)') : accentColor;
+      ctx.fillStyle = isActive ? plotInk('var(--color-text)', 1) : plotInk(accentColor);
       ctx.fill();
-      ctx.strokeStyle = resolveColor('var(--color-bg-secondary)');
+      ctx.strokeStyle = plotWindow('var(--color-bg-secondary)');
       ctx.lineWidth = 2;
       ctx.stroke();
     }

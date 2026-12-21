@@ -4,8 +4,8 @@
  */
 
 import React, { useRef, useEffect } from 'react';
-import { resolveColor } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface WaveformLineCanvasProps {
   data: number[];
@@ -30,11 +30,10 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
-    ctx.fillRect(0, 0, width, height);
+    clearPlot(ctx, width, height, 'var(--color-bg-secondary)');
 
     // centre line
-    ctx.strokeStyle = resolveColor('var(--color-border-light)');
+    ctx.strokeStyle = plotGrid('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -43,7 +42,7 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
 
     if (data.length === 0) return;
 
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = plotInk(color);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     const len = Math.min(data.length, maxSamples);
@@ -56,7 +55,7 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
     ctx.stroke();
 
     if (label) {
-      ctx.fillStyle = color;
+      ctx.fillStyle = plotInk(color);
       ctx.globalAlpha = 0.5;
       ctx.font = '9px monospace';
       ctx.fillText(label, 4, 10);

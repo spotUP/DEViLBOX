@@ -31,6 +31,7 @@ import {
 } from '@/engine/cinter4/cinter4Instrument';
 
 import { Button } from '../../ui/Button';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 const PANEL_MIN_H = 150;
 const WAVE_H = 96;
 const WAVE_POINTS = 900;
@@ -63,14 +64,15 @@ const CinterWaveform: React.FC<{ data: number[]; color: string; height: number }
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h); // transparent — let the panel show through
-      ctx.strokeStyle = 'rgba(128,128,160,0.22)';
+      clearPlot(ctx, w, h, 'transparent'); // marks the canvas as a display window under a 303 look
+      ctx.strokeStyle = plotGrid('rgba(128,128,160,0.22)');
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, h / 2);
       ctx.lineTo(w, h / 2);
       ctx.stroke();
       if (data.length > 1) {
-        ctx.strokeStyle = color;
+        ctx.strokeStyle = plotInk(color);
         ctx.lineWidth = 1.25;
         ctx.beginPath();
         for (let i = 0; i < data.length; i++) {

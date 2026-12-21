@@ -33,6 +33,7 @@ import {
   type JxsSlotParam,
 } from '@/lib/import/formats/jxsInstrument';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 export interface JxsControlsProps {
   /** Grid instrument number (1-based). */
   instrumentId: number;
@@ -87,14 +88,13 @@ const WaveDraw: React.FC<WaveDrawProps> = ({ data, color, onCommit }) => {
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
     const d = draft.current ?? data;
-    ctx.fillStyle = '#0a0a0a';
-    ctx.fillRect(0, 0, WAVE_VIEW_W, WAVE_VIEW_H);
-    ctx.strokeStyle = 'rgba(128,128,128,0.3)';
+    clearPlot(ctx, WAVE_VIEW_W, WAVE_VIEW_H, '#0a0a0a');
+    ctx.strokeStyle = plotGrid('rgba(128,128,128,0.3)');
     ctx.beginPath();
     ctx.moveTo(0, WAVE_VIEW_H / 2);
     ctx.lineTo(WAVE_VIEW_W, WAVE_VIEW_H / 2);
     ctx.stroke();
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = plotInk(color);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let k = 0; k < JXS_WAVE_LENGTH; k++) {

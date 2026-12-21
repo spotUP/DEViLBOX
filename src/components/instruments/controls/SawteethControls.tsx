@@ -18,6 +18,7 @@ import { SectionLabel } from '@components/instruments/shared';
 import { SawteethEngine, ST_PARAM } from '@/engine/sawteeth/SawteethEngine';
 
 import { Button } from '../../ui/Button';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 interface SawteethControlsProps {
   config: SawteethConfig;
   onChange: (updates: Partial<SawteethConfig>) => void;
@@ -381,11 +382,10 @@ const EnvelopePanel: React.FC<EnvelopePanelProps> = ({ label, points, onChange, 
     ctx.scale(dpr, dpr);
 
     // Background
-    ctx.fillStyle = '#0a0f1a';
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, '#0a0f1a');
 
     // Grid
-    ctx.strokeStyle = '#1a2030';
+    ctx.strokeStyle = plotGrid('#1a2030');
     ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = (i / 4) * h;
@@ -401,7 +401,7 @@ const EnvelopePanel: React.FC<EnvelopePanelProps> = ({ label, points, onChange, 
     let totalTime = 0;
     for (const p of points) totalTime += p.time || 1;
 
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = plotInk(accent);
     ctx.lineWidth = 2;
     ctx.beginPath();
 
@@ -422,7 +422,7 @@ const EnvelopePanel: React.FC<EnvelopePanelProps> = ({ label, points, onChange, 
     for (let i = 0; i < points.length; i++) {
       const x = (xAcc / totalTime) * w;
       const y = (1 - points[i].lev / 255) * h;
-      ctx.fillStyle = accent;
+      ctx.fillStyle = plotInk(accent);
       ctx.beginPath();
       ctx.arc(x, y, 4, 0, Math.PI * 2);
       ctx.fill();

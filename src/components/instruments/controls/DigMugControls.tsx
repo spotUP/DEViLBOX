@@ -23,6 +23,7 @@ import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { DigMugEngine } from '@/engine/digmug/DigMugEngine';
 import { writeWaveformByte } from '@/lib/jamcracker/waveformDraw';
 
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 interface DigMugControlsProps {
   config: DigMugConfig;
   onChange: (updates: Partial<DigMugConfig>) => void;
@@ -240,21 +241,20 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     ctx.scale(dpr, dpr);
     const w = cssW, h = cssH, mid = h / 2;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#0a0f00';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = dim;
+    clearPlot(ctx, w, h, '#0a0f00');
+    ctx.strokeStyle = plotGrid(dim);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, mid); ctx.lineTo(w, mid);
     ctx.stroke();
     if (!wf || wf.length === 0) {
-      ctx.fillStyle = '#4a5a3a';
+      ctx.fillStyle = plotInk('#4a5a3a');
       ctx.font = '11px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('No waveform data', w / 2, mid);
       return;
     }
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = plotInk(accent);
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = 0; x < w; x++) {
@@ -349,15 +349,14 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     ctx.scale(dpr, dpr);
     const w = cssW, h = cssH, mid = h / 2;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#0a0f00';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = dim;
+    clearPlot(ctx, w, h, '#0a0f00');
+    ctx.strokeStyle = plotGrid(dim);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, mid); ctx.lineTo(w, mid);
     ctx.stroke();
     if (!pcm || pcm.length === 0) {
-      ctx.fillStyle = '#4a5a3a';
+      ctx.fillStyle = plotInk('#4a5a3a');
       ctx.font = '11px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('No PCM data', w / 2, mid);
@@ -370,9 +369,9 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     if (loopLength > 0) {
       const x0 = Math.floor((loopStart / pcm.length) * w);
       const x1 = Math.min(w, Math.floor(((loopStart + loopLength) / pcm.length) * w));
-      ctx.fillStyle = `${accent}22`;
+      ctx.fillStyle = plotInk(accent) + '22';
       ctx.fillRect(x0, 0, Math.max(1, x1 - x0), h);
-      ctx.strokeStyle = accent;
+      ctx.strokeStyle = plotInk(accent);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x0 + 0.5, 0); ctx.lineTo(x0 + 0.5, h);
@@ -381,7 +380,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     }
 
     // PCM is signed 8-bit (two's complement) per the parser.
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = plotInk(accent);
     ctx.lineWidth = 1;
     ctx.beginPath();
     const step = Math.max(1, Math.floor(pcm.length / w));

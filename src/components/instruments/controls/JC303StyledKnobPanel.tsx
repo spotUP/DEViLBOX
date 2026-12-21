@@ -10,11 +10,13 @@ import { KnobFaceContext, useKnobFace } from '@components/controls/knobFace';
 import { tb303KnobTone } from './TB303ClassicKnobs';
 // Toggle import removed — no longer used in reference-matching layout
 import { getToneEngine } from '@engine/ToneEngine';
+import { wideCutoffHz, wideEnvModPercent } from '@engine/db303/wideRange';
 import { useMIDIStore } from '@stores';
 import { clsx } from 'clsx';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useVisualizationAnimation } from '@/hooks/useVisualizationAnimation';
 import { CURRENT_VERSION } from '@generated/changelog';
+import { clearPlot, plotDisplay, plotInk, plotInkAlpha } from '@components/visualization/plotDisplay';
 
 interface JC303StyledKnobPanelProps {
   config: TB303Config;
@@ -99,7 +101,7 @@ const DB303Scope: React.FC<{ config: TB303Config; instrumentId: number }> = memo
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = logicalWidth * dpr;
@@ -117,9 +119,9 @@ const DB303Scope: React.FC<{ config: TB303Config; instrumentId: number }> = memo
     const h = HEIGHT;
     const cfg = configRef.current;
 
-    // Dark background
-    ctx.fillStyle = '#0d0d0d';
-    ctx.fillRect(0, 0, w, h);
+    // Dark background; under a 303 look the display window of the frame shows through
+    clearPlot(ctx, w, h, '#0d0d0d');
+    const lcd = plotDisplay() !== null;
 
     // --- Check for live audio first ---
     const engine = getToneEngine();
@@ -132,10 +134,10 @@ const DB303Scope: React.FC<{ config: TB303Config; instrumentId: number }> = memo
       if (hasActivity) {
         hasAudio = true;
         // Live waveform — draw instead of filter curve
-        ctx.strokeStyle = '#ffcc00';
+        ctx.strokeStyle = plotInk('#ffcc00');
         ctx.lineWidth = 1.5;
         ctx.shadowColor = '#ffcc00';
-        ctx.shadowBlur = 4;
+        ctx.shadowBlur = lcd ? 0 : 4; // print on a display does not glow
         ctx.beginPath();
         const sliceW = w / waveform.length;
         for (let i = 0; i < waveform.length; i++) {
@@ -182,18 +184,20 @@ const DB303Scope: React.FC<{ config: TB303Config; instrumentId: number }> = memo
       // EnvMod sweep ghost
       if (envMod > 0.02) {
         const sweepFc = Math.min(1, cutoff + envMod * (1 - cutoff));
-        drawFilterCurve(sweepFc, Q, 'rgba(255, 204, 0, 0.12)', 1, [4, 4]);
+        drawFilterCurve(sweepFc, Q, lcd ? plotInkAlpha('', 0.6, 1) : 'rgba(255, 204, 0, 0.12)', 1, [4, 4]);
       }
       // Main filter curve
-      drawFilterCurve(cutoff, Q, 'rgba(255, 204, 0, 0.4)', 1.5);
+      drawFilterCurve(cutoff, Q, lcd ? plotInk('') : 'rgba(255, 204, 0, 0.4)', 1.5);
       // Glow pass
-      ctx.shadowColor = '#ffcc00';
-      ctx.shadowBlur = 3;
-      drawFilterCurve(cutoff, Q, 'rgba(255, 204, 0, 0.15)', 1);
-      ctx.shadowBlur = 0;
+      if (!lcd) {
+        ctx.shadowColor = '#ffcc00';
+        ctx.shadowBlur = 3;
+        drawFilterCurve(cutoff, Q, 'rgba(255, 204, 0, 0.15)', 1);
+        ctx.shadowBlur = 0;
+      }
 
       // Label
-      ctx.fillStyle = 'rgba(255, 204, 0, 0.25)';
+      ctx.fillStyle = lcd ? plotInkAlpha('', 0.6) : 'rgba(255, 204, 0, 0.25)';
       ctx.font = '7px monospace';
       ctx.fillText('FILTER', 4, h - 4);
     }
@@ -486,7 +490,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         {/* --- ROW 1: CLASSIC Controls (Always Visible) --- */}
         <div style={style(40, 145, 65, 80)}><Knob disabled={off('tuning')} paramKey={pk('tuning')} value={config.tuning ?? 0.5} min={0} max={1} defaultValue={0.5} bipolar onChange={updateTuning} label="Tone" size="md" tone={tb303KnobTone('tuning')} formatValue={v => (v - 0.5 > 0 ? '+' : '') + Math.round((v - 0.5) * 100) + 'c'} /></div>
         <div style={style(145, 145, 65, 100)}>
-          <Knob disabled={off('cutoff')} paramKey={pk('cutoff')} value={config.filter.cutoff} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilter('cutoff', v)} label="Cutoff" size="md" tone={tb303KnobTone('cutoff')} formatValue={v => Math.round(CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'} />
+          <Knob disabled={off('cutoff')} paramKey={pk('cutoff')} value={config.filter.cutoff} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilter('cutoff', v)} label="Cutoff" size="md" tone={tb303KnobTone('cutoff')} formatValue={v => Math.round(config.devilFish?.extendedCutoff ? wideCutoffHz(v) : CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Cutoff" value={config.devilFish?.extendedCutoff || false} onChange={(v) => updateDevilFish('extendedCutoff', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
@@ -494,7 +498,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         </div>
         <div style={style(250, 145, 65, 80)}><Knob disabled={off('resonance')} paramKey={pk('resonance')} value={config.filter.resonance} min={0} max={1} defaultValue={resonanceDefault} onChange={(v) => updateFilter('resonance', v)} label="Reso" size="md" tone={tb303KnobTone('resonance')} formatValue={v => Math.round(v * 100) + '%'} /></div>
         <div style={style(355, 145, 65, 100)}>
-          <Knob disabled={off('envMod')} paramKey={pk('envMod')} value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" tone={tb303KnobTone('envMod')} formatValue={v => Math.round(v * 100) + '%'} />
+          <Knob disabled={off('envMod')} paramKey={pk('envMod')} value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" tone={tb303KnobTone('envMod')} formatValue={v => Math.round(config.devilFish?.extendedEnvMod ? wideEnvModPercent(v) : v * 100) + '%'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Envelope Modulation" value={config.devilFish?.extendedEnvMod || false} onChange={(v) => updateDevilFish('extendedEnvMod', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>

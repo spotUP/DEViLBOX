@@ -38,7 +38,7 @@ const COLOR_GRID       = 'var(--color-border)';
 const COLOR_BACKGROUND = 'var(--color-bg-secondary)';
 const COLOR_LABEL      = 'var(--color-text-muted)';
 const sustainOf = (color: string): string => withAlpha(color, 0.35);              // sustain guide and fill
-const releaseFill = (): string => withAlpha(resolveColor('var(--color-error)'), 0.18); // release region fill
+const releaseFill = (): string => withAlpha(plotInk('var(--color-error)', 3), 0.18); // release region fill
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -128,6 +128,7 @@ interface SIDProps {
 
 // SID 6581/8580 ADSR timing tables — canonical source in GTVisualMapping
 import { ATTACK_MS as SID_ATTACK_MS, DECAY_MS as SID_DECAY_MS } from '@/lib/gtultra/GTVisualMapping';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface MSProps {
   mode: 'ms';
@@ -160,7 +161,7 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
   const w: number = isAuto ? measuredWidth : (typeof props.width === 'number' ? props.width : 280);
   const h = props.height ?? 72;
   const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
-  const strokeColor = resolveColor(props.color ?? COLOR_ENV);
+  const strokeColor = plotInk(props.color ?? COLOR_ENV);
   const bgColor = resolveColor(props.backgroundColor ?? COLOR_BACKGROUND);
   const borderStyle = props.border ?? '1px solid var(--color-border)';
 
@@ -193,9 +194,8 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
     ctx.scale(dpr, dpr);
 
     // Background + grid
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = resolveColor(COLOR_GRID);
+    clearPlot(ctx, w, h, bgColor);
+    ctx.strokeStyle = plotGrid(COLOR_GRID);
     ctx.lineWidth   = 1;
     for (let i = 1; i < 4; i++) {
       const y = (h / 4) * i;
@@ -308,7 +308,7 @@ function drawADSR(
   ctx.stroke();
 
   // Axis labels
-  ctx.fillStyle   = resolveColor(COLOR_LABEL);
+  ctx.fillStyle   = plotInk(COLOR_LABEL);
   ctx.font        = '8px monospace';
   ctx.fillText('A', xA * w + 2, yPeak - 3 > 8 ? yPeak - 3 : yPeak + 9);
   ctx.fillText('D', xD * w + 2, ySustain - 3 > 8 ? ySustain - 3 : 9);
@@ -358,7 +358,7 @@ function drawLinear(
   ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = resolveColor(COLOR_LABEL);
+  ctx.fillStyle = plotInk(COLOR_LABEL);
   ctx.font      = '8px monospace';
   ctx.textAlign = 'center';
   const mid = (x1: number, x2: number) => (x1 + x2) / 2;
@@ -418,7 +418,7 @@ function drawSteps(
   ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = resolveColor(COLOR_LABEL);
+  ctx.fillStyle = plotInk(COLOR_LABEL);
   ctx.font      = '8px monospace';
   ctx.fillText('A', 2,    h - 4);
   ctx.fillText('D', x1 + 2, h - 4);
@@ -467,7 +467,7 @@ function drawSID(
   ctx.lineTo(xS, ySus); ctx.lineTo(w, h); ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = resolveColor(COLOR_LABEL); ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = plotInk(COLOR_LABEL); ctx.font = '8px monospace'; ctx.textAlign = 'center';
   const mid = (x1: number, x2: number) => (x1 + x2) / 2;
   if (xA > 12) ctx.fillText('A', mid(0, xA), h - 4);
   ctx.fillText('D', mid(xA, xD), h - 4);
@@ -511,7 +511,7 @@ function drawMS(
   ctx.lineTo(xS, ySus); ctx.lineTo(w, h); ctx.stroke();
 
   // Phase labels
-  ctx.fillStyle = resolveColor(COLOR_LABEL); ctx.font = '8px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = plotInk(COLOR_LABEL); ctx.font = '8px monospace'; ctx.textAlign = 'center';
   const mid = (x1: number, x2: number) => (x1 + x2) / 2;
   if (xA > 12) ctx.fillText('A', mid(0, xA), h - 4);
   ctx.fillText('D', mid(xA, xD), h - 4);

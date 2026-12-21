@@ -9,6 +9,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { SunVoxEngine } from '@/engine/sunvox/SunVoxEngine';
 import { getSharedSunVoxHandle } from '@/engine/sunvox-modular/SunVoxModularSynth';
+import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
 interface ModuleScopeCanvasProps {
   svModuleId: number;
@@ -54,11 +55,10 @@ export const ModuleScopeCanvas: React.FC<ModuleScopeCanvasProps> = ({
     ctx.clearRect(0, 0, w, h);
 
     // Background
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-    ctx.fillRect(0, 0, w, h);
+    clearPlot(ctx, w, h, 'rgba(0, 0, 0, 0.3)');
 
     // Center line
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.strokeStyle = plotGrid('rgba(255, 255, 255, 0.1)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, mid);
@@ -68,7 +68,7 @@ export const ModuleScopeCanvas: React.FC<ModuleScopeCanvasProps> = ({
     if (samples.length === 0) return;
 
     // Waveform
-    ctx.strokeStyle = '#4ade80'; // green-400
+    ctx.strokeStyle = plotInk('#4ade80'); // green-400
     ctx.lineWidth = 1.5;
     ctx.beginPath();
 
