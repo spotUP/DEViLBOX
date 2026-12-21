@@ -28,6 +28,8 @@ export interface InstrumentColumnsInput {
   hasChannel?: boolean;
   /** At least one row shows a loop marker (the plain renderer). */
   hasLoop?: boolean;
+  /** At least one row has a name. Default true. */
+  hasName?: boolean;
   /** At least one row has a load failure to report. */
   hasStatus: boolean;
   /** Most action buttons any row shows; 0 when actions are off. */
@@ -46,6 +48,7 @@ export function instrumentColumns(i: InstrumentColumnsInput): InstrumentColumn[]
     if (c === 'role') return i.showBadges && i.hasRole;
     if (c === 'status') return i.hasStatus;
     if (c === 'loop') return !!i.hasLoop;
+    if (c === 'name') return i.hasName !== false;
     if (c === 'actions') return i.actionSlots > 0;
     return true;
   });

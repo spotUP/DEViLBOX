@@ -147,6 +147,10 @@ describe('empty columns collapse', () => {
     expect(instrumentColumns({ ...base, hasChannel: true, hasLoop: true })).toEqual(['slot', 'icon', 'name', 'type', 'channel', 'loop', 'actions']);
   });
 
+  it('drops the name column when no instrument has a name', () => {
+    expect(instrumentColumns({ ...base, hasChannel: false, hasName: false })).toEqual(['slot', 'icon', 'type', 'actions']);
+  });
+
   it.each(['ft2', 'default'] as const)('a list of samples has no channel column; one synth brings it back (%s)', (variant) => {
     load([inst(1, 'Sampler', 'kick'), inst(2, 'Sampler', 'snare')]);
     const first = render(<InstrumentList variant={variant} />);

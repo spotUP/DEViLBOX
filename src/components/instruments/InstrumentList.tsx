@@ -510,6 +510,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     hasChannel: visibleInstruments.some((ins) => !isSamplePlayer(ins.synthType)),
     hasStatus,
     hasLoop: !isFT2 && visibleInstruments.some((ins) => !!ins.sample?.loop),
+    // Kept while a rename is open, so the input has a cell.
+    hasName: editingId !== null || visibleInstruments.some((ins) => instrumentDisplayName(ins).trim() !== ''),
     actionSlots,
   };
   const gridTemplate = instrumentGridTemplate(columnsInput);
@@ -655,7 +657,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 )}
 
                 {/* Name (double-click to edit) */}
-                {editingId === instrument.id ? (
+                {columns.has('name') && (editingId === instrument.id ? (
                   <input
                     ref={editInputRef}
                     type="text"
@@ -684,7 +686,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   >
                     {instrumentDisplayName(instrument)}
                   </span>
-                )}
+                ))}
 
                 {/* Synth Type Badge — `ml-auto` starts the badge group at the
                     right edge, so every row's badges line up in the same
@@ -827,7 +829,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 )}
 
                 {/* Instrument name (double-click to edit) */}
-                {editingId === instrument.id ? (
+                {columns.has('name') && (editingId === instrument.id ? (
                   <input
                     ref={editInputRef}
                     type="text"
@@ -852,7 +854,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   >
                     {instrumentDisplayName(instrument)}
                   </span>
-                )}
+                ))}
 
                 {/* Synth type badge (non-compact only) */}
                 {columns.has('type') && (
