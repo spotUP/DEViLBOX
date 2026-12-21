@@ -1,38 +1,41 @@
 /**
- * PreTrackerParser unit tests
+ * PreTrackerParser unit tests: cells of a real song, and rejection of what the replayer does not play.
  */
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { isPreTrackerFormat, parsePreTrackerFile } from '../../lib/import/formats/PreTrackerParser';
 
+const FILE = 'public/data/songs/pretracker/the little things.prt';
+const bytes = new Uint8Array(readFileSync(FILE));
+
 describe('PreTrackerParser', () => {
-  it('should parse a minimal PreTracker buffer', async () => {
-    const testData = new ArrayBuffer(1024);
-    const song = await parsePreTrackerFile(testData, 'test.prt');
+  it('reads the first position of a real song as its bytes say', async () => {
+    const song = await parsePreTrackerFile(bytes.slice().buffer, FILE);
+    const [ch1, ch2, ch3] = song.patterns[0].channels;
 
-    expect(song.numChannels).toBe(4);
-    expect(song.patterns.length).toBeGreaterThan(0);
-    expect(song.instruments.length).toBeGreaterThan(0);
+    // Order list starts 01 00 02 00 00 00 1D 00: tracks 1, 2, empty, 29.
+    // Track 1 row 0 is 1B 2C 10: note 27 (grid 27 + 12), instrument 2, effect C 10.
+    expect(ch1.rows[0]).toMatchObject({ note: 39, instrument: 2, effTyp: 0xc, eff: 0x10 });
+    // Track 2 row 0 is 00 0F 07: effect F 07 and no note.
+    expect(ch2.rows[0]).toMatchObject({ note: 0, instrument: 0, effTyp: 0xf, eff: 0x07 });
+    // Track 0 is the empty track and is not stored.
+    expect(ch3.rows.every((r) => r.note === 0 && r.instrument === 0 && r.eff === 0)).toBe(true);
+    expect(song.instruments).toHaveLength(bytes[0x40]);
   });
 
-  it('should reject buffers that are too small', async () => {
-    const tooSmall = new ArrayBuffer(10);
-    await expect(parsePreTrackerFile(tooSmall, 'tiny.prt')).rejects.toThrow('too small');
+  it('accepts a real song', () => {
+    expect(isPreTrackerFormat(bytes.slice().buffer)).toBe(true);
   });
 
-  it('should detect format from valid buffer', () => {
-    const valid = new ArrayBuffer(1024);
-    expect(isPreTrackerFormat(valid)).toBe(true);
-  });
-
-  it('should reject tiny buffers in format detection', () => {
-    const tiny = new ArrayBuffer(4);
-    expect(isPreTrackerFormat(tiny)).toBe(false);
-  });
-
-  it('should extract filename as song name', async () => {
-    const testData = new ArrayBuffer(1024);
-    const song = await parsePreTrackerFile(testData, 'my_cool_song.prt');
-    expect(song.name).toBe('my_cool_song [PreTracker]');
+  it.each([
+    ['an empty buffer', new ArrayBuffer(0)],
+    ['a zero-filled buffer, which has no PRT magic', new ArrayBuffer(1024)],
+    ['a song cut inside its header', bytes.slice(0, 19).buffer],
+    ['another magic', Uint8Array.from(bytes, (b, i) => (i === 2 ? 0x55 : b)).buffer],
+    ['a version the replayer refuses', Uint8Array.from(bytes, (b, i) => (i === 3 ? 0x1f : b)).buffer],
+  ])('rejects %s', async (_what, buffer) => {
+    expect(isPreTrackerFormat(buffer)).toBe(false);
+    await expect(parsePreTrackerFile(buffer, 'bad.prt')).rejects.toThrow('Not a PreTracker file');
   });
 });
