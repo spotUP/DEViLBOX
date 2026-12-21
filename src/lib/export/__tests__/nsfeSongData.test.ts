@@ -46,6 +46,17 @@ describe('NSFe export holds song data', () => {
     expect([...c.BANK]).toEqual([24, 25, 26, 27, 28, 29, 30, 31]);
     expect(Buffer.from(c.DATA.subarray(22 * 0x1000, 22 * 0x1000 + song.music.length)).equals(Buffer.from(song.music))).toBe(true); // $6000 image
   });
+  it('states the length of the song with its loop played twice', async () => {
+    const { song, meta, rom, c } = await build('Famitune1');
+    const ms = new DataView(c.time.buffer, c.time.byteOffset).getInt32(0, true);
+    expect(c.time.length).toBe(4);
+    const lastRow = song.rowFrames!.at(-1)!.at(-1)!;
+    expect(ms).toBeGreaterThan(lastRow * 1000 / 60.0988); // past the first pass
+    expect(ms).toBeLessThanOrEqual(2 * (lastRow + 60) * 1000 / 60.0988);
+    // The same frame count per region: the console rate, not a flat 60 or 50.
+    const length = (pal: boolean) => { const t = chunks(buildNsfe(rom, meta, { chip: song.chip, pal, twoPassFrames: 3000 }, { title: 'x' })).time; return new DataView(t.buffer, t.byteOffset).getInt32(0, true); };
+    expect([length(false), length(true)]).toEqual([49918, 59992]);
+  });
   it('refuses FDS songs and player images without NSF entry points', async () => {
     const { song, meta, rom } = await build('Famitune1');
     expect(() => buildNsfe(rom, meta, { ...song, chip: 'fds' }, { title: 'x' })).toThrow(/FDS/);

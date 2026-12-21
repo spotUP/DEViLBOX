@@ -48,7 +48,7 @@ export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr:
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
 /** Frames [from, to] on channel ch where the ROM cannot follow Furnace; `field` limits the excuse to that checker field (default: any). */
 export interface PitchLossySpan { ch: number; from: number; to: number; field?: 'vol' | 'sounding' }
-export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = engine default). */ tempoAcc?: number; /** Start frame (ROM frames, unrounded) of each [order][row], first pass. */ rowFrames?: number[][]; music: Uint8Array; dpcm: Uint8Array; lossy: string[]; pitchLossy: PitchLossySpan[]; channelsWithNotes: boolean[]; firstNotes: number[]; firstNoteFrames: number[];
+export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = engine default). */ tempoAcc?: number; /** ROM frames (60 or 50 per second) of the song played to its end plus one more pass of the loop. */ twoPassFrames?: number; /** Start frame (ROM frames, unrounded) of each [order][row], first pass. */ rowFrames?: number[][]; music: Uint8Array; dpcm: Uint8Array; lossy: string[]; pitchLossy: PitchLossySpan[]; channelsWithNotes: boolean[]; firstNotes: number[]; firstNoteFrames: number[];
   /** Bytes of each music-area part: song header + instrument table, DPCM sample table, envelopes, and one entry per channel stream. */ sizes: { header: number; samples: number; envelopes: number; streams: number[] }
   /** Expansion chip whose channels follow the five 2A03 ones (undefined = 2A03 only). vrc6: mapper-24 player; mmc5: mapper-5
    *  player, MMC5 PCM dropped; s5b / vrc7 / n163 / fds: player-<chip>, song header carries the expansion instrument table. */ chip?: FamistudioChip
@@ -2561,7 +2561,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const [off, target] of fixups[c]) put(at + off, streamAddr[c] + target);
     for (const [off, id] of envFixups[c]) put(at + off, envAddr[id]);
   });
-  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, rowFrames: rowFrameT, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}), ...(volTablePatch && !fds ? { volScaling: { newVolumeScaling: m.compatFlags?.newVolumeScaling !== false, ceilVolumeScaling: !!m.compatFlags?.ceilVolumeScaling } } : {}) };
+  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, rowFrames: rowFrameT, twoPassFrames: 2 * songEndT - (rowFrameT[loopOrder]?.[0] ?? 0), channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}), ...(volTablePatch && !fds ? { volScaling: { newVolumeScaling: m.compatFlags?.newVolumeScaling !== false, ceilVolumeScaling: !!m.compatFlags?.ceilVolumeScaling } } : {}) };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per
