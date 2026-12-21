@@ -41,7 +41,7 @@ export const PerformancePanel: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-text-primary">NKS Performance</h3>
+          <h3 className="text-[11px] font-medium text-text-primary">NKS Performance</h3>
           {nksActiveSynthType && (
             <div className="text-xs text-accent-primary mt-0.5">{nksActiveSynthType}</div>
           )}
@@ -65,7 +65,7 @@ export const PerformancePanel: React.FC = () => {
                 <span className="text-[8px] font-mono text-text-muted">
                   K{index + 1}
                 </span>
-                <span className="text-[10px] font-bold text-accent-primary uppercase truncate w-full text-center">
+                <span className="text-[10px] font-medium text-accent-primary truncate w-full text-center">
                   {assignment.label}
                 </span>
               </div>
@@ -102,7 +102,7 @@ export const PerformancePanel: React.FC = () => {
       {/* Akai MPK Mini Display Control (only when device connected via MIDI) */}
       {hasAkaiDevice && (
         <div className="space-y-1.5 pt-2 border-t border-dark-border">
-          <div className="text-[10px] font-medium text-text-muted uppercase">Display</div>
+          <div className="text-[10px] font-medium text-text-muted">Display</div>
           <Button variant="ghost" size="sm"
             onClick={handleTestText}
             className="w-full px-3 py-1.5 bg-accent-primary/20 hover:bg-accent-primary/30 text-accent-primary rounded transition-colors text-xs"
