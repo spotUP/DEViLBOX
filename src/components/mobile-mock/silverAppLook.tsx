@@ -313,7 +313,7 @@ ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px',
   return `${BUTTON}{${cleanKey};color:${ink};transition:none}
 ${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${cleanDown}}
 ${SMALL}{${cleanKey};transition:none}
-${SMALL}:is(${ON},${FILLED}){--color-text:${lit};color:${lit};${cleanDown}}
+${SMALL}:is(${ON},${FILLED},.btn-primary){--color-text:${lit};color:${lit};${cleanDown}}
 :is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{background-image:${lampOn},${image(cleanDown)}}
 /* Key print is plain: no bold, no forced capitals, no spread letters. */
 :is(${BUTTON},${SMALL},${PAD},${KEY}){font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
@@ -322,6 +322,8 @@ ${SMALL}:is(${ON},${FILLED}){--color-text:${lit};color:${lit};${cleanDown}}
 ${ROOT} .btn-compact.flex-col{height:auto}
 ${DISABLED}{opacity:1!important;color:${grey}!important;--color-text:${grey}}
 ${DISABLED} *{color:inherit!important}
+/* An action that cannot run now is a key at rest, not a key held down. */
+:is(${BUTTON},${SMALL}).btn-primary:disabled{${important(cleanKey)}}
 ${ROOT} [data-disabled] :is(.knob-label,.knob-value,.toggle-label){color:${grey}!important}
 ${noDrawnEdgeCss(cleanDown, cleanDown)}
 /* A tab is the same key as every button: the knob cap top, pressed with its lamp lit when chosen. */

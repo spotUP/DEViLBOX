@@ -31,6 +31,9 @@ describe('silver physical controls', () => {
       applySilverLook(light);
       const css = sheet();
       expect(css).toMatch(/:is\(:disabled,\[aria-disabled=true\],\[data-disabled\],\.cursor-not-allowed\)[^{]*\{opacity:1!important;color:#[0-9a-f]{6}!important/);
+      // A hand-written primary button gets the lit print of a pressed key, never the theme's inverse text; disabled, it is a raised key.
+      expect(selectorsWith(css, '.btn-primary').some((selector) => selector.includes('button:is(.btn-ghost,:not([data-ui]))') && /\[class\*=" bg-deck-"\].*,\.btn-primary\)/.test(selector))).toBe(true);
+      expect(css).toMatch(/\.btn-primary:disabled\{border:0!important;[^}]*background-image:[^}]*!important;box-shadow:[^}]*!important\}/);
       // No rule of the layer dims a disabled control any more.
       expect(css).not.toMatch(/disabled[^{}]*\{opacity:\.\d/);
     });
