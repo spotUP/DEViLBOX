@@ -1309,7 +1309,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
             <button
               onClick={onClose}
               className="btn"
-              disabled={ex.isRendering}
+              disabled={ex.isRendering && ex.exportMode !== 'audio'}
             >
               Cancel
             </button>

@@ -54,6 +54,8 @@ export interface ExportAudioOptions {
   filename?: string;
   onProgress?: (percent: number) => void;
   onStemProgress?: (stemIndex: number, totalStems: number, stemPercent: number) => void;
+  /** Aborting it stops the render, saves nothing and rejects with the signal's reason. */
+  signal?: AbortSignal;
 }
 
 export interface ExportAudioResult {
@@ -126,6 +128,7 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
       format,
       kbps,
       onProgress: options.onStemProgress,
+      signal: options.signal,
     };
     const stems = options.filename
       ? await downloadLiveCaptureStems(options.filename, stemOptions)
@@ -140,6 +143,7 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
     options.onProgress?.(0);
     const raw = await renderUADEToWav(src.bytes, src.filename, src.subsong, options.onProgress);
     const blob = await tagAudioBlob(raw, 'wav', liveMetadataWithAutoDetails());
+    options.signal?.throwIfAborted();
     maybeDownload(blob, options.filename, 'wav');
     return {
       method: 'uade-raw', scope, format: 'wav', mimeType: AUDIO_MIME.wav, blob,
@@ -153,8 +157,10 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
     maxDurationSec: options.maxDurationSec,
     unmuteAll: options.unmuteAll ?? true,
     onProgress: options.onProgress,
+    signal: options.signal,
   });
   const blob = await tagAudioBlob(await encodeAudioBuffer(buffer, format, kbps), format, liveMetadataWithAutoDetails());
+  options.signal?.throwIfAborted();
   maybeDownload(blob, options.filename, format);
   return {
     method: 'live-capture', scope, format, mimeType: AUDIO_MIME[format], blob,

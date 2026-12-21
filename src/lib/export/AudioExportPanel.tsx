@@ -64,6 +64,10 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
     stemPercent: number;
   } | null>(null);
 
+  // Closing the dialog (Cancel, X, Escape) unmounts this panel: that cancels a running render.
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
   const refPattern = patterns[selectedPatternIndex] ?? patterns[0];
   const numChannels = refPattern?.channels.length ?? 0;
   // Rough wall-clock estimate per stem: song duration. Cheap multiplier for UI.
@@ -74,18 +78,24 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
   const runStemExport = async () => {
     if (stemProgress?.active || isRendering) return;
     setStemProgress({ active: true, channelIndex: 0, totalChannels: numChannels, stemPercent: 0 });
+    const { signal } = (abortRef.current = new AbortController());
     try {
       const baseName = metadata.name || 'song';
       await exportAudio({
         scope: 'stems',
         format: formatRef.current,
         filename: baseName,
+        signal,
         onStemProgress: (ch, total, percent) => {
           setStemProgress({ active: true, channelIndex: ch, totalChannels: total, stemPercent: Math.round(percent) });
         },
       });
       notify.success(`Exported ${numChannels} stems`);
     } catch (err) {
+      if (signal.aborted) {
+        notify.info('Export cancelled');
+        return;
+      }
       console.error('[StemExport] failed:', err);
       notify.error(`Stem export failed: ${(err as Error).message}`);
     } finally {
@@ -101,6 +111,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
   handlerRef.current = async () => {
     setIsRendering(true);
     setRenderProgress(0);
+    const { signal } = (abortRef.current = new AbortController());
     try {
       const baseName = metadata.name || 'song';
       const fmt = formatRef.current;
@@ -120,6 +131,7 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
           raw: rawMode,
           unmuteAll: unmuteAllRef.current,
           filename: rawMode ? baseName : (pattern.name || 'pattern'),
+          signal,
           onProgress: (p: number) => setRenderProgress(p),
         });
       } else {
@@ -129,9 +141,14 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
           raw: rawMode,
           unmuteAll: unmuteAllRef.current,
           filename: baseName,
+          signal,
           onProgress: (p: number) => setRenderProgress(p),
         });
       }
+    } catch (err) {
+      if (!signal.aborted) throw err;
+      notify.info('Export cancelled');
+      return false;
     } finally {
       setIsRendering(false);
       setRenderProgress(0);

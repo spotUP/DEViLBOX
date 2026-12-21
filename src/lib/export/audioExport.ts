@@ -158,6 +158,8 @@ interface CaptureOptions {
    * that ignores their current mute/solo for export only.
    */
   unmuteAll?: boolean;
+  /** Aborting it stops the capture and rejects with the signal's reason. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -172,12 +174,16 @@ function captureAudioLiveToBuffer(
   const opts: CaptureOptions = typeof onProgressOrOptions === 'function'
     ? { onProgress: onProgressOrOptions }
     : (onProgressOrOptions ?? {});
-  const { onProgress, unmuteAll } = opts;
+  const { onProgress, unmuteAll, signal } = opts;
 
   return new Promise((resolve, reject) => {
     import('@/engine/ToneEngine').then(({ getToneEngine }) => {
       import('@/utils/audio-context').then(({ getNativeAudioNode }) => {
         import('@/stores/useMixerStore').then(({ useMixerStore }) => {
+          if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+          }
           const toneCtx = Tone.getContext();
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const ctx: AudioContext = (toneCtx as any).rawContext ?? (toneCtx as any)._context ?? toneCtx;
@@ -218,6 +224,7 @@ function captureAudioLiveToBuffer(
           function finish() {
             if (done) return;
             done = true;
+            signal?.removeEventListener('abort', finish);
             try { processor.disconnect(); } catch { /* ignore */ }
             try {
               const toneEngine = getToneEngine();
@@ -226,6 +233,10 @@ function captureAudioLiveToBuffer(
               mn?.disconnect(processor);
             } catch { /* ignore */ }
             restoreMuteState?.();
+            if (signal?.aborted) {
+              reject(signal.reason);
+              return;
+            }
 
             const audioBuffer = ctx.createBuffer(2, captured, sampleRate);
             audioBuffer.getChannelData(0).set(bufL.subarray(0, captured));
@@ -277,6 +288,7 @@ function captureAudioLiveToBuffer(
             silentGain.gain.value = 0;
             silentGain.connect(ctx.destination);
 
+            signal?.addEventListener('abort', finish);
             tap.connect(processor);
             processor.connect(silentGain);
 
@@ -438,8 +450,10 @@ export async function captureLiveSong(options: {
   maxDurationSec?: number;
   unmuteAll?: boolean;
   onProgress?: (progress: number) => void;
+  /** Aborting it stops the song and rejects with the signal's reason. */
+  signal?: AbortSignal;
 }): Promise<AudioBuffer> {
-  const { onProgress, unmuteAll } = options;
+  const { onProgress, unmuteAll, signal } = options;
 
   let durationSec = options.durationSec;
   if (!durationSec || durationSec <= 0) durationSec = await estimateSongSeconds();
@@ -447,6 +461,7 @@ export async function captureLiveSong(options: {
 
   const { useTransportStore } = await import('@/stores/useTransportStore');
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
+  signal?.throwIfAborted();
   const restore = startTransportForCapture(
     useTransportStore.getState,
     () => useTrackerStore.getState().setCurrentPosition(0),
@@ -456,7 +471,9 @@ export async function captureLiveSong(options: {
     // Connect the capture tap FIRST (so nothing is missed), then AWAIT play()
     // so the engine is confirmed running before the window elapses. Extend
     // capture by 1 s so the leading-silence trim has headroom.
-    const capturePromise = captureAudioLiveToBuffer(durationSec + 1, { onProgress, unmuteAll });
+    const capturePromise = captureAudioLiveToBuffer(durationSec + 1, { onProgress, unmuteAll, signal });
+    // An abort during play() rejects before the await below is reached.
+    capturePromise.catch(() => {});
     await useTransportStore.getState().play();
     const buffer = await capturePromise;
     return trimLeadingSilence(buffer);
@@ -598,6 +615,7 @@ export async function exportLiveCaptureStems(options: {
   kbps?: number;
   /** (stemIndex, totalStems, percentOfCurrentStem) */
   onProgress?: (stemIndex: number, totalStems: number, stemPercent: number) => void;
+  signal?: AbortSignal;
 } = {}): Promise<StemResult[]> {
   const format = options.format ?? 'wav';
   const kbps = options.kbps ?? 192;
@@ -639,6 +657,7 @@ export async function exportLiveCaptureStems(options: {
         durationSec: options.durationSec,
         maxDurationSec: options.maxDurationSec,
         onProgress: (p) => options.onProgress?.(ch, numChannels, p),
+        signal: options.signal,
       });
       const blob = await encodeAudioBuffer(buffer, format, kbps);
       const channelName = refPattern.channels[ch]?.name || `Channel ${ch + 1}`;
@@ -665,6 +684,7 @@ export async function downloadLiveCaptureStems(
   options: Parameters<typeof exportLiveCaptureStems>[0] = {},
 ): Promise<StemResult[]> {
   const stems = await exportLiveCaptureStems(options);
+  options.signal?.throwIfAborted();
   for (const stem of stems) {
     const safeName = stem.channelName.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
     const idx = String(stem.channelIndex + 1).padStart(2, '0');

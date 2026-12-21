@@ -12,7 +12,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, waitFor, fireEvent, screen } from '@testing-library/react';
 import React from 'react';
 
-const tap = vi.hoisted(() => ({ connects: 0, rate: 2000, seed: 0 }));
+const tap = vi.hoisted(() => ({ connects: 0, rate: 2000, seed: 0, hold: false }));
 
 vi.mock('tone', async (importOriginal) => {
   const actual = await importOriginal<typeof import('tone')>();
@@ -42,6 +42,7 @@ vi.mock('@/utils/audio-context', () => ({
   getNativeAudioNode: () => ({
     connect: (proc: { onaudioprocess: ((e: unknown) => void) | null }) => {
       tap.connects++;
+      if (tap.hold) return;
       const total = 120 * tap.rate;
       for (let at = 0; at < total; at += 4096) {
         const l = new Float32Array(4096); const r = new Float32Array(4096);
@@ -67,6 +68,7 @@ import { exportAudio } from '../audioExportService';
 import { exportWav, exportStems } from '@/bridge/handlers/writeHandlers';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
+import { notify } from '@/stores/useNotificationStore';
 
 const played = vi.fn(async () => {});
 const downloads: Blob[] = [];
@@ -106,8 +108,8 @@ async function mcpWav(): Promise<Uint8Array> {
 
 describe('one audio export (U3a)', () => {
   beforeEach(() => {
-    tap.connects = 0; tap.seed = 0;
-    vi.mocked(exportAudio).mockClear(); played.mockClear();
+    tap.connects = 0; tap.seed = 0; tap.hold = false;
+    vi.mocked(exportAudio).mockClear(); vi.mocked(notify.info).mockClear(); played.mockClear();
     silenceTransport();
     URL.createObjectURL = (b: Blob | MediaSource) => { downloads.push(b as Blob); return 'blob:x'; };
     URL.revokeObjectURL = () => {};
@@ -132,6 +134,34 @@ describe('one audio export (U3a)', () => {
     expect(fromPanel.length).toBeGreaterThan(44 + 2000 * 4);
     expect(Array.from(fromMcp)).toEqual(Array.from(fromPanel));
   }, 60000);
+
+  it.each(['song', 'stems'])('closing the dialog during a %s render stops the song and saves nothing', async (scope) => {
+    downloads.length = 0;
+    tap.hold = true; // the capture runs but never fills up
+    useTransportStore.setState({ isLooping: true } as never);
+    const handlerRef: React.MutableRefObject<(() => Promise<false | void>) | null> = { current: null };
+    const { unmount } = render(
+      <AudioExportPanel
+        handlerRef={handlerRef} selectedPatternIndex={0} setSelectedPatternIndex={() => {}}
+        isRendering={false} setIsRendering={() => {}} renderProgress={0} setRenderProgress={() => {}}
+      />,
+    );
+    const { stop, setIsLooping } = useTransportStore.getState();
+    const running = scope === 'song' ? handlerRef.current!() : null;
+    if (!running) fireEvent.click(screen.getByText(/Export Stems/));
+    await waitFor(() => expect(played).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(tap.connects).toBe(1));
+
+    unmount();
+    if (running) expect(await running).toBe(false);
+    // Once before the capture, once when it is cancelled.
+    await waitFor(() => expect(stop).toHaveBeenCalledTimes(2));
+    expect(setIsLooping).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(notify.info).toHaveBeenCalledWith('Export cancelled'));
+    expect(notify.error).not.toHaveBeenCalled();
+    expect(downloads).toHaveLength(0);
+    expect(tap.connects).toBe(1);
+  }, 5000);
 
   it('the stems button and MCP export_stems both run exportAudio (scope stems) and give the same stems', async () => {
     downloads.length = 0;
