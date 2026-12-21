@@ -27,14 +27,14 @@ export const SILVER_THEME_OPTION = 'silver-303';
 /** Every format theme key, for the Settings try-out select. */
 export const FORMAT_THEME_KEYS = Object.keys(formatThemeRegistry.formats).sort();
 
-export type SettingsTab = 'general' | 'audio' | 'visual' | 'recording' | 'input' | 'midi' | 'sid' | 'engines' | 'ai' | 'about';
+export type SettingsTab = 'general' | 'appearance' | 'audio' | 'recording' | 'input' | 'midi' | 'sid' | 'engines' | 'ai' | 'about';
 
 // ─── Constants (exported, not in hook return) ────────────────────────────────
 
 export const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: 'general', label: 'General' },
+  { id: 'appearance', label: 'Appearance' },
   { id: 'audio', label: 'Audio' },
-  { id: 'visual', label: 'Visual' },
   { id: 'recording', label: 'Recording' },
   { id: 'input', label: 'Input' },
   { id: 'midi', label: 'MIDI' },
@@ -108,8 +108,6 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setBlankEmptyCells = useUIStore((s) => s.setBlankEmptyCells);
   const knobPanelCollapsed = useUIStore((s) => s.knobPanelCollapsed);
   const setKnobPanelCollapsed = useUIStore((s) => s.setKnobPanelCollapsed);
-  const oscilloscopeVisible = useUIStore((s) => s.oscilloscopeVisible);
-  const setOscilloscopeVisible = useUIStore((s) => s.setOscilloscopeVisible);
   const scratchEnabled = useUIStore((s) => s.scratchEnabled);
   const setScratchEnabled = useUIStore((s) => s.setScratchEnabled);
   const scratchAcceleration = useUIStore((s) => s.scratchAcceleration);
@@ -347,7 +345,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     activeTab, setActiveTab,
     // UI store
     useHexNumbers, setUseHexNumbers, blankEmptyCells, setBlankEmptyCells,
-    knobPanelCollapsed, setKnobPanelCollapsed, oscilloscopeVisible, setOscilloscopeVisible,
+    knobPanelCollapsed, setKnobPanelCollapsed,
     scratchEnabled, setScratchEnabled, scratchAcceleration, setScratchAcceleration,
     platterMass, setPlatterMass,
     jogWheelSensitivity, setJogWheelSensitivity,

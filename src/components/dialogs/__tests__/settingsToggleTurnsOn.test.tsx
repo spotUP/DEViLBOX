@@ -6,9 +6,12 @@ import { useSettingsStore } from '@stores/useSettingsStore';
 
 afterEach(cleanup);
 
-/** The toggle button sitting in the same row as the given label text. */
+/** The toggle button in the row of the given label. Both rows live on the Appearance tab. */
 function toggleFor(container: HTMLElement, labelText: string): HTMLButtonElement {
-  const label = Array.from(container.querySelectorAll('label')).find((l) => l.textContent === labelText);
+  const tab = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Appearance');
+  if (!tab) throw new Error('no Appearance tab');
+  fireEvent.click(tab);
+  const label = Array.from(container.querySelectorAll('span')).find((l) => l.textContent === labelText);
   const button = label?.closest('.flex.items-center.justify-between')?.querySelector('button');
   if (!button) throw new Error(`no toggle for ${labelText}`);
   return button as HTMLButtonElement;
@@ -18,20 +21,20 @@ describe('Settings dialog toggles', () => {
   it('Smooth Scrolling turns on in the settings dialog', () => {
     useSettingsStore.getState().setSmoothScrolling(false);
     const { container } = render(<SettingsModal onClose={() => {}} />);
-    const toggle = toggleFor(container, 'Smooth Scrolling:');
+    const toggle = toggleFor(container, 'Smooth Scrolling');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle);
     expect(useSettingsStore.getState().smoothScrolling).toBe(true);
-    expect(toggleFor(container, 'Smooth Scrolling:').getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(toggleFor(container, 'Smooth Scrolling:'));
+    expect(toggleFor(container, 'Smooth Scrolling').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(toggleFor(container, 'Smooth Scrolling'));
     expect(useSettingsStore.getState().smoothScrolling).toBe(false);
-    expect(toggleFor(container, 'Smooth Scrolling:').getAttribute('aria-pressed')).toBe('false');
+    expect(toggleFor(container, 'Smooth Scrolling').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('Smooth Scrolling stays on after a reload', async () => {
     useSettingsStore.getState().setSmoothScrolling(false);
     const { container } = render(<SettingsModal onClose={() => {}} />);
-    fireEvent.click(toggleFor(container, 'Smooth Scrolling:'));
+    fireEvent.click(toggleFor(container, 'Smooth Scrolling'));
     // Reload: keep only what was written to localStorage, wipe memory, rehydrate from the saved copy.
     const saved = localStorage.getItem('devilbox-settings');
     expect(saved).not.toBeNull();
@@ -44,15 +47,15 @@ describe('Settings dialog toggles', () => {
   it('Ghost Patterns turns off and on in the settings dialog', () => {
     useSettingsStore.getState().setShowGhostPatterns(false);
     const { container } = render(<SettingsModal onClose={() => {}} />);
-    fireEvent.click(toggleFor(container, 'Ghost Patterns:'));
+    fireEvent.click(toggleFor(container, 'Ghost Patterns'));
     expect(useSettingsStore.getState().showGhostPatterns).toBe(true);
-    expect(toggleFor(container, 'Ghost Patterns:').getAttribute('aria-pressed')).toBe('true');
+    expect(toggleFor(container, 'Ghost Patterns').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('Ghost Patterns stays off after a reload', async () => {
     useSettingsStore.getState().setShowGhostPatterns(true);
     const { container } = render(<SettingsModal onClose={() => {}} />);
-    fireEvent.click(toggleFor(container, 'Ghost Patterns:'));
+    fireEvent.click(toggleFor(container, 'Ghost Patterns'));
     expect(useSettingsStore.getState().showGhostPatterns).toBe(false);
     const saved = localStorage.getItem('devilbox-settings');
     expect(saved).not.toBeNull();
