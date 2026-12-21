@@ -2839,8 +2839,9 @@ export async function tryRouteFormat(
   // NOTE: UADE does not include the SynthPack eagleplayer — native stub parser only.
   if (matchesExt(filename, ['osp'])) {
     const { isSynthPackFormat, parseSynthPackFile } = await import('@lib/import/formats/SynthPackParser');
+    const set = [...(companionFiles ?? [])].find(([name]) => /(^|\/)smp\.set$/i.test(name))?.[1];
     return withNativeThenUADE('synthPack' as any, ctx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isSynthPackFormat(buf as ArrayBuffer, name)) return parseSynthPackFile(buf as ArrayBuffer, name); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isSynthPackFormat(buf as ArrayBuffer, name)) return parseSynthPackFile(buf as ArrayBuffer, name, set); return null; },
       'SynthPackParser', { injectUADE: true });
   }
 

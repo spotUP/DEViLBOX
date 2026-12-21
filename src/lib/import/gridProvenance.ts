@@ -299,6 +299,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   paulShields: 'pass',
   infogrames: 'pass',
   coreDesign: 'pass',
+  pierreAdane: 'pass',
+  synthPack: 'pass',
 };
 
 /**
@@ -527,6 +529,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   paulShields: 'fail',
   infogrames: 'fail',
   coreDesign: 'fail',
+  pierreAdane: 'fail',
+  synthPack: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -578,6 +582,8 @@ export const WALK_GRIDS: Record<string, string> = {
   paulShields: 'src/lib/import/formats/__tests__/paulShieldsTickExactNuade.test.ts',
   infogrames: 'src/lib/import/formats/__tests__/infogramesTickExactNuade.test.ts',
   coreDesign: 'src/lib/import/formats/__tests__/coreDesignTickExactNuade.test.ts',
+  pierreAdane: 'src/lib/import/formats/__tests__/pierreAdaneTickExactNuade.test.ts',
+  synthPack: 'src/lib/import/formats/__tests__/synthPackTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -617,7 +623,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   medley: 'G11-medley',
   markCooksey: 'G11-markCooksey',
   quartet: 'G11-quartet',
-  synthPack: 'G11-synthPack',
   psa: 'G11-psa',
   tme: 'G11-tme',
   jasonPage: 'U26',
@@ -642,7 +647,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   desire: 'U26',
   martinWalker: 'G11-martinWalker',
   paulRobotham: 'G11-paulRobotham',
-  pierreAdane: 'G11-pierreAdane',
   andrewParton: 'G11-andrewParton',
   jesperOlsen: 'U18',
   kimChristensen: 'G11-kimChristensen',

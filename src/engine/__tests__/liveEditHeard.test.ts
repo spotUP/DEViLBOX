@@ -115,8 +115,10 @@ const OFF_CORPUS_ABSENT = Object.keys(OFF_CORPUS).filter((key) => !existsSync(jo
 
 /** The song of each format the table runs (an explicit file wins over the registry's extension match). */
 const FILE: Record<string, string> = {
-  // the registry's name match finds none of these four on disk
+  // the registry's name match finds none of these on disk
   fredGray: 'fred-gray/eco.gray',
+  pierreAdane: 'pierre-adane-packer/Pierre-Eric Loriaux/Ivanhoe/ivanhoe - level1 (forest).pap',
+  synthPack: 'synth-pack/centerbase soft.osp',
   aProSys: 'aprosys/Petter A. Urkedal/cliffs.aps',
   steveBarrett: 'steve-barrett/street_fighter.sb',
   jasonBrooke: 'jason-brooke/feud pal.jb',

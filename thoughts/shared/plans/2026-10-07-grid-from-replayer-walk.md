@@ -401,7 +401,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-lme | lme | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by lmeGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/LME | M |
 | G11-markCooksey | markCooksey | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/mark_cooksey_old | M |
 | G11-quartet | quartet | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Quartet; Replayers/Quartet | M |
-| G11-synthPack | synthPack | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Synth Pack | M |
+| G11-synthPack | synthPack DONE 2026-12-21, checked by synthPackTickExactNuade.test.ts (WALK) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Synth Pack | M |
 | G11-mmdc | mmdc | UADE | DONE 2026-11-25: the grid was already a direct decode (mmdcCodec.ts unpack -> MEDParser cells); grid note + instrument strans equals the MMDC player's Paula notes in UADE per voice (mmdcGridMatchesPlayer.test.ts, 5 songs, score >= 0.9 and absolute pitch); moved to DIRECT_GRIDS | M |
 | G11-psa | psa | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PSA | M |
 | G11-tme | tme | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/TME; Replayers/TheMusicalEnlightment | M |
@@ -427,7 +427,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-martinWalker | martinWalker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/MartinWalker | M |
 | G11-paulShields | paulShields | UADE | DONE 2026-12-21: the grid matches the nuade player, checked by paulShieldsTickExactNuade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulShields | M |
 | G11-paulRobotham | paulRobotham | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulRobotham | M |
-| G11-pierreAdane | pierreAdane | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PierreAdanePacker | M |
+| G11-pierreAdane | pierreAdane DONE 2026-12-21, checked by pierreAdaneTickExactNuade.test.ts (WALK) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PierreAdanePacker | M |
 | G11-andrewParton | andrewParton | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Andrew Parton | M |
 | G11-kimChristensen | kimChristensen | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Kim Christensen | M |
 | G11-adpcmMono | adpcmMono | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/ADPCM_mono | M |

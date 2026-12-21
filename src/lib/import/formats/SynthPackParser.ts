@@ -1,5 +1,5 @@
 /**
- * SynthPackParser.ts — SynthPack format detection and stub parser
+ * SynthPackParser.ts — SynthPack format detection and grid walk
  *
  * Detection (from eagleplayer.conf: SynthPack  prefixes=osp):
  *   Magic: "OBISYNTHPACK" (12 bytes) at offset 0.
@@ -43,56 +43,94 @@ export function isSynthPackFormat(
 
 const NUM_CH = 4;
 const POSITIONS_AT = 0x0c;
+const POSITIONS = 64;
 const LINES_AT = 0x10c;
 const NOTES_AT = 0x50c;
 const EVENT = 6;
-const END_CONTROLS = new Set([0xfc, 0xfe, 0xff]);
+const SET_TABLE_AT = 0x0c;
+const CONTROL = { loop: 0xfc, loopPoint: 0xfd, stop: 0xfe };
 
-/**
- * Walk positions -> pattern line -> per-column note list (third-party/nuade/players/synthpack/sp_longs.c). One grid
- * pattern per position; the event whose row byte equals the grid row is that cell's file place, other rows have none.
- * Lists shared by several positions or columns map to the same bytes, so an edit reaches every use. Longs layout only
- * (u16 0x0100 at 0x50c); the Words layout is not walked.
- */
-function walkSong(buf: Uint8Array): { rows: number; at: number[][] }[] {
-  const u16 = (o: number) => (o + 1 < buf.length ? (buf[o] << 8) | buf[o + 1] : 0);
-  const out: { rows: number; at: number[][] }[] = [];
-  for (let p = 0; p < 64; p++) {
-    const o = POSITIONS_AT + 4 * p;
-    const rows = buf[o];
-    if (!rows) break;
-    const line = LINES_AT + 16 * buf[o + 1];
-    const at: number[][] = Array.from({ length: rows }, () => [-1, -1, -1, -1]);
-    for (let c = 0; c < NUM_CH; c++) {
-      if (!(buf[o + 3] & (1 << c))) continue;
-      const list = NOTES_AT + u16(NOTES_AT + 2 * buf[line + 4 * c]);
-      for (let e = list; e + EVENT <= buf.length; e += EVENT) {
-        if (buf[e] === 0xff && buf[e + 1] === 0xff && buf[e + 2] === 0xff && buf[e + 3] === 0xff) break;
-        const r = buf[e + 4];
-        if (r < rows && at[r][c] < 0) at[r][c] = e;
-      }
+interface WalkedPosition { rows: number; line: number; at: number[][]; ticks: number }
+interface WalkedSong { positions: WalkedPosition[]; order: number[]; restart: number }
+
+const s8 = (v: number) => (v << 24) >> 24;
+
+/** The cells of one position: an event sits on the row its row byte names, and the list waits until that row comes. */
+function walkPosition(buf: Uint8Array, position: number): WalkedPosition {
+  const o = POSITIONS_AT + 4 * position;
+  const rows = Math.max(1, buf[o]); // the row counter is tested after a row was played
+  const line = LINES_AT + 16 * buf[o + 1];
+  const at: number[][] = Array.from({ length: rows }, () => [-1, -1, -1, -1]);
+  for (let c = 0; c < NUM_CH; c++) {
+    if (!(buf[o + 3] & (1 << c))) continue; // a masked voice plays nothing
+    const list = NOTES_AT + 2 * buf[line + 4 * c];
+    let e = NOTES_AT + ((buf[list] << 8) | buf[list + 1]);
+    for (let r = 0; r < rows && e + EVENT <= buf.length; r++) {
+      if (buf[e + 4] !== r) continue;
+      at[r][c] = e;
+      e += EVENT;
     }
-    out.push({ rows, at });
-    if (END_CONTROLS.has(buf[o + 2])) break;
   }
-  return out;
+  return { rows, line, at, ticks: Math.max(1, buf[line + 3]) };
 }
 
-export function parseSynthPackFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/**
+ * Walk positions -> pattern line -> per-column note list as the player does (third-party/nuade/players/synthpack/
+ * sp_longs.c, sp_voice.c). One grid pattern per position; the first position is the first one with a start mark (voices
+ * byte 0xF0). Control below 0x80 plays the position that many times more. Lists shared by several positions or columns
+ * map to the same bytes, so an edit reaches every use. Longs layout only (u16 0x0100 at 0x50c); the Words layout is not
+ * walked.
+ */
+function walkSong(buf: Uint8Array): WalkedSong {
+  const field = (p: number, i: number) => buf[POSITIONS_AT + 4 * p + i];
+  let p = Array.from({ length: POSITIONS }, (_, i) => i).findIndex((i) => field(i, 3) & 0xf0);
+  if (p < 0) p = 0;
+  const positions: WalkedPosition[] = [];
+  const order: number[] = [];
+  const firstAt = new Map<number, number>(); // position -> its first place in the order
+  let loopPoint = -1;
+  while (!firstAt.has(p)) {
+    firstAt.set(p, order.length);
+    const control = field(p, 2);
+    order.push(...Array<number>(control < 0x80 ? control + 1 : 1).fill(positions.length));
+    positions.push(walkPosition(buf, p));
+    if (control === CONTROL.stop) return { positions, order, restart: 0 };
+    if (control === CONTROL.loopPoint) loopPoint = p;
+    if (control === CONTROL.loop && loopPoint >= 0) p = loopPoint;
+    else if (control < 0x80 || control === CONTROL.loopPoint || control === CONTROL.loop) p = (p + 1) % POSITIONS;
+    // 0xff ends the song and plays the position again; so does any control the player does not know, without an end
+  }
+  return { positions, order, restart: firstAt.get(p)! };
+}
+
+/** Semitones the instrument of the sample set (smp.set) adds to a note; 0 for an instrument the set does not have. */
+function setNoteOffset(set: Uint8Array, instrument: number): number {
+  const o = SET_TABLE_AT + 4 * instrument;
+  const at = new DataView(set.buffer, set.byteOffset, set.byteLength);
+  const header = o + 4 <= set.length ? at.getUint32(o) : set.length;
+  return header < set.length ? s8(set[header]) : 0;
+}
+
+/** `set`: the companion sample set (smp.set). Without it the transpose of its instruments is not in `playTranspose`. */
+export function parseSynthPackFile(buffer: ArrayBuffer, filename: string, set?: ArrayBuffer): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isSynthPackFormat(buf, filename)) throw new Error('Not a SynthPack module');
 
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^osp\./i, '') || baseName;
   const longs = buf.length > NOTES_AT + 2 && buf[NOTES_AT] === 0x01 && buf[NOTES_AT + 1] === 0x00;
-  const song = longs ? walkSong(buf) : [];
+  const song = longs ? walkSong(buf) : null;
+  const setBytes = set && new Uint8Array(set);
 
   const instruments: InstrumentConfig[] = [{
     id: 1, name: '', type: 'synth' as const,
     synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig];
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
-  const shown = song.length > 0 ? song : [{ rows: 64, at: Array.from({ length: 64 }, () => [-1, -1, -1, -1]) }];
+  const shown = song?.positions ?? [{ rows: 64, line: 0, at: Array.from({ length: 64 }, () => [-1, -1, -1, -1]), ticks: 6 }];
+  const order = song?.order ?? [0];
+  // The pattern line's shifts of a column: byte 1 moves the instrument, byte 2 the note.
+  const shift = (p: number, c: number, byte: 1 | 2) => (shown[p]?.line ? s8(buf[shown[p].line + 4 * c + byte]) : 0);
 
   const patterns = shown.map((pos, k) => ({
     id: `pattern-${k}`, name: `Pattern ${k}`, length: pos.rows,
@@ -112,9 +150,9 @@ export function parseSynthPackFile(buffer: ArrayBuffer, filename: string): Track
 
   return {
     name: `${moduleName} [SynthPack]`, format: 'MOD' as TrackerFormat,
-    patterns, instruments, songPositions: patterns.map((_, k) => k),
-    songLength: patterns.length, restartPosition: 0, numChannels: NUM_CH,
-    initialSpeed: 6, initialBPM: 125, linearPeriods: false,
+    patterns, instruments, songPositions: order,
+    songLength: order.length, restartPosition: song?.restart ?? 0, numChannels: NUM_CH,
+    initialSpeed: shown[0].ticks, initialBPM: 125, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
@@ -129,6 +167,14 @@ export function parseSynthPackFile(buffer: ArrayBuffer, filename: string): Track
       encodeOverStored: true,
       decodeCell: decodeSynthPackCell,
       getCellFileOffset: (p, r, c) => shown[p]?.at[r]?.[c] ?? -1,
+      propagateSharedCells: true,
+      playInstrumentTranspose: (p, _r, c) => shift(p, c, 1),
+      playTranspose: (p, r, c) => {
+        const off = shown[p]?.at[r]?.[c] ?? -1;
+        const instrument = off < 0 ? 0 : Math.max(0, ((buf[off + 2] - 1) & 0xff) + shift(p, c, 1));
+        return shift(p, c, 2) + (setBytes && off >= 0 ? setNoteOffset(setBytes, instrument) : 0);
+      },
+      ...(shown.some((pos) => pos.ticks !== shown[0].ticks) ? { rowTicks: order.map((k) => Array<number>(shown[k].rows).fill(shown[k].ticks)) } : {}),
     } satisfies UADEPatternLayout,
   };
 }

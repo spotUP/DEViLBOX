@@ -153,7 +153,7 @@ const TRACK_LENGTH_MARKER = 0xff;
 /**
  * Walk the four voice lists (grammar: third-party/nuade/players/pierreadane/pa_internal.h). One grid pattern per list
  * position; each voice's track gives 64 rows. A track entry (optionally behind a 0xFF,n length marker) sits on its first
- * row and lasts n rows, the following rows are empty and have no file place. Tracks shared by several positions map to
+ * row and lasts n rows (also past the end of its track), the following rows are empty and have no file place. Tracks shared by several positions map to
  * the same file bytes, so an edit reaches every use.
  */
 function walkTracks(buf: Uint8Array): number[][][] {
@@ -162,11 +162,13 @@ function walkTracks(buf: Uint8Array): number[][][] {
   for (let o = list[0]; o + 1 < list[1] && o + 1 < buf.length && u16BE(buf, o) !== 0; o += 2) count++;
   const offsets: number[][][] = [];
   const entryLen = [1, 1, 1, 1]; // rows per entry; carries over between tracks like the player's row_length
+  // Rows left of the last entry when its track ended. The player's rows_left runs on into the next track.
+  const carry = [0, 0, 0, 0];
   for (let p = 0; p < count; p++) {
     const rows: number[][] = Array.from({ length: ROWS }, () => [-1, -1, -1, -1]);
     for (let c = 0; c < NUM_CH; c++) {
       let pos = safeU16(buf, list[c] + 2 * p);
-      let row = 0;
+      let row = carry[c];
       while (row < ROWS && pos < buf.length) {
         if (buf[pos] === TRACK_LENGTH_MARKER) { entryLen[c] = Math.max(1, buf[pos + 1]); pos += 2; }
         if (pos + 4 > buf.length) break;
@@ -174,6 +176,7 @@ function walkTracks(buf: Uint8Array): number[][][] {
         pos += 4;
         row += entryLen[c];
       }
+      carry[c] = Math.max(0, row - ROWS);
     }
     offsets.push(rows);
   }
@@ -224,7 +227,7 @@ export function parsePierreAdaneFile(buffer: ArrayBuffer, filename: string): Tra
     name: `${moduleName} [Pierre Adane]`, format: 'MOD' as TrackerFormat,
     patterns, instruments, songPositions: patterns.map((_, k) => k),
     songLength: patterns.length, restartPosition: 0, numChannels: NUM_CH,
-    initialSpeed: 6, initialBPM: 125, linearPeriods: false,
+    initialSpeed: 3 /* INITIAL_SPEED, pierreadane.c */, initialBPM: 125, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
