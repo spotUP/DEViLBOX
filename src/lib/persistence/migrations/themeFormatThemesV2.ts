@@ -9,15 +9,23 @@
  *
  * v4 drops the `pt23LookEnabled` setting: the ProTracker 2.3 look always applies
  * while format themes are on.
+ *
+ * v5 drops the Settings "Theme mode" (owner 2026-12-21): Modern Dark and Modern
+ * Light are themes of their own. Modern in light mode becomes Modern Light;
+ * every other theme shows as designed.
  */
 import { migrateThemeStoreV1 } from './themeHardcoreV1';
 
-export const THEME_STORE_VERSION = 4;
+export const THEME_STORE_VERSION = 5;
+export const MODERN_LIGHT_THEME_ID = 'modern-light';
 
 /** zustand persist `migrate`: returns the stored state at THEME_STORE_VERSION. */
 export function migrateThemeStore(persisted: unknown, version: number): unknown {
   const v1 = migrateThemeStoreV1(persisted, version);
   if (version >= THEME_STORE_VERSION || !v1 || typeof v1 !== 'object') return v1;
-  const { formatThemeOverrides: _dropped, pt23LookEnabled: _pt23, ...rest } = v1 as Record<string, unknown>;
+  const { formatThemeOverrides: _dropped, pt23LookEnabled: _pt23, themeMode, ...rest } = v1 as Record<string, unknown>;
+  if (themeMode === 'light') {
+    for (const key of ['currentThemeId', 'previousThemeId']) if (rest[key] === 'modern') rest[key] = MODERN_LIGHT_THEME_ID;
+  }
   return version < 3 ? { ...rest, formatThemesEnabled: version < 2 ? true : rest.formatThemesEnabled !== false } : rest;
 }

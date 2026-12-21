@@ -8,7 +8,7 @@ import {
   DEFAULT_HARDCORE_SKIN,
   isHardcoreThemeId,
 } from '@/lib/persistence/migrations/themeHardcoreV1';
-import { THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
+import { MODERN_LIGHT_THEME_ID, THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
 import { useUIStore } from './useUIStore';
 import { contrastRatio, themeHues, themeHueWashes } from '@/components/ui/controlColor';
 import type { MainView } from './uiViews';
@@ -120,7 +120,7 @@ export interface Theme {
 // DEViLBOX Modern Theme — Ableton-inspired, warm amber accent, spacious layout
 export const modernTheme: Theme = {
   id: 'modern',
-  name: 'Modern',
+  name: 'Modern Dark',
   colors: {
     // Every text / surface pair here is held to WCAG ratios by src/stores/__tests__/themeContrast.test.ts.
     // Background layers (light → dark: bg, surface, elevated, raised, hover, active)
@@ -173,8 +173,12 @@ export const modernTheme: Theme = {
   },
 };
 
+/** Modern in light: the generated light variant of `modernTheme`, a theme of its own in the picker. */
+export const modernLightTheme: Theme = { ...themeInMode(modernTheme, 'light'), id: MODERN_LIGHT_THEME_ID, name: 'Modern Light' };
+
 // Built-in themes (immutable)
-const builtinThemes: Theme[] = [modernTheme];
+const builtinThemes: Theme[] = [modernTheme, modernLightTheme];
+const isModernThemeId = (id: string): boolean => builtinThemes.some((t) => t.id === id);
 
 // Hardcore skins: original Amiga tracker looks (AMIGA-HARDCORE). Ids start with
 // `hardcore-`; src/styles/hardcore.css styles the chrome under [data-theme^="hardcore-"].
@@ -379,7 +383,7 @@ interface ThemeStore {
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
   setFormatThemesEnabled: (enabled: boolean) => void;
-  /** Settings > Theme mode. `original`: every theme as designed; `dark` / `light`: the generated variant where a theme is not in that mode. */
+  /** Drafts page preview only, never restored from storage. `original`: every theme as designed; `dark` / `light`: the generated variant where a theme is not in that mode. */
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
   setActiveFormat: (keys: readonly string[] | null) => void;
@@ -399,13 +403,13 @@ type ThemeSelection = FormatThemeSelection & { defaultThemeOnly?: boolean; theme
 /** The user's theme with the loaded format's theme on top, unless the open view always shows the user's theme. */
 const resolveFormat = (userTheme: Theme, selection: ThemeSelection): Theme =>
   userTheme === exclusiveTheme ? userTheme : resolveTheme(userTheme, modernTheme, selection.defaultThemeOnly ? { ...selection, formatThemesEnabled: false } : selection, pt23LookRegistry());
-/** ... then in the dark / light mode of Settings. */
+/** ... then in the dark / light preview mode of the drafts page. */
 const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
   userTheme === exclusiveTheme ? userTheme : themeInMode(resolveFormat(userTheme, selection), selection.themeMode ?? 'original');
 
 /** Whether the default look shows: Modern picked and no format look over it. Instrument-list icons only show there. */
 export const isDefaultLook = (s: ThemeSelection & { currentThemeId: string }): boolean =>
-  s.currentThemeId === 'modern' && resolveFormat(modernTheme, s) === modernTheme;
+  isModernThemeId(s.currentThemeId) && resolveFormat(modernTheme, s) === modernTheme;
 
 /** Whether the loaded format's theme is in effect: for components that read the format keys themselves. */
 export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean; currentThemeId: string }): boolean =>
@@ -480,7 +484,7 @@ const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.
   const codeFont = layers?.font?.family || colors.monoFontFamily || defaultMono;
   root.style.setProperty('--theme-font-code', codeFont);
   // Modern (no format look on top) draws font-mono chrome labels in its proportional face; every other look keeps mono.
-  const proportionalLabels = resolveFormat(userTheme, selection) === userTheme && (userTheme.id === modernTheme.id || userTheme === exclusiveTheme);
+  const proportionalLabels = resolveFormat(userTheme, selection) === userTheme && (isModernThemeId(userTheme.id) || userTheme === exclusiveTheme);
   root.style.setProperty('--theme-font-mono', proportionalLabels ? (colors.fontFamily || defaultSans) : codeFont);
   root.style.setProperty('--theme-font-size', colors.fontSize || '12px');
 
@@ -620,6 +624,7 @@ export const useThemeStore = create<ThemeStore>()(
           state.hardcoreMode = isHardcoreThemeId(state.currentThemeId);
           // activeFormatKeys stays as persisted: the restored song's format theme shows from first paint (BOOT-THEME-FLASH).
           // Boot restore clears it when no song comes back (useProjectPersistence).
+          state.themeMode = 'original'; // drafts page preview, runtime only
           state.defaultThemeOnly = isDefaultThemeView(useUIStore.getState().activeView); // runtime only
           const theme = findTheme(state.currentThemeId) || modernTheme;
           applyTheme(theme, state); // the store constant is not assigned yet during rehydration

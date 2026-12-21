@@ -14,6 +14,12 @@ describe('theme store v2 to v3 migration', () => {
     const out = migrateThemeStore({ formatThemesEnabled: false, pt23LookEnabled: true }, 3) as Record<string, unknown>;
     expect(out).toEqual({ formatThemesEnabled: false });
   });
+  it('turns Modern in light mode into the Modern Light theme and drops the mode', () => {
+    const light = { currentThemeId: 'modern', previousThemeId: 'modern', themeMode: 'light', formatThemesEnabled: true };
+    expect(migrateThemeStore(light, 4)).toEqual({ currentThemeId: 'modern-light', previousThemeId: 'modern-light', formatThemesEnabled: true });
+    expect(migrateThemeStore({ ...light, themeMode: 'dark' }, 4)).toEqual({ currentThemeId: 'modern', previousThemeId: 'modern', formatThemesEnabled: true });
+    expect(migrateThemeStore({ currentThemeId: 'custom', themeMode: 'light' }, 4)).toEqual({ currentThemeId: 'custom' });
+  });
   it('leaves current-version state alone', () => {
     const state = { formatThemesEnabled: false };
     expect(migrateThemeStore(state, THEME_STORE_VERSION)).toBe(state);

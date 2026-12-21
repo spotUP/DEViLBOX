@@ -132,8 +132,6 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   // ── Store: useThemeStore ─────────────────────────────────────────────────
   const currentThemeId = useThemeStore((s) => s.currentThemeId);
   const setTheme = useThemeStore((s) => s.setTheme);
-  const themeMode = useThemeStore((s) => s.themeMode);
-  const setThemeMode = useThemeStore((s) => s.setThemeMode);
   const customThemeColors = useThemeStore((s) => s.customThemeColors);
   const copyThemeToCustom = useThemeStore((s) => s.copyThemeToCustom);
   const setCustomColor = useThemeStore((s) => s.setCustomColor);
@@ -366,7 +364,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     platterMass, setPlatterMass,
     jogWheelSensitivity, setJogWheelSensitivity,
     // Theme store
-    currentThemeId, setTheme, themeMode, setThemeMode, customThemeColors, copyThemeToCustom,
+    currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
     formatThemesEnabled, setFormatThemesEnabled,
     silverLight, pickTheme, formatThemeKey, tryFormatTheme,
