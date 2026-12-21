@@ -546,12 +546,11 @@ export class TrackerGLRenderer {
     const hl2Interval = ui.rowSecondaryHighlightInterval ?? 0;
 
     // ── Clear ─────────────────────────────────────────────────────────────────
-    if (ui.trackerVisualBg) {
-      gl.clearColor(0, 0, 0, 0.75);
-    } else {
-      const [r, g, b, a] = colors.bg;
-      gl.clearColor(r, g, b, a);
-    }
+    // Over the visual background the rows are not filled, so the wash takes their colour: a fixed black one hid the
+    // notes of every look with dark text.
+    const row = colors.rowNormal;
+    const clear: [number, number, number, number] = ui.trackerVisualBg ? [row[0], row[1], row[2], 0.75] : colors.bg;
+    gl.clearColor(...clear);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -1292,7 +1291,7 @@ export class TrackerGLRenderer {
 
     if (opts.fade !== undefined && opts.fade < 1) {
       // Same colour the frame was cleared with (see Clear above).
-      const [fr, fg, fb, fa] = ui.trackerVisualBg ? [0, 0, 0, 0.75] : colors.bg;
+      const [fr, fg, fb, fa] = clear;
       this.addRect(0, 0, this.width, this.height, [fr, fg, fb, fa * (1 - opts.fade)]);
       this.flushRects();
     }

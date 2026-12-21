@@ -192,3 +192,16 @@ describe('instrument colours in a format-layout grid (data-driven columns, Music
     expect(rgb(fmtGlyphs(theme).find((x) => x.str === '31'))).toEqual([255, 255, 255]);
   });
 });
+
+describe('format theme with dark text over the visual background', () => {
+  it('washes the pattern in the row colour of the theme, so its notes stay visible', () => {
+    const gl = stubGl() as unknown as { clearColor: (...c: number[]) => void };
+    const cleared: number[][] = [];
+    gl.clearColor = (...c) => { cleared.push(c); };
+    const r = new TrackerGLRenderer({ getContext: () => gl, width: 0, height: 0 } as unknown as OffscreenCanvas);
+    r.resize(800, 2000, 1);
+    const frame = input({ ...theme, textNote: '#000000', rowNormal: '#ffffff' });
+    r.render({ ...frame, ui: { ...frame.ui, trackerVisualBg: true } });
+    expect(cleared.at(-1)).toEqual([1, 1, 1, 0.75]);
+  });
+});
