@@ -411,14 +411,22 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     pushGTUltraInstrument(instrument.id, newConfig, updates);
   }, [instrument.gtUltra, instrument.id, handleChange]);
 
-  // Handle JamCracker config updates
+  // Two edits can arrive before a render: the second builds on the first, not on the config of the last render.
+  const latestInstrument = useRef(instrument);
+  useEffect(() => { latestInstrument.current = instrument; }, [instrument]);
+  const mergeLatest = useCallback(<T extends object>(configKey: keyof InstrumentConfig, fallback: T, updates: Partial<T>): T => {
+    const config = { ...((latestInstrument.current[configKey] as T | undefined) || fallback), ...updates };
+    latestInstrument.current = { ...latestInstrument.current, [configKey]: config };
+    return config;
+  }, []);
+
   /** Helper: update an Amiga synth config and push live to the running WASM engine */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const updateAmigaSynth = useCallback((configKey: string, current: any, updates: any) => {
-    const newConfig = { ...current, ...updates };
+  const updateAmigaSynth = useCallback((configKey: keyof InstrumentConfig, current: any, updates: any) => {
+    const newConfig = mergeLatest(configKey, current, updates);
     handleChange({ [configKey]: newConfig });
     try { getToneEngine().updateNativeSynthConfig(instrument.id, newConfig); } catch { /* engine not ready */ }
-  }, [instrument.id, handleChange]);
+  }, [instrument.id, handleChange, mergeLatest]);
 
   const handleJamCrackerChange = useCallback((updates: Partial<typeof instrument.jamCracker>) => {
     updateAmigaSynth('jamCracker', instrument.jamCracker || DEFAULT_JAMCRACKER, updates);
@@ -437,19 +445,14 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     updateAmigaSynth('sidMon', instrument.sidMon || DEFAULT_SIDMON, updates);
   }, [instrument.sidMon, updateAmigaSynth]);
 
-  // Two edits can arrive before a render: the second builds on the first, not on the config of the last render.
-  const latestTables = useRef({ synTracker: instrument.synTracker, aProSys: instrument.aProSys });
-  useEffect(() => {
-    latestTables.current = { synTracker: instrument.synTracker, aProSys: instrument.aProSys };
-  }, [instrument.synTracker, instrument.aProSys]);
   const handleSynTrackerChange = useCallback((updates: Partial<NonNullable<typeof instrument.synTracker>>) => {
-    const { synTracker } = latestTables.current;
-    if (synTracker) handleChange({ synTracker: (latestTables.current.synTracker = { ...synTracker, ...updates }) });
-  }, [handleChange]);
+    const { synTracker } = latestInstrument.current;
+    if (synTracker) handleChange({ synTracker: mergeLatest('synTracker', synTracker, updates) });
+  }, [mergeLatest, handleChange]);
   const handleAProSysChange = useCallback((updates: Partial<NonNullable<typeof instrument.aProSys>>) => {
-    const { aProSys } = latestTables.current;
-    if (aProSys) handleChange({ aProSys: (latestTables.current.aProSys = { ...aProSys, ...updates }) });
-  }, [handleChange]);
+    const { aProSys } = latestInstrument.current;
+    if (aProSys) handleChange({ aProSys: mergeLatest('aProSys', aProSys, updates) });
+  }, [mergeLatest, handleChange]);
 
   const handleRonKlarenChange = useCallback((updates: Partial<typeof instrument.ronKlaren>) => {
     updateAmigaSynth('ronKlaren', instrument.ronKlaren || DEFAULT_RONKLAREN, updates);
@@ -505,7 +508,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   const handleSonicArrangerChange = useCallback((updates: Partial<typeof instrument.sonicArranger>) => {
     updateAmigaSynth('sonicArranger', instrument.sonicArranger || DEFAULT_SONIC_ARRANGER, updates);
-  }, [instrument.sonicArranger, instrument.id, handleChange]);
+  }, [instrument.sonicArranger, updateAmigaSynth]);
 
   const handleSymphonieChange = useCallback((updates: Partial<typeof instrument.symphonie>) => {
     updateAmigaSynth('symphonie', instrument.symphonie || DEFAULT_SYMPHONIE, updates);
