@@ -20,6 +20,7 @@ import {
   DEFAULT_SPACE_LASER,
   DEFAULT_DUB_SIREN,
   DEFAULT_TB303,
+  type WobbleBassConfig,
 } from '@/types/instrument';
 import { registerVoiceSource } from '../tone/toneVoiceProbe';
 import { registerCutTargets } from '../tone/toneNoteCut';
@@ -299,6 +300,42 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
   } as unknown as Tone.ToneAudioNode, synth);
 }
 
+/** LFO cycles per 4 beats for each tempo-synced division. */
+const WOBBLE_SYNC_DIVISOR: Record<string, number> = {
+  '1/1': 1, '1/2': 2, '1/2T': 3, '1/2D': 1.5, '1/4': 4, '1/4T': 6, '1/4D': 3, '1/8': 8, '1/8T': 12, '1/8D': 6,
+  '1/16': 16, '1/16T': 24, '1/16D': 12, '1/32': 32, '1/32T': 48,
+};
+const WOBBLE_LFO_SHAPE: Record<string, Tone.ToneOscillatorType> = {
+  sine: 'sine', triangle: 'triangle', saw: 'sawtooth', square: 'square',
+  sample_hold: 'square', // Closest approximation
+};
+
+/**
+ * What drives the filter frequency. A modulator connected to `filter.frequency` overrides the param, so the cutoff is
+ * only heard through these ranges: creation and live edits both take them from here.
+ */
+export function wobbleFilterModulation(config: WobbleBassConfig, bpm: number) {
+  const { cutoff } = config.filter;
+  const { sync, rate, shape, amount, enabled } = config.wobbleLFO;
+  const env = config.filterEnvelope;
+  return {
+    lfoRate: sync === 'free' ? rate : (bpm / 60) * ((WOBBLE_SYNC_DIVISOR[sync] || 4) / 4),
+    lfoType: WOBBLE_LFO_SHAPE[shape] || 'sine',
+    lfoMin: Math.max(20, cutoff * 0.1),
+    lfoMax: Math.min(20000, cutoff + cutoff * 4 * (amount / 100)),
+    lfoConnected: enabled,
+    envConnected: !enabled || env.amount > 0,
+    envelope: {
+      baseFrequency: cutoff,
+      octaves: Math.abs(env.amount / 100) * 4, // Max 4 octaves sweep
+      attack: env.attack / 1000,
+      decay: env.decay / 1000,
+      sustain: env.sustain / 100,
+      release: env.release / 1000,
+    },
+  };
+}
+
 /**
  * WobbleBass - Dedicated bass synth for dubstep, DnB, jungle
  * Features: dual oscillators, FM, Reese detuning, wobble LFO, distortion, formant growl
@@ -306,6 +343,7 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
 
 export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
   const wbConfig = config.wobbleBass || DEFAULT_WOBBLE_BASS;
+  let live: WobbleBassConfig = wbConfig; // follows edits (applyConfig)
 
   // === OSCILLATOR SECTION ===
   // Create dual oscillators with unison
@@ -427,81 +465,30 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
   // Filter drive/saturation (see wobbleBassSaturation.ts for why not Tone.Distortion)
   const filterDrive = createWobbleFilterDrive(wbConfig.filter.drive);
 
-  // === FILTER ENVELOPE ===
-  const filterEnvAmount = wbConfig.filterEnvelope.amount / 100;
-  const filterBaseFreq = wbConfig.filter.cutoff;
-  const filterEnvOctaves = Math.abs(filterEnvAmount) * 4; // Max 4 octaves sweep
-
-  // Use FrequencyEnvelope for filter envelope modulation
-  const filterEnv = new Tone.FrequencyEnvelope({
-    baseFrequency: filterBaseFreq,
-    octaves: filterEnvOctaves,
-    attack: wbConfig.filterEnvelope.attack / 1000,
-    decay: wbConfig.filterEnvelope.decay / 1000,
-    sustain: wbConfig.filterEnvelope.sustain / 100,
-    release: wbConfig.filterEnvelope.release / 1000,
+  // === FILTER ENVELOPE + WOBBLE LFO ===
+  const currentBpm = () => Tone.getTransport().bpm.value || 120;
+  const modulation = wobbleFilterModulation(wbConfig, currentBpm());
+  const filterEnv = new Tone.FrequencyEnvelope(modulation.envelope);
+  const wobbleLFO = new Tone.LFO({
+    frequency: modulation.lfoRate,
+    type: modulation.lfoType,
+    min: modulation.lfoMin,
+    max: modulation.lfoMax,
+    phase: wbConfig.wobbleLFO.phase,
   });
+  wobbleLFO.start();
 
-  // Connect filter envelope to filter frequency (only if LFO not taking over)
-  if (!wbConfig.wobbleLFO.enabled || wbConfig.filterEnvelope.amount > 0) {
-    filterEnv.connect(filter.frequency);
-  }
-
-  // === WOBBLE LFO ===
-  let wobbleLFO: Tone.LFO | null = null;
-
-  if (wbConfig.wobbleLFO.enabled) {
-    // Calculate LFO rate from sync value
-    let lfoRate = wbConfig.wobbleLFO.rate;
-    if (wbConfig.wobbleLFO.sync !== 'free') {
-      // Convert sync division to rate based on current BPM
-      const bpm = Tone.getTransport().bpm.value || 120;
-      const syncMap: Record<string, number> = {
-        '1/1': 1,
-        '1/2': 2,
-        '1/2T': 3,
-        '1/2D': 1.5,
-        '1/4': 4,
-        '1/4T': 6,
-        '1/4D': 3,
-        '1/8': 8,
-        '1/8T': 12,
-        '1/8D': 6,
-        '1/16': 16,
-        '1/16T': 24,
-        '1/16D': 12,
-        '1/32': 32,
-        '1/32T': 48,
-      };
-      const divisor = syncMap[wbConfig.wobbleLFO.sync] || 4;
-      lfoRate = (bpm / 60) * (divisor / 4);
-    }
-
-    // Map shape to Tone.js type
-    const shapeMap: Record<string, Tone.ToneOscillatorType> = {
-      'sine': 'sine',
-      'triangle': 'triangle',
-      'saw': 'sawtooth',
-      'square': 'square',
-      'sample_hold': 'square', // Closest approximation
-    };
-
-    // Calculate filter modulation range based on amount
-    const filterModRange = filterBaseFreq * 4; // 4 octaves max range
-    const minFreq = Math.max(20, filterBaseFreq * 0.1);
-    const maxFreq = Math.min(20000, filterBaseFreq + (filterModRange * (wbConfig.wobbleLFO.amount / 100)));
-
-    wobbleLFO = new Tone.LFO({
-      frequency: lfoRate,
-      type: shapeMap[wbConfig.wobbleLFO.shape] || 'sine',
-      min: minFreq,
-      max: maxFreq,
-      phase: wbConfig.wobbleLFO.phase,
-    });
-
-    wobbleLFO.connect(filter.frequency);
-    wobbleLFO.start();
-  }
+  let envConnected = false;
+  let lfoConnected = false;
+  const routeFilterModulation = (env: boolean, lfo: boolean) => {
+    if (env && !envConnected) filterEnv.connect(filter.frequency);
+    if (lfo && !lfoConnected) wobbleLFO.connect(filter.frequency);
+    if (!env && envConnected) filterEnv.disconnect(filter.frequency);
+    if (!lfo && lfoConnected) wobbleLFO.disconnect(filter.frequency);
+    envConnected = env;
+    lfoConnected = lfo;
+  };
+  routeFilterModulation(modulation.envConnected, modulation.lfoConnected);
 
   // === DISTORTION SECTION ===
   const distortion = createWobbleDistortion(wbConfig.distortion);
@@ -586,8 +573,8 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
       try { unisonVoices.forEach(voice => voice.triggerRelease(note, t)); } catch { /* ignore */ }
 
       // Reset LFO phase on retrigger
-      if (wbConfig.wobbleLFO.retrigger && wobbleLFO) {
-        wobbleLFO.phase = wbConfig.wobbleLFO.phase;
+      if (live.wobbleLFO.retrigger) {
+        wobbleLFO.phase = live.wobbleLFO.phase;
       }
 
       // Trigger filter envelope
@@ -614,8 +601,8 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
       try { unisonVoices.forEach(voice => voice.triggerRelease(note, t)); } catch { /* ignore */ }
 
       // Reset LFO phase on retrigger
-      if (wbConfig.wobbleLFO.retrigger && wobbleLFO) {
-        wobbleLFO.phase = wbConfig.wobbleLFO.phase;
+      if (live.wobbleLFO.retrigger) {
+        wobbleLFO.phase = live.wobbleLFO.phase;
       }
 
       // Trigger filter envelope
@@ -660,7 +647,7 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
       filter.dispose();
       if (filterDrive) filterDrive.dispose();
       filterEnv.dispose();
-      if (wobbleLFO) wobbleLFO.dispose();
+      wobbleLFO.dispose();
       if (distortion) distortion.dispose();
       toneFilter.dispose();
       formantFilters.forEach(f => f.dispose());
@@ -669,12 +656,12 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
     },
     applyConfig: (newConfig: Record<string, unknown>) => {
       const wbc = newConfig || DEFAULT_WOBBLE_BASS;
+      const before = live;
+      live = { ...live, ...(wbc as Partial<WobbleBassConfig>) };
       const wbcEnv = (wbc.envelope || {}) as Record<string, number>;
       const wbcOsc1 = (wbc.osc1 || {}) as Record<string, number>;
       const wbcOsc2 = (wbc.osc2 || {}) as Record<string, number>;
       const wbcSub = (wbc.sub || {}) as Record<string, number>;
-      const wbcFilter = (wbc.filter || {}) as Record<string, unknown>;
-      const wbcLFO = (wbc.wobbleLFO || {}) as Record<string, number>;
       
       // Update Envelopes
       const envParams = {
@@ -689,32 +676,46 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
       if (fmSynth) fmSynth.set({ envelope: envParams });
       unisonVoices.forEach(v => v.set({ envelope: envParams }));
 
-      // Update Osc Levels & Tuning
-      osc1.volume.rampTo(-6 + (wbcOsc1.level / 100) * 6 - 6, 0.1);
-      osc2.volume.rampTo(-6 + (wbcOsc2.level / 100) * 6 - 6, 0.1);
+      // Update Osc Levels & Tuning. Each voice carries its built-in level, so the bus only moves by the difference.
+      osc1.volume.rampTo(((live.osc1.level - wbConfig.osc1.level) / 100) * 6, 0.1);
+      osc2.volume.rampTo(((live.osc2.level - wbConfig.osc2.level) / 100) * 6, 0.1);
       osc1.set({ detune: wbcOsc1.octave * 1200 + wbcOsc1.detune });
       osc2.set({ detune: wbcOsc2.octave * 1200 + wbcOsc2.detune });
       
       if (subOsc) {
-        subOsc.volume.rampTo(-12 + (wbcSub.level / 100) * 12 - 6, 0.1);
+        subOsc.volume.rampTo(((live.sub.level - wbConfig.sub.level) / 100) * 12, 0.1);
         subOsc.set({ detune: wbcSub.octave * 1200 });
       }
 
-      // Update Filter
-      filter.set({
-        type: wbcFilter.type as Tone.FilterOptions['type'],
-        frequency: Number(wbcFilter.cutoff) || 500,
-        Q: Number(wbcFilter.resonance) / 10,
-      });
-
-      // Update LFO
-      if (wobbleLFO) {
-        wobbleLFO.frequency.rampTo(wbcLFO.rate || 1, 0.1);
+      // Oscillator waveforms (setting one restarts the oscillator, so only on a change)
+      if (live.osc1.type !== before.osc1.type) {
+        [osc1, ...unisonVoices].forEach(v => v.set({ oscillator: { type: live.osc1.type } as Partial<Tone.OmniOscillatorOptions> }));
       }
+      if (live.osc2.type !== before.osc2.type) {
+        osc2.set({ oscillator: { type: live.osc2.type } as Partial<Tone.OmniOscillatorOptions> });
+      }
+
+      // Update Filter: the cutoff moves through its modulators, never through filter.frequency
+      filter.set({ type: live.filter.type, Q: live.filter.resonance / 10 });
+      if (live.filter.rolloff !== before.filter.rolloff) filter.rolloff = live.filter.rolloff;
+      const mod = wobbleFilterModulation(live, currentBpm());
+      filterEnv.set(mod.envelope);
+      wobbleLFO.min = mod.lfoMin;
+      wobbleLFO.max = mod.lfoMax;
+      wobbleLFO.frequency.rampTo(mod.lfoRate, 0.1);
+      if (live.wobbleLFO.shape !== before.wobbleLFO.shape) wobbleLFO.type = mod.lfoType;
+      if (live.wobbleLFO.phase !== before.wobbleLFO.phase) wobbleLFO.phase = live.wobbleLFO.phase;
+      routeFilterModulation(mod.envConnected, mod.lfoConnected);
+
+      // Tone control and growl vowel
+      toneFilter.frequency.rampTo(500 + (live.distortion.tone / 100) * 15000, 0.05);
+      const formants = VOWEL_FORMANTS[live.formant.vowel];
+      [formants.f1, formants.f2, formants.f3].forEach((f, n) => formantFilters[n]?.frequency.rampTo(f, 0.05));
     },
     volume: osc1.volume,
 
-    // Expose LFO for external control
+    // Exposed for tests
+    filterEnv,
     wobbleLFO,
     filter,
   };
