@@ -1,4 +1,5 @@
 import { Toggle } from '@components/controls/Toggle';
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useRef, useLayoutEffect, useState, useEffect, useCallback, memo } from 'react';
 import { Lightbulb } from 'lucide-react';
 import type { TB303Config } from '@typedefs/instrument';
@@ -853,6 +854,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
           <button onClick={() => cycleTip(1)} className="text-text-muted hover:text-text-secondary text-[10px] flex-shrink-0 px-0.5">&rsaquo;</button>
           <span className="text-[7px] text-text-muted font-mono flex-shrink-0 ml-2">V{CURRENT_VERSION}</span>
         </div>
+        <SilverStickers surface="db303" />
       </div>
     </div>
     </KnobFaceContext.Provider>

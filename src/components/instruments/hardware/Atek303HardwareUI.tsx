@@ -3,6 +3,7 @@
  * envelope, analog options and the four effects, four knobs per screen. Edits the same instrument.atek303 config as
  * Atek303Controls.
  */
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_ATEK303, atek303Param, type Atek303Config } from '@/engine/atek303/atek303Params';
@@ -62,6 +63,7 @@ export const Atek303HardwareUI: React.FC<{ instrumentId?: number }> = ({ instrum
 
   return (
     <FM1Panel
+      overlay={<SilverStickers surface="atek303-hardware" />}
       wordmark={['ATEK303', 'ACID VOICE', 'by Javier (Animatek)']}
       patchName={ATEK303_PRESETS[preset]?.name ?? 'Edited'}
       pages={pages}

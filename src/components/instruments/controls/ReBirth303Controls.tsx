@@ -5,6 +5,7 @@
  * knob section, waveform switch and the seven bass knobs, same positions, shapes and colours).
  * The step sequencer, keyboard, edit buttons, pattern selector and pattern tools are not ported.
  */
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { ReBirth303Config } from '@typedefs/instrument';
 import { DEFAULT_REBIRTH303 } from '@typedefs/instrument';
@@ -184,12 +185,13 @@ export const ReBirth303Controls: React.FC<ReBirth303ControlsProps> = ({ config, 
   }, [draw]);
 
   return (
-    <div className="p-3 bg-dark-bg">
+    <div className="relative p-3 bg-dark-bg">
       <canvas
         ref={canvasRef}
         data-testid="rebirth-303-canvas"
         style={{ width: '100%', maxWidth: W * 1.5, aspectRatio: `${W} / ${H}`, display: 'block', touchAction: 'none' }}
       />
+      <SilverStickers surface="rebirth303" />
     </div>
   );
 };

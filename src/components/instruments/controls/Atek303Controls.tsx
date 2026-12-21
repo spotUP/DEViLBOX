@@ -2,6 +2,7 @@
  * Atek303Controls.tsx - knob panel for the fm1-dock ATEK303 voice and effects (Javier (Animatek), GPL-3.0). Edits
  * instrument.atek303 in the shim's raw units (knobs 0..1, picks as choice indexes); plots per section from atek303Curves.ts.
  */
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useRef, useEffect, useCallback } from 'react';
 import { DEFAULT_ATEK303, ATEK303_PARAMS, atek303Param, type Atek303Config } from '@/engine/atek303/atek303Params';
 import { ATEK303_PRESETS } from '@/engine/atek303/atek303Presets';
@@ -48,7 +49,7 @@ export const Atek303Controls: React.FC<Atek303ControlsProps> = ({ config, onChan
   const plots = atek303Plots((k) => merged[k] ?? 0, HUES.map((hue) => resolveColor(`var(--hue-${hue})`)));
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="relative p-4 space-y-4 text-xs">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-1 min-w-[180px]">
           <span className="text-[10px] font-mono text-text-muted">Preset</span>
@@ -95,6 +96,7 @@ export const Atek303Controls: React.FC<Atek303ControlsProps> = ({ config, onChan
           </ParamSection>
         ))}
       </div>
+      <SilverStickers surface="atek303" />
     </div>
   );
 };

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Acid smiley sticker, melted</title>
+  <defs>
+    <g id="sil" stroke-width="38" stroke-linejoin="round"><path d="M256 52C352 52 420 118 430 214C434 246 452 262 448 300C445 332 424 344 422 372C420 392 369 380 369 404L369 433 A17 17 0 0 1 335 433 L335 404C335 382 312 382 312 404L312 466 A20 20 0 0 1 272 466 L272 404C272 382 241 382 241 404L241 415 A15 15 0 0 1 211 415 L211 404C211 382 187 382 187 404L187 449 A19 19 0 0 1 149 449 L149 404C149 384 118 388 108 362C100 340 72 330 68 292C64 258 80 244 82 214C92 118 160 52 256 52Z"/></g>
+    <clipPath id="keep"><rect x="-1000" y="-1000" width="1000" height="2000" transform="translate(390.0 138.3) rotate(-32)"/></clipPath>
+    <clipPath id="off"><rect x="0" y="-1000" width="1000" height="2000" transform="translate(390.0 138.3) rotate(-32)"/></clipPath>
+    <linearGradient id="back" gradientUnits="userSpaceOnUse" x1="390.0" y1="138.3" x2="440.9" y2="106.5">
+      <stop offset="0" stop-color="#9c9c9c"/><stop offset="0.1" stop-color="#d6d6d6"/><stop offset="0.3" stop-color="#f7f7f7"/><stop offset="0.6" stop-color="#e4e4e4"/><stop offset="1" stop-color="#cfcfcf"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+    <g id="flap" transform="translate(390.0 138.3) rotate(-32) scale(-1 1) rotate(32) translate(-390.0 -138.3)"><g clip-path="url(#off)"><use href="#sil"/></g></g>
+  </defs>
+  <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+    <g clip-path="url(#keep)">
+      <use href="#sil" fill="#FFFFFF" stroke="#FFFFFF"/>
+  <path d="M256 52C352 52 420 118 430 214C434 246 452 262 448 300C445 332 424 344 422 372C420 392 369 380 369 404L369 433 A17 17 0 0 1 335 433 L335 404C335 382 312 382 312 404L312 466 A20 20 0 0 1 272 466 L272 404C272 382 241 382 241 404L241 415 A15 15 0 0 1 211 415 L211 404C211 382 187 382 187 404L187 449 A19 19 0 0 1 149 449 L149 404C149 384 118 388 108 362C100 340 72 330 68 292C64 258 80 244 82 214C92 118 160 52 256 52Z" fill="#FFD800" stroke="#111111" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M208 134C224 134 230 150 228 168C226 184 222 190 226 208C230 228 226 256 210 256C194 256 188 236 190 216C192 198 196 190 192 172C188 152 192 134 208 134ZM304 150C320 150 326 168 324 190C322 208 318 216 321 238C324 264 320 292 306 292C292 292 286 268 288 244C290 224 294 214 290 192C286 168 288 150 304 150Z" fill="#111111"/>
+  <g fill="none" stroke="#111111" stroke-linecap="round">
+    <path d="M120 264C130 318 172 318 204 338C236 358 286 362 326 340C362 320 386 300 396 270" stroke-width="12"/>
+    <path d="M102 258L140 266M378 278L412 260" stroke-width="9"/>
+  </g>
+      <use href="#flap" fill="#000000" stroke="#000000" opacity="0.38" filter="url(#soft)" transform="translate(-7.6 9.8)"/>
+    </g>
+    <use href="#flap" fill="url(#back)" stroke="url(#back)"/>
+  </g>
+</svg>

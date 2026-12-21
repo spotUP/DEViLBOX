@@ -2,6 +2,7 @@
  * MiniTone303Controls.tsx - knob panel for the Mini-Tone TB-303 engine (Stephane Schmitz, GPL-3.0). Edits
  * instrument.miniTone303 in the firmware's raw 0..127 units; one plot per section from miniTone303Curves.ts.
  */
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useRef, useEffect, useCallback } from 'react';
 import { DEFAULT_MINITONE303, MINITONE303_PARAMS, MINITONE303_WAVES, miniTone303Param, type MiniTone303Config } from '@/engine/minitone303/miniTone303Params';
 import { MINITONE303_PRESETS } from '@/engine/minitone303/miniTone303Presets';
@@ -47,7 +48,7 @@ export const MiniTone303Controls: React.FC<MiniTone303ControlsProps> = ({ config
   const plots = miniTone303Plots((k) => merged[k] ?? 0, HUES.map((hue) => resolveColor(`var(--hue-${hue})`)));
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="relative p-4 space-y-4 text-xs">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-1 min-w-[180px]">
           <span className="text-[10px] font-mono text-text-muted">Preset</span>
@@ -96,6 +97,7 @@ export const MiniTone303Controls: React.FC<MiniTone303ControlsProps> = ({ config
           </ParamSection>
         ))}
       </div>
+      <SilverStickers surface="minitone303" />
     </div>
   );
 };

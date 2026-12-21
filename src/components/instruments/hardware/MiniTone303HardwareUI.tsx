@@ -3,6 +3,7 @@
  * panel: the firmware's pages VCO VCF and ENV OUT plus the amp page, four knobs per screen. Edits the same
  * instrument.miniTone303 config as MiniTone303Controls.
  */
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_MINITONE303, miniTone303Param, type MiniTone303Config } from '@/engine/minitone303/miniTone303Params';
@@ -59,6 +60,7 @@ export const MiniTone303HardwareUI: React.FC<{ instrumentId?: number }> = ({ ins
 
   return (
     <FM1Panel
+      overlay={<SilverStickers surface="minitone303-hardware" />}
       wordmark={['MINI-TONE', 'TB-303', 'by Stephane Schmitz']}
       patchName={MINITONE303_PRESETS[preset]?.name ?? 'Edited'}
       pages={pages}

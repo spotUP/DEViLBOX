@@ -6,6 +6,7 @@
  * Features: Monophonic bass synthesizer with iconic filter and sequencer
  */
 
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
 
@@ -131,7 +132,7 @@ export const TB303Hardware: React.FC<TB303HardwareProps> = ({
 
   return (
     <div
-      className="rounded-lg overflow-hidden shadow-2xl"
+      className="relative rounded-lg overflow-hidden shadow-2xl"
       style={{
         background: 'linear-gradient(180deg, #e0e0e0 0%, #c8c8c8 50%, #b0b0b0 100%)',
       }}
@@ -266,6 +267,7 @@ export const TB303Hardware: React.FC<TB303HardwareProps> = ({
           Computerized Bass Line • 1981-1984 • Acid House Legend
         </div>
       </div>
+      <SilverStickers surface="tb303-hardware" />
     </div>
   );
 };

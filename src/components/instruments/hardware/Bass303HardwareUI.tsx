@@ -3,6 +3,7 @@
  * other open-firmware synths use. Edits the same instrument.bass303 config as Bass303Controls. The PRESETS jog loads
  * the upstream presets; the ALGORITHM jog picks the wave. Each page's screen draws that section's plot.
  */
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useEffect, useRef } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { DEFAULT_BASS303, BASS303_WAVE_NAMES, BASS303_DRIVE_TYPE_NAMES, type Bass303Config } from '@/engine/bass303/Bass303Synth';
@@ -59,6 +60,7 @@ export const Bass303HardwareUI: React.FC<{ instrumentId?: number }> = ({ instrum
 
   return (
     <FM1Panel
+      overlay={<SilverStickers surface="bass303-hardware" />}
       wordmark={['BASS', '303', 'Acid Synth']}
       patchName={BASS303_PRESETS[preset]?.name ?? 'Edited'}
       pages={BASS303_HW_PAGES.map(([button, name, group, knobs]) => {

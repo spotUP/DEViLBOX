@@ -4,6 +4,7 @@
  * Parameter order and ranges: src/engine/bass303/Bass303Synth.ts.
  */
 
+import { SilverStickers } from '@components/mobile-mock/SilverStickers';
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { Bass303Config } from '@/engine/bass303/Bass303Synth';
 import { DEFAULT_BASS303, BASS303_WAVE_NAMES, BASS303_DRIVE_TYPE_NAMES } from '@/engine/bass303/Bass303Synth';
@@ -58,7 +59,7 @@ export const Bass303Controls: React.FC<Bass303ControlsProps> = ({ config, onChan
   const plots = bass303Plots(key => merged[key as keyof Bass303Config], HUES.map(hue => resolveColor(`var(--hue-${hue})`)));
 
   return (
-    <div className="p-4 space-y-4 text-xs">
+    <div className="relative p-4 space-y-4 text-xs">
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-1 min-w-[180px]">
           <span className="text-[10px] font-mono text-text-muted">Preset</span>
@@ -114,6 +115,7 @@ export const Bass303Controls: React.FC<Bass303ControlsProps> = ({ config, onChan
           );
         })}
       </div>
+      <SilverStickers surface="bass303" />
     </div>
   );
 };

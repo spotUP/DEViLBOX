@@ -48,6 +48,8 @@ export interface FM1PanelProps {
   algorithm: FM1Knob | null;
   /** Record, Stop and Play keys of the transport row; left out = drawn, not used */
   transport?: [VibeButton, VibeButton, VibeButton];
+  /** Decoration drawn over the panel (the 303 panels' stickers) */
+  overlay?: React.ReactNode;
   instrumentId?: number;
 }
 
@@ -76,7 +78,7 @@ export function playNote(instrumentId: number | undefined, note: number, on: boo
   } catch { /* engine not ready */ }
 }
 
-export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, presets, algorithm, transport, instrumentId }) => {
+export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, presets, algorithm, transport, instrumentId, overlay }) => {
   const [pageIndex, setPageIndex] = useState(0);
   const [octave, setOctave] = useState(0);
 
@@ -127,7 +129,7 @@ export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, 
     ({ name, label, turn: algorithm ? [VIBE_KNOB.encoderB, detents] : undefined });
 
   return (
-    <div className="flex p-3 w-full h-full min-h-0 bg-dark-bg" data-testid="fm1-panel">
+    <div className="relative flex p-3 w-full h-full min-h-0 bg-dark-bg" data-testid="fm1-panel">
       <VibePanel
         wordmark={wordmark}
         screen={(
@@ -176,6 +178,7 @@ export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, 
         litKeys={0}
         onKey={(k, on) => playNote(instrumentId, FIRST_KEY_NOTE + k + 12 * octave, on)}
       />
+      {overlay}
     </div>
   );
 };
