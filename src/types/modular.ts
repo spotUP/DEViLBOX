@@ -124,14 +124,15 @@ export interface ModuleInstance {
   getParam: (paramId: string) => number;
 
   /**
-   * Trigger gate on (for envelope/gate modules)
+   * Trigger gate on (for envelope/gate modules). Shared modules also get the MIDI note.
    */
-  gateOn?: (time: number, velocity: number) => void;
+  gateOn?: (time: number, velocity: number, note?: number) => void;
 
   /**
-   * Trigger gate off (for envelope/gate modules)
+   * Trigger gate off (for envelope/gate modules). Shared modules get the MIDI note that was released, or no
+   * note when all keys are up.
    */
-  gateOff?: (time: number) => void;
+  gateOff?: (time: number, note?: number) => void;
 
   /**
    * Cleanup audio nodes

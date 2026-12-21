@@ -47,6 +47,8 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
 
     // Arpeggiator state
     let heldNotes: number[] = []; // MIDI note numbers
+    let lastKey = 0; // the key pressed last, which the oscillators play
+    let currentNote: number | null = null; // the note of the current step
     let currentIndex = 0;
     let currentPattern = 0;
     let currentOctaves = 1;
@@ -105,6 +107,11 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
       return sequence;
     }
 
+    /** Pitch output in V/Oct, relative to the key the oscillators already play. */
+    function updateCv() {
+      cvOut.offset.value = currentNote === null ? 0 : (currentNote - lastKey) / 12;
+    }
+
     /**
      * Advance arpeggiator step
      */
@@ -119,7 +126,8 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
       const note = sequence[currentIndex % sequence.length];
 
       // Output CV (pitch) and gate
-      cvOut.offset.value = note; // MIDI note number as CV
+      currentNote = note;
+      updateCv();
       gateOut.offset.value = 1;
 
       // Schedule gate off
@@ -159,6 +167,7 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
       }
       gateOut.offset.value = 0;
       currentIndex = 0;
+      currentNote = null;
     }
 
     return {
@@ -204,12 +213,14 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
         }
       },
 
-      gateOn: (_time: number, velocity: number) => {
+      gateOn: (_time: number, _velocity: number, note?: number) => {
+        if (note === undefined) return;
         // When a note is held, add to arpeggiator
-        const midiNote = Math.round(velocity * 127); // Use velocity as note number for now
-        if (!heldNotes.includes(midiNote)) {
-          heldNotes.push(midiNote);
+        if (!heldNotes.includes(note)) {
+          heldNotes.push(note);
         }
+        lastKey = note;
+        updateCv();
 
         // Start arpeggiator if not running
         if (!intervalId && heldNotes.length > 0) {
@@ -217,10 +228,10 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
         }
       },
 
-      gateOff: (_time: number) => {
+      gateOff: (_time: number, note?: number) => {
+        heldNotes = note === undefined ? [] : heldNotes.filter((held) => held !== note);
         // When all notes released, stop arpeggiator
-        heldNotes = [];
-        stop();
+        if (heldNotes.length === 0) stop();
       },
 
       dispose: () => {

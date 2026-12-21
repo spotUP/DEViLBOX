@@ -11,7 +11,7 @@ import { ModularVoice } from './ModularVoice';
 import { ModularConnectionManager } from './ModularConnectionManager';
 import { cableKey } from './ModularGraphBuilder';
 import { ModuleRegistry } from './ModuleRegistry';
-import { getDevilboxAudioContext } from '../../utils/audio-context';
+import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '../../utils/audio-context';
 import { registerBuiltInModules } from './modules';
 
 export class ModularSynth implements DevilboxSynth {
@@ -160,6 +160,8 @@ export class ModularSynth implements DevilboxSynth {
       voice.noteOn(note, time, velocity);
       this.activeVoices.set(note, voice);
     }
+    const midi = noteToMidi(noteToFrequency(note));
+    this.sharedModules.forEach((module) => module.gateOn?.(time, velocity, midi));
   }
 
   /**
@@ -171,6 +173,9 @@ export class ModularSynth implements DevilboxSynth {
       voice.noteOff(time);
       this.activeVoices.delete(note);
     }
+    // Also for a key whose voice was stolen: a shared module follows the keys, not the voices.
+    const midi = noteToMidi(noteToFrequency(note));
+    this.sharedModules.forEach((module) => module.gateOff?.(time, midi));
   }
 
   /**
@@ -215,6 +220,7 @@ export class ModularSynth implements DevilboxSynth {
     for (const midiNote of this.activeVoices.keys()) {
       this.triggerRelease(midiNote);
     }
+    this.sharedModules.forEach((module) => module.gateOff?.(this.ctx.currentTime));
   }
 
   /**
