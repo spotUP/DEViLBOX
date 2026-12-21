@@ -593,6 +593,12 @@ function routeEngineUpdate(
     return 'done'; // Handled
   }
 
+  // The modular patch is applied as a difference: a rebuild per knob tick would cut the sound.
+  if (inst.synthType === 'ModularSynth' && inst.modularSynth && updates.modularSynth) {
+    engine.updateComplexSynthParameters(id, inst.modularSynth);
+    return 'done'; // Handled
+  }
+
   if (inst.synthType === 'OidosSynth' && inst.oidos && updates.oidos) {
     engine.updateComplexSynthParameters(id, inst.oidos);
     return 'done'; // Handled
@@ -1099,7 +1105,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
             applySynthTypeDefaults(instrument, updates.synthType, !!isPresetLoad);
           }
           // AProSys: the envelope points and sample records are one table of the song, so the others follow the edit.
-          const shared = updates.aProSys && instrument.aProSys;
+          const shared = updates.aProSys?.envelopes && instrument.aProSys;
           if (shared) {
             for (const other of state.instruments) {
               if (other.aProSys?.envelopes.length !== shared.envelopes.length || other.aProSys.samples.length !== shared.samples.length) continue;

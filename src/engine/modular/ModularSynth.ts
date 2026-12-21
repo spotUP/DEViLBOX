@@ -6,7 +6,7 @@
  */
 
 import type { DevilboxSynth } from '../../types/synth';
-import type { ModularPatchConfig, ModularModuleInstance, ModularConnection } from '../../types/modular';
+import type { ModularPatchConfig, ModularModuleInstance, ModularConnection, ModuleInstance } from '../../types/modular';
 import { ModularVoice } from './ModularVoice';
 import { ModularConnectionManager } from './ModularConnectionManager';
 import { ModuleRegistry } from './ModuleRegistry';
@@ -21,12 +21,12 @@ export class ModularSynth implements DevilboxSynth {
   private activeVoices = new Map<number, ModularVoice>(); // noteNumber → voice
   private config: ModularPatchConfig;
   private connectionManager: ModularConnectionManager;
-  private sharedModules = new Map<string, any>(); // Shared module instances
+  private sharedModules = new Map<string, ModuleInstance>(); // Shared module instances
 
   constructor(config: ModularPatchConfig) {
     this.ctx = getDevilboxAudioContext();
     this.output = this.ctx.createGain();
-    this.config = config;
+    this.config = structuredClone(config); // the store's object is frozen and not ours to write
     this.connectionManager = new ModularConnectionManager();
 
     // Ensure built-in modules are registered
@@ -44,18 +44,8 @@ export class ModularSynth implements DevilboxSynth {
     this.voices = [];
 
     // Create shared modules once (Noise, LFO, etc.)
-    this.sharedModules.clear();
-    this.config.modules.forEach((config) => {
-      const descriptor = ModuleRegistry.get(config.descriptorId);
-      if (descriptor && descriptor.voiceMode === 'shared') {
-        const instance = descriptor.create(this.ctx);
-        // Apply stored parameters
-        Object.entries(config.parameters).forEach(([paramId, value]) => {
-          instance.setParam(paramId, value);
-        });
-        this.sharedModules.set(config.id, instance);
-      }
-    });
+    this.disposeSharedModules();
+    this.config.modules.forEach((config) => this.createSharedModule(config));
 
     // Create voices
     for (let i = 0; i < polyphony; i++) {
@@ -70,6 +60,80 @@ export class ModularSynth implements DevilboxSynth {
         this.config.connections
       );
     }
+  }
+
+  /** Create a module that all voices share (Noise, LFO, ...); per-voice modules are left to the voices. */
+  private createSharedModule(config: ModularModuleInstance): void {
+    const descriptor = ModuleRegistry.get(config.descriptorId);
+    if (descriptor?.voiceMode !== 'shared') return;
+    const instance = descriptor.create(this.ctx);
+    Object.entries(config.parameters).forEach(([paramId, value]) => {
+      instance.setParam(paramId, value);
+    });
+    this.sharedModules.set(config.id, instance);
+  }
+
+  private disposeSharedModules(): void {
+    this.sharedModules.forEach((module) => module.dispose());
+    this.sharedModules.clear();
+  }
+
+  /**
+   * Bring the live graph to an edited patch. Only what changed is touched, so held notes keep sounding.
+   */
+  applyConfig(patch: ModularPatchConfig): void {
+    const prev = this.config;
+    const next = structuredClone(patch);
+    this.config = next;
+
+    if ((next.polyphony || 1) !== (prev.polyphony || 1)) {
+      this.voices.forEach((v) => v.dispose());
+      this.activeVoices.clear();
+      this.initializeVoices();
+      return;
+    }
+
+    const prevById = new Map(prev.modules.map((m) => [m.id, m]));
+    const nextById = new Map(next.modules.map((m) => [m.id, m]));
+    // A parameter that vanished means "back to its default", which only a new instance gives.
+    const survives = (old: ModularModuleInstance): boolean => {
+      const now = nextById.get(old.id);
+      return !!now && now.descriptorId === old.descriptorId
+        && Object.keys(old.parameters).every((paramId) => paramId in now.parameters);
+    };
+    const removed = prev.modules.filter((m) => !survives(m));
+    const added = next.modules.filter((m) => {
+      const old = prevById.get(m.id);
+      return !old || !survives(old);
+    });
+    const wiring = (connections: ModularConnection[]): string => connections
+      .map(({ source, target }) => JSON.stringify([source.moduleId, source.portId, target.moduleId, target.portId]))
+      .sort().join();
+    const rewire = removed.length > 0 || added.length > 0 || wiring(prev.connections) !== wiring(next.connections);
+
+    // Cables come off while both of their modules still exist.
+    if (rewire) this.connectionManager.clear(this.voices);
+    removed.forEach(({ id }) => {
+      this.voices.forEach((voice) => voice.removeModule(id));
+      this.sharedModules.get(id)?.dispose();
+      this.sharedModules.delete(id);
+    });
+    added.forEach((module) => {
+      this.createSharedModule(module);
+      this.voices.forEach((voice) => voice.addModule(module));
+    });
+    next.modules.filter((m) => !added.includes(m)).forEach((module) => {
+      const old = prevById.get(module.id)!;
+      Object.entries(module.parameters).forEach(([paramId, value]) => {
+        if (old.parameters[paramId] !== value) this.setLiveParameter(module.id, paramId, value);
+      });
+    });
+    if (rewire) this.connectionManager.updateConnections(this.voices, next.connections);
+  }
+
+  private setLiveParameter(moduleId: string, paramId: string, value: number): void {
+    this.sharedModules.get(moduleId)?.setParam(paramId, value);
+    this.voices.forEach((voice) => voice.setParameter(moduleId, paramId, value));
   }
 
   /**
@@ -125,10 +189,7 @@ export class ModularSynth implements DevilboxSynth {
       module.parameters[paramId] = value;
     }
 
-    // Update all voices
-    this.voices.forEach((voice) => {
-      voice.setParameter(moduleId, paramId, value);
-    });
+    this.setLiveParameter(moduleId, paramId, value);
   }
 
   /**
@@ -141,71 +202,10 @@ export class ModularSynth implements DevilboxSynth {
   }
 
   /**
-   * Add a module to the patch (hot-swap)
-   */
-  addModule(module: ModularModuleInstance): void {
-    this.config.modules.push(module);
-
-    // Add module to all voices
-    this.voices.forEach((voice) => {
-      voice.addModule(module);
-    });
-  }
-
-  /**
-   * Remove a module from the patch (hot-swap)
-   */
-  removeModule(moduleId: string): void {
-    this.config.modules = this.config.modules.filter((m) => m.id !== moduleId);
-
-    // Remove from voices
-    this.voices.forEach((voice) => {
-      voice.removeModule(moduleId);
-    });
-
-    // Remove connections involving this module
-    this.config.connections = this.config.connections.filter(
-      (conn) => conn.source.moduleId !== moduleId && conn.target.moduleId !== moduleId
-    );
-
-    this.connectionManager.updateConnections(this.voices, this.config.connections);
-  }
-
-  /**
-   * Add a connection between ports (hot-swap)
-   */
-  addConnection(connection: ModularConnection): void {
-    this.config.connections.push(connection);
-    this.connectionManager.updateConnections(this.voices, this.config.connections);
-  }
-
-  /**
-   * Remove a connection (hot-swap)
-   */
-  removeConnection(connectionId: string): void {
-    this.config.connections = this.config.connections.filter((c) => c.id !== connectionId);
-    this.connectionManager.updateConnections(this.voices, this.config.connections);
-  }
-
-  /**
    * Get current patch configuration
    */
   getConfig(): ModularPatchConfig {
     return { ...this.config };
-  }
-
-  /**
-   * Update polyphony (re-initializes voices)
-   */
-  setPolyphony(polyphony: number): void {
-    // Dispose old voices
-    this.voices.forEach((v) => v.dispose());
-    this.voices = [];
-    this.activeVoices.clear();
-
-    // Re-initialize with new polyphony
-    this.config.polyphony = polyphony;
-    this.initializeVoices();
   }
 
   /**
@@ -224,6 +224,7 @@ export class ModularSynth implements DevilboxSynth {
     this.releaseAll();
     this.voices.forEach((voice) => voice.dispose());
     this.voices = [];
+    this.disposeSharedModules();
     this.activeVoices.clear();
     this.output.disconnect();
   }
