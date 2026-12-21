@@ -6,6 +6,7 @@
  */
 
 import type { ModuleDescriptor, ModuleInstance, ModulePort } from '../../../types/modular';
+import { loadSidechainCompressor, SIDECHAIN_COMPRESSOR_PROCESSOR } from '../../effects/sidechainCompressorWorklet';
 
 export const CompressorDescriptor: ModuleDescriptor = {
   id: 'Compressor',
@@ -45,6 +46,45 @@ export const CompressorDescriptor: ModuleDescriptor = {
     makeup.gain.value = 1.0; // 0dB
     output.gain.value = 1.0;
 
+    // With a cable in Sidechain the level of that signal sets the gain of `duck`. The built-in compressor only
+    // listens to its own input, so the sound then goes around it.
+    const sidechainIn = ctx.createGain();
+    const duck = ctx.createGain();
+    duck.gain.value = 0; // the detector carries the whole gain
+    duck.connect(makeup);
+    let detector: AudioWorkletNode | null = null;
+    let sidechainCabled = false;
+    let disposed = false;
+
+    function route(): void {
+      input.disconnect();
+      input.connect(sidechainCabled && detector ? duck : compressor);
+    }
+
+    function sendDetectorSettings(): void {
+      detector?.port.postMessage({
+        threshold: compressor.threshold.value,
+        ratio: compressor.ratio.value,
+        attack: compressor.attack.value,
+        release: compressor.release.value,
+        knee: compressor.knee.value,
+      });
+    }
+
+    async function startDetector(): Promise<void> {
+      await loadSidechainCompressor(ctx);
+      if (disposed || detector) return;
+      detector = new AudioWorkletNode(ctx, SIDECHAIN_COMPRESSOR_PROCESSOR, {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+      });
+      sidechainIn.connect(detector);
+      detector.connect(duck.gain);
+      sendDetectorSettings();
+      route();
+    }
+
     // Routing
     input.connect(compressor);
     compressor.connect(makeup);
@@ -52,7 +92,7 @@ export const CompressorDescriptor: ModuleDescriptor = {
 
     const ports = new Map<string, ModulePort>([
       ['input', { id: 'input', name: 'Input', direction: 'input', signal: 'audio', node: input }],
-      ['sidechain', { id: 'sidechain', name: 'Sidechain', direction: 'input', signal: 'audio', node: compressor }],
+      ['sidechain', { id: 'sidechain', name: 'Sidechain', direction: 'input', signal: 'audio', node: sidechainIn }],
       ['output', { id: 'output', name: 'Output', direction: 'output', signal: 'audio', node: output }],
     ]);
 
@@ -92,7 +132,16 @@ export const CompressorDescriptor: ModuleDescriptor = {
             const makeupDb = value * 24;
             makeup.gain.value = Math.pow(10, makeupDb / 20);
             break;
+
+          case 'cabled:sidechain':
+            sidechainCabled = value > 0;
+            if (sidechainCabled && !detector) {
+              startDetector().catch((error: unknown) => console.warn('[Modular] sidechain did not start:', error));
+            }
+            route();
+            break;
         }
+        sendDetectorSettings();
       },
 
       getParam: (paramId: string) => {
@@ -115,6 +164,10 @@ export const CompressorDescriptor: ModuleDescriptor = {
       },
 
       dispose: () => {
+        disposed = true;
+        detector?.disconnect();
+        sidechainIn.disconnect();
+        duck.disconnect();
         input.disconnect();
         compressor.disconnect();
         makeup.disconnect();

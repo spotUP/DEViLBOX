@@ -63,8 +63,7 @@ export const VCADescriptor: ModuleDescriptor = {
             break;
           case 'bias':
             currentBias = value;
-            // Bias sets minimum gain
-            vca.gain.value = Math.max(vca.gain.value, value);
+            vca.gain.value = value; // the gain with no control signal
             break;
         }
       },

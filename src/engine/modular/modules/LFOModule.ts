@@ -5,6 +5,7 @@
  */
 
 import type { ModuleDescriptor, ModuleInstance, ModulePort } from '../../../types/modular';
+import { startModularWorklet, type ModularWorklet } from '../modularWorklets';
 
 export const LFODescriptor: ModuleDescriptor = {
   id: 'LFO',
@@ -28,6 +29,8 @@ export const LFODescriptor: ModuleDescriptor = {
 
   create: (ctx: AudioContext): ModuleInstance => {
     const lfo = ctx.createOscillator();
+    const rateSignal = ctx.createConstantSource(); // Rate knob plus rate cables, in Hz
+    const syncIn = ctx.createGain();
     const amplitudeGain = ctx.createGain();  // Controls oscillator amplitude
     const dcSource = ctx.createConstantSource();  // DC bias for unipolar mode
     const dcGain = ctx.createGain();              // DC bias amount (0=bipolar, depth*0.5=unipolar)
@@ -35,7 +38,10 @@ export const LFODescriptor: ModuleDescriptor = {
 
     // Initialize
     lfo.type = 'sine';
-    lfo.frequency.value = 1;
+    lfo.frequency.value = 0;         // rateSignal carries the whole rate
+    rateSignal.offset.value = 1;
+    rateSignal.connect(lfo.frequency);
+    rateSignal.start();
     amplitudeGain.gain.value = 0.5;  // Initial depth
     dcSource.offset.value = 1;       // Constant 1, scaled by dcGain
     dcGain.gain.value = 0;           // Bipolar by default (no DC)
@@ -52,14 +58,15 @@ export const LFODescriptor: ModuleDescriptor = {
     dcGain.connect(outputNode);
 
     const ports = new Map<string, ModulePort>([
-      ['rate', { id: 'rate', name: 'Rate', direction: 'input', signal: 'cv', param: lfo.frequency }],
-      ['sync', { id: 'sync', name: 'Sync', direction: 'input', signal: 'trigger' }],
+      ['rate', { id: 'rate', name: 'Rate', direction: 'input', signal: 'cv', param: rateSignal.offset }],
+      ['sync', { id: 'sync', name: 'Sync', direction: 'input', signal: 'trigger', node: syncIn }],
       ['output', { id: 'output', name: 'Output', direction: 'output', signal: 'cv', node: outputNode }],
     ]);
 
     let currentWaveform = 0;
     let currentBipolar = 1;
     let currentDepth = 0.5;
+    let worklet: ModularWorklet | null = null; // an oscillator cannot start its wave again; with Sync plugged in this does
 
     function updateBipolarState() {
       if (currentBipolar) {
@@ -83,9 +90,10 @@ export const LFODescriptor: ModuleDescriptor = {
             currentWaveform = Math.floor(value);
             const types: OscillatorType[] = ['sine', 'sawtooth', 'square', 'triangle'];
             lfo.type = types[currentWaveform] || 'sine';
+            worklet?.set({ waveform: currentWaveform });
             break;
           case 'rate':
-            lfo.frequency.value = value;
+            rateSignal.offset.value = value;
             break;
           case 'depth':
             currentDepth = value;
@@ -95,6 +103,13 @@ export const LFODescriptor: ModuleDescriptor = {
             currentBipolar = value >= 0.5 ? 1 : 0;
             updateBipolarState();
             break;
+          case 'cabled:sync':
+            if (!value || worklet) break;
+            worklet = startModularWorklet(ctx, 'lfo', [syncIn, rateSignal], { waveform: currentWaveform }, (node) => {
+              lfo.disconnect();
+              node.connect(amplitudeGain);
+            });
+            break;
         }
       },
 
@@ -103,7 +118,7 @@ export const LFODescriptor: ModuleDescriptor = {
           case 'waveform':
             return currentWaveform;
           case 'rate':
-            return lfo.frequency.value;
+            return rateSignal.offset.value;
           case 'depth':
             return currentDepth;
           case 'bipolar':
@@ -114,6 +129,10 @@ export const LFODescriptor: ModuleDescriptor = {
       },
 
       dispose: () => {
+        worklet?.dispose();
+        rateSignal.stop();
+        rateSignal.disconnect();
+        syncIn.disconnect();
         lfo.stop();
         lfo.disconnect();
         amplitudeGain.disconnect();

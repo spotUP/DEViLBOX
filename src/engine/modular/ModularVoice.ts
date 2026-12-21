@@ -7,7 +7,7 @@
 
 import type { ModularModuleInstance, ModuleInstance } from '../../types/modular';
 import { ModuleRegistry } from './ModuleRegistry';
-import { noteToFrequency } from '../../utils/audio-context';
+import { noteToFrequency, noteToMidi } from '../../utils/audio-context';
 
 export class ModularVoice {
   /** True while a key holds the voice (note on, no note off yet). */
@@ -84,7 +84,7 @@ export class ModularVoice {
 
       // Gate on for envelope modules
       if (module.gateOn) {
-        module.gateOn(time, velocity);
+        module.gateOn(time, velocity, noteToMidi(frequency));
       }
 
       // Set pitch for oscillator modules

@@ -71,6 +71,12 @@ export const VCFDescriptor: ModuleDescriptor = {
 
     let currentType = 0;
     let currentKeyTracking = 0;
+    let currentNote = 60;
+
+    /** At 1 the cutoff moves an octave with every octave on the keyboard; middle C plays the knob value. */
+    function applyKeyTracking(): void {
+      filter.detune.value = currentKeyTracking * (currentNote - 60) * 100;
+    }
 
     return {
       descriptorId: 'VCF',
@@ -91,6 +97,7 @@ export const VCFDescriptor: ModuleDescriptor = {
             break;
           case 'keyTracking':
             currentKeyTracking = value;
+            applyKeyTracking();
             break;
         }
       },
@@ -108,6 +115,11 @@ export const VCFDescriptor: ModuleDescriptor = {
           default:
             return 0;
         }
+      },
+
+      gateOn: (_time: number, _velocity: number, note?: number) => {
+        currentNote = note ?? currentNote;
+        applyKeyTracking();
       },
 
       dispose: () => {

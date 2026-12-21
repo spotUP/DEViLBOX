@@ -4,11 +4,10 @@
  * Handles:
  * - Topological sorting for correct connection order
  * - Audio vs CV routing (node→node vs node→param)
- * - Type validation (audio to audio, CV to CV/gate/trigger)
  * - Cycle detection in audio path
  */
 
-import type { ModularConnection, SignalType } from '../../types/modular';
+import type { ModularConnection, ModuleInstance } from '../../types/modular';
 import type { ModularVoice } from './ModularVoice';
 import { ModuleRegistry } from './ModuleRegistry';
 
@@ -16,12 +15,15 @@ import { ModuleRegistry } from './ModuleRegistry';
 export const cableKey = ({ source, target }: ModularConnection): string =>
   JSON.stringify([source.moduleId, source.portId, target.moduleId, target.portId]);
 
-/** One live cable: source → gain (the amount knob) → target. */
+/** One live cable: source → head → target. The head is the gain (the amount knob), behind a delay in a loop. */
 interface Link {
   key: string;
   source: AudioNode;
   target: AudioNode | AudioParam;
   gain: GainNode;
+  head: AudioNode;
+  module: ModuleInstance;
+  portId: string;
   /** Part of the signal this voice gets, on top of the amount knob; see `voiceShare`. */
   share: number;
 }
@@ -37,11 +39,12 @@ export class ModularGraphBuilder {
     const sorted = this.topologicalSort(connections);
 
     // Apply connections to each voice
+    const loops = sorted.map((conn) => this.closesLoop(conn, sorted));
     const shares = sorted.map((conn) => this.voiceShare(voices, conn, sorted));
     voices.forEach((voice, index) => {
       sorted.forEach((conn, i) => {
         const share = shares[i] === 'first voice' ? Number(index === 0) : shares[i];
-        if (share > 0) this.createConnection(voice, conn, share);
+        if (share > 0) this.createConnection(voice, conn, share, loops[i]);
       });
     });
   }
@@ -54,15 +57,26 @@ export class ModularGraphBuilder {
 
   /** Pull every live cable. */
   disconnectAll(): void {
-    this.links.forEach(({ source, gain }) => {
+    this.links.forEach(({ source, gain, head, module, portId }) => {
+      module.setParam(`cabled:${portId}`, 0);
       try {
-        source.disconnect(gain);
+        source.disconnect(head);
       } catch (_e) {
         // Already disconnected: the module was disposed
       }
+      head.disconnect();
       gain.disconnect();
     });
     this.links = [];
+  }
+
+  /** Can the signal of this cable come back to where the cable starts? */
+  private closesLoop(cable: ModularConnection, cables: ModularConnection[]): boolean {
+    const reached = new Set([cable.target.moduleId]);
+    for (const id of reached) { // grows while it runs
+      cables.forEach((c) => { if (c.source.moduleId === id) reached.add(c.target.moduleId); });
+    }
+    return reached.has(cable.source.moduleId);
   }
 
   /**
@@ -77,7 +91,10 @@ export class ModularGraphBuilder {
     const isShared = (id: string): boolean => ModuleRegistry.get(moduleOf(id)?.descriptorId ?? '')?.voiceMode === 'shared';
     const signalOf = ({ moduleId, portId }: ModularConnection['source']) => moduleOf(moduleId)?.ports.get(portId)?.signal;
     if (!isShared(cable.source.moduleId) || isShared(cable.target.moduleId)) return 1;
-    if (signalOf(cable.source) !== 'audio' || signalOf(cable.target) !== 'audio') return 1;
+    // Sound that only steers something (FM, a sidechain, a clock) is not heard itself.
+    const isHeard = ({ source, target }: ModularConnection) =>
+      signalOf(source) === 'audio' && signalOf(target) === 'audio' && target.portId !== 'sidechain';
+    if (!isHeard(cable)) return 1;
 
     const ownInputs = (id: string) => cables.filter((c) => c.target.moduleId === id && !isShared(c.source.moduleId));
     const passed = new Set<string>(); // the per-voice modules the sound runs through without meeting an envelope
@@ -89,7 +106,7 @@ export class ModularGraphBuilder {
         && ownInputs(id).some((c) => c.target.portId === 'cv' && signalOf(c.source) !== 'audio');
       if (opened) continue;
       passed.add(id);
-      const next = cables.filter((c) => c.source.moduleId === id).map((c) => c.target.moduleId);
+      const next = cables.filter((c) => c.source.moduleId === id && isHeard(c)).map((c) => c.target.moduleId);
       reachesMix ||= moduleOf(id)?.descriptorId === 'Output' || next.some(isShared);
       queue.push(...next.filter((to) => !isShared(to)));
     }
@@ -102,7 +119,7 @@ export class ModularGraphBuilder {
   /**
    * Create a single connection in a voice
    */
-  private createConnection(voice: ModularVoice, connection: ModularConnection, share: number): void {
+  private createConnection(voice: ModularVoice, connection: ModularConnection, share: number, inLoop: boolean): void {
     const sourceModule = voice.getModule(connection.source.moduleId);
     const targetModule = voice.getModule(connection.target.moduleId);
 
@@ -119,17 +136,11 @@ export class ModularGraphBuilder {
       return;
     }
 
-    // Validate signal types
-    if (!this.areTypesCompatible(sourcePort.signal, targetPort.signal)) {
-      console.warn(
-        `[GraphBuilder] Incompatible signal types: ${sourcePort.signal} → ${targetPort.signal}`
-      );
-      return;
-    }
-
-    // Audio goes into the node; a control signal into the param, through the port's own scale when it has one.
+    // Every signal is a voltage, so any output fits any input. Sound prefers the node, a control signal the param,
+    // which it reaches through the port's own scale when it has one.
     const source = sourcePort.node;
-    const target = sourcePort.signal === 'audio' ? targetPort.node : targetPort.param && (targetPort.scaleNode ?? targetPort.param);
+    const control = targetPort.scaleNode ?? targetPort.param;
+    const target = sourcePort.signal === 'audio' ? targetPort.node ?? control : control ?? targetPort.node;
     if (!source || !target) {
       console.warn(`[GraphBuilder] No signal path for connection: ${connection.id}`);
       return;
@@ -139,38 +150,19 @@ export class ModularGraphBuilder {
 
     const gain = source.context.createGain();
     gain.gain.value = (connection.amount ?? 1) * share;
-    source.connect(gain);
+    let head: AudioNode = gain;
+    if (inLoop && targetPort.signal !== 'audio') {
+      // Web Audio silences a loop without a delay in it, such as an oscillator into its own FM. One block is the least.
+      head = new DelayNode(source.context, { delayTime: 128 / source.context.sampleRate });
+      head.connect(gain);
+    }
+    source.connect(head);
     if (target instanceof AudioParam) gain.connect(target);
     else gain.connect(target);
     if (targetPort.param && target === targetPort.scaleNode) targetPort.scaleNode.connect(targetPort.param);
-    this.links.push({ key: cableKey(connection), source, target, gain, share });
-  }
-
-  /**
-   * Check if two signal types are compatible for connection
-   */
-  private areTypesCompatible(source: SignalType, target: SignalType): boolean {
-    // Audio can only connect to audio
-    if (source === 'audio') {
-      return target === 'audio';
-    }
-
-    // CV/gate/trigger can connect to CV inputs
-    if (target === 'cv') {
-      return true; // CV inputs accept any control signal
-    }
-
-    // Gate can connect to gate
-    if (source === 'gate' && target === 'gate') {
-      return true;
-    }
-
-    // Trigger can connect to trigger
-    if (source === 'trigger' && target === 'trigger') {
-      return true;
-    }
-
-    return false;
+    this.links.push({ key: cableKey(connection), source, target, gain, head, share, module: targetModule, portId: targetPort.id });
+    // Some modules listen to an input only when something is plugged in.
+    targetModule.setParam(`cabled:${targetPort.id}`, 1);
   }
 
   /**
