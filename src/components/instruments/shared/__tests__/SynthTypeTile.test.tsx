@@ -23,11 +23,11 @@ describe('synth panel header colour', () => {
     expect(seen.size).toBeGreaterThan(1);
   });
 
-  it('tints a synth browser card in the synth type colour', () => {
+  it('lights only the edges of a synth browser card in the synth type colour', () => {
     const color = synthTypeColor('TB303', useThemeStore.getState().getCurrentTheme());
     const card = renderToStaticMarkup(<div style={synthCardStyle(color)} />);
-    expect(card).toContain(`linear-gradient(to bottom right, color-mix(in srgb, ${color}`);
-    expect(card).toContain('border-color:');
+    expect(card).toContain(`box-shadow:inset 0 1px 0 color-mix(in srgb, ${color}`);
+    expect(card).not.toContain('background');
     for (const file of ['shared/CategorizedSynthSelector.tsx', 'SynthTypeSelector.tsx']) {
       expect(readFileSync(`src/components/instruments/${file}`, 'utf8'), file).toContain('synthCardStyle(');
     }

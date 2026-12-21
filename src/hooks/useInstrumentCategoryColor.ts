@@ -51,11 +51,16 @@ export function useSynthTypeColor(): (type: SynthType) => string {
   return (type) => synthTypeColor(type, useThemeStore.getState().getCurrentTheme());
 }
 
-/** A synth browser card tinted with the synth's colour. Opaque; inline, so it also wins over the silver themes' metal image. */
+/** A synth browser card lit on its upper and left edges in the synth's colour; the surface keeps the theme's own look. Inline, so it also wins over the silver themes' panel step. */
 export function synthCardStyle(color: string): CSSProperties {
-  const tint = (percent: number, base: string): string => `color-mix(in srgb, ${color} ${percent}%, var(${base}))`;
+  const light = (percent: number): string => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
   return {
-    backgroundImage: `linear-gradient(to bottom right, ${tint(28, '--color-bg-secondary')}, ${tint(8, '--color-bg-secondary')})`,
-    borderColor: tint(45, '--color-border'),
+    boxShadow: [
+      `inset 0 1px 0 ${light(80)}`,
+      `inset 1px 0 0 ${light(55)}`,
+      `inset 0 12px 12px -12px ${light(45)}`,
+      `inset 12px 0 12px -12px ${light(30)}`,
+      'inset 0 -1px 0 rgb(0 0 0 / 0.3)',
+    ].join(','),
   };
 }
