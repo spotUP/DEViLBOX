@@ -388,27 +388,27 @@ function SingleMacroEditor({
           <span className="text-[9px] text-text-muted">{length} steps</span>
           <Button variant="default" size="sm"
             onClick={addStep}
-            className="px-1 py-0.5 text-[9px] bg-dark-bgSecondary hover:bg-dark-border rounded"
+            className="bg-dark-bgSecondary hover:bg-dark-border"
             title="Add step"
           >+</Button>
           <Button variant="default" size="sm"
             onClick={removeStep}
-            className="px-1 py-0.5 text-[9px] bg-dark-bgSecondary hover:bg-dark-border rounded"
+            className="bg-dark-bgSecondary hover:bg-dark-border"
             title="Remove step"
           >-</Button>
           <Button variant="ghost" size="sm"
             onClick={setLoopPoint}
-            className="px-1 py-0.5 text-[9px] bg-accent-success/30 hover:bg-accent-success/30 rounded"
+            className="bg-accent-success/30 hover:bg-accent-success/30"
             title="Set loop point"
           >L</Button>
           <Button variant="ghost" size="sm"
             onClick={setReleasePoint}
-            className="px-1 py-0.5 text-[9px] bg-accent-warning/30 hover:bg-accent-warning/30 rounded"
+            className="bg-accent-warning/30 hover:bg-accent-warning/30"
             title="Set release point"
           >R</Button>
           <Button variant="ghost" size="sm"
             onClick={clearMacro}
-            className="px-1 py-0.5 text-[9px] bg-accent-error/30 hover:bg-accent-error/30 rounded"
+            className="bg-accent-error/30 hover:bg-accent-error/30"
             title="Clear"
           >
             <Trash2 size={10} />

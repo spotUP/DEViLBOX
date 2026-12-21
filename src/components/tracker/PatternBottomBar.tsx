@@ -57,15 +57,15 @@ export const PatternBottomBar: React.FC = () => {
   const setFit = useSettingsStore(s => s.setFitAllChannelsTracker);
 
   return (
-    <div className="flex-shrink-0 flex items-center gap-3 px-2 h-[26px] bg-ft2-bg border-t border-dark-border select-none">
+    <div data-pattern-footer className="flex-shrink-0 flex items-center gap-3 px-2 h-[26px] bg-ft2-bg border-t border-dark-border select-none">
       {/* Edit Step */}
       <div className="flex items-center gap-1" title="Edit step — rows to advance after entering a note">
         <span className="text-[9px] font-mono text-ft2-textDim uppercase">Step</span>
-        <div className="flex items-center">
+        <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm"
             {...holdStep(-1)}
             disabled={editStep <= 0}
-            className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
+            className="text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >
             <ChevronDown size={10} />
           </Button>
@@ -75,7 +75,7 @@ export const PatternBottomBar: React.FC = () => {
           <Button variant="ghost" size="sm"
             {...holdStep(1)}
             disabled={editStep >= 16}
-            className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
+            className="text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >
             <ChevronUp size={10} />
           </Button>
@@ -87,11 +87,11 @@ export const PatternBottomBar: React.FC = () => {
       {/* Octave */}
       <div className="flex items-center gap-1" title="Base octave for note input">
         <span className="text-[9px] font-mono text-ft2-textDim uppercase">Oct</span>
-        <div className="flex items-center">
+        <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm"
             {...holdOctave(-1)}
             disabled={octave <= TYPING_OCTAVE_LOWEST}
-            className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
+            className="text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >
             <ChevronDown size={10} />
           </Button>
@@ -101,7 +101,7 @@ export const PatternBottomBar: React.FC = () => {
           <Button variant="ghost" size="sm"
             {...holdOctave(1)}
             disabled={octave >= TYPING_OCTAVE_HIGHEST}
-            className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
+            className="text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >
             <ChevronUp size={10} />
           </Button>
@@ -111,13 +111,13 @@ export const PatternBottomBar: React.FC = () => {
       <div className="w-px h-3 bg-dark-border" />
 
       {/* Column Visibility Toggles */}
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-1">
         <span className="text-[9px] font-mono text-ft2-textDim uppercase mr-1">Cols</span>
         {COLUMN_TOGGLES.filter(({ key }) => formatColumns[key] !== false).map(({ key, label, title }) => (
           <Button variant="default" size="sm"
             key={key}
             onClick={() => setColumnVisibility({ [key]: !columnVisibility[key] })}
-            className={`px-1 h-[18px] text-[9px] font-mono rounded transition-colors ${
+            className={`font-mono ${
               columnVisibility[key]
                 ? 'bg-accent-primary/25 text-accent-primary'
                 : 'bg-dark-bgSecondary/50 text-ft2-textDim hover:text-text-secondary'
@@ -145,7 +145,7 @@ export const PatternBottomBar: React.FC = () => {
         >
           {pasteMode === 'overwrite' ? 'Paste' : pasteMode === 'mix' ? 'Mix' : pasteMode === 'flood' ? 'Flood' : 'Insert'} ▾
         </DropdownButton>
-        <div className="flex gap-px" title="Paste mask — toggle columns affected by paste">
+        <div className="flex gap-1" title="Paste mask — toggle columns affected by paste">
           {([
             ['N', MASK_NOTE],
             ['I', MASK_INSTRUMENT],
@@ -155,7 +155,7 @@ export const PatternBottomBar: React.FC = () => {
           ] as const).map(([label, bit]) => (
             <Button variant="default" size="sm"
               key={label}
-              className={`px-1 h-[18px] text-[9px] font-mono rounded transition-colors ${
+              className={`font-mono ${
                 pasteMask & (bit as number)
                   ? 'bg-accent-primary/25 text-accent-primary'
                   : 'bg-dark-bgSecondary/50 text-ft2-textDim hover:text-text-secondary'
