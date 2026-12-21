@@ -528,8 +528,8 @@ describe('CZ-101 editor wiring', () => {
   it('choosing a preset through the editor path reaches the synth; a knob move changes the sound', async () => {
     const rig = await makeRig();
     const ctx = {
-      instruments: new Map([[7, rig.synth]]),
-      getInstrumentKey: (id: number) => id,
+      instruments: new Map([[(7 << 16) | 0xffff, rig.synth]]),
+      getInstrumentKey: (id: number, channel = -1) => (id << 16) | (channel & 0xffff), // ToneEngine.getInstrumentKey
     } as unknown as SynthUpdateContext;
 
     rig.synth.loadPatch(SUSTAINED); // some other sound is loaded...

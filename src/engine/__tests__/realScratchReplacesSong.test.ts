@@ -71,7 +71,8 @@ describe('real scratch: the tape replaces the song', () => {
 
   it('wires the gate between the song merge and the master FX chain in ToneEngine', () => {
     const src = readFileSync(resolve(__dirname, '../ToneEngine.ts'), 'utf8');
-    expect(src).toMatch(/this\.masterEffectsInput\.connect\(this\.scratchLiveGate\)/);
+    expect(src).toMatch(/this\.masterEffectsInput\.connect\(this\.masterSeparation\.inputTone\)/);
+    expect(src).toMatch(/this\.masterSeparation\.outputTone\.connect\(this\.scratchLiveGate\)/);
     expect(src).toMatch(/this\.scratchLiveGate\.connect\(this\.masterChainInput\)/);
     expect(src).toMatch(/this\.masterChainInput\.connect\(this\.blepInput\)/);
     expect(src).not.toMatch(/this\.masterEffectsInput\.connect\(this\.blepInput\)/);
@@ -136,7 +137,7 @@ describe('the scratch tape records from the first play', () => {
     const src = readFileSync(resolve(__dirname, '../TrackerReplayer.ts'), 'utf8');
     const init = src.indexOf('getTrackerScratchController().initScratchBuffer()');
     expect(init).toBeGreaterThan(src.indexOf("_playLog('AudioContext running')"));
-    expect(init).toBeLessThan(src.indexOf('ensureWASMSynthsReady(this.song.instruments)'));
+    expect(init).toBeLessThan(src.indexOf('ensureWASMSynthsReady(this.song.instruments,'));
     expect(init).toBeLessThan(src.indexOf('Using libopenmpt for playback'));
   });
 });

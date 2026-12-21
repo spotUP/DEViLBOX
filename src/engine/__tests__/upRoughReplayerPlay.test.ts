@@ -28,6 +28,7 @@ vi.mock('../ToneEngine', () => {
       if (/^trigger/.test(k)) synthCalls.names.push(k);
       if (k === 'triggerNote' && typeof a[8] === 'number') synthCalls.channels.push(a[8]);
       if (k === 'isChannelMuted') return synthCalls.muted.has(a[0] as number);
+      if (k === 'instancesOf') return [];
       return k === 'ensureWASMSynthsReady' || k === 'preloadInstruments' ? Promise.resolve() : (void a, undefined);
     },
   });

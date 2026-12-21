@@ -58,7 +58,10 @@ vi.mock('@/engine/TrackerReplayer', () => ({
 vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/modland/ModlandDetector', () => ({ checkModlandFile: vi.fn(async () => ({ found: true })) }));
 vi.mock('@stores/useInstrumentTypeStore', () => ({
-  useInstrumentTypeStore: { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) },
+  useInstrumentTypeStore: Object.assign(
+    (sel: (s: unknown) => unknown) => sel({ results: new Map() }),
+    { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) },
+  ),
 }));
 // CheeseCutterView's right pane (instrument editor) draws envelope canvases this test's canvas stub lacks; not under test here.
 vi.mock('@/components/instruments/controls/CheeseCutterControls', () => ({ CheeseCutterControls: () => null }));

@@ -53,7 +53,7 @@ describe('Fil4EqPanel preset select', () => {
     fireEvent.click(screen.getByText(/Select preset/));
     fireEvent.click(screen.getByText('Reggae'));
     expect(effect.params.ls.enabled).toBe(true);
-    expect(screen.getByText(/Reggae ▾/)).toBeTruthy();
+    expect(screen.getByTitle(/Apply an EQ preset/).textContent).toBe('Reggae');
     fireEvent.click(screen.getByText('Flat'));
     expect(screen.getByText(/Select preset/)).toBeTruthy();
     // The shared EQ preset bank (same curves as the other master EQ cards).
@@ -61,6 +61,6 @@ describe('Fil4EqPanel preset select', () => {
     fireEvent.click(screen.getByText('Telephone'));
     expect(effect.params.hp).toMatchObject({ enabled: true, freq: 300 });
     expect(effect.params.ls.gain).toBe(-24);
-    expect(screen.getByText(/Telephone ▾/)).toBeTruthy();
+    expect(screen.getByTitle(/Apply an EQ preset/).textContent).toBe('Telephone');
   });
 });

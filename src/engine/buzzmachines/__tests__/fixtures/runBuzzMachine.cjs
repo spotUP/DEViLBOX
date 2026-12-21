@@ -1,5 +1,6 @@
 // Runs ONE Buzz machine through the real Buzzmachine.worklet.js with the AudioWorklet's
 // microtask setTimeout polyfill: init, 200 blocks with no input, 200 with a 440 Hz sine.
+// The parent (runBuzzChild.ts) writes the worklet source, its imports inlined, to stdin.
 // Prints one JSON line. Run in a child process: a machine that hangs must not hang the runner.
 const fs = require('fs'); const path = require('path');
 const ROOT = path.resolve(__dirname, '../../../../..');
@@ -14,7 +15,7 @@ const scope = {
 };
 // Make the worklet see no setTimeout so it installs its polyfill (as in a real AudioWorkletGlobalScope).
 delete globalThis.setTimeout; delete globalThis.clearTimeout;
-new Function(...Object.keys(scope), fs.readFileSync(path.join(ROOT, 'public/Buzzmachine.worklet.js'), 'utf8'))(...Object.values(scope));
+new Function(...Object.keys(scope), fs.readFileSync(0, 'utf8'))(...Object.values(scope));
 const p = new Processor();
 p.port.onmessage({ data: { type: 'init', wasmBinary: (() => { const b = fs.readFileSync(path.join(ROOT, `public/buzzmachines/${file}.wasm`)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); })(), jsCode: fs.readFileSync(path.join(ROOT, `public/buzzmachines/${file}.js`), 'utf8'), machineType: type, paramLayout: JSON.parse(process.env.BUZZ_LAYOUT || '[]') } });
 // Wait for the worklet's own reply to the init message (initialized or error), not a fixed

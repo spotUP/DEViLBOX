@@ -15,7 +15,7 @@ vi.mock('@/utils/audio-context', () => ({
 }));
 import { MAMEEngine } from '@/engine/MAMEEngine';
 import { D50Synth } from '@/engine/d50/D50Synth';
-import { VFXSynth } from '@/engine/vfx/VFXSynth';
+import { VFXSynth, VFX_PARAM_DEFAULTS } from '@/engine/vfx/VFXSynth';
 import { MU2000Synth } from '@/engine/mu2000/MU2000Synth';
 import { MAMESynth } from '@/engine/MAMESynth';
 
@@ -47,11 +47,12 @@ function wiredEngine(): MAMEEngine {
   return engine;
 }
 
-/** Run the audio callback block by block, as the ScriptProcessorNode would. */
-function run(engine: MAMEEngine, seconds: number) {
+/** Run the audio callback block by block, as the ScriptProcessorNode would (`beforeBlock` as in attachRenderer). */
+function run(engine: MAMEEngine, seconds: number, beforeBlock?: (seconds: number) => void) {
   for (let b = 0; b < Math.ceil((seconds * RATE) / BLOCK); b++) {
     blockStart = ctxNow;
     rendered = 0;
+    beforeBlock?.(BLOCK / RATE);
     engine.render(HANDLE, BLOCK, blockStart, RATE);
     ctxNow += BLOCK / RATE;
   }
@@ -79,7 +80,8 @@ function wiredVfx(engine: MAMEEngine) {
   const synth = Object.create(VFXSynth.prototype);
   Object.assign(synth, {
     mameEngine: engine, handle: HANDLE, isInitialized: true, audioContext: { get currentTime() { return ctxNow; } },
-    voices: Array.from({ length: 4 }, () => ({ note: 0, velocity: 0, active: false })),
+    params: { ...VFX_PARAM_DEFAULTS },
+    voices: Array.from({ length: 4 }, () => ({ note: 0, velocity: 0, active: false, looping: false, stage: 'off', level: 0 })),
   });
   return synth as VFXSynth;
 }
@@ -136,7 +138,7 @@ for (const [name, wire] of [['D50', wiredD50], ['VFX', wiredVfx], ['MU2000', wir
   });
 }
 
-for (const [name, wire] of [['D50', wiredD50], ['VFX', wiredVfx], ['MU2000', wiredMu2000]] as const) {
+for (const [name, wire] of [['D50', wiredD50], ['MU2000', wiredMu2000]] as const) {
   describe(`triggerAttackRelease on ${name} releases at time plus duration`, () => {
     it('queues the release with the attack, with no timer', () => {
       const engine = wiredEngine();
@@ -155,3 +157,35 @@ for (const [name, wire] of [['D50', wiredD50], ['VFX', wiredVfx], ['MU2000', wir
     });
   });
 }
+
+// A VFX key-off writes no register itself: it moves the voice to its release stage, and the block-rate envelope
+// fades and stops the chip voice. So the stage change is what has to land on the scheduled frame.
+describe('triggerAttackRelease on VFX releases at time plus duration', () => {
+  it('queues the release with the attack, with no timer, then fades and stops the voice', () => {
+    const engine = wiredEngine();
+    const synth = wiredVfx(engine);
+    const voice = (synth as unknown as { voices: { stage: string; level: number }[] }).voices[0];
+    let stage = voice.stage;
+    const stages: { stage: string; at: number }[] = [];
+    Object.defineProperty(voice, 'stage', {
+      get: () => stage,
+      set: (next: string) => { stage = next; stages.push({ stage: next, at: blockStart + rendered / RATE }); },
+    });
+    const tick = (seconds: number) => synth.tick(seconds);
+    const timer = vi.spyOn(globalThis, 'setTimeout');
+    run(engine, 0.01, tick);
+    const t0 = ctxNow;
+    synth.triggerAttackRelease('C4', 0.1, t0 + 0.05, 0.8);
+    expect(timer).not.toHaveBeenCalled();
+    timer.mockRestore();
+    run(engine, 0.14, tick);
+    expect(stages.some((s) => s.stage === 'release')).toBe(false);
+    run(engine, 5, tick);
+    const releases = stages.filter((s) => s.stage === 'release');
+    expect(releases).toHaveLength(1);
+    expect(near(releases[0].at, t0 + 0.15)).toBe(true);
+    expect(stage).toBe('off');
+    expect(voice.level).toBe(0);
+    expect(writes.at(-1)!.at).toBeGreaterThan(t0 + 0.15);
+  });
+});

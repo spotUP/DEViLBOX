@@ -34,12 +34,16 @@ function read(rel: string): string {
   return readFileSync(resolve(SRC, rel), 'utf8');
 }
 
+/** Quoted entries of an array literal's text; an apostrophe in a comment is not an entry. */
+const quotedEntries = (body: string): string[] =>
+  [...body.replace(/\/\/.*$/gm, '').matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
+
 /** Extract the string entries of the `const NATIVE_AUDITION_SYNTHS = new Set([...])` literal. */
 function nativeAuditionSynths(): string[] {
   const src = read('lib/import/parsers/withFallback.ts');
   const m = src.match(/NATIVE_AUDITION_SYNTHS\s*=\s*new Set\(\[([\s\S]*?)\]\)/);
   expect(m, 'NATIVE_AUDITION_SYNTHS Set literal not found in withFallback.ts').toBeTruthy();
-  return [...m![1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
+  return quotedEntries(m![1]);
 }
 
 /** Extract the string entries of the `const isWASMSynth = [...].includes(...)` array literal. */
@@ -47,7 +51,7 @@ function isWASMSynthList(): string[] {
   const src = read('engine/ToneEngine.ts');
   const m = src.match(/const isWASMSynth\s*=\s*\[([\s\S]*?)\]\.includes\(/);
   expect(m, 'isWASMSynth array literal not found in ToneEngine.ts').toBeTruthy();
-  return [...m![1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
+  return quotedEntries(m![1]);
 }
 
 /** Entries of the `KEYBOARD_VOICE_SYNTHS` Set literal (dedicated-engine keyboard voices). */
@@ -55,7 +59,7 @@ function keyboardVoiceSynths(): string[] {
   const src = read('lib/import/parsers/withFallback.ts');
   const m = src.match(/KEYBOARD_VOICE_SYNTHS[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/);
   expect(m, 'KEYBOARD_VOICE_SYNTHS Set literal not found in withFallback.ts').toBeTruthy();
-  return [...m![1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]);
+  return quotedEntries(m![1]);
 }
 
 describe('keyboard-voice synths are shared singletons in ToneEngine', () => {

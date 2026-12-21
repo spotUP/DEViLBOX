@@ -11,7 +11,9 @@
  * stays for a child that blocks without spinning (see --single-threaded below).
  */
 import { spawn, execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ROOT, inlineWorkletImports } from '../../../__tests__/workletHarness';
 
 export const RUNNER = resolve(__dirname, 'runBuzzMachine.cjs');
 /** A healthy run measures about 0.1 s of CPU; a hang spins forever. */
@@ -42,6 +44,8 @@ export function runBuzzChild(args: string[], env: NodeJS.ProcessEnv = process.en
     // with 0.05 s of CPU: 9 of 120 children under load, 0 of 120 with this flag. With no
     // worker threads there is nothing to join.
     const child = spawn(process.execPath, ['--single-threaded', RUNNER, ...args], { env });
+    child.stdin.on('error', () => {}); // a child that died early is reported through its stderr
+    child.stdin.end(inlineWorkletImports(readFileSync(resolve(ROOT, 'public/Buzzmachine.worklet.js'), 'utf8'), '.'));
     let stdout = '', stderr = '', hung: BuzzChildResult['hung'] = null, cpu = 0;
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
