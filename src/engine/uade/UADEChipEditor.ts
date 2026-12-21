@@ -11,6 +11,9 @@ import type { UADEPatternLayout } from './UADEPatternEncoder';
 import { getCellFileOffset, encodeStoredCell } from './UADEPatternEncoder';
 import type { TrackerCell } from '@/types';
 
+/** Layout read again from the module bytes an engine loaded; the engine makes new bytes on every load. */
+const layoutsInRam = new WeakMap<Uint8Array, UADEPatternLayout>();
+
 export class UADEChipEditor {
   private readonly engine: UADEEngine;
   constructor(engine: UADEEngine) { this.engine = engine; }
@@ -105,17 +108,30 @@ export class UADEChipEditor {
   // ── Pattern Cell Patching ──────────────────────────────────────────────────
 
   /**
+   * The layout with the offsets of the module now in chip RAM. The song's own layout has the opened file's offsets; an
+   * edit that put a command in moved the ones behind it in the module of the next play.
+   */
+  layoutInRam(layout: UADEPatternLayout): UADEPatternLayout {
+    const module = this.engine.loadedModule;
+    if (!module || !layout.relayout) return layout;
+    let inRam = layoutsInRam.get(module);
+    if (!inRam) layoutsInRam.set(module, inRam = layout.relayout(module) ?? layout);
+    return inRam;
+  }
+
+  /**
    * Write a single edited pattern cell back to chip RAM.
    * The 68k replayer reads pattern data from chip RAM on the fly,
    * so this edit takes effect on the next tick that reads this cell.
    */
   async patchPatternCell(
-    layout: UADEPatternLayout,
+    openedLayout: UADEPatternLayout,
     pattern: number,
     row: number,
     channel: number,
     cell: TrackerCell,
   ): Promise<void> {
+    const layout = this.layoutInRam(openedLayout);
     const moduleBase = await this.getModuleBase();
     if (layout.writeCell) {
       for (const run of layout.writeCell(pattern, row, channel, cell)) await this.writeBytes(moduleBase + run.offset, run.bytes);
@@ -140,7 +156,7 @@ export class UADEChipEditor {
    */
   async exportEditedModule(layout: UADEPatternLayout, filename: string): Promise<void> {
     const moduleBase = await this.getModuleBase();
-    await this.exportModule(moduleBase, layout.moduleSize, filename);
+    await this.exportModule(moduleBase, this.layoutInRam(layout).moduleSize, filename);
   }
 
   /**

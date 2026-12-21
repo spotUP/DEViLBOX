@@ -24,7 +24,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeLMECell, decodeLMECell } from '@/engine/uade/encoders/LMEEncoder';
+import { encodeLMECell, playedLMENote, storeLMENote, decodeLMECell } from '@/engine/uade/encoders/LMEEncoder';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { songNameFromFilename } from '@/lib/import/songNameFromFilename';
 import type { InstrumentParameterGroup } from './instrumentParameters';
@@ -339,6 +339,9 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       decodeCell: (b) => decodeLMECell(b, 0),
       getCellFileOffset: (p, r, c) => eventAt[p]?.[c]?.[r]?.at ?? -1,
       propagateSharedCells: true,
+      // One event can play under several position transpositions: each showing has its own note for the one stored word.
+      storeNote: (p, r, c, note) => storeLMENote(note, eventAt[p]?.[c]?.[r]?.transpose ?? 0),
+      playedNote: (p, r, c, stored) => playedLMENote(stored, eventAt[p]?.[c]?.[r]?.transpose ?? 0),
       // The instrument word of an event that has one is written in place; growCell puts one in or takes it out.
       effectPatches: (p, r, c, cell) => {
         const ev = eventAt[p]?.[c]?.[r];

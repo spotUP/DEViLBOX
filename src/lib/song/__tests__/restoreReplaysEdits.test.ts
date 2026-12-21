@@ -27,6 +27,7 @@ vi.mock('@/engine/uade/UADEEngine', () => ({
 }));
 vi.mock('@/engine/uade/UADEChipEditor', () => ({
   UADEChipEditor: class {
+    layoutInRam(layout: unknown) { return layout; }
     async patchPatternCell(_layout: unknown, pattern: number, row: number, channel: number, cell: TrackerCell) {
       writes.push({ pattern, row, channel, note: cell.note });
     }

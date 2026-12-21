@@ -125,7 +125,7 @@ export function isCustomMadeFormat(buffer: ArrayBuffer, filename?: string): bool
   const word0 = u16BE(buf, 0);
 
   // Entry point opcode must be JMP, JSR, or BRA.W
-  let scanStart = 8;
+  const scanStart = 8;
 
   if (word0 === 0x4ef9 || word0 === 0x4eb9) {
     // JMP or JSR: word at offset 6 must be 0x4EF9 (JMP)
@@ -178,6 +178,10 @@ export async function parseCustomMadeFile(
   filename: string,
   subsong = 0,
 ): Promise<TrackerSong> {
+  return readCustomMade(buffer, filename, subsong);
+}
+
+function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number): TrackerSong {
   if (!isCustomMadeFormat(buffer, filename)) {
     throw new Error('Not a Custom Made module');
   }
@@ -358,6 +362,7 @@ export async function parseCustomMadeFile(
       encodeOverStored: true,
       encodeCell: (_cell: TrackerCell, stored?: Uint8Array) => stored ?? new Uint8Array(1),
       insertNote: (bytes: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => insertCustomMadeNote(bytes, channel, pattern * 64 + row, cell.note, shown),
+      relayout: (module: Uint8Array) => readCustomMade(new Uint8Array(module).buffer, filename, subsong).uadePatternLayout,
       // Note, command argument and $82 instrument bytes are written back; a byte the step does not hold is refused (stream length).
       effectPatches: (pattern: number, row: number, channel: number, cell: TrackerCell) => {
         const ev = eventAt(pattern, row, channel);

@@ -40,4 +40,15 @@ export function encodeLMECell(cell: TrackerCell, stored?: Uint8Array): Uint8Arra
   return out(j >= 0 ? (j - transpose) & 0xffff : keep);
 }
 
+/** The fields that store a grid note in an event played under `transpose`; null when the period table has no such note. */
+export function storeLMENote(gridNote: number, transpose: number): Partial<TrackerCell> | null {
+  const j = GRID_NOTES.indexOf(gridNote);
+  return j < 0 ? null : { note: gridNote, period: pack((j - transpose) & 0xffff, transpose) };
+}
+
+/** The grid note those fields play at under another pattern transposition; null when it leaves the period table. */
+export function playedLMENote(stored: Partial<TrackerCell>, transpose: number): number | null {
+  return GRID_NOTES[(wordOf(stored.period ?? 0) + transpose) & 0xffff] ?? null;
+}
+
 registerPatternEncoder('lme', () => encodeLMECell);

@@ -1353,7 +1353,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
           const { replayRestoredEdits } = await import('./liveCellEdits');
           await replayRestoredEdits(song);
           const { populatePatternsFromChipRAM } = await import('@/engine/uade/UADEChipRAMPatternReader');
-          await populatePatternsFromChipRAM(editor, layout, song.instruments?.length ?? 0);
+          await populatePatternsFromChipRAM(editor, editor.layoutInRam(layout), song.instruments?.length ?? 0);
         } catch (err) {
           console.warn('[NativeEngineRouting] Chip RAM pattern read failed:', err);
         }

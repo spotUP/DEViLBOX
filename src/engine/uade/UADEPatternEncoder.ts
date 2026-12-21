@@ -167,7 +167,8 @@ export interface UADEPatternLayout {
    *  (0: it ends the step there) and the commands its track reads on `tick`. Undefined when no track runs there (TFMX). */
   commandCovering?: (pattern: number, tick: number, channel: number) => { offset: number; tick: number; ticks: number; commandsOnTick: number } | undefined;
   /**
-   * The layout of a module growCell returned (the format's parser run again). Set: patchModuleByLayout grows the module
+   * The layout of a module growCell or insertNote returned (the format's parser run again); live edits use it to find
+   * their cells in the module chip RAM holds (UADEChipEditor.layoutInRam). Set beside growCell: patchModuleByLayout grows the module
    * itself (every writer, next play and Export alike); unset: the format's own exporter calls growCell.
    */
   relayout?: (module: Uint8Array) => UADEPatternLayout | undefined;

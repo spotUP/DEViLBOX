@@ -87,6 +87,8 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.key === 'JamCracker') return at('jamcracker-module');
   // PreTracker carries the .prt for UADE too, but plays in its own WASM: a chip-RAM write is not heard.
   if (desc?.key === 'PreTracker') return at('pretracker-track');
+  // StoneTracker plays in its own WASM, which takes no live edit: the edit is in the next play. Chip RAM is another song's.
+  if (desc?.key === 'StoneTracker') return at('none');
   if (desc && isTrackIndexEngine(desc.key)) return at('track-index');
   if (desc?.gridCellEdits || desc?.gridCellEditsWhen?.(song)) return at('grid-cell');
   if (desc?.liveSwap) return at('engine-swap');
