@@ -35,8 +35,12 @@ export class InstrumentAnalyser {
   private cachedWaveform: Float32Array | null = null;
   private cachedFFT: Float32Array | null = null;
 
-  /** `songWaveform`: the instrument's voices in a song a native replayer mixes itself, read while the tap is silent. */
-  constructor(private readonly songWaveform?: () => Float32Array | null) {
+  /** The instrument's voices in a song a native replayer mixes itself, read while the tap is silent. */
+  private readonly songWaveform?: () => Float32Array | null;
+
+  constructor(songWaveform?: () => Float32Array | null) {
+    this.songWaveform = songWaveform;
+
     // Input gain (where instrument connects)
     this.input = new Tone.Gain(1);
 

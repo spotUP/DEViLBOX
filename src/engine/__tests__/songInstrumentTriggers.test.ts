@@ -89,10 +89,10 @@ describe('song instrument triggers', () => {
 
     expect(songInstrumentWaveform(3)).toBeNull();   // no channel plays instrument 3
     const own = { wave: new Float32Array(256), fft: new Float32Array(1024).fill(-120) };
-    const reader = Object.assign(Object.create(InstrumentAnalyser.prototype) as InstrumentAnalyser, {
+    const reader = Object.assign(Object.create(InstrumentAnalyser.prototype) as object, {
       songWaveform: () => songInstrumentWaveform(9),
       analyser: { getValue: () => own.wave }, fft: { getValue: () => own.fft },
-    });
+    }) as unknown as InstrumentAnalyser;
     expect(Math.max(...reader.getWaveform())).toBeCloseTo(0.5, 2);
     const fft = Array.from(reader.getFFT());
     expect(fft.every(Number.isFinite)).toBe(true);
