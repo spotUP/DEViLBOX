@@ -13,6 +13,15 @@ import * as Tone from 'tone';
 import type { DevilboxSynth } from '@typedefs/synth';
 import { isDevilboxSynth } from '@typedefs/synth';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { computeSpectrum } from '@/lib/audio/SpectralFilter';
+
+/** Below this peak the tap counts as silent. */
+const SILENT_PEAK = 0.0001;
+
+function isSilent(samples: Float32Array): boolean {
+  for (let i = 0; i < samples.length; i++) if (Math.abs(samples[i]) > SILENT_PEAK) return false;
+  return true;
+}
 
 export class InstrumentAnalyser {
   public input: Tone.Gain;
@@ -26,7 +35,8 @@ export class InstrumentAnalyser {
   private cachedWaveform: Float32Array | null = null;
   private cachedFFT: Float32Array | null = null;
 
-  constructor() {
+  /** `songWaveform`: the instrument's voices in a song a native replayer mixes itself, read while the tap is silent. */
+  constructor(private readonly songWaveform?: () => Float32Array | null) {
     // Input gain (where instrument connects)
     this.input = new Tone.Gain(1);
 
@@ -61,6 +71,11 @@ export class InstrumentAnalyser {
       this.cachedWaveform = new Float32Array(values.length);
     }
     this.cachedWaveform.set(values);
+    const song = this.songWaveform && isSilent(values) ? this.songWaveform() : null;
+    if (song) {
+      this.cachedWaveform.fill(0);
+      this.cachedWaveform.set(song.subarray(0, values.length));
+    }
 
     return this.cachedWaveform;
   }
@@ -81,6 +96,13 @@ export class InstrumentAnalyser {
       this.cachedFFT = new Float32Array(values.length);
     }
     this.cachedFFT.set(values);
+    const song = this.songWaveform && isSilent(this.analyser.getValue() as Float32Array) ? this.songWaveform() : null;
+    if (song && song.length >= 2) {
+      const size = 2 ** Math.floor(Math.log2(song.length));
+      const spectrum = computeSpectrum(song, size);
+      // Fewer bins than the tap's: each one is repeated over the frequencies it covers.
+      for (let i = 0; i < values.length; i++) this.cachedFFT[i] = spectrum[Math.floor((i * size) / 2 / values.length)];
+    }
 
     return this.cachedFFT;
   }

@@ -40,6 +40,19 @@ export function releaseEngineOutput(engineOut: AudioNode, synthOut: GainNode): v
   if (!hold.songRouted) engineOut.connect(next);
 }
 
+/** A key is pressed: its synth takes over the hold, so the key runs through that instrument's own effects and meters. */
+export function claimEngineOutput(synthOut: GainNode): void {
+  for (const [engineOut, hold] of holds) {
+    if (!hold.waiting.delete(synthOut)) continue;
+    if (!hold.songRouted) {
+      try { engineOut.disconnect(hold.owner); } catch { /* already disconnected */ }
+      engineOut.connect(synthOut);
+    }
+    hold.waiting.add(hold.owner);
+    hold.owner = synthOut;
+  }
+}
+
 /** NativeEngineRouting: the song routes this engine output to the master (true) or no longer does (false). */
 export function setEngineSongRouted(engineOut: AudioNode, routed: boolean): void {
   if (routed) songRouted.add(engineOut); else songRouted.delete(engineOut);

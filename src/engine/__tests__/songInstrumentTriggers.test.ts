@@ -19,7 +19,9 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { getInstrumentLastAttack, getInstrumentLastAttackRate, isInstrumentReleased, subscribeInstrumentAttacks, clearInstrumentAttack } from '../instrumentPlaybackTracker';
-import '../songInstrumentTriggers';
+import { songInstrumentWaveform } from '../songInstrumentTriggers';
+import { InstrumentAnalyser } from '../InstrumentAnalyser';
+import { useOscilloscopeStore } from '@/stores/useOscilloscopeStore';
 import type { Pattern, TrackerCell } from '@typedefs/tracker';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
@@ -76,5 +78,28 @@ describe('song instrument triggers', () => {
     row(0); row(1);   // back to a fresh attack, then the portamento
     row(2);
     expect(isInstrumentReleased(9)).toBe(true);
+  });
+
+  // Owner 2026-12-21: "the top audio visualizer is dead in the syntrack synth editor".
+  it('the instrument meters read the voices the song plays it on while its own output is silent', () => {
+    play(pattern({ 0: cell(25, 9) }));
+    row(0);
+    const voice = Int16Array.from({ length: 256 }, (_, i) => 16384 * Math.sin((2 * Math.PI * 8 * i) / 256));
+    useOscilloscopeStore.setState({ isActive: true, channelData: [voice], lastFrameAt: performance.now() });
+
+    expect(songInstrumentWaveform(3)).toBeNull();   // no channel plays instrument 3
+    const own = { wave: new Float32Array(256), fft: new Float32Array(1024).fill(-120) };
+    const reader = Object.assign(Object.create(InstrumentAnalyser.prototype) as InstrumentAnalyser, {
+      songWaveform: () => songInstrumentWaveform(9),
+      analyser: { getValue: () => own.wave }, fft: { getValue: () => own.fft },
+    });
+    expect(Math.max(...reader.getWaveform())).toBeCloseTo(0.5, 2);
+    const fft = Array.from(reader.getFFT());
+    expect(fft.every(Number.isFinite)).toBe(true);
+    expect(Math.floor(fft.indexOf(Math.max(...fft)) / 8)).toBe(8);   // the sine's own bin
+
+    own.wave = new Float32Array(256).fill(0.25);   // the tap sounds: it is what is shown
+    expect(reader.getWaveform()[0]).toBe(0.25);
+    expect(reader.getFFT()[0]).toBe(-120);
   });
 });

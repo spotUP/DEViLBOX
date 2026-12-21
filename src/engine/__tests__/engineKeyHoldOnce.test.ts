@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { holdEngineOutput, releaseEngineOutput, setEngineSongRouted } from '../wasm/engineKeyHold';
+import { claimEngineOutput, holdEngineOutput, releaseEngineOutput, setEngineSongRouted } from '../wasm/engineKeyHold';
 
 /**
  * A synth holding a replayer engine's output plus the song's direct routing summed the engine twice while a song
@@ -63,6 +63,33 @@ describe('engine key hold reaches the master once', () => {
     expect(engine.targets.size).toBe(0);
     setEngineSongRouted(engine, false);
     expect([...engine.targets]).toEqual([b]);
+    releaseEngineOutput(engine, b);
+  });
+
+  it('a pressed key moves the hold to its own instrument, still exactly one', () => {
+    const engine = node(); const a = gain(); const b = gain();
+    holdEngineOutput(engine, a); holdEngineOutput(engine, b);
+    claimEngineOutput(b);
+    expect([...engine.targets]).toEqual([b]);
+    claimEngineOutput(b); // held already: nothing moves
+    expect([...engine.targets]).toEqual([b]);
+    claimEngineOutput(gain()); // not a synth of this engine
+    expect([...engine.targets]).toEqual([b]);
+    releaseEngineOutput(engine, b);
+    expect([...engine.targets]).toEqual([a]); // the former holder takes it back
+    releaseEngineOutput(engine, a);
+    expect(engine.targets.size).toBe(0);
+  });
+
+  it('a key pressed while the song plays connects nothing until the song routing goes', () => {
+    const engine = node(); const a = gain(); const b = gain();
+    holdEngineOutput(engine, a); holdEngineOutput(engine, b);
+    setEngineSongRouted(engine, true);
+    claimEngineOutput(b);
+    expect(engine.targets.size).toBe(0);
+    setEngineSongRouted(engine, false);
+    expect([...engine.targets]).toEqual([b]);
+    releaseEngineOutput(engine, a);
     releaseEngineOutput(engine, b);
   });
 

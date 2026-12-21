@@ -20,6 +20,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { notifyInstrumentAttack, notifyInstrumentRelease } from './instrumentPlaybackTracker';
 import { samplePlaybackRate } from './samplePlaybackRate';
 import { liveSongFormat } from '@/lib/song/liveSong';
+import { liveScopeFrame } from '@/stores/useOscilloscopeStore';
 import type { TrackerCell } from '@typedefs/tracker';
 
 const NOTE_OFF = 97;
@@ -62,6 +63,24 @@ export function reportRowTriggers(row: number): void {
   for (let r = from; r <= row; r++) {
     for (let ch = 0; ch < pattern.channels.length; ch++) readCell(pattern.channels[ch].rows[r], ch, time);
   }
+}
+
+/**
+ * What the song's channels playing this instrument sound like right now, summed (-1 to 1), or null when none sounds.
+ * A native replayer mixes its whole song itself: an instrument's own output is silent there, only the voices are known.
+ */
+export function songInstrumentWaveform(id: number): Float32Array | null {
+  const frame = liveScopeFrame();
+  if (!frame) return null;
+  let sum: Float32Array | null = null;
+  for (let ch = 0; ch < channelInstrument.length; ch++) {
+    const voice = channelInstrument[ch] === id ? frame[ch] : null;
+    if (!voice) continue;
+    sum ??= new Float32Array(voice.length);
+    const n = Math.min(sum.length, voice.length);
+    for (let i = 0; i < n; i++) sum[i] += voice[i] / 32768;
+  }
+  return sum;
 }
 
 /** Forget the play position and the channels' instruments (a new song, a stop). */

@@ -39,6 +39,8 @@ import { cutToneNote } from './tone/toneNoteCut';
 import { createToneSynthNode, toneVoiceTypeOf } from './tone/toneSynthKnobs';
 import { TrackerEnvelope } from './TrackerEnvelope';
 import { InstrumentAnalyser } from './InstrumentAnalyser';
+import { songInstrumentWaveform } from './songInstrumentTriggers';
+import { claimEngineOutput } from './wasm/engineKeyHold';
 import { FurnaceChipEngine } from './chips/FurnaceChipEngine';
 import { FurnaceDispatchSynth } from './furnace-dispatch/FurnaceDispatchSynth';
 import { FurnaceDispatchEngine } from './furnace-dispatch/FurnaceDispatchEngine';
@@ -3023,7 +3025,7 @@ export class ToneEngine {
       return analyser;
     }
 
-    analyser = new InstrumentAnalyser();
+    analyser = new InstrumentAnalyser(() => songInstrumentWaveform(instrumentId));
     this.instrumentEffectChains.forEach((chain, key) => {
       if ((key >>> 16) !== instrumentId) return;
       connectAudio(chain.output, analyser.input);
@@ -3386,6 +3388,8 @@ export class ToneEngine {
       this.retryAfterLoad(this.getInstrumentKey(instrumentId, channelIndex), instrumentId, note, givenVelocity, config, keyed, accent, slide, channelIndex, hammer);
       return;
     }
+
+    if (keyed && isDevilboxSynth(instrument)) claimEngineOutput(instrument.output as GainNode);
 
     try {
       // Try SynthRegistry hook first (new registry architecture)
