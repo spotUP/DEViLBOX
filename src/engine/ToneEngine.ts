@@ -706,6 +706,7 @@ export class ToneEngine {
       ToneEngine.instance = globalSingleton(TONE_ENGINE_SINGLETON, () => {
         const engine = new ToneEngine();
         engine._followTransport();
+        engine._watchAudioHealth();
         // Expose for console diagnostics (scripts/db303-knob-diag.js)
         (window as unknown as Record<string, unknown>)._toneEngine = engine;
         return engine;
@@ -1865,6 +1866,15 @@ export class ToneEngine {
         apply(last);
       });
     }).catch(() => { /* no transport store (tests) */ });
+  }
+
+  /** Tell the user when notes make no sound or the audio thread is overloaded (audio/audioHealthMonitor.ts). */
+  private _watchAudioHealth(): void {
+    const ctx = this._nativeContext;
+    if (!ctx) return;
+    void import('./audio/audioHealthMonitor').then(({ startAudioHealthMonitor }) => {
+      startAudioHealthMonitor(ctx);
+    }).catch((e) => { console.warn('[ToneEngine] audio health monitor not started:', e); });
   }
 
   private _notifyNoiseEffectsPlaying(playing: boolean): void {

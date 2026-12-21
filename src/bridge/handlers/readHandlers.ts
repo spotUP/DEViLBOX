@@ -47,9 +47,9 @@ import { AudioDataBus } from '../../engine/vj/AudioDataBus';
 import {
   judgePlaybackSilence,
   describeSilenceVerdict,
-  SilenceClock,
   SILENCE_GRACE_SEC,
 } from '../../lib/audio/playbackSilenceWatchdog';
+import { PlaybackSilenceReader, playbackStatsOf } from '../../engine/audio/playbackSilenceReader';
 
 // ─── Note Helpers ──────────────────────────────────────────────────────────────
 
@@ -1148,10 +1148,11 @@ async function getUpstreamLevels(): Promise<Record<string, number | null>> {
  * during playback, so the failure was invisible until a person noticed the room
  * had gone quiet. This is the read that makes it observable.
  *
- * The clock lives at module scope so duration survives between polls; the
- * judgement itself is pure and tested in `playbackSilenceWatchdog`.
+ * The reader lives at module scope so duration survives between polls; the
+ * judgement itself is pure and tested in `playbackSilenceWatchdog`. The app's
+ * own monitor (`engine/audio/audioHealthMonitor`) uses the same reader.
  */
-const _silenceClock = new SilenceClock();
+const _silenceReader = new PlaybackSilenceReader();
 
 export async function getPlaybackSilence(): Promise<Record<string, unknown>> {
   // Self-arming: the fault this watches for appears minutes after anyone asks
@@ -1172,65 +1173,13 @@ export async function getPlaybackSilence(): Promise<Record<string, unknown>> {
     }
   } catch { /* engine not up yet */ }
 
-  const transport = useTransportStore.getState();
-  const { useAudioStore } = await import('../../stores/useAudioStore');
-  const masterMuted = useAudioStore.getState().masterMuted;
-
-  let lastRenderRms = 0;
-  let silentReason: string | null = null;
-  let diagAvailable = false;
-  let source = 'none';
-  try {
-    const { LibopenmptEngine } = await import('../../engine/libopenmpt/LibopenmptEngine');
-    if (LibopenmptEngine.hasInstance()) {
-      const diag = await LibopenmptEngine.getInstance().getWorkletDiag();
-      if (diag) {
-        diagAvailable = true;
-        source = 'libopenmpt-worklet';
-        lastRenderRms = typeof diag.lastRenderRms === 'number' ? diag.lastRenderRms : 0;
-        silentReason = typeof diag.silentReason === 'string' ? diag.silentReason : null;
-      }
-    }
-  } catch { /* engine module not loaded */ }
-
-  // Fall back to the master meter for every engine that is NOT libopenmpt.
-  //
-  // The worklet diag only exists for libopenmpt, so this read answered
-  // `diagAvailable: false` and judged nothing for Hively/AHX, UADE, Furnace and
-  // the rest — which is precisely the class of song reported as going silent
-  // (`jennipha.ahx`, 2026-09-21). A watchdog blind to the engine in question is
-  // no watchdog.
-  //
-  // The master meter is a weaker signal: it measures what reached the output,
-  // so it cannot say WHERE the audio was lost the way `silentReason` can. It is
-  // enough to answer the question actually being asked — is there sound.
-  if (!diagAvailable) {
-    try {
-      const { AudioDataBus } = await import('../../engine/vj/AudioDataBus');
-      const bus = AudioDataBus.getShared();
-      bus.update();
-      const frame = bus.getFrame();
-      if (typeof frame.rms === 'number') {
-        diagAvailable = true;
-        source = 'master-meter';
-        lastRenderRms = frame.rms;
-        silentReason = null;
-      }
-    } catch { /* no audio graph yet */ }
-  }
-
-  // Without a worklet answer there is nothing to judge: treat it as audible
-  // rather than invent a fault out of a missing measurement.
-  const silentNow = diagAvailable && transport.isPlaying && lastRenderRms <= 0;
-  const silentForSec = _silenceClock.observe(Date.now(), silentNow);
-
-  // The row counter is the only evidence here that the transport is live; a
-  // frozen one is a different fault and the judge says so rather than claiming
-  // this one.
-  const rowsAdvancing = _rowsAdvancing(transport.currentGlobalRow, transport.currentRow);
+  const {
+    isPlaying, currentRow, currentGlobalRow, rowsAdvancing, masterMuted,
+    lastRenderRms, silentReason, diagAvailable, source, silentForSec,
+  } = await _silenceReader.read();
 
   const verdict = judgePlaybackSilence({
-    isPlaying: transport.isPlaying,
+    isPlaying,
     rowsAdvancing,
     lastRenderRms,
     silentReason,
@@ -1248,11 +1197,11 @@ export async function getPlaybackSilence(): Promise<Record<string, unknown>> {
     source,
     lastRenderRms,
     silentReason,
-    isPlaying: transport.isPlaying,
+    isPlaying,
     masterMuted,
     rowsAdvancing,
-    currentRow: transport.currentRow,
-    currentGlobalRow: transport.currentGlobalRow,
+    currentRow,
+    currentGlobalRow,
     /**
      * The graph as it was at the FIRST silence since arming, not as it is now.
      * Null until playback actually goes quiet. Clear it with
@@ -1322,16 +1271,6 @@ export async function clearSilenceSnapshot(): Promise<Record<string, unknown>> {
   mod.clearSilenceSnapshot();
   mod.armSilenceSnapshot();
   return { ok: true };
-}
-
-/** Did the transport row move since the previous poll? */
-let _lastSeenRow: { global: number; row: number } | null = null;
-function _rowsAdvancing(globalRow: number, row: number): boolean {
-  const prev = _lastSeenRow;
-  _lastSeenRow = { global: globalRow, row };
-  // First poll has nothing to compare against; do not call a stall on it.
-  if (!prev) return true;
-  return prev.global !== globalRow || prev.row !== row;
 }
 
 // ─── Auto Dub — autonomous dub-move performer (2026-04-21) ───────────────────
@@ -2077,17 +2016,8 @@ export function getAudioAnalysis(): Record<string, unknown> {
   }
 }
 
-/** Get AudioContext properties: sampleRate, latency, state */
-interface AudioPlaybackStats {
-  underrunDuration: number;
-  underrunEvents: number;
-  totalDuration: number;
-  averageLatency: number;
-  maximumLatency: number;
-}
-
 function readPlaybackStats(ctx: AudioContext): Record<string, number> | null {
-  const stats = (ctx as unknown as { playbackStats?: AudioPlaybackStats }).playbackStats;
+  const stats = playbackStatsOf(ctx);
   if (!stats) return null;
   return {
     underrunEvents: stats.underrunEvents,
@@ -2098,6 +2028,7 @@ function readPlaybackStats(ctx: AudioContext): Record<string, number> | null {
   };
 }
 
+/** Get AudioContext properties: sampleRate, latency, state */
 export function getAudioContextInfo(): Record<string, unknown> {
   try {
     // Try Tone.js context (available after user gesture)

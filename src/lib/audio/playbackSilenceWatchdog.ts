@@ -75,6 +75,38 @@ export function judgePlaybackSilence(i: PlaybackSilenceInputs): SilenceVerdict {
   };
 }
 
+export interface UnansweredNoteInputs {
+  isPlaying: boolean;
+  rowsAdvancing: boolean;
+  /** Seconds since the first audible note that no sound has followed; 0 when every note was answered. */
+  unansweredForSec: number;
+  masterMuted: boolean;
+}
+
+/**
+ * The app monitor's question: were notes sent, and did nothing come out?
+ *
+ * Counting from the first unanswered note, not from the start of the silence,
+ * is what keeps an empty pattern, a rest and a release tail quiet. It also
+ * makes a key pressed with the transport stopped the same question.
+ */
+export function judgeUnansweredNotes(i: UnansweredNoteInputs): SilenceVerdict {
+  if (i.unansweredForSec <= 0) return { kind: 'ok' };
+  if (i.isPlaying) {
+    return judgePlaybackSilence({
+      isPlaying: true,
+      rowsAdvancing: i.rowsAdvancing,
+      lastRenderRms: 0,
+      silentReason: null,
+      silentForSec: i.unansweredForSec,
+      masterMuted: i.masterMuted,
+    });
+  }
+  if (i.masterMuted) return { kind: 'expected', reason: 'the master is muted' };
+  if (i.unansweredForSec < SILENCE_GRACE_SEC) return { kind: 'watching', silentForSec: i.unansweredForSec };
+  return { kind: 'stalled', reason: 'a played note made no sound', silentForSec: i.unansweredForSec };
+}
+
 /** What to tell a human, in their terms. */
 export function describeSilenceVerdict(v: SilenceVerdict): string | null {
   if (v.kind !== 'stalled') return null;
