@@ -62,6 +62,8 @@ class NuadeProcessor extends AudioWorkletProcessor {
     this.quanta = 0;
     // The edited module being caught up to the playing position (see swap / stepNext), null when none.
     this.next = null;
+    // The newest edited module that arrived meanwhile, { bytes, t0 }: its catch-up starts when `next` has taken over.
+    this.waiting = null;
     // Play Pattern loop (setLoopFrames): frames [startFrame, endFrame) of the playing song repeat. A second copy of the
     // module (the next song, as for an edit) is rendered forward to startFrame ahead of time and takes over sample for
     // sample at endFrame (stepLoop / process). `ready`: that copy stands at startFrame.
@@ -271,6 +273,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
       this.loaded = false;
       this.playing = false;
       this.next = null; // nw_close drops the next song too
+      this.waiting = null;
       this.loop = null;   // and the loop copy; the host sends the range again after a load
       this.savedFrame = -1;
       this.moduleBytes = new Uint8Array(data.bytes);
@@ -324,12 +327,14 @@ class NuadeProcessor extends AudioWorkletProcessor {
    * The edited module while it plays. nuade has no copy of a player's state: the edited module reaches the played frame
    * only by rendering forward to it without output (about 1 ms per second already played). That runs here as the next
    * song (nw_next_*), a bounded slice per render quantum (stepNext), while the playing module keeps playing; at the
-   * frame where both stand the next song takes over, so the output continues sample for sample. A newer edit replaces
-   * a next song still catching up.
+   * frame where both stand the next song takes over, so the output continues sample for sample. An edit that
+   * arrives during a catch-up waits for it, and only the newest one is kept: if it replaced the next song, edits sent
+   * closer together than the catch-up takes would never be heard until they stop.
    */
-  swap(bytes) {
+  swap(bytes, t0 = Date.now()) {
     const m = this.module;
     if (!m || !this.loaded || !bytes) return;
+    if (this.next) { this.waiting = { bytes, t0 }; return; }
     try {
       const data = new Uint8Array(bytes);
       this.moduleBytes = data;
@@ -344,7 +349,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
         this.next = null;
         throw new Error('nuade open failed (' + r + '): ' + m.UTF8ToString(m._nw_last_error()));
       }
-      this.next = { t0: Date.now(), quanta: 0, frames: 0, ms: 0 };
+      this.next = { t0, quanta: 0, frames: 0, ms: 0 };
     } catch (error) {
       this.port.postMessage({ type: 'error', message: 'swapModule: ' + error.message });
     }
@@ -373,6 +378,9 @@ class NuadeProcessor extends AudioWorkletProcessor {
       this.voices = Math.min(m._nw_voice_count(), MAX_VOICES);
       this.appliedMask = -1;
       this.port.postMessage({ type: 'swapDone', ms: Date.now() - next.t0 });
+      const waiting = this.waiting;
+      this.waiting = null;
+      if (waiting) this.swap(waiting.bytes, waiting.t0);
     }
   }
 
@@ -536,6 +544,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     this.loaded = false;
     this.playing = false;
     this.next = null;
+    this.waiting = null;
     this.lastHeapBuffer = null;
   }
 
