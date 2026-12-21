@@ -7,8 +7,9 @@ import { useInstrumentTypeStore } from '@stores/useInstrumentTypeStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useThemeStore, type Theme } from '@stores/useThemeStore';
 import { themeSnapshot } from '@stores/formatTheme';
-import { instrumentColor, type ColourPair } from '@stores/instrumentCategoryColors';
+import { instrumentColor, synthTypeColor, type ColourPair } from '@stores/instrumentCategoryColors';
 import type { ThemeSnapshot } from '@engine/renderer/worker-types';
+import type { SynthType } from '@typedefs/instrument';
 
 export type InstrumentColorTable = Record<number, ColourPair>;
 
@@ -41,4 +42,10 @@ export function useInstrumentColorsKey(): string {
 export function useInstrumentColorTable(): InstrumentColorTable {
   useInstrumentColorsKey();
   return instrumentColorTable(useThemeStore.getState().getCurrentTheme()) ?? {};
+}
+
+/** A synth type's NKS category colour for the synth browser. */
+export function useSynthTypeColor(): (type: SynthType) => string {
+  useThemeStore((s) => { const c = s.getCurrentTheme().colors; return [c.bgSecondary, c.bgTertiary, c.textSecondary, c.accent, c.accentGlow].join(); });
+  return (type) => synthTypeColor(type, useThemeStore.getState().getCurrentTheme());
 }

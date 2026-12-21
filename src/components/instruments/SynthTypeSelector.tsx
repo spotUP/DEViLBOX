@@ -13,6 +13,7 @@ import { SYNTH_INFO, ALL_SYNTH_TYPES, getInstrumentSynthInfo, catalogKeyMatches 
 import { getDefaultSonixParams, readSonixSynthParams } from '@engine/sonix/sonixInstrument';
 
 import { Button } from '../ui/Button';
+import { useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
 interface SynthTypeSelectorProps {
   instrument: InstrumentConfig;
 }
@@ -130,10 +131,11 @@ const CurrentSynthDisplay: React.FC<{
   instrument: InstrumentConfig;
 }> = ({ instrument }) => {
   const info = getInstrumentSynthInfo(instrument);
+  const synthColor = useSynthTypeColor();
   return (
     <div className="mb-4 p-3 bg-dark-bgSecondary rounded-lg border border-dark-border">
       <div className="flex items-center gap-3">
-        <div className={`p-2 rounded-md bg-dark-bgTertiary ${info.color}`}>
+        <div className={`p-2 rounded-md bg-dark-bgTertiary ${info.color}`} style={{ color: synthColor(instrument.synthType) }}>
           <SynthIcon iconName={info.icon} size={20} />
         </div>
         <div>
@@ -154,6 +156,7 @@ const SynthGridItem: React.FC<{
   disabledReason: string;
 }> = ({ synthType, isActive, onSelect, disabledReason }) => {
   const synth = SYNTH_INFO[synthType];
+  const color = useSynthTypeColor()(synthType);
   return (
     <Button variant="default" size="sm"
       onClick={() => onSelect(synthType)}
@@ -169,8 +172,10 @@ const SynthGridItem: React.FC<{
       `}
     >
       <div className="flex items-center gap-2 mb-1">
-        <SynthIcon iconName={synth.icon} size={16} className={isActive ? 'text-accent-primary' : synth.color} />
-        <span className={`font-mono text-xs font-bold ${isActive ? 'text-accent-primary' : 'text-text-primary'}`}>
+        <span style={isActive ? undefined : { color }}>
+          <SynthIcon iconName={synth.icon} size={16} className={isActive ? 'text-accent-primary' : undefined} />
+        </span>
+        <span className={`font-mono text-xs font-bold ${isActive ? 'text-accent-primary' : 'text-text-primary'}`} style={isActive ? undefined : { color }}>
           {synth.shortName}
         </span>
       </div>

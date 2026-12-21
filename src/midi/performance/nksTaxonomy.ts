@@ -190,11 +190,14 @@ export interface NKSTypeMapping {
   characters?: string[];
 }
 
+/** A type whose sound is set by the patch or the song, not by the synth. */
+const CHIP_OR_HOST: NKSTypeMapping = { type: 'Synth Misc', subType: 'Classic', characters: ['Digital', 'Lo-Fi'] };
+
 /**
  * Default NKS type mapping for DEViLBOX synth types.
  * Used when exporting presets without explicit tagging.
  */
-export const SYNTH_TYPE_TO_NKS: Partial<Record<SynthType, NKSTypeMapping>> = {
+export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   // Acid / Bass synths
   TB303:          { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
   Buzz3o3DF:      { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
@@ -237,8 +240,8 @@ export const SYNTH_TYPE_TO_NKS: Partial<Record<SynthType, NKSTypeMapping>> = {
   MembraneSynth:  { type: 'Drums', subType: 'Kick', characters: ['Analog', 'Percussive'] },
   MetalSynth:     { type: 'Drums', subType: 'Hi-Hat', characters: ['Metallic', 'Percussive'] },
   NoiseSynth:     { type: 'Sound Effects', subType: 'Noise', characters: ['Synthetic'] },
-  DrumMachine:    { type: 'Drums', subType: 'Kit', characters: ['Analog', 'Percussive'] },
-  DrumKit:        { type: 'Drums', subType: 'Kit', characters: ['Sample-based'] },
+  DrumMachine:    { type: 'Drums', characters: ['Analog', 'Percussive'] },
+  DrumKit:        { type: 'Drums', characters: ['Sample-based'] },
 
   // Tonewheel / keys
   TonewheelOrgan: { type: 'Organ', subType: 'Electric', characters: ['Electric', 'Analog'] },
@@ -250,6 +253,356 @@ export const SYNTH_TYPE_TO_NKS: Partial<Record<SynthType, NKSTypeMapping>> = {
 
   // WAM
   WAM:            { type: 'Synth Lead', subType: 'Other', characters: ['Digital'] },
+
+  // Bass voices
+  Buzz3o3:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  ReRebirth303:          { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  Bass303:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  DfdAcid:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  MiniTone303:           { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  Atek303:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  OscBass:               { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  CrushBass:             { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+  KWasub:                { type: 'Bass', subType: 'Synth', characters: ['Analog', 'Monophonic'] },
+
+  // Mono leads
+  RaffoSynth:            { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
+  CalfMono:              { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
+  WAMSynth101:           { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
+  BuzzM3:                { type: 'Synth Lead', subType: 'Classic Mono', characters: ['Analog', 'Monophonic'] },
+
+  // Analog-style polysynths
+  CEM3394:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  OBXf:                  { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  WAMOBXd:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  SynthV1:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  TalNoizeMaker:         { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  ZynAddSubFX:           { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  Helm:                  { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  Sorcer:                { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  Amsynth:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  MdaJX10:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  TunefishSynth:         { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+  MAMEVASynth:           { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Analog'] },
+
+  // FM polysynths
+  DX7:                   { type: 'Synth Lead', subType: 'Classic Poly', characters: ['FM', 'Digital'] },
+  OPL3:                  { type: 'Synth Lead', subType: 'Classic Poly', characters: ['FM', 'Digital'] },
+  MdaDX10:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['FM', 'Digital'] },
+  Buzz4FM2F:             { type: 'Synth Lead', subType: 'Classic Poly', characters: ['FM', 'Digital'] },
+
+  // Digital polysynths
+  CZ101:                 { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  D50:                   { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  VFX:                   { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  MAMEVFX:               { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  VL1:                   { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  WaveSabreSynth:        { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  V2MSynth:              { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  BuzzM4:                { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  Braids:                { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+  Plaits:                { type: 'Synth Lead', subType: 'Classic Poly', characters: ['Digital'] },
+
+  // Additive synths
+  HarmonicSynth:         { type: 'Synth Lead', subType: 'Other', characters: ['Additive', 'Digital'] },
+  Oidos:                 { type: 'Synth Lead', subType: 'Other', characters: ['Additive', 'Digital'] },
+  OidosSynth:            { type: 'Synth Lead', subType: 'Other', characters: ['Additive', 'Digital'] },
+  BuzzDynamite6:         { type: 'Synth Lead', subType: 'Other', characters: ['Additive', 'Digital'] },
+
+  // Drum machines
+  TR808:                 { type: 'Drums', characters: ['Analog', 'Percussive'] },
+  TR909:                 { type: 'Drums', characters: ['Analog', 'Percussive'] },
+  ReRebirth808:          { type: 'Drums', characters: ['Analog', 'Percussive'] },
+  ReRebirth909:          { type: 'Drums', characters: ['Analog', 'Percussive'] },
+  BuzzTrilok:            { type: 'Drums', characters: ['Analog', 'Percussive'] },
+
+  // Sampled drum machines
+  MAMETR707:             { type: 'Drums', characters: ['Sample-based', 'Percussive'] },
+
+  // Kick drums
+  BuzzKick:              { type: 'Drums', subType: 'Kick', characters: ['Synthetic', 'Percussive'] },
+  BuzzKickXP:            { type: 'Drums', subType: 'Kick', characters: ['Synthetic', 'Percussive'] },
+  BuzzFreqBomb:          { type: 'Drums', subType: 'Kick', characters: ['Synthetic', 'Percussive'] },
+  Geonkick:              { type: 'Drums', subType: 'Kick', characters: ['Synthetic', 'Percussive'] },
+
+  // Break choppers
+  LoafBreaker:           { type: 'Drums', subType: 'Sliced Drum Loop', characters: ['Sample-based'] },
+
+  // Speech and singing
+  Narrator:              { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  DECtalk:               { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  PinkTrombone:          { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  MAMEVotrax:            { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  MAMESP0250:            { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  MAMETMS5220:           { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  MAMEMEA8000:           { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  MAMES14001A:           { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  MAMEVLM5030:           { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  MAMEHC55516:           { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+  Monk:                  { type: 'Vocal', subType: 'Computer', characters: ['Synthetic', 'Digital'] },
+
+  // Electric pianos
+  OpenWurli:             { type: 'Piano / Keys', subType: 'Electric Piano', characters: ['Electric'] },
+  MdaEPiano:             { type: 'Piano / Keys', subType: 'Electric Piano', characters: ['Electric'] },
+
+  // Digital pianos
+  MAMERSA:               { type: 'Piano / Keys', subType: 'Digital Piano', characters: ['Digital'] },
+
+  // Electric organs
+  SetBfree:              { type: 'Organ', subType: 'Electric', characters: ['Electric'] },
+
+  // Pipe organs
+  Aeolus:                { type: 'Organ', subType: 'Pipe', characters: ['Additive'] },
+
+  // Organ chips
+  MAMETMS36XX:           { type: 'Organ', subType: 'Synth', characters: ['Digital'] },
+
+  // Flutes
+  WAMFaustFlute:         { type: 'Flute', subType: 'Synth', characters: ['Physical Model'] },
+
+  // Modal resonators
+  Rings:                 { type: 'Mallet Instruments', subType: 'Other', characters: ['Physical Model'] },
+  Elements:              { type: 'Mallet Instruments', subType: 'Other', characters: ['Physical Model'] },
+  Lace:                  { type: 'Mallet Instruments', subType: 'Other', characters: ['Physical Model'] },
+
+  // Pads and chords
+  Fm1Amb:                { type: 'Synth Pad', subType: 'Basic', characters: ['Evolving'] },
+  Chordism:              { type: 'Synth Pad', subType: 'Basic', characters: ['Chord'] },
+  Dubplate:              { type: 'Synth Pad', subType: 'Basic', characters: ['Chord'] },
+  Fm1Dub:                { type: 'Synth Pad', subType: 'Basic', characters: ['Chord'] },
+
+  // Effects and noises
+  SonarPing:             { type: 'Sound Effects', subType: 'Synth', characters: ['Synthetic'] },
+  MAMESN76477:           { type: 'Sound Effects', subType: 'Synth', characters: ['Synthetic'] },
+  RadioRiser:            { type: 'Sound Effects', subType: 'Synth', characters: ['Synthetic', 'Riser'] },
+  SubSwell:              { type: 'Sound Effects', subType: 'Synth', characters: ['Synthetic', 'Sub'] },
+  BuzzNoise:             { type: 'Sound Effects', subType: 'Noise', characters: ['Synthetic'] },
+  BuzzDTMF:              { type: 'Sound Effects', subType: 'Machines', characters: ['Synthetic'] },
+
+  // Granular
+  Tulle:                 { type: 'Synth Misc', subType: 'Sweeps & Swells', characters: ['Granular', 'Sample-based'] },
+
+  // Sound chips, sample players, plugin hosts and format replayers: the sound depends on the
+  // patch, so the type itself says nothing more. A preset's own category wins over these rows.
+  Sampler: CHIP_OR_HOST,
+  Player: CHIP_OR_HOST,
+  Furnace: CHIP_OR_HOST,
+  FurnaceOPN: CHIP_OR_HOST,
+  FurnaceOPM: CHIP_OR_HOST,
+  FurnaceOPL: CHIP_OR_HOST,
+  FurnaceOPLL: CHIP_OR_HOST,
+  FurnaceESFM: CHIP_OR_HOST,
+  FurnaceOPZ: CHIP_OR_HOST,
+  FurnaceOPNA: CHIP_OR_HOST,
+  FurnaceOPNB: CHIP_OR_HOST,
+  FurnaceOPL4: CHIP_OR_HOST,
+  FurnaceY8950: CHIP_OR_HOST,
+  FurnaceNES: CHIP_OR_HOST,
+  FurnaceGB: CHIP_OR_HOST,
+  FurnacePSG: CHIP_OR_HOST,
+  FurnacePCE: CHIP_OR_HOST,
+  FurnaceSNES: CHIP_OR_HOST,
+  FurnaceVB: CHIP_OR_HOST,
+  FurnaceLynx: CHIP_OR_HOST,
+  FurnaceSWAN: CHIP_OR_HOST,
+  FurnaceVRC6: CHIP_OR_HOST,
+  FurnaceVRC7: CHIP_OR_HOST,
+  FurnaceN163: CHIP_OR_HOST,
+  FurnaceFDS: CHIP_OR_HOST,
+  FurnaceMMC5: CHIP_OR_HOST,
+  FurnaceC64: CHIP_OR_HOST,
+  FurnaceSID6581: CHIP_OR_HOST,
+  FurnaceSID8580: CHIP_OR_HOST,
+  FurnaceSID3: CHIP_OR_HOST,
+  FurnaceAY: CHIP_OR_HOST,
+  FurnaceVIC: CHIP_OR_HOST,
+  FurnaceSAA: CHIP_OR_HOST,
+  FurnaceTED: CHIP_OR_HOST,
+  FurnaceVERA: CHIP_OR_HOST,
+  FurnaceSEGAPCM: CHIP_OR_HOST,
+  FurnaceQSOUND: CHIP_OR_HOST,
+  FurnaceES5506: CHIP_OR_HOST,
+  FurnaceRF5C68: CHIP_OR_HOST,
+  FurnaceC140: CHIP_OR_HOST,
+  FurnaceK007232: CHIP_OR_HOST,
+  FurnaceK053260: CHIP_OR_HOST,
+  FurnaceGA20: CHIP_OR_HOST,
+  FurnaceOKI: CHIP_OR_HOST,
+  FurnaceYMZ280B: CHIP_OR_HOST,
+  FurnaceSCC: CHIP_OR_HOST,
+  FurnaceX1_010: CHIP_OR_HOST,
+  FurnaceBUBBLE: CHIP_OR_HOST,
+  FurnaceTIA: CHIP_OR_HOST,
+  FurnaceSM8521: CHIP_OR_HOST,
+  FurnaceT6W28: CHIP_OR_HOST,
+  FurnaceSUPERVISION: CHIP_OR_HOST,
+  FurnaceUPD1771: CHIP_OR_HOST,
+  FurnaceOPN2203: CHIP_OR_HOST,
+  FurnaceOPNBB: CHIP_OR_HOST,
+  FurnaceAY8930: CHIP_OR_HOST,
+  FurnaceNDS: CHIP_OR_HOST,
+  FurnaceGBA: CHIP_OR_HOST,
+  FurnacePOKEMINI: CHIP_OR_HOST,
+  FurnaceNAMCO: CHIP_OR_HOST,
+  FurnacePET: CHIP_OR_HOST,
+  FurnacePOKEY: CHIP_OR_HOST,
+  FurnaceMSM6258: CHIP_OR_HOST,
+  FurnaceMSM5232: CHIP_OR_HOST,
+  FurnaceMULTIPCM: CHIP_OR_HOST,
+  FurnaceAMIGA: CHIP_OR_HOST,
+  FurnacePCSPKR: CHIP_OR_HOST,
+  FurnacePONG: CHIP_OR_HOST,
+  FurnacePV1000: CHIP_OR_HOST,
+  FurnaceDAVE: CHIP_OR_HOST,
+  FurnaceSU: CHIP_OR_HOST,
+  FurnacePOWERNOISE: CHIP_OR_HOST,
+  FurnaceZXBEEPER: CHIP_OR_HOST,
+  FurnaceSCVTONE: CHIP_OR_HOST,
+  FurnacePCMDAC: CHIP_OR_HOST,
+  C64SID: CHIP_OR_HOST,
+  UpRoughSoftsynth: CHIP_OR_HOST,
+  Buzzmachine: CHIP_OR_HOST,
+  ChiptuneModule: CHIP_OR_HOST,
+  MAMEASC: CHIP_OR_HOST,
+  MAMEAstrocade: CHIP_OR_HOST,
+  MAMEC352: CHIP_OR_HOST,
+  MAMEES5503: CHIP_OR_HOST,
+  MAMEICS2115: CHIP_OR_HOST,
+  MAMEK054539: CHIP_OR_HOST,
+  MAMEMSM5232: CHIP_OR_HOST,
+  MAMERF5C400: CHIP_OR_HOST,
+  MAMESNKWave: CHIP_OR_HOST,
+  MAMETIA: CHIP_OR_HOST,
+  MAMEUPD931: CHIP_OR_HOST,
+  MAMEUPD933: CHIP_OR_HOST,
+  MAMEYMF271: CHIP_OR_HOST,
+  MAMEYMOPQ: CHIP_OR_HOST,
+  MAMECMI: CHIP_OR_HOST,
+  MAMEDOC: CHIP_OR_HOST,
+  MAMESWP30: CHIP_OR_HOST,
+  SCSP: CHIP_OR_HOST,
+  WAMTinySynth: CHIP_OR_HOST,
+  VibeHost: CHIP_OR_HOST,
+  FluidSynth: CHIP_OR_HOST,
+  Sfizz: CHIP_OR_HOST,
+  HivelySynth: CHIP_OR_HOST,
+  GTUltraSynth: CHIP_OR_HOST,
+  SF2Synth: CHIP_OR_HOST,
+  UADESynth: CHIP_OR_HOST,
+  UADEEditableSynth: CHIP_OR_HOST,
+  SoundMonSynth: CHIP_OR_HOST,
+  SunTronicSynth: CHIP_OR_HOST,
+  SidMonSynth: CHIP_OR_HOST,
+  DigMugSynth: CHIP_OR_HOST,
+  FCSynth: CHIP_OR_HOST,
+  FredSynth: CHIP_OR_HOST,
+  TFMXSynth: CHIP_OR_HOST,
+  HippelCoSoSynth: CHIP_OR_HOST,
+  RobHubbardSynth: CHIP_OR_HOST,
+  HippelStSynth: CHIP_OR_HOST,
+  MedleySynth: CHIP_OR_HOST,
+  LMESynth: CHIP_OR_HOST,
+  SynTrackerSynth: CHIP_OR_HOST,
+  GlueMonSynth: CHIP_OR_HOST,
+  AProSysSynth: CHIP_OR_HOST,
+  SteveTurnerSynth: CHIP_OR_HOST,
+  SidMon1Synth: CHIP_OR_HOST,
+  OctaMEDSynth: CHIP_OR_HOST,
+  DavidWhittakerSynth: CHIP_OR_HOST,
+  SymphonieSynth: CHIP_OR_HOST,
+  MusicLineSynth: CHIP_OR_HOST,
+  DeltaMusic1Synth: CHIP_OR_HOST,
+  DeltaMusic2Synth: CHIP_OR_HOST,
+  SonicArrangerSynth: CHIP_OR_HOST,
+  InStereo2Synth: CHIP_OR_HOST,
+  InStereo1Synth: CHIP_OR_HOST,
+  JamCrackerSynth: CHIP_OR_HOST,
+  MaxTraxSynth: CHIP_OR_HOST,
+  PreTrackerSynth: CHIP_OR_HOST,
+  FuturePlayerSynth: CHIP_OR_HOST,
+  KlysSynth: CHIP_OR_HOST,
+  SunVoxSynth: CHIP_OR_HOST,
+  ModularSynth: CHIP_OR_HOST,
+  SunVoxModular: CHIP_OR_HOST,
+  SuperCollider: CHIP_OR_HOST,
+  Sc68Synth: CHIP_OR_HOST,
+  ZxtuneSynth: CHIP_OR_HOST,
+  AyletSynth: CHIP_OR_HOST,
+  PiyoPiyoSynth: CHIP_OR_HOST,
+  PsgplaySynth: CHIP_OR_HOST,
+  GmeSynth: CHIP_OR_HOST,
+  S98Synth: CHIP_OR_HOST,
+  TFMSynth: CHIP_OR_HOST,
+  StoneTrackerSynth: CHIP_OR_HOST,
+  NuadeSynth: CHIP_OR_HOST,
+  EaglePlayerSynth: CHIP_OR_HOST,
+  MusicMakerSynth: CHIP_OR_HOST,
+  QsfSynth: CHIP_OR_HOST,
+  MAMEFZPCM: CHIP_OR_HOST,
+  MAMEPS1SPU: CHIP_OR_HOST,
+  MAMEZSG2: CHIP_OR_HOST,
+  MAMEKS0164: CHIP_OR_HOST,
+  MAMESWP00: CHIP_OR_HOST,
+  MAMESWP20: CHIP_OR_HOST,
+  MAMERolandGP: CHIP_OR_HOST,
+  MAMEMultiPCM: CHIP_OR_HOST,
+  RonKlarenSynth: CHIP_OR_HOST,
+  StartrekkerAMSynth: CHIP_OR_HOST,
+  AsapSynth: CHIP_OR_HOST,
+  FmplayerSynth: CHIP_OR_HOST,
+  SawteethSynth: CHIP_OR_HOST,
+  EupminiSynth: CHIP_OR_HOST,
+  FutureComposerWasmSynth: CHIP_OR_HOST,
+  QuadraComposerWasmSynth: CHIP_OR_HOST,
+  ArtOfNoiseSynth: CHIP_OR_HOST,
+  MusicAssemblerSynth: CHIP_OR_HOST,
+  BenDaglishSynth: CHIP_OR_HOST,
+  SoundControlWasmSynth: CHIP_OR_HOST,
+  ActionamicsWasmSynth: CHIP_OR_HOST,
+  JxsSynth: CHIP_OR_HOST,
+  JxsWasmSynth: CHIP_OR_HOST,
+  BeRoTrackerWasmSynth: CHIP_OR_HOST,
+  AxsWasmSynth: CHIP_OR_HOST,
+  BuzWasmSynth: CHIP_OR_HOST,
+  KdmWasmSynth: CHIP_OR_HOST,
+  PieceWasmSynth: CHIP_OR_HOST,
+  T0astWasmSynth: CHIP_OR_HOST,
+  Voices8WasmSynth: CHIP_OR_HOST,
+  MonotoneWasmSynth: CHIP_OR_HOST,
+  ActivisionProWasmSynth: CHIP_OR_HOST,
+  FaceTheMusicWasmSynth: CHIP_OR_HOST,
+  SonixSynth: CHIP_OR_HOST,
+  PxtoneSynth: CHIP_OR_HOST,
+  OrganyaSynth: CHIP_OR_HOST,
+  IxalanceSynth: CHIP_OR_HOST,
+  CpsycleSynth: CHIP_OR_HOST,
+  ProTrekkrSynth: CHIP_OR_HOST,
+  PumaTrackerSynth: CHIP_OR_HOST,
+  HippelSynth: CHIP_OR_HOST,
+  Cinter4Synth: CHIP_OR_HOST,
+  DavidWhittakerWasmSynth: CHIP_OR_HOST,
+  DeltaMusic1WasmSynth: CHIP_OR_HOST,
+  DeltaMusic2WasmSynth: CHIP_OR_HOST,
+  DigMugWasmSynth: CHIP_OR_HOST,
+  DssWasmSynth: CHIP_OR_HOST,
+  FredReplayerWasmSynth2: CHIP_OR_HOST,
+  GmcWasmSynth: CHIP_OR_HOST,
+  InStereo1WasmSynth: CHIP_OR_HOST,
+  InStereo2WasmSynth: CHIP_OR_HOST,
+  MdxminiSynth: CHIP_OR_HOST,
+  OktalyzerWasmSynth: CHIP_OR_HOST,
+  PmdminiSynth: CHIP_OR_HOST,
+  RonKlarenWasmSynth: CHIP_OR_HOST,
+  SidMon2Synth: CHIP_OR_HOST,
+  SonicArrangerWasmSynth: CHIP_OR_HOST,
+  SoundFactory2WasmSynth: CHIP_OR_HOST,
+  SoundFxWasmSynth: CHIP_OR_HOST,
+  SoundMonWasmSynth: CHIP_OR_HOST,
+  SynthesisWasmSynth: CHIP_OR_HOST,
+  TFMXModuleSynth: CHIP_OR_HOST,
+  VoodooWasmSynth: CHIP_OR_HOST,
+  Kontakt: CHIP_OR_HOST,
+  AUPlugin: CHIP_OR_HOST,
 };
 
 // ============================================================================
@@ -290,28 +643,10 @@ export function getNKSTypeForSynth(
   synthType: SynthType,
   category?: PresetCategory,
 ): NKSTypeMapping {
-  // Check synth-specific mapping first
-  const specific = SYNTH_TYPE_TO_NKS[synthType];
-  if (specific) return specific;
-
-  // Chip synths default to Synth Misc
-  const st = synthType as string;
-  if (st.startsWith('Furnace') || st.startsWith('MAME') || st.startsWith('Buzz')) {
-    return { type: 'Synth Misc', subType: 'Classic', characters: ['Digital', 'Lo-Fi'] };
-  }
-
-  // VSTBridge synths default to Synth Lead
-  if (st.includes('Bridge') || st.includes('VST')) {
-    return { type: 'Synth Lead', subType: 'Other', characters: ['Digital'] };
-  }
-
-  // Fall back to category
-  if (category) {
-    const catInfo = CATEGORY_TO_NKS_TYPE[category];
-    return { type: catInfo.type };
-  }
-
-  return { type: 'Synth Misc' };
+  const specific = SYNTH_TYPE_TO_NKS[synthType] ?? CHIP_OR_HOST;
+  // A preset's own category says more than a chip or host type does
+  if (category && specific === CHIP_OR_HOST) return { type: CATEGORY_TO_NKS_TYPE[category].type };
+  return specific;
 }
 
 /**

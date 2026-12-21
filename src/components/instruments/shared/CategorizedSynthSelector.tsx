@@ -5,6 +5,7 @@
 
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { useSynthThumbs } from '@hooks/useSynthThumbs';
+import { useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { SYNTH_CATEGORIES, getSynthInfo, type SynthInfo } from '@constants/synthCategories';
@@ -52,6 +53,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
 }) => {
   const synthLock = useAllowedSynthTypes();
   const thumbs = useSynthThumbs();
+  const synthColor = useSynthTypeColor();
   // Use selectors for proper reactivity - don't use the getter!
   const currentInstrumentId = useInstrumentStore(state => state.currentInstrumentId);
   const instruments = useInstrumentStore(state => state.instruments);
@@ -332,11 +334,11 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
 
         {/* Icon + Name row */}
         <div className="flex items-center gap-3 mb-2">
-          <div className={`p-2 rounded-md bg-dark-bgTertiary ${synth.color}`}>
+          <div className={`p-2 rounded-md bg-dark-bgTertiary ${synth.color}`} style={{ color: synthColor(synth.type) }}>
             <IconComponent size={18} />
           </div>
           <div className="min-w-0">
-            <h4 className="font-medium text-text-primary break-words">{synth.name}</h4>
+            <h4 className="font-medium text-text-primary break-words" style={{ color: synthColor(synth.type) }}>{synth.name}</h4>
             <p className="text-xs text-text-muted break-words">{synth.shortName}</p>
           </div>
         </div>
@@ -415,9 +417,9 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                 {thumbs[synth.type] ? (
                   <img src={thumbs[synth.type]} alt={synth.name} loading="lazy" className="w-8 h-5 shrink-0 rounded-sm object-cover object-top bg-dark-bgTertiary" />
                 ) : (
-                  <IconComponent size={14} className={synth.color} />
+                  <IconComponent size={14} className={synth.color} style={{ color: synthColor(synth.type) }} />
                 )}
-                <span className={`text-sm truncate ${isSelected ? 'text-accent-primary' : 'text-text-secondary'}`}>
+                <span className={`text-sm truncate ${isSelected ? 'text-accent-primary' : 'text-text-secondary'}`} style={isSelected ? undefined : { color: synthColor(synth.type) }}>
                   {synth.shortName}
                 </span>
               </Button>

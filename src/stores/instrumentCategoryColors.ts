@@ -173,6 +173,9 @@ function fitHueL(hue: number, maxC: number, theme: Theme, only?: number): { pair
 
 const sets = new Map<string, Record<ColourCategory, ColourPair>>();
 const levels = new Map<string, number>();
+/** Below this OKLab chroma a hue reads as black or grey. */
+const MIN_CHROMA = 0.07;
+const LEVEL_GRID = Array.from({ length: 46 }, (_, i) => 0.05 + i * 0.02);
 const fitted = new Map<string, ColourPair>();
 
 /** The theme colours a fit depends on, as a cache key. */
@@ -185,7 +188,8 @@ function themeKey(theme: Theme): string {
  * One lightness for every category and palette colour in a theme, so no hue reads darker than another (a free fit
  * left blue and purple darker: spread up to 0.19 OKLab L). Candidates: each hue's free lightness, the median first;
  * the first one at which every hue reads (contrast floor) and stays clear of the cursor, caret, selection and note
- * text wins, else the one that comes closest.
+ * text with a hue still visible wins, else the one that comes closest. When no free lightness does, every other
+ * lightness is tried too (silver day: the free ones clear the accent only near black).
  */
 function themeLevel(theme: Theme): number {
   const key = themeKey(theme);
@@ -195,13 +199,16 @@ function themeLevel(theme: Theme): number {
     const ls = COLOUR_CATEGORIES.map((cat) => fitHueL(HUE[cat], 0.15, theme).L).sort((a, b) => a - b);
     const median = ls[ls.length >> 1];
     let best = { L: median, score: -1 };
-    for (const L of [...ls].sort((a, b) => Math.abs(a - median) - Math.abs(b - median))) {
+    const near = (a: number, b: number) => Math.abs(a - median) - Math.abs(b - median);
+    for (const L of [...ls.sort(near), ...[...LEVEL_GRID].sort(near)]) {
       const score = Math.min(...COLOUR_CATEGORIES.map((cat) => {
         const fit = fitHueL(HUE[cat], 0.15, theme, L);
-        return Math.min(...rows.map((r) => contrastRatio(fit.pair[0], r))) < CONTRAST_FLOOR ? 0 : fit.score;
+        if (Math.min(...rows.map((r) => contrastRatio(fit.pair[0], r))) < CONTRAST_FLOOR) return 0;
+        const [, a, b] = lab(fit.pair[0]);
+        return fit.score < 1 ? fit.score : 1 + Math.min(1, Math.hypot(a, b) / MIN_CHROMA);
       }));
       if (score > best.score) best = { L, score };
-      if (score >= 1) break;
+      if (score >= 2) break;
     }
     level = best.L;
     levels.set(key, level);
@@ -277,6 +284,19 @@ type ColouredInstrument = Pick<InstrumentConfig, 'id' | 'color' | 'manualInstrum
 export function instrumentCategory(inst: ColouredInstrument, classified?: InstrumentType): ColourCategory | null {
   const type = (inst.manualInstrumentType as InstrumentType | undefined) ?? classified;
   return (type && TYPE_CATEGORY[type]) ?? NKS_CATEGORY[SYNTH_TYPE_TO_NKS[inst.synthType]?.type ?? 'Sound Effects'] ?? null;
+}
+
+/** A synth type's NKS category colour on the app's panels (synth browser cards), not on the pattern rows. */
+export function synthTypeColor(synthType: InstrumentConfig['synthType'], theme: Theme): string {
+  const c = theme.colors;
+  const panel = {
+    ...theme,
+    colors: {
+      ...c, trackerRowEven: c.bgSecondary, trackerRowOdd: c.bgTertiary, trackerRowHighlight: c.bgTertiary,
+      trackerRowCurrent: c.bgTertiary, trackerCursorBg: undefined, trackerNote: c.textSecondary,
+    },
+  };
+  return themeCategoryColors(panel)[instrumentCategory({ id: 0, synthType }) ?? 'synth'][0];
 }
 
 /**

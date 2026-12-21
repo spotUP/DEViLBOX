@@ -5,11 +5,12 @@
  */
 import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
+import { silverTheme } from '@/components/mobile-mock/silverAppLook';
 import { hardcoreThemes, modernTheme, themes, type Theme } from '../useThemeStore';
 import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import {
   COLOUR_CATEGORIES, CONTRAST_FLOOR, MIN_AVOID_DISTANCE, MIN_TEXT_DISTANCE,
-  colourDistance, fitColorToTheme, instrumentCategory, instrumentColor, paletteColor, themeCategoryColors, themeSurfaces, washOn,
+  colourDistance, fitColorToTheme, instrumentCategory, instrumentColor, linearToLab, paletteColor, parse, synthTypeColor, themeCategoryColors, themeSurfaces, washOn,
 } from '../instrumentCategoryColors';
 
 function everyTheme(): Map<string, Theme> {
@@ -22,6 +23,7 @@ function everyTheme(): Map<string, Theme> {
       }
     }
   }
+  for (const light of ['day', 'night'] as const) all.set(`silver:${light}`, silverTheme(light));
   return all;
 }
 
@@ -61,6 +63,24 @@ describe('instrument category colours', () => {
       for (const category of COLOUR_CATEGORIES) problems.push(...clashes(`${id} ${category}`, set[category], theme).map((p) => p));
     }
     expect(problems).toEqual([]);
+  });
+
+  it('keeps a visible hue on the silver day rows, not near black', () => {
+    const set = themeCategoryColors(silverTheme('day'));
+    for (const category of COLOUR_CATEGORIES) {
+      const [, a, b] = linearToLab(parse(set[category][0]).rgb);
+      expect(Math.hypot(a, b), `${category} ${set[category][0]}`).toBeGreaterThan(0.045);
+    }
+  });
+
+  it('gives synth types their NKS colour, readable on the panels of every theme', () => {
+    expect(synthTypeColor('TB303', modernTheme)).not.toBe(synthTypeColor('TR808', modernTheme));
+    for (const [id, theme] of all) for (const type of ['TB303', 'TR808', 'Furnace'] as const) {
+      const color = synthTypeColor(type, theme);
+      for (const panel of [theme.colors.bgSecondary, theme.colors.bgTertiary]) {
+        expect(contrastRatio(color, panel), `${id} ${type} ${color} on ${panel}`).toBeGreaterThanOrEqual(CONTRAST_FLOOR);
+      }
+    }
   });
 
   it('keeps the categories apart inside the default theme', () => {
