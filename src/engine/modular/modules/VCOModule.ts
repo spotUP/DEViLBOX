@@ -34,7 +34,7 @@ export const VCODescriptor: ModuleDescriptor = {
 
     // Initialize
     osc.type = 'sawtooth';
-    osc.frequency.value = 440;
+    osc.frequency.value = 0; // pitchCV carries the whole pitch; a param adds its own value to its cables
     pitchCV.offset.value = 440;
     pitchCV.start();
     osc.start();
