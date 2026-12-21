@@ -12,14 +12,30 @@ public:
 class binistream {
 public:
   const uint8_t *data; unsigned long size;
+#ifdef ADL
+  unsigned long at = 0;
+  // As binio's file stream: 0xFF past the end; multi-byte integers are little-endian.
+  int getByte() { return at < size ? data[at++] : 0xFF; }
+  unsigned long readInt(unsigned int n) { unsigned long v = 0; for (unsigned int i = 0; i < n; i++) v |= (unsigned long)getByte() << (8 * i); return v; }
+  void seek(long p) { at = p; }
+  void ignore(unsigned long n = 1) { at += n; }
+  long pos() { return at; }
+  void readString(char *d, unsigned long n) { for (; n && at < size; n--) *d++ = data[at++]; if (n) *d = 0; }
+#else
   void readString(char *d, unsigned long n) { memcpy(d, data, n < size ? n : size); }
+#endif
 };
 class CFileProvider {
 public:
   binistream *file;
   binistream *open(const std::string &) const { return file; }
   void close(binistream *) const {}
+#ifdef ADL
+  const char *ext; // lower case, no dot, zero-terminated
+  bool extension(const std::string &, const std::string &e) const { return !strncmp(ext, e.c_str() + 1, 4); }
+#else
   bool extension(const std::string &, const std::string &) const { return true; }
+#endif
   unsigned long filesize(binistream *f) const { return f->size; }
 };
 class CPlayer {
@@ -45,4 +61,16 @@ public:
   virtual unsigned int getsubsong() { return 0; }
   virtual unsigned int getinstruments() { return 0; }
   virtual std::string getinstrument(unsigned int) { return std::string(); }
+#ifdef ADL
+protected:
+  static const unsigned short note_table[12];
+  static const unsigned char op_table[9];
+#endif
 };
+#ifdef ADL
+// From the vendored player.cpp.
+const unsigned short CPlayer::note_table[12] =
+  {363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647, 686};
+const unsigned char CPlayer::op_table[9] =
+  {0x00, 0x01, 0x02, 0x08, 0x09, 0x0a, 0x10, 0x11, 0x12};
+#endif

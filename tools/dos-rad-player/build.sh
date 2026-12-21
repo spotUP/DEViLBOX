@@ -30,3 +30,11 @@ nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11
   -fno-omit-frame-pointer -fdata-sections -w -nostdinc -isystem "$(clang -print-resource-dir)/include" -I"$here/shim" -I"$out" -I"$here" \
   -c "$here/a2mplay.cpp" -o "$out/a2mplay.o"
 node "$here/link-flat.mjs" "$out/a2mplay.o" "$root/public/dos/a2mplay.exe" --exe
+
+# HSC, LDS and D00: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
+for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h; do cp "$src/$f" "$out/$f"; done
+nice -n 19 clang++ -DADL -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
+  -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx \
+  -fno-omit-frame-pointer -fdata-sections -w -nostdinc -isystem "$(clang -print-resource-dir)/include" -I"$here/shim" -I"$out" -I"$here" \
+  -c "$here/a2mplay.cpp" -o "$out/adlplay.o"
+node "$here/link-flat.mjs" "$out/adlplay.o" "$root/public/dos/adlplay.exe" --exe

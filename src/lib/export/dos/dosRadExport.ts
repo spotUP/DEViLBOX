@@ -1,6 +1,6 @@
 /**
- * MS-DOS AdLib export: Reality's RADPlayer (tools/dos-rad-player, built to public/dos/radplay.com) with the
- * song's .rad bytes appended. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
+ * MS-DOS AdLib export: a player from tools/dos-rad-player with the song appended. RAD songs use Reality's RADPlayer
+ * (public/dos/radplay.com), Adlib Tracker II songs a2mplay.exe, and HSC, LDS and D00 songs adlplay.exe. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
  * Design: thoughts/shared/research/2026-12-12-rom-opl-dos-design.md.
  */
 /** A .COM is one 64 KB segment; the driver keeps its stack at FFFCh, so leave it 4 KB. */
@@ -71,24 +71,54 @@ export function isA2mTune(tune: Uint8Array | null | undefined): boolean {
 
 export function packDosA2m(driver: Uint8Array, tune: Uint8Array, text: DosComText): Uint8Array {
   if (!isA2mTune(tune)) throw new Error('Not an Adlib Tracker II song.');
-  if (driver[0] !== 0x4D || driver[1] !== 0x5A) throw new Error('The A2M DOS player is not an MZ executable.');
+  return packDosExe(driver, tune, [], text);
+}
+
+/** adlplay.exe plays these AdPlug formats; HSC and LDS files carry no signature, so the file name decides. */
+export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00';
+
+export function adlTuneExt(fileName: string | null | undefined): AdlTuneExt | null {
+  const ext = /\.(hsc|lds|ld0|d00)$/i.exec(fileName ?? '');
+  return ext ? ext[1].toLowerCase() as AdlTuneExt : null;
+}
+
+/** The PC timer divides 1193182 Hz by at most 65536, so it cannot tick slower than this. */
+const PIT_MIN_HZ = 1193182 / 65536;
+
+/** D00 stores its tick rate in the header: byte 8 after the "JCH" signature, byte 1 in old files (version 0 is 70 Hz). */
+function assertD00Rate(tune: Uint8Array): void {
+  const signed = String.fromCharCode(...tune.subarray(0, 6)) === 'JCH\x26\x02\x66';
+  const old = !signed ? 0 : tune[7] & 0x80 ? 0x6B : -1;
+  const hz = old < 0 ? tune[8] : tune[old] === 0 ? 70 : tune[old + 1];
+  if (!(hz >= PIT_MIN_HZ)) throw new Error(`This song ticks at ${hz ?? 0} Hz, slower than the PC timer can run.`);
+}
+
+/** HSC-Tracker, LOUDNESS and EdLib songs: adlplay.exe + tail + tune length + file extension + the original bytes. */
+export function packDosAdl(driver: Uint8Array, tune: Uint8Array, ext: AdlTuneExt, text: DosComText): Uint8Array {
+  if (ext === 'd00') assertD00Rate(tune);
+  return packDosExe(driver, tune, [...ascii(ext, 3), 0], text);
+}
+
+function packDosExe(driver: Uint8Array, tune: Uint8Array, format: number[], text: DosComText): Uint8Array {
+  if (driver[0] !== 0x4D || driver[1] !== 0x5A) throw new Error('The DOS player is not an MZ executable.');
   const tail = dosTail(text);
-  const size = driver.length + tail.length + 4 + tune.length;
+  const size = driver.length + tail.length + 4 + format.length + tune.length;
   if (size > DOS_EXE_MAX_BYTES) throw new Error(`Song too large for the DOS player (${size} of ${DOS_EXE_MAX_BYTES} bytes).`);
   const out = new Uint8Array(size);
   const view = new DataView(out.buffer);
   out.set(driver, 0);
   out.set(tail, driver.length);
   view.setUint32(driver.length + tail.length, tune.length, true);
-  out.set(tune, driver.length + tail.length + 4);
+  out.set(format, driver.length + tail.length + 4);
+  out.set(tune, driver.length + tail.length + 4 + format.length);
   view.setUint16(2, size % 512, true);
   view.setUint16(4, Math.ceil(size / 512), true);
   return out;
 }
 
-/** RAD songs (re-exported from the grid) and Adlib Tracker II songs (original bytes) have a DOS player. */
-export function dosComExportAvailable(radFileData: Uint8Array | null | undefined, adplugFileData?: ArrayBuffer | null): boolean {
-  return !!radFileData || isA2mTune(adplugFileData ? new Uint8Array(adplugFileData) : null);
+/** RAD, Adlib Tracker II, HSC-Tracker, LOUDNESS and EdLib songs have a DOS player. */
+export function dosComExportAvailable(radFileData: Uint8Array | null | undefined, adplugFileData?: ArrayBuffer | null, adplugFileName?: string | null): boolean {
+  return !!radFileData || (!!adplugFileData && (isA2mTune(new Uint8Array(adplugFileData)) || !!adlTuneExt(adplugFileName)));
 }
 
 async function fetchDriver(name: string): Promise<Uint8Array> {
@@ -97,10 +127,10 @@ async function fetchDriver(name: string): Promise<Uint8Array> {
   return new Uint8Array(await r.arrayBuffer());
 }
 
-/** Returns the program bytes and its DOS extension (.COM for RAD, .EXE for Adlib Tracker II). */
-export async function exportDosCom(text: DosComText): Promise<{ data: Uint8Array; ext: 'COM' | 'EXE' }> {
+/** Returns the program bytes and its DOS extension (.COM for RAD, .EXE for the others). */
+export async function exportDosCom(text: DosComText): Promise<{ data: Uint8Array; ext: 'COM' | 'EXE'; warning?: string }> {
   const { useFormatStore } = await import('@stores');
-  const { radFileData, adplugFileData } = useFormatStore.getState();
+  const { radFileData, adplugFileData, adplugFileName } = useFormatStore.getState();
   if (radFileData) {
     const [{ liveTrackerSong }, { exportToRAD }, driver] = await Promise.all([
       import('@/lib/song/liveSong'),
@@ -110,7 +140,18 @@ export async function exportDosCom(text: DosComText): Promise<{ data: Uint8Array
     return { data: packDosRad(driver, new Uint8Array(exportToRAD(liveTrackerSong())), text), ext: 'COM' };
   }
   const loaded = adplugFileData ? new Uint8Array(adplugFileData) : null;
-  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker or Adlib Tracker II song.');
+  const adlExt = adlTuneExt(adplugFileName);
+  if (loaded && adlExt && !isA2mTune(loaded)) {
+    const [{ liveTrackerSong }, { gridIsEdited }, driver] = await Promise.all([
+      import('@/lib/song/liveSong'),
+      import('@/lib/song/gridBaseline'),
+      fetchDriver('adlplay.exe'),
+    ]);
+    // shortcut: no HSC, LDS or D00 writer exists, so the loaded bytes are used; use the writer here once there is one.
+    const warning = gridIsEdited(liveTrackerSong().patterns) ? 'The program plays the song as loaded. Edits made in the pattern grid are not included.' : undefined;
+    return { data: packDosAdl(driver, loaded, adlExt, text), ext: 'EXE', warning };
+  }
+  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker, Adlib Tracker II, HSC-Tracker, LOUDNESS or EdLib song.');
   // The edited song when the writer supports the file version; otherwise the loaded bytes.
   const [{ liveTrackerSong }, { writeA2m, writableA2mVersion }] = await Promise.all([import('@/lib/song/liveSong'), import('@lib/export/A2mExporter')]);
   const tune = writableA2mVersion(adplugFileData ?? undefined) > 0 ? (await writeA2m(liveTrackerSong({ adplugFileData: adplugFileData ?? undefined }))).bytes : loaded;

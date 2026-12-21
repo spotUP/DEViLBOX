@@ -6,6 +6,9 @@
 // Song data (median ~70 KB, up to 2 MB) lives above the 64 KB segment, reached in unreal mode (DS/ES limit 4 GB),
 // so the player refuses to start under a V86 memory manager (EMM386). The heap lives in extended memory: the player
 // keeps every pattern AT2 can hold plus 255 FM-register macros (about 1.5 MB for a v9-14 song), far past 640 KB.
+//
+// Compiled a second time with -DADL (build.sh: public/dos/adlplay.exe) for the small AdPlug players below. That tail
+// carries the song's file extension (3 letters and a zero) between the length and the tune, which picks the player.
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
@@ -83,6 +86,18 @@ void operator delete[](void *p) { free(p); }
 void operator delete(void *p, size_t) { free(p); }
 void operator delete[](void *p, size_t) { free(p); }
 
+#ifdef ADL
+#define PLAYER "AdLib player"
+static char *strstr(char *s, const char *t) {
+  size_t n = strlen(t);
+  for (; *s; s++) if (!strncmp(s, t, n)) return s;
+  return 0;
+}
+#include "hsc.cpp"
+#include "lds.cpp"
+#include "d00.cpp"
+#else
+#define PLAYER "A2M player"
 // The vendored player sources (copied next to this file by build.sh), one translation unit for link-flat.
 // The depackers are C: let their malloc results convert as in C, and keep unlzss's file statics apart from unlzh's.
 struct CVoidPtr { void *p; template <class T> operator T *() const { return (T *)p; } };
@@ -107,6 +122,7 @@ struct CVoidPtr { void *p; template <class T> operator T *() const { return (T *
 #undef calloc
 #include "sixdepack.cpp"
 #include "a2m-v2.cpp"
+#endif
 
 #include "dosglue.h"
 
@@ -114,14 +130,24 @@ struct DosOpl : Copl {
   void write(int reg, int val) { oplWrite(0, (uint16_t)((currChip ? 0x100 : 0) | (reg & 0xff)), (uint8_t)val); }
   void init() {}
 };
+#ifdef ADL
+alignas(8) static uint8_t oplMem[sizeof(DosOpl)];
+static CPlayer *player;
+#else
 alignas(8) static uint8_t oplMem[sizeof(DosOpl)], playerMem[sizeof(Ca2mv2Player)];
 static Ca2mv2Player *player;
+#endif
 static binistream tuneStream;
 static CFileProvider tuneProvider;
 
 // Same rule as verify/ref-a2m.cpp: PIT counts for the player's current refresh, capped at the PIT's 65536.
 static void setDivisor() {
+#ifdef ADL
+  // Same rule as verify/ref-adl.cpp. LDS gives its rate as 1193182 / divisor, so rounding restores the exact divisor.
+  uint32_t d = (uint32_t)(1193182.0f / player->getrefresh() + 0.5f);
+#else
   uint32_t d = 1193182u / (uint32_t)player->getrefresh();
+#endif
   divisor = d > 65536 ? 65536 : d;
 }
 static void playerTick() { player->update(); setDivisor(); }
@@ -198,23 +224,43 @@ extern "C" void radMain() {
   uint16_t cs;
   asm volatile("movw %%cs, %0" : "=r"(cs));
   // The tail sits past 64 KB: unreal mode first.
-  if (!enterUnreal(cs)) { dosPrint("A2M player needs real mode: boot without EMM386.\r\n$"); return; }
+  if (!enterUnreal(cs)) { dosPrint(PLAYER " needs real mode: boot without EMM386.\r\n$"); return; }
   const uint8_t *tune = readTail();
   if (!tune) return;
+#ifdef ADL
+  tuneProvider.ext = (const char *)tune + 4;
+  tuneStream.data = tune + 8;
+#else
   tuneStream.data = tune + 4;
+#endif
   tuneStream.size = tune[0] | tune[1] << 8 | (uint32_t)tune[2] << 16 | (uint32_t)tune[3] << 24;
   uint16_t kb = 0;
   uint32_t lin = xmsAlloc(kb);
   if (!lin) lin = biosAlloc(kb);
-  if (!lin) { dosPrint("A2M player needs extended memory (HIMEM.SYS, or RAM above 1 MB).\r\n$"); return; }
+  if (!lin) { dosPrint(PLAYER " needs extended memory (HIMEM.SYS, or RAM above 1 MB).\r\n$"); return; }
   heapPtr = (uint8_t *)(uintptr_t)(lin - ((uint32_t)cs << 4));
   heapEnd = heapPtr + (uint32_t)kb * 1024;
 
   tuneProvider.file = &tuneStream;
+#ifdef ADL
+  Copl *opl = new (oplMem) DosOpl;
+  switch (tuneProvider.ext[0]) {
+    case 'h': player = new ChscPlayer(opl); break;
+    case 'l': player = new CldsPlayer(opl); break;
+    default: player = new Cd00Player(opl);
+  }
+  // OPL2 songs: an OPL3 card must leave OPL3 mode, which an earlier program may have set.
+  oplWrite(0, 0x105, 0);
+#else
   player = new (playerMem) Ca2mv2Player(new (oplMem) DosOpl);
+#endif
   if (!player->load(std::string("tune.a2m"), tuneProvider)) { dosPrint("Cannot load this song.\r\n$"); xmsRelease(); return; }
   setDivisor();
+#ifdef ADL
+  runUntilKey(false);
+#else
   runUntilKey(true);
+#endif
   asm volatile("movw $0x0003, %%ax; int $0x10" : : : "ax");
   xmsRelease();
 }

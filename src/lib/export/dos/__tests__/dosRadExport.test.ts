@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { packDosRad, packDosA2m, dosComExportAvailable, DOS_COM_MAX_BYTES } from '../dosRadExport';
+import { packDosRad, packDosA2m, packDosAdl, dosComExportAvailable, DOS_COM_MAX_BYTES } from '../dosRadExport';
 
 const root = resolve(__dirname, '../../../../..');
 const driver = new Uint8Array(readFileSync(resolve(root, 'public/dos/radplay.com')));
@@ -51,5 +51,31 @@ describe('packDosA2m', () => {
     expect(dosComExportAvailable(null, a2m.slice().buffer)).toBe(true);
     expect(dosComExportAvailable(null, rad.slice().buffer)).toBe(false);
     expect(dosComExportAvailable(rad, null)).toBe(true);
+  });
+});
+
+describe('packDosAdl', () => {
+  const exe = new Uint8Array(readFileSync(resolve(root, 'public/dos/adlplay.exe')));
+  const d00 = (hz: number) => { const t = new Uint8Array(64); t.set([0x4A, 0x43, 0x48, 0x26, 0x02, 0x66, 0, 0, hz]); return t; };
+
+  it('appends tune length, extension and the untouched song', () => {
+    const tune = new Uint8Array([1, 2, 3, 4, 5]);
+    const out = packDosAdl(exe, tune, 'hsc', { title: 'T', author: '' });
+    const view = new DataView(out.buffer);
+    expect(view.getUint32(out.length - 13, true)).toBe(5);
+    expect([...out.subarray(out.length - 9)]).toEqual([0x68, 0x73, 0x63, 0, 1, 2, 3, 4, 5]);
+    expect(view.getUint16(4, true)).toBe(Math.ceil(out.length / 512));
+  });
+
+  it('refuses a D00 rate the PC timer cannot reach', () => {
+    expect(() => packDosAdl(exe, d00(18), 'd00', { title: '', author: '' })).toThrow(/slower than the PC timer/);
+    expect(packDosAdl(exe, d00(70), 'd00', { title: '', author: '' }).length).toBeGreaterThan(exe.length);
+  });
+
+  it('enables export by file name, because HSC and LDS have no signature', () => {
+    const tune = new ArrayBuffer(8);
+    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
+    expect(dosComExportAvailable(null, tune, 'e.cmf')).toBe(false);
+    expect(dosComExportAvailable(null, null, 'a.hsc')).toBe(false);
   });
 });

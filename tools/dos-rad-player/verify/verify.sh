@@ -3,7 +3,8 @@
 # RADPlayer compiled natively. Both log (tick, register, value) for every OPL write; any difference fails the tick.
 # Needs: python3 with unicorn (pip install unicorn in a venv; VENV=<dir>), clang++, npx tsx.
 # A2M/A2T songs run against AdPlug's a2m-v2 (ref-a2m.cpp); their logs also carry the PIT divisor per tick.
-# usage: verify.sh <ticks> <song.rad|.a2m|.a2t>...
+# HSC, LDS and D00 songs do the same against AdPlug's players (ref-adl.cpp).
+# usage: verify.sh <ticks> <song.rad|.a2m|.a2t|.hsc|.lds|.ld0|.d00>...
 set -e
 here=${0:A:h}; root=$here/../../..; out=${OUT_DIR:-${TMPDIR:-/tmp}/dos-rad-verify}; py=${VENV:+$VENV/bin/}python3
 mkdir -p $out
@@ -15,10 +16,16 @@ if [[ ! -x $out/ref-a2m ]]; then
   nice -n 19 clang++ -O1 -std=c++11 -w -Dstricmp=strcasecmp -I$src -I$bio $here/ref-a2m.cpp $src/a2m-v2.cpp \
     $src/sixdepack.cpp $src/player.cpp $src/fprovide.cpp $bio/binfile.cpp $bio/binio.cpp $bio/binstr.cpp $out/*.c.o -o $out/ref-a2m
 fi
+if [[ ! -x $out/ref-adl ]]; then
+  nice -n 19 clang -O1 -w -c -I$src $src/debug.c -o $out/debug.c.o
+  nice -n 19 clang++ -O1 -std=c++11 -w -Dstricmp=strcasecmp -I$src -I$bio $here/ref-adl.cpp $src/{hsc,lds,d00,player,fprovide}.cpp \
+    $bio/binfile.cpp $bio/binio.cpp $out/debug.c.o -o $out/ref-adl
+fi
 n=$1; shift
 for f in "$@"; do
-  npx tsx $here/pack.ts "$f" $out/t.com T TEST
+  npx tsx $here/pack.ts "$f" $out/t.com T TEST || { echo "[REFUSED] $f"; continue; }
   if [[ $f == *.(a2m|a2t|A2M|A2T) ]]; then $out/ref-a2m "$f" $n | awk -v n=$n '$1<=n' > $out/t.ref; pit='^$'
+  elif [[ ${f:l} == *.(hsc|lds|ld0|d00) ]]; then $out/ref-adl "$f" $n | awk -v n=$n '$1<=n' > $out/t.ref; pit='^0 105 00$'
   else $out/ref "$f" $n | awk -v n=$n '$1<=n' > $out/t.ref; pit=' pit '; fi
   nice -n 19 $py $here/dosharness.py $out/t.com $n 2>/dev/null | awk -v n=$n '$1<=n' | grep -v -- "$pit" > $out/t.dos || true
   if cmp -s $out/t.ref $out/t.dos; then echo "[OK] $(wc -l < $out/t.ref | tr -d ' ') writes, $((n + 1)) ticks: $f"
