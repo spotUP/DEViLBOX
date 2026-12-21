@@ -213,11 +213,13 @@ export function buildNsfCartridge(player: NsfPlayer, nsf: NsfFile, name: string)
     if (sites.problem) throw refuse(sites.problem);
   }
   if (sites.readsGap) { // harmless unless the music depends on what is there: a player, a console and this image each hold something else
-    const filled = image.map((byte, i) => (nsf.gaps[i] ? 0xff : byte)), other: Sites = { metered: new Map(), foreign: new Map() };
-    order.forEach((s, i) => {
-      const got = trace(nsf, filled, s, calls(s), other);
-      if (other.problem || got.length !== want[i].length || got.some((w, k) => w !== want[i][k])) throw refuse('its music depends on memory that is not in the file');
+    const filled = image.map((byte, i) => (nsf.gaps[i] ? 0xff : byte));
+    const unsure = order.filter((s, i) => {
+      const other: Sites = { metered: new Map(), foreign: new Map() }, got = trace(nsf, filled, s, calls(s), other);
+      return other.problem || got.length !== want[i].length || got.some((w, k) => w !== want[i][k]);
     });
+    if (unsure.includes(nsf.start)) throw refuse('its music depends on memory that is not in the file');
+    if (unsure.length) warnings.push(`These songs depend on memory that is not in the file and may sound wrong: ${unsure.map((s) => s + 1).join(', ')}.`);
   }
   const rom = player.bytes.slice(), host = (addr: number): number => player.hostOffset + addr - 0x8000;
   const inImage = (pc: number): boolean => pc >= 0x8000 && pc < 0xfff8 && STORES.has(image[pc - 0x8000]);

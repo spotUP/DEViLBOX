@@ -50,6 +50,13 @@ describe('NSF on an NES cartridge', () => {
     expect(() => buildNsfCartridge(player(), parseNsf(readsPastEnd(0)), 'x')).toThrow(/memory that is not in the file/);
     expect(buildNsfCartridge(player(), parseNsf(readsPastEnd(0xff)), 'x').songs).toBe(2);
   });
+  it('names the other songs that depend on memory the file does not fill', () => {
+    const f = nsf();
+    f[0x0a] = 0x20; // INIT $8020: STA $11 / LDA #$0F / STA $4015 / RTS. PLAY: LDX $11 / LDA $8FFF,X / STA $4002 / RTS: only song 2 reads past the file.
+    f.set([0x85, 0x11, 0xa9, 0x0f, 0x8d, 0x15, 0x40, 0x60], 0xa0);
+    f.set([0xa6, 0x11, 0xbd, 0xff, 0x8f, 0x8d, 0x02, 0x40, 0x60], 0x86);
+    expect(buildNsfCartridge(player(), parseNsf(f), 'x').warnings).toEqual(['These songs depend on memory that is not in the file and may sound wrong: 2.']);
+  });
   it('drops a Shift-JIS title, so the file name is shown', () => {
     expect(parseNsf(nsf({ title: [0x83, 0x65, 0x83, 0x4e] })).title).toBe('');
   });
