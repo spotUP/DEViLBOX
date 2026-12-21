@@ -28,16 +28,18 @@ export class ModularConnectionManager {
     if (!this.graphBuilder) return;
 
     // Disconnect old connections
-    this.currentConnections.forEach((conn) => {
-      voices.forEach((voice) => {
-        this.graphBuilder!.disconnectConnection(voice, conn);
-      });
-    });
+    this.graphBuilder.disconnectAll();
 
     // Build new connections
     this.graphBuilder.buildConnections(voices, connections);
 
     // Store current state
+    this.currentConnections = [...connections];
+  }
+
+  /** Turn the amount knobs of the live cables, without rewiring. */
+  updateAmounts(connections: ModularConnection[]): void {
+    this.graphBuilder?.setAmounts(connections);
     this.currentConnections = [...connections];
   }
 

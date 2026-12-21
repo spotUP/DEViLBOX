@@ -27,7 +27,7 @@ export const MIDIInDescriptor: ModuleDescriptor = {
     const gateCV = ctx.createConstantSource();
     const velocityCV = ctx.createConstantSource();
 
-    pitchCV.offset.value = 440; // Default pitch
+    pitchCV.offset.value = 0; // V/Oct relative to the played note, which every oscillator already follows
     gateCV.offset.value = 0; // Gate off
     velocityCV.offset.value = 1; // Max velocity
 

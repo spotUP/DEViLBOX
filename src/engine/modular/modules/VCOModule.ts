@@ -42,13 +42,19 @@ export const VCODescriptor: ModuleDescriptor = {
     // Route: pitchCV → osc.frequency
     pitchCV.connect(osc.frequency);
 
+    // The pitch inputs are V/Oct: a control signal of 1 is one octave, on top of the played note.
+    const pitchScale = ctx.createGain();
+    const fmScale = ctx.createGain();
+    pitchScale.gain.value = 1200; // cents
+    fmScale.gain.value = 1200;
+
     // Output gain
     osc.connect(gain);
 
     const ports = new Map<string, ModulePort>([
-      ['pitch', { id: 'pitch', name: 'Pitch', direction: 'input', signal: 'cv', param: pitchCV.offset }],
+      ['pitch', { id: 'pitch', name: 'Pitch', direction: 'input', signal: 'cv', param: osc.detune, scaleNode: pitchScale }],
       ['pwm', { id: 'pwm', name: 'PWM', direction: 'input', signal: 'cv' }],
-      ['fm', { id: 'fm', name: 'FM', direction: 'input', signal: 'cv', param: osc.frequency }],
+      ['fm', { id: 'fm', name: 'FM', direction: 'input', signal: 'cv', param: osc.detune, scaleNode: fmScale }],
       ['output', { id: 'output', name: 'Output', direction: 'output', signal: 'audio', node: gain }],
     ]);
 
@@ -130,6 +136,8 @@ export const VCODescriptor: ModuleDescriptor = {
         osc.disconnect();
         pitchCV.stop();
         pitchCV.disconnect();
+        pitchScale.disconnect();
+        fmScale.disconnect();
         gain.disconnect();
       },
     };

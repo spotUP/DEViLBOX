@@ -11,10 +11,20 @@
 import type { ModularConnection, SignalType } from '../../types/modular';
 import type { ModularVoice } from './ModularVoice';
 
+/** A cable is its two ends; the id is only for the editor. */
+export const cableKey = ({ source, target }: ModularConnection): string =>
+  JSON.stringify([source.moduleId, source.portId, target.moduleId, target.portId]);
+
+/** One live cable: source → gain (the amount knob) → target. */
+interface Link {
+  key: string;
+  source: AudioNode;
+  target: AudioNode | AudioParam;
+  gain: GainNode;
+}
+
 export class ModularGraphBuilder {
-  constructor() {
-    // No context needed - connections are made directly on voice nodes
-  }
+  private links: Link[] = [];
 
   /**
    * Build connections for a set of voices
@@ -29,6 +39,25 @@ export class ModularGraphBuilder {
         this.createConnection(voice, conn);
       });
     });
+  }
+
+  /** Turn the amount knobs of the live cables. */
+  setAmounts(connections: ModularConnection[]): void {
+    const amounts = new Map(connections.map((conn) => [cableKey(conn), conn.amount]));
+    this.links.forEach(({ key, gain }) => { gain.gain.value = amounts.get(key) ?? 1; });
+  }
+
+  /** Pull every live cable. */
+  disconnectAll(): void {
+    this.links.forEach(({ source, gain }) => {
+      try {
+        source.disconnect(gain);
+      } catch (_e) {
+        // Already disconnected: the module was disposed
+      }
+      gain.disconnect();
+    });
+    this.links = [];
   }
 
   /**
@@ -59,19 +88,23 @@ export class ModularGraphBuilder {
       return;
     }
 
-    // Route based on signal type
-    if (sourcePort.signal === 'audio' && targetPort.signal === 'audio') {
-      // Audio → Audio: direct node connection
-      if (sourcePort.node && targetPort.node) {
-        sourcePort.node.connect(targetPort.node);
-      }
-    } else {
-      // CV/Gate/Trigger → AudioParam: connect via scaleNode
-      if (sourcePort.node && targetPort.param && targetPort.scaleNode) {
-        sourcePort.node.connect(targetPort.scaleNode);
-        targetPort.scaleNode.connect(targetPort.param);
-      }
+    // Audio goes into the node; a control signal into the param, through the port's own scale when it has one.
+    const source = sourcePort.node;
+    const target = sourcePort.signal === 'audio' ? targetPort.node : targetPort.param && (targetPort.scaleNode ?? targetPort.param);
+    if (!source || !target) {
+      console.warn(`[GraphBuilder] No signal path for connection: ${connection.id}`);
+      return;
     }
+    // Two shared modules are the same pair of nodes in every voice: one cable, not one per voice.
+    if (this.links.some((link) => link.source === source && link.target === target)) return;
+
+    const gain = source.context.createGain();
+    gain.gain.value = connection.amount ?? 1;
+    source.connect(gain);
+    if (target instanceof AudioParam) gain.connect(target);
+    else gain.connect(target);
+    if (targetPort.param && target === targetPort.scaleNode) targetPort.scaleNode.connect(targetPort.param);
+    this.links.push({ key: cableKey(connection), source, target, gain });
   }
 
   /**
@@ -200,36 +233,5 @@ export class ModularGraphBuilder {
       }
     }
     return false;
-  }
-
-  /**
-   * Disconnect a connection
-   */
-  disconnectConnection(voice: ModularVoice, connection: ModularConnection): void {
-    const sourceModule = voice.getModule(connection.source.moduleId);
-    const targetModule = voice.getModule(connection.target.moduleId);
-
-    if (!sourceModule || !targetModule) return;
-
-    const sourcePort = sourceModule.ports.get(connection.source.portId);
-    const targetPort = targetModule.ports.get(connection.target.portId);
-
-    if (!sourcePort || !targetPort) return;
-
-    if (sourcePort.node && targetPort.node) {
-      try {
-        sourcePort.node.disconnect(targetPort.node);
-      } catch (_e) {
-        // Already disconnected
-      }
-    }
-
-    if (sourcePort.node && targetPort.scaleNode) {
-      try {
-        sourcePort.node.disconnect(targetPort.scaleNode);
-      } catch (_e) {
-        // Already disconnected
-      }
-    }
   }
 }

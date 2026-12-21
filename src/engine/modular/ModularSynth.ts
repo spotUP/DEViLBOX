@@ -9,6 +9,7 @@ import type { DevilboxSynth } from '../../types/synth';
 import type { ModularPatchConfig, ModularModuleInstance, ModularConnection, ModuleInstance } from '../../types/modular';
 import { ModularVoice } from './ModularVoice';
 import { ModularConnectionManager } from './ModularConnectionManager';
+import { cableKey } from './ModularGraphBuilder';
 import { ModuleRegistry } from './ModuleRegistry';
 import { getDevilboxAudioContext } from '../../utils/audio-context';
 import { registerBuiltInModules } from './modules';
@@ -106,9 +107,7 @@ export class ModularSynth implements DevilboxSynth {
       const old = prevById.get(m.id);
       return !old || !survives(old);
     });
-    const wiring = (connections: ModularConnection[]): string => connections
-      .map(({ source, target }) => JSON.stringify([source.moduleId, source.portId, target.moduleId, target.portId]))
-      .sort().join();
+    const wiring = (connections: ModularConnection[]): string => connections.map(cableKey).sort().join();
     const rewire = removed.length > 0 || added.length > 0 || wiring(prev.connections) !== wiring(next.connections);
 
     // Cables come off while both of their modules still exist.
@@ -129,6 +128,7 @@ export class ModularSynth implements DevilboxSynth {
       });
     });
     if (rewire) this.connectionManager.updateConnections(this.voices, next.connections);
+    else this.connectionManager.updateAmounts(next.connections);
   }
 
   private setLiveParameter(moduleId: string, paramId: string, value: number): void {

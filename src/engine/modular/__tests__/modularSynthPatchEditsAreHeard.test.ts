@@ -107,7 +107,7 @@ describe('ModularSynth patch edits reach the sounding synth', () => {
     expect(disconnect).toHaveBeenCalled();
     expect(connect).not.toHaveBeenCalled();
     synth.applyConfig(edited(() => {}));
-    expect(connect).toHaveBeenCalledWith(filter.ports.get('input')!.node);
+    expect(connect).toHaveBeenCalledOnce();
     synth.dispose();
   });
 
