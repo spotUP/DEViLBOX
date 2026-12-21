@@ -54,7 +54,7 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
   const { width, height } = sizes[size];
 
   return (
-    <div className="toggle-container" style={{ minWidth: hideLabel ? width + 4 : width + 10, opacity: disabled ? 0.4 : 1 }}>
+    <div className="toggle-container" data-disabled={disabled || undefined} style={{ minWidth: hideLabel ? width + 4 : width + 10, opacity: disabled ? 0.4 : 1 }}>
       {!hideLabel && (
         <div className="toggle-label" style={{ fontSize: 10 }}>
           {label}

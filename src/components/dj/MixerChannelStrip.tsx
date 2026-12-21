@@ -131,6 +131,7 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
       >
         {/* Track groove */}
         <div
+          data-ui="fader-slot"
           className={`absolute rounded-full ${
             isCut
               ? 'border'
@@ -164,6 +165,7 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
 
         {/* Thumb */}
         <div
+          data-ui="fader-cap"
           className={`absolute rounded-sm border ${
             dragging
               ? 'bg-text-muted border-text-secondary'

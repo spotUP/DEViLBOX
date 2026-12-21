@@ -170,6 +170,7 @@ export const DeckPitchSlider: React.FC<DeckPitchSliderProps> = ({ deckId }) => {
       >
         {/* Groove track — recessed black slot like the TD-3 sequencer groove */}
         <div
+          data-ui="fader-slot"
           className="absolute left-1/2 -translate-x-1/2 rounded-sm top-0 bottom-0"
           style={{
             width: 6,
@@ -190,6 +191,7 @@ export const DeckPitchSlider: React.FC<DeckPitchSliderProps> = ({ deckId }) => {
 
         {/* Rectangular handle — brushed silver like TD-3 knobs */}
         <div
+          data-ui="fader-cap"
           className="absolute left-0 right-0 rounded-sm"
           style={{
             top: handleY,

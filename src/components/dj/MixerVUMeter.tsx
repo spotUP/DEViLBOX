@@ -103,6 +103,7 @@ export const MixerVUMeter: React.FC<MixerVUMeterProps> = ({ deckId, stretch }) =
   return (
     <div
       ref={containerRef}
+      data-ui="meter"
       className={`flex flex-col-reverse gap-[1px] justify-center${stretch ? ' self-stretch flex-1' : ''}`}
       style={{ width: 12 }}
       title={`Deck ${deckNumber(deckId)} level meter`}

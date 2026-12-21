@@ -121,7 +121,7 @@ export const MixerMaster: React.FC = () => {
         {/* L channel */}
         <div className="flex flex-col items-center">
           <span className="text-text-muted text-[7px] font-mono leading-none mb-0.5">L</span>
-          <div className="flex flex-col-reverse gap-[1px]">
+          <div data-ui="meter" className="flex flex-col-reverse gap-[1px]">
             {Array.from({ length: 8 }, (_, i) => (
               <div
                 key={i}
@@ -140,7 +140,7 @@ export const MixerMaster: React.FC = () => {
         {/* R channel */}
         <div className="flex flex-col items-center">
           <span className="text-text-muted text-[7px] font-mono leading-none mb-0.5">R</span>
-          <div className="flex flex-col-reverse gap-[1px]">
+          <div data-ui="meter" className="flex flex-col-reverse gap-[1px]">
             {Array.from({ length: 8 }, (_, i) => (
               <div
                 key={i}

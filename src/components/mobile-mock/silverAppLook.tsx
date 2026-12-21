@@ -184,6 +184,10 @@ const SELECT = `${ROOT} [data-ui=select]`;
 const PAD = `${ROOT} :is(.dub-move-button,[data-pad-grid]>button,button[data-pad-id],[data-dj-set-panel] button)`;
 /** Every chip: the shared Badge, the instrument-list chips and the hand-written ones that carry `data-ui="badge"`. */
 const CHIP = `${ROOT} :is([data-ui=badge],span.instrument-badge)`;
+/** Every disabled control: the native state, the ARIA state, the hook Knob and Toggle set, and the class hand-written controls carry while off. */
+const DISABLED = `${ROOT} :is(:disabled,[aria-disabled=true],[data-disabled],.cursor-not-allowed):not(.opacity-0,[type=file])`;
+/** A range input that travels sideways (the upright ones belong to drawn hardware panels with their own caps). */
+const RANGE = `${ROOT} input[type=range]:not([orient],[style*=writing-mode],[style*=vertical])`;
 const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,.border-b,.border-t,.border-l,.border-r):not(button,input,textarea,[data-ui])`;
 
 /** The moulded step's lit and shaded edges, day and night. */
@@ -240,6 +244,18 @@ function controlCss(night: boolean, worn: boolean): string {
   const face = important(cleanKey.split(';').filter((part) => !part.startsWith('box-shadow')).join(';'));
   const thumbEdge = `box-shadow:inset 1px 1px 0 ${night ? wash(0.2) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important`;
   const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),0 1px 0 ${wash(0.2)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
+  // A hardware control has no see-through state: a disabled one keeps its face and only its print turns grey.
+  const grey = night ? '#6c6c74' : '#8a8890';
+  // The fader cap: the key face with ridges milled across the travel (90 = travels sideways, 180 = up and down).
+  const ridge = (deg: number): string => `repeating-linear-gradient(${deg}deg,${night ? '#000' : '#8e8995'} 0 1px,${night ? wash(0.25) : '#fff'} 1px 2px,transparent 2px 4px)`;
+  const cap = (deg: number, top = cleanKey): string => `border:0!important;border-radius:1px!important;background-color:${/background-color:([^;]+)/.exec(cleanKey)?.[1]}!important;background-image:${ridge(deg)},${image(top)}!important;background-size:calc(100% - 4px) calc(100% - 6px),100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}`;
+  const slotCut = slot.split(';').map((part) => (part.endsWith('!important') ? part : `${part}!important`)).join(';');
+  const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}}
+${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;${lift}${cap(90)}}
+${RANGE}:focus-visible${thumb}{background-image:${ridge(90)},${image(cleanDown)}!important}
+${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px', '-9px')}}`;
+  // The level meter: an LED ladder behind a dark window. The segments read these tokens inline, so the frame loop is untouched.
+  const meter = `--color-bg-tertiary:${night ? '#2c0812' : '#3a0a1c'};--color-success:${night ? 'var(--hwl-key)' : '#f4554f'};--color-warning:${night ? 'var(--hwl-key)' : '#f4554f'};--color-error:${night ? '#fff3ec' : '#ffd2c8'};background-color:${night ? '#000' : '#101012'}!important;border-radius:1px;box-shadow:0 0 0 2px ${night ? '#000' : '#101012'},0 0 0 3px ${night ? '#000' : '#121214'},1px 1px 0 3px ${night ? wash(0.3) : '#f7f5fa'}`;
   const window_ = night
     ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${wash(0.32)};transform:none`
     : 'color:#121214;background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none';
@@ -258,7 +274,9 @@ ${SMALL}${ON}{--color-text:${lit};color:${lit};${cleanDown}}
 :is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(cleanKey)}}
 /* A key that stacks a picture over its label (waveform pickers) grows to hold both; the fixed 18px of .btn-compact let them stick out. */
 ${ROOT} .btn-compact.flex-col{height:auto}
-${ROOT} button:not(${NOT_KEY}):disabled{opacity:.55}
+${DISABLED}{opacity:1!important;color:${grey}!important;--color-text:${grey}}
+${DISABLED} *{color:inherit!important}
+${ROOT} [data-disabled] :is(.knob-label,.knob-value,.toggle-label){color:${grey}!important}
 ${noDrawnEdgeCss(cleanDown, cleanDown)}
 /* A tab is the same key as every button: the knob cap top, pressed with its lamp lit when chosen. */
 ${TAB}{${cleanKey};color:${ink};transition:none}
@@ -294,9 +312,18 @@ ${ROOT} .knob-value{color:${ink}!important}
 /* The shared Fader: a slot with a key cap at the value end of its fill (the fill colour is inline). */
 ${ROOT} [data-ui=fader-track]{${slot}}
 ${ROOT} [data-ui=fader-track]>div{background-color:transparent!important}
-${ROOT} [data-ui=fader-track]>div::after{content:"";position:absolute;border-radius:1px;${face};${thumbEdge}}
-${ROOT} [data-ui=fader-track]>div.right-0::after{left:-3px;right:-3px;top:-5px;height:10px}
-${ROOT} [data-ui=fader-track]>div.top-0::after{top:-3px;bottom:-3px;right:-5px;width:10px}
+${ROOT} [data-ui=fader-track]>div::after{content:"";position:absolute}
+${ROOT} [data-ui=fader-track]>div.right-0::after{left:-3px;right:-3px;top:-5px;height:10px;${cap(180)}}
+${ROOT} [data-ui=fader-track]>div.top-0::after{top:-3px;bottom:-3px;right:-5px;width:10px;${cap(90)}}
+/* Range inputs, the crossfader and the hand-drawn mixer and pitch faders: the same slot and ridged cap. Paint only: the hit box is the input's own. */
+${RANGE}{background:transparent!important}
+${rangeCss('::-webkit-slider-runnable-track', '::-webkit-slider-thumb', 'margin-top:-7px;')}
+${rangeCss('::-moz-range-track', '::-moz-range-thumb', '')}
+${ROOT} [data-ui=fader-slot]{border-radius:1px!important;${slotCut}}
+${ROOT} [data-ui=fader-cap]{${cap(180)};transition:none!important}
+${ROOT} [data-ui=fader-cap]>*{display:none}
+${ROOT} [data-ui=meter]{${meter}}
+${ROOT} [data-ui=meter]>div[style]{background-image:none!important} /* [style] lifts this above the inline-surface flake rule */
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */
 ${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important}
 ${silverPanelCss(night)}
