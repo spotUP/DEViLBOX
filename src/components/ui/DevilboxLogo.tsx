@@ -106,7 +106,7 @@ const Wordmark: React.FC<{ ink: string }> = ({ ink }) => {
 /** Lockup geometry in "cube height = 100" units, ratios from the lockup files. */
 const LOCKUP = {
   horizontal: { wordScale: 0.54, gap: 29 },
-  stacked: { wordScale: 0.6, gap: 9 },
+  stacked: { wordScale: 0.6, gap: 18 },
 } as const;
 
 /**

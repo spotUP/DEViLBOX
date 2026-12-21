@@ -63,11 +63,16 @@ function showApp(missed: string[]): void {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     document.getElementById('root')?.classList.remove('boot-hidden');
     const boot = document.getElementById('boot-screen');
-    if (!boot) return;
-    boot.classList.add('boot-done');
-    // Removed after the fade (no transition under prefers-reduced-motion, so a timer, not transitionend).
-    setTimeout(() => boot.remove(), 400);
+    // A held boot screen (BootLook: audio still starting) stays up; BootLook fades it on release.
+    if (boot && !boot.dataset.held) fadeOutBootScreen(boot);
   }));
+}
+
+/** Fades the boot screen out and removes it. */
+export function fadeOutBootScreen(boot: HTMLElement): void {
+  boot.classList.add('boot-done');
+  // Removed after the fade (no transition under prefers-reduced-motion, so a timer, not transitionend).
+  setTimeout(() => boot.remove(), 400);
 }
 
 let gate: RevealGate | null = null;
