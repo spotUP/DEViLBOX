@@ -41,6 +41,7 @@ import {
 import { deepMerge } from '../../../lib/migration';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { SynthTypeTile, SynthTypeTitle } from '../shared/SynthTypeTile';
 import { EditorHeader, type VizMode } from '../shared/EditorHeader';
 import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
 import { PresetDropdown } from '../presets/PresetDropdown';
@@ -2293,7 +2294,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ============================================================================
   if (editorMode === 'v2') {
     if (instrument.v2Speech || instrument.synthType === 'V2Speech') {
-      const accentColor = 'var(--color-accent)';
       const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
       const handleDisableSpeech = () => {
@@ -2316,11 +2316,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg">
-                      <Mic size={24} className="text-text-primary" />
-                    </div>
+                    <SynthTypeTile synthType={instrument.synthType}>
+                      <Mic size={24} />
+                    </SynthTypeTile>
                     <div>
-                      <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>V2 SPEECH</h2>
+                      <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">V2 SPEECH</SynthTypeTitle>
                       <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Lisa Engine / Ronan</p>
                     </div>
                   </div>
@@ -2423,7 +2423,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   }
 
   if (editorMode === 'sam') {
-    const accentColor = 'var(--color-accent)';
     const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     const samConfig = deepMerge(DEFAULT_SAM, instrument.sam || {});
@@ -2444,11 +2443,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg text-text-primary">
+                  <SynthTypeTile synthType={instrument.synthType}>
                     <MessageSquare size={24} />
-                  </div>
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SAM</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">SAM</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Software Automatic Mouth</p>
                   </div>
                 </div>
@@ -2489,7 +2488,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // PINK TROMBONE VOCAL TRACT EDITOR
   // ============================================================================
   if (editorMode === 'pinktrombone') {
-    const accentColor = 'var(--color-accent)';
     const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     const ptConfig = deepMerge(DEFAULT_PINK_TROMBONE, instrument.pinkTrombone || {});
@@ -2510,11 +2508,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-secondary shadow-lg text-text-primary">
+                  <SynthTypeTile synthType={instrument.synthType}>
                     <Mic size={24} />
-                  </div>
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>Pink Trombone</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">Pink Trombone</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Vocal Tract Synthesizer</p>
                   </div>
                 </div>
@@ -2555,7 +2553,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // DECTALK SPEECH SYNTHESIZER EDITOR
   // ============================================================================
   if (editorMode === 'dectalk') {
-    const accentColor = 'var(--color-accent)';
     const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     const dtConfig = deepMerge(DEFAULT_DECTALK, instrument.dectalk || {});
@@ -2576,11 +2573,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success shadow-lg text-text-primary">
+                  <SynthTypeTile synthType={instrument.synthType}>
                     <MessageSquare size={24} />
-                  </div>
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>DECtalk</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">DECtalk</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Formant Speech Synthesizer</p>
                   </div>
                 </div>
@@ -2959,7 +2956,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // DX7 EDITOR (Yamaha DX7 FM synth — patch browser + voice selector)
   // ============================================================================
   if (editorMode === 'dexed' || instrument.synthType === 'DX7') {
-    const dexedAccentColor = '#d4a017';
     const dexedHeaderBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
     const hasHardware = hasHardwareUI(instrument.synthType);
 
@@ -2984,11 +2980,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${dexedHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning/30 shadow-lg">
-                    <Music size={24} className="text-text-primary" />
-                  </div>
+                  <SynthTypeTile synthType={instrument.synthType}>
+                    <Music size={24} />
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: dexedAccentColor }}>YAMAHA DX7</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">YAMAHA DX7</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-accent-warning/80'}`}>6-Operator FM Synthesis</p>
                   </div>
                 </div>
@@ -4036,7 +4032,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // TONEWHEEL ORGAN EDITOR (custom drawbar UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'tonewheelOrgan') {
-    const organAccentColor = '#d4a017';
     const organHeaderBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     return (
@@ -4055,11 +4050,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${organHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning/30 shadow-lg">
-                    <Music size={24} className="text-text-primary" />
-                  </div>
+                  <SynthTypeTile synthType={instrument.synthType}>
+                    <Music size={24} />
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: organAccentColor }}>TONEWHEEL ORGAN</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">TONEWHEEL ORGAN</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Hammond-Style Drawbar Organ</p>
                   </div>
                 </div>
@@ -4126,7 +4121,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // MELODICA EDITOR (custom reed instrument UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'melodica') {
-    const melodicaAccentColor = '#2dd4bf';
     const melodicaHeaderBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     return (
@@ -4145,11 +4139,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${melodicaHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success shadow-lg">
-                    <Music size={24} className="text-text-primary" />
-                  </div>
+                  <SynthTypeTile synthType={instrument.synthType}>
+                    <Music size={24} />
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: melodicaAccentColor }}>MELODICA</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">MELODICA</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Reed Instrument Physical Model</p>
                   </div>
                 </div>
@@ -4216,7 +4210,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // VITAL EDITOR (custom tabbed UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'vital') {
-    const vitalAccentColor = '#b84eff';
     const vitalHeaderBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     return (
@@ -4235,11 +4228,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${vitalHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-secondary shadow-lg">
-                    <Music size={24} className="text-text-primary" />
-                  </div>
+                  <SynthTypeTile synthType={instrument.synthType}>
+                    <Music size={24} />
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: vitalAccentColor }}>VITAL</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">VITAL</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Spectral Wavetable Synth</p>
                   </div>
                 </div>
@@ -4305,7 +4298,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ODIN2 EDITOR (custom panel UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'odin2') {
-    const odinAccentColor = '#4a9eff';
     const odinHeaderBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     return (
@@ -4324,11 +4316,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${odinHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-primary to-accent-primary shadow-lg">
-                    <Music size={24} className="text-text-primary" />
-                  </div>
+                  <SynthTypeTile synthType={instrument.synthType}>
+                    <Music size={24} />
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: odinAccentColor }}>ODIN2</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">ODIN2</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Semi-Modular Hybrid Synth</p>
                   </div>
                 </div>
@@ -4394,7 +4386,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // SURGE XT EDITOR (custom scene-based UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'surge') {
-    const surgeAccentColor = '#ff8c00';
     const surgeHeaderBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
     return (
@@ -4413,11 +4404,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${surgeHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg">
-                    <Music size={24} className="text-text-primary" />
-                  </div>
+                  <SynthTypeTile synthType={instrument.synthType}>
+                    <Music size={24} />
+                  </SynthTypeTile>
                   <div>
-                    <h2 className="text-xl font-black tracking-tight" style={{ color: surgeAccentColor }}>SURGE XT</h2>
+                    <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">SURGE XT</SynthTypeTitle>
                     <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Hybrid Synthesizer</p>
                   </div>
                 </div>
@@ -4675,11 +4666,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeader={
             <div className="synth-editor-header px-4 py-3 bg-dark-bgSecondary border-b border-dark-border">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-secondary/30 shadow-lg text-text-primary">
+                <SynthTypeTile synthType={instrument.synthType}>
                   <Cpu size={20} />
-                </div>
+                </SynthTypeTile>
                 <div>
-                  <h2 className="text-base font-bold tracking-wide text-accent-secondary">{displayName.toUpperCase()}</h2>
+                  <SynthTypeTitle synthType={instrument.synthType} className="text-base font-bold tracking-wide">{displayName.toUpperCase()}</SynthTypeTitle>
                   <p className="text-[10px] uppercase tracking-widest text-accent-secondary">XRNS WASM Synth · {paramCount} parameters</p>
                 </div>
               </div>

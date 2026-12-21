@@ -3,6 +3,7 @@ import { Knob } from '@components/controls/Knob';
 import { Drum, Radio } from 'lucide-react';
 import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
+import { SynthTypeTile, SynthTypeTitle } from '../../shared/SynthTypeTile';
 
 import { Button } from '../../../ui/Button';
 // ============================================================================
@@ -25,11 +26,11 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-warning">
-            <Drum size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Drum size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">FSM Kick</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">FSM Kick</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Kick Drum by Krzysztof Foltman</p>
           </div>
         </div>
@@ -128,11 +129,11 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-secondary">
-            <Drum size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Drum size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">FSM KickXP</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">FSM KickXP</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Extended Kick Drum by FSM</p>
           </div>
         </div>
@@ -305,11 +306,11 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-warning">
-            <Radio size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Radio size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Oomek Aggressor 3o3</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Oomek Aggressor 3o3</SynthTypeTitle>
             <p className="text-xs text-text-secondary">303-Style Acid Synth by Radoslaw Dutkiewicz</p>
           </div>
         </div>

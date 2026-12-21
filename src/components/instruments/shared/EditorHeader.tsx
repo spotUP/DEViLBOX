@@ -47,6 +47,7 @@ import {
   DEFAULT_SYNARE,
 } from '@/types/instrument';
 
+import { SynthTypeTile } from './SynthTypeTile';
 import { Button } from '../../ui/Button';
 import { FormatDocsHelp } from './FormatDocsHelp';
 export type VizMode = 'oscilloscope' | 'spectrum' | 'spectrogram' | 'lissajous';
@@ -260,9 +261,9 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
       {/* Synth Info Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgSecondary">
         <div className="flex items-center gap-3">
-          <div className={`p-2 rounded-lg bg-gradient-to-br from-dark-bgTertiary to-dark-bgSecondary ${synthInfo.color}`}>
+          <SynthTypeTile synthType={instrument.synthType}>
             <SynthIconDisplay iconName={synthInfo.icon} size={20} />
-          </div>
+          </SynthTypeTile>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               {/* Synth Type Selector with Categories */}

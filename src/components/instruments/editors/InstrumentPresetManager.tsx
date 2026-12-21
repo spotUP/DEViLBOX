@@ -8,6 +8,7 @@
 import React from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { DEFAULT_V2_SPEECH } from '@typedefs/instrument';
+import { SynthTypeTile, SynthTypeTitle } from '../shared/SynthTypeTile';
 import { EditorHeader, type VizMode } from '../shared/EditorHeader';
 import { PresetDropdown } from '../presets/PresetDropdown';
 import { Box, Drum, Megaphone, Zap, Radio, Mic } from 'lucide-react';
@@ -33,7 +34,6 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = 'var(--color-accent)';
   const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   return (
@@ -51,11 +51,11 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success shadow-lg">
-                <Zap size={24} className="text-text-primary" />
-              </div>
+              <SynthTypeTile synthType={instrument.synthType}>
+                <Zap size={24} />
+              </SynthTypeTile>
               <div>
-                <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SPACE LASER</h2>
+                <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">SPACE LASER</SynthTypeTitle>
                 <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Cosmic Zap Generator</p>
               </div>
             </div>
@@ -94,7 +94,6 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = 'var(--color-accent)';
   const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   const handleEnableSpeech = () => {
@@ -116,11 +115,11 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg">
-                <Box size={24} className="text-text-primary" />
-              </div>
+              <SynthTypeTile synthType={instrument.synthType}>
+                <Box size={24} />
+              </SynthTypeTile>
               <div>
-                <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>V2 SYNTH</h2>
+                <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">V2 SYNTH</SynthTypeTitle>
                 <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Farbrausch 4k Intro Engine</p>
               </div>
             </div>
@@ -169,7 +168,6 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = 'var(--color-accent)';
   const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   return (
@@ -187,11 +185,11 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-error shadow-lg">
-                <Megaphone size={24} className="text-text-primary" />
-              </div>
+              <SynthTypeTile synthType={instrument.synthType}>
+                <Megaphone size={24} />
+              </SynthTypeTile>
               <div>
-                <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>DUB SIREN</h2>
+                <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">DUB SIREN</SynthTypeTitle>
                 <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Sound System Generator</p>
               </div>
             </div>
@@ -230,7 +228,6 @@ export const SynareHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = 'var(--color-accent)';
   const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   return (
@@ -248,11 +245,11 @@ export const SynareHeader: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg text-text-inverse">
+              <SynthTypeTile synthType={instrument.synthType}>
                 <Drum size={24} />
-              </div>
+              </SynthTypeTile>
               <div>
-                <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SYNARE 3</h2>
+                <SynthTypeTitle synthType={instrument.synthType} className="text-xl font-black tracking-tight">SYNARE 3</SynthTypeTitle>
                 <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Electronic Percussion</p>
               </div>
             </div>

@@ -3,6 +3,7 @@ import { Knob } from '@components/controls/Knob';
 import { Cpu, Zap, Music, Layers, FileUp } from 'lucide-react';
 import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
+import { SynthTypeTile, SynthTypeTitle } from '../../shared/SynthTypeTile';
 import { CustomSelect } from '@components/common/CustomSelect';
 
 import { Button } from '../../../ui/Button';
@@ -28,11 +29,11 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-primary">
-            <Cpu size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Cpu size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">MadBrain 4FM2F</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">MadBrain 4FM2F</SynthTypeTitle>
             <p className="text-xs text-text-secondary">4-Op FM Synth by MadBrain</p>
           </div>
         </div>
@@ -132,11 +133,11 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning">
-            <Zap size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Zap size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">MadBrain Dynamite6</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">MadBrain Dynamite6</SynthTypeTitle>
             <p className="text-xs text-text-secondary">6-Voice Synth by MadBrain</p>
           </div>
         </div>
@@ -275,11 +276,11 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success">
-            <Music size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Music size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Makk M3</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Makk M3</SynthTypeTitle>
             <p className="text-xs text-text-secondary">2-Osc Subtractive Synth by MAKK</p>
           </div>
         </div>
@@ -510,11 +511,11 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-primary to-accent-secondary">
-            <Layers size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Layers size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Makk M4</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Makk M4</SynthTypeTitle>
             <p className="text-xs text-text-secondary">2-Osc Wavetable Synth by MAKK</p>
           </div>
         </div>

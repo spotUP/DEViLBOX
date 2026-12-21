@@ -8,6 +8,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { FilterFrequencyResponse } from '@components/instruments/shared';
 import { getToneEngine } from '@engine/ToneEngine';
 
+import { SynthTypeTile, SynthTypeTitle } from '../shared/SynthTypeTile';
 import { Button } from '../../ui/Button';
 interface SynareControlsProps {
   config: SynareConfig;
@@ -29,7 +30,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   useEffect(() => { configRef.current = config; }, [config]);
 
   // Theme-aware styling
-  const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ffcc00', { knob: '#ff9900' });
+  const { knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ffcc00', { knob: '#ff9900' });
 
   // Background styles
   const mainBg = 'bg-dark-bg';
@@ -393,11 +394,11 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Header */}
       <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg text-text-inverse">
+          <SynthTypeTile synthType="Synare">
             <Drum size={24} />
-          </div>
+          </SynthTypeTile>
           <div>
-            <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SYNARE 3</h2>
+            <SynthTypeTitle synthType="Synare" className="text-xl font-black tracking-tight">SYNARE 3</SynthTypeTitle>
             <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Electronic Percussion</p>
           </div>
         </div>

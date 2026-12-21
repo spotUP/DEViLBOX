@@ -3,6 +3,7 @@ import { Knob } from '@components/controls/Knob';
 import { Waves, Zap } from 'lucide-react';
 import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
+import { SynthTypeTile, SynthTypeTitle } from '../../shared/SynthTypeTile';
 
 import { Button } from '../../../ui/Button';
 // ============================================================================
@@ -32,11 +33,11 @@ export const JeskolaDelayEditor: React.FC<GeneratorEditorProps> = ({ config, onC
     <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-primary to-accent-highlight">
-            <Waves size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Waves size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Jeskola Delay</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Jeskola Delay</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Mono Delay by Oskari Tammelin</p>
           </div>
         </div>
@@ -97,11 +98,11 @@ export const JeskolaCrossDelayEditor: React.FC<GeneratorEditorProps> = ({ config
     <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-secondary">
-            <Waves size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Waves size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Jeskola CrossDelay</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Jeskola CrossDelay</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Stereo Cross Delay by Oskari Tammelin</p>
           </div>
         </div>
@@ -155,11 +156,11 @@ export const JeskolaFreeverbEditor: React.FC<GeneratorEditorProps> = ({ config, 
     <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-primary to-accent-primary">
-            <Waves size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Waves size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Jeskola Freeverb</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Jeskola Freeverb</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Freeverb Reverb by Oskari Tammelin</p>
           </div>
         </div>
@@ -217,11 +218,11 @@ export const JeskolaDistortionEditor: React.FC<GeneratorEditorProps> = ({ config
     <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-warning">
-            <Zap size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Zap size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Jeskola Distortion</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Jeskola Distortion</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Asymmetric Distortion by Oskari Tammelin</p>
           </div>
         </div>

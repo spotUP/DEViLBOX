@@ -3,6 +3,7 @@ import { Knob } from '@components/controls/Knob';
 import { Drum, AudioWaveform, Phone, Bomb } from 'lucide-react';
 import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
+import { SynthTypeTile, SynthTypeTitle } from '../../shared/SynthTypeTile';
 
 import { Button } from '../../../ui/Button';
 // ============================================================================
@@ -23,11 +24,11 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-error">
-            <Drum size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Drum size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Jeskola Trilok</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Jeskola Trilok</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Drum Machine by Oskari Tammelin</p>
           </div>
         </div>
@@ -101,11 +102,11 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-dark-bgActive to-dark-bgHover">
-            <AudioWaveform size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <AudioWaveform size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Jeskola Noise</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Jeskola Noise</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Noise Generator by Oskari Tammelin</p>
           </div>
         </div>
@@ -205,11 +206,11 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-highlight to-accent-primary">
-            <Phone size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Phone size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">CyanPhase DTMF</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">CyanPhase DTMF</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Dial Tone Generator by CyanPhase</p>
           </div>
         </div>
@@ -300,11 +301,11 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-error">
-            <Bomb size={20} className="text-text-primary" />
-          </div>
+          <SynthTypeTile synthType={config.synthType}>
+            <Bomb size={20} />
+          </SynthTypeTile>
           <div>
-            <h2 className="text-lg font-bold text-text-primary">Elenzil FrequencyBomb</h2>
+            <SynthTypeTitle synthType={config.synthType} className="text-lg font-bold">Elenzil FrequencyBomb</SynthTypeTitle>
             <p className="text-xs text-text-secondary">Frequency Sweep Generator by Elenzil</p>
           </div>
         </div>
