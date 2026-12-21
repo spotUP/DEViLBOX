@@ -205,6 +205,8 @@ All six are settled. They are recorded here because they change UI shape, and
 the plan is not free to revisit them.
 
 **D1 — What decides "phone layout": COARSE POINTER + SHORT VIEWPORT.**
+(Changed by the owner 2026-12-21: a narrow desktop window, `isMobile`, also gets
+the hamburger menu in place of the NavBar. The tab bar stays phone-only.)
 Not width alone. A finger AND a small screen. This catches the case width
 misses — an iPhone in landscape is 844×390 and today gets the full desktop tree
 in a 390px-tall window — and correctly leaves a 900px-wide desktop window as

@@ -7,6 +7,7 @@ import { NavBar } from './NavBar';
 import { MobileMenu } from './MobileMenu';
 import { MobileTabBar } from './MobileTabBar';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 import { useUIStore } from '@/stores';
 import { AIPanel } from '@components/ai/AIPanel';
 
@@ -45,23 +46,34 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onShowGrooveSettings,
   onShowAuth,
 }) => {
-  // Phone chrome (hamburger + bottom tab bar) follows the D1 signal:
-  // a coarse pointer AND a small screen. See src/hooks/useBreakpoint.ts.
-  const { isPhone } = useResponsiveSafe();
+  // The bottom tab bar follows the D1 signal: a coarse pointer AND a small
+  // screen. See src/hooks/useBreakpoint.ts.
+  const { isPhone, isMobile } = useResponsiveSafe();
   const activeView = useUIStore((s) => s.activeView);
   const isFullscreenView = activeView === 'vj' || activeView === 'dj';
+  // The hamburger also replaces the NavBar in a narrow desktop window. The
+  // fullscreen views keep their own top bar there, view switch included.
+  const isNarrowDesktop = isMobile && !isPhone && !isFullscreenView;
+  const showMenu = isPhone || isNarrowDesktop;
 
   return (
     <div className="h-screen w-screen flex flex-col bg-dark-bg text-text-primary overflow-hidden">
       {/* Top Navigation Bar - Hidden on mobile and in fullscreen views (VJ, DJ) */}
       {!isFullscreenView && (
-        <div className={isPhone ? 'hidden' : 'block'}>
+        <div className={showMenu ? 'hidden' : 'block'}>
           <NavBar />
         </div>
       )}
 
-      {/* Mobile Hamburger Menu - Only shown on mobile */}
-      {isPhone && (
+      {/* Room for the fixed menu button, so it never covers the tracker toolbar */}
+      {isNarrowDesktop && (
+        <div className="flex items-center h-14 px-3 shrink-0 bg-dark-bgSecondary border-b border-dark-border">
+          <DevilboxLogo variant="horizontal" size={20} />
+        </div>
+      )}
+
+      {/* Hamburger menu: phones and narrow desktop windows */}
+      {showMenu && (
         <MobileMenu
           onShowSettings={onShowSettings}
           onShowExport={onShowExport}
