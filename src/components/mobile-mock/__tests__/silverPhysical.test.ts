@@ -89,5 +89,25 @@ describe('silver physical controls', () => {
       expect(css).toMatch(/\[data-ui=resize-handle\]\{[^{}]*repeating-linear-gradient/);
       expect(css).toMatch(/\[data-ui=resize-handle\][^{}]*:focus-visible\)\{[^{}]*background-image:/);
     });
+
+    it(`${light}: menus are a solid printed plate, dialogs a case with corner screws`, () => {
+      applySilverLook(light);
+      const css = sheet();
+      for (const needle of ['[data-context-menu]', '[data-ui=menu]', '[data-anchored-popover]']) {
+        const selectors = selectorsWith(css, needle);
+        expect(selectors.length, needle).toBeGreaterThan(0);
+        for (const selector of selectors) for (const part of parts(selector)) expect(part.trim().startsWith(ROOT) || part.trim().startsWith(`:is(${ROOT}`), `${needle}: ${part}`).toBe(true);
+      }
+      // The plate has the case edge and is never see-through; a disabled row is solid with grey print; the row under the pointer is a solid pressed band.
+      expect(css).toMatch(/\[data-ui=menu\]\)\{border-color:[^{}]*box-shadow:[^{}]*;opacity:1/);
+      expect(css).toMatch(/\[data-ui=menu\]\) [^{}]*:disabled\)\{opacity:1!important;color:#[0-9a-f]{6}!important/);
+      expect(css).toMatch(/\[data-ui=menu\]\) [^{}]*\.bg-dark-bgHover\)\{background-color:#[0-9a-f]{6}!important;box-shadow:inset/);
+      // Four screws in one layer that takes no clicks and no room; a popover on its anchor has none, and a dialog keeps its own position.
+      const screwed = /([^{}]*)::after\{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;[^{}]*background:([^{}]*)\}/.exec(css);
+      expect(screwed?.[1]).toContain('[data-ui=modal]');
+      expect(screwed?.[1]).toContain('[role=dialog]:not([data-anchored-popover])');
+      expect(screwed?.[2].match(/radial-gradient/g)?.length).toBe(4);
+      expect(css).toMatch(/:not\(\.absolute,\.fixed,\.sticky,\[style\*="position"\]\)\{position:relative\}/);
+    });
   }
 });

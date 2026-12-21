@@ -23,7 +23,7 @@ import type { CapStops } from './Db303SilverLook';
 import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
-import { silverPanelCss } from './silverPanelLook';
+import { silverPanelCss, silverPopupCss } from './silverPanelLook';
 import { silverVisualizerCss } from './silverVisualizerLook';
 
 export { SILVER_THEME_ID };
@@ -392,6 +392,7 @@ ${physicalCss}
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */
 ${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important}
 ${silverPanelCss(night)}
+${silverPopupCss(night)}
 ${editorCss(night, cleanKey, cleanDown)}${worn ? `\n${wearCss(night)}` : ''}`;
 }
 

@@ -159,3 +159,35 @@ ${ROOT} .h-px:is([class*="bg-dark-border"],[class*="bg-text-muted"],[class*="bg-
 ${ROOT} .w-px:is([class*="bg-dark-border"],[class*="bg-text-muted"],[class*="bg-ft2-border"]):not(${KEEP}){background-color:${line};box-shadow:${cutDown}}
 ${silverCaseLayoutCss(night)}`;
 }
+
+/**
+ * Menus, dropdown lists and free-standing dialogs. Kept out of `silverPanelCss`, which only paints edges: these
+ * rules also make a plate opaque and lay a screw layer over a dialog.
+ */
+export function silverPopupCss(night: boolean): string {
+  const caseEdge = thickCase(night);
+  // A menu or dropdown list: one solid printed plate. The row under the pointer is pressed in, never a see-through wash.
+  const MENU = `${ROOT} :is([data-context-menu],[data-ui=menu])`;
+  const ROW = ':is([role=menuitem],button)';
+  const OFF = ':is([aria-disabled=true],:disabled)';
+  const pressedRow = night
+    ? `background-color:#040405!important;box-shadow:inset 0 1px 2px #000,inset 0 -1px 0 ${wash(0.26)}`
+    : 'background-color:#b3b0bc!important;box-shadow:inset 0 1px 0 rgba(60,52,96,.4),inset 0 2px 2px -1px rgba(20,18,26,.3),inset 0 -1px 0 rgba(255,255,255,.65)';
+  // A dialog that stands free (not a popover on its anchor) is screwed shut: a slotted head in each corner, drawn in
+  // one layer over the case that takes no room and no clicks.
+  const SCREWED = `${ROOT} :is([data-ui=modal],[role=dialog]:not([data-anchored-popover]),.fixed.inset-0>:is(.border,.border-2)${LINE}:not(${KEEP.replace('[data-ui],', '')}))`;
+  const head = night
+    ? `radial-gradient(circle closest-side,#7c7c8a 0,#34343d 60%,#000 68%,#000 82%,${wash(0.4)} 92%,transparent 100%)`
+    : 'radial-gradient(circle closest-side,#f1f0f5 0,#a9a6b2 60%,#4a444b 68%,#141318 82%,rgba(255,255,255,.75) 92%,transparent 100%)';
+  const cut = night ? '#000' : '#3a363d';
+  const screw = (x: string, y: string, deg: number): string =>
+    `linear-gradient(${deg}deg,transparent 38%,${cut} 38% 62%,transparent 62%) ${x} 7px ${y} 7px/5px 5px no-repeat,${head} ${x} 5px ${y} 5px/9px 9px no-repeat`;
+  const screws = [screw('left', 'top', 0), screw('right', 'top', 90), screw('left', 'bottom', 90), screw('right', 'bottom', 0)].join(',');
+  return `/* Menus are a printed plate, dialogs a screwed case (silverPopupCss). */
+${SCREWED}:not(.absolute,.fixed,.sticky,[style*="position"]){position:relative}
+${SCREWED}::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;background:${screws}}
+${MENU}{${caseEdge};opacity:1;-webkit-backdrop-filter:none;backdrop-filter:none}
+${MENU} ${ROW}{transition:none}
+${MENU} ${ROW}${OFF}{opacity:1!important;color:${night ? '#6c6c78' : '#7d7986'}!important}
+${MENU} ${ROW}:not(${OFF}):is(:hover,:focus-visible,.bg-dark-bgHover){${pressedRow}}`;
+}
