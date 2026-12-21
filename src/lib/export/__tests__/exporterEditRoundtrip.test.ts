@@ -19,6 +19,7 @@ import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { editHivelyCell, editHivelyGridNote } from '@/components/hively/hivelyEdit';
+import { loadP40aCodec } from '@/lib/import/formats/thePlayer40Codec';
 import { LAYOUT_EXPORTERS } from '../nativeExportRouter';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 import { readFixture, parseAs as parseAsPlain, invokeLayoutExport, invokeNamedExport } from './exporterHarness.shared';
@@ -175,8 +176,12 @@ async function measure(id: string): Promise<Row> {
 
 const results: Record<string, Row> = {};
 // benDaglish, davidWhittaker and digitalMugician draw their grid from a WASM walk at import; the faked worker scope makes each bundle fetch its .wasm, so every one is served here. Quartet decodes its PSG instruments in WASM.
-installWasmNodeFetches([['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['quartet', 'Quartet']]);
-const runAll = (async () => { for (const id of ids) results[id] = await measure(id); })();
+// Dtl parses in WASM too, and The Player 4.0 packs through P40aEdit, which the app imports from the site root; Node loads the same bundle by path.
+installWasmNodeFetches([['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['quartet', 'Quartet'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit']]);
+const runAll = (async () => {
+  await loadP40aCodec(async () => (await import('../../../../public/p40a/P40aEdit.js')).default({ locateFile: (f: string) => join(process.cwd(), 'public/p40a', f) }));
+  for (const id of ids) results[id] = await measure(id);
+})();
 
 describe('exporter edit round-trip (byte-exact rows)', () => {
   it('measures every byte-exact row', async () => {
@@ -193,4 +198,10 @@ describe('exporter edit round-trip (byte-exact rows)', () => {
     const reg = Object.entries(rec.results).filter(([id, r]) => r.verdict === 'pass' && results[id]?.verdict !== 'pass').map(([id]) => `${id}: ${results[id]?.detail}`);
     expect(reg).toEqual([]);
   }, 900000);
+
+  // A row the ratchet does not hold can break without any test failing.
+  it.skipIf(!!process.env.ROW)('records every measured row', () => {
+    const rec = JSON.parse(readFileSync(OWN_RATCHET, 'utf8')) as { results: Record<string, Row> };
+    expect(ids.filter((id) => !(id in rec.results))).toEqual([]);
+  });
 });

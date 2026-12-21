@@ -24,6 +24,12 @@
       "slotClean": null,
       "detail": ""
     },
+    "amComposer": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": null,
+      "detail": ""
+    },
     "amosMusicBank": {
       "verdict": "pass",
       "edited": "note",
@@ -102,6 +108,12 @@
       "slotClean": true,
       "detail": ""
     },
+    "customMade": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
     "dariusZendeh": {
       "verdict": "pass",
       "edited": "note",
@@ -174,10 +186,22 @@
       "slotClean": null,
       "detail": ""
     },
+    "dirkBialluch": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": null,
+      "detail": ""
+    },
     "dsm_dyn": {
       "verdict": "pass",
       "edited": "note",
       "slotClean": true,
+      "detail": ""
+    },
+    "dtl": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": null,
       "detail": ""
     },
     "dynamicSynthesizer": {
@@ -228,6 +252,12 @@
       "slotClean": true,
       "detail": ""
     },
+    "fcBsi": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
     "forgottenWorlds": {
       "verdict": "pass",
       "edited": "note",
@@ -244,6 +274,12 @@
       "verdict": "pass",
       "edited": "note",
       "slotClean": null,
+      "detail": ""
+    },
+    "fredGray": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
       "detail": ""
     },
     "futurePlayer": {
@@ -564,6 +600,12 @@
       "slotClean": true,
       "detail": ""
     },
+    "preTracker": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": null,
+      "detail": ""
+    },
     "psa": {
       "verdict": "pass",
       "edited": "note",
@@ -744,6 +786,12 @@
       "slotClean": null,
       "detail": ""
     },
+    "steveTurner": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": null,
+      "detail": ""
+    },
     "stm": {
       "verdict": "pass",
       "edited": "note",
@@ -820,6 +868,12 @@
       "verdict": "pass",
       "edited": "note",
       "slotClean": true,
+      "detail": ""
+    },
+    "thePlayer40": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": null,
       "detail": ""
     },
     "thomasHermann": {
