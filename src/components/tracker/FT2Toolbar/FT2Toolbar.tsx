@@ -584,6 +584,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
           if (isPlayingSong) { e.preventDefault(); getTrackerScratchController().triggerPowerCut(); }
         }}
         title={isPlayingSong ? 'Click: Stop (spindown) · Alt+click: Restart · Shift+click: Power off' : 'Play Song'}
+        data-transport="play-song"
         className="min-w-[72px]">{isPlayingSong ? 'Stop Song' : 'Play Song'}</Button>
       <Button variant="primary" size="sm"
         onMouseDown={(e) => e.preventDefault()}
@@ -600,6 +601,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         onContextMenu={(e) => {
           if (isPlayingPattern) { e.preventDefault(); getTrackerScratchController().triggerPowerCut(); }
         }}
+        data-transport="play-pattern"
         title={isPlayingPattern ? 'Click: Restart pattern · Shift+click: Power off' : 'Play Pattern'}
         className="min-w-[88px]">Play Pattern</Button>
       <Button variant="ghost" size="sm" onClick={() => setShowFileBrowser(true)} disabled={isLoading} loading={isLoading}>Load</Button>

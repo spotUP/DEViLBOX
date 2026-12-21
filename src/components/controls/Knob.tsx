@@ -642,6 +642,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     <>
     <div
       className="knob-container"
+      data-param={paramKey}
       style={{
         // The box holds its own label: a fixed width let long labels ("Fill Frequency") spill onto the neighbour knob.
         width: 'max-content',
