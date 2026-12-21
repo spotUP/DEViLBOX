@@ -118,6 +118,45 @@ function smallSpeaker(x: Float32Array): number {
   return db((2 * sum) / (size * size * 0.375));
 }
 
+/**
+ * Register of a held A2 (Tone 110 Hz) over the first second: the lowest partial within 30 dB of the strongest
+ * (the fundamental the ear takes), and the power below 150 Hz, 150-600 Hz and above 600 Hz.
+ */
+function register(x: Float32Array) {
+  const size = 32768;
+  const re = new Float64Array(size), im = new Float64Array(size);
+  for (let i = 0; i < size; i++) re[i] = x[Math.floor(START * 44100) + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+  fft(re, im);
+  const power = Array.from({ length: size / 2 }, (_, k) => re[k] ** 2 + im[k] ** 2);
+  const hz = (k: number) => (k * 44100) / size;
+  const band = (lo: number, hi: number) => db(power.reduce((sum, p, k) => (hz(k) >= lo && hz(k) < hi ? sum + p : sum), 0) * 2 / (size * size * 0.375));
+  const strongest = Math.max(...power.slice(Math.ceil((20 * size) / 44100)));
+  let k = Math.ceil((20 * size) / 44100);
+  while (k < size / 2 - 1 && !(power[k] > strongest / 1000 && power[k] >= power[k - 1] && power[k] >= power[k + 1])) k++;
+  const low = band(20, 150), mid = band(150, 600), high = band(600, 22050);
+  // What a small speaker hears (150-1200 Hz): the A1 series (odd multiples of 55 Hz) against the A2 series (multiples
+  // of 110 Hz). Without the A1 series the ear puts the note an octave up: the beep the owner heard.
+  const series = (from: number, step: number) => {
+    let sum = 0;
+    for (let f = from; f < 1200; f += step) {
+      if (f < 150) continue;
+      for (let b = Math.floor(((f - 3) * size) / 44100); b <= ((f + 3) * size) / 44100; b++) sum += power[b];
+    }
+    return sum;
+  };
+  const octaveUp = db(series(110, 110)) - db(series(55, 110));
+  return { fundamental: hz(k), low, mid, high, top: high - low, octaveUp };
+}
+
+/**
+ * Bass register of a held A2: the fundamental at or below A1 (55 Hz, osc1 at octave -1), the band above 600 Hz at most
+ * 25 dB over the band below 150 Hz (the band pass screech presets reach 22 dB), and the A2 series at most 20 dB over
+ * the A1 series (old Jungle Sub Roll 35 dB; Glass Movement's ratio 7 bell 15 dB; Synthwave Octaves 7 dB).
+ */
+const REGISTER = { fundamentalHz: 60, topDb: 25, octaveUpDb: 20 };
+const outOfRegister = (r: ReturnType<typeof register>) =>
+  r.fundamental > REGISTER.fundamentalHz || r.top > REGISTER.topDb || r.octaveUp > REGISTER.octaveUpDb;
+
 function measure(held: Float32Array, line: Float32Array) {
   const times = Array.from({ length: 60 }, (_, i) => START + 0.15 + i * 0.026);
   const last = START + (NOTES - 3) * RATE_STEP; // a settled 16th
@@ -166,6 +205,28 @@ describe('Wobble Bass presets', () => {
     report(`inherit: ${[...new Set(wrong)].join('; ') || 'none'}`);
     expect([...new Set(wrong)]).toEqual([]);
   });
+
+  it('every preset sits in the bass register', async () => {
+    // Jungle Sub Roll before 6a50b14e91, which the owner heard as beepy: osc2 an octave above osc1, FM ratio 2.
+    const jungle = presets.find((p) => p.name === 'Jungle Sub Roll')!.updates.wobbleBass;
+    const oldJungle: WobbleBassConfig = {
+      ...jungle,
+      osc2: { ...jungle.osc2, octave: 0, level: 80 },
+      sub: { ...jungle.sub, octave: -1, level: 40 },
+      fm: { ...jungle.fm, amount: 30, ratio: 2 },
+    };
+    const old = register(await render(oldJungle, 'held'));
+    report(`register old Jungle Sub Roll | ${Object.values(old).map((v) => v.toFixed(1)).join(' | ')}`);
+    const wrong: string[] = [];
+    report('register: name | fundamental Hz | <150 Hz dB | 150-600 Hz dB | >600 Hz dB | >600 minus <150 dB | A2 series over A1 series 150-1200 Hz dB');
+    for (const { name, updates } of presets) {
+      const r = register(await render(updates.wobbleBass, 'held'));
+      report(`register ${name} | ${Object.values(r).map((v) => v.toFixed(1)).join(' | ')}`);
+      if (outOfRegister(r)) wrong.push(`${name}: fundamental ${r.fundamental.toFixed(0)} Hz, >600 Hz ${r.top.toFixed(1)} dB over <150 Hz, A2 series ${r.octaveUp.toFixed(1)} dB over A1`);
+    }
+    expect(outOfRegister(old)).toBe(true);
+    expect(wrong).toEqual([]);
+  }, 600000);
 
   it('every preset sounds, and moves in a held note or snaps in a 16th line', async () => {
     const wrong: string[] = [];
