@@ -16,7 +16,6 @@ import { installDwNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
 import { dwRowClock } from '@/lib/import/formats/davidWhittakerGrid';
 import { walkDavidWhittaker, DW_WALK } from '@/lib/import/formats/DavidWhittakerWasmExtractor';
 import { openWorklet, sameAudio, type WorkletHarness } from './helpers/workletHarness';
-import { awaitSwap } from './helpers/liveSwapCheck';
 
 vi.mock('@/engine/ToneEngine', () => {
   const engine = new Proxy({}, { get: () => () => Promise.resolve() });
@@ -80,22 +79,28 @@ async function liveEdit(edit: (ch: number, row: number, note: number) => void, a
   expect(liveEditRoute(liveTrackerSong()).route, 'the song is edited through the engine-swap route').toBe('engine-swap');
 
   const live = await play(bytes);
+  let sent = false;
   (globalThis as { __dwEngine?: unknown }).__dwEngine = {
-    swapModule: (module: ArrayBuffer, subsong: number) => { void live.send({ type: 'swapModule', moduleData: module, subsong }); },
+    swapModule: (module: ArrayBuffer, subsong: number) => { sent = true; void live.send({ type: 'swapModule', moduleData: module, subsong }); },
   };
   const before = live.render(PRE);
   useTrackerStore.getState().setCurrentPattern(at.p);
   edit(at.ch, at.row, at.note);
-  const swapped = await awaitSwap(live); // the store sends the keystroke to the engine, as in the product
+  // The store sends the keystroke to the engine, as in the product; the edited copy catches up while the song sounds.
+  await vi.waitFor(() => { if (!sent) throw new Error('no swap sent'); }, { timeout: 60_000, interval: 20 }).catch(() => {});
+  const isSwapped = () => live.posted.some((m) => m.type === 'moduleSwapped');
+  let catchUp = 0;
+  for (; sent && !isSwapped() && catchUp < 5000; catchUp++) { live.render(1); await new Promise((r) => setTimeout(r, 0)); }
+  const swapped = isSwapped();
   const after = live.render(POST);
   (globalThis as { __dwEngine?: unknown }).__dwEngine = undefined;
 
   const edited = (await editedModuleForPlay(liveTrackerSong(), playingDescriptor(liveTrackerSong())!))!;
   const oracle = await play((edited instanceof Uint8Array ? edited.slice().buffer : edited) as ArrayBuffer);
-  const oracleAll = oracle.render(PRE + POST);
+  const oracleAll = oracle.render(PRE + catchUp + POST);
   const plain = await play(bytes);
-  const plainAll = plain.render(PRE + POST);
-  return { swapped, before, after, oracleAll, plainAll, grew: edited.byteLength > bytes.byteLength };
+  const plainAll = plain.render(PRE + catchUp + POST);
+  return { swapped, before, after, from: PRE + catchUp, oracleAll, plainAll, grew: edited.byteLength > bytes.byteLength };
 }
 
 describe('David Whittaker: an edit is heard while the song plays', { timeout: 240000 }, () => {
@@ -114,8 +119,8 @@ describe('David Whittaker: an edit is heard while the song plays', { timeout: 24
     }, { p, ch: target.channel, row, note: 0 });
     expect(r.swapped, 'the worklet swapped the module (sentinel)').toBe(true);
     expect(sameAudio(r.before, r.oracleAll.slice(0, PRE)), 'before the edit it is the song').toBe(true);
-    expect(sameAudio(r.after, r.oracleAll.slice(PRE)), 'after the edit it is the edited module at the same position').toBe(true);
-    expect(sameAudio(r.after, r.plainAll.slice(PRE)), 'and the edit is heard').toBe(false);
+    expect(sameAudio(r.after, r.oracleAll.slice(r.from)), 'after the edit it is the edited module at the same position').toBe(true);
+    expect(sameAudio(r.after, r.plainAll.slice(r.from)), 'and the edit is heard').toBe(false);
   });
 
   it('a note put on a blank row: the grown module is swapped in the same way', async () => {
@@ -139,8 +144,8 @@ describe('David Whittaker: an edit is heard while the song plays', { timeout: 24
       if (!r.grew) continue;
       expect(r.swapped, 'the worklet swapped the module (sentinel)').toBe(true);
       expect(sameAudio(r.before, r.oracleAll.slice(0, PRE)), 'before the edit it is the song').toBe(true);
-      expect(sameAudio(r.after, r.oracleAll.slice(PRE)), 'after the edit it is the edited module at the same position').toBe(true);
-      expect(sameAudio(r.after, r.plainAll.slice(PRE)), 'and the edit is heard').toBe(false);
+      expect(sameAudio(r.after, r.oracleAll.slice(r.from)), 'after the edit it is the edited module at the same position').toBe(true);
+      expect(sameAudio(r.after, r.plainAll.slice(r.from)), 'and the edit is heard').toBe(false);
       return;
     }
     throw new Error('no blank row of the song took a note');

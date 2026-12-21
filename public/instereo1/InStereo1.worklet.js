@@ -2,6 +2,8 @@
  * InStereo1.worklet.js — AudioWorklet processor for InStereo1 WASM replayer
  * Whole-song replayer with per-channel output for oscilloscope.
  */
+import { SongSwap } from '../shared/songSwap.js';
+
 class InStereo1Processor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -25,10 +27,19 @@ class InStereo1Processor extends AudioWorkletProcessor {
     this.lastPosRow = -1;
     // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ handle: 0 }),
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._is1_render_multi(p.handle, p.chPtrs[0], p.chPtrs[1], p.chPtrs[2], p.chPtrs[3], n),
+      close: (p) => { if (p.handle) { p.module._is1_destroy(p.handle); p.handle = 0; } },
+      replay: ['setSubsong', 'setChannelMask', 'setInstrumentParam'],
+    });
+
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
@@ -56,7 +67,7 @@ class InStereo1Processor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'swapModule': this.swapModule(data.moduleData); break;
+      case 'swapModule': if (this.handle) this.songSwap.swap(data); break;
       case 'previewLoad': this.previewLoad(data.buffer); break;
       case 'noteOn': if (this.previewHandle) this.module._is1_preview_note(this.previewHandle, data.instrument, data.note); break;
       case 'noteOff': if (this.previewHandle) this.module._is1_preview_stop(this.previewHandle); break;
@@ -75,33 +86,21 @@ class InStereo1Processor extends AudioWorkletProcessor {
     }
   }
 
-  /**
-   * An edited module takes the place of the playing one without a restart. The new module is loaded as a second handle and run
-   * silently for the frames already played, in the blocks they were played in (the replayer is deterministic); from there it is
-   * the edited module played from the start, at the position the listener is at. The old handle is freed once the new one plays.
-   */
-  swapModule(moduleData) {
-    if (!this.module || !moduleData) return;
-    const bytes = new Uint8Array(moduleData);
+  /** Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position. */
+  openEdited(data) {
+    if (!data.moduleData) return false;
+    const bytes = new Uint8Array(data.moduleData);
     const ptr = this.module._malloc(bytes.length);
-    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return; }
+    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return false; }
     this.module.HEAPU8.set(bytes, ptr);
-    const handle = this.module._is1_create(ptr, bytes.length, sampleRate);
+    this.handle = this.module._is1_create(ptr, bytes.length, sampleRate);
     this.module._free(ptr);
-    if (!handle) { this.port.postMessage({ type: 'error', message: 'is1_create failed for the swapped module' }); return; }
-    if (this.subsong > 0) this.module._is1_select_subsong(handle, this.subsong);
-    if (this.muteMask !== null) this.module._is1_set_channel_mask(handle, this.muteMask);
-    this.updateBufferViews();
-    let left = this.framesPlayed;
-    while (left > 0) {
-      const n = Math.min(this.bufferSize, left);
-      this.module._is1_render_multi(handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n);
-      left -= n;
-    }
-    if (this.handle) this.module._is1_destroy(this.handle);
-    this.handle = handle;
+    if (!this.handle) { this.port.postMessage({ type: 'error', message: 'swapModule: is1_create failed' }); return false; }
+    const tune = typeof data.subsong === 'number' && data.subsong > 0 ? data.subsong : (this.subsong || 0);
+    if (tune > 0) this.module._is1_select_subsong(this.handle, tune);
+    if (this.muteMask !== null) this.module._is1_set_channel_mask(this.handle, this.muteMask);
     this.lastPosPattern = -1; this.lastPosRow = -1;
-    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
+    return true;
   }
 
   async initWasm(rate, wasmBinary, jsCode) {
@@ -214,6 +213,7 @@ class InStereo1Processor extends AudioWorkletProcessor {
 
   process(inputs, outputs) {
     if (!this.initialized || !this.module) return true;
+    this.songSwap.step();
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0], outputR = output[1];

@@ -5,6 +5,8 @@
  * single float buffer. We deinterleave into the WebAudio output channels.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class PumaTrackerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -23,12 +25,21 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
     this.processCount = 0;
     this.muteMask = 0xFFFFFFFF;
 
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, levelsPtr: 0, _noteStartsPtr: 0 }),
+      instance: true, // the player is one global instance
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._player_render(p.interleavedPtr, n),
+      replay: ['stop', 'setSubsong', 'setChannelGain', 'setCell', 'setMuteMask'],
+    });
+
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
@@ -82,7 +93,7 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
         break;
 
       case 'swapModule':
-        this.swapModule(data.moduleData, data.subsong);
+        if (this.module) this.songSwap.swap(data);
         break;
 
       case 'seekFrames':
@@ -286,27 +297,20 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
     }
   }
 
-  /**
-   * An edited module takes the place of the playing one without a restart (G24). The player is one global instance, so the
-   * module is loaded afresh and run silently for the frames already played, in the blocks they were played in (the replayer is
-   * deterministic); from there it is the edited module played from the start, at the position the listener is at.
-   */
-  swapModule(moduleData, subsong) {
-    if (!this.module || typeof this.module._player_load !== 'function' || !moduleData) return;
-    const bytes = new Uint8Array(moduleData);
+  /** Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position. */
+  openEdited(data) {
+    if (typeof this.module._player_load !== 'function' || !data.moduleData) return false;
+    const bytes = new Uint8Array(data.moduleData);
     const malloc = this.module._malloc || this.module.malloc;
     const free = this.module._free || this.module.free;
     const ptr = malloc(bytes.length);
-    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return; }
+    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return false; }
     (this.module.HEAPU8 || new Uint8Array(this.module.wasmMemory.buffer)).set(bytes, ptr);
     this.module._player_load(ptr, bytes.length);
     free(ptr);
     this.applyMuteMask();
     this.updateBufferViews();
-    const played = this.framesPlayed;
-    this.framesPlayed = 0;
-    this.discardFrames(played);
-    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
+    return true;
   }
 
   /** Render `frames` frames and throw them away (the replayer is deterministic, so this is a seek), in playback-sized blocks. */
@@ -357,6 +361,7 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
+    this.songSwap.step();
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0];

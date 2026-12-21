@@ -46,6 +46,8 @@ export interface WorkletHarness {
   posted: Array<Record<string, unknown>>;
   /** Render `blocks` blocks of 128 frames; each block is the left then the right channel. */
   render(blocks: number): Float32Array[];
+  /** The processor itself, for a test that counts what it asks of its wasm. */
+  proc: unknown;
 }
 
 export async function openWorklet(opts: { dir: string; name: string; factory: string; worklet?: string; transformJs?: (code: string) => string }): Promise<WorkletHarness> {
@@ -99,7 +101,7 @@ export async function openWorklet(opts: { dir: string; name: string; factory: st
     }
     return out;
   };
-  return { send, posted, render };
+  return { send, posted, render, proc };
 }
 
 /** True when two rendered runs are sample-for-sample the same. */

@@ -2,6 +2,8 @@
  * SoundControl.worklet.js — AudioWorklet processor for SoundControl WASM replayer
  * Whole-song replayer with per-channel output for oscilloscope.
  */
+import { SongSwap } from '../shared/songSwap.js';
+
 class SoundControlProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -21,10 +23,19 @@ class SoundControlProcessor extends AudioWorkletProcessor {
     this.initializing = false;
     // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ handle: 0 }),
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._sc_render_multi(p.handle, p.chPtrs[0], p.chPtrs[1], p.chPtrs[2], p.chPtrs[3], n),
+      close: (p) => { if (p.handle) { p.module._sc_destroy(p.handle); p.handle = 0; } },
+      replay: ['setSubsong', 'setChannelMask', 'setCell', 'setInstrumentParam'],
+    });
+
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
@@ -69,7 +80,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
       case 'noteOff': if (this.handle) this.module._sc_key(this.handle, 0, 0); break;
       case 'setSubsong': if (this.handle) this.module._sc_select_subsong(this.handle, data.subsong); break;
       case 'setChannelMask': this.channelMask = data.mask; if (this.handle) this.module._sc_set_channel_mask(this.handle, data.mask); break;
-      case 'swapModule': this.swapModule(data.moduleData, data.subsong); break;
+      case 'swapModule': if (this.handle) this.songSwap.swap(data); break;
       case 'setCell': {        if (this.handle && this.module._sc_set_cell) {          this.module._sc_set_cell(this.handle, data.index, data.row, data.channel, data.note, data.instrument, data.effect, data.effectArg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._sc_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._sc_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }            case 'getInstrumentParam': {
         if (!this.handle || !this.module) break;
         const m = this.module;
@@ -141,34 +152,20 @@ class SoundControlProcessor extends AudioWorkletProcessor {
     } catch (error) { this.initializing = false; this.port.postMessage({ type: 'error', message: error.message }); }
   }
 
-  /**
-   * An edited module takes the place of the playing one without a restart (G24). The replayer is deterministic, so the new
-   * module is run silently for the frames the song has already played, in the blocks it was played in; from there it is the
-   * edited module played from the start, at the position the listener is at. The old handle plays until the swap, so the
-   * output never goes silent; the catch-up costs one render of the song so far.
-   */
-  swapModule(moduleData, subsong) {
-    if (!this.module || !this.handle || !moduleData) return;
-    const bytes = new Uint8Array(moduleData);
+  /** Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position. */
+  openEdited(data) {
+    if (!data.moduleData) return false;
+    const bytes = new Uint8Array(data.moduleData);
     const ptr = this.module._malloc(bytes.length);
-    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed' }); return; }
+    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return false; }
     this.module.HEAPU8.set(bytes, ptr);
-    const fresh = this.module._sc_create(ptr, bytes.length, sampleRate);
+    this.handle = this.module._sc_create(ptr, bytes.length, sampleRate);
     this.module._free(ptr);
-    if (!fresh) { this.port.postMessage({ type: 'error', message: 'swapModule: sc_create failed' }); return; }
-    const tune = typeof subsong === 'number' && subsong > 0 ? subsong : (this.subsong || 0);
-    if (tune > 0) this.module._sc_select_subsong(fresh, tune);
-    if (this.channelMask !== null) this.module._sc_set_channel_mask(fresh, this.channelMask);
-    let left = this.framesPlayed;
-    while (left > 0) {
-      const n = Math.min(this.bufferSize, left);
-      this.module._sc_render_multi(fresh, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n);
-      left -= n;
-    }
-    const old = this.handle;
-    this.handle = fresh;
-    this.module._sc_destroy(old);
-    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
+    if (!this.handle) { this.port.postMessage({ type: 'error', message: 'swapModule: sc_create failed' }); return false; }
+    const tune = typeof data.subsong === 'number' && data.subsong > 0 ? data.subsong : (this.subsong || 0);
+    if (tune > 0) this.module._sc_select_subsong(this.handle, tune);
+    if (this.channelMask !== null) this.module._sc_set_channel_mask(this.handle, this.channelMask);
+    return true;
   }
 
   updateBufferViews() {
@@ -197,6 +194,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs) {
     if (!this.initialized || !this.module || !this.handle) return true;
+    this.songSwap.step();
     if (!this.playing && this.keyHeld && !this.module._sc_key_active(this.handle)) this.keyHeld = false;
     if (!this.playing && !this.keyHeld) return true;
     const output = outputs[0];

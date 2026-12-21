@@ -4,6 +4,8 @@
  * libpt4 mixes to stereo itself, so there are no per-channel outputs.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class ProTracker4Processor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -22,10 +24,19 @@ class ProTracker4Processor extends AudioWorkletProcessor {
     this.quanta = 0;
     this.scopePtr = 0;
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, scopePtr: 0 }),
+      instance: true, // the player is one global instance
+      open: (p, data) => { p.loaded = p.loadBytes(data.moduleData); return p.loaded; },
+      render: (p, n) => p.module._player_render(p.interleavedPtr, n),
+      replay: ['stop', 'setMuteMask'],
+    });
+
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
@@ -42,7 +53,7 @@ class ProTracker4Processor extends AudioWorkletProcessor {
         }
         break;
       case 'swapModule':
-        this.swapModule(data.moduleData);
+        if (this.module) this.songSwap.swap(data);
         break;
       case 'play':
         this.playing = true;
@@ -94,21 +105,6 @@ class ProTracker4Processor extends AudioWorkletProcessor {
     return true;
   }
 
-  /**
-   * An edited module takes the place of the playing one without a restart. The edited module is opened and run silently for
-   * the frames already played, in the blocks they were played in (the replayer is deterministic); from there it is the edited
-   * module played from the start, at the position the listener is at.
-   */
-  swapModule(moduleData) {
-    if (!this.loadBytes(moduleData)) return;
-    let left = this.framesPlayed;
-    while (left > 0) {
-      const n = Math.min(this.bufferSize, left);
-      this.module._player_render(this.interleavedPtr, n);
-      left -= n;
-    }
-    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
-  }
 
   applyMuteMask() {
     if (!this.module) return;
@@ -215,7 +211,9 @@ class ProTracker4Processor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
-    if (!this.initialized || !this.module || !this.loaded || !this.playing) return true;
+    if (!this.initialized || !this.module) return true;
+    this.songSwap.step();
+    if (!this.loaded || !this.playing) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0];

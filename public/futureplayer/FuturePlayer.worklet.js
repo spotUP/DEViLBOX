@@ -5,6 +5,8 @@
  * Ring-buffered: ~563 samples/tick at 50Hz → 128-sample AudioWorklet blocks.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class FuturePlayerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -46,10 +48,23 @@ class FuturePlayerProcessor extends AudioWorkletProcessor {
     this.framesPlayed = 0;
     this.lastPostedRow = -1;
 
+    this.bufferSize = this.decodeBufSize;
+    this.songSwap = new SongSwap(this, {
+      own: () => ({
+        wasm: null, tuneLoaded: false, decodeBufPtr: 0, levelsPtr: 0, marksPtr: 0, _noteStartsPtr: 0,
+        ringL: new Float32Array(this.ringSize), ringR: new Float32Array(this.ringSize),
+      }),
+      instance: true, // the player is one global instance
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.skipFrames(n),
+      replay: ['setSubsong', 'setMuteMask', 'set-pattern-cell', 'write-byte', 'write-bytes'],
+    });
+
     this.port.onmessage = (event) => this.handleMessage(event.data);
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     switch (data.type) {
       case 'init':
         await this.initWasm(data.wasmBinary, data.jsCode);
@@ -58,7 +73,7 @@ class FuturePlayerProcessor extends AudioWorkletProcessor {
         this.loadTune(data.buffer, data.subsong);
         break;
       case 'swapModule':
-        this.swapModule(data.moduleData, data.subsong);
+        if (this.wasm && this.initialized) this.songSwap.swap(data);
         break;
       case 'play':
         this.playing = true;
@@ -202,7 +217,11 @@ class FuturePlayerProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** SongSwap's second instance of the player. */
+  async initModule(_sampleRate, wasmBinary) { await this.initWasm(wasmBinary, this.jsCode); }
+
   async initWasm(wasmBinary, jsCode) {
+    this.jsCode = jsCode;
     try {
       const factory = new Function(jsCode + '\nreturn createFuturePlayer;')();
       this.wasm = await factory({ wasmBinary });
@@ -261,32 +280,24 @@ class FuturePlayerProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * An edited module takes the place of the playing one without a restart (G24). The player is one global instance, so the
-   * module is loaded afresh and run silently, in the 1024-frame calls it was played in, up to the call holding the frame the
-   * listener is at; that call refills the ring and the frames already heard are skipped. From there it is the edited module
-   * played from the start, at the listener's position (the replayer is deterministic).
+   * Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position.
+   * The resampler's fraction stays the listener's.
    */
-  swapModule(buffer, subsong) {
-    if (!this.wasm || !this.initialized || !buffer) return;
-    const played = this.framesPlayed;
-    const frac = this.resamplePos;
-    const wasPlaying = this.playing;
-    this.loadTune(buffer, subsong);
-    if (!this.tuneLoaded) return;
-    const skip = played % this.decodeBufSize;
-    for (let left = played - skip; left > 0; left -= this.decodeBufSize) {
-      this.wasm._fp_wasm_render(this.decodeBufPtr, this.decodeBufSize);
-      this.logTickMarks(this.decodeBufSize);
-    }
-    this.playing = true;
-    this.fillRingBuffer();
-    this.playing = wasPlaying;
-    this.ringReadPos = skip;
-    this.ringAvailable -= skip;
-    this.framesPlayed = played;
-    this.resamplePos = frac;
-    this.postPlayhead();
-    this.port.postMessage({ type: 'moduleSwapped', frames: played });
+  openEdited(data) {
+    if (!data.moduleData) return false;
+    this.tuneLoaded = false;
+    this.loadTune(data.moduleData, data.subsong);
+    delete this.resamplePos;
+    return this.tuneLoaded;
+  }
+
+  /** Takes up to `n` frames out of the ring that nobody hears; the frames taken. The song is rendered in the calls it is played in. */
+  skipFrames(n) {
+    if (this.ringAvailable === 0) this.decodeBlock(this.decodeBufSize);
+    const frames = Math.min(n, this.ringAvailable);
+    this.ringReadPos = (this.ringReadPos + frames) & (this.ringSize - 1);
+    this.ringAvailable -= frames;
+    return frames;
   }
 
   resetRingBuffer() {
@@ -338,7 +349,11 @@ class FuturePlayerProcessor extends AudioWorkletProcessor {
     const space = this.ringSize - this.ringAvailable;
     if (space < this.decodeBufSize) return;
 
-    const frames = Math.min(this.decodeBufSize, space);
+    this.decodeBlock(Math.min(this.decodeBufSize, space));
+  }
+
+  /** One call of the replayer, into the ring. */
+  decodeBlock(frames) {
     this.wasm._fp_wasm_render(this.decodeBufPtr, frames);
     this.logTickMarks(frames);
 
@@ -421,6 +436,7 @@ class FuturePlayerProcessor extends AudioWorkletProcessor {
 
 
   process(inputs, outputs, parameters) {
+    this.songSwap.step();
     const output = outputs[0];
     if (!output || output.length < 2) return true;
 

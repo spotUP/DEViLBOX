@@ -9,6 +9,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { openWorklet } from './helpers/workletHarness';
 import { loadSharedWorkletScripts, songBuffer, startWorklet, stereoOutputs } from './workletHarness';
 
 loadSharedWorkletScripts();
@@ -21,6 +22,8 @@ interface Engine {
   render: string; count: number;
   start(): Msg[];
   swap(): Msg;
+  /** Set when the player's script does not end in `return` of the factory startWorklet looks for. */
+  factory?: string;
 }
 const sonix = (type: string): Msg => {
   const dir = 'sonix-smus/ACE II/Instruments';
@@ -28,22 +31,48 @@ const sonix = (type: string): Msg => {
   return { type, moduleData: song('sonix-smus/ACE II/ACE II.smus'), sidecarFiles: files.map((f) => ({ path: `sonix/Instruments/${f}`, data: song(`${dir}/${f}`) })), songPath: 'sonix/song' };
 };
 
+const PLAY: Msg = { type: 'play' };
+/** An engine that loads one file, and renders with `_player_render(pointer, frames)` unless told otherwise. */
+const plain = (dir: string, stem: string, file: string, more: Partial<Engine> = {}): Engine => ({
+  dir, stem, render: '_player_render', count: 1,
+  start: () => [{ type: 'loadModule', moduleData: song(file), subsong: 0 }, PLAY],
+  swap: () => ({ type: 'swapModule', moduleData: song(file), subsong: 0 }),
+  ...more,
+});
+const FP = 'future-player/imploder_drums.fp';
+
 const ENGINES: Record<string, Engine> = {
   Sonix: { dir: 'sonix', stem: 'Sonix', render: '_sonix_render', count: 1, start: () => [sonix('loadModule')], swap: () => sonix('swapModule') },
+  BenDaglish: plain('bd', 'Bd', 'ben-daglish/motorhead-titleandingame.bd'),
+  MusicAssembler: plain('ma', 'Ma', 'music-assembler/baseheads.ma'),
+  PumaTracker: plain('pumatracker', 'PumaTracker', 'pumatracker/liquid kids - lv1a.puma', { wasmStem: 'Pumatracker' }),
+  SidMon2: plain('sidmon2', 'Sd2', 'sidmon-2/ice7-intro.sid2'),
+  ArtOfNoise: plain('artofnoise', 'ArtOfNoise', 'art-of-noise/inside.blipp.aon', { swap: () => ({ type: 'replaceModule', moduleData: song('art-of-noise/inside.blipp.aon') }) }),
+  ProTracker4: plain('protracker4', 'ProTracker4', 'mod/libpt4-pt4x_40.mod', { factory: 'createProTracker4' }),
+  DavidWhittaker: plain('davidwhittaker', 'DavidWhittaker', 'david-whittaker/garfield2+.dw', { render: '_dw_render_multi', count: 5 }),
+  InStereo1: plain('instereo1', 'InStereo1', 'instereo!/fantasi8.is', { render: '_is1_render_multi', count: 5 }),
+  SoundControl: plain('soundcontrol', 'SoundControl', 'soundcontrol/north sea inferno ongame1.sc', { render: '_sc_render_multi', count: 5 }),
+  FuturePlayer: plain('futureplayer', 'FuturePlayer', FP, { render: '_fp_wasm_render', start: () => [{ type: 'loadTune', buffer: song(FP), subsong: 0 }, PLAY] }),
 };
 
 const PLAYED = 7500; // quanta: 20 s at 48 kHz
 const MOST_FRAMES = 48000 + 128;
 
+type Wasm = Record<string, (...a: number[]) => number>;
+interface Player { module?: Wasm; wasm?: Wasm }
+
 /** The engine with its song started, and the frames its wasm rendered since the last look. */
 async function play(e: Engine) {
-  const h = await startWorklet(e.dir, e.stem, undefined, e.wasmStem);
+  const h = e.factory
+    ? await openWorklet({ dir: e.dir, name: e.stem, factory: e.factory, worklet: `${e.stem}.worklet.js` })
+    : await startWorklet(e.dir, e.stem, undefined, e.wasmStem);
   for (const m of e.start()) await h.send(m);
-  const proc = h.proc as unknown as { process(i: unknown[], o: Float32Array[][]): boolean; module: Record<string, (...a: number[]) => number>; songSwap?: { spare: { module: Record<string, (...a: number[]) => number> } | null } };
+  const proc = h.proc as unknown as { process(i: unknown[], o: Float32Array[][]): boolean; songSwap?: { spare: Player | null } } & Player;
   let frames = 0;
   const counted = new WeakSet<object>();
   const count = () => {
-    for (const m of [proc.module, proc.songSwap?.spare?.module]) {
+    for (const p of [proc, proc.songSwap?.spare]) {
+      const m = p?.module ?? p?.wasm;
       if (!m || counted.has(m)) continue;
       counted.add(m);
       const real = m[e.render];

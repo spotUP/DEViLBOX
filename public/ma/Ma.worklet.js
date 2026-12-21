@@ -5,6 +5,8 @@
  * single float buffer. We deinterleave into the WebAudio output channels.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class MaProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -24,12 +26,21 @@ class MaProcessor extends AudioWorkletProcessor {
     // Playhead: the last row posted (the replayer's own tick count, 50 Hz, is the clock)
     this.lastPostedRow = -1;
 
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, levelsPtr: 0, noteStartsPtr: 0 }),
+      instance: true, // the player is one global instance
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._player_render(p.interleavedPtr, n),
+      replay: ['stop', 'setSubsong', 'setChannelGain', 'setCell', 'setMuteMask', 'setInstrumentParam'],
+    });
+
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
@@ -86,7 +97,7 @@ class MaProcessor extends AudioWorkletProcessor {
         break;
 
       case 'swapModule':
-        this.swapModule(data.moduleData, data.subsong);
+        if (this.module) this.songSwap.swap(data);
         break;
 
       case 'stop':
@@ -335,33 +346,23 @@ class MaProcessor extends AudioWorkletProcessor {
     }
   }
 
-  /**
-   * An edited module takes the place of the playing one without a restart (G24). The player is one global instance, so the
-   * module is loaded afresh and run silently for the frames already played, in the blocks they were played in (the replayer is
-   * deterministic); from there it is the edited module played from the start, at the position the listener is at.
-   */
-  swapModule(moduleData, subsong) {
-    if (!this.module || typeof this.module._player_init !== 'function' || !moduleData) return;
-    const bytes = new Uint8Array(moduleData);
+  /** Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position. */
+  openEdited(data) {
+    if (typeof this.module._player_init !== 'function' || !data.moduleData) return false;
+    const bytes = new Uint8Array(data.moduleData);
     const malloc = this.module._malloc || this.module.malloc;
     const free = this.module._free || this.module.free;
     const ptr = malloc(bytes.length);
-    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return; }
+    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return false; }
     (this.module.HEAPU8 || new Uint8Array(this.module.wasmMemory.buffer)).set(bytes, ptr);
     this.lastPostedRow = -1;
     this.module._player_init(ptr, bytes.length);
     free(ptr);
-    const tune = typeof subsong === 'number' && subsong > 0 ? subsong : this.subsong;
+    const tune = typeof data.subsong === 'number' && data.subsong > 0 ? data.subsong : this.subsong;
     if (tune > 0 && typeof this.module._player_set_subsong === 'function') this.module._player_set_subsong(tune);
     this.applyMuteMask();
     this.updateBufferViews();
-    let left = this.framesPlayed;
-    while (left > 0) {
-      const n = Math.min(this.bufferSize, left);
-      this.module._player_render(this.interleavedPtr, n);
-      left -= n;
-    }
-    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
+    return true;
   }
 
   updateBufferViews() {
@@ -416,6 +417,7 @@ class MaProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
+    this.songSwap.step();
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0];
