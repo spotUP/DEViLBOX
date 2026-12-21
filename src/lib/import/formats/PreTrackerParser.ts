@@ -68,65 +68,77 @@ export function isPreTrackerFormat(buffer: ArrayBuffer): boolean {
 // ── Metadata extraction (version-dependent offsets) ──────────────────────
 
 interface PrtMeta {
-  version: number;
   orderListOffset: number;
+  /** Where pattern 1 of the first subsong starts */
   patternDataOffset: number;
   instNamesOffset: number;
-  sampleNamesOffset: number;
+  /** Name slots stored before the instrument table, used or not */
+  instNameSlots: number;
+  waveNamesOffset: number;
   songName: string;
+  author: string;
+  restartPosition: number;
   numPatterns: number;
   numPositions: number;
   rowsPerPattern: number;
-  numSamples: number;
+  numInstruments: number;
   subsongCount: number;
 }
 
-function readMeta(v: DataView): PrtMeta {
-  const version = u8(v, 3);
-  const orderListOffset = u32(v, 4);
-  const patternDataOffset = u32(v, 8);
-  const instNamesOffset = u32(v, 12);
-  const sampleNamesOffset = u32(v, 16);
+/** Slots in the wave name list (MAX_WAVES in pretracker.c). */
+export const PRT_WAVE_NAME_SLOTS = 24;
 
-  const songName = readNullString(v, 20, 32);
+/** Read the header as `pre_song_init` in pretracker.c does; the player starts subsong 0. */
+export function readPrtMeta(v: DataView): PrtMeta {
+  const posd = u32(v, 0x04);
+  const patt = u32(v, 0x08);
+  const common = {
+    instNamesOffset: u32(v, 0x0c),
+    waveNamesOffset: u32(v, 0x10),
+    songName: readNullString(v, 0x14, 20),
+    author: readNullString(v, 0x28, 20),
+  };
 
-  // Metadata field offsets depend on the version / orderListOffset
-  let numPatterns: number;
-  let numPositions: number;
-  let rowsPerPattern: number;
-  let numSamples: number;
-  let subsongCount: number;
-
-  if (orderListOffset <= 67) {
-    // v0x18/0x19 — older format, no remap table
-    // Fields at slightly different offsets; metadata area starts around byte 56
-    // off4=67: bytes 60..66 contain the fields
-    numPatterns = u8(v, 61);
-    numPositions = u8(v, 62);
-    rowsPerPattern = u8(v, 63) || 64;
-    numSamples = u8(v, 64);
-    subsongCount = 0;
-  } else if (version === 0x1e) {
-    // v0x1e — newer format (off4=92)
-    numPatterns = u8(v, 61);
-    numPositions = u8(v, 62);
-    rowsPerPattern = u8(v, 64) || 64;
-    numSamples = u8(v, 65);
-    subsongCount = u8(v, 90);
-  } else {
-    // v0x1a/0x1b — standard format (off4=91)
-    numPatterns = u8(v, 61);
-    numPositions = u8(v, 62);
-    rowsPerPattern = u8(v, 63) || 64;
-    numSamples = u8(v, 64);
-    subsongCount = u8(v, 90);
+  if (u8(v, 3) === 0x1e) {
+    // One 8-byte header per subsong starts the order section: restart, patterns, steps, length, BE32 pattern offset.
+    const subsongCount = u8(v, 0x5a) || 1;
+    return {
+      ...common,
+      orderListOffset: posd + subsongCount * 8,
+      patternDataOffset: patt + u32(v, posd + 4),
+      instNameSlots: 64,
+      restartPosition: u8(v, posd),
+      numPatterns: u8(v, posd + 1),
+      rowsPerPattern: u8(v, posd + 2) || 64,
+      numPositions: u8(v, posd + 3),
+      numInstruments: Math.min(32, u8(v, 0x40)),
+      subsongCount,
+    };
   }
 
   return {
-    version, orderListOffset, patternDataOffset, instNamesOffset,
-    sampleNamesOffset, songName, numPatterns, numPositions,
-    rowsPerPattern, numSamples, subsongCount,
+    ...common,
+    orderListOffset: posd,
+    patternDataOffset: patt,
+    instNameSlots: 32,
+    restartPosition: u8(v, 0x3c),
+    numPatterns: u8(v, 0x3d),
+    numPositions: u8(v, 0x3e),
+    rowsPerPattern: u8(v, 0x3f) || 64,
+    numInstruments: u8(v, 0x40),
+    subsongCount: 1,
   };
+}
+
+/** Read a name list; a name ends at a null or after 22 characters, and the byte after it is skipped (pretracker.c). */
+export function readPrtNames(v: DataView, off: number, slots: number): { names: string[]; end: number } {
+  const names: string[] = [];
+  for (let i = 0; i < slots; i++) {
+    const name = readNullString(v, off, 22);
+    names.push(name);
+    off += name.length + 1;
+  }
+  return { names, end: off };
 }
 
 // ── Parser ───────────────────────────────────────────────────────────────
@@ -140,7 +152,7 @@ export async function parsePreTrackerFile(
   }
 
   const v = new DataView(buffer);
-  const meta = readMeta(v);
+  const meta = readPrtMeta(v);
   const NUM_CHANNELS = 4;
   const baseName = songNameFromFilename(filename);
 
@@ -234,7 +246,7 @@ export async function parsePreTrackerFile(
 
         // Map PreTracker effects to XM effect columns
         let effTyp = 0;
-        let eff = cell.effectParam;
+        const eff = cell.effectParam;
         switch (cell.effectType) {
           case 0x0: // Arpeggio (when param != 0)
             if (cell.effectParam !== 0) effTyp = 0;
@@ -289,14 +301,14 @@ export async function parsePreTrackerFile(
         importedAt: new Date().toISOString(),
         originalChannelCount: NUM_CHANNELS,
         originalPatternCount: meta.numPatterns,
-        originalInstrumentCount: meta.numSamples,
+        originalInstrumentCount: meta.numInstruments,
         prtTrackMap: posEntry.map(e => e.pattern),
         prtTransposeMap: posEntry.map(e => e.transpose),
       },
     };
   });
 
-  // ── Read instrument/sample names ─────────────────────────────────────
+  // ── Read instrument names ────────────────────────────────────────────
   // Build a shared pretracker config that all instruments reference.
   // Wave/instrument data will be populated from the WASM engine after load.
   const prtConfig: PreTrackerConfig = {
@@ -308,26 +320,22 @@ export async function parsePreTrackerFile(
     numSteps: meta.rowsPerPattern,
     subsongCount: meta.subsongCount,
     title: meta.songName,
-    author: '',
+    author: meta.author,
   };
 
   const instruments: InstrumentConfig[] = [];
-  if (meta.numSamples > 0) {
-    let nameOff = meta.sampleNamesOffset;
-    for (let i = 0; i < meta.numSamples && nameOff < buffer.byteLength; i++) {
-      const name = readNullString(v, nameOff, 64);
-      nameOff += name.length + 1;
-      instruments.push({
-        id: i + 1,
-        name: name || '',
-        type: 'synth' as const,
-        synthType: 'PreTrackerSynth' as const,
-        effects: [],
-        volume: 0,
-        pan: 0,
-        pretracker: prtConfig,
-      } as unknown as InstrumentConfig);
-    }
+  const { names } = readPrtNames(v, meta.instNamesOffset, meta.instNameSlots);
+  for (let i = 0; i < meta.numInstruments; i++) {
+    instruments.push({
+      id: i + 1,
+      name: names[i] ?? '',
+      type: 'synth' as const,
+      synthType: 'PreTrackerSynth' as const,
+      effects: [],
+      volume: 0,
+      pan: 0,
+      pretracker: prtConfig,
+    } as unknown as InstrumentConfig);
   }
 
   if (instruments.length === 0) {
@@ -372,7 +380,7 @@ export async function parsePreTrackerFile(
     instruments,
     songPositions: songPositions.length > 0 ? songPositions : [0],
     songLength: songPositions.length || 1,
-    restartPosition: 0,
+    restartPosition: meta.restartPosition,
     numChannels: NUM_CHANNELS,
     initialSpeed: 6,
     initialBPM: 125,

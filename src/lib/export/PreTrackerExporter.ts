@@ -12,7 +12,7 @@
 
 import type { Pattern } from '@/types';
 import { PreTrackerEngine } from '@/engine/pretracker/PreTrackerEngine';
-import { PRT_NOTE_OFF } from '@lib/import/formats/PreTrackerParser';
+import { PRT_NOTE_OFF, PRT_WAVE_NAME_SLOTS, readPrtMeta, readPrtNames } from '@lib/import/formats/PreTrackerParser';
 
 export interface PreTrackerExportResult {
   data: Blob;
@@ -47,7 +47,7 @@ export function encodePreTrackerCell(
 export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[], warnings: string[]): Promise<void> {
   const { parsePreTrackerFile } = await import('@lib/import/formats/PreTrackerParser');
   const original = (await parsePreTrackerFile(buf.slice().buffer as ArrayBuffer, 'x.prt')).patterns;
-  const dataOffset = new DataView(buf.buffer, buf.byteOffset).getUint32(8, false);
+  const dataOffset = readPrtMeta(new DataView(buf.buffer, buf.byteOffset, buf.byteLength)).patternDataOffset;
   patterns.forEach((pat, p) => {
     const meta = original[p]?.importMetadata;
     if (!meta) return;
@@ -100,51 +100,16 @@ export async function exportAsPreTracker(
   const view = new DataView(buf.buffer);
   const warnings: string[] = [];
 
-  // Parse header to find section offsets
-  const version = buf[3];
-  const instNamesOffset = view.getUint32(0x0C, false);
-  const numInstruments = buf[0x40];
+  const header = readPrtMeta(view);
+  const numInstruments = header.numInstruments;
   const numWaves = buf[0x41];
 
-  // Find wave info offset by scanning past instrument names + inst info + inst patterns
-  // This is complex due to variable-length name strings, so we locate it by
-  // finding the first WaveInfo block in the original file.
-  //
-  // Strategy: for each wave, the WASM keeps a pointer into the original prt_data.
-  // We can't access those pointers from JS. Instead, we scan the file for
-  // wave info blocks by looking for the pattern that matches the loaded data.
-  //
-  // Simpler approach: skip instrument names, then instrument infos, then
-  // instrument patterns, and we land at the wave info block.
+  // Instrument info table (8 bytes each) follows the instrument names
+  const instInfoOffset = readPrtNames(view, header.instNamesOffset, header.instNameSlots).end;
 
-  let ptr = instNamesOffset;
-  const maxInstNames = version === 0x1E ? 64 : 32;
-
-  // Skip instrument names (null-terminated, max 23 chars each)
-  for (let i = 0; i < maxInstNames; i++) {
-    let remaining = 22;
-    while (ptr < buf.length && buf[ptr] !== 0 && remaining > 0) {
-      ptr++;
-      remaining--;
-    }
-    if (ptr < buf.length) ptr++; // skip null
-  }
-
-  // Instrument info table (8 bytes each)
-  const instInfoOffset = ptr;
-  ptr += numInstruments * 8;
-
-  // Instrument pattern data (variable size per instrument)
-  for (let i = 0; i < numInstruments; i++) {
-    const steps = buf[instInfoOffset + i * 8 + 7]; // pattern_steps is at offset +7
-    ptr += steps * 3;
-  }
-
-  // Align to even address
-  if (ptr & 1) ptr++;
-
-  // Wave info table (42 bytes each)
-  const waveInfoOffset = ptr;
+  // Wave info table (42 bytes each) follows the wave names, on an even address
+  const waveNamesEnd = readPrtNames(view, header.waveNamesOffset, PRT_WAVE_NAME_SLOTS).end;
+  const waveInfoOffset = waveNamesEnd + (waveNamesEnd & 1);
 
   // Patch wave info blocks
   for (let w = 0; w < numWaves; w++) {
