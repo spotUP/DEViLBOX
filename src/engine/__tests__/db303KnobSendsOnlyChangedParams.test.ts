@@ -43,4 +43,19 @@ describe('DB303 knob sends only changed params', () => {
     synth.applyConfig(tb);
     expect(sent.map((m) => m.paramId)).toContain('cutoff');
   });
+
+  it('a MIDI / automation move keeps the Wide range', () => {
+    const { synth, sent } = makeSynth();
+    const tb: TB303Config = structuredClone(DEFAULT_TB303);
+    synth.applyConfig({ ...tb, devilFish: { ...tb.devilFish!, extendedCutoff: true, extendedEnvMod: true } });
+    sent.length = 0;
+    synth.set('cutoff', 1);
+    synth.set('envMod', 1);
+    expect(sent.map((m) => [m.paramId, Math.round(m.value)])).toEqual([['cutoffHz', 5000], ['envModPercent', 300]]);
+    synth.applyConfig(tb);
+    sent.length = 0;
+    synth.set('cutoff', 0.9);
+    synth.set('envMod', 0.9);
+    expect(sent.map((m) => m.paramId)).toEqual(['cutoff', 'envMod']);
+  });
 });

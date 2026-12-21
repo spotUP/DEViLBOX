@@ -8,6 +8,7 @@ import {
   type WASMAssetsCache,
 } from '@/engine/wasm/WASMSingletonBase';
 import { tb303OverdriveToParams } from './overdriveParams';
+import { wideCutoffHz, wideEnvModPercent } from './wideRange';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /**
@@ -132,6 +133,9 @@ export class DB303Synth implements DevilboxSynth {
   private _pendingParams: Array<{ paramId: string; value: number }> = [];
   // Decay bookkeeping for applyConfig: what the WASM was last given, and the
   // normalDecay value the last config carried (to tell which knob moved).
+  /** Wide toggles from the last applied config: they set the range of every cutoff / env mod write, MIDI included. */
+  private _wideCutoff = false;
+  private _wideEnvMod = false;
   private _appliedDecay: number | undefined;
   private _appliedNormalDecay: number | undefined;
   private _configNormalDecay: number | undefined;
@@ -401,6 +405,16 @@ export class DB303Synth implements DevilboxSynth {
     });
   }
 
+  private applyCutoffKnob(knob: number): void {
+    if (this._wideCutoff) this.setCutoffHz(wideCutoffHz(knob));
+    else this.setCutoff(knob);
+  }
+
+  private applyEnvModKnob(knob: number): void {
+    if (this._wideEnvMod) this.setEnvModPercent(wideEnvModPercent(knob));
+    else this.setEnvMod(knob);
+  }
+
   /**
    * Universal single-parameter API (implements DevilboxSynth.set).
    * All continuous values are 0-1 normalized. The synth owns all internal
@@ -409,9 +423,9 @@ export class DB303Synth implements DevilboxSynth {
   set(param: string, value: number): void {
     if (db303TraceEnabled()) console.log(`[DB303:set] ${param} = ${value}`);
     switch (param) {
-      case 'cutoff':        this.setCutoff(value); break;
+      case 'cutoff':        this.applyCutoffKnob(value); break;
       case 'resonance':     this.setResonance(value); break;
-      case 'envMod':        this.setEnvMod(value); break;
+      case 'envMod':        this.applyEnvModKnob(value); break;
       case 'decay':         this.setDecay(value); break;
       case 'accent':        this.setAccent(value); break;
       case 'tuning':        this.setTuning(value); break;
@@ -976,26 +990,15 @@ export class DB303Synth implements DevilboxSynth {
     // Default is 1.0 — lower values attenuate but user should still have control.
     if (tb.volume !== undefined) this.setVolume(tb.volume);
 
-    // Filter — check extendedCutoff (Wide toggle) for Hz mode
+    this._wideCutoff = !!tb.devilFish?.extendedCutoff;
+    this._wideEnvMod = !!tb.devilFish?.extendedEnvMod;
     if (tb.filter) {
-      if (tb.devilFish?.extendedCutoff) {
-        // Wide mode: 0-1 knob → 10-5000 Hz (logarithmic, matching reference)
-        const hz = 10 * Math.pow(500, tb.filter.cutoff);
-        this.setCutoffHz(hz);
-      } else {
-        this.setCutoff(tb.filter.cutoff);
-      }
+      this.applyCutoffKnob(tb.filter.cutoff);
       this.setResonance(tb.filter.resonance);
     }
 
-    // Filter envelope — check extendedEnvMod (Wide toggle) for percent mode
     if (tb.filterEnvelope) {
-      if (tb.devilFish?.extendedEnvMod) {
-        // Wide mode: 0-1 knob → 0-300% (linear, matching reference)
-        this.setEnvModPercent(tb.filterEnvelope.envMod * 300);
-      } else {
-        this.setEnvMod(tb.filterEnvelope.envMod);
-      }
+      this.applyEnvModKnob(tb.filterEnvelope.envMod);
       // Decay and Devil Fish normalDecay are ONE WASM parameter. Whichever the
       // config changed since the last apply wins; re-sending the unchanged one
       // would overwrite the knob that just moved (MIDI/automation write only
