@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { makeSaturationCurve, softDriveK, fuzzDriveK } from '@/lib/audio/saturationCurve';
 
-const { WaveShaper, Distortion, Chebyshev, BitCrusher } = vi.hoisted(() => {
+const { WaveShaper, Distortion } = vi.hoisted(() => {
   class Node { dispose = () => {}; connect = () => this; }
   class WaveShaper extends Node {
     oversample = 'none';
@@ -23,17 +23,9 @@ const { WaveShaper, Distortion, Chebyshev, BitCrusher } = vi.hoisted(() => {
     opts: unknown;
     constructor(opts: unknown) { super(); this.opts = opts; }
   }
-  class Chebyshev extends Node {
-    opts: { order: number };
-    constructor(opts: { order: number }) { super(); this.opts = opts; }
-  }
-  class BitCrusher extends Node {
-    bits: number;
-    constructor(bits: number) { super(); this.bits = bits; }
-  }
-  return { WaveShaper, Distortion, Chebyshev, BitCrusher };
+  return { WaveShaper, Distortion };
 });
-vi.mock('tone', () => ({ WaveShaper, Distortion, Chebyshev, BitCrusher }));
+vi.mock('tone', () => ({ WaveShaper, Distortion }));
 
 import { createWobbleFilterDrive, createWobbleDistortion } from '../../engine/factories/wobbleBassSaturation';
 
@@ -88,9 +80,13 @@ describe('the WobbleBass saturation stages', () => {
     expect(at(fuzz, 1)).toBeLessThan(at(soft, 1));
   });
 
-  it("'hard' and 'bitcrush' are unchanged, and a disabled section has no stage", () => {
-    expect(createWobbleDistortion({ ...preset, type: 'hard' })).toBeInstanceOf(Chebyshev);
-    expect(createWobbleDistortion({ ...preset, type: 'bitcrush' })).toBeInstanceOf(BitCrusher);
+  it("'hard' keeps silence silent and never spikes at full scale, at every drive; a disabled section has no stage", () => {
+    for (let drive = 0; drive <= 100; drive++) {
+      const { curve } = createWobbleDistortion({ ...preset, type: 'hard', drive }) as unknown as { curve: (x: number) => number };
+      expect(curve(0)).toBeCloseTo(0, 9);
+      for (let x = -1; x <= 1; x += 0.01) expect(Math.abs(curve(x))).toBeLessThan(1.5);
+    }
+    expect(createWobbleDistortion({ ...preset, type: 'bitcrush' })).toBeInstanceOf(WaveShaper);
     expect(createWobbleDistortion({ ...preset, type: 'soft', enabled: false })).toBeNull();
   });
 

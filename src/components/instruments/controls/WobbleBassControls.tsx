@@ -79,10 +79,10 @@ const Section: React.FC<{ label: string; controls?: React.ReactNode; children: R
 );
 
 const KnobWrap: React.FC<{ label: string; value: number; min: number; max: number; onChange: (v: number) => void;
-  step?: number; fmt?: (v: number) => string; bipolar?: boolean; color?: string; size?: 'sm' | 'md' }> = (
-  { label, value, min, max, onChange, step, fmt, bipolar, color, size }) => (
+  step?: number; fmt?: (v: number) => string; bipolar?: boolean; logarithmic?: boolean; color?: string; size?: 'sm' | 'md' }> = (
+  { label, value, min, max, onChange, step, fmt, bipolar, logarithmic, color, size }) => (
   <Knob value={value} min={min} max={max} onChange={onChange} label={label} size={size ?? 'md'}
-    color={color ?? ACCENT} step={step} formatValue={fmt} bipolar={bipolar} />
+    color={color ?? ACCENT} step={step} formatValue={fmt} bipolar={bipolar} logarithmic={logarithmic} />
 );
 
 /* ── main component ──────────────────────────────────────── */
@@ -186,7 +186,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
           <BtnGroup items={FILTER_TYPES} labels={FILTER_LABELS} value={config.filter.type} onSelect={v => set(['filter', 'type'], v)} />
           <BtnGroup items={ROLLOFFS.map(String)} value={String(config.filter.rolloff)} onSelect={v => set(['filter', 'rolloff'], parseInt(v))} />
         </>}>
-          <KnobWrap label="Cutoff" value={config.filter.cutoff} min={20} max={20000} onChange={v => set(['filter', 'cutoff'], v)} fmt={hz} />
+          <KnobWrap label="Cutoff" value={config.filter.cutoff} min={20} max={20000} onChange={v => set(['filter', 'cutoff'], v)} fmt={hz} logarithmic />
           <KnobWrap label="Reso" value={config.filter.resonance} min={0} max={100} onChange={v => set(['filter', 'resonance'], v)} fmt={pct} />
           <KnobWrap label="Drive" value={config.filter.drive} min={0} max={100} onChange={v => set(['filter', 'drive'], v)} fmt={pct} />
           <KnobWrap label="Key Trk" value={config.filter.keyTracking} min={0} max={100} onChange={v => set(['filter', 'keyTracking'], v)} fmt={pct} />
