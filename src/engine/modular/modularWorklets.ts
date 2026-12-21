@@ -9,6 +9,7 @@ const PROCESSOR = 'devilbox-modular';
 type Kind =
   | 'env' // key velocity, gate, retrigger -> attack, decay, sustain and release in straight lines
   | 'lfo' // sync, rate in Hz -> wave of -1 to 1
+  | 'clock' // clock -> silence; posts the context time of every tick
   | 'hold'; // signal, clock, key press -> the last sample taken
 
 type State = Record<string, number>;
@@ -74,6 +75,10 @@ const SOURCE = `function () {
         default: return Math.sin(2 * Math.PI * p);
       }
     }
+    clock(clock) {
+      if (this.rises(0, clock)) this.port.postMessage(currentTime);
+      return 0;
+    }
     hold(signal, clock, key) {
       const tick = this.rises(1, clock);
       const pressed = this.rises(2, key);
@@ -112,7 +117,7 @@ export interface ModularWorklet {
  * module stays on its built-in nodes.
  */
 export function startModularWorklet(
-  ctx: BaseAudioContext, kind: Kind, inputs: AudioNode[], state: State, onReady: (node: AudioNode) => void,
+  ctx: BaseAudioContext, kind: Kind, inputs: AudioNode[], state: State, onReady: (node: AudioWorkletNode) => void,
 ): ModularWorklet {
   const current = { ...state };
   let node: AudioWorkletNode | null = null;

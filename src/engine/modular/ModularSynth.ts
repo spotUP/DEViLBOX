@@ -13,6 +13,7 @@ import { cableKey } from './ModularGraphBuilder';
 import { ModuleRegistry } from './ModuleRegistry';
 import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '../../utils/audio-context';
 import { registerBuiltInModules } from './modules';
+import { ARP_CHORD } from './modules/ArpeggiatorModule';
 
 export class ModularSynth implements DevilboxSynth {
   readonly name = 'ModularSynth';
@@ -20,6 +21,7 @@ export class ModularSynth implements DevilboxSynth {
   private ctx: AudioContext;
   private voices: ModularVoice[] = [];
   private activeVoices = new Map<number, ModularVoice>(); // noteNumber → voice
+  private heldKeys = new Set<number>(); // also the keys that have no voice of their own
   private config: ModularPatchConfig;
   private connectionManager: ModularConnectionManager;
   private sharedModules = new Map<string, ModuleInstance>(); // Shared module instances
@@ -90,6 +92,7 @@ export class ModularSynth implements DevilboxSynth {
     if ((next.polyphony || 1) !== (prev.polyphony || 1)) {
       this.voices.forEach((v) => v.dispose());
       this.activeVoices.clear();
+      this.heldKeys.clear();
       this.initializeVoices();
       return;
     }
@@ -136,15 +139,25 @@ export class ModularSynth implements DevilboxSynth {
     this.voices.forEach((voice) => voice.setParameter(moduleId, paramId, value));
   }
 
+  /** An arpeggiator with a cable plays its notes on one voice, which sounds as long as any key is held. */
+  private get playsArpeggio(): boolean {
+    return this.config.modules.some((m) => m.descriptorId === 'Arpeggiator'
+      && Math.floor(m.parameters.pattern ?? 0) !== ARP_CHORD
+      && this.config.connections.some((c) => c.source.moduleId === m.id));
+  }
+
   /**
    * Trigger a note on (allocate voice and gate on)
    */
   triggerAttack(note: number, time: number = this.ctx.currentTime, velocity: number = 1): void {
     // The same note again retriggers its own voice; otherwise the free voice released longest ago; otherwise
     // steal the oldest held note.
-    let voice = this.activeVoices.get(note);
+    this.heldKeys.add(note);
+    const arpeggioKey = this.playsArpeggio ? this.activeVoices.keys().next().value : undefined;
+    const ownKey = arpeggioKey ?? note;
+    let voice = this.activeVoices.get(ownKey);
     if (voice) {
-      this.activeVoices.delete(note);
+      this.activeVoices.delete(ownKey);
     } else {
       voice = this.voices.filter((v) => !v.isActive).sort((a, b) => a.releasedAt - b.releasedAt)[0];
     }
@@ -168,11 +181,12 @@ export class ModularSynth implements DevilboxSynth {
    * Trigger a note off (gate off)
    */
   triggerRelease(note: number, time: number = this.ctx.currentTime): void {
-    const voice = this.activeVoices.get(note);
-    if (voice) {
-      voice.noteOff(time);
-      this.activeVoices.delete(note);
-    }
+    this.heldKeys.delete(note);
+    const released = !this.playsArpeggio ? [note] : this.heldKeys.size === 0 ? [...this.activeVoices.keys()] : [];
+    released.forEach((key) => {
+      this.activeVoices.get(key)?.noteOff(time);
+      this.activeVoices.delete(key);
+    });
     // Also for a key whose voice was stolen: a shared module follows the keys, not the voices.
     const midi = noteToMidi(noteToFrequency(note));
     this.sharedModules.forEach((module) => module.gateOff?.(time, midi));
@@ -217,6 +231,7 @@ export class ModularSynth implements DevilboxSynth {
    * Release all active voices (panic button, song stop, etc.)
    */
   releaseAll(): void {
+    this.heldKeys.clear();
     for (const midiNote of this.activeVoices.keys()) {
       this.triggerRelease(midiNote);
     }

@@ -7,6 +7,14 @@
 
 import type { ModuleDescriptor, ModuleInstance, ModulePort } from '../../../types/modular';
 import { useTransportStore } from '../../../stores/useTransportStore';
+import { startModularWorklet, type ModularWorklet } from '../modularWorklets';
+
+/** Pattern in which all held keys sound together; in every other one a single note sounds at a time. */
+export const ARP_CHORD = 6;
+/** Step length in beats over the Rate knob: whole note to 32nd. */
+const STEP_BEATS = [4, 2, 1, 0.5, 0.25, 0.125];
+/** Seconds; the gate at Gate Length 0, long enough to start an envelope. */
+const SHORTEST_GATE = 0.005;
 
 export const ArpeggiatorDescriptor: ModuleDescriptor = {
   id: 'Arpeggiator',
@@ -54,120 +62,123 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
     let currentOctaves = 1;
     let currentRate = 0.5;
     let currentGateLength = 0.5;
-    let intervalId: ReturnType<typeof setInterval> | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let steppedAt = 0; // when the current step was due, in ms
+    let clock: ModularWorklet | null = null;
+    let clocked = false; // the Clock In cable makes the steps, not the timer
+    let tickedAt = -Infinity; // context time of the last clock tick
 
-    /**
-     * Get note sequence based on pattern
-     */
+    /** The notes of one round, each octave after the one below it. */
     function getNoteSequence(): number[] {
-      if (heldNotes.length === 0) return [];
+      const overOctaves = (notes: number[]): number[] =>
+        Array.from({ length: currentOctaves }, (_, oct) => notes.map((n) => n + 12 * oct)).flat();
+      const up = overOctaves([...heldNotes].sort((a, b) => a - b));
+      const down = [...up].reverse();
 
-      const sorted = [...heldNotes].sort((a, b) => a - b);
-      let sequence: number[] = [];
-
-      // Generate base pattern
       switch (currentPattern) {
-        case 0: // Up
-          sequence = sorted;
-          break;
-
         case 1: // Down
-          sequence = [...sorted].reverse();
-          break;
-
+          return down;
         case 2: // Up-Down
-          sequence = [...sorted, ...[...sorted].reverse().slice(1, -1)];
-          break;
-
+          return [...up, ...down.slice(1, -1)];
         case 3: // Down-Up
-          const rev = [...sorted].reverse();
-          sequence = [...rev, ...sorted.slice(1, -1)];
-          break;
-
+          return [...down, ...up.slice(1, -1)];
         case 4: // Random
-          sequence = sorted.map(() => sorted[Math.floor(Math.random() * sorted.length)]);
-          break;
-
+          return [up[Math.floor(Math.random() * up.length)]];
         case 5: // Order Played
-          sequence = heldNotes;
-          break;
-
-        case 6: // Chord (all at once)
-          sequence = sorted;
-          break;
-
-        case 7: // Octave Up
-          sequence = sorted;
-          for (let oct = 1; oct < currentOctaves; oct++) {
-            sequence = [...sequence, ...sorted.map((n) => n + 12 * oct)];
-          }
-          break;
+          return overOctaves(heldNotes);
+        case ARP_CHORD: // every voice plays its own key, so only the octave moves
+          return overOctaves([lastKey]);
+        default: // Up, Octave Up
+          return up;
       }
-
-      return sequence;
     }
 
     /** Pitch output in V/Oct, relative to the key the oscillators already play. */
-    function updateCv() {
-      cvOut.offset.value = currentNote === null ? 0 : (currentNote - lastKey) / 12;
+    function updateCv(at = ctx.currentTime) {
+      const octaves = currentNote === null ? 0 : (currentNote - lastKey) / 12;
+      if (at > ctx.currentTime) cvOut.offset.setValueAtTime(octaves, at);
+      else cvOut.offset.value = octaves;
     }
 
-    /**
-     * Advance arpeggiator step
-     */
-    function step() {
-      const sequence = getNoteSequence();
-      if (sequence.length === 0) {
-        gateOut.offset.value = 0;
-        return;
-      }
-
-      // Get current note
-      const note = sequence[currentIndex % sequence.length];
-
-      // Output CV (pitch) and gate
-      currentNote = note;
-      updateCv();
-      gateOut.offset.value = 1;
-
-      // Schedule gate off
-      const gateBpm = useTransportStore.getState().bpm ?? 120;
-      const gateTime = (60 / gateBpm) * currentGateLength * 1000;
-      setTimeout(() => {
-        gateOut.offset.value = 0;
-      }, gateTime);
-
-      // Advance to next note
-      currentIndex++;
-    }
-
-    /**
-     * Start arpeggiator
-     */
-    function start() {
-      if (intervalId) stop();
-
-      // Calculate interval based on rate (maps to note divisions)
+    /** Length of a step in seconds at the tempo of this moment. */
+    function stepSeconds(): number {
       const bpm = useTransportStore.getState().bpm ?? 120;
-      const quarterNoteMs = (60 / bpm) * 1000;
-      const divisions = [4, 2, 1, 0.5, 0.25, 0.125]; // Whole to 32nd notes
-      const divisionIndex = Math.floor(currentRate * (divisions.length - 1));
-      const intervalMs = quarterNoteMs * divisions[divisionIndex];
-
-      intervalId = setInterval(step, intervalMs);
+      return (60 / bpm) * STEP_BEATS[Math.floor(currentRate * (STEP_BEATS.length - 1))];
     }
 
-    /**
-     * Stop arpeggiator
-     */
-    function stop() {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
+    /** Play the next note; the gate is open for its part of `seconds`. */
+    function step(seconds: number, at = ctx.currentTime) {
+      const sequence = getNoteSequence();
+      currentNote = sequence[currentIndex % sequence.length];
+      currentIndex++;
+      updateCv(at);
+      gateOut.offset.cancelScheduledValues(at);
+      gateOut.offset.setValueAtTime(1, at);
+      // At full length the next step takes over an open gate, so the notes are tied.
+      if (currentGateLength < 1) {
+        gateOut.offset.setValueAtTime(0, at + Math.max(SHORTEST_GATE, seconds * currentGateLength));
       }
-      gateOut.offset.value = 0;
+    }
+
+    /** Plan the next step from the one before, so late timers do not add up. */
+    function schedule() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        const due = steppedAt + stepSeconds() * 1000;
+        const now = performance.now();
+        steppedAt = now - due > 100 ? now : due; // after a long stall go on from here, do not catch up
+        step(stepSeconds());
+        schedule();
+      }, Math.max(0, steppedAt + stepSeconds() * 1000 - performance.now()));
+    }
+
+    function stopTimer() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    }
+
+    /** The first step sounds at the key press, which a song may plan a little ahead. */
+    function start(at = ctx.currentTime) {
+      const ahead = Math.max(0, at - ctx.currentTime);
+      steppedAt = performance.now() + ahead * 1000;
+      step(stepSeconds(), ctx.currentTime + ahead);
+      schedule();
+    }
+
+    function stop(at = ctx.currentTime) {
+      stopTimer();
+      const time = Math.max(at, ctx.currentTime);
+      gateOut.offset.cancelScheduledValues(time);
+      gateOut.offset.setValueAtTime(0, time);
       currentIndex = 0;
       currentNote = null;
+    }
+
+    /** A tick of the Clock In cable: the step is as long as the time since the tick before. */
+    function tick(time: number) {
+      const sinceLast = time - tickedAt;
+      tickedAt = time;
+      if (clocked && heldNotes.length > 0) step(Number.isFinite(sinceLast) ? sinceLast : stepSeconds());
+    }
+
+    function setClockCabled(cabled: boolean) {
+      if (cabled === !!clock) return;
+      if (cabled) {
+        clock = startModularWorklet(ctx, 'clock', [clockInput], {}, (node) => {
+          node.port.onmessage = ({ data }: MessageEvent<number>) => tick(data);
+          // It gives silence; the cables only make sure that the browser runs it.
+          node.connect(gateOut.offset);
+          node.connect(cvOut.offset);
+          clocked = true;
+          stopTimer();
+        });
+        return;
+      }
+      clock?.dispose();
+      clock = null;
+      clocked = false;
+      tickedAt = -Infinity;
+      if (heldNotes.length > 0 && !timer) start();
     }
 
     return {
@@ -178,9 +189,7 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
         switch (paramId) {
           case 'rate':
             currentRate = value;
-            if (intervalId) {
-              start(); // Restart with new rate
-            }
+            if (timer) schedule(); // the step that is running gets the new length
             break;
 
           case 'pattern':
@@ -194,6 +203,10 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
 
           case 'gateLength':
             currentGateLength = value;
+            break;
+
+          case 'cabled:clock':
+            setClockCabled(value > 0);
             break;
         }
       },
@@ -213,29 +226,29 @@ export const ArpeggiatorDescriptor: ModuleDescriptor = {
         }
       },
 
-      gateOn: (_time: number, _velocity: number, note?: number) => {
+      gateOn: (time: number, _velocity: number, note?: number) => {
         if (note === undefined) return;
         // When a note is held, add to arpeggiator
         if (!heldNotes.includes(note)) {
           heldNotes.push(note);
         }
+        // The chord moves with the keys; any other pattern stays on the note of its step.
+        if (currentPattern === ARP_CHORD && currentNote !== null) currentNote += note - lastKey;
         lastKey = note;
-        updateCv();
+        updateCv(time);
 
-        // Start arpeggiator if not running
-        if (!intervalId && heldNotes.length > 0) {
-          start();
-        }
+        if (!timer && !clocked) start(time); // a clock cable gives the first step on its next tick
       },
 
-      gateOff: (_time: number, note?: number) => {
+      gateOff: (time: number, note?: number) => {
         heldNotes = note === undefined ? [] : heldNotes.filter((held) => held !== note);
         // When all notes released, stop arpeggiator
-        if (heldNotes.length === 0) stop();
+        if (heldNotes.length === 0) stop(time);
       },
 
       dispose: () => {
         stop();
+        clock?.dispose();
         gateOut.stop();
         gateOut.disconnect();
         cvOut.stop();
