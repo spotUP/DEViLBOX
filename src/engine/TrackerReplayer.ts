@@ -1643,20 +1643,23 @@ export class TrackerReplayer {
           try {
             const engine = getToneEngine();
             const config = this.instrumentMap.get(chanInst);
-            if (config) engine.triggerNoteRelease(chanInst, 'C4', time, config, ch);
+            if (config && channel.lastPlayedNoteName) engine.triggerNoteRelease(chanInst, channel.lastPlayedNoteName, time, config, ch);
           } catch { /* ToneEngine not ready */ }
+          channel.lastPlayedNoteName = null;
           channel.instrument = null;
         }
         continue;
       }
 
-      // Case 2: Note-off → release synth
+      // Case 2: Note-off: release the note this channel played. A synth that releases by note name
+      // (WobbleBass, PolySynth-based, Sampler) ignores a release of any other note.
       if (row.note === 97 && wasPlayingSynth) {
         try {
           const engine = getToneEngine();
           const config = this.instrumentMap.get(chanInst);
-          if (config) engine.triggerNoteRelease(chanInst, 'C4', time, config, ch);
+          if (config && channel.lastPlayedNoteName) engine.triggerNoteRelease(chanInst, channel.lastPlayedNoteName, time, config, ch);
         } catch { /* ToneEngine not ready */ }
+        channel.lastPlayedNoteName = null;
         continue;
       }
 

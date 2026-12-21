@@ -280,6 +280,26 @@ describe('per-channel native synth routing (TB303 on tracker channel 3)', () => 
     expect(state.instruments.get(key(9, 0))).not.toBe(state.instruments.get(key(9, 1)));
   });
 
+  // Owner 2026-12-21: WobbleBass ignored the pattern note-off (===) while a released computer key stopped it.
+  it('releases a WobbleBass pattern note-off on the tracker channel instance that played the note', async () => {
+    factory.createInstrument.mockReset();
+    const instruments: ReturnType<typeof fakeInstrument>[] = [];
+    factory.createInstrument.mockImplementation(() => { const i = fakeInstrument(); instruments.push(i); return i; });
+    const { engine, state } = makeEngine();
+    const wobble = { id: 9, name: 'wobble', synthType: 'WobbleBass', effects: [] } as unknown as InstrumentConfig;
+
+    engine.getInstrument(9, wobble);
+    await state.pendingEffectChains.get(key(9, SHARED));
+    engine.triggerNote(9, 'C2', 0, 0, 1, wobble, false, false, 0);
+    await state.pendingEffectChains.get(key(9, 0));
+    engine.triggerNoteRelease(9, 'C2', 0.5, wobble, 0);
+
+    const attacked = instruments.filter((i) => i.triggerAttack.mock.calls.length > 0);
+    expect(attacked).toHaveLength(1);
+    expect(attacked[0].triggerRelease).toHaveBeenCalled();
+    expect(attacked[0].triggerRelease.mock.calls[0][0]).toBe('C2');
+  });
+
   it('keeps pooled chip synths and live-voice channels on the shared instance into synthBus', async () => {
     factory.createInstrument.mockReset();
     const instruments: ReturnType<typeof fakeInstrument>[] = [];
