@@ -1,0 +1,275 @@
+/**
+ * Measuring tool for the dead-control audit (thoughts/shared/research/dead-controls-audit-2026-12-21.md).
+ * Runs only when asked: DEAD_CONTROLS_OUT=<file.jsonl> [DEAD_CONTROLS_SYNTHS=MonoSynth,Synare] npx vitest run <this file>
+ *
+ * Every probe renders offline: note 1 at 0.02 s, the change at 0.3 s while it is held, note 2 at 0.6 s. The render is
+ * compared with one that makes no change, so "held" and "next" say which note heard it. One JSON line per synth,
+ * written as it finishes; a synth already in the file is skipped.
+ */
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { describe, it, beforeAll } from 'vitest';
+import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from '@/test/audio/realWebAudio';
+import { fft } from '@/components/instruments/curves/spectrumMath';
+import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
+import type { ControlDescriptor } from '@/types/synthPanel';
+
+const OUT = process.env.DEAD_CONTROLS_OUT;
+const ONLY = process.env.DEAD_CONTROLS_SYNTHS?.split(',');
+const PARTS = (process.env.DEAD_CONTROLS_PARTS ?? 'lane,midi,xy,panel').split(',');
+const RATE = 44100;
+const SECONDS = 1.1;
+const EDIT_AT = 0.3;
+const NEXT_AT = 0.6;
+const ID = 1;
+const BUDGET_MS = 100_000;
+
+interface Diff { band: number; level: number; same: boolean }
+/** `made`: the synth built with the value (panel only). `met`: probed with every switch on and every amount up. */
+interface Row { part: string; key: string; value: unknown; held: Diff; next: Diff; made?: Diff; met?: true; recreated: boolean; error?: string }
+
+/** Largest third-octave difference (dB, bands within 40 dB of the loudest) and level difference between two windows. */
+function compare(a: Float32Array, b: Float32Array, from: number, to: number): Diff {
+  const i0 = Math.round(from * RATE);
+  const i1 = Math.round(to * RATE);
+  let same = true;
+  let ea = 0;
+  let eb = 0;
+  for (let i = i0; i < i1; i++) {
+    if (Math.abs(a[i] - b[i]) > 1e-6) same = false;
+    ea += a[i] * a[i];
+    eb += b[i] * b[i];
+  }
+  const db = (e: number) => 10 * Math.log10(e + 1e-12);
+  const bands = (x: Float32Array): number[] => {
+    const n = 8192;
+    const re = new Float64Array(n);
+    const im = new Float64Array(n);
+    for (let i = 0; i < n; i++) re[i] = (x[i0 + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+    fft(re, im);
+    const out = new Array<number>(28).fill(0);
+    for (let k = 4; k < n / 2; k++) {
+      const band = Math.floor(3 * Math.log2((k * RATE) / n / 25));
+      if (band >= 0 && band < 28) out[band] += re[k] * re[k] + im[k] * im[k];
+    }
+    return out.map(db);
+  };
+  const A = bands(a);
+  const B = bands(b);
+  const top = Math.max(...A, ...B);
+  let band = 0;
+  A.forEach((v, i) => { if (Math.max(v, B[i]) > top - 40) band = Math.max(band, Math.abs(Math.max(v, top - 60) - Math.max(B[i], top - 60))); });
+  return { band: +band.toFixed(2), level: +(db(eb) - db(ea)).toFixed(2), same };
+}
+
+const setPath = (base: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> => {
+  const [head, ...rest] = path.split('.');
+  const child = base[head];
+  return { ...base, [head]: rest.length ? setPath((child ?? {}) as Record<string, unknown>, rest.join('.'), value) : value };
+};
+
+/** Numbers and switches in the instrument's own config, for a synth whose editor is not a declared layout. */
+const leaves = (value: unknown, path = ''): Array<[string, number | boolean]> => {
+  if (typeof value === 'number' || typeof value === 'boolean') return [[path, value]];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  return Object.entries(value).flatMap(([k, v]) => leaves(v, path ? `${path}.${k}` : k));
+};
+const NOT_SOUND = new Set(['id', 'name', 'type', 'synthType', 'effects', 'metadata', 'sample', 'currentPreset', 'volume', 'pan', 'monophonic', 'isLive', 'lfo']);
+
+const controlValues = (c: ControlDescriptor): unknown[] => {
+  switch (c.type) {
+    case 'toggle': return [true, false];
+    case 'switch3way': return [0, 1, 2];
+    case 'select': return c.options.map((o) => o.value).slice(0, 6);
+    default: return [c.min ?? 0, c.max ?? 1];
+  }
+};
+
+describe.skipIf(!OUT)('dead control probe', () => {
+  /* eslint-disable @typescript-eslint/no-explicit-any -- reaches private engine maps to plant an offline instance */
+  let m: any;
+  beforeAll(async () => {
+    installRealWebAudio();
+    resolveWorkletsFromPublic();
+    servePublicToFetch();
+    globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 0)) as never;
+    const Tone = await import('tone');
+    const { getToneEngine } = await import('@engine/ToneEngine');
+    const { useInstrumentStore } = await import('@stores/useInstrumentStore');
+    m = {
+      Tone, engine: getToneEngine(), store: useInstrumentStore,
+      ...(await import('@engine/InstrumentFactory')),
+      ...(await import('@/utils/audio-context')),
+      ...(await import('@stores/instrument/presetOps')),
+      buildInstrumentConfig: (await import('@stores/useInstrumentStore')).buildInstrumentConfig,
+      ...(await import('@/midi/performance/parameterRouter')),
+      ...(await import('@/midi/performance/synthParameterMaps')),
+      ...(await import('@/midi/drumpadXYMap')),
+      ...(await import('@constants/synthLayouts')),
+      ...(await import('@constants/synthCategories/synthInfo')),
+      ...(await import('@components/instruments/editors/UnifiedInstrumentEditor')),
+    };
+  }, 600000);
+
+  async function render(config: InstrumentConfig, edit: (() => void) | null): Promise<{ audio: Float32Array; recreated: boolean; error?: string }> {
+    const { Tone, engine, store } = m;
+    const raw = new OfflineAudioContext(2, Math.round(SECONDS * RATE), RATE);
+    const ctx = new Tone.OfflineContext(raw);
+    Tone.setContext(ctx);
+    m.setDevilboxAudioContext(raw as never);
+    engine._nativeContext = null;
+    store.setState({ instruments: [structuredClone(config)], currentInstrumentId: ID });
+    engine.instruments.clear();
+    const inst: any = m.InstrumentFactory.createInstrument(structuredClone(config));
+    if (!inst) throw new Error('factory returned null');
+    const sink = new Tone.Gain(1).toDestination();
+    if (typeof inst.connect === 'function') inst.connect(sink);
+    else Tone.connect(inst.output, sink);
+    // The engine's guards read the realtime context, which never runs here.
+    engine.getSafeTime = (t: number) => Math.max(t, raw.currentTime) + 0.001;
+    engine.getImmediateTime = () => raw.currentTime + 0.001;
+    const key = engine.getInstrumentKey(ID, -1);
+    engine.instruments.set(key, inst);
+    engine.instrumentSynthTypes.set(key, config.synthType);
+    if (inst.ready?.then) await Promise.race([inst.ready, realDelay(8000)]);
+    if (typeof inst.ensureInitialized === 'function') await Promise.race([inst.ensureInitialized(), realDelay(8000)]);
+    await audioLoadsSettled(60, 8000);
+    let error: string | undefined;
+    let recreated = false;
+    const note = 'C3';
+    const now = (): InstrumentConfig => store.getState().instruments[0] ?? config;
+    const run = (act: () => void) => { try { act(); } catch (e) { error = String(e).slice(0, 160); } };
+    const steps = Math.floor(SECONDS / 0.02) - 1;
+    const at = (t: number) => Math.round(t / 0.02);
+    for (let k = 1; k <= steps; k++) {
+      const t = +(k * 0.02).toFixed(4);
+      raw.suspend(t).then(async () => {
+        ctx._currentTime = t;
+        ctx.emit('tick');
+        let acted = true;
+        if (k === 1) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now()));
+        else if (k === at(EDIT_AT) && edit) {
+          run(edit);
+          await realDelay(8);
+          recreated = engine.instruments.get(key) !== inst;
+          engine.instruments.set(key, inst);
+        } else if (k === at(NEXT_AT) - 2) run(() => engine.triggerNoteRelease(ID, note, t, now()));
+        else if (k === at(NEXT_AT)) run(() => engine.triggerNoteAttack(ID, note, t, 0.8, now()));
+        else acted = false;
+        if (acted) await realDelay(6);
+        await raw.resume();
+      }, () => undefined);
+    }
+    await realDelay(6);
+    const buf = await raw.startRendering();
+    const L = buf.getChannelData(0);
+    const R = buf.getChannelData(1);
+    const audio = Float32Array.from(L, (v, i) => v + 0.7 * R[i]);
+    try { inst.dispose?.(); } catch { /* the audio is already taken */ }
+    engine.instruments.clear();
+    return { audio, recreated, error };
+  }
+
+  it('measures', async () => {
+    const done = new Set(existsSync(OUT!) ? readFileSync(OUT!, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).synth) : []);
+    // The runner stops a hung engine by this process id.
+    writeFileSync(OUT! + '.pid', String(process.pid));
+    const begun = existsSync(OUT! + '.begun') ? readFileSync(OUT! + '.begun', 'utf8').split('\n') : [];
+    const types = (ONLY ?? Object.keys(m.SYNTH_INFO)) as SynthType[];
+    const log = console.log;
+    console.log = console.warn = console.info = console.debug = console.error = () => undefined;
+    for (const synth of types) {
+      if (done.has(synth)) continue;
+      const started = performance.now();
+      const inTime = () => performance.now() - started < BUDGET_MS;
+      const record = (o: object) => appendFileSync(OUT!, JSON.stringify({ synth, ...o, sec: Math.round((performance.now() - started) / 1000) }) + '\n');
+      if (begun.includes(synth)) { record({ status: 'crashed', error: 'the test process ended while this synth was measured' }); continue; }
+      appendFileSync(OUT! + '.begun', `${synth}\n`);
+      try {
+        const config = m.buildInstrumentConfig(ID, { ...m.getInitialConfig(synth), synthType: synth, type: 'synth', name: synth }) as InstrumentConfig;
+        const ref = await render(config, null);
+        const again = await render(config, null);
+        const loud = Math.max(...[[0.04, 0.28], [0.32, 0.56], [0.62, 1.08]].map(([a, b]) => 10 * Math.log10(ref.audio.slice(a * RATE, b * RATE).reduce((s, v) => s + v * v, 0) / ((b - a) * RATE) + 1e-12)));
+        if (!(loud > -85)) { record({ status: 'silent', loud: +loud.toFixed(1), error: ref.error }); continue; }
+        const held = (x: Float32Array) => compare(ref.audio, x, 0.34, 0.55);
+        const next = (x: Float32Array) => compare(ref.audio, x, 0.62, 1.06);
+        const rows: Row[] = [];
+        let truncated = 0;
+        let noop: unknown;
+        let mode: string | undefined;
+        const probe = async (part: string, key: string, value: unknown, edit: () => void) => {
+          if (!inTime()) { truncated++; return; }
+          const r = await render(config, edit);
+          rows.push({ part, key, value, held: held(r.audio), next: next(r.audio), recreated: r.recreated, error: r.error });
+        };
+        const live = () => m.engine.instruments.get(m.engine.getInstrumentKey(ID, -1));
+        const params = m.getNKSParametersForSynth(synth);
+        if (PARTS.includes('lane')) for (const p of params) if (p.isAutomatable) for (const v of [0, 1]) await probe('lane', p.id, v, () => live().set?.(p.id.split('.').pop(), v));
+        const xy = m.getDrumPadXYMapping(synth);
+        if (PARTS.includes('xy')) for (const axis of [xy.x, xy.y]) if (axis.target === 'synth') for (const v of axis.raw ? [axis.min, axis.max] : [0, 1]) {
+          await probe('xy', axis.param, v, () => live().set?.(axis.param, v));
+        }
+        if (PARTS.includes('panel')) {
+          // Only these editors draw the declared layout; the others have hand-made controls, probed through the config they write.
+          mode = m.getEditorMode(config);
+          const layout = ['layout', 'vstbridge', 'wobblebass'].includes(mode!) ? m.getInstrumentLayout(config) : undefined;
+          const sections = layout ? [...(layout.sections ?? []), ...(layout.tabs ?? []).flatMap((t: any) => t.sections)] : [];
+          const controls = (sections.flatMap((s: any) => s.controls) as ControlDescriptor[]).filter((c) => !c.key.startsWith('~'));
+          const inst = config as unknown as Record<string, any>;
+          const pathOf = (key: string) => {
+            const inParameters = mode === 'vstbridge' && !(layout.configKey && inst[layout.configKey]);
+            return [inParameters ? 'parameters' : layout.configKey, key].filter(Boolean).join('.');
+          };
+          const targets: Array<[string, unknown[]]> = layout
+            ? controls.map((c) => [pathOf(c.key), controlValues(c)])
+            : Object.entries(inst).filter(([k]) => !NOT_SOUND.has(k)).flatMap(([k, v]) => leaves(v, k)).slice(0, 80)
+              .map(([k, v]) => [k, typeof v === 'boolean' ? [!v] : [0, Math.max(1, v * 2)]]);
+          const met = controls.reduce<Record<string, unknown>>((c, d) => {
+            if (d.type === 'toggle' && /enabled|on$/i.test(d.key)) return setPath(c, pathOf(d.key), true);
+            if ((d.type === 'knob' || d.type === 'slider') && /amount|depth|envmod|octaves|mix/i.test(d.key)) return setPath(c, pathOf(d.key), (d.min ?? 0) + 0.7 * ((d.max ?? 1) - (d.min ?? 0)));
+            return c;
+          }, inst) as unknown as InstrumentConfig;
+          const update = (path: string, v: unknown) => () => {
+            const now = m.store.getState().instruments[0];
+            const root = path.split('.')[0];
+            m.store.getState().updateInstrument(ID, { [root]: (setPath(now, path, v) as any)[root] });
+          };
+          const measure = async (base: InstrumentConfig, todo: Array<[string, unknown[]]>, isMet: boolean) => {
+            if (!todo.length) return [];
+            const plain = await render(base, null);
+            // The same write with the value it already has: what any edit does to the sound, apart from this control.
+            const first = todo[0][0];
+            const own = first.split('.').reduce<any>((o, k) => o?.[k], base);
+            const same = await render(base, update(first, own));
+            const ref2 = same.recreated ? plain : same;
+            noop ??= { recreated: same.recreated, held: compare(plain.audio, same.audio, 0.34, 0.55), next: compare(plain.audio, same.audio, 0.62, 1.06) };
+            const dead: Array<[string, unknown[]]> = [];
+            for (const [path, values] of todo) {
+              let heard = false;
+              for (const v of values) {
+                if (!inTime()) { truncated++; heard = true; continue; }
+                const live = await render(base, update(path, v));
+                const row: Row = { part: layout ? 'panel' : 'leaf', key: path, value: v, held: compare(ref2.audio, live.audio, 0.34, 0.55), next: compare(ref2.audio, live.audio, 0.62, 1.06), recreated: live.recreated, error: live.error };
+                if (isMet) row.met = true;
+                if (live.recreated || row.next.band < 1) {
+                  const built = await render(setPath(base as any, path, v) as unknown as InstrumentConfig, null);
+                  row.made = compare(plain.audio, built.audio, 0.04, 1.06);
+                }
+                if ((!live.recreated && Math.max(row.held.band, row.next.band) >= 1) || (row.made?.band ?? 0) >= 1) heard = true;
+                rows.push(row);
+              }
+              if (!heard) dead.push([path, values]);
+            }
+            return dead;
+          };
+          const dead = await measure(config, targets, false);
+          if (layout) await measure(met, dead, true);
+        }
+        if (PARTS.includes('midi')) for (const p of params) for (const v of [0, 1]) await probe('midi', p.id, v, () => m.routeParameterToEngine(p.id, v, ID));
+        record({ status: 'ok', mode, loud: +loud.toFixed(1), truncated, noop, floor: { held: held(again.audio), next: next(again.audio) }, error: ref.error, rows });
+      } catch (e) {
+        record({ status: 'failed', error: String((e as Error)?.stack ?? e).slice(0, 300) });
+      }
+    }
+    log('probe done');
+  }, 24 * 3600 * 1000);
+});
