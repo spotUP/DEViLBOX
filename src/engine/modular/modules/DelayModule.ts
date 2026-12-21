@@ -27,6 +27,7 @@ export const DelayDescriptor: ModuleDescriptor = {
   ],
 
   create: (ctx: AudioContext): ModuleInstance => {
+    const input = ctx.createGain();
     const delay = ctx.createDelay(2);
     const feedbackGain = ctx.createGain();
     const mixGain = ctx.createGain();
@@ -42,6 +43,8 @@ export const DelayDescriptor: ModuleDescriptor = {
     // Routing: input → delay → feedbackGain → delay (feedback loop)
     //                  delay → mixGain → output
     //          input → dryGain → output
+    input.connect(delay);
+    input.connect(dryGain);
     delay.connect(feedbackGain);
     feedbackGain.connect(delay);
     delay.connect(mixGain);
@@ -49,7 +52,7 @@ export const DelayDescriptor: ModuleDescriptor = {
     dryGain.connect(output);
 
     const ports = new Map<string, ModulePort>([
-      ['input', { id: 'input', name: 'Input', direction: 'input', signal: 'audio', node: delay }],
+      ['input', { id: 'input', name: 'Input', direction: 'input', signal: 'audio', node: input }],
       ['time', { id: 'time', name: 'Time', direction: 'input', signal: 'cv', param: delay.delayTime }],
       [
         'feedback',
@@ -57,11 +60,6 @@ export const DelayDescriptor: ModuleDescriptor = {
       ],
       ['output', { id: 'output', name: 'Output', direction: 'output', signal: 'audio', node: output }],
     ]);
-
-    // Also connect dry signal
-    const inputSplitter = ctx.createGain();
-    inputSplitter.connect(delay);
-    inputSplitter.connect(dryGain);
 
     return {
       descriptorId: 'Delay',
@@ -101,7 +99,7 @@ export const DelayDescriptor: ModuleDescriptor = {
         mixGain.disconnect();
         dryGain.disconnect();
         output.disconnect();
-        inputSplitter.disconnect();
+        input.disconnect();
       },
     };
   },

@@ -30,7 +30,7 @@ export const WaveshaperDescriptor: ModuleDescriptor = {
   create: (ctx: AudioContext): ModuleInstance => {
     const input = ctx.createGain();
     const driveGain = ctx.createGain();
-    const waveshaper = ctx.createWaveShaper();
+    let waveshaper = ctx.createWaveShaper();
     const outputGain = ctx.createGain();
     const dryGain = ctx.createGain();
     const wetGain = ctx.createGain();
@@ -124,7 +124,18 @@ export const WaveshaperDescriptor: ModuleDescriptor = {
         newCurve[i] = y;
       }
 
-      waveshaper.curve = newCurve;
+      try {
+        waveshaper.curve = newCurve;
+      } catch {
+        // The standard lets a curve be set only once per node (Chrome does not mind): take a new node.
+        driveGain.disconnect();
+        waveshaper.disconnect();
+        waveshaper = ctx.createWaveShaper();
+        waveshaper.curve = newCurve;
+        waveshaper.oversample = '4x';
+        driveGain.connect(waveshaper);
+        waveshaper.connect(wetGain);
+      }
     }
 
     return {

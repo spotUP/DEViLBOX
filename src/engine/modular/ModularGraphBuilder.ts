@@ -10,6 +10,7 @@
 
 import type { ModularConnection, SignalType } from '../../types/modular';
 import type { ModularVoice } from './ModularVoice';
+import { ModuleRegistry } from './ModuleRegistry';
 
 /** A cable is its two ends; the id is only for the editor. */
 export const cableKey = ({ source, target }: ModularConnection): string =>
@@ -21,6 +22,8 @@ interface Link {
   source: AudioNode;
   target: AudioNode | AudioParam;
   gain: GainNode;
+  /** Part of the signal this voice gets, on top of the amount knob; see `voiceShare`. */
+  share: number;
 }
 
 export class ModularGraphBuilder {
@@ -34,9 +37,11 @@ export class ModularGraphBuilder {
     const sorted = this.topologicalSort(connections);
 
     // Apply connections to each voice
-    voices.forEach((voice) => {
-      sorted.forEach((conn) => {
-        this.createConnection(voice, conn);
+    const shares = sorted.map((conn) => this.voiceShare(voices, conn, sorted));
+    voices.forEach((voice, index) => {
+      sorted.forEach((conn, i) => {
+        const share = shares[i] === 'first voice' ? Number(index === 0) : shares[i];
+        if (share > 0) this.createConnection(voice, conn, share);
       });
     });
   }
@@ -44,7 +49,7 @@ export class ModularGraphBuilder {
   /** Turn the amount knobs of the live cables. */
   setAmounts(connections: ModularConnection[]): void {
     const amounts = new Map(connections.map((conn) => [cableKey(conn), conn.amount]));
-    this.links.forEach(({ key, gain }) => { gain.gain.value = amounts.get(key) ?? 1; });
+    this.links.forEach(({ key, gain, share }) => { gain.gain.value = (amounts.get(key) ?? 1) * share; });
   }
 
   /** Pull every live cable. */
@@ -61,9 +66,43 @@ export class ModularGraphBuilder {
   }
 
   /**
+   * What each voice gets of a cable. The voices are added together, so sound from a shared module (Delay, Reverb,
+   * Noise) that every voice passed on in full would be as many times too loud as there are voices.
+   * - A VCA opened by the voice's own envelope passes it only while its note sounds: every voice gets it in full.
+   * - Nothing on the way differs between the voices: one voice carries it.
+   * - Otherwise (a filter that follows the key or an envelope, no VCA) every voice carries an equal part.
+   */
+  private voiceShare(voices: ModularVoice[], cable: ModularConnection, cables: ModularConnection[]): number | 'first voice' {
+    const moduleOf = (id: string) => voices[0]?.getModule(id);
+    const isShared = (id: string): boolean => ModuleRegistry.get(moduleOf(id)?.descriptorId ?? '')?.voiceMode === 'shared';
+    const signalOf = ({ moduleId, portId }: ModularConnection['source']) => moduleOf(moduleId)?.ports.get(portId)?.signal;
+    if (!isShared(cable.source.moduleId) || isShared(cable.target.moduleId)) return 1;
+    if (signalOf(cable.source) !== 'audio' || signalOf(cable.target) !== 'audio') return 1;
+
+    const ownInputs = (id: string) => cables.filter((c) => c.target.moduleId === id && !isShared(c.source.moduleId));
+    const passed = new Set<string>(); // the per-voice modules the sound runs through without meeting an envelope
+    let reachesMix = false;
+    const queue = [cable.target.moduleId];
+    for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+      if (passed.has(id)) continue;
+      const opened = moduleOf(id)?.descriptorId === 'VCA'
+        && ownInputs(id).some((c) => c.target.portId === 'cv' && signalOf(c.source) !== 'audio');
+      if (opened) continue;
+      passed.add(id);
+      const next = cables.filter((c) => c.source.moduleId === id).map((c) => c.target.moduleId);
+      reachesMix ||= moduleOf(id)?.descriptorId === 'Output' || next.some(isShared);
+      queue.push(...next.filter((to) => !isShared(to)));
+    }
+    if (!reachesMix) return 1;
+    const alike = [...passed].every((id) =>
+      moduleOf(id)?.descriptorId !== 'VCF' && ownInputs(id).every((c) => passed.has(c.source.moduleId)));
+    return alike ? 'first voice' : 1 / voices.length;
+  }
+
+  /**
    * Create a single connection in a voice
    */
-  private createConnection(voice: ModularVoice, connection: ModularConnection): void {
+  private createConnection(voice: ModularVoice, connection: ModularConnection, share: number): void {
     const sourceModule = voice.getModule(connection.source.moduleId);
     const targetModule = voice.getModule(connection.target.moduleId);
 
@@ -99,12 +138,12 @@ export class ModularGraphBuilder {
     if (this.links.some((link) => link.source === source && link.target === target)) return;
 
     const gain = source.context.createGain();
-    gain.gain.value = connection.amount ?? 1;
+    gain.gain.value = (connection.amount ?? 1) * share;
     source.connect(gain);
     if (target instanceof AudioParam) gain.connect(target);
     else gain.connect(target);
     if (targetPort.param && target === targetPort.scaleNode) targetPort.scaleNode.connect(targetPort.param);
-    this.links.push({ key: cableKey(connection), source, target, gain });
+    this.links.push({ key: cableKey(connection), source, target, gain, share });
   }
 
   /**
