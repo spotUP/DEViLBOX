@@ -153,7 +153,11 @@ function findOperands(img: Uint8Array, from: number, to: number, head: number[],
   return out;
 }
 
-export interface JankoStream { start: number; size: number; events: JankoEvent[] }
+export interface JankoStream {
+  start: number; size: number; events: JankoEvent[];
+  /** The step on which the voice reads the stream's $FF. */
+  endRow: number;
+}
 export interface JankoEvent { row: number; offset: number; note: number; wave: 1 | 2 }
 export interface JankoModule {
   /** Period table (image offsets) of the note lookup, its length and the driver's note offset and ticks per step. */
@@ -224,7 +228,7 @@ function walkStream(img: Uint8Array, m: JankoModule, start: number, voice: numbe
   let wave: 1 | 2 = 1;
   while (p + 1 < img.length) {
     const b = img[p];
-    if (b === STREAM_END) return { start, size: p + 1 - start, events };
+    if (b === STREAM_END) return { start, size: p + 1 - start, events, endRow: row };
     if (b === STREAM_MODE) {
       mode = img[p + 1];
       if (mode >= MODE_COUNT || (voice === 2 && mode === 4)) return null;
@@ -288,19 +292,22 @@ export function parseJankoMrsicFlogelFile(buffer: ArrayBuffer, filename: string)
     }
   }
   const grid = ok && m ? m.streams[0].map((start) => blocks.get(start)!) : [];
-  const voiceRows = grid.map((s) => s.events.length ? s.events[s.events.length - 1].row + 1 : 0);
-  const numPatterns = Math.max(1, Math.ceil(Math.max(0, ...voiceRows) / ROWS_PER_PATTERN));
+  // The first voice that reads its $FF starts the whole song over (jankomrsicflogel.c `step`): what the other two streams
+  // hold behind that step is never played.
+  const songRows = grid.length ? Math.max(1, Math.min(...grid.map((s) => s.endRow))) : ROWS_PER_PATTERN;
+  const numPatterns = Math.ceil(songRows / ROWS_PER_PATTERN);
+  const rowsIn = (pi: number): number => Math.min(ROWS_PER_PATTERN, songRows - pi * ROWS_PER_PATTERN);
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, pi) => ({
     id: `pattern-${pi}`,
     name: `Pattern ${pi}`,
-    length: ROWS_PER_PATTERN,
+    length: rowsIn(pi),
     channels: Array.from({ length: NUM_CHANNELS }, (_, ch) => ({
       id: `channel-${ch}`,
       name: `Channel ${ch + 1}`,
       muted: false, solo: false, collapsed: false, volume: 100,
       pan: ch === 0 || ch === 3 ? -50 : 50,
       instrumentId: null, color: null,
-      rows: Array.from({ length: ROWS_PER_PATTERN }, (): TrackerCell => ({
+      rows: Array.from({ length: rowsIn(pi) }, (): TrackerCell => ({
         note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
       })),
     })),
@@ -309,7 +316,7 @@ export function parseJankoMrsicFlogelFile(buffer: ArrayBuffer, filename: string)
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
   grid.forEach((s, ch) => {
     for (const ev of s.events) {
-      if (ev.note === 0) continue;
+      if (ev.note === 0 || ev.row >= songRows) continue;
       const pattern = Math.floor(ev.row / ROWS_PER_PATTERN);
       const row = ev.row % ROWS_PER_PATTERN;
       const cell = patterns[pattern].channels[ch].rows[row];
