@@ -327,6 +327,20 @@ EMSCRIPTEN_KEEPALIVE int nw_song_save(void) {
   return 0;
 }
 
+/* Put the playing song's own saved state back; a next song is left alone (an edited module catching up while the playing
+ * one loops). 1 the song stands where nw_song_save or nw_loop_save saved it, 0 it has no saved state. */
+EMSCRIPTEN_KEEPALIVE int nw_song_restore(void) {
+  for (int k = 0; k < 2; k++) {
+    if (s_song && s_arena_song[k] == s_song && nw_arena_restore(k)) {
+      /* settings changed since the save are the glue's, apply them again */
+      nuade_set_stereo_separation(s_song, s_separation);
+      if (s_repeat >= 0) nuade_set_repeat_count(s_song, (uint32_t)s_repeat);
+      return 1;
+    }
+  }
+  return 0;
+}
+
 /* The loop end: 2 the playing song now stands at the loop start again (the saved loop copy was committed or put
  * back in place), 1 the loop copy was committed without a saved state, 0 nothing to wrap to. An open loop copy wins
  * over a state the playing song saved earlier (that one may stand at another frame). */
@@ -338,15 +352,7 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
       return saved ? 2 : 1;
     }
   }
-  for (int k = 0; k < 2; k++) {
-    if (s_song && s_arena_song[k] == s_song && nw_arena_restore(k)) {
-      /* settings changed since the save are the glue's, apply them again */
-      nuade_set_stereo_separation(s_song, s_separation);
-      if (s_repeat >= 0) nuade_set_repeat_count(s_song, (uint32_t)s_repeat);
-      return 2;
-    }
-  }
-  return 0;
+  return nw_song_restore() ? 2 : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE int nw_start(int subsong) {
