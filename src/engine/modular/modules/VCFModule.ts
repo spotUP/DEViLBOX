@@ -37,8 +37,9 @@ export const VCFDescriptor: ModuleDescriptor = {
     filter.frequency.value = 1000;
     filter.Q.value = 1;
 
-    // CV scaling (100 = 1Hz for cutoff)
-    cutoffScale.gain.value = 100;
+    // Cutoff cables work in octaves, five for a full signal. The filter itself holds the result between 0 Hz and
+    // half the sample rate.
+    cutoffScale.gain.value = 5 * 1200; // cents
     resonanceScale.gain.value = 1;
 
     const ports = new Map<string, ModulePort>([
@@ -50,7 +51,7 @@ export const VCFDescriptor: ModuleDescriptor = {
           name: 'Cutoff',
           direction: 'input',
           signal: 'cv',
-          param: filter.frequency,
+          param: filter.detune,
           scaleNode: cutoffScale,
         },
       ],
