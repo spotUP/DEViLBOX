@@ -141,7 +141,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
           top: 'calc(0.5rem + env(safe-area-inset-top, 0px))',
           right: 'calc(0.5rem + env(safe-area-inset-right, 0px))'
         }}
-        aria-label="Menu"
+        aria-label={isOpen ? 'Close menu' : 'Menu'}
       >
         {isOpen ? <X size={24} /> : <Menu size={24} />}
       </button>
@@ -160,18 +160,11 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
             ref={panelRef}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="fixed top-0 right-0 bottom-0 w-64 max-w-[75vw] bg-dark-bgTertiary border-l border-dark-border z-[99998] flex flex-col animate-slide-in-right"
+            className="fixed top-0 right-0 bottom-0 w-full bg-dark-bgTertiary z-[99998] flex flex-col animate-slide-in-right"
           >
             {/* Header */}
             <div className="flex-shrink-0 bg-dark-bgSecondary border-b border-dark-border p-4 flex items-center justify-between">
               <h2 className="font-bold text-lg text-text-primary">Menu</h2>
-              <button
-                onClick={() => setIsOpen(false)}
-                className="p-1 hover:bg-dark-bgHover rounded transition-colors"
-                aria-label="Close menu"
-              >
-                <X size={20} />
-              </button>
             </div>
 
             {/* Menu Items - Scrollable */}

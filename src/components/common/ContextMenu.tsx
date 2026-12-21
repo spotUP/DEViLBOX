@@ -282,6 +282,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     const showOnRight = rect.right + menuWidth < viewportWidth - 10;
 
     setActiveSubmenu(itemId);
+    // Phone menus fill the width, so there is no side to open on: open below the parent item.
+    if (viewportWidth < 640) {
+      setSubmenuPosition({ x: 10, y: rect.bottom });
+      return;
+    }
     setSubmenuPosition({
       x: showOnRight ? rect.right - 2 : rect.left - menuWidth + 2,
       y: rect.top - 4,
@@ -315,7 +320,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       role="menu"
       tabIndex={-1}
       className={`
-        fixed min-w-[180px] w-max max-w-[calc(100vw-20px)] py-1 text-xs font-mono whitespace-nowrap
+        fixed min-w-[180px] w-max max-sm:w-[calc(100vw-20px)] max-w-[calc(100vw-20px)] py-1 text-xs font-mono whitespace-nowrap
         bg-dark-bgTertiary border border-dark-border rounded-lg shadow-xl
         focus:outline-none
         ${className}
