@@ -8,6 +8,7 @@ import { Button } from '@components/ui/Button';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useResponsive } from '@/contexts/ResponsiveContext';
+import { BREAKPOINTS } from '@/hooks/useBreakpoint';
 import { DEMO_CHANNELS, demoCell, noise } from '@components/drafts/draftParts';
 
 /** Size of an index frame. Null on a real device, where the viewport decides. */
@@ -23,8 +24,8 @@ export function useForm(): Form {
   const viewport = useResponsive();
   const { width, height } = framed ?? viewport;
   if (height < 500) return 'phoneLandscape';
-  if (width < 640) return 'phonePortrait';
-  return width < 1024 ? 'tabletPortrait' : 'tabletLandscape';
+  if (width < BREAKPOINTS.sm) return 'phonePortrait';
+  return width < BREAKPOINTS.lg ? 'tabletPortrait' : 'tabletLandscape';
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- one tiny helper shared by the mock files
