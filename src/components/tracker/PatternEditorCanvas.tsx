@@ -703,10 +703,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const editorFullscreen = useUIStore(s => s.editorFullscreen);
   const centerPadding = useMemo(() => {
     if (!editorFullscreen || numChannels === 0) return 0;
-    const usedWidth = lnwCanvasPx + totalChannelsWidth;
+    const usedWidth = lnwCanvasPx + totalChannelsWidth + addChannelPx;
     if (usedWidth >= dimensions.width) return 0;
     return Math.floor((dimensions.width - usedWidth) / 2);
-  }, [editorFullscreen, totalChannelsWidth, dimensions.width, numChannels, lnwCanvasPx]);
+  }, [editorFullscreen, totalChannelsWidth, addChannelPx, dimensions.width, numChannels, lnwCanvasPx]);
 
   const channelOffsets = useMemo(
     () => (centerPadding === 0 ? rawChannelOffsets : rawChannelOffsets.map(x => x + centerPadding)),
@@ -732,8 +732,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Calculate if all channels fit in viewport (for disabling horizontal scroll)
   const allChannelsFit = useMemo(() => {
     if (!pattern || numChannels === 0) return true;
-    return (lnwCanvasPx + totalChannelsWidth) <= dimensions.width;
-  }, [totalChannelsWidth, numChannels, dimensions.width, pattern]);
+    return (lnwCanvasPx + totalChannelsWidth + addChannelPx) <= dimensions.width;
+  }, [totalChannelsWidth, addChannelPx, numChannels, dimensions.width, pattern, lnwCanvasPx]);
 
   // Mobile gesture handlers
   // Vertical swipes move the cursor up/down
@@ -1679,7 +1679,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const channelLeft = channelOffsets[ch] - lnwPx;
     const channelWidth = channelWidths[ch] ?? 0;
     const viewWidth = container.clientWidth - lnwPx;
-    const maxScroll = Math.max(0, lnwPx + totalChannelsWidth - container.clientWidth);
+    const maxScroll = Math.max(0, lnwPx + totalChannelsWidth + addChannelPx - container.clientWidth);
 
     const next = computeChannelFollowScroll(
       channelLeft,
@@ -2717,7 +2717,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     layoutOwedRef.current = false;
     if (owed) {
       const container = containerRef.current;
-      const maxScroll = container ? Math.max(0, lnwCanvasPx + totalChannelsWidth - container.clientWidth) : 0;
+      const maxScroll = container ? Math.max(0, lnwCanvasPx + totalChannelsWidth + addChannelPx - container.clientWidth) : 0;
       const next = Math.min(scrollLeftRef.current, maxScroll);
       if (next !== scrollLeftRef.current) {
         scrollLeftRef.current = next;
@@ -3184,6 +3184,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       layoutOut.scrollLeft = 0; notifyChannelLayout();
       bridgeRef.current?.post({ type: 'scroll', x: 0 });
       setScrollLeft(0);
+      if (headerScrollRef.current) headerScrollRef.current.scrollLeft = 0;
+      if (bottomScrollRef.current) bottomScrollRef.current.scrollLeft = 0;
     }
   }, [allChannelsFit, scrollLeft]);
 
@@ -3229,7 +3231,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       } else {
         // Horizontal scroll - scroll channels STEPPED (one by one)
         // Use totalChannelsWidth from useMemo for consistency
-        const maxScroll = Math.max(0, lnwPx + totalChannelsWidth - container.clientWidth);
+        const maxScroll = Math.max(0, lnwPx + totalChannelsWidth + addChannelPx - container.clientWidth);
 
         if (maxScroll > 0) {
           // Accumulate scroll delta for resistance
