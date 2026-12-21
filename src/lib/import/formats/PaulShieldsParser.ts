@@ -274,6 +274,7 @@ export function parsePaulShieldsFile(buffer: ArrayBuffer, filename: string): Tra
   const grid = buildPaulShieldsGrid(buf, filename);
   if (!grid) throw new Error('[PaulShieldsParser] the order lists of this module could not be read');
   const R = PAUL_SHIELDS_ROWS_PER_PATTERN;
+  const transposes = new Map(grid.placements.map(pl => [`${pl.voice}:${pl.tick / grid.rowTicks}`, pl.transpose]));
 
   return {
     name: `${moduleName} [Paul Shields]`, format: 'MOD' as TrackerFormat,
@@ -295,6 +296,7 @@ export function parsePaulShieldsFile(buffer: ArrayBuffer, filename: string): Tra
       trackMap: grid.trackMap,
       blockRows: grid.blockRows,
       propagateSharedCells: true,
+      playTranspose: (pattern, row, channel) => transposes.get(`${channel}:${pattern * R + row}`) ?? 0,
       noteBytes: grid.placements.map(pl => ({
         pattern: Math.floor(pl.tick / grid.rowTicks / R), channel: pl.voice, row: (pl.tick / grid.rowTicks) % R,
         offset: pl.offset, note: pl.note, base: pl.delta,

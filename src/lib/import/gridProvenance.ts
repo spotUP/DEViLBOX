@@ -569,6 +569,7 @@ export const WALK_GRIDS: Record<string, string> = {
   jasonBrooke: 'src/engine/nuade/__tests__/jasonBrookeGridMatchesPlayer.test.ts',
   earAche: 'src/lib/import/formats/__tests__/earAcheTickExactNuade.test.ts',
   jankoMrsicFlogel: 'src/lib/import/formats/__tests__/jankoMrsicFlogelTickExactNuade.test.ts',
+  paulShields: 'src/lib/import/formats/__tests__/paulShieldsTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -634,7 +635,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   paulSummers: 'G11-paulSummers',
   desire: 'U26',
   martinWalker: 'G11-martinWalker',
-  paulShields: 'G11-paulShields',
   paulRobotham: 'G11-paulRobotham',
   pierreAdane: 'G11-pierreAdane',
   andrewParton: 'G11-andrewParton',

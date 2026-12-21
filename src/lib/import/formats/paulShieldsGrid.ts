@@ -23,7 +23,8 @@
  * command; one grid row is the exact step of the song's note starts (stepRowClock.exactStepFromOnsets), `rowTicks` ticks.
  * Pitch (psh_note_period): units = note * 8 + pitch tune + sample tune; 96 units per octave; byte 60 with no tune is
  * period 27364 >> 5 = 855 (ProTracker C-1 = 856 = DEViLBOX note 13), byte 72 is 428 (note 25, C-2). So the grid note
- * is round(units / 8) - 47. The order list's PitchOffset adds to the period (a detune) and is not shown.
+ * is round((note * 8 + sample tune) / 8) - 47, the note as typed; the order list's PitchTune is added at play time and goes in
+ * the layout's playTranspose (docs/FORMAT_TYPED_NOTE_GRID.md). The order list's PitchOffset adds to the period (a detune) and is not shown.
  *
  * Layers (docs/FORMAT_COMMAND_STREAM_GRID.md): `blockRows` carry every pattern stream a voice reaches byte-exact, one
  * carrier cell per byte (cutoff = 1, period = byte). The display grid is one row per `rowTicks` ticks. A stored note byte is played
@@ -124,8 +125,10 @@ export interface PaulShieldsPlacement {
   /** File offset of the stored note byte (a Note's note, or a Slide's start note). */
   offset: number;
   note: number;
-  /** Grid note minus the stored byte, for the tunes in force. */
+  /** Grid note minus the stored byte, for the sample tune in force. */
   delta: number;
+  /** Semitones the order list's PitchTune adds at play time (the layout's playTranspose). */
+  transpose: number;
   instrument: number;
 }
 
@@ -219,10 +222,11 @@ export function buildPaulShieldsGrid(buf: Uint8Array, sourceFile: string): PaulS
   const timelines: TrackerCell[][] = [[], [], [], []];
   const place = (voice: number, w: VoiceWalk, offset: number): void => {
     const n = buf[offset];
-    const note = Math.round((n * 8 + w.pitchTune + w.sampleTune) / 8) - GRID_NOTE_BIAS;
+    const heard = Math.round((n * 8 + w.pitchTune + w.sampleTune) / 8) - GRID_NOTE_BIAS;
+    const note = Math.round((n * 8 + w.sampleTune) / 8) - GRID_NOTE_BIAS;
     if (note < 1 || note > 96) return;
     timelines[voice][w.tick] = { ...emptyCell(), note, instrument: w.instrument };
-    placements.push({ voice, tick: w.tick, offset, note, delta: note - n, instrument: w.instrument });
+    placements.push({ voice, tick: w.tick, offset, note, delta: note - n, transpose: heard - note, instrument: w.instrument });
   };
 
   /** Read the bytes of one step (until a note, rest or slide); returns its duration, or 0 when the voice stopped. */
