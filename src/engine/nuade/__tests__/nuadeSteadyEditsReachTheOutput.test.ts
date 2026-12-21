@@ -38,7 +38,8 @@ describe('edits sent closer together than the catch-up, late in a song on nuade'
   beforeAll(async () => {
     loadSharedWorkletScripts();
     rig = await startWorklet('nuade', 'Nuade');
-    const m = (rig.proc as unknown as { module: { _nw_next_advance: Next } }).module;
+    const m = (rig.proc as unknown as { module: { _nw_next_advance: Next; _nw_module_replace: () => number } }).module;
+    m._nw_module_replace = () => 0; // not written in place: this is the reload that every other format and a changed layout takes
     const advance = m._nw_next_advance;
     m._nw_next_advance = (target) => advance(target, SLICE_FRAMES);
   }, 60_000);

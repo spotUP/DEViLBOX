@@ -355,6 +355,18 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
   return nw_song_restore() ? 2 : 0;
 }
 
+/* An edited module that keeps the size and layout goes into the playing song's module memory and is heard at the next
+ * tick. 0, with nothing changed, when it does not fit or the player has no in-place edit (then: nw_loop_open).
+ * Only players whose sources were read for every value they copy out of the module are here:
+ * SynTracker (voices copy the synth parameters; stk_replace_module parses them again) and AProSys (copies nothing). */
+EMSCRIPTEN_KEEPALIVE int nw_module_replace(const uint8_t *data, int len) {
+  if (!s_song || !data || len <= 0) return 0;
+  StkPlayer *stk = stk_from_nuade(s_song);
+  if (stk) return stk_replace_module(stk, data, (size_t)len) ? 1 : 0;
+  ApsPlayer *aps = aps_from_nuade(s_song);
+  return aps && aps_replace_module(aps, data, (size_t)len) ? 1 : 0;
+}
+
 EMSCRIPTEN_KEEPALIVE int nw_start(int subsong) {
   if (!s_song) return 0;
   return nuade_start(s_song, (uint32_t)subsong, s_rate) ? 1 : 0;

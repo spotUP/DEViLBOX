@@ -1,0 +1,97 @@
+--- a/include/nuade/players/aprosys.h	2026-12-21 14:27:04
++++ b/include/nuade/players/aprosys.h	2026-12-21 14:27:04
+@@ -138,6 +138,11 @@
+ ApsPlayer* aps_create(const uint8_t* data, size_t size);
+ void aps_destroy(ApsPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0014): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when the size or a
++// section's place differs.
++bool aps_replace_module(ApsPlayer* player, const uint8_t* data, size_t size);
++
+ // (Re)start the song from its first order entry; the player drives `voices` (Paula channel n = voice n).
+ bool aps_start(ApsPlayer* player, int subsong, NuadeVoices* voices);
+ 
+--- a/include/nuade/players/syntracker.h	2026-12-21 14:27:04
++++ b/include/nuade/players/syntracker.h	2026-12-21 14:27:04
+@@ -165,6 +165,11 @@
+ StkPlayer* stk_create(const uint8_t* data, size_t size);
+ void stk_destroy(StkPlayer* player);
+ 
++// Edited module in place (DEViLBOX, nuade-wasm/patches/0014): `data` replaces the bytes of the module that is playing and
++// is heard from the next tick on; the position and the voices stay. False, with nothing changed, when the size, the
++// header or the place or length of an instrument's data differs.
++bool stk_replace_module(StkPlayer* player, const uint8_t* data, size_t size);
++
+ // (Re)start the song from its beginning (InitSound). stk_tick drives `voices` (Paula channel n = voice n).
+ void stk_start(StkPlayer* player);
+ 
+--- a/players/aprosys/aprosys.c	2026-12-21 14:27:04
++++ b/players/aprosys/aprosys.c	2026-12-21 14:27:04
+@@ -296,7 +296,21 @@
+         free(player->data);
+         free(player->chip);
+         free(player);
++    }
++}
++
++// Every record is read from the module bytes at each use and the voices hold addresses only, so nothing else is refreshed.
++bool aps_replace_module(ApsPlayer* player, const uint8_t* data, size_t size) {
++    const ApsModule* m = &player->module;
++    ApsModule edited;
++    if (size != m->size || !aps_module_parse(&edited, data, size, nullptr) || edited.order != m->order
++        || edited.steps != m->steps || edited.tracks != m->tracks || edited.arpeggios != m->arpeggios
++        || edited.instruments != m->instruments || edited.envelopes != m->envelopes
++        || edited.sample_records != m->sample_records || edited.sample_data != m->sample_data) {
++        return false;
+     }
++    memcpy(player->data, data, size);
++    return true;
+ }
+ 
+ bool aps_start(ApsPlayer* p, int subsong, NuadeVoices* voices) {
+--- a/players/syntracker/syntracker.c	2026-12-21 14:27:04
++++ b/players/syntracker/syntracker.c	2026-12-21 14:27:04
+@@ -255,6 +255,42 @@
+     }
+     free(player->module.data);
+     free(player);
++}
++
++bool stk_replace_module(StkPlayer* player, const uint8_t* data, size_t size) {
++    StkModule* m = &player->module;
++    if (size != m->size || !stk_probe(data, size)
++        || memcmp(data + MAGIC_SIZE, m->data + MAGIC_SIZE, HEADER_SIZE - MAGIC_SIZE) != 0) {
++        return false;
++    }
++    // Of an instrument record only the volume may differ: the rest places its data.
++    for (uint32_t i = 0; i < STK_INSTRUMENTS; i++) {
++        const uint32_t at = m->instruments_base + i * INSTRUMENT_SIZE;
++        if (memcmp(data + at, m->data + at, 6) != 0
++            || memcmp(data + at + 8, m->data + at + 8, INSTRUMENT_SIZE - 8) != 0) {
++            return false;
++        }
++    }
++    memcpy(m->data, data, size);
++    for (int i = 0; i < STK_INSTRUMENTS; i++) {
++        memcpy(player->names[i], data + HEADER_SIZE + (size_t)i * STK_NAME_SIZE, STK_NAME_SIZE);
++    }
++    // A sounding synth voice keeps the parameters select_synth parsed at its note: parse them again from the same block.
++    for (int i = 0; i < STK_VOICES; i++) {
++        StkVoice* v = &player->song.voices[i];
++        if (v->synth_active && v->base_wave != k_silence) {
++            const uint32_t block = (uint32_t)((const uint8_t*)v->base_wave - m->data);
++            v->synth = read_synth_params(reader_at(m, block + STK_WAVE_SIZE));
++            // A phase ends when its tick count equals its duration; one shortened below the ticks it already ran ends now.
++            if (v->envelope_phase < STK_PHASES && v->envelope_ticks > v->synth.envelope[v->envelope_phase].duration) {
++                v->envelope_ticks = v->synth.envelope[v->envelope_phase].duration;
++            }
++            if (v->filter_phase < STK_PHASES && v->filter_ticks > v->synth.filter[v->filter_phase].duration) {
++                v->filter_ticks = v->synth.filter[v->filter_phase].duration;
++            }
++        }
++    }
++    return true;
+ }
+ 
+ // Arpeggio, vibrato and slide: the period register, every tick.

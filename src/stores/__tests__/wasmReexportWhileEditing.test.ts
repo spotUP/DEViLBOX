@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let song: Record<string, unknown>;
 let knob = 0;
+let engine = 'Nuade';
+let clock = Date.now();
 const sent: { at: number; knob: number }[] = [];
 let exportMs = 0;
 let running = 0;
@@ -18,7 +20,7 @@ const send = async () => {
 };
 
 vi.mock('@engine/TrackerReplayer', async (orig) => ({ ...(await orig<object>()), peekTrackerReplayer: () => ({ getSong: () => song }) }));
-vi.mock('@/engine/replayer/liveCellEdits', async (orig) => ({ ...(await orig<object>()), playingDescriptor: () => ({ key: 'Nuade' }) }));
+vi.mock('@/engine/replayer/liveCellEdits', async (orig) => ({ ...(await orig<object>()), playingDescriptor: () => ({ key: engine }) }));
 vi.mock('@/engine/replayer/engineModuleSwap', () => ({ applyEditedModuleToEngine: () => send() }));
 vi.mock('@/engine/uade/liveModuleEdits', async (orig) => ({ ...(await orig<object>()), applyEditedModuleToChipRam: () => send() }));
 vi.mock('@/lib/song/liveSong', async (orig) => ({ ...(await orig<object>()), liveTrackerSong: () => song }));
@@ -52,8 +54,10 @@ beforeEach(async () => {
   ]);
   useTransportStore.setState({ isPlaying: true });
   sent.length = 0;
+  engine = 'Nuade';
   exportMs = mostRunning = 0;
   vi.useFakeTimers();
+  vi.setSystemTime(clock += 60_000); // later than the last send of the test before, which ran ahead of the real time
 });
 afterEach(async () => {
   await vi.advanceTimersByTimeAsync(5000);
@@ -62,6 +66,7 @@ afterEach(async () => {
 
 it('sends the first edit at once, then one per interval, and the last', async () => {
   song = SYNTRACKER;
+  engine = 'UADE';
   const { first, last } = await turn(40);
   expect(sent[0].at - first).toBeLessThan(50);
   expect(sent.length).toBeGreaterThanOrEqual(7);
@@ -69,6 +74,16 @@ it('sends the first edit at once, then one per interval, and the last', async ()
   for (let i = 1; i < sent.length; i++) expect(sent[i].at - sent[i - 1].at).toBeGreaterThanOrEqual(300);
   expect(sent.at(-1)!.knob).toBe(40);
   expect(sent.at(-1)!.at - last).toBeLessThanOrEqual(300);
+});
+
+it('sends every step to nuade, which writes it into the playing module', async () => {
+  song = SYNTRACKER;
+  const { first, last } = await turn(40);
+  expect(sent[0].at - first).toBeLessThan(50);
+  expect(sent.length).toBeGreaterThanOrEqual(35);
+  for (let i = 1; i < sent.length; i++) expect(sent[i].at - sent[i - 1].at).toBeGreaterThanOrEqual(50);
+  expect(sent.at(-1)!.knob).toBe(40);
+  expect(sent.at(-1)!.at - last).toBeLessThanOrEqual(50);
 });
 
 it('never runs two exports at a time, and a slow one does not lose the last edit', async () => {

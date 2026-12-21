@@ -33,7 +33,8 @@ describe('Play Pattern on nuade while an edited module catches up', () => {
   beforeAll(async () => {
     loadSharedWorkletScripts();
     rig = await startWorklet('nuade', 'Nuade');
-    const m = (rig.proc as unknown as { module: { _nw_next_advance(target: number, max: number): number } }).module;
+    const m = (rig.proc as unknown as { module: { _nw_next_advance(target: number, max: number): number; _nw_module_replace: () => number } }).module;
+    m._nw_module_replace = () => 0; // not written in place: this is the reload that every other format and a changed layout takes
     const advance = m._nw_next_advance;
     m._nw_next_advance = (target, max) => advance(target, slice || max);
   }, 60_000);

@@ -68,6 +68,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     // module (the next song, as for an edit) is rendered forward to startFrame ahead of time and takes over sample for
     // sample at endFrame (stepLoop / process). `ready`: that copy stands at startFrame.
     this.loop = null;
+    this.patch = null;       // the bytes last written into the playing song in place (replaceModule), null none
     this.moduleBytes = null; // the module as playing now (load / swap), what the loop copy opens
     this.savedFrame = -1;    // where the playing song's own state was last saved (nw_song_save), -1 none
     // Measured cost of rendering forward without output, ms per frame (starts at 1 ms per second of song).
@@ -276,6 +277,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
       this.waiting = null;
       this.loop = null;   // and the loop copy; the host sends the range again after a load
       this.savedFrame = -1;
+      this.patch = null;
       this.moduleBytes = new Uint8Array(data.bytes);
       this.songEndSent = false;
       this.lastRowKey = '';
@@ -323,8 +325,19 @@ class NuadeProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** Write an edited module of the same size and layout into the playing song: no reload, heard at the next tick. False
+   *  when it does not fit or the player has no in-place edit (nw_module_replace). */
+  replaceModule(data) {
+    const m = this.module;
+    const ptr = this.writeBytes(data, false);
+    const done = m._nw_module_replace(ptr, data.length) === 1;
+    m._free(ptr);
+    return done;
+  }
+
   /**
-   * The edited module while it plays. nuade has no copy of a player's state: the edited module reaches the played frame
+   * The edited module while it plays. An edit that keeps the layout is written in place (replaceModule), else the
+   * edited module is opened and caught up. nuade has no copy of a player's state: the edited module reaches the played frame
    * only by rendering forward to it without output (about 1 ms per second already played). That runs here as the next
    * song (nw_next_*), a bounded slice per render quantum (stepNext), while the playing module keeps playing; at the
    * frame where both stand the next song takes over, so the output continues sample for sample. An edit that
@@ -338,6 +351,11 @@ class NuadeProcessor extends AudioWorkletProcessor {
     try {
       const data = new Uint8Array(bytes);
       this.moduleBytes = data;
+      if (this.replaceModule(data)) {
+        this.patch = data;
+        this.port.postMessage({ type: 'swapDone', ms: Date.now() - t0 });
+        return;
+      }
       // nw_loop_open below replaces the loop copy; the playing song still wraps to the state it saved itself.
       if (this.loop) { this.loop.opened = false; this.loop.ready = this.savedFrame === this.loop.startFrame; }
       const ptr = this.writeBytes(data, false);
@@ -389,6 +407,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     const m = this.module, next = this.next, L = this.loop;
     m._nw_next_commit();
     this.next = null;
+    this.patch = null; // the edited song was opened with its own bytes
     this.savedFrame = next.saved;
     if (L) { L.opened = false; L.ready = this.savedFrame === L.startFrame; }
     this.voices = Math.min(m._nw_voice_count(), MAX_VOICES);
@@ -451,11 +470,13 @@ class NuadeProcessor extends AudioWorkletProcessor {
     if (this.next) {
       if (this.next.saved === this.loop.startFrame) this.commitNext();
       m._nw_song_restore();
+      if (this.patch) this.replaceModule(this.patch);
       this.appliedMask = -1;
       this.songEndSent = false;
       return;
     }
     const r = m._nw_loop_wrap();
+    if (this.patch) this.replaceModule(this.patch); // the saved state and the loop copy may hold the bytes before the edit
     this.voices = Math.min(m._nw_voice_count(), MAX_VOICES);
     this.appliedMask = -1;
     this.songEndSent = false;

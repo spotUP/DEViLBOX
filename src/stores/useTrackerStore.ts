@@ -88,6 +88,8 @@ let hivelyEditInFlight = false;
 // For non-UADE WASM engines (MusicLine, PumaTracker), edits require
 // re-exporting the TrackerSong to native format and reloading the engine.
 const REEXPORT_INTERVAL_MS = 300;
+/** nuade writes a SynTracker or AProSys instrument edit into the playing module: no catch-up to wait for. */
+const REEXPORT_IN_PLACE_INTERVAL_MS = 50;
 /** A load the engine never answers must not end live edits for the session. */
 const REEXPORT_GIVE_UP_MS = 30_000;
 let _wasmReexportTimer: ReturnType<typeof setTimeout> | null = null;
@@ -95,6 +97,7 @@ let _wasmReexportInstruments = false;
 let _wasmReexportPending = false;
 let _wasmReexportRunning = false;
 let _wasmReexportSentAt = -Infinity;
+let _wasmReexportInterval = REEXPORT_INTERVAL_MS;
 
 /** The engine takes an edited module at the playing position. The others reload the song, which restarts or stops it. */
 function reexportKeepsPosition(): boolean {
@@ -122,7 +125,7 @@ function scheduleWasmReexport(): void {
   if (reexportKeepsPosition()) {
     if (_wasmReexportTimer) return;
     // never sent from here: a caller may still be about to write the edit to its store
-    wait = Math.max(0, _wasmReexportSentAt + REEXPORT_INTERVAL_MS - Date.now());
+    wait = Math.max(0, _wasmReexportSentAt + _wasmReexportInterval - Date.now());
   } else if (_wasmReexportTimer) clearTimeout(_wasmReexportTimer);
   _wasmReexportTimer = setTimeout(() => { void sendWasmReexport(); }, wait);
 }
@@ -134,6 +137,7 @@ async function sendWasmReexport(): Promise<void> {
   _wasmReexportPending = false;
   _wasmReexportRunning = true;
   _wasmReexportSentAt = Date.now();
+  _wasmReexportInterval = REEXPORT_INTERVAL_MS;
   let giveUp: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
     reexportToWasmEngine(instrumentEdited),
@@ -276,8 +280,10 @@ async function reexportToWasmEngine(instrumentEdited: boolean): Promise<void> {
           const live = liveTrackerSong();
           const desc = playingDescriptor(live);
           // An edit set back to the file's value leaves no edited module: the loaded bytes are sent then.
-          if (desc?.key === 'Nuade') await applyEditedModuleToEngine(live, desc, live.nuadeFileData);
-          else await applyEditedModuleToChipRam(live);
+          if (desc?.key === 'Nuade') {
+            _wasmReexportInterval = REEXPORT_IN_PLACE_INTERVAL_MS;
+            await applyEditedModuleToEngine(live, desc, live.nuadeFileData);
+          } else await applyEditedModuleToChipRam(live);
         } catch (err) {
           console.warn('[TrackerStore] Instrument record live edit failed:', err);
         }
