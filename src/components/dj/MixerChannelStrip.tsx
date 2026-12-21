@@ -132,6 +132,7 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
         {/* Track groove */}
         <div
           data-ui="fader-slot"
+          data-cut={isCut || undefined}
           className={`absolute rounded-full ${
             isCut
               ? 'border'
@@ -150,6 +151,7 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
         {/* Filled portion — shows fader gain level during scratch */}
         {isFaderActive && (
           <div
+            data-ui="fader-level"
             className="absolute rounded-full"
             style={{
               left: '50%',
@@ -190,6 +192,7 @@ export const MixerChannelStrip: React.FC<MixerChannelStripProps> = ({ deckId, st
             className="absolute inset-0 flex items-center justify-center pointer-events-none"
           >
             <span
+              data-ui="badge"
               className="text-[8px] font-mono font-bold tracking-wider"
               style={{ color: deckAccent(isB ? 'B' : 'A') }}
             >

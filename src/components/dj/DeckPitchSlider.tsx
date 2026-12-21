@@ -181,6 +181,7 @@ export const DeckPitchSlider: React.FC<DeckPitchSliderProps> = ({ deckId }) => {
 
         {/* Center detent mark */}
         <div
+          data-ui="fader-mark"
           className="absolute left-0 right-0"
           style={{
             top: centerY + HANDLE_HEIGHT / 2 - 1,

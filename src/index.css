@@ -326,6 +326,11 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
     font-size: 10px;
   }
 
+  /* A left-aligned button is a list row: it may hold two lines, so no fixed height. */
+  .btn.text-left {
+    height: auto;
+  }
+
   .btn-md {
     height: 24px;
   }

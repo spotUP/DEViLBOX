@@ -160,12 +160,17 @@ const MORE_SURFACES = `${ROOT} :is(.bg-dark-bgHover,.bg-dark-bgActive,.bg-ft2-bg
 // An inline `background: var(--color-bg…)` resets background-image, so the light is set !important there.
 const INLINE_SURFACES = `${ROOT} :is([style*="background: var(--color-bg"],[style*="background-color: var(--color-bg"]):not(button,input,textarea,[data-ui])`;
 
-/** Not keys: rows, menu entries, tabs, switches, text-like buttons and colour swatches (their inline colour is the content). */
-const NOT_KEY = '.bg-transparent,.w-full,.text-left,[role=tab],[role=option],[role=menuitem],[role=switch],.toggle-switch,[data-ui=select],[style*=background]';
-const BUTTON = `${ROOT} [data-ui=button]:not(.btn-ghost,${NOT_KEY})`;
+/** Not keys: rows, menu entries, tabs, switches, text-like buttons (see-through with no drawn edge; an outlined one is a key) and colour swatches (their inline colour is the content). */
+const NOT_KEY = '.bg-transparent:is(:not(.border),.border-transparent),.w-full,.text-left,[role=tab],[role=option],[role=menuitem],[role=switch],.toggle-switch,[data-ui=select],[style*=background]';
+// A declared button is a key at any width (Button fullWidth, dialog actions): `.w-full` only tells a plain row from a key.
+const BUTTON = `${ROOT} [data-ui=button]:not(.btn-ghost,${NOT_KEY.replace('.w-full,', '')})`;
 /** Toolbar icon buttons, channel-header buttons and plain <button>s: the small key. */
 const SMALL = `${ROOT} button:is(.btn-ghost,:not([data-ui])):not(${NOT_KEY})`;
 const ON = ':is([aria-pressed=true],[aria-checked=true],.btn-on,.btn-selected)';
+/** A hand-written button shows "on" with an accent fill class only (a /5 or /10 tint is an idle wash): the same pressed key with its lamp lit. */
+const FILLED = ':is([class~=bg-accent-primary],[class~=bg-accent-success],[class*=" bg-accent-primary/"],[class^="bg-accent-primary/"],[class*=" bg-deck-"]):not([class*=" bg-accent-primary/10"],[class*=" bg-accent-primary/5"])';
+/** A key that paints itself inline and is no pad: hot cues, stem mute and solo. `data-led` keeps its inline colour as the lamp and the print. */
+const KEY = `${ROOT} [data-ui=key]`;
 const TAB = `${ROOT} [role=tab]`;
 // The drawn 303 face (Db303KnobFace) is its own picture: the cap-and-skirt paint is for the Knob's own svg only.
 const KNOB = `${ROOT} .knob-body svg:not(.db303-face)`;
@@ -249,6 +254,7 @@ function controlCss(night: boolean, worn: boolean): string {
   // The fader cap: the key face with ridges milled across the travel (90 = travels sideways, 180 = up and down).
   const ridge = (deg: number): string => `repeating-linear-gradient(${deg}deg,${night ? '#000' : '#8e8995'} 0 1px,${night ? wash(0.25) : '#fff'} 1px 2px,transparent 2px 4px)`;
   const cap = (deg: number, top = cleanKey): string => `border:0!important;border-radius:1px!important;background-color:${/background-color:([^;]+)/.exec(cleanKey)?.[1]}!important;background-image:${ridge(deg)},${image(top)}!important;background-size:calc(100% - 4px) calc(100% - 6px),100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}`;
+  const lamp = night ? '#e0281c' : '#c2271f';
   const slotCut = slot.split(';').map((part) => (part.endsWith('!important') ? part : `${part}!important`)).join(';');
   const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}}
 ${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;${lift}${cap(90)}}
@@ -269,8 +275,10 @@ ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px',
   return `${BUTTON}{${cleanKey};color:${ink};transition:none}
 ${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${cleanDown}}
 ${SMALL}{${cleanKey};transition:none}
-${SMALL}${ON}{--color-text:${lit};color:${lit};${cleanDown}}
-:is(${BUTTON},${SMALL})${ON}{background-image:${lampOn},${image(cleanDown)}}
+${SMALL}:is(${ON},${FILLED}){--color-text:${lit};color:${lit};${cleanDown}}
+:is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{background-image:${lampOn},${image(cleanDown)}}
+/* Key print is plain: no bold, no forced capitals, no spread letters. */
+:is(${BUTTON},${SMALL},${PAD},${KEY}){font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
 :is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(cleanKey)}}
 /* A key that stacks a picture over its label (waveform pickers) grows to hold both; the fixed 18px of .btn-compact let them stick out. */
 ${ROOT} .btn-compact.flex-col{height:auto}
@@ -295,6 +303,11 @@ ${SELECT}:is(:focus-visible,[aria-expanded=true]){${cleanDown}}
 ${PAD}{${important(cleanKey)};color:${ink}!important;transition:none}
 ${PAD}:is(.is-active,[aria-pressed=true]){${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
 /* Drum pad legends carry an inline pad colour; the DJ Sets panel is a 303 panel step with the shared cast. */
+${KEY}{${important(cleanKey)};transition:none!important}
+${KEY}:not([data-led][aria-pressed=true]){color:${ink}!important}
+${KEY}[aria-pressed=false]{background-image:${lampOff},${image(cleanKey)}!important}
+${KEY}[aria-pressed=true]{${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
+${KEY}[data-led][aria-pressed=true]{background-image:radial-gradient(${lampAt},#fff 0,currentColor 1.2px,currentColor 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px),${image(cleanDown)}!important}
 ${ROOT} button[data-pad-id] span{color:${ink}!important}
 ${ROOT} [data-dj-set-panel]{border-radius:2px!important;${important(`${step},${cast}`)}}
 ${ROOT} .toggle-switch{${slot}}
@@ -322,6 +335,19 @@ ${rangeCss('::-moz-range-track', '::-moz-range-thumb', '')}
 ${ROOT} [data-ui=fader-slot]{border-radius:1px!important;${slotCut}}
 ${ROOT} [data-ui=fader-cap]{${cap(180)};transition:none!important}
 ${ROOT} [data-ui=fader-cap]>*{display:none}
+/* The small stem fader, the detent mark, the scratch level in the slot, the cut slot (lit like a switched-on toggle), a progress slot and a single lamp. */
+${ROOT} [data-ui=fader-cap][data-mini]{height:6px!important;margin-bottom:-2px}
+${ROOT} [data-ui=fader-fill]{background-color:transparent!important}
+${ROOT} [data-ui=fader-mark]{background-color:${night ? wash(0.5) : '#121214'}!important}
+${ROOT} [data-ui=fader-level]{background-color:${lamp}!important;border-radius:1px!important;opacity:.7;transition:none!important}
+${ROOT} [data-ui=fader-slot][data-cut]{background-color:${lamp}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)!important}
+${ROOT} [data-ui=progress]{border-radius:1px!important;${slotCut}}
+${ROOT} [data-ui=progress]>div{background-color:${lamp}!important;transition:none!important}
+${ROOT} [data-ui=lamp]{background-color:${night ? '#2c0812' : '#6b1a3b'}!important;box-shadow:0 0 0 1px ${night ? '#000' : '#2a1820'};transition:none!important}
+${ROOT} [data-ui=lamp][data-on]{background-color:${lamp}!important;box-shadow:0 0 0 1px #5a0e0a,0 0 5px 1px rgba(244,85,79,.6)}
+${ROOT} [data-ui=lamp][data-on=peak]{background-color:#fff3ec!important}
+/* Printed legends that carried a deck colour. */
+${ROOT} [data-ui=print]{color:${ink}!important;opacity:1!important}
 ${ROOT} [data-ui=meter]{${meter}}
 ${ROOT} [data-ui=meter]>div[style]{background-image:none!important} /* [style] lifts this above the inline-surface flake rule */
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */

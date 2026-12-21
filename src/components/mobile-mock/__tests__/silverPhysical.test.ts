@@ -9,7 +9,19 @@ const ROOT = 'html[data-silver-look]';
 const sheet = (): string => [...document.head.querySelectorAll('style')].find((node) => node.textContent?.includes(ROOT))?.textContent ?? '';
 /** Every selector of every rule that mentions `needle`. */
 const selectorsWith = (css: string, needle: string): string[] =>
-  [...css.matchAll(/(?:^|\}|\*\/)\s*([^{}]+)\{/g)].map((match) => match[1].trim()).filter((selector) => selector.includes(needle));
+  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}]+)\{/g)].map((match) => match[1].trim()).filter((selector) => selector.includes(needle));
+/** The comma-separated parts of a selector list; commas inside brackets do not split. */
+const parts = (selector: string): string[] => {
+  const out: string[] = [];
+  let depth = 0;
+  let from = 0;
+  [...selector].forEach((char, index) => {
+    if (char === '(') depth++;
+    else if (char === ')') depth--;
+    else if (char === ',' && depth === 0) { out.push(selector.slice(from, index)); from = index + 1; }
+  });
+  return [...out, selector.slice(from)];
+};
 
 describe('silver physical controls', () => {
   beforeAll(() => startSilverLook('day'));
@@ -29,11 +41,33 @@ describe('silver physical controls', () => {
       for (const needle of ['::-webkit-slider-thumb', '::-webkit-slider-runnable-track', '::-moz-range-thumb', '[data-ui=fader-slot]', '[data-ui=fader-cap]', '[data-ui=meter]', ':disabled', '[data-disabled]']) {
         const selectors = selectorsWith(css, needle);
         expect(selectors.length, needle).toBeGreaterThan(0);
-        for (const selector of selectors) for (const part of selector.split(/,(?![^(]*\))/)) expect(part.trim().startsWith(ROOT) || part.trim().startsWith(`:is(${ROOT}`), `${needle}: ${part}`).toBe(true);
+        for (const selector of selectors) for (const part of parts(selector)) expect(part.trim().startsWith(ROOT) || part.trim().startsWith(`:is(${ROOT}`), `${needle}: ${part}`).toBe(true);
       }
       // A cap never moves on a transition, and the meter only re-points the tokens its segments already read.
       expect(css).toContain('transition:none!important}\n' + `${ROOT} [data-ui=fader-cap]>*`);
       expect(css).toMatch(/\[data-ui=meter\]\{--color-bg-tertiary:[^;]+;--color-success:/);
+    });
+
+    it(`${light}: DJ keys, lamps and fader states are drawn as 303 parts, only under the silver attribute`, () => {
+      applySilverLook(light);
+      const css = sheet();
+      for (const needle of ['[data-ui=key]', '[data-ui=fader-level]', '[data-ui=fader-mark]', '[data-ui=fader-slot][data-cut]', '[data-ui=progress]', '[data-ui=lamp]', '[data-ui=print]', 'bg-accent-primary']) {
+        const selectors = selectorsWith(css, needle);
+        expect(selectors.length, needle).toBeGreaterThan(0);
+        for (const selector of selectors) for (const part of parts(selector)) expect(part.trim().startsWith(ROOT) || part.trim().startsWith(`:is(${ROOT}`), `${needle}: ${part}`).toBe(true);
+      }
+      // A key with an inline colour keeps that colour only as its lamp and print; the face is the key cap.
+      expect(css).toMatch(/\[data-ui=key\]\[data-led\]\[aria-pressed=true\]\{background-image:radial-gradient\([^{}]*currentColor/);
+      expect(css).toMatch(/\[data-ui=key\]\[aria-pressed=false\]\{background-image:radial-gradient/);
+      // A declared button is a key at any width, but a left-aligned row is still not one.
+      const button = /\[data-ui=button\]:not\(\.btn-ghost,([^[]*)\[role=tab\]/.exec(css)?.[1] ?? '';
+      expect(button).not.toContain('.w-full');
+      expect(button).toContain('.text-left');
+      // A plain button that shows "on" by an accent fill is a pressed key with its lamp lit, and no key has bold or capital print.
+      expect(css).toMatch(/\[class~=bg-accent-primary\][^{}]*\{background-image:radial-gradient/);
+      expect(css).toMatch(/\[data-ui=key\]\)\{font-weight:400!important;text-transform:none!important/);
+      // The lit Limiter lamp is red, never the theme's green.
+      expect(css).toMatch(/\[data-ui=lamp\]\[data-on\]\{[^{}]*#(e0281c|c2271f)/);
     });
   }
 });

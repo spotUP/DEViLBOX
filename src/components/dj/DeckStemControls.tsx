@@ -98,16 +98,20 @@ const MiniFader: React.FC<{
     >
       {/* Track background */}
       <div
+        data-ui="fader-slot"
         className="absolute inset-x-0 bottom-0 top-0 rounded-full"
         style={{ backgroundColor: withAlpha(color, 0x15 / 255), border: `1px solid ${withAlpha(color, 0x33 / 255)}` }}
       />
       {/* Fill */}
       <div
+        data-ui="fader-fill"
         className="absolute inset-x-0 bottom-0 rounded-full"
         style={{ height: `${pct}%`, backgroundColor: withAlpha(color, 0x66 / 255) }}
       />
       {/* Thumb line */}
       <div
+        data-ui="fader-cap"
+        data-mini=""
         className="absolute inset-x-0"
         style={{ bottom: `${pct}%`, height: 2, backgroundColor: color, transform: 'translateY(1px)' }}
       />
@@ -207,7 +211,7 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
     const pct = Math.round(stemSeparationProgress * 100);
     return (
       <div className="flex items-center gap-2 px-1 py-0.5">
-        <div className="flex-1 h-3 bg-dark-bgTertiary rounded-full overflow-hidden border border-dark-borderLight">
+        <div data-ui="progress" className="flex-1 h-3 bg-dark-bgTertiary rounded-full overflow-hidden border border-dark-borderLight">
           <div
             className="h-full bg-accent-primary transition-all duration-300"
             style={{ width: `${pct}%` }}
@@ -261,6 +265,7 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
       <div className="flex gap-1.5 items-end">
         <button data-ui="button"
           onClick={handleToggleStemMode}
+          aria-pressed={stemMode}
           title={stemMode ? 'Switch to full mix' : 'Switch to stem playback'}
           className={`
             px-2 py-1 rounded-full text-xs font-black uppercase tracking-wide
@@ -309,6 +314,8 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
               {/* M / S buttons row */}
               <div className="flex gap-0.5">
                 <button
+                  data-ui="key"
+                  aria-pressed={isMuted}
                   onClick={() => handleStemToggle(name)}
                   title={`${isMuted ? 'Unmute' : 'Mute'} ${name}`}
                   className="h-5 px-1 flex-1 rounded text-[9px] font-black flex items-center justify-center select-none"
@@ -322,6 +329,8 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
                   Mute
                 </button>
                 <button
+                  data-ui="key"
+                  aria-pressed={isSolo}
                   onClick={() => handleSoloToggle(name)}
                   title={`${isSolo ? 'Un-solo' : 'Solo'} ${name}`}
                   className="h-5 px-1 flex-1 rounded text-[9px] font-black flex items-center justify-center select-none"
@@ -338,6 +347,8 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
 
               {/* Dub send toggle */}
               <button
+                data-ui="key"
+                aria-pressed={isDubSend}
                 onClick={() => handleDubToggle(name)}
                 title={`${isDubSend ? 'Remove' : 'Send'} ${name} to dub bus`}
                 className="w-full h-4 rounded text-[9px] font-black flex items-center justify-center select-none"
@@ -357,6 +368,7 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
                   {STEM_DUB_OPS.map((op) => (
                     <button
                       key={op.moveId}
+                      data-ui="key"
                       title={op.title}
                       className="w-5 h-5 rounded text-[9px] font-bold flex items-center justify-center select-none cursor-pointer hover:brightness-125"
                       style={{

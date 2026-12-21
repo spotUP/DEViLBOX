@@ -435,7 +435,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
       {/* Deck header + scopes + turntable */}
       <div className="flex items-start gap-2" data-dj-band="header" data-dj-budget={layout.budgets.header}>
         <div className="flex-1 min-w-0 overflow-hidden">
-          <div className={`text-xs font-mono font-bold tracking-[0.3em] uppercase ${deckColor} opacity-60 mb-1`}>
+          <div data-ui="print" className={`text-xs font-mono font-bold tracking-[0.3em] uppercase ${deckColor} opacity-60 mb-1`}>
             Deck {deckNum}
           </div>
           <DeckScopes deckId={deckId} size={layout.deck.scope} />

@@ -166,6 +166,8 @@ export const MixerMaster: React.FC = () => {
         onClick={() => setLimiterEnabled(!limiterEnabled)}
       >
         <div
+          data-ui="lamp"
+          data-on={limiterEnabled ? (limiterActive ? 'peak' : 'on') : undefined}
           className="rounded-full"
           style={{
             width: 5,
