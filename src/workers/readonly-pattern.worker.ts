@@ -15,6 +15,7 @@ import type {
   ChannelLayoutSnapshot,
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
+import { recoverLostContext } from './glContextRecovery';
 import { loadThemeFonts, themeAtScale } from './themeFont';
 
 // ─── Worker message types ─────────────────────────────────────────────────────
@@ -95,6 +96,8 @@ const DEFAULT_THEME: ThemeSnapshot = {
 
 let theme: ThemeSnapshot = DEFAULT_THEME;
 let dirty = true;
+let width = 0;
+let height = 0;
 let deviceScale = 1; // dpr times layout scale, as the main thread sends it; picks the font face
 
 // ─── Message handler ──────────────────────────────────────────────────────────
@@ -112,9 +115,16 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       layout     = msg.layout;
       showVolume = msg.showVolume;
       deviceScale = msg.dpr;
+      width = msg.width; height = msg.height;
       try {
         renderer = new TrackerGLRenderer(msg.canvas);
         renderer.resize(msg.width, msg.height, msg.dpr);
+        recoverLostContext(msg.canvas, () => {
+          renderer = new TrackerGLRenderer(msg.canvas);
+          renderer.resize(width, height, deviceScale);
+          dirty = true;
+          frameLoop?.wake();
+        });
       } catch (err) {
         console.error('[ReadOnlyPatternWorker] WebGL2 init failed:', err);
         return;
@@ -140,6 +150,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'resize':
       renderer?.resize(msg.w, msg.h, msg.dpr);
       deviceScale = msg.dpr;
+      width = msg.w; height = msg.h;
       dirty = true;
       break;
   }

@@ -30,6 +30,7 @@ import type {
   TrackerRenderInput,
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
+import { recoverLostContext } from './glContextRecovery';
 import { loadThemeFonts, themeAtScale } from './themeFont';
 import { hasTd3FlagColumns, td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
 
@@ -123,6 +124,12 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
       try {
         renderer = new TrackerGLRenderer(msg.canvas);
         renderer.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
+        recoverLostContext(msg.canvas, () => {
+          renderer = new TrackerGLRenderer(msg.canvas);
+          renderer.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
+          dirty = true;
+          frameLoop?.wake();
+        });
       } catch (err) {
         glErr = err;
       }

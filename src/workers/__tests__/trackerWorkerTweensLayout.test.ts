@@ -56,7 +56,7 @@ const TARGET4 = [40, 280, 520, 760];
 
 function initMsg(extra: Record<string, unknown> = {}, offsets = OFF4) {
   return {
-    type: 'init', canvas: {}, dpr: 1, width: 800, height: 600,
+    type: 'init', canvas: new EventTarget(), dpr: 1, width: 800, height: 600,
     theme: { bg: '#000000' }, uiState: ui(24), patterns: [], currentPatternIndex: 0,
     cursor: { rowIndex: 0, channelIndex: 0, columnType: 'note', digitIndex: 0 },
     selection: null, channelLayout: lay(offsets, 160), scale: 1, ...extra,
