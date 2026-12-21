@@ -23,7 +23,8 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeInfogramesCell, decodeInfogramesCell } from '@/engine/uade/encoders/InfogramesEncoder';
+import { encodeInfogramesCell, decodeInfogramesCell, INFOGRAMES_PERIODS } from '@/engine/uade/encoders/InfogramesEncoder';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────
 
@@ -98,13 +99,14 @@ function songTimer(buf: Uint8Array): number {
   return KNOWN_TIMERS.find(([c, size]) => c === sum && size === buf.length)?.[2] ?? 0x1a00;
 }
 
-/** A note of one voice: its file offset and the step it starts on. */
-interface VoiceNote { off: number; step: number }
+/** A note of one voice: its file offset, the step it starts on and the semitones the player adds to it. */
+interface VoiceNote { off: number; step: number; transpose: number }
 
 /**
  * One voice as the replayer walks it (infogrames.c fetch_note/run_command): pattern bytes below 0x80 start a note that
  * lasts the step count in force (0 counts as 256: the uint8 counter wraps); 0x80-0x8F set the step count; 0xE0-0xFE
- * run extended command (byte & 7): 0-2 take an argument byte, 3 does nothing, 4-7 stop the voice. 0xFF ends the
+ * run extended command (byte & 7): 0-2 take an argument byte (0 is the voice's transpose, signed, not added to note
+ * byte 0), 3 does nothing, 4-7 stop the voice. 0xFF ends the
  * pattern and the track list moves on; its 0xFF stops the voice (no loop). Returns the notes and the end step.
  */
 function walkVoice(buf: Uint8Array, base: number, trackStart: number): { notes: VoiceNote[]; end: number } {
@@ -114,6 +116,7 @@ function walkVoice(buf: Uint8Array, base: number, trackStart: number): { notes: 
   let fromTrack = true;
   let reload = 0;
   let step = 0;
+  let transpose = 0;
   const u8 = (o: number) => (o >= 0 && o < buf.length ? buf[o] : 0);
   for (let guard = 0; guard < MAX_STEPS * 4 && step < MAX_STEPS; guard++) {
     if (fromTrack) {
@@ -125,11 +128,12 @@ function walkVoice(buf: Uint8Array, base: number, trackStart: number): { notes: 
     }
     const b = u8(at++);
     if (b === END_MARK) { fromTrack = true; continue; }
-    if (b < 0x80) { notes.push({ off: at - 1, step }); step += reload || 256; continue; }
+    if (b < 0x80) { notes.push({ off: at - 1, step, transpose: b ? transpose : 0 }); step += reload || 256; continue; }
     if ((b & 0x40) === 0) { if ((b & 0x20) === 0) reload = STEP_COUNTS[b & 0x0f]; continue; }
     if ((b & 0x20) === 0) continue;
     const ext = b & 7;
     if (ext >= 4) break;
+    if (ext === 0) transpose = (u8(at) << 24) >> 24;
     if (ext <= 2) at++;
   }
   return { notes, end: step };
@@ -169,6 +173,13 @@ export function parseInfogramesFile(buffer: ArrayBuffer, filename: string): Trac
     for (const n of notes) line[n.step / unit] = n.off;
     return line;
   });
+  /** Semitones between the typed and the played note on each grid row of a voice: measured on the period table, which is
+   *  no scale past its 96 notes (ranx.dum plays byte 96 with transpose -3). */
+  const shift = (n: VoiceNote) => {
+    const typed = INFOGRAMES_PERIODS[buf[n.off]], played = INFOGRAMES_PERIODS[(buf[n.off] + n.transpose) & 0xff];
+    return typed && played ? periodToGridNote(played) - periodToGridNote(typed) : n.transpose;
+  };
+  const rowTranspose = voices.map(({ notes }) => new Map(notes.map((n) => [n.step / unit, shift(n)])));
 
   const instruments: InstrumentConfig[] = [{
     id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
@@ -222,6 +233,7 @@ export function parseInfogramesFile(buffer: ArrayBuffer, filename: string): Trac
       encodeOverStored: true,
       decodeCell: (b) => decodeInfogramesCell(b, 0),
       getCellFileOffset: (p, r, c) => (r >= 0 && r < ROWS_PER_PATTERN ? rowOffset[c]?.[p * ROWS_PER_PATTERN + r] ?? -1 : -1),
+      playTranspose: (p, r, c) => rowTranspose[c]?.get(p * ROWS_PER_PATTERN + r) ?? 0,
       propagateSharedCells: true,
     } satisfies UADEPatternLayout,
   };

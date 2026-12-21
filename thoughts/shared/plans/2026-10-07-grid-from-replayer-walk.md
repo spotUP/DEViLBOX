@@ -151,7 +151,7 @@ unconfirmed whether the yardstick or the grid changed.
 | Jochen Hippel 7V | hippel-7v | B | OPEN | Hippel TFMX engine, 7 voices (367c0c662) | JochenHippel7VParser.ts:272; gVP 0.54/0.29/0.93/0.72/0.67/0.04/0.06 (7 voices vs 4 Paula voices: ambiguous) | UADE (amigasrc/wanted_team/Jochen_Hippel_7V) voice records | M | W2 |
 | Jochen Hippel ST | hippel-st | C-src | REOPEN | UADE (injectUADE) | JochenHippelSTParser.ts:130 + JochenHippelSTModule.ts; walk done c5a654764 (10-06 11:57) but the owner flagged wrong-patterns at 10-06 21:33, AFTER it | jochenHippelSTGridMatchesPlayer.test.ts (voice-record oracle; gVP is blind: the ST player writes the period every tick) | S | W2 |
 | Images Music System | images-music-system | A | OPEN | libopenmpt (Load_ims.cpp) | ImagesMusicSystemParser.ts:194 empty-grid stub | libopenmpt pattern cells + amigasrc/wanted_team/ImagesMusicSystem; Paula 81/86/68 | S | W7 |
-| Infogrames | infogrames-infogrames | C-src | OPEN | UADE | InfogramesParser.ts:158-161 empty 1-channel grid (whole-file carrier codec 08fa86507); companion bank bob4.ins is a separate open item | amigasrc/infogrames asm | M | W9 |
+| Infogrames | infogrames-infogrames | C-src | DONE 2026-12-21 (WALK, infogramesTickExactNuade.test.ts) | UADE | InfogramesParser.ts:158-161 empty 1-channel grid (whole-file carrier codec 08fa86507); companion bank bob4.ins is a separate open item | amigasrc/infogrames asm | M | W9 |
 | Klystrack | klystrack (out of sync, wrong patterns, wrong meters) | A | OPEN | KlysSynth / klystrack-wasm (source in Reference Code/klystrack-master), has onPosition | KlysParser.ts:453-560 (patterns + sequences) | klystrack-wasm trace (no UADE; UADE refuses the file) | M | W7 |
 | MusicMaker V8 | musicmaker-v8 | B | OPEN | MusicMaker worklet from the author's asm (wasmEngineRegistry.ts:501), native for split .sdata (64873f240); route for single-file .mm8 unconfirmed | MusicMakerParser.ts:289 stub; AmigaFormatParsers.ts parseMusicMaker8VFile; gVP: 8 channels, 0 events | amigasrc/music_maker; musicMakerPlays.test.ts | M | W4 |
 | SynTracker | syntracker (frozen) | A | OPEN | UADE; binary only | SynTrackerParser.ts:106-175 (128x4 position lists + patterns); reached only via NATIVE_ROUTES, firing not confirmed - frozen suggests the scan or the position mapping | UADE Paula | S | W5 |
@@ -337,7 +337,7 @@ bar test first (revert check: it must fail on the old grid), then fix.
 
 ### Wave 9 (small corpora, asm available)
 
-- **U25 Infogrames (M)**: InfogramesParser.ts:158; amigasrc/infogrames. **U26 Desire + Jason Page (M)**:
+- **U25 Infogrames (M)**: DONE 2026-12-21, checked by infogramesTickExactNuade.test.ts (WALK). InfogramesParser.ts:158; amigasrc/infogrames. **U26 Desire + Jason Page (M)**:
   DesireParser.ts:298, JasonPageParser.ts:477; fix the SMP.virocop-14 companion path first (separate
   open item). **U27 Ashley Hogg + Darius Zendeh (M)**: AshleyHoggParser.ts:324, no parser for dz.
 

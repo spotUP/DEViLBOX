@@ -570,6 +570,7 @@ export const WALK_GRIDS: Record<string, string> = {
   earAche: 'src/lib/import/formats/__tests__/earAcheTickExactNuade.test.ts',
   jankoMrsicFlogel: 'src/lib/import/formats/__tests__/jankoMrsicFlogelTickExactNuade.test.ts',
   paulShields: 'src/lib/import/formats/__tests__/paulShieldsTickExactNuade.test.ts',
+  infogrames: 'src/lib/import/formats/__tests__/infogramesTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -607,7 +608,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   sawteeth: 'U13',
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
   medley: 'G11-medley',
-  infogrames: 'U25',
   markCooksey: 'G11-markCooksey',
   quartet: 'G11-quartet',
   synthPack: 'G11-synthPack',

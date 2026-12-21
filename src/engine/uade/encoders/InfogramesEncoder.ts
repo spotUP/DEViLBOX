@@ -11,7 +11,7 @@ import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
-/** ig_period(0..95), the monotone part of the player's table. */
+/** ig_period(0..101): 96 notes, then the words behind the table that still give a sounding period (ranx.dum plays 96). */
 export const INFOGRAMES_PERIODS = [
   27340, 25804, 24357, 22990, 21699, 20483, 19334, 18247, 17222, 16267, 15347, 14482, 13672, 12905, 12179, 11498,
   10854, 10241, 9574, 9125, 8623, 8132, 7678, 7246, 6844, 6454, 6092, 5750, 5427, 5121, 4836, 4565,
@@ -19,6 +19,7 @@ export const INFOGRAMES_PERIODS = [
   1709, 1613, 1522, 1437, 1357, 1280, 1208, 1141, 1077, 1016, 959, 906, 854, 806, 761, 719,
   678, 640, 604, 570, 538, 508, 480, 453, 427, 403, 381, 359, 339, 320, 302, 285,
   269, 254, 240, 226, 214, 202, 190, 180, 170, 160, 151, 143, 135, 127, 120, 112,
+  96, 80, 64, 48, 32, 16,
 ];
 
 const GRID_NOTES = INFOGRAMES_PERIODS.map(periodToGridNote);
