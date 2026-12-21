@@ -24,9 +24,10 @@ describe('DOMSynthPanel knob reset', () => {
       fireEvent.click(getByText(tab));
       for (const slider of getAllByRole('slider')) fireEvent.contextMenu(slider);
     }
-    const resetLevels = writes.flatMap((w) => DRUMS.map((d) => w[d]?.level)).filter((v) => v !== undefined && v !== 50);
-    expect(resetLevels.length, 'the kick and snare level knobs were reset').toBe(2);
-    expect(new Set(resetLevels)).toEqual(new Set([100]));
+    // Each write holds the earlier edits too, so count the drums, not the writes.
+    const resets = writes.flatMap((w) => DRUMS.map((d) => [d, w[d]?.level] as const)).filter(([, v]) => v !== undefined && v !== 50);
+    expect(new Set(resets.map(([d]) => d)), 'the kick and snare level knobs were reset').toEqual(new Set(['kick', 'snare']));
+    expect(new Set(resets.map(([, v]) => v))).toEqual(new Set([100]));
     vi.unstubAllGlobals();
   });
 });

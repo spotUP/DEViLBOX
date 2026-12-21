@@ -85,6 +85,8 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
     } else {
       const [root, ...rest] = parts;
       const newRoot = deepSet(configRef.current[root], rest, value);
+      // A second edit before the next render builds on this one.
+      configRef.current = { ...configRef.current, [root]: newRoot };
       onChange({ [root]: newRoot });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
