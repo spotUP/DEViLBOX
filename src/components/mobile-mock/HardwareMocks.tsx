@@ -115,19 +115,20 @@ const Db303HeaderSelects: React.FC = () => (
   <>{db303Section('header').map((c) => <LabeledSelect key={c.id} label={c.label} options={c.options ?? []} className="flex-1" />)}</>
 );
 
-/** The section tabs with the open section's colour as a bar under the strip, as on the real panel. */
-const Db303Tabs: React.FC<{ cols: string; twoRows?: boolean }> = ({ cols, twoRows = false }) => {
+/** Section tabs; the open section's colour (if the panel prints one) is a bar under the strip, as on the real panel. */
+interface PanelTab { id: string; label: string; bar?: string }
+const Db303Tabs: React.FC<{ tabs: readonly PanelTab[]; render: (id: string, cols: string) => React.ReactNode; cols: string; twoRows?: boolean }> = ({ tabs, render, cols, twoRows = false }) => {
   const silver = useContext(Db303Silver);
-  const [tab, setTab] = useState<Db303Section>('oscillator');
-  const active = DB303_TABS.find((t) => t.id === tab) ?? DB303_TABS[0];
+  const [tab, setTab] = useState(tabs[0].id);
+  const active = tabs.find((t) => t.id === tab) ?? tabs[0];
   return (
     <div className="db303-kb flex-1 min-w-0 min-h-0 flex flex-col">
       <div className="shrink-0">
-        <TabStrip tabs={DB303_TABS.map(({ id, label }) => ({ id, label }))} active={tab} onChange={(id) => setTab(id as Db303Section)} ariaLabel="DB303 sections" tabHeight={44}
+        <TabStrip tabs={tabs.map(({ id, label }) => ({ id, label }))} active={tab} onChange={setTab} ariaLabel="Panel sections" tabHeight={44}
           className={twoRows ? '!grid grid-cols-6 [&>button]:col-span-2 [&>button:nth-child(-n+2)]:col-span-3 [&>button:nth-child(-n+2)]:border-b [&>button]:whitespace-normal [&>button]:leading-tight' : ''} />
       </div>
-      {!silver && <div className={`shrink-0 h-1 ${active.bar}`} />}
-      <div className="db303-scroll flex-1 min-h-0 overflow-y-auto p-2"><Db303Grid section={tab} cols={cols} /></div>
+      {!silver && active.bar && <div className={`shrink-0 h-1 ${active.bar}`} />}
+      <div className="db303-scroll flex-1 min-h-0 overflow-y-auto p-2">{render(tab, cols)}</div>
     </div>
   );
 };
@@ -136,45 +137,80 @@ const Db303Tabs: React.FC<{ cols: string; twoRows?: boolean }> = ({ cols, twoRow
 export interface RoomPanelProps { light?: MockLight; spill?: readonly [left: string | null, right: string | null] }
 
 /**
- * DB303 for a phone. The classic TB-303 row (the knobs a player rides) never leaves the screen;
- * the five sections are tabs on a phone and all open at once on a tablet. The real panel has no
- * sequencer: accent and slide are typed per note in the pattern grid, so none is drawn here.
+ * What one instrument puts into the shared 303 casing (db303Layout): the DB303 and Elements differ only here,
+ * so every panel in a room has the same case, strip, tabs and section columns.
  */
-export const Db303Mock: React.FC<RoomPanelProps> = ({ light, spill }) => {
-  const form = useForm();
-  const rig = useMockLight(light);
+interface CasingParts {
+  title: string;
+  /** Name plate and what stands beside it on the top plate. */
+  head: React.ReactNode;
+  scope: React.ReactNode;
+  /** The strip of controls that never leaves the screen. */
+  strip: (cols: string, className: string, size?: 'md' | 'lg') => React.ReactNode;
+  stripCols: { portrait: string; side: string; tablet: string };
+  tabs: readonly PanelTab[];
+  twoRows?: boolean;
+  /** One tab or section page; `cols` is the grid the DB303 lays its controls on. */
+  page: (id: string, cols: string) => React.ReactNode;
+}
+
+/** Silver, Theme and (at night) Night: the look state and its switch, the same for every panel in the casing. */
+const useCasingLook = (rig: ReturnType<typeof useMockLight>): { night: boolean; drawn: boolean; panelStyle: React.CSSProperties | undefined; lookSwitch: React.ReactNode } => {
   const [look, setLook] = useState<Db303Look>(() => (rig.night ? 'night' : new URLSearchParams(window.location.search).get('look') === 'theme' ? 'theme' : 'silver'));
   const night = look === 'night';
   // Night is the silver drawing under the light rig; the rig's own rules repaint it (hardwareLight.tsx).
   const drawn = look !== 'theme';
-  const panelStyle = night ? NO_STYLE : drawn ? DB303_SILVER : undefined;
-  const lookSwitch = <Db303LookSwitch look={look} night={rig.night} onChange={setLook} />;
-  const scope = <Waveform seed={5} played={1} className="db303-scope h-9" />;
+  return { night, drawn, panelStyle: night ? NO_STYLE : drawn ? DB303_SILVER : undefined, lookSwitch: <Db303LookSwitch look={look} night={rig.night} onChange={setLook} /> };
+};
+
+/** The casing with its light rig: shared by every panel so they read as one family in a room. */
+const Db303Casing: React.FC<RoomPanelProps & { rig: ReturnType<typeof useMockLight>; parts: CasingParts }> = ({ light, spill, rig, parts }) => {
+  const form = useForm();
+  const { night, drawn, panelStyle, lookSwitch } = useCasingLook(rig);
   return (
     <HardwareLight on={night} color={rig.color} spill={spill} className="h-full flex flex-col">
       {night && !light && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
       <div className="flex-1 min-h-0">
-        <Db303Silver.Provider value={drawn}><style>{DB303_ROWS_CSS}</style>{drawn && <Db303SilverDefs />}{db303Layout(form, panelStyle, lookSwitch, scope)}</Db303Silver.Provider>
+        <Db303Silver.Provider value={drawn}><style>{DB303_ROWS_CSS}</style>{drawn && <Db303SilverDefs />}{db303Layout(form, panelStyle, lookSwitch, parts)}</Db303Silver.Provider>
       </div>
     </HardwareLight>
   );
 };
 
-const db303Layout = (form: Form, panelStyle: React.CSSProperties | undefined, lookSwitch: React.ReactNode, scope: React.ReactNode): React.ReactElement => {
+/**
+ * DB303 for a phone. The classic TB-303 row (the knobs a player rides) never leaves the screen;
+ * the five sections are tabs on a phone and all open at once on a tablet. The real panel has no
+ * sequencer: accent and slide are typed per note in the pattern grid, so none is drawn here.
+ */
+const DB303_PARTS: CasingParts = {
+  title: '04 Acid bass',
+  head: <><Db303NamePlate /><Db303HeaderSelects /></>,
+  scope: <Waveform seed={5} played={1} className="db303-scope h-9" />,
+  strip: (cols, className, size) => <Db303Grid section="classic" cols={cols} size={size} className={className} />,
+  stripCols: { portrait: 'grid-cols-5', side: 'grid-cols-5', tablet: 'grid-cols-9' },
+  tabs: DB303_TABS,
+  twoRows: true,
+  page: (id, cols) => <Db303Grid section={id as Db303Section} cols={cols} />,
+};
+
+export const Db303Mock: React.FC<RoomPanelProps> = ({ light, spill }) => <Db303Casing light={light} spill={spill} rig={useMockLight(light)} parts={DB303_PARTS} />;
+
+const db303Layout = (form: Form, panelStyle: React.CSSProperties | undefined, lookSwitch: React.ReactNode, parts: CasingParts): React.ReactElement => {
   const silver = panelStyle !== undefined;
   const panel = `${silver ? 'db303s ' : ''}bg-dark-bg text-text-primary`;
+  const { title, head, scope, strip, stripCols, tabs, twoRows, page } = parts;
   if (form === 'phonePortrait') {
     return (
       <div className="h-full flex flex-col">
-        <TopBar title="04 Acid bass">{lookSwitch}</TopBar>
+        <TopBar title={title}>{lookSwitch}</TopBar>
         <div style={panelStyle} className={`flex-1 min-h-0 flex flex-col ${panel}`}>
           <div className="db303-case flex-1 min-h-0 flex flex-col">
             <div className="db303-top shrink-0">
-              <div className={`flex items-end gap-2 ${silver ? '' : 'px-2 pt-2'}`}><Db303NamePlate /><Db303HeaderSelects /></div>
+              <div className={`flex items-end gap-2 ${silver ? '' : 'px-2 pt-2'}`}>{head}</div>
               <div className={silver ? 'pt-2' : 'px-2 pt-2'}>{scope}</div>
             </div>
-            <Db303Grid section="classic" cols={silver ? 'grid-cols-5' : 'grid-cols-4'} className="shrink-0 m-2 p-2 db303-mid rounded bg-dark-bgSecondary border border-dark-border" />
-            <Db303Tabs cols="grid-cols-4" twoRows />
+            {strip(silver ? stripCols.portrait : 'grid-cols-4', 'shrink-0 m-2 p-2 db303-mid rounded bg-dark-bgSecondary border border-dark-border')}
+            <Db303Tabs tabs={tabs} render={page} cols="grid-cols-4" twoRows={twoRows} />
           </div>
         </div>
       </div>
@@ -185,11 +221,11 @@ const db303Layout = (form: Form, panelStyle: React.CSSProperties | undefined, lo
       <div style={panelStyle} className={`h-full flex flex-col ${panel}`}>
         <div className="db303-case flex-1 min-h-0 flex flex-col">
           <div className="shrink-0 px-2 py-1 db303-top flex items-end gap-2 bg-dark-bgSecondary border-b border-dark-border pl-[max(8px,env(safe-area-inset-left))]">
-            <Db303NamePlate /><Db303HeaderSelects /><div className="flex-1 min-w-0">{scope}</div>{lookSwitch}
+            {head}<div className="flex-1 min-w-0">{scope}</div>{lookSwitch}
           </div>
           <div className="flex-1 min-h-0 flex">
-            <div className={`shrink-0 ${silver ? 'w-[400px]' : 'w-[300px]'} db303-mid db303-side overflow-y-auto p-2 bg-dark-bgSecondary border-r border-dark-border`}><Db303Grid section="classic" cols={silver ? 'grid-cols-5' : 'grid-cols-3'} /></div>
-            <Db303Tabs cols="grid-cols-6" />
+            <div className={`shrink-0 ${silver ? 'w-[400px]' : 'w-[300px]'} db303-mid db303-side overflow-y-auto p-2 bg-dark-bgSecondary border-r border-dark-border`}>{strip(silver ? stripCols.side : 'grid-cols-3', '')}</div>
+            <Db303Tabs tabs={tabs} render={page} cols="grid-cols-6" />
           </div>
         </div>
       </div>
@@ -197,19 +233,19 @@ const db303Layout = (form: Form, panelStyle: React.CSSProperties | undefined, lo
   }
   return (
     <div className="h-full flex flex-col">
-      <TopBar title="04 Acid bass">{lookSwitch}</TopBar>
+      <TopBar title={title}>{lookSwitch}</TopBar>
       <div style={panelStyle} className={`flex-1 min-h-0 flex flex-col ${panel}`}>
       <div className="db303-case flex-1 min-h-0 flex flex-col">
-      <div className={`db303-top shrink-0 flex items-end gap-3 ${silver ? '' : 'px-3 pt-3'}`}><Db303NamePlate /><Db303HeaderSelects /><div className="flex-[2] min-w-0">{scope}</div></div>
-      <Db303Grid section="classic" cols="grid-cols-9" size="lg" className="shrink-0 m-3 p-3 db303-mid rounded bg-dark-bgSecondary border border-dark-border" />
+      <div className={`db303-top shrink-0 flex items-end gap-3 ${silver ? '' : 'px-3 pt-3'}`}>{head}<div className="flex-[2] min-w-0">{scope}</div></div>
+      {strip(stripCols.tablet, 'shrink-0 m-3 p-3 db303-mid rounded bg-dark-bgSecondary border border-dark-border', 'lg')}
       <div className={`db303-kb flex-1 min-h-0 overflow-y-auto px-3 pb-3 ${silver ? '' : `grid gap-3 content-start items-start auto-rows-max ${form === 'tabletLandscape' ? 'grid-cols-3' : 'grid-cols-2'}`}`}>
         {/* Silver: sections flow down columns, so a short section leaves no hole in the plate. */}
         <div className={silver ? `gap-3 [&>section]:break-inside-avoid [&>section]:mb-3 ${form === 'tabletLandscape' ? 'columns-3' : 'columns-2'}` : 'contents'}>
-        {DB303_TABS.map((t) => (
+        {tabs.map((t) => (
           <section key={t.id} aria-label={t.label} className="db303-groove rounded bg-dark-bgSecondary border border-dark-border overflow-hidden">
-            {!silver && <div className={`h-1 ${t.bar}`} />}
+            {!silver && t.bar && <div className={`h-1 ${t.bar}`} />}
             <h2 className="px-3 pt-2 text-[11px] font-normal text-text-secondary">{t.label}</h2>
-            <Db303Grid section={t.id} cols="grid-cols-4" className="p-2" />
+            <div className="p-2">{page(t.id, 'grid-cols-4')}</div>
           </section>
         ))}
         </div>
@@ -227,25 +263,32 @@ const JACK_SOURCES = ['Unpatched', 'Velocity', 'Low Frequency Oscillator', 'Rand
 const PATCHED = ['Gate', 'Volt per Octave', 'Left Output', 'Right Output'];
 const CELL_TEXT = 'text-[10px] text-text-secondary text-center leading-tight';
 
-/** A jack as a flat 303 key under its lamp: the lamp is lit while a source is patched, a press steps through the sources. */
-const ElementsJack: React.FC<{ name: string }> = ({ name }) => {
-  const [source, setSource] = useState(PATCHED.includes(name) ? 1 : 0);
-  return (
-    <div className="db303-cell flex flex-col items-center">
-      <Db303Switch label={`${name} Jack: ${JACK_SOURCES[source]}`} value={source > 0} onChange={() => setSource((s) => (s + 1) % JACK_SOURCES.length)} />
-      <span className={CELL_TEXT}>{name}{source > 0 && <span className="block">{JACK_SOURCES[source]}</span>}</span>
-    </div>
-  );
-};
-
-const ElementsKey: React.FC<{ label: string; value: boolean; onChange: (value: boolean) => void }> = ({ label, value, onChange }) => (
-  <div className="db303-cell flex flex-col items-center">
-    <Db303Switch label={label} value={value} onChange={onChange} />
-    <span className={CELL_TEXT}>{label}</span>
+/** A key with its printed name: a flat 303 key under its lamp in the silver casing, a toggle in the theme look. */
+const ElementsKey: React.FC<{ label: string; name?: React.ReactNode; value: boolean; onChange: (value: boolean) => void }> = ({ label, name = label, value, onChange }) => (
+  <div className="db303-cell flex flex-col items-center gap-1">
+    {useContext(Db303Silver) ? <Db303Switch label={label} value={value} onChange={onChange} /> : <TouchToggle label={label} value={value} onChange={onChange} />}
+    <span className={CELL_TEXT}>{name}</span>
   </div>
 );
 
-const elementsKnob = (label: string, seed: number, size: 'md' | 'lg'): React.ReactElement => <Db303Knob key={label} label={label} initial={noise(seed * 7 + 3)} size={size} />;
+/** A jack as a key: its lamp is lit while a source is patched, a press steps through the sources. */
+const ElementsJack: React.FC<{ name: string }> = ({ name }) => {
+  const [source, setSource] = useState(PATCHED.includes(name) ? 1 : 0);
+  return (
+    <ElementsKey label={`${name} Jack: ${JACK_SOURCES[source]}`} value={source > 0} onChange={() => setSource((s) => (s + 1) % JACK_SOURCES.length)}
+      name={<>{name}{source > 0 && <span className="block">{JACK_SOURCES[source]}</span>}</>} />
+  );
+};
+
+const ElementsKnob: React.FC<{ label: string; seed: number; size?: 'md' | 'lg' }> = ({ label, seed, size = 'md' }) => (
+  useContext(Db303Silver) ? <Db303Knob label={label} initial={noise(seed * 7 + 3)} size={size} /> : <DemoKnob initial={noise(seed * 7 + 3)} min={0} max={1} label={label} size={size} />
+);
+
+const ElementsModel: React.FC<{ cols: string }> = ({ cols }) => (
+  useContext(Db303Silver)
+    ? <Db303Selector label={ELEMENTS_BUTTONS[1]} options={ELEMENTS_MODELS} className={cols === 'grid-cols-3' ? 'col-span-2' : 'col-span-3'} />
+    : <LabeledSelect label={ELEMENTS_BUTTONS[1]} options={ELEMENTS_MODELS} className="col-span-2 w-full px-1" />
+);
 
 /**
  * One section of knob columns. The knobs without CV stand on a first row; under it each knob with CV has its
@@ -256,81 +299,62 @@ const ElementsColumns: React.FC<{ columns: ElementsColumn[]; seed: number }> = (
   const cv = columns.filter((c) => c.cv);
   return (
     <>
-      <Db303Rows cols="grid-cols-5">{plain.map((c, i) => elementsKnob(c.knob, seed + i, 'md'))}</Db303Rows>
+      <Db303Rows cols="grid-cols-5">{plain.map((c, i) => <ElementsKnob key={c.knob} label={c.knob} seed={seed + i} />)}</Db303Rows>
       <Db303Rows cols="grid-cols-5" className="mt-3">
-        {cv.map((c, i) => elementsKnob(c.knob, seed + 10 + i, 'md'))}
-        {cv.map((c, i) => elementsKnob(`${c.knob} Amount`, seed + 20 + i, 'md'))}
+        {cv.map((c, i) => <ElementsKnob key={c.knob} label={c.knob} seed={seed + 10 + i} />)}
+        {cv.map((c, i) => <ElementsKnob key={`${c.knob} Amount`} label={`${c.knob} Amount`} seed={seed + 20 + i} />)}
         {cv.map((c) => <ElementsJack key={c.knob} name={`${c.knob} CV`} />)}
       </Db303Rows>
     </>
   );
 };
 
-const PLATE_PAGES = [{ id: 'exciter', label: 'Exciter' }, { id: 'resonator', label: 'Resonator' }, { id: 'patch', label: 'Patch' }];
+/** The buttons, the model selector and the settings knobs: the strip of Elements that never leaves the screen. */
+const ElementsStrip: React.FC<{ cols: string; className: string; size?: 'md' | 'lg'; gate: boolean; setGate: (on: boolean) => void }> = ({ cols, className, size, gate, setGate }) => {
+  const [ominous, setOminous] = useState(false);
+  return (
+    <Db303Rows cols={cols} className={className}>
+      <ElementsKey label={ELEMENTS_BUTTONS[0]} value={gate} onChange={setGate} />
+      <ElementsModel cols={cols} />
+      <ElementsKey label={ELEMENTS_BUTTONS[2]} value={ominous} onChange={setOminous} />
+      {ELEMENTS_SETTINGS.map((s, i) => <ElementsKnob key={s} label={s} seed={80 + i} size={size} />)}
+    </Db303Rows>
+  );
+};
+
+const ELEMENTS_PAGES: Record<string, React.ReactNode> = {
+  exciter: <ElementsColumns columns={ELEMENTS_EXCITER} seed={1} />,
+  resonator: <ElementsColumns columns={ELEMENTS_RESONATOR} seed={40} />,
+  patch: <Db303Rows cols="grid-cols-4">{ELEMENTS_JACKS.map((j) => <ElementsJack key={j} name={j} />)}</Db303Rows>,
+};
 
 /**
- * One Eurorack module for a phone: Elements (50 controls and 3 lights), in the same silver 303 casing as the DB303
- * so panels side by side read as one family. The lights stand on the top plate, the buttons and settings never
- * leave the screen, and the printed sections of the module are tabs on a phone and all open on a tablet.
+ * One Eurorack module for a phone: Elements (50 controls and 3 lights), in the same 303 casing as the DB303
+ * (db303Layout) so panels side by side read as one family. The lights stand on the top plate, the buttons and
+ * settings never leave the screen, and the printed sections of the module are tabs on a phone and all open on a tablet.
  */
 export const FaceplateMock: React.FC<RoomPanelProps> = ({ light, spill }) => {
-  const form = useForm();
-  const [page, setPage] = useState('exciter');
   const [gate, setGate] = useState(false);
-  const [ominous, setOminous] = useState(false);
-  const rig = useMockLight(light);
-  const phone = form === 'phonePortrait' || form === 'phoneLandscape';
-  const landscape = form === 'phoneLandscape';
   const lit = [true, true, gate];
-  const pages: Record<string, React.ReactNode> = {
-    exciter: <ElementsColumns columns={ELEMENTS_EXCITER} seed={1} />,
-    resonator: <ElementsColumns columns={ELEMENTS_RESONATOR} seed={40} />,
-    patch: <Db303Rows cols="grid-cols-4">{ELEMENTS_JACKS.map((j) => <ElementsJack key={j} name={j} />)}</Db303Rows>,
-  };
-  return (
-    <HardwareLight on={rig.night} color={rig.color} spill={spill} className="h-full flex flex-col">
-      {!landscape && <TopBar title="07 Bowed plate (Elements)" />}
-      {rig.night && !light && <LightPicker light={rig.light} colors={rig.colors} onChange={rig.setLight} />}
-      <style>{DB303_ROWS_CSS}</style><Db303SilverDefs />
-      {/* A phone on its side is lower than the casing: the whole casing scrolls there. */}
-      <div style={rig.night ? NO_STYLE : DB303_SILVER} className={`flex-1 min-h-0 flex flex-col db303s bg-dark-bg text-text-primary ${landscape ? 'overflow-y-auto' : ''}`}>
-        <div className={`db303-case flex-1 min-h-0 flex flex-col ${landscape ? '!shrink-0' : ''}`}>
-          <div className="db303-top shrink-0">
-            <div className="flex items-end gap-2">
-              <Db303NamePlate name="Elements"><Waves size={18} /></Db303NamePlate>
-              {ELEMENTS_LEDS.map((l, i) => (
-                <div key={l} role="img" aria-label={`${l} light ${lit[i] ? 'on' : 'off'}`} aria-checked={lit[i]} className="flex-1 min-w-0 flex flex-col items-center">
-                  <span className="db303-led" /><span className={CELL_TEXT}>{l}</span>
-                </div>
-              ))}
-            </div>
-            <div className="pt-2"><Waveform seed={7} played={1} className="db303-scope h-9" /></div>
+  const parts: CasingParts = {
+    title: '07 Bowed pad',
+    head: (
+      <>
+        <Db303NamePlate name="Elements"><Waves size={18} /></Db303NamePlate>
+        {ELEMENTS_LEDS.map((l, i) => (
+          <div key={l} role="img" aria-label={`${l} light ${lit[i] ? 'on' : 'off'}`} aria-checked={lit[i]} className="flex-1 min-w-0 flex flex-col items-center">
+            <span className="db303-led" /><span className={CELL_TEXT}>{l}</span>
           </div>
-          <Db303Rows cols={phone && !landscape ? 'grid-cols-5' : 'grid-cols-8'} className="shrink-0 m-2 p-2 db303-mid rounded bg-dark-bgSecondary border border-dark-border">
-            <ElementsKey label={ELEMENTS_BUTTONS[0]} value={gate} onChange={setGate} />
-            <Db303Selector label={ELEMENTS_BUTTONS[1]} options={ELEMENTS_MODELS} className="col-span-3" />
-            <ElementsKey label={ELEMENTS_BUTTONS[2]} value={ominous} onChange={setOminous} />
-            {ELEMENTS_SETTINGS.map((s, i) => elementsKnob(s, 80 + i, 'md'))}
-          </Db303Rows>
-          {phone ? (
-            <div className="db303-kb flex-1 min-w-0 min-h-0 flex flex-col">
-              <div className="shrink-0"><TabStrip tabs={PLATE_PAGES} active={page} onChange={setPage} ariaLabel="Panel sections" tabHeight={44} /></div>
-              <div className="db303-scroll flex-1 min-h-0 overflow-y-auto p-2">{pages[page]}</div>
-            </div>
-          ) : (
-            <div className="db303-kb flex-1 min-h-0 overflow-y-auto px-3 pb-3 flex flex-col gap-3">
-              {PLATE_PAGES.map((p) => (
-                <section key={p.id} aria-label={p.label} className="db303-groove shrink-0 rounded bg-dark-bgSecondary border border-dark-border overflow-hidden">
-                  <h2 className="px-3 pt-2 text-[11px] font-normal text-text-secondary">{p.label}</h2>
-                  <div className="p-2">{pages[p.id]}</div>
-                </section>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </HardwareLight>
-  );
+        ))}
+      </>
+    ),
+    scope: <Waveform seed={7} played={1} className="db303-scope h-9" />,
+    strip: (cols, className, size) => <ElementsStrip cols={cols} className={className} size={size} gate={gate} setGate={setGate} />,
+    stripCols: { portrait: 'grid-cols-5', side: 'grid-cols-5', tablet: 'grid-cols-9' },
+    tabs: [{ id: 'exciter', label: 'Exciter' }, { id: 'resonator', label: 'Resonator' }, { id: 'patch', label: 'Patch' }],
+    page: (id) => ELEMENTS_PAGES[id],
+  };
+  return <Db303Casing light={light} spill={spill} rig={useMockLight(light)} parts={parts} />;
 };
 
 /* ------------------------------------------------------------------ one room */
@@ -350,7 +374,8 @@ export const RoomMock: React.FC<{ neutral?: boolean }> = ({ neutral = false }) =
   return (
     <div className="hwl-room h-full flex overflow-x-auto">
       {ROOM.map(({ light, Panel }, i) => (
-        <div key={i} className="shrink-0 w-[390px] h-full">
+        <div key={i} className="shrink-0 w-[390px] h-[844px]">
+          {/* The phone height the panels are laid out for, so every casing ends on the same line. */}
           <FrameSize.Provider value={{ width: 390, height: 844 }}><Panel light={neutral ? 'neutral' : light} spill={[hex(i - 1), hex(i + 1)]} /></FrameSize.Provider>
         </div>
       ))}
