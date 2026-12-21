@@ -80,8 +80,6 @@ export const POOL_PEAK = 0.26;
 const POOL = roomEllipse(0.9, 1.3, 0.1, 0, `${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%`);
 /** Outside the pool the paint grain gets no light. */
 const UNLIT = roomEllipse(0.95, 1.35, 0.1, 0, 'rgba(7,7,10,0) 0%,rgba(7,7,10,.55) 45%,rgba(7,7,10,.92) 80%');
-/** The fill lamp on the casing, lower right. */
-const BACK = `radial-gradient(ellipse 70% 80% at 100% 100%,${fill(0.16)} 0%,${fill(0)} 70%)`;
 /**
  * Edges are rounded, not cut: an edge that faces the lamp shows a soft streak, hottest and widest where it is
  * nearest the lamp, tapering to nothing along its length and across its width. No edge gets a line of one
@@ -149,11 +147,10 @@ const E = '.hwl svg';
 
 const HARDWARE_LIGHT_CSS = `
 .hwl-stage{background:#030304}
-/* A neighbour's light colour on the edge that faces it. */
-.hwl-spill{position:relative}
-.hwl-spill::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--hwl-spill-l,transparent),transparent ${SPILL_REACH}%,transparent ${100 - SPILL_REACH}%,var(--hwl-spill-r,transparent))}
+/* A neighbour's light colour on the edge that faces it. On the casing only: the room around and under a panel takes no light. */
+.hwl-spill .db303-case::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,var(--hwl-spill-l,transparent),transparent ${SPILL_REACH}%,transparent ${100 - SPILL_REACH}%,var(--hwl-spill-r,transparent))}
 /* ---- the silver DB303 at night ---- */
-${P}{${Object.entries(NIGHT_TOKENS).map(([name, value]) => `${name}:${value}`).join(';')};background-color:#030304;background-image:${BACK}}
+${P}{${Object.entries(NIGHT_TOKENS).map(([name, value]) => `${name}:${value}`).join(';')};background-color:#030304;background-image:none}
 ${P} *{scrollbar-color:#2a2a32 transparent}
 ${P} .db303-case{background:${ridgeTop(4, 0.9, 'top', true)},${ridgeLeft(4, 0.8, true)},${RIDGE_FAR},${ridgeTop(5, 0.4, 'left 0 bottom 9px')},linear-gradient(180deg,#16161b 0,#0d0d11 4px,#060608 11px,#000 14px) bottom/100% 14px no-repeat,${POOL},${UNLIT},${FLAKE},#101015;
 box-shadow:0 0 0 1px #000,7px 14px 18px rgba(0,0,0,.8)}
