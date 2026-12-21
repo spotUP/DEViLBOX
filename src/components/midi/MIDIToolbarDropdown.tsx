@@ -116,7 +116,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
       {!inline && (
         <div className="px-4 py-3 border-b border-dark-border bg-dark-bgSecondary">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-text-primary">MIDI Settings</h3>
+            <h3 className="text-xs font-medium text-text-primary">MIDI Settings</h3>
             {isInitializing && <Loader2 size={14} className="animate-spin text-accent-primary" />}
           </div>
           {lastError && (
@@ -137,14 +137,14 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
               <AlertCircle size={24} className="text-text-muted" />
             )}
           </div>
-          <p className="text-sm text-text-secondary text-center mb-3">
+          <p className="text-[11px] text-text-secondary text-center mb-3">
             Web MIDI API is not supported in this browser.
           </p>
 
           {/* Safari-specific troubleshooting - Only show if there's an error or failed attempt */}
           {midiInfo.isIOS && lastError && (
-            <div className="text-xs bg-accent-warning/10 border border-accent-warning/30 rounded p-3 mb-3">
-              <p className="font-bold text-accent-warning mb-2">Safari Troubleshooting:</p>
+            <div className="text-[11px] bg-dark-bgSecondary border border-accent-warning rounded p-3 mb-3">
+              <p className="font-medium text-accent-warning mb-2">Safari Troubleshooting:</p>
               <ul className="list-disc list-inside space-y-1 text-text-secondary">
                 <li>Make sure you're using <strong>Safari</strong> (not Chrome on iOS)</li>
                 <li>Web MIDI requires <strong>HTTPS</strong> - check the URL starts with https://</li>
@@ -188,7 +188,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
           <Button variant="default" size="sm"
             onClick={handleRetryInit}
             disabled={isInitializing}
-            className="w-full mt-3 px-4 py-2.5 bg-accent-primary/20 border border-accent-primary/30 rounded-lg text-sm font-bold text-accent-primary hover:bg-accent-primary/30 transition-colors disabled:opacity-50"
+            className="w-full mt-3"
           >
             {isInitializing ? 'Checking...' : 'Retry MIDI Detection'}
           </Button>
@@ -196,7 +196,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
       ) : isSupported === null ? (
         <div className="px-4 py-6 text-center">
           <Loader2 size={24} className="mx-auto mb-2 text-text-muted animate-spin" />
-          <p className="text-sm text-text-secondary">
+          <p className="text-[11px] text-text-secondary">
             Checking MIDI support...
           </p>
         </div>
@@ -236,12 +236,12 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
           {/* Quick Actions */}
           <div className="px-4 py-2 border-b border-dark-border space-y-2">
             {/* MIDI Controller Setup */}
-            <Button variant="default" size="sm"
+            <Button variant="primary" size="sm"
               onClick={() => {
                 setIsOpen(false);
                 setShowLearnModal(true);
               }}
-              className="w-full px-3 py-2 text-sm font-medium bg-accent-primary/20 border border-accent-primary/30 rounded flex items-center justify-center gap-2 hover:bg-accent-primary/30 transition-colors text-accent-primary"
+              className="w-full flex items-center justify-center gap-2"
             >
               <Settings2 size={14} />
               MIDI Controller Setup...
@@ -252,7 +252,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
                 setIsOpen(false);
                 useUIStore.getState().openModal('midi-mapper');
               }}
-              className="w-full px-3 py-2 text-sm font-medium bg-dark-bgActive rounded flex items-center justify-center gap-2 hover:bg-dark-bgHover transition-colors"
+              className="w-full flex items-center justify-center gap-2"
             >
               <Sliders size={14} />
               Controller Mapper...

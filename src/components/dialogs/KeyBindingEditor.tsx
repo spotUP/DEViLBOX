@@ -160,7 +160,7 @@ export const KeyBindingEditor: React.FC<KeyBindingEditorProps> = ({ platform }) 
 
   if (!customBindings) {
     return (
-      <div className="text-ft2-textDim text-[10px] font-mono py-2">
+      <div className="text-text-muted text-[10px] py-2">
         Custom bindings not initialized. Switch to the Custom scheme to begin.
       </div>
     );
@@ -170,73 +170,68 @@ export const KeyBindingEditor: React.FC<KeyBindingEditorProps> = ({ platform }) 
     <div className="space-y-3">
       {/* Copy from + Reset */}
       <div className="flex items-center gap-2">
-        <label className="text-ft2-text text-[10px] font-mono shrink-0">Copy from:</label>
+        <label className="text-text-primary text-[11px] shrink-0">Copy from:</label>
         <CustomSelect
           value={copyFromScheme}
           onChange={(v) => setCopyFromScheme(v)}
           options={COPY_SOURCES.map((s) => ({ value: s.id, label: s.name }))}
-          className="bg-ft2-bg border border-ft2-border text-ft2-text text-[10px] font-mono px-2 py-1 flex-1"
+          className="flex-1"
         />
-        <Button variant="ghost" size="sm"
-          onClick={handleCopyFrom}
-          disabled={isCopying}
-          className="px-2 py-1 bg-ft2-border text-ft2-text text-[10px] font-mono hover:text-ft2-highlight hover:bg-ft2-header transition-colors disabled:opacity-50"
-        >
+        <Button variant="default" size="sm" onClick={handleCopyFrom} disabled={isCopying}>
           {isCopying ? 'Copying...' : 'Apply'}
         </Button>
       </div>
 
       {/* Search filter */}
       <div className="flex items-center gap-2">
-        <label className="text-ft2-text text-[10px] font-mono shrink-0">Filter:</label>
+        <label className="text-text-primary text-[11px] shrink-0">Filter:</label>
         <input
           type="text"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Search commands or keys..."
-          className="bg-ft2-bg border border-ft2-border text-ft2-text text-[10px] font-mono px-2 py-1 flex-1 focus:outline-none focus:border-ft2-highlight placeholder:text-ft2-textDim"
+          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] px-2 py-1 flex-1 focus:outline-none focus:ring-1 focus:ring-accent-primary placeholder:text-text-muted"
         />
-        <span className="text-ft2-textDim text-[9px] font-mono shrink-0">
+        <span className="text-text-muted text-[10px] font-mono shrink-0">
           {filtered.length}/{entries.length}
         </span>
       </div>
 
       {/* Binding list */}
-      <div className="border border-ft2-border max-h-[280px] overflow-y-auto scrollbar-ft2" ref={rebindRef}>
-        <table className="w-full text-[10px] font-mono">
-          <thead className="sticky top-0 bg-ft2-header">
-            <tr className="text-ft2-highlight">
-              <th className="text-left px-2 py-1 border-b border-ft2-border w-1/2">Command</th>
-              <th className="text-left px-2 py-1 border-b border-ft2-border w-1/3">Key</th>
-              <th className="text-right px-2 py-1 border-b border-ft2-border w-[60px]"></th>
+      <div className="border border-dark-border rounded max-h-[280px] overflow-y-auto" ref={rebindRef}>
+        <table className="w-full text-[11px]">
+          <thead className="sticky top-0 bg-dark-bgSecondary">
+            <tr className="text-text-secondary">
+              <th className="text-left px-2 py-1 border-b border-dark-border font-medium w-1/2">Command</th>
+              <th className="text-left px-2 py-1 border-b border-dark-border font-medium w-1/3">Key</th>
+              <th className="text-right px-2 py-1 border-b border-dark-border font-medium w-[60px]"></th>
             </tr>
           </thead>
           <tbody>
             {filtered.map(([combo, cmd]) => (
               <tr
                 key={combo}
-                className={`border-b border-ft2-border hover:bg-ft2-header/30 ${
-                  rebindingCommand === cmd ? 'bg-ft2-cursor/20' : ''
+                className={`border-b border-dark-border hover:bg-dark-bgHover ${
+                  rebindingCommand === cmd ? 'bg-dark-bgActive' : ''
                 }`}
               >
-                <td className="px-2 py-1 text-ft2-text">{formatCommandName(cmd)}</td>
+                <td className="px-2 py-1 text-text-primary">{formatCommandName(cmd)}</td>
                 <td className="px-2 py-1">
                   {rebindingCommand === cmd ? (
-                    <span className="text-ft2-cursor animate-pulse">Press a key...</span>
+                    <span className="text-accent-primary animate-pulse">Press a key...</span>
                   ) : (
-                    <span className="text-ft2-highlight">{combo}</span>
+                    <span className="text-accent-primary font-mono">{combo}</span>
                   )}
                 </td>
                 <td className="px-2 py-1 text-right">
-                  <Button variant="ghost" size="sm"
+                  <Button variant="default" size="sm"
                     onClick={() => setRebindingCommand(rebindingCommand === cmd ? null : cmd)}
-                    className="px-1.5 py-0.5 bg-ft2-border text-ft2-text hover:text-ft2-highlight hover:bg-ft2-header transition-colors text-[9px]"
                   >
                     {rebindingCommand === cmd ? 'Cancel' : 'Rebind'}
                   </Button>
-                  <Button variant="ghost" size="sm"
+                  <Button variant="default" size="sm"
                     onClick={() => removeCustomBinding(combo, platform)}
-                    className="ml-1 px-1.5 py-0.5 bg-ft2-border text-ft2-text hover:text-accent-error hover:bg-ft2-header transition-colors text-[9px]"
+                    className="ml-1"
                     title="Remove binding"
                   >
                     X
@@ -246,7 +241,7 @@ export const KeyBindingEditor: React.FC<KeyBindingEditorProps> = ({ platform }) 
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-2 py-4 text-center text-ft2-textDim">
+                <td colSpan={3} className="px-2 py-4 text-center text-text-muted">
                   {filter ? 'No matching bindings' : 'No bindings configured'}
                 </td>
               </tr>
@@ -255,7 +250,7 @@ export const KeyBindingEditor: React.FC<KeyBindingEditorProps> = ({ platform }) 
         </table>
       </div>
 
-      <div className="text-ft2-textDim text-[9px] font-mono">
+      <div className="text-text-muted text-[10px]">
         Based on: {COPY_SOURCES.find((s) => s.id === baseScheme)?.name ?? baseScheme}
         {' | '}Showing {platform.toUpperCase()} bindings
         {' | '}Click Rebind then press a key combo to reassign

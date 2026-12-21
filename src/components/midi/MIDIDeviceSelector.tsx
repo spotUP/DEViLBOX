@@ -53,7 +53,7 @@ export const MIDIDeviceSelector: React.FC<MIDIDeviceSelectorProps> = ({
 
   return (
     <div className="space-y-1">
-      <label className="text-xs font-medium text-text-muted uppercase tracking-wide">
+      <label className="text-[11px] font-medium text-text-primary">
         {label}
       </label>
       <CustomSelect

@@ -11,8 +11,8 @@ import { useSettingsStore } from '@stores/useSettingsStore';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { SidBufferSizeSetting, SidChipModelSetting, SidClockSetting } from '@/lib/sid/SIDHeaderParser';
 
-const labelClass = 'text-ft2-text text-[9px] font-mono';
-const hintClass = 'text-ft2-textDim text-[9px] font-mono';
+const labelClass = 'text-[11px] text-text-primary';
+const hintClass = 'text-[10px] text-text-muted';
 
 export const SIDPlaybackSettings: React.FC = () => {
   const chipModel = useSettingsStore((s) => s.sidChipModel);

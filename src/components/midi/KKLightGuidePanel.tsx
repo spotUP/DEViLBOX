@@ -70,24 +70,22 @@ export const KKLightGuidePanel: React.FC = () => {
       {/* Connection indicator */}
       <div className="flex items-center gap-2">
         <div className={`w-2 h-2 rounded-full ${connected ? 'bg-accent-success' : 'bg-dark-borderLight'}`} />
-        <span className="text-[10px] font-mono text-text-muted">
+        <span className="text-[10px] text-text-muted">
           {connected ? 'Light Guide connected' : 'No KK keyboard detected'}
         </span>
       </div>
 
       {/* Mode */}
       <div>
-        <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Mode</label>
+        <label className="text-[11px] text-text-primary block mb-1">Mode</label>
         <div className="flex gap-1 flex-wrap">
           {(['off', 'scale', 'chord', 'playing'] as LGMode[]).map(mode => (
-            <Button variant="default" size="sm"
+            <Button
+              variant={cfg.mode === mode ? 'primary' : 'default'}
+              size="sm"
               key={mode}
               onClick={() => update({ mode })}
-              className={`px-2 py-1 rounded text-[10px] font-mono capitalize transition-colors ${
-                cfg.mode === mode
-                  ? 'bg-accent-primary/30 text-accent-primary border border-accent-primary/50'
-                  : 'bg-dark-bgTertiary text-text-secondary border border-dark-borderLight hover:text-text-primary'
-              }`}
+              className="capitalize"
             >
               {mode}
             </Button>
@@ -101,23 +99,23 @@ export const KKLightGuidePanel: React.FC = () => {
           <div className="flex gap-2">
             {/* Root note */}
             <div className="flex-1">
-              <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Root</label>
+              <label className="text-[11px] text-text-primary block mb-1">Root</label>
               <CustomSelect
                 value={String(cfg.root)}
                 onChange={v => update({ root: parseInt(v) })}
                 options={NOTE_NAMES.map((n, i) => ({ value: String(i), label: n }))}
-                className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded py-1 text-[11px] text-text-primary font-mono"
+                className="w-full"
               />
             </div>
 
             {/* Scale type */}
             <div className="flex-2 min-w-0">
-              <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Scale</label>
+              <label className="text-[11px] text-text-primary block mb-1">Scale</label>
               <CustomSelect
                 value={cfg.scale}
                 onChange={v => update({ scale: v })}
                 options={SCALE_NAMES.map(s => ({ value: s, label: SCALE_DISPLAY[s] ?? s }))}
-                className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded py-1 text-[11px] text-text-primary font-mono"
+                className="w-full"
               />
             </div>
           </div>
@@ -125,11 +123,11 @@ export const KKLightGuidePanel: React.FC = () => {
           {/* Colors */}
           <div className="flex gap-2">
             <div className="flex-1">
-              <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Scale Color</label>
+              <label className="text-[11px] text-text-primary block mb-1">Scale Color</label>
               <ColorPicker value={cfg.scaleColor} onChange={v => update({ scaleColor: v })} />
             </div>
             <div className="flex-1">
-              <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Root Color</label>
+              <label className="text-[11px] text-text-primary block mb-1">Root Color</label>
               <ColorPicker value={cfg.rootColor} onChange={v => update({ rootColor: v })} />
             </div>
           </div>
@@ -139,7 +137,7 @@ export const KKLightGuidePanel: React.FC = () => {
       {/* Playing color */}
       {cfg.mode !== 'off' && (
         <div>
-          <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Playing Color</label>
+          <label className="text-[11px] text-text-primary block mb-1">Playing Color</label>
           <ColorPicker value={cfg.playingColor} onChange={v => update({ playingColor: v })} />
         </div>
       )}
@@ -156,7 +154,7 @@ const ColorPicker: React.FC<{ value: LGColor; onChange: (v: LGColor) => void }> 
         key={opt.value}
         title={opt.label}
         onClick={() => onChange(opt.value)}
-        className={`w-4 h-4 rounded-sm transition-all ${value === opt.value ? 'ring-1 ring-white scale-125' : 'opacity-70 hover:opacity-100'}`}
+        className={`w-4 h-4 rounded-sm transition-all ${value === opt.value ? 'ring-1 ring-text-primary scale-125' : 'opacity-70 hover:opacity-100'}`}
         style={{ background: opt.swatch }}
       />
     ))}

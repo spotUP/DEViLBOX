@@ -28,7 +28,7 @@ function KeyField({ vendor }: { vendor: AIKeyVendor }) {
 
   return (
     <div className="flex flex-col gap-1" data-testid={`ai-key-${vendor}`}>
-      <label htmlFor={`ai-${vendor}-key`} className="text-[10px] font-mono text-text-secondary">
+      <label htmlFor={`ai-${vendor}-key`} className="text-[11px] text-text-primary">
         {label} API Key
       </label>
       <input
@@ -37,13 +37,13 @@ function KeyField({ vendor }: { vendor: AIKeyVendor }) {
         autoComplete="off"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        className="px-2 py-0.5 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs"
+        className="px-2 py-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs"
       />
       <div className="flex items-center gap-2">
         <Button variant="primary" onClick={save} disabled={!draft.trim()}>Save</Button>
         <Button variant="default" onClick={clear} disabled={!saved && !draft}>Clear</Button>
         {saved && (
-          <span className="text-[10px] font-mono text-accent-success">
+          <span className="text-[10px] text-accent-success">
             Key saved (ends in {saved.slice(-4)})
           </span>
         )}
@@ -51,7 +51,7 @@ function KeyField({ vendor }: { vendor: AIKeyVendor }) {
           href={keyUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[10px] font-mono text-accent-primary"
+          className="text-[10px] text-accent-primary"
         >
           Get a key
         </a>
@@ -63,9 +63,9 @@ function KeyField({ vendor }: { vendor: AIKeyVendor }) {
 export function AIKeysPanel() {
   const openWizard = useAIWizardStore((s) => s.open);
   return (
-    <div className="flex flex-col gap-3 px-3 py-2 bg-dark-bgSecondary border-b border-dark-border">
+    <div className="flex flex-col gap-3">
       {VENDORS.map((v) => <KeyField key={v} vendor={v} />)}
-      <div className="text-[10px] font-mono text-text-muted">
+      <div className="text-[10px] text-text-muted">
         Keys are stored only in this browser and sent only to the provider they belong to.
       </div>
       <div>

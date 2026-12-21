@@ -161,27 +161,20 @@ export const SIDFilterSettings: React.FC<SIDFilterSettingsProps> = ({ className 
     <div className={`flex flex-col gap-2 ${className ?? ''}`}>
       {/* Top row: Revision select + Reset */}
       <div className="flex items-center gap-3">
-        <label className="text-[10px] font-mono text-text-secondary shrink-0">SID Revision</label>
+        <label className="text-[11px] text-text-primary shrink-0">SID Revision</label>
         <CustomSelect
           value={revision}
           onChange={(v) => handleRevisionChange(v)}
           options={REVISION_OPTIONS.map(o => ({ value: o.value, label: o.label }))}
-          className="bg-dark-bg border border-dark-border text-text-primary text-[10px] font-mono
-                     px-2 py-1 rounded"
         />
 
         <div className="flex-1" />
 
         {engineSupported === false && (
-          <span className="text-[9px] font-mono text-text-muted italic">jsSID — visual only</span>
+          <span className="text-[10px] text-text-muted">jsSID — visual only</span>
         )}
 
-        <Button variant="default" size="sm"
-          onClick={handleReset}
-          className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono text-text-secondary
-                     border border-dark-border rounded hover:bg-dark-bgHover
-                     hover:text-text-primary transition-colors"
-        >
+        <Button variant="default" size="sm" onClick={handleReset} className="flex items-center gap-1">
           <RotateCcw size={10} />
           Reset
         </Button>
@@ -212,7 +205,7 @@ export const SIDFilterSettings: React.FC<SIDFilterSettingsProps> = ({ className 
       <div className="flex flex-col gap-1.5 flex-1 overflow-y-auto">
         {PARAM_DEFS.map(({ key, label }) => (
           <div key={key} className="flex items-center gap-2">
-            <label className="text-[10px] font-mono text-text-muted w-28 shrink-0">
+            <label className="text-[10px] text-text-muted w-28 shrink-0">
               {label}
             </label>
             <input

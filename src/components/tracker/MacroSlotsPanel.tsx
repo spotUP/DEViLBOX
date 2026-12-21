@@ -20,10 +20,10 @@ export const MacroSlotsPanel: React.FC = () => {
   };
 
   return (
-    <div className="bg-dark-bg border border-dark-border rounded-lg p-4">
-      <div className="flex items-center justify-between mb-3">
-        <h4 className="text-[10px] font-mono text-text-primary">Macro Slots</h4>
-        <span className="text-[10px] font-mono text-text-muted">FT2-Style Quick Entry</span>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h4 className="text-[11px] font-medium text-text-secondary">Macro Slots</h4>
+        <span className="text-[10px] text-text-muted">FT2-Style Quick Entry</span>
       </div>
 
       <div className="space-y-2">
@@ -41,26 +41,26 @@ export const MacroSlotsPanel: React.FC = () => {
               key={index}
               className="flex items-center gap-2 p-2 bg-dark-bgSecondary border border-dark-border rounded hover:bg-dark-bgHover transition-colors"
             >
-              <div className="flex items-center justify-center w-8 h-8 bg-dark-bgTertiary border border-dark-borderLight rounded text-xs font-bold text-text-secondary">
+              <div className="flex items-center justify-center w-8 h-8 bg-dark-bgTertiary border border-dark-borderLight rounded text-[11px] font-mono text-text-secondary">
                 {index + 1}
               </div>
 
               <div className="flex-1 font-mono text-xs text-text-secondary flex items-center gap-1">
-                <span className={slot.note ? 'text-blue-400' : 'text-text-muted'}>
+                <span className={slot.note ? 'text-accent-primary' : 'text-text-muted'}>
                   {slot.note || '...'}
                 </span>
-                <span className={slot.instrument !== null ? 'text-green-400' : 'text-text-muted'}>
+                <span className={slot.instrument !== null ? 'text-accent-success' : 'text-text-muted'}>
                   {formatCellValue(slot.instrument)}
                 </span>
-                <span className={slot.volume !== null ? 'text-yellow-400' : 'text-text-muted'}>
+                <span className={slot.volume !== null ? 'text-accent-warning' : 'text-text-muted'}>
                   {formatCellValue(slot.volume)}
                 </span>
-                <span className={slot.effTyp !== 0 || slot.eff !== 0 ? 'text-purple-400' : 'text-text-muted'}>
+                <span className={slot.effTyp !== 0 || slot.eff !== 0 ? 'text-accent-secondary' : 'text-text-muted'}>
                   {slot.effTyp !== 0 || slot.eff !== 0
                     ? `${slot.effTyp.toString(16).toUpperCase()}${slot.eff.toString(16).padStart(2, '0').toUpperCase()}`
                     : '...'}
                 </span>
-                <span className={slot.effTyp2 !== 0 || slot.eff2 !== 0 ? 'text-pink-400' : 'text-text-muted'}>
+                <span className={slot.effTyp2 !== 0 || slot.eff2 !== 0 ? 'text-accent-highlight' : 'text-text-muted'}>
                   {slot.effTyp2 !== 0 || slot.eff2 !== 0
                     ? `${slot.effTyp2.toString(16).toUpperCase()}${slot.eff2.toString(16).padStart(2, '0').toUpperCase()}`
                     : '...'}
@@ -87,8 +87,8 @@ export const MacroSlotsPanel: React.FC = () => {
         })}
       </div>
 
-      <div className="mt-4 p-3 bg-dark-bgSecondary/50 border border-dark-border rounded text-xs text-text-secondary">
-        <div className="font-semibold text-text-secondary mb-2">Keyboard Shortcuts:</div>
+      <div className="p-3 bg-dark-bgSecondary border border-dark-border rounded text-[10px] text-text-secondary">
+        <div className="font-medium text-text-secondary mb-2">Keyboard Shortcuts:</div>
         <div className="space-y-1">
           <div className="flex justify-between">
             <kbd className="px-1.5 py-0.5 bg-dark-bgTertiary border border-dark-borderLight rounded font-mono text-text-secondary">
@@ -104,7 +104,7 @@ export const MacroSlotsPanel: React.FC = () => {
           </div>
         </div>
         <p className="mt-2 text-text-muted">
-          Macros store cell data for quick entry. Perfect for repeated patterns!
+          Macros store cell data for quick entry. Useful for repeated patterns.
         </p>
       </div>
     </div>

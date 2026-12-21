@@ -94,7 +94,7 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
     <div className={`flex flex-col gap-3 ${className ?? ''}`}>
       {/* Top row: Stereo mode + Headphones */}
       <div className="flex items-center gap-3">
-        <label className="text-[10px] font-mono text-text-secondary shrink-0">Stereo Enhance</label>
+        <label className="text-[11px] text-text-primary shrink-0">Stereo Enhance</label>
         <CustomSelect
           value={stereoMode}
           onChange={(v) => {
@@ -102,13 +102,11 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
             try { getActiveC64SidEngine()?.setStereoEnhance(v as 'none' | 'low' | 'medium' | 'high'); } catch { /* ok */ }
           }}
           options={STEREO_OPTIONS.map(o => ({ value: o.value, label: o.label }))}
-          className="bg-dark-bg border border-dark-border text-text-primary text-[10px] font-mono
-                     px-2 py-1 rounded"
         />
 
         <div className="flex-1" />
 
-        <label className="flex items-center gap-1.5 text-[10px] font-mono text-text-secondary cursor-pointer">
+        <label className="flex items-center gap-1.5 text-[11px] text-text-primary cursor-pointer">
           <input
             type="checkbox"
             checked={headphones}
@@ -124,7 +122,7 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
 
       <div className={`flex flex-col gap-3 ${gateClass}`} aria-disabled={!voiceFxActive}>
       {/* Section header */}
-      <div className="text-[10px] font-mono text-text-muted uppercase tracking-wide">
+      <div className="text-[11px] font-medium text-text-secondary">
         Per-Voice Panning
       </div>
 
@@ -133,7 +131,7 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
         {voices.map((voice, i) => (
           <div key={voice.label} className="flex items-center gap-2">
             <span
-              className="text-[10px] font-mono w-14 shrink-0"
+              className="text-[10px] w-14 shrink-0"
               style={{ color: voice.color }}
             >
               {voice.label}
@@ -155,7 +153,7 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
             </span>
             <Button variant="ghost" size="sm"
               onClick={() => updateVoicePan(i, 0)}
-              className="text-text-muted hover:text-text-primary transition-colors p-0.5"
+              className="p-0.5"
               title="Center"
             >
               <RotateCcw size={10} />
@@ -166,7 +164,7 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
 
       {/* Reverb slider — routes all voices to dry spring send */}
       <div className="flex items-center gap-2">
-        <label className="text-[10px] font-mono text-text-secondary w-14 shrink-0">Reverb</label>
+        <label className="text-[10px] text-text-secondary w-14 shrink-0">Reverb</label>
         <input
           type="range"
           min={0}
@@ -182,14 +180,14 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
       </div>
       </div>
       {!voiceFxActive && (
-        <div className="text-[10px] font-mono text-text-muted">
+        <div className="text-[10px] text-text-muted">
           Works only with the jsSID engine and the Dub bus on.
         </div>
       )}
 
       {/* Preset buttons */}
       <div className="flex items-center gap-2 pt-1 border-t border-dark-border/50">
-        <span className="text-[10px] font-mono text-text-muted">Presets:</span>
+        <span className="text-[10px] text-text-muted">Presets:</span>
         {[
           { label: 'Mono', preset: MONO_PRESET },
           { label: 'Wide', preset: WIDE_PRESET },
@@ -199,9 +197,6 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
             key={p.label}
             onClick={() => applyPreset(p.preset)}
             disabled={!voiceFxActive}
-            className="px-2 py-0.5 text-[10px] font-mono text-text-secondary
-                       border border-dark-border rounded hover:bg-dark-bgHover
-                       hover:text-text-primary transition-colors"
           >
             {p.label}
           </Button>
