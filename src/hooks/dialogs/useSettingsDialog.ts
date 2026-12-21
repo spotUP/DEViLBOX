@@ -9,6 +9,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useUIStore } from '@stores/useUIStore';
 import { useThemeStore } from '@stores/useThemeStore';
+import { activeFormatThemeKey, formatThemeRegistry } from '@stores/formatTheme';
+import { showSilverLight, silverLightOf } from '@components/mobile-mock/mobileMockFlag';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useKeyboardStore } from '@stores/useKeyboardStore';
 import { useEditorStore } from '@stores/useEditorStore';
@@ -19,6 +21,11 @@ import { BG_MODES, getBgModeLabel } from '@/components/tracker/TrackerVisualBack
 import { getASIDDeviceManager, isASIDSupported } from '@lib/sid/ASIDDeviceManager';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
+
+/** The Theme select's value for the Silver 303 looks (their theme ids change with the panel light). */
+export const SILVER_THEME_OPTION = 'silver-303';
+/** Every format theme key, for the Settings try-out select. */
+export const FORMAT_THEME_KEYS = Object.keys(formatThemeRegistry.formats).sort();
 
 export type SettingsTab = 'general' | 'audio' | 'visual' | 'recording' | 'input' | 'midi' | 'sid' | 'engines' | 'ai' | 'about';
 
@@ -128,6 +135,17 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const previousThemeId = useThemeStore((s) => s.previousThemeId);
   const defaultThemeEverywhere = useThemeStore((s) => !s.formatThemesEnabled);
   const setFormatThemesEnabled = useThemeStore((s) => s.setFormatThemesEnabled);
+  // The Silver 303 looks are one Theme entry plus a Panel light; they replace the theme, never layer on it.
+  const silverLight = silverLightOf(currentThemeId);
+  const pickTheme = (id: string) => (id === SILVER_THEME_OPTION ? void showSilverLight(silverLight ?? 'day') : setTheme(id));
+  // Try-out of a format theme without loading a song of that format; the next loaded song sets its own.
+  const formatThemeKey = useThemeStore((s) => activeFormatThemeKey(s.activeFormatKeys) ?? '');
+  const tryFormatTheme = (key: string) => {
+    const store = useThemeStore.getState();
+    if (silverLight) store.setTheme(store.previousThemeId);
+    if (key) store.setFormatThemesEnabled(true);
+    store.setActiveFormat(key ? [key] : null);
+  };
 
   // ── Store: useSettingsStore ──────────────────────────────────────────────
   const welcomeJingleEnabled = useSettingsStore((s) => s.welcomeJingleEnabled);
@@ -337,6 +355,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     currentThemeId, setTheme, themeMode, setThemeMode, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
     defaultThemeEverywhere, setFormatThemesEnabled,
+    silverLight, pickTheme, showSilverLight, formatThemeKey, tryFormatTheme,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,

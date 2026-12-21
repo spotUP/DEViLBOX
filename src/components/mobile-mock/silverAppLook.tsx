@@ -10,21 +10,20 @@
  *
  * The owner's stored theme is not touched: the store's persistence goes to memory for this page load.
  */
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createJSONStorage } from 'zustand/middleware';
 import { modernTheme, showExclusiveTheme, useThemeStore, type Theme, type ThemeColors } from '@stores/useThemeStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { instrumentColor, washOn } from '@stores/instrumentCategoryColors';
 import { contrastRatio } from '@components/ui/controlColor';
-import { Button } from '@components/ui/Button';
 import { setKnobFace } from '@components/controls/knobFace';
 import { DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, keyEdge, SILVER_KEY, SILVER_KEY_DOWN, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
 import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_KEY, NIGHT_KEY_DOWN, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
-import { SILVER_LIGHTS, type SilverLight } from './mobileMockFlag';
+import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
 
-export const SILVER_THEME_ID = 'silver-mock-';
+export { SILVER_THEME_ID };
 
 /**
  * The pattern grid and the scopes are the 303's display window (the select-button window of the reference drawings,
@@ -151,6 +150,12 @@ export function silverContrast(theme: Theme, rig: LightRig | null): { text: stri
 
 const ROOT = 'html[data-silver-look]';
 const SURFACES = ['body', '.bg-dark-bg', '.bg-dark-bgSecondary', '.bg-dark-bgTertiary'].map((surface) => `${ROOT} ${surface}`).join(',');
+// Every other opaque surface that paints a background token: the hover and active fills, the FT2 classes (Settings),
+// the index.css panel classes. Controls keep their drawn key. Translucent fills (`bg-dark-bg/50`) stay out: a veil
+// over a lit surface must not add the light a second time.
+const MORE_SURFACES = `${ROOT} :is(.bg-dark-bgHover,.bg-dark-bgActive,.bg-ft2-bg,.bg-ft2-panel,.bg-ft2-header,.bg-ft2-bgSecondary,.panel,.card,.ft2-toolbar,.tb303-knob-panel,.tb303-preset-menu,.tb303-save-dialog,.tb303-section-compact,.synth-editor-tabs,.synth-editor-viz-header):not(button,input,textarea,[data-ui])`;
+// An inline `background: var(--color-bg…)` resets background-image, so the light is set !important there.
+const INLINE_SURFACES = `${ROOT} :is([style*="background: var(--color-bg"],[style*="background-color: var(--color-bg"]):not(button,input,textarea,[data-ui])`;
 
 /** Not keys: rows, menu entries, tabs, switches, text-like buttons and colour swatches (their inline colour is the content). */
 const NOT_KEY = '.bg-transparent,.w-full,.text-left,[role=tab],[role=option],[role=menuitem],[role=switch],.toggle-switch,[data-ui=select],[style*=background]';
@@ -197,10 +202,11 @@ function controlCss(night: boolean): string {
   const ink = night ? 'var(--hwl-ink)' : '#232126';
   // The 303 prints no red: a lit key keeps its print, the lamp and the key travel show the state.
   const lit = ink;
-  // The small key: the same cap and edge without the cast shadow (icon buttons sit 2 px apart) and without the press travel.
   const edge = night ? keyEdge('#000', '#000') : keyEdge('#77787a', '#0e0e10');
-  const smallKey = key.slice(0, key.indexOf(edge) + edge.length);
-  const smallDown = keyDown.slice(0, keyDown.indexOf(edge) + edge.length);
+  // One key for every button, select and switch: the cap and its edge with one soft cast shadow. No hard dark side.
+  const cast = night ? ',1px 2px 3px rgba(0,0,0,.6)' : ',1px 2px 3px rgba(20,18,26,.35)';
+  const softKey = key.slice(0, key.indexOf(edge) + edge.length) + cast;
+  const softDown = keyDown.slice(0, keyDown.indexOf(edge) + edge.length) + cast;
   const image = (css: string): string => /background-image:([^;]+)/.exec(css)?.[1] ?? 'none';
   // The 303's lamp (LAMP_ON / LAMP_OFF) as a paint layer in the key's upper right corner: no element, no layout, no filter.
   const lampAt = 'circle at calc(100% - 4px) 4px';
@@ -216,6 +222,7 @@ function controlCss(night: boolean): string {
     : 'color:#f4f4f6;background-color:#38383b;background-image:none;border-color:#121214;border-radius:1px;box-shadow:inset 0 0 0 1.5px #121214;transition:none';
   // The thumb is a small key: the same face, with the edge only (a full key's cast shadow would leave the slot).
   const face = key.split(';').filter((part) => !part.startsWith('box-shadow')).map((part) => `${part}!important`).join(';');
+  const thumbEdge = `box-shadow:inset 1px 1px 0 ${night ? wash(0.7) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important`;
   const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),1px 1px 1.5px ${wash(0.3)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
   const window_ = night
     ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${wash(0.32)};transform:none`
@@ -226,30 +233,42 @@ function controlCss(night: boolean): string {
   const skirt = night
     ? `radial-gradient(circle closest-side,#0a0a0d 55%,#17171c 80%,${wash(0.3)} 92%,transparent 94%)`
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
-  return `${BUTTON}{${key};color:${ink};transition:none}
-${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${keyDown}}
-${SMALL}{${smallKey};transition:none}
-${SMALL}${ON}{--color-text:${lit};color:${lit};${smallDown}}
+  return `${BUTTON}{${softKey};color:${ink};transition:none}
+${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${softDown}}
+${SMALL}{${softKey};transition:none}
+${SMALL}${ON}{--color-text:${lit};color:${lit};${softDown}}
 :is(${BUTTON},${SMALL})${ON}{background-image:${lampOn},${image(keyDown)}}
 :is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(key)}}
 ${ROOT} button:not(${NOT_KEY}):disabled{opacity:.55}
-${noDrawnEdgeCss(keyDown, smallDown)}
+${noDrawnEdgeCss(softDown, softDown)}
 ${TAB}{${block}}
 ${TAB}[aria-selected=true]{--color-text:${night ? NIGHT_DISPLAY : '#ff9a4d'};color:${night ? NIGHT_DISPLAY : '#ff9a4d'};background-image:${lampOn}}
 ${ROOT} :is([class*="text-accent-primary"],[class*="text-accent-error"]){color:${ink}!important}
 ${ROOT} .knob-label{color:${ink}}
 ${FIELD}{${window_}}
-${SELECT}{${key};color:${ink};transition:none}
-${SELECT}:is(:focus-visible,[aria-expanded=true]){${keyDown}}
+${SELECT}{${softKey};color:${ink};transition:none}
+${SELECT}:is(:focus-visible,[aria-expanded=true]){${softDown}}
 ${ROOT} .toggle-switch{${slot}}
-${ROOT} .toggle-thumb{${face};box-shadow:inset 1px 1px 0 ${night ? wash(0.7) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important}
+${ROOT} .toggle-thumb{${face};${thumbEdge}}
 ${ROOT} .toggle-on{background-color:${night ? '#e0281c' : '#c2271f'}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)}
 ${KNOB}{border-radius:50%;background:${skirt};box-shadow:${night ? '3px 4px 5px rgba(0,0,0,.8)' : '2px 3px 4px rgba(10,8,16,.45)'}}
 ${KNOB} path:first-of-type{stroke:${night ? wash(0.22) : 'rgba(18,18,20,.5)'}}
 ${KNOB} circle{fill:${night ? 'url(#silver-night-cap)' : 'url(#db303-cap)'};stroke:${night ? wash(0.6) : '#77787a'}}
 ${KNOB} line{stroke:${night ? 'var(--hwl-ink)' : '#121214'}}
 ${PANEL}{${step}}
-${editorCss(night, key, keyDown)}`;
+/* Every shared Knob carries the drawn 303 face (Knob.tsx takes the registered face): its own drawing steps back. */
+${ROOT} .knob-body:has(>.db303-face)>svg:not(.db303-face){opacity:0}
+${night ? nightDrawnCss(`${ROOT} .db303-face`) : ''}
+${ROOT} .knob-value{color:${ink}!important}
+/* The shared Fader: a slot with a key cap at the value end of its fill (the fill colour is inline). */
+${ROOT} [data-ui=fader-track]{${slot}}
+${ROOT} [data-ui=fader-track]>div{background-color:transparent!important}
+${ROOT} [data-ui=fader-track]>div::after{content:"";position:absolute;border-radius:1px;${face};${thumbEdge}}
+${ROOT} [data-ui=fader-track]>div.right-0::after{left:-3px;right:-3px;top:-5px;height:10px}
+${ROOT} [data-ui=fader-track]>div.top-0::after{top:-3px;bottom:-3px;right:-5px;width:10px}
+/* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): its sections are moulded steps. */
+${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important;${step.replace(/;/g, '!important;')}!important}
+${editorCss(night, softKey, softDown)}`;
 }
 
 /**
@@ -269,8 +288,6 @@ function editorCss(night: boolean, key: string, keyDown: string): string {
   const selected = night ? NIGHT_DISPLAY : '#ff9a4d';
   const tabBlock = `linear-gradient(${block},${block}) left/calc(100% - 46px) 100% no-repeat`;
   return `${EDITOR}{border:0!important;border-radius:5px!important;box-shadow:${night ? `inset 1px 1px 0 ${wash(0.35)},0 2px 0 #000,5px 8px 14px rgba(0,0,0,.8)` : 'inset 1px 1px 0 #fff,inset -1px -1px 0 #938b94,0 2px 0 #85787d,5px 8px 14px rgba(10,8,16,.4)'}!important}
-${EDITOR} .knob-body svg:not(.db303-face){opacity:0}
-${night ? nightDrawnCss(`${EDITOR} .db303-face`) : ''}
 ${EDITOR} :is(.knob-label,.knob-value,label,[style*="uppercase"]){color:${ink}!important;font-weight:500!important}
 ${EDITOR} .text-xl{color:${ink};font-weight:300;font-style:normal;letter-spacing:0;padding-bottom:1px;border-bottom:4px double ${ink}}
 ${EDITOR} .h-\\[2px\\]{opacity:1;background:${night ? '#000' : '#938b94'};box-shadow:${night ? `0 1px 0 ${wash(0.3)}` : '0 -1px 0 rgba(255,255,255,.6),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0'}}
@@ -313,9 +330,11 @@ function lookCss(theme: Theme, rig: LightRig | null): string {
     ? `background-image:${NIGHT_POOL},${NIGHT_UNLIT},${NIGHT_FLAKE_VEIL_LAYER},${FLAKE_IMAGE};background-size:auto,auto,auto,160px 160px;background-attachment:fixed,fixed,scroll,scroll`
     : `background-image:${FLAKE_IMAGE},${SILVER_POOL},${SILVER_SHADE};background-size:160px 160px,auto,auto;background-attachment:scroll,fixed,fixed`;
   return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
-${SURFACES}{${metal}}
+${SURFACES},${MORE_SURFACES}{${metal}}
+${INLINE_SURFACES}{${metal.replace(/;/g, '!important;')}!important}
 ${lcdCss(rig !== null)}
-${EDITOR}{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
+${EDITOR},${ROOT} .synth-editor-container{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
+${ROOT} .synth-editor-container{border-color:${rig ? '#000' : '#85787d'}!important}
 ${controlCss(rig !== null)}`;
 }
 
@@ -343,13 +362,9 @@ export function applySilverLook(light: SilverLight): void {
   showExclusiveTheme(current);
 }
 
-const LABELS: Record<SilverLight, string> = { day: 'Day', night: 'Night', colour: 'Night with instrument colour' };
-
-const PanelLight: React.FC<{ initial: SilverLight }> = ({ initial }) => {
-  const [light, setLight] = useState(initial);
-  useEffect(() => applySilverLook(light), [light]);
-  return (
-    <>
+/** The svg paints the look's stylesheet points at. The panel light itself is picked in Settings > Theme. */
+const SilverDefs: React.FC = () => (
+  <>
     {/* The knob cap gradient (url(#db303-cap)) lives in the 303 drawing's own defs. */}
     <Db303SilverDefs />
     {/* The night paints of the drawn knob face (nightDrawnCss reads them through --hwl-paint-*). */}
@@ -367,33 +382,33 @@ const PanelLight: React.FC<{ initial: SilverLight }> = ({ initial }) => {
         </linearGradient>
       </defs>
     </svg>
-    <div className="fixed bottom-2 right-2 z-[99999] flex items-center gap-1 rounded border border-dark-border bg-dark-bgSecondary p-1">
-      <span className="px-1 text-[10px] text-text-secondary">Panel light</span>
-      {SILVER_LIGHTS.map((option) => (
-        <Button key={option} size="sm" variant={option === light ? 'primary' : 'default'} aria-pressed={option === light} onClick={() => setLight(option)}>
-          {LABELS[option]}
-        </Button>
-      ))}
-    </div>
-    </>
-  );
-};
+  </>
+);
 
+/** Show the look in `light` as the app theme (Settings > Theme). Mounts the stylesheet and paints once. */
+export function showSilverLook(light: SilverLight): void {
+  if (!style) {
+    style = document.head.appendChild(document.createElement('style'));
+    setKnobFace(Db303KnobFace);
+    // Another theme picked in Settings shows as itself: the look goes off until it is picked again.
+    useThemeStore.subscribe((state) => {
+      const on = state.currentThemeId.startsWith(SILVER_THEME_ID);
+      if (style) style.disabled = !on;
+      setKnobFace(on ? Db303KnobFace : null);
+      document.documentElement.toggleAttribute('data-silver-look', on);
+    });
+    useInstrumentStore.subscribe((state, previous) => {
+      if (currentLight === 'colour' && useThemeStore.getState().currentThemeId.startsWith(SILVER_THEME_ID) && state.currentInstrumentId !== previous.currentInstrumentId && instrumentLamp() !== null) applySilverLook('colour');
+    });
+    createRoot(document.body.appendChild(document.createElement('div'))).render(<SilverDefs />);
+  }
+  applySilverLook(light);
+}
+
+/** The ?silver-look dev flag: the look for this page load only, the stored theme stays as it was. */
 export function startSilverLook(initial: SilverLight): void {
   if (style) return;
   const memory = new Map<string, string>();
   useThemeStore.persist.setOptions({ storage: createJSONStorage(() => ({ getItem: (name) => memory.get(name) ?? null, setItem: (name, value) => void memory.set(name, value), removeItem: (name) => void memory.delete(name) })) });
-  style = document.head.appendChild(document.createElement('style'));
-  setKnobFace(Db303KnobFace);
-  // A real theme picked in Settings shows as itself until a Panel light button is pressed again.
-  useThemeStore.subscribe((state) => {
-    const on = state.currentThemeId.startsWith(SILVER_THEME_ID);
-    if (style) style.disabled = !on;
-    setKnobFace(on ? Db303KnobFace : null);
-    document.documentElement.toggleAttribute('data-silver-look', on);
-  });
-  useInstrumentStore.subscribe((state, previous) => {
-    if (currentLight === 'colour' && state.currentInstrumentId !== previous.currentInstrumentId && instrumentLamp() !== null) applySilverLook('colour');
-  });
-  createRoot(document.body.appendChild(document.createElement('div'))).render(<PanelLight initial={initial} />);
+  showSilverLook(initial);
 }

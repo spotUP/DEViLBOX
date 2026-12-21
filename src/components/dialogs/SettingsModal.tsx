@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { X, Maximize2, Keyboard, Usb, Search } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { themes, hardcoreThemes, THEME_TOKEN_GROUPS } from '@stores/useThemeStore';
+import { SILVER_LIGHTS, SILVER_LIGHT_LABELS, type SilverLight } from '@components/mobile-mock/mobileMockFlag';
 import { type SIDEngineType } from '@stores/useSettingsStore';
 import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
@@ -22,6 +23,8 @@ import { KKLightGuidePanel } from '@components/midi/KKLightGuidePanel';
 import { MIDIToolbarDropdown } from '@components/midi/MIDIToolbarDropdown';
 import {
   useSettingsDialog,
+  SILVER_THEME_OPTION,
+  FORMAT_THEME_KEYS,
   SETTINGS_TABS,
   KEYBOARD_SCHEMES,
 } from '@hooks/dialogs/useSettingsDialog';
@@ -162,12 +165,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <div className="flex items-center justify-between">
                     <label className="text-ft2-text text-xs font-mono">Theme:</label>
                     <CustomSelect
-                      value={s.hardcoreMode ? s.previousThemeId : s.currentThemeId}
-                      onChange={(v) => s.setTheme(v)}
-                      options={themes.map((theme) => ({ value: theme.id, label: theme.name }))}
+                      value={s.silverLight ? SILVER_THEME_OPTION : s.hardcoreMode ? s.previousThemeId : s.currentThemeId}
+                      onChange={(v) => s.pickTheme(v)}
+                      options={[...themes.map((theme) => ({ value: theme.id, label: theme.name })), { value: SILVER_THEME_OPTION, label: 'Silver 303' }]}
                       className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
                     />
                   </div>
+
+                  {/* The Silver 303 look's light. It replaces the theme, so theme mode and format themes are off with it. */}
+                  {s.silverLight && (
+                    <div className="flex items-center justify-between">
+                      <label className="text-ft2-text text-xs font-mono">Panel light:</label>
+                      <CustomSelect
+                        value={s.silverLight}
+                        onChange={(v) => void s.showSilverLight(v as SilverLight)}
+                        options={SILVER_LIGHTS.map((light) => ({ value: light, label: SILVER_LIGHT_LABELS[light] }))}
+                        className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
+                      />
+                    </div>
+                  )}
 
                   {/* "As designed" leaves every theme's own colours untouched; Dark and Light
                       generate the other variant of a theme that is not in that mode. */}
@@ -205,6 +221,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <div className="flex items-center justify-between">
                     <label className="text-ft2-text text-xs font-mono">Use default theme everywhere:</label>
                     <Toggle label="" value={s.defaultThemeEverywhere} onChange={(v) => s.setFormatThemesEnabled(!v)} size="sm" />
+                  </div>
+
+                  {/* Try a format theme without loading a song of that format. */}
+                  <div className="flex items-center justify-between">
+                    <label className="text-ft2-text text-xs font-mono">Format theme:</label>
+                    <CustomSelect
+                      value={s.formatThemeKey}
+                      onChange={(v) => s.tryFormatTheme(v)}
+                      options={[{ value: '', label: 'None' }, ...FORMAT_THEME_KEYS.map((key) => ({ value: key, label: key }))]}
+                      className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
+                    />
                   </div>
 
                   {/* Custom Theme Editor */}

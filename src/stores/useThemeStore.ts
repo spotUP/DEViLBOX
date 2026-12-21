@@ -15,6 +15,7 @@ import type { MainView } from './uiViews';
 import { OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, themeInMode, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 import type { ThemeMode } from './themeMode';
 import { laneCurveColors } from './themeContrast';
+import { showSilverLight, silverLightOf } from '@components/mobile-mock/mobileMockFlag';
 
 export interface ThemeColors {
   // Background colors
@@ -610,6 +611,9 @@ export const useThemeStore = create<ThemeStore>()(
         }
         // Apply theme after rehydration
         if (state) {
+          // A Silver 303 look comes back once its lazily loaded module is in; Modern shows until then.
+          const silverLight = silverLightOf(state.currentThemeId);
+          if (silverLight) void showSilverLight(silverLight);
           // A persisted id of a removed preset theme falls back to Modern.
           if (!findTheme(state.currentThemeId)) state.currentThemeId = modernTheme.id;
           if (!findTheme(state.previousThemeId) || isHardcoreThemeId(state.previousThemeId)) state.previousThemeId = modernTheme.id;
