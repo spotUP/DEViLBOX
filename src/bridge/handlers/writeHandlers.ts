@@ -16,6 +16,8 @@ import { useMixerStore } from '../../stores/useMixerStore';
 import type { SynthType } from '@typedefs/instrument';
 import { useInstrumentStore, synthRefusal, buildInstrumentConfig } from '../../stores/useInstrumentStore';
 import { applySynthTypeDefaults } from '../../stores/instrument/synthTypeDefaults';
+import type { InstrumentConfig } from '../../types/instrument';
+import { deepMerge } from '../../lib/migration';
 import { noteVoiceKindError } from '../../engine/furnace-dispatch/noteVoiceKindGuard';
 import { userSampleFromWavFile } from '../../engine/furnace-dispatch/userSampleWav';
 import { opnbFirstChannel, isOpnbChipType } from '../../engine/furnace-dispatch/opnbVoices';
@@ -1472,11 +1474,16 @@ export function createInstrument(params: Record<string, unknown>): Record<string
   const config = (params.config as Record<string, unknown>) ?? {};
   if (params.name && !config.name) config.name = params.name;
   if (params.synthType && !config.synthType) config.synthType = params.synthType;
-  const built = buildInstrumentConfig(0, config);
+  let built = buildInstrumentConfig(0, config);
   const refusal = synthRefusal(built.synthType);
   if (refusal) return { ok: false, error: refusal };
-  // Same construction as the UI picker (createTempInstrument): format blocks and first factory preset
-  if (config.synthType) applySynthTypeDefaults(built, built.synthType, false);
+  if (config.synthType) {
+    // Same construction as the UI picker (createTempInstrument): format blocks and first factory preset.
+    // The caller's values go on top; synthType stays, the defaults turn a catalog variant key into its engine type.
+    const defaults = buildInstrumentConfig(0, { synthType: built.synthType });
+    applySynthTypeDefaults(defaults, built.synthType, false);
+    built = deepMerge(defaults, { ...config, synthType: defaults.synthType } as Partial<InstrumentConfig>);
+  }
   const id = useInstrumentStore.getState().createInstrument(built);
   return { ok: true, instrumentId: id };
 }
