@@ -6,7 +6,8 @@
  * the configs into a copy of the module, and the key player opens that copy only when its bytes changed. An edit is
  * heard on the next key; a held key keeps its sound, because opening a module restarts the key player.
  */
-import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import type { InstrumentConfig } from '@/types/instrument';
+import { getInstrumentStoreRef } from '@/stores/storeAccess';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { NuadeSongKeySynth, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
 import { NUM_SYNTHS, decodeSynTrackerSynth, isSynTrackerFormat, writeSynTrackerSynths } from '@/lib/import/formats/SynTrackerParser';
@@ -35,7 +36,7 @@ export class SynTrackerSynth extends NuadeSongKeySynth {
 
   protected override keyBytes(module: ArrayBuffer): ArrayBuffer {
     const original = new Uint8Array(module);
-    const instruments = useInstrumentStore.getState().instruments;
+    const instruments = (getInstrumentStoreRef().getState() as { instruments: InstrumentConfig[] }).instruments;
     const own = instruments.find((i) => i.id === this.instrumentNumber);
     const slot = this.slot(original);
     const edited = original.slice();

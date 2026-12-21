@@ -7,7 +7,8 @@
  *
  * As in SynTrackerSynth, a key writes the instruments' edited configs into a copy of the module and plays that copy.
  */
-import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import type { InstrumentConfig } from '@/types/instrument';
+import { getInstrumentStoreRef } from '@/stores/storeAccess';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { NuadeSongKeySynth, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
 import { isAProSysModule, writeAProSysInstruments } from '@/lib/import/formats/AProSysParser';
@@ -32,7 +33,7 @@ export class AProSysSynth extends NuadeSongKeySynth {
   protected override keyBytes(module: ArrayBuffer): ArrayBuffer {
     const original = new Uint8Array(module);
     const edited = original.slice();
-    writeAProSysInstruments(original, edited, useInstrumentStore.getState().instruments);
+    writeAProSysInstruments(original, edited, (getInstrumentStoreRef().getState() as { instruments: InstrumentConfig[] }).instruments);
     if (sameBytes(edited, original)) return module;
     if (!lastEdited || !sameBytes(edited, new Uint8Array(lastEdited))) lastEdited = edited.buffer;
     return lastEdited;
