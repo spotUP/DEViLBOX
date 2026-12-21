@@ -295,6 +295,7 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   steveBarrett: 'pass',
   specialFX: 'pass',
   jasonBrooke: 'pass',
+  earAche: 'pass',
 };
 
 /**
@@ -519,6 +520,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   steveBarrett: 'fail',
   specialFX: 'fail',
   jasonBrooke: 'fail',
+  earAche: 'pass',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -565,6 +567,7 @@ export const WALK_GRIDS: Record<string, string> = {
   steveBarrett: 'src/engine/__tests__/steveBarrettGridMatchesUade.test.ts',
   specialFX: 'src/engine/__tests__/specialFXGridMatchesUade.test.ts',
   jasonBrooke: 'src/engine/nuade/__tests__/jasonBrookeGridMatchesPlayer.test.ts',
+  earAche: 'src/lib/import/formats/__tests__/earAcheTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -648,7 +651,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   pmd: 'G11-pmd',
   adplug: 'G11-adplug',
   ufo: 'G11-ufo',
-  earAche: 'U28',
   scumm: 'G11-scumm',
   gluemon: 'U28',
   seanConnolly: 'G11-seanConnolly',

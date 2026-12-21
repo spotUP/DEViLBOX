@@ -17,6 +17,7 @@ import { encodeEarAcheCell, decodeEarAcheCell } from '@/engine/uade/encoders/Ear
 
 const BASE = 4;
 const ROW_BYTES = 8;
+const INSTRUMENT_BYTES = 16;
 const JUMP = 0xffff;
 const MAX_ROW = 0xfff;
 
@@ -34,20 +35,23 @@ export function isEarAcheFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   return data[0] === 0x45 && data[1] === 0x41 && data[2] === 0x53 && data[3] === 0x4F;
 }
 
-/** The position table as [first, second] entries and the row count, or null when the header is not a module's. */
-function readTables(buf: Uint8Array): { positionAt: number; entries: Array<[number, number]>; rowCount: number } | null {
+/** The position table as [first, second] entries, the row and instrument counts, or null when the header is not a module's. */
+function readTables(buf: Uint8Array): { positionAt: number; entries: Array<[number, number]>; rowCount: number; instrumentCount: number } | null {
   if (buf.length < BASE + 24 || u32BE(buf, BASE) !== 0x18) return null;
   const rows = u32BE(buf, BASE);
   const positions = u32BE(buf, BASE + 4);
   const instruments = u32BE(buf, BASE + 8);
   if (positions <= rows || (positions - rows) % ROW_BYTES !== 0 || instruments <= positions || BASE + instruments > buf.length) return null;
+  // The instruments run up to the table that follows them, whichever of the other three that is (ea_instrument_count).
+  const tablesAfter = [12, 16, 20].map((at) => u32BE(buf, BASE + at)).filter((at) => at > instruments);
+  const instrumentCount = tablesAfter.length > 0 ? Math.min(256, Math.floor((Math.min(...tablesAfter) - instruments) / INSTRUMENT_BYTES)) : 0;
   const entries: Array<[number, number]> = [];
   for (let at = BASE + positions; at + 4 <= BASE + instruments; at += 4) entries.push([u16BE(buf, at), u16BE(buf, at + 2)]);
-  return { positionAt: BASE + positions, entries, rowCount: (positions - rows) / ROW_BYTES };
+  return { positionAt: BASE + positions, entries, rowCount: (positions - rows) / ROW_BYTES, instrumentCount };
 }
 
-/** Sequencer walk (ea_pattern_at): entry indices in play order, following jump marks, until an entry repeats. */
-function walk(entries: Array<[number, number]>): number[] {
+/** Sequencer walk (ea_pattern_at): entry indices in play order, following jump marks, until an entry repeats; `restart` is that entry's place. */
+function walk(entries: Array<[number, number]>): { order: number[]; restart: number } {
   const order: number[] = [];
   const seen = new Set<number>();
   let index = 0;
@@ -55,18 +59,18 @@ function walk(entries: Array<[number, number]>): number[] {
     seen.add(index);
     let at = index;
     for (let hop = 0; hop < 16 && entries[at] && entries[at][0] === JUMP; hop++) at = entries[at][1] & MAX_ROW;
-    if (!entries[at] || entries[at][0] === JUMP || order.includes(at)) break;
+    if (!entries[at] || entries[at][0] === JUMP || order.includes(at)) return { order, restart: Math.max(0, order.indexOf(at)) };
     order.push(at);
     index = at + 1;
   }
-  return order;
+  return { order, restart: 0 };
 }
 
 /** Byte offset of each grid pattern's position-entry second word (speed << 12 | last row), in pattern order. */
 export function earAcheSpeedOffsets(buf: Uint8Array): number[] {
   const tables = readTables(buf);
   if (!tables) return [];
-  return [...new Set(walk(tables.entries))].map((e) => tables.positionAt + e * 4 + 2);
+  return [...new Set(walk(tables.entries).order)].map((e) => tables.positionAt + e * 4 + 2);
 }
 
 export function parseEarAcheFile(buffer: ArrayBuffer, filename: string): TrackerSong {
@@ -75,7 +79,7 @@ export function parseEarAcheFile(buffer: ArrayBuffer, filename: string): Tracker
   const tables = readTables(buf);
 
   const rowsAt = BASE + 0x18;
-  const used = tables ? walk(tables.entries) : [];
+  const { order: used, restart } = tables ? walk(tables.entries) : { order: [], restart: 0 };
   const entryIndexes = used.length > 0 ? [...new Set(used)] : [];
   const ranges = entryIndexes.map((e) => {
     const [first, second] = tables!.entries[e];
@@ -117,7 +121,7 @@ export function parseEarAcheFile(buffer: ArrayBuffer, filename: string): Tracker
     if (speed > 0) patterns[p].channels[0].rows[0] = { ...patterns[p].channels[0].rows[0], effTyp2: 0x0f, eff2: speed };
   });
 
-  const instruments: InstrumentConfig[] = Array.from({ length: 4 }, (_, i) => ({
+  const instruments: InstrumentConfig[] = Array.from({ length: tables?.instrumentCount || 4 }, (_, i) => ({
     id: i + 1,
     name: `EarAche ${i + 1}`,
     type: 'sample' as const,
@@ -151,7 +155,7 @@ export function parseEarAcheFile(buffer: ArrayBuffer, filename: string): Tracker
     instruments,
     songPositions,
     songLength: songPositions.length,
-    restartPosition: 0,
+    restartPosition: restart,
     numChannels: 4,
     initialSpeed: speed > 0 ? speed : 6,
     initialBPM: 125,

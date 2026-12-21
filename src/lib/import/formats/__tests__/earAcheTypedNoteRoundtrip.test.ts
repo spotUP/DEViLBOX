@@ -35,7 +35,7 @@ describe('EarAche typed note round trip', () => {
     const before = rows(song);
     const off = song.uadePatternLayout!.getCellFileOffset!;
     let a: { p: number; ch: number; r: number } | null = null;
-    before.forEach((pat, p) => pat.forEach((c, ch) => c.forEach((cell, r) => { if (!a && off(p, r, ch) >= 0 && cell.note > 1 && cell.note < 95 && cell.instrument > 0) a = { p, ch, r }; })));
+    before.forEach((pat, p) => pat.forEach((c, ch) => c.forEach((cell, r) => { if (!a && off(p, r, ch) >= 0 && cell.note > 1 && cell.note < 48 && cell.instrument > 0) a = { p, ch, r }; })));
     expect(a).not.toBeNull();
     const e = a!;
     let b: { p: number; ch: number; r: number } | null = null;
@@ -44,7 +44,7 @@ describe('EarAche typed note round trip', () => {
     const f = b!;
 
     const typedA = before[e.p][e.ch][e.r].note + 1;
-    const typedB = { note: 49, instrument: before[e.p][e.ch][e.r].instrument }; // C-4 with the instrument the song already uses
+    const typedB = { note: 37, instrument: before[e.p][e.ch][e.r].instrument }; // C-3 with the instrument the song already uses
     song.patterns[e.p].channels[e.ch].rows[e.r].note = typedA;
     Object.assign(song.patterns[f.p].channels[f.ch].rows[f.r], typedB);
 
