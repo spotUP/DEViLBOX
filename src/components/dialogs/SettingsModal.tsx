@@ -155,7 +155,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         </div>
 
         {/* Content: every tab is sections of SettingRow (label left, control right) */}
-        <div className="p-4 space-y-5 max-h-[60vh] overflow-y-auto">
+        <div className="p-4 space-y-5 h-[60vh] overflow-y-auto">
           <SettingsVisibleSectionsContext.Provider value={visibleSections}>
           {visibleSections && visibleSections.size === 0 && (
             <p className="text-text-muted text-[11px]">No settings match</p>
