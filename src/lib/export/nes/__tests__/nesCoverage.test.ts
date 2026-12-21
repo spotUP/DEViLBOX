@@ -2,11 +2,8 @@
  * Phase 9 coverage test (thoughts/shared/plans/2026-11-17-nes-native-player.md): every register of the plan's per-chip table
  * must appear at least once in the capture of the coverage song. A missing register is a test failure.
  *
- * The capture is a fixture because captures only come from the browser worklet. Produce it from the open coverage song
- * (public/data/songs/furnace/nes/nes-coverage.fur) with the dev tab's evaluate_script:
- *   const m = await import('/src/lib/export/nes/nesRecord.ts'); const c = await m.recordRegion('ntsc', false);
- *   copy JSON.stringify(c) to src/lib/export/nes/__tests__/fixtures/nesCoverage.capture.json
- * (pass `true` for sunsoft once the 5B rows are authored).
+ * The capture is a stored fixture (fixtures/nesCoverage.capture.json) of the coverage song public/data/songs/furnace/nes/nes-coverage.fur.
+ * It came from the live recorder that fed the old NSFe export; that recorder was removed on 2026-12-21, so the fixture cannot be re-made from the app.
  *
  * Address space of the capture (nesCapture.ts): bus addresses for 2A03, VRC6, MMC5, FDS; chip register numbers for VRC7, N163, 5B.
  * Excluded from the 2A03 row: $4009/$400D (unused on hardware), $4014 (OAM DMA, PPU side), $4016 (controller): Furnace never writes them.

@@ -1,5 +1,5 @@
 // Headless check, NES FamiStudio route: .fur -> furnaceToFamistudio -> buildFamistudioRom -> Mesen2 APU bus-write log.
-// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/nes-famistudio-check.ts [--only <name>] [--failed] [--out <dir>] [--songs <dir of .fur>] [--s5b-fixture]
+// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/nes-famistudio-check.ts [--only <name>] [--failed] [--target nsfe] [--out <dir>] [--songs <dir of .fur>] [--s5b-fixture]
 // --n163-fixture: no 2A03-first N163 .fur exists, so each song gets the in-memory 2-channel N163 fixture (n163Fixture.ts) added; key "<name> +n163-fixture".
 // FDS (NES + FDS .fur): the ROM is packed as a .fds disk (fdsDisk.ts) and $4023/$4040-$408A are compared per frame against Furnace's
 // VGM FDS writes. --fds-bios <path>: the user's disksys.rom; Mesen2 reads the BIOS only from its own Firmware folder, so the tool checks
@@ -19,6 +19,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync,
 import path from 'node:path';
 import { parseFurnaceSong } from '../src/lib/import/formats/FurnaceSongParser';
 import { buildFamistudioRom, famistudioPlayerName, furnaceToFamistudio, MMC5_SYSTEM, NES_SYSTEM, type FamistudioChip, type FamistudioMeta, type PitchLossySpan } from '../src/lib/export/nes/famistudioSong';
+import { buildNsfe } from '../src/lib/export/nes/nsfe';
 import { buildFamistudioFds } from '../src/lib/export/nes/fdsDisk';
 import { withAy } from '../src/lib/export/nes/__tests__/s5bFixture';
 import { withN163 } from '../src/lib/export/nes/__tests__/n163Fixture';
@@ -53,6 +54,8 @@ const ramAddrs = (): number[] => {
 const failedOnly = args.includes('--failed');
 const S5B_FIXTURE = args.includes('--s5b-fixture');
 const N163_FIXTURE = args.includes('--n163-fixture');
+/** NSFe of the same image; verdicts are stored under "<name> nsfe". */
+const NSFE = args.includes('--target') && args[args.indexOf('--target') + 1] === 'nsfe';
 const FDS_BIOS = args.includes('--fds-bios') ? path.resolve(args[args.indexOf('--fds-bios') + 1]) : undefined;
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : undefined;
 const MAX_FRAMES = 60 * 1200; // Furnace render cap (20 min); the song end decides the real length
@@ -388,24 +391,25 @@ function checkFdsBios(): void {
 function writeResults(r: unknown): void { writeFileSync(`${RESULTS}.tmp`, `${JSON.stringify(r, null, 1)}\n`); renameSync(`${RESULTS}.tmp`, RESULTS); }
 
 const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : {};
-const names = readdirSync(SONGS).filter((f) => f.endsWith('.fur')).map((f) => f.slice(0, -4)).filter((n) => !only || n === only).filter((n) => !failedOnly || results[n]?.pass === false);
+const keyOf = (n: string) => (NSFE ? `${n} nsfe` : n);
+const names = readdirSync(SONGS).filter((f) => f.endsWith('.fur')).map((f) => f.slice(0, -4)).filter((n) => !only || n === only).filter((n) => !failedOnly || results[keyOf(n)]?.pass === false);
 const toolHash = createHash('sha1').update(PLAYER).update(readFileSync(import.meta.filename)).update(readFileSync(path.join(ROOT, 'src/lib/export/nes/famistudioSong.ts'))).digest('hex');
 for (const file of names) {
   const name = S5B_FIXTURE ? `${file} +s5b-fixture` : N163_FIXTURE ? `${file} +n163-fixture` : file;
   const fur = readFileSync(path.join(SONGS, `${file}.fur`));
   const inputHash = createHash('sha1').update(fur).update(toolHash).digest('hex');
-  if (!OUT && !only && !failedOnly && results[name]?.inputHash === inputHash && !results[name].error) { console.log(`[SKIP] ${name}`); continue; }
+  if (!OUT && !only && !failedOnly && results[keyOf(name)]?.inputHash === inputHash && !results[keyOf(name)].error) { console.log(`[SKIP] ${name}`); continue; }
   let v: Verdict;
   try {
     const parsed = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
     const m = S5B_FIXTURE ? withAy(parsed, 2) : N163_FIXTURE ? withN163(parsed) : parsed;
-    if (m.systems[0] !== NES_SYSTEM && !m.systems.includes(MMC5_SYSTEM)) { console.log(`[SKIP] ${name}: first chip is system ${m.systems[0]}, not NES 2A03 (not an input for this check)`); delete results[name]; writeResults(results); continue; }
+    if (m.systems[0] !== NES_SYSTEM && !m.systems.includes(MMC5_SYSTEM)) { console.log(`[SKIP] ${name}: first chip is system ${m.systems[0]}, not NES 2A03 (not an input for this check)`); delete results[keyOf(name)]; writeResults(results); continue; }
     const song = furnaceToFamistudio(m, 0, META.dpcmCap);
     const [player, meta] = playerImage(famistudioPlayerName(song));
     if (song.music.length > meta.musicCap) console.log(`  [SIZE] ${song.music.length} B > cap ${meta.musicCap}: header+instruments=${song.sizes.header} sampleTable=${song.sizes.samples} envelopes=${song.sizes.envelopes} streams(pulse1/pulse2/tri/noise/dpcm...)=${song.sizes.streams.join('/')}`);
     const fds = song.chip === 'fds';
     const prg = buildFamistudioRom(player, meta, song, { title: m.name || name, author: m.author });
-    const rom = fds ? buildFamistudioFds(prg, readFileSync(path.join(ROOT, 'public/nes/screen.chr'))) : prg;
+    const rom = fds ? buildFamistudioFds(prg, readFileSync(path.join(ROOT, 'public/nes/screen.chr'))) : NSFE ? buildNsfe(prg, meta, song, { title: m.name || name, author: m.author }) : prg;
     if (OUT) writeFileSync(path.join(OUT, `${name}.${fds ? 'fds' : 'nes'}`), rom);
     const refAy: Array<Array<[number, number]>> = [], refFds: Array<Array<[number, number]>> = [];
     const romHz = song.pal ? 50 : 60; // PAL player (player-pal): 50 Hz frames, PAL periods
@@ -431,7 +435,7 @@ for (const file of names) {
     const ticks = refEnd + lagGuess + 60;
     if (fds) { console.log(`  [INFO] Furnace FDS reference: ${refFds.flat().length} writes in ${refFds.filter((w) => w?.length).length} frames, sounding ${fdsStates(refFds, refEnd).filter((f) => f[0]).length} of ${refEnd}`); checkFdsBios(); }
     const bankRanges: Array<[number, number]> = meta.dpcmBanks ? [[0x8000, 0x8000], [0xa000, 0xa000]] : []; // FME-7 command + value: DPCM bank at $C000
-    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, (song.chip && EXP_RANGES[song.chip]) || bankRanges.length ? [...APU_RANGES, ...(song.chip ? EXP_RANGES[song.chip] ?? [] : []), ...bankRanges] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: song.pal ? undefined : 'Ntsc', fileName: fds ? 'p.fds' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
+    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, (song.chip && EXP_RANGES[song.chip]) || bankRanges.length ? [...APU_RANGES, ...(song.chip ? EXP_RANGES[song.chip] ?? [] : []), ...bankRanges] : undefined, { tickAddress: fds ? meta.nmiAddr : NSFE ? meta.nsfPlayAddr : nmiOf(rom, meta), region: song.pal ? undefined : 'Ntsc', fileName: fds ? 'p.fds' : NSFE ? 'p.nsfe' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
     if (meta.dpcmBanks) { // FME-7 writes -> $401B pseudo write (bank at $C000), the rest of the checker sees APU writes only
       let cmd = -1;
       run.writes = run.writes.map((tick) => tick.flatMap(([a, v]): Array<[number, number]> => (a === 0x8000 ? ((cmd = v), []) : a === 0xa000 ? (cmd === 11 ? [[0x401b, v]] : []) : [[a, v]])));
@@ -509,7 +513,7 @@ for (const file of names) {
   } catch (e) {
     v = { inputHash, pass: false, ticks: 0, got: 0, sounding: [], hasNotes: [], error: e instanceof Error ? e.message : String(e) };
   }
-  results[name] = v;
+  results[keyOf(name)] = v;
   writeResults(results);
   for (const label of ['driver limit', 'converter bug'] as const) {
     for (const c of (v.channels ?? []).filter((x) => x.label === label)) console.log(`  [${label.toUpperCase()}] ${c.ch} bad=${c.bad}${c.unexcused ? ` unexcused=${c.unexcused}` : ''} big=${c.big ?? 0}${c.byField ? ` fields=${JSON.stringify(c.byField)}` : ''}${c.bigFirst ? ` bigFirst: frame ${c.bigFirst.frame} ${c.bigFirst.row ?? ''} {${c.bigFirst.expected}} got{${c.bigFirst.got}}` : ''} first: frame ${c.first!.frame} ${c.first!.row ?? ''} field=${c.first!.field} expected{${c.first!.expected}} got{${c.first!.got}}${c.why ? ` (lossy: ${c.why})` : ''}`);

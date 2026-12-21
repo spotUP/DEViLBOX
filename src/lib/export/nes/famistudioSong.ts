@@ -43,7 +43,8 @@ const noteVal = (c: FurnacePatternCell): number => {
 
 export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number
   /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number
-  /** -D FME7=1 builds (FAMISTUDIO_USE_DPCM_BANKSWITCHING): PRG bank of each 8 KB DPCM bank, mapped at $C000 per sample; sample entries are 5 bytes. */ dpcmBanks?: number[] }
+  /** -D FME7=1 builds (FAMISTUDIO_USE_DPCM_BANKSWITCHING): PRG bank of each 8 KB DPCM bank, mapped at $C000 per sample; sample entries are 5 bytes. */ dpcmBanks?: number[]
+  /** NSF INIT / PLAY entry points (player.s fs_nsfinit, fs_nsfplay); the FDS build has none. */ nsfInitAddr?: number; nsfPlayAddr?: number }
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
 /** Frames [from, to] on channel ch where the ROM cannot follow Furnace; `field` limits the excuse to that checker field (default: any). */
 export interface PitchLossySpan { ch: number; from: number; to: number; field?: 'vol' | 'sounding' }

@@ -18,7 +18,7 @@ import { pceRomExportAvailable } from '@/lib/export/pce/pceExport';
 import { validateGtExportOptions, GT_DEFAULT_LOAD_ADDRESS, GT_DEFAULT_ZERO_PAGE, type GtExportFormat } from '@/lib/export/c64/gtExportOptions';
 import { c64PrgExportAvailable, c64PrgFromGoatTrackerAvailable, c64PrgFromSidAvailable } from '@/lib/export/c64/c64Export';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
-import { nesRomExportAvailable, nesTempoWarning, type NesRegionChoice } from '@/lib/export/nes/nesExport';
+import { nesRomExportAvailable } from '@/lib/export/nes/nesExport';
 import { QUADTONE_PLATFORM } from '@lib/export/zx/zxQuadToneData';
 import { zxPt3TapAvailable } from '@lib/export/zx/zxPt3Export';
 import { atariStPrgAvailable } from '@lib/export/atari/sndhPrg';
@@ -185,7 +185,6 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   const editorMode = useFormatStore((s) => s.editorMode);
   const originalModuleData = useFormatStore((s) => s.originalModuleData);
   const furnaceNative = useFormatStore((s) => s.furnaceNative);
-  const furnaceSubsongs = useFormatStore((s) => s.furnaceSubsongs);
   const uadeEditableFileData = useFormatStore((s) => s.uadeEditableFileData);
   const uadeEditableFileName = useFormatStore((s) => s.uadeEditableFileName);
 
@@ -452,11 +451,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     }
   }, [metadata]);
 
-  // NES targets: custom mapper-31 cartridge or the original VRC6 board ('nesRom', chosen in nesRecord), and NSFe.
+  // NES targets: the FamiStudio engine as a cartridge or FDS disk ('nesRom'), and as an NSFe.
   const nesRomAvailable = nesRomExportAvailable(furnaceNative?.chipIds, furnaceNative?.chipFlags);
-  const [nesRegion, setNesRegion] = useState<NesRegionChoice>('ntsc');
-  const nesRomTempoWarning = nesTempoWarning(bpm, nesRegion === 'all' ? undefined : [nesRegion]);
-  const [nesSubsongs, setNesSubsongs] = useState<'current' | 'all'>('current');
   const [nesRomBusy, setNesRomBusy] = useState(false);
 
   const exportNes = useCallback(async (
@@ -467,11 +463,9 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     setNesRomBusy(true);
     try {
       const author = metadata.author && metadata.author !== 'Unknown' ? metadata.author : undefined;
-      const r = format === 'nsfe'
-        ? await (await import('@lib/export/nes/nesRecord')).recordNsfe(nesRegion, metadata.name || 'song', author, metadata.description || undefined, nesSubsongs)
-        : await (await import('@lib/export/nes/nesRecord')).exportNesFamistudioRom(metadata.name || 'song', author);
+      const r = await (await import('@lib/export/nes/nesRecord')).exportNesFamistudioRom(metadata.name || 'song', author, format);
       const label = format === 'nsfe' ? 'NSFe' : 'NES ROM';
-      downloadFn(new Blob([r.rom as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.${'ext' in r ? r.ext : 'nsfe'}`);
+      downloadFn(new Blob([r.rom as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.${r.ext}`);
       notify.success(`${label} exported (${r.rom.byteLength} bytes).`);
       r.warnings.forEach((w) => notify.warning(w));
       onClose();
@@ -480,7 +474,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     } finally {
       setNesRomBusy(false);
     }
-  }, [metadata, nesRegion, nesSubsongs]);
+  }, [metadata]);
   const handleExportNesRom = useCallback((d: (blob: Blob, filename: string) => void, c: () => void) => exportNes('nes', d, c), [exportNes]);
   // Game Boy cartridge (hUGEDriver player ROM).
   const gbRomAvailable = gbRomExportAvailable(furnaceNative?.chipIds);
@@ -1025,12 +1019,6 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     atariStPrgBusy,
     handleExportNsfe,
     nesRomAvailable,
-    nesRegion,
-    setNesRegion,
-    nesSubsongs,
-    setNesSubsongs,
-    nesSubsongCount: furnaceSubsongs?.length ?? 1,
-    nesRomTempoWarning,
     nesRomBusy,
     handleExportZxBeeperTap,
     handleExportZxQuadToneTap,

@@ -155,22 +155,7 @@ fs_reset:
     sta $b003                   ; PRG RAM on, normal CHR banking, horizontal mirroring
     lda #3
     sta $c000                   ; music $6000 image at $C000 for the copy
-    ldy #0
-    sty $00
-    sty $02
-    lda #$c0
-    sta $01
-    lda #$60
-    sta $03
-    ldx #32
-:   lda ($00),y
-    sta ($02),y
-    iny
-    bne :-
-    inc $01
-    inc $03
-    dex
-    bne :-
+    jsr fs_copy6000
     lda #6
     sta $c000                   ; 8 KB bank 6 at $C000 = DPCM; $E000 is fixed to the last bank
 .elseif .defined(VRC6)
@@ -325,6 +310,67 @@ fs_reset:
     sta $2000                   ; NMI on
 fs_idle:
     jmp fs_idle
+
+.if .defined(VRC6W) || .defined(FME7)
+fs_copy6000:                    ; $C000-$DFFF -> $6000-$7FFF
+    ldy #0
+    sty $00
+    sty $02
+    lda #$c0
+    sta $01
+    lda #$60
+    sta $03
+    ldx #32
+:   lda ($00),y
+    sta ($02),y
+    iny
+    bne :-
+    inc $01
+    inc $03
+    dex
+    bne :-
+    rts
+.endif
+
+.ifndef FDS
+; NSF INIT and PLAY (src/lib/export/nes/nsfe.ts): the same engine calls as reset and the NMI, without board setup and screen.
+; The NSF host clears RAM and maps the music through $5FF8-$5FFF (4 KB pages of the PRG); $6000-$7FFF is its RAM.
+.ifdef VRC6W
+NSF_MUSIC6000 = 6               ; 4 KB pages: PRG bank 3 = music $6000 image, bank 6 = DPCM
+NSF_DPCM = 12
+.elseif .defined(FME7)
+NSF_MUSIC6000 = 22              ; PRG bank 11 = music $6000 image, bank 14 = DPCM
+NSF_DPCM = 28
+.endif
+fs_nsfinit:
+.ifdef NSF_MUSIC6000
+    lda #NSF_MUSIC6000
+    sta $5ffc
+    lda #NSF_MUSIC6000+1
+    sta $5ffd
+    jsr fs_copy6000
+    lda #NSF_DPCM
+    sta $5ffc
+    lda #NSF_DPCM+1
+    sta $5ffd
+    lda #0
+    sta $00
+    sta $01
+    sta $02
+    sta $03
+.endif
+    lda #$40
+    sta $4017
+    lda #1
+    ldx #<fs_music
+    ldy #>fs_music
+    jsr famistudio_init
+    lda #0
+    jsr famistudio_music_play
+    jmp fs_tacc_set
+fs_nsfplay:
+    jmp famistudio_update
+.endif
 
 fs_nmi:
     pha
@@ -1029,6 +1075,10 @@ famistudio_music_bank_callback: ; engine hook (famistudio_advance_channel, X = c
     lda fs_chn_bank,x
     bmi :+
     sta $e800                   ; bank < 64: bits 6-7 (CHR RAM nametables) stay 0 as at reset
+    asl a                       ; NSF: the same 8 KB as two 4 KB pages (on the board: IRQ counter high, enable bit stays 0)
+    sta $5ffa
+    ora #1
+    sta $5ffb
 :   rts
 .endif
 
@@ -1047,6 +1097,10 @@ famistudio_dpcm_bank_callback:
     sta $8000
     pla
     sta $a000
+    asl a                       ; NSF: the same 8 KB as two 4 KB pages (unmapped on the board)
+    sta $5ffc
+    ora #1
+    sta $5ffd
     rts
 .endif
 

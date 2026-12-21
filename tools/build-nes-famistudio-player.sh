@@ -64,6 +64,7 @@ if sys.argv[4] in ('fme7', 'fme7-pal', 's5b'):  # -D FME7=1 DPCM bank switching,
     meta['prgOffset'] = 16 + 0x18000  # CPU $8000 = bank 12
     meta['dpcmBanks'] = [14] + list(range(11))  # PRG bank per 8 KB DPCM bank: 14 = $C000 at reset, then filler banks 0-10 (96 KB)
 if 'fs_chn_bank' in lab: meta['bankAddr'] = lab['fs_chn_bank']  # n163w: 32 bytes, PRG bank per channel stream ($ff = fixed window)
+if 'fs_nsfinit' in lab: meta['nsfInitAddr'], meta['nsfPlayAddr'] = lab['fs_nsfinit'], lab['fs_nsfplay']
 json.dump(meta, open(sys.argv[3], 'w'), indent=1)
 print(meta)
 PY

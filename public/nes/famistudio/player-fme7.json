@@ -4,18 +4,18 @@
  "dpcmAddr": 49152,
  "dpcmCap": 8192,
  "prgOffset": 98320,
- "tickAddr": 60774,
- "titleAddr": 62171,
- "authorAddr": 62203,
+ "tickAddr": 60863,
+ "titleAddr": 62260,
+ "authorAddr": 62292,
  "textLen": 32,
- "chipAddr": 62235,
+ "chipAddr": 62324,
  "chipLen": 16,
- "scrollAddr": 62251,
+ "scrollAddr": 62340,
  "scrollLen": 128,
- "nsubAddr": 62379,
- "nmiAddr": 60754,
- "taccAddr": 62380,
- "sourceHash": "7d69c7a4facf039594ae2a7a433a241671a07856",
+ "nsubAddr": 62468,
+ "nmiAddr": 60843,
+ "taccAddr": 62469,
+ "sourceHash": "71e08e3a9f819172b6efcf4020b959bdb089116e",
  "dpcmBanks": [
   14,
   0,
@@ -29,5 +29,7 @@
   8,
   9,
   10
- ]
+ ],
+ "nsfInitAddr": 60785,
+ "nsfPlayAddr": 60840
 }

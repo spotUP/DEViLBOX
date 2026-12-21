@@ -17,7 +17,6 @@ import { ChipExportPanel } from './ChipExportPanel';
 import { notify } from '@stores/useNotificationStore';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { GtExportFormat } from '@lib/export/c64/gtExportOptions';
-import { NES_REGION_LABELS, type NesRegionChoice } from './nes/nesExport';
 import { AY_SCRAMBLE_TARGETS, type AyScrambleTarget } from './FurnaceExporter';
 import { setRomScrollText } from './romScrollText';
 import { SAVE_AS_REPEATABLE_MODES } from './songSave';
@@ -976,30 +975,9 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     {ex.exportMode === 'nsfe' ? 'NES NSF Extended (.nsfe)' : 'NES cartridge (.nes)'}
                   </h3>
                   <div className="space-y-3 text-sm font-mono text-text-secondary">
-                    {ex.exportMode === 'nsfe' && <div>An NSFe music file for NSF players and emulators. It plays at the console frame rate, and FDS songs are not supported.</div>}
-                    {ex.exportMode === 'nesRom' ? (
-                      <div>The song as FamiStudio music data inside the FamiStudio sound engine, with the title and author on screen. Only the 2A03 channels are carried; the sound plays at the console frame rate on an emulator or a flash cart.</div>
-                    ) : (
-                      <>
-                        <div>Plays the song once per region in real time and records the sound chip register writes.</div>
-                        <CustomSelect
-                          value={ex.nesRegion}
-                          onChange={(v) => ex.setNesRegion(v as NesRegionChoice)}
-                          options={(Object.keys(NES_REGION_LABELS) as NesRegionChoice[]).map((r) => ({ value: r, label: NES_REGION_LABELS[r] }))}
-                        />
-                        {ex.nesSubsongCount > 1 && (
-                          <CustomSelect
-                            value={ex.nesSubsongs}
-                            onChange={(v) => ex.setNesSubsongs(v as 'current' | 'all')}
-                            options={[{ value: 'current', label: 'Current subsong' }, { value: 'all', label: `All ${ex.nesSubsongCount} subsongs (choose on the title screen)` }]}
-                          />
-                        )}
-                      </>
-                    )}
-                    {ex.exportMode === 'nsfe' && ex.nesRomTempoWarning && (
-                      <div className="text-xs font-mono text-accent-warning">{ex.nesRomTempoWarning}</div>
-                    )}
-                    {ex.nesRomBusy && <div className="text-xs font-mono text-accent-primary">{ex.exportMode === 'nsfe' ? 'Recording the song. Wait for it to finish.' : 'Building the cartridge.'}</div>}
+                    {ex.exportMode === 'nsfe' && <div>The current subsong as FamiStudio music data inside the FamiStudio sound engine, for NSF players and emulators. It plays at the console frame rate, and FDS songs are not supported.</div>}
+                    {ex.exportMode === 'nesRom' && <div>The song as FamiStudio music data inside the FamiStudio sound engine, with the title and author on screen. Only the 2A03 channels are carried; the sound plays at the console frame rate on an emulator or a flash cart.</div>}
+                    {ex.nesRomBusy && <div className="text-xs font-mono text-accent-primary">{ex.exportMode === 'nsfe' ? 'Building the NSFe.' : 'Building the cartridge.'}</div>}
                   </div>
                 </div>
               )}
