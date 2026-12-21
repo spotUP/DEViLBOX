@@ -22,8 +22,13 @@ const KEEP = 'button,input,textarea,select,canvas,[data-ui],[role=tab],[role=swi
 // A panel line is a border in one of the border tokens; a border with its own colour is a marker, not a panel edge.
 const LINE = ':is([class*="border-dark-border"],[class*="border-ft2-border"])';
 
-const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
-const fill = (alpha: number): string => `rgb(var(--hwl-fill-rgb)/${alpha})`;
+/** Night edge light, as a share of the drawn values below (owner 2026-12-21: edge glow on panels, dialogs and buttons down by about 50%). */
+const NIGHT_EDGE = 0.5;
+const edgeAlpha = (alpha: number): number => +(alpha * NIGHT_EDGE).toFixed(3);
+/** The lamp's light on an edge at night. */
+export const nightEdge = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${edgeAlpha(alpha)})`;
+const wash = nightEdge;
+const fill = (alpha: number): string => `rgb(var(--hwl-fill-rgb)/${edgeAlpha(alpha)})`;
 
 type Side = 'b' | 't' | 'r' | 'l';
 const SIDE_NAME: Record<Side, string> = { b: 'bottom', t: 'top', r: 'right', l: 'left' };
@@ -177,7 +182,7 @@ export function silverPopupCss(night: boolean): string {
   // one layer over the case that takes no room and no clicks.
   const SCREWED = `${ROOT} :is([data-ui=modal],[role=dialog]:not([data-anchored-popover]),.fixed.inset-0>:is(.border,.border-2)${LINE}:not(${KEEP.replace('[data-ui],', '')}))`;
   const head = night
-    ? `radial-gradient(circle closest-side,#7c7c8a 0,#34343d 60%,#000 68%,#000 82%,${wash(0.4)} 92%,transparent 100%)`
+    ? `radial-gradient(circle closest-side,#7c7c8a 0,#34343d 60%,#000 68%,#000 82%,rgb(var(--hwl-wash-rgb)/0.4) 92%,transparent 100%)`
     : 'radial-gradient(circle closest-side,#f1f0f5 0,#a9a6b2 60%,#4a444b 68%,#141318 82%,rgba(255,255,255,.75) 92%,transparent 100%)';
   const cut = night ? '#000' : '#3a363d';
   const screw = (x: string, y: string, deg: number): string =>

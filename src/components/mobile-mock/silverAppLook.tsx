@@ -23,7 +23,7 @@ import type { CapStops } from './Db303SilverLook';
 import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_THEME_ID, type SilverLight } from './mobileMockFlag';
 import { SILVER_DISPLAY } from './SilverComponentMocks';
-import { silverPanelCss, silverPopupCss } from './silverPanelLook';
+import { nightEdge, silverPanelCss, silverPopupCss } from './silverPanelLook';
 import { silverVisualizerCss } from './silverVisualizerLook';
 
 export { SILVER_THEME_ID };
@@ -180,7 +180,7 @@ const NIGHT_PAINT_ID = 'silver-hwl';
 /** The night knob cap: the lamp's rim and wash at the upper left, the fill lamp at the lower right. */
 const NIGHT_CAP_STOPS: CapStops = [[0, 'var(--hwl-rim)'], [0.08, 'rgb(var(--hwl-wash-rgb)/.85)'], [0.24, '#1b1b20'], [0.6, '#0c0c0f'], [0.9, '#08080a'], [1, 'rgb(var(--hwl-fill-rgb)/.6)']];
 /** The night key top: the day key's mild sheen in dark grey. The cap's rim and wash squeezed into a key's top 4px read as a curved, inflated edge. */
-const NIGHT_KEY_STOPS: CapStops = [[0, '#2b2b31'], [0.5, '#202025']];
+const NIGHT_KEY_STOPS: CapStops = [[0, '#26262b'], [0.5, '#202025']];
 const DB303_SILVER_BASE = '#c6c6d2';
 const FIELD = `${ROOT} :is(input:not([type]),input[type=text],input[type=number],input[type=search],textarea,.ft2-numeric-value)`;
 /** A select is a flat 303 key, never a display window (the window is for the pattern grid and the visualizers). */
@@ -198,7 +198,7 @@ const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,
 /** The moulded step's lit and shaded edges, day and night. */
 const PANEL_STEP = [
   'inset 0 1px 0 #fff,inset 1px 0 0 rgba(240,239,244,.8),inset 0 -1px 0 rgba(52,44,88,.25),inset -1px 0 0 rgba(52,44,88,.16)',
-  'inset 0 1px 0 rgb(var(--hwl-wash-rgb)/0.3),inset 1px 0 0 rgb(var(--hwl-wash-rgb)/0.16),inset 0 -1px 0 #000',
+  `inset 0 1px 0 ${nightEdge(0.3)},inset 1px 0 0 ${nightEdge(0.16)},inset 0 -1px 0 #000`,
 ] as const;
 
 /**
@@ -230,7 +230,7 @@ function controlCss(night: boolean, worn: boolean): string {
   // shadow. No bevel, no highlight ring, no hard dark side.
   const cast = night ? '1px 2px 3px rgba(0,0,0,.6)' : '1px 2px 3px rgba(20,18,26,.35)';
   const cleanKey = night
-    ? `border:0;border-radius:2px;background-color:#202025;background-image:${capPaint(NIGHT_KEY_STOPS)};box-shadow:inset 0 1px 0 ${wash(0.12)},0 0 0 1px #000,${cast}`
+    ? `border:0;border-radius:2px;background-color:#202025;background-image:${capPaint(NIGHT_KEY_STOPS)};box-shadow:inset 0 1px 0 ${nightEdge(0.12)},0 0 0 1px #000,${cast}`
     : `border:0;border-radius:2px;background-color:#e2e2e5;background-image:${capPaint(DB303_CAP_STOPS)};box-shadow:inset 0 1px 0 #fff,0 0 0 1px #77787a,${cast}`;
   const cleanDown = night
     ? `background-image:linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,0));box-shadow:inset 0 1px 2px rgba(0,0,0,.8),0 0 0 1px #000,${cast}`
@@ -247,8 +247,8 @@ function controlCss(night: boolean, worn: boolean): string {
     : `radial-gradient(${lampAt},#b06a80 0,#6b1a3b 1.1px,#3a0a1c 2.3px,#2a1820 2.7px,rgba(42,24,32,0) 2.9px)`;
   // The thumb is a small key: the same face, with the edge only (a full key's cast shadow would leave the slot).
   const face = important(cleanKey.split(';').filter((part) => !part.startsWith('box-shadow')).join(';'));
-  const thumbEdge = `box-shadow:inset 1px 1px 0 ${night ? wash(0.2) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important`;
-  const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),0 1px 0 ${wash(0.2)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
+  const thumbEdge = `box-shadow:inset 1px 1px 0 ${night ? nightEdge(0.2) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important`;
+  const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),0 1px 0 ${nightEdge(0.2)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
   // A hardware control has no see-through state: a disabled one keeps its face and only its print turns grey.
   const grey = night ? '#6c6c74' : '#8a8890';
   // The fader cap: the key face with ridges milled across the travel (90 = travels sideways, 180 = up and down).
@@ -299,9 +299,9 @@ ${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;
 ${RANGE}:focus-visible${thumb}{background-image:${ridge(90)},${image(cleanDown)}!important}
 ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px', '-9px')}}`;
   // The level meter: an LED ladder behind a dark window. The segments read these tokens inline, so the frame loop is untouched.
-  const meter = `--color-bg-tertiary:${night ? '#2c0812' : '#3a0a1c'};--color-success:#ff5f56;--color-warning:#ff5f56;--color-error:#ff9488;background-color:${night ? '#000' : '#101012'}!important;border-radius:1px;box-shadow:0 0 0 2px ${night ? '#000' : '#101012'},0 0 0 3px ${night ? '#000' : '#121214'},1px 1px 0 3px ${night ? wash(0.3) : '#f7f5fa'}`;
+  const meter = `--color-bg-tertiary:${night ? '#2c0812' : '#3a0a1c'};--color-success:#ff5f56;--color-warning:#ff5f56;--color-error:#ff9488;background-color:${night ? '#000' : '#101012'}!important;border-radius:1px;box-shadow:0 0 0 2px ${night ? '#000' : '#101012'},0 0 0 3px ${night ? '#000' : '#121214'},1px 1px 0 3px ${night ? nightEdge(0.3) : '#f7f5fa'}`;
   const window_ = night
-    ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${wash(0.32)};transform:none`
+    ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${nightEdge(0.32)};transform:none`
     : 'color:#121214;background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none';
   const step = `border-color:${night ? '#000' : '#85787d'};box-shadow:${PANEL_STEP[night ? 1 : 0]}`;
   const chip = night
@@ -408,7 +408,6 @@ ${editorCss(night, cleanKey, cleanDown)}${worn ? `\n${wearCss(night)}` : ''}`;
  * and key, the scope as a dark window. Paint only: every control underneath is the real one.
  */
 function editorCss(night: boolean, key: string, keyDown: string): string {
-  const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
   // Toggle and the panel set their paint inline, so every declaration here has to win over a style attribute.
   const must = (css: string): string => css.split(';').filter(Boolean).map((part) => `${part}!important`).join(';');
   const ink = night ? 'var(--hwl-ink)' : '#121214';
@@ -418,10 +417,10 @@ function editorCss(night: boolean, key: string, keyDown: string): string {
   const lampOff = must(night ? NIGHT_LAMP_OFF : SILVER_LAMP_OFF);
   const selected = night ? NIGHT_DISPLAY : '#ff9a4d';
   const tabBlock = `linear-gradient(${block},${block}) left/calc(100% - 46px) 100% no-repeat`;
-  return `${EDITOR}{border:0!important;border-radius:5px!important;box-shadow:${night ? `inset 1px 1px 0 ${wash(0.35)},0 2px 0 #000,5px 8px 14px rgba(0,0,0,.8)` : 'inset 1px 1px 0 #fff,inset -1px -1px 0 #938b94,0 2px 0 #85787d,5px 8px 14px rgba(10,8,16,.4)'}!important}
+  return `${EDITOR}{border:0!important;border-radius:5px!important;box-shadow:${night ? `inset 1px 1px 0 ${nightEdge(0.35)},0 2px 0 #000,5px 8px 14px rgba(0,0,0,.8)` : 'inset 1px 1px 0 #fff,inset -1px -1px 0 #938b94,0 2px 0 #85787d,5px 8px 14px rgba(10,8,16,.4)'}!important}
 ${EDITOR} :is(.knob-label,.knob-value,label,[style*="uppercase"]){color:${ink}!important;font-weight:500!important}
 ${EDITOR} .text-xl{color:${ink};font-weight:300;font-style:normal;letter-spacing:0;padding-bottom:1px;border-bottom:4px double ${ink}}
-${EDITOR} .h-\\[2px\\]{opacity:1;background:${night ? '#000' : '#938b94'};box-shadow:${night ? `0 1px 0 ${wash(0.3)}` : '0 -1px 0 rgba(255,255,255,.6),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0'}}
+${EDITOR} .h-\\[2px\\]{opacity:1;background:${night ? '#000' : '#938b94'};box-shadow:${night ? `0 1px 0 ${nightEdge(0.3)}` : '0 -1px 0 rgba(255,255,255,.6),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0'}}
 ${EDITOR} .viz-frame{border-width:1px;border-style:solid}
 ${EDITOR} [role=tab]{position:relative;padding:3px 54px 3px 8px;border:0!important;border-radius:1px;color:#f4f4f6!important;background:${tabBlock}!important;box-shadow:inset 0 0 0 1.5px ${frame}!important;transform:none;transition:none}
 ${EDITOR} [role=tab]::before{content:"";position:absolute;right:31px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;${lampOff}}
@@ -626,7 +625,7 @@ function lcdCss(night: boolean): string {
   const window = night ? `${LCD_NIGHT.window} linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px)` : `${LCD_DAY.window} linear-gradient(180deg,${LCD_DAY.windowShade} 0,${LCD_DAY.window} 7px)`;
   const edge = night ? '#000' : '#1c1c20';
   const sunk = night ? 'inset 2px 3px 5px #000' : 'inset 2px 3px 4px rgba(0,0,0,.45)';
-  const lip = night ? '0 1px 0 rgb(var(--hwl-wash-rgb)/.3)' : '0 1px 0 #f7f5fa,0 -1px 0 #8f8c93';
+  const lip = night ? `0 1px 0 ${nightEdge(0.3)}` : '0 1px 0 #f7f5fa,0 -1px 0 #8f8c93';
   // The canvases are opaque: the sunk edge is drawn over them, not under.
   return `${LCD}{background:${window};border-radius:2px;box-shadow:inset 0 0 0 1px ${edge},${sunk},${lip}}
 ${LCD_GLASS}{position:relative}
