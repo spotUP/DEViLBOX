@@ -92,19 +92,24 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const set = useCallback((path: string[], value: any) => {
-    onChange(deepSet(configRef.current, path, value));
+  const emit = useCallback((next: WobbleBassConfig) => {
+    configRef.current = next; // a second edit before the next render builds on this one
+    onChange(next);
   }, [onChange]);
+
+  const set = useCallback((path: string[], value: any) => {
+    emit(deepSet(configRef.current, path, value));
+  }, [emit]);
 
   const handleModeChange = useCallback((mode: string) => {
     const preset = MODE_PRESETS[mode];
     if (preset) {
       // Apply preset config merged with current config, then set mode
-      onChange({ ...configRef.current, ...preset, mode } as WobbleBassConfig);
+      emit({ ...configRef.current, ...preset, mode } as WobbleBassConfig);
     } else {
-      onChange({ ...configRef.current, mode } as WobbleBassConfig);
+      emit({ ...configRef.current, mode } as WobbleBassConfig);
     }
-  }, [onChange]);
+  }, [emit]);
 
   const pct = (v: number) => `${Math.round(v)}%`;
   const hz = (v: number) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`;

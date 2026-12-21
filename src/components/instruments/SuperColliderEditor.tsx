@@ -186,6 +186,11 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
   useEffect(() => { configRef.current = config; }, [config]);
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
 
+  const emit = useCallback((next: SuperColliderConfig) => {
+    configRef.current = next; // a second edit before the next render builds on this one
+    onChangeRef.current(next);
+  }, []);
+
   // -------------------------------------------------------------------------
   // Build & mount the CodeMirror editor (once)
   // -------------------------------------------------------------------------
@@ -212,7 +217,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           if (update.docChanged) {
             const newSource = update.state.doc.toString();
             if (newSource !== configRef.current.source) {
-              onChangeRef.current({ ...configRef.current, source: newSource });
+              emit({ ...configRef.current, source: newSource });
             }
           }
         }),
@@ -282,7 +287,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           value: p.default,
         }));
 
-        onChangeRef.current({
+        emit({
           ...configRef.current,
           source,
           synthDefName: data.synthDefName,
@@ -313,7 +318,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         : undefined;
       setStatus({ state: 'error', message, rawOutput });
     }
-  }, [startProgress, finishProgress]);
+  }, [startProgress, finishProgress, emit]);
 
   // Keep handleCompileRef in sync so the Cmd+Enter keymap always calls the latest version.
   useEffect(() => { handleCompileRef.current = handleCompile; }, [handleCompile]);
@@ -323,18 +328,18 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
   // -------------------------------------------------------------------------
 
   const handleParamChange = useCallback((name: string, value: number) => {
-    onChangeRef.current({
+    emit({
       ...configRef.current,
       params: configRef.current.params.map((p) =>
         p.name === name ? { ...p, value } : p
       ),
     });
-  }, []);
+  }, [emit]);
 
   const handleParamRangeChange = useCallback((name: string, field: 'min' | 'max', raw: string) => {
     const num = parseFloat(raw);
     if (!isFinite(num)) return;
-    onChangeRef.current({
+    emit({
       ...configRef.current,
       params: configRef.current.params.map((p) => {
         if (p.name !== name) return p;
@@ -344,7 +349,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         return updated;
       }),
     });
-  }, []);
+  }, [emit]);
 
   const handleAddParam = useCallback(() => {
     const cfg = configRef.current;
@@ -356,22 +361,22 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
       min: 0,
       max: 1,
     };
-    onChangeRef.current({ ...cfg, params: [...cfg.params, newParam] });
-  }, []);
+    emit({ ...cfg, params: [...cfg.params, newParam] });
+  }, [emit]);
 
   const handleRemoveParam = useCallback((name: string) => {
-    onChangeRef.current({
+    emit({
       ...configRef.current,
       params: configRef.current.params.filter((p) => p.name !== name),
     });
-  }, []);
+  }, [emit]);
 
   // GUI widget action → update param + send to live scsynth
   const handleGuiParamChange = useCallback((param: string, value: number) => {
     const cfg = configRef.current;
     const existingParam = cfg.params.find(p => p.name === param);
     if (existingParam) {
-      onChangeRef.current({
+      emit({
         ...cfg,
         params: cfg.params.map(p => p.name === param ? { ...p, value } : p),
       });
@@ -387,7 +392,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         }
       }
     } catch { /* engine not ready or no active synth */ }
-  }, []);
+  }, [emit]);
 
   // Generate tracker pattern from SC Routine data
   const handleGeneratePattern = useCallback((routine: SCRoutinePattern) => {
@@ -475,7 +480,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           alert('Invalid .scpreset file');
           return;
         }
-        onChangeRef.current({
+        emit({
           synthDefName: preset.synthDefName,
           source: preset.source,
           binary: preset.binary ?? '',
@@ -487,7 +492,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
     };
     reader.readAsText(file);
     e.target.value = '';
-  }, []);
+  }, [emit]);
 
   // -------------------------------------------------------------------------
   // Save as new instrument
@@ -520,7 +525,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
   // -------------------------------------------------------------------------
   const handleLoadPreset = useCallback(async (preset: SCPreset) => {
     // Set source immediately
-    onChangeRef.current({
+    emit({
       ...configRef.current,
       source: preset.source,
       synthDefName: preset.name,
@@ -535,7 +540,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
       if (cacheRes.ok) {
         const cached = await cacheRes.json();
         if (cached.success && cached.binary) {
-          onChangeRef.current({
+          emit({
             ...configRef.current,
             source: preset.source,
             synthDefName: cached.synthDefName,
@@ -568,7 +573,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           max: p.max,
           value: p.default,
         }));
-        onChangeRef.current({
+        emit({
           ...configRef.current,
           source: preset.source,
           synthDefName: data.synthDefName,
@@ -599,7 +604,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           : undefined,
       });
     }
-  }, [startProgress, finishProgress]);
+  }, [startProgress, finishProgress, emit]);
 
   const filteredPresets = useMemo(() => {
     let list = presetCategory === 'All' ? SC_PRESETS : SC_PRESETS.filter(p => p.category === presetCategory);

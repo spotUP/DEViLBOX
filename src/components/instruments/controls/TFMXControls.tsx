@@ -334,7 +334,8 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
     const cur = configRef.current;
     const next = new Uint8Array(cur.volModSeqData);
     next[byteIdx] = Math.max(0, Math.min(255, value));
-    onChange({ ...cur, volModSeqData: next });
+    configRef.current = { ...cur, volModSeqData: next }; // a second edit before the next render builds on this one
+    onChange(configRef.current);
     if (uadeChipRam) {
       void getEditor().writeU8(uadeChipRam.instrBase + byteIdx, next[byteIdx]);
     }
@@ -358,7 +359,8 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
     const cur = configRef.current;
     const next = new Uint8Array(cur.sndModSeqData);
     next[byteIdx] = Math.max(0, Math.min(255, value));
-    onChange({ ...cur, sndModSeqData: next });
+    configRef.current = { ...cur, sndModSeqData: next }; // a second edit before the next render builds on this one
+    onChange(configRef.current);
     if (uadeChipRam) {
       const sndBase = (uadeChipRam.sections as { sndModSeqsBase?: number } | undefined)?.sndModSeqsBase;
       const addr = sndBase !== undefined ? sndBase + byteIdx : uadeChipRam.instrBase + 64 + byteIdx;
