@@ -37,7 +37,7 @@ target_link_options(Mdxmini PRIVATE
     "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME=createMdxmini"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
-    "SHELL:-s EXPORTED_RUNTIME_METHODS=[cwrap,ccall,HEAPU8,HEAP16]"
+    "SHELL:-s EXPORTED_RUNTIME_METHODS=[cwrap,ccall,HEAPU8,HEAP16,HEAPF32]"
     "SHELL:-s ALLOW_MEMORY_GROWTH=1"
     "SHELL:-s INITIAL_MEMORY=4194304"
     "SHELL:-s STACK_SIZE=65536"
