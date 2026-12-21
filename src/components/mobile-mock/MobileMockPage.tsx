@@ -15,6 +15,7 @@ import { FrameSize } from './mockParts';
 import { InstrumentMock, MixerMock, SettingsMock } from './PanelMocks';
 import { Db303Mock, FaceplateMock, RoomMock, RoomNightMock } from './HardwareMocks';
 import { DubDeckMock, ExportMock, MasterEffectsMock, VjMock } from './MoreMocks';
+import { SILVER_MOCK_SCREENS } from './SilverComponentMocks';
 
 interface MockScreen {
   id: string;
@@ -68,6 +69,7 @@ const SCREENS: MockScreen[] = [
     tradeOff: 'A full page in place of a dialog: nine kinds as a grid, targets as tall rows, one export button pinned.' },
   { id: 'settings', title: 'Settings', Component: SettingsMock,
     tradeOff: 'A full page with groups, in place of a small centred dialog.' },
+  ...SILVER_MOCK_SCREENS,
 ];
 
 const FRAMES = [

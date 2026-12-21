@@ -33,6 +33,9 @@ const subscribe = (listener: () => void): (() => void) => {
   return () => void listeners.delete(listener);
 };
 
+/** The registered face, for code outside React. */
+export const getKnobFace = (): KnobFace | null => face;
+
 /** The registered face, live. */
 export const useKnobFace = (): KnobFace | null => useSyncExternalStore(subscribe, () => face);
 

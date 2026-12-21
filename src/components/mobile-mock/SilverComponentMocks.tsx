@@ -26,7 +26,8 @@ export const SILVER_COLOUR_LIGHT = '#4f8cff';
 /** Day print on the display window, and the night cell colours on the dark window. The test measures these. */
 export const SILVER_DISPLAY = {
   day: { window: '#bcc4ba', windowShade: '#a3aba2', print: '#1c2a1e', instrument: '#5a2a00', volume: '#123a20', effect: '#10345a' },
-  night: { window: '#170807', display: NIGHT_DISPLAY, instrument: '#ffd36b', volume: '#7fe0a0', effect: '#8fc7ff' },
+  // night.window is neutral glass: the dark red of the 303's own select-button window (hardwareLight.tsx) reads as brown on a field or a whole screen.
+  night: { window: '#0d0d0e', glassTop: '#050506', display: NIGHT_DISPLAY, instrument: '#ffd36b', volume: '#7fe0a0', effect: '#8fc7ff' },
 } as const;
 /** Solid blocks with white print: label block, primary key, badges and toast flags. */
 export const SILVER_BLOCKS = { charcoal: '#38383b', error: '#a3160f', success: '#1d5a31', warning: '#6b4f00', info: '#1f4f7a', print: '#f4f4f6' } as const;
@@ -42,13 +43,13 @@ const CAP_DAY = 'linear-gradient(180deg,#fafafb 0,#c9c9cf 44%,#55555c 50%,#c9c9c
 const CAP_NIGHT = 'linear-gradient(180deg,var(--hwl-rim) 0,#4c4c56 14%,#26262c 44%,var(--hwl-ink) 50%,#26262c 56%,#141418 100%)';
 
 const SCM_CSS = `
-${DAY}{--scm-print:#232126;--scm-dim:#38383c;--scm-lcd:${D.window};--scm-lcd-print:${D.print};--scm-focus:#c81e16;--scm-danger:${SILVER_KEY_PRINT.danger};--scm-inst:${D.instrument};--scm-vol:${D.volume};--scm-fx:${D.effect};--scm-trace:#ff4a3a;--scm-lamp:#ff3b2a;--scm-cap:${CAP_DAY}}
-${NIGHT}{--scm-print:var(--hwl-ink);--scm-dim:var(--hwl-ink-dim);--scm-lcd:${N.window};--scm-lcd-print:${N.display};--scm-focus:var(--hwl-rim);--scm-danger:#ff7a70;--scm-inst:${N.instrument};--scm-vol:${N.volume};--scm-fx:${N.effect};--scm-trace:var(--hwl-key);--scm-lamp:var(--hwl-key);--scm-cap:${CAP_NIGHT}}
+${DAY}{--scm-print:#232126;--scm-dim:#38383c;--scm-lcd:${D.window};--scm-lcd-print:${D.print};--scm-danger:${SILVER_KEY_PRINT.danger};--scm-inst:${D.instrument};--scm-vol:${D.volume};--scm-fx:${D.effect};--scm-trace:#ff4a3a;--scm-lamp:#ff3b2a;--scm-cap:${CAP_DAY}}
+${NIGHT}{--scm-print:var(--hwl-ink);--scm-dim:var(--hwl-ink-dim);--scm-lcd:${N.window};--scm-lcd-print:${N.display};--scm-danger:#ff7a70;--scm-inst:${N.instrument};--scm-vol:${N.volume};--scm-fx:${N.effect};--scm-trace:var(--hwl-key);--scm-lamp:var(--hwl-key);--scm-cap:${CAP_NIGHT}}
 ${DAY} .scm-cap{background:var(--scm-cap);border-radius:1px;box-shadow:0 2px 3px rgba(0,0,0,.6)}
 ${DAY} .scm-print{color:var(--scm-print)}
 ${DAY} .scm-dim{color:var(--scm-dim)}
 ${DAY} .scm-lcd{background:${D.window} linear-gradient(180deg,${D.windowShade} 0,${D.window} 7px);border:1px solid #1c1c20;border-radius:2px;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;color:var(--scm-lcd-print)}
-${NIGHT} .scm-lcd{background:${N.window} linear-gradient(180deg,#0c0403 0,${N.window} 7px);border-color:#000;box-shadow:inset 2px 3px 5px #000,0 1px 0 rgb(var(--hwl-wash-rgb)/.3)}
+${NIGHT} .scm-lcd{background:${N.window} linear-gradient(180deg,${N.glassTop} 0,${N.window} 7px);border-color:#000;box-shadow:inset 2px 3px 5px #000,0 1px 0 rgb(var(--hwl-wash-rgb)/.3)}
 ${DAY} .scm-lcd .is-selected,${DAY} .scm-lcd.is-selected{background:var(--scm-lcd-print);color:var(--scm-lcd)}
 ${DAY} .scm-lcd .is-beat{background:rgba(0,0,0,.09)}
 ${NIGHT} .scm-lcd .is-beat{background:rgba(255,255,255,.07)}
@@ -62,10 +63,13 @@ ${DAY} .scm-row.is-hover{background:${B.charcoal};color:${B.print}}
 ${DAY} .scm-rule{height:1px;margin:3px 0;background:rgba(0,0,0,.35);box-shadow:0 1px 0 rgba(255,255,255,.5)}
 ${NIGHT} .scm-rule{background:#000;box-shadow:0 1px 0 rgba(255,255,255,.08)}
 ${DAY} .is-disabled{opacity:.45}
-${DAY} .is-focus{outline:2px solid var(--scm-focus);outline-offset:2px}
+${DAY} .is-focus{filter:brightness(1.12)}
+${DAY} button.is-focus{${SILVER_KEY_DOWN};filter:none}
+${NIGHT} button.is-focus{${NIGHT_KEY_DOWN}}
+${DAY} .scm-lcd .is-selected *{color:inherit!important}
+${NIGHT} .scm-lcd .is-selected{background:var(--scm-lcd-print);color:var(--scm-lcd)}
 ${DAY} button.is-hover{filter:brightness(1.07)}
 ${DAY} button.scm-primary::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;${SILVER_LAMP_ON}}
-${DAY} button.scm-danger{color:var(--scm-danger)}
 ${DAY} .scm-lamp{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3d1512;box-shadow:inset 0 1px 1px #000,0 1px 0 rgba(255,255,255,.6)}
 ${NIGHT} .scm-lamp{background:#18181c;box-shadow:inset 0 1px 1px #000}
 ${DAY} .scm-lamp.is-on{background:var(--scm-lamp);box-shadow:0 0 5px var(--scm-lamp),inset 0 -1px 1px rgba(0,0,0,.3)}
@@ -77,7 +81,7 @@ ${DAY} .scm-toggle i{position:absolute;top:2px;left:2px;width:16px;height:14px}
 ${DAY} .scm-toggle.is-on i{left:20px}
 ${DAY} .scm-wkey{${SILVER_KEY};margin-right:4px}
 ${NIGHT} .scm-wkey{${NIGHT_KEY}}
-${DAY} .scm-wkey.is-down{${SILVER_KEY_DOWN};color:var(--scm-focus)}
+${DAY} .scm-wkey.is-down{${SILVER_KEY_DOWN}}
 ${NIGHT} .scm-wkey.is-down{${NIGHT_KEY_DOWN}}
 ${DAY} .scm-bkey{background:linear-gradient(180deg,#2c2c30,#17171a);border-radius:0 0 2px 2px;box-shadow:inset 0 -4px 0 #000,inset 1px 0 0 #6d6d74,1px 2px 2px rgba(0,0,0,.5)}
 ${NIGHT} .scm-bkey{background:linear-gradient(180deg,#0e0e11,#050506);box-shadow:inset 0 -4px 0 #000,inset 1px 0 0 var(--hwl-rim)}
@@ -123,7 +127,12 @@ const LampKey: React.FC<{ on?: boolean; children: React.ReactNode }> = ({ on, ch
   <div className="flex flex-col items-center gap-1.5"><Lamp on={on} /><Key pressed={on}>{children}</Key></div>
 );
 
-/** A display window: a value field, select or readout. */
+/** A select is a flat 303 key with a chevron, never a display window. */
+const SelectKey: React.FC<{ state?: State; className?: string; children: React.ReactNode }> = ({ state, className = '', children }) => (
+  <button type="button" disabled={state === 'disabled'} className={`inline-flex items-center justify-between gap-2 h-7 px-2 font-normal text-[11px]${stateClass(state)} ${className}`}>{children}</button>
+);
+
+/** A display window: a value field or readout. */
 const Lcd: React.FC<{ state?: State | 'error' | 'selected'; className?: string; children: React.ReactNode }> = ({ state, className = '', children }) => (
   <div className={`scm-lcd inline-flex items-center gap-2 h-7 px-2 font-mono text-xs${state ? ` is-${state}` : ''} ${className}`}>{children}</div>
 );
@@ -199,8 +208,8 @@ const ScrollBar: React.FC<{ across?: boolean; state?: State }> = ({ across, stat
 const MenuPlate: React.FC<{ className?: string; children: React.ReactNode }> = ({ className = '', children }) => (
   <div className={`scm-plate py-1 min-w-[190px] ${className}`}>{children}</div>
 );
-const MenuRow: React.FC<{ state?: State; shortcut?: string; icon?: React.ReactNode; danger?: boolean; children: React.ReactNode }> = ({ state, shortcut, icon, danger, children }) => (
-  <div className={`scm-row${stateClass(state)}`} style={danger ? { color: 'var(--scm-danger)' } : undefined}>
+const MenuRow: React.FC<{ state?: State; shortcut?: string; icon?: React.ReactNode; danger?: boolean; children: React.ReactNode }> = ({ state, shortcut, icon, children }) => (
+  <div className={`scm-row${stateClass(state)}`}>
     <span className="w-3.5 flex justify-center">{icon}</span>
     <span className="flex-1">{children}</span>
     {shortcut && <span className="font-mono text-[10px]">{shortcut}</span>}
@@ -285,12 +294,12 @@ const ControlsPage: React.FC = () => (
       <Spec state="Across"><FaderAcross value={0.5} /></Spec>
     </Family>
     <Family title="Select" wide>
-      <Spec state="Closed"><Field label="Engine"><Lcd className="w-36 justify-between">Open303<ChevronDown size={13} /></Lcd></Field></Spec>
-      <Spec state="Focus"><Field label="Engine"><Lcd state="focus" className="w-36 justify-between">Open303<ChevronDown size={13} /></Lcd></Field></Spec>
-      <Spec state="Disabled"><Field label="Engine"><Lcd state="disabled" className="w-36 justify-between">Open303<ChevronDown size={13} /></Lcd></Field></Spec>
+      <Spec state="Closed"><Field label="Engine"><SelectKey className="w-36 justify-between">Open303<ChevronDown size={13} /></SelectKey></Field></Spec>
+      <Spec state="Focus"><Field label="Engine"><SelectKey state="focus" className="w-36 justify-between">Open303<ChevronDown size={13} /></SelectKey></Field></Spec>
+      <Spec state="Disabled"><Field label="Engine"><SelectKey state="disabled" className="w-36 justify-between">Open303<ChevronDown size={13} /></SelectKey></Field></Spec>
       <Spec state="Open">
         <Field label="Waveform">
-          <Lcd className="w-36 justify-between">Saw<ChevronUp size={13} /></Lcd>
+          <SelectKey className="w-36 justify-between">Saw<ChevronUp size={13} /></SelectKey>
           <MenuPlate className="w-36 min-w-0">
             <MenuRow>Sine</MenuRow>
             <MenuRow icon={<Check size={12} />}>Saw</MenuRow>
@@ -362,7 +371,7 @@ const ChromePage: React.FC = () => (
       <Field label="Tempo"><Lcd className="w-16">125</Lcd></Field>
       <Field label="Speed"><Lcd className="w-12">06</Lcd></Field>
       <Field label="Position"><Lcd className="w-20">03 / 1A</Lcd></Field>
-      <Field label="Pattern"><Lcd className="w-14 justify-between">07<ChevronDown size={12} /></Lcd></Field>
+      <Field label="Pattern"><SelectKey className="w-14 justify-between">07<ChevronDown size={12} /></SelectKey></Field>
       <Field label="Octave"><Lcd className="w-12">3</Lcd></Field>
       <Field label="Master"><FaderAcross value={0.75} width={110} /></Field>
     </Family>
@@ -470,6 +479,10 @@ const ChromePage: React.FC = () => (
 // ---------------------------------------------------------------- tracker
 
 const NOTES = ['C-3', '---', 'D#3', '---', 'C-3', '---', '===', '---', 'G-2', '---', 'A#2', '---', 'C-3', 'C-4', '---', '---'];
+/** One octave, B down to C: true is a black key. */
+const ROLL_KEYS: readonly boolean[] = [false, true, false, true, false, true, false, false, true, false, true, false];
+/** Row, start step, length in steps, selected (a lit lamp colour, never a drawn edge). */
+const ROLL_NOTES: readonly [number, number, number, boolean][] = [[11, 0, 2, false], [7, 2, 1, true], [4, 4, 3, false], [11, 8, 2, false], [9, 10, 1, false], [2, 12, 4, false]];
 const hex = (n: number): string => n.toString(16).toUpperCase().padStart(2, '0');
 const CHANNELS = ['Kick', 'Bass', 'Acid', 'Pad'] as const;
 const INSTRUMENTS = ['Kick 909', 'Bass sub', 'Acid line', 'Pad choir', 'Hat closed', 'Snare tight', 'Stab minor'];
@@ -509,7 +522,7 @@ const TrackerPage: React.FC = () => (
             <div key={row} className={`flex${row === 6 ? ' is-selected' : row % 4 === 0 ? ' is-beat' : ''}`}>
               <span className="w-9 text-center" style={{ opacity: row % 4 === 0 ? 1 : 0.7 }}>{hex(row)}</span>
               {CHANNELS.map((c, channel) => (
-                <span key={c} className="flex-1 flex" style={row === 6 && channel === 1 ? { outline: '2px solid var(--scm-focus)', outlineOffset: -2 } : undefined}><Cell row={row} channel={channel} cursor={row === 6} /></span>
+                <span key={c} className={`flex-1 flex${row === 6 && channel === 1 ? ' is-selected' : ''}`}><Cell row={row} channel={channel} cursor={row === 6} /></span>
               ))}
             </div>
           ))}
@@ -570,6 +583,21 @@ const TrackerPage: React.FC = () => (
       </div>
       <Field label="Octave"><div className="flex gap-1"><Key small><ChevronLeft size={12} /></Key><Lcd className="w-10 h-6">3</Lcd><Key small><ChevronRight size={12} /></Key></div></Field>
     </Family>
+    <Family title="Piano roll" wide>
+      <div className="flex" style={{ height: 12 * 14 }}>
+        <div className="relative flex flex-col w-14">
+          {ROLL_KEYS.map((sharp, i) => (
+            <div key={i} className={`${sharp ? 'scm-bkey' : 'scm-wkey'} flex-1 flex items-center px-1 text-[9px]${i === 7 ? ' is-down' : ''}`} style={{ margin: 0, width: sharp ? '62%' : '100%' }}>{i === 11 ? 'C3' : ''}</div>
+          ))}
+        </div>
+        <div className="scm-lcd relative flex-1 flex flex-col">
+          {ROLL_KEYS.map((sharp, i) => <div key={i} className={`flex-1${sharp ? ' is-beat' : ''}`} />)}
+          {ROLL_NOTES.map(([row, start, length, selected]) => (
+            <div key={`${row}-${start}`} className="absolute" style={{ top: row * 14 + 1, height: 12, left: `${start * 6.25}%`, width: `${length * 6.25}%`, background: selected ? 'var(--scm-lamp)' : 'var(--scm-lcd-print)' }} />
+          ))}
+        </div>
+      </div>
+    </Family>
   </SilverPage>
 );
 
@@ -622,7 +650,7 @@ const MixerPage: React.FC = () => (
       <div className="w-full flex flex-col gap-2">
         <div className="flex items-end gap-3">
           <Field label="Instrument"><Lcd className="w-44 font-sans">03 Acid line</Lcd></Field>
-          <Field label="Preset"><Lcd className="w-44 font-sans justify-between">Squelch lead<ChevronDown size={13} /></Lcd></Field>
+          <Field label="Preset"><SelectKey className="w-44 justify-between">Squelch lead<ChevronDown size={13} /></SelectKey></Field>
           <Key small><ChevronLeft size={12} /></Key><Key small><ChevronRight size={12} /></Key>
           <span className="flex-1" />
           <Badge tone="info">Open303</Badge>

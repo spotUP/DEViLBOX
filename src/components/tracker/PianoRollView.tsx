@@ -36,19 +36,30 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 
 // Colors
 // Theme-resolved at draw time (a theme switch changes the variables)
+/**
+ * A theme may give the piano roll its own paints as `--piano-roll-*` layer variables (the silver 303 look does: display
+ * window, 303 key caps, print-coloured bars). Without them the roll draws with the theme's ordinary tokens.
+ */
 function pianoColors() {
+  const css = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
+  const pick = (name: string, token: string): string => css?.getPropertyValue(`--piano-roll-${name}`).trim() || resolveColor(`var(${token})`);
   return {
-    BG: resolveColor('var(--color-bg)'),
-    GRID_LINE: resolveColor('var(--color-bg-tertiary)'),
-    GRID_LINE_BEAT: resolveColor('var(--color-border)'),
-    GRID_LINE_BAR: resolveColor('var(--color-border-light)'),
-    WHITE_KEY_BG: resolveColor('var(--color-bg-secondary)'),
-    BLACK_KEY_BG: resolveColor('var(--color-bg)'),
-    PIANO_BORDER: resolveColor('var(--color-border-light)'),
-    NOTE_FILL: resolveColor('var(--color-accent)'),
-    NOTE_BORDER: resolveColor('var(--color-accent-secondary)'),
-    NOTE_TEXT: resolveColor('var(--color-text-inverse)'),
-    PLAYHEAD_COLOR: resolveColor('var(--color-warning)'),
+    BG: pick('screen', '--color-bg'),
+    GRID_LINE: pick('grid', '--color-bg-tertiary'),
+    GRID_LINE_BEAT: pick('grid-beat', '--color-border'),
+    GRID_LINE_BAR: pick('grid-bar', '--color-border-light'),
+    WHITE_KEY_BG: pick('row', '--color-bg-secondary'),
+    BLACK_KEY_BG: pick('row-sharp', '--color-bg'),
+    PIANO_BORDER: pick('grid-bar', '--color-border-light'),
+    NOTE_FILL: pick('note', '--color-accent'),
+    NOTE_BORDER: pick('note', '--color-accent-secondary'),
+    NOTE_TEXT: pick('note-print', '--color-text-inverse'),
+    PLAYHEAD_COLOR: pick('playhead', '--color-warning'),
+    KEY_WHITE: pick('key', '--color-border'),
+    KEY_BLACK: pick('key-sharp', '--color-bg-secondary'),
+    KEY_PRINT: pick('key-print', '--color-text-secondary'),
+    KEY_PRINT_SHARP: pick('key-print-sharp', '--color-text-muted'),
+    KEY_PRINT_DIM: pick('key-print-dim', '--color-text-muted'),
   };
 }
 
@@ -226,7 +237,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
   // ── Render ─────────────────────────────────────────────────────────────────
 
   const render = useCallback(() => {
-    const { BG, GRID_LINE, GRID_LINE_BEAT, GRID_LINE_BAR, WHITE_KEY_BG, BLACK_KEY_BG, PIANO_BORDER, NOTE_FILL, NOTE_BORDER, NOTE_TEXT, PLAYHEAD_COLOR } = pianoColors();
+    const { BG, GRID_LINE, GRID_LINE_BEAT, GRID_LINE_BAR, WHITE_KEY_BG, BLACK_KEY_BG, PIANO_BORDER, NOTE_FILL, NOTE_BORDER, NOTE_TEXT, PLAYHEAD_COLOR, KEY_WHITE, KEY_BLACK, KEY_PRINT, KEY_PRINT_SHARP, KEY_PRINT_DIM } = pianoColors();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -353,17 +364,17 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
       const isC = n % 12 === 0;
 
       // Key background
-      ctx.fillStyle = black ? resolveColor('var(--color-bg-secondary)') : resolveColor('var(--color-border)');
+      ctx.fillStyle = black ? KEY_BLACK : KEY_WHITE;
       ctx.fillRect(0, y, PIANO_KEY_W - 1, ROW_H - 1);
 
       // C notes get octave label
       if (isC) {
-        ctx.fillStyle = resolveColor('var(--color-text-secondary)');
+        ctx.fillStyle = KEY_PRINT;
         ctx.font = 'bold 9px monospace';
         ctx.textBaseline = 'middle';
         ctx.fillText(`C${Math.floor(n / 12)}`, 4, y + ROW_H / 2);
       } else {
-        ctx.fillStyle = black ? resolveColor('var(--color-text-muted)') : resolveColor('var(--color-text-muted)');
+        ctx.fillStyle = black ? KEY_PRINT_SHARP : KEY_PRINT_DIM;
         ctx.font = '8px monospace';
         ctx.textBaseline = 'middle';
         ctx.fillText(NOTE_NAMES[n % 12], 4, y + ROW_H / 2);
@@ -511,6 +522,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
     <div
       ref={containerRef}
       className="flex-1 min-h-0 min-w-0 overflow-hidden relative bg-dark-bg"
+      data-piano-roll
       style={{ cursor: 'crosshair' }}
     >
       <canvas

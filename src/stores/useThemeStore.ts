@@ -251,7 +251,24 @@ function rebuildThemesList(customColors: ThemeColors | null) {
 
 /** Any theme by id: normal themes (incl. Custom) and hardcore skins. */
 function findTheme(id: string): Theme | undefined {
+  if (exclusiveTheme?.id === id) return exclusiveTheme;
   return themes.find(t => t.id === id) ?? hardcoreThemes.find(t => t.id === id);
+}
+
+/**
+ * A theme that replaces every other look while it is the current one (the Silver 303 looks): no format theme,
+ * no device or card look, no skin stylesheet, no dark / light variant on top of it. Never in the theme list.
+ */
+let exclusiveTheme: Theme | null = null;
+
+/** Whether the current theme is the exclusive one: the loaded format's theme and the theme mode are off. */
+export const exclusiveThemeActive = (s: { currentThemeId: string }): boolean => exclusiveTheme?.id === s.currentThemeId;
+
+/** Make `theme` the current theme with nothing layered over it. A theme picked afterwards replaces it as usual. */
+export function showExclusiveTheme(theme: Theme): void {
+  exclusiveTheme = theme;
+  useThemeStore.setState({ currentThemeId: theme.id, hardcoreMode: false });
+  applyTheme(theme);
 }
 
 /** Default custom theme — clone of Modern as starting point */
@@ -380,18 +397,18 @@ type ThemeSelection = FormatThemeSelection & { defaultThemeOnly?: boolean; theme
 
 /** The user's theme with the loaded format's theme on top, unless the open view always shows the user's theme. */
 const resolveFormat = (userTheme: Theme, selection: ThemeSelection): Theme =>
-  resolveTheme(userTheme, modernTheme, selection.defaultThemeOnly ? { ...selection, formatThemesEnabled: false } : selection, pt23LookRegistry());
+  userTheme === exclusiveTheme ? userTheme : resolveTheme(userTheme, modernTheme, selection.defaultThemeOnly ? { ...selection, formatThemesEnabled: false } : selection, pt23LookRegistry());
 /** ... then in the dark / light mode of Settings. */
 const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
-  themeInMode(resolveFormat(userTheme, selection), selection.themeMode ?? 'original');
+  userTheme === exclusiveTheme ? userTheme : themeInMode(resolveFormat(userTheme, selection), selection.themeMode ?? 'original');
 
 /** Whether the default look shows: Modern picked and no format look over it. Instrument-list icons only show there. */
 export const isDefaultLook = (s: ThemeSelection & { currentThemeId: string }): boolean =>
   s.currentThemeId === 'modern' && resolveFormat(modernTheme, s) === modernTheme;
 
 /** Whether the loaded format's theme is in effect: for components that read the format keys themselves. */
-export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean }): boolean =>
-  s.formatThemesEnabled && !s.defaultThemeOnly;
+export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean; currentThemeId: string }): boolean =>
+  s.formatThemesEnabled && !s.defaultThemeOnly && !exclusiveThemeActive(s);
 
 const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.getState()) => {
   const root = document.documentElement;
@@ -462,7 +479,7 @@ const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.
   const codeFont = layers?.font?.family || colors.monoFontFamily || defaultMono;
   root.style.setProperty('--theme-font-code', codeFont);
   // Modern (no format look on top) draws font-mono chrome labels in its proportional face; every other look keeps mono.
-  const proportionalLabels = resolveFormat(userTheme, selection) === userTheme && userTheme.id === modernTheme.id;
+  const proportionalLabels = resolveFormat(userTheme, selection) === userTheme && (userTheme.id === modernTheme.id || userTheme === exclusiveTheme);
   root.style.setProperty('--theme-font-mono', proportionalLabels ? (colors.fontFamily || defaultSans) : codeFont);
   root.style.setProperty('--theme-font-size', colors.fontSize || '12px');
 

@@ -34,10 +34,10 @@ describe('silver component mockups', () => {
   });
 
   it('night print reads at 4.5:1 or more on the dark window, neutral and coloured', () => {
-    const { window: glass, ...prints } = SILVER_DISPLAY.night;
+    const { window: glass, glassTop, ...prints } = SILVER_DISPLAY.night;
     for (const color of [null, SILVER_COLOUR_LIGHT]) {
       const rig = lightRig(color);
-      for (const [name, print] of Object.entries({ ...prints, ink: rig['--hwl-ink'], inkDim: rig['--hwl-ink-dim'], key: rig['--hwl-key'] })) expect(contrastRatio(print, glass), `${name} ${color}`).toBeGreaterThanOrEqual(4.5);
+      for (const [name, print] of Object.entries({ ...prints, ink: rig['--hwl-ink'], inkDim: rig['--hwl-ink-dim'], key: rig['--hwl-key'] })) for (const surface of [glass, glassTop]) expect(contrastRatio(print, surface), `${name} ${color} on ${surface}`).toBeGreaterThanOrEqual(4.5);
       // Plate rows at night: ink on the darkest and lightest plate tone.
       for (const plate of ['#23232b', '#15151a', '#2c2c34']) expect(contrastRatio(rig['--hwl-ink'], plate), `ink on plate ${plate} ${color}`).toBeGreaterThanOrEqual(4.5);
     }

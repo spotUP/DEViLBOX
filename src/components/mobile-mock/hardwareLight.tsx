@@ -102,7 +102,8 @@ const KEY_DOWN = `background-image:linear-gradient(180deg,${wash(0.12)},rgba(0,0
 const LAMP_OFF = `background:radial-gradient(circle at 36% 30%,#5a2030 0%,#2c0812 45%,#120306 100%);box-shadow:0 0 0 1px #000,1px 1px 1.5px .5px ${wash(0.3)}`;
 /** A lit lamp is white hot in the middle with a red bloom, so it stays a lamp when the light itself is red. */
 const LAMP_ON = 'background:radial-gradient(circle at 46% 42%,#fff 0%,#fff3ec 32%,#ff7a66 62%,#e0281c 100%);box-shadow:0 0 0 1px #5a0e0a,0 0 3px 1px rgba(255,225,210,.95),0 0 12px 5px rgba(255,60,40,.6)';
-const DISPLAY = '#ffb39c';
+// The 303 prints no red text: the display print is neutral, red stays in the lamps.
+const DISPLAY = '#ececf0';
 export { KEY as NIGHT_KEY, KEY_DOWN as NIGHT_KEY_DOWN, DISPLAY as NIGHT_DISPLAY, LAMP_ON as NIGHT_LAMP_ON, LAMP_OFF as NIGHT_LAMP_OFF };
 /** The night panel's tokens. Print is the rig's ink, so it takes the lamp's hue. */
 export const NIGHT_TOKENS = {

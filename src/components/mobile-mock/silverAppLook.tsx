@@ -13,7 +13,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createJSONStorage } from 'zustand/middleware';
-import { modernTheme, useThemeStore, type Theme, type ThemeColors } from '@stores/useThemeStore';
+import { modernTheme, showExclusiveTheme, useThemeStore, type Theme, type ThemeColors } from '@stores/useThemeStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { instrumentColor, washOn } from '@stores/instrumentCategoryColors';
 import { contrastRatio } from '@components/ui/controlColor';
@@ -22,28 +22,33 @@ import { setKnobFace } from '@components/controls/knobFace';
 import { DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, keyEdge, SILVER_KEY, SILVER_KEY_DOWN, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
 import { lightRig, nightDrawnCss, NightPaints, nightPaintVars, NIGHT_DISPLAY, NIGHT_FLAKE_VEIL_LAYER, NIGHT_KEY, NIGHT_KEY_DOWN, NIGHT_LAMP_OFF, NIGHT_LAMP_ON, NIGHT_POOL, NIGHT_TOKENS, NIGHT_UNLIT, POOL_PEAK, type LightRig } from './hardwareLight';
 import { SILVER_LIGHTS, type SilverLight } from './mobileMockFlag';
+import { SILVER_DISPLAY } from './SilverComponentMocks';
 
 export const SILVER_THEME_ID = 'silver-mock-';
 
-/** Pattern rows let 40 % of the metal behind the grid canvas through. */
-const ROW_ALPHA = '99';
+/**
+ * The pattern grid and the scopes are the 303's display window (the select-button window of the reference drawings,
+ * SILVER_DISPLAY): opaque window rows, the window's own print, the beat row 9 % darker by day and 7 % lighter by night.
+ */
+const LCD_DAY = SILVER_DISPLAY.day;
+const LCD_NIGHT = SILVER_DISPLAY.night;
 
 const DAY_TRACKER = {
-  trackerRowEven: `#c6c4cc${ROW_ALPHA}`,
-  trackerRowOdd: `#c6c4cc${ROW_ALPHA}`,
-  trackerRowHighlight: '#aeabb6cc',
-  trackerRowCurrent: '#a0a2a7',
+  trackerRowEven: LCD_DAY.window,
+  trackerRowOdd: LCD_DAY.window,
+  trackerRowHighlight: '#abb2a9',
+  trackerRowCurrent: '#9aa298',
   trackerRowCursor: '#c81e16',
-  trackerBorder: '#5a5860',
-  cellNote: '#232126',
-  cellInstrument: '#6b3300',
-  cellVolume: '#164527',
-  cellEffect: '#153f63',
-  cellAccent: '#7f100c',
+  trackerBorder: LCD_DAY.windowShade,
+  cellNote: LCD_DAY.print,
+  cellInstrument: LCD_DAY.instrument,
+  cellVolume: LCD_DAY.volume,
+  cellEffect: LCD_DAY.effect,
+  cellAccent: LCD_DAY.print,
   cellSlide: '#38383c',
-  cellEmpty: '#8c8a92',
+  cellEmpty: '#8b938a',
   playbackCursor: '#c81e16',
-  currentRowText: '#121214',
+  currentRowText: LCD_DAY.print,
   accentGlow: 'rgba(200, 30, 22, 0.25)',
 } satisfies Partial<ThemeColors>;
 
@@ -61,21 +66,21 @@ const DAY_PRINT = {
 } satisfies Partial<ThemeColors>;
 
 const nightTracker = (rig: LightRig) => ({
-  trackerRowEven: `#111116${ROW_ALPHA}`,
-  trackerRowOdd: `#111116${ROW_ALPHA}`,
-  trackerRowHighlight: '#1c1c23cc',
-  trackerRowCurrent: '#26262e',
+  trackerRowEven: LCD_NIGHT.window,
+  trackerRowOdd: LCD_NIGHT.window,
+  trackerRowHighlight: '#1b1b1d',
+  trackerRowCurrent: '#2a2a2d',
   trackerRowCursor: '#ff5a4a',
   trackerBorder: '#000000',
-  cellNote: rig['--hwl-ink'],
-  cellInstrument: '#ffd36b',
-  cellVolume: '#7fe0a0',
-  cellEffect: '#8fc7ff',
+  cellNote: LCD_NIGHT.display,
+  cellInstrument: LCD_NIGHT.instrument,
+  cellVolume: LCD_NIGHT.volume,
+  cellEffect: LCD_NIGHT.effect,
   cellAccent: '#ff9d5c',
   cellSlide: rig['--hwl-ink-dim'],
-  cellEmpty: '#3a3a44',
+  cellEmpty: '#46464b',
   playbackCursor: '#ff5a4a',
-  currentRowText: rig['--hwl-ink'],
+  currentRowText: LCD_NIGHT.display,
   accentGlow: 'rgba(255, 90, 74, 0.25)',
 }) satisfies Partial<ThemeColors>;
 
@@ -92,6 +97,25 @@ function tokenColors(tokens: Record<string, string>, rig: LightRig | null): Part
 }
 
 /** The theme for one panel light. `color` is the lamp of the instrument-colour night; null is the neutral lamp. */
+/**
+ * The piano roll as the 303 keyboard beside its display: key column in the 303's key cap and black key colours, the
+ * note grid on the display window, bars in the window's print with no drawn edge (edge = fill), playhead in lamp red.
+ * shortcut: the canvas takes flat colours, so the caps have no gradient or cast shadow; upgrade when the key column becomes DOM.
+ */
+function pianoRollVars(night: boolean): Record<string, string> {
+  const tracker = night ? null : DAY_TRACKER;
+  const window = night ? LCD_NIGHT.window : LCD_DAY.window;
+  const print = night ? LCD_NIGHT.display : LCD_DAY.print;
+  const vars = {
+    screen: window, row: window, 'row-sharp': tracker?.trackerRowHighlight ?? '#1b1b1d',
+    grid: night ? '#1b1b1d' : '#abb2a9', 'grid-beat': night ? '#2a2a2d' : LCD_DAY.windowShade, 'grid-bar': night ? '#46464b' : '#8b938a',
+    note: print, 'note-print': window, playhead: night ? '#ff5a4a' : '#c81e16',
+    key: night ? '#26262c' : '#c9c9cf', 'key-sharp': night ? '#050506' : '#17171a',
+    'key-print': night ? NIGHT_DISPLAY : '#232126', 'key-print-dim': night ? '#8d8d95' : '#55555c', 'key-print-sharp': night ? '#8d8d95' : '#c9c9cf',
+  };
+  return Object.fromEntries(Object.entries(vars).map(([name, value]) => [`--piano-roll-${name}`, value]));
+}
+
 export function silverTheme(light: SilverLight, color: string | null = null): Theme {
   const rig = light === 'day' ? null : lightRig(light === 'colour' ? color : null);
   return {
@@ -99,23 +123,30 @@ export function silverTheme(light: SilverLight, color: string | null = null): Th
     id: `${SILVER_THEME_ID}${light}${light === 'colour' && color ? `-${color}` : ''}`,
     name: light === 'day' ? 'Silver' : 'Silver Night',
     colors: { ...modernTheme.colors, ...(rig ? { ...tokenColors(NIGHT_TOKENS, rig), ...nightTracker(rig) } : { ...tokenColors(DB303_SILVER as Record<string, string>, null), ...DAY_PRINT, ...DAY_TRACKER }) },
+    // The scopes strip draws on the window with the window's print (its existing one-trace input).
+    layers: { cssVars: { '--ft-scope-trace': rig ? LCD_NIGHT.display : LCD_DAY.print, ...pianoRollVars(rig !== null) } },
   };
 }
 
 const TEXT_KEYS = ['text', 'textSecondary', 'textMuted', 'accent', 'accentSecondary', 'accentHighlight', 'warning', 'error', 'success', 'cellNote', 'cellInstrument', 'cellVolume', 'cellEffect', 'cellAccent', 'cellSlide'] as const satisfies readonly (keyof ThemeColors)[];
-const SURFACE_KEYS = ['bg', 'bgSecondary', 'bgTertiary', 'trackerRowEven', 'trackerRowHighlight'] as const satisfies readonly (keyof ThemeColors)[];
+const CELL_KEYS: readonly string[] = ['cellNote', 'cellInstrument', 'cellVolume', 'cellEffect', 'cellAccent', 'cellSlide'];
+const METAL_KEYS = ['bg', 'bgSecondary', 'bgTertiary'] as const satisfies readonly (keyof ThemeColors)[];
+const WINDOW_KEYS = ['trackerRowEven', 'trackerRowHighlight'] as const satisfies readonly (keyof ThemeColors)[];
 
-/** Contrast of each text token on each surface, in the surface's plain colour and under the pool's peak. */
+/**
+ * Contrast of each text token on each surface it prints on: the metal in its plain colour and under the pool's peak
+ * (panel print only: pattern cells are never on the metal), and the display window (every token; no pool in the window).
+ */
 export function silverContrast(theme: Theme, rig: LightRig | null): { text: string; surface: string; ratio: number }[] {
   // The peaks of SILVER_POOL (white at .3) and NIGHT_POOL (the wash at POOL_PEAK).
   const peak = rig ? `rgba(${rig['--hwl-wash-rgb'].split(' ').join(',')},${POOL_PEAK})` : 'rgba(255,255,255,.3)';
-  return SURFACE_KEYS.flatMap((surfaceKey) => {
-    const flat = washOn(theme.colors[surfaceKey], theme.colors.bg);
-    return TEXT_KEYS.flatMap((textKey) => [
-      { text: textKey, surface: surfaceKey, ratio: contrastRatio(theme.colors[textKey], flat) },
-      { text: textKey, surface: `${surfaceKey} under the pool`, ratio: contrastRatio(theme.colors[textKey], washOn(peak, flat)) },
-    ]);
-  });
+  return [
+    ...METAL_KEYS.flatMap((surfaceKey) => TEXT_KEYS.filter((textKey) => !CELL_KEYS.includes(textKey)).flatMap((textKey) => [
+      { text: textKey, surface: surfaceKey, ratio: contrastRatio(theme.colors[textKey], theme.colors[surfaceKey]) },
+      { text: textKey, surface: `${surfaceKey} under the pool`, ratio: contrastRatio(theme.colors[textKey], washOn(peak, theme.colors[surfaceKey])) },
+    ])),
+    ...WINDOW_KEYS.flatMap((surfaceKey) => TEXT_KEYS.map((textKey) => ({ text: textKey, surface: surfaceKey, ratio: contrastRatio(theme.colors[textKey], theme.colors[surfaceKey]) }))),
+  ];
 }
 
 const ROOT = 'html[data-silver-look]';
@@ -134,7 +165,9 @@ const KNOB = `${ROOT} .knob-body svg:not(.db303-face)`;
 const EDITOR = `${ROOT} .db303-editor`;
 const NIGHT_PAINT_ID = 'silver-hwl';
 const DB303_SILVER_BASE = '#c6c6d2';
-const FIELD = `${ROOT} :is(input:not([type]),input[type=text],input[type=number],input[type=search],textarea,[data-ui=select])`;
+const FIELD = `${ROOT} :is(input:not([type]),input[type=text],input[type=number],input[type=search],textarea,.ft2-numeric-value)`;
+/** A select is a flat 303 key, never a display window (the window is for the pattern grid and the visualizers). */
+const SELECT = `${ROOT} [data-ui=select]`;
 const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,.border-b,.border-t,.border-l,.border-r):not(button,input,textarea,[data-ui])`;
 
 /**
@@ -142,13 +175,28 @@ const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,
  * with its lamp, Knob a cap on a skirt with a pointer, CustomSelect and text fields a display window, and a
  * bordered panel or toolbar a moulded step. Paint only: no filter, no transition, nothing on the knob's hot path.
  */
+/**
+ * No drawn edge on an active, selected or focused control, in any colour: no accent border, no ring, no outline. The
+ * state shows the way the hardware shows it (key down, lamp lit, inverted print); keyboard focus is the key held down,
+ * and on a control that is not a key a brighter face.
+ */
+function noDrawnEdgeCss(keyDown: string, smallDown: string): string {
+  const accent = ['primary', 'secondary', 'highlight'].flatMap((name) => [`[class~="border-accent-${name}"]`, `[class*=" border-accent-${name}/"]`, `[class^="border-accent-${name}/"]`]).join(',');
+  return `${ROOT} :is(${accent}),${ROOT} [class*="focus:border-accent"]:focus,${ROOT} [class*="focus-visible:border-accent"]:focus-visible{border-color:var(--color-border)!important}
+${ROOT} [class*="ring-"]{--tw-ring-color:transparent!important;--tw-ring-offset-width:0px!important}
+${ROOT} :is(:focus,:focus-visible){outline:none!important}
+${ROOT} :focus-visible:not(button,input,textarea){filter:brightness(1.12)}
+${BUTTON}:focus-visible{${keyDown}}
+${SMALL}:focus-visible{${smallDown}}`;
+}
+
 function controlCss(night: boolean): string {
   const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
   const key = night ? NIGHT_KEY : SILVER_KEY;
   const keyDown = night ? NIGHT_KEY_DOWN : SILVER_KEY_DOWN;
   const ink = night ? 'var(--hwl-ink)' : '#232126';
-  // By day the lit legend is the lamp red printed darker: 4.8:1 on the pressed key's darkest part.
-  const lit = night ? NIGHT_DISPLAY : '#a3140e';
+  // The 303 prints no red: a lit key keeps its print, the lamp and the key travel show the state.
+  const lit = ink;
   // The small key: the same cap and edge without the cast shadow (icon buttons sit 2 px apart) and without the press travel.
   const edge = night ? keyEdge('#000', '#000') : keyEdge('#77787a', '#0e0e10');
   const smallKey = key.slice(0, key.indexOf(edge) + edge.length);
@@ -170,7 +218,7 @@ function controlCss(night: boolean): string {
   const face = key.split(';').filter((part) => !part.startsWith('box-shadow')).map((part) => `${part}!important`).join(';');
   const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),1px 1px 1.5px ${wash(0.3)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
   const window_ = night
-    ? `color:${NIGHT_DISPLAY};background-color:#170807;background-image:linear-gradient(180deg,#0c0403 0,#170807 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${wash(0.32)};transform:none`
+    ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${wash(0.32)};transform:none`
     : 'color:#121214;background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none';
   const step = night
     ? `border-color:#000;box-shadow:inset 0 1px 0 ${wash(0.3)},inset 1px 0 0 ${wash(0.16)},inset 0 -1px 0 #000`
@@ -185,10 +233,14 @@ ${SMALL}${ON}{--color-text:${lit};color:${lit};${smallDown}}
 :is(${BUTTON},${SMALL})${ON}{background-image:${lampOn},${image(keyDown)}}
 :is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(key)}}
 ${ROOT} button:not(${NOT_KEY}):disabled{opacity:.55}
+${noDrawnEdgeCss(keyDown, smallDown)}
 ${TAB}{${block}}
 ${TAB}[aria-selected=true]{--color-text:${night ? NIGHT_DISPLAY : '#ff9a4d'};color:${night ? NIGHT_DISPLAY : '#ff9a4d'};background-image:${lampOn}}
+${ROOT} :is([class*="text-accent-primary"],[class*="text-accent-error"]){color:${ink}!important}
 ${ROOT} .knob-label{color:${ink}}
 ${FIELD}{${window_}}
+${SELECT}{${key};color:${ink};transition:none}
+${SELECT}:is(:focus-visible,[aria-expanded=true]){${keyDown}}
 ${ROOT} .toggle-switch{${slot}}
 ${ROOT} .toggle-thumb{${face};box-shadow:inset 1px 1px 0 ${night ? wash(0.7) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important}
 ${ROOT} .toggle-on{background-color:${night ? '#e0281c' : '#c2271f'}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)}
@@ -238,6 +290,20 @@ ${EDITOR} .toggle-switch::before{content:"";position:absolute;left:50%;top:-10px
 ${EDITOR} .toggle-on::before{${lampOn}}`;
 }
 
+/** The display window frame (`.scm-lcd` of the reference drawings) on the pattern editor, the scopes strip and every visualizer frame. */
+const LCD = `${ROOT} :is([data-pattern-editor],[data-track-scopes],[data-piano-roll],.viz-frame)`;
+const LCD_GLASS = `${ROOT} :is([data-pattern-editor],[data-track-scopes])`;
+function lcdCss(night: boolean): string {
+  const window = night ? `${LCD_NIGHT.window} linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px)` : `${LCD_DAY.window} linear-gradient(180deg,${LCD_DAY.windowShade} 0,${LCD_DAY.window} 7px)`;
+  const edge = night ? '#000' : '#1c1c20';
+  const sunk = night ? 'inset 2px 3px 5px #000' : 'inset 2px 3px 4px rgba(0,0,0,.45)';
+  const lip = night ? '0 1px 0 rgb(var(--hwl-wash-rgb)/.3)' : '0 1px 0 #f7f5fa,0 -1px 0 #8f8c93';
+  // The canvases are opaque: the sunk edge is drawn over them, not under.
+  return `${LCD}{background:${window};border-radius:2px;box-shadow:inset 0 0 0 1px ${edge},${sunk},${lip}}
+${LCD_GLASS}{position:relative}
+${LCD_GLASS}::after{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;border-radius:2px;box-shadow:inset 0 0 0 1px ${edge},${sunk}}`;
+}
+
 function lookCss(theme: Theme, rig: LightRig | null): string {
   const vars = Object.entries(theme.colors)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
@@ -248,6 +314,7 @@ function lookCss(theme: Theme, rig: LightRig | null): string {
     : `background-image:${FLAKE_IMAGE},${SILVER_POOL},${SILVER_SHADE};background-size:160px 160px,auto,auto;background-attachment:scroll,fixed,fixed`;
   return `${ROOT}{${vars.join(';')};--color-tracker-cursor:${theme.colors.playbackCursor}!important;color-scheme:${rig ? 'dark' : 'light'}!important;${rig ? Object.entries({ ...rig, ...nightPaintVars(NIGHT_PAINT_ID) }).map(([name, value]) => `${name}:${value}`).join(';') : ''}}
 ${SURFACES}{${metal}}
+${lcdCss(rig !== null)}
 ${EDITOR}{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
 ${controlCss(rig !== null)}`;
 }
@@ -271,8 +338,9 @@ export function applySilverLook(light: SilverLight): void {
   style.textContent = lookCss(current, light === 'day' ? null : lightRig(color));
   style.disabled = false;
   document.documentElement.setAttribute('data-silver-look', light);
+  // The store shows it alone: the format theme, device look, skin stylesheet and theme mode are off while it is current.
   // A new id per light and lamp: the pattern grid and the other canvas painters repaint on a theme id change.
-  useThemeStore.setState({ currentThemeId: current.id });
+  showExclusiveTheme(current);
 }
 
 const LABELS: Record<SilverLight, string> = { day: 'Day', night: 'Night', colour: 'Night with instrument colour' };
@@ -315,8 +383,6 @@ export function startSilverLook(initial: SilverLight): void {
   if (style) return;
   const memory = new Map<string, string>();
   useThemeStore.persist.setOptions({ storage: createJSONStorage(() => ({ getItem: (name) => memory.get(name) ?? null, setItem: (name, value) => void memory.set(name, value), removeItem: (name) => void memory.delete(name) })) });
-  const real = useThemeStore.getState().getCurrentTheme;
-  useThemeStore.setState({ getCurrentTheme: () => (useThemeStore.getState().currentThemeId.startsWith(SILVER_THEME_ID) ? current : real()) });
   style = document.head.appendChild(document.createElement('style'));
   setKnobFace(Db303KnobFace);
   // A real theme picked in Settings shows as itself until a Panel light button is pressed again.
