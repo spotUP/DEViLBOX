@@ -6,7 +6,7 @@
  * enough echo tail". Real DubBus on node-web-audio-api, siren held 0.05..2.05 s,
  * released, rendered to 6 s.
  */
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { loadDubBus, makeDubBusRig, releaseDubBusRigClock, RIG_SAMPLE_RATE } from '@/test/audio/dubBusRig';
 
 beforeAll(async () => { await loadDubBus(); }, 120_000);
@@ -30,6 +30,7 @@ describe('dub siren level and tail', () => {
     rig.bus.setSettings({ enabled: true, echoRateMs: ECHO_SEC * 1000 });
     // Build the synth before the render: its async build otherwise lands at a wall-clock time, not an audio one.
     await (rig.bus as unknown as { _ensureSirenSynth(): Promise<unknown> })._ensureSirenSynth();
+    const instant = vi.spyOn((rig.bus as unknown as { echo: { setIntensityInstant(v: number): void } }).echo, 'setIntensityInstant');
     let stop = () => {};
     const buf = await rig.render([
       { at: 0.05, run: () => { stop = rig.bus.startSiren(); } },
@@ -51,7 +52,12 @@ describe('dub siren level and tail', () => {
     expect(holdDb).toBeLessThanOrEqual(6);
     // ...and is actually sounding.
     expect(holdDb).toBeGreaterThan(-20);
-    // Tail: the fourth echo repeat after release is still within 30 dB of the hold.
-    expect(tail[3]).toBeGreaterThan(-30);
+    // Tail: the fourth repeat is at -11 dB re hold. The idle drain dug a hole
+    // here (-17 dB) and the echo came back louder at the fifth repeat.
+    expect(tail[3]).toBeGreaterThan(-14);
+    // The siren is the last held move here, so its release also reaches the idle
+    // drain. That drain zeroed the echo and spring under the ringing tail
+    // ("the dub siren echo feels cut off", 2026-12-21).
+    expect(instant).not.toHaveBeenCalled();
   }, 120_000);
 });

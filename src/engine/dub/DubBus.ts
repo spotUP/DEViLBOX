@@ -1848,6 +1848,8 @@ export class DubBus {
 
   private _draining = false;
   private _miniDrainPending = false;
+  /** Audio time until which a released siren's echo still rings; the idle drain waits for it. */
+  private _sirenTailUntil = 0;
   // Last character preset whose DSP-side bits (spring params + tape-sat
   // curve) were applied. Lets setSettings skip redundant rebuilds when the
   // mirror effect fires setSettings with unchanged preset name.
@@ -3350,6 +3352,8 @@ export class DubBus {
     // A throw tail (modulateFeedback) is still ringing: zeroing feedback now
     // cut every skank throw to one repeat (dubThrowTailSurvives.test.ts).
     if (this.feedbackBoosts.size > 0) return;
+    // The siren's release rings out over several repeats; draining here cut it.
+    if (this.context.currentTime < this._sirenTailUntil) return;
     // Don't stack mini-drains — if one's already pending, let it finish.
     if (this._miniDrainPending) return;
     this._miniDrainPending = true;
@@ -3686,6 +3690,7 @@ export class DubBus {
         g.cancelScheduledValues(release);
         g.setValueAtTime(g.value, release);
         g.linearRampToValueAtTime(0, release + tailSec);
+        this._sirenTailUntil = release + tailSec;
       } catch (err) { console.warn('[DubBus] setSirenFeedback release failed:', err); }
     });
   }
