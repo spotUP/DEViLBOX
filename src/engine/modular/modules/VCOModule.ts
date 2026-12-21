@@ -62,6 +62,7 @@ export const VCODescriptor: ModuleDescriptor = {
     let currentDetune = 0;
     let currentOctave = 0;
     let currentPulseWidth = 0.5;
+    let noteFrequency = 440; // of the played note, before the octave shift
     let currentPeriodicWave: PeriodicWave | null = null;
 
     /** Build and apply a PeriodicWave for PWM square wave */
@@ -74,6 +75,10 @@ export const VCODescriptor: ModuleDescriptor = {
       }
       currentPeriodicWave = ctx.createPeriodicWave(real, imag, { disableNormalization: false });
       osc.setPeriodicWave(currentPeriodicWave);
+    }
+
+    function applyPitch(): void {
+      pitchCV.offset.value = noteFrequency * Math.pow(2, currentOctave);
     }
 
     return {
@@ -98,7 +103,7 @@ export const VCODescriptor: ModuleDescriptor = {
             break;
           case 'octave':
             currentOctave = Math.floor(value);
-            // Octave shifts are applied via pitch CV multiplication
+            applyPitch();
             break;
           case 'pulseWidth': {
             currentPulseWidth = Math.max(0.01, Math.min(0.99, value));
@@ -110,8 +115,8 @@ export const VCODescriptor: ModuleDescriptor = {
           }
           case 'frequency':
             // Direct frequency set (used during noteOn)
-            const freq = value * Math.pow(2, currentOctave);
-            pitchCV.offset.value = freq;
+            noteFrequency = value;
+            applyPitch();
             break;
         }
       },

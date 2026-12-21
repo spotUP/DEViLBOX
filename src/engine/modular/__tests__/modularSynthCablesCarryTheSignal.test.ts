@@ -1,6 +1,7 @@
 /**
- * Modular cables and gates that were drawn in the editor but did nothing in the sound:
- * the amount knob of a cable and cables into ports without a scale node. Rendered with real Web Audio offline (no device is opened).
+ * Modular cables and knobs that were drawn in the editor but did nothing in the sound:
+ * the amount knob of a cable and cables into ports without a scale node, and the
+ * octave knob while a note is held. Rendered with real Web Audio offline (no device is opened).
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { installRealWebAudio } from '@/test/audio/realWebAudio';
@@ -118,5 +119,18 @@ describe('cables into the pitch inputs of the oscillator', () => {
       return pitch(await render());
     };
     expect(await sounding(true)).toBe(await sounding(false));
+  });
+});
+
+describe('the octave knob', () => {
+  it('moves a held note at once, to the pitch a new note would have', async () => {
+    const held = await build(patch());
+    held.triggerAttack(60, 0);
+    held.set('vco1.octave', 1);
+    const moved = pitch(await render());
+    const fresh = await build(patch());
+    fresh.set('vco1.octave', 1);
+    fresh.triggerAttack(60, 0);
+    expect(moved).toBe(pitch(await render()));
   });
 });
