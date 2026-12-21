@@ -58,6 +58,9 @@ describe('UADE full reset after a rendered song', () => {
     expect(mod._uade_wasm_full_reset(), 'full_reset returned an error').toBe(0);
 
     expect(loadSong(mod, 'public/data/songs/fred-gray/eco.gray'), said.join(' / ')).toBe(0);
+    // Subsong 0 of eco.gray is a stub that ends at once. UADE stays on it after a reset too (one tune at a time, 2026-12-18),
+    // so start the first subsong that plays, as the worklet's _firstAudibleSubsong does.
+    mod._uade_wasm_set_subsong(1);
     expect(render(mod, 4), 'the song after the reset is silent').toBeGreaterThan(0.005);
     expect(said.filter((s) => /forbidden|Expected score name|unguarded exit|Only stereo/.test(s))).toEqual([]);
   }, 120_000);
