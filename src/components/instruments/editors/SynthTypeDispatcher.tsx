@@ -5,7 +5,7 @@
  * Contains all synth-specific change handlers and the editor mode dispatch logic.
  */
 
-import React, { useCallback, useEffect, useRef, useState, Suspense, type ComponentType } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Suspense, type ComponentType } from 'react';
 import { lazyNoSuspend } from '@/lib/perf/lazyNoSuspend';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
 import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOpenMarks';
@@ -298,11 +298,34 @@ export interface SynthTypeDispatcherProps {
 }
 
 export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
-  editorMode, instrument, handleChange, onChange,
+  editorMode, instrument, handleChange: commitChange, onChange,
   vizMode, setVizMode, uiMode, setUIMode,
   vstUiMode, setVstUiMode,
   isBaked, isBaking, handleBake, handleBakePro, handleUnbake,
 }) => {
+  // Two edits can arrive before a render: the second builds on the first, not on the config of the last render.
+  // Every edit goes through this handleChange, and every handler merges into latestInstrument.current.
+  // One holder per instrument: a callback that fires late, after a switch, still merges into its own instrument.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const latestInstrument = useMemo(() => ({ current: instrument }), [instrument.id]);
+  // A layout effect: no edit can come between the commit of a render and this line and then be lost.
+  useLayoutEffect(() => { latestInstrument.current = instrument; }, [instrument, latestInstrument]);
+  const rememberEdit = useCallback((updates: Partial<InstrumentConfig>) => {
+    const latest = latestInstrument.current;
+    latestInstrument.current = {
+      ...latest,
+      ...updates,
+      // The parent merges `parameters` key by key; everything else it replaces.
+      ...(updates.parameters && { parameters: { ...latest.parameters, ...updates.parameters } }),
+    };
+  }, [latestInstrument]);
+  const handleChange = useCallback((updates: Partial<InstrumentConfig>) => {
+    rememberEdit(updates);
+    commitChange(updates);
+  }, [commitChange, rememberEdit]);
+  const mergeLatest = useCallback(<T extends object>(configKey: keyof InstrumentConfig, fallback: T, updates: Partial<T>): T =>
+    ({ ...((latestInstrument.current[configKey] as T | undefined) || fallback), ...updates }), [latestInstrument]);
+
   const [sidViewMode, setSidViewMode] = useState<'original' | 'unified'>('original');
   const vibeView = useVibeView();
   const vibePanelShown = useVibePanelShown(instrument.synthType);
@@ -317,16 +340,16 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   const handleTB303Change = useCallback((updates: Partial<typeof instrument.tb303>) => {
     handleChange({
-      tb303: { ...instrument.tb303, ...updates } as typeof instrument.tb303,
+      tb303: { ...latestInstrument.current.tb303, ...updates } as typeof instrument.tb303,
     });
-  }, [instrument.tb303, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle full TB303 preset load (synth config + effects chain)
   const handleTB303PresetLoad = useCallback(async (preset: Record<string, unknown>) => {
     // Apply TB-303 synth config
     if (preset.tb303) {
       handleChange({
-        tb303: { ...instrument.tb303, ...preset.tb303 as Record<string, unknown> } as typeof instrument.tb303,
+        tb303: { ...latestInstrument.current.tb303, ...preset.tb303 as Record<string, unknown> } as typeof instrument.tb303,
       });
     }
 
@@ -347,23 +370,23 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         // Engine not initialized yet
       }
     }
-  }, [instrument.tb303, instrument.id, handleChange]);
+  }, [instrument.id, handleChange, latestInstrument]);
 
   // Handle Dub Siren config updates
   const handleDubSirenChange = useCallback((updates: Partial<typeof instrument.dubSiren>) => {
-    const currentDubSiren = instrument.dubSiren || DEFAULT_DUB_SIREN;
+    const currentDubSiren = latestInstrument.current.dubSiren || DEFAULT_DUB_SIREN;
     handleChange({
       dubSiren: { ...currentDubSiren, ...updates },
     });
-  }, [instrument.dubSiren, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Hively config updates (partial — for HivelyControls)
   const handleHivelyChange = useCallback((updates: Partial<typeof instrument.hively>) => {
-    const currentHively = instrument.hively || DEFAULT_HIVELY;
+    const currentHively = latestInstrument.current.hively || DEFAULT_HIVELY;
     handleChange({
       hively: { ...currentHively, ...updates },
     });
-  }, [instrument.hively, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Hively hardware config updates (full config — for HivelyHardware)
   const handleHivelyHardwareChange = useCallback((fullConfig: typeof DEFAULT_HIVELY) => {
@@ -372,53 +395,44 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   // Handle PreTracker config updates
   const handlePreTrackerChange = useCallback((updates: Partial<typeof instrument.pretracker>) => {
-    const current = instrument.pretracker || DEFAULT_PRETRACKER;
+    const current = latestInstrument.current.pretracker || DEFAULT_PRETRACKER;
     handleChange({
       pretracker: { ...current, ...updates },
     });
-  }, [instrument.pretracker, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Sawteeth config updates
   const handleSawteethChange = useCallback((updates: Partial<typeof instrument.sawteeth>) => {
-    const current = instrument.sawteeth || DEFAULT_SAWTEETH;
+    const current = latestInstrument.current.sawteeth || DEFAULT_SAWTEETH;
     handleChange({
       sawteeth: { ...current, ...updates },
     });
-  }, [instrument.sawteeth, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle FmPlayer config updates
   const handleFmplayerChange = useCallback((updates: Partial<typeof instrument.fmplayer>) => {
-    const current = instrument.fmplayer || DEFAULT_FMPLAYER;
+    const current = latestInstrument.current.fmplayer || DEFAULT_FMPLAYER;
     handleChange({
       fmplayer: { ...current, ...updates },
     });
-  }, [instrument.fmplayer, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Eupmini config updates
   const handleEupminiChange = useCallback((updates: Partial<typeof instrument.eupmini>) => {
-    const current = instrument.eupmini || DEFAULT_FMPLAYER;
+    const current = latestInstrument.current.eupmini || DEFAULT_FMPLAYER;
     handleChange({
       eupmini: { ...current, ...updates },
     });
-  }, [instrument.eupmini, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle GTUltra config updates — push to WASM engine too
   const handleGTUltraChange = useCallback((updates: Partial<GTUltraConfig>) => {
-    const current = instrument.gtUltra || DEFAULT_GTULTRA;
+    const current = latestInstrument.current.gtUltra || DEFAULT_GTULTRA;
     const newConfig = { ...current, ...updates };
     handleChange({ gtUltra: newConfig });
 
     pushGTUltraInstrument(instrument.id, newConfig, updates);
-  }, [instrument.gtUltra, instrument.id, handleChange]);
-
-  // Two edits can arrive before a render: the second builds on the first, not on the config of the last render.
-  const latestInstrument = useRef(instrument);
-  useEffect(() => { latestInstrument.current = instrument; }, [instrument]);
-  const mergeLatest = useCallback(<T extends object>(configKey: keyof InstrumentConfig, fallback: T, updates: Partial<T>): T => {
-    const config = { ...((latestInstrument.current[configKey] as T | undefined) || fallback), ...updates };
-    latestInstrument.current = { ...latestInstrument.current, [configKey]: config };
-    return config;
-  }, []);
+  }, [instrument.id, handleChange, latestInstrument]);
 
   /** Helper: update an Amiga synth config and push live to the running WASM engine */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -433,9 +447,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   }, [instrument.jamCracker, updateAmigaSynth]);
 
   const handleSF2Change = useCallback((updates: Partial<typeof instrument.sf2>) => {
-    const current = instrument.sf2 || DEFAULT_SF2;
+    const current = latestInstrument.current.sf2 || DEFAULT_SF2;
     handleChange({ sf2: { ...current, ...updates } });
-  }, [instrument.sf2, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   const handleSoundMonChange = useCallback((updates: Partial<typeof instrument.soundMon>) => {
     updateAmigaSynth('soundMon', instrument.soundMon || DEFAULT_SOUNDMON, updates);
@@ -448,11 +462,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleSynTrackerChange = useCallback((updates: Partial<NonNullable<typeof instrument.synTracker>>) => {
     const { synTracker } = latestInstrument.current;
     if (synTracker) handleChange({ synTracker: mergeLatest('synTracker', synTracker, updates) });
-  }, [mergeLatest, handleChange]);
+  }, [mergeLatest, handleChange, latestInstrument]);
   const handleAProSysChange = useCallback((updates: Partial<NonNullable<typeof instrument.aProSys>>) => {
     const { aProSys } = latestInstrument.current;
     if (aProSys) handleChange({ aProSys: mergeLatest('aProSys', aProSys, updates) });
-  }, [mergeLatest, handleChange]);
+  }, [mergeLatest, handleChange, latestInstrument]);
 
   const handleRonKlarenChange = useCallback((updates: Partial<typeof instrument.ronKlaren>) => {
     updateAmigaSynth('ronKlaren', instrument.ronKlaren || DEFAULT_RONKLAREN, updates);
@@ -516,65 +530,65 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   // Handle Space Laser config updates
   const handleSpaceLaserChange = useCallback((updates: Partial<typeof instrument.spaceLaser>) => {
-    const currentSpaceLaser = instrument.spaceLaser || DEFAULT_SPACE_LASER;
+    const currentSpaceLaser = latestInstrument.current.spaceLaser || DEFAULT_SPACE_LASER;
     handleChange({
       spaceLaser: { ...currentSpaceLaser, ...updates },
     });
-  }, [instrument.spaceLaser, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Granular config updates
   const handleGranularChange = useCallback((updates: Partial<typeof instrument.granular>) => {
-    const currentGranular = instrument.granular || DEFAULT_GRANULAR;
+    const currentGranular = latestInstrument.current.granular || DEFAULT_GRANULAR;
     handleChange({
       granular: { ...currentGranular, ...updates },
     });
-  }, [instrument.granular, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle V2 config updates
   const handleV2Change = useCallback((updates: Partial<typeof instrument.v2>) => {
-    const currentV2 = instrument.v2 || DEFAULT_V2;
+    const currentV2 = latestInstrument.current.v2 || DEFAULT_V2;
     handleChange({
       v2: { ...currentV2, ...updates },
     });
-  }, [instrument.v2, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle re-rebirth 303 config updates
   const handleReBirth808Change = useCallback((updates: Partial<ReBirth808Config>) => {
-    const current = instrument.rebirth808 || DEFAULT_REBIRTH808;
+    const current = latestInstrument.current.rebirth808 || DEFAULT_REBIRTH808;
     handleChange({
       rebirth808: { ...current, ...updates },
     });
-  }, [instrument.rebirth808, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   const handleReBirth909Change = useCallback((updates: Partial<ReBirth909Config>) => {
-    const current = instrument.rebirth909 || DEFAULT_REBIRTH909;
+    const current = latestInstrument.current.rebirth909 || DEFAULT_REBIRTH909;
     handleChange({
       rebirth909: { ...current, ...updates },
     });
-  }, [instrument.rebirth909, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   const handleReBirth303Change = useCallback((updates: Partial<ReBirth303Config>) => {
-    const current = instrument.rebirth303 || DEFAULT_REBIRTH303;
+    const current = latestInstrument.current.rebirth303 || DEFAULT_REBIRTH303;
     handleChange({
       rebirth303: { ...current, ...updates },
     });
-  }, [instrument.rebirth303, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Synare config updates
   const handleSynareChange = useCallback((updates: Partial<typeof instrument.synare>) => {
-    const currentSynare = instrument.synare || DEFAULT_SYNARE;
+    const currentSynare = latestInstrument.current.synare || DEFAULT_SYNARE;
     handleChange({
       synare: { ...currentSynare, ...updates },
     });
-  }, [instrument.synare, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Furnace config updates (partial — for FurnaceControls)
   const handleFurnaceChange = useCallback((updates: Partial<typeof instrument.furnace>) => {
-    const currentFurnace = instrument.furnace || DEFAULT_FURNACE;
+    const currentFurnace = latestInstrument.current.furnace || DEFAULT_FURNACE;
     handleChange({
       furnace: { ...currentFurnace, ...updates },
     });
-  }, [instrument.furnace, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Furnace hardware config updates (full config — for Furnace*Hardware)
   const handleFurnaceHardwareChange = useCallback((fullConfig: typeof DEFAULT_FURNACE) => {
@@ -583,7 +597,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   // Handle MAME config updates
   const handleMAMEChange = useCallback((updates: Partial<typeof instrument.mame>) => {
-    const currentMame = instrument.mame || (
+    const currentMame = latestInstrument.current.mame || (
       instrument.synthType === 'MAMEDOC' ? DEFAULT_MAME_DOC :
       DEFAULT_MAME_VFX
     );
@@ -599,7 +613,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     } catch {
       // Ignored
     }
-  }, [instrument.mame, instrument.synthType, instrument.id, handleChange]);
+  }, [instrument.synthType, instrument.id, handleChange, latestInstrument]);
 
   // Handle MAME chip synth parameter changes
   // Push external parameter changes (the header PresetDropdown replaces the
@@ -663,12 +677,13 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // stale temp copy. The engine hears the text live via
   // updateMAMEChipTextParam either way, so Speak works while editing.
   const handleChipTextChange = useCallback((key: string, value: string) => {
+    rememberEdit({ parameters: { [key]: value } });
     onChange({ parameters: { [key]: value } });
     try {
       const engine = getToneEngine();
       engine.updateMAMEChipTextParam(instrument.id, key, value);
     } catch { /* ignored */ }
-  }, [instrument.id, onChange]);
+  }, [instrument.id, onChange, rememberEdit]);
 
   // Handle MAME chip synth preset load
   const handleChipPresetLoad = useCallback((program: number) => {
@@ -679,7 +694,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       const engine = getToneEngine();
       engine.loadMAMEChipPreset(instrument.id, program);
     } catch { /* ignored */ }
-  }, [instrument.parameters, instrument.id, instrument.synthType, handleChange]);
+  }, [instrument.id, instrument.synthType, handleChange]);
 
   // Handle ROM upload for chip synths that require ROMs
   const handleChipRomUpload = useCallback((bank: number, data: Uint8Array) => {
@@ -701,175 +716,175 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   // Handle MDA ePiano config updates
   const handleMdaEPianoChange = useCallback((updates: Partial<MdaEPianoConfig>) => {
-    const currentConfig = instrument.mdaEPiano || DEFAULT_MDA_EPIANO;
+    const currentConfig = latestInstrument.current.mdaEPiano || DEFAULT_MDA_EPIANO;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ mdaEPiano: newConfig });
-  }, [instrument.mdaEPiano, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle MDA JX-10 config updates
   const handleMdaJX10Change = useCallback((updates: Partial<MdaJX10Config>) => {
-    const currentConfig = instrument.mdaJX10 || DEFAULT_MDA_JX10;
+    const currentConfig = latestInstrument.current.mdaJX10 || DEFAULT_MDA_JX10;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ mdaJX10: newConfig });
-  }, [instrument.mdaJX10, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle MDA DX10 config updates
   const handleMdaDX10Change = useCallback((updates: Partial<MdaDX10Config>) => {
-    const currentConfig = instrument.mdaDX10 || DEFAULT_MDA_DX10;
+    const currentConfig = latestInstrument.current.mdaDX10 || DEFAULT_MDA_DX10;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ mdaDX10: newConfig });
-  }, [instrument.mdaDX10, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Braids config updates
   const handleBraidsChange = useCallback((updates: Partial<BraidsConfig>) => {
-    handleChange({ braids: { ...DEFAULT_BRAIDS, ...instrument.braids, ...updates } });
-  }, [instrument.braids, handleChange]);
+    handleChange({ braids: { ...DEFAULT_BRAIDS, ...latestInstrument.current.braids, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   const handlePlaitsChange = useCallback((updates: Partial<PlaitsConfig>) => {
-    handleChange({ plaits: { ...DEFAULT_PLAITS, ...instrument.plaits, ...updates } });
-  }, [instrument.plaits, handleChange]);
+    handleChange({ plaits: { ...DEFAULT_PLAITS, ...latestInstrument.current.plaits, ...updates } });
+  }, [handleChange, latestInstrument]);
   const handleElementsChange = useCallback((updates: Partial<ElementsConfig>) => {
-    handleChange({ elements: { ...DEFAULT_ELEMENTS, ...instrument.elements, ...updates } });
-  }, [instrument.elements, handleChange]);
+    handleChange({ elements: { ...DEFAULT_ELEMENTS, ...latestInstrument.current.elements, ...updates } });
+  }, [handleChange, latestInstrument]);
   const handleRingsChange = useCallback((updates: Partial<RingsConfig>) => {
-    handleChange({ rings: { ...DEFAULT_RINGS, ...instrument.rings, ...updates } });
-  }, [instrument.rings, handleChange]);
+    handleChange({ rings: { ...DEFAULT_RINGS, ...latestInstrument.current.rings, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle VIBE host config updates
   const handleVibeHostChange = useCallback((updates: Partial<VibeHostConfig>) => {
-    handleChange({ vibeHost: { ...DEFAULT_VIBE_HOST, ...instrument.vibeHost, ...updates } });
-  }, [instrument.vibeHost, handleChange]);
+    handleChange({ vibeHost: { ...DEFAULT_VIBE_HOST, ...latestInstrument.current.vibeHost, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle Lace config updates
   const handleLaceChange = useCallback((updates: Partial<LaceConfig>) => {
-    handleChange({ lace: { ...DEFAULT_LACE, ...instrument.lace, ...updates } });
-  }, [instrument.lace, handleChange]);
+    handleChange({ lace: { ...DEFAULT_LACE, ...latestInstrument.current.lace, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle Tulle config updates
   const handleTulleChange = useCallback((updates: Partial<TulleConfig>) => {
-    handleChange({ tulle: { ...DEFAULT_TULLE, ...instrument.tulle, ...updates } });
-  }, [instrument.tulle, handleChange]);
+    handleChange({ tulle: { ...DEFAULT_TULLE, ...latestInstrument.current.tulle, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle Bass303 config updates
   const handleBass303Change = useCallback((updates: Partial<Bass303Config>) => {
-    handleChange({ bass303: { ...DEFAULT_BASS303, ...instrument.bass303, ...updates } });
-  }, [instrument.bass303, handleChange]);
+    handleChange({ bass303: { ...DEFAULT_BASS303, ...latestInstrument.current.bass303, ...updates } });
+  }, [handleChange, latestInstrument]);
   const handleDfdAcidChange = useCallback((updates: DfdAcidConfig) => {
-    handleChange({ dfdAcid: { ...DEFAULT_DFD_ACID, ...instrument.dfdAcid, ...updates } });
-  }, [instrument.dfdAcid, handleChange]);
+    handleChange({ dfdAcid: { ...DEFAULT_DFD_ACID, ...latestInstrument.current.dfdAcid, ...updates } });
+  }, [handleChange, latestInstrument]);
   const handleAtek303Change = useCallback((updates: Atek303Config) => {
-    handleChange({ atek303: { ...DEFAULT_ATEK303, ...instrument.atek303, ...updates } });
-  }, [instrument.atek303, handleChange]);
+    handleChange({ atek303: { ...DEFAULT_ATEK303, ...latestInstrument.current.atek303, ...updates } });
+  }, [handleChange, latestInstrument]);
   const handleMiniTone303Change = useCallback((updates: MiniTone303Config) => {
-    handleChange({ miniTone303: { ...DEFAULT_MINITONE303, ...instrument.miniTone303, ...updates } });
-  }, [instrument.miniTone303, handleChange]);
+    handleChange({ miniTone303: { ...DEFAULT_MINITONE303, ...latestInstrument.current.miniTone303, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle DUB-1 config updates
   const handleFm1DubChange = useCallback((updates: Partial<Fm1DubConfig>) => {
-    handleChange({ fm1dub: { ...DEFAULT_FM1DUB, ...instrument.fm1dub, ...updates } });
-  }, [instrument.fm1dub, handleChange]);
+    handleChange({ fm1dub: { ...DEFAULT_FM1DUB, ...latestInstrument.current.fm1dub, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   const handleDubplateChange = useCallback((updates: Partial<DubplateConfig>) => {
-    handleChange({ dubplate: { ...DEFAULT_DUBPLATE, ...instrument.dubplate, ...updates } });
-  }, [instrument.dubplate, handleChange]);
+    handleChange({ dubplate: { ...DEFAULT_DUBPLATE, ...latestInstrument.current.dubplate, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   const handleKWasubChange = useCallback((updates: Partial<KWasubConfig>) => {
-    handleChange({ kwasub: { ...DEFAULT_KWASUB, ...instrument.kwasub, ...updates } });
-  }, [instrument.kwasub, handleChange]);
+    handleChange({ kwasub: { ...DEFAULT_KWASUB, ...latestInstrument.current.kwasub, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   const handleLoafBreakerChange = useCallback((updates: Partial<LoafBreakerConfig>) => {
-    handleChange({ loafbreaker: { ...DEFAULT_LOAFBREAKER, ...instrument.loafbreaker, ...updates } });
-  }, [instrument.loafbreaker, handleChange]);
+    handleChange({ loafbreaker: { ...DEFAULT_LOAFBREAKER, ...latestInstrument.current.loafbreaker, ...updates } });
+  }, [handleChange, latestInstrument]);
   const handleFm1AmbChange = useCallback((updates: Partial<Fm1AmbConfig>) => {
-    handleChange({ fm1amb: { ...DEFAULT_FM1AMB, ...instrument.fm1amb, ...updates } });
-  }, [instrument.fm1amb, handleChange]);
+    handleChange({ fm1amb: { ...DEFAULT_FM1AMB, ...latestInstrument.current.fm1amb, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle Chordism config updates
   const handleChordismChange = useCallback((updates: Partial<ChordismConfig>) => {
-    handleChange({ chordism: { ...DEFAULT_CHORDISM, ...instrument.chordism, ...updates } });
-  }, [instrument.chordism, handleChange]);
+    handleChange({ chordism: { ...DEFAULT_CHORDISM, ...latestInstrument.current.chordism, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle Monk config updates
   const handleMonkChange = useCallback((updates: Partial<MonkConfig>) => {
-    handleChange({ monk: { ...DEFAULT_MONK, ...instrument.monk, ...updates } });
-  }, [instrument.monk, handleChange]);
+    handleChange({ monk: { ...DEFAULT_MONK, ...latestInstrument.current.monk, ...updates } });
+  }, [handleChange, latestInstrument]);
 
   // Handle ToneAM config updates
   const handleAMSynthChange = useCallback((updates: Partial<AMSynthConfig>) => {
-    const currentConfig = instrument.amsynth || DEFAULT_AMSYNTH;
+    const currentConfig = latestInstrument.current.amsynth || DEFAULT_AMSYNTH;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ amsynth: newConfig });
-  }, [instrument.amsynth, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Raffo Synth config updates
   const handleRaffoChange = useCallback((updates: Partial<RaffoSynthConfig>) => {
-    const currentConfig = instrument.raffo || DEFAULT_RAFFO;
+    const currentConfig = latestInstrument.current.raffo || DEFAULT_RAFFO;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ raffo: newConfig });
-  }, [instrument.raffo, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Calf Monosynth config updates
   const handleCalfMonoChange = useCallback((updates: Partial<CalfMonoConfig>) => {
-    const currentConfig = instrument.calfMono || DEFAULT_CALF_MONO;
+    const currentConfig = latestInstrument.current.calfMono || DEFAULT_CALF_MONO;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ calfMono: newConfig });
-  }, [instrument.calfMono, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle setBfree Hammond B3 config updates
   const handleSetBfreeChange = useCallback((updates: Partial<SetBfreeConfig>) => {
-    const currentConfig = instrument.setbfree || DEFAULT_SETBFREE;
+    const currentConfig = latestInstrument.current.setbfree || DEFAULT_SETBFREE;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ setbfree: newConfig });
-  }, [instrument.setbfree, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle SynthV1 config updates
   const handleSynthV1Change = useCallback((updates: Partial<SynthV1Config>) => {
-    const currentConfig = instrument.synthv1 || DEFAULT_SYNTHV1;
+    const currentConfig = latestInstrument.current.synthv1 || DEFAULT_SYNTHV1;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ synthv1: newConfig });
-  }, [instrument.synthv1, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Monique config updates
   const handleMoniqueChange = useCallback((updates: Partial<MoniqueConfig>) => {
-    const currentConfig = instrument.monique || DEFAULT_MONIQUE;
+    const currentConfig = latestInstrument.current.monique || DEFAULT_MONIQUE;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ monique: newConfig });
-  }, [instrument.monique, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle VL1 config updates
   const handleVL1Change = useCallback((updates: Partial<VL1Config>) => {
-    const currentConfig = instrument.vl1 || DEFAULT_VL1;
+    const currentConfig = latestInstrument.current.vl1 || DEFAULT_VL1;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ vl1: newConfig });
-  }, [instrument.vl1, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle TAL-NoiseMaker config updates
   const handleTalNoizeMakerChange = useCallback((updates: Partial<TalNoizeMakerConfig>) => {
-    const currentConfig = instrument.talNoizeMaker || DEFAULT_TAL_NOIZEMAKER;
+    const currentConfig = latestInstrument.current.talNoizeMaker || DEFAULT_TAL_NOIZEMAKER;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ talNoizeMaker: newConfig });
-  }, [instrument.talNoizeMaker, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Aeolus config updates
   const handleAeolusChange = useCallback((updates: Partial<AeolusConfig>) => {
-    const currentConfig = instrument.aeolus || DEFAULT_AEOLUS;
+    const currentConfig = latestInstrument.current.aeolus || DEFAULT_AEOLUS;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ aeolus: newConfig });
-  }, [instrument.aeolus, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle FluidSynth config updates
   const handleFluidSynthChange = useCallback((updates: Partial<FluidSynthConfig>) => {
-    const currentConfig = instrument.fluidsynth || DEFAULT_FLUIDSYNTH;
+    const currentConfig = latestInstrument.current.fluidsynth || DEFAULT_FLUIDSYNTH;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ fluidsynth: newConfig });
-  }, [instrument.fluidsynth, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Handle Sfizz config updates
   const handleSfizzChange = useCallback((updates: Partial<SfizzConfig>) => {
-    const currentConfig = instrument.sfizz || DEFAULT_SFIZZ;
+    const currentConfig = latestInstrument.current.sfizz || DEFAULT_SFIZZ;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ sfizz: newConfig });
-  }, [instrument.sfizz, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   const [sfizzLoadedName, setSfizzLoadedName] = useState<string | undefined>();
   // The .sfz and its samples go through the preset importer: bundle to the user SoundFont store, config keeps the hash
@@ -882,10 +897,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
   // Handle ZynAddSubFX config updates
   const handleZynAddSubFXChange = useCallback((updates: Partial<ZynAddSubFXConfig>) => {
-    const currentConfig = instrument.zynaddsubfx || DEFAULT_ZYNADDSUBFX;
+    const currentConfig = latestInstrument.current.zynaddsubfx || DEFAULT_ZYNADDSUBFX;
     const newConfig = { ...currentConfig, ...updates };
     handleChange({ zynaddsubfx: newConfig });
-  }, [instrument.zynaddsubfx, handleChange]);
+  }, [handleChange, latestInstrument]);
 
   // Pre-initialize synths that need WASM/ROM loading when editor opens
   // (must be above all conditional returns to satisfy React hooks rules)
@@ -1398,7 +1413,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <InStereo2Controls
             config={isConfig}
             onChange={(updates) => {
-              const current = (instrument as unknown as Record<string, unknown>)[configKey] as Record<string, unknown> || (configKey === 'inStereo1' ? DEFAULT_INSTEREO1 : DEFAULT_INSTEREO2);
+              const current = (latestInstrument.current as unknown as Record<string, unknown>)[configKey] as Record<string, unknown> || (configKey === 'inStereo1' ? DEFAULT_INSTEREO1 : DEFAULT_INSTEREO2);
               handleChange({ [configKey]: { ...current, ...updates } });
             }}
           />
@@ -2346,7 +2361,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <Suspense fallback={<LoadingControls />}>
             <V2SpeechControls
               config={deepMerge(DEFAULT_V2_SPEECH, instrument.v2Speech || {})}
-              onChange={(updates) => handleChange({ v2Speech: { ...instrument.v2Speech!, ...updates } })}
+              onChange={(updates) => handleChange({ v2Speech: { ...latestInstrument.current.v2Speech!, ...updates } })}
             />
           </Suspense>
         </div>
@@ -2400,7 +2415,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <NarratorControls
             config={{ ...DEFAULT_NARRATOR, ...instrument.narrator }}
-            onChange={(updates) => handleChange({ narrator: { ...DEFAULT_NARRATOR, ...instrument.narrator, ...updates } })}
+            onChange={(updates) => handleChange({ narrator: { ...DEFAULT_NARRATOR, ...latestInstrument.current.narrator, ...updates } })}
           />
         </Suspense>
       </div>
@@ -2464,7 +2479,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <SAMControls
             config={samConfig}
-            onChange={(updates) => handleChange({ sam: { ...instrument.sam!, ...updates } })}
+            onChange={(updates) => handleChange({ sam: { ...latestInstrument.current.sam!, ...updates } })}
           />
         </Suspense>
       </div>
@@ -2530,7 +2545,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <PinkTromboneControls
             config={ptConfig}
-            onChange={(updates) => handleChange({ pinkTrombone: { ...instrument.pinkTrombone!, ...updates } })}
+            onChange={(updates) => handleChange({ pinkTrombone: { ...latestInstrument.current.pinkTrombone!, ...updates } })}
           />
         </Suspense>
       </div>
@@ -2597,7 +2612,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <DECtalkControls
             config={dtConfig}
             instrumentId={instrument.id}
-            onChange={(updates) => handleChange({ dectalk: { ...instrument.dectalk!, ...updates } })}
+            onChange={(updates) => handleChange({ dectalk: { ...latestInstrument.current.dectalk!, ...updates } })}
           />
         </Suspense>
       </div>
@@ -2663,7 +2678,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <GeonkickControls
             config={geonkickConfig}
             onChange={(updates) =>
-              handleChange({ geonkick: { ...geonkickConfig, ...updates } })
+              handleChange({ geonkick: { ...(latestInstrument.current.geonkick ?? geonkickConfig), ...updates } })
             }
           />
         </Suspense>
@@ -2686,7 +2701,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const handleMacrosChange = (newMacros: MacroData[]) => {
       handleChange({
         parameters: {
-          ...instrument.parameters,
+          ...latestInstrument.current.parameters,
           macros: newMacros,
         },
       });
@@ -2698,7 +2713,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const handleWavetablesChange = (newWavetables: WavetableData[]) => {
       handleChange({
         parameters: {
-          ...instrument.parameters,
+          ...latestInstrument.current.parameters,
           wavetables: newWavetables,
         },
       });
@@ -2853,7 +2868,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               synthType={instrument.synthType}
               parameters={(instrument.parameters || {}) as Record<string, number>}
               onParamChange={(key, value) => {
-                handleChange({ parameters: { ...instrument.parameters, [key]: value } });
+                handleChange({ parameters: { ...latestInstrument.current.parameters, [key]: value } });
                 getToneEngine().updateMAMEChipParam(instrument.id, key, value);
               }}
               instrumentId={instrument.id}
@@ -3014,7 +3029,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               onParamChange={(key, value) => {
                 handleChange({
                   parameters: {
-                    ...instrument.parameters,
+                    ...latestInstrument.current.parameters,
                     [key]: value,
                   },
                 });
@@ -3691,7 +3706,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <CustomSelect
                 className="bg-dark-bg border border-dark-border rounded px-2 py-1 text-sm text-text-primary focus:outline-none focus:border-accent-highlight"
                 value={toneAMOsc.type}
-                onChange={(v) => handleChange({ oscillator: { ...toneAMOsc, type: v as 'sine' | 'square' | 'sawtooth' | 'triangle' } })}
+                onChange={(v) => handleChange({ oscillator: { ...toneAMOsc, ...latestInstrument.current.oscillator, type: v as 'sine' | 'square' | 'sawtooth' | 'triangle' } })}
                 options={[
                   { value: 'sine', label: 'Sine' },
                   { value: 'square', label: 'Square' },
@@ -3708,25 +3723,25 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
               <Knob
                 value={toneAMEnv.attack} min={0} max={2000}
-                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, attack: v } })}
+                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, ...latestInstrument.current.envelope, attack: v } })}
                 label="Attack" color={toneAMKnobColor}
                 formatValue={(v) => v < 1000 ? `${Math.round(v)}ms` : `${(v / 1000).toFixed(1)}s`}
               />
               <Knob
                 value={toneAMEnv.decay} min={0} max={5000}
-                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, decay: v } })}
+                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, ...latestInstrument.current.envelope, decay: v } })}
                 label="Decay" color={toneAMKnobColor}
                 formatValue={(v) => v < 1000 ? `${Math.round(v)}ms` : `${(v / 1000).toFixed(1)}s`}
               />
               <Knob
                 value={toneAMEnv.sustain} min={0} max={100}
-                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, sustain: v } })}
+                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, ...latestInstrument.current.envelope, sustain: v } })}
                 label="Sustain" color={toneAMKnobColor}
                 formatValue={(v) => `${Math.round(v)}%`}
               />
               <Knob
                 value={toneAMEnv.release} min={0} max={5000}
-                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, release: v } })}
+                onChange={(v) => handleChange({ envelope: { ...toneAMEnv, ...latestInstrument.current.envelope, release: v } })}
                 label="Release" color={toneAMKnobColor}
                 formatValue={(v) => v < 1000 ? `${Math.round(v)}ms` : `${(v / 1000).toFixed(1)}s`}
               />
@@ -4494,7 +4509,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               synthType={instrument.synthType}
               parameters={(instrument.parameters || {}) as Record<string, number>}
               onParamChange={(key, value) => {
-                handleChange({ parameters: { ...instrument.parameters, [key]: value } });
+                handleChange({ parameters: { ...latestInstrument.current.parameters, [key]: value } });
               }}
             />
           </Suspense>
@@ -4597,7 +4612,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <UpRoughSoftsynthControls
               config={softsynthConfig}
               instrumentId={instrument.id}
-              onChange={(updates) => handleChange({ upRoughSoftsynth: { ...softsynthConfig, ...updates } })}
+              onChange={(updates) => handleChange({ upRoughSoftsynth: { ...(latestInstrument.current.upRoughSoftsynth ?? softsynthConfig), ...updates } })}
             />
           </Suspense>
         </div>
@@ -4630,7 +4645,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <HarmonicSynthControls
               config={harmonicConfig}
               instrumentId={instrument.id}
-              onChange={(updates) => handleChange({ harmonicSynth: { ...harmonicConfig, ...updates } })}
+              onChange={(updates) => handleChange({ harmonicSynth: { ...(latestInstrument.current.harmonicSynth ?? harmonicConfig), ...updates } })}
             />
           </Suspense>
         </div>
@@ -4750,7 +4765,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       const hardwareConfig = (configKey ? deepGet(instrument, configKey) : undefined) ?? instrument.parameters ?? {};
       const handleHardwareConfig = (next: Record<string, unknown>) => {
         const [top, ...rest] = keyPath;
-        const current = (instrument as unknown as Record<string, unknown>)[top];
+        const current = (latestInstrument.current as unknown as Record<string, unknown>)[top];
         handleChange({ [top]: deepSet(current, rest, next) } as Partial<InstrumentConfig>);
       };
       return (
