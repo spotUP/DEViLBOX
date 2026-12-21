@@ -3,10 +3,13 @@
  * silver code. Both directions, on the real store and the real document.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { useInstrumentColors } from '@hooks/useInstrumentColors';
 import { formatThemeRegistry, resolveTheme } from '@stores/formatTheme';
 import { formatThemeActive, hardcoreThemes, modernTheme, useThemeStore } from '@stores/useThemeStore';
 import { getKnobFace } from '@components/controls/knobFace';
 import { applySilverLook, silverTheme, startSilverLook } from '../silverAppLook';
+import { capPaint, DB303_CAP_STOPS } from '../Db303SilverLook';
 
 const root = document.documentElement;
 const store = () => useThemeStore.getState();
@@ -98,11 +101,34 @@ describe('silver look and retro themes never mix', () => {
     expect(silverStyle().textContent).toContain('textarea,.ft2-numeric-value){');
     // No red print: a lit key keeps its print, accent and error text take the print colour, the night display print is neutral.
     expect(silverStyle().textContent).not.toMatch(/#a3140e|#ffb39c/);
-    expect(silverStyle().textContent).toContain('[class*="text-accent-error"]){color:');
+    expect(silverStyle().textContent).toContain('[style*="color: var(--color-accent)"]){color:');
     const [r, g, b] = [1, 3, 5].map((at) => parseInt(silverTheme('night').colors.cellNote.slice(at, at + 2), 16));
     expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(5);
     expect(silverTheme('day').colors.cellAccent).toBe('#1c2a1e');
-    store().setTheme(retro.id);
+    expect(silverStyle().textContent).toContain('[data-pattern-footer] button:not(');
+    // Synth editors take the look's print, not the synth's brand colour; under a retro theme the brand colour is back.
+    expect(renderHook(() => useInstrumentColors('#ff8800')).result.current.accent).toBe(store().getCurrentTheme().colors.text);
+    // Every Knob takes the drawn 303 face without a panel of its own; faders, synth panels and keys come from the sheet.
+    expect(getKnobFace()).not.toBeNull();
+    const sheet = silverStyle().textContent ?? '';
+    for (const rule of ['.knob-body:has(>.db303-face)>svg:not(.db303-face){opacity:0}', '[data-ui=fader-track]>div::after{', '.synth-editor-container{']) expect(sheet).toContain(rule);
+    // One flat key: every cast shadow in the control rules is the same soft one, and no key has a hard dark side or a wide radius.
+    expect(sheet).not.toMatch(/2px 2px 0 1px #0e0e10|inset 1px 1px 1\.5px/);
+    expect(sheet).toContain('[data-ui=select]{border:0;border-radius:2px;');
+    // Drum pads and the DJ Sets panel take the same key and panel, only under the silver look.
+    expect(sheet).toContain('button[data-pad-id],[data-dj-set-panel] button)');
+    expect(sheet).toContain('html[data-silver-look] [data-dj-set-panel]{border-radius:2px!important;');
+    // Every key top is the knob cap paint, from the one shared stop list.
+    expect(sheet).toContain('background-image:linear-gradient(180deg,var(--hwl-rim) 0px');
+    applySilverLook('day');
+    expect(silverStyle().textContent).toContain(`background-image:${capPaint(DB303_CAP_STOPS)}`);
+    // Tabs, selects, pads and toggle thumbs carry that same top.
+    for (const surface of ['[role=tab]{', '[data-ui=select]{', 'button[data-pad-id],[data-dj-set-panel] button){', '.toggle-thumb{']) expect(silverStyle().textContent).toContain(`${surface}border:0`);
+    // Leaving the look with no format loaded: a loaded format's look would own the editor colours instead.
+    store().setActiveFormat([]);
+    store().setTheme('modern');
+    expect(renderHook(() => useInstrumentColors('#ff8800')).result.current.accent).toBe('#ff8800');
+    expect(getKnobFace()).toBeNull();
     expect(root.style.getPropertyValue('--piano-roll-screen')).toBe('');
   });
 });

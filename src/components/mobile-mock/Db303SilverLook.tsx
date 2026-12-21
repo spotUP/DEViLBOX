@@ -14,6 +14,15 @@ import { EurorackKnob } from '@components/instruments/hardware/eurorack/Eurorack
  * The colour tokens redefined for everything inside the panel, so every shared control (drop-down, button,
  * label) gets dark ink on silver without its own variant. Like PANEL_INK on the Eurorack faceplates.
  */
+/** A cap paint: [offset 0..1, CSS colour] stops of the knob cap gradient, shared by the drawn knob and every silver key. */
+export type CapStops = readonly (readonly [number, string])[];
+export const DB303_CAP_STOPS: CapStops = [[0, '#fdfdfd'], [0.5, '#e2e2e3'], [1, '#b4b4b6']];
+/**
+ * The cap paint as a flat key top: the cap's lit half (stops up to 0.6) as a sheen over the top 10px, then the cap's body
+ * colour flat. Fixed in px, so a wide key and a tall pad get the same top and never a full-face gradient.
+ */
+export const capPaint = (stops: CapStops): string => `linear-gradient(180deg,${stops.filter(([offset]) => offset <= 0.6).map(([offset, color]) => `${color} ${Math.round(offset * 160) / 10}px`).join(',')})`;
+
 export const DB303_SILVER = {
   '--color-bg': '#bfbcc3',
   '--color-bg-secondary': '#d6d3d9',
@@ -89,7 +98,7 @@ box-shadow:0 0 0 1px #a19da9,0 -1px 0 1px #8e8995,0 1px 0 1px #dfdee6,inset 1px 
 .db303s .db303-plate span:last-child{font-size:23px;font-weight:300;line-height:1;letter-spacing:0;padding-bottom:1px;border-bottom:4px double #232126}
 .db303s .db303-scope{--color-accent:#ff5a4a;border:1px solid #0c0c0e;border-radius:2px;background-color:#1b1a1f;background-image:linear-gradient(158deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.03) 34%,rgba(255,255,255,0) 35%);box-shadow:inset 2px 3px 5px rgba(0,0,0,.8),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93,-1px 0 0 #a09da4,1px 0 0 #ebe9ee}
 .db303s button{${KEY};color:#232126}
-.db303s button[aria-pressed=true],.db303s button[aria-selected=true]{--color-text:#c81e16;color:#c81e16;${KEY_DOWN}}
+.db303s button[aria-pressed=true],.db303s button[aria-selected=true]{${KEY_DOWN}}
 .db303s label button{background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;border-radius:2px;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none}
 .db303s [role=tablist]{background:none;border:0;border-radius:0;padding:0;gap:3px}
 .db303s [role=tab]{position:relative;min-height:74px;padding:4px 4px 40px;border:0!important;border-radius:1px;--color-text:#f4f4f6;color:#f4f4f6;background:linear-gradient(${BLOCK},${BLOCK}) top/100% calc(100% - 36px) no-repeat;box-shadow:inset 0 0 0 1.5px ${INK};transform:none}
@@ -121,7 +130,7 @@ export const Db303SilverDefs: React.FC = () => (
         {/* Selector dish: a bright hollow with no band across it. The lamp is upper left, so the wall under the lamp is the soft dark crescent and the far side is brightest. */}
         <radialGradient id="db303-chrome" cx="0.61" cy="0.63" r="0.74"><stop offset="0" stopColor="#f0f0f3" /><stop offset="0.5" stopColor="#dadadf" /><stop offset="0.78" stopColor="#b6b6bd" /><stop offset="1" stopColor="#7e7e86" /></radialGradient>
         <radialGradient id="db303-skirt-shadow"><stop offset="0.74" stopColor="#000" stopOpacity={0.6} /><stop offset="0.88" stopColor="#000" stopOpacity={0.22} /><stop offset="1" stopColor="#000" stopOpacity={0} /></radialGradient>
-        <linearGradient id="db303-cap" x1="0.2" y1="0.1" x2="0.8" y2="0.95"><stop offset="0" stopColor="#fdfdfd" /><stop offset="0.5" stopColor="#e2e2e3" /><stop offset="1" stopColor="#b4b4b6" /></linearGradient>
+        <linearGradient id="db303-cap" x1="0.2" y1="0.1" x2="0.8" y2="0.95">{DB303_CAP_STOPS.map(([offset, color]) => <stop key={offset} offset={offset} style={{ stopColor: color }} />)}</linearGradient>
       </defs>
     </svg>
   </>

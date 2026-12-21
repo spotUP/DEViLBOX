@@ -110,7 +110,7 @@ export const DJSetBrowser: React.FC = () => {
       </Button>
 
       {open && (
-        <div style={{
+        <div data-dj-set-panel style={{
           position: 'absolute', top: '100%', right: 0, zIndex: 10000,
           width: 360, maxHeight: 480, background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)',
           borderRadius: 6, overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,0.6)',

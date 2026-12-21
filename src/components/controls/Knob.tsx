@@ -4,7 +4,7 @@
  */
 
 import React, { useRef, useCallback, useContext, useEffect, useLayoutEffect, useState } from 'react';
-import { KnobFaceContext } from './knobFace';
+import { KnobFaceContext, useKnobFace } from './knobFace';
 import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
@@ -124,8 +124,10 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
   propsRef.current = props;
 
   const knobRef = useRef<HTMLDivElement>(null);
-  // Optional drawn face of the active look (see knobFace.ts); null in the normal app.
-  const Face = useContext(KnobFaceContext);
+  // Optional drawn face of the active look (see knobFace.ts); null in the normal app. A panel may set its own through
+  // the context; without one every Knob takes the registered face, so a look reaches all editors, the dub deck and the mixer.
+  const registeredFace = useKnobFace();
+  const Face = useContext(KnobFaceContext) ?? registeredFace;
   const faceRef = useRef<((norm: number) => void) | null>(null);
   const indicatorRef = useRef<SVGLineElement>(null);
   const arcRef = useRef<SVGPathElement>(null);

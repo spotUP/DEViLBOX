@@ -8,7 +8,7 @@
  */
 
 import type React from 'react';
-import { useThemeStore } from '@stores/useThemeStore';
+import { exclusiveThemeActive, useThemeStore } from '@stores/useThemeStore';
 
 /** Darken a hex color to ~20% brightness for dim backgrounds. */
 function hexToDim(hex: string): string {
@@ -43,12 +43,12 @@ export function useInstrumentColors(
   brandColor: string,
   opts?: { knob?: string; dim?: string },
 ): InstrumentColors {
-  // A format look (ProTracker 2.3, the design cards) owns every surface: the editor then takes
+  // A format look (ProTracker 2.3, the design cards) or an exclusive look (silver 303) owns every surface: the editor then takes
   // the look's text and border colours and the panel tokens of src/styles/treatment-tokens.css
   // instead of the instrument's brand colour. Callers append hex alpha, so these stay hex.
   const look = useThemeStore((s) => {
     const theme = s.getCurrentTheme();
-    return theme.layers?.treatments?.length ? `${theme.colors.text}|${theme.colors.border}` : '';
+    return theme.layers?.treatments?.length || exclusiveThemeActive(s) ? `${theme.colors.text}|${theme.colors.border}` : '';
   });
   const panelBg = '';
   if (look) {
