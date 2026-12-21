@@ -74,25 +74,30 @@ function u16BE(buf: Uint8Array, off: number): number {
 /**
  * One event stream: `notes[e]` is the file offset of event e's note word, or -1 (stop event: no note);
  * `durations[e]` its length in player ticks (lme_tick counts it down; 0 wraps the 16-bit counter); `instruments[e]` the
- * number of the instrument event e selects, or 0 when it has no instrument word (the voice keeps the one it has).
+ * number of the instrument event e selects, or 0 when it has no instrument word (the voice keeps the one it has);
+ * `flags[e]` the file offset of its flags word (the instrument word, when there is one, comes right after it).
  */
-interface Stream { notes: number[]; durations: number[]; instruments: number[] }
+interface Stream { notes: number[]; durations: number[]; instruments: number[]; flags: number[] }
+
+const FLAG_INSTRUMENT = 0x02;
 
 /** Walk one pattern's events (lme_read_event); null when it runs out of the file. */
 function readStream(buf: Uint8Array, start: number, budget: { left: number }): Stream | null {
   const notes: number[] = [];
   const durations: number[] = [];
   const instruments: number[] = [];
+  const flagsAt: number[] = [];
   let pos = start;
   for (let first = true; ; first = false) {
     if (pos + 2 > buf.length || budget.left-- <= 0) return null;
     const flags = u16BE(buf, pos);
     pos += 2;
-    if ((flags & 0x8000) && !first) return { notes, durations, instruments };
+    if ((flags & 0x8000) && !first) return { notes, durations, instruments, flags: flagsAt };
     if (pos + 2 > buf.length) return null;
+    flagsAt.push(pos - 2);
     if (flags & 0x01) { durations.push(u16BE(buf, pos) || 0x10000); pos += 2; notes.push(-1); instruments.push(0); continue; }
-    const instrument = flags & 0x02 ? u16BE(buf, pos) + 1 : 0;
-    if (flags & 0x02) pos += 2;
+    const instrument = flags & FLAG_INSTRUMENT ? u16BE(buf, pos) + 1 : 0;
+    if (flags & FLAG_INSTRUMENT) pos += 2;
     if (flags & 0x10) {
       if (pos + 4 > buf.length) return null;
       const count = u16BE(buf, pos);
@@ -107,6 +112,30 @@ function readStream(buf: Uint8Array, start: number, budget: { left: number }): S
     notes.push(pos);
     pos += 2;
   }
+}
+
+/**
+ * The module with the event at `flagsAt` given an instrument word (`instrument` 1-based) or, for 0, rid of the one it has.
+ * What follows moves by 2 bytes, and so does every offset past it: the longs of the header and subsong table (counted from
+ * TABLE_BASE; the instrument records start where they end) and the pattern table (counted from the pattern data).
+ */
+function resizeEvent(module: Uint8Array, flagsAt: number, instrument: number): Uint8Array {
+  const at = flagsAt + 2;
+  const word = instrument ? [(instrument - 1) >> 8, (instrument - 1) & 0xff] : [];
+  const rest = module.subarray(instrument ? at : at + 2);
+  const out = new Uint8Array(at + word.length + rest.length);
+  out.set(module.subarray(0, at)); out.set(word, at); out.set(rest, at + word.length);
+  out[flagsAt + 1] ^= FLAG_INSTRUMENT;
+  const delta = out.length - module.length;
+  const view = new DataView(out.buffer);
+  const patternTable = TABLE_BASE + u32BE(module, TABLE_BASE + 4);
+  const patternData = TABLE_BASE + u32BE(module, TABLE_BASE + 8);
+  const shift = (from: number, end: number, base: number) => {
+    for (let o = from; o + 4 <= end; o += 4) if (base + view.getUint32(o) >= at) view.setUint32(o, view.getUint32(o) + delta);
+  };
+  shift(TABLE_BASE, TABLE_BASE + u32BE(module, TABLE_BASE), TABLE_BASE);
+  shift(patternTable, patternData, patternData);
+  return out;
 }
 
 /**
@@ -201,7 +230,7 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
   // for its duration in 50 Hz ticks, a voice at its list end starts the list again, and the song ends once all four
   // have reached their end (list_ended). So the grid is one timeline per voice, the shorter ones repeated up to the
   // longest, one row per gcd of the durations, cut into 64-row patterns. Subsong 0 is the one UADE plays.
-  type Event = { at: number; ticks: number; transpose: number; instrument: number };
+  type Event = { at: number; ticks: number; transpose: number; instrument: number; flagsAt: number };
   const cache = new Map<number, Stream>();
   const budget = { left: MAX_EVENTS };
   const voiceEvents: Event[][] = [];
@@ -225,7 +254,7 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       const s = cache.get(start) ?? readStream(buf, start, budget);
       if (!s) break;
       cache.set(start, s);
-      s.notes.forEach((at, e) => events.push({ at, ticks: s.durations[e], transpose, instrument: s.instruments[e] }));
+      s.notes.forEach((at, e) => events.push({ at, ticks: s.durations[e], transpose, instrument: s.instruments[e], flagsAt: s.flags[e] }));
     }
     voiceEvents.push(events);
   }
@@ -241,7 +270,7 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
   const ROWS = 64;
   const numPatterns = Math.ceil(totalRows / ROWS);
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
-  const cellAt: number[][][] = Array.from({ length: numPatterns }, () => Array.from({ length: NUM_CH }, () => [] as number[]));
+  const eventAt: Event[][][] = Array.from({ length: numPatterns }, () => Array.from({ length: NUM_CH }, () => [] as Event[]));
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, k) => {
     const len = Math.min(ROWS, totalRows - k * ROWS);
     return {
@@ -266,7 +295,7 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       const p = Math.floor(row / ROWS), r = row % ROWS;
       if (ev.at >= 0) {
         patterns[p].channels[c].rows[r] = { ...decodeLMECell(buf.subarray(ev.at, ev.at + 2), ev.transpose), instrument: ev.instrument };
-        cellAt[p][c][r] = ev.at;
+        eventAt[p][c][r] = ev;
       }
       row += rowsOf(ev.ticks);
     }
@@ -274,6 +303,7 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
 
   // A record that plays a synthetic wave has no sample: the player makes its sound every tick.
   const found = readLMESamples(buf);
+  const noInstrument = `the module has only ${found.length} instruments`;
   const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, found.length) }, (_, i) => {
     const s = found[i];
     if (s) return createSamplerInstrument(i + 1, '', s.pcm, Math.min(64, s.volume), AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
@@ -307,8 +337,26 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       encodeCell: encodeLMECell,
       encodeOverStored: true,
       decodeCell: (b) => decodeLMECell(b, 0),
-      getCellFileOffset: (p, r, c) => cellAt[p]?.[c]?.[r] ?? -1,
+      getCellFileOffset: (p, r, c) => eventAt[p]?.[c]?.[r]?.at ?? -1,
       propagateSharedCells: true,
+      // The instrument word of an event that has one is written in place; growCell puts one in or takes it out.
+      effectPatches: (p, r, c, cell) => {
+        const ev = eventAt[p]?.[c]?.[r];
+        if (!ev || !cell.instrument || cell.instrument === ev.instrument) return { patches: [], noteUnchanged: false };
+        if (cell.instrument > found.length) return { patches: [], noteUnchanged: false, refusal: noInstrument };
+        const index = cell.instrument - 1;
+        return { patches: ev.instrument ? [[ev.flagsAt + 2, index >> 8], [ev.flagsAt + 3, index & 0xff]] : [], noteUnchanged: false };
+      },
+      growCell: (module, p, r, c, cell) => {
+        const ev = eventAt[p]?.[c]?.[r];
+        if (!ev) return cell.instrument && !cell.note ? 'no event starts on this row to select an instrument' : module;
+        if (cell.instrument === ev.instrument) return module;
+        if (cell.instrument > found.length) return noInstrument;
+        // A cleared cell keeps its event (the encoder keeps the note word), so it keeps the instrument too.
+        const resize = cell.instrument ? !ev.instrument : cell.note > 0;
+        return resize ? resizeEvent(module, ev.flagsAt, cell.instrument) : module;
+      },
+      relayout: (module) => parseLMEFile(new Uint8Array(module).buffer, filename).uadePatternLayout,
     } satisfies UADEPatternLayout,
   };
 }

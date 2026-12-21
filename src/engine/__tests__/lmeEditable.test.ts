@@ -89,3 +89,75 @@ describe('LME export (exporter direct)', () => {
     expect(word(out, off)).toBe(want);
   });
 });
+
+describe('LME instrument column edits', () => {
+  type Song = ReturnType<typeof parseLMEFile>;
+  type Where = { p: number; c: number; r: number };
+  const cells = (song: Song) => song.patterns.flatMap((pat, p) => pat.channels.flatMap((ch, c) => ch.rows.map((x, r) => `${p}/${c}/${r} ${x.note} ${x.instrument}`)));
+  const find = (song: Song, hit: (note: number, instrument: number) => boolean): Where => {
+    for (let p = 0; p < song.patterns.length; p++) for (let c = 0; c < song.numChannels; c++) {
+      const r = song.patterns[p].channels[c].rows.findIndex((x) => hit(x.note, x.instrument));
+      if (r >= 0) return { p, c, r };
+    }
+    throw new Error('no such cell');
+  };
+  /** Export with the instrument at `at` set (and in every row that plays the same event, as the grid does). */
+  const save = async (song: Song, { p, c, r }: Where, instrument: number) => {
+    const { exportLME } = await import('@/lib/export/LMEExporter');
+    const g = await import('@/lib/song/gridBaseline');
+    g.setGridBaseline(g.baselineOf(song.patterns), g.extraBaselineOf(song.patterns));
+    const layout = song.uadePatternLayout!;
+    const off = layout.getCellFileOffset!(p, r, c);
+    song.patterns.forEach((pat, pi) => pat.channels.forEach((ch, ci) => ch.rows.forEach((x, ri) => {
+      if (pi === p && ci === c && ri === r || off >= 0 && layout.getCellFileOffset!(pi, ri, ci) === off) ch.rows[ri] = { ...x, instrument };
+    })));
+    return exportLME(song);
+  };
+  const open = () => parseLMEFile(load(), 'the punisher gameover.lme');
+  const reopen = (data: Uint8Array) => parseLMEFile(new Uint8Array(data).buffer, 'the punisher gameover.lme');
+  const orig = new Uint8Array(load());
+
+  it('a changed instrument number is saved in the instrument word and nothing else changes', async () => {
+    const song = open();
+    const at = find(song, (n, i) => n > 0 && i > 0);
+    const was = song.patterns[at.p].channels[at.c].rows[at.r].instrument;
+    const { data, warnings } = await save(song, at, was === 1 ? 2 : 1);
+    expect(warnings).toEqual([]);
+    expect(data.length).toBe(orig.length);
+    expect([...data].filter((v, i) => v !== orig[i])).toHaveLength(1);
+    expect(cells(reopen(data))).toEqual(cells(song));
+  });
+
+  it('an instrument typed on a note without one is saved, and taking it away gives the old file back', async () => {
+    const song = open();
+    const at = find(song, (n, i) => n > 0 && i === 0);
+    const { data, warnings } = await save(song, at, 2);
+    expect(warnings).toEqual([]);
+    expect(data.length).toBe(orig.length + 2);
+    const back = reopen(data);
+    expect(cells(back)).toEqual(cells(song));
+    const pcm = (s: Song) => s.instruments.map((i) => i.sample?.audioBuffer?.byteLength ?? 0);
+    expect(pcm(back)).toEqual(pcm(song));
+    expect(back.instruments.map((i) => i.sample?.audioBuffer && Buffer.from(i.sample.audioBuffer).toString('base64')))
+      .toEqual(song.instruments.map((i) => i.sample?.audioBuffer && Buffer.from(i.sample.audioBuffer).toString('base64')));
+    expect(Buffer.from((await save(back, at, 0)).data).equals(Buffer.from(orig))).toBe(true);
+  });
+
+  it('an instrument the module does not have is refused and not written', async () => {
+    const song = open();
+    const at = find(song, (n, i) => n > 0 && i > 0);
+    const cell = song.patterns[at.p].channels[at.c].rows[at.r];
+    const none = song.instruments.length + 1;
+    expect(song.uadePatternLayout!.effectPatches!(at.p, at.r, at.c, { ...cell, instrument: none }).refusal).toMatch(/only \d+ instruments/);
+    const { data, warnings } = await save(song, at, none);
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(Buffer.from(data).equals(Buffer.from(orig))).toBe(true);
+  });
+
+  it('an instrument on a row where no event starts is reported', async () => {
+    const song = open();
+    const { data, warnings } = await save(song, find(song, (n) => n === 0), 1);
+    expect(warnings).toHaveLength(1);
+    expect(Buffer.from(data).equals(Buffer.from(orig))).toBe(true);
+  });
+});
