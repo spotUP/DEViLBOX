@@ -7,6 +7,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import { SunVoxEngine } from '@/engine/sunvox/SunVoxEngine';
 import { getSharedSunVoxHandle } from '@/engine/sunvox-modular/SunVoxModularSynth';
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
@@ -25,6 +26,7 @@ export const ModuleScopeCanvas: React.FC<ModuleScopeCanvasProps> = ({
   isPlaying = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, width, height);
   const rafRef = useRef<number>(0);
   const lastPollRef = useRef<number>(0);
   const [isVisible, setIsVisible] = useState(false);
@@ -45,11 +47,10 @@ export const ModuleScopeCanvas: React.FC<ModuleScopeCanvasProps> = ({
   const draw = useCallback((samples: Float32Array) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
+    const { width: w, height: h } = size;
     const mid = h / 2;
 
     ctx.clearRect(0, 0, w, h);
@@ -80,7 +81,7 @@ export const ModuleScopeCanvas: React.FC<ModuleScopeCanvasProps> = ({
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
-  }, []);
+  }, [size]);
 
   useEffect(() => {
     if (!isPlaying || svModuleId < 0 || !isVisible) {
@@ -123,8 +124,6 @@ export const ModuleScopeCanvas: React.FC<ModuleScopeCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      width={width}
-      height={height}
       className="rounded border border-dark-border/50"
       style={{ width, height }}
     />

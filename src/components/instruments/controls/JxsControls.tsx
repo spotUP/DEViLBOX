@@ -9,6 +9,7 @@
  * Sections: Main, Waves, Envelopes, Arpeggio, Effects, Sample (3457 files that carry a sample).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
@@ -80,12 +81,13 @@ interface WaveDrawProps {
 /** 256 samples drawn with the pointer; the edit is committed once, when the pointer is released. */
 const WaveDraw: React.FC<WaveDrawProps> = ({ data, color, onCommit }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, WAVE_VIEW_W, WAVE_VIEW_H);
   const draft = useRef<Int16Array | null>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    const ctx = canvasRef.current?.getContext('2d');
+    const ctx = canvasRef.current && prepareHiDpiCanvas(canvasRef.current, size);
     if (!ctx) return;
     const d = draft.current ?? data;
     clearPlot(ctx, WAVE_VIEW_W, WAVE_VIEW_H, '#0a0a0a');
@@ -103,7 +105,7 @@ const WaveDraw: React.FC<WaveDrawProps> = ({ data, color, onCommit }) => {
       if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
-  }, [data, color, tick]);
+  }, [data, color, tick, size]);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -128,8 +130,7 @@ const WaveDraw: React.FC<WaveDrawProps> = ({ data, color, onCommit }) => {
   return (
     <canvas
       ref={canvasRef}
-      width={WAVE_VIEW_W}
-      height={WAVE_VIEW_H}
+      style={{ width: WAVE_VIEW_W, height: WAVE_VIEW_H }}
       className="rounded border border-dark-border cursor-crosshair touch-none"
       data-testid="jxs-wave-draw"
       onPointerDown={(e) => {

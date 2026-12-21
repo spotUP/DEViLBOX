@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect } from 'react';
+import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
@@ -22,18 +23,21 @@ interface BarChartProps {
   markers?: BarChartMarker[];
   /** Max values to render (default 128) */
   maxValues?: number;
+  /** Unsigned value that fills the height (default 255) */
+  fullScale?: number;
 }
 
 export const BarChart: React.FC<BarChartProps> = ({
-  data, width, height, color, signed, markers, maxValues = 128,
+  data, width, height, color, signed, markers, maxValues = 128, fullScale = 255,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, width, height);
   const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
 
   useEffect(() => {
     const cvs = canvasRef.current;
     if (!cvs) return;
-    const ctx = cvs.getContext('2d');
+    const ctx = prepareHiDpiCanvas(cvs, size);
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
@@ -67,7 +71,7 @@ export const BarChart: React.FC<BarChartProps> = ({
       ctx.fillStyle = plotInk(color);
       for (let i = 0; i < len; i++) {
         const v = data[i];
-        const barH = (v / 255) * height;
+        const barH = (v / fullScale) * height;
         const x = (i / len) * width;
         ctx.fillRect(x, height - barH, barW, barH);
       }
@@ -93,7 +97,7 @@ export const BarChart: React.FC<BarChartProps> = ({
         }
       }
     }
-  }, [data, width, height, color, signed, markers, maxValues, themeRevision]);
+  }, [data, width, height, color, signed, markers, maxValues, fullScale, themeRevision, size]);
 
-  return <canvas ref={canvasRef} width={width} height={height} className="rounded" />;
+  return <canvas ref={canvasRef} style={{ width, height }} className="rounded" />;
 };

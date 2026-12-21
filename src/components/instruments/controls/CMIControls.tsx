@@ -7,6 +7,7 @@
 
 import { Button } from '@components/ui/Button';
 import React, { useCallback, useRef, useEffect } from 'react';
+import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import { Knob } from '@components/controls/Knob';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { HarmonicBarsCanvas } from '@components/instruments/shared';
@@ -48,11 +49,12 @@ const WaveformCanvas: React.FC<{
   height: number;
 }> = ({ waveform, width, height }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, width, height);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
@@ -84,9 +86,9 @@ const WaveformCanvas: React.FC<{
     ctx.strokeStyle = CMI_GREEN_DIM;
     ctx.lineWidth = 1;
     ctx.strokeRect(0, 0, width, height);
-  }, [waveform, width, height]);
+  }, [waveform, width, height, size]);
 
-  return <canvas ref={canvasRef} width={width} height={height} style={{ width, height, borderRadius: 4 }} />;
+  return <canvas ref={canvasRef} style={{ width, height, borderRadius: 4 }} />;
 };
 
 // ── Canvas: Filter Response ──────────────────────────────────────────────────
@@ -97,11 +99,12 @@ const FilterCanvas: React.FC<{
   height: number;
 }> = ({ cutoff, width, height }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, width, height);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
@@ -144,9 +147,9 @@ const FilterCanvas: React.FC<{
     ctx.strokeStyle = CMI_GREEN_DIM;
     ctx.lineWidth = 1;
     ctx.strokeRect(0, 0, width, height);
-  }, [cutoff, width, height]);
+  }, [cutoff, width, height, size]);
 
-  return <canvas ref={canvasRef} width={width} height={height} style={{ width, height, borderRadius: 4 }} />;
+  return <canvas ref={canvasRef} style={{ width, height, borderRadius: 4 }} />;
 };
 
 // ── Canvas: Envelope ─────────────────────────────────────────────────────────
@@ -157,11 +160,12 @@ const EnvelopeCanvas: React.FC<{
   height: number;
 }> = ({ curve, width, height }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, width, height);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
@@ -191,9 +195,9 @@ const EnvelopeCanvas: React.FC<{
     ctx.strokeStyle = CMI_GREEN_DIM;
     ctx.lineWidth = 1;
     ctx.strokeRect(0, 0, width, height);
-  }, [curve, width, height]);
+  }, [curve, width, height, size]);
 
-  return <canvas ref={canvasRef} width={width} height={height} style={{ width, height, borderRadius: 4 }} />;
+  return <canvas ref={canvasRef} style={{ width, height, borderRadius: 4 }} />;
 };
 
 // ── Main Component ──────────────────────────────────────────────────────────

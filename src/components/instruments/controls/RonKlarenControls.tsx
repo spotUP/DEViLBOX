@@ -13,6 +13,7 @@
 
 import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useCallback } from 'react';
+import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import type { RonKlarenConfig } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -174,14 +175,14 @@ const AdsrVisual: React.FC<{
   dim: string;
 }> = ({ adsr, color, dim: dimColor }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const size = useHiDpiCanvas(canvasRef, 320, 48);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-    const W = canvas.width;
-    const H = canvas.height;
+    const { width: W, height: H } = size;
     clearPlot(ctx, W, H, '#000a1a');
 
     // Grid
@@ -220,15 +221,13 @@ const AdsrVisual: React.FC<{
     for (let i = 0; i < Math.min(adsr.length, 4); i++) {
       ctx.fillText(labels[i], segW * i + 4, 12);
     }
-  }, [adsr, color, dimColor]);
+  }, [adsr, color, dimColor, size]);
 
   return (
     <canvas
       ref={canvasRef}
-      width={320}
-      height={48}
       className="w-full mt-2 rounded"
-      style={{ background: 'var(--color-bg-tertiary)', border: `1px solid ${dimColor}` }}
+      style={{ height: 48, background: 'var(--color-bg-tertiary)', border: `1px solid ${dimColor}` }}
     />
   );
 };

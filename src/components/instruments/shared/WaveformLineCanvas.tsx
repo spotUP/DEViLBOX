@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect } from 'react';
+import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
 
@@ -21,12 +22,13 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
   data, width, height, color, label, maxSamples = 256,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, width, height);
   const themeRevision = useThemeRevision(); // re-draw on a theme or mode switch
 
   useEffect(() => {
     const cvs = canvasRef.current;
     if (!cvs) return;
-    const ctx = cvs.getContext('2d');
+    const ctx = prepareHiDpiCanvas(cvs, size);
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
@@ -61,7 +63,7 @@ export const WaveformLineCanvas: React.FC<WaveformLineCanvasProps> = ({
       ctx.fillText(label, 4, 10);
       ctx.globalAlpha = 1;
     }
-  }, [data, width, height, color, label, maxSamples, themeRevision]);
+  }, [data, width, height, color, label, maxSamples, themeRevision, size]);
 
-  return <canvas ref={canvasRef} width={width} height={height} className="rounded" />;
+  return <canvas ref={canvasRef} style={{ width, height }} className="rounded" />;
 };

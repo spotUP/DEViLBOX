@@ -42,6 +42,7 @@
 
 import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import { prepareHiDpiCanvas, useHiDpiCanvas } from '@hooks/useHiDpiCanvas';
 import type { SidMonConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -120,6 +121,80 @@ function makeArpCellChange(
 }
 
 // -- Component ---
+
+/** Sample preview. Its own component: the canvas exists only while the PCM tab is open, and the size hook attaches on mount. */
+const PcmPreview: React.FC<{
+  pcmData: SidMonConfig['pcmData']; loopStart: number; loopLength: number; accent: string; dim: string;
+}> = ({ pcmData, loopStart, loopLength, accent, dim }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, 480, 96);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = prepareHiDpiCanvas(canvas, size);
+    if (!ctx) return;
+    const { width: W, height: H } = size;
+    clearPlot(ctx, W, H, '#0a0012');
+
+    // Center line
+    ctx.strokeStyle = plotGrid(dim);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, H / 2);
+    ctx.lineTo(W, H / 2);
+    ctx.stroke();
+
+    const data = pcmData;
+    if (!data || data.length === 0) {
+      ctx.fillStyle = plotInk('#555');
+      ctx.font = '11px monospace';
+      ctx.fillText('(no PCM data)', 8, H / 2 - 6);
+      return;
+    }
+
+    // Waveform — treat bytes as signed 8-bit
+    ctx.strokeStyle = plotInk(accent);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const step = Math.max(1, Math.floor(data.length / W));
+    for (let x = 0; x < W; x++) {
+      const i = Math.min(data.length - 1, x * step);
+      const b = data[i];
+      const s = b > 127 ? b - 256 : b;
+      const y = H / 2 - (s / 128) * (H / 2 - 2);
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Loop region overlay
+    const ls = loopStart;
+    const ll = loopLength;
+    if (ll > 0 && ls >= 0 && ls < data.length) {
+      const x1 = Math.floor((ls / data.length) * W);
+      const x2 = Math.floor(((ls + ll) / data.length) * W);
+      ctx.fillStyle = plotInk(accent) + '22';
+      ctx.fillRect(x1, 0, Math.max(1, x2 - x1), H);
+      ctx.strokeStyle = plotInk(accent);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x1 + 0.5, 0);
+      ctx.lineTo(x1 + 0.5, H);
+      ctx.moveTo(x2 + 0.5, 0);
+      ctx.lineTo(x2 + 0.5, H);
+      ctx.stroke();
+    }
+  }, [pcmData, loopStart, loopLength, accent, dim, size]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="w-full rounded"
+      style={{ height: 96, background: 'var(--color-bg-tertiary)', border: `1px solid ${dim}` }}
+    />
+  );
+};
 
 export const SidMonControls: React.FC<SidMonControlsProps> = ({
   config,
@@ -302,79 +377,18 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
   );
 
   // -- PCM TAB ---
-  const pcmCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pcmLen = config.pcmData ? config.pcmData.length : 0;
-
-  useEffect(() => {
-    if (activeTab !== 'pcm') return;
-    const canvas = pcmCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const W = canvas.width;
-    const H = canvas.height;
-    clearPlot(ctx, W, H, '#0a0012');
-
-    // Center line
-    ctx.strokeStyle = plotGrid(dim);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, H / 2);
-    ctx.lineTo(W, H / 2);
-    ctx.stroke();
-
-    const data = config.pcmData;
-    if (!data || data.length === 0) {
-      ctx.fillStyle = plotInk('#555');
-      ctx.font = '11px monospace';
-      ctx.fillText('(no PCM data)', 8, H / 2 - 6);
-      return;
-    }
-
-    // Waveform — treat bytes as signed 8-bit
-    ctx.strokeStyle = plotInk(accent);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const step = Math.max(1, Math.floor(data.length / W));
-    for (let x = 0; x < W; x++) {
-      const i = Math.min(data.length - 1, x * step);
-      const b = data[i];
-      const s = b > 127 ? b - 256 : b;
-      const y = H / 2 - (s / 128) * (H / 2 - 2);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-
-    // Loop region overlay
-    const ls = config.loopStart ?? 0;
-    const ll = config.loopLength ?? 0;
-    if (ll > 0 && ls >= 0 && ls < data.length) {
-      const x1 = Math.floor((ls / data.length) * W);
-      const x2 = Math.floor(((ls + ll) / data.length) * W);
-      ctx.fillStyle = plotInk(accent) + '22';
-      ctx.fillRect(x1, 0, Math.max(1, x2 - x1), H);
-      ctx.strokeStyle = plotInk(accent);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x1 + 0.5, 0);
-      ctx.lineTo(x1 + 0.5, H);
-      ctx.moveTo(x2 + 0.5, 0);
-      ctx.lineTo(x2 + 0.5, H);
-      ctx.stroke();
-    }
-  }, [activeTab, config.pcmData, config.loopStart, config.loopLength, accent, dim]);
 
   const renderPcm = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="PCM Sample (read-only preview)" />
-        <canvas
-          ref={pcmCanvasRef}
-          width={480}
-          height={96}
-          className="w-full rounded"
-          style={{ background: 'var(--color-bg-tertiary)', border: `1px solid ${dim}`, imageRendering: 'pixelated' }}
+        <PcmPreview
+          pcmData={config.pcmData}
+          loopStart={config.loopStart ?? 0}
+          loopLength={config.loopLength ?? 0}
+          accent={accent}
+          dim={dim}
         />
         <div className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-text-secondary)' }}>
           {pcmLen > 0

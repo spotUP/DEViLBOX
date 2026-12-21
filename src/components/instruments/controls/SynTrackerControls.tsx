@@ -59,7 +59,14 @@ export const SynTrackerControls: React.FC<SynTrackerControlsProps> = ({ config, 
       ])}
     </div>
   );
-  const levels = useMemo(() => synTrackerEnvelopeLevels(config.envelope), [config.envelope]);
+  // One bar per player tick: the volume the voice gets (scale(volume, level, 6) in syntracker.c).
+  const levels = useMemo(
+    () => synTrackerEnvelopeLevels(config.envelope).map((level) => (config.volume * level) >> 6),
+    [config.envelope, config.volume],
+  );
+  const phaseStarts = useMemo(() => config.envelope.flatMap((phase, i) => phase.duration === 0 ? [] : [{
+    pos: config.envelope.slice(0, i).reduce((ticks, p) => ticks + p.duration, 0), color: knob, label: PHASE_NAMES[i],
+  }]), [config.envelope, knob]);
 
   return (
     // The scroller is outside the column flow: columns inside a height-limited box spill sideways.
@@ -69,7 +76,7 @@ export const SynTrackerControls: React.FC<SynTrackerControlsProps> = ({ config, 
           <WavetableEditor wavetable={wave} onChange={onWave} height={160} color={accent} />
         </ParamSection>
         <ParamSection title="Volume and Envelope">
-          <BarChart data={levels} width={320} height={56} color={accent} maxValues={levels.length} />
+          <BarChart data={levels} width={320} height={56} color={accent} maxValues={levels.length} fullScale={64} markers={phaseStarts} />
           <div className="flex flex-wrap gap-3">{param('volume', 'Volume', 64)}</div>
           {phases('envelope', PHASE_NAMES)}
         </ParamSection>
