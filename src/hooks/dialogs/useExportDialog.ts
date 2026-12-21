@@ -54,7 +54,7 @@ import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } fr
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'gtPlayer' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'nsfCart' | 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'gtPlayer' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -103,6 +103,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   zxQuadToneTap: '.tap',
   vectrexCart: '.bin',
   nesRom: '.nes',
+  nsfCart: '.nes',
   gbRom: '.gb',
   mdRom: '.bin',
   dosCom: '.com',
@@ -476,6 +477,24 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     }
   }, [metadata]);
   const handleExportNesRom = useCallback((d: (blob: Blob, filename: string) => void, c: () => void) => exportNes('nes', d, c), [exportNes]);
+  // The loaded .nsf / .nsfe as it is, with its own 6502 driver, on an NES cartridge. Grid edits are not part of it.
+  const nsfFileData = useFormatStore((s) => s.nsfFileData);
+  const [nsfCartBusy, setNsfCartBusy] = useState(false);
+  const handleExportNsfCart = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
+    if (!nsfFileData) return;
+    setNsfCartBusy(true);
+    try {
+      const r = await (await import('@lib/export/nes/nsfCartridge')).exportNsfCartridge(new Uint8Array(nsfFileData), metadata.name || 'song');
+      downloadFn(new Blob([r.rom as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.nes`);
+      notify.success(`NES cartridge exported (${r.songs} ${r.songs === 1 ? 'song' : 'songs'}, ${r.pal ? 'PAL' : 'NTSC'}).`);
+      r.warnings.forEach((w) => notify.warning(w));
+      onClose();
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'NES cartridge export failed.');
+    } finally {
+      setNsfCartBusy(false);
+    }
+  }, [nsfFileData, metadata.name]);
   // Game Boy cartridge (hUGEDriver player ROM).
   const gbRomAvailable = gbRomExportAvailable(furnaceNative?.chipIds);
   const [gbRomBusy, setGbRomBusy] = useState(false);
@@ -756,7 +775,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     furnaceModuleAvailable, furnaceAyAvailable,
     gbRom: gbRomAvailable, mdRom: mdRomAvailable, dosCom: dosComAvailable, msxRom: msxRomAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
     smsRom: smsRomAvailable, nesRom: nesRomAvailable, quadTone: quadToneAvailable, tad: tadAvailable, zxPt3: zxPt3Available,
-    atariStPrg: atariStPrgOk, gtPlayer: gtPlayerAvailable,
+    atariStPrg: atariStPrgOk, gtPlayer: gtPlayerAvailable, nsfCart: !!nsfFileData,
   });
   // A song swap can invalidate the selected mode: fall back to the always-valid one.
   useEffect(() => {
@@ -1020,6 +1039,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     handleExportNsfe,
     nesRomAvailable,
     nesRomBusy,
+    handleExportNsfCart,
+    nsfCartBusy,
     handleExportZxBeeperTap,
     handleExportZxQuadToneTap,
     quadToneAvailable,

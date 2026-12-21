@@ -23,7 +23,7 @@ import { SAVE_AS_REPEATABLE_MODES } from './songSave';
 import { setSaveAsFormat } from '@lib/persistence/explicitSave';
 
 /** Native ROM / disk targets whose player screen has a scroller. */
-const SCROLLER_MODES = new Set(['nesRom', 'gbRom', 'smsRom', 'ggRom', 'vectrexCart', 'c64Prg', 'adf']);
+const SCROLLER_MODES = new Set(['nesRom', 'nsfCart', 'gbRom', 'smsRom', 'ggRom', 'vectrexCart', 'c64Prg', 'adf']);
 
 interface ExportDialogProps {
   isOpen: boolean;
@@ -113,6 +113,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
           return await ex.handleExportZxTap((b, n) => saveAs(b, n), onClose);
         case 'vectrexCart':
           return await ex.handleExportVectrexCart((b, n) => saveAs(b, n), onClose);
+        case 'nsfCart':
+          return await ex.handleExportNsfCart((b, n) => saveAs(b, n), onClose);
         case 'nesRom':
           return await ex.handleExportNesRom((b, n) => saveAs(b, n), onClose);
         case 'gbRom':
@@ -657,6 +659,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       <div className="font-mono text-sm font-semibold break-words leading-tight">NES Cartridge (.nes)</div>
                     </button>
                   )}
+                  {ex.validModes.has('nsfCart') && (
+                    <button
+                      onClick={() => ex.setExportMode('nsfCart')}
+                      className={`
+                        p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                        ${ex.exportMode === 'nsfCart'
+                          ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                          : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                        }
+                      `}
+                    >
+                      <FileMusic size={24} className="mx-auto mb-2" />
+                      <div className="font-mono text-sm font-semibold break-words leading-tight">NES Cartridge, Original Driver (.nes)</div>
+                    </button>
+                  )}
                   {ex.validModes.has('nsfe') && (
                     <button
                       onClick={() => ex.setExportMode('nsfe')}
@@ -965,6 +982,16 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       <div className="text-xs font-mono text-accent-warning">{ex.vectrexCartTempoWarning}</div>
                     )}
                     {ex.vectrexCartBusy && <div className="text-xs font-mono text-accent-primary">Recording the song. Wait for it to finish.</div>}
+                  </div>
+                </div>
+              )}
+
+              {ex.exportMode === 'nsfCart' && (
+                <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
+                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">NES cartridge, original driver (.nes)</h3>
+                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                    <div>The loaded NSF file with its own sound driver and all its songs, with the title and author on screen. Left and Right change the song. Edits made in the pattern grid are not included. Files that switch memory banks while they play, or use an expansion chip other than MMC5, are refused.</div>
+                    {ex.nsfCartBusy && <div className="text-xs font-mono text-accent-primary">Building the cartridge.</div>}
                   </div>
                 </div>
               )}
@@ -1286,7 +1313,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 'dmf' ? '.dmf'
                   : ex.exportMode === 'zxTap' || ex.exportMode === 'zxBeeperTap' || ex.exportMode === 'zxQuadToneTap' ? '.tap'
                   : ex.exportMode === 'vectrexCart' ? '.bin'
-                  : ex.exportMode === 'nesRom' ? '.nes'
+                  : ex.exportMode === 'nesRom' || ex.exportMode === 'nsfCart' ? '.nes'
                   : ex.exportMode === 'gbRom' ? '.gb'
                   : ex.exportMode === 'mdRom' ? '.bin'
                   : ex.exportMode === 'dosCom' ? ex.dosComExt

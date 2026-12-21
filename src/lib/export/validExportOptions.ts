@@ -34,6 +34,8 @@ export interface ValidExportInput {
   atariStPrg: boolean;
   /** A GoatTracker Ultra song with its engine running: the engine's own player builds (.prg / .sid / .bin). */
   gtPlayer?: boolean;
+  /** An .nsf / .nsfe file is loaded: its own 6502 driver on a cartridge. */
+  nsfCart?: boolean;
 }
 
 export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
@@ -51,7 +53,7 @@ export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
   add(i.furnaceAyAvailable.vectrex, 'vectrexCart');
   add(i.furnaceAyAvailable.zxbeeper, 'zxBeeperTap');
   add(i.gbRom, 'gbRom'); add(i.mdRom, 'mdRom'); add(i.dosCom, 'dosCom'); add(i.msxRom, 'msxRom'); add(i.pceRom, 'pceRom'); add(i.c64Prg, 'c64Prg'); add(i.atariStPrg, 'atariStPrg'); add(!!i.gtPlayer, 'gtPlayer');
-  add(i.smsRom, 'smsRom', 'ggRom'); add(i.nesRom, 'nesRom', 'nsfe');
+  add(i.smsRom, 'smsRom', 'ggRom'); add(i.nesRom, 'nesRom', 'nsfe'); add(!!i.nsfCart, 'nsfCart');
   add(i.quadTone, 'zxQuadToneTap'); add(i.tad, 'snesRom', 'tad');
   add(i.nativeAvailable, 'native'); add(i.adfAvailable, 'adf');
   return v;
