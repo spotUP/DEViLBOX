@@ -8,7 +8,7 @@ import React from 'react';
 import { Trash2 } from 'lucide-react';
 import type { ModularPatchConfig, ModularViewMode } from '../../../../types/modular';
 import { ModuleShelf } from './widgets/ModuleShelf';
-import { MODULAR_PRESETS } from '../../../../constants/modularPresets';
+import { MODULAR_PRESETS, MODULAR_PRESET_OPTIONS } from '../../../../constants/modularPresets';
 import { CustomSelect } from '@components/common/CustomSelect';
 
 import { Button } from '../../../ui/Button';
@@ -53,7 +53,7 @@ export const ModularToolbar: React.FC<ModularToolbarProps> = ({ config, onChange
   };
 
   const handleLoadPreset = (presetKey: string) => {
-    const preset = MODULAR_PRESETS[presetKey as keyof typeof MODULAR_PRESETS];
+    const preset = MODULAR_PRESETS[presetKey];
     if (preset) {
       onChange(preset);
     }
@@ -69,14 +69,7 @@ export const ModularToolbar: React.FC<ModularToolbarProps> = ({ config, onChange
           value=""
           className="px-2 py-1 bg-dark-bgTertiary border border-dark-border rounded text-sm text-text-primary focus:outline-none focus:border-accent-primary"
           placeholder="Load preset..."
-          options={[
-            { value: 'init', label: 'Init' },
-            { value: 'bass', label: 'Bass' },
-            { value: 'pad', label: 'Pad' },
-            { value: 'percussion', label: 'Percussion' },
-            { value: 'fmBell', label: 'FM Bell' },
-            { value: 'lead', label: 'Lead' },
-          ]}
+          options={MODULAR_PRESET_OPTIONS}
         />
       </div>}
 
