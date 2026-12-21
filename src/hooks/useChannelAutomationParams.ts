@@ -286,6 +286,41 @@ export function resolveMasterFxPick(paramKey: string): string | null {
   return id ? masterFxParamId(id, pending.key) : null;
 }
 
+/** True when the channel shows a lane for this parameter (picked, or a drawn curve in this pattern). */
+export function isChannelAutomationParamActive(channelIndex: number, patternId: string | undefined, paramKey: string): boolean {
+  const s = useAutomationStore.getState();
+  if (s.channelLanes.get(channelIndex)?.activeParameters?.includes(paramKey)) return true;
+  return s.curves.some(c => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === paramKey && c.points.length > 0);
+}
+
+/**
+ * Pick or un-pick one automation parameter on a channel: the one action
+ * behind the header "+" picker and the header overflow menu.
+ */
+export function toggleChannelAutomationParam(channelIndex: number, patternId: string | undefined, paramKey: string): void {
+  const s = useAutomationStore.getState();
+  if (isChannelAutomationParamActive(channelIndex, patternId, paramKey)) {
+    s.removeActiveParameter(channelIndex, paramKey);
+    // Un-picking a curve that holds only its seed point removes it; drawn
+    // points stay (remove those from the lane's right-click menu).
+    const curve = s.curves.find(c => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === paramKey && c.points.length > 0);
+    if (curve && curve.points.length <= 1) s.removeCurve(curve.id);
+    return;
+  }
+  // A master effect not in the chain yet is added here; the curve binds to its id.
+  const key = resolveMasterFxPick(paramKey);
+  if (!key) return;
+  s.addActiveParameter(channelIndex, key);
+  s.setShowLane(channelIndex, true);
+  // Seed a curve point so the lane is immediately visible.
+  // Without this, the lane renderer filters out empty curves.
+  if (patternId) {
+    const existing = s.getCurvesForPattern(patternId, channelIndex).find((c) => c.parameter === key);
+    const curveId = existing?.id ?? s.addCurve(patternId, channelIndex, key);
+    if (curveId && (!existing || existing.points.length === 0)) s.addPoint(curveId, 0, 1);
+  }
+}
+
 /** React hook: subscribes to stores with targeted selectors, memoized */
 export function useChannelAutomationParams(channelIndex: number): {
   params: AutomatableParamInfo[];

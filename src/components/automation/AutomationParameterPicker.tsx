@@ -6,7 +6,8 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAutomationStore } from '@stores';
-import { useChannelAutomationParams, groupParamsBySection, resolveMasterFxPick } from '@hooks/useChannelAutomationParams';
+import { useChannelAutomationParams, groupParamsBySection, toggleChannelAutomationParam } from '@hooks/useChannelAutomationParams';
+import { CHANNEL_HEADER_BUTTON_CLASS } from '@components/tracker/channelHeaderFit';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useClickOutside } from '@hooks/useClickOutside';
 
@@ -42,13 +43,7 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
   const { params } = useChannelAutomationParams(channelIndex);
   const groups = useMemo(() => groupParamsBySection(params), [params]);
 
-  const addActiveParameter = useAutomationStore(s => s.addActiveParameter);
   const removeActiveParameter = useAutomationStore(s => s.removeActiveParameter);
-  const removeCurve = useAutomationStore(s => s.removeCurve);
-  const setShowLane = useAutomationStore(s => s.setShowLane);
-  const addCurve = useAutomationStore(s => s.addCurve);
-  const addPoint = useAutomationStore(s => s.addPoint);
-  const getCurvesForPattern = useAutomationStore(s => s.getCurvesForPattern);
 
   // Subscribed, not read through a getter: the list must re-render when a pick lands.
   const activeParams = useAutomationStore(s => s.channelLanes.get(channelIndex)?.activeParameters) ?? NO_PARAMS;
@@ -102,7 +97,9 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
             setAnchor({ left: r.left, top: r.bottom + 4 });
             setIsOpen(!isOpen);
           }}
-          className={`${pillPadding} ${pillText} font-mono rounded border border-dark-border text-text-muted hover:text-text-secondary hover:border-dark-borderLight transition-colors`}
+          className={inline
+            ? `${CHANNEL_HEADER_BUTTON_CLASS} ${pillText} font-mono border border-dark-border text-text-muted hover:text-text-secondary hover:border-dark-borderLight`
+            : `${pillPadding} ${pillText} font-mono rounded border border-dark-border text-text-muted hover:text-text-secondary hover:border-dark-borderLight transition-colors`}
           title={props.buttonTitle ?? 'Add automation parameter'}
         >
           +
@@ -127,33 +124,7 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
                 return (
                   <button
                     key={param.key}
-                    onClick={() => {
-                      if (isActive) {
-                        removeActiveParameter(channelIndex, param.key);
-                        // Un-picking a curve that holds only its seed point removes it; drawn
-                        // points stay (remove those from the lane's right-click menu).
-                        if (curve && curve.points.length <= 1) removeCurve(curve.id);
-                      } else {
-                        // A master effect not in the chain yet is added here; the curve binds to its id.
-                        const key = resolveMasterFxPick(param.key);
-                        if (!key) return;
-                        addActiveParameter(channelIndex, key);
-                        setShowLane(channelIndex, true);
-                        // Seed a curve point so the lane is immediately visible.
-                        // Without this, the lane renderer filters out empty curves.
-                        if (patternId) {
-                          const curves = getCurvesForPattern(patternId, channelIndex);
-                          const existing = curves.find((c) => c.parameter === key);
-                          let curveId = existing?.id;
-                          if (!curveId) {
-                            curveId = addCurve(patternId, channelIndex, key);
-                          }
-                          if (curveId && (!existing || existing.points.length === 0)) {
-                            addPoint(curveId, 0, 1);
-                          }
-                        }
-                      }
-                    }}
+                    onClick={() => toggleChannelAutomationParam(channelIndex, patternId, param.key)}
                     className={`w-full text-left ${dropdownItemPad} text-xs flex items-center gap-1.5 transition-colors ${
                       isActive
                         ? 'bg-accent-primary/10 text-accent-primary'

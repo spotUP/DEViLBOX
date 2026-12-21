@@ -7,6 +7,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Palette, X } from 'lucide-react';
 import { CHANNEL_COLORS } from '@typedefs';
+import { CHANNEL_HEADER_BUTTON_CLASS } from './channelHeaderFit';
 import { Button } from '../ui/Button';
 
 interface ChannelColorPickerProps {
@@ -134,7 +135,7 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
         ref={buttonRef}
         type="button"
         onClick={handleButtonClick}
-        className={`p-1 rounded transition-colors ${
+        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${
           currentColor
             ? 'text-text-primary'
             : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'

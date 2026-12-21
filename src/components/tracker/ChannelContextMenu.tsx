@@ -4,7 +4,9 @@
  */
 
 import React from 'react';
-import { DropdownButton } from '@components/common/ContextMenu';
+import { Menu } from 'lucide-react';
+import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
+import { CHANNEL_HEADER_BUTTON_CLASS } from './channelHeaderFit';
 import { useLiveModeStore } from '@stores/useLiveModeStore';
 import type { ChannelData } from '@typedefs/tracker';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
@@ -14,6 +16,10 @@ interface ChannelContextMenuProps extends ChannelMenuHandlers {
   channel: ChannelData;
   patternId: string;
   patternLength: number;
+  /** Header too narrow: this is the one menu button, a hamburger with `extraItems` on top. */
+  compact?: boolean;
+  /** The header buttons folded into this menu (colour, automation lanes), shown first. */
+  extraItems?: MenuItemType[];
 }
 
 export const ChannelContextMenu: React.FC<ChannelContextMenuProps> = ({
@@ -21,25 +27,29 @@ export const ChannelContextMenu: React.FC<ChannelContextMenuProps> = ({
   channel,
   patternId,
   patternLength: _patternLength,
+  compact = false,
+  extraItems,
   ...handlers
 }) => {
   const isLiveMode = useLiveModeStore((s) => s.isLiveMode);
   const buildMenuItems = useChannelMenuItems(channelIndex, channel, patternId, handlers);
   return (
     <DropdownButton
-      items={buildMenuItems}
+      items={extraItems?.length ? () => [...extraItems, { type: 'divider' }, ...buildMenuItems()] : buildMenuItems}
       dataUi="button"
+      title={compact ? 'Channel Actions' : 'Channel Menu'}
       className={`
-        p-1 rounded transition-colors
+        ${CHANNEL_HEADER_BUTTON_CLASS}
         ${isLiveMode
           ? 'text-accent-error hover:bg-accent-error/20'
           : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
         }
       `}
     >
+      {compact ? <Menu size={12} /> : (
       <svg
-        width="14"
-        height="14"
+        width="12"
+        height="12"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -51,6 +61,7 @@ export const ChannelContextMenu: React.FC<ChannelContextMenuProps> = ({
         <circle cx="12" cy="5" r="1" />
         <circle cx="12" cy="19" r="1" />
       </svg>
+      )}
     </DropdownButton>
   );
 };

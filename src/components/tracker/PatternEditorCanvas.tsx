@@ -47,8 +47,8 @@ import { COLLAPSED_CHANNEL_PAD, laneReserveWidth, laneChannelMask } from '@hooks
 import { ChannelVUMeter } from './ChannelVUMeter';
 import { ChannelVUMeters } from './ChannelVUMeters';
 import { ChannelColorPicker } from './ChannelColorPicker';
-import { ChannelContextMenu } from './ChannelContextMenu';
 import { ChannelHeaderContextMenu } from './ChannelHeaderContextMenu';
+import { ChannelHeaderButtons } from './ChannelHeaderButtons';
 import type { ChannelMenuHandlers } from './useChannelMenuItems';
 import { CellContextMenu, useCellContextMenu } from './CellContextMenu';
 import { ParameterEditor } from './ParameterEditor';
@@ -148,6 +148,9 @@ const CollapsedChannelHeader: React.FC<{
 );
 
 const CHAR_WIDTH = FORMAT_CHAR_WIDTH;
+/** Room an expanded header keeps for its label group: channel number + VU meter (pattern), + role chip (format). */
+const HEADER_LABEL_MIN_PX = 36;
+const FORMAT_HEADER_LABEL_MIN_PX = 60;
 
 /** Width of the GLOBAL FX lane column rendered to the left of channel 1.
  *  Reserved when automation lanes are visible; pushes channels right by
@@ -3537,51 +3540,20 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                   <ChannelVUMeter level={0} isActive={false} />
                                 </div>
                               </div>
-                              <div className="flex items-center gap-0.5 flex-shrink-0 ml-1">
-                                {channelAutomationPickers && (
-                                  <AutomationParameterPicker inline channelIndex={idx + formatChannelOffset} patternId={pattern?.id} buttonTitle="Add automation lane" />
-                                )}
-                                <ChannelContextMenu
+                              <ChannelHeaderButtons
                                   channelIndex={idx}
                                   channel={channel}
                                   patternId={pattern?.id ?? ''}
                                   patternLength={pattern?.length ?? 0}
-                                  {...channelMenuHandlers}
+                                  headerWidth={channelWidth}
+                                  labelMinPx={FORMAT_HEADER_LABEL_MIN_PX}
+                                  automationChannelIndex={channelAutomationPickers ? idx + formatChannelOffset : null}
+                                  menuHandlers={channelMenuHandlers}
+                                  onColor={(color) => setChannelColor(idx, color)}
+                                  onMute={() => toggleChannelMute(idx)}
+                                  onSolo={() => toggleChannelSolo(idx)}
+                                  onCollapse={() => _toggleChannelCollapse(idx)}
                                 />
-                                <ChannelColorPicker
-                                  currentColor={channel.color}
-                                  onColorSelect={(color) => setChannelColor(idx, color)}
-                                />
-                                <button data-ui="button"
-                                  onClick={() => toggleChannelMute(idx)}
-                                  className={`p-1 rounded transition-colors ${
-                                    channel.muted
-                                      ? 'bg-accent-error/20 text-accent-error'
-                                      : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
-                                  }`}
-                                  title={channel.muted ? 'Unmute' : 'Mute'}
-                                >
-                                  {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
-                                </button>
-                                <button data-ui="button"
-                                  onClick={() => toggleChannelSolo(idx)}
-                                  className={`p-1 rounded transition-colors ${
-                                    channel.solo
-                                      ? 'bg-accent-primary/20 text-accent-primary'
-                                      : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
-                                  }`}
-                                  title={channel.solo ? 'Unsolo' : 'Solo'}
-                                >
-                                  <Headphones size={12} />
-                                </button>
-                                <button data-ui="button"
-                                  onClick={() => _toggleChannelCollapse(idx)}
-                                  className="p-1 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
-                                  title="Collapse Channel"
-                                >
-                                  <ChevronLeft size={12} />
-                                </button>
-                              </div>
                             </>
                             );
                           })()}
@@ -3743,51 +3715,20 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                         )}
 
                         {!isCollapsed && (
-                          <div className="flex items-center gap-0.5 flex-shrink-0 ml-1">
-                          {channelAutomationPickers && (
-                            <AutomationParameterPicker inline channelIndex={idx + formatChannelOffset} patternId={pattern?.id} buttonTitle="Add automation lane" />
-                          )}
-                          <ChannelContextMenu
+                          <ChannelHeaderButtons
                             channelIndex={idx}
                             channel={channel}
                             patternId={pattern?.id ?? ''}
                             patternLength={pattern?.length ?? 0}
-                            {...channelMenuHandlers}
+                            headerWidth={channelWidth}
+                            labelMinPx={HEADER_LABEL_MIN_PX}
+                            automationChannelIndex={channelAutomationPickers ? idx + formatChannelOffset : null}
+                            menuHandlers={channelMenuHandlers}
+                            onColor={(color) => setChannelColor(idx, color)}
+                            onMute={() => toggleChannelMute(idx)}
+                            onSolo={() => toggleChannelSolo(idx)}
+                            onCollapse={() => _toggleChannelCollapse(idx)}
                           />
-                          <ChannelColorPicker
-                            currentColor={channel.color}
-                            onColorSelect={(color) => setChannelColor(idx, color)}
-                          />
-                          <button data-ui="button"
-                            onClick={() => toggleChannelMute(idx)}
-                            className={`p-1 rounded transition-colors ${
-                              channel.muted
-                                ? 'bg-accent-error/20 text-accent-error'
-                                : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
-                            }`}
-                            title={channel.muted ? 'Unmute' : 'Mute'}
-                          >
-                            {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
-                          </button>
-                          <button data-ui="button"
-                            onClick={() => toggleChannelSolo(idx)}
-                            className={`p-1 rounded transition-colors ${
-                              channel.solo
-                                ? 'bg-accent-primary/20 text-accent-primary'
-                                : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
-                            }`}
-                            title={channel.solo ? 'Unsolo' : 'Solo'}
-                          >
-                            <Headphones size={12} />
-                          </button>
-                          <button data-ui="button"
-                            onClick={() => _toggleChannelCollapse(idx)}
-                            className="p-1 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
-                            title="Collapse Channel"
-                          >
-                            <ChevronLeft size={12} />
-                          </button>
-                        </div>
                         )}
 
                         {/* Collapsed state: channel number plus mute, solo and expand */}

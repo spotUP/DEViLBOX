@@ -484,6 +484,8 @@ interface DropdownButtonProps {
   zIndex?: number;
   /** data-ui hook for skin CSS (hardcore.css), e.g. "select". */
   dataUi?: string;
+  /** Hover text and accessible name of the trigger. */
+  title?: string;
 }
 
 export const DropdownButton: React.FC<DropdownButtonProps> = ({
@@ -494,6 +496,7 @@ export const DropdownButton: React.FC<DropdownButtonProps> = ({
   disabled = false,
   zIndex,
   dataUi,
+  title,
 }) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -526,6 +529,8 @@ export const DropdownButton: React.FC<DropdownButtonProps> = ({
         onClick={handleClick}
         disabled={disabled}
         data-ui={dataUi}
+        title={title}
+        aria-label={title}
         className={`whitespace-nowrap ${className}`}
         style={style}
       >

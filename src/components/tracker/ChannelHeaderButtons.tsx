@@ -1,0 +1,129 @@
+/**
+ * ChannelHeaderButtons - the button row of an expanded channel header, one
+ * copy for the pattern and format headers. When the header is too narrow
+ * (many channels) the buttons fold into one menu button with the same actions.
+ */
+
+import React from 'react';
+import { Volume2, VolumeX, Headphones, ChevronLeft } from 'lucide-react';
+import { CHANNEL_COLORS, type ChannelData } from '@typedefs/tracker';
+import type { MenuItemType } from '@components/common/ContextMenu';
+import { AutomationParameterPicker } from '@components/automation/AutomationParameterPicker';
+import {
+  useChannelAutomationParams,
+  isChannelAutomationParamActive,
+  toggleChannelAutomationParam,
+} from '@hooks/useChannelAutomationParams';
+import { ChannelContextMenu } from './ChannelContextMenu';
+import { ChannelColorPicker } from './ChannelColorPicker';
+import type { ChannelMenuHandlers } from './useChannelMenuItems';
+import { CHANNEL_HEADER_BUTTON_CLASS, channelHeaderButtonsFit } from './channelHeaderFit';
+
+/** Names of CHANNEL_COLORS, same order. */
+const COLOR_NAMES = ['No Color', 'Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Cyan', 'Blue', 'Purple', 'Pink', 'Gray'];
+
+const IDLE = 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover';
+
+export interface ChannelHeaderButtonsProps {
+  channelIndex: number;
+  channel: ChannelData;
+  patternId: string;
+  patternLength: number;
+  /** Width of the whole header (px): decides between the button row and the menu button. */
+  headerWidth: number;
+  /** Room the label group needs (channel number, VU meter, role chip). */
+  labelMinPx: number;
+  /** Show the "+" automation lane picker; its channel index is offset for format headers. */
+  automationChannelIndex: number | null;
+  menuHandlers: ChannelMenuHandlers;
+  onColor: (color: string | null) => void;
+  onMute: () => void;
+  onSolo: () => void;
+  onCollapse: () => void;
+}
+
+/** Colour and automation-lane entries: the buttons that have no item in the channel menu yet. */
+const OverflowMenu: React.FC<ChannelHeaderButtonsProps> = (p) => {
+  const autoIndex = p.automationChannelIndex ?? -1;
+  const { params } = useChannelAutomationParams(autoIndex);
+  const extra: MenuItemType[] = [
+    {
+      id: 'color',
+      label: 'Color',
+      submenu: CHANNEL_COLORS.map((color, i) => ({
+        id: `color-${i}`,
+        label: COLOR_NAMES[i] ?? color ?? 'No Color',
+        radio: true,
+        checked: (p.channel.color ?? null) === color,
+        onClick: () => p.onColor(color),
+      })),
+    },
+  ];
+  if (p.automationChannelIndex !== null && params.length > 0) {
+    extra.push({
+      id: 'automation-lanes',
+      label: 'Add Automation Lane',
+      submenu: params.map((param) => ({
+        id: `lane-${param.key}`,
+        label: param.name,
+        checked: isChannelAutomationParamActive(autoIndex, p.patternId, param.key),
+        onClick: () => toggleChannelAutomationParam(autoIndex, p.patternId, param.key),
+      })),
+    });
+  }
+  return (
+    <ChannelContextMenu
+      compact
+      extraItems={extra}
+      channelIndex={p.channelIndex}
+      channel={p.channel}
+      patternId={p.patternId}
+      patternLength={p.patternLength}
+      {...p.menuHandlers}
+    />
+  );
+};
+
+export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => {
+  const { channel } = p;
+  const buttonCount = 5 + (p.automationChannelIndex !== null ? 1 : 0);
+  if (!channelHeaderButtonsFit(p.headerWidth, buttonCount, p.labelMinPx)) {
+    return <div className="flex items-center flex-shrink-0 ml-1"><OverflowMenu {...p} /></div>;
+  }
+  return (
+    <div className="flex items-center gap-1 flex-shrink-0 ml-1">
+      {p.automationChannelIndex !== null && (
+        <AutomationParameterPicker inline channelIndex={p.automationChannelIndex} patternId={p.patternId || undefined} buttonTitle="Add automation lane" />
+      )}
+      <ChannelContextMenu
+        channelIndex={p.channelIndex}
+        channel={channel}
+        patternId={p.patternId}
+        patternLength={p.patternLength}
+        {...p.menuHandlers}
+      />
+      <ChannelColorPicker currentColor={channel.color} onColorSelect={p.onColor} />
+      <button data-ui="button"
+        onClick={p.onMute}
+        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${channel.muted ? 'bg-accent-error/20 text-accent-error' : IDLE}`}
+        title={channel.muted ? 'Unmute' : 'Mute'}
+      >
+        {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+      </button>
+      <button data-ui="button"
+        onClick={p.onSolo}
+        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${channel.solo ? 'bg-accent-primary/20 text-accent-primary' : IDLE}`}
+        title={channel.solo ? 'Unsolo' : 'Solo'}
+      >
+        <Headphones size={12} />
+      </button>
+      <button data-ui="button"
+        onClick={p.onCollapse}
+        className={`${CHANNEL_HEADER_BUTTON_CLASS} ${IDLE}`}
+        title="Collapse Channel"
+      >
+        <ChevronLeft size={12} />
+      </button>
+    </div>
+  );
+};
