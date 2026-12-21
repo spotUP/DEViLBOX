@@ -6,6 +6,8 @@
  * single float buffer. We deinterleave into the WebAudio output channels.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class SonixProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -42,12 +44,21 @@ class SonixProcessor extends AudioWorkletProcessor {
     // slots: the C mixes the channels, so none can leave output 0 here.
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
 
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, scopePtr: 0 }),
+      instance: true,
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._sonix_render(p.interleavedPtr, n),
+      replay: ['play', 'stop', 'setSynthParams', 'setSoloChannel', 'setStereoMix', 'setMuteMask'],
+    });
+
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
@@ -63,7 +74,7 @@ class SonixProcessor extends AudioWorkletProcessor {
         break;
 
       case 'swapModule':
-        this.swapModule(data);
+        if (this.playing && this.module) this.songSwap.swap(data);
         break;
 
       case 'play':
@@ -209,29 +220,14 @@ class SonixProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * An edited song takes the place of the playing one without a restart (the 'engine-swap' route): the edited module and
-   * sidecars are opened and run silently for the frames already played, in the blocks they were played in (the driver is
-   * deterministic); from there it plays on at the position the listener is at. sonix_init resets the mix settings, so the
-   * listener's are put back.
-   * shortcut: the catch-up runs in one call (about 1 ms per second played), so an edit late in a long song can drop a few
-   * audio quanta; upgrade to a sliced catch-up like Nuade.worklet.js if that is heard.
+   * Opens an edited song on the swap's spare. sonix_init resets the mix settings, so the listener's are put back.
    */
-  swapModule(data) {
-    if (!this.playing || !this.module) return;
-    const played = this.framesPlayed;
-    if (!this.openSong(data, false)) return;
+  openEdited(data) {
+    if (!this.openSong(data, false)) return false;
     if (typeof this.module._sonix_set_mute_mask === 'function') this.module._sonix_set_mute_mask(this.muteMask >>> 0);
     if (this.soloChannel !== undefined && typeof this.module._sonix_set_solo_channel === 'function') this.module._sonix_set_solo_channel(this.soloChannel);
     if (this.stereoMix !== undefined && typeof this.module._sonix_set_stereo_mix === 'function') this.module._sonix_set_stereo_mix(this.stereoMix);
-    this.updateBufferViews();
-    let left = played;
-    while (left > 0) {
-      const got = this.module._sonix_render(this.interleavedPtr, Math.min(this.bufferSize, left));
-      if (got <= 0) break;
-      left -= got;
-    }
-    this.framesPlayed = played - left;
-    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
+    return true;
   }
 
   addMemfsFile(path, dataArray) {
@@ -488,6 +484,7 @@ class SonixProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
+    this.songSwap.step();
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0];

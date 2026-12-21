@@ -23,6 +23,16 @@ function exactArrayBuffer(b: Buffer): ArrayBuffer {
 export const BLOCK = 128;
 export const SAMPLE_RATE = 44100;
 
+/**
+ * Runs `f` with no node in sight: an emscripten factory looks for its host the moment it is called, which a swap message
+ * may do as well as init (the edited song gets a wasm instance of its own, public/shared/songSwap.js).
+ */
+export function withoutNode<T>(f: () => T): T {
+  const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
+  Object.defineProperty(process, 'versions', { value: {}, configurable: true });
+  try { return f(); } finally { Object.defineProperty(process, 'versions', versions); }
+}
+
 interface Processor {
   port: { onmessage: ((e: { data: unknown }) => void) | null; postMessage(m: unknown): void };
   handleMessage?(data: unknown): Promise<void> | void;
@@ -60,8 +70,7 @@ export async function openWorklet(opts: { dir: string; name: string; factory: st
   if (!Registered) throw new Error('the worklet registered no processor');
   const proc = new (Registered as new () => Processor)();
   const send = async (data: Record<string, unknown>): Promise<void> => {
-    if (proc.handleMessage) await proc.handleMessage(data);
-    else if (proc.port.onmessage) { await proc.port.onmessage({ data }); }
+    await withoutNode(() => (proc.handleMessage ? proc.handleMessage(data) : proc.port.onmessage?.({ data })));
     await new Promise((r) => setTimeout(r, 0));
   };
   // An emscripten bundle that also targets node takes `process.versions.node` for its host and reaches for require(); a worklet is a

@@ -57,8 +57,16 @@ export async function startWorklet(dir: string, stem: string, transform?: JsTran
   };
   new Function(...Object.keys(scope), inlineWorkletImports(clocked ? readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8').replace(/\bcurrentTime\b/g, 'globalThis.__workletClock') : readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8'), dir))(...Object.values(scope));
   const proc = new Processor();
-  const send = async (m: unknown) => { await (proc.handleMessage ?? proc._handleMessage ?? proc._onMessage)!.call(proc, m); };
   const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
+  // No node in sight while a message starts: a swap makes a second wasm instance (public/shared/songSwap.js), and an
+  // emscripten factory looks for its host the moment it is called.
+  const send = async (m: unknown) => {
+    const before = Object.getOwnPropertyDescriptor(process, 'versions')!;
+    Object.defineProperty(process, 'versions', { value: {}, configurable: true });
+    let handled: unknown;
+    try { handled = (proc.handleMessage ?? proc._handleMessage ?? proc._onMessage)!.call(proc, m); } finally { Object.defineProperty(process, 'versions', before); }
+    await handled;
+  };
   Object.defineProperty(process, 'versions', { value: {}, configurable: true });
   try {
     await send({

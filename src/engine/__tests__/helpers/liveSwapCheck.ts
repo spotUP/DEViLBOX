@@ -6,7 +6,8 @@
  * swapModule posts the message the real class posts). The caller's test file has already mocked the engine module so that
  * `getInstance()` returns `globalThis.__liveEngine`. Returned:
  *   before / after : audio the listener hears around the edit
- *   oracleAll      : the edited module (what the next play loads) played from the start, pre + post blocks
+ *   oracleAll      : the edited module (what the next play loads) played from the start, pre + post blocks (the blocks
+ *                    heard while the worklet caught the edited song up are left out)
  *   plainAll       : the unedited module played from the start
  */
 import { readFileSync } from 'node:fs';
@@ -116,16 +117,26 @@ export async function measureLiveSwap(spec: LiveSwapSpec, at: { p: number; ch: n
   // The keystroke alone: the store sends the edit to the engine (sendCellEdits), as in the product. Sending it here as
   // well raced the store's send for the same swap, and the newer call dropped the older one.
   edit();
+  // The worklet brings the edited song to the listener's position while it renders (public/shared/songSwap.js), so the song
+  // plays on from the moment the module is handed over until the swap is reported.
+  let during = 0;
+  const swapDone = () => live.posted.some(isSwap);
+  if (!spec.cellMessage) {
+    for (let waited = 0; waited < SWAP_WAIT_MS && !sent; waited += 20) await new Promise((r) => setTimeout(r, 20));
+    await settle();
+    for (; during < 20_000 && sent && !swapDone(); during++) { live.render(1); await new Promise((r) => setTimeout(r, 0)); }
+  }
   const swapped = await awaitSwap(live, spec.cellMessage ? () => cellsTaken > 0 : undefined);
   if (!swapped && process.env.LS_DEBUG) console.log('[ls] not swapped; worklet posted', JSON.stringify(live.posted.map((m) => [m.type, m.message])), 'swap error', swapError);
   const after = live.render(spec.post);
   (globalThis as { __liveEngine?: unknown }).__liveEngine = undefined;
 
+  const withoutCatchUp = (blocks: Float32Array[]) => [...blocks.slice(0, spec.pre), ...blocks.slice(spec.pre + during)];
   const edited = ((await editedModuleForPlay(liveTrackerSong(), playingDescriptor(liveTrackerSong())!)) ?? sent)!;
   const oracle = await play(spec, (edited instanceof Uint8Array ? edited.slice().buffer : edited) as ArrayBuffer);
-  const oracleAll = oracle.render(spec.pre + spec.post);
+  const oracleAll = withoutCatchUp(oracle.render(spec.pre + during + spec.post));
   const plain = await play(spec, bytes);
-  const plainAll = plain.render(spec.pre + spec.post);
+  const plainAll = withoutCatchUp(plain.render(spec.pre + during + spec.post));
   const editedBytes = edited instanceof Uint8Array ? edited : new Uint8Array(edited);
   const carriesEdit = editedBytes.length !== bytes.byteLength || editedBytes.some((v, i) => v !== new Uint8Array(bytes)[i]);
   return { routeIs, swapped, grew: edited.byteLength > bytes.byteLength, carriesEdit, before, after, oracleAll, plainAll };
