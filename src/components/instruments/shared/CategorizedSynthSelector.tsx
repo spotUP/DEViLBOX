@@ -5,7 +5,7 @@
 
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { useSynthThumbs } from '@hooks/useSynthThumbs';
-import { useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
+import { synthCardStyle, useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { SYNTH_CATEGORIES, getSynthInfo, type SynthInfo } from '@constants/synthCategories';
@@ -314,9 +314,10 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           ${synthLock.isAllowed(synth.type) ? '' : 'opacity-40 cursor-not-allowed'}
           ${isSelected
             ? 'bg-accent-primary/15 border-accent-primary'
-            : 'bg-dark-bgSecondary border-dark-border hover:border-text-muted hover:bg-dark-bgHover'
+            : 'bg-dark-bgSecondary border-dark-border hover:brightness-110'
           }
         `}
+        style={isSelected ? undefined : synthCardStyle(synthColor(synth.type))}
       >
         {/* Selected indicator */}
         {isSelected && (
@@ -410,9 +411,10 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                   flex items-center gap-2 p-2 rounded-lg border text-left transition-all
                   ${isSelected
                     ? 'bg-accent-primary/15 border-accent-primary'
-                    : 'bg-dark-bgSecondary border-dark-border hover:border-text-muted'
+                    : 'bg-dark-bgSecondary border-dark-border hover:brightness-110'
                   }
                 `}
+                style={isSelected ? undefined : synthCardStyle(synthColor(synth.type))}
               >
                 {thumbs[synth.type] ? (
                   <img src={thumbs[synth.type]} alt={synth.name} loading="lazy" className="w-8 h-5 shrink-0 rounded-sm object-cover object-top bg-dark-bgTertiary" />

@@ -2,6 +2,7 @@
  * Store glue for the tracker's per-instrument colours (resolver: stores/instrumentCategoryColors).
  * One table, id -> [text, digits], read by the pattern grid workers and the DOM surfaces.
  */
+import type { CSSProperties } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useInstrumentTypeStore } from '@stores/useInstrumentTypeStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -48,4 +49,13 @@ export function useInstrumentColorTable(): InstrumentColorTable {
 export function useSynthTypeColor(): (type: SynthType) => string {
   useThemeStore((s) => { const c = s.getCurrentTheme().colors; return [c.bgSecondary, c.bgTertiary, c.textSecondary, c.accent, c.accentGlow].join(); });
   return (type) => synthTypeColor(type, useThemeStore.getState().getCurrentTheme());
+}
+
+/** A synth browser card tinted with the synth's colour. Opaque; inline, so it also wins over the silver themes' metal image. */
+export function synthCardStyle(color: string): CSSProperties {
+  const tint = (percent: number, base: string): string => `color-mix(in srgb, ${color} ${percent}%, var(${base}))`;
+  return {
+    backgroundImage: `linear-gradient(to bottom right, ${tint(28, '--color-bg-secondary')}, ${tint(8, '--color-bg-secondary')})`,
+    borderColor: tint(45, '--color-border'),
+  };
 }

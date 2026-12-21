@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { SynthTypeTile, SynthTypeTitle } from '../SynthTypeTile';
 import { synthTypeColor } from '@stores/instrumentCategoryColors';
 import { useThemeStore } from '@stores/useThemeStore';
+import { synthCardStyle } from '@hooks/useInstrumentCategoryColor';
 
 describe('synth panel header colour', () => {
   it('follows the synth type', () => {
@@ -20,6 +21,16 @@ describe('synth panel header colour', () => {
       expect(title).toContain(`color:${color}`);
     }
     expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it('tints a synth browser card in the synth type colour', () => {
+    const color = synthTypeColor('TB303', useThemeStore.getState().getCurrentTheme());
+    const card = renderToStaticMarkup(<div style={synthCardStyle(color)} />);
+    expect(card).toContain(`linear-gradient(to bottom right, color-mix(in srgb, ${color}`);
+    expect(card).toContain('border-color:');
+    for (const file of ['shared/CategorizedSynthSelector.tsx', 'SynthTypeSelector.tsx']) {
+      expect(readFileSync(`src/components/instruments/${file}`, 'utf8'), file).toContain('synthCardStyle(');
+    }
   });
 
   it('no converted panel paints its tile in a fixed accent', () => {

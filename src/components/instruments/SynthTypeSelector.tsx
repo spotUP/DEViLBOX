@@ -13,7 +13,7 @@ import { SYNTH_INFO, ALL_SYNTH_TYPES, getInstrumentSynthInfo, catalogKeyMatches 
 import { getDefaultSonixParams, readSonixSynthParams } from '@engine/sonix/sonixInstrument';
 
 import { Button } from '../ui/Button';
-import { useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
+import { synthCardStyle, useSynthTypeColor } from '@hooks/useInstrumentCategoryColor';
 interface SynthTypeSelectorProps {
   instrument: InstrumentConfig;
 }
@@ -167,9 +167,10 @@ const SynthGridItem: React.FC<{
         p-3 border rounded-lg transition-all text-left
         ${isActive
           ? 'bg-accent-primary/15 border-accent-primary'
-          : 'bg-dark-bgSecondary border-dark-border hover:border-dark-borderLight hover:bg-dark-bgHover'
+          : 'bg-dark-bgSecondary border-dark-border hover:brightness-110'
         }
       `}
+      style={isActive ? undefined : synthCardStyle(color)}
     >
       <div className="flex items-center gap-2 mb-1">
         <span style={isActive ? undefined : { color }}>
