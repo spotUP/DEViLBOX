@@ -2,7 +2,8 @@
  * FIT-ALL-CHANNELS (owner 2026-10-14): a song with many channels scrolled
  * sideways in the tracker. The pattern view now shrinks its text so every
  * channel fits the width (Settings: "Fit all channels in the tracker", on by
- * default), only ever shrinking, and a manual zoom turns it off.
+ * default), down to the smallest readable text (MIN_FIT_SCALE, owner 2026-12-21);
+ * past that the pattern scrolls sideways. A manual zoom turns the fit off.
  *
  * The one wiring test: the real PatternEditorCanvas, its messages to the render
  * worker captured. The pure fit maths lives in fitChannelScale.test.ts.
@@ -27,12 +28,13 @@ vi.mock('@/engine/TrackerReplayer', () => ({
 
 import '@stores';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
+import { MIN_FIT_SCALE } from '@/components/tracker/channelLayout';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
 
-const WIDTH = 1900; // narrower than 12 channels at full size, wider than they need at the font floor (10 px)
+const WIDTH = 1900; // narrower than 10 channels at full size, wider than they need at the font floor (12 px)
 /** The container width jsdom reports; a test may narrow it. */
 let width = WIDTH;
 
@@ -83,15 +85,15 @@ describe('the tracker pattern view fits every channel to the width', () => {
   });
   afterEach(cleanup);
 
-  it('12 channels shrink to fit; 4 grow to fill the width (capped at 2); a manual zoom turns the fit off', async () => {
-    withChannels(12);
+  it('10 channels shrink to fit; 4 grow to fill the width (capped at 2); a manual zoom turns the fit off', async () => {
+    withChannels(10);
     let view = await mount();
     const scale = workerScale();
     expect(scale).toBeLessThan(1);
-    expect(scale).toBeGreaterThan(0);
+    expect(scale).toBeGreaterThan(MIN_FIT_SCALE);
     const layout = lastLayout();
-    const end = layout.offsets[11] + layout.widths[11];
-    expect(layout.offsets).toHaveLength(12);
+    const end = layout.offsets[9] + layout.widths[9];
+    expect(layout.offsets).toHaveLength(10);
     expect(end).toBeLessThanOrEqual(WIDTH); // every channel on screen, no sideways scroll
     expect(useUIStore.getState().trackerScale).toBe(scale); // rows shrink with it
     expect(lastRowHeight()).toBe(Math.round(24 * scale));
@@ -119,18 +121,18 @@ describe('the tracker pattern view fits every channel to the width', () => {
     expect(workerScale()).toBe(0.5);
   });
 
-  // Owner 2026-10-18: "it is not scaled to fit i see 6,5 channels during the jingle", and 2026-10-20:
-  // "the last channel is not fully visible" in a song. Both hit the old 10 px font floor; fit has no floor now.
-  it('10 channels in an 850 px editor all fit below a 10 px font, for a song and for the jingle', async () => {
-    width = 850; // 10 channels need text smaller than 10 px here
+  // Owner 2026-12-21: "the fit mode needs to stay within readable text size". This replaces the 2026-10-20
+  // rule that every channel is on screen however small the text gets.
+  it('10 channels in an 850 px editor stop at the smallest readable text and scroll, for a song and for the jingle', async () => {
+    width = 850; // 10 channels would need text smaller than 12 px here
     for (const jingle of [false, true]) {
       act(() => { useUIStore.getState().setJingleActive(jingle); });
       withChannels(10);
       const view = await mount();
-      expect(workerScale()).toBeLessThan(10 / 14);
+      expect(workerScale()).toBe(MIN_FIT_SCALE);
       const layout = lastLayout();
       expect(layout.offsets).toHaveLength(10);
-      expect(layout.offsets[9] + layout.widths[9]).toBeLessThanOrEqual(width); // every channel on screen
+      expect(layout.offsets[9] + layout.widths[9]).toBeGreaterThan(width); // past the right edge: scrolls
       view.unmount(); cleanup();
     }
     act(() => { useUIStore.getState().setJingleActive(false); });

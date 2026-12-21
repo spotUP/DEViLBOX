@@ -199,6 +199,8 @@ export interface FittedChannelWidths {
  * out: none). Fit stops shrinking once a channel would go below it (scale
  * floor, at most 1) and every width is held at it, so with many channels the
  * pattern scrolls instead of the headers overflowing (owner 2026-12-21).
+ * `minFitScale` is the readable-text floor of a view that can scroll sideways;
+ * a view that cannot (the DJ deck) passes 0, or its last channels are cut off.
  */
 export function fitAndStretchChannelWidths(
   minWidths: readonly number[],
@@ -208,11 +210,12 @@ export function fitAndStretchChannelWidths(
   manualScale: number = 1,
   maxFitScale: number = 1,
   headerMinPx: readonly number[] = [],
+  minFitScale: number = MIN_FIT_SCALE,
 ): FittedChannelWidths {
   // Fit on: the scale that fills the width. Fit off: the hand-set zoom (1 = the base font).
   let scaleFloor = 0;
   minWidths.forEach((w, i) => { if (w > 0 && (headerMinPx[i] ?? 0) > 0) scaleFloor = Math.max(scaleFloor, Math.min(1, headerMinPx[i] / w)); });
-  const scale = fit ? Math.max(MIN_FIT_SCALE, scaleFloor, fitChannelScale(minWidths, leftEdge, availableWidth, maxFitScale)) : manualScale;
+  const scale = fit ? Math.max(minFitScale, scaleFloor, fitChannelScale(minWidths, leftEdge, availableWidth, maxFitScale)) : manualScale;
   const scaled = minWidths.map((w, i) => (w <= 0 ? w : Math.max(scale === 1 ? w : Math.floor(w * scale), headerMinPx[i] ?? 0)));
   const edge = Math.floor(leftEdge * scale);
   return { scale, leftEdge: edge, widths: stretchChannelWidths(scaled, edge, availableWidth) };

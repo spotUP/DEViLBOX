@@ -181,7 +181,8 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
       noteWidth + 4 + (showVolumeRef.current ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4)
       + (effColsRef.current[i] ?? 2) * effectCellWidth(CHAR_WIDTH, notationsRef.current[i]);
     const minWidths   = Array.from({ length: nc }, (_, i) => (isChannelVisible(maskRef.current, i) ? contentWidth(i) + 16 : 0));
-    const fitted      = fitAndStretchChannelWidths(minWidths, LINE_NUMBER_WIDTH, w, fitDeckRef.current, 1);
+    // No readable-text floor (last argument 0): this view cannot scroll sideways, so the floor would cut channels off.
+    const fitted      = fitAndStretchChannelWidths(minWidths, LINE_NUMBER_WIDTH, w, fitDeckRef.current, 1, 1, [], 0);
     const offsets: number[] = [];
     let x = fitted.leftEdge;
     for (const cw of fitted.widths) { offsets.push(x); x += cw; }
