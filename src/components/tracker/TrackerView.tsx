@@ -756,17 +756,16 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         {isWide && (
           <ResponsivePanel id="instrument-list" title="Instruments" phone="hide">
           <HorizontalReveal open={showInstrumentPanel} className="flex-shrink-0">
-            <div ref={instrumentListPanelRef} style={{ width: instrumentListWidth }}
+            <div ref={instrumentListPanelRef} style={{ maxWidth: instrumentListWidth }}
               className={`flex-shrink-0 flex flex-col overflow-hidden ${
-              // A dragged width is fixed too, so it can be the query container as well.
-              instrumentListWidth !== undefined ? 'instrument-panel' :
               // The container query that hides the badges is scoped to the
               // fullscreen panel ONLY, because that is the one with a fixed
               // width. The normal panel is w-fit: its width follows its content,
               // so making it a query container would be circular — hiding the
               // badges would shrink the content, which shrinks the panel, which
               // keeps them hidden for good.
-              editorFullscreen ? 'instrument-panel w-56' : 'w-fit min-w-[12rem]'}`}>
+              // A dragged width is the most the panel may take, never empty space beside the columns.
+              editorFullscreen ? 'instrument-panel w-56' : instrumentListWidth !== undefined ? 'w-fit' : 'w-fit min-w-[12rem]'}`}>
               <InstrumentList
                 variant="ft2"
                 showPreviewOnClick={true}
