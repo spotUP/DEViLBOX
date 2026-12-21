@@ -46,17 +46,20 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
+      e.stopPropagation();
       doCancel();
     } else if (e.key === 'Enter') {
       e.preventDefault(); // Prevent button click from also firing
+      e.stopPropagation();
       doConfirm();
     }
   }, [doCancel, doConfirm]);
 
   useEffect(() => {
     if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      return () => window.removeEventListener('keydown', handleKeyDown);
+      // Window capture runs before a dialog underneath, which listens on document capture
+      window.addEventListener('keydown', handleKeyDown, { capture: true });
+      return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
     }
   }, [isOpen, handleKeyDown]);
 

@@ -15,11 +15,6 @@ export const DEVILBOX_TIPS: Tip[] = [
     category: 'workflow'
   },
   {
-    title: "Interactive Latency",
-    content: "Go to Settings > Engine and set Latency to 'Interactive' (10ms) for the snappiest response when playing live.",
-    category: 'performance'
-  },
-  {
     title: "Dub Siren Expression",
     content: "The Akai joystick is hard-mapped for sirens! X-axis controls frequency, and Y-axis controls LFO rate.",
     category: 'midi'
@@ -191,7 +186,7 @@ export const DEVILBOX_TIPS: Tip[] = [
   },
   {
     title: "Custom Keymaps",
-    content: "Prefer FastTracker 2 or Impulse Tracker keybindings? You can switch the tracker emulation mode in Settings > Interface.",
+    content: "Prefer FastTracker 2 or Impulse Tracker keybindings? You can switch the tracker emulation mode in Settings > Input.",
     category: 'workflow'
   },
   {

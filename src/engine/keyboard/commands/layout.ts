@@ -113,17 +113,6 @@ export function toggleRegisterView(): boolean {
   return true;
 }
 
-export function toggleTrackScopes(): boolean {
-  useUIStore.getState().toggleOscilloscopeVisible();
-  const visible = useUIStore.getState().oscilloscopeVisible;
-  useUIStore.getState().setStatusMessage(`Track scopes: ${visible ? 'ON' : 'OFF'}`, false, 1000);
-  return true;
-}
-
-export function toggleMasterSpectrum(): boolean {
-  return toggleTrackScopes();
-}
-
 export function maximizePanel(): boolean {
   const { activePanel } = useUIStore.getState();
   useUIStore.setState({ visiblePanels: [activePanel] });
@@ -172,13 +161,6 @@ export function toggleBottomFrame(): boolean {
   useUIStore.getState().toggleKnobPanelCollapsed();
   const collapsed = useUIStore.getState().knobPanelCollapsed;
   useUIStore.getState().setStatusMessage(`Knob panel: ${collapsed ? 'hidden' : 'shown'}`, false, 1000);
-  return true;
-}
-
-export function toggleUpperFrame(): boolean {
-  useUIStore.getState().toggleOscilloscopeVisible();
-  const visible = useUIStore.getState().oscilloscopeVisible;
-  useUIStore.getState().setStatusMessage(`Oscilloscope: ${visible ? 'shown' : 'hidden'}`, false, 1000);
   return true;
 }
 

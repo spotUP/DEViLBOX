@@ -108,8 +108,8 @@ import {
   loadLayout1, loadLayout2, loadLayout3, loadLayout4, loadLayout5, loadLayout6, loadLayout7, loadLayout8,
   saveLayout1, saveLayout2, saveLayout3, saveLayout4, saveLayout5, saveLayout6, saveLayout7, saveLayout8,
   toggleDiskBrowser, toggleInstrumentPanel, toggleSamplePanel, toggleMixerPanel, toggleAutomationPanel, toggleRegisterView, toggleLogViewer,
-  toggleTrackScopes, toggleMasterSpectrum, maximizePanel, restorePanelSizes, focusNextPanel, focusPrevPanel,
-  toggleBottomFrame, toggleUpperFrame, cycleGlobalView, resetLayout
+  maximizePanel, restorePanelSizes, focusNextPanel, focusPrevPanel,
+  toggleBottomFrame, cycleGlobalView, resetLayout
 } from '@engine/keyboard/commands/layout';
 import {
   showAbout, showKeyboardHelp, openManual, panic, centerCursor,
@@ -624,15 +624,12 @@ function initializeRegistry() {
     { name: 'toggle_log_viewer', contexts: ['global'], handler: toggleLogViewer, description: 'Toggle log viewer' },
     { name: 'toggle_register_view', contexts: ['global'], handler: toggleRegisterView, description: 'Toggle register view' },
     { name: 'toggle_automation_panel', contexts: ['global'], handler: toggleAutomationPanel, description: 'Toggle automation panel' },
-    { name: 'toggle_track_scopes', contexts: ['global'], handler: toggleTrackScopes, description: 'Toggle track scopes' },
-    { name: 'toggle_master_spectrum', contexts: ['global'], handler: toggleMasterSpectrum, description: 'Toggle master spectrum' },
     { name: 'maximize_panel', contexts: ['global'], handler: maximizePanel, description: 'Maximize panel' },
     { name: 'restore_panel_sizes', contexts: ['global'], handler: restorePanelSizes, description: 'Restore panel sizes' },
     { name: 'reset_layout', contexts: ['global'], handler: resetLayout, description: 'Reset layout (panels home and shown)' },
     { name: 'focus_next_panel', contexts: ['global'], handler: focusNextPanel, description: 'Focus next panel' },
     { name: 'focus_prev_panel', contexts: ['global'], handler: focusPrevPanel, description: 'Focus prev panel' },
     { name: 'toggle_bottom_frame', contexts: ['global'], handler: toggleBottomFrame, description: 'Toggle bottom frame' },
-    { name: 'toggle_upper_frame', contexts: ['global'], handler: toggleUpperFrame, description: 'Toggle upper frame' },
     { name: 'cycle_global_view', contexts: ['global'], handler: cycleGlobalView, description: 'Cycle global view' },
     
     // === MISC COMMANDS ===
@@ -1636,7 +1633,6 @@ function initializeRegistry() {
       useUIStore.getState().setStatusMessage('Timing mode: BPM/Speed in transport', false, 1000);
       return true;
     }, description: 'Toggle timing mode' },
-    { name: 'toggle_vu_meter_mode', contexts: ['global'], handler: toggleTrackScopes, description: 'Toggle VU meter mode' },
     { name: 'highlight_current_line', contexts: ['pattern'], handler: toggleRowHighlight, description: 'Highlight current line' },
 
     // === VIEW SCHEME ===

@@ -374,7 +374,7 @@ interface ThemeStore {
   resetCustomTheme: () => void;
   copyThemeToCustom: (themeId: string) => void;
 
-  /** Per-format editor themes. On by default; the Settings switch "Use default theme everywhere" is its inverse. */
+  /** Per-format editor themes. On by default; the Settings switch "Format themes" sets it. */
   formatThemesEnabled: boolean;
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;

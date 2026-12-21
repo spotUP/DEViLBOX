@@ -69,6 +69,16 @@ describe('one-off overlays own the keyboard', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(execute).not.toHaveBeenCalled();
   });
+
+  it('Escape in a confirmation closes only the confirmation, not the dialog under it', () => {
+    const closeUnder = vi.fn();
+    const closeConfirm = vi.fn();
+    render(<DownloadModal isOpen onClose={closeUnder} />);
+    render(<ConfirmDialog isOpen title="t" message="m" onConfirm={noop} onClose={closeConfirm} />);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(closeConfirm).toHaveBeenCalledTimes(1);
+    expect(closeUnder).not.toHaveBeenCalled();
+  });
 });
 
 describe('dialogOwnsKeyboard (tracker note gate)', () => {

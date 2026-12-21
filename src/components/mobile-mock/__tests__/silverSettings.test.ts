@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { useThemeStore } from '@stores/useThemeStore';
+import { useThemeStore, formatThemeActive } from '@stores/useThemeStore';
+import { themePickerOptions, themePickerValue } from '@hooks/dialogs/useSettingsDialog';
 import { silverLightOf } from '../mobileMockFlag';
 import { silverTheme } from '../silverAppLook';
 
@@ -26,5 +27,24 @@ describe('a Silver 303 look picked in Settings', () => {
     expect(css).toContain('[style*="background: var(--color-bg"]');
     // No floating bar: the panel light is a Settings row.
     expect(document.body.textContent).not.toContain('Panel light');
+  });
+});
+
+describe('the Settings Theme picker', () => {
+  it('lists each Silver 303 light as its own theme after the app themes', () => {
+    const labels = themePickerOptions([{ id: 'modern', name: 'Modern' }]).map((option) => option.label);
+    expect(labels).toEqual(['Modern', 'Silver 303 Day', 'Silver 303 Night', 'Silver 303 Night Colour']);
+  });
+  it('maps every stored Silver id, the colour night with its lamp colour included, to its entry', () => {
+    const values = themePickerOptions([]).map((option) => option.value);
+    for (const id of [silverTheme('day').id, silverTheme('night').id, silverTheme('colour', '#ff8800').id]) {
+      expect(values).toContain(themePickerValue({ currentThemeId: id, previousThemeId: 'modern', hardcoreMode: false }));
+    }
+    expect(themePickerValue({ currentThemeId: 'modern', previousThemeId: 'modern', hardcoreMode: false })).toBe('modern');
+  });
+  it('Format themes off: no format theme applies', () => {
+    const state = { currentThemeId: 'modern', defaultThemeOnly: false };
+    expect(formatThemeActive({ ...state, formatThemesEnabled: true })).toBe(true);
+    expect(formatThemeActive({ ...state, formatThemesEnabled: false })).toBe(false);
   });
 });

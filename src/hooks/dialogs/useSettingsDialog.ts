@@ -10,7 +10,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useUIStore } from '@stores/useUIStore';
 import { useThemeStore } from '@stores/useThemeStore';
 import { activeFormatThemeKey, formatThemeRegistry } from '@stores/formatTheme';
-import { showSilverLight, silverLightOf } from '@components/mobile-mock/mobileMockFlag';
+import { showSilverLight, silverLightOf, SILVER_LIGHTS, SILVER_LIGHT_LABELS, SILVER_THEME_ID } from '@components/mobile-mock/mobileMockFlag';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useKeyboardStore } from '@stores/useKeyboardStore';
 import { useEditorStore } from '@stores/useEditorStore';
@@ -22,8 +22,20 @@ import { getASIDDeviceManager, isASIDSupported } from '@lib/sid/ASIDDeviceManage
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-/** The Theme select's value for the Silver 303 looks (their theme ids change with the panel light). */
-export const SILVER_THEME_OPTION = 'silver-303';
+/**
+ * The Theme select's entries: every app theme, then each Silver 303 light as its own theme.
+ * A Silver entry's value is `silver-mock-<light>`; the colour night's stored id adds a lamp colour, so the
+ * picker value is rebuilt from the light (themePickerValue) and stored ids need no migration.
+ */
+export const themePickerOptions = (appThemes: readonly { id: string; name: string }[]): { value: string; label: string }[] => [
+  ...appThemes.map((theme) => ({ value: theme.id, label: theme.name })),
+  ...SILVER_LIGHTS.map((light) => ({ value: `${SILVER_THEME_ID}${light}`, label: `Silver 303 ${SILVER_LIGHT_LABELS[light]}` })),
+];
+export const themePickerValue = (s: { currentThemeId: string; previousThemeId: string; hardcoreMode: boolean }): string => {
+  const light = silverLightOf(s.currentThemeId);
+  if (light) return `${SILVER_THEME_ID}${light}`;
+  return s.hardcoreMode ? s.previousThemeId : s.currentThemeId;
+};
 /** Every format theme key, for the Settings try-out select. */
 export const FORMAT_THEME_KEYS = Object.keys(formatThemeRegistry.formats).sort();
 
@@ -131,11 +143,15 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const hardcoreSkinId = useThemeStore((s) => s.hardcoreSkinId);
   const setHardcoreSkin = useThemeStore((s) => s.setHardcoreSkin);
   const previousThemeId = useThemeStore((s) => s.previousThemeId);
-  const defaultThemeEverywhere = useThemeStore((s) => !s.formatThemesEnabled);
+  const formatThemesEnabled = useThemeStore((s) => s.formatThemesEnabled);
   const setFormatThemesEnabled = useThemeStore((s) => s.setFormatThemesEnabled);
-  // The Silver 303 looks are one Theme entry plus a Panel light; they replace the theme, never layer on it.
+  // Each Silver 303 light is its own Theme entry; it replaces the theme, never layers on it.
   const silverLight = silverLightOf(currentThemeId);
-  const pickTheme = (id: string) => (id === SILVER_THEME_OPTION ? void showSilverLight(silverLight ?? 'day') : setTheme(id));
+  const pickTheme = (id: string) => {
+    const light = silverLightOf(id);
+    if (light) void showSilverLight(light);
+    else setTheme(id);
+  };
   // Try-out of a format theme without loading a song of that format; the next loaded song sets its own.
   const formatThemeKey = useThemeStore((s) => activeFormatThemeKey(s.activeFormatKeys) ?? '');
   const tryFormatTheme = (key: string) => {
@@ -352,8 +368,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     // Theme store
     currentThemeId, setTheme, themeMode, setThemeMode, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
-    defaultThemeEverywhere, setFormatThemesEnabled,
-    silverLight, pickTheme, showSilverLight, formatThemeKey, tryFormatTheme,
+    formatThemesEnabled, setFormatThemesEnabled,
+    silverLight, pickTheme, formatThemeKey, tryFormatTheme,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,

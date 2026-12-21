@@ -29,7 +29,7 @@ export function silverLookFor(search: string): SilverLight | null {
 
 /** Theme ids of the Silver 303 looks start with this: `silver-mock-<light>`, the colour night adds `-<lamp colour>`. */
 export const SILVER_THEME_ID = 'silver-mock-';
-export const SILVER_LIGHT_LABELS: Record<SilverLight, string> = { day: 'Day', night: 'Night', colour: 'Night with instrument colour' };
+export const SILVER_LIGHT_LABELS: Record<SilverLight, string> = { day: 'Day', night: 'Night', colour: 'Night Colour' };
 
 /** The panel light of a Silver 303 theme id, null for every other theme. */
 export function silverLightOf(themeId: string): SilverLight | null {

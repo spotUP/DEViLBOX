@@ -7,7 +7,6 @@ import React, { useState } from 'react';
 import { X, Keyboard, Search } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { themes, hardcoreThemes, THEME_TOKEN_GROUPS } from '@stores/useThemeStore';
-import { SILVER_LIGHTS, SILVER_LIGHT_LABELS, type SilverLight } from '@components/mobile-mock/mobileMockFlag';
 import { type SIDEngineType } from '@stores/useSettingsStore';
 import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
@@ -23,7 +22,8 @@ import { KKLightGuidePanel } from '@components/midi/KKLightGuidePanel';
 import { MIDIToolbarDropdown } from '@components/midi/MIDIToolbarDropdown';
 import {
   useSettingsDialog,
-  SILVER_THEME_OPTION,
+  themePickerOptions,
+  themePickerValue,
   FORMAT_THEME_KEYS,
   SETTINGS_TABS,
   KEYBOARD_SCHEMES,
@@ -37,6 +37,7 @@ import { AIKeysPanel } from '@components/ai/AIKeysPanel';
 import { PlaybackEnginesPanel } from '@components/dialogs/PlaybackEnginesPanel';
 import { SettingsSection, SettingRow, SettingsVisibleSectionsContext } from '@components/dialogs/SettingsSection';
 import { notify } from '@stores/useNotificationStore';
+import { showConfirm } from '@stores/useConfirmStore';
 import { SIDPlaybackSettings } from '@components/dialogs/SIDPlaybackSettings';
 import { SIDFilterSettings } from '@components/dialogs/SIDFilterSettings';
 import { SIDStereoSettings } from '@components/dialogs/SIDStereoSettings';
@@ -185,9 +186,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               <SettingsSection id="danger-zone" title="Reset">
                 <SettingRow label="Clear All State" description="Clears all state and resets to factory defaults. Your project is lost if not exported">
                   <Button variant="danger" size="sm"
-                    onClick={() => {
-                      if (!confirm('Clear all app state and reload?')) return;
-                      s.handleClearState();
+                    onClick={async () => {
+                      const ok = await showConfirm({
+                        title: 'Clear all state',
+                        message: 'This clears all state and resets to factory defaults. Your project is lost if not exported.',
+                        confirmLabel: 'Clear and Reload',
+                        danger: true,
+                      });
+                      if (ok) s.handleClearState();
                     }}>
                     Clear All State and Reload
                   </Button>
@@ -202,22 +208,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               <SettingsSection id="theme" title="Theme">
                 <SettingRow label="Theme">
                   <CustomSelect
-                    value={s.silverLight ? SILVER_THEME_OPTION : s.hardcoreMode ? s.previousThemeId : s.currentThemeId}
+                    value={themePickerValue(s)}
                     onChange={(v) => s.pickTheme(v)}
-                    options={[...themes.map((theme) => ({ value: theme.id, label: theme.name })), { value: SILVER_THEME_OPTION, label: 'Silver 303' }]}
+                    options={themePickerOptions(themes)}
                   />
                 </SettingRow>
-
-                {/* The Silver 303 look's light. It replaces the theme, so theme mode and format themes are off with it. */}
-                {s.silverLight && (
-                  <SettingRow label="Panel light">
-                    <CustomSelect
-                      value={s.silverLight}
-                      onChange={(v) => void s.showSilverLight(v as SilverLight)}
-                      options={SILVER_LIGHTS.map((light) => ({ value: light, label: SILVER_LIGHT_LABELS[light] }))}
-                    />
-                  </SettingRow>
-                )}
 
                 {/* "As designed" leaves every theme's own colours untouched; Dark and Light
                     generate the other variant of a theme that is not in that mode. */}
@@ -246,9 +241,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   </>
                 )}
 
-                {/* Off: a loaded song's format theme applies. On: the theme above applies to every format. */}
-                <SettingRow label="Use default theme everywhere" description="Off: a loaded song's format theme applies">
-                  <Toggle label="" value={s.defaultThemeEverywhere} onChange={(v) => s.setFormatThemesEnabled(!v)} size="sm" />
+                {/* On: a loaded song's format editor keeps its own format theme. Off: the theme above applies everywhere. */}
+                <SettingRow label="Format themes" description="On: each format editor keeps its own theme. Off: the theme above is used everywhere">
+                  <Toggle label="" value={s.formatThemesEnabled} onChange={s.setFormatThemesEnabled} size="sm" />
                 </SettingRow>
 
                 {/* Try a format theme without loading a song of that format. */}
