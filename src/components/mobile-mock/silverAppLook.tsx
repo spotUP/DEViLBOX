@@ -299,7 +299,7 @@ ${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;
 ${RANGE}:focus-visible${thumb}{background-image:${ridge(90)},${image(cleanDown)}!important}
 ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px', '-9px')}}`;
   // The level meter: an LED ladder behind a dark window. The segments read these tokens inline, so the frame loop is untouched.
-  const meter = `--color-bg-tertiary:${night ? '#2c0812' : '#3a0a1c'};--color-success:${night ? 'var(--hwl-key)' : '#f4554f'};--color-warning:${night ? 'var(--hwl-key)' : '#f4554f'};--color-error:${night ? '#fff3ec' : '#ffd2c8'};background-color:${night ? '#000' : '#101012'}!important;border-radius:1px;box-shadow:0 0 0 2px ${night ? '#000' : '#101012'},0 0 0 3px ${night ? '#000' : '#121214'},1px 1px 0 3px ${night ? wash(0.3) : '#f7f5fa'}`;
+  const meter = `--color-bg-tertiary:${night ? '#2c0812' : '#3a0a1c'};--color-success:#ff5f56;--color-warning:#ff5f56;--color-error:#ff9488;background-color:${night ? '#000' : '#101012'}!important;border-radius:1px;box-shadow:0 0 0 2px ${night ? '#000' : '#101012'},0 0 0 3px ${night ? '#000' : '#121214'},1px 1px 0 3px ${night ? wash(0.3) : '#f7f5fa'}`;
   const window_ = night
     ? `color:${NIGHT_DISPLAY};background-color:${LCD_NIGHT.window};background-image:linear-gradient(180deg,${LCD_NIGHT.glassTop} 0,${LCD_NIGHT.window} 7px);border:1px solid #000;box-shadow:inset 2px 3px 4px rgba(0,0,0,.7),1px 1px 2px ${wash(0.32)};transform:none`
     : 'color:#121214;background-color:#bcc4ba;background-image:linear-gradient(180deg,#a3aba2 0,#bcc4ba 7px);border:1px solid #1c1c20;box-shadow:inset 2px 3px 4px rgba(0,0,0,.45),0 1px 0 #f7f5fa,0 -1px 0 #8f8c93;transform:none';
@@ -373,10 +373,10 @@ ${rangeCss('::-moz-range-track', '::-moz-range-thumb', '')}
 ${ROOT} [data-ui=fader-slot]{border-radius:1px!important;${slotCut}}
 ${ROOT} [data-ui=fader-cap]{${cap(180)};transition:none!important}
 ${ROOT} [data-ui=fader-cap]>*{display:none}
-/* The small stem fader, the detent mark, the scratch level in the slot, the cut slot (lit like a switched-on toggle), a progress slot and a single lamp. */
+/* The small stem fader, the detent mark (a printed tick on each side of the slot, never a bar across it), the scratch level in the slot, the cut slot (lit like a switched-on toggle), a progress slot and a single lamp. */
 ${ROOT} [data-ui=fader-cap][data-mini]{height:6px!important;margin-bottom:-2px}
 ${ROOT} [data-ui=fader-fill]{background-color:transparent!important}
-${ROOT} [data-ui=fader-mark]{background-color:${night ? wash(0.5) : '#121214'}!important}
+${ROOT} [data-ui=fader-mark]{background:linear-gradient(90deg,${ink} 0 7px,transparent 7px calc(100% - 7px),${ink} calc(100% - 7px))!important}
 ${ROOT} [data-ui=fader-level]{background-color:${lamp}!important;border-radius:1px!important;opacity:.7;transition:none!important}
 ${ROOT} [data-ui=fader-slot][data-cut]{background-color:${lamp}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)!important}
 ${ROOT} [data-ui=progress]{border-radius:1px!important;${slotCut}}
@@ -388,6 +388,8 @@ ${ROOT} [data-ui=lamp][data-on=peak]{background-color:#fff3ec!important}
 ${ROOT} [data-ui=print]{color:${ink}!important;opacity:1!important}
 ${ROOT} [data-ui=meter]{${meter}}
 ${ROOT} [data-ui=meter]>div[style]{background-image:none!important} /* [style] lifts this above the inline-surface flake rule */
+/* A lit segment is the one whose inline colour is a level token; it glows like the lit keys. */
+${ROOT} [data-ui=meter]>div:is([style*="--color-success"],[style*="--color-warning"],[style*="--color-error"]){box-shadow:0 0 6px 1px rgba(255,95,86,.6)!important}
 ${physicalCss}
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */
 ${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important}
