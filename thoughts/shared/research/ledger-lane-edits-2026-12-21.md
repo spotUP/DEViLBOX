@@ -31,7 +31,7 @@ instrument. `mergeLatest` in `SynthTypeDispatcher.tsx` now keeps the latest inst
 undo and selecting another instrument still work. Commit d6bbcc3441. The test covers 18 formats, and all 18 fail with the
 old merge.
 
-## SynTracker knob edits are heard late (SYNTRACKER-EDIT-DELAY), open
+## SynTracker knob edits are heard late (SYNTRACKER-EDIT-DELAY), fixed, not heard in the browser
 
 Not the merge above. Two delays add up. Measured in Node with `autumn melodies.synmod`, by temporary tests that are deleted:
 
@@ -50,6 +50,19 @@ Not the merge above. Two delays add up. Measured in Node with `autumn melodies.s
 
 Not measured: the browser, and the UADE route.
 
-Possible fix for 1: send the first edit at once, then at a steady rate, then the last. Late in a song this is not enough,
-because a newer module replaces one that is still catching up. Part 2 needs a direct write of the instrument record into
-the playing module, or a saved player state to start from. Neither was examined.
+Fix for 1 (265114f077): the first edit is sent at once, then one export per 300 ms while edits keep coming, then the last.
+
+Fix for 2 (18eb589e15). The violated invariant: every edit sent, or a newer one, reaches the output within a bounded time,
+also while more edits arrive, and always from a state the real player reached by playing. A new module replaced the one
+still catching up, so sends closer together than the catch-up never took over. Now the running catch-up finishes and the
+newest module sent meanwhile follows it. An edit waits for at most one other catch-up, so the longest delay is about twice
+the times in the table. `nuadeSteadyEditsReachTheOutput.test.ts` sends 15 modules one minute into the song, three per
+catch-up: none took over while sending before the fix; the final output equals a single swap of the last module.
+
+Judged and not done: saving the replayer state at intervals and catching up from there. The saved state belongs to the
+unedited module, and an edited record may already have changed voices, counters or samples before that point, so the state
+is not one the real player would reach. It would also need C changes (`nuade_arena.c` holds one playing and one next song).
+
+Other engines on the same send path, by reading: Sonix and Hippel/CoSo (TFMX worklet) do the whole catch-up inside one
+message. They cannot starve, but they may drop audio late in a song (ledger row SWAP-CATCH-UP-BLOCKS-AUDIO). 8 Voices
+replaces the bytes in place. AProSys plays on nuade and gets this fix.
