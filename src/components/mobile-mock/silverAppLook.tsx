@@ -346,6 +346,10 @@ ${KEY}:not([data-led][aria-pressed=true]){color:${ink}!important}
 ${KEY}[aria-pressed=false]{background-image:${lampOff},${image(cleanKey)}!important}
 ${KEY}[aria-pressed=true]{${important(cleanDown)};background-image:${lampOn},${image(cleanDown)}!important}
 ${KEY}[data-led][aria-pressed=true]{background-image:radial-gradient(${lampAt},#fff 0,currentColor 1.2px,currentColor 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px),${image(cleanDown)}!important}
+/* A loop or cue key lights its whole face when on: a corner lamp is too faint to read in the middle of a set. */
+${KEY}[data-lit][aria-pressed=true]:not([data-led]){color:#ff5f56!important}
+${KEY}[data-lit][aria-pressed=true]{background-color:currentColor!important;background-image:none!important;-webkit-text-fill-color:#1a1a1d!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.45),0 0 9px 1px currentColor!important}
+${KEY}[data-lit][aria-pressed=true] svg{color:#1a1a1d!important}
 ${ROOT} button[data-pad-id] span{color:${ink}!important}
 ${ROOT} [data-dj-set-panel]{border-radius:2px!important;${important(`${step},${cast}`)}}
 ${ROOT} .toggle-switch{${slot}}

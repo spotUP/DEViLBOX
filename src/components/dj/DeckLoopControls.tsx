@@ -170,6 +170,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
       {/* Loop ON/OFF toggle — strong ring when active */}
       <button
         onClick={handleLoopToggle}
+        data-ui="key" data-lit="" aria-pressed={loopActive}
         className={`
           relative flex items-center justify-center font-mono text-xs font-bold
           rounded-sm transition-all duration-100 select-none
@@ -191,6 +192,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
         <div className="flex items-center gap-1 flex-1 min-w-0">
           <button
             onClick={handleSetLoopIn}
+            data-ui="key" data-lit="" aria-pressed={audioLoopIn !== null}
             className={`
               flex items-center justify-center font-mono font-bold
               transition-all duration-75 select-none rounded-l-sm
@@ -206,6 +208,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
           </button>
           <button
             onClick={handleSetLoopOut}
+            data-ui="key" data-lit="" aria-pressed={audioLoopOut !== null}
             className={`
               flex items-center justify-center font-mono font-bold
               transition-all duration-75 select-none
@@ -226,6 +229,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
               <button
                 key={bars}
                 onClick={() => handleAutoLoop(bars)}
+                data-ui="key" data-lit="" aria-pressed={isThisBar}
                 className={`
                   flex items-center justify-center font-mono font-bold
                   transition-all duration-75 select-none
@@ -262,6 +266,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
               <button
                 key={size}
                 onClick={() => handleSizeChange(size)}
+                data-ui="key" data-lit="" aria-pressed={isActive}
                 className={`
                   flex-1 flex items-center justify-center font-mono font-bold
                   transition-all duration-75 select-none
@@ -288,6 +293,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
       {/* Slip mode toggle — amber ring when active */}
       <button
         onClick={handleSlipToggle}
+        data-ui="key" data-lit="" aria-pressed={slipEnabled}
         className={`
           relative flex items-center justify-center font-mono text-xs font-bold
           rounded-sm transition-all duration-100 select-none

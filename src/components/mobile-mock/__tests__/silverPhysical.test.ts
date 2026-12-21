@@ -58,6 +58,8 @@ describe('silver physical controls', () => {
       }
       // A key with an inline colour keeps that colour only as its lamp and print; the face is the key cap.
       expect(css).toMatch(/\[data-ui=key\]\[data-led\]\[aria-pressed=true\]\{background-image:radial-gradient\([^{}]*currentColor/);
+      // Loop and cue keys light the whole face when on, not only the corner lamp.
+      expect(css).toMatch(/\[data-ui=key\]\[data-lit\]\[aria-pressed=true\]\{background-color:currentColor!important;background-image:none/);
       expect(css).toMatch(/\[data-ui=key\]\[aria-pressed=false\]\{background-image:radial-gradient/);
       // A declared button is a key at any width, but a left-aligned row is still not one.
       const button = /\[data-ui=button\]:not\(\.btn-ghost,([^[]*)\[role=tab\]/.exec(css)?.[1] ?? '';

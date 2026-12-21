@@ -110,6 +110,7 @@ export const DeckCuePoints: React.FC<DeckCuePointsProps> = ({ deckId }) => {
           onClick={(e) => handleClick(i, e)}
           data-ui="key"
           data-led=""
+          data-lit=""
           aria-pressed={cue !== null}
           className="flex-1 h-6 rounded text-[9px] font-mono font-bold transition-all border border-transparent"
           style={cue ? {
