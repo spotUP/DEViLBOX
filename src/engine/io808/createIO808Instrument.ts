@@ -8,6 +8,12 @@ import type { InstrumentConfig } from '../../types/instrument';
 import { getNormalizedVolume } from '../factories/volumeNormalization';
 import type { DrumType } from '../../types/instrument/drums';
 import { resolveIO808Note } from '../drumNoteMap';
+import {
+  IO808_ALTERNATE, IO808_DEFAULT_LEVEL, IO808_DEFAULT_MASTER, IO808_DEFAULT_SELECTOR, io808Column,
+} from './io808Columns';
+
+/** Extra gain of an accented hit with ACCENT level at 100 (same boost as ToneEngine.ACCENT_BOOST). */
+const ACCENT_RANGE = 0.35;
 
 /**
  * Map DrumType + optional io808Type override → IO808DrumType
@@ -95,49 +101,73 @@ function extractIO808Params(config: InstrumentConfig): Partial<IO808Params> {
  */
 export function createIO808Instrument(config: InstrumentConfig): Tone.ToneAudioNode {
   const audioCtx = Tone.getContext().rawContext as AudioContext;
-  const volumeDb = getNormalizedVolume('TR808', config.volume);
-
   // Tone.Gain as bridge — its .input IS a native GainNode that IO808 can connect to
   const bridgeGain = new Tone.Gain(1);
-
+  // Accented hits get their own output, so ACCENT level acts on them only
+  const accentGain = new Tone.Gain(1);
   // Tone.Volume for dB-based volume control expected by ToneEngine
-  const volumeNode = new Tone.Volume(volumeDb);
-
-  // Bridge: Tone.Gain → Tone.Volume (Tone-to-Tone connect works fine)
+  const volumeNode = new Tone.Volume(getNormalizedVolume('TR808', config.volume));
+  accentGain.connect(bridgeGain);
   bridgeGain.connect(volumeNode);
 
-  // Create IO808 synth targeting the raw GainNode inside the Tone.Gain bridge
   const io808 = new IO808Synth(audioCtx, bridgeGain.input);
+  const io808Accent = new IO808Synth(audioCtx, accentGain.input);
 
-  // Resolve the configured drum type (used as fallback and for pitch mode)
-  const defaultDrumType = resolveIO808Type(config);
+  // The voices are fire-and-forget: a knob is heard on the next hit, so every hit reads these.
+  let panel: Record<string, unknown>;
+  let defaultDrumType: IO808DrumType;
+  let noteMode: 'kit' | 'pitch';
+  let baseParams: Partial<IO808Params>;
 
-  // Note mode: 'kit' = note name picks drum, 'pitch' = note controls tuning.
-  // When an explicit io808Type is set (from a preset), force pitch mode so the
-  // preset's drum type is always used regardless of the played note.
-  const hasExplicitType = !!config.parameters?.io808Type;
-  const noteMode = hasExplicitType ? 'pitch' : (config.drumMachine?.noteMode ?? 'kit');
+  const knob = (key: string): number | undefined => {
+    const value = panel[key];
+    return typeof value === 'number' ? value : undefined;
+  };
 
-  // Extract default params from config (level comes from velocity at trigger time)
-  const baseParams = extractIO808Params(config);
+  const applyParameters = (parameters: InstrumentConfig['parameters']) => {
+    const next = { ...config, parameters };
+    panel = (parameters ?? {}) as Record<string, unknown>;
+    defaultDrumType = resolveIO808Type(next);
+    noteMode = parameters?.io808Type ? 'pitch' : (config.drumMachine?.noteMode ?? 'kit');
+    baseParams = extractIO808Params(next);
+    bridgeGain.gain.value = (knob('master_volume') ?? IO808_DEFAULT_MASTER) / IO808_DEFAULT_MASTER;
+    accentGain.gain.value = 1 + (ACCENT_RANGE * (knob('accent_level') ?? 100)) / 100;
+  };
+  applyParameters(config.parameters);
 
-  /** Trigger helper — resolves note to drum type + pitch multiplier */
-  const triggerDrum = (note: string, time: number, velocity: number) => {
-    const { drumType, pitchMultiplier } = resolveIO808Note(note, noteMode, defaultDrumType);
-    const level = velocity * 100;
-    const params: IO808Params = { level, ...baseParams };
+  const triggerDrum = (note: string, time: number, velocity: number, accent = false) => {
+    const resolved = resolveIO808Note(note, noteMode, defaultDrumType);
+    const { pitchMultiplier } = resolved;
+    let { drumType } = resolved;
+
+    let column = io808Column(drumType);
+    // The kit has one tom note per octave: lower octaves are the LOW column, higher ones the HI column.
+    if (noteMode === 'kit' && column === 'mid_tom' && pitchMultiplier !== 1) {
+      column = pitchMultiplier < 1 ? 'low_tom' : 'hi_tom';
+    }
+    if (column && (knob(`${column}_selector`) ?? IO808_DEFAULT_SELECTOR) === 0) {
+      drumType = IO808_ALTERNATE[drumType] ?? drumType;
+    }
+
+    const params: IO808Params = { level: velocity * IO808_DEFAULT_LEVEL, ...baseParams };
+    const level = knob(`${column}_level`);
+    if (level !== undefined) params.level = velocity * level;
+    for (const name of ['tone', 'decay', 'snappy', 'tuning'] as const) {
+      const value = knob(`${column}_${name}`);
+      if (value !== undefined) params[name] = value;
+    }
     if (pitchMultiplier !== 1) {
       params.pitchMultiplier = pitchMultiplier;
     }
-    io808.trigger(drumType, time, params);
+    (accent ? io808Accent : io808).trigger(drumType, time, params);
   };
 
   return {
-    triggerAttackRelease: (note: string, _duration: number, time?: number, velocity?: number) => {
-      triggerDrum(note, time ?? Tone.now(), velocity ?? 1);
+    triggerAttackRelease: (note: string, _duration: number, time?: number, velocity?: number, accent?: boolean) => {
+      triggerDrum(note, time ?? Tone.now(), velocity ?? 1, accent);
     },
-    triggerAttack: (note: string, time?: number, velocity?: number) => {
-      triggerDrum(note, time ?? Tone.now(), velocity ?? 1);
+    triggerAttack: (note: string, time?: number, velocity?: number, accent?: boolean) => {
+      triggerDrum(note, time ?? Tone.now(), velocity ?? 1, accent);
     },
     triggerRelease: () => { /* drums are fire-and-forget */ },
     releaseAll: () => { /* nothing to release */ },
@@ -146,8 +176,10 @@ export function createIO808Instrument(config: InstrumentConfig): Tone.ToneAudioN
     dispose: () => {
       volumeNode.dispose();
       bridgeGain.dispose();
+      accentGain.dispose();
     },
-    applyConfig: () => { /* IO808 params are per-trigger, nothing to update live */ },
+    /** Live panel update: takes the whole new `config.parameters`. */
+    applyConfig: applyParameters,
     volume: volumeNode.volume,
   } as unknown as Tone.ToneAudioNode;
 }

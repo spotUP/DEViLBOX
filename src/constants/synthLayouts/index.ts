@@ -59,7 +59,8 @@ import { PINK_TROMBONE_LAYOUT } from './pinkTrombone';
 import { DECTALK_LAYOUT } from './dectalk';
 import { SAM_LAYOUT } from './sam';
 import { TR707_LAYOUT } from './tr707';
-import { TR808_LAYOUT } from './tr808';
+import { TR808_LAYOUT, tr808DrumLayout } from './tr808';
+import { io808Column } from '@engine/io808/io808Columns';
 import { TR909_LAYOUT } from './tr909';
 import { CZ101_LAYOUT } from './cz101';
 import { D50_LAYOUT } from './d50';
@@ -258,8 +259,13 @@ export function getSynthLayout(synthType: string): SynthPanelLayout | undefined 
  * shows its info panel instead.
  */
 export function getInstrumentLayout(
-  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns'>,
+  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'parameters'>,
 ): SynthPanelLayout | undefined {
+  // An 808 set to one drum shows only the knobs that drum has.
+  if (instrument.synthType === 'TR808' && typeof instrument.parameters?.io808Type === 'string') {
+    const column = io808Column(instrument.parameters.io808Type);
+    if (column) return tr808DrumLayout(column);
+  }
   for (const key of Object.keys(SYNTH_INFO) as SynthType[]) {
     if (SYNTH_INFO[key].type !== key && catalogKeyMatches(key, instrument)) return SYNTH_LAYOUTS[key];
   }

@@ -16,6 +16,9 @@
 
 import React, { useCallback } from 'react';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
+import {
+  IO808_DEFAULT_LEVEL, IO808_DEFAULT_MASTER, IO808_DEFAULT_SELECTOR, io808Column,
+} from '@engine/io808/io808Columns';
 
 // ============================================================================
 // theme/variables.js - exact values
@@ -567,7 +570,7 @@ const InstrumentColumn: React.FC<{
       labelComponents.push(
         <DrumSwitch
           key={`${type}-switch`}
-          position={parameters[switchConfig.param] ?? 0}
+          position={parameters[switchConfig.param] ?? IO808_DEFAULT_SELECTOR}
           onChange={(v) => onParamChange(switchConfig.param, v)}
         />
       );
@@ -582,7 +585,7 @@ const InstrumentColumn: React.FC<{
   controlComponents.push(
     <DrumKnob
       key={`${type}-knob-level`}
-      value={parameters[`${type}_level`] ?? 75}
+      value={parameters[`${type}_level`] ?? IO808_DEFAULT_LEVEL}
       onChange={(v) => onParamChange(`${type}_level`, v)}
       size={DRUM_KNOB_SIZE}
       label="LEVEL"
@@ -951,6 +954,12 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
     });
   }, []);
 
+  // An instrument set to one drum shows only that drum's column
+  const ownColumn = parameters.io808Type ? io808Column(String(parameters.io808Type)) : undefined;
+  const columns = ownColumn
+    ? instrumentConfig.filter(({ type }) => type === 'accent' || type === ownColumn)
+    : instrumentConfig;
+
   // Layout constants - derived from io-808's layouts/app/index.js
   // We scale to fit the panel but keep proportions
   const SEPARATOR_WIDTH = 1;
@@ -995,7 +1004,7 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
           flexDirection: 'row',
           alignItems: 'center',
         }}>
-          {instrumentConfig.reduce<React.ReactNode[]>((components, config, index) => {
+          {columns.reduce<React.ReactNode[]>((components, config, index) => {
             const result = [...components];
             // Grey separator between columns
             if (index !== 0) {
@@ -1056,7 +1065,7 @@ export const TR808Hardware: React.FC<TR808HardwareProps> = ({
             justifyContent: 'center',
           }}>
             <MasterVolumeKnob
-              value={parameters.master_volume ?? 75}
+              value={parameters.master_volume ?? IO808_DEFAULT_MASTER}
               onChange={(v) => onParamChange('master_volume', v)}
               size={Math.floor(titleSectionHeight * 0.86)}
             />

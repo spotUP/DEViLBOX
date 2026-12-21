@@ -731,6 +731,12 @@ function routeEngineUpdate(
     return 'done'; // Handled
   }
 
+  // TR-808 panel knobs: same as the 909. A drumMachine change (note mode) still recreates.
+  if (inst.synthType === 'TR808' && updates.parameters && !updates.drumMachine) {
+    engine.updateComplexSynthParameters(id, inst.parameters);
+    return 'done'; // Handled
+  }
+
   // PinkTrombone speech synth — uses applyConfig pattern
   if (inst.synthType === 'PinkTrombone' && inst.pinkTrombone && updates.pinkTrombone) {
     engine.updateComplexSynthParameters(id, inst.pinkTrombone);

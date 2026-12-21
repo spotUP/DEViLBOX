@@ -3618,12 +3618,18 @@ export class ToneEngine {
           instrument.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           return;
         }
+        // The 808 has an ACCENT level knob: it gets the accent itself, not a velocity boost.
+        const ownAccent = config.synthType === 'TR808';
         // Standard synths - apply slide/accent for 303-style effects
         const targetFreq = cachedFrequency(note);
         const finalVelocity = this.applySlideAndAccent(
           instrument, targetFreq, safeTime, velocity,
-          accent, slide, channelIndex, instrumentId
+          accent && !ownAccent, slide, channelIndex, instrumentId
         );
+        if (ownAccent) {
+          (instrument as any).triggerAttack(note, safeTime, finalVelocity, accent);
+          return;
+        }
         (instrument as any).triggerAttack(note, safeTime, finalVelocity);
       }
     } catch (error) {
@@ -4692,7 +4698,10 @@ export class ToneEngine {
       } else if (config.synthType === 'DrumMachine' || config.synthType === 'TR808' || config.synthType === 'TR909') {
         // DrumMachine - some drum types don't take note parameter
         // Apply accent (velocity boost) but not slide (drums don't pitch slide)
-        if ((instrument as any).triggerAttackRelease) {
+        if (config.synthType === 'TR808') {
+          // The 808 has an ACCENT level knob: it gets the accent itself, not a velocity boost.
+          (instrument as any).triggerAttackRelease(note, duration, safeTime, velocity, accent);
+        } else if ((instrument as any).triggerAttackRelease) {
           const finalVelocity = accent ? Math.min(1, velocity * ToneEngine.ACCENT_BOOST) : velocity;
           (instrument as any).triggerAttackRelease(note, duration, safeTime, finalVelocity);
         }
