@@ -43,6 +43,7 @@ export const VerticalResizeHandle: React.FC<VerticalResizeHandleProps> = ({ heig
       aria-label={label}
       aria-valuenow={height}
       tabIndex={0}
+      data-ui="resize-handle"
       title={`${label} (drag; double-click resets)`}
       className={`${isX ? 'w-1.5 self-stretch cursor-col-resize' : 'h-1.5 cursor-row-resize'} shrink-0 touch-none bg-dark-border hover:bg-accent-primary/40 active:bg-accent-primary/60 focus:outline-none focus:bg-accent-primary/40`}
       onPointerDown={(e) => {

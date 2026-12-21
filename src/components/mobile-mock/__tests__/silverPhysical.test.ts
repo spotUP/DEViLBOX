@@ -69,5 +69,25 @@ describe('silver physical controls', () => {
       // The lit Limiter lamp is red, never the theme's green.
       expect(css).toMatch(/\[data-ui=lamp\]\[data-on\]\{[^{}]*#(e0281c|c2271f)/);
     });
+
+    it(`${light}: checkboxes and Switch3Way are slide switches, scrollbars and resize handles a slot with a ridged grip`, () => {
+      applySilverLook(light);
+      const css = sheet();
+      for (const needle of ['input[type=checkbox]', '.switch3way-track', '.switch3way-indicator', '::-webkit-scrollbar-track', '::-webkit-scrollbar-thumb', '[data-ui=resize-handle]']) {
+        const selectors = selectorsWith(css, needle);
+        expect(selectors.length, needle).toBeGreaterThan(0);
+        for (const selector of selectors) for (const part of parts(selector)) expect(part.trim().startsWith(ROOT) || part.trim().startsWith(`:is(${ROOT}`), `${needle}: ${part}`).toBe(true);
+      }
+      // The checkbox stays the native input: drawn by appearance and paint only, never hidden or replaced, with both states and keyboard focus shown.
+      expect(css).toMatch(/input\[type=checkbox\][^{}]*\{-webkit-appearance:none;appearance:none;[^{}]*repeating-linear-gradient/);
+      expect(css).not.toMatch(/input\[type=checkbox\][^{}]*\{[^{}]*(display:none|visibility:hidden|pointer-events:none)/);
+      expect(css).toMatch(/input\[type=checkbox\][^{}]*:checked\{[^{}]*background-position:calc\(100% - 3px\)/);
+      expect(css).toMatch(/input\[type=checkbox\][^{}]*:focus-visible\{background-image:/);
+      // The grip is ridged, a hidden scrollbar stays hidden, and a focused handle shows it on the grip.
+      expect(css).toMatch(/::-webkit-scrollbar-thumb\{[^{}]*repeating-linear-gradient/);
+      for (const selector of selectorsWith(css, '::-webkit-scrollbar')) expect(selector).toContain(':not(.scrollbar-hidden)');
+      expect(css).toMatch(/\[data-ui=resize-handle\]\{[^{}]*repeating-linear-gradient/);
+      expect(css).toMatch(/\[data-ui=resize-handle\][^{}]*:focus-visible\)\{[^{}]*background-image:/);
+    });
   }
 });

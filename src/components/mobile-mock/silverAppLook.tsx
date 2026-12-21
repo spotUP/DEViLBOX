@@ -256,6 +256,44 @@ function controlCss(night: boolean, worn: boolean): string {
   const cap = (deg: number, top = cleanKey): string => `border:0!important;border-radius:1px!important;background-color:${/background-color:([^;]+)/.exec(cleanKey)?.[1]}!important;background-image:${ridge(deg)},${image(top)}!important;background-size:calc(100% - 4px) calc(100% - 6px),100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}`;
   const lamp = night ? '#e0281c' : '#c2271f';
   const slotCut = slot.split(';').map((part) => (part.endsWith('!important') ? part : `${part}!important`)).join(';');
+  // Group 2 parts. A slide switch: the slot with a ridged key that sits left (off) or right (on, slot lit like a switched-on toggle).
+  const keyColor = /background-color:([^;]+)/.exec(cleanKey)?.[1] ?? '';
+  const slider = (top: string): string => `${ridge(90)},${image(top)},linear-gradient(${keyColor},${keyColor})`;
+  const litSlot = `background-color:${lamp}!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.5),0 0 6px 1px rgba(244,85,79,.55)!important`;
+  const CHECK = `${ROOT} input[type=checkbox]:not(.sr-only,.opacity-0)`;
+  // A grip: the key face with ridges, as paint layers in the middle of a slot (long = the length along the slot).
+  const grip = (deg: number, long: string, top = cleanKey): string => {
+    const size = (length: string): string => (deg === 180 ? `calc(100% - 2px) ${length}` : `${length} calc(100% - 2px)`);
+    return `background-image:${ridge(deg)},${image(top)},linear-gradient(${keyColor},${keyColor})!important;background-size:${size(`calc(${long} - 6px)`)},${size(long)},${size(long)}!important;background-position:center!important;background-repeat:no-repeat!important`;
+  };
+  const HANDLE = `${ROOT} [data-ui=resize-handle]`;
+  const BAR = `${ROOT} :not(.scrollbar-hidden)::-webkit-scrollbar`;
+  const physicalCss = `/* Checkboxes: the native input, drawn as a slide switch. */
+${CHECK}{-webkit-appearance:none;appearance:none;flex:none;width:22px!important;height:12px!important;margin-block:0;border:0!important;border-radius:1px!important;vertical-align:middle;cursor:pointer;${slotCut};background-image:${slider(cleanKey)}!important;background-size:6px 6px,10px 10px,10px 10px!important;background-repeat:no-repeat!important;background-position:3px center,1px center,1px center!important}
+${CHECK}:checked{${litSlot};background-position:calc(100% - 3px) center,calc(100% - 1px) center,calc(100% - 1px) center!important}
+${CHECK}:focus-visible{background-image:${slider(cleanDown)}!important;background-size:6px 6px,10px 12px,10px 12px!important}
+${CHECK}:disabled{cursor:default;background-image:${image(cleanKey)},linear-gradient(${keyColor},${keyColor})!important}
+/* Switch3Way: a three-position slide switch, the key under the chosen legend. */
+${ROOT} .switch3way-track{border-radius:1px!important;${slotCut}}
+${ROOT} .switch3way-indicator{top:2px;bottom:2px;height:auto!important;${cap(90)};transition:none!important}
+${ROOT} .switch3way-option{color:${night ? grey : '#c9c9ce'}!important;text-shadow:none!important;font-weight:400!important;text-transform:none!important;transition:none!important}
+${ROOT} .switch3way-option-active{color:${ink}!important}
+${ROOT} .switch3way-option:focus-visible{color:#fff!important;text-decoration:underline}
+${ROOT} .switch3way-label{color:${ink}!important;font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
+/* Scrollbars: a milled slot with a ridged grip. The thin bars (scrollbar-color) take no room in the layout and can only hold two flat colours: the key and the slot. */
+${ROOT} :is(.scrollbar-modern,.scrollbar-ft2):not(.scrollbar-hidden){scrollbar-color:${keyColor} ${night ? '#000' : '#38383b'}}
+${BAR}-track{border-radius:1px!important;${slotCut}}
+${BAR}-corner{background:${night ? '#000' : '#38383b'}!important}
+${BAR}-thumb{border:0!important;border-radius:1px!important;background-color:${keyColor}!important;background-image:${ridge(180)},${image(cleanKey)}!important;background-size:calc(100% - 4px) 14px,100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;${thumbEdge}}
+${BAR}-thumb:horizontal{background-image:${ridge(90)},${image(cleanKey)}!important;background-size:14px calc(100% - 4px),100% 100%!important}
+${BAR}-thumb:is(:hover,:active){background-image:${ridge(180)},${image(cleanDown)}!important}
+${BAR}-thumb:horizontal:is(:hover,:active){background-image:${ridge(90)},${image(cleanDown)}!important}
+/* Resize handles: the same slot, with a ridged grip in its middle. Held or focused, the grip is the key held down, and longer. */
+${HANDLE}{border:0!important;border-radius:1px;transition:none!important;${slot};${grip(90, '30px')}}
+${HANDLE}:is([aria-orientation=vertical],.cursor-col-resize){${grip(180, '30px')}}
+${HANDLE}:is(:hover,:active,:focus-visible){filter:none;${grip(90, '48px', cleanDown)}}
+${HANDLE}:is([aria-orientation=vertical],.cursor-col-resize):is(:hover,:active,:focus-visible){${grip(180, '48px', cleanDown)}}
+${HANDLE}[data-corner]{box-shadow:none!important;background-color:transparent!important;background-image:repeating-linear-gradient(135deg,transparent 0 2px,${night ? wash(0.45) : '#fff'} 2px 3px,${night ? '#000' : '#5c5862'} 3px 4px)!important;background-size:100% 100%!important;clip-path:polygon(100% 0,100% 100%,0 100%)}`;
   const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}}
 ${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;${lift}${cap(90)}}
 ${RANGE}:focus-visible${thumb}{background-image:${ridge(90)},${image(cleanDown)}!important}
@@ -350,6 +388,7 @@ ${ROOT} [data-ui=lamp][data-on=peak]{background-color:#fff3ec!important}
 ${ROOT} [data-ui=print]{color:${ink}!important;opacity:1!important}
 ${ROOT} [data-ui=meter]{${meter}}
 ${ROOT} [data-ui=meter]>div[style]{background-image:none!important} /* [style] lifts this above the inline-surface flake rule */
+${physicalCss}
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */
 ${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important}
 ${silverPanelCss(night)}

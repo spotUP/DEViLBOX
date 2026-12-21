@@ -118,6 +118,7 @@ const ResizeDivider: React.FC<DividerProps> = ({ onDrag }) => {
 
   return (
     <div
+      data-ui="resize-handle"
       className="w-1 bg-dark-border hover:bg-accent-primary/40 cursor-col-resize shrink-0 active:bg-accent-primary/60 transition-colors"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

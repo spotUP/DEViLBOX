@@ -48,6 +48,8 @@ export const FloatingFrame: React.FC<FloatingFrameProps> = ({
       {onResize && (
         <div
           role="separator"
+          data-ui="resize-handle"
+          data-corner=""
           aria-label={`Resize ${label}`}
           title={`Resize ${label}`}
           onPointerDown={(e) => {
