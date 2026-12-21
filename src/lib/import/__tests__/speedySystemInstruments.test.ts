@@ -11,6 +11,7 @@ import { resolve } from 'node:path';
 import { samplePcm8 } from '@/lib/export/chipRamSamplePatch';
 import { noteToPeriod } from '@/lib/amiga/periodNotes';
 import { exportSpeedySystem } from '@/lib/export/SpeedySystemExporter';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from '../formats/AmigaUtils';
 import { parseSpeedySystemFile } from '../formats/SpeedySystemParser';
 
 const PLAYER: [sample: number, bytes: number, loopStart: number, loopBytes: number, md5: string, name: string][] = [
@@ -73,5 +74,49 @@ describe('Speedy System instruments hold the samples the player plays', () => {
     cut.fill(0xff, base + 0x1000 + 3 * 4, base + 0x1000 + 3 * 4 + 1); // pointer of sample 3: far outside the file
     expect((await load(cut)).instruments.map((i) => i.id)).not.toContain(4);
     expect((await load(FILE.slice(0, 13))).instruments).toEqual([]);
+  });
+});
+
+describe('a sample edited in the sample editor reaches the exported .ss', () => {
+  /** Export the song with instrument `id` holding `edit(its PCM)`, and read the saved file back. */
+  const saveEdited = async (id: number, edit: (pcm: Uint8Array) => Uint8Array, loop: [number, number] = [0, 0]) => {
+    const song = await load();
+    const at = song.instruments.findIndex((i) => i.id === id);
+    const pcm = edit(new Uint8Array(samplePcm8(song.instruments[at].sample)!.buffer).slice());
+    song.instruments[at] = createSamplerInstrument(id, song.instruments[at].name, pcm, 64, AMIGA_RATE_AT_C2, ...loop);
+    const out = await exportSpeedySystem(song);
+    const back = await load(out.data);
+    const read = (i: number) => new Uint8Array(samplePcm8(back.instruments.find((x) => x.id === i)!.sample)!.buffer);
+    const rest = PLAYER.filter(([s]) => s + 1 !== id).every(([s, , , , md5]) => createHash('md5').update(read(s + 1)).digest('hex') === md5);
+    return { pcm, saved: read(id), sample: back.instruments.find((x) => x.id === id)!.sample!, warnings: out.warnings, rest, size: out.data.length };
+  };
+  const invert = (pcm: Uint8Array) => pcm.map((v) => v ^ 0xff);
+
+  // 1: no loop; 7: looped, with a name; 14: a name and no loop
+  it.each<[number, [number, number]]>([[1, [0, 0]], [7, [4604, 16380]], [14, [0, 0]]])('new sound in instrument %i, same length', async (id, loop) => {
+    const r = await saveEdited(id, invert, loop);
+    expect(Buffer.compare(Buffer.from(r.saved), Buffer.from(r.pcm))).toBe(0);
+    expect([r.warnings, r.rest, r.size]).toEqual([[], true, FILE.length]);
+  });
+
+  it.each<[number, [number, number]]>([[1, [0, 0]], [3, [0, 0]], [7, [1000, 3000]], [14, [0, 0]], [14, [1000, 3000]], [7, [0, 0]]])('instrument %i cut to 3000 bytes, loop %j', async (id, loop) => {
+    const r = await saveEdited(id, (pcm) => invert(pcm).slice(0, 3000), loop);
+    expect(Buffer.compare(Buffer.from(r.saved), Buffer.from(r.pcm))).toBe(0);
+    expect(r.sample.loop).toBe(loop[1] > 0);
+    if (loop[1] > 0) expect([r.sample.loopStart, r.sample.loopEnd]).toEqual(loop);
+    expect([r.warnings, r.rest]).toEqual([[], true]);
+  });
+
+  it('says so when the sample is longer than its place in the file', async () => {
+    const r = await saveEdited(3, (pcm) => new Uint8Array([...invert(pcm), ...pcm]));
+    expect(r.saved.length).toBe(3828);
+    expect(r.warnings).toEqual(['Instrument 3: the edited sample (7656 bytes, no loop) does not fit its place in the song file; saved as 3828 bytes, no loop.']);
+    expect(r.rest).toBe(true);
+  });
+
+  it('says so when the file has no field for the loop', async () => {
+    const r = await saveEdited(14, (pcm) => pcm, [0, 7134]);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toContain('saved as 7134 bytes, no loop');
   });
 });

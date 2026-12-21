@@ -7,6 +7,8 @@
 
 import { songNameFromFilename } from '../songNameFromFilename';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
+import { samplePcm8 } from '@/lib/export/chipRamSamplePatch';
+import { exportLoopPoints } from '@/lib/export/exportLoopPoints';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -98,7 +100,9 @@ const IFF_BODY_PLAIN = 0x28; // the chunk after VHDR: BODY, or NAME with BODY at
 const IFF_BODY_NAMED = 0x60;
 
 /** The bytes the player sends to Paula for one sample, its loop in bytes (0, 0 = none) and the IFF NAME text; null when the file holds none. */
-function readSample(b: Uint8Array, base: number, sample: number): { pcm: Uint8Array; loopStart: number; loopEnd: number; name: string } | null {
+interface StoredSample { pcm: Uint8Array; loopStart: number; loopEnd: number; name: string; start: number; writeLength: (dv: DataView, frames: number, loopStart: number) => void }
+
+function readSample(b: Uint8Array, base: number, sample: number): StoredSample | null {
   const entry = base + SAMPLE_TABLE + sample * 4;
   const length = u32(b, entry + SAMPLE_TABLE_ENTRIES * 4) | 0;
   if (length <= 0) return null;
@@ -110,6 +114,7 @@ function readSample(b: Uint8Array, base: number, sample: number): { pcm: Uint8Ar
   let repeat = -1;
   let repeatWords = 0;
   let name = '';
+  let writeLength: StoredSample['writeLength'] = (dv, frames) => dv.setUint32(entry + SAMPLE_TABLE_ENTRIES * 4, frames + 12);
   const named = u32(b, even + IFF_BODY_NAMED) === TAG_BODY;
   if (named || u32(b, even + IFF_BODY_PLAIN) === TAG_BODY) {
     const body = named ? IFF_BODY_NAMED : IFF_BODY_PLAIN;
@@ -123,6 +128,12 @@ function readSample(b: Uint8Array, base: number, sample: number): { pcm: Uint8Ar
     } else {
       lenWords = words(named ? u32(b, even + body + 4) | 0 : oneShot - 4);
     }
+    // Only a sample with the chunks after VHDR can loop, and its repeat part starts where the one shot ends.
+    writeLength = !named ? (dv, frames) => dv.setUint32(even + 0x14, frames + 4) : (dv, frames, loop) => {
+      dv.setUint32(even + 0x18, loop > 0 ? frames - loop : 0);
+      if (loop > 0) dv.setUint32(even + 0x14, loop + 4);
+      else dv.setUint32(even + body + 4, frames);
+    };
     if (named && u32(b, even + IFF_BODY_PLAIN) === TAG_NAME) {
       const at = even + IFF_BODY_PLAIN + 8;
       const text = b.subarray(at, Math.min(at + u32(b, at - 4), even + IFF_BODY_NAMED));
@@ -141,7 +152,7 @@ function readSample(b: Uint8Array, base: number, sample: number): { pcm: Uint8Ar
   }
   frames = Math.min(frames, b.length - start);
   if (loopStart >= frames) loopStart = loopEnd = 0;
-  return { pcm: b.subarray(start, start + frames), loopStart, loopEnd: Math.min(loopEnd, frames), name };
+  return { pcm: b.subarray(start, start + frames), loopStart, loopEnd: Math.min(loopEnd, frames), name, start, writeLength };
 }
 
 /** One sampler per sample the file holds; the id is the number the grid shows (sample + 1). Volume is the note's envelope, not stored per sample. */
@@ -152,6 +163,53 @@ function readInstruments(b: Uint8Array, base: number): InstrumentConfig[] {
     if (s) out.push(createSamplerInstrument(i + 1, s.name, s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd));
   }
   return out;
+}
+
+/**
+ * The song file `source` with every edited sample written over its own bytes, its length and loop in the fields the player
+ * reads. What the file cannot hold (a longer sample, a loop its sample form has no field for) is named in `warnings`, found by
+ * reading the written file back.
+ */
+export function writeSpeedySystemSamples(source: Uint8Array, instruments: readonly InstrumentConfig[]): { data: Uint8Array; warnings: string[] } {
+  const data = source.slice();
+  const warnings: string[] = [];
+  const base = findBase(source);
+  if (base < 0) return { data, warnings };
+  const loaded = new Map(readInstruments(source, base).map((i) => [i.id, i]));
+  const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.prototype.every.call(a, (v: number, i: number) => v === b[i]);
+  const edited = new Map<number, { pcm: Uint8Array; loopStart: number; loopEnd: number }>();
+  const dv = new DataView(data.buffer);
+  for (const inst of instruments) {
+    const wanted = samplePcm8(inst.sample);
+    if (!wanted?.length) continue;
+    const pcm = new Uint8Array(wanted.buffer);
+    const loop = exportLoopPoints(inst.sample, pcm.length);
+    const old = loaded.get(inst.id);
+    const stored = old && readSample(source, base, inst.id - 1);
+    if (!old || !stored) { warnings.push(`Instrument ${inst.id}: the song file has no sample with this number; not saved.`); continue; }
+    const oldPcm = samplePcm8(old.sample)!;
+    const oldLoop = exportLoopPoints(old.sample, oldPcm.length);
+    const sameSize = pcm.length === oldPcm.length && loop.loopStart === oldLoop.loopStart && loop.loopEnd === oldLoop.loopEnd;
+    if (sameSize && same(wanted, oldPcm)) continue;
+    edited.set(inst.id, { pcm, ...loop });
+    const looped = loop.loopEnd - loop.loopStart > 2;
+    const frames = Math.min(looped ? loop.loopEnd : pcm.length, stored.pcm.length) & ~1;
+    if (frames < 2) continue;
+    data.set(pcm.subarray(0, Math.min(frames, stored.pcm.length)), stored.start);
+    if (!sameSize) stored.writeLength(dv, frames, looped && frames - loop.loopStart > 2 ? loop.loopStart & ~1 : 0);
+  }
+  if (edited.size === 0) return { data, warnings };
+  const text = (s: { pcm: Uint8Array; loopStart: number; loopEnd: number }) =>
+    `${s.pcm.length} bytes, ${s.loopEnd > s.loopStart ? `loop ${s.loopStart} to ${s.loopEnd}` : 'no loop'}`;
+  for (const id of loaded.keys()) {
+    const now = readSample(data, base, id - 1);
+    const want = edited.get(id) ?? readSample(source, base, id - 1)!;
+    if (now && same(now.pcm, want.pcm) && now.loopStart === want.loopStart && now.loopEnd === want.loopEnd) continue;
+    warnings.push(edited.has(id)
+      ? `Instrument ${id}: the edited sample (${text(want)}) does not fit its place in the song file; saved as ${now ? text(now) : 'no sample'}.`
+      : `Instrument ${id}: shares its bytes with an edited sample, so it changed too.`);
+  }
+  return { data, warnings };
 }
 
 // ── Parser ────────────────────────────────────────────────────────────────────
