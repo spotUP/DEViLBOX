@@ -11,6 +11,7 @@ import React, { useMemo } from 'react';
 import { useDJStore } from '@/stores/useDJStore';
 import { useShallow } from 'zustand/react/shallow';
 import { camelotDisplay, camelotColor, keyCompatibility, keyCompatibilityColor } from '@/engine/dj/DJKeyUtils';
+import { heardDeckBpm } from '@/engine/dj/DJAutoSync';
 import { DeckBeatPhase } from './DeckBeatPhase';
 import { TapTempoButton } from '@components/ui/TapTempoButton';
 import { SongScore } from '@/components/shared/SongScore';
@@ -23,9 +24,9 @@ const BPM_MATCH_THRESHOLD = 0.5; // BPM within 0.5 = "matched"
 
 export const DeckTrackInfo: React.FC<DeckTrackInfoProps> = ({ deckId }) => {
   const {
-    trackName, trackAuthor, fileName, effectiveBPM, detectedBPM,
+    trackName, trackAuthor, fileName, displayBPM,
     elapsedMs, playbackMode, durationMs, musicalKey, seratoKey,
-    analysisState, analysisProgress, analysisBPM, pitchOffset,
+    analysisState, analysisProgress, pitchOffset,
     genrePrimary, genreSubgenre, mood, energy,
   } = useDJStore(
     useShallow((s) => {
@@ -35,11 +36,11 @@ export const DeckTrackInfo: React.FC<DeckTrackInfoProps> = ({ deckId }) => {
         // Perf: quantize per-frame fields to their display resolution so the
         // 50 ms deck-sync writes don't re-render this subtree 20×/s.
         // BPM shows one decimal; time shows whole seconds.
-        effectiveBPM: Math.round(d.effectiveBPM * 10) / 10, detectedBPM: d.detectedBPM,
+        displayBPM: Math.round(heardDeckBpm(d) * 10) / 10,
         elapsedMs: Math.floor(d.elapsedMs / 1000) * 1000, playbackMode: d.playbackMode, durationMs: d.durationMs,
         musicalKey: d.musicalKey, seratoKey: d.seratoKey,
         analysisState: d.analysisState, analysisProgress: d.analysisProgress,
-        analysisBPM: d.beatGrid?.bpm ?? 0, pitchOffset: d.pitchOffset,
+        pitchOffset: d.pitchOffset,
         genrePrimary: d.genrePrimary, genreSubgenre: d.genreSubgenre,
         mood: d.mood, energy: d.energy,
       };
@@ -49,14 +50,11 @@ export const DeckTrackInfo: React.FC<DeckTrackInfoProps> = ({ deckId }) => {
   const otherDeckId = deckId === 'A' ? 'B' : deckId === 'B' ? 'A' : 'A';
   const { otherBPM, otherKey } = useDJStore(
     useShallow((s) => ({
-      // Quantized like effectiveBPM above — avoids per-frame re-renders.
-      otherBPM: Math.round(s.decks[otherDeckId].effectiveBPM * 10) / 10,
+      // Quantized like displayBPM above — avoids per-frame re-renders.
+      otherBPM: Math.round(heardDeckBpm(s.decks[otherDeckId]) * 10) / 10,
       otherKey: s.decks[otherDeckId].musicalKey ?? s.decks[otherDeckId].seratoKey,
     })),
   );
-
-  // Use analysis BPM if available, otherwise tracker-detected BPM
-  const displayBPM = analysisBPM > 0 ? analysisBPM : (playbackMode === 'audio' ? detectedBPM : effectiveBPM);
 
   // Best available key: analysis > serato > null
   const displayKey = musicalKey ?? seratoKey ?? null;

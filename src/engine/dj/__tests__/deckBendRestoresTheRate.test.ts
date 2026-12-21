@@ -184,3 +184,25 @@ describe('a held nudge button bends until it is released', () => {
   });
 });
 
+
+describe('key lock keeps the pitch and lets the fader change the tempo', () => {
+  const up2 = Math.pow(2, 2 / 12);
+
+  it('an audio deck plays at the fader rate', () => {
+    const { d, audioPlayer } = deck('audio');
+    Object.assign(d, { keyLockEnabled: true });
+    d.setPitch(2);
+    expect(audioPlayer.rate).toBeCloseTo(up2, 6);
+  });
+
+  it('a tracker deck changes tempo and holds pitch, also after a spin-down stop', () => {
+    const { d, replayer } = deck('tracker');
+    Object.assign(d, { keyLockEnabled: true });
+    d.setPitch(2);
+    replayer.setTempoMultiplier(0.01);
+    replayer.setPitchMultiplier(0.01);
+    d.applyRestRate();
+    expect(replayer.tempo).toBeCloseTo(up2, 6);
+    expect(replayer.pitch).toBe(1);
+  });
+});

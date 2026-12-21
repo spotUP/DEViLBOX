@@ -106,18 +106,14 @@ export async function togglePlay(
       try {
         const deck = getDJEngine().getDeck(deckId);
         const startTime = performance.now();
-        const startRate = 1.0;
+        const { repitchLockedPitch, pitchOffset } = useDJStore.getState().decks[deckId];
+        const startRate = Math.pow(2, (repitchLockedPitch ?? pitchOffset) / 12);
 
         await new Promise<void>((resolve) => {
           function finishSpinDown() {
             deck.pause();
-            // Restore normal playback rate for next play
-            if (deck.playbackMode === 'audio') {
-              deck.audioPlayer.setPlaybackRate(1.0);
-            } else {
-              deck.replayer.setTempoMultiplier(1.0);
-              deck.replayer.setPitchMultiplier(1.0);
-            }
+            // Back to the pitch fader's rate for the next play
+            deck.applyRestRate();
             useDJStore.getState().setDeckPlaying(deckId, false);
             import('@/engine/dub/StreamAutoDub').then(({ stopStreamAutoDub }) => {
               stopStreamAutoDub(deckId);
@@ -1207,7 +1203,12 @@ export function stepDeckTempo(deckId: DeckId, deltaBpm: number): void {
 }
 
 export function setDeckRepitchLock(deckId: DeckId, locked: boolean): void {
-  useDJStore.getState().setDeckState(deckId, { repitchLock: locked });
+  const { decks, setDeckState } = useDJStore.getState();
+  const d = decks[deckId];
+  setDeckState(deckId, {
+    repitchLock: locked,
+    repitchLockedPitch: locked ? d.repitchLockedPitch ?? d.pitchOffset : null,
+  });
   try {
     getDJEngine().getDeck(deckId).setRepitchLock(locked);
   } catch { /* engine not ready */ }

@@ -456,7 +456,7 @@ export class DeckEngine {
           cancelAnimationFrame(this.decayRafId);
           this.decayRafId = null;
         }
-        this._applyRestRate();
+        this.applyRestRate();
       }
     };
 
@@ -1503,7 +1503,7 @@ export class DeckEngine {
         this.audioPlayer.setPlaybackRate(this.restMultiplier);
       } else {
         try { this.replayer.pause(); } catch { /* ok */ }
-        this._applyRestRate();
+        this.applyRestRate();
       }
       // Hard-set gain back to 1.0 — the channel is gated by play-state now.
       this._setDeckGain(this._restGain);
@@ -1537,7 +1537,7 @@ export class DeckEngine {
       if (this._playbackMode === 'audio') {
         this.audioPlayer.setPlaybackRate(this.restMultiplier);
       } else {
-        this._applyRestRate();
+        this.applyRestRate();
       }
     };
     const resetTimer = setTimeout(() => {
@@ -1712,7 +1712,7 @@ export class DeckEngine {
       if (isAudio) {
         this.audioPlayer.setPlaybackRate(targetVal);
       } else {
-        this._applyRestRate();
+        this.applyRestRate();
       }
       return;
     }
@@ -1784,7 +1784,7 @@ export class DeckEngine {
    */
   restoreScratchSnapshot(s: Partial<DeckScratchSnapshot>): void {
     const now = this.captureScratchSnapshot();
-    if (s.rate !== undefined && Math.abs(now.rate - this.restMultiplier) > 1e-3) this._applyRestRate();
+    if (s.rate !== undefined && Math.abs(now.rate - this.restMultiplier) > 1e-3) this.applyRestRate();
     if (s.channelGain !== undefined && Math.abs(now.channelGain - s.channelGain) > 1e-3) {
       this.releaseChannelGainParam();
       this.channelGain.gain.value = s.channelGain;
@@ -1795,7 +1795,7 @@ export class DeckEngine {
   }
 
   /** The deck at its rest rate: the pitch fader's multiplier; under key lock a tracker's pitch stays 1. */
-  private _applyRestRate(): void {
+  applyRestRate(): void {
     if (this._playbackMode === 'audio') {
       this.audioPlayer.setPlaybackRate(this.restMultiplier);
     } else {
@@ -1879,7 +1879,7 @@ export class DeckEngine {
 
     // Don't seek back — let the music continue from its current position.
     // Scratches are beat-synced and the DJ expects seamless flow back to normal playback.
-    this._applyRestRate();
+    this.applyRestRate();
     this.patternScratchDir = 1;
   }
 

@@ -68,6 +68,7 @@ export interface DeckState {
   pitchOffset: number;         // -16 to +16 semitones
   effectiveBPM: number;
   repitchLock: boolean;
+  repitchLockedPitch: number | null; // Semitones the deck is held at while repitchLock is on
   keyLockEnabled: boolean;    // Key lock (master tempo) — pitch slider changes tempo only
 
   // EQ
@@ -222,6 +223,7 @@ const makeDefaultDeckState = (): DeckState => ({
   pitchOffset: 0,
   effectiveBPM: 125,
   repitchLock: false,
+  repitchLockedPitch: null,
   keyLockEnabled: false,  // Owner 2026-11-27: off by default; the stretcher colours the sound even at pitch 0 (row 248)
   eqLow: 0,
   eqMid: 0,

@@ -39,7 +39,7 @@ vi.mock('@/engine/dj/DJPipeline', () => ({ getDJPipeline: () => deepStub() }));
 vi.mock('@/engine/dj/DJTrackLoader', () => ({ loadRenderToDeck: () => Promise.resolve() }));
 vi.mock('@/engine/dj/DJBeatDetector', () => ({ detectBPM: () => ({ bpm: 120 }) }));
 vi.mock('@/engine/dj/DJSongCache', () => ({ cacheSong: () => undefined, clearSongCache: () => undefined }));
-vi.mock('@/engine/dj/DJAutoSync', () => ({ getPhaseInfo: () => null }));
+vi.mock('@/engine/dj/DJAutoSync', () => ({ getPhaseInfo: () => null, heardDeckBpm: () => 125 }));
 vi.mock('@/engine/dj/DJUADEPrerender', () => ({ loadUADEToDeck: () => Promise.resolve() }));
 vi.mock('@/lib/import/formats/UADEParser', () => ({ isUADEFormat: () => false }));
 vi.mock('@/lib/song/openSong', () => ({ openDeckTrack: () => Promise.resolve({}) }));

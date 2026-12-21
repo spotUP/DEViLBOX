@@ -10,7 +10,7 @@
  * beat grid from the DJPipeline.
  */
 
-import { useDJStore } from '@/stores/useDJStore';
+import { useDJStore, type DeckState } from '@/stores/useDJStore';
 import { getDJEngine } from './DJEngine';
 import { getPhaseInfo, getCurrentPosition, timeToNextDownbeat, onNextDownbeat, phaseAt, type PhaseInfo } from './DJPhase';
 export { getPhaseInfo, timeToNextDownbeat, onNextDownbeat, phaseAt };
@@ -376,6 +376,19 @@ export function autoMatchOnLoad(deckId: DeckId): void {
 /** A deck's effective BPM: its base BPM at a pitch offset in semitones, to 0.01 BPM. */
 export function pitchedBpm(baseBpm: number, semitones: number): number {
   return Math.round(baseBpm * Math.pow(2, semitones / 12) * 100) / 100;
+}
+
+/**
+ * The BPM a deck is heard at: its base BPM moved by the pitch fader. Key lock keeps the pitch,
+ * never the tempo, so it plays no part here. Repitch lock holds the rate while the fader moves.
+ */
+export function heardDeckBpm(
+  deck: Pick<DeckState, 'beatGrid' | 'playbackMode' | 'detectedBPM' | 'effectiveBPM' | 'pitchOffset' | 'repitchLockedPitch'>,
+): number {
+  const analysed = deck.beatGrid?.bpm ?? 0;
+  // A tracker deck's effectiveBPM already follows the song's tempo and the fader.
+  if (analysed <= 0 && deck.playbackMode !== 'audio') return deck.effectiveBPM;
+  return pitchedBpm(analysed > 0 ? analysed : deck.detectedBPM, deck.repitchLockedPitch ?? deck.pitchOffset);
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────

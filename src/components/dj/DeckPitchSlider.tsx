@@ -140,20 +140,20 @@ export const DeckPitchSlider: React.FC<DeckPitchSliderProps> = ({ deckId }) => {
 
   return (
     <div className="flex flex-col items-center gap-2 select-none h-full">
-      {/* Repitch lock chip — only visible when locked */}
+      {/* Repitch lock: the fader moves, the deck's rate does not. Not the Key Lock in the transport. */}
       <button
         className={
-          'px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border transition-colors shrink-0 ' +
+          'px-1.5 py-0.5 rounded text-[9px] border transition-colors shrink-0 ' +
           (repitchLock
-            ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
+            ? 'bg-accent-primary border-accent-primary text-text-inverse'
             : 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:border-accent-primary hover:text-accent-primary')
         }
         onClick={() => setDeckRepitchLock(deckId, !repitchLock)}
         title={repitchLock
-          ? 'Repitch Lock ON — fader moves without changing pitch. Click or press Backspace/\\ to unlock.'
-          : 'Repitch Lock OFF — pitch follows fader. Click or press Backspace/\\ to lock.'}
+          ? 'Fader Lock on: the fader moves without changing tempo or pitch. Click or press Backspace/\\ to unlock.'
+          : 'Fader Lock off: tempo follows the fader. Click or press Backspace/\\ to lock.'}
       >
-        {repitchLock ? 'LOCK' : 'lock'}
+        Fader Lock
       </button>
       {/* Slider track container — fills available height */}
       <div
