@@ -40,7 +40,7 @@ export const MusicLineView: React.FC = () => {
       <div className="flex-shrink-0">
         <div className="px-3 pt-3 pb-1 flex items-center gap-2">
           <span className="text-sm font-bold text-ft2-text">MusicLine Editor</span>
-          <span className="text-xs text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded border border-accent-primary/30">
+          <span data-ui="badge" className="text-xs text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded border border-accent-primary/30">
             per-channel
           </span>
           <span className="text-xs text-ft2-textDim ml-auto mr-2">

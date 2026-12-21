@@ -433,7 +433,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                   <Music size={16} className="text-accent-primary" />
                   <span className="font-medium text-text-primary">{moduleInfo.metadata.title}</span>
                 </div>
-                <span className="text-xs px-2 py-0.5 bg-accent-primary/20 text-accent-primary rounded">
+                <span data-ui="badge" className="text-xs px-2 py-0.5 bg-accent-primary/20 text-accent-primary rounded">
                   {cinterModCount > 0
                     ? `Cinter MOD`
                     : (uadeMetadata ? (uadeMetadata.formatName || 'UADE') : moduleInfo.metadata.type)}

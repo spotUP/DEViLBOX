@@ -346,10 +346,10 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
             options={SYNTH_TYPE_OPTIONS}
           />
         </div>
-        <span className="px-2 py-0.5 bg-dark-bgTertiary text-text-secondary rounded text-[10px] font-mono">
+        <span data-ui="badge" className="px-2 py-0.5 bg-dark-bgTertiary text-text-secondary rounded text-[10px] font-mono">
           {sunSynthTypeLabel(config.synthType)}
         </span>
-        <span className="px-2 py-0.5 bg-dark-bgTertiary text-text-muted rounded text-[10px] font-mono ml-auto">
+        <span data-ui="badge" className="px-2 py-0.5 bg-dark-bgTertiary text-text-muted rounded text-[10px] font-mono ml-auto">
           buffer {config.waveWordLen} words
         </span>
       </div>

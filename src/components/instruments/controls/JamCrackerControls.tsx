@@ -306,17 +306,17 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
         />
         <div className="flex gap-2 ml-auto">
           {config.isAM && (
-            <span className="px-2 py-0.5 bg-accent-secondary/30 text-accent-secondary rounded text-xs font-mono">
+            <span data-ui="badge" className="px-2 py-0.5 bg-accent-secondary/30 text-accent-secondary rounded text-xs font-mono">
               AM SYNTH
             </span>
           )}
           {config.hasLoop && (
-            <span className="px-2 py-0.5 bg-accent-success/30 text-accent-success rounded text-xs font-mono">
+            <span data-ui="badge" className="px-2 py-0.5 bg-accent-success/30 text-accent-success rounded text-xs font-mono">
               LOOP
             </span>
           )}
           {!config.isAM && (
-            <span className="px-2 py-0.5 bg-accent-primary/30 text-accent-primary rounded text-xs font-mono">
+            <span data-ui="badge" className="px-2 py-0.5 bg-accent-primary/30 text-accent-primary rounded text-xs font-mono">
               PCM ({config.sampleSize} bytes)
             </span>
           )}

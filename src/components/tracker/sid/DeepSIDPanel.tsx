@@ -93,7 +93,7 @@ export const DeepSIDInfo: React.FC = () => {
             {composer.tags.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {composer.tags.map((t) => (
-                  <span key={`${t.type}-${t.name}`} className={`rounded border px-1 text-[9px] font-mono ${t.type === 'GENRE' ? 'border-accent-secondary/50 text-accent-secondary' : 'border-accent-success/50 text-accent-success'}`}>{t.name}</span>
+                  <span data-ui="badge" key={`${t.type}-${t.name}`} className={`rounded border px-1 text-[9px] font-mono ${t.type === 'GENRE' ? 'border-accent-secondary/50 text-accent-secondary' : 'border-accent-success/50 text-accent-success'}`}>{t.name}</span>
                 ))}
               </div>
             )}

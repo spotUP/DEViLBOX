@@ -3595,7 +3595,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
                             <GripVertical size={14} className="text-accent-primary/50" />
                             <span className="text-[11px] font-mono truncate max-w-[300px]">{activeDragTrack.trackName}</span>
                             {dragSelectedCount > 1 && (
-                              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-accent-primary text-text-inverse font-bold">{dragSelectedCount}</span>
+                              <span data-ui="badge" className="text-[9px] font-mono px-1.5 py-0.5 rounded-full bg-accent-primary text-text-inverse font-bold">{dragSelectedCount}</span>
                             )}
                           </div>
                         )}

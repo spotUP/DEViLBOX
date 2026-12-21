@@ -116,7 +116,7 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
               {hasPerChannelTables ? 'Track Table' : 'Pattern Order'}
             </span>
             {hasPerChannelTables ? (
-              <span className="text-xs text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded border border-accent-primary/30">
+              <span data-ui="badge" className="text-xs text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded border border-accent-primary/30">
                 per-channel
               </span>
             ) : (

@@ -609,7 +609,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                           {preset.synthType}
                         </span>
                         {preset.effects && preset.effects.length > 0 && (
-                          <span className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-success/20 text-accent-success'}`}>
+                          <span data-ui="badge" className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-success/20 text-accent-success'}`}>
                             {preset.effects.length} FX
                           </span>
                         )}
@@ -674,7 +674,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                         <span className={`text-[10px] font-mono uppercase min-w-0 truncate ${isSelected ? 'text-text-inverse/70' : 'text-ft2-textDim'}`}>
                           {preset.synthType}
                         </span>
-                        <span className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-dark-bg/10 text-text-inverse/70' : 'bg-accent-warning/10 text-accent-warning'}`}>
+                        <span data-ui="badge" className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-dark-bg/10 text-text-inverse/70' : 'bg-accent-warning/10 text-accent-warning'}`}>
                           {preset.category}
                         </span>
                       </div>

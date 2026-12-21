@@ -485,7 +485,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                             </div>
                           </div>
                           {detectedProfile && device.name?.toLowerCase().includes(detectedProfile.detectPatterns[0]) && (
-                            <span className="text-xs bg-accent-primary/20 text-accent-primary px-2 py-1 rounded">
+                            <span data-ui="badge" className="text-xs bg-accent-primary/20 text-accent-primary px-2 py-1 rounded">
                               Auto-detected: {detectedProfile.name}
                             </span>
                           )}

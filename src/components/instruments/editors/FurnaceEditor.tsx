@@ -442,7 +442,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
           </div>
           <div>
             <h2 className="font-bold text-text-primary text-sm tracking-tight">{chipName}</h2>
-            <span className="text-[10px] text-text-muted font-mono bg-dark-bg px-1.5 py-0.5 rounded border border-dark-border">
+            <span data-ui="badge" className="text-[10px] text-text-muted font-mono bg-dark-bg px-1.5 py-0.5 rounded border border-dark-border">
               {category === 'FM' ? `FM, ${operatorCount} operators` : category}
             </span>
           </div>
@@ -944,7 +944,7 @@ const OperatorGroup: React.FC<{ title: string; children: React.ReactNode }> = ({
 );
 
 const RoleBadge: React.FC<{ className: string; children: React.ReactNode }> = ({ className, children }) => (
-  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${className}`}>{children}</span>
+  <span data-ui="badge" className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${className}`}>{children}</span>
 );
 
 interface OperatorKnobProps {

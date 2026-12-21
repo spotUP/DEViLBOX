@@ -2841,7 +2841,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         {uiMode === 'hardware' && hasHardwareUI(instrument.synthType) ? (
           <div className="synth-editor-content overflow-y-auto p-4 space-y-3">
             {/* The ROM status stays visible: the drawn panel does not show it. */}
-            <span className={`inline-block px-2 py-0.5 rounded text-[9px] ${mameConfig.romsLoaded
+            <span data-ui="badge" className={`inline-block px-2 py-0.5 rounded text-[9px] ${mameConfig.romsLoaded
               ? 'bg-accent-success/20 text-accent-success'
               : 'bg-accent-error/20 text-accent-error'}`}>
               {mameConfig.romsLoaded ? 'ROMS READY' : 'ROMS MISSING'}

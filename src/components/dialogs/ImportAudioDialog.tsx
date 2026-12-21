@@ -440,7 +440,7 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
             <div className="bg-dark-bg rounded-lg p-4 space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <p className="font-medium text-text-primary truncate">{preview.name}</p>
-                <span className="text-xs px-2 py-0.5 bg-accent-primary/20 text-accent-primary rounded flex-shrink-0">
+                <span data-ui="badge" className="text-xs px-2 py-0.5 bg-accent-primary/20 text-accent-primary rounded flex-shrink-0">
                   {preview.extension}
                 </span>
               </div>

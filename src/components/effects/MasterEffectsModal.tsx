@@ -565,7 +565,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
               {effect.label ? `${effect.label} ${effectDisplayName(effect)}` : effectDisplayName(effect)}
             </span>
             {effect.category === 'neural' && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
+              <span data-ui="badge" className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
                 style={{
                   background: `color-mix(in srgb, ${enc.accent} 8%, transparent)`,
                   border: `1px solid color-mix(in srgb, ${enc.accent} 19%, transparent)`,
@@ -577,7 +577,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
               </span>
             )}
             {effect.category === 'wam' && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
+              <span data-ui="badge" className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
                 style={{
                   background: `color-mix(in srgb, ${enc.accent} 8%, transparent)`,
                   border: `1px solid color-mix(in srgb, ${enc.accent} 19%, transparent)`,

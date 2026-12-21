@@ -844,14 +844,14 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                       <h3 className="text-ft2-text font-bold text-lg">{selectedPack.name}</h3>
                       <p className="text-ft2-textDim text-xs mt-1 max-w-2xl">{selectedPack.description}</p>
                       <div className="flex items-center gap-3 mt-2">
-                        <span className="text-[10px] px-1.5 py-0.5 bg-ft2-bg border border-ft2-border text-ft2-textDim rounded">
+                        <span data-ui="badge" className="text-[10px] px-1.5 py-0.5 bg-ft2-bg border border-ft2-border text-ft2-textDim rounded">
                           {selectedPack.author}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 bg-ft2-bg border border-ft2-border text-ft2-textDim rounded">
+                        <span data-ui="badge" className="text-[10px] px-1.5 py-0.5 bg-ft2-bg border border-ft2-border text-ft2-textDim rounded">
                           {selectedPack.sampleCount} SAMPLES
                         </span>
                         {selectedPack.isUserUploaded && (
-                          <span className="text-[10px] px-1.5 py-0.5 bg-accent-primary/20 text-accent-primary rounded font-bold">
+                          <span data-ui="badge" className="text-[10px] px-1.5 py-0.5 bg-accent-primary/20 text-accent-primary rounded font-bold">
                             USER UPLOAD
                           </span>
                         )}

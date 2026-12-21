@@ -433,7 +433,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
           <div className="flex items-center gap-2">
             <Settings size={16} className="text-accent-primary" />
             <span className="font-medium text-sm text-text-primary">Master Effects</span>
-            <span className="text-xs text-text-muted px-2 py-0.5 bg-dark-bg rounded">
+            <span data-ui="badge" className="text-xs text-text-muted px-2 py-0.5 bg-dark-bg rounded">
               {masterEffects.length} FX
             </span>
           </div>

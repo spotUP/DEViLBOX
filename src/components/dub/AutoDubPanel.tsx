@@ -36,7 +36,7 @@ function DriverBadge({ personaId }: { personaId: string }) {
   const driver = persona?.improvConfig?.driver ?? '';
   const label = DRIVER_LABELS[driver] ?? '—';
   return (
-    <span className="text-[8px] font-mono text-accent-primary px-1 py-0.5 rounded border border-accent-primary/30 shrink-0">
+    <span data-ui="badge" className="text-[8px] font-mono text-accent-primary px-1 py-0.5 rounded border border-accent-primary/30 shrink-0">
       {label}
     </span>
   );

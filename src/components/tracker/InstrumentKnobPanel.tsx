@@ -361,7 +361,7 @@ const SectionHeader: React.FC<{
     )}
     <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">{label}</span>
     {badge && (
-      <span className="px-1 py-0 text-[9px] rounded font-bold bg-accent-highlight/20 text-accent-highlight">{badge}</span>
+      <span data-ui="badge" className="px-1 py-0 text-[9px] rounded font-bold bg-accent-highlight/20 text-accent-highlight">{badge}</span>
     )}
     {actions && <><div className="flex-1" />{actions}</>}
   </div>

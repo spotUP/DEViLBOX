@@ -149,12 +149,12 @@ export const ComposerProfile: React.FC<ComposerProfileProps> = ({ composer }) =>
       {(genreTags.length > 0 || prodTags.length > 0) && (
         <div className="flex flex-wrap gap-1 px-1">
           {genreTags.map(t => (
-            <span key={t.name} className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] bg-accent-secondary/30 text-accent-secondary/80 border border-accent-secondary/30 rounded">
+            <span data-ui="badge" key={t.name} className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] bg-accent-secondary/30 text-accent-secondary/80 border border-accent-secondary/30 rounded">
               <Tag className="w-2.5 h-2.5" />{t.name}
             </span>
           ))}
           {prodTags.map(t => (
-            <span key={t.name} className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] bg-accent-success/30 text-accent-success/80 border border-accent-success/30 rounded">
+            <span data-ui="badge" key={t.name} className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] bg-accent-success/30 text-accent-success/80 border border-accent-success/30 rounded">
               {t.name}
             </span>
           ))}

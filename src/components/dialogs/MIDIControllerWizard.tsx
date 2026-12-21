@@ -298,12 +298,12 @@ export const MIDIControllerWizard: React.FC = () => {
                       )}
                     </div>
                     {chosenInputId === dev.id && matchedProfile && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-accent-success/20 text-accent-success font-medium shrink-0">
+                      <span data-ui="badge" className="text-[9px] px-1.5 py-0.5 rounded bg-accent-success/20 text-accent-success font-medium shrink-0">
                         {matchedProfile.name}
                       </span>
                     )}
                     {dev.isTD3 && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-accent-warning/20 text-accent-warning font-medium shrink-0">
+                      <span data-ui="badge" className="text-[9px] px-1.5 py-0.5 rounded bg-accent-warning/20 text-accent-warning font-medium shrink-0">
                         TD-3
                       </span>
                     )}

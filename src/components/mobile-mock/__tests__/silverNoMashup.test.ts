@@ -121,8 +121,12 @@ describe('silver look and retro themes never mix', () => {
     // A night key is a flat dark face: the lamp's rim and wash belong to the round knob cap, on a key they read as a balloon.
     expect(sheet).toContain('background-image:linear-gradient(180deg,#2b2b31 0px,#202025 8px)');
     expect(sheet).not.toContain('linear-gradient(180deg,var(--hwl-rim)');
+    // Chips are printed blocks in every light, over their inline colours.
+    const chip = 'html[data-silver-look] :is([data-ui=badge],span.instrument-badge){color:';
+    expect(sheet).toContain(`${chip}var(--hwl-ink)!important;background:#0c0c0f!important`);
     applySilverLook('day');
     expect(silverStyle().textContent).toContain(`background-image:${capPaint(DB303_CAP_STOPS)}`);
+    expect(silverStyle().textContent).toContain(`${chip}#f4f4f6!important;background:#38383b!important`);
     // Tabs, selects, pads and toggle thumbs carry that same top.
     for (const surface of ['[role=tab]{', '[data-ui=select]{', 'button[data-pad-id],[data-dj-set-panel] button){', '.toggle-thumb{']) expect(silverStyle().textContent).toContain(`${surface}border:0`);
     // Leaving the look with no format loaded: a loaded format's look would own the editor colours instead.

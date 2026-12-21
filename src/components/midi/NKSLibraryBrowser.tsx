@@ -157,7 +157,7 @@ const DevilboxPresetRow = React.memo(({ preset, onLoad }: {
     onClick={() => onLoad(preset)}
     title="Click to load preset"
   >
-    <span className="text-[8px] font-mono px-1 py-0.5 rounded flex-shrink-0 bg-accent-secondary/20 text-accent-secondary uppercase">
+    <span data-ui="badge" className="text-[8px] font-mono px-1 py-0.5 rounded flex-shrink-0 bg-accent-secondary/20 text-accent-secondary uppercase">
       {preset.synth}
     </span>
     <span className="text-[11px] text-text-primary truncate flex-1">{preset.name}</span>
@@ -167,7 +167,7 @@ const DevilboxPresetRow = React.memo(({ preset, onLoad }: {
         {preset.tags[0]}
       </span>
     )}
-    <span className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-[9px] px-1.5 py-0.5 rounded bg-accent-primary/20 text-accent-primary border border-accent-primary/40 flex-shrink-0">
+    <span data-ui="badge" className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-[9px] px-1.5 py-0.5 rounded bg-accent-primary/20 text-accent-primary border border-accent-primary/40 flex-shrink-0">
       Load
     </span>
   </div>

@@ -124,7 +124,7 @@ export const ImportTD3Dialog: React.FC<ImportTD3DialogProps> = ({
               <div className="bg-dark-bg rounded-lg p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="font-medium text-text-primary">{preview.name}</p>
-                  <span className="text-xs px-2 py-0.5 bg-accent-primary/20 text-accent-primary rounded">
+                  <span data-ui="badge" className="text-xs px-2 py-0.5 bg-accent-primary/20 text-accent-primary rounded">
                     v{preview.version}
                   </span>
                 </div>

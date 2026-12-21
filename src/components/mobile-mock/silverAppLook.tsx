@@ -180,6 +180,8 @@ const FIELD = `${ROOT} :is(input:not([type]),input[type=text],input[type=number]
 const SELECT = `${ROOT} [data-ui=select]`;
 /** Pads and keys that paint themselves inline: dub move buttons, deck pads, drum pads, the DJ Sets panel keys. */
 const PAD = `${ROOT} :is(.dub-move-button,[data-pad-grid]>button,button[data-pad-id],[data-dj-set-panel] button)`;
+/** Every chip: the shared Badge, the instrument-list chips and the hand-written ones that carry `data-ui="badge"`. */
+const CHIP = `${ROOT} :is([data-ui=badge],span.instrument-badge)`;
 const PANEL = `${ROOT} :is(.bg-dark-bgSecondary,.bg-dark-bgTertiary):is(.border,.border-b,.border-t,.border-l,.border-r):not(button,input,textarea,[data-ui])`;
 
 /**
@@ -236,6 +238,9 @@ function controlCss(night: boolean): string {
   const step = night
     ? `border-color:#000;box-shadow:inset 0 1px 0 ${wash(0.3)},inset 1px 0 0 ${wash(0.16)},inset 0 -1px 0 #000`
     : 'border-color:#85787d;box-shadow:inset 0 1px 0 #fff,inset 1px 0 0 rgba(240,239,244,.8),inset 0 -1px 0 rgba(52,44,88,.25),inset -1px 0 0 rgba(52,44,88,.16)';
+  const chip = night
+    ? 'color:var(--hwl-ink);background:#0c0c0f;border-color:#000;border-radius:1px;box-shadow:none'
+    : 'color:#f4f4f6;background:#38383b;border-color:#38383b;border-radius:1px;box-shadow:none';
   const skirt = night
     ? `radial-gradient(circle closest-side,#0a0a0d 55%,#17171c 80%,${wash(0.3)} 92%,transparent 94%)`
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
@@ -252,6 +257,9 @@ ${TAB}{${softKey};color:${ink};transition:none}
 ${TAB}[aria-selected=true]{--color-text:${lit};color:${lit};${softDown};background-image:${lampOn},${image(softDown)}}
 ${ROOT} :is([class*="text-accent-primary"],[class*="text-accent-error"],[style*="color: var(--color-accent)"]){color:${ink}!important}
 ${ROOT} .knob-label{color:${ink}}
+/* A chip is a printed block, the 303's reversed legend: flat, no hue, no wash. Its colours are inline or accent classes. */
+${CHIP}{${important(chip)}}
+${CHIP} *{color:inherit!important}
 /* A drawn key has a frame and a cast shadow outside its box: footer keys need room for them. */
 ${ROOT} [data-pattern-footer] button:not(${NOT_KEY}){margin-inline:2px}
 ${FIELD}{${window_}}

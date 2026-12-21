@@ -104,7 +104,7 @@ export const SIDTagsTab: React.FC<SIDTagsTabProps> = ({ className, fileId }) => 
               <span className="text-xs text-text-muted/60 italic">No tags assigned</span>
             )}
             {fileTags.map((tag) => (
-              <span key={tag.id} className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${tagColor(tag.type)}`}>
+              <span data-ui="badge" key={tag.id} className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${tagColor(tag.type)}`}>
                 {tag.name}
                 <Button variant="ghost" size="sm" onClick={() => handleRemove(tag)} disabled={busy}
                   className="hover:text-text-primary transition-colors disabled:opacity-40">

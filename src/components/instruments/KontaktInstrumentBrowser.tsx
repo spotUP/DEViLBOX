@@ -224,11 +224,11 @@ export const KontaktInstrumentBrowser: React.FC<KontaktInstrumentBrowserProps> =
                 </div>
                 <div className="flex-shrink-0">
                   {inst.cached ? (
-                    <span className="text-[9px] text-accent-success bg-accent-success/10 px-1.5 py-0.5 rounded">
+                    <span data-ui="badge" className="text-[9px] text-accent-success bg-accent-success/10 px-1.5 py-0.5 rounded">
                       Ready
                     </span>
                   ) : (
-                    <span className="text-[9px] text-text-muted bg-dark-bgTertiary px-1.5 py-0.5 rounded">
+                    <span data-ui="badge" className="text-[9px] text-text-muted bg-dark-bgTertiary px-1.5 py-0.5 rounded">
                       Setup
                     </span>
                   )}

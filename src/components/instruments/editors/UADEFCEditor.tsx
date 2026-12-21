@@ -123,7 +123,7 @@ function SectionHeader({ title, address }: { title: string; address: number }) {
   return (
     <div className="flex items-center justify-between mb-2">
       <h3 className="font-mono text-xs font-bold text-text-primary uppercase tracking-wider">{title}</h3>
-      <span className="text-[10px] font-mono text-text-muted bg-dark-bg px-1.5 py-0.5 rounded border border-dark-border">
+      <span data-ui="badge" className="text-[10px] font-mono text-text-muted bg-dark-bg px-1.5 py-0.5 rounded border border-dark-border">
         0x{address.toString(16).toUpperCase()}
       </span>
     </div>

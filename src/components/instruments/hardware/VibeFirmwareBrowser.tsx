@@ -135,7 +135,7 @@ export const VibeFirmwareBrowser: React.FC<VibeFirmwareBrowserProps> = ({ isOpen
                 <span className={`absolute left-0 bottom-0 w-3.5 h-3.5 flex items-center justify-center rounded-tr text-[9px] text-text-inverse ${KIND_BADGE[k]}`}>
                   {VIBE_FIRMWARE_KIND_LABELS[k][0]}
                 </span>
-                {f.builtin && <span className="absolute right-0 top-0 px-1 rounded-bl text-[9px] text-text-inverse bg-accent-primary">Built in</span>}
+                {f.builtin && <span data-ui="badge" className="absolute right-0 top-0 px-1 rounded-bl text-[9px] text-text-inverse bg-accent-primary">Built in</span>}
               </span>
               <span className="text-[11px] text-text-primary truncate">{f.name}</span>
               <span className="text-[10px] text-text-muted truncate">{f.author}</span>

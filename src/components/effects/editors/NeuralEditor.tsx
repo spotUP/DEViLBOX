@@ -136,14 +136,14 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
         {model && (
           <div className="flex items-center justify-center gap-2 mt-1 mb-3">
-            <span className="text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border"
+            <span data-ui="badge" className="text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border"
               style={{
                 color: GAIN_COLORS[model.characteristics.gain] ?? 'var(--color-text-secondary)',
                 borderColor: GAIN_COLORS[model.characteristics.gain] ?? 'var(--color-text-secondary)',
               }}>
               {model.characteristics.gain} gain
             </span>
-            <span className="text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border"
+            <span data-ui="badge" className="text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border"
               style={{
                 color: TONE_COLORS[model.characteristics.tone] ?? 'var(--color-text-secondary)',
                 borderColor: TONE_COLORS[model.characteristics.tone] ?? 'var(--color-text-secondary)',
@@ -151,7 +151,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
               {model.characteristics.tone}
             </span>
             {model.characteristics.character.slice(0, 3).map(c => (
-              <span key={c} className="text-[8px] text-text-muted uppercase px-1.5 py-0.5 rounded-full border border-dark-border/50">
+              <span data-ui="badge" key={c} className="text-[8px] text-text-muted uppercase px-1.5 py-0.5 rounded-full border border-dark-border/50">
                 {c}
               </span>
             ))}

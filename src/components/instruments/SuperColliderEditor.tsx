@@ -644,7 +644,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         {preset.tags.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1">
             {preset.tags.slice(0, 3).map(tag => (
-              <span key={tag} className="text-[9px] px-1 rounded bg-dark-bgSecondary text-text-muted">{tag}</span>
+              <span data-ui="badge" key={tag} className="text-[9px] px-1 rounded bg-dark-bgSecondary text-text-muted">{tag}</span>
             ))}
           </div>
         )}

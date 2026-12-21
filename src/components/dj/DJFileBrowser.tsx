@@ -208,7 +208,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
                   <div className="flex items-center gap-1.5">
                     <div className="text-text-primary text-xs font-mono truncate">{file.name}</div>
                     {file.isCached && (
-                      <span className="text-[8px] font-mono px-1 py-0.5 bg-dark-bgTertiary/30 text-text-secondary rounded border border-dark-borderLight/30">
+                      <span data-ui="badge" className="text-[8px] font-mono px-1 py-0.5 bg-dark-bgTertiary/30 text-text-secondary rounded border border-dark-borderLight/30">
                         CACHED
                       </span>
                     )}

@@ -120,7 +120,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
       <div className="p-3 space-y-3 flex-1 min-w-0 overflow-y-auto">
       {/* Type badge */}
       <div className="flex items-center gap-2 text-xs">
-        <span className={`px-2 py-0.5 rounded ${'bg-accent-warning/20 text-accent-warning'}`}>
+        <span data-ui="badge" className={`px-2 py-0.5 rounded ${'bg-accent-warning/20 text-accent-warning'}`}>
           {config.isWavetable ? 'Wavetable' : 'PCM Sample'}
         </span>
         {config.sampleSize > 0 && (
@@ -237,7 +237,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
           <div className={`rounded border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
             <div className="flex items-center gap-2 mb-2">
               <div className="text-xs font-semibold text-text-secondary">Pitch Mod 1</div>
-              <span className={`text-[9px] px-1.5 py-0.5 rounded ${
+              <span data-ui="badge" className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasPitchMod1
                   ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'
@@ -285,7 +285,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
           <div className={`rounded border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
             <div className="flex items-center gap-2 mb-2">
               <div className="text-xs font-semibold text-text-secondary">Pitch Mod 2</div>
-              <span className={`text-[9px] px-1.5 py-0.5 rounded ${
+              <span data-ui="badge" className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasPitchMod2
                   ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'
@@ -338,7 +338,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
           <div className={`rounded border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
             <div className="flex items-center gap-2 mb-2">
               <div className="text-xs font-semibold text-text-secondary">Sample Mod 1</div>
-              <span className={`text-[9px] px-1.5 py-0.5 rounded ${
+              <span data-ui="badge" className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasSampleMod1
                   ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'
@@ -373,7 +373,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
           <div className={`rounded border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
             <div className="flex items-center gap-2 mb-2">
               <div className="text-xs font-semibold text-text-secondary">Sample Mod 2</div>
-              <span className={`text-[9px] px-1.5 py-0.5 rounded ${
+              <span data-ui="badge" className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasSampleMod2
                   ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'

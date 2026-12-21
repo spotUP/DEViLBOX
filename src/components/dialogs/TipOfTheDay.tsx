@@ -29,7 +29,7 @@ const ChangeTypeLabel: React.FC<{ type: 'feature' | 'fix' | 'improvement' }> = (
     improvement: 'bg-accent-primary/20 text-accent-primary',
   };
   return (
-    <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${colors[type]}`}>
+    <span data-ui="badge" className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${colors[type]}`}>
       {labels[type]}
     </span>
   );
@@ -44,7 +44,7 @@ const VersionEntry: React.FC<{ entry: ChangelogEntry; isLatest: boolean }> = ({ 
         </span>
         <span className="text-xs text-text-muted">{entry.date}</span>
         {isLatest && (
-          <span className="px-2 py-0.5 text-[10px] font-bold bg-accent-primary text-dark-bg rounded-full">
+          <span data-ui="badge" className="px-2 py-0.5 text-[10px] font-bold bg-accent-primary text-dark-bg rounded-full">
             LATEST
           </span>
         )}

@@ -178,7 +178,7 @@ cmake .. && make`}
                   )}
                 </div>
                 {isActive && (
-                  <span className="text-[8px] font-mono bg-accent-primary/20 text-accent-primary px-1.5 py-0.5 rounded flex-shrink-0">
+                  <span data-ui="badge" className="text-[8px] font-mono bg-accent-primary/20 text-accent-primary px-1.5 py-0.5 rounded flex-shrink-0">
                     Active
                   </span>
                 )}

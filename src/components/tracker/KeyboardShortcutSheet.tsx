@@ -128,7 +128,7 @@ export const KeyboardShortcutSheet: React.FC<KeyboardShortcutSheetProps> = ({ is
         <div className="flex items-center justify-between px-5 py-3 border-b border-dark-border">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-semibold text-text-primary">Keyboard Shortcuts</h2>
-            <span className="text-[10px] font-mono bg-accent-primary/15 text-accent-primary px-2 py-0.5 rounded">
+            <span data-ui="badge" className="text-[10px] font-mono bg-accent-primary/15 text-accent-primary px-2 py-0.5 rounded">
               {schemeName}
             </span>
           </div>

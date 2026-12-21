@@ -87,7 +87,7 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
         <div className="flex items-center justify-between px-3 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xs font-mono text-text-muted truncate">{instrumentName}</span>
-            <span className="text-[10px] text-text-muted px-1.5 py-0.5 bg-dark-bg rounded">
+            <span data-ui="badge" className="text-[10px] text-text-muted px-1.5 py-0.5 bg-dark-bg rounded">
               {effects.length} FX
             </span>
           </div>

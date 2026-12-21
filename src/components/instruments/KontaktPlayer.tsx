@@ -152,7 +152,7 @@ export const KontaktPlayer: React.FC = () => {
           <div className="text-[11px] font-mono uppercase tracking-widest text-accent-primary">AU Bridge</div>
           <div className="text-[9px] text-text-muted">Native plugin host on ws://localhost:4009</div>
         </div>
-        <span className={`text-[9px] font-mono px-2 py-1 rounded ${statusBadgeClass}`}>
+        <span data-ui="badge" className={`text-[9px] font-mono px-2 py-1 rounded ${statusBadgeClass}`}>
           {isReady ? (hasPlugin ? pluginName : 'No Plugin Loaded') : bridgeStatus === 'connecting' ? 'Connecting' : 'Disconnected'}
         </span>
       </div>

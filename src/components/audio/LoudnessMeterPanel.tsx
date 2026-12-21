@@ -77,7 +77,7 @@ export const LoudnessMeterPanel: React.FC = () => {
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider">Loudness (EBU R128)</span>
         {overTp && (
-          <span className="text-[9px] font-mono px-1 rounded bg-accent-error text-text-inverse">OVER</span>
+          <span data-ui="badge" className="text-[9px] font-mono px-1 rounded bg-accent-error text-text-inverse">OVER</span>
         )}
       </div>
 
