@@ -4,7 +4,7 @@
  * Includes all TB-303 presets from tb303Presets.ts
  */
 
-import type { InstrumentPreset } from '../../types/instrument';
+import type { InstrumentPreset, WobbleBassConfig } from '../../types/instrument';
 import { TB303_PRESETS } from '../tb303Presets';
 import { ODIN2_PRESETS, type Odin2PresetEntry } from '../odin2PresetIndex';
 import type { PresetGroupKey } from '@lib/presets/presetGroups';
@@ -31,6 +31,7 @@ import { BUZZMACHINE_FACTORY_PRESETS, BUZZMACHINE_GENERIC_PRESETS } from '../buz
 import { MAKK_FACTORY_PRESETS } from '../makkPresets';
 import { HARMONIC_PRESETS } from '../harmonicPresets';
 import { GOLDEN_ERA_KIT } from '../synthPresets/upRoughSoftsynth';
+import { WOBBLE_BASS_PRESETS } from '../synthPresets/wobbleBass';
 import { DJ_ONE_SHOT_PRESETS } from '../djOneShotPresets';
 import { NOSTALGICPLAYER_BANKS } from '../nostalgicPlayerPresets';
 import { ZYNTHIAN_PRESETS } from '../zynthianPresets';
@@ -153,6 +154,18 @@ const ODIN2_FACTORY_PRESETS: InstrumentPreset['config'][] = ODIN2_PRESETS.map((p
   return preset;
 });
 
+// Wobble Bass: the synth's one preset list, one submenu per genre. The first three live in bass.ts.
+const WOBBLE_BASS_FACTORY_PRESETS: InstrumentPreset['config'][] = WOBBLE_BASS_PRESETS.map((p) => {
+  const preset: InstrumentPreset['config'] = {
+    type: 'synth' as const, name: p.name, synthType: 'WobbleBass' as const, volume: -10, pan: 0, effects: [], wobbleBass: p.config as unknown as WobbleBassConfig,
+  };
+  tagPresetGroup([preset], { category: p.genre });
+  return preset;
+});
+for (const p of BASS_PRESETS) {
+  if (p.synthType === 'WobbleBass') tagPresetGroup([p], { category: p.wobbleBass?.mode === 'reese' ? 'Drum and Bass' : 'Dubstep' });
+}
+
 export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   ...BASS_PRESETS,
   ...LEAD_PRESETS,
@@ -201,6 +214,7 @@ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   ...SONIX_PRESETS,
   // Up Rough Softsynth Golden Era kit, derived from its one preset list
   ...UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
+  ...WOBBLE_BASS_FACTORY_PRESETS,
   // Odin2 bundled banks, derived from the one preset index
   ...ODIN2_FACTORY_PRESETS,
   ...PLAITS_FACTORY_PRESETS,
@@ -273,6 +287,7 @@ export const PRESET_CATEGORIES = {
   Harmonic: HARMONIC_PRESETS,
   'DJ FX': DJ_ONE_SHOT_PRESETS,
   'Up Rough': UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
+  'Wobble Bass': WOBBLE_BASS_FACTORY_PRESETS,
   Odin2: ODIN2_FACTORY_PRESETS,
   Plaits: PLAITS_FACTORY_PRESETS,
   Elements: ELEMENTS_FACTORY_PRESETS,

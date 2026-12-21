@@ -154,27 +154,86 @@ Loudness at the lowest cutoff went from -13.5 to -15.1 dB and the sound is as da
 
 ## Presets
 
-Loudness in dB: new synth / applied to a held note / next note after that. Default patch: before -14.9, after -11.8,
-next note -14.1. The next note on a new synth is within 0.1 dB of the third value for every preset. The last three
-rows are the factory presets in `src/constants/factoryPresets/bass.ts`; only Growl Bass changed there.
+51 presets in 13 genres: 48 in `src/constants/synthPresets/wobbleBass.ts` and three older ones in
+`src/constants/factoryPresets/bass.ts`. Before this work the preset dropdown held only those three; the 12 list presets
+were reachable only through the mode tabs. The dropdown already groups by tag (`tagPresetGroup`, `groupPresets`), so each
+genre is now a submenu there. The Presets tab has a Wobble Bass section. There is no new picker. "Scary Monsters" is now
+"Brostep Screech" (no product names).
 
-| Preset | Before | After | Peak after, dBFS |
-|---|---|---|---|
-| Classic Dubstep [classic] | -44.1 / -12.7 / -44.7 | -10.8 / -10.8 / -13.0 | -9.0 |
-| Reese Bass [reese] | -44.3 / -13.2 / -47.0 | -12.0 / -12.4 / -14.6 | -9.0 |
-| Filthy Growl [growl] | -98.7 / -32.2 / -66.0 | -10.6 / -9.5 / -13.9 | -1.2 |
-| Neuro Bass [fm] | -44.8 / -13.0 / -48.9 | -12.0 / -11.6 / -14.7 | -9.8 |
-| Riddim Wobble [classic] | -38.8 / -11.8 / -39.1 | -9.8 / -10.3 / -12.3 | -8.4 |
-| FM Grind [fm] | -43.8 / -13.0 / -48.4 | -11.8 / -11.6 / -14.4 | -11.6 |
-| Vowel Yoi [growl] | -44.5 / -13.4 / -46.8 | -13.8 / -13.8 / -16.9 | -4.4 |
-| Hybrid Monster [hybrid] | -43.1 / -12.2 / -46.0 | -13.5 / -14.2 / -16.9 | -4.3 |
-| Tearout [growl] | -65.9 / -35.0 / -69.4 | -10.3 / -11.0 / -13.9 | -8.4 |
-| Liquid DnB [reese] | -45.0 / -13.2 / -47.4 | -12.4 / -12.9 / -13.7 | -2.6 |
-| Foghorn [classic] | -39.4 / -12.0 / -41.9 | -11.1 / -11.1 / -13.0 | -9.8 |
-| Scary Monsters [growl] | -61.8 / -35.5 / -67.5 | -10.8 / -10.6 / -14.9 | -4.5 |
-| Classic Wobble [classic] | not measured | -11.8 / -11.8 / -14.1 | -8.1 |
-| Growl Bass [growl] | not measured | -14.0 / -15.6 / -18.3 | -2.9 |
-| Reese Wobble [reese] | not measured | -11.9 / -12.7 / -13.9 | -9.0 |
+Loudness in dB: new synth / applied to a held note / next note after that. Default patch: before -14.9, after -11.8,
+next note -14.1.
+
+| Preset | Genre | Before | After | Peak after, dBFS |
+|---|---|---|---|---|
+| Classic Dubstep [classic] | Dubstep | -44.1 / -12.7 / -44.7 | -10.8 / -10.8 / -13.0 | -9.0 |
+| Reese Bass [reese] | Drum and Bass | -44.3 / -13.2 / -47.0 | -12.0 / -12.4 / -14.6 | -9.0 |
+| Filthy Growl [growl] | Dubstep | -98.7 / -32.2 / -66.0 | -10.6 / -9.5 / -13.9 | -1.2 |
+| Neuro Bass [fm] | Drum and Bass | -44.8 / -13.0 / -48.9 | -12.0 / -11.6 / -14.7 | -9.8 |
+| Riddim Wobble [classic] | Dubstep | -38.8 / -11.8 / -39.1 | -9.8 / -10.3 / -12.3 | -8.4 |
+| FM Grind [fm] | Dubstep | -43.8 / -13.0 / -48.4 | -11.8 / -11.6 / -14.4 | -11.6 |
+| Vowel Yoi [growl] | Dubstep | -44.5 / -13.4 / -46.8 | -13.8 / -13.8 / -16.9 | -4.4 |
+| Hybrid Monster [hybrid] | Dubstep | -43.1 / -12.2 / -46.0 | -13.5 / -14.2 / -16.9 | -4.3 |
+| Tearout [growl] | Dubstep | -65.9 / -35.0 / -69.4 | -10.3 / -11.0 / -13.9 | -8.4 |
+| Liquid DnB [reese] | Drum and Bass | -45.0 / -13.2 / -47.4 | -12.4 / -12.9 / -13.7 | -2.6 |
+| Foghorn [classic] | Drum and Bass | -39.4 / -12.0 / -41.9 | -11.1 / -11.1 / -13.0 | -9.8 |
+| Brostep Screech [growl] | Dubstep | -61.8 / -35.5 / -67.5 | -10.8 / -10.6 / -14.9 | -4.5 |
+| Deep 140 [classic] | Dubstep | new | -9.0 / -10.0 / -12.2 | -3.7 |
+| Melodic Dubstep Saws [reese] | Dubstep | new | -10.9 / -12.8 / -12.8 | -4.6 |
+| Triplet Lurch [classic] | Dubstep | new | -9.9 / -10.2 / -12.6 | -3.3 |
+| Jump-Up Wobble [classic] | Drum and Bass | new | -10.6 / -10.6 / -13.6 | -9.2 |
+| Techstep Grind [reese] | Drum and Bass | new | -14.2 / -15.2 / -17.6 | -6.7 |
+| Neuro Talk [growl] | Drum and Bass | new | -14.4 / -13.9 / -18.2 | -2.6 |
+| Jungle Sub Roll [classic] | Jungle | new | -10.8 / -11.0 / -13.4 | -8.4 |
+| Ragga Jungle Wobble [classic] | Jungle | new | -14.4 / -13.4 / -14.5 | -10.1 |
+| 2-Step Organ Bass [fm] | UK Garage | new | -10.8 / -10.6 / -13.5 | -6.9 |
+| Speed Garage Warp [reese] | UK Garage | new | -10.6 / -10.8 / -13.5 | -8.9 |
+| Bassline Wobble [classic] | UK Garage | new | -15.2 / -14.8 / -16.9 | -7.3 |
+| Grime Square [classic] | Grime | new | -12.9 / -13.7 / -15.8 | -4.6 |
+| Icy Pulse [hybrid] | Grime | new | -9.4 / -11.1 / -12.1 | -5.3 |
+| Dub Sub [classic] | Dub and Steppers | new | -10.5 / -11.0 / -13.1 | -6.6 |
+| Steppers Pulse [classic] | Dub and Steppers | new | -11.6 / -11.0 / -13.3 | -9.6 |
+| Future Bass Chop [reese] | Future Bass | new | -12.8 / -14.9 / -16.0 | -1.5 |
+| Future Bass Swell [hybrid] | Future Bass | new | -8.6 / -10.8 / -12.2 | -1.9 |
+| Trap 808 [classic] | Trap and Hip Hop | new | -12.0 / -10.7 / -12.9 | -9.0 |
+| Distorted 808 [classic] | Trap and Hip Hop | new | -11.6 / -11.5 / -12.8 | -11.5 |
+| Boom Bap Bass [classic] | Trap and Hip Hop | new | -13.7 / -12.8 / -16.1 | -8.6 |
+| Trap Growl [growl] | Trap and Hip Hop | new | -14.5 / -15.0 / -17.0 | -5.4 |
+| Electro Zap [fm] | Electro and House | new | -10.6 / -10.1 / -13.4 | -5.9 |
+| Electro House Grind [reese] | Electro and House | new | -10.1 / -10.0 / -13.0 | -9.1 |
+| Fidget Bend [hybrid] | Electro and House | new | -14.5 / -14.2 / -17.2 | -9.5 |
+| Techno Rumble [classic] | Techno and Acid | new | -14.9 / -15.7 / -17.2 | -9.1 |
+| Warehouse Stab [fm] | Techno and Acid | new | -14.4 / -13.8 / -13.6 | -1.2 |
+| Acid Squelch [classic] | Techno and Acid | new | -9.7 / -10.4 / -12.6 | -0.7 |
+| Acid Fuzz [classic] | Techno and Acid | new | -9.9 / -9.8 / -12.7 | -8.3 |
+| Trance Roller [reese] | Trance and Psy | new | -12.3 / -12.7 / -12.7 | -1.2 |
+| Psy Gallop [classic] | Trance and Psy | new | -10.2 / -10.9 / -13.1 | -7.7 |
+| Psy Twister [fm] | Trance and Psy | new | -10.7 / -11.5 / -13.6 | -9.9 |
+| Synthwave Octaves [classic] | Synthwave | new | -9.7 / -9.6 / -13.1 | -5.2 |
+| Night Drive [classic] | Synthwave | new | -11.5 / -11.1 / -12.5 | -8.6 |
+| Slow Tide Drone [reese] | Ambient | new | -11.8 / -11.7 / -12.3 | -2.0 |
+| Glass Movement [fm] | Ambient | new | -9.8 / -12.5 / -10.9 | -5.2 |
+| Breathing Vowels [growl] | Ambient | new | -13.6 / -15.5 / -17.1 | -0.7 |
+| Classic Wobble [classic] | Dubstep | not measured | -11.8 / -11.8 / -14.1 | -8.1 |
+| Growl Bass [growl] | Dubstep | not measured | -14.0 / -15.6 / -18.3 | -2.9 |
+| Reese Wobble [reese] | Drum and Bass | not measured | -11.9 / -12.7 / -13.9 | -9.0 |
+
+The test fails when two presets sound less than 3 dB apart (level per band over time). The closest pairs:
+
+| Pair | Distance, dB |
+|---|---|
+| Riddim Wobble and Classic Dubstep | 5.8 apart |
+| FM Grind and Neuro Bass | 5.7 apart |
+| 2-Step Organ Bass and Jungle Sub Roll | 4.7 apart |
+| Dub Sub and Jungle Sub Roll | 5.9 apart |
+| Trap 808 and Deep 140 | 5.5 apart |
+| Electro Zap and Distorted 808 | 4.7 apart |
+| Electro House Grind and Tearout | 5.4 apart |
+| Psy Twister and Distorted 808 | 5.6 apart |
+| Psy Twister and Psy Gallop | 4.1 apart |
+| Reese Wobble and Reese Bass | 5.6 apart |
+
+Tests: `src/__tests__/ci/wobbleBassAllControls.test.ts` (level, peak, distance) and
+`src/constants/__tests__/wobbleBassPresetsByGenre.test.ts` (genre submenus, unique names and configs).
 
 ## Known limits
 

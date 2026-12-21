@@ -251,7 +251,7 @@ describe('every Wobble Bass control is heard', () => {
 describe('levels', () => {
   const level = async (start: WobbleBassConfig, edit: WobbleBassConfig | null = null, gesture: Gesture = 'held') => {
     const x = await render(start, edit, gesture);
-    return { loud: loudness(x), peak: 20 * Math.log10(x.left.reduce((top, v) => Math.max(top, Math.abs(v)), 0)) };
+    return { audio: x, loud: loudness(x), peak: 20 * Math.log10(x.left.reduce((top, v) => Math.max(top, Math.abs(v)), 0)) };
   };
 
   it('cutoff opens the sound step by step, also above 1 kHz', async () => {
@@ -292,14 +292,22 @@ describe('levels', () => {
     expect(off).toEqual([]);
   }, 60000);
 
-  it('a preset is as loud as the default patch, on a held note, the next note and in a new synth', async () => {
+  it('a preset sounds like no other and is as loud as the default patch, on a held note, the next note and in a new synth', async () => {
     const start = (await level(DEFAULTS)).loud;
     const startNext = (await level(DEFAULTS, DEFAULTS, 'next')).loud;
     report(`| default | ${start.toFixed(1)} | next note ${startNext.toFixed(1)} |`);
     const off: string[] = [];
+    const sounds: Array<{ name: string; sound: number[] }> = [];
     for (const p of [...PRESETS, ...FACTORY_PRESETS]) {
       const wb = p.config as unknown as WobbleBassConfig;
       const created = await level(wb);
+      const sound = features(created.audio, 0.05);
+      for (const other of sounds) {
+        const apart = distance(sound, other.sound);
+        if (apart < 6) report(`| ${p.name} and ${other.name} | ${apart.toFixed(1)} apart |`);
+        if (apart < 3) off.push(`${p.name} sounds like ${other.name}: ${apart.toFixed(1)}`);
+      }
+      sounds.push({ name: p.name, sound });
       const live = await level(DEFAULTS, wb);
       const next = await level(DEFAULTS, wb, 'next');
       const fresh = await level(wb, wb, 'next');
@@ -309,5 +317,5 @@ describe('levels', () => {
         || Math.abs(next.loud - startNext) > 5 || created.peak > 0) off.push(row);
     }
     expect(off).toEqual([]);
-  }, 60000);
+  }, 300000);
 });
