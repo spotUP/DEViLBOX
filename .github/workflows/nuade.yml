@@ -42,7 +42,8 @@ jobs:
             echo "No usable base commit - skipping the staleness check."
             exit 0
           fi
-          CHANGED=$(git diff --name-only "$BASE" HEAD)
+          # build.sh only drives the build; compiler and linker flags live in CMakeLists.txt.
+          CHANGED=$(git diff --name-only "$BASE" HEAD -- . ':!nuade-wasm/build.sh')
           if echo "$CHANGED" | grep -qE '^(third-party/nuade|nuade-wasm)/' \
              && ! echo "$CHANGED" | grep -qxE 'public/nuade/Nuade\.(wasm|js)'; then
             # A link-flag change (e.g. -s ENVIRONMENT) can rebuild only the JS glue with a byte-identical wasm.

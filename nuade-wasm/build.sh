@@ -26,6 +26,9 @@ cmake --build "$BUILD/cmake" --target Nuade -j"$(sysctl -n hw.ncpu 2>/dev/null |
 OUT="$HERE/../public/nuade"
 ls -l "$OUT/Nuade.wasm" "$OUT/Nuade.js"
 
+# CI only proves the sources still build and throws the artifact away, so there is nothing to record there.
+if [ -n "${CI:-}" ]; then exit 0; fi
+
 # nuadeCompareTooling.test.ts (CI) requires an instrument check recorded for this exact Nuade.wasm.
 (cd "$HERE/.." && server/node_modules/.bin/tsx --tsconfig tsconfig.app.json tools/nuade/compare-batch.ts --only fcbsi)
 echo "Commit tools/nuade/nuade-compare.json together with Nuade.wasm"
