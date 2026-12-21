@@ -204,7 +204,10 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
     }
   }, [deckId]);
 
-  if (!fileName) return null;
+  const needsAudioHint = (
+    <div className="px-1 py-1 text-[10px] text-text-muted">Stems need an audio track on this deck</div>
+  );
+  if (!fileName) return needsAudioHint;
 
   // ── Separation in progress ───────────────────────────────────────────────
   if (stemSeparationProgress != null && stemSeparationProgress >= 0) {
@@ -234,7 +237,9 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
 
   // ── No stems yet — show "Separate" button ────────────────────────────────
   if (!stemsAvailable) {
-    if (playbackMode !== 'audio') return null;
+    if (playbackMode !== 'audio') {
+      return needsAudioHint;
+    }
     const isBusy = anyDeckSeparating;
     return (
       <div className="flex items-center gap-1 px-1 py-0.5">
