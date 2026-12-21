@@ -383,6 +383,9 @@ interface ThemeStore {
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
   setFormatThemesEnabled: (enabled: boolean) => void;
+  /** Worn finish of the Silver 303 looks (Settings > Theme). Off by default; only silverAppLook reads it. */
+  silverWornFinish: boolean;
+  setSilverWornFinish: (worn: boolean) => void;
   /** Drafts page preview only, never restored from storage. `original`: every theme as designed; `dark` / `light`: the generated variant where a theme is not in that mode. */
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
@@ -503,6 +506,8 @@ export const useThemeStore = create<ThemeStore>()(
       hardcoreSkinId: DEFAULT_HARDCORE_SKIN,
       previousThemeId: 'modern',
       formatThemesEnabled: true,
+      silverWornFinish: false,
+      setSilverWornFinish: (worn: boolean) => set({ silverWornFinish: worn }),
       activeFormatKeys: null,
       defaultThemeOnly: false,
       themeMode: 'original',

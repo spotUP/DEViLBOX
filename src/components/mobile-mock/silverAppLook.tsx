@@ -204,7 +204,7 @@ ${BUTTON}:focus-visible{${keyDown}}
 ${SMALL}:focus-visible{${smallDown}}`;
 }
 
-function controlCss(night: boolean): string {
+function controlCss(night: boolean, worn: boolean): string {
   const wash = (alpha: number): string => `rgb(var(--hwl-wash-rgb)/${alpha})`;
   const ink = night ? 'var(--hwl-ink)' : '#232126';
   // The 303 prints no red: a lit key keeps its print, the lamp and the key travel show the state.
@@ -212,12 +212,18 @@ function controlCss(night: boolean): string {
   // One key for every button, select and switch, with the knob cap's sheen as its top: a flat rubber cap with a thin edge, a small radius and one soft cast
   // shadow. No bevel, no highlight ring, no hard dark side.
   const cast = night ? '1px 2px 3px rgba(0,0,0,.6)' : '1px 2px 3px rgba(20,18,26,.35)';
-  const softKey = night
+  const cleanKey = night
     ? `border:0;border-radius:2px;background-color:#202025;background-image:${capPaint(NIGHT_KEY_STOPS)};box-shadow:inset 0 1px 0 ${wash(0.12)},0 0 0 1px #000,${cast}`
     : `border:0;border-radius:2px;background-color:#e2e2e5;background-image:${capPaint(DB303_CAP_STOPS)};box-shadow:inset 0 1px 0 #fff,0 0 0 1px #77787a,${cast}`;
-  const softDown = night
+  const cleanDown = night
     ? `background-image:linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,0));box-shadow:inset 0 1px 2px rgba(0,0,0,.8),0 0 0 1px #000,${cast}`
     : `background-image:linear-gradient(180deg,#cdcdd1,#dcdce0);box-shadow:inset 0 1px 2px rgba(20,18,26,.35),0 0 0 1px #77787a,${cast}`;
+  // Worn finish: each key's edges and corners are rubbed, with dirt in the seam and a rubbed halo on the panel right around it.
+  const keyWear = (css: string): string => worn
+    ? css.replace('background-image:', 'background-image:var(--silver-key-wear),').replace(cast, `${cast},0 0 0 2px ${night ? 'rgba(0,0,0,.7)' : 'rgba(48,38,26,.38)'},0 0 4px 2px ${night ? 'rgba(0,0,0,.5)' : 'rgba(66,60,58,.3)'}`)
+    : css;
+  const softKey = keyWear(cleanKey);
+  const softDown = keyWear(cleanDown);
   const important = (css: string): string => css.split(';').map((part) => `${part}!important`).join(';');
   const image = (css: string): string => /background-image:([^;]+)/.exec(css)?.[1] ?? 'none';
   // The 303's lamp (LAMP_ON / LAMP_OFF) as a paint layer in the key's upper right corner: no element, no layout, no filter.
@@ -229,7 +235,7 @@ function controlCss(night: boolean): string {
     ? `radial-gradient(${lampAt},#5a2030 0,#2c0812 1.3px,#120306 2.3px,#000 2.7px,rgba(0,0,0,0) 2.9px)`
     : `radial-gradient(${lampAt},#b06a80 0,#6b1a3b 1.1px,#3a0a1c 2.3px,#2a1820 2.7px,rgba(42,24,32,0) 2.9px)`;
   // The thumb is a small key: the same face, with the edge only (a full key's cast shadow would leave the slot).
-  const face = important(softKey.split(';').filter((part) => !part.startsWith('box-shadow')).join(';'));
+  const face = important(cleanKey.split(';').filter((part) => !part.startsWith('box-shadow')).join(';'));
   const thumbEdge = `box-shadow:inset 1px 1px 0 ${night ? wash(0.2) : '#fff'},inset 0 -1px 0 ${night ? '#000' : '#b2b2b6'},0 0 0 1px ${night ? '#000' : '#0e0e10'}!important`;
   const slot = night ? `background-color:#000!important;border-color:#000!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.9),0 1px 0 ${wash(0.2)}` : 'background-color:#38383b!important;border-color:#121214!important;box-shadow:inset 1px 2px 3px rgba(0,0,0,.6),0 1px 0 #f7f5fa';
   const window_ = night
@@ -291,7 +297,7 @@ ${ROOT} [data-ui=fader-track]>div.right-0::after{left:-3px;right:-3px;top:-5px;h
 ${ROOT} [data-ui=fader-track]>div.top-0::after{top:-3px;bottom:-3px;right:-5px;width:10px}
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): its sections are moulded steps. */
 ${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important;${step.replace(/;/g, '!important;')}!important}
-${editorCss(night, softKey, softDown)}`;
+${editorCss(night, softKey, softDown)}${worn ? `\n${wearCss(night)}` : ''}`;
 }
 
 /**
@@ -330,6 +336,43 @@ ${EDITOR} .toggle-switch::before{content:"";position:absolute;left:50%;top:-10px
 ${EDITOR} .toggle-on::before{${lampOn}}`;
 }
 
+/**
+ * Worn finish (Settings > Theme, `silverWornFinish`): wear drawn by SVG noise only, no picture files. Every tile has
+ * a fixed seed and is rastered once by the browser as a background or mask image: the same marks on every render,
+ * no animation, nothing on the knob's hot path. Wear follows the controls, where fingers rub (owner 2026-12-21): key
+ * edges and the panel right around them, a ring at each knob skirt, the knob print on the side facing its knob.
+ * Open panel, display windows, values, fields and key legends are not touched.
+ */
+const svgUrl = (body: string, size = ''): string =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' ${size}>${body}</svg>`)}")`;
+/** Noise cut to patches: alpha = gain * noise + offset. `inside` keeps only the patches that fall on the drawn shape. */
+const patches = (id: string, frequency: string, seed: number, gain: number, offset: number, inside = false): string =>
+  `<filter id='${id}' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='${frequency}' numOctaves='2' seed='${seed}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 ${gain} 0 0 0 ${offset}'${inside ? " result='n'/><feComposite in='SourceGraphic' in2='n' operator='in'" : ''}/></filter>`;
+/** Patches of a ring: where the silver paint is rubbed off around a knob skirt. */
+const RUB_MASK = svgUrl(`${patches('r', '0.045', 606, 8, -3.3)}<rect width='100%' height='100%' filter='url(#r)'/>`, "width='96' height='96'");
+/** A key's rubbed edges and corners. No size of its own: it is drawn at the size of the key it paints. */
+const keyWear = (night: boolean, seed: number): string => svgUrl(
+  `${patches('k', '0.09 0.12', seed, 8, -3.7, true)}<g filter='url(#k)' fill='${night ? '#8a8a90' : '#3a2f24'}' opacity='${night ? 0.4 : 0.5}'><rect width='100%' height='100%' fill='none' stroke='${night ? '#8a8a90' : '#3a2f24'}' stroke-width='5'/><circle r='5'/><circle cx='100%' r='5'/><circle cy='100%' r='5'/><circle cx='100%' cy='100%' r='5'/></g>`);
+const KEY_WEAR_SEEDS = [303, 808, 909] as const;
+/** Print rubbed on the side that faces the knob below it. The chips keep 70 % of the ink (4.5:1 on the panel), so a worn legend still reads. */
+const PRINT_MASK = svgUrl(`${patches('p', '0.13 0.19', 404, -9, 5)}<rect width='100%' height='56%' fill='#fff'/><rect y='55%' width='100%' height='45%' fill='#fff' opacity='.7'/><rect y='55%' width='100%' height='45%' filter='url(#p)'/>`);
+/** Wear sits on and around the controls only; the open panel stays clean. */
+function wearCss(night: boolean): string {
+  const key = `${ROOT} :is(button,select,[role=tab],[role=button],.toggle-switch)`;
+  const rubbed = night ? 'rgba(138,138,146,.5)' : 'rgba(66,60,58,.85)';
+  // Text-only print over a knob: a label that wraps a control is not masked.
+  const print = `${ROOT} .knob-label,${EDITOR} label:not(:has(*))`;
+  return `${ROOT}{--silver-key-wear:${keyWear(night, KEY_WEAR_SEEDS[0])}}
+${key}:nth-child(3n+2){--silver-key-wear:${keyWear(night, KEY_WEAR_SEEDS[1])}}
+${key}:nth-child(3n){--silver-key-wear:${keyWear(night, KEY_WEAR_SEEDS[2])}}
+/* Under the drawn knob face (a later positioned sibling): strongest at the skirt, fading outwards. */
+${ROOT} .knob-body:has(>.db303-face)::before{content:"";position:absolute;inset:-8px;border-radius:50%;pointer-events:none;background:radial-gradient(circle closest-side,transparent 68%,${rubbed} 75%,transparent 100%);mask-image:${RUB_MASK};mask-size:100% 100%}
+${ROOT} .knob-container:nth-child(3n+2) .knob-body::before{transform:rotate(128deg);mask-size:83% 121%}
+${ROOT} .knob-container:nth-child(3n) .knob-body::before{transform:rotate(247deg);mask-size:131% 90%}
+${print}{mask-image:${PRINT_MASK};mask-size:67px 100%}
+${ROOT} .knob-container:nth-child(2n) .knob-label{mask-position:23px 0}`;
+}
+
 /** The display window frame (`.scm-lcd` of the reference drawings) on the pattern editor, the scopes strip and every visualizer frame. */
 const LCD = `${ROOT} :is([data-pattern-editor],[data-track-scopes],[data-piano-roll],.viz-frame)`;
 const LCD_GLASS = `${ROOT} :is([data-pattern-editor],[data-track-scopes])`;
@@ -344,7 +387,7 @@ ${LCD_GLASS}{position:relative}
 ${LCD_GLASS}::after{content:"";position:absolute;inset:0;z-index:30;pointer-events:none;border-radius:2px;box-shadow:inset 0 0 0 1px ${edge},${sunk}}`;
 }
 
-function lookCss(theme: Theme, rig: LightRig | null): string {
+function lookCss(theme: Theme, rig: LightRig | null, worn: boolean): string {
   const vars = Object.entries(theme.colors)
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
     .map(([key, value]) => `--color-${kebab(key)}:${value}!important`);
@@ -358,7 +401,7 @@ ${INLINE_SURFACES}{${metal.replace(/;/g, '!important;')}!important}
 ${lcdCss(rig !== null)}
 ${EDITOR},${ROOT} .synth-editor-container{${metal.replace(/;/g, '!important;')}!important;background-color:${rig ? '#0c0c0f' : DB303_SILVER_BASE}!important}
 ${ROOT} .synth-editor-container{border-color:${rig ? '#000' : '#85787d'}!important}
-${controlCss(rig !== null)}`;
+${controlCss(rig !== null, worn)}`;
 }
 
 let current: Theme = silverTheme('day');
@@ -377,7 +420,7 @@ export function applySilverLook(light: SilverLight): void {
   currentLight = light;
   const color = light === 'colour' ? instrumentLamp() : null;
   current = silverTheme(light, color);
-  style.textContent = lookCss(current, light === 'day' ? null : lightRig(color));
+  style.textContent = lookCss(current, light === 'day' ? null : lightRig(color), useThemeStore.getState().silverWornFinish);
   style.disabled = false;
   document.documentElement.setAttribute('data-silver-look', light);
   // The store shows it alone: the format theme, device look, skin stylesheet and theme mode are off while it is current.
@@ -409,8 +452,9 @@ export function showSilverLook(light: SilverLight): void {
     style = document.head.appendChild(document.createElement('style'));
     setKnobFace(Db303KnobFace);
     // Another theme picked in Settings shows as itself: the look goes off until it is picked again.
-    useThemeStore.subscribe((state) => {
+    useThemeStore.subscribe((state, previous) => {
       const on = state.currentThemeId.startsWith(SILVER_THEME_ID);
+      if (on && state.silverWornFinish !== previous.silverWornFinish) applySilverLook(currentLight);
       if (style) style.disabled = !on;
       setKnobFace(on ? Db303KnobFace : null);
       document.documentElement.toggleAttribute('data-silver-look', on);

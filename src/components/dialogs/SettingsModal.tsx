@@ -230,6 +230,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   </>
                 )}
 
+                {/* Silver 303 looks only: the row stays in place under every theme, usable while a silver theme is current. */}
+                <SettingRow label="Worn finish" description="Silver 303 themes: paint rubbed off around the knobs, worn key edges with dirt in the seams, rubbed knob labels">
+                  <Toggle label="" value={s.silverWornFinish} onChange={s.setSilverWornFinish} disabled={!s.silverLight} size="sm" />
+                </SettingRow>
+
                 {/* On: a loaded song's format editor keeps its own format theme. Off: the theme above applies everywhere. */}
                 <SettingRow label="Format themes" description="On: each format editor keeps its own theme. Off: the theme above is used everywhere">
                   <Toggle label="" value={s.formatThemesEnabled} onChange={s.setFormatThemesEnabled} size="sm" />

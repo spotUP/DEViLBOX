@@ -143,6 +143,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const previousThemeId = useThemeStore((s) => s.previousThemeId);
   const formatThemesEnabled = useThemeStore((s) => s.formatThemesEnabled);
   const setFormatThemesEnabled = useThemeStore((s) => s.setFormatThemesEnabled);
+  const silverWornFinish = useThemeStore((s) => s.silverWornFinish);
+  const setSilverWornFinish = useThemeStore((s) => s.setSilverWornFinish);
   // Each Silver 303 light is its own Theme entry; it replaces the theme, never layers on it.
   const silverLight = silverLightOf(currentThemeId);
   const pickTheme = (id: string) => {
@@ -366,7 +368,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     // Theme store
     currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
-    formatThemesEnabled, setFormatThemesEnabled,
+    formatThemesEnabled, setFormatThemesEnabled, silverWornFinish, setSilverWornFinish,
     silverLight, pickTheme, formatThemeKey, tryFormatTheme,
     setCustomColor, resetCustomTheme,
     // Settings store
