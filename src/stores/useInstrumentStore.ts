@@ -102,6 +102,10 @@ import {
   createDefaultInstrument,
 } from './instrument/presetOps';
 import { applySynthTypeDefaults } from './instrument/synthTypeDefaults';
+import { getChipSynthDef } from '@constants/chipParameters';
+
+/** Panels that write config.parameters and take one key at a time through setParam, without a chip definition. */
+const SET_PARAM_PANEL_SYNTHS: ReadonlySet<string> = new Set(['D50', 'VFX', 'MAMEVFX']);
 
 /**
  * Revoke blob URLs from an instrument's sample to prevent memory leaks.
@@ -735,6 +739,17 @@ function routeEngineUpdate(
   if (inst.synthType === 'TR808' && updates.parameters && !updates.drumMachine) {
     engine.updateComplexSynthParameters(id, inst.parameters);
     return 'done'; // Handled
+  }
+
+  // Chip panels: each changed knob goes to the running chip (no recreation).
+  // A preset or a text parameter still takes the recreate path below.
+  if (updates.parameters && !updates.synthType && (SET_PARAM_PANEL_SYNTHS.has(inst.synthType) || getChipSynthDef(inst.synthType))) {
+    const before = prev?.parameters ?? {};
+    const changed = Object.entries(inst.parameters ?? {}).filter(([key, value]) => before[key] !== value);
+    if (changed.every(([key, value]) => key !== '_program' && typeof value === 'number')) {
+      for (const [key, value] of changed) engine.updateMAMEChipParam(id, key, value as number);
+      return 'done'; // Handled
+    }
   }
 
   // PinkTrombone speech synth — uses applyConfig pattern

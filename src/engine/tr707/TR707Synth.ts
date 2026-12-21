@@ -119,19 +119,9 @@ export class TR707Synth extends MAMEBaseSynth {
       // Load ROMs into the synth
       this.loadCombinedROM(romData);
 
-      // Initialize all voice levels to default (0.8)
-      for (let i = 0; i < 10; i++) {
-        this.setParameterById(TR707Param.BASS_LEVEL + i, 0.8);
-      }
-
-      // Set master volume and accent
-      this.setParameterById(TR707Param.VOLUME, 0.8);
-      this.setParameterById(TR707Param.ACCENT, 0.5);
-      this.setParameterById(TR707Param.DECAY, 0.5);
-
       this.romLoaded = true;
       this._updateRomStatus(true);
-      console.log('[TR707] ROM loaded successfully and parameters initialized');
+      console.log('[TR707] ROM loaded successfully');
     } catch (error) {
       console.error('[TR707] ROM loading failed:', error);
       console.error('Place ROM files in /public/roms/tr707/ - see /public/roms/README.md');

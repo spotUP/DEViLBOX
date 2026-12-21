@@ -22,6 +22,8 @@ export interface DrumPadXYMapping {
     min: number;
     max: number;
     curve: 'linear' | 'log';
+    /** The synth's set() takes min..max, not 0-1. */
+    raw?: true;
   };
   y: {
     target: 'pad' | 'synth';
@@ -30,6 +32,8 @@ export interface DrumPadXYMapping {
     min: number;
     max: number;
     curve: 'linear' | 'log';
+    /** The synth's set() takes min..max, not 0-1. */
+    raw?: true;
   };
 }
 
@@ -50,6 +54,16 @@ function synthXY(
   return {
     x: { target: 'synth', param: xParam, label: xLabel, min: xMin, max: xMax, curve: xCurve },
     y: { target: 'synth', param: yParam, label: yLabel, min: yMin, max: yMax, curve: yCurve },
+  };
+}
+
+/** Like synthXY, for synths whose set() takes panel units (min..max). */
+function panelXY(
+  xParam: string, xLabel: string, yParam: string, yLabel: string, max: number,
+): DrumPadXYMapping {
+  return {
+    x: { target: 'synth', param: xParam, label: xLabel, min: 0, max, curve: 'linear', raw: true },
+    y: { target: 'synth', param: yParam, label: yLabel, min: 0, max, curve: 'linear', raw: true },
   };
 }
 
@@ -81,7 +95,7 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   // ─── Percussion ───
   MetalSynth:    synthXY('harmonicity', 'Harm', 0.1, 20, 'modulationIndex', 'FM Index', 0, 40),
   MembraneSynth: synthXY('pitchDecay', 'Pitch Dcy', 0, 1, 'octaves', 'Octaves', 0, 8),
-  TR808:         synthXY('tune', 'Tune', -120, 120, 'decay', 'Decay', 0, 2000),
+  TR808:       panelXY('kick_tone', 'Kick Tone', 'kick_decay', 'Kick Decay', 100),
   TR909:         synthXY('tune', 'Tune', -120, 120, 'decay', 'Decay', 0, 2000),
   Synare:        synthXY('synare.filterCutoff', 'Cutoff', 20, 20000, 'synare.filterEnvMod', 'Env Mod', 0, 100, 'log'),
   Geonkick:      synthXY('geonkick.filterCutoff', 'Cutoff', 20, 20000, 'geonkick.distortion', 'Dist', 0, 100, 'log'),
@@ -147,7 +161,7 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   ZynAddSubFX: synthXY('zynaddsubfx.filterCutoff', 'Cutoff', 0, 1, 'zynaddsubfx.filterResonance', 'Reso', 0, 1),
 
   // ─── Phase Distortion ───
-  CZ101:       synthXY('cz101.lineSelect', 'Line', 0, 7, 'cz101.env1Rate', 'Env Rate', 0, 99),
+  CZ101:       panelXY('dcw_depth', 'Wave Depth', 'dcw_rate', 'Wave Rate', 127),
   MAMEUPD933:  synthXY('mameupd933.lineSelect', 'Line', 0, 7, 'mameupd933.env1Rate', 'Env Rate', 0, 99),
 
   // ─── MAME Specials ───

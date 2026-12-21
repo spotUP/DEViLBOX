@@ -611,7 +611,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // are a no-op here.
   const prevChipParamsRef = useRef<Record<string, unknown> | undefined>(undefined);
   useEffect(() => {
-    if (!instrument.synthType?.startsWith('MAME')) return;
+    if (!instrument.synthType?.startsWith('MAME') && !getChipSynthDef(instrument.synthType)) return;
     const params = instrument.parameters || {};
     const prev = prevChipParamsRef.current;
     prevChipParamsRef.current = params;

@@ -180,6 +180,9 @@ export function createIO808Instrument(config: InstrumentConfig): Tone.ToneAudioN
     },
     /** Live panel update: takes the whole new `config.parameters`. */
     applyConfig: applyParameters,
+    /** One panel key in panel units (0-100), for MIDI knobs and the drum pad joystick. */
+    set: (key: string, value: number) => applyParameters({ ...panel, [key]: value }),
+    get: (key: string) => knob(key) ?? (key.endsWith('_level') ? 100 : 50),
     volume: volumeNode.volume,
   } as unknown as Tone.ToneAudioNode;
 }

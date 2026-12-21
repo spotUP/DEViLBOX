@@ -446,6 +446,11 @@ export class D50Synth implements DevilboxSynth {
     }
   }
 
+  /** Name the chip panel route uses (ToneEngine.updateMAMEChipParam). */
+  setParam(key: string, value: number): void {
+    this.set(key, value);
+  }
+
   get(param: string): number | undefined {
     switch (param) {
       case 'volume': return this.output.gain.value;

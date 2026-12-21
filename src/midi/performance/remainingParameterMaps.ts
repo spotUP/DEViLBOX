@@ -12,25 +12,34 @@ import { KLYS_FIELDS, KLYS_FIELD_KEYS, type KlysField } from '@/engine/klystrack
 // TR-808 Drum Machine
 // ─────────────────────────────────────────────────────
 
+/** Only controls the 808 panel has: one row per knob, routed in parameterRouter's `tr808.*` entries. */
 export const TR808_NKS_PARAMETERS: NKSParameter[] = [
-  // Page 0: Kick, Snare, HiHat
-  { id: 'tr808.kick.tune', name: 'Kick Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 0, isAutomatable: true, accessibilityName: 'Kick Drum Tune' },
-  { id: 'tr808.kick.decay', name: 'Kick Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true, accessibilityName: 'Kick Drum Decay' },
-  { id: 'tr808.kick.level', name: 'Kick Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 7, isAutomatable: true, accessibilityName: 'Kick Drum Level' },
-  { id: 'tr808.snare.tune', name: 'Snare Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true, accessibilityName: 'Snare Drum Tune' },
-  { id: 'tr808.snare.snappy', name: 'Snare Snap', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true, accessibilityName: 'Snare Drum Snappy' },
-  { id: 'tr808.snare.decay', name: 'Snare Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true, accessibilityName: 'Snare Drum Decay' },
-  { id: 'tr808.hihat.tune', name: 'HiHat Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true, accessibilityName: 'Hi-Hat Tune' },
-  { id: 'tr808.hihat.decay', name: 'HiHat Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true, accessibilityName: 'Hi-Hat Decay' },
-  // Page 1: Tom, Clap, Rim, Global
-  { id: 'tr808.tom.tune', name: 'Tom Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 0, isAutomatable: true, accessibilityName: 'Tom Drum Tune' },
-  { id: 'tr808.tom.decay', name: 'Tom Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 1, isAutomatable: true, accessibilityName: 'Tom Drum Decay' },
-  { id: 'tr808.clap.tone', name: 'Clap Tone', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 2, isAutomatable: true, accessibilityName: 'Clap Tone' },
-  { id: 'tr808.rim.tone', name: 'Rim Tone', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 3, isAutomatable: true, accessibilityName: 'Rimshot Tone' },
-  { id: 'tr808.accent', name: 'Accent', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 4, isAutomatable: true, accessibilityName: 'Accent Amount' },
-  { id: 'tr808.swing', name: 'Swing', section: NKSSection.SEQUENCER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 5, isAutomatable: true, accessibilityName: 'Swing Amount' },
-  { id: 'tr808.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.7, unit: '%', formatString: '%.0f%%', page: 1, index: 6, ccNumber: 7, isAutomatable: true, accessibilityName: 'Master Volume' },
-  { id: 'tr808.tempo', name: 'Tempo', section: NKSSection.SEQUENCER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 7, isAutomatable: true, accessibilityName: 'Tempo' },
+  // Page 0
+  { id: 'tr808.kick.level', name: 'Kick Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 0, index: 0, isAutomatable: true, accessibilityName: 'Kick Drum Level' },
+  { id: 'tr808.kick.tone', name: 'Kick Tone', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, isAutomatable: true, accessibilityName: 'Kick Drum Tone' },
+  { id: 'tr808.kick.decay', name: 'Kick Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 2, isAutomatable: true, accessibilityName: 'Kick Drum Decay' },
+  { id: 'tr808.snare.level', name: 'Snare Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 0, index: 3, isAutomatable: true, accessibilityName: 'Snare Drum Level' },
+  { id: 'tr808.snare.tone', name: 'Snare Tone', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, isAutomatable: true, accessibilityName: 'Snare Drum Tone' },
+  { id: 'tr808.snare.snappy', name: 'Snare Snap', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true, accessibilityName: 'Snare Drum Snappy' },
+  { id: 'tr808.closedhat.level', name: 'Closed Hat Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true, accessibilityName: 'Closed Hi-Hat Level' },
+  { id: 'tr808.openhat.level', name: 'Open Hat Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 0, index: 7, isAutomatable: true, accessibilityName: 'Open Hi-Hat Level' },
+  // Page 1
+  { id: 'tr808.openhat.decay', name: 'Open Hat Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 0, isAutomatable: true, accessibilityName: 'Open Hi-Hat Decay' },
+  { id: 'tr808.lowtom.level', name: 'Low Tom Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 1, index: 1, isAutomatable: true, accessibilityName: 'Low Tom Level' },
+  { id: 'tr808.lowtom.tune', name: 'Low Tom Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 2, isAutomatable: true, accessibilityName: 'Low Tom Tune' },
+  { id: 'tr808.midtom.level', name: 'Mid Tom Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 1, index: 3, isAutomatable: true, accessibilityName: 'Mid Tom Level' },
+  { id: 'tr808.midtom.tune', name: 'Mid Tom Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 4, isAutomatable: true, accessibilityName: 'Mid Tom Tune' },
+  { id: 'tr808.hitom.level', name: 'High Tom Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 1, index: 5, isAutomatable: true, accessibilityName: 'High Tom Level' },
+  { id: 'tr808.hitom.tune', name: 'High Tom Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 1, index: 6, isAutomatable: true, accessibilityName: 'High Tom Tune' },
+  { id: 'tr808.clap.level', name: 'Clap Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 1, index: 7, isAutomatable: true, accessibilityName: 'Clap Level' },
+  // Page 2
+  { id: 'tr808.rimshot.level', name: 'Rimshot Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 2, index: 0, isAutomatable: true, accessibilityName: 'Rimshot Level' },
+  { id: 'tr808.cowbell.level', name: 'Cowbell Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 2, index: 1, isAutomatable: true, accessibilityName: 'Cowbell Level' },
+  { id: 'tr808.cymbal.level', name: 'Cymbal Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 2, index: 2, isAutomatable: true, accessibilityName: 'Cymbal Level' },
+  { id: 'tr808.cymbal.tone', name: 'Cymbal Tone', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 2, index: 3, isAutomatable: true, accessibilityName: 'Cymbal Tone' },
+  { id: 'tr808.cymbal.decay', name: 'Cymbal Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 2, index: 4, isAutomatable: true, accessibilityName: 'Cymbal Decay' },
+  { id: 'tr808.accent', name: 'Accent', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, unit: '%', formatString: '%.0f%%', page: 2, index: 5, isAutomatable: true, accessibilityName: 'Accent Amount' },
+  { id: 'tr808.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.75, unit: '%', formatString: '%.0f%%', page: 2, index: 6, ccNumber: 7, isAutomatable: true, accessibilityName: 'Master Volume' },
 ];
 
 // ─────────────────────────────────────────────────────

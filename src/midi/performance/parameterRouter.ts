@@ -775,6 +775,48 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
 // ============================================================================
 
 const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
+  // ── TR-808: panel keys are 0-100 ──
+  'tr808.kick': { type: 'config', path: 'parameters.kick_level', transform: (n) => n * 100 },
+  'tr808.snare': { type: 'config', path: 'parameters.snare_level', transform: (n) => n * 100 },
+  'tr808.closedHat': { type: 'config', path: 'parameters.ch_level', transform: (n) => n * 100 },
+  'tr808.openHat': { type: 'config', path: 'parameters.oh_level', transform: (n) => n * 100 },
+  'tr808.clap': { type: 'config', path: 'parameters.clap_level', transform: (n) => n * 100 },
+  'tr808.cowbell': { type: 'config', path: 'parameters.cowbell_level', transform: (n) => n * 100 },
+  'tr808.cymbal': { type: 'config', path: 'parameters.cymbal_level', transform: (n) => n * 100 },
+  'tr808.clave': { type: 'config', path: 'parameters.rimshot_level', transform: (n) => n * 100 },
+  'tr808.kick.level': { type: 'config', path: 'parameters.kick_level', transform: (n) => n * 100 },
+  'tr808.kick.tone': { type: 'config', path: 'parameters.kick_tone', transform: (n) => n * 100 },
+  'tr808.kick.decay': { type: 'config', path: 'parameters.kick_decay', transform: (n) => n * 100 },
+  'tr808.snare.level': { type: 'config', path: 'parameters.snare_level', transform: (n) => n * 100 },
+  'tr808.snare.tone': { type: 'config', path: 'parameters.snare_tone', transform: (n) => n * 100 },
+  'tr808.snare.snappy': { type: 'config', path: 'parameters.snare_snappy', transform: (n) => n * 100 },
+  'tr808.closedhat.level': { type: 'config', path: 'parameters.ch_level', transform: (n) => n * 100 },
+  'tr808.openhat.level': { type: 'config', path: 'parameters.oh_level', transform: (n) => n * 100 },
+  'tr808.openhat.decay': { type: 'config', path: 'parameters.oh_decay', transform: (n) => n * 100 },
+  'tr808.lowtom.level': { type: 'config', path: 'parameters.low_tom_level', transform: (n) => n * 100 },
+  'tr808.lowtom.tune': { type: 'config', path: 'parameters.low_tom_tuning', transform: (n) => n * 100 },
+  'tr808.midtom.level': { type: 'config', path: 'parameters.mid_tom_level', transform: (n) => n * 100 },
+  'tr808.midtom.tune': { type: 'config', path: 'parameters.mid_tom_tuning', transform: (n) => n * 100 },
+  'tr808.hitom.level': { type: 'config', path: 'parameters.hi_tom_level', transform: (n) => n * 100 },
+  'tr808.hitom.tune': { type: 'config', path: 'parameters.hi_tom_tuning', transform: (n) => n * 100 },
+  'tr808.clap.level': { type: 'config', path: 'parameters.clap_level', transform: (n) => n * 100 },
+  'tr808.rimshot.level': { type: 'config', path: 'parameters.rimshot_level', transform: (n) => n * 100 },
+  'tr808.cowbell.level': { type: 'config', path: 'parameters.cowbell_level', transform: (n) => n * 100 },
+  'tr808.cymbal.level': { type: 'config', path: 'parameters.cymbal_level', transform: (n) => n * 100 },
+  'tr808.cymbal.tone': { type: 'config', path: 'parameters.cymbal_tone', transform: (n) => n * 100 },
+  'tr808.cymbal.decay': { type: 'config', path: 'parameters.cymbal_decay', transform: (n) => n * 100 },
+  'tr808.accent': { type: 'config', path: 'parameters.accent_level', transform: (n) => n * 100 },
+  'tr808.volume': { type: 'config', path: 'parameters.master_volume', transform: (n) => n * 100 },
+  // ── Casio CZ-101: chip register ranges ──
+  'cz101.waveform1': { type: 'config', path: 'parameters.waveform1', transform: (n) => Math.round(n * 7) },
+  'cz101.waveform2': { type: 'config', path: 'parameters.waveform2', transform: (n) => Math.round(n * 7) },
+  'cz101.dco_rate': { type: 'config', path: 'parameters.dco_rate', transform: (n) => Math.round(n * 127) },
+  'cz101.dcw_rate': { type: 'config', path: 'parameters.dcw_rate', transform: (n) => Math.round(n * 127) },
+  'cz101.dcw_depth': { type: 'config', path: 'parameters.dcw_depth', transform: (n) => Math.round(n * 127) },
+  'cz101.dca_rate': { type: 'config', path: 'parameters.dca_rate', transform: (n) => Math.round(n * 127) },
+  'cz101.dco_depth': { type: 'config', path: 'parameters.dco_depth', transform: (n) => Math.round(n * 63) },
+  // ── Roland D-50 ──
+  'd50.volume': { type: 'config', path: 'parameters.volume' },
   // ── MAME VFX (ES5506): VFXSynth.set(<key>) via the direct path, store via parameters.<key> ──
   'mamevfx.wave': { type: 'config', path: 'parameters.wave' },
   'mamevfx.wave_start': { type: 'config', path: 'parameters.wave_start' },
@@ -1375,10 +1417,17 @@ export function routeParameterToEngine(
       const synthParam = dotIdx >= 0 ? param.substring(dotIdx + 1) : param;
       // Synths expect 0-1 normalized values — they do their own internal
       // conversion (Hz, dB, etc.). Don't send the route transform output.
-      sendDirectToSynth(instrument.id, synthParam, normalizedValue);
+      // Exception: a `parameters.<key>` route is a panel key, and set() takes that key in panel units.
+      if (route.path.startsWith('parameters.')) {
+        sendDirectToSynth(instrument.id, route.path.slice('parameters.'.length), value);
+      } else {
+        sendDirectToSynth(instrument.id, synthParam, normalizedValue);
+      }
       // Also update the store (throttled) for UI persistence — store uses
       // the TRANSFORMED value (dB, Hz, etc.) for Tone.js compatibility.
-      const update = buildNestedUpdate(route.path, value, instrument as unknown as Record<string, unknown>);
+      // Build on the edits still waiting for the next frame, or a second knob in the same frame drops the first.
+      const base = { ...instrument, ..._pendingConfigUpdates.get(instrument.id) };
+      const update = buildNestedUpdate(route.path, value, base as unknown as Record<string, unknown>);
       scheduleConfigUpdate(instrument.id, update as Record<string, unknown>);
       break;
     }
@@ -2155,7 +2204,7 @@ function applyDrumPadAxis(
     // synth configs (e.g. TB303's 'tb303.lfo.rate') which breaks when the
     // target is a different synth type like DubSiren. Pad synths also aren't
     // in the instrument store, so the route lookup fails silently.
-    sendDirectToSynth(instId, axis.param, normalized);
+    sendDirectToSynth(instId, axis.param, axis.raw ? value : normalized);
   }
 }
 

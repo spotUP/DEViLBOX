@@ -201,8 +201,9 @@ const juceWasmDescs: SynthDescriptor[] = [
     sharedInstance: true,
     useSynthBus: true,
     volumeOffsetDb: 19,
-    create: () => {
+    create: (config) => {
       const synth = new CEM3394Synth();
+      applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => {
@@ -218,8 +219,9 @@ const juceWasmDescs: SynthDescriptor[] = [
     sharedInstance: true,
     useSynthBus: true,
     volumeOffsetDb: 15,
-    create: () => {
+    create: (config) => {
       const synth = new SCSPSynth();
+      applyChipParameters(synth, config);
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => {
@@ -240,12 +242,13 @@ const mameComplexDescs: SynthDescriptor[] = [
     sharedInstance: true,
     useSynthBus: true,
     volumeOffsetDb: 0,
-    create: () => {
+    create: (config) => {
       const synth = new VFXSynth();
       void synth.init();
+      if (config.parameters) synth.applyParameters(config.parameters);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
+    onTriggerRelease: (synth, note, time) => { (synth as any).triggerRelease(note, time); return true; },
   },
   {
     id: 'VFX',
@@ -255,12 +258,13 @@ const mameComplexDescs: SynthDescriptor[] = [
     sharedInstance: true,
     useSynthBus: true,
     volumeOffsetDb: 0,
-    create: () => {
+    create: (config) => {
       const synth = new VFXSynth();
       void synth.init();
+      if (config.parameters) synth.applyParameters(config.parameters);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
+    onTriggerRelease: (synth, note, time) => { (synth as any).triggerRelease(note, time); return true; },
   },
   {
     id: 'D50',
@@ -270,12 +274,14 @@ const mameComplexDescs: SynthDescriptor[] = [
     sharedInstance: true,
     useSynthBus: true,
     volumeOffsetDb: 0,
-    create: () => {
+    create: (config) => {
       const synth = new D50Synth();
       void synth.init();
+      const volume = config.parameters?.volume;
+      if (typeof volume === 'number') synth.setParam('volume', volume);
       return synth as unknown as Tone.ToneAudioNode;
     },
-    onTriggerRelease: (synth, _note, time) => { (synth as any).triggerRelease(time); return true; },
+    onTriggerRelease: (synth, note, time) => { (synth as any).triggerRelease(note, time); return true; },
   },
   {
     id: 'MAMEDOC',
