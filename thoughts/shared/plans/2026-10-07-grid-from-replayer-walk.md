@@ -386,7 +386,7 @@ reporting comes with that walk.
 Source: the registry audit. 144 of 279 FORMAT_REGISTRY keys are classed RECONSTRUCTED (a static guesser, heuristic walker, UADE scan or a stub grid that falls to the UADE scan); the 25 listed in the 61-format table above keep their U-ids, the rest become the units below. Guard: src/engine/__tests__/gridProvenanceGuard.test.ts + src/lib/import/gridProvenance.ts: a key with no entry, or RECONSTRUCTED without a unit id defined in this file, fails CI.
 Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc = M, binary-only player or no source = L (reverse work). Sizes are estimates, not measured. Class column of the research doc is from the 10-06 provenance audit (H rows = judged from code/header, no corpus song).
 
-- **U28 C-bin family (Wave 10, owner decision D1)**: GlueMon, Jason Brooke, Fred Gray, Earache, Beathoven Synthesizer (uade_bss), David Hanney (uade_dh), Tim Follin (uade_tf). Recommended in D1: keep the scope view. Registry keys carry U28 so the guard accepts them until D1 is answered.
+- **U28 C-bin family (Wave 10, owner decision D1)**: GlueMon, Jason Brooke, Fred Gray, Earache, Beathoven Synthesizer (uade_bss), David Hanney (uade_dh), Tim Follin (uade_tf). Recommended in D1: keep the scope view. Registry keys carry U28 so the guard accepts them until D1 is answered. Jason Brooke and Fred Gray DONE 2026-12-21: both grids follow the player's walk (jasonBrookeGridMatchesPlayer.test.ts, fredGrayGridMatchesPlayer.test.ts), now WALK.
 - **G11-uade-only (M to start, then per format)**: the 61 `uade_*` registry keys have no native parser entry. Step 1: map each key to the parser AmigaFormatParsers.ts routes its prefix to (e.g. uade_ast to Actionamics, uade_fredmon to Fred, uade_hip/uade_sog to Hippel ST, uade_sun to SunTronic, uade_tomy to Tomy, uade_rkl to Ron Klaren) and move the key to that format's class in gridProvenance.ts; step 2: what is left is a true UADE-scan grid, one unit each. Not verified per key in this audit.
 
 | Unit | Format (registry key) | Engine | Oracle | Size |
@@ -397,7 +397,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-speedySystem | speedySystem | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-tronic | tronic | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-medley | medley | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/medley; Replayers/MedleySoundEditor | M |
-| G11-lme | lme | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/LME | M |
+| G11-lme | lme | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by lmeGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/LME | M |
 | G11-markCooksey | markCooksey | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/mark_cooksey_old | M |
 | G11-quartet | quartet | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Quartet; Replayers/Quartet | M |
 | G11-synthPack | synthPack | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Synth Pack | M |
@@ -406,7 +406,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-tme | tme | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/TME; Replayers/TheMusicalEnlightment | M |
 | G11-laxity | laxity | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-musicMaker4V | musicMaker4V | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/music_maker | M |
-| G11-specialFX | specialFX | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SpecialFX | M |
+| G11-specialFX | specialFX | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by specialFXGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SpecialFX | M |
 | G11-timeTracker | timeTracker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/TimeTracker | M |
 | G11-cinemaware | cinemaware | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Cinemaware | M |
 | G11-novoTradePacker | novoTradePacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/NovoTradePacker | M |
@@ -421,7 +421,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-moshPacker | moshPacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Mosh Packer | M |
 | G11-jankoMrsicFlogel | jankoMrsicFlogel | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/JankoMrsic-Flogel | M |
 | G11-nickPellingPacker | nickPellingPacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Nick Pelling Packer | M |
-| G11-steveBarrett | steveBarrett | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SteveBarrett | M |
+| G11-steveBarrett | steveBarrett | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by steveBarrettGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SteveBarrett | M |
 | G11-paulSummers | paulSummers | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulSummers | M |
 | G11-martinWalker | martinWalker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/MartinWalker | M |
 | G11-paulShields | paulShields | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulShields | M |
@@ -431,7 +431,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-kimChristensen | kimChristensen | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Kim Christensen | M |
 | G11-adpcmMono | adpcmMono | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/ADPCM_mono | M |
 | G11-janneSalmijarvi | janneSalmijarvi | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Janne Salmijarvi Optimizer | M |
-| G11-maximumEffect | maximumEffect | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Maximum_Effect | M |
+| G11-maximumEffect | maximumEffect | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by maximumEffectTickExactNuade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Maximum_Effect | M |
 | G11-midiLoriciel | midiLoriciel | EaglePlayer | EaglePlayer runner voice records + UADE Paula | M |
 | G11-onEscapee | onEscapee | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/onEscapee | M |
 | G11-paulTonge | paulTonge | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Paul Tonge | M |
@@ -447,7 +447,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-mikeDavies | mikeDavies | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-markII | markII | UADE | UADE Paula (gridVsPaula) + voice records | L |
 | G11-sonicArrangerSas | sonicArrangerSas | UADE | UADE Paula + traceModuleReads (binary only) | L |
-| G11-aProSys | aProSys | UADE | UADE Paula + traceModuleReads (binary only) | L |
+| G11-aProSys | aProSys | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by aProSysGridFollowsPlayer.test.ts (WALK). UADE Paula + traceModuleReads (binary only) | L |
 | G11-amiga_formats_catchall | amiga_formats_catchall | UADE | UADE Paula (gridVsPaula) + voice records | L |
 
 ## G16 export round trip (2026-10-07, src/engine/__tests__/nativeExportReloadSoundsTheSame.test.ts)

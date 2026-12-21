@@ -287,6 +287,14 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   fcBsi: 'pass',
   // dtl (Drum Traker): the parser makes an XM-class song that the TypeScript scheduler plays from the grid.
   dtl: 'n/a',
+  // Moved from RECONSTRUCTED to WALK; measured 2026-12-21 (liveEditHeard.test.ts).
+  lme: 'pass',
+  fredGray: 'pass',
+  aProSys: 'pass',
+  maximumEffect: 'pass',
+  steveBarrett: 'pass',
+  specialFX: 'pass',
+  jasonBrooke: 'pass',
 };
 
 /**
@@ -503,6 +511,14 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   fcBsi: 'pass',
   // dtl: played from the grid; DtlExporter writes the whole grid.
   dtl: 'n/a',
+  // Measured 2026-12-21 (liveEditHeard.test.ts): 'fail' = none of the first 26 blank cells tried came back with the note.
+  lme: 'fail',
+  fredGray: 'fail',
+  aProSys: 'pass',
+  maximumEffect: 'fail',
+  steveBarrett: 'fail',
+  specialFX: 'fail',
+  jasonBrooke: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -541,6 +557,14 @@ export const WALK_GRIDS: Record<string, string> = {
   // C++ cell decode (ixs_grid.cpp, the replayer's own IT unpacker); the test plays the engine and checks each row's notes and instruments.
   ixalance: 'src/lib/import/__tests__/ixalanceWasmGridMatchesPlayer.test.ts',
   cpsycle: 'src/lib/import/__tests__/cpsycleWasmGridMatchesPlayer.test.ts',
+  // The parser walks the song as the named nuade player does; an unreadable module opens with an empty grid.
+  lme: 'src/engine/__tests__/lmeGridMatchesUade.test.ts',
+  fredGray: 'src/lib/import/__tests__/fredGrayGridMatchesPlayer.test.ts',
+  aProSys: 'src/engine/nuade/__tests__/aProSysGridFollowsPlayer.test.ts',
+  maximumEffect: 'src/lib/import/formats/__tests__/maximumEffectTickExactNuade.test.ts',
+  steveBarrett: 'src/engine/__tests__/steveBarrettGridMatchesUade.test.ts',
+  specialFX: 'src/engine/__tests__/specialFXGridMatchesUade.test.ts',
+  jasonBrooke: 'src/engine/nuade/__tests__/jasonBrookeGridMatchesPlayer.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -578,7 +602,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   sawteeth: 'U13',
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
   medley: 'G11-medley',
-  lme: 'G11-lme',
   infogrames: 'U25',
   markCooksey: 'G11-markCooksey',
   quartet: 'G11-quartet',
@@ -586,12 +609,9 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   psa: 'G11-psa',
   tme: 'G11-tme',
   jasonPage: 'U26',
-  jasonBrooke: 'U28',
   laxity: 'G11-laxity',
-  fredGray: 'U28',
   musicMaker4V: 'G11-musicMaker4V',
   musicMaker8V: 'U10',
-  specialFX: 'G11-specialFX',
   timeTracker: 'G11-timeTracker',
   cinemaware: 'G11-cinemaware',
   novoTradePacker: 'G11-novoTradePacker',
@@ -608,7 +628,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   coreDesign: 'U17',
   jankoMrsicFlogel: 'G11-jankoMrsicFlogel',
   nickPellingPacker: 'G11-nickPellingPacker',
-  steveBarrett: 'G11-steveBarrett',
   paulSummers: 'G11-paulSummers',
   desire: 'U26',
   martinWalker: 'G11-martinWalker',
@@ -621,7 +640,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   ashleyHogg: 'U27',
   adpcmMono: 'G11-adpcmMono',
   janneSalmijarvi: 'G11-janneSalmijarvi',
-  maximumEffect: 'G11-maximumEffect',
   midiLoriciel: 'G11-midiLoriciel',
   onEscapee: 'G11-onEscapee',
   paulTonge: 'G11-paulTonge',
@@ -636,7 +654,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   seanConnolly: 'G11-seanConnolly',
   mikeDavies: 'G11-mikeDavies',
   markII: 'G11-markII',
-  aProSys: 'G11-aProSys',
   amiga_formats_catchall: 'G11-amiga_formats_catchall',
   uade_abk: 'G11-uade-only',
   uade_agi: 'G11-uade-only',

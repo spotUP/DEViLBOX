@@ -115,6 +115,13 @@ const OFF_CORPUS_ABSENT = Object.keys(OFF_CORPUS).filter((key) => !existsSync(jo
 
 /** The song of each format the table runs (an explicit file wins over the registry's extension match). */
 const FILE: Record<string, string> = {
+  // the registry's name match finds none of these four on disk
+  fredGray: 'fred-gray/eco.gray',
+  aProSys: 'aprosys/Petter A. Urkedal/cliffs.aps',
+  steveBarrett: 'steve-barrett/street_fighter.sb',
+  jasonBrooke: 'jason-brooke/feud pal.jb',
+  // the first name match ("complete") is damaged: the replayer refuses it, so its grid is empty
+  maximumEffect: 'maximum-effect/MAX.DinosaurDetective gamedat',
   // mule.src opens with the notice (no grid to edit) since the grid is held to the replayer's rows and periods
   suntronic: 'suntronic/mic-0001.src',
   eupmini: 'euphony/Mondschein/Mondschein.eup',
