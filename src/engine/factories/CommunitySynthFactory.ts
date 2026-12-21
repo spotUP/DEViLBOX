@@ -377,288 +377,332 @@ function mergeWobbleConfig(base: WobbleBassConfig, edit: Partial<WobbleBassConfi
  * WobbleBass - Dedicated bass synth for dubstep, DnB, jungle
  * Features: dual oscillators, FM, Reese detuning, wobble LFO, distortion, formant growl
  *
- * Every section is always built, and `update` is the only place that turns the config into sound: creation and live
- * edits both run it, so no control can work in one and not in the other.
+ * Every section is built together on the first note (and disposed when the last note has rung out), and `update` is
+ * the only place that turns the config into sound: a build and live edits both run it, so no control can work in one
+ * and not in the other.
  */
 export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
   let live = mergeWobbleConfig(DEFAULT_WOBBLE_BASS, config.wobbleBass ?? {});
   const currentBpm = () => Tone.getTransport().bpm.value || 120;
 
-  // === WOBBLE LFO DEPTHS (the LFO itself is started per note, see startLfo) ===
-  const lfoToFilter = new Tone.Gain(0);
-  const lfoToPitch = new Tone.Gain(0);
-  const lfoToFm = new Tone.Gain(0);
-  const lfoToFormant = new Tone.Gain(0);
-  const lfoDepths = [lfoToFilter, lfoToPitch, lfoToFm, lfoToFormant];
-
-  // === VOICES ===
-  // PolySynth builds its voices when they are needed, so each voice takes the pitch and FM wobble as it is built.
-  class WobbleVoice extends Tone.Synth {
-    constructor(options?: ConstructorParameters<typeof Tone.Synth>[0]) {
-      super(options);
-      lfoToPitch.connect(this.detune);
-    }
-  }
-  class WobbleFmVoice extends Tone.FMSynth {
-    constructor(options?: ConstructorParameters<typeof Tone.FMSynth>[0]) {
-      super(options);
-      lfoToPitch.connect(this.detune);
-      lfoToFm.connect(this.modulationIndex.factor);
-    }
-  }
-  const oscMixer = new Tone.Gain(1);
-  const waveform = (type: WobbleBassConfig['osc1']['type']) => ({ oscillator: { type } as Partial<Tone.OmniOscillatorOptions> });
-  const makeOscillator = (type: WobbleBassConfig['osc1']['type'], out: Tone.ToneAudioNode = oscMixer) => {
-    const synth = new Tone.PolySynth(WobbleVoice, waveform(type));
-    synth.maxPolyphony = 32;
-    synth.connect(out);
-    return synth;
-  };
-  const osc1 = makeOscillator(live.osc1.type);
-  const osc2 = makeOscillator(live.osc2.type);
-  const subOsc = makeOscillator('sine');
-  const fmSynth = new Tone.PolySynth(WobbleFmVoice);
-  fmSynth.maxPolyphony = 32;
-  fmSynth.connect(oscMixer);
-
-  interface Layer { synth: Tone.PolySynth<WobbleVoice> | Tone.PolySynth<WobbleFmVoice>; on: () => boolean; playing: boolean }
-  const layers: Layer[] = [
-    { synth: osc1, on: () => true, playing: true },
-    { synth: osc2, on: () => true, playing: true },
-    { synth: subOsc, on: () => live.sub.enabled, playing: live.sub.enabled },
-    { synth: fmSynth, on: () => live.fm.enabled, playing: live.fm.enabled },
-  ];
-  const unison: Array<{ synth: Tone.PolySynth<WobbleVoice>; panner: Tone.Panner }> = [];
-
-  // === FILTER ===
-  const filter = new Tone.Filter({ type: live.filter.type, frequency: live.filter.cutoff, rolloff: live.filter.rolloff });
-  const filterEnv = new Tone.Envelope();
-  const envToFilter = new Tone.Gain(0);
-  // The filter's detune takes the sum: key tracking is its own value, the wobble and the envelope are added to it.
-  filterEnv.connect(envToFilter);
-  envToFilter.connect(filter.detune);
-  lfoToFilter.connect(filter.detune);
-
-  // === SATURATION: a stage is swapped whole, because a WaveShaper curve may be set only once ===
-  const saturationSlot = (input: Tone.ToneAudioNode, output: Tone.Gain) => {
-    let stage: Tone.ToneAudioNode | null = null;
-    return {
-      set: (next: Tone.ToneAudioNode | null, makeup: number) => {
-        input.disconnect();
-        stage?.dispose();
-        stage = next;
-        if (stage) input.chain(stage, output);
-        else input.connect(output);
-        output.gain.value = makeup;
-      },
-      dispose: () => stage?.dispose(),
-    };
-  };
-  const driven = new Tone.Gain(1);
-  const distorted = new Tone.Gain(1);
-  const driveSlot = saturationSlot(oscMixer, driven);
-  const distortionSlot = saturationSlot(filter, distorted);
-  driven.connect(filter);
-
-  // === TONE, FORMANTS (parallel), OUTPUT ===
-  const toneFilter = new Tone.Filter({ type: 'lowpass', Q: 0.5 });
+  // Built on the first note and disposed after the last note's release: an idle instance runs no nodes (owner
+  // 2026-12-21, 41 idle instances rendered 4 s in 7.1 s and the audio dropped out). State that outlives a build:
   const output = new Tone.Volume(getNormalizedVolume('WobbleBass', config.volume));
-  const dry = new Tone.Gain(1);
-  const formantMixer = new Tone.Gain(0);
-  const formantFilters = wobbleFormants(live.formant).map((frequency) => {
-    const f = new Tone.Filter({ type: 'bandpass', frequency, Q: 5 });
-    lfoToFormant.connect(f.detune);
-    toneFilter.chain(f, formantMixer);
-    return f;
-  });
-  distorted.connect(toneFilter);
-  toneFilter.chain(dry, output);
-  formantMixer.connect(output);
-
-  // === WOBBLE LFO ===
-  let lfo: Tone.ToneBufferSource | null = null;
-  let lfoRate = 1;
-  let lfoAnchor = { time: 0, cycles: 0 }; // where the LFO was at a known time
-  const lfoCyclesAt = (t: number) => lfoAnchor.cycles + (t - lfoAnchor.time) * lfoRate;
-  const lfoPlaybackRate = () => (lfoRate * WOBBLE_LFO_CYCLE) / filter.context.sampleRate;
-  const updateLfoRate = (t: number) => {
-    const next = wobbleFilterModulation(live, currentBpm()).lfoRate;
-    if (next === lfoRate) return;
-    lfoAnchor = { time: t, cycles: lfoCyclesAt(t) };
-    lfoRate = next;
-    lfo?.playbackRate.setValueAtTime(lfoPlaybackRate(), t);
-  };
-  const startLfo = (t: number, cycles: number) => {
-    lfo?.stop(t);
-    const loop = wobbleLfoLoop(live.wobbleLFO.shape);
-    const loopCycles = loop.length / WOBBLE_LFO_CYCLE;
-    lfoAnchor = { time: t, cycles };
-    const source = new Tone.ToneBufferSource({
-      url: Tone.ToneAudioBuffer.fromArray(loop), loop: true, playbackRate: lfoPlaybackRate(),
-      onended: () => {}, // Tone disposes a finished source only when it has a callback
-    });
-    lfoDepths.forEach((depth) => source.connect(depth));
-    const position = (((cycles + live.wobbleLFO.phase / 360) % loopCycles) + loopCycles) % loopCycles;
-    source.start(t, (position * WOBBLE_LFO_CYCLE) / filter.context.sampleRate);
-    lfo = source;
-  };
-
-  // A raw note cuts every voice and the shared filter envelope (hard retrigger, toneNoteCut).
-  const cutTargets: object[] = [osc1, osc2, subOsc, fmSynth, filterEnv];
-
-  // === CONFIG TO SOUND ===
-  /** `before` is null at creation: everything is set at once, with no glide. */
-  const update = (before: WobbleBassConfig | null) => {
-    const { osc1: o1, osc2: o2, sub, fm, unison: uni, filter: flt, filterEnvelope: fEnv, wobbleLFO: wob, distortion: dist } = live;
-    const now = Tone.now();
-    const glide = (param: { value: unknown; rampTo: (v: number, t: number) => unknown }, value: number) => {
-      if (before) param.rampTo(value, 0.05);
-      else param.value = value;
-    };
-    const changed = <K extends keyof WobbleBassConfig>(section: K, ...keys: Array<keyof WobbleBassConfig[K]>) =>
-      !before || keys.some((key) => before[section][key] !== live[section][key]);
-    const levelDb = (percent: number) => Math.max(-100, 20 * Math.log10(percent / 100) - 6);
-
-    // Oscillators and unison. The extra voices share half the power of oscillator 1, and the sum stays level.
-    const positions = wobbleUnisonPositions(uni.voices);
-    while (unison.length < positions.length) {
-      const index = unison.length;
-      const panner = new Tone.Panner(0);
-      panner.connect(oscMixer);
-      const synth = makeOscillator(o1.type, panner);
-      unison.push({ synth, panner });
-      layers.push({ synth, on: () => index < wobbleUnisonPositions(live.unison.voices).length, playing: false });
-      cutTargets.push(synth);
-    }
-    const osc1Db = levelDb(o1.level) - (positions.length ? 10 * Math.log10(1.5) : 0);
-    glide(osc1.volume, osc1Db);
-    osc1.set({ detune: o1.octave * 1200 + o1.detune });
-    positions.forEach((position, i) => {
-      const { synth, panner } = unison[i];
-      glide(synth.volume, osc1Db - 10 * Math.log10(2 * positions.length));
-      synth.set({ detune: o1.octave * 1200 + o1.detune + position * uni.detune });
-      glide(panner.pan, (position * uni.stereoSpread) / 100);
-    });
-    glide(osc2.volume, levelDb(o2.level));
-    osc2.set({ detune: o2.octave * 1200 + o2.detune });
-    glide(subOsc.volume, levelDb(sub.level));
-    subOsc.set({ detune: sub.octave * 1200 });
-    // Setting a waveform restarts the oscillator, so only on a change.
-    if (changed('osc1', 'type')) [osc1, ...unison.map((u) => u.synth)].forEach((v) => v.set(waveform(o1.type)));
-    if (changed('osc2', 'type')) osc2.set(waveform(o2.type));
-
-    const envelope = {
-      attack: live.envelope.attack / 1000,
-      decay: live.envelope.decay / 1000,
-      sustain: live.envelope.sustain / 100,
-      release: live.envelope.release / 1000,
-    };
-    [osc1, osc2, subOsc, ...unison.map((u) => u.synth)].forEach((v) => v.set({ envelope }));
-    fmSynth.set({
-      detune: o1.octave * 1200,
-      modulationIndex: fm.amount / 10,
-      harmonicity: fm.ratio,
-      envelope,
-      // Envelope: how far the FM falls after the attack, over the decay of the filter envelope.
-      modulationEnvelope: { attack: 0.001, decay: Math.max(0.001, fEnv.decay / 1000), sustain: 1 - fm.envelope / 100, release: envelope.release },
-    });
-
-    // Filter
-    const mod = wobbleFilterModulation(live, currentBpm());
-    if (changed('filter', 'type')) filter.type = flt.type;
-    if (changed('filter', 'rolloff')) filter.rolloff = flt.rolloff;
-    glide(filter.frequency, flt.cutoff);
-    // A band pass takes Q as a ratio, the low pass as dB: the same number would leave one harmonic of the note.
-    const bandpass = flt.type === 'bandpass';
-    glide(filter.Q, bandpass ? 0.5 + flt.resonance / 50 : flt.resonance / 10);
-    if (changed('filter', 'drive', 'type')) {
-      driveSlot.set(createWobbleFilterDrive(flt.drive), wobbleFilterDriveMakeup(flt.drive) * (bandpass ? WOBBLE_BANDPASS_GAIN : 1));
-    }
-    if (heldNotes.size) glide(filter.detune, trackingCents([...heldNotes.keys()].pop()!));
-    filterEnv.set({ attack: fEnv.attack / 1000, decay: fEnv.decay / 1000, sustain: fEnv.sustain / 100, release: fEnv.release / 1000 });
-    glide(envToFilter.gain, mod.envelopeCents);
-
-    // Wobble
-    glide(lfoToFilter.gain, mod.lfoCents);
-    glide(lfoToPitch.gain, wob.enabled ? wob.pitchAmount : 0);
-    glide(lfoToFm.gain, wob.enabled ? (fm.amount / 10) * (wob.fmAmount / 100) : 0);
-    glide(lfoToFormant.gain, wob.enabled ? live.formant.lfoAmount * 12 : 0);
-    updateLfoRate(now);
-    if (changed('wobbleLFO', 'shape', 'phase')) startLfo(now, lfoCyclesAt(now));
-
-    // Distortion, tone, vowel
-    if (changed('distortion', 'enabled', 'type', 'drive')) distortionSlot.set(createWobbleDistortion(dist), wobbleDistortionMakeup(dist));
-    glide(toneFilter.frequency, 500 + (dist.tone / 100) * 15000);
-    wobbleFormants(live.formant).forEach((f, i) => glide(formantFilters[i].frequency, f));
-    glide(dry.gain, WOBBLE_OUTPUT_GAIN * (live.formant.enabled ? 0.35 : 1));
-    glide(formantMixer.gain, WOBBLE_OUTPUT_GAIN * (live.formant.enabled ? 2 : 0));
-
-    // A layer that was switched on joins the held notes, one that was switched off leaves them.
-    layers.forEach((layer) => {
-      const on = layer.on();
-      if (on && !layer.playing) heldNotes.forEach((velocity, note) => layer.synth.triggerAttack(note, now, velocity));
-      if (!on && layer.playing) layer.synth.releaseAll(now);
-      layer.playing = on;
-    });
-  };
-
-  // === NOTES ===
+  const cutTargets: object[] = [];
   const heldNotes = new Map<string, number>(); // note to velocity
   const trackingCents = (note: string) =>
     (Tone.Frequency(note).toMidi() - 48) * wobbleFilterModulation(live, currentBpm()).keyTrackingCents;
+  let lfoRate = 1;
+  let lfoAnchor = { time: 0, cycles: 0 }; // where the LFO was at a known time; the wobble phase runs on while idle
+  const lfoCyclesAt = (t: number) => lfoAnchor.cycles + (t - lfoAnchor.time) * lfoRate;
 
-  const attack = (note: string, t: number, v: number) => {
-    // Release any existing voice for this note first to prevent voice leak
-    layers.forEach(({ synth }) => { try { synth.triggerRelease(note, t); } catch { /* ignore */ } });
-    updateLfoRate(t); // the song tempo may have moved since the last note
-    if (live.wobbleLFO.retrigger) startLfo(t, 0);
-    filter.detune.setValueAtTime(trackingCents(note), t);
-    filterEnv.triggerAttack(t);
-    layers.forEach(({ synth, playing }) => { if (playing) synth.triggerAttack(note, t, v); });
+  const build = () => {
+    // === WOBBLE LFO DEPTHS (the LFO itself is started per note, see startLfo) ===
+    const lfoToFilter = new Tone.Gain(0);
+    const lfoToPitch = new Tone.Gain(0);
+    const lfoToFm = new Tone.Gain(0);
+    const lfoToFormant = new Tone.Gain(0);
+    const lfoDepths = [lfoToFilter, lfoToPitch, lfoToFm, lfoToFormant];
+
+    // === VOICES ===
+    // PolySynth builds its voices when they are needed, so each voice takes the pitch and FM wobble as it is built.
+    class WobbleVoice extends Tone.Synth {
+      constructor(options?: ConstructorParameters<typeof Tone.Synth>[0]) {
+        super(options);
+        lfoToPitch.connect(this.detune);
+      }
+    }
+    class WobbleFmVoice extends Tone.FMSynth {
+      constructor(options?: ConstructorParameters<typeof Tone.FMSynth>[0]) {
+        super(options);
+        lfoToPitch.connect(this.detune);
+        lfoToFm.connect(this.modulationIndex.factor);
+      }
+    }
+    const oscMixer = new Tone.Gain(1);
+    const waveform = (type: WobbleBassConfig['osc1']['type']) => ({ oscillator: { type } as Partial<Tone.OmniOscillatorOptions> });
+    const makeOscillator = (type: WobbleBassConfig['osc1']['type'], out: Tone.ToneAudioNode = oscMixer) => {
+      const synth = new Tone.PolySynth(WobbleVoice, waveform(type));
+      synth.maxPolyphony = 32;
+      synth.connect(out);
+      return synth;
+    };
+    const osc1 = makeOscillator(live.osc1.type);
+    const osc2 = makeOscillator(live.osc2.type);
+    const subOsc = makeOscillator('sine');
+    const fmSynth = new Tone.PolySynth(WobbleFmVoice);
+    fmSynth.maxPolyphony = 32;
+    fmSynth.connect(oscMixer);
+
+    interface Layer { synth: Tone.PolySynth<WobbleVoice> | Tone.PolySynth<WobbleFmVoice>; on: () => boolean; playing: boolean }
+    const layers: Layer[] = [
+      { synth: osc1, on: () => true, playing: true },
+      { synth: osc2, on: () => true, playing: true },
+      { synth: subOsc, on: () => live.sub.enabled, playing: live.sub.enabled },
+      { synth: fmSynth, on: () => live.fm.enabled, playing: live.fm.enabled },
+    ];
+    const unison: Array<{ synth: Tone.PolySynth<WobbleVoice>; panner: Tone.Panner }> = [];
+
+    // === FILTER ===
+    const filter = new Tone.Filter({ type: live.filter.type, frequency: live.filter.cutoff, rolloff: live.filter.rolloff });
+    const filterEnv = new Tone.Envelope();
+    const envToFilter = new Tone.Gain(0);
+    // The filter's detune takes the sum: key tracking is its own value, the wobble and the envelope are added to it.
+    filterEnv.connect(envToFilter);
+    envToFilter.connect(filter.detune);
+    lfoToFilter.connect(filter.detune);
+
+    // === SATURATION: a stage is swapped whole, because a WaveShaper curve may be set only once ===
+    const saturationSlot = (input: Tone.ToneAudioNode, output: Tone.Gain) => {
+      let stage: Tone.ToneAudioNode | null = null;
+      return {
+        set: (next: Tone.ToneAudioNode | null, makeup: number) => {
+          input.disconnect();
+          stage?.dispose();
+          stage = next;
+          if (stage) input.chain(stage, output);
+          else input.connect(output);
+          output.gain.value = makeup;
+        },
+        dispose: () => stage?.dispose(),
+      };
+    };
+    const driven = new Tone.Gain(1);
+    const distorted = new Tone.Gain(1);
+    const driveSlot = saturationSlot(oscMixer, driven);
+    const distortionSlot = saturationSlot(filter, distorted);
+    driven.connect(filter);
+
+    // === TONE, FORMANTS (parallel), OUTPUT ===
+    const toneFilter = new Tone.Filter({ type: 'lowpass', Q: 0.5 });
+    const dry = new Tone.Gain(1);
+    const formantMixer = new Tone.Gain(0);
+    const formantFilters = wobbleFormants(live.formant).map((frequency) => {
+      const f = new Tone.Filter({ type: 'bandpass', frequency, Q: 5 });
+      lfoToFormant.connect(f.detune);
+      toneFilter.chain(f, formantMixer);
+      return f;
+    });
+    distorted.connect(toneFilter);
+    toneFilter.chain(dry, output);
+    formantMixer.connect(output);
+
+    // === WOBBLE LFO ===
+    let lfo: Tone.ToneBufferSource | null = null;
+    const lfoPlaybackRate = () => (lfoRate * WOBBLE_LFO_CYCLE) / filter.context.sampleRate;
+    const updateLfoRate = (t: number) => {
+      const next = wobbleFilterModulation(live, currentBpm()).lfoRate;
+      if (next === lfoRate) return;
+      lfoAnchor = { time: t, cycles: lfoCyclesAt(t) };
+      lfoRate = next;
+      lfo?.playbackRate.setValueAtTime(lfoPlaybackRate(), t);
+    };
+    const startLfo = (t: number, cycles: number) => {
+      lfo?.stop(t);
+      const loop = wobbleLfoLoop(live.wobbleLFO.shape);
+      const loopCycles = loop.length / WOBBLE_LFO_CYCLE;
+      lfoAnchor = { time: t, cycles };
+      const source = new Tone.ToneBufferSource({
+        url: Tone.ToneAudioBuffer.fromArray(loop), loop: true, playbackRate: lfoPlaybackRate(),
+        onended: () => {}, // Tone disposes a finished source only when it has a callback
+      });
+      lfoDepths.forEach((depth) => source.connect(depth));
+      const position = (((cycles + live.wobbleLFO.phase / 360) % loopCycles) + loopCycles) % loopCycles;
+      source.start(t, (position * WOBBLE_LFO_CYCLE) / filter.context.sampleRate);
+      lfo = source;
+    };
+
+    // A raw note cuts every voice and the shared filter envelope (hard retrigger, toneNoteCut).
+    cutTargets.push(osc1, osc2, subOsc, fmSynth, filterEnv);
+
+    // === CONFIG TO SOUND ===
+    /** `before` is null at creation: everything is set at once, with no glide. */
+    const update = (before: WobbleBassConfig | null) => {
+      const { osc1: o1, osc2: o2, sub, fm, unison: uni, filter: flt, filterEnvelope: fEnv, wobbleLFO: wob, distortion: dist } = live;
+      const now = Tone.now();
+      const glide = (param: { value: unknown; rampTo: (v: number, t: number) => unknown }, value: number) => {
+        if (before) param.rampTo(value, 0.05);
+        else param.value = value;
+      };
+      const changed = <K extends keyof WobbleBassConfig>(section: K, ...keys: Array<keyof WobbleBassConfig[K]>) =>
+        !before || keys.some((key) => before[section][key] !== live[section][key]);
+      const levelDb = (percent: number) => Math.max(-100, 20 * Math.log10(percent / 100) - 6);
+
+      // Oscillators and unison. The extra voices share half the power of oscillator 1, and the sum stays level.
+      const positions = wobbleUnisonPositions(uni.voices);
+      while (unison.length < positions.length) {
+        const index = unison.length;
+        const panner = new Tone.Panner(0);
+        panner.connect(oscMixer);
+        const synth = makeOscillator(o1.type, panner);
+        unison.push({ synth, panner });
+        layers.push({ synth, on: () => index < wobbleUnisonPositions(live.unison.voices).length, playing: false });
+        cutTargets.push(synth);
+      }
+      const osc1Db = levelDb(o1.level) - (positions.length ? 10 * Math.log10(1.5) : 0);
+      glide(osc1.volume, osc1Db);
+      osc1.set({ detune: o1.octave * 1200 + o1.detune });
+      positions.forEach((position, i) => {
+        const { synth, panner } = unison[i];
+        glide(synth.volume, osc1Db - 10 * Math.log10(2 * positions.length));
+        synth.set({ detune: o1.octave * 1200 + o1.detune + position * uni.detune });
+        glide(panner.pan, (position * uni.stereoSpread) / 100);
+      });
+      glide(osc2.volume, levelDb(o2.level));
+      osc2.set({ detune: o2.octave * 1200 + o2.detune });
+      glide(subOsc.volume, levelDb(sub.level));
+      subOsc.set({ detune: sub.octave * 1200 });
+      // Setting a waveform restarts the oscillator, so only on a change.
+      if (changed('osc1', 'type')) [osc1, ...unison.map((u) => u.synth)].forEach((v) => v.set(waveform(o1.type)));
+      if (changed('osc2', 'type')) osc2.set(waveform(o2.type));
+
+      const envelope = {
+        attack: live.envelope.attack / 1000,
+        decay: live.envelope.decay / 1000,
+        sustain: live.envelope.sustain / 100,
+        release: live.envelope.release / 1000,
+      };
+      [osc1, osc2, subOsc, ...unison.map((u) => u.synth)].forEach((v) => v.set({ envelope }));
+      fmSynth.set({
+        detune: o1.octave * 1200,
+        modulationIndex: fm.amount / 10,
+        harmonicity: fm.ratio,
+        envelope,
+        // Envelope: how far the FM falls after the attack, over the decay of the filter envelope.
+        modulationEnvelope: { attack: 0.001, decay: Math.max(0.001, fEnv.decay / 1000), sustain: 1 - fm.envelope / 100, release: envelope.release },
+      });
+
+      // Filter
+      const mod = wobbleFilterModulation(live, currentBpm());
+      if (changed('filter', 'type')) filter.type = flt.type;
+      if (changed('filter', 'rolloff')) filter.rolloff = flt.rolloff;
+      glide(filter.frequency, flt.cutoff);
+      // A band pass takes Q as a ratio, the low pass as dB: the same number would leave one harmonic of the note.
+      const bandpass = flt.type === 'bandpass';
+      glide(filter.Q, bandpass ? 0.5 + flt.resonance / 50 : flt.resonance / 10);
+      if (changed('filter', 'drive', 'type')) {
+        driveSlot.set(createWobbleFilterDrive(flt.drive), wobbleFilterDriveMakeup(flt.drive) * (bandpass ? WOBBLE_BANDPASS_GAIN : 1));
+      }
+      if (heldNotes.size) glide(filter.detune, trackingCents([...heldNotes.keys()].pop()!));
+      filterEnv.set({ attack: fEnv.attack / 1000, decay: fEnv.decay / 1000, sustain: fEnv.sustain / 100, release: fEnv.release / 1000 });
+      glide(envToFilter.gain, mod.envelopeCents);
+
+      // Wobble
+      glide(lfoToFilter.gain, mod.lfoCents);
+      glide(lfoToPitch.gain, wob.enabled ? wob.pitchAmount : 0);
+      glide(lfoToFm.gain, wob.enabled ? (fm.amount / 10) * (wob.fmAmount / 100) : 0);
+      glide(lfoToFormant.gain, wob.enabled ? live.formant.lfoAmount * 12 : 0);
+      updateLfoRate(now);
+      if (changed('wobbleLFO', 'shape', 'phase')) startLfo(now, lfoCyclesAt(now));
+
+      // Distortion, tone, vowel
+      if (changed('distortion', 'enabled', 'type', 'drive')) distortionSlot.set(createWobbleDistortion(dist), wobbleDistortionMakeup(dist));
+      glide(toneFilter.frequency, 500 + (dist.tone / 100) * 15000);
+      wobbleFormants(live.formant).forEach((f, i) => glide(formantFilters[i].frequency, f));
+      glide(dry.gain, WOBBLE_OUTPUT_GAIN * (live.formant.enabled ? 0.35 : 1));
+      glide(formantMixer.gain, WOBBLE_OUTPUT_GAIN * (live.formant.enabled ? 2 : 0));
+
+      // A layer that was switched on joins the held notes, one that was switched off leaves them.
+      layers.forEach((layer) => {
+        const on = layer.on();
+        if (on && !layer.playing) heldNotes.forEach((velocity, note) => layer.synth.triggerAttack(note, now, velocity));
+        if (!on && layer.playing) layer.synth.releaseAll(now);
+        layer.playing = on;
+      });
+    };
+
+    // === NOTES ===
+
+    const attack = (note: string, t: number, v: number) => {
+      // Release any existing voice for this note first to prevent voice leak
+      layers.forEach(({ synth }) => { try { synth.triggerRelease(note, t); } catch { /* ignore */ } });
+      updateLfoRate(t); // the song tempo may have moved since the last note
+      if (live.wobbleLFO.retrigger) startLfo(t, 0);
+      filter.detune.setValueAtTime(trackingCents(note), t);
+      filterEnv.triggerAttack(t);
+      layers.forEach(({ synth, playing }) => { if (playing) synth.triggerAttack(note, t, v); });
+    };
+    const release = (note: string, t: number) => layers.forEach(({ synth }) => synth.triggerRelease(note, t));
+
+    update(null);
+    return {
+      update,
+      attack,
+      release,
+      releaseAll: () => {
+        layers.forEach(({ synth }) => synth.releaseAll());
+        filterEnv.triggerRelease();
+      },
+      releaseFilterEnv: (t: number) => filterEnv.triggerRelease(t),
+      dispose: () => {
+        layers.forEach(({ synth }) => synth.dispose());
+        unison.forEach(({ panner }) => panner.dispose());
+        driveSlot.dispose();
+        distortionSlot.dispose();
+        lfo?.dispose();
+        [...lfoDepths, oscMixer, driven, filter, filterEnv, envToFilter, distorted, toneFilter, dry, ...formantFilters, formantMixer]
+          .forEach((node) => node.dispose());
+        cutTargets.length = 0;
+      },
+    };
   };
-  const release = (note: string, t: number) => layers.forEach(({ synth }) => synth.triggerRelease(note, t));
 
-  update(null);
+  let graph: ReturnType<typeof build> | null = null;
+  const wake = () => (graph ??= build());
+  // Longest tail after a release: the amplitude or the filter envelope, plus room for the filters to ring out.
+  let busyUntil = 0;
+  const sleepAfter = (end: number) => {
+    // An offline render (export, Tone.Offline) runs every timer before it renders audio, so sleeping there would dispose the graph before its notes are heard.
+    if (output.context.isOffline) return;
+    busyUntil = Math.max(busyUntil, end + Math.max(live.envelope.release, live.filterEnvelope.release) / 1000 + 0.25);
+    output.context.setTimeout(() => {
+      if (!graph || heldNotes.size || output.context.currentTime < busyUntil) return;
+      graph.dispose();
+      graph = null;
+    }, Math.max(0, busyUntil - output.context.currentTime) + 0.05);
+  };
 
   const wrapper = {
     triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
       const t = time ?? Tone.now();
-      attack(note, t, velocity ?? 0.8);
-      release(note, t + Tone.Time(duration).toSeconds());
-      filterEnv.triggerRelease(t + Tone.Time(duration).toSeconds());
+      const end = t + Tone.Time(duration).toSeconds();
+      const g = wake();
+      g.attack(note, t, velocity ?? 0.8);
+      g.release(note, end);
+      g.releaseFilterEnv(end);
+      sleepAfter(end);
     },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
       const v = velocity ?? 0.8;
       heldNotes.delete(note); // the newest note is the last key
       heldNotes.set(note, v);
-      attack(note, time ?? Tone.now(), v);
+      wake().attack(note, time ?? Tone.now(), v);
     },
     triggerRelease: (note: string, time?: number) => {
       const t = time ?? Tone.now();
       heldNotes.delete(note);
-      if (heldNotes.size === 0) filterEnv.triggerRelease(t);
-      release(note, t);
+      if (!graph) return;
+      if (heldNotes.size === 0) graph.releaseFilterEnv(t);
+      graph.release(note, t);
+      sleepAfter(t);
     },
     releaseAll: () => {
-      layers.forEach(({ synth }) => synth.releaseAll());
-      filterEnv.triggerRelease();
       heldNotes.clear();
+      if (!graph) return;
+      graph.releaseAll();
+      sleepAfter(Tone.now());
     },
     connect: (dest: Tone.InputNode) => output.connect(dest),
     disconnect: (dest?: Tone.InputNode) => output.disconnect(dest),
     dispose: () => {
-      layers.forEach(({ synth }) => synth.dispose());
-      unison.forEach(({ panner }) => panner.dispose());
-      driveSlot.dispose();
-      distortionSlot.dispose();
-      lfo?.dispose();
-      [...lfoDepths, oscMixer, driven, filter, filterEnv, envToFilter, distorted, toneFilter, dry, ...formantFilters, formantMixer, output]
-        .forEach((node) => node.dispose());
+      graph?.dispose();
+      graph = null;
+      output.dispose();
     },
     applyConfig: (newConfig: Record<string, unknown>) => {
       const before = live;
       live = mergeWobbleConfig(live, (newConfig ?? DEFAULT_WOBBLE_BASS) as Partial<WobbleBassConfig>);
-      update(before);
+      graph?.update(before); // an idle instance takes the edit when it is built (update(null) applies all of `live`)
     },
     volume: output.volume,
   };
