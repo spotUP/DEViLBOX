@@ -170,8 +170,10 @@ const KNOB = `${ROOT} .knob-body svg:not(.db303-face)`;
 // The real DB303 instrument editor (JC303StyledKnobPanel).
 const EDITOR = `${ROOT} .db303-editor`;
 const NIGHT_PAINT_ID = 'silver-hwl';
-/** The night knob cap: the lamp's rim and wash at the upper left, the fill lamp at the lower right. Also the top of every night key. */
+/** The night knob cap: the lamp's rim and wash at the upper left, the fill lamp at the lower right. */
 const NIGHT_CAP_STOPS: CapStops = [[0, 'var(--hwl-rim)'], [0.08, 'rgb(var(--hwl-wash-rgb)/.85)'], [0.24, '#1b1b20'], [0.6, '#0c0c0f'], [0.9, '#08080a'], [1, 'rgb(var(--hwl-fill-rgb)/.6)']];
+/** The night key top: the day key's mild sheen in dark grey. The cap's rim and wash squeezed into a key's top 4px read as a curved, inflated edge. */
+const NIGHT_KEY_STOPS: CapStops = [[0, '#2b2b31'], [0.5, '#202025']];
 const DB303_SILVER_BASE = '#c6c6d2';
 const FIELD = `${ROOT} :is(input:not([type]),input[type=text],input[type=number],input[type=search],textarea,.ft2-numeric-value)`;
 /** A select is a flat 303 key, never a display window (the window is for the pattern grid and the visualizers). */
@@ -205,11 +207,11 @@ function controlCss(night: boolean): string {
   const ink = night ? 'var(--hwl-ink)' : '#232126';
   // The 303 prints no red: a lit key keeps its print, the lamp and the key travel show the state.
   const lit = ink;
-  // One key for every button, select and switch, with the knob cap's paint as its top: a flat rubber cap with a thin edge, a small radius and one soft cast
+  // One key for every button, select and switch, with the knob cap's sheen as its top: a flat rubber cap with a thin edge, a small radius and one soft cast
   // shadow. No bevel, no highlight ring, no hard dark side.
   const cast = night ? '1px 2px 3px rgba(0,0,0,.6)' : '1px 2px 3px rgba(20,18,26,.35)';
   const softKey = night
-    ? `border:0;border-radius:2px;background-color:#17171b;background-image:${capPaint(NIGHT_CAP_STOPS)};box-shadow:inset 0 1px 0 ${wash(0.2)},0 0 0 1px #000,${cast}`
+    ? `border:0;border-radius:2px;background-color:#202025;background-image:${capPaint(NIGHT_KEY_STOPS)};box-shadow:inset 0 1px 0 ${wash(0.12)},0 0 0 1px #000,${cast}`
     : `border:0;border-radius:2px;background-color:#e2e2e5;background-image:${capPaint(DB303_CAP_STOPS)};box-shadow:inset 0 1px 0 #fff,0 0 0 1px #77787a,${cast}`;
   const softDown = night
     ? `background-image:linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,0));box-shadow:inset 0 1px 2px rgba(0,0,0,.8),0 0 0 1px #000,${cast}`

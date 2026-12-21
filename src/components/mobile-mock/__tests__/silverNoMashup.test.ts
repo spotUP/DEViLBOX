@@ -118,8 +118,9 @@ describe('silver look and retro themes never mix', () => {
     // Drum pads and the DJ Sets panel take the same key and panel, only under the silver look.
     expect(sheet).toContain('button[data-pad-id],[data-dj-set-panel] button)');
     expect(sheet).toContain('html[data-silver-look] [data-dj-set-panel]{border-radius:2px!important;');
-    // Every key top is the knob cap paint, from the one shared stop list.
-    expect(sheet).toContain('background-image:linear-gradient(180deg,var(--hwl-rim) 0px');
+    // A night key is a flat dark face: the lamp's rim and wash belong to the round knob cap, on a key they read as a balloon.
+    expect(sheet).toContain('background-image:linear-gradient(180deg,#2b2b31 0px,#202025 8px)');
+    expect(sheet).not.toContain('linear-gradient(180deg,var(--hwl-rim)');
     applySilverLook('day');
     expect(silverStyle().textContent).toContain(`background-image:${capPaint(DB303_CAP_STOPS)}`);
     // Tabs, selects, pads and toggle thumbs carry that same top.
