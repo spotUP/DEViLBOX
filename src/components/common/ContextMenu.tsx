@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom';
 export const MENU_Z_INDEX = 1_000_000;
 import { ChevronRight, Check, Circle } from 'lucide-react';
 import { useClickOutside } from '@hooks/useClickOutside';
+import { BREAKPOINTS } from '@hooks/useBreakpoint';
 
 export interface MenuDivider {
   type: 'divider';
@@ -283,7 +284,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
     setActiveSubmenu(itemId);
     // Phone menus fill the width, so there is no side to open on: open below the parent item.
-    if (viewportWidth < 640) {
+    if (viewportWidth < BREAKPOINTS.sm) {
       setSubmenuPosition({ x: 10, y: rect.bottom });
       return;
     }
