@@ -8,6 +8,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { Button } from '@components/ui/Button';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Star, Trash2, CloudOff, Cloud, Plus, Search, X } from 'lucide-react';
 import { FX_PRESETS, type FxPreset, type FxTag } from '@/constants/fxPresets';
@@ -231,14 +232,12 @@ export const DJFxQuickPresets: React.FC = () => {
   return (
     <div ref={wrapperRef} className="relative">
       {/* Trigger button */}
-      <button data-ui="button"
+      <Button
         ref={buttonRef}
+        variant="ghost"
+        size="md"
+        className={activePresetName ? 'btn-on' : ''}
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono border transition-all
-          ${activePresetName
-            ? 'border-accent-primary/60 bg-accent-primary/20 text-accent-primary'
-            : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-          }`}
       >
         <span
           className="truncate max-w-[180px]"
@@ -247,7 +246,7 @@ export const DJFxQuickPresets: React.FC = () => {
           {activePresetName || 'FX Presets'}
         </span>
         <ChevronDown size={12} className={`shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
+      </Button>
 
       {/* Dropdown menu — rendered via portal so parent overflow:hidden can't clip it */}
       {isOpen && createPortal(

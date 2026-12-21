@@ -335,19 +335,17 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
   if (selfContained) {
     return (
       <>
-        <button data-ui="button"
+        <Button
           ref={selfBtnRef}
           type="button"
-          className={`px-3 py-1.5 rounded-md text-xs font-mono border transition-all ${
-            selfOpen || enabled
-              ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-              : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-          }`}
+          variant="ghost"
+          size="md"
+          className={selfOpen || enabled ? 'btn-on' : ''}
           onClick={() => setSelfOpen(v => !v)}
           title="Auto Dub — autonomous dub performer"
         >
-          {`Auto Dub${enabled ? ' ON' : ''}`}
-        </button>
+          {`Auto Dub${enabled ? ' On' : ''}`}
+        </Button>
         {settingsPanel}
         {school}
       </>

@@ -479,73 +479,64 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
                 { value: 'vinyl', label: 'Deck: Vinyl' },
                 { value: '3d', label: 'Deck: 3D' },
               ]}
-              className="px-3 py-1.5 rounded-md text-xs font-mono border transition-all cursor-pointer border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary"
               title="Select deck view mode"
             />
-            <button data-ui="button"
+            <Button
+              variant="ghost"
+              size="md"
+              className={thirdDeckActive ? 'btn-on' : ''}
               onClick={() => setThirdDeckActive(!thirdDeckActive)}
-              className={`px-3 py-1.5 rounded-md text-xs font-mono border transition-all
-                ${thirdDeckActive
-                  ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-                  : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-                }`}
               title="Toggle 3rd deck (Deck C)"
             >
               Deck C
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button
               ref={autoDJBtnRef}
+              variant="ghost"
+              size="md"
+              className={showAutoDJ || autoDJEnabled ? 'btn-on' : ''}
               onClick={() => setShowAutoDJ(!showAutoDJ)}
-              className={`px-3 py-1.5 rounded-md text-xs font-mono border transition-all
-                ${showAutoDJ || autoDJEnabled
-                  ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-                  : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-                }`}
               title="Auto DJ — automatic beatmixed playlist playback"
             >
-              Auto DJ{autoDJEnabled ? ' ON' : ''}
-            </button>
+              Auto DJ{autoDJEnabled ? ' On' : ''}
+            </Button>
             {autoDJEnabled && <DJAutoMixNowButton />}
             <AutoDubPanel busEnabled={dubBusEnabledDJ} />
             <DJVocoderControl />
             <DJRemoteControlButton />
-            <button data-ui="button"
+            <Button
+              variant="ghost"
+              size="md"
+              className={showCrate ? 'btn-on' : ''}
               onClick={() => setShowCrate(!showCrate)}
-              className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
-                ${showCrate
-                  ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-                  : 'border-accent-primary bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20'
-                }`}
             >
               Crate
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              className="max-w-[280px]"
               onClick={() => setShowPlaylistModal(true)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
-                border-accent-primary bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 max-w-[280px]"
               title={activePlaylistName ? `Active playlist: ${activePlaylistName}` : 'Open playlist manager'}
             >
               <span className="shrink-0">Playlist</span>
               {activePlaylistName && (
                 <>
-                  <span className="text-accent-primary/40 shrink-0">·</span>
-                  <span className="truncate font-normal text-text-primary/80">
-                    {activePlaylistName}
-                  </span>
+                  <span className="text-text-muted shrink-0">·</span>
+                  <span className="truncate">{activePlaylistName}</span>
                 </>
               )}
-            </button>
+            </Button>
             {/* NavBar is hidden in the DJ view (like VJ): its view switcher, Settings and DJ Sets live here */}
             <CustomSelect
               value="dj"
               onChange={(v) => switchView(v, 'dj')}
               options={VIEW_OPTIONS.map((v) => ({ value: v.value, label: v.label }))}
-              className="px-3 py-1.5 rounded-md text-xs font-mono border transition-all cursor-pointer border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary"
               title="Switch view"
             />
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               onClick={() => setShowSettings(true)}
               icon={<Settings size={14} />}
               iconPosition="left"
@@ -553,8 +544,8 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             >
               Settings
             </Button>
-            <DropdownButton items={djPanelsMenuItems} zIndex={200}
-              className="inline-flex items-center justify-center gap-2 font-medium transition-colors focus:outline-none btn-ghost btn-sm px-2 text-xs font-mono">
+            <DropdownButton items={djPanelsMenuItems} zIndex={200} dataUi="button"
+              className="inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn-ghost btn-md">
               <PanelsTopLeft size={14} />
               Panels
             </DropdownButton>

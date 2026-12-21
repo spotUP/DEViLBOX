@@ -6,6 +6,7 @@
  */
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { Button } from '@components/ui/Button';
 import { createPortal } from 'react-dom';
 import { Settings } from 'lucide-react';
 import { useVocoderStore, VOCODER_PRESETS, VOCODER_FX_PRESETS, type VocoderFXPreset } from '@/stores/useVocoderStore';
@@ -369,30 +370,26 @@ export const DJVocoderControl: React.FC = () => {
   return (
     <div className="relative flex items-center gap-1">
       {/* TALK button — always visible for performance */}
-      <button data-ui="button"
+      <Button
+        variant="ghost"
+        size="md"
         onPointerDown={handlePTTDown}
         onPointerUp={handlePTTUp}
         onPointerLeave={handlePTTUp}
         onPointerCancel={handlePTTUp}
         onContextMenu={(e) => e.preventDefault()}
-        className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all select-none touch-none
-          ${!muted || globalPTT
-            ? 'border-accent-primary bg-accent-primary text-text-inverse shadow-glow-sm'
-            : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-          }`}
+        className={`select-none touch-none${!muted || globalPTT ? ' btn-on' : ''}`}
         title="Hold to talk (or press Space) — release to let echo ring out"
       >
-        TALK
-      </button>
+        Talk
+      </Button>
 
       {/* VOCODER toggle — always visible */}
-      <button data-ui="button"
+      <Button
+        variant="ghost"
+        size="md"
         onClick={handleToggle}
-        className={`relative overflow-hidden px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
-          ${isActive
-            ? 'border-accent-primary bg-accent-primary text-text-inverse hover:bg-accent-primary/80'
-            : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-          }`}
+        className={`relative overflow-hidden${isActive ? ' btn-on' : ''}`}
         title={isActive ? 'Switch to clean mic' : 'Enable robot voice'}
       >
         {isActive && !muted && (
@@ -402,11 +399,14 @@ export const DJVocoderControl: React.FC = () => {
           />
         )}
         <span className="relative">Vocoder</span>
-      </button>
+      </Button>
 
       {/* Settings button — opens dropdown with all vocoder settings */}
-      <button data-ui="button"
+      <Button
         ref={gearRef}
+        variant="ghost"
+        size="md"
+        icon={<Settings size={12} />}
         onClick={(e) => {
           e.stopPropagation();
           if (!showPanel && gearRef.current) {
@@ -418,21 +418,16 @@ export const DJVocoderControl: React.FC = () => {
           }
           setShowPanel(v => !v);
         }}
-        className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all ${
-          showPanel
-            ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-            : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-        }`}
+        className={`relative${showPanel ? ' btn-on' : ''}`}
         title="Voice settings — mic, vocoder, autotune, mic FX"
       >
-        <Settings size={12} />
         <span>Voice</span>
         {activeFeatureCount > 0 && (
           <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-accent-primary text-[7px] font-bold text-dark-bg flex items-center justify-center">
             {activeFeatureCount}
           </span>
         )}
-      </button>
+      </Button>
 
       {error && <span className="text-[10px] text-accent-error">{error}</span>}
 

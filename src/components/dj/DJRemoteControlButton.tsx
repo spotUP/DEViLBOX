@@ -6,6 +6,7 @@
  */
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { Button } from '@components/ui/Button';
 import { createPortal } from 'react-dom';
 import { DJRemoteMicReceiver } from '@/engine/dj/DJRemoteMicReceiver';
 import { QRCode } from './QRCode';
@@ -86,18 +87,16 @@ export const DJRemoteControlButton: React.FC = () => {
 
   return (
     <div style={{ position: 'relative' }}>
-      <button data-ui="button"
+      <Button
         ref={buttonRef}
+        variant="ghost"
+        size="md"
+        className={showPanel ? 'btn-on' : ''}
         onClick={handleToggle}
-        className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
-          ${showPanel
-            ? 'border-accent-primary bg-accent-primary text-text-inverse'
-            : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-          }`}
         title="Connect iPhone controller"
       >
-        REMOTE
-      </button>
+        Remote
+      </Button>
 
       {showPanel && createPortal(
         <div

@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { Button } from '@components/ui/Button';
 import { SkipForward } from 'lucide-react';
 import { useDJStore } from '@/stores/useDJStore';
 import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
@@ -27,20 +28,16 @@ export const DJAutoMixNowButton: React.FC = () => {
   }, []);
 
   return (
-    <button data-ui="button"
+    <Button
+      variant="primary"
+      size="md"
+      className={isTransitioning || mixing ? 'animate-pulse cursor-wait' : ''}
       onClick={handleMixNow}
       disabled={disabled}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all ${
-        isTransitioning
-          ? 'border-accent-primary bg-accent-primary/20 text-accent-primary animate-pulse cursor-wait'
-          : mixing
-            ? 'border-accent-primary bg-accent-primary/20 text-accent-primary animate-pulse cursor-wait'
-            : 'border-accent-primary bg-accent-primary/20 text-accent-primary hover:bg-accent-primary/30 active:scale-95'
-      }`}
+      icon={<SkipForward size={14} />}
       title={nextTrack ? `Mix now into: ${nextTrack.trackName}` : 'Mix to next track'}
     >
-      <SkipForward size={14} />
-      {isTransitioning ? 'MIXING...' : 'MIX NOW'}
-    </button>
+      {isTransitioning ? 'Mixing...' : 'Mix Now'}
+    </Button>
   );
 };
