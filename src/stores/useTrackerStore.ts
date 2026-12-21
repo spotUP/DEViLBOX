@@ -84,211 +84,257 @@ import * as OpenMPTEditBridge from '@engine/libopenmpt/OpenMPTEditBridge';
 /** Set while a grid edit runs through the Hively editor, which writes the tracker grid back through setCell. */
 let hivelyEditInFlight = false;
 
-// ── Debounced WASM engine re-export on cell edit ────────────────────────────
+// ── WASM engine re-export on an edit ─────────────────────────────────────────
 // For non-UADE WASM engines (MusicLine, PumaTracker), edits require
 // re-exporting the TrackerSong to native format and reloading the engine.
+const REEXPORT_INTERVAL_MS = 300;
+/** A load the engine never answers must not end live edits for the session. */
+const REEXPORT_GIVE_UP_MS = 30_000;
 let _wasmReexportTimer: ReturnType<typeof setTimeout> | null = null;
 let _wasmReexportInstruments = false;
+let _wasmReexportPending = false;
+let _wasmReexportRunning = false;
+let _wasmReexportSentAt = -Infinity;
 
-/** `instrumentEdit`: called for an instrument edit (useInstrumentStore), not a grid edit. */
+/** The engine takes an edited module at the playing position. The others reload the song, which restarts or stops it. */
+function reexportKeepsPosition(): boolean {
+  try {
+    const song = peekTrackerReplayer()?.getSong();
+    const formatId = song?.uadePatternLayout?.formatId;
+    return !!(song?.hippelFileData || song?.sonixFileData || song?.voices8FileData || formatId === 'synTracker' || formatId === 'aProSys');
+  } catch { return false; /* replayer not initialized */ }
+}
+
+/**
+ * Send the edited song to its engine. An engine that keeps the position gets the first edit at once, then one export per
+ * interval while edits keep coming; one that restarts the song gets it once the edits pause. The last edit is always sent,
+ * and one export runs at a time. `instrumentEdit`: called for an instrument edit (useInstrumentStore), not a grid edit.
+ */
 export function debouncedWasmEngineReexport(instrumentEdit = false): void {
   if (instrumentEdit) _wasmReexportInstruments = true;
-  if (_wasmReexportTimer) clearTimeout(_wasmReexportTimer);
-  _wasmReexportTimer = setTimeout(() => {
-    _wasmReexportTimer = null;
-    const instrumentEdited = _wasmReexportInstruments;
-    _wasmReexportInstruments = false;
-    try {
-      // peek, never construct: no replayer means no song loaded into an engine
-      const song = peekTrackerReplayer()?.getSong();
-      if (!song) return;
-      const sourceFormat = song.patterns[0]?.importMetadata?.sourceFormat;
+  _wasmReexportPending = true;
+  scheduleWasmReexport();
+}
 
-      if (sourceFormat === 'MusicLine') {
-        void (async () => {
-          try {
-            const { exportMusicLineFile } = await import('@/lib/export/MusicLineExporter');
-            const { MusicLineEngine } = await import('@/engine/musicline/MusicLineEngine');
-            if (!MusicLineEngine.hasInstance()) return;
-            // the track tables are edited in the format store; the replayer's song holds them as loaded
-            const fmt = useFormatStore.getState();
-            const data = exportMusicLineFile({
+function scheduleWasmReexport(): void {
+  if (_wasmReexportRunning) return; // its end schedules the edits made meanwhile
+  let wait = REEXPORT_INTERVAL_MS;
+  if (reexportKeepsPosition()) {
+    if (_wasmReexportTimer) return;
+    // never sent from here: a caller may still be about to write the edit to its store
+    wait = Math.max(0, _wasmReexportSentAt + REEXPORT_INTERVAL_MS - Date.now());
+  } else if (_wasmReexportTimer) clearTimeout(_wasmReexportTimer);
+  _wasmReexportTimer = setTimeout(() => { void sendWasmReexport(); }, wait);
+}
+
+async function sendWasmReexport(): Promise<void> {
+  const instrumentEdited = _wasmReexportInstruments;
+  _wasmReexportTimer = null;
+  _wasmReexportInstruments = false;
+  _wasmReexportPending = false;
+  _wasmReexportRunning = true;
+  _wasmReexportSentAt = Date.now();
+  let giveUp: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    reexportToWasmEngine(instrumentEdited),
+    new Promise<void>((resolve) => { giveUp = setTimeout(resolve, REEXPORT_GIVE_UP_MS); }),
+  ]);
+  clearTimeout(giveUp);
+  _wasmReexportRunning = false;
+  if (_wasmReexportPending) scheduleWasmReexport();
+}
+
+async function reexportToWasmEngine(instrumentEdited: boolean): Promise<void> {
+  try {
+    // peek, never construct: no replayer means no song loaded into an engine
+    const song = peekTrackerReplayer()?.getSong();
+    if (!song) return;
+    const sourceFormat = song.patterns[0]?.importMetadata?.sourceFormat;
+
+    if (sourceFormat === 'MusicLine') {
+      await (async () => {
+        try {
+          const { exportMusicLineFile } = await import('@/lib/export/MusicLineExporter');
+          const { MusicLineEngine } = await import('@/engine/musicline/MusicLineEngine');
+          if (!MusicLineEngine.hasInstance()) return;
+          // the track tables are edited in the format store; the replayer's song holds them as loaded
+          const fmt = useFormatStore.getState();
+          const data = exportMusicLineFile({
+            ...song,
+            channelTrackTables: fmt.channelTrackTables ?? song.channelTrackTables,
+            channelTrackTransposes: fmt.channelTrackTransposes ?? song.channelTrackTransposes,
+          });
+          const engine = MusicLineEngine.getInstance();
+          await engine.loadSong(data);
+        } catch (err) {
+          console.warn('[TrackerStore] MusicLine re-export failed:', err);
+        }
+      })();
+    } else if (sourceFormat === 'PumaTracker' && song.pumaTrackerFileData) {
+      await (async () => {
+        try {
+          const { exportPumaTrackerFile } = await import('@/lib/export/PumaTrackerExporter');
+          const { PumaTrackerEngine } = await import('@/engine/pumatracker/PumaTrackerEngine');
+          if (!PumaTrackerEngine.hasInstance()) return;
+          const data = exportPumaTrackerFile(song);
+          const engine = PumaTrackerEngine.getInstance();
+          await engine.loadTune(data.buffer as ArrayBuffer);
+        } catch (err) {
+          console.warn('[TrackerStore] PumaTracker re-export failed:', err);
+        }
+      })();
+    } else if (sourceFormat === 'Symphonie' && song.symphonieFileData) {
+      await (async () => {
+        try {
+          const { exportSymphonieProFile } = await import('@/lib/export/SymphonieProExporter');
+          const { SymphonieEngine } = await import('@/engine/symphonie/SymphonieEngine');
+          if (!SymphonieEngine.hasInstance()) return;
+          const data = exportSymphonieProFile(song);
+          // Update the stored file data so subsequent edits build on this export
+          song.symphonieFileData = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+          // Re-parse and reload into the engine
+          const { parseSymphonieForPlayback } = await import('@/lib/import/formats/SymphonieProParser');
+          const playbackData = await parseSymphonieForPlayback(song.symphonieFileData, song.name || 'module');
+          const engine = SymphonieEngine.getInstance();
+          const { getDevilboxAudioContext } = await import('@/utils/audio-context');
+          await engine.loadSong(getDevilboxAudioContext(), playbackData);
+        } catch (err) {
+          console.warn('[TrackerStore] Symphonie re-export failed:', err);
+        }
+      })();
+    } else if (song.hippelFileData) {
+      await (async () => {
+        try {
+          // Hippel songs play from their own bytes in the TFMX decoder: write
+          // the grid's edits into the loaded file and reload it. The worklet
+          // keeps the play position and muted voices across the reload.
+          const { rebuildHippelModule, isCoSo } = await import('@/engine/hippel/rebuildHippelModule');
+          const { TFMXEngine } = await import('@/engine/tfmx/TFMXEngine');
+          if (!TFMXEngine.hasInstance()) return;
+          if (isCoSo(new Uint8Array(song.hippelFileData!))) {
+            // CoSo: the module export saves (hippelCoSoModule), so the edit is heard as it will be saved.
+            const { hippelCoSoModule } = await import('@/lib/export/HippelCoSoExporter');
+            const module = hippelCoSoModule({
               ...song,
-              channelTrackTables: fmt.channelTrackTables ?? song.channelTrackTables,
-              channelTrackTransposes: fmt.channelTrackTransposes ?? song.channelTrackTransposes,
+              patterns: useTrackerStore.getState().patterns,
+              instruments: useInstrumentStore.getState().instruments,
             });
-            const engine = MusicLineEngine.getInstance();
-            await engine.loadSong(data);
-          } catch (err) {
-            console.warn('[TrackerStore] MusicLine re-export failed:', err);
+            if (module) TFMXEngine.getInstance().reloadModule(module.bytes.slice().buffer as ArrayBuffer);
+            return;
           }
-        })();
-      } else if (sourceFormat === 'PumaTracker' && song.pumaTrackerFileData) {
-        void (async () => {
-          try {
-            const { exportPumaTrackerFile } = await import('@/lib/export/PumaTrackerExporter');
-            const { PumaTrackerEngine } = await import('@/engine/pumatracker/PumaTrackerEngine');
-            if (!PumaTrackerEngine.hasInstance()) return;
-            const data = exportPumaTrackerFile(song);
-            const engine = PumaTrackerEngine.getInstance();
-            await engine.loadTune(data.buffer as ArrayBuffer);
-          } catch (err) {
-            console.warn('[TrackerStore] PumaTracker re-export failed:', err);
+          const rebuilt = rebuildHippelModule(
+            song.hippelFileData!,
+            useTrackerStore.getState().patterns,
+            useInstrumentStore.getState().instruments.length,
+            useFormatStore.getState().fileSubsongs?.current ?? 0,
+            (n) => useInstrumentStore.getState().instruments.find((x) => x.id === n)?.metadata?.hippelKeySeq ?? 0,
+          );
+          if (!rebuilt) return;
+          if (rebuilt.refused.length > 0) {
+            // Shown, not just logged: the grid holds a note the song will not play.
+            notify.warning(`${rebuilt.refused.length} Hippel edit(s) have no room in the module and are not heard (pattern:channel:row ${rebuilt.refused.slice(0, 4).join(', ')})`);
           }
-        })();
-      } else if (sourceFormat === 'Symphonie' && song.symphonieFileData) {
-        void (async () => {
-          try {
-            const { exportSymphonieProFile } = await import('@/lib/export/SymphonieProExporter');
-            const { SymphonieEngine } = await import('@/engine/symphonie/SymphonieEngine');
-            if (!SymphonieEngine.hasInstance()) return;
-            const data = exportSymphonieProFile(song);
-            // Update the stored file data so subsequent edits build on this export
-            song.symphonieFileData = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
-            // Re-parse and reload into the engine
-            const { parseSymphonieForPlayback } = await import('@/lib/import/formats/SymphonieProParser');
-            const playbackData = await parseSymphonieForPlayback(song.symphonieFileData, song.name || 'module');
-            const engine = SymphonieEngine.getInstance();
-            const { getDevilboxAudioContext } = await import('@/utils/audio-context');
-            await engine.loadSong(getDevilboxAudioContext(), playbackData);
-          } catch (err) {
-            console.warn('[TrackerStore] Symphonie re-export failed:', err);
+          TFMXEngine.getInstance().reloadModule(rebuilt.bytes.buffer as ArrayBuffer);
+        } catch (err) {
+          console.warn('[TrackerStore] Hippel live re-export failed:', err);
+        }
+      })();
+    } else if (song.sonixFileData) {
+      // Sonix / IFF SMUS: instrument edits live in the sidecars (SonixEngine writes them at load/swap), so the playing song
+      // takes them through the engine-swap route and plays on from where it is. The store's instruments: the
+      // replayer's copy follows them only through the usePatternPlayback effect (TrackerReplayer.updateInstruments),
+      // which a later grid edit's swap reads (sonixInstrumentEditSurvivesGridSwap.test.ts). Grid edits take the descriptor's liveSwap route
+      // (sendCellEditsToEngine) at once; swapping here too would render the catch-up twice.
+      if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
+      const sonixData = song.sonixFileData;
+      await (async () => {
+        try {
+          const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { useInstrumentStore }] = await Promise.all([
+            import('@/engine/replayer/wasmEngineRegistry'),
+            import('@/engine/replayer/engineModuleSwap'),
+            import('./useInstrumentStore'),
+          ]);
+          const desc = WASM_ENGINES.find((d) => d.key === 'Sonix');
+          if (!desc) return;
+          await applyEditedModuleToEngine({ ...song, instruments: useInstrumentStore.getState().instruments }, desc, sonixData);
+        } catch (err) {
+          console.warn('[TrackerStore] Sonix live swap failed:', err);
+        }
+      })();
+    } else if (song.uadePatternLayout?.formatId === 'synTracker' || song.uadePatternLayout?.formatId === 'aProSys') {
+      // SynTracker and AProSys: grid edits are sent by liveCellEdits; an instrument record edit goes as the exported module, to nuade
+      // by a module swap or to UADE by a chip-RAM write.
+      if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
+      await (async () => {
+        try {
+          const [{ playingDescriptor }, { applyEditedModuleToEngine }, { applyEditedModuleToChipRam }, { liveTrackerSong }] = await Promise.all([
+            import('@/engine/replayer/liveCellEdits'),
+            import('@/engine/replayer/engineModuleSwap'),
+            import('@/engine/uade/liveModuleEdits'),
+            import('@/lib/song/liveSong'),
+          ]);
+          const live = liveTrackerSong();
+          const desc = playingDescriptor(live);
+          // An edit set back to the file's value leaves no edited module: the loaded bytes are sent then.
+          if (desc?.key === 'Nuade') await applyEditedModuleToEngine(live, desc, live.nuadeFileData);
+          else await applyEditedModuleToChipRam(live);
+        } catch (err) {
+          console.warn('[TrackerStore] Instrument record live edit failed:', err);
+        }
+      })();
+    } else if (song.voices8FileData) {
+      // 8 Voices: grid edits are poked live (voices8ModuleEdits); a sample/name edit reaches the playing song through
+      // the engine-swap route: the exported song (Voices8Exporter) replaces its bytes (Voices8Engine.swapModule).
+      if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
+      await (async () => {
+        try {
+          const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { useInstrumentStore }] = await Promise.all([
+            import('@/engine/replayer/wasmEngineRegistry'),
+            import('@/engine/replayer/engineModuleSwap'),
+            import('./useInstrumentStore'),
+          ]);
+          const desc = WASM_ENGINES.find((d) => d.key === 'Voices8Replayer');
+          if (!desc) return;
+          await applyEditedModuleToEngine({ ...song, instruments: useInstrumentStore.getState().instruments }, desc);
+        } catch (err) {
+          console.warn('[TrackerStore] 8 Voices live swap failed:', err);
+        }
+      })();
+    } else if (sourceFormat === 'Cinter4') {
+      await (async () => {
+        try {
+          // Phase D: recompile the (edited) MOD-like patterns → MOD → .cinter4 (the same
+          // path Save/Export uses). The OpenMPT MOD serialize runs here (fast); the heavy
+          // LZ crunch (encodeCinter4FromMod) runs in a worker so edits stay responsive.
+          // Update the store bytes so the Shrinkler-size readout recomputes, and reload the
+          // WASM engine so playback reflects the edits.
+          const { exportCinterModFile } = await import('@/lib/export/Cinter4ModSave');
+          // The export reads the live song (not the replayer's cached one) so pattern
+          // edits AND instrument add/delete/edit all reflect in the export.
+          const modRes = await exportCinterModFile(
+            { stripCinter: false, moduleName: song.name || 'cinter', bpm: song.initialBPM, speed: song.initialSpeed },
+          );
+          const { crunchModInWorker } = await import('@/lib/export/cinterCrunch');
+          const res = await crunchModInWorker(modRes.data);
+          const songBuf = res.songdata.buffer as ArrayBuffer;
+          const rawBuf = res.rawSamples.length > 0 ? (res.rawSamples.buffer as ArrayBuffer) : undefined;
+          song.cinter4FileData = songBuf;
+          if (rawBuf) song.cinter4RawData = rawBuf;
+          // Drive the Shrinkler readout (subscribes to useFormatStore.cinter4FileData).
+          useFormatStore.setState((rawBuf
+            ? { cinter4FileData: songBuf, cinter4RawData: rawBuf }
+            : { cinter4FileData: songBuf }) as Partial<ReturnType<typeof useFormatStore.getState>>);
+          // Reload playback so edits are audible.
+          const { Cinter4Engine } = await import('@/engine/cinter4/Cinter4Engine');
+          if (Cinter4Engine.hasInstance()) {
+            await Cinter4Engine.getInstance().loadTune(songBuf, rawBuf);
           }
-        })();
-      } else if (song.hippelFileData) {
-        void (async () => {
-          try {
-            // Hippel songs play from their own bytes in the TFMX decoder: write
-            // the grid's edits into the loaded file and reload it. The worklet
-            // keeps the play position and muted voices across the reload.
-            const { rebuildHippelModule, isCoSo } = await import('@/engine/hippel/rebuildHippelModule');
-            const { TFMXEngine } = await import('@/engine/tfmx/TFMXEngine');
-            if (!TFMXEngine.hasInstance()) return;
-            if (isCoSo(new Uint8Array(song.hippelFileData!))) {
-              // CoSo: the module export saves (hippelCoSoModule), so the edit is heard as it will be saved.
-              const { hippelCoSoModule } = await import('@/lib/export/HippelCoSoExporter');
-              const module = hippelCoSoModule({
-                ...song,
-                patterns: useTrackerStore.getState().patterns,
-                instruments: useInstrumentStore.getState().instruments,
-              });
-              if (module) TFMXEngine.getInstance().reloadModule(module.bytes.slice().buffer as ArrayBuffer);
-              return;
-            }
-            const rebuilt = rebuildHippelModule(
-              song.hippelFileData!,
-              useTrackerStore.getState().patterns,
-              useInstrumentStore.getState().instruments.length,
-              useFormatStore.getState().fileSubsongs?.current ?? 0,
-              (n) => useInstrumentStore.getState().instruments.find((x) => x.id === n)?.metadata?.hippelKeySeq ?? 0,
-            );
-            if (!rebuilt) return;
-            if (rebuilt.refused.length > 0) {
-              // Shown, not just logged: the grid holds a note the song will not play.
-              notify.warning(`${rebuilt.refused.length} Hippel edit(s) have no room in the module and are not heard (pattern:channel:row ${rebuilt.refused.slice(0, 4).join(', ')})`);
-            }
-            TFMXEngine.getInstance().reloadModule(rebuilt.bytes.buffer as ArrayBuffer);
-          } catch (err) {
-            console.warn('[TrackerStore] Hippel live re-export failed:', err);
-          }
-        })();
-      } else if (song.sonixFileData) {
-        // Sonix / IFF SMUS: instrument edits live in the sidecars (SonixEngine writes them at load/swap), so the playing song
-        // takes them through the engine-swap route and plays on from where it is. The store's instruments: the
-        // replayer's copy follows them only through the usePatternPlayback effect (TrackerReplayer.updateInstruments),
-        // which a later grid edit's swap reads (sonixInstrumentEditSurvivesGridSwap.test.ts). Grid edits take the descriptor's liveSwap route
-        // (sendCellEditsToEngine) at once; swapping here too would render the catch-up twice.
-        if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
-        const sonixData = song.sonixFileData;
-        void (async () => {
-          try {
-            const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { useInstrumentStore }] = await Promise.all([
-              import('@/engine/replayer/wasmEngineRegistry'),
-              import('@/engine/replayer/engineModuleSwap'),
-              import('./useInstrumentStore'),
-            ]);
-            const desc = WASM_ENGINES.find((d) => d.key === 'Sonix');
-            if (!desc) return;
-            await applyEditedModuleToEngine({ ...song, instruments: useInstrumentStore.getState().instruments }, desc, sonixData);
-          } catch (err) {
-            console.warn('[TrackerStore] Sonix live swap failed:', err);
-          }
-        })();
-      } else if (song.uadePatternLayout?.formatId === 'synTracker' || song.uadePatternLayout?.formatId === 'aProSys') {
-        // SynTracker and AProSys: grid edits are sent by liveCellEdits; an instrument record edit goes as the exported module, to nuade
-        // by a module swap or to UADE by a chip-RAM write.
-        if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
-        void (async () => {
-          try {
-            const [{ playingDescriptor }, { applyEditedModuleToEngine }, { applyEditedModuleToChipRam }, { liveTrackerSong }] = await Promise.all([
-              import('@/engine/replayer/liveCellEdits'),
-              import('@/engine/replayer/engineModuleSwap'),
-              import('@/engine/uade/liveModuleEdits'),
-              import('@/lib/song/liveSong'),
-            ]);
-            const live = liveTrackerSong();
-            const desc = playingDescriptor(live);
-            // An edit set back to the file's value leaves no edited module: the loaded bytes are sent then.
-            if (desc?.key === 'Nuade') await applyEditedModuleToEngine(live, desc, live.nuadeFileData);
-            else await applyEditedModuleToChipRam(live);
-          } catch (err) {
-            console.warn('[TrackerStore] Instrument record live edit failed:', err);
-          }
-        })();
-      } else if (song.voices8FileData) {
-        // 8 Voices: grid edits are poked live (voices8ModuleEdits); a sample/name edit reaches the playing song through
-        // the engine-swap route: the exported song (Voices8Exporter) replaces its bytes (Voices8Engine.swapModule).
-        if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
-        void (async () => {
-          try {
-            const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { useInstrumentStore }] = await Promise.all([
-              import('@/engine/replayer/wasmEngineRegistry'),
-              import('@/engine/replayer/engineModuleSwap'),
-              import('./useInstrumentStore'),
-            ]);
-            const desc = WASM_ENGINES.find((d) => d.key === 'Voices8Replayer');
-            if (!desc) return;
-            await applyEditedModuleToEngine({ ...song, instruments: useInstrumentStore.getState().instruments }, desc);
-          } catch (err) {
-            console.warn('[TrackerStore] 8 Voices live swap failed:', err);
-          }
-        })();
-      } else if (sourceFormat === 'Cinter4') {
-        void (async () => {
-          try {
-            // Phase D: recompile the (edited) MOD-like patterns → MOD → .cinter4 (the same
-            // path Save/Export uses). The OpenMPT MOD serialize runs here (fast); the heavy
-            // LZ crunch (encodeCinter4FromMod) runs in a worker so edits stay responsive.
-            // Update the store bytes so the Shrinkler-size readout recomputes, and reload the
-            // WASM engine so playback reflects the edits.
-            const { exportCinterModFile } = await import('@/lib/export/Cinter4ModSave');
-            // The export reads the live song (not the replayer's cached one) so pattern
-            // edits AND instrument add/delete/edit all reflect in the export.
-            const modRes = await exportCinterModFile(
-              { stripCinter: false, moduleName: song.name || 'cinter', bpm: song.initialBPM, speed: song.initialSpeed },
-            );
-            const { crunchModInWorker } = await import('@/lib/export/cinterCrunch');
-            const res = await crunchModInWorker(modRes.data);
-            const songBuf = res.songdata.buffer as ArrayBuffer;
-            const rawBuf = res.rawSamples.length > 0 ? (res.rawSamples.buffer as ArrayBuffer) : undefined;
-            song.cinter4FileData = songBuf;
-            if (rawBuf) song.cinter4RawData = rawBuf;
-            // Drive the Shrinkler readout (subscribes to useFormatStore.cinter4FileData).
-            useFormatStore.setState((rawBuf
-              ? { cinter4FileData: songBuf, cinter4RawData: rawBuf }
-              : { cinter4FileData: songBuf }) as Partial<ReturnType<typeof useFormatStore.getState>>);
-            // Reload playback so edits are audible.
-            const { Cinter4Engine } = await import('@/engine/cinter4/Cinter4Engine');
-            if (Cinter4Engine.hasInstance()) {
-              await Cinter4Engine.getInstance().loadTune(songBuf, rawBuf);
-            }
-          } catch (err) {
-            console.warn('[TrackerStore] Cinter4 live re-export failed:', err);
-          }
-        })();
-      }
-    } catch { /* replayer not initialized */ }
-  }, 300); // 300ms debounce
+        } catch (err) {
+          console.warn('[TrackerStore] Cinter4 live re-export failed:', err);
+        }
+      })();
+    }
+  } catch { /* replayer not initialized */ }
 }
 
 /** Edits that move rows or resize, where a grid position no longer lines up with its module bytes. */
