@@ -577,22 +577,30 @@ const keyWear = (night: boolean, { seed, bare: areas, seam }: KeyWear): string =
   return svgUrl(`<path d='${rounded(areas.map((area) => chipped(area, roll, 1.3)).join(''))}' ${bare(night)} stroke-width='.5'/><path d='${seam}' fill='none' stroke='${DIRT[night ? 1 : 0]}' stroke-width='1.5' opacity='${night ? 0.8 : 0.55}'/>`, "width='96' height='96'");
 };
 /**
- * The open surface: a few fine scratches (hand-set, x1 y1 x2 y2 on a 1600 by 1000 sheet that covers the window) and
- * a little grit. One sheet fixed to the window, never tiled; each scratch is a dark hairline with a light edge.
+ * The open surface: a few fine scratches (hand-set, x1 y1 x2 y2 on a 2400 by 2000 sheet, larger than a window) and
+ * a little grit. The sheet lies on the surface and scrolls with it; each scratch is a dark hairline with a light edge.
  */
 const SCRATCHES: readonly (readonly [number, number, number, number])[] = [
   [112, 208, 171, 226], [396, 71, 418, 132], [640, 318, 742, 301], [905, 142, 931, 149], [1180, 402, 1262, 447], [1422, 96, 1436, 171],
   [268, 574, 301, 566], [512, 702, 604, 741], [838, 611, 849, 668], [1066, 792, 1151, 779], [1335, 655, 1362, 702], [188, 871, 262, 889], [727, 915, 751, 948], [1490, 884, 1548, 861],
+  [1702, 268, 1761, 251], [1938, 522, 1949, 588], [2204, 164, 2289, 198], [2087, 803, 2131, 822], [2318, 941, 2336, 905],
+  [143, 1192, 162, 1249], [431, 1088, 517, 1071], [694, 1347, 728, 1366], [972, 1163, 1058, 1204], [1243, 1418, 1251, 1467], [1519, 1129, 1577, 1140],
+  [302, 1583, 384, 1561], [611, 1809, 629, 1862], [889, 1652, 921, 1641], [1148, 1888, 1236, 1913], [1431, 1716, 1448, 1689], [1746, 1504, 1822, 1531], [1983, 1277, 2008, 1269], [2169, 1735, 2181, 1793], [2291, 1402, 2352, 1384],
 ];
 const scratchSheet = (night: boolean): string => {
   const roll = dice(1982);
-  const grit = Array.from({ length: 110 }, () => `<circle cx='${(roll() * 1600).toFixed(0)}' cy='${(roll() * 1000).toFixed(0)}' r='${(0.4 + roll() * 0.6).toFixed(2)}'/>`).join('');
+  const grit = Array.from({ length: 330 }, () => `<circle cx='${(roll() * 2400).toFixed(0)}' cy='${(roll() * 2000).toFixed(0)}' r='${(0.4 + roll() * 0.6).toFixed(2)}'/>`).join('');
   const lines = (shift: number): string => SCRATCHES.map(([x1, y1, x2, y2]) => `M${x1} ${y1 + shift}L${x2} ${y2 + shift}`).join('');
-  return svgUrl(`<g fill='none' stroke-linecap='round'><path d='${lines(0.7)}' stroke='#fff' stroke-width='.6' opacity='${night ? 0.1 : 0.55}'/><path d='${lines(0)}' stroke='${night ? '#000' : '#4b4640'}' stroke-width='.6' opacity='${night ? 0.6 : 0.3}'/></g><g fill='${night ? '#000' : '#4b4640'}' opacity='${night ? 0.5 : 0.28}'>${grit}</g>`, "viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'");
+  return svgUrl(`<g fill='none' stroke-linecap='round'><path d='${lines(0.7)}' stroke='#fff' stroke-width='.6' opacity='${night ? 0.1 : 0.55}'/><path d='${lines(0)}' stroke='${night ? '#000' : '#4b4640'}' stroke-width='.6' opacity='${night ? 0.6 : 0.3}'/></g><g fill='${night ? '#000' : '#4b4640'}' opacity='${night ? 0.5 : 0.28}'>${grit}</g>`, "width='2400' height='2000'");
 };
-/** The scratch sheet as one more layer on top of a surface's paint; the paint under it is untouched. */
+/**
+ * The scratch sheet as one more layer on top of a surface's paint; the paint under it is untouched. `local`: the
+ * scratches are in the panel, so they move when it scrolls; only the room light stays with the window.
+ */
 const scratched = (css: string): string =>
-  css.replace('background-image:', 'background-image:var(--silver-scratches),').replace('background-size:', 'background-size:100% 100%,').replace('background-attachment:', 'background-attachment:fixed,');
+  `background-position:var(--silver-scratches-at,0 0),0 0,0 0,0 0,0 0;${css.replace('background-image:', 'background-image:var(--silver-scratches),').replace('background-size:', 'background-size:2400px 2000px,').replace('background-attachment:', 'background-attachment:local,')}`;
+/** Neighbouring panels start at different parts of the sheet, so they never show the same scratch in the same corner. */
+const SHEET_SHIFTS = [['3n+2', '-830px -610px'], ['3n', '-1570px -1290px']] as const;
 function wearCss(night: boolean): string {
   // Only inside the 303 case: its knobs have free panel around them and share the case's stacking context.
   const knob = (param: string): string => `${EDITOR} .knob-container[data-param=${param}]`;
@@ -607,7 +615,8 @@ function wearCss(night: boolean): string {
 ${Object.entries(KNOB_WEAR).map(([param, wear]) => `${(['rim', 'fill'] as const).map((layer) => `${knob(param)}>.knob-body::${layer === 'rim' ? 'after' : 'before'}{content:"";position:absolute;z-index:${layer === 'rim' ? 1 : 2};left:50%;top:50%;width:${width * 2}px;height:${height * 2}px;margin:${-height}px 0 0 ${-width}px;pointer-events:none;background:${knobWear(night, wear, layer)} center/100% 100% no-repeat;mask-image:radial-gradient(circle,transparent 33px,#000 33.5px)}`).join('\n')}`).join('\n')}
 ${EDITOR} :is(.knob-body>*,.toggle-switch){z-index:3}
 ${Object.entries(KEY_WEAR).map(([key, wear]) => `${ROOT} [data-transport=${key}]{border-style:solid!important;border-image:${keyWear(night, wear)} 12/7px 3px 9px 3px/7px 3px 9px 3px stretch!important;position:relative}`).join('\n')}
-${EDITOR}{isolation:isolate}`;
+${EDITOR}{isolation:isolate}
+${SHEET_SHIFTS.map(([nth, at]) => `${ROOT} body :nth-child(${nth}){--silver-scratches-at:${at}}`).join('\n')}`;
 }
 
 /** The display window frame (`.scm-lcd` of the reference drawings) on the pattern editor, the scopes strip and every visualizer frame. */

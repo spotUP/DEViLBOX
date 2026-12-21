@@ -33,7 +33,9 @@ describe('Silver 303 worn finish', () => {
       // and grit". Take the one scratch layer off and every rule of the clean sheet is there unchanged: no surface,
       // panel, toolbar, case or unlisted control gets any other wear background, mask or border.
       expect(css).toContain('background-image:var(--silver-scratches),');
-      const bare = css.replaceAll('background-image:var(--silver-scratches),', 'background-image:').replaceAll('background-size:100% 100%,', 'background-size:').replaceAll('background-attachment:fixed,', 'background-attachment:');
+      const bare = css.replaceAll('background-image:var(--silver-scratches),', 'background-image:').replaceAll('background-size:2400px 2000px,', 'background-size:').replaceAll('background-attachment:local,', 'background-attachment:').replace(/background-position:var\(--silver-scratches-at,0 0\)[^;]*;/g, '');
+      // Owner 2026-12-21: "the 303 dirty ui scratches dont move when i scroll the screen".
+      expect(css).toContain('background-attachment:local,');
       expect(bare.startsWith(clean), light).toBe(true);
       const tail = bare.slice(clean.length);
       expect(tail).not.toMatch(/feTurbulence|feDisplacementMap|<pattern|animation|@keyframes/);
@@ -46,6 +48,10 @@ describe('Silver 303 worn finish', () => {
         const selector = raw.trim();
         if (selector === 'html[data-silver-look] .db303-editor') {
           expect(body).toBe('isolation:isolate');
+          continue;
+        }
+        if (/^html\[data-silver-look\] body :nth-child\([^)]*\)$/.test(selector)) {
+          expect(body).toMatch(/^--silver-scratches-at:-\d+px -\d+px$/);
           continue;
         }
         if (selector === 'html[data-silver-look]') {
@@ -99,10 +105,10 @@ describe('Silver 303 worn finish', () => {
       // No stamps: no two worn controls share a drawing, flake or print.
       expect(art.length).toBe(seen.length);
       expect(new Set(art).size, light).toBe(art.length);
-      // A few scratches and a little grit: one drawn sheet the size of the window, never a tile.
-      expect(scratches).toContain("preserveAspectRatio='xMidYMid slice'");
-      expect(scratches.match(/L/g)!.length).toBeLessThanOrEqual(40);
-      expect(scratches.match(/<circle/g)!.length).toBeLessThanOrEqual(150);
+      // A few scratches and a little grit: one drawn sheet larger than a window.
+      expect(scratches).toContain("width='2400' height='2000'");
+      expect(scratches.match(/L/g)!.length).toBeLessThanOrEqual(120);
+      expect(scratches.match(/<circle/g)!.length).toBeLessThanOrEqual(400);
       // Still: the same sheet on a second paint.
       applySilverLook(light);
       expect(sheet().textContent).toBe(css);
