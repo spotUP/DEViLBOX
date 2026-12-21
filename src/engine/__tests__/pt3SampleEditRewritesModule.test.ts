@@ -14,7 +14,7 @@ const NAME = 'D-Juice_-_Plaintive__1999_.pt3';
 
 describe('PT3 sample column', () => {
   it('lists the module samples and writes an instrument edit into the module', async () => {
-    const song = await parseZxtuneFile(NAME, songBuffer(`public/data/songs/PT3/${NAME}`), createPt3);
+    const song = await parseZxtuneFile(NAME, songBuffer(`public/data/songs/pt3/${NAME}`), createPt3);
     const ids = song.instruments.map((i) => i.id);
     expect(ids.length).toBeGreaterThan(3);
     for (const pat of song.patterns) for (const ch of pat.channels) for (const c of ch.rows) {

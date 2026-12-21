@@ -13,7 +13,7 @@ const NAME = 'D-Juice_-_Plaintive__1999_.pt3';
 
 describe('PT3 ornament column', () => {
   it('writes an ornament edit into the module byte that stores it', async () => {
-    const song = await parseZxtuneFile(NAME, songBuffer(`public/data/songs/PT3/${NAME}`), createPt3);
+    const song = await parseZxtuneFile(NAME, songBuffer(`public/data/songs/pt3/${NAME}`), createPt3);
     expect(song.patterns[0].channels[0].rows[0].ornament).toBeDefined();
 
     const hits = song.pt3OrnamentOffsets!.flatMap((rows, pattern) => rows.flatMap((cols, row) => cols.flatMap((off, channel) =>

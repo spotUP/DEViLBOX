@@ -156,7 +156,7 @@
    "uadeRms": 0.16007817979011837,
    "swapMs": 140.07645799999955,
    "format": "aprosys",
-   "song": "public/data/songs/AProSys/action.aps",
+   "song": "public/data/songs/aprosys/action.aps",
    "songPass": false,
    "sha": "529f8a6ad22266b212bf4e02",
    "ms": 454
@@ -173,7 +173,7 @@
    "player": "aprosys",
    "uadeRms": 0.10462746489489104,
    "format": "aprosys",
-   "song": "public/data/songs/AProSys/actionfiltersound.aps",
+   "song": "public/data/songs/aprosys/actionfiltersound.aps",
    "songPass": false,
    "sha": "9600aa00a02666b212bf4e02",
    "ms": 360

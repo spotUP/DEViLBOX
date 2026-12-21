@@ -28,7 +28,7 @@ const CASES: Array<[string, string]> = [
   ['beathoven-synthesizer/beathoven_smallest.bss', 'BeathovenSynthesizer'],
   ['beathoven-synthesizer/tristar_cracktro.bss', 'BeathovenSynthesizer'],
   ['speedy-system/pauker_rap_2.ss', 'SpeedySystem'],
-  ['AProSys/action.aps', 'AProSys'],
+  ['aprosys/action.aps', 'AProSys'],
   ['art-and-magic/agony-level1.aam', 'ArtAndMagic'],
   ['art-and-magic/agony-level2.aam', 'ArtAndMagic'],
   ['sound-images/future basketball main.tw', 'SoundImages'],

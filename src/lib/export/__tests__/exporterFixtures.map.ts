@@ -155,7 +155,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   artAndMagic: 'public/data/songs/art-and-magic/agony-level1.aam',
   amComposer: 'public/data/songs/amc/krymini jingle 1.amc',
   dirkBialluch: 'public/data/songs/dirk-bialluch/tpu.timelock loader',
-  aProSys: 'public/data/songs/AProSys/action.aps',
+  aProSys: 'public/data/songs/aprosys/action.aps',
   benDaglish: 'public/data/songs/ben-daglish/motorhead-titleandingame.bd',
   synthDream: 'public/data/songs/synth-dream/sdr.monsterbusiness_5',
   dynamicSynthesizer: 'public/data/songs/dynamic-synthesizer/dns.ptc',
