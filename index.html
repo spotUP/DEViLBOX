@@ -86,6 +86,13 @@
             width: 174px;
             height: 150px;
             margin-bottom: 20px;
+            animation: logo-pulse 1.6s ease-in-out infinite;
+          }
+          @keyframes logo-pulse {
+            50% { transform: scale(1.06); filter: drop-shadow(0 0 14px rgba(224, 27, 45, 0.55)); }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .logo, .spinner { animation-duration: 4s; }
           }
           .spinner {
             width: 40px;
