@@ -1,4 +1,4 @@
-/** Higher State with one 303 per channel (tools/build-higher-state-dbx.ts): the TD-3 pattern beside the owner's sheet. */
+/** Higher State with one 303 per channel (tools/build-higher-state-dbx.ts): the TD-3 pattern, then the owner's sheet. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,15 +12,17 @@ const bytes = readFileSync(join(process.cwd(), 'public/data/songs/devilbox/Josh 
 const song = savedSongToApply(JSON.parse(decompressProject(new Uint8Array(bytes).buffer)));
 
 describe('Higher State Of Consciousness (Two 303s).dbx', () => {
-  it('plays each pattern on its own 303, both with the owner\'s knobs', () => {
-    const [{ channels }] = song.patterns;
-    const lines = channels.map((c) => c.rows.map((r) =>
-      (r.note ? xmNoteToString(r.note) + (cellHasTd3Flag(r, 1) ? 'A' : '') + (cellHasTd3Flag(r, 2) ? 'S' : '') : '.')).join(' '));
+  it('plays the two patterns in turn, half the song each, each on its own 303, both with the owner\'s knobs', () => {
+    const lines = song.patterns.map((p) => p.channels.map((c) => c.rows.map((r) =>
+      (r.note ? xmNoteToString(r.note) + (cellHasTd3Flag(r, 1) ? 'A' : '') + (cellHasTd3Flag(r, 2) ? 'S' : '') : '.')).join(' ')));
+    const silent = Array(16).fill('.').join(' ');
     expect(lines).toEqual([
-      'G-2S G-3 G-2 . . G-2 B-2 G-2 B-2 G-2 . B-2 G-2 . . B-2',
-      'G-2AS E-2 G-2AS G-2S E-2 G-2 B-2 G-2 B-2 G-2AS G-2 B-2 G-2AS G-2S E-2 B-2',
+      ['G-2S G-3 G-2 . . G-2 B-2 G-2 B-2 G-2 . B-2 G-2 . . B-2', silent],
+      [silent, 'G-2AS E-2 G-2AS G-2S E-2 G-2 B-2 G-2 B-2 G-2AS G-2 B-2 G-2AS G-2S E-2 B-2'],
     ]);
-    channels.forEach((c, i) => expect(new Set(c.rows.filter((r) => r.note).map((r) => r.instrument))).toEqual(new Set([i + 1])));
+    expect(song.order).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+    song.patterns.forEach(({ channels }, i) =>
+      expect(new Set(channels[i].rows.filter((r) => r.note).map((r) => r.instrument))).toEqual(new Set([i + 1])));
     expect(song.instruments.map((i) => i.tb303!.oscillator.type)).toEqual(['sawtooth', 'square']);
     expect(matchTB303Preset(song.instruments[0].tb303)).toBe('303 Higher State');
     expect(song.instruments[1].tb303!.filter).toEqual(song.instruments[0].tb303!.filter);

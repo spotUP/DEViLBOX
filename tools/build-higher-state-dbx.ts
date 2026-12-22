@@ -1,6 +1,7 @@
 /**
  * Higher State Of Consciousness as a song for two 303s (Josh Wink, Mixmag 2018: "two original, non-modified 303s").
  * A TD-3 .seq holds one 303, so this is a .dbx: channel 1 plays the .seq, channel 2 the owner's pattern sheet.
+ * They take turns, half the song each (owner's choice): no source gives the record's own arrangement.
  * Usage: npx tsx --tsconfig tsconfig.app.json tools/build-higher-state-dbx.ts
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -34,11 +35,18 @@ const instruments: InstrumentConfig[] = [
   { ...instrument, id: 2, name: 'TB-303 2', tb303: { ...tb303, oscillator: { ...tb303.oscillator, type: 'square', waveformBlend: 1 } } },
 ];
 
-const channels = [patterns[0].steps, sheetSteps].map((steps, i) => ({
-  id: `ch-${i + 1}`, name: instruments[i].name, muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
-  instrumentId: i + 1, color: ['#ec4899', '#22d3ee'][i],
-  rows: td3StepsToTrackerCells(steps, TD3_FILE_BASE_OCTAVE).map((cell) => ({ ...cell, instrument: cell.note ? i + 1 : 0 })),
+const REST: TD3Step = { note: null, accent: false, slide: false, tie: false };
+const lines = [patterns[0].steps, sheetSteps];
+const songPatterns = lines.map((_, playing) => ({
+  id: `higher-state-${playing + 1}`, name: `Pattern ${playing + 1}`, length: 16,
+  channels: lines.map((steps, i) => ({
+    id: `ch-${i + 1}`, name: instruments[i].name, muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
+    instrumentId: i + 1, color: ['#ec4899', '#22d3ee'][i],
+    rows: td3StepsToTrackerCells(i === playing ? steps : steps.map(() => REST), TD3_FILE_BASE_OCTAVE)
+      .map((cell) => ({ ...cell, instrument: cell.note ? i + 1 : 0 })),
+  })),
 }));
+const patternOrder = [0, 0, 0, 0, 1, 1, 1, 1];
 
 const date = '2026-12-22T00:00:00.000Z';
 const name = 'Josh Wink - Higher State Of Consciousness (Two 303s)';
@@ -47,10 +55,10 @@ writeFileSync(file, new Uint8Array(compressProject(JSON.stringify({
   format: 'devilbox-song', version: APP_VERSION,
   metadata: {
     id: 'higher-state-two-303s', name: song!.title, author: song!.author, createdAt: date, modifiedAt: date, version: '1.0.0',
-    description: 'Channel 1: the TD-3 pattern. Channel 2: the pattern sheet "Tweekin Acid Funk". Knobs tuned by ear.',
+    description: 'Channel 1: the TD-3 pattern. Channel 2: the pattern sheet "Tweekin Acid Funk". The two take turns, four rounds each; this is not the arrangement of the record. Knobs tuned by ear.',
   },
   bpm: song!.bpm, speed: 6, instruments,
-  patterns: [{ id: 'higher-state-1', name: 'Pattern 1', length: 16, channels }],
-  sequence: ['higher-state-1'], patternOrder: [0], masterEffects: [],
+  patterns: songPatterns,
+  sequence: patternOrder.map((i) => songPatterns[i].id), patternOrder, masterEffects: [],
 }))));
 console.log(file);
