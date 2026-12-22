@@ -11,6 +11,7 @@ import type { VoiceState } from './ChannelRouting';
 import { LIVE_VOICE_BASE_CHANNEL } from '../furnace-dispatch/chipChannel';
 import { tapWhileSounding } from '../audio/signalPresence';
 import { SELF_TAPPED_EQ_TYPES } from '../audio/eqSpectrumTap';
+import { notify } from '@stores/useNotificationStore';
 
 // Channel indices 1000+ are reserved for native synth global filters,
 // avoiding collision with per-channel voice indices (0-63).
@@ -267,19 +268,28 @@ async function buildChainNow(
   instrument: Tone.ToneAudioNode | DevilboxSynth
 ): Promise<void> {
   // Filter to only enabled effects
-  const enabledEffects = effects.filter((fx) => fx.enabled);
+  let enabledEffects = effects.filter((fx) => fx.enabled);
 
   // Create ALL new effect nodes before touching the live chain: a failed or slow
   // create (lazy registry/WASM/neural load) must never leave the instrument silent.
   let effectNodes: Tone.ToneAudioNode[] = [];
   if (enabledEffects.length > 0) {
-    try {
-      effectNodes = (await Promise.all(
-        enabledEffects.map((config) => InstrumentFactory.createEffect(config))
-      )) as Tone.ToneAudioNode[];
-    } catch (e) {
-      console.error('[ToneEngine] buildInstrumentEffectChain: effect creation failed, keeping old chain', e);
-      return;
+    const created = await Promise.allSettled(enabledEffects.map((config) => InstrumentFactory.createEffect(config)));
+    effectNodes = created.flatMap((r) => (r.status === 'fulfilled' ? [r.value as Tone.ToneAudioNode] : []));
+    const failedTypes = enabledEffects.filter((_, i) => created[i].status === 'rejected').map((fx) => fx.type);
+    if (failedTypes.length > 0) {
+      const hasOldChain = ctx.instrumentEffectChains.has(key);
+      console.error(`[ToneEngine] buildInstrumentEffectChain: effect creation failed, ${hasOldChain ? 'keeping old chain' : 'playing dry'}`,
+        created.flatMap((r) => (r.status === 'rejected' ? [r.reason] : [])));
+      notify.error(`Could not load ${failedTypes.join(', ')} for instrument ${key >>> 16}. ${hasOldChain
+        ? 'Its previous effects stay on.' : 'It plays without effects.'} Switch the effect off and on to try again.`);
+      for (const node of effectNodes) {
+        try { node.dispose(); } catch { /* already disposed */ }
+      }
+      if (hasOldChain) return;
+      // First build: without a chain the instrument has no path to the output at all, so it gets a dry one.
+      enabledEffects = [];
+      effectNodes = [];
     }
   }
 

@@ -66,6 +66,7 @@ function isAUBridgeSynthType(synthType: string | undefined): boolean {
 }
 
 import { reportSynthError } from '../stores/useSynthErrorStore';
+import { notify } from '../stores/useNotificationStore';
 import { SYNTH_REGISTRY } from './vstbridge/synth-registry';
 import { isPerChannelNativeSynthType, perChannelInstanceChannels } from './perChannelNativeSynths';
 import {
@@ -1317,23 +1318,9 @@ export class ToneEngine {
 
     // Wait for ALL WASM-based synths to initialize their AudioWorklet
     // This includes: MAME synths, Buzzmachine, TB303, V2, DubSiren, etc.
-    const wasmPromises: Promise<void>[] = [];
-    for (const config of configs) {
-      for (const instrument of this.instancesOf(config.id)) {
-        // Check if instrument has ensureInitialized method (all WASM-based synths should)
-        if (typeof (instrument as any).ensureInitialized === 'function') {
-          wasmPromises.push((instrument as any).ensureInitialized());
-        }
-      }
-    }
-    if (wasmPromises.length > 0) {
-      try {
-        await Promise.all(wasmPromises);
-        if (generation !== this.preloadGeneration) return; // Superseded
-      } catch (error) {
-        console.error('[ToneEngine] Some WASM synths failed to initialize:', error);
-      }
-    }
+    await this.awaitSynthsReady(configs.flatMap((config) =>
+      this.instancesOf(config.id).map((instrument): [string, unknown] => [config.name, instrument])));
+    if (generation !== this.preloadGeneration) return; // Superseded
 
     // Wait for all pending instrument effect chains to connect.
     // Without this, DevilboxSynths (TB-303, TR-909, Synare) may have no
@@ -1424,15 +1411,9 @@ export class ToneEngine {
    */
   public async ensureWASMSynthsReady(configs: InstrumentConfig[], usage?: ReadonlyMap<number, ReadonlySet<number>>): Promise<void> {
     configs = configs.map(keyVoiceConfig);
-    const wasmConfigs = configs.filter((c) => 
-      ['TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'Narrator', 'DECtalk', 'PinkTrombone', 'Synare', 'DubSiren', 'SpaceLaser', 'Furnace', 'HivelySynth', 'UADESynth', 'UADEEditableSynth', 'SymphonieSynth', 'MusicLineSynth',
-       'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'DigMugSynth', 'JxsSynth', 'ProTrekkrSynth', 'FCSynth', 'FredSynth', 'TFMXSynth',
-       'OctaMEDSynth', 'SidMon1Synth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'AProSysSynth', 'SynTrackerSynth', 'LMESynth', 'GlueMonSynth', 'DavidWhittakerSynth',
-       'SonicArrangerSynth', 'InStereo2Synth', 'InStereo1Synth', 'DeltaMusic1Synth', 'DeltaMusic2Synth',
-       'StartrekkerAMSynth', 'SunVoxSynth', 'JamCrackerSynth', 'MaxTraxSynth', 'PreTrackerSynth', 'FuturePlayerSynth',
-       'KlysSynth', 'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'OPL3'].includes(c.synthType || '') ||
-      c.synthType?.startsWith('Furnace')
-    );
+    // Any synth may have a ready promise, so no list of types here: a list missed MiniTone303, Braids, DX7 and more.
+    // Samples are loaded by preloadInstruments.
+    const wasmConfigs = configs.filter((c) => c.synthType && c.synthType !== 'Sampler' && c.synthType !== 'Player');
     if (wasmConfigs.length === 0) return;
 
     // For native whole-song players (HivelySynth, UADESynth) only create ONE
@@ -1454,7 +1435,8 @@ export class ToneEngine {
       return true;
     });
 
-    const promises: Promise<void>[] = [];
+    await Promise.allSettled(deduped.map((c) => SynthRegistry.ensure(c.synthType)));
+    const waits: Array<[string, unknown]> = [];
     for (const config of deduped) {
       // Create the instrument if it doesn't exist yet (per channel for the
       // per-channel native types, see preloadInstruments)
@@ -1464,15 +1446,19 @@ export class ToneEngine {
       const instances = built.length > 0
         ? built
         : this.instanceChannels(config, usage).map((channel) => this.getInstrument(config.id, config, channel));
-      for (const instrument of instances) {
-        if ((instrument as any)?.ensureInitialized) {
-          promises.push((instrument as any).ensureInitialized());
-        }
-      }
+      for (const instrument of instances) waits.push([config.name, instrument]);
     }
-    if (promises.length > 0) {
-      await Promise.all(promises);
-    }
+    await this.awaitSynthsReady(waits);
+  }
+
+  /** Wait for each synth's own ready promise. One that fails is named to the user and holds back no other. */
+  private async awaitSynthsReady(synths: Array<[name: string, instrument: unknown]>): Promise<void> {
+    const results = await Promise.allSettled(synths.map(([, instrument]) =>
+      (instrument as { ensureInitialized?: () => Promise<void> } | null)?.ensureInitialized?.()));
+    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [{ name: synths[i][0], reason: r.reason }] : []));
+    if (failed.length === 0) return;
+    console.error('[ToneEngine] Some synths failed to initialize:', failed);
+    notify.error(`Could not start ${[...new Set(failed.map((f) => f.name))].join(', ')}: no sound from it. Press Play to try again.`);
   }
 
   /**

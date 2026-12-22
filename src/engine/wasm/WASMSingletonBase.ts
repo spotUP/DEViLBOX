@@ -82,6 +82,28 @@ export function defaultWASMTransform(code: string): string {
 }
 
 /**
+ * Register one worklet module. A failed load is tried once more, then thrown to the caller; a module whose
+ * processor is already registered in this scope counts as loaded.
+ */
+async function addWorkletModule(context: AudioContext, url: string): Promise<void> {
+  const add = async (address: string) => {
+    try {
+      await context.audioWorklet.addModule(address);
+    } catch (err) {
+      const { name, message } = err as Error;
+      if (name !== 'NotSupportedError' && !/already registered/i.test(message)) throw err;
+    }
+  };
+  try {
+    await add(url);
+  } catch (err) {
+    console.warn(`[WASM] worklet module ${url} did not load, trying again:`, err);
+    // A new address: the worklet scope may remember that the first one failed.
+    await add(`${url}${url.includes('?') ? '&' : '?'}retry=${Date.now()}`);
+  }
+}
+
+/**
  * Fetch + transform + register the engine's assets on the given AudioContext.
  * Idempotent: once a context is loaded, further calls resolve immediately.
  * Concurrent callers share one init promise.
@@ -109,44 +131,16 @@ export async function loadWASMAssets(
     const workletUrl = `${baseUrl}${config.dir}/${config.workletFile}`
       + (config.workletCacheBust ? `?v=${Date.now()}` : '');
 
-    // TextEncoder/TextDecoder first: the worklet scope has neither, and engine
-    // worklets call them while loading (worklets/text-codec.js).
-    try {
-      await context.audioWorklet.addModule(`${baseUrl}worklets/text-codec.js`);
-    } catch {
-      /* Already in this scope - not fatal. */
+    // In this order, before the engine worklet, which finds them on the global scope:
+    //   text-codec          TextEncoder/TextDecoder, which the worklet scope lacks and engine worklets call while loading
+    //   channel-stream      the shared per-voice audio stream (DevilboxChannelStream), looked up in the constructor
+    //   channel-outputs     per-channel dub sends / isolation slots (DevilboxChannelOutputs, WASMChannelOutputsEngine)
+    //   scheduled-messages  audio-clock scheduling of port messages (`atTime`): wraps registerProcessor
+    //   row-clip            the row-clip player (DevilboxRowClip): a previewed row through the engine's own output code
+    for (const helper of ['text-codec', 'channel-stream', 'channel-outputs', 'scheduled-messages', 'row-clip']) {
+      await addWorkletModule(context, `${baseUrl}worklets/${helper}.js`);
     }
-    // The shared per-voice audio stream (DevilboxChannelStream) comes next:
-    // the engine worklet's constructor looks it up on the global scope.
-    try {
-      await context.audioWorklet.addModule(`${baseUrl}worklets/channel-stream.js`);
-    } catch {
-      /* Already in this scope — not fatal. */
-    }
-    // Per-channel dub sends / isolation slots (DevilboxChannelOutputs), used
-    // by engines extending WASMChannelOutputsEngine.
-    try {
-      await context.audioWorklet.addModule(`${baseUrl}worklets/channel-outputs.js`);
-    } catch {
-      /* Already in this scope — not fatal. */
-    }
-    // Audio-clock scheduling of port messages (`atTime`): wraps registerProcessor, so it loads before the engine worklet.
-    try {
-      await context.audioWorklet.addModule(`${baseUrl}worklets/scheduled-messages.js`);
-    } catch {
-      /* Already in this scope — not fatal. */
-    }
-    // The row-clip player (DevilboxRowClip): a previewed row, played through the engine's own output code.
-    try {
-      await context.audioWorklet.addModule(`${baseUrl}worklets/row-clip.js`);
-    } catch {
-      /* Already in this scope — not fatal. */
-    }
-    try {
-      await context.audioWorklet.addModule(workletUrl);
-    } catch {
-      /* Module might already be registered — not fatal. */
-    }
+    await addWorkletModule(context, workletUrl);
 
     const needsWasm = !!config.wasmFile && !cache.wasmBinary;
     const needsJs = !!config.jsFile && !cache.jsCode;
@@ -162,14 +156,14 @@ export async function loadWASMAssets(
       let idx = 0;
       if (needsWasm) {
         const r = responses[idx++];
-        if (r.ok) cache.wasmBinary = await r.arrayBuffer();
+        if (!r.ok) throw new Error(`${config.dir}/${config.wasmFile} did not load (HTTP ${r.status})`);
+        cache.wasmBinary = await r.arrayBuffer();
       }
       if (needsJs) {
         const r = responses[idx++];
-        if (r.ok) {
-          const raw = await r.text();
-          cache.jsCode = config.transformJS ? config.transformJS(raw) : defaultWASMTransform(raw);
-        }
+        if (!r.ok) throw new Error(`${config.dir}/${config.jsFile} did not load (HTTP ${r.status})`);
+        const raw = await r.text();
+        cache.jsCode = config.transformJS ? config.transformJS(raw) : defaultWASMTransform(raw);
       }
     }
 
@@ -214,17 +208,26 @@ export abstract class WASMSingletonBase {
   protected workletNode: AudioWorkletNode | null = null;
   readonly output: GainNode;
 
-  protected _initPromise: Promise<void>;
+  protected _initPromise!: Promise<void>;
   protected _resolveInit: (() => void) | null = null;
+  /** Set while the last initialize() has failed: fails the ready promise, and the next ready() starts again. */
+  private _retryInit: (() => void) | null = null;
+  private _failInit: ((err: unknown) => void) | null = null;
   protected _disposed = false;
 
   protected constructor() {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
-    this._initPromise = new Promise((resolve) => {
-      this._resolveInit = resolve;
-    });
+    this.newInitPromise();
     liveEngines.add(this);
+  }
+
+  private newInitPromise(): void {
+    this._initPromise = new Promise((resolve, reject) => {
+      this._resolveInit = resolve;
+      this._failInit = reject;
+    });
+    this._initPromise.catch(() => { /* logged by initialize(); whoever waits on ready() gets it too */ });
   }
 
   /**
@@ -253,6 +256,8 @@ export abstract class WASMSingletonBase {
       }
     } catch (err) {
       console.error(`[${this.constructor.name}] Initialization failed:`, err);
+      this._retryInit = () => { void this.initialize(cache); };
+      this._failInit?.(err);
     }
   }
 
@@ -287,8 +292,14 @@ export abstract class WASMSingletonBase {
   protected abstract createNode(): void;
   protected abstract getLoaderConfig(): WASMLoaderConfig;
 
-  /** Resolves once the worklet has reported `type: 'ready'`. */
+  /** Resolves once the worklet has reported `type: 'ready'`. After a failed start, asking again starts again. */
   ready(): Promise<void> {
+    const retry = this._disposed ? null : this._retryInit;
+    if (retry) {
+      this._retryInit = null;
+      this.newInitPromise();
+      retry();
+    }
     return this._initPromise;
   }
 

@@ -128,8 +128,11 @@ export class DB303Synth implements DevilboxSynth {
   public config: Record<string, unknown> = {};
   public audioContext: AudioContext;
   private _disposed: boolean = false;
-  private _initPromise: Promise<void>;
+  private _initPromise!: Promise<void>;
   private _resolveInit: (() => void) | null = null;
+  private _rejectInit: ((err: unknown) => void) | null = null;
+  /** The worklet or WASM did not load; the next ensureInitialized() loads again. */
+  private _loadFailed = false;
   // Queue parameter messages that arrive before worklet node is ready
   private _pendingParams: Array<{ paramId: string; value: number }> = [];
   // Decay bookkeeping for applyConfig: what the WASM was last given, and the
@@ -151,15 +154,22 @@ export class DB303Synth implements DevilboxSynth {
     this.headroom = this.audioContext.createGain();
     this.headroom.gain.value = DB303_HEADROOM_GAIN;
 
-    // Create promise that resolves when worklet reports 'ready'
-    this._initPromise = new Promise<void>((resolve) => {
-      this._resolveInit = resolve;
-    });
+    this.startInit();
+  }
 
-    this.initialize();
+  /** Load, with a promise that resolves when the worklet reports 'ready' and rejects when it cannot start. */
+  private startInit(): void {
+    this._loadFailed = false;
+    this._initPromise = new Promise<void>((resolve, reject) => {
+      this._resolveInit = resolve;
+      this._rejectInit = reject;
+    });
+    this._initPromise.catch(() => { /* logged where it failed; whoever waits gets it too */ });
+    void this.initialize();
   }
 
   public async ensureInitialized(): Promise<void> {
+    if (this._loadFailed && !this._disposed) this.startInit();
     return this._initPromise;
   }
 
@@ -170,6 +180,8 @@ export class DB303Synth implements DevilboxSynth {
       this.createNode();
     } catch (err) {
       console.error('[DB303] Initialization failed:', err);
+      this._loadFailed = true;
+      this._rejectInit?.(err);
     }
   }
 
@@ -224,6 +236,7 @@ export class DB303Synth implements DevilboxSynth {
         }
       } else if (event.data.type === 'error') {
         console.error('[DB303] Worklet error:', event.data.message);
+        this._rejectInit?.(new Error(event.data.message)); // no-op once ready
       }
     };
 

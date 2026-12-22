@@ -8,6 +8,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { createWASMAssetsCache, loadWASMAssets } from '../wasm/WASMSingletonBase';
 
 const ROOT = join(__dirname, '../../..');
 
@@ -25,11 +26,11 @@ describe('worklet text codec prelude', () => {
     }
   });
 
-  it('is added before the engine worklet in WASMSingletonBase', () => {
-    const src = readFileSync(join(ROOT, 'src/engine/wasm/WASMSingletonBase.ts'), 'utf8');
-    const codec = src.indexOf('worklets/text-codec.js');
-    const engine = src.indexOf('addModule(workletUrl)');
-    expect(codec).toBeGreaterThan(-1);
-    expect(engine).toBeGreaterThan(codec);
+  it('is added before the engine worklet in WASMSingletonBase', async () => {
+    const urls: string[] = [];
+    const context = { audioWorklet: { addModule: async (url: string) => { urls.push(url); } } } as unknown as AudioContext;
+    await loadWASMAssets(context, createWASMAssetsCache(), { dir: 'x', workletFile: 'X.worklet.js' });
+    expect(urls[0]).toContain('worklets/text-codec.js');
+    expect(urls.at(-1)).toContain('x/X.worklet.js');
   });
 });

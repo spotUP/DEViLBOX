@@ -25,6 +25,7 @@ vi.mock('../connectAudio', () => ({ connectAudio: vi.fn() }));
 
 import { InstrumentFactory } from '../../InstrumentFactory';
 import { buildInstrumentEffectChain, type InstrumentEffectsContext } from '../InstrumentEffectsChain';
+import { useNotificationStore } from '@stores/useNotificationStore';
 
 const KEY = 3 << 16;
 const fx = (id: string) => [{ id, type: 'Reverb', enabled: true, wet: 50, parameters: {} }] as never;
@@ -63,6 +64,29 @@ describe('atomic instrument effect rebuild', () => {
     expect(ctx.instrumentEffectChains.get(KEY)).toBe(old);
     expect(inst.disconnect).not.toHaveBeenCalled();
     expect(ctx.instrumentEffectNodes.size).toBe(1);
+  });
+
+  it('a failed FIRST effect create plays the instrument dry, says so, and a later rebuild adds the effects', async () => {
+    const ctx = makeCtx();
+    const inst = { connect: vi.fn(), disconnect: vi.fn() };
+    const made = { connect() {}, disconnect: vi.fn(), dispose: vi.fn() };
+    useNotificationStore.getState().clearAll();
+    vi.mocked(InstrumentFactory.createEffect)
+      .mockRejectedValueOnce(new Error('chunk failed'))
+      .mockResolvedValueOnce(made as never);
+    await buildInstrumentEffectChain(ctx, KEY, [...fx('a'), ...fx('b')] as never, inst as never);
+
+    const dry = ctx.instrumentEffectChains.get(KEY);
+    expect(dry, 'the instrument has a path to the output').toBeDefined();
+    expect(inst.connect).toHaveBeenCalledWith(dry!.output);
+    expect(dry!.effects).toEqual([]);
+    expect(made.dispose, 'the effect that did load is not leaked').toHaveBeenCalledTimes(1);
+    expect(useNotificationStore.getState().notifications.map((n) => n.type)).toEqual(['error']);
+
+    vi.mocked(InstrumentFactory.createEffect).mockImplementation(async () => makeFx() as never);
+    await buildInstrumentEffectChain(ctx, KEY, fx('a'), inst as never);
+    expect(ctx.instrumentEffectChains.get(KEY)!.effects).toHaveLength(1);
+    expect(inst.disconnect).toHaveBeenCalledWith(dry!.output);
   });
 
   it('two concurrent rebuilds leave exactly one chain and disconnect only the old input edge', async () => {

@@ -28,6 +28,8 @@ vi.mock('@/engine/InstrumentFactory', () => ({ InstrumentFactory: factory }));
 vi.mock('@/engine/InstrumentAnalyser', () => ({ InstrumentAnalyser: class {} }));
 
 import { ToneEngine } from '../ToneEngine';
+import { SynthRegistry } from '../registry/SynthRegistry';
+import { useNotificationStore } from '@stores/useNotificationStore';
 
 type FakeSynth = { output: InstanceType<typeof FakeGain>; connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; ensureInitialized: () => Promise<void> };
 
@@ -78,5 +80,42 @@ describe('a per-channel synth song keeps one engine per used channel across play
     expect(built).toHaveLength(8);
     expect(live()).toHaveLength(4);
     expect(live().every((s) => !first.includes(s as unknown as FakeSynth))).toBe(true);
+  });
+});
+
+describe('Play waits for every synth that has a ready promise', () => {
+  const synth = (ensureInitialized: () => Promise<void>): FakeSynth =>
+    ({ output: new FakeGain(), connect: vi.fn(), disconnect: vi.fn(), dispose: vi.fn(), ensureInitialized });
+  const config = (id: number, synthType: string) =>
+    ({ id, name: `${synthType} ${id}`, synthType, effects: [] } as unknown as InstrumentConfig);
+
+  it.each(['TB303', 'MiniTone303', 'ReRebirth303', 'Braids', 'DX7'])('%s with a late worklet holds Play until it is ready', async (type) => {
+    let ready!: () => void;
+    const gate = new Promise<void>((resolve) => { ready = resolve; });
+    factory.createInstrument.mockReset();
+    factory.createInstrument.mockImplementation(() => synth(() => gate));
+    // Some types come from a lazy registry entry: Play loads it before it asks for the instrument
+    if (!SynthRegistry.knows(type)) {
+      SynthRegistry.registerLazy([type], async () => { SynthRegistry.register({ id: type } as never); });
+    }
+    let started = false;
+    const play = makeEngine().ensureWASMSynthsReady([config(1, type)]).then(() => { started = true; });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(started, 'notes sent before ready are dropped').toBe(false);
+    ready();
+    await play;
+    expect(started).toBe(true);
+  });
+
+  it('a synth that failed to start is named to the user and does not stop the others', async () => {
+    useNotificationStore.getState().clearAll();
+    factory.createInstrument.mockReset();
+    factory.createInstrument.mockImplementation((c: InstrumentConfig) =>
+      synth(() => (c.id === 1 ? Promise.reject(new Error('no worklet')) : Promise.resolve())));
+    await makeEngine().ensureWASMSynthsReady([config(1, 'TB303'), config(2, 'TB303')]);
+    const messages = useNotificationStore.getState().notifications.map((n) => n.message);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('TB303 1');
+    expect(messages[0]).not.toContain('TB303 2');
   });
 });
