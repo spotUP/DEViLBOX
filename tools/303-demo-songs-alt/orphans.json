@@ -1,0 +1,270 @@
+{
+  "name": "Aphex Twin - Orphans (Alt)",
+  "id": "orphans-demo-alt",
+  "source": "Aphex Twin - Orphans",
+  "title": "Orphans",
+  "author": "Aphex Twin",
+  "bpm": 124,
+  "bpmEstimate": true,
+  "description": "An alternative version as experimental acid: short, uneven sections over a skittering, late-clapped TR-808. The eight-step line first plays with every second half missing, and the filter is played in steps and sudden jumps, not sweeps. For eight bars a second 303, made from the file's first step and its odd B an octave down, takes the B away from the first; twice the line drops an octave for four bars. A drum-synth hit marks the busy part and the peak. The removed steps, three changed accents and slides, the second 303, the echo throw and all knob moves are ours. Tempo is an estimate. Nothing was measured or heard.",
+  "kit": "TR808",
+  "drumSwing": [0, 1, 0, 2],
+  "lines": [
+    {
+      "name": "TB-303",
+      "variations": {
+        "gap": { "repeat": 2, "steps": { "2.5": ".", "2.6": ".", "2.7": ".", "2.8": "." } },
+        "give": { "repeat": 2, "steps": { "2.5": "G3", "2.6": "." } },
+        "wild": { "repeat": 4, "steps": { "2.6": "B2/A", "4.3": "G3/A", "4.8": "A#3/AS" } }
+      }
+    },
+    {
+      "name": "TB-303 low",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.3, "tone": 0.5, "mix": 0, "stereo": 0.5 } },
+      "variations": {
+        "low": { "repeat": 2, "steps": { "1.2": ".", "1.3": ".", "1.4": ".", "1.5": ".", "1.6": ".", "1.7": ".", "1.8": ".", "2.2": ".", "2.3": ".", "2.4": ".", "2.5": ".", "2.7": ".", "2.8": "." } }
+      }
+    }
+  ],
+  "parts": [
+    {
+      "kind": "melody",
+      "sound": "Synare/Dub Perc",
+      "volume": -14,
+      "play": {
+        "Busy": [
+          ". . . . . . . . . . . . . . . . | . . . . . . . . . . . C-4 . . . ."
+        ],
+        "Peak": [
+          ". . . . . . . . . . . C-4 . . . . | . . . . . . . . . . . . . . C-4 ."
+        ]
+      }
+    }
+  ],
+  "beats": {
+    "skit": [
+      "k--k---k--k-----",
+      "",
+      "hh-hh-hhh-hh-hhh/53-42-534-52-435"
+    ],
+    "half": [
+      "k--k---k--k-----",
+      "----c-------c---/----6-------7---",
+      "hh-hh-hhh-hh-hhh/53-42-534-52-435"
+    ],
+    "line": [
+      "k--k---k--k-----",
+      "----c-------c---/----6-------7---",
+      "hh-hh-hhh-hh-hho/53-42-534-52-437",
+      "--r----r-----r--/--5----4-----6--"
+    ],
+    "stop": [
+      "",
+      "",
+      "--o---o---o---o-/--5---4---5---6-",
+      "g--g-g--g--g-g--/5--3-4--5--3-4--"
+    ],
+    "two": [
+      "k--k---k--k-----",
+      "----c-------c---/----6-------7---",
+      "hh-hh-hhh-hh-hho/53-42-534-52-437",
+      "g--g-g--g--g-g--/5--3-4--5--3-4--"
+    ],
+    "busy": [
+      "k--k--kk--k-k--k",
+      "----c--c----c---/----7--4----8---",
+      "hhhhhhhhhhhhhhho/5243524352435247",
+      "--r----r-----r--/--5----4-----6--"
+    ],
+    "hole": [
+      "k-------k-------"
+    ],
+    "peak": [
+      "k--k--kk--k-k--k",
+      "----c--c----c---/----8--5----9---",
+      "hhhhhhhhhhhhhhho/5253525352535258",
+      "v--v-v--v--v-v--/6--4-5--6--4-5--"
+    ],
+    "cutoff": [
+      "k--k------------",
+      "----c-----------/----7-----------",
+      "hhhh------------/5342------------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Skitter",
+      "bars": 4,
+      "beat": "skit",
+      "voices": []
+    },
+    {
+      "name": "Half",
+      "bars": 8,
+      "beat": "half",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "gap",
+          "knobs": {
+            "cutoff": [[0, 0.15], [2, 0.3, "jump"], [3, 0.15, "jump"], [5, 0.35, "jump"], [6, 0.2, "jump"], [7.5, 0.2], [7.9375, 0.5]],
+            "resonance": 0.6,
+            "envMod": 0.3,
+            "decay": 0.3,
+            "accent": 0.7,
+            "volume": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "name": "Line",
+      "bars": 16,
+      "beat": "line",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.22], [3, 0.4, "jump"], [4, 0.22, "jump"], [7, 0.45, "jump"], [7.5, 0.25, "jump"], [10, 0.25], [13, 0.42], [13.5, 0.2, "jump"], [15.5, 0.2], [15.9375, 0.55]],
+            "resonance": [[0, 0.6], [8, 0.6], [10, 0.75], [13.5, 0.6, "jump"]],
+            "envMod": [[0, 0.3], [4, 0.45, "jump"], [12, 0.3, "jump"]],
+            "decay": [[0, 0.3], [8, 0.15, "jump"]],
+            "volume": [0.8, 0.88]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stop",
+      "bars": 4,
+      "beat": "stop",
+      "voices": [
+        {
+          "line": 0,
+          "transpose": -12,
+          "knobs": {
+            "cutoff": [[0, 0.3], [3, 0.12]],
+            "resonance": [[0, 0.7], [3, 0.88]],
+            "decay": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two",
+      "bars": 8,
+      "beat": "two",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "give",
+          "knobs": {
+            "cutoff": [[0, 0.4], [4, 0.34, "jump"], [7.5, 0.34], [7.9375, 0.5]],
+            "resonance": 0.7,
+            "decay": 0.25,
+            "envMod": 0.45
+          }
+        },
+        {
+          "line": 1,
+          "vary": "low",
+          "transpose": -12,
+          "knobs": {
+            "cutoff": [[0, 0.3], [2, 0.5, "jump"], [2.5, 0.3, "jump"], [6, 0.3], [7.5, 0.6]],
+            "resonance": 0.8,
+            "envMod": 0.7,
+            "decay": 0.4,
+            "accent": 0.9,
+            "volume": 0.85,
+            "delayMix": [[0, 0], [3.75, 0.3, "jump"], [4, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Busy",
+      "bars": 12,
+      "beat": "busy",
+      "fill": "cutoff",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.45], [2, 0.6, "jump"], [3, 0.45, "jump"], [5, 0.5], [7, 0.66], [7.5, 0.4, "jump"], [10, 0.55], [11.5, 0.55], [11.75, 0.3]],
+            "resonance": [[0, 0.7], [6, 0.7], [10, 0.8]],
+            "envMod": [[0, 0.5], [8, 0.65, "jump"]],
+            "accent": [[0, 0.7], [4, 0.9, "jump"]],
+            "volume": [0.88, 0.95]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hole",
+      "bars": 4,
+      "beat": "hole",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "gap",
+          "knobs": {
+            "cutoff": [[0, 0.2], [2, 0.12], [3.75, 0.12], [3.9375, 0.6]],
+            "resonance": 0.86,
+            "decay": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "name": "Peak",
+      "bars": 12,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "wild",
+          "knobs": {
+            "cutoff": [[0, 0.8], [1, 0.95, "jump"], [5, 0.95], [5.5, 1], [6.5, 0.9], [7, 0.6, "jump"], [8, 0.85, "jump"], [9, 0.6, "jump"], [11.5, 0.5]],
+            "resonance": [[0, 0.82], [1, 0.9, "jump"], [6.5, 0.9], [7, 0.78]],
+            "envMod": [[0, 0.75], [1, 0.9, "jump"], [7, 0.6, "jump"]],
+            "decay": [[0, 0.3], [3, 0.3], [6, 0.55], [7, 0.3, "jump"]],
+            "accent": 1,
+            "volume": [[0, 0.95], [1, 1, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Low",
+      "bars": 4,
+      "beat": "half",
+      "voices": [
+        {
+          "line": 0,
+          "transpose": -12,
+          "knobs": {
+            "cutoff": [[0, 0.5], [2, 0.35, "jump"], [3.9375, 0.3]],
+            "resonance": 0.7,
+            "volume": 0.95
+          }
+        }
+      ]
+    },
+    {
+      "name": "Out",
+      "bars": 8,
+      "beat": "skit",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "gap",
+          "knobs": {
+            "cutoff": [[0, 0.3], [2, 0.2, "jump"], [4, 0.28, "jump"], [5, 0.14, "jump"], [7.9375, 0.06]],
+            "envMod": 0.3,
+            "volume": [0.95, 0.8]
+          }
+        }
+      ]
+    }
+  ]
+}
