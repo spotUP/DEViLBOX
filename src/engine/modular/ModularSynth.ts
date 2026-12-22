@@ -3,8 +3,10 @@
  *
  * Runtime engine that manages voice allocation, module instances, and connections.
  * Implements DevilboxSynth interface for integration with the synthesis framework.
+ * The modules exist only while the patch can sound; the output, the patch and the held keys outlive them.
  */
 
+import * as Tone from 'tone';
 import type { DevilboxSynth } from '../../types/synth';
 import type { ModularPatchConfig, ModularModuleInstance, ModularConnection, ModuleInstance } from '../../types/modular';
 import { ModularVoice } from './ModularVoice';
@@ -14,71 +16,79 @@ import { ModuleRegistry } from './ModuleRegistry';
 import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '../../utils/audio-context';
 import { registerBuiltInModules } from './modules';
 import { ARP_CHORD } from './modules/ArpeggiatorModule';
+import { preloadModularWorklet } from './modularWorklets';
+import { patchTailSeconds, soundsWithoutKey } from './patchRest';
+import { createSleepingGraph } from '../tone/sleepingGraph';
+
+interface PatchGraph {
+  voices: ModularVoice[];
+  sharedModules: Map<string, ModuleInstance>; // one instance for all voices (Noise, LFO, ...)
+  connections: ModularConnectionManager;
+  dispose(): void;
+}
 
 export class ModularSynth implements DevilboxSynth {
   readonly name = 'ModularSynth';
   output: GainNode;
   private ctx: AudioContext;
-  private voices: ModularVoice[] = [];
   private activeVoices = new Map<number, ModularVoice>(); // noteNumber → voice
   private heldKeys = new Set<number>(); // also the keys that have no voice of their own
   private config: ModularPatchConfig;
-  private connectionManager: ModularConnectionManager;
-  private sharedModules = new Map<string, ModuleInstance>(); // Shared module instances
+  private readonly graph = createSleepingGraph<PatchGraph>({
+    context: Tone.getContext(),
+    build: () => this.buildGraph(),
+    tail: () => patchTailSeconds(this.config),
+    held: () => this.heldKeys.size > 0,
+  });
 
   constructor(config: ModularPatchConfig) {
     this.ctx = getDevilboxAudioContext();
     this.output = this.ctx.createGain();
     this.config = structuredClone(config); // the store's object is frozen and not ours to write
-    this.connectionManager = new ModularConnectionManager();
 
     // Ensure built-in modules are registered
     registerBuiltInModules();
 
-    // Initialize voices
-    this.initializeVoices();
+    preloadModularWorklet(this.ctx);
+    this.rest();
   }
 
-  /**
-   * Initialize voice pool based on polyphony setting
-   */
-  private initializeVoices(): void {
-    const polyphony = this.config.polyphony || 1;
-    this.voices = [];
+  /** The voices, shared modules and cables of the patch as it is set now. */
+  private buildGraph(): PatchGraph {
+    const { modules, connections: cables, polyphony } = this.config;
+    const sharedModules = new Map<string, ModuleInstance>();
+    modules.forEach((config) => this.createSharedModule(config, sharedModules));
+    const voices = Array.from({ length: polyphony || 1 }, () => new ModularVoice(this.ctx, modules, this.output, sharedModules));
+    const connections = new ModularConnectionManager();
+    if (cables.length > 0) connections.updateConnections(voices, cables);
+    return {
+      voices,
+      sharedModules,
+      connections,
+      dispose: () => {
+        connections.clear(voices);
+        voices.forEach((voice) => voice.dispose());
+        sharedModules.forEach((module) => module.dispose());
+        this.activeVoices.clear();
+      },
+    };
+  }
 
-    // Create shared modules once (Noise, LFO, etc.)
-    this.disposeSharedModules();
-    this.config.modules.forEach((config) => this.createSharedModule(config));
-
-    // Create voices
-    for (let i = 0; i < polyphony; i++) {
-      const voice = new ModularVoice(this.ctx, this.config.modules, this.output, this.sharedModules);
-      this.voices.push(voice);
-    }
-
-    // Build connections
-    if (this.config.connections.length > 0) {
-      this.connectionManager.updateConnections(
-        this.voices,
-        this.config.connections
-      );
-    }
+  /** After any edit: a patch that sounds without a key is awake, any other sleeps once it has rung out. */
+  private rest(): void {
+    if (soundsWithoutKey(this.config)) this.graph.wake();
+    if (this.graph.current) this.graph.sleepAfter(this.ctx.currentTime);
   }
 
   /** Create a module that all voices share (Noise, LFO, ...); per-voice modules are left to the voices. */
-  private createSharedModule(config: ModularModuleInstance): void {
+  private createSharedModule(config: ModularModuleInstance, sharedModules: PatchGraph['sharedModules']): void {
     const descriptor = ModuleRegistry.get(config.descriptorId);
     if (descriptor?.voiceMode !== 'shared') return;
     const instance = descriptor.create(this.ctx);
     Object.entries(config.parameters).forEach(([paramId, value]) => {
       instance.setParam(paramId, value);
     });
-    this.sharedModules.set(config.id, instance);
-  }
-
-  private disposeSharedModules(): void {
-    this.sharedModules.forEach((module) => module.dispose());
-    this.sharedModules.clear();
+    sharedModules.set(config.id, instance);
   }
 
   /**
@@ -90,13 +100,15 @@ export class ModularSynth implements DevilboxSynth {
     this.config = next;
 
     if ((next.polyphony || 1) !== (prev.polyphony || 1)) {
-      this.voices.forEach((v) => v.dispose());
-      this.activeVoices.clear();
+      this.graph.dispose();
       this.heldKeys.clear();
-      this.initializeVoices();
-      return;
+    } else if (this.graph.current) {
+      this.editGraph(this.graph.current, prev, next);
     }
+    this.rest();
+  }
 
+  private editGraph({ voices, sharedModules, connections }: PatchGraph, prev: ModularPatchConfig, next: ModularPatchConfig): void {
     const prevById = new Map(prev.modules.map((m) => [m.id, m]));
     const nextById = new Map(next.modules.map((m) => [m.id, m]));
     // A parameter that vanished means "back to its default", which only a new instance gives.
@@ -110,19 +122,19 @@ export class ModularSynth implements DevilboxSynth {
       const old = prevById.get(m.id);
       return !old || !survives(old);
     });
-    const wiring = (connections: ModularConnection[]): string => connections.map(cableKey).sort().join();
+    const wiring = (cables: ModularConnection[]): string => cables.map(cableKey).sort().join();
     const rewire = removed.length > 0 || added.length > 0 || wiring(prev.connections) !== wiring(next.connections);
 
     // Cables come off while both of their modules still exist.
-    if (rewire) this.connectionManager.clear(this.voices);
+    if (rewire) connections.clear(voices);
     removed.forEach(({ id }) => {
-      this.voices.forEach((voice) => voice.removeModule(id));
-      this.sharedModules.get(id)?.dispose();
-      this.sharedModules.delete(id);
+      voices.forEach((voice) => voice.removeModule(id));
+      sharedModules.get(id)?.dispose();
+      sharedModules.delete(id);
     });
     added.forEach((module) => {
-      this.createSharedModule(module);
-      this.voices.forEach((voice) => voice.addModule(module));
+      this.createSharedModule(module, sharedModules);
+      voices.forEach((voice) => voice.addModule(module));
     });
     next.modules.filter((m) => !added.includes(m)).forEach((module) => {
       const old = prevById.get(module.id)!;
@@ -130,13 +142,13 @@ export class ModularSynth implements DevilboxSynth {
         if (old.parameters[paramId] !== value) this.setLiveParameter(module.id, paramId, value);
       });
     });
-    if (rewire) this.connectionManager.updateConnections(this.voices, next.connections);
-    else this.connectionManager.updateAmounts(next.connections);
+    if (rewire) connections.updateConnections(voices, next.connections);
+    else connections.updateAmounts(next.connections);
   }
 
   private setLiveParameter(moduleId: string, paramId: string, value: number): void {
-    this.sharedModules.get(moduleId)?.setParam(paramId, value);
-    this.voices.forEach((voice) => voice.setParameter(moduleId, paramId, value));
+    this.graph.current?.sharedModules.get(moduleId)?.setParam(paramId, value);
+    this.graph.current?.voices.forEach((voice) => voice.setParameter(moduleId, paramId, value));
   }
 
   /** An arpeggiator with a cable plays its notes on one voice, which sounds as long as any key is held. */
@@ -153,13 +165,14 @@ export class ModularSynth implements DevilboxSynth {
     // The same note again retriggers its own voice; otherwise the free voice released longest ago; otherwise
     // steal the oldest held note.
     this.heldKeys.add(note);
+    const { voices, sharedModules } = this.graph.wake();
     const arpeggioKey = this.playsArpeggio ? this.activeVoices.keys().next().value : undefined;
     const ownKey = arpeggioKey ?? note;
     let voice = this.activeVoices.get(ownKey);
     if (voice) {
       this.activeVoices.delete(ownKey);
     } else {
-      voice = this.voices.filter((v) => !v.isActive).sort((a, b) => a.releasedAt - b.releasedAt)[0];
+      voice = voices.filter((v) => !v.isActive).sort((a, b) => a.releasedAt - b.releasedAt)[0];
     }
     if (!voice) {
       const oldestNote = this.activeVoices.keys().next().value;
@@ -174,7 +187,7 @@ export class ModularSynth implements DevilboxSynth {
       this.activeVoices.set(note, voice);
     }
     const midi = noteToMidi(noteToFrequency(note));
-    this.sharedModules.forEach((module) => module.gateOn?.(time, velocity, midi));
+    sharedModules.forEach((module) => module.gateOn?.(time, velocity, midi));
   }
 
   /**
@@ -182,6 +195,8 @@ export class ModularSynth implements DevilboxSynth {
    */
   triggerRelease(note: number, time: number = this.ctx.currentTime): void {
     this.heldKeys.delete(note);
+    const graph = this.graph.current;
+    if (!graph) return;
     const released = !this.playsArpeggio ? [note] : this.heldKeys.size === 0 ? [...this.activeVoices.keys()] : [];
     released.forEach((key) => {
       this.activeVoices.get(key)?.noteOff(time);
@@ -189,7 +204,8 @@ export class ModularSynth implements DevilboxSynth {
     });
     // Also for a key whose voice was stolen: a shared module follows the keys, not the voices.
     const midi = noteToMidi(noteToFrequency(note));
-    this.sharedModules.forEach((module) => module.gateOff?.(time, midi));
+    graph.sharedModules.forEach((module) => module.gateOff?.(time, midi));
+    this.graph.sleepAfter(Math.max(time, this.ctx.currentTime));
   }
 
   /**
@@ -209,6 +225,7 @@ export class ModularSynth implements DevilboxSynth {
     }
 
     this.setLiveParameter(moduleId, paramId, value);
+    this.rest();
   }
 
   /**
@@ -235,7 +252,8 @@ export class ModularSynth implements DevilboxSynth {
     for (const midiNote of this.activeVoices.keys()) {
       this.triggerRelease(midiNote);
     }
-    this.sharedModules.forEach((module) => module.gateOff?.(this.ctx.currentTime));
+    this.graph.current?.sharedModules.forEach((module) => module.gateOff?.(this.ctx.currentTime));
+    if (this.graph.current) this.graph.sleepAfter(this.ctx.currentTime);
   }
 
   /**
@@ -243,10 +261,7 @@ export class ModularSynth implements DevilboxSynth {
    */
   dispose(): void {
     this.releaseAll();
-    this.voices.forEach((voice) => voice.dispose());
-    this.voices = [];
-    this.disposeSharedModules();
-    this.activeVoices.clear();
+    this.graph.dispose();
     this.output.disconnect();
   }
 }

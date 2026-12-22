@@ -35,7 +35,7 @@ export const only = (
 });
 
 export const moduleOf = (synth: ModularSynth, id: string, voice = 0): ModuleInstance =>
-  (synth as unknown as { voices: ModularVoice[] }).voices[voice].getModule(id)!;
+  (synth as unknown as { graph: { wake(): { voices: ModularVoice[] } } }).graph.wake().voices[voice].getModule(id)!;
 
 export interface Rig { synth: ModularSynth; ctx: OfflineAudioContext; render: () => Promise<Float32Array> }
 

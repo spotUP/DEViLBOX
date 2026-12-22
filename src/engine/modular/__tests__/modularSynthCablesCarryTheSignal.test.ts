@@ -17,7 +17,7 @@ let ctx: OfflineAudioContext;
 beforeAll(() => { installRealWebAudio(); });
 
 const moduleOf = (synth: ModularSynth, id: string): ModuleInstance =>
-  (synth as unknown as { voices: ModularVoice[] }).voices[0].getModule(id)!;
+  (synth as unknown as { graph: { wake(): { voices: ModularVoice[] } } }).graph.wake().voices[0].getModule(id)!;
 
 /** Init patch with a sine oscillator, edited. */
 function patch(edit: (p: ModularPatchConfig) => void = () => {}): ModularPatchConfig {

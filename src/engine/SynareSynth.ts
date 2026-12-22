@@ -2,198 +2,144 @@ import * as Tone from 'tone';
 import type { SynareConfig } from '@/types/instrument';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, getNativeAudioNode, audioNow, noteToFrequency } from '@/utils/audio-context';
+import { createSleepingGraph, type SleepingGraph } from './tone/sleepingGraph';
+
+const ATTACK = 0.005;
+const RELEASE = 0.1;
 
 /**
  * Synare 3 Percussion Synth Engine
- * 
+ *
  * Architecture:
  * - Osc 1 & Osc 2 (Square) -> Mix
  * - Noise Generator (White/Pink) -> Mix
- * - Mix -> Resonant Lowpass Filter (24dB)
+ * - Mix -> Resonant Lowpass Filter (24dB), swept per note
  * - Amp Envelope (Decay)
- * - Filter Envelope (Decay)
- * - Pitch Envelope (Sweep)
- * - LFO (Pitch/Filter modulation)
+ * - Pitch Sweep per note
+ *
+ * The parts above the output exist only while a note sounds (see sleepingGraph.ts). `live` holds what they are set to,
+ * so an edit made while they are gone is heard on the next note.
  */
 export class SynareSynth implements DevilboxSynth {
   readonly name = 'SynareSynth';
   readonly output: GainNode;
-  private osc1: Tone.Oscillator;
-  private osc2: Tone.Oscillator;
-  private noise: Tone.Noise;
-
-  private osc1Gain: Tone.Gain;
-  private osc2Gain: Tone.Gain;
-  private noiseGain: Tone.Gain;
-
-  private filter: Tone.Filter;
-  private ampEnv: Tone.AmplitudeEnvelope;
   private _toneOutput: Tone.Volume;
-  
-  // Envelopes for modulation
-  private filterFreqEnv: Tone.Envelope;
-  private pitchEnv: Tone.Envelope;
-  
-  // Modulation
-  private lfo: Tone.LFO;
-  private lfoGain: Tone.Gain;
-
-  // State
   private config: SynareConfig;
+  private live: { osc1: number; osc2: number; osc2Gain: number; noiseGain: number; cutoff: number; q: number; decay: number; sustain: number };
+  private held = false;
+  private readonly graph: SleepingGraph<ReturnType<SynareSynth['buildGraph']>>;
 
   constructor(config: SynareConfig) {
-    this.config = config;
-
-    // 1. Oscillators & Noise
-    this.osc1 = new Tone.Oscillator({
-      type: 'square',
-      frequency: config.oscillator.tune
-    });
-    
-    this.osc2 = new Tone.Oscillator({
-      type: 'square',
-      frequency: config.oscillator.tune
-    });
-
-    this.noise = new Tone.Noise({
-      type: config.noise.type
-    });
-
-    // 2. Mix Gains
-    this.osc1Gain = new Tone.Gain(1);
-    this.osc2Gain = new Tone.Gain(config.oscillator2.enabled ? config.oscillator2.mix : 0);
-    this.noiseGain = new Tone.Gain(config.noise.enabled ? config.noise.mix : 0);
-
-    // 3. Filter & VCA
-    this.filter = new Tone.Filter({
-      frequency: config.filter.cutoff,
-      type: 'lowpass',
-      rolloff: -24,
-      Q: config.filter.resonance / 10 // Map 0-100 to 0-10
-    });
-
-    this.ampEnv = new Tone.AmplitudeEnvelope({
-      attack: 0.005,
-      decay: config.envelope.decay / 1000,
-      sustain: config.envelope.sustain,
-      release: 0.1
-    });
-
+    this.config = copyOf(config);
+    this.live = settingsOf(config);
     this.output = getDevilboxAudioContext().createGain();
     this._toneOutput = new Tone.Volume(0);
     const nativeOut = getNativeAudioNode(this._toneOutput);
     if (nativeOut) nativeOut.connect(this.output);
-
-    // 4. Modulation Sources
-    this.filterFreqEnv = new Tone.Envelope({
-      attack: 0.005,
-      decay: config.filter.decay / 1000,
-      sustain: 0,
-      release: 0.1
+    this.graph = createSleepingGraph({
+      context: this._toneOutput.context,
+      build: () => this.buildGraph(),
+      tail: () => RELEASE + 0.05,
+      held: () => this.held,
     });
+  }
 
-    this.pitchEnv = new Tone.Envelope({
-      attack: 0.005,
-      decay: config.sweep.time / 1000,
-      sustain: 0,
-      release: 0.1
-    });
+  private buildGraph() {
+    const { live } = this;
+    const osc1 = new Tone.Oscillator({ type: 'square', frequency: live.osc1 });
+    const osc2 = new Tone.Oscillator({ type: 'square', frequency: live.osc2 });
+    const noise = new Tone.Noise({ type: this.config.noise.type });
+    const osc2Gain = new Tone.Gain(live.osc2Gain);
+    const noiseGain = new Tone.Gain(live.noiseGain);
+    const filter = new Tone.Filter({ frequency: live.cutoff, type: 'lowpass', rolloff: -24, Q: live.q });
+    const ampEnv = new Tone.AmplitudeEnvelope({ attack: ATTACK, decay: live.decay, sustain: live.sustain, release: RELEASE });
 
-    this.lfo = new Tone.LFO({
-      frequency: config.lfo.rate,
-      amplitude: config.lfo.depth / 100
-    });
-    this.lfoGain = new Tone.Gain(0);
-    this.lfo.connect(this.lfoGain);
-    this.lfo.start();
+    osc1.connect(filter);
+    osc2.chain(osc2Gain, filter);
+    noise.chain(noiseGain, filter);
+    filter.chain(ampEnv, this._toneOutput);
 
-    // 5. Routing
-    // Osc -> Gains -> Sum -> Filter -> VCA -> Output
-    this.osc1.connect(this.osc1Gain);
-    this.osc2.connect(this.osc2Gain);
-    this.noise.connect(this.noiseGain);
-
-    const mixBus = new Tone.Gain(1);
-    this.osc1Gain.connect(mixBus);
-    this.osc2Gain.connect(mixBus);
-    this.noiseGain.connect(mixBus);
-
-    mixBus.connect(this.filter);
-    this.filter.connect(this.ampEnv);
-    this.ampEnv.connect(this._toneOutput);
-
-    // 6. Parameter Initialization
-    this.applyConfig(config);
-
-    // Start components
-    this.osc1.start();
-    this.osc2.start();
-    this.noise.start();
+    // Tone's own "now" is a little ahead, which would cut the start of a live note.
+    const now = this._toneOutput.context.currentTime;
+    const sources = [osc1, osc2, noise];
+    sources.forEach((source) => source.start(now));
+    return {
+      osc1, osc2, noise, osc2Gain, noiseGain, filter, ampEnv,
+      dispose: () => {
+        noise.stop(); // Tone's Noise.dispose() only disconnects its buffer source, which would go on running
+        [...sources, osc2Gain, noiseGain, filter, ampEnv].forEach((node) => node.dispose());
+      },
+    };
   }
 
   public applyConfig(config: SynareConfig) {
-    this.config = config;
-    this.osc1.frequency.rampTo(config.oscillator.tune, 0.1);
-    this.osc2.frequency.rampTo(config.oscillator.tune * Math.pow(2, config.oscillator2.detune / 12), 0.1);
-    
-    this.osc1Gain.gain.rampTo(1, 0.1);
-    this.osc2Gain.gain.rampTo(config.oscillator2.enabled ? config.oscillator2.mix : 0, 0.1);
-    this.noiseGain.gain.rampTo(config.noise.enabled ? config.noise.mix : 0, 0.1);
-    
-    this.filter.frequency.rampTo(config.filter.cutoff, 0.1);
-    this.filter.Q.rampTo(config.filter.resonance / 10, 0.1);
-    
-    this.ampEnv.decay = config.envelope.decay / 1000;
-    this.ampEnv.sustain = config.envelope.sustain;
-    
-    this.filterFreqEnv.decay = config.filter.decay / 1000;
-    
-    this.pitchEnv.decay = config.sweep.time / 1000;
-    
-    this.lfo.frequency.rampTo(config.lfo.rate, 0.1);
-    this.lfoGain.gain.rampTo(config.lfo.enabled ? config.lfo.depth / 100 : 0, 0.1);
+    this.config = copyOf(config);
+    this.live = settingsOf(config);
+    const graph = this.graph.current;
+    if (!graph) return;
+    const { live } = this;
+    if (graph.noise.type !== config.noise.type) graph.noise.type = config.noise.type;
+    graph.osc1.frequency.rampTo(live.osc1, 0.1);
+    graph.osc2.frequency.rampTo(live.osc2, 0.1);
+    graph.osc2Gain.gain.rampTo(live.osc2Gain, 0.1);
+    graph.noiseGain.gain.rampTo(live.noiseGain, 0.1);
+    graph.filter.frequency.rampTo(live.cutoff, 0.1);
+    graph.filter.Q.rampTo(live.q, 0.1);
+    graph.ampEnv.decay = live.decay;
+    graph.ampEnv.sustain = live.sustain;
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number) {
     const t = time || audioNow();
+    const { config, live } = this;
+    const { osc1, osc2, filter, ampEnv } = this.graph.wake();
+    const detune = Math.pow(2, config.oscillator2.detune / 12);
 
     if (note) {
-      const freq = noteToFrequency(note);
-      this.osc1.frequency.setValueAtTime(freq, t);
-      this.osc2.frequency.setValueAtTime(freq * Math.pow(2, this.config.oscillator2.detune / 12), t);
+      live.osc1 = noteToFrequency(note);
+      live.osc2 = live.osc1 * detune;
+      osc1.frequency.setValueAtTime(live.osc1, t);
+      osc2.frequency.setValueAtTime(live.osc2, t);
     }
 
     // Trigger Envelopes
-    this.ampEnv.triggerAttack(t, velocity);
-    
+    ampEnv.triggerAttack(t, velocity);
+
     // Filter Sweep
-    if (this.config.filter.envMod > 0) {
-      const targetFreq = Math.min(20000, this.config.filter.cutoff + (this.config.filter.envMod * 100));
-      this.filter.frequency.cancelScheduledValues(t);
-      this.filter.frequency.setValueAtTime(this.config.filter.cutoff, t);
-      this.filter.frequency.exponentialRampToValueAtTime(targetFreq, t + 0.005);
-      this.filter.frequency.exponentialRampToValueAtTime(this.config.filter.cutoff, t + (this.config.filter.decay / 1000));
+    if (config.filter.envMod > 0) {
+      const { cutoff } = config.filter;
+      const targetFreq = Math.min(20000, cutoff + (config.filter.envMod * 100));
+      filter.frequency.cancelScheduledValues(t);
+      filter.frequency.setValueAtTime(cutoff, t);
+      filter.frequency.exponentialRampToValueAtTime(targetFreq, t + 0.005);
+      filter.frequency.exponentialRampToValueAtTime(cutoff, t + (config.filter.decay / 1000));
+      live.cutoff = cutoff; // the sweep ends there
     }
 
     // Pitch Sweep
-    if (this.config.sweep.enabled) {
-      const baseFreq = note ? noteToFrequency(note) : this.config.oscillator.tune;
-      const sweepFreq = baseFreq * Math.pow(2, this.config.sweep.amount / 12);
-      
-      this.osc1.frequency.cancelScheduledValues(t);
-      this.osc2.frequency.cancelScheduledValues(t);
-      
-      this.osc1.frequency.setValueAtTime(sweepFreq, t);
-      this.osc1.frequency.exponentialRampToValueAtTime(baseFreq, t + (this.config.sweep.time / 1000));
-      
-      this.osc2.frequency.setValueAtTime(sweepFreq * Math.pow(2, this.config.oscillator2.detune / 12), t);
-      this.osc2.frequency.exponentialRampToValueAtTime(baseFreq * Math.pow(2, this.config.oscillator2.detune / 12), t + (this.config.sweep.time / 1000));
+    if (config.sweep.enabled) {
+      live.osc1 = note ? noteToFrequency(note) : config.oscillator.tune;
+      live.osc2 = live.osc1 * detune;
+      const ratio = Math.pow(2, config.sweep.amount / 12);
+      for (const [osc, freq] of [[osc1, live.osc1], [osc2, live.osc2]] as const) {
+        osc.frequency.cancelScheduledValues(t);
+        osc.frequency.setValueAtTime(freq * ratio, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + (config.sweep.time / 1000));
+      }
     }
+
+    // A drum hit often gets no note off: without a sustain level it has ended after its decay.
+    this.held = live.sustain > 0;
+    if (!this.held) this.graph.sleepAfter(t + ATTACK + live.decay);
   }
 
   triggerRelease(time?: number) {
-    const t = time || audioNow();
-    this.ampEnv.triggerRelease(t);
+    const graph = this.graph.current;
+    if (!graph) return;
+    const t = typeof time === 'number' && time > 0 ? time : audioNow(); // the key preview passes a note name
+    graph.ampEnv.triggerRelease(t);
+    this.held = false;
+    this.graph.sleepAfter(Math.max(t, this._toneOutput.context.currentTime));
   }
 
   /**
@@ -207,49 +153,51 @@ export class SynareSynth implements DevilboxSynth {
    * Set a named parameter (for automation). Values are 0-1 normalized.
    */
   set(param: string, value: number): void {
+    const { live, config } = this;
+    const graph = this.graph.current;
     switch (param) {
-      case 'tune': this.osc1.frequency.rampTo(20 + value * 2000, 0.05); break;
-      case 'cutoff': this.filter.frequency.rampTo(200 * Math.pow(10000 / 200, value), 0.05); break;
-      case 'resonance': this.filter.Q.rampTo(value * 10, 0.05); break;
-      case 'decay': this.ampEnv.decay = 0.01 + value * 2; break;
-      case 'noiseMix': this.noiseGain.gain.rampTo(value, 0.05); break;
-      case 'osc2Mix': this.osc2Gain.gain.rampTo(value, 0.05); break;
-      case 'sweepAmount': this.config.sweep.amount = value * 48 - 24; break;
-      case 'sweepTime': this.config.sweep.time = 10 + value * 990; this.pitchEnv.decay = this.config.sweep.time / 1000; break;
-      case 'lfoRate': this.lfo.frequency.rampTo(0.1 + value * 29.9, 0.05); break;
-      case 'lfoDepth': this.lfoGain.gain.rampTo(value, 0.05); break;
+      case 'tune':
+        live.osc1 = 20 + value * 2000;
+        graph?.osc1.frequency.rampTo(live.osc1, 0.05);
+        break;
+      case 'cutoff':
+        live.cutoff = 200 * Math.pow(10000 / 200, value);
+        graph?.filter.frequency.rampTo(live.cutoff, 0.05);
+        break;
+      case 'resonance':
+        live.q = value * 10;
+        graph?.filter.Q.rampTo(live.q, 0.05);
+        break;
+      case 'decay':
+        live.decay = 0.01 + value * 2;
+        if (graph) graph.ampEnv.decay = live.decay;
+        break;
+      case 'noiseMix':
+        live.noiseGain = value;
+        graph?.noiseGain.gain.rampTo(value, 0.05);
+        break;
+      case 'osc2Mix':
+        live.osc2Gain = value;
+        graph?.osc2Gain.gain.rampTo(value, 0.05);
+        break;
+      case 'sweepAmount': config.sweep.amount = value * 48 - 24; break;
+      case 'sweepTime': config.sweep.time = 10 + value * 990; break;
       case 'volume': this._toneOutput.volume.rampTo(-40 + value * 40, 0.05); break;
     }
   }
 
   get(param: string): number | undefined {
     switch (param) {
-      case 'cutoff': return Math.log(Number(this.filter.frequency.value) / 200) / Math.log(10000 / 200);
-      case 'resonance': return Number(this.filter.Q.value) / 10;
-      case 'decay': return (Number(this.ampEnv.decay) - 0.01) / 2;
+      case 'cutoff': return Math.log(this.live.cutoff / 200) / Math.log(10000 / 200);
+      case 'resonance': return this.live.q / 10;
+      case 'decay': return (this.live.decay - 0.01) / 2;
       case 'volume': return (Number(this._toneOutput.volume.value) + 40) / 40;
       default: return undefined;
     }
   }
 
   dispose(): void {
-    // Stop running audio sources before disposing
-    try { this.osc1.stop(); } catch { /* ignore */ }
-    try { this.osc2.stop(); } catch { /* ignore */ }
-    try { this.noise.stop(); } catch { /* ignore */ }
-    try { this.lfo.stop(); } catch { /* ignore */ }
-    this.osc1.dispose();
-    this.osc2.dispose();
-    this.noise.dispose();
-    this.osc1Gain.dispose();
-    this.osc2Gain.dispose();
-    this.noiseGain.dispose();
-    this.filter.dispose();
-    this.ampEnv.dispose();
-    this.filterFreqEnv.dispose();
-    this.pitchEnv.dispose();
-    this.lfo.dispose();
-    this.lfoGain.dispose();
+    this.graph.dispose();
     this._toneOutput.dispose();
     this.output.disconnect();
   }
@@ -258,3 +206,17 @@ export class SynareSynth implements DevilboxSynth {
     return this._toneOutput.volume;
   }
 }
+
+/** The sweep is written by set(), and the object given may be the store's own. */
+const copyOf = (config: SynareConfig): SynareConfig => ({ ...config, sweep: { ...config.sweep } });
+
+const settingsOf = (config: SynareConfig) => ({
+  osc1: config.oscillator.tune,
+  osc2: config.oscillator.tune * Math.pow(2, config.oscillator2.detune / 12),
+  osc2Gain: config.oscillator2.enabled ? config.oscillator2.mix : 0,
+  noiseGain: config.noise.enabled ? config.noise.mix : 0,
+  cutoff: config.filter.cutoff,
+  q: config.filter.resonance / 10, // Map 0-100 to 0-10
+  decay: config.envelope.decay / 1000,
+  sustain: config.envelope.sustain,
+});

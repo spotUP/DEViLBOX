@@ -96,15 +96,21 @@ const SOURCE = `function () {
 }`;
 
 const loads = new WeakMap<BaseAudioContext, Promise<void>>();
+const loaded = new WeakSet<BaseAudioContext>();
 
 function load(ctx: BaseAudioContext): Promise<void> {
   const existing = loads.get(ctx);
   if (existing) return existing;
   const url = URL.createObjectURL(new Blob([`(${SOURCE})();`], { type: 'text/javascript' }));
   const loading = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
-  loading.catch(() => loads.delete(ctx)); // a later module may try again
+  loading.then(() => loaded.add(ctx), () => loads.delete(ctx)); // after a failure a later module may try again
   loads.set(ctx, loading);
   return loading;
+}
+
+/** Load the processor ahead of the first note, which then starts on it instead of on the built-in nodes. */
+export function preloadModularWorklet(ctx: BaseAudioContext): void {
+  if (ctx.audioWorklet) load(ctx).catch(() => {}); // the module that needs it reports the failure
 }
 
 export interface ModularWorklet {
@@ -113,8 +119,8 @@ export interface ModularWorklet {
 }
 
 /**
- * Start a unit behind `inputs`. It loads in the background: `onReady` gets its output node, and until then the
- * module stays on its built-in nodes.
+ * Start a unit behind `inputs`. `onReady` gets its output node: at once when the processor is loaded, else after it
+ * has loaded in the background, and until then the module stays on its built-in nodes.
  */
 export function startModularWorklet(
   ctx: BaseAudioContext, kind: Kind, inputs: AudioNode[], state: State, onReady: (node: AudioWorkletNode) => void,
@@ -123,7 +129,7 @@ export function startModularWorklet(
   let node: AudioWorkletNode | null = null;
   let disposed = false;
 
-  load(ctx).then(() => {
+  const start = () => {
     if (disposed) return;
     const started = new AudioWorkletNode(ctx, PROCESSOR, {
       numberOfInputs: inputs.length,
@@ -136,7 +142,9 @@ export function startModularWorklet(
     inputs.forEach((input, i) => input.connect(started, 0, i));
     node = started;
     onReady(started);
-  }).catch((error: unknown) => console.warn(`[Modular] ${kind} worklet did not start:`, error));
+  };
+  if (loaded.has(ctx)) start();
+  else load(ctx).then(start).catch((error: unknown) => console.warn(`[Modular] ${kind} worklet did not start:`, error));
 
   return {
     set: (changes) => {

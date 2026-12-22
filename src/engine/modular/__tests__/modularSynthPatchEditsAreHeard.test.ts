@@ -16,7 +16,7 @@ beforeAll(() => {
   setDevilboxAudioContext(new OfflineAudioContext(2, 48000, 48000) as unknown as AudioContext);
 });
 
-const live = (synth: ModularSynth) => (synth as unknown as { voices: ModularVoice[] }).voices;
+const live = (synth: ModularSynth) => (synth as unknown as { graph: { wake(): { voices: ModularVoice[] } } }).graph.wake().voices;
 const moduleOf = (synth: ModularSynth, id: string, voice = 0): ModuleInstance => live(synth)[voice].getModule(id)!;
 
 /** The store hands out frozen objects; the engine must never write to them. */
