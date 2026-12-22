@@ -581,8 +581,9 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
     // neighbour files on disk: only files the person handed over together count.
     const sidecarName = file.name.replace(/\.(sqs|seq)$/i, '.dbi').toLowerCase();
     const sidecarBuf = [...(options.companionFiles ?? [])].find(([name]) => (name.split('/').pop() ?? '').toLowerCase() === sidecarName)?.[1];
-    const { importInstrument } = await import('@/lib/export/exporters');
-    const sidecar = sidecarBuf ? (await importInstrument(new File([sidecarBuf], sidecarName)))?.instrument : undefined;
+    const { importInstrument, dbiSongInfo } = await import('@/lib/export/exporters');
+    const dbi = sidecarBuf ? await importInstrument(new File([sidecarBuf], sidecarName)) : null;
+    const sidecar = dbi?.instrument;
 
     // Find or create TB-303 instrument
     let tb303Instrument: InstrumentConfig;
@@ -623,13 +624,14 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
 
     if (replaceSong) {
       const firstTempo = td3File.patterns[0]?.tempo;
+      const song = dbiSongInfo(dbi);
       await applySong({
         instruments: [tb303Instrument], patterns: importedPatterns, order: importedPatterns.map((_, i) => i),
-        bpm: firstTempo && firstTempo > 0 ? firstTempo : 125, speed: 6,
+        bpm: song.bpm ?? (firstTempo && firstTempo > 0 ? firstTempo : 125), speed: 6,
         metadata: {
-          name: file.name.replace(/\.(sqs|seq)$/i, '') || 'TD-3 Patterns',
-          author: 'TD-3 Import',
-          description: `Imported from ${td3File.name} v${td3File.version}`,
+          name: song.title ?? (file.name.replace(/\.(sqs|seq)$/i, '') || 'TD-3 Patterns'),
+          author: song.author ?? 'TD-3 Import',
+          description: song.description ?? `Imported from ${td3File.name} v${td3File.version}`,
         },
         originalModuleData: null,
         engine: { td3FileData: td3Buf },

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-20T15:06:11.879Z",
+  "generated": "2026-12-22T12:00:58.995Z",
   "perEntry": 6,
   "covered": 206,
   "entries": [
@@ -299,7 +299,7 @@
         "/data/songs/behringer-td-3/Acid Pattern 4.seq",
         "/data/songs/behringer-td-3/Acid Pattern 5.seq"
       ],
-      "total": 49,
+      "total": 54,
       "dir": "/data/songs/behringer-td-3"
     },
     {
@@ -413,9 +413,11 @@
       "label": "core-design",
       "formatKey": "coreDesign",
       "files": [
-        "/data/songs/core-design/dynamite dux.core"
+        "/data/songs/core-design/action fighter.core",
+        "/data/songs/core-design/dynamite dux.core",
+        "/data/songs/core-design/rick dangerous.core"
       ],
-      "total": 1,
+      "total": 3,
       "dir": "/data/songs/core-design"
     },
     {
@@ -1451,9 +1453,11 @@
       "label": "infogrames",
       "formatKey": "infogrames",
       "files": [
-        "/data/songs/infogrames/advantage tennis-intro.dum"
+        "/data/songs/infogrames/advantage tennis-intro.dum",
+        "/data/songs/infogrames/bob4e.dum",
+        "/data/songs/infogrames/ranx.dum"
       ],
-      "total": 1,
+      "total": 3,
       "dir": "/data/songs/infogrames"
     },
     {
@@ -1647,10 +1651,14 @@
       "label": "maniacs-of-noise",
       "formatKey": "maniacsOfNoise",
       "files": [
+        "/data/songs/maniacs-of-noise/conspiracy - cracktro.mon",
+        "/data/songs/maniacs-of-noise/dragonwars-combat.mon",
         "/data/songs/maniacs-of-noise/gyroscope.mon",
-        "/data/songs/maniacs-of-noise/unreal flying.mon"
+        "/data/songs/maniacs-of-noise/mysterworlds-endofgame.mon",
+        "/data/songs/maniacs-of-noise/unreal flying.mon",
+        "/data/songs/maniacs-of-noise/unreal level 2.mon"
       ],
-      "total": 2,
+      "total": 6,
       "dir": "/data/songs/maniacs-of-noise"
     },
     {
@@ -3143,18 +3151,32 @@
           "Acid Pattern 9.seq",
           "Aphex Twin - Orphans.seq",
           "Armando - Downfall.seq",
+          "Boston 168 - Acid Morning.dbi",
+          "Boston 168 - Acid Morning.seq",
           "Charanjit Singh - Teen Ragas to a Disco Beat.seq",
+          "Cut & Paste - Forget It.dbi",
+          "Cut & Paste - Forget It.seq",
+          "DJ Misjah & DJ Timm - Acces.dbi",
           "DJ Misjah & DJ Timm - Acces.seq",
           "DJ Misjah - Keep Your Love.seq",
           "Daft Punk - Da Funk.seq",
+          "Donna Summer - I Fel Love.dbi",
           "Donna Summer - I Fel Love.seq",
+          "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline).dbi",
+          "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline).seq",
           "Emanuel Top - Rubicon.seq",
+          "Emmanuel Top - Tone.dbi",
+          "Emmanuel Top - Tone.seq",
           "Emmanuel Top - Turkish Bazar.dbi",
           "Emmanuel Top - Turkish Bazar.seq",
           "Eurythmics - Sweet Dreams 1.seq",
           "Eurythmics - Sweet Dreams 2.seq",
+          "Fatboy Slim - Everybody Needs A 303.dbi",
           "Fatboy Slim - Everybody Needs A 303.seq",
           "Hardfloor - Acperience.seq",
+          "Josh Wink - Are You There.dbi",
+          "Josh Wink - Are You There.seq",
+          "Josh Wink - Higher State Of Consciousness.dbi",
           "Josh Wink - Higher State Of Consciousness.seq",
           "Kai Trancid - Destructions.seq",
           "Lochi - London Acid City.seq",
@@ -3162,6 +3184,7 @@
           "Phuture ‎- Acid Traxx.seq",
           "Pink Floyd - 0n the Run.seq",
           "Planetary Assault System - In From The Night.seq",
+          "Publlic Energy - Three O Three.dbi",
           "Publlic Energy - Three O Three.seq",
           "Regal - Still Raving.seq",
           "Rob Threezy - Chicago On Acid.seq",
@@ -3175,8 +3198,10 @@
           "Stamatis Stabos - Acid Trinity.seq",
           "Tame Impala - Breathe Deeper.seq",
           "The KLF - What Time is Love.seq",
+          "The Prodigy - Claustrophobic String.dbi",
           "The Prodigy - Claustrophobic String.seq",
           "The Prodigy - Weather Experience.seq",
+          "The Pump Panel - Confusion (Blade).dbi",
           "The Pump Panel - Confusion (Blade).seq",
           "The Subjects Vs. Jeff Mills - Beyond (1993).seq",
           "Underground Ressistance - The Seawolf.seq",
@@ -3229,8 +3254,10 @@
           "black glass ][ - muzik0.670"
         ],
         "core-design": [
+          "action fighter.core",
           "dynamite dux.core",
-          "dynamite_dux.core"
+          "dynamite_dux.core",
+          "rick dangerous.core"
         ],
         "custommade": [
           "battle squadron hiscore.cm",
@@ -3756,7 +3783,10 @@
         "infogrames": [
           "advantage tennis-intro.dum",
           "advantage tennis-intro.ins",
-          "bob4e.dum"
+          "bob4.ins",
+          "bob4e.dum",
+          "ranx.dum",
+          "ranx.ins"
         ],
         "instereo!": [
           "fantasi8.is"
@@ -3848,8 +3878,12 @@
           "pseudofever.arp"
         ],
         "maniacs-of-noise": [
+          "conspiracy - cracktro.mon",
+          "dragonwars-combat.mon",
           "gyroscope.mon",
-          "unreal flying.mon"
+          "mysterworlds-endofgame.mon",
+          "unreal flying.mon",
+          "unreal level 2.mon"
         ],
         "mark-cooksey": [
           "grand_national-title.mc",
@@ -16965,18 +16999,32 @@
         "Acid Pattern 9.seq",
         "Aphex Twin - Orphans.seq",
         "Armando - Downfall.seq",
+        "Boston 168 - Acid Morning.dbi",
+        "Boston 168 - Acid Morning.seq",
         "Charanjit Singh - Teen Ragas to a Disco Beat.seq",
+        "Cut & Paste - Forget It.dbi",
+        "Cut & Paste - Forget It.seq",
+        "DJ Misjah & DJ Timm - Acces.dbi",
         "DJ Misjah & DJ Timm - Acces.seq",
         "DJ Misjah - Keep Your Love.seq",
         "Daft Punk - Da Funk.seq",
+        "Donna Summer - I Fel Love.dbi",
         "Donna Summer - I Fel Love.seq",
+        "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline).dbi",
+        "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline).seq",
         "Emanuel Top - Rubicon.seq",
+        "Emmanuel Top - Tone.dbi",
+        "Emmanuel Top - Tone.seq",
         "Emmanuel Top - Turkish Bazar.dbi",
         "Emmanuel Top - Turkish Bazar.seq",
         "Eurythmics - Sweet Dreams 1.seq",
         "Eurythmics - Sweet Dreams 2.seq",
+        "Fatboy Slim - Everybody Needs A 303.dbi",
         "Fatboy Slim - Everybody Needs A 303.seq",
         "Hardfloor - Acperience.seq",
+        "Josh Wink - Are You There.dbi",
+        "Josh Wink - Are You There.seq",
+        "Josh Wink - Higher State Of Consciousness.dbi",
         "Josh Wink - Higher State Of Consciousness.seq",
         "Kai Trancid - Destructions.seq",
         "Lochi - London Acid City.seq",
@@ -16984,6 +17032,7 @@
         "Phuture ‎- Acid Traxx.seq",
         "Pink Floyd - 0n the Run.seq",
         "Planetary Assault System - In From The Night.seq",
+        "Publlic Energy - Three O Three.dbi",
         "Publlic Energy - Three O Three.seq",
         "Regal - Still Raving.seq",
         "Rob Threezy - Chicago On Acid.seq",
@@ -16997,8 +17046,10 @@
         "Stamatis Stabos - Acid Trinity.seq",
         "Tame Impala - Breathe Deeper.seq",
         "The KLF - What Time is Love.seq",
+        "The Prodigy - Claustrophobic String.dbi",
         "The Prodigy - Claustrophobic String.seq",
         "The Prodigy - Weather Experience.seq",
+        "The Pump Panel - Confusion (Blade).dbi",
         "The Pump Panel - Confusion (Blade).seq",
         "The Subjects Vs. Jeff Mills - Beyond (1993).seq",
         "Underground Ressistance - The Seawolf.seq",
@@ -17077,8 +17128,10 @@
     },
     "/data/songs/core-design": {
       "siblings": [
+        "action fighter.core",
         "dynamite dux.core",
-        "dynamite_dux.core"
+        "dynamite_dux.core",
+        "rick dangerous.core"
       ]
     },
     "/data/songs/custommade": {
@@ -39957,7 +40010,10 @@
       "siblings": [
         "advantage tennis-intro.dum",
         "advantage tennis-intro.ins",
-        "bob4e.dum"
+        "bob4.ins",
+        "bob4e.dum",
+        "ranx.dum",
+        "ranx.ins"
       ]
     },
     "/data/songs/instereo!": {
@@ -40097,8 +40153,12 @@
     },
     "/data/songs/maniacs-of-noise": {
       "siblings": [
+        "conspiracy - cracktro.mon",
+        "dragonwars-combat.mon",
         "gyroscope.mon",
-        "unreal flying.mon"
+        "mysterworlds-endofgame.mon",
+        "unreal flying.mon",
+        "unreal level 2.mon"
       ]
     },
     "/data/songs/mark-cooksey": {
@@ -89854,7 +89914,6 @@
         "smus.annouami.zip",
         "smus.mmannami.zip",
         "smus.mmchaami.zip",
-        "smus.mmhasami.zip",
         "smus.mmhatami.zip",
         "smus.mmtkeami.zip",
         "smus.titleami.zip"
@@ -89867,7 +89926,6 @@
           "smus.annouami.zip",
           "smus.mmannami.zip",
           "smus.mmchaami.zip",
-          "smus.mmhasami.zip",
           "smus.mmhatami.zip",
           "smus.mmtkeami.zip",
           "smus.titleami.zip"
@@ -89886,10 +89944,7 @@
         "smus.Rocket_Ranger_SxLV.zip",
         "smus.Rocket_Ranger_SxMN.zip",
         "smus.Rocket_Ranger_SxNZ.zip",
-        "smus.Rocket_Ranger_SxPR.zip",
-        "smus.Rocket_Ranger_SxTO.zip",
-        "smus.Rocket_Ranger_SxWN.zip",
-        "smus.Rocket_Ranger_SxZP.zip"
+        "smus.Rocket_Ranger_SxPR.zip"
       ]
     },
     "/data/songs/sonix-music-driver/Bill_Williams_&_Bob_Lindstrom_&_Larry_Garner": {
@@ -89906,10 +89961,7 @@
           "smus.Rocket_Ranger_SxLV.zip",
           "smus.Rocket_Ranger_SxMN.zip",
           "smus.Rocket_Ranger_SxNZ.zip",
-          "smus.Rocket_Ranger_SxPR.zip",
-          "smus.Rocket_Ranger_SxTO.zip",
-          "smus.Rocket_Ranger_SxWN.zip",
-          "smus.Rocket_Ranger_SxZP.zip"
+          "smus.Rocket_Ranger_SxPR.zip"
         ]
       }
     },

@@ -338,10 +338,19 @@ export interface SFXExport {
   bpm: number;
 }
 
+/** What a TD-3 .seq cannot hold about its song; travels in the X.dbi beside it. */
+export interface DbiSongInfo {
+  title?: string;
+  author?: string;
+  description?: string;
+  bpm?: number;
+}
+
 export interface InstrumentExport {
   format: 'devilbox-instrument';
   version: string;
   instrument: InstrumentConfig;
+  song?: DbiSongInfo;
 }
 
 export interface ExportOptions {
@@ -407,8 +416,8 @@ export function exportSFX(
 }
 
 /** The .dbi file text for one instrument: the one writer every .dbi (instrument export, TD-3 sidecar) uses. */
-export function instrumentToDbiJson(instrument: InstrumentConfig, prettify = false): string {
-  const instrumentData: InstrumentExport = { format: 'devilbox-instrument', version: APP_VERSION, instrument };
+export function instrumentToDbiJson(instrument: InstrumentConfig, prettify = false, song?: DbiSongInfo): string {
+  const instrumentData: InstrumentExport = { format: 'devilbox-instrument', version: APP_VERSION, instrument, ...(song && { song }) };
   return prettify ? JSON.stringify(instrumentData, null, 2) : JSON.stringify(instrumentData);
 }
 
@@ -480,6 +489,16 @@ export async function importInstrument(file: File): Promise<InstrumentExport | n
     console.error('Failed to import instrument:', error);
     return null;
   }
+}
+
+/** The song block of a .dbi with every unusable value dropped; empty when the file has none. */
+export function dbiSongInfo(dbi: InstrumentExport | null | undefined): DbiSongInfo {
+  const raw = (dbi?.song ?? {}) as Record<keyof DbiSongInfo, unknown>;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
+  return {
+    title: text(raw.title), author: text(raw.author), description: text(raw.description),
+    bpm: typeof raw.bpm === 'number' && Number.isFinite(raw.bpm) && raw.bpm > 0 ? raw.bpm : undefined,
+  };
 }
 
 /**

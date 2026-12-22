@@ -5,7 +5,7 @@
 
 import type { TD3PatternData } from '@/midi/types';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import { instrumentToDbiJson } from './exporters';
+import { instrumentToDbiJson, type DbiSongInfo } from './exporters';
 import { encodeTD3Record } from '@/lib/import/TD3PatternLoader';
 
 // The .seq header every SynthTribe export carries (TD3PatternLoader: file layout), then the record word 00 70 00 00.
@@ -30,10 +30,10 @@ export function exportTD3PatternToSeq(data: TD3PatternData, base?: Uint8Array): 
 
 /**
  * The X.dbi sidecar written next to X.seq/X.sqs: the instrument the pattern's notes play, with every 303 knob,
- * waveform and Devil Fish setting (a .seq holds only steps). Null when no cell names an instrument the song has.
+ * waveform and Devil Fish setting, and the song's BPM and info when given (a .seq holds only steps). Null when no cell names an instrument the song has.
  */
-export function td3SidecarDbi(rows: ReadonlyArray<{ instrument?: number }>, instruments: readonly InstrumentConfig[], baseName: string): { name: string; data: Uint8Array } | null {
+export function td3SidecarDbi(rows: ReadonlyArray<{ instrument?: number }>, instruments: readonly InstrumentConfig[], baseName: string, song?: DbiSongInfo): { name: string; data: Uint8Array } | null {
   const id = rows.find((r) => (r.instrument ?? 0) > 0)?.instrument;
   const inst = instruments.find((i) => i.id === id);
-  return inst ? { name: `${baseName}.dbi`, data: new TextEncoder().encode(instrumentToDbiJson(inst)) } : null;
+  return inst ? { name: `${baseName}.dbi`, data: new TextEncoder().encode(instrumentToDbiJson(inst, false, song)) } : null;
 }

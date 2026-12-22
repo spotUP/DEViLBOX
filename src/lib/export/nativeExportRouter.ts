@@ -451,8 +451,11 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   { id: 'td3', matches: (s) => !!s.td3FileData,
     run: async (s, baseName) => {
       const { exportTD3PatternToSeq, td3SidecarDbi } = await import('./TD3PatternExporter');
-      // X.dbi beside X.seq carries the 303 sound; the .seq bytes stay what the hardware reads.
-      const dbi = td3SidecarDbi(s.patterns.flatMap((p) => p.channels[0]?.rows ?? []), s.instruments, baseName);
+      const { useProjectStore } = await import('@/stores/useProjectStore');
+      const { author, description } = useProjectStore.getState().metadata;
+      // X.dbi beside X.seq carries the 303 sound, BPM and song info; the .seq bytes stay what the hardware reads.
+      const dbi = td3SidecarDbi(s.patterns.flatMap((p) => p.channels[0]?.rows ?? []), s.instruments, baseName,
+        { title: s.name, author, description, bpm: s.initialBPM });
       const companions = dbi ? [dbi] : undefined;
       if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.td3FileData!.slice(0)), filename: `${baseName}.seq`, warnings: [], companions };
       const { trackerPatternToTD3Steps } = await import('@/midi/sysex/TD3PatternTranslator');

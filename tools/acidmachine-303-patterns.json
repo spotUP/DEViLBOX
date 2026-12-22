@@ -1,0 +1,58 @@
+[
+  {"url": "https://acidmachine.de/patterns/access-20", "use": "sound", "file": "DJ Misjah & DJ Timm - Acces", "author": "DJ Tim & Misjah", "title": "Access", "bpm": 134, "knobs": {"waveform": 1, "cutoff": 7, "resonance": 11, "envMod": 8, "decay": 3, "accent": 2}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-15 17:32:42", "note": "", "steps": "A:1 A:2 A:1 AU:1 A/A:1 A:1 A:1 A:2 A:1 A:1 AU:1 A:1 A/A:2 A:1 A:1 A:2"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/i-feel-love-11", "use": "sound", "file": "Donna Summer - I Fel Love", "author": "Donna Summer", "title": "I feel love", "bpm": 120, "knobs": {"waveform": 2, "cutoff": 8, "resonance": 1, "envMod": 9, "decay": 6, "accent": 8}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2023-02-10 11:19:11", "note": "You can program it with 8 Steps or 16 Steps.\n\nYou can play the original Bass-Melody in Pitchmode by Playing\nC, D#, F, G", "steps": "C/A:1 C2/A:1 C/A:1 C2/A:1 GD/A:1 G/A:1 A#D/A:1 A#/A:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/confusion-19", "use": "sound", "file": "The Pump Panel - Confusion (Blade)", "author": "New Order", "title": "Confusion", "bpm": 120, "knobs": {"waveform": 1, "cutoff": 8, "resonance": 7, "envMod": 7, "decay": 7, "accent": 1}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-15 16:19:04", "note": "Blade Bassline", "steps": "G:1 G:2 G:2 G:1 A#:0 GD:1 GD:1 A#:3 A#D:1 A#:3 A#:1 A#:2 A#:1 A#:1 A#:3 A#:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/claustrophobic-sting-43", "use": "info", "file": "The Prodigy - Claustrophobic String", "author": "The Prodigy", "title": "Claustrophobic Sting", "bpm": 120, "knobs": {"waveform": 1, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-26 06:34:21", "note": "", "steps": "F:2 F#/S:1 F#:1 F#:1 F#U/S:1 C#:1 F#U/A:1 FU/A:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/eveybody-needs-a-303-17", "use": "info", "file": "Fatboy Slim - Everybody Needs A 303", "author": "Fatboy Slim", "title": "Eveybody needs a 303", "bpm": 127, "knobs": {"waveform": 1, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-15 09:13:16", "note": "", "steps": "D/AS:1 D/A:1 C#/A:1 D/A:1 G/A:1 D/A:1 DU/A:1 D/A:1 C#U/A:1 D/A:1 FU/A:1 D/A:1 A/A:1 C#U/A:1 DU/A:1 C#U/A:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/higher-state-of-consciousness-1", "use": "info", "file": "Josh Wink - Higher State Of Consciousness", "author": "Josh Wink", "title": "Higher State of Consciousness", "bpm": 120, "knobs": {"waveform": 2, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2023-02-10 11:19:11", "note": "Saved from https://de.scribd.com/document/379019949/Famous-TB-303-Patterns-pdf#", "steps": "G/S:1 GD:1 G/S:1 G/S:1 G:1 G:1 B:1 G:1 B:1 G/S:1 G:1 B:1 G/S:1 G/S:1 G:1 B:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/three-o-three-47", "use": "info", "file": "Publlic Energy - Three O Three", "author": "Public Energy", "title": "Three o Three", "bpm": 133, "knobs": {"waveform": 2, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-26 06:47:16", "note": "", "steps": "-:3 A/S:1 A/S:1 A:1 -:3 -:3 C:1 -/A:3 A:1 -:3 A:1 -:3 A:1 DU:1 EU/A:1 GU:1"},
+    {"group": "I", "slot": "2 A", "date": "2026-03-26 06:49:45", "note": "", "steps": "-:3 G/A:1 -:3 A#:1 -:3 -:3 -:3 A#:1 -:3 A#U/S:1 A#U:1 A#U:1 G#:1 -:3 A#U:1 -:3"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/turkish-bazar-16", "use": "keep", "file": "Emmanuel Top - Turkish Bazar", "author": "Emmanuel Top", "title": "Turkish Bazar", "bpm": 135, "knobs": {"waveform": 2, "cutoff": 6, "resonance": 11, "envMod": 1, "decay": 11, "accent": 11}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2023-02-13 19:14:58", "note": "Die letzte 1/16 Note klingt eventuell besser wenn man sie einzeln auf einer zweiten 303 spielt und hier weg lässt.", "steps": "C:1 C:1 C:1 C#:1 C:1 C:1 C:1 C#U/S:1 C:1 C:1 C:1 C#:1 C:1 C:1 C:1 C#U/AS:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/acid-morning-10", "use": "song", "file": "Boston 168 - Acid Morning", "author": "Boston 168", "title": "Acid Morning", "bpm": 120, "knobs": {"waveform": 1, "cutoff": 1, "resonance": 7, "envMod": 5, "decay": 7, "accent": 11}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2023-02-10 11:19:11", "note": "", "steps": "AD/AS:1 A/S:1 AD/S:1 A/S:1 AD/AS:1 A/A:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/amphetamine-silent-breed-remix-bassline-2", "use": "song", "file": "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline)", "author": "Drax Ltd II", "title": "Amphetamine (Silent Breed Remix) (Bassline)", "bpm": 142, "knobs": {"waveform": 1, "cutoff": 11, "resonance": 1, "envMod": 11, "decay": 11, "accent": 11}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2023-02-10 11:19:11", "note": "Bass Pattern 1/4", "steps": "C/S:1 C2U:1 C/AS:1 C2U/S:1 C/S:1 C2U:1 C/AS:1 C2U/S:1 C/S:1 C2U:1 C/AS:1 C2U/S:1 C/S:1 C2U:1 C/AS:1 C2U/S:1"},
+    {"group": "I", "slot": "2 A", "date": "2023-02-10 11:19:11", "note": "Bass Pattern 2/4", "steps": "GD/S:1 GU:1 GD/AS:1 GU/S:1 GD/S:1 GU:1 GD/AS:1 GU/S:1 GD/S:1 GU:1 GD/AS:1 GU/S:1 GD/S:1 GU:1 GD/AS:1 GU/S:1"},
+    {"group": "I", "slot": "3 A", "date": "2023-02-10 11:19:11", "note": "Bassline Pattern 3/4", "steps": "A#D/S:1 A#U:1 A#D/AS:1 A#U/S:1 A#D/S:1 A#U:1 A#D/AS:1 A#U/S:1 A#D/S:1 A#U:1 A#D/AS:1 A#U/S:1 A#D/S:1 A#U:1 A#D/AS:1 A#U/S:1"},
+    {"group": "I", "slot": "4 A", "date": "2023-02-10 11:19:11", "note": "Bassline Pattern 4/4", "steps": "FD/S:1 FU:1 FD/AS:1 FU/S:1 FD/S:1 FU:1 FD/AS:1 FU/S:1 FD/S:1 FU:1 FD/AS:1 FU/S:1 FD/S:1 FU:1 FD/AS:1 FU/S:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/are-you-there-44", "use": "song", "file": "Josh Wink - Are You There", "author": "Josh Wink", "title": "Are you there", "bpm": 120, "knobs": {"waveform": 1, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-26 06:36:01", "note": "", "steps": "D#U:1 DU:1 C#U:1 DU:1 EU/S:1 E/S:1 E:1 D#U/S:1 C2/S:1 D#U:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/forget-it-45", "use": "song", "file": "Cut & Paste - Forget It", "author": "Cut & Paste", "title": "Forget it", "bpm": 120, "knobs": {"waveform": 1, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-26 06:41:19", "note": "", "steps": "A#D/S:1 A#D:1 A#/S:1 A#:1 FD/S:1 FD:1 F/S:1 F:1 G#/S:1 G#:1 F:1 G#/S:1 G#:1 F:1 A#/S:1 A#:1"},
+    {"group": "I", "slot": "2 A", "date": "2026-03-26 06:44:03", "note": "", "steps": "A#D/S:1 A#D:1 A#/S:1 A#:1 A#D/S:1 A#D:1 D/S:1 D:1 D#/S:1 D#:1 E/S:1 E:1 F/S:1 F:1 FD/S:1 FD/S:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/tone-15", "use": "song", "file": "Emmanuel Top - Tone", "author": "Emmanuel Top", "title": "Tone", "bpm": 120, "knobs": {"waveform": 1, "cutoff": 1, "resonance": 11, "envMod": 1, "decay": 11, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2023-02-12 12:32:11", "note": "", "steps": "C/A:1 C/A:1 C2/A:1 C/A:1 C/A:1 C2/A:1 C/A:1 C/A:1 C2/A:1 C/A:1 C/A:1 C2/A:1 C/A:1 C/A:1 C2/A:1 C/A:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/amphetamine-silent-breed-remix-melody-6", "use": "open", "file": null, "author": "Drax Ltd II", "title": "Amphetamine (Silent Breed Remix) (Melody)", "bpm": 120, "knobs": {"waveform": 2, "cutoff": 11, "resonance": 1, "envMod": 11, "decay": 11, "accent": 1}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2023-02-10 11:19:11", "note": "Melody 1/4\n\nPattern 1 (TUNING +3 semitones (C=D#))", "steps": "AD:1 A:1 -:2 AD:1 AU:1 -:2 AD:1 C2U:1 AD:1 A:1 -:2 AD:1 AU:1 -:2 AD:1 C2U:1"},
+    {"group": "I", "slot": "2 A", "date": "2023-02-10 11:19:11", "note": "Melody 2/4\n\nPattern 1 (TUNING +3 semitones (C=D#))", "steps": "ED:1 E:1 -:2 ED:1 EU:1 -:2 ED:1 GU:1 ED:1 E:1 -:2 ED:1 EU:1 -:2 ED:1 GU:1"},
+    {"group": "I", "slot": "3 A", "date": "2023-02-10 11:19:11", "note": "Melody 3/4\n\nPattern 1 (TUNING +3 semitones (C=D#))", "steps": "GD:1 G:1 -:2 GD:1 GU:1 -:2 GD:1 A#U:1 GD:1 G:1 -:2 GD:1 GU:1 -:2 GD:1 A#U:1"},
+    {"group": "I", "slot": "4 A", "date": "2023-02-10 11:19:11", "note": "Melody 4/4\n\nPattern 1 (TUNING +3 semitones (C=D#))", "steps": "DD:1 D:1 -:2 DD:1 DU:1 -:2 DD:1 FU:1 DD:1 D:1 -:2 DD:1 DU:1 -:2 DD:1 FU:1"}
+  ]},
+  {"url": "https://acidmachine.de/patterns/funalogue-35", "use": "open", "file": null, "author": "Hardfloor", "title": "Funalogue", "bpm": 140, "knobs": {"waveform": 1, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+    {"group": "I", "slot": "1 A", "date": "2026-03-15 19:58:40", "note": "", "steps": "AD/AS:1 AD/S:1 AD:1 AD/S:1 DU/S:1 DU:1 EU/S:1 EU:1 EU:1 GU/AS:1 GU:1 DU:1"},
+    {"group": "I", "slot": "2 A", "date": "2026-03-15 19:53:19", "note": "", "steps": "-:2 -:2 AU/A:1 AD/AS:1 AD:1 DU:1 D#U/S:1 D#U:1 EU:1 GU/AS:1 GU:1 A:0"},
+    {"group": "I", "slot": "3 A", "date": "2026-03-15 20:01:33", "note": "", "steps": "AD:1 -:2 -:2 AD:1 -:2 -:2 G:1 -:2 A:1 AD:1 -:2 E:1"},
+    {"group": "I", "slot": "4 A", "date": "2026-03-15 20:03:41", "note": "", "steps": "-:2 -:2 E:1 -:2 -:2 E:1 G:1 -:2 A:1 CD:1 -:2 CU:1"}
+  ]}
+]

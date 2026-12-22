@@ -1,7 +1,7 @@
 /**
  * TD-3 .seq import and export against the hardware record layout (sources: TD3PatternLoader header).
- * Ground truth: the published step sheet of "Armando - Downfall", and the 50 SynthTribe .seq files in
- * public/data/songs/behringer-td-3.
+ * Ground truth: the published step sheet of "Armando - Downfall", and the .seq files in
+ * public/data/songs/behringer-td-3 (50 from SynthTribe, 5 written by tools/build-acidmachine-303.ts).
  */
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'fs';
@@ -20,9 +20,10 @@ const DIR = join(__dirname, '../../../../public/data/songs/behringer-td-3');
 const FILES = readdirSync(DIR).filter((f) => f.endsWith('.seq')).sort();
 const load = async (name: string) => {
   const bytes = new Uint8Array(readFileSync(join(DIR, name)));
-  const pattern = (await parseTD3File(bytes.slice().buffer)).patterns[0];
+  const { patterns } = await parseTD3File(bytes.slice().buffer);
+  const [pattern] = patterns;
   const cells = td3StepsToTrackerCells(pattern.steps, TD3_FILE_BASE_OCTAVE);
-  return { bytes, pattern, cells };
+  return { bytes, patterns, pattern, cells };
 };
 const byteAt = (b: Uint8Array, o: number) => (b[o] << 4) | b[o + 1];
 
@@ -42,7 +43,7 @@ describe('TD-3 .seq loader', () => {
     })).toEqual(sheet);
   });
 
-  it('has 50 files', () => expect(FILES.length).toBe(50));
+  it('has 55 files', () => expect(FILES.length).toBe(55));
 
   // The replayer names the row with xmNoteToNoteName and DB303Synth.triggerAttack turns that name into noteToMidi.
   it('puts every note at the MIDI pitch the TD-3 plays: stored pitch + 12', async () => {
@@ -83,13 +84,18 @@ describe('TD-3 .seq export', () => {
   it('writes every file of the folder back byte for byte, from the steps and from the tracker grid', async () => {
     const bad: string[] = [];
     for (const name of FILES) {
-      const { bytes, pattern, cells } = await load(name);
-      const head = { group: 0, pattern: 0, triplet: pattern.triplet, activeSteps: pattern.length };
-      const fromSteps = exportTD3PatternToSeq({ ...head, steps: pattern.steps });
-      const { steps } = trackerPatternToTD3Steps(cells, TD3_FILE_BASE_OCTAVE);
-      const fromGrid = exportTD3PatternToSeq({ ...head, steps });
-      if (Buffer.compare(fromSteps, bytes) !== 0) bad.push(`${name} (steps)`);
-      if (Buffer.compare(fromGrid, bytes) !== 0) bad.push(`${name} (grid)`);
+      const { bytes, patterns } = await load(name);
+      expect(bytes.length, name).toBe(32 + patterns.length * 114);
+      for (const pattern of patterns) {
+        const at = 32 + pattern.index * 114;
+        const want = Buffer.concat([bytes.subarray(0, 32), bytes.subarray(at, at + 114)]);
+        const head = { group: 0, pattern: 0, triplet: pattern.triplet, activeSteps: pattern.length };
+        const fromSteps = exportTD3PatternToSeq({ ...head, steps: pattern.steps });
+        const { steps } = trackerPatternToTD3Steps(td3StepsToTrackerCells(pattern.steps, TD3_FILE_BASE_OCTAVE), TD3_FILE_BASE_OCTAVE);
+        const fromGrid = exportTD3PatternToSeq({ ...head, steps });
+        if (Buffer.compare(fromSteps, want) !== 0) bad.push(`${name} ${pattern.name} (steps)`);
+        if (Buffer.compare(fromGrid, want) !== 0) bad.push(`${name} ${pattern.name} (grid)`);
+      }
     }
     expect(bad).toEqual([]);
   });

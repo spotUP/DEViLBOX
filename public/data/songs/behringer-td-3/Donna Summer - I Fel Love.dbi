@@ -1,0 +1,105 @@
+{
+  "format": "devilbox-instrument",
+  "version": "1.0.13678",
+  "instrument": {
+    "id": 1,
+    "name": "TB-303",
+    "type": "synth",
+    "synthType": "TB303",
+    "tb303": {
+      "engineType": "db303",
+      "volume": 1,
+      "oscillator": {
+        "type": "sawtooth",
+        "pulseWidth": 0,
+        "subOscGain": 0,
+        "subOscBlend": 1,
+        "waveformBlend": 0
+      },
+      "filter": {
+        "cutoff": 0.7,
+        "resonance": 0
+      },
+      "filterEnvelope": {
+        "envMod": 0.8,
+        "decay": 0.5
+      },
+      "accent": {
+        "amount": 0.7
+      },
+      "slide": {
+        "time": 0.162,
+        "mode": "exponential"
+      },
+      "overdrive": {
+        "amount": 0
+      },
+      "devilFish": {
+        "enabled": true,
+        "normalDecay": 0.5,
+        "accentDecay": 0.057,
+        "softAttack": 0.25,
+        "accentSoftAttack": 0.1,
+        "passbandCompensation": 0.09,
+        "resTracking": 0.257,
+        "filterInputDrive": 0.169,
+        "filterSelect": 0,
+        "diodeCharacter": 1,
+        "duffingAmount": 0.03,
+        "filterFmDepth": 0,
+        "lpBpMix": 0,
+        "filterTracking": 0,
+        "stageNLAmount": 0,
+        "ensembleAmount": 0,
+        "korgEnabled": false,
+        "oversamplingOrder": 2,
+        "accentSweepEnabled": true,
+        "sweepSpeed": "normal",
+        "highResonance": false,
+        "muffler": "off",
+        "vegDecay": 0.5,
+        "vegSustain": 0
+      },
+      "lfo": {
+        "enabled": false,
+        "waveform": 0,
+        "rate": 0,
+        "contour": 0,
+        "pitchDepth": 0,
+        "pwmDepth": 0,
+        "filterDepth": 0,
+        "stiffDepth": 0
+      },
+      "chorus": {
+        "enabled": false,
+        "mode": 0,
+        "mix": 0.5
+      },
+      "phaser": {
+        "enabled": false,
+        "rate": 0.5,
+        "depth": 0.7,
+        "feedback": 0,
+        "mix": 0
+      },
+      "delay": {
+        "enabled": false,
+        "time": 3,
+        "feedback": 0.3,
+        "tone": 0.5,
+        "mix": 0,
+        "stereo": 0.5
+      }
+    },
+    "defaultOctave": 2,
+    "effects": [],
+    "volume": -6,
+    "pan": 0
+  },
+  "song": {
+    "title": "I feel love",
+    "author": "Donna Summer",
+    "description": "Pattern Group I, Pattern 1 A, entered 2023-02-10 11:19:11\nYou can program it with 8 Steps or 16 Steps.\n\nYou can play the original Bass-Melody in Pitchmode by Playing\nC, D#, F, G\n\nSource: https://acidmachine.de/patterns/i-feel-love-11",
+    "bpm": 120
+  }
+}
