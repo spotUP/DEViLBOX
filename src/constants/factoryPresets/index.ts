@@ -60,6 +60,7 @@ export { MODULE_PRESETS } from './module';
 
 // Import them for use in aggregation below
 import { BASS_PRESETS } from './bass';
+import { SID_BANK_PRESETS, sidPresetGroup } from './sidPresets';
 import { LEAD_PRESETS } from './lead';
 import { PAD_PRESETS } from './pad';
 import { DRUM_PRESETS } from './drum';
@@ -154,6 +155,9 @@ const ODIN2_FACTORY_PRESETS: InstrumentPreset['config'][] = ODIN2_PRESETS.map((p
   return preset;
 });
 
+// SID banks: one submenu per group
+for (const p of SID_BANK_PRESETS) tagPresetGroup([p], { category: sidPresetGroup(p) ?? 'Lead' });
+
 // Wobble Bass: the synth's one preset list, one submenu per genre. The first three live in bass.ts.
 const WOBBLE_BASS_FACTORY_PRESETS: InstrumentPreset['config'][] = WOBBLE_BASS_PRESETS.map((p) => {
   const preset: InstrumentPreset['config'] = {
@@ -215,6 +219,7 @@ export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   // Up Rough Softsynth Golden Era kit, derived from its one preset list
   ...UPROUGH_SOFTSYNTH_FACTORY_PRESETS,
   ...WOBBLE_BASS_FACTORY_PRESETS,
+  ...SID_BANK_PRESETS,
   // Odin2 bundled banks, derived from the one preset index
   ...ODIN2_FACTORY_PRESETS,
   ...PLAITS_FACTORY_PRESETS,

@@ -24,6 +24,7 @@ import { OIDOS_PRESETS } from './oidos';
 import { TUNEFISH_PRESETS } from './tunefish';
 import { WAVESABRE_SLAUGHTER_PRESETS, WAVESABRE_FALCON_PRESETS } from './wavesabre';
 import { GTULTRA_PRESETS } from './gtultra';
+import { sidSynthPresets } from '../factoryPresets/sidPresets';
 
 export function getPresetsForSynthType(synthType: SynthType): SynthPreset[] {
   switch (synthType) {
@@ -76,7 +77,8 @@ export function getPresetsForSynthType(synthType: SynthType): SynthPreset[] {
     case 'GTUltraSynth':
       return GTULTRA_PRESETS;
     default:
-      return [];
+      // The SID banks: the same list as the factory presets (factoryPresets/sidPresets.ts)
+      return sidSynthPresets(synthType) ?? [];
   }
 }
 
