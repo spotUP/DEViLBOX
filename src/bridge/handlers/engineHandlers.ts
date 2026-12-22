@@ -8,6 +8,7 @@ import { NUADE_FORMATS } from '../../engine/nuade/nuadeFormats';
 import { ENGINE_PICKER_FORMATS, enginePickerRowsByPrefKey } from '../../engine/nuade/enginePickerFormats';
 import { displayChoiceFor, effectiveFormatEngine, engineChoicesFor, explicitFormatEngine } from '../../engine/nuade/nuadeRouting';
 import { switchFormatEngine } from '../../lib/song/switchFormatEngine';
+import { skipStartupJingle } from '../../lib/startup/startupSequence';
 import type { FormatEngineChoice } from '../../types/formatEngine';
 
 export function getFormatEngines(params: Record<string, unknown> = {}): Record<string, unknown> {
@@ -38,6 +39,7 @@ export async function setFormatEngine(params: Record<string, unknown>): Promise<
   const engine = String(params.engine ?? '') as FormatEngineChoice | 'default';
   const prefKey = NUADE_FORMATS[format]?.prefKey ?? (enginePickerRowsByPrefKey(format).length > 0 ? format : null);
   if (!prefKey) return { error: `unknown format ${format}: use a preference key or a nuade player id (get_format_engines lists them)` };
+  skipStartupJingle();
   const r = await switchFormatEngine(prefKey, engine);
   if (!r.switched) return { error: r.error };
   return { ok: true, prefKey, stored: r.stored, reopened: r.reopened };

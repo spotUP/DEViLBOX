@@ -15,9 +15,9 @@ const transport = vi.hoisted(() => ({
   setCurrentRow: vi.fn((r: number) => { transport.currentRow = r; }),
   play: vi.fn(async () => undefined),
 }));
-vi.mock('@stores/useTransportStore', () => ({ useTransportStore: { getState: () => transport } }));
-vi.mock('@/stores/useTransportStore', () => ({ useTransportStore: { getState: () => transport } }));
-vi.mock('../../../stores/useTransportStore', () => ({ useTransportStore: { getState: () => transport } }));
+vi.mock('@stores/useTransportStore', () => ({ useTransportStore: { getState: () => transport, subscribe: () => () => undefined } }));
+vi.mock('@/stores/useTransportStore', () => ({ useTransportStore: { getState: () => transport, subscribe: () => () => undefined } }));
+vi.mock('../../../stores/useTransportStore', () => ({ useTransportStore: { getState: () => transport, subscribe: () => () => undefined } }));
 vi.mock('@/engine/TrackerReplayer', () => ({ getTrackerReplayer: () => ({}), peekTrackerReplayer: () => null }));
 vi.mock('@engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));

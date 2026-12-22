@@ -28,6 +28,7 @@ vi.mock('../handlers/readHandlers', spyModule);
 vi.mock('../handlers/writeHandlers', spyModule);
 vi.mock('../handlers/analysisHandlers', spyModule);
 vi.mock('../handlers/voiceHandlers', spyModule);
+vi.mock('../handlers/slicerHandlers', spyModule);
 vi.mock('../handlers/generatorHandlers', spyModule);
 vi.mock('../handlers/engineHandlers', spyModule);
 vi.mock('../handlers/djHandlers', spyModule);

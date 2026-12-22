@@ -7,7 +7,7 @@
  * 2. BROWSER: Connects as WS client to port 4003 (no path). Receives
  *    BridgeRequests, executes handlers, sends back BridgeResponses.
  * 3. MCP SUBPROCESS: Claude CLI spawns an MCP server subprocess which
- *    connects to ws://localhost:4003/mcp. Its BridgeRequests are forwarded
+ *    connects to ws://127.0.0.1:4003/mcp. Its BridgeRequests are forwarded
  *    to the browser, and responses are routed back.
  *
  * CLIENT mode: If port 4003 is already taken, connects as a WS client
@@ -46,21 +46,22 @@ let server: http.Server;
 let wss: WebSocketServer;
 let mode: 'server' | 'client' | 'none' = 'none';
 
-/** True when a WebSocket handshake may reach the relay: only browser pages on localhost take the browser slot. */
-export function acceptsConnection(origin: string | undefined, url: string): boolean {
-  return !origin || LOCAL_ORIGIN.test(origin)
-    || url.startsWith('/mcp') || url.startsWith('/controller') || url.startsWith('/probe');
+/**
+ * True when a WebSocket handshake may reach the relay, on every path: the relay runs scripts in the open page.
+ * A browser always sends its page's Origin, so a missing one is a program on this computer (MCP subprocess, tools).
+ */
+export function acceptsConnection(origin: string | undefined): boolean {
+  return !origin || LOCAL_ORIGIN.test(origin);
 }
 
-export function startRelay(): void {
+export function startRelay(): http.Server {
   server = http.createServer();
   wss = new WebSocketServer({
     server,
     // A hosted page (devilbox.uprough.net) dials ws://localhost too; keep it off this relay, which runs scripts. Its way in is the paired agent helper (helper.ts).
-    // No Origin = non-browser client (MCP subprocess); /mcp, /controller, /probe keep their behaviour.
-    verifyClient: ({ origin, req }: { origin: string; req: http.IncomingMessage }) => {
-      if (acceptsConnection(origin, req.url ?? '')) return true;
-      console.error(`[mcp-bridge] Refused hosted origin ${origin}`);
+    verifyClient: ({ origin }: { origin: string }) => {
+      if (acceptsConnection(origin)) return true;
+      console.error(`[mcp-bridge] Refused origin ${origin}`);
       return false;
     },
   });
@@ -248,10 +249,12 @@ export function startRelay(): void {
     }
   });
 
-  server.listen(PORT, () => {
+  // Loopback only: no other machine reaches it. A page that dials localhost falls back from ::1 to 127.0.0.1.
+  server.listen(PORT, '127.0.0.1', () => {
     mode = 'server';
-    console.error(`[mcp-bridge] WebSocket relay listening on ws://localhost:${PORT}`);
+    console.error(`[mcp-bridge] WebSocket relay listening on ws://127.0.0.1:${PORT}`);
   });
+  return server;
 }
 
 /**
@@ -268,7 +271,7 @@ export function connectAsClient(): void {
     // Starts fast so a fresh Express boot is picked up immediately.
     const delay = retries === 0 ? 500 : Math.min(500 * 2 ** retries, 10_000);
     setTimeout(() => {
-      const ws = new WebSocket(`ws://localhost:${PORT}/mcp`);
+      const ws = new WebSocket(`ws://127.0.0.1:${PORT}/mcp`);
 
       ws.on('open', () => {
         retries = 0;

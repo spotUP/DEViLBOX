@@ -18,6 +18,9 @@
  *   update value replaces the current value;
  * - an `undefined` update value changes nothing.
  *
+ * With `replaceLists` every list in the update replaces the current one
+ * (`update_instrument`).
+ *
  * The inputs are never mutated.
  */
 
@@ -36,18 +39,18 @@ function isPatchList(value: unknown): value is (PlainObject | null | undefined)[
     && value.every((entry) => entry === null || entry === undefined || isPlainObject(entry));
 }
 
-export function mergePartialUpdate(current: unknown, update: unknown): unknown {
+export function mergePartialUpdate(current: unknown, update: unknown, replaceLists = false): unknown {
   if (update === undefined) return current;
 
   if (isPlainObject(update) && isPlainObject(current)) {
     const merged: PlainObject = { ...current };
     for (const key of Object.keys(update)) {
-      merged[key] = mergePartialUpdate(current[key], update[key]);
+      merged[key] = mergePartialUpdate(current[key], update[key], replaceLists);
     }
     return merged;
   }
 
-  if (isPatchList(update) && Array.isArray(current)) {
+  if (!replaceLists && isPatchList(update) && Array.isArray(current)) {
     const length = Math.max(current.length, update.length);
     const merged: unknown[] = [];
     for (let i = 0; i < length; i++) {

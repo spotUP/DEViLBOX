@@ -2803,9 +2803,9 @@ export function createMcpServer({ callBrowser = relayCallBrowser, allowTool }: {
 
   server.tool(
     'open_share',
-    'Open a share link the way a visitor tab does: the song loads without autoplay and the Play prompt shows. Accepts the full URL or only its #share= hash. Read the song back (get_song_info) to confirm it loaded.',
+    'Open a share link the way a visitor tab does: the song loads without autoplay and the Play prompt shows. Accepts the full URL, its /s/<name>-<id> path or a #share= hash. Read the song back (get_song_info) to confirm it loaded.',
     {
-      link: z.string().describe('Share URL or #share=... hash'),
+      link: z.string().describe('Share URL, /s/... path or #share=... hash'),
     },
     (p) => call('open_share', p),
   );

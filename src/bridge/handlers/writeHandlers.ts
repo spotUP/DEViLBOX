@@ -24,7 +24,7 @@ import { opnbFirstChannel, isOpnbChipType } from '../../engine/furnace-dispatch/
 import { DIV_INS_ADPCMA, DIV_INS_ADPCMB } from '../../lib/export/FurnaceInstrumentEncoder';
 import { useProjectStore } from '../../stores/useProjectStore';
 import { useSynthErrorStore } from '../../stores/useSynthErrorStore';
-import { closeStartDialog } from '../../lib/startup/startupSequence';
+import { closeStartDialog, skipStartupJingle } from '../../lib/startup/startupSequence';
 import { getGlobalRegistry } from '../../hooks/useGlobalKeyboardHandler';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { suppressFormatChecks, restoreFormatChecks, getActiveFormatLimits, channelCountIsFixed } from '../../lib/formatCompatibility';
@@ -449,6 +449,7 @@ export async function newSong(params: Record<string, unknown> = {}): Promise<Rec
   const format = typeof params.format === 'string' ? params.format : undefined;
   const preset = typeof params.preset === 'string' ? params.preset : undefined;
   if (format && preset) return { ok: false, error: 'Pass format or preset, not both' };
+  skipStartupJingle();
   if (format) {
     const formats = listNewSongFormats();
     if (!formats.some((f) => f.formatId === format)) {
@@ -1527,7 +1528,12 @@ export function updateInstrument(params: Record<string, unknown>): Record<string
   const newType = updates?.synthType as SynthType | undefined;
   const refusal = newType && current && newType !== current.synthType ? synthRefusal(newType) : null;
   if (refusal) return { ok: false, error: refusal };
-  useInstrumentStore.getState().updateInstrument(id, updates);
+  // The store merges one level only: settings nested deeper (wobbleBass.osc2) are merged here.
+  const currentFields = current as unknown as Record<string, unknown>;
+  const merged = Object.fromEntries(
+    Object.entries(updates ?? {}).map(([key, value]) => [key, mergePartialUpdate(currentFields[key], value, true)]),
+  );
+  useInstrumentStore.getState().updateInstrument(id, merged);
   return { ok: true };
 }
 
@@ -1967,6 +1973,7 @@ export async function loadFile(params: Record<string, unknown>): Promise<Record<
     const format = detectFormatFromContent(filename, bytes);
     const subsong = (params.subsong as number) ?? 0;
 
+    skipStartupJingle();
     const opened = await openSong(
       { kind: 'bytes', name: filename, bytes: arrayBuffer, companions: companionFiles.size > 0 ? companionFiles : undefined },
       {
