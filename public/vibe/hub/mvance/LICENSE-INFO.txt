@@ -1,0 +1,8 @@
+Name: JT-80x0
+Author: Kris (bk40-home)
+Licence: GPL-3.0
+Source: https://github.com/bk40-home/M-vance @ v2.8.1
+Source commit URL: https://github.com/bk40-home/M-vance/tree/v2.8.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/mvance
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

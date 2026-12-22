@@ -1,0 +1,10 @@
+{
+ "version": "v0.3.1",
+ "description": "Two drones you play by shaping them, from a glowing hum to harsh, self-oscillating sound: virtual-analog waves or six Mutable Instruments Plaits engines, with Rings strings ringing in sympathy. Preset",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 2238,
+ "installs7": 256,
+ "hubUrl": "https://thefirmwarehub.com/firmware/niagara/"
+}

@@ -1,0 +1,7 @@
+Name: HADAL-1
+Author: Polystellarflow
+Licence: MPL-2.0
+Source: https://github.com/sparky480v/hadal-1/tree/v1.0.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/hadal1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

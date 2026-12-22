@@ -1,0 +1,7 @@
+Name: Little Piano
+Author: Kester Simm
+Licence: Apache-2.0
+Source: https://github.com/kesi03/little-piano
+Firmware hub page: https://play.thefirmwarehub.com/firmware/little-piano-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

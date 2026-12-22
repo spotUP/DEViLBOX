@@ -1,0 +1,10 @@
+{
+ "version": "v2.4",
+ "description": "SLOOP with a visual four-operator FM engine after Floyd Steinberg's 4-OP idea: an ADSR per operator, seven pages, a live oscilloscope that draws the envelopes as you play.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 130,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/floyd/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "v1.3.3",
+ "description": "A generative ambient machine after Music for Airports: it plays itself from the start, breathing voices, bells on tape loops of unequal length, a gliding bass. You do not perform it, you tend it.",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 6805,
+ "installs7": 701,
+ "hubUrl": "https://thefirmwarehub.com/firmware/amb/"
+}

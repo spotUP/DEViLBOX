@@ -1,0 +1,7 @@
+Name: DROVER
+Author: CU_STE
+Licence: Apache-2.0
+Source: https://github.com/stephencummins/vibe-drover
+Firmware hub page: https://play.thefirmwarehub.com/firmware/drover-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

@@ -1,0 +1,8 @@
+Name: Ombak
+Author: Lunar Eclipse Forge
+Licence: GPL-3.0
+Source: https://github.com/MadMooneyham/Ombak @ v1.3
+Source commit URL: https://github.com/MadMooneyham/Ombak/tree/v1.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/ombak
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

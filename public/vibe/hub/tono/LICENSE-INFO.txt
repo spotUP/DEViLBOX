@@ -1,0 +1,8 @@
+Name: Tono
+Author: Pietro Bolcato
+Licence: GPL-3.0
+Source: https://github.com/pietrobolcato/tono @ v0.98-opt
+Source commit URL: https://github.com/pietrobolcato/tono/tree/v0.98-opt
+Firmware hub page: https://play.thefirmwarehub.com/firmware/tono
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

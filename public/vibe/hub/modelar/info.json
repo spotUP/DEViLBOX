@@ -1,0 +1,10 @@
+{
+ "version": "v0.3",
+ "description": "A semi-modular drone synth played like a Kaoss Pad: four oscillators modulating each other through eight routings, and keys that move a cursor on an XY pad instead of playing notes: white keys are poi",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 88,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/modelar/"
+}

@@ -1,0 +1,7 @@
+Name: SPAMPY
+Author: Spampy-Droid
+Licence: GPL-3.0
+Source: https://github.com/Spampy-Droid/SPAMPY-0.0-r949/tree/v2.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/spampy
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

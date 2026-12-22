@@ -1,0 +1,7 @@
+Name: KRACHT
+Author: S.Kracht
+Licence: GPL-3.0-or-later
+Source: https://github.com/Kracht/kracht-vibe
+Firmware hub page: https://play.thefirmwarehub.com/firmware/kracht-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

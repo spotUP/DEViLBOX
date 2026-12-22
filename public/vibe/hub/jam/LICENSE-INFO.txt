@@ -1,0 +1,7 @@
+Name: Jam Playground
+Author: Bob Perry
+Licence: GPL-3.0
+Source: https://github.com/BunnyOrchard/jam-playground/tree/jam-1.2.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/jam
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

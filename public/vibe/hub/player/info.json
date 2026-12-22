@@ -1,0 +1,10 @@
+{
+ "version": "2.8",
+ "description": "MP3 / WAV player and DJ · list · play, skip, stop · volume, bass, mid, high · spectrum · DJ: two decks, crossfader, headphone cue, sync, pitch",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": ""
+}

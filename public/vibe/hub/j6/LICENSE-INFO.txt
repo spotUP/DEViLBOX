@@ -1,0 +1,8 @@
+Name: J6
+Author: JackieAlacrity2373
+Licence: MPL-2.0
+Source: https://github.com/JackieAlacrity2373/fm1-j6 @ 36f033fe8f
+Source commit URL: https://github.com/JackieAlacrity2373/fm1-j6/tree/36f033fe8f
+Firmware hub page: https://play.thefirmwarehub.com/firmware/j6
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

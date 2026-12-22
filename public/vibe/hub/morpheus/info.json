@@ -1,0 +1,10 @@
+{
+ "version": "1.0.0",
+ "description": "A pattern sequencer after Reason's Matrix: up to four channels of MIDI sequence data out, and a few voices built in to build the patterns with.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 15,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/morpheus/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "v1.6.2",
+ "description": "A generative dub techno machine that plays itself from the moment it is on: chord stabs into a tape echo, FM pings, a sub bass on five grooves, a ducking kick, crackle, and an eight-bar arrangement wi",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 2196,
+ "installs7": 260,
+ "hubUrl": "https://thefirmwarehub.com/firmware/dub/"
+}

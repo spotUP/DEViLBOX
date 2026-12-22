@@ -1,0 +1,10 @@
+{
+ "version": "0.18.0-preview",
+ "description": "The complete Mutable Dreams 2.1 on VIBE FM: 47 pages, 271 Biomes, Itinera dreams, the Mutable Dreams FM radio, 16 performance pads, a stage with all pages, stems, DAW parameters and its own Editor page with the whole Biome library.",
+ "native": true,
+ "generative": true,
+ "untested": false,
+ "installs": 4934,
+ "installs7": 513,
+ "hubUrl": "https://thefirmwarehub.com/firmware/mutable/"
+}

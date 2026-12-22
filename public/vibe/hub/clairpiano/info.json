@@ -1,0 +1,10 @@
+{
+ "version": "v1.1",
+ "description": "A tap-played modern Pianola for the FM-1. Pick from 87 classic piano rolls and tap any key to perform every phrase at your own rhythm and touch — or hit PLAY and punch in live Pocket-Operator-style te",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 20,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/clairpiano/"
+}

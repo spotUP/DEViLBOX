@@ -1,0 +1,10 @@
+{
+ "version": "1.2.5",
+ "description": "Acid and dirty electro bass machine: 16 styles, GEN / MUTATE, DIRTY LAB, sidechain & squelch from IN 1",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 147,
+ "installs7": 40,
+ "hubUrl": "https://thefirmwarehub.com/firmware/dfdacidengine/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "1.1.1",
+ "description": "A generative synth groovebox that flies you through an ASCII tunnel",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/halation/"
+}

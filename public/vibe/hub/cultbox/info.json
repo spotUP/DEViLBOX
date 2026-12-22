@@ -1,0 +1,10 @@
+{
+ "version": "v1.2",
+ "description": "A three-channel groovebox: a Polivoks-style duophonic synth (PLVKS), an Elka-style sample drum machine with a step sequencer, and a dub siren, with BBD echoes, per-channel character effects, arp, scal",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 55,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/cultbox/"
+}

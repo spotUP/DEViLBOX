@@ -1,0 +1,8 @@
+Name: Faded Signal
+Author: A.V. (AveyCole)
+Licence: GPL-3.0
+Source: https://github.com/aveycole/faded-signal-fm1 @ v3.7
+Source commit URL: https://github.com/aveycole/faded-signal-fm1/tree/v3.7
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fadedsignal
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

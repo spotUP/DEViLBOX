@@ -1,0 +1,10 @@
+{
+ "version": "v2.6.0",
+ "description": "A three-oscillator monosynth in the spirit of the classic Moogs: a 24 dB/octave ladder filter, two contours, 100 factory patches, an arpeggiator, a sequencer and MIDI. Built on Felucca.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 6457,
+ "installs7": 769,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fmini/"
+}

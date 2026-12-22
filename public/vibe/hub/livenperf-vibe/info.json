@@ -1,0 +1,10 @@
+{
+ "version": "0.2",
+ "description": "Live-performance firmware: songs, setlist and SHOW mode, 20+ sound engines (from SLOOP / Felucca)",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/livenperf/"
+}

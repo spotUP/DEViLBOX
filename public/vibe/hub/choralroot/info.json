@@ -1,0 +1,10 @@
+{
+ "version": "v0.46",
+ "description": "A Telepathic Orchid-style chord instrument: one hand plays roots, the other shapes chords; voicings, performance modes, bass and a looper.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 3086,
+ "installs7": 189,
+ "hubUrl": "https://thefirmwarehub.com/firmware/choralroot/"
+}

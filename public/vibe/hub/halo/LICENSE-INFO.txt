@@ -1,0 +1,7 @@
+Name: HALO
+Author: zvenson
+Licence: GPL-3.0
+Source: https://github.com/zvenson/halo
+Firmware hub page: https://play.thefirmwarehub.com/firmware/halo
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

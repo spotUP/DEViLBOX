@@ -1,0 +1,8 @@
+Name: Clipper
+Author: isod89
+Licence: GPL-3.0
+Source: https://github.com/isod89/clipper-fm1 @ v1.3.1
+Source commit URL: https://github.com/isod89/clipper-fm1/tree/v1.3.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/clipper
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

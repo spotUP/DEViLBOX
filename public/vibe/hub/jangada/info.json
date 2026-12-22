@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.1",
+ "description": "Dark, industrial, Brazilian: drones that breathe, ten engines (6-op FM, a superwave analog with a ladder filter), four tracks, a mod matrix, live effects.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 133,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/jangada/"
+}

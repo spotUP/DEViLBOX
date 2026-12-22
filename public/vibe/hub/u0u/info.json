@@ -1,0 +1,10 @@
+{
+ "version": "v0.3",
+ "description": "A drum machine for the FM-1: 16 steps, 11 synthesized drums, and a step FX engine on the master bus where each effect lands only on the steps you choose. Patterns chain into a song, and it follows you",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/u0u/"
+}

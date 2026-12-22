@@ -1,0 +1,7 @@
+Name: Nauclerus
+Author: Mr. Roboto
+Licence: GPL-3.0
+Source: https://github.com/Mr-Roboto/nauclerus/tree/v1.1.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/nauclerus
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

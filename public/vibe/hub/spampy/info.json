@@ -1,0 +1,10 @@
+{
+ "version": "v1.2-r080",
+ "description": "SPAMPY 1.1: five-track synthwave FM-1 firmware with 170 synth presets, 44 drum kits including KAVINSKY, scenes, effects, 10 synthwave/atmospheric arpeggiators, extended envelope controls, corrected MI",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 2104,
+ "installs7": 235,
+ "hubUrl": "https://thefirmwarehub.com/firmware/spampy/"
+}

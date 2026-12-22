@@ -1,0 +1,10 @@
+{
+ "version": "v1.3.0-tutorialtime",
+ "description": "You're making acid, baby! Smash that LFO button until you hear something you like, and then twist those knobs! Now with 100% more FX! A truly trippy experience! Built on Chipbox.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 272,
+ "installs7": 10,
+ "hubUrl": "https://thefirmwarehub.com/firmware/smileyface/"
+}

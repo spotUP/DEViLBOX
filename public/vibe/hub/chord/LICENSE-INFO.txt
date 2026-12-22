@@ -1,0 +1,7 @@
+Name: fm1-chord
+Author: math0ne
+Licence: GPL-3.0
+Source: https://github.com/math0ne/fm1-chord/tree/v0.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/chord
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

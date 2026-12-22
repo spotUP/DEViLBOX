@@ -1,0 +1,10 @@
+{
+ "version": "v0.10.1",
+ "description": "Twelve singers, from Jerry the monk to Snider the punk, each in its own voice: MonkSynth's formant voices, played with velocity and pressure from the FM-1's own keys.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 669,
+ "installs7": 86,
+ "hubUrl": "https://thefirmwarehub.com/firmware/monk/"
+}

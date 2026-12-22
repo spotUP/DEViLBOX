@@ -1,0 +1,8 @@
+Name: Monohull
+Author: Mark White
+Licence: GPL-3.0
+Source: https://github.com/markterm/monohull @ v0.2.0
+Source commit URL: https://github.com/markterm/monohull/tree/v0.2.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/monohull
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

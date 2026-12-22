@@ -1,0 +1,7 @@
+Name: FMLOOP
+Author: Evan
+Licence: MIT
+Source: https://github.com/ewlusky/fmloop-fm1/tree/v2.2.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fmloop-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

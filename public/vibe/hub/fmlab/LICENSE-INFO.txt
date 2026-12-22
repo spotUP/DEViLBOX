@@ -1,0 +1,8 @@
+Name: FM Lab
+Author: Jake Smith
+Licence: GPL-3.0
+Source: https://github.com/jsmith13/fm_lab @ v1.4.0
+Source commit URL: https://github.com/jsmith13/fm_lab/tree/v1.4.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fmlab
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

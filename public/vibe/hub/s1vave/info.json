@@ -1,0 +1,10 @@
+{
+ "version": "2.0",
+ "description": "8-voice virtual analog tweak synth with 64-step sequencer",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 791,
+ "installs7": 65,
+ "hubUrl": "https://thefirmwarehub.com/firmware/s1vave/"
+}

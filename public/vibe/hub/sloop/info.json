@@ -1,0 +1,10 @@
+{
+ "version": "v2.8.5",
+ "description": "A live groovebox: tracks, layers, a step sequencer, song mode, punch-in effects and samples, played on the FM-1 in real time.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 22763,
+ "installs7": 2585,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sloop/"
+}

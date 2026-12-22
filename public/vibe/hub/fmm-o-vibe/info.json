@@ -1,0 +1,10 @@
+{
+ "version": "0.2.0",
+ "description": "Drone/doom split-keyboard instrument: chord stack + sustaining solo, sampled attacks, modeled saturation, real cabinet IRs, generative evolution, audio-in channel with IR and FX.",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 8,
+ "installs7": 8,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fmmo/"
+}

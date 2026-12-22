@@ -1,0 +1,7 @@
+Name: ZP12
+Author: zvenson
+Licence: GPL-3.0
+Source: https://github.com/zvenson/zp12
+Firmware hub page: https://play.thefirmwarehub.com/firmware/zp12n
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

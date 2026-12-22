@@ -1,0 +1,10 @@
+{
+ "version": "v8.0.2",
+ "description": "Chords after the Orchid, with controls made for the FM-1: one key plays a chord with a bass note. Also 27 scales, an arpeggiator, a sequencer with drums and a song mode, and a pixel flower that grows",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 4492,
+ "installs7": 476,
+ "hubUrl": "https://thefirmwarehub.com/firmware/coralflower/"
+}

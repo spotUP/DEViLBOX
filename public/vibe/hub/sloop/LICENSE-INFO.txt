@@ -1,0 +1,7 @@
+Name: SLOOP
+Author: isod89
+Licence: GPL-3.0
+Source: https://github.com/isod89/sloop-fm1/tree/v2.8.5
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sloop
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,10 @@
+{
+ "version": "v1.1",
+ "description": "A generative ambient firmware. FM voices through a tape echo and a plate play by themselves in seven worlds that exist nowhere. You steer from outside: a key offers something to a hidden state, the kn",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 33,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/paperlagoon/"
+}

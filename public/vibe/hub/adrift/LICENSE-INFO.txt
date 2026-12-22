@@ -1,0 +1,8 @@
+Name: Adrift
+Author: Romain Guy
+Licence: MPL-2.0
+Source: https://github.com/romainguy/adrift @ 72d5ed0f19
+Source commit URL: https://github.com/romainguy/adrift/tree/72d5ed0f19
+Firmware hub page: https://play.thefirmwarehub.com/firmware/adrift
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

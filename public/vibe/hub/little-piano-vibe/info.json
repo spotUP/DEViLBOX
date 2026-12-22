@@ -1,0 +1,10 @@
+{
+ "version": "1.4.61",
+ "description": "Little Piano is a non-sampled physical-model piano recording system: three detuned strings per note, nonlinear hammers, sympathetic and duplex resonance, soundboard and cabinet modes, pedal/key mechanics, five virtual mic positions and 16 factory scenes.",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/little-piano/"
+}

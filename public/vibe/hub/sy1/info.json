@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.0",
+ "description": "A clone of the legendary Synth1 VST. One synth, bitimbral or quad-timbral, with the sounds split left and right for devices like the Circuit Tracks. 256 sounds on the device, 3,000+ in the Patch Manag",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 13,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sy1/"
+}

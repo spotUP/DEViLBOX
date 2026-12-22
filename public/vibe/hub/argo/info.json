@@ -1,0 +1,10 @@
+{
+ "version": "v1.8.8",
+ "description": "A Felucca expansion with 8 patterns/track, 128 steps/pattern, pattern chain, per-step patch switching, chord and generative modes, and different synth engines and effects. No samples.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 10,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/argo/"
+}

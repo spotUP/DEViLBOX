@@ -1,0 +1,10 @@
+{
+ "version": "v0.3",
+ "description": "A PS1-era jungle break chopper: royalty-free Amens in sixteen slices on the keys, twenty-two effects held on the black keys in two rows (rolls, reverse, vinyl break, freeze, stutter, tape stop, wash)",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 49,
+ "installs7": 32,
+ "hubUrl": "https://thefirmwarehub.com/firmware/affine/"
+}

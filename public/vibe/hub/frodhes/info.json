@@ -1,0 +1,10 @@
+{
+ "version": "v0.9.19",
+ "description": "Physically modelled electric pianos (tine and reed types), vibraphone and marimba. No samples. 14 voices, drive, tremolo or wah, phaser, chorus, delay and reverb, tap tempo and MIDI clock, an arpeggia",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 435,
+ "installs7": 35,
+ "hubUrl": "https://thefirmwarehub.com/firmware/frodhes/"
+}

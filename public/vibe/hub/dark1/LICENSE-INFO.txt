@@ -1,0 +1,7 @@
+Name: DARK-1
+Author: Polystellarflow
+Licence: GPL-3.0
+Source: https://github.com/sparky480v/Dark-1/tree/v1.0.7
+Firmware hub page: https://play.thefirmwarehub.com/firmware/dark1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

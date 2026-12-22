@@ -1,0 +1,10 @@
+{
+ "version": "v1.14",
+ "description": "An ambient space-drone synth that plays itself until you do. Drone voices drift in and out, a far-off voice sings, and the sound glides from scene to scene as an eclipse crosses the screen. Every key",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 636,
+ "installs7": 68,
+ "hubUrl": "https://thefirmwarehub.com/firmware/penumbra/"
+}

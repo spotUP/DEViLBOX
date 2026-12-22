@@ -1,0 +1,8 @@
+Name: Penumbra
+Author: Lunar Eclipse Forge
+Licence: GPL-3.0
+Source: https://github.com/MadMooneyham/Penumbra @ v1.14
+Source commit URL: https://github.com/MadMooneyham/Penumbra/tree/v1.14
+Firmware hub page: https://play.thefirmwarehub.com/firmware/penumbra
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

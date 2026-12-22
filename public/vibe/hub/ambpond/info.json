@@ -1,0 +1,10 @@
+{
+ "version": "v0.1.2",
+ "description": "A generative garden pond. Switch it on and it plays itself: breathing voices, water drops, a gliding bass and quiet drips, with echo and reverb. Nine pieces, from a quiet pond to rain and thunder. Pic",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 121,
+ "installs7": 38,
+ "hubUrl": "https://thefirmwarehub.com/firmware/ambpond/"
+}

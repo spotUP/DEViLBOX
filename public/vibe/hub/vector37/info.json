@@ -1,0 +1,10 @@
+{
+ "version": "v0.3.2",
+ "description": "An orbiting overtone synth: four corners of two overtone generators each, a sun on a path and a moon around it decide how much of each you hear; the knobs shape the selected planet. Made for the SMK-3",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 92,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/vector37/"
+}

@@ -1,0 +1,7 @@
+Name: SLOOP DX7 Banks
+Author: majnikool
+Licence: GPL-3.0
+Source: https://github.com/majnikool/sloop-fm1/tree/v2.5-b28-test
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sloopbanks
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

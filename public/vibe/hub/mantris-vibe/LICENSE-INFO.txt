@@ -1,0 +1,7 @@
+Name: MANTRIS
+Author: Xforsa
+Licence: MIT
+Source: https://github.com/Xforsa/mantris
+Firmware hub page: https://play.thefirmwarehub.com/firmware/mantris-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

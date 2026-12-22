@@ -1,0 +1,7 @@
+Name: Bigorna
+Author: Nuno Zimas
+Licence: GPL-3.0
+Source: https://github.com/nzimas/bigorna/tree/main
+Firmware hub page: https://play.thefirmwarehub.com/firmware/bigorna
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

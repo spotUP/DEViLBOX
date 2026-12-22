@@ -1,0 +1,8 @@
+Name: Mighty Arp
+Author: Moby Pixel
+Licence: MPL-2.0
+Source: https://github.com/NickCulbertson/FM1-Mighty-Arp @ 1283d872b3
+Source commit URL: https://github.com/NickCulbertson/FM1-Mighty-Arp/tree/1283d872b3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/mightyarp
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,7 @@
+Name: DFD ACID ENGINE
+Author: Polaris Sound Lab
+Licence: GPL-3.0-or-later
+Source: https://github.com/drophlex/DFD-ACID-ENGINE/tree/v1.8.2-da2-r14
+Firmware hub page: https://play.thefirmwarehub.com/firmware/dfd-acid-engine-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

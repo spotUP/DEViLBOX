@@ -1,0 +1,8 @@
+Name: MOSS-1
+Author: Theo Wecker
+Licence: MPL-2.0
+Source: https://github.com/theowecker/fm1-moss @ e5356834e0
+Source commit URL: https://github.com/theowecker/fm1-moss/tree/e5356834e0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/moss1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

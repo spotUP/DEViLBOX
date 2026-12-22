@@ -1,0 +1,7 @@
+Name: MNM-1
+Author: Veff
+Licence: GPL-3.0
+Source: https://github.com/galfaroth/mnm1/tree/v1.0.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/mnm1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

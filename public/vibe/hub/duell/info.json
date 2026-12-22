@@ -1,0 +1,10 @@
+{
+ "version": "v1.5.6",
+ "description": "A MULTIMORPHING bitimbral synth: two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. Ten engines with wavetables, twin filters, effects a",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 185,
+ "installs7": 7,
+ "hubUrl": "https://thefirmwarehub.com/firmware/duell/"
+}

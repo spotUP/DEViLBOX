@@ -1,0 +1,7 @@
+Name: Felucca [Salt]
+Author: Chance Roth (ChanceTheMaker)
+Licence: GPL-3.0
+Source: https://github.com/ChanceTheMaker/Felucca/tree/v0.9-salt14
+Firmware hub page: https://play.thefirmwarehub.com/firmware/salt
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

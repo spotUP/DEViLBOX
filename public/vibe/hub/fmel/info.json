@@ -1,0 +1,10 @@
+{
+ "version": "v1.3",
+ "description": "Mellotron-style tape sounds, coloured with effects and lo-fi tape: flutes, strings and choirs as on the old tape frames, played from the keys.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 659,
+ "installs7": 63,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fmel/"
+}

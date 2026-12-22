@@ -1,0 +1,10 @@
+{
+ "version": "2026.10.22",
+ "description": "A Yamaha CS-80 in spirit: eight voices of two channels, high- and low-pass filters in series, ring modulator, the touch response and 22 tones from the owner's manual. A sound module played over MIDI.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 546,
+ "installs7": 18,
+ "hubUrl": "https://thefirmwarehub.com/firmware/cs1/"
+}

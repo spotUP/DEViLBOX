@@ -1,0 +1,10 @@
+{
+ "version": "1.1",
+ "description": "A drone choir: a slow swarm and a vowel choir whose singers breathe – sing or play the flute through IN 1 / IN 2 into a reverb of its own",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 6,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/ison/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "v0.1.0",
+ "description": "Four synth and sampler tracks and a drum track on 14 engines, among them wavetable, 6-op FM, tape scrub, granular and a slicer; a 64-step sequencer, a chord progression generator, macros and sidechain",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 60,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/loomfm1/"
+}

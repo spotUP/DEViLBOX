@@ -1,0 +1,10 @@
+{
+ "version": "v3.11",
+ "description": "Turns the FM-1 into an endless ambient machine. Press REC and it composes a new piece in key: four layers, eleven generative sequencers and twenty-five sound engines, with shimmer, echo and tape, thre",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 223,
+ "installs7": 54,
+ "hubUrl": "https://thefirmwarehub.com/firmware/afterimages/"
+}

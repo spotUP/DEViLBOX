@@ -1,0 +1,10 @@
+{
+ "version": "mini-grain-1.0.0",
+ "description": "A granular synth on your FM-1: two polyphonic granular parts plus a drone and a pad, each with a filter, two LFOs and its own step sequencer, into a shared ping-pong delay and plate reverb. Seven samp",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 17,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/minigrain/"
+}

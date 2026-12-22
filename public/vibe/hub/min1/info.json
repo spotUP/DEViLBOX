@@ -1,0 +1,10 @@
+{
+ "version": "v0.2.2",
+ "description": "A tiny minimalist ensemble after Philip Glass: it starts playing when you switch on, you join whenever you like. In EASY mode every white key is a chord that fits. Four models, twenty pieces.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 127,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/min1/"
+}

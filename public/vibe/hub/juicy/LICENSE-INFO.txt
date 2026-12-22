@@ -1,0 +1,7 @@
+Name: Juicy
+Author: Daniel Gilbert
+Licence: GPL-3.0
+Source: https://github.com/DanielGilbert/Juicy/tree/v0.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/juicy
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

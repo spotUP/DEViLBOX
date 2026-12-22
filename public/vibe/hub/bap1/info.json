@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.15",
+ "description": "A boom bap beat machine. It plays from power-on: a keys loop chopped like a phrase off a record, a bass line, a horn hook and sampled drums. Twenty pieces, step sequencers for the drums, the bass and",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 15,
+ "installs7": 9,
+ "hubUrl": "https://thefirmwarehub.com/firmware/bap1/"
+}

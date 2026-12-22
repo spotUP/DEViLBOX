@@ -1,0 +1,10 @@
+{
+ "version": "v1.0",
+ "description": "A pocket symphony orchestra groovebox with strings, woodwinds, brass and percussion. Compose in piano roll or musical notation, conduct individual sections with articulations, dynamics and expression",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 20,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/conductor/"
+}

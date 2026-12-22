@@ -1,0 +1,10 @@
+{
+ "version": "v0.7.0",
+ "description": "A physically modelled kalimba: tines laid out like the real one, thumb-roll chords, mbira patterns, a sound hole to cover, grains, tape and a plate reverb. Play it in the browser first.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 588,
+ "installs7": 33,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fimba/"
+}

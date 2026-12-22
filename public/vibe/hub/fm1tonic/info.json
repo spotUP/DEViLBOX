@@ -1,0 +1,10 @@
+{
+ "version": "v1.9.12",
+ "description": "A Microtonic-style drum machine for the FM-1, nothing sampled: eight tracks with their own sound engine, step sequencer with p-locks and chance, patterns, song mode, reverb, delay, sidechain, MIDI and",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 68,
+ "installs7": 17,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fm1tonic/"
+}

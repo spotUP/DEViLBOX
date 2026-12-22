@@ -1,0 +1,10 @@
+{
+ "version": "v0.10.1",
+ "description": "A performance synth in the spirit of the 80s analogue film scores: walls of detuned saws, arps on either hand following MIDI clock, chords from one finger, a sidechain, a heartbeat as the groove, eigh",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 397,
+ "installs7": 94,
+ "hubUrl": "https://thefirmwarehub.com/firmware/strangersynth/"
+}

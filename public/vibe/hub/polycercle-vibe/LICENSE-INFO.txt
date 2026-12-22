@@ -1,0 +1,7 @@
+Name: POLYCERCLE
+Author: Polycercle
+Licence: GPL-3.0
+Source: https://github.com/agaricman/polycercle-vibe
+Firmware hub page: https://play.thefirmwarehub.com/firmware/polycercle-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

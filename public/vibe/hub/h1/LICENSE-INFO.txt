@@ -1,0 +1,8 @@
+Name: h1
+Author: Jake Handy
+Licence: MIT
+Source: https://github.com/jakehandy/h1 @ d239dbf213
+Source commit URL: https://github.com/jakehandy/h1/tree/d239dbf213
+Firmware hub page: https://play.thefirmwarehub.com/firmware/h1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

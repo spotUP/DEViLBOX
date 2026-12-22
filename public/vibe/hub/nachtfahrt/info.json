@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.2",
+ "description": "Generative 1970s Berlin School: two sequencers drift against each other over a drone, in eight endless pieces. Play a melody on the white keys and the lead answers it, takes it as its theme and grows",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 1864,
+ "installs7": 190,
+ "hubUrl": "https://thefirmwarehub.com/firmware/nachtfahrt/"
+}

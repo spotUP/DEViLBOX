@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.1",
+ "description": "An ambient instrument for live sessions: warm synths, spacious pads and delicate plucks over a generative Euclidean sequencer on one track, with delays and reverbs from spring to shimmer. Built on Fel",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 202,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/drift/"
+}

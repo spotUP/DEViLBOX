@@ -1,0 +1,10 @@
+{
+ "version": "1.7",
+ "description": "A generative Irish ambient instrument: harps in a jig's threes and a flute over a drone, with surf, wind and rain. Sixteen pieces play themselves for ever, eight of them a sound pack you can swap for your own; play along on the keys. The FM-1 firmware's engine, native. A fork of NACHTFAHRT (FartyPants), DUB-1 and AMB-1 (Charles Vestal)",
+ "native": true,
+ "generative": true,
+ "untested": false,
+ "installs": 830,
+ "installs7": 185,
+ "hubUrl": "https://thefirmwarehub.com/firmware/aisling/"
+}

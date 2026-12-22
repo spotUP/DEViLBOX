@@ -1,0 +1,7 @@
+Name: ZVAMPLER
+Author: zvenson
+Licence: GPL-3.0-or-later
+Source: not listed on the hub page
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sampler
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

@@ -1,0 +1,10 @@
+{
+ "version": "v1.8",
+ "description": "a four-band isolator with mute bands, a bipolar DJ filter, per-track echo throws, a tape echo and a siren voice. The bank: 180 genre presets, 38 kits and all 75 riddims of the Riddim Collection grid (",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 496,
+ "installs7": 93,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sloopdub/"
+}

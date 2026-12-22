@@ -1,0 +1,10 @@
+{
+ "version": "v1.0",
+ "description": "Generative ambient that plays itself, and you can steer it: swap the sounds of the pads, bells, bass, beats, lead and air, guide where it goes, or let it wander through 8 worlds. 27 melodic effects, s",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 243,
+ "installs7": 41,
+ "hubUrl": "https://thefirmwarehub.com/firmware/zenith1/"
+}

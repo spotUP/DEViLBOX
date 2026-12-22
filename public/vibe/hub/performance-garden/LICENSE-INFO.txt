@@ -1,0 +1,7 @@
+Name: Mutable Dreams · Performance Garden
+Author: Kid Bunka
+Licence: GPL-3.0-only
+Source: https://github.com/kidbee85-beep/mutable-dreams/tree/v2.5
+Firmware hub page: https://play.thefirmwarehub.com/firmware/performance-garden
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

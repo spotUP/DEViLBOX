@@ -1,0 +1,7 @@
+Name: Dark Funk Durcal Synt
+Author: Polaris Sound Lab
+Licence: GPL-3.0
+Source: https://github.com/drophlex/dark-funk-durcal-synt-fm1/tree/v1.8.2-dfd12
+Firmware hub page: https://play.thefirmwarehub.com/firmware/darkfunkdurcalsynt
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

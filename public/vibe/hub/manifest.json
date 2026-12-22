@@ -1,0 +1,4281 @@
+[
+ {
+  "id": "amb",
+  "name": "AMB-1",
+  "author": "Charles Vestal",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/charlesvestal/fm1-amb/tree/b552bd0b62",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/amb",
+  "bytes": 257889,
+  "sha256": "84904e01de3cbd585be837e699e84039ab6fe2b671661a732ffc513101479a2c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "fmini",
+  "name": "FMini-1",
+  "author": "Ruppert",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/ruppert/fmini-1/tree/v2.6.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fmini",
+  "bytes": 762941,
+  "sha256": "bde1e096008ff845948429114ef1dbac4af07e3a3124d83ce9913d9c63930e4e",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "clipper",
+  "name": "Clipper",
+  "author": "isod89",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/isod89/clipper-fm1/tree/v1.3.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/clipper",
+  "bytes": 785995,
+  "sha256": "87dc0c9cc78d2692a0b9ca574b273d4e382e6b252ff91aa131b2052aa0b461f2",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "frasil",
+  "name": "FRASIL",
+  "author": "Styves Goupil",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/styvesgoupil/frasil/tree/v3.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/frasil",
+  "bytes": 1000621,
+  "sha256": "ff4a32bb18de624e6688170f821a0c89b6c0bc952ed7ed357f8251f8fc566248",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "h1",
+  "name": "h1",
+  "author": "Jake Handy",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/jakehandy/h1/tree/d239dbf213",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/h1",
+  "bytes": 826653,
+  "sha256": "ab870e0e738d44e904336cc90dd358d1da7a332cd502c8ce21c426a53b69bf10",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "niagara",
+  "name": "Niagara Drift",
+  "author": "Evan Yerburgh",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/evanyerburgh/niagara-drift/tree/f6cc8f5617",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/niagara",
+  "bytes": 587666,
+  "sha256": "37a7f5948b4b95c38adb50e4c0012d82ba3974fac201431954466c1407aef39d",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "tonitor",
+  "name": "Tonitor",
+  "author": "Nuno Zimas",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/nzimas/tonitor/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/tonitor",
+  "bytes": 1102698,
+  "sha256": "8e28146bfa0d8b68161eb0ab6d29cd86c7aece87fe7477dd24b6fef53e156641",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "zen-1",
+  "name": "ZEN-1",
+  "author": "aceyprime",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/aceyprime/zen-1/tree/v1.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/zen-1",
+  "bytes": 805926,
+  "sha256": "36cfa8553b81d6d6a02590b099b4658a37438f5b1be40c13a04ee8a46e7d58dc",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "nachtfahrt",
+  "name": "NACHTFAHRT",
+  "author": "Cranky Man",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/FartyPants/fm1-nachtfahrt/tree/v1.0.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/nachtfahrt",
+  "bytes": 618016,
+  "sha256": "f8378334eae5f7284fbbb6734a607c1d6d703753b92944122ea3b0c888dd2f26",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "atek303",
+  "name": "ATEK303",
+  "author": "Animatek",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/animatek/FM1-Animatek/tree/atek303-v1.6.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/atek303",
+  "bytes": 351672,
+  "sha256": "3f7fc3c387161c815475434a253e10b55e518415d5fde003f793de9a4f7c400c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "guru600",
+  "name": "Guru-600",
+  "author": "Marc Massé",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MarcGoudy/guru-600/tree/v1.9.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/guru600",
+  "bytes": 1120813,
+  "sha256": "adb23c609f9475b1f1dfdd0e5821b3f4adb1ccaf4bb7af09dbeac1a8a8861130",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "offworld",
+  "name": "OFFWORLD",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/OFFWORLD/tree/v0.7.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/offworld",
+  "bytes": 365649,
+  "sha256": "c83908643781565856c598bc8519987d6d1eebb43452b43d136bf8370f611af2",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "monk",
+  "name": "MONK-1",
+  "author": "Charles Vestal",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/charlesvestal/fm1-monk/tree/7f4de9c94e",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/monk",
+  "bytes": 414499,
+  "sha256": "e28c087cf9bd63d963dcf89ce6158b1e8bc0fb7266ac16f6f21488604adbd045",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "fmel",
+  "name": "FMEL-1",
+  "author": "Antonio Altea",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/AntonioAltea/fmel-1/tree/v1.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fmel",
+  "bytes": 673401,
+  "sha256": "2af668e0498a4ba3900763fbcdcc119206c9e0392a43f4712c37a51825de61aa",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "penumbra",
+  "name": "Penumbra",
+  "author": "Lunar Eclipse Forge",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MadMooneyham/Penumbra/tree/v1.14",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/penumbra",
+  "bytes": 460566,
+  "sha256": "fd751d0133b78d4b8e591f15003ba04a0baf3b53a43215f10d96aee2eb84290d",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "fimba",
+  "name": "FiMba-1",
+  "author": "jadamsowers",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/jadamsowers/fm1-fimba/tree/838aa1d233",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fimba",
+  "bytes": 244333,
+  "sha256": "4701085e0b95d63ff0d2b1eb8abf76e0c3ad865c5c68e027a9658e07757a1d09",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "cs-1",
+  "name": "CS-1",
+  "author": "twochannels",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/twochannels/CS-1/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/cs-1",
+  "bytes": 168944,
+  "sha256": "e91bafe64a3f54f2f86c758b950314285ccd93da41ab8a70a799e1bdc6f76a9b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "frodhes",
+  "name": "Frodhes",
+  "author": "Leonardo Mirabal",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/leonardoMirabal/frodhes/tree/v0.9.20",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/frodhes",
+  "bytes": 754544,
+  "sha256": "76435de91d3999f8792c7697e318d669f5831f5b54a546d2625d1b0e25d22e58",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "golana",
+  "name": "Golana",
+  "author": "Gadlele",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Gadlele/Golana/tree/golana-v1.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/golana",
+  "bytes": 977458,
+  "sha256": "468d8e036a7feb4c307d4e4ac88e1b1bd2d6a2ff38243f94bbb7d3abfea7fd60",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "strangersynth",
+  "name": "STRANGER SYNTH",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/STRANGER_SYNTH/tree/v0.10.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/strangersynth",
+  "bytes": 357200,
+  "sha256": "d574fdb69dbe588be206d81cde44e5206b51eb0194068c54aa751a6176473d1b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "shineon",
+  "name": "Shine On",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zvenson/shineon/tree/9d72c820c3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/shineon",
+  "bytes": 330979,
+  "sha256": "7046ffce99c5b9b56f5bb65b35f1d46f9953ddf28a2cdf8333f0c5f157ff0e5c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "monodrone",
+  "name": "Monodrone",
+  "author": "Michael Monoeater",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/monoeater/FM-1_Monodrone/tree/cf18b27659",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/monodrone",
+  "bytes": 364021,
+  "sha256": "f26eb2e4ef4cd249dd5bbb14fa9f66d3d5176a8c1e5e7e03462092aac1aeed1b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "smileyface",
+  "name": "Smileyface",
+  "author": "pbarilla",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/pbarilla/smileyface/tree/340fe78786",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/smileyface",
+  "bytes": 270990,
+  "sha256": "f3632f6bad77565078865558a54c19d595dd4344cdda20ea9bbca4ea24698f56",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "artihive",
+  "name": "ARTIHIVE",
+  "author": "KHAV",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/KHAVld/ARTIHIVE/tree/artihive-2.0.7",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/artihive",
+  "bytes": 276281,
+  "sha256": "50f4a1683cf5b8eb6e0ced63d0b40409dc755ba346e646d2b8b0447fa2273794",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "caravel",
+  "name": "Caravel",
+  "author": "BonszaiMusic",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/bonszaimusic/caravel/tree/v2.2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/caravel",
+  "bytes": 1266215,
+  "sha256": "5e98ab4d51f9bb44d2c24d75a0cfc0c47e56e6903915458881d56332bf462848",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "fadedsignal",
+  "name": "Faded Signal",
+  "author": "A.V. (AveyCole)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/aveycole/faded-signal-fm1/tree/v3.7",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fadedsignal",
+  "bytes": 362021,
+  "sha256": "e3504fb5df8d0121efff2a933f1cf399c045bf9c02c168accf7a0e215fc3bbd2",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "grainpiano",
+  "name": "GRAIN PIANO",
+  "author": "swtdr34mz",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/GRAIN_PIANO/tree/v1.7.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/grainpiano",
+  "bytes": 561222,
+  "sha256": "e39dc44f1a205c5cd19a353b489aafd55db019e043ff3251cd3a9026d3359fb2",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "afterimages",
+  "name": "After Images",
+  "author": "TheGrizard",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/TheGrizard/After-Images/tree/3ff4281a4a",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/afterimages",
+  "bytes": 407408,
+  "sha256": "e34a86b89ed657300ff7b20d28112a126f5205707c320b6974d8259098b09b5c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "arcturus",
+  "name": "Arcturus S6",
+  "author": "Zeptosecond DSP",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zeptosecond-dsp/Arcturus-S6/tree/v1.7",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/arcturus",
+  "bytes": 317128,
+  "sha256": "8d135579af3e8d75ec2999ec3d66a5ea999f3ec3ac9ac9df6e1989c7e256d7a9",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "drift",
+  "name": "DRIFT",
+  "author": "FBNFRTG",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/FBNFRTG/drift-fm1/tree/v1.1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/drift",
+  "bytes": 706783,
+  "sha256": "c42cd374a4776ca2793effd5b7e3cb463cc55a4bd35556ded5d508506cc0e68b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "bunker",
+  "name": "Bunker Evolved",
+  "author": "Kid Bunka",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/kidbee85-beep/bunker-evolved/tree/c9bb0b1ac4a7dbb420a3f452fc75b705981ab0f4",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bunker",
+  "bytes": 1051342,
+  "sha256": "a27999776d9ccf8e260137f2f9142a2df384c0dc308b0b011c49228afae77387",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "duell",
+  "name": "DUELL",
+  "author": "OSCILL/R",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/oscillr/DUELL/tree/22c5c584e6",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/duell",
+  "bytes": 1232025,
+  "sha256": "4cd9a47da2b8d6a9dbb54dd467345bce325f41f937a894cc9a4e7ea8f82de696",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "scintilla",
+  "name": "Scintilla",
+  "author": "Joakim Eriksson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/joakimeriksson/scintilla-fm1/tree/276f501e31",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/scintilla",
+  "bytes": 195785,
+  "sha256": "88b1ada69a31c71c9a637eb4baf06c3abe75f57111caaa9ae2bda08f4f347146",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "abyss",
+  "name": "ABYSS",
+  "author": "Tentacle",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Tentacletunes/abyss/tree/v1.4",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/abyss",
+  "bytes": 324071,
+  "sha256": "4181dbb971d971eeb9dd03913f589a69355f6cb45f22c7d765ed7571db7ee7ed",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "carnac",
+  "name": "Carnac OS",
+  "author": "OrbVorgis",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/OwenKirby/carnac-os/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/carnac",
+  "bytes": 837813,
+  "sha256": "5c032ef3c8c0bcf6740fc5f9a23fae44f7653a7dbdc4f6237c4f1d16e071309c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "j6",
+  "name": "J6",
+  "author": "JackieAlacrity2373",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/JackieAlacrity2373/fm1-j6/tree/36f033fe8f",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/j6",
+  "bytes": 213984,
+  "sha256": "d9a0e422e3fb8e507d912eaba0b00e7b8f893c96dd337ba731a6c58680bb61b6",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "floyd",
+  "name": "SLOOP Floyd FM",
+  "author": "René Bohne",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/renebohne/sloop-fm1/tree/v2.4",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/floyd",
+  "bytes": 846630,
+  "sha256": "ccfd34d3d22e8e3a91f913978acbdd7d65a9c851464a8db0aaef974d2cc721dc",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "b3organ",
+  "name": "B3 ORGAN",
+  "author": "R-Jeb",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/R-Jeb/setBfree-fm1/tree/ec1dc71e7b",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/b3organ",
+  "bytes": 213611,
+  "sha256": "64abd408ed5b33504bcb59d77d82a0553f6af715679f29d395b381bc17c0ebc5",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "ambpond",
+  "name": "amb-pond",
+  "author": "superxor",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/superxor/amb-pond/tree/957fa034d9",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ambpond",
+  "bytes": 366556,
+  "sha256": "c88a685b375e44092456ca0147fd6b6db66050f7f3d6dc215e6005c68d785689",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "etch",
+  "name": "ETCH",
+  "author": "Joppe Sikken (SikkenWorks)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/SikkenWorks/ETCH/tree/V1.88",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/etch",
+  "bytes": 358677,
+  "sha256": "e3b76ebb06260840ab3e38f7fa84ea49851e07ae45bdc7877738da73ae049f88",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "moss1",
+  "name": "MOSS-1",
+  "author": "Theo Wecker",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/theowecker/fm1-moss/tree/e5356834e0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/moss1",
+  "bytes": 416487,
+  "sha256": "d180a1df972301fb2f471fa28edf65ce32d883cb30ed1cab16281dd348366f50",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "fm1800",
+  "name": "FM1-800",
+  "author": "morbious22",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/morbious22/FM1-800/tree/v0.12.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fm1800",
+  "bytes": 1100437,
+  "sha256": "9f37c4c3178f3c95c365bf2188fc4a01ec248cbb1f134bb59ba93a16d60fa601",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "textura",
+  "name": "Textura",
+  "author": "Leonardo Mirabal",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/leonardoMirabal/textura/tree/textura-v0.3.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/textura",
+  "bytes": 646168,
+  "sha256": "fc5646c6b7cde56a31f6317b8b4318941d9f66376750b5f5857aae3af5c1f8ba",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "rickwright",
+  "name": "Rick Wright",
+  "author": "Arctecto",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/rodrigoalbanovfx/rick-wright/tree/v0.16",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/rickwright",
+  "bytes": 338238,
+  "sha256": "56be1f16023ef7482ae8229da567b9b2f740bddf3250fc89d7b0576443234f5f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "ombak",
+  "name": "Ombak",
+  "author": "Lunar Eclipse Forge",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MadMooneyham/Ombak/tree/v1.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ombak",
+  "bytes": 307772,
+  "sha256": "1d402c9a5b4abe9af14d1cd4c58c191614a1ce753b8d76d2884e9735d3368f7f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "vector37",
+  "name": "Vector37",
+  "author": "genkigenki",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/genkigenki/Vector37",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/vector37",
+  "bytes": 565961,
+  "sha256": "ae05ff432bc6ab9d6bcceddb9867cb4b16cd72f84c8978ee9c189cf70211d596",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "opn1",
+  "name": "OPN-1",
+  "author": "putchdev",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/putchdev/opn-1/tree/v2.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/opn1",
+  "bytes": 209735,
+  "sha256": "26642302ab6a2e6776eff8d5a03b4fd8e9080690c93c1c6a39bf25344a3673c4",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "modelar",
+  "name": "MODELAR",
+  "author": "Hirakos",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/hirakos999/MODELAR/tree/89475ca258",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/modelar",
+  "bytes": 278896,
+  "sha256": "932007176a5706835df8fb6c5b9da2984fd2dbd95064f484d38a38645085b5bc",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "mope1",
+  "name": "MOPE-1",
+  "author": "slothpallas",
+  "licence": "GPL-3.0-only",
+  "sourceUrl": "https://github.com/slothpallas/mope-1/tree/v0.5.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/mope1",
+  "bytes": 464420,
+  "sha256": "835995083dce33ca36dad53e4680937e4b021894cfac24971c26de47e18d696b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "sid1",
+  "name": "SID-1",
+  "author": "putchdev",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/putchdev/sid-1/tree/v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sid1",
+  "bytes": 180287,
+  "sha256": "aa73153970d694ca4066d959cb14a74829bb35b4f658723002c3b918eb5a7c31",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "bytemania",
+  "name": "Bytemania",
+  "author": "lloyd (llozd)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/llozd/bytemania/tree/1e0347ac3a",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bytemania",
+  "bytes": 174566,
+  "sha256": "ebde6ce89c6577b8a14eb3b7ee110fd9c712b1ae6b38998d6949bac9abbef532",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "drne",
+  "name": "DRⓄNE",
+  "author": "PHRAGMENTS",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MatejGyarfas/drone-fm1/tree/v1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/drne",
+  "bytes": 229173,
+  "sha256": "c57c1d9bf41dd73a85fb96176d190dd6896a48954d446bded4fb30950aa9fa13",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "adrift",
+  "name": "Adrift",
+  "author": "Romain Guy",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/romainguy/adrift/tree/72d5ed0f19",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/adrift",
+  "bytes": 484429,
+  "sha256": "c78b69d9ec0d09c5c08a2f00465e02e71468d75520ca2d261b80dfc00924c0bf",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "gargoyle",
+  "name": "GARGOYLE",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/GARGOYLE/tree/v0.2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/gargoyle",
+  "bytes": 496707,
+  "sha256": "fd948aaa810118c7210ad1382e9ed803b0a97944c0a67ceb82b914b119475430",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "flat20",
+  "name": "FLAT-20",
+  "author": "Brandon Matthews",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/thenewwazoo/FLAT-20/tree/v0.6.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/flat20",
+  "bytes": 170651,
+  "sha256": "ab1c73df7e842d27969377114738d1f9cad56c036e5f3258902b60c95ae2dc69",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "pvox",
+  "name": "P-Vox",
+  "author": "HanzVolt",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/HanzVolt/P-Vox/tree/v1.3p-7869-fm1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/pvox",
+  "bytes": 243570,
+  "sha256": "6e553c7c34fe597298bc95b4c4cd0d4c9d91c37d38ba42e04374f5273e7161b8",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "sebastian",
+  "name": "SEBASTIAN",
+  "author": "Bradbury Apartments Instruments",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/Choom-engineering/JFM-SEBASTIAN/tree/v0.4.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sebastian",
+  "bytes": 281685,
+  "sha256": "d5ef8f206c7765df05b2bc046c1b2dbc65373915a3c65be8382c40b182013bde",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "tastywaves",
+  "name": "TastyWaves",
+  "author": "marksweiss",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/marksweiss/tastywaves/tree/v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/tastywaves",
+  "bytes": 709557,
+  "sha256": "496f060bd707dfebda40a093d0a16d95d157a83a1868feba0ddd76aa47e15e68",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "arpwav09",
+  "name": "ARP WAV 09",
+  "author": "Wav.09.02",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/wav0902/wav-fm1/tree/v1.0.9",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/arpwav09",
+  "bytes": 291611,
+  "sha256": "a42aa3ea37213ad2344e9ae052f2fb7ea7d534feede422dec24ef870043a6655",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "orbita",
+  "name": "ORBITA",
+  "author": "Polaris Sound Lab",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/drophlex/ORBITA/tree/626d51566c",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/orbita",
+  "bytes": 728013,
+  "sha256": "19d10ad2daa386a039210df8e23eb17d7bf4c06c0ff89daaecb488e7e2af00ef",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "spellbox",
+  "name": "SPELLBOX",
+  "author": "Philippe Jaccoud",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/pjac1810/spellbox/tree/v0.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/spellbox",
+  "bytes": 323505,
+  "sha256": "cbe21a8f8f95abd8ec13a0f51ade5c7b6fd70c3dca892f8cb0b688c9aa920643",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "samsara",
+  "name": "SAMSARA",
+  "author": "Tomorrow's Man",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/tomorrowsman/fm1-samsara/tree/f88dab1ada",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/samsara",
+  "bytes": 299593,
+  "sha256": "dde45ee6c87eaa1335d5ac6ae32a4d28a39444ec02576818e7729bf4c2bf2ada",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "estela",
+  "name": "ESTELA",
+  "author": "Carlos Lopez-Paez (based on AMB-1 by Charles Vestal)",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/carloslpf/estela/tree/fb923ef1dc",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/estela",
+  "bytes": 482987,
+  "sha256": "ac59138771fe510f7e87ab1d52b57530dc1d4ef96e04b5822e45df335cd7185e",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "davidschoirs",
+  "name": "David's choirs",
+  "author": "Alan Sapede",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/crystalin/fm1choirs/tree/v0.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/davidschoirs",
+  "bytes": 267276,
+  "sha256": "c4a00818c970f598c4a5256684d36ad0e0e76554b082e8629e120102ba866c27",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "hawkchua",
+  "name": "hawk-chua",
+  "author": "plieuwski",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Plieuw/hawk-chua/tree/v2.1.9",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/hawkchua",
+  "bytes": 421472,
+  "sha256": "b6e18050d9f336d9f474fbb1025c771d2cf567af5637d4f9e84f424afec9d22e",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "miniju08",
+  "name": "Mini-Ju08",
+  "author": "Stephane Schmitz",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/eldontyrellcorp/Mini-Ju08/tree/mini-ju08-1.00",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/miniju08",
+  "bytes": 1087496,
+  "sha256": "d7835bb509fa8a61e46ad79f286c572cfbfce2b1508c2d36422fe2d92c2cfa06",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "paperlagoon",
+  "name": "PaperLagoon",
+  "author": "hacha",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/hacha/paperlagoon/tree/6cdbb99948",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/paperlagoon",
+  "bytes": 304097,
+  "sha256": "2541d98870af5f370135d61119d21b715577226f728f8a93dcedf6ad167640b3",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "gator",
+  "name": "GATOR",
+  "author": "ivanvoid",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/npi3pak/fm1-gator/tree/v0.6",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/gator",
+  "bytes": 427888,
+  "sha256": "3a2eac375f1d4260670b4d1714caf1b3b7374e231f7c3ae7e8c893c3d9fb9558",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "mvance",
+  "name": "JT-80x0",
+  "author": "Kris (bk40-home)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/bk40-home/M-vance/tree/v2.8.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/mvance",
+  "bytes": 458955,
+  "sha256": "67332a689bca56b7dc6637e8315d885aa026d33e7f6cb5656c0749250af5df59",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "kittenrack",
+  "name": "Kitten Rack",
+  "author": "Black Kitten Devices",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/BlackKittenDevices/kitten-rack/tree/v1.5.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/kittenrack",
+  "bytes": 806600,
+  "sha256": "1cfcb4e94a115b8f9dafec3e10ad890533125939f13dedc6f0ab116a8877cd43",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "rupture",
+  "name": "RUPTURE",
+  "author": "Joppe Sikken (SikkenWorks)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/SikkenWorks/RUPTURE/tree/V2.1.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/rupture",
+  "bytes": 723902,
+  "sha256": "ae6a0e70234671604a271ff7df50ec179a27309863f6e974a279e1a73826bf17",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "nccnovationcircuitcompan",
+  "name": "NCC – Novation Circuit Companion",
+  "author": "Fenderberg",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/fenderberg/fm1-nc-companion/tree/v0.7",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/nccnovationcircuitcompan",
+  "bytes": 1017068,
+  "sha256": "177daef5ebecfd0b6fb079df429d35445bef094705eaba991e7b63d390b34171",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "clairpiano",
+  "name": "Clair Piano",
+  "author": "Simon Tokumine",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/tokumine/fm1-claire-piano/tree/83c7f17918",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/clairpiano",
+  "bytes": 526009,
+  "sha256": "d11cb84cfd9925ef73a47d8a3d216e6ac5e58455d35b1a0487e6d175ac144f2d",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "splitmilk",
+  "name": "SPLITMILK",
+  "author": "MammothCheese",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MammothCheese/SPLITMILK/tree/v1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/splitmilk",
+  "bytes": 318574,
+  "sha256": "6d4bfa1c4bf6c7f2f66d8673942c3ef5eb9552b06d0b678db0091dc4a06dc294",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "prophet67",
+  "name": "PROBLEM 6",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/PROBLEM-6/tree/v1.8.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/prophet67",
+  "bytes": 340568,
+  "sha256": "928f3c3f3c41acb6c7e554c690c7b57eabab212b7872d8e0d5c1d6e5d7336e9a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "organvave",
+  "name": "OrganVave",
+  "author": "Ruppert",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/ruppert/organvave/tree/v.1.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/organvave",
+  "bytes": 569880,
+  "sha256": "39c1f298325d6d6abdd67c01eb24c4277b839d774fc7ec62fadd692753fef797",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "minigrain",
+  "name": "Mini-Grain",
+  "author": "eldontyrellcorp",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/eldontyrellcorp/Mini-Grain/tree/mini-grain-1.0.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/minigrain",
+  "bytes": 310516,
+  "sha256": "0c1f1f66c0aeded505713b2616bd4451b0383b1cceec3aa0d87c20115197a160",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "unholy",
+  "name": "Unholy Union",
+  "author": "actuallysparky",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/actuallysparky/FM-1-Unholy-Union-generative-drone-firmware/tree/v0.2.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/unholy",
+  "bytes": 1024060,
+  "sha256": "ec68746f59bce2ed4d4a2acc036079b5d5ddcf7918e3d5877f2f3f19b81b1a77",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "mightyarp",
+  "name": "Mighty Arp",
+  "author": "Moby Pixel",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/NickCulbertson/FM1-Mighty-Arp/tree/1283d872b3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/mightyarp",
+  "bytes": 400203,
+  "sha256": "88fec04e758209c65dca107ffa68a57f5ffcec5223f279d38a3400870720eabc",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "sy1",
+  "name": "SY1",
+  "author": "Fenderberg",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/fenderberg/fm1-sy1/tree/v1.0.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sy1",
+  "bytes": 488865,
+  "sha256": "98ed0fd4b0a6f45ede76454f716c27833dca734f20a999c0bd17946a402b5fa8",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "fm1amy",
+  "name": "fm1-amy",
+  "author": "Dan Ellis",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/dpwe/fm1-amy/tree/v0.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fm1amy",
+  "bytes": 730971,
+  "sha256": "228307b328a63c56c4a4c5ecfb6b0a0dad066db3bbc1862684a38da4749267c1",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "dg5",
+  "name": "DØG-5",
+  "author": "ZIGGY (DØGS)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/vincentzsk-prod/dog5/tree/v0.5.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dg5",
+  "bytes": 486057,
+  "sha256": "3e642c0d32e4524d6054c04b17c1dfd9108b6ae3b23c71d695410c2c0ff09c2f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "monohull",
+  "name": "Monohull",
+  "author": "Mark White",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/markterm/monohull/tree/v0.2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/monohull",
+  "bytes": 977549,
+  "sha256": "d1ebd924c136c7054fc5d2a7bc1044c5dd9f7f029ede5c97b88056023cd9e058",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "kurzhaar",
+  "name": "Kurzhaar, der Basshund",
+  "author": "JazzMasterT",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/kurzhaar168/kurzhaar/tree/v1.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/kurzhaar",
+  "bytes": 427041,
+  "sha256": "48060e99aa11ffaa56af657aedc3c6792d0537d71d1ed7c023ed272866bab7ad",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "ba55",
+  "name": "BA-55",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/BA-55/tree/v0.4.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ba55",
+  "bytes": 298587,
+  "sha256": "4c39f25bda27e37fb4cf1f01ab116e532454a85f58016bd124eebfc91f8b5a21",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "modularlandscape",
+  "name": "Modular Landscape",
+  "author": "Alexis Arakis (Bungle Society)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/bunglesociety/modular-landscape/tree/v0.4.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/modularlandscape",
+  "bytes": 1016647,
+  "sha256": "3e85f35fc5a16573b8b9ab2cd014023db6876ef8923833f16a606b83583a4596",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "fm1multiverse",
+  "name": "FM-1 Multiverse",
+  "author": "Matias Gay",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/matiasg-rgb/fm1-multiverse-combined/tree/v1.0.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fm1multiverse",
+  "bytes": 209718,
+  "sha256": "1b269c7cbca58e78054597212ea71d6182f155ebbfaf84781f10287c5c35e07c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "tono",
+  "name": "Tono",
+  "author": "Pietro Bolcato",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/pietrobolcato/tono/tree/v0.98-opt",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/tono",
+  "bytes": 1286094,
+  "sha256": "8a4340942c08d19e436b6fc2cadf1ba639e5987aa8fdeeb7b742540fd943fcde",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "matryoshka",
+  "name": "Matryoshka",
+  "author": "michael glaviano",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/glvno/matryoshka/tree/v1.44.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/matryoshka",
+  "bytes": 709645,
+  "sha256": "fa01f9005fa6ae4c4553be842feb8d164b553f8f144c9d64f77314ecd4fc0df2",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "clavioline",
+  "name": "Clavioline",
+  "author": "MammothCheese",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MammothCheese/clavioline/tree/v1.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/clavioline",
+  "bytes": 499308,
+  "sha256": "9c86c0be12bb2958f94d2ec72070ae0fb2615c9c0f64927154ca480515aa6003",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "fmlarynx",
+  "name": "FMLarynx",
+  "author": "Presethead",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/ejtb76/FMLarynx/tree/0a1ef67d2e",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fmlarynx",
+  "bytes": 216547,
+  "sha256": "b4efa8be8be416f0d630f10153b283e48825dd58417f479224d70250fcc8c88c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "obssynthfm1",
+  "name": "ObsSynth FM-1",
+  "author": "Orian Beltrame",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/orianbsilva/obssynth-fm1/tree/f7aea06381",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/obssynthfm1",
+  "bytes": 650922,
+  "sha256": "c6dabf937a13cc2a15c573ae3b72ecf8fb58e72d40ef7c2bcfc01eef63cf3984",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "fmlab",
+  "name": "FM Lab",
+  "author": "Jake Smith",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/jsmith13/fm_lab/tree/v1.4.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fmlab",
+  "bytes": 267143,
+  "sha256": "619e8717d5ff6631f48ed33f27549e3fd79c3d509e883783d383fd8448bcdbb6",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "modular1",
+  "name": "Modular-1",
+  "author": "WiggisModular",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/wiggismodular/modular-1/tree/v1.0.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/modular1",
+  "bytes": 199331,
+  "sha256": "f18f366dbdd1f51499eee04fd2241ed265f802056942b5b4407a5dfa68583aff",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "synth"
+ },
+ {
+  "id": "echofield-vibe",
+  "name": "ECHOFIELD",
+  "author": "PhilipsKnobs",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/Philip-Bos/echofield-fm1/tree/v0.2.15",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/echofield-vibe",
+  "bytes": 2307394,
+  "sha256": "753e2c509822162a5416592ebd607c0fe0e6bcfd407f6bbf1fb95f2721342672",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "arctic-scream-vibe",
+  "name": "ARCTIC SCREAM",
+  "author": "PolarPatch",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/PolarPatch/Arctic-scream-FM-1/tree/v2.2.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/arctic-scream-vibe",
+  "bytes": 2788495,
+  "sha256": "06eb28ff36af97885bc93deb7ca16a83f67e4cc42c190d0c02c080751c007c22",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "boom",
+  "name": "BOOM FM",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zvenson/boom",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/boom",
+  "bytes": 15728716,
+  "sha256": "d0cc603f808e9922f79d114f07945076ba131ff2452c7a5753197d343c8ac6e6",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "sampler",
+  "name": "ZVAMPLER",
+  "author": "zvenson",
+  "licence": "GPL-3.0-or-later",
+  "sourceUrl": "",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sampler",
+  "bytes": 1376872,
+  "sha256": "8e82bc83e43946b65cbf32d997461f0610b3581c7eba7b1b4346552e796f2d41",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "s1vave",
+  "name": "S1VAVE",
+  "author": "Andrew GG",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/AndrewGG88/S1Vave/tree/v2.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/s1vave",
+  "bytes": 717597,
+  "sha256": "020ec9d32ee52882f8fd607a19506d3070e07d63a8beab9d4eb3ca572c961c76",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "halo",
+  "name": "HALO",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zvenson/halo",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/halo",
+  "bytes": 455602,
+  "sha256": "dee7296800e487be30b8851240f68068a44d30e6e34010c9cf1663541bc57806",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "player",
+  "name": "VIBE DJ",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/player",
+  "bytes": 758277,
+  "sha256": "293d240ce8a2bd52479b3ca33bfca5943bdd93f436cb903618a1c70aeda24004",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "zp12n",
+  "name": "ZP12",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zvenson/zp12",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/zp12n",
+  "bytes": 952930,
+  "sha256": "c69da5a38aa9be7084f5756804821c5ae001e5b91de2245979a028902c9326e1",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "vox",
+  "name": "VOX",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zvenson/vox",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/vox",
+  "bytes": 504599,
+  "sha256": "df805fd885c140ad3de84dd1f708ba29b1f8cf7b8e61baa507c6542ad4069f41",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "doom",
+  "name": "DOOM",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/doom",
+  "bytes": 1870577,
+  "sha256": "d08150d1f74b262ca8611b48f302d4f7776f34336afdc4e04d39afa7149451ee",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "performance-garden",
+  "name": "Mutable Dreams · Performance Garden",
+  "author": "Kid Bunka",
+  "licence": "GPL-3.0-only",
+  "sourceUrl": "https://github.com/kidbee85-beep/mutable-dreams/tree/v2.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/performance-garden",
+  "bytes": 1012836,
+  "sha256": "6b6f9f92a47b118c0dfc87ecd3bbca723bbda1c2413467c32f2d26d36fedd5cd",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "aisling-vibe",
+  "name": "AISLING",
+  "author": "CU_STE",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/stephencummins/fm1-aisling/tree/v1.9.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/aisling-vibe",
+  "bytes": 1376584,
+  "sha256": "ff62dd5bbda8fe298696da17f260f4327fb9961ce335e0c848a78166d0413189",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "kriechstrom-vibe",
+  "name": "KRIECHSTROM",
+  "author": "Grigorii Bezborodov",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Xforsa/kriechstrom/tree/v0.6",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/kriechstrom-vibe",
+  "bytes": 2221472,
+  "sha256": "dff597cae6875df3ed107156cd216f4d13b2fafa1b1d76dc7d611ab2ccc73cf6",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "kracht-vibe",
+  "name": "KRACHT",
+  "author": "S.Kracht",
+  "licence": "GPL-3.0-or-later",
+  "sourceUrl": "https://github.com/Kracht/kracht-vibe",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/kracht-vibe",
+  "bytes": 473299,
+  "sha256": "ea5239109c717d80f210e31ea6eddfd0d3de0ea98e0cf88d34acb35f7381f84a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "mvane-yard-native",
+  "name": "MVANE YARD NATIVE",
+  "author": "the maintainer Enkerli",
+  "licence": "GPL-3.0-only",
+  "sourceUrl": "https://github.com/Enkerli/mvane-yard/tree/v0.20",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/mvane-yard-native",
+  "bytes": 1657059,
+  "sha256": "233138be45980451df0ae8d137a50b36cd91f1561e3fc278e4744432a9b6e29e",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "chords"
+ },
+ {
+  "id": "polycercle-vibe",
+  "name": "POLYCERCLE",
+  "author": "Polycercle",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/agaricman/polycercle-vibe",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/polycercle-vibe",
+  "bytes": 549492,
+  "sha256": "fb93f0d91fba334ad43331c5c9389bbfb7554449a8c4cb510f63506106dcd3bd",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "sfx-forge-vibe",
+  "name": "SFX FORGE",
+  "author": "Cat Splat Studios",
+  "licence": "GPL-3.0-or-later",
+  "sourceUrl": "https://github.com/Cat-Splat-Studios/sfx-forge",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sfx-forge-vibe",
+  "bytes": 285292,
+  "sha256": "e06896756c24c573e3e261c24bad32dd2f19191c2b14df57fb64486bc5f45b8c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "ghostchop-vibe",
+  "name": "GHOST CHOP",
+  "author": "Bexx",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/Bexx1984/ghostchop",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ghostchop-vibe",
+  "bytes": 358370,
+  "sha256": "bb3f8a8298a804db6be16d48a33f349584aca0fc7f76fba70e50662717128a00",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "drover-vibe",
+  "name": "DROVER",
+  "author": "CU_STE",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/stephencummins/vibe-drover",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/drover-vibe",
+  "bytes": 296760,
+  "sha256": "e05e1830f43c20feb14513676c6b80fd1e836f7590975b9de99f3b081eabff90",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "pulsar-vibe",
+  "name": "PULSAR",
+  "author": "Polaris Sound Lab",
+  "licence": "AGPL-3.0-or-later",
+  "sourceUrl": "https://github.com/drophlex/pulsar-fm1/tree/v1.8.2-pz3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/pulsar-vibe",
+  "bytes": 3409655,
+  "sha256": "afca2cffcd572ecd5e78178039b40ae13973b78214bb5221a1e25633cb353988",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "dfd-acid-engine-vibe",
+  "name": "DFD ACID ENGINE",
+  "author": "Polaris Sound Lab",
+  "licence": "GPL-3.0-or-later",
+  "sourceUrl": "https://github.com/drophlex/DFD-ACID-ENGINE/tree/v1.8.2-da2-r14",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dfd-acid-engine-vibe",
+  "bytes": 708316,
+  "sha256": "a32140c90cad3c335b7e7de6ab0e36df006eecdcca3326dfc2bcf860d708c9d6",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "andromeda-vibe",
+  "name": "ANDROMEDA",
+  "author": "Polaris Sound Lab",
+  "licence": "AGPL-3.0-or-later",
+  "sourceUrl": "https://github.com/drophlex/ANDROMEDAFM1/tree/v1.8.2-an3-r9",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/andromeda-vibe",
+  "bytes": 842670,
+  "sha256": "18c1c769b2721b577e7f73e6449721a986d466374586fa28eede3561f2813c66",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "ison-vibe",
+  "name": "ISON",
+  "author": "Akashic Trance Machines",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/Akashic-Trance-Machines/Ison/tree/v1.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ison-vibe",
+  "bytes": 564635,
+  "sha256": "01a74787ea0239f1bddf1e5db04a4c69457233c080fa8e9c3b2497c631406caa",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "sf2-player-vibe",
+  "name": "SF2 PLAYER",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0 AND MIT",
+  "sourceUrl": "https://github.com/kesi03/sound-font-player",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sf2-player-vibe",
+  "bytes": 425159,
+  "sha256": "4479d03d68e0afc73a2600ec6c286c04941e360bb563209487935a3d6712caef",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "bar-rock-vibe",
+  "name": "BAR-ROCK",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/bar-rock",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bar-rock-vibe",
+  "bytes": 357259,
+  "sha256": "fbfedb5566d8cf62dbd9972f1e819a04beeef64f05008e99da6397f78899051f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "bar-fly-vibe",
+  "name": "BAR-FLY",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0; Nuked-OPL3 LGPL-2.1-or-later; bank data MIT/DMXOPL",
+  "sourceUrl": "https://github.com/kesi03/bar-fly",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bar-fly-vibe",
+  "bytes": 423986,
+  "sha256": "631d97f79f720fcc3f238223d9943d60c2386f2516a67241967c908b52f9ab23",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "wah-wah-vibe",
+  "name": "wah-wah",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/wah-wah",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/wah-wah-vibe",
+  "bytes": 318507,
+  "sha256": "8577e29db0abb42ae8986f72f7b989e11cab98df73881d0818c38d328ab0d223",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "funky-train-vibe",
+  "name": "FUNKY-TRAIN",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/funky-train",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/funky-train-vibe",
+  "bytes": 350751,
+  "sha256": "06a3832a4c282ef69858f0875b575ecafa31919ca2b60a1696a504dfe4a09a09",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "pikovibe-vibe",
+  "name": "PIKOVIBE",
+  "author": "Evan",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/ewlusky/pikovibe-fm1/tree/v4.2.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/pikovibe-vibe",
+  "bytes": 1618911,
+  "sha256": "5684d0cdf15170d348f3daf4f68bae62a6a68e90427c063e333ebbd9976c5ece",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "open-b3-vibe",
+  "name": "open-b3",
+  "author": "Kester Simm",
+  "licence": "AGPL-3.0-or-later; Beatrix/setBfree GPL-2.0-or-later",
+  "sourceUrl": "https://github.com/kesi03/open-b3-fm",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/open-b3-vibe",
+  "bytes": 586377,
+  "sha256": "74202e154f6cdd2ab0fd7b97218c92d199b8c419306180816d0d3c096a568bfb",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "fizzy-orange-vibe",
+  "name": "FIZZY ORANGE",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/fizzy-orange",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fizzy-orange-vibe",
+  "bytes": 365138,
+  "sha256": "05c8c85b164cec2c1e9c91d02737c885fbf4a243f6e682a33b4f6f00b0fe44d0",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "little-drummer-vibe",
+  "name": "LITTLE DRUMMER",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/little-drummer",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/little-drummer-vibe",
+  "bytes": 1219344,
+  "sha256": "43a22b945e3a70f57990c4683c3ea57caeaa12cd1d1e612b32ee8bfeac0d9635",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "nam-machine-vibe",
+  "name": "NAM MACHINE",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/nam-machine",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/nam-machine-vibe",
+  "bytes": 754692,
+  "sha256": "2ff239c5fc1281fbf09f26672c858f1e0f2fe3685d7cefb767a16278c4f49169",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "obi-wan-vibe",
+  "name": "OBI-WAN",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/obi-wan",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/obi-wan-vibe",
+  "bytes": 363785,
+  "sha256": "6b22cf5b4ce327bb63d638f27c9f4dd9a49571dbcf7fe9714931c5c0dd34797a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "little-piano-vibe",
+  "name": "Little Piano",
+  "author": "Kester Simm",
+  "licence": "Apache-2.0",
+  "sourceUrl": "https://github.com/kesi03/little-piano",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/little-piano-vibe",
+  "bytes": 368099,
+  "sha256": "2836bf0460d41ec44276b44b80c1fba6cab3f579e4c33ca5c95fbe7d24747991",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "fmloop-vibe",
+  "name": "FMLOOP",
+  "author": "Evan",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/ewlusky/fmloop-fm1/tree/v2.2.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fmloop-vibe",
+  "bytes": 1413455,
+  "sha256": "cd6dd21880b463966af03926f7e29b714f8266e8ddbd8b96b1e03361072e7779",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "fingerpaint-vibe",
+  "name": "FINGERPAINT",
+  "author": "Evan",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/ewlusky/fingerpaint-fm1/tree/v1.4",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fingerpaint-vibe",
+  "bytes": 1553386,
+  "sha256": "a1073fd51e0b3e42d717135dd4b7c381b49734814ff5249538a68e0675d0cce3",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "halation-vibe",
+  "name": "HALATION",
+  "author": "Schlensog Audio Lab",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/sog-maker/halation",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/halation-vibe",
+  "bytes": 206453,
+  "sha256": "e220cf5d316fca1c2ef091ebf5b00c5c8f713c39e3a131c6047678af8a00736a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "overfall-vibe",
+  "name": "OVERFALL",
+  "author": "delirioux",
+  "licence": "GPL-3.0-only",
+  "sourceUrl": "https://github.com/delirioux/overfall",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/overfall-vibe",
+  "bytes": 3266900,
+  "sha256": "2b545e88ade76dd0bb509cef1d050ab4d09ad11d6717538ce1578fa2fd2b7578",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "nimb-vibe",
+  "name": "NIMB-VIBE",
+  "author": "Tower0fSilence",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/Tower0fSilence/NIMB-101/tree/v0.1.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/nimb-vibe",
+  "bytes": 673993,
+  "sha256": "156d9ecd29e4edd2e9e997ceb8d29cb5f3744158a1c75b82517349b41039ad85",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "fmm-o-vibe",
+  "name": "FMM-O)))",
+  "author": "Tower0fSilence",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/Tower0fSilence/FMM-O-/tree/v0.1.8",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fmm-o-vibe",
+  "bytes": 732805,
+  "sha256": "011d86441880c5c3abe30272de501ddf47f8ecc86b2a83404b90e0faaec778d5",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "livenperf-vibe",
+  "name": "LIVEnPERF",
+  "author": "jimmhy araya",
+  "licence": "GPL-3.0-only",
+  "sourceUrl": "https://github.com/jimmhyaraya/livenperf",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/livenperf-vibe",
+  "bytes": 1523195,
+  "sha256": "4171f1610532e664940823afce46141f490fc573c36f97a08009eb6d138e2080",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "synth"
+ },
+ {
+  "id": "mantris-vibe",
+  "name": "MANTRIS",
+  "author": "Xforsa",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/Xforsa/mantris",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/mantris-vibe",
+  "bytes": 2163406,
+  "sha256": "010e853ec040dff6ecc98921b52d0216fef2fa332e8b262a77e10a3144bd274a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "sloop",
+  "name": "SLOOP",
+  "author": "isod89",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/isod89/sloop-fm1/tree/v2.8.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sloop",
+  "bytes": 826210,
+  "sha256": "da93c3d17d0404f123c6fbaae69633153c833a2e46821ae3bd6fabff2792cc42",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "jiant",
+  "name": "JIANT FM",
+  "author": "juanjiant-bit",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/juanjiant-bit/JIANT/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/jiant",
+  "bytes": 1361816,
+  "sha256": "007d17fcc457d35a62ab284a75e17637b6e1f4275e48748c3f3928cff5c0fea9",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "skiff",
+  "name": "Skiff",
+  "author": "illuminus5",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/illuminus5/skiff/tree/v2.8",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/skiff",
+  "bytes": 1286370,
+  "sha256": "2aa2ff5d5a663c27339eff26f78d05f26b1db16cd76d2e8d289c24d4bc0f628a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "felucca",
+  "name": "Felucca",
+  "author": "Leo Kuroshita (Hügelton Instruments)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/hugelton/Felucca/tree/v1.8.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/felucca",
+  "bytes": 1070394,
+  "sha256": "d3a16f3bddef84ad24bd5824f3b1d960acba19cca82a2d8766a5bb41f321c930",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "x0x",
+  "name": "X0X",
+  "author": "Charles Vestal",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/charlesvestal/fm1-x0x/tree/v1.3.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/x0x",
+  "bytes": 759924,
+  "sha256": "3f81f24c9340ea3c72adbf1561f03e825719ba2e2018ed16e3edd8a8a95d2d9c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "coralflower",
+  "name": "CoralFlower",
+  "author": "FicusFicusov",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/FicusFicusov/CoralFlower/tree/v8.0.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/coralflower",
+  "bytes": 873490,
+  "sha256": "db1f4a4236a1da21ff83507b1f33e0639693c29a60569b8f10028b22c7207da4",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "grimm",
+  "name": "GR!MM",
+  "author": "GR!MM",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/GRiMMBIENT/grimm/tree/v3.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/grimm",
+  "bytes": 929758,
+  "sha256": "4dffaef6935c8a7a2f9e45374339ffeed553ba3d40bae9aadc9309c03566973e",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "melodee",
+  "name": "Melodee",
+  "author": "keremimo",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/keremimo/melodee/tree/v1.6.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/melodee",
+  "bytes": 1527621,
+  "sha256": "a42b830e1bfd3a21cb2b960b69927c9b96dcb498ab9bf6fd1a5e9a3eb1bd835b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "choralroot",
+  "name": "ChoralRoot",
+  "author": "Quixotic7",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Quixotic7/ChoralRootFM1/tree/v0.47",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/choralroot",
+  "bytes": 1275604,
+  "sha256": "35b5161026f1160ac171d32846b5ce2f694be6ccf2eba3b590ae7aeb8829e154",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "ghoulbox-fm1-dungeon-synth",
+  "name": "GHOULBOX",
+  "author": "Jason Persinger",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/jasonpersinger/ghoulbox-fm1-dungeon-synth/tree/ghoulbox-v2.4.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ghoulbox-fm1-dungeon-synth",
+  "bytes": 781503,
+  "sha256": "f3e52dd888a3d35740ac3462e6102741cdca8366ec738417c65e44f66df0d67c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "loom",
+  "name": "LOOM-8",
+  "author": "Charles Vestal",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/charlesvestal/fm1-loom/tree/v0.37",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/loom",
+  "bytes": 1339128,
+  "sha256": "79c87ed15dbfab33c02a0566d05d9af9f811526e3222aa3187c96dcd5ac1fdef",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "groove"
+ },
+ {
+  "id": "dub",
+  "name": "DUB-1",
+  "author": "sbegueria",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/sbegueria/fm1-dub/tree/v1.6.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dub",
+  "bytes": 690835,
+  "sha256": "eb41fd43e0c9948e3b9a294a283245482f3a8819a4e2d98e0618777852737929",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "spampy",
+  "name": "SPAMPY",
+  "author": "Spampy-Droid",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Spampy-Droid/SPAMPY-0.0-r949/tree/v2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/spampy",
+  "bytes": 848217,
+  "sha256": "66e77689a9d5e1740df271fef1732ab5896f8ed43614ce3afaacf634e90b49aa",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "choppah",
+  "name": "CHOPPAH",
+  "author": "Laurens Profittlich",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/profikid/fm1-break-choppah/tree/v1.6",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/choppah",
+  "bytes": 426754,
+  "sha256": "643f73e9fe374ad76fa2cbae46dc747148e062bf02e7842511b6f3fe42abb404",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "fart-machine-one",
+  "name": "Fart Machine One",
+  "author": "adamcharleswilsonmusic-code",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/adamcharleswilsonmusic-code/Fart-Machine-One/tree/V1.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fart-machine-one",
+  "bytes": 421489,
+  "sha256": "3b5a6b6c87e5c9cbe60f4deeef22d50b8daa1522265f91925cf926254c40866f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "hyp1",
+  "name": "HYP-1",
+  "author": "RedtailWorks",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/RustyPawz/fm1-HYP1/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/hyp1",
+  "bytes": 326912,
+  "sha256": "843ed1f9f9be78ad6f993211de860cc62f973468194d99c0c950f483403e118f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "loafbreaker",
+  "name": "LOAF BREAKER",
+  "author": "FLEXOR",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/FLEXOR-R/loaf-breaker/tree/loaf-v0.9.136",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/loafbreaker",
+  "bytes": 1137628,
+  "sha256": "b1e9d821334481f4519818c5d09ce740a647441213f8a273de063c1714c741ca",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "hortator",
+  "name": "Hortator",
+  "author": "DEADACTIVE",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/deadactive/hortator/tree/drum-v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/hortator",
+  "bytes": 800642,
+  "sha256": "1152e99c18946d18c0fb6d84f5416d1c05a9eece8b3511275adb874587ff048c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "fomni",
+  "name": "FoMni",
+  "author": "Charles Vestal",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/charlesvestal/fm1-fomni/tree/v0.5.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fomni",
+  "bytes": 267737,
+  "sha256": "87f16b36c58bb09c46c52a402222bfde4eb4d0113ec2a3204ecde477dcdee41c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "mono2k",
+  "name": "MONO2K",
+  "author": "Iñigo Hernandez",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/InigoHernandez/mono2k/tree/v1.13",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/mono2k",
+  "bytes": 690388,
+  "sha256": "a43838bb423e37376391ff6fe11d06ae1a1e3ec9a5b68d9ec53e6af442ee2a97",
+  "exportsOk": false,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "ravel",
+  "name": "Ravel",
+  "author": "De-Pattern",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/De-Pattern/Ravel_FM1/tree/v1.50.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ravel",
+  "bytes": 773956,
+  "sha256": "fa2d3ed5b1234fb5f759a1bc4df3e32cf9cce9edac6959c154631ca5eb30116d",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "karma",
+  "name": "KARMA",
+  "author": "Ariel Muchnik",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/eatyourgreensstudio-dotcom/karma-fm1/tree/v3.1.6",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/karma",
+  "bytes": 968551,
+  "sha256": "300799f4de77303252059fd23b8b57f1a264f875c01994ca0e3574e9b9822e71",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "dark1",
+  "name": "DARK-1",
+  "author": "Polystellarflow",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/sparky480v/Dark-1/tree/v1.0.7",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dark1",
+  "bytes": 673693,
+  "sha256": "a4c58e04e1581d30ffe0ea60dc7cec80afd12205ce42af8a7972e122f8685ca9",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "dxsloop",
+  "name": "sloopDX",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zvenson/dxsloop/tree/v4.0.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dxsloop",
+  "bytes": 522623,
+  "sha256": "89e8a0b40136a4b7c7217545748215f7bc8e451481a3fc6688005aec4e6b57eb",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "hadal1",
+  "name": "HADAL-1",
+  "author": "Polystellarflow",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/sparky480v/hadal-1/tree/v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/hadal1",
+  "bytes": 450561,
+  "sha256": "70c28c3e9bc0332235e95462df6d8785dd968bf9be4a74b8bbc0b50bd881603b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "tessera",
+  "name": "Tessera Synth",
+  "author": "Theo Dainis (Rastapopolix)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Rastapopolix/tessera/tree/v3.7.8",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/tessera",
+  "bytes": 1723757,
+  "sha256": "69c006b8e386a29b08d910a0cde6e565b241c71cc76fdb8796498c209507cf63",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "chipbox",
+  "name": "Chipbox",
+  "author": "pbarilla",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/pbarilla/chipbox/tree/v1.7.0-signatureshowcase",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/chipbox",
+  "bytes": 926607,
+  "sha256": "2b3565e79116503654a4c286b5ce62a18e8a68c49e177de9cc1684afe80a2c62",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "sloopdub",
+  "name": "sloop-DUB",
+  "author": "altessproduction",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/altessproduction/sloop-dub-fm1/tree/v1.8",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sloopdub",
+  "bytes": 839678,
+  "sha256": "6fe136b05d9052bf4be1a6347a484faec67ad71c45a2bb74e9b33126a81c5253",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "fumi",
+  "name": "FuMi-1",
+  "author": "cartesive",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/cartesive/fumi-1/tree/fumi-1.1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fumi",
+  "bytes": 296830,
+  "sha256": "7898a33c1ebcbbcb2bfbd5df92be0f7090de107d4c4cc02ee9f0ccc01428b506",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "orbit",
+  "name": "ORBIT",
+  "author": "dspaudio",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/dspaudio/orbit/tree/v1.0.1B",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/orbit",
+  "bytes": 962150,
+  "sha256": "367f9e5af61ea694c518b35d4bf94993996ebe98247b0ef6d21c409183d7646c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "chord",
+  "name": "fm1-chord",
+  "author": "math0ne",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/math0ne/fm1-chord/tree/v0.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/chord",
+  "bytes": 953529,
+  "sha256": "f690d1d41d60313adeaa3d1d802443cf4fb777b891a9c66c219bb114ac0ef4e3",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "elixir",
+  "name": "Elixir",
+  "author": "Dan Majka",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/dmajka/elixir/tree/v1.7.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/elixir",
+  "bytes": 1254734,
+  "sha256": "0d6686dd013e3bde8b694c11390c219481eb7d06ddb29152ec5a70b6eed873d0",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "blop",
+  "name": "Blop",
+  "author": "Obsimo",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/OSR-Experiment/OSR-1/tree/v1.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/blop",
+  "bytes": 190300,
+  "sha256": "0492dbdd8b038c55f4702861e1e1e532fae599d2008e41e1beeb65e38ce2ebe3",
+  "exportsOk": false,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "bigorna",
+  "name": "Bigorna",
+  "author": "Nuno Zimas",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/nzimas/bigorna/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bigorna",
+  "bytes": 875987,
+  "sha256": "193b170e0687bfea15b2f0930e3621e4b0065810397197f9db48fed153c35b4c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "kawa",
+  "name": "KAWA",
+  "author": "Omnipotard",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Guizmoh/Kawa-Tracker-Fm1/tree/v0.9",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/kawa",
+  "bytes": 686313,
+  "sha256": "1c756b31f97931c457f0c97bb074f656aa48e108b907417df29c1ecec8b163f3",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "tracker"
+ },
+ {
+  "id": "minitone",
+  "name": "Mini-Tone",
+  "author": "Stéphane Schmitz",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/eldontyrellcorp/Mini-Tone/tree/minitone-1.0.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/minitone",
+  "bytes": 1087333,
+  "sha256": "6ced27ef31e194e4a470f05c3c45455daab94d9f8c2ed5d3ba74c00b3138cc2c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "maku",
+  "name": "MAKU",
+  "author": "okumurari",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/okumurari2/maku/tree/maku-v1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/maku",
+  "bytes": 801908,
+  "sha256": "a4b9de136425689be2a0d66545ac3f9c8c02c215d83462ff52bcc5627aa07bea",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "mnm1",
+  "name": "MNM-1",
+  "author": "Veff",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/galfaroth/mnm1/tree/v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/mnm1",
+  "bytes": 978384,
+  "sha256": "3bad7e81de830a140db0319092c247aca6955117b750a2636f22b13f360caf12",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "purplemonkey",
+  "name": "PurpleMonkey",
+  "author": "Quixotic7",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Quixotic7/PurpleMonkeyFM1/tree/v0.12",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/purplemonkey",
+  "bytes": 735962,
+  "sha256": "9e09c8befe6041ca872a01bfc5f9f95029d34bf8e403a8af02dcebef3bbcc210",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "neon",
+  "name": "NEON",
+  "author": "Neon Summers",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/LotionOnTheSkin/NEON/tree/v0.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/neon",
+  "bytes": 1134448,
+  "sha256": "729e1d8d320f2469650010f72e6db665b8b748c58392be92e23ae640d555b469",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "kitten",
+  "name": "Kitten Synths",
+  "author": "Black Kitten Devices",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/BlackKittenDevices/Kitten-Synths/tree/v2.8-kitten.15",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/kitten",
+  "bytes": 827775,
+  "sha256": "586919a89a7df8758c50b5ea126c0def28583c1d9ac590c684b544da9d4eff27",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "zenith1",
+  "name": "ZENITH-1",
+  "author": "Polystellarflow",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/sparky480v/zenith-1/tree/v1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/zenith1",
+  "bytes": 385533,
+  "sha256": "6f5f197e3c939f12f6d0be45fe5320ec314017707b4811fb1d7c86d794bfebf2",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "sloopbanks",
+  "name": "SLOOP DX7 Banks",
+  "author": "majnikool",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/majnikool/sloop-fm1/tree/v2.5-b28-test",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sloopbanks",
+  "bytes": 824682,
+  "sha256": "5d9d1026d5e5b886f42f950880dab9657943ea157cb53ac56bc0d9b274187cfc",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "tuna",
+  "name": "Tuna",
+  "author": "delirioux",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/delirioux/tuna/tree/99d50fb",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/tuna",
+  "bytes": 1016469,
+  "sha256": "08b20ee656d182350611f2deacfa92813efa86096a726f417115b4af26275fe2",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "winampfm",
+  "name": "winampFM Synth",
+  "author": "Hericdk",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/hericdk/winampFM/tree/v0.12",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/winampfm",
+  "bytes": 1079554,
+  "sha256": "1b8f74b1bc91d90f95411514a355ce0428a19582c244d25e16590533c39eab49",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "waveloop",
+  "name": "WaveLoop FM-1",
+  "author": "ELI7VH",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/ELI7VH/Felucca/tree/1.0.5.2-midi23",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/waveloop",
+  "bytes": 798928,
+  "sha256": "02232f6ea27500245b82a1013bd3159ff27a8f9dc137f9fafe3b7857781bd196",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "alter",
+  "name": "ALTER",
+  "author": "Forban5929",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Forban5929/Alter-FM1/tree/v1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/alter",
+  "bytes": 721182,
+  "sha256": "248f54385c7e072ed6726896ec0d55d90be9c6e23665022842a220014a9f5846",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "sillage",
+  "name": "Sillage",
+  "author": "T-TAURI",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/lelacnoir-lab/Sillage/tree/v3.9.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sillage",
+  "bytes": 1420464,
+  "sha256": "03e3c423ab799378ba0b9e2fc99d5186bfadda6edf5f0d45f58ea2846bec576a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "drumlab",
+  "name": "Drumlab",
+  "author": "pbarilla",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/pbarilla/drumlab/tree/v1.0.0-graduationday",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/drumlab",
+  "bytes": 730577,
+  "sha256": "0643876679160fa6c5d67a5aaffff80a35b2c9857107ee3b080513bb0aae4696",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "hortator-bt",
+  "name": "Hortator (Bluetooth)",
+  "author": "DEADACTIVE",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/deadactive/hortator/tree/drum-v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/hortator-bt",
+  "bytes": 800642,
+  "sha256": "1152e99c18946d18c0fb6d84f5416d1c05a9eece8b3511275adb874587ff048c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "delrio",
+  "name": "Del Rio",
+  "author": "Jess Del Rio",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/jsopdebeeck/fm1-delrio/tree/v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/delrio",
+  "bytes": 697110,
+  "sha256": "5b2b8ba38fe2db6b261c9434d373acc56c78265d11c812ee702d72ff5f9f5540",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "sill",
+  "name": "Sill",
+  "author": "delirioux",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/delirioux/sill/tree/c5cfe9e",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sill",
+  "bytes": 1108144,
+  "sha256": "3849b5df95417f3efe54f630fdafc8566dd929042f3bf45b2446165634ccae5b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "dubplate",
+  "name": "DUBPLATE",
+  "author": "KyleWerle",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/KyleWerle/DUBPLATE/tree/v0.9.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dubplate",
+  "bytes": 933360,
+  "sha256": "a3f959bd8eb895b2c615fab7baa5bf79d40b3a3b2edc80e29fa44ebf691a17b1",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "x0xrmx",
+  "name": "X0X-RMX",
+  "author": "Mr-Roboto (Oliver)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Mr-Roboto/fm1-x0x-rmx/tree/v1.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/x0xrmx",
+  "bytes": 737444,
+  "sha256": "844fc91e99b031b300529dcf2d649cfed4f1762e863c289743316b0b30048fa7",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "darkfunkdurcalsynt",
+  "name": "Dark Funk Durcal Synt",
+  "author": "Polaris Sound Lab",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/drophlex/dark-funk-durcal-synt-fm1/tree/v1.8.2-dfd12",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/darkfunkdurcalsynt",
+  "bytes": 1119835,
+  "sha256": "8bb1c5b5a4ee592e214cc4eed52277f2bfeb5da0be5ac13c2c3aac19a32ddf37",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "gammawave",
+  "name": "Pocket GammaWave",
+  "author": "ShadowTune (GammaWave Audio)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/fvalente/GammaWave-FM1/tree/v1.2.1-GW",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/gammawave",
+  "bytes": 1263342,
+  "sha256": "52d41424560a3bcdf2dde6d5a64bd43301074c6d49a4d496654f22627aa6da09",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "polly",
+  "name": "Polly",
+  "author": "Charles Vestal",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/charlesvestal/fm1-polly/tree/v0.6.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/polly",
+  "bytes": 965897,
+  "sha256": "b5ef5549165b505fcb43b83fa8d67db18b9acdebede0c3ffbcb717784980b47b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "jangada",
+  "name": "Jangada",
+  "author": "zednaked",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zednaked/jangada/tree/v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/jangada",
+  "bytes": 798744,
+  "sha256": "ef60c91b006dc807fc8bf07e4100c03a5677c8a3ea850e00ec3cea16cc498282",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "nmsfm",
+  "name": "No Man Sky FM",
+  "author": "Hericdk",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/hericdk/nomanskyFM/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/nmsfm",
+  "bytes": 950449,
+  "sha256": "5d76cb2f592add8d78c26b0c57830050988e4eabbb142a4036d140ed2627f167",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "gabberkix",
+  "name": "GABBERKIX",
+  "author": "Presethead",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/ejtb76/gabberkix/tree/v1.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/gabberkix",
+  "bytes": 275037,
+  "sha256": "b6ce1d39b6fd6616caf4abad00f799df787f7c3bc7ef407491edd5878f5cd974",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "min1",
+  "name": "MIN-1",
+  "author": "Reytian",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Reytian/fm1-min1/tree/v0.2.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/min1",
+  "bytes": 273814,
+  "sha256": "265299c09e57ee47fdfcd28da6527e5fc7c0134800e50bcfbb43b3d788aca6f8",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "bluesbox",
+  "name": "Blues Box",
+  "author": "Brian Provost",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/provostprovost/blues/tree/v2.4.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bluesbox",
+  "bytes": 686861,
+  "sha256": "f1293c8c62b358067109e7f4c70a260cea7663cf9908f7759e89480f594e71ad",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "fm1gm",
+  "name": "FM1-GM",
+  "author": "jartificer",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/jartificer/fm1-gm/tree/v1.2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fm1gm",
+  "bytes": 708191,
+  "sha256": "8a60b929c8360324aa77b23d6c029aff070228f5fa939ef3e8802536b788f161",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "freitakt",
+  "name": "FREITAKT",
+  "author": "StripedBear",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/StripedBear/freitakt/tree/v1.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/freitakt",
+  "bytes": 714231,
+  "sha256": "16a5a7e9af94d053d6dbf5a874011d2df127c11d75f58cb9cf9e706ebee4a77d",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "glitch",
+  "name": "glitch",
+  "author": "saulofilho",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/saulofilho/glitch/tree/v2.0.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/glitch",
+  "bytes": 798104,
+  "sha256": "85529dd2704e44d246311b9945b85fccc29cd77eb448c83b569f6c6805d8be21",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "cutador",
+  "name": "Cut-A-Dor",
+  "author": "Kid Bunka",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/kidbee85-beep/cut-a-dor-release/tree/v1.2.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/cutador",
+  "bytes": 673328,
+  "sha256": "8d0610b627c07475736e954b803cfd98668de400bc8ebc2f56d77b8bccb1292b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "salt",
+  "name": "Felucca [Salt]",
+  "author": "Chance Roth (ChanceTheMaker)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/ChanceTheMaker/Felucca/tree/v0.9-salt14",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/salt",
+  "bytes": 627600,
+  "sha256": "9857c86bca2ed7e400201c589e96eee61e36ff713ea670eaa76bee26247304cb",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "felucca8",
+  "name": "Felucca 8 Patterns",
+  "author": "echoe",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/echoe/Felucca_8_patterns/tree/v1.8.8",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/felucca8",
+  "bytes": 1225966,
+  "sha256": "09fd9f37fcac91efa060d2a8f1c43fafea39f37cbffbcc96b5fa40390af6cf8f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "vnl1",
+  "name": "VNL-1",
+  "author": "pianomansam",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/pianomansam/fm1-vnl/tree/v0.9.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/vnl1",
+  "bytes": 763589,
+  "sha256": "d0e8d916903074570aa87196e77b6f046c6ac5933f7618cc5b99715277f5c175",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "hera",
+  "name": "HERA",
+  "author": "Ben Badio",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/benbadio/hera-fm1/tree/v1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/hera",
+  "bytes": 248298,
+  "sha256": "8895c89d85ef356df7bc1a54733f473ce0677109859aeb4d0c1db32e6cca3c47",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "cumbia",
+  "name": "CUMBIA",
+  "author": "Alan Daf",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/alandaf-lab/cumbia-fm1/tree/v1.0.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/cumbia",
+  "bytes": 810241,
+  "sha256": "291ab9426b934e62d1e1ca150a6c0de399d2ea47305eaf2db49cf314246a18fd",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "trumpagotchi",
+  "name": "Trumpagotchi",
+  "author": "Trust This Mechanism",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/adamcharleswilsonmusic-code/Trumpagotchi/tree/v1.0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/trumpagotchi",
+  "bytes": 666718,
+  "sha256": "785a7f47bd332b1b9ab9f0fb65e5f0cc19da2f17c3db7c942835210a090da121",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "rand",
+  "name": "RAND",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/RAND/tree/v1.3.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/rand",
+  "bytes": 233426,
+  "sha256": "5cab21a9c28618c14c4274c9fedbdc103cf9982b560b8ff725b90b135d56b59d",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "nauclerus",
+  "name": "Nauclerus",
+  "author": "Mr. Roboto",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Mr-Roboto/nauclerus/tree/v1.1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/nauclerus",
+  "bytes": 722261,
+  "sha256": "f958977309b8fe17cc49c217bac3a6c4fedfa7a49e0b405945181d5f46564f7b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "ctl",
+  "name": "CTL-1",
+  "author": "Charles Vestal",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/charlesvestal/fm1-ctl/tree/v1.1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/ctl",
+  "bytes": 540216,
+  "sha256": "29f7fc81e6a9a8ae63d946d3103a141d42c2242453e1e24bd4a3af674eeb2920",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "fomajam",
+  "name": "FOMAJAM",
+  "author": "konsumer",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/konsumer/fomajam/tree/v0.1.12",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fomajam",
+  "bytes": 729800,
+  "sha256": "c6e4d10a9bc90571089208d7bea960e73b4a969f6c51a4173b0ddfbf4ea5b05f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "fm1tonic",
+  "name": "FM1 TONIC",
+  "author": "Luigi Rossi",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/luigirossi-music/fm1-tonic/tree/v1.9.13",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fm1tonic",
+  "bytes": 926144,
+  "sha256": "78802956341cecaa842c07188ac52da9d5077fbdab74673b38c84a155694dff5",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "loomfm1",
+  "name": "Loom FM-1",
+  "author": "Co-oscillator",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Co-oscillator/Loom-FM-1/tree/v1.8.7",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/loomfm1",
+  "bytes": 1084672,
+  "sha256": "90530c36eca057013de3a7479bd27697b24d390e053e5772d114d3e4f71dbb8f",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "pigeon",
+  "name": "PIGEON",
+  "author": "The Shrimp Blimp",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/TheShrimpBlimp/pigeon/tree/v0.5.0-beta.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/pigeon",
+  "bytes": 944084,
+  "sha256": "1bebc91304782172f1a5d743e3ccc237ea602080cd2506462d08e8d0bcfb2f27",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "daurade",
+  "name": "Daurade",
+  "author": "delirioux",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/delirioux/daurade/tree/01d6bd0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/daurade",
+  "bytes": 1002557,
+  "sha256": "b8d3e6932b44cdfa23d10cf20b96466ed33d258526e741933e083a1c52fedcfa",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "cultbox",
+  "name": "CULTBOX",
+  "author": "beatcult",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/beatcult/CULTBOX/tree/v1.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/cultbox",
+  "bytes": 334226,
+  "sha256": "1ece3bb3bdb8016fd0ceedd3fd585a3d4c44ea28b830e023b11698548c4ab28a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "estampie",
+  "name": "ESTAMPIE",
+  "author": "Drew Robinson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/ocean/estampie/tree/v0.4.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/estampie",
+  "bytes": 1016485,
+  "sha256": "3dd3576aee9ba703f1a188d91e6b0c646401918379117fa72f6d1156285c3b7a",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "affine",
+  "name": "AFFINE",
+  "author": "Sequencist",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/InigoHernandez/affine/tree/v0.3",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/affine",
+  "bytes": 725265,
+  "sha256": "89458cb8190d1a25f53ecbb600e8b58bd6f15cb887d14fb33d255bbe4e3e4ebb",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "jam",
+  "name": "Jam Playground",
+  "author": "Bob Perry",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/BunnyOrchard/jam-playground/tree/jam-1.2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/jam",
+  "bytes": 735166,
+  "sha256": "a00cce7d185d0b4a9d6a20176d965c6137d8168f50d7ad2d37692a1dbb7a94e1",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "quantumgammawave",
+  "name": "Quantum GammaWave",
+  "author": "Guille Lauría",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Guillel51/Quantum-GammaWave/tree/v3.4.47",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/quantumgammawave",
+  "bytes": 1538976,
+  "sha256": "696cdf062945dc56d30bc3339810f307125a008dd40cea68939bb7aa63b6096c",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "bigscreenbirdsoftheworld",
+  "name": "BIG SCREEN BIRDS OF THE WORLD",
+  "author": "Patrick Kellogg",
+  "licence": "MIT",
+  "sourceUrl": "https://github.com/pfkellogg/fm1-birds/tree/v1.0.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bigscreenbirdsoftheworld",
+  "bytes": 467959,
+  "sha256": "24f9f99b696f5916703adf8a647eaf9a8d447c96b9ebc6596f2f2ed1ae9fb0b5",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "coqui",
+  "name": "COQUÍ",
+  "author": "saulofilho",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/saulofilho/coqui-fm1/tree/v1.1.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/coqui",
+  "bytes": 802947,
+  "sha256": "af329a930e2eeac3835871b04c2f236f122a550a4d40c17c8c2ebcba2be35f3d",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "manta",
+  "name": "Manta",
+  "author": "delirioux",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/delirioux/manta/tree/v1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/manta",
+  "bytes": 1205276,
+  "sha256": "281e2ed26d64a74a1e92b4505f30850dd19046ee3b860ae9defcbab27d6fedbe",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "dungeontracker",
+  "name": "Dungeon Tracker",
+  "author": "Bourbon Weather",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/BourbonWX/Dungeon-Tracker/tree/v1.5",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dungeontracker",
+  "bytes": 1130991,
+  "sha256": "221f48fe4a8b265fe866edb2615ec0c80432d89aebd31f7105070575a34a1dfd",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "tracker"
+ },
+ {
+  "id": "collapse",
+  "name": "COLLAPSE",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/COLLAPSE/tree/v0.6.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/collapse",
+  "bytes": 287681,
+  "sha256": "ac1a44457b7b83cc63b647caa1c94163db14a485a6a46c94c9bceef71cd00979",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "beetle",
+  "name": "BEETLE",
+  "author": "Joppe Sikken (SikkenWorks)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/SikkenWorks/BEETLE/tree/V1.90.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/beetle",
+  "bytes": 672007,
+  "sha256": "c599fc9afed270e5485e39d00b1bb3940d948d305b8af82df62f0d5b210e69f3",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "tracker"
+ },
+ {
+  "id": "sixmachines",
+  "name": "SIX MACHINES",
+  "author": "swtdr34mz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/SIX_MACHINES/tree/v0.2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/sixmachines",
+  "bytes": 286359,
+  "sha256": "8656f569b0970f1b59d85e634b9844ef398e94f4b8a4b530a9559912a05e36da",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "drums"
+ },
+ {
+  "id": "switchblade20",
+  "name": "SwitchBlade 2.0",
+  "author": "Ollie Nicklin",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/OllieNicklinUK/switchblade/tree/v2.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/switchblade20",
+  "bytes": 1002367,
+  "sha256": "a814fd53ab4723170948a6b06e2184ca2276fea1f99fb7e5e4c8350bd80f640e",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "chordrun",
+  "name": "CHORD RUN",
+  "author": "swtdr34mz (based on Blop by Obsimo)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/swtdr34mz-afk/CHORD_RUN/tree/v2.8.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/chordrun",
+  "bytes": 301888,
+  "sha256": "1ca296bfb50c589b03cae0854787e2852e5c36a8e88a53ff2f8badebead243c7",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "chords"
+ },
+ {
+  "id": "quartet",
+  "name": "Quartet",
+  "author": "MammothCheese",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MammothCheese/quartet/tree/v3.2",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/quartet",
+  "bytes": 545175,
+  "sha256": "85fac7af9dae35ce3328013f4060c741f8013cbd7f00b71a3132622b2d470d37",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "dinghy",
+  "name": "Dinghy",
+  "author": "zvenson",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/zvenson/dinghy/tree/v0.6.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dinghy",
+  "bytes": 120519,
+  "sha256": "39504d97ffdbf27a22885cc48189cad02a7493e63b34ad2a3b6e58c6e5d17752",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "dev"
+ },
+ {
+  "id": "fm1yoga",
+  "name": "FM1 YOGA",
+  "author": "Michael Milz",
+  "licence": "MPL-2.0",
+  "sourceUrl": "https://github.com/michamilz/fm1-yoga/tree/v1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fm1yoga",
+  "bytes": 309032,
+  "sha256": "e83f65456ea20c802414837c5e2187149d84476f85769750d9c0d37d84fd8d7b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": true,
+  "kind": "other"
+ },
+ {
+  "id": "flyfish",
+  "name": "Flyfish",
+  "author": "delirioux",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/delirioux/flyfish/tree/fc4974e",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/flyfish",
+  "bytes": 1161411,
+  "sha256": "4e564e704c0892578b2832189b545f9280d14bd94887f0d5026aabc2be3bbf7b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "conductor",
+  "name": "CONDUCTOR",
+  "author": "MammothCheese",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/MammothCheese/conductor/tree/v1.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/conductor",
+  "bytes": 362014,
+  "sha256": "e0b70b170823ba49fc82f3cb7e7068139ee8339e7868d021b2f92a2977c86521",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "fm1trax",
+  "name": "FM1-TRAX",
+  "author": "jartificer",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/jartificer/fm1-trax/tree/v0.9.6",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/fm1trax",
+  "bytes": 537271,
+  "sha256": "15f80a0708db7d80f5b75029db08819d4f0fb08cddbb468468dd6941fc42e8f8",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "tracker"
+ },
+ {
+  "id": "araminta",
+  "name": "Araminta",
+  "author": "Wulgaren",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Wulgaren/Araminta/tree/v6.0",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/araminta",
+  "bytes": 1040712,
+  "sha256": "9888174a1c257e15c99e1676684e88bc5824bb38ae31574ef5099ab6ee5a6de8",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "pocketband",
+  "name": "Pocket Band",
+  "author": "elpabl0",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/elpabl0/pocketband/tree/v0.4",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/pocketband",
+  "bytes": 710383,
+  "sha256": "3a3a0cf3d025aa5c3584a10dad5ebd19942e2a8f556dde5c3a3ab6a749716fc0",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "morpheus",
+  "name": "MORPHEUS",
+  "author": "Ben Badio",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/benbadio/morpheus-fm1/tree/main",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/morpheus",
+  "bytes": 382647,
+  "sha256": "3b061db484956becf2f23400b348c465fc33b7b8a274aeeb5e4957d27cca1559",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "bap1",
+  "name": "BAP-1",
+  "author": "s1nka",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Sinka48/BAP-1/tree/v1.0.15",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/bap1",
+  "bytes": 668339,
+  "sha256": "fbfab55784e65c8dd2297882c780d5a28bd75f909bcd666b19bbeda73bf76d61",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "argo",
+  "name": "Argo",
+  "author": "echoe",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/echoe/argo_fm1/tree/v1.8.8",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/argo",
+  "bytes": 1225936,
+  "sha256": "f9597949e900c65f47eed4597186ae79d727c30e86dbf108abb61e6ee8743438",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "piterfly",
+  "name": "Piterfly",
+  "author": "Piotr Woźniak",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/piotrwozniak/piterfly/tree/1.2.9",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/piterfly",
+  "bytes": 841440,
+  "sha256": "c73f2200f7456903c85be17b93404a200a9c10cc16999e595d843b54f5ac1b95",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "aislingfx1",
+  "name": "AISLING FX-1",
+  "author": "CU_STE",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/stephencummins/fx1-aisling/tree/v1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/aislingfx1",
+  "bytes": 534053,
+  "sha256": "f1adff86989e318d982be70fad3a9eb04acd4c8630e79f560ff05d88e6320ffd",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "tessera-midi",
+  "name": "Tessera MIDI",
+  "author": "Theo Dainis (Rastapopolix)",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/Rastapopolix/tessera/tree/midi-v1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/tessera-midi",
+  "bytes": 1723757,
+  "sha256": "69c006b8e386a29b08d910a0cde6e565b241c71cc76fdb8796498c209507cf63",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "juicy",
+  "name": "Juicy",
+  "author": "Daniel Gilbert",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/DanielGilbert/Juicy/tree/v0.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/juicy",
+  "bytes": 198428,
+  "sha256": "ebace58f99f06ba247d7f4d6aeb8ef9f56dca8b285e10ecbdde85045eb98b376",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "dayvx",
+  "name": "DAYV-X",
+  "author": "Repoman",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/halfman73/dayv-x/tree/v0.1.1",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/dayvx",
+  "bytes": 1073551,
+  "sha256": "11cf818bd9cad9c987bec601b4f9a48f4cf5013ea88bf4c9e7ef82fbe8b2dfc5",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "groove"
+ },
+ {
+  "id": "drumtonic",
+  "name": "Drumtonic",
+  "author": "Federico Ciapi",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/fc79/drumtonic/tree/v0.9.10",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/drumtonic",
+  "bytes": 499342,
+  "sha256": "0d5cb3fdeafcd619c22f1c88d8761c1dc9e25f09ccc8b15af4af2058fe7a157b",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "morse",
+  "name": "MORSE",
+  "author": "Da-Wei Lee",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/daviddwlee84/fm1-morse/tree/v0.8",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/morse",
+  "bytes": 306254,
+  "sha256": "25812f70d249cff46b30e4a33c6c0b08b02355851b7de1bd4045497a865aaf78",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "u0u",
+  "name": "U0U",
+  "author": "@Y_oulisse",
+  "licence": "GPL-3.0",
+  "sourceUrl": "https://github.com/youlisse/U0U/tree/v0.4",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/u0u",
+  "bytes": 302141,
+  "sha256": "32d2130078fc1d09110751c067f8096dbc78bce6648703831696e2ddd68030bf",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "drums"
+ },
+ {
+  "id": "satie-1",
+  "name": "SATIE-1",
+  "author": "OCKM Studio",
+  "licence": "GPL-3.0",
+  "sourceUrl": "",
+  "hubUrl": "https://play.thefirmwarehub.com/firmware/satie-1",
+  "bytes": 749194,
+  "sha256": "f7860e869f91511f1bd50ef69d7e2055c7199050250e0f028933295b6844a351",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ },
+ {
+  "id": "valve",
+  "name": "VALVE",
+  "author": "zvenson",
+  "licence": "",
+  "sourceUrl": "",
+  "hubUrl": "https://thefirmwarehub.com/firmware/valve/",
+  "bytes": 555423,
+  "sha256": "7024a641481658f020bc5bc07432d243af89bf640f1a69c23f5fe15dd95041ba",
+  "exportsOk": true,
+  "imports": [
+   "env.vibe_host_log",
+   "env.vibe_host_request",
+   "env.vibe_host_store"
+  ],
+  "deployable": false,
+  "kind": "other"
+ }
+]

@@ -1,0 +1,7 @@
+Name: PurpleMonkey
+Author: Quixotic7
+Licence: GPL-3.0
+Source: https://github.com/Quixotic7/PurpleMonkeyFM1/tree/v0.12
+Firmware hub page: https://play.thefirmwarehub.com/firmware/purplemonkey
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

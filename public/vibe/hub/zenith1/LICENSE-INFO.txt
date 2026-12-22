@@ -1,0 +1,7 @@
+Name: ZENITH-1
+Author: Polystellarflow
+Licence: MPL-2.0
+Source: https://github.com/sparky480v/zenith-1/tree/v1.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/zenith1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

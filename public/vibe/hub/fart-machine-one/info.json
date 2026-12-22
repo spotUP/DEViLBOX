@@ -1,0 +1,10 @@
+{
+ "version": "V1.1.0",
+ "description": "A questionable musical instrument: ten artisanal farts, reverb, delay and a sixteen-step sequencer.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1727,
+ "installs7": 126,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fart/"
+}

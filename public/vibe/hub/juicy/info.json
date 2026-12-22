@@ -1,0 +1,10 @@
+{
+ "version": "v0.1",
+ "description": "A groovebox for jamming, made easy to pick up: drums, bass, an arpeggiator that follows the pad's chords, a pad and a lead, in patterns and a chain. Pick a key and the keys light up what fits; grooves",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 5,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/juicy/"
+}

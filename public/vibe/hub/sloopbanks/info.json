@@ -1,0 +1,10 @@
+{
+ "version": "v2.3",
+ "description": "SLOOP 2.4 with up to twelve DX7 voice banks, kept and named in the editor, presets by kind. Test builds: back up first.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 242,
+ "installs7": 12,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sloopbanks/"
+}

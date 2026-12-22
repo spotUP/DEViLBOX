@@ -1,0 +1,10 @@
+{
+ "version": "1.3.1",
+ "description": "A deep synth grown out of SLOOP: 23 engines and 407 sounds, from HYBRID (three oscillators, two filters, a mod matrix) to six-operator FM, wavetables, wave sequencing, a Juno and physical models; arp, step sequencer, MPE and a web editor for every parameter.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 3865,
+ "installs7": 278,
+ "hubUrl": "https://thefirmwarehub.com/firmware/clipper/"
+}

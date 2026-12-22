@@ -1,0 +1,8 @@
+Name: Bunker Evolved
+Author: Kid Bunka
+Licence: GPL-3.0
+Source: https://github.com/kidbee85-beep/bunker-evolved @ c9bb0b1ac4a7dbb420a3f452fc75b705981ab0f4
+Source commit URL: https://github.com/kidbee85-beep/bunker-evolved/tree/c9bb0b1ac4a7dbb420a3f452fc75b705981ab0f4
+Firmware hub page: https://play.thefirmwarehub.com/firmware/bunker
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

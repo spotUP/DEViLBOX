@@ -1,0 +1,10 @@
+{
+ "version": "0.1",
+ "description": "Doom on VIBE FM: one FreeDM arena, the effects synthesized",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": ""
+}

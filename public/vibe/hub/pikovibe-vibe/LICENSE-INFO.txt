@@ -1,0 +1,7 @@
+Name: PIKOVIBE
+Author: Evan
+Licence: MIT
+Source: https://github.com/ewlusky/pikovibe-fm1/tree/v4.2.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/pikovibe-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

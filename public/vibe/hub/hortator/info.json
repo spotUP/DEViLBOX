@@ -1,0 +1,10 @@
+{
+ "version": "1.0.1",
+ "description": "A drum machine: eight tracks of drums, a step sequencer, Grids, a pumping compressor, LFOs, resonators and live effects. Play it in the browser first.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1267,
+ "installs7": 113,
+ "hubUrl": "https://thefirmwarehub.com/firmware/hortator/"
+}

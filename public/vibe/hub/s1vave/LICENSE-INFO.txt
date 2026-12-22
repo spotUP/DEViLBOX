@@ -1,0 +1,7 @@
+Name: S1VAVE
+Author: Andrew GG
+Licence: GPL-3.0
+Source: https://github.com/AndrewGG88/S1Vave/tree/v2.0.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/s1vave
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

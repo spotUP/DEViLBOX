@@ -1,0 +1,7 @@
+Name: FMM-O)))
+Author: Tower0fSilence
+Licence: MPL-2.0
+Source: https://github.com/Tower0fSilence/FMM-O-/tree/v0.1.8
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fmm-o-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

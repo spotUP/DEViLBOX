@@ -1,0 +1,7 @@
+Name: FM1 TONIC
+Author: Luigi Rossi
+Licence: GPL-3.0
+Source: https://github.com/luigirossi-music/fm1-tonic/tree/v1.9.13
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fm1tonic
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

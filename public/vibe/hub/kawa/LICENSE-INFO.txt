@@ -1,0 +1,7 @@
+Name: KAWA
+Author: Omnipotard
+Licence: GPL-3.0
+Source: https://github.com/Guizmoh/Kawa-Tracker-Fm1/tree/v0.9
+Firmware hub page: https://play.thefirmwarehub.com/firmware/kawa
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

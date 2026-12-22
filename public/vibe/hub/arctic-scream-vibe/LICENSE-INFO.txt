@@ -1,0 +1,7 @@
+Name: ARCTIC SCREAM
+Author: PolarPatch
+Licence: GPL-3.0
+Source: https://github.com/PolarPatch/Arctic-scream-FM-1/tree/v2.2.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/arctic-scream-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

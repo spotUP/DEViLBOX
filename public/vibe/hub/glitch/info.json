@@ -1,0 +1,10 @@
+{
+ "version": "v2.0.2",
+ "description": "GR!MM 3.0 for the M-VAVE FM-1 with a glitch lane: any step of any track can carry a glitch (stutter, reverse, tape stop, crush, chop, throw, drop) with its own chance, so the pattern glitches itself",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 111,
+ "installs7": 18,
+ "hubUrl": "https://thefirmwarehub.com/firmware/glitch/"
+}

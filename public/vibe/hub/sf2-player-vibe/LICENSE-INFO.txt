@@ -1,0 +1,7 @@
+Name: SF2 PLAYER
+Author: Kester Simm
+Licence: Apache-2.0 AND MIT
+Source: https://github.com/kesi03/sound-font-player
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sf2-player-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

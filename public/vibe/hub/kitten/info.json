@@ -1,0 +1,10 @@
+{
+ "version": "v2.8-kitten.14",
+ "description": "A SLOOP 2.8 groovebox with six tracks playing at once: four synths and two drum kits. 64-step sequencer, song mode, punch-in FX and MIDI over USB and TRS. Records over USB as an 8-channel audio interf",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 248,
+ "installs7": 37,
+ "hubUrl": "https://thefirmwarehub.com/firmware/kitten/"
+}

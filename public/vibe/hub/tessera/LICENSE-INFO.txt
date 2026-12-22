@@ -1,0 +1,7 @@
+Name: Tessera Synth
+Author: Theo Dainis (Rastapopolix)
+Licence: GPL-3.0
+Source: https://github.com/Rastapopolix/tessera/tree/v3.7.8
+Firmware hub page: https://play.thefirmwarehub.com/firmware/tessera
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

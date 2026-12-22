@@ -1,0 +1,10 @@
+{
+ "version": "v0.1.0",
+ "description": "A six-voice analog-style synth: AMY's emulations of the 128 Juno-60 factory patches, shaped with the AMYboard editor's patch knobs (oscillators, LFO, filter, envelopes, EQ, chorus, reverb, distortion)",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 12,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fm1amy/"
+}

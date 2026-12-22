@@ -1,0 +1,10 @@
+{
+ "version": "v0.3",
+ "description": "A chord machine after the HiChord, with extras: chords in a key under the white keys, slash chords and inversions, sounds, envelopes, effects and a looper.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 401,
+ "installs7": 25,
+ "hubUrl": "https://thefirmwarehub.com/firmware/chord/"
+}

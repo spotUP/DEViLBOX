@@ -1,0 +1,7 @@
+Name: ESTAMPIE
+Author: Drew Robinson
+Licence: GPL-3.0
+Source: https://github.com/ocean/estampie/tree/v0.4.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/estampie
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

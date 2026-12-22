@@ -1,0 +1,7 @@
+Name: Mini-Tone
+Author: Stéphane Schmitz
+Licence: GPL-3.0
+Source: https://github.com/eldontyrellcorp/Mini-Tone/tree/minitone-1.0.5
+Firmware hub page: https://play.thefirmwarehub.com/firmware/minitone
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

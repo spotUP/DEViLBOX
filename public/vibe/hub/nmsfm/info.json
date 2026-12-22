@@ -1,0 +1,10 @@
+{
+ "version": "v0.9",
+ "description": "A space adventure while you make music, built on SLOOP 2.7.1: fly between planets with two knobs, land, mine, fight sentinels and warp between stars, every SLOOP screen floating over the game.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 132,
+ "installs7": 3,
+ "hubUrl": "https://thefirmwarehub.com/firmware/nmsfm/"
+}

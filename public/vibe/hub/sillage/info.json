@@ -1,0 +1,10 @@
+{
+ "version": "v3.9.1",
+ "description": "Sillage 3.9.1: an 8-track groovebox for the M-VAVE FM-1, based on Skiff and Felucca. Up to 256 steps per track with flexible A-B-C-D lengths, polymeter and 454 presets. Five-table wavetable engine wit",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 200,
+ "installs7": 48,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sillage/"
+}

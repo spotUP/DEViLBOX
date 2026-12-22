@@ -1,0 +1,7 @@
+Name: CTL-1
+Author: Charles Vestal
+Licence: MPL-2.0
+Source: https://github.com/charlesvestal/fm1-ctl/tree/v1.1.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/ctl
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

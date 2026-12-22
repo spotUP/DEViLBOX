@@ -1,0 +1,8 @@
+Name: AMB-1
+Author: Charles Vestal
+Licence: MPL-2.0
+Source: https://github.com/charlesvestal/fm1-amb @ b552bd0b62
+Source commit URL: https://github.com/charlesvestal/fm1-amb/tree/b552bd0b62
+Firmware hub page: https://play.thefirmwarehub.com/firmware/amb
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

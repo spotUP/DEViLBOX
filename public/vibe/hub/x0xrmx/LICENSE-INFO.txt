@@ -1,0 +1,7 @@
+Name: X0X-RMX
+Author: Mr-Roboto (Oliver)
+Licence: GPL-3.0
+Source: https://github.com/Mr-Roboto/fm1-x0x-rmx/tree/v1.1.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/x0xrmx
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

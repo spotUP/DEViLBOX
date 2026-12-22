@@ -1,0 +1,8 @@
+Name: ObsSynth FM-1
+Author: Orian Beltrame
+Licence: GPL-3.0
+Source: https://github.com/orianbsilva/obssynth-fm1 @ f7aea06381
+Source commit URL: https://github.com/orianbsilva/obssynth-fm1/tree/f7aea06381
+Firmware hub page: https://play.thefirmwarehub.com/firmware/obssynthfm1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

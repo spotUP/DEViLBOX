@@ -1,0 +1,7 @@
+Name: FM1-GM
+Author: jartificer
+Licence: GPL-3.0
+Source: https://github.com/jartificer/fm1-gm/tree/v1.2.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fm1gm
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

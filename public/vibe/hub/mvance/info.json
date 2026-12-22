@@ -1,0 +1,10 @@
+{
+ "version": "v3.3.1",
+ "description": "A JP-8000/8080-style virtual analog on twelve voices: the JT-8000 engine ported to the FM-1, with Super Saw, the JP filter, multi-effects, delay, a plate reverb, an arpeggiator and 64 programs, every",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 28,
+ "installs7": 11,
+ "hubUrl": "https://thefirmwarehub.com/firmware/mvance/"
+}

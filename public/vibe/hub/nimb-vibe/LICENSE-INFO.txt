@@ -1,0 +1,7 @@
+Name: NIMB-VIBE
+Author: Tower0fSilence
+Licence: MPL-2.0
+Source: https://github.com/Tower0fSilence/NIMB-101/tree/v0.1.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/nimb-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

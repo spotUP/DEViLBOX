@@ -1,0 +1,10 @@
+{
+ "version": "v3.4",
+ "description": "Synthesizer firmware for the M-VAVE FM-1. A Felucca 1.5.1 fork with free take, punch-ins, DRUM-X, 13 engines, and a chainable effects list.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 17,
+ "installs7": 4,
+ "hubUrl": "https://thefirmwarehub.com/firmware/araminta/"
+}

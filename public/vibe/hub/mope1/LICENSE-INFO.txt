@@ -1,0 +1,8 @@
+Name: MOPE-1
+Author: slothpallas
+Licence: GPL-3.0-only
+Source: https://github.com/slothpallas/mope-1 @ v0.5.0
+Source commit URL: https://github.com/slothpallas/mope-1/tree/v0.5.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/mope1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

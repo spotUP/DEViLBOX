@@ -1,0 +1,7 @@
+Name: VOX
+Author: zvenson
+Licence: GPL-3.0
+Source: https://github.com/zvenson/vox
+Firmware hub page: https://play.thefirmwarehub.com/firmware/vox
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

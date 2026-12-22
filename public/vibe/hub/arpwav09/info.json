@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.4",
+ "description": "Minimalist, instinctive FirmWare: no menu, no sound presets, everything is played with the knobs. Six voices to play alone or chain together: ARP, WAV drone, SEQ, KIT drums, X02 ghost and alien noises",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 54,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/arpwav09/"
+}

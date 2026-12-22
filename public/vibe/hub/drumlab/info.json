@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.0-graduationday",
+ "description": "Microtonic, for the FM-1! Roll the dice for a kit, build one from scratch, or bring in your Microtonic presets and patterns. Share kits and patterns as files, and send it all to your Teenage Engineeri",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 196,
+ "installs7": 41,
+ "hubUrl": "https://thefirmwarehub.com/firmware/drumlab/"
+}

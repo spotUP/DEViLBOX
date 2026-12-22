@@ -1,0 +1,7 @@
+Name: MORPHEUS
+Author: Ben Badio
+Licence: GPL-3.0
+Source: https://github.com/benbadio/morpheus-fm1/tree/main
+Firmware hub page: https://play.thefirmwarehub.com/firmware/morpheus
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

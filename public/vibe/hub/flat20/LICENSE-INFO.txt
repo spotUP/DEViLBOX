@@ -1,0 +1,8 @@
+Name: FLAT-20
+Author: Brandon Matthews
+Licence: GPL-3.0
+Source: https://github.com/thenewwazoo/FLAT-20 @ v0.6.0
+Source commit URL: https://github.com/thenewwazoo/FLAT-20/tree/v0.6.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/flat20
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

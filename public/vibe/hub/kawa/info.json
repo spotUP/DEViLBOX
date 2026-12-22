@@ -1,0 +1,10 @@
+{
+ "version": "v0.9",
+ "description": "A pocket tracker for chiptune and IDM: six tracks of pulse, 4-bit wave, noise, 6-operator FM, drum kits and samples. Chain patterns into songs, chop breaks, and play 64 live effects (with K-GLITCH's D",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 349,
+ "installs7": 33,
+ "hubUrl": "https://thefirmwarehub.com/firmware/kawa/"
+}

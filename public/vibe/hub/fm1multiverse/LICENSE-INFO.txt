@@ -1,0 +1,8 @@
+Name: FM-1 Multiverse
+Author: Matias Gay
+Licence: GPL-3.0
+Source: https://github.com/matiasg-rgb/fm1-multiverse-combined @ v1.0.0
+Source commit URL: https://github.com/matiasg-rgb/fm1-multiverse-combined/tree/v1.0.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fm1multiverse
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

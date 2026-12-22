@@ -1,0 +1,10 @@
+{
+ "version": "mini-ju08-1.00",
+ "description": "A Jupiter-8 style synthesizer for the M-VAVE FM-1 (both hardware versions). Eight voices in two parts (Whole, Dual, Split or 2-Part), two VCOs per voice with sync and cross mod, HPF and 12/24 dB ladde",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 39,
+ "installs7": 3,
+ "hubUrl": "https://thefirmwarehub.com/firmware/miniju08/"
+}

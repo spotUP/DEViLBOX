@@ -1,0 +1,10 @@
+{
+ "version": "v0.4.0",
+ "description": "Adrift transforms the M-VAVE FM-1 into a 16-voice, 6-part Bucket-Brigade Resonator synthesizer, capable of plucked guitars, bowed cellos, buzzing sitars, granular clouds, hands-free drones, and massiv",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 69,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/adrift/"
+}

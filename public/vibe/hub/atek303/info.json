@@ -1,0 +1,10 @@
+{
+ "version": "atek303-v1.6.1",
+ "description": "A TB-303 style acid synth with its own pattern generator: press PLAY and a line plays. Generate, mutate and undo patterns up to 64 steps, edit steps in a piano roll, add drive, chorus, synced delay an",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 882,
+ "installs7": 137,
+ "hubUrl": "https://thefirmwarehub.com/firmware/atek303/"
+}

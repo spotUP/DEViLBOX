@@ -1,0 +1,7 @@
+Name: winampFM Synth
+Author: Hericdk
+Licence: GPL-3.0
+Source: https://github.com/hericdk/winampFM/tree/v0.12
+Firmware hub page: https://play.thefirmwarehub.com/firmware/winampfm
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

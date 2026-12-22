@@ -1,0 +1,8 @@
+Name: Arcturus S6
+Author: Zeptosecond DSP
+Licence: GPL-3.0
+Source: https://github.com/zeptosecond-dsp/Arcturus-S6 @ v1.7
+Source commit URL: https://github.com/zeptosecond-dsp/Arcturus-S6/tree/v1.7
+Firmware hub page: https://play.thefirmwarehub.com/firmware/arcturus
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

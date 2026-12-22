@@ -1,0 +1,7 @@
+Name: Daurade
+Author: delirioux
+Licence: GPL-3.0
+Source: https://github.com/delirioux/daurade/tree/01d6bd0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/daurade
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,7 @@
+Name: BEETLE
+Author: Joppe Sikken (SikkenWorks)
+Licence: GPL-3.0
+Source: https://github.com/SikkenWorks/BEETLE/tree/V1.90.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/beetle
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

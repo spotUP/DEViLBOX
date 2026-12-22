@@ -1,0 +1,10 @@
+{
+ "version": "1.5.1",
+ "description": "One analog-style synth laid out like the classic microKORG, with a screen that draws the sound.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 422,
+ "installs7": 9,
+ "hubUrl": "https://thefirmwarehub.com/firmware/golana/"
+}

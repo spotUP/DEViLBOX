@@ -1,0 +1,10 @@
+{
+ "version": "3.1",
+ "description": "12-bit sampling drums in the spirit of the 80s · 32 sounds on 8 channels with their filters · sample from IN 1/2 or the computer over USB · 12 or 16 bit · loops and songs",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 620,
+ "installs7": 47,
+ "hubUrl": "https://thefirmwarehub.com/firmware/zp12/"
+}

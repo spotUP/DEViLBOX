@@ -1,0 +1,7 @@
+Name: ANDROMEDA
+Author: Polaris Sound Lab
+Licence: AGPL-3.0-or-later
+Source: https://github.com/drophlex/ANDROMEDAFM1/tree/v1.8.2-an3-r9
+Firmware hub page: https://play.thefirmwarehub.com/firmware/andromeda-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

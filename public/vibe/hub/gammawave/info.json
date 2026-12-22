@@ -1,0 +1,10 @@
+{
+ "version": "v1.2.1-GW",
+ "description": "The companion to the GammaWave desktop synth: four industrial distortions, vowel and scream filters, an FFT spectrogram, a four-track tape deck screen and a song generator with 49 genres, trap and dri",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 143,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/gammawave/"
+}

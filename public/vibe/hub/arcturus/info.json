@@ -1,0 +1,10 @@
+{
+ "version": "v1.7",
+ "description": "An experimental, self-playing wavetable instrument for generative, evolving soundscapes. Four PPG-style oscillators, Serge-style function generators, sample-and-holds and logic, patched through mod an",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 219,
+ "installs7": 10,
+ "hubUrl": "https://thefirmwarehub.com/firmware/arcturus/"
+}

@@ -1,0 +1,7 @@
+Name: LOAF BREAKER
+Author: FLEXOR
+Licence: MPL-2.0
+Source: https://github.com/FLEXOR-R/loaf-breaker/tree/loaf-v0.9.136
+Firmware hub page: https://play.thefirmwarehub.com/firmware/loafbreaker
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

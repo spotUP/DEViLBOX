@@ -1,0 +1,10 @@
+{
+ "version": "v0.4.5",
+ "description": "Sebastian turns the FM-1 into a binaural hybrid polysynth: six stereo voices of two engines each, Super wavetables, a 24 dB ladder, chords per sound (Vangelis-style voicings or your own), an arpeggiat",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 57,
+ "installs7": 10,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sebastian/"
+}

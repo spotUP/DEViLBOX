@@ -1,0 +1,7 @@
+Name: Ravel
+Author: De-Pattern
+Licence: GPL-3.0
+Source: https://github.com/De-Pattern/Ravel_FM1/tree/v1.50.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/ravel
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

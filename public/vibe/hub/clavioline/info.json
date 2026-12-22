@@ -1,0 +1,10 @@
+{
+ "version": "v1.3",
+ "description": "Turns the FM-1 into the 1947 Clavioline, an early electronic analog synthesizer. Faithfully rebuilt from the original circuit diagrams with distinctive tone-shaping stops, vibrato, knee-lever expressi",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/clavioline/"
+}

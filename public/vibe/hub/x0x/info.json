@@ -1,0 +1,10 @@
+{
+ "version": "v1.3.1",
+ "description": "A groovebox: 909 and 808 drums, two 303s with TB-3PO, a breakbeat generator and song mode.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 4561,
+ "installs7": 402,
+ "hubUrl": "https://thefirmwarehub.com/firmware/x0x/"
+}

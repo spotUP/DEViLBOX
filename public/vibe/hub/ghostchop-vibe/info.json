@@ -1,0 +1,10 @@
+{
+ "version": "0.2",
+ "description": "Two-track sample chopper for night-bus garage: a 2-step break and ghost vocals, sliced, sequenced and smeared through tape, crackle, rain and space",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/ghostchop/"
+}

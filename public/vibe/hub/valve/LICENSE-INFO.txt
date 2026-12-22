@@ -1,0 +1,7 @@
+Name: VALVE
+Author: zvenson
+Licence: none listed (the firmware hub lists no licence for this firmware; owner opted in to include it, 2026-12-17)
+Source: none listed
+Firmware hub page: https://thefirmwarehub.com/firmware/valve/
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com (firmware/valve.wasm?v=20261216174048).

@@ -1,0 +1,7 @@
+Name: KRIECHSTROM
+Author: Grigorii Bezborodov
+Licence: GPL-3.0
+Source: https://github.com/Xforsa/kriechstrom/tree/v0.6
+Firmware hub page: https://play.thefirmwarehub.com/firmware/kriechstrom-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

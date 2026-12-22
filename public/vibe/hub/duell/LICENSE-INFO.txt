@@ -1,0 +1,8 @@
+Name: DUELL
+Author: OSCILL/R
+Licence: GPL-3.0
+Source: https://github.com/oscillr/DUELL @ 22c5c584e6
+Source commit URL: https://github.com/oscillr/DUELL/tree/22c5c584e6
+Firmware hub page: https://play.thefirmwarehub.com/firmware/duell
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

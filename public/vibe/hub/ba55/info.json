@@ -1,0 +1,10 @@
+{
+ "version": "v0.4.0",
+ "description": "A bassline after the Erica Synths DB-01, with only what the DB-01 has: one VCO with sub and noise, BBD detune, overdrive, a Polivoks-style LP/BP filter, a drone-capable VCA, an LFO with 10 shapes, and",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 10,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/ba55/"
+}

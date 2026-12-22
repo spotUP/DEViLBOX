@@ -1,0 +1,7 @@
+Name: SwitchBlade 2.0
+Author: Ollie Nicklin
+Licence: GPL-3.0
+Source: https://github.com/OllieNicklinUK/switchblade/tree/v2.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/switchblade20
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

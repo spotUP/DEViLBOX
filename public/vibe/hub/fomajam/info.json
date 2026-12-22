@@ -1,0 +1,10 @@
+{
+ "version": "v0.1.12",
+ "description": "A drum machine in the classic step-grid style: voices after the 909, 808, 707, 606, DMX and more, a machine per voice, accents and patterns. Play it in the browser first.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 73,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fomajam/"
+}

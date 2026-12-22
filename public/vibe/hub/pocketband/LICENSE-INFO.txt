@@ -1,0 +1,7 @@
+Name: Pocket Band
+Author: elpabl0
+Licence: GPL-3.0
+Source: https://github.com/elpabl0/pocketband/tree/v0.4
+Firmware hub page: https://play.thefirmwarehub.com/firmware/pocketband
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

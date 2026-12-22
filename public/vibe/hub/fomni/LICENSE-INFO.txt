@@ -1,0 +1,7 @@
+Name: FoMni
+Author: Charles Vestal
+Licence: GPL-3.0
+Source: https://github.com/charlesvestal/fm1-fomni/tree/v0.5.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fomni
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

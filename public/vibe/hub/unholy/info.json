@@ -1,0 +1,10 @@
+{
+ "version": "v0.2.3",
+ "description": "Generative ambient and drone: Immaculate Permutation rolls an arrangement in one key, a pad, a sequence and a chord arpeggio under a fourth voice for your hands. Keep a sermon you like, evolve it, or",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 14,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/unholy/"
+}

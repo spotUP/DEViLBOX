@@ -1,0 +1,10 @@
+{
+ "version": "v0.2.0",
+ "description": "A monosynth: one voice with analogue-modelled oscillators and five filters (ladder, diode ladder, OTA, Sallen-Key, state-variable), unison, chorus, delay and reverb, and 14 presets.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 11,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/monohull/"
+}

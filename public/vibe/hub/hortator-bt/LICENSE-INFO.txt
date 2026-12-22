@@ -1,0 +1,7 @@
+Name: Hortator (Bluetooth)
+Author: DEADACTIVE
+Licence: GPL-3.0
+Source: https://github.com/deadactive/hortator/tree/drum-v1.0.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/hortator-bt
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

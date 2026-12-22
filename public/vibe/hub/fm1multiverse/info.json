@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.0",
+ "description": "Ten FM-1 Multiverse instruments in one firmware. At power-on pick K-Tea, Maradonna, Manhattan, Maestr0, Wa-Tur, G0 Han, Melt with Miami, C0D3 4H, Mo Art Feud or BoleTE. Each keeps its own sound engine",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 7,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fm1multiverse/"
+}

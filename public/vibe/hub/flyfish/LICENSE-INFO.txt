@@ -1,0 +1,7 @@
+Name: Flyfish
+Author: delirioux
+Licence: GPL-3.0
+Source: https://github.com/delirioux/flyfish/tree/fc4974e
+Firmware hub page: https://play.thefirmwarehub.com/firmware/flyfish
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

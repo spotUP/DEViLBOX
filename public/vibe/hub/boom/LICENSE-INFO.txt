@@ -1,0 +1,7 @@
+Name: BOOM FM
+Author: zvenson
+Licence: GPL-3.0
+Source: https://github.com/zvenson/boom
+Firmware hub page: https://play.thefirmwarehub.com/firmware/boom
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

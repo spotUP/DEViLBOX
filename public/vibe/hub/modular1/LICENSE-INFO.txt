@@ -1,0 +1,8 @@
+Name: Modular-1
+Author: WiggisModular
+Licence: GPL-3.0
+Source: https://github.com/wiggismodular/modular-1 @ v1.0.3
+Source commit URL: https://github.com/wiggismodular/modular-1/tree/v1.0.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/modular1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,7 @@
+Name: CUMBIA
+Author: Alan Daf
+Licence: GPL-3.0
+Source: https://github.com/alandaf-lab/cumbia-fm1/tree/v1.0.5
+Firmware hub page: https://play.thefirmwarehub.com/firmware/cumbia
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

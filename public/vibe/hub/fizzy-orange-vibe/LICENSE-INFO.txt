@@ -1,0 +1,7 @@
+Name: FIZZY ORANGE
+Author: Kester Simm
+Licence: Apache-2.0
+Source: https://github.com/kesi03/fizzy-orange
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fizzy-orange-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

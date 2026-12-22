@@ -1,0 +1,10 @@
+{
+ "version": "v1.3.3",
+ "description": "A bytebeat synth: play one-line formulas, tweak them with the knobs, and write your own, with a random button in the formula creator that is really fun. A beta, built on Dinghy.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 75,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/bytemania/"
+}

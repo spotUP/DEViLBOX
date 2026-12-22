@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.0",
+ "description": "Play the FM-1 like an Elektron box: scenes A/B with a crossfader, parameter slides that glide every machine's notes and knobs, machine locks and free polymeter/polyrhythm up to 1024 steps",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 114,
+ "installs7": 32,
+ "hubUrl": "https://thefirmwarehub.com/firmware/freitakt/"
+}

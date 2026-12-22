@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.0",
+ "description": "A slow generative ambient piece that plays itself for hours and never repeats: a choir pad, soft bells, a gliding bass and a rare low ground drift through harmonies and colours like weather. Four piec",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 50,
+ "installs7": 3,
+ "hubUrl": "https://thefirmwarehub.com/firmware/samsara/"
+}

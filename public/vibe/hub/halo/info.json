@@ -1,0 +1,10 @@
+{
+ "version": "0.3",
+ "description": "Generative drone machine played by a microphone: voices, footsteps, noise and hums trigger and shape four engines – strings, grain clouds, a choir, bells – in a vast shimmering space",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/halo/"
+}

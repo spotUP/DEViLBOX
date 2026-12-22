@@ -1,0 +1,10 @@
+{
+ "version": "minitone-1.0.5",
+ "description": "Felucca with six tracks and new engines: SID, Braids' 48 models, a TB-303 and engines after Elektron's Analog Four, SY Chip and Digitone 2, a ping-pong delay and a new reverb. Built on Felucca 1.5.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 307,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/minitone/"
+}

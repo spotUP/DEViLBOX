@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.0",
+ "description": "Explore sound with your Blop: one-finger chords from 38 grids, chord rhythms, a bass with its own riffs and a few discreet drums with sidechain, while a little creature swims to your chords in an aqua",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 355,
+ "installs7": 25,
+ "hubUrl": "https://thefirmwarehub.com/firmware/blop/"
+}

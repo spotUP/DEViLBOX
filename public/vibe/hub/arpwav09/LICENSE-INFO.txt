@@ -1,0 +1,8 @@
+Name: ARP WAV 09
+Author: Wav.09.02
+Licence: GPL-3.0
+Source: https://github.com/wav0902/wav-fm1 @ v1.0.9
+Source commit URL: https://github.com/wav0902/wav-fm1/tree/v1.0.9
+Firmware hub page: https://play.thefirmwarehub.com/firmware/arpwav09
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

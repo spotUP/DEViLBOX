@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.1",
+ "description": "A Hammond B3 emulation for the FM-1 and SMK-37. Based on our beloved SetBFree with extras added.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 18,
+ "installs7": 5,
+ "hubUrl": "https://thefirmwarehub.com/firmware/organvave/"
+}

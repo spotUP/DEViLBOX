@@ -1,0 +1,10 @@
+{
+ "version": "v1.5.62",
+ "description": "Hypnotic techno and acid: a breathing pad, a deep drone, a generative 303 line and grain over drums you sequence. Flip patterns on the bar, break it down, build it up. Forked from AMB-1. One of a pack of four: LOF-1 (a lofi groovebox), ECO-1 (a plant plays it) and GRAV-1 (a star and its planets), experimental, on its project page.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1577,
+ "installs7": 158,
+ "hubUrl": "https://thefirmwarehub.com/firmware/hyp1/"
+}

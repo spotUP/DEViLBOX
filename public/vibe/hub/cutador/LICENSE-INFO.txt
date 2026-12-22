@@ -1,0 +1,7 @@
+Name: Cut-A-Dor
+Author: Kid Bunka
+Licence: GPL-3.0
+Source: https://github.com/kidbee85-beep/cut-a-dor-release/tree/v1.2.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/cutador
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

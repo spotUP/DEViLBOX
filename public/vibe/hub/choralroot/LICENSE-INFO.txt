@@ -1,0 +1,7 @@
+Name: ChoralRoot
+Author: Quixotic7
+Licence: GPL-3.0
+Source: https://github.com/Quixotic7/ChoralRootFM1/tree/v0.47
+Firmware hub page: https://play.thefirmwarehub.com/firmware/choralroot
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

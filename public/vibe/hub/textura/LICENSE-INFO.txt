@@ -1,0 +1,8 @@
+Name: Textura
+Author: Leonardo Mirabal
+Licence: GPL-3.0
+Source: https://github.com/leonardoMirabal/textura @ textura-v0.3.3
+Source commit URL: https://github.com/leonardoMirabal/textura/tree/textura-v0.3.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/textura
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

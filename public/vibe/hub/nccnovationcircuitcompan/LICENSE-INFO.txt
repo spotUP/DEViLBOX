@@ -1,0 +1,8 @@
+Name: NCC – Novation Circuit Companion
+Author: Fenderberg
+Licence: GPL-3.0
+Source: https://github.com/fenderberg/fm1-nc-companion @ v0.7
+Source commit URL: https://github.com/fenderberg/fm1-nc-companion/tree/v0.7
+Firmware hub page: https://play.thefirmwarehub.com/firmware/nccnovationcircuitcompan
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

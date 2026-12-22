@@ -1,0 +1,7 @@
+Name: SFX FORGE
+Author: Cat Splat Studios
+Licence: GPL-3.0-or-later
+Source: https://github.com/Cat-Splat-Studios/sfx-forge
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sfx-forge-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

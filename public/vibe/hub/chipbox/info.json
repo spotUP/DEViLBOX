@@ -1,0 +1,10 @@
+{
+ "version": "v1.7.0-signatureshowcase",
+ "description": "A ultra-refined Chiptune music editor, featuring over 35 classic chips such as NES, Gameboy, heck even the Sunsoft 5B! Pages with their own meter, tempo and glide, so waltzes and 7/8 grooves are easy.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 519,
+ "installs7": 44,
+ "hubUrl": "https://thefirmwarehub.com/firmware/chipbox/"
+}

@@ -1,0 +1,7 @@
+Name: JIANT FM
+Author: juanjiant-bit
+Licence: GPL-3.0
+Source: https://github.com/juanjiant-bit/JIANT/tree/main
+Firmware hub page: https://play.thefirmwarehub.com/firmware/jiant
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

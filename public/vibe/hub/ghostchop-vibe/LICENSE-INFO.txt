@@ -1,0 +1,7 @@
+Name: GHOST CHOP
+Author: Bexx
+Licence: MIT
+Source: https://github.com/Bexx1984/ghostchop
+Firmware hub page: https://play.thefirmwarehub.com/firmware/ghostchop-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

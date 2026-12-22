@@ -1,0 +1,10 @@
+{
+ "version": "v1.7.1",
+ "description": "Deep drum synth and sequencer that ports the Erica Synths LXR-02 and adds 22 more sound engines, generative sequencing, extensive randomization & modulation, live performance tricks, MIDI control of 3",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 390,
+ "installs7": 46,
+ "hubUrl": "https://thefirmwarehub.com/firmware/elixir/"
+}

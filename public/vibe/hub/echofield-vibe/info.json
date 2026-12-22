@@ -1,0 +1,10 @@
+{
+ "version": "1.0.0",
+ "description": "A granular instrument: one sound, a sample or your live input, turned into an endless field of grains. Six modes, an ORACLE that plays itself, a stage for the Playground.",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 558,
+ "installs7": 80,
+ "hubUrl": "https://thefirmwarehub.com/firmware/echofield/"
+}

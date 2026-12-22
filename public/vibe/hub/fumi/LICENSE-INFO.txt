@@ -1,0 +1,7 @@
+Name: FuMi-1
+Author: cartesive
+Licence: GPL-3.0
+Source: https://github.com/cartesive/fumi-1/tree/fumi-1.1.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fumi
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

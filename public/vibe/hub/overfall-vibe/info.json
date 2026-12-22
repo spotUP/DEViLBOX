@@ -1,0 +1,10 @@
+{
+ "version": "1.2.1",
+ "description": "A live mixing groovebox, churned where the currents meet",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/overfall/"
+}

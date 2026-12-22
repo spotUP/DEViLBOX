@@ -1,0 +1,10 @@
+{
+ "version": "v1.5",
+ "description": "Four Track Groovebox with a dungeon crawler cooked into the home screen for the visualizer. Create your party from 8 heroes, store up to 6 sequences then string them together in Song mode!",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 42,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/dungeontracker/"
+}

@@ -1,0 +1,8 @@
+Name: Monodrone
+Author: Michael Monoeater
+Licence: MPL-2.0
+Source: https://github.com/monoeater/FM-1_Monodrone @ cf18b27659
+Source commit URL: https://github.com/monoeater/FM-1_Monodrone/tree/cf18b27659
+Firmware hub page: https://play.thefirmwarehub.com/firmware/monodrone
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

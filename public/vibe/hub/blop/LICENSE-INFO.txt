@@ -1,0 +1,7 @@
+Name: Blop
+Author: Obsimo
+Licence: GPL-3.0
+Source: https://github.com/OSR-Experiment/OSR-1/tree/v1.1.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/blop
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

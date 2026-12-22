@@ -1,0 +1,8 @@
+Name: Clair Piano
+Author: Simon Tokumine
+Licence: MPL-2.0
+Source: https://github.com/tokumine/fm1-claire-piano @ 83c7f17918
+Source commit URL: https://github.com/tokumine/fm1-claire-piano/tree/83c7f17918
+Firmware hub page: https://play.thefirmwarehub.com/firmware/clairpiano
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

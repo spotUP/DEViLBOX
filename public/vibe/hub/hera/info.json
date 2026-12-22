@@ -1,0 +1,10 @@
+{
+ "version": "v1.1",
+ "description": "A chord groovebox after the Roland J-6: 100 chord sets, 9 phrase styles with 12 variations each and a 64-pattern step sequencer, on a four-voice Juno-style synth from Clipper with chorus, delay and re",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 90,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/hera/"
+}

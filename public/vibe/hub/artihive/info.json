@@ -1,0 +1,10 @@
+{
+ "version": "artihive-2.0.7",
+ "description": "Eight-voice experimental drone and polyphonic FM synthesizer with four interacting pairs, Hyper LFO, stereo motion, dual modulated delay and STEP sequencing. Artistically inspired by SOMA LYRA-8. IMPO",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 272,
+ "installs7": 24,
+ "hubUrl": "https://thefirmwarehub.com/firmware/artihive/"
+}

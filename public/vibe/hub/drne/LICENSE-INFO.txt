@@ -1,0 +1,8 @@
+Name: DRⓄNE
+Author: PHRAGMENTS
+Licence: GPL-3.0
+Source: https://github.com/MatejGyarfas/drone-fm1 @ v1.1
+Source commit URL: https://github.com/MatejGyarfas/drone-fm1/tree/v1.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/drne
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

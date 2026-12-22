@@ -1,0 +1,7 @@
+Name: Del Rio
+Author: Jess Del Rio
+Licence: MPL-2.0
+Source: https://github.com/jsopdebeeck/fm1-delrio/tree/v1.0.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/delrio
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

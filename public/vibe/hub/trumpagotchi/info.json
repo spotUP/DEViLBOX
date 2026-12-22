@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.1",
+ "description": "An unofficial parody virtual pet with a playable pentatonic keyboard. Feed, praise, clean up after and rest the pet. When he's happy, he joins your playing on bongos.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 82,
+ "installs7": 4,
+ "hubUrl": "https://thefirmwarehub.com/firmware/trumpagotchi/"
+}

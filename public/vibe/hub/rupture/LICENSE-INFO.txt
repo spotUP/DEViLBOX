@@ -1,0 +1,8 @@
+Name: RUPTURE
+Author: Joppe Sikken (SikkenWorks)
+Licence: GPL-3.0
+Source: https://github.com/SikkenWorks/RUPTURE @ V2.1.5
+Source commit URL: https://github.com/SikkenWorks/RUPTURE/tree/V2.1.5
+Firmware hub page: https://play.thefirmwarehub.com/firmware/rupture
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

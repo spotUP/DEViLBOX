@@ -1,0 +1,10 @@
+{
+ "version": "0.6.1",
+ "description": "Dark industrial and EBM groovebox: four tracks, pedalboards, a sampler, damage, wall of sound, audio in. Built on Felucca",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 62,
+ "installs7": 5,
+ "hubUrl": "https://thefirmwarehub.com/firmware/kriechstrom/"
+}

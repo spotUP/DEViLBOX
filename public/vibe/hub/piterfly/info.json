@@ -1,0 +1,10 @@
+{
+ "version": "1.0.1",
+ "description": "A groovebox OS for M-VAVE FM-1, built on SLOOP and Felucca: six synths plus two independent drum tracks, 24 patterns, 128 SONG positions and up to eight named songs in 352 KiB shared storage. Save/loa",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 8,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/piterfly/"
+}

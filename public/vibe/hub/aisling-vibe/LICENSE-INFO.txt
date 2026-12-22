@@ -1,0 +1,7 @@
+Name: AISLING
+Author: CU_STE
+Licence: GPL-3.0
+Source: https://github.com/stephencummins/fm1-aisling/tree/v1.9.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/aisling-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

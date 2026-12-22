@@ -1,0 +1,7 @@
+Name: glitch
+Author: saulofilho
+Licence: GPL-3.0
+Source: https://github.com/saulofilho/glitch/tree/v2.0.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/glitch
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

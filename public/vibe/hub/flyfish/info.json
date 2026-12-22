@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.1",
+ "description": "One piece on the FM-1: Chopin's Etude in C major, Op. 10 No. 1, on a sampled Steinway D. Flyfish plays it and lets you shape it, practise it and move it.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 21,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/flyfish/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "v1.8.5",
+ "description": "The custom firmware the others build on: the FM-1's own synth engines, a sequencer, effects and a better panel, with an editor in the browser.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 7674,
+ "installs7": 682,
+ "hubUrl": "https://thefirmwarehub.com/firmware/felucca/"
+}

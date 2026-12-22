@@ -1,0 +1,7 @@
+Name: OVERFALL
+Author: delirioux
+Licence: GPL-3.0-only
+Source: https://github.com/delirioux/overfall
+Firmware hub page: https://play.thefirmwarehub.com/firmware/overfall-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

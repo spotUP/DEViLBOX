@@ -1,0 +1,7 @@
+Name: open-b3
+Author: Kester Simm
+Licence: AGPL-3.0-or-later; Beatrix/setBfree GPL-2.0-or-later
+Source: https://github.com/kesi03/open-b3-fm
+Firmware hub page: https://play.thefirmwarehub.com/firmware/open-b3-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

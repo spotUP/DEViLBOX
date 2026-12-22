@@ -1,0 +1,7 @@
+Name: HYP-1
+Author: RedtailWorks
+Licence: GPL-3.0
+Source: https://github.com/RustyPawz/fm1-HYP1/tree/main
+Firmware hub page: https://play.thefirmwarehub.com/firmware/hyp1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.2",
+ "description": "Grooves in chrome: filtered, pumping, robotic. Press PLAY and Daurade plays a filtered loop that opens over sixteen bars, a mix that pumps on every kick, a robot voice singing the hook and crisp drums",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 56,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/daurade/"
+}

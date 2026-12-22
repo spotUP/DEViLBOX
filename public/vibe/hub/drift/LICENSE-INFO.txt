@@ -1,0 +1,8 @@
+Name: DRIFT
+Author: FBNFRTG
+Licence: GPL-3.0
+Source: https://github.com/FBNFRTG/drift-fm1 @ v1.1.1
+Source commit URL: https://github.com/FBNFRTG/drift-fm1/tree/v1.1.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/drift
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

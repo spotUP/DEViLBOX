@@ -1,0 +1,7 @@
+Name: KARMA
+Author: Ariel Muchnik
+Licence: GPL-3.0
+Source: https://github.com/eatyourgreensstudio-dotcom/karma-fm1/tree/v3.1.6
+Firmware hub page: https://play.thefirmwarehub.com/firmware/karma
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

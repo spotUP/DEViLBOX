@@ -1,0 +1,7 @@
+Name: ALTER
+Author: Forban5929
+Licence: GPL-3.0
+Source: https://github.com/Forban5929/Alter-FM1/tree/v1.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/alter
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

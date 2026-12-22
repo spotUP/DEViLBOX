@@ -1,0 +1,10 @@
+{
+ "version": "v1.0",
+ "description": "SPLITMILK is a performance-focused firmware that separates the keyboard into two independent instruments, with chords, arpeggiators, effects and an adjustable split. Play both instruments live over bu",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 18,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/splitmilk/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "v0.25",
+ "description": "A pocket groovebox inspired by the OP-XY: eight tracks on nine synths, three sample engines, a drum kit of eleven sounds, or MIDI out. A sequencer of up to 256 steps with tricks and locks, weave, a co",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 2583,
+ "installs7": 292,
+ "hubUrl": "https://thefirmwarehub.com/firmware/loom/"
+}

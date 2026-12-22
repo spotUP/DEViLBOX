@@ -1,0 +1,10 @@
+{
+ "version": "v1.2.0",
+ "description": "A General MIDI sequencer with 16 tracks, 128 General MIDI instruments to choose from and a drum kit (on track 10). It can store up to 64 songs, each containing up to 128 measures.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 115,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fm1gm/"
+}

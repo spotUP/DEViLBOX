@@ -1,0 +1,10 @@
+{
+ "version": "fumi-1.1.1",
+ "description": "A shigin conductor after the Suiko ST-50: its two rows of keys, the key set in honsū, equal or its own just tuning, a koto and twelve more sounds on a 6-op FM engine, ring time, vibrato, trill and a l",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 451,
+ "installs7": 42,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fumi/"
+}

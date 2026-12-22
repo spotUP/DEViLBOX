@@ -1,0 +1,8 @@
+Name: ZEN-1
+Author: aceyprime
+Licence: GPL-3.0
+Source: https://github.com/aceyprime/zen-1 @ v1.2
+Source commit URL: https://github.com/aceyprime/zen-1/tree/v1.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/zen-1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

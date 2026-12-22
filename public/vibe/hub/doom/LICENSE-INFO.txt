@@ -1,0 +1,7 @@
+Name: DOOM
+Author: zvenson
+Licence: GPL-3.0
+Source: not listed on the hub page
+Firmware hub page: https://play.thefirmwarehub.com/firmware/doom
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

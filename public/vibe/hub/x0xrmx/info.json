@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.0",
+ "description": "X0X remixed after The Orb: banks and patterns reordered live per voice, Grids MAP and EUCLID drum generation, an extended TB-3PO with 22 scales and a morphing 303 waveform. Built on X0X.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 144,
+ "installs7": 3,
+ "hubUrl": "https://thefirmwarehub.com/firmware/x0xrmx/"
+}

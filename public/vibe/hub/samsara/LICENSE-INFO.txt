@@ -1,0 +1,8 @@
+Name: SAMSARA
+Author: Tomorrow's Man
+Licence: MPL-2.0
+Source: https://github.com/tomorrowsman/fm1-samsara @ f88dab1ada
+Source commit URL: https://github.com/tomorrowsman/fm1-samsara/tree/f88dab1ada
+Firmware hub page: https://play.thefirmwarehub.com/firmware/samsara
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

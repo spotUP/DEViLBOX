@@ -1,0 +1,8 @@
+Name: SLOOP Floyd FM
+Author: René Bohne
+Licence: GPL-3.0
+Source: https://github.com/renebohne/sloop-fm1 @ v2.4
+Source commit URL: https://github.com/renebohne/sloop-fm1/tree/v2.4
+Firmware hub page: https://play.thefirmwarehub.com/firmware/floyd
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

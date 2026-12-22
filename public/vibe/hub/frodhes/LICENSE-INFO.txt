@@ -1,0 +1,8 @@
+Name: Frodhes
+Author: Leonardo Mirabal
+Licence: GPL-3.0
+Source: https://github.com/leonardoMirabal/frodhes @ v0.9.20
+Source commit URL: https://github.com/leonardoMirabal/frodhes/tree/v0.9.20
+Firmware hub page: https://play.thefirmwarehub.com/firmware/frodhes
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

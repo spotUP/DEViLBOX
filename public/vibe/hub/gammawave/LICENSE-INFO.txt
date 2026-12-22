@@ -1,0 +1,7 @@
+Name: Pocket GammaWave
+Author: ShadowTune (GammaWave Audio)
+Licence: GPL-3.0
+Source: https://github.com/fvalente/GammaWave-FM1/tree/v1.2.1-GW
+Firmware hub page: https://play.thefirmwarehub.com/firmware/gammawave
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

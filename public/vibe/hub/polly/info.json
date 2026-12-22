@@ -1,0 +1,10 @@
+{
+ "version": "v0.6.5",
+ "description": "A pocket arranger after the QY70: pick a style, play three keys for a chord and a band of eight follows, songs from sections, General MIDI sounds from Sonivox EAS, and a General MIDI module over MIDI",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 141,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/polly/"
+}

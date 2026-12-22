@@ -1,0 +1,7 @@
+Name: OBI-WAN
+Author: Kester Simm
+Licence: Apache-2.0
+Source: https://github.com/kesi03/obi-wan
+Firmware hub page: https://play.thefirmwarehub.com/firmware/obi-wan-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

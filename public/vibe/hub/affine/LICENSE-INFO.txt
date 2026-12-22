@@ -1,0 +1,7 @@
+Name: AFFINE
+Author: Sequencist
+Licence: MPL-2.0
+Source: https://github.com/InigoHernandez/affine/tree/v0.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/affine
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

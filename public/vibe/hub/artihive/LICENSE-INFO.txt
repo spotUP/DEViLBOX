@@ -1,0 +1,8 @@
+Name: ARTIHIVE
+Author: KHAV
+Licence: GPL-3.0
+Source: https://github.com/KHAVld/ARTIHIVE @ artihive-2.0.7
+Source commit URL: https://github.com/KHAVld/ARTIHIVE/tree/artihive-2.0.7
+Firmware hub page: https://play.thefirmwarehub.com/firmware/artihive
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

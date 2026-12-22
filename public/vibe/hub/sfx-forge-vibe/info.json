@@ -1,0 +1,10 @@
+{
+ "version": "1.7.2",
+ "description": "Sound effects, instruments and adaptive music for games: five synth engines with wavetables and effects, a pattern sequencer with loop recording, undo, an arrangement, automation and intensity layers, a live MIDI link to game engines",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sfx-forge/"
+}

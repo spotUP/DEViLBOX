@@ -1,0 +1,10 @@
+{
+ "version": "v1.4.0",
+ "description": "A six-voice JUNO-60 style polysynth with chorus, arpeggiator and a 16-step recorder. 56 factory sounds, a MIDI control for every knob, and a free browser editor that plays it over USB-MIDI.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 147,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/j6/"
+}

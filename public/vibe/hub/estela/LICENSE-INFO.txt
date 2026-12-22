@@ -1,0 +1,8 @@
+Name: ESTELA
+Author: Carlos Lopez-Paez (based on AMB-1 by Charles Vestal)
+Licence: MPL-2.0
+Source: https://github.com/carloslpf/estela @ fb923ef1dc
+Source commit URL: https://github.com/carloslpf/estela/tree/fb923ef1dc
+Firmware hub page: https://play.thefirmwarehub.com/firmware/estela
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

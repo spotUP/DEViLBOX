@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.1",
+ "description": "Six monophonic tracks of synth and FX machines, pages of eight knobs, a filter and a tape delay on every track, three LFOs a track, parameter locks and slides. Forked from Hortator, with sounds ported",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 283,
+ "installs7": 9,
+ "hubUrl": "https://thefirmwarehub.com/firmware/mnm1/"
+}

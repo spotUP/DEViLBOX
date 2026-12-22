@@ -1,0 +1,10 @@
+{
+ "version": "v1.0",
+ "description": "Modular Landscape turns the FM-1 into a bowed folk guitar, recorded by the composer for this instrument, with effects made for film music: sustain, breath, an octave below, a drone, distance, a mute",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 8,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/modularlandscape/"
+}

@@ -1,0 +1,7 @@
+Name: Skiff
+Author: illuminus5
+Licence: GPL-3.0
+Source: https://github.com/illuminus5/skiff/tree/v2.8
+Firmware hub page: https://play.thefirmwarehub.com/firmware/skiff
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,10 @@
+{
+ "version": "v1.2.2",
+ "description": "Caravel is a living ambient drone machine for the FM-1: drifting generators, string and choir pads, sound frozen into STASIS clouds. Knobs hang on springs, one chord progression steers four tracks, RE",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 264,
+ "installs7": 37,
+ "hubUrl": "https://thefirmwarehub.com/firmware/caravel/"
+}

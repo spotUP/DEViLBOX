@@ -1,0 +1,10 @@
+{
+ "version": "v0.12",
+ "description": "Winamp 2.x on the FM-1, built on SLOOP: your sounds as a playlist, four tracks you record as loops, effects on sliders and a visualizer made of lines. The real firmware plays in a 3D simulator first.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 233,
+ "installs7": 15,
+ "hubUrl": "https://thefirmwarehub.com/firmware/winampfm/"
+}

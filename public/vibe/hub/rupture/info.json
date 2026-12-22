@@ -1,0 +1,10 @@
+{
+ "version": "V2.0.14",
+ "description": "A monophonic bass synth on Cycle Exchange Synthesis: two sub-oscillators, a ladder filter, Channel EQ, eight effects from MOSFET drive to octave fuzz, a step sequencer up to 128 steps and an arpeggiat",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 26,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/rupture/"
+}

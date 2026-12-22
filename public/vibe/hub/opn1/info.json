@@ -1,0 +1,10 @@
+{
+ "version": "v2.0.1",
+ "description": "The Sega Genesis / Mega Drive's Yamaha YM2612: six channels of 4-operator FM. Its web app takes patches from game music (VGM) and OPM files and streams VGM tunes to the FM-1 to play.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 90,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/opn1/"
+}

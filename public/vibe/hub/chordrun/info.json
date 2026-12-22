@@ -1,0 +1,10 @@
+{
+ "version": "v2.8.0",
+ "description": "One-finger chord player: a song's chords on the black keys, a scale-matched melody on the white keys (ASSIST lights the good notes). 17 songs, each with its own sounds and drums; thirteen drum styles",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 32,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/chordrun/"
+}

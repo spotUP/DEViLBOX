@@ -1,0 +1,10 @@
+{
+ "version": "v0.6.0",
+ "description": "A physics drum machine inspired by Anukari: six instruments that are masses on springs (drum heads, snare wires, a cymbal plate, a bouncing ball, a resonator, a string), shaking each other, bouncing a",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 41,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/collapse/"
+}

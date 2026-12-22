@@ -1,0 +1,7 @@
+Name: Kitten Synths
+Author: Black Kitten Devices
+Licence: GPL-3.0
+Source: https://github.com/BlackKittenDevices/Kitten-Synths/tree/v2.8-kitten.15
+Firmware hub page: https://play.thefirmwarehub.com/firmware/kitten
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

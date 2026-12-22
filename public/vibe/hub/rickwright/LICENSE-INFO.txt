@@ -1,0 +1,8 @@
+Name: Rick Wright
+Author: Arctecto
+Licence: GPL-3.0
+Source: https://github.com/rodrigoalbanovfx/rick-wright @ v0.16
+Source commit URL: https://github.com/rodrigoalbanovfx/rick-wright/tree/v0.16
+Firmware hub page: https://play.thefirmwarehub.com/firmware/rickwright
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

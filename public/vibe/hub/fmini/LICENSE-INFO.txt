@@ -1,0 +1,8 @@
+Name: FMini-1
+Author: Ruppert
+Licence: GPL-3.0
+Source: https://github.com/ruppert/fmini-1 @ v2.6.0
+Source commit URL: https://github.com/ruppert/fmini-1/tree/v2.6.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fmini
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

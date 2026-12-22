@@ -1,0 +1,10 @@
+{
+ "version": "0.9",
+ "description": "Tube combo for your guitar with stompboxes in front (drive, chorus, delay): CLEAN · BLACK · LEAD preamps, boost, the blackface tone stack, tube-rectifier sag, tremolo, spring reverb, three modelled cabs and measured speakers (IR) – record your own amp on the VIBE. Tuner, 16 presets on the pads, a looper that keeps its loop (start on sound, trim START/END), drum beats to jam to. Guitar on IN 1 (HI-Z); no guitar: the keys play a string into the amp",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/valve/"
+}

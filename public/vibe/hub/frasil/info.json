@@ -1,0 +1,10 @@
+{
+ "version": "v3.4.1",
+ "description": "An ambient drone instrument: tap a key to latch a drone, a note or a chord in your key. Three layers a voice into a big reverb with shimmer and freeze; GLINT's icy FM bells on top, by hand, arpeggio o",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 3851,
+ "installs7": 433,
+ "hubUrl": "https://thefirmwarehub.com/firmware/frasil/"
+}

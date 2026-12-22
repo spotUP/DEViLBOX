@@ -1,0 +1,10 @@
+{
+ "version": "0.9.6",
+ "description": "Pocket-sized no-input mixing board for Vibe FM: four true-stereo feedback strips that become a stereo FX board when an input is connected. 104 effects per slot at 32 kHz strip rate, endless feedback, built for harsh noise and drone.",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 4,
+ "installs7": 4,
+ "hubUrl": "https://thefirmwarehub.com/firmware/nimb101/"
+}

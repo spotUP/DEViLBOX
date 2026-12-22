@@ -1,0 +1,8 @@
+Name: SEBASTIAN
+Author: Bradbury Apartments Instruments
+Licence: MIT
+Source: https://github.com/Choom-engineering/JFM-SEBASTIAN @ v0.4.5
+Source commit URL: https://github.com/Choom-engineering/JFM-SEBASTIAN/tree/v0.4.5
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sebastian
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

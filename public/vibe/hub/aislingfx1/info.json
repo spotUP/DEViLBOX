@@ -1,0 +1,10 @@
+{
+ "version": "v1.1",
+ "description": "Guitar effects from an FM-1. A guitar, or any sound a computer plays, goes in over USB and comes out of its socket through AISLING's live effects: reverb, shimmer, echo, phaser, drive, crush and more",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 8,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/aislingfx1/"
+}

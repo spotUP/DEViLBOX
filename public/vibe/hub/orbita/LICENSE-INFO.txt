@@ -1,0 +1,8 @@
+Name: ORBITA
+Author: Polaris Sound Lab
+Licence: GPL-3.0
+Source: https://github.com/drophlex/ORBITA @ 626d51566c
+Source commit URL: https://github.com/drophlex/ORBITA/tree/626d51566c
+Firmware hub page: https://play.thefirmwarehub.com/firmware/orbita
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

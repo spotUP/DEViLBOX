@@ -1,0 +1,10 @@
+{
+ "version": "v1.6.0",
+ "description": "A modular synth for the FM-1: 30 factory patches built from nested modules, from classic polysynths to drum machines, each played with four knobs per page, plus a step sequencer with patterns and song",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 5,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/matryoshka/"
+}

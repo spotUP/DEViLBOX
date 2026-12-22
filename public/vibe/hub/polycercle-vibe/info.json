@@ -1,0 +1,10 @@
+{
+ "version": "1.0.1",
+ "description": "Circular polyrhythm sequencer: eight circles turn together, 80 sounds and samples from IN 1, per-step notes, the geometry of rhythm, scenes and songs, MIDI out to any device, follows the DAW",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/polycercle/"
+}

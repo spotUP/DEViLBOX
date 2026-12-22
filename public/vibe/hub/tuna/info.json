@@ -1,0 +1,10 @@
+{
+ "version": "v1.2",
+ "description": "Generative music for the FM-1: it composes as it plays, melody, bass, accompaniment and percussion shaped by music theory out of controlled randomness. Pick a composer or one of 86 genres across eight",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 236,
+ "installs7": 16,
+ "hubUrl": "https://thefirmwarehub.com/firmware/tuna/"
+}

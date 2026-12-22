@@ -1,0 +1,8 @@
+Name: Kitten Rack
+Author: Black Kitten Devices
+Licence: GPL-3.0
+Source: https://github.com/BlackKittenDevices/kitten-rack @ v1.5.0
+Source commit URL: https://github.com/BlackKittenDevices/kitten-rack/tree/v1.5.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/kittenrack
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

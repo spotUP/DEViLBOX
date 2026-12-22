@@ -1,0 +1,10 @@
+{
+ "version": "v0.4",
+ "description": "A band in your FM-1. Pick a spot on a map of 16 genre towns and it writes a four-piece sketch: drums, bass, keys and lead in one key. Re-roll parts, audition players, jam, morph, play punch-in effects",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 16,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/pocketband/"
+}

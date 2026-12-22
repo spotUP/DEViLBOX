@@ -1,0 +1,10 @@
+{
+ "version": "v0.99.5-opt",
+ "description": "Turn the FM-1 into a four-layer ambient instrument. Tap in a drum pattern, let the pad and drone evolve in Auto, or catch a bass phrase and edit its notes while the other layers play.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 7,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/tono/"
+}

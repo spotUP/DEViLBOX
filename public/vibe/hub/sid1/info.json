@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.1",
+ "description": "The Commodore 64's SID chip, twice for six voices. Its web app edits patches and takes them straight from .sid game music files.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 82,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sid1/"
+}

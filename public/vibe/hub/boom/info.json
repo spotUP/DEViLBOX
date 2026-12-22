@@ -1,0 +1,10 @@
+{
+ "version": "0.48",
+ "description": "Mini DAW on the VIBE: 8 tracks · synth, acoustic, hip-hop and jazz drums · beat creator · playable 808 bass · OberVave analog synth · DX7 voices (.syx) · wavetable synth · string ensemble · electric piano (tines and reeds) · clav · CRATE: jazzy keys, horns and basses as off an old record · tube amp · OberVave's sequencer, mixer, FX and audio tracks",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/boom/"
+}

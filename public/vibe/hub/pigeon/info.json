@@ -1,0 +1,10 @@
+{
+ "version": "v0.4.1",
+ "description": "An old-school hip-hop and house sampler after the SP-404 and the PO-33: two song samples and a 16-pad kit, up to 32 chops a song, a 64-step sequencer, patterns and a song arrangement. Built on Felucca",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 56,
+ "installs7": 1,
+ "hubUrl": "https://thefirmwarehub.com/firmware/pigeon/"
+}

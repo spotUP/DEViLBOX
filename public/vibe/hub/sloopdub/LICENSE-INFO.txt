@@ -1,0 +1,7 @@
+Name: sloop-DUB
+Author: altessproduction
+Licence: GPL-3.0
+Source: https://github.com/altessproduction/sloop-dub-fm1/tree/v1.8
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sloopdub
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

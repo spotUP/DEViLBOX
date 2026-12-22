@@ -1,0 +1,7 @@
+Name: BAR-FLY
+Author: Kester Simm
+Licence: Apache-2.0; Nuked-OPL3 LGPL-2.1-or-later; bank data MIT/DMXOPL
+Source: https://github.com/kesi03/bar-fly
+Firmware hub page: https://play.thefirmwarehub.com/firmware/bar-fly-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

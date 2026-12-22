@@ -1,0 +1,7 @@
+Name: Tuna
+Author: delirioux
+Licence: GPL-3.0
+Source: https://github.com/delirioux/tuna/tree/99d50fb
+Firmware hub page: https://play.thefirmwarehub.com/firmware/tuna
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

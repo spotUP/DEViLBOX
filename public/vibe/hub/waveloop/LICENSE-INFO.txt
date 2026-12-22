@@ -1,0 +1,7 @@
+Name: WaveLoop FM-1
+Author: ELI7VH
+Licence: GPL-3.0
+Source: https://github.com/ELI7VH/Felucca/tree/1.0.5.2-midi23
+Firmware hub page: https://play.thefirmwarehub.com/firmware/waveloop
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

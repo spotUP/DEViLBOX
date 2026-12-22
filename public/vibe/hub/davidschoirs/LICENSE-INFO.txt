@@ -1,0 +1,8 @@
+Name: David's choirs
+Author: Alan Sapede
+Licence: MIT
+Source: https://github.com/crystalin/fm1choirs @ v0.1.0
+Source commit URL: https://github.com/crystalin/fm1choirs/tree/v0.1.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/davidschoirs
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

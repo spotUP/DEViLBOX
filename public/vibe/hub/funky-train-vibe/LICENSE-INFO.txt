@@ -1,0 +1,7 @@
+Name: FUNKY-TRAIN
+Author: Kester Simm
+Licence: Apache-2.0
+Source: https://github.com/kesi03/funky-train
+Firmware hub page: https://play.thefirmwarehub.com/firmware/funky-train-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

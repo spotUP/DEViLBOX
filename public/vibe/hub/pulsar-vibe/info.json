@@ -1,0 +1,10 @@
+{
+ "version": "1.2.0",
+ "description": "A drum machine for broken beats: 12 styles x 12 patterns with B and fill, 16 tracks, sliced breaks, 16 one-button tricks, 92 CC0 sounds",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 72,
+ "installs7": 40,
+ "hubUrl": "https://thefirmwarehub.com/firmware/pulsar/"
+}

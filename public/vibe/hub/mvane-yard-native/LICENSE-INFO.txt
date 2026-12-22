@@ -1,0 +1,7 @@
+Name: MVANE YARD NATIVE
+Author: the maintainer Enkerli
+Licence: GPL-3.0-only
+Source: https://github.com/Enkerli/mvane-yard/tree/v0.20
+Firmware hub page: https://play.thefirmwarehub.com/firmware/mvane-yard-native
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

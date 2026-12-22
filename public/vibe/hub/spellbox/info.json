@@ -1,0 +1,10 @@
+{
+ "version": "v0.3",
+ "description": "SPELLBOX turns the FM-1 into a talking spelling toy after the 1978 Speak & Spell: an 8-character fluorescent display, a 10-pole LPC voice at 8 kHz through an 8-bit DAC, and the SPELL, LETTER, SAY IT",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 50,
+ "installs7": 1,
+ "hubUrl": "https://thefirmwarehub.com/firmware/spellbox/"
+}

@@ -1,0 +1,7 @@
+Name: FINGERPAINT
+Author: Evan
+Licence: MIT
+Source: https://github.com/ewlusky/fingerpaint-fm1/tree/v1.4
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fingerpaint-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

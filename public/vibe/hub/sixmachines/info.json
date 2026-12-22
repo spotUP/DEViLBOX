@@ -1,0 +1,10 @@
+{
+ "version": "v0.2.0",
+ "description": "A performance drum machine in the spirit of the Elektron boxes and the LXR-02: six machines with an FM drum and cymbals, four sweetspot macros each, p-locks, conditions, retrigs, a master with compres",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 36,
+ "installs7": 8,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sixmachines/"
+}

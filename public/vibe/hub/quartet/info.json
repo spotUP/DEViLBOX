@@ -1,0 +1,10 @@
+{
+ "version": "v3.2",
+ "description": "A pedal-driven groovebox for musicians: lead, pads, bass and drums, each through its own board of 30 effect pedals. 72 sounds, 23 kits, step and live recording, and a song sequencer.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 30,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/quartet/"
+}

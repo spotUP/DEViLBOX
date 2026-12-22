@@ -1,0 +1,8 @@
+Name: FiMba-1
+Author: jadamsowers
+Licence: GPL-3.0
+Source: https://github.com/jadamsowers/fm1-fimba @ 838aa1d233
+Source commit URL: https://github.com/jadamsowers/fm1-fimba/tree/838aa1d233
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fimba
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

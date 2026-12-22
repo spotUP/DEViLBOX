@@ -1,0 +1,7 @@
+Name: ISON
+Author: Akashic Trance Machines
+Licence: MPL-2.0
+Source: https://github.com/Akashic-Trance-Machines/Ison/tree/v1.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/ison-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

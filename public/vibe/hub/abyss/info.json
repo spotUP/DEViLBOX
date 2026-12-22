@@ -1,0 +1,10 @@
+{
+ "version": "v1.3",
+ "description": "An experimental noise synth inspired by the APTBS x Death By Audio Synthesizer: cross-modulating oscillators, noise, eight textures (amp feedback, howl, hum, bad cable, radio static, scrape, motor, sh",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 169,
+ "installs7": 65,
+ "hubUrl": "https://thefirmwarehub.com/firmware/abyss/"
+}

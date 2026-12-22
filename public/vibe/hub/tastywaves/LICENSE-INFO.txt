@@ -1,0 +1,8 @@
+Name: TastyWaves
+Author: marksweiss
+Licence: GPL-3.0
+Source: https://github.com/marksweiss/tastywaves @ v1.0.1
+Source commit URL: https://github.com/marksweiss/tastywaves/tree/v1.0.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/tastywaves
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

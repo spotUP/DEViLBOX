@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.0",
+ "description": "27 of the world's most beautiful bird songs, one on each key, traced from real recordings and sung back as whistles at full, half or quarter speed. A picture of every bird, its names, where it lives",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 47,
+ "installs7": 17,
+ "hubUrl": "https://thefirmwarehub.com/firmware/bigscreenbirdsoftheworld/"
+}

@@ -1,0 +1,8 @@
+Name: Carnac OS
+Author: OrbVorgis
+Licence: GPL-3.0
+Source: https://github.com/OwenKirby/carnac-os @ main
+Source commit URL: https://github.com/OwenKirby/carnac-os/tree/main
+Firmware hub page: https://play.thefirmwarehub.com/firmware/carnac
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

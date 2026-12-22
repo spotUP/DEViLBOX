@@ -1,0 +1,10 @@
+{
+ "version": "3.10.2",
+ "description": "4 tracks (synth or audio) · analog poly · arp · chords & microtonal tunings · sequencer · mixer with drive and master",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 5550,
+ "installs7": 459,
+ "hubUrl": "https://thefirmwarehub.com/firmware/obervave/"
+}

@@ -1,0 +1,8 @@
+Name: Clavioline
+Author: MammothCheese
+Licence: GPL-3.0
+Source: https://github.com/MammothCheese/clavioline @ v1.3
+Source commit URL: https://github.com/MammothCheese/clavioline/tree/v1.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/clavioline
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

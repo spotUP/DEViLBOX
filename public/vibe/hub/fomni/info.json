@@ -1,0 +1,10 @@
+{
+ "version": "v0.5.1",
+ "description": "A chord harp inspired by the Omnichord: strum the white keys, pick chords on the black ones.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1181,
+ "installs7": 83,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fomni/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "v0.7.4",
+ "description": "A B3 tonewheel organ computed from setBfree's own data: 91 wheels, drawbars for three manuals, key click, vibrato and chorus, percussion, overdrive, reverb, a Leslie and an output equalizer. All 110 s",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 121,
+ "installs7": 13,
+ "hubUrl": "https://thefirmwarehub.com/firmware/b3organ/"
+}

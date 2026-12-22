@@ -1,0 +1,7 @@
+Name: Loom FM-1
+Author: Co-oscillator
+Licence: GPL-3.0
+Source: https://github.com/Co-oscillator/Loom-FM-1/tree/v1.8.7
+Firmware hub page: https://play.thefirmwarehub.com/firmware/loomfm1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

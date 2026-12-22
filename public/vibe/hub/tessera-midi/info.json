@@ -1,0 +1,10 @@
+{
+ "version": "v3.7.7",
+ "description": "The FM-1 as the sequencer at the centre of your setup. Tessera's generators, harmony and long-form shaping drive your synths, drum machines and modular over MIDI: 8 tracks, 32 mods, chords on any trac",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 6,
+ "installs7": 6,
+ "hubUrl": "https://thefirmwarehub.com/firmware/tessera-midi/"
+}

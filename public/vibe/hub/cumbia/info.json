@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.5",
+ "description": "A cumbia generator in the Monterrey Colombian tradition: roll the die for a new song with accordion, bass, guacharaca and congas, throw in sonidero shouts with echo, and slow it all down like a cumbia",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 91,
+ "installs7": 51,
+ "hubUrl": "https://thefirmwarehub.com/firmware/cumbia/"
+}

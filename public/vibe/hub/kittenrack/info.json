@@ -1,0 +1,10 @@
+{
+ "version": "v1.5.0",
+ "description": "A Eurorack-style modular synth: 57 modules (VCOs, a chord VCO with arpeggiator, a Moog-style ladder, a Moog 960-style sequencer that plays your voices, a low pass gate, Turing, Marbles, chaos, effects",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 27,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/kittenrack/"
+}

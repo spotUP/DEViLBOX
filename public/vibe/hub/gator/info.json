@@ -1,0 +1,10 @@
+{
+ "version": "v0.6",
+ "description": "A monophonic macro-oscillator on the open Plaits DSP: all 24 models with harmonics, timbre and morph, an 8-slot mod matrix fed by an envelope, two LFOs, velocity, aftertouch and random, a low-pass gat",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 29,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/gator/"
+}

@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.1B",
+ "description": "A four-track groovebox: three synths and a drum machine in a colour-coded Synth, Drum, Event Tape and Mixer workflow, loops turned into songs, user macros, screens after the OP-1. Based on SLOOP.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 417,
+ "installs7": 14,
+ "hubUrl": "https://thefirmwarehub.com/firmware/orbit/"
+}

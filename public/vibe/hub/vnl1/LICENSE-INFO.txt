@@ -1,0 +1,7 @@
+Name: VNL-1
+Author: pianomansam
+Licence: GPL-3.0
+Source: https://github.com/pianomansam/fm1-vnl/tree/v0.9.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/vnl1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,8 @@
+Name: P-Vox
+Author: HanzVolt
+Licence: GPL-3.0
+Source: https://github.com/HanzVolt/P-Vox @ v1.3p-7869-fm1
+Source commit URL: https://github.com/HanzVolt/P-Vox/tree/v1.3p-7869-fm1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/pvox
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

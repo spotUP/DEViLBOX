@@ -1,0 +1,8 @@
+Name: ATEK303
+Author: Animatek
+Licence: GPL-3.0
+Source: https://github.com/animatek/FM1-Animatek @ atek303-v1.6.1
+Source commit URL: https://github.com/animatek/FM1-Animatek/tree/atek303-v1.6.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/atek303
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

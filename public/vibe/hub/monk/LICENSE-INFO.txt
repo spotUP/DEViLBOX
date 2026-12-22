@@ -1,0 +1,8 @@
+Name: MONK-1
+Author: Charles Vestal
+Licence: GPL-3.0
+Source: https://github.com/charlesvestal/fm1-monk @ 7f4de9c94e
+Source commit URL: https://github.com/charlesvestal/fm1-monk/tree/7f4de9c94e
+Firmware hub page: https://play.thefirmwarehub.com/firmware/monk
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

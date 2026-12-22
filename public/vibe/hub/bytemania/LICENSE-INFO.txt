@@ -1,0 +1,8 @@
+Name: Bytemania
+Author: lloyd (llozd)
+Licence: GPL-3.0
+Source: https://github.com/llozd/bytemania @ 1e0347ac3a
+Source commit URL: https://github.com/llozd/bytemania/tree/1e0347ac3a
+Firmware hub page: https://play.thefirmwarehub.com/firmware/bytemania
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

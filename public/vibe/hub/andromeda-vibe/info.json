@@ -1,0 +1,10 @@
+{
+ "version": "1.1.4",
+ "description": "An ambient instrument: 13 moods write a whole piece in key, the MUSE keeps it growing, a three-head Space Tape echo you watch turning, IN 1/2 through tape and hall",
+ "native": true,
+ "generative": true,
+ "untested": false,
+ "installs": 284,
+ "installs7": 53,
+ "hubUrl": "https://thefirmwarehub.com/firmware/andromeda/"
+}

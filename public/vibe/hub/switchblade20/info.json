@@ -1,0 +1,10 @@
+{
+ "version": "v2.0",
+ "description": "A four-part groovebox: eight synth engines (OB-Z, WAVE, NANO, JUNO, JP-Z, CZ-Z, PRO-5, MICRO), any four at once, 400 presets, plus BEAT-Z drums on SEL. Step sequencer with locks and ratchets, 16 scene",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 37,
+ "installs7": 27,
+ "hubUrl": "https://thefirmwarehub.com/firmware/switchblade20/"
+}

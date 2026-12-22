@@ -1,0 +1,10 @@
+{
+ "version": "v1.6.1",
+ "description": "A groovebox for lively mediæval dance music: hurdy-gurdy, lutes, shawms and frame drums over drones, four tracks with 64-step sequencers, mediæval modes and temperaments, and velocity from the FM-1's",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 49,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/estampie/"
+}

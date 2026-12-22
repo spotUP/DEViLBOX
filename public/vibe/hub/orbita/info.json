@@ -1,0 +1,10 @@
+{
+ "version": "v2.0.15",
+ "description": "A generative FM instrument: three voices play interlocking euclidean rhythms while the screen draws their orbits live as Lissajous figures, polar roses and epicycles. NEW: ARP opens SOUNDS, pick each",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 53,
+ "installs7": 21,
+ "hubUrl": "https://thefirmwarehub.com/firmware/orbita/"
+}

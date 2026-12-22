@@ -1,0 +1,8 @@
+Name: B3 ORGAN
+Author: R-Jeb
+Licence: GPL-3.0
+Source: https://github.com/R-Jeb/setBfree-fm1 @ ec1dc71e7b
+Source commit URL: https://github.com/R-Jeb/setBfree-fm1/tree/ec1dc71e7b
+Firmware hub page: https://play.thefirmwarehub.com/firmware/b3organ
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

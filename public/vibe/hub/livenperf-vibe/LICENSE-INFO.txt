@@ -1,0 +1,7 @@
+Name: LIVEnPERF
+Author: jimmhy araya
+Licence: GPL-3.0-only
+Source: https://github.com/jimmhyaraya/livenperf
+Firmware hub page: https://play.thefirmwarehub.com/firmware/livenperf-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

@@ -1,0 +1,7 @@
+Name: PIGEON
+Author: The Shrimp Blimp
+Licence: GPL-3.0
+Source: https://github.com/TheShrimpBlimp/pigeon/tree/v0.5.0-beta.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/pigeon
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

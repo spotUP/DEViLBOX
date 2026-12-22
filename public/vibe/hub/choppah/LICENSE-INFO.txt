@@ -1,0 +1,7 @@
+Name: CHOPPAH
+Author: Laurens Profittlich
+Licence: MPL-2.0
+Source: https://github.com/profikid/fm1-break-choppah/tree/v1.6
+Firmware hub page: https://play.thefirmwarehub.com/firmware/choppah
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

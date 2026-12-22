@@ -1,0 +1,8 @@
+Name: DØG-5
+Author: ZIGGY (DØGS)
+Licence: GPL-3.0
+Source: https://github.com/vincentzsk-prod/dog5 @ v0.5.1
+Source commit URL: https://github.com/vincentzsk-prod/dog5/tree/v0.5.1
+Firmware hub page: https://play.thefirmwarehub.com/firmware/dg5
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

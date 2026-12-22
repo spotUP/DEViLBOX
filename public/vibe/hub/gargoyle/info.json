@@ -1,0 +1,10 @@
+{
+ "version": "v0.1.9",
+ "description": "An 8-bit drone synth in a dungeon: 16 algorithms from the old sound chips (NES, Game Boy, C64, Atari POKEY, AdLib, PC speaker), one knob per parameter (CURSE, HORDE, RUNE, ALCHEMY, an 8-bit echo, TORC",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 67,
+ "installs7": 17,
+ "hubUrl": "https://thefirmwarehub.com/firmware/gargoyle/"
+}

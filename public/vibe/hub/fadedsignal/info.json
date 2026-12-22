@@ -1,0 +1,10 @@
+{
+ "version": "v3.8",
+ "description": "A hazy, tape-worn synth inspired by Boards of Canada: 16 voices on two cores, analog, FM and DX engines, 80 sounds plus 8 user slots, a 9-track groovebox (6 drums, 3 synth lanes) with up to 64 steps",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 258,
+ "installs7": 66,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fadedsignal/"
+}

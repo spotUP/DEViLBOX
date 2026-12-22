@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.0",
+ "description": "An eight-track groovebox for the M-VAVE FM-1 with classic drum models, up to two 303-style ACID bass voices, 64-step patterns, ORB Remix and TB-3PO generation, Grids, motion recording, parameter locks",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 80,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/nauclerus/"
+}

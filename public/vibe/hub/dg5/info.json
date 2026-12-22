@@ -1,0 +1,10 @@
+{
+ "version": "v0.5.1",
+ "description": "A loud, live analog-style synth for the FM-1, made for the egg punk band DØGS. 32 patches in four chapters, a drive, BBD delay, spring and tape chain, a kill switch, tape stop and hold, and a street d",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 12,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/dg5/"
+}

@@ -1,0 +1,8 @@
+Name: Smileyface
+Author: pbarilla
+Licence: GPL-3.0
+Source: https://github.com/pbarilla/smileyface @ 340fe78786
+Source commit URL: https://github.com/pbarilla/smileyface/tree/340fe78786
+Firmware hub page: https://play.thefirmwarehub.com/firmware/smileyface
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

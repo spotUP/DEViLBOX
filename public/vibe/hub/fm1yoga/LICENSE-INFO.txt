@@ -1,0 +1,7 @@
+Name: FM1 YOGA
+Author: Michael Milz
+Licence: MPL-2.0
+Source: https://github.com/michamilz/fm1-yoga/tree/v1.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fm1yoga
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

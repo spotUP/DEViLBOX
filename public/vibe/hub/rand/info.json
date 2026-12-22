@@ -1,0 +1,10 @@
+{
+ "version": "v1.2.0",
+ "description": "A raw percussion synth after the EDGE and DFAM: a Moog-style ladder filter, two VCOs with FM and sync, eight steps with a pitch and a velocity knob each, a clock that speeds up until the rhythm become",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 82,
+ "installs7": 13,
+ "hubUrl": "https://thefirmwarehub.com/firmware/rand/"
+}

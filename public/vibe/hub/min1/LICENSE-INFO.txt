@@ -1,0 +1,7 @@
+Name: MIN-1
+Author: Reytian
+Licence: GPL-3.0
+Source: https://github.com/Reytian/fm1-min1/tree/v0.2.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/min1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.5.2",
+ "description": "Felucca played from an Arturia MiniLab 3: track faders, a DJ filter, momentary effect pads; 32 patches a bank, 12 evolving songs, revoiced 808 and CR78 kits.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 229,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/waveloop/"
+}

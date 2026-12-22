@@ -1,0 +1,7 @@
+Name: ECHOFIELD
+Author: PhilipsKnobs
+Licence: MIT
+Source: https://github.com/Philip-Bos/echofield-fm1/tree/v0.2.15
+Firmware hub page: https://play.thefirmwarehub.com/firmware/echofield-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

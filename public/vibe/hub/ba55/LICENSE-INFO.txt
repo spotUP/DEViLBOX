@@ -1,0 +1,8 @@
+Name: BA-55
+Author: swtdr34mz
+Licence: MPL-2.0
+Source: https://github.com/swtdr34mz-afk/BA-55 @ v0.4.0
+Source commit URL: https://github.com/swtdr34mz-afk/BA-55/tree/v0.4.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/ba55
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

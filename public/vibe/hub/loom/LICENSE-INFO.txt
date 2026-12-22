@@ -1,0 +1,7 @@
+Name: LOOM-8
+Author: Charles Vestal
+Licence: MPL-2.0
+Source: https://github.com/charlesvestal/fm1-loom/tree/v0.37
+Firmware hub page: https://play.thefirmwarehub.com/firmware/loom
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

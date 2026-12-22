@@ -1,0 +1,10 @@
+{
+ "version": "v0.9.2",
+ "description": "A generative lo-fi DJ groovebox: endless, complete songs built with music theory, each with its own key, chords, layout and six-part band (drums, bass, accompaniment, lead, pad, texture). Let it play",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 92,
+ "installs7": 36,
+ "hubUrl": "https://thefirmwarehub.com/firmware/vnl1/"
+}

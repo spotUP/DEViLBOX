@@ -1,0 +1,10 @@
+{
+ "version": "v1.1",
+ "description": "Generative Latin grooves for the FM-1: a band on the clave in twelve styles, from salsa and mambo to bolero, bossa and tango, with sampled percussion, upright piano, brass, sax, violins and double bas",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 43,
+ "installs7": 2,
+ "hubUrl": "https://thefirmwarehub.com/firmware/manta/"
+}

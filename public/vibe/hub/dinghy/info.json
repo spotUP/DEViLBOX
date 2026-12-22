@@ -1,0 +1,10 @@
+{
+ "version": "v0.6.1",
+ "description": "Your base for your own FM-1 or SMK-37 firmware: updates, USB rescue, MIDI over USB and TRS, USB audio, screen and storage done, plus OberVave's basics: MIDI clock sync, channel, bend, sustain, tempo",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 28,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/dinghy/"
+}

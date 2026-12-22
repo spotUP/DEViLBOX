@@ -1,0 +1,7 @@
+Name: CULTBOX
+Author: beatcult
+Licence: GPL-3.0
+Source: https://github.com/beatcult/CULTBOX/tree/v1.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/cultbox
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,10 @@
+{
+ "version": "v2.4",
+ "description": "Dungeon synth: a cathedral hall reverb, tape and crush, a hurdy-gurdy engine, choirs, organs, psaltery and harp",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 2854,
+ "installs7": 190,
+ "hubUrl": "https://thefirmwarehub.com/firmware/ghoulbox/"
+}

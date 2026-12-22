@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.1",
+ "description": "A MIDI controller: notes in any scale with its chords on the black keys, four banks of knobs, an arpeggiator and Euclidean drums, with General MIDI sounds of its own when nothing is connected.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 77,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/ctl/"
+}

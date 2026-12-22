@@ -1,0 +1,10 @@
+{
+ "version": "v0.1.0",
+ "description": "A 4-voice vocal choir synth inspired by David Li's Adult Swim Choir. Play one key for evolving SATB harmonies with backing-voice lag, or switch to 4-voice Free Poly. Shape vowels and mouth stretch wit",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 46,
+ "installs7": 27,
+ "hubUrl": "https://thefirmwarehub.com/firmware/davidschoirs/"
+}

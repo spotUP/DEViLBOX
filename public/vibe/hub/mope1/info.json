@@ -1,0 +1,10 @@
+{
+ "version": "v0.5.0",
+ "description": "A sad wavetable synth played by a pixel blob in a rainy room: its eyes are the filter, its mouth the envelope, its tears the delay. Gloomy beats with auto-bass, an arpeggiator, a pattern sequencer, tw",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 87,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/mope1/"
+}

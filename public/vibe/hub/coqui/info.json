@@ -1,0 +1,10 @@
+{
+ "version": "v1.1.2",
+ "description": "Latin and Caribbean groovebox: synthesized congas, bongos, timbales, guiro and cowbell, 14 grooves from salsa and bomba to dembow, tumbao and montuno lines over the chord you hold, generative parts in",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 44,
+ "installs7": 1,
+ "hubUrl": "https://thefirmwarehub.com/firmware/coqui/"
+}

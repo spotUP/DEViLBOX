@@ -1,0 +1,10 @@
+{
+ "version": "v1.0-7869",
+ "description": "FM-1 firmware, converted (tools/fm1)",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 61,
+ "installs7": 15,
+ "hubUrl": "https://thefirmwarehub.com/firmware/pvox/"
+}

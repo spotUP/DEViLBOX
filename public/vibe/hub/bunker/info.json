@@ -1,0 +1,10 @@
+{
+ "version": "v1.0.0",
+ "description": "Generative ambient: four editable layers from 64 sound recipes, 24 worlds, 24 motifs and 32 scales. GROW varies the phrases, seven EVOLVE processes change them over time. Felucca's sound pages stay. B",
+ "native": false,
+ "generative": true,
+ "untested": false,
+ "installs": 196,
+ "installs7": 7,
+ "hubUrl": "https://thefirmwarehub.com/firmware/bunker/"
+}

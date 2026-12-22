@@ -1,0 +1,8 @@
+Name: Mini-Ju08
+Author: Stephane Schmitz
+Licence: GPL-3.0
+Source: https://github.com/eldontyrellcorp/Mini-Ju08 @ mini-ju08-1.00
+Source commit URL: https://github.com/eldontyrellcorp/Mini-Ju08/tree/mini-ju08-1.00
+Firmware hub page: https://play.thefirmwarehub.com/firmware/miniju08
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

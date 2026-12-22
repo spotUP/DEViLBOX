@@ -1,0 +1,7 @@
+Name: HALATION
+Author: Schlensog Audio Lab
+Licence: MPL-2.0
+Source: https://github.com/sog-maker/halation
+Firmware hub page: https://play.thefirmwarehub.com/firmware/halation-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

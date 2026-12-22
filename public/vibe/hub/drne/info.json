@@ -1,0 +1,10 @@
+{
+ "version": "v1.1",
+ "description": "A dark ambient drone synthesizer. Nine engines: swarms of detuned oscillators, layers, resonators, a choir, grains cut live from what the others play, and more. They run into a reverb from 1.5 seconds",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 75,
+ "installs7": 52,
+ "hubUrl": "https://thefirmwarehub.com/firmware/drne/"
+}

@@ -1,0 +1,8 @@
+Name: ETCH
+Author: Joppe Sikken (SikkenWorks)
+Licence: GPL-3.0
+Source: https://github.com/SikkenWorks/ETCH @ V1.88
+Source commit URL: https://github.com/SikkenWorks/ETCH/tree/V1.88
+Firmware hub page: https://play.thefirmwarehub.com/firmware/etch
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

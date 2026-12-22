@@ -1,0 +1,8 @@
+Name: FM1-800
+Author: morbious22
+Licence: GPL-3.0
+Source: https://github.com/morbious22/FM1-800 @ v0.12.5
+Source commit URL: https://github.com/morbious22/FM1-800/tree/v0.12.5
+Firmware hub page: https://play.thefirmwarehub.com/firmware/fm1800
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

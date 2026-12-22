@@ -1,0 +1,10 @@
+{
+ "version": "1.0.0",
+ "description": "An SFZ sample player for VIBE FM: load a ZIP of samples and SFZ presets from the card or USB, browse patches, and play them from the keys and pads with velocity, polyphony and simple effects.",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fizzy-orange/"
+}

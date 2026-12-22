@@ -1,0 +1,10 @@
+{
+ "version": "0.1",
+ "description": "A generative sequencer for the rest of your rig: four Euclidean or random tracks in one key, out to MIDI and CV/gate, following a DAW, MIDI clock or CLK IN",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/drover/"
+}

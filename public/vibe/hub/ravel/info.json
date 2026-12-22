@@ -1,0 +1,10 @@
+{
+ "version": "v0.8.4",
+ "description": "An eight-track groovebox for sound design: thirteen synth engines, struck percussion and 33 drum machines after the Machinedrum, on an influence grid where any track can trigger, excite or modulate an",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1127,
+ "installs7": 47,
+ "hubUrl": "https://thefirmwarehub.com/firmware/ravel/"
+}

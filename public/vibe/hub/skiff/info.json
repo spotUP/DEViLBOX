@@ -1,0 +1,10 @@
+{
+ "version": "v2.8",
+ "description": "Six tracks of synths and drums with a groovebox's workflow: fourteen engines, a 64-step sequencer with chords, ratchets, trig conditions and locks, songs, PERFORM with scenes, six themes and a browser",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 11411,
+ "installs7": 1208,
+ "hubUrl": "https://thefirmwarehub.com/firmware/skiff/"
+}

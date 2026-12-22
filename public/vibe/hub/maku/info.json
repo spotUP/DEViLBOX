@@ -1,0 +1,10 @@
+{
+ "version": "v0.1",
+ "description": "An ambience machine for DJ interludes: switch it on and a random world in key plays, four parts, buttons that are verbs, and the worlds you like breed new ones. Clock follow. Play it in the browser fi",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 290,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/maku/"
+}

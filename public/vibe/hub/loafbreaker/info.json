@@ -1,0 +1,10 @@
+{
+ "version": "loaf-v0.9.136",
+ "description": "A hardcore kick synthesizer powerhouse (gabber, terror, speedcore) and a breakbeat and loop chopper (based on CHOPPAH): twenty kicks with distortion, sliced breaks and your own loops, effects, drums",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1524,
+ "installs7": 321,
+ "hubUrl": "https://thefirmwarehub.com/firmware/loafbreaker/"
+}

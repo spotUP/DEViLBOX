@@ -1,0 +1,7 @@
+Name: DUB-1
+Author: sbegueria
+Licence: GPL-3.0
+Source: https://github.com/sbegueria/fm1-dub/tree/v1.6.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/dub
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

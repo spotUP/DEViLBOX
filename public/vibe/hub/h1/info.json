@@ -1,0 +1,10 @@
+{
+ "version": "v0.4.0",
+ "description": "handy-1 (h1): sixteen instruments, each a full-screen animated picture you play. PRESETS changes the instrument, ALGORITHM changes its character, and the four knobs always shape the sound and the pict",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 2783,
+ "installs7": 772,
+ "hubUrl": "https://thefirmwarehub.com/firmware/h1/"
+}

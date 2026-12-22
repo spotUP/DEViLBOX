@@ -1,0 +1,8 @@
+Name: Kurzhaar, der Basshund
+Author: JazzMasterT
+Licence: GPL-3.0
+Source: https://github.com/kurzhaar168/kurzhaar @ v1.2
+Source commit URL: https://github.com/kurzhaar168/kurzhaar/tree/v1.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/kurzhaar
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

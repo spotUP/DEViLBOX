@@ -1,0 +1,10 @@
+{
+ "version": "2.7",
+ "description": "Sampler · record IN 1 onto a pad · WAV / MP3 · 4 x 16 pads · CHOP · sequencer with note repeat, swing and knob automation · song · pad FX, delay, reverb, glue, tape · performance FX · resample · export WAV",
+ "native": true,
+ "generative": false,
+ "untested": false,
+ "installs": 0,
+ "installs7": 0,
+ "hubUrl": ""
+}

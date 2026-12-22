@@ -1,0 +1,10 @@
+{
+ "version": "v1.7",
+ "description": "Noise and modeling synth with GM-style presets (4 banks, 512) and a 4-track tape recorder: each voice a live Chua circuit or noise program, through vactrol gates into resonators and piano, drum, voice",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 44,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/hawkchua/"
+}

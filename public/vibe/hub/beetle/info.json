@@ -1,0 +1,10 @@
+{
+ "version": "V1.90.0",
+ "description": "BEETLE transforms the FM-1 into a powerful 6-channel music workstation. Create beats, design sounds with retro-inspired synth engines, sequence entire songs, and perform with live effects. A complete",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 39,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/beetle/"
+}

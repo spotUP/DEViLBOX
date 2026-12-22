@@ -1,0 +1,10 @@
+{
+ "version": "v0.9-salt14",
+ "description": "Felucca with a hardware-inspired Studio in the browser (play it there without an FM-1): many engines, presets, skins. A beta.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 95,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/salt/"
+}

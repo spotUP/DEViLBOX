@@ -1,0 +1,8 @@
+Name: CS-1
+Author: twochannels
+Licence: GPL-3.0
+Source: https://github.com/twochannels/CS-1 @ main
+Source commit URL: https://github.com/twochannels/CS-1/tree/main
+Firmware hub page: https://play.thefirmwarehub.com/firmware/cs-1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

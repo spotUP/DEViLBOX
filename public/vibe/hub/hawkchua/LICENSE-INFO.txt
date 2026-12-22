@@ -1,0 +1,8 @@
+Name: hawk-chua
+Author: plieuwski
+Licence: GPL-3.0
+Source: https://github.com/Plieuw/hawk-chua @ v2.1.9
+Source commit URL: https://github.com/Plieuw/hawk-chua/tree/v2.1.9
+Firmware hub page: https://play.thefirmwarehub.com/firmware/hawkchua
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

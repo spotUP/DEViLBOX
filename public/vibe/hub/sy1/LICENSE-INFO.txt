@@ -1,0 +1,8 @@
+Name: SY1
+Author: Fenderberg
+Licence: MIT
+Source: https://github.com/fenderberg/fm1-sy1 @ v1.0.0
+Source commit URL: https://github.com/fenderberg/fm1-sy1/tree/v1.0.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/sy1
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

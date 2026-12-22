@@ -1,0 +1,8 @@
+Name: MODELAR
+Author: Hirakos
+Licence: MPL-2.0
+Source: https://github.com/hirakos999/MODELAR @ 89475ca258
+Source commit URL: https://github.com/hirakos999/MODELAR/tree/89475ca258
+Firmware hub page: https://play.thefirmwarehub.com/firmware/modelar
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

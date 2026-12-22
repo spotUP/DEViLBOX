@@ -1,0 +1,8 @@
+Name: Modular Landscape
+Author: Alexis Arakis (Bungle Society)
+Licence: GPL-3.0
+Source: https://github.com/bunglesociety/modular-landscape @ v0.4.2
+Source commit URL: https://github.com/bunglesociety/modular-landscape/tree/v0.4.2
+Firmware hub page: https://play.thefirmwarehub.com/firmware/modularlandscape
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,10 @@
+{
+ "version": "v0.12.5",
+ "description": "A fan-made Korg Poly-800: its 64 factory programs plus 64 slots of your own, edited the Poly-800 way, its chorus and 256-note step sequencer, with a phaser, a tape echo, a high-pass, MIDI clock in or",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 113,
+ "installs7": 33,
+ "hubUrl": "https://thefirmwarehub.com/firmware/fm1800/"
+}

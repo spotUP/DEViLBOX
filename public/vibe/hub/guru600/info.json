@@ -1,0 +1,10 @@
+{
+ "version": "v1.4.3",
+ "description": "Updating from 1.6 or older? Install from the Guru-600 website or GitHub. FM-1 becomes Prophet-600. New in 1.9: a tuning for each drum, a continuous waveform, a Bluetooth MIDI keyboard on the FM-1. 8 p",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 782,
+ "installs7": 69,
+ "hubUrl": "https://thefirmwarehub.com/firmware/guru600/"
+}

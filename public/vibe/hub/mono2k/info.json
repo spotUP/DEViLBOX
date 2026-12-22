@@ -1,0 +1,10 @@
+{
+ "version": "v1.4.2",
+ "description": "Six mono machines in the spirit of Elektron's Monomachine: FM, superwaves, wavetables, a SID, a voice and four drum synths, one per track. A 64-step sequencer with parameter locks, trig conditions and",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1165,
+ "installs7": 105,
+ "hubUrl": "https://thefirmwarehub.com/firmware/mono2k/"
+}

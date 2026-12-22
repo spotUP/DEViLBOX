@@ -1,0 +1,8 @@
+Name: After Images
+Author: TheGrizard
+Licence: MPL-2.0
+Source: https://github.com/TheGrizard/After-Images @ 3ff4281a4a
+Source commit URL: https://github.com/TheGrizard/After-Images/tree/3ff4281a4a
+Firmware hub page: https://play.thefirmwarehub.com/firmware/afterimages
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

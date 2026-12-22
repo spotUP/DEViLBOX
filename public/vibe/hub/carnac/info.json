@@ -1,0 +1,10 @@
+{
+ "version": "v0.9.6",
+ "description": "CARNAC OS is a dual-timbral wavetable synth inspired by neolithic monuments and forgotten rituals. Built for deep sound design and immediate control, with a MAQ 16/3-style sequencer and a J6-style cho",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 155,
+ "installs7": 0,
+ "hubUrl": "https://thefirmwarehub.com/firmware/carnac/"
+}

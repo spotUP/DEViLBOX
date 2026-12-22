@@ -1,0 +1,10 @@
+{
+ "version": "v3.1.6",
+ "description": "A four-track groovebox: an acid bass or a Juno-style poly, physical modelling, two dozen synthesis models and a drum synth. A 64-step sequencer with song mode, generators that write parts on one chord",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 1058,
+ "installs7": 90,
+ "hubUrl": "https://thefirmwarehub.com/firmware/karma/"
+}

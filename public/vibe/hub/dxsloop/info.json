@@ -1,0 +1,10 @@
+{
+ "version": "v4.0.2",
+ "description": "SLOOP's live workflow with Dexed's DX7 engine and 128 steps a track: six operators, 32 algorithms, your own .syx banks, every voice edited on the FM-1, FM drums you program.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 703,
+ "installs7": 26,
+ "hubUrl": "https://thefirmwarehub.com/firmware/sloopdx/"
+}

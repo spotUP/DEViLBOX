@@ -1,0 +1,7 @@
+Name: wah-wah
+Author: Kester Simm
+Licence: Apache-2.0
+Source: https://github.com/kesi03/wah-wah
+Firmware hub page: https://play.thefirmwarehub.com/firmware/wah-wah-vibe
+Built with the VIBE FM SDK
+Native VIBE firmware, prebuilt binary from play.thefirmwarehub.com.

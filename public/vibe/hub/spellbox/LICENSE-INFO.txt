@@ -1,0 +1,8 @@
+Name: SPELLBOX
+Author: Philippe Jaccoud
+Licence: GPL-3.0
+Source: https://github.com/pjac1810/spellbox @ v0.3
+Source commit URL: https://github.com/pjac1810/spellbox/tree/v0.3
+Firmware hub page: https://play.thefirmwarehub.com/firmware/spellbox
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

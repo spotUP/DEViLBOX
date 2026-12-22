@@ -1,0 +1,8 @@
+Name: SPLITMILK
+Author: MammothCheese
+Licence: GPL-3.0
+Source: https://github.com/MammothCheese/SPLITMILK @ v1.0
+Source commit URL: https://github.com/MammothCheese/SPLITMILK/tree/v1.0
+Firmware hub page: https://play.thefirmwarehub.com/firmware/splitmilk
+Built with the VIBE FM SDK
+Converted build from play.thefirmwarehub.com; links the hub's tools/fm1 layer, which is not public.

@@ -1,0 +1,10 @@
+{
+ "version": "v0.12",
+ "description": "A first instrument for toddlers: random key bashing and knob turning are rewarded with dancing animated pets and little musical sequences. Press a key, any key.",
+ "native": false,
+ "generative": false,
+ "untested": false,
+ "installs": 256,
+ "installs7": 26,
+ "hubUrl": "https://thefirmwarehub.com/firmware/purplemonkey/"
+}
