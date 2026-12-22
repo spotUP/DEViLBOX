@@ -22,6 +22,8 @@ double pow(double b, double e);
 double sqrt(double v);
 int strcmp(const char *a, const char *b);
 char *strcpy(char *d, const char *s);
+int stricmp(const char *a, const char *b);
+int toupper(int c);
 int snprintf(char *s, size_t n, const char *fmt, ...);
 int printf(const char *fmt, ...);
 void abort(void);

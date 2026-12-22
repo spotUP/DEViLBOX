@@ -35,6 +35,7 @@ They were tallied for this table, not run again on today's code.
 | AdLib .a2m | 277 | DOS .exe | `isA2mTune`, 256 KB | not looked up | - |
 | AdLib .hsc, .lds, .d00 | 236, 184, 141 | DOS .exe, AdPlug replayers in `public/dos/adlplay.exe` | `adlTuneExt`, file data present | 36 of 36 (12 per format, 3000 ticks) | D00 plays the first subsong only and is refused below 18.2 Hz; grid edits are not included (the dialog says so); .ld0 has no test song; not run on a DOS machine or in DOSBox |
 | AdLib .cmf, .laa | 469, 284 | DOS .exe, same `adlplay.exe` | `adlTuneExt`, file data present | 40 of 40 (22 CMF, 18 LAA; 2000 to 4000 ticks) | songs with no tick rate are refused; grid edits are not included (the dialog says so); not run on a DOS machine or in DOSBox |
+| AdLib .edl, .rol | 92 of 179, 247 | DOS .exe, `public/dos/adlplay2.exe` (bbmp's EdLib converter + AdPlug's D00 player; AdPlug's ROL player), a second program because one 64 KB code segment does not hold all players | `adlTuneExt`, file data present | 26 of 26 (14 EDL, 12 ROL; 4000 ticks), three of them also over 15,000 ticks; the restart at the end of a ROL song is covered by "misc - drumtest.rol" | the other 87 .edl files are not packed by EdLib and are refused (the app's player does not load them either); ROL instruments come from `public/dos/standard.bnk`, packed with the song; grid edits are not included (the dialog says so); not run on a DOS machine or in DOSBox |
 | NSF, NSFe | 15,188 + 3,637, 331 | .nes cartridge (mapper 5), the file's own driver | `buildNsfCartridge` refuses by rule | 40 songs: 32 pass, 7 refused, 1 fails | see "NSF cartridge" |
 | Amiga formats | 109 templates | bootable disk with the original player | `adfAvailableForLiveSong`: native export and a template in `public/amiga-adf/manifest.json` | 129 of 147 | 18 failed rows, most on scratch copies |
 
@@ -49,8 +50,8 @@ They were tallied for this table, not run again on today's code.
 | iff-smus, sonix | 731, 203 | template exists | SonixMusicDriver disk; matched on file prefix, not per song |
 | suntronic | 193 / 410 | template exists | SUN-Tronic disk; same caveat |
 | dave-lowe, sound-images, special-fx, quartet-psg, aprosys | 45, 33, 31, 4, 28 | template exists | same caveat |
-| ad-lib | 3,488 / 3,517 | open for about 2,520 | .rad, .a2m, .hsc, .lds and .d00 have a route. Next by count: cmf 469 (needs a longer timer wait in `dosglue.h`), laa 284, rol 247, edl 179, amd 143, sci 104, sa2 75. raw 316 and imf 202 are register streams: excluded |
-| richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | open | no disk template seen; cause not looked up. scott-johnston .sid export refuses all 62 |
+| ad-lib | 3,488 / 3,517 | open for about 1,430 | .rad, .a2m, .hsc, .lds, .d00, .cmf, .laa, .edl and .rol have a route. Next by count: amd 143, sci 104, sa2 75. raw 316 and imf 202 are register streams: excluded |
+| richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | open | no template was built yet. A 68k player exists for each in third-party/uade*/players (RichardJoseph, TSMPlayer, DaveLoweNew, ScottJohnston); build with third-party/amiga-adf/build_adf.py. The DaveLowe template takes `dl` songs only, not `.dln`. richard-joseph (.sng + .ins) and scott-johnston (.sjs + .smp) need the companion slot. scott-johnston .sid export refuses all 62 |
 | quartet-st | 538 / 863 | not re-examined | - |
 | special-fx-st | 35 / 37 | partly | 22 .doda files keep variables at fixed game addresses |
 | nsf, nsfe, nintendo-sound-format as cartridge | 15,188, 331, 3,637 | closed, with refusals | 898858f89e, see "NSF cartridge" |

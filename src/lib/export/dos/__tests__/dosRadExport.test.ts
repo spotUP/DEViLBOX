@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { packDosRad, packDosA2m, packDosAdl, dosComExportAvailable, DOS_COM_MAX_BYTES } from '../dosRadExport';
+import { packDosRad, packDosA2m, packDosAdl, adlPlayerFile, dosComExportAvailable, DOS_COM_MAX_BYTES } from '../dosRadExport';
 
 const root = resolve(__dirname, '../../../../..');
 const driver = new Uint8Array(readFileSync(resolve(root, 'public/dos/radplay.com')));
@@ -87,9 +87,32 @@ describe('packDosAdl', () => {
     expect(packDosAdl(exe, old, 'laa', text).length).toBeGreaterThan(exe.length);
   });
 
+  it('adds the instrument bank after a ROL song and refuses one without a tick rate', () => {
+    const text = { title: '', author: '' }, bank = new Uint8Array([9, 8, 7]);
+    const rol = new Uint8Array(220);
+    rol[2] = 4;
+    expect(() => packDosAdl(exe, rol, 'rol', text, bank)).toThrow(/no tick rate/);
+    rol[44] = 4;
+    new DataView(rol.buffer).setFloat32(197, 120, true);
+    const out = packDosAdl(exe, rol, 'rol', text, bank);
+    expect([...out.subarray(out.length - 7)]).toEqual([3, 0, 0, 0, 9, 8, 7]);
+    expect(out.subarray(out.length - 227, out.length - 7)).toEqual(rol);
+    expect(() => packDosAdl(exe, rol, 'rol', text)).toThrow(/bank is missing/);
+    expect(() => packDosAdl(exe, new Uint8Array(220), 'rol', text, bank)).toThrow(/Not a Visual Composer/);
+  });
+
+  it('takes only EDL files packed the way EdLib packs, for the second player', () => {
+    const text = { title: '', author: '' };
+    const edl = new Uint8Array(64);
+    expect(() => packDosAdl(exe, edl, 'edl', text)).toThrow(/Not an EdLib/);
+    edl[1] = 6;
+    expect(packDosAdl(exe, edl, 'edl', text).length).toBeGreaterThan(exe.length);
+    expect(['d00', 'laa', 'edl', 'rol'].map((e) => adlPlayerFile(e as 'edl'))).toEqual(['adlplay.exe', 'adlplay.exe', 'adlplay2.exe', 'adlplay2.exe']);
+  });
+
   it('enables export by file name, because HSC and LDS have no signature', () => {
     const tune = new ArrayBuffer(8);
-    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
+    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA', 'g.edl', 'h.ROL']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
     expect(dosComExportAvailable(null, tune, 'e.mid')).toBe(false);
     expect(dosComExportAvailable(null, null, 'a.hsc')).toBe(false);
   });

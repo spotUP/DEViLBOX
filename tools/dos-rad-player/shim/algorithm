@@ -1,0 +1,22 @@
+// The <algorithm> calls of rol.cpp and composer.cpp. equal_range takes libc++'s steps, so a bank whose names are out of
+// order gives the instrument the app's player finds.
+#pragma once
+namespace std {
+template <class T> const T &min(const T &a, const T &b) { return b < a ? b : a; }
+template <class T> const T &max(const T &a, const T &b) { return a < b ? b : a; }
+template <class A, class B> struct pair { A first; B second; };
+template <class I, class T> I find(I a, I b, const T &v) { while (a != b && !(*a == v)) ++a; return a; }
+template <class I, class T, class C> pair<I, I> equal_range(I a, I b, const T &v, C less) {
+  while (a != b) {
+    I m = a + (b - a) / 2;
+    if (less(*m, v)) { a = m + 1; continue; }
+    if (less(v, *m)) { b = m; continue; }
+    I lo = a, hi = m;
+    while (lo != hi) { I h = lo + (hi - lo) / 2; if (less(*h, v)) lo = h + 1; else hi = h; }
+    I up = m + 1;
+    while (up != b) { I h = up + (b - up) / 2; if (less(v, *h)) b = h; else up = h + 1; }
+    return {lo, up};
+  }
+  return {a, a};
+}
+}

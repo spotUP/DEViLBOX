@@ -1,4 +1,4 @@
-// std::vector as far as cmfmcsop.cpp needs it: growable array over the bump heap.
+// std::vector as far as cmfmcsop.cpp, rol.cpp and the EdLib converter need it: growable array over the bump heap.
 #pragma once
 #include "libc.h"
 namespace std {
@@ -12,7 +12,11 @@ template <class T> class vector {
     p = q; cap = c;
   }
 public:
+  typedef const T *const_iterator;
+  typedef T *iterator;
   vector() {}
+  vector(size_t c, const T &v) { grow(c); for (; n < c; n++) p[n] = v; }
+  vector(const T *from, const T *to) { insert(p, from, to); }
   vector(const vector &o) { *this = o; }
   ~vector() { delete[] p; }
   vector &operator=(const vector &o) { if (this != &o) { n = 0; grow(o.n); for (; n < o.n; n++) p[n] = o.p[n]; } return *this; }
@@ -21,6 +25,15 @@ public:
   void clear() { n = 0; }
   void resize(size_t c) { grow(c); for (; n < c; n++) p[n] = T(); n = c; }
   void push_back(const T &v) { if (n == cap) { T keep = v; grow(cap ? cap * 2 : 16); p[n++] = keep; } else p[n++] = v; }
+  void reserve(size_t c) { grow(c); }
+  void insert(const T *, const T *from, const T *to) { grow(n + (to - from)); while (from < to) p[n++] = *from++; } // at the end only
+  void assign(size_t c, const T &v) { n = 0; grow(c); for (; n < c; n++) p[n] = v; }
+  T *data() { return p; }
+  const T *data() const { return p; }
+  T *begin() { return p; }
+  T *end() { return p + n; }
+  const T *begin() const { return p; }
+  const T *end() const { return p + n; }
   T &operator[](size_t i) { return p[i]; }
   const T &operator[](size_t i) const { return p[i]; }
 };

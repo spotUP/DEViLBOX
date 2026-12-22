@@ -9,6 +9,8 @@
 //
 // Compiled a second time with -DADL (build.sh: public/dos/adlplay.exe) for the small AdPlug players below. That tail
 // carries the song's file extension (3 letters and a zero) between the length and the tune, which picks the player.
+// A third time with -DADL -DROL_EDL (public/dos/adlplay2.exe) for .rol and .edl: all players together do not fit the one
+// 64 KB segment of code. A .rol tune is followed by a uint32 length and the instrument bank (standard.bnk) its instrument names refer to.
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
@@ -72,6 +74,13 @@ void *realloc(void *p, size_t n) {
   return q;
 }
 int strcmp(const char *a, const char *b) { return strncmp(a, b, ~(size_t)0); }
+#ifdef ROL_EDL
+int toupper(int c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
+int stricmp(const char *a, const char *b) {
+  while (*a && toupper((uint8_t)*a) == toupper((uint8_t)*b)) a++, b++;
+  return toupper((uint8_t)*a) - toupper((uint8_t)*b);
+}
+#endif
 char *strcpy(char *d, const char *s) { memcpy(d, s, strlen(s) + 1); return d; }
 double sqrt(double v) { long double r; asm("fsqrt" : "=t"(r) : "0"((long double)v)); return r; }
 // 2^(e log2 b) in x87 extended precision, for b > 0.
@@ -105,12 +114,27 @@ static char *strstr(char *s, const char *t) {
   for (; *s; s++) if (!strncmp(s, t, n)) return s;
   return 0;
 }
+#ifdef ROL_EDL
+#include "d00.cpp"
+#include "composer.cpp"
+#include "rol.cpp"
+// EdLib .edl: bbmp's converter (edl.inc and blast.inc, cut out by build.sh) unpacks the song and makes the D00 that
+// AdPlug's D00 player plays, as the app does. There are no exceptions here: a damaged song ends the program.
+static void dosPrint(const char *s);
+namespace std { using ::memcmp; using ::memcpy; using ::strlen; }
+[[noreturn]] static void badSong() { dosPrint("This song is damaged.\r\n$"); abort(); }
+#include "blast.inc"
+#define throw badSong(), (void)
+#include "edl.inc"
+#undef throw
+#else
 #include "hsc.cpp"
 #include "lds.cpp"
 #include "d00.cpp"
 #include "cmf.cpp"
 #include "cmfmcsop.cpp"
 #include "mid.cpp"
+#endif
 #else
 #define PLAYER "A2M player"
 // The vendored player sources (copied next to this file by build.sh), one translation unit for link-flat.
@@ -148,13 +172,37 @@ struct DosOpl : Copl {
 #ifdef ADL
 alignas(8) static uint8_t oplMem[sizeof(DosOpl)];
 static CPlayer *player;
-static bool laa;
+static bool atEnd; // the player stops at the end of the song and has to be started again
 #else
 alignas(8) static uint8_t oplMem[sizeof(DosOpl)], playerMem[sizeof(Ca2mv2Player)];
 static Ca2mv2Player *player;
 #endif
 static binistream tuneStream;
 static CFileProvider tuneProvider;
+#ifdef ROL_EDL
+static binistream bankStream;
+static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+struct EdlPlayer : misc::GuardedD00 {
+  explicit EdlPlayer(Copl *o) : GuardedD00(o, true) {}
+  // As CedlPlayer::load in bbmp_edl.cpp.
+  bool load(const std::string &name, const CFileProvider &) override {
+    const std::vector<uint8_t> file(tuneStream.data, tuneStream.data + tuneStream.size);
+    std::vector<uint8_t> song;
+    if (!misc::unpack(file, song).empty()) return false;
+    misc::Converter conv(song);
+    const misc::Area &i = conv.block3();
+    if (memcmp(i.m.data(), misc::kId, 6) != 0 || i.byte(6) != 0 || i.byte(0x0A) != 0) return false;
+    const std::vector<uint8_t> &d00 = *new std::vector<uint8_t>(conv.run()); // the player reads it to the end
+    tuneStream.data = d00.data();
+    tuneStream.size = d00.size();
+    tuneProvider.ext = "d00";
+    if (!GuardedD00::load(name, tuneProvider)) return false;
+    rewind(0);
+    return true;
+  }
+};
+#endif
 
 // Same rule as verify/ref-a2m.cpp: PIT counts for the player's current refresh, capped at the PIT's 65536.
 static void setDivisor() {
@@ -172,8 +220,8 @@ static void setDivisor() {
 }
 static void playerTick() {
 #ifdef ADL
-  // The MIDI player stops at the end of the song: silence the chip (its rewind leaves that to Copl::init) and start again.
-  if (!player->update() && laa) {
+  // The MIDI and ROL players stop at the end of the song: silence the chip (its rewind leaves that to Copl::init) and start again.
+  if (!player->update() && atEnd) {
     for (int i = 0; i < 9; i++) player->opl->write(0xB0 + i, 0);
     player->opl->write(0xBD, 0);
     player->rewind(0);
@@ -183,6 +231,10 @@ static void playerTick() {
 #endif
   setDivisor();
 }
+
+#ifdef ADL
+static void x87Single() { static const uint16_t single = 0x007F; asm volatile("fldcw %0" : : "m"(single)); }
+#endif
 
 static void dosPrint(const char *s) { asm volatile("int $0x21" : : "a"(0x0900), "d"((uint16_t)(uintptr_t)s) : "memory"); }
 
@@ -277,12 +329,13 @@ extern "C" void radMain() {
 #ifdef ADL
   Copl *opl = new (oplMem) DosOpl;
   switch (tuneProvider.ext[0]) {
+#ifndef ROL_EDL
     case 'h': player = new ChscPlayer(opl); break;
     case 'l':
-      laa = tuneProvider.ext[1] == 'a';
+      atEnd = tuneProvider.ext[1] == 'a';
       // mid.cpp works out its waits in 32-bit floats: x87 must round each step the same way, or some waits are one PIT count off.
-      if (laa) { static const uint16_t single = 0x007F; asm volatile("fldcw %0" : : "m"(single)); }
-      if (laa) player = new CmidPlayer(opl); else player = new CldsPlayer(opl);
+      if (atEnd) x87Single();
+      if (atEnd) player = new CmidPlayer(opl); else player = new CldsPlayer(opl);
       break;
     case 'c':
       if (!memcmp(tuneStream.data, "A.H.", 4)) player = new CcmfmacsoperaPlayer(opl); else player = new CcmfPlayer(opl);
@@ -290,7 +343,21 @@ extern "C" void radMain() {
     default: player = new Cd00Player(opl);
   }
   // CMF and LAA tick only when an event is due, up to minutes apart: wait in periods of 1/60 s, so the screen keeps moving.
-  if (laa || tuneProvider.ext[0] == 'c') maxPeriod = 19886;
+  if (atEnd || tuneProvider.ext[0] == 'c') maxPeriod = 19886;
+#else
+    case 'r': // rol.cpp computes its rate in floats too
+      x87Single();
+      atEnd = true;
+      bankStream.size = le32(tuneStream.data + tuneStream.size);
+      bankStream.data = tuneStream.data + tuneStream.size + 4;
+      tuneProvider.bank = &bankStream;
+      player = new CrolPlayer(opl);
+      break;
+    default: player = new EdlPlayer(opl);
+  }
+  // ROL ticks 4 to 30 times a second and EDL may be slow too: wait in periods of at most 1/60 s, so the screen keeps moving.
+  maxPeriod = 19886;
+#endif
   // OPL2 songs: an OPL3 card must leave OPL3 mode, which an earlier program may have set.
   oplWrite(0, 0x105, 0);
 #else

@@ -31,10 +31,21 @@ nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11
   -c "$here/a2mplay.cpp" -o "$out/a2mplay.o"
 node "$here/link-flat.mjs" "$out/a2mplay.o" "$root/public/dos/a2mplay.exe" --exe
 
-# HSC, LDS, D00, CMF and LAA: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
-for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h cmf.cpp cmf.h cmfmcsop.cpp cmfmcsop.h mid.cpp mid.h mididata.h load_helper.h strnlen.h; do cp "$src/$f" "$out/$f"; done
-nice -n 19 clang++ -DADL -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
+# HSC, LDS, D00, CMF and LAA (adlplay), and ROL and EDL (adlplay2, a segment of its own): AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
+for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h cmf.cpp cmf.h cmfmcsop.cpp cmfmcsop.h mid.cpp mid.h mididata.h load_helper.h strnlen.h rol.cpp rol.h composer.cpp composer.h; do cp "$src/$f" "$out/$f"; done
+# EDL: the converter and the guarded D00 player of bbmp's edl_cr.cpp, without its file provider and its command line
+# program, and blast.c with its state off the 4 KB stack and running out of input reported as a damaged song.
+bbmp=$root/wasm/chip-players/adplug-wasm/bbmp
+{ echo '#include "d00.h"'; sed -e '/^#include/d' -e '/^extern "C" {$/,/^}$/d' -e '/^\/\/ AdPlug reads the D00 from memory/,/^\/\/ AdPlug.s D00 player, with a look/d' \
+  -e '/^struct Output {/,$d' "$bbmp/misc/edl_cr.cpp"; echo '} }'; } > "$out/edl.inc"
+cp "$bbmp/blast/blast.h" "$out/blast.h"
+sed -e '/^#include <setjmp.h>/d' -e 's/longjmp(s->env, 1)/badSong()/' -e 's/setjmp(s.env) != 0/0/' -e '/jmp_buf env;/d' \
+  -e 's/^    struct state s; /    static struct state s; /' "$bbmp/blast/blast.c" > "$out/blast.inc"
+for f in adlplay adlplay2; do
+  [ $f = adlplay ] && def= || def=-DROL_EDL
+  nice -n 19 clang++ -DADL $def -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
   -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx \
   -fno-omit-frame-pointer -fdata-sections -w -nostdinc -isystem "$(clang -print-resource-dir)/include" -I"$here/shim" -I"$out" -I"$here" \
-  -c "$here/a2mplay.cpp" -o "$out/adlplay.o"
-node "$here/link-flat.mjs" "$out/adlplay.o" "$root/public/dos/adlplay.exe" --exe
+  -c "$here/a2mplay.cpp" -o "$out/$f.o"
+  node "$here/link-flat.mjs" "$out/$f.o" "$root/public/dos/$f.exe" --exe
+done

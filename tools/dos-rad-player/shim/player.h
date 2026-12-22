@@ -10,7 +10,7 @@ public:
   virtual void init() = 0;
 };
 #ifdef ADL
-struct binio { enum Offset { Set, Add, End }; enum Flag { BigEndian = 1, FloatIEEE = 2 }; };
+struct binio { enum Offset { Set, Add, End }; enum Flag { BigEndian = 1, FloatIEEE = 2 }; enum FType { Single = 1 }; };
 #endif
 class binistream {
 public:
@@ -24,6 +24,8 @@ public:
   void seek(long p, binio::Offset o = binio::Set) { at = p + (o == binio::Add ? at : o == binio::End ? size : 0); past = false; }
   void setFlag(binio::Flag f, bool on = true) { if (f == binio::BigEndian) big = on; }
   bool eof() { return past; }
+  int error() { bool e = past; past = false; return e; } // binio clears the error it reports
+  float readFloat(binio::FType) { uint32_t v = readInt(4); float f; memcpy(&f, &v, 4); return f; }
   bool ateof() { return at >= size; }
   std::string readString(char delim = 0) {
     unsigned long from = at;
@@ -42,7 +44,14 @@ public:
 class CFileProvider {
 public:
   binistream *file;
+#ifdef ROL_EDL
+  binistream *bank = 0; // the instrument bank a .rol song names its instruments in
+  binistream *open(const std::string &name) const {
+    return name.size() > 4 && !strcmp(name.c_str() + name.size() - 4, ".bnk") ? bank : file;
+  }
+#else
   binistream *open(const std::string &) const { return file; }
+#endif
   void close(binistream *) const {}
 #ifdef ADL
   const char *ext; // lower case, no dot, zero-terminated

@@ -14,6 +14,7 @@ public:
   ~string() { free(p); }
   string &operator=(const string &o) { if (this != &o) { free(p); set(o.p, o.n); } return *this; }
   const char *c_str() const { return p; }
+  const char *data() const { return p; }
   size_t length() const { return n; }
   size_t size() const { return n; }
   bool empty() const { return !n; }
