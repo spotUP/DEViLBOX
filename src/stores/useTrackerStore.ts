@@ -398,8 +398,8 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   const after = !stored || stored === cell ? patterns : patterns.map((p, pi) => pi !== pattern ? p : {
     ...p, channels: p.channels.map((ch, ci) => ci !== channel ? ch : { ...ch, rows: ch.rows.map((c, ri) => ri === row ? cell : c) }),
   });
-  // The module the exporter reads (nativeExportRouter): uadeEditableFileData, or the nuade / EaglePlayer copy of it.
-  const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData;
+  // The module the exporter reads (nativeExportRouter): uadeEditableFileData, the nuade / EaglePlayer copy of it, or the PMD song.
+  const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData ?? fmt.pmdFileData;
   return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row, fmt.fileSubsongs?.current ?? 0);
 }
 

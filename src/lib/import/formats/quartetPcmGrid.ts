@@ -1,5 +1,5 @@
 /**
- * Quartet (Amiga, qpa.*): read-only tracker grid decoded from the song's rows, plus real sampler instruments
+ * Quartet (Amiga, qpa.*): editable tracker grid decoded from the song's rows, plus real sampler instruments
  * from the companion SMP.<song> / SMP.set sample set.
  *
  * Byte meanings follow the nuade C port of the UADE eagleplayer (third-party/nuade/players/quartet/qt_module.c,
@@ -23,6 +23,7 @@
  */
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 
 export const QUARTET_PCM_ROWS_PER_PATTERN = 64;
@@ -70,6 +71,18 @@ export function quartetPcmRowCount(buf: Uint8Array): number | null {
   return null;
 }
 
+/** The grid cell of one voice word. */
+function quartetPcmCell(first: number, second: number): TrackerCell {
+  if (second === GLIDE_MARKER) return { ...emptyCell(), effTyp: 3 }; // glide from the note above
+  if (first === 0) return emptyCell();
+  return {
+    ...emptyCell(),
+    note: periodToGridNote(quartetPcmPeriod(first >> 6, second & 15)),
+    instrument: (second >> 4) + 1,
+    volume: 0x10 + (first & 0x3f) + 1,
+  };
+}
+
 export interface QuartetPcmGrid {
   patterns: Pattern[];
   /** ticks per row (song byte 0) */
@@ -88,17 +101,9 @@ export function buildQuartetPcmGrid(buf: Uint8Array, sourceFile: string): Quarte
   const used = new Set<number>();
   const cellAt = (row: number, v: number): TrackerCell => {
     const o = HEADER + row * ROW_BYTES + v * 2;
-    const first = buf[o], second = buf[o + 1];
-    if (second === GLIDE_MARKER) return { ...emptyCell(), effTyp: 3 }; // glide from the note above (display only)
-    if (first === 0) return emptyCell();
-    const sample = second >> 4;
-    used.add(sample);
-    return {
-      ...emptyCell(),
-      note: periodToGridNote(quartetPcmPeriod(first >> 6, second & 15)),
-      instrument: sample + 1,
-      volume: 0x10 + (first & 0x3f) + 1,
-    };
+    const cell = quartetPcmCell(buf[o], buf[o + 1]);
+    if (cell.instrument) used.add(cell.instrument - 1);
+    return cell;
   };
   const numPatterns = Math.ceil(rows / QUARTET_PCM_ROWS_PER_PATTERN);
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => ({
@@ -173,20 +178,63 @@ export function buildQuartetPcmInstruments(grid: QuartetPcmGrid, set: Uint8Array
   });
 }
 
-/** Voice word (first, second byte) that plays `cell`, or null when the grid holds no note the replayer can play. */
-function quartetPcmWord(cell: TrackerCell): [number, number] | null {
+/** Why the song has no voice word for `cell`, or null when it has one (a rest is one). */
+export function quartetPcmRefusal(cell: TrackerCell, stored?: Uint8Array): string | null {
+  if ((cell.effTyp && cell.effTyp !== 3) || cell.eff || cell.effTyp2 || cell.eff2) return 'Quartet stores one effect, a glide (3) without a value';
+  if (!cell.note) return null;
+  if (cell.effTyp) return 'Quartet stores a glide only on a row without a note';
+  if (cell.instrument < 1 || cell.instrument > SAMPLES) return 'a Quartet note plays one of the samples 1 to 16';
+  if (cell.volume && (cell.volume < 0x11 || cell.volume > 0x50)) return 'Quartet stores volumes 1 to 64';
+  return quartetPcmWord(cell, stored) ? null : 'Quartet has no period for this note at this volume';
+}
+
+/** Voice word (first, second byte) that plays `cell`, or null when the replayer has none. No volume in the cell is full volume. */
+function quartetPcmWord(cell: TrackerCell, stored?: Uint8Array): [number, number] | null {
   if (!cell.note) return cell.effTyp === 3 ? [0, GLIDE_MARKER] : [0, 0];
+  if (cell.instrument > SAMPLES) return null;
   const code = cell.volume >= 0x11 && cell.volume <= 0x50 ? cell.volume - 0x11 : 0x3f;
-  const sample = Math.max(0, Math.min(SAMPLES - 1, (cell.instrument || 1) - 1));
+  const sample = Math.max(1, cell.instrument) - 1;
   // octave 1 plays the table period; 2/3 halve it, 0 doubles it (octave 0 with volume code 0 would read as no note)
-  for (const octave of [1, 2, 0]) {
+  const pitches = [1, 2, 0].flatMap((octave) => Array.from({ length: 12 }, (_, i) => [octave, i + 1]));
+  // The stored pitch first: octaves 2 and 3 sound the same but are different glide targets.
+  if (stored && stored[0] !== 0 && stored[1] !== GLIDE_MARKER) pitches.unshift([stored[0] >> 6, stored[1] & 15]);
+  for (const [octave, note] of pitches) {
     if (octave === 0 && code === 0) continue;
-    for (let note = 1; note <= 12; note++) {
-      if (periodToGridNote(quartetPcmPeriod(octave, note)) === cell.note) return [(octave << 6) | code, (sample << 4) | note];
-    }
+    if (periodToGridNote(quartetPcmPeriod(octave, note)) === cell.note) return [(octave << 6) | code, (sample << 4) | note];
   }
   return null;
 }
+
+/** The song rows as a fixed cell layout: every cell is one stored word, so a note fits on any row of the song. */
+export function quartetPcmLayout(buf: Uint8Array, grid: QuartetPcmGrid): UADEPatternLayout {
+  const offsetOf = (pattern: number, row: number, channel: number): number => {
+    const at = pattern * QUARTET_PCM_ROWS_PER_PATTERN + row;
+    return at < grid.rows ? HEADER + at * ROW_BYTES + channel * 2 : -1;
+  };
+  return {
+    formatId: 'quartetPcm',
+    patternDataFileOffset: HEADER,
+    bytesPerCell: 2,
+    rowsPerPattern: QUARTET_PCM_ROWS_PER_PATTERN,
+    numChannels: QUARTET_PCM_VOICES,
+    numPatterns: grid.patterns.length,
+    moduleSize: buf.length,
+    getCellFileOffset: offsetOf,
+    encodeOverStored: true,
+    encodeCell: (cell, stored) => {
+      if (stored && sameCell(cell, quartetPcmCell(stored[0], stored[1]))) return stored.slice();
+      return Uint8Array.from(quartetPcmWord(cell, stored) ?? stored ?? [0, 0]);
+    },
+    decodeCell: (bytes) => quartetPcmCell(bytes[0], bytes[1]),
+    effectPatches: (pattern, row, channel, cell) => {
+      const at = offsetOf(pattern, row, channel);
+      return { patches: [], noteUnchanged: false, refusal: quartetPcmRefusal(cell, at < 0 ? undefined : buf.subarray(at, at + 2)) };
+    },
+  };
+}
+
+const sameCell = (a: TrackerCell, b: TrackerCell): boolean =>
+  a.note === b.note && a.instrument === b.instrument && a.volume === b.volume && a.effTyp === b.effTyp && a.eff === b.eff && a.effTyp2 === b.effTyp2 && a.eff2 === b.eff2;
 
 /**
  * The song file with the grid written back (inverse of buildQuartetPcmGrid). A cell that still decodes to what the
@@ -209,13 +257,13 @@ export function encodeQuartetPcmSong(buf: Uint8Array, patterns: Pattern[]): { da
       const o = HEADER + row * ROW_BYTES + v * 2;
       const cell = cells[row]?.[v] ?? emptyCell();
       const was = row < rows ? original?.patterns[Math.floor(row / QUARTET_PCM_ROWS_PER_PATTERN)].channels[v].rows[row % QUARTET_PCM_ROWS_PER_PATTERN] : undefined;
-      if (was && was.note === cell.note && was.instrument === cell.instrument && was.volume === cell.volume && was.effTyp === cell.effTyp) {
+      if (was && sameCell(was, cell)) {
         out[o] = buf[o]; out[o + 1] = buf[o + 1];
         continue;
       }
-      const word = quartetPcmWord(cell);
-      if (!word || (cell.effTyp && cell.effTyp !== 3) || cell.eff || cell.effTyp2 || cell.eff2) dropped++;
-      [out[o], out[o + 1]] = word ?? [0, 0];
+      const stored = was ? buf.subarray(o, o + 2) : undefined;
+      if (quartetPcmRefusal(cell, stored)) dropped++;
+      [out[o], out[o + 1]] = quartetPcmWord(cell, stored) ?? [0, 0];
     }
   }
   return { data: out, dropped };

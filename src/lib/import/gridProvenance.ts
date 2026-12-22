@@ -109,6 +109,8 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   seanConnolly: 'pass',
   markII: 'pass',
   mikeDavies: 'pass',
+  ashleyHogg: 'pass',
+  pmd: 'pass',
   jasonPage: 'pass',
   '669': 'pass',
   inStereoAmbiguous: 'pass',
@@ -312,6 +314,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   seanConnolly: 'pass',
   markII: 'pass',
   mikeDavies: 'pass',
+  ashleyHogg: 'pass',
+  pmd: 'pass',
 };
 
 /**
@@ -366,6 +370,7 @@ export const LIVE_WHILE_PLAYING_WHY: Record<string, string> = {
   digi: 'UADE refuses the file (DigiBooster plays through the native engine only)',
   pt3: 'not a G19 row (liveEditHeard runs UADE); note edits poke the running Bulba player module in aylet memory and patch the saved module, measured by pt3LiveEditLands.test.ts (D-Juice Plaintive, row 1 ch 0: 47 -> 52 heard as AY tone period). Instrument/volume/effect columns and notes on empty lines are not routed',
   mmdc: 'not a G19 row (direct grid, mmdcGridMatchesPlayer.test.ts); plays on nuade by engine swap, edit heard while playing measured by nuadeEditsAreHeard.test.ts (mmdc case: voice 2 +2 semitones from the edited row, 1.55 s)',
+  pmd: 'plays in the pmdmini worklet, which has no message that swaps the song while it plays (no liveSwap on the Pmdmini descriptor): an edit is heard on the next play',
 };
 
 /** Why a LIVE_EDIT row is 'fail' (plan unit in thoughts/shared/plans/2026-10-06-fix-all-open.md, G19). */
@@ -551,6 +556,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   seanConnolly: 'fail',
   markII: 'pass',
   mikeDavies: 'fail',
+  ashleyHogg: 'fail',
+  pmd: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -613,6 +620,8 @@ export const WALK_GRIDS: Record<string, string> = {
   krisHatlelid: 'src/lib/import/formats/__tests__/krisHatlelidTickExactNuade.test.ts',
   markII: 'src/lib/import/formats/__tests__/markIITickExactNuade.test.ts',
   mikeDavies: 'src/lib/import/formats/__tests__/mikeDaviesTickExactNuade.test.ts',
+  ashleyHogg: 'src/lib/import/formats/__tests__/ashleyHoggTickExactNuade.test.ts',
+  pmd: 'src/lib/import/formats/__tests__/pmdTickExact.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -674,14 +683,12 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   andrewParton: 'G11-andrewParton',
   jesperOlsen: 'U18',
   kimChristensen: 'G11-kimChristensen',
-  ashleyHogg: 'U27',
   adpcmMono: 'G11-adpcmMono',
   janneSalmijarvi: 'G11-janneSalmijarvi',
   midiLoriciel: 'G11-midiLoriciel',
   onEscapee: 'G11-onEscapee',
   paulTonge: 'G11-paulTonge',
   mdx: 'G11-mdx',
-  pmd: 'G11-pmd',
   adplug: 'G11-adplug',
   ufo: 'G11-ufo',
   scumm: 'G11-scumm',

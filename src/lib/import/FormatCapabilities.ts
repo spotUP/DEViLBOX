@@ -115,8 +115,6 @@ const NATIVE_EXPORTABLE_FAMILIES = new Set([
 
 const NO_PATTERN_DISPLAY_LABELS = new Set([
   'SNDH/SC68',       // Atari ST
-  'PMD',             // PC-98
-  'MDX',             // X68000
   // Not in FormatRegistry — matched by extension fallback:
   'Hippel ST', 'Sonix Music Driver',
   'PxTone', 'Organya', 'EUP', 'IXS', 'Psycle',
@@ -130,7 +128,6 @@ const NO_PATTERN_DISPLAY_EXTENSIONS = new Set([
   '.psm', '.sqt', '.psc', '.asc', '.gtr', '.ftc', '.ayc',
   '.cop', '.tfc', '.tfd', '.tf0', '.pdt', '.chi', '.str', '.dst', '.dmm', '.et1',
   '.sndh', '.sc68',
-  '.mdx', '.pmd',
 ]);
 
 // ── Furnace chip alternatives ────────────────────────────────────────────────

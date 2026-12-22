@@ -242,6 +242,8 @@ const FORMATS: FormatRow[] = [
   { key: 'seanConnolly', rig: 'paula', files: ['sean-connolly/surf ninjas.scn'] },
   { key: 'markII', rig: 'paula', files: ['mark-ii/astarrsonix.mk2'] },
   { key: 'mikeDavies', rig: 'paula', files: ['mike-davies/strider.md'] },
+  { key: 'ashleyHogg', rig: 'paula', files: ['ashley-hogg/ash.nobby the aardvark'] },
+  { key: 'pmd', rig: 'paula', files: ['pmd/ah01.m'] },
   { key: 'jasonPage', rig: 'paula', files: ['jason-page/jpn.virocop-14'] },
   // PC and chip-tracker formats: UADE refuses their files, so only bytes and grid are held (EXPECTED_NO_RIG).
   { key: '669', rig: 'paula', files: ['composer-669/speed fighter.669'] },
@@ -355,7 +357,7 @@ const NO_RIG = new Set<string>();
 const EXPECTED_NO_RIG: string[] = [
   'face-the-music/rock.ftm', 'fredmon/fuzzball-title.fred', 'hivelytracker/waiting for a message.hvl',
   'richard-joseph/cannon fodder (intro).sng', 'synth-dream/sdr.monsterbusiness 1', 'tfm-music-maker/rainstorm.tfe', 'tfmx/mdat.hbtitle',
-  'composer-669/speed fighter.669', 'psm/Epic Pinball - Song 0 - Title.psm', 'advanced-music-format/avoid.amf', 'jaytrax/dreamer.jxs', 'ken-silverman-kdm/kdmsong.kdm',
+  'composer-669/speed fighter.669', 'psm/Epic Pinball - Song 0 - Title.psm', 'advanced-music-format/avoid.amf', 'jaytrax/dreamer.jxs', 'ken-silverman-kdm/kdmsong.kdm', 'pmd/ah01.m',
   'digital-tracker-dtm/sonic subspace.dtm', 'organya/obj0640-1.org', 'studio-pixel---piyopiyo/obj0176-1.pmd', 't0ast/BeRo - popcorn.t0ast',
   'euphony/Mondschein/Mondschein.eup',
   // Byte-exact since the layout-patch export; UADE refuses both, so only bytes and grid are held.

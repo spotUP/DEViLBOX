@@ -58,7 +58,7 @@ import { buildQuartetGrid, QUARTET_ROWS_PER_PATTERN } from './quartetPsgGrid';
 import { decodeQuartetPsgInstruments, quartetPsgMacros } from './QuartetPsgInstrWasm';
 import { buildQuartetStGrid, buildQuartetStInstruments, QUARTET_ST_VOICES, QUARTET_ST_ROWS_PER_PATTERN } from './quartetStGrid';
 import {
-  buildQuartetPcmGrid, buildQuartetPcmInstruments, QUARTET_PCM_TICK_HZ, QUARTET_PCM_VOICES,
+  buildQuartetPcmGrid, buildQuartetPcmInstruments, quartetPcmLayout, QUARTET_PCM_TICK_HZ, QUARTET_PCM_VOICES,
 } from './quartetPcmGrid';
 import { chooseFileSubsong, fileSubsongFormatByKey, fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 
@@ -669,6 +669,7 @@ export async function parseQuartetFile(
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
       uadeEditableFileName: filename,
       uadePlayerTickGrid: true,
+      uadePatternLayout: quartetPcmLayout(buf, pcmGrid),
     };
   }
 

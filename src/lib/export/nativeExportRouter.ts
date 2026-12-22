@@ -239,6 +239,7 @@ const NATIVE_FORMAT_LABELS: Record<string, string> = {
   pxtone: 'PxTone (.ptcop)',
   organya: 'Organya (.org)',
   piyoPiyo: 'PiyoPiyo (.pmd)',
+  pmd: 'PMD (.m), PC-98',
   buz: 'Buzzic (.buz / .buz2)',
   t0ast: 'T0AST (.t0ast)',
   beRoTracker: 'BeRoTracker (.brt)',
@@ -514,6 +515,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // PiyoPiyo: its module (with the grid's edits) is the export.
   { id: 'piyoPiyo', matches: (s) => songIds(s).format === 'PiyoPiyo' && !!s.piyoPiyoFileData,
     run: async (s) => { const { exportPiyoPiyo } = await import('./PiyoPiyoExporter'); return exportPiyoPiyo(s); } },
+  // PMD: its module (with the grid's edits) is the export.
+  { id: 'pmd', matches: (s) => songIds(s).layoutFormatId === 'pmd' && !!s.pmdFileData,
+    run: async (s) => { const { exportPmd } = await import('./PMDExporter'); return exportPmd(s); } },
   // MONOTONE: its module (with the grid's edits) is the export.
   { id: 'monotone', matches: (s) => songIds(s).format === 'MON' && !!s.monotoneFileData,
     run: async (s) => { const { exportMonotone } = await import('./MonotoneExporter'); return exportMonotone(s); } },

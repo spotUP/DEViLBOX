@@ -2,9 +2,9 @@
  * Ashley Hogg (old family) grid time is UADE's audio time (ledger GRID-TIMELINE-ALL-FORMATS, batch 8). Batch 5 read
  * "2 / 29" note-ons as a defect: the 29 came from the `armed` rule, which fires on the repeat pointer the driver writes
  * every tick (nuade ah_old.c run_sample). A note in this driver writes AUDxLEN = the sample length once, then the
- * repeat length; that change is the note-on used here. The song ends when voice 3's track reaches its restart entry,
- * which the driver loads right after it reads the last wait (run_sound -> load_track), so UADE ends 2 ticks after the
- * second note and the grid ends at its last row.
+ * repeat length; that change is the note-on used here. The song ends for UADE when voice 3's track reaches its restart
+ * entry, which the driver loads right after it reads the last wait (run_sound -> load_track). That is 2 ticks after the
+ * event, not after the wait: the driver itself plays the last wait (9 steps) before it starts again, and so does the grid.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -43,7 +43,8 @@ describe('Ashley Hogg grid against UADE (independent oracle)', () => {
     const uade = await uadeSampleStarts(bytes);
     const m = matchOnsets(grid.ons, uade.ons);
     console.log('Ashley Hogg grid', grid.totalMs, 'uade', uade.endMs, grid.ons, uade.ons, m);
-    expect(Math.abs(grid.totalMs - uade.endMs), `grid ${grid.totalMs} ms, UADE ${uade.endMs} ms`).toBeLessThan(150);
+    const lastWaitMs = 9 * song.initialSpeed! * 20;
+    expect(Math.abs(grid.totalMs - lastWaitMs - uade.endMs), `grid ${grid.totalMs} ms, UADE ${uade.endMs} ms`).toBeLessThan(150);
     expect(uade.ons.flat().length).toBe(m.total); // measured: 2 notes on voice 3, 0 and 1800 ms (UADE 30, 1840)
     expect(m.matched).toBe(m.total);
   });

@@ -142,6 +142,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   organya: 'public/data/songs/organya/obj0640-1.org',
   artOfNoise: 'public/data/songs/art-of-noise/inside.blipp.aon',
   piyoPiyo: 'public/data/songs/studio-pixel---piyopiyo/obj0176-1.pmd',
+  pmd: 'public/data/songs/pmd/ah01.m',
   davidWhittaker: 'public/data/songs/david-whittaker/apb.dw',
   robHubbard: 'public/data/songs/rob-hubbard/skateordie.rh',
   jankoMrsicFlogel: 'public/data/songs/janko-mrsic-flogel/spacestation.jmf',

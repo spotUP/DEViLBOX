@@ -127,6 +127,8 @@ const FILE: Record<string, string> = {
   seanConnolly: 'sean-connolly/surf ninjas.scn',
   markII: 'mark-ii/astarrsonix.mk2',
   mikeDavies: 'mike-davies/strider.md',
+  ashleyHogg: 'ashley-hogg/ash.nobby the aardvark',
+  pmd: 'pmd/ah01.m',
   aProSys: 'aprosys/Petter A. Urkedal/cliffs.aps',
   steveBarrett: 'steve-barrett/street_fighter.sb',
   jasonBrooke: 'jason-brooke/feud pal.jb',

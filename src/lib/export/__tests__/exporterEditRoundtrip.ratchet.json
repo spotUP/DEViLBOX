@@ -600,6 +600,12 @@
       "slotClean": true,
       "detail": ""
     },
+    "pmd": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": null,
+      "detail": ""
+    },
     "preTracker": {
       "verdict": "pass",
       "edited": "note",

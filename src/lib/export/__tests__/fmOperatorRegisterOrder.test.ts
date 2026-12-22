@@ -7,7 +7,6 @@
 import { describe, it, expect } from 'vitest';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { exportToMDX } from '../MDXExporter';
-import { exportToPMD } from '../PMDExporter';
 
 function song(): TrackerSong {
   return {
@@ -28,9 +27,5 @@ describe('FM exporters write Furnace operators in register order', () => {
   it('MDX: op[i] DT1/MUL lands at 0x40 + i*8', () => {
     const out = exportToMDX(song());
     expect([0, 1, 2, 3].map((i) => written(out, 0xfe, 0x40 + i * 8) & 0x0f)).toEqual([1, 2, 3, 4]);
-  });
-  it('PMD: op[i] DT/ML lands at 0x30 + i*4', () => {
-    const out = new Uint8Array(exportToPMD(song()));
-    expect([0, 1, 2, 3].map((i) => written(out, 0xfe, 0x30 + i * 4) & 0x0f)).toEqual([1, 2, 3, 4]);
   });
 });

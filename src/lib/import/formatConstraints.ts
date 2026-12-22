@@ -66,7 +66,7 @@ const FORMAT_CONSTRAINTS_MAP: Partial<Record<TrackerFormat, FormatConstraints>> 
   SPC:  { ...XM_DEFAULTS, maxChannels: 8, minChannels: 8, maxEffectCols: 2, maxInstruments: 64, note: 'SNES: 8 fixed SPC700 voices' },
   MDX:  { ...XM_DEFAULTS, maxChannels: 9, maxEffectCols: 2, maxInstruments: 256, note: 'X68000: 8 FM (OPM) + 1 ADPCM' },
   SNDH: { ...XM_DEFAULTS, maxChannels: 4, maxEffectCols: 2, maxInstruments: 16, note: 'Atari ST: 3 YM2149 + 1 timer channel' },
-  PMD:  { ...XM_DEFAULTS, maxChannels: 13, maxEffectCols: 2, maxInstruments: 128, note: 'PC-98: 6 FM + 3 SSG + 1 Rhythm + 3 ADPCM' },
+  PMD:  { ...XM_DEFAULTS, maxChannels: 38, maxEffectCols: 2, maxInstruments: 255, note: 'PC-98: 9 FM + 3 SSG + 1 ADPCM + 8 PPZ8 + 17 drum channels' },
   AdPlug: { ...XM_DEFAULTS, maxChannels: 18, maxEffectCols: 2, maxInstruments: 128, note: 'AdLib: up to 18 OPL3 channels (9 OPL2)' },
   S98:  { ...XM_DEFAULTS, maxChannels: 18, maxEffectCols: 2, maxInstruments: 16, note: 'S98: register dump, channel count varies by chip' },
 
