@@ -90,11 +90,12 @@ export const TFMXArrangement: React.FC<TFMXArrangementProps> = ({ width, height,
             {v.ticks * perTick >= LABEL ? hex2(v.step) : ''}
           </div>
         ))}
+        {/* Edge as a ring, text offset as padding: the silver look removes button borders, which moved the text off its line number. */}
         {walk.blocks.filter((b) => b.ticks > 0 && b.tick + b.ticks > from && b.tick < to).map((b, i) => (
           <button
             type="button"
             key={`${b.track}-${b.tick}-${i}`}
-            className={`absolute flex items-start rounded-sm border pl-1 overflow-hidden ${b.pattern === selectedPattern ? 'bg-accent-primary border-accent-primary text-text-inverse' : 'bg-dark-bgActive border-dark-borderLight text-text-primary'}`}
+            className={`absolute flex items-start rounded-sm ring-1 ring-inset pt-px pl-1 overflow-hidden ${b.pattern === selectedPattern ? 'bg-accent-primary ring-accent-primary text-text-inverse' : 'bg-dark-bgActive ring-dark-borderLight text-text-primary'}`}
             style={{ top: y(b.tick), height: Math.max(2, b.ticks * perTick - 1), left: RULER + b.track * lane, width: lane - 2 }}
             title={`Pattern ${hex2(b.pattern)}, transpose ${b.transpose}, ${b.ticks} ticks, over ${b.visits} trackstep ${b.visits === 1 ? 'line' : 'lines'}`}
             onClick={() => onSelectPattern(b.pattern)}
