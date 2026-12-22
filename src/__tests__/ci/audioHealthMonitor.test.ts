@@ -32,6 +32,7 @@ function rig() {
     async run(seconds: number, each?: (second: number) => void) {
       for (let s = 0; s < seconds; s++) {
         nowMs += 1000;
+        if (ctx.state === 'running') ctx.currentTime += 1;
         each?.(s);
         await monitor.tick(nowMs);
       }
@@ -177,7 +178,10 @@ describe('audio health monitor', () => {
     ['underruns', (ctx: ReturnType<typeof rig>['ctx']) => { ctx.playbackStats.underrunDuration += 0.44; }],
     ['a slow context clock when the browser has no playback statistics', (ctx: ReturnType<typeof rig>['ctx']) => {
       Object.assign(ctx, { playbackStats: undefined });
-      ctx.currentTime += 0.56;
+      ctx.currentTime -= 0.44;
+    }],
+    ['a frozen context clock while the playback statistics stand still', (ctx: ReturnType<typeof rig>['ctx']) => {
+      ctx.currentTime = 0;
     }],
   ])('warns about overload from %s, once', async (_name, lose) => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');

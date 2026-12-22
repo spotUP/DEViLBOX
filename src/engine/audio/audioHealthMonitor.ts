@@ -92,6 +92,7 @@ export class AudioHealthMonitor {
   private readonly reader = new PlaybackSilenceReader();
   private readonly unanswered = new SilenceClock();
   private readonly overload = new OverloadWindow();
+  private readonly clockLag = new OverloadWindow();
   private notePending = false;
   private wasPlaying = false;
   private lastTickMs: number;
@@ -132,7 +133,7 @@ export class AudioHealthMonitor {
     const transportChanged = transport.isPlaying !== this.wasPlaying;
     this.wasPlaying = transport.isPlaying;
     const gap = nowMs - sinceMs > MAX_TICK_GAP_MS;
-    if (gap) this.overload.reset();
+    if (gap) this.resetOverload();
 
     // Always read, so the position is current when judging resumes.
     if (transportChanged) this.lastPlayed = null;
@@ -149,12 +150,20 @@ export class AudioHealthMonitor {
 
   private observeOverload(nowMs: number): boolean {
     if (this.ctx.state !== 'running' || document.visibilityState !== 'visible') {
-      this.overload.reset();
+      this.resetOverload();
       return false;
     }
     const nowSec = nowMs / 1000;
     const stats = playbackStatsOf(this.ctx);
-    return this.overload.observe(nowSec, stats ? stats.underrunDuration : nowSec - this.ctx.currentTime);
+    // A render that never returns freezes the clock and the statistics with it.
+    const clockBehind = this.clockLag.observe(nowSec, nowSec - this.ctx.currentTime);
+    const underrun = stats !== undefined && this.overload.observe(nowSec, stats.underrunDuration);
+    return clockBehind || underrun;
+  }
+
+  private resetOverload(): void {
+    this.overload.reset();
+    this.clockLag.reset();
   }
 
   /** Which silence fault holds now, if any. */
