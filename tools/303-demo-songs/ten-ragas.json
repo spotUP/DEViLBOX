@@ -13,6 +13,21 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "DX7/DX7 FM Bass",
+      "volume": -14,
+      "play": {
+        "Cowbell": [
+          ". . F-1 = . . F-1 = . . . . . . F-1 ."
+        ],
+        "Congas": [
+          ". . F-1 = . . F-1 = . . . . . . F-1 ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "disco1": [
       "k---k---k---k---",
@@ -22,42 +37,48 @@
     "disco2": [
       "k---k---k---k---",
       "----c-------c---",
-      "h-o-h-o-h-o-h-o-"
+      "--o---o---o---o-"
     ],
     "disco3": [
       "k---k---k---k---",
       "----c-------c---",
-      "hho-hho-hho-hho-",
-      "b---b---b---b-b-"
+      "--o---o---o---o-",
+      "b-----b-b-----b-"
+    ],
+    "percussion": [
+      "",
+      "",
+      "a-aaa-aaa-aaa-aa",
+      "g-gg--g-g-gg-g--"
     ],
     "disco4": [
       "k---k---k---k---",
       "----c-------c---",
-      "hho-hho-hho-hho-",
-      "g-gg--g-g-gg--gg"
+      "a-o-a-o-a-o-a-o-",
+      "g-gg--g-g-gg-g--"
     ],
-    "percussion": [
-      "",
+    "raga": [
+      "k---k---k---k---",
       "----c-------c---",
-      "a-aaa-aaa-aaa-aa",
-      "g-gg--g-g-gg--gg"
+      "a-o-a-o-a-o-a-o-",
+      "b-gg--b-b-gg--b-"
     ],
     "clapfill": [
       "k---k---k---k---",
-      "----c---c---c-cc",
-      "--o---o---o---o-"
+      "----c-----c-cccc",
+      "--o---o---o-----"
     ],
     "tomfill": [
       "k---k---k---k---",
       "----c-------c---",
       "",
-      "m-m-m-m-mm-mm-mm"
+      "m-m-mm--m-m-mmmm"
     ],
     "cymbal": [
-      "k-------k-------",
-      "--------s-s-s-ss",
       "",
-      "------------C---"
+      "",
+      "a-aaa-aaa-aaa---",
+      "g-gg--g-g-gg--C-"
     ]
   },
   "sections": [
@@ -83,22 +104,18 @@
       "fill": "clapfill",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.55
-        ],
-        "resonance": [
-          0.25,
-          0.4
+          0,
+          0.3
         ],
         "envMod": [
-          0.1,
-          0.35
+          0.05,
+          0.3
         ],
-        "decay": 0.4,
-        "accent": 0.5,
+        "resonance": 0.2,
+        "decay": 0.3,
         "volume": [
-          0.7,
-          1.0
+          0.75,
+          0.85
         ]
       }
     },
@@ -110,12 +127,16 @@
       "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.55,
-          0.7
+          0.3,
+          0.55
         ],
         "resonance": [
-          0.4,
-          0.6
+          0.2,
+          0.55
+        ],
+        "volume": [
+          0.85,
+          0.9
         ]
       }
     },
@@ -127,12 +148,16 @@
       "fill": "cymbal",
       "knobs": {
         "cutoff": [
-          0.7,
-          0.4
+          0.55,
+          0.3
         ],
         "decay": [
-          0.4,
-          0.7
+          0.3,
+          0.75
+        ],
+        "envMod": [
+          0.3,
+          0.5
         ]
       }
     },
@@ -144,12 +169,20 @@
       "fill": "clapfill",
       "knobs": {
         "cutoff": [
-          0.4,
+          0.3,
+          0.7
+        ],
+        "resonance": [
+          0.55,
           0.8
         ],
-        "envMod": [
-          0.35,
-          0.65
+        "accent": [
+          0.5,
+          0.8
+        ],
+        "volume": [
+          0.9,
+          0.95
         ]
       }
     },
@@ -157,16 +190,24 @@
       "name": "Cowbell again",
       "bars": 16,
       "line": 0,
-      "beat": "disco3",
+      "beat": "raga",
       "fill": "tomfill",
       "knobs": {
-        "resonance": [
-          0.6,
-          0.8
+        "cutoff": [
+          0.7,
+          1
+        ],
+        "envMod": [
+          0.5,
+          0.9
         ],
         "decay": [
-          0.7,
-          0.35
+          0.75,
+          0.45
+        ],
+        "volume": [
+          0.95,
+          1
         ]
       }
     },
@@ -177,16 +218,12 @@
       "beat": "disco1",
       "knobs": {
         "cutoff": [
-          0.8,
-          0.25
+          1,
+          0.15
         ],
         "resonance": [
           0.8,
           0.4
-        ],
-        "envMod": [
-          0.65,
-          0.35
         ]
       }
     }

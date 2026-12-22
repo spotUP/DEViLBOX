@@ -11,42 +11,70 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "MonoSynth/808 Sub",
+      "volume": -14,
+      "play": {
+        "Heavy": [
+          ". . G-1 = . . . . . . G-1 = . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Synare/Dub Perc",
+      "volume": -14,
+      "play": {
+        "Dub": [
+          ". . . . . . . . . . . . . . . . . . . . . . . C-4 . . . . . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "DubSiren/Dub Horn",
+      "volume": -14,
+      "play": {
+        "Space": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . C-4 = = = = = = = = = = . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
-    "pulse": [
-      "k---------k-----"
+    "kickonly": [
+      "k-----k---k-----"
     ],
     "half": [
-      "k---------k-----",
+      "k-----k---k-----",
       "--------s-------",
-      "--h---h---h---h-"
+      "h-h-h-hhh-h-h-h-"
     ],
     "dub": [
-      "k---------k-----",
+      "k-----k---k-----",
       "--------s-------",
-      "h-h-h-h-h-h-h-oh",
-      "---g--g------g-g"
+      "h-h-h-hhh-h-h-h-",
+      "--g--g----g--v--"
     ],
     "heavy": [
-      "k-----k---k-----",
-      "--------s-----r-",
-      "h-hhh-h-h-hhh-oh",
-      "g--g--g---g-g---"
+      "k--k--k---k--k--",
+      "--------s-----c-",
+      "h-h-h-hhh-h-h-o-",
+      "b--b--g---b--g--"
     ],
     "space": [
       "",
-      "--------r-------",
-      "--h---h---h---h-",
-      "---g--g------g--"
+      "-------r--------",
+      "a-a-a-a-a-a-a-a-",
+      "--g--g----g--v--"
     ],
-    "fill": [
-      "k---------k-k-k-",
-      "--------s---s-ss",
+    "tomroll": [
+      "k-----k---------",
+      "--------s-s-ssss",
       "",
-      "----m---m-m-mmmm"
-    ],
-    "drop": [
-      "",
-      "--------s-s-ssss"
+      "----------m-m-mm"
     ]
   },
   "sections": [
@@ -54,42 +82,39 @@
       "name": "Intro",
       "bars": 4,
       "line": null,
-      "beat": "pulse"
+      "beat": "kickonly"
     },
     {
       "name": "Half-time",
       "bars": 4,
       "line": null,
       "beat": "half",
-      "fill": "fill"
+      "fill": "tomroll"
     },
     {
       "name": "Low line",
       "bars": 16,
       "line": 0,
       "beat": "half",
-      "fill": "fill",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.5
+          0,
+          0.3
         ],
         "resonance": [
-          0.25,
-          0.45
+          0.2,
+          0.5
         ],
-        "envMod": [
-          0.1,
-          0.35
-        ],
+        "envMod": 0.05,
         "decay": [
-          0.5,
-          0.8
+          0.4,
+          0.6
         ],
-        "accent": 0.7,
+        "accent": 0.3,
         "volume": [
-          0.7,
-          1.0
+          0.75,
+          0.85
         ]
       }
     },
@@ -98,14 +123,34 @@
       "bars": 16,
       "line": 0,
       "beat": "dub",
-      "fill": "fill",
       "knobs": {
         "cutoff": [
-          0.5,
-          0.65
+          0.3,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.4
+        ]
+      }
+    },
+    {
+      "name": "Open",
+      "bars": 8,
+      "line": 0,
+      "beat": "dub",
+      "fill": "tomroll",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.85
         ],
         "resonance": [
-          0.45,
+          0.5,
+          0.85
+        ],
+        "accent": [
+          0.3,
           0.7
         ]
       }
@@ -115,15 +160,15 @@
       "bars": 8,
       "line": 0,
       "beat": "space",
-      "fill": "drop",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
-          0.65,
-          0.2
+          0.85,
+          0.25
         ],
-        "envMod": [
-          0.35,
-          0.6
+        "decay": [
+          0.6,
+          0.9
         ]
       }
     },
@@ -132,14 +177,22 @@
       "bars": 16,
       "line": 0,
       "beat": "heavy",
-      "fill": "fill",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
-          0.2,
+          0.25,
+          0.9
+        ],
+        "envMod": [
+          0.4,
           0.8
         ],
-        "accent": [
-          0.7,
+        "decay": [
+          0.9,
+          0.5
+        ],
+        "volume": [
+          0.85,
           1
         ]
       }
@@ -151,16 +204,12 @@
       "beat": "half",
       "knobs": {
         "cutoff": [
-          0.8,
-          0.15
-        ],
-        "decay": [
-          0.8,
-          0.4
+          0.9,
+          0.1
         ],
         "resonance": [
-          0.7,
-          0.4
+          0.85,
+          0.3
         ]
       }
     }

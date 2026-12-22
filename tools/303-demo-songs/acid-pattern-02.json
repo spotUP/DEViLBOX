@@ -17,6 +17,31 @@
       }
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "Synth/Sine Sub",
+      "volume": -14,
+      "play": {
+        "Drive": [
+          ". . A-1 = . . A-1 = . . G-1 = . . G-1 ."
+        ],
+        "Pound": [
+          ". . A-1 = . . A-1 = . . G-1 = . . G-1 ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "NoiseSynth/Noise Riser",
+      "volume": -14,
+      "play": {
+        "Break": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . C-4:52 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
@@ -38,9 +63,15 @@
       "hhohhhohhhohhhoh",
       "R-R-R-R-R-R-R-R-"
     ],
+    "pound": [
+      "k---k---k---k-k-",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-",
+      "--R---R---R---R-"
+    ],
     "break": [
       "",
-      "",
+      "------------c---",
       "--o---o---o---o-",
       "R---R---R---R---"
     ],
@@ -76,46 +107,50 @@
       "fill": "roll"
     },
     {
-      "name": "Enter",
+      "name": "Tease",
       "bars": 16,
       "line": 0,
       "beat": "drive",
       "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.45
+          0,
+          0.3
         ],
         "resonance": [
-          0.25,
-          0.7
+          0.2,
+          0.5
         ],
         "envMod": [
-          0.1,
-          0.6
+          0.05,
+          0.3
         ],
-        "decay": 0.25,
+        "decay": 0.3,
         "accent": 0.5,
         "volume": [
-          0.7,
-          1.0
+          0.75,
+          0.85
         ]
       }
     },
     {
-      "name": "Hard",
+      "name": "Drive",
       "bars": 16,
       "line": 0,
       "beat": "hard",
       "fill": "toms",
       "knobs": {
         "cutoff": [
-          0.45,
-          0.7
+          0.3,
+          0.55
         ],
         "accent": [
           0.5,
           0.8
+        ],
+        "volume": [
+          0.85,
+          0.92
         ]
       }
     },
@@ -127,50 +162,62 @@
       "fill": "stop",
       "knobs": {
         "cutoff": [
-          0.7,
-          0.2
+          0.55,
+          0.15
         ],
         "decay": [
-          0.25,
-          0.7
+          0.3,
+          0.75
         ],
         "resonance": [
-          0.7,
+          0.5,
           0.85
         ]
       }
     },
     {
-      "name": "Climb",
-      "bars": 16,
-      "line": 0,
-      "beat": "hard",
-      "fill": "roll",
-      "knobs": {
-        "cutoff": [
-          0.2,
-          0.95
-        ],
-        "envMod": [
-          0.6,
-          0.9
-        ]
-      }
-    },
-    {
-      "name": "Peak",
+      "name": "Scream",
       "bars": 16,
       "line": 0,
       "beat": "peak",
       "fill": "toms",
       "knobs": {
+        "cutoff": [
+          0.15,
+          1
+        ],
+        "envMod": [
+          0.3,
+          0.9
+        ],
+        "volume": [
+          0.92,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Pound",
+      "bars": 16,
+      "line": 0,
+      "beat": "pound",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.8
+        ],
         "decay": [
-          0.7,
+          0.75,
           0.3
         ],
         "accent": [
           0.8,
           1
+        ],
+        "resonance": [
+          0.85,
+          0.7
         ]
       }
     },
@@ -181,12 +228,12 @@
       "beat": "drive",
       "knobs": {
         "cutoff": [
-          0.95,
-          0.1
+          0.8,
+          0.05
         ],
         "envMod": [
           0.9,
-          0.3
+          0.2
         ]
       }
     }

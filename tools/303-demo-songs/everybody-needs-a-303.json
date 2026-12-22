@@ -9,28 +9,72 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "WobbleBass/Boom Bap Bass",
+      "volume": -14,
+      "play": {
+        "Second rise": [
+          "D#2 . . D#2 . . . . . . D#2 . . . . . | D#2 . . D#2 . . . . . . D#2 D#2:36 . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "DubSiren/Dub Horn",
+      "volume": -14,
+      "effect": "echo",
+      "play": {
+        "Claps": [
+          "D#4 = = = = = = = . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "break": [
-      "k-----k---k-----",
-      "----s--s-s--s---",
+      "k--k------k-----",
+      "----s-------s---",
       "h-h-h-h-h-h-h-h-"
     ],
-    "bigbeat": [
-      "k-----k--kk-----",
-      "----s--s-s--s---",
-      "h-hhh-h-h-hhh-o-",
-      "----c-------c---"
+    "closed": [
+      "k--k------k-----",
+      "----s--s----s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "opening": [
+      "k--k------kk----",
+      "----s--s----s--s",
+      "h-h-h-o-h-h-h-o-"
+    ],
+    "open": [
+      "k--k------kk----",
+      "----s--s----s--s",
+      "o-h-o-h-o-h-o-h-",
+      "C---------------------------------------------------------------"
     ],
     "claps": [
       "",
-      "",
+      "----c-------c---",
       "h-h-h-h-h-h-h-h-",
-      "----c-------c---"
+      "--r--r--r--r--r---r--r--r--r--r-"
     ],
-    "fill": [
-      "k-----k---------",
-      "----s--s-ss-ssss",
-      "h-h-h-h-h-h-h-h-"
+    "peak": [
+      "k--k---k--kk----",
+      "----s--s-s--s--s",
+      "o-h-o-h-o-h-o-h-",
+      "R---R---R---R---"
+    ],
+    "snarefill": [
+      "k--k------------",
+      "----s-s-s-ssssss"
+    ],
+    "tomfill": [
+      "k--k------k-----",
+      "----s-------s---",
+      "",
+      "------t-t-m-m-ll"
     ]
   },
   "sections": [
@@ -39,30 +83,32 @@
       "bars": 4,
       "line": null,
       "beat": "break",
-      "fill": "fill"
+      "fill": "snarefill"
     },
     {
       "name": "Closed",
       "bars": 16,
       "line": 0,
-      "beat": "break",
+      "beat": "closed",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
           0,
-          0.3
+          0.28
         ],
         "resonance": [
           0.2,
-          0.35
+          0.55
         ],
         "envMod": [
           0.05,
-          0.2
+          0.3
         ],
         "decay": 0.3,
+        "accent": 0.5,
         "volume": [
-          0.7,
-          0.8
+          0.75,
+          0.84
         ]
       }
     },
@@ -70,28 +116,24 @@
       "name": "Opening",
       "bars": 16,
       "line": 0,
-      "beat": "bigbeat",
-      "fill": "fill",
+      "beat": "opening",
+      "fill": "snarefill",
       "knobs": {
         "cutoff": [
-          0.3,
-          0.7
-        ],
-        "resonance": [
-          0.35,
-          0.7
+          0.28,
+          0.6
         ],
         "envMod": [
-          0.2,
-          0.5
-        ],
-        "decay": [
           0.3,
           0.5
         ],
+        "accent": [
+          0.5,
+          0.7
+        ],
         "volume": [
-          0.8,
-          0.9
+          0.84,
+          0.92
         ]
       }
     },
@@ -99,15 +141,20 @@
       "name": "Open",
       "bars": 8,
       "line": 0,
-      "beat": "bigbeat",
+      "beat": "open",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.7,
-          0.95
+          0.6,
+          0.78
         ],
-        "envMod": [
-          0.5,
+        "resonance": [
+          0.55,
           0.8
+        ],
+        "decay": [
+          0.3,
+          0.5
         ]
       }
     },
@@ -116,15 +163,19 @@
       "bars": 8,
       "line": 0,
       "beat": "claps",
-      "fill": "fill",
+      "fill": "snarefill",
       "knobs": {
         "cutoff": [
-          0.95,
-          0.3
+          0.78,
+          0.35
         ],
         "decay": [
           0.5,
-          0.8
+          0.85
+        ],
+        "resonance": [
+          0.8,
+          0.9
         ]
       }
     },
@@ -132,15 +183,20 @@
       "name": "Second rise",
       "bars": 16,
       "line": 0,
-      "beat": "bigbeat",
+      "beat": "opening",
+      "fill": "snarefill",
       "knobs": {
         "cutoff": [
-          0.3,
-          1
+          0.35,
+          0.88
         ],
-        "resonance": [
-          0.7,
+        "envMod": [
+          0.5,
           0.85
+        ],
+        "volume": [
+          0.92,
+          1
         ]
       }
     },
@@ -148,20 +204,20 @@
       "name": "Peak",
       "bars": 8,
       "line": 0,
-      "beat": "bigbeat",
-      "fill": "fill",
+      "beat": "peak",
+      "fill": "tomfill",
       "knobs": {
+        "cutoff": [
+          0.88,
+          1
+        ],
         "accent": [
-          0.5,
-          0.9
+          0.7,
+          1
         ],
         "decay": [
-          0.8,
-          0.5
-        ],
-        "volume": [
-          0.9,
-          1
+          0.85,
+          0.4
         ]
       }
     },
@@ -175,8 +231,12 @@
           1,
           0.1
         ],
-        "resonance": [
+        "envMod": [
           0.85,
+          0.3
+        ],
+        "resonance": [
+          0.9,
           0.5
         ]
       }

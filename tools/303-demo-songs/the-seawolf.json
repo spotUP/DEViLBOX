@@ -23,6 +23,21 @@
       }
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "MonoSynth/808 Sub",
+      "volume": -14,
+      "play": {
+        "Detroit": [
+          ". . G-1 . . . G-1 . G-1:30 . . . . G-1 . ."
+        ],
+        "Surfacing": [
+          ". . G-1 . . . G-1 . . . . . . G-1 . ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
@@ -30,42 +45,41 @@
     "shuffle": [
       "k---k---k---k---",
       "",
-      "--hh--hh--hh--hh"
+      "h-hh-hh-h-hh-hh-"
     ],
     "detroit": [
       "k---k---k---k---",
       "----c--s----c---",
-      "--hh--hh--hh--hh"
+      "h-hh-hh-h-hh-hh-"
     ],
     "deep": [
       "k---k---k---k---",
       "----c--s----c---",
-      "--hh--hh--hh--hh",
-      "l-----l--m------"
-    ],
-    "surface": [
-      "k---k---k---k---",
-      "----c--s----c---",
-      "--oh--oh--oh--oh",
-      "R-R-R-R-R-R-R-R-"
+      "h-hh-hh-h-hh-hh-",
+      "---t--m---l--m--"
     ],
     "under": [
       "",
-      "",
-      "--hh--hh--hh--hh",
-      "l-----l--m------"
+      "-------s-------s",
+      "h-hh-hh-h-hh-hh-",
+      "---t--m---l--m--"
     ],
-    "ping": [
+    "wolf": [
       "k---k---k---k---",
-      "----c--s----cs-s",
-      "--hh--hh--hh--hh",
-      "----------t-t-tt"
+      "----c--s----c---",
+      "h-hh-hh-h-hh-hh-",
+      "--R---R---R---R-"
     ],
-    "dive": [
-      "",
-      "s-s-s-ssssssssss",
-      "",
-      "C---------------"
+    "roll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss",
+      "h-hh-hh-h-hh-hh-"
+    ],
+    "tomroll": [
+      "k---k---k---k---",
+      "----c--s----c-ss",
+      "h-hh-hh-h-hh-hh-",
+      "l-l-m-m-t-t-t-tt"
     ]
   },
   "sections": [
@@ -80,35 +94,29 @@
       "bars": 4,
       "line": null,
       "beat": "shuffle",
-      "fill": "ping"
+      "fill": "roll"
     },
     {
       "name": "Submerged",
       "bars": 16,
       "line": 0,
       "beat": "shuffle",
-      "fill": "ping",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
-          0,
-          0.4
+          0.05,
+          0.3
         ],
         "resonance": [
-          0.2,
-          0.6
+          0.5,
+          0.7
         ],
-        "envMod": [
-          0.05,
-          0.35
-        ],
-        "decay": [
-          0.3,
-          0.25
-        ],
-        "accent": 0.5,
+        "envMod": 0.1,
+        "decay": 0.25,
+        "accent": 0.3,
         "volume": [
-          0.7,
-          0.85
+          0.75,
+          0.88
         ]
       }
     },
@@ -117,15 +125,15 @@
       "bars": 16,
       "line": 0,
       "beat": "detroit",
-      "fill": "dive",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
-          0.4,
-          0.7
+          0.3,
+          0.55
         ],
-        "resonance": [
-          0.6,
-          0.9
+        "envMod": [
+          0.1,
+          0.4
         ]
       }
     },
@@ -134,19 +142,19 @@
       "bars": 16,
       "line": 0,
       "beat": "deep",
-      "fill": "ping",
+      "fill": "tomroll",
       "knobs": {
-        "cutoff": [
-          0.7,
-          0.45
-        ],
         "resonance": [
-          0.9,
-          1
+          0.7,
+          0.95
         ],
-        "envMod": [
-          0.35,
-          0.6
+        "cutoff": [
+          0.55,
+          0.75
+        ],
+        "decay": [
+          0.25,
+          0.45
         ]
       }
     },
@@ -155,15 +163,15 @@
       "bars": 8,
       "line": 0,
       "beat": "under",
-      "fill": "dive",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.45,
-          0.25
+          0.75,
+          0.2
         ],
-        "decay": [
-          0.25,
-          0.7
+        "resonance": [
+          0.95,
+          0.6
         ]
       }
     },
@@ -171,20 +179,20 @@
       "name": "Surfacing",
       "bars": 16,
       "line": 0,
-      "beat": "surface",
-      "fill": "ping",
+      "beat": "detroit",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
-          0.25,
-          0.95
+          0.2,
+          0.85
         ],
         "envMod": [
-          0.6,
-          0.8
+          0.4,
+          0.7
         ],
-        "decay": [
-          0.7,
-          0.35
+        "volume": [
+          0.88,
+          1
         ]
       }
     },
@@ -192,24 +200,20 @@
       "name": "Seawolf",
       "bars": 16,
       "line": 0,
-      "beat": "surface",
-      "fill": "dive",
+      "beat": "wolf",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
-          0.95,
-          0.7
-        ],
-        "resonance": [
-          1,
-          0.85
-        ],
-        "envMod": [
-          0.8,
-          0.95
-        ],
-        "volume": [
           0.85,
           1
+        ],
+        "resonance": [
+          0.6,
+          1
+        ],
+        "decay": [
+          0.45,
+          0.3
         ]
       }
     },
@@ -220,12 +224,16 @@
       "beat": "shuffle",
       "knobs": {
         "cutoff": [
+          1,
+          0.05
+        ],
+        "envMod": [
           0.7,
           0.1
         ],
-        "envMod": [
-          0.95,
-          0.4
+        "resonance": [
+          1,
+          0.5
         ]
       }
     }

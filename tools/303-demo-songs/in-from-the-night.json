@@ -13,39 +13,71 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "WobbleBass/Dub Sub",
+      "volume": -14,
+      "play": {
+        "Hats": [
+          ". D#2 D#2:36 . . D#2 D#2:36 . . D#2 D#2:36 . . D#2 D#2:36 ."
+        ],
+        "Ride": [
+          ". D#2 D#2:36 . . D#2 D#2:36 . . D#2 D#2:36 . . D#2 D#2:36 . | . D#2 D#2:36 . . D#2 D#2:36 . . D#2 D#2:36 . D#2:36 D#2 D#2:36 ."
+        ],
+        "Strip": [
+          ". D#2 . . . D#2 . . . D#2 . . . D#2 . ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
     ],
-    "rim": [
+    "rims": [
       "k---k---k---k---",
-      "",
-      "",
-      "--r--r----r--r--"
+      "--r--r--r--r--r---r--r--r--r--r-"
     ],
     "loop": [
       "k---k---k---k---",
+      "--r--r--r--r--r---r--r--r--r--r-",
       "",
-      "hhhhhhhhhhhhhhhh",
-      "--r--r----r--r--"
+      "---l---l-m-l---l"
+    ],
+    "hats": [
+      "k---k---k---k---",
+      "--r--r--r--r--r---r--r--r--r--r-",
+      "hhhhhhohhhhhhhoh",
+      "---l---l-m-l---l"
     ],
     "ride": [
       "k---k---k---k---",
       "----c-------c---",
-      "hhhhhhhhhhhhhhhh",
-      "R-R-R-R-R-R-R-R-"
+      "hhhhhhohhhhhhhoh",
+      "R--lR--lRm-lR--l"
     ],
     "nokick": [
       "",
-      "",
-      "hhhhhhhhhhhhhhhh",
-      "--r--r----r--r--"
+      "--r--r--r--r--r---r--r--r--r--r-",
+      "hhhhhhohhhhhhhoh",
+      "---l---l-m-l---l"
     ],
-    "fill": [
-      "k---k---k---kkkk",
+    "strip": [
+      "k---k---k---k---",
       "",
-      "hhhhhhhhhhhhhhhh",
-      "--r--r--t-t-m-ll"
+      "--o---o---o---o-",
+      "---l---l-m-l---l"
+    ],
+    "tomfill": [
+      "k---k---k---k---",
+      "",
+      "",
+      "l-lm-ml-lm-mtttt"
+    ],
+    "rimfill": [
+      "k-------k-------",
+      "r-rr-rr-rr-rrrrr"
     ]
   },
   "sections": [
@@ -59,13 +91,15 @@
       "name": "Rimshots",
       "bars": 4,
       "line": null,
-      "beat": "rim"
+      "beat": "rims",
+      "fill": "tomfill"
     },
     {
       "name": "Loop in",
       "bars": 16,
       "line": 0,
-      "beat": "rim",
+      "beat": "loop",
+      "fill": "rimfill",
       "knobs": {
         "cutoff": [
           0,
@@ -73,16 +107,20 @@
         ],
         "resonance": [
           0.2,
-          0.35
+          0.65
         ],
         "envMod": [
           0.05,
+          0.1
+        ],
+        "decay": [
+          0.3,
           0.2
         ],
-        "decay": 0.3,
+        "accent": 0.5,
         "volume": [
-          0.7,
-          0.8
+          0.75,
+          0.84
         ]
       }
     },
@@ -90,27 +128,23 @@
       "name": "Hats",
       "bars": 16,
       "line": 0,
-      "beat": "loop",
-      "fill": "fill",
+      "beat": "hats",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
           0.3,
-          0.65
+          0.5
         ],
         "envMod": [
-          0.2,
-          0.7
+          0.1,
+          0.4
         ],
-        "resonance": [
-          0.35,
-          0.6
-        ],
-        "decay": [
-          0.3,
-          0.35
+        "accent": [
+          0.5,
+          0.65
         ],
         "volume": [
-          0.8,
+          0.84,
           0.9
         ]
       }
@@ -120,14 +154,19 @@
       "bars": 16,
       "line": 0,
       "beat": "ride",
+      "fill": "rimfill",
       "knobs": {
         "cutoff": [
-          0.65,
-          0.85
+          0.5,
+          0.7
         ],
-        "resonance": [
-          0.6,
-          0.8
+        "decay": [
+          0.2,
+          0.5
+        ],
+        "volume": [
+          0.9,
+          0.95
         ]
       }
     },
@@ -136,15 +175,19 @@
       "bars": 8,
       "line": 0,
       "beat": "nokick",
-      "fill": "fill",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.85,
-          0.5
+          0.7,
+          0.4
         ],
-        "decay": [
-          0.35,
-          0.7
+        "resonance": [
+          0.65,
+          0.95
+        ],
+        "envMod": [
+          0.4,
+          0.6
         ]
       }
     },
@@ -153,17 +196,22 @@
       "bars": 16,
       "line": 0,
       "beat": "ride",
+      "fill": "rimfill",
       "knobs": {
         "cutoff": [
-          0.5,
-          0.95
+          0.4,
+          1
         ],
         "envMod": [
-          0.7,
-          0.9
+          0.6,
+          0.95
+        ],
+        "accent": [
+          0.65,
+          1
         ],
         "volume": [
-          0.9,
+          0.95,
           1
         ]
       }
@@ -172,15 +220,20 @@
       "name": "Strip",
       "bars": 8,
       "line": 0,
-      "beat": "loop",
+      "beat": "strip",
+      "fill": "tomfill",
       "knobs": {
-        "resonance": [
-          0.8,
-          0.6
+        "cutoff": [
+          1,
+          0.55
         ],
         "decay": [
-          0.7,
-          0.35
+          0.5,
+          0.8
+        ],
+        "resonance": [
+          0.95,
+          0.7
         ]
       }
     },
@@ -188,11 +241,15 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "rim",
+      "beat": "kick",
       "knobs": {
         "cutoff": [
+          0.55,
+          0.05
+        ],
+        "envMod": [
           0.95,
-          0.1
+          0.3
         ]
       }
     }

@@ -23,11 +23,26 @@
       }
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "Monique/Deep Bass",
+      "volume": -14,
+      "play": {
+        "Congas": [
+          ". . . . D-2 . A-1 . . . . . D-2 . A-1 ."
+        ],
+        "Cowbell": [
+          ". . . . D-2 . A-1 . . . . . D-2 . A-1 ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "hatsonly": [
       "",
       "",
-      "h-h-h-h-h-h-h-h-"
+      "h-o-h-o-h-o-h-o-"
     ],
     "disco": [
       "k---k---k---k---",
@@ -38,36 +53,42 @@
       "k---k---k---k---",
       "----s-------s---",
       "h-o-h-o-h-o-h-o-",
-      "--g--g-m--g-g-m-"
-    ],
-    "discobell": [
-      "k---k---k---k---",
-      "----c-------c---",
-      "h-o-h-o-h-o-h-o-",
-      "b---b-b---b-b---"
+      "g--gc-g-g--gc-g-"
     ],
     "congas": [
       "",
       "",
-      "a-a-a-a-a-a-a-a-",
-      "--g--g-m--g-g-m-"
+      "--o---o---o---o-",
+      "g--g--g-g--g-gg-"
+    ],
+    "discobell": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-o-h-o-h-o-h-o-",
+      "b--gc-b-g--gc-b-"
+    ],
+    "deeper": [
+      "k---k---k---k---",
+      "----s--s----s---",
+      "hhohhhohhhohhhoh",
+      "b--gc-b-g--gc-b-"
     ],
     "pickup": [
-      "",
+      "k---k---k-k-k-k-",
       "------------s-ss",
-      "h-h-h-h-h-h-h-h-"
+      "h-o-h-o-h-o-h-o-"
     ],
     "congafill": [
       "k---k---k---k---",
       "----s-------s---",
-      "h-o-h-o-h-o-h-o-",
-      "g-g-m-m-g-gmgmmm"
+      "",
+      "g-g-ggg-g-g-gggg"
     ],
     "cymbal": [
       "k---k---k---k---",
-      "----s-------ssss",
-      "",
-      "C---------------"
+      "----s-------s-s-",
+      "h-o-h-o-h-o-h---",
+      "--------------C-"
     ]
   },
   "sections": [
@@ -87,23 +108,16 @@
       "knobs": {
         "cutoff": [
           0,
-          0.5
-        ],
-        "resonance": [
-          0.2,
-          0.25
-        ],
-        "envMod": [
-          0.05,
           0.3
         ],
         "decay": [
           0.3,
           0.6
         ],
-        "accent": 0.4,
+        "resonance": 0.2,
+        "envMod": 0.05,
         "volume": [
-          0.7,
+          0.75,
           0.85
         ]
       }
@@ -116,16 +130,16 @@
       "fill": "cymbal",
       "knobs": {
         "cutoff": [
-          0.5,
-          0.6
-        ],
-        "envMod": [
           0.3,
           0.5
         ],
-        "accent": [
-          0.4,
-          0.6
+        "envMod": [
+          0.05,
+          0.4
+        ],
+        "volume": [
+          0.85,
+          0.9
         ]
       }
     },
@@ -137,12 +151,16 @@
       "fill": "pickup",
       "knobs": {
         "cutoff": [
-          0.6,
-          0.3
+          0.5,
+          0.25
         ],
         "decay": [
           0.6,
           0.9
+        ],
+        "resonance": [
+          0.2,
+          0.45
         ]
       }
     },
@@ -154,16 +172,20 @@
       "fill": "congafill",
       "knobs": {
         "cutoff": [
-          0.3,
-          0.7
+          0.25,
+          0.65
         ],
         "resonance": [
-          0.25,
-          0.6
+          0.45,
+          0.75
         ],
-        "decay": [
+        "accent": [
+          0.5,
+          0.8
+        ],
+        "volume": [
           0.9,
-          0.5
+          0.95
         ]
       }
     },
@@ -171,23 +193,19 @@
       "name": "Deeper",
       "bars": 16,
       "line": 0,
-      "beat": "discobell",
+      "beat": "deeper",
       "fill": "cymbal",
       "knobs": {
         "cutoff": [
-          0.7,
-          0.95
-        ],
-        "resonance": [
-          0.6,
-          0.85
+          0.65,
+          1
         ],
         "envMod": [
-          0.5,
-          0.8
+          0.4,
+          0.85
         ],
         "volume": [
-          0.85,
+          0.95,
           1
         ]
       }
@@ -199,16 +217,16 @@
       "beat": "disco",
       "knobs": {
         "cutoff": [
-          0.95,
-          0.25
+          1,
+          0.2
         ],
         "resonance": [
-          0.85,
+          0.75,
           0.3
         ],
-        "envMod": [
-          0.8,
-          0.3
+        "decay": [
+          0.9,
+          0.4
         ]
       }
     }

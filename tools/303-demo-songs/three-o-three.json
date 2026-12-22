@@ -9,6 +9,34 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Deep Sub",
+      "play": {
+        "Main": [
+          "C-2 = . . C-2 . . . . . . . . . . ."
+        ],
+        "Climb": [
+          "C-2 = . . C-2 C-2:30 . . . . . . . . . ."
+        ]
+      },
+      "volume": -14
+    },
+    {
+      "kind": "melody",
+      "sound": "CalfMono/Octaved Square",
+      "play": {
+        "Main": [
+          ". . C-4 C-4 . C-4 . . . . . . . . . ."
+        ],
+        "Climb": [
+          ". . C-4 C-4 . C-4 . . . . . . . . . . | . . C-4 C-4 . C-4 . C-4:30 . . . . . . . ."
+        ]
+      },
+      "volume": -14
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
@@ -75,7 +103,7 @@
       "fill": "answer",
       "knobs": {
         "cutoff": [
-          0,
+          0.0,
           0.5
         ],
         "resonance": [
@@ -92,8 +120,8 @@
         ],
         "accent": 0.6,
         "volume": [
-          0.7,
-          0.85
+          0.8,
+          0.87
         ]
       }
     },
@@ -165,7 +193,7 @@
       "knobs": {
         "cutoff": [
           0.9,
-          1
+          1.0
         ],
         "envMod": [
           0.7,
@@ -176,8 +204,8 @@
           0.5
         ],
         "volume": [
-          0.85,
-          1
+          0.87,
+          1.0
         ]
       }
     },
@@ -188,7 +216,7 @@
       "beat": "offhat",
       "knobs": {
         "cutoff": [
-          1,
+          1.0,
           0.15
         ],
         "resonance": [

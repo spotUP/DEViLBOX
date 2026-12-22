@@ -9,11 +9,52 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Deep Sub",
+      "volume": -14,
+      "play": {
+        "Open": [
+          ". C-2 . . . . . C-2 . . . . C-2 . . ."
+        ],
+        "Rise": [
+          ". C-2 . . . . . C-2 . . . . C-2:32 . . ."
+        ],
+        "Release": [
+          ". C-2 . . . . . C-2:32 . . . . C-2 . . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Amsynth/Brass Stab",
+      "volume": -14,
+      "play": {
+        "Open": [
+          ". . . . . . C-4 . . . . . . . . . . . . . . . C-4 . . C-4:24 . . . . . ."
+        ],
+        "Release": [
+          ". . . . . . C-4 . . . . . . . . . . . . . . . . . . C-4 . . . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "NoiseSynth/Noise Riser",
+      "volume": -14,
+      "play": {
+        "Rise": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . C-4 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
     ],
-    "kickhat": [
+    "drive": [
       "k---k---k---k---",
       "",
       "--o---o---o---o-"
@@ -21,18 +62,18 @@
     "groove": [
       "k---k---k---k---",
       "----c-------c---",
-      "h-ohh-ohh-ohh-oh",
+      "--o-h-o---o-h-oh",
       "C---------------------------------------------------------------"
     ],
-    "peak": [
+    "ride": [
       "k---k---k---k---",
       "----c-------c---",
-      "h-ohh-ohh-ohh-oh",
-      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+      "--o-h-o---o-h-oh",
+      "R-R-R-R-R-R-R-R-"
     ],
-    "hats": [
+    "choke": [
       "",
-      "",
+      "---r--r---r--r--",
       "hhhhhhhhhhhhhhhh"
     ],
     "roll": [
@@ -44,79 +85,82 @@
       "",
       "s-s-s-s-ssssssss"
     ],
-    "tomfill": [
+    "toms": [
       "k---k---k---k---",
       "----c-------c-ss",
-      "h-ohh-ohh-ohh-oh",
+      "--o-h-o---o-h-oh",
       "--------l-l-m-tt"
     ]
   },
   "sections": [
     {
-      "name": "Intro kick",
+      "name": "Kick",
       "bars": 4,
       "line": null,
       "beat": "kick"
     },
     {
-      "name": "Intro hats",
+      "name": "Drive",
       "bars": 4,
       "line": null,
-      "beat": "kickhat",
+      "beat": "drive",
       "fill": "roll"
     },
     {
-      "name": "Build",
+      "name": "Dark",
       "bars": 16,
       "line": 0,
-      "beat": "kickhat",
+      "beat": "drive",
       "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.6
-        ],
-        "volume": [
-          0.7,
-          1
+          0,
+          0.3
         ],
         "resonance": [
-          0.25,
-          1
+          0.2,
+          0.55
         ],
-        "envMod": [
-          0.1,
-          0.7
+        "envMod": 0.05,
+        "decay": 0.3,
+        "accent": 0.3,
+        "volume": [
+          0.75,
+          0.88
         ]
       }
     },
     {
-      "name": "Main",
+      "name": "Open",
       "bars": 16,
       "line": 0,
       "beat": "groove",
-      "fill": "tomfill",
+      "fill": "toms",
       "knobs": {
         "cutoff": [
-          0.6,
-          0.8
+          0.3,
+          0.7
         ],
-        "decay": [
-          0.2,
-          0.45
+        "envMod": [
+          0.05,
+          0.5
         ]
       }
     },
     {
-      "name": "Break",
+      "name": "Choke",
       "bars": 8,
       "line": 0,
-      "beat": "hats",
+      "beat": "choke",
       "fill": "rollbreak",
       "knobs": {
         "cutoff": [
-          0.8,
-          0.3
+          0.7,
+          0.2
+        ],
+        "decay": [
+          0.3,
+          0.7
         ]
       }
     },
@@ -128,61 +172,66 @@
       "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.3,
+          0.2,
+          0.9
+        ],
+        "resonance": [
+          0.55,
           0.95
         ],
-        "envMod": [
-          0.7,
-          0.9
-        ]
-      }
-    },
-    {
-      "name": "Peak",
-      "bars": 8,
-      "line": 0,
-      "beat": "peak",
-      "knobs": {
         "decay": [
-          0.45,
-          0.7
+          0.7,
+          0.4
         ],
-        "accent": [
-          0.1,
-          0.5
+        "volume": [
+          0.88,
+          0.95
         ]
       }
     },
     {
-      "name": "Drop",
-      "bars": 4,
+      "name": "Scream",
+      "bars": 16,
       "line": 0,
-      "fill": "rollbreak",
+      "beat": "ride",
+      "fill": "toms",
       "knobs": {
         "cutoff": [
-          0.95,
-          0.6
+          0.9,
+          1
         ],
-        "decay": [
-          0.7,
-          0.2
+        "envMod": [
+          0.5,
+          0.9
+        ],
+        "accent": [
+          0.3,
+          0.8
+        ],
+        "volume": [
+          0.95,
+          1
         ]
       }
     },
     {
-      "name": "Second main",
-      "bars": 12,
+      "name": "Release",
+      "bars": 8,
       "line": 0,
-      "beat": "peak",
+      "beat": "groove",
       "fill": "roll",
       "knobs": {
+        "cutoff": [
+          1,
+          0.55
+        ],
         "envMod": [
           0.9,
-          0.7
+          0.5
         ],
-        "accent": [
-          0.5,
-          0.1
+        "decay": [
+          0.4,
+          0.25
         ]
       }
     },
@@ -190,11 +239,15 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "kickhat",
+      "beat": "drive",
       "knobs": {
         "cutoff": [
-          0.6,
-          0.1
+          0.55,
+          0.05
+        ],
+        "resonance": [
+          0.95,
+          0.3
         ]
       }
     }

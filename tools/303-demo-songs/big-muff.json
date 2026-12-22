@@ -13,35 +13,74 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Classic Bass",
+      "volume": -14,
+      "play": {
+        "Funk": [
+          "G-1 . G-1:36 . . . . . . . G-1 . . G-1:36 . ."
+        ],
+        "Rise": [
+          "G-1 . G-1:36 . . . . G-1:36 . . G-1 . . G-1:36 . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Amsynth/Brass Stab",
+      "volume": -14,
+      "play": {
+        "Funk": [
+          ". . . . . . . . . . . . . . . . | . . . . . . . . . . . . . . G-4 ."
+        ],
+        "Rise": [
+          ". . . . . . . . . . . . . . G-4 ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "beat": [
-      "k--k------k-----",
+      "k-k-------k--k--",
       "----s-------s---",
-      "h-h-h-h-h-h-h-h-"
+      "h-h-h-h-h-h-h-o-"
+    ],
+    "riff": [
+      "k-k-------k--k--",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-o-",
+      "------a-------a-"
     ],
     "funk": [
-      "k--k------k--k--",
-      "----s--s----s---",
+      "k-k----k--k--k--",
+      "----s--s-s--s---",
       "h-h-h-o-h-h-h-o-",
-      "--g--g-g--g-g---"
-    ],
-    "bell": [
-      "k--k------k--k--",
-      "----s--s----s---",
-      "h-h-h-o-h-h-h-o-",
-      "b---b-b---b-b-b-"
+      "--b-----b-b-----"
     ],
     "congas": [
       "",
-      "",
+      "----r-------r---",
       "a-a-a-a-a-a-a-a-",
-      "--g--g-g--g-g---"
+      "g-gg-g-gg-g-gg-g"
     ],
-    "fill": [
-      "k--k------k-----",
-      "----s---s-s-s-ss",
-      "h-h-h-h-h-h-h-h-",
+    "cowbell": [
+      "k-k----k--k--k--",
+      "----s--s-s--s---",
+      "h-h-h-o-h-h-h-o-",
+      "b-b-bb-b-b-bb-b-"
+    ],
+    "break": [
+      "k---------k-----",
+      "----s--s-s-ss-ss",
+      "",
       "--------m-m-mmmm"
+    ],
+    "stop": [
+      "k-k-----------k-",
+      "----s-------ssss",
+      "h-h-h-h---------"
     ]
   },
   "sections": [
@@ -49,31 +88,33 @@
       "name": "Beat",
       "bars": 4,
       "line": null,
-      "beat": "beat"
+      "beat": "beat",
+      "fill": "stop"
     },
     {
       "name": "Riff",
       "bars": 16,
       "line": 0,
-      "beat": "beat",
-      "fill": "fill",
+      "beat": "riff",
+      "fill": "break",
       "knobs": {
         "cutoff": [
           0,
-          0.3
+          0.38
         ],
         "resonance": [
           0.2,
-          0.35
+          0.5
         ],
         "envMod": [
           0.05,
-          0.2
+          0.35
         ],
         "decay": 0.3,
+        "accent": 0.5,
         "volume": [
-          0.7,
-          0.8
+          0.75,
+          0.86
         ]
       }
     },
@@ -82,26 +123,23 @@
       "bars": 16,
       "line": 0,
       "beat": "funk",
+      "fill": "stop",
       "knobs": {
         "cutoff": [
-          0.3,
+          0.38,
+          0.6
+        ],
+        "accent": [
+          0.5,
           0.8
         ],
         "envMod": [
-          0.2,
-          0.75
-        ],
-        "resonance": [
           0.35,
           0.55
         ],
-        "decay": [
-          0.3,
-          0.5
-        ],
         "volume": [
-          0.8,
-          0.9
+          0.86,
+          0.93
         ]
       }
     },
@@ -110,39 +148,68 @@
       "bars": 8,
       "line": 0,
       "beat": "congas",
-      "fill": "fill",
+      "fill": "break",
       "knobs": {
         "cutoff": [
-          0.8,
+          0.68,
           0.4
         ],
-        "decay": [
+        "resonance": [
           0.5,
+          0.85
+        ],
+        "decay": [
+          0.3,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "Rise",
+      "bars": 8,
+      "line": 0,
+      "beat": "funk",
+      "fill": "stop",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.82
+        ],
+        "envMod": [
+          0.55,
           0.8
+        ],
+        "volume": [
+          0.93,
+          0.98
         ]
       }
     },
     {
       "name": "Cowbell",
-      "bars": 16,
+      "bars": 8,
       "line": 0,
-      "beat": "bell",
-      "fill": "fill",
+      "beat": "cowbell",
+      "fill": "break",
       "knobs": {
         "cutoff": [
-          0.4,
-          0.9
+          0.82,
+          1
         ],
         "resonance": [
-          0.55,
-          0.8
+          0.85,
+          0.93
+        ],
+        "decay": [
+          0.65,
+          0.35
         ],
         "accent": [
-          0.5,
-          0.8
+          0.8,
+          1
         ],
         "volume": [
-          0.9,
+          0.98,
           1
         ]
       }
@@ -154,12 +221,16 @@
       "beat": "beat",
       "knobs": {
         "cutoff": [
-          0.9,
-          0.2
+          1,
+          0.12
         ],
-        "decay": [
+        "envMod": [
           0.8,
-          0.5
+          0.3
+        ],
+        "resonance": [
+          0.93,
+          0.45
         ]
       }
     }

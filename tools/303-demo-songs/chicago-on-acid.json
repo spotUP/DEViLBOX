@@ -22,49 +22,61 @@
       }
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Classic Bass",
+      "volume": -14,
+      "play": {
+        "House": [
+          ". B-1 . . . A#1 . . A#1 . . . . . . ."
+        ],
+        "Cowbell": [
+          ". B-1 . . . A#1 . . A#1 . . . . . A#1 ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Organ/Jazz Organ",
+      "volume": -14,
+      "play": {
+        "Cowbell": [
+          ". . . . . . . . . . . B-3 . . . . . . B-3 . . . . . . . . B-3 . . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "jack": [
-      "k---k---k--kk---"
-    ],
-    "jackclap": [
-      "k---k---k--kk---",
-      "----c-------c---",
-      "a-a-a-a-a-a-a-a-"
-    ],
-    "house": [
-      "k---k---k--kk---",
-      "----c-------c---",
-      "hhohhhohhhohhhoh",
-      "--v--v----v--v--"
-    ],
-    "bell": [
-      "k---k---k--kk---",
-      "----c-------c--c",
-      "hhohhhohhhohhhoh",
-      "b--b--b---b-b---"
+      "k---k---k-k-k---"
     ],
     "claps": [
-      "",
+      "k---k---k-k-k---",
       "----c-------c---",
-      "a-a-a-a-a-a-a-a-",
-      "--v--v----v--v--"
+      "hho-hho-hho-hho-"
     ],
-    "clapfill": [
-      "k---k---k--kk---",
-      "----c---c-c-cccc",
+    "house": [
+      "k---k---k-k-k---",
+      "----c-------c---",
+      "hho-hho-hho-hho-",
+      "v--v--v---v-v---"
+    ],
+    "cow": [
+      "k---k---k-k-k---",
+      "----c-------c---",
+      "hho-hho-hho-hho-",
+      "b-bb-b-bb-b-b-b-"
+    ],
+    "clapsonly": [
+      "",
+      "----c--c----c-c-",
       "a-a-a-a-a-a-a-a-"
     ],
-    "congafill": [
-      "k---k---k--kk---",
-      "----c-------c---",
-      "hhohhhohhhohhhoh",
-      "--------g-g-ggmm"
-    ],
-    "kicks": [
-      "k---k---k-k-kkkk",
-      "",
-      "",
-      "C---------------"
+    "snfill": [
+      "k---k---k-k-k---",
+      "----c-----s-ssss",
+      "hho-hho-hho-hho-"
     ]
   },
   "sections": [
@@ -78,39 +90,30 @@
       "name": "Claps",
       "bars": 4,
       "line": null,
-      "beat": "jackclap",
-      "fill": "clapfill"
+      "beat": "claps",
+      "fill": "snfill"
     },
     {
       "name": "Acid in",
       "bars": 16,
       "line": 0,
-      "beat": "jackclap",
-      "fill": "kicks",
+      "beat": "claps",
+      "fill": "snfill",
       "knobs": {
         "cutoff": [
-          0,
-          0.5
-        ],
-        "resonance": [
-          0.2,
-          0.6
-        ],
-        "envMod": [
           0.05,
-          0.5
+          0.3
         ],
-        "decay": [
-          0.3,
-          0.25
-        ],
+        "resonance": 0.4,
+        "envMod": 0.05,
+        "decay": 0.25,
         "accent": [
           0.2,
-          0.5
+          0.45
         ],
         "volume": [
-          0.7,
-          0.85
+          0.75,
+          0.88
         ]
       }
     },
@@ -119,19 +122,19 @@
       "bars": 16,
       "line": 0,
       "beat": "house",
-      "fill": "congafill",
+      "fill": "snfill",
       "knobs": {
         "cutoff": [
-          0.5,
-          0.65
-        ],
-        "accent": [
-          0.5,
-          0.9
+          0.3,
+          0.55
         ],
         "resonance": [
-          0.6,
-          0.9
+          0.4,
+          0.8
+        ],
+        "envMod": [
+          0.05,
+          0.4
         ]
       }
     },
@@ -139,20 +142,20 @@
       "name": "Cowbell",
       "bars": 16,
       "line": 0,
-      "beat": "bell",
-      "fill": "clapfill",
+      "beat": "cow",
+      "fill": "snfill",
       "knobs": {
-        "cutoff": [
-          0.65,
-          0.9
-        ],
-        "envMod": [
-          0.5,
+        "accent": [
+          0.45,
           0.8
+        ],
+        "cutoff": [
+          0.55,
+          0.65
         ],
         "decay": [
           0.25,
-          0.45
+          0.15
         ]
       }
     },
@@ -160,16 +163,20 @@
       "name": "Claps only",
       "bars": 8,
       "line": 0,
-      "beat": "claps",
-      "fill": "kicks",
+      "beat": "clapsonly",
+      "fill": "snfill",
       "knobs": {
         "cutoff": [
-          0.9,
-          0.3
+          0.65,
+          0.25
         ],
         "accent": [
-          0.9,
+          0.8,
           0.3
+        ],
+        "decay": [
+          0.15,
+          0.5
         ]
       }
     },
@@ -177,23 +184,23 @@
       "name": "Back in",
       "bars": 16,
       "line": 0,
-      "beat": "bell",
-      "fill": "congafill",
+      "beat": "cow",
+      "fill": "snfill",
       "knobs": {
         "cutoff": [
-          0.3,
-          1
+          0.25,
+          0.95
         ],
         "accent": [
           0.3,
           1
         ],
         "resonance": [
-          0.9,
-          1
+          0.8,
+          0.9
         ],
         "volume": [
-          0.85,
+          0.88,
           1
         ]
       }
@@ -202,19 +209,15 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "jackclap",
+      "beat": "claps",
       "knobs": {
         "cutoff": [
-          1,
-          0.1
-        ],
-        "decay": [
-          0.45,
-          0.2
+          0.95,
+          0.05
         ],
         "envMod": [
-          0.8,
-          0.4
+          0.4,
+          0.1
         ]
       }
     }

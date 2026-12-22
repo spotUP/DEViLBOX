@@ -9,32 +9,63 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "SynthV1/Sub Bass",
+      "volume": -14,
+      "play": {
+        "Tick": [
+          ". . . C-2 . . . C-2 . . . C-2 . . . ."
+        ],
+        "Rimshot": [
+          ". . . C-2 . . . C-2 . . . C-2 . . . . | . . . C-2 . . . C-2 . . . C-2 . C-2:36 . ."
+        ],
+        "Close": [
+          ". . . C-2 . . . . . . . C-2 . . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
     ],
-    "tick": [
+    "tone": [
       "k---k---k---k---",
       "",
       "--h---h---h---h-"
     ],
-    "minimal": [
+    "tick": [
       "k---k---k---k---",
       "",
-      "--h---h---h---h-",
-      "------r-------r-"
+      "h-hhh-hhh-hhh-hh"
+    ],
+    "rim": [
+      "k---k---k---k---",
+      "-------r------r-",
+      "h-hhh-hhh-hhh-hh"
+    ],
+    "alone": [
+      "",
+      "-------r------r-",
+      "h-hhh-hhh-hhh-hh"
     ],
     "open": [
       "k---k---k---k---",
-      "----c-------c---",
-      "--o---o---o---o-",
-      "------r-------r-"
+      "-------r------r-",
+      "h-ohh-ohh-ohh-oh",
+      "----c-------c---"
     ],
-    "fill": [
+    "rimfill": [
       "k---k---k---k---",
+      "-------r--r-rrrr",
+      "h-hhh-hhh-hhh-hh"
+    ],
+    "kickfill": [
+      "k---k---k-k-kkkk",
       "",
-      "--h---h---h-hhhh",
-      "------r---r-r-r-"
+      "h-hhh-hhh-hhh-hh"
     ]
   },
   "sections": [
@@ -42,13 +73,15 @@
       "name": "Kick",
       "bars": 8,
       "line": null,
-      "beat": "kick"
+      "beat": "kick",
+      "fill": "kickfill"
     },
     {
       "name": "Tone",
       "bars": 16,
       "line": 0,
-      "beat": "kick",
+      "beat": "tone",
+      "fill": "rimfill",
       "knobs": {
         "cutoff": [
           0,
@@ -56,16 +89,20 @@
         ],
         "resonance": [
           0.2,
-          0.35
+          0.7
         ],
         "envMod": [
-          0,
-          0
+          0.05,
+          0.1
         ],
-        "decay": 0.3,
+        "decay": [
+          0.3,
+          0.25
+        ],
+        "accent": 0.5,
         "volume": [
-          0.7,
-          0.8
+          0.75,
+          0.82
         ]
       }
     },
@@ -74,26 +111,23 @@
       "bars": 16,
       "line": 0,
       "beat": "tick",
+      "fill": "kickfill",
       "knobs": {
         "cutoff": [
           0.25,
-          0.5
+          0.45
+        ],
+        "accent": [
+          0.5,
+          0.7
         ],
         "envMod": [
-          0,
-          0.2
-        ],
-        "resonance": [
-          0.35,
-          1
-        ],
-        "decay": [
-          0.3,
-          1
+          0.1,
+          0.3
         ],
         "volume": [
-          0.8,
-          0.9
+          0.82,
+          0.88
         ]
       }
     },
@@ -101,16 +135,20 @@
       "name": "Rimshot",
       "bars": 16,
       "line": 0,
-      "beat": "minimal",
-      "fill": "fill",
+      "beat": "rim",
+      "fill": "rimfill",
       "knobs": {
         "cutoff": [
-          0.5,
-          0.75
+          0.45,
+          0.65
         ],
-        "accent": [
-          0.5,
-          0.8
+        "decay": [
+          0.25,
+          0.55
+        ],
+        "volume": [
+          0.88,
+          0.94
         ]
       }
     },
@@ -118,14 +156,20 @@
       "name": "Alone",
       "bars": 8,
       "line": 0,
+      "beat": "alone",
+      "fill": "kickfill",
       "knobs": {
         "cutoff": [
-          0.75,
+          0.65,
           0.4
         ],
         "resonance": [
-          1,
-          0.85
+          0.7,
+          0.97
+        ],
+        "envMod": [
+          0.3,
+          0.55
         ]
       }
     },
@@ -134,22 +178,22 @@
       "bars": 16,
       "line": 0,
       "beat": "open",
-      "fill": "fill",
+      "fill": "rimfill",
       "knobs": {
         "cutoff": [
           0.4,
           1
         ],
         "envMod": [
-          0.2,
-          0.5
+          0.55,
+          0.9
         ],
-        "resonance": [
-          0.85,
+        "accent": [
+          0.7,
           1
         ],
         "volume": [
-          0.9,
+          0.94,
           1
         ]
       }
@@ -162,11 +206,15 @@
       "knobs": {
         "cutoff": [
           1,
-          0
+          0.05
         ],
-        "envMod": [
-          0.5,
-          0
+        "decay": [
+          0.55,
+          0.3
+        ],
+        "resonance": [
+          0.97,
+          0.6
         ]
       }
     }

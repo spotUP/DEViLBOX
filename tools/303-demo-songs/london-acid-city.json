@@ -13,36 +13,66 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "Monique/Deep Bass",
+      "volume": -14,
+      "play": {
+        "Full": [
+          ". . . . F-1 F-1:30 . . F-1 . . . . F-1 . ."
+        ],
+        "Rise": [
+          ". . . . F-1 F-1:30 . . F-1 . . . . F-1:30 . ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "DubSiren/Dub Horn",
+      "volume": -14,
+      "play": {
+        "Break": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . C-4 = = = = = = = . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
-      "k---k---k---k---"
+      "k---k---k---k--k"
     ],
-    "stomp": [
-      "k---k---k---k---",
+    "hats": [
+      "k---k---k---k--k",
       "",
-      "--h---h---h---h-"
+      "--oh--oh--oh--oh"
     ],
-    "squat": [
-      "k---k---k---k---",
-      "----c-------c-c-",
-      "-ho--ho--ho--ho-",
-      "r-----r---r-----"
+    "full": [
+      "k---k---k---k--k",
+      "----c-------cc--",
+      "--oh--oh--oh--oh"
+    ],
+    "twist": [
+      "k---k---k---k--k",
+      "----c-------cc--",
+      "--oh--oh--oh--oh",
+      "-------t------m-"
+    ],
+    "brk": [
+      "",
+      "----c-------cc--",
+      "hhhhhhhhhhhhhhhh"
     ],
     "peak": [
-      "k---k---k---k---",
-      "----c-------c-c-",
-      "-ho--ho--ho--ho-",
-      "R---R---R---R---"
-    ],
-    "nokick": [
-      "",
-      "----c-------c---",
-      "-ho--ho--ho--ho-"
+      "k---k---k---k--k",
+      "----c-------cc--",
+      "--oh--oh--oh--oh",
+      "R-RRR-RRR-RRR-RR"
     ],
     "kickroll": [
       "k---k---k-k-kkkk",
-      "----c---c-c-cccc",
-      "-ho--ho--ho--ho-"
+      "----c-------cc--",
+      "--oh--oh--oh--oh"
     ],
     "rollbreak": [
       "",
@@ -60,14 +90,15 @@
       "name": "Hats",
       "bars": 4,
       "line": null,
-      "beat": "stomp",
+      "beat": "hats",
       "fill": "kickroll"
     },
     {
       "name": "Line in",
       "bars": 16,
       "line": 0,
-      "beat": "stomp",
+      "beat": "hats",
+      "fill": "kickroll",
       "knobs": {
         "cutoff": [
           0,
@@ -75,16 +106,14 @@
         ],
         "resonance": [
           0.2,
-          0.35
+          0.6
         ],
-        "envMod": [
-          0.05,
-          0.2
-        ],
+        "envMod": 0.05,
         "decay": 0.3,
+        "accent": 0.4,
         "volume": [
-          0.7,
-          0.8
+          0.75,
+          0.88
         ]
       }
     },
@@ -92,32 +121,20 @@
       "name": "Full",
       "bars": 16,
       "line": 0,
-      "beat": "squat",
+      "beat": "full",
       "fill": "kickroll",
       "knobs": {
         "cutoff": [
           0.3,
-          0.85
-        ],
-        "accent": [
-          0.5,
-          0.9
-        ],
-        "resonance": [
-          0.35,
-          0.8
+          0.6
         ],
         "envMod": [
-          0.2,
-          0.6
+          0.05,
+          0.45
         ],
         "decay": [
           0.3,
-          0.5
-        ],
-        "volume": [
-          0.8,
-          0.9
+          0.2
         ]
       }
     },
@@ -125,19 +142,20 @@
       "name": "Twist",
       "bars": 16,
       "line": 0,
-      "beat": "squat",
+      "beat": "twist",
+      "fill": "kickroll",
       "knobs": {
-        "cutoff": [
-          0.85,
-          0.6
-        ],
         "resonance": [
-          0.8,
+          0.6,
           0.95
         ],
-        "decay": [
-          0.5,
-          0.2
+        "accent": [
+          0.4,
+          0.9
+        ],
+        "cutoff": [
+          0.6,
+          0.75
         ]
       }
     },
@@ -145,16 +163,20 @@
       "name": "Break",
       "bars": 8,
       "line": 0,
-      "beat": "nokick",
+      "beat": "brk",
       "fill": "rollbreak",
       "knobs": {
         "cutoff": [
-          0.6,
-          0.25
+          0.75,
+          0.2
         ],
         "decay": [
           0.2,
-          0.8
+          0.6
+        ],
+        "accent": [
+          0.9,
+          0.4
         ]
       }
     },
@@ -162,16 +184,20 @@
       "name": "Rise",
       "bars": 16,
       "line": 0,
-      "beat": "squat",
+      "beat": "full",
       "fill": "kickroll",
       "knobs": {
         "cutoff": [
-          0.25,
-          1
+          0.2,
+          0.9
         ],
         "envMod": [
-          0.6,
-          0.9
+          0.45,
+          0.8
+        ],
+        "volume": [
+          0.88,
+          1
         ]
       }
     },
@@ -180,18 +206,19 @@
       "bars": 16,
       "line": 0,
       "beat": "peak",
+      "fill": "kickroll",
       "knobs": {
-        "decay": [
-          0.8,
-          0.4
-        ],
-        "resonance": [
-          0.95,
-          0.8
-        ],
-        "volume": [
+        "cutoff": [
           0.9,
           1
+        ],
+        "accent": [
+          0.4,
+          1
+        ],
+        "decay": [
+          0.6,
+          0.3
         ]
       }
     },
@@ -199,11 +226,19 @@
       "name": "Outro",
       "bars": 12,
       "line": 0,
-      "beat": "stomp",
+      "beat": "hats",
       "knobs": {
         "cutoff": [
           1,
-          0.1
+          0.05
+        ],
+        "resonance": [
+          0.95,
+          0.4
+        ],
+        "envMod": [
+          0.8,
+          0.2
         ]
       }
     }

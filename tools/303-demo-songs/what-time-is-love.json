@@ -23,46 +23,96 @@
       }
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Fat Bass",
+      "volume": -14,
+      "play": {
+        "Clap": [
+          ". . . . A#1 . . . . . . . . A#1 . ."
+        ],
+        "Open hat": [
+          ". A#1:36 . . A#1 . . . . . A#1:36 . . A#1 . ."
+        ],
+        "What time": [
+          ". A#1:36 . . A#1 . . . . . A#1:36 . . A#1 . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Synth/Sync Lead",
+      "volume": -14,
+      "effect": "echo",
+      "play": {
+        "Open hat": [
+          ". . . . . . . . . . . . . . . . | . . . . A#4 . . . . . . . . A#4 . ."
+        ],
+        "What time": [
+          ". . . . A#4 . . . . . . . . . . . | . . . . A#4 . . . . . . . . A#4 . ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "DubSiren/Dub Horn",
+      "volume": -14,
+      "play": {
+        "Riff alone": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . A#4 = = = = = = = = = = = . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
     ],
-    "kickclap": [
+    "dark": [
       "k---k---k---k---",
-      "----c-------c---"
+      "",
+      "a-a-a-a-a-a-a-a-"
     ],
-    "trance": [
+    "clap": [
       "k---k---k---k---",
       "----c-------c---",
-      "--o---o---o---o-"
+      "a-a-a-a-a-a-a-a-"
     ],
-    "trancecym": [
+    "openhat": [
       "k---k---k---k---",
       "----c-------c---",
       "--o---o---o---o-",
-      "C---------------------------------------------------------------"
+      "--------------b-"
     ],
-    "full": [
-      "k---k---k---k---",
+    "alone": [
+      "",
       "----c-------c---",
-      "h-o-h-o-h-o-h-o-",
-      "C-----------------------------v-C-----------------------------v-"
+      "",
+      "b--b--b--b--b-b-"
     ],
-    "riffalone": [
-      "",
-      "",
-      "",
+    "whattime": [
+      "k---k---k---k---",
+      "----c--s----c---",
+      "--o---o---o---o-",
+      "b--b--b--b--b-b-"
+    ],
+    "islove": [
+      "k---k---k---k---",
+      "----c--s----c-s-",
+      "h-o-h-o-h-o-h-o-",
       "C---------------------------------------------------------------"
     ],
-    "clapfill": [
+    "roll": [
       "k---k---k---k---",
-      "----c-------cc-c"
+      "s---s---s-s-ssss",
+      "--o---o---o---o-"
     ],
-    "kickout": [
-      "k---k---k-------",
-      "----c-------c-cc",
+    "longroll": [
       "",
-      "------------m-mm"
+      "s-s-s-s-ssssssss",
+      "",
+      "b--b--b--b--b-b-"
     ]
   },
   "sections": [
@@ -76,8 +126,8 @@
       "name": "Riff in the dark",
       "bars": 16,
       "line": 0,
-      "beat": "kick",
-      "fill": "clapfill",
+      "beat": "dark",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
           0,
@@ -85,19 +135,16 @@
         ],
         "resonance": [
           0.2,
-          0.4
+          0.5
         ],
         "envMod": [
           0.05,
-          0.3
+          0.2
         ],
-        "decay": [
-          0.3,
-          0.3
-        ],
+        "decay": 0.3,
         "accent": 0.5,
         "volume": [
-          0.7,
+          0.75,
           0.85
         ]
       }
@@ -106,16 +153,20 @@
       "name": "Clap",
       "bars": 16,
       "line": 0,
-      "beat": "kickclap",
-      "fill": "kickout",
+      "beat": "clap",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
           0.3,
           0.5
         ],
         "envMod": [
-          0.3,
-          0.5
+          0.2,
+          0.45
+        ],
+        "volume": [
+          0.85,
+          0.9
         ]
       }
     },
@@ -123,20 +174,24 @@
       "name": "Open hat",
       "bars": 16,
       "line": 0,
-      "beat": "trance",
-      "fill": "clapfill",
+      "beat": "openhat",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
           0.5,
-          0.7
+          0.68
         ],
         "resonance": [
-          0.4,
-          0.6
+          0.5,
+          0.75
         ],
         "accent": [
           0.5,
           0.7
+        ],
+        "volume": [
+          0.9,
+          0.94
         ]
       }
     },
@@ -144,16 +199,20 @@
       "name": "Riff alone",
       "bars": 8,
       "line": 0,
-      "beat": "riffalone",
-      "fill": "kickout",
+      "beat": "alone",
+      "fill": "longroll",
       "knobs": {
         "cutoff": [
-          0.7,
-          0.4
+          0.68,
+          0.35
         ],
         "decay": [
           0.3,
-          0.7
+          0.75
+        ],
+        "resonance": [
+          0.75,
+          0.9
         ]
       }
     },
@@ -161,20 +220,20 @@
       "name": "What time",
       "bars": 16,
       "line": 0,
-      "beat": "trancecym",
-      "fill": "clapfill",
+      "beat": "whattime",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.4,
-          0.9
-        ],
-        "resonance": [
-          0.6,
-          0.75
+          0.35,
+          0.85
         ],
         "envMod": [
-          0.5,
-          0.75
+          0.45,
+          0.8
+        ],
+        "volume": [
+          0.94,
+          1
         ]
       }
     },
@@ -182,24 +241,20 @@
       "name": "Is love",
       "bars": 16,
       "line": 0,
-      "beat": "full",
-      "fill": "kickout",
+      "beat": "islove",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.9,
+          0.85,
           1
-        ],
-        "decay": [
-          0.7,
-          0.45
         ],
         "accent": [
           0.7,
-          0.9
-        ],
-        "volume": [
-          0.85,
           1
+        ],
+        "decay": [
+          0.75,
+          0.4
         ]
       }
     },
@@ -207,15 +262,19 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "kickclap",
+      "beat": "clap",
       "knobs": {
         "cutoff": [
           1,
           0.1
         ],
         "envMod": [
-          0.75,
+          0.8,
           0.3
+        ],
+        "resonance": [
+          0.9,
+          0.5
         ]
       }
     }

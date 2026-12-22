@@ -13,39 +13,74 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "Monique/Deep Bass",
+      "volume": -14,
+      "play": {
+        "Beat": [
+          "C-2 . . C-2:36 . . . . C-2 . C-2 . . . . ."
+        ],
+        "Busy": [
+          "C-2 . . C-2:36 . . C-2 . C-2 . C-2 . . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Synare/Dub Perc",
+      "volume": -14,
+      "play": {
+        "Beat": [
+          ". . . . . . . C-4 . . . . . . . . | . . . . . . . C-4 . . . . . . C-4 ."
+        ],
+        "Busy": [
+          ". . . . . . . C-4 . . . . . . C-4 ."
+        ]
+      }
+    }
+  ],
   "beats": {
-    "skitter1": [
-      "k------k--k-----",
+    "intro": [
+      "k--k--k---k-k---",
       "",
-      "h-hh-hh-h-hh-hh-"
+      "h-hh-hhh-hh-h-hh"
     ],
-    "skitter2": [
-      "k------k--k-----",
-      "----s-------s-s-",
-      "h-hh-hh-h-hh-hho",
-      "v--v---v--v-v---"
+    "linein": [
+      "k--k--k---k-k---",
+      "----c-------c---",
+      "h-hh-hhh-hh-h-hh"
+    ],
+    "beat": [
+      "k--k--k---k-k---",
+      "----c-------c---",
+      "h-hh-hhh-hh-h-ho",
+      "v-v--v--v--v-v--"
+    ],
+    "down": [
+      "k---------k-----",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "v-v--v--v--v-v--"
     ],
     "busy": [
-      "k--k---k--k---k-",
-      "----s--r----s-sr",
-      "hhhh-hhohhhh-hho",
-      "v--v---v--v-v---"
+      "k--k--k-k-k-k--k",
+      "----c--c----c-c-",
+      "hhhhhhhhhhhhhhho",
+      "v-v--v--v--v-v--"
     ],
-    "thin": [
+    "clavefill": [
+      "k--k--k---------",
+      "----c-----c-cccc",
       "",
-      "---r---r--r---r-",
-      "h-hh-hh-h-hh-hh-",
-      "v--v---v--v-v---"
+      "vvvv-vv-vvvvvvvv"
     ],
-    "rimfill": [
-      "k------k--------",
-      "r-rr-rr-rrrrrrrr"
-    ],
-    "snarefill": [
-      "k------k--k-----",
-      "----s---s-ssssss",
+    "tomfill": [
+      "k---------k-----",
+      "----c-------c---",
       "",
-      "--------------C-"
+      "m--m--m--m-mmmmm"
     ]
   },
   "sections": [
@@ -53,33 +88,33 @@
       "name": "Intro",
       "bars": 4,
       "line": null,
-      "beat": "skitter1",
-      "fill": "rimfill"
+      "beat": "intro",
+      "fill": "tomfill"
     },
     {
       "name": "Line in",
       "bars": 16,
       "line": 0,
-      "beat": "skitter1",
-      "fill": "snarefill",
+      "beat": "linein",
+      "fill": "clavefill",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.6
+          0,
+          0.35
         ],
         "resonance": [
-          0.25,
-          0.55
+          0.2,
+          0.5
         ],
         "envMod": [
-          0.1,
-          0.4
+          0.05,
+          0.25
         ],
-        "decay": 0.45,
-        "accent": 0.6,
+        "decay": 0.3,
+        "accent": 0.5,
         "volume": [
-          0.7,
-          1.0
+          0.75,
+          0.86
         ]
       }
     },
@@ -87,16 +122,24 @@
       "name": "Beat",
       "bars": 16,
       "line": 0,
-      "beat": "skitter2",
-      "fill": "rimfill",
+      "beat": "beat",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.6,
-          0.75
+          0.35,
+          0.6
         ],
         "envMod": [
-          0.4,
-          0.7
+          0.25,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.15
+        ],
+        "volume": [
+          0.86,
+          0.93
         ]
       }
     },
@@ -104,38 +147,71 @@
       "name": "Octave down",
       "bars": 8,
       "line": 0,
+      "beat": "down",
+      "fill": "clavefill",
       "transpose": -12,
-      "beat": "thin",
-      "fill": "snarefill",
       "knobs": {
         "cutoff": [
-          0.75,
-          0.4
-        ],
-        "decay": [
-          0.45,
-          0.8
+          0.7,
+          0.5
         ],
         "resonance": [
-          0.55,
-          0.8
+          0.5,
+          0.9
+        ],
+        "decay": [
+          0.15,
+          0.7
         ]
       }
     },
     {
       "name": "Busy",
-      "bars": 16,
+      "bars": 8,
       "line": 0,
       "beat": "busy",
-      "fill": "rimfill",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.4,
-          0.9
+          0.5,
+          0.85
         ],
         "accent": [
-          0.6,
+          0.5,
+          0.8
+        ],
+        "volume": [
+          0.93,
+          0.98
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 8,
+      "line": 0,
+      "beat": "busy",
+      "fill": "clavefill",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          1
+        ],
+        "envMod": [
+          0.5,
           0.9
+        ],
+        "decay": [
+          0.7,
+          0.3
+        ],
+        "accent": [
+          0.8,
+          1
+        ],
+        "volume": [
+          0.98,
+          1
         ]
       }
     },
@@ -143,19 +219,19 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "skitter1",
+      "beat": "linein",
       "knobs": {
         "cutoff": [
+          1,
+          0.1
+        ],
+        "resonance": [
           0.9,
-          0.2
+          0.45
         ],
         "envMod": [
-          0.7,
+          0.9,
           0.3
-        ],
-        "decay": [
-          0.8,
-          0.4
         ]
       }
     }

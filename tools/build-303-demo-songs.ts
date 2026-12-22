@@ -1,7 +1,7 @@
 /**
  * Builds the 303 demo songs: one .dbx per spec in tools/303-demo-songs/*.json, from a TD-3 .seq (and its .dbi
  * when there is one) in public/data/songs/behringer-td-3. The bassline is the file's; drums, arrangement and
- * knob sweeps come from the spec. How to write a spec: thoughts/spot/briefs/303-demo-songs-howto.md.
+ * knob sweeps come from the spec, the notes of the other parts from 303-demo-parts.ts. How to write a spec: thoughts/spot/briefs/303-demo-songs-howto.md.
  * Usage: npx tsx --tsconfig tsconfig.app.json tools/build-303-demo-songs.ts [--only <spec file name or part of it>]
  * Test: src/lib/song/__tests__/demo303Songs.test.ts
  */
@@ -17,6 +17,7 @@ import { APP_VERSION } from '../src/constants/version';
 import { compressProject } from '../src/lib/projectCompression';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '../src/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '../src/midi/sysex/TD3PatternTranslator';
+import { harmonyOf, partInstrument, partRows, sectionsOf, voicesOf, writtenRows, type PartSpec } from './303-demo-parts';
 
 type Knob = 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent' | 'volume';
 interface Line {
@@ -53,6 +54,8 @@ interface Spec {
   bpmEstimate?: boolean;
   description: string;
   kit: 'TR909' | 'TR808';
+  /** What plays beside the 303 and the drums, each with its own sound, figure and sections (303-demo-parts.ts). */
+  parts: PartSpec[];
   drumVolume?: number;
   /** Channel volume 0 to 100 of the four drum lanes. */
   drumLevels?: number[];
@@ -77,6 +80,15 @@ const KNOB_OF: Record<Knob, (tb: TB303Config) => number> = {
   envMod: (tb) => tb.filterEnvelope.envMod, decay: (tb) => tb.filterEnvelope.decay, accent: (tb) => tb.accent.amount,
   volume: (tb) => tb.volume ?? 1, // before the effects: how hard the 303 drives a distortion
 };
+// Every 303 is driven and echoed: what a song's sourced effects lack of the two is added, ours.
+const DIRT: EffectConfig = { id: 'drive', category: 'tonejs', type: 'Distortion', enabled: true, wet: 100, parameters: { drive: 0.7, oversample: '2x' } };
+const ECHO: EffectConfig = { id: 'echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 40, parameters: { mode: 4, rate: 336, intensity: 0.5, echoVolume: 0.8, reverbVolume: 0.5, bass: 0, treble: 0, bpmSync: 1, syncDivision: '1/8d' } };
+const VOLUME_303 = -3;
+const chain303 = (effects: EffectConfig[]): EffectConfig[] => [
+  ...(effects.some((e) => e.type === 'Distortion') ? [] : [DIRT]),
+  ...effects,
+  ...(effects.some((e) => ['SpaceEcho', 'FeedbackDelay', 'PingPongDelay'].includes(e.type)) ? [] : [ECHO]),
+];
 const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
 
 function sheetSteps(sheet: string): TD3Step[] {
@@ -108,7 +120,8 @@ async function build(spec: Spec): Promise<string> {
     for (const [group, values] of Object.entries(line.tb303 ?? {})) tb303[group] = { ...tb303[group], ...values };
     const instrument = {
       ...base, id: i + 1, name: line.name, tb303: tb303 as unknown as TB303Config,
-      effects: structuredClone(line.effects ?? base.effects).map((e) => ({ ...e, id: `${e.id}-${i + 1}` })),
+      volume: VOLUME_303,
+      effects: structuredClone(chain303(line.effects ?? base.effects)).map((e) => ({ ...e, id: `${e.id}-${i + 1}` })),
     };
     const steps = line.sheet ? sheetSteps(line.sheet) : seqs[i];
     const cells = td3StepsToTrackerCells(steps, TD3_FILE_BASE_OCTAVE).map((cell) => ({ ...cell, instrument: cell.note ? i + 1 : 0 }));
@@ -116,6 +129,11 @@ async function build(spec: Spec): Promise<string> {
   });
   const drumId = lines.length + 1;
   const drums: InstrumentConfig = { id: drumId, name: spec.kit === 'TR909' ? 'TR-909' : 'TR-808', type: 'synth', synthType: spec.kit, effects: [], volume: spec.drumVolume ?? -10, pan: 0 };
+
+  const parts = spec.parts.map((part, i) => partInstrument(part, drumId + 1 + i));
+  for (const part of spec.parts) for (const name of sectionsOf(part)) if (!spec.sections.some((s) => s.name === name)) throw new Error(`${spec.name}: ${part.sound} names no section "${name}"`);
+  const harmonies = lines.map((line) => harmonyOf(line.cells));
+  const playing = spec.sections.filter((s) => s.line !== null);
 
   const moved = [...new Set(spec.sections.flatMap((s) => Object.keys(s.knobs ?? {})))] as Knob[];
   for (const knob of moved) if (!(knob in KNOB_OF)) throw new Error(`${spec.name}: "${knob}" is not a 303 knob the player automates`);
@@ -127,7 +145,7 @@ async function build(spec: Spec): Promise<string> {
 
   const songPatterns: unknown[] = [];
   const automationCurves: AutomationCurve[] = [];
-  for (const section of spec.sections) {
+  for (const [index, section] of spec.sections.entries()) {
     if (section.bars % 4) throw new Error(`${spec.name}: section "${section.name}" is not a multiple of 4 bars`);
     const total = section.bars * 16;
     const lanes = beat(section.beat);
@@ -138,6 +156,8 @@ async function build(spec: Spec): Promise<string> {
       line.knobs[knob] = range[1];
       return { knob, range };
     }));
+    // Where no 303 plays, the parts take the coming line's chords.
+    const harmony = harmonies[section.line ?? spec.sections.slice(index).find((s) => s.line !== null)?.line ?? playing[playing.length - 1].line!];
     for (let p = 0; p < section.bars / 4; p++) {
       const id = `${spec.id}-${songPatterns.length + 1}`;
       const at = (row: number) => p * ROWS + row;
@@ -163,6 +183,14 @@ async function build(spec: Spec): Promise<string> {
           return drum < 0 ? { ...EMPTY } : { ...EMPTY, note: DRUM_C + drum, instrument: drumId };
         }),
       }));
+      spec.parts.forEach((part, n) => {
+        const plays = sectionsOf(part).includes(section.name) && (part.play || part.kind !== 'riser' || p === section.bars / 4 - 1);
+        for (let voice = 0; voice < voicesOf(part); voice++) channels.push({
+          id: `ch-${channels.length + 1}`, name: `${parts[n].name}${voicesOf(part) > 1 ? ` ${voice + 1}` : ''}`, muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
+          instrumentId: parts[n].id, color: '#8b5cf6',
+          rows: part.play ? writtenRows(part.play[section.name]?.[voice], p, parts[n].id) : plays ? partRows(part, voice, harmony, parts[n].id, section.transpose ?? 0) : Array.from({ length: ROWS }, () => ({ ...EMPTY })),
+        });
+      });
       songPatterns.push({ id, name: `${section.name} ${p + 1}`, length: ROWS, channels });
       // Two points a pattern on one straight line through the section: the next pattern carries on where this one ends.
       sweeps.forEach((knobs, channelIndex) => knobs.forEach(({ knob, range: [from, to] }) => automationCurves.push({
@@ -180,9 +208,9 @@ async function build(spec: Spec): Promise<string> {
     metadata: {
       id: spec.id, name: dbi?.song?.title ?? spec.title ?? spec.name, author: dbi?.song?.author ?? spec.author ?? '',
       createdAt: DATE, modifiedAt: DATE, version: '1.0.0',
-      description: `${spec.description} Arrangement and drums by DEViLBOX, not the record's.${spec.bpmEstimate ? ' The tempo is an estimate.' : ''}`,
+      description: `${spec.description} Arrangement, drums and all other parts by DEViLBOX, not the record's.${spec.bpmEstimate ? ' The tempo is an estimate.' : ''}`,
     },
-    bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums],
+    bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums, ...parts],
     patterns: songPatterns, sequence: songPatterns.map((p) => (p as { id: string }).id), patternOrder: songPatterns.map((_, i) => i),
     automationCurves, masterEffects: [],
   }))));

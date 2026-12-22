@@ -12,46 +12,68 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "Synth/Sine Sub",
+      "volume": -14,
+      "play": {
+        "Main": [
+          ". . C#2 . . . C#2:36 . . . C#2 . . . C#2:36 ."
+        ],
+        "Rise": [
+          ". . C#2 . . . C#2 . . . C#2 . . . C#2:36 ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
     ],
-    "kickhat": [
+    "hats": [
       "k---k---k---k---",
       "",
-      "--o---o---o---o-"
+      "hhohhhohhhohhhoh"
     ],
-    "groove": [
-      "k---k---k---k---",
-      "----c-------c---",
-      "h-o-h-o-h-o-h-o-"
-    ],
-    "full": [
+    "trax": [
       "k---k---k---k---",
       "----c-------c---",
       "hhohhhohhhohhhoh",
-      "---v--v---v-v---"
-    ],
-    "hats": [
-      "",
-      "",
-      "hhhhhhhhhhhhhhhh",
       "a-a-a-a-a-a-a-a-"
     ],
-    "roll": [
-      "k---k---k---k---",
-      "s---s---s-s-ssss",
-      "--o---o---o---o-"
-    ],
-    "rollbreak": [
-      "",
-      "s-s-s-s-ssssssss"
-    ],
-    "tomfill": [
+    "jack": [
       "k---k---k---k---",
       "----c-------c---",
-      "h-o-h-o-h-o-h-o-",
-      "--------m-m-g-gg"
+      "hhohhhohhhohhhoh",
+      "b--b--b-b--b--b-"
+    ],
+    "squelch": [
+      "k---k---k---k---",
+      "----c-------c--c",
+      "hhohhhohhhohhhoh",
+      "--m--m----m-m---"
+    ],
+    "break": [
+      "",
+      "----c-------c---",
+      "a-aaa-aaa-aaa-aa",
+      "v--v--v---v-v---"
+    ],
+    "peak": [
+      "k---k---k---k-k-",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "b--b--b-b--b--b-"
+    ],
+    "snroll": [
+      "k---k---k---k---",
+      "s-s-s-ssssssssss",
+      "hhohhhoh--------"
+    ],
+    "clapbreak": [
+      "",
+      "c-c-c-c-cccccccc"
     ]
   },
   "sections": [
@@ -65,33 +87,30 @@
       "name": "Intro hats",
       "bars": 4,
       "line": null,
-      "beat": "kickhat",
-      "fill": "roll"
+      "beat": "hats",
+      "fill": "snroll"
     },
     {
       "name": "303 enters",
       "bars": 16,
       "line": 0,
-      "beat": "groove",
-      "fill": "roll",
+      "beat": "trax",
+      "fill": "snroll",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.5
+          0,
+          0.3
         ],
         "resonance": [
-          0.25,
-          0.8
-        ],
-        "envMod": [
-          0.1,
+          0.2,
           0.5
         ],
+        "envMod": 0.05,
         "decay": 0.3,
-        "accent": 0.6,
+        "accent": 0.3,
         "volume": [
-          0.7,
-          1.0
+          0.75,
+          0.85
         ]
       }
     },
@@ -99,16 +118,20 @@
       "name": "Main",
       "bars": 16,
       "line": 0,
-      "beat": "full",
-      "fill": "tomfill",
+      "beat": "jack",
+      "fill": "snroll",
       "knobs": {
         "cutoff": [
-          0.5,
-          0.9
+          0.3,
+          0.55
         ],
         "envMod": [
-          0.5,
-          0.75
+          0.05,
+          0.4
+        ],
+        "decay": [
+          0.3,
+          0.45
         ]
       }
     },
@@ -116,20 +139,20 @@
       "name": "Squelch",
       "bars": 16,
       "line": 0,
-      "beat": "full",
-      "fill": "roll",
+      "beat": "squelch",
+      "fill": "snroll",
       "knobs": {
-        "cutoff": [
-          0.9,
-          0.35
-        ],
         "resonance": [
-          0.8,
-          1
+          0.5,
+          0.95
         ],
-        "decay": [
+        "cutoff": [
+          0.55,
+          0.75
+        ],
+        "accent": [
           0.3,
-          0.8
+          0.7
         ]
       }
     },
@@ -137,16 +160,16 @@
       "name": "Break",
       "bars": 8,
       "line": 0,
-      "beat": "hats",
-      "fill": "rollbreak",
+      "beat": "break",
+      "fill": "clapbreak",
       "knobs": {
         "cutoff": [
-          0.35,
+          0.75,
           0.2
         ],
-        "accent": [
-          0.6,
-          1
+        "decay": [
+          0.45,
+          0.8
         ]
       }
     },
@@ -154,16 +177,20 @@
       "name": "Rise",
       "bars": 16,
       "line": 0,
-      "beat": "full",
-      "fill": "tomfill",
+      "beat": "jack",
+      "fill": "snroll",
       "knobs": {
         "cutoff": [
           0.2,
-          1
+          0.85
         ],
-        "decay": [
-          0.8,
-          0.4
+        "envMod": [
+          0.4,
+          0.8
+        ],
+        "volume": [
+          0.85,
+          1
         ]
       }
     },
@@ -171,16 +198,20 @@
       "name": "Peak",
       "bars": 8,
       "line": 0,
-      "beat": "full",
-      "fill": "roll",
+      "beat": "peak",
+      "fill": "snroll",
       "knobs": {
-        "envMod": [
-          0.75,
+        "cutoff": [
+          0.85,
           1
         ],
-        "resonance": [
-          1,
-          0.85
+        "decay": [
+          0.8,
+          0.3
+        ],
+        "accent": [
+          0.7,
+          1
         ]
       }
     },
@@ -188,14 +219,14 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "kickhat",
+      "beat": "hats",
       "knobs": {
         "cutoff": [
           1,
-          0.1
+          0.05
         ],
-        "envMod": [
-          1,
+        "resonance": [
+          0.95,
           0.4
         ]
       }

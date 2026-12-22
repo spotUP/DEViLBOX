@@ -11,48 +11,73 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "MonoSynth/808 Sub",
+      "volume": -14,
+      "play": {
+        "Deep": [
+          ". . . . A-1 . . . . . . . A-1 . . ."
+        ],
+        "Warm": [
+          ". . . . A-1 . . . . A-1:36 . . A-1 . . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "CalfMono/Square Lead",
+      "volume": -14,
+      "play": {
+        "Deep": [
+          ". A-4 . . . . . . . A-4 . . . . . . | . A-4 . . A-4 . . . . A-4 . . A-4:36 . . ."
+        ],
+        "Warm": [
+          ". A-4 . . A-4 . . . . A-4 . . A-4:36 . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
-    "kick": [
+    "deepkick": [
       "k---k---k---k---",
       "",
-      "",
-      "a-a-a-a-a-a-a-a-"
+      "a-aaa-aaa-aaa-aa"
     ],
     "rim": [
       "k---k---k---k---",
-      "--r--r----r--r--",
-      "",
-      "a-a-a-a-a-a-a-a-"
+      "--r-----r--r----",
+      "a-aaa-aaa-aaa-aa"
     ],
     "deep": [
       "k---k---k---k---",
-      "--r--r--c-r--r--",
-      "--o---o---o---o-",
-      "g--g-g--g--g-gg-"
+      "--r-----r--r----",
+      "a-aaa-aaa-aaa-aa",
+      "---g-gg----g-g-g"
     ],
     "warm": [
-      "k---k---k---k---",
+      "k---k--kk---k---",
       "----c-------c---",
-      "h-ohh-ohh-ohh-oh",
-      "g--g-g--g--g-gg-"
+      "a-oaa-oaa-oaa-oa",
+      "---g-gg----g-g-g"
     ],
     "congas": [
       "",
-      "--r--r----r--r--",
-      "a-a-a-a-a-a-a-a-",
-      "g-gg-g-gg-gg-ggg"
+      "--r-----r--r----",
+      "",
+      "g--g-gg-g--g-ggg"
     ],
     "congafill": [
-      "k---k---k---k---",
-      "----c-------c---",
-      "",
-      "g-g-ggg-g-gggggg"
-    ],
-    "tomfill": [
       "k-------k-------",
       "",
       "",
-      "m--m--m-m-m-mmmm"
+      "g-g-gg-gg-gggggg"
+    ],
+    "rimfill": [
+      "k---k---k---k---",
+      "r--r--r--r--rrrr",
+      "a-aaa-aaa-aaa-aa"
     ]
   },
   "sections": [
@@ -60,15 +85,14 @@
       "name": "Intro",
       "bars": 8,
       "line": null,
-      "beat": "kick",
-      "fill": "congafill"
+      "beat": "deepkick"
     },
     {
       "name": "Rimshot",
       "bars": 4,
       "line": null,
       "beat": "rim",
-      "fill": "congafill"
+      "fill": "rimfill"
     },
     {
       "name": "Line in",
@@ -78,22 +102,25 @@
       "fill": "congafill",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.5
+          0,
+          0.3
         ],
         "resonance": [
-          0.25,
-          0.6
+          0.2,
+          0.45
         ],
         "envMod": [
-          0.1,
-          0.6
+          0.05,
+          0.25
         ],
-        "decay": 0.5,
-        "accent": 0.7,
+        "decay": [
+          0.3,
+          0.45
+        ],
+        "accent": 0.4,
         "volume": [
-          0.7,
-          1.0
+          0.75,
+          0.84
         ]
       }
     },
@@ -102,15 +129,23 @@
       "bars": 16,
       "line": 0,
       "beat": "deep",
-      "fill": "tomfill",
+      "fill": "rimfill",
       "knobs": {
-        "envMod": [
-          0.6,
-          0.8
+        "cutoff": [
+          0.3,
+          0.55
         ],
-        "resonance": [
-          0.6,
-          0.75
+        "envMod": [
+          0.25,
+          0.5
+        ],
+        "accent": [
+          0.4,
+          0.6
+        ],
+        "volume": [
+          0.84,
+          0.9
         ]
       }
     },
@@ -119,32 +154,69 @@
       "bars": 8,
       "line": 0,
       "beat": "congas",
-      "fill": "tomfill",
+      "fill": "congafill",
       "knobs": {
         "cutoff": [
-          0.5,
-          0.3
+          0.65,
+          0.4
+        ],
+        "resonance": [
+          0.45,
+          0.8
         ],
         "decay": [
-          0.5,
-          0.85
+          0.45,
+          0.75
         ]
       }
     },
     {
       "name": "Warm",
-      "bars": 16,
+      "bars": 8,
+      "line": 0,
+      "beat": "warm",
+      "fill": "rimfill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.8
+        ],
+        "envMod": [
+          0.5,
+          0.7
+        ],
+        "volume": [
+          0.9,
+          0.96
+        ]
+      }
+    },
+    {
+      "name": "Scream",
+      "bars": 8,
       "line": 0,
       "beat": "warm",
       "fill": "congafill",
       "knobs": {
         "cutoff": [
-          0.3,
-          0.75
+          0.8,
+          1
+        ],
+        "resonance": [
+          0.8,
+          0.92
         ],
         "accent": [
-          0.7,
+          0.6,
           0.95
+        ],
+        "decay": [
+          0.75,
+          0.35
+        ],
+        "volume": [
+          0.96,
+          1
         ]
       }
     },
@@ -155,16 +227,16 @@
       "beat": "rim",
       "knobs": {
         "cutoff": [
-          0.75,
-          0.2
+          1,
+          0.08
         ],
         "envMod": [
-          0.8,
-          0.3
+          0.7,
+          0.2
         ],
-        "decay": [
-          0.85,
-          0.4
+        "resonance": [
+          0.92,
+          0.5
         ]
       }
     }

@@ -62,62 +62,105 @@
       "source": "Seven Nation Acid (Part 7)"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "ZynAddSubFX/Analog Bass",
+      "volume": -14,
+      "play": {
+        "Part 2": [
+          ". . . . C-2 . C-2:30 . . . . . B-1 . B-1:30 ."
+        ],
+        "Part 3": [
+          ". . E-1 . E-1 . . . . . . . E-1 . . ."
+        ],
+        "Part 4": [
+          ". C-2 . . . . . . . . B-1 . B-1 . . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "MetalSynth/Metal Hit",
+      "volume": -14,
+      "play": {
+        "Part 3": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . C-4 . . . . . . ."
+        ],
+        "Part 4": [
+          ". . . . . . . . . . . . . . . . . . . . C-4 . . . C-4 . . . . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "NoiseSynth/Noise Riser",
+      "volume": -14,
+      "play": {
+        "Part 6": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . C-4 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "stomp": [
       "k---k---k---k---",
       "",
       "",
-      "l---l---l---l---"
+      "--l---l---l-l---"
     ],
-    "stompsnare": [
+    "s2": [
       "k---k---k---k---",
-      "----s-------s---",
+      "----c-------c---",
       "",
-      "l-------l-------"
+      "--l---l---l-l---"
     ],
-    "rock": [
+    "s3": [
       "k---k---k---k---",
       "----s-------s---",
-      "h-h-h-h-h-h-h-h-"
+      "h---h-h-h---h-h-",
+      "--l---l---l-l---"
     ],
-    "rockcrash": [
+    "s4": [
       "k---k---k---k---",
-      "----s-------s---",
+      "----s--s----s---",
+      "h---h-h-h---h-h-",
+      "--l---l-m-l-l---"
+    ],
+    "s5": [
+      "k---k---k---k---",
+      "",
       "h-h-h-h-h-h-h-h-",
-      "C---------------------------------------------------------------"
+      "--l---l---l-l---"
     ],
-    "eights": [
-      "k-k-k-k-k-k-k-k-",
-      "----s-------s---",
-      "o---o---o---o---"
+    "s6": [
+      "k---k---k---k---",
+      "s-------s---s-s-",
+      "h-h-h-h-h-h-h-h-",
+      "--l---l---l-l---"
     ],
-    "eightsroll": [
-      "k-k-k-k-k-k-k-k-",
-      "s-s-s-s-s-s-s-s-",
-      "o---o---o---o---",
-      "C---------------C---------------C---------------C-------l-l-m-t-"
-    ],
-    "peak": [
+    "s7": [
       "k---k---k---k---",
       "----s-------s---",
-      "h-o-h-o-h-o-h-o-",
-      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+      "h---h-h-h---h-h-",
+      "R-R-R-R-R-R-R-R-"
+    ],
+    "end": [
+      "k---k---k---k---",
+      "",
+      "",
+      "C---------------------------------------------------------------"
     ],
     "tomfill": [
       "k---k---k---k---",
-      "----s-------s-ss",
+      "----s-------ssss",
       "",
-      "l-l-l-l-m-m-t-t-"
+      "l-l-l-l-m-m-t-tt"
     ],
-    "snareroll": [
+    "roll": [
       "k---k---k---k---",
-      "s---s---s-s-ssss"
-    ],
-    "crashstop": [
-      "k---------------",
-      "s---------------",
-      "",
-      "C---------------"
+      "s-s-s-s-ssssssss"
     ]
   },
   "sections": [
@@ -128,38 +171,32 @@
       "beat": "stomp"
     },
     {
-      "name": "Stomp and snare",
+      "name": "Stomp and clap",
       "bars": 4,
       "line": null,
-      "beat": "stompsnare",
+      "beat": "s2",
       "fill": "tomfill"
     },
     {
       "name": "Part 1",
       "bars": 16,
       "line": 0,
-      "beat": "stompsnare",
+      "beat": "stomp",
       "fill": "tomfill",
       "knobs": {
         "cutoff": [
           0,
-          0.55
+          0.3
         ],
         "resonance": [
-          0.2,
-          0.6
-        ],
-        "envMod": [
-          0.05,
-          0.35
-        ],
-        "decay": [
           0.3,
-          0.8
+          0.5
         ],
-        "accent": 0.4,
+        "envMod": 0.05,
+        "decay": 0.6,
+        "accent": 0.3,
         "volume": [
-          0.7,
+          0.75,
           0.85
         ]
       }
@@ -168,149 +205,116 @@
       "name": "Part 2",
       "bars": 16,
       "line": 1,
-      "beat": "rock",
-      "fill": "snareroll",
+      "beat": "s2",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0,
-          0.65
+          0.25,
+          0.45
         ],
-        "resonance": [
-          0.2,
-          0.6
-        ],
-        "envMod": [
-          0.05,
-          0.35
-        ],
+        "resonance": 0.5,
+        "envMod": 0.1,
         "decay": [
-          0.3,
+          0.6,
           0.8
         ],
-        "accent": 0.4,
-        "volume": [
-          0.7,
-          0.85
-        ]
+        "accent": 0.3,
+        "volume": 0.85
       }
     },
     {
       "name": "Part 3",
       "bars": 16,
       "line": 2,
-      "beat": "rockcrash",
+      "beat": "s3",
       "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0,
-          0.8
+          0.3,
+          0.55
         ],
         "resonance": [
-          0.2,
-          0.75
+          0.5,
+          0.65
         ],
         "envMod": [
-          0.05,
-          0.6
+          0.15,
+          0.45
         ],
-        "decay": [
-          0.3,
-          0.7
-        ],
-        "accent": 0.5,
-        "volume": [
-          0.7,
-          0.85
-        ]
+        "decay": 0.6,
+        "accent": 0.3,
+        "volume": 0.88
       }
     },
     {
       "name": "Part 4",
       "bars": 16,
       "line": 3,
-      "beat": "rockcrash",
-      "fill": "snareroll",
+      "beat": "s4",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0,
-          0.5
-        ],
-        "resonance": [
-          0.2,
-          0.85
-        ],
-        "envMod": [
-          0.05,
+          0.4,
           0.6
         ],
+        "resonance": 0.6,
+        "envMod": 0.3,
         "decay": [
-          0.3,
+          0.7,
           0.9
         ],
-        "accent": 0.5,
-        "volume": [
-          0.7,
-          0.85
-        ]
+        "accent": [
+          0.3,
+          0.6
+        ],
+        "volume": 0.9
       }
     },
     {
       "name": "Part 5",
       "bars": 16,
       "line": 4,
-      "beat": "eights",
+      "beat": "s5",
       "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0,
-          0.7
-        ],
-        "resonance": [
           0.2,
-          0.7
-        ],
-        "envMod": [
-          0.05,
           0.6
         ],
-        "decay": [
+        "resonance": [
+          0.7,
+          0.85
+        ],
+        "envMod": [
           0.3,
           0.5
         ],
-        "accent": 0.5,
-        "volume": [
-          0.7,
-          0.85
-        ]
+        "decay": 0.4,
+        "accent": 0.4,
+        "volume": 0.92
       }
     },
     {
       "name": "Part 6",
       "bars": 16,
       "line": 5,
-      "beat": "eightsroll",
-      "fill": "snareroll",
+      "beat": "s6",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
-          0,
-          0.95
+          0.5,
+          0.85
         ],
-        "resonance": [
-          0.2,
-          0.9
-        ],
+        "resonance": 0.8,
         "envMod": [
-          0.05,
-          0.8
+          0.5,
+          0.75
         ],
-        "decay": [
-          0.3,
-          0.5
-        ],
+        "decay": 0.4,
         "accent": 0.5,
         "volume": [
-          0.7,
-          0.85
+          0.95,
+          1
         ]
       }
     },
@@ -318,41 +322,31 @@
       "name": "Part 7",
       "bars": 16,
       "line": 6,
-      "beat": "peak",
+      "beat": "s7",
       "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0,
-          0.9
+          0.6,
+          1
         ],
         "resonance": [
-          0.2,
-          0.85
+          0.85,
+          0.95
         ],
-        "envMod": [
-          0.05,
-          0.8
-        ],
-        "decay": [
-          0.3,
-          0.5
-        ],
+        "envMod": 0.6,
+        "decay": 0.35,
         "accent": [
           0.6,
           0.9
         ],
-        "volume": [
-          0.7,
-          1
-        ]
+        "volume": 1
       }
     },
     {
       "name": "End",
       "bars": 4,
       "line": null,
-      "beat": "stomp",
-      "fill": "crashstop"
+      "beat": "end"
     }
   ]
 }

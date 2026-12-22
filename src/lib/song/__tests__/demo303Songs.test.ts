@@ -19,6 +19,9 @@ interface Spec {
   source: string;
   bpm?: number;
   kit: string;
+  /** The owner's words for a song whose parts stay as they are, outside the rules for a lead. */
+  keepParts?: string;
+  parts: Array<{ kind: 'bass' | 'chord' | 'melody' | 'riser'; sound: string; steps?: string; play?: Record<string, string[]> }>;
   lines: Array<{ source?: string; sheet?: string; tb303?: Record<string, unknown>; effects?: Array<{ type: string; parameters: unknown }> }>;
   sections: Array<{ name: string; bars: number; line: number | null; transpose?: number }>;
 }
@@ -60,20 +63,32 @@ describe.each(specs)('303 demo song $name', (spec) => {
     expect(bars).toBeGreaterThanOrEqual(32);
     expect(bars * 240 / bpm!).toBeGreaterThanOrEqual(110);
     expect(song.extras!.masterEffects).toEqual([]);
-    expect(song.metadata.description).toContain("Arrangement and drums by DEViLBOX, not the record's");
+    expect(song.metadata.description).toContain("Arrangement, drums and all other parts by DEViLBOX, not the record's");
 
-    // One 303 per line with the .dbi's knobs and effects, then the drum machine.
-    expect(song.instruments.map((i) => i.synthType)).toEqual([...lines.map(() => 'TB303'), spec.kit]);
+    // One 303 per line with the .dbi's knobs, then the drum machine, then the song's own parts.
+    const drumId = lines.length + 1;
+    expect(song.instruments.slice(0, drumId).map((i) => i.synthType)).toEqual([...lines.map(() => 'TB303'), spec.kit]);
+    expect(song.instruments.map((i) => i.id)).toEqual(Array.from({ length: drumId + spec.parts.length }, (_, i) => i + 1));
+    // Every 303 is driven and has an echo, and keeps the effects its spec or .dbi names, in order.
+    spec.lines.forEach((line, i) => {
+      const chain = song.instruments[i].effects;
+      expect(chain.some((e) => e.type === 'Distortion')).toBe(true);
+      expect(chain.some((e) => ['SpaceEcho', 'FeedbackDelay', 'PingPongDelay'].includes(e.type))).toBe(true);
+      const named = line.effects ?? dbi?.instrument.effects ?? [];
+      expect(chain.filter((e) => named.some((n) => n.type === e.type)).map((e) => [e.type, e.parameters])).toEqual(named.map((e) => [e.type, e.parameters]));
+    });
     if (dbi) {
       spec.lines.forEach((line, i) => {
         if (!line.tb303) expect(song.instruments[i].tb303).toEqual(dbi.instrument.tb303);
-        expect(song.instruments[i].effects.map((e) => [e.type, e.parameters])).toEqual((line.effects ?? dbi.instrument.effects).map((e) => [e.type, e.parameters]));
       });
     }
 
     // Every 303 step, section by section; only the section's line plays.
     const sectionOf = spec.sections.flatMap((s) => Array.from({ length: s.bars / 4 }, () => s));
     let drumPatterns = 0;
+    const held = spec.parts.map(() => 0);
+    const heard = spec.parts.map(() => 0);
+    const partOfLane = spec.parts.flatMap((part, i) => Array.from({ length: part.play ? Math.max(...Object.values(part.play).map((v) => v.length)) : part.kind === 'chord' ? 3 : 1 }, () => i));
     song.patterns.forEach((pattern, p) => {
       const section = sectionOf[p];
       lines.forEach((line, i) => {
@@ -84,11 +99,53 @@ describe.each(specs)('303 demo song $name', (spec) => {
         expect(new Set(rows.filter((r) => r.note).map((r) => r.instrument)).size).toBeLessThanOrEqual(1);
         for (const r of rows) if (r.note) expect(r.instrument).toBe(i + 1);
       });
-      const drumNotes = pattern.channels.slice(lines.length).flatMap((c) => c.rows.filter((r) => r.note));
-      for (const r of drumNotes) expect(r.instrument).toBe(lines.length + 1);
+      const drumNotes = pattern.channels.slice(lines.length, lines.length + 4).flatMap((c) => c.rows.filter((r) => r.note));
+      for (const r of drumNotes) expect(r.instrument).toBe(drumId);
       if (drumNotes.length > 0) drumPatterns++;
+      const partLanes = pattern.channels.slice(lines.length + 4);
+      expect(partLanes).toHaveLength(partOfLane.length);
+      partLanes.forEach((channel, lane) => {
+        const part = partOfLane[lane];
+        let sounding = false;
+        let rowsHeld = 0;
+        for (const r of channel.rows) {
+          if (r.note === 97) sounding = false;
+          else if (r.note) {
+            sounding = true;
+            expect(r.instrument).toBe(drumId + 1 + part);
+            expect(r.note >= 13 && r.note <= 96).toBe(true);
+          }
+          if (sounding) rowsHeld++;
+        }
+        expect(sounding, `${pattern.name}, ${spec.parts[part].sound} is still held at the pattern's end`).toBe(false);
+        if (lane === partOfLane.indexOf(part)) {
+          held[part] += rowsHeld;
+          if (rowsHeld) heard[part]++;
+        }
+      });
     });
     expect(drumPatterns).toBeGreaterThanOrEqual(song.patterns.length * 0.75);
+    // A chord never lies over the whole song: it sounds in at most half the patterns and a third of the rows.
+    spec.parts.forEach((part, i) => {
+      expect(heard[i], `${part.sound} is heard`).toBeGreaterThan(0);
+      if (part.kind !== 'chord') return;
+      expect(heard[i], part.sound).toBeLessThanOrEqual(song.patterns.length / 2);
+      expect(held[i], part.sound).toBeLessThanOrEqual(song.patterns.length * 64 / 3);
+    });
+    expect(spec.parts.some((part) => part.kind === 'bass')).toBe(true);
+    // Acid is rhythm: a lead is monotonic and repetitive, one or two notes and at most two different bars a section (owner, 2026-12-22).
+    expect(spec.parts.length).toBeLessThanOrEqual(3);
+    for (const part of spec.parts) {
+      if (spec.keepParts || (part.kind !== 'bass' && part.kind !== 'melody')) continue;
+      for (const [section, voices] of Object.entries(part.play ?? {})) {
+        const steps = voices.map((voice) => voice.split(/[\s|]+/).filter(Boolean));
+        const pitches = new Set(steps.flat().filter((step) => /^[A-G]/.test(step)).map((step) => step.split(':')[0]));
+        expect(pitches.size, `${part.sound} plays a tune in ${section}`).toBeLessThanOrEqual(part.kind === 'bass' ? 4 : 2);
+        if (part.kind !== 'melody') continue;
+        const bars = new Set(steps.flatMap((voice) => voice.flatMap((_, k) => (k % 16 ? [] : [voice.slice(k, k + 16).join(' ')]))));
+        expect([...bars].filter((bar) => /[A-G]/.test(bar)).length, `${part.sound} does not repeat in ${section}`).toBeLessThanOrEqual(2);
+      }
+    }
     // Each line gets at least 16 bars at a stretch.
     lines.forEach((_, i) => expect(Math.max(...spec.sections.filter((s) => s.line === i).map((s) => s.bars))).toBeGreaterThanOrEqual(16));
 
@@ -117,4 +174,10 @@ describe.each(specs)('303 demo song $name', (spec) => {
     }
     expect(moving).toBeGreaterThanOrEqual(8);
   });
+});
+
+it('no two 303 demo songs share a figure', () => {
+  const parts = specs.flatMap((spec) => spec.parts);
+  const figures = parts.flatMap((part) => (part.play ? [Object.values(part.play).flat().join('/')] : part.steps ?? []));
+  expect(figures.filter((x, i) => figures.indexOf(x) !== i)).toEqual([]);
 });

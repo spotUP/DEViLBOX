@@ -25,46 +25,84 @@
       ]
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Deep Sub",
+      "volume": -14,
+      "play": {
+        "Groove": [
+          ". A#1:36 . A#1 . . . . . A#1:36 . . A#1 . . ."
+        ],
+        "Snares": [
+          ". A#1:36 . A#1 . . . . . A#1:36 . . A#1 . . . | . A#1:36 . A#1 . . . A#1 . A#1:36 . . A#1 . . ."
+        ],
+        "After": [
+          ". A#1:36 . A#1 . . . . . A#1:36 . . A#1 . . ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "NoiseSynth/Noise Riser",
+      "volume": -14,
+      "play": {
+        "Snare roll": [
+          ". . . . . . . . . . . . . . . . A#4 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
     ],
-    "kickhat": [
+    "hats": [
       "k---k---k---k---",
       "",
       "--o---o---o---o-"
+    ],
+    "closed": [
+      "k---k---k---k---",
+      "",
+      "h-o-h-o-h-o-h-o-"
     ],
     "groove": [
       "k---k---k---k---",
       "----c-------c---",
-      "h-o-hho-h-o-hho-"
+      "h-ohh-ohh-ohh-oh"
     ],
     "snares": [
       "k---k---k---k---",
-      "----c--s----c-ss",
-      "h-o-hho-h-o-hho-",
-      "C---------------------------------------------------------------"
+      "----c--s-s--c--s",
+      "h-ohh-ohh-ohh-oh"
+    ],
+    "break": [
+      "",
+      "-------s-s-----s",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "rolling": [
+      "",
+      "s---s---s---s---s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "hhhhhhhhhhhhhhhh"
     ],
     "peak": [
       "k---k---k---k---",
-      "----c--s----c-ss",
-      "h-o-hho-h-o-hho-",
-      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+      "----c--s-s--c--s",
+      "h-ohh-ohh-ohh-oh",
+      "C-R-R-R---R-R-R---R-R-R---R-R-R---R-R-R---R-R-R---R-R-R---R-R-R-"
     ],
-    "hats": [
-      "",
-      "",
-      "h-o-hho-h-o-hho-"
-    ],
-    "longroll": [
-      "",
-      "s-------s-------s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
-      "h-o-hho-h-o-hho-"
-    ],
-    "fill": [
+    "roll": [
       "k---k---k---k---",
-      "s--s--s-s-s-ssss",
+      "s-s-s-s-ssssssss",
       "--o---o---o---o-"
+    ],
+    "tomroll": [
+      "k---k---k---k---",
+      "--------s-s-ssss",
+      "",
+      "t-t-m-m-l-l-l-l-"
     ]
   },
   "sections": [
@@ -78,14 +116,15 @@
       "name": "Hats",
       "bars": 4,
       "line": null,
-      "beat": "kickhat",
-      "fill": "fill"
+      "beat": "hats",
+      "fill": "roll"
     },
     {
       "name": "Closed",
       "bars": 16,
       "line": 0,
-      "beat": "kickhat",
+      "beat": "closed",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
           0,
@@ -93,16 +132,17 @@
         ],
         "resonance": [
           0.2,
-          0.35
+          0.6
         ],
         "envMod": [
           0.05,
-          0.2
+          0.15
         ],
         "decay": 0.3,
+        "accent": 0.5,
         "volume": [
-          0.42,
-          0.6
+          0.75,
+          0.83
         ]
       }
     },
@@ -111,27 +151,19 @@
       "bars": 16,
       "line": 0,
       "beat": "groove",
-      "fill": "fill",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
           0.3,
-          0.6
-        ],
-        "envMod": [
-          0.2,
-          0.7
-        ],
-        "resonance": [
-          0.35,
-          0.7
-        ],
-        "decay": [
-          0.3,
           0.5
         ],
+        "envMod": [
+          0.15,
+          0.45
+        ],
         "volume": [
-          0.6,
-          0.8
+          0.83,
+          0.9
         ]
       }
     },
@@ -140,14 +172,19 @@
       "bars": 16,
       "line": 0,
       "beat": "snares",
+      "fill": "tomroll",
       "knobs": {
         "cutoff": [
+          0.5,
+          0.72
+        ],
+        "resonance": [
           0.6,
           0.8
         ],
-        "resonance": [
-          0.7,
-          0.85
+        "accent": [
+          0.5,
+          0.7
         ]
       }
     },
@@ -155,15 +192,19 @@
       "name": "Break",
       "bars": 8,
       "line": 0,
-      "beat": "hats",
+      "beat": "break",
       "knobs": {
         "cutoff": [
-          0.8,
-          0.4
+          0.72,
+          0.45
         ],
         "decay": [
-          0.5,
-          0.9
+          0.3,
+          0.8
+        ],
+        "envMod": [
+          0.45,
+          0.3
         ]
       }
     },
@@ -171,11 +212,19 @@
       "name": "Snare roll",
       "bars": 4,
       "line": 0,
-      "beat": "longroll",
+      "beat": "rolling",
       "knobs": {
         "cutoff": [
-          0.4,
-          0.7
+          0.45,
+          0.8
+        ],
+        "resonance": [
+          0.8,
+          0.95
+        ],
+        "volume": [
+          0.9,
+          0.97
         ]
       }
     },
@@ -184,17 +233,26 @@
       "bars": 16,
       "line": 0,
       "beat": "peak",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
+          0.8,
+          1
+        ],
+        "envMod": [
+          0.3,
+          0.9
+        ],
+        "accent": [
           0.7,
           1
         ],
-        "accent": [
-          0.5,
-          0.7
+        "decay": [
+          0.8,
+          0.4
         ],
         "volume": [
-          0.8,
+          0.97,
           1
         ]
       }
@@ -203,20 +261,20 @@
       "name": "After",
       "bars": 12,
       "line": 0,
-      "beat": "snares",
-      "fill": "fill",
+      "beat": "groove",
+      "fill": "tomroll",
       "knobs": {
-        "decay": [
-          0.9,
-          0.4
-        ],
-        "resonance": [
-          0.85,
-          0.7
-        ],
-        "volume": [
+        "cutoff": [
           1,
-          0.8
+          0.6
+        ],
+        "envMod": [
+          0.9,
+          0.5
+        ],
+        "decay": [
+          0.4,
+          0.25
         ]
       }
     },
@@ -224,11 +282,15 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "kickhat",
+      "beat": "hats",
       "knobs": {
         "cutoff": [
-          1,
-          0.1
+          0.6,
+          0.05
+        ],
+        "resonance": [
+          0.95,
+          0.5
         ]
       }
     }

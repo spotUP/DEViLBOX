@@ -23,11 +23,52 @@
       }
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Fat Bass",
+      "volume": -14,
+      "play": {
+        "Gallop": [
+          ". E-1 . . . E-1 . . . . . . . E-1 . ."
+        ],
+        "Trance": [
+          ". E-1 . . . E-1 . . . . . . . E-1:32 . ."
+        ],
+        "And a trout": [
+          ". E-1 . . . E-1:32 . . . . . . . E-1 . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "CalfMono/Square Lead",
+      "volume": -14,
+      "play": {
+        "Trance": [
+          "E-4 . . E-4:24 . . E-4 . . E-4:24 . . E-4 . . . . . E-4 . . E-4:24 . . E-4 . . E-4:24 . . E-4 ."
+        ],
+        "And a trout": [
+          "E-4 . . E-4:24 . . E-4 . . E-4:24 . . E-4 . . . . . E-4 . . E-4:24 . . E-4 . . E-4:24 . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "riser",
+      "sound": "NoiseSynth/Noise Riser",
+      "volume": -14,
+      "play": {
+        "Roll": [
+          "C-4 = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = ."
+        ]
+      }
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
     ],
-    "offbeat": [
+    "off": [
       "k---k---k---k---",
       "",
       "--o---o---o---o-"
@@ -35,44 +76,33 @@
     "gallop": [
       "k---k---k---k---",
       "",
-      "h-ohh-ohh-ohh-oh"
+      "-hoh-hoh-hoh-hoh"
     ],
     "trance": [
       "k---k---k---k---",
       "----c-------c---",
-      "h-ohh-ohh-ohh-oh",
+      "-hoh-hoh-hoh-hoh",
       "C---------------------------------------------------------------"
+    ],
+    "bd": [
+      "",
+      "-------r-------r",
+      "-hoh-hoh-hoh-hoh"
+    ],
+    "rollb": [
+      "",
+      "s-------s-------s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss"
     ],
     "moons": [
       "k---k---k---k---",
       "----c-------c---",
-      "h-ohh-ohh-ohh-oh",
-      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+      "-hoh-hoh-hoh-hoh",
+      "R-R-R-R-R-R-R-R-"
     ],
-    "float": [
-      "",
-      "",
-      "",
-      "R-------R-------"
-    ],
-    "floathat": [
-      "",
-      "",
-      "--o---o---o---o-",
-      "R-------R-------"
-    ],
-    "longroll": [
-      "",
-      "s-------s-------s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
-      "--o---o---o---o-"
-    ],
-    "crash": [
+    "roll": [
       "k---k---k---k---",
-      "------------ssss",
+      "s---s---s-s-ssss",
       "--o---o---o---o-"
-    ],
-    "hush": [
-      "k---k---k-------"
     ]
   },
   "sections": [
@@ -86,35 +116,29 @@
       "name": "Off-beat",
       "bars": 4,
       "line": null,
-      "beat": "offbeat",
-      "fill": "crash"
+      "beat": "off",
+      "fill": "roll"
     },
     {
       "name": "Line under water",
       "bars": 16,
       "line": 0,
-      "beat": "offbeat",
-      "fill": "crash",
+      "beat": "off",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
           0,
-          0.4
+          0.25
         ],
         "resonance": [
-          0.2,
+          0.3,
           0.6
         ],
-        "envMod": [
-          0.05,
-          0.5
-        ],
-        "decay": [
-          0.3,
-          0.4
-        ],
-        "accent": 0.5,
+        "envMod": 0.1,
+        "decay": 0.4,
+        "accent": 0.3,
         "volume": [
-          0.7,
+          0.75,
           0.85
         ]
       }
@@ -124,15 +148,15 @@
       "bars": 16,
       "line": 0,
       "beat": "gallop",
-      "fill": "crash",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.4,
-          0.65
+          0.25,
+          0.5
         ],
         "envMod": [
-          0.5,
-          0.7
+          0.1,
+          0.45
         ]
       }
     },
@@ -141,19 +165,19 @@
       "bars": 16,
       "line": 0,
       "beat": "trance",
-      "fill": "hush",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
-          0.65,
-          0.85
-        ],
-        "resonance": [
-          0.6,
-          0.85
-        ],
-        "accent": [
           0.5,
           0.75
+        ],
+        "decay": [
+          0.4,
+          0.3
+        ],
+        "accent": [
+          0.3,
+          0.6
         ]
       }
     },
@@ -161,19 +185,19 @@
       "name": "Breakdown",
       "bars": 12,
       "line": 0,
-      "beat": "float",
+      "beat": "bd",
       "knobs": {
         "cutoff": [
-          0.85,
-          0.15
+          0.75,
+          0.1
         ],
         "decay": [
-          0.4,
-          0.95
+          0.3,
+          0.9
         ],
-        "envMod": [
-          0.7,
-          0.4
+        "resonance": [
+          0.6,
+          0.8
         ]
       }
     },
@@ -181,15 +205,15 @@
       "name": "Roll",
       "bars": 4,
       "line": 0,
-      "beat": "longroll",
+      "beat": "rollb",
       "knobs": {
         "cutoff": [
-          0.15,
+          0.1,
           0.6
         ],
         "envMod": [
-          0.4,
-          0.7
+          0.45,
+          0.8
         ]
       }
     },
@@ -198,36 +222,19 @@
       "bars": 16,
       "line": 0,
       "beat": "moons",
-      "fill": "crash",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
           0.6,
           1
         ],
         "resonance": [
-          0.85,
+          0.8,
           0.95
         ],
         "decay": [
-          0.95,
-          0.5
-        ]
-      }
-    },
-    {
-      "name": "And a trout",
-      "bars": 8,
-      "line": 0,
-      "beat": "moons",
-      "fill": "hush",
-      "knobs": {
-        "envMod": [
-          0.7,
-          0.95
-        ],
-        "accent": [
-          0.75,
-          1
+          0.9,
+          0.45
         ],
         "volume": [
           0.85,
@@ -236,22 +243,39 @@
       }
     },
     {
-      "name": "Outro",
+      "name": "And a trout",
       "bars": 8,
       "line": 0,
-      "beat": "floathat",
+      "beat": "trance",
+      "fill": "roll",
       "knobs": {
         "cutoff": [
           1,
-          0.1
+          0.7
+        ],
+        "accent": [
+          0.6,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "off",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.05
         ],
         "resonance": [
           0.95,
-          0.6
+          0.3
         ],
-        "decay": [
-          0.5,
-          0.8
+        "envMod": [
+          0.8,
+          0.2
         ]
       }
     }

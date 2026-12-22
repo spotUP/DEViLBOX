@@ -12,6 +12,21 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Classic Bass",
+      "play": {
+        "Snares": [
+          "E-1 . . E-1 . . . . . . . . . . . ."
+        ],
+        "Snares again": [
+          "E-1 . . E-1 . . . . . E-1:30 . . . . . ."
+        ]
+      },
+      "volume": -14
+    }
+  ],
   "beats": {
     "kick": [
       "k---k---k---k---"
@@ -94,8 +109,8 @@
         "decay": 0.35,
         "accent": 0.7,
         "volume": [
-          0.7,
-          1.0
+          0.8,
+          0.9
         ]
       }
     },
@@ -113,6 +128,10 @@
         "resonance": [
           0.7,
           0.9
+        ],
+        "accent": [
+          0.7,
+          0.8
         ]
       }
     },
@@ -147,6 +166,10 @@
         "envMod": [
           0.5,
           0.85
+        ],
+        "volume": [
+          0.9,
+          1.0
         ]
       }
     },
@@ -158,12 +181,16 @@
       "fill": "tomroll",
       "knobs": {
         "accent": [
-          0.7,
-          1
+          0.8,
+          1.0
         ],
         "decay": [
           0.7,
           0.3
+        ],
+        "cutoff": [
+          0.95,
+          0.85
         ]
       }
     },
@@ -174,7 +201,7 @@
       "beat": "raw",
       "knobs": {
         "cutoff": [
-          0.95,
+          0.85,
           0.15
         ],
         "resonance": [

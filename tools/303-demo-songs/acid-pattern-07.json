@@ -11,44 +11,65 @@
       "name": "TB-303"
     }
   ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Buzzy Bass",
+      "volume": -14,
+      "play": {
+        "Big": [
+          ". . C-2 . . . . . . . C-2 C-2:30 . . . ."
+        ],
+        "Second big": [
+          ". . C-2 . . . C-2:30 . . . C-2 . . . . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Amsynth/Brass Stab",
+      "volume": -14,
+      "play": {
+        "Big": [
+          ". . . . . . . . . . . . . . . . . . . . . . . . . . . . C-5 . . ."
+        ],
+        "Second big": [
+          ". . . . C-5 . . . . . . . . . . . . . . . . . . . . . . . C-5 . . ."
+        ]
+      }
+    }
+  ],
   "beats": {
-    "break1": [
-      "k---------k-----",
-      "----s-------s---"
+    "breakkick": [
+      "k-k-------kk----"
     ],
-    "break2": [
-      "k--k------k-----",
-      "----s--s----s---",
-      "h-h-h-h-h-h-h-h-"
+    "break": [
+      "k-k-------kk----",
+      "----s--s-s--s---",
+      "h-h-h-h-h-h-h-o-"
     ],
     "big": [
-      "k--k------k--k--",
+      "k-k-------kk----",
       "----s--s-s--s---",
       "h-h-h-h-h-h-h-o-",
       "C---------------------------------------------------------------"
     ],
     "bigger": [
-      "k--k--k---k--k--",
-      "----s--s-s--s--s",
-      "h-hhh-hhh-hhh-o-",
-      "C-------------------------------C-------------------------------"
+      "k-k---k---kk--k-",
+      "----s--s-s--s---",
+      "h-h-h-h-h-h-h-o-",
+      "R---R---R---R---"
     ],
-    "hatsonly": [
+    "hats": [
       "",
       "-------s-s------",
       "h-h-h-h-h-h-h-o-"
     ],
     "tomfill": [
-      "k--k------------",
-      "----s-------ssss",
-      "",
-      "--------ttmmllll"
-    ],
-    "snarefill": [
-      "k-----k-----k---",
-      "--s-s---s-s---ss",
-      "",
-      "C---------------"
+      "k-k-------------",
+      "----s--s-s--ssss",
+      "h-h-h-h-h-h-h-h-",
+      "--------l-l-mmtt"
     ]
   },
   "sections": [
@@ -56,40 +77,36 @@
       "name": "Intro break",
       "bars": 4,
       "line": null,
-      "beat": "break1",
-      "fill": "snarefill"
+      "beat": "breakkick"
     },
     {
       "name": "Hats",
       "bars": 4,
       "line": null,
-      "beat": "break2",
+      "beat": "break",
       "fill": "tomfill"
     },
     {
       "name": "Line in",
       "bars": 16,
       "line": 0,
-      "beat": "break2",
+      "beat": "break",
       "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.05,
-          0.65
+          0,
+          0.3
         ],
         "resonance": [
-          0.25,
-          0.75
-        ],
-        "envMod": [
-          0.1,
+          0.2,
           0.6
         ],
-        "decay": 0.35,
-        "accent": 0.8,
+        "envMod": 0.05,
+        "decay": 0.3,
+        "accent": 0.3,
         "volume": [
-          0.7,
-          1.0
+          0.75,
+          0.9
         ]
       }
     },
@@ -98,15 +115,19 @@
       "bars": 16,
       "line": 0,
       "beat": "big",
-      "fill": "snarefill",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.65,
-          0.85
+          0.3,
+          0.65
         ],
-        "resonance": [
-          0.75,
-          0.9
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "accent": [
+          0.3,
+          0.6
         ]
       }
     },
@@ -114,16 +135,20 @@
       "name": "Hats only",
       "bars": 8,
       "line": 0,
-      "beat": "hatsonly",
+      "beat": "hats",
       "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.85,
-          0.35
+          0.65,
+          0.25
         ],
         "decay": [
-          0.35,
-          0.75
+          0.3,
+          0.6
+        ],
+        "resonance": [
+          0.6,
+          0.8
         ]
       }
     },
@@ -132,18 +157,22 @@
       "bars": 16,
       "line": 0,
       "beat": "bigger",
-      "fill": "snarefill",
+      "fill": "tomfill",
       "knobs": {
         "cutoff": [
-          0.35,
+          0.25,
           1
         ],
         "envMod": [
-          0.6,
-          0.9
+          0.5,
+          0.85
         ],
-        "accent": [
-          0.8,
+        "decay": [
+          0.6,
+          0.35
+        ],
+        "volume": [
+          0.9,
           1
         ]
       }
@@ -155,9 +184,13 @@
       "beat": "big",
       "fill": "tomfill",
       "knobs": {
-        "decay": [
-          0.75,
-          0.3
+        "cutoff": [
+          1,
+          0.7
+        ],
+        "accent": [
+          0.6,
+          0.9
         ]
       }
     },
@@ -165,15 +198,15 @@
       "name": "Outro",
       "bars": 8,
       "line": 0,
-      "beat": "break1",
+      "beat": "break",
       "knobs": {
         "cutoff": [
-          1,
-          0.2
+          0.7,
+          0.05
         ],
-        "resonance": [
-          0.9,
-          0.6
+        "envMod": [
+          0.85,
+          0.2
         ]
       }
     }
