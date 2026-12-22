@@ -4,7 +4,7 @@
  * sources and cost about nothing; its notes, tails and settings must be the same as before.
  * Real Tone rendered offline (no device is opened).
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { installRealWebAudio } from '@/test/audio/realWebAudio';
 
 let Tone: typeof import('tone');
@@ -55,6 +55,10 @@ const noteFirst = {
 const dry = <T extends { delay: object; reverb: object }>(config: T) =>
   ({ ...config, delay: { ...config.delay, enabled: false }, reverb: { ...config.reverb, enabled: false } });
 
+/** Noise starts at a random place in its buffer, so two renders of it never match sample for sample. */
+const laser = (settings: object = {}) =>
+  ({ ...dry(defaults.DEFAULT_SPACE_LASER), noise: { ...defaults.DEFAULT_SPACE_LASER.noise, amount: 0 }, ...settings });
+
 const KINDS: Record<string, Kind> = {
   DubSiren: {
     ...noteFirst,
@@ -68,8 +72,8 @@ const KINDS: Record<string, Kind> = {
     ...noteFirst,
     create: (spaceLaser) => factory.createSpaceLaser({ id: 1, synthType: 'SpaceLaser', spaceLaser } as never) as unknown as Instance,
     audible: 0.002,
-    configA: () => dry(defaults.DEFAULT_SPACE_LASER),
-    configB: () => ({ ...dry(defaults.DEFAULT_SPACE_LASER), fm: { amount: 10, ratio: 1 }, filter: { type: 'lowpass', cutoff: 900, resonance: 10 } }),
+    configA: () => laser(),
+    configB: () => laser({ fm: { amount: 10, ratio: 1 }, filter: { type: 'lowpass', cutoff: 900, resonance: 10 } }),
   },
   FormantSynth: {
     ...noteFirst,
@@ -210,5 +214,37 @@ describe('delay and reverb tails', () => {
       return [s];
     }, true);
     expect(rms(1.3, 1.9)).toBeGreaterThan(1e-4);
+  }, 120000);
+});
+
+// The noise source was created at -Infinity dB and nothing raised it, so Noise Amount never made a sound.
+describe('Space Laser noise', () => {
+  it('is heard during the shot, follows Noise Amount, and is silent after the shot', async () => {
+    // Noise starts at a random point between two samples, and the interpolation there takes up to 3 dB off its
+    // treble: the same random numbers for every shot give every shot the same start.
+    const shot = async (amount: number) => {
+      let seed = 1;
+      const random = vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+      try {
+        return await render(1.5, (at) => {
+          const s = KINDS.SpaceLaser.create(laser({
+            noise: { amount, type: 'white' },
+            laser: { startFreq: 200, endFreq: 100, sweepTime: 300, sweepCurve: 'linear' },
+            fm: { amount: 0, ratio: 1 },
+            filter: { type: 'highpass', cutoff: 6000, resonance: 10 }, // far above the tone, so only noise is left
+          }));
+          at(0.15, () => KINDS.SpaceLaser.attack(s, 0.2));
+          return [s];
+        });
+      } finally {
+        random.mockRestore();
+      }
+    };
+    const [none, half, full] = [await shot(0), await shot(50), await shot(100)];
+    const level = (r: typeof none) => r.rms(0.21, 0.35);
+    expect(level(full)).toBeGreaterThan(0.01);
+    expect(level(full)).toBeGreaterThan(10 * level(none));
+    expect(level(full) / level(half)).toBeCloseTo(2, 1);
+    expect(full.rms(0.8, 1.5)).toBeLessThan(1e-4); // the graph is still awake here, only the envelope closes it
   }, 120000);
 });

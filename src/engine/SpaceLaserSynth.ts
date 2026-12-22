@@ -70,37 +70,32 @@ export class SpaceLaserSynth implements DevilboxSynth {
       Q: live.q
     });
 
+    const shotEnvelope = {
+      attack: 0.001,
+      decay: config.laser.sweepTime / 1000,
+      sustain: 0,
+      release: 0.1
+    };
+
     // FM Synth for the core metallic sound
     const synth = new Tone.FMSynth({
       harmonicity: live.fmRatio,
       modulationIndex: live.fmAmount,
       oscillator: { type: 'sine' },
       modulation: { type: 'square' },
-      envelope: {
-        attack: 0.001,
-        decay: config.laser.sweepTime / 1000,
-        sustain: 0,
-        release: 0.1
-      },
-      modulationEnvelope: {
-        attack: 0.001,
-        decay: config.laser.sweepTime / 1000,
-        sustain: 0,
-        release: 0.1
-      }
+      envelope: shotEnvelope,
+      modulationEnvelope: shotEnvelope
     });
 
-    // Noise for extra grit
-    const noise = new Tone.Noise({
-      type: config.noise.type,
-      volume: -Infinity
-    });
+    // Noise for extra grit: it runs while the graph is awake, its envelope lets it through only during a shot
+    const noise = new Tone.Noise(config.noise.type);
     const noiseGain = new Tone.Gain(live.noiseGain);
-    noise.connect(noiseGain);
+    const noiseEnvelope = new Tone.AmplitudeEnvelope(shotEnvelope);
+    noise.chain(noiseGain, noiseEnvelope);
 
     // Audio Chain
     synth.connect(filter);
-    noiseGain.connect(filter);
+    noiseEnvelope.connect(filter);
     filter.connect(delay);
     delay.connect(reverb.input);
     reverb.output.connect(this._toneOutput);
@@ -109,11 +104,11 @@ export class SpaceLaserSynth implements DevilboxSynth {
     noise.start(this._toneOutput.context.currentTime);
 
     return {
-      synth, filter, noise, noiseGain, delay, reverb,
+      synth, filter, noise, noiseGain, noiseEnvelope, delay, reverb,
       dispose: () => {
         // Stop noise before disposing to ensure clean shutdown
         noise.stop();
-        [synth, filter, noise, noiseGain, reverb, delay].forEach((node) => node.dispose());
+        [synth, filter, noise, noiseGain, noiseEnvelope, reverb, delay].forEach((node) => node.dispose());
       },
     };
   }
@@ -138,6 +133,8 @@ export class SpaceLaserSynth implements DevilboxSynth {
 
     awake.synth.envelope.decay = config.laser.sweepTime / 1000;
     awake.synth.modulationEnvelope.decay = config.laser.sweepTime / 1000;
+
+    awake.noiseEnvelope.decay = config.laser.sweepTime / 1000;
 
     awake.noise.type = config.noise.type;
     awake.noiseGain.gain.rampTo(live.noiseGain, 0.1);
@@ -164,10 +161,11 @@ export class SpaceLaserSynth implements DevilboxSynth {
     const startFreq = note ? noteToFrequency(note) : this.config.laser.startFreq;
     const endFreq = this.config.laser.endFreq;
 
-    const { synth } = this.graph.wake();
+    const { synth, noiseEnvelope } = this.graph.wake();
 
     // Trigger envelope and set initial frequency (triggerAttack sets frequency internally)
     synth.triggerAttack(startFreq, t, velocity);
+    noiseEnvelope.triggerAttack(t, velocity);
 
     // PITCH SWEEP - The "Pew Pew"
     // Schedule the frequency ramp AFTER triggerAttack sets the initial frequency
@@ -180,6 +178,7 @@ export class SpaceLaserSynth implements DevilboxSynth {
 
     // Auto-release after duration
     synth.triggerRelease(t + duration);
+    noiseEnvelope.triggerRelease(t + duration);
     this.graph.sleepAfter(t + duration);
   }
 
@@ -190,6 +189,7 @@ export class SpaceLaserSynth implements DevilboxSynth {
     const t = time === null || time === undefined ? audioNow() : time;
     if (!this.graph.current) return;
     this.graph.current.synth.triggerRelease(t);
+    this.graph.current.noiseEnvelope.triggerRelease(t);
     this.graph.sleepAfter(t);
   }
 
