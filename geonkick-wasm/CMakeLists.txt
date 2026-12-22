@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.13)
 project(GeonkickWASM LANGUAGES C)
 
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 # Compile the pure-C geonkick DSP engine (src/dsp/src/*.c) to WebAssembly
 # via Emscripten. We skip:
 #   - gkick_jack.c           — JACK standalone, not needed in browser

@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.15)
 project(fred_synth C)
 
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 

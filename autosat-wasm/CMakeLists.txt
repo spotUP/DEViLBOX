@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
 project(AutoSat VERSION 1.0.0)
+
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
 set(CMAKE_CXX_STANDARD 17)
 add_executable(AutoSat AutoSatWASM.cpp)
 set_target_properties(AutoSat PROPERTIES OUTPUT_NAME "AutoSat" SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/autosat")

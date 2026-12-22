@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
 project(Saturator VERSION 1.0.0)
+
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
 set(CMAKE_CXX_STANDARD 17)
 add_executable(Saturator SaturatorWASM.cpp)
 set_target_properties(Saturator PROPERTIES OUTPUT_NAME "Saturator" SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/saturator")

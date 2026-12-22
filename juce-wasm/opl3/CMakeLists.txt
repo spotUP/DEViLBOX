@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 project(OPL3 LANGUAGES C CXX)
 
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.13)
 project(SteveTurner C)
+
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
 # One software Paula for every replayer (never a local copy).
 set(PAULA_RUNTIME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tools/asm68k-to-c/runtime")
 

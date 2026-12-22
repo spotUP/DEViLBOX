@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.13)
 project(DavidWhittaker C)
 
+# This file builds the old note synth, under the file name of the song player that build.sh makes.
+message(FATAL_ERROR "Use build.sh: this target would overwrite the song player in public/davidwhittaker")
+
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_C_STANDARD 99)
 
 # Source files

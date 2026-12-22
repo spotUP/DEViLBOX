@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.13)
 project(FluidSynthWASM C)
 
+# Without a build type the sources compile at -O0: the -O flag below reaches only the link step.
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(FLUIDSYNTH_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../third-party/fluidsynth")
 set(FLUIDSYNTH_BUILD "${FLUIDSYNTH_ROOT}/build-wasm")
 
