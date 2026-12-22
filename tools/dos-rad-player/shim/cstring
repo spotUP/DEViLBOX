@@ -1,2 +1,5 @@
 #pragma once
 #include "libc.h"
+#ifdef __cplusplus
+namespace std { using ::memcpy; }
+#endif

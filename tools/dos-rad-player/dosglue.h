@@ -1,6 +1,7 @@
 // DOS glue shared by the DEViLBOX AdLib players (radplay.cpp, a2mplay.cpp): AdLib port writes, PIT timer + INT 8 hook,
 // 80x25 player screen (player-screens.html layout), key loop. The including player defines playerTick() and sets
-// `divisor` (PIT counts per tick; the ISR reprograms the PIT when it changes).
+// `divisor` (PIT counts per tick; the ISR reprograms the PIT when it changes). A tick longer than `maxPeriod` waits over
+// several timer interrupts whose periods add up to it exactly.
 #pragma once
 #include <stdint.h>
 
@@ -9,7 +10,9 @@ static inline uint8_t inb(uint16_t port) { uint8_t v; asm volatile("inb %1, %0" 
 
 static volatile uint32_t ticks;
 static volatile uint16_t seconds;
-static uint32_t secAcc, chainAcc, divisor;
+static uint32_t secAcc, chainAcc, frameAcc, divisor;
+static uint32_t maxPeriod = 65536; // the longest period the PIT can count
+static volatile uint32_t frames;   // 50 Hz screen motion, whatever the song's tick rate
 static volatile uint8_t level[9];
 static uint8_t keyOn[18];
 
@@ -36,14 +39,26 @@ static void setPit(uint32_t d) {
   outb(0x43, 0x36); outb(0x40, (uint8_t)v); outb(0x40, (uint8_t)(v >> 8));
   pitDivisor = d;
 }
+static uint32_t waitLeft, waitParts;
+// Start the next timer period: the whole tick, or an even part of a long one.
+static void nextPeriod() {
+  if (!waitLeft) { waitLeft = divisor; waitParts = (divisor + maxPeriod - 1) / maxPeriod; }
+  uint32_t d = waitLeft / waitParts--;
+  waitLeft -= d;
+  if (d != pitDivisor) setPit(d);
+}
 extern "C" int radTick() {
-  playerTick();
-  if (divisor != pitDivisor) setPit(divisor);
+  if (!waitLeft) playerTick();
+  nextPeriod();
   ticks++;
-  for (int i = 0; i < 9; i++) if (level[i] > 1) level[i] -= 2; else level[i] = 0;
-  secAcc += divisor;
+  frameAcc += pitDivisor;
+  while (frameAcc >= 23864) {
+    frameAcc -= 23864; frames++;
+    for (int i = 0; i < 9; i++) if (level[i] > 1) level[i] -= 2; else level[i] = 0;
+  }
+  secAcc += pitDivisor;
   while (secAcc >= 1193182) { secAcc -= 1193182; seconds++; }
-  chainAcc += divisor;
+  chainAcc += pitDivisor;
   if (chainAcc >= 65536) { chainAcc -= 65536; return 1; }
   return 0;
 }
@@ -137,7 +152,7 @@ static void drawLive() {
   char t[8] = { 0x10, ' ', (char)('0' + (s / 600) % 10), (char)('0' + (s / 60) % 10), ':', (char)('0' + (s % 60) / 10), (char)('0' + s % 10), 0 };
   vtext(mx, B - 3, t, kTime, 7);
   int n = slen(message), w = 80 - 2 * mx;
-  uint32_t off = ticks / 4;
+  uint32_t off = frames / 4;
   for (int x = 0; x < w; x++) vput(mx + x, B - 1, n ? (uint8_t)message[(off + x) % n] : ' ', kText);
 }
 
@@ -186,7 +201,7 @@ static void runUntilKey(bool opl3) {
   asm volatile("movw %%cs, %0" : "=r"(cs));
   asm volatile("cli");
   setVector(((uint32_t)cs << 16) | (uint16_t)(uintptr_t)&isr8);
-  setPit(divisor);
+  nextPeriod();
   asm volatile("sti");
 
   uint32_t shown = ~0u;

@@ -1,11 +1,37 @@
-// std::string as far as the AdPlug player interface needs it: a borrowed C string.
+// std::string as far as the AdPlug players need it: a borrowed C string for a2mplay, an owning copy for adlplay.
 #pragma once
 #include "libc.h"
 namespace std {
+#ifdef ADL
+class string {
+  char *p; size_t n;
+  void set(const char *s, size_t len) { p = (char *)malloc(len + 1); memcpy(p, s, len); p[len] = 0; n = len; }
+public:
+  string(const char *s = "") { set(s, strlen(s)); }
+  string(const char *s, size_t len) { set(s, len); }
+  string(size_t len, char c) { p = (char *)malloc(len + 1); memset(p, c, len); p[len] = 0; n = len; }
+  string(const string &o) { set(o.p, o.n); }
+  ~string() { free(p); }
+  string &operator=(const string &o) { if (this != &o) { free(p); set(o.p, o.n); } return *this; }
+  const char *c_str() const { return p; }
+  size_t length() const { return n; }
+  size_t size() const { return n; }
+  bool empty() const { return !n; }
+  bool operator==(const string &o) const { return n == o.n && !memcmp(p, o.p, n); }
+  bool operator!=(const string &o) const { return !(*this == o); }
+  string &operator+=(char c) { char *old = p; size_t len = n; p = (char *)malloc(len + 2); memcpy(p, old, len); p[len] = c; p[len + 1] = 0; n = len + 1; free(old); return *this; }
+  friend string operator+(const string &a, const string &b) {
+    string r(a.n + b.n, 0);
+    memcpy(r.p, a.p, a.n); memcpy(r.p + a.n, b.p, b.n);
+    return r;
+  }
+};
+#else
 class string {
   const char *p;
 public:
   string(const char *s = "") : p(s) {}
   const char *c_str() const { return p; }
 };
+#endif
 }

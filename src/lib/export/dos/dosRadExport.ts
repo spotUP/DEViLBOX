@@ -1,6 +1,6 @@
 /**
  * MS-DOS AdLib export: a player from tools/dos-rad-player with the song appended. RAD songs use Reality's RADPlayer
- * (public/dos/radplay.com), Adlib Tracker II songs a2mplay.exe, and HSC, LDS and D00 songs adlplay.exe. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
+ * (public/dos/radplay.com), Adlib Tracker II songs a2mplay.exe, and HSC, LDS, D00, CMF and LAA songs adlplay.exe. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
  * Design: thoughts/shared/research/2026-12-12-rom-opl-dos-design.md.
  */
 /** A .COM is one 64 KB segment; the driver keeps its stack at FFFCh, so leave it 4 KB. */
@@ -75,10 +75,10 @@ export function packDosA2m(driver: Uint8Array, tune: Uint8Array, text: DosComTex
 }
 
 /** adlplay.exe plays these AdPlug formats; HSC and LDS files carry no signature, so the file name decides. */
-export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00';
+export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00' | 'cmf' | 'laa';
 
 export function adlTuneExt(fileName: string | null | undefined): AdlTuneExt | null {
-  const ext = /\.(hsc|lds|ld0|d00)$/i.exec(fileName ?? '');
+  const ext = /\.(hsc|lds|ld0|d00|cmf|laa)$/i.exec(fileName ?? '');
   return ext ? ext[1].toLowerCase() as AdlTuneExt : null;
 }
 
@@ -93,9 +93,30 @@ function assertD00Rate(tune: Uint8Array): void {
   if (!(hz >= PIT_MIN_HZ)) throw new Error(`This song ticks at ${hz ?? 0} Hz, slower than the PC timer can run.`);
 }
 
-/** HSC-Tracker, LOUDNESS and EdLib songs: adlplay.exe + tail + tune length + file extension + the original bytes. */
+/** Creative Music File ("CTMF", ticks per second at byte 12) or Macs Opera file ("A.H."). */
+function assertCmf(tune: Uint8Array): void {
+  const sig = String.fromCharCode(...tune.subarray(0, 4));
+  if (sig === 'A.H.') return;
+  if (sig !== 'CTMF' || tune.length < 0x24) throw new Error('Not a Creative Music File.');
+  if (!(tune[12] | tune[13] << 8)) throw new Error('This song has no tick rate (0 ticks per second), so it cannot play.');
+}
+
+/**
+ * LucasArts AdLib Audio, the two layouts AdPlug's MIDI player reads: "ADL" + a MIDI file, or the older one that starts
+ * with its own file size and "AD". A tick division of zero would divide by zero in the player.
+ */
+function assertLaa(tune: Uint8Array): void {
+  const old = tune.length > 0x98 && new DataView(tune.buffer, tune.byteOffset).getUint32(0, true) === tune.length
+    && tune[4] === 0x41 && tune[5] === 0x44;
+  if (!old && String.fromCharCode(...tune.subarray(0, 3)) !== 'ADL') throw new Error('Not a LucasArts AdLib song.');
+  if (old && !tune[9]) throw new Error('This song has no tick rate, so it cannot play.');
+}
+
+/** HSC-Tracker, LOUDNESS, EdLib, CMF and LucasArts songs: adlplay.exe + tail + tune length + file extension + the original bytes. */
 export function packDosAdl(driver: Uint8Array, tune: Uint8Array, ext: AdlTuneExt, text: DosComText): Uint8Array {
   if (ext === 'd00') assertD00Rate(tune);
+  if (ext === 'cmf') assertCmf(tune);
+  if (ext === 'laa') assertLaa(tune);
   return packDosExe(driver, tune, [...ascii(ext, 3), 0], text);
 }
 
@@ -116,7 +137,7 @@ function packDosExe(driver: Uint8Array, tune: Uint8Array, format: number[], text
   return out;
 }
 
-/** RAD, Adlib Tracker II, HSC-Tracker, LOUDNESS and EdLib songs have a DOS player. */
+/** RAD, Adlib Tracker II, HSC-Tracker, LOUDNESS, EdLib, CMF and LucasArts songs have a DOS player. */
 export function dosComExportAvailable(radFileData: Uint8Array | null | undefined, adplugFileData?: ArrayBuffer | null, adplugFileName?: string | null): boolean {
   return !!radFileData || (!!adplugFileData && (isA2mTune(new Uint8Array(adplugFileData)) || !!adlTuneExt(adplugFileName)));
 }
@@ -147,11 +168,11 @@ export async function exportDosCom(text: DosComText): Promise<{ data: Uint8Array
       import('@/lib/song/gridBaseline'),
       fetchDriver('adlplay.exe'),
     ]);
-    // shortcut: no HSC, LDS or D00 writer exists, so the loaded bytes are used; use the writer here once there is one.
+    // shortcut: no writer exists for the adlplay formats, so the loaded bytes are used; use the writer here once there is one.
     const warning = gridIsEdited(liveTrackerSong().patterns) ? 'The program plays the song as loaded. Edits made in the pattern grid are not included.' : undefined;
     return { data: packDosAdl(driver, loaded, adlExt, text), ext: 'EXE', warning };
   }
-  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker, Adlib Tracker II, HSC-Tracker, LOUDNESS or EdLib song.');
+  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker, Adlib Tracker II, HSC-Tracker, LOUDNESS, EdLib, CMF or LucasArts song.');
   // The edited song when the writer supports the file version; otherwise the loaded bytes.
   const [{ liveTrackerSong }, { writeA2m, writableA2mVersion }] = await Promise.all([import('@/lib/song/liveSong'), import('@lib/export/A2mExporter')]);
   const tune = writableA2mVersion(adplugFileData ?? undefined) > 0 ? (await writeA2m(liveTrackerSong({ adplugFileData: adplugFileData ?? undefined }))).bytes : loaded;

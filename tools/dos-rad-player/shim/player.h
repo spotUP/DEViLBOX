@@ -9,15 +9,29 @@ public:
   virtual int getchip() { return currChip; }
   virtual void init() = 0;
 };
+#ifdef ADL
+struct binio { enum Offset { Set, Add, End }; enum Flag { BigEndian = 1, FloatIEEE = 2 }; };
+#endif
 class binistream {
 public:
   const uint8_t *data; unsigned long size;
 #ifdef ADL
   unsigned long at = 0;
-  // As binio's file stream: 0xFF past the end; multi-byte integers are little-endian.
-  int getByte() { return at < size ? data[at++] : 0xFF; }
-  unsigned long readInt(unsigned int n) { unsigned long v = 0; for (unsigned int i = 0; i < n; i++) v |= (unsigned long)getByte() << (8 * i); return v; }
-  void seek(long p) { at = p; }
+  bool big = false, past = false;
+  // As binio's file stream: 0xFF past the end; multi-byte integers are little-endian unless BigEndian is set.
+  int getByte() { if (at < size) return data[at++]; past = true; return 0xFF; }
+  unsigned long readInt(unsigned int n) { unsigned long v = 0; for (unsigned int i = 0; i < n; i++) v |= (unsigned long)getByte() << (8 * (big ? n - 1 - i : i)); return v; }
+  void seek(long p, binio::Offset o = binio::Set) { at = p + (o == binio::Add ? at : o == binio::End ? size : 0); past = false; }
+  void setFlag(binio::Flag f, bool on = true) { if (f == binio::BigEndian) big = on; }
+  bool eof() { return past; }
+  bool ateof() { return at >= size; }
+  std::string readString(char delim = 0) {
+    unsigned long from = at;
+    while (at < size && data[at] != (uint8_t)delim) at++;
+    std::string s((const char *)data + from, at - from);
+    getByte();
+    return s;
+  }
   void ignore(unsigned long n = 1) { at += n; }
   long pos() { return at; }
   void readString(char *d, unsigned long n) { for (; n && at < size; n--) *d++ = data[at++]; if (n) *d = 0; }

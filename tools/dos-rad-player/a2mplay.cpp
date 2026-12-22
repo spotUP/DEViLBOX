@@ -71,6 +71,18 @@ void *realloc(void *p, size_t n) {
   if (q) memmove(q, p, old < n ? old : n);
   return q;
 }
+int strcmp(const char *a, const char *b) { return strncmp(a, b, ~(size_t)0); }
+char *strcpy(char *d, const char *s) { memcpy(d, s, strlen(s) + 1); return d; }
+double sqrt(double v) { long double r; asm("fsqrt" : "=t"(r) : "0"((long double)v)); return r; }
+// 2^(e log2 b) in x87 extended precision, for b > 0.
+double pow(double b, double e) {
+  long double x, whole, r;
+  asm("fyl2x" : "=t"(x) : "0"((long double)b), "u"((long double)e) : "st(1)");
+  asm("frndint" : "=t"(whole) : "0"(x));
+  asm("f2xm1" : "=t"(r) : "0"(x - whole));
+  asm("fscale" : "=t"(r) : "0"(r + 1.0L), "u"(whole));
+  return r;
+}
 int abs(int v) { return v < 0 ? -v : v; }
 double round(double v) { return v < 0 ? -(double)(int32_t)(-v + 0.5) : (double)(int32_t)(v + 0.5); }
 int snprintf(char *s, size_t n, const char *, ...) { if (n) *s = 0; return 0; }
@@ -96,6 +108,9 @@ static char *strstr(char *s, const char *t) {
 #include "hsc.cpp"
 #include "lds.cpp"
 #include "d00.cpp"
+#include "cmf.cpp"
+#include "cmfmcsop.cpp"
+#include "mid.cpp"
 #else
 #define PLAYER "A2M player"
 // The vendored player sources (copied next to this file by build.sh), one translation unit for link-flat.
@@ -133,6 +148,7 @@ struct DosOpl : Copl {
 #ifdef ADL
 alignas(8) static uint8_t oplMem[sizeof(DosOpl)];
 static CPlayer *player;
+static bool laa;
 #else
 alignas(8) static uint8_t oplMem[sizeof(DosOpl)], playerMem[sizeof(Ca2mv2Player)];
 static Ca2mv2Player *player;
@@ -144,13 +160,29 @@ static CFileProvider tuneProvider;
 static void setDivisor() {
 #ifdef ADL
   // Same rule as verify/ref-adl.cpp. LDS gives its rate as 1193182 / divisor, so rounding restores the exact divisor.
-  uint32_t d = (uint32_t)(1193182.0f / player->getrefresh() + 0.5f);
+  // volatile: x87 keeps excess precision otherwise, and would round some rates to another count than the reference.
+  volatile float hz = player->getrefresh(), d = 1193182.0f / hz;
+  d = d + 0.5f;
+  divisor = (uint32_t)d;
+  if (maxPeriod == 65536 && divisor > 65536) divisor = 65536;
 #else
   uint32_t d = 1193182u / (uint32_t)player->getrefresh();
-#endif
   divisor = d > 65536 ? 65536 : d;
+#endif
 }
-static void playerTick() { player->update(); setDivisor(); }
+static void playerTick() {
+#ifdef ADL
+  // The MIDI player stops at the end of the song: silence the chip (its rewind leaves that to Copl::init) and start again.
+  if (!player->update() && laa) {
+    for (int i = 0; i < 9; i++) player->opl->write(0xB0 + i, 0);
+    player->opl->write(0xBD, 0);
+    player->rewind(0);
+  }
+#else
+  player->update();
+#endif
+  setDivisor();
+}
 
 static void dosPrint(const char *s) { asm volatile("int $0x21" : : "a"(0x0900), "d"((uint16_t)(uintptr_t)s) : "memory"); }
 
@@ -246,9 +278,19 @@ extern "C" void radMain() {
   Copl *opl = new (oplMem) DosOpl;
   switch (tuneProvider.ext[0]) {
     case 'h': player = new ChscPlayer(opl); break;
-    case 'l': player = new CldsPlayer(opl); break;
+    case 'l':
+      laa = tuneProvider.ext[1] == 'a';
+      // mid.cpp works out its waits in 32-bit floats: x87 must round each step the same way, or some waits are one PIT count off.
+      if (laa) { static const uint16_t single = 0x007F; asm volatile("fldcw %0" : : "m"(single)); }
+      if (laa) player = new CmidPlayer(opl); else player = new CldsPlayer(opl);
+      break;
+    case 'c':
+      if (!memcmp(tuneStream.data, "A.H.", 4)) player = new CcmfmacsoperaPlayer(opl); else player = new CcmfPlayer(opl);
+      break;
     default: player = new Cd00Player(opl);
   }
+  // CMF and LAA tick only when an event is due, up to minutes apart: wait in periods of 1/60 s, so the screen keeps moving.
+  if (laa || tuneProvider.ext[0] == 'c') maxPeriod = 19886;
   // OPL2 songs: an OPL3 card must leave OPL3 mode, which an earlier program may have set.
   oplWrite(0, 0x105, 0);
 #else

@@ -72,10 +72,25 @@ describe('packDosAdl', () => {
     expect(packDosAdl(exe, d00(70), 'd00', { title: '', author: '' }).length).toBeGreaterThan(exe.length);
   });
 
+  it('refuses CMF and LAA files the player cannot time', () => {
+    const text = { title: '', author: '' };
+    const cmf = new Uint8Array(0x40);
+    cmf.set([0x43, 0x54, 0x4D, 0x46]);
+    expect(() => packDosAdl(exe, cmf, 'cmf', text)).toThrow(/no tick rate/);
+    cmf[12] = 96;
+    expect(packDosAdl(exe, cmf, 'cmf', text).length).toBeGreaterThan(exe.length);
+    expect(() => packDosAdl(exe, cmf, 'laa', text)).toThrow(/Not a LucasArts/);
+    const old = new Uint8Array(0x100);
+    old.set([0, 1, 0, 0, 0x41, 0x44]);
+    expect(() => packDosAdl(exe, old, 'laa', text)).toThrow(/no tick rate/);
+    old[9] = 60;
+    expect(packDosAdl(exe, old, 'laa', text).length).toBeGreaterThan(exe.length);
+  });
+
   it('enables export by file name, because HSC and LDS have no signature', () => {
     const tune = new ArrayBuffer(8);
-    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
-    expect(dosComExportAvailable(null, tune, 'e.cmf')).toBe(false);
+    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
+    expect(dosComExportAvailable(null, tune, 'e.mid')).toBe(false);
     expect(dosComExportAvailable(null, null, 'a.hsc')).toBe(false);
   });
 });
