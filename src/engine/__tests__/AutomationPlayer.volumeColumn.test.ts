@@ -32,6 +32,10 @@ vi.mock('@/stores/storeAccess', () => ({
 // test covers the volume column only, so no replayer declares any key here.
 vi.mock('@/engine/wholeSongAutomation', () => ({ applyWholeSongAutomation: () => false }));
 
+// The knob under a blended lane and the pitch wheel load the store graph too; no lane plays in this test.
+vi.mock('@/engine/automation/laneBase', () => ({ readLaneBase: () => null }));
+vi.mock('@/engine/pitchWheel', () => ({ applyPitchWheel: () => {}, applyAftertouch: () => {} }));
+
 // AutomationPlayer writes global.masterVolume through useAudioStore; stub it
 // for the same reason, so the store graph stays unloaded.
 vi.mock('@/stores/useAudioStore', () => ({

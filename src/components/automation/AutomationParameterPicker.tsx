@@ -7,9 +7,10 @@ import { laneValueText } from '@/lib/automation/laneNames';
 import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAutomationStore } from '@stores';
-import { useChannelAutomationParams, groupParamsBySection, toggleChannelAutomationParam } from '@hooks/useChannelAutomationParams';
+import { useChannelAutomationParams, groupParamsBySection, laneTargetNote, toggleChannelAutomationParam } from '@hooks/useChannelAutomationParams';
 import { CHANNEL_HEADER_BUTTON_CLASS } from '@components/tracker/channelHeaderFit';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
 import { useClickOutside } from '@hooks/useClickOutside';
 
 export type AutomationParameterPickerProps = {
@@ -47,7 +48,9 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
   const removeActiveParameter = useAutomationStore(s => s.removeActiveParameter);
 
   // Subscribed, not read through a getter: the list must re-render when a pick lands.
-  const activeParams = useAutomationStore(s => s.channelLanes.get(channelIndex)?.activeParameters) ?? NO_PARAMS;
+  // They belong to pattern lanes: a song lane is marked by its curve alone.
+  const pickedParams = useAutomationStore(s => s.channelLanes.get(channelIndex)?.activeParameters) ?? NO_PARAMS;
+  const activeParams = patternId === SONG_LANE_PATTERN_ID ? NO_PARAMS : pickedParams;
   // A parameter that already has a curve in this pattern is active too: channelLanes is
   // session state, the curves are the song, so after a reload the marks still match the lane.
   const curves = useAutomationStore(s => s.curves);
@@ -122,10 +125,12 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
               {group.params.map((param) => {
                 const curve = patternCurves.find(c => c.parameter === param.key && c.points.length > 0);
                 const isActive = activeParams.includes(param.key) || !!curve;
+                const note = laneTargetNote(channelIndex, param.key);
                 return (
                   <button
                     key={param.key}
                     onClick={() => toggleChannelAutomationParam(channelIndex, patternId, param.key)}
+                    disabled={!!note && !isActive}
                     className={`w-full text-left ${dropdownItemPad} text-xs flex items-center gap-1.5 transition-colors ${
                       isActive
                         ? 'bg-accent-primary/10 text-accent-primary'
@@ -136,7 +141,10 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
                       className="w-2 h-2 rounded-full flex-shrink-0"
                       style={{ backgroundColor: param.color }}
                     />
-                    <span className="truncate">{param.name}</span>
+                    <span className={note ? 'min-w-0' : 'truncate'}>
+                      {param.name}
+                      {note && <span className="block text-[10px] text-text-muted">{note}</span>}
+                    </span>
                     {/* A lane held at one value is not drawn in the pattern: its value stands here. */}
                     {curve && curve.points.every(p => p.value === curve.points[0].value) && (
                       <span className="ml-auto font-mono text-[10px] opacity-60">{laneValueText(curve.points[0].value)}</span>

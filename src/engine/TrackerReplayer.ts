@@ -40,6 +40,7 @@ import { StereoSeparationNode } from './StereoSeparationNode';
 import { resolveTrackerNodeSeparation } from './stereoSeparationPolicy';
 // getNativeAudioNode used in audio-context utilities
 import { getAutomationPlayer } from './AutomationPlayer';
+import { playingSongRow } from '@/lib/automation/songRows';
 import { flushMasterFxLaneValues } from '@/midi/performance/parameterRouter';
 import { syncCaptureToStore, resetCaptureSync } from './automation/AutomationCaptureSync';
 import { useTransportStore, cancelPendingRowUpdate } from '@/stores/useTransportStore';
@@ -1478,7 +1479,11 @@ export class TrackerReplayer {
     if (!curPattern) return;
     ap.setPattern(curPattern);
     ap.setAutomationData(useAutomationStore.getState().buildAutomationData());
-    ap.processPatternRow(this.pattPos, timing);
+    const { patternOrder, currentPositionIndex } = useTrackerStore.getState();
+    ap.processPatternRow(this.pattPos, timing, playingSongRow(
+      { order: this.song.songPositions, position: this.songPos, row: this.pattPos },
+      { order: patternOrder, loopPosition: currentPositionIndex, patterns: this.song.patterns },
+    ));
   }
 
   /**
@@ -3632,6 +3637,8 @@ export class TrackerReplayer {
   }
 
   stop(preservePosition = true, skipNativeStop = false): void {
+    // Add and multiply lanes give their knobs back first, so the flush below stores the knob, not the lane's result.
+    getAutomationPlayer().releaseLanes();
     // Lane playback moved master effect nodes without store writes; settle the store on them.
     flushMasterFxLaneValues();
     // Sync transport store to the last visually-displayed row before stopping.

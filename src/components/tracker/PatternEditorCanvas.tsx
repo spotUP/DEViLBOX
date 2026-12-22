@@ -5,6 +5,7 @@
  * Hybrid approach: Canvas for pattern grid + HTML overlays for UI controls
  */
 
+import { SONG_LANE_PATTERN_ID } from '@/types/automation';
 import { mixBlockWidth, mixColumnWidth, shownMixColumns, type MixColumn } from '@/lib/tracker/mixColumns';
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { patternEdgeFadeStyle } from './patternEdgeFade';
@@ -546,7 +547,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Shown only once the song uses it, decided song-wide so the grid does not shift between patterns.
   // Until then a "+" in the row-number corner cell adds the first global parameter.
   // Curves only (song data): picking a parameter creates its curve, and Remove Lane deletes it.
-  const songHasGlobalLane = useAutomationStore(s => s.curves.some(c => c.channelIndex === -1));
+  const songHasGlobalLane = useAutomationStore(s => s.curves.some(c => c.channelIndex === -1 && c.patternId !== SONG_LANE_PATTERN_ID));
   const globalLaneVisible = globalLaneAllowed && songHasGlobalLane;
 
   // Channel Metrics: calculate numChannels, offsets, and widths once per pattern/theme change

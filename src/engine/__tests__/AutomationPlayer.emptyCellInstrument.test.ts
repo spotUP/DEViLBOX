@@ -22,9 +22,9 @@ describe('AutomationPlayer: lanes on rows without a note', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
     player.processPatternRow(4);
-    expect(apply).toHaveBeenCalledWith(7, 'fm1dub.236', expect.any(Number), 0);
+    expect(apply).toHaveBeenCalledWith(7, 'fm1dub.236', expect.any(Number), 0, false);
     apply.mockClear();
     player.processPatternRow(5); // a cell's own instrument still wins
-    expect(apply).toHaveBeenCalledWith(3, 'fm1dub.236', expect.any(Number), 0);
+    expect(apply).toHaveBeenCalledWith(3, 'fm1dub.236', expect.any(Number), 0, false);
   });
 });

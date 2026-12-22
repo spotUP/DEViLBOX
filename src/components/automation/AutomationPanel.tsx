@@ -7,7 +7,10 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useTrackerStore, useAutomationStore } from '@stores';
 import { AutomationCurveCanvas } from './AutomationCurve';
-import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
+import { LaneList } from './LaneList';
+import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
+import { songPositionStarts } from '@/lib/automation/songRows';
+import { laneTargetNote, useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
@@ -25,6 +28,10 @@ export const AutomationPanel: React.FC = () => {
   const copyCurve = useAutomationStore((s) => s.copyCurve);
   const pasteCurve = useAutomationStore((s) => s.pasteCurve);
   const [selectedParameter, setSelectedParameter] = useState<string | null>(null);
+  // A lane opened from the lane list; the parameter and channel buttons go back to the pattern's own lanes.
+  const [listedLaneId, setListedLaneId] = useState<string | null>(null);
+  const curves = useAutomationStore((s) => s.curves);
+  const patternOrder = useTrackerStore((s) => s.patternOrder);
   // Follows the pattern cursor's channel; the channel buttons still pick one by hand.
   const cursorChannel = useCursorStore((s) => s.cursor.channelIndex);
   const [selectedChannel, setSelectedChannel] = useState<number>(cursorChannel);
@@ -63,9 +70,18 @@ export const AutomationPanel: React.FC = () => {
 
   const activeParam = selectedParameter ?? groups[0]?.params[0]?.key ?? null;
 
-  const automationCurve = activeParam ? getAutomation(pattern.id, channelIndex, activeParam) : null;
+  const listedLane = curves.find((c) => c.id === listedLaneId
+    && (c.patternId === pattern.id || c.patternId === SONG_LANE_PATTERN_ID)) ?? null;
+  const automationCurve = listedLane ?? (activeParam ? getAutomation(pattern.id, channelIndex, activeParam) : null);
+  const editedRows = listedLane?.patternId === SONG_LANE_PATTERN_ID
+    ? songPositionStarts(patternOrder, patterns)[patternOrder.length]
+    : pattern.length;
 
   const handleCurveChange = (curve: NonNullable<typeof automationCurve>) => {
+    if (listedLane) {
+      setAutomation(listedLane.patternId, listedLane.channelIndex, listedLane.parameter, curve);
+      return;
+    }
     if (!activeParam) return;
     setAutomation(pattern.id, channelIndex, activeParam, curve);
     // Sync to shared store so AutomationLanes in the tracker view can show this curve
@@ -105,9 +121,7 @@ export const AutomationPanel: React.FC = () => {
             </button>
             <button data-ui="button"
               onClick={() => {
-                if (!activeParam) return;
-                const curve = getAutomation(pattern.id, channelIndex, activeParam);
-                if (curve.id) copyCurve(curve.id);
+                if (automationCurve?.id) copyCurve(automationCurve.id);
               }}
               className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
               title="Copy automation curve"
@@ -115,7 +129,10 @@ export const AutomationPanel: React.FC = () => {
               Copy
             </button>
             <button data-ui="button"
-              onClick={() => { if (activeParam) pasteCurve(pattern.id, channelIndex, activeParam); }}
+              onClick={() => {
+                if (listedLane) pasteCurve(listedLane.patternId, listedLane.channelIndex, listedLane.parameter);
+                else if (activeParam) pasteCurve(pattern.id, channelIndex, activeParam);
+              }}
               className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
               title="Paste automation curve"
             >
@@ -133,7 +150,7 @@ export const AutomationPanel: React.FC = () => {
                 return (
                   <button
                     key={i}
-                    onClick={() => setSelectedChannel(i)}
+                    onClick={() => { setSelectedChannel(i); setListedLaneId(null); }}
                     className={`
                       w-8 h-7 text-xs font-mono rounded border transition-all
                       ${channelIndex === i
@@ -153,6 +170,8 @@ export const AutomationPanel: React.FC = () => {
         </div>
       </div>
 
+      <LaneList channelIndex={channelIndex} selectedCurveId={listedLane?.id ?? null} onSelect={setListedLaneId} />
+
       {/* Parameter Selector - Grouped by NKS section */}
       <div className="border-b border-dark-border bg-dark-bgSecondary p-3">
         {groups.length > 0 ? (
@@ -166,12 +185,15 @@ export const AutomationPanel: React.FC = () => {
                   {group.params.map((param) => {
                     const paramCurve = getAutomation(pattern.id, channelIndex, param.key);
                     const hasData = paramCurve.points.length > 0;
-                    const isSelected = activeParam === param.key;
+                    const isSelected = !listedLane && activeParam === param.key;
+                    const note = laneTargetNote(channelIndex, param.key);
 
                     return (
                       <button
                         key={param.key}
+                        disabled={!!note && !hasData}
                         onClick={() => {
+                          setListedLaneId(null);
                           setSelectedParameter(param.key);
                           setActiveParameter(channelIndex, param.key);
                           setShowLane(channelIndex, true);
@@ -186,9 +208,9 @@ export const AutomationPanel: React.FC = () => {
                                 : 'bg-dark-bgTertiary text-text-secondary border-dark-border hover:border-dark-borderLight hover:text-text-primary'
                           }
                         `}
-                        title={param.name + (hasData ? ' (has automation)' : '')}
+                        title={note ?? param.name + (hasData ? ' (has automation)' : '')}
                       >
-                        {param.name}
+                        {param.name}{note && ` (${note.replace('This instrument has ', '')})`}
                         {hasData && !isSelected && (
                           <span className={`absolute -top-1 -right-1 w-2 h-2 ${hasDataDot} rounded-full`} />
                         )}
@@ -211,11 +233,12 @@ export const AutomationPanel: React.FC = () => {
 
       {/* Automation Curve Editor */}
       <div className="flex-1 overflow-y-auto scrollbar-modern">
-        {automationCurve && activeParam ? (
+        {automationCurve ? (
           <AutomationCurveCanvas
             curve={automationCurve}
-            parameter={activeParam}
-            patternLength={pattern.length}
+            key={listedLane?.id ?? 'pattern'}
+            parameter={automationCurve.parameter}
+            patternLength={editedRows}
             onChange={handleCurveChange}
           />
         ) : (

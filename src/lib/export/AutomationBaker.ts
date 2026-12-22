@@ -23,7 +23,7 @@
  * - Multi-slot fallback: tries all available effect columns (up to effTyp8 for IT)
  */
 
-import { interpolateAutomationValue } from '@/types/automation';
+import { SONG_LANE_PATTERN_ID, interpolateAutomationValue, isBlended } from '@/types/automation';
 import type { AutomationCurve } from '@/types/automation';
 import type { Pattern, TrackerCell } from '@/types/tracker';
 import { FORMAT_LIMITS, type FormatConstraints } from '@/lib/formatCompatibility';
@@ -765,7 +765,7 @@ export function bakeAutomationForExport(
   let overflowRows = 0;
 
   for (const curve of curves) {
-    if (!curve.enabled || curve.points.length === 0) continue;
+    if (!curve.enabled || curve.points.length === 0 || isBlended(curve)) continue;
 
     // Find the pattern this curve belongs to
     const patIdx = baked.findIndex(p => p.id === curve.patternId);
@@ -966,7 +966,9 @@ export function getUnbakeableParameters(
   const unbakeable: string[] = [];
   for (const curve of curves) {
     if (!curve.enabled || curve.points.length === 0) continue;
-    const mapping = getEffectMapping(curve.parameter, format);
+    // A song lane belongs to no pattern and an add or multiply lane depends on the knob: neither fits in cells.
+    const cellLane = !isBlended(curve) && curve.patternId !== SONG_LANE_PATTERN_ID;
+    const mapping = cellLane ? getEffectMapping(curve.parameter, format) : null;
     if (!mapping) {
       unbakeable.push(curve.parameter);
     }

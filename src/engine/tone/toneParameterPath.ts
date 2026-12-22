@@ -188,6 +188,19 @@ export function normalizedFor(forward: (normalized: number) => number, target: n
   return Math.round(((lo + hi) / 2) * 1e6) / 1e6;
 }
 
+/** The 0-1 lane value of what the config stores for `name`; null when the config holds no such value. */
+export function toneParameterValue(config: InstrumentConfig, name: string): number | null {
+  const address = addressOf(config.synthType, name);
+  if (!address) return null;
+  const stored = read(config, address.paths[0]);
+  if (stored === undefined) return null;
+  const [min, max] = address.range;
+  const forward = (v: number) => address.stored(min + v * (max - min));
+  if (typeof stored === 'number') return normalizedFor((v) => Number(forward(v)), stored);
+  const steps = Math.max(1, Math.round(max - min));
+  return Array.from({ length: steps + 1 }, (_, i) => i / steps).find((v) => forward(v) === stored) ?? null;
+}
+
 /** The lanes whose value differs between two configs of one instrument, with the 0-1 value the lane needs. */
 export function toneParameterMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
   if (!isToneParameterSynth(next.synthType)) return [];
@@ -197,14 +210,8 @@ export function toneParameterMoves(prev: InstrumentConfig, next: InstrumentConfi
     if (!address) continue;
     const after = read(next, address.paths[0]);
     if (after === undefined || after === read(prev, address.paths[0])) continue;
-    const [min, max] = address.range;
-    const forward = (v: number) => address.stored(min + v * (max - min));
-    if (typeof after === 'number') moves.push({ param: definition.id, value: normalizedFor((v) => Number(forward(v)), after) });
-    else {
-      const steps = Math.max(1, Math.round(max - min));
-      const step = Array.from({ length: steps + 1 }, (_, i) => i / steps).find((v) => forward(v) === after);
-      if (step !== undefined) moves.push({ param: definition.id, value: step });
-    }
+    const value = toneParameterValue(next, definition.id);
+    if (value !== null) moves.push({ param: definition.id, value });
   }
   return moves;
 }

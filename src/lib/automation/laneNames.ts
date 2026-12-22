@@ -14,6 +14,7 @@ export function laneLabel(parameter: string): string {
     const id = parameter.slice(4);
     return `Dub ${DUB_LANE_NAMES[id] ?? words(id)}`;
   }
+  if (parameter.startsWith('performance.')) return words(parameter.slice('performance.'.length));
   const parts = parameter.split('.');
   if (parts.length >= 3) {
     const [chip, ch, ...rest] = parts;

@@ -3,7 +3,7 @@
  */
 
 import type { Pattern, ChannelData, TrackerCell } from '../../types/tracker';
-import type { AutomationCurve } from '../../types/automation';
+import { isBlended, type AutomationCurve } from '../../types/automation';
 import { xmNoteToMidi } from '../xmConversions';
 import {
   MIDI_TICKS_PER_QUARTER_NOTE,
@@ -340,7 +340,8 @@ function addAutomationToTracks(
   patternStarts: Map<string, number>
 ): void {
   for (const curve of curves) {
-    if (!curve.enabled) continue;
+    // An add or multiply lane has no value of its own to send.
+    if (!curve.enabled || isBlended(curve)) continue;
 
     const ccNumber = AUTOMATION_CC_MAP[curve.parameter];
     if (!ccNumber) continue;

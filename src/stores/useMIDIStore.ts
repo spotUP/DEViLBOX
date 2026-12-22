@@ -14,6 +14,8 @@ import { midiToTrackerNote } from '../midi/types';
 import { deriveLiveNoteFlags } from '../midi/liveNoteFlags';
 import { controllerOwnsNote } from '../midi/controllerNoteOwnership';
 import { getToneEngine } from '../engine/ToneEngine';
+import { getManualOverrideManager } from '../engine/ManualOverrideManager';
+import { AFTERTOUCH_LANE, PITCH_BEND_LANE } from '../lib/automation/performanceLanes';
 import { applyPitchWheel, pitchBend14ToUnit } from '../engine/pitchWheel';
 import { useInstrumentStore } from './useInstrumentStore';
 import { useSettingsStore } from './useSettingsStore';
@@ -185,7 +187,12 @@ function getMidiTargetInstrument() {
  */
 export function routeTrackerPitchWheel(pitchBend: number): void {
   const target = getMidiTargetInstrument();
-  if (target && applyPitchWheel(getToneEngine().instancesOf(target.id), pitchBend14ToUnit(pitchBend))) return;
+  const bend = pitchBend14ToUnit(pitchBend);
+  if (target && applyPitchWheel(getToneEngine().instancesOf(target.id), bend)) {
+    // A hand on the wheel wins over its lane, and is recorded into it.
+    getManualOverrideManager().setOverride(PITCH_BEND_LANE, (bend + 1) / 2, target.id);
+    return;
+  }
   const joyMap = JOYSTICK_MAP[useMIDIStore.getState().knobBank];
   if (joyMap?.x) {
     updateBankParameter(joyMap.x.param, Math.round(((pitchBend + 8192) / 16383) * 127));
@@ -200,7 +207,9 @@ function forwardRawMidi(status: number, d1: number, d2: number): void {
   if (!target) return;
   for (const s of getToneEngine().instancesOf(target.id)) {
     const fwd = (s as { midiIn?: unknown } | null)?.midiIn;
-    if (typeof fwd === 'function') fwd.call(s, status, d1, d2);
+    if (typeof fwd !== 'function') continue;
+    fwd.call(s, status, d1, d2);
+    if ((status & 0xF0) === 0xD0) getManualOverrideManager().setOverride(AFTERTOUCH_LANE, d1 / 127, target.id);
   }
 }
 

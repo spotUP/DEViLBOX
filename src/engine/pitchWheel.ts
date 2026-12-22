@@ -21,6 +21,19 @@ interface PitchBendable { pitchBend(value: number, extra?: number): void }
 export const hasPitchBend = (synth: unknown): synth is PitchBendable =>
   typeof (synth as { pitchBend?: unknown } | null)?.pitchBend === 'function';
 
+interface RawMidiSynth { midiIn(status: number, d1: number, d2: number): void }
+
+/** Channel aftertouch reaches the synths that read raw MIDI; no other engine has an input for it. */
+export const hasAftertouch = (synth: unknown): synth is RawMidiSynth =>
+  typeof (synth as { midiIn?: unknown } | null)?.midiIn === 'function';
+
+/** Send a 0..1 channel aftertouch to every synth that takes it; false when none of them does. */
+export function applyAftertouch(synths: readonly unknown[], pressure: number): boolean {
+  const takers = synths.filter(hasAftertouch);
+  for (const s of takers) s.midiIn(0xD0, Math.round(Math.max(0, Math.min(1, pressure)) * 127), 0);
+  return takers.length > 0;
+}
+
 /** Signed 14-bit MIDI pitch-bend (-8192..8191, centre 0) to -1..1 with both ends reached. */
 export const pitchBend14ToUnit = (value: number): number =>
   Math.max(-1, Math.min(1, value / (value < 0 ? 8192 : 8191)));

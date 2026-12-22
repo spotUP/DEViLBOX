@@ -21,7 +21,7 @@
  * Manual edits to the curve's owned slot will be overwritten on next sync.
  */
 
-import { interpolateAutomationValue } from '@/types/automation';
+import { interpolateAutomationValue, isBlended } from '@/types/automation';
 import type { AutomationCurve } from '@/types/automation';
 import type { TrackerCell, Pattern } from '@/types/tracker';
 import type { FormatConstraints } from '@/lib/formatCompatibility';
@@ -219,8 +219,9 @@ export function syncCurveToCells(
     }
   }
 
-  // If curve is disabled or empty, just clear (we already did) and forget
-  if (!curve.enabled || curve.points.length === 0) {
+  // If curve is disabled or empty, just clear (we already did) and forget. An add or multiply lane has no value of
+  // its own to write into a cell: it depends on the knob.
+  if (!curve.enabled || curve.points.length === 0 || isBlended(curve)) {
     curveBakeRecords.delete(curve.id);
     return { changed: !!prior, rowsWritten: 0 };
   }

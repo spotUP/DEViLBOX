@@ -10,6 +10,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useAutomationStore } from '@stores';
 import type { AutomationCurve, AutomationPreset } from '@typedefs/automation';
 import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
+import { LANE_BLENDS, canBlendLane, setLaneBlend } from '@/lib/automation/laneBlend';
 import { Trash2, Eraser } from 'lucide-react';
 
 /** Row and 0..1 value under a pointer, for a lane at laneLeft/laneWidth. */
@@ -159,6 +160,7 @@ export function useLaneEditing(opts: {
   const menuItems = useMemo<MenuItemType[]>(() => {
     if (!menu) return [];
     const curveId = menu.curveId;
+    const curve = useAutomationStore.getState().curves.find((c) => c.id === curveId);
     return [
       {
         id: 'apply-preset',
@@ -167,6 +169,16 @@ export function useLaneEditing(opts: {
           id: `preset-${preset.id}`,
           label: preset.name,
           onClick: () => applyPresetScaled(curveId, preset),
+        })),
+      },
+      {
+        id: 'blend',
+        label: 'Mode',
+        submenu: LANE_BLENDS.map((mode) => ({
+          id: `blend-${mode.id}`,
+          label: `${mode.label}${mode.id === (curve?.blend ?? 'replace') ? ' (now)' : ''}`,
+          disabled: mode.id !== 'replace' && !(curve && canBlendLane(curve)),
+          onClick: () => setLaneBlend(curveId, mode.id),
         })),
       },
       { type: 'divider' as const },

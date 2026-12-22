@@ -12,7 +12,7 @@ import type {
   AutomationParameter,
   InterpolationType,
 } from '@typedefs/automation';
-import { AUTOMATION_PRESETS, interpolateAutomationValue } from '@typedefs/automation';
+import { AUTOMATION_PRESETS, SONG_LANE_PATTERN_ID, interpolateAutomationValue } from '@typedefs/automation';
 import { useAudioStore } from './useAudioStore';
 import { rebindMasterFxCurves } from '@engine/automation/MasterFxAutomationParams';
 
@@ -198,7 +198,8 @@ export const useAutomationStore = create<AutomationStore>()(
       // Global curves (channelIndex === -1) are bus-wide / song-level; they
       // have no native-effect-command equivalent and only live inside .dbx,
       // so the bake check is meaningless for them — skip it.
-      const limits = channelIndex === -1 ? null : getActiveFormatLimits();
+      // Song lanes have no pattern whose cells could hold them, so they are the same.
+      const limits = channelIndex === -1 || patternId === SONG_LANE_PATTERN_ID ? null : getActiveFormatLimits();
       if (limits) {
         const canBake = canBakeParameter(parameter, limits);
         if (!canBake && !isViolationConfirmed('automation')) {

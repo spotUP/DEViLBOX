@@ -15,7 +15,7 @@ import { getToneEngine } from '../../engine/ToneEngine';
 import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFxLaneFlush } from '../../engine/automation/MasterFxAutomationParams';
 import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
 import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
-import { isToneParameterSynth, normalizedFor, toneParameterEdit, toneParameterMoves } from '../../engine/tone/toneParameterPath';
+import { isToneParameterSynth, normalizedFor, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
 import { getNKSParametersForSynth } from './synthParameterMaps';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
@@ -1272,17 +1272,27 @@ function noteKnobMove(param: string, value: number, instrumentId?: number): void
   if (lane) getManualOverrideManager().setOverride(lane.id, value, instrument.id);
 }
 
+const readPath = (config: InstrumentConfig, path: string): unknown =>
+  path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], config);
+
+/** The 0-1 lane value of an instrument knob as it is stored now; null when the config holds no such knob. */
+export function knobValue(param: string, config: InstrumentConfig): number | null {
+  if (isToneParameterSynth(config.synthType)) return toneParameterValue(config, param);
+  const route = PARAMETER_ROUTES[param] ?? PARAMETER_ROUTES[withoutPrefix(param)];
+  if (route?.type !== 'config') return null;
+  const stored = readPath(config, route.path);
+  return typeof stored === 'number' ? normalizedFor(route.transform ?? ((v) => v), stored) : null;
+}
+
 /** The lanes an edit of an instrument moved, with their 0-1 values: the way back from a stored config to its lanes. */
 export function knobLaneMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
   if (isToneParameterSynth(next.synthType)) return toneParameterMoves(prev, next);
-  const read = (config: InstrumentConfig, path: string): unknown =>
-    path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], config);
   const moves: Array<{ param: string; value: number }> = [];
   for (const { id } of getNKSParametersForSynth(next.synthType)) {
     const route = PARAMETER_ROUTES[id] ?? PARAMETER_ROUTES[withoutPrefix(id)];
     if (route?.type !== 'config') continue;
-    const after = read(next, route.path);
-    if (typeof after !== 'number' || after === read(prev, route.path)) continue;
+    const after = readPath(next, route.path);
+    if (typeof after !== 'number' || after === readPath(prev, route.path)) continue;
     moves.push({ param: id, value: normalizedFor(route.transform ?? ((v) => v), after) });
   }
   return moves;

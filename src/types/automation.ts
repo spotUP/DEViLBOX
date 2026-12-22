@@ -24,6 +24,12 @@ export interface AutomationPoint {
   sourceRef?: AutomationSourceRef;
 }
 
+/** How a lane meets the value under it (the knob, or the song lane below a pattern lane). */
+export type LaneBlend = 'replace' | 'add' | 'multiply';
+
+/** `patternId` of a song lane: it belongs to no pattern, and its point rows count from the start of the song. */
+export const SONG_LANE_PATTERN_ID = 'song';
+
 export interface AutomationCurve {
   id: string;
   patternId: string;
@@ -33,6 +39,8 @@ export interface AutomationCurve {
   interpolation: InterpolationType;
   points: AutomationPoint[];
   enabled: boolean;
+  /** Absent (every song saved before 2026-12-22) = replace. */
+  blend?: LaneBlend;
 }
 
 export type AutomationShape =
@@ -64,6 +72,18 @@ export interface AutomationState {
   selectedCurveId: string | null;
   editMode: 'pencil' | 'line' | 'curve' | 'select';
   presets: AutomationPreset[];
+}
+
+/** Add and multiply lanes move with their knob; replace lanes set the value themselves. */
+export const isBlended = (curve: Pick<AutomationCurve, 'blend'>): boolean => (curve.blend ?? 'replace') !== 'replace';
+
+/**
+ * A lane value on top of `base`, both 0..1. Add: the centre of the lane changes nothing, the top
+ * adds the whole range and the bottom takes it away. Multiply: the top of the lane changes nothing, the bottom gives 0.
+ */
+export function blendLane(blend: LaneBlend | undefined, base: number, lane: number): number {
+  const value = blend === 'add' ? base + (lane - 0.5) * 2 : blend === 'multiply' ? base * lane : lane;
+  return Math.max(0, Math.min(1, value));
 }
 
 /**

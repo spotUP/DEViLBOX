@@ -27,6 +27,9 @@ import { isWholeSongSynth } from '@/engine/wholeSongSynths';
 import { WHOLE_SONG_AUTOMATION, getSongEngineSynthType } from '@/engine/wholeSongAutomation';
 import type { ChannelData } from '@typedefs/tracker';
 import { laneColor } from '@/lib/automation/laneColors';
+import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automation/performanceLanes';
+import { hasAftertouch, hasPitchBend } from '@/engine/pitchWheel';
+import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
 
 /** Editor modes where synth-internal params are NOT accessible (WASM owns playback) */
 const WASM_PLAYBACK_MODES = new Set([
@@ -206,6 +209,28 @@ export function resolveAutomationParams(opts: {
   return params;
 }
 
+/** The player's hand on the keyboard: offered for every instrument, with a note where the engine cannot take it. */
+const PERFORMANCE_PARAMS: AutomatableParamInfo[] = [
+  { key: PITCH_BEND_LANE, name: 'Pitch Bend', shortLabel: 'Pit' },
+  { key: AFTERTOUCH_LANE, name: 'Aftertouch', shortLabel: 'Aft' },
+].map((p) => ({ ...p, section: 'Performance', color: laneColor(p.key), min: 0, max: 1 }));
+
+/**
+ * Why a lane for this parameter would play nothing on the channel, or null. Read from the live synth: before its
+ * first note an instrument has none, and nothing is claimed about it.
+ */
+export function laneTargetNote(channelIndex: number, paramKey: string): string | null {
+  const bend = paramKey === PITCH_BEND_LANE;
+  if (!bend && paramKey !== AFTERTOUCH_LANE) return null;
+  const { patterns, currentPatternIndex } = useTrackerStore.getState();
+  const instrumentId = resolveChannelInstrumentId(patterns[currentPatternIndex]?.channels[channelIndex]);
+  const note = `This instrument has no ${bend ? 'pitch bend' : 'aftertouch'}`;
+  if (instrumentId === null || isWholeSongSynth(getSongEngineSynthType())
+    || WASM_PLAYBACK_MODES.has(useFormatStore.getState().editorMode)) return note;
+  const live = getToneEngine().instancesOf(instrumentId);
+  return live.length > 0 && !live.some(bend ? hasPitchBend : hasAftertouch) ? note : null;
+}
+
 /** Get automatable params for a channel (non-reactive, for engine use) */
 export function getAutomatableParamsForChannel(
   channelIndex: number,
@@ -214,11 +239,11 @@ export function getAutomatableParamsForChannel(
   const channel = useTrackerStore.getState().patterns[patternIndex]?.channels[channelIndex];
   const instrumentId = resolveChannelInstrumentId(channel);
   const instrument = instrumentId !== null ? useInstrumentStore.getState().getInstrument(instrumentId) : undefined;
-  return resolveAutomationParams({
+  return [...resolveAutomationParams({
     synthType: instrument?.synthType ?? null,
     editorMode: useFormatStore.getState().editorMode,
     songEngineSynthType: getSongEngineSynthType(),
-  });
+  }), ...(instrument ? PERFORMANCE_PARAMS : [])];
 }
 
 /** Picker entries for Global lane curves whose master effect is gone; they play nothing. */
@@ -289,7 +314,8 @@ export function resolveMasterFxPick(paramKey: string): string | null {
 /** True when the channel shows a lane for this parameter (picked, or a drawn curve in this pattern). */
 export function isChannelAutomationParamActive(channelIndex: number, patternId: string | undefined, paramKey: string): boolean {
   const s = useAutomationStore.getState();
-  if (s.channelLanes.get(channelIndex)?.activeParameters?.includes(paramKey)) return true;
+  // The channel's picked list belongs to pattern lanes; a song lane is active when its curve exists.
+  if (patternId !== SONG_LANE_PATTERN_ID && s.channelLanes.get(channelIndex)?.activeParameters?.includes(paramKey)) return true;
   return s.curves.some(c => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === paramKey && c.points.length > 0);
 }
 
@@ -299,8 +325,9 @@ export function isChannelAutomationParamActive(channelIndex: number, patternId: 
  */
 export function toggleChannelAutomationParam(channelIndex: number, patternId: string | undefined, paramKey: string): void {
   const s = useAutomationStore.getState();
+  const songLane = patternId === SONG_LANE_PATTERN_ID;
   if (isChannelAutomationParamActive(channelIndex, patternId, paramKey)) {
-    s.removeActiveParameter(channelIndex, paramKey);
+    if (!songLane) s.removeActiveParameter(channelIndex, paramKey);
     // Un-picking a curve that holds only its seed point removes it; drawn
     // points stay (remove those from the lane's right-click menu).
     const curve = s.curves.find(c => c.patternId === patternId && c.channelIndex === channelIndex && c.parameter === paramKey && c.points.length > 0);
@@ -310,14 +337,16 @@ export function toggleChannelAutomationParam(channelIndex: number, patternId: st
   // A master effect not in the chain yet is added here; the curve binds to its id.
   const key = resolveMasterFxPick(paramKey);
   if (!key) return;
-  s.addActiveParameter(channelIndex, key);
-  s.setShowLane(channelIndex, true);
+  if (!songLane) {
+    s.addActiveParameter(channelIndex, key);
+    s.setShowLane(channelIndex, true);
+  }
   // Seed a curve point so the lane is immediately visible.
   // Without this, the lane renderer filters out empty curves.
   if (patternId) {
     const existing = s.getCurvesForPattern(patternId, channelIndex).find((c) => c.parameter === key);
     const curveId = existing?.id ?? s.addCurve(patternId, channelIndex, key);
-    if (curveId && (!existing || existing.points.length === 0)) s.addPoint(curveId, 0, 1);
+    if (curveId && (!existing || existing.points.length === 0)) s.addPoint(curveId, 0, performanceRest(key) ?? 1);
   }
 }
 
@@ -376,13 +405,13 @@ export function useChannelAutomationParams(channelIndex: number): {
     }
 
     const synthType = instrumentInfo?.synthType ?? null;
-    const params = resolveAutomationParams({
+    const params = [...resolveAutomationParams({
       synthType,
       editorMode,
       songEngineSynthType,
       // VST Bridge synths expose hundreds of params from the live instance.
       dynamicParams: instrumentId !== null && synthType ? getDynamicParamsForInstrument(instrumentId) : null,
-    });
+    }), ...(synthType ? PERFORMANCE_PARAMS : [])];
 
     const groups = groupParamsBySection(params);
 

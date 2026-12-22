@@ -14,12 +14,15 @@ import { getManualOverrideManager } from './ManualOverrideManager';
 import { getChannelFilterManager } from './ChannelFilterManager';
 import { isDevilboxSynth } from '@typedefs/synth';
 import type { TrackerCell, Pattern } from '@typedefs';
-import { interpolateAutomationValue } from '@typedefs/automation';
+import { SONG_LANE_PATTERN_ID, blendLane, interpolateAutomationValue, isBlended } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
 import { routeParameterToEngine, rampMasterFxParameter, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
 import { parseMasterFxParam } from './automation/MasterFxAutomationParams';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { applyWholeSongAutomation } from './wholeSongAutomation';
+import { readLaneBase } from './automation/laneBase';
+import { applyAftertouch, applyPitchWheel } from './pitchWheel';
+import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automation/performanceLanes';
 
 /**
  * Is a live performer already driving the dub bus?
@@ -64,9 +67,28 @@ interface AutomationData {
  */
 export const TRACKER_COLUMN_PARAMS = ['cutoff', 'resonance', 'envMod', 'pan'] as const;
 
+/** A target a blended or performance lane moved away from its knob: `base` goes back when the lane lets go. */
+interface HeldTarget {
+  parameter: string;
+  channelIndex: number;
+  instrumentId: number | null;
+  base: number;
+  /** Values this player sent, newest last. */
+  sent: number[];
+}
+
+/** How many of our own values can still be on their way into the store `parameter` is read from. */
+function ownEchoes(parameter: string): number {
+  if (parameter.startsWith('dub.')) return 32; // written in batches, some frames late
+  return parameter.startsWith('global.') || parseMasterFxParam(parameter) ? 1 : 0;
+}
+
 export class AutomationPlayer {
   private currentPattern: Pattern | null = null;
   private automationData: AutomationData = {};
+  private held = new Map<string, HeldTarget>();
+  /** Keys of `held` the current row still drives. */
+  private heldThisRow = new Set<string>();
 
   /**
    * Set automation curve data
@@ -163,12 +185,14 @@ export class AutomationPlayer {
     instrumentId: number,
     parameter: string,
     value: number, // 0-1 normalized
-    channelIndex?: number
+    channelIndex?: number,
+    /** An add or multiply lane moves with the knob, so a hand on the knob does not silence it. */
+    followsKnob = false,
   ): void {
     // Check for manual override - if user is controlling this via knobs, skip automation
     const shortName = parameter.includes('.') ? parameter.split('.').pop()! : parameter;
     const overrideManager = getManualOverrideManager();
-    if (overrideManager.isOverridden(parameter, instrumentId)) {
+    if (!followsKnob && overrideManager.isOverridden(parameter, instrumentId)) {
       return; // Manual control takes precedence
     }
 
@@ -284,6 +308,15 @@ export class AutomationPlayer {
       } catch (error) {
         console.error(`Failed to apply global automation for ${parameter}:`, error);
       }
+      return;
+    }
+
+    if (parameter === PITCH_BEND_LANE) {
+      applyPitchWheel(engine.instancesOf(instrumentId), value * 2 - 1);
+      return;
+    }
+    if (parameter === AFTERTOUCH_LANE) {
+      applyAftertouch(engine.instancesOf(instrumentId), value);
       return;
     }
 
@@ -475,9 +508,12 @@ export class AutomationPlayer {
    * `timing` (row start on the audio clock, row length in seconds) lets
    * master effect curves ramp on the node across the row instead of stepping
    * once per row.
+   *
+   * `songRow` is the same place counted from the start of the song: song lanes are read there.
    */
-  public processPatternRow(row: number, timing?: { time: number; duration: number }): void {
+  public processPatternRow(row: number, timing?: { time: number; duration: number }, songRow?: number): void {
     if (!this.currentPattern) return;
+    this.heldThisRow.clear();
 
     const intRow = Math.floor(row);
 
@@ -498,14 +534,10 @@ export class AutomationPlayer {
       }
 
       // Curve-based params — interpolate at the exact fractional row position
-      const channelCurves = this.automationData[this.currentPattern!.id]?.[channelIndex];
-      if (channelCurves) {
-        for (const parameter of Object.keys(channelCurves)) {
-          const curveValue = this.getCurveValue(this.currentPattern!.id, channelIndex, parameter, row);
-          if (curveValue !== null) {
-            this.applyParameter(instrumentId, parameter, curveValue, channelIndex);
-          }
-        }
+      for (const parameter of this.laneParameters(channelIndex, songRow)) {
+        const lane = this.laneValue(parameter, channelIndex, instrumentId, row, songRow);
+        if (lane === null) continue;
+        this.applyParameter(instrumentId, parameter, lane.value, channelIndex, lane.blended);
       }
     });
 
@@ -520,28 +552,104 @@ export class AutomationPlayer {
     // Master effect lanes (EQ sweeps) are song content, not dub moves: they
     // keep playing while AutoDub performs.
     const dubPerforming = liveDubPerformerActive();
-    const globalCurves = this.automationData[this.currentPattern.id]?.[-1];
-    if (globalCurves) {
-      for (const parameter of Object.keys(globalCurves)) {
-        if (dubPerforming && !parseMasterFxParam(parameter)) continue;
-        const curveValue = this.getCurveValue(this.currentPattern.id, -1, parameter, row);
-        if (curveValue !== null) {
-          try {
-            if (timing && parseMasterFxParam(parameter)) {
-              // Last row holds its value: the next pattern's curve is not known here.
-              const next = row + 1 < this.currentPattern.length
-                ? this.getCurveValue(this.currentPattern.id, -1, parameter, row + 1)
-                : null;
-              rampMasterFxParameter(parameter, curveValue, next ?? curveValue, timing.time, timing.duration);
-              continue;
-            }
-            routeParameterToEngine(parameter, curveValue, undefined, 'lane');
-          } catch (err) {
-            console.warn('[AutomationPlayer] global route failed for', parameter, err);
-          }
-        }
-      }
+    for (const parameter of this.laneParameters(-1, songRow)) {
+      if (dubPerforming && !parseMasterFxParam(parameter)) continue;
+      const lane = this.laneValue(parameter, -1, null, row, songRow);
+      if (lane === null) continue;
+      // Last row holds its value: the next pattern's curve is not known here.
+      const next = timing && parseMasterFxParam(parameter) && row + 1 < this.currentPattern.length
+        ? this.laneValue(parameter, -1, null, row + 1, songRow === undefined ? undefined : songRow + 1, true)
+        : null;
+      this.applyGlobal(parameter, lane.value, next?.value ?? lane.value, timing);
     }
+
+    for (const [key, target] of this.held) {
+      if (!this.heldThisRow.has(key)) this.letGo(key, target, timing?.time);
+    }
+  }
+
+  /** Send one Global lane value: ramped over the row for a master effect, stepped for anything else. */
+  private applyGlobal(parameter: string, value: number, next: number, timing?: { time: number; duration: number }): void {
+    try {
+      if (parameter.startsWith('global.')) this.applyParameter(0, parameter, value, -1);
+      else if (timing && parseMasterFxParam(parameter)) rampMasterFxParameter(parameter, value, next, timing.time, timing.duration);
+      else routeParameterToEngine(parameter, value, undefined, 'lane');
+    } catch (err) {
+      console.warn('[AutomationPlayer] global route failed for', parameter, err);
+    }
+  }
+
+  /** Parameters with a lane on this channel, in the playing pattern or over the whole song. */
+  private laneParameters(channelIndex: number, songRow?: number): string[] {
+    const pattern = this.automationData[this.currentPattern!.id]?.[channelIndex];
+    const song = songRow === undefined ? undefined : this.automationData[SONG_LANE_PATTERN_ID]?.[channelIndex];
+    if (!song) return pattern ? Object.keys(pattern) : [];
+    return [...new Set([...Object.keys(song), ...Object.keys(pattern ?? {})])];
+  }
+
+  /**
+   * What the lanes of one target give at this row: the song lane over the knob, then the pattern lane over that,
+   * each with its own blend mode. `peek` only looks ahead and takes hold of nothing.
+   */
+  private laneValue(
+    parameter: string, channelIndex: number, instrumentId: number | null, row: number, songRow?: number, peek = false,
+  ): { value: number; blended: boolean } | null {
+    const rest = performanceRest(parameter);
+    let value: number | null = null;
+    let base: number | null = null;
+    let blended = false;
+    for (const [patternId, at] of [[SONG_LANE_PATTERN_ID, songRow], [this.currentPattern!.id, row]] as const) {
+      if (at === undefined) continue;
+      const lane = this.getCurveValue(patternId, channelIndex, parameter, at);
+      if (lane === null) continue;
+      const curve = this.automationData[patternId][channelIndex][parameter];
+      if (!isBlended(curve)) {
+        value = lane;
+        blended = false;
+        continue;
+      }
+      if (value === null) base = this.baseOf(parameter, channelIndex, instrumentId);
+      const under: number | null = value ?? base;
+      // No readable knob: the lane can only set the value (the lane list offers no other mode there).
+      value = under === null ? lane : blendLane(curve.blend, under, lane);
+      blended = under !== null;
+    }
+    if (value === null) return null;
+    if (!peek && (base !== null || rest !== null)) {
+      const key = `${parameter}|${channelIndex}|${instrumentId}`;
+      const held = this.held.get(key) ?? { parameter, channelIndex, instrumentId, base: 0, sent: [] };
+      held.base = base ?? rest!;
+      this.held.set(key, held);
+      this.heldThisRow.add(key);
+      held.sent.push(value);
+      if (held.sent.length > 32) held.sent.shift();
+    }
+    // The wheel and the pressure are the player's own: a hand on them wins over any lane.
+    return { value, blended: blended && rest === null };
+  }
+
+  /** The knob under a blended lane. A store this player writes shows its own last values: those are not the knob. */
+  private baseOf(parameter: string, channelIndex: number, instrumentId: number | null): number | null {
+    const now = readLaneBase(parameter, channelIndex, instrumentId);
+    const held = this.held.get(`${parameter}|${channelIndex}|${instrumentId}`);
+    const echoes = ownEchoes(parameter);
+    if (now === null || !held || echoes === 0) return now;
+    return held.sent.slice(-echoes).some((v) => Math.abs(v - now) < 0.005) ? held.base : now;
+  }
+
+  /** A lane that ended gives its target back to the knob (the wheel to its centre). */
+  private letGo(key: string, target: HeldTarget, time: number = Tone.now()): void {
+    this.held.delete(key);
+    const { parameter, channelIndex, instrumentId, base } = target;
+    if (channelIndex >= 0) this.applyParameter(instrumentId ?? 0, parameter, base, channelIndex);
+    else if (parseMasterFxParam(parameter) || !liveDubPerformerActive()) {
+      this.applyGlobal(parameter, base, base, { time, duration: 0.01 });
+    }
+  }
+
+  /** Playback stopped or jumped: every knob, fader and wheel gets back what its lanes moved. */
+  public releaseLanes(): void {
+    for (const [key, target] of [...this.held]) this.letGo(key, target);
   }
 
   /**
