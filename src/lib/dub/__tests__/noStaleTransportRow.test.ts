@@ -44,6 +44,9 @@ const ALLOWED = new Map<string, string>([
   // thing this snapshot exists to capture — where in the song the sound
   // stopped.
   ['src/bridge/diagnostics/silenceSnapshot.ts', 'passes it to resolveTransportRow'],
+  // Compares both fields with its own previous read to tell whether the song
+  // moves at all; it never uses the value as a position.
+  ['src/engine/audio/playbackSilenceReader.ts', 'compares it, with the per-row field, to its previous read'],
 ]);
 
 describe('the transport row has one reader', () => {

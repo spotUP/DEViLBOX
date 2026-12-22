@@ -1688,6 +1688,16 @@ function buildDrum(config: InstrumentConfig, edits: Record<string, unknown> | nu
   }
 }
 
+const crusherLoadedIn = new WeakSet<object>();
+
+/** Loads the crusher's worklet module, once per context, so that the first note does not wait for it. */
+function preloadCrusherWorklet(): void {
+  const raw = Tone.getContext().rawContext;
+  if (crusherLoadedIn.has(raw)) return;
+  crusherLoadedIn.add(raw);
+  new Tone.BitCrusher(4).dispose();
+}
+
 export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const chipConfig = config.chipSynth || DEFAULT_CHIP_SYNTH;
   // Live arpeggio config: presets and the editor change it after build (applyConfig/updateArpeggio).
@@ -1700,8 +1710,7 @@ export function createChipSynth(config: InstrumentConfig): Tone.ToneAudioNode {
     oscillatorType = 'triangle';
   }
 
-  // The crusher's worklet module loads once per context; load it now so that the first note does not wait for it.
-  new Tone.BitCrusher(chipConfig.bitDepth).dispose();
+  preloadCrusherWorklet();
 
   if (chipConfig.channel === 'noise') {
     // Noise channel uses NoiseSynth
