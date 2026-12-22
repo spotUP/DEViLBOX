@@ -98,7 +98,16 @@ interface ReadOnlyPatternCanvasProps {
   rowNumbers?: readonly number[];
   /** Capabilities of the song drawn, from its own format (a DJ deck: songCapabilitiesOf). Columns the format lacks are not drawn; absent = every column. */
   caps?: Pick<SongCapabilities, 'ui' | 'limits'>;
+  /** Fit the shown channels to the width whatever the deck setting says (the share review). The deck setting when absent. */
+  fit?: boolean;
+  /**
+   * Cells marked over the grid (the share review's changes). A change has a bar on its left edge, a
+   * clash a bar on both edges in another colour, so the two differ in shape as well as in colour.
+   */
+  marks?: readonly PatternMark[];
 }
+
+export interface PatternMark { row: number; channel: number; clash: boolean }
 
 export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React.memo(({
   pattern,
@@ -110,6 +119,8 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   channelMask,
   rowNumbers,
   caps,
+  fit,
+  marks,
 }) => {
   // Mutable ref — set imperatively when canvas is created in useEffect
   const canvasRef    = useRef<HTMLCanvasElement | null>(null);
@@ -151,7 +162,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   // channel is on screen. The layout is in canvas (CSS) px for the DOM; the
   // worker draws at scale 1 into a canvas 1/scale as large, so it gets
   // `toWorker`'s layout and resize (px / scale, dpr * scale).
-  const fitDeck = useSettingsStore((s) => s.fitAllChannelsDeck);
+  const fitDeck = useSettingsStore((s) => s.fitAllChannelsDeck) || fit === true;
   const fitDeckRef = useRef(fitDeck);
   fitDeckRef.current = fitDeck;
   const baseRowHeight = useThemeStore((s) => gridRowUnits(s.getCurrentTheme().layers?.font) ?? BASE_ROW_HEIGHT); // as the worker draws it
@@ -303,6 +314,8 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   }, [currentRow, isPlaying]);
 
   const vuLayout = vuFeed ? layoutNow : null;
+  const rowPx = baseRowHeight * layoutNow.scale;
+  const markTop = editRowBand(dimensions.height, rowPx, dimensions.height, layoutNow.scale).top;
 
   return (
     <div
@@ -310,6 +323,19 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
       className="relative w-full h-full"
       style={heightProp ? { height: heightProp } : undefined}
     >
+      {marks?.map((m) => {
+        const top = markTop + (m.row - currentRow) * rowPx;
+        const width = layoutNow.widths[m.channel] ?? 0;
+        if (width <= 0 || top + rowPx < 0 || top > dimensions.height) return null;
+        const bar = `absolute top-0 bottom-0 w-[3px] ${m.clash ? 'bg-accent-warning' : 'bg-accent-success'}`;
+        return (
+          <div key={`${m.channel}:${m.row}`} className={`absolute pointer-events-none ${m.clash ? 'bg-accent-warning/20' : 'bg-accent-success/15'}`}
+            style={{ top, height: rowPx, left: layoutNow.offsets[m.channel], width, zIndex: 1 }}>
+            <span className={`${bar} left-0`} />
+            {m.clash && <span className={`${bar} right-0`} />}
+          </div>
+        );
+      })}
       {vuFeed && vuLayout && (
         // The tracker's meters (PatternEditorCanvas), over this view's columns and its centre row.
         <div className="absolute right-0 pointer-events-none overflow-hidden" style={{ top: 0, bottom: 0, left: layoutNow.offsets[0] ?? LINE_NUMBER_WIDTH, zIndex: 1 }}>

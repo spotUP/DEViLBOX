@@ -1,6 +1,6 @@
 /**
  * The author's inbox: replies waiting on shares this browser owns, and the three-way review that
- * merges one into the open song. Logic only; the toolbar button and ShareReview are glue.
+ * merges them into the open song, all in one step. Logic only; the toolbar button and ShareReview are glue.
  */
 import { create } from 'zustand';
 import { notify, useNotificationStore } from '@stores/useNotificationStore';
@@ -11,18 +11,32 @@ import { unpackShare, type ShareSong } from './shareContainer';
 import { downloadShare, downloadReply, dismissReply, listReplies } from './shareApi';
 import { currentSong, openSharedSong, ownerKeys } from './shareService';
 import { useSharePromptStore } from './sharePromptStore';
-import { isSameSong, mergeSongs, same, type MergeConflict, type MergeSong, type Side } from './shareMerge';
+import { isSameSong, mergeReplies, same, type MergeChange, type MergeConflict, type MergeSong, type ReplyGroup, type Side } from './shareMerge';
 
 export interface WaitingReply { shareId: string; replyId: string; ownerKey: string; createdAt: number;
   /** Merged or opened here already: still on the server, no longer announced. */
   handled: boolean }
 
-interface Review {
+/** Why a reply in the review is not merged: it answers another song than the open one, or it could not be read. */
+export type LeftReason = 'other-song' | 'unreadable';
+
+export interface ReviewReply {
   reply: WaitingReply;
-  /** The reply as sent, for opening it whole. */
-  song: ShareSong;
-  /** Null when the open song is not the shared one: then the reply can only be opened, not merged. */
-  merge: { base: MergeSong; theirs: MergeSong } | null;
+  /** The reply as sent, for opening it whole. Null when it could not be downloaded. */
+  song: ShareSong | null;
+  /** Null: merged by Apply. */
+  left: LeftReason | null;
+}
+
+interface Review {
+  /** Every reply under review, oldest first. */
+  replies: ReviewReply[];
+  /**
+   * Null when no reply belongs to the open song: then a reply can only be opened, not merged.
+   * `mine` is the open song when the review opened or a side was last picked, `merged` the result
+   * with the picks so far, `changes` every place the replies change.
+   */
+  merge: { groups: ReplyGroup[]; mine: MergeSong; merged: MergeSong; changes: MergeChange[] } | null;
   conflicts: MergeConflict[];
   picks: Map<string, Side>;
   appliedFromTheirs: number;
@@ -129,35 +143,61 @@ export function watchShareInbox(): () => void {
   return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
 }
 
-/** Review the oldest reply not handled yet, else one kept after handling. */
+/** Review every reply not handled yet, else the ones kept after handling. */
 export async function reviewNextReply(): Promise<void> {
   const { waiting } = useShareInboxStore.getState();
-  const next = waiting.find((r) => !r.handled) ?? waiting[0];
-  if (next) await startReview(next);
+  const fresh = waiting.filter((r) => !r.handled);
+  if (waiting.length) await startReview(fresh.length ? fresh : waiting);
 }
 
-/** Download the base and one reply, merge against the open song when it is the shared one, and open the review. */
-export async function startReview(reply: WaitingReply): Promise<void> {
+/** The review with its merge worked out again from the picks. */
+function settled(review: Review): Review {
+  if (!review.merge) return review;
+  const { merged, changes, conflicts, appliedFromTheirs } = mergeReplies(review.merge.mine, review.merge.groups, review.picks);
+  return { ...review, merge: { ...review.merge, merged, changes }, conflicts, appliedFromTheirs };
+}
+
+/**
+ * Download the replies and the song each one answers, merge the ones that answer the open song
+ * (oldest first, see mergeReplies) and open the review. Nothing is written here.
+ */
+export async function startReview(waiting: WaitingReply | readonly WaitingReply[]): Promise<void> {
   clearToast();
   useShareInboxStore.setState({ busy: true });
   try {
-    const song = unpackShare(await downloadReply(reply.shareId, reply.replyId, reply.ownerKey));
-    let merge: Review['merge'] = null;
-    let conflicts: MergeConflict[] = [];
-    let appliedFromTheirs = 0;
-    try {
-      const base = await parseShared(unpackShare(await downloadShare(reply.shareId)));
-      const mine = await mineNow();
-      if (isSameSong(base, mine)) {
-        const theirs = await parseShared(song);
-        ({ conflicts, appliedFromTheirs } = mergeSongs(base, mine, theirs));
-        merge = { base, theirs };
+    const list = (Array.isArray(waiting) ? [...waiting] : [waiting as WaitingReply]).sort((a, b) => a.createdAt - b.createdAt);
+    // Not mergeable is no reason to withhold a reply: it can still be opened whole.
+    const mine = await mineNow().catch((e) => { console.warn('[Share] the open song cannot be read for a merge:', e); return null; });
+    const bases = new Map<string, MergeSong>();
+    const groups = new Map<string, ReplyGroup>();
+    const replies: ReviewReply[] = [];
+    let failure: unknown = null;
+    for (const reply of list) {
+      let song: ShareSong | null = null;
+      let left: LeftReason | null = 'unreadable';
+      try {
+        song = unpackShare(await downloadReply(reply.shareId, reply.replyId, reply.ownerKey));
+        if (mine) {
+          const base = bases.get(reply.shareId) ?? await parseShared(unpackShare(await downloadShare(reply.shareId)));
+          bases.set(reply.shareId, base);
+          if (!isSameSong(base, mine)) left = 'other-song';
+          else {
+            const theirs = await parseShared(song);
+            const group = groups.get(reply.shareId) ?? { base, replies: [] };
+            group.replies.push(theirs);
+            groups.set(reply.shareId, group);
+            left = null;
+          }
+        }
+      } catch (e) {
+        failure = e;
+        console.warn('[Share] reply cannot be merged into the open song:', e);
       }
-    } catch (e) {
-      // Not mergeable is no reason to withhold the reply: it can still be opened whole.
-      console.warn('[Share] reply cannot be merged into the open song:', e);
+      replies.push({ reply, song, left });
     }
-    useShareInboxStore.setState({ review: { reply, song, merge, conflicts, picks: new Map(), appliedFromTheirs } });
+    if (!replies.some((r) => r.song)) throw failure ?? new Error('Could not open the reply.');
+    const merge = mine && groups.size ? { groups: [...groups.values()], mine, merged: mine, changes: [] } : null;
+    useShareInboxStore.setState({ review: settled({ replies, merge, conflicts: [], picks: new Map(), appliedFromTheirs: 0 }) });
   } catch (e) {
     notify.error(e instanceof Error ? e.message : 'Could not open the reply.');
   } finally {
@@ -165,15 +205,18 @@ export async function startReview(reply: WaitingReply): Promise<void> {
   }
 }
 
+/** The one reply the review is about, when it holds a single one: only then can it be opened whole or deleted. */
+const onlyReply = (review: Review | null): ReviewReply | null => (review?.replies.length === 1 ? review.replies[0] : null);
+
 /** Open the reply whole, in place of the open song (openSong saves that one as a revision first). */
 export async function openTheirVersion(): Promise<void> {
-  const review = useShareInboxStore.getState().review;
-  if (!review) return;
+  const only = onlyReply(useShareInboxStore.getState().review);
+  if (!only?.song) return;
   closeReview();
   try {
-    await openSharedSong(review.song);
-    useSharePromptStore.getState().show(review.song.name);
-    markHandled(review.reply.replyId);
+    await openSharedSong(only.song);
+    useSharePromptStore.getState().show(only.song.name);
+    markHandled(only.reply.replyId);
   } catch (e) {
     notify.error(e instanceof Error ? e.message : 'Could not open the reply.');
   }
@@ -181,9 +224,9 @@ export async function openTheirVersion(): Promise<void> {
 
 /** Delete the reply from the server. Only ever on the author's own click. */
 export async function deleteReply(): Promise<void> {
-  const review = useShareInboxStore.getState().review;
-  if (!review) return;
-  const { shareId, replyId, ownerKey } = review.reply;
+  const only = onlyReply(useShareInboxStore.getState().review);
+  if (!only) return;
+  const { shareId, replyId, ownerKey } = only.reply;
   try {
     await dismissReply(shareId, replyId, ownerKey);
     markHandled(replyId); // a check already under way must not announce it again
@@ -197,24 +240,33 @@ export function pickSide(key: string, side: Side): void {
   const review = useShareInboxStore.getState().review;
   if (!review) return;
   const picks = new Map(review.picks).set(key, side);
-  useShareInboxStore.setState({ review: { ...review, picks } });
+  useShareInboxStore.setState({ review: settled({ ...review, picks }) });
 }
 
 export function pickAll(side: Side): void {
   const review = useShareInboxStore.getState().review;
   if (!review) return;
-  useShareInboxStore.setState({ review: { ...review, picks: new Map(review.conflicts.map((c) => [c.key, side])) } });
+  useShareInboxStore.setState({ review: settled({ ...review, picks: new Map(review.conflicts.map((c) => [c.key, side])) }) });
 }
 
 export const closeReview = (): void => useShareInboxStore.setState({ review: null });
 
-/** Write the merge into the stores as one undo step (patterns, order and instruments). The reply stays on the server: the merge covers no tempo, added channels or dub settings. */
+/**
+ * Write the merge of every reply for the open song into the stores as one undo step (patterns, order
+ * and instruments). The replies stay on the server: the merge covers no tempo, added channels or dub settings.
+ */
 export async function applyReview(): Promise<void> {
   const review = useShareInboxStore.getState().review;
   if (!review?.merge) return;
-  const { base, theirs } = review.merge;
+  const { groups } = review.merge;
   const mine = await mineNow();
-  const { merged } = mergeSongs(base, mine, theirs, review.picks);
+  // The guard again, on the song as it is now: the author may have opened another one while the review was up.
+  if (!groups.every((g) => isSameSong(g.base, mine))) {
+    closeReview();
+    notify.error('The open song is no longer the one you shared. Nothing was merged.');
+    return;
+  }
+  const { merged } = mergeReplies(mine, groups, review.picks);
   const instruments: InstrumentChange[] = [];
   for (const i of merged.instruments) {
     const m = mine.instruments.find((x) => x.id === i.id);
@@ -239,7 +291,8 @@ export async function applyReview(): Promise<void> {
     });
     if (!same(merged.order, mine.order)) song.patternOrder.splice(0, song.patternOrder.length, ...merged.order);
   }, instruments);
-  markHandled(review.reply.replyId);
-  notify.success('Changes merged. Undo reverts the patterns, order and instruments.');
+  const applied = review.replies.filter((r) => r.left === null);
+  applied.forEach((r) => markHandled(r.reply.replyId));
+  notify.success(`${applied.length === 1 ? 'Changes' : `${applied.length} sets of changes`} merged. Undo reverts the patterns, order and instruments in one step.`);
   closeReview();
 }
