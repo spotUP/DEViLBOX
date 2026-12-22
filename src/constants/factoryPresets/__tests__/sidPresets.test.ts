@@ -209,7 +209,7 @@ describe('SID preset banks rendered by the Furnace dispatch WASM', () => {
   beforeAll(async () => {
     await loadWasm();
     for (const preset of SID_BANK_PRESETS) {
-      const group = getFactoryPresetGroupKey(preset)!.category;
+      const group = getFactoryPresetGroupKey(preset)!.category!;
       const midi = group === 'Bass' ? 36 : 60;
       const audio = render(preset, midi);
       const hz = frequency(audio.subarray(RATE * 0.45, RATE * 0.95));
