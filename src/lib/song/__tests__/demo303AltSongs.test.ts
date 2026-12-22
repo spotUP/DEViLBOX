@@ -1,6 +1,7 @@
 /**
  * The alternative versions of the 303 demo songs (tools/303-demo-songs-alt, built with --alt): the file's steps with
  * the spec's named changes and no others, several 303s at a time, hand-played knob points, drum volume and swing.
+ * Our own songs (tools/303-own-songs, built with --own) play the lines written in their spec.
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -16,15 +17,16 @@ import { savedSongToApply } from '../savedSong';
 
 interface Voice { line: number; vary?: string; transpose?: number }
 interface Spec {
-  name: string; source: string; bpm?: number; kit: string;
+  name: string; source?: string; own: boolean; bpm?: number; kit: string;
   parts: unknown[];
   lines: Array<{ source?: string; sheet?: string; variations?: Record<string, { repeat: number; steps: Record<string, string> }> }>;
   drumSwing?: number[];
   sections: Array<{ name: string; bars: number; voices: Voice[] }>;
 }
 const root = process.cwd();
-const specDir = join(root, 'tools/303-demo-songs-alt');
-const specs = readdirSync(specDir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(specDir, f), 'utf8')) as Spec);
+const specsIn = (dir: string, own: boolean): Spec[] => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : [])
+  .filter((f) => f.endsWith('.json')).map((f) => ({ ...JSON.parse(readFileSync(join(root, dir, f), 'utf8')) as Spec, own }));
+const specs = [...specsIn('tools/303-demo-songs-alt', false), ...specsIn('tools/303-own-songs', true)];
 
 type Step = { note: number; flag1?: number; flag2?: number; flag3?: number };
 const stepText = (cell: Step, transpose = 0): string => (cell.note
@@ -37,17 +39,18 @@ const written = (text: string): string => {
 
 describe.each(specs)('303 demo song $name', (spec) => {
   it('plays the file\'s steps with only the changes the spec names, and knob moves the player applies', async () => {
-    const song = savedSongToApply(JSON.parse(decompressProject(new Uint8Array(readFileSync(join(root, 'public/data/songs/devilbox/303-alt', `${spec.name}.dbx`))).buffer)));
-    const source = join(root, 'public/data/songs/behringer-td-3', spec.source);
-    const dbi = existsSync(`${source}.dbi`) ? JSON.parse(readFileSync(`${source}.dbi`, 'utf8')) as InstrumentExport : null;
+    const song = savedSongToApply(JSON.parse(decompressProject(new Uint8Array(readFileSync(join(root, 'public/data/songs/devilbox', spec.own ? '303-own' : '303-alt', `${spec.name}.dbx`))).buffer)));
+    if (spec.own) expect([spec.source, ...spec.lines.map((line) => line.source)].filter(Boolean)).toEqual([]);
+    const source = spec.source && join(root, 'public/data/songs/behringer-td-3', spec.source);
+    const dbi = source && existsSync(`${source}.dbi`) ? JSON.parse(readFileSync(`${source}.dbi`, 'utf8')) as InstrumentExport : null;
     const lines = await Promise.all(spec.lines.map(async (line) => {
-      if (line.sheet) return line.sheet.split(' ').map((cell) => (cell === '.' ? '.' : written(cell.replace(/^([A-G]#?)/, '$12'))));
+      if (line.sheet) return line.sheet.split(' ').map((cell) => (cell === '.' ? '.' : written(cell.replace(/^([A-G]#?)(?![#1-9])/, '$12'))));
       const { patterns } = await parseTD3File(new Uint8Array(readFileSync(join(root, 'public/data/songs/behringer-td-3', `${line.source ?? spec.source}.seq`))).buffer);
       return td3StepsToTrackerCells(patterns.flatMap((p) => p.steps.slice(0, p.length)), TD3_FILE_BASE_OCTAVE).map((c) => stepText(c));
     }));
 
-    expect(spec.name).toMatch(/ \(Alt\)$/);
-    expect(existsSync(join(root, 'public/data/songs/devilbox', `${spec.name.replace(/ \(Alt\)$/, '')}.dbx`)), 'the original stays').toBe(true);
+    expect(/ \(Alt\)$/.test(spec.name)).toBe(!spec.own);
+    if (!spec.own) expect(existsSync(join(root, 'public/data/songs/devilbox', `${spec.name.replace(/ \(Alt\)$/, '')}.dbx`)), 'the original stays').toBe(true);
     const bpm = spec.bpm ?? dbi?.song?.bpm;
     expect([song.bpm, song.speed]).toEqual([bpm, 6]);
     const bars = spec.sections.reduce((sum, s) => sum + s.bars, 0);

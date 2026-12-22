@@ -1,0 +1,236 @@
+{
+  "name": "Pink Floyd - On the Run (Alt)",
+  "id": "on-the-run-demo-alt",
+  "source": "Pink Floyd - 0n the Run",
+  "title": "On the Run",
+  "author": "Pink Floyd",
+  "bpm": 165,
+  "description": "Alternative version. The eight-note sequence (an EMS Synthi AKS on the record, here a 303) at 165 BPM over sixteenth hi-hats, with a two-beat kick like a heartbeat in place of a drum beat. The line has no accents and no rests, so the filter does the playing: it moves in 5-bar and 3-bar waves against the 4-bar drums, and one accent wanders through the sequence. A second 303 on a square wave, made from the same file (its last four notes, an octave up), comes in above, plays against the first at the peak with the opposite filter move, and once stands alone. The added accents, the second 303 and every knob move are ours. Tempo from the research file. Nothing was measured.",
+  "kit": "TR808",
+  "drumSwing": [0, 0, 0, 1],
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.4 } },
+      "variations": {
+        "walk": { "repeat": 8, "steps": { "1.1": "E2/A", "3.5": "D3/A", "5.2": "G2/A", "7.8": "E3/A" } }
+      }
+    },
+    {
+      "name": "TB-303 2",
+      "tb303": {
+        "oscillator": { "type": "square", "waveformBlend": 1 },
+        "delay": { "enabled": true, "time": 3, "feedback": 0.4 }
+      },
+      "variations": {
+        "top": { "repeat": 1, "steps": { "1.1": ".", "1.2": ".", "1.3": ".", "1.4": "." } }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "hats": ["", "", "hhhhhhhhhhhhhhhh/7343534363435343"],
+    "heart": ["k--k------------/9755555555555555", "", "hhhhhhhohhhhhhho/7343534663435346"],
+    "above": ["k--k------------/9755555555555555", "", "hhhhhhhohhhhhhho/7343534663435346", "a-a-a-a-a-a-a-a-/4"],
+    "run": ["k--k----k--k----/9755555585655555", "", "hhhhhhhohhhhhhho/7343534663435346", "a-a-a-a-a-a-a-a-/5353535353535353"],
+    "stop": ["", "", "", "C---------------------------------------------------------------/7"],
+    "peak": ["k--k----k--k--k-/9755555585655575", "", "hhhohhhohhhohhho/7346534663465346", "aaaaaaaaaaaaaaaa/5232423252324232"],
+    "thin": ["k--k------------/8655555555555555", "", "h-h-h-h-h-h-h-h-/5"],
+    "alone": ["", "", "hhhhhhhohhhhhhho/6232423552324235", "a-a-a-a-a-a-a-a-/4"]
+  },
+  "sections": [
+    {
+      "name": "Hats",
+      "bars": 4,
+      "beat": "hats",
+      "voices": []
+    },
+    {
+      "name": "Sequence",
+      "bars": 20,
+      "beat": "hats",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "walk",
+          "knobs": {
+            "cutoff": [[0, 0.12], [2.5, 0.3], [5, 0.14], [7.5, 0.36], [10, 0.16], [12.5, 0.42], [15, 0.2], [17.5, 0.5], [19.75, 0.3]],
+            "resonance": [[0, 0.4], [10, 0.4], [19.75, 0.6]],
+            "envMod": 0.15,
+            "decay": 0.3,
+            "accent": 0.7,
+            "volume": 0.82,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Heartbeat",
+      "bars": 12,
+      "beat": "heart",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.3], [3, 0.3], [3.75, 0.5], [4, 0.24, "jump"], [7, 0.24], [7.75, 0.55], [8, 0.34, "jump"], [11.75, 0.34]],
+            "resonance": [[0, 0.6], [6, 0.72], [11.75, 0.72]],
+            "envMod": [[0, 0.15], [8, 0.15], [11.75, 0.4]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Above",
+      "bars": 8,
+      "beat": "above",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": { "cutoff": 0.3, "resonance": 0.6 }
+        },
+        {
+          "line": 1,
+          "vary": "top",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.3], [3, 0.62], [5, 0.4], [7.75, 0.7]],
+            "resonance": 0.5,
+            "envMod": 0.45,
+            "decay": 0.15,
+            "accent": 0.6,
+            "volume": 0.78,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Run",
+      "bars": 24,
+      "beat": "run",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "walk",
+          "knobs": {
+            "cutoff": [[0, 0.5], [8, 0.28], [14, 0.2], [16, 0.2], [20, 0.5], [23, 0.62], [23.5, 0.4], [23.9375, 0.7]],
+            "resonance": [[0, 0.72], [8, 0.8], [14, 0.86], [16, 0.86], [20, 0.7], [23.75, 0.7]],
+            "envMod": [[0, 0.4], [16, 0.4], [20, 0.6], [23.75, 0.6]],
+            "decay": [[0, 0.3], [12, 0.5], [23.75, 0.5]],
+            "accent": 0.85,
+            "volume": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stop",
+      "bars": 4,
+      "beat": "stop",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.7], [1, 0.3, "jump"], [2, 0.75, "jump"], [3, 0.25, "jump"], [3.75, 0.5, "jump"]],
+            "resonance": 0.75
+          }
+        }
+      ]
+    },
+    {
+      "name": "Both",
+      "bars": 16,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.5], [4, 0.62], [6, 0.9], [11, 0.95], [12, 0.72, "jump"], [15.75, 0.6]],
+            "resonance": [[0, 0.7], [5, 0.8], [6, 0.9], [11, 0.9], [12, 0.75], [15.75, 0.7]],
+            "envMod": [[0, 0.6], [6, 0.85], [12, 0.85], [15.75, 0.6]],
+            "decay": [[0, 0.5], [6, 0.65], [12, 0.65], [15.75, 0.45]],
+            "accent": 1,
+            "volume": 1
+          }
+        },
+        {
+          "line": 1,
+          "vary": "top",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.75], [6, 0.35], [11, 0.3], [12, 0.8, "jump"], [15.75, 0.55]],
+            "resonance": 0.6,
+            "envMod": 0.5,
+            "volume": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pulse",
+      "bars": 12,
+      "beat": "thin",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.55], [3, 0.3], [6, 0.5], [9, 0.26], [11.75, 0.42]],
+            "resonance": [[0, 0.7], [11.75, 0.6]],
+            "envMod": 0.4,
+            "decay": 0.4,
+            "volume": 0.92,
+            "delayMix": [[0, 0], [3.75, 0.4, "jump"], [4, 0, "jump"], [7.75, 0.4, "jump"], [8, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Above alone",
+      "bars": 8,
+      "beat": "alone",
+      "voices": [
+        {
+          "line": 1,
+          "vary": "top",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.5], [4, 0.7], [7.75, 0.35]],
+            "resonance": [[0, 0.6], [7.75, 0.72]],
+            "decay": [[0, 0.15], [4, 0.3], [7.75, 0.3]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Last run",
+      "bars": 12,
+      "beat": "run",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "walk",
+          "knobs": {
+            "cutoff": [[0, 0.45], [4, 0.6], [8, 0.6], [11.75, 0.35]],
+            "resonance": 0.65,
+            "envMod": [[0, 0.5], [11.75, 0.3]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Away",
+      "bars": 4,
+      "beat": "hats",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.35], [3.75, 0.06]],
+            "resonance": [[0, 0.65], [3.75, 0.8]]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,248 @@
+{
+  "name": "Donna Summer - I Feel Love (Alt)",
+  "id": "i-feel-love-demo-alt",
+  "source": "Donna Summer - I Fel Love",
+  "description": "Alternative version. The eight-step sequencer line (a Moog on the record, here a 303) starts alone over off-beat hats and keeps its key for 36 bars before the first lift; then D sharp, F, a stretch without kick back in C, four bars of G and the open part in C. For 16 bars a second 303, made from the same file's steps, takes over the two upper C notes while the first leaves them out. The step changes (accents taken off, two rests, phrase endings), the second 303 and every knob move are ours. The record's left-right delay is not here; the 303's own echo is used for throws only. Nothing was measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.4 } },
+      "variations": {
+        "soft": { "repeat": 1, "steps": { "1.6": "G2", "1.8": "A#2" } },
+        "turn": { "repeat": 8, "steps": { "8.7": "A#2/AS", "8.8": "C3/A" } },
+        "lift": { "repeat": 8, "steps": { "4.8": "A#3/A", "8.7": "A#2/AS", "8.8": "A#3/A" } },
+        "gap": { "repeat": 1, "steps": { "1.2": ".", "1.4": "." } }
+      }
+    },
+    {
+      "name": "TB-303 2",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.4 } },
+      "variations": {
+        "ping": { "repeat": 1, "steps": { "1.1": ".", "1.3": ".", "1.5": ".", "1.6": ".", "1.7": ".", "1.8": "." } }
+      }
+    }
+  ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Classic Bass",
+      "volume": -14,
+      "play": {
+        "D sharp": [". . . . . . D#2 . . . . . . . D#2 ."],
+        "F": [". . . . . . F-2 . . . . . . . F-2 ."],
+        "G": [". . . . . . G-2 . . . G-2 . . . G-2 ."],
+        "Open": [". . C-2 . . . C-2 . . . C-2 . . . C-2 ."],
+        "D sharp down": [". . . . . . D#2 . . . . . . . D#2 ."]
+      }
+    }
+  ],
+  "beats": {
+    "tick": ["", "", "--h---h---h---h-/5555555555555557"],
+    "four": ["k---k---k---k---/9555755585557555", "", "--o---o---o---o-/6"],
+    "disco": ["k---k---k---k---/9555755585557555", "----c-------c---/6", "h-o-h-o-h-o-h-o-/4575457545754575"],
+    "lifted": ["k---k---k---k---/9555755585557555", "----c-------c---/7", "h-ohh-ohh-ohh-oh/5373537353735373"],
+    "nokick": ["", "----r--r----r---/6555655555556555", "h-o-h-o-h-o-h-o-/3464346434643464"],
+    "peak": ["k---k---k---k---/9555855585558555", "----c-------c---/8", "h-ohh-ohh-ohh-oh/5384538453845384", "R---R---R---R---/6555555565555555"],
+    "kickoff": ["k---------------/9", "------------c-cc/5555555555556579", "--o---o---o---o-/6"]
+  },
+  "sections": [
+    {
+      "name": "Alone",
+      "bars": 8,
+      "beat": "tick",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "soft",
+          "knobs": {
+            "cutoff": [[0, 0.1], [3.5, 0.1], [3.9375, 0.22], [4, 0.14, "jump"], [7.5, 0.16], [7.9375, 0.32]],
+            "resonance": 0.35,
+            "envMod": 0.2,
+            "decay": 0.2,
+            "accent": 0.5,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kick",
+      "bars": 12,
+      "beat": "four",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "turn",
+          "knobs": {
+            "cutoff": [[0, 0.2], [8, 0.2], [11, 0.3], [11.5, 0.22], [11.9375, 0.4]],
+            "resonance": [[0, 0.35], [4, 0.48, "jump"], [8, 0.48], [11.75, 0.55]],
+            "envMod": [[0, 0.2], [6, 0.2], [8, 0.35], [11.75, 0.35]],
+            "accent": 0.65,
+            "volume": 0.85
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hand over",
+      "bars": 16,
+      "beat": "disco",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "gap",
+          "knobs": {
+            "cutoff": [[0, 0.26], [12, 0.26], [15.75, 0.34]],
+            "resonance": 0.5
+          }
+        },
+        {
+          "line": 1,
+          "vary": "ping",
+          "knobs": {
+            "cutoff": [[0, 0.35], [3, 0.6], [6, 0.38], [9, 0.72], [12, 0.45], [15, 0.78], [15.75, 0.5]],
+            "resonance": [[0, 0.55], [8, 0.55], [12, 0.7], [15.75, 0.7]],
+            "envMod": 0.5,
+            "decay": 0.12,
+            "accent": 0.7,
+            "volume": 0.8,
+            "delayMix": [[0, 0.25], [15, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "D sharp",
+      "bars": 8,
+      "beat": "disco",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "turn",
+          "transpose": 3,
+          "knobs": {
+            "cutoff": [[0, 0.4], [3.5, 0.4], [3.9375, 0.58], [4, 0.46, "jump"], [7.75, 0.5]],
+            "resonance": 0.55,
+            "envMod": [[0, 0.35], [4, 0.5], [7.75, 0.5]],
+            "decay": 0.3,
+            "accent": 0.75,
+            "volume": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "name": "F",
+      "bars": 8,
+      "beat": "lifted",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "lift",
+          "transpose": 5,
+          "knobs": {
+            "cutoff": [[0, 0.5], [5, 0.62], [7, 0.62], [7.5, 0.45], [7.9375, 0.7]],
+            "resonance": [[0, 0.55], [4, 0.66], [7.75, 0.66]],
+            "envMod": 0.55,
+            "decay": [[0, 0.3], [7.75, 0.42]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No kick",
+      "bars": 12,
+      "beat": "nokick",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.55], [4, 0.38], [9, 0.2], [11.5, 0.16], [11.9375, 0.4]],
+            "resonance": [[0, 0.66], [4, 0.66], [10, 0.84], [11.75, 0.84]],
+            "envMod": [[0, 0.55], [8, 0.4], [11.75, 0.4]],
+            "decay": [[0, 0.42], [3, 0.7], [11.75, 0.7]],
+            "delayMix": [[0, 0], [3.75, 0.4, "jump"], [4, 0, "jump"], [7.75, 0.4, "jump"], [8, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "G",
+      "bars": 4,
+      "beat": "disco",
+      "fill": "kickoff",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "turn",
+          "transpose": 7,
+          "knobs": {
+            "cutoff": [[0, 0.45], [3, 0.55], [3.5, 0.3], [3.9375, 0.3]],
+            "resonance": 0.72,
+            "envMod": 0.5,
+            "decay": 0.35,
+            "accent": 0.85,
+            "volume": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "name": "Open",
+      "bars": 16,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "lift",
+          "knobs": {
+            "cutoff": [[0, 0.78], [2, 0.93], [7, 0.93], [7.75, 0.98], [8, 0.8, "jump"], [11, 0.68], [15.75, 0.62]],
+            "resonance": [[0, 0.8], [2, 0.9], [7, 0.9], [8, 0.76], [15.75, 0.68]],
+            "envMod": [[0, 0.6], [2, 0.88], [8, 0.88], [12, 0.65], [15.75, 0.65]],
+            "decay": [[0, 0.35], [4, 0.6], [8, 0.6], [10, 0.4], [15.75, 0.4]],
+            "accent": 1,
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "D sharp down",
+      "bars": 8,
+      "beat": "lifted",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "turn",
+          "transpose": 3,
+          "knobs": {
+            "cutoff": [[0, 0.6], [4, 0.48], [7.75, 0.4]],
+            "resonance": [[0, 0.68], [7.75, 0.5]],
+            "envMod": 0.5,
+            "accent": 0.8,
+            "volume": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "name": "Out",
+      "bars": 8,
+      "beat": "four",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "soft",
+          "knobs": {
+            "cutoff": [[0, 0.36], [4, 0.22], [7.75, 0.08]],
+            "resonance": [[0, 0.5], [7.75, 0.35]],
+            "decay": 0.25,
+            "delayMix": [[0, 0], [7.75, 0.45, "jump"]]
+          }
+        }
+      ]
+    }
+  ]
+}

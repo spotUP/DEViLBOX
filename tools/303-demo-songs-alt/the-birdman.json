@@ -1,0 +1,788 @@
+{
+ "name": "Woody McBride - The Birdman (Alt)",
+ "id": "the-birdman-demo-alt",
+ "source": "Woody McBride - The Birdman",
+ "title": "The Birdman",
+ "author": "Woody McBride",
+ "bpm": 142,
+ "bpmEstimate": true,
+ "description": "An alternative version as hard acid techno: one 303 and a pounding TR-909, no other instrument. Eight long tied notes a bar creep up by semitones with slides; since every note is held, the filter envelope does the talking, barking with a short decay and smearing with a long one. The climb in the bar's second half is taken away twice and given back at the peak, where the filter is fully open for a few bars. The changed steps (four notes cut short for twelve bars, the withheld climb, accents and one octave G at the peak), the echo throws and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
+ "kit": "TR909",
+ "drumSwing": [
+  0,
+  0,
+  0,
+  1
+ ],
+ "lines": [
+  {
+   "name": "TB-303",
+   "tb303": {
+    "filter": {
+     "cutoff": 0.2,
+     "resonance": 0.85
+    },
+    "filterEnvelope": {
+     "envMod": 0.7,
+     "decay": 0.2
+    },
+    "delay": {
+     "enabled": true,
+     "time": 3,
+     "feedback": 0.5,
+     "mix": 0
+    }
+   },
+   "variations": {
+    "chop": {
+     "repeat": 1,
+     "steps": {
+      "1.3": "D#2",
+      "1.7": "F#2",
+      "1.11": "D#2",
+      "1.15": "G2"
+     }
+    },
+    "half": {
+     "repeat": 1,
+     "steps": {
+      "1.13": "E1/ST",
+      "1.15": "F#2/T"
+     }
+    },
+    "bird": {
+     "repeat": 4,
+     "steps": {
+      "2.13": "F1/AST",
+      "4.13": "F1/AST",
+      "4.15": "G3/AT"
+     }
+    }
+   }
+  }
+ ],
+ "parts": [],
+ "beats": {
+  "tick": [
+   "",
+   "",
+   "--h---h---h---h-/--4---3---5---3-"
+  ],
+  "pound": [
+   "k---k---k---k---",
+   "",
+   "--o---o---o---o-/--5---4---6---4-"
+  ],
+  "rim": [
+   "k---k---k---k---",
+   "",
+   "hho-hho-hho-hho-/426-426-426-426-",
+   "--r--r----r--r--/--6--4----7--5--"
+  ],
+  "chop": [
+   "k---k---k---k---",
+   "----c-------c---/----5-------7---",
+   "hho-hho-hho-hho-/426-426-426-426-",
+   "--r--r----r--r--/--6--4----7--5--"
+  ],
+  "grind": [
+   "k---k---k---k---",
+   "----c-------c---/----6-------8---",
+   "hho-hho-hho-hho-/537-537-537-537-",
+   "--r--r----r--r--/--6--4----7--5--"
+  ],
+  "perch": [
+   "",
+   "",
+   "--o---o---o---o-/--4---3---5---3-",
+   "--r--r----r--r--/--6--4----7--5--"
+  ],
+  "cut": [
+   "k---------------",
+   "",
+   "",
+   "--r--r----r--r-r/--5--3----6--4-7"
+  ],
+  "wings": [
+   "k---k---k---k---",
+   "----c-------c---/----7-------8---",
+   "hho-hho-hho-hho-/537-537-537-537-",
+   "C---R---R---R---R---R---R---R---R---R---R---R---R---R---R---R---/7---5---4---5---6---5---4---5---6---5---4---5---6---5---4---5---"
+  ]
+ },
+ "sections": [
+  {
+   "name": "Bare",
+   "bars": 4,
+   "beat": "tick",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": 0.15,
+      "resonance": 0.7,
+      "envMod": [
+       [
+        0,
+        0.45
+       ],
+       [
+        3,
+        0.45
+       ],
+       [
+        3.9375,
+        0.6
+       ]
+      ],
+      "decay": 0.15,
+      "accent": 0.7,
+      "volume": 0.82,
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Pound",
+   "bars": 16,
+   "beat": "pound",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.15
+       ],
+       [
+        7.75,
+        0.15
+       ],
+       [
+        7.9375,
+        0.3
+       ],
+       [
+        8,
+        0.18,
+        "jump"
+       ],
+       [
+        15.75,
+        0.18
+       ],
+       [
+        15.9375,
+        0.36
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.6
+       ],
+       [
+        8,
+        0.68,
+        "jump"
+       ],
+       [
+        12,
+        0.6,
+        "jump"
+       ]
+      ],
+      "volume": [
+       0.82,
+       0.86
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Rim",
+   "bars": 16,
+   "beat": "rim",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.2
+       ],
+       [
+        6,
+        0.2
+       ],
+       [
+        6.5,
+        0.34
+       ],
+       [
+        7,
+        0.2
+       ],
+       [
+        12,
+        0.26,
+        "jump"
+       ],
+       [
+        15.9375,
+        0.3
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.15
+       ],
+       [
+        4,
+        0.15
+       ],
+       [
+        10,
+        0.45
+       ],
+       [
+        15,
+        0.45
+       ],
+       [
+        15.9375,
+        0.2
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.7
+       ],
+       [
+        8,
+        0.62
+       ],
+       [
+        12,
+        0.62
+       ],
+       [
+        15.9375,
+        0.8
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Chop",
+   "bars": 12,
+   "beat": "chop",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "chop",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.35
+       ],
+       [
+        4,
+        0.42,
+        "jump"
+       ],
+       [
+        8,
+        0.35,
+        "jump"
+       ],
+       [
+        11.5,
+        0.35
+       ],
+       [
+        11.9375,
+        0.5
+       ]
+      ],
+      "decay": 0.1,
+      "envMod": [
+       [
+        0,
+        0.7
+       ],
+       [
+        8,
+        0.7
+       ],
+       [
+        11.9375,
+        0.8
+       ]
+      ],
+      "resonance": 0.78,
+      "accent": 0.85,
+      "delayMix": [
+       [
+        0,
+        0
+       ],
+       [
+        3.75,
+        0.4,
+        "jump"
+       ],
+       [
+        4,
+        0,
+        "jump"
+       ],
+       [
+        11.75,
+        0.4,
+        "jump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Grind",
+   "bars": 24,
+   "beat": "grind",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.3
+       ],
+       [
+        8,
+        0.3
+       ],
+       [
+        12,
+        0.4
+       ],
+       [
+        19.75,
+        0.4
+       ],
+       [
+        19.9375,
+        0.6
+       ],
+       [
+        20,
+        0.46,
+        "jump"
+       ],
+       [
+        23.9375,
+        0.52
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.78
+       ],
+       [
+        10,
+        0.78
+       ],
+       [
+        16,
+        0.84
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.2
+       ],
+       [
+        12,
+        0.2
+       ],
+       [
+        14,
+        0.35
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.7
+       ],
+       [
+        16,
+        0.7
+       ],
+       [
+        20,
+        0.6
+       ]
+      ],
+      "delayMix": 0,
+      "volume": [
+       0.86,
+       0.92
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Perch",
+   "bars": 8,
+   "beat": "perch",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "half",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.5
+       ],
+       [
+        5,
+        0.15
+       ],
+       [
+        7.9375,
+        0.15
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.84
+       ],
+       [
+        4,
+        0.84
+       ],
+       [
+        7,
+        0.9
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.35
+       ],
+       [
+        2,
+        0.8
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Cut",
+   "bars": 4,
+   "beat": "cut",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "half",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.1
+       ],
+       [
+        3.5,
+        0.1
+       ],
+       [
+        3.9375,
+        0.55
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.4
+       ],
+       [
+        3.9375,
+        0.9
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.8
+       ],
+       [
+        3,
+        0.3
+       ]
+      ],
+      "resonance": 0.88
+     }
+    }
+   ]
+  },
+  {
+   "name": "Birdman",
+   "bars": 24,
+   "beat": "wings",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "bird",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.9
+       ],
+       [
+        3.5,
+        0.9
+       ],
+       [
+        4,
+        1
+       ],
+       [
+        4.5,
+        0.88
+       ],
+       [
+        7,
+        0.88
+       ],
+       [
+        8,
+        0.65
+       ],
+       [
+        15.75,
+        0.65
+       ],
+       [
+        16,
+        0.85,
+        "jump"
+       ],
+       [
+        19,
+        0.85
+       ],
+       [
+        20,
+        0.6
+       ],
+       [
+        23.9375,
+        0.55
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.92
+       ],
+       [
+        6,
+        0.92
+       ],
+       [
+        8,
+        0.8
+       ],
+       [
+        16,
+        0.85,
+        "jump"
+       ],
+       [
+        20,
+        0.78
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.9
+       ],
+       [
+        8,
+        0.9
+       ],
+       [
+        9,
+        0.7
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.5
+       ],
+       [
+        8,
+        0.5
+       ],
+       [
+        9,
+        0.25
+       ],
+       [
+        16,
+        0.45,
+        "jump"
+       ],
+       [
+        20,
+        0.25,
+        "jump"
+       ]
+      ],
+      "accent": 1,
+      "volume": [
+       [
+        0,
+        1
+       ],
+       [
+        8,
+        1
+       ],
+       [
+        9,
+        0.96
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Fall",
+   "bars": 8,
+   "beat": "rim",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.55
+       ],
+       [
+        4,
+        0.4
+       ],
+       [
+        7.9375,
+        0.3
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.78
+       ],
+       [
+        7.9375,
+        0.7
+       ]
+      ],
+      "decay": 0.2,
+      "envMod": [
+       [
+        0,
+        0.7
+       ],
+       [
+        4,
+        0.55
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Out",
+   "bars": 12,
+   "beat": "pound",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "half",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.3
+       ],
+       [
+        4,
+        0.2
+       ],
+       [
+        8,
+        0.2
+       ],
+       [
+        11.9375,
+        0.05
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.55
+       ],
+       [
+        6,
+        0.3
+       ]
+      ],
+      "volume": [
+       0.92,
+       0.8
+      ],
+      "delayMix": [
+       [
+        0,
+        0
+       ],
+       [
+        11.75,
+        0.4,
+        "jump"
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

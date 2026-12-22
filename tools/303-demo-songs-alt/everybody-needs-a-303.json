@@ -1,0 +1,147 @@
+{
+  "name": "Fatboy Slim - Everybody Needs A 303 (Alt)",
+  "id": "everybody-needs-a-303-demo-alt",
+  "source": "Fatboy Slim - Everybody Needs A 303",
+  "description": "An alternative version: the all-accent line over a TR-909 breakbeat, no four-on-the-floor, with two 303s and nothing else. Every step of the line is accented, so the accent knob is played like a fader. Twice the line is split between two 303s: one keeps the low D sharp pedal, dark and short, the other takes the climbing upper notes with its own filter and echo throws; between the two splits one 303 plays the whole line open for eight bars. The second 303 is made from the file's own steps. The split, the few other changed steps and all knob moves are ours. Nothing was heard, knob values and drum levels are not measured.",
+  "kit": "TR909",
+  "drumSwing": [0, 0, 1, 0],
+  "lines": [
+    {
+      "name": "TB-303",
+      "variations": {
+        "pop": { "repeat": 4, "steps": { "4.16": "G3/AS" } },
+        "pedal": { "repeat": 1, "steps": { "1.3": ".", "1.5": ".", "1.7": ".", "1.9": ".", "1.11": ".", "1.13": ".", "1.14": ".", "1.15": ".", "1.16": "." } },
+        "peak": { "repeat": 2, "steps": { "2.16": "G3/AS" } },
+        "thin": { "repeat": 4, "steps": { "3.14": ".", "4.9": ".", "4.11": ".", "4.14": "." } }
+      }
+    },
+    {
+      "name": "TB-303 upper notes",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.4, "mix": 0 } },
+      "variations": {
+        "tops": { "repeat": 1, "steps": { "1.1": ".", "1.4": ".", "1.6": ".", "1.8": ".", "1.10": ".", "1.12": "." } }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "break": ["k--k------k-----/9--6------8-----", "----s-------s---/----8-------9---", "h-h-h-h-h-h-h-h-/6-3-5-3-6-3-5-4-"],
+    "pedal": ["k--k------k-----/9--6------8-----", "----s--s----s---/----8--3----9---", "h-h-h-h-h-h-h-h-/6-3-5-3-6-3-5-4-"],
+    "lift": ["k--k------kk----/9--6------85----", "----s--s----s--s/----8--3----9--4", "h-h-h-o-h-h-h-o-/6-3-5-7-6-3-5-8-"],
+    "split": ["k---------k-----/9---------8-----", "----s-------s---/----7-------8---", "hhhhhhhhhhhhhhhh/6243524362435244"],
+    "hold": ["", "----c-------c---/----5-------6---", "h-h-h-h-h-h-h-h-/5-2-4-2-5-2-4-2-"],
+    "peak": ["k--k---k--kk----/9--6---5--85----", "----s--s-s--s--s/----9--3-4--9--5", "o-h-o-h-o-h-o-h-/7-4-6-4-7-4-6-4-", "R---R---R---R---/6---4---5---4---"],
+    "splitopen": ["k--k------k-----/9--6------8-----", "----s-------s---/----8-------9---", "hhhhhhhhhhhhhhhh/6243524362435244", "R---R---R---R---/5---3---4---3---"],
+    "out": ["k--k------k-----/9--6------8-----", "", "--h---h---h---h-/--4---3---4---3-"],
+    "snarefill": ["k--k------------/9--6------------", "----s-s-s-ssssss/----5-5-6-667789"]
+  },
+  "sections": [
+    { "name": "Break", "bars": 4, "beat": "break", "voices": [] },
+    {
+      "name": "Pedal",
+      "bars": 16,
+      "beat": "pedal",
+      "voices": [{ "line": 0, "vary": "pop", "knobs": {
+        "cutoff": [[0, 0.08], [3.75, 0.08], [3.9375, 0.3], [4, 0.12, "jump"], [7.75, 0.12], [7.9375, 0.36], [8, 0.18, "jump"], [12, 0.24], [15.75, 0.24], [15.9375, 0.45]],
+        "resonance": [[0, 0.45], [8, 0.45], [12, 0.6]],
+        "envMod": [[0, 0.2], [8, 0.2], [10, 0.45], [12, 0.25, "jump"], [15.9375, 0.3]],
+        "decay": 0.3,
+        "accent": [[0, 0.35], [4, 0.55, "jump"], [12, 0.7, "jump"]],
+        "volume": [0.8, 0.86]
+      } }]
+    },
+    {
+      "name": "Lift",
+      "bars": 12,
+      "beat": "lift",
+      "fill": "snarefill",
+      "voices": [{ "line": 0, "vary": "pop", "knobs": {
+        "cutoff": [[0, 0.34], [4, 0.34], [6, 0.5], [8, 0.5], [8.5, 0.4], [11.75, 0.44], [11.9375, 0.2]],
+        "resonance": [[0, 0.6], [8, 0.6], [11, 0.7]],
+        "envMod": [[0, 0.35], [4, 0.55], [7, 0.55], [8, 0.4, "jump"], [11.9375, 0.4]],
+        "decay": [[0, 0.3], [8, 0.3], [10, 0.42]],
+        "volume": [0.86, 0.9]
+      } }]
+    },
+    {
+      "name": "Split",
+      "bars": 8,
+      "beat": "split",
+      "voices": [
+        { "line": 0, "vary": "pedal", "knobs": {
+          "cutoff": [[0, 0.2], [7.9375, 0.26]],
+          "resonance": 0.5, "envMod": 0.3, "decay": 0.25, "accent": 0.6, "volume": 0.9
+        } },
+        { "line": 1, "vary": "tops", "knobs": {
+          "cutoff": [[0, 0.45], [1.75, 0.45], [1.9375, 0.7], [2, 0.5, "jump"], [4, 0.6], [5.75, 0.6], [5.9375, 0.8], [6, 0.55, "jump"], [7.9375, 0.62]],
+          "resonance": [[0, 0.6], [4, 0.72]],
+          "envMod": 0.55, "decay": 0.2, "accent": 0.7, "volume": 0.85,
+          "delayMix": [[0, 0], [3.75, 0.4, "jump"], [4, 0, "jump"], [7.25, 0.4, "jump"], [7.5, 0, "jump"]]
+        } }
+      ]
+    },
+    {
+      "name": "Together",
+      "bars": 8,
+      "beat": "lift",
+      "voices": [{ "line": 0, "vary": "pop", "knobs": {
+        "cutoff": [[0, 0.5], [3.75, 0.5], [3.9375, 0.72], [4, 0.56, "jump"], [7.9375, 0.6]],
+        "resonance": 0.7,
+        "envMod": [[0, 0.5], [4, 0.5], [6, 0.68]],
+        "decay": 0.35, "accent": 0.8, "volume": 0.94
+      } }]
+    },
+    {
+      "name": "Hold",
+      "bars": 4,
+      "beat": "hold",
+      "voices": [{ "line": 0, "vary": "pedal", "knobs": {
+        "cutoff": [[0, 0.4], [2, 0.12], [3.5, 0.12], [3.9375, 0.5]],
+        "resonance": [[0, 0.72], [3, 0.86]],
+        "decay": [[0, 0.35], [1, 0.7]],
+        "envMod": 0.6
+      } }]
+    },
+    {
+      "name": "Peak",
+      "bars": 8,
+      "beat": "peak",
+      "voices": [{ "line": 0, "vary": "peak", "knobs": {
+        "cutoff": [[0, 0.88], [3.75, 0.88], [3.9375, 1], [4, 0.9, "jump"], [5.5, 0.9], [6, 0.7], [7.9375, 0.62]],
+        "resonance": [[0, 0.9], [5.5, 0.9], [6.5, 0.74]],
+        "envMod": [[0, 0.85], [5.5, 0.9], [6.5, 0.65]],
+        "decay": [[0, 0.55], [6, 0.55], [7, 0.4]],
+        "accent": 1, "volume": 1
+      } }]
+    },
+    {
+      "name": "Split open",
+      "bars": 8,
+      "beat": "splitopen",
+      "voices": [
+        { "line": 0, "vary": "pedal", "knobs": {
+          "cutoff": [[0, 0.4], [7.9375, 0.34]],
+          "resonance": 0.6, "envMod": 0.45, "decay": 0.3, "accent": 0.8, "volume": 0.92
+        } },
+        { "line": 1, "vary": "tops", "knobs": {
+          "cutoff": [[0, 0.72], [1.75, 0.72], [1.9375, 0.9], [2, 0.68, "jump"], [5.75, 0.74], [5.9375, 0.92], [6, 0.6, "jump"], [7.9375, 0.5]],
+          "resonance": [[0, 0.8], [6, 0.8], [7, 0.68]],
+          "envMod": 0.7, "decay": 0.3, "accent": 0.9, "volume": 0.9,
+          "delayMix": [[0, 0], [3.75, 0.4, "jump"], [4, 0, "jump"]]
+        } }
+      ]
+    },
+    {
+      "name": "Out",
+      "bars": 12,
+      "beat": "out",
+      "voices": [{ "line": 0, "vary": "thin", "knobs": {
+        "cutoff": [[0, 0.36], [6, 0.2], [11.9375, 0.06]],
+        "resonance": [[0, 0.6], [11.9375, 0.42]],
+        "envMod": [0.4, 0.15],
+        "decay": 0.3, "accent": 0.6,
+        "volume": [0.9, 0.8]
+      } }]
+    }
+  ]
+}

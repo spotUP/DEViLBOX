@@ -1,0 +1,729 @@
+{
+ "name": "Acid Pattern 5 (Alt)",
+ "id": "acid-pattern-5-demo-alt",
+ "source": "Acid Pattern 5",
+ "title": "Acid Pattern 5",
+ "bpm": 118,
+ "description": "An alternative version, as swung deep acid house on a TR-808: the sparse A line, whose slides end in rests, starts over congas and maracas alone. Here the envelope is the player more than the cutoff: it moves in bursts while the cutoff sits still, the kick leaves once for four bars where only the line's slide notes are left, and the filter is open for eight bars only. A sub sounds in two of the line's rests in the later parts. The few changed steps (rests, accents, one slide, a repeated high note at the peak) and all knob moves are ours. Knob values and tempo are ours; nothing was heard, levels not measured.",
+ "kit": "TR808",
+ "drumSwing": [
+  0,
+  1,
+  2,
+  1
+ ],
+ "lines": [
+  {
+   "name": "TB-303",
+   "tb303": {
+    "delay": {
+     "enabled": true,
+     "time": 3,
+     "feedback": 0.45,
+     "mix": 0
+    }
+   },
+   "variations": {
+    "first": {
+     "repeat": 1,
+     "steps": {
+      "1.12": "."
+     }
+    },
+    "talk": {
+     "repeat": 4,
+     "steps": {
+      "2.4": "A1/A",
+      "4.14": "A2/S"
+     }
+    },
+    "slides": {
+     "repeat": 1,
+     "steps": {
+      "1.3": ".",
+      "1.4": ".",
+      "1.6": ".",
+      "1.7": ".",
+      "1.8": ".",
+      "1.11": ".",
+      "1.14": "."
+     }
+    },
+    "peak": {
+     "repeat": 2,
+     "steps": {
+      "1.13": "G3/A",
+      "2.13": "G3/AS"
+     }
+    },
+    "thin": {
+     "repeat": 4,
+     "steps": {
+      "3.14": ".",
+      "3.15": ".",
+      "4.11": ".",
+      "4.12": ".",
+      "4.14": ".",
+      "4.15": "."
+     }
+    }
+   }
+  }
+ ],
+ "parts": [
+  {
+   "kind": "bass",
+   "sound": "MonoSynth/808 Sub",
+   "volume": -14,
+   "play": {
+    "Deep": [
+     ". A-1 . . . . . . . A-1 . . . . . ."
+    ],
+    "Squelch": [
+     ". A-1 . . . . . . . A-1 . . . . . ."
+    ],
+    "Warm": [
+     ". A-1 . . . . . . . A-1 . . . . . ."
+    ]
+   }
+  }
+ ],
+ "beats": {
+  "congas": [
+   "",
+   "",
+   "a-aaa-aaa-aaa-aa/5-235-235-235-24",
+   "g--g-gg-----g-g-/6--4-57-----5-7-"
+  ],
+  "walk": [
+   "k---k---k---k---",
+   "--r-----r--r----/--5-----6--4----",
+   "a-aaa-aaa-aaa-aa/5-235-235-235-24"
+  ],
+  "lean": [
+   "k---k---k---k---",
+   "----c-------c---/----6-------7---",
+   "a-oaa-oaa-oaa-oa/4-624-624-624-62",
+   "g--g-gg-----g-g-/6--4-57-----5-7-"
+  ],
+  "deep": [
+   "k---k---k---k---",
+   "----c-------c---/----6-------7---",
+   "a-oaa-oaa-oaa-oa/4-624-624-624-62",
+   "g--g-gg---v-g-g-/6--4-57---5-5-7-"
+  ],
+  "stop": [
+   "",
+   "",
+   "a---a---a---a---/3---2---3---2---",
+   "--b---b--b----b-/--5---4--6----5-"
+  ],
+  "squelch": [
+   "k---k---k---k---",
+   "----c-------c---/----6-------7---",
+   "h-ohh-ohh-ohh-oh/5-724-724-724-73",
+   "g--g-gg-----g-g-/6--4-57-----5-7-"
+  ],
+  "out": [
+   "k---k---k---k---",
+   "",
+   "",
+   "g--g-gg-----g-g-/6--4-57-----5-7-"
+  ],
+  "congafill": [
+   "k-------k-------",
+   "",
+   "",
+   "g-g-gg-gg-gggggg/5-4-56-45-345678"
+  ]
+ },
+ "sections": [
+  {
+   "name": "Congas",
+   "bars": 4,
+   "beat": "congas",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "first",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.12
+       ],
+       [
+        3.5,
+        0.12
+       ],
+       [
+        3.9375,
+        0.3
+       ]
+      ],
+      "resonance": 0.5,
+      "envMod": 0.2,
+      "decay": 0.35,
+      "accent": 0.6,
+      "volume": 0.8,
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Walk",
+   "bars": 20,
+   "beat": "walk",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "talk",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.2
+       ],
+       [
+        12,
+        0.2
+       ],
+       [
+        16,
+        0.26
+       ],
+       [
+        19.5,
+        0.26
+       ],
+       [
+        19.9375,
+        0.4
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.5
+       ],
+       [
+        8,
+        0.5
+       ],
+       [
+        12,
+        0.62
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.2
+       ],
+       [
+        4,
+        0.2
+       ],
+       [
+        7,
+        0.45
+       ],
+       [
+        8,
+        0.25,
+        "jump"
+       ],
+       [
+        11.75,
+        0.25
+       ],
+       [
+        12,
+        0.5,
+        "jump"
+       ],
+       [
+        15,
+        0.5
+       ],
+       [
+        16,
+        0.35
+       ],
+       [
+        19.9375,
+        0.35
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.35
+       ],
+       [
+        16,
+        0.35
+       ],
+       [
+        18,
+        0.5
+       ]
+      ],
+      "volume": [
+       0.8,
+       0.85
+      ],
+      "delayMix": [
+       [
+        0,
+        0
+       ],
+       [
+        7.75,
+        0.4,
+        "jump"
+       ],
+       [
+        8,
+        0,
+        "jump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Lean",
+   "bars": 8,
+   "beat": "lean",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "talk",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.3
+       ],
+       [
+        3.75,
+        0.3
+       ],
+       [
+        3.9375,
+        0.5
+       ],
+       [
+        4,
+        0.34,
+        "jump"
+       ],
+       [
+        7.9375,
+        0.38
+       ]
+      ],
+      "resonance": 0.62,
+      "envMod": [
+       [
+        0,
+        0.4
+       ],
+       [
+        6,
+        0.4
+       ],
+       [
+        7.9375,
+        0.55
+       ]
+      ],
+      "accent": [
+       [
+        0,
+        0.6
+       ],
+       [
+        4,
+        0.75,
+        "jump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Deep",
+   "bars": 16,
+   "beat": "deep",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "talk",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.4
+       ],
+       [
+        6,
+        0.4
+       ],
+       [
+        7,
+        0.3
+       ],
+       [
+        8,
+        0.44
+       ],
+       [
+        15,
+        0.44
+       ],
+       [
+        15.9375,
+        0.2
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.6
+       ],
+       [
+        8,
+        0.6
+       ],
+       [
+        12,
+        0.72
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.5
+       ],
+       [
+        4,
+        0.6
+       ],
+       [
+        8,
+        0.45,
+        "jump"
+       ],
+       [
+        12,
+        0.65
+       ],
+       [
+        15.9375,
+        0.65
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.4
+       ],
+       [
+        8,
+        0.3,
+        "jump"
+       ]
+      ],
+      "volume": [
+       0.85,
+       0.9
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Stop",
+   "bars": 4,
+   "beat": "stop",
+   "fill": "congafill",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "slides",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.2
+       ],
+       [
+        2,
+        0.1
+       ],
+       [
+        3.5,
+        0.1
+       ],
+       [
+        3.9375,
+        0.45
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.72
+       ],
+       [
+        3,
+        0.84
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.3
+       ],
+       [
+        1,
+        0.75
+       ]
+      ],
+      "envMod": 0.5,
+      "delayMix": [
+       [
+        0,
+        0.3
+       ],
+       [
+        3.75,
+        0.3
+       ],
+       [
+        3.9375,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Squelch",
+   "bars": 12,
+   "beat": "squelch",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "peak",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.72
+       ],
+       [
+        2,
+        0.72
+       ],
+       [
+        2.5,
+        0.86
+       ],
+       [
+        5,
+        0.86
+       ],
+       [
+        5.75,
+        0.7
+       ],
+       [
+        6,
+        0.9,
+        "jump"
+       ],
+       [
+        7.5,
+        0.9
+       ],
+       [
+        8,
+        0.6
+       ],
+       [
+        11.9375,
+        0.5
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.84
+       ],
+       [
+        2,
+        0.88
+       ],
+       [
+        7,
+        0.88
+       ],
+       [
+        8,
+        0.66
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.8
+       ],
+       [
+        7,
+        0.9
+       ],
+       [
+        8,
+        0.6
+       ],
+       [
+        11.9375,
+        0.5
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.5
+       ],
+       [
+        8,
+        0.5
+       ],
+       [
+        9,
+        0.35
+       ]
+      ],
+      "accent": [
+       [
+        0,
+        1
+       ],
+       [
+        8,
+        0.85,
+        "jump"
+       ]
+      ],
+      "volume": [
+       [
+        0,
+        1
+       ],
+       [
+        8,
+        0.95,
+        "jump"
+       ]
+      ],
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Warm",
+   "bars": 8,
+   "beat": "lean",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "talk",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.48
+       ],
+       [
+        3.75,
+        0.42
+       ],
+       [
+        3.9375,
+        0.62
+       ],
+       [
+        4,
+        0.4,
+        "jump"
+       ],
+       [
+        7.9375,
+        0.32
+       ]
+      ],
+      "resonance": 0.6,
+      "envMod": 0.45,
+      "decay": 0.35,
+      "accent": 0.75,
+      "volume": 0.9
+     }
+    }
+   ]
+  },
+  {
+   "name": "Out",
+   "bars": 12,
+   "beat": "out",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "thin",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.3
+       ],
+       [
+        6,
+        0.18
+       ],
+       [
+        11.9375,
+        0.06
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.6
+       ],
+       [
+        11.9375,
+        0.45
+       ]
+      ],
+      "envMod": [
+       0.4,
+       0.15
+      ],
+      "volume": [
+       0.9,
+       0.8
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

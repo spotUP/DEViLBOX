@@ -1,0 +1,179 @@
+{
+  "name": "Charanjit Singh - Ten Ragas to a Disco Beat (Alt)",
+  "id": "ten-ragas-demo-alt",
+  "source": "Charanjit Singh - Teen Ragas to a Disco Beat",
+  "title": "Ten Ragas to a Disco Beat",
+  "author": "Charanjit Singh",
+  "bpm": 126,
+  "bpmEstimate": true,
+  "description": "Alternative version. The octave line as in the file, F then F sharp, on one sawtooth 303 over a swung TR-808 disco beat with maracas, congas and clave. The half step is the whole story: the first eight bars hold back the F sharp notes, a long middle lets the resonance climb in steps while the cutoff only opens on phrase ends, the F sharp is taken away once more before the peak and comes back accented and wide open. A sine sub marks F off the kick in the peak only. The rests, the added accents and slide, and every knob move are ours; no source gives the record's knob values, and nothing was measured.",
+  "kit": "TR808",
+  "drumSwing": [0, 0, 1, 1],
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.45 } },
+      "variations": {
+        "bare": { "repeat": 1, "steps": { "1.10": ".", "1.12": ".", "1.13": "." } },
+        "raga": { "repeat": 4, "steps": { "2.10": "F#3/AT", "4.7": "F3/S", "4.10": "F#3/AT" } },
+        "high": { "repeat": 4, "steps": { "1.10": "F#3/AT", "2.10": "F#3/AT", "3.10": "F#3/AT", "4.10": "F#3/AT", "4.12": "F#3/A" } }
+      }
+    }
+  ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "Synth/Sine Sub",
+      "volume": -14,
+      "play": {
+        "Sting": [". . . F-1 . . F-1 . . . . . . . . ."]
+      }
+    }
+  ],
+  "beats": {
+    "beat": ["k---k---k---k---/9555755585557555", "", "a-aaa-aaa-aaa-aa/5134513451345134", "g--g--g---g-g---/6556556555655555"],
+    "disco": ["k---k---k---k---/9555755585557555", "----c-------c---/6", "--o---o---o---o-/6", "g--g--g---g-g---g--g--g---g-g---g--g--g---g-g---g--g--g-g-g-gg--/6556556555655555"],
+    "perc": ["", "------v--v----v-/5", "a-aaa-aaa-aaa-aa/5134513451345134", "g--g--g---g-g---/7556556555755555"],
+    "back": ["k---k---k---k---/9555755585557555", "----c-------c---/7", "--o---o---o---o-/6"],
+    "peak": ["k---k---k---k---/9555855585558555", "----c-------c---/8", "a-o-a-o-a-o-a-o-/4575457545754575", "b--g--b---g-b---/5556556555655555"],
+    "down": ["k---k---k---k---/9555755585557555", "----c-------c---/6", "a-o-a-o-a-o-a-o-/3565356535653565", "g--g--g---g-g---/5"],
+    "out": ["k---k---k---k---/8555655575556555", "", "a-aaa-aaa-aaa-aa/4123412341234123"],
+    "stop": ["k---k---k-------/9555755585555555", "", "", "------------g-gg/5555555555556579"]
+  },
+  "sections": [
+    {
+      "name": "Beat",
+      "bars": 4,
+      "beat": "beat",
+      "voices": []
+    },
+    {
+      "name": "F only",
+      "bars": 8,
+      "beat": "beat",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bare",
+          "knobs": {
+            "cutoff": [[0, 0.14], [3.5, 0.14], [3.9375, 0.28], [4, 0.18, "jump"], [7.75, 0.2]],
+            "resonance": 0.45,
+            "envMod": 0.2,
+            "decay": 0.5,
+            "accent": 0.6,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Half step",
+      "bars": 28,
+      "beat": "disco",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "raga",
+          "knobs": {
+            "cutoff": [[0, 0.2], [7.5, 0.2], [7.9375, 0.36], [8, 0.24, "jump"], [15.5, 0.26], [15.9375, 0.42], [16, 0.3, "jump"], [22, 0.3], [26, 0.4], [27.5, 0.3], [27.9375, 0.5]],
+            "resonance": [[0, 0.45], [8, 0.58, "jump"], [16, 0.58], [20, 0.7], [27.75, 0.7]],
+            "envMod": [[0, 0.2], [12, 0.2], [16, 0.38], [27.75, 0.38]],
+            "decay": [[0, 0.5], [16, 0.5], [24, 0.35], [27.75, 0.35]],
+            "accent": 0.7,
+            "volume": 0.86
+          }
+        }
+      ]
+    },
+    {
+      "name": "No kick",
+      "bars": 12,
+      "beat": "perc",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.45], [4, 0.3], [8, 0.2], [11.5, 0.16], [11.9375, 0.34]],
+            "resonance": [[0, 0.7], [4, 0.7], [10, 0.84], [11.75, 0.84]],
+            "decay": [[0, 0.35], [2, 0.75], [11.75, 0.75]],
+            "delayMix": [[0, 0], [3.75, 0.4, "jump"], [4, 0, "jump"], [7.75, 0.4, "jump"], [8, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kick back",
+      "bars": 8,
+      "beat": "back",
+      "fill": "stop",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bare",
+          "knobs": {
+            "cutoff": [[0, 0.34], [6, 0.34], [7, 0.24], [7.75, 0.24]],
+            "resonance": [[0, 0.8], [4, 0.72], [7.75, 0.72]],
+            "envMod": [[0, 0.38], [4, 0.38], [7.75, 0.55]],
+            "decay": 0.45,
+            "volume": 0.92
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sting",
+      "bars": 20,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "high",
+          "knobs": {
+            "cutoff": [[0, 0.82], [1, 0.92], [6, 0.92], [7, 0.78], [8, 0.66, "jump"], [11.5, 0.6], [11.9375, 0.8], [12, 0.58, "jump"], [16, 0.64], [19.75, 0.52]],
+            "resonance": [[0, 0.84], [1, 0.9], [6, 0.9], [8, 0.75], [19.75, 0.68]],
+            "envMod": [[0, 0.6], [1, 0.88], [7, 0.88], [12, 0.6], [19.75, 0.6]],
+            "decay": [[0, 0.45], [4, 0.65], [8, 0.65], [12, 0.45], [19.75, 0.45]],
+            "accent": 1,
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Congas",
+      "bars": 12,
+      "beat": "down",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "raga",
+          "knobs": {
+            "cutoff": [[0, 0.5], [4, 0.42], [8, 0.42], [11.75, 0.3]],
+            "resonance": [[0, 0.68], [11.75, 0.55]],
+            "envMod": 0.45,
+            "accent": 0.8,
+            "volume": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "name": "Out",
+      "bars": 8,
+      "beat": "out",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bare",
+          "knobs": {
+            "cutoff": [[0, 0.28], [4, 0.2], [7.75, 0.08]],
+            "resonance": [[0, 0.55], [7.75, 0.4]],
+            "decay": 0.5,
+            "delayMix": [[0, 0], [7.75, 0.45, "jump"]]
+          }
+        }
+      ]
+    }
+  ]
+}

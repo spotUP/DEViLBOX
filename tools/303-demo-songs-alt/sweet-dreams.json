@@ -1,0 +1,261 @@
+{
+  "name": "Eurythmics - Sweet Dreams (Alt)",
+  "id": "sweet-dreams-demo-alt",
+  "source": "Eurythmics - Sweet Dreams 1",
+  "title": "Sweet Dreams (Are Made of This)",
+  "author": "Eurythmics",
+  "bpm": 125,
+  "bpmEstimate": true,
+  "description": "Alternative version. The two bass figures of the song as two 303s, the first on a sawtooth, the second on a square wave, over a lightly swung TR-808. The first figure starts as half a bar with its own echo in the gap; later the second 303 fills that gap, half a bar each, and for 16 bars both play whole, the second an octave up and off the downbeats. The first 303 takes the peak alone; then they trade again with the halves swapped. The record played this on a Roland SH-101, not a 303. The halved bars, the few changed notes at the peak and every knob move are ours; no source gives knob values, and nothing was measured.",
+  "kit": "TR808",
+  "drumSwing": [0, 0, 1, 1],
+  "lines": [
+    {
+      "name": "TB-303 1",
+      "tb303": {
+        "filter": { "cutoff": 0.3, "resonance": 0.35 },
+        "delay": { "enabled": true, "time": 2, "feedback": 0.45 }
+      },
+      "variations": {
+        "half": { "repeat": 1, "steps": { "1.9": ".", "1.11": ".", "1.13": ".", "1.15": "." } },
+        "tail": { "repeat": 1, "steps": { "1.1": ".", "1.3": ".", "1.5": ".", "1.7": "." } },
+        "lift": { "repeat": 4, "steps": { "2.15": "D3/A", "4.13": "F2/AS", "4.15": "D3/A" } }
+      }
+    },
+    {
+      "name": "TB-303 2",
+      "source": "Eurythmics - Sweet Dreams 2",
+      "tb303": {
+        "oscillator": { "type": "square", "waveformBlend": 1 },
+        "filter": { "cutoff": 0.3, "resonance": 0.35 },
+        "delay": { "enabled": true, "time": 2, "feedback": 0.45 }
+      },
+      "variations": {
+        "back": { "repeat": 1, "steps": { "1.1": ".", "1.3": ".", "1.5": ".", "1.7": "." } },
+        "front": { "repeat": 1, "steps": { "1.9": ".", "1.11": ".", "1.13": ".", "1.15": "." } },
+        "thin": { "repeat": 1, "steps": { "1.1": ".", "1.9": "." } }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "kick": ["k---k---k---k---/9555755585557555", "", "", "------v--v----v-/5"],
+    "pop": ["k---k---k---k---/9555755585557555", "----s-------s---/7", "h-h-h-h-h-h-h-h-/6353635363536353"],
+    "pop2": ["k---k---k---k---/9555755585557555", "----s-------s---/7", "hhh-hhh-hhh-hhh-/6341634163416341", "------v--v----v-/5"],
+    "float": ["", "--------r-------/6", "h---h---h---h-o-/4444444444444464", "a-a-a-a-a-a-a-a-/3"],
+    "both": ["k---k---k---k---/9555755585557555", "----s-------s---/7", "h-o-h-o-h-o-h-o-/4575457545754575", "----c-------c---/6"],
+    "drop": ["k---------------/9", "", "", "a-a-a-a-a-a-a-a-/4"],
+    "peak": ["k---k---k---k-k-/9555755585557565", "----s-------s---/8", "hho-hho-hho-hho-/5374537453745374", "b-----b---b-----/4"],
+    "out": ["k---k---k---k---/8555655575556555", "", "h-h-h-h-h-h-h-h-/5"]
+  },
+  "sections": [
+    {
+      "name": "Half a figure",
+      "bars": 8,
+      "beat": "kick",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "half",
+          "knobs": {
+            "cutoff": [[0, 0.12], [4, 0.18], [7.5, 0.18], [7.9375, 0.34]],
+            "resonance": 0.4,
+            "envMod": [[0, 0.2], [4, 0.2], [7.75, 0.35]],
+            "decay": 0.35,
+            "accent": 0.6,
+            "volume": 0.8,
+            "delayMix": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "Whole figure",
+      "bars": 8,
+      "beat": "pop",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.24], [3.5, 0.24], [3.9375, 0.4], [4, 0.3, "jump"], [7.75, 0.36]],
+            "resonance": [[0, 0.4], [4, 0.5], [7.75, 0.5]],
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Answer",
+      "bars": 16,
+      "beat": "pop2",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "half",
+          "knobs": {
+            "cutoff": [[0, 0.34], [8, 0.34], [12, 0.42], [15.75, 0.42]],
+            "resonance": 0.5,
+            "envMod": 0.4
+          }
+        },
+        {
+          "line": 1,
+          "vary": "back",
+          "knobs": {
+            "cutoff": [[0, 0.2], [5, 0.45], [10, 0.25], [15, 0.55], [15.75, 0.4]],
+            "resonance": [[0, 0.45], [10, 0.45], [15.75, 0.65]],
+            "envMod": 0.45,
+            "decay": 0.2,
+            "accent": 0.6,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Second figure",
+      "bars": 12,
+      "beat": "pop",
+      "voices": [
+        {
+          "line": 1,
+          "knobs": {
+            "cutoff": [[0, 0.4], [4, 0.4], [7.5, 0.52], [8, 0.36, "jump"], [11, 0.5], [11.5, 0.4], [11.9375, 0.66]],
+            "resonance": [[0, 0.65], [8, 0.65], [11.75, 0.75]],
+            "envMod": [[0, 0.45], [8, 0.6], [11.75, 0.6]],
+            "decay": [[0, 0.2], [8, 0.2], [11.75, 0.35]],
+            "delayMix": [[0, 0], [3.75, 0.4, "jump"], [4, 0, "jump"], [7.75, 0.4, "jump"], [8, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Float",
+      "bars": 8,
+      "beat": "float",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.4], [5, 0.2], [7.5, 0.14], [7.9375, 0.3]],
+            "resonance": [[0, 0.5], [3, 0.5], [7.75, 0.82]],
+            "decay": [[0, 0.35], [2, 0.75], [7.75, 0.75]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Together",
+      "bars": 16,
+      "beat": "both",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.36], [12, 0.36], [15.75, 0.48]],
+            "resonance": 0.6,
+            "decay": 0.4,
+            "accent": 0.75,
+            "volume": 0.9
+          }
+        },
+        {
+          "line": 1,
+          "vary": "thin",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.5], [3, 0.72], [6, 0.45], [9, 0.78], [12, 0.5], [15, 0.82], [15.75, 0.6]],
+            "resonance": 0.6,
+            "envMod": 0.55,
+            "decay": 0.15,
+            "accent": 0.8,
+            "volume": 0.82
+          }
+        }
+      ]
+    },
+    {
+      "name": "Drop",
+      "bars": 4,
+      "beat": "drop",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "half",
+          "knobs": {
+            "cutoff": [[0, 0.3], [3, 0.18], [3.75, 0.18]],
+            "resonance": [[0, 0.7], [3.75, 0.86]],
+            "decay": 0.6,
+            "delayMix": [[0, 0.35], [3.5, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Peak",
+      "bars": 12,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "lift",
+          "knobs": {
+            "cutoff": [[0, 0.8], [2, 0.93], [6.75, 0.93], [7.75, 1], [8, 0.74, "jump"], [11.75, 0.62]],
+            "resonance": [[0, 0.82], [2, 0.9], [6, 0.9], [8, 0.74], [11.75, 0.68]],
+            "envMod": [[0, 0.6], [2, 0.88], [8, 0.88], [11.75, 0.6]],
+            "decay": [[0, 0.4], [4, 0.6], [8, 0.6], [11.75, 0.4]],
+            "accent": 1,
+            "volume": 1,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trade again",
+      "bars": 16,
+      "beat": "pop2",
+      "voices": [
+        {
+          "line": 1,
+          "vary": "front",
+          "knobs": {
+            "cutoff": [[0, 0.6], [8, 0.45], [15.75, 0.3]],
+            "resonance": [[0, 0.7], [15.75, 0.5]],
+            "envMod": 0.5,
+            "decay": 0.25,
+            "volume": 0.88
+          }
+        },
+        {
+          "line": 0,
+          "vary": "tail",
+          "knobs": {
+            "cutoff": [[0, 0.6], [4, 0.5], [12, 0.4], [15.75, 0.32]],
+            "resonance": [[0, 0.68], [15.75, 0.5]],
+            "envMod": 0.5,
+            "accent": 0.8,
+            "volume": 0.92
+          }
+        }
+      ]
+    },
+    {
+      "name": "Out",
+      "bars": 8,
+      "beat": "out",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "half",
+          "knobs": {
+            "cutoff": [[0, 0.3], [4, 0.2], [7.75, 0.08]],
+            "resonance": 0.45,
+            "delayMix": [[0, 0.3], [7.75, 0.5]]
+          }
+        }
+      ]
+    }
+  ]
+}

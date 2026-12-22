@@ -1,12 +1,13 @@
-"""Check the parts of the 303 demo song specs against the acid rules. Usage: python3 tools/check-303-demo-specs.py [--alt] [spec names]"""
+"""Check the parts of the 303 demo song specs against the acid rules. Usage: python3 tools/check-303-demo-specs.py [--alt | --own] [spec names]"""
 import glob, json, os, re, sys
 
-alt = '--alt' in sys.argv
-names = [a for a in sys.argv[1:] if a != '--alt']
+own = '--own' in sys.argv
+alt = own or '--alt' in sys.argv
+names = [a for a in sys.argv[1:] if a not in ('--alt', '--own')]
 allowed = set()
 for line in open('thoughts/spot/303-sounds-in-tune.md').read().split('## Do not use')[0].splitlines():
     allowed.update(re.findall(r'[A-Z]\w+/[A-Za-z0-9 \[\]-]+[A-Za-z0-9\]]', line))
-specs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob('tools/303-demo-songs-alt/*.json' if alt else 'tools/303-demo-songs/*.json'))}
+specs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(f"tools/{'303-own-songs' if own else '303-demo-songs-alt' if alt else '303-demo-songs'}/*.json"))}
 figures, shapes, bad = {}, {}, 0
 for name, spec in specs.items():
     faults, parts = [], spec['parts']
@@ -30,6 +31,8 @@ for name, spec in specs.items():
             if p['kind'] in ('bass', 'melody') and len(pitches) > (4 if p['kind'] == 'bass' else 2): faults.append(f"{p['sound']} plays a tune in {section}")
             bars = {' '.join(v[k:k + 16]) for v in steps for k in range(0, len(v), 16)}
             if p['kind'] == 'melody' and sum(1 for b in bars if re.search('[A-G]', b)) > 2: faults.append(f"{p['sound']} does not repeat in {section}")
+    if own:
+        if spec.get('source') or any(not l.get('sheet') for l in spec['lines']): faults.append('a line is not our own sheet')
     if alt:
         shape = str([s['bars'] for s in spec['sections']])
         if shape in shapes: faults.append(f'same section lengths as {shapes[shape]}')

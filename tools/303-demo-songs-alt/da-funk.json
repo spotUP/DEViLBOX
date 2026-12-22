@@ -1,0 +1,136 @@
+{
+  "name": "Daft Punk - Da Funk (Alt)",
+  "id": "da-funk-demo-alt",
+  "source": "Daft Punk - Da Funk",
+  "title": "Da Funk",
+  "author": "Daft Punk",
+  "bpm": 111,
+  "description": "An alternative version: the 303 bassline (saw) through a distortion pedal with a swung TR-909 and nothing else. The line is there from the first bar with its top note held back; the filter stays half shut under the pedal while the envelope talks in bursts, the kick leaves once for four bars, and the filter is fully open for about six bars only. The few changed steps (rests, accents, one octave G) and all knob moves are ours. Tempo 111 and the pedal are from the research file, the drive amount is an estimate. Nothing was heard, knob values and drum levels are not measured.",
+  "kit": "TR909",
+  "drumSwing": [0, 0, 1, 1],
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.45, "mix": 0 } },
+      "effects": [
+        {
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": { "drive": 0.85, "oversample": "none" },
+          "id": "effect-pedal"
+        }
+      ],
+      "variations": {
+        "low": { "repeat": 4, "steps": { "1.2": ".", "2.2": ".", "3.2": "." } },
+        "strut": { "repeat": 4, "steps": { "2.13": "A#1/A", "4.16": "G3/AS" } },
+        "gaps": { "repeat": 1, "steps": { "1.1": ".", "1.2": ".", "1.7": "C1/A", "1.8": ".", "1.12": "G3/A", "1.13": ".", "1.16": "G2" } },
+        "scream": { "repeat": 2, "steps": { "1.2": "A#3/A", "2.2": "A#3/AS", "2.16": "G3/AS" } },
+        "out": { "repeat": 4, "steps": { "2.2": ".", "3.2": ".", "4.2": ".", "4.4": ".", "4.12": "G3/A", "4.13": "." } }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "kick": ["k-----k---k-----/9-----6---8-----", "", "--h---h---h---h-/--5---3---5---4-"],
+    "strut": ["k-----k---k-----/9-----6---8-----", "----s-------s---/----8-------9---", "h-h-h-h-h-h-h-hh/7-3-6-3-7-3-6-34"],
+    "pedal": ["k-----k--kk-----/9-----6--58-----", "----s--s----s---/----8--3----9---", "h-h-h-o-h-h-h-o-/6-3-5-7-6-3-5-8-", "----c-------c---/----6-------7---"],
+    "drop": ["", "", "h-h-h-h-h-h-h-h-/5-2-4-2-5-2-4-2-", "-------r--r--r--/-------5--6--4--"],
+    "gap": ["", "", "", "-------r--r--r--/-------6--7--5--"],
+    "scream": ["k-----k--kk-----/9-----6--58-----", "----s--s----s---/----9--3----9---", "h-hhh-o-h-hhh-o-/7-346-8-7-346-8-", "R---R---R---R---/6---4---5---4---"],
+    "ride": ["k-----k---k-----/9-----6---8-----", "----s-------s---/----8-------9---", "h-h-h-o-h-h-h-o-/6-3-5-7-6-3-5-8-", "R---R---R---R---/5---3---4---3---"],
+    "out": ["k-----k---k-----/9-----6---8-----", "", "--h---h---h---h-/--4---3---4---3-"],
+    "tomfill": ["k-----k---------", "----s-------s-s-/----8-------7-8-", "", "--------t-t-m-ll/--------5-6-7-89"]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 8,
+      "beat": "kick",
+      "voices": [{ "line": 0, "vary": "low", "knobs": {
+        "cutoff": [[0, 0.1], [3.5, 0.1], [3.9375, 0.3], [4, 0.14, "jump"], [7.5, 0.14], [7.9375, 0.36]],
+        "resonance": 0.35,
+        "envMod": [[0, 0.15], [4, 0.15], [6, 0.4], [7.9375, 0.4]],
+        "decay": 0.3, "accent": 0.6, "volume": 0.8, "delayMix": 0
+      } }]
+    },
+    {
+      "name": "Strut",
+      "bars": 12,
+      "beat": "strut",
+      "fill": "tomfill",
+      "voices": [{ "line": 0, "vary": "strut", "knobs": {
+        "cutoff": [[0, 0.22], [7.5, 0.22], [7.9375, 0.45], [8, 0.3, "jump"], [11.5, 0.3], [11.9375, 0.5]],
+        "resonance": [[0, 0.35], [4, 0.35], [8, 0.5]],
+        "envMod": [[0, 0.25], [3, 0.25], [4, 0.5, "jump"], [6, 0.5], [7, 0.3], [11.9375, 0.35]],
+        "volume": [0.8, 0.86],
+        "delayMix": [[0, 0], [7.75, 0.35, "jump"], [8, 0, "jump"]]
+      } }]
+    },
+    {
+      "name": "Pedal",
+      "bars": 16,
+      "beat": "pedal",
+      "voices": [{ "line": 0, "vary": "strut", "knobs": {
+        "cutoff": [[0, 0.42], [4, 0.42], [5, 0.52], [8, 0.52], [8.5, 0.38], [11, 0.38], [12, 0.58], [15.75, 0.58], [15.9375, 0.3]],
+        "resonance": [[0, 0.5], [8, 0.5], [12, 0.66]],
+        "envMod": [[0, 0.4], [8, 0.4], [10, 0.62], [15.9375, 0.55]],
+        "decay": [[0, 0.3], [12, 0.3], [14, 0.45]],
+        "accent": [[0, 0.6], [8, 0.78, "jump"]],
+        "volume": [0.86, 0.92],
+        "delayMix": [[0, 0], [7.75, 0.4, "jump"], [8, 0, "jump"]]
+      } }]
+    },
+    {
+      "name": "Drop",
+      "bars": 4,
+      "beat": "drop",
+      "fill": "gap",
+      "voices": [{ "line": 0, "vary": "gaps", "knobs": {
+        "cutoff": [[0, 0.3], [2, 0.14], [3.5, 0.14], [3.9375, 0.5]],
+        "resonance": [[0, 0.66], [3, 0.84]],
+        "decay": [[0, 0.45], [1, 0.75]],
+        "envMod": 0.5,
+        "delayMix": [[0, 0.3], [3.25, 0.3], [3.5, 0]]
+      } }]
+    },
+    {
+      "name": "Scream",
+      "bars": 12,
+      "beat": "scream",
+      "voices": [{ "line": 0, "vary": "scream", "knobs": {
+        "cutoff": [[0, 0.84], [3.75, 0.84], [3.9375, 1], [4, 0.88, "jump"], [6.5, 0.88], [7, 0.62], [9.75, 0.62], [9.9375, 0.9], [10, 0.56, "jump"], [11.9375, 0.5]],
+        "resonance": [[0, 0.9], [6, 0.9], [7, 0.7], [11.9375, 0.66]],
+        "envMod": [[0, 0.8], [6, 0.9], [7, 0.6], [11.9375, 0.55]],
+        "decay": [[0, 0.6], [6, 0.6], [7, 0.4]],
+        "accent": [[0, 1], [7, 0.85, "jump"]],
+        "volume": [[0, 1], [7, 0.95, "jump"]],
+        "delayMix": 0
+      } }]
+    },
+    {
+      "name": "Ride",
+      "bars": 8,
+      "beat": "ride",
+      "voices": [{ "line": 0, "vary": "strut", "knobs": {
+        "cutoff": [[0, 0.46], [3.75, 0.46], [3.9375, 0.64], [4, 0.4, "jump"], [7.9375, 0.36]],
+        "resonance": 0.6,
+        "envMod": [[0, 0.5], [4, 0.5], [6, 0.3]],
+        "decay": 0.3, "accent": 0.75, "volume": 0.9
+      } }]
+    },
+    {
+      "name": "Out",
+      "bars": 12,
+      "beat": "out",
+      "voices": [{ "line": 0, "vary": "out", "knobs": {
+        "cutoff": [[0, 0.34], [6, 0.2], [11.9375, 0.06]],
+        "resonance": [[0, 0.6], [11.9375, 0.4]],
+        "envMod": [0.3, 0.15],
+        "volume": [0.9, 0.8],
+        "delayMix": [[0, 0], [7.75, 0.35, "jump"], [8, 0, "jump"]]
+      } }]
+    }
+  ]
+}

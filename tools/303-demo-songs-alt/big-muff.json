@@ -1,0 +1,125 @@
+{
+  "name": "Pepe Deluxe - Big Muff (Alt)",
+  "id": "big-muff-demo-alt",
+  "source": "Pepe Deluxe - Big Mufff",
+  "title": "Big Muff",
+  "author": "Pepe Deluxe",
+  "bpm": 104,
+  "bpmEstimate": true,
+  "description": "An alternative version, as slow hypnotic acid on a swung TR-808: the sliding funk riff starts over maracas and congas alone and then runs 24 bars over a plain kick and rimshot. Here the decay knob is the player: the notes go from short plucks to long wailing slides while the cutoff hardly moves, the kick leaves once for four bars, and the filter is open for eight bars only. No other parts. The few changed steps (accents, slides, rests in the bars without kick) and all knob moves are ours. Knob values and drum levels are ours; nothing was heard, nothing measured.",
+  "kit": "TR808",
+  "drumSwing": [0, 1, 2, 1],
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.5, "mix": 0 } },
+      "variations": {
+        "talk": { "repeat": 4, "steps": { "2.13": "G2", "4.10": "G3/A" } },
+        "thin": { "repeat": 1, "steps": { "1.10": ".", "1.13": ".", "1.14": "." } },
+        "wail": { "repeat": 2, "steps": { "1.10": "G3/A", "2.10": "G3/AS", "2.16": "G1/S" } },
+        "out": { "repeat": 4, "steps": { "3.10": ".", "4.4": ".", "4.10": ".", "4.12": "." } }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "maracas": ["", "", "a-aaa-aaa-aaa-aa/5-235-235-235-24", "g--g--g-g---g-g-/6--4--5-7---5-7-"],
+    "slow": ["k-k-------k--k--/9-5-------8--5--", "----r-------r---/----6-------7---", "a-aaa-aaa-aaa-aa/5-235-235-235-24"],
+    "cowbell": ["k-k-------k--k--/9-5-------8--5--", "----c-------c---/----6-------7---", "h-h-h-h-h-h-h-o-/6-3-5-3-6-3-5-7-", "--b-----b-b-----/--5-----6-4-----"],
+    "long": ["k-k----k--k--k--/9-5----4--8--5--", "----s-------s---/----7-------8---", "h-h-h-o-h-h-h-o-/6-3-5-7-6-3-5-8-", "g--g--g-g---g-g-/6--4--5-7---5-7-"],
+    "gap": ["", "", "a---a---a---a---/4---2---3---2---", "--v---v--v----v-/--5---4--6----5-"],
+    "wail": ["k-k----k--k--k--/9-5----4--8--5--", "----s--s----s---/----8--3----9---", "h-h-h-o-h-h-h-o-/6-3-5-7-6-3-5-8-", "b--bb-b--b-bb-b-/6--35-4--6-35-4-"],
+    "out": ["k-k-------k--k--/9-5-------8--5--", "", "", "g--g--g-g---g-g-/6--4--5-7---5-7-"],
+    "congafill": ["k---------------", "", "", "g-g-gg-g-gg-gggg/5-4-56-4-56-5678"]
+  },
+  "sections": [
+    {
+      "name": "Maracas",
+      "bars": 4,
+      "beat": "maracas",
+      "voices": [{ "line": 0, "knobs": {
+        "cutoff": [[0, 0.14], [3.5, 0.14], [3.9375, 0.32]],
+        "resonance": 0.45, "envMod": 0.25, "decay": 0.2, "accent": 0.6, "volume": 0.8, "delayMix": 0
+      } }]
+    },
+    {
+      "name": "Slow",
+      "bars": 24,
+      "beat": "slow",
+      "voices": [{ "line": 0, "vary": "talk", "knobs": {
+        "cutoff": [[0, 0.2], [7.75, 0.2], [7.9375, 0.38], [8, 0.24, "jump"], [15.75, 0.24], [15.9375, 0.42], [16, 0.28, "jump"], [23.9375, 0.32]],
+        "resonance": [[0, 0.45], [16, 0.45], [18, 0.6]],
+        "envMod": [[0, 0.25], [4, 0.25], [6, 0.5], [8, 0.3, "jump"], [12, 0.3], [14, 0.55], [16, 0.35, "jump"], [23.9375, 0.4]],
+        "decay": [[0, 0.2], [8, 0.2], [8.0625, 0.35], [16, 0.35], [20, 0.55], [23.9375, 0.55]],
+        "volume": [0.8, 0.86],
+        "delayMix": [[0, 0], [11.75, 0.4, "jump"], [12, 0, "jump"], [19.75, 0.4, "jump"], [20, 0, "jump"]]
+      } }]
+    },
+    {
+      "name": "Cowbell",
+      "bars": 8,
+      "beat": "cowbell",
+      "voices": [{ "line": 0, "vary": "talk", "knobs": {
+        "cutoff": [[0, 0.4], [3.75, 0.4], [3.9375, 0.58], [4, 0.44, "jump"], [7.9375, 0.44]],
+        "resonance": 0.6,
+        "envMod": [[0, 0.45], [6, 0.45], [7.9375, 0.6]],
+        "decay": [[0, 0.3], [4, 0.3], [6, 0.45]],
+        "accent": [[0, 0.6], [4, 0.78, "jump"]],
+        "volume": 0.9
+      } }]
+    },
+    {
+      "name": "Long",
+      "bars": 16,
+      "beat": "long",
+      "voices": [{ "line": 0, "vary": "talk", "knobs": {
+        "cutoff": [[0, 0.46], [5, 0.46], [6, 0.36], [8, 0.36], [9, 0.54], [14, 0.54], [15.9375, 0.3]],
+        "resonance": [[0, 0.6], [8, 0.6], [10, 0.72]],
+        "envMod": [[0, 0.5], [4, 0.62], [8, 0.45, "jump"], [12, 0.65], [15.9375, 0.65]],
+        "decay": [[0, 0.5], [4, 0.72], [11, 0.72], [12, 0.6]],
+        "volume": [0.9, 0.93],
+        "delayMix": [[0, 0], [7.75, 0.4, "jump"], [8, 0, "jump"]]
+      } }]
+    },
+    {
+      "name": "Gap",
+      "bars": 4,
+      "beat": "gap",
+      "fill": "congafill",
+      "voices": [{ "line": 0, "vary": "thin", "knobs": {
+        "cutoff": [[0, 0.26], [2, 0.12], [3.5, 0.12], [3.9375, 0.5]],
+        "resonance": [[0, 0.72], [3, 0.85]],
+        "decay": [[0, 0.6], [1, 0.85]],
+        "envMod": 0.55,
+        "delayMix": [[0, 0.3], [3.25, 0.3], [3.5, 0]]
+      } }]
+    },
+    {
+      "name": "Wail",
+      "bars": 8,
+      "beat": "wail",
+      "voices": [{ "line": 0, "vary": "wail", "knobs": {
+        "cutoff": [[0, 0.8], [1.75, 0.8], [1.9375, 0.95], [2, 0.86, "jump"], [5, 0.92], [6, 0.66], [7.9375, 0.58]],
+        "resonance": [[0, 0.9], [5, 0.9], [6, 0.72]],
+        "envMod": [[0, 0.8], [5, 0.9], [6, 0.6]],
+        "decay": [[0, 0.85], [5, 0.85], [7, 0.5]],
+        "accent": [[0, 1], [6, 0.85, "jump"]],
+        "volume": [[0, 1], [6, 0.95, "jump"]],
+        "delayMix": 0
+      } }]
+    },
+    {
+      "name": "Out",
+      "bars": 12,
+      "beat": "out",
+      "voices": [{ "line": 0, "vary": "out", "knobs": {
+        "cutoff": [[0, 0.44], [3.75, 0.4], [3.9375, 0.58], [4, 0.34, "jump"], [8, 0.2], [11.9375, 0.06]],
+        "resonance": [[0, 0.62], [11.9375, 0.42]],
+        "envMod": [0.45, 0.15],
+        "decay": [[0, 0.4], [8, 0.25]],
+        "accent": 0.7,
+        "volume": [0.9, 0.8]
+      } }]
+    }
+  ]
+}

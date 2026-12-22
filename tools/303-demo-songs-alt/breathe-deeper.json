@@ -1,0 +1,200 @@
+{
+  "name": "Tame Impala - Breathe Deeper (Alt)",
+  "id": "breathe-deeper-demo-alt",
+  "source": "Tame Impala - Breathe Deeper",
+  "title": "Breathe Deeper",
+  "author": "Tame Impala",
+  "bpm": 114,
+  "bpmEstimate": true,
+  "description": "Alternative version. The busy, melodic line full of accented slides on one 303 over a slow, swung TR-808: rimshot and hats first, then kick, clap, congas and cowbell. The file's line has no rests, so this version makes it breathe: steps are taken out and given back, the cutoff moves in 3-bar breaths against the 4-bar drums, and the filter stays round and low in resonance until a stretch without kick, where the second half of every other bar is left to the 303's own echo. The peak opens after one bar without kick. The rests, the few changed notes at the peak and every knob move are ours; no source gives knob values, and nothing was measured.",
+  "kit": "TR808",
+  "drumSwing": [0, 1, 1, 2],
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": { "cutoff": 0.35, "resonance": 0.25 },
+        "filterEnvelope": { "envMod": 0.3, "decay": 0.6 },
+        "delay": { "enabled": true, "time": 3, "feedback": 0.5 }
+      },
+      "variations": {
+        "bones": { "repeat": 1, "steps": { "1.4": ".", "1.6": ".", "1.12": ".", "1.14": "." } },
+        "inhale": { "repeat": 2, "steps": { "2.13": ".", "2.14": ".", "2.15": ".", "2.16": "." } },
+        "held": { "repeat": 2, "steps": { "2.9": ".", "2.10": ".", "2.11": ".", "2.12": ".", "2.13": ".", "2.14": ".", "2.15": ".", "2.16": "." } },
+        "deeper": { "repeat": 4, "steps": { "2.10": "G2/A", "4.15": "A3/AS", "4.16": "A3/A" } }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "rim": ["", "----r-----r-r---/6555555555465555", "h-h-h-h-h-h-h-o-/5353535353535363"],
+    "slow": ["k---k---k---k---/9555755585557555", "----c-------c---/6", "h-h-h-h-h-h-h-o-/5353535353535363"],
+    "congas": ["k---k---k---k---/9555755585557555", "----c-------c---/7", "h-hhh-h-h-hhh-o-/5142514151425161", "g--g--g-g--g-gg-/6556556565565465"],
+    "hold": ["", "----r-------r---/5", "--o---o---o---o-/4", "g--g--g-g--g-gg-/5445445454454354"],
+    "bell": ["k---k---k---k---/9555755585557555", "----c-------c---/7", "h-hhh-h-h-hhh-o-/5142514151425161", "b--g--b-g--g--b-/5556555565565555"],
+    "peak": ["k---k---k---k---/9555855585558555", "----s--c----s---/7555555655557555", "hhohhhohhhohhhoh/5273527352735273", "b--g--b-g--g--b-/6556655565565565"],
+    "gasp": ["k---------------/9", "", "", "----------g-g-gg/5555555555465768"]
+  },
+  "sections": [
+    {
+      "name": "Bones",
+      "bars": 8,
+      "beat": "rim",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bones",
+          "knobs": {
+            "cutoff": [[0, 0.16], [1.5, 0.28], [3, 0.16], [4.5, 0.32], [6, 0.2], [7.75, 0.34]],
+            "resonance": 0.25,
+            "envMod": 0.15,
+            "decay": 0.6,
+            "accent": 0.55,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Whole",
+      "bars": 12,
+      "beat": "slow",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.25], [1.5, 0.4], [3, 0.25], [4.5, 0.42], [6, 0.27], [7.5, 0.46], [9, 0.3], [10.5, 0.5], [11.75, 0.34]],
+            "resonance": [[0, 0.25], [6, 0.25], [11.75, 0.35]],
+            "envMod": [[0, 0.15], [8, 0.3], [11.75, 0.3]],
+            "volume": 0.85
+          }
+        }
+      ]
+    },
+    {
+      "name": "Congas",
+      "bars": 16,
+      "beat": "congas",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "inhale",
+          "knobs": {
+            "cutoff": [[0, 0.38], [7.5, 0.38], [7.9375, 0.56], [8, 0.42, "jump"], [15.5, 0.42], [15.9375, 0.6]],
+            "resonance": [[0, 0.35], [8, 0.5, "jump"], [15.75, 0.5]],
+            "envMod": [[0, 0.3], [4, 0.3], [4.0625, 0.42], [12, 0.42], [12.0625, 0.52], [15.75, 0.52]],
+            "decay": [[0, 0.6], [8, 0.6], [12, 0.45], [15.75, 0.45]],
+            "accent": 0.7,
+            "volume": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hold",
+      "bars": 8,
+      "beat": "hold",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "held",
+          "knobs": {
+            "cutoff": [[0, 0.42], [4, 0.26], [7, 0.15], [7.75, 0.15]],
+            "resonance": [[0, 0.5], [2, 0.5], [7, 0.8], [7.75, 0.8]],
+            "decay": [[0, 0.45], [2, 0.85], [7.75, 0.85]],
+            "delayMix": [[0, 0.35], [7.5, 0, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deeper",
+      "bars": 12,
+      "beat": "bell",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.3], [4, 0.3], [4.0625, 0.4], [8, 0.4], [8.0625, 0.5], [11, 0.55], [11.5, 0.36], [11.9375, 0.36]],
+            "resonance": 0.7,
+            "envMod": [[0, 0.52], [8, 0.62], [11.75, 0.62]],
+            "decay": [[0, 0.85], [1, 0.5], [11.75, 0.5]],
+            "accent": 0.85,
+            "volume": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "name": "Gasp",
+      "bars": 4,
+      "beat": "bell",
+      "fill": "gasp",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "inhale",
+          "knobs": {
+            "cutoff": [[0, 0.5], [2, 0.58], [3, 0.3], [3.75, 0.22]],
+            "resonance": [[0, 0.7], [3, 0.7], [3.75, 0.84]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Out breath",
+      "bars": 20,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "deeper",
+          "knobs": {
+            "cutoff": [[0, 0.84], [1, 0.92], [5, 0.92], [6, 0.72], [7.5, 0.6], [9, 0.74], [10.5, 0.56], [12, 0.7], [13.5, 0.52], [15, 0.64], [16.5, 0.5], [19.75, 0.5]],
+            "resonance": [[0, 0.84], [1, 0.89], [5, 0.89], [6, 0.74], [19.75, 0.66]],
+            "envMod": [[0, 0.62], [1, 0.86], [6, 0.86], [10, 0.62], [19.75, 0.62]],
+            "decay": [[0, 0.5], [3, 0.7], [6, 0.7], [8, 0.5], [19.75, 0.5]],
+            "accent": 1,
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Congas again",
+      "bars": 8,
+      "beat": "congas",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "inhale",
+          "knobs": {
+            "cutoff": [[0, 0.46], [1.5, 0.52], [3, 0.4], [4.5, 0.46], [6, 0.32], [7.75, 0.32]],
+            "resonance": [[0, 0.6], [7.75, 0.45]],
+            "envMod": 0.45,
+            "accent": 0.8,
+            "volume": 0.94
+          }
+        }
+      ]
+    },
+    {
+      "name": "Last",
+      "bars": 4,
+      "beat": "rim",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bones",
+          "knobs": {
+            "cutoff": [[0, 0.3], [3.75, 0.1]],
+            "resonance": 0.4,
+            "decay": 0.6,
+            "delayMix": [[0, 0], [3.75, 0.45, "jump"]]
+          }
+        }
+      ]
+    }
+  ]
+}

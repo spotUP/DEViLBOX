@@ -1,0 +1,70 @@
+{
+ "name": "Acid Pattern 1 (Alt)",
+ "id": "acid-pattern-1-demo-alt",
+ "source": "Acid Pattern 1",
+ "title": "Acid Pattern 1",
+ "bpm": 122,
+ "description": "An alternative version: a Chicago jack track for one sawtooth 303 and a swung TR-808 with clave, conga and cowbell, no other parts. The two-note D and F line starts as a short stutter; over the song the decay, not the cutoff, does most of the playing and stretches the tied accented F notes into long moans at the peak, then snaps them short again. The kick leaves once, for four bars. The few changed steps (phrase endings with an octave D or F sliding back into the line, accents, two rests), the echo throws and all knob moves are ours, and so is the tempo. Nothing was measured: knob values and drum levels are unheard.",
+ "kit": "TR808",
+ "drumSwing": [0, 0, 2, 1],
+ "lines": [
+  {
+   "name": "TB-303",
+   "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.45, "mix": 0 } },
+   "variations": {
+    "ask": { "repeat": 4, "steps": { "2.8": "F2/AS", "4.15": "F2/A", "4.16": "D3/S" } },
+    "half": { "repeat": 1, "steps": { "1.9": ".", "1.10": "." } },
+    "cry": { "repeat": 4, "steps": { "2.8": "F2/AS", "2.16": "F3/AS", "4.8": "F3/AS", "4.15": "F2/A", "4.16": "D3/S" } }
+   }
+  }
+ ],
+ "parts": [],
+ "beats": {
+  "box": ["k---k---k---k---", "", "--a---a---a---aa/--5---4---5---43", "---v-----v--v---/---6-----5--7---"],
+  "jack": ["k---k---k---k---", "----c-------c---/----7-------8---", "--hh--hh--hh--hh/--62--62--62--63", "---v-----v--v---/---6-----5--7---"],
+  "jack2": ["k---k---k---k---", "----c-------c---/----7-------8---", "--oh--oh--oh--oh/--73--73--73--74", "---g--b--b--g-b-/---5--5--6--4-4-"],
+  "clap": ["", "----c-------c-c-/----7-------8-5-", "a-aaa-aaa-aaa-aa/5-325-325-325-34", "---g-----g--g---/---6-----5--7---"],
+  "full": ["k---k---k---k--k/9---9---9---9--5", "----c-------c---/----8-------9---", "--oh--oh--oh--oh/--83--83--83--84", "---g--b--b--g-b-/---6--6--7--5-5-"],
+  "thin": ["k---k---k---k---", "", "--hh--hh--hh--hh/--62--62--62--63", "---v-----v--v---/---6-----5--7---"],
+  "tumble": ["------------k---/------------7---", "----c-------c-c-/----7-------8-5-", "", "--------m--m--m-/--------5--6--8-"]
+ },
+ "sections": [
+  { "name": "Box", "bars": 4, "beat": "box", "voices": [] },
+  { "name": "Stutter", "bars": 12, "beat": "jack", "voices": [ { "line": 0, "knobs": {
+    "cutoff": [[0, 0.18], [7.75, 0.18], [7.9375, 0.34], [8, 0.2, "jump"], [11.5, 0.22], [11.9375, 0.4]],
+    "resonance": 0.45,
+    "envMod": [[0, 0.3], [8, 0.3], [11, 0.42]],
+    "decay": 0.1, "accent": 0.5, "volume": 0.8, "delayMix": 0 } } ] },
+  { "name": "Jack", "bars": 20, "beat": "jack2", "voices": [ { "line": 0, "vary": "ask", "knobs": {
+    "cutoff": [[0, 0.24], [4, 0.24], [4.5, 0.34], [5, 0.24], [12, 0.3], [15.75, 0.3], [15.9375, 0.5], [16, 0.3, "jump"], [19.5, 0.36], [19.9375, 0.2]],
+    "resonance": [[0, 0.45], [8, 0.45], [10, 0.6]],
+    "decay": [[0, 0.1], [8, 0.1], [12, 0.3], [16, 0.3], [19, 0.45]],
+    "accent": [[0, 0.5], [12, 0.75, "jump"]],
+    "delayMix": [[0, 0], [7.75, 0.4, "jump"], [8, 0, "jump"], [15.75, 0.4, "jump"], [16, 0, "jump"]],
+    "volume": [0.8, 0.9] } } ] },
+  { "name": "Clap", "bars": 4, "beat": "clap", "fill": "tumble", "voices": [ { "line": 0, "vary": "half", "knobs": {
+    "cutoff": [[0, 0.2], [2.5, 0.12], [3.5, 0.12], [3.9375, 0.5]],
+    "resonance": [[0, 0.6], [3, 0.8]],
+    "decay": [[0, 0.45], [1, 0.7]] } } ] },
+  { "name": "Moan", "bars": 16, "beat": "full", "voices": [ { "line": 0, "vary": "cry", "knobs": {
+    "cutoff": [[0, 0.55], [3.75, 0.62], [4, 0.9, "jump"], [9.5, 0.9], [10, 0.6], [11.75, 0.6], [12, 0.8, "jump"], [15.5, 0.55]],
+    "resonance": [[0, 0.7], [2, 0.7], [4, 0.9], [9, 0.9], [10, 0.7]],
+    "envMod": [[0, 0.5], [4, 0.8, "jump"], [10, 0.8], [12, 0.55]],
+    "decay": [[0, 0.6], [4, 0.85]],
+    "accent": [[0, 0.9], [4, 1, "jump"]],
+    "volume": [0.95, 1] } } ] },
+  { "name": "Jack again", "bars": 12, "beat": "jack2", "voices": [ { "line": 0, "vary": "ask", "knobs": {
+    "cutoff": [[0, 0.45], [2, 0.36], [4, 0.45], [6, 0.34], [8, 0.42], [11.5, 0.3]],
+    "resonance": 0.6, "envMod": 0.5, "decay": 0.15, "accent": 0.75,
+    "delayMix": [[0, 0], [7.75, 0.4, "jump"], [8, 0, "jump"]],
+    "volume": [1, 0.92] } } ] },
+  { "name": "Thin", "bars": 8, "beat": "thin", "voices": [ { "line": 0, "knobs": {
+    "cutoff": [[0, 0.3], [6, 0.16], [7.75, 0.16], [7.9375, 0.3]],
+    "envMod": [[0, 0.5], [4, 0.3, "jump"]],
+    "decay": 0.1, "accent": 0.5 } } ] },
+  { "name": "Out", "bars": 8, "beat": "box", "voices": [ { "line": 0, "vary": "half", "knobs": {
+    "cutoff": [[0, 0.16], [7, 0.05]],
+    "resonance": [[0, 0.6], [6, 0.4]],
+    "volume": [0.92, 0.82] } } ] }
+ ]
+}

@@ -4,11 +4,12 @@
  * knob sweeps come from the spec, the notes of the other parts from 303-demo-parts.ts. How to write a spec: thoughts/spot/briefs/303-demo-songs-howto.md.
  * Alternative versions (tools/303-demo-songs-alt, thoughts/spot/briefs/303-alt-fable.md) also use `voices`, `variations`,
  * knob points, drum velocity and `drumSwing`.
- * Usage: npx tsx --tsconfig tsconfig.app.json tools/build-303-demo-songs.ts [--alt] [--only <spec file name or part of it>] [--steps]
+ * Our own songs (tools/303-own-songs, --own) use the same, with every line a `sheet` and no `source`.
+ * Usage: npx tsx --tsconfig tsconfig.app.json tools/build-303-demo-songs.ts [--alt | --own] [--only <spec file name or part of it>] [--steps]
  * --steps writes nothing: it prints each line's steps, numbered as `variations` counts them.
  * Test: src/lib/song/__tests__/demo303Songs.test.ts
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { TD3Step } from '../src/midi/types';
 import type { TrackerCell } from '../src/types';
@@ -34,7 +35,7 @@ interface Line {
   name: string;
   /** This line's own .seq (base name in behringer-td-3) in place of the spec's: several files joined as lines of one song. */
   source?: string;
-  /** A pattern sheet in place of the .seq: one cell per step, note name then /A accent, /S slide; "." is a rest. */
+  /** A pattern sheet in place of the .seq: one cell per step, note name ("C" is C2, or with its octave: "C3") then /A accent, /S slide, /T held through the next step; "." is a rest. */
   sheet?: string;
   /** Laid over the .dbi's (or the default) 303, one level deep: { "oscillator": { "type": "square" } }. */
   tb303?: Record<string, Record<string, unknown>>;
@@ -60,7 +61,8 @@ interface Section {
 interface Spec {
   name: string;
   id: string;
-  source: string;
+  /** Left out in our own songs. */
+  source?: string;
   title?: string;
   author?: string;
   bpm?: number;
@@ -81,7 +83,9 @@ interface Spec {
 }
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SPECS = path.join(ROOT, process.argv.includes('--alt') ? 'tools/303-demo-songs-alt' : 'tools/303-demo-songs');
+const [SPEC_DIR, SONG_DIR] = process.argv.includes('--own') ? ['tools/303-own-songs', 'devilbox/303-own']
+  : process.argv.includes('--alt') ? ['tools/303-demo-songs-alt', 'devilbox/303-alt'] : ['tools/303-demo-songs', 'devilbox'];
+const SPECS = path.join(ROOT, SPEC_DIR);
 const SONGS = path.join(ROOT, 'public/data/songs');
 const DATE = '2026-12-22T00:00:00.000Z';
 const ROWS = 64;
@@ -108,12 +112,14 @@ const chain303 = (effects: EffectConfig[]): EffectConfig[] => [
 const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
 
 function sheetSteps(sheet: string): TD3Step[] {
-  return sheet.split(' ').map((cell) => {
-    const [note, flags = ''] = cell.split('/');
-    if (note === '.') return { note: null, accent: false, slide: false, tie: false };
-    const value = NOTE_NAMES.indexOf(note);
-    if (value < 0) throw new Error(`sheet: unknown note "${note}"`);
-    return { note: { value, octave: 1, upperC: false }, accent: flags.includes('A'), slide: flags.includes('S'), tie: false };
+  const cells = sheet.split(' ');
+  return cells.map((cell, i) => {
+    const tie = /\/.*T/.test(cells[i - 1] ?? '');
+    if (cell === '.') return { note: null, accent: false, slide: false, tie };
+    const [, name, octave = '2', flags = ''] = /^([A-G]#?)([1-5])?(?:\/([AST]+))?$/.exec(cell) ?? [];
+    const value = NOTE_NAMES.indexOf(name);
+    if (value < 0 || tie || (flags.includes('T') && i === cells.length - 1)) throw new Error(`sheet: "${cell}" at step ${i + 1}`);
+    return { note: { value, octave: Number(octave) - TD3_FILE_BASE_OCTAVE, upperC: false }, accent: flags.includes('A'), slide: flags.includes('S'), tie: false };
   });
 }
 
@@ -150,14 +156,19 @@ const stepName = (cell: TrackerCell): string => (cell.note
   : '.');
 
 async function build(spec: Spec): Promise<string> {
-  const source = path.join(SONGS, 'behringer-td-3', spec.source);
+  const source = spec.source && path.join(SONGS, 'behringer-td-3', spec.source);
   // The .seq's own step count is the loop: Acid Tracks is 8 steps, twice a bar.
   const seqSteps = async (name: string): Promise<TD3Step[]> => {
     const { patterns } = await parseTD3File(new Uint8Array(readFileSync(path.join(SONGS, 'behringer-td-3', `${name}.seq`))).buffer);
     return patterns.flatMap((p) => p.steps.slice(0, p.length)); // several patterns chain in file order
   };
-  const seqs = await Promise.all(spec.lines.map((line) => (line.sheet ? [] : seqSteps(line.source ?? spec.source))));
-  const dbi = existsSync(`${source}.dbi`) ? JSON.parse(readFileSync(`${source}.dbi`, 'utf8')) as InstrumentExport : null;
+  const seqs = await Promise.all(spec.lines.map((line) => {
+    if (line.sheet) return [];
+    const name = line.source ?? spec.source;
+    if (!name) throw new Error(`${spec.name}: line "${line.name}" has no sheet and no source`);
+    return seqSteps(name);
+  }));
+  const dbi = source && existsSync(`${source}.dbi`) ? JSON.parse(readFileSync(`${source}.dbi`, 'utf8')) as InstrumentExport : null;
   const bpm = spec.bpm ?? dbi?.song?.bpm; // a sourced tempo in the spec beats the .dbi's, which is often the editor's default 120
   if (!bpm) throw new Error(`${spec.name}: no .dbi tempo and no "bpm" in the spec`);
 
@@ -281,19 +292,20 @@ async function build(spec: Spec): Promise<string> {
 
   const bars = songPatterns.length * 4;
   const seconds = Math.round(bars * 240 / bpm);
-  const file = path.join(SONGS, process.argv.includes('--alt') ? 'devilbox/303-alt' : 'devilbox', `${spec.name}.dbx`);
+  const file = path.join(SONGS, SONG_DIR, `${spec.name}.dbx`);
+  mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, new Uint8Array(compressProject(JSON.stringify({
     format: 'devilbox-song', version: APP_VERSION,
     metadata: {
       id: spec.id, name: dbi?.song?.title ?? spec.title ?? spec.name, author: dbi?.song?.author ?? spec.author ?? '',
       createdAt: DATE, modifiedAt: DATE, version: '1.0.0',
-      description: `${spec.description} Arrangement, drums and all other parts by DEViLBOX, not the record's.${spec.bpmEstimate ? ' The tempo is an estimate.' : ''}`,
+      description: `${spec.description}${spec.source ? ' Arrangement, drums and all other parts by DEViLBOX, not the record\'s.' : ''}${spec.bpmEstimate ? ' The tempo is an estimate.' : ''}`,
     },
     bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums, ...parts],
     patterns: songPatterns, sequence: songPatterns.map((p) => (p as { id: string }).id), patternOrder: songPatterns.map((_, i) => i),
     automationCurves, masterEffects: [],
   }))));
-  return `${file}: ${bars} bars, ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} at ${bpm} BPM, ${automationCurves.length} curves${process.argv.includes('--alt') ? `, ${Math.round(100 * count.changed / (count.rows || 1))}% of the 303 steps changed, ${count.together} bars with several 303s` : ''}`;
+  return `${file}: ${bars} bars, ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} at ${bpm} BPM, ${automationCurves.length} curves${SONG_DIR !== 'devilbox' ? `, ${Math.round(100 * count.changed / (count.rows || 1))}% of the 303 steps changed, ${count.together} bars with several 303s` : ''}`;
 }
 
 const only = process.argv.indexOf('--only') > 0 ? process.argv[process.argv.indexOf('--only') + 1] : '';

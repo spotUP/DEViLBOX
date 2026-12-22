@@ -1,0 +1,292 @@
+{
+ "name": "The Pump Panel - Confusion (Blade) (Alt)",
+ "id": "confusion-demo-alt",
+ "source": "The Pump Panel - Confusion (Blade)",
+ "bpm": 134,
+ "description": "An alternative version. The bar is cut in two, a G half and an A sharp half, each jumping an octave; here the 303 starts with the kick on the first bar, dark and already resonant, and opens only on the last beat of a phrase for a long time. The kick leaves twice: once for eight bars under a snare figure while the resonance climbs against a closing filter, once for four bars before the one short scream. A second 303, made from the file's own A sharp half an octave up with most steps taken out, answers in gaps the main line leaves. The step changes, the second 303 and all knob moves are ours. Tempo 134 BPM and a guitar-pedal distortion as a blog gives them for the record; the pedal is unknown, so its drive is an estimate. Nothing was measured: knob values and drum levels are unheard.",
+ "kit": "TR909",
+ "drumSwing": [0, 0, 0, 1],
+ "lines": [
+  {
+   "name": "TB-303",
+   "effects": [
+    {
+     "category": "tonejs",
+     "type": "Distortion",
+     "enabled": true,
+     "wet": 100,
+     "parameters": { "drive": 0.75, "oversample": "none" },
+     "id": "effect-pedal"
+    }
+   ],
+   "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.35, "tone": 0.5, "mix": 0, "stereo": 0.5 } },
+   "variations": {
+    "room": { "repeat": 2, "steps": { "2.13": ".", "2.14": "." } },
+    "push": { "repeat": 4, "steps": { "2.6": "G1/A", "4.15": "G3/AS", "4.16": "A#1/A" } },
+    "thin": { "repeat": 2, "steps": { "1.16": ".", "2.13": ".", "2.14": ".", "2.16": "." } }
+   }
+  },
+  {
+   "name": "TB-303 high",
+   "effects": [
+    {
+     "category": "tonejs",
+     "type": "Distortion",
+     "enabled": true,
+     "wet": 100,
+     "parameters": { "drive": 0.75, "oversample": "none" },
+     "id": "effect-pedal"
+    }
+   ],
+   "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.3, "tone": 0.5, "mix": 0, "stereo": 0.5 } },
+   "variations": {
+    "answer": {
+     "repeat": 2,
+     "steps": {
+      "1.1": ".", "1.4": ".", "1.6": ".", "1.7": ".", "1.9": ".", "1.11": ".", "1.13": ".", "1.14": ".", "1.16": ".",
+      "2.1": ".", "2.4": ".", "2.6": ".", "2.7": ".", "2.9": ".", "2.11": ".", "2.13": "A#1/A", "2.16": "A#1/A"
+     }
+    },
+    "answer2": {
+     "repeat": 2,
+     "steps": {
+      "1.1": ".", "1.4": ".", "1.6": ".", "1.7": ".", "1.9": "A#2/A", "1.11": ".", "1.13": ".", "1.16": ".",
+      "2.1": ".", "2.4": ".", "2.6": ".", "2.7": ".", "2.9": ".", "2.11": ".", "2.13": "A#1/A", "2.16": "A#1/A"
+     }
+    }
+   }
+  }
+ ],
+ "parts": [],
+ "beats": {
+  "start": [
+   "k---k---k---k---",
+   "",
+   "",
+   "---r--r----r----/---5--7----4----"
+  ],
+  "hats": [
+   "k---k---k---k---",
+   "",
+   "h-ohh-ohh-ohh-oh/4-734-834-734-85",
+   "---r--r----r----/---5--7----4----"
+  ],
+  "march": [
+   "",
+   "s-----s-s---s-ss/6-----4-7---5-38",
+   "--o---o---o---o-/--5---7---5---8-"
+  ],
+  "club": [
+   "k---k---k---k---",
+   "----c-------c---/----6-------8---",
+   "h-ohh-ohh-ohh-oh/4-734-834-734-85",
+   "---r--r----r----/---5--7----4----"
+  ],
+  "cut": [
+   "",
+   "",
+   "h-h-h-h-/3-5-3-6-"
+  ],
+  "peak": [
+   "k---k---k---k---",
+   "----c--s----c---/----8--4----9---",
+   "h-ohh-ohh-ohh-oh/5-945-955-945-96",
+   "R---R-R-R---R-R-/7---4-6-7---4-6-"
+  ],
+  "after": [
+   "k---k---k---k---",
+   "----c-------c---/----6-------8---",
+   "--o---o---o---o-/--6---8---6---9-",
+   "---r--r----r----/---5--7----4----"
+  ],
+  "nokickbar": [
+   "",
+   "------------s-ss/------------5-47",
+   "h-ohh-ohh-ohh-oh/4-734-834-734-85"
+  ]
+ },
+ "sections": [
+  {
+   "name": "Blade in",
+   "bars": 16,
+   "beat": "start",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [[0, 0.08], [3.75, 0.08], [3.9375, 0.3], [4, 0.1, "jump"], [7.75, 0.12], [7.9375, 0.36], [8, 0.14, "jump"], [12, 0.2], [15.5, 0.2], [15.9375, 0.42]],
+      "resonance": [[0, 0.45], [8, 0.6, "jump"]],
+      "envMod": 0.15,
+      "decay": 0.3,
+      "accent": 0.5,
+      "volume": [0.78, 0.84],
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Hats",
+   "bars": 16,
+   "beat": "hats",
+   "fill": "nokickbar",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [[0, 0.22], [8, 0.22], [8.5, 0.4], [9, 0.24], [14, 0.34], [15.5, 0.34], [15.75, 0.12]],
+      "resonance": [[0, 0.6], [12, 0.6], [14, 0.7]],
+      "envMod": [[0, 0.15], [4, 0.35, "jump"]],
+      "volume": [0.84, 0.88],
+      "delayMix": [[0, 0], [15.75, 0.45, "jump"]]
+     }
+    }
+   ]
+  },
+  {
+   "name": "No kick",
+   "bars": 8,
+   "beat": "march",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [[0, 0.3], [6, 0.14], [7.75, 0.14], [7.9375, 0.5]],
+      "resonance": [[0, 0.7], [2, 0.7], [6, 0.84]],
+      "decay": [[0, 0.3], [2, 0.6]],
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Second blade",
+   "bars": 8,
+   "beat": "club",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "room",
+     "knobs": {
+      "cutoff": [[0, 0.36], [7.9375, 0.36]],
+      "resonance": 0.65,
+      "envMod": 0.45,
+      "decay": 0.35,
+      "accent": 0.7,
+      "volume": 0.9
+     }
+    },
+    {
+     "line": 1,
+     "vary": "answer",
+     "transpose": 12,
+     "knobs": {
+      "cutoff": [[0, 0.3], [4, 0.3], [7.9375, 0.45]],
+      "resonance": 0.6,
+      "envMod": 0.6,
+      "decay": 0.2,
+      "accent": 0.7,
+      "volume": 0.78,
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Two blades",
+   "bars": 16,
+   "beat": "club",
+   "fill": "nokickbar",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "room",
+     "knobs": {
+      "cutoff": [[0, 0.36], [6, 0.36], [8, 0.46], [14, 0.46], [15.75, 0.25]],
+      "envMod": [[0, 0.45], [8, 0.55, "jump"]]
+     }
+    },
+    {
+     "line": 1,
+     "vary": "answer2",
+     "transpose": 12,
+     "knobs": {
+      "cutoff": [[0, 0.45], [3.75, 0.45], [3.9375, 0.7], [4, 0.4, "jump"], [7.75, 0.5], [7.9375, 0.75], [8, 0.55, "jump"], [12, 0.65], [15.5, 0.8]],
+      "resonance": [[0, 0.6], [8, 0.6], [10, 0.76]],
+      "decay": [[0, 0.2], [12, 0.2], [15, 0.4]],
+      "delayMix": [[0, 0], [7.75, 0.4, "jump"], [8, 0, "jump"]]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Cut",
+   "bars": 4,
+   "beat": "cut",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [[0, 0.25], [2, 0.08], [3.5, 0.08], [3.9375, 0.55]],
+      "resonance": [[0, 0.65], [3, 0.88]],
+      "decay": [[0, 0.35], [1, 0.7]]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Blade",
+   "bars": 16,
+   "beat": "peak",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "push",
+     "knobs": {
+      "cutoff": [[0, 0.93], [3, 0.86], [3.5, 1], [4, 0.9], [6, 0.9], [7, 0.58], [11.75, 0.58], [11.9375, 0.8], [12, 0.52, "jump"], [15.9375, 0.5]],
+      "resonance": [[0, 0.92], [5, 0.92], [7, 0.72]],
+      "envMod": [[0, 0.85], [6, 0.85], [8, 0.6]],
+      "decay": [[0, 0.7], [6, 0.7], [8, 0.4]],
+      "accent": 0.95,
+      "volume": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "Drive on",
+   "bars": 12,
+   "beat": "after",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [[0, 0.48], [4, 0.48], [4.5, 0.62], [5, 0.44], [11, 0.34], [11.9375, 0.34]],
+      "resonance": [[0, 0.72], [6, 0.72], [10, 0.55]],
+      "envMod": [[0, 0.6], [8, 0.4]],
+      "accent": 0.75,
+      "volume": [1, 0.92]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Out",
+   "bars": 8,
+   "beat": "start",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "thin",
+     "knobs": {
+      "cutoff": [[0, 0.3], [4, 0.16], [6, 0.16], [7.9375, 0.03]],
+      "resonance": [[0, 0.55], [4, 0.4]],
+      "envMod": 0.3,
+      "decay": 0.3,
+      "volume": [0.92, 0.8]
+     }
+    }
+   ]
+  }
+ ]
+}

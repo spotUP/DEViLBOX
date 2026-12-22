@@ -1,0 +1,82 @@
+{
+ "name": "Emmanuel Top - Tone (Alt)",
+ "id": "tone-demo-alt",
+ "source": "Emmanuel Top - Tone",
+ "description": "An alternative version: hypnotic acid for two 303s and a TR-909, no other parts. The three-step octave figure runs against the four-beat kick with the resonance high and the filter nearly shut. At first only the octave is accented; then every step is, as in the file, and thirty-two bars move almost nothing. A second 303, the file's octave notes alone an octave higher with a long decay and its own echo, rings over the line twice. The kick leaves once, for eight bars, before the only full opening. The changed steps (removed accents at the start, a phrase ending, rests in the break, the thinned second 303), the echo and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
+ "kit": "TR909",
+ "drumSwing": [0, 0, 1, 0],
+ "lines": [
+  {
+   "name": "TB-303",
+   "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.5, "mix": 0 } },
+   "variations": {
+    "soft": { "repeat": 1, "steps": { "1.1": "C2", "1.2": "C2", "1.4": "C2", "1.5": "C2", "1.7": "C2", "1.8": "C2", "1.10": "C2", "1.11": "C2", "1.13": "C2", "1.14": "C2", "1.16": "C2" } },
+    "stumble": { "repeat": 4, "steps": { "4.14": "C2/AS", "4.16": "C3/A" } },
+    "rest": { "repeat": 2, "steps": { "2.13": ".", "2.14": ".", "2.15": ".", "2.16": "." } }
+   }
+  },
+  {
+   "name": "TB-303 ping",
+   "tb303": { "delay": { "enabled": true, "time": 6, "feedback": 0.45, "mix": 0 } },
+   "variations": {
+    "ping": { "repeat": 1, "steps": { "1.1": ".", "1.2": ".", "1.4": ".", "1.5": ".", "1.7": ".", "1.8": ".", "1.10": ".", "1.11": ".", "1.13": ".", "1.14": ".", "1.16": "." } }
+   }
+  }
+ ],
+ "parts": [],
+ "beats": {
+  "pulse": ["k---k---k---k---", "", "--h---h---h--h--/--5---3---5--2--"],
+  "drift": ["k---k---k---k---", "----------r-----/----------5-----", "--h-h-hh--h-h-hh/--6-3-52--6-3-42"],
+  "ping": ["k---k---k---k---", "----------r-----/----------5-----", "--h-h-hh--h-h-hh/--6-3-52--6-3-42", "--l--l--l--l--l-/--4--3--4--3--4-"],
+  "alone": ["", "----------r-----/----------6-----", "h-h-h-h-h-h-h-h-/4-2-4-2-4-2-4-3-"],
+  "open": ["k---k---k---k---", "----c-------c---/----6-------7---", "--o-h-ohh-o-h-oh/--8-3-734-8-3-74", "--l--l--l--l--l-/--5--3--5--3--5-"],
+  "kickin": ["------------k-k-/------------6-8-", "", "h-h-h-h-h-h-h-h-/4-2-4-2-4-2-4-3-"]
+ },
+ "sections": [
+  { "name": "Tone", "bars": 16, "beat": "pulse", "voices": [ { "line": 0, "vary": "soft", "knobs": {
+    "cutoff": [[0, 0.05], [7.75, 0.05], [7.9375, 0.16], [8, 0.07, "jump"], [12, 0.1], [15.5, 0.1], [15.9375, 0.22]],
+    "resonance": 0.8, "envMod": 0.05, "decay": 0.3, "accent": 0.5, "volume": 0.8, "delayMix": 0 } } ] },
+  { "name": "Drift", "bars": 32, "beat": "drift", "voices": [ { "line": 0, "knobs": {
+    "cutoff": [[0, 0.12], [8, 0.12], [12, 0.18], [15.75, 0.18], [15.9375, 0.34], [16, 0.16, "jump"], [20, 0.16], [24, 0.24], [28, 0.2], [31.5, 0.28], [31.9375, 0.14]],
+    "resonance": [[0, 0.8], [16, 0.8], [24, 0.9]],
+    "envMod": [[0, 0.05], [8, 0.05], [9, 0.15], [24, 0.3, "jump"]],
+    "decay": [[0, 0.3], [16, 0.3], [20, 0.5]],
+    "accent": [[0, 0.5], [12, 0.7, "jump"]],
+    "delayMix": [[0, 0], [15.75, 0.4, "jump"], [16, 0, "jump"], [31.75, 0.4, "jump"], [31.9375, 0, "jump"]],
+    "volume": [0.8, 0.86] } } ] },
+  { "name": "Ping", "bars": 16, "beat": "ping", "voices": [
+   { "line": 0, "knobs": {
+    "cutoff": [[0, 0.2], [8, 0.2], [14, 0.26]],
+    "resonance": 0.8, "decay": 0.3, "volume": 0.86 } },
+   { "line": 1, "vary": "ping", "transpose": 12, "knobs": {
+    "cutoff": [[0, 0.25], [4, 0.25], [7, 0.5], [8, 0.3, "jump"], [11.75, 0.3], [11.9375, 0.65], [12, 0.4, "jump"], [15.5, 0.55], [15.9375, 0.3]],
+    "resonance": [[0, 0.7], [8, 0.7], [12, 0.82]],
+    "envMod": 0.4, "decay": 0.6, "accent": 0.6, "volume": 0.78,
+    "delayMix": [[0, 0.2], [15, 0.2], [15.9375, 0]] } } ] },
+  { "name": "Alone", "bars": 8, "beat": "alone", "fill": "kickin", "voices": [ { "line": 0, "vary": "rest", "knobs": {
+    "cutoff": [[0, 0.2], [4, 0.08], [7.5, 0.08], [7.9375, 0.4]],
+    "resonance": [[0, 0.85], [4, 0.95]],
+    "decay": [[0, 0.3], [3, 0.8]],
+    "delayMix": [[0, 0], [1.5, 0.45, "jump"], [2.25, 0, "jump"], [3.5, 0.45, "jump"], [4.25, 0, "jump"], [5.5, 0.45, "jump"], [6.25, 0, "jump"]] } } ] },
+  { "name": "Open", "bars": 24, "beat": "open", "voices": [ { "line": 0, "vary": "stumble", "knobs": {
+    "cutoff": [[0, 0.45], [4, 0.45], [7.5, 0.6], [7.75, 0.35], [8, 0.95, "jump"], [14, 0.95], [16, 0.6], [19.75, 0.6], [19.9375, 0.85], [20, 0.5, "jump"], [23.5, 0.4]],
+    "resonance": [[0, 0.85], [6, 0.85], [8, 0.93], [13, 0.93], [15, 0.8]],
+    "envMod": [[0, 0.3], [4, 0.5, "jump"], [8, 0.85, "jump"], [14, 0.85], [16, 0.5]],
+    "decay": [[0, 0.8], [2, 0.5], [8, 0.5], [9, 0.7], [14, 0.7], [16, 0.4]],
+    "accent": [[0, 0.8], [8, 1, "jump"]],
+    "volume": [0.94, 1] } } ] },
+  { "name": "Ring", "bars": 8, "beat": "ping", "voices": [
+   { "line": 0, "knobs": {
+    "cutoff": [[0, 0.4], [6, 0.3]], "resonance": 0.8, "envMod": 0.4, "accent": 0.7, "volume": 0.94 } },
+   { "line": 1, "vary": "ping", "transpose": 12, "knobs": {
+    "cutoff": [[0, 0.5], [3.5, 0.5], [3.75, 0.75], [4, 0.45, "jump"], [7.5, 0.35]],
+    "resonance": 0.8, "volume": 0.8,
+    "delayMix": [[0, 0.2], [7, 0.2], [7.9375, 0]] } } ] },
+  { "name": "Close", "bars": 16, "beat": "pulse", "voices": [ { "line": 0, "knobs": {
+    "cutoff": [[0, 0.28], [4, 0.28], [8, 0.16], [15, 0.04]],
+    "resonance": [[0, 0.8], [8, 0.8], [14, 0.6]],
+    "envMod": [[0, 0.4], [4, 0.15, "jump"]],
+    "accent": 0.5,
+    "volume": [0.92, 0.8] } } ] }
+ ]
+}

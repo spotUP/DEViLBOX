@@ -1,0 +1,111 @@
+{
+ "name": "The Prodigy - Weather Experience (Alt)",
+ "id": "weather-experience-demo-alt",
+ "source": "The Prodigy - Weather Experience",
+ "title": "Weather Experience",
+ "author": "The Prodigy",
+ "bpm": 130,
+ "bpmEstimate": true,
+ "description": "An alternative version in the experimental manner: two 303s over a broken TR-909 beat that only becomes four-to-the-floor for the storm, no other parts. The line is a low F sharp pedal, a leap two octaves up and a silent bar-end. It first plays whole without a kick, its echo thrown into the silence; then the leap is taken away, and comes back on a second 303 made from the same file with the pedal removed, whose filter moves in five-bar waves against the four-bar drums. For the storm the first 303 takes the whole line back alone and for once fills the silent bar-end. The removed and changed steps, the second 303, the echo throws and all knob moves are ours. Tempo is an estimate. Nothing was measured: knob values and drum levels are unheard.",
+ "kit": "TR909",
+ "drumSwing": [0, 1, 1, 2],
+ "lines": [
+  {
+   "name": "TB-303",
+   "tb303": {
+    "filter": { "cutoff": 0.2, "resonance": 0.4 },
+    "filterEnvelope": { "envMod": 0.4, "decay": 0.8 },
+    "delay": { "enabled": true, "time": 3, "feedback": 0.45, "mix": 0 }
+   },
+   "variations": {
+    "pedal": { "repeat": 1, "steps": { "1.10": ".", "1.11": ".", "1.13": "." } },
+    "gust": { "repeat": 4, "steps": { "2.7": "F#3/A", "4.15": "B3/A", "4.16": "C4/AS" } }
+   }
+  },
+  {
+   "name": "TB-303 leap",
+   "tb303": {
+    "filter": { "cutoff": 0.2, "resonance": 0.4 },
+    "filterEnvelope": { "envMod": 0.4, "decay": 0.8 },
+    "delay": { "enabled": true, "time": 4, "feedback": 0.3, "mix": 0 }
+   },
+   "variations": {
+    "tail": { "repeat": 1, "steps": { "1.1": ".", "1.3": ".", "1.4": ".", "1.6": ".", "1.8": ".", "1.9": "." } }
+   }
+  }
+ ],
+ "parts": [],
+ "beats": {
+  "front": ["", "", "R-----R---R-----/6-----4---5-----", "-------r------r-/-------4------3-"],
+  "broken": ["k------k--k-----", "", "R-----R---R-----/6-----4---5-----", "-------r------r-/-------5------4-"],
+  "break": ["k------k--k-----", "----s--s-s--s---/----8--3-4--7---", "h-hhh-h-hhh-h-hh/6-345-6-435-6-34", "-------r------rl/-------5------46"],
+  "eye": ["", "", "R---R---R---R---/6---4---5---4---", ""],
+  "storm": ["k---k---k---k---", "----s-------s--s/----8-------9--4", "hhohhhohhhohhhoh/5273527352735284", "---l--m------t-l/---6--5------5-6"],
+  "stormturn": ["k---k---k-------", "----s-------ssss/----8-------4579", "hhohhhoh--------/52735273--------", "---l--m-l-m-t-t-/---6--5-6-6-7-8-"],
+  "after": ["k------k--k--k--", "----s-------s---/----8-------8---", "h-hhh-h-hhh-h-hh/6-345-6-435-6-34", "R---------R-----/5---------4-----"],
+  "calm": ["", "", "R-----R---R-----/5-----3---4-----", "-------r------r-/-------4------3-"]
+ },
+ "sections": [
+  { "name": "Front", "bars": 12, "beat": "front", "voices": [ { "line": 0, "knobs": {
+    "cutoff": [[0, 0.2], [3, 0.2], [3.75, 0.3], [4, 0.2, "jump"], [7, 0.24], [7.75, 0.36], [8, 0.24, "jump"], [11, 0.28], [11.9375, 0.4]],
+    "resonance": [[0, 0.45], [8, 0.55, "jump"]],
+    "envMod": 0.35, "decay": 0.8, "accent": 0.5, "volume": 0.8,
+    "delayMix": [[0, 0], [3.75, 0.45, "jump"], [4, 0, "jump"], [7.75, 0.45, "jump"], [8, 0, "jump"], [11.75, 0.45, "jump"]] } } ] },
+  { "name": "Low", "bars": 8, "beat": "broken", "voices": [ { "line": 0, "vary": "pedal", "knobs": {
+    "cutoff": [[0, 0.28], [4, 0.28], [6, 0.2], [7.9375, 0.2]],
+    "resonance": [[0, 0.55], [4, 0.55], [7, 0.72]],
+    "decay": 0.4,
+    "envMod": [[0, 0.35], [4, 0.5, "jump"]],
+    "delayMix": 0,
+    "volume": [0.82, 0.86] } } ] },
+  { "name": "Split", "bars": 20, "beat": "break", "voices": [
+   { "line": 0, "vary": "pedal", "knobs": {
+    "cutoff": [[0, 0.24], [8, 0.24], [8.25, 0.32], [16, 0.32], [16.25, 0.38], [19.9375, 0.38]],
+    "resonance": [[0, 0.72], [12, 0.72], [16, 0.6]],
+    "decay": [[0, 0.4], [12, 0.4], [12.25, 0.25]],
+    "accent": [[0, 0.5], [8, 0.7, "jump"]],
+    "volume": [0.86, 0.9] } },
+   { "line": 1, "vary": "tail", "knobs": {
+    "cutoff": [[0, 0.3], [2.5, 0.5], [5, 0.32], [7.5, 0.56], [10, 0.36], [12.5, 0.62], [15, 0.4], [17.5, 0.66], [19.5, 0.3]],
+    "resonance": [[0, 0.65], [10, 0.65], [15, 0.8]],
+    "envMod": [[0, 0.3], [10, 0.5, "jump"]],
+    "decay": [[0, 0.3], [10, 0.3], [12, 0.7]],
+    "accent": 0.6, "volume": 0.8,
+    "delayMix": [[0, 0], [9.75, 0.35, "jump"], [10, 0, "jump"], [19.75, 0.35, "jump"]] } } ] },
+  { "name": "Eye", "bars": 4, "beat": "eye", "voices": [ { "line": 0, "knobs": {
+    "cutoff": [[0, 0.3], [1.5, 0.15], [3.5, 0.15], [3.9375, 0.7]],
+    "resonance": [[0, 0.75], [3, 0.87]],
+    "decay": 0.8,
+    "envMod": 0.6 } } ] },
+  { "name": "Storm", "bars": 12, "beat": "storm", "fill": "stormturn", "voices": [ { "line": 0, "vary": "gust", "knobs": {
+    "cutoff": [[0, 0.7], [1.75, 0.7], [2, 0.82, "jump"], [3.5, 0.82], [3.75, 0.6], [4, 0.94, "jump"], [6, 0.94], [6.5, 1], [7, 0.9], [8, 0.9], [9.5, 0.7], [11.5, 0.7], [11.9375, 0.5]],
+    "resonance": [[0, 0.84], [4, 0.93, "jump"], [7, 0.93], [8.5, 0.72]],
+    "envMod": [[0, 0.7], [4, 0.9, "jump"], [9, 0.9], [11, 0.6]],
+    "decay": [[0, 0.8], [8, 0.8], [10, 0.5]],
+    "accent": [[0, 0.85], [4, 1, "jump"]],
+    "delayMix": 0,
+    "volume": [0.96, 1] } } ] },
+  { "name": "After", "bars": 16, "beat": "after", "voices": [
+   { "line": 0, "knobs": {
+    "cutoff": [[0, 0.5], [3.9375, 0.5], [4, 0.42, "jump"], [11.9375, 0.42], [12, 0.34, "jump"], [15.9375, 0.34]],
+    "resonance": [[0, 0.72], [8, 0.72], [12, 0.6]],
+    "envMod": [[0, 0.6], [4, 0.45, "jump"]],
+    "decay": [[0, 0.5], [8, 0.35]],
+    "accent": 0.7,
+    "volume": [1, 0.92] } },
+   { "line": 1, "vary": "tail", "transpose": -12, "knobs": {
+    "cutoff": [[0, 0.3], [3, 0.55], [6, 0.35], [9, 0.6], [12, 0.4], [15.5, 0.2]],
+    "resonance": [[0, 0.8], [6, 0.8], [9, 0.65]],
+    "envMod": 0.4, "decay": 0.3, "accent": 0.6, "delayMix": 0,
+    "volume": [0.8, 0.76] } } ] },
+  { "name": "Calm", "bars": 4, "beat": "calm", "voices": [ { "line": 0, "vary": "pedal", "knobs": {
+    "cutoff": [[0, 0.3], [3.5, 0.2]],
+    "resonance": 0.6, "decay": 0.6, "envMod": 0.35 } } ] },
+  { "name": "Gone", "bars": 8, "beat": "front", "voices": [ { "line": 0, "knobs": {
+    "cutoff": [[0, 0.26], [3.75, 0.2], [3.9375, 0.34], [4, 0.18, "jump"], [7.5, 0.1]],
+    "resonance": [[0, 0.6], [6, 0.45]],
+    "decay": 0.8, "accent": 0.5,
+    "delayMix": [[0, 0], [3.75, 0.45, "jump"], [4, 0, "jump"], [7.75, 0.5, "jump"]],
+    "volume": [0.9, 0.8] } } ] }
+ ]
+}
