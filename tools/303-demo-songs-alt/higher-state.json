@@ -1,0 +1,317 @@
+{
+  "name": "Josh Wink - Higher State Of Consciousness (Two 303s) (Alt)",
+  "id": "higher-state-two-303s-alt",
+  "source": "Josh Wink - Higher State Of Consciousness",
+  "description": "Alternative version. Two 303s that never sound together and answer each other in turns that get shorter: 16 bars each, then 8, then four trades of 4 bars, then the first 303 takes the peak and the second has the last word. Channel 1 plays the TD-3 pattern (saw), channel 2 the pattern sheet \"Tweekin Acid Funk\" (square). TR-909 broken beat with swung hats; a sub comes in only for the trades and the peak. The few step changes (accents, one slide, phrase endings), the turn-taking and every knob move are ours. Nothing here was measured.",
+  "kit": "TR909",
+  "drumSwing": [0, 1, 1, 0],
+  "lines": [
+    {
+      "name": "TB-303 1",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.45 } },
+      "effects": [
+        {
+          "id": "higher-state-dist",
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": {
+            "drive": 0.7,
+            "oversample": "2x"
+          }
+        },
+        {
+          "id": "higher-state-echo",
+          "category": "tonejs",
+          "type": "SpaceEcho",
+          "enabled": true,
+          "wet": 40,
+          "parameters": {
+            "mode": 4,
+            "rate": 336,
+            "intensity": 0.5,
+            "echoVolume": 0.8,
+            "reverbVolume": 0.5,
+            "bass": 0,
+            "treble": 0,
+            "bpmSync": 1,
+            "syncDivision": "1/8d"
+          }
+        }
+      ],
+      "variations": {
+        "ask": { "repeat": 4, "steps": { "2.2": "G3/A", "4.16": "G3/A" } },
+        "bite": {
+          "repeat": 4,
+          "steps": { "1.2": "G3/A", "2.2": "G3/A", "2.12": "B2/A", "3.2": "G3/A", "4.2": "G3/A", "4.9": "B2/S", "4.12": "B2/A", "4.16": "G3/A" }
+        }
+      }
+    },
+    {
+      "name": "TB-303 2",
+      "sheet": "G/AS E G/AS G/S E G B G B G/AS G B G/AS G/S E B",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        },
+        "delay": { "enabled": true, "time": 3, "feedback": 0.45 }
+      },
+      "effects": [
+        {
+          "id": "higher-state-dist",
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": {
+            "drive": 0.7,
+            "oversample": "2x"
+          }
+        },
+        {
+          "id": "higher-state-echo",
+          "category": "tonejs",
+          "type": "SpaceEcho",
+          "enabled": true,
+          "wet": 40,
+          "parameters": {
+            "mode": 4,
+            "rate": 336,
+            "intensity": 0.5,
+            "echoVolume": 0.8,
+            "reverbVolume": 0.5,
+            "bass": 0,
+            "treble": 0,
+            "bpmSync": 1,
+            "syncDivision": "1/8d"
+          }
+        }
+      ],
+      "variations": {
+        "reply": { "repeat": 4, "steps": { "4.14": "G2", "4.15": ".", "4.16": "." } },
+        "snap": { "repeat": 4, "steps": { "2.16": "B2/A", "4.7": "B2/A", "4.14": "G2", "4.15": ".", "4.16": "." } }
+      }
+    }
+  ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "Synth/Sine Sub",
+      "volume": -14,
+      "play": {
+        "Trade one": [". . G-1 . . . . G-1 . . . . G-1 . . ."],
+        "Trade two": [". . G-1 . . . . G-1 . . . . G-1 . . ."],
+        "Trade three": [". . G-1 . . . . G-1 . . . . G-1 . . ."],
+        "Trade four": [". . G-1 . . . . G-1 . . . . G-1 . . ."],
+        "Scream": [". . G-1 . . . . G-1 . . . . G-1 . . ."]
+      }
+    }
+  ],
+  "beats": {
+    "hats": ["k-----k--k------/9555557557555555", "", "h-hhh-h-h-hhh-o-/6143615161436181"],
+    "brk": ["k-----k--k------/9555557557555555", "----s-------s--s/5555955555559553", "h-hhh-h-h-hhh-o-/6143615161436181"],
+    "main": ["k-----k--k------/9555557557555555", "----s--s----s--s/5555955255559553", "h-hhh-h-h-hhh-o-/6143615161436181"],
+    "down": ["", "----r-------r--r/5555755555557554", "h-hhh-h-h-hhh-o-/4132413141324161"],
+    "pick": ["", "----------s-s-ss/5555555555557589", ""],
+    "trade": ["k-----k--k------/9555557557555555", "----s--s----s--s/5555955255559553", "h-hhh-h-h-hhh-o-/6143615161436181", "C---------------------------------------------------------------/7"],
+    "peak": ["k-----k--kk-----/9555557557655555", "----s--s----s--s/5555955255559553", "h-hhh-h-h-hhh-o-/6143615161436181", "R---R---R---R---/7555655575556555"],
+    "out": ["k-----k--k------/8555556556555555", "", "h-hhh-h-h-hhh-o-/4132413141324161"]
+  },
+  "sections": [
+    {
+      "name": "Break alone",
+      "bars": 4,
+      "beat": "hats",
+      "voices": []
+    },
+    {
+      "name": "First calls",
+      "bars": 16,
+      "beat": "hats",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "ask",
+          "knobs": {
+            "cutoff": [[0, 0.04], [6, 0.04], [7.75, 0.12], [8, 0.08, "jump"], [12, 0.14], [15.5, 0.14], [15.9375, 0.32]],
+            "resonance": [[0, 0.25], [8, 0.25], [12, 0.45], [15.75, 0.45]],
+            "envMod": 0.08,
+            "decay": 0.3,
+            "accent": 0.5,
+            "volume": 0.8,
+            "delayMix": [[0, 0], [15.75, 0.45, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Second answers",
+      "bars": 16,
+      "beat": "brk",
+      "voices": [
+        {
+          "line": 1,
+          "vary": "reply",
+          "knobs": {
+            "cutoff": [[0, 0.1], [4, 0.1], [8, 0.22], [12, 0.22], [14, 0.3], [15.75, 0.18]],
+            "resonance": 0.55,
+            "envMod": [[0, 0.3], [8, 0.3], [11.75, 0.5], [12, 0.35, "jump"]],
+            "decay": [[0, 0.12], [12, 0.12], [15.75, 0.25]],
+            "accent": 0.7,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "First, shorter",
+      "bars": 8,
+      "beat": "main",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bite",
+          "knobs": {
+            "cutoff": [[0, 0.3], [3.5, 0.3], [3.9375, 0.5], [4, 0.36, "jump"], [7, 0.36], [7.5, 0.28], [7.9375, 0.55]],
+            "resonance": [[0, 0.45], [4, 0.6], [7.75, 0.6]],
+            "envMod": [[0, 0.08], [2, 0.3], [7.75, 0.3]],
+            "accent": 0.7,
+            "volume": 0.88,
+            "delayMix": [[0, 0], [7.75, 0.4, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kick out",
+      "bars": 8,
+      "beat": "down",
+      "fill": "pick",
+      "voices": [
+        {
+          "line": 1,
+          "knobs": {
+            "cutoff": [[0, 0.35], [5, 0.15], [7.75, 0.1]],
+            "resonance": [[0, 0.55], [3, 0.55], [7.75, 0.85]],
+            "envMod": [[0, 0.35], [6, 0.35], [7.75, 0.55]],
+            "decay": [[0, 0.25], [2, 0.65], [7.75, 0.65]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trade one",
+      "bars": 4,
+      "beat": "trade",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bite",
+          "knobs": {
+            "cutoff": [[0, 0.55], [3, 0.55], [3.75, 0.7]],
+            "resonance": 0.7,
+            "envMod": 0.45,
+            "decay": 0.35,
+            "accent": 0.8,
+            "volume": 0.92,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trade two",
+      "bars": 4,
+      "beat": "main",
+      "voices": [
+        {
+          "line": 1,
+          "vary": "snap",
+          "knobs": {
+            "cutoff": [[0, 0.45], [2, 0.6], [3.75, 0.4]],
+            "resonance": 0.7,
+            "envMod": 0.55,
+            "decay": 0.2,
+            "accent": 0.8,
+            "volume": 0.92
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trade three",
+      "bars": 4,
+      "beat": "trade",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bite",
+          "knobs": {
+            "cutoff": [[0, 0.6], [2, 0.5], [3.5, 0.5], [3.9375, 0.85]],
+            "resonance": [[0, 0.7], [3.75, 0.8]],
+            "envMod": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trade four",
+      "bars": 4,
+      "beat": "main",
+      "voices": [
+        {
+          "line": 1,
+          "vary": "snap",
+          "knobs": {
+            "cutoff": [[0, 0.65], [1, 0.4], [2, 0.7], [3, 0.45], [3.75, 0.75]],
+            "resonance": 0.78,
+            "envMod": 0.65,
+            "decay": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scream",
+      "bars": 8,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bite",
+          "knobs": {
+            "cutoff": [[0, 0.85], [2, 0.95], [5, 0.95], [6, 0.8], [7.75, 0.55]],
+            "resonance": [[0, 0.82], [1, 0.92], [4, 0.92], [5, 0.8], [7.75, 0.7]],
+            "envMod": [[0, 0.6], [2, 0.9], [6, 0.9], [7.75, 0.6]],
+            "decay": [[0, 0.35], [4, 0.6], [7.75, 0.5]],
+            "accent": 1,
+            "volume": 1,
+            "delayMix": [[0, 0], [7.75, 0.5, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Last word",
+      "bars": 8,
+      "beat": "out",
+      "voices": [
+        {
+          "line": 1,
+          "vary": "reply",
+          "knobs": {
+            "cutoff": [[0, 0.5], [2, 0.3], [5, 0.3], [7.75, 0.04]],
+            "resonance": [[0, 0.78], [4, 0.5], [7.75, 0.35]],
+            "envMod": [[0, 0.65], [1, 0.3], [7.75, 0.2]],
+            "decay": 0.15,
+            "volume": 0.85,
+            "delayMix": [[0, 0], [7.5, 0], [7.75, 0.5, "jump"]]
+          }
+        }
+      ]
+    }
+  ]
+}

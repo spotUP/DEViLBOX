@@ -1,0 +1,822 @@
+{
+  "name": "Phuture - Acid Traxx (Alt)",
+  "id": "acid-traxx-demo-alt",
+  "source": "Phuture \u200e- Acid Traxx",
+  "title": "Acid Tracks",
+  "author": "Phuture",
+  "bpm": 120,
+  "description": "Alternative version. The eight-step line, twice a bar, on a stock 303 over a TR-808 and nothing else: a long Chicago knob ride in which the loop stays put and the resonance climbs against a filter that stays low, with one short stretch without the kick and one four-bar scream. The step changes (two rests in the stretch without kick, a slide at phrase ends, one octave note at the peak) and every knob move are ours; nothing was measured and no source gives the record's knob values.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "delay": {
+          "enabled": true,
+          "time": 3,
+          "feedback": 0.5,
+          "mix": 0
+        }
+      },
+      "variations": {
+        "breathe": {
+          "repeat": 2,
+          "steps": {
+            "2.1": ".",
+            "2.3": "."
+          }
+        },
+        "dive": {
+          "repeat": 8,
+          "steps": {
+            "8.5": "A3/AS",
+            "8.8": "A#2/AS"
+          }
+        },
+        "octave": {
+          "repeat": 2,
+          "steps": {
+            "2.3": "C#3"
+          }
+        }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "shake": [
+      "k---k---k---k---/9---7---8---7---",
+      "",
+      "",
+      "a-a-a-a-a-a-a-a-/7-3-5-3-7-3-5-3-"
+    ],
+    "offbeat": [
+      "k---k---k---k---/9---7---8---7---",
+      "",
+      "--o---o---o---o-/--6---5---6---5-",
+      "a-a-a-a-a-a-a-a-/7-3-5-3-7-3-5-3-"
+    ],
+    "clap": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-/4-7-3-6-4-7-3-6-",
+      "aaaaaaaaaaaaaaaa/7353635373536353"
+    ],
+    "bell": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh/5383428353834283",
+      "b--b--b---b--b--/7--4--6---7--4--"
+    ],
+    "nokick": [
+      "",
+      "----c-------c---/----6-------7---",
+      "",
+      "v--v--v---v-v---/8--5--7---8-5---"
+    ],
+    "toms": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh/5383428353834283",
+      "--m--g----m-g---/--7--5----7-6---"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c-------c--c/----9-------9--5",
+      "hhohhhohhhohhhoh/6494539464945394",
+      "b-ab-ab-b-ab-ab-/8-37-36-8-37-36-"
+    ],
+    "thin": [
+      "k---k---k---k---/9---7---8---7---",
+      "",
+      "--o---o---o---o-/--6---5---6---5-",
+      "a-a-a-a-a-a-a-a-/6-3-4-3-6-3-4-3-"
+    ],
+    "hatgap": [
+      "",
+      "",
+      "hhohhhohhhohhhoh/3343435454656576"
+    ],
+    "clapgap": [
+      "k---k-----------",
+      "----c-------c-cc/----8-------8-57"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick and maracas",
+      "bars": 8,
+      "voices": [],
+      "beat": "shake"
+    },
+    {
+      "name": "Dark",
+      "bars": 24,
+      "beat": "offbeat",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.03
+              ],
+              [
+                15,
+                0.03
+              ],
+              [
+                15.75,
+                0.14
+              ],
+              [
+                16,
+                0.06,
+                "jump"
+              ],
+              [
+                23.75,
+                0.1
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.25
+              ],
+              [
+                8,
+                0.25
+              ],
+              [
+                20,
+                0.55
+              ],
+              [
+                23.75,
+                0.5
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.08
+              ],
+              [
+                8,
+                0.2,
+                "jump"
+              ]
+            ],
+            "decay": 0.3,
+            "accent": 0.4,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clap",
+      "bars": 16,
+      "beat": "clap",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.1
+              ],
+              [
+                4,
+                0.18,
+                "jump"
+              ],
+              [
+                7,
+                0.18
+              ],
+              [
+                7.75,
+                0.34
+              ],
+              [
+                8,
+                0.2,
+                "jump"
+              ],
+              [
+                14,
+                0.3
+              ],
+              [
+                15.75,
+                0.22
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.2
+              ],
+              [
+                12,
+                0.2
+              ],
+              [
+                15.75,
+                0.38
+              ]
+            ],
+            "accent": [
+              [
+                0,
+                0.4
+              ],
+              [
+                8,
+                0.55,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Squelch",
+      "bars": 32,
+      "beat": "bell",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.3
+              ],
+              [
+                8,
+                0.3
+              ],
+              [
+                16,
+                0.16
+              ],
+              [
+                23,
+                0.16
+              ],
+              [
+                23.75,
+                0.5
+              ],
+              [
+                24,
+                0.28,
+                "jump"
+              ],
+              [
+                27.5,
+                0.28
+              ],
+              [
+                27.75,
+                0.55
+              ],
+              [
+                28,
+                0.32,
+                "jump"
+              ],
+              [
+                31,
+                0.4
+              ],
+              [
+                31.75,
+                0.2
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.5
+              ],
+              [
+                8,
+                0.5
+              ],
+              [
+                16,
+                0.78
+              ],
+              [
+                24,
+                0.78
+              ],
+              [
+                31.75,
+                0.7
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.38
+              ],
+              [
+                20,
+                0.62,
+                "jump"
+              ],
+              [
+                21,
+                0.4,
+                "jump"
+              ],
+              [
+                28,
+                0.4
+              ],
+              [
+                31.75,
+                0.5
+              ]
+            ],
+            "decay": [
+              [
+                0,
+                0.3
+              ],
+              [
+                16,
+                0.3
+              ],
+              [
+                24,
+                0.5
+              ]
+            ],
+            "volume": [
+              0.8,
+              0.88
+            ],
+            "delayMix": [
+              [
+                0,
+                0
+              ],
+              [
+                15.75,
+                0.5,
+                "jump"
+              ],
+              [
+                16,
+                0,
+                "jump"
+              ],
+              [
+                31.5,
+                0.5,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No kick",
+      "bars": 8,
+      "beat": "nokick",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "breathe",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.2
+              ],
+              [
+                4,
+                0.08
+              ],
+              [
+                6,
+                0.08
+              ],
+              [
+                7.75,
+                0.3
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.7
+              ],
+              [
+                4,
+                0.85
+              ],
+              [
+                7.75,
+                0.8
+              ]
+            ],
+            "decay": [
+              [
+                0,
+                0.5
+              ],
+              [
+                2,
+                0.75
+              ]
+            ],
+            "delayMix": [
+              [
+                0,
+                0.5
+              ],
+              [
+                0.5,
+                0,
+                "jump"
+              ],
+              [
+                4,
+                0
+              ],
+              [
+                5,
+                0.3
+              ],
+              [
+                7.5,
+                0.3
+              ],
+              [
+                7.75,
+                0
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Jack",
+      "bars": 24,
+      "beat": "toms",
+      "fill": "hatgap",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "dive",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.3
+              ],
+              [
+                8,
+                0.3
+              ],
+              [
+                11.75,
+                0.45
+              ],
+              [
+                12,
+                0.36,
+                "jump"
+              ],
+              [
+                16,
+                0.36
+              ],
+              [
+                20,
+                0.52
+              ],
+              [
+                23,
+                0.52
+              ],
+              [
+                23.75,
+                0.3
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.6
+              ],
+              [
+                16,
+                0.6
+              ],
+              [
+                23.75,
+                0.8
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.5
+              ],
+              [
+                12,
+                0.5
+              ],
+              [
+                16,
+                0.7
+              ]
+            ],
+            "decay": [
+              [
+                0,
+                0.75
+              ],
+              [
+                1,
+                0.4
+              ]
+            ],
+            "accent": [
+              [
+                0,
+                0.55
+              ],
+              [
+                8,
+                0.75,
+                "jump"
+              ]
+            ],
+            "volume": [
+              0.88,
+              0.95
+            ],
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scream",
+      "bars": 16,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "octave",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.6
+              ],
+              [
+                3.75,
+                0.72
+              ],
+              [
+                4,
+                0.62,
+                "jump"
+              ],
+              [
+                7.75,
+                0.8
+              ],
+              [
+                8,
+                0.97,
+                "jump"
+              ],
+              [
+                11.75,
+                0.97
+              ],
+              [
+                12,
+                0.7,
+                "jump"
+              ],
+              [
+                15.75,
+                0.5
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.8
+              ],
+              [
+                7.75,
+                0.85
+              ],
+              [
+                8,
+                0.93,
+                "jump"
+              ],
+              [
+                11.75,
+                0.93
+              ],
+              [
+                12,
+                0.8,
+                "jump"
+              ],
+              [
+                15.75,
+                0.7
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.7
+              ],
+              [
+                8,
+                0.9,
+                "jump"
+              ],
+              [
+                12,
+                0.75,
+                "jump"
+              ],
+              [
+                15.75,
+                0.6
+              ]
+            ],
+            "decay": [
+              [
+                0,
+                0.4
+              ],
+              [
+                8,
+                0.4
+              ],
+              [
+                11.75,
+                0.7
+              ],
+              [
+                12,
+                0.45,
+                "jump"
+              ]
+            ],
+            "accent": [
+              [
+                0,
+                0.75
+              ],
+              [
+                8,
+                1,
+                "jump"
+              ],
+              [
+                12,
+                0.8,
+                "jump"
+              ]
+            ],
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wind down",
+      "bars": 16,
+      "beat": "thin",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.5
+              ],
+              [
+                6,
+                0.3
+              ],
+              [
+                10,
+                0.3
+              ],
+              [
+                15.75,
+                0.12
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.7
+              ],
+              [
+                8,
+                0.7
+              ],
+              [
+                15.75,
+                0.45
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.6
+              ],
+              [
+                4,
+                0.35
+              ],
+              [
+                12,
+                0.2
+              ]
+            ],
+            "decay": [
+              0.45,
+              0.3
+            ],
+            "accent": 0.5,
+            "volume": [
+              1,
+              0.85
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kick out",
+      "bars": 8,
+      "beat": "shake",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.12
+              ],
+              [
+                4,
+                0.04
+              ],
+              [
+                7.75,
+                0.02
+              ]
+            ],
+            "resonance": [
+              0.45,
+              0.3
+            ],
+            "delayMix": [
+              [
+                0,
+                0
+              ],
+              [
+                7.5,
+                0.6,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

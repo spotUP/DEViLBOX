@@ -1,0 +1,664 @@
+{
+  "name": "The Prodigy - Claustrophobic Sting (Alt)",
+  "id": "claustrophobic-sting-demo-alt",
+  "source": "The Prodigy - Claustrophobic String",
+  "description": "Alternative version, short and boxed in. An eight-step line, twice a bar, that never gets out of its loop, so everything around it is knocked out of place: the 303 opens alone with a rimshot, the TR-909 breakbeat loses its snare for a bar while the kick counts in threes, the 303 stops for four bars before the peak, and the knobs snap from value to value instead of sweeping. Every fourth time round the loop sticks on its top note and the closing G sharp is held back; in two places half a loop is punched out, and once every four bars the loop comes one step late. A sub and a short hoover stab are the only other parts. The step changes and every knob move are ours. Tempo from the pattern's instrument file; its knobs are all at the middle; nothing was heard, nothing was measured.",
+  "kit": "TR909",
+  "drumSwing": [
+    0,
+    1,
+    0,
+    2
+  ],
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "delay": {
+          "enabled": true,
+          "time": 3,
+          "feedback": 0.5,
+          "mix": 0
+        }
+      },
+      "variations": {
+        "stuck": {
+          "repeat": 4,
+          "steps": {
+            "4.5": "A3/A",
+            "4.7": "A3/A",
+            "4.8": "A1/S"
+          }
+        },
+        "hole": {
+          "repeat": 4,
+          "steps": {
+            "2.5": ".",
+            "2.6": ".",
+            "2.7": ".",
+            "2.8": ".",
+            "4.4": ".",
+            "4.5": ".",
+            "4.6": ".",
+            "4.7": "."
+          }
+        },
+        "late": {
+          "repeat": 8,
+          "steps": {
+            "7.8": "G#2/A",
+            "8.1": ".",
+            "8.2": "A2",
+            "8.3": "A1/S",
+            "8.4": "A3/A",
+            "8.5": "A1",
+            "8.6": "A3/S",
+            "8.7": "A1",
+            "8.8": "A2/A"
+          }
+        },
+        "bite": {
+          "repeat": 4,
+          "steps": {
+            "2.8": "G#3/AS",
+            "4.7": "A3/A",
+            "4.8": "G#3/AS"
+          }
+        }
+      }
+    }
+  ],
+  "parts": [
+    {
+      "kind": "bass",
+      "sound": "CalfMono/Deep Sub",
+      "volume": -14,
+      "play": {
+        "Stuck": [
+          "A-1 = . . . . . . . A-1 . . . . . . | A-1 = . . . . A-1 . . A-1 . . . . . ."
+        ],
+        "Sting": [
+          "A-1 = . . . . . . . A-1 . . . . . . | A-1 = . . . . A-1 . . A-1 . . . . . ."
+        ],
+        "Blackout": [
+          "A-1 = = = = = = = = = = = . . . . | . . . . . . . . . . . . . . . . | G#1 = = = = = = = = = = = . . . . | . . . . . . . . . . . . . . . ."
+        ],
+        "Crush": [
+          "A-1 = . . . . A-1 . . A-1 . . A-1 . . . | A-1 . . A-1 . . . G#1 . . A-1 . . A-1 . ."
+        ]
+      }
+    },
+    {
+      "kind": "melody",
+      "sound": "Monique/Hoover",
+      "volume": -14,
+      "play": {
+        "Sting": [
+          ". . . . . . . . . . . . . . . . | . . . . . . . . . . A-4 = . . . . | . . . . . . . . . . . . . . . . | . . . . . . A-4 = . . . . . . . ."
+        ],
+        "Crush": [
+          ". . . A-4 = . . . . . . . . . . . | . . . . . . . . . . . . . . . . | . . . . . . . . . . . . . G#4 = . | . . . . . . . . . . . . . . . ."
+        ]
+      }
+    }
+  ],
+  "beats": {
+    "tick": [
+      "",
+      "",
+      "",
+      "r---------r-----------r---r-----/5"
+    ],
+    "walls": [
+      "k--------k------k-----k--k------",
+      "----s-------s--s----s-----s-s---/55558555555585535555855555358555",
+      "h-h-h-h-h-h-h-h-/6131"
+    ],
+    "stuck": [
+      "k--------k------k-----k--k------k--------k------k--k--k--k--k---",
+      "----s-------s--s----s-----s-s-------s-------s--s----------------/5555855555558553555585555535855555558555555585535555555555555555",
+      "h-h-h-h-h-h-h-h-/6131"
+    ],
+    "air": [
+      "",
+      "",
+      "h-----h---h---h-/4",
+      "r-----------r---/4"
+    ],
+    "sting": [
+      "k--------k------k-----k--k------",
+      "----s-------s--s----s-----s-s---/55558555555585535555855555358555",
+      "h-h-h-o-h-h-h-h-h-h-h-h-h-o-h-h-/6",
+      "C-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
+    ],
+    "blackout": [
+      "k--k--k--k--k--k--k--k--k--k--k--k--k--k--k--k------------------",
+      "",
+      "h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-h-----------------/4",
+      "------------------------------------------------r--r--r--r--r---/5"
+    ],
+    "crush": [
+      "k-----k--k--k---k--k------k--k--",
+      "----s-------s--s----s-----s-s---/55558555555585535555855555358555",
+      "R-R-R-R-R-R-R-R-/5131",
+      "C-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
+    ],
+    "shrink": [
+      "k--------k------k-----k--k------",
+      "---------------s-----------s----/3",
+      "h-h-h-h-h-h-h-h-/5121"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Cell",
+      "bars": 4,
+      "beat": "tick",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.02
+              ],
+              [
+                3,
+                0.02
+              ],
+              [
+                3.75,
+                0.3
+              ]
+            ],
+            "resonance": 0.3,
+            "envMod": 0.1,
+            "decay": 0.3,
+            "accent": 0.5,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Walls",
+      "bars": 12,
+      "beat": "walls",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.08
+              ],
+              [
+                3.75,
+                0.08
+              ],
+              [
+                4,
+                0.25,
+                "jump"
+              ],
+              [
+                7.5,
+                0.25
+              ],
+              [
+                8,
+                0.12,
+                "jump"
+              ],
+              [
+                10,
+                0.12
+              ],
+              [
+                11.5,
+                0.4
+              ],
+              [
+                11.75,
+                0.15,
+                "jump"
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.3
+              ],
+              [
+                6,
+                0.3
+              ],
+              [
+                8,
+                0.55
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.1
+              ],
+              [
+                8,
+                0.45,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stuck",
+      "bars": 8,
+      "beat": "stuck",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "stuck",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.3
+              ],
+              [
+                4,
+                0.45
+              ],
+              [
+                7.75,
+                0.38
+              ]
+            ],
+            "resonance": 0.6,
+            "accent": 0.75,
+            "volume": 0.88,
+            "decay": [
+              [
+                0,
+                0.3
+              ],
+              [
+                2,
+                0.7,
+                "jump"
+              ],
+              [
+                2.5,
+                0.3,
+                "jump"
+              ],
+              [
+                6,
+                0.7,
+                "jump"
+              ],
+              [
+                6.5,
+                0.3,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Airlock",
+      "bars": 4,
+      "beat": "air",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "hole",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.38
+              ],
+              [
+                3,
+                0.1
+              ],
+              [
+                3.75,
+                0.1
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.6
+              ],
+              [
+                3,
+                0.85
+              ]
+            ],
+            "delayMix": 0.45
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sting",
+      "bars": 12,
+      "beat": "sting",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "late",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.45
+              ],
+              [
+                2,
+                0.45
+              ],
+              [
+                2.75,
+                0.7
+              ],
+              [
+                3,
+                0.45,
+                "jump"
+              ],
+              [
+                6,
+                0.55
+              ],
+              [
+                6.75,
+                0.8
+              ],
+              [
+                7,
+                0.5,
+                "jump"
+              ],
+              [
+                10,
+                0.6
+              ],
+              [
+                11.75,
+                0.3
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.7
+              ],
+              [
+                8,
+                0.7
+              ],
+              [
+                11.75,
+                0.8
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.45
+              ],
+              [
+                4,
+                0.7,
+                "jump"
+              ],
+              [
+                8,
+                0.55,
+                "jump"
+              ]
+            ],
+            "accent": 0.85,
+            "volume": 0.94,
+            "delayMix": [
+              [
+                0,
+                0
+              ],
+              [
+                11.5,
+                0.5,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Blackout",
+      "bars": 4,
+      "beat": "blackout",
+      "voices": []
+    },
+    {
+      "name": "Crush",
+      "bars": 12,
+      "beat": "crush",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "bite",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.85
+              ],
+              [
+                3.5,
+                0.85
+              ],
+              [
+                4,
+                0.55,
+                "jump"
+              ],
+              [
+                7,
+                0.55
+              ],
+              [
+                8,
+                0.9,
+                "jump"
+              ],
+              [
+                9.75,
+                0.95
+              ],
+              [
+                10,
+                0.6,
+                "jump"
+              ],
+              [
+                11.75,
+                0.7
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.75
+              ],
+              [
+                8,
+                0.92,
+                "jump"
+              ],
+              [
+                10,
+                0.7,
+                "jump"
+              ]
+            ],
+            "envMod": [
+              [
+                0,
+                0.8
+              ],
+              [
+                4,
+                0.5,
+                "jump"
+              ],
+              [
+                8,
+                0.85,
+                "jump"
+              ]
+            ],
+            "decay": [
+              [
+                0,
+                0.3
+              ],
+              [
+                8,
+                0.5,
+                "jump"
+              ],
+              [
+                10,
+                0.3,
+                "jump"
+              ]
+            ],
+            "accent": 1,
+            "volume": 1,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shrink",
+      "bars": 8,
+      "beat": "shrink",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "hole",
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.6
+              ],
+              [
+                2,
+                0.4,
+                "jump"
+              ],
+              [
+                4,
+                0.28,
+                "jump"
+              ],
+              [
+                6,
+                0.18,
+                "jump"
+              ],
+              [
+                7.75,
+                0.1
+              ]
+            ],
+            "resonance": [
+              [
+                0,
+                0.7
+              ],
+              [
+                4,
+                0.5
+              ],
+              [
+                7.75,
+                0.4
+              ]
+            ],
+            "envMod": [
+              0.6,
+              0.2
+            ],
+            "volume": [
+              1,
+              0.85
+            ],
+            "delayMix": [
+              [
+                0,
+                0
+              ],
+              [
+                4,
+                0.35,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cell again",
+      "bars": 4,
+      "beat": "tick",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [
+              [
+                0,
+                0.08
+              ],
+              [
+                3,
+                0.03
+              ]
+            ],
+            "resonance": 0.3,
+            "envMod": 0.1,
+            "volume": 0.8,
+            "delayMix": [
+              [
+                0,
+                0.2
+              ],
+              [
+                3.5,
+                0.6,
+                "jump"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

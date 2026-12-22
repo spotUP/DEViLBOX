@@ -1,0 +1,320 @@
+{
+  "name": "Hardfloor - Acperience (Alt)",
+  "id": "acperience-demo-alt",
+  "source": "Hardfloor - Acperience",
+  "title": "Acperience",
+  "author": "Hardfloor",
+  "bpm": 133,
+  "description": "Alternative version. One of the record's three 303 lines, played by two 303s at once through an overdrive over a TR-909 with shuffled hats and nothing else: the low one plays the file's line and stays dark and steady, the high one plays the same file an octave up with steps taken out so it only answers in the gaps, and opens in short bursts. They pull apart, the low one drops out, they crowd each other and for eight bars play the line together in octaves. The second 303 is made from the file's own steps; the step changes (rests, accents, slides), the second 303 and every knob move are ours. Tempo 133 from the research file; the drive amount is an estimate. Nothing here was measured.",
+  "kit": "TR909",
+  "drumSwing": [0, 1, 2, 0],
+  "lines": [
+    {
+      "name": "TB-303 low",
+      "effects": [
+        {
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": {
+            "drive": 0.5,
+            "oversample": "none"
+          },
+          "id": "effect-pedal"
+        }
+      ],
+      "variations": {
+        "lean": { "repeat": 4, "steps": { "1.1": "A#1/AT", "4.14": "F2/S", "4.15": "A#2/AT" } },
+        "push": { "repeat": 2, "steps": { "1.1": "A#1/AT", "1.11": "F2/S", "2.5": "F1/AT", "2.14": "F2/S" } },
+        "hit": { "repeat": 1, "steps": { "1.1": "A#1/AT", "1.9": "G#2/AT", "1.15": "A#2/AT" } }
+      }
+    },
+    {
+      "name": "TB-303 high",
+      "tb303": { "delay": { "enabled": true, "time": 3, "feedback": 0.4 } },
+      "effects": [
+        {
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": {
+            "drive": 0.5,
+            "oversample": "none"
+          },
+          "id": "effect-pedal"
+        }
+      ],
+      "variations": {
+        "answer": {
+          "repeat": 4,
+          "steps": {
+            "1.1": ".", "1.3": ".", "1.5": ".", "1.7": ".",
+            "2.1": ".", "2.3": ".", "2.5": ".", "2.7": ".", "2.15": "A#2/AT",
+            "3.1": ".", "3.5": ".", "3.3": "A#2/AT",
+            "4.1": ".", "4.3": ".", "4.5": ".", "4.7": ".", "4.9": ".", "4.11": "F2/S", "4.14": "F2/S", "4.15": "A#2/AT"
+          }
+        },
+        "crowd": {
+          "repeat": 2,
+          "steps": { "1.3": "A#2/AT", "1.9": "G#2/AT", "2.1": ".", "2.5": ".", "2.14": "F2/S", "2.15": "A#2/AT" }
+        },
+        "hit": { "repeat": 1, "steps": { "1.1": "A#1/AT", "1.9": "G#2/AT", "1.15": "A#2/AT" } }
+      }
+    }
+  ],
+  "parts": [],
+  "beats": {
+    "kick": ["k---k---k---k---/9555855595558555"],
+    "hats": ["k---k---k---k---/9555855595558555", "", "--o---o---o---o-/5565557555655575"],
+    "closed": ["k---k---k---k---/9555855595558555", "", "h-ohh-ohh-ohh-oh/6584658465846584"],
+    "groove": ["k---k---k---k---/9555855595558555", "----c-------c---/5555855555559555", "h-ohh-ohh-ohh-oh/6584658465846584"],
+    "snares": ["k---k---k---k---/9555855595558555", "----c--s-s--c--s/5555955354559555", "h-ohh-ohh-ohh-oh/6584658465846584"],
+    "nokick": ["", "----c-------c--s/5555855555559556", "h-ohh-ohh-ohh-oh/6584658465846584"],
+    "break": ["", "----r-----r-----/5555655555455555", "--o---o---o---o-/5545555555455555"],
+    "turn": ["k---k---k-------/9555855595555555", "--------s-s-s-ss/5555555545657589", "h-ohh-oh--------/6584658455555555"],
+    "peak": ["k---k---k---k---/9555855595558555", "----c--s-s--c--s/5555955354559555", "h-ohh-ohh-ohh-oh/6584658465846584", "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-/7585558555855585"]
+  },
+  "sections": [
+    {
+      "name": "Low alone",
+      "bars": 8,
+      "beat": "kick",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.05], [6, 0.05], [7.75, 0.16]],
+            "resonance": 0.3,
+            "envMod": 0.08,
+            "decay": 0.3,
+            "accent": 0.5,
+            "volume": 0.8,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hats",
+      "bars": 8,
+      "beat": "hats",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.1], [4, 0.12], [7, 0.18], [7.75, 0.3]],
+            "resonance": [[0, 0.3], [2, 0.42], [6, 0.42]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Second enters",
+      "bars": 16,
+      "beat": "closed",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.2], [8, 0.24], [15.75, 0.24]],
+            "envMod": [[0, 0.08], [8, 0.08], [12, 0.18]]
+          }
+        },
+        {
+          "line": 1,
+          "vary": "answer",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.02], [4, 0.1], [8, 0.1], [11.75, 0.12], [11.9375, 0.4], [12, 0.14, "jump"], [15.75, 0.14]],
+            "resonance": [[0, 0.55], [12, 0.55], [15.75, 0.7]],
+            "envMod": 0.35,
+            "decay": 0.15,
+            "accent": 0.6,
+            "volume": 0.78,
+            "delayMix": [[0, 0], [7.5, 0], [7.75, 0.45, "jump"], [8, 0, "jump"], [15.5, 0], [15.75, 0.5, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interlock",
+      "bars": 24,
+      "beat": "groove",
+      "fill": "nokick",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "lean",
+          "knobs": {
+            "cutoff": [[0, 0.24], [8, 0.3], [16, 0.3], [23.75, 0.42]],
+            "resonance": [[0, 0.42], [12, 0.42], [20, 0.55]],
+            "envMod": [[0, 0.18], [4, 0.25], [23.75, 0.25]],
+            "accent": 0.65,
+            "volume": 0.85
+          }
+        },
+        {
+          "line": 1,
+          "vary": "answer",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.14], [3.5, 0.14], [3.9375, 0.45], [4, 0.18, "jump"], [7.5, 0.18], [7.9375, 0.55], [8, 0.22, "jump"], [12, 0.3], [15.9375, 0.3], [16, 0.5, "jump"], [19.9375, 0.38], [20, 0.3, "jump"], [23.5, 0.3], [23.9375, 0.65]],
+            "resonance": [[0, 0.7], [8, 0.7], [16, 0.8], [23.75, 0.8]],
+            "envMod": [[0, 0.35], [12, 0.35], [16, 0.5], [20, 0.5], [23.75, 0.4]],
+            "decay": [[0, 0.15], [15.9375, 0.15], [16, 0.3, "jump"]],
+            "accent": 0.7,
+            "volume": 0.85,
+            "delayMix": [[0, 0], [23.75, 0.5, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Low drops out",
+      "bars": 8,
+      "beat": "break",
+      "voices": [
+        {
+          "line": 1,
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.5], [6, 0.2], [7.75, 0.12]],
+            "resonance": [[0, 0.8], [4, 0.8], [7.75, 0.9]],
+            "envMod": [[0, 0.4], [4, 0.55], [7.75, 0.6]],
+            "decay": [[0, 0.3], [2, 0.7], [7.75, 0.7]],
+            "delayMix": [[0, 0], [7.5, 0], [7.75, 0.4, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Low returns",
+      "bars": 12,
+      "beat": "snares",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "push",
+          "knobs": {
+            "cutoff": [[0, 0.48], [4, 0.4], [11, 0.4], [11.5, 0.3], [11.9375, 0.6]],
+            "resonance": [[0, 0.55], [6, 0.55], [10, 0.68]],
+            "envMod": [[0, 0.3], [4, 0.45], [11.75, 0.45]],
+            "decay": 0.35,
+            "accent": 0.8,
+            "volume": 0.9
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clash",
+      "bars": 16,
+      "beat": "snares",
+      "fill": "turn",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "push",
+          "knobs": {
+            "cutoff": [[0, 0.5], [8, 0.5], [12, 0.62], [15.75, 0.62]],
+            "decay": [[0, 0.35], [8, 0.35], [15.75, 0.5]]
+          }
+        },
+        {
+          "line": 1,
+          "vary": "crowd",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.25], [2, 0.5], [4, 0.3], [6, 0.6], [8, 0.35], [11.9375, 0.35], [12, 0.7, "jump"], [15.5, 0.7], [15.75, 0.5]],
+            "resonance": [[0, 0.8], [12, 0.8], [15.75, 0.86]],
+            "envMod": [[0, 0.5], [8, 0.6], [15.75, 0.6]],
+            "decay": [[0, 0.25], [12, 0.25], [15.75, 0.4]],
+            "accent": 0.8,
+            "volume": 0.9,
+            "delayMix": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reinforce",
+      "bars": 8,
+      "beat": "peak",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "hit",
+          "knobs": {
+            "cutoff": [[0, 0.7], [4, 0.8], [7.5, 0.8], [7.9375, 0.6]],
+            "envMod": [[0, 0.45], [4, 0.7], [7.75, 0.7]],
+            "accent": 0.9,
+            "volume": 0.95
+          }
+        },
+        {
+          "line": 1,
+          "vary": "hit",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.75], [4, 0.9], [6, 0.95], [7.5, 0.95], [7.9375, 0.5]],
+            "resonance": [[0, 0.86], [4, 0.92], [6, 0.92], [7.75, 0.8]],
+            "envMod": [[0, 0.6], [2, 0.85], [7.75, 0.85]],
+            "decay": [[0, 0.4], [4, 0.6], [7.75, 0.6]],
+            "accent": 1,
+            "volume": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Apart again",
+      "bars": 16,
+      "beat": "groove",
+      "voices": [
+        {
+          "line": 0,
+          "vary": "lean",
+          "knobs": {
+            "cutoff": [[0, 0.6], [4, 0.45], [12, 0.45], [15.75, 0.3]],
+            "resonance": [[0, 0.68], [8, 0.5], [15.75, 0.5]],
+            "envMod": [[0, 0.6], [2, 0.35], [15.75, 0.3]],
+            "decay": 0.35,
+            "accent": 0.65,
+            "volume": 0.88
+          }
+        },
+        {
+          "line": 1,
+          "vary": "answer",
+          "transpose": 12,
+          "knobs": {
+            "cutoff": [[0, 0.4], [3.9375, 0.3], [4, 0.55, "jump"], [8, 0.25], [11.5, 0.25], [11.9375, 0.5], [12, 0.15, "jump"], [15.75, 0.05]],
+            "resonance": [[0, 0.8], [8, 0.8], [15.75, 0.6]],
+            "envMod": [[0, 0.5], [8, 0.35], [15.75, 0.35]],
+            "decay": 0.2,
+            "accent": 0.7,
+            "volume": 0.85,
+            "delayMix": [[0, 0], [11.75, 0.5, "jump"], [12, 0, "jump"], [15.75, 0.6, "jump"]]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Out",
+      "bars": 8,
+      "beat": "hats",
+      "voices": [
+        {
+          "line": 0,
+          "knobs": {
+            "cutoff": [[0, 0.3], [4, 0.2], [7.75, 0.05]],
+            "resonance": [[0, 0.5], [4, 0.35], [7.75, 0.35]],
+            "envMod": 0.15
+          }
+        }
+      ]
+    }
+  ]
+}
