@@ -46,6 +46,7 @@ set(EXPORTED_FUNCTIONS
     "_fluidsynth_get_sfont_id"
     "_fluidsynth_get_preset_name"
     "_fluidsynth_set_bank_offset"
+    "_fluidsynth_unload_sf2"
     "_fluidsynth_preset_iter_start"
     "_fluidsynth_preset_iter_next"
     "_fluidsynth_preset_iter_name"

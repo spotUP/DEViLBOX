@@ -108,7 +108,7 @@ export class FluidSynthHost {
   private fxDestination: AudioNode | null = null;
   private gmRequested = false;
   /** User SoundFonts by content hash: their bank offset and the load that lists their presets. */
-  private readonly userFonts = new Map<string, { offset: number; loaded: Promise<UserSoundFontPreset[]> }>();
+  private readonly userFonts = new Map<string, { offset: number; loaded: Promise<UserSoundFontPreset[]>; sfId?: number; holders?: number }>();
 
   private constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
@@ -244,27 +244,51 @@ export class FluidSynthHost {
    * font or another user font. Returns the offset at once; loaded resolves with the
    * font's presets (raw bank, without the offset) or [] when the bytes are missing.
    */
-  userSoundFont(hash: string): { offset: number; loaded: Promise<UserSoundFontPreset[]> } {
+  userSoundFont(hash: string, read: () => Promise<Uint8Array | null> = () => getUserSoundFont(hash)): { offset: number; loaded: Promise<UserSoundFontPreset[]> } {
     let font = this.userFonts.get(hash);
     if (!font) {
-      const offset = USER_FONT_BANK_STEP * (this.userFonts.size + 1);
+      // Lowest free offset: an unloaded edited font gives its bank range back
+      const taken = new Set([...this.userFonts.values()].map((f) => f.offset));
+      let offset = USER_FONT_BANK_STEP;
+      while (taken.has(offset)) offset += USER_FONT_BANK_STEP;
       const loaded = (async (): Promise<UserSoundFontPreset[]> => {
         await this.sfReady;
-        const bytes = await getUserSoundFont(hash);
+        const bytes = await read().catch(() => null);
         if (!bytes || this.disposed) return [];
         return new Promise((resolve) => {
           const off = this.onMessage((data) => {
             if (data.key !== hash || (data.type !== 'sf2Loaded' && data.type !== 'error')) return;
             off();
+            if (data.type === 'sf2Loaded' && entry) entry.sfId = Number(data.id);
             resolve(Array.isArray(data.presets) ? (data.presets as UserSoundFontPreset[]) : []);
           });
           this.loadSoundFont(bytes, `${hash}.sf2`, { bankOffset: offset, key: hash });
         });
       })();
-      font = { offset, loaded };
+      const entry: { offset: number; loaded: Promise<UserSoundFontPreset[]>; sfId?: number; holders?: number } = { offset, loaded };
+      font = entry;
       this.userFonts.set(hash, font);
     }
     return font;
+  }
+
+  /**
+   * An edited copy of a font (zone edits): loaded like a user font under its own bank offset, counted per
+   * holder. FluidSynth cannot change a zone of a loaded font, so an edit loads the font again under a new key.
+   */
+  holdEditedSoundFont(key: string, read: () => Promise<Uint8Array | null>): { offset: number; loaded: Promise<UserSoundFontPreset[]> } {
+    const font = this.userSoundFont(key, read);
+    const entry = this.userFonts.get(key);
+    if (entry) entry.holders = (entry.holders ?? 0) + 1;
+    return font;
+  }
+
+  /** Let go of an edited copy; the last holder unloads it from the synth (sounding voices end first). */
+  dropEditedSoundFont(key: string): void {
+    const entry = this.userFonts.get(key);
+    if (!entry?.holders || --entry.holders > 0) return;
+    this.userFonts.delete(key);
+    void entry.loaded.then(() => { if (entry.sfId !== undefined && entry.sfId >= 0) this.post({ type: 'unloadSF2', id: entry.sfId }); });
   }
 
   /** Load a SoundFont into the shared synth (newest font wins; channel presets re-resolve). */

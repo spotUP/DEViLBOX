@@ -303,6 +303,12 @@ EXPORT int fluidsynth_set_bank_offset(int sfont_id, int offset) {
     return fluid_synth_set_bank_offset(g_synth, sfont_id, offset);
 }
 
+/* Drop a font (an edited copy that a newer edit replaced). Sounding voices keep its samples until they end. */
+EXPORT int fluidsynth_unload_sf2(int sfont_id) {
+    if (!g_synth) return -1;
+    return fluid_synth_sfunload(g_synth, sfont_id, 1);
+}
+
 /* Preset list of one font: start, then next until -1. next returns bank*128+program (raw, without offset). */
 static fluid_sfont_t *g_iter_sfont = NULL;
 static fluid_preset_t *g_iter_preset = NULL;

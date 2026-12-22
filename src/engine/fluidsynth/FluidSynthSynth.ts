@@ -11,6 +11,8 @@ import type { DevilboxSynth } from '@/types/synth';
 import { noteToMidi } from '@/utils/audio-context';
 import { FluidSynthHost } from './FluidSynthHost';
 import type { UserSoundFontRef } from './userSoundFonts';
+import type { Sf2ZoneEdits } from '@/lib/soundfont/sf2Zones';
+import { editedSoundFont, hasZoneEdits, zoneFontId } from './zoneEdits';
 
 export const FluidSynthParam = {
   REVERB_ROOM_SIZE: 0, REVERB_DAMPING: 1, REVERB_WIDTH: 2, REVERB_LEVEL: 3,
@@ -50,6 +52,8 @@ export interface FluidSynthConfig {
   soundFont?: 'default' | 'gm';
   /** An imported SoundFont: bank and program address this font only (the bytes live in userSoundFonts). */
   userSoundFont?: UserSoundFontRef;
+  /** Zone edits of this instrument's SoundFont, by instrument zone index in the file (lib/soundfont/sf2Zones). Saved with the song. */
+  zoneEdits?: Sf2ZoneEdits;
 }
 
 export const DEFAULT_FLUIDSYNTH: FluidSynthConfig = {
@@ -131,7 +135,10 @@ export const FLUIDSYNTH_PRESETS: Record<string, FluidSynthConfig> = {
   },
 };
 
-type NumericKey = Exclude<keyof FluidSynthConfig, 'soundFont' | 'userSoundFont'>;
+type NumericKey = Exclude<keyof FluidSynthConfig, 'soundFont' | 'userSoundFont' | 'zoneEdits'>;
+
+/** Wait this long after a zone edit before the font is written and loaded again, so a knob drag loads once. */
+export const ZONE_EDIT_SETTLE_MS = 200;
 
 /** Bridge setParam ids 0-10, applied to every channel of the synth. */
 const SYNTH_WIDE_KEYS: NumericKey[] = [
@@ -157,6 +164,10 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
   private drum: boolean;
   /** Sounding key per played MIDI note, so a transpose change cannot strand a note. */
   private readonly held = new Map<number, number>();
+  /** Host key of the edited font copy this slot plays, when it has zone edits. */
+  private editedKey: string | null = null;
+  private editSeq = 0;
+  private editTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(config: Partial<FluidSynthConfig> = {}) {
     this.config = { ...DEFAULT_FLUIDSYNTH, ...config };
@@ -170,6 +181,7 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
     if (this.config.soundFont === 'gm') host.requestGMSoundFont();
     this.sendConfig();
     this.useUserSoundFont(this.config.userSoundFont);
+    if (hasZoneEdits(this.config.zoneEdits)) this.useZoneEdits(this.config.zoneEdits, 0);
   }
 
   public async ensureInitialized(): Promise<void> {
@@ -201,7 +213,8 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
       host.post({ type: 'setChannelType', channel: this.slot, channelType: drum ? 1 : 0 });
     }
     // A missing preset falls back to the raw bank (drums to 128) in the built-in fonts.
-    const offset = this.config.userSoundFont ? host.userSoundFont(this.config.userSoundFont.hash).offset : 0;
+    const offset = this.editedKey ? host.userSoundFont(this.editedKey).offset
+      : this.config.userSoundFont ? host.userSoundFont(this.config.userSoundFont.hash).offset : 0;
     host.post({ type: 'bankSelect', channel: this.slot, bank: bank + offset });
     host.post({ type: 'programChange', channel: this.slot, program: this.config.program ?? 0 });
   }
@@ -219,6 +232,39 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
     if (!host) return;
     this.sendProgram();
     if (ref) void host.userSoundFont(ref.hash).loaded.then(() => { if (this.config.userSoundFont?.hash === ref.hash) this.sendProgram(); });
+  }
+
+  /**
+   * Play this slot from a copy of its font with the zone edits written in. FluidSynth cannot change a zone of
+   * a loaded font, so the copy is loaded again per edit (only this instrument moves to it) and the copy it
+   * replaces is unloaded. Notes play from the previous state until the new copy is in.
+   */
+  protected useZoneEdits(edits: Sf2ZoneEdits | undefined, settleMs = ZONE_EDIT_SETTLE_MS): void {
+    this.config.zoneEdits = edits;
+    const seq = ++this.editSeq;
+    if (this.editTimer) clearTimeout(this.editTimer);
+    this.editTimer = null;
+    const run = (): void => {
+      const host = this.host;
+      if (!host || seq !== this.editSeq) return;
+      const previous = this.editedKey;
+      if (!hasZoneEdits(edits)) {
+        this.editedKey = null;
+        this.sendProgram();
+        if (previous) host.dropEditedSoundFont(previous);
+        return;
+      }
+      const config = { ...this.config };
+      const key = `${zoneFontId(config)}:${JSON.stringify(edits)}`;
+      if (key === previous) return;
+      void host.holdEditedSoundFont(key, () => editedSoundFont(config, edits)).loaded.then(() => {
+        if (seq !== this.editSeq || this.host !== host) { host.dropEditedSoundFont(key); return; }
+        this.editedKey = key;
+        this.sendProgram();
+        if (previous) host.dropEditedSoundFont(previous);
+      });
+    };
+    if (settleMs > 0) this.editTimer = setTimeout(run, settleMs); else run();
   }
 
   loadSF2(data: ArrayBuffer | Uint8Array, filename?: string): void {
@@ -278,6 +324,9 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
     if (!host) return;
     this.host = null;
     host.post({ type: 'allNotesOff', channel: this.slot });
+    if (this.editTimer) clearTimeout(this.editTimer);
+    if (this.editedKey) host.dropEditedSoundFont(this.editedKey);
+    this.editedKey = null;
     try { this.slotOut.disconnect(this.output); } catch { /* not connected */ }
     host.freeSlot(this.slot);
     host.release();
@@ -291,7 +340,10 @@ export class FluidSynthSynthImpl extends FluidSynthSynthEngine {
 
   applyConfig(config: Partial<FluidSynthConfig>): void {
     if (config.soundFont === 'gm') this.useGMSoundFont();
-    if ('userSoundFont' in config && config.userSoundFont?.hash !== this.config.userSoundFont?.hash) this.useUserSoundFont(config.userSoundFont);
+    const fontChanged = 'userSoundFont' in config && config.userSoundFont?.hash !== this.config.userSoundFont?.hash;
+    if (fontChanged) this.useUserSoundFont(config.userSoundFont);
+    // Zone edits belong to one font file: another font takes the edits that come with it, or none
+    if (fontChanged || ('zoneEdits' in config && JSON.stringify(config.zoneEdits ?? {}) !== JSON.stringify(this.config.zoneEdits ?? {}))) this.useZoneEdits(config.zoneEdits);
     for (const [key, value] of Object.entries(config)) {
       if (typeof value === 'number' && value !== this.get(key)) {
         this.set(key, value);

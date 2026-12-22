@@ -630,7 +630,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     // ── FluidSynth (SF2) ───────────────────────────────────
     if (synthType === 'FluidSynth') {
       const cfg = { ...DEFAULT_FLUIDSYNTH, ...(instrument.fluidsynth || {}) };
-      return <FluidSynthControls config={cfg} onChange={(u) => onUpdate({ fluidsynth: { ...cfg, ...u } })} />;
+      return <FluidSynthControls config={cfg} onChange={(u) => onUpdate({ fluidsynth: { ...cfg, ...u } })} instrumentId={instrument.id} />;
     }
 
     // ── Sfizz (SFZ) ────────────────────────────────────────

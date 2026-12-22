@@ -181,6 +181,10 @@ class FluidSynthProcessor extends AudioWorkletProcessor {
         this._loadSF2(data.data, data.filename, data.bankOffset, data.key);
         break;
 
+      case 'unloadSF2':
+        if (m._fluidsynth_unload_sf2) m._fluidsynth_unload_sf2(data.id);
+        break;
+
       case 'noteOn':
       case 'noteOff':
         if (this.noteEvents.push(data, currentTime)) this._applyNoteEvent(data);

@@ -14,10 +14,13 @@ import type { FluidSynthConfig } from '@/engine/fluidsynth/FluidSynthSynth';
 import { DEFAULT_FLUIDSYNTH } from '@/engine/fluidsynth/FluidSynthSynth';
 import { GM2_NAMES } from '@lib/import/GMSoundBank';
 import { useFluidSynthPresetNames } from '@/hooks/useFluidSynthPresetNames';
+import { SoundFontZoneEditor } from './SoundFontZoneEditor';
 
 export interface FluidSynthControlsProps {
   config: FluidSynthConfig;
   onChange: (config: FluidSynthConfig) => void;
+  /** The instrument in the song: with it the zone editor is shown (its edits are undo steps of that instrument). */
+  instrumentId?: number;
 }
 
 export const DRUM_KIT_BANK = 128;
@@ -48,7 +51,7 @@ const SONG_WIDE = 'text-text-muted normal-case';
 // FluidSynthControls — main component
 // ============================================================================
 
-export const FluidSynthControls: React.FC<FluidSynthControlsProps> = ({ config, onChange }) => {
+export const FluidSynthControls: React.FC<FluidSynthControlsProps> = ({ config, onChange, instrumentId }) => {
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
@@ -143,6 +146,8 @@ export const FluidSynthControls: React.FC<FluidSynthControlsProps> = ({ config, 
             onChange={(v) => updateParam('polyphony', Math.round(v))} tone="primary" />
         </div>
       </div>
+
+      {instrumentId !== undefined && <SoundFontZoneEditor instrumentId={instrumentId} config={config} />}
     </div>
   );
 };

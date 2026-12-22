@@ -3991,7 +3991,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
-            <FluidSynthControls config={fsConfig} onChange={handleFluidSynthChange} />
+            <FluidSynthControls config={fsConfig} onChange={handleFluidSynthChange} instrumentId={instrument.id} />
           </Suspense>
         </div>
       </div>
