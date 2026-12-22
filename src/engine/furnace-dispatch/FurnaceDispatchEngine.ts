@@ -856,6 +856,14 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     return FurnaceDispatchEngine.instance;
   }
 
+  /**
+   * An engine with its own worklet node and chips, next to the one that carries the song.
+   * The caller owns it: routes its output and disposes it.
+   */
+  static createDetached(): FurnaceDispatchEngine {
+    return new FurnaceDispatchEngine();
+  }
+
   static hasInstance(): boolean {
     return FurnaceDispatchEngine.instance !== null;
   }
@@ -1366,6 +1374,11 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       type: 'dispatch',
       cmd, chan, val1, val2, platformType, time
     });
+  }
+
+  /** Drop the commands still queued for a chip, or for one of its channels. */
+  cancelScheduled(platformType: number, chan?: number): void {
+    this.workletNode?.port.postMessage({ type: 'cancelScheduled', platformType, chan });
   }
 
   /**
@@ -2466,6 +2479,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     }
     this.oscCallbacks.clear();
     this.latestOscData = [];
-    FurnaceDispatchEngine.instance = null;
+    // A detached engine must not drop the song's instance.
+    if (FurnaceDispatchEngine.instance === this) FurnaceDispatchEngine.instance = null;
   }
 }

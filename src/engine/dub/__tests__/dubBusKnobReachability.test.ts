@@ -566,6 +566,47 @@ describe('knobs the snapshot walker cannot show, read at their consumer', () => 
     expect(await run('dub-siren-foghorn')).toEqual([{ preset: 'classic', note: undefined }]);
   });
 
+  it('every generated sound goes to the chip of the loaded song, and to WebAudio while that chip is not ready', async () => {
+    const { registerFormatStore } = await import('@stores/storeAccess');
+    const song = { sourceFileName: 'break the box.mod' as string | null, songFormat: 'MOD', editorMode: 'classic' };
+    registerFormatStore({ getState: () => song, setState: () => undefined, subscribe: () => () => undefined });
+    try {
+      const rig = await withBus({});
+      const calls: string[] = [];
+      const note = (name: string) => () => { calls.push(name); return () => {}; };
+      class FakeChip {
+        static sirenPresets = [];
+        isReady = true;
+        platform = -1;
+        setPlatform(p: number) { this.platform = p; }
+        dispose() { /* nothing held */ }
+        startSiren = note('siren'); startOscBass = note('oscBass'); startCrushBass = note('crushBass');
+        firePing = note('ping'); fireSnare = note('snare'); fireSubSwell = note('subSwell');
+        fireRadioRiser = note('radioRiser'); fireSlam = note('slam');
+      }
+      const chip = new FakeChip();
+      priv(rig.bus)._furnaceSynths = chip;
+      const fireAll = () => {
+        rig.bus.startSiren()(); rig.bus.startOscBass()(); rig.bus.startCrushBass()();
+        rig.bus.firePing(); rig.bus.fireNoiseBurst(); rig.bus.fireSubSwell(); rig.bus.fireRadioRiser(); rig.bus.slamSpring();
+      };
+      fireAll();
+      expect(chip.platform).toBe(18); // Paula
+      expect(calls).toEqual(['siren', 'oscBass', 'crushBass', 'ping', 'snare', 'subSwell', 'radioRiser', 'slam']);
+      calls.length = 0;
+      chip.isReady = false;
+      const osc = vi.spyOn(rig.ctx, 'createOscillator');
+      rig.bus.firePing();
+      expect(osc).toHaveBeenCalled();
+      chip.isReady = true;
+      Object.assign(song, { sourceFileName: 'song.xm', songFormat: 'XM' });
+      rig.bus.firePing();
+      expect(calls).toEqual([]);
+    } finally {
+      song.sourceFileName = null;
+    }
+  });
+
   it('masterBassDb and masterBassPunchDb reach the master punch shelf and the low band once the master insert is wired', async () => {
     const read = async (s: Partial<DubBusSettings>) => {
       // The knobs are read off AudioParam.value after the wiring settles; no audio is

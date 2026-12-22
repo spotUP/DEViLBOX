@@ -204,14 +204,14 @@ describe('DubBus SID mode contract', () => {
     expect(source).toContain('get isSIDMode()');
     // SID mode delegates in synth methods
     expect(source).toContain('this._sidSynths?.isReady');
-    expect(source).toContain('const sid = this._sidSynths;');
+    expect(source).toContain('const sid = this._chipSynths();');
     expect(source).toContain('return sid.startSiren()');
-    expect(source).toContain('this._sidSynths.firePing(');
-    expect(source).toContain('this._sidSynths.fireSnare(');
-    expect(source).toContain('this._sidSynths.startOscBass()');
-    expect(source).toContain('this._sidSynths.startCrushBass()');
-    expect(source).toContain('this._sidSynths.fireSubSwell(');
-    expect(source).toContain('this._sidSynths.fireRadioRiser(');
+    expect(source).toContain('chip.firePing(');
+    expect(source).toContain('chip.fireSnare(');
+    expect(source).toContain('chip.startOscBass()');
+    expect(source).toContain('chip.startCrushBass()');
+    expect(source).toContain('chip.fireSubSwell(');
+    expect(source).toContain('chip.fireRadioRiser(');
   });
 
   it('SID mode auto-enables when SID file is loaded (NativeEngineRouting contract)', async () => {

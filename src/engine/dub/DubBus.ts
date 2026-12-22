@@ -140,6 +140,8 @@ import { makeTapeSatCurve } from '@/lib/dub/tapeSatCurve';
 import { sweepBranchNorm, sweepMix } from '@/lib/dub/sweepLevel';
 import { settingsWriteChangesBus } from '@/lib/dub/settingsWrite';
 import { generatedPeak, getProgrammeLevel } from './programmeReference';
+import { loadedSongChip } from '@/lib/autoFx/loadedSongChip';
+import type { ChipDubSynths, ChipDubSynthsClass } from './chipDubSynths';
 import {
   SILENT_PROGRAMME_PEAK,
   readProgrammeFromAnalyser,
@@ -1882,6 +1884,10 @@ export class DubBus {
   // SID mode — when active, dub synths use real SID chip emulation (GTUltra)
   private _sidSynths: import('./SIDDubSynths').SIDDubSynths | null = null;
   private _sidMode = false;
+  /** Every other sound chip: the generated sounds come from the loaded song's own chip. */
+  private _furnaceSynths: import('./FurnaceDubSynths').FurnaceDubSynths | null = null;
+  private _furnaceSynthsLoad: Promise<void> | null = null;
+  private _chipSynthsDisposed = false;
   // SID echo throw: reference to the C64SIDEngine's dubSendGain node.
   // When an echo throw fires in SID mode, we boost this gain temporarily
   // (full-mix throw — authentic dub technique since SID is monolithic).
@@ -3015,6 +3021,41 @@ export class DubBus {
     }
   }
 
+  /**
+   * The synths that play the deck's generated sounds on the loaded song's own chip, or null for the
+   * WebAudio sounds: a modern song, or a chip engine that is still loading or failed.
+   * The first sound on a chip song starts the engine and plays in WebAudio itself.
+   */
+  private _chipSynths(): ChipDubSynths | null {
+    if (this._sidMode) return this._sidSynths?.isReady ? this._sidSynths : null;
+    const platform = loadedSongChip();
+    if (platform === null) return null;
+    if (!this._furnaceSynths) {
+      this._furnaceSynthsLoad ??= this._loadFurnaceSynths(platform);
+      return null;
+    }
+    this._furnaceSynths.setPlatform(platform);
+    return this._furnaceSynths.isReady ? this._furnaceSynths : null;
+  }
+
+  private async _loadFurnaceSynths(platform: number): Promise<void> {
+    try {
+      const { FurnaceDubSynths } = await import('./FurnaceDubSynths');
+      if (this._chipSynthsDisposed) return;
+      const synths = new FurnaceDubSynths();
+      this._furnaceSynths = synths;
+      await synths.init(this.context, platform);
+      // Both ways into the bus, as the WebAudio siren: echo and spring, and the dry return for the low end.
+      const output = synths.output;
+      if (output && !this._chipSynthsDisposed) {
+        output.connect(this.input);
+        output.connect(this.return_);
+      }
+    } catch (err) {
+      console.warn('[DubBus] chip dub synths failed, falling back to WebAudio:', err);
+    }
+  }
+
   /** Disable SID mode — revert to WebAudio Tone.js dub synths. */
   disableSIDMode(): void {
     if (!this._sidMode) return;
@@ -3546,11 +3587,11 @@ export class DubBus {
    */
   startSiren(taste?: SirenTaste): () => void {
     if (!this.enabled) return () => {};
-    // SID mode: use real SID chip siren
-    if (this._sidMode && this._sidSynths?.isReady) {
-      const sid = this._sidSynths;
+    // Oldskool song: the siren of its own chip
+    const sid = this._chipSynths();
+    if (sid) {
       const v = taste ? pickSirenVoice(taste, true) : presetSirenVoice(this.settings.sirenPreset);
-      const p = (sid.constructor as typeof import('./SIDDubSynths').SIDDubSynths).sirenPresets.find((x) => x.id === v.presetId);
+      const p = (sid.constructor as unknown as ChipDubSynthsClass).sirenPresets.find((x) => x.id === v.presetId);
       // A synth preset picked while a SID song plays: the chip's own preset.
       if (!p) return sid.startSiren();
       // This fire's preset only: the chip's selected preset stays active.
@@ -4462,6 +4503,8 @@ export class DubBus {
       // how a siren survived the bus being switched off.
       if (!settings.enabled) this.silenceGeneratedSynths();
       this.enabled = settings.enabled;
+      // Load the song's chip now, so the first sound already comes from it.
+      if (settings.enabled) this._chipSynths();
       this._syncReturnAttached();
       // A song analysed while the bus was off gets its auto EQ now.
       if (settings.enabled) this._applyReadyAnalysis();
@@ -6742,16 +6785,16 @@ export class DubBus {
     if (!this.enabled) return;
     const target = Math.min(1.0, Math.max(0, amount));
 
-    // SID mode: replace the clean WebAudio sine+noise tandem with authentic
-    // SID-chip excitation (triangle sub on CH_BASS + noise snare on
-    // CH_ONESHOT). The SID output already feeds bus.input, so the chip
+    // Oldskool song: replace the clean WebAudio sine+noise tandem with the
+    // song chip's own thump and noise. The chip output already feeds bus.input, so the
     // audio flows through HPF → tapeSat → spring naturally. We just crank
     // the spring wet for the tail window so the kick rings through clearly.
-    if (this._sidMode && this._sidSynths?.isReady) {
+    const slamChip = this._chipSynths();
+    if (slamChip) {
       try {
-        this._sidSynths.fireSlam(Math.min(400, ms));
+        slamChip.fireSlam(Math.min(400, ms));
       } catch (err) {
-        console.warn('[DubBus] SID slamSpring excitation failed:', err);
+        console.warn('[DubBus] chip slamSpring excitation failed:', err);
       }
       this._setSpringWet(target);
       const t = setTimeout(() => {
@@ -7571,9 +7614,9 @@ export class DubBus {
    */
   firePing(freq = 1000, durationMs = 200, level = 0.8): void {
     if (!this.enabled) return;
-    // SID mode: triangle ping
-    if (this._sidMode && this._sidSynths?.isReady) {
-      this._sidSynths.firePing(undefined, durationMs);
+    const chip = this._chipSynths();
+    if (chip) {
+      chip.firePing(undefined, durationMs);
       return;
     }
     try {
@@ -7613,9 +7656,9 @@ export class DubBus {
    */
   fireRadioRiser(startHz = 200, endHz = 5000, sweepSec = 1.2, level = 0.7): void {
     if (!this.enabled) return;
-    // SID mode: noise riser
-    if (this._sidMode && this._sidSynths?.isReady) {
-      this._sidSynths.fireRadioRiser(sweepSec * 1000);
+    const chip = this._chipSynths();
+    if (chip) {
+      chip.fireRadioRiser(sweepSec * 1000);
       return;
     }
     try {
@@ -7671,9 +7714,9 @@ export class DubBus {
    */
   fireSubSwell(freq = 55, durationMs = 400, level = 0.8): void {
     if (!this.enabled) return;
-    // SID mode: triangle sub swell
-    if (this._sidMode && this._sidSynths?.isReady) {
-      this._sidSynths.fireSubSwell(undefined, durationMs);
+    const chip = this._chipSynths();
+    if (chip) {
+      chip.fireSubSwell(undefined, durationMs);
       return;
     }
     try {
@@ -7771,21 +7814,18 @@ export class DubBus {
     let rafHandle = 0;
     let lastFireAt = 0;
     let running = true;
-    // In SID mode we fire a SID triangle sub-blip on CH_ONESHOT instead of
-    // a clean WebAudio sine so the booster has 8-bit character matching
-    // the SID that's actually playing. Falls through to the WebAudio path
-    // if the SID synths aren't ready yet.
-    const useSid = this._sidMode && this._sidSynths?.isReady;
-    const sidSynths = this._sidSynths;
+    // An oldskool song gets the sub from its own chip, so the booster has the
+    // character of what is playing.
     const fireSub = (atHz: number) => {
-      if (useSid && sidSynths) {
+      const chip = this._chipSynths();
+      if (chip) {
         try {
-          // Low SID note roughly matching `atHz`. 0x48 ≈ C-1, 0x50 ≈ G-1,
-          // 0x60 ≈ C-2. Clamp into the expected 30–120 Hz range
-          // and map linearly to the 0x48–0x60 SID note band.
           const clamped = Math.max(30, Math.min(120, atHz));
-          const noteByte = Math.round(0x48 + ((clamped - 30) / 90) * 0x18);
-          sidSynths.fireSubBooster(noteByte, 120);
+          // The SID voice keeps its linear 0x48-0x60 note band; the other chips play the pitch asked for.
+          const noteByte = chip === this._sidSynths
+            ? Math.round(0x48 + ((clamped - 30) / 90) * 0x18)
+            : Math.round(0x60 + 12 * Math.log2(clamped / 65.41));
+          chip.fireSubBooster(noteByte, 120);
         } catch { /* ok */ }
         return;
       }
@@ -7995,9 +8035,9 @@ export class DubBus {
    */
   startCrushBass(freq = 55, bits = 3, level = 0.55): () => void {
     if (!this.enabled) return () => {};
-    // SID mode: narrow pulse bass
-    if (this._sidMode && this._sidSynths?.isReady) {
-      return this._sidSynths.startCrushBass();
+    const chip = this._chipSynths();
+    if (chip) {
+      return chip.startCrushBass();
     }
     const ctx = this.context;
     const now = ctx.currentTime;
@@ -8062,9 +8102,9 @@ export class DubBus {
    */
   startOscBass(freq = 55, level = 0.45): () => void {
     if (!this.enabled) return () => {};
-    // SID mode: sawtooth bass
-    if (this._sidMode && this._sidSynths?.isReady) {
-      return this._sidSynths.startOscBass();
+    const chip = this._chipSynths();
+    if (chip) {
+      return chip.startOscBass();
     }
     const ctx = this.context;
     const now = ctx.currentTime;
@@ -8629,9 +8669,9 @@ export class DubBus {
    */
   fireNoiseBurst(durationMs = 80, level = 1.0): void {
     if (!this.enabled) return;
-    // SID mode: noise burst
-    if (this._sidMode && this._sidSynths?.isReady) {
-      this._sidSynths.fireSnare(durationMs);
+    const chip = this._chipSynths();
+    if (chip) {
+      chip.fireSnare(durationMs);
       return;
     }
     try {
@@ -8890,5 +8930,8 @@ export class DubBus {
       this._sidSynths.dispose();
       this._sidSynths = null;
     }
+    this._chipSynthsDisposed = true;
+    this._furnaceSynths?.dispose();
+    this._furnaceSynths = null;
   }
 }

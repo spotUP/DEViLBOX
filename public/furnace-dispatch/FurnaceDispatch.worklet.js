@@ -309,6 +309,11 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'cancelScheduled':
+        this.scheduledCommands = this.scheduledCommands.filter((c) =>
+          c.platformType !== data.platformType || (data.chan !== undefined && c.chan !== data.chan));
+        break;
+
       case 'dispatch': {
         // If the command has a scheduled time, queue it for sample-accurate playback
         if (data.time !== undefined && data.time > currentTime) {
