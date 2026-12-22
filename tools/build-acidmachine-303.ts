@@ -3,6 +3,7 @@
  * Usage: npx tsx --tsconfig tsconfig.app.json tools/build-acidmachine-303.ts
  * Input: tools/acidmachine-303-patterns.json, one entry per page. `use` says what is written to behringer-td-3/:
  *   song  = X.seq + X.dbi (knobs, BPM, info)   sound = X.dbi for a .seq we have   info = X.dbi, default sound + BPM + info
+ *   `preset` on an entry = the owner's own tuned knobs from TB303_PRESETS; they win over the sheet and the default sound
  *   keep  = the owner's own .dbi stays         open  = a field on the page is unproven, nothing is written
  * Field meanings and their proof: thoughts/shared/research/acidmachine-303-patterns-2026-12-22.md
  */
@@ -12,6 +13,7 @@ import type { TD3Note, TD3Step } from '../src/midi/types';
 import { APP_VERSION } from '../src/constants/version';
 import { encodeTD3Record } from '../src/lib/import/TD3PatternLoader';
 import { DEFAULT_TB303 } from '../src/types/instrument/defaults';
+import { TB303_PRESETS } from '../src/constants/tb303Presets';
 import type { InstrumentConfig } from '../src/types/instrument';
 import type { InstrumentExport } from '../src/lib/export/exporters';
 
@@ -20,7 +22,7 @@ import type { InstrumentExport } from '../src/lib/export/exporters';
 
 interface Part { group: string; slot: string; date: string; note: string; steps: string }
 interface Entry {
-  url: string; use: 'song' | 'sound' | 'info' | 'keep' | 'open'; file: string | null; author: string; title: string; bpm: number;
+  url: string; use: 'song' | 'sound' | 'info' | 'keep' | 'open'; preset?: string; file: string | null; author: string; title: string; bpm: number;
   knobs: Record<'waveform' | 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent', number>; parts: Part[];
 }
 
@@ -59,8 +61,19 @@ function description(e: Entry): string {
 
 function instrument(e: Entry): InstrumentConfig {
   const inst: InstrumentConfig = { id: 1, name: 'TB-303', type: 'synth', synthType: 'TB303', tb303: DEFAULT_TB303, defaultOctave: 2, effects: [], volume: -6, pan: 0 };
-  if (e.use === 'info') return inst;
   const tb = DEFAULT_TB303;
+  if (e.preset) {
+    const preset = TB303_PRESETS.find((p) => p.name === e.preset);
+    if (!preset?.tb303) throw new Error(`No 303 preset ${e.preset}`);
+    const own = preset.tb303;
+    inst.tb303 = {
+      ...tb, ...own,
+      oscillator: { ...tb.oscillator, ...own.oscillator },
+      devilFish: { ...tb.devilFish!, ...own.devilFish },
+    };
+    return { ...inst, effects: preset.effects ?? [], volume: preset.volume ?? inst.volume, pan: preset.pan ?? inst.pan };
+  }
+  if (e.use === 'info') return inst;
   const knob = (n: number) => (n - 1) / 10; // 11 drawn positions, end stop to end stop
   const decay = knob(e.knobs.decay);
   const pulse = e.knobs.waveform === 1;

@@ -14,7 +14,7 @@
   {"url": "https://acidmachine.de/patterns/eveybody-needs-a-303-17", "use": "info", "file": "Fatboy Slim - Everybody Needs A 303", "author": "Fatboy Slim", "title": "Eveybody needs a 303", "bpm": 127, "knobs": {"waveform": 1, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
     {"group": "I", "slot": "1 A", "date": "2026-03-15 09:13:16", "note": "", "steps": "D/AS:1 D/A:1 C#/A:1 D/A:1 G/A:1 D/A:1 DU/A:1 D/A:1 C#U/A:1 D/A:1 FU/A:1 D/A:1 A/A:1 C#U/A:1 DU/A:1 C#U/A:1"}
   ]},
-  {"url": "https://acidmachine.de/patterns/higher-state-of-consciousness-1", "use": "info", "file": "Josh Wink - Higher State Of Consciousness", "author": "Josh Wink", "title": "Higher State of Consciousness", "bpm": 120, "knobs": {"waveform": 2, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
+  {"url": "https://acidmachine.de/patterns/higher-state-of-consciousness-1", "use": "info", "preset": "303 Higher State", "file": "Josh Wink - Higher State Of Consciousness", "author": "Josh Wink", "title": "Higher State of Consciousness", "bpm": 120, "knobs": {"waveform": 2, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [
     {"group": "I", "slot": "1 A", "date": "2023-02-10 11:19:11", "note": "Saved from https://de.scribd.com/document/379019949/Famous-TB-303-Patterns-pdf#", "steps": "G/S:1 GD:1 G/S:1 G/S:1 G:1 G:1 B:1 G:1 B:1 G/S:1 G:1 B:1 G/S:1 G/S:1 G:1 B:1"}
   ]},
   {"url": "https://acidmachine.de/patterns/three-o-three-47", "use": "info", "file": "Publlic Energy - Three O Three", "author": "Public Energy", "title": "Three o Three", "bpm": 133, "knobs": {"waveform": 2, "cutoff": 6, "resonance": 6, "envMod": 6, "decay": 6, "accent": 6}, "parts": [

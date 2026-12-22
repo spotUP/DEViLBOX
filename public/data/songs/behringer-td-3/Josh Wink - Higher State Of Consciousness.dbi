@@ -16,18 +16,18 @@
         "subOscBlend": 1
       },
       "filter": {
-        "cutoff": 0.5,
-        "resonance": 0.5
+        "cutoff": 0.68,
+        "resonance": 0.85
       },
       "filterEnvelope": {
-        "envMod": 0.5,
-        "decay": 0.5
+        "envMod": 0.37,
+        "decay": 0.74
       },
       "accent": {
-        "amount": 0.5
+        "amount": 0.9
       },
       "slide": {
-        "time": 0.162,
+        "time": 0.12,
         "mode": "exponential"
       },
       "overdrive": {
@@ -35,20 +35,20 @@
       },
       "devilFish": {
         "enabled": true,
-        "normalDecay": 0.404,
+        "normalDecay": 0.74,
         "accentDecay": 0.057,
-        "softAttack": 0.25,
+        "softAttack": 0.05,
         "accentSoftAttack": 0.1,
         "passbandCompensation": 0.09,
         "resTracking": 0.257,
-        "filterInputDrive": 0.169,
+        "filterInputDrive": 0.45,
         "filterSelect": 0,
         "diodeCharacter": 1,
-        "duffingAmount": 0.03,
+        "duffingAmount": 0.15,
         "filterFmDepth": 0,
         "lpBpMix": 0,
         "filterTracking": 0,
-        "stageNLAmount": 0,
+        "stageNLAmount": 0.35,
         "ensembleAmount": 0,
         "korgEnabled": false,
         "oversamplingOrder": 2,

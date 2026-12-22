@@ -23,6 +23,7 @@ import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { dbiSongInfo, instrumentToDbiJson, songDbxBytes, type InstrumentExport } from '@/lib/export/exporters';
 import { gatherCompanions, resetCompanionIndexCache } from '@/lib/import/companionFetch';
 import { createDefaultTB303Instrument } from '@/lib/instrumentFactory';
+import { TB303_PRESETS, matchTB303Preset } from '@/constants/tb303Presets';
 import { xmNoteToString } from '@/lib/xmConversions';
 import { cellHasTd3Flag } from '@engine/td3Step';
 import { useTrackerStore } from '@/stores/useTrackerStore';
@@ -31,7 +32,7 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 
 interface Entry {
-  url: string; use: 'song' | 'sound' | 'info' | 'keep' | 'open'; file: string | null; author: string; title: string; bpm: number;
+  url: string; use: 'song' | 'sound' | 'info' | 'keep' | 'open'; preset?: string; file: string | null; author: string; title: string; bpm: number;
   knobs: { waveform: number; cutoff: number; resonance: number; envMod: number; decay: number; accent: number };
   parts: { slot: string; date: string; note: string; steps: string }[];
 }
@@ -96,7 +97,13 @@ describe('acidmachine.de TD-3 songs', () => {
 
     const fallback = createDefaultTB303Instrument().tb303!;
     const tb = first.tb303!;
-    if (e.use === 'info') {
+    if (e.preset) {
+      // The owner's tuned knobs win over the sheet and the default sound.
+      const preset = TB303_PRESETS.find((p) => p.name === e.preset)!;
+      expect(tb).toMatchObject(preset.tb303!);
+      expect(matchTB303Preset(tb)).toBe(e.preset);
+      expect(first.effects).toEqual(preset.effects);
+    } else if (e.use === 'info') {
       expect(first.tb303).toEqual(fallback);
       const dbi = JSON.parse(readFileSync(resolve(DIR, `${base}.dbi`), 'utf8')) as InstrumentExport;
       expect(dbi.instrument).toEqual({ ...createDefaultTB303Instrument(), id: 1 });
@@ -145,6 +152,13 @@ describe('acidmachine.de TD-3 songs', () => {
     expect(await load(plain)).toMatchObject(before);
     expect(await load(JSON.stringify({ ...JSON.parse(plain), song: { bpm: '134', title: 5, author: ' ', description: null } }))).toMatchObject(before);
     expect(dbiSongInfo(null)).toEqual({});
+  });
+
+  it('plays Higher State with the knobs the owner tuned', () => {
+    const { instrument } = JSON.parse(readFileSync(resolve(DIR, 'Josh Wink - Higher State Of Consciousness.dbi'), 'utf8')) as InstrumentExport;
+    const { filter, filterEnvelope, accent, oscillator } = instrument.tb303!;
+    expect([oscillator.type, filter.cutoff, filter.resonance, filterEnvelope.envMod, filterEnvelope.decay, accent.amount])
+      .toEqual(['sawtooth', 0.68, 0.85, 0.37, 0.74, 0.9]);
   });
 
   it('keeps the owner\'s Turkish Bazar sound file as it was', () => {
