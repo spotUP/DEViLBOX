@@ -1,0 +1,1067 @@
+{
+ "name": "Bent Ruler",
+ "id": "own-bent-ruler",
+ "title": "Bent Ruler",
+ "author": "DEViLBOX",
+ "bpm": 126,
+ "description": "Experimental acid on a TR-808. The main TB-303 plays a 10-step line in C sharp with a tritone that slides down and a final D that slides onto the root, so it never lines up with the bar the same way twice running. A second, square 303 three octaves up plays a 6-step figure of two notes, a clock that turns against the line; together they repeat only every 30 steps. The kick is a broken electro figure for most of the song and straight only around the peak, a clave follows the 10-step line, and the sections are uneven on purpose: four bars with no drums, twenty of drift. The cutoff moves in steps and triangles, not sweeps. Both lines, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
+ "kit": "TR808",
+ "drumSwing": [
+  0,
+  0,
+  1,
+  1
+ ],
+ "lines": [
+  {
+   "name": "TB-303",
+   "sheet": "C#2/A . C#2 G2/S C#2 . B1 C#3/A . D2/S",
+   "tb303": {
+    "delay": {
+     "enabled": true,
+     "mix": 0,
+     "time": 3,
+     "feedback": 0.5
+    }
+   },
+   "variations": {
+    "kink": {
+     "repeat": 4,
+     "steps": {
+      "2.6": "C#2",
+      "4.9": "G2/A"
+     }
+    },
+    "bare": {
+     "repeat": 2,
+     "steps": {
+      "1.3": ".",
+      "2.7": "."
+     }
+    },
+    "bent": {
+     "repeat": 2,
+     "steps": {
+      "1.7": "B2/A",
+      "2.4": "G3/S",
+      "2.9": "C#3"
+     }
+    }
+   }
+  },
+  {
+   "name": "TB-303 clock",
+   "sheet": ". G#4/A . . C#4 .",
+   "tb303": {
+    "oscillator": {
+     "type": "square",
+     "waveformBlend": 1
+    },
+    "delay": {
+     "enabled": true,
+     "mix": 0,
+     "time": 3,
+     "feedback": 0.45
+    }
+   },
+   "variations": {
+    "ring": {
+     "repeat": 4,
+     "steps": {
+      "4.4": "G#4"
+     }
+    }
+   }
+  }
+ ],
+ "parts": [],
+ "beats": {
+  "inch": [
+   "k-----k---k-----/9555558555755555"
+  ],
+  "off": [
+   "k-----k---k-----/9555558555755555",
+   "",
+   "h-hhh-hhh-hhh-hh/5253525352535264",
+   "v-----v---/7555556555"
+  ],
+  "parallax": [
+   "k---k---k---k---/9555855595558555",
+   "----s-------s---/5555755555558555",
+   "h-hhh-hhh-hhh-hh/5253525352535264",
+   "v-----v---/7555556555"
+  ],
+  "snap": [
+   "",
+   "",
+   "",
+   "b-----b--b------/7555556556555555"
+  ],
+  "warp": [
+   "k-----k---k-----/9555558555755555",
+   "----s-------s--s/5555755555558554",
+   "h-ohh-hhh-ohh-hh/5273525352735264",
+   "v-----v---/7555556555"
+  ],
+  "long": [
+   "k---k---k---k---/9555855595558555",
+   "",
+   "",
+   "aaaaaaaaaaaaaaaa/6354635463546354"
+  ],
+  "bent": [
+   "k---k---k---k-k-/9555855595558575",
+   "----s-------s---/5555855555559555",
+   "h-ohh-ohh-ohh-oh/5273527352735274",
+   "b-----/755555"
+  ],
+  "true": [
+   "k-----k---k-----/9555558555755555",
+   "----c-------c---/5555755555558555",
+   "h-hhh-hhh-hhh-hh/5253525352535264",
+   "v-----v---/7555556555"
+  ],
+  "scale": [
+   "k---k---k---k---/9555855595558555",
+   "",
+   "",
+   "v-----v---/6555555555"
+  ]
+ },
+ "sections": [
+  {
+   "name": "Zero mark",
+   "bars": 4,
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.22
+       ],
+       [
+        2,
+        0.22
+       ],
+       [
+        3.5,
+        0.3
+       ],
+       [
+        3.9375,
+        0.44
+       ]
+      ],
+      "resonance": 0.6,
+      "envMod": 0.3,
+      "decay": 0.6,
+      "accent": 0.65,
+      "volume": 0.82,
+      "delayMix": 0.2
+     }
+    }
+   ]
+  },
+  {
+   "name": "Inch",
+   "bars": 12,
+   "beat": "inch",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.24
+       ],
+       [
+        2,
+        0.32,
+        "jump"
+       ],
+       [
+        4,
+        0.28,
+        "jump"
+       ],
+       [
+        6,
+        0.38,
+        "jump"
+       ],
+       [
+        8,
+        0.3,
+        "jump"
+       ],
+       [
+        10,
+        0.42,
+        "jump"
+       ],
+       [
+        11.75,
+        0.42
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.6
+       ],
+       [
+        6,
+        0.6
+       ],
+       [
+        11.75,
+        0.68
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.6
+       ],
+       [
+        1,
+        0.35
+       ],
+       [
+        11.75,
+        0.35
+       ]
+      ],
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Off by one",
+   "bars": 8,
+   "beat": "off",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.36
+       ],
+       [
+        7.5,
+        0.36
+       ],
+       [
+        7.9375,
+        0.52
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.3
+       ],
+       [
+        4,
+        0.46
+       ],
+       [
+        7.75,
+        0.46
+       ]
+      ]
+     }
+    },
+    {
+     "line": 1,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.3
+       ],
+       [
+        7.75,
+        0.36
+       ]
+      ],
+      "resonance": 0.7,
+      "envMod": 0.5,
+      "decay": 0.12,
+      "accent": 0.7,
+      "volume": 0.78,
+      "delayMix": [
+       [
+        0,
+        0
+       ],
+       [
+        7.5,
+        0
+       ],
+       [
+        7.75,
+        0.5,
+        "jump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Parallax",
+   "bars": 20,
+   "beat": "parallax",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "kink",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.4
+       ],
+       [
+        4,
+        0.4
+       ],
+       [
+        8,
+        0.5
+       ],
+       [
+        9,
+        0.36
+       ],
+       [
+        13,
+        0.5
+       ],
+       [
+        14,
+        0.4
+       ],
+       [
+        19.5,
+        0.56
+       ],
+       [
+        19.9375,
+        0.36
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.68
+       ],
+       [
+        10,
+        0.68
+       ],
+       [
+        19.75,
+        0.76
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.46
+       ],
+       [
+        5,
+        0.62
+       ],
+       [
+        10,
+        0.4
+       ],
+       [
+        15,
+        0.66
+       ],
+       [
+        19.75,
+        0.55
+       ]
+      ],
+      "accent": 0.75,
+      "volume": 0.88
+     }
+    },
+    {
+     "line": 1,
+     "vary": "ring",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.36
+       ],
+       [
+        4.9375,
+        0.36
+       ],
+       [
+        5,
+        0.6,
+        "jump"
+       ],
+       [
+        6,
+        0.36,
+        "jump"
+       ],
+       [
+        12.9375,
+        0.4
+       ],
+       [
+        13,
+        0.66,
+        "jump"
+       ],
+       [
+        14,
+        0.42,
+        "jump"
+       ],
+       [
+        19.75,
+        0.42
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.7
+       ],
+       [
+        19.75,
+        0.78
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.12
+       ],
+       [
+        10,
+        0.12
+       ],
+       [
+        19.75,
+        0.25
+       ]
+      ],
+      "volume": 0.84,
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "Snap",
+   "bars": 4,
+   "beat": "snap",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "bare",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.2
+       ],
+       [
+        3,
+        0.2
+       ],
+       [
+        3.9375,
+        0.5
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.86
+       ],
+       [
+        3.75,
+        0.86
+       ]
+      ],
+      "envMod": 0.7,
+      "decay": [
+       [
+        0,
+        0.8
+       ],
+       [
+        3.75,
+        0.8
+       ]
+      ],
+      "delayMix": [
+       [
+        0,
+        0.3
+       ],
+       [
+        3,
+        0.3
+       ],
+       [
+        3.75,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Warp",
+   "bars": 16,
+   "beat": "warp",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "kink",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.4
+       ],
+       [
+        2,
+        0.62
+       ],
+       [
+        4,
+        0.4
+       ],
+       [
+        6,
+        0.66
+       ],
+       [
+        8,
+        0.42
+       ],
+       [
+        10,
+        0.7
+       ],
+       [
+        12,
+        0.44
+       ],
+       [
+        14,
+        0.72
+       ],
+       [
+        15.75,
+        0.5
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.74
+       ],
+       [
+        15.75,
+        0.74
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.5
+       ],
+       [
+        15.75,
+        0.5
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.6
+       ],
+       [
+        8,
+        0.6
+       ],
+       [
+        15.75,
+        0.45
+       ]
+      ],
+      "accent": 0.82,
+      "volume": 0.92,
+      "delayMix": 0
+     }
+    },
+    {
+     "line": 1,
+     "vary": "ring",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.4
+       ],
+       [
+        15.75,
+        0.46
+       ]
+      ],
+      "decay": 0.18,
+      "volume": 0.84
+     }
+    }
+   ]
+  },
+  {
+   "name": "Long side",
+   "bars": 12,
+   "beat": "long",
+   "voices": [
+    {
+     "line": 1,
+     "vary": "ring",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.4
+       ],
+       [
+        3,
+        0.56
+       ],
+       [
+        4,
+        0.4
+       ],
+       [
+        7,
+        0.66
+       ],
+       [
+        8,
+        0.46
+       ],
+       [
+        11.5,
+        0.72
+       ],
+       [
+        11.9375,
+        0.5
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.78
+       ],
+       [
+        8,
+        0.84
+       ],
+       [
+        11.75,
+        0.84
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.5
+       ],
+       [
+        6,
+        0.7
+       ],
+       [
+        11.75,
+        0.7
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.2
+       ],
+       [
+        6,
+        0.5
+       ],
+       [
+        11.75,
+        0.4
+       ]
+      ],
+      "accent": 0.85,
+      "volume": 0.92,
+      "delayMix": [
+       [
+        0,
+        0.25
+       ],
+       [
+        10,
+        0.25
+       ],
+       [
+        11.75,
+        0
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Bent",
+   "bars": 8,
+   "beat": "bent",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "bent",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.84
+       ],
+       [
+        2,
+        0.84
+       ],
+       [
+        3,
+        0.95
+       ],
+       [
+        6.5,
+        0.95
+       ],
+       [
+        7.5,
+        0.84
+       ],
+       [
+        7.9375,
+        0.56
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.9
+       ],
+       [
+        3,
+        0.95
+       ],
+       [
+        7,
+        0.95
+       ],
+       [
+        7.9375,
+        0.8
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.8
+       ],
+       [
+        7.75,
+        0.88
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.55
+       ],
+       [
+        3,
+        0.72
+       ],
+       [
+        7.75,
+        0.72
+       ]
+      ],
+      "accent": 1,
+      "volume": 1
+     }
+    },
+    {
+     "line": 1,
+     "vary": "ring",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.56
+       ],
+       [
+        7.75,
+        0.56
+       ]
+      ],
+      "resonance": 0.72,
+      "envMod": 0.6,
+      "decay": 0.2,
+      "volume": 0.88,
+      "delayMix": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "True",
+   "bars": 12,
+   "beat": "true",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "kink",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.56
+       ],
+       [
+        2,
+        0.48,
+        "jump"
+       ],
+       [
+        4,
+        0.54,
+        "jump"
+       ],
+       [
+        6,
+        0.44,
+        "jump"
+       ],
+       [
+        8,
+        0.5,
+        "jump"
+       ],
+       [
+        10,
+        0.38,
+        "jump"
+       ],
+       [
+        11.75,
+        0.38
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.76
+       ],
+       [
+        11.75,
+        0.64
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.6
+       ],
+       [
+        4,
+        0.45
+       ],
+       [
+        11.75,
+        0.45
+       ]
+      ],
+      "decay": [
+       [
+        0,
+        0.5
+       ],
+       [
+        4,
+        0.35
+       ],
+       [
+        11.75,
+        0.35
+       ]
+      ],
+      "accent": 0.75,
+      "volume": 0.9
+     }
+    },
+    {
+     "line": 1,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.5
+       ],
+       [
+        11.75,
+        0.3
+       ]
+      ],
+      "decay": 0.12,
+      "volume": 0.8,
+      "delayMix": [
+       [
+        0,
+        0
+       ],
+       [
+        11.5,
+        0
+       ],
+       [
+        11.75,
+        0.55,
+        "jump"
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Snap back",
+   "bars": 4,
+   "beat": "snap",
+   "voices": [
+    {
+     "line": 0,
+     "vary": "bare",
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.3
+       ],
+       [
+        3.75,
+        0.24
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.64
+       ],
+       [
+        2,
+        0.8
+       ],
+       [
+        3.75,
+        0.7
+       ]
+      ],
+      "decay": 0.7,
+      "delayMix": 0.3
+     }
+    }
+   ]
+  },
+  {
+   "name": "Scale",
+   "bars": 8,
+   "beat": "scale",
+   "voices": [
+    {
+     "line": 0,
+     "knobs": {
+      "cutoff": [
+       [
+        0,
+        0.26
+       ],
+       [
+        4,
+        0.18
+       ],
+       [
+        7.75,
+        0.06
+       ]
+      ],
+      "resonance": [
+       [
+        0,
+        0.7
+       ],
+       [
+        7.75,
+        0.5
+       ]
+      ],
+      "envMod": [
+       [
+        0,
+        0.45
+       ],
+       [
+        7.75,
+        0.15
+       ]
+      ],
+      "decay": 0.4,
+      "delayMix": [
+       [
+        0,
+        0.1
+       ],
+       [
+        6,
+        0.3
+       ],
+       [
+        7.75,
+        0.5
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

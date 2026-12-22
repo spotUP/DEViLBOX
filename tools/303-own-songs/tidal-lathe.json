@@ -1,0 +1,98 @@
+{
+  "name": "Tidal Lathe",
+  "id": "own-tidal-lathe",
+  "title": "Tidal Lathe",
+  "author": "DEViLBOX",
+  "bpm": 130,
+  "description": "Hypnotic deep acid: one square-wave TB-303 playing a 12-step loop over a four-to-the-floor TR-909, so the line starts a beat earlier in every bar and its single accent walks across the kick, meeting it again every three bars. A rimshot keeps the line's three-beat cycle, a one-note square riff marks where the bar is. Almost nothing changes for long stretches: one knob moves at a time, slowly, and the peak is twelve bars where the filter is finally open. Line, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
+  "kit": "TR909",
+  "drumSwing": [0, 0, 1, 0],
+  "drumLevels": [100, 70, 55, 60],
+  "lines": [
+    {
+      "name": "TB-303",
+      "sheet": "D2/T . D2 F2/S D2 . A1 D2/A . C2/S D2 .",
+      "tb303": { "oscillator": { "type": "square", "waveformBlend": 1 }, "delay": { "enabled": true, "mix": 0, "time": 3, "feedback": 0.5 } },
+      "variations": {
+        "lift": { "repeat": 4, "steps": { "2.6": "D2", "4.9": "D3" } },
+        "sparse": { "repeat": 2, "steps": { "1.7": ".", "2.3": ".", "2.10": "C2" } },
+        "crest": { "repeat": 2, "steps": { "1.9": "D3/A", "2.6": "D3", "2.9": "D3/A" } }
+      }
+    }
+  ],
+  "parts": [
+    { "kind": "melody", "sound": "CalfMono/Square Lead", "volume": -14, "effect": "echo", "play": {
+      "Race": [". . . . . . A-4:36 . . . . . . . . . | . . . . . . . . . . . . . . . ."],
+      "Spring tide": [". . . . . . A-4:40 . . . . . . . . . | . . . . . . . . . . A-4:28 . . . . ."],
+      "Crest": [". . . . . . A-4:44 . . . . . . . . . | . . . . . . A-4:36 . . . A-4:28 . . . . ."]
+    } }
+  ],
+  "beats": {
+    "kick": ["k---k---k---k---/8555755585557555"],
+    "hat": ["k---k---k---k---/8555755585557555", "", "--h---h---h---h-/5545556555455565"],
+    "flood": ["k---k---k---k---/8555755585557555", "", "h-hhh-hhh-hhh-hh/4253425342534264", "--r--------r/557555555556"],
+    "eddy": ["", "", "h-hhh-hhh-hhh-hh/3242324232423253", "--r--------r/557555555556"],
+    "race": ["k---k---k---k---/9555755585557555", "------------c---/5555555555557555", "h-ohh-hhh-ohh-hh/4273425342734264", "--r--------r/557555555556"],
+    "stand": ["k---k---k---k---/8555755585557555"],
+    "spring": ["k---k---k---k---/9555755585557555", "----c-------c---/5555755555558555", "h-ohh-ohh-ohh-oh/4273427342734274", "--r--------r/557555555556"],
+    "crest": ["k---k---k---k---/9555855595558555", "----c-------c---/5555855555559555", "h-ohh-ohh-ohh-oh/5284528452845285", "R-R-R-R-R-R-/756575657565"],
+    "neap": ["", "", "--h---h---h---h-/5545556555455565", "--r--------r/556555555555"]
+  },
+  "sections": [
+    { "name": "Slack water", "bars": 12, "beat": "kick", "voices": [ { "line": 0, "knobs": {
+      "cutoff": [[0, 0.2], [6, 0.26], [9, 0.22], [11.75, 0.3]],
+      "resonance": 0.45, "envMod": [[0, 0.2], [6, 0.2], [11.75, 0.34]],
+      "decay": 0.35, "accent": 0.6, "volume": 0.8, "delayMix": 0.1 } } ] },
+    { "name": "First turn", "bars": 12, "beat": "hat", "voices": [ { "line": 0, "knobs": {
+      "cutoff": 0.3,
+      "resonance": [[0, 0.45], [5, 0.64], [9, 0.52], [11.75, 0.58]],
+      "delayMix": [[0, 0.1], [11.5, 0.1], [11.75, 0.4, "jump"]] } } ] },
+    { "name": "Flood", "bars": 24, "beat": "flood", "voices": [ { "line": 0, "vary": "lift", "knobs": {
+      "cutoff": [[0, 0.3], [9, 0.44], [15, 0.36], [23.75, 0.42]],
+      "envMod": [[0, 0.34], [12, 0.34], [18, 0.48], [23.75, 0.48]],
+      "decay": [[0, 0.35], [15, 0.35], [21, 0.5]],
+      "accent": 0.7, "volume": 0.85, "delayMix": 0.1 } } ] },
+    { "name": "Eddy", "bars": 12, "beat": "eddy", "voices": [ { "line": 0, "vary": "sparse", "knobs": {
+      "cutoff": [[0, 0.42], [6, 0.24], [11, 0.24], [11.9375, 0.44]],
+      "resonance": [[0, 0.58], [6, 0.78], [11.75, 0.78]],
+      "decay": [[0, 0.5], [3, 0.75], [11.75, 0.75]],
+      "delayMix": [[0, 0.1], [3, 0.3], [9, 0.3], [11.75, 0.1]] } } ] },
+    { "name": "Race", "bars": 24, "beat": "race", "voices": [ { "line": 0, "vary": "lift", "knobs": {
+      "cutoff": [[0, 0.42], [6, 0.42], [12, 0.52], [18, 0.48], [23.75, 0.56]],
+      "resonance": [[0, 0.66], [12, 0.66], [23.75, 0.6]],
+      "envMod": [[0, 0.48], [9, 0.56], [23.75, 0.56]],
+      "decay": [[0, 0.45], [23.75, 0.4]],
+      "accent": 0.75, "volume": 0.9 } } ] },
+    { "name": "Stand", "bars": 12, "beat": "stand", "voices": [ { "line": 0, "knobs": {
+      "cutoff": 0.46,
+      "envMod": [[0, 0.3], [5, 0.72], [8, 0.4], [11, 0.66], [11.75, 0.5]],
+      "resonance": [[0, 0.6], [9, 0.6], [11.75, 0.7]],
+      "delayMix": [[0, 0.1], [11.5, 0.1], [11.75, 0.45, "jump"]] } } ] },
+    { "name": "Spring tide", "bars": 24, "beat": "spring", "voices": [ { "line": 0, "vary": "lift", "knobs": {
+      "cutoff": [[0, 0.5], [6, 0.56], [12, 0.56], [18, 0.66], [23.5, 0.7], [23.9375, 0.56]],
+      "resonance": [[0, 0.7], [12, 0.7], [21, 0.8], [23.75, 0.8]],
+      "envMod": [[0, 0.5], [15, 0.5], [23.75, 0.62]],
+      "decay": [[0, 0.42], [12, 0.42], [18, 0.55]],
+      "accent": 0.82, "volume": 0.95, "delayMix": 0.08 } } ] },
+    { "name": "Crest", "bars": 12, "beat": "crest", "voices": [ { "line": 0, "vary": "crest", "knobs": {
+      "cutoff": [[0, 0.78], [3, 0.78], [6, 0.88], [10, 0.88], [11.75, 0.7]],
+      "resonance": [[0, 0.86], [6, 0.9], [10, 0.9], [11.75, 0.8]],
+      "envMod": [[0, 0.62], [3, 0.74], [11.75, 0.74]],
+      "decay": [[0, 0.6], [6, 0.76], [11.75, 0.76]],
+      "accent": 0.95, "volume": 1 } } ] },
+    { "name": "Ebb", "bars": 24, "beat": "race", "voices": [ { "line": 0, "vary": "lift", "knobs": {
+      "cutoff": [[0, 0.6], [6, 0.5], [12, 0.5], [18, 0.4], [23.75, 0.36]],
+      "resonance": [[0, 0.74], [9, 0.66], [23.75, 0.6]],
+      "envMod": [[0, 0.6], [6, 0.46], [23.75, 0.4]],
+      "decay": [[0, 0.55], [6, 0.4], [23.75, 0.4]],
+      "accent": 0.72, "volume": 0.9, "delayMix": [[0, 0.08], [12, 0.08], [23.75, 0.2]] } } ] },
+    { "name": "Neap", "bars": 12, "beat": "neap", "voices": [ { "line": 0, "vary": "sparse", "knobs": {
+      "cutoff": [[0, 0.36], [6, 0.26], [11.75, 0.3]],
+      "resonance": [[0, 0.6], [6, 0.72], [11.75, 0.6]],
+      "decay": [[0, 0.5], [3, 0.7], [11.75, 0.7]], "delayMix": 0.3 } } ] },
+    { "name": "Out", "bars": 12, "beat": "kick", "voices": [ { "line": 0, "knobs": {
+      "cutoff": [[0, 0.3], [6, 0.2], [11.75, 0.08]],
+      "envMod": [[0, 0.4], [11.75, 0.18]],
+      "decay": 0.4, "delayMix": [[0, 0.2], [9, 0.2], [11.75, 0.5]] } } ] }
+  ]
+}
