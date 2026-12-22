@@ -15,6 +15,8 @@ vi.mock('@/engine/klystrack/KlysEngine', () => ({
   },
 }));
 
+// The app registers the instrument store before anything renders: main.tsx -> App.tsx -> stores/index.ts.
+import '@stores/useInstrumentStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { flushKlysInstrumentEdits } from '../klysInstrumentEdit';
 import { klysProgramCellChange } from '../klysProgramAdapter';

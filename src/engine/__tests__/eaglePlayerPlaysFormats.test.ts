@@ -148,7 +148,13 @@ vi.mock('@lib/import/formats/UADEParser', () => ({
 }));
 
 describe('the default load plays on EaglePlayer', () => {
-  beforeAll(async () => { await import('@/lib/import/parseModuleToSong'); }, 240_000);
+  // The first case of a cold run otherwise loads all of this inside its own 60 s limit.
+  beforeAll(async () => {
+    await Promise.all([
+      import('@/lib/import/parseModuleToSong'), import('../replayer/NativeEngineRouting'), import('../replayer/wasmEngineRegistry'),
+      import('@/stores/useFormatStore'), import('@/stores/useSettingsStore'), import('@/stores/useTransportStore'), import('@/lib/tracker/subsongSwitch'),
+    ]);
+  }, 240_000);
 
   it.each(FORMATS.filter((f) => f.isDefault))('$label: parseModuleToSong carries the module, the router picks EaglePlayer', async (fmt) => {
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');

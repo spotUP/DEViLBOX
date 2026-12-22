@@ -38,8 +38,8 @@ vi.mock('@/lib/song/applySong', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/song/applySong')>();
   return { ...real, applySong: vi.fn(real.applySong) };
 });
-// The scan, counted; a UADE scan is not available in node, so the "several
-// subsongs" a real choice needs is injected into the real scan's result.
+// The scan, counted; a UADE scan is not available in node, so a file with
+// several subsongs is one injected into the real scan's result.
 vi.mock('@/lib/import/prepareModuleImport', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/import/prepareModuleImport')>();
   return {
@@ -60,6 +60,8 @@ const modBytes = (): ArrayBuffer => {
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
 const modFile = (): File => new File([modBytes()], 'a sleep so deep.mod');
+/** An Infogrames tune dropped without its partner file bob4e.ins: a real choice. */
+const loneTune = (): File => new File([new Uint8Array(readFileSync(resolve(ROOT, 'public/data/songs/infogrames/bob4e.dum')))], 'bob4e.dum');
 
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -100,7 +102,12 @@ describe('interactive open: a drop, the import dialog only for a real choice', {
     const { openSong, applySong, scan } = await sentinels();
     openSong.mockClear(); applySong.mockClear(); scan.mockClear();
   });
-  afterEach(() => { cleanup(); useImportRequestStore.setState({ request: null }); });
+  afterEach(async () => {
+    // applySong was called, not finished: an open still running would show its panel in the next test.
+    await waitFor(() => expect(useSongLoadStore.getState().depth).toBe(0), { timeout: 60000 });
+    cleanup();
+    useImportRequestStore.setState({ request: null });
+  }, 70000);
 
   it('a plain module opens at once: no dialog, one open, one scan, classic editor', async () => {
     const failures = await mountDropTarget();
@@ -116,11 +123,24 @@ describe('interactive open: a drop, the import dialog only for a real choice', {
     expect(failures).toEqual([]);
   });
 
-  it('a file with several subsongs asks first; Import opens it through openSong without a second scan and writes no format engine setting', async () => {
+  // Owner 2026-11-12 (648a8d60cb): subsongs switch live, so tunes alone are no choice at load.
+  it('a file with several subsongs opens at once: no dialog, one scan', async () => {
     inject.subsongs = 3;
-    const engineBefore = JSON.stringify(useSettingsStore.getState().formatEngine);
     const failures = await mountDropTarget();
     drop(modFile());
+    const { applySong, scan } = await sentinels();
+    await waitFor(() => expect(applySong).toHaveBeenCalledTimes(1), { timeout: 100000 });
+
+    expect(screen.queryByRole('button', { name: 'Load' })).toBeNull();
+    expect(useImportRequestStore.getState().request).toBeNull();
+    expect(scan).toHaveBeenCalledTimes(1);
+    expect(failures).toEqual([]);
+  });
+
+  it('a file without its partner file asks first; Load opens it through openSong without a second scan and writes no format engine setting', async () => {
+    const engineBefore = JSON.stringify(useSettingsStore.getState().formatEngine);
+    const failures = await mountDropTarget();
+    drop(loneTune());
     const importButton = await screen.findByRole('button', { name: 'Load' }, { timeout: 100000 });
     const { openSong, applySong, scan } = await sentinels();
     await waitFor(() => expect((importButton as HTMLButtonElement).disabled).toBe(false), { timeout: 100000 });
@@ -136,9 +156,8 @@ describe('interactive open: a drop, the import dialog only for a real choice', {
   });
 
   it('Cancel on the dialog opens nothing and reports no error', async () => {
-    inject.subsongs = 3;
     const failures = await mountDropTarget();
-    drop(modFile());
+    drop(loneTune());
     const cancel = await screen.findByRole('button', { name: 'Cancel' }, { timeout: 100000 });
     const { applySong } = await sentinels();
     fireEvent.click(cancel);

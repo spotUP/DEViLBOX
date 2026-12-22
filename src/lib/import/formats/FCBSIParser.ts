@@ -67,7 +67,7 @@ function readFcBsi(nuade: NuadeModule, buffer: ArrayBuffer, filename: string): T
   const clock = makeRowClock([{ tick: 0, speed }]);
   const numPatterns = Math.ceil(clock.rowsForTicks(endTick) / ROWS);
   // shift: grid note minus stored note (byte + 1); maxStored: the highest stored note the transpose leaves room for.
-  const cells = new Map<number, { at: number; shift: number | null; maxStored: number }>();
+  const cells = new Map<number, { at: number; shift: number | null; maxStored: number; sounds: boolean }>();
   const key = (pat: number, row: number, ch: number) => (pat * ROWS + row) * CHANNELS + ch;
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, pat) => ({
     id: `pattern-${pat}`,
@@ -89,12 +89,16 @@ function readFcBsi(nuade: NuadeModule, buffer: ArrayBuffer, filename: string): T
   for (const e of w.notes) {
     const { row: r, offset } = clock.tickToRow(e.tick - first);
     const pat = Math.floor(r / ROWS), row = r % ROWS;
-    if (cells.has(key(pat, row, e.voice))) continue; // a step shorter than the row: the voice's first note keeps the cell
+    // Steps shorter than the row put several notes of a voice in one cell: the first one heard keeps it. The replayer
+    // starts nothing for a note on an empty instrument (fcbsi_start_note: length 0), so such a note gives way.
+    const sounds = !!w.samples[e.instrument];
+    const taken = cells.get(key(pat, row, e.voice));
+    if (taken && (taken.sounds || !sounds)) continue;
     const stored = e.byte + 1;
     const heard = periodToGridNote(e.period);
     const shift = heard !== 0 ? heard - stored : null;
-    cells.set(key(pat, row, e.voice), { at: e.at, shift, maxStored: Math.min(NOTE_BYTES, MAX_INDEX - e.transpose + 1) });
-    const cell = patterns[pat].channels[e.voice].rows[row];
+    cells.set(key(pat, row, e.voice), { at: e.at, shift, maxStored: Math.min(NOTE_BYTES, MAX_INDEX - e.transpose + 1), sounds });
+    const cell = patterns[pat].channels[e.voice].rows[row] = emptyCell();
     cell.note = heard !== 0 ? heard : stored;
     cell.instrument = e.instrument + 1; // display only: the instrument is its own pattern byte
     setNoteDelay(cell, offset);

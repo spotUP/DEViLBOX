@@ -171,6 +171,10 @@ export async function makeDubBusRig(seconds: number): Promise<DubBusRig> {
   // the Sub Bass Bed behind it rendered silence (since 60ee5cc96).
   _setSoundingForTest(false);
   const ctx = new OfflineAudioContext(2, Math.round(seconds * RIG_SAMPLE_RATE), RIG_SAMPLE_RATE);
+  // Only the rig resumes: an engine that finds the context suspended between two steps calls resume()
+  // (FurnaceDispatch does), the render ran on early and the rig's own resume was then an InvalidStateError.
+  const resumeRender = ctx.resume.bind(ctx);
+  ctx.resume = async () => {};
   Tone.setContext(ctx);
   // Engines that build on the app's context (the dub siren synth) build on the rig's.
   setDevilboxAudioContext(ctx as unknown as AudioContext);
@@ -202,7 +206,7 @@ export async function makeDubBusRig(seconds: number): Promise<DubBusRig> {
       ctx.suspend(t).then(async () => {
         vi.advanceTimersByTime(stepSec * 1000);
         await settleMessages(runDue(t));
-        await ctx.resume();
+        await resumeRender();
       }, (err: unknown) => { suspendFailure = err; });
     }
     // node-web-audio-api registers a suspend asynchronously: one started in

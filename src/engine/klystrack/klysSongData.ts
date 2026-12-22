@@ -5,11 +5,15 @@
  * whichever ran last decided whether the instrument editor worked.
  */
 import { useFormatStore } from '@stores/useFormatStore';
-import { useInstrumentStore } from '@stores/useInstrumentStore';
+import type { useInstrumentStore as InstrumentStoreType } from '@stores/useInstrumentStore';
+import { getInstrumentStoreRef } from '@stores/storeAccess';
 import type { KlysNativeData, KlysNativeInstrument } from '@/types/tracker';
 import { KlysEngine, type KlysSongData } from './KlysEngine';
 import { klysStubInstrument } from '@/lib/import/formats/KlysParser';
 import { klysInstrumentId } from './klysInstrumentFields';
+
+/** Late bound: KlysSynth reaches this module, and a static store import would close the store import cycle. */
+const instrumentState = () => getInstrumentStoreRef().getState() as ReturnType<typeof InstrumentStoreType.getState>;
 
 type EngineInstrument = NonNullable<KlysSongData['instruments'][number]>;
 
@@ -69,7 +73,7 @@ export function applyKlysSongData(data: KlysSongData): void {
     useFormatStore.setState({ klysNative, klysInstrumentUndoStack: [], klysInstrumentRedoStack: [] });
   }
   // The instrument list shows the file's names: an unnamed instrument stays empty (the list shows its number).
-  const { instruments, updateInstrument } = useInstrumentStore.getState();
+  const { instruments, updateInstrument } = instrumentState();
   klysNative.instruments.forEach((inst, index) => {
     const config = instruments.find((c) => c.id === klysInstrumentId(index));
     if (config && config.name !== inst.name) updateInstrument(config.id, { name: inst.name });

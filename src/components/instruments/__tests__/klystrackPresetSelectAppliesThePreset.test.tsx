@@ -69,8 +69,9 @@ describe('the klystrack preset select', () => {
     await screen.findByRole('slider', { name: /^Cutoff/ }, { timeout: 30_000 });
     expect(seen.controlsRendered, 'sentinel: KlysControls ran').toBeGreaterThanOrEqual(1);
 
-    // The select: one entry per preset of the bank.
-    const trigger = screen.getAllByRole('button').find((b) => b.textContent === `Presets (${KLYS_PRESETS.length})` || b.textContent === instrument.name)!;
+    // The select: one entry per preset of the bank. It shows the instrument's name, or the bank size for an unnamed one
+    // (an empty name must not match: the Monophonic switch before it is a button without text).
+    const trigger = screen.getAllByRole('button').find((b) => b.textContent === (instrument.name || `Presets (${KLYS_PRESETS.length})`))!;
     expect(trigger, 'the preset select is on the editor header').toBeDefined();
     await act(async () => { fireEvent.click(trigger); });
     expect(screen.getAllByText(`Presets (${KLYS_PRESETS.length})`, { exact: false }).length, 'the opened list is headed with the bank size').toBeGreaterThanOrEqual(2);

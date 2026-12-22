@@ -55,7 +55,7 @@ const RATE_STEP = 60 / 140 / 4;
 const START = 0.1;
 const NOTES = 12;
 
-async function render(config: WobbleBassConfig, play: 'held' | 'sixteenths', from: WobbleBassConfig = config): Promise<Float32Array> {
+async function render(config: WobbleBassConfig, play: 'held' | 'sixteenths', from: WobbleBassConfig = config, heldSeconds = 1.75): Promise<Float32Array> {
   const buf = await Tone.Offline(({ transport }) => {
     transport.bpm.value = 140;
     const wb = factory.createWobbleBass({ id: 1, synthType: 'WobbleBass', wobbleBass: from } as never) as unknown as Wobble;
@@ -63,7 +63,7 @@ async function render(config: WobbleBassConfig, play: 'held' | 'sixteenths', fro
     if (from !== config) wb.applyConfig(config);
     if (play === 'held') wb.triggerAttack('A2', START, 1);
     else for (let i = 0; i < NOTES; i++) wb.triggerAttackRelease('A2', RATE_STEP * 0.6, START + i * RATE_STEP, 1);
-  }, play === 'held' ? START + 1.75 : START + NOTES * RATE_STEP, 1, 44100);
+  }, play === 'held' ? START + heldSeconds : START + NOTES * RATE_STEP, 1, 44100);
   return buf.getChannelData(0);
 }
 
@@ -181,6 +181,31 @@ function measure(held: Float32Array, line: Float32Array) {
   };
 }
 
+/** Presets the owner passed by ear on 2026-12-21 although their filter moves less than MIN_DEPTH of Classic Wobble. */
+const PASSED_BY_EAR = new Set(['Jungle Sub Roll', '2-Step Organ Bass', 'Electro Zap', 'Techno Rumble', 'Glass Movement']);
+const MIN_DEPTH = 0.6;
+/** A preset without LFO is a pluck: its brightness must fall this many octaves in the first 0.4 s. */
+const MIN_NOTE_SWEEP = 1.2;
+
+/** Octaves of brightness movement: inside one LFO cycle (median of the cycles), or over the note when the LFO is off. */
+async function depth(config: WobbleBassConfig): Promise<number> {
+  if (!config.wobbleLFO.enabled) {
+    const x = await render(config, 'held');
+    const note = Array.from({ length: 40 }, (_, i) => brightness(x, START + 0.003 + i * 0.01, 1024));
+    return Math.max(...note.slice(0, 20)) - Math.min(...note);
+  }
+  const { lfoRate } = factory.wobbleFilterModulation(config, 140);
+  // Sample and hold takes one random step per cycle: four steps are one movement.
+  const cycle = (config.wobbleLFO.shape === 'sample_hold' ? 4 : 1) / lfoRate;
+  const seconds = Math.min(14, Math.max(1.75, 0.35 + 2 * cycle));
+  const x = await render(config, 'held', config, seconds);
+  const cycles: number[] = [];
+  for (let t = START + 0.3; t + cycle + 0.024 <= START + seconds; t += cycle) {
+    cycles.push(spread(Array.from({ length: 40 }, (_, i) => brightness(x, t + (i * cycle) / 40, 1024))));
+  }
+  return cycles.sort((a, b) => a - b)[cycles.length >> 1];
+}
+
 const report = (line: string) => { if (process.env.WOBBLE_TABLE) appendFileSync(process.env.WOBBLE_TABLE, line + '\n'); };
 
 describe('Wobble Bass presets', () => {
@@ -248,6 +273,31 @@ describe('Wobble Bass presets', () => {
         wrong.push(`${name}: no psy snap (mids fall ${m.shut.toFixed(1)} dB in 36 ms, ${m.gap.toFixed(0)} dB between 16ths)`);
       }
     }
+    expect(wrong).toEqual([]);
+  }, 900000);
+
+  // Owner 2026-12-21: "some move but its definitely far from wobble and some still sound pretty flat".
+  it('every preset wobbles at least 60 % as deep per LFO cycle as Classic Wobble', async () => {
+    const classic = await depth(presets.find((p) => p.name === 'Classic Wobble')!.updates.wobbleBass);
+    report(`depth Classic Wobble | ${classic.toFixed(2)}`);
+    const wrong: string[] = [];
+    for (const { name, updates } of presets) {
+      const { wobbleLFO } = updates.wobbleBass;
+      const d = await depth(updates.wobbleBass);
+      report(`depth ${name} | ${d.toFixed(2)}`);
+      if (PASSED_BY_EAR.has(name)) continue;
+      // Psy Twister's 16ths change step by step while the filter snaps shut inside each note: its 16ths must differ.
+      if (name === 'Psy Twister') {
+        const line = await render(updates.wobbleBass, 'sixteenths');
+        const { vary } = measure(line, line);
+        report(`vary ${name} | ${vary.toFixed(2)}`);
+        if (vary < 0.5) wrong.push(`${name}: 16ths differ by only ${vary.toFixed(2)} octaves`);
+        continue;
+      }
+      const min = wobbleLFO.enabled ? classic * MIN_DEPTH : MIN_NOTE_SWEEP;
+      if (d < min) wrong.push(`${name}: moves ${d.toFixed(2)} octaves, needs ${min.toFixed(2)}`);
+    }
+    expect(classic).toBeGreaterThan(2);
     expect(wrong).toEqual([]);
   }, 900000);
 });

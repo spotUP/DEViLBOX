@@ -16,7 +16,8 @@
  * animation frame (docs/CONTROL_PATTERNS.md: rAF-batched store write; one undo entry per gesture frame).
  */
 import { useFormatStore } from '@stores/useFormatStore';
-import { useInstrumentStore } from '@stores/useInstrumentStore';
+import type { useInstrumentStore as InstrumentStoreType } from '@stores/useInstrumentStore';
+import { getInstrumentStoreRef } from '@stores/storeAccess';
 import { KlysEngine } from '@/engine/klystrack/KlysEngine';
 import type { KlysNativeInstrument, KlysNativeWavetable } from '@/types/tracker';
 import { klysInstrumentToEngine, klysNativeWithSongData } from '@/engine/klystrack/klysSongData';
@@ -38,6 +39,9 @@ import {
   type KlysMemberKey,
 } from '@/engine/klystrack/klysInstrumentFields';
 
+/** Late bound: KlysSynth reaches this module, and a static store import would close the store import cycle. */
+const instrumentState = () => getInstrumentStoreRef().getState() as ReturnType<typeof InstrumentStoreType.getState>;
+
 type Inst = KlysNativeInstrument;
 
 /** Edits made since the last animation frame, per instrument: the working copy the next edit builds on. */
@@ -48,7 +52,7 @@ const clone = (i: Inst): Inst => ({ ...i, adsr: { ...i.adsr }, fm: { ...i.fm, ad
 
 /** The instrument-list entry of slot `index`. */
 function configOf(index: number) {
-  return useInstrumentStore.getState().instruments.find((c) => c.id === klysInstrumentId(index));
+  return instrumentState().instruments.find((c) => c.id === klysInstrumentId(index));
 }
 
 /**
@@ -94,7 +98,7 @@ export function flushKlysInstrumentEdits(): void {
   const queued = [...pending];
   pending.clear();
   for (const [index, inst] of queued) {
-    if (isStandaloneKlysInstrument(index)) useInstrumentStore.getState().updateInstrument(klysInstrumentId(index), { klystrack: inst });
+    if (isStandaloneKlysInstrument(index)) instrumentState().updateInstrument(klysInstrumentId(index), { klystrack: inst });
     else useFormatStore.getState().setKlysInstrument(index, inst);
   }
 }
@@ -197,7 +201,7 @@ export function renameKlysInstrument(index: number, name: string): void {
   queue(index, { ...inst, name: clipped });
   if (isStandaloneKlysInstrument(index)) sendStandalone({ ...inst, name: clipped });
   else songEngine()?.setInstrumentName(index, clipped);
-  useInstrumentStore.getState().updateInstrument(klysInstrumentId(index), { name: clipped });
+  instrumentState().updateInstrument(klysInstrumentId(index), { name: clipped });
 }
 
 /** Send every difference between two states of one instrument to the engine. */
@@ -218,7 +222,7 @@ function applyHistory(entry: { index: number; before: Inst; after: Inst } | null
   if (!entry) return;
   const [from, to] = direction === 'undo' ? [entry.after, entry.before] : [entry.before, entry.after];
   sendDiff(entry.index, from, to);
-  if (from.name !== to.name) useInstrumentStore.getState().updateInstrument(klysInstrumentId(entry.index), { name: to.name });
+  if (from.name !== to.name) instrumentState().updateInstrument(klysInstrumentId(entry.index), { name: to.name });
 }
 
 export function undoKlysInstrumentEdit(): void {
@@ -248,7 +252,7 @@ function replaceKlysInstrument(index: number, value: Readonly<Inst>): void {
   queue(index, next);
   if (isStandaloneKlysInstrument(index)) sendStandalone(next);
   else songEngine()?.setInstrumentData(index, klysInstrumentToEngine(next));
-  useInstrumentStore.getState().updateInstrument(klysInstrumentId(index), { name: next.name });
+  instrumentState().updateInstrument(klysInstrumentId(index), { name: next.name });
 }
 
 /** Wavetable entries a klystrack song can hold (CYD_WAVE_MAX_ENTRIES); native klystrack edits any of them. */
@@ -298,7 +302,7 @@ function applyTableReply(data: KlysSongData | null): boolean {
   // (klysNativeWithSongData keeps an 'edited' song's store instruments, which would hide the resize).
   const next = { ...klysNativeWithSongData({ ...native, instrumentsFrom: 'engine' }, data), instrumentsFrom: native.instrumentsFrom === 'edited' ? 'edited' as const : 'engine' as const };
   useFormatStore.setState({ klysNative: next });
-  const store = useInstrumentStore.getState();
+  const store = instrumentState();
   const template = configOf(0);
   next.instruments.forEach((inst, index) => {
     const id = klysInstrumentId(index);

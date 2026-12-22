@@ -33,7 +33,9 @@ describe('Future Composer BSI grid and export', () => {
     expect(song.patterns.length * 64 * speed).toBeGreaterThanOrEqual(last.tick + last.ticks - first);
     expect((song.patterns.length - 1) * 64 * speed).toBeLessThan(last.tick + last.ticks - first);
     const seen = new Set<string>();
-    for (const n of w.notes) {
+    // A cell with several notes of a voice holds the first one the replayer starts: a note on an empty instrument is silent.
+    const heardFirst = [...w.notes.filter((n) => w.samples[n.instrument]), ...w.notes.filter((n) => !w.samples[n.instrument])];
+    for (const n of heardFirst) {
       const r = Math.floor((n.tick - first) / speed), offset = (n.tick - first) % speed;
       if (seen.has(`${r}:${n.voice}`)) continue;
       seen.add(`${r}:${n.voice}`);

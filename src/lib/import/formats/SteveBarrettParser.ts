@@ -484,6 +484,8 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
     initialBPM: m && steveBarrettTickHz(buf, m) === 100 ? 250 : 125,
     linearPeriods: false,
     uadePlayerTickGrid: true,
+    // The player's first interrupt only takes the start request (start_song); row 0 plays on the second.
+    uadePlayerFirstTick: 1,
     ...(layout ? { uadeVariableLayout: layout } : {}),
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,

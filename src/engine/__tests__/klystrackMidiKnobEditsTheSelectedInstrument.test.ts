@@ -19,6 +19,8 @@ vi.mock('@/utils/audio-context', () => ({
   getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect() {}, disconnect() {} }) }),
 }));
 
+// The app registers the instrument store before anything renders: main.tsx -> App.tsx -> stores/index.ts.
+import '@stores/useInstrumentStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { KlysSynth } from '@/engine/klystrack/KlysSynth';
 import { flushKlysInstrumentEdits } from '@/components/klystrack/klysInstrumentEdit';

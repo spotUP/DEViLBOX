@@ -36,17 +36,20 @@ vi.mock('@engine/uade/UADEEngine', () => ({
 import { openDeckTrack } from '@/lib/song/openSong';
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 
+// Rob Hubbard ST has no decoder of its own: its route always scans on UADE. (bob4e.dum stopped scanning when
+// Infogrames got a decoder in 0e586c7f73; a valid MOD opens in MODParser whatever its engine setting says.)
 const file = (): File => {
-  const p = path.resolve(__dirname, '../../../../public/data/songs/infogrames/bob4e.dum');
-  return new File([new Uint8Array(fs.readFileSync(p))], 'bob4e.dum');
+  const p = path.resolve(__dirname, '../../../../public/data/songs/rob-hubbard-st/battleships.rho');
+  return new File([new Uint8Array(fs.readFileSync(p))], 'battleships.rho');
 };
+// The first parse also loads the parser modules, which takes seconds on a busy machine.
 const until = async (cond: () => boolean): Promise<void> => {
-  for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 10));
+  for (let i = 0; i < 3000 && !cond(); i++) await new Promise((r) => setTimeout(r, 10));
   expect(cond()).toBe(true);
 };
 
 describe('a deck parse and an editor parse in flight together', () => {
-  it('scan on their own engines: the editor parse never lands on the deck engine', { timeout: 20_000 }, async () => {
+  it('scan on their own engines: the editor parse never lands on the deck engine', { timeout: 90_000 }, async () => {
     const deckOpen = openDeckTrack({ kind: 'file', file: file() }, 'A');
     await until(() => probe.deck.load.mock.calls.length === 1); // the deck scan is now awaiting
     const editorParse = parseModuleToSong(file());               // the editor parses while the deck scan is in flight
