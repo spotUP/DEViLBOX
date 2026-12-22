@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T12:00:58.995Z",
+  "generated": "2026-12-22T12:23:26.165Z",
   "perEntry": 6,
   "covered": 206,
   "entries": [
@@ -3485,6 +3485,7 @@
         ],
         "devilbox": [
           "303-Demo.dbx",
+          "Josh Wink - Higher State Of Consciousness (Two 303s).dbx",
           "afterburn-run.fur",
           "ironwing.fur"
         ],
@@ -22082,6 +22083,7 @@
     "/data/songs/devilbox": {
       "siblings": [
         "303-Demo.dbx",
+        "Josh Wink - Higher State Of Consciousness (Two 303s).dbx",
         "afterburn-run.fur",
         "ironwing.fur"
       ]
