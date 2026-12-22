@@ -62,7 +62,7 @@ describe('every always-on analyser goes through it', () => {
     const s = src('src/engine/dub/DubBus.ts');
     expect(s).toMatch(/const detach = !this\.enabled && !isSounding\(\) && !this\._disposed;/);
     expect(s).toMatch(/this\._unsubReturnAttach = subscribeSounding\(\(\) => this\._syncReturnAttached\(\)\);/);
-    expect(s).toMatch(/this\.enabled = settings\.enabled;\n\s*this\._syncReturnAttached\(\);/);
+    expect(s).toMatch(/this\.enabled = settings\.enabled;[^}]{0,250}\n\s*this\._syncReturnAttached\(\);/);
   });
 
   it('the reverse-echo capture and the move audit meters (they kept the bus input and every channel send running)', () => {

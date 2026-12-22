@@ -21,7 +21,7 @@ vi.mock('tone', () => {
     stop() { this.entry.started = false; return this; }
     dispose() { return this; }
   }
-  const context = { isOffline: false, currentTime: 0, setTimeout: () => 0 };
+  const context = { rawContext: {}, isOffline: false, currentTime: 0, setTimeout: () => 0 };
   class Gain {
     context = context;
     connect() { return this; }
