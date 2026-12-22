@@ -25,7 +25,7 @@ skipped unless named with --only; --failed re-runs only non-PASS rows). The kill
 this script started. Target (a500 = 68000/KS1.3, a1200 = AGA/68020/KS3.1) comes from
 public/amiga-adf/manifest.json by ADF file name, or --target.
 """
-import argparse, json, os, re, subprocess, sys, tempfile, time, wave, socket
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time, wave, socket
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -173,8 +173,20 @@ CRASH_CRUMBS = (b"ADRE", b"BUSE", b"PRIV", b"CHK ", b"TRPV", b"TRCE", b"UNIN", b
 CLOCKED_LENGTHS = {"Oktalyzer.adf"}
 # Ticked by the vertical blank, not a CIA timer. A PAL frame has 313 lines on the Amiga (49.92 Hz) and 312 in UADE's model
 # (custom.c, lof = 0; 50.08 Hz), so UADE's times are stretched by this much before they are compared.
-VBLANK_TICKED = {"PreTracker.adf"}
+VBLANK_TICKED = {"PreTracker.adf", "VoodooSupremeSynthesizer.adf"}
 UADE_FRAME = 313 / 312
+
+# UADE plays the Protracker 4 songs with PTK-Prowiz, which writes the loop address and length again on every row, and 0 on a
+# channel without a note yet. libpt4 writes them once. A register that gets the value it holds does not change, so for
+# these disks addresses and lengths are compared by value changes. A restarted note whose sample equals its loop is then
+# only seen in its period and volume.
+LOOP_REPEATS = {"Protracker4.adf"}
+# UADE misses some audio interrupts right after a sample start (SoundImages: 7 of 62 in 12 s), and this player writes the loop in
+# that interrupt. An Amiga raises it each time. unheard_loops() lets such a write pass only while nobody can hear it.
+LOST_LOOPS = {"SoundImages.adf"}
+# Its own song (pt4x_40.mod, 40 samples) is one UADE cannot play: it leaves out the notes of samples 32 to 40. The sweep
+# puts an ordinary MOD on a scratch copy of the disk instead.
+UADE_SONG = {"Protracker4.adf": "public/data/songs/amigaklang/Virgill-mothership.mod"}
 
 
 def clocked_miss(want, got):
@@ -227,23 +239,51 @@ def held(writes):
     return [w for i, w in enumerate(writes) if not i or w[1] != writes[i - 1][1]]
 
 
-def paula_compare(ref_log, disk_log, seconds, clocked=False, stretch=1.0):
+def unheard_loops(ref, disk, offset):
+    """The disk's writes without the loop writes (address and length) UADE leaves out although nobody can hear them: UADE
+    started a sample one tick before, and starts the next one on that channel before the sample reaches its loop."""
+    out = dict(disk)
+    for ch in range(4):
+        starts, lens = ref.get((ch, "PTR"), []), ref.get((ch, "LEN"), [])
+        drop = set()
+        for t, _ in disk.get((ch, "PTR"), []):
+            t -= offset
+            before = [i for i, (u, _) in enumerate(starts) if u < t - 0.012]
+            if not before or any(abs(u - t) <= 0.012 for u, _ in starts):
+                continue
+            i = before[-1]
+            u, following = starts[i][0], starts[i + 1][0] if i + 1 < len(starts) else None
+            words = [n for v, n in lens if abs(v - u) <= 0.001]
+            pers = [(v, p) for v, p in ref.get((ch, "PER"), []) if following and v < following and p]
+            pers = [p for v, p in pers if v > u] + [p for v, p in pers if v <= u][-1:]
+            if t - u < 0.032 and words and pers and following - u < words[0] * 2 * min(pers) / 3546895.0:
+                drop.add(t)
+        for reg in ("PTR", "LEN"):
+            out[(ch, reg)] = [(t, v) for t, v in disk.get((ch, reg), []) if not any(abs(t - offset - d) <= 0.001 for d in drop)]
+    return out
+
+
+def paula_compare(ref_log, disk_log, seconds, clocked=False, stretch=1.0, loop_repeats=False, lost_loops=False):
     """Compare all writes of the first `seconds`. The disk's start-up writes (at most 5 per register) come first."""
     ref, disk = paula_writes(ref_log, False), paula_writes(disk_log, True)
-    ref = {k: [(t * stretch, x) for t, x in v if t * stretch < seconds] for k, v in ref.items()}
+    whole = {k: [(t * stretch, x) for t, x in v] for k, v in ref.items()}
+    ref = {k: [(t, x) for t, x in v if t < seconds] for k, v in whole.items()}
     # A player whose audio interrupt repeats the volume (BenDaglish-SID) loses or gains a repeat when interrupts collide.
     # KrisHatlelid writes its note-off (volume 0, period 124) from the CIA handler and from the audio interrupt that can cut
     # into it: once or twice, whichever comes first. So both registers are compared by value changes.
     ref = {k: held(v) if k[1] in HELD else v for k, v in ref.items()}
+    if loop_repeats:
+        ref, disk = ({k: held([(0, 0)] + v)[1:] for k, v in d.items()} for d in (ref, disk))
     total = sum(len(v) for v in ref.values())
 
     def differences(offset):
         bad, ptr = [], {}
+        played = unheard_loops(whole, disk, offset) if lost_loops else disk
         for key, want in sorted(ref.items()):
             # A channel at volume 0 is silent: whatever the disk writes there before UADE's first write is start-up.
             first = want[0][0] - 0.012 if want else 0
             silent = not any(v for t, v in disk.get((key[0], "VOL"), []) if t - offset < first)
-            got = [(t - offset, v) for t, v in disk.get(key, []) if t - offset > (max(first, -0.06) if silent else -0.06)]
+            got = [(t - offset, v) for t, v in played.get(key, []) if t - offset > (max(first, -0.06) if silent else -0.06)]
             best = None
             for skip in range(6):
                 miss, now = [], held(got[skip:]) if key[1] in HELD else got[skip:]
@@ -268,6 +308,12 @@ def paula_compare(ref_log, disk_log, seconds, clocked=False, stretch=1.0):
         return {"writes": total, "bad": total, "first": "no Paula writes to compare"}
     bad = min((differences(o) for o in starts), key=len)
     return {"writes": total, "seconds": seconds, "bad": len(bad), "first": bad[0] if bad else None}
+
+
+def song_ended(ref_log, seconds):
+    """All four volumes are 0 in UADE before `seconds` and stay there: the song is over, so no audio DMA is expected later."""
+    ref = paula_writes(ref_log, False)
+    return all(v and v[-1][1] == 0 and v[-1][0] < seconds for v in (ref.get((ch, "VOL")) for ch in range(4)))
 
 
 def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0, capture=8.0, paula_ref=None):
@@ -302,8 +348,10 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
                 r["crash"] = c.decode(); r["crash_pc"] = "%08x" % rd(sock, 0x40E, 4); break
             if c == b"PLAY" and tplay is None:
                 tplay = time.time(); r["play_s"] = round(tplay - t0, 1); from_ = now()
-            if tplay and (now() - from_ > capture or time.time() - tplay > 4 * capture):
+            if tplay and now() - from_ > capture:
                 break
+            if tplay and time.time() - tplay > 4 * capture:  # a loaded Mac, or a disk that stopped
+                raise RuntimeError("only %.1f of %.0f emulated seconds in %.0f s" % (now() - from_, capture, 4 * capture))
             time.sleep(0.2)
         r["dmaconr"] = []
         if dump and (tplay or "crash" in r):  # a crash dump shows uade_regs / the stack at the fault
@@ -330,8 +378,9 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
         if paula_ref:
             time.sleep(1)  # let the emulator write its log buffer out
             r["paula"] = paula_compare(paula_ref, wav + ".paula", max(1, capture - 2), name in CLOCKED_LENGTHS,
-                                       UADE_FRAME if name in VBLANK_TICKED else 1.0)
-        dma = any(int(x, 16) & 0xF for x in r["dmaconr"])
+                                       UADE_FRAME if name in VBLANK_TICKED else 1.0, name in LOOP_REPEATS, name in LOST_LOOPS)
+        ended = paula_ref and r["paula"]["writes"] and not r["paula"]["bad"] and song_ended(paula_ref, r["paula"]["seconds"])
+        dma = ended or any(int(x, 16) & 0xF for x in r["dmaconr"])
         loud = len(per) >= 3 and all(s["peak"] > 200 for s in per[-3:])
         # With --ref the tune may end before the window: judge by per-second envelope corr (>= 0.95 wherever the reference has audio).
         cs = [c for c in (r.get("ref_delta") or {}).get("corr_per_s", []) if c is not None]
@@ -368,27 +417,50 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
     return r
 
 
-def sweep_ref(template, out, seconds):
-    """UADE register log for the song a disk was built with; None when the song is not in public/data/songs."""
+def sweep_song(template):
+    """The song to compare a disk with: the one it was built with, None when that is not in public/data/songs."""
+    if template["adf"] in UADE_SONG:
+        return os.path.join(ROOT, UADE_SONG[template["adf"]])
     want = template["provenWith"]
     for d, _, files in os.walk(os.path.join(ROOT, "public", "data", "songs")):
         if want["name"] in files and os.path.getsize(os.path.join(d, want["name"])) == want["bytes"]:
-            song = os.path.join(d, want["name"])
-            p = subprocess.run(["npx", "tsx", "tools/uade-audit/paula-log.ts", song, out, str(seconds)], cwd=ROOT,
-                               capture_output=True, text=True, timeout=300)
-            if p.returncode:
-                raise RuntimeError("UADE log failed: " + p.stderr.strip()[-300:])
-            return song
+            return os.path.join(d, want["name"])
     return None
+
+
+def uade_log(song, out, seconds):
+    p = subprocess.run(["npx", "tsx", "tools/uade-audit/paula-log.ts", song, out, str(seconds)], cwd=ROOT,
+                       capture_output=True, text=True, timeout=300)
+    if p.returncode:
+        raise RuntimeError("UADE log failed: " + p.stderr.strip()[-300:])
+
+
+def with_song(adf, template, song, out):
+    """A copy of a disk with another module in its slot, under the same file name."""
+    disk, mod = bytearray(open(adf, "rb").read()), open(song, "rb").read()
+    slot, length = template["moduleSlot"], template["moduleLengthWord"]
+    if len(mod) > slot["maxBytes"]:
+        raise RuntimeError("%s does not fit the module slot" % song)
+    disk[slot["diskOffset"]:slot["diskOffset"] + len(mod)] = mod
+    disk[length["diskOffset"]:length["diskOffset"] + length["bytes"]] = len(mod).to_bytes(length["bytes"], length["endian"])
+    path = os.path.join(out, os.path.basename(adf))
+    with open(path, "wb") as fh:
+        fh.write(disk)
+    return path
 
 
 def sweep(todo, templates, res, purpose, capture):
     for name in todo:
         t = templates[name]
         log = os.path.join(tempfile.gettempdir(), "adfbc-ref-%d.log" % os.getpid())
+        adf, copies = os.path.join(ROOT, "public", "amiga-adf", name), tempfile.mkdtemp(prefix="adfbc-copy-")
         try:
-            song = sweep_ref(t, log, capture + 4)
-            run = lambda: check(os.path.join(ROOT, "public", "amiga-adf", name), "%s %s" % (purpose, name[:-4]), t["target"],
+            song = sweep_song(t)
+            if song:
+                uade_log(song, log, capture + 4)
+            if name in UADE_SONG:
+                adf = with_song(adf, t, song, copies)
+            run = lambda: check(adf, "%s %s" % (purpose, name[:-4]), t["target"],
                                 None, False, capture=capture, paula_ref=log)
             r = (run() if song else
                  {"adf": name, "verdict": "NOSONG", "fail_reason": "song %s is not in public/data/songs" % t["provenWith"]["name"]})
@@ -400,6 +472,7 @@ def sweep(todo, templates, res, purpose, capture):
         finally:
             if os.path.exists(log):
                 os.remove(log)
+            shutil.rmtree(copies, ignore_errors=True)
         r["sha256"] = t["adfSha256"]
         res[name] = r
         json.dump(res, open(RESULTS, "w"), indent=1)

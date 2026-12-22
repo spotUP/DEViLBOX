@@ -11,6 +11,8 @@
 // carries the song's file extension (3 letters and a zero) between the length and the tune, which picks the player.
 // A third time with -DADL -DROL_EDL (public/dos/adlplay2.exe) for .rol and .edl: all players together do not fit the one
 // 64 KB segment of code. A .rol tune is followed by a uint32 length and the instrument bank (standard.bnk) its instrument names refer to.
+// A fourth time with -DADL -DTRACKERS (public/dos/adlplay3.exe) for the small tracker formats: .amd .xms .sa2 .sat .dfm .cff .mad
+// .bam .mkj .jbm .xsm .mtk .dmo.
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
@@ -127,6 +129,23 @@ namespace std { using ::memcmp; using ::memcpy; using ::strlen; }
 #define throw badSong(), (void)
 #include "edl.inc"
 #undef throw
+#elif defined(TRACKERS)
+#include "protrack.cpp"
+#include "amd.cpp"
+#include "sa2.cpp"
+#include "dfm.cpp"
+#include "cff.cpp"
+#include "mad.cpp"
+#include "bam.cpp"
+#include "mkj.cpp"
+#include "xsm.cpp"
+#include "hsc.cpp"
+#include "mtk.cpp"
+#define notetable jbm_notetable // jbm.cpp and s3m.cpp both name a file static so
+#include "jbm.cpp"
+#undef notetable
+#include "s3m.cpp"
+#include "dmo.cpp"
 #else
 #include "hsc.cpp"
 #include "lds.cpp"
@@ -209,7 +228,10 @@ static void setDivisor() {
 #ifdef ADL
   // Same rule as verify/ref-adl.cpp. LDS gives its rate as 1193182 / divisor, so rounding restores the exact divisor.
   // volatile: x87 keeps excess precision otherwise, and would round some rates to another count than the reference.
-  volatile float hz = player->getrefresh(), d = 1193182.0f / hz;
+  volatile float hz = player->getrefresh();
+  // A song may set tempo 0. As the app does (adplug_wasm.cpp): the tick length stays, and is 1/70 s before the first rate.
+  if (!(hz > 0)) { if (!divisor) divisor = 17045; return; }
+  volatile float d = 1193182.0f / hz;
   d = d + 0.5f;
   divisor = (uint32_t)d;
   if (maxPeriod == 65536 && divisor > 65536) divisor = 65536;
@@ -328,6 +350,25 @@ extern "C" void radMain() {
   tuneProvider.file = &tuneStream;
 #ifdef ADL
   Copl *opl = new (oplMem) DosOpl;
+#ifdef TRACKERS
+  const char *ext = tuneProvider.ext;
+  switch (ext[0]) {
+    case 'a': player = new CamdLoader(opl); break;
+    case 'b': player = new CbamPlayer(opl); break;
+    case 'c': player = new CcffLoader(opl); break;
+    case 'd': if (ext[1] == 'f') player = new CdfmLoader(opl); else player = new CdmoLoader(opl); break;
+    case 'j': player = new CjbmPlayer(opl); break;
+    case 'm':
+      if (ext[1] == 'a') player = new CmadLoader(opl);
+      else if (ext[1] == 'k') player = new CmkjPlayer(opl);
+      else player = new CmtkLoader(opl);
+      break;
+    case 's': player = new Csa2Loader(opl); break;
+    default: if (ext[1] == 'm') player = new CamdLoader(opl); else player = new CxsmPlayer(opl);
+  }
+  // XSM ticks 5 times a second and tracker tempos may be slow: wait in periods of at most 1/60 s, so the screen keeps moving.
+  maxPeriod = 19886;
+#else
   switch (tuneProvider.ext[0]) {
 #ifndef ROL_EDL
     case 'h': player = new ChscPlayer(opl); break;
@@ -357,6 +398,7 @@ extern "C" void radMain() {
   }
   // ROL ticks 4 to 30 times a second and EDL may be slow too: wait in periods of at most 1/60 s, so the screen keeps moving.
   maxPeriod = 19886;
+#endif
 #endif
   // OPL2 songs: an OPL3 card must leave OPL3 mode, which an earlier program may have set.
   oplWrite(0, 0x105, 0);

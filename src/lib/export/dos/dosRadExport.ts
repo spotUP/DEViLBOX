@@ -1,7 +1,7 @@
 /**
  * MS-DOS AdLib export: a player from tools/dos-rad-player with the song appended. RAD songs use Reality's RADPlayer
  * (public/dos/radplay.com), Adlib Tracker II songs a2mplay.exe, and HSC, LDS, D00, CMF and LAA songs adlplay.exe, EdLib work files
- * (EDL) and Visual Composer songs (ROL) adlplay2.exe. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
+ * (EDL) and Visual Composer songs (ROL) adlplay2.exe, and twelve small tracker formats adlplay3.exe. The driver reads its tail: "DBXR", title\0, author\0, message\0, then the tune.
  * Design: thoughts/shared/research/2026-12-12-rom-opl-dos-design.md.
  */
 /** A .COM is one 64 KB segment; the driver keeps its stack at FFFCh, so leave it 4 KB. */
@@ -75,16 +75,25 @@ export function packDosA2m(driver: Uint8Array, tune: Uint8Array, text: DosComTex
   return packDosExe(driver, tune, [], text);
 }
 
-/** adlplay.exe and adlplay2.exe play these AdPlug formats; HSC and LDS files carry no signature, so the file name decides. */
-export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00' | 'cmf' | 'laa' | 'edl' | 'rol';
+/** The formats of adlplay3.exe and how each song starts. DMO is encrypted from the first byte: the player checks it. */
+const TRACKER_SIGNATURES = {
+  amd: ['<o\xefQU\xeeRoR', 'MaDoKaN96'], xms: ['<o\xefQU\xeeRoR', 'MaDoKaN96'], sa2: ['SAdT'], sat: ['SAdT'], dfm: ['DFM\x1a'],
+  cff: ['<CUD-FM-File>'], mad: ['MAD+'], bam: ['CBMF'], mkj: ['MKJamz'], jbm: ['\x02\x00'], xsm: ['ofTAZ!'], mtk: ['mpu401tr'], dmo: [''],
+};
+type TrackerExt = keyof typeof TRACKER_SIGNATURES;
+const isTrackerExt = (ext: string): ext is TrackerExt => ext in TRACKER_SIGNATURES;
+
+/** adlplay.exe, adlplay2.exe and adlplay3.exe play these AdPlug formats; HSC and LDS files carry no signature, so the file name decides. */
+export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00' | 'cmf' | 'laa' | 'edl' | 'rol' | TrackerExt;
 
 export function adlTuneExt(fileName: string | null | undefined): AdlTuneExt | null {
-  const ext = /\.(hsc|lds|ld0|d00|cmf|laa|edl|rol)$/i.exec(fileName ?? '');
+  const ext = /\.(hsc|lds|ld0|d00|cmf|laa|edl|rol|amd|xms|sa2|sat|dfm|cff|mad|bam|mkj|jbm|xsm|mtk|dmo)$/i.exec(fileName ?? '');
   return ext ? ext[1].toLowerCase() as AdlTuneExt : null;
 }
 
 /** The player program under public/dos for a format: one 64 KB code segment does not hold all players. */
 export function adlPlayerFile(ext: AdlTuneExt): string {
+  if (isTrackerExt(ext)) return 'adlplay3.exe';
   return ext === 'edl' || ext === 'rol' ? 'adlplay2.exe' : 'adlplay.exe';
 }
 
@@ -130,8 +139,17 @@ function assertRol(tune: Uint8Array): void {
   if (!view.getUint16(44, true) || !(view.getFloat32(197, true) > 0)) throw new Error('This song has no tick rate, so it cannot play.');
 }
 
+/** AMusic keeps its signature after the 1062-byte header; the others start with theirs. MAD's tick rate is byte 187. */
+function assertTracker(tune: Uint8Array, ext: TrackerExt): void {
+  const at = ext === 'amd' || ext === 'xms' ? 1062 : 0;
+  if (!TRACKER_SIGNATURES[ext].some((sig) => String.fromCharCode(...tune.subarray(at, at + sig.length)) === sig)) {
+    throw new Error(`Not a playable ${ext.toUpperCase()} song.`);
+  }
+  if (ext === 'mad' && !tune[187]) throw new Error('This song has no tick rate, so it cannot play.');
+}
+
 /**
- * HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts and Visual Composer songs: the player + tail + tune length + file
+ * HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts, Visual Composer and small tracker songs: the player + tail + tune length + file
  * extension + the original bytes. A ROL song names its instruments only, so its instrument bank follows with its length.
  */
 export function packDosAdl(driver: Uint8Array, tune: Uint8Array, ext: AdlTuneExt, text: DosComText, bank?: Uint8Array): Uint8Array {
@@ -139,6 +157,7 @@ export function packDosAdl(driver: Uint8Array, tune: Uint8Array, ext: AdlTuneExt
   if (ext === 'cmf') assertCmf(tune);
   if (ext === 'laa') assertLaa(tune);
   if (ext === 'edl') assertEdl(tune);
+  if (isTrackerExt(ext)) assertTracker(tune, ext);
   if (ext === 'rol') {
     assertRol(tune);
     if (!bank) throw new Error('The Visual Composer instrument bank is missing.');
@@ -168,7 +187,7 @@ function packDosExe(driver: Uint8Array, tune: Uint8Array, format: number[], text
   return out;
 }
 
-/** RAD, Adlib Tracker II, HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts and Visual Composer songs have a DOS player. */
+/** RAD, Adlib Tracker II and every format of adlTuneExt have a DOS player. */
 export function dosComExportAvailable(radFileData: Uint8Array | null | undefined, adplugFileData?: ArrayBuffer | null, adplugFileName?: string | null): boolean {
   return !!radFileData || (!!adplugFileData && (isA2mTune(new Uint8Array(adplugFileData)) || !!adlTuneExt(adplugFileName)));
 }
@@ -204,7 +223,7 @@ export async function exportDosCom(text: DosComText): Promise<{ data: Uint8Array
     const warning = gridIsEdited(liveTrackerSong().patterns) ? 'The program plays the song as loaded. Edits made in the pattern grid are not included.' : undefined;
     return { data: packDosAdl(driver, loaded, adlExt, text, bank), ext: 'EXE', warning };
   }
-  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker, Adlib Tracker II, HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts or Visual Composer song.');
+  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker, Adlib Tracker II, HSC-Tracker, LOUDNESS, EdLib, CMF, LucasArts, Visual Composer or other AdLib tracker song.');
   // The edited song when the writer supports the file version; otherwise the loaded bytes.
   const [{ liveTrackerSong }, { writeA2m, writableA2mVersion }] = await Promise.all([import('@/lib/song/liveSong'), import('@lib/export/A2mExporter')]);
   const tune = writableA2mVersion(adplugFileData ?? undefined) > 0 ? (await writeA2m(liveTrackerSong({ adplugFileData: adplugFileData ?? undefined }))).bytes : loaded;

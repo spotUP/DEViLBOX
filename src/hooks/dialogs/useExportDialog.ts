@@ -531,7 +531,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       setMdRomBusy(false);
     }
   }, [metadata]);
-  // MS-DOS AdLib program (Reality's RADPlayer + the .rad tune, or an AdPlug replayer + the Adlib Tracker II, HSC, LDS, D00, CMF, LAA, EDL or ROL song).
+  // MS-DOS AdLib program (Reality's RADPlayer + the .rad tune, or an AdPlug replayer + the Adlib Tracker II, HSC, LDS, D00, CMF, LAA, EDL, ROL or small tracker song).
   const dosComAvailable = dosComExportAvailable(useFormatStore((s) => s.radFileData), useFormatStore((s) => s.adplugFileData), useFormatStore((s) => s.adplugFileName));
   const dosComExt = useFormatStore((s) => s.radFileData) ? '.com' : '.exe';
   const [dosComBusy, setDosComBusy] = useState(false);

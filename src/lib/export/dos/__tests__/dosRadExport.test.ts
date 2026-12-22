@@ -110,9 +110,36 @@ describe('packDosAdl', () => {
     expect(['d00', 'laa', 'edl', 'rol'].map((e) => adlPlayerFile(e as 'edl'))).toEqual(['adlplay.exe', 'adlplay.exe', 'adlplay2.exe', 'adlplay2.exe']);
   });
 
+  it('sends each small tracker format to the third player, with its own signature only', () => {
+    const text = { title: '', author: '' };
+    const songs: Array<[Parameters<typeof adlPlayerFile>[0], string]> = [
+      ['amd', 'AMusic/Loolarge/l_qwerty (insufficent speed).amd'],
+      ['xms', 'AMusic XMS/_unknown/love anti polotion doom.xms'],
+      ['sa2', 'Surprise! AdLib Tracker 2.0/Mildewy/polly.sa2'],
+      ['sat', 'Surprise! AdLib Tracker/Burning Chrome/feet from within.sat'],
+      ['dfm', 'Digital FM/_unknown/japanese wargames - koto.dfm'],
+      ['cff', 'Boom Tracker/_unknown/sailor.cff'],
+      ['mad', 'Mlat Adlib Tracker/Mem/member44.mad'],
+      ['bam', "Bob's AdLib Music/_unknown/arieduet.bam"],
+      ['mkj', 'MK-Jamz/_unknown/bach.mkj'],
+      ['jbm', 'Johannes Bjerregard Module/Johannes Bjerregard/untitled.jbm'],
+      ['xsm', 'Extra Simple Music/_unknown/fantasy1.xsm'],
+      ['mtk', 'MPU-401 Trakker/Subz3ro/waswars.mtk'],
+    ];
+    const player = new Uint8Array(readFileSync(resolve(root, 'public/dos/adlplay3.exe')));
+    for (const [ext, path] of songs) {
+      const tune = new Uint8Array(readFileSync(resolve(root, 'public/data/songs/ad-lib', path)));
+      expect(adlPlayerFile(ext), ext).toBe('adlplay3.exe');
+      const out = packDosAdl(player, tune, ext, text);
+      expect(out.subarray(out.length - tune.length), ext).toEqual(tune);
+      expect(() => packDosAdl(player, new Uint8Array(2048), ext, text), ext).toThrow(/Not a playable/);
+    }
+    expect(adlPlayerFile('dmo')).toBe('adlplay3.exe');
+  });
+
   it('enables export by file name, because HSC and LDS have no signature', () => {
     const tune = new ArrayBuffer(8);
-    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA', 'g.edl', 'h.ROL']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
+    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA', 'g.edl', 'h.ROL', 'i.amd', 'j.SA2', 'k.dmo']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
     expect(dosComExportAvailable(null, tune, 'e.mid')).toBe(false);
     expect(dosComExportAvailable(null, null, 'a.hsc')).toBe(false);
   });

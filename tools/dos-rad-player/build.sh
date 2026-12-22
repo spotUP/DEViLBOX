@@ -31,8 +31,10 @@ nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11
   -c "$here/a2mplay.cpp" -o "$out/a2mplay.o"
 node "$here/link-flat.mjs" "$out/a2mplay.o" "$root/public/dos/a2mplay.exe" --exe
 
-# HSC, LDS, D00, CMF and LAA (adlplay), and ROL and EDL (adlplay2, a segment of its own): AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
-for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h cmf.cpp cmf.h cmfmcsop.cpp cmfmcsop.h mid.cpp mid.h mididata.h load_helper.h strnlen.h rol.cpp rol.h composer.cpp composer.h; do cp "$src/$f" "$out/$f"; done
+# HSC, LDS, D00, CMF and LAA (adlplay), ROL and EDL (adlplay2) and the small tracker formats (adlplay3), each a segment of its own: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
+for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h cmf.cpp cmf.h cmfmcsop.cpp cmfmcsop.h mid.cpp mid.h mididata.h load_helper.h strnlen.h rol.cpp rol.h composer.cpp composer.h \
+  protrack.cpp protrack.h amd.cpp amd.h sa2.cpp sa2.h dfm.cpp dfm.h cff.cpp cff.h mad.cpp mad.h bam.cpp bam.h mkj.cpp mkj.h xsm.cpp xsm.h \
+  mtk.cpp mtk.h jbm.cpp jbm.h s3m.cpp s3m.h dmo.cpp dmo.h; do cp "$src/$f" "$out/$f"; done
 # EDL: the converter and the guarded D00 player of bbmp's edl_cr.cpp, without its file provider and its command line
 # program, and blast.c with its state off the 4 KB stack and running out of input reported as a damaged song.
 bbmp=$root/wasm/chip-players/adplug-wasm/bbmp
@@ -41,8 +43,8 @@ bbmp=$root/wasm/chip-players/adplug-wasm/bbmp
 cp "$bbmp/blast/blast.h" "$out/blast.h"
 sed -e '/^#include <setjmp.h>/d' -e 's/longjmp(s->env, 1)/badSong()/' -e 's/setjmp(s.env) != 0/0/' -e '/jmp_buf env;/d' \
   -e 's/^    struct state s; /    static struct state s; /' "$bbmp/blast/blast.c" > "$out/blast.inc"
-for f in adlplay adlplay2; do
-  [ $f = adlplay ] && def= || def=-DROL_EDL
+for f in adlplay adlplay2 adlplay3; do
+  case $f in adlplay) def= ;; adlplay2) def=-DROL_EDL ;; *) def=-DTRACKERS ;; esac
   nice -n 19 clang++ -DADL $def -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
   -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx \
   -fno-omit-frame-pointer -fdata-sections -w -nostdinc -isystem "$(clang -print-resource-dir)/include" -I"$here/shim" -I"$out" -I"$here" \

@@ -6469,9 +6469,9 @@
     },
     "VoodooSupremeSynthesizer": {
       "adf": "VoodooSupremeSynthesizer.adf",
-      "adfSha256": "cc5c56d66ca6b074660a562ca45a997fa2ca2b9cd7effd858486fb4c9a2f8edb",
-      "target": "a500",
-      "cpu": "68000",
+      "adfSha256": "6f74924413b5ff2d324a793297901ac50a8f8caf15d70d10547a483ed774a937",
+      "target": "a1200",
+      "cpu": "68020",
       "moduleSlot": {
         "diskOffset": 44548,
         "maxBytes": 229376
@@ -6496,20 +6496,20 @@
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 409524,
+      "chipArenaBytes": 933812,
       "memory": {
-        "IMG_BASE": "0xC18000",
+        "IMG_BASE": "0x100000",
         "IMG_LEN": "0x43400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5B400",
-        "BSS_LEN": "0x22BB8",
+        "BSS_BASE": "0x143400",
+        "BSS_LEN": "0xBABB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63FB4",
-        "ENTRY": "0xC18000"
+        "CHIP_LEN": "0xE3FB4",
+        "ENTRY": "0x100000"
       },
       "heapBytes": {
-        "any": 123824,
-        "chipPool": 113328
+        "any": 746416,
+        "chipPool": 637616
       },
       "provenWith": {
         "name": "voo8.vss",

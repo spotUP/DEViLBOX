@@ -36,7 +36,7 @@ public:
   }
   void ignore(unsigned long n = 1) { at += n; }
   long pos() { return at; }
-  void readString(char *d, unsigned long n) { for (; n && at < size; n--) *d++ = data[at++]; if (n) *d = 0; }
+  unsigned long readString(char *d, unsigned long n) { unsigned long from = at; for (; n && at < size; n--) *d++ = data[at++]; if (n) *d = 0; return at - from; }
 #else
   void readString(char *d, unsigned long n) { memcpy(d, data, n < size ? n : size); }
 #endif
