@@ -30,6 +30,7 @@ import {
   useCursorStore,
   useEditorStore,
 } from '@stores';
+import { paneView, subscribePaneView, usePaneView, useSplitPatternStore, type PaneIndex } from '@stores/useSplitPatternStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useThemeStore } from '@stores/useThemeStore';
 import { gridRowUnits } from '@stores/formatTheme';
@@ -49,12 +50,13 @@ const LINE_NUMBER_WIDTH = 40;
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
-export function usePatternEditor() {
+/** `pane`: which of two patterns side by side this grid shows; undefined shows the one editor. */
+export function usePatternEditor(pane?: PaneIndex) {
+  const currentPatternIndex = usePaneView(pane, (v) => v.patternIndex);
   // ── TrackerStore slice ────────────────────────────────────────────────────
   const {
     pattern,
     patterns,
-    currentPatternIndex,
     addChannel,
     toggleChannelMute,
     toggleChannelSolo,
@@ -66,9 +68,8 @@ export function usePatternEditor() {
     cutTrack,
     pasteTrack,
   } = useTrackerStore(useShallow((s) => ({
-    pattern: s.patterns[s.currentPatternIndex],
+    pattern: s.patterns[currentPatternIndex],
     patterns: s.patterns,
-    currentPatternIndex: s.currentPatternIndex,
     addChannel: s.addChannel,
     toggleChannelMute: s.toggleChannelMute,
     toggleChannelSolo: s.toggleChannelSolo,
@@ -95,9 +96,9 @@ export function usePatternEditor() {
   // .map() always returns a new array; inside a combined useShallow object
   // Zustand compares by reference → always changed → infinite loop.
   const channelMuted = useTrackerStore(useShallow((s) =>
-    (s.patterns[s.currentPatternIndex]?.channels ?? []).map((ch) => ch.muted)));
+    (s.patterns[currentPatternIndex]?.channels ?? []).map((ch) => ch.muted)));
   const channelSolo = useTrackerStore(useShallow((s) =>
-    (s.patterns[s.currentPatternIndex]?.channels ?? []).map((ch) => ch.solo)));
+    (s.patterns[currentPatternIndex]?.channels ?? []).map((ch) => ch.solo)));
 
   // ── Transport ─────────────────────────────────────────────────────────────
   const isPlaying = useTransportStore((s) => s.isPlaying);
@@ -120,16 +121,16 @@ export function usePatternEditor() {
   // PERF: Keep in refs, updated via subscription — never React state.
   // Cursor changes are the hottest path (every keypress). React state would
   // cause 30-50 fps drops from excess reconciliation.
-  const cursorRef = useRef<CursorPosition>(useCursorStore.getState().cursor);
-  const selectionRef = useRef<BlockSelection | null>(useCursorStore.getState().selection);
+  const cursorRef = useRef<CursorPosition>(paneView(pane).cursor);
+  const selectionRef = useRef<BlockSelection | null>(paneView(pane).selection);
 
   useEffect(() => {
-    const unsub = useCursorStore.subscribe((state) => {
-      cursorRef.current = state.cursor;
-      selectionRef.current = state.selection;
+    return subscribePaneView(() => {
+      const view = paneView(pane);
+      cursorRef.current = view.cursor;
+      selectionRef.current = view.selection;
     });
-    return unsub;
-  }, []);
+  }, [pane]);
 
   // ── Collaboration — peer cursor/selection refs ────────────────────────────
   const peerCursorRef = useRef({ row: 0, channel: 0, active: false, patternIndex: -1 });
@@ -157,6 +158,7 @@ export function usePatternEditor() {
   useEffect(() => {
     const unsub = useCursorStore.subscribe((state, prev) => {
       if (state.selection === prev.selection) return;
+      if (pane !== undefined && pane !== useSplitPatternStore.getState().active) return; // the active pane sends it
       if (useCollaborationStore.getState().status !== 'connected') return;
       const sel = state.selection;
       if (sel) {
@@ -171,7 +173,7 @@ export function usePatternEditor() {
       }
     });
     return unsub;
-  }, []);
+  }, [pane]);
 
   // ── B/D Animations ────────────────────────────────────────────────────────
   const bdAnimations = useBDAnimations();

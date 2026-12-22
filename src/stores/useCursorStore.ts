@@ -31,6 +31,7 @@ import { FORMAT_LIMITS } from '@lib/formatCompatibility';
 import { stepRow } from '@/lib/tracker/cursorNavigation';
 import { stepChannel, visibleChannelMask } from '@/lib/tracker/visibleChannels';
 import { useSettingsStore } from './useSettingsStore';
+import { playheadOwnsCursor } from './useSplitPatternStore';
 import {
   getTrackerStoreRef,
   getEditorStoreRef,
@@ -349,7 +350,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
       // here would build the audio graph as a side effect of a cursor move
       // (the startup jingle parks the cursor before the engine exists).
       const replayer = peekTrackerReplayer();
-      if (replayer?.isPlaying()) {
+      if (replayer?.isPlaying() && playheadOwnsCursor()) {
         replayer.seekTo(replayer.getCurrentPosition(), row);
       }
     }
@@ -373,7 +374,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
       columnType,
       digitIndex,
       editStep: es.editStep,
-      isPlaying: getTrackerReplayer().isPlaying(),
+      isPlaying: getTrackerReplayer().isPlaying() && playheadOwnsCursor(),
       currentRow: cur.rowIndex,
       patternLength: pattern.length,
       profile: resolveEntryProfile({

@@ -49,6 +49,7 @@ import { stepLauncherRow } from '@/lib/launcher/launcherClock';
 import { setCellInPattern } from '@/stores/tracker/patternEditActions';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import { useCursorStore } from '@/stores/useCursorStore';
+import { playheadOwnsCursor } from '@/stores/useSplitPatternStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { orderSubsongLoopStart } from '@/lib/tracker/orderWalk';
 import { decodeVolumeColumn, noteStartLevel } from '@/lib/tracker/volumeColumn';
@@ -3662,7 +3663,7 @@ export class TrackerReplayer {
       // doesn't jump back to the pre-play cursor position on stop.
       // Set cursor directly (not moveCursorToRow which would trigger a seek).
       const cursorState = useCursorStore.getState();
-      useCursorStore.setState({ cursor: { ...cursorState.cursor, rowIndex: stopRow } });
+      if (playheadOwnsCursor()) useCursorStore.setState({ cursor: { ...cursorState.cursor, rowIndex: stopRow } });
       if (!this.isDJDeck) this.settleStartTempo();
     }
 

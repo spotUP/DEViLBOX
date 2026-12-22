@@ -5,6 +5,7 @@
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
 import { fireRowHooks } from '@/lib/dev/rowTickHooks';
 import { getEditorStoreRef, getCursorStoreRef } from './storeAccess';
+import { playheadOwnsCursor } from './useSplitPatternStore';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import * as Tone from 'tone';
@@ -392,7 +393,7 @@ export const useTransportStore = create<TransportStore>()(
         if (state.isPlaying) {
           try {
             const editor = getEditorStoreRef().getState() as { followPlayback?: boolean };
-            if (editor.followPlayback) {
+            if (editor.followPlayback && playheadOwnsCursor()) {
               const cursorStore = getCursorStoreRef();
               const { cursor } = cursorStore.getState() as { cursor: { rowIndex: number } };
               if (cursor.rowIndex !== row) {

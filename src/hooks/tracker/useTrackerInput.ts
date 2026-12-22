@@ -11,6 +11,7 @@ import { useTrackerStore, useCursorStore, useTransportStore, useInstrumentStore 
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useUIStore } from '@stores/useUIStore';
+import { playheadOwnsCursor } from '@stores/useSplitPatternStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import * as Tone from 'tone';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -460,7 +461,7 @@ export const useTrackerInput = () => {
             clearFieldAtCursor();
           }
 
-          if (behavior.advanceOnDelete && editStep > 0 && !isPlaying) {
+          if (behavior.advanceOnDelete && editStep > 0 && !(isPlaying && playheadOwnsCursor())) {
             moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
           }
           return;
@@ -1434,7 +1435,7 @@ export const useTrackerInput = () => {
             if (wasmPos.active) {
               useTransportStore.getState().setCurrentRow(wasmPos.row);
               const cursor = useCursorStore.getState().cursor;
-              if (cursor.rowIndex !== wasmPos.row) {
+              if (cursor.rowIndex !== wasmPos.row && playheadOwnsCursor()) {
                 useCursorStore.setState({ cursor: { ...cursor, rowIndex: wasmPos.row } });
               }
             }
@@ -1514,7 +1515,7 @@ export const useTrackerInput = () => {
                 if (Object.keys(updates).length > 0) {
                   setCell(ch, row, updates);
                 }
-                if (editStep > 0 && !isPlaying) {
+                if (editStep > 0 && !(isPlaying && playheadOwnsCursor())) {
                   moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
                 }
                 return;

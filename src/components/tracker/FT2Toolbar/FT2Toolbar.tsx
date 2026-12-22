@@ -32,6 +32,7 @@ import { setFormatPlaybackPlaying, resetFormatPlaybackState } from '@engine/Form
 import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useCursorStore, songStartRow } from '@stores/useCursorStore';
+import { panesHoldTheirPatterns, playheadOwnsCursor } from '@stores/useSplitPatternStore';
 import { PlatformLogos } from './PlatformLogos';
 import { ChevronDown } from 'lucide-react';
 import { DropdownButton } from '@components/common/ContextMenu';
@@ -274,9 +275,9 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
         const wasmPos = useWasmPositionStore.getState();
         if (wasmPos.active) {
           setCurrentRow(wasmPos.row);
-          useCursorStore.getState().cursor.rowIndex !== wasmPos.row &&
+          playheadOwnsCursor() && useCursorStore.getState().cursor.rowIndex !== wasmPos.row &&
             useCursorStore.setState({ cursor: { ...useCursorStore.getState().cursor, rowIndex: wasmPos.row } });
-          if (editor?.wasmSongPosition && wasmPos.songPos >= 0) {
+          if (editor?.wasmSongPosition && wasmPos.songPos >= 0 && !panesHoldTheirPatterns(wasmPos.songPos)) {
             setCurrentPosition(wasmPos.songPos, true);
           }
         }

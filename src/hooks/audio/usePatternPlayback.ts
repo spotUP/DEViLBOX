@@ -29,6 +29,7 @@ import { registerPlayingEngine } from '@engine/replayer/NativeEngineRouting';
 import { computePlaybackFollow } from '@/lib/tracker/playbackFollow';
 import { computeEffectiveSongOrder } from '@/lib/tracker/playbackOrder';
 import { gtUltraOwnsTransport } from '@engine/gtultra/gtUltraTransport';
+import { panesHoldTheirPatterns, setPlayingPattern } from '@stores/useSplitPatternStore';
 
 export const usePatternPlayback = () => {
   const { patterns, currentPatternIndex, setCurrentPattern, patternOrder, currentPositionIndex, setCurrentPosition, } = useTrackerStore(useShallow((s) => ({
@@ -300,8 +301,10 @@ export const usePatternPlayback = () => {
                     const rowInPattern = entry.row;
 
                     const store = useTrackerStore.getState();
+                    setPlayingPattern(store.patternOrder[patternIdx] ?? patternIdx);
                     if (patternIdx !== store.currentPositionIndex && patternIdx < store.patternOrder.length) {
                       startTransition(() => {
+                        if (panesHoldTheirPatterns(patternIdx)) return;
                         setCurrentPosition(patternIdx, true);
                         setCurrentPattern(store.patternOrder[patternIdx] ?? patternIdx, true);
                       });
@@ -319,9 +322,11 @@ export const usePatternPlayback = () => {
                   const patternIdx = Math.floor(globalRow / pLen);
                   const rowInPattern = globalRow % pLen;
 
+                  setPlayingPattern(store.patternOrder[patternIdx] ?? patternIdx);
                   // Update pattern position if needed
                   if (patternIdx !== store.currentPositionIndex && patternIdx < store.patternOrder.length) {
                     startTransition(() => {
+                      if (panesHoldTheirPatterns(patternIdx)) return;
                       setCurrentPosition(patternIdx, true);
                       setCurrentPattern(store.patternOrder[patternIdx] ?? patternIdx, true);
                     });
@@ -569,6 +574,7 @@ export const usePatternPlayback = () => {
           // Always update currentRow so external consumers (MK2 displays, etc.)
           // can follow playback via the transport store.
           const currentPatterns = patternsRef.current;
+          setPlayingPattern(patternNum);
           setCurrentRowThrottled(row, currentPatterns[patternNum]?.length ?? 64, true);
 
           // An engine-driven song plays inside its own engine, so the
@@ -617,6 +623,7 @@ export const usePatternPlayback = () => {
               const follow = computePlaybackFollow(isLooping, patternNum, position);
               if (useEditorStore.getState().lockCursorToOrder) return;
               startTransition(() => {
+                if (panesHoldTheirPatterns(follow.position)) return;
                 setCurrentPattern(follow.pattern, true);
                 if (follow.position !== null) setCurrentPosition(follow.position, true);
               });

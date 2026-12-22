@@ -9,17 +9,21 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Library, Mic, SlidersVertical } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns2, Library, Mic, SlidersVertical } from 'lucide-react';
 import { useUIStore } from '@stores';
 import { useAudioStore, selectMasterFxSwitchOn } from '@stores/useAudioStore';
 import { masterFxButtonState } from '@/lib/audio/masterFxButtonState';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { usePatternLibraryStore } from '@stores/usePatternLibraryStore';
+import { setSplitOpen, useSplitPatternStore } from '@stores/useSplitPatternStore';
+import { useFormatStore } from '@stores/useFormatStore';
+import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { TabStrip } from '@components/ui/TabStrip';
 import { useEditorControls } from '@hooks/views/useEditorControls';
 import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { trackerViewFits } from '@lib/formats/songCapabilities';
+import { hasOwnGridEditor, trackerViewFits } from '@lib/formats/songCapabilities';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Fader } from '@components/controls/Fader';
@@ -80,6 +84,10 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const masterFxSwitchOn = useAudioStore(selectMasterFxSwitchOn);
   const libraryOpen = usePatternLibraryStore((st) => st.panelOpen);
   const mixerOpen = useMixerStore((s) => s.domPanelVisible);
+  const splitOpen = useSplitPatternStore((s) => s.open);
+  const splitStacked = useSplitPatternStore((s) => s.stacked);
+  const standardGrid = useFormatStore((s) => !hasOwnGridEditor(s.editorMode));
+  const { isWide } = useResponsiveSafe();
   const masterFx = masterFxButtonState(useAudioStore(s => s.masterEffects), modalOpen === 'masterFx', masterFxBypassed);
   const dialogOpen = useUIStore(s => s.dialogOpen);
   const closeDialogCommand = useUIStore(s => s.closeDialogCommand);
@@ -195,6 +203,29 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
             <Activity size={12} />
             <span>Automation</span>
           </Button>
+        )}
+
+        {/* Second pattern pane. A format with its own grid editor shows one song in one grid, so it has no panes. */}
+        {viewMode === 'tracker' && standardGrid && (
+          <Button
+            variant="compact"
+            onClick={() => setSplitOpen(!splitOpen)}
+            className={`h-6 border-transparent ${splitOpen ? 'bg-dark-bgActive text-text-primary' : 'bg-dark-bgSecondary text-text-secondary hover:text-text-primary'}`}
+            title={splitOpen ? 'Show one pattern' : 'Show two patterns side by side'}
+            aria-pressed={splitOpen}
+          >
+            <Columns2 size={12} />
+            <span>Two Patterns</span>
+          </Button>
+        )}
+        {viewMode === 'tracker' && standardGrid && splitOpen && isWide && (
+          <TabStrip
+            tabs={[{ id: 'columns', label: 'Side by side' }, { id: 'rows', label: 'Stacked' }]}
+            active={splitStacked ? 'rows' : 'columns'}
+            onChange={(id) => useSplitPatternStore.setState({ stacked: id === 'rows' })}
+            ariaLabel="Split direction"
+            className="w-48"
+          />
         )}
 
         {/* Pattern library panel toggle (tracker view; a phone opens it from the panel bar) */}

@@ -17,6 +17,7 @@ import { useTrackerStore, useCursorStore, useTransportStore, useInstrumentStore 
 import { useEditorStore } from '@stores/useEditorStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useUIStore } from '@stores/useUIStore';
+import { playheadOwnsCursor } from '@stores/useSplitPatternStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { keyNoteValue } from '@/lib/tracker/noteValue';
 import { NOTE_MAP, type HeldNote, type TrackerInputRefs } from './inputConstants';
@@ -174,7 +175,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       setKeyOff(heldNote.channelIndex);
 
-      if (recReleaseEnabled && recordMode && isPlaying) {
+      if (recReleaseEnabled && recordMode && isPlaying && playheadOwnsCursor()) {
         setCell(heldNote.channelIndex, useTransportStore.getState().currentRow, { note: 97 });
       }
 
@@ -202,7 +203,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       const editor = useEditorStore.getState();
       const plan = planNoteEntry({
         recordMode: true, // enterNote is only called in edit/record mode
-        isPlaying,
+        isPlaying: isPlaying && playheadOwnsCursor(),
         cursorRow: cursorRef.current.rowIndex,
         playbackRow: useTransportStore.getState().currentRow,
         editStep,
@@ -215,7 +216,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       const nci = cursorRef.current.noteColumnIndex ?? 0;
 
-      if (insertMode && !isPlaying) {
+      if (insertMode && !(isPlaying && playheadOwnsCursor())) {
         insertRow(targetChannel, targetRow);
       }
 
@@ -296,12 +297,12 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
           (behavior.noteOff.noteOffKey === '`' && key === '`' && !e.shiftKey)
         ) {
           e.preventDefault();
-          const targetRow = (recordMode && isPlaying) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
+          const targetRow = (recordMode && isPlaying && playheadOwnsCursor()) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
           // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
           if (recordMode && !refuseNoteOff() && windowMayWrite()) {
             setCell(cursorRef.current.channelIndex, targetRow, columnPatchAt(cursorRef.current.channelIndex, targetRow, nci, { note: XM_NOTE_OFF }));
-            if (editStep > 0 && !isPlaying) {
+            if (editStep > 0 && !(isPlaying && playheadOwnsCursor())) {
               moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
             }
           }
@@ -311,12 +312,12 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         // Note Cut (^^^ — IT/OpenMPT)
         if (behavior.noteOff.noteCutKey === '1' && key === '1' && !e.ctrlKey && !e.altKey && !e.metaKey) {
           e.preventDefault();
-          const targetRow = (recordMode && isPlaying) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
+          const targetRow = (recordMode && isPlaying && playheadOwnsCursor()) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
           // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
           if (recordMode && !refuseNoteOff() && windowMayWrite()) {
             setCell(cursorRef.current.channelIndex, targetRow, columnPatchAt(cursorRef.current.channelIndex, targetRow, nci, { note: XM_NOTE_CUT }));
-            if (editStep > 0 && !isPlaying) {
+            if (editStep > 0 && !(isPlaying && playheadOwnsCursor())) {
               moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
             }
           }
@@ -326,12 +327,12 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         // Note Fade (~~~ — IT)
         if (behavior.noteOff.noteFadeKey === 'Shift+`' && key === '~' && e.shiftKey) {
           e.preventDefault();
-          const targetRow = (recordMode && isPlaying) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
+          const targetRow = (recordMode && isPlaying && playheadOwnsCursor()) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
           // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
           if (recordMode && !refuseNoteOff() && windowMayWrite()) {
             setCell(cursorRef.current.channelIndex, targetRow, columnPatchAt(cursorRef.current.channelIndex, targetRow, nci, { note: XM_NOTE_FADE }));
-            if (editStep > 0 && !isPlaying) {
+            if (editStep > 0 && !(isPlaying && playheadOwnsCursor())) {
               moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
             }
           }

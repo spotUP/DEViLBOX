@@ -9,6 +9,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useCursorStore, useTransportStore, useFormatStore } from '@stores';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { playheadOwnsCursor } from '@stores/useSplitPatternStore';
 import * as Tone from 'tone';
 import { getToneEngine } from '@engine/ToneEngine';
 import { xmNoteToString } from '@lib/xmConversions';
@@ -115,7 +116,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
         const behavior = useEditorStore.getState().activeBehavior;
         if (!behavior.ptEffectMacros) {
           if (key === 'F9') {
-            if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+            if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
             e.preventDefault();
             if (e.shiftKey) {
               setPtnJumpPos(0, cursorRef.current.rowIndex);
@@ -130,7 +131,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
             return true;
           }
           if (key === 'F10') {
-            if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+            if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
             e.preventDefault();
             if (e.shiftKey) {
               setPtnJumpPos(1, cursorRef.current.rowIndex);
@@ -145,7 +146,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
             return true;
           }
           if (key === 'F11') {
-            if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+            if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
             e.preventDefault();
             if (e.shiftKey) {
               setPtnJumpPos(2, cursorRef.current.rowIndex);
@@ -160,7 +161,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
             return true;
           }
           if (key === 'F12') {
-            if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+            if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
             e.preventDefault();
             if (e.shiftKey) {
               setPtnJumpPos(3, cursorRef.current.rowIndex);
@@ -179,7 +180,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
 
       // PageUp: Jump N lines up (N = behavior.pageJumpSize) — disabled during playback
       if (key === 'PageUp') {
-        if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+        if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
         e.preventDefault();
         const jump = useEditorStore.getState().activeBehavior.pageJumpSize;
         moveCursorToRow(jumpRow('PageUp', cursorRef.current.rowIndex, pattern.length, jump));
@@ -188,7 +189,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
 
       // PageDown: Jump N lines down (N = behavior.pageJumpSize) — disabled during playback
       if (key === 'PageDown') {
-        if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+        if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
         e.preventDefault();
         const jump = useEditorStore.getState().activeBehavior.pageJumpSize;
         moveCursorToRow(jumpRow('PageDown', cursorRef.current.rowIndex, pattern.length, jump));
@@ -197,7 +198,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
 
       // Home: behavior-aware (row-jump vs double-press)
       if (key === 'Home') {
-        if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+        if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
         e.preventDefault();
         const behavior = useEditorStore.getState().activeBehavior;
         if (behavior.homeEndBehavior === 'double-press') {
@@ -215,7 +216,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
 
       // End: behavior-aware (row-jump vs double-press)
       if (key === 'End') {
-        if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+        if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
         e.preventDefault();
         const behavior = useEditorStore.getState().activeBehavior;
         if (behavior.homeEndBehavior === 'double-press') {
@@ -309,7 +310,7 @@ export const useNavigationInput = (refs: TrackerInputRefs) => {
 
       // Arrow keys (up/down) — disabled during playback and in format modes
       if (key === 'ArrowUp' || key === 'ArrowDown') {
-        if (!isManualRowNavAllowed(isPlaying, useEditorStore.getState().followPlayback)) return false;
+        if (!isManualRowNavAllowed(isPlaying && playheadOwnsCursor(), useEditorStore.getState().followPlayback)) return false;
         e.preventDefault();
         const dir = key === 'ArrowUp' ? 'up' as const : 'down' as const;
         if (e.repeat) {

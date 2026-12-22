@@ -6,6 +6,8 @@ import type { ComponentType } from 'react';
 import { editorOfMode, hasOwnGridEditor } from '@lib/formats/songCapabilities';
 import React, { useState, useEffect, useCallback } from 'react';
 import { PatternEditorCanvas } from './PatternEditorCanvas';
+import { SplitPatternPanes } from './SplitPatternPanes';
+import { useSplitPatternStore, type PaneIndex } from '@stores/useSplitPatternStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { GridSequencer } from '@components/grid/GridSequencer';
 import { PianoRollView } from './PianoRollView';
@@ -134,18 +136,20 @@ const TrackerEditorWithBg: React.FC<{
   visibleChannels?: number;
   startChannel?: number;
 }> = ({ onAcidGenerator, onRandomize, onSwipeLeft, onSwipeRight, visibleChannels, startChannel }) => {
-  return (
-    <div className="relative flex-1 min-h-0">
-      <PatternEditorCanvas
-        onAcidGenerator={onAcidGenerator}
-        onRandomize={onRandomize}
-        onSwipeLeft={onSwipeLeft}
-        onSwipeRight={onSwipeRight}
-        visibleChannels={visibleChannels}
-        startChannel={startChannel}
-      />
-    </div>
+  const split = useSplitPatternStore((s) => s.open);
+  const grid = (pane?: PaneIndex) => (
+    <PatternEditorCanvas
+      pane={pane}
+      onAcidGenerator={onAcidGenerator}
+      onRandomize={onRandomize}
+      onSwipeLeft={onSwipeLeft}
+      onSwipeRight={onSwipeRight}
+      visibleChannels={visibleChannels}
+      startChannel={startChannel}
+    />
   );
+  if (split) return <SplitPatternPanes renderGrid={grid} />;
+  return <div className="relative flex-1 min-h-0">{grid()}</div>;
 };
 
 export const TrackerView: React.FC<TrackerViewProps> = ({

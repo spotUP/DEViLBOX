@@ -28,6 +28,7 @@ import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/track
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
 import { columnChars, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectiveColumnVisibility, channelColumns } from '@stores/useCursorStore';
+import { movePaneToRow, paneView, playheadInPane, usePaneView, useSplitPatternStore, type PaneIndex } from '@stores/useSplitPatternStore';
 import { useEffectCellHover } from './useEffectCellHover';
 import { sunVoxDescribeCell } from '@/lib/song/sunvoxEffectDescription';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
@@ -108,9 +109,10 @@ import { expectRevealPart, reportRevealPart } from '@lib/startup/revealGate';
 
 /** Header of a collapsed channel: number plus mute, solo and expand. One copy for the pattern and format headers. */
 /** The source pattern under the cursor in one channel, as the original editor's header words it (Sonic Arranger "CP:0042"). */
-const SourcePatternLabel: React.FC<{ channel: number; prefix: string; digits: number }> = ({ channel, prefix, digits }) => {
-  const row = useCursorStore((s) => s.cursor.rowIndex);
-  const source = useTrackerStore((s) => s.patterns[s.currentPatternIndex]?.channels[channel]?.rows[row]?.sourcePattern);
+const SourcePatternLabel: React.FC<{ pane?: PaneIndex; channel: number; prefix: string; digits: number }> = ({ pane, channel, prefix, digits }) => {
+  const row = usePaneView(pane, (v) => v.cursor.rowIndex);
+  const patternIndex = usePaneView(pane, (v) => v.patternIndex);
+  const source = useTrackerStore((s) => s.patterns[patternIndex]?.channels[channel]?.rows[row]?.sourcePattern);
   if (source === undefined) return null;
   return <span className="font-mono text-[10px] text-text-muted flex-shrink-0">{prefix}{String(source).padStart(digits, '0')}</span>;
 };
@@ -224,6 +226,8 @@ interface PatternEditorCanvasProps {
   /** Sub-editor (a song order matrix) whose columns line up with the main pattern editor's channels: same offsets,
    *  widths, scale and horizontal scroll, while both have the same channel count. */
   alignToMainLayout?: boolean;
+  /** Two patterns side by side: which pane this grid is. Undefined is the one editor (useSplitPatternStore). */
+  pane?: PaneIndex;
 }
 
 // PERFORMANCE: Memoize to prevent re-renders on every scroll step
@@ -252,12 +256,15 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   hideAutomationLanes: hideAutoLanesProp = false,
   formatChannelOffset = 0,
   alignToMainLayout = false,
+  pane,
 }) => {
+  // Only the active pane is the main editor to the rest of the app: it alone publishes its layout and scale.
+  const paneActive = useSplitPatternStore((s) => pane === undefined || s.active === pane);
   // The column layout the track scopes align to comes from the main editor
   // only; a sub-editor (the GoatTracker order matrix, a perf list) keeps its
   // own, or the scopes would line up with whichever canvas scrolled last.
   const ownLayoutRef = useRef<ChannelLayout>({ offsets: [], widths: [], scrollLeft: 0, numChannels: 0 });
-  const layoutOut = hideVUMeters ? ownLayoutRef.current : channelLayout;
+  const layoutOut = hideVUMeters || !paneActive ? ownLayoutRef.current : channelLayout;
   const { isMobile } = useResponsiveSafe();
 
   const isFormatMode = !!formatColumns;
@@ -330,9 +337,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (!el) return;
     const tracker = useTrackerStore.getState();
     const tints = songPartTints(tracker.patterns, tracker.patternOrder ?? [], useInstrumentStore.getState().instruments);
-    const color = partColorAt(tints[tracker.currentPatternIndex], ev.channelId, ev.row);
+    const color = partColorAt(tints[paneView(pane).patternIndex], ev.channelId, ev.row);
     if (color) el.animate([{ backgroundColor: color }, {}], { duration: 400, easing: 'ease-out' });
-  }), []);
+  }), [pane]);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   // Store changes that reshape the grid (hex mode, zoom, column visibility,
   // ghost patterns, ...) re-render through this tick so the ONE posting effect
@@ -390,7 +397,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const mainThreadRendererRef = useRef<TrackerCanvas2DRenderer | null>(null);
   const mainThreadRafRef = useRef<number>(0);
 
-  const activeChannelIndex = useCursorStore((s) => s.cursor.channelIndex);
+  const activeChannelIndex = usePaneView(pane, (v) => v.cursor.channelIndex);
   // The format editors share the tracker's ONE cursor (useCursorStore: row, channel, formatColumnIndex), so the
   // window key handler, Tab, the click handler and this canvas move and draw the same position (P14f).
   // A position matrix (formatRowsArePositions) is a separate editor next to the pattern editor: its rows are song
@@ -483,14 +490,14 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     cutTrack,
     pasteTrack,
     columnVisibility,
-    rowHeight,
+    rowHeight: sharedRowHeight,
     rowHeightRef,
     cursorRef,
     selectionRef,
     peerCursorRef,
     peerSelectionRef,
     bdAnimations,
-  } = usePatternEditor();
+  } = usePatternEditor(pane);
 
   const moveCursorToChannelAndColumn = useCursorStore((s) => s.moveCursorToChannelAndColumn);
   // Subscribe to active channel index so headers re-render when cursor moves channels
@@ -701,12 +708,18 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const lnwPx = Math.floor(LINE_NUMBER_WIDTH * fitScale);
   const lnwCanvasPx = mobileCanvas ? LNW : lnwPx; // the gutter the canvas itself draws (mobile has its own)
   const globalLanePx = globalLaneVisible ? (mobileCanvas ? GLOBAL_LANE_W : Math.floor((LINE_NUMBER_WIDTH + GLOBAL_LANE_W) * fitScale) - lnwPx) : 0;
+  // A pane fits its own pattern, so its rows follow its own scale; the published one is the active pane's.
+  const rowHeight = pane === undefined ? sharedRowHeight : Math.round(baseRowUnits * fitScale);
+  useEffect(() => { rowHeightRef.current = rowHeight; }, [rowHeight, sharedRowHeight, rowHeightRef]);
   const publishFitScale = useUIStore(s => s.setTrackerScale);
   // Publish on change, reset only on unmount: a cleanup that reset on every
   // change flapped the store (1.5 -> 1 -> 1.5) and cost two extra commits, each
   // posting the same layout again.
-  useEffect(() => { if (!hideVUMeters) publishFitScale(fitScale); }, [fitScale, publishFitScale, hideVUMeters]);
-  useEffect(() => () => { if (!hideVUMeters) publishFitScale(1); }, [publishFitScale, hideVUMeters]);
+  const publishesScale = !hideVUMeters && paneActive;
+  const publishesScaleRef = useRef(publishesScale);
+  publishesScaleRef.current = publishesScale;
+  useEffect(() => { if (publishesScale) publishFitScale(fitScale); }, [fitScale, publishFitScale, publishesScale]);
+  useEffect(() => () => { if (publishesScaleRef.current) publishFitScale(1); }, [publishFitScale]);
   const fitScaleRef = useRef(fitScale);
   const dimensionsRef = useRef(dimensions);
   dimensionsRef.current = dimensions;
@@ -753,8 +766,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   useEffect(() => {
     channelOffsetsRef.current = channelOffsets;
     channelWidthsRef.current = channelWidths;
+    if (pane !== undefined) layoutOut.scrollLeft = scrollLeftRef.current;
     publishChannelLayout(layoutOut, channelOffsets, channelWidths, numChannels);
-  }, [channelOffsets, channelWidths, numChannels]);
+  }, [channelOffsets, channelWidths, numChannels, layoutOut, pane]);
 
   // Calculate if all channels fit in viewport (for disabling horizontal scroll)
   const allChannelsFit = useMemo(() => {
@@ -783,7 +797,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (!pattern || !isMobile) return;
 
     // Check if scratch should be active (same logic as wheel handler)
-    const playing = useTransportStore.getState().isPlaying;
+    const playing = useTransportStore.getState().isPlaying && playheadInPane(pane);
     const uiState = useUIStore.getState();
     const isDJView = uiState.activeView === 'dj';
     const scratchToggleOn = uiState.scratchEnabled;
@@ -845,7 +859,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const transportState = useTransportStore.getState();
     const cursor = cursorRef.current;
     const currentRow = resolveScrollRow(
-      transportState.isPlaying,
+      transportState.isPlaying && playheadInPane(pane),
       useEditorStore.getState().followPlayback,
       transportState.currentRow,
       cursor.rowIndex,
@@ -1070,7 +1084,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
     // During playback, pointer drag = grab scratch (hand on record, vinyl physics)
     // Works on both desktop and mobile/iOS touch
-    const isPlaying = useTransportStore.getState().isPlaying;
+    const isPlaying = useTransportStore.getState().isPlaying && playheadInPane(pane);
 
     if (isPlaying && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
       const scratch = getTrackerScratchController();
@@ -1509,7 +1523,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
     // During playback, the native wheel handler (useEffect below) routes to
     // TrackerScratchController. Don't also scroll rows — that would fight.
-    if (useTransportStore.getState().isPlaying) return;
+    if (useTransportStore.getState().isPlaying && playheadInPane(pane)) return;
     
     // Vertical scroll moves rows
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -1517,7 +1531,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (rows !== 0) {
         const cursor = cursorRef.current;
         const newRow = Math.max(0, Math.min(pattern.length - 1, cursor.rowIndex + rows));
-        useCursorStore.getState().moveCursorToRow(newRow);
+        movePaneToRow(pane, newRow);
       }
     }
   }, [pattern?.length]);
@@ -1700,7 +1714,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [lanesOn, globalLanePx]);
   // Editing a lane belongs to the pattern it was started in, and ends when the lanes are hidden.
   const lanesShown = showAutomationLanes && !hideAutoLanesProp;
-  useEffect(() => () => { useAutomationStore.getState().setEditingLane(null); }, [pattern?.id, lanesShown]);
+  useEffect(() => () => { useAutomationStore.getState().setEditingLane(null); }, [pattern?.id, lanesShown, paneActive]);
 
   // Voice to Notes ghost notes: forward the preview to the worker renderer on
   // every change (the main-thread renderer reads the store each frame).
@@ -2341,8 +2355,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const dpr   = window.devicePixelRatio || 1;
       const w     = Math.max(1, container.clientWidth);
       const h     = Math.max(1, container.clientHeight);
-      const state = useTrackerStore.getState();
-      const cursorState = useCursorStore.getState();
+      const cursorState = paneView(pane);
 
       // Transfer canvas — after this the main thread cannot draw to it
       const offscreen = canvas.transferControlToOffscreen();
@@ -2358,7 +2371,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           theme:              snapshotTheme(),
           uiState:            snapshotUI(),
           patterns:           isFormatMode ? snapshotFormatPatterns() : snapshotPatterns(),
-          currentPatternIndex: isFormatMode ? 0 : state.currentPatternIndex,
+          currentPatternIndex: isFormatMode ? 0 : cursorState.patternIndex,
           cursor: isFormatMode ? {
             rowIndex: 0, channelIndex: 0, columnType: '0', digitIndex: 0, noteColumnIndex: 0,
           } : {
@@ -2399,6 +2412,26 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }, 0);
 
     // Subscribe to tracker store — post pattern/ui deltas
+    // A pane's pattern, cursor and selection come from three stores, so its changes are measured against what
+    // the worker was last given.
+    let fedView = paneView(pane);
+    let fedPatterns = useTrackerStore.getState().patterns;
+    const feedPane = () => {
+      const b = bridgeRef.current;
+      if (!b) return;
+      const view = paneView(pane);
+      const { patterns } = useTrackerStore.getState();
+      const before = { patterns: fedPatterns, currentPatternIndex: fedView.patternIndex };
+      const viewBefore = fedView;
+      fedView = view;
+      fedPatterns = patterns;
+      if (feedWorkerFromTracker({ patterns, currentPatternIndex: view.patternIndex }, before, (m) => b.post(m), snapshotPatterns)) {
+        layoutOwedRef.current = true;
+      }
+      postCursor(view, viewBefore);
+    };
+    const unsubPane = pane === undefined ? undefined : useSplitPatternStore.subscribe(feedPane);
+
     const unsubTracker = useTrackerStore.subscribe((s, prev) => {
       if (isFormatModeRef.current) return;
       const b = bridgeRef.current;
@@ -2406,7 +2439,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       // New patterns with another layout (a song with a different channel
       // count): the worker keeps the old picture until the layout effect below
       // has posted the matching channel layout.
-      if (feedWorkerFromTracker(s, prev, (m) => b.post(m), snapshotPatterns)) {
+      if (pane !== undefined) feedPane();
+      else if (feedWorkerFromTracker(s, prev, (m) => b.post(m), snapshotPatterns)) {
         layoutOwedRef.current = true;
       }
       // Part tints ride the layout's uiState: re-post when the song they come from changes.
@@ -2432,8 +2466,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     });
 
     // Subscribe to cursor store — post cursor/selection deltas
-    const unsubCursor = useCursorStore.subscribe((s, prev) => {
-      if (isFormatModeRef.current) return;
+    type CursorView = Pick<ReturnType<typeof paneView>, 'cursor' | 'selection'>;
+    const postCursor = (s: CursorView, prev: CursorView) => {
       const b = bridgeRef.current;
       if (!b) return;
       // Send cursor updates — during playback only channel/column changes matter
@@ -2455,6 +2489,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           columnTypes:  s.selection.columnTypes,
         } : null });
       }
+    };
+    const unsubCursor = useCursorStore.subscribe((s, prev) => {
+      if (isFormatModeRef.current) return;
+      if (pane !== undefined) feedPane();
+      else postCursor(s, prev);
     });
 
     // Subscribe to UI store
@@ -2482,6 +2521,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       clearTimeout(glInitTimeoutId);
       setWorkerStarting(false);
       unsubTracker();
+      unsubPane?.();
       unsubDub();
       unsubInstruments();
       unsubEditor();
@@ -2637,16 +2677,19 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
       // ── Dirty checks — detect if anything changed since last frame ─
       const trackerState = useTrackerStore.getState();
-      const cs = useCursorStore.getState();
+      const cs = paneView(pane);
+      if (pane !== undefined && isPlaying && !isFormatModeRef.current && !playheadInPane(pane)) {
+        isPlaying = false; playRow = 0; playPatIdx = 0; smoothOffset = 0; rowProgress = 0;
+      }
       const themeStore = useThemeStore.getState();
       const uiStore = useUIStore.getState();
       const editorState = useEditorStore.getState();
 
       if (trackerState.patterns !== prevPatternsRef ||
-          trackerState.currentPatternIndex !== prevPatIdx ||
+          cs.patternIndex !== prevPatIdx ||
           formatChannelsRef.current !== prevFormatChannels) {
         prevPatternsRef = trackerState.patterns;
-        prevPatIdx = trackerState.currentPatternIndex;
+        prevPatIdx = cs.patternIndex;
         prevFormatChannels = formatChannelsRef.current;
         // Re-snapshot patterns — use per-pattern identity cache to avoid
         // re-copying unchanged patterns (biggest perf win for large songs)
@@ -2736,7 +2779,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             columnType: cs.cursor.columnType, digitIndex: cs.cursor.digitIndex,
             noteColumnIndex: cs.cursor.noteColumnIndex ?? 0 };
 
-      const patIdx = isFormatModeRef.current ? 0 : trackerState.currentPatternIndex;
+      const patIdx = isFormatModeRef.current ? 0 : cs.patternIndex;
 
       // Cache theme/ui snapshots
       if (!cachedTheme) cachedTheme = snapshotTheme();
@@ -2897,6 +2940,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       useTransportStore.subscribe(wake),
       useWasmPositionStore.subscribe(wake),
       useCursorStore.subscribe(wake),
+      useSplitPatternStore.subscribe(wake),
       useUIStore.subscribe(wake),
       subscribeChannelLayout(wake),
     ];
@@ -3006,7 +3050,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const wasmPosEarly = useWasmPositionStore.getState();
       const wasmNeedsUpdate = wasmPosEarly.active;
       if (!isPlaying && !prevPlaying && !wasmNeedsUpdate) {
-        const cursorRow = useCursorStore.getState().cursor.rowIndex;
+        const cursorRow = paneView(pane).cursor.rowIndex;
         const h = dimensions.height;
         const rh = rowHeightRef.current;
         const centerLineTop = editRowTop(h, rh, referenceHeightRef.current);
@@ -3036,8 +3080,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       }
 
       const trackerState   = useTrackerStore.getState();
-      let currentRow   = useCursorStore.getState().cursor.rowIndex;
-      let activePatternIdx = trackerState.currentPatternIndex;
+      const view = paneView(pane);
+      let currentRow   = view.cursor.rowIndex;
+      let activePatternIdx = view.patternIndex;
+      // An engine that reports a row without a pattern is in the pattern playback last reached.
+      const unnamedPattern = pane === undefined ? view.patternIndex
+        : useSplitPatternStore.getState().playingPattern ?? view.patternIndex;
       let smoothOffset = 0;
       let rowProgress = 0;
       let songPosition: number | undefined;
@@ -3079,7 +3127,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           songPos: wasmPos.songPosAt?.(performance.now()) ?? wasmPos.songPos,
           patternOrder: trackerState.patternOrder,
           held: wasmPatternRef.current,
-          fallback: activePatternIdx,
+          fallback: unnamedPattern,
         });
         activePatternIdx = resolved.pattern;
         songPosition = resolved.songPosition;
@@ -3106,13 +3154,22 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         } else {
           // UADE / opaque playback: replayer has no state, use transport store row
           currentRow = transportState.currentRow;
+          activePatternIdx = unnamedPattern;
         }
+      }
+      // The play head is in another pattern than this pane shows: the pane rests on its own cursor.
+      const playheadElsewhere = pane !== undefined && activePatternIdx !== view.patternIndex;
+      if (playheadElsewhere) {
+        currentRow = view.cursor.rowIndex;
+        activePatternIdx = view.patternIndex;
+        smoothOffset = 0;
+        songPosition = undefined;
       }
 
       // Send playback state to worker EVERY frame during playback
       // The main thread has accurate replayer state, worker just renders it
       // Treat WASM engine position as "playing" for the worker's rendering
-      const effectiveIsPlaying = isPlaying || wasmPos.active;
+      const effectiveIsPlaying = (isPlaying || wasmPos.active) && !playheadElsewhere;
       const shouldSendUpdate = effectiveIsPlaying ||
         currentRow !== prevRow ||
         activePatternIdx !== prevPattern ||
@@ -3131,7 +3188,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           smoothOffset, // Send the accurately computed offset
           patternIndex: activePatternIdx,
           isPlaying:    effectiveIsPlaying,
-          channelRows,
+          channelRows: playheadElsewhere ? undefined : channelRows,
           bpm:          transportState.bpm,
           speed:        transportState.speed,
           smoothScrolling: getEffectiveSmoothScrolling(),
@@ -3176,7 +3233,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       // Peer cursor overlay — thin caret at peer's channel + row
       if (peerCursorDivRef.current) {
         const pc = peerCursorRef.current;
-        const curPatIdx = useTrackerStore.getState().currentPatternIndex;
+        const curPatIdx = view.patternIndex;
         const offsets = channelOffsetsRef.current;
         if (pc.active && pc.patternIndex === curPatIdx && offsets.length > pc.channel) {
           const py = baseY + (pc.row - vStart) * rh;
@@ -3192,7 +3249,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       // Peer selection rectangle
       if (peerSelectionDivRef.current) {
         const ps = peerSelectionRef.current;
-        const curPatIdx = useTrackerStore.getState().currentPatternIndex;
+        const curPatIdx = view.patternIndex;
         if (ps && ps.patternIndex === curPatIdx) {
           const offsets = channelOffsetsRef.current;
           const widths = channelWidthsRef.current;
@@ -3282,7 +3339,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const isPlaying = useTransportStore.getState().isPlaying;
+      const isPlaying = useTransportStore.getState().isPlaying && playheadInPane(pane);
       const uiState = useUIStore.getState();
       const isDJView = uiState.activeView === 'dj';
       const scratchToggleOn = uiState.scratchEnabled;
@@ -3307,13 +3364,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         const delta = Math.sign(e.deltaY) * 2;
         const state = useTrackerStore.getState();
-        const pattern = state.patterns[state.currentPatternIndex];
+        const pattern = state.patterns[paneView(pane).patternIndex];
         if (!pattern) return;
 
-        const currentRow = useCursorStore.getState().cursor.rowIndex;
+        const currentRow = paneView(pane).cursor.rowIndex;
         // Allow scrolling beyond pattern boundaries to see ghost patterns
         const newRow = Math.min(pattern.length + 32, currentRow + delta); // Allow scrolling 32 rows into next pattern
-        useCursorStore.getState().moveCursorToRow(newRow);
+        movePaneToRow(pane, newRow);
       } else {
         // Horizontal scroll - scroll channels STEPPED (one by one)
         // Use totalChannelsWidth from useMemo for consistency
@@ -3371,7 +3428,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
     container.addEventListener('wheel', handleWheel, { passive: false });
     return () => container.removeEventListener('wheel', handleWheel);
-  }, [scrollLeft, totalChannelsWidth, dimensions.width, channelOffsets, lnwPx]);
+  }, [scrollLeft, totalChannelsWidth, dimensions.width, channelOffsets, lnwPx, layoutOut, pane]);
 
   // Handle header scroll sync — post to worker immediately (no React delay)
   const handleHeaderScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
@@ -3381,7 +3438,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     bridgeRef.current?.post({ type: 'scroll', x: left });
     setScrollLeft(left);
     if (bottomScrollRef.current) bottomScrollRef.current.scrollLeft = left;
-  }, []);
+  }, [layoutOut]);
 
   // Handle bottom scroll sync — post to worker immediately
   const handleBottomScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
@@ -3391,7 +3448,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     bridgeRef.current?.post({ type: 'scroll', x: left });
     setScrollLeft(left);
     if (headerScrollRef.current) headerScrollRef.current.scrollLeft = left;
-  }, []);
+  }, [layoutOut]);
 
   // An aligned sub-editor scrolls sideways with the main editor.
   useEffect(() => {
@@ -3412,7 +3469,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   // The main editor owns the one scrollbar; it adopts a position the aligned matrix scrolled to.
   useEffect(() => {
-    if (alignToMainLayout || hideVUMeters) return;
+    if (alignToMainLayout || hideVUMeters || !paneActive) return;
     return subscribeChannelLayout(() => {
       const left = channelLayout.scrollLeft;
       if (left === scrollLeftRef.current) return;
@@ -3422,7 +3479,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (headerScrollRef.current) headerScrollRef.current.scrollLeft = left;
       if (bottomScrollRef.current) bottomScrollRef.current.scrollLeft = left;
     });
-  }, [alignToMainLayout, hideVUMeters]);
+  }, [alignToMainLayout, hideVUMeters, paneActive]);
 
   // NOTE: webglUnsupported (iOS) no longer short-circuits here.
   // The main-thread Canvas2D renderer effect above creates a canvas in containerRef
@@ -3616,7 +3673,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                       title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
                                     />
                                 )}
-                                {sourcePatternLabel && <SourcePatternLabel channel={idx} {...sourcePatternLabel} />}
+                                {sourcePatternLabel && <SourcePatternLabel pane={pane} channel={idx} {...sourcePatternLabel} />}
                                 <button data-ui="button"
                                   onClick={cycleRole}
                                   className={`flex-shrink-0 font-mono text-[8px] leading-none px-0.5 py-0.5 rounded border transition-colors ${chipClass}`}
@@ -3797,7 +3854,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                 title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
                               />
                           )}
-                          {sourcePatternLabel && <SourcePatternLabel channel={idx} {...sourcePatternLabel} />}
+                          {sourcePatternLabel && <SourcePatternLabel pane={pane} channel={idx} {...sourcePatternLabel} />}
                           <div className="flex-shrink-0">
                             <ChannelVUMeter level={trigger.level} isActive={trigger.triggered} />
                           </div>
@@ -3930,7 +3987,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 onHover={onLaneHover}
               />
             )}
-            {lanesShown && !hideVUMeters && editingLane && (() => {
+            {lanesShown && !hideVUMeters && paneActive && editingLane && (() => {
               // The song lane (channel -1) is the fixed column left of channel 1; a channel scrolls sideways with the grid.
               const song = editingLane.channelIndex === -1;
               const ch = editingLane.channelIndex - formatChannelOffset;
