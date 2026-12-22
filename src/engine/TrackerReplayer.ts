@@ -1769,6 +1769,13 @@ export class TrackerReplayer {
     // Tie reads the PREVIOUS row's flag, as slide does: the held note goes on through this row.
     const tiedFromPrevious = ch.previousTieFlag === true;
     ch.previousTieFlag = tie;
+    // The tied note started without a gate end (triggerNote). The last held row ends it, where a plain step's gate ends.
+    // Here, before a mute returns and before an instrument on this row replaces the one that sounds.
+    if (tiedFromPrevious && !tie && ch.lastPlayedNoteName && ch.instrument) {
+      const slidesOn = ch.previousSlideFlag || ((slide || hammer) && (row.note ?? 0) > 0);
+      const gateEnd = mute ? time : time + this.synthGateSeconds(ch.instrument, slidesOn);
+      getToneEngine().triggerNoteRelease(ch.instrument.id, ch.lastPlayedNoteName, gateEnd, ch.instrument, chIndex);
+    }
 
     // Mute: silence this channel (TT-303 extension)
     if (mute) {
@@ -1922,7 +1929,7 @@ export class TrackerReplayer {
       // SFZ player keeps it in the velocity.
       const synthType = ch.instrument?.synthType;
       this.triggerNote(ch, time, 0, chIndex, accent, slideActive, effectiveSlide, hammer,
-        isPerChannelNativeSynthType(synthType) && !noteVolumeIsVelocity(synthType));
+        isPerChannelNativeSynthType(synthType) && !noteVolumeIsVelocity(synthType), tie);
 
       // Update slide flag for next row
       ch.previousSlideFlag = (slide || hammer) ?? false;
@@ -3779,6 +3786,8 @@ export class TrackerReplayer {
       this.schedulerTimerId = null;
     }
     this.playing = false;
+    // A tied note has no gate end of its own (triggerNote), so it would sound through the pause.
+    this.channels.forEach((ch, i) => { if (ch.previousTieFlag) this.stopChannel(ch, i); });
 
     // Pause WASM sequencer
     if (this.useWasmSequencer) {
@@ -4116,7 +4125,18 @@ export class TrackerReplayer {
     return getToneEngine().isChannelMuted(channelIndex);
   }
 
-  private triggerNote(ch: ChannelState, time: number, _offset: number, channelIndex?: number, accent?: boolean, slideActive?: boolean, currentRowSlide?: boolean, hammer?: boolean, volumeOnLane = false): void {
+  /**
+   * Seconds a synth note's gate stays open within its (last) row.
+   * A real 303 lowers the gate at 50-80% of the step: 80% keeps the gate low before the next row, so notes do not
+   * slide by accident. A row that slides into the next note overlaps it by 5%, which guarantees the legato.
+   */
+  private synthGateSeconds(instrument: InstrumentConfig, slidesIntoNext: boolean): number {
+    const rowDuration = (2.5 / this.bpm) * this.speed;
+    const is303Synth = instrument.synthType === 'TB303' || instrument.synthType === 'Buzz3o3';
+    return rowDuration * (is303Synth && !slidesIntoNext ? 0.8 : 1.05);
+  }
+
+  private triggerNote(ch: ChannelState, time: number, _offset: number, channelIndex?: number, accent?: boolean, slideActive?: boolean, currentRowSlide?: boolean, hammer?: boolean, volumeOnLane = false, tie = false): void {
     // Skip note trigger if channel is muted.
     // slideActive = from PREVIOUS row's slide flag, determines pitch glide behavior
     // currentRowSlide = CURRENT row's slide flag, determines gate timing (sustain into next note)
@@ -4207,22 +4227,13 @@ export class TrackerReplayer {
     if (ch.instrument.synthType && ch.instrument.synthType !== 'Sampler') {
       
       // Use ToneEngine for synth instruments (TB303, drums, etc.)
-      // Calculate duration based on speed/BPM (one row duration as default)
-      const rowDuration = (2.5 / this.bpm) * this.speed;
-
-      // TB-303 MID-STEP GATE TIMING:
-      // Real 303 lowers gate at ~50-80% of step, unless sliding to next note.
-      // Slide on CURRENT row means gate stays high until next note starts.
-      const is303Synth = ch.instrument.synthType === 'TB303' ||
-                         ch.instrument.synthType === 'Buzz3o3';
-      
-      // For 303 synths: use 80% duration for standard notes to ensure the gate
-      // drops before the next tick starts (prevents unintentional slides).
-      // Use 105% (slight overlap) for sliding notes to guarantee legato.
-      // Note: currentRowSlide controls gate timing, slideActive controls pitch glide
-      const noteDuration = is303Synth && !currentRowSlide
-        ? rowDuration * 0.8  // 80% gate for punchy retrigger
-        : rowDuration * 1.05; // 105% gate for guaranteed slide overlap
+      // A tied note sounds past this row: no gate end here, the last held row releases it (processHybridRow).
+      if (tie) {
+        engine.triggerNoteAttack(ch.instrument.id, noteName, safeTime, velocity, ch.instrument, ch.period,
+          accent, slideActive, channelIndex, hammer);
+        return;
+      }
+      const noteDuration = this.synthGateSeconds(ch.instrument, currentRowSlide ?? false);
 
       engine.triggerNote(
         ch.instrument.id,
@@ -4264,6 +4275,7 @@ export class TrackerReplayer {
   }
 
   private stopChannel(ch: ChannelState, channelIndex?: number, time?: number): void {
+    ch.previousTieFlag = false;
     // Quick volume ramp down before stop (click prevention, ~2ms)
     if (time !== undefined && time > 0) {
       try {

@@ -17,7 +17,7 @@ import type { TrackerCell } from '@/types';
 import '../registry/builtin/furnace';
 
 const engine = vi.hoisted(() => ({
-  triggerNoteCut: vi.fn(), triggerNoteRelease: vi.fn(),
+  triggerNoteCut: vi.fn(), triggerNoteRelease: vi.fn(), triggerNote: vi.fn(), triggerNoteAttack: vi.fn(),
 }));
 
 vi.mock('tone', async (orig) => {
@@ -105,7 +105,36 @@ describe('a 303 tie', () => {
     const { trigger } = playRows([{ note: 49, [tieCol]: 5 }, { note: 56, [slideCol]: 0 }]);
     expect(trigger, 'only the tied note was triggered').toHaveBeenCalledTimes(1);
     expect(engine.triggerNoteCut).not.toHaveBeenCalled();
-    expect(engine.triggerNoteRelease).not.toHaveBeenCalled();
+  });
+
+  /** Owner 2026-12-22: Higher State sounded wrong. Every tied note was gated off at 80% of its FIRST row. */
+  it.each([['a plain hold', {}, 0.8], ['a hold that slides on', { flag2: 2 }, 1.05]])('keeps the gate open until the last held row: %s', (_name, extra, gate) => {
+    engine.triggerNote.mockClear(); engine.triggerNoteAttack.mockClear();
+    const replayer = new TrackerReplayer() as unknown as HybridRow & { bpm: number; speed: number };
+    replayer.song = {}; replayer.bpm = 125; replayer.speed = 6; // one row = 0.12 s
+    (replayer as unknown as { scheduleChannelMeter(): void }).scheduleChannelMeter = () => {};
+    const ch = { instrument: { id: 1, synthType: 'TB303' }, lastPlayedNoteName: null, previousSlideFlag: false, volume: 64, gainNode: { gain: { setValueAtTime: vi.fn() } } };
+    [{ note: 49, flag3: 5, ...extra }, { flag3: 5 }, {}].forEach((row, i) =>
+      replayer.processHybridRow(0, ch, { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, ...row } as TrackerCell, i * 0.12));
+    expect(engine.triggerNote, 'no attack with a built-in gate end').not.toHaveBeenCalled();
+    expect(engine.triggerNoteAttack).toHaveBeenCalledTimes(1);
+    expect(engine.triggerNoteRelease).toHaveBeenCalledTimes(1);
+    expect(engine.triggerNoteRelease.mock.calls[0][2]).toBeCloseTo(0.24 + 0.12 * gate, 6);
+  });
+
+  it.each([['a mute', { flag1: 3 }], ['an instrument change', { instrument: 2 }]])('releases the held note on a row with %s', (_name, lastRow) => {
+    playRows([{ note: 49, flag3: 5 }, lastRow]);
+    expect(engine.triggerNoteRelease).toHaveBeenCalledTimes(1);
+    expect(engine.triggerNoteRelease.mock.calls[0][0], 'the instrument that sounds').toBe(1);
+  });
+
+  it.each(['stop', 'pause'] as const)('ends a held note on %s, and the next play starts without a hold', (how) => {
+    const replayer = new TrackerReplayer() as unknown as { channels: unknown[]; stop(preserve: boolean): void; pause(preserve: boolean): void };
+    const ch = { instrument: { id: 1, synthType: 'TB303' }, lastPlayedNoteName: 'C4', previousTieFlag: true, playerPool: [], gainNode: { gain: { setValueAtTime() {}, cancelScheduledValues() {}, value: 1 } } };
+    replayer.channels = [ch];
+    replayer[how](false);
+    expect(engine.triggerNoteRelease.mock.calls.map((c) => c.slice(0, 2))).toEqual([[1, 'C4']]);
+    expect(ch.previousTieFlag).toBe(false);
   });
 
   it('holds the note through a note-off row', () => {
@@ -125,7 +154,6 @@ describe('a 303 tie', () => {
     expect(trigger).toHaveBeenCalledTimes(2);
     expect(trigger.mock.calls[1][5], 'slideActive on the note after the hold').toBe(true);
     expect(engine.triggerNoteCut).not.toHaveBeenCalled();
-    expect(engine.triggerNoteRelease).not.toHaveBeenCalled();
   });
 
   it.each([[{ note: 56, effTyp: 0xC, eff: 0x20 }], [{ note: 97, effTyp: 0xC, eff: 0x20 }], [{ note: 56, effTyp2: 0xC, eff2: 0x20 }]])(
