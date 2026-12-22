@@ -9,6 +9,15 @@ export interface PresetGroupKey {
   subcategory?: string;
 }
 
+/** A preset list an editor brings itself, for sounds that are more than a config to spread into the instrument. */
+export interface PresetBank {
+  presets: readonly { name: string; group: string }[];
+  /** Loaded preset; '' when none matches, undefined to go by the instrument's name. */
+  current?: string;
+  /** Loads the preset; false when nothing was changed. */
+  onSelect: (name: string) => boolean;
+}
+
 /** A level of the tree: presets loose at this level, then its child groups (first-seen order). */
 export interface PresetGroup<T> {
   label: string;

@@ -32,7 +32,6 @@ import { AMI_PRESETS } from '@constants/amiPresets';
 import { CMI_PRESETS } from '@constants/cmiPresets';
 import { UADE_INSTRUMENT_PRESETS } from '@constants/uadeInstrumentPresets';
 import { MAME_CHIP_PRESETS } from '@constants/mameChipPresets';
-import { SID_PRESETS } from '@constants/gtultraPresets';
 import { DRUMNIBUS_PRESETS } from '@constants/drumnibusPresets';
 import { V2_SPEECH_PRESETS } from '@constants/v2FactoryPresets/speech';
 
@@ -88,7 +87,7 @@ const SYNTH_CONFIG_KEY: Record<string, string> = {
   FMSynth: 'fmSynth', ToneAM: 'toneAM', Organ: 'organ',
   DrumMachine: 'drumMachine', PWMSynth: 'pwmSynth', StringMachine: 'stringMachine',
   FormantSynth: 'formantSynth', WobbleBass: 'wobbleBass', HarmonicSynth: 'harmonicSynth',
-  ChipSynth: 'chipSynth', Synare: 'synare', Wavetable: 'wavetable',
+  ChipSynth: 'chipSynth', Synare: 'synare', Wavetable: 'wavetable', GTUltraSynth: 'gtUltra',
 };
 
 /**
@@ -214,7 +213,7 @@ export function buildPresetIndex(): PresetIndex {
       createCollectionFromInstrumentPresets(`UADE ${key}`, presets as any[], 'chip')
     ),
     createCollectionFromInstrumentPresets('MAME', MAME_CHIP_PRESETS, 'chip'),
-    createCollectionFromInstrumentPresets('SID Chips', SID_PRESETS, 'chip'),
+    createCollectionFromSynthPresets('GTUltraSynth', 'SID Chips', 'chip'),
     createCollectionFromSynthPresets('ChipSynth', 'ChipSynth', 'chip'),
   ];
 

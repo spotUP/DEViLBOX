@@ -157,6 +157,17 @@ export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: num
   engine?.setLiveSelfOsc(sid, osc.level, osc.wave);
 }
 
+/** Cutoff, Resonance and Tone of one voice back to center, so a loaded preset sounds as made. Never recorded as commands. */
+export function centreSid303VoiceKnobs(sid: number, voice = 0): void {
+  const { engine, chipEngine } = useGTUltraStore.getState();
+  const perVoice = chipEngine !== 'sid';
+  knobs.slice(sid * 3, sid * 3 + 3).forEach((k, v) => { Object.assign(k, !perVoice || v === voice ? CENTER : { tuning: CENTER.tuning }); });
+  engine?.setLiveTune(sid, 0);
+  engine?.setLiveFilterOffset(sid, 0, 0, false, perVoice ? voice : -1);
+  engine?.setLiveSelfOsc(sid, 0, 0x10);
+  useGTUltraStore.setState((s) => ({ sid303VoiceResets: s.sid303VoiceResets + 1 }));
+}
+
 /**
  * Switch the song's sound chip core. The resonance knob's top zone means different things per engine, so every
  * chip's knobs are sent again. The engine flag lives in the .sng (gsong.c block 0x9d); the project keeps the song
@@ -219,9 +230,11 @@ export function sid303VoicePanelConfig(k: Sid303VoiceKnobs, set?: Sid303Config):
   };
 }
 
+/** First instrument of the set the panel shows for this chip and voice. */
+export const sid303PanelSlot = (sid: number, voice = 0): number | undefined => panelSets(sid, voice)[0];
 /** The first SID 303 set the panel addresses on chip `sid` (under SID3 on voice `voice`), or undefined. */
 export function sid303ChipSet(sid: number, voice = 0): Sid303Config | undefined {
-  const first = panelSets(sid, voice)[0];
+  const first = sid303PanelSlot(sid, voice);
   return first ? getSid303(first)?.cfg : undefined;
 }
 

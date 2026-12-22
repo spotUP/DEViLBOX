@@ -36,6 +36,8 @@ interface JC303StyledKnobPanelProps {
   resonanceDefault?: number;
   /** Panel title for hosts that are not DB303 (e.g. "SID 303 (DevilSID)"); hides the DB-303/JC-303 engine pick, which does not apply there. */
   title?: string;
+  /** The host's own preset list, shown in the PRESET menu instead of the DB303 presets. */
+  presetMenu?: { value: string; options: React.ComponentProps<typeof CustomSelect>['options']; onSelect: (value: string) => void };
 }
 
 // Calibration constants from db303 source truth
@@ -297,6 +299,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
   resonanceDefault = 0,
   waveformSwitch,
   title,
+  presetMenu,
 }) => {
   const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
   const pk = (key: string) => paramKeys?.[key] ?? key;
@@ -819,7 +822,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
           </div>}
           <div className="flex flex-col">
             <label className="text-[8px] font-bold text-text-muted mb-1">PRESET</label>
-            <CustomSelect value={shownPreset} onChange={(v) => { const p = TB303_PRESETS.find(pr => pr.name === v); if (p) { setLoadedPreset({ id: instrumentId, name: v }); if (onPresetLoad) { onPresetLoad(p); } else if (p.tb303) { onChange(p.tb303 as Partial<TB303Config>); } } }} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={TB303_PRESETS.map((p) => ({ value: p.name ?? '', label: `${p.name ?? ''}${p.effects?.length ? ` [${p.effects.length} FX]` : ''}` }))} />
+            <CustomSelect value={presetMenu?.value ?? shownPreset} onChange={(v) => { if (presetMenu) { presetMenu.onSelect(v); return; } const p = TB303_PRESETS.find(pr => pr.name === v); if (p) { setLoadedPreset({ id: instrumentId, name: v }); if (onPresetLoad) { onPresetLoad(p); } else if (p.tb303) { onChange(p.tb303 as Partial<TB303Config>); } } }} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={presetMenu?.options ?? TB303_PRESETS.map((p) => ({ value: p.name ?? '', label: `${p.name ?? ''}${p.effects?.length ? ` [${p.effects.length} FX]` : ''}` }))} />
           </div>
         </div>
         {/* Waveform Scope + Filter Response */}

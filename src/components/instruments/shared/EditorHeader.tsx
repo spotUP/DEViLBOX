@@ -26,6 +26,7 @@ import {
   InstrumentLissajous,
 } from '@components/visualization';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
+import type { PresetBank } from '@lib/presets/presetGroups';
 import {
   DEFAULT_TB303,
   DEFAULT_DRUM_MACHINE,
@@ -68,6 +69,8 @@ export interface EditorHeaderProps {
   customHeader?: React.ReactNode;
   /** Custom header controls (injected into default header) */
   customHeaderControls?: React.ReactNode;
+  /** The editor's own preset list instead of the factory presets */
+  presetBank?: PresetBank;
   /** Compact mode for specialized editors */
   compact?: boolean;
   /** Precalc/Bake functionality */
@@ -218,6 +221,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   onHelpToggle,
   customHeader,
   customHeaderControls,
+  presetBank,
   compact = false,
   onBake,
   onBakePro,
@@ -392,6 +396,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 machineType={instrument.buzzmachine?.machineType}
                 currentPresetName={instrument.name}
                 onChange={onChange}
+                bank={presetBank}
               />
             )}
             {showHelpButton && onHelpToggle && (

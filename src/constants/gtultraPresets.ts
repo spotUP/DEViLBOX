@@ -306,6 +306,23 @@ export const SID_PRESETS: GTSIDPreset[] = [
     suggestedWaveTable: [0x41, 0x41, 0x41],
     suggestedPulseTable: [0x08, 0x60, 0x08, 0xA0, 0x08, 0x60],
   },
+
+  // ── Dub and sound system ──
+  { name: 'SID Acid Saw', category: 'bass', description: '303-style sawtooth bass, fast attack, medium decay', ad: 0x09, sr: 0x00, waveform: 0x21 },
+  { name: 'SID 303 Pulse', category: 'bass', description: 'Punchy pulse bass with 303 character', ad: 0x08, sr: 0x00, waveform: 0x41 },
+  { name: 'SID Sub Bass', category: 'bass', description: 'Deep triangle bass that holds its level', ad: 0x09, sr: 0xA0, waveform: 0x11 },
+  { name: 'Steppers Bass', category: 'bass', description: 'Hard saw bass for steppers riddims, short decay', ad: 0x06, sr: 0x00, waveform: 0x21 },
+  { name: 'Digital Bass', category: 'bass', description: 'Pulse and saw combined, gritty digital bass', ad: 0x07, sr: 0x50, waveform: 0x61 },
+  { name: 'Sub Swell', category: 'bass', description: 'Slow triangle swell, sub bass build-up', ad: 0x80, sr: 0xF7, waveform: 0x11 },
+  { name: 'SID Dub Siren', category: 'lead', description: 'Pulse siren with a long sustain', ad: 0x20, sr: 0xF0, waveform: 0x41 },
+  { name: 'Saw Siren', category: 'lead', description: 'Sawtooth siren, harsher dub horn', ad: 0x30, sr: 0xF0, waveform: 0x21 },
+  { name: 'Sonar Ping', category: 'lead', description: 'Triangle ping for dub effects', ad: 0x04, sr: 0x00, waveform: 0x11 },
+  { name: 'Dub Pulse Pad', category: 'pad', description: 'Slow attack pulse pad for dub washes', ad: 0x90, sr: 0xFA, waveform: 0x41 },
+  { name: 'Dub Saw Pad', category: 'pad', description: 'Warm sawtooth pad, slow attack and long release', ad: 0xA0, sr: 0xFB, waveform: 0x21 },
+  { name: 'SID Snare Crack', category: 'drum', description: 'Tight noise burst', ad: 0x04, sr: 0x00, waveform: 0x81 },
+  { name: 'SID Hi-Hat', category: 'drum', description: 'Short crisp noise burst', ad: 0x02, sr: 0x00, waveform: 0x81 },
+  { name: 'Laser Zap', category: 'fx', description: 'Fast pulse stab', ad: 0x02, sr: 0x00, waveform: 0x41 },
+  { name: 'Radio Riser', category: 'fx', description: 'Slow noise attack, builds before a drop', ad: 0xA0, sr: 0xF5, waveform: 0x81 },
 ];
 
 /**
@@ -314,6 +331,11 @@ export const SID_PRESETS: GTSIDPreset[] = [
 export function getPresetsByCategory(category: GTSIDPreset['category']): GTSIDPreset[] {
   return SID_PRESETS.filter(p => p.category === category);
 }
+
+export const GT_PRESET_CATEGORY_LABELS: Record<GTSIDPreset['category'], string> = {
+  bass: 'Bass', lead: 'Lead', pad: 'Pad', arp: 'Arpeggio',
+  drum: 'Drum', fx: 'Effects', classic: 'Classic', template: 'Template',
+};
 
 /**
  * Get all unique categories
@@ -352,7 +374,11 @@ export function presetTablePrograms(preset: GTSIDPreset): PresetTableProgram[] {
     for (let i = 0; i < bytes.length; i += 2) { left.push(bytes[i]); right.push(bytes[i + 1] ?? 0); }
     out.push({ kind, left: [...left, 0xFF], right: [...right, 0x00] });
   };
-  pairs('pulse', preset.suggestedPulseTable);
+  // GoatTracker has no pulse width field: the first pulse row sets it. A pulse sound that names no width gets a square
+  // wave, because width 0 (or the last instrument's width) is silence or chance.
+  const isPulse = (preset.waveform & 0x40) !== 0;
+  const width = preset.pulseWidth ?? (isPulse && !preset.suggestedPulseTable?.length ? 0x800 : undefined);
+  pairs('pulse', [...(width === undefined ? [] : [0x80 | (width >> 8), width & 0xFF]), ...(preset.suggestedPulseTable ?? [])]);
   pairs('filter', preset.suggestedFilterTable);
   return out;
 }

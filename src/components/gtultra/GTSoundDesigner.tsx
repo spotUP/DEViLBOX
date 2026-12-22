@@ -19,12 +19,8 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { createGoatTrackerAdapter } from '@/lib/gtultra/gtDesignerAdapter';
 import type { SidDesignerAdapter, SidTableKind } from '@/lib/sid/SidDesignerAdapter';
-import {
-  getPresetCategories,
-  getPresetsByCategory,
-  presetTablePrograms,
-  type GTSIDPreset,
-} from '@/constants/gtultraPresets';
+import { gtPresetBank } from '@/lib/gtultra/gtPresets';
+import { PresetDropdown } from '@components/instruments/presets/PresetDropdown';
 import {
   ATTACK_MS, DECAY_MS, WAVEFORMS, getCommandInfo, noteToString,
   GT_GATETIMER_NO_GATEOFF, GT_GATETIMER_NO_HARDRESTART,
@@ -35,11 +31,6 @@ import {
   decodeFilterSequence, encodeFilterSequence,
   type WaveStep, type PulseStep, type FilterStep,
 } from '@/lib/gtultra/GTTableCodec';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  bass: 'Bass', lead: 'Lead', pad: 'Pad', arp: 'Arpeggio',
-  drum: 'Drum', fx: 'Effects', classic: 'Classic', template: 'Template',
-};
 
 const CHORDS: { label: string; semitones: number[] }[] = [
   { label: 'Major', semitones: [0, 4, 7] },
@@ -363,7 +354,6 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
   const showBytes = useGTUltraStore((s) => s.designerShowBytes);
   const setShowBytes = useGTUltraStore((s) => s.setDesignerShowBytes);
 
-  const [category, setCategory] = useState<string>(getPresetCategories()[0] ?? 'bass');
   const [playing, setPlaying] = useState(false);
   const playingRef = useRef(false);
   useEffect(() => () => { if (playingRef.current) adapter.noteOff(); }, [adapter]);
@@ -456,14 +446,6 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
     adapter.writeProgram('filter', enc.left.length, () => enc);
   }, [adapter]);
 
-  // ── Presets ──
-  const applyPreset = (preset: GTSIDPreset) => {
-    adapter.writeInstrument({ ad: preset.ad, sr: preset.sr, firstwave: preset.waveform });
-    for (const prog of presetTablePrograms(preset)) {
-      adapter.writeProgram(prog.kind, prog.left.length, () => prog);
-    }
-  };
-
   const togglePlay = () => {
     if (playingRef.current) adapter.noteOff();
     else adapter.noteOn(AUDITION_NOTE);
@@ -488,6 +470,10 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
         <span data-tutorial-target="gt-instrument" className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
         <Button size="sm" variant={playing ? 'primary' : 'default'} onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</Button>
         <div className="ml-auto flex items-center gap-2">
+          {/* In the instrument editor the header above holds the preset menu. */}
+          {!bytesPanel && (
+            <PresetDropdown synthType="GTUltraSynth" currentPresetName={inst.name} onChange={() => {}} bank={gtPresetBank(currentInstrument)} />
+          )}
           <InlineToggle label="Show bytes" value={showBytes} onChange={setShowBytes} />
           <TutorialHelpButton tutorialId="gt-ultra" panel="instrument" label="instrument editor" />
         </div>
@@ -497,25 +483,6 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       {/* Each column scrolls its own content (a long wave program, the bytes). */}
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-1.5 flex-1 min-h-0 overflow-y-auto">
       <div className="flex flex-col gap-1 min-w-0 min-h-0 overflow-y-auto">
-      <Section
-        title="Presets"
-        actions={(
-          <div className="w-32">
-            <CustomSelect
-              value={category}
-              onChange={setCategory}
-              options={getPresetCategories().map(c => ({ value: c, label: CATEGORY_LABELS[c] ?? c }))}
-            />
-          </div>
-        )}
-      >
-        <div className="flex flex-wrap gap-1">
-          {getPresetsByCategory(category as GTSIDPreset['category']).map(p => (
-            <Button key={p.name} size="sm" variant="ghost" title={p.description} onClick={() => applyPreset(p)}>{p.name}</Button>
-          ))}
-        </div>
-      </Section>
-
       <Section title="Envelope">
         <div className="flex items-center gap-2">
           <Knob label="Attack" value={ad >> 4} min={0} max={15} step={1} size="xs"

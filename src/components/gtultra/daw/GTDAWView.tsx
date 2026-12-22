@@ -30,7 +30,8 @@ import {
   WAVEFORMS,
 } from '@/lib/gtultra/GTVisualMapping';
 import { EnvelopeVisualization } from '@components/instruments/shared';
-import { getPresetCategories, getPresetsByCategory, type GTSIDPreset } from '@/constants/gtultraPresets';
+import { getPresetCategories, getPresetsByCategory } from '@/constants/gtultraPresets';
+import { applyGTPreset } from '@/lib/gtultra/gtPresets';
 import { Oscilloscope } from '@/components/visualization/Oscilloscope';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useUIStore } from '@stores/useUIStore';
@@ -1030,21 +1031,9 @@ const DAWMixer: React.FC = () => {
 
 const DAWPresetBrowser: React.FC = () => {
   const [selectedCat, setSelectedCat] = useState(0);
-  const currentInstrument = useGTUltraStore((s) => s.currentInstrument);
-  const engine = useGTUltraStore((s) => s.engine);
 
   const categories = getPresetCategories();
   const presets = categories[selectedCat] ? getPresetsByCategory(categories[selectedCat]) : [];
-
-  const applyPreset = useCallback((preset: GTSIDPreset) => {
-    if (!engine) return;
-    engine.setInstrumentAD(currentInstrument, preset.ad);
-    engine.setInstrumentSR(currentInstrument, preset.sr);
-    engine.setInstrumentFirstwave(currentInstrument, preset.waveform);
-    const data = [...useGTUltraStore.getState().instrumentData];
-    data[currentInstrument] = { ...data[currentInstrument], ad: preset.ad, sr: preset.sr, firstwave: preset.waveform, name: preset.name };
-    useGTUltraStore.setState({ instrumentData: data });
-  }, [engine, currentInstrument]);
 
   return (
     <div style={{ padding: 8 }}>
@@ -1070,7 +1059,7 @@ const DAWPresetBrowser: React.FC = () => {
         {presets.map((preset, i) => (
           <button
             key={i}
-            onClick={() => applyPreset(preset)}
+            onClick={() => applyGTPreset(preset)}
             style={{
               padding: '8px 10px', textAlign: 'left', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit',
               border: `1px solid ${DAW_CSS.panelBorder}`, background: DAW_CSS.surface,

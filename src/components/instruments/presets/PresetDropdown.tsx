@@ -6,7 +6,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronRight, Music, Tag } from 'lucide-react';
 import { FACTORY_PRESETS, getFactoryPresetGroupKey } from '@constants/factoryPresets';
-import { groupPresets, countPresets, presetGroupPath, type PresetGroup } from '@lib/presets/presetGroups';
+import { groupPresets, countPresets, presetGroupPath, type PresetBank, type PresetGroup } from '@lib/presets/presetGroups';
 import type { SynthType, InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { getSynthInfo } from '@constants/synthCategories';
 import { useClickOutside } from '@hooks/useClickOutside';
@@ -23,14 +23,18 @@ interface PresetDropdownProps {
   machineType?: string;
   currentPresetName?: string;
   onChange: (updates: Partial<InstrumentConfig>) => void;
+  /** Replaces the factory and song presets, and `onChange`. */
+  bank?: PresetBank;
 }
 
 export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   synthType,
   machineType,
-  currentPresetName,
+  currentPresetName: instrumentName,
   onChange,
+  bank,
 }) => {
+  const currentPresetName = bank?.current ?? instrumentName;
   const [isOpen, setIsOpen] = useState(false);
   const [selectedName, setSelectedName] = useState<string | undefined>(currentPresetName);
   // Expanded group paths ("Factory", "Factory/Bass"); the selected preset's groups open with the list.
@@ -49,6 +53,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   // store their playable data under `config` in the same flattened shape the
   // factory presets use, so they slot straight into the list.
   const presets = useMemo(() => {
+    if (bank) return bank.presets.map((p): InstrumentPreset['config'] => ({ type: 'synth', synthType, name: p.name, effects: [], volume: 0, pan: 0 }));
     const factory = FACTORY_PRESETS.filter(p => p.synthType === synthType
       && (!machineType || !p.buzzmachine || p.buzzmachine.machineType === machineType));
     // Ripped presets are auto-harvested snapshots of song instruments, so the
@@ -68,9 +73,11 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     const ripped = [...newestByName.values()]
       .map(p => p.config as InstrumentPreset['config']);
     return [...factory, ...ripped];
-  }, [synthType, machineType, rippedPresets]);
+  }, [synthType, machineType, rippedPresets, bank]);
 
-  const tree = useMemo(() => groupPresets(presets, getFactoryPresetGroupKey), [presets]);
+  const tree = useMemo(() => groupPresets(presets, bank
+    ? (p) => ({ category: bank.presets.find(b => b.name === p.name)?.group })
+    : getFactoryPresetGroupKey), [presets, bank]);
 
   // Close dropdown when clicking outside
   useClickOutside(dropdownRef, () => setIsOpen(false));
@@ -99,6 +106,11 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
 
   // Apply preset
   const applyPreset = (preset: InstrumentPreset['config']) => {
+    if (bank) {
+      if (bank.onSelect(preset.name ?? '')) setSelectedName(preset.name);
+      setIsOpen(false);
+      return;
+    }
     const { type: _type, synthType: _synthType, ...config } = preset;
     void _type; void _synthType;
     setSelectedName(preset.name);

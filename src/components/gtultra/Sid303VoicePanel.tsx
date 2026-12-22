@@ -16,6 +16,7 @@ import {
   SID303_VOICE_PARAM_KEYS, sid303EnabledParams, applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs,
   getSid303VoiceSid, getSid303VoiceVoice, setSid303ChipEngine, setSid303FilterType, setSid303VoiceSid, setSid303VoiceVoice, sid303ChipSet, sid303VoicePanelConfig,
 } from '@/lib/gtultra/sid303KnobAdapter';
+import { SID303_PRESET_OPTIONS, loadSid303Preset, shownSid303Preset } from '@/lib/gtultra/sid303Presets';
 import { DEVILSID_DEFAULT_FILTER_TYPE, type DevilsidFilterType } from '@/lib/gtultra/sid303';
 
 const FILTER_TYPE_OPTIONS = [
@@ -31,6 +32,7 @@ export const Sid303VoicePanel: React.FC = () => {
   const resets = useGTUltraStore((s) => s.sid303VoiceResets);
   // re-render when a set is reinstalled, so the per-set knobs show the set's stored values
   useGTUltraStore((s) => s.instrumentData);
+  useGTUltraStore((s) => s.currentInstrument); // a preset goes to the current instrument's set
   const [sid, setSid] = useState(() => Math.min(getSid303VoiceSid(), sidCount - 1));
   const sidRef = useRef(sid);
   sidRef.current = sid;
@@ -70,6 +72,7 @@ export const Sid303VoicePanel: React.FC = () => {
       {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
       <JC303StyledKnobPanel key={`${sid}-${voice}-${resets}`} config={config} onChange={onPanelChange}
         enabledParams={sid303EnabledParams(chipEngine, chipSet)} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5}
+        presetMenu={{ value: shownSid303Preset(sid, voice), options: SID303_PRESET_OPTIONS, onSelect: (name) => { loadSid303Preset(name, sid, voice); } }}
         title={`SID 303 (${CHIP_ENGINE_OPTIONS.find((o) => o.value === chipEngine)?.label ?? chipEngine})`} />
     </div>
   );

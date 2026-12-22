@@ -11,10 +11,9 @@ import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, sid303KnobsFromCommands, sid303Fps, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
-import { CustomSelect } from '@components/common/CustomSelect';
 import { Toggle } from '@components/controls/Toggle';
-import { ACID_ENVELOPES, ACID_MODES, ACID_PASS_BANDS, DEFAULT_ACID, type AcidConfig, type AcidKnobKey } from '@/lib/gtultra/sid303AcidModes';
-import { DEFAULT_DEVILFISH, DEVILFISH_PRESETS, DEVILFISH_SWEEP_SPEEDS, type DevilFishConfig, type DevilFishKnobKey } from '@/lib/gtultra/sid303DevilFish';
+import { ACID_ENVELOPES, ACID_PASS_BANDS, DEFAULT_ACID, type AcidConfig, type AcidKnobKey } from '@/lib/gtultra/sid303AcidModes';
+import { DEFAULT_DEVILFISH, DEVILFISH_SWEEP_SPEEDS, type DevilFishConfig, type DevilFishKnobKey } from '@/lib/gtultra/sid303DevilFish';
 
 const KNOBS: Array<[Sid303KnobKey, string]> = [
   ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['envMod', 'Envelope Modulation'], ['decay', 'Decay'],
@@ -28,10 +27,6 @@ const ACID_KNOBS: Array<[AcidKnobKey, string]> = [
 ];
 const PASS_BAND_LABELS = { low: 'Low Pass', lowBand: 'Low Pass + Band Pass', band: 'Band Pass' } as const;
 const ENVELOPE_LABELS = { fall: 'Fall', rise: 'Rise', riseFall: 'Rise Then Fall', wah: 'Wah Loop' } as const;
-const ACID_MODE_OPTIONS = (['Sound', 'Squelch', 'Scream'] as const).map((group) => ({
-  label: group === 'Sound' ? 'Sound Modes' : group === 'Squelch' ? 'Squelches' : 'Screams',
-  options: ACID_MODES.filter((m) => m.group === group).map((m) => ({ value: m.name, label: m.name })),
-}));
 const SWEEP_SPEED_LABELS = { fast: 'Fast', normal: 'Normal', slow: 'Slow' } as const;
 export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   // The knob values live in the GT instrument names (store), so MIDI writes show here too.
@@ -58,8 +53,6 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
     if (now) installSid303(slot, { ...now.cfg, acid: change ? { ...(now.cfg.acid ?? DEFAULT_ACID), ...change } : undefined }, now.voice);
   };
   const acid = cfg.acid;
-  // A mode is a starting point: it sets the 303 knobs and the acid shaping; the selector shows it while both still match.
-  const acidMode = ACID_MODES.find((m) => acid && JSON.stringify(m.acid) === JSON.stringify(acid))?.name ?? '';
   const [helpOpen, setHelpOpen] = useState(false);
   const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
   // re-render when patterns change so the free-slot search stays current
@@ -166,22 +159,10 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
                 onClick={() => setDevilFish({ sweepSpeed: speed })}>{SWEEP_SPEED_LABELS[speed]}</Button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
-            <span>Starting points</span>
-            {DEVILFISH_PRESETS.map((preset) => (
-              <Button key={preset.name} size="sm" variant="default"
-                onClick={() => write({ cfg: { ...ownCfg, ...preset.knobs, devilFish: preset.devilFish }, voice })}>{preset.name}</Button>
-            ))}
-          </div>
         </>
       )}
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
         <span>Acid Mode</span>
-        <CustomSelect value={acidMode} placeholder={acid ? 'Custom' : 'Off'} options={ACID_MODE_OPTIONS}
-          onChange={(name) => {
-            const mode = ACID_MODES.find((m) => m.name === name);
-            if (mode) write({ cfg: { ...ownCfg, ...mode.knobs, acid: mode.acid }, voice });
-          }} />
         <Button size="sm" variant={acid ? 'default' : 'primary'} onClick={() => setAcid(null)}>Off</Button>
         <Button size="sm" variant={acid ? 'primary' : 'default'} onClick={() => setAcid({})}>On</Button>
       </div>

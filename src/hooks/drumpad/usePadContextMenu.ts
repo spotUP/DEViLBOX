@@ -713,7 +713,7 @@ function assignSynthWithSynthPreset(
     presetName: preset.name,
     synthConfig: {
       ...pad.synthConfig,
-      ...preset.config,
+      ...(synthType === 'GTUltraSynth' ? { gtUltra: preset.config } : preset.config),
       id: padInstId,
     } as any,
   });

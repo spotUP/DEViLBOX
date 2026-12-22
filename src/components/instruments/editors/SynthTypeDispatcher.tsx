@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Suspense, type ComponentType } from 'react';
 import { lazyNoSuspend } from '@/lib/perf/lazyNoSuspend';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
+import { gtPresetBank } from '@lib/gtultra/gtPresets';
 import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOpenMarks';
 import type { InstrumentConfig, EffectConfig, ReBirth303Config, ReBirth808Config, ReBirth909Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
@@ -2098,6 +2099,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
+          presetBank={gtPresetBank(instrument.id, instrument, handleChange)}
           customHeaderControls={
             <Button variant="default" size="sm"
               onClick={() => setSidViewMode(m => m === 'original' ? 'unified' : 'original')}
