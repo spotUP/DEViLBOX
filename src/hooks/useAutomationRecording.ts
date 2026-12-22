@@ -11,10 +11,15 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { useTrackerStore } from '@stores';
 import { getManualOverrideManager } from '@/engine/ManualOverrideManager';
 import { useAudioStore } from '@stores/useAudioStore';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { knobLaneMoves } from '@/midi/performance/parameterRouter';
 import {
   findMasterFxParamDef, masterFxLaneFlush, masterFxParamId, normalizeMasterFx,
 } from '@engine/automation/MasterFxAutomationParams';
 import type { EffectConfig } from '@typedefs/instrument';
+
+/** One gesture moves a knob or a graph handle (an envelope point moves up to two values); more at once is a preset. */
+const MAX_KNOBS_AT_ONCE = 3;
 
 /** Parameters that live on the Global lane (-1), not on a channel lane. */
 const isGlobalLaneParam = (p: string) => p.startsWith('masterFx.') || p.startsWith('global.') || p.startsWith('dub.');
@@ -51,7 +56,7 @@ export function useAutomationRecording(): void {
     }
 
     // Set callback that fires on every knob override
-    getManualOverrideManager().setRecordCallback((parameter: string, value: number) => {
+    getManualOverrideManager().setRecordCallback((parameter, value, instrumentId) => {
       const transportState = useTransportStore.getState();
       if (!transportState.isPlaying) return;
 
@@ -68,31 +73,31 @@ export function useAutomationRecording(): void {
         return;
       }
 
-      // Determine which channel this parameter belongs to
-      // For now, record to all channels that have an instrument with this parameter
-      // A more targeted approach would require knowing which instrument the knob belongs to
-      for (let channelIndex = 0; channelIndex < pattern.channels.length; channelIndex++) {
-        const channel = pattern.channels[channelIndex];
-        if (channel.instrumentId === null) continue;
-
-        // Record the point
-        useAutomationStore.getState().recordPoint(
-          patternId,
-          channelIndex,
-          parameter,
-          row,
-          value,
-        );
-
-        // Only record to the first matching channel (most knob panels control one instrument)
-        break;
-      }
+      if (instrumentId === undefined) return;
+      // A knob moves every channel that plays its instrument, so each of them gets the lane.
+      pattern.channels.forEach((channel, channelIndex) => {
+        if (channel.instrumentId !== instrumentId && !channel.rows.some((cell) => cell.instrument === instrumentId)) return;
+        useAutomationStore.getState().recordPoint(patternId, channelIndex, parameter, row, value);
+      });
     });
 
     return () => {
       getManualOverrideManager().setRecordCallback(null);
     };
   }, [recordMode]);
+
+  // Instrument editor knobs write the instrument store: each changed value that has a lane is a knob in the hand.
+  // Lane playback never writes this store, so its own values do not come back here.
+  useEffect(() => useInstrumentStore.subscribe((state, prevState) => {
+    if (state.instruments === prevState.instruments || !useTransportStore.getState().isPlaying) return;
+    for (const next of state.instruments) {
+      const prev = prevState.instruments.find((i) => i.id === next.id);
+      if (!prev || prev === next || prev.synthType !== next.synthType || prev.name !== next.name) continue;
+      const moves = knobLaneMoves(prev, next);
+      if (moves.length > MAX_KNOBS_AT_ONCE) continue;
+      for (const { param, value } of moves) getManualOverrideManager().setOverride(param, value, next.id);
+    }
+  }), []);
 
   // Master effect card moves (knob, MIDI, sweep of a slider) go to the Global
   // lane. Lane playback writes the store only on stop / seek, under

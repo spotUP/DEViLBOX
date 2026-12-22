@@ -8,6 +8,8 @@ import * as Tone from 'tone';
 import { getToneEngine } from './ToneEngine';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { DB303Synth as JC303Synth } from './db303/DB303Synth';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { holdToneParameter } from './tone/SynthParameterUpdates';
 import { getManualOverrideManager } from './ManualOverrideManager';
 import { getChannelFilterManager } from './ChannelFilterManager';
 import { isDevilboxSynth } from '@typedefs/synth';
@@ -164,10 +166,9 @@ export class AutomationPlayer {
     channelIndex?: number
   ): void {
     // Check for manual override - if user is controlling this via knobs, skip automation
-    // Override manager stores short names ('cutoff'), so extract from NKS id ('tb303.cutoff')
     const shortName = parameter.includes('.') ? parameter.split('.').pop()! : parameter;
     const overrideManager = getManualOverrideManager();
-    if (overrideManager.isOverridden(shortName)) {
+    if (overrideManager.isOverridden(parameter, instrumentId)) {
       return; // Manual control takes precedence
     }
 
@@ -318,6 +319,10 @@ export class AutomationPlayer {
     if (isWholeSongSynth(engine.getInstrumentSynthType(instrumentId, channelIndex))) return;
 
     try {
+      // Tone.js synths: their own set() takes an options object and ignores a name and a value.
+      const config = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+      if (config && holdToneParameter(instrument, config, parameter, value)) return;
+
       // Any instrument with a set() method — delegate directly
       if (isDevilboxSynth(instrument) && instrument.set) {
         instrument.set(shortName, value);

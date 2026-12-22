@@ -74,21 +74,21 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   TB303:       synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
   Buzz3o3:     synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
   Buzz3o3DF:   synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
-  WobbleBass:  synthXY('wobbleBass.filter.frequency', 'Cutoff', 20, 20000, 'wobbleBass.wobbleLFO.rate', 'Wobble', 0.1, 20, 'log'),
+  WobbleBass:  synthXY('wobbleBass.filter.cutoff', 'Cutoff', 20, 5000, 'wobbleBass.lfo.depth', 'Wobble', 0, 1, 'log'),
 
   // ─── Classic Subtractive ───
-  Synth:       synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  MonoSynth:   synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  DuoSynth:    synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  PolySynth:   synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  SuperSaw:    synthXY('superSaw.filter.frequency', 'Cutoff', 20, 20000, 'superSaw.filter.resonance', 'Reso', 0, 100, 'log'),
-  PWMSynth:    synthXY('pwmSynth.filter.frequency', 'Cutoff', 20, 20000, 'pwmSynth.filter.resonance', 'Reso', 0, 100, 'log'),
-  StringMachine: synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  FormantSynth: synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
+  Synth:       synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 20, 'log'),
+  MonoSynth:   synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 20, 'log'),
+  DuoSynth:    synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 20, 'log'),
+  PolySynth:   synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 20, 'log'),
+  SuperSaw:    synthXY('superSaw.filter.cutoff', 'Cutoff', 20, 20000, 'superSaw.filter.resonance', 'Reso', 0, 1, 'log'),
+  PWMSynth:    synthXY('pwmSynth.filter.cutoff', 'Cutoff', 20, 20000, 'pwmSynth.filter.resonance', 'Reso', 0, 1, 'log'),
+  StringMachine: synthXY('stringMachine.filter.cutoff', 'Cutoff', 2000, 10000, 'stringMachine.ensemble', 'Ensemble', 0, 1, 'log'),
+  FormantSynth: synthXY('formantSynth.vowel', 'Vowel', 0, 4, 'formantSynth.envelope.release', 'Release', 0.05, 3),
 
   // ─── FM / Modulation ───
   FMSynth:     synthXY('modulationIndex', 'FM Index', 0, 40, 'harmonicity', 'Harm', 0.5, 10),
-  ToneAM:      synthXY('modulationIndex', 'AM Index', 0, 40, 'harmonicity', 'Harm', 0.5, 10),
+  ToneAM:      synthXY('filter.frequency', 'Cutoff', 20, 20000, 'harmonicity', 'Harm', 0.5, 10, 'log'),
   DX7:         synthXY('dx7.algorithm', 'Algorithm', 0, 31, 'dx7.feedback', 'Feedback', 0, 7),
   OPL3:        synthXY('opl3.feedback', 'Feedback', 0, 7, 'opl3.modLevel', 'Mod Lvl', 0, 63),
 
@@ -97,17 +97,17 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   MembraneSynth: synthXY('pitchDecay', 'Pitch Dcy', 0, 1, 'octaves', 'Octaves', 0, 8),
   TR808:       panelXY('kick_tone', 'Kick Tone', 'kick_decay', 'Kick Decay', 100),
   TR909:         synthXY('tune', 'Tune', -120, 120, 'decay', 'Decay', 0, 2000),
-  Synare:        synthXY('synare.filterCutoff', 'Cutoff', 20, 20000, 'synare.filterEnvMod', 'Env Mod', 0, 100, 'log'),
+  Synare:        synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
   Geonkick:      synthXY('geonkick.filterCutoff', 'Cutoff', 20, 20000, 'geonkick.distortion', 'Dist', 0, 100, 'log'),
 
   // ─── Effects / Weird ───
   DubSiren:    synthXY('frequency', 'Freq', 0, 1, 'lfoRate', 'LFO Rate', 0, 1),
-  SpaceLaser:  synthXY('spacelaser.fmAmount', 'FM Amt', 0, 100, 'spacelaser.filterCutoff', 'Cutoff', 20, 20000, 'linear', 'log'),
-  NoiseSynth:  synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  PluckSynth:  synthXY('resonance', 'Bright', 0, 7000, 'attackNoise', 'Noise', 0, 5),
+  SpaceLaser:  synthXY('fmAmount', 'FM Amt', 0, 1, 'cutoff', 'Cutoff', 0, 1),
+  NoiseSynth:  synthXY('envelope.decay', 'Decay', 0.01, 2, 'envelope.sustain', 'Sustain', 0, 1),
+  PluckSynth:  synthXY('dampening', 'Bright', 1000, 10000, 'resonance', 'Ring', 0, 0.99, 'log'),
 
   // ─── Chip / Retro ───
-  ChipSynth:   synthXY('filter.frequency', 'Cutoff', 20, 20000, 'oscillator.detune', 'Detune', -100, 100, 'log'),
+  ChipSynth:   synthXY('chipSynth.envelope.decay', 'Decay', 0.01, 1, 'chipSynth.envelope.sustain', 'Sustain', 0, 1),
   VL1:         synthXY('vl1.tone', 'Tone', 0, 9, 'vl1.tempo', 'Tempo', 0, 9),
   C64SID:      padFilter(),
 
@@ -125,12 +125,12 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   TunefishSynth: synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
 
   // ─── Wavetable / Granular / Additive ───
-  Wavetable:     synthXY('wavetable.filter.frequency', 'Cutoff', 20, 20000, 'wavetable.wavetablePosition', 'WavePos', 0, 1, 'log'),
+  Wavetable:     synthXY('cutoff', 'Cutoff', 0, 1, 'morphPosition', 'WavePos', 0, 1),
   GranularSynth: synthXY('granular.grainSize', 'Grain Sz', 10, 500, 'granular.grainDensity', 'Density', 1, 100),
   HarmonicSynth: synthXY('harmonicSynth.harmonicSpread', 'Spread', 0, 1, 'harmonicSynth.brightness', 'Bright', 0, 1),
 
   // ─── Keyboards / Organs ───
-  Organ:           synthXY('organ.vibratoDepth', 'Vibrato', 0, 1, 'organ.overdrive', 'Drive', 0, 1),
+  Organ:           synthXY('organ.vibrato', 'Vibrato', 0, 1, 'organ.keyClick', 'Click', 0, 1),
   TonewheelOrgan:  synthXY('organ.vibratoDepth', 'Vibrato', 0, 1, 'organ.overdrive', 'Drive', 0, 1),
   SetBfree:        synthXY('setbfree.drawbar1', 'Drawbar 1', 0, 8, 'setbfree.vibrato', 'Vibrato', 0, 1),
   Aeolus:          synthXY('aeolus.swell', 'Swell', 0, 1, 'aeolus.tremulant', 'Tremulant', 0, 1),

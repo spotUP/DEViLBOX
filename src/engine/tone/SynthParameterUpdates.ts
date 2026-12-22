@@ -8,6 +8,8 @@ import { WAMSynth } from '../wam/WAMSynth';
 import { applyToneVoiceOptions, staticFilterOptions, toneVoiceTypeOf } from './toneSynthKnobs';
 import { voiceFilterOf, voiceSourceOf } from './toneVoiceProbe';
 import { getNormalizedVolume } from '../factories/volumeNormalization';
+import { applyInstrumentOutputLevel } from '../instrumentOutputLevel';
+import { TONE_BLOCK_SYNTHS, isToneParameterSynth, toneParameterEdit } from './toneParameterPath';
 
 /** Ramp time for smooth parameter transitions (seconds) */
 export const EFFECT_RAMP_TIME = 0.02;
@@ -582,28 +584,67 @@ export function updateComplexSynthParameters(ctx: SynthUpdateContext, instrument
  * paths build - so a knob cannot reach creation and miss this path.
  */
 export function updateToneJsSynthInPlace(ctx: SynthUpdateContext, instrumentId: number, config: InstrumentConfig): void {
-  const R = EFFECT_RAMP_TIME;
   ctx.instruments.forEach((instrument, key) => {
-    if (ctx.instrumentIdFromKey(key) !== instrumentId) return;
-
-    // Factories wrap some Tone nodes in plain objects; the probe registry knows the node behind the wrapper.
-    const voiceType = toneVoiceTypeOf(config);
-    try { applyToneVoiceOptions(voiceSourceOf(instrument), voiceType, config); } catch { /* a voice that rejects an option keeps the rest */ }
-    // The static filter of the Synth family (poly / FM / AM voices): type, cutoff and Q follow the editor.
-    const staticFilter = voiceFilterOf(instrument);
-    if (staticFilter?.set && config.filter) {
-      try { staticFilter.set(staticFilterOptions(config)); } catch { /* keep the rest */ }
-    }
-
-    // Update volume (with ramp)
-    const volume = (instrument as { volume?: Tone.Param<'decibels'> }).volume;
-    if (config.volume !== undefined && volume) {
-      try {
-        // the level the creation paths gave it: volume plus the synth's normalization offset (one table)
-        volume.rampTo(getNormalizedVolume(config.synthType, config.volume), R);
-      } catch { /* ignore */ }
-    }
+    if (ctx.instrumentIdFromKey(key) === instrumentId) applyToneConfig(instrument, config);
   });
+}
+
+/** Push `config` into one live Tone.js instance, a core synth or a factory wrapper. */
+export function applyToneConfig(instrument: unknown, config: InstrumentConfig): void {
+  const block = TONE_BLOCK_SYNTHS[config.synthType];
+  if (block) {
+    const sound = (config as unknown as Record<string, unknown>)[block.key] ?? block.defaults;
+    (instrument as { applyConfig?: (config: unknown) => void }).applyConfig?.(sound);
+    return;
+  }
+  const node = instrument as object;
+  // Factories wrap some Tone nodes in plain objects; the probe registry knows the node behind the wrapper.
+  const voiceType = toneVoiceTypeOf(config);
+  try { applyToneVoiceOptions(voiceSourceOf(node), voiceType, config); } catch { /* a voice that rejects an option keeps the rest */ }
+  // The static filter of the Synth family (poly / FM / AM voices): type, cutoff and Q follow the editor.
+  const staticFilter = voiceFilterOf(node);
+  if (staticFilter?.set && config.filter) {
+    try { staticFilter.set(staticFilterOptions(config)); } catch { /* keep the rest */ }
+  }
+
+  // Update volume (with ramp)
+  const volume = (instrument as { volume?: Tone.Param<'decibels'> }).volume;
+  if (config.volume !== undefined && volume) {
+    try {
+      // the level the creation paths gave it: volume plus the synth's normalization offset (one table)
+      volume.rampTo(getNormalizedVolume(config.synthType, config.volume), EFFECT_RAMP_TIME);
+    } catch { /* ignore */ }
+  }
+}
+
+/** What lanes and the pad stick hold on an instance, over the config it was held against. An edit to the config starts afresh. */
+const heldToneValues = new WeakMap<object, { config: InstrumentConfig; live: InstrumentConfig; values: Map<string, number> }>();
+
+/**
+ * Hold a named parameter of one live Tone.js instance at `value` without touching its stored config. Returns false when
+ * the synth is not a Tone.js one; a Tone.js synth without that parameter returns true, since nothing else can take it.
+ */
+export function holdToneParameter(
+  instrument: object, config: InstrumentConfig, name: string, value: number, unit: 'normalized' | 'lane' = 'normalized',
+): boolean {
+  if (!isToneParameterSynth(config.synthType)) return false;
+  let held = heldToneValues.get(instrument);
+  if (held?.config !== config) heldToneValues.set(instrument, held = { config, live: config, values: new Map() });
+  if (held.values.get(name) === value) return true;
+  const edit = toneParameterEdit(held.live, name, value, unit);
+  if (!edit) return true;
+  held.values.set(name, value);
+  held.live = { ...held.live, ...edit };
+  if ('volume' in edit) applyInstrumentOutputLevel(instrument, config.synthType, edit.volume);
+  else applyToneConfig(instrument, held.live);
+  return true;
+}
+
+/** Put an instance back to its stored config. */
+export function releaseToneParameters(instrument: object, config: InstrumentConfig): void {
+  if (!heldToneValues.delete(instrument)) return;
+  applyToneConfig(instrument, config);
+  applyInstrumentOutputLevel(instrument, config.synthType, config.volume);
 }
 
 /**

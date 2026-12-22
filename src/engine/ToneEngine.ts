@@ -38,6 +38,7 @@ import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chip
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
 import { cutToneNote } from './tone/toneNoteCut';
 import { createToneSynthNode, toneVoiceTypeOf } from './tone/toneSynthKnobs';
+import { createSuperSawMono } from './factories/ToneJSSynthFactory';
 import { SleepingSynth } from './tone/sleepingSynth';
 import { TrackerEnvelope } from './TrackerEnvelope';
 import { InstrumentAnalyser } from './InstrumentAnalyser';
@@ -2587,26 +2588,7 @@ export class ToneEngine {
         break;
       }
       case 'SuperSaw': {
-        if (isTrackerChannel) {
-          const oscType = config.polySynth?.oscillator?.type || config.oscillator?.type || 'sawtooth';
-          const options = {
-            oscillator: {
-              type: (oscType === 'noise' ? 'sawtooth' : oscType) as Tone.ToneOscillatorType,
-            } as any,
-            envelope: {
-              attack: (config.polySynth?.envelope?.attack ?? config.envelope?.attack ?? 50) / 1000,
-              decay: (config.polySynth?.envelope?.decay ?? config.envelope?.decay ?? 200) / 1000,
-              sustain: (config.polySynth?.envelope?.sustain ?? config.envelope?.sustain ?? 70) / 100,
-              release: (config.polySynth?.envelope?.release ?? config.envelope?.release ?? 1000) / 1000,
-            },
-          };
-          instrument = new SleepingSynth({
-            kind: 'mono', monoFilter: true, options, volume: getNormalizedVolume('Synth', config.volume),
-            build: (voice) => ({ synth: new Tone.MonoSynth({ ...voice.options, volume: voice.volume.value }) }),
-          }) as unknown as Tone.ToneAudioNode;
-        } else {
-          instrument = InstrumentFactory.createInstrument(config);
-        }
+        instrument = isTrackerChannel ? createSuperSawMono(config) : InstrumentFactory.createInstrument(config);
         break;
       }
       case 'Organ':

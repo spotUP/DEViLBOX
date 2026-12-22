@@ -829,7 +829,8 @@ function routeEngineUpdate(
   // Standard Tone.js synths: update in-place instead of recreating
   const toneJsSynthTypes = ['Synth', 'FMSynth', 'ToneAM', 'MonoSynth', 'DuoSynth', 'PluckSynth',
     'MembraneSynth', 'MetalSynth', 'NoiseSynth'];
-  if (toneJsSynthTypes.includes(inst.synthType) &&
+  // A PolySynth plays the same options; only its own block (voice type, voice count) needs a rebuild.
+  if ((toneJsSynthTypes.includes(inst.synthType) || (inst.synthType === 'PolySynth' && !updates.polySynth)) &&
       touchesToneVoice(updates)) {
     engine.updateToneJsSynthInPlace(id, inst);
     return 'done'; // Handled — no invalidation needed

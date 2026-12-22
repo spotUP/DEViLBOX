@@ -12,7 +12,14 @@ interface OverrideEntry {
   value: number;
 }
 
-type RecordCallback = (parameter: string, value: number) => void;
+type RecordCallback = (parameter: string, value: number, instrumentId?: number) => void;
+
+/** A knob belongs to one instrument; the global ones (master, dub) have none. Lane names and column names share the last part. */
+const overrideKeys = (parameter: string, instrumentId?: number): string[] => {
+  const owner = instrumentId ?? 'global';
+  const column = parameter.slice(parameter.indexOf('.') + 1);
+  return column === parameter || column.includes('.') ? [`${owner}|${parameter}`] : [`${owner}|${parameter}`, `${owner}|${column}`];
+};
 
 class ManualOverrideManager {
   private overrides: Map<string, OverrideEntry> = new Map();
@@ -38,15 +45,12 @@ class ManualOverrideManager {
    * Register a manual override for a parameter
    * Called when user touches a knob
    */
-  public setOverride(parameter: ParameterName, value: number): void {
-    this.overrides.set(parameter, {
-      timestamp: Date.now(),
-      value,
-    });
+  public setOverride(parameter: ParameterName, value: number, instrumentId?: number): void {
+    for (const key of overrideKeys(parameter, instrumentId)) this.overrides.set(key, { timestamp: Date.now(), value });
 
     // Notify recording callback if set (for automation recording)
     if (this.recordCallback) {
-      this.recordCallback(parameter, value);
+      this.recordCallback(parameter, value, instrumentId);
     }
   }
 
@@ -61,14 +65,15 @@ class ManualOverrideManager {
    * Check if a parameter is currently overridden
    * Returns true if override is active (not expired)
    */
-  public isOverridden(parameter: ParameterName): boolean {
-    const entry = this.overrides.get(parameter);
+  public isOverridden(parameter: ParameterName, instrumentId?: number): boolean {
+    const key = overrideKeys(parameter, instrumentId)[0];
+    const entry = this.overrides.get(key);
     if (!entry) return false;
 
     const elapsed = Date.now() - entry.timestamp;
     if (elapsed > this.patternLengthMs) {
       // Override expired, remove it
-      this.overrides.delete(parameter);
+      this.overrides.delete(key);
       return false;
     }
 
@@ -79,16 +84,16 @@ class ManualOverrideManager {
    * Get the manual override value if active
    * Returns null if no active override
    */
-  public getOverrideValue(parameter: ParameterName): number | null {
-    if (!this.isOverridden(parameter)) return null;
-    return this.overrides.get(parameter)?.value ?? null;
+  public getOverrideValue(parameter: ParameterName, instrumentId?: number): number | null {
+    if (!this.isOverridden(parameter, instrumentId)) return null;
+    return this.overrides.get(overrideKeys(parameter, instrumentId)[0])?.value ?? null;
   }
 
   /**
    * Clear override for a specific parameter
    */
-  public clearOverride(parameter: ParameterName): void {
-    this.overrides.delete(parameter);
+  public clearOverride(parameter: ParameterName, instrumentId?: number): void {
+    for (const key of overrideKeys(parameter, instrumentId)) this.overrides.delete(key);
   }
 
   /**
@@ -102,8 +107,8 @@ class ManualOverrideManager {
    * Get time remaining until override expires (for UI feedback)
    * Returns 0-1 where 1 is fully active, 0 is expired
    */
-  public getOverrideStrength(parameter: ParameterName): number {
-    const entry = this.overrides.get(parameter);
+  public getOverrideStrength(parameter: ParameterName, instrumentId?: number): number {
+    const entry = this.overrides.get(overrideKeys(parameter, instrumentId)[0]);
     if (!entry) return 0;
 
     const elapsed = Date.now() - entry.timestamp;

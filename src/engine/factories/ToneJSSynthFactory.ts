@@ -4,7 +4,7 @@
  */
 
 import * as Tone from 'tone';
-import type { InstrumentConfig, PitchEnvelopeConfig } from '@typedefs/instrument';
+import type { InstrumentConfig, OrganConfig, PitchEnvelopeConfig, SuperSawConfig } from '@typedefs/instrument';
 import {
   DEFAULT_SUPERSAW,
   DEFAULT_POLYSYNTH,
@@ -18,7 +18,7 @@ import { ArpeggioEngine } from '../ArpeggioEngine';
 import { getNormalizedVolume } from './volumeNormalization';
 import { registerVoiceSource } from '../tone/toneVoiceProbe';
 import { createSleepingGraph } from '../tone/sleepingGraph';
-import { HeldParam, SleepingSynth, inContext } from '../tone/sleepingSynth';
+import { HeldParam, SleepingSynth, inContext, type HeldNode } from '../tone/sleepingSynth';
 import { createMetalSynthNode, createToneSynthNode, toneVoiceOptions, toneVoiceTypeOf } from '../tone/toneSynthKnobs';
 
 
@@ -265,9 +265,9 @@ export function createGranularSynth(config: InstrumentConfig): Tone.GrainPlayer 
 function sleepingPoly(config: InstrumentConfig, options: Record<string, unknown>, chain: () => Record<string, Tone.ToneAudioNode>): SleepingSynth {
   return new SleepingSynth({
     kind: 'poly',
-    // A PolySynth hands these options to its voices, so the level sits there and its own `volume` starts at 0 dB.
-    options: { ...options, volume: getNormalizedVolume(config.synthType, config.volume) },
-    volume: 0,
+    options,
+    // The level sits on `volume`, where a volume edit writes it: in the voices as well, an edit counted it twice.
+    volume: getNormalizedVolume(config.synthType, config.volume),
     build: (voice) => {
       const synth = new Tone.PolySynth(Tone.Synth, voice.options as never);
       synth.volume.setValueAtTime(voice.volume.value, 0);
@@ -279,38 +279,104 @@ function sleepingPoly(config: InstrumentConfig, options: Record<string, unknown>
 /** A running chorus; started at the immediate time, because a note played live can sound before `now()`. */
 const runningChorus = (options: Record<string, unknown>): Tone.Chorus => new Tone.Chorus(options as Partial<Tone.ChorusOptions>).start(Tone.immediate());
 
+/** Tone lowers every oscillator of a fat oscillator by 6 dB and 1.1 dB per voice; the sum keeps the level of one saw. */
+const unisonOscillator = (sound: SuperSawConfig) => ({
+  count: sound.voices,
+  spread: sound.detune,
+  volume: 6 + 1.1 * sound.voices - 10 * Math.log10(sound.voices),
+});
+
+const superSawEnvelope = (env: SuperSawConfig['envelope']) => ({
+  attack: env.attack / 1000, decay: env.decay / 1000, sustain: env.sustain / 100, release: env.release / 1000,
+});
+
+/** Full filter envelope amount moves the cutoff four octaves, up or down. */
+const superSawFilterOctaves = (sound: SuperSawConfig): number => sound.filter.envelopeAmount / 25;
+
+/** `mix` blends the ensemble chorus over the unison saws, `stereoSpread` sets how far apart its two sides are. */
+const superSawChorus = (sound: SuperSawConfig) => ({
+  depth: Math.min(1, sound.detune / 50), wet: sound.mix / 100, spread: sound.stereoSpread * 1.8,
+});
+
+/** A filter whose cutoff follows its own envelope, on top of the cutoff knob. */
+class EnvelopedFilter extends Tone.Filter {
+  private readonly contour = new Tone.Envelope({ context: this.context });
+  private readonly depth = new Tone.Gain({ context: this.context, gain: 0 });
+
+  shape(sound: SuperSawConfig): this {
+    this.contour.set(superSawEnvelope(sound.filterEnvelope));
+    this.depth.gain.value = superSawFilterOctaves(sound) * 1200;
+    return this;
+  }
+
+  follow(): this {
+    this.contour.chain(this.depth, this.detune);
+    return this;
+  }
+
+  attack(time: Tone.Unit.Time): void { this.contour.triggerAttack(time); }
+  release(time: Tone.Unit.Time): void { this.contour.triggerRelease(time); }
+
+  override dispose(): this {
+    super.dispose();
+    this.contour.dispose();
+    this.depth.dispose();
+    return this;
+  }
+}
+
+const superSawSound = (sound?: Partial<SuperSawConfig>): SuperSawConfig => ({
+  ...DEFAULT_SUPERSAW, ...sound,
+  envelope: { ...DEFAULT_SUPERSAW.envelope, ...sound?.envelope },
+  filter: { ...DEFAULT_SUPERSAW.filter, ...sound?.filter },
+  filterEnvelope: { ...DEFAULT_SUPERSAW.filterEnvelope, ...sound?.filterEnvelope },
+});
+
+/** The SuperSaw of a tracker channel: one voice, so that slides and vibrato reach its pitch. */
+export function createSuperSawMono(config: InstrumentConfig): Tone.ToneAudioNode {
+  const options = (sound: SuperSawConfig) => ({
+    oscillator: unisonOscillator(sound),
+    envelope: superSawEnvelope(sound.envelope),
+    filter: { type: sound.filter.type, Q: sound.filter.resonance / 10 },
+    filterEnvelope: { ...superSawEnvelope(sound.filterEnvelope), baseFrequency: sound.filter.cutoff, octaves: superSawFilterOctaves(sound) },
+  });
+  const sound = superSawSound(config.superSaw);
+  const start = options(sound);
+  const synth: SleepingSynth = new SleepingSynth({
+    kind: 'mono', monoFilter: true,
+    options: { ...start, oscillator: { type: 'fatsawtooth', ...start.oscillator }, filter: { ...start.filter, rolloff: -24 } },
+    volume: getNormalizedVolume(config.synthType, config.volume),
+    build: (voice) => ({
+      synth: new Tone.MonoSynth({ ...voice.options, volume: voice.volume.value }),
+      chain: { chorus: runningChorus(chorus.options) },
+    }),
+  });
+  const chorus: HeldNode = synth.holdNode('chorus', { frequency: 4, delayTime: 2.5, ...superSawChorus(sound) });
+  return Object.assign(synth, {
+    applyConfig: (next: Partial<SuperSawConfig>) => {
+      const edited = superSawSound(next);
+      synth.set(options(edited));
+      chorus.set(superSawChorus(edited));
+    },
+  }) as unknown as Tone.ToneAudioNode;
+}
+
 export function createSuperSaw(config: InstrumentConfig): Tone.ToneAudioNode {
-  const ssConfig = config.superSaw || DEFAULT_SUPERSAW;
-  const detuneSpread = ssConfig.detune;
+  let sound = superSawSound(config.superSaw);
+  let liveFilter: EnvelopedFilter | null = null;
+  const heldNotes = new Set<string>();
 
-  // Create a PolySynth with sawtooth and add unison effect via chorus
   const synth = sleepingPoly(config, {
-    oscillator: {
-      type: 'sawtooth',
-    },
-    envelope: {
-      attack: (ssConfig.envelope?.attack || 10) / 1000,
-      decay: (ssConfig.envelope?.decay || 100) / 1000,
-      sustain: (ssConfig.envelope?.sustain ?? 80) / 100,
-      release: (ssConfig.envelope?.release || 300) / 1000,
-    },
-  }, () => ({ filter: new Tone.Filter(filter.options), chorus: runningChorus(chorus.options) }));
-
-  // Apply filter
-  const filter = synth.holdFilter('filter', {
-    type: ssConfig.filter.type,
-    frequency: ssConfig.filter.cutoff,
-    Q: ssConfig.filter.resonance / 10,
-    rolloff: -24,
+    oscillator: { type: 'fatsawtooth', ...unisonOscillator(sound) },
+    envelope: superSawEnvelope(sound.envelope),
+  }, () => {
+    liveFilter = new EnvelopedFilter(filter.options).shape(sound).follow();
+    return { filter: liveFilter, chorus: runningChorus(chorus.options) };
   });
 
-  // Add chorus for the supersaw detuning effect (simulates multiple detuned oscillators)
-  const chorus = synth.holdNode('chorus', {
-    frequency: 4,
-    delayTime: 2.5,
-    depth: Math.min(1, detuneSpread / 50), // Map 0-100 to 0-2, capped at 1
-    wet: 0.8,
-  });
+  const filterOptions = () => ({ type: sound.filter.type, frequency: sound.filter.cutoff, Q: sound.filter.resonance / 10 });
+  const filter = synth.holdFilter('filter', { ...filterOptions(), rolloff: -24 });
+  const chorus = synth.holdNode('chorus', { frequency: 4, delayTime: 2.5, ...superSawChorus(sound) });
 
   // Setup pitch envelope if enabled
   const pitchEnv = config.pitchEnvelope;
@@ -326,6 +392,8 @@ export function createSuperSaw(config: InstrumentConfig): Tone.ToneAudioNode {
         applyPitchEnvelope(synth, pitchEnv!, t, duration);
       }
       synth.triggerAttackRelease(note, duration, t, velocity);
+      liveFilter?.attack(t);
+      if (heldNotes.size === 0) liveFilter?.release(t + Tone.Time(duration).toSeconds());
     },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
       const t = time ?? Tone.now();
@@ -335,6 +403,8 @@ export function createSuperSaw(config: InstrumentConfig): Tone.ToneAudioNode {
         triggerPitchEnvelopeAttack(synth, pitchEnv!, t);
       }
       synth.triggerAttack(note, t, velocity);
+      heldNotes.add(note);
+      liveFilter?.attack(t);
     },
     triggerRelease: (note: string, time?: number) => {
       const t = time ?? Tone.now();
@@ -342,34 +412,23 @@ export function createSuperSaw(config: InstrumentConfig): Tone.ToneAudioNode {
         triggerPitchEnvelopeRelease(synth, pitchEnv!, t);
       }
       synth.triggerRelease(note, t);
+      if (heldNotes.delete(note) && heldNotes.size === 0 && synth.awakeVoice) liveFilter?.release(t);
     },
     releaseAll: () => {
       synth.set({ detune: 0 }); // Reset pitch on release all
       synth.releaseAll?.();
+      heldNotes.clear();
+      if (synth.awakeVoice) liveFilter?.release(Tone.now());
     },
     connect: (dest: Tone.InputNode) => synth.connect(dest),
     disconnect: (dest?: Tone.InputNode) => synth.disconnect(dest),
     dispose: () => synth.dispose(),
-    applyConfig: (newConfig: Record<string, unknown>) => {
-      const ssc = newConfig || DEFAULT_SUPERSAW;
-      const env = ssc.envelope as Record<string, number>;
-      const flt = ssc.filter as Record<string, number & string>;
-      synth.set({
-        envelope: {
-          attack: (env.attack || 10) / 1000,
-          decay: (env.decay || 100) / 1000,
-          sustain: (env.sustain || 80) / 100,
-          release: (env.release || 300) / 1000,
-        }
-      });
-      filter.set({
-        type: flt.type,
-        frequency: flt.cutoff,
-        Q: flt.resonance / 10,
-      });
-      chorus.set({
-        depth: Math.min(1, (ssc.detune as number) / 50),
-      });
+    applyConfig: (newConfig: Partial<SuperSawConfig>) => {
+      sound = superSawSound(newConfig);
+      synth.set({ oscillator: unisonOscillator(sound), envelope: superSawEnvelope(sound.envelope) });
+      filter.set(filterOptions());
+      chorus.set(superSawChorus(sound));
+      if (synth.awakeVoice) liveFilter?.shape(sound);
     },
     volume: synth.volume,
   } as unknown as Tone.ToneAudioNode, synth, { filter });
@@ -409,62 +468,122 @@ function organVoiceNote(note: Tone.Unit.Frequency): number {
   return Tone.Frequency(note).toFrequency() / 2;
 }
 
+const organSound = (sound?: Partial<OrganConfig>): OrganConfig => ({
+  ...DEFAULT_ORGAN, ...sound,
+  percussion: { ...DEFAULT_ORGAN.percussion, ...sound?.percussion },
+  vibrato: { ...DEFAULT_ORGAN.vibrato, ...sound?.vibrato },
+  rotary: { ...DEFAULT_ORGAN.rotary, ...sound?.rotary },
+});
+
+/** V settings are the vibrato alone, C settings (chorus) blend it with the dry organ; the number is the scanner's depth. */
+function organVibrato({ vibrato }: OrganConfig): { depth: number; wet: number } {
+  const depth = (vibrato.depth / 100) * (Number(vibrato.type.slice(1)) / 3 || 1);
+  return { depth, wet: depth === 0 ? 0 : vibrato.type.startsWith('C') ? 0.5 : 1 };
+}
+
+const organRotary = ({ rotary }: OrganConfig) => ({ frequency: rotary.speed === 'fast' ? 6 : 1, wet: rotary.enabled ? 0.5 : 0 });
+
+/** What a key adds at its attack, beside the drawbar tone that runs through this node: percussion and key click. */
+class OrganAttack extends Tone.Gain {
+  private readonly percussion = new Tone.PolySynth({ context: this.context, voice: Tone.Synth, options: { oscillator: { type: 'sine' } } as never }).connect(this);
+  private readonly click = new Tone.PolySynth({
+    context: this.context, voice: Tone.Synth,
+    options: { oscillator: { type: 'square' }, envelope: { attack: 0.001, decay: 0.004, sustain: 0, release: 0.004 } } as never,
+  }).connect(this);
+
+  /** `level` is the drawbar tone's volume in dB: it is applied before this node, so the attack takes it by hand. */
+  strike(hz: number, sound: OrganConfig, level: number, time: Tone.Unit.Time | undefined, velocity: number | undefined): void {
+    const { percussion, keyClick } = sound;
+    if (percussion.enabled && percussion.volume > 0) {
+      this.percussion.set({ envelope: { attack: 0.002, decay: percussion.decay === 'slow' ? 0.8 : 0.25, sustain: 0, release: 0.05 } });
+      this.percussion.volume.value = level + Tone.gainToDb(percussion.volume / 100);
+      this.percussion.triggerAttack(this.pitch(hz, sound), time, velocity);
+    }
+    if (keyClick > 0) {
+      this.click.volume.value = level + Tone.gainToDb((keyClick / 100) * 1.5);
+      this.click.triggerAttackRelease(Math.min(8000, hz * 8), 0.006, time, velocity);
+    }
+  }
+
+  lift(hz: number, sound: OrganConfig, time: Tone.Unit.Time | undefined): void { this.percussion.triggerRelease(this.pitch(hz, sound), time); }
+  liftAll(): void { this.percussion.releaseAll(); }
+
+  private pitch(hz: number, { percussion }: OrganConfig): number { return hz * (percussion.harmonic === 'second' ? 2 : 3); }
+
+  override dispose(): this {
+    super.dispose();
+    this.percussion.dispose();
+    this.click.dispose();
+    return this;
+  }
+}
+
 export function createOrgan(config: InstrumentConfig): Tone.ToneAudioNode {
-  const orgConfig = config.organ || DEFAULT_ORGAN;
-  const drawbars = orgConfig.drawbars || DEFAULT_ORGAN.drawbars;
-  const partials = organPartials(drawbars);
+  let sound = organSound(config.organ);
+  let attack: OrganAttack | null = null;
 
   // Create polyphonic sine synth for organ tone
   const synth = sleepingPoly(config, {
-    oscillator: {
-      type: 'custom',
-      partials,
-    },
+    oscillator: { type: 'custom', partials: organPartials(sound.drawbars) },
     envelope: {
       attack: 0.005, // Fast attack for organ click
       decay: 0.1,
       sustain: 1.0,  // Organ sustains fully
       release: 0.3,  // Longer release so note-off is audible
     },
-  }, () => ({
-    ...(rotary ? { rotary: new Tone.Tremolo(rotary.options).start(Tone.immediate()) } : {}),
-  }));
-
+  }, () => {
+    attack = new OrganAttack(1);
+    return {
+      attack,
+      vibrato: new Tone.Vibrato(vibrato.options as Partial<Tone.VibratoOptions>),
+      rotary: new Tone.Tremolo(rotary.options).start(Tone.immediate()),
+    };
+  });
+  // 1 ms of scanner delay at full depth bends the pitch about 37 cents each way.
+  const vibrato = synth.holdNode('vibrato', { frequency: 6.9, maxDelay: 0.001, ...organVibrato(sound) });
   // Leslie/rotary effect
-  const rotary = orgConfig.rotary?.enabled
-    ? synth.holdNode('rotary', { frequency: orgConfig.rotary.speed === 'fast' ? 6 : 1, depth: 0.3, wet: 0.5 })
-    : null;
+  const rotary = synth.holdNode('rotary', { depth: 0.3, ...organRotary(sound) });
+
+  const keyHz = (note: Tone.Unit.Frequency): number => Tone.Frequency(note).toFrequency();
+  const awakeAttack = (): OrganAttack | null => (synth.awakeVoice ? attack : null);
 
   return registerVoiceSource({
     triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
       const voiceNote = organVoiceNote(note);
+      const t = time ?? Tone.now();
       // Release any existing voice for this note first to prevent voice leak
-      try { synth.triggerRelease(voiceNote, time); } catch { /* ignore */ }
-      synth.triggerAttackRelease(voiceNote, duration, time, velocity);
+      try { synth.triggerRelease(voiceNote, t); } catch { /* ignore */ }
+      synth.triggerAttackRelease(voiceNote, duration, t, velocity);
+      awakeAttack()?.strike(keyHz(note), sound, synth.volume.value, t, velocity);
+      awakeAttack()?.lift(keyHz(note), sound, t + Tone.Time(duration).toSeconds());
     },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
       const voiceNote = organVoiceNote(note);
       // Release any existing voice for this note first to prevent voice leak
       try { synth.triggerRelease(voiceNote, time); } catch { /* ignore */ }
+      awakeAttack()?.lift(keyHz(note), sound, time);
       synth.triggerAttack(voiceNote, time, velocity);
+      awakeAttack()?.strike(keyHz(note), sound, synth.volume.value, time, velocity);
     },
     triggerRelease: (note: string, time?: number) => {
       synth.triggerRelease(organVoiceNote(note), time);
+      awakeAttack()?.lift(keyHz(note), sound, time);
     },
-    releaseAll: () => synth.releaseAll?.(),
+    releaseAll: () => {
+      synth.releaseAll?.();
+      awakeAttack()?.liftAll();
+    },
     connect: (dest: Tone.InputNode) => synth.connect(dest),
     disconnect: (dest?: Tone.InputNode) => synth.disconnect(dest),
     dispose: () => synth.dispose(),
-    applyConfig: (newConfig: Record<string, unknown>) => {
-      const oc = newConfig || DEFAULT_ORGAN;
-      synth.set({
-        oscillator: {
-          partials: organPartials(oc.drawbars as number[]),
-        }
-      });
-      if (rotary) {
-        rotary.param('frequency').rampTo((oc.rotary as Record<string, string>)?.speed === 'fast' ? 6 : 1, 0.1);
-      }
+    applyConfig: (newConfig: Partial<OrganConfig>) => {
+      const next = organSound(newConfig);
+      // A new percussion harmonic changes the pitch its held notes are released by.
+      if (next.percussion.harmonic !== sound.percussion.harmonic) awakeAttack()?.liftAll();
+      sound = next;
+      synth.set({ oscillator: { partials: organPartials(sound.drawbars) } });
+      vibrato.set(organVibrato(sound));
+      rotary.set(organRotary(sound));
     },
     volume: synth.volume,
   } as unknown as Tone.ToneAudioNode, synth);

@@ -13,7 +13,11 @@ import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFxLaneFlush } from '../../engine/automation/MasterFxAutomationParams';
-import type { EffectConfig } from '../../types/instrument';
+import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
+import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
+import { isToneParameterSynth, normalizedFor, toneParameterEdit, toneParameterMoves } from '../../engine/tone/toneParameterPath';
+import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
+import { getNKSParametersForSynth } from './synthParameterMaps';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
 type DJEngineModule = typeof import('../../engine/dj/DJEngine');
@@ -1254,6 +1258,36 @@ function deepMerge(dst: Record<string, unknown>, src: Record<string, unknown>): 
 /** Throttle timestamps for 'effect' CC updates (key = `instrumentId:effectId:param`) */
 const _effectThrottleTimestamps = new Map<string, number>();
 
+const withoutPrefix = (name: string): string => name.slice(name.indexOf('.') + 1);
+
+/** A knob in the performer's hand: its lane stands down for a while, and an armed recording writes the move. */
+function noteKnobMove(param: string, value: number, instrumentId?: number): void {
+  if (/^(masterFx|global|dub|transport|mixer)\./.test(param)) return;
+  const store = useInstrumentStore.getState();
+  const id = instrumentId ?? store.currentInstrumentId;
+  const instrument = store.instruments.find((i) => i.id === id);
+  if (!instrument) return;
+  const lane = getNKSParametersForSynth(instrument.synthType)
+    .find((p) => p.id === param || withoutPrefix(p.id) === param || withoutPrefix(p.id) === withoutPrefix(param));
+  if (lane) getManualOverrideManager().setOverride(lane.id, value, instrument.id);
+}
+
+/** The lanes an edit of an instrument moved, with their 0-1 values: the way back from a stored config to its lanes. */
+export function knobLaneMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
+  if (isToneParameterSynth(next.synthType)) return toneParameterMoves(prev, next);
+  const read = (config: InstrumentConfig, path: string): unknown =>
+    path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], config);
+  const moves: Array<{ param: string; value: number }> = [];
+  for (const { id } of getNKSParametersForSynth(next.synthType)) {
+    const route = PARAMETER_ROUTES[id] ?? PARAMETER_ROUTES[withoutPrefix(id)];
+    if (route?.type !== 'config') continue;
+    const after = read(next, route.path);
+    if (typeof after !== 'number' || after === read(prev, route.path)) continue;
+    moves.push({ param: id, value: normalizedFor(route.transform ?? ((v) => v), after) });
+  }
+  return moves;
+}
+
 /**
  * Route a parameter change to the correct synth engine.
  *
@@ -1270,6 +1304,7 @@ export function routeParameterToEngine(
   // Push to live subscribers first so DOM knobs can update on every CC
   // without waiting for React re-render. Harmless if no subscriber.
   fireParamLiveSubscribers(param, normalizedValue);
+  if (source === 'live') noteKnobMove(param, normalizedValue, instrumentId);
 
   // Transport — the controller's own transport row.
   //
@@ -1365,6 +1400,20 @@ export function routeParameterToEngine(
   if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('kwasub.') || param.startsWith('loafbreaker.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
     routeParamTableKnob(param, normalizedValue, instrumentId);
     return;
+  }
+
+  // Tone.js synths: Tone's set() ignores a name and a value, so the knob edits the config and the store's live path plays it.
+  {
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const target = store.instruments.find((i) => i.id === id);
+    if (target && isToneParameterSynth(target.synthType)) {
+      const edit = toneParameterEdit({ ...target, ..._pendingConfigUpdates.get(target.id) } as InstrumentConfig, param, normalizedValue);
+      if (edit) {
+        scheduleConfigUpdate(target.id, edit as Record<string, unknown>);
+        return;
+      }
+    }
   }
 
   const route = PARAMETER_ROUTES[param];
@@ -2072,6 +2121,9 @@ import type { SynthType } from '../../types/instrument/base';
 // ── Joystick modulation snapshot/restore ──
 // Snapshots the synth's current param values on first joystick touch per pad.
 // On pad release, restores them so the preset sounds the same next trigger.
+/** An engine's set() knows its own names, without the synth's prefix (`dx7.feedback` is `feedback`). */
+const engineName = (param: string): string => param.split('.').pop()!;
+
 const _xySnapshots = new Map<number, Map<string, number>>(); // padId → param → normalized
 
 /** Take a snapshot of the current synth values for XY-mapped params */
@@ -2086,9 +2138,9 @@ function snapshotXYParams(padId: number, instId: number, mapping: DrumPadXYMappi
       if (typeof synthObj.get !== 'function') return;
       for (const axis of [mapping.x, mapping.y]) {
         if (axis.target !== 'synth') continue;
-        const val = (synthObj as any).get(axis.param);
+        const val = (synthObj as any).get(engineName(axis.param));
         if (val !== undefined && typeof val === 'number') {
-          snap.set(axis.param, val);
+          snap.set(engineName(axis.param), val);
         }
       }
     });
@@ -2096,11 +2148,27 @@ function snapshotXYParams(padId: number, instId: number, mapping: DrumPadXYMappi
   if (snap.size > 0) _xySnapshots.set(padId, snap);
 }
 
+/** The Tone.js config a pad plays, with its live instances; null for a pad that plays something else. */
+function tonePadTarget(padId: number): { config: InstrumentConfig; instances: object[] } | null {
+  const store = useDrumPadStore.getState();
+  const pad = store.programs.get(store.currentProgramId)?.pads.find((p) => p.id === padId);
+  const own = pad?.synthConfig?.synthType ? pad.synthConfig : undefined;
+  const config = own ?? useInstrumentStore.getState().instruments.find((i) => i.id === pad?.instrumentId);
+  if (!config || !isToneParameterSynth(config.synthType)) return null;
+  const id = own ? PAD_INSTRUMENT_BASE + padId : config.id;
+  const instances: object[] = [];
+  getToneEngine().instruments.forEach((instrument, key) => { if ((key >>> 16) === id) instances.push(instrument); });
+  return { config, instances };
+}
+
 /**
  * Reset joystick-modulated params to their pre-modulation values.
  * Call this from releasePad to restore the preset sound.
  */
 export function resetDrumPadModulation(padId: number): void {
+  const tone = tonePadTarget(padId);
+  tone?.instances.forEach((instance) => releaseToneParameters(instance, tone.config));
+
   const snap = _xySnapshots.get(padId);
   if (!snap) return;
 
@@ -2204,7 +2272,9 @@ function applyDrumPadAxis(
     // synth configs (e.g. TB303's 'tb303.lfo.rate') which breaks when the
     // target is a different synth type like DubSiren. Pad synths also aren't
     // in the instrument store, so the route lookup fails silently.
-    sendDirectToSynth(instId, axis.param, axis.raw ? value : normalized);
+    const tone = tonePadTarget(padId);
+    if (tone) tone.instances.forEach((instance) => holdToneParameter(instance, tone.config, axis.param, value, 'lane'));
+    else sendDirectToSynth(instId, engineName(axis.param), axis.raw ? value : normalized);
   }
 }
 

@@ -173,6 +173,21 @@ function partialEnvelope(env: Partial<{ attack: number; decay: number; sustain: 
 
 const param = (config: InstrumentConfig, key: string, fallback: number): number => num(config.parameters?.[key], fallback);
 
+/** One voice of a DuoSynth: the shared oscillator and envelope, and what `parameters['voice0.*']` sets for this voice alone. */
+function duoVoice(config: InstrumentConfig, name: 'voice0' | 'voice1'): Record<string, unknown> {
+  const own = (key: string): unknown => config.parameters?.[`${name}.${key}`];
+  const envelope = envelopeOf(config);
+  const attack = own('envelope.attack');
+  if (typeof attack === 'number') envelope.attack = attack / 1000;
+  const cutoff = own('filter.frequency');
+  const q = own('filter.Q');
+  return {
+    oscillator: { type: own('oscillator.type') ?? oscTypeOf(config, 'sawtooth') }, envelope,
+    ...(typeof cutoff === 'number' ? { filterEnvelope: { baseFrequency: cutoff } } : {}),
+    ...(typeof q === 'number' ? { filter: { Q: q } } : {}),
+  };
+}
+
 /**
  * The options of a Tone core synth for `config`, as `new Tone.X(options)`, a PolySynth voice's `options`, and
  * `instrument.set(options)` take them. No volume (each creation site normalizes it) and no filter rolloff (a
@@ -198,14 +213,16 @@ export function toneVoiceOptions(synthType: string, config: InstrumentConfig): R
         if (typeof fe.octaves === 'number') filterEnvelope.octaves = fe.octaves;
         if (Object.keys(filterEnvelope).length > 0) options.filterEnvelope = filterEnvelope;
       }
+      const portamento = config.parameters?.portamento;
+      if (typeof portamento === 'number') options.portamento = portamento;
       return options;
     }
     case 'DuoSynth': {
-      const voice = { oscillator: { type: oscTypeOf(config, 'sawtooth') }, envelope: envelopeOf(config) };
       return {
-        voice0: voice, voice1: { oscillator: { ...voice.oscillator }, envelope: { ...voice.envelope } },
-        vibratoAmount: config.oscillator?.detune ? config.oscillator.detune / 100 : 0.5,
-        vibratoRate: 5,
+        voice0: duoVoice(config, 'voice0'), voice1: duoVoice(config, 'voice1'),
+        vibratoAmount: param(config, 'vibratoAmount', config.oscillator?.detune ? config.oscillator.detune / 100 : 0.5),
+        vibratoRate: param(config, 'vibratoRate', 5),
+        ...(typeof config.parameters?.harmonicity === 'number' ? { harmonicity: config.parameters.harmonicity } : {}),
         rig: toneRigSettings(synthType, config),
       };
     }
@@ -255,12 +272,12 @@ export function toneVoiceOptions(synthType: string, config: InstrumentConfig): R
         envelope: {
           attack: num(config.envelope?.attack, TONE_MEMBRANE_DEFAULTS.attackMs) / 1000,
           decay: num(config.envelope?.decay, TONE_MEMBRANE_DEFAULTS.decayMs) / 1000,
-          sustain: 0.01,
+          sustain: param(config, 'sustain', 0.01),
           release: num(config.envelope?.release, TONE_MEMBRANE_DEFAULTS.releaseMs) / 1000,
         },
       };
     case 'NoiseSynth':
-      return { noise: { type: 'white' }, envelope: envelopeOf(config) };
+      return { noise: { type: config.parameters?.['noise.type'] ?? 'white' }, envelope: envelopeOf(config) };
     default:
       return {};
   }

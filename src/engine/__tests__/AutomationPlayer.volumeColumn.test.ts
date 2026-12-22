@@ -38,6 +38,10 @@ vi.mock('@/stores/useAudioStore', () => ({
   useAudioStore: { getState: () => ({ setMasterVolume: () => {} }) },
 }));
 
+// The Tone.js lane path reads the instrument's config; the instrument here is not a Tone.js one.
+vi.mock('@/stores/useInstrumentStore', () => ({ useInstrumentStore: { getState: () => ({ instruments: [] }) } }));
+vi.mock('@/engine/tone/SynthParameterUpdates', () => ({ holdToneParameter: () => false }));
+
 vi.mock('@/engine/ManualOverrideManager', () => ({
   getManualOverrideManager: () => ({
     isOverridden: () => false,
