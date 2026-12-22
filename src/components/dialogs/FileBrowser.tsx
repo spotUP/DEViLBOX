@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { X, Folder, FolderOpen, FileAudio, ArrowLeft, Trash2, File, Cloud, HardDrive, History, RotateCcw, Globe, Search } from 'lucide-react';
+import { X, Folder, FolderOpen, FileAudio, ArrowLeft, Trash2, File, Cloud, HardDrive, History, RotateCcw, Globe, ListFilter } from 'lucide-react';
 import '@cubone/react-file-manager/dist/style.css';
 import { hasElectronFS } from '@utils/electron';
 import { useFileNavigation, isTrackerModule, type FileSource, getLastFileSource, setLastFileSource } from './useFileNavigation';
@@ -233,22 +233,24 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           )}
         </div>
 
-        {/* Search bar — shown for demo/cloud tabs */}
+        {/* Folder filter — shown for demo/cloud tabs */}
         {fileSource !== 'online' && (
           <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-dark-border bg-dark-bgTertiary">
-            <Search size={14} className="text-text-muted shrink-0" />
+            <ListFilter size={14} className="text-text-muted shrink-0" />
             <input
               type="text"
-              value={nav.searchQuery}
-              onChange={(e) => nav.setSearchQuery(e.target.value)}
-              placeholder="Search files…"
+              value={nav.filterText}
+              onChange={(e) => nav.setFilterText(e.target.value)}
+              placeholder="Filter this folder"
+              aria-label="Filter this folder"
               className="flex-1 bg-transparent text-text-primary text-sm placeholder:text-text-muted outline-none"
             />
-            {nav.searchQuery && (
+            {nav.filterText && (
               <Button variant="ghost" size="sm"
-                onClick={() => nav.setSearchQuery('')}
+                onClick={() => nav.setFilterText('')}
                 className="text-text-muted hover:text-text-primary shrink-0"
-                aria-label="Clear search"
+                aria-label="Clear filter"
+                title="Clear filter"
               >
                 <X size={14} />
               </Button>
@@ -296,6 +298,11 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                   >
                     View Demo Files Instead
                   </Button>
+                </div>
+              ) : nav.files.length === 0 && nav.filterText.trim() ? (
+                <div className="flex flex-col items-center justify-center gap-3 py-16 text-text-muted">
+                  <p>No name in this folder contains "{nav.filterText.trim()}"</p>
+                  <Button variant="default" size="sm" onClick={() => nav.setFilterText('')}>Show all files</Button>
                 </div>
               ) : nav.files.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-text-muted">

@@ -19,6 +19,7 @@ import {
 import type { FileEntry } from '@/lib/fileSystemAccess';
 import { hasElectronFS } from '@utils/electron';
 import { readFileBrowserMemory, updateFileBrowserMemory, rememberScroll, scrollKey, type FileSortKey } from './fileBrowserMemory';
+import { glideRowIntoView } from './glideRowIntoView';
 import { sortEntries, type SortState } from '@/lib/file/sortEntries';
 import {
   isServerFSAvailable,
@@ -147,14 +148,10 @@ interface UseFileNavigationOptions {
   onPickFile?: (buffer: ArrayBuffer, filename: string) => void | Promise<void>;
 }
 
-// Module-level cache so the dialog remembers its last state across open/close.
-// searchQuery additionally persists to localStorage so it survives HMR/reload.
-const _SEARCH_KEY = 'dvbx_file_browser_search';
-const _lastState = {
-  searchQuery: (() => {
-    try { return localStorage.getItem(_SEARCH_KEY) ?? ''; } catch { return ''; }
-  })(),
-};
+/** The folder filter: the name contains the typed text, case ignored. An empty filter shows everything. */
+function matchesFilter(name: string, filterText: string): boolean {
+  return name.toLowerCase().includes(filterText.trim().toLowerCase());
+}
 
 /** Read the last file source the dialog was on. */
 export function getLastFileSource(): FileSource {
@@ -178,31 +175,23 @@ export function useFileNavigation({
   extensions,
   onPickFile,
 }: UseFileNavigationOptions) {
-  /* Pick-file mode never touches the song browser's remembered path, folder or search. */
+  /* Pick-file mode never touches the song browser's remembered path or folder. */
   const pickMode = !!onPickFile;
   const [rawFiles, setFiles] = useState<FileItem[]>([]);
-  const [searchQuery, _setSearchQuery] = useState<string>(pickMode ? '' : _lastState.searchQuery);
-  const setSearchQuery = useCallback((q: string) => {
-    if (!pickMode) {
-      _lastState.searchQuery = q;
-      try { if (q) localStorage.setItem(_SEARCH_KEY, q); else localStorage.removeItem(_SEARCH_KEY); } catch { /* ok */ }
-    }
-    _setSearchQuery(q);
-  }, [pickMode]);
+  const [filterText, _setFilterText] = useState('');
   const [sort, _setSort] = useState<SortState<FileSortKey>>(() => readFileBrowserMemory().sort);
   const setSort = useCallback((next: SortState<FileSortKey>) => {
     updateFileBrowserMemory({ sort: next });
     _setSort(next);
   }, []);
   const files = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const shown = q ? rawFiles.filter(f => f.name.toLowerCase().includes(q)) : rawFiles;
+    const shown = rawFiles.filter(f => matchesFilter(f.name, filterText));
     return sortEntries(shown, sort, {
       name: (f) => f.name,
       size: (f) => (f.isDirectory ? undefined : f.size),
       modified: (f) => f.modifiedAt?.getTime(),
     }, { isFolder: (f) => f.isDirectory, tieBreak: 'name' });
-  }, [rawFiles, searchQuery, sort]);
+  }, [rawFiles, filterText, sort]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<FileItem | null>(null);
@@ -227,6 +216,20 @@ export function useFileNavigation({
     if (!pickMode) updateFileBrowserMemory({ electronDirectory: d });
     _setElectronDirectory(d);
   }, [pickMode]);
+
+  // The filter belongs to the folder on screen: another folder, tab or opening starts with the whole list
+  // (owner 2026-12-22: a filter left on made the next folder look empty).
+  const folderKey = `${isOpen}|${fileSource}|${currentPath}|${electronDirectory ?? ''}`;
+  const [filteredFolder, setFilteredFolder] = useState(folderKey);
+  if (filteredFolder !== folderKey) {
+    setFilteredFolder(folderKey);
+    _setFilterText('');
+  }
+  const setFilterText = useCallback((text: string) => {
+    _setFilterText(text);
+    // A file the filter hides must not stay the one Load opens.
+    setSelectedFile(sel => (sel && !matchesFilter(sel.name, text) ? null : sel));
+  }, []);
 
   // Revision history state
   const [showRevisions, setShowRevisions] = useState(false);
@@ -320,7 +323,7 @@ export function useFileNavigation({
         const rows = container.querySelectorAll('[data-file-row]');
         const row = rows[rowIndex];
         if (row) {
-          row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          glideRowIntoView(container, row, hasBackRow ? rows[0].getBoundingClientRect().height : 0);
         }
       }
     }
@@ -517,6 +520,7 @@ export function useFileNavigation({
     const handle = await requestDirectoryAccess();
     if (handle) {
       setHasFilesystemAccess(true);
+      _setFilterText('');
     }
   };
 
@@ -821,8 +825,8 @@ export function useFileNavigation({
     files,
     sort,
     setSort,
-    searchQuery,
-    setSearchQuery,
+    filterText,
+    setFilterText,
     isLoading,
     error,
     setError,
