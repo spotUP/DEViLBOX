@@ -17,7 +17,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const RESULTS = path.join(ROOT, 'test-data/zx-pt3-check.json');
 const BIN = readFileSync(path.join(ROOT, 'public/zx/pt3player.bin'));
 const META = JSON.parse(readFileSync(path.join(ROOT, 'public/zx/pt3player.json'), 'utf8'));
-const FURNACE = '/Applications/Furnace.app/Contents/MacOS/furnace';
+// The installed app, else the headless build of the vendored source (cmake -DBUILD_GUI=OFF in third-party/furnace-master/build-headless).
+const FURNACE = ['/Applications/Furnace.app/Contents/MacOS/furnace', path.join(ROOT, 'third-party/furnace-master/build-headless/build/furnace')].find((f) => existsSync(f)) ?? 'furnace';
 const ZX_CLOCK = 1773400;
 const CENTS_TOL = 35;
 const PITCH_FAIL_SHARE = 0.05;

@@ -133,7 +133,11 @@ describe('furnaceToPt3', () => {
       return out;
     };
     expect(song({ type: 0x01, value: 0 })[0]).toBe('1,246,255');
-    expect(song({ type: 0x02, value: 0x10 })[0]).toBe('1,248,255');
+    // Row 1's own fit already counts Furnace's first step of row 2, so against 02 10 the steps -8, -9 and -10
+    // all leave 3 frames of the two rows out of tune: the refit needs fewer, not equal, and keeps -10.
+    expect(song({ type: 0x02, value: 0x10 })[0]).toBe('1,246,255');
+    // Against 01 28 the row's own fit is -12 (3 frames out of tune); -13 leaves 2.
+    expect(song({ type: 0x01, value: 0x28 })[0]).toBe('1,243,255');
   });
   it('lands a slide that ends inside a row on its target period, which the next row\'s stop holds (Drifting in Colour ch2 E1)', () => {
     // The glissando steps summed over all rows (the pre-carry on the note row included) must reach the target period:
@@ -625,5 +629,58 @@ describe('autoEnvPt3', () => {
   });
   it('follows a bent tone period', () => {
     expect(autoEnvPt3(a, 432 / 416)).toBe(65);
+  });
+});
+
+/** Furnace runs EC/FC/E7 at their tick and an ED row late (playback.cpp); PT3 has rows only, so the exporter cuts the row there. */
+describe('furnaceToPt3 rows cut at delayed effects and fast slides', () => {
+  type Fx = { type: number; value: number };
+  type Row = { note: number; octave?: number; instrument: number; effects: Fx[] };
+  const song = (edit: (rows: Row[]) => void): FurnaceModule => {
+    const mod = tinyModule();
+    edit((mod.patterns.get('0_0_0') as unknown as { rows: Row[] }).rows);
+    return mod;
+  };
+  /** Channel A of the first pattern as [first frame, note byte] per note or release; slides gets the frame of each glissando. */
+  const events = (mod: FurnaceModule, slides: number[] = []): Array<[number, number]> => {
+    const b = furnaceToPt3(mod).module, u16 = (a: number): number => b[a] | (b[a + 1] << 8);
+    let a = u16(u16(103)), frame = 0, skip = 1, delay = b[100];
+    const out: Array<[number, number]> = [];
+    const args: Record<number, number> = { 1: 3, 2: 5, 3: 1, 4: 1, 5: 2, 8: 3, 9: 1 };
+    while (b[a] !== 0) {
+      const cmds: number[] = [];
+      for (;;) {
+        const x = b[a++];
+        if (x >= 0x50 && x <= 0xaf) { out.push([frame, x]); break; }
+        if (x === 0xc0) { out.push([frame, x]); break; }
+        if (x === 0xd0) break;
+        if (x === 0xb1) skip = b[a++];
+        else if (x >= 0xb2 && x <= 0xbf) a += 2;
+        else if (x >= 0x10 && x <= 0x1f) a += x === 0x10 ? 1 : 3;
+        else if (x >= 0xf0) a++;
+        else if (x > 0 && x < 0x10) cmds.push(x);
+      }
+      for (const c of cmds.reverse()) { if (c === 9) delay = b[a]; if (c === 1) slides.push(frame); a += args[c]; }
+      frame += skip * delay;
+    }
+    return out;
+  };
+  it('EC03 on row 0 releases the note at frame 3, not at the next row', () => {
+    const r = song((rows) => { rows[0].effects = [{ type: 0xec, value: 3 }]; });
+    expect(events(r)).toEqual([[0, expect.any(Number)], [3, 0xc0]]);
+    expect(furnaceToPt3(r).frames).toBe(24);
+    expect(furnaceToPt3(r).lossy.join()).not.toMatch(/effect EC/);
+  });
+  it('ED02 plays the row two ticks late, and a cut longer than the row lands in a later row', () => {
+    expect(events(song((rows) => { rows[1] = { note: 50, instrument: 0, effects: [{ type: 0xed, value: 2 }] }; })).map((e) => e[0])).toEqual([0, 8]);
+    expect(events(song((rows) => { rows[0].effects = [{ type: 0xec, value: 8 }]; }))[1]).toEqual([8, 0xc0]);
+  });
+  it('ED00 is ignored: the row plays on time', () => {
+    expect(events(song((rows) => { rows[1] = { note: 50, instrument: 0, effects: [{ type: 0xed, value: 0 }] }; })).map((e) => e[0])).toEqual([0, 6]);
+  });
+  it('a 12-semitone slide in one row gets three glissando steps', () => {
+    const slides: number[] = [];
+    events(song((rows) => { rows[1].effects = [{ type: 0x02, value: 64 }]; rows[2].effects = [{ type: 0x02, value: 0 }]; }), slides);
+    expect(slides.filter((f) => f >= 6 && f < 12)).toEqual([6, 8, 10]);
   });
 });

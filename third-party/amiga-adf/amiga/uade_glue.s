@@ -871,6 +871,36 @@ _music_play1:
         ; tempo check would read as "not keeping up".
         lea     _uade_vbl_seen(pc),a0
         addq.l  #1,(a0)
+;*--- PORT: a subsong can be silent WITHOUT reporting an end (Desire,
+;     batmanreturns.dsr: range 1-10, subsong 1 never starts audio DMA), so the
+;     empty-subsong rule in the song-end trap never sees it and the disk sat
+;     there in silence. The reference render skips such a subsong
+;     (uadeRenderCore.ts isSilent). No audio DMA for two seconds: step on.
+        ifd     UADE_SKIP_SILENT
+        lea     _uade_sub_heard(pc),a0
+        move.w  $dff002,d0              ; DMACONR
+        andi.w  #$000f,d0               ; AUD0-3 enabled
+        or.w    d0,(a0)
+        bne.b   .sub_heard              ; this subsong has started a voice
+        move.l  _uade_vbl_seen(pc),d1
+        move.l  d1,d2
+        sub.l   _uade_sub_vbl0(pc),d1
+        cmpi.l  #100,d1                 ; two seconds at 50 Hz
+        blo.b   .sub_heard
+        move.l  _uade_sub_cur(pc),d1
+        cmp.l   _uade_sub_max(pc),d1
+        bge.b   .sub_heard              ; no subsong left
+        addq.l  #1,d1
+        lea     _uade_sub_cur(pc),a0
+        move.l  d1,(a0)
+        lea     _uade_want_subsong(pc),a0
+        move.w  d1,(a0)
+        lea     _uade_sub_vbl0(pc),a0
+        move.l  d2,(a0)
+        move.l  d1,$120.w
+        move.l  #AMSG_SETSUBSONG,UADE_INPUT_MSG.w
+.sub_heard:
+        endc
         bsr     mylevel3_body           ; score.s, PORT 5b
         movem.l (sp)+,d0-d7/a0-a6
         rts
@@ -2910,6 +2940,9 @@ uade_regs:              ds.l 16
 _uade_sub_min:          dc.l 0
 _uade_sub_cur:          dc.l 0
 _uade_sub_max:          dc.l 0
+        ifd     UADE_SKIP_SILENT
+_uade_sub_heard:        dc.w 0                  ; AUD0-3 DMA bits seen in the current subsong
+        endc
 _uade_reposted:         dc.w 0                  ; song-end re-post in flight (uade_yield)
         even
 _uade_real_intfunc:     dc.l 0                  ; player's DTP_Interrupt (uade_intfunc_tramp)

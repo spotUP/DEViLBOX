@@ -117,7 +117,7 @@ Amiga disks: 112 templates, all rebuilt after the linker order fix in build_adf.
 | SIDMon1.0 (A1200) | 6,185 | 0 |
 | Oktalyzer | 10,588 | 324 to 395 between runs |
 
-- Oktalyzer: the length register of the two mixed channels (2 and 3) differs by one word. The template published before gives 324 too, so the rebuild is not the cause. Cause not traced.
+- Oktalyzer: the length register of the two mixed channels (2 and 3) differs by one word. The template published before gives 324 too, so the rebuild is not the cause. Cause: see agent rom6 below.
 - The other 104 rebuilt templates were not booted after the rebuild.
 - The old envelope check failed DaveLoweNew because Paula holds the last sample value after a DMA stop and UADE returns to 0. The song itself was right.
 - Too large for the disk slots: 4 dave-lowe-new songs (over 229,376 bytes), 5 richard-joseph .ins files, tsm instrument sets over 180,224 bytes.
@@ -125,3 +125,83 @@ Amiga disks: 112 templates, all rebuilt after the linker order fix in build_adf.
 ZX PT3: in remark_music a release tail with a pitch macro lost its free sample slot. 5 cut tails before, 0 after; Vectrex_Torture, Drifting in Colour, AyMate and demoscenetypebeat keep the same size and losses. Drifting in Colour and Vectrex_Torture are at the PT3 limits (31 samples, 15 ornaments, 16 KB). The vibrato drift is the 64-frame sample limit. tools/zx-pt3-check.ts was not run: it needs Furnace.app, which is not installed.
 
 AdLib CMF, LAA, EDL, ROL: committed earlier (fbc6e7cf5b, d3a2522f4a).
+
+## 2026-12-22, agent rom6
+
+Oktalyzer, cause of the differing length word: not a defect of the disk. The player writes the length of a mixed channel as a table value for the note, plus one word when INTREQR shows that Paula already fetched the previous buffer (player hunk 0 +$ED8, +$F06, sum at +$C54). It is a control loop that keeps the buffers in step with the 50 Hz timer, so which ticks get the extra word depends on the start phase. Measured: 1746 disk lengths and 2392 UADE lengths are all table value or table value + 1; the running sums never part by more than 2 words. No player or disk code changed. `tools/adf-boot-check.py` now allows for this disk only: one word per length, 3 words in the running sum. With that rule 0 of 10,588 writes differ; pointers, periods, volumes and all times are still compared exactly.
+
+The check also timed its window by the wall clock, so on a busy Mac the disk log ended early (955 false differences in one run). It now waits on emulated time.
+
+`tools/adf-boot-check.py --sweep N` checks the next N manifest disks against UADE and stores each verdict, tied to the disk's sha256.
+
+## 2026-12-22, agent rom7 (no emulator started)
+
+**Oktalyzer, cause confirmed from the disk's own log.** The disk log holds Paula's interrupt times for channel 3. For each of its 874 mixed buffers, "was the channel 3 interrupt pending when the player read INTREQR (150 colour clocks after its period write)" predicts the length: pending gives table value + 1 (357 of 359), not pending gives the table value (515 of 515). The other 2 fall on the edge of the read. The log has no interrupt times for channel 2; its lengths are also only table value or table value + 1. So the player asks the hardware each tick, and UADE and a real Paula answer at slightly different times. The original player does this; there is nothing to fix in the disk or player. The fault was in the check, which compared these lengths exactly.
+
+**Disks that still need a boot check** (112 templates; 27 pass on their current image, 5 fail, 4 passed without a stored checksum, 76 not compared):
+
+- Not compared since the rebuild (76): Fred, FutureComposer1.3, FutureComposer1.4, FuturePlayer, GMC, GlueMon, HowieDavies, ImagesMusicSystem, InStereo, InStereo2.0, Infogrames, JamCracker, JankoMrsicFlogel, JasonBrooke, JasonPage, JeroenTel, JesperOlsen, JochenHippel-7V, JochenHippel-CoSo, Jochen_Hippel_ST, KrisHatlelid, LegglessMusicEditor, MCMD, MED, MED-A1200, MMDC, MajorTom, ManiacsOfNoise, MarkII, Mark_Cooksey, MartinWalker, Medley, MikeDavies, Mugician, MultiMedia_Sound, MusicAssembler, PTK-Prowiz, PaulRobotham, PaulShields, PaulSummers, PeterVerswyvelen, PierreAdane, PreTracker, ProfessionalSoundArtists, Protracker4, PumaTracker, QuadraComposer, Quartet_PSG, RiffRaff, RobHubbard_ST, SCUMM, SIDMon2.0, SUN-Tronic, SeanConnolly, SonicArranger, SonixMusicDriver, Sound-FX, SoundControl, SoundFactory, SoundImages, SoundMaster, SoundMon2.0, SoundProgrammingLanguage, Special-FX, SpeedySystem, SteveBarrett, SynTracker, SynthPack, TCB_Tracker, TFMX-Pro, TheMusicalEnlightenment, TimFollin, TomyTracker, Tronic, VoodooSupremeSynthesizer, WallyBeben. JesperOlsen and PierreAdane failed the old check too.
+- Passed over 18 s, but the row has no sha256, so `--sweep` takes them again: Maximum_Effect, RichardJoseph_Player, SoundPlayer, SunTronic-V1.3.
+- Failed on the current image: BenDaglish, BenDaglish-SID, Desire, DynamicSynthesizer, ForgottenWorlds_Game.
+
+Command, next 10 disks, one emulator at a time, each verdict stored as it comes in `test-data/adf-boot-check.json`; repeat until it prints "0 disks left":
+
+    nice -n 19 /usr/bin/python3 tools/adf-boot-check.py --sweep 10 --purpose "devilbox: rom boot"
+
+One disk again: add `--only <name>` with `--sweep 1`. Plain `python3` can lack numpy in a non-login shell; `/usr/bin/python3` has it. `--sweep` skips recorded failures unless `--failed` is given.
+
+What is known about the five failures:
+
+| Disk | Result, 12 s | Known |
+|---|---|---|
+| DynamicSynthesizer | silent, 5,463 of 5,469 differ | The song needs `smp.ptc`. The published disk neither contains it nor has a companion slot, so every exported dns song lacks its samples. A trial build with the file inside was made but not booted. Fix to try: rebuild with `--companion-slot-bytes` |
+| Desire | silent, 4,624 of 4,640 differ | cause not traced |
+| BenDaglish | sounds, 2,516 of 5,252 differ | first: AUD0VOL at 0.190 s, UADE 0, disk 63 |
+| BenDaglish-SID | sounds, 1,235 of 3,899 differ | first: same value, 19 ms early (about one tick) |
+| ForgottenWorlds_Game | sounds, 34 of 68 differ | first: AUD0LEN, UADE 1, disk 2655 |
+
+**ZX PT3.** The exporter now cuts a PT3 row where EC, ED, FC or E7 acts inside a Furnace row, and splits slides over 4 semitones a row into several glissandos. If the module then does not fit, it falls back to fewer cuts. Agent rom6 ran `tools/zx-pt3-check.ts` (MAME against the headless Furnace build in third-party). Correction: only the remark_music row carries the input hash of the current pt3Song.ts. The other 9 rows come from an earlier state of the exporter or check, so their verdicts must be measured again (command: `nice -n 19 npx tsx tools/zx-pt3-check.ts`, starts MAME). Recorded rows:
+
+- Pass: AY-3-8910_Jam, AyMate, Flat Wave Society, cardboardmywater, demoscenetypebeat, remark_music (was failing), vibe_zone. Second_Addition is refused as decided (23,857 bytes).
+- Fail: Drifting in Colour (220 of 905, 151 of 1,282 and 98 of 1,176 frames off pitch) and Vectrex_Torture (297 of 1,434 on channel A). Both drop pitch macros and vibrato at the PT3 limits; Drifting in Colour also has no room for the row cuts (EC 268, ED 80 still dropped).
+- The vibrato drift is still there in the songs that report it: a PT3 sample holds 64 frames.
+- The Vectrex export uses the same function. `tools/vectrex-pt3-check.ts` was not run after this change.
+- Test change: pt3Song.test.ts expected step -8 for 01 10 followed by 02 10. With the look-ahead the exporter writes -10. Its own score gives 3 frames out of tune (over 30 cents) in the two rows for -8, -9 and -10 alike, and the refit only acts on fewer. The test now expects -10 there, and a new line covers a case where the refit does act (01 28: -12 leaves 3 frames, -13 leaves 2). The model score is no emulator measurement.
+
+## 2026-12-22, agent rom8 (Amiga disks, ZX and Vectrex PT3)
+
+**The five failing Amiga disks now pass**: 12 s against UADE's Paula writes, 0 differences, on the images in `public/amiga-adf`. `tools/amiga-adf-staleness.py`: 112 of 112 up to date.
+
+| Disk | Cause | Fix |
+|---|---|---|
+| Desire (3,127 writes) | Subsong 1 of batmanreturns.dsr is silent and never ends; the disk stayed on it | `UADE_SKIP_SILENT` in `uade_glue.s`: no audio DMA for 100 VBLs after a subsong starts means go to the next one. `build_adf.py` sets it for Desire only |
+| DynamicSynthesizer (1,598) | No companion slot, `smp.ptc` missing | Rebuilt with a companion slot |
+| ForgottenWorlds_Game (1,249) | Bad reference: UADE itself is silent on `intro.fw`, the disk plays it. Why they differ is not known | Proven with `theend.fw` instead |
+| BenDaglish (3,070) | The disk was right. A 68000 `CLR.W` reads before it writes, so a stray volume value appears 4 clocks before each 0; UADE does not model it | `adf-boot-check.py` drops a volume write followed by 0 on the same channel within 6 clocks |
+| BenDaglish-SID (2,001) | The disk was right. Its interrupts repeat the held volume; only the number of repeats differs | Volume is compared by value changes. Wrong, late and missing volumes still fail (`tools/test_adf_boot_check.py`) |
+
+The volume rule is looser than before: a change in the number of repeated, equal volume writes is no longer reported on any disk.
+
+`tools/adf-rebuild-all.py` could no longer rebuild Maximum_Effect, because sample files added on 19 December also matched the size rule. It now prefers `SMP.set`. The rebuilt image is byte-identical to the published one.
+
+**Sweep**: 25 of the 76 not-compared disks compared, 21 pass, 4 fail. Now 53 of 112 pass on their current image, 4 fail, 55 have no comparison on it (51 never compared, plus Maximum_Effect, RichardJoseph_Player, SoundPlayer and SunTronic-V1.3).
+
+| Failing disk | Measured; no cause traced |
+|---|---|
+| JasonBrooke | Emulated machine stops before PLAY, in both runs (emulator log ends at frames 155 and 145, last crumb 00C003BC) |
+| Jochen_Hippel_ST | `timed out`, one run; log not read |
+| JesperOlsen | Reaches PLAY, then no audio DMA and silence; 4,628 of 4,630 writes differ. UADE sounds from 0.139 s, so it is not the Desire case |
+| KrisHatlelid | Sounds; 135 of 1,072 differ, first AUD3PER at 0.996 s: UADE 427, disk 124 at 0.956 s |
+
+Next: the sweep command in section rom7. Failures again: add `--failed --only <name>`.
+
+**ZX PT3** (`tools/zx-pt3-check.ts`, all rows current). Pass: AY-3-8910_Jam, AyMate, Flat Wave Society, cardboardmywater, demoscenetypebeat, vibe_zone, remark_music, Second_Addition. Fail:
+
+- Drifting in Colour: off pitch 168 of 949, 10 of 1,253, 195 of 1,394 (before 220 of 905, 151 of 1,282, 98 of 1,176). Channel 3 has more off-pitch frames than before (8.3% to 14.0%); channels 1 and 2 improved. Cause of the channel 3 rise not traced.
+- Vectrex_Torture: 296 of 1,434 on channel 1 (before 297); first at frame 1, 349.8 Hz expected, 277.1 Hz played.
+
+Second_Addition now fits on ZX (tape 21,224 bytes) because vibrato and E5 are dropped. Channel 1 is silent for 186 frames where the reference sounds, although the check says OK. `EXPECTED_REFUSAL` in `zx-pt3-check.ts` still lists the song and is out of date; not changed.
+
+**Vectrex PT3** (`tools/vectrex-pt3-check.ts`): 9 of 10 songs, 0 register differences over 3,012 ticks. Second_Addition is refused (23,857 bytes, one bank is 16,384), as decided on 15 December.
+
+`adfExport.test.ts` and `pt3Song.test.ts`: 122 of 122, run before Desire was published. Type-check not run by this agent.

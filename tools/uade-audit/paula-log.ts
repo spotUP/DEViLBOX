@@ -29,6 +29,7 @@ addCompanions(mod, companionFilesFromDir(dirname(song), name));
 const ptr = mod._malloc(RING * 16);
 const lines: string[] = [];
 let armed = false;
+let last = 0;
 const drain = (): void => {
   // The load clears the switch, so it is set after the first chunk.
   if (!armed) { mod._uade_wasm_enable_paula_log(1); armed = true; return; }
@@ -40,6 +41,12 @@ const drain = (): void => {
     const w = words[i * 4];
     const ch = w >>> 24;
     if (ch > 3) continue;
+    const at = words[i * 4 + 3];
+    // The renderer starts over on the next subsong when one is silent: keep only the run that sounds, without the
+    // first chunk (UADE's own reset writes), which the first run does not log either.
+    if (at < last) lines.length = 0;
+    last = at;
+    if (at < CHUNK) continue;
     lines.push(`${(words[i * 4 + 3] / RATE).toFixed(5)} AUD${ch}${REGS[(w >>> 16) & 0xff]} ${w & 0xffff}`);
   }
 };

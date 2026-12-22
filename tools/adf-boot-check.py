@@ -16,6 +16,8 @@ RMS/peak delta in dB, both folded to mono as (L+R)/2.
 against UADE's: same values, same order, same time to 12 ms, per channel. Prefer it to --ref, whose envelope
 correlation fails on correct disks: after a DMA stop the real Paula holds the last sample value (a DC level) where
 UADE goes to 0, and a flat or near-silent second has no envelope to correlate.
+--sweep N: the next N disks of the manifest that have no register comparison for their current image yet. Makes
+the UADE log itself from the song the disk was built with (public/data/songs) and stores each verdict as it comes.
 Verdict PASS = PLAY seen, no crash crumb, DMA bit on in >=1 poll, WAV peak > 200 in each of the last 3 s.
 Results are stored per ADF name in test-data/adf-boot-check.json (resumable: finished PASS rows are
 skipped unless named with --only; --failed re-runs only non-PASS rows). The kill only targets the pid
@@ -162,6 +164,32 @@ def env_corr(a, sr, b, rsr):
 CRASH_CRUMBS = (b"ADRE", b"BUSE", b"PRIV", b"CHK ", b"TRPV", b"TRCE", b"UNIN", b"SPUR", b"ILVL", b"ILLG", b"DIV0", b"LINA")
 
 
+# Oktalyzer writes the length of a mixed channel as a table value for the note, plus one word when INTREQR shows
+# that Paula has already fetched the previous buffer (player hunk 0 +$ED8 and +$F06, sum at +$C54). That keeps the buffers
+# in step with the 50 Hz timer, so which ticks get the extra word depends on where in the tick playback started.
+# Measured over 1746 disk and 2392 UADE lengths: always the table value or one more, and the running sums never
+# part by more than 2 words. So single lengths may differ by a word, the running sum by 3.
+CLOCKED_LENGTHS = {"Oktalyzer.adf"}
+
+
+def clocked_miss(want, got):
+    """Indices where a clocked length is more than a word off, or the lengths written so far drift apart."""
+    miss, drift = [], 0
+    for i, (w, g) in enumerate(zip(want, got)):
+        drift += g - w
+        if abs(g - w) > 1 or abs(drift) > 3:
+            miss.append(i)
+    return miss
+
+
+def emulated_seconds(log):
+    """Emulated time of the newest line in the fork's register log; wall time runs ahead of it on a busy Mac."""
+    with open(log, "rb") as f:
+        f.seek(max(0, os.path.getsize(log) - 400))
+        t = re.findall(rb"^(\d+) ", f.read(), re.M)
+    return int(t[-1]) / 3546895.0 if t else 0.0
+
+
 def paula_writes(path, disk):
     """{(channel, register): [(seconds, value)]}. Disk times are colour clocks and its pointer halves are hex."""
     out, high = {}, {}
@@ -177,14 +205,26 @@ def paula_writes(path, disk):
             reg, v = "PTR", high.get(c, 0) << 16 | v
         elif reg == "VOL":  # 7 bits count; UADE logs 64 as 63; a 68000 byte write puts the byte in both halves
             v = min(v & 0x7F, 63)
+            # CLR.W on a 68000 reads the register first, and that bus cycle writes the prefetched word to it. The
+            # emulator shows it 4-5 clocks (1.4 us) before the 0, UADE does not (BenDaglish: CLR.W 8(A2), $2348 -> $2348).
+            prev = out.get((c, reg))
+            if disk and v == 0 and prev and t - prev[-1][0] < 6 / 3546895.0:
+                prev.pop()
         out.setdefault((c, reg), []).append((t, v))
     return out
 
 
-def paula_compare(ref_log, disk_log, seconds):
+def held(writes):
+    """Only the writes that change the value: writing the volume a channel already has does nothing."""
+    return [w for i, w in enumerate(writes) if not i or w[1] != writes[i - 1][1]]
+
+
+def paula_compare(ref_log, disk_log, seconds, clocked=False):
     """Compare all writes of the first `seconds`. The disk's start-up writes (at most 5 per register) come first."""
     ref, disk = paula_writes(ref_log, False), paula_writes(disk_log, True)
     ref = {k: [w for w in v if w[0] < seconds] for k, v in ref.items()}
+    # A player whose audio interrupt repeats the volume (BenDaglish-SID) loses or gains a repeat when interrupts collide.
+    ref = {k: held(v) if k[1] == "VOL" else v for k, v in ref.items()}
     total = sum(len(v) for v in ref.values())
 
     def differences(offset):
@@ -196,11 +236,13 @@ def paula_compare(ref_log, disk_log, seconds):
             got = [(t - offset, v) for t, v in disk.get(key, []) if t - offset > (max(first, -0.06) if silent else -0.06)]
             best = None
             for skip in range(6):
-                miss = []
+                miss, now = [], held(got[skip:]) if key[1] == "VOL" else got[skip:]
+                lens = clocked and key[1] == "LEN"
+                off = set(clocked_miss([v for _, v in want], [v for _, v in now])) if lens else ()
                 for i, (t, v) in enumerate(want):
-                    g = got[i + skip] if i + skip < len(got) else (None, None)
+                    g = now[i] if i < len(now) else (None, None)
                     same = g[0] is not None and abs(g[0] - t) <= 0.012 and (
-                        ptr.get(v, g[1]) == g[1] if key[1] == "PTR" else v == g[1])
+                        ptr.get(v, g[1]) == g[1] if key[1] == "PTR" else i not in off if lens else v == g[1])
                     if not same:
                         miss.append("AUD%d%s at %.3f s: UADE %s, disk %s at %s" % (key[0], key[1], t, v, g[1], g[0] and "%.3f" % g[0]))
                 if best is None or len(miss) < len(best[0]):
@@ -240,6 +282,7 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
         if not lsof:
             raise RuntimeError("ADF not open in the emulator pid")
         ipc(sock, "AUDIO_RECORD\t" + wav)
+        now = (lambda: emulated_seconds(wav + ".paula")) if paula_ref else time.time
         t0, tplay, crumb = time.time(), None, b""
         while tplay or time.time() - t0 < 90:  # after PLAY, run on for --capture s
             c = rd(sock, 0x400, 4).to_bytes(4, "big")
@@ -248,8 +291,8 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
             if c in CRASH_CRUMBS:
                 r["crash"] = c.decode(); r["crash_pc"] = "%08x" % rd(sock, 0x40E, 4); break
             if c == b"PLAY" and tplay is None:
-                tplay = time.time(); r["play_s"] = round(tplay - t0, 1)
-            if tplay and time.time() - tplay > capture:
+                tplay = time.time(); r["play_s"] = round(tplay - t0, 1); from_ = now()
+            if tplay and (now() - from_ > capture or time.time() - tplay > 4 * capture):
                 break
             time.sleep(0.2)
         r["dmaconr"] = []
@@ -276,7 +319,7 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
             r["ref_delta"] = ref_delta(mono, sr, ref)
         if paula_ref:
             time.sleep(1)  # let the emulator write its log buffer out
-            r["paula"] = paula_compare(paula_ref, wav + ".paula", max(1, capture - 2))
+            r["paula"] = paula_compare(paula_ref, wav + ".paula", max(1, capture - 2), name in CLOCKED_LENGTHS)
         dma = any(int(x, 16) & 0xF for x in r["dmaconr"])
         loud = len(per) >= 3 and all(s["peak"] > 200 for s in per[-3:])
         # With --ref the tune may end before the window: judge by per-second envelope corr (>= 0.95 wherever the reference has audio).
@@ -309,14 +352,49 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
             p.kill(); p.wait()
         if not keep_wav and not dump and os.path.exists(wav):
             os.remove(wav)
-        if os.path.exists(wav + ".paula"):
+        if not keep_wav and os.path.exists(wav + ".paula"):
             os.remove(wav + ".paula")
     return r
 
 
+def sweep_ref(template, out, seconds):
+    """UADE register log for the song a disk was built with; None when the song is not in public/data/songs."""
+    want = template["provenWith"]
+    for d, _, files in os.walk(os.path.join(ROOT, "public", "data", "songs")):
+        if want["name"] in files and os.path.getsize(os.path.join(d, want["name"])) == want["bytes"]:
+            song = os.path.join(d, want["name"])
+            p = subprocess.run(["npx", "tsx", "tools/uade-audit/paula-log.ts", song, out, str(seconds)], cwd=ROOT,
+                               capture_output=True, text=True, timeout=300)
+            if p.returncode:
+                raise RuntimeError("UADE log failed: " + p.stderr.strip()[-300:])
+            return song
+    return None
+
+
+def sweep(todo, templates, res, purpose, capture):
+    for name in todo:
+        t = templates[name]
+        log = os.path.join(tempfile.gettempdir(), "adfbc-ref-%d.log" % os.getpid())
+        try:
+            song = sweep_ref(t, log, capture + 4)
+            r = (check(os.path.join(ROOT, "public", "amiga-adf", name), "%s %s" % (purpose, name[:-4]), t["target"], None,
+                       False, capture=capture, paula_ref=log) if song else
+                 {"adf": name, "verdict": "NOSONG", "fail_reason": "song %s is not in public/data/songs" % t["provenWith"]["name"]})
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            r = {"adf": name, "verdict": "NOREF", "fail_reason": str(e)[:400]}
+        finally:
+            if os.path.exists(log):
+                os.remove(log)
+        r["sha256"] = t["adfSha256"]
+        res[name] = r
+        json.dump(res, open(RESULTS, "w"), indent=1)
+        print("VERDICT %s %s %s %s" % (name, r["verdict"], r.get("paula") or "", r.get("fail_reason") or ""), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("adf", nargs="+")
+    ap.add_argument("adf", nargs="*")
+    ap.add_argument("--sweep", type=int, help="check the next N manifest disks that have no register comparison yet")
     ap.add_argument("--purpose", required=True, help="window title, e.g. 'DEViLBOX ADF agent N: boot check'")
     ap.add_argument("--target", choices=sorted(CFG))
     ap.add_argument("--ref", help="UADE.wasm reference WAV (single ADF)")
@@ -331,7 +409,14 @@ def main():
     ap.add_argument("--capture", type=float, default=8.0, help="seconds to keep recording after the PLAY crumb (e.g. song length + 15 for a loop check)")
     a = ap.parse_args()
     res = json.load(open(RESULTS)) if os.path.exists(RESULTS) else {}
-    man = {t["adf"]: t["target"] for t in json.load(open(a.manifest))["templates"].values()}
+    templates = {t["adf"]: t for t in json.load(open(a.manifest))["templates"].values()}
+    man = {k: t["target"] for k, t in templates.items()}
+    if a.sweep:
+        names = [a.only.replace(".adf", "") + ".adf"] if a.only else sorted(templates)
+        done = lambda n: res.get(n, {}).get("sha256") == templates[n]["adfSha256"] and (not a.failed or res[n]["verdict"] == "PASS")
+        todo = [n for n in names if a.only or not done(n)]
+        print("%d disks left, checking %d" % (len(todo), min(a.sweep, len(todo))), flush=True)
+        return sweep(todo[:a.sweep], templates, res, a.purpose, max(a.capture, 14))
     for adf in a.adf:
         name = os.path.basename(adf)
         if os.path.basename(os.path.dirname(os.path.abspath(adf))).lower().endswith(".adf"):

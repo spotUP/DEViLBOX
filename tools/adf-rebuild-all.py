@@ -50,7 +50,8 @@ def single_companion(module, e):
     d, name = os.path.split(module)
     smp = [f for f in sorted(os.listdir(d)) if f.lower().startswith("smp.")]
     own = [f for f in smp if f[4:].lower() == name.partition(".")[2].lower()]
-    fit = own or [f for f in smp if os.path.getsize(os.path.join(d, f)) <= e["companionSlot"]["maxBytes"]]
+    # A song without its own sample file plays from the shared SMP.set (Maximum Effect jingles).
+    fit = own or [f for f in smp if f.lower() == "smp.set"] or [f for f in smp if os.path.getsize(os.path.join(d, f)) <= e["companionSlot"]["maxBytes"]]
     return os.path.join(d, fit[0]) if len(smp) > 1 and len(fit) == 1 else None
 
 

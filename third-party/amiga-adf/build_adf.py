@@ -285,6 +285,8 @@ def main():
     # sample), so the single-module song-end re-post's second InitSound corrupts every sample pointer
     # (silent, DMACONR 0380). UADE never re-inits a loaded module; the player loops on its own (uade123 -n).
     asm += ['-DUADE_NO_SONG_END=1'] if player == 'QuadraComposer' and '-DUADE_NO_SONG_END=1' not in asm else []
+    # Desire: a silent subsong that never ends (batmanreturns.dsr subsong 1); step past it like the reference render.
+    asm += ['-DUADE_SKIP_SILENT=1'] if player == 'Desire' else []
     # Force the player (skip its own check) where UADE does: eagleplayer.conf ignore_player_check (CustomMade:
     # Ron Klaren .rk hunk files fail its check, silent DMACONR 0380), and TFMX Pro, whose check rejects some mdat
     # files that the browser's UADE.wasm plays.
