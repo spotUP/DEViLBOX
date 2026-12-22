@@ -31,9 +31,11 @@ describe('silver physical controls', () => {
       applySilverLook(light);
       const css = sheet();
       expect(css).toMatch(/:is\(:disabled,\[aria-disabled=true\],\[data-disabled\],\.cursor-not-allowed\)[^{]*\{opacity:1!important;color:#[0-9a-f]{6}!important/);
-      // A hand-written primary button gets the lit print of a pressed key, never the theme's inverse text; disabled, it is a raised key.
-      expect(selectorsWith(css, '.btn-primary').some((selector) => selector.includes('button:is(.btn-ghost,:not([data-ui]))') && /\[class\*=" bg-deck-"\].*,\.btn-primary\)/.test(selector))).toBe(true);
-      expect(css).toMatch(/\.btn-primary:disabled\{border:0!important;[^}]*background-image:[^}]*!important;box-shadow:[^}]*!important\}/);
+      // Down means on or held, never the variant: no rule sinks a key for being primary (owner 2026-12-22), and a held key is down.
+      expect(selectorsWith(css, '.btn-primary').filter((selector) => /\.btn-primary\)$/.test(selector))).toEqual([]);
+      expect(selectorsWith(css, ':active:not(:disabled)').some((selector) => selector.includes('[aria-pressed=true]'))).toBe(true);
+      // A primary key at rest prints in the key's ink, never the theme's inverse text.
+      expect(css).toMatch(/\.btn-primary\{--color-text:[^;}]+;color:[^;}]+\}/);
       // No rule of the layer dims a disabled control any more.
       expect(css).not.toMatch(/disabled[^{}]*\{opacity:\.\d/);
     });

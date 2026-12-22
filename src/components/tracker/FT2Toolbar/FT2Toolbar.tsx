@@ -531,7 +531,27 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const upRoughReason = hasUpRoughSong ? undefined : 'No Up Rough song is loaded: import one first';
   const noGridReason = caps.reason('pattern-grid') ?? undefined;
   const panelsMenuItems = usePanelsMenuItems('tracker');
+  const handleLoad = () => setShowFileBrowser(true);
+  const handleReviewReply = () => void reviewNextReply();
+  const waitingLabel = newReplies > 0 ? `${newReplies} ${newReplies === 1 ? 'change' : 'changes'} waiting` : 'Received Changes';
+  // One list for the Share dropdown and the hamburger menu.
+  const shareMenuItems = (): MenuItemType[] => [
+    { id: 'share', label: 'Share', title: 'Copy a link that opens this song', onClick: () => void shareCurrentSong() },
+    { id: 'send-back', label: 'Send Changes Back', title: "Send this song's edits to the author of the share link it came from", disabled: !canSendBack(), onClick: () => void sendChangesBack() },
+    { id: 'author-link', label: 'Copy Author Link', title: 'Copy a private link that opens your inbox of changes sent back on another device', onClick: () => void copyAuthorLink() },
+  ];
+  // Every panel button is also here, in panel order, with the button's own handler (owner 2026-12-22: people did not find Load).
+  // Tap is left out: a tempo needs several taps in a row and the menu closes on each click.
   const hamburgerMenuItems: MenuItemType[] = [
+    { id: 'play-song', label: isPlayingSong ? 'Stop Song' : 'Play Song', onClick: handlePlaySong },
+    { id: 'play-pattern', label: 'Play Pattern', onClick: handlePlayPattern },
+    { id: 'load', label: 'Load', icon: <FileDown size={14} />, disabled: isLoading, onClick: handleLoad },
+    { id: 'save', label: 'Save', icon: <FileUp size={14} />, shortcut: '⌘S', onClick: handleSave },
+    ...shareMenuItems(),
+    ...(waitingReplies.length > 0 ? [{ id: 'review-reply', label: waitingLabel, disabled: inboxBusy, onClick: handleReviewReply }] : []),
+    { id: 'undo', label: 'Undo', shortcut: '⌘Z', disabled: !canUndo(), onClick: handleUndo },
+    { id: 'redo', label: 'Redo', shortcut: '⌘⇧Z', disabled: !canRedo(), onClick: handleRedo },
+    { type: 'divider' as const },
     { id: 'save-as', label: 'Save As...', icon: <FileUp size={14} />, shortcut: '⌘⇧S', onClick: () => { saveAs(); } },
     { id: 'export', label: 'Export', icon: <FileUp size={14} />, shortcut: '⌘⇧E', onClick: () => onShowExport?.() },
     { id: 'generate-uprough-song', label: 'Generate Up Rough Song...', icon: <Wand2 size={14} />, onClick: () => setShowUpRoughGenerate(true) },
@@ -564,12 +584,12 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
       <DropdownButton
         items={hamburgerMenuItems}
         zIndex={200}
-        className="inline-flex items-center justify-center gap-2 font-medium transition-colors focus:outline-none btn-ghost btn-sm px-1.5"
+        className="inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn btn-sm"
       >
-        <Menu size={16} />
+        <Menu size={14} /> Menu
       </DropdownButton>
       {/* Transport buttons never take focus: keys belong to the pattern editor, and a focused button shows the focus ring on the next key press. */}
-      <Button variant={isPlayingSong ? 'danger' : 'primary'} size="sm"
+      <Button variant={isPlayingSong ? 'danger' : 'primary'} size="sm" aria-pressed={isPlayingSong}
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           if (isPlayingSong && e.shiftKey) { e.preventDefault(); getTrackerScratchController().triggerPowerCut(); }
@@ -587,7 +607,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         title={isPlayingSong ? 'Click: Stop (spindown) · Alt+click: Restart · Shift+click: Power off' : 'Play Song'}
         data-transport="play-song"
         className="min-w-[72px]">{isPlayingSong ? 'Stop Song' : 'Play Song'}</Button>
-      <Button variant="primary" size="sm"
+      <Button variant="primary" size="sm" aria-pressed={isPlayingPattern}
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           if (isPlayingPattern && e.shiftKey) { e.preventDefault(); getTrackerScratchController().triggerPowerCut(); }
@@ -605,27 +625,23 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         data-transport="play-pattern"
         title={isPlayingPattern ? 'Click: Restart pattern · Shift+click: Power off' : 'Play Pattern'}
         className="min-w-[88px]">Play Pattern</Button>
-      <Button variant="ghost" size="sm" onClick={() => setShowFileBrowser(true)} disabled={isLoading} loading={isLoading}>Load</Button>
-      <Button variant="ghost" size="sm" onClick={handleSave} title="Save to browser & download in the song's own format, or .dbx (Ctrl+S)">Save</Button>
+      <Button variant="default" size="sm" onClick={handleLoad} disabled={isLoading} loading={isLoading}>Load</Button>
+      <Button variant="default" size="sm" onClick={handleSave} title="Save to browser & download in the song's own format, or .dbx (Ctrl+S)">Save</Button>
       <DropdownButton
-        items={() => [
-          { id: 'share', label: 'Share', title: 'Copy a link that opens this song', onClick: () => void shareCurrentSong() },
-          { id: 'send-back', label: 'Send Changes Back', title: "Send this song's edits to the author of the share link it came from", disabled: !canSendBack(), onClick: () => void sendChangesBack() },
-          { id: 'author-link', label: 'Copy Author Link', title: 'Copy a private link that opens your inbox of changes sent back on another device', onClick: () => void copyAuthorLink() },
-        ]}
+        items={shareMenuItems}
         zIndex={200}
         dataUi="button"
-        className="inline-flex items-center justify-center gap-1 font-medium transition-colors focus:outline-none btn-ghost btn-sm px-1.5"
+        className="inline-flex items-center justify-center gap-1 font-normal transition-colors focus:outline-none btn btn-sm"
       >
         Share <ChevronDown size={12} />
       </DropdownButton>
       {waitingReplies.length > 0 && (
-        <Button variant="primary" size="sm" disabled={inboxBusy} onClick={() => void reviewNextReply()}>
-          {newReplies > 0 ? `${newReplies} ${newReplies === 1 ? 'change' : 'changes'} waiting` : 'Received Changes'}
+        <Button variant="primary" size="sm" disabled={inboxBusy} onClick={handleReviewReply}>
+          {waitingLabel}
         </Button>
       )}
-      <Button variant="ghost" size="sm" onClick={handleUndo} disabled={!canUndo()} title="Undo (Ctrl+Z)">Undo</Button>
-      <Button variant="ghost" size="sm" onClick={handleRedo} disabled={!canRedo()} title="Redo (Ctrl+Shift+Z)">Redo</Button>
+      <Button variant="default" size="sm" onClick={handleUndo} disabled={!canUndo()} title="Undo (Ctrl+Z)">Undo</Button>
+      <Button variant="default" size="sm" onClick={handleRedo} disabled={!canRedo()} title="Redo (Ctrl+Shift+Z)">Redo</Button>
     </>
   );
 

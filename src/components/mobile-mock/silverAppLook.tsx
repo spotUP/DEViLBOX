@@ -177,7 +177,7 @@ const KNOB = `${ROOT} .knob-body svg:not(.db303-face)`;
 // The real DB303 instrument editor (JC303StyledKnobPanel).
 const EDITOR = `${ROOT} .db303-editor`;
 const NIGHT_PAINT_ID = 'silver-hwl';
-/** The night knob cap: the lamp's rim and wash at the upper left, the fill lamp at the lower right. */
+/** The night knob cap: the lamp's rim and wash at the top (the lamp is above the middle of the screen), the fill lamp at the bottom. */
 const NIGHT_CAP_STOPS: CapStops = [[0, 'var(--hwl-rim)'], [0.08, 'rgb(var(--hwl-wash-rgb)/.85)'], [0.24, '#1b1b20'], [0.6, '#0c0c0f'], [0.9, '#08080a'], [1, 'rgb(var(--hwl-fill-rgb)/.6)']];
 /** The night key top: the day key's mild sheen in dark grey. The cap's rim and wash squeezed into a key's top 4px read as a curved, inflated edge. */
 const NIGHT_KEY_STOPS: CapStops = [[0, '#26262b'], [0.5, '#202025']];
@@ -228,7 +228,7 @@ function controlCss(night: boolean, worn: boolean): string {
   const lit = ink;
   // One key for every button, select and switch, with the knob cap's sheen as its top: a flat rubber cap with a thin edge, a small radius and one soft cast
   // shadow. No bevel, no highlight ring, no hard dark side.
-  const cast = night ? '1px 2px 3px rgba(0,0,0,.6)' : '1px 2px 3px rgba(20,18,26,.35)';
+  const cast = night ? '0 2px 3px rgba(0,0,0,.6)' : '1px 2px 3px rgba(20,18,26,.35)';
   const cleanKey = night
     ? `border:0;border-radius:2px;background-color:#202025;background-image:${capPaint(NIGHT_KEY_STOPS)};box-shadow:inset 0 1px 0 ${nightEdge(0.12)},0 0 0 1px #000,${cast}`
     : `border:0;border-radius:2px;background-color:#e2e2e5;background-image:${capPaint(DB303_CAP_STOPS)};box-shadow:inset 0 1px 0 #fff,0 0 0 1px #77787a,${cast}`;
@@ -311,19 +311,20 @@ ${RANGE}.crossfader-slider${thumb}{width:14px;height:22px;${lift.replace('-7px',
     ? `radial-gradient(circle closest-side,#0a0a0d 55%,#17171c 80%,${wash(0.3)} 92%,transparent 94%)`
     : 'radial-gradient(circle closest-side,#34343a 55%,#55555b 72%,#85858b 88%,#96969c 92%,transparent 94%)';
   return `${BUTTON}{${cleanKey};color:${ink};transition:none}
-${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.btn-primary,.bg-accent-primary){--color-text:${lit};color:${lit};${cleanDown}}
+/* Down = on or held, never the variant: a primary action at rest (Play Song) is a raised key (owner 2026-12-22). */
+${BUTTON}:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],.bg-accent-primary,:active:not(:disabled)){--color-text:${lit};color:${lit};${cleanDown}}
 ${SMALL}{${cleanKey};transition:none}
-${SMALL}:is(${ON},${FILLED},.btn-primary){--color-text:${lit};color:${lit};${cleanDown}}
+${SMALL}:is(${ON},${FILLED},:active:not(:disabled)){--color-text:${lit};color:${lit};${cleanDown}}
 :is(${BUTTON},${SMALL})${ON},${SMALL}${FILLED}{background-image:${lampOn},${image(cleanDown)}}
 /* Key print is plain: no bold, no forced capitals, no spread letters. */
 :is(${BUTTON},${SMALL},${PAD},${KEY}){font-weight:400!important;text-transform:none!important;letter-spacing:normal!important}
-:is(${BUTTON},${SMALL})[aria-pressed=false]:not(.btn-primary){background-image:${lampOff},${image(cleanKey)}}
+/* A primary key at rest prints in the key's ink, not the theme's inverse text. */
+:is(${BUTTON},${SMALL}).btn-primary{--color-text:${lit};color:${lit}}
+:is(${BUTTON},${SMALL})[aria-pressed=false]{background-image:${lampOff},${image(cleanKey)}}
 /* A key that stacks a picture over its label (waveform pickers) grows to hold both; the fixed 18px of .btn-compact let them stick out. */
 ${ROOT} .btn-compact.flex-col{height:auto}
 ${DISABLED}{opacity:1!important;color:${grey}!important;--color-text:${grey}}
 ${DISABLED} *{color:inherit!important}
-/* An action that cannot run now is a key at rest, not a key held down. */
-:is(${BUTTON},${SMALL}).btn-primary:disabled{${important(cleanKey)}}
 ${ROOT} [data-disabled] :is(.knob-label,.knob-value,.toggle-label){color:${grey}!important}
 ${noDrawnEdgeCss(cleanDown, cleanDown)}
 /* A tab is the same key as every button: the knob cap top, pressed with its lamp lit when chosen. */
@@ -687,7 +688,7 @@ const SilverDefs: React.FC = () => (
     {/* The night cap: the lamp's rim and wash at the upper left, the fill lamp at the lower right (the mockup's cap paint). */}
     <svg width={0} height={0} aria-hidden className="absolute">
       <defs>
-        <linearGradient id="silver-night-cap" x1="0.15" y1="0.1" x2="0.85" y2="0.95">
+        <linearGradient id="silver-night-cap" x1="0.5" y1="0.05" x2="0.5" y2="0.95">
           {NIGHT_CAP_STOPS.map(([offset, color]) => <stop key={offset} offset={offset} style={{ stopColor: color }} />)}
         </linearGradient>
       </defs>

@@ -2,7 +2,7 @@
  * The light rig for drawn hardware panels (mock round, design note:
  * thoughts/shared/design/hardware-light/2026-12-20-light-rig.md).
  *
- * A panel at night: the paint is near black and one fixed lamp at the upper left puts light on the edges that
+ * A panel at night: the paint is near black and one fixed lamp above the middle of the room (LAMP_X) puts light on the edges that
  * face it (case ridges, bezels, cap edges, key edges) and a pool on the casing grain. A second, dimmer lamp
  * at the lower right (the fill, 40 degrees further round the colour wheel) lifts the far edges. The light
  * colour is the one input: `lightRig(colour)` turns it into CSS custom properties and `<HardwareLight>` puts
@@ -76,10 +76,12 @@ const SPILL_REACH = 10;
 const FLAKE = `${NIGHT_FLAKE_VEIL_LAYER},url("${new URL('./db303-flake.png', import.meta.url).href}") 0 0/160px 160px`;
 /** The strongest the lamp gets on a matt surface; the contrast test reads it. */
 export const POOL_PEAK = 0.26;
-/** The lamp on the casing: a pool at the upper left of the room. */
-const POOL = roomEllipse(0.9, 1.3, 0.1, 0, `${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%`);
+/** The lamp stands above the middle of the room (owner 2026-12-22: at 0.1 the right side was too dark). */
+const LAMP_X = 0.5;
+/** The lamp on the casing: a pool at the top middle of the room. */
+const POOL = roomEllipse(0.9, 1.3, LAMP_X, 0, `${wash(POOL_PEAK)} 0%,${wash(0.08)} 42%,${wash(0)} 72%`);
 /** Outside the pool the paint grain gets no light. */
-const UNLIT = roomEllipse(0.95, 1.35, 0.1, 0, 'rgba(7,7,10,0) 0%,rgba(7,7,10,.55) 45%,rgba(7,7,10,.92) 80%');
+const UNLIT = roomEllipse(0.95, 1.35, LAMP_X, 0, 'rgba(7,7,10,0) 0%,rgba(7,7,10,.35) 45%,rgba(7,7,10,.6) 80%');
 /**
  * Edges are rounded, not cut: an edge that faces the lamp shows a soft streak, hottest and widest where it is
  * nearest the lamp, tapering to nothing along its length and across its width. No edge gets a line of one
@@ -88,7 +90,7 @@ const UNLIT = roomEllipse(0.95, 1.35, 0.1, 0, 'rgba(7,7,10,0) 0%,rgba(7,7,10,.55
 const streak = (peak: number, hot = false): string => `${hot ? 'var(--hwl-rim) 0%,' : ''}${wash(peak)} ${hot ? 14 : 0}%,${wash(peak * 0.42)} 42%,${wash(peak * 0.1)} 74%,${wash(0)} 100%`;
 /** A horizontal edge that faces up: lit from the lamp's place in the room, `h` px deep at its hottest. */
 const ridgeTop = (h: number, peak: number, at = 'top', hot = false): string =>
-  `radial-gradient(ellipse calc(var(--hwl-w,100%)*.8) 100% at calc(var(--hwl-w,100%)*.1 - var(--hwl-ox,0px)) 0,${streak(peak, hot)}) ${at}/100% ${h}px no-repeat`;
+  `radial-gradient(ellipse calc(var(--hwl-w,100%)*.8) 100% at calc(var(--hwl-w,100%)*${LAMP_X} - var(--hwl-ox,0px)) 0,${streak(peak, hot)}) ${at}/100% ${h}px no-repeat`;
 /** A vertical edge that faces left: brightest at the lamp's height, fading down the room. */
 const ridgeLeft = (w: number, peak: number, hot = false): string =>
   `radial-gradient(ellipse 100% calc(var(--hwl-h,100%)*.85) at 0 calc(var(--hwl-oy,0px)*-1),${streak(peak, hot)}) left/${w}px 100% no-repeat`;
@@ -107,13 +109,13 @@ const DISPLAY = '#ececf0';
 export { KEY as NIGHT_KEY, KEY_DOWN as NIGHT_KEY_DOWN, DISPLAY as NIGHT_DISPLAY, LAMP_ON as NIGHT_LAMP_ON, LAMP_OFF as NIGHT_LAMP_OFF };
 /** The night panel's tokens. Print is the rig's ink, so it takes the lamp's hue. */
 export const NIGHT_TOKENS = {
-  '--color-bg': '#0b0b0e',
-  '--color-bg-secondary': '#111115',
-  '--color-bg-tertiary': '#16161b',
-  '--color-bg-hover': '#1e1e25',
-  '--color-bg-active': '#26262e',
+  '--color-bg': '#101014',
+  '--color-bg-secondary': '#16161b',
+  '--color-bg-tertiary': '#1b1b21',
+  '--color-bg-hover': '#23232a',
+  '--color-bg-active': '#2b2b34',
   '--color-border': '#000',
-  '--color-border-light': '#2a2a32',
+  '--color-border-light': '#30303a',
   '--color-text': 'var(--hwl-ink)',
   '--color-text-secondary': 'var(--hwl-ink)',
   '--color-text-muted': 'var(--hwl-ink-dim)',
@@ -213,13 +215,13 @@ export const NightPaints: React.FC<{ id: string }> = ({ id }) => (
   <svg width={0} height={0} aria-hidden className="absolute">
     <defs>
       {/* A dark moulded part: its edge toward the lamp is lit, its far edge takes the fill. */}
-      <linearGradient id={`${id}-cap`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.08, WASH, 0.85)}{stop(0.24, '#1b1b20')}{stop(0.6, '#0c0c0f')}{stop(0.9, '#08080a')}{stop(1, FILL, 0.6)}</linearGradient>
-      <linearGradient id={`${id}-rim`} x1="0.15" y1="0.1" x2="0.85" y2="0.95">{stop(0, RIM)}{stop(0.3, WASH, 0.7)}{stop(0.55, WASH, 0)}{stop(0.7, FILL, 0)}{stop(1, FILL, 0.7)}</linearGradient>
-      <linearGradient id={`${id}-disc`} x1="0.2" y1="0.1" x2="0.8" y2="0.95">{stop(0, WASH, 0.4)}{stop(0.45, '#101014')}{stop(1, '#070709')}</linearGradient>
+      <linearGradient id={`${id}-cap`} x1="0.5" y1="0.05" x2="0.5" y2="0.95">{stop(0, RIM)}{stop(0.08, WASH, 0.85)}{stop(0.24, '#1b1b20')}{stop(0.6, '#0c0c0f')}{stop(0.9, '#08080a')}{stop(1, FILL, 0.6)}</linearGradient>
+      <linearGradient id={`${id}-rim`} x1="0.5" y1="0.05" x2="0.5" y2="0.95">{stop(0, RIM)}{stop(0.3, WASH, 0.7)}{stop(0.55, WASH, 0)}{stop(0.7, FILL, 0)}{stop(1, FILL, 0.7)}</linearGradient>
+      <linearGradient id={`${id}-disc`} x1="0.5" y1="0.05" x2="0.5" y2="0.95">{stop(0, WASH, 0.4)}{stop(0.45, '#101014')}{stop(1, '#070709')}</linearGradient>
       <radialGradient id={`${id}-skirt`}>{stop(0.5, '#050506')}{stop(0.8, '#121216')}{stop(1, '#24242a')}</radialGradient>
-      <linearGradient id={`${id}-lamp`} x1="0" y1="0.25" x2="1" y2="0.75">{stop(0, WASH, 0.75)}{stop(0.45, WASH, 0)}{stop(0.6, FILL, 0)}{stop(1, FILL, 0.45)}</linearGradient>
-      <radialGradient id={`${id}-dish`} cx="0.61" cy="0.63" r="0.74">{stop(0, WASH, 0.28)}{stop(0.55, '#0c0c0f')}{stop(1, '#000')}</radialGradient>
-      <linearGradient id={`${id}-plate`} x1="0" y1="0" x2="1" y2="1">{stop(0, WASH, 0.4)}{stop(0.14, WASH, 0.16)}{stop(0.42, '#121217')}{stop(0.75, '#09090c')}{stop(0.9, FILL, 0.1)}{stop(1, FILL, 0.3)}</linearGradient>
+      <linearGradient id={`${id}-lamp`} x1="0.5" y1="0" x2="0.5" y2="1">{stop(0, WASH, 0.75)}{stop(0.45, WASH, 0)}{stop(0.6, FILL, 0)}{stop(1, FILL, 0.45)}</linearGradient>
+      <radialGradient id={`${id}-dish`} cx="0.5" cy="0.65" r="0.74">{stop(0, WASH, 0.28)}{stop(0.55, '#0c0c0f')}{stop(1, '#000')}</radialGradient>
+      <linearGradient id={`${id}-plate`} x1="0.5" y1="0" x2="0.5" y2="1">{stop(0, WASH, 0.4)}{stop(0.14, WASH, 0.16)}{stop(0.42, '#121217')}{stop(0.75, '#09090c')}{stop(0.9, FILL, 0.1)}{stop(1, FILL, 0.3)}</linearGradient>
     </defs>
   </svg>
 );
