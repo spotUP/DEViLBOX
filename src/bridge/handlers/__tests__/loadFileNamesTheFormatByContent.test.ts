@@ -20,6 +20,14 @@ describe('load_file reports the format by the content', { timeout: 240000 }, () 
     expect(r.format).toBe('GoatTracker');
   });
 
+  it('a load carries the signal of the agent link into the open (GF-9)', async () => {
+    const { loadFile } = await import('../writeHandlers');
+    const { openSong } = await import('@/lib/song/openSong');
+    const { signal } = new AbortController();
+    await loadFile({ filename: 'tune.sng', data: b64('GTS5' + '\0'.repeat(64)), signal });
+    expect(vi.mocked(openSong).mock.lastCall?.[1]).toMatchObject({ origin: 'mcp', signal });
+  });
+
   it('a .sng without the GoatTracker magic keeps its extension label', async () => {
     const { loadFile } = await import('../writeHandlers');
     const { detectFormat } = await import('@/lib/import/FormatRegistry');

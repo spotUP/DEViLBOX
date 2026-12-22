@@ -34,6 +34,7 @@ import { KeyboardNormalizer } from '@engine/keyboard/KeyboardNormalizer';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { InstrumentColorMode } from '@stores/instrumentCategoryColors';
 import { AIKeysPanel } from '@components/ai/AIKeysPanel';
+import { AgentControlPanel } from '@components/ai/AgentControlPanel';
 import { PlaybackEnginesPanel } from '@components/dialogs/PlaybackEnginesPanel';
 import { SettingsSection, SettingRow, SettingsVisibleSectionsContext } from '@components/dialogs/SettingsSection';
 import { notify } from '@stores/useNotificationStore';
@@ -679,6 +680,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
 
           {!searching && s.activeTab === 'engines' && <PlaybackEnginesPanel />}
           {!searching && s.activeTab === 'ai' && <AIKeysPanel />}
+          {showTab('ai') && (
+            <SettingsSection id="agent-control" title="AI agent control">
+              <AgentControlPanel />
+            </SettingsSection>
+          )}
 
           {/* ABOUT */}
           {showTab('about') && (

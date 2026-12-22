@@ -91,7 +91,8 @@ loadEnv({ path: resolve(__dirname, '..', '..', '..', '.env') });
 /**
  * Where the Express API lives. One port truth, read after the env is loaded.
  */
-const API_BASE = `http://localhost:${process.env.PORT || 3001}`;
+// The agent helper (helper.ts) runs on a computer without the API and names the hosted one.
+const API_BASE = process.env.DEVILBOX_API_BASE || `http://localhost:${process.env.PORT || 3001}`;
 
 // Helper: wrap callBrowser result as MCP text content
 function textResult(data: unknown) {
@@ -111,7 +112,8 @@ const effTypSchema = z.number().int().min(0).max(EFF_TYP_MAX).optional().describ
 
 export type BrowserCaller = (method: string, params: Record<string, unknown>) => Promise<unknown>;
 
-export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowser?: BrowserCaller } = {}): McpServer {
+/** `allowTool`: register only the tools it accepts (the agent helper); all tools without it. */
+export function createMcpServer({ callBrowser = relayCallBrowser, allowTool }: { callBrowser?: BrowserCaller; allowTool?: (name: string) => boolean } = {}): McpServer {
   const call = async (method: string, params: Record<string, unknown> = {}) =>
     textResult(await callBrowser(method, params));
 
@@ -119,6 +121,11 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     name: 'devilbox-tracker',
     version: '2.0.0',
   });
+  if (allowTool) {
+    const register = server.tool.bind(server) as (...args: unknown[]) => unknown;
+    server.tool = ((name: string, ...rest: unknown[]) =>
+      allowTool(name) ? register(name, ...rest) : undefined) as typeof server.tool;
+  }
 
   // ═══════════════════════════════════════════════════════════════════════════════
   // SONG & PROJECT INFO
@@ -1141,7 +1148,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
   server.tool(
     'set_active_view',
     'Switch the main view',
-    { view: z.enum(['tracker', 'dj', 'drumpad', 'vj', 'grid', 'pianoroll', 'matrix']).describe('Main view, or a tracker sub-view (grid, pianoroll, matrix) which opens the tracker in that mode') },
+    { view: z.enum(['tracker', 'dj', 'launcher', 'drumpad', 'vj', 'grid', 'pianoroll', 'matrix']).describe('Main view, or a tracker sub-view (grid, pianoroll, matrix) which opens the tracker in that mode') },
     (p) => call('set_active_view', p),
   );
 

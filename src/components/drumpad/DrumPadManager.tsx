@@ -22,6 +22,7 @@ import { DJ_PAD_PRESETS } from '../../constants/djPadPresets';
 import { Knob } from '@components/controls/Knob';
 import { getDrumPadEngine, getNoteRepeatEngine } from '@/hooks/drumpad/useMIDIPadRouting';
 import { useAudioStore } from '@/stores/useAudioStore';
+import { selectConnectedAgent, useAgentControlStore } from '@stores/useAgentControlStore';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { DockZone } from '@components/layout/dock/DockZone';
 
@@ -192,12 +193,14 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
 
   // Determine if we're rendered as a full view (no onClose) or as a modal
   const isViewMode = !onClose;
+  const agentInControl = useAgentControlStore((s) => !!selectConnectedAgent(s));
 
   // Perform mode takes over the full viewport (covering the app navbar +
   // status bar) so pads get every pixel available. Otherwise the normal
   // view-mode / modal shells apply.
   const outerClass = performanceMode
-    ? 'fixed inset-0 z-[99995] bg-dark-bg flex flex-col overflow-hidden select-none font-mono'
+    // The agent sign lies on top: the header keeps clear of it.
+    ? `fixed inset-0 z-[99995] bg-dark-bg flex flex-col overflow-hidden select-none font-mono ${agentInControl ? 'pt-14' : ''}`
     : isViewMode
       ? 'flex flex-col h-full w-full overflow-hidden select-none bg-dark-bg font-mono'
       : 'fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-300';

@@ -9,6 +9,7 @@
 import { scheduleHardReload } from './hardReload';
 import { furnaceCmdLog } from './handlers/furnaceCmdLog';
 import type { BridgeRequest, BridgeResponse } from './protocol';
+import { runForAgent } from './agentStartedWork';
 import { RELAY_REPLACED_CLOSE_CODE, RELAY_AGENT_ATTACHED } from './protocol';
 import { useNotificationStore } from '@stores/useNotificationStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -643,11 +644,14 @@ export type BridgeDispatchResult = { ok: true; data: unknown } | { ok: false; er
 /**
  * The one dispatch path into the handler table. The relay socket (handleMessage)
  * and the in-browser AI chat tool loop both go through here, so in-flight
- * bookkeeping and dialog annotation apply to both.
+ * bookkeeping and dialog annotation apply to both. The agent link (GF-9) passes
+ * `agentLink`: aborted when the user disconnects the agent, which drops a call
+ * that has not begun and stops what the agent started.
  */
 export async function dispatchBridgeCall(
   method: string,
   params: Record<string, unknown>,
+  agentLink?: AbortSignal,
 ): Promise<BridgeDispatchResult> {
   const handler = Object.prototype.hasOwnProperty.call(handlers, method) ? handlers[method] : undefined;
   if (!handler) return { ok: false, error: `Unknown method: ${method}` };
@@ -656,11 +660,12 @@ export async function dispatchBridgeCall(
   // boot restore is about to replace. The restore no longer waits for the
   // start dialog, so this wait is short and ends on apply, nothing, or failure.
   await whenBootRestoreDone();
+  if (agentLink?.aborted) return { ok: false, error: 'The user disconnected the agent.' };
 
   callsInFlight++;
   lastCallActivityAt = Date.now();
   try {
-    const result = await handler(params);
+    const result = await (agentLink ? runForAgent(method, params, handler, agentLink) : handler(params));
     return { ok: true, data: annotateBlockingDialog(method, result) };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -819,12 +824,8 @@ function scheduleReconnect(): void {
 
 export function initMCPBridge(): void {
   if (ws || disposed) return;
-  // The relay refuses hosted pages by default; opt in with localStorage devilbox.mcp.allowHosted=1.
-  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
-    let allowHosted = false;
-    try { allowHosted = localStorage.getItem('devilbox.mcp.allowHosted') === '1'; } catch { /* storage blocked */ }
-    if (!allowHosted) return;
-  }
+  // The relay serves developers only and refuses hosted pages. The agent link starts with AppLayout (useAgentLink).
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
   connect();
 }
 

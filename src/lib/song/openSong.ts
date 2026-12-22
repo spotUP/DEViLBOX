@@ -407,6 +407,8 @@ export async function openSong(src: SongSourceRef | StoredSongSource, o: OpenOpt
   if (src.kind === 'song') return openStoredSong(src);
   // A restore finishing after a load would overwrite the loaded song.
   await whenBootRestoreDone();
+  // Ended before it began: the open song stays, unloading comes first below.
+  if (o.signal?.aborted) return { ok: false, error: 'Load cancelled', cancelled: true };
   const interactive = o.interactive ?? INTERACTIVE_ORIGINS.has(o.origin);
   const phase = (p: OpenPhase): void => {
     setSongLoadPhase(p);

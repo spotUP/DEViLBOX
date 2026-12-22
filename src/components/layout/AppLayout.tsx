@@ -4,8 +4,10 @@
 
 import React from 'react';
 import { NavBar } from './NavBar';
+import { AgentControlSign } from './AgentControlSign';
 import { MobileMenu } from './MobileMenu';
 import { MobileTabBar } from './MobileTabBar';
+import { useAgentLink } from '@hooks/useAgentLink';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 import { useUIStore } from '@/stores';
@@ -49,6 +51,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   // The bottom tab bar follows the D1 signal: a coarse pointer AND a small
   // screen. See src/hooks/useBreakpoint.ts.
   const { isPhone, isMobile } = useResponsiveSafe();
+  useAgentLink();
   const activeView = useUIStore((s) => s.activeView);
   const isFullscreenView = activeView === 'vj' || activeView === 'dj';
   // The hamburger also replaces the NavBar in a narrow desktop window. The
@@ -61,9 +64,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       {/* Top Navigation Bar - Hidden on mobile and in fullscreen views (VJ, DJ) */}
       {!isFullscreenView && (
         <div className={showMenu ? 'hidden' : 'block'}>
-          <NavBar />
+          <NavBar showAgentSign={!showMenu} />
         </div>
       )}
+
+      {/* Views without the navigation bar still show who is in control */}
+      {(isFullscreenView || showMenu) && <AgentControlSign ownRow />}
 
       {/* Room for the fixed menu button, so it never covers the tracker toolbar */}
       {isNarrowDesktop && (

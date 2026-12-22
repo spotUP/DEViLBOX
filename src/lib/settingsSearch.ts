@@ -57,6 +57,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { id: 'sid-filter', tab: 'sid', section: 'SID Filter', keywords: ['filter curve', 'SID Revision', '6581 filter', 'WebSID', 'cutoff'] },
   { id: 'sid-stereo', tab: 'sid', section: 'SID Stereo', keywords: ['Stereo Enhance', 'Headphones', 'voice pan', 'Reverb', 'panning'] },
   { id: 'sid-hardware', tab: 'sid', section: 'SID Hardware Output', keywords: ['Route to real MOS 6581/8580 chips via USB-SID-Pico', 'Transport', 'ASID', 'USB', 'WebUSB', 'USBSID', 'USBSID-Pico', 'USBSID-Player', 'usPlayer'] },
+  { id: 'agent-control', tab: 'ai', section: 'AI agent control', keywords: ['Let an AI agent control DEViLBOX', 'Claude', 'MCP', 'pairing code', 'paired agents', 'helper'] },
   { id: 'about', tab: 'about', section: 'About', keywords: ['DEViLBOX', 'TB-303 Acid Tracker', 'Settings are saved automatically', 'version'] },
   { id: 'workbench', tab: 'about', section: 'Workbench', keywords: ['Tab', 'hold for Expose (fit all windows)'] },
 ];

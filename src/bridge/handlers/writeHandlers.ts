@@ -1969,7 +1969,12 @@ export async function loadFile(params: Record<string, unknown>): Promise<Record<
 
     const opened = await openSong(
       { kind: 'bytes', name: filename, bytes: arrayBuffer, companions: companionFiles.size > 0 ? companionFiles : undefined },
-      { origin: 'mcp', subsong, ...(params.useLibopenmpt === false ? { useLibopenmpt: false } : {}) },
+      {
+        origin: 'mcp', subsong,
+        ...(params.useLibopenmpt === false ? { useLibopenmpt: false } : {}),
+        // Set by runForAgent, never by a caller: Disconnect cancels the load.
+        ...(params.signal instanceof AbortSignal ? { signal: params.signal } : {}),
+      },
     );
     if (!opened.ok) {
       throw new Error(opened.error || `Failed to load ${filename}`);

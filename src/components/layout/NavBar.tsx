@@ -23,6 +23,7 @@ import { useUIStore } from '@stores';
 import { useTourStore } from '@stores/useTourStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { useTabsStore } from '@stores/useTabsStore';
+import { AgentControlSign } from './AgentControlSign';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ServerStatusBadges } from './ServerStatusBadges';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -31,7 +32,8 @@ import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import { ActiveTabSongInfo, useActiveTabSongInfo } from './ActiveTabSongInfo';
 import { CinterShrinklerReadout } from '@components/tracker/FT2Toolbar/CinterShrinklerReadout';
 
-const NavBarComponent: React.FC = () => {
+/** `showAgentSign`: false while the bar is hidden and AppLayout shows the sign itself. */
+const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign = true }) => {
   const n = useNavBar();
   const activeSongInfo = useActiveTabSongInfo(n.tabs.find((t) => t.id === n.activeTabId)?.name ?? '');
 
@@ -231,6 +233,7 @@ const NavBarComponent: React.FC = () => {
 
         {/* Right: View Switcher, Settings, MIDI */}
         <div className="flex items-center justify-end gap-2">
+          {showAgentSign && <AgentControlSign />}
           {/* View Switcher */}
           <CustomSelect
             value={n.activeView}
