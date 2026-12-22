@@ -243,7 +243,7 @@ export function useFileNavigation({
 
   // Quick-nav: press 0-9 or a-z to jump to matching file
   const fileListRef = useRef<HTMLDivElement>(null);
-  const jumpRef = useRef<{ key: string; index: number; time: number }>({ key: '', index: -1, time: 0 });
+  const jumpRef = useRef<{ typed: string; index: number; time: number }>({ typed: '', index: -1, time: 0 });
 
   // Auth state
   const user = useAuthStore((state) => state.user);
@@ -281,39 +281,36 @@ export function useFileNavigation({
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
 
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      // Letters typed within a second of each other are one word ("ahx"). The
+      // same letter again steps to the next row that starts with it. A word
+      // starts with a letter or digit; after that a space or dot counts too.
       const key = e.key.toLowerCase();
-      if (!/^[a-z0-9]$/.test(key)) return;
+      const now = Date.now();
+      const last = jumpRef.current;
+      const typed = now - last.time < 1000 ? last.typed + key : key;
+      if (key.length !== 1 || !/^[a-z0-9]/.test(typed)) return;
 
       e.preventDefault();
 
-      // Find all files matching this key
+      const repeats = [...typed].every((c) => c === key);
+      const prefix = repeats ? key : typed;
       const matches: number[] = [];
       files.forEach((file, i) => {
-        if (file.name.toLowerCase().startsWith(key)) {
+        if (file.name.toLowerCase().startsWith(prefix)) {
           matches.push(i);
         }
       });
+      // No row starts with the word: stay, and keep the word until the pause.
+      const step = repeats && typed.length > 1 ? matches.indexOf(last.index) + 1 : 0;
+      const targetIndex = matches.length ? matches[step % matches.length] : last.index;
+      jumpRef.current = { typed, index: targetIndex, time: now };
       if (matches.length === 0) return;
 
-      const now = Date.now();
-      let targetIndex: number;
-
-      // If same key pressed within 1s, cycle to next match
-      if (jumpRef.current.key === key && now - jumpRef.current.time < 1000) {
-        const currentPos = matches.indexOf(jumpRef.current.index);
-        const nextPos = currentPos >= 0 ? (currentPos + 1) % matches.length : 0;
-        targetIndex = matches[nextPos];
-      } else {
-        targetIndex = matches[0];
-      }
-
-      jumpRef.current = { key, index: targetIndex, time: now };
-
-      // Select the file
-      const file = files[targetIndex];
-      if (file && !file.isDirectory) {
-        setSelectedFile(file);
-      }
+      // Select the row, folders too: the highlight shows where the jump landed.
+      // Load stays disabled while a folder is selected.
+      setSelectedFile(files[targetIndex]);
 
       // Scroll into view — account for the "..(back)" row offset
       const hasBackRow = currentPath !== '' && fileSource === 'demo';
