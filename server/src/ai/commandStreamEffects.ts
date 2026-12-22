@@ -4,7 +4,7 @@
 // "command-stream-effects" and docs/formats/command-stream-effects.md (kept equal by
 // src/utils/__tests__/commandStreamEffects.test.ts). Gaps: thoughts/spot/2026-11-12_effect-mapping-gaps.md.
 import { type EffectBlock, PARAM_NOT_DOCUMENTED, renderBlocks, rowsFromFx } from './effectBlockDoc';
-import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MD_FX, PR_FX, RK_FX, RR_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
+import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MD_FX, PR_FX, PS_FX, RK_FX, RR_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
 
 export const COMMAND_STREAM_TOPIC = 'command-stream-effects';
 
@@ -47,6 +47,13 @@ const JASON_BROOKE_PARAMS: Record<number, string> = {
   [JB_FX.unknown]: 'the stored command byte',
 };
 
+const PAUL_SUMMERS_PARAMS: Record<number, string> = {
+  [PS_FX.volume]: 'volume, 0..64',
+  [PS_FX.slideSteps]: 'how many notes below the note played the slide starts, 0..64',
+  [PS_FX.slideStep]: 'position of the slide, 0 = its start, 64 = the note played',
+  [PS_FX.slideDelay]: 'ticks before that position is set',
+};
+
 export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['riffRaff'], title: 'Riff Raff', rows: rowsFromFx(RR_FX, CS_EFFECT_GLYPH) },
   { formats: ['howieDavies'], title: 'Howie Davies', rows: rowsFromFx(HD_FX, CS_EFFECT_GLYPH) },
@@ -61,9 +68,10 @@ export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['steveBarrett'], title: 'Steve Barrett (note-event command byte 0x7a..0x7f, effTyp = 0x5c0 + its low nibble, eff = the parameter byte (0x7b, 0x7e and 0x7f have none, eff 0); envelope prefix 0xc0..0xdf, effTyp 0x5c0, eff = the envelope number; a 0x7d chord of two notes shows as standard 0xy; a command can change to one of the same length (0x7a/0x7c/0x7d or 0x7b/0x7e/0x7f), not be added or removed)', rows: rowsFromFx(SBR_FX, CS_EFFECT_GLYPH, (t) => ({ [SBR_FX.envelope]: 'envelope number 0..31', [SBR_FX.vibratoDelay]: 'ticks before the vibrato starts', [SBR_FX.chordHold]: 'chord table bit mask', [SBR_FX.chord]: 'chord table bit mask', [SBR_FX.slideB]: 'none, eff 0 (a slide or glide the nuade port does not play)', [SBR_FX.slideE]: 'none, eff 0 (a slide or glide the nuade port does not play)', [SBR_FX.slideF]: 'none, eff 0 (a slide or glide the nuade port does not play)' } as Record<number, string>)[t]) },
   { formats: ['speedySystem'], title: 'Speedy System (3-byte cell; the period slides are standard 1xx / 2xx with the low byte of the 16-bit amount, H in the second effect column is its high byte; a cell holds a note or a slide, never both)', rows: rowsFromFx(SS_FX, CS_EFFECT_GLYPH, (id) => SPEEDY_PARAMS[id]) },
   { formats: ['jasonBrooke'], title: 'Jason Brooke (commands read before a row, one effect column per argument byte; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(JB_FX, CS_EFFECT_GLYPH, (id) => JASON_BROOKE_PARAMS[id]) },
+  { formats: ['paulSummers'], title: 'Paul Summers (commands read before a note, one effect column per argument byte; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(PS_FX, CS_EFFECT_GLYPH, (id) => PAUL_SUMMERS_PARAMS[id]) },
 ];
 
-export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke)
+export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke, Paul Summers)
 
 Source: src/lib/import/formats/commandStreamEffectGlyphs.ts, the table the grid renderer imports. These formats store compiled per-channel command streams; the editor shows them as a tick grid. None of their commands is a standard effect: a cell stores the effTyp below and the one-byte eff operand verbatim (the stream's argument byte). effTyp is one global id space, so write exactly these numbers with set_cells; the standard table (topic pc-tracker-composing) does not apply.
 

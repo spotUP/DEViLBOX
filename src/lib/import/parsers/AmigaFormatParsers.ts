@@ -2208,13 +2208,16 @@ export async function tryRouteFormat(
       'SteveBarrettParser', { injectUADE: true });
   }
 
-  // UADE enhanced scan reconstructs patterns from Paula register captures.
+  // ── Paul Summers (SNK.* prefix) ───────────────────────────────────────────
+  // The grid is read from the module's own voice streams, one tune at a time.
   if (matchesExt(filename, ['snk'])) {
-    const { parseUADEFile } = await import('@lib/import/formats/UADEParser');
-    const song = await parseUADEFile(buffer, originalFileName, 'enhanced', subsong, preScannedMeta, companionFiles, uadeEngine);
-    song.uadeEditableFileData = buffer.slice(0);
-    song.uadeEditableFileName = originalFileName;
-    return song;
+    const { isPaulSummersFormat, parsePaulSummersFile } = await import('@lib/import/formats/PaulSummersParser');
+    return withNativeThenUADE('paulSummers', ctx,
+      (buf: Uint8Array | ArrayBuffer, name: string) => {
+        const ab = buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer;
+        return isPaulSummersFormat(ab) ? parsePaulSummersFile(ab, name, requestedSubsong) : null;
+      },
+      'PaulSummersParser', { injectUADE: true });
   }
 
   // ── Desire (DSR.* prefix) ─────────────────────────────────────────────────

@@ -183,7 +183,7 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
   // (glueMonByteToNote, the player's own table); the exact source byte, with its
   // tie/portamento bit 0, rides in the invisible `period` carrier for byte-exact export.
   //
-  // Sentinels: 0xFF = rest/hold, 0xFE = note-off → empty. Voice 4 of a percussion song holds drum commands: each shows
+  // Sentinels: 0xFF = rest/hold, 0xFE = note-off (start_note: volume 0). Voice 4 of a percussion song holds drum commands: each shows
   // the note its sound starts on and its own instrument; every other voice plays its own wave.
   const isPercussionSong = isGlueMonPercussion(buf);
   const isDrumLane = (ch: number | undefined): boolean => isPercussionSong && ch === 3;
@@ -193,7 +193,7 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
     const playedNote = glueMonByteToNote(v);
     const { note, instrument } = isDrumLane(voice)
       ? glueMonDrumShown(v)
-      : { note: playedNote, instrument: playedNote !== 0 && voice !== undefined ? voice + 1 : 0 };
+      : { note: playedNote, instrument: playedNote !== 0 && playedNote !== 97 && voice !== undefined ? voice + 1 : 0 };
     return {
       note: note as TrackerCell['note'],
       instrument: instrument as TrackerCell['instrument'],
@@ -294,6 +294,11 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
       moduleSize: buffer.byteLength,
       encodeCell: (cell, _stored, channel) => (isDrumLane(channel) ? encodeGlueMonDrumCell(cell) : encodeGlueMonCell(cell)),
       decodeCell: decodeGlueCell,
+      // Only a note voice has a note-off byte: in the drum lane the player would play pattern bytes as a waveform.
+      effectPatches: (_p, _r, c, cell) => ({
+        patches: [], noteUnchanged: false,
+        refusal: isDrumLane(c) && cell.note === 97 ? 'The drum voice has no note off' : null,
+      }),
       // The grid note is the stored note; a note the player's table or drum commands lack is refused (exporter warns), not clamped.
       storeNote: (_p, _r, c, note) =>
         (isDrumLane(c) ? glueMonDrumOfNote(note) < 0 : glueMonNoteToByte(note) === null) ? null : { note },

@@ -115,17 +115,18 @@ export class RonKlarenEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('RonKlarenEngine not initialized');
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
-    this._hasModule = true;
+    this.loadedModule = new Uint8Array(buffer.slice(0));
   }
 
-  private _hasModule = false;
+  /** The module as it was last loaded: its commands' offsets are the ones setCell and setTrackByte take. */
+  loadedModule: Uint8Array | null = null;
   private _keyModule: Promise<void> | null = null;
   private _keyGen = 0;
 
   /** With no song loaded, load the shipped template (Ron Klaren's "Astra 2", a real song) so the
    *  keyboard voice and the instrument editor have instruments to use. */
   ensureModule(): Promise<void> {
-    if (this._hasModule) return Promise.resolve();
+    if (this.loadedModule) return Promise.resolve();
     this._keyModule ??= fetch('/templates/ronklaren.rk')
       .then((r) => { if (!r.ok) throw new Error(`Ron Klaren template fetch failed: ${r.status}`); return r.arrayBuffer(); })
       .then((b) => this.loadTune(b))

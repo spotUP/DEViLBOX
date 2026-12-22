@@ -15,7 +15,9 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
+import { fcBsiWalkIn } from '@/engine/nuade/nuadeFcBsiWalk';
+import type { NuadeModule } from '@/engine/nuade/nuadeModule';
+import { nuadeImportModule } from '@/engine/nuade/nuadeProbe';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { makeRowClock, setNoteDelay } from './stepRowClock';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -48,9 +50,13 @@ export function isFCBSIFormat(buffer: ArrayBuffer | Uint8Array): boolean {
 }
 
 export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong | null> {
+  if (!isFCBSIFormat(new Uint8Array(buffer))) throw new Error('Not a Future Composer BSI module');
+  return readFcBsi(await nuadeImportModule(), buffer, filename);
+}
+
+function readFcBsi(nuade: NuadeModule, buffer: ArrayBuffer, filename: string): TrackerSong | null {
   const buf = new Uint8Array(buffer);
-  if (!isFCBSIFormat(buf)) throw new Error('Not a Future Composer BSI module');
-  const w = await fcBsiWalk(buf);
+  const w = fcBsiWalkIn(nuade, buf);
   if (!w || w.steps.length === 0) return null;
 
   const first = w.steps[0].tick;
@@ -212,6 +218,8 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
       // A pattern byte plays at every step that replays the pattern.
       propagateSharedCells: true,
       insertNote,
+      // An inserted note moves the bytes behind it in its pattern: a live edit reads the offsets of the module that plays.
+      relayout: (module) => readFcBsi(nuade, new Uint8Array(module).buffer, filename)?.uadePatternLayout,
     } satisfies UADEPatternLayout,
   };
 }

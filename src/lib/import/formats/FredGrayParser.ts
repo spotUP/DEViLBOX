@@ -20,6 +20,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fredGrayWalk, type FgWalk } from '@/engine/nuade/nuadeFredGrayWalk';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 const MAGIC_OFFSET = 0x24; // 36
 const MAGIC = 'FREDGRAY';
@@ -99,6 +100,8 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
   const speed = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 6;
   const numChannels = Math.max(...w.events.map((e) => e.voice)) + 1;
   const numPatterns = Math.ceil(ticks.length / ROWS);
+  // Counted in pitches: the grid's values skip 0 between b_1 (-1) and C-0 (1).
+  const pitchOf = (note: number): number => noteValueToPitch(note) ?? note;
   // shift: grid note minus stored note at this cell (null when the replayer gives the note no period).
   const cells = new Map<number, { at: number; nibble: boolean; shift: number | null }>();
   const key = (pat: number, row: number, ch: number) => (pat * ROWS + row) * numChannels + ch;
@@ -128,7 +131,7 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     const heard = periodToGridNote(e.period);
     // shortcut: a pitch below the grid's lowest note (eco.gray voice 3 byte 2, one semitone under c_1) shows its stored
     // byte and stores it back as typed; upgrade when the grid grows a lower octave.
-    const shift = heard !== 0 ? heard - base : base !== 0 ? 0 : null;
+    const shift = heard !== 0 ? pitchOf(heard) - base : base !== 0 ? 0 : null;
     cells.set(key(pat, row, e.voice), { at: e.at, nibble: e.nibble, shift });
     const cell = patterns[pat].channels[e.voice].rows[row];
     cell.note = stored === 0 || stored === NOTE_OFF || heard === 0 ? stored : heard;
@@ -194,13 +197,13 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
       storeNote: (pat, row, ch, gridNote) => {
         const c = cellAt(pat, row, ch);
         if (!c || c.shift === null) return null;
-        const note = gridNote - c.shift;
+        const note = pitchOf(gridNote) - c.shift;
         const max = c.nibble ? 0x0f : Math.min(0xff, w.noteMask);
         return note >= 1 && note <= max && !(!c.nibble && w.hasRest && (note & REST_BIT)) ? { note } : null;
       },
       playedNote: (pat, row, ch, stored) => {
         const c = cellAt(pat, row, ch);
-        return c && c.shift !== null && (stored.note ?? 0) > 0 ? (stored.note ?? 0) + c.shift : null;
+        return c && c.shift !== null && (stored.note ?? 0) > 0 ? pitchToNoteValue((stored.note ?? 0) + c.shift) || null : null;
       },
       // A table byte is read at every step that replays it.
       propagateSharedCells: true,

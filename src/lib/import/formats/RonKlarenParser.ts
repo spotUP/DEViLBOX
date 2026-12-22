@@ -1079,6 +1079,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       return { patches, noteUnchanged: sameNote, refusal: fx.refusal };
     },
     insertNote,
+    // An inserted note moves its track to the end of the module: live edits need the offsets of the bytes that play.
+    relayout: (module) => parseRonKlarenFile(module, filename)?.uadePatternLayout,
     // A recorded sample's cell holds the transpose already.
     playTranspose: (pattern, row, channel) => (instruments[playedInstrMap[pattern]?.[channel]?.[row] ?? -1]?.isSample ? 0 : transposeAt(pattern, row, channel)),
     entryTranspose: transposeAt,

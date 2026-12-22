@@ -792,11 +792,12 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   // (pumaGridToNote looks the note up in the player's period table, which reaches two octaves below C-0), and
   // SunTronic (noteToSunPitch does the same in its PERIODS table, which names the whole octave below C-0), and
   // Ron Klaren (ronKlarenNoteIndex writes the period index, three octaves of which lie below period 856), and
+  // Fred Gray (storeNote takes the shift between the stored byte and the note it plays), and
   // SynTracker (synTrackerNoteByte looks the note up in the player's period table, which holds that whole octave).
   // The project file (.dbx) stores the grid as it is. Every other native writer would drop such a note or write it an octave off: refuse the song instead.
   const exporter = NATIVE_EXPORTERS.find((e) => e.matches(song));
   const holdsLowOctave = exporter?.id === 'dbx' || (!!song.hippelFileData && (layoutFormatId === 'hippelCoSo' || layoutFormatId === 'tfmx7v'))
-    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren' || layoutFormatId === 'synTracker';
+    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren' || layoutFormatId === 'synTracker' || layoutFormatId === 'fredGray';
   if (!holdsLowOctave) {
     const refusal = lowOctaveExportRefusal(song.patterns ?? [], layoutFormatId || format || 'This format');
     if (refusal) throw new Error(refusal);

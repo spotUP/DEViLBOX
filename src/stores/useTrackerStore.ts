@@ -51,6 +51,7 @@ import { isCoSo } from '@/engine/hippel/rebuildHippelModule';
 import { moduleHeldIn } from '@/engine/formatFileDataFields';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
 import { exportedEditRefusal } from '@lib/import/formats/exportedEditRefusal';
+import { emptyRowRefusal } from '@/lib/import/emptyRowRefusal';
 import { useHistoryStore, type HistoryAction, type PatternChange, type InstrumentChange } from './useHistoryStore';
 // Late-bound access to the sibling stores that used to form an import cycle
 // with this file. storeAccess is a leaf — it imports nothing — so the three
@@ -373,20 +374,23 @@ function cosoRefusesNote(cellUpdate: Partial<TrackerCell>): boolean {
 /**
  * A byte-exact grid (CustomMade, Ron Klaren: the layout's effectPatches; Riff Raff, Howie Davies, SPL, Beathoven: their exporter) can only change bytes the stream already holds.
  * The reason an edit has no byte to write (it would change the stream length), or null when it can be written.
+ * `was`: the cell before the edit, when the store already holds the new one (bulk edits).
  */
-export function layoutEditRefusal(pattern: number, channel: number, row: number, cell: TrackerCell): string | null {
+export function layoutEditRefusal(pattern: number, channel: number, row: number, cell: TrackerCell, was?: TrackerCell): string | null {
   const fmt = useFormatStore.getState();
   const byLayout = fmt.uadePatternLayout?.effectPatches?.(pattern, row, channel, cell).refusal;
   if (byLayout) return byLayout;
   // Riff Raff, Howie Davies, Sound Programming Language, Beathoven: their exporter decides, on the grid as it would be after the edit.
   const patterns = useTrackerStore.getState().patterns;
   const stored = patterns[pattern]?.channels[channel]?.rows[row];
+  const noPlace = emptyRowRefusal(fmt.uadePatternLayout, fmt.uadeVariableLayout, pattern, channel, row, cell.note ?? 0, (was ?? stored)?.note ?? 0);
+  if (noPlace) return noPlace;
   const after = !stored || stored === cell ? patterns : patterns.map((p, pi) => pi !== pattern ? p : {
     ...p, channels: p.channels.map((ch, ci) => ci !== channel ? ch : { ...ch, rows: ch.rows.map((c, ri) => ri === row ? cell : c) }),
   });
   // The module the exporter reads (nativeExportRouter): uadeEditableFileData, or the nuade / EaglePlayer copy of it.
   const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData;
-  return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row);
+  return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row, fmt.fileSubsongs?.current ?? 0);
 }
 
 /**
@@ -446,7 +450,7 @@ function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
       for (const f of Object.keys(changed) as LimitedCellField[]) if (lim.patch[f] !== undefined && lim.patch[f] !== cell[f]) fix[f] = lim.patch[f];
       if (Object.keys(fix).length) limited.push({ ch, row, fix });
       if (lim.refused.length) { limitRefusedCount++; limitReason ??= lim.reason; }
-      const streamRefusal = layoutEditRefusal(patternIndex, ch, row, cell);
+      const streamRefusal = layoutEditRefusal(patternIndex, ch, row, cell, old);
       if (streamRefusal) { streamRefused.push({ ch, row }); streamReason ??= streamRefusal; }
     });
   });

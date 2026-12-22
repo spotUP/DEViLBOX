@@ -33,6 +33,8 @@ import { importSong } from '@/engine/__tests__/helpers/liveSwapCheck';
 const LME = 'public/data/songs/leggless-music-editor/the punisher gameover.lme';
 const CUSTOM_MADE = 'public/data/songs/custommade/cm.viking_child';
 const STONE = 'public/data/songs/stonetracker/hypnosphere';
+const RON_KLAREN = 'public/data/songs/ron-klaren/astra_2.rk';
+const FCBSI = 'public/data/songs/future-composer-bsi/newtek.bsi';
 const BASE = 0x1000;
 
 interface Placed { p: number; c: number; r: number; cell: TrackerCell; offset: number }
@@ -111,6 +113,65 @@ describe('a live edit after an edit that made the module longer', () => {
     const at = cells.find((n) => n.offset < 0 && !n.cell.note)!;
     return { at, edit: { note: cells.find((n) => n.c === at.c && n.cell.note > 0)!.cell.note } };
   }), 60_000);
+
+  it.each([
+    ['Ron Klaren', RON_KLAREN], ['Future Composer BSI', FCBSI],
+  ])('%s: a note put into a held one, then an edit behind it', async (_name, file) => {
+    await importSong(file);
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { liveEditRoute, playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
+    const { engineLoadArgs } = await import('@/engine/replayer/NativeEngineRouting');
+    const { RonKlarenEngine } = await import('../../ronklaren/RonKlarenEngine');
+    expect(liveEditRoute(liveTrackerSong()).route).toBe('chip-ram');
+    const nextPlay = async () => {
+      const song = liveTrackerSong();
+      return new Uint8Array((await engineLoadArgs(song, playingDescriptor(song)!, false)).data as ArrayBuffer);
+    };
+    const opened = await nextPlay();
+    const layout = liveTrackerSong().uadePatternLayout!;
+    const cells: Placed[] = liveTrackerSong().patterns.flatMap((pat, p) => pat.channels.flatMap((ch, c) =>
+      ch.rows.map((cell, r) => ({ p, c, r, cell, offset: getCellFileOffset(layout, p, r, c) }))));
+    const { setCell } = useTrackerStore.getState();
+    // The first held row that takes the note above it.
+    let loaded = opened;
+    for (const n of cells) {
+      if (n.offset >= 0 || n.cell.note) continue;
+      const above = cells.find((k) => k.p === n.p && k.c === n.c && k.r === n.r - 1 && k.cell.note > 13 && k.cell.note < 97);
+      if (!above || !layout.insertNote!(opened, n.p, n.r, n.c, { ...n.cell, note: above.cell.note })) continue;
+      setCell(n.c, n.r, { note: above.cell.note }, n.p);
+      loaded = await nextPlay();
+      break;
+    }
+    expect(loaded, 'the note is in the module of the next play').not.toEqual(opened);
+
+    const grown = layout.relayout!(loaded)!;
+    const later = cells.find((n) => n.cell.note > 13 && n.cell.note < 97 && n.offset >= 0 && getCellFileOffset(grown, n.p, n.r, n.c) !== n.offset)!;
+    const at = getCellFileOffset(grown, later.p, later.r, later.c);
+    const { inRam } = chipRamWith(loaded);
+    const setNote = vi.fn();
+    vi.spyOn(RonKlarenEngine, 'hasInstance').mockReturnValue(true);
+    vi.spyOn(RonKlarenEngine, 'getInstance').mockReturnValue({ loadedModule: loaded.slice(), setCell: setNote, setTrackByte: vi.fn() } as unknown as ReturnType<typeof RonKlarenEngine.getInstance>);
+    await writeCellToChipRam(liveTrackerSong(), later.p, later.r, later.c, { ...later.cell, note: later.cell.note - 1 });
+    if (file === RON_KLAREN) { expect(setNote.mock.calls.map((c) => c[2])).toEqual([at]); return; }
+    const ram = inRam(loaded.length);
+    expect([...ram.keys()].filter((i) => ram[i] !== loaded[i])).toEqual([at]);
+    expect(ram[at]).toBe(loaded[at] - 1);
+  }, 60_000);
+
+  it('Leggless Music Editor: an instrument changed and changed back leaves the first number in chip RAM', async () => {
+    const opened = new Uint8Array(await importSong(LME));
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const song = liveTrackerSong();
+    const { inRam } = chipRamWith(opened);
+    const p = song.patterns.findIndex((pat) => pat.channels.some((ch) => ch.rows.some((x) => x.note > 0 && x.instrument > 0)));
+    const c = song.patterns[p].channels.findIndex((ch) => ch.rows.some((x) => x.note > 0 && x.instrument > 0));
+    const r = song.patterns[p].channels[c].rows.findIndex((x) => x.note > 0 && x.instrument > 0);
+    const cell = song.patterns[p].channels[c].rows[r];
+    await writeCellToChipRam(song, p, r, c, { ...cell, instrument: cell.instrument === 1 ? 2 : 1 });
+    expect(inRam(opened.length)).not.toEqual(opened);
+    await writeCellToChipRam(song, p, r, c, cell);
+    expect(inRam(opened.length)).toEqual(opened);
+  }, 60_000);
 
   // StoneTracker plays on its own engine, never on UADE: its live edits have no chip RAM of their own to be off in.
   it('StoneTracker: no live edit goes to UADE', async () => {

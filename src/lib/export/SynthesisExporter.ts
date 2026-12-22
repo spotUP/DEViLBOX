@@ -27,6 +27,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
 import { noteValueToPitch } from '@/lib/tracker/noteValue';
+import { SYN_NOTE_STOP } from '@/engine/uade/encoders/SynthesisEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Utility ────────────────────────────────────────────────────────────────
@@ -52,6 +53,7 @@ function writeString(buf: Uint8Array, off: number, str: string, len: number): vo
  */
 function xmNoteToSynIdx(xmNote: number): number {
   if (xmNote === 0) return 0;
+  if (xmNote === 97) return SYN_NOTE_STOP;
   const synIdx = (noteValueToPitch(xmNote) ?? xmNote) + 36;
   return Math.max(1, Math.min(108, synIdx));
 }

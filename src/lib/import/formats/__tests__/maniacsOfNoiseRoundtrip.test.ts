@@ -174,3 +174,15 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
     expect(buildManiacsOfNoiseGrid(raw, name, n)).toBeNull();
   });
 });
+
+it('an instrument number the song does not have is refused with a warning, so the note stays after reload', async () => {
+  const { name, path } = FIXTURES[3];
+  const { raw, song } = load(path, name);
+  const grid = buildManiacsOfNoiseGrid(raw, name)!;
+  const pl = grid.placements.find((x) => x.instrumentAt >= 0)!;
+  const cell = song.patterns[Math.floor(pl.tick / MANIACS_OF_NOISE_ROWS_PER_PATTERN)].channels[pl.voice].rows[pl.tick % MANIACS_OF_NOISE_ROWS_PER_PATTERN];
+  cell.instrument = song.instruments.length + 1;
+  const out = await exportManiacsOfNoise(song);
+  expect(out.warnings.join()).toContain(`instrument ${song.instruments.length + 1}`);
+  expect(Array.from(out.data)).toEqual(Array.from(raw));
+});

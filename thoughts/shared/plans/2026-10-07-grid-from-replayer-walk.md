@@ -423,7 +423,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-jankoMrsicFlogel | jankoMrsicFlogel | UADE | DONE 2026-12-21: the grid ends where the nuade player starts the song over, checked by jankoMrsicFlogelTickExactNuade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/JankoMrsic-Flogel | M |
 | G11-nickPellingPacker | nickPellingPacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Nick Pelling Packer | M |
 | G11-steveBarrett | steveBarrett | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by steveBarrettGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SteveBarrett | M |
-| G11-paulSummers | paulSummers | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulSummers | M |
+| G11-paulSummers | paulSummers | UADE | DONE 2026-12-22: compared with nuade instead, paulSummersTickExactNuade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulSummers | M |
 | G11-martinWalker | martinWalker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/MartinWalker | M |
 | G11-paulShields | paulShields | UADE | DONE 2026-12-21: the grid matches the nuade player, checked by paulShieldsTickExactNuade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulShields | M |
 | G11-paulRobotham | paulRobotham | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PaulRobotham | M |

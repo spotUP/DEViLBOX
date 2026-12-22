@@ -571,7 +571,8 @@ export function applyManiacsOfNoiseGridEdits(source: Uint8Array, edited: Pattern
       const t = slot(offset); t.bytes.add(byte); t.edited = true;
     };
     const ins = cell.instrument ?? 0;
-    column(pl.instrumentAt, pl.instrument, ins, ins >= 1 && ins <= 256 ? ins - 1 : null, 'the instrument');
+    // Past the last instrument the song selects the replayer reads other data as an instrument: its tuning can take the note out of the period table.
+    column(pl.instrumentAt, pl.instrument, ins, ins >= 1 && ins <= base.instrumentCount ? ins - 1 : null, `instrument ${ins}`);
     const vol = cell.volume ?? 0;
     const shownVol = pl.volumeAt >= 0 && pl.volume <= 0x40 ? MON_VOLUME_BASE + pl.volume : 0;
     column(pl.volumeAt, shownVol, vol, vol >= MON_VOLUME_BASE && vol <= MON_VOLUME_BASE + 0xff ? vol - MON_VOLUME_BASE : null, 'the volume');
@@ -605,6 +606,7 @@ export function applyManiacsOfNoiseGridEdits(source: Uint8Array, edited: Pattern
     const ins = cell.instrument || h.instrument;
     const other = ins !== h.instrument;
     if (other && (instrumentCommand < 0 || !h.instrumentSet || ins > 256)) return no('the voice has no instrument command to switch back to');
+    if (other && ins > base.instrumentCount) return no(`the song has no instrument ${ins}`);
     const tuning = other ? be16(source, m.instruments + (ins - 1) * INSTRUMENT_BYTES + 2) : h.tuning;
     let byte = -1;
     for (let b = 0; b < 256 && byte < 0; b++) if (isNoteByte(version, b) && typedNote(source, m, b, h.transpose, tuning)?.note === cell.note) byte = b;

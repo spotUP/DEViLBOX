@@ -15,12 +15,19 @@ import type { TrackerCell } from '@/types';
 import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
 
+/** The note byte that mutes the channel (synthesis.c). */
+export const SYN_NOTE_STOP = 0x7f;
+/** The last note of the player's period table (syn_periods). */
+export const SYN_NOTE_LAST = 108;
+
 function encodeSynthesisCell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
   // Byte 0: note (reverse of synNoteToXM: pitch = idx - 36 → idx = pitch + 36; c_1..b_1 are idx 25..36).
-  if (note !== 0) {
+  if (note === 97) {
+    out[0] = SYN_NOTE_STOP;
+  } else if (note !== 0) {
     out[0] = Math.max(0, Math.min(255, (noteValueToPitch(note) ?? note) + 36));
   } else if (stored && stored[0] !== 0 && pitchToNoteValue(stored[0] - 36) === 0) {
     out[0] = stored[0]; // a note the grid cannot name shows empty: an edit of another field must not erase it

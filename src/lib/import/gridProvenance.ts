@@ -123,7 +123,7 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   unic: 'pass',
   ptm: 'pass',
   xm: 'pass',
-  mod: 'fail',
+  mod: 'pass',
   dtm: 'pass',
   fur: 'fail',
   it: 'pass',
@@ -304,6 +304,7 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   seanConran: 'pass',
   maniacsOfNoise: 'pass',
   medley: 'pass',
+  paulSummers: 'pass',
 };
 
 /**
@@ -366,9 +367,10 @@ export const LIVE_EDIT_WHY: Record<string, string> = {
 
 /**
  * G5: a note put on an EMPTY row reaches the exported module (it reloads with that note in that cell).
- * 'no' = the block has no room and the format's writer refuses it (re-encode and shift is the open work).
+ * 'fail' = the module has no byte for it: the grid refuses the note with a notice (emptyRowRefusal.ts).
+ * 'some' = only the empty rows that hold a stored byte take one; the others are refused the same way.
  */
-export type AddOnEmptyRow = 'pass' | 'fail' | 'n/a';
+export type AddOnEmptyRow = 'pass' | 'some' | 'fail' | 'n/a';
 export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
   // 'pass' rows below that have no chip-ram replayer play in libopenmpt from the serialized edit; 'n/a' rows play on the TypeScript scheduler.
@@ -522,7 +524,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   dtl: 'n/a',
   // Measured 2026-12-21 (liveEditHeard.test.ts): 'fail' = none of the first 26 blank cells tried came back with the note.
   lme: 'fail',
-  fredGray: 'fail',
+  fredGray: 'some',
   aProSys: 'pass',
   maximumEffect: 'fail',
   steveBarrett: 'fail',
@@ -537,6 +539,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   seanConran: 'fail',
   maniacsOfNoise: 'pass',
   medley: 'pass',
+  paulSummers: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -593,6 +596,7 @@ export const WALK_GRIDS: Record<string, string> = {
   seanConran: 'src/lib/import/formats/__tests__/seanConranTickExactNuade.test.ts',
   maniacsOfNoise: 'src/lib/import/formats/__tests__/maniacsOfNoiseTickExactNuade.test.ts',
   medley: 'src/lib/import/formats/__tests__/medleyTickExactNuade.test.ts',
+  paulSummers: 'src/lib/import/formats/__tests__/paulSummersTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -650,7 +654,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   ntsp: 'G11-ntsp',
   moshPacker: 'G11-moshPacker',
   nickPellingPacker: 'G11-nickPellingPacker',
-  paulSummers: 'G11-paulSummers',
   desire: 'U26',
   martinWalker: 'G11-martinWalker',
   paulRobotham: 'G11-paulRobotham',

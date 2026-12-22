@@ -175,7 +175,10 @@ const FORMATS: FormatRow[] = [
   { key: 'mcmd', rig: 'paula', files: corpus(['.mcmd']) },
   { key: 'richardJoseph', rig: 'paula', files: ['richard-joseph/cannon fodder (intro).sng'] },
   { key: 'wallyBeben', rig: 'paula', files: ['wally-beben/wicked.wb'] },
-  { key: 'dynamicSynthesizer', rig: 'paula', files: corpus(['.ptc']) },
+  // Six grid tracks share the four Paula voices: the replayer gives each note the voice with the greatest age
+  // (dns_replayer.c allocate_voice), so an edit in track 1 is heard on whichever voice that note got.
+  // smp.ptc is dns.ptc's sample companion, not a song: the render hands it to UADE through COMPANIONS.
+  { key: 'dynamicSynthesizer', rig: 'paula', files: ['dynamic-synthesizer/dns.ptc'], voicesAllocated: true },
   { key: 'riffRaff', rig: 'paula', files: corpus(['.riff']) },
   { key: 'timFollin', rig: 'paula', files: corpus(['.tf']) },
   { key: 'howieDavies', rig: 'paula', files: corpus(['.hd']) },
@@ -195,8 +198,8 @@ const FORMATS: FormatRow[] = [
   // Hively's edit authority is its native track pool (the exporter writes it, the grid is its projection): an edit
   // goes through the view's write path, never setCell (liveEditHeard G5). The grid note is the typed native note.
   { key: 'hvl', rig: 'paula', files: ['hivelytracker/waiting for a message.hvl'], edit: async (at) => {
-    const { editHivelyCell } = await import('@/components/hively/hivelyEdit');
-    editHivelyCell(at.p, at.ch, at.r, 'note', at.note);
+    const { editHivelyGridNote } = await import('@/components/hively/hivelyEdit');
+    editHivelyGridNote(at.p, at.ch, at.r, at.note);
   } },
   { key: 'inStereo2', rig: 'paula', files: ['instereo!-2.0/spaceflight.is20'] },
   { key: 'artOfNoise', rig: 'paula', files: ['art-of-noise/inside.blipp.aon'] },
@@ -342,13 +345,12 @@ const sampled = (fmt: FormatRow, rel: string): boolean =>
 const originals = new Map<string, Trace | null>();
 /** Files UADE's own player does not take (it refuses them): no render stage for these. Any other refusal is a failure. */
 const NO_RIG = new Set<string>();
-// dns.ptc: a Dynamic Synthesizer song plays from its dns. module plus an smp. sample companion; the corpus has no smp.ptc, so UADE refuses it and only bytes and grid are held.
 // richard-joseph/cannon fodder (intro).sng: UADE refuses it (no Richard Joseph player match), so only bytes and grid are held; no audio verdict.
 // face-the-music/rock.ftm, hivelytracker/waiting for a message.hvl, synth-dream/sdr.monsterbusiness 1, tfm-music-maker/rainstorm.tfe,
 // digital-tracker-dtm/sonic subspace.dtm: UADE refuses it; the edited-stage now reaches the render since the dtm export is routed.
 // tfmx/mdat.hbtitle: UADE refuses each of them as loaded here (measured in the hook run of the G16 batch), so only bytes and grid are held; no audio verdict.
 const EXPECTED_NO_RIG: string[] = [
-  'face-the-music/rock.ftm', 'dynamic-synthesizer/dns.ptc', 'fredmon/fuzzball-title.fred', 'hivelytracker/waiting for a message.hvl',
+  'face-the-music/rock.ftm', 'fredmon/fuzzball-title.fred', 'hivelytracker/waiting for a message.hvl',
   'richard-joseph/cannon fodder (intro).sng', 'synth-dream/sdr.monsterbusiness 1', 'tfm-music-maker/rainstorm.tfe', 'tfmx/mdat.hbtitle',
   'composer-669/speed fighter.669', 'psm/Epic Pinball - Song 0 - Title.psm', 'advanced-music-format/avoid.amf', 'jaytrax/dreamer.jxs', 'ken-silverman-kdm/kdmsong.kdm',
   'digital-tracker-dtm/sonic subspace.dtm', 'organya/obj0640-1.org', 'studio-pixel---piyopiyo/obj0176-1.pmd', 't0ast/BeRo - popcorn.t0ast',
@@ -429,7 +431,8 @@ interface FormatRow {
   noteSelectsSample?: boolean;
   /**
    * The replayer picks the Paula voice for each note itself (MaxTrax: MIDI channels, voices allocated per note), so
-   * a grid column is not a voice and the edited note may sound on any of them: only "heard" and "only pitch" apply.
+   * a grid column is not a voice and the edited note may sound on any of them. "Heard" and "only pitch" apply, and
+   * every period that differs must have moved by the edited interval.
    */
   voicesAllocated?: boolean;
   /** The edit this format can express; the default moves the first note two semitones. */
@@ -459,7 +462,7 @@ let tfmx: TfmxWalkHost | null = null;
  * 10 ms chunk it happened in (the exact input of the chip, so equal streams are equal sound).
  */
 /** Module name -> its sample companion (corpus path); the player asks UADE for it by the companion's own name. */
-const COMPANIONS: Record<string, string> = { 'sjs.tune6': 'scott-johnston/smp.tune6', 'jpn.virocop-14': 'jason-page/smp.virocop-14' };
+const COMPANIONS: Record<string, string> = { 'sjs.tune6': 'scott-johnston/smp.tune6', 'jpn.virocop-14': 'jason-page/smp.virocop-14', 'dns.ptc': 'dynamic-synthesizer/smp.ptc' };
 
 async function paulaTrace(bytes: Uint8Array, name: string): Promise<Trace | null> {
   // A fresh UADE per render: one that has played other songs carries their state into the next.
@@ -511,6 +514,19 @@ async function tfmxTrace(bytes: Uint8Array): Promise<Trace> {
 
 const traceOf = (rig: RigName, bytes: Uint8Array, name: string): Promise<Trace | null> => (rig === 'paula' ? paulaTrace(bytes, name) : tfmxTrace(bytes));
 
+/** Period writes that differ by anything but the edited interval ("voice v: a -> b"): empty when only the edited notes moved. */
+function periodsNotMovedBy(a: Trace, b: Trace, semitones: number): string[] {
+  const out: string[] = [];
+  const periods = (t: Trace, v: number) => (t[v] ?? []).filter((e) => e.kind === 'period').map((e) => Number(e.text.split(':')[1]));
+  for (let v = 0; v < a.length; v++) {
+    const x = periods(a, v), y = periods(b, v);
+    if (x.length !== y.length) out.push(`voice ${v}: ${x.length} period writes -> ${y.length}`);
+    // Half a semitone: period tables round to whole numbers.
+    x.forEach((p, i) => { if (y[i] !== undefined && y[i] !== p && Math.abs(12 * Math.log2(p / y[i]) - semitones) > 0.5) out.push(`voice ${v}: ${p} -> ${y[i]}`); });
+  }
+  return out;
+}
+
 /** The first place two traces differ, or 'equal'. */
 /** `pointers: false` leaves out the sample address writes (a module that grew or shrank moves its samples). */
 function traceDiff(a: Trace, b: Trace, only?: (v: number) => boolean, pointers = true): string {
@@ -537,8 +553,7 @@ const withoutPitch = (t: Trace): Trace => Object.assign(t.map((v) => v.filter((e
  * Key: format key, or `<format key>|<file name>`; value per stage.
  */
 const KNOWN: Record<string, Partial<Record<'unedited' | 'edited', string>>> = {
-  'suntronic|smooth': { unedited: 'G16-sunSmooth: the score has no notes, the song parses to a stub and the router exports a MOD of it', edited: 'G16-sunSmooth: no note to edit' },
-  mod: { unedited: 'the mod route rebuilds the file with the ProTracker writer (exportSongToMOD), not the loaded bytes: break the box.mod differs first at byte 20, sample 1 name loses its leading spaces' },
+  'suntronic|smooth': { edited: 'G16-sunSmooth: no note to edit' },
   fur: { unedited: 'the fixture (nails_PV1000.fur) is not a Neo Geo song: furNoWriter has no module writer for it and, with no original bytes reachable here, the router returns null', edited: 'the fixture (nails_PV1000.fur) is not a Neo Geo song: furNoWriter has no module writer for it and, with no original bytes reachable here, the router returns null' },
 };
 
@@ -626,6 +641,7 @@ for (const fmt of FORMATS.filter((f) => !f.held)) {
         }
         expect(traceDiff(was, now), 'the edit is heard').not.toBe('equal');
         if (!fmt.voicesAllocated) expect(traceDiff(was, now, (v) => !touched.has(v), out!.length === bytes.length), `voices without a changed cell (${[...touched].join(',')} changed) play as before`).toBe('equal');
+        else expect(periodsNotMovedBy(was, now, delta), 'on the allocated voices only the edited note moved').toEqual([]);
         if (!fmt.noteSelectsSample) expect(traceDiff(withoutPitch(was), withoutPitch(now)), 'only pitch changed').toBe('equal');
       }));
     }

@@ -43,9 +43,9 @@ const GLUE_PERIODS: readonly number[] = [
 /** The grid note of each table entry: c_1 (below C-0) up to C-3. */
 const GLUE_GRID_NOTES = GLUE_PERIODS.map(periodToGridNote);
 
-/** The grid note a stored byte plays; 0 for a byte that is no note (rest, note-off, marker). */
+/** The grid note a stored byte plays, 97 for the note-off byte; 0 for a byte that is neither (rest, marker). */
 export function glueMonByteToNote(v: number): number {
-  return GLUE_GRID_NOTES[v >> 1] ?? 0;
+  return v === GLUE_NOTE_OFF ? GRID_NOTE_OFF : GLUE_GRID_NOTES[v >> 1] ?? 0;
 }
 
 /** The stored byte of a grid note, tie bit clear; null for a note the player's table does not hold. */

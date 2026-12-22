@@ -122,6 +122,7 @@ const FILE: Record<string, string> = {
   seanConran: 'sean-conran/count_duckula.scr',
   maniacsOfNoise: 'maniacs-of-noise/gyroscope.mon',
   medley: 'medley/combat.mso',
+  paulSummers: 'paul-summers/everton_fc_-_jingles.snk',
   aProSys: 'aprosys/Petter A. Urkedal/cliffs.aps',
   steveBarrett: 'steve-barrett/street_fighter.sb',
   jasonBrooke: 'jason-brooke/feud pal.jb',
@@ -323,7 +324,18 @@ async function pickNote(): Promise<{ p: number; ch: number; r: number; note: num
       if (++seen <= 8 && p === 0) plain ??= !c.effTyp && !c.eff && !c.effTyp2 && !c.eff2 && !c.volume ? e : null;
     });
   }
-  return plain ?? first;
+  // The callback above assigns both, which the compiler does not see: it takes them for null.
+  const at = (plain ?? first) as E | null;
+  // A format whose instruments each play a span of notes (Paul Summers) refuses a note outside it: take the nearest edit it stores.
+  const { layoutEditRefusal } = await import('@/stores/useTrackerStore');
+  const cell = at && pats[at.p].channels[at.ch].rows[at.r];
+  if (!at || !cell || !layoutEditRefusal(at.p, at.ch, at.r, { ...cell, note: at.note })) return at;
+  for (let p = 0; p < pats.length; p++) for (let ch = 0; ch < pats[p].channels.length; ch++) for (let r = 0; r < pats[p].channels[ch].rows.length; r++) {
+    const c = pats[p].channels[ch].rows[r];
+    if (!(c.note > 0 && c.note < 95)) continue;
+    for (const d of [1, -1, 2, -2]) if (!layoutEditRefusal(p, ch, r, { ...c, note: c.note + d })) return { p, ch, r, note: c.note + d };
+  }
+  return at;
 }
 
 async function paulaEvents(bytes: Uint8Array, name: string, seconds = 8): Promise<string[]> {
@@ -474,7 +486,7 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
       measured[key] = { engine: desc?.key ?? (viaLibopenmpt ? 'libopenmpt' : 'tracker'), route: route.route, status, add };
       console.log(`[liveEdit] ${key} engine=${desc?.key ?? (viaLibopenmpt ? 'libopenmpt' : 'tracker')} route=${route.route} before=${before} heard=${status} add=${add}`);
       expect(status, `${key} edit heard (gridProvenance LIVE_EDIT)`).toBe(LIVE_EDIT[key]);
-      expect(add === 'yes' ? 'pass' : add === 'no' ? 'fail' : 'n/a', `${key} note on an empty row (gridProvenance ADD_ON_EMPTY_ROW)`).toBe(ADD_ON_EMPTY_ROW[key]);
+      expect(add === 'yes' ? 'pass' : add === 'no' ? 'fail' : 'n/a', `${key} note on an empty row (gridProvenance ADD_ON_EMPTY_ROW)`).toBe(ADD_ON_EMPTY_ROW[key] === 'some' ? 'pass' : ADD_ON_EMPTY_ROW[key]);
     });
   }
 });

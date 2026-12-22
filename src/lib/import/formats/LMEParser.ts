@@ -345,8 +345,9 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       // The instrument word of an event that has one is written in place; growCell puts one in or takes it out.
       effectPatches: (p, r, c, cell) => {
         const ev = eventAt[p]?.[c]?.[r];
-        if (!ev || !cell.instrument || cell.instrument === ev.instrument) return { patches: [], noteUnchanged: false };
-        if (cell.instrument > found.length) return { patches: [], noteUnchanged: false, refusal: noInstrument };
+        // The parsed number is written too: chip RAM may hold an earlier edit of it.
+        if (!ev || !cell.instrument) return { patches: [], noteUnchanged: false };
+        if (cell.instrument > found.length && cell.instrument !== ev.instrument) return { patches: [], noteUnchanged: false, refusal: noInstrument };
         const index = cell.instrument - 1;
         return { patches: ev.instrument ? [[ev.flagsAt + 2, index >> 8], [ev.flagsAt + 3, index & 0xff]] : [], noteUnchanged: false };
       },

@@ -94,6 +94,13 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/medleyGrid')).medleySubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/medleyGrid')).medleySubsongAudible(new Uint8Array(bytes), subsong),
   },
+  // Paul Summers (.snk): the song table's entries 1..N; tune i here is entry i + 1 (PAUL_SUMMERS_FIRST_TUNE).
+  paulSummers: {
+    key: 'paulSummers',
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/paulSummersGrid')).detectPaulSummers(new Uint8Array(bytes))?.subsongs ?? 0,
+    audible: async (bytes, subsong) => (await import('./formats/paulSummersGrid')).paulSummersSubsongAudible(new Uint8Array(bytes), subsong),
+  },
   // Digital Sonix & Chrome (.dsc): the repeats-0 entries start the tunes (dscSubsongCount); UADE and nuade number them from 0.
   digitalSonixChrome: {
     key: 'digitalSonixChrome',

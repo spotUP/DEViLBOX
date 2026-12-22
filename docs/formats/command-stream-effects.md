@@ -1,4 +1,4 @@
-# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke)
+# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke, Paul Summers)
 
 Source: src/lib/import/formats/commandStreamEffectGlyphs.ts, the table the grid renderer imports. These formats store compiled per-channel command streams; the editor shows them as a tick grid. None of their commands is a standard effect: a cell stores the effTyp below and the one-byte eff operand verbatim (the stream's argument byte). effTyp is one global id space, so write exactly these numbers with set_cells; the standard table (topic pc-tracker-composing) does not apply.
 
@@ -108,6 +108,7 @@ Formats: medley.
 - effTyp 1442 (0x5A2), grid Vxx: volume. Parameter: parameter meaning not documented.
 - effTyp 1444 (0x5A4), grid Rxx: random track. Parameter: parameter meaning not documented.
 - effTyp 1448 (0x5A8), grid Txx: transpose. Parameter: parameter meaning not documented.
+- effTyp 1455 (0x5AF), grid Lxx: tie. Parameter: parameter meaning not documented.
 
 ### AM-Composer (arpeggio entry whose eight periods are not a 0xy chord; the cell reads J00 and keeps the loaded periods, eff is 0; a plain chord shows as standard 0xy)
 
@@ -169,6 +170,15 @@ Formats: jasonBrooke.
 - effTyp 1529 (0x5F9), grid Qxx: pitch sequence. Parameter: sequence number, 0..15.
 - effTyp 1530 (0x5FA), grid Exx: envelope. Parameter: envelope number, 0..31 (version B 0..39).
 - effTyp 1531 (0x5FB), grid Yxx: unknown. Parameter: the stored command byte.
+
+### Paul Summers (commands read before a note, one effect column per argument byte; a parameter can change, a command cannot be added, removed or replaced)
+
+Formats: paulSummers.
+
+- effTyp 1532 (0x5FC), grid Vxx: volume. Parameter: volume, 0..64.
+- effTyp 1533 (0x5FD), grid Nxx: slide steps. Parameter: how many notes below the note played the slide starts, 0..64.
+- effTyp 1534 (0x5FE), grid Pxx: slide step. Parameter: position of the slide, 0 = its start, 64 = the note played.
+- effTyp 1535 (0x5FF), grid Wxx: slide delay. Parameter: ticks before that position is set.
 
 ## Not verified
 

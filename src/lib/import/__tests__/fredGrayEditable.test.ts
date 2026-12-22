@@ -57,4 +57,20 @@ describe('Fred Gray grid and export', () => {
     const re = (await parseFredGrayFile(r.data.slice().buffer as ArrayBuffer, NAME))!;
     expect(re.patterns[x.pat].channels[x.ch].rows[x.row].note).toBe(x.note + 1);
   });
+
+  it('a note typed on the other side of C-0 reloads as typed', async () => {
+    const song = await load();
+    const layout = song.uadePatternLayout!;
+    let tried = 0;
+    song.patterns.forEach((p, pat) => p.channels.forEach((c, ch) => c.rows.forEach((cell, row) => {
+      if (layout.getCellFileOffset!(pat, row, ch) < 0 || cell.note === 0 || cell.note > 12) return;
+      for (const typed of [-2, -1, 1, 2]) {
+        const stored = layout.storeNote!(pat, row, ch, typed);
+        if (!stored) continue;
+        tried++;
+        expect(layout.playedNote!(pat, row, ch, { ...cell, ...stored })).toBe(typed);
+      }
+    })));
+    console.log('[fredGray low notes]', tried);
+  });
 });

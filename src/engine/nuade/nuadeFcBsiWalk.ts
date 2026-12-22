@@ -2,7 +2,7 @@
  * Future Composer BSI ("FUCO"): the steps and note bytes the song plays, read through the nw_fcbsi_walk WASM entry,
  * which runs nuade's replayer (third-party/nuade/players/fcbsi/fcbsi.c). TypeScript only asks for the answer.
  */
-import { heapBytes } from './nuadeModule';
+import { heapBytes, type NuadeModule } from './nuadeModule';
 import { nuadeImportModule } from './nuadeProbe';
 
 export interface FcBsiStep {
@@ -46,7 +46,11 @@ const CAP = 4 + EVENT * 5 * 30000 + 4 * 64;
 
 /** The song's steps and note bytes up to its end or loop, or null when nuade does not load the module. */
 export async function fcBsiWalk(bytes: Uint8Array): Promise<FcBsiWalk | null> {
-  const m = await nuadeImportModule();
+  return fcBsiWalkIn(await nuadeImportModule(), bytes);
+}
+
+/** The same walk in a wasm module that is already loaded. */
+export function fcBsiWalkIn(m: NuadeModule, bytes: Uint8Array): FcBsiWalk | null {
   const data = heapBytes(m, bytes);
   const out = m._malloc(CAP * 4);
   try {

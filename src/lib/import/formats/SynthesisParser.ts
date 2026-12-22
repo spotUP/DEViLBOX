@@ -40,9 +40,9 @@
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
-import { pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { createSamplerInstrument } from './AmigaUtils';
-import { encodeSynthesisCell } from '@/engine/uade/encoders/SynthesisEncoder';
+import { encodeSynthesisCell, SYN_NOTE_LAST, SYN_NOTE_STOP } from '@/engine/uade/encoders/SynthesisEncoder';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -85,9 +85,11 @@ function s8(v: number): number {
 /**
  * The grid note of a Synthesis note index. 0 = no note, or a note the grid cannot name: the player's table goes
  * down to index 1 (period 13696), the grid to index 25 (period 3424 = c_1). The encoder keeps such a stored byte.
+ * 0x7F is the note stop (synthesis.c mutes the channel), a note-off in the grid.
  */
 function synNoteToXM(n: number): number {
   if (n === 0) return 0;
+  if (n === SYN_NOTE_STOP) return 97;
   return pitchToNoteValue(XM_REFERENCE_NOTE + (n - SYN_REFERENCE_IDX));
 }
 
@@ -560,6 +562,8 @@ function parseSynthesis(bytes: Uint8Array, filename: string): TrackerSong | null
       const line = pos ? trackLines[pos.startTrackRow + row] : undefined;
       const patches: Array<[number, number]> = [];
       if (!pos || !line) return { patches, noteUnchanged: false };
+      const pitch = cell.note === synNoteToXM(line.note) ? null : noteValueToPitch(cell.note ?? 0);
+      if (pitch !== null && pitch + 36 > SYN_NOTE_LAST) return { patches, noteUnchanged: false, refusal: 'The highest Synthesis note is B-5' };
       const g = synEffectToGrid(line.effect, line.effectArg);
       if ((cell.effTyp ?? 0) !== g.effTyp || (cell.eff ?? 0) !== g.eff) {
         const native = gridEffectToSyn(cell.effTyp ?? 0, cell.eff ?? 0);

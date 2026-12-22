@@ -40,7 +40,7 @@
 
 import type { TrackerSong } from '../TrackerReplayer';
 import type { TrackerCell } from '@/types';
-import { UADEChipEditor } from './UADEChipEditor';
+import { UADEChipEditor, layoutOfModule } from './UADEChipEditor';
 import { UADEEngine } from './UADEEngine';
 import { getCellFileOffset } from './UADEPatternEncoder';
 
@@ -69,16 +69,17 @@ export async function writeCellToChipRam(
   //    grid derives its rows from) and takes the note heard, so the stored
   //    byte goes out with the position's transpose added. A refused edit is not sent.
   if (song.ronKlarenFileData && layout) {
-    const offset = getCellFileOffset(layout, patternIdx, row, channel);
-    const fx = layout.effectPatches?.(patternIdx, row, channel, cell);
-    const note = cell.note && !fx?.refusal
-      ? layout.encodeCell(cell, undefined, channel, patternIdx, row)[0] + (layout.entryTranspose?.(patternIdx, row, channel) ?? 0)
-      : -1;
     try {
       const { RonKlarenEngine } = await import('../ronklaren/RonKlarenEngine');
       if (RonKlarenEngine.hasInstance()) {
         const engine = RonKlarenEngine.getInstance();
-        const position = layout.sourcePosition?.(patternIdx, row, channel) ?? patternIdx;
+        const playing = layoutOfModule(layout, engine.loadedModule);
+        const offset = getCellFileOffset(playing, patternIdx, row, channel);
+        const fx = playing.effectPatches?.(patternIdx, row, channel, cell);
+        const note = cell.note && !fx?.refusal
+          ? playing.encodeCell(cell, undefined, channel, patternIdx, row)[0] + (playing.entryTranspose?.(patternIdx, row, channel) ?? 0)
+          : -1;
+        const position = playing.sourcePosition?.(patternIdx, row, channel) ?? patternIdx;
         if (offset >= 0 && note >= 0 && position >= 0) engine.setCell(position, channel, offset, note);
         // The argument bytes the cell shows: the SetInstrument byte the row's instrument comes from (one byte serves every
         // following note until the next SetInstrument), and effect arguments.

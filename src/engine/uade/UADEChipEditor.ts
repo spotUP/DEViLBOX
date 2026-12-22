@@ -14,6 +14,17 @@ import type { TrackerCell } from '@/types';
 /** Layout read again from the module bytes an engine loaded; the engine makes new bytes on every load. */
 const layoutsInRam = new WeakMap<Uint8Array, UADEPatternLayout>();
 
+/**
+ * The layout with the offsets of the module an engine plays. The song's own layout has the opened file's offsets; an
+ * edit that put a command in moved the ones behind it in the module of the next play.
+ */
+export function layoutOfModule(layout: UADEPatternLayout, module: Uint8Array | null | undefined): UADEPatternLayout {
+  if (!module || !layout.relayout) return layout;
+  let relaid = layoutsInRam.get(module);
+  if (!relaid) layoutsInRam.set(module, relaid = layout.relayout(module) ?? layout);
+  return relaid;
+}
+
 export class UADEChipEditor {
   private readonly engine: UADEEngine;
   constructor(engine: UADEEngine) { this.engine = engine; }
@@ -107,16 +118,9 @@ export class UADEChipEditor {
 
   // ── Pattern Cell Patching ──────────────────────────────────────────────────
 
-  /**
-   * The layout with the offsets of the module now in chip RAM. The song's own layout has the opened file's offsets; an
-   * edit that put a command in moved the ones behind it in the module of the next play.
-   */
+  /** The layout with the offsets of the module now in chip RAM. */
   layoutInRam(layout: UADEPatternLayout): UADEPatternLayout {
-    const module = this.engine.loadedModule;
-    if (!module || !layout.relayout) return layout;
-    let inRam = layoutsInRam.get(module);
-    if (!inRam) layoutsInRam.set(module, inRam = layout.relayout(module) ?? layout);
-    return inRam;
+    return layoutOfModule(layout, this.engine.loadedModule);
   }
 
   /**
