@@ -51,6 +51,23 @@ function ctlSet(modulePtr, key, value) {
 	libopenmpt.stackRestore(stack)
 }
 
+/**
+ * Seek a module to `frames` frames into a row. The count comes from
+ * openmpt_module_get_row_frames, never from a difference of
+ * position_seconds: that clock keeps growing when the song loops while a seek
+ * returns the time of the row's first visit, so the difference was whole
+ * passes of the song, rendered on the audio thread (sound died for minutes).
+ */
+function joinRowAt(modulePtr, order, row, frames, leftPtr, rightPtr) {
+	libopenmpt._openmpt_module_set_position_order_row(modulePtr, order, row)
+	if (!leftPtr || !rightPtr) return
+	while (frames > 0) {
+		const n = libopenmpt._openmpt_module_read_float_stereo(modulePtr, sampleRate, Math.min(RENDER_QUANTUM, frames), leftPtr, rightPtr)
+		if (n <= 0) break
+		frames -= n
+	}
+}
+
 // The selected order-list subsong's start: song end loops there, not to the restart position
 // (-1 = the restart position). Every instance gets it so slots wrap with the main module.
 function setLoopStart(modulePtr, order) {
@@ -771,7 +788,7 @@ class MPT extends AudioWorkletProcessor {
 		const stack = libopenmpt.stackSave ? libopenmpt.stackSave() : 0
 		const curOrder = libopenmpt._openmpt_module_get_current_order(this.modulePtr)
 		const curRow = libopenmpt._openmpt_module_get_current_row(this.modulePtr)
-		const curSeconds = libopenmpt._openmpt_module_get_position_seconds(this.modulePtr)
+		const curFrames = libopenmpt._openmpt_module_get_row_frames(this.modulePtr)
 		const kept = {
 			userMuteMask: this.userMuteMask,
 			isolatedBits: this.isolatedBits,
@@ -781,16 +798,7 @@ class MPT extends AudioWorkletProcessor {
 		}
 		this.play(buffer, this.paused, false)
 		if (this.modulePtr) {
-			libopenmpt._openmpt_module_set_position_order_row(this.modulePtr, curOrder, curRow)
-			// Catch up to the exact sample inside the row, as syncToMain_ does.
-			if (curSeconds > 0 && this.leftPtr && this.rightPtr) {
-				let frames = Math.round((curSeconds - libopenmpt._openmpt_module_get_position_seconds(this.modulePtr)) * sampleRate)
-				while (frames > 0) {
-					const n = libopenmpt._openmpt_module_read_float_stereo(this.modulePtr, sampleRate, Math.min(RENDER_QUANTUM, frames), this.leftPtr, this.rightPtr)
-					if (n <= 0) break
-					frames -= n
-				}
-			}
+			joinRowAt(this.modulePtr, curOrder, curRow, curFrames, this.leftPtr, this.rightPtr)
 			// play() learns the channel count only through meta(), which a
 			// paused load skips; the masks and the scopes need it.
 			this.channels = libopenmpt._openmpt_module_get_num_channels(this.modulePtr)
@@ -1333,6 +1341,8 @@ class MPT extends AudioWorkletProcessor {
 	addDubSlot_(channelIndex) {
 		if (channelIndex < 0 || channelIndex >= MAX_DUB_CHANNELS) return
 		if (this.dubSlots[channelIndex]) return  // already allocated
+		// The all-sends fader opens all 16 mixer channels; skip those the song lacks.
+		if (this.modulePtr && channelIndex >= libopenmpt._openmpt_module_get_num_channels(this.modulePtr)) return
 		if (!this.moduleBuffer || !libopenmpt._openmpt_module_ext_create_from_memory) return
 		if (!this.muteFunc || !libopenmpt.wasmTable) return
 
@@ -1524,25 +1534,19 @@ class MPT extends AudioWorkletProcessor {
 	 * exact sample main renders next. A seek lands only on the start of a row,
 	 * and main is usually part way through it: a slot made while the song
 	 * plays (an effect retargeted mid-play) used to start its channel up to a
-	 * row behind the rest of the mix. libopenmpt counts the position in
-	 * rendered seconds, so the frames main is past its row start are rendered
-	 * into the slot's buffers and discarded.
+	 * row behind the rest of the mix. The frames main has rendered of its row
+	 * are rendered into the slot's buffers and discarded.
 	 */
 	syncToMain_(modulePtr, leftPtr, rightPtr) {
 		if (!this.modulePtr) return
-		const mainSeconds = libopenmpt._openmpt_module_get_position_seconds(this.modulePtr)
-		if (mainSeconds <= 0) return
-		libopenmpt._openmpt_module_set_position_order_row(
+		if (libopenmpt._openmpt_module_get_position_seconds(this.modulePtr) <= 0) return
+		joinRowAt(
 			modulePtr,
 			libopenmpt._openmpt_module_get_current_order(this.modulePtr),
 			libopenmpt._openmpt_module_get_current_row(this.modulePtr),
+			libopenmpt._openmpt_module_get_row_frames(this.modulePtr),
+			leftPtr, rightPtr,
 		)
-		let frames = Math.round((mainSeconds - libopenmpt._openmpt_module_get_position_seconds(modulePtr)) * sampleRate)
-		while (frames > 0) {
-			const n = libopenmpt._openmpt_module_read_float_stereo(modulePtr, sampleRate, Math.min(128, frames), leftPtr, rightPtr)
-			if (n <= 0) break
-			frames -= n
-		}
 	}
 
 	/**

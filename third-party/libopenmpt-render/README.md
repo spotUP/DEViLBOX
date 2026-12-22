@@ -33,6 +33,9 @@ every libopenmpt format with (XM, S3M, IT, MPTM, ...; MOD goes to UADE).
   (`CSoundFile::m_loopStartOrder`, read at song end in `Sndmix.cpp`): with a selected order-list subsong
   the song end loops to that subsong's start order instead of the restart position (-1 clears). The
   tracker worklet sets it from `useFormatStore.orderSubsongs`, as `TrackerReplayer` loops its own song end.
+- `devilbox-row-frames.patch` (applied after the loop-start patch): `openmpt_module_get_row_frames(mod)`, the
+  frames rendered since the current row started (0 after a seek). The tracker worklet joins a new isolation,
+  dub or scope module to main with it (`joinRowAt`); `position_seconds` cannot give that offset once a song looped.
 - Measured 2026-10-13 (30 s renders, Node): taps on, the mix stays within
   5e-6 (-106 dBFS) of the shipped binary (each tapped channel keeps its own
   end-of-sample click-removal tail, which decays in integer steps), and the taps
