@@ -528,16 +528,22 @@ void CcmfPlayer::writeInstrumentSettings(uint8_t iChannel, uint8_t iOperatorSour
 	uint8_t iOPLOffset = OPLOFFSET(iChannel);
 	if (iOperatorDest) iOPLOffset += 3; // Carrier if iOperator == 1 (else Modulator)
 
-	this->writeOPL(BASE_CHAR_MULT + iOPLOffset, this->pInstruments[iInstrument].op[iOperatorSource].iCharMult);
-	this->writeOPL(BASE_SCAL_LEVL + iOPLOffset, this->pInstruments[iInstrument].op[iOperatorSource].iScalingOutput);
-	this->writeOPL(BASE_ATCK_DCAY + iOPLOffset, this->pInstruments[iInstrument].op[iOperatorSource].iAttackDecay);
-	this->writeOPL(BASE_SUST_RLSE + iOPLOffset, this->pInstruments[iInstrument].op[iOperatorSource].iSustainRelease);
-	this->writeOPL(BASE_WAVE      + iOPLOffset, this->pInstruments[iInstrument].op[iOperatorSource].iWaveSel);
+	// DEViLBOX: a channel that plays before any instrument change holds patch -2 (254 here), past the end of the
+	// table. Write silent settings instead of whatever memory follows it.
+	static const SBI noInstrument = {};
+	const SBI &inst = iInstrument < (this->cmfHeader.iNumInstruments < 128 ? 128 : this->cmfHeader.iNumInstruments)
+		? this->pInstruments[iInstrument] : noInstrument;
+
+	this->writeOPL(BASE_CHAR_MULT + iOPLOffset, inst.op[iOperatorSource].iCharMult);
+	this->writeOPL(BASE_SCAL_LEVL + iOPLOffset, inst.op[iOperatorSource].iScalingOutput);
+	this->writeOPL(BASE_ATCK_DCAY + iOPLOffset, inst.op[iOperatorSource].iAttackDecay);
+	this->writeOPL(BASE_SUST_RLSE + iOPLOffset, inst.op[iOperatorSource].iSustainRelease);
+	this->writeOPL(BASE_WAVE      + iOPLOffset, inst.op[iOperatorSource].iWaveSel);
 
 	// Note: Feedback/connection is written per-channel (not per-operator), so this
 	// single write covers both operators. Writing once here is correct per the
 	// OPL2 register map (0xC0-0xC8 are channel-level, not operator-level).
-	this->writeOPL(BASE_FEED_CONN + iChannel, this->pInstruments[iInstrument].iConnection);
+	this->writeOPL(BASE_FEED_CONN + iChannel, inst.iConnection);
 	return;
 }
 
