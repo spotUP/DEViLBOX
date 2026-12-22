@@ -32,11 +32,11 @@ installRealWebAudio();
 resolveWorkletsFromPublic();
 servePublicToFetch();
 
-const FORMATS: Array<{ name: string; file: string; companions?: Record<string, string>; minVoices: number; minSteady: number; minGridCover: number; nativeGrid?: boolean }> = [
-  { name: 'Delitracker Custom bards tale.cus (K6)', file: 'delitracker-custom/bards tale.cus', minVoices: 1, minSteady: 1, minGridCover: 0.8 },
+const FORMATS: Array<{ name: string; file: string; companions?: Record<string, string>; minVoices: number; minSteady: number; minGridCover?: number; nativeGrid?: boolean }> = [
+  { name: 'Delitracker Custom bards tale.cus (K6)', file: 'delitracker-custom/bards tale.cus', minVoices: 1, minSteady: 1 },
   { name: 'Fred Editor (Gray) eco.gray', file: 'fred-gray/eco.gray', nativeGrid: true, minVoices: 1, minSteady: 0 /* modulated synth voices */, minGridCover: 0.8 },
   { name: 'Mark Cooksey mighty bombjack.mc', file: 'mark-cooksey/mighty bombjack.mc', minVoices: 2, minSteady: 1, minGridCover: 0.8, nativeGrid: true },
-  { name: 'Rob Hubbard ST battleships.rho', file: 'rob-hubbard-st/battleships.rho', minVoices: 1, minSteady: 0 /* modulated synth voices */, minGridCover: 0.8 },
+  { name: 'Rob Hubbard ST battleships.rho', file: 'rob-hubbard-st/battleships.rho', minVoices: 1, minSteady: 0 /* modulated synth voices */ },
   { name: 'Jeroen Tel stormlord title.jt', file: 'jeroen-tel/stormlord title.jt', minVoices: 1, minSteady: 1, minGridCover: 0.8, nativeGrid: true },
   { name: 'Jason Page jpn.fire and ice-1', file: 'jason-page/jpn.fire and ice-1', companions: { 'smp.fire and ice-1': 'jason-page/smp.fire and ice-1' }, minVoices: 1, minSteady: 1, minGridCover: 0.55 /* the rest play constant (silent) waves */, nativeGrid: true },
 ];
@@ -78,7 +78,12 @@ describe.each(FORMATS)('$name: a key plays the sample the player plays', ({ file
     expect(missing.map((s) => `${s.attackPtr.toString(16)}+${s.attackLen}w x${s.count}`), 'samples without an instrument').toEqual([]);
   });
 
-  it('the grid names an instrument that has the sample, for most notes', () => {
+  it.runIf(!nativeGrid)('the grid of a song with no decoded pattern data is empty and says why, never filled from the Paula scan', () => {
+    expect(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note > 0)))).toEqual([]);
+    expect(song.gridUnmatchedReason).toBeTruthy();
+  });
+
+  it.runIf(nativeGrid)('the grid names an instrument that has the sample, for most notes', () => {
     const withPcm = new Set(song.instruments.filter((i) => i.synthType === 'Sampler' && i.sample?.audioBuffer).map((i) => i.id));
     let notes = 0, ok = 0;
     // an instrument stays on its channel until another is named (the replayer's rule for a note with no instrument)
@@ -92,11 +97,7 @@ describe.each(FORMATS)('$name: a key plays the sample the player plays', ({ file
       });
     }
     expect(notes).toBeGreaterThan(50);
-    // The grid names notes as every Amiga grid does (428 = C-2 = 25, periodNotes): a key on a grid note then plays the
-    // period the song played. Before, the tick reconstruction named them four octaves up (period 428 = 61).
-    const named = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note > 0 && r.note < 97).map((r) => r.note)));
-    if (!nativeGrid) expect(Math.max(...named), 'highest grid note is inside the period table (72)').toBeLessThanOrEqual(72);
-    expect(ok / notes, `notes whose instrument has a sample: ${ok} of ${notes}`).toBeGreaterThan(minGridCover);
+    expect(ok / notes, `notes whose instrument has a sample: ${ok} of ${notes}`).toBeGreaterThan(minGridCover!);
   });
 
   it('the first note of a voice: the key has the pitch and level Paula gives the sample at that note', async () => {
