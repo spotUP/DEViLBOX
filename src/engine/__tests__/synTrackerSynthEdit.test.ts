@@ -26,6 +26,8 @@ vi.mock('@/engine/nuade/NuadeEngine', () => ({
   NuadeEngine: { hasInstance: () => true, getInstance: () => ({ swapModule: (b: ArrayBuffer) => { swapped.push(new Uint8Array(b)); } }) },
 }));
 
+// First, so the store binds the replayer stand-in above: reached through the replayer's own import cycle it binds the real one.
+import '@/stores/useTrackerStore';
 import { parseSynTrackerFile, synTrackerEnvelopeLevels, synTrackerNoteByte } from '@/lib/import/formats/SynTrackerParser';
 import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { exportSynTrackerFile } from '@/lib/export/SynTrackerExporter';

@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { inlineWorkletImports } from './workletHarness';
 
 const ROOT = resolve(__dirname, '../../..');
 type Proc = { handleMessage(d: unknown): Promise<void>; process(i: Float32Array[][], o: Float32Array[][]): boolean };
@@ -20,7 +21,7 @@ beforeAll(() => {
     currentTime: 0,
   };
   new Function(readFileSync(resolve(ROOT, 'public/worklets/channel-stream.js'), 'utf8'))();
-  new Function(...Object.keys(scope), readFileSync(resolve(ROOT, 'public/bd/Bd.worklet.js'), 'utf8'))(...Object.values(scope));
+  new Function(...Object.keys(scope), inlineWorkletImports(readFileSync(resolve(ROOT, 'public/bd/Bd.worklet.js'), 'utf8'), 'bd'))(...Object.values(scope));
 });
 
 describe('a Ben Daglish song', { timeout: 60000 }, () => {

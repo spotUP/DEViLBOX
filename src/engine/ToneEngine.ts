@@ -40,7 +40,7 @@ import { createToneSynthNode, toneVoiceTypeOf } from './tone/toneSynthKnobs';
 import { SleepingSynth } from './tone/sleepingSynth';
 import { TrackerEnvelope } from './TrackerEnvelope';
 import { InstrumentAnalyser } from './InstrumentAnalyser';
-import { songInstrumentWaveform } from './songInstrumentTriggers';
+import { songInstrumentWaveform } from './songInstrumentWaveform';
 import { claimEngineOutput } from './wasm/engineKeyHold';
 import { FurnaceChipEngine } from './chips/FurnaceChipEngine';
 import { FurnaceDispatchSynth } from './furnace-dispatch/FurnaceDispatchSynth';

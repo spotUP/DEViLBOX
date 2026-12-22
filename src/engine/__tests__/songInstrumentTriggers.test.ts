@@ -19,7 +19,8 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { getInstrumentLastAttack, getInstrumentLastAttackRate, isInstrumentReleased, subscribeInstrumentAttacks, clearInstrumentAttack } from '../instrumentPlaybackTracker';
-import { songInstrumentWaveform } from '../songInstrumentTriggers';
+import '../songInstrumentTriggers';  // registers the row hook; the transport store loads it late, in the app
+import { songInstrumentWaveform } from '../songInstrumentWaveform';
 import { InstrumentAnalyser } from '../InstrumentAnalyser';
 import { useOscilloscopeStore } from '@/stores/useOscilloscopeStore';
 import type { Pattern, TrackerCell } from '@typedefs/tracker';

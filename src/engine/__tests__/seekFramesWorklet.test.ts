@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { songFile } from '@/test/songPath';
-import { startWorklet, loadSharedWorkletScripts } from './workletHarness';
+import { startWorklet, loadSharedWorkletScripts, inlineWorkletImports } from './workletHarness';
 
 const ROOT = resolve(__dirname, '../../..');
 const BLOCK = 128;
@@ -27,7 +27,8 @@ function loadWorklet(dir: string, file: string): new () => Proc {
   g.currentTime = 0;
   g.registerProcessor = (_n: string, c: new () => Proc) => { captured = c; };
   (0, eval)(readFileSync(resolve(ROOT, 'public/worklets/channel-outputs.js'), 'utf8'));
-  (0, eval)(readFileSync(resolve(ROOT, `public/${dir}/${file}.worklet.js`), 'utf8'));
+  // A function scope, not eval: the inlined classes would be declared twice when a second worklet loads.
+  new Function(inlineWorkletImports(readFileSync(resolve(ROOT, `public/${dir}/${file}.worklet.js`), 'utf8'), dir))();
   return captured!;
 }
 

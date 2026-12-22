@@ -25,6 +25,8 @@ vi.mock('@/engine/nuade/NuadeEngine', () => ({
   NuadeEngine: { hasInstance: () => true, getInstance: () => ({ swapModule: (b: ArrayBuffer) => { swapped.push(new Uint8Array(b)); } }) },
 }));
 
+// First, so the store binds the replayer stand-in above: reached through the replayer's own import cycle it binds the real one.
+import '@/stores/useTrackerStore';
 import { parseAProSysFile } from '@/lib/import/formats/AProSysParser';
 import { exportAProSys } from '@/lib/export/AProSysExporter';
 import { INSTRUMENT_SIZE } from '@/lib/import/formats/aProSysInstrument';

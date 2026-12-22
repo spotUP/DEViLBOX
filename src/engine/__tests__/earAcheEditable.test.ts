@@ -51,7 +51,8 @@ describe('EarAche editable grid', () => {
     const diff = [...out].map((v, i) => (v !== orig[i] ? i : -1)).filter((i) => i >= 0);
     expect(diff.length).toBeGreaterThan(0);
     for (const i of diff) expect(i >= off && i < off + 2).toBe(true);
-    expect(out[off]).toBe(30);
+    // The player's note index is the pitch plus 12 (EA_PITCH_OFFSET, measured in earAcheTickExactNuade.test.ts).
+    expect(out[off]).toBe(42);
     expect(out[off + 1]).toBe(2);
   });
 
