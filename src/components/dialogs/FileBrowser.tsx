@@ -68,7 +68,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   const navKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const typingTrap = useDialogTypingTrap((e) => navKeyRef.current(e));
 
-  const nav = useFileNavigation({
+  const { fileListRef, handleQuickNavKey, ...nav } = useFileNavigation({
     isOpen,
     fileSource,
     onLoad: onLoad ?? noopLoad,
@@ -82,7 +82,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
     onPickFile,
   });
 
-  navKeyRef.current = nav.handleQuickNavKey;
+  navKeyRef.current = handleQuickNavKey;
 
   if (!isOpen) return null;
 
@@ -273,7 +273,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             )}
 
             {/* File List */}
-            <div ref={nav.fileListRef} onScroll={nav.handleFileListScroll} className="flex-1 min-h-0 overflow-auto p-4">
+            <div ref={fileListRef} onScroll={nav.handleFileListScroll} className="flex-1 min-h-0 overflow-auto p-4">
               {nav.error && (
                 <div className="bg-accent-error/10 border border-accent-error/50 text-accent-error px-4 py-2 rounded mb-4 select-text">
                   {nav.error}
