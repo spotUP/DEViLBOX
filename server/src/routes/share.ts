@@ -1,7 +1,8 @@
 /**
  * Share links: POST /api/share stores one song container (anonymous, per-IP rate limit),
  * GET /api/share/:id returns it. The stored bytes are immutable: there is no overwrite route,
- * and every upload makes a new id with its own owner key (only the key's sha256 is stored). A link lives 5 days from its last open.
+ * and every upload makes a new id with its own owner key (only the key's sha256 is stored). A link lives
+ * SHARE_TTL_MS (1 year) from its last open. createSharePageRouter serves the /s/ links themselves, with a preview card.
  */
 import { Router, Request, Response, RequestHandler } from 'express';
 import express from 'express';
@@ -13,8 +14,10 @@ import type Database from 'better-sqlite3';
 import db from '../db/database';
 
 export const SHARE_MAX_BYTES = 8 * 1024 * 1024;
-export const SHARE_TTL_MS = 5 * 24 * 60 * 60 * 1000;
+export const SHARE_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 export const SHARE_SWEEP_MS = 60 * 60 * 1000;
+/** Longest song name kept for the preview card. */
+const SHARE_NAME_MAX = 100;
 const SHARE_DIR_CAP_BYTES = 2 * 1024 * 1024 * 1024;
 const ID_RE = /^[0-9A-Za-z]{8}$/;
 const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -72,8 +75,10 @@ export function createShareRouter(deps: ShareDeps): Router {
     const ownerKey = crypto.randomBytes(24).toString('base64url');
     const ownerHash = crypto.createHash('sha256').update(ownerKey).digest('hex');
     const parent = typeof req.query.parent === 'string' && ID_RE.test(req.query.parent) ? req.query.parent : null;
-    deps.database.prepare('INSERT INTO share_links (id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(id, sha256, body.length, now, now + SHARE_TTL_MS, parent, ownerHash);
+    // Untrusted text: capped here, escaped where it is shown.
+    const name = typeof req.query.name === 'string' ? [...req.query.name.trim()].slice(0, SHARE_NAME_MAX).join('') : '';
+    deps.database.prepare('INSERT INTO share_links (id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, sha256, body.length, now, now + SHARE_TTL_MS, parent, ownerHash, name || null);
     res.json({ id, ownerKey });
   });
 
@@ -160,5 +165,53 @@ export function createShareRouter(deps: ShareDeps): Router {
 
   return router;
 }
+
+const SITE = 'https://devilbox.uprough.net';
+
+/** The site's current index.html. Not cached: a deploy deletes the asset files an older copy names. */
+async function liveIndexHtml(): Promise<string> {
+  const res = await fetch(`${SITE}/`, { signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`index.html answered ${res.status}`);
+  return res.text();
+}
+
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * GET /<song-name>-<id>: the app page, with a preview card (Discord and others) when the share exists.
+ * Reading the card is not an open: it never moves expires_at.
+ */
+export function createSharePageRouter(deps: Pick<ShareDeps, 'database' | 'now'> & { indexHtml: () => Promise<string> }): Router {
+  const router = Router();
+  router.get('/:link', async (req: Request, res: Response) => {
+    const id = /(?:^|-)([0-9A-Za-z]{8})$/.exec(String(req.params.link))?.[1];
+    let html: string;
+    try {
+      html = await deps.indexHtml();
+    } catch (e) {
+      // The link must open even when the page cannot be read: the hash form needs only the static site.
+      console.error('[Share] could not read index.html:', e);
+      return res.redirect(302, id ? `/#share=s.${id}` : '/');
+    }
+    const row = id ? deps.database.prepare('SELECT name FROM share_links WHERE id = ? AND expires_at > ?').get(id, deps.now()) as { name: string | null } | undefined : undefined;
+    if (row) {
+      const card = [
+        ['property', 'og:type', 'website'],
+        ['property', 'og:site_name', 'DEViLBOX'],
+        ['property', 'og:title', row.name ?? 'DEViLBOX song'],
+        ['property', 'og:description', 'Open this song in DEViLBOX'],
+        ['property', 'og:image', `${SITE}/icon-512.png`],
+        ['property', 'og:url', `${SITE}/s/${id}`],
+        ['name', 'twitter:card', 'summary'],
+      ].map(([key, tag, value]) => `<meta ${key}="${tag}" content="${escapeHtml(value)}" />`).join('\n    ');
+      // A function, so `$&` in a song name is not read as a replacement pattern.
+      html = html.replace('</head>', () => `  ${card}\n  </head>`);
+    }
+    res.set('Cache-Control', 'no-cache').type('html').send(html);
+  });
+  return router;
+}
+
+export const sharePageRoutes = createSharePageRouter({ database: db, now: Date.now, indexHtml: liveIndexHtml });
 
 export default createShareRouter({ database: db, dir: defaultDir, now: Date.now, perHour: 10 });

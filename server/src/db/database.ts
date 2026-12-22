@@ -108,7 +108,8 @@ export function createShareTables(database: Database.Database = db): void {
       created_at INTEGER NOT NULL,
       expires_at INTEGER NOT NULL,
       parent_id TEXT,
-      owner_key_sha256 TEXT NOT NULL
+      owner_key_sha256 TEXT NOT NULL,
+      name TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_share_links_expires ON share_links(expires_at);
     -- Edited copies sent back to a share's author; the blob is a share container in share/r-<id>.bin.
@@ -125,6 +126,7 @@ export function createShareTables(database: Database.Database = db): void {
   const cols = (database.prepare('PRAGMA table_info(share_links)').all() as { name: string }[]).map(c => c.name);
   if (!cols.includes('parent_id')) database.exec('ALTER TABLE share_links ADD COLUMN parent_id TEXT');
   if (!cols.includes('owner_key_sha256')) database.exec("ALTER TABLE share_links ADD COLUMN owner_key_sha256 TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes('name')) database.exec('ALTER TABLE share_links ADD COLUMN name TEXT');
   // An older share_links had `sha256 ... UNIQUE`: sharing the same bytes twice (each upload is a new id) hit the
   // constraint and answered 500. SQLite cannot drop a constraint, so copy the rows into a table without it.
   const uniqueSha = (database.prepare("SELECT name FROM pragma_index_list('share_links') WHERE \"unique\" = 1 AND origin = 'u'").all() as { name: string }[])
@@ -139,10 +141,11 @@ export function createShareTables(database: Database.Database = db): void {
           created_at INTEGER NOT NULL,
           expires_at INTEGER NOT NULL,
           parent_id TEXT,
-          owner_key_sha256 TEXT NOT NULL
+          owner_key_sha256 TEXT NOT NULL,
+          name TEXT
         );
-        INSERT INTO share_links_new (id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256)
-          SELECT id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256 FROM share_links;
+        INSERT INTO share_links_new (id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256, name)
+          SELECT id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256, name FROM share_links;
         DROP TABLE share_links;
         ALTER TABLE share_links_new RENAME TO share_links;
         CREATE INDEX IF NOT EXISTS idx_share_links_expires ON share_links(expires_at);

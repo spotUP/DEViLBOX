@@ -20,6 +20,9 @@ vi.mock('@/stores/useNotificationStore', () => ({
 import AppRouter from '@/App';
 import { parseSelectaLink } from '../selectaLink';
 
+// happy-dom has no FontFaceSet; every browser does, and the app's boot reveal waits for it.
+Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } });
+
 afterEach(() => { cleanup(); openSong.mockClear(); seekPlaybackToMs.mockClear(); notifyWarning.mockClear(); window.history.replaceState({}, '', '/'); });
 
 describe('Selecta share links', () => {

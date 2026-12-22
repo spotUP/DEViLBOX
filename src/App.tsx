@@ -289,10 +289,10 @@ function App() {
     if (initialized || initError) reportRevealPartWhenPainted('app');
   }, [initialized, initError]);
 
-  // A #share= link opens its song (no autoplay); SharePrompt then offers Play.
+  // A share link (/s/... or #share=...) opens its song (no autoplay); SharePrompt then offers Play.
   useEffect(() => {
     if (openAuthorHash(window.location.hash)) notify.success('Author link opened. Changes sent to your shared songs will show up here.');
-    void openShareHash(window.location.hash).catch((e: unknown) => notify.error(e instanceof Error ? e.message : 'Could not open the share link.'));
+    void openShareHash(window.location.href).catch((e: unknown) => notify.error(e instanceof Error ? e.message : 'Could not open the share link.'));
     return watchShareInbox();
   }, []);
 

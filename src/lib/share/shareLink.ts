@@ -1,7 +1,10 @@
 /**
- * Link forms. A share link keeps its payload in the URL fragment (never sent to a server):
- *   #share=z1.<base64url(deflate(container))>   small song, carried in the link
- *   #share=s.<id>                               large song, uploaded (id from /api/share)
+ * Link forms:
+ *   /s/<song-name>-<id>                         the song stored on the server (id from /api/share); only the id counts
+ *   #share=z1.<base64url(deflate(container))>   small song carried in the link, made when the upload fails
+ * Made before 2026-12-22, still opened:
+ *   #share=z1.<data>.<id>                       small song in the link plus its server id
+ *   #share=s.<id>                               stored song
  */
 import pako from 'pako';
 
@@ -29,10 +32,12 @@ export function inlineFragment(container: Uint8Array): string | null {
   return value.length <= SHARE_URL_MAX ? value : null;
 }
 
-export const storedFragment = (id: string): string => `s.${id}`;
-
-/** Fragment of a small song: the song itself, plus the server id when the upload worked (`z1.<data>.<id>`; base64url has no dot). */
-export const inlineLink = (fragment: string, id?: string): string => (id ? `${fragment}.${id}` : fragment);
+/** The path of a stored song: its name as lower case words, then the id with its case kept. */
+export function sharePath(title: string, id: string): string {
+  const slug = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').slice(0, 41).replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '');
+  return `/s/${slug ? `${slug}-` : ''}${id}`;
+}
 
 /** The share reference in a location hash, or null when the hash is not a share link or is malformed. */
 export function parseShareHash(hash: string): ShareRef | null {
@@ -46,5 +51,21 @@ export function parseShareHash(hash: string): ShareRef | null {
   }
 }
 
+const SHARE_PATH = /^\/s\/(?:[^/]*-)?([0-9A-Za-z]{8})\/?$/;
+/** A whole link, a path or a bare hash as a URL. */
+const asUrl = (link: string): URL => new URL(link, 'https://devilbox.uprough.net/');
+
+export const isSharePath = (pathname: string): boolean => SHARE_PATH.test(pathname);
+
+/** The share reference in a link of any form (whole URL, path or bare hash), or null when it is no share link. */
+export function parseShareLink(link: string): ShareRef | null {
+  const { pathname, hash } = asUrl(link);
+  const id = SHARE_PATH.exec(pathname)?.[1];
+  return parseShareHash(hash) ?? (id ? { mode: 'stored', id } : null);
+}
+
 /** Cheap check for startup code: is this page load a share link? */
-export const isShareHash = (hash: string): boolean => hash.startsWith('#share=');
+export function isShareLink(link: string): boolean {
+  const { pathname, hash } = asUrl(link);
+  return hash.startsWith('#share=') || isSharePath(pathname);
+}

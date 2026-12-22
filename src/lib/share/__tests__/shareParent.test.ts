@@ -4,7 +4,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { packShare } from '../shareContainer';
-import { storedFragment } from '../shareLink';
 
 let generation = 1;
 const uploads: (string | undefined)[] = [];
@@ -12,10 +11,10 @@ const sharedBytes = packShare({ name: 'a.mod', bytes: new Uint8Array(4000).map((
 
 vi.mock('@/lib/song/songLifecycle', () => ({ currentSongGeneration: () => generation }));
 vi.mock('@lib/song/openSong', () => ({ openSong: async () => { generation += 1; return { ok: true }; } }));
-vi.mock('@lib/export/moduleExportService', () => ({ nativeExportAvailableForLiveSong: async () => false, exportNativeFile: async () => null }));
+vi.mock('@lib/export/moduleExportService', () => ({ nativeExportAvailableForLiveSong: async () => false, nativeFileHoldsLiveSong: async () => true, exportNativeFile: async () => null }));
 vi.mock('@lib/export/exporters', () => ({ songDbxBytes: () => ({ filename: 'x.dbx', bytes: new Uint8Array(4) }) }));
 vi.mock('../shareApi', () => ({
-  uploadShare: async (_c: Uint8Array, parent?: string) => { uploads.push(parent); return { id: `new${uploads.length}`, ownerKey: 'k' }; },
+  uploadShare: async (_c: Uint8Array, _title: string, parent?: string) => { uploads.push(parent); return { id: `new${uploads.length}`, ownerKey: 'k' }; },
   downloadShare: async () => sharedBytes,
 }));
 
@@ -24,7 +23,7 @@ describe('share parent id', () => {
 
   it('is the opened share while that song is current, and gone after another song opens', async () => {
     const { buildShareLink, openShareHash } = await import('../shareService');
-    expect(await openShareHash(`#share=${storedFragment('orig0001')}`)).toBe(true);
+    expect(await openShareHash('/s/a-orig0001')).toBe(true);
     await buildShareLink();
     generation += 1; // another song opened
     await buildShareLink();

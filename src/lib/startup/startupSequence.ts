@@ -19,7 +19,7 @@ import { startupPolicy } from './startupPolicy';
 
 function currentPolicy() {
   const { welcomeDialogEnabled, welcomeJingleEnabled } = useSettingsStore.getState();
-  return startupPolicy(window.location.search, { welcomeDialogEnabled, welcomeJingleEnabled }, window.location.hash);
+  return startupPolicy(window.location.search, { welcomeDialogEnabled, welcomeJingleEnabled }, window.location.href);
 }
 
 let began = false;
@@ -123,6 +123,17 @@ function finish(): void {
 }
 
 /**
+ * End the jingle, played or not, and release the song loads that wait for it. For a load an agent asks for:
+ * nobody may be there to click the start dialog away, and without a real click the audio stays locked and
+ * the jingle never ends, so the load would wait for ever.
+ */
+export function skipStartupJingle(): void {
+  if (!isStartupHolding(useUIStore.getState().startupJingleStage)) return;
+  getJingleEngine().stop();
+  finish();
+}
+
+/**
  * Page load: when the jingle is enabled, start fetching and decoding it and
  * mark the sequence as waiting for a gesture. Safe to call more than once.
  */
@@ -164,6 +175,7 @@ export async function startStartupJingle(): Promise<void> {
   // The lips are overlay channels in the current pattern: draw them in the
   // restored song, after the boot restore, never in the placeholder it replaces.
   await whenBootRestoreDone();
+  if (useUIStore.getState().startupJingleStage !== 'playing') return; // skipped meanwhile
   injectMouthPatterns();
   jingle.play();
   useUIStore.getState().setJingleActive(true);

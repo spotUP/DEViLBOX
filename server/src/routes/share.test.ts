@@ -17,7 +17,9 @@ import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import Database from 'better-sqlite3';
 import { createShareTables } from '../db/database';
-import { createShareRouter, sweepExpiredShares, SHARE_MAX_BYTES, SHARE_TTL_MS } from './share';
+import { createSharePageRouter, createShareRouter, sweepExpiredShares, SHARE_MAX_BYTES, SHARE_TTL_MS } from './share';
+
+const PLAIN = '<!doctype html><html><head><title>DEViLBOX</title></head><body></body></html>';
 
 describe('/api/share', () => {
   const database = new Database(':memory:');
@@ -26,14 +28,18 @@ describe('/api/share', () => {
   let clock = 1_000_000;
   let server: Server;
   let base = '';
+  let pages = '';
+  let indexHtml = async () => PLAIN;
   const post = (bytes: Uint8Array) => fetch(base, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: bytes as BodyInit });
 
   beforeAll(async () => {
     const app = express();
     app.use('/api/share', createShareRouter({ database, dir: () => dir, now: () => clock, perHour: 100 }));
+    app.use('/api/s', createSharePageRouter({ database, now: () => clock, indexHtml: () => indexHtml() }));
     server = app.listen(0);
     await new Promise((r) => server.once('listening', r));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/share`;
+    pages = base.replace(/share$/, 's');
   });
   afterAll(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
@@ -81,16 +87,67 @@ describe('/api/share', () => {
     expect((await fetch(`${base}/ZZZZZZZZ`)).status).toBe(404);
   });
 
-  it('expires 5 days after the last open, and an open slides the expiry', async () => {
+  it('expires 1 year after the last open, and an open slides the expiry', async () => {
+    expect(SHARE_TTL_MS).toBe(365 * 24 * 60 * 60 * 1000);
     const { id } = await (await post(new Uint8Array([9, 9, 9]))).json() as { id: string };
     clock += SHARE_TTL_MS - 1000;
-    expect((await fetch(`${base}/${id}`)).status).toBe(200); // slides to clock + 5 days
+    expect((await fetch(`${base}/${id}`)).status).toBe(200); // slides to clock + 1 year
     clock += SHARE_TTL_MS - 1000;
     expect((await fetch(`${base}/${id}`)).status).toBe(200);
     clock += SHARE_TTL_MS + 1;
     expect((await fetch(`${base}/${id}`)).status).toBe(404);
     expect(sweepExpiredShares({ database, dir: () => dir, now: () => clock })).toBeGreaterThan(0);
     expect(fs.existsSync(path.join(dir, `${id}.bin`))).toBe(false);
+  });
+
+  describe('the /s/ page', () => {
+    const make = async (name?: string) => (await (await fetch(`${base}${name === undefined ? '' : `?name=${encodeURIComponent(name)}`}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: new Uint8Array([3]) as BodyInit })).json() as { id: string }).id;
+    const page = async (link: string) => (await fetch(`${pages}/${link}`)).text();
+
+    it('is the app page with a card naming the song, found by id only', async () => {
+      const id = await make('Twin Solder');
+      for (const link of [`twin-solder-${id}`, id, `wrong-${id}`]) {
+        const html = await page(link);
+        expect(html).toContain('<meta property="og:title" content="Twin Solder" />');
+        expect(html).toContain('content="https://devilbox.uprough.net/icon-512.png"');
+        expect(html).toContain(`content="https://devilbox.uprough.net/s/${id}"`);
+        expect(html).toContain('<meta name="twitter:card" content="summary" />');
+        expect(html).toContain('<title>DEViLBOX</title>');
+      }
+    });
+
+    it('escapes a hostile name and caps its length', async () => {
+      const html = await page(await make(`"><script>alert('x')</script>$&`));
+      expect(html).not.toContain('<script>');
+      expect(html).toContain('content="&#34;&#62;&#60;script&#62;alert(&#39;x&#39;)&#60;/script&#62;$&#38;"');
+      expect(await page(await make('a'.repeat(500)))).toContain(`content="${'a'.repeat(100)}"`);
+    });
+
+    it('is a plain card for a share without a name, and the plain page for an unknown or expired id', async () => {
+      const id = await make();
+      expect(await page(id)).toContain('content="DEViLBOX song"');
+      expect(await page('song-ZZZZZZZZ')).toBe(PLAIN);
+      expect(await page('nonsense!')).toBe(PLAIN);
+      clock += SHARE_TTL_MS + 1;
+      expect(await page(id)).toBe(PLAIN);
+    });
+
+    it('does not extend the life of the song', async () => {
+      const id = await make('x');
+      const expiry = () => database.prepare('SELECT expires_at FROM share_links WHERE id = ?').get(id);
+      const before = expiry();
+      clock += 1000;
+      await page(id);
+      expect(expiry()).toEqual(before);
+    });
+
+    it('sends the visitor to the hash form when the app page cannot be read', async () => {
+      const id = await make('x');
+      indexHtml = async () => { throw new Error('down'); };
+      const res = await fetch(`${pages}/x-${id}`, { redirect: 'manual' });
+      indexHtml = async () => PLAIN;
+      expect([res.status, res.headers.get('location')]).toEqual([302, `/#share=s.${id}`]);
+    });
   });
 
   describe('replies', () => {
@@ -148,5 +205,6 @@ describe('createShareTables on an older database', () => {
     expect(() => insert.run('BBBBBBBB')).not.toThrow();
     expect(database.prepare('SELECT id FROM share_links ORDER BY id').all()).toEqual([{ id: 'AAAAAAAA' }, { id: 'BBBBBBBB' }]);
     expect(database.prepare("SELECT name FROM pragma_index_list('share_links')").all()).toContainEqual({ name: 'idx_share_links_expires' });
+    expect(database.prepare('SELECT name FROM share_links').all()).toEqual([{ name: null }, { name: null }]);
   });
 });

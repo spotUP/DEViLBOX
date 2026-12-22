@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packShare, unpackShare } from '../shareContainer';
-import { inlineFragment, inlineLink, isShareHash, parseShareHash, SHARE_URL_MAX } from '../shareLink';
+import { inlineFragment, isShareLink, parseShareHash, parseShareLink, sharePath, SHARE_URL_MAX } from '../shareLink';
 import { startupPolicy } from '@lib/startup/startupPolicy';
 
 const on = { welcomeDialogEnabled: true, welcomeJingleEnabled: true };
@@ -63,9 +63,9 @@ describe('share link', () => {
 
   it('an inline link may carry the server id after the data, and still opens without it', () => {
     const frag = inlineFragment(packShare({ name: 'a', bytes: noise(50), companions: [] }))!;
-    const withId = parseShareHash(`#share=${inlineLink(frag, 'AbC123xy')}`);
+    const withId = parseShareHash(`#share=${frag}.AbC123xy`);
     expect(withId).toMatchObject({ mode: 'inline', id: 'AbC123xy' });
-    expect(parseShareHash(`#share=${inlineLink(frag)}`)).toMatchObject({ mode: 'inline', id: undefined });
+    expect(parseShareHash(`#share=${frag}`)).toMatchObject({ mode: 'inline', id: undefined });
     expect(parseShareHash(`#share=${frag}.toolongid1`)).toBeNull();
   });
 
@@ -73,11 +73,40 @@ describe('share link', () => {
     expect(parseShareHash('#share=s.AbC123xy')).toEqual({ mode: 'stored', id: 'AbC123xy' });
     expect(parseShareHash('#/_view=dj')).toBeNull();
     expect(parseShareHash('')).toBeNull();
-    expect(isShareHash('#share=s.x')).toBe(true);
-    expect(isShareHash('#other')).toBe(false);
+    expect(isShareLink('#share=s.x')).toBe(true);
+    expect(isShareLink('#other')).toBe(false);
+  });
+
+  it('a /s/ link opens by its id, with, without or with a wrong name', () => {
+    for (const link of ['https://devilbox.uprough.net/s/twin-solder-AbC123xy', '/s/AbC123xy', '/s/wrong%20n%C3%A5me-AbC123xy', 'http://localhost:5174/s/a-AbC123xy?quiet']) {
+      expect(parseShareLink(link), link).toEqual({ mode: 'stored', id: 'AbC123xy' });
+      expect(isShareLink(link), link).toBe(true);
+    }
+    for (const link of ['https://devilbox.uprough.net/', '/s/short', '/x/a-AbC123xy', '/s/a/b-AbC123xy']) {
+      expect(parseShareLink(link), link).toBeNull();
+      expect(isShareLink(link), link).toBe(false);
+    }
+  });
+
+  it('opens the old forms from a whole link too', () => {
+    const frag = inlineFragment(packShare({ name: 'a', bytes: noise(50), companions: [] }))!;
+    expect(parseShareLink(`https://devilbox.uprough.net/#share=${frag}.AbC123xy`)).toMatchObject({ mode: 'inline', id: 'AbC123xy' });
+    expect(parseShareLink(`https://devilbox.uprough.net/#share=${frag}`)).toMatchObject({ mode: 'inline' });
+    expect(parseShareLink('https://devilbox.uprough.net/#share=s.AbC123xy')).toEqual({ mode: 'stored', id: 'AbC123xy' });
+  });
+
+  it('makes a short readable path and keeps the case of the id', () => {
+    expect(sharePath('Twin  Solder!', 'AbC123xy')).toBe('/s/twin-solder-AbC123xy');
+    expect(sharePath('Kött & Blod', 'AbC123xy')).toBe('/s/kott-blod-AbC123xy');
+    expect(sharePath('', 'AbC123xy')).toBe('/s/AbC123xy');
+    expect(sharePath('\u6f22', 'AbC123xy')).toBe('/s/AbC123xy');
+    const long = sharePath(`--${'abc '.repeat(50)}`, 'AbC123xy');
+    expect(long).toMatch(/^\/s\/[a-z0-9]+(-[a-z0-9]+)*-AbC123xy$/);
+    expect(long.length).toBeLessThanOrEqual(3 + 40 + 9);
   });
 
   it('a share hash skips the welcome dialog and jingle', () => {
     expect(startupPolicy('', on, '#share=s.AbC123xy')).toEqual({ openDialog: false, runJingle: false });
+    expect(startupPolicy('', on, 'https://devilbox.uprough.net/s/a-AbC123xy')).toEqual({ openDialog: false, runJingle: false });
   });
 });

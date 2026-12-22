@@ -22,7 +22,7 @@ import analysisRoutes from './routes/analysis';
 import renderRoutes from './routes/render';
 import djsetsRoutes from './routes/djsets';
 import { applyCors } from './middleware/cors';
-import shareRoutes, { sweepExpiredShares, SHARE_SWEEP_MS } from './routes/share';
+import shareRoutes, { sharePageRoutes, sweepExpiredShares, SHARE_SWEEP_MS } from './routes/share';
 import playlistsRoutes from './routes/playlists';
 import ratingsRoutes from './routes/ratings';
 import narratorRoutes from './routes/narrator';
@@ -101,6 +101,8 @@ app.use('/api/analysis', analysisRoutes);
 app.use('/api/render', express.raw({ type: 'application/octet-stream', limit: '10mb' }), renderRoutes);
 app.use('/api/djsets', djsetsRoutes);
 app.use('/api/share', shareRoutes);
+// The web server hands /s/<song-name>-<id> over as /api/s/... (nginx/nginx.conf, Caddy lines in scripts/server-setup.sh).
+app.use('/api/s', sharePageRoutes);
 app.use('/api/playlists', playlistsRoutes);
 app.use('/api/ratings', ratingsRoutes);
 app.use('/api/narrator', narratorRoutes);
@@ -229,7 +231,7 @@ function startServer(): void {
   });
   scheduleSongDBUpdates();
 
-  // Share links expire 5 days after the last open.
+  // Share links expire SHARE_TTL_MS after the last open.
   sweepExpiredShares();
   setInterval(() => sweepExpiredShares(), SHARE_SWEEP_MS).unref();
 

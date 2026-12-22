@@ -10,7 +10,7 @@
 
 import { useEffect, useCallback, useRef } from 'react';
 import { beginBootRestore, endBootRestore } from '@/lib/startup/bootRestore';
-import { isShareHash } from '@/lib/share/shareLink';
+import { isShareLink } from '@/lib/share/shareLink';
 import { shouldWriteRecovery, hasProjectContent, postLoadFlags, decideBootRestore } from '@/lib/persistence/recoveryGate';
 import { useTrackerStore, useInstrumentStore, useProjectStore, useTransportStore, useThemeStore } from '@stores';
 import type { AutomationCurve } from '@typedefs/automation';
@@ -765,7 +765,7 @@ export function useProjectPersistence() {
     // The theme store kept the last song's format keys so its theme shows before first paint;
     // a boot that brings no song back drops them.
     const clearFormatTheme = () => useThemeStore.getState().setActiveFormat(null);
-    if (isShareHash(window.location.hash)) { clearFormatTheme(); return; }
+    if (isShareLink(window.location.href)) { clearFormatTheme(); return; }
     beginBootRestore();
     let restored = false;
     void (async () => {

@@ -12,6 +12,7 @@ vi.mock('@engine/jingle/JingleEngine', () => ({
     isReady: () => ready,
     unlock: () => log.push('unlock'),
     play: () => log.push('jingle-play'),
+    stop: () => log.push('jingle-stop'),
     onEnd: (cb: () => void) => { endCb = cb; },
   }),
 }));
@@ -24,7 +25,7 @@ import { useUIStore } from '@stores/useUIStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import {
   beginStartupSequence, isStartupHolding, resetStartupSequenceForTest,
-  closeStartDialog, startStartupJingle, startupDialog, startupTipsModal, whenStartupJingleDone,
+  closeStartDialog, skipStartupJingle, startStartupJingle, startupDialog, startupTipsModal, whenStartupJingleDone,
 } from '../startupSequence';
 
 const holding = () => isStartupHolding(useUIStore.getState().startupJingleStage);
@@ -77,6 +78,18 @@ describe('startup sequence: jingle first', () => {
     expect(startupDialog('b1', '?collab=ABCDEF')).toEqual({ modal: 'collab', collabCode: 'ABCDEF' });
     expect(startupDialog('b1', '?collab=AB')).toMatchObject({ modal: 'tips' });
     expect(startupDialog('b1', '')).toEqual({ modal: 'tips', initialTab: 'tips' });
+  });
+
+  it('a skipped jingle releases the load, and one skipped before it sounded never starts', async () => {
+    beginStartupSequence(); // not decoded yet
+    const load = whenStartupJingleDone();
+    const starting = startStartupJingle();
+    skipStartupJingle();
+    await load;
+    releasePreload();
+    await starting;
+    expect(log).not.toContain('jingle-play');
+    expect(useUIStore.getState().startupJingleStage).toBe('done');
   });
 
   it('a song load (whenStartupJingleDone) waits for the jingle to end', async () => {

@@ -1,7 +1,9 @@
 import { SHARE_API_URL } from '@lib/apiBase';
 
-export async function uploadShare(container: Uint8Array, parentId?: string): Promise<{ id: string; ownerKey: string }> {
-  const res = await fetch(`${SHARE_API_URL}/share${parentId ? `?parent=${encodeURIComponent(parentId)}` : ''}`, {
+/** Store a song. `title` is what the link's preview card shows. */
+export async function uploadShare(container: Uint8Array, title: string, parentId?: string): Promise<{ id: string; ownerKey: string }> {
+  const query = new URLSearchParams({ name: title, ...(parentId ? { parent: parentId } : {}) });
+  const res = await fetch(`${SHARE_API_URL}/share?${query}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
     body: container as BodyInit,
