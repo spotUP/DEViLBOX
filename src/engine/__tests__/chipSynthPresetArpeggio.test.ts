@@ -50,6 +50,7 @@ vi.mock('tone', () => {
   return {
     Clock, Gain, PolySynth, BitCrusher,
     Synth: class {},
+    Filter: class {}, // base class of the SuperSaw filter in the same factory file
     NoiseSynth: class {},
     Time: (v: number | string) => ({ toSeconds: () => (typeof v === 'number' ? v : 0.25) }),
     now: () => 0,

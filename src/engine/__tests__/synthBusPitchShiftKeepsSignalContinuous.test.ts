@@ -69,6 +69,7 @@ describe('synth bus pitch shift keeps the signal continuous', () => {
       channelSynthLanes: new Map([[2, { gain: new FakeGain(), shift: laneShift }]]),
       nativeVoiceDelay: { delayTime: { value: 0 } },
       _synthPitchRate: 1,
+      mixAlignSec: 0,
     }) as ToneEngine;
     const nativeDelay = () => (engine as unknown as { nativeVoiceDelay: { delayTime: { value: number } } }).nativeVoiceDelay.delayTime.value;
     Object.defineProperty(engine, '_channelCtx', { value: { channelOutputs } });

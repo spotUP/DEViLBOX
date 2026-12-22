@@ -154,6 +154,8 @@ function makeEngine() {
     _sunvoxOutputConnected: false,
     _nativeContext: undefined,
     _synthPitchRate: 1,
+    mixAlignSec: 0,
+    groupBuses: { setStripGain: () => { /* no mixer groups */ } },
     _manualSynthGainDb: 0,
     _manualSampleGainDb: 0,
     autoGainSynthCorr: 0,
