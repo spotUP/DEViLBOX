@@ -8,7 +8,7 @@ import type { NormalizedKeyEvent } from './types';
 /**
  * View type matching useUIStore.activeView
  */
-export type ViewType = 'tracker' | 'dj' | 'drumpad' | 'vj';
+export type ViewType = 'tracker' | 'dj' | 'launcher' | 'drumpad' | 'vj';
 
 /**
  * Keys that should work globally across all views.

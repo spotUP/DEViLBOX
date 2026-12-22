@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist } from 'zustand/middleware';
 import type { PanelType } from '@typedefs/project';
-import type { MainView } from './uiViews';
+import { MAIN_VIEWS, type MainView } from './uiViews';
 import { useSettingsStore } from './useSettingsStore';
 import { useDockLayoutStore, type ViewLayout } from './useDockLayoutStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
@@ -967,7 +967,10 @@ export const useUIStore = create<UIStore>()(
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Record<string, unknown>) };
         // Validate activeView — reset to 'tracker' if persisted value is invalid
-        const validViews = ['tracker', 'dj', 'drumpad', 'vj'];
+        const validViews: readonly string[] = MAIN_VIEWS;
+        // Live mode became the clip launcher (GF-8): a setting that names it opens the launcher.
+        const old = (persisted ?? {}) as Record<string, unknown>;
+        if (old.activeView === 'live' || old.isLiveMode === true) merged.activeView = 'launcher';
         if (merged.activeView && !validViews.includes(merged.activeView as string)) {
           console.warn(`[useUIStore] Invalid persisted activeView "${merged.activeView}", resetting to "tracker"`);
           merged.activeView = 'tracker';

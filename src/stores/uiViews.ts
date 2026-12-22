@@ -13,7 +13,7 @@
  * left every SunVox song on an empty editor (2026-12-19).
  */
 
-export const MAIN_VIEWS = ['tracker', 'dj', 'drumpad', 'vj'] as const;
+export const MAIN_VIEWS = ['tracker', 'dj', 'launcher', 'drumpad', 'vj'] as const;
 export type MainView = typeof MAIN_VIEWS[number];
 
 export const TRACKER_SUB_VIEWS = ['tracker', 'grid', 'pianoroll', 'matrix'] as const;

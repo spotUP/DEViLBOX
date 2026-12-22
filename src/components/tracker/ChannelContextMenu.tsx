@@ -7,7 +7,6 @@ import React from 'react';
 import { Menu } from 'lucide-react';
 import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
 import { CHANNEL_HEADER_BUTTON_CLASS } from './channelHeaderFit';
-import { useLiveModeStore } from '@stores/useLiveModeStore';
 import type { ChannelData } from '@typedefs/tracker';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
 
@@ -31,7 +30,6 @@ export const ChannelContextMenu: React.FC<ChannelContextMenuProps> = ({
   extraItems,
   ...handlers
 }) => {
-  const isLiveMode = useLiveModeStore((s) => s.isLiveMode);
   const buildMenuItems = useChannelMenuItems(channelIndex, channel, patternId, handlers);
   return (
     <DropdownButton
@@ -40,10 +38,7 @@ export const ChannelContextMenu: React.FC<ChannelContextMenuProps> = ({
       title={compact ? 'Channel Actions' : 'Channel Menu'}
       className={`
         ${CHANNEL_HEADER_BUTTON_CLASS}
-        ${isLiveMode
-          ? 'text-accent-error hover:bg-accent-error/20'
-          : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
-        }
+        text-text-muted hover:text-text-primary hover:bg-dark-bgHover
       `}
     >
       {compact ? <Menu size={12} /> : (

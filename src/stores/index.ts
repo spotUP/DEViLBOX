@@ -21,7 +21,7 @@ export { useNotificationStore, notify, type Notification, type NotificationType 
 export { useSettingsStore } from './useSettingsStore';
 export { useMIDIStore } from './useMIDIStore';
 export { useVisualizationStore, type ADSRStage, type ActiveNote, type LFOPhase } from './useVisualizationStore';
-export { useLiveModeStore } from './useLiveModeStore';
+export { useClipLauncherStore } from './useClipLauncherStore';
 export { useOscilloscopeStore } from './useOscilloscopeStore';
 export { usePresetStore, type UserPreset, type PresetCategory } from './usePresetStore';
 export { useSynthErrorStore } from './useSynthErrorStore';

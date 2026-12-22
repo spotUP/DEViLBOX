@@ -13,6 +13,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useAutomationStore } from '@/stores/useAutomationStore';
+import { useClipLauncherStore } from '@/stores/useClipLauncherStore';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { useMixerStore } from '@stores/useMixerStore';
@@ -133,6 +134,7 @@ export function snapshotSong(): SavedSongFields {
     ...dubSnapshot(),
     // Only save a journal that has something in it — an empty one is noise in
     // every project file that never ran the performer.
+    ...(useClipLauncherStore.getState().scenes ? { launcherScenes: useClipLauncherStore.getState().scenes ?? undefined } : {}),
     performanceJournal: (() => {
       try {
         const journal = getPerformanceJournal();

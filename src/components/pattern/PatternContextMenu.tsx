@@ -4,7 +4,6 @@
 
 import React, { useMemo, useState, useCallback } from 'react';
 import {
-  Clock,
   Edit3,
   Copy,
   Trash2,
@@ -16,7 +15,6 @@ import {
 import { ContextMenu, useContextMenu, type MenuItemType } from '@components/common/ContextMenu';
 import { RenameDialog } from '@components/common/RenameDialog';
 import { ConfirmDialog } from '@components/common/ConfirmDialog';
-import { useLiveModeStore } from '@stores/useLiveModeStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useEditorStore, type PasteMode } from '@stores/useEditorStore';
 
@@ -30,9 +28,6 @@ export const PatternContextMenu: React.FC<PatternContextMenuProps> = ({
   children,
 }) => {
   const { position, open, close, isOpen } = useContextMenu();
-  const isLiveMode = useLiveModeStore((s) => s.isLiveMode);
-  const queuePattern = useLiveModeStore((s) => s.queuePattern);
-  const pendingPatternIndex = useLiveModeStore((s) => s.pendingPatternIndex);
   const patterns = useTrackerStore((s) => s.patterns);
   const currentPatternIndex = useTrackerStore((s) => s.currentPatternIndex);
   const clipboard = useTrackerStore((s) => s.clipboard);
@@ -53,7 +48,6 @@ export const PatternContextMenu: React.FC<PatternContextMenuProps> = ({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const pattern = patterns[patternIndex];
-  const isQueued = pendingPatternIndex === patternIndex;
   const isCurrent = currentPatternIndex === patternIndex;
   const canDelete = patterns.length > 1;
 
@@ -71,22 +65,6 @@ export const PatternContextMenu: React.FC<PatternContextMenuProps> = ({
 
   const menuItems = useMemo((): MenuItemType[] => {
     const items: MenuItemType[] = [];
-
-    // Live mode: Queue pattern
-    if (isLiveMode) {
-      items.push({
-        id: 'queue',
-        label: isQueued ? 'Cancel Queue' : 'Queue Pattern',
-        icon: <Clock size={14} />,
-        onClick: () => {
-          if (isQueued) {
-            useLiveModeStore.getState().clearQueue();
-          } else {
-            queuePattern(patternIndex);
-          }
-        },
-      });
-    }
 
     // Edit pattern (switch to it)
     items.push({
@@ -219,14 +197,11 @@ export const PatternContextMenu: React.FC<PatternContextMenuProps> = ({
 
     return items;
   }, [
-    isLiveMode,
-    isQueued,
     isCurrent,
     canDelete,
     patternIndex,
     pattern,
     clipboard,
-    queuePattern,
     setCurrentPattern,
     duplicatePattern,
     expandPattern,

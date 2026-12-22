@@ -21,6 +21,7 @@ import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
 import type { SongToApply, ProjectExtras } from './applySong';
 import type { GridBaseline } from './gridBaseline';
+import type { LauncherScene } from '@/lib/launcher/clipLauncher';
 
 /** The fields both saved shapes (SavedProject and SongExport) carry. */
 export interface SavedSongFields {
@@ -52,6 +53,8 @@ export interface SavedSongFields {
   dubBus?: Partial<DubBusSettings>;
   autoDub?: { enabled: boolean; persona: string; intensity: number; moveBlacklist?: string[] };
   performanceJournal?: unknown;
+  /** Clip launcher scenes (lib/launcher/clipLauncher.ts); absent: one scene per pattern. */
+  launcherScenes?: LauncherScene[];
   /** Per-cell hashes of the grid as loaded (gridBaseline.ts); absent in older saves. */
   gridBaseline?: GridBaseline;
   /** Hashes of the further note columns beside gridBaseline (hashExtraNotes); absent in saves from before. */
@@ -135,6 +138,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     dubBus: data.dubBus,
     autoDub: data.autoDub,
     performanceJournal: data.performanceJournal,
+    launcherScenes: data.launcherScenes,
   };
 
   return {

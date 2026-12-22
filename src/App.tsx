@@ -19,7 +19,6 @@ import { KKDawProvider } from './hooks/useKKDawIntegration';
 import { useDJStore } from './stores/useDJStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { useHistoryStore } from './stores/useHistoryStore';
-import { useLiveModeStore } from './stores/useLiveModeStore';
 import { useButtonMappings } from './hooks/midi/useButtonMappings';
 import { useMIDIActions } from './hooks/useMIDIActions';
 import { useMIDIPadRouting } from './hooks/drumpad/useMIDIPadRouting';
@@ -107,6 +106,7 @@ const MasterEffectsModal = lazy(() => import('@components/effects').then(m => ({
 const InstrumentEffectsModal = lazy(() => import('@components/effects').then(m => ({ default: m.InstrumentEffectsModal })));
 const EffectParameterEditor = lazy(() => import('@components/effects').then(m => ({ default: m.EffectParameterEditor })));
 const TD3PatternDialog = lazy(() => import('@components/midi/TD3PatternDialog').then(m => ({ default: m.TD3PatternDialog })));
+const ClipLauncherView = lazy(() => import('@components/launcher/ClipLauncherView'));
 const DrumPadManager = lazy(() => import('@components/drumpad/DrumPadManager').then(m => ({ default: m.DrumPadManager })));
 const TipOfTheDay = lazy(() => import('@components/dialogs/TipOfTheDay').then(m => ({ default: m.TipOfTheDay })));
 const SamplePackBrowser = lazy(() => import('@components/instruments/SamplePackBrowser').then(m => ({ default: m.SamplePackBrowser })));
@@ -693,30 +693,6 @@ function App() {
         useAudioStore.getState().toggleMasterMute();
         return;
       }
-
-      // L: Toggle Live Mode
-      if (e.key === 'l' || e.key === 'L') {
-        if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-          e.preventDefault();
-          useLiveModeStore.getState().toggleLiveMode();
-          return;
-        }
-      }
-
-      // 1-9: Queue patterns in Live Mode
-      const keyNum = parseInt(e.key);
-      if (!isNaN(keyNum) && keyNum >= 1 && keyNum <= 9) {
-        const liveModeState = useLiveModeStore.getState();
-        if (liveModeState.isLiveMode && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          e.preventDefault();
-          const patternIndex = keyNum - 1; // 1 = pattern 0, 9 = pattern 8
-          const patterns = useTrackerStore.getState().patterns;
-          if (patternIndex < patterns.length) {
-            liveModeState.queuePattern(patternIndex);
-          }
-          return;
-        }
-      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -1114,6 +1090,14 @@ function App() {
               <DJErrorBoundary viewName="VJ">
                 <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted bg-black">Loading VJ...</div>}>
                   <DockHost view="vj"><VJView /></DockHost>
+                </Suspense>
+              </DJErrorBoundary>
+            )}
+
+            {activeView === 'launcher' && (
+              <DJErrorBoundary viewName="Clip Launcher">
+                <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted">Loading clip launcher...</div>}>
+                  <ClipLauncherView />
                 </Suspense>
               </DJErrorBoundary>
             )}

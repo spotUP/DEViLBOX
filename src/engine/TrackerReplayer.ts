@@ -43,6 +43,7 @@ import { flushMasterFxLaneValues } from '@/midi/performance/parameterRouter';
 import { syncCaptureToStore, resetCaptureSync } from './automation/AutomationCaptureSync';
 import { useTransportStore, cancelPendingRowUpdate } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
+import { stepLauncher } from '@/stores/useClipLauncherStore';
 import { setCellInPattern } from '@/stores/tracker/patternEditActions';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import { useCursorStore } from '@/stores/useCursorStore';
@@ -1952,10 +1953,13 @@ export class TrackerReplayer {
     const patternNum = this.song.songPositions[this.songPos];
     const livePattern = storePatterns[patternNum];
     if (!livePattern) return;
+    // Clip launcher: a column that plays a clip takes its cell from the clip's pattern (lib/launcher/clipLauncher.ts).
+    const launch = this.isDJDeck ? null : stepLauncher(this.pattPos);
 
     for (let ch = 0; ch < Math.min(this.channels.length, livePattern.channels.length); ch++) {
       const channel = this.channels[ch];
-      const row = livePattern.channels[ch]?.rows[this.pattPos];
+      const clipCell = launch?.cells[ch];
+      const row = clipCell !== undefined ? clipCell : launch?.songSilent ? null : livePattern.channels[ch]?.rows[this.pattPos];
       if (!row) continue;
 
       // Process row-level effects (Fxx, Bxx, Dxx) for all channels

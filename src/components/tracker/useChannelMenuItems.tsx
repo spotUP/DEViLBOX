@@ -21,7 +21,6 @@ import {
   Palette,
   Minus,
   Repeat,
-  Radio,
   Activity,
   Zap,
   Volume2,
@@ -35,7 +34,6 @@ import {
   Plus,
 } from 'lucide-react';
 import { type MenuItemType } from '@components/common/ContextMenu';
-import { useLiveModeStore } from '@stores/useLiveModeStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { channelCountIsFixed } from '@/lib/formatCompatibility';
 import { useAutomationStore } from '@stores/useAutomationStore';
@@ -120,8 +118,6 @@ export function useChannelMenuItems(
   onBounce,
   onChaos,
   } = handlers;
-  const isLiveMode = useLiveModeStore((s) => s.isLiveMode);
-  const queueChannelAction = useLiveModeStore((s) => s.queueChannelAction);
   const { toggleChannelMute, toggleChannelSolo, removeChannel, setChannelColor, toggleChannelCollapse } = useTrackerStore(useShallow((s) => ({
     toggleChannelMute: s.toggleChannelMute,
     toggleChannelSolo: s.toggleChannelSolo,
@@ -297,160 +293,6 @@ export function useChannelMenuItems(
     const dubSendLabel = `Dub Send (${Math.round(dubSend * 100)}%)${getActiveDubBus()?.hasUsableWholeMixFallback() ? ' - Whole Mix' : ''}`;
     const patterns = useTrackerStore.getState().patterns;
     const tail = buildSharedTail();
-    if (isLiveMode) {
-      // Live mode menu - focused on real-time performance
-      return [
-        // Trigger submenu
-        {
-          id: 'trigger',
-          label: 'Trigger',
-          icon: <Zap size={14} />,
-          submenu: [
-            {
-              id: 'trigger-kicks',
-              label: '4/4 Kicks',
-              onClick: () => {
-                queueChannelAction(channelIndex, { type: 'trigger', pattern: 'kicks' });
-                onFillPattern(channelIndex, '4on4');
-              },
-            },
-            {
-              id: 'trigger-build',
-              label: 'Build',
-              onClick: () => {
-                queueChannelAction(channelIndex, { type: 'trigger', pattern: 'build' });
-                onFillPattern(channelIndex, 'build');
-              },
-            },
-            {
-              id: 'trigger-drop',
-              label: 'Drop',
-              onClick: () => {
-                queueChannelAction(channelIndex, { type: 'trigger', pattern: 'drop' });
-                onFillPattern(channelIndex, '16ths');
-              },
-            },
-            {
-              id: 'trigger-breakdown',
-              label: 'Breakdown',
-              onClick: () => {
-                queueChannelAction(channelIndex, { type: 'trigger', pattern: 'breakdown' });
-                onFillPattern(channelIndex, 'breakdown');
-              },
-            },
-          ],
-        },
-        // Stutter
-        {
-          id: 'stutter',
-          label: 'Stutter',
-          icon: <Repeat size={14} />,
-          onClick: () => queueChannelAction(channelIndex, { type: 'stutter' }),
-        },
-        // Roll submenu
-        {
-          id: 'roll',
-          label: 'Roll',
-          icon: <Radio size={14} />,
-          submenu: [
-            {
-              id: 'roll-4',
-              label: '1/4 Note',
-              onClick: () => queueChannelAction(channelIndex, { type: 'roll', division: '1/4' }),
-            },
-            {
-              id: 'roll-8',
-              label: '1/8 Note',
-              onClick: () => queueChannelAction(channelIndex, { type: 'roll', division: '1/8' }),
-            },
-            {
-              id: 'roll-16',
-              label: '1/16 Note',
-              onClick: () => queueChannelAction(channelIndex, { type: 'roll', division: '1/16' }),
-            },
-          ],
-        },
-        { type: 'divider' },
-        // Automation submenu (live)
-        {
-          id: 'automation',
-          label: 'Automation',
-          icon: <Activity size={14} />,
-          submenu: [
-            {
-              id: 'auto-sweep-up',
-              label: 'Filter Sweep Up',
-              onClick: () => queueChannelAction(channelIndex, { type: 'filterSweep', direction: 'up', bars: 4 }),
-            },
-            {
-              id: 'auto-sweep-down',
-              label: 'Filter Sweep Down',
-              onClick: () => queueChannelAction(channelIndex, { type: 'filterSweep', direction: 'down', bars: 4 }),
-            },
-            {
-              id: 'auto-fade-in',
-              label: 'Volume Fade In',
-              onClick: () => queueChannelAction(channelIndex, { type: 'volumeFade', direction: 'in', bars: 4 }),
-            },
-            {
-              id: 'auto-fade-out',
-              label: 'Volume Fade Out',
-              onClick: () => queueChannelAction(channelIndex, { type: 'volumeFade', direction: 'out', bars: 4 }),
-            },
-            { type: 'divider' },
-            ...automationParams.slice(0, 2).map((param) => ({
-              id: `auto-show-${param.id}`,
-              label: `Show ${param.label}`,
-              onClick: () => {
-                setActiveParameter(channelIndex, param.id);
-              },
-            })),
-          ],
-        },
-        { type: 'divider' },
-        // Mute/Solo
-        {
-          id: 'mute',
-          label: 'Mute',
-          icon: channel.muted ? <Volume2 size={14} /> : <VolumeX size={14} />,
-          checked: channel.muted,
-          onClick: () => toggleChannelMute(channelIndex),
-        },
-        {
-          id: 'solo',
-          label: 'Solo',
-          icon: <Headphones size={14} />,
-          checked: channel.solo,
-          onClick: () => toggleChannelSolo(channelIndex),
-        },
-        // Dub Send — route into shared DubBus (live)
-        {
-          id: 'dub-send',
-          label: dubSendLabel,
-          icon: <Waves size={14} />,
-          submenu: [
-            { id: 'dub-off',  label: 'Off',  checked: dubSend === 0, onClick: () => setChannelDubSend(channelIndex, 0) },
-            { id: 'dub-25',   label: '25%',  checked: Math.abs(dubSend - 0.25) < 0.01, onClick: () => setChannelDubSend(channelIndex, 0.25) },
-            { id: 'dub-50',   label: '50%',  checked: Math.abs(dubSend - 0.5)  < 0.01, onClick: () => setChannelDubSend(channelIndex, 0.5) },
-            { id: 'dub-75',   label: '75%',  checked: Math.abs(dubSend - 0.75) < 0.01, onClick: () => setChannelDubSend(channelIndex, 0.75) },
-            { id: 'dub-100',  label: 'Full', checked: dubSend >= 0.99, onClick: () => setChannelDubSend(channelIndex, 1) },
-          ],
-        },
-        // Kill (instant silence)
-        {
-          id: 'kill',
-          label: 'Kill',
-          icon: <Zap size={14} />,
-          danger: true,
-          onClick: () => {
-            queueChannelAction(channelIndex, { type: 'kill' });
-            toggleChannelMute(channelIndex);
-          },
-        },
-        ...tail,
-      ];
-    }
-
     // Edit mode menu - focused on pattern editing
     return [
       // Collapse
@@ -857,7 +699,6 @@ export function useChannelMenuItems(
     ];
   }, [
     caps,
-    isLiveMode,
     isFormatMode,
     channelIndex,
     channel,
@@ -891,7 +732,6 @@ export function useChannelMenuItems(
     removeChannel,
     setChannelColor,
     toggleChannelCollapse,
-    queueChannelAction,
     setActiveParameter,
     removeCurve,
     handleApplyChannelFxPreset,

@@ -22,6 +22,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useAutomationStore } from '@/stores/useAutomationStore';
+import { useClipLauncherStore } from '@/stores/useClipLauncherStore';
 import { useHistoryStore } from '@/stores/useHistoryStore';
 import { restoreSongChain } from '@/stores/useAutoFxStore';
 import { useEditorStore } from '@/stores/useEditorStore';
@@ -101,6 +102,8 @@ export interface ProjectExtras {
   dubBus?: Partial<DubBusSettings>;
   autoDub?: { enabled: boolean; persona: string; intensity: number; moveBlacklist?: string[] };
   performanceJournal?: unknown;
+  /** Clip launcher scenes; absent: one scene per pattern. */
+  launcherScenes?: unknown;
 }
 
 /** Restore the dub bus settings and Auto Dub state a project or a share link carries; absent fields leave the stores alone. */
@@ -234,6 +237,8 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // Patterns and order in one store update: a split update let the OpenMPT structure sync write
   // the previous song's order into the freshly adopted module and mark an unedited song edited.
   tracker.loadPatterns(song.patterns, order);
+  // After the patterns: stored scenes are fitted to the song's patterns and channels.
+  useClipLauncherStore.getState().loadScenes(song.extras?.launcherScenes);
   if (song.gridBaseline === undefined) setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
   else setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
   tracker.setCurrentPattern(0);

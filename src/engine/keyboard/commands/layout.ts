@@ -10,7 +10,7 @@ import type { PanelType } from '@typedefs/project';
 
 interface LayoutPreset {
   panels: PanelType[];
-  view: 'tracker' | 'dj' | 'drumpad' | 'vj';
+  view: 'tracker' | 'dj' | 'launcher' | 'drumpad' | 'vj';
   label: string;
 }
 

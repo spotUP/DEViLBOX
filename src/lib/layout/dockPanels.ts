@@ -65,6 +65,8 @@ export const DOCK_PANELS = {
   visualizer: { view: 'tracker', title: 'Visualizer', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
   'pattern-editor': { view: 'tracker', title: 'Pattern Editor', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
   'vj-output': { view: 'vj', title: 'VJ', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
+  // Clip launcher view (ClipLauncherView.tsx): one fixed surface, no movable panel yet
+  'launcher-clips': { view: 'launcher', title: 'Clips', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
   // DJ view (DJView.tsx: waveform row :590, crate overlay :556, Auto DJ popover :543)
   'dj-waveforms': { view: 'dj', title: 'Waveforms', zones: STRIP, minWidth: 240, minHeight: MIN_H },
   'dj-crate': { view: 'dj', title: 'Crate', zones: ['bottom'], minWidth: 240, minHeight: 120 },
