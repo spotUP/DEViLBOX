@@ -34,7 +34,7 @@ vi.mock('@/engine/uprough/drumBank', async (orig) => {
   const m = await orig<typeof import('@/engine/uprough/drumBank')>();
   return { ...m, songDrumBank: vi.fn(m.songDrumBank) };
 });
-import { FT2Toolbar } from '@components/tracker/FT2Toolbar/FT2Toolbar';
+import { MainMenu } from '@components/layout/MainMenu';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { UpRoughGenerateDialog } from '../UpRoughGenerateDialog';
 import type { R2Event } from '@/engine/uprough/r2Events';
@@ -96,7 +96,7 @@ describe('Generate Up Rough Song from the hamburger menu', () => {
     vi.stubGlobal('fetch', fetchMock);
     useTrackerStore.setState({ upRoughMeta: null });
 
-    const { container } = render(<FT2Toolbar />);
+    const { container } = render(<MainMenu />);
     const burger = container.querySelector('svg.lucide-menu')?.closest('button');
     if (!burger) throw new Error('no hamburger button');
     fireEvent.click(burger);

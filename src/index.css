@@ -2032,6 +2032,16 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
   min-height: 0 !important;
 }
 
+/* Calmer Modern Dark: the bar on the base surface (groups sit one step up, controls one more), and larger buttons. */
+.ft2-toolbar.ft2-toolbar-calm {
+  background: var(--color-bg);
+}
+
+.ft2-toolbar.ft2-toolbar-calm .btn-sm {
+  height: 24px;
+  font-size: 11px;
+}
+
 .ft2-toolbar-row {
   display: flex;
   /* Wrap, never squeeze: a narrow toolbar (side panel open) puts sections on a new line instead of overlapping them. */
@@ -2051,6 +2061,12 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
   white-space: nowrap;
   min-width: 0;
   flex-shrink: 0;
+}
+
+/* Buttons end here, value inputs begin: a wider gap after File and Share (its card in the calmer Modern Dark). */
+.ft2-toolbar:not(.ft2-toolbar-calm) .ft2-file-section,
+.ft2-toolbar-calm [data-calm-group="File"] {
+  margin-right: 14px;
 }
 
 .ft2-section:first-child {
@@ -2287,6 +2303,14 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Modern: value wells sit a little below the panel around them. Format looks and the 303 themes keep their own wells. */
+html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [data-silver-look]) .ft2-numeric-value {
+  background: color-mix(in srgb, var(--color-bg) 65%, black);
+}
+html[data-theme="modern-light"]:not([data-format-device], [data-format-treatments], [data-silver-look]) .ft2-numeric-value {
+  background: var(--color-bg-tertiary);
 }
 
 .ft2-numeric-value-clickable {

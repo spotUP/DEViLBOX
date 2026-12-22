@@ -9,6 +9,7 @@ import { MobileMenu } from './MobileMenu';
 import { MobileTabBar } from './MobileTabBar';
 import { useAgentLink } from '@hooks/useAgentLink';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
+import { useTopBarHidden } from './useTopBarHidden';
 import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 import { useUIStore } from '@/stores';
 import { AIPanel } from '@components/ai/AIPanel';
@@ -50,26 +51,24 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 }) => {
   // The bottom tab bar follows the D1 signal: a coarse pointer AND a small
   // screen. See src/hooks/useBreakpoint.ts.
-  const { isPhone, isMobile } = useResponsiveSafe();
+  const { isPhone } = useResponsiveSafe();
   useAgentLink();
   const activeView = useUIStore((s) => s.activeView);
-  const isFullscreenView = activeView === 'vj' || activeView === 'dj';
-  // The hamburger also replaces the NavBar in a narrow desktop window. The
-  // fullscreen views keep their own top bar there, view switch included.
-  const isNarrowDesktop = isMobile && !isPhone && !isFullscreenView;
-  const showMenu = isPhone || isNarrowDesktop;
+  // The hamburger replaces the NavBar on a phone and in a narrow desktop window, in every view:
+  // the DJ and VJ views have no view switch of their own any more.
+  const showMenu = useTopBarHidden();
+  const isNarrowDesktop = showMenu && !isPhone;
 
   return (
     <div className="h-screen w-screen flex flex-col bg-dark-bg text-text-primary overflow-hidden">
-      {/* Top Navigation Bar - Hidden on mobile and in fullscreen views (VJ, DJ) */}
-      {!isFullscreenView && (
-        <div className={showMenu ? 'hidden' : 'block'}>
-          <NavBar showAgentSign={!showMenu} />
-        </div>
-      )}
+      {/* The fixed top bar: the same in every view, DJ and VJ included. Hidden where the phone menu replaces it.
+          VJ fullscreen (its own element goes fullscreen) and drum pad Perform mode (fixed, on top) cover it. */}
+      <div className={showMenu ? 'hidden' : 'block'}>
+        <NavBar showAgentSign={!showMenu} />
+      </div>
 
-      {/* Views without the navigation bar still show who is in control */}
-      {(isFullscreenView || showMenu) && <AgentControlSign ownRow />}
+      {/* Without the navigation bar the layout still shows who is in control */}
+      {showMenu && <AgentControlSign ownRow />}
 
       {/* Room for the fixed menu button, so it never covers the tracker toolbar */}
       {isNarrowDesktop && (

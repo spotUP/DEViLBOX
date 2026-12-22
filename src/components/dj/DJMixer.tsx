@@ -84,7 +84,7 @@ export const DJMixer: React.FC = () => {
           <MixerCrossfader />
         </div>
         {popover && (
-          <span ref={moreRef} className="shrink-0">
+          <span ref={moreRef} className="shrink-0" data-dj-mixer-more>
             <Button variant="ghost" size="sm" onClick={() => setShowExtras((v) => !v)} title="Camelot wheel, transitions and broadcast">
               More
             </Button>

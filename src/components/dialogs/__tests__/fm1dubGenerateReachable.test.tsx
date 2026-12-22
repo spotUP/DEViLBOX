@@ -25,7 +25,7 @@ vi.mock('@/engine/fm1dub/fm1dubWasm', async (orig) => {
       fs.readFileSync(path.join(dir, 'Fm1Dub.js'), 'utf8'), fs.readFileSync(path.join(dir, 'Fm1Dub.wasm')))),
   };
 });
-import { FT2Toolbar } from '@components/tracker/FT2Toolbar/FT2Toolbar';
+import { MainMenu } from '@components/layout/MainMenu';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FM1DUB_EV, loadFm1DubWasmData } from '@/engine/fm1dub/fm1dubWasm';
@@ -34,7 +34,7 @@ afterEach(cleanup);
 
 describe('Generate Dub Techno Song from the hamburger menu', () => {
   it('creates the DUB-1 instruments and writes every generated event into the pattern cells', async () => {
-    const { container } = render(<FT2Toolbar />);
+    const { container } = render(<MainMenu />);
     const burger = container.querySelector('svg.lucide-menu')?.closest('button');
     if (!burger) throw new Error('no hamburger button');
     fireEvent.click(burger);

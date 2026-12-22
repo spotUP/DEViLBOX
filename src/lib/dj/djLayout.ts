@@ -65,11 +65,16 @@ export const DJ_SIZES = {
     /** Content width of the mixer column (the widest row). Measured regular and compact; large is an estimate. */
     width: { 2: { large: 330, regular: 282, compact: 309 }, 3: { large: 470, regular: 416, compact: 383 } },
   },
-  /** p-2 around the deck grid. */
-  gridPad: 16,
+  /** p-2 around the deck grid; p-1 once the layout is compact. */
+  gridPad: { large: 16, regular: 16, compact: 8 },
   gridGap: 8,
-  /** The DJ top bar: one row at 43 px; it wraps onto a second row (75-79 px) below ~1580 px wide. */
-  topBar: { single: 43, wrapped: 79, contentWidth: 1580 },
+  /**
+   * The DJ top bar: one row, or two below ~1580 px wide. Measured 43 / 79 px in 2026-10 with 6 px padding and a 6 px row gap;
+   * since 2026-12-22 the padding is 2 px and the row gap 2 px, so 8 and 12 px less. Estimate: not measured again in a browser.
+   */
+  topBar: { single: 35, wrapped: 67, contentWidth: 1580 },
+  /** The fixed top bar above the DJ view (NavBar row h-8, its border line inside). */
+  navBar: 32,
 } as const;
 
 export interface DjLayoutInput {
@@ -169,7 +174,7 @@ function transportButtonOf(s: State): number {
 
 function rowHeightOf(s: State, input: DjLayoutInput): number {
   const regionTabs = s.tabs ? tabStripOf(s) + DJ_SIZES.gridGap : 0;
-  return input.height - waveformStrip(s, input.waveformCount) - DJ_SIZES.gridPad - regionTabs;
+  return input.height - waveformStrip(s, input.waveformCount) - DJ_SIZES.gridPad[sizeKey(s)] - regionTabs;
 }
 
 function mixerWidthOf(s: State, input: DjLayoutInput): number {
@@ -178,10 +183,10 @@ function mixerWidthOf(s: State, input: DjLayoutInput): number {
 }
 
 function deckWidthOf(s: State, input: DjLayoutInput): number {
-  if (s.tabs) return input.width - DJ_SIZES.gridPad;
+  if (s.tabs) return input.width - DJ_SIZES.gridPad[sizeKey(s)];
   const columns = input.deckCount + 1;
   const gaps = (columns - 1) * DJ_SIZES.gridGap;
-  return (input.width - DJ_SIZES.gridPad - mixerWidthOf(s, input) - gaps) / input.deckCount;
+  return (input.width - DJ_SIZES.gridPad[sizeKey(s)] - mixerWidthOf(s, input) - gaps) / input.deckCount;
 }
 
 function knobOf(s: State): DjKnobSize {
@@ -348,7 +353,7 @@ export function djLayout(input: DjLayoutInput): DjLayout {
         ? tabStripOf(state) + DJ_SIZES.tabGap + (state.large ? DJ_SIZES.panelBody.large : DJ_SIZES.panelBody.regular)
         : tabStripOf(state),
     },
-    floor: { scroll: finalMisfit.mixer || finalMisfit.decks, minHeight: need + DJ_SIZES.gridPad },
+    floor: { scroll: finalMisfit.mixer || finalMisfit.decks, minHeight: need + DJ_SIZES.gridPad[key] },
     pointer: input.pointer,
   };
 }

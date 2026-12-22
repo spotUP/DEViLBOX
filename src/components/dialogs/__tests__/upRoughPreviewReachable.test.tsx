@@ -15,7 +15,7 @@ vi.mock('@lib/uprough/auditionPlayer', () => ({
   playAudition: vi.fn(async () => undefined),
   stopAudition: vi.fn(),
 }));
-import { FT2Toolbar } from '@components/tracker/FT2Toolbar/FT2Toolbar';
+import { MainMenu } from '@components/layout/MainMenu';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { playAudition } from '@lib/uprough/auditionPlayer';
 import { openUpRoughSong } from '@/lib/uprough/openUpRoughSong';
@@ -35,7 +35,7 @@ describe('Preview Up Rough Song from the hamburger menu', () => {
     await openUpRoughSong(JSON.stringify(fixture));
     const exported = useTrackerStore.getState().exportUpRoughSong();
 
-    const { container } = render(<FT2Toolbar />);
+    const { container } = render(<MainMenu />);
     const burger = container.querySelector('svg.lucide-menu')?.closest('button');
     if (!burger) throw new Error('no hamburger button');
     fireEvent.click(burger);
@@ -61,7 +61,7 @@ describe('Preview Up Rough Song from the hamburger menu', () => {
     vi.stubGlobal('fetch', fetchMock);
     await openUpRoughSong(JSON.stringify(fixture));
 
-    const { container } = render(<FT2Toolbar />);
+    const { container } = render(<MainMenu />);
     const burger = container.querySelector('svg.lucide-menu')?.closest('button');
     if (!burger) throw new Error('no hamburger button');
     fireEvent.click(burger);

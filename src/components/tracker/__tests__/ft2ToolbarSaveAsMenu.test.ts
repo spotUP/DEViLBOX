@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const toolbar = readFileSync(resolve(import.meta.dirname, '..', 'FT2Toolbar', 'FT2Toolbar.tsx'), 'utf8');
+// The menu lives in the fixed top bar.
+const toolbar = readFileSync(resolve(import.meta.dirname, '..', '..', 'layout', 'MainMenu.tsx'), 'utf8');
 
 describe('hamburger Save As', () => {
   it('has a Save As item that calls the saveAs command', () => {

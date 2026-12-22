@@ -17,15 +17,11 @@ import { FT2NumericInput } from './FT2NumericInput';
 import { InstrumentSelector } from './InstrumentSelector';
 import { FT2SubsongInput } from './FT2SubsongInput';
 import { MIN_CHANNELS, MAX_CHANNELS } from '@/constants/trackerConstants';
-import { useTrackerStore, useTransportStore, useProjectStore, useInstrumentStore, useUIStore, useEditorStore } from '@stores';
+import { useTrackerStore, useTransportStore, useUIStore, useEditorStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '@stores/useNotificationStore';
-import { shareCurrentSong, sendChangesBack, copyAuthorLink, canSendBack } from '@lib/share/shareService';
 import { reviewNextReply, useShareInboxStore } from '@lib/share/shareInbox';
 import { useSharePromptStore } from '@lib/share/sharePromptStore';
-import { SONG_FILE_ACCEPT, SONG_FILE_EXTENSION } from '@lib/uprough/songFile';
-import { renderSong } from '@lib/uprough/generateClient';
-import { playAudition, stopAudition } from '@lib/uprough/auditionPlayer';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
@@ -37,36 +33,24 @@ import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useCursorStore, songStartRow } from '@stores/useCursorStore';
 import { PlatformLogos } from './PlatformLogos';
-import { DevilboxLogo } from '@components/ui/DevilboxLogo';
-import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones, Tags, ChevronDown } from 'lucide-react';
-import { UpRoughGenerateDialog } from '@components/dialogs/UpRoughGenerateDialog';
-import { Fm1DubGenerateDialog } from '@components/dialogs/Fm1DubGenerateDialog';
-import { LogoAnimation } from '@components/visualization/LogoAnimation';
-import { SineScroller } from '@components/visualization/SineScroller';
-import { NibblesGame } from '@components/visualization/NibblesGame';
-import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
-import { usePanelsMenuItems } from '@components/layout/dock/usePanelsMenuItems';
-import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { ChevronDown } from 'lucide-react';
+import { DropdownButton } from '@components/common/ContextMenu';
+import { MainMenu, fileMenuItems, shareMenuItems, waitingRepliesLabel } from '@components/layout/MainMenu';
+import { useTopBarHidden } from '@components/layout/useTopBarHidden';
+import { CalmGroup, useCalmLayout, useMoreControls } from '@components/ui/CalmLayout';
 
 
 import { FileBrowser } from '@components/dialogs/FileBrowser';
 import { channelCountIsFixed } from '@/lib/formatCompatibility';
 import { openUserSong } from '@/lib/song/openUserSong';
 import { useSongLoadStore } from '@/stores/useSongLoadStore';
-import { clearSavedProject } from '@hooks/useProjectPersistence';
 import { saveSong } from '@lib/export/songSave';
-import { saveAs } from '@engine/keyboard/commands/file';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { exportCurrentPatternToDb303 } from '@lib/import/Db303PatternConverter';
-import { useAIStore } from '@stores/useAIStore';
 
-import { CURRENT_VERSION } from '@generated/changelog';
 import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import { useDubStore } from '@stores/useDubStore';
 import { TapTempoButton } from '@components/ui/TapTempoButton';
-import { openUpRoughSong } from '@/lib/uprough/openUpRoughSong';
-import { Modal } from '@components/ui/Modal';
-import { ModalHeader } from '@components/ui/ModalHeader';
 import { setFormatOrderCursor, useFormatOrderCursor } from '@/lib/tracker/formatOrderPosition';
 
 
@@ -80,10 +64,7 @@ interface FT2ToolbarProps {
   compact?: boolean;
 }
 
-export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
-  onShowExport,
-  onShowHelp,
-}) => {
+export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   const {
     patterns,
     currentPatternIndex,
@@ -93,7 +74,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     patternOrder,
     currentPositionIndex,
     setCurrentPosition,
-    reset: resetTracker,
   } = useTrackerStore(useShallow((s) => ({
     patterns: s.patterns,
     currentPatternIndex: s.currentPatternIndex,
@@ -103,7 +83,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     patternOrder: s.patternOrder,
     currentPositionIndex: s.currentPositionIndex,
     setCurrentPosition: s.setCurrentPosition,
-    reset: s.reset,
   })));
 
   const { canUndo, canRedo } = useHistoryStore(useShallow((s) => ({
@@ -149,7 +128,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     play,
     stop,
     setCurrentRow,
-    reset: resetTransport,
   } = useTransportStore(useShallow((s) => ({
     isPlaying: s.isPlaying,
     isLooping: s.isLooping,
@@ -161,15 +139,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     play: s.play,
     stop: s.stop,
     setCurrentRow: s.setCurrentRow,
-    reset: s.reset,
   })));
 
-  const { resetProject } = useProjectStore(useShallow((s) => ({
-    resetProject: s.resetProject,
-  })));
-  const { reset: resetInstruments } = useInstrumentStore(useShallow((s) => ({
-    reset: s.reset,
-  })));
 
 
 
@@ -189,18 +160,11 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const waitingReplies = useShareInboxStore((s) => s.waiting);
   const newReplies = waitingReplies.filter((r) => !r.handled).length;
   const inboxBusy = useShareInboxStore((s) => s.busy);
-  const [showNibbles, setShowNibbles] = useState(false);
-  const [showAbout, setShowAbout] = useState(false);
 
   const [showFxPresetsMenu, setShowFxPresetsMenu] = useState(false);
 
 
   const [showFileBrowser, setShowFileBrowser] = useState(false);
-  const [showClearModal, setShowClearModal] = useState(false);
-  const [showUpRoughGenerate, setShowUpRoughGenerate] = useState(false);
-  const [showFm1DubGenerate, setShowFm1DubGenerate] = useState(false);
-  const aiOpen = useAIStore((s) => s.isOpen);
-  const toggleAI = useAIStore((s) => s.toggle);
 
   // PERF: Memoize logo animation complete callback to prevent re-renders
 
@@ -474,120 +438,22 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     resizePattern(currentPatternIndex, newLength);
   };
 
-  const handleImportUpRoughSong = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = SONG_FILE_ACCEPT;
-    input.onchange = async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        await openUpRoughSong(await file.text());
-        notify.success('Up Rough song imported');
-      } catch (e) {
-        notify.error(e instanceof Error ? e.message : String(e));
-      }
-    };
-    input.click();
-  };
-
-  const handleExportUpRoughSong = () => {
-    try {
-      const text = useTrackerStore.getState().exportUpRoughSong();
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `song${SONG_FILE_EXTENSION}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      notify.error(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  // One audition at a time: a new click cancels the render still in flight.
-  const previewAbortRef = useRef<AbortController | null>(null);
-  const handlePreviewUpRoughSong = async () => {
-    previewAbortRef.current?.abort();
-    const ac = new AbortController();
-    previewAbortRef.current = ac;
-    stopAudition();
-    try {
-      const text = useTrackerStore.getState().exportUpRoughSong();
-      notify.info('Rendering with the Up Rough synth, this can take up to a minute...');
-      const wav = await renderSong(text, ac.signal);
-      if (ac.signal.aborted) return;
-      await playAudition(wav);
-    } catch (e) {
-      if (ac.signal.aborted) return;
-      notify.error(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const caps = useSongCapabilities();
-  const hasUpRoughSong = useTrackerStore((s) => s.upRoughMeta !== null);
-  const upRoughReason = hasUpRoughSong ? undefined : 'No Up Rough song is loaded: import one first';
-  const noGridReason = caps.reason('pattern-grid') ?? undefined;
-  const panelsMenuItems = usePanelsMenuItems('tracker');
   const handleLoad = () => setShowFileBrowser(true);
   const handleReviewReply = () => void reviewNextReply();
-  const waitingLabel = newReplies > 0 ? `${newReplies} ${newReplies === 1 ? 'change' : 'changes'} waiting` : 'Received Changes';
-  // One list for the Share dropdown and the hamburger menu.
-  const shareMenuItems = (): MenuItemType[] => [
-    { id: 'share', label: 'Share', title: 'Copy a link that opens this song', onClick: () => void shareCurrentSong() },
-    { id: 'send-back', label: 'Send Changes Back', title: "Send this song's edits to the author of the share link it came from", disabled: !canSendBack(), onClick: () => void sendChangesBack() },
-    { id: 'author-link', label: 'Copy Author Link', title: 'Copy a private link that opens your inbox of changes sent back on another device', onClick: () => void copyAuthorLink() },
-  ];
-  // Every panel button is also here, in panel order, with the button's own handler (owner 2026-12-22: people did not find Load).
-  // Tap is left out: a tempo needs several taps in a row and the menu closes on each click.
-  const hamburgerMenuItems: MenuItemType[] = [
-    { id: 'play-song', label: isPlayingSong ? 'Stop Song' : 'Play Song', onClick: handlePlaySong },
-    { id: 'play-pattern', label: 'Play Pattern', onClick: handlePlayPattern },
-    { id: 'load', label: 'Load', icon: <FileDown size={14} />, disabled: isLoading, onClick: handleLoad },
-    { id: 'save', label: 'Save', icon: <FileUp size={14} />, shortcut: '⌘S', onClick: handleSave },
-    ...shareMenuItems(),
-    ...(waitingReplies.length > 0 ? [{ id: 'review-reply', label: waitingLabel, disabled: inboxBusy, onClick: handleReviewReply }] : []),
-    { id: 'undo', label: 'Undo', shortcut: '⌘Z', disabled: !canUndo(), onClick: handleUndo },
-    { id: 'redo', label: 'Redo', shortcut: '⌘⇧Z', disabled: !canRedo(), onClick: handleRedo },
-    { type: 'divider' as const },
-    { id: 'save-as', label: 'Save As...', icon: <FileUp size={14} />, shortcut: '⌘⇧S', onClick: () => { saveAs(); } },
-    { id: 'export', label: 'Export', icon: <FileUp size={14} />, shortcut: '⌘⇧E', onClick: () => onShowExport?.() },
-    { id: 'generate-uprough-song', label: 'Generate Up Rough Song...', icon: <Wand2 size={14} />, onClick: () => setShowUpRoughGenerate(true) },
-    { id: 'generate-dub-techno-song', label: 'Generate Dub Techno Song...', icon: <Wand2 size={14} />, onClick: () => setShowFm1DubGenerate(true) },
-    { id: 'import-uprough-song', label: 'Import Up Rough Song...', icon: <FileDown size={14} />, onClick: handleImportUpRoughSong },
-    { id: 'export-uprough-song', label: 'Export Up Rough Song...', icon: <FileUp size={14} />, disabled: !hasUpRoughSong, title: upRoughReason, onClick: handleExportUpRoughSong },
-    { id: 'preview-uprough-song', label: 'Preview Up Rough Song', icon: <Headphones size={14} />, disabled: !hasUpRoughSong, title: upRoughReason, onClick: handlePreviewUpRoughSong },
-    { id: 'new', label: 'New Song', icon: <FilePlus size={14} />, onClick: () => useUIStore.getState().openNewSongWizard() },
-    { id: 'revisions', label: 'Revisions', icon: <HistoryIcon size={14} />, onClick: () => useUIStore.getState().openModal('revisions') },
-    // Hidden, not disabled: a song format without dispatch chips never has registers to show.
-    ...(caps.has('chip-registers') ? [{ id: 'register-view', label: 'Register View', onClick: () => useUIStore.getState().openModal('register-view') }] : []),
-    { id: 'log-viewer', label: 'Log Viewer', onClick: () => useUIStore.getState().openModal('log-viewer') },
-    { id: 'panels', label: 'Panels', submenu: panelsMenuItems },
-    { id: 'song-cleanup', label: 'Song Cleanup...', disabled: noGridReason !== undefined, title: noGridReason, onClick: () => useUIStore.getState().openDialogCommand('song-cleanup') },
-    { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, disabled: noGridReason !== undefined, title: noGridReason, onClick: () => setShowClearModal(true) },
-    { type: 'divider' as const },
-    { id: 'ai', label: 'AI Composition', icon: <Wand2 size={14} />, checked: aiOpen, onClick: toggleAI },
-    { type: 'divider' as const },
-    { id: 'info', label: 'Song Info', icon: <InfoIcon size={14} />, onClick: () => { const s = useUIStore.getState(); if (s.modalOpen === 'moduleInfo') { s.closeModal(); } else { s.openModal('moduleInfo'); } } },
-    { id: 'song-metadata', label: 'Song Metadata...', icon: <Tags size={14} />, onClick: () => useUIStore.getState().openModal('songMetadata') },
-    { type: 'divider' as const },
-    { id: 'help', label: 'Help & Shortcuts', icon: <HelpCircle size={14} />, shortcut: '?', onClick: () => onShowHelp?.() },
-    { id: 'about', label: 'About DEViLBOX', onClick: () => setShowAbout(true) },
-    { id: 'nibbles', label: 'Nibbles', icon: <Gamepad2 size={14} />, onClick: () => setShowNibbles(true) },
-  ];
+  const waitingLabel = waitingRepliesLabel(newReplies);
+  // Phone and narrow window: the fixed top bar is hidden, so its Menu is shown here instead.
+  const topBarHidden = useTopBarHidden();
+  // Modern Dark only: labelled groups, rarely used fields behind More.
+  const more = useMoreControls('sm');
+  const calm = useCalmLayout();
 
-  // Action buttons — rendered in row 2 normally, or inline in row 1 when fullscreened.
+  // Owner 2026-12-22: Play Song, Play Pattern, then one File button (Load, Save, Save As, Export, Share), all left of
+  // Position in the one row. Undo and Redo are in the Menu only. No second button row.
   const actionButtons = (
     <>
-      <DropdownButton
-        items={hamburgerMenuItems}
-        zIndex={200}
-        className="inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn btn-sm"
-      >
-        <Menu size={14} /> Menu
-      </DropdownButton>
+      {topBarHidden && <MainMenu size="sm" />}
+      <CalmGroup label="Transport">
+      <div className="ft2-section shrink-0">
       {/* Transport buttons never take focus: keys belong to the pattern editor, and a focused button shows the focus ring on the next key press. */}
       <Button variant={isPlayingSong ? 'danger' : 'primary'} size="sm" aria-pressed={isPlayingSong}
         onMouseDown={(e) => e.preventDefault()}
@@ -625,12 +491,24 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         data-transport="play-pattern"
         title={isPlayingPattern ? 'Click: Restart pattern · Shift+click: Power off' : 'Play Pattern'}
         className="min-w-[88px]">Play Pattern</Button>
-      <Button variant="default" size="sm" onClick={handleLoad} disabled={isLoading} loading={isLoading}>Load</Button>
-      <Button variant="default" size="sm" onClick={handleSave} title="Save to browser & download in the song's own format, or .dbx (Ctrl+S)">Save</Button>
+      </div>
+      </CalmGroup>
+      <CalmGroup label="File">
+      <div className="ft2-section ft2-file-section shrink-0">
       <DropdownButton
-        items={shareMenuItems}
+        items={() => fileMenuItems(isLoading, handleLoad)}
         zIndex={200}
-        dataUi="button"
+        dataUi="file-menu"
+        title="File: Load, Save, Save As and Export"
+        className="inline-flex items-center justify-center gap-1 font-normal transition-colors focus:outline-none btn btn-sm"
+      >
+        File <ChevronDown size={12} />
+      </DropdownButton>
+      <DropdownButton
+        items={() => shareMenuItems()}
+        zIndex={200}
+        dataUi="share-menu"
+        title="Share: Share, Send Changes Back, Copy Author Link and Collab"
         className="inline-flex items-center justify-center gap-1 font-normal transition-colors focus:outline-none btn btn-sm"
       >
         Share <ChevronDown size={12} />
@@ -640,17 +518,20 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
           {waitingLabel}
         </Button>
       )}
-      <Button variant="default" size="sm" onClick={handleUndo} disabled={!canUndo()} title="Undo (Ctrl+Z)">Undo</Button>
-      <Button variant="default" size="sm" onClick={handleRedo} disabled={!canRedo()} title="Redo (Ctrl+Shift+Z)">Redo</Button>
+      </div>
+      </CalmGroup>
     </>
   );
 
   return (
-    <div className="ft2-toolbar">
-      <PlatformLogos rows={!editorFullscreen && stripCollapsed ? 2 : 1} />
+    <div className={calm ? 'ft2-toolbar ft2-toolbar-calm' : 'ft2-toolbar'}>
+      <PlatformLogos rows={1} />
       {editorFullscreen ? (
         /* Fullscreen compact mode: single row with numerics + action buttons side by side */
         <div className="flex items-center gap-1.5 w-full overflow-x-auto no-scrollbar py-[3px] px-[3px]">
+          {/* In dub-deck-expanded state the strip sets editorFullscreen=true and
+              NavBar shows the transport — hide here to avoid duplication */}
+          {stripCollapsed && actionButtons}
           <div className="ft2-toolbar-row shrink-0">
             <div className="ft2-section ft2-col-1">
               <FT2NumericInput label="Pos" value={displayPositionIndex} onChange={handlePositionChange} min={0} max={patternOrder.length - 1} />
@@ -675,27 +556,23 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
           <FT2SubsongInput className="ft2-section shrink-0" />
           <div className="w-px h-5 bg-dark-border shrink-0" />
           <InstrumentSelector />
-          {/* In dub-deck-expanded state the strip sets editorFullscreen=true and
-              NavBar shows the transport — hide here to avoid duplication */}
-          {stripCollapsed && (
-            <>
-              <div className="w-px h-5 bg-dark-border shrink-0" />
-              {actionButtons}
-            </>
-          )}
         </div>
       ) : (
-        /* Normal two-row layout */
+        /* Normal layout: one wrapping row */
         <>
           <div className="flex flex-1 min-w-0 flex-wrap gap-y-1 items-start overflow-hidden">
             <div className="min-w-0 flex-1 overflow-hidden">
               <div className="ft2-toolbar-row">
+                {/* Hidden while the dub deck is expanded: the NavBar shows the transport there */}
+                {stripCollapsed && actionButtons}
+                <CalmGroup label="Song position">
                 <div className="ft2-section ft2-col-1">
                   <FT2NumericInput label="Position" value={displayPositionIndex} onChange={handlePositionChange} min={0} max={patternOrder.length - 1} />
                 </div>
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Pattern" value={patternOrder[displayPositionIndex] ?? currentPatternIndex} onChange={handlePatternChange} min={0} max={patterns.length - 1} />
                 </div>
+                {more.wrap(
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput
                     label="Rows"
@@ -714,41 +591,45 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
                       { label: '256 rows (max)', value: 256 },
                     ]}
                   />
-                </div>
+                </div>)}
                 {ownTransport && (
                   <div className="ft2-section ft2-col-3">
                     <FT2NumericInput label="Row" value={gtRow} onChange={(row) => useGTUltraStore.getState().setCursor({ row })} min={0} max={gtLastRowIndex} />
                   </div>
                 )}
+                </CalmGroup>
+                {more.wrap(
                 <div className="ft2-section ft2-col-4">
                   <FT2NumericInput label="Edit Step" value={editStep} onChange={setEditStep} min={0} max={16} />
-                </div>
+                </div>)}
+                <CalmGroup label="Tempo">
+                {more.wrap(
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Speed" value={speed} onChange={setSpeed} min={1} max={31} />
-                </div>
+                </div>)}
                 <div className="ft2-section ft2-col-2">
                   <FT2NumericInput label="BPM" value={bpm} onChange={setBPM} min={32} max={255} throttleMs={50} />
                 </div>
-                <div className="ft2-section shrink-0"><TapTempoButton /></div>
+                {more.wrap(<div className="ft2-section shrink-0"><TapTempoButton /></div>)}
+                </CalmGroup>
+                {more.wrap(<>
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Song Len" value={songLength} onChange={handleSongLengthChange} min={1} max={256} />
                 </div>
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Channels" value={channelCount} onChange={handleChannelCountChange} min={channelCountIsFixed() ? channelCount : MIN_CHANNELS} max={channelCountIsFixed() ? channelCount : MAX_CHANNELS} />
                 </div>
+                </>)}
                 <FT2SubsongInput className="ft2-section ft2-col-3" />
+                <CalmGroup label="Instrument">
                     <div className="ft2-section">
                   <InstrumentSelector />
                 </div>
+                </CalmGroup>
+                {more.button}
               </div>
             </div>
           </div>
-          {/* Hide action row when dub deck is expanded — NavBar shows them there */}
-          {stripCollapsed && (
-            <div className="flex items-center gap-1.5 w-full overflow-x-auto no-scrollbar py-[3px] px-[3px]">
-              {actionButtons}
-            </div>
-          )}
         </>
       )}
 
@@ -771,127 +652,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         await openUserSong(new File([buffer], filename), 'filebrowser', companionFiles, (message) => notify.error(message), sourceKey);
       }} />
 
-      <UpRoughGenerateDialog isOpen={showUpRoughGenerate} onClose={() => setShowUpRoughGenerate(false)} />
-      <Fm1DubGenerateDialog isOpen={showFm1DubGenerate} onClose={() => setShowFm1DubGenerate(false)} />
-
-      {/* Clear Modal */}
-      <Modal
-        isOpen={showClearModal}
-        onClose={() => setShowClearModal(false)}
-        closeOnEnter={false}
-        closeOnBackdropClick={false}
-        size="sm"
-        className="!bg-dark-bgSecondary"
-      >
-          <div className="p-6">
-            <h2 className="text-lg font-bold text-text-primary mb-4">Clear Project</h2>
-            <p className="text-sm text-text-secondary mb-6">What would you like to clear?</p>
-            <div className="flex flex-col gap-2">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  if (isPlaying) { stop(); engine.releaseAll(); }
-                  resetInstruments();
-                  resetProject();
-                  setShowClearModal(false);
-                  notify.success('Instruments cleared');
-                }}
-              >
-                Clear Instruments
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  if (isPlaying) { stop(); engine.releaseAll(); }
-                  resetTracker();
-                  resetProject();
-                  setShowClearModal(false);
-                  notify.success('Song data cleared');
-                }}
-              >
-                Clear Song Data
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  if (isPlaying) { stop(); engine.releaseAll(); }
-                  resetInstruments();
-                  resetTracker();
-                  resetProject();
-                  setShowClearModal(false);
-                  notify.success('Project cleared');
-                }}
-              >
-                Clear Both
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => {
-                  if (isPlaying) { stop(); engine.releaseAll(); }
-                  resetInstruments();
-                  resetTracker();
-                  resetTransport();
-                  resetProject();
-                  void clearSavedProject();
-                  setShowClearModal(false);
-                  notify.success('Reset to defaults');
-                }}
-              >
-                Reset to Defaults
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowClearModal(false)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </div>
-      </Modal>
-
-      {/* Nibbles Game Dialog */}
-      <Modal
-        isOpen={showNibbles}
-        onClose={() => setShowNibbles(false)}
-        closeOnEnter={false}
-        size="xl"
-        backdropOpacity="dark"
-        className="flex flex-col"
-      >
-            <ModalHeader title="Nibbles" onClose={() => setShowNibbles(false)} />
-            <div style={{ aspectRatio: '51 / 23' }}>
-              <NibblesGame onExit={() => setShowNibbles(false)} />
-            </div>
-      </Modal>
-
-      {/* About Dialog */}
-      <Modal
-        isOpen={showAbout}
-        onClose={() => setShowAbout(false)}
-        closeOnEnter={false}
-        size="lg"
-        backdropOpacity="dark"
-      >
-            <ModalHeader title="About DEViLBOX" onClose={() => setShowAbout(false)} />
-            <div className="flex flex-col items-center">
-              <div className="w-full h-[200px] flex items-center justify-center">
-                <LogoAnimation height={200} onComplete={() => {}} />
-              </div>
-              <div className="text-center py-3 px-4">
-                <DevilboxLogo variant="horizontal" size={32} drawing={512} className="mx-auto mb-1" />
-                <div className="text-xs text-text-muted">v{CURRENT_VERSION}</div>
-                <div className="text-xs text-text-muted mt-2">Music tracker &amp; chiptune workstation</div>
-              </div>
-              <div className="w-full border-t border-dark-border">
-                <SineScroller height={50} />
-              </div>
-            </div>
-      </Modal>
     </div>
   );
 });

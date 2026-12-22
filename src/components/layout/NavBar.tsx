@@ -1,11 +1,12 @@
 /**
- * NavBar - Top navigation bar with app title, tabs, and controls
+ * NavBar - the fixed top bar, the same in every view: logo, the five views, Settings (top left),
+ * then the secondary buttons; below it the Menu and the song tabs. Without song tabs (DJ, VJ, fullscreen) the Menu is in the bar.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BUILD_HASH, BUILD_DATE, BUILD_NUMBER } from '@constants/version';
-import { Plus, X, Download, LogOut, User, Users, Settings, Lightbulb, Play, Fingerprint, GraduationCap } from 'lucide-react';
-import { DJSetBrowser } from '@components/dj/DJSetBrowser';
+import { Plus, X, Download, LogOut, User, Settings, Lightbulb, Play, Fingerprint, GraduationCap, ChevronDown } from 'lucide-react';
+import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
 import { DownloadModal } from '@components/dialogs/DownloadModal';
 import { SettingsModal } from '@components/dialogs/SettingsModal';
 import { AuthModal } from '@components/dialogs/AuthModal';
@@ -19,13 +20,16 @@ import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 import { openTutorial } from '@/engine/tour/tutorials';
 import { isElectron } from '@utils/electron';
 import { useNavBar } from '@hooks/views/useNavBar';
-import { VIEW_OPTIONS, switchView } from '@/constants/viewOptions';
+import { NAV_BAR_VIEWS, switchView } from '@/constants/viewOptions';
 import { useUIStore } from '@stores';
 import { useTourStore } from '@stores/useTourStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { useTabsStore } from '@stores/useTabsStore';
 import { AgentControlSign } from './AgentControlSign';
-import { CustomSelect } from '@components/common/CustomSelect';
+import { MainMenu } from './MainMenu';
+import { useMoreControls } from '@components/ui/CalmLayout';
+import { useQuietTextColor } from './quietText';
+import { useThemeStore, exclusiveThemeActive } from '@stores/useThemeStore';
 import { ServerStatusBadges } from './ServerStatusBadges';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
@@ -81,6 +85,24 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
   const [showPasskeys, setShowPasskeys] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const showSongTabs = n.activeView !== 'dj' && n.activeView !== 'vj' && !editorFullscreen;
+  // Modern Dark only: the secondary buttons sit behind one More button.
+  const more = useMoreControls('md', 'ghost');
+  // "Quiet line": the bar sits on the page colour, only Menu has a fill, all other text rests in the inactive colour.
+  const quietText = useQuietTextColor();
+  const rest = 'text-[color:var(--quiet-text)]';
+  const quiet = `h-7 px-2 ${rest} hover:text-text-primary focus-visible:ring-1 focus-visible:ring-accent-primary`;
+  // The Silver 303 looks stay pure: no amber line, the active view is a reversed printed block.
+  const printed = useThemeStore(exclusiveThemeActive);
+  const activeView = printed
+    ? 'h-7 px-2 !rounded-sm !bg-text-primary !text-text-inverse'
+    : 'h-7 px-2 !rounded-none !text-text-primary border-b-2 border-b-accent-primary';
+  // Tips, Tour and Tutorial in one dropdown. While a tour runs the two that would start another are disabled.
+  const learnItems: MenuItemType[] = [
+    { id: 'tips', label: 'Tips', icon: <Lightbulb size={13} />, title: 'Tip of the Day', onClick: () => openModal('tips', { initialTab: 'tips' }) },
+    { id: 'tour', label: 'Tour', icon: <Play size={13} />, title: 'Start guided tour', shortcut: 'Ctrl+Shift+T', disabled: tourActive, onClick: () => void handleStartTour() },
+    { id: 'tutorial', label: 'Tutorial', icon: <GraduationCap size={13} />, title: 'Write a SID song in GT Ultra, step by step', disabled: tourActive, onClick: () => openTutorial('gt-ultra') },
+  ];
 
   // Auto-close collab modal when connection succeeds
   useEffect(() => {
@@ -138,7 +160,7 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
   }, []);
 
   return (
-    <div data-navbar className="bg-dark-bgSecondary border-b border-dark-border relative z-40">
+    <div data-navbar className="bg-dark-bg relative z-40" style={{ '--quiet-text': quietText } as React.CSSProperties}>
       {/* Top Bar: Title and Volume */}
       {/* Track template is [auto_1fr_auto], NOT three equal 1fr columns: the left
           group (title + badges + Desktop App + Tips + Tour) is intrinsically wider
@@ -146,63 +168,73 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
           it bled into the centered transport and the Tour button overlapped Play
           Song. auto side tracks size to their content and never overflow; the 1fr
           middle absorbs the slack and centers the transport in the gap. */}
-      <nav className="grid grid-cols-[auto_1fr_auto] items-center h-9 px-3 border-b border-dark-border">
+      <nav className="grid grid-cols-[auto_1fr_auto] items-center h-8 px-3 border-b border-dark-border">
         {/* Left: App Title */}
-        <div className="flex items-center gap-4">
-          <h1 className="flex items-center">
-            <DevilboxLogo variant="horizontal" size={20} />
+        <div className="flex items-center gap-1.5">
+          <h1 className="flex items-center mr-1.5">
+            <DevilboxLogo variant="horizontal" size={17} />
           </h1>
+          {/* The Menu stands left of the song tabs; a view without that row keeps it here. */}
+          {!showSongTabs && <MainMenu />}
+          <div data-view-switcher role="group" aria-label="Views" className="inline-flex items-center gap-0.5 shrink-0">
+            {NAV_BAR_VIEWS.map((v) => (
+              <Button
+                key={v.value}
+                variant="ghost"
+                size="md"
+                aria-pressed={n.activeView === v.value}
+                className={n.activeView === v.value ? activeView : quiet}
+                onClick={() => switchView(v.value, n.activeView)}
+                title={v.label}
+              >
+                {/* Short names until the window is wide enough for the full ones. */}
+                <span className="2xl:hidden">{v.shortLabel}</span>
+                <span className="hidden 2xl:inline whitespace-nowrap">{v.label}</span>
+              </Button>
+            ))}
+          </div>
+          <Button
+            variant="ghost"
+            size="md"
+            className={quiet}
+            onClick={() => setShowSettings(true)}
+            icon={<Settings size={13} />}
+            iconPosition="left"
+            title="Settings (Ctrl+,)"
+            data-settings-button
+          >
+            Settings
+          </Button>
           <span
             data-version-chip
-            className="inline-flex items-center h-6 text-[11px] font-mono text-text-muted cursor-help"
+            className={`inline-flex items-center h-7 text-[11px] font-mono ${rest} cursor-help`}
             title={`${BUILD_HASH} • ${BUILD_DATE}`}
           >
             1.0.{BUILD_NUMBER}
           </span>
+          {more.button}
+          {more.wrap(<>
           <ServerStatusBadges />
           {!isElectron() && (
             <Button
-              variant="primary"
+              variant="ghost"
               size="md"
+              className={quiet}
               onClick={() => setShowDownloadModal(true)}
-              icon={<Download size={14} />}
+              icon={<Download size={13} />}
               iconPosition="left"
               title="Download Desktop App"
             >
               <span className="hidden sm:inline whitespace-nowrap">Desktop App</span>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="md"
-            onClick={() => openModal('tips', { initialTab: 'tips' })}
-            icon={<Lightbulb size={14} />}
-            title="Tip of the Day"
-          >
-            Tips
-          </Button>
-          {!tourActive && (
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={handleStartTour}
-              icon={<Play size={14} />}
-              title="Start guided tour (Ctrl+Shift+T)"
-            >
-              Tour
-            </Button>
-          )}
-          {!tourActive && (
-            <Button
-              variant="ghost"
-              size="md"
-              icon={<GraduationCap size={14} />}
-              onClick={() => openTutorial('gt-ultra')}
-              title="Tutorial: write a SID song in GT Ultra, step by step"
-            >
-              Tutorial
-            </Button>
-          )}
+          <DropdownButton items={learnItems} zIndex={200} dataUi="learn-menu" title="Learn: tips, the guided tour and the tutorial"
+            className={`inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn-ghost btn-md ${quiet}`}>
+            <GraduationCap size={13} />
+            Learn
+            <ChevronDown size={11} aria-hidden />
+          </DropdownButton>
+          </>)}
         </div>
 
         {/* Center: FT2 transport — visible when dub deck is expanded.
@@ -232,48 +264,11 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
           </>)}
         </div>
 
-        {/* Right: View Switcher, Settings, MIDI */}
-        <div className="flex items-center justify-end gap-2">
+        {/* Right: agent sign, Effect pad, account */}
+        <div className="flex items-center justify-end gap-1.5">
           {showAgentSign && <AgentControlSign />}
           {(n.activeView === 'tracker' || n.activeView === 'launcher' || n.activeView === 'dj') && <XyPadButton />}
-          {/* View Switcher */}
-          <CustomSelect
-            value={n.activeView}
-            onChange={(v) => switchView(v, n.activeView)}
-            options={VIEW_OPTIONS.map((v) => ({ value: v.value, label: v.label }))}
-            title="Switch view"
-          />
-
-          {/* Settings */}
-          <Button
-            variant="ghost"
-            size="md"
-            onClick={() => setShowSettings(true)}
-            icon={<Settings size={14} />}
-            iconPosition="left"
-            title="Settings (Ctrl+,)"
-          >
-            <span className="hidden sm:inline">Settings</span>
-          </Button>
-
-          {/* DJ Sets — only shown in DJ and VJ views */}
-          {(n.activeView === 'dj' || n.activeView === 'vj') && <DJSetBrowser />}
-
-          {/* Collab */}
-          <Button
-            variant="ghost"
-            size="md"
-            className={n.collabStatus === 'connected' ? 'btn-on' : ''}
-            onClick={() => useUIStore.getState().openModal('collab')}
-            icon={<Users size={14} />}
-            title={n.collabStatus === 'connected' ? 'Collaboration active' : 'Start live collaboration'}
-          >
-            <span className="hidden sm:inline">Collab</span>
-            {n.collabStatus === 'connected' && (
-              <span className="w-1.5 h-1.5 rounded-full bg-accent-success animate-pulse" />
-            )}
-          </Button>
-
+          {more.wrap(<>
           {/* Sign In / User Menu (far right, Web only) */}
           {!isElectron() && n.isServerAvailable && (
             <div className="relative flex" data-user-menu>
@@ -282,8 +277,9 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
                   <Button
                     variant="ghost"
                     size="md"
+                    className={quiet}
                     onClick={() => setShowUserMenu(!showUserMenu)}
-                    icon={<User size={14} className="text-accent-success" />}
+                    icon={<User size={13} className="text-accent-success" />}
                     title={`Logged in as ${n.authUser.username}`}
                   >
                     <span className="hidden sm:inline">{n.authUser.username}</span>
@@ -323,8 +319,9 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
                 <Button
                   variant="ghost"
                   size="md"
+                  className={quiet}
                   onClick={() => setShowAuthModal(true)}
-                  icon={<User size={14} />}
+                  icon={<User size={13} />}
                   iconPosition="left"
                   title="Sign in to save files to the cloud"
                 >
@@ -333,11 +330,13 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
               )}
             </div>
           )}
+          </>)}
         </div>
       </nav>
 
       {/* Tab Bar — hidden in DJ/VJ views and editor fullscreen */}
-      {n.activeView !== 'dj' && n.activeView !== 'vj' && !editorFullscreen && <div className="flex items-center px-2 py-1 border-b border-dark-border bg-dark-bgTertiary">
+      {showSongTabs && <div data-song-tabs className="flex items-center px-3 py-1 border-b border-dark-border bg-dark-bgTertiary">
+        <div className="flex-shrink-0 mr-2"><MainMenu /></div>
         {/* Tabs */}
         {/* scrollbar-hidden: the active tab's -mb-px overflows by 1px, which drew a vertical scrollbar beside the tab */}
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-hidden">

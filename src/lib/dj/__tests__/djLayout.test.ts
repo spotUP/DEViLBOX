@@ -21,7 +21,7 @@ function inputFor(w: number, h: number, decks: 2 | 3, deckC: DjDeckCKind, dubBus
   const bar = w < DJ_SIZES.topBar.contentWidth ? DJ_SIZES.topBar.wrapped : DJ_SIZES.topBar.single;
   return {
     width: w,
-    height: h - BROWSER_CHROME - STATUS_BAR - bar,
+    height: h - BROWSER_CHROME - STATUS_BAR - DJ_SIZES.navBar - bar,
     deckCount: decks,
     deckC: decks === 3 ? deckC : null,
     waveformCount: decks,
@@ -132,7 +132,7 @@ describe('djLayout: what each give-way step changes', () => {
       const l = djLayout({ width: w, height: h, deckCount: 2, deckC: null, waveformCount: 2, dubBusOn: false, pointer });
       expect(l.regionTabs).toBe(true);
       expect(l.columns).toBe('minmax(0,1fr)');
-      expect(l.deck.width).toBe(w - DJ_SIZES.gridPad);
+      expect(l.deck.width).toBe(w - DJ_SIZES.gridPad[l.scale]);
     }
     const wide = djLayout(inputFor(1280, 720, 3, 'scratchOnly', false));
     expect(wide.regionTabs).toBe(false);

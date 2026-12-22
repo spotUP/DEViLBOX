@@ -25,8 +25,6 @@ import * as DJActions from '@engine/dj/DJActions';
 import { ExternalLink, SkipForward, Shuffle, Pause, Play, List, Maximize, Minimize, Music, Zap } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
-import { VIEW_OPTIONS, switchView } from '@/constants/viewOptions';
-import { CustomSelect } from '@components/common/CustomSelect';
 import { useDJStore } from '@stores/useDJStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -416,18 +414,10 @@ export const VJControls: React.FC<VJControlsProps> = ({
           showControls ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        {/* Top bar: view switcher + preset name + counter */}
+        {/* Top bar: preset name + counter (the view switch is in the fixed top bar) */}
         <div className="absolute top-0 left-0 right-0 pointer-events-auto bg-gradient-to-b from-black/70 to-transparent p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 flex-1 mr-4 min-w-0">
-              {/* View switcher — since NavBar is hidden in VJ fullscreen mode */}
-              <CustomSelect
-                value="vj"
-                onChange={(v) => switchView(v, 'vj')}
-                className="bg-dark-bgHover text-text-primary text-xs border border-dark-borderLight rounded px-2 py-1 outline-none cursor-pointer"
-                title="Switch view"
-                options={VIEW_OPTIONS.map((v) => ({ value: v.value, label: v.label }))}
-              />
               <div className="text-text-primary text-sm font-mono truncate">
                 {currentName}
               </div>

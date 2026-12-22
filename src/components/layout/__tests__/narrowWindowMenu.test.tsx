@@ -35,7 +35,9 @@ describe('hamburger menu by window size', () => {
   it('keeps the tab bar on a phone', () => {
     expect(show(true, true)).toEqual({ menu: true, tabs: true, bar: false });
   });
-  it('leaves the DJ view its own top bar in a narrow desktop window', () => {
-    expect(show(true, false, 'dj')).toEqual({ menu: false, tabs: false, bar: false });
+  it('replaces the NavBar in the DJ view too: that view has no view switch of its own', () => {
+    expect(show(true, false, 'dj')).toEqual({ menu: true, tabs: false, bar: false });
+    cleanup();
+    expect(show(false, false, 'dj')).toEqual({ menu: false, tabs: false, bar: true });
   });
 });

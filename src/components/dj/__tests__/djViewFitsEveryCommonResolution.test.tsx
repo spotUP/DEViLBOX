@@ -100,6 +100,8 @@ import { djLayout, DJ_SIZES, type DjLayout } from '@/lib/dj/djLayout';
 
 const BROWSER_CHROME = 100;
 const STATUS_BAR = 30;
+/** The fixed top bar above the DJ view. */
+const NAV_BAR = DJ_SIZES.navBar;
 
 interface Box { width: number; height: number; bar: number }
 let box: Box = { width: 1920, height: 1000, bar: 43 };
@@ -142,7 +144,7 @@ const CELLS: Cell[] = [
 
 function setup(cell: Cell): void {
   const bar = cell.w < DJ_SIZES.topBar.contentWidth ? DJ_SIZES.topBar.wrapped : DJ_SIZES.topBar.single;
-  box = { width: cell.w, height: cell.h - BROWSER_CHROME - STATUS_BAR, bar };
+  box = { width: cell.w, height: cell.h - BROWSER_CHROME - STATUS_BAR - NAV_BAR, bar };
   const peaks = new Float32Array(64).fill(0.5);
   const s = useDJStore.getState();
   s.setThirdDeckActive(cell.decks === 3);
@@ -186,16 +188,17 @@ describe('DJView at the common screen resolutions', () => {
 
     // Mixer extras: inline rows, or behind the More button.
     const camelot = container.querySelector('[data-dj-band="camelot"]');
-    const more = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'More');
+    // The mixer's own More, not the DJ bar's More of the Modern Dark theme.
+    const more = container.querySelector('[data-dj-mixer-more] button');
     if (expected.mixer.extras === 'inline') {
       expect(camelot).not.toBeNull();
-      expect(more).toBeUndefined();
+      expect(more).toBeNull();
     } else {
       expect(camelot).toBeNull();
-      expect(more).toBeDefined();
+      expect(more?.textContent).toBe('More');
     }
 
-    // No NavBar in the DJ view (AppLayout hides it); the DJ view carries the view switcher itself.
+    // The fixed top bar belongs to AppLayout, never to the DJ view itself.
     expect(container.querySelector('[data-navbar]')).toBeNull();
 
     // The spec numbers: no floor, and per column the rendered bands' budgets fit the row.

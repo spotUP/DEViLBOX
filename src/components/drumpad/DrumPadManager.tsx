@@ -16,7 +16,6 @@ import type { SampleData } from '../../types/drumpad';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { useDJStore } from '../../stores/useDJStore';
 import { X, Maximize2, Minimize2 } from 'lucide-react';
-import { useUIStore } from '../../stores/useUIStore';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { DJ_PAD_PRESETS } from '../../constants/djPadPresets';
 import { Knob } from '@components/controls/Knob';
@@ -219,29 +218,6 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
           performanceMode ? 'bg-dark-bg' : 'bg-dark-bgSecondary'
         }`}>
           <div className="flex items-center gap-3">
-            {isViewMode && !performanceMode && (
-              <>
-                <CustomSelect
-                  value="drumpad"
-                  onChange={(val) => {
-                    if (val !== 'drumpad') {
-                      useUIStore.getState().setActiveView(val as any);
-                    }
-                  }}
-                  options={[
-                    { value: 'tracker', label: 'Tracker' },
-                    { value: 'grid', label: 'Grid' },
-                    { value: 'tb303', label: 'TB-303' },
-                    { value: 'dj', label: 'DJ Mixer' },
-                    { value: 'drumpad', label: 'Drum Pads' },
-                    { value: 'vj', label: 'VJ View' },
-                  ]}
-                  className="px-3 py-1.5 rounded-md text-xs font-mono font-bold tracking-widest uppercase border transition-all cursor-pointer border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary"
-                  title="Switch view"
-                />
-                <div className="h-4 w-px bg-dark-border" />
-              </>
-            )}
             <span className="font-mono text-sm font-bold tracking-widest uppercase text-accent-primary">
               {performanceMode ? 'LIVE' : 'DRUM PADS'}
             </span>

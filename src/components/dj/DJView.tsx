@@ -28,10 +28,8 @@ import { TabStrip, type TabStripTab } from '@components/ui/TabStrip';
 import type { DJRegionTab } from '@/stores/useDJStore';
 import { DJSetBrowser } from './DJSetBrowser';
 import { useDJLayout } from '@/hooks/dj/useDJLayout';
-import { SettingsModal } from '@components/dialogs/SettingsModal';
 import { Button } from '@components/ui/Button';
-import { VIEW_OPTIONS, switchView } from '@/constants/viewOptions';
-import { PanelsTopLeft, Settings } from 'lucide-react';
+import { PanelsTopLeft } from 'lucide-react';
 import { DropdownButton } from '@components/common/ContextMenu';
 import { usePanelsMenuItems } from '@components/layout/dock/usePanelsMenuItems';
 import { DJMixer } from './DJMixer';
@@ -56,6 +54,7 @@ import { useDJHealth } from '@/hooks/dj/useDJHealth';
 import type { DeckId } from '@/engine/dj/DeckEngine';
 import { onNextBeat } from '@/engine/dj/DJAutoSync';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { CalmGroup, useCalmLayout, useMoreControls } from '@components/ui/CalmLayout';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { DockZone } from '@components/layout/dock/DockZone';
 import './djDawLook.css';
@@ -92,7 +91,6 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   const djViewRef = useRef<HTMLDivElement>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
   const layout = useDJLayout(djViewRef, topBarRef);
-  const [showSettings, setShowSettings] = useState(false);
   const engineRef = useRef<DJEngine | null>(null);
   const { deckViewMode, thirdDeckActive, autoDJEnabled } = useDJStore(
     useShallow((s) => ({
@@ -113,6 +111,9 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   // Hidden, not unmounted: a deck keeps its engine bindings and scroll while another tab shows.
   const regionHidden = (id: DJRegionTab): string => (layout.regionTabs && id !== shownRegion ? ' hidden' : '');
   const [showCrate, setShowCrate] = useState(false);
+  // Modern Dark only: labelled groups, rarely used controls behind More.
+  const more = useMoreControls();
+  const calm = useCalmLayout();
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
   const [showAutoDJ, setShowAutoDJ] = useState(false);
   const crateMoved = usePanelMoved('dj', 'dj-crate');
@@ -466,11 +467,14 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
       {/* ================================================================== */}
       {/* TOP BAR                                                            */}
       {/* ================================================================== */}
-      <div ref={topBarRef} className="relative shrink-0 bg-dark-bgSecondary border-b border-dark-border">
-        <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 [&>*]:shrink-0">
+      <div ref={topBarRef} className={`relative shrink-0 border-b border-dark-border ${calm ? 'bg-dark-bg' : 'bg-dark-bgSecondary'}`}>
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2 py-0.5 [&>*]:shrink-0">
           <>
+            {more.wrap(<>
             <DJControllerSelector />
             <DJFxQuickPresets />
+            </>)}
+            <CalmGroup label="Decks">
             <CustomSelect
               value={deckViewMode}
               onChange={(v) => useDJStore.getState().setDeckViewMode(v as 'visualizer' | 'vinyl' | '3d')}
@@ -481,6 +485,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
               ]}
               title="Select deck view mode"
             />
+            {more.wrap(
             <Button
               variant="ghost"
               size="md"
@@ -489,7 +494,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
               title="Toggle 3rd deck (Deck C)"
             >
               Deck C
-            </Button>
+            </Button>)}
             <Button
               ref={autoDJBtnRef}
               variant="ghost"
@@ -501,9 +506,13 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
               Auto DJ{autoDJEnabled ? ' On' : ''}
             </Button>
             {autoDJEnabled && <DJAutoMixNowButton />}
+            </CalmGroup>
+            {more.wrap(<>
             <AutoDubPanel busEnabled={dubBusEnabledDJ} />
             <DJVocoderControl />
             <DJRemoteControlButton />
+            </>)}
+            <CalmGroup label="Music">
             <Button
               variant="ghost"
               size="md"
@@ -527,29 +536,17 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
                 </>
               )}
             </Button>
-            {/* NavBar is hidden in the DJ view (like VJ): its view switcher, Settings and DJ Sets live here */}
-            <CustomSelect
-              value="dj"
-              onChange={(v) => switchView(v, 'dj')}
-              options={VIEW_OPTIONS.map((v) => ({ value: v.value, label: v.label }))}
-              title="Switch view"
-            />
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={() => setShowSettings(true)}
-              icon={<Settings size={14} />}
-              iconPosition="left"
-              title="Settings"
-            >
-              Settings
-            </Button>
+            </CalmGroup>
+            {/* View switch and Settings are in the fixed top bar; Panels and DJ Sets stay here. */}
+            {more.wrap(<>
             <DropdownButton items={djPanelsMenuItems} zIndex={200} dataUi="button"
               className="inline-flex items-center justify-center gap-1.5 font-normal transition-colors focus:outline-none btn-ghost btn-md">
               <PanelsTopLeft size={14} />
               Panels
             </DropdownButton>
             <DJSetBrowser />
+            </>)}
+            {more.button}
           </>
         </div>
         <AnchoredPopover
@@ -647,7 +644,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
         data-dj-steps={layout.steps.join(' ')}
         data-dj-input={JSON.stringify(layout.input)}
         data-dj-floor={layout.floor.scroll ? 'true' : 'false'}
-        className="relative flex-1 grid gap-2 p-2 overflow-hidden min-h-0"
+        className={`relative flex-1 grid gap-2 ${layout.scale === 'compact' ? 'p-1' : 'p-2'} overflow-hidden min-h-0`}
         style={{ gridTemplateColumns: layout.columns, minHeight: layout.floor.scroll ? layout.floor.minHeight : undefined }}
       >
         {deckViewMode === '3d' ? (
@@ -689,7 +686,6 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
         )}
       </div>
       <DockZone zone="bottom" />
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </div>
     </DJLayoutContext.Provider>
   );

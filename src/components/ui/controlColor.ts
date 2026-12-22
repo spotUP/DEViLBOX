@@ -280,6 +280,9 @@ type Rgb = [number, number, number];
 const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t) as Rgb;
 const toHex = (c: Rgb): string => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
 
+/** `t` 0 is `a`, 1 is `b`. */
+export const mixColors = (a: string, b: string, t: number): string => toHex(mixRgb(channels(a), channels(b), t));
+
 /** WCAG relative luminance. */
 function luminance(c: Rgb): number {
   const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
