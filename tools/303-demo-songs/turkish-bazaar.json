@@ -1,0 +1,201 @@
+{
+  "name": "Emmanuel Top - Turkish Bazaar",
+  "id": "turkish-bazaar-demo",
+  "source": "Emmanuel Top - Turkish Bazar",
+  "title": "Turkish Bazaar",
+  "author": "Emmanuel Top",
+  "bpm": 136,
+  "bpmEstimate": true,
+  "description": "The one-note line with its semitone step and octave slide, with the delay and reverb of the pattern's instrument file, over a TR-909 led by a tom figure. The cutoff creeps up from nearly shut; decay and envelope come in later. Knob start values from the instrument file. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "toms": [
+      "k---k---k---k---",
+      "",
+      "",
+      "l--l--m-l--l--t-"
+    ],
+    "souk": [
+      "k---k---k---k---",
+      "",
+      "--h---h---h---h-",
+      "l--l--m-l--l--t-"
+    ],
+    "full": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-",
+      "l--l--m-l--l--t-"
+    ],
+    "tomsonly": [
+      "",
+      "",
+      "",
+      "l--l--m-l--l--t-"
+    ],
+    "fill": [
+      "k---k---k---k---",
+      "--------s-s-ssss",
+      "",
+      "l-l-m-m-t-t-tttt"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Toms",
+      "bars": 4,
+      "line": null,
+      "beat": "toms"
+    },
+    {
+      "name": "Line",
+      "bars": 16,
+      "line": 0,
+      "beat": "toms",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0,
+          0
+        ],
+        "decay": 0,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Hats",
+      "bars": 16,
+      "line": 0,
+      "beat": "souk",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.5
+        ],
+        "decay": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.35,
+          1
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Full",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.65
+        ],
+        "envMod": [
+          0,
+          0.4
+        ]
+      }
+    },
+    {
+      "name": "Toms alone",
+      "bars": 8,
+      "line": 0,
+      "beat": "tomsonly",
+      "knobs": {
+        "cutoff": [
+          0.65,
+          0.2
+        ],
+        "decay": [
+          0.3,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Return",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.2,
+          0.8
+        ],
+        "envMod": [
+          0.4,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "knobs": {
+        "resonance": [
+          1,
+          0.85
+        ],
+        "decay": [
+          0.6,
+          0.2
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "toms",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.14
+        ],
+        "envMod": [
+          0.7,
+          0
+        ]
+      }
+    }
+  ]
+}

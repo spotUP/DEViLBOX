@@ -1,0 +1,174 @@
+{
+  "name": "Emmanuel Top - Tone",
+  "id": "tone-demo",
+  "source": "Emmanuel Top - Tone",
+  "description": "A minimal song: the three-step octave figure at full resonance with the filter shut, opened very slowly over a bare kick, then a hat, then a rimshot. Eight bars alone in the middle, one opening to the top, and it closes to nothing again. The cutoff carries the whole song. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "tick": [
+      "k---k---k---k---",
+      "",
+      "--h---h---h---h-"
+    ],
+    "minimal": [
+      "k---k---k---k---",
+      "",
+      "--h---h---h---h-",
+      "------r-------r-"
+    ],
+    "open": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "------r-------r-"
+    ],
+    "fill": [
+      "k---k---k---k---",
+      "",
+      "--h---h---h-hhhh",
+      "------r---r-r-r-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 8,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Tone",
+      "bars": 16,
+      "line": 0,
+      "beat": "kick",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.25
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0,
+          0
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Tick",
+      "bars": 16,
+      "line": 0,
+      "beat": "tick",
+      "knobs": {
+        "cutoff": [
+          0.25,
+          0.5
+        ],
+        "envMod": [
+          0,
+          0.2
+        ],
+        "resonance": [
+          0.35,
+          1
+        ],
+        "decay": [
+          0.3,
+          1
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Rimshot",
+      "bars": 16,
+      "line": 0,
+      "beat": "minimal",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.75
+        ],
+        "accent": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Alone",
+      "bars": 8,
+      "line": 0,
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.4
+        ],
+        "resonance": [
+          1,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Open",
+      "bars": 16,
+      "line": 0,
+      "beat": "open",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          1
+        ],
+        "envMod": [
+          0.2,
+          0.5
+        ],
+        "resonance": [
+          0.85,
+          1
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Close",
+      "bars": 12,
+      "line": 0,
+      "beat": "tick",
+      "knobs": {
+        "cutoff": [
+          1,
+          0
+        ],
+        "envMod": [
+          0.5,
+          0
+        ]
+      }
+    }
+  ]
+}

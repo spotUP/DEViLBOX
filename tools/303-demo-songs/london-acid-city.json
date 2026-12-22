@@ -1,0 +1,211 @@
+{
+  "name": "Lochi - London Acid City",
+  "id": "london-acid-city-demo",
+  "source": "Lochi - London Acid City",
+  "title": "London Acid City",
+  "author": "Lochi",
+  "bpm": 145,
+  "bpmEstimate": true,
+  "description": "The one-note accented line with its octave jumps over fast, hard TR-909 acid techno: hat pairs on the off-beat, a doubled clap, kick rolls for fills. Accent and resonance are pushed in the middle, the decay shortened, and the cutoff opens fully after the break. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "stomp": [
+      "k---k---k---k---",
+      "",
+      "--h---h---h---h-"
+    ],
+    "squat": [
+      "k---k---k---k---",
+      "----c-------c-c-",
+      "-ho--ho--ho--ho-",
+      "r-----r---r-----"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c-------c-c-",
+      "-ho--ho--ho--ho-",
+      "R---R---R---R---"
+    ],
+    "nokick": [
+      "",
+      "----c-------c---",
+      "-ho--ho--ho--ho-"
+    ],
+    "kickroll": [
+      "k---k---k-k-kkkk",
+      "----c---c-c-cccc",
+      "-ho--ho--ho--ho-"
+    ],
+    "rollbreak": [
+      "",
+      "s-s-s-s-ssssssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "stomp",
+      "fill": "kickroll"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "stomp",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Full",
+      "bars": 16,
+      "line": 0,
+      "beat": "squat",
+      "fill": "kickroll",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.85
+        ],
+        "accent": [
+          0.5,
+          0.9
+        ],
+        "resonance": [
+          0.35,
+          0.8
+        ],
+        "envMod": [
+          0.2,
+          0.6
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Twist",
+      "bars": 16,
+      "line": 0,
+      "beat": "squat",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.6
+        ],
+        "resonance": [
+          0.8,
+          0.95
+        ],
+        "decay": [
+          0.5,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "nokick",
+      "fill": "rollbreak",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.25
+        ],
+        "decay": [
+          0.2,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Rise",
+      "bars": 16,
+      "line": 0,
+      "beat": "squat",
+      "fill": "kickroll",
+      "knobs": {
+        "cutoff": [
+          0.25,
+          1
+        ],
+        "envMod": [
+          0.6,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "peak",
+      "knobs": {
+        "decay": [
+          0.8,
+          0.4
+        ],
+        "resonance": [
+          0.95,
+          0.8
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 12,
+      "line": 0,
+      "beat": "stomp",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ]
+      }
+    }
+  ]
+}

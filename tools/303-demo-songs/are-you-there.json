@@ -1,0 +1,125 @@
+{
+  "name": "Josh Wink - Are You There",
+  "id": "are-you-there-demo",
+  "source": "Josh Wink - Are You There",
+  "description": "A ten-step square-wave line high up with slides, drifting against the bar, over a TR-909 house beat that turns swung with rimshots. The line runs unbroken from the first bar, quiet and shut at first; one long cutoff rise to the third part, where resonance and envelope climb. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "house": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-",
+      "----c-------c---"
+    ],
+    "swing": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-ohh-o-h-oh",
+      "---r-----r----r-"
+    ],
+    "fill": [
+      "k---k---k---k---",
+      "----c-----c-c-cc",
+      "--o---o---o---o-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Question",
+      "bars": 20,
+      "line": 0,
+      "beat": "house",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Swing",
+      "bars": 20,
+      "line": 0,
+      "beat": "swing",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.75
+        ],
+        "resonance": [
+          0.35,
+          0.7
+        ],
+        "envMod": [
+          0.2,
+          0.5
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Answer",
+      "bars": 20,
+      "line": 0,
+      "beat": "swing",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.9
+        ],
+        "resonance": [
+          0.7,
+          0.9
+        ],
+        "envMod": [
+          0.5,
+          0.8
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 20,
+      "line": 0,
+      "beat": "house",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.2
+        ],
+        "envMod": [
+          0.8,
+          0.5
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "name": "Daft Punk - Da Funk",
+  "id": "da-funk-demo",
+  "source": "Daft Punk - Da Funk",
+  "title": "Da Funk",
+  "author": "Daft Punk",
+  "bpm": 111,
+  "description": "The 303 bassline (saw) through a distortion pedal over a slow TR-909 funk beat with a syncopated kick. The cutoff opens through the first half, closes in the hat break and opens again; resonance and accent rise at the peak. Tempo 111 and the pedal are from the research file, the drive amount is an estimate. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "effects": [
+        {
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": {
+            "drive": 0.85,
+            "oversample": "none"
+          },
+          "id": "effect-pedal"
+        }
+      ]
+    }
+  ],
+  "beats": {
+    "beat": [
+      "k-----k---k-----",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "full": [
+      "k-----k-k-k-----",
+      "----s--s----s---",
+      "h-hhh-o-h-hhh-o-",
+      "----c-------c---"
+    ],
+    "hats": [
+      "",
+      "",
+      "h-h-h-o-h-h-h-o-"
+    ],
+    "fill": [
+      "k-----k---k-----",
+      "----s-----s-ssss",
+      "h-h-h-h-h-h-----"
+    ],
+    "tomfill": [
+      "k-----k---------",
+      "----s-------s-s-",
+      "h-h-h-h-h-h-h-h-",
+      "--------t-t-m-ll"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro beat",
+      "bars": 4,
+      "line": null,
+      "beat": "beat",
+      "fill": "fill"
+    },
+    {
+      "name": "Bassline closed",
+      "bars": 16,
+      "line": 0,
+      "beat": "beat",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.42,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Main",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.8
+        ],
+        "envMod": [
+          0.2,
+          0.7
+        ],
+        "resonance": [
+          0.35,
+          0.6
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "volume": [
+          0.6,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Hat break",
+      "bars": 8,
+      "line": 0,
+      "beat": "hats",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.35
+        ],
+        "decay": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          0.9
+        ],
+        "resonance": [
+          0.6,
+          0.8
+        ],
+        "accent": [
+          0.5,
+          0.8
+        ],
+        "volume": [
+          0.8,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 12,
+      "line": 0,
+      "beat": "beat",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.15
+        ],
+        "decay": [
+          0.8,
+          0.4
+        ],
+        "volume": [
+          1,
+          0.8
+        ]
+      }
+    }
+  ]
+}

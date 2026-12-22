@@ -1,0 +1,197 @@
+{
+  "name": "Kai Tracid - Destructions",
+  "id": "destructions-demo",
+  "source": "Kai Trancid - Destructions",
+  "title": "Destructions",
+  "author": "Kai Tracid",
+  "bpm": 140,
+  "bpmEstimate": true,
+  "description": "The eight-step line over a trance arrangement on the TR-909: off-beat open hats, a breakdown with no drums at all while the filter closes and the decay lengthens, an eight-bar snare build, then the peak with ride. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "offbeat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "trance": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "hh-hhh-hhh-hhh-h"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+    ],
+    "build": [
+      "",
+      "s-------s-------s-------s-------s-------s-------s-------s-------s---s---s---s---s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "--o---o---o---o-"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss",
+      "--o---o---o---o-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Off-beat",
+      "bars": 4,
+      "line": null,
+      "beat": "offbeat",
+      "fill": "roll"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "offbeat",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Trance",
+      "bars": 16,
+      "line": 0,
+      "beat": "trance",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.8
+        ],
+        "envMod": [
+          0.2,
+          0.75
+        ],
+        "resonance": [
+          0.35,
+          0.65
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Breakdown",
+      "bars": 8,
+      "line": 0,
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.2
+        ],
+        "decay": [
+          0.5,
+          0.95
+        ],
+        "resonance": [
+          0.65,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Build",
+      "bars": 8,
+      "line": 0,
+      "beat": "build",
+      "knobs": {
+        "cutoff": [
+          0.2,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "peak",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          1
+        ],
+        "accent": [
+          0.5,
+          0.85
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Drive",
+      "bars": 16,
+      "line": 0,
+      "beat": "trance",
+      "fill": "roll",
+      "knobs": {
+        "decay": [
+          0.95,
+          0.4
+        ],
+        "envMod": [
+          0.75,
+          0.55
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "offbeat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ]
+      }
+    }
+  ]
+}

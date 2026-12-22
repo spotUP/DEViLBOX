@@ -1,0 +1,236 @@
+{
+  "name": "Hardfloor - Acperience",
+  "id": "acperience-demo",
+  "source": "Hardfloor - Acperience",
+  "title": "Acperience",
+  "author": "Hardfloor",
+  "bpm": 133,
+  "description": "One of the record's three 303 lines, through an overdrive, over a TR-909 with shuffled hats and rolling snares. A long slow build: the cutoff takes 48 bars to open, falls in the break, and a four-bar snare roll leads to the peak. Tempo 133 from the research file; the drive amount is an estimate. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "effects": [
+        {
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": {
+            "drive": 0.5,
+            "oversample": "none"
+          },
+          "id": "effect-pedal"
+        }
+      ]
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "kickhat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "groove": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-hho-h-o-hho-"
+    ],
+    "snares": [
+      "k---k---k---k---",
+      "----c--s----c-ss",
+      "h-o-hho-h-o-hho-",
+      "C---------------------------------------------------------------"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c--s----c-ss",
+      "h-o-hho-h-o-hho-",
+      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+    ],
+    "hats": [
+      "",
+      "",
+      "h-o-hho-h-o-hho-"
+    ],
+    "longroll": [
+      "",
+      "s-------s-------s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "h-o-hho-h-o-hho-"
+    ],
+    "fill": [
+      "k---k---k---k---",
+      "s--s--s-s-s-ssss",
+      "--o---o---o---o-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "kickhat",
+      "fill": "fill"
+    },
+    {
+      "name": "Closed",
+      "bars": 16,
+      "line": 0,
+      "beat": "kickhat",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.42,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Groove",
+      "bars": 16,
+      "line": 0,
+      "beat": "groove",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.6
+        ],
+        "envMod": [
+          0.2,
+          0.7
+        ],
+        "resonance": [
+          0.35,
+          0.7
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "volume": [
+          0.6,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Snares",
+      "bars": 16,
+      "line": 0,
+      "beat": "snares",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.8
+        ],
+        "resonance": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "hats",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.4
+        ],
+        "decay": [
+          0.5,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Snare roll",
+      "bars": 4,
+      "line": 0,
+      "beat": "longroll",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "peak",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          1
+        ],
+        "accent": [
+          0.5,
+          0.7
+        ],
+        "volume": [
+          0.8,
+          1
+        ]
+      }
+    },
+    {
+      "name": "After",
+      "bars": 12,
+      "line": 0,
+      "beat": "snares",
+      "fill": "fill",
+      "knobs": {
+        "decay": [
+          0.9,
+          0.4
+        ],
+        "resonance": [
+          0.85,
+          0.7
+        ],
+        "volume": [
+          1,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "kickhat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ]
+      }
+    }
+  ]
+}

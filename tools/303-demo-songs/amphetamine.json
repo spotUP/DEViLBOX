@@ -1,0 +1,221 @@
+{
+  "name": "Drax Ltd II - Amphetamine (Silent Breed Remix)",
+  "id": "amphetamine-demo",
+  "source": "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline)",
+  "description": "The octave-jumping, sliding bassline, the file's four patterns chained one bar each, over a fast TR-909: rolling hats, a ride-only breakdown and a four-bar snare build into the peak. The cutoff starts muffled and opens fully; resonance comes in for the breakdown. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "offbeat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "rolling": [
+      "k---k---k---k---",
+      "",
+      "hhohhhohhhohhhoh"
+    ],
+    "main": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "C---------------------------------------------------------------"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+    ],
+    "ride": [
+      "",
+      "",
+      "",
+      "R---R---R---R---"
+    ],
+    "snarebuild": [
+      "",
+      "s---s---s---s---s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "--o---o---o---o-"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss",
+      "--o---o---o---o-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Off-beat hats",
+      "bars": 4,
+      "line": null,
+      "beat": "offbeat",
+      "fill": "roll"
+    },
+    {
+      "name": "Bass muffled",
+      "bars": 16,
+      "line": 0,
+      "beat": "offbeat",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0,
+          0
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Opening",
+      "bars": 16,
+      "line": 0,
+      "beat": "rolling",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.85
+        ],
+        "resonance": [
+          0,
+          0.4
+        ],
+        "envMod": [
+          0.2,
+          0.6
+        ],
+        "decay": [
+          0.3,
+          1
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Main",
+      "bars": 16,
+      "line": 0,
+      "beat": "main",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          1
+        ],
+        "envMod": [
+          0.6,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Breakdown",
+      "bars": 8,
+      "line": 0,
+      "beat": "ride",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.3
+        ],
+        "decay": [
+          1,
+          0.5
+        ],
+        "resonance": [
+          0.4,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Snare build",
+      "bars": 4,
+      "line": 0,
+      "beat": "snarebuild",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "peak",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          1
+        ],
+        "resonance": [
+          0.7,
+          0.5
+        ],
+        "decay": [
+          0.5,
+          1
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Second main",
+      "bars": 12,
+      "line": 0,
+      "beat": "main",
+      "fill": "roll",
+      "knobs": {
+        "resonance": [
+          0.5,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "offbeat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.2
+        ]
+      }
+    }
+  ]
+}

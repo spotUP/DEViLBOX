@@ -1,0 +1,167 @@
+{
+  "name": "Emmanuel Top - Rubicon",
+  "id": "rubicon-demo",
+  "source": "Emanuel Top - Rubicon",
+  "title": "Rubicon",
+  "author": "Emmanuel Top",
+  "bpm": 138,
+  "bpmEstimate": true,
+  "description": "A ten-step line, so it shifts against the bar and comes round every five bars, over a pounding TR-909 with rimshots and tom fills, no hats until the march. The line runs unbroken from the first bar, quiet and shut at first; resonance and envelope tighten in the third part and the cutoff opens fully at the peak. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "stomp": [
+      "k---k---k---k---",
+      "",
+      "",
+      "----r-----r--r--"
+    ],
+    "march": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--h---h---h---h-",
+      "r--r--r-r--r--r-"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "r--r--r-r--r--r-"
+    ],
+    "tomfill": [
+      "k---k---k-k-k-k-",
+      "------------ssss",
+      "",
+      "l-l-m-m-t-t-t-tt"
+    ],
+    "rollbreak": [
+      "",
+      "s-s-s-s-ssssssss",
+      "",
+      "l---l---m---t-t-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Line in",
+      "bars": 20,
+      "line": 0,
+      "beat": "stomp",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "March",
+      "bars": 20,
+      "line": 0,
+      "beat": "march",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.75
+        ],
+        "accent": [
+          0.5,
+          0.8
+        ],
+        "resonance": [
+          0.35,
+          0.8
+        ],
+        "envMod": [
+          0.2,
+          0.5
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Tension",
+      "bars": 20,
+      "line": 0,
+      "beat": "march",
+      "fill": "rollbreak",
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.4
+        ],
+        "resonance": [
+          0.8,
+          0.95
+        ],
+        "envMod": [
+          0.5,
+          0.8
+        ],
+        "decay": [
+          0.3,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 20,
+      "line": 0,
+      "beat": "peak",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.95
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 20,
+      "line": 0,
+      "beat": "stomp",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.1
+        ],
+        "resonance": [
+          0.95,
+          0.6
+        ],
+        "decay": [
+          0.7,
+          0.3
+        ]
+      }
+    }
+  ]
+}

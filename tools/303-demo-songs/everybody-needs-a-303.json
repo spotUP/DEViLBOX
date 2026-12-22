@@ -1,0 +1,185 @@
+{
+  "name": "Fatboy Slim - Everybody Needs A 303",
+  "id": "everybody-needs-a-303-demo",
+  "source": "Fatboy Slim - Everybody Needs A 303",
+  "description": "The all-accent line over a big-beat breakbeat on the TR-909, no four-on-the-floor. As on the record the cutoff rises from closed to open, here twice, with a clap-and-hat break between. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "break": [
+      "k-----k---k-----",
+      "----s--s-s--s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "bigbeat": [
+      "k-----k--kk-----",
+      "----s--s-s--s---",
+      "h-hhh-h-h-hhh-o-",
+      "----c-------c---"
+    ],
+    "claps": [
+      "",
+      "",
+      "h-h-h-h-h-h-h-h-",
+      "----c-------c---"
+    ],
+    "fill": [
+      "k-----k---------",
+      "----s--s-ss-ssss",
+      "h-h-h-h-h-h-h-h-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Breakbeat",
+      "bars": 4,
+      "line": null,
+      "beat": "break",
+      "fill": "fill"
+    },
+    {
+      "name": "Closed",
+      "bars": 16,
+      "line": 0,
+      "beat": "break",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Opening",
+      "bars": 16,
+      "line": 0,
+      "beat": "bigbeat",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.7
+        ],
+        "resonance": [
+          0.35,
+          0.7
+        ],
+        "envMod": [
+          0.2,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Open",
+      "bars": 8,
+      "line": 0,
+      "beat": "bigbeat",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.95
+        ],
+        "envMod": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Claps",
+      "bars": 8,
+      "line": 0,
+      "beat": "claps",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.3
+        ],
+        "decay": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Second rise",
+      "bars": 16,
+      "line": 0,
+      "beat": "bigbeat",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          1
+        ],
+        "resonance": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 8,
+      "line": 0,
+      "beat": "bigbeat",
+      "fill": "fill",
+      "knobs": {
+        "accent": [
+          0.5,
+          0.9
+        ],
+        "decay": [
+          0.8,
+          0.5
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "break",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ],
+        "resonance": [
+          0.85,
+          0.5
+        ]
+      }
+    }
+  ]
+}

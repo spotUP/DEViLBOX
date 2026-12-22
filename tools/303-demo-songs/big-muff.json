@@ -1,0 +1,167 @@
+{
+  "name": "Pepe Deluxe - Big Muff",
+  "id": "big-muff-demo",
+  "source": "Pepe Deluxe - Big Mufff",
+  "title": "Big Muff",
+  "author": "Pepe Deluxe",
+  "bpm": 104,
+  "bpmEstimate": true,
+  "description": "The sliding funk riff over a slow TR-808 breakbeat with congas, maracas and cowbell. The cutoff opens with the beat, closes for a conga break and opens again with resonance and accent for the cowbell part. Knob values and drum levels are ours and not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "beat": [
+      "k--k------k-----",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "funk": [
+      "k--k------k--k--",
+      "----s--s----s---",
+      "h-h-h-o-h-h-h-o-",
+      "--g--g-g--g-g---"
+    ],
+    "bell": [
+      "k--k------k--k--",
+      "----s--s----s---",
+      "h-h-h-o-h-h-h-o-",
+      "b---b-b---b-b-b-"
+    ],
+    "congas": [
+      "",
+      "",
+      "a-a-a-a-a-a-a-a-",
+      "--g--g-g--g-g---"
+    ],
+    "fill": [
+      "k--k------k-----",
+      "----s---s-s-s-ss",
+      "h-h-h-h-h-h-h-h-",
+      "--------m-m-mmmm"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Beat",
+      "bars": 4,
+      "line": null,
+      "beat": "beat"
+    },
+    {
+      "name": "Riff",
+      "bars": 16,
+      "line": 0,
+      "beat": "beat",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Funk",
+      "bars": 16,
+      "line": 0,
+      "beat": "funk",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.8
+        ],
+        "envMod": [
+          0.2,
+          0.75
+        ],
+        "resonance": [
+          0.35,
+          0.55
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Congas",
+      "bars": 8,
+      "line": 0,
+      "beat": "congas",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.4
+        ],
+        "decay": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Cowbell",
+      "bars": 16,
+      "line": 0,
+      "beat": "bell",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.9
+        ],
+        "resonance": [
+          0.55,
+          0.8
+        ],
+        "accent": [
+          0.5,
+          0.8
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "beat",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.2
+        ],
+        "decay": [
+          0.8,
+          0.5
+        ]
+      }
+    }
+  ]
+}

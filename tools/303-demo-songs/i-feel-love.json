@@ -1,0 +1,216 @@
+{
+  "name": "Donna Summer - I Feel Love",
+  "id": "i-feel-love-demo",
+  "source": "Donna Summer - I Fel Love",
+  "description": "The eight-step sequencer line (a Moog on the record, here a 303) over a disco beat. Whole sections are moved to C, D sharp, F and G, the four roots the pattern file names. The cutoff opens through the first half and closes in the break. The record's left-right delay is not here. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "disco": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "--o---o---o---o-"
+    ],
+    "full": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-ohh-ohh-ohh-oh",
+      "----c-------c---"
+    ],
+    "hats": [
+      "",
+      "",
+      "h-ohh-ohh-ohh-oh"
+    ],
+    "fill": [
+      "k---k---k---k---",
+      "----s---s-s-s-ss",
+      "--o---o---o---o-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Sequence in C",
+      "bars": 16,
+      "line": 0,
+      "beat": "disco",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0,
+          0
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "D sharp",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "transpose": 3,
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.7
+        ],
+        "envMod": [
+          0.2,
+          0.8
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "F",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "transpose": 5,
+      "knobs": {
+        "envMod": [
+          0.8,
+          0.95
+        ]
+      }
+    },
+    {
+      "name": "G",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "fill": "fill",
+      "transpose": 7,
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Break in C",
+      "bars": 8,
+      "line": 0,
+      "beat": "hats",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.4
+        ],
+        "decay": [
+          0.5,
+          0.75
+        ],
+        "resonance": [
+          0,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "Return in C",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "D sharp again",
+      "bars": 4,
+      "line": 0,
+      "beat": "full",
+      "transpose": 3
+    },
+    {
+      "name": "F again",
+      "bars": 4,
+      "line": 0,
+      "beat": "full",
+      "transpose": 5
+    },
+    {
+      "name": "G again",
+      "bars": 4,
+      "line": 0,
+      "beat": "full",
+      "transpose": 7,
+      "knobs": {
+        "accent": [
+          0.7,
+          0.9
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "F last",
+      "bars": 4,
+      "line": 0,
+      "beat": "full",
+      "fill": "fill",
+      "transpose": 5
+    },
+    {
+      "name": "Outro in C",
+      "bars": 8,
+      "line": 0,
+      "beat": "disco",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.3
+        ],
+        "resonance": [
+          0.3,
+          0
+        ],
+        "decay": [
+          0.75,
+          0.5
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "name": "Planetary Assault Systems - In From The Night",
+  "id": "in-from-the-night-demo",
+  "source": "Planetary Assault System - In From The Night",
+  "title": "In From The Night",
+  "author": "Planetary Assault Systems",
+  "bpm": 132,
+  "bpmEstimate": true,
+  "description": "A line with no accents and no slides, treated as a techno loop: TR-909 kick, a rimshot figure, straight sixteenth hats and an eighth-note ride. The filter does the work, opening in three steps with one kickless stretch. Knob values and drum levels are ours and not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "rim": [
+      "k---k---k---k---",
+      "",
+      "",
+      "--r--r----r--r--"
+    ],
+    "loop": [
+      "k---k---k---k---",
+      "",
+      "hhhhhhhhhhhhhhhh",
+      "--r--r----r--r--"
+    ],
+    "ride": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhhhhhhhhhhhhhhh",
+      "R-R-R-R-R-R-R-R-"
+    ],
+    "nokick": [
+      "",
+      "",
+      "hhhhhhhhhhhhhhhh",
+      "--r--r----r--r--"
+    ],
+    "fill": [
+      "k---k---k---kkkk",
+      "",
+      "hhhhhhhhhhhhhhhh",
+      "--r--r--t-t-m-ll"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 8,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Rimshots",
+      "bars": 4,
+      "line": null,
+      "beat": "rim"
+    },
+    {
+      "name": "Loop in",
+      "bars": 16,
+      "line": 0,
+      "beat": "rim",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.2
+        ],
+        "decay": 0.3,
+        "volume": [
+          0.7,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Hats",
+      "bars": 16,
+      "line": 0,
+      "beat": "loop",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.65
+        ],
+        "envMod": [
+          0.2,
+          0.7
+        ],
+        "resonance": [
+          0.35,
+          0.6
+        ],
+        "decay": [
+          0.3,
+          0.35
+        ],
+        "volume": [
+          0.8,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Ride",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "knobs": {
+        "cutoff": [
+          0.65,
+          0.85
+        ],
+        "resonance": [
+          0.6,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "No kick",
+      "bars": 8,
+      "line": 0,
+      "beat": "nokick",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.5
+        ],
+        "decay": [
+          0.35,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.95
+        ],
+        "envMod": [
+          0.7,
+          0.9
+        ],
+        "volume": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Strip",
+      "bars": 8,
+      "line": 0,
+      "beat": "loop",
+      "knobs": {
+        "resonance": [
+          0.8,
+          0.6
+        ],
+        "decay": [
+          0.7,
+          0.35
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "rim",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.1
+        ]
+      }
+    }
+  ]
+}
