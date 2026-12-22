@@ -29,6 +29,9 @@ function select(flags: string[], ...files: string[]): { files: string[]; err: st
 
 const affected = (...files: string[]): string[] => select([], ...files).files;
 
+/** The import guard of the API server runs on every src/ change; the rest must be siblings. */
+const GUARD = 'src/lib/import/__tests__/serverImportsStayLeaf.test.ts';
+
 describe('hook affected-test selection: siblings only', () => {
   it('a source file selects its sibling __tests__ suites', () => {
     expect(affected('src/stores/useDJStore.ts')).toContain('src/stores/__tests__/useDJStore.test.ts');
@@ -37,12 +40,12 @@ describe('hook affected-test selection: siblings only', () => {
   it('a shared module selects only its siblings, not its ~87 importers', () => {
     const picked = affected('src/stores/useDJStore.ts');
     expect(picked.length).toBeLessThan(10);
-    expect(picked.every((f) => f.startsWith('src/stores/'))).toBe(true);
+    expect(picked.filter((f) => f !== GUARD && !f.startsWith('src/stores/'))).toEqual([]);
   });
 
   it('a test in another folder that imports or reads a file is left to CI', () => {
     const picked = affected('src/engine/dj/DJTrackLoader.ts');
-    expect(picked.every((f) => f.startsWith('src/engine/dj/'))).toBe(true);
+    expect(picked.filter((f) => f !== GUARD && !f.startsWith('src/engine/dj/'))).toEqual([]);
   });
 
   it('a changed test file still runs itself', () => {

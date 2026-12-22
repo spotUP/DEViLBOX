@@ -234,11 +234,13 @@ affected_tests() {
 for sha in $SHAS; do
   materialise "$sha"
   base="$(base_of "$sha")"
-  run_step "type-check"      in_snapshot npm run --silent type-check
+  # The queue picks the lane from the command text, and a type-check named there runs beside a build.
+  # This one takes about 3.8 GB, so its name goes in through the environment: build lane, one at a time.
+  GATE_SCRIPT=type-check run_step "type-check" in_snapshot ${QUEUE[@]+"${QUEUE[@]}"} sh -c 'npm run --silent "$GATE_SCRIPT"'
   if [ -n "$base" ]; then
     run_step "affected tests"  affected_tests "$base" "$sha"
   else
-    run_step "test:ci (no remote base)" in_snapshot npm run --silent test:ci
+    run_step "test:ci (no remote base)" in_snapshot ${QUEUE[@]+"${QUEUE[@]}"} npm run test:ci --silent
   fi
   cleanup_snapshot
 done

@@ -95,6 +95,15 @@ prune_snapshots() {
 snapshot_env() { env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES "$@"; }
 in_snapshot() { ( cd "$SNAP" && snapshot_env "$@" ); }
 
+# Prefix for every heavy command a hook starts: the machine-wide build queue (one test run and one
+# build at a time, held while the Mac is short of CPU or memory). Empty where the queue is not
+# installed (CI, other machines), and inside a vitest run: the hook suites already hold the queue's
+# test lane, so a nested job would wait for itself for ever.
+QUEUE=()
+if [ -x "${HOME:-}/.claude/bin/buildq" ] && [ -z "${VITEST:-}" ]; then
+  QUEUE=("$HOME/.claude/bin/buildq" --purpose "devilbox: git hook" --)
+fi
+
 # Runs test suites in the snapshot, each under the vitest config that includes it:
 # server/ suites from server/ under server/vitest.config.ts, all others under the
 # root vite.config.ts. Usage: run_vitest_suites [vitest flags...] -- <repo paths...>
@@ -113,10 +122,10 @@ run_vitest_suites() {
     esac
   done
   if [ ${#src[@]} -gt 0 ]; then
-    in_snapshot ./node_modules/.bin/vitest run --config vite.config.ts ${flags[@]+"${flags[@]}"} "${src[@]}" || rc=1
+    in_snapshot ${QUEUE[@]+"${QUEUE[@]}"} ./node_modules/.bin/vitest run --config vite.config.ts ${flags[@]+"${flags[@]}"} "${src[@]}" || rc=1
   fi
   if [ ${#srv[@]} -gt 0 ]; then
-    ( cd "$SNAP/server" && snapshot_env ../node_modules/.bin/vitest run --config vitest.config.ts ${flags[@]+"${flags[@]}"} "${srv[@]}" ) || rc=1
+    ( cd "$SNAP/server" && snapshot_env ${QUEUE[@]+"${QUEUE[@]}"} ../node_modules/.bin/vitest run --config vitest.config.ts ${flags[@]+"${flags[@]}"} "${srv[@]}" ) || rc=1
   fi
   return $rc
 }
