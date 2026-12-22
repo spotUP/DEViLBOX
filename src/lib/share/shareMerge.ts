@@ -41,6 +41,22 @@ const sortKeys = (_k: string, v: unknown): unknown =>
     : v;
 export const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a, sortKeys) === JSON.stringify(b, sortKeys);
 
+/**
+ * Is `mine` still the song `base` was shared from? True when at least half of the base's filled
+ * cells are unchanged at the same place; merging into any other song would only damage it.
+ */
+export function isSameSong(base: MergeSong, mine: MergeSong): boolean {
+  let filled = 0;
+  let kept = 0;
+  base.patterns.forEach((p, pi) => p.channels.forEach((c, ci) => c.rows.forEach((cell, r) => {
+    if (!cell.note && !cell.instrument) return;
+    filled++;
+    const m = mine.patterns[pi]?.channels[ci]?.rows[r];
+    if (m && m.note === cell.note && m.instrument === cell.instrument) kept++;
+  })));
+  return filled > 0 && kept * 2 >= filled;
+}
+
 type Pick3<T> = { value: T; conflict: boolean; fromTheirs: boolean };
 
 function pick3<T>(base: T, mine: T, theirs: T): Pick3<T> {

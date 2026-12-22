@@ -71,11 +71,15 @@ export async function sendChangesBack(): Promise<void> {
   }
 }
 
+const LIVE_SHARE_BASE = 'https://devilbox.uprough.net/';
+/** A link made on a dev machine must open for the person who gets it: name the live site (shareApi stores it there too). */
+const shareBase = (): string => (IS_LOCAL_HOST ? LIVE_SHARE_BASE : `${window.location.origin}${window.location.pathname}`);
+
 /** Copy Author Link: a link holding the newest share's owner key, so the inbox opens on another device. */
 export async function copyAuthorLink(): Promise<void> {
   const last = Object.entries(ownerKeys()).pop();
   if (!last) { notify.error('Share a song first; the author link belongs to a link you made.'); return; }
-  const link = `${window.location.origin}${window.location.pathname}#author=${last[0]}.${last[1]}`;
+  const link = `${shareBase()}#author=${last[0]}.${last[1]}`;
   try {
     await navigator.clipboard.writeText(link);
     notify.success('Author link copied. Keep it private: it opens your inbox.');
@@ -94,13 +98,10 @@ export function openAuthorHash(hash: string): boolean {
 }
 
 /** Build the link for the song as currently edited. Throws a readable Error when it cannot be shared. */
-const LIVE_SHARE_BASE = 'https://devilbox.uprough.net/';
-
 export async function buildShareLink(): Promise<{ link: string; warnings: string[] }> {
   const { song, warnings } = await currentSong();
   const container = packShare(song);
-  // A link made on a dev machine must open for the person who gets it: name the live site (shareApi stores it there too).
-  const base = IS_LOCAL_HOST ? LIVE_SHARE_BASE : `${window.location.origin}${window.location.pathname}`;
+  const base = shareBase();
   const inline = inlineFragment(container);
   if (inline) {
     // Small songs are uploaded too, so the link also names a server copy; the inline data opens first.
@@ -119,6 +120,18 @@ export async function buildShareLink(): Promise<{ link: string; warnings: string
   return { link: `${base}#share=${storedFragment(id)}`, warnings };
 }
 
+/** Open an unpacked shared song (no autoplay); the caller shows the Play prompt. openSong saves the song it replaces as a revision. */
+export async function openSharedSong(song: ShareSong): Promise<void> {
+  const companions = new Map(song.companions.map((c) => [c.name, c.bytes.slice().buffer as ArrayBuffer]));
+  const result = await openSong(
+    { kind: 'bytes', name: song.name, bytes: song.bytes.slice().buffer as ArrayBuffer, companions },
+    { origin: 'share' },
+  );
+  if (!result.ok) throw new Error(result.error);
+  // The sharer's dub bus and Auto Dub; a link without them leaves the listener's own.
+  if (song.dub) (await import('@/lib/song/applySong')).applyDubExtras(song.dub);
+}
+
 /** Open the song a location hash points at (no autoplay), then show the Play prompt. False when the hash is no share link. */
 export async function openShareHash(hash: string): Promise<boolean> {
   const ref = parseShareHash(hash);
@@ -127,15 +140,9 @@ export async function openShareHash(hash: string): Promise<boolean> {
   try {
     const container = ref.mode === 'inline' ? ref.container : await downloadShare(ref.id);
     const song = unpackShare(container);
-    const companions = new Map(song.companions.map((c) => [c.name, c.bytes.slice().buffer as ArrayBuffer]));
-    const result = await openSong(
-      { kind: 'bytes', name: song.name, bytes: song.bytes.slice().buffer as ArrayBuffer, companions },
-      { origin: 'share' },
-    );
-    if (!result.ok) throw new Error(result.error);
-    // The sharer's dub bus and Auto Dub; a link without them leaves the listener's own.
-    if (song.dub) (await import('@/lib/song/applySong')).applyDubExtras(song.dub);
+    await openSharedSong(song);
     openedFromShare = ref.id ? { id: ref.id, generation: currentSongGeneration() } : undefined;
+    // After openedFromShare: the prompt's change is what re-renders the Send Changes Back item.
     useSharePromptStore.getState().show(song.name);
     return true;
   } finally {

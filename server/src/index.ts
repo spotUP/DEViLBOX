@@ -6,7 +6,6 @@
 import 'dotenv/config';
 
 import express from 'express';
-import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import authRoutes from './routes/auth';
 import filesRoutes from './routes/files';
@@ -22,6 +21,7 @@ import { createAiGuards, trustProxyHops } from './ai/limits';
 import analysisRoutes from './routes/analysis';
 import renderRoutes from './routes/render';
 import djsetsRoutes from './routes/djsets';
+import { applyCors } from './middleware/cors';
 import shareRoutes, { sweepExpiredShares, SHARE_SWEEP_MS } from './routes/share';
 import playlistsRoutes from './routes/playlists';
 import ratingsRoutes from './routes/ratings';
@@ -48,21 +48,7 @@ export const app = express();
 const PORT = process.env.PORT || 3001;
 
 // Middleware
-function parseCorsOrigin(envVal: string | undefined): string | string[] | RegExp {
-  if (!envVal || envVal === '*') return '*';
-  // Support comma-separated list for multiple dev ports
-  const parts = envVal.split(',').map(s => s.trim()).filter(Boolean);
-  return parts.length === 1 ? parts[0] : parts;
-}
-
-// Shares made in a developer's localhost tab are stored here, because the link
-// they get names this site. The routes are anonymous and need no cookies.
-const corsOrigin = parseCorsOrigin(process.env.CORS_ORIGIN);
-app.use('/api/share', cors({ origin: corsOrigin === '*' ? '*' : [/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/, ...[corsOrigin].flat()] }));
-app.use(cors({
-  origin: corsOrigin,
-  credentials: true
-}));
+applyCors(app, process.env.CORS_ORIGIN);
 // Proxies in front (TRUST_PROXY_HOPS, see trustProxyHops): req.ip must be the
 // visitor, not the last proxy, because the AI rate limits are per IP.
 app.set('trust proxy', trustProxyHops());

@@ -45,7 +45,7 @@ import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { SharePrompt } from '@components/share/SharePrompt';
 import { ShareReview } from '@components/share/ShareReview';
 import { openShareHash, openAuthorHash } from '@lib/share/shareService';
-import { refreshShareInbox } from '@lib/share/shareInbox';
+import { watchShareInbox } from '@lib/share/shareInbox';
 import { UpdateNotification } from '@components/ui/UpdateNotification';
 import { SynthErrorDialog } from '@components/ui/SynthErrorDialog';
 import { USBSIDWizard } from '@components/dialogs/USBSIDWizard';
@@ -292,8 +292,8 @@ function App() {
   // A #share= link opens its song (no autoplay); SharePrompt then offers Play.
   useEffect(() => {
     if (openAuthorHash(window.location.hash)) notify.success('Author link opened. Changes sent to your shared songs will show up here.');
-    void refreshShareInbox();
     void openShareHash(window.location.hash).catch((e: unknown) => notify.error(e instanceof Error ? e.message : 'Could not open the share link.'));
+    return watchShareInbox();
   }, []);
 
   // Cloud sync: pull on login, push on local mutations

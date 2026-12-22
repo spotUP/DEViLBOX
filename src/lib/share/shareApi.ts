@@ -34,10 +34,11 @@ export async function uploadReply(shareId: string, container: Uint8Array): Promi
 
 export interface ReplyInfo { id: string; size: number; createdAt: number }
 
-/** The replies waiting on one share; empty when the share is gone or the key is wrong. */
-export async function listReplies(shareId: string, ownerKey: string): Promise<ReplyInfo[]> {
+/** The replies waiting on one share; null when the share is gone or the key is wrong. Throws when the server fails. */
+export async function listReplies(shareId: string, ownerKey: string): Promise<ReplyInfo[] | null> {
   const res = await fetch(`${SHARE_API_URL}/share/${encodeURIComponent(shareId)}/replies`, { headers: ownerHeaders(ownerKey) });
-  if (!res.ok) return [];
+  if (res.status === 403) return null;
+  if (!res.ok) throw new Error(`Checking for sent back changes failed (${res.status}).`);
   return ((await res.json()) as { replies: ReplyInfo[] }).replies;
 }
 
@@ -48,5 +49,7 @@ export async function downloadReply(shareId: string, replyId: string, ownerKey: 
 }
 
 export async function dismissReply(shareId: string, replyId: string, ownerKey: string): Promise<void> {
-  await fetch(`${SHARE_API_URL}/share/${encodeURIComponent(shareId)}/replies/${encodeURIComponent(replyId)}`, { method: 'DELETE', headers: ownerHeaders(ownerKey) });
+  const res = await fetch(`${SHARE_API_URL}/share/${encodeURIComponent(shareId)}/replies/${encodeURIComponent(replyId)}`, { method: 'DELETE', headers: ownerHeaders(ownerKey) });
+  // 403 and 404: the share or the reply is already gone, which is what was asked for.
+  if (!res.ok && res.status !== 403 && res.status !== 404) throw new Error(`Deleting the changes failed (${res.status}).`);
 }

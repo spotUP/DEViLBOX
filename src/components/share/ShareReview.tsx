@@ -3,19 +3,26 @@ import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { ModalFooter } from '@components/ui/ModalFooter';
 import { Button } from '@components/ui/Button';
-import { applyReview, closeReview, pickAll, pickSide, useShareInboxStore } from '@lib/share/shareInbox';
+import { applyReview, closeReview, deleteReply, openTheirVersion, pickAll, pickSide, useShareInboxStore } from '@lib/share/shareInbox';
 
 /** Glue: the review of one reply. Merging and applying live in shareInbox. */
 export const ShareReview: React.FC = () => {
   const review = useShareInboxStore((s) => s.review);
   if (!review) return null;
-  const { conflicts, picks, appliedFromTheirs } = review;
+  const { conflicts, picks, appliedFromTheirs, merge } = review;
   return (
     <Modal isOpen onClose={closeReview} size="lg">
       <ModalHeader title="Changes sent back to you" onClose={closeReview} />
       <div className="p-4 flex flex-col gap-3 text-sm text-text-primary">
-        <span>{appliedFromTheirs} changes apply without a clash.</span>
-        {conflicts.length === 0 ? (
+        <span>
+          {merge
+            ? `Merge into the open song: ${appliedFromTheirs} changes apply without a clash.`
+            : 'The open song is not the one you shared, so the changes cannot be merged into it. Open their version, or open your song and review again.'}
+        </span>
+        <span className="text-text-secondary">
+          Open Their Version replaces the open song; the open song is saved as a revision first. The changes stay on the server until you delete them or they expire.
+        </span>
+        {!merge ? null : conflicts.length === 0 ? (
           <span className="text-text-secondary">No conflicts.</span>
         ) : (
           <>
@@ -38,7 +45,9 @@ export const ShareReview: React.FC = () => {
       </div>
       <ModalFooter>
         <Button variant="ghost" onClick={closeReview}>Cancel</Button>
-        <Button variant="primary" onClick={() => void applyReview()}>Apply</Button>
+        <Button variant="danger" onClick={() => void deleteReply()}>Delete Changes</Button>
+        <Button variant={merge ? 'default' : 'primary'} onClick={() => void openTheirVersion()}>Open Their Version</Button>
+        {merge && <Button variant="primary" onClick={() => void applyReview()}>Merge</Button>}
       </ModalFooter>
     </Modal>
   );

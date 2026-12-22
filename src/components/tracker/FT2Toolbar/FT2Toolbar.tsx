@@ -21,7 +21,7 @@ import { useTrackerStore, useTransportStore, useProjectStore, useInstrumentStore
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '@stores/useNotificationStore';
 import { shareCurrentSong, sendChangesBack, copyAuthorLink, canSendBack } from '@lib/share/shareService';
-import { startReview, useShareInboxStore } from '@lib/share/shareInbox';
+import { reviewNextReply, useShareInboxStore } from '@lib/share/shareInbox';
 import { useSharePromptStore } from '@lib/share/sharePromptStore';
 import { SONG_FILE_ACCEPT, SONG_FILE_EXTENSION } from '@lib/uprough/songFile';
 import { renderSong } from '@lib/uprough/generateClient';
@@ -187,6 +187,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   // Re-render triggers for canSendBack(): a song load, and the Play prompt shown right after a share opens.
   useSharePromptStore((s) => s.name);
   const waitingReplies = useShareInboxStore((s) => s.waiting);
+  const newReplies = waitingReplies.filter((r) => !r.handled).length;
   const inboxBusy = useShareInboxStore((s) => s.busy);
   const [showNibbles, setShowNibbles] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
@@ -619,8 +620,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         Share <ChevronDown size={12} />
       </DropdownButton>
       {waitingReplies.length > 0 && (
-        <Button variant="primary" size="sm" disabled={inboxBusy} onClick={() => void startReview(waitingReplies[0])}>
-          {waitingReplies.length} {waitingReplies.length === 1 ? 'change' : 'changes'} waiting
+        <Button variant="primary" size="sm" disabled={inboxBusy} onClick={() => void reviewNextReply()}>
+          {newReplies > 0 ? `${newReplies} ${newReplies === 1 ? 'change' : 'changes'} waiting` : 'Received Changes'}
         </Button>
       )}
       <Button variant="ghost" size="sm" onClick={handleUndo} disabled={!canUndo()} title="Undo (Ctrl+Z)">Undo</Button>
