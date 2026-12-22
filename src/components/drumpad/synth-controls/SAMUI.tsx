@@ -7,6 +7,7 @@ import React, { useCallback } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { SAM_PRESETS } from '@constants/samPresets';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 interface SAMUIProps {
   config: InstrumentConfig;
@@ -49,7 +50,7 @@ export const SAMUI: React.FC<SAMUIProps> = ({ config, onChange }) => {
           onChange={(val) => handlePresetChange(parseInt(val))}
           placeholder="Select a preset..."
           zIndex={100000}
-          options={SAM_PRESETS.map((preset, idx) => ({ value: String(idx), label: preset.name || `Preset ${idx + 1}` }))}
+          options={presetIndexOptions(SAM_PRESETS.map((preset, idx) => ({ name: preset.name || `Preset ${idx + 1}` })))}
         />
       </div>
 

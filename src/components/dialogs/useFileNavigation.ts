@@ -9,7 +9,6 @@ import {
   requestDirectoryAccess,
   getCurrentDirectory,
   listDirectory,
-  readFile,
   writeFile,
   createFile,
   deleteFile,
@@ -107,11 +106,6 @@ export const TRACKER_EXTENSIONS = [
   '.sng', '.tiny', '.one', '.two',
 ];
 
-// Binary file formats that need ArrayBuffer loading (not JSON).
-// Only .json, .xml, and .xt are text — everything else is binary.
-// This avoids maintaining an ever-growing whitelist of 200+ format extensions.
-const TEXT_EXTENSIONS = ['.json', '.xml', '.xt'];
-
 export function isTrackerModule(filename: string): boolean {
   const lower = filename.toLowerCase();
   const ext = lower.slice(lower.lastIndexOf('.'));
@@ -124,12 +118,6 @@ export function isTrackerModule(filename: string): boolean {
   }
   return false;
 }
-
-function isBinaryFile(filename: string): boolean {
-  const ext = filename.toLowerCase().slice(filename.lastIndexOf('.'));
-  return !TEXT_EXTENSIONS.includes(ext);
-}
-
 
 interface UseFileNavigationOptions {
   isOpen: boolean;
@@ -541,22 +529,9 @@ export function useFileNavigation({
         });
         if (handles.length > 0) {
           const file = await handles[0].getFile();
-          const filename = file.name;
-          
-          if (isBinaryFile(filename)) {
-            if (onLoadTrackerModule) {
-              const buffer = await file.arrayBuffer();
-              await onLoadTrackerModule(buffer, filename);
-              onClose();
-            } else {
-              throw new Error('Binary file loading not supported');
-            }
-          } else {
-            const content = await file.text();
-            const data = JSON.parse(content);
-            onLoad(data, filename);
-            onClose();
-          }
+          if (!onLoadTrackerModule) throw new Error('File loading not supported');
+          await onLoadTrackerModule(await file.arrayBuffer(), file.name);
+          onClose();
         }
       } else {
         const input = document.createElement('input');
@@ -565,17 +540,8 @@ export function useFileNavigation({
         input.onchange = async (e) => {
           const file = (e.target as HTMLInputElement).files?.[0];
           if (file) {
-            const filename = file.name;
-            if (isBinaryFile(filename)) {
-              if (onLoadTrackerModule) {
-                const buffer = await file.arrayBuffer();
-                await onLoadTrackerModule(buffer, filename);
-                onClose();
-              }
-            } else {
-              const content = await file.text();
-              const data = JSON.parse(content);
-              onLoad(data, filename);
+            if (onLoadTrackerModule) {
+              await onLoadTrackerModule(await file.arrayBuffer(), file.name);
               onClose();
             }
           }
@@ -634,98 +600,60 @@ export function useFileNavigation({
         return;
       }
 
-      // Check if this is a binary file (tracker module, .sqs/.seq, etc.)
-      if (isBinaryFile(selectedFile.name)) {
-        if (!onLoadTrackerModule) {
-          throw new Error('Binary file loading not supported');
-        }
+      if (!onLoadTrackerModule) {
+        throw new Error('File loading not supported');
+      }
 
-        let buffer!: ArrayBuffer;
+      let buffer!: ArrayBuffer;
 
-        if (selectedFile.source === 'filesystem') {
-          if (hasElectronFS() && window.electron?.fs && selectedFile.path) {
-            buffer = await window.electron.fs.readFile(selectedFile.path);
-          } else if (selectedFile.path) {
-            // Try static file first (bundled in deploy, works on all platforms including iOS),
-            // then fall back to server API for files only available on the backend.
-            let loaded = false;
-            if (await isManifestAvailable()) {
-              try {
-                buffer = await readStaticFile(selectedFile.path);
-                loaded = true;
-              } catch {
-                /* not in static bundle */
-              }
-            }
-            if (!loaded && hasServerFS) {
-              try {
-                buffer = await readServerFile(selectedFile.path);
-                loaded = true;
-                console.log('[FileNav] Server file loaded:', buffer.byteLength, 'bytes');
-              } catch (e) {
-                console.warn('[FileNav] Server file failed:', e instanceof Error ? e.message : e);
-              }
-            }
-            if (!loaded && selectedFile.handle) {
-              const file = await (selectedFile.handle as FileSystemFileHandle).getFile();
-              buffer = await file.arrayBuffer();
+      if (selectedFile.source === 'filesystem') {
+        if (hasElectronFS() && window.electron?.fs && selectedFile.path) {
+          buffer = await window.electron.fs.readFile(selectedFile.path);
+        } else if (selectedFile.path) {
+          // Try static file first (bundled in deploy, works on all platforms including iOS),
+          // then fall back to server API for files only available on the backend.
+          let loaded = false;
+          if (await isManifestAvailable()) {
+            try {
+              buffer = await readStaticFile(selectedFile.path);
               loaded = true;
+            } catch {
+              /* not in static bundle */
             }
-            if (!loaded) {
-              throw new Error('Cannot read tracker module');
+          }
+          if (!loaded && hasServerFS) {
+            try {
+              buffer = await readServerFile(selectedFile.path);
+              loaded = true;
+              console.log('[FileNav] Server file loaded:', buffer.byteLength, 'bytes');
+            } catch (e) {
+              console.warn('[FileNav] Server file failed:', e instanceof Error ? e.message : e);
             }
-          } else if (selectedFile.handle) {
+          }
+          if (!loaded && selectedFile.handle) {
             const file = await (selectedFile.handle as FileSystemFileHandle).getFile();
             buffer = await file.arrayBuffer();
-          } else {
+            loaded = true;
+          }
+          if (!loaded) {
             throw new Error('Cannot read tracker module');
           }
+        } else if (selectedFile.handle) {
+          const file = await (selectedFile.handle as FileSystemFileHandle).getFile();
+          buffer = await file.arrayBuffer();
         } else {
           throw new Error('Cannot read tracker module');
         }
-
-        // Auto-discover companion files (e.g. mdat.* → smpl.*, mfp.* → smp.*,
-        // or a SunTronic module's external instr/ samples).
-        const companions = selectedFile.path
-          ? await acquireNeighbourCompanions(selectedFile.name, selectedFile.path.slice(0, selectedFile.path.lastIndexOf('/') + 1), buffer)
-          : undefined;
-        await onLoadTrackerModule(buffer, selectedFile.name, companions);
-        onClose();
-        return;
-      }
-
-      // Load file content
-      let data: object | string;
-      const isXmlFile = selectedFile.name.toLowerCase().endsWith('.xml');
-
-      if (hasElectronFS() && window.electron?.fs && selectedFile.path) {
-        const buffer = await window.electron.fs.readFile(selectedFile.path);
-        const text = new TextDecoder().decode(buffer);
-        data = isXmlFile ? text : JSON.parse(text);
-      } else if (selectedFile.path) {
-        // Try static first, then server API (same priority as binary files)
-        let buffer: ArrayBuffer | null = null;
-        if (await isManifestAvailable()) {
-          try { buffer = await readStaticFile(selectedFile.path); } catch { /* not in static bundle */ }
-        }
-        if (!buffer && hasServerFS) {
-          try { buffer = await readServerFile(selectedFile.path); } catch { /* server doesn't have it */ }
-        }
-        if (!buffer) throw new Error('Cannot read file');
-        const text = new TextDecoder().decode(buffer);
-        data = isXmlFile ? text : JSON.parse(text);
-      } else if (selectedFile.handle) {
-        const content = await readFile(selectedFile.handle as FileSystemFileHandle);
-        data = isXmlFile ? content : JSON.parse(content);
-      } else if (selectedFile.path && await isManifestAvailable()) {
-        const buffer = await readStaticFile(selectedFile.path);
-        const text = new TextDecoder().decode(buffer);
-        data = isXmlFile ? text : JSON.parse(text);
       } else {
-        throw new Error('Cannot read file');
+        throw new Error('Cannot read tracker module');
       }
 
-      onLoad(data as object, selectedFile.name);
+      // Auto-discover companion files (e.g. mdat.* → smpl.*, mfp.* → smp.*,
+      // or a SunTronic module's external instr/ samples).
+      const companions = selectedFile.path
+        ? await acquireNeighbourCompanions(selectedFile.name, selectedFile.path.slice(0, selectedFile.path.lastIndexOf('/') + 1), buffer)
+        : undefined;
+      await onLoadTrackerModule(buffer, selectedFile.name, companions);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load file');

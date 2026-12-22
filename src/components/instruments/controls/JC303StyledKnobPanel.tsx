@@ -17,6 +17,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { useVisualizationAnimation } from '@/hooks/useVisualizationAnimation';
 import { CURRENT_VERSION } from '@generated/changelog';
 import { clearPlot, plotDisplay, plotInk, plotInkAlpha } from '@components/visualization/plotDisplay';
+import { byName } from '@lib/presets/presetGroups';
 
 interface JC303StyledKnobPanelProps {
   config: TB303Config;
@@ -822,7 +823,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
           </div>}
           <div className="flex flex-col">
             <label className="text-[8px] font-bold text-text-muted mb-1">PRESET</label>
-            <CustomSelect value={presetMenu?.value ?? shownPreset} onChange={(v) => { if (presetMenu) { presetMenu.onSelect(v); return; } const p = TB303_PRESETS.find(pr => pr.name === v); if (p) { setLoadedPreset({ id: instrumentId, name: v }); if (onPresetLoad) { onPresetLoad(p); } else if (p.tb303) { onChange(p.tb303 as Partial<TB303Config>); } } }} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={presetMenu?.options ?? TB303_PRESETS.map((p) => ({ value: p.name ?? '', label: `${p.name ?? ''}${p.effects?.length ? ` [${p.effects.length} FX]` : ''}` }))} />
+            <CustomSelect value={presetMenu?.value ?? shownPreset} onChange={(v) => { if (presetMenu) { presetMenu.onSelect(v); return; } const p = TB303_PRESETS.find(pr => pr.name === v); if (p) { setLoadedPreset({ id: instrumentId, name: v }); if (onPresetLoad) { onPresetLoad(p); } else if (p.tb303) { onChange(p.tb303 as Partial<TB303Config>); } } }} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={presetMenu?.options ?? [...TB303_PRESETS].sort(byName).map((p) => ({ value: p.name ?? '', label: `${p.name ?? ''}${p.effects?.length ? ` [${p.effects.length} FX]` : ''}` }))} />
           </div>
         </div>
         {/* Waveform Scope + Filter Response */}

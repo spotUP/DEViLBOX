@@ -7,6 +7,7 @@ import React, { useCallback } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { V2_SPEECH_PRESETS } from '@constants/v2FactoryPresets/speech';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 interface V2SpeechUIProps {
   config: InstrumentConfig;
@@ -47,7 +48,7 @@ export const V2SpeechUI: React.FC<V2SpeechUIProps> = ({ config, onChange }) => {
           onChange={(val) => handlePresetChange(parseInt(val))}
           placeholder="Select a preset..."
           zIndex={100000}
-          options={V2_SPEECH_PRESETS.map((preset, idx) => ({ value: String(idx), label: preset.name || `Preset ${idx + 1}` }))}
+          options={presetIndexOptions(V2_SPEECH_PRESETS.map((preset, idx) => ({ name: preset.name || `Preset ${idx + 1}` })))}
         />
       </div>
 

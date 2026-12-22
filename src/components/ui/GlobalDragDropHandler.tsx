@@ -12,10 +12,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload } from 'lucide-react';
 import { isSupportedFormat, isSupportedByHeader } from '@lib/import/FormatRegistry';
-import { isSpeedySystemFormat } from '@lib/import/formats/SpeedySystemParser';
-import { FILE_DIALOG_EXTENSIONS, PROJECT_JSON_EXTENSIONS } from '@/lib/file/fileDialogExtensions';
+import { FILE_DIALOG_EXTENSIONS, PROJECT_JSON_EXTENSIONS, isCompanionFile, isCompanionOnly } from '@/lib/file/fileDialogExtensions';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
-import { presetFileExtensions } from '@/lib/presetImport';
 
 interface GlobalDragDropHandlerProps {
   onFileLoaded: (file: File) => Promise<void>;
@@ -25,27 +23,12 @@ interface GlobalDragDropHandlerProps {
   children: React.ReactNode;
 }
 
-// Everything the file dialog opens, plus the files only a drop imports
-const SUPPORTED_EXTENSIONS = new Set([
-  ...FILE_DIALOG_EXTENSIONS,
-  // DEViLBOX instruments
-  '.dbi',
-  // SunVox patches and projects
-  '.sunsynth', '.sunvox',
-  // Behringer TD-3 patterns
-  '.sqs', '.seq',
-  // Audio samples
-  '.wav', '.mp3', '.ogg', '.flac', '.aiff', '.aif', '.m4a', '.iff', '.8svx',
-  // Synth preset files (DX7 / CZ SysEx, ...)
-  ...presetFileExtensions(),
-]);
-
 const extensionOf = (filename: string): string => filename.slice(filename.lastIndexOf('.')).toLowerCase();
 
 function isSupportedFile(filename: string): boolean {
   const lower = filename.toLowerCase();
-  const ext = extensionOf(filename);
-  if (SUPPORTED_EXTENSIONS.has(ext)) return true;
+  // endsWith, not the last dot: some extensions are two parts (.tfmx1.5).
+  if (FILE_DIALOG_EXTENSIONS.some((e) => lower.endsWith(e))) return true;
   // Also check prefix-based formats (e.g. sog.*, mcmd.*, hip.*)
   return isSupportedFormat(lower);
 }
@@ -73,21 +56,6 @@ async function pickMainFile(dropped: File[]): Promise<File | undefined> {
     } catch { /* unreadable candidate — skip */ }
   }
   return companion.includes(true) ? undefined : candidates.find(isProjectJson);
-}
-
-// Sonix instrument (.instr / .ss) and tech-routine (.tech — FORM/MIDI/SampledSound/
-// Synthesis) files are companions of a .smus/.snx/.tiny song, never standalone modules.
-// Never pick them as the main file or load them on their own — they'd fail (e.g. UADE
-// "could not play: MIDI.tech") and steal the load from the real song. They still travel
-// as companions so the Sonix WASM memfs can resolve them.
-export function isCompanionOnly(filename: string): boolean {
-  return /\.(instr|ss|tech)$/i.test(filename);
-}
-
-/** .ss is also the Speedy System song extension, so the content decides which one a file is. */
-async function isCompanionFile(file: File): Promise<boolean> {
-  if (!isCompanionOnly(file.name)) return false;
-  return !(/\.ss$/i.test(file.name) && isSpeedySystemFormat(await file.slice(0, 0x200).arrayBuffer())); // the check reads 272 bytes
 }
 
 async function readFilesFromEntry(entry: FileSystemEntry): Promise<File[]> {

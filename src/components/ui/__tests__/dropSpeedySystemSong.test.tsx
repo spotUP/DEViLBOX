@@ -6,7 +6,7 @@ import { readFileSync } from 'fs';
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { GlobalDragDropHandler } from '../GlobalDragDropHandler';
-import { FILE_DIALOG_EXTENSIONS } from '@/lib/file/fileDialogExtensions';
+import { FILE_DIALOG_EXTENSIONS, isCompanionOnly } from '@/lib/file/fileDialogExtensions';
 import { parseSpeedySystemFile } from '@/lib/import/formats/SpeedySystemParser';
 import { exportSpeedySystem } from '@/lib/export/SpeedySystemExporter';
 import { buildSonixInstrumentConfigs } from '@/lib/import/formats/SonixInstrumentImport';
@@ -84,7 +84,8 @@ describe('the drop route and the file dialog', () => {
   afterEach(cleanup);
 
   it('accept the same extensions', async () => {
-    const names = FILE_DIALOG_EXTENSIONS.map((ext) => `x${ext}`);
+    // .instr and .tech are instruments of a song, never a song on their own.
+    const names = FILE_DIALOG_EXTENSIONS.map((ext) => `x${ext}`).filter((n) => n.endsWith('.ss') || !isCompanionOnly(n));
     expect(names.length).toBeGreaterThan(100);
     for (const name of names) drop(file(name, name.endsWith('.ss') ? SONG : ''));
     await waitFor(() => expect(song.mock.calls.map(([f]) => f.name).sort()).toEqual([...names].sort()));

@@ -19,7 +19,6 @@ import { useInstrumentStore } from '@stores';
 import { useCheeseCutterStore } from '@stores/useCheeseCutterStore';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { isMAMEChipType } from '@constants/chipParameters';
-import { Monitor, Cpu } from 'lucide-react';
 
 // Import the tab content renderers from VisualSynthEditor
 import { renderAllSections } from './VisualSynthEditorContent';
@@ -31,7 +30,7 @@ import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../hardwa
 import { SynthTypeDispatcher, type EditorMode } from './SynthTypeDispatcher';
 import { getInstrumentLayout, getSynthLayout } from '@/constants/synthLayouts';
 
-import { Button } from '../../ui/Button';
+import { Toggle } from '@components/controls/Toggle';
 // ============================================================================
 // SYNTH TYPE CATEGORIZATION HELPERS
 // ============================================================================
@@ -466,20 +465,17 @@ const UnifiedInstrumentEditorBody: React.FC<UnifiedInstrumentEditorProps> = ({
         isBaking={isBaking}
         customHeaderControls={
           hasHardwareGeneric ? (
-            <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-              onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-              className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                uiMode === 'hardware'
-                  ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-                  : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
-              }`}
-              title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-            >
-              {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-              <span className="text-[10px] font-bold uppercase">
-                {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
-              </span>
-            </Button>
+            <span className="flex items-center gap-1.5 text-[11px] text-text-secondary">
+              <Toggle
+                label="Hardware UI"
+                hideLabel
+                size="sm"
+                value={uiMode === 'hardware'}
+                onChange={(on) => setUIMode(on ? 'hardware' : 'simple')}
+                title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
+              />
+              Hardware UI
+            </span>
           ) : undefined
         }
       />

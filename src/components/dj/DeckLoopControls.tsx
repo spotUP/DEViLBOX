@@ -167,7 +167,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
 
   return (
     <div className="flex items-center gap-2 flex-1 min-w-0">
-      {/* Loop ON/OFF toggle — strong ring when active */}
+      {/* Loop ON/OFF toggle */}
       <button
         onClick={handleLoopToggle}
         data-ui="key" data-lit="" aria-pressed={loopActive}
@@ -177,7 +177,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
           active:translate-y-[0.5px]
           ${
             loopActive
-              ? 'bg-accent-primary text-dark-bg ring-2 ring-accent-primary ring-offset-1 ring-offset-dark-bg shadow-glow-sm'
+              ? 'bg-accent-primary text-text-inverse'
               : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
           }
         `}
@@ -197,7 +197,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
               flex items-center justify-center font-mono font-bold
               transition-all duration-75 select-none rounded-l-sm
               ${audioLoopIn !== null
-                ? 'bg-accent-primary/60 text-accent-primary ring-1 ring-accent-primary/50'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover hover:text-text-secondary'
               }
             `}
@@ -213,7 +213,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
               flex items-center justify-center font-mono font-bold
               transition-all duration-75 select-none
               ${audioLoopOut !== null
-                ? 'bg-accent-primary/60 text-accent-primary ring-1 ring-accent-primary/50'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover hover:text-text-secondary'
               }
             `}
@@ -235,7 +235,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
                   transition-all duration-75 select-none
                   ${
                     isThisBar
-                      ? 'bg-accent-primary text-dark-bg ring-1 ring-accent-primary/60'
+                      ? 'bg-accent-primary text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
                   }
                 `}
@@ -272,7 +272,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
                   transition-all duration-75 select-none
                   ${
                     isActive
-                      ? 'bg-accent-primary text-dark-bg ring-1 ring-accent-primary/60'
+                      ? 'bg-accent-primary text-text-inverse'
                       : isSelected
                         ? 'bg-dark-borderLight text-text-primary'
                         : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover hover:text-text-secondary'
@@ -290,7 +290,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
         </div>
       )}
 
-      {/* Slip mode toggle — amber ring when active */}
+      {/* Slip mode toggle */}
       <button
         onClick={handleSlipToggle}
         data-ui="key" data-lit="" aria-pressed={slipEnabled}
@@ -300,7 +300,7 @@ export const DeckLoopControls: React.FC<DeckLoopControlsProps> = ({ deckId }) =>
           active:translate-y-[0.5px]
           ${
             slipEnabled
-              ? 'bg-accent-primary text-text-inverse ring-2 ring-accent-primary ring-offset-1 ring-offset-dark-bg shadow-glow-sm'
+              ? 'bg-accent-primary text-text-inverse'
               : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
           }
         `}

@@ -18,7 +18,15 @@ export interface PresetBank {
   onSelect: (name: string) => boolean;
 }
 
-/** A level of the tree: presets loose at this level, then its child groups (first-seen order). */
+/** Every preset list the app shows is in this order. */
+export const byName = (a: { name?: string }, b: { name?: string }): number =>
+  (a.name ?? '').localeCompare(b.name ?? '', undefined, { numeric: true, sensitivity: 'base' });
+
+/** Index-valued select options of a preset list, shown by name; the value stays the preset's own index. */
+export const presetIndexOptions = (presets: readonly { name: string }[]): { value: string; label: string }[] =>
+  presets.map((p, i) => ({ name: p.name, value: String(i), label: p.name })).sort(byName).map(({ value, label }) => ({ value, label }));
+
+/** A level of the tree: presets loose at this level (by name), then its child groups (first-seen order). */
 export interface PresetGroup<T> {
   label: string;
   items: T[];
@@ -37,8 +45,9 @@ function childGroup<T>(parent: PresetGroup<T>, label: string): PresetGroup<T> {
 /** A level holding a single group and nothing loose is folded into its parent: no one-entry submenus. */
 function fold<T>(g: PresetGroup<T>): PresetGroup<T> {
   const groups = g.groups.map(fold);
+  const items = [...g.items].sort((a, b) => byName(a as { name?: string }, b as { name?: string }));
   if (groups.length === 1 && g.items.length === 0) return { label: g.label, items: groups[0].items, groups: groups[0].groups };
-  return { label: g.label, items: g.items, groups };
+  return { label: g.label, items, groups };
 }
 
 /** Group presets by category > subcategory. Presets without a category stay loose at the root, as before. */

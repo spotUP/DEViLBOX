@@ -7,7 +7,7 @@
 import type { InstrumentPreset, WobbleBassConfig } from '../../types/instrument';
 import { TB303_PRESETS } from '../tb303Presets';
 import { ODIN2_PRESETS, type Odin2PresetEntry } from '../odin2PresetIndex';
-import type { PresetGroupKey } from '@lib/presets/presetGroups';
+import { byName, type PresetGroupKey } from '@lib/presets/presetGroups';
 import { ODIN2_PRESET_PARAM_KEY } from '@engine/vstbridge/odin2Preset';
 import { FURNACE_PRESETS } from '../furnacePresets';
 import { DUB_SIREN_PRESETS } from '../dubSirenPresets';
@@ -301,6 +301,12 @@ export const PRESET_CATEGORIES = {
 };
 
 export type PresetCategory = keyof typeof PRESET_CATEGORIES;
+
+/** A category as the browsers show it: by name, Wobble Bass by genre first. The arrays keep their own order (defaults read it). */
+export function factoryPresetsByName(category: PresetCategory): InstrumentPreset['config'][] {
+  const genre = (p: object) => ({ name: category === 'Wobble Bass' ? getFactoryPresetGroupKey(p)?.category : '' });
+  return [...((PRESET_CATEGORIES[category] ?? []) as InstrumentPreset['config'][])].sort((a, b) => byName(genre(a), genre(b)) || byName(a, b));
+}
 
 // Curated "showcase" presets — the most impressive sound for each synth type.
 // These are picked to immediately demonstrate each synth's character when browsed.

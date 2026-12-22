@@ -15,13 +15,14 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { bass303Plots, type Bass303Group } from '../curves/bass303Curves';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 export interface Bass303ControlsProps {
   config: Partial<Bass303Config>;
   onChange: (updates: Partial<Bass303Config>) => void;
 }
 
-const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...BASS303_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
+const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...presetIndexOptions(BASS303_PRESETS)];
 const WAVE_OPTIONS = BASS303_WAVE_NAMES.map((n, i) => ({ value: String(i), label: n }));
 const DRIVE_TYPE_OPTIONS = BASS303_DRIVE_TYPE_NAMES.map((n, i) => ({ value: String(i / 2), label: n }));
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';

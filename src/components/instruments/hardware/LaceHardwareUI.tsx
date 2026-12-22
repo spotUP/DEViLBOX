@@ -20,6 +20,7 @@ import { getToneEngine } from '../../../engine/ToneEngine';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { EurorackKnob } from './eurorack/EurorackKnob';
 import { Jack, ModulePanel, PanelLabel, PushButton, PANEL_INK } from './eurorack/ModulePanel';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 type Key = keyof LaceConfig;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -162,7 +163,7 @@ export const LaceFaceplate: React.FC<LaceFaceplateProps> = ({ config, onChange, 
         <span className="text-[10px] text-text-secondary">Presets</span>
         <CustomSelect
           value={preset >= 0 ? String(preset) : ''}
-          options={LACE_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))}
+          options={presetIndexOptions(LACE_PRESETS)}
           onChange={(v) => { const p = LACE_PRESETS[Number(v)]; if (p) onChange(laceFromUpstream(p)); }}
           placeholder="Edited"
         />

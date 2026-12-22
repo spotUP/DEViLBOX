@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import path from 'path'
 import fs from 'fs'
 import { testCpuLimits } from './vitest.limits';
+import { publicPathMiddleware } from './vite-public-path.ts';
 
 // Test tiers (tools/test-tiers/heavy.json, measured from CI): the fast tier
 // (VITEST_TIER=fast, npm run test:ci) runs on every push and leaves the
@@ -134,9 +135,16 @@ function copyOnnxWasmFiles() {
   };
 }
 
+const servePublicReservedNames = {
+  name: 'public-reserved-names',
+  configureServer(server: { middlewares: { use(fn: typeof publicPathMiddleware): void } }) {
+    server.middlewares.use(publicPathMiddleware);
+  },
+};
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), generateVersionFile(), copyOnnxWasmFiles(), ...(noReload ? [] : [reloadOnEngineChange()])],
+  plugins: [react(), generateVersionFile(), copyOnnxWasmFiles(), servePublicReservedNames, ...(noReload ? [] : [reloadOnEngineChange()])],
   // Force root base path for subdomain deployment (Docker/live site)
   // GitHub Pages deployment uses separate workflow with --base flag
   base: '/',

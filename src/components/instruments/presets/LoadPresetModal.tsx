@@ -7,7 +7,8 @@ import { createPortal } from 'react-dom';
 import { useInstrumentStore } from '@stores';
 import { usePresetStore, type PresetCategory as UserPresetCategory } from '@stores/usePresetStore';
 import { notify } from '@stores/useNotificationStore';
-import { PRESET_CATEGORIES, type PresetCategory } from '@constants/factoryPresets';
+import { PRESET_CATEGORIES, type PresetCategory, factoryPresetsByName } from '@constants/factoryPresets';
+import { byName } from '@lib/presets/presetGroups';
 import { visibleFactoryCategories } from '@constants/factoryPresets/visibleCategories';
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { getSynthInfo } from '@constants/synthCategories';
@@ -192,7 +193,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
 
   // Filter factory presets
   const filteredFactoryPresets = useMemo(() => {
-    const categoryPresets = PRESET_CATEGORIES[activeCategory] || [];
+    const categoryPresets = factoryPresetsByName(activeCategory);
     if (!searchQuery.trim()) return categoryPresets;
     const query = searchQuery.toLowerCase();
     return categoryPresets.filter((preset) =>
@@ -203,7 +204,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
 
   // Filter user presets
   const filteredUserPresets = useMemo(() => {
-    let presets = userPresets;
+    let presets = [...userPresets].sort(byName);
     if (userFilterCategory !== 'All') {
       presets = presets.filter(p => p.category === userFilterCategory);
     }

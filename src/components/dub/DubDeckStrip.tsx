@@ -2436,16 +2436,13 @@ export const DubDeckStrip: React.FC = () => {
       {activeTab === 'school' && <DubSchoolPanel onClose={() => setActiveTab('perform')} />}
 
       {/* ── EQ tab ──────────────────────────────────────────────────────────── */}
-      {activeTab === 'eq' && (
-        busEnabled
-          ? (() => {
-              const eq = getActiveDubBus()?.getReturnEQ();
-              return eq
-                ? <Fil4EqPanel effect={eq} />
-                : <div className="py-4 text-center text-text-muted text-xs font-mono">Return EQ not available</div>;
-            })()
-          : <div className="py-4 text-center text-text-muted text-xs font-mono">Enable bus to use the return EQ</div>
-      )}
+      {activeTab === 'eq' && (() => {
+        // The bus keeps its return EQ while it is off, so the panel stays and can be set up before.
+        const eq = getActiveDubBus()?.getReturnEQ();
+        return eq
+          ? <Fil4EqPanel effect={eq} />
+          : <div className="py-4 text-center text-text-muted text-xs">Return EQ starts with the audio engine</div>;
+      })()}
 
       {/* ── BUS tab — TONE shaping controls ────────────────────────────────── */}
       {activeTab === 'bus' && (

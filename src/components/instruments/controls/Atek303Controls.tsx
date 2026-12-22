@@ -14,11 +14,12 @@ import { CurveCanvas } from '../curves/CurveCanvas';
 import { atek303Plots, cutoffHz, tuningHz } from '../curves/atek303Curves';
 import { fmtHz } from '../curves/commonCurveModels';
 import { ATEK303_SECTIONS, ATEK303_CREDIT } from './atek303Sections';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 const HUES = ['cyan', 'violet'] as const;
 const noMarkerValue = () => 0;
-const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...ATEK303_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
+const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...presetIndexOptions(ATEK303_PRESETS)];
 
 export function atek303PresetIndex(config: Atek303Config): number {
   return ATEK303_PRESETS.findIndex((p) => ATEK303_PARAMS.every((q) => (p.config[q.id] ?? q.def) === (config[q.id] ?? q.def)));

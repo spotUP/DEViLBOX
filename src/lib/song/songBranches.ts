@@ -507,7 +507,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
   // TD-3 append below is an edit and writes the stores itself.
 
   // === .dbx - DEViLBOX project ===
-  if (filename.endsWith('.dbx')) {
+  if (/\.(dbx|dbox|json)$/.test(filename)) {
     const { decompressProject } = await import('@/lib/projectCompression');
     const buffer = await file.arrayBuffer();
     const text = decompressProject(buffer);

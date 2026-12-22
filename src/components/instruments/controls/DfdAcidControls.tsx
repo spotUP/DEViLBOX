@@ -12,11 +12,12 @@ import { resolveColor } from '@components/ui/controlColor';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { dfdAcidPlots } from '../curves/dfdAcidCurves';
 import { DFD_ACID_SECTIONS, DFD_ACID_CREDIT } from './dfdAcidSections';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 const HUES = ['cyan', 'violet'] as const;
 const noMarkerValue = () => 0;
-const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...DFD_ACID_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
+const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...presetIndexOptions(DFD_ACID_PRESETS)];
 
 export function dfdAcidPresetIndex(config: DfdAcidConfig): number {
   return DFD_ACID_PRESETS.findIndex((p) => {

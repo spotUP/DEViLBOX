@@ -14,11 +14,12 @@ import { CurveCanvas } from '../curves/CurveCanvas';
 import { miniTone303Plots } from '../curves/miniTone303Curves';
 import { MINITONE303_SECTIONS, MINITONE303_CREDIT } from './miniTone303Sections';
 import { ParamSection } from '../shared/ParamSection';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 const HUES = ['cyan', 'violet'] as const;
 const noMarkerValue = () => 0;
-const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...MINITONE303_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
+const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...presetIndexOptions(MINITONE303_PRESETS)];
 const WAVE_OPTIONS = MINITONE303_WAVES.map((n, i) => ({ value: String(i), label: n }));
 
 export function miniTone303PresetIndex(config: MiniTone303Config): number {

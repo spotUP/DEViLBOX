@@ -7,7 +7,7 @@
  * flattened file list) and route it to UADE — "could not play: MIDI.tech (ret=-1)".
  */
 import { describe, it, expect } from 'vitest';
-import { isCompanionOnly } from '../GlobalDragDropHandler';
+import { isCompanionOnly } from '@/lib/file/fileDialogExtensions';
 
 describe('isCompanionOnly — Sonix companion/support files', () => {
   it('treats .tech driver routines as companions (not main songs)', () => {

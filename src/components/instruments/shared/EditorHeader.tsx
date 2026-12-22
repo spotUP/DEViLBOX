@@ -12,7 +12,7 @@
 import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import React from 'react';
 import * as LucideIcons from 'lucide-react';
-import { Activity, BarChart2, HelpCircle, Layers, User, Radio, Flame, History, Loader2, Download, Zap } from 'lucide-react';
+import { Activity, BarChart2, HelpCircle, Layers, Radio, Flame, History, Loader2, Download, Zap } from 'lucide-react';
 import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { getSynthInfo, getInstrumentSynthInfo, SYNTH_CATEGORIES } from '@constants/synthCategories';
@@ -50,6 +50,7 @@ import {
 
 import { SynthTypeTile } from './SynthTypeTile';
 import { Button } from '../../ui/Button';
+import { Toggle } from '@components/controls/Toggle';
 import { FormatDocsHelp } from './FormatDocsHelp';
 export type VizMode = 'oscilloscope' | 'spectrum' | 'spectrogram' | 'lissajous';
 
@@ -315,20 +316,17 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             </Button>
 
             {/* Polyphony Toggle */}
-            <Button variant="ghost" size="sm"
-              onClick={() => onChange({ monophonic: !instrument.monophonic })}
-              className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
-                instrument.monophonic
-                  ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50'
-                  : 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
-              }`}
-              title={instrument.monophonic ? 'Switch to Polyphonic' : 'Switch to Monophonic'}
-            >
-              {instrument.monophonic ? <User size={14} /> : <Layers size={14} />}
-              <span className="text-[10px] uppercase tracking-tight">
-                {instrument.monophonic ? 'Mono' : 'Poly'}
-              </span>
-            </Button>
+            <span className="flex items-center gap-1.5 text-[11px] text-text-secondary">
+              <Toggle
+                label="Monophonic"
+                hideLabel
+                size="sm"
+                value={!!instrument.monophonic}
+                onChange={(monophonic) => onChange({ monophonic })}
+                title={instrument.monophonic ? 'Switch to Polyphonic' : 'Switch to Monophonic'}
+              />
+              Monophonic
+            </span>
 
             {/* Precalc/Bake Button */}
             {(onBake || onUnbake) && !isSampleType(instrument.synthType) && (

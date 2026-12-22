@@ -15,13 +15,14 @@ import { LACE_PRESETS, laceFromUpstream, lacePresetIndex } from '@/engine/lace/l
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ParamSection } from '../shared/ParamSection';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 export interface LaceControlsProps {
   config: Partial<LaceConfig>;
   onChange: (updates: Partial<LaceConfig>) => void;
 }
 
-const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...LACE_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
+const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...presetIndexOptions(LACE_PRESETS)];
 const MATERIAL_OPTIONS = LACE_MATERIAL_NAMES.map((n, i) => ({ value: String(i), label: n }));
 const EXCITER_OPTIONS = LACE_EXCITER_NAMES.map((n, i) => ({ value: String(i), label: n }));
 const FILTER_TYPE_OPTIONS = LACE_FILTER_TYPE_NAMES.map((n, i) => ({ value: String(i), label: n }));

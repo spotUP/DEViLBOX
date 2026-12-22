@@ -47,7 +47,8 @@ function collectSourceFiles(dir: string, out: string[] = []): string[] {
 function mouseOnlyFiles(): string[] {
   const found: string[] = [];
   for (const file of collectSourceFiles(join(ROOT, 'src'))) {
-    const source = readFileSync(file, 'utf8');
+    // A handler that only calls preventDefault keeps keyboard focus where it is; it drags nothing.
+    const source = readFileSync(file, 'utf8').replace(/onMouseDown=\{\((\w+)\) => \1\.preventDefault\(\)\}/g, '');
     if (!source.includes('onMouseDown')) continue;
     if (source.includes('onPointerDown') || source.includes('onTouchStart')) continue;
     found.push(relative(ROOT, file).split(sep).join('/'));

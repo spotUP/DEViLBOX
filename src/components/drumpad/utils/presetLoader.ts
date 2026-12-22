@@ -37,6 +37,7 @@ import { V2_SPEECH_PRESETS } from '@constants/v2FactoryPresets/speech';
 
 // ── SynthPreset-format sources (synth-specific config only) ─────────────────
 import { getPresetsForSynthType } from '@constants/synthPresets/allPresets';
+import { byName } from '@lib/presets/presetGroups';
 
 // ── ROM word data from chip parameters ──────────────────────────────────────
 import { CHIP_SYNTH_DEFS } from '@constants/chipParameters';
@@ -77,7 +78,7 @@ function createCollectionFromInstrumentPresets(
     };
   });
 
-  return { name, category: category || getCategoryForSynthType(presets[0]?.synthType || ''), presets: presetMetadata };
+  return { name, category: category || getCategoryForSynthType(presets[0]?.synthType || ''), presets: presetMetadata.sort(byName) };
 }
 
 // Map SynthType → the InstrumentConfig property key for its sub-config
@@ -125,7 +126,7 @@ function createCollectionFromSynthPresets(
     }
   }));
 
-  return { name: displayName, category: presetCategory, presets: presetMetadata };
+  return { name: displayName, category: presetCategory, presets: presetMetadata.sort(byName) };
 }
 
 /**
@@ -167,7 +168,7 @@ function createRomWordCollection(
     });
   }
 
-  return { name: displayName, category: 'speech', presets };
+  return { name: displayName, category: 'speech', presets: presets.sort(byName) };
 }
 
 export function buildPresetIndex(): PresetIndex {

@@ -75,7 +75,7 @@ const SideBySideDraft: React.FC = () => {
             const isFocus = pane.id === focused.id;
             const isPlaying = playing && pane.pattern === playPattern;
             return (
-              <div key={pane.id} onMouseDown={() => setFocus(pane.id)} className={`rounded border border-dark-border border-t-2 ${isFocus ? 'border-t-accent-primary bg-dark-bgTertiary' : 'bg-dark-bgSecondary'}`}>
+              <div key={pane.id} onPointerDown={() => setFocus(pane.id)} className={`rounded border border-dark-border border-t-2 ${isFocus ? 'border-t-accent-primary bg-dark-bgTertiary' : 'bg-dark-bgSecondary'}`}>
                 <div className="h-8 px-1.5 flex items-center gap-1.5 border-b border-dark-border">
                   <CustomSelect value={String(pane.pattern)} onChange={(v) => update(pane.id, { pattern: Number(v) })} options={PATTERN_OPTIONS} className={`${SELECT_CLASS} w-40`} />
                   {isPlaying && <SolidBadge tone="success">Playing</SolidBadge>}

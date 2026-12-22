@@ -8,6 +8,7 @@
  */
 
 import React, { useEffect, useCallback, useState, useMemo } from 'react';
+import { byName } from '@lib/presets/presetGroups';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { PatchLoadButton } from '@components/instruments/controls/PatchLoadButton';
 import { SectionLabel } from '@components/instruments/shared/SectionLabel';
@@ -97,7 +98,7 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
 
   const [presetNames, setPresetNames] = useState<string[]>([]);
   useEffect(() => {
-    import('../../../engine/dx7/dx7presets').then(({ DX7_VCED_PRESETS }) => setPresetNames(DX7_VCED_PRESETS.map(p => p.name)));
+    import('../../../engine/dx7/dx7presets').then(({ DX7_VCED_PRESETS }) => setPresetNames(DX7_VCED_PRESETS.map(p => p.name).sort((a, b) => byName({ name: a }, { name: b }))));
   }, []);
 
   const libraryCurrent = instrument.dx7?.libraryBank ? { file: instrument.dx7.libraryBank, index: instrument.dx7.program ?? 0 } : null;

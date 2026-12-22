@@ -166,6 +166,8 @@ export async function classifySong(file: File): Promise<SongKind | null> {
   const filename = file.name.toLowerCase();
   if (filename.endsWith('.v2m')) return 'v2m';
   if (filename.endsWith('.uprough-song.json')) return 'upRough';
+  // A project saved as plain JSON; any other .json is not a song.
+  if (filename.endsWith('.dbox') || (filename.endsWith('.json') && (await file.text()).includes('"patterns"'))) return 'project';
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const byContent = detectFormatFromContent(filename, bytes);

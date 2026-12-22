@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { PRESET_CATEGORIES, type PresetCategory } from '@constants/factoryPresets';
+import { PRESET_CATEGORIES, type PresetCategory, factoryPresetsByName } from '@constants/factoryPresets';
 import type { InstrumentPreset } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 
@@ -25,7 +25,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
 
   // Filter presets based on search query
   const filteredPresets = useMemo(() => {
-    const categoryPresets = PRESET_CATEGORIES[activeCategory] as InstrumentPreset['config'][];
+    const categoryPresets = factoryPresetsByName(activeCategory);
 
     if (!searchQuery.trim()) {
       return categoryPresets;

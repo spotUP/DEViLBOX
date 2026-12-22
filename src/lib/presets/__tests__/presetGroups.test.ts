@@ -18,7 +18,7 @@ describe('groupPresets', () => {
     expect(tree.items.map(p => p.name)).toEqual(['Loose']);
     expect(tree.groups.map(g => g.label)).toEqual(['Factory', 'Lukas Lundh']);
     expect(tree.groups[0].groups.map(g => g.label)).toEqual(['Bass', 'Pads']);
-    expect(tree.groups[0].groups[0].items.map(p => p.name)).toEqual(['Sub Bass', 'Acid']);
+    expect(tree.groups[0].groups[0].items.map(p => p.name)).toEqual(['Acid', 'Sub Bass']);
     expect(countPresets(tree)).toBe(5);
   });
 
@@ -41,7 +41,7 @@ describe('groupPresets', () => {
     expect(opts[1]).toEqual({
       label: 'Factory',
       options: [
-        { label: 'Bass', options: [{ value: 'Sub Bass', label: 'Sub Bass' }, { value: 'Acid', label: 'Acid' }] },
+        { label: 'Bass', options: [{ value: 'Acid', label: 'Acid' }, { value: 'Sub Bass', label: 'Sub Bass' }] },
         { label: 'Pads', options: [{ value: 'Warm Pad', label: 'Warm Pad' }] },
       ],
     });

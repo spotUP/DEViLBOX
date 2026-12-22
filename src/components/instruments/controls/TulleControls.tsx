@@ -10,13 +10,14 @@ import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
 import { TULLE_PRESETS, tulleFromUpstream, tullePresetIndex } from '@/engine/tulle/tullePresets';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { presetIndexOptions } from '@lib/presets/presetGroups';
 
 export interface TulleControlsProps {
   config: Partial<TulleConfig>;
   onChange: (updates: Partial<TulleConfig>) => void;
 }
 
-const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...TULLE_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
+const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...presetIndexOptions(TULLE_PRESETS)];
 const SAMPLE_OPTIONS = TULLE_SAMPLE_NAMES.map((n, i) => ({ value: String(i), label: n }));
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 
