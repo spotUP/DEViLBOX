@@ -45,6 +45,7 @@ import { SIDStereoSettings } from '@components/dialogs/SIDStereoSettings';
 import { filterSettingsEntries, SETTINGS_SEARCH_INDEX } from '@/lib/settingsSearch';
 
 import { Button } from '../ui/Button';
+import { useXyPadStore } from '@stores/useXyPadStore';
 /** Normalize any CSS color to #RRGGBB for <input type="color"> */
 function normalizeToHex6(color: string | undefined): string {
   if (!color) return 'var(--color-bg)';
@@ -78,6 +79,8 @@ function editBehaviourDescription(choice: EditBehaviourChoice): string {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   const s = useSettingsDialog({ isOpen: true }); // DOM unmounts when closed
+  const padKey = useXyPadStore((state) => state.padKey);
+  const setPadKey = useXyPadStore((state) => state.setPadKey);
   const [showShortcuts, setShowShortcuts] = useState(false); // DOM-only
   const [query, setQuery] = useState(''); // DOM-only search text
   const searching = query.trim() !== '';
@@ -520,6 +523,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   description={<>Where the cursor goes after typing an instrument, volume or effect. {editBehaviourDescription(s.editBehaviour)}</>}>
                   <CustomSelect value={s.editBehaviour} onChange={(v) => s.setEditBehaviour(v as EditBehaviourChoice)}
                     options={EDIT_BEHAVIOUR_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} />
+                </SettingRow>
+                <SettingRow label="Effect pad key"
+                  description="Hold it and move the pointer to play the effect pad. One symbol key: letters and digits belong to note entry. Typed in a text field it stays text">
+                  <input type="text" aria-label="Effect pad key" maxLength={1} value={padKey}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setPadKey(e.target.value)}
+                    className="w-10 h-6 text-center bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs focus:outline-none focus:ring-1 focus:ring-accent-primary" />
                 </SettingRow>
 
                 {Object.entries(ORIGINAL_SCHEME_LABELS).map(([schemeId, editorName]) => (

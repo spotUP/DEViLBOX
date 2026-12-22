@@ -34,6 +34,7 @@ import { useDubStore } from '@stores/useDubStore';
 import { effectiveDubSend } from '@/lib/dub/sendAudibility';
 import { connectAudio } from './connectAudio';
 import { assembleMasterFxGraph } from './masterFxGraph';
+import { PAD_CHANNEL_EFFECT, padChannelNode } from '../xypad/padSession';
 import { DUB_OUTPUT_BASE, registerDubOutputBase, dubOutputBaseOf } from './dubOutputBase';
 // Type-only: erased at build time, so it adds no edge to the module graph.
 import type { MixerChannelState } from '@stores/useMixerStore';
@@ -1182,7 +1183,8 @@ export class ChannelRoutedEffectsManager {
       let insertNodeCount = 0;
       for (const [i, config] of enabledEffects.entries()) {
         try {
-          const node = await createEffect(config) as Tone.ToneAudioNode | { input: AudioNode; output: AudioNode; dispose(): void };
+          // The X/Y effect pad aimed at this channel is a node that already exists, not a registry effect.
+          const node = ((config.type as string) === PAD_CHANNEL_EFFECT ? padChannelNode() : await createEffect(config)) as Tone.ToneAudioNode | { input: AudioNode; output: AudioNode; dispose(): void };
           if (node) {
             if (i < enabledInserts.length) insertNodeCount++;
             setEffectWet(node, config.wet / 100);

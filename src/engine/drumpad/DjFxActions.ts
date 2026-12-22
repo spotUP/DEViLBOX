@@ -160,7 +160,7 @@ function getCtx(): AudioContext {
  * (both DJ mixer and tracker output). This is the Tone.js Destination's
  * internal output gain, sitting just before ctx.destination.
  */
-function getMasterOutputNode(): GainNode | null {
+export function getMasterOutputNode(): GainNode | null {
   try {
     const dest = Tone.getDestination();
     // Destination.output is a Tone.js Gain whose ._gainNode is the raw GainNode
@@ -183,7 +183,7 @@ const masterInserts: AudioNode[] = [];
  * the AudioDataBus analyser taps (get_audio_level, VJ visualizers). The newest insert
  * wins, as before; the returned restore puts back the previous insert or the speakers.
  */
-function insertOnMaster(masterNode: AudioNode, insert: AudioNode): () => void {
+export function insertOnMaster(masterNode: AudioNode, insert: AudioNode): () => void {
   const speakers = getCtx().destination;
   const prev = masterInserts[masterInserts.length - 1] ?? speakers;
   try { masterNode.disconnect(prev); } catch { /* not connected */ }

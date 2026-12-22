@@ -1,0 +1,194 @@
+/**
+ * The pad's insert rendered offline with real Web Audio nodes: dry until touched, dry again
+ * (sample for sample) after the release, Hold, off slots, and the session that follows the store.
+ */
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+import { installRealWebAudio } from '@/test/audio/realWebAudio';
+import type { PadSlot, PadProgram } from '@/lib/xypad/padPrograms';
+import type { PadSlotNode, XyPadDeps } from '../XyPadEngine';
+
+let engineModule: typeof import('../XyPadEngine');
+let session: typeof import('../padSession');
+let storeModule: typeof import('@/stores/useXyPadStore');
+
+const RATE = 48000;
+const WET = 0.25; // the test slot: a plain gain, so the wet path is the input times this
+
+interface Made { program: PadProgram; disposed: boolean; applied: { values: Record<string, number>; bpm: number; on: boolean }[] }
+
+function fakeDeps(ctx: BaseAudioContext, made: Made[]): XyPadDeps {
+  return {
+    ctx,
+    async createSlotNode(program): Promise<PadSlotNode> {
+      const gain = ctx.createGain();
+      gain.gain.value = WET;
+      const record: Made = { program, disposed: false, applied: [] };
+      made.push(record);
+      return {
+        input: gain,
+        output: gain,
+        apply: (values, bpm, on) => { record.applied.push({ values, bpm, on }); },
+        dispose: () => { record.disposed = true; gain.disconnect(); },
+      };
+    },
+    createLimiter() {
+      const node = ctx.createGain();
+      return { node, dispose: () => node.disconnect() };
+    },
+  };
+}
+
+const slots = (...on: boolean[]): PadSlot[] =>
+  on.map((isOn, i) => ({ on: isOn, program: ['lowPass', 'dubEcho', 'stutter', 'vocoder'][i], depth: 1, axes: 'normal' as const }));
+
+/** Render `seconds` of a ramp through the pad; `script` maps a time to what happens then. */
+async function render(seconds: number, on: boolean[], script: Record<number, (e: InstanceType<typeof engineModule.XyPadEngine>) => void>):
+  Promise<{ input: Float32Array; output: Float32Array; made: Made[] }> {
+  const ctx = new OfflineAudioContext(1, RATE * seconds, RATE);
+  const made: Made[] = [];
+  const engine = new engineModule.XyPadEngine(fakeDeps(ctx, made));
+  await engine.setSlots(slots(...on));
+  const buffer = ctx.createBuffer(1, RATE * seconds, RATE);
+  const input = buffer.getChannelData(0);
+  for (let i = 0; i < input.length; i++) input[i] = 0.25 + 0.5 * Math.sin(i / 37);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(engine.input);
+  engine.output.connect(ctx.destination);
+  source.start();
+  for (const [time, act] of Object.entries(script)) {
+    void ctx.suspend(Number(time)).then(() => { act(engine); void ctx.resume(); });
+  }
+  const rendered = await ctx.startRendering();
+  return { input: Float32Array.from(input), output: rendered.getChannelData(0), made };
+}
+
+const at = (seconds: number): number => Math.round(seconds * RATE);
+const same = (a: Float32Array, b: Float32Array, from: number, to: number): boolean => {
+  for (let i = at(from); i < at(to); i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+
+beforeAll(async () => {
+  installRealWebAudio();
+  engineModule = await import('../XyPadEngine');
+  session = await import('../padSession');
+  storeModule = await import('@/stores/useXyPadStore');
+});
+
+// The session loads the format store in the background (song load ends a touch); let that load
+// finish before the worker closes.
+afterAll(async () => { await import('@/stores/useFormatStore'); }, 60_000);
+
+describe('X/Y pad engine', () => {
+  it('is dry until touched, wet while touched, and exactly dry after the release fade', async () => {
+    const { input, output } = await render(1, [true], {
+      0.25: (e) => e.down(0.5, 0.5),
+      0.5: (e) => e.up(),
+    });
+    expect(same(input, output, 0, 0.24)).toBe(true);
+    const mid = at(0.4);
+    expect(output[mid]).toBeCloseTo(input[mid] * WET, 5);
+    expect(same(input, output, 0.5 + 2 * engineModule.PAD_FADE_SECONDS, 1)).toBe(true);
+  });
+
+  it('runs the slots in series and leaves an off slot out, with no node for it', async () => {
+    const { input, output, made } = await render(0.5, [true, false, true], { 0.1: (e) => e.down(0.2, 0.8) });
+    expect(made.map((m) => m.program.id)).toEqual(['lowPass', 'stutter']);
+    expect(output[at(0.4)]).toBeCloseTo(input[at(0.4)] * WET * WET, 5);
+    expect(made[0].applied.at(-1)?.on).toBe(true);
+    expect(made[0].applied.at(-1)?.values.frequency).toBeGreaterThan(80);
+  });
+
+  it('keeps the effect after the pointer lets go while Hold is on, and returns to dry when Hold goes off', async () => {
+    const { input, output } = await render(1, [true], {
+      0.1: (e) => { e.setHold(true); e.down(0.5, 0.5); },
+      0.2: (e) => e.up(),
+      0.6: (e) => e.setHold(false),
+    });
+    expect(output[at(0.5)]).toBeCloseTo(input[at(0.5)] * WET, 5);
+    expect(same(input, output, 0.6 + 2 * engineModule.PAD_FADE_SECONDS, 1)).toBe(true);
+  });
+
+  it('returns to dry when a release is forced during a touch, Hold or not', async () => {
+    const { input, output } = await render(0.6, [true], {
+      0.1: (e) => { e.setHold(true); e.down(0.5, 0.5); },
+      0.3: (e) => e.release(),
+    });
+    expect(same(input, output, 0.3 + 2 * engineModule.PAD_FADE_SECONDS, 0.6)).toBe(true);
+  });
+
+  it('drops the node of a slot that is switched off, and every node on dispose', async () => {
+    const ctx = new OfflineAudioContext(1, RATE, RATE);
+    const made: Made[] = [];
+    const engine = new engineModule.XyPadEngine(fakeDeps(ctx, made));
+    await engine.setSlots(slots(true, true));
+    await engine.setSlots(slots(false, true));
+    expect(made.map((m) => m.disposed)).toEqual([true, false]);
+    engine.dispose();
+    expect(made.every((m) => m.disposed)).toBe(true);
+  });
+
+  it('gives a new tempo to the slots during a touch', async () => {
+    const ctx = new OfflineAudioContext(1, RATE, RATE);
+    const made: Made[] = [];
+    const engine = new engineModule.XyPadEngine(fakeDeps(ctx, made));
+    await engine.setSlots(slots(true));
+    engine.down(0.5, 0.5);
+    engine.setBpm(174);
+    expect(made[0].applied.at(-1)).toMatchObject({ bpm: 174, on: true });
+  });
+});
+
+describe('X/Y pad session', () => {
+  let made: Made[];
+  let detached: number;
+  const settle = async (): Promise<void> => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+  beforeEach(async () => {
+    session.resetPadSessionForTest();
+    made = [];
+    detached = 0;
+    const store = storeModule.useXyPadStore;
+    store.setState({ open: false, hold: false, touch: null, target: 'master', slots: storeModule.DEFAULT_PAD_SLOTS, error: null });
+    session.startPadSession(
+      async () => fakeDeps(new OfflineAudioContext(1, RATE, RATE), made),
+      async () => () => { detached++; },
+    );
+    store.getState().setOpen(true);
+    await settle();
+  });
+
+  it('builds nodes only for the slots that are on', () => {
+    expect(made.map((m) => m.program.id)).toEqual(['stutter', 'lowPass']);
+  });
+
+  it('closing during a touch takes the pad out of the target and drops every node', async () => {
+    const store = storeModule.useXyPadStore.getState();
+    store.touchAt(0.3, 0.7);
+    expect(made[0].applied.at(-1)?.on).toBe(true);
+    store.setOpen(false);
+    expect(detached).toBe(1);
+    expect(made.every((m) => m.disposed)).toBe(true);
+    expect(storeModule.useXyPadStore.getState().touch).toBeNull();
+  });
+
+  it('a held effect stays on when the pointer lets go, with no view mounted', () => {
+    const store = storeModule.useXyPadStore.getState();
+    store.setHold(true);
+    store.touchAt(0.3, 0.7);
+    store.letGo();
+    expect(made[0].applied.at(-1)?.on).toBe(true);
+    store.setHold(false);
+    expect(made[0].applied.at(-1)?.on).toBe(false);
+  });
+
+  it('a new target ends the touch and moves the pad', async () => {
+    const store = storeModule.useXyPadStore.getState();
+    store.touchAt(0.3, 0.7);
+    store.setTarget('deck:A');
+    await settle();
+    expect(made[0].applied.at(-1)?.on).toBe(false);
+    expect(detached).toBe(1);
+  });
+});

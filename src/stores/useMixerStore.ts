@@ -142,6 +142,14 @@ function startWasmEffectRebuild(): Promise<void> {
           }
         }
 
+        // 2b. The X/Y effect pad aimed at one channel: last in that channel's chain, not part of the song.
+        const { padChannelTarget, PAD_CHANNEL_EFFECT } = await import('../engine/xypad/padSession');
+        const padChannel = padChannelTarget();
+        if (padChannel !== null) {
+          routedEffects.set(padChannel, [...(routedEffects.get(padChannel) ?? []),
+            { id: 'xy-pad', category: 'tonejs', type: PAD_CHANNEL_EFFECT as EffectConfig['type'], enabled: true, wet: 100, parameters: {} }]);
+        }
+
         console.log(`[MixerStore] scheduleWasmEffectRebuild: rebuilding with ${channelEffects.size} channels having inserts, ${routedEffects.size} with routed master effects`);
         // 3. Groups, sends and delay compensation. Nothing in use: the same call as ever.
         if (state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {

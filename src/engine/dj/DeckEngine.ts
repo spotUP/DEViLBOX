@@ -309,8 +309,9 @@ export class DeckEngine {
     const nativeOutput = getNativeAudioNode(options.outputNode as unknown as Record<string, unknown>);
     if (nativeChannelGain && nativeOutput) {
       nativeChannelGain.connect(limiter);
-      this._plugOutput = () => safety.output.connect(nativeOutput);
-      this._unplugOutput = () => safety.output.disconnect(nativeOutput);
+      this._insertPoint = { from: safety.output, to: nativeOutput };
+      this._plugOutput = () => safety.output.connect(this._outputInsert?.input ?? nativeOutput);
+      this._unplugOutput = () => safety.output.disconnect(this._outputInsert?.input ?? nativeOutput);
     } else {
       // Fallback to Tone-level wiring when either node has no native handle
       // (e.g., test doubles) — bypasses the limiter but keeps audio flowing.
@@ -480,6 +481,24 @@ export class DeckEngine {
   // action on the deck runs through wakeOnActions (engine/audio/masterIdle.ts), which plugs the deck
   // back in synchronously, before the action starts anything - the first
   // quantum it renders reaches the mixer, no added latency.
+
+  private _insertPoint: { from: AudioNode; to: AudioNode } | null = null;
+  private _outputInsert: { input: AudioNode; output: AudioNode } | null = null;
+
+  /**
+   * Put `insert` between this deck's limiter and the mixer, or take it out with null
+   * (the X/Y effect pad aimed at a deck). False when this deck has no native insert point.
+   */
+  setOutputInsert(insert: { input: AudioNode; output: AudioNode } | null): boolean {
+    const point = this._insertPoint;
+    if (!point) return false;
+    if (this._plugged) { try { this._unplugOutput(); } catch { /* not connected */ } }
+    try { this._outputInsert?.output.disconnect(point.to); } catch { /* not connected */ }
+    this._outputInsert = insert;
+    insert?.output.connect(point.to);
+    if (this._plugged) this._plugOutput();
+    return true;
+  }
 
   private _plugOutput: () => void = () => {};
   private _unplugOutput: () => void = () => {};

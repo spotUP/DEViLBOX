@@ -1,0 +1,174 @@
+/**
+ * The pad's two processors, run by calling process() on the shipped worklet file:
+ * the beat looper (loop, reverse, tempo change, tape stop) and the limiter's ceiling.
+ */
+import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const RATE = 48000;
+const QUANTUM = 128;
+
+interface FakePort {
+  onmessage: ((e: { data: unknown }) => void) | null;
+  listeners: ((e: { data: unknown }) => void)[];
+  addEventListener(type: string, fn: (e: { data: unknown }) => void): void;
+  start(): void;
+  postMessage(data: unknown): void;
+}
+interface Processor {
+  port: FakePort;
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean;
+}
+
+const registered = new Map<string, new (options?: unknown) => Processor>();
+
+function send(p: Processor, data: unknown): void {
+  p.port.onmessage?.({ data });
+  for (const fn of p.port.listeners) fn({ data });
+}
+
+/** Push `signal` through `p` (mono in, both channels fed); returns the left output. */
+function run(p: Processor, signal: Float32Array, record?: Float32Array): Float32Array {
+  const out = new Float32Array(signal.length);
+  for (let at = 0; at + QUANTUM <= signal.length; at += QUANTUM) {
+    const block = signal.subarray(at, at + QUANTUM);
+    const outputs = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
+    const inputs = [[block, block]];
+    if (record) { const r = record.subarray(at, at + QUANTUM); inputs.push([r, r]); }
+    p.process(inputs, outputs);
+    out.set(outputs[0][0], at);
+  }
+  return out;
+}
+
+/** A signal where every sample tells its own index, so a replayed slice can be located. */
+const counter = (length: number, from = 0): Float32Array => Float32Array.from({ length }, (_, i) => (from + i) / 100000);
+const indexOf = (v: number): number => Math.round(v * 100000);
+
+beforeAll(() => {
+  const g = globalThis as unknown as Record<string, unknown>;
+  g.sampleRate = RATE;
+  g.AudioWorkletProcessor = class {
+    port: FakePort = {
+      onmessage: null,
+      listeners: [],
+      addEventListener(_type, fn) { this.listeners.push(fn); },
+      start() { /* a real port starts delivering here */ },
+      postMessage() { /* nothing listens */ },
+    };
+  };
+  g.registerProcessor = (name: string, cls: new (options?: unknown) => Processor) => { registered.set(name, cls); };
+  // The idle gate first, as in the app: it is what makes a dropped processor stop.
+  for (const file of ['idle-gate.js', 'xy-pad.worklet.js']) {
+    new Function(readFileSync(join(process.cwd(), 'public/worklets', file), 'utf8'))();
+  }
+});
+
+const looper = (): Processor => new (registered.get('xy-beat-looper')!)();
+const limiter = (): Processor => new (registered.get('xy-pad-limiter')!)();
+
+describe('X/Y pad beat looper', () => {
+  it('passes its input through untouched while off', () => {
+    const signal = counter(RATE / 4);
+    const whole = signal.subarray(0, Math.floor(signal.length / QUANTUM) * QUANTUM);
+    expect(Array.from(run(looper(), whole))).toEqual(Array.from(whole));
+  });
+
+  it('replays the last beat fraction over and over, and follows a tempo change during the loop', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    run(p, counter(second));
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.25, dir: 1, speed: 1 });
+    const out = run(p, counter(second, second));
+    const length = RATE / 4;
+    // Mid-slice samples come from the quarter second before the touch, in order, with period `length`.
+    for (const n of [2000, 5000, 11000]) {
+      expect(indexOf(out[n])).toBe(second - length + n);
+      expect(out[n + length]).toBe(out[n]);
+      expect(out[n + 2 * length]).toBe(out[n]);
+    }
+    // The song speeds up to double tempo: the same touch now loops half the length.
+    send(p, { type: 'set', seconds: 0.125 });
+    const faster = run(p, counter(second, 2 * second));
+    for (const n of [9000, 20000]) {
+      expect(faster[n + length / 2]).toBe(faster[n]);
+      expect(indexOf(faster[n])).toBeGreaterThanOrEqual(second - length / 2);
+      expect(indexOf(faster[n])).toBeLessThan(second);
+    }
+    // Let go: the live input is back after the crossfade.
+    send(p, { type: 'set', on: false });
+    const live = run(p, counter(second, 3 * second));
+    expect(indexOf(live[1000])).toBe(3 * second + 1000);
+  });
+
+  it('plays the slice backward for reverse', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    run(p, counter(second));
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.25, dir: -1, speed: 1 });
+    const out = run(p, counter(second, second));
+    expect(indexOf(out[2000])).toBe(second - 1 - 2000);
+    expect(indexOf(out[2001])).toBe(second - 1 - 2001);
+  });
+
+  it('records its second input when one is connected', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    run(p, new Float32Array(second), counter(second));
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.25, dir: 1, speed: 1 });
+    const out = run(p, new Float32Array(second), counter(second, second));
+    expect(indexOf(out[5000])).toBe(second - RATE / 4 + 5000);
+  });
+
+  it('slows to silence for a tape stop and comes back', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    const tone = Float32Array.from({ length: second }, (_, i) => Math.sin((2 * Math.PI * 440 * i) / RATE));
+    run(p, tone);
+    send(p, { type: 'set', on: true, mode: 'tape', speed: 0, glide: 0.2 });
+    const out = run(p, tone);
+    expect(Math.max(...out.subarray(0, 2000).map(Math.abs))).toBeGreaterThan(0.5);
+    expect(Math.max(...out.subarray(RATE / 2).map(Math.abs))).toBe(0);
+    send(p, { type: 'set', on: false });
+    const back = run(p, tone);
+    expect(Array.from(back.subarray(1000, 1100))).toEqual(Array.from(tone.subarray(1000, 1100)));
+  });
+
+  it('stops running when it is dropped', () => {
+    for (const p of [looper(), limiter()]) {
+      const block = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
+      expect(p.process(block, [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]])).toBe(true);
+      send(p, { type: 'dispose' });
+      expect(p.process(block, [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]])).toBe(false);
+    }
+  });
+});
+
+describe('X/Y pad limiter', () => {
+  it('leaves a signal under the ceiling exactly as it is', () => {
+    const signal = Float32Array.from({ length: QUANTUM * 40 }, (_, i) => 0.8 * Math.sin(i / 20));
+    expect(Array.from(run(limiter(), signal))).toEqual(Array.from(signal));
+  });
+
+  it('keeps four slots at full feedback under the ceiling', () => {
+    // Four echoes in series, each feeding all of its output back: the level doubles per pass.
+    const p = limiter();
+    let worst = 0;
+    let level = 0.5;
+    for (let pass = 0; pass < 200; pass++) {
+      const block = Float32Array.from({ length: QUANTUM }, (_, i) => level * Math.sin(i / 3 + pass));
+      const out = run(p, block);
+      for (const v of out) worst = Math.max(worst, Math.abs(v));
+      level = Math.min(1e6, level * 1.2 ** 4);
+    }
+    expect(level).toBe(1e6);
+    expect(worst).toBeLessThanOrEqual(0.8901);
+    expect(worst).toBeGreaterThan(0.5);
+  });
+
+  it('lets no broken sample through', () => {
+    const block = new Float32Array(QUANTUM).fill(NaN);
+    expect(Array.from(run(limiter(), block)).every((v) => v === 0)).toBe(true);
+  });
+});

@@ -41,6 +41,7 @@ import type { EffectConfig } from './types/instrument';
 import { Zap, Music, Sliders, Download, List } from 'lucide-react';
 import { ToastNotification } from '@components/ui/ToastNotification';
 import { JukeboxPanel } from '@components/jukebox/JukeboxPanel';
+import { XyPadBar } from '@components/xypad/XyPadBar';
 import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { SharePrompt } from '@components/share/SharePrompt';
 import { ShareReview } from '@components/share/ShareReview';
@@ -1109,6 +1110,9 @@ function App() {
                 </Suspense>
               </DJErrorBoundary>
             )}
+
+            {/* X/Y effect pad: one bar under the view; it shows nothing until opened from the navigation */}
+            {(activeView === 'tracker' || activeView === 'launcher' || activeView === 'dj') && <XyPadBar />}
 
           </div>
 

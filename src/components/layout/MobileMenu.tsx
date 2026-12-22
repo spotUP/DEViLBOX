@@ -4,7 +4,8 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { Menu, X, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, Save, FilePlus, Trash2, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2 } from 'lucide-react';
+import { Menu, X, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, Save, FilePlus, Trash2, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair } from 'lucide-react';
+import { useXyPadStore } from '@stores/useXyPadStore';
 import { shareCurrentSong } from '@lib/share/shareService';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
@@ -128,6 +129,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
     }
   }, []);
 
+  const activeView = useUIStore((s) => s.activeView);
   const canUndo = useHistoryStore((s) => s.canUndo());
   const canRedo = useHistoryStore((s) => s.canRedo());
   const handleMenuClick = (action?: () => void) => {
@@ -285,6 +287,16 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                 >
                   <Music size={20} className="text-accent-primary" />
                   <span className="text-text-primary font-medium">Instruments</span>
+                </button>
+              )}
+
+              {(activeView === 'tracker' || activeView === 'launcher' || activeView === 'dj') && (
+                <button
+                  onClick={() => handleMenuClick(() => useXyPadStore.getState().setOpen(!useXyPadStore.getState().open))}
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                >
+                  <Crosshair size={20} className="text-accent-primary" />
+                  <span className="text-text-primary font-medium">Effect pad</span>
                 </button>
               )}
 

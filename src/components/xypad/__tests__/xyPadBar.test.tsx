@@ -1,0 +1,177 @@
+/**
+ * The effect pad's bar and key: the key turns the window into the pad and can never stay stuck on,
+ * the key stays text in a text field, click switches Hold, target and saved sets reach the store.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+// The sound is tested in src/engine/xypad/__tests__; here the session must not build audio.
+vi.mock('@/engine/xypad/padSession', () => ({ startPadSession: () => {} }));
+
+import { XyPadBar, XyPadButton } from '../XyPadBar';
+import { DEFAULT_PAD_KEY, DEFAULT_PAD_SETS, DEFAULT_PAD_SLOTS, useXyPadStore } from '@stores/useXyPadStore';
+
+const state = () => useXyPadStore.getState();
+const keyDown = (target: Window | Element = window) => fireEvent.keyDown(target, { key: DEFAULT_PAD_KEY, code: 'Backquote' });
+const keyUp = () => fireEvent.keyUp(window, { key: DEFAULT_PAD_KEY, code: 'Backquote' });
+const status = () => screen.getByTestId('pad-status').textContent;
+
+beforeEach(() => {
+  useXyPadStore.setState({
+    open: true, hold: false, touch: null, pressed: false, layer: false, error: null, target: 'master',
+    padKey: DEFAULT_PAD_KEY, slots: DEFAULT_PAD_SLOTS, sets: DEFAULT_PAD_SETS,
+  });
+});
+afterEach(cleanup);
+
+describe('effect pad bar', () => {
+  it('shows nothing until the Effect pad button opens it', () => {
+    useXyPadStore.setState({ open: false });
+    render(<><XyPadButton /><XyPadBar /></>);
+    expect(screen.queryByTestId('pad-bar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Effect pad' }));
+    expect(screen.getByTestId('pad-bar')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Move slot/ })).toHaveLength(4);
+  });
+
+  it('key down starts the effect and shows the layer; key up ends both', () => {
+    render(<XyPadBar />);
+    expect(status()).toBe('Dry');
+    keyDown();
+    expect(state().touch).not.toBeNull();
+    expect(status()).toBe('Playing');
+    expect(screen.getByTestId('pad-layer')).toBeTruthy();
+    expect(screen.getByTestId('pad-readout').textContent).toContain('Stutter');
+    keyDown(); // auto-repeat changes nothing
+    keyUp();
+    expect(state().touch).toBeNull();
+    expect(screen.queryByTestId('pad-layer')).toBeNull();
+    expect(status()).toBe('Dry');
+  });
+
+  it('the pointer steers the effect while the key is down', () => {
+    render(<XyPadBar />);
+    keyDown();
+    fireEvent.pointerMove(screen.getByTestId('pad-layer'), { clientX: window.innerWidth, clientY: 0 });
+    expect(state().touch).toEqual({ x: 1, y: 1 });
+  });
+
+  it('losing the window ends the touch, so a missed key release cannot leave it on', () => {
+    render(<XyPadBar />);
+    keyDown();
+    fireEvent.blur(window);
+    expect(state().touch).toBeNull();
+    expect(screen.queryByTestId('pad-layer')).toBeNull();
+    // The key release that arrives later does nothing.
+    keyUp();
+    expect(status()).toBe('Dry');
+  });
+
+  it('the key typed in a text field stays text', () => {
+    render(<XyPadBar />);
+    const field = screen.getByLabelText('Name for a new set');
+    const notStopped = keyDown(field);
+    expect(notStopped).toBe(true); // not prevented: the field gets the character
+    expect(state().touch).toBeNull();
+    expect(screen.queryByTestId('pad-layer')).toBeNull();
+  });
+
+  it('the key is taken from the view under it', () => {
+    render(<XyPadBar />);
+    const seen = vi.fn();
+    document.body.addEventListener('keydown', seen);
+    expect(keyDown(document.body)).toBe(false); // prevented
+    expect(seen).not.toHaveBeenCalled();
+    document.body.removeEventListener('keydown', seen);
+    keyUp();
+  });
+
+  it('a click while the key is down switches Hold, and the effect stays after the key is let go', () => {
+    render(<XyPadBar />);
+    keyDown();
+    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    expect(state().hold).toBe(true);
+    keyUp();
+    expect(state().touch).not.toBeNull();
+    expect(status()).toBe('Held');
+    fireEvent.click(screen.getByRole('button', { name: 'Hold' }));
+    expect(state().hold).toBe(false);
+    expect(state().touch).toBeNull();
+    expect(status()).toBe('Dry');
+  });
+
+  it('Hold switched off by a click while the key is still down keeps playing until the key is let go', () => {
+    render(<XyPadBar />);
+    keyDown();
+    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    expect(state().hold).toBe(false);
+    expect(state().touch).not.toBeNull();
+    keyUp();
+    expect(state().touch).toBeNull();
+  });
+
+  it('Touch pad gives the same layer without the key: press plays, let go is dry, Close pad ends it', () => {
+    render(<XyPadBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Touch pad' }));
+    const layer = screen.getByTestId('pad-layer');
+    fireEvent.pointerDown(layer, { clientX: 0, clientY: window.innerHeight });
+    expect(state().touch).toEqual({ x: 0, y: 0 });
+    fireEvent.pointerUp(layer);
+    expect(state().touch).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close pad' }));
+    expect(screen.queryByTestId('pad-layer')).toBeNull();
+  });
+
+  it('closing the bar during a touch ends the touch', () => {
+    render(<XyPadBar />);
+    keyDown();
+    fireEvent.click(screen.getByRole('button', { name: 'Close effect pad' }));
+    expect(state().open).toBe(false);
+    expect(state().touch).toBeNull();
+    expect(screen.queryByTestId('pad-layer')).toBeNull();
+  });
+
+  it('saves the four slots as a named set and loads it back', () => {
+    render(<XyPadBar />);
+    state().setSlot(0, { program: 'reverse', depth: 0.4 });
+    fireEvent.change(screen.getByLabelText('Name for a new set'), { target: { value: 'My set' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save set' }));
+    expect(state().sets.map((s) => s.name)).toContain('My set');
+    state().loadSet('Dub wreck');
+    expect(state().slots[0].program).toBe('lowPass');
+    state().loadSet('My set');
+    expect(state().slots[0]).toMatchObject({ program: 'reverse', depth: 0.4 });
+  });
+
+  it('a new target ends a held effect, and the order of the slots can change', () => {
+    render(<XyPadBar />);
+    state().setHold(true);
+    state().touchAt(0.5, 0.5);
+    state().letGo();
+    state().setTarget('deck:A');
+    expect(state()).toMatchObject({ target: 'deck:A', hold: false, touch: null });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move slot 1' }), { key: 'ArrowRight' });
+    expect(state().slots.map((s) => s.program).slice(0, 2)).toEqual(['lowPass', 'stutter']);
+  });
+
+  it('keeps slots, target, key and sets between sessions, but not Hold', () => {
+    state().setHold(true);
+    state().setTarget('channel:2');
+    const saved = JSON.parse(localStorage.getItem('devilbox-xypad-v1') ?? '{}').state;
+    expect(saved.target).toBe('channel:2');
+    expect(saved.slots).toHaveLength(4);
+    expect(saved.sets.length).toBeGreaterThanOrEqual(3);
+    expect(saved.hold).toBeUndefined();
+    expect(saved.touch).toBeUndefined();
+  });
+
+  it('takes only a symbol as the pad key', () => {
+    state().setPadKey('q');
+    state().setPadKey('1');
+    state().setPadKey('`');
+    expect(state().padKey).toBe(DEFAULT_PAD_KEY);
+    state().setPadKey('<');
+    expect(state().padKey).toBe('<');
+  });
+});

@@ -14,6 +14,7 @@ import { passkeySupported } from '@lib/auth/passkey';
 import { closeStartDialog } from '@lib/startup/startupSequence';
 import { CollaborationModal } from '@components/collaboration/CollaborationModal';
 import { Button } from '@components/ui/Button';
+import { XyPadButton } from '@components/xypad/XyPadBar';
 import { DevilboxLogo } from '@components/ui/DevilboxLogo';
 import { openTutorial } from '@/engine/tour/tutorials';
 import { isElectron } from '@utils/electron';
@@ -234,6 +235,7 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
         {/* Right: View Switcher, Settings, MIDI */}
         <div className="flex items-center justify-end gap-2">
           {showAgentSign && <AgentControlSign />}
+          {(n.activeView === 'tracker' || n.activeView === 'launcher' || n.activeView === 'dj') && <XyPadButton />}
           {/* View Switcher */}
           <CustomSelect
             value={n.activeView}

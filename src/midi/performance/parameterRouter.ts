@@ -2112,6 +2112,7 @@ export function resetDJRouteCache(): void {
 // ============================================================================
 
 import { getDrumPadXYMapping } from '../drumpadXYMap';
+import { padMidiXY } from '../../engine/xypad/padSession';
 import { useDrumPadStore } from '../../stores/useDrumPadStore';
 import { PAD_INSTRUMENT_BASE } from '../../types/drumpad';
 import { getDrumPadEngine } from '../../engine/drumpad/drumPadInstance';
@@ -2204,6 +2205,8 @@ export function routeDrumPadModulation(
   heldPadIds: number[],
 ): void {
   if (heldPadIds.length === 0) return;
+  // The X/Y effect pad, while its bar is open, takes the joystick; the held drum pad is its button.
+  if (padMidiXY(normalizedX, normalizedY)) return;
 
   const store = useDrumPadStore.getState();
   const program = store.programs.get(store.currentProgramId);
