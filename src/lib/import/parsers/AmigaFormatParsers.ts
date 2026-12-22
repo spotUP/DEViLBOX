@@ -1725,13 +1725,16 @@ export async function tryRouteFormat(
       'LMEParser', { injectUADE: true });
   }
 
-  // UADE enhanced scan reconstructs patterns from Paula register captures.
+  // ── Mike Davies — the grid its own player plays (MikeDaviesGrid.ts); unknown driver versions play without one.
   if (matchesExt(filename, ['md'])) {
     const mdCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['md']) };
     const { isMikeDaviesFormat, parseMikeDaviesFile } = await import('@lib/import/formats/MikeDaviesParser');
+    const mdTunes = isMikeDaviesFormat(buffer)
+      ? await chooseFileSubsong(fileSubsongFormatByKey('mikeDavies')!, buffer, originalFileName, requestedSubsong)
+      : undefined;
     return withNativeThenUADE('mikeDavies', mdCtx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
-        if (isMikeDaviesFormat(buf)) return parseMikeDaviesFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
+        if (isMikeDaviesFormat(buf)) return parseMikeDaviesFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, mdTunes);
         return null;
       },
       'MikeDaviesParser', { injectUADE: true });
@@ -1953,11 +1956,12 @@ export async function tryRouteFormat(
 
   // ── Kris Hatlelid — native parser provides detection; UADE handles audio.
   if (matchesExt(filename, ['kris'])) {
-    const { isKrisHatlelidFormat, parseKrisHatlelidFile } = await import('@lib/import/formats/KrisHatlelidParser');
+    const { isKrisHatlelidFormat, parseKrisHatlelidFile, krisHatlelidDriver } = await import('@lib/import/formats/KrisHatlelidParser');
+    const khTunes = isKrisHatlelidFormat(buffer) ? await chooseFileSubsong(fileSubsongFormatByKey('krisHatlelid')!, buffer, originalFileName, requestedSubsong) : undefined;
     return withNativeThenUADE('krisHatlelid', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
         const ab = buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer;
-        if (isKrisHatlelidFormat(buf)) return parseKrisHatlelidFile(ab, name);
+        if (isKrisHatlelidFormat(buf)) return parseKrisHatlelidFile(ab, name, krisHatlelidDriver(companionFiles), khTunes);
         return null;
       },
       'KrisHatlelidParser', { injectUADE: true });
@@ -2081,10 +2085,11 @@ export async function tryRouteFormat(
   // ── Kris Hatlelid (KH.* prefix) ──────────────────────────────────────────
   // Compiled 68k Amiga music. Fixed-offset pattern with 0x000003F3 header.
   if (matchesExt(filename, ['kh'])) {
-    const { isKrisHatlelidFormat, parseKrisHatlelidFile } = await import('@lib/import/formats/KrisHatlelidParser');
+    const { isKrisHatlelidFormat, parseKrisHatlelidFile, krisHatlelidDriver } = await import('@lib/import/formats/KrisHatlelidParser');
+    const khTunes = isKrisHatlelidFormat(buffer) ? await chooseFileSubsong(fileSubsongFormatByKey('krisHatlelid')!, buffer, originalFileName, requestedSubsong) : undefined;
     const khCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['kh']) };
     return withNativeThenUADE('krisHatlelid', khCtx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isKrisHatlelidFormat(buf as ArrayBuffer)) return parseKrisHatlelidFile(buf as ArrayBuffer, name); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isKrisHatlelidFormat(buf as ArrayBuffer)) return parseKrisHatlelidFile(buf as ArrayBuffer, name, krisHatlelidDriver(companionFiles), khTunes); return null; },
       'KrisHatlelidParser', { injectUADE: true });
   }
 

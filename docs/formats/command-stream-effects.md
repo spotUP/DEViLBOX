@@ -202,6 +202,21 @@ Formats: seanConnolly.
 - effTyp 1464 (0x5B8), grid Ixx: restart instrument. Parameter: none, eff 0; later notes start it again.
 - effTyp 1465 (0x5B9), grid Fxx: fade. Parameter: ticks between two volume steps of the fade of all voices.
 
+### Mark II (step and song row flags; read-only, only notes, instruments and volumes can change)
+
+Formats: markII.
+
+- effTyp 1493 (0x5D5), grid Kxx: keep. Parameter: none, eff 0; the sample runs on instead of starting again.
+- effTyp 1494 (0x5D6), grid Uxx: period up. Parameter: amount added to the last period, 0..0x7F.
+- effTyp 1495 (0x5D7), grid Dxx: period down. Parameter: amount taken off the last period, 0..0x7F.
+- effTyp 1496 (0x5D8), grid Hxx: hold. Parameter: none, eff 0; the last period stays.
+- effTyp 1497 (0x5D9), grid Pxx: step up. Parameter: semitones up on the second tick of the step, 0..0x1F.
+- effTyp 1498 (0x5DA), grid Qxx: step down. Parameter: semitones down on the second tick of the step, 0..0x1F.
+- effTyp 1499 (0x5DB), grid Wxx: swap. Parameter: none, eff 0; the column changes Paula channels with the column to its right.
+- effTyp 1500 (0x5DC), grid Ixx: fade in. Parameter: none, eff 0; first step of a song row, the volume ramps in.
+- effTyp 1501 (0x5DD), grid Oxx: fade out. Parameter: none, eff 0; first step of a song row, the volume ramps out.
+- effTyp 1502 (0x5DE), grid Nxx: note byte. Parameter: the stored note byte, 0x60..0x7F.
+
 ## Not verified
 
 - Names are the table's own identifiers; glyphs are what the grid shows. Playback was not checked per command.

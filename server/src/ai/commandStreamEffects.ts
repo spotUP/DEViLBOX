@@ -4,7 +4,7 @@
 // "command-stream-effects" and docs/formats/command-stream-effects.md (kept equal by
 // src/utils/__tests__/commandStreamEffects.test.ts). Gaps: thoughts/spot/2026-11-12_effect-mapping-gaps.md.
 import { type EffectBlock, PARAM_NOT_DOCUMENTED, renderBlocks, rowsFromFx } from './effectBlockDoc';
-import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MC_FX, MD_FX, PR_FX, PS_FX, RK_FX, RR_FX, SC_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
+import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MC_FX, MD_FX, MK2_FX, PR_FX, PS_FX, RK_FX, RR_FX, SC_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
 
 export const COMMAND_STREAM_TOPIC = 'command-stream-effects';
 
@@ -72,6 +72,19 @@ const SEAN_CONNOLLY_PARAMS: Record<number, string> = {
   [SC_FX.fade]: 'ticks between two volume steps of the fade of all voices',
 };
 
+const MARK_II_PARAMS: Record<number, string> = {
+  [MK2_FX.keep]: 'none, eff 0; the sample runs on instead of starting again',
+  [MK2_FX.periodUp]: 'amount added to the last period, 0..0x7F',
+  [MK2_FX.periodDown]: 'amount taken off the last period, 0..0x7F',
+  [MK2_FX.hold]: 'none, eff 0; the last period stays',
+  [MK2_FX.stepUp]: 'semitones up on the second tick of the step, 0..0x1F',
+  [MK2_FX.stepDown]: 'semitones down on the second tick of the step, 0..0x1F',
+  [MK2_FX.swap]: 'none, eff 0; the column changes Paula channels with the column to its right',
+  [MK2_FX.fadeIn]: 'none, eff 0; first step of a song row, the volume ramps in',
+  [MK2_FX.fadeOut]: 'none, eff 0; first step of a song row, the volume ramps out',
+  [MK2_FX.noteByte]: 'the stored note byte, 0x60..0x7F',
+};
+
 export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['riffRaff'], title: 'Riff Raff', rows: rowsFromFx(RR_FX, CS_EFFECT_GLYPH) },
   { formats: ['howieDavies'], title: 'Howie Davies', rows: rowsFromFx(HD_FX, CS_EFFECT_GLYPH) },
@@ -89,6 +102,7 @@ export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['paulSummers'], title: 'Paul Summers (commands read before a note, one effect column per argument byte; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(PS_FX, CS_EFFECT_GLYPH, (id) => PAUL_SUMMERS_PARAMS[id]) },
   { formats: ['markCooksey'], title: 'Mark Cooksey (commands read before a note; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(MC_FX, CS_EFFECT_GLYPH, (id) => MARK_COOKSEY_PARAMS[id]) },
   { formats: ['seanConnolly'], title: 'Sean Connolly (commands read before a note, one effect column per argument byte; read-only, only the notes can change)', rows: rowsFromFx(SC_FX, CS_EFFECT_GLYPH, (id) => SEAN_CONNOLLY_PARAMS[id]) },
+  { formats: ['markII'], title: 'Mark II (step and song row flags; read-only, only notes, instruments and volumes can change)', rows: rowsFromFx(MK2_FX, CS_EFFECT_GLYPH, (id) => MARK_II_PARAMS[id]) },
 ];
 
 export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke, Paul Summers)

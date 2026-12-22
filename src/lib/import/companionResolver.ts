@@ -290,7 +290,7 @@ function specialCases(moduleName: string, siblings: string[]): string[] {
     const samples = find(name.slice(0, -4) + '.s01');
     if (samples) out.push(samples);
   }
-  if (name.endsWith('.kh')) {
+  if (name.endsWith('.kh') || name.startsWith('kh.')) {
     const songplay = find('songplay');
     if (songplay) out.push(songplay);
   }

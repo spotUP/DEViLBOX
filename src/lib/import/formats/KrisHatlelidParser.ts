@@ -11,6 +11,7 @@ import { buildKrisHatlelidGrid } from './KrisHatlelidGrid';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
+import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 
 const MIN_FILE_SIZE = 68;
 
@@ -139,6 +140,9 @@ export function isKrisHatlelidFormat(buffer: ArrayBuffer | Uint8Array): boolean 
   // D1 cross-check at offset 36
   if (u32BE(buf, 36) !== d1) return false;
 
+  // The short stub, `lea table,a0; rts` (kh_layout: KhLayout_ExternalShort).
+  if (u32BE(buf, 40) >>> 16 === 0x41F9 && (u32BE(buf, 44) & 0xFFFF) === 0x4E75) return true;
+
   if (u32BE(buf, 40) !== 0x60000016) return false;
 
   // At this point in the ASM, A0=44 after the post-increment read of offset 40.
@@ -155,7 +159,14 @@ export function isKrisHatlelidFormat(buffer: ArrayBuffer | Uint8Array): boolean 
   return u32BE(buf, 64) === 0x41F90000 && u32BE(buf, 68) === 0x00004E75;
 }
 
-export function parseKrisHatlelidFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** The driver file the player loads from beside the song. */
+export function krisHatlelidDriver(companions?: Map<string, ArrayBuffer>): Uint8Array | undefined {
+  for (const [name, bytes] of companions ?? []) if (name.split('/').pop()?.toLowerCase() === 'songplay') return new Uint8Array(bytes);
+  return undefined;
+}
+
+/** `driver`: the file "songplay", which holds the note lengths and pitches; `tunes`: the subsong to show. */
+export function parseKrisHatlelidFile(buffer: ArrayBuffer, filename: string, driver?: Uint8Array, tunes?: FileSubsongs): TrackerSong {
   const buf = new Uint8Array(buffer);
   const _base = filename.split('/').pop()?.toLowerCase() ?? '';
   if (!_base.startsWith('kh.') && !_base.endsWith('.kh') && !isKrisHatlelidFormat(buf)) throw new Error('Not a Kris Hatlelid module');
@@ -215,28 +226,19 @@ export function parseKrisHatlelidFile(buffer: ArrayBuffer, filename: string): Tr
     },
   };
 
-  const grid = buildKrisHatlelidGrid(buf);
-  if (grid) {
-    return {
-      name: `${moduleName} [Kris Hatlelid]`,
-      format: 'MOD' as TrackerFormat,
-      patterns: [grid.pattern], instruments,
-      songPositions: [0], songLength: 1, restartPosition: 0,
-      numChannels: 4, initialSpeed: 6, initialBPM: 125, linearPeriods: false,
-      uadePlayerTickGrid: true,
-      uadeVariableLayout: grid.layout,
-      uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
-      uadeEditableFileName: filename,
-    } as TrackerSong;
-  }
-
+  const grid = buildKrisHatlelidGrid(buf, driver, forms.map((f) => f.formOff), tunes?.current ?? 0);
+  const patterns = grid?.patterns.length ? grid.patterns : [pattern];
   return {
     name: `${moduleName} [Kris Hatlelid]`,
     format: 'MOD' as TrackerFormat,
-    patterns: [pattern], instruments,
-    songPositions: [0], songLength: 1, restartPosition: 0,
-    numChannels: 4, initialSpeed: 6, initialBPM: 125, linearPeriods: false,
+    patterns, instruments,
+    songPositions: patterns.map((_, i) => i), songLength: patterns.length, restartPosition: 0,
+    numChannels: 4, initialSpeed: grid?.patterns.length ? grid.rowTicks : 6, initialBPM: 125, linearPeriods: false,
+    ...(grid?.patterns.length ? { uadePlayerTickGrid: true }
+      : { gridUnmatchedReason: grid?.reason ?? 'the driver is inside the song file, and that version is not decoded yet' }),
+    ...(grid ? { uadeVariableLayout: grid.layout } : {}),
+    ...(tunes ? fileSubsongsField(tunes) : {}),
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
-  };
+  } as TrackerSong;
 }

@@ -79,7 +79,10 @@ export async function parseAs(rel: string, raw: Uint8Array): Promise<TrackerSong
         : /\.dtl$/i.test(name)
           // Drum Traker songs take their sounds from the DB.LIB next to them.
           ? await Promise.resolve((parse as (b: Uint8Array, n: string, lib: Uint8Array) => Promise<TrackerSong>)(raw, name, readFixture(rel.replace(/[^/]+$/, 'db.lib'))))
-          : await Promise.resolve(parse(arg, name));
+          : /\.kh$/i.test(name)
+            // Kris Hatlelid songs keep note lengths and pitches in the driver file next to them.
+            ? await Promise.resolve((parse as (b: ArrayBuffer | Uint8Array, n: string, driver: Uint8Array) => TrackerSong)(arg, name, readFixture(rel.replace(/[^/]+$/, 'songplay'))))
+            : await Promise.resolve(parse(arg, name));
     } catch {
       song = null;
     }

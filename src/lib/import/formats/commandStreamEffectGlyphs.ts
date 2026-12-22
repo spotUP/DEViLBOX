@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x548..0x54a, 0x550..0x554, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4 and 0x5e0..0x5ff
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x548..0x54a, 0x550..0x554, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de and 0x5e0..0x5ff
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -239,6 +239,31 @@ export const SS_FX = {
   unknownNote: SS_FX_BASE + 4,
 } as const;
 
+export const MK2_FX_BASE = 0x5d5;
+/** Mark II step and song row flags (markii.c play_column); every step value is the player's own, read-only in the grid. */
+export const MK2_FX = {
+  /** K: the DMA runs on, so the note or sample changes without a new start of the sample. */
+  keep: MK2_FX_BASE,
+  /** U: no note, the voice's last period goes up by the parameter (a lower pitch). */
+  periodUp: MK2_FX_BASE + 1,
+  /** D: no note, the voice's last period goes down by the parameter (a higher pitch). */
+  periodDown: MK2_FX_BASE + 2,
+  /** H: no note, the voice keeps its period. */
+  hold: MK2_FX_BASE + 3,
+  /** P: the second tick of the step plays the note this many semitones higher. */
+  stepUp: MK2_FX_BASE + 4,
+  /** Q: the second tick of the step plays the note this many semitones lower. */
+  stepDown: MK2_FX_BASE + 5,
+  /** W: the column changes Paula channels with the column to its right, until the next swap (no effect on voice 4). */
+  swap: MK2_FX_BASE + 6,
+  /** I: song row flag 0x20, on the first step: the volume ramps in over the steps. */
+  fadeIn: MK2_FX_BASE + 7,
+  /** O: song row flag 0x40, on the first step: the volume ramps out over the steps. */
+  fadeOut: MK2_FX_BASE + 8,
+  /** N: a note byte 0x60..0x7F, past the notes the grid can show; the parameter is the byte. */
+  noteByte: MK2_FX_BASE + 9,
+} as const;
+
 export const JB_FX_BASE = 0x5e0;
 /**
  * Jason Brooke stream commands (third-party/nuade/players/jasonbrooke: jb_a.c run_command, jb_b.c sequence_step). One effect
@@ -337,6 +362,8 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [SBR_FX.envelope]: 'E', [SBR_FX.vibratoDelay]: 'D', [SBR_FX.slideB]: 'X', [SBR_FX.chordHold]: 'H', [SBR_FX.chord]: 'C',
   [SBR_FX.slideE]: 'Y', [SBR_FX.slideF]: 'Z',
   [SS_FX.delays]: 'D', [SS_FX.amountHigh]: 'H', [SS_FX.slideEnd]: 'E', [SS_FX.noSample]: 'X', [SS_FX.unknownNote]: 'N',
+  [MK2_FX.keep]: 'K', [MK2_FX.periodUp]: 'U', [MK2_FX.periodDown]: 'D', [MK2_FX.hold]: 'H', [MK2_FX.stepUp]: 'P',
+  [MK2_FX.stepDown]: 'Q', [MK2_FX.swap]: 'W', [MK2_FX.fadeIn]: 'I', [MK2_FX.fadeOut]: 'O', [MK2_FX.noteByte]: 'N',
   [JB_FX.clearFlags]: 'C', [JB_FX.slideStep]: 'P', [JB_FX.slideStepLow]: 'P', [JB_FX.slideDelay]: 'W',
   [JB_FX.noteDown]: 'D', [JB_FX.noteUp]: 'U', [JB_FX.vibratoSpeed]: 'S', [JB_FX.vibratoDepth]: 'H', [JB_FX.stop]: 'X',
   [JB_FX.transpose]: 'T', [JB_FX.modulation]: 'K', [JB_FX.tie]: 'I', [JB_FX.tieNoEnvelope]: 'J', [JB_FX.noEnvelope]:

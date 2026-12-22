@@ -142,7 +142,7 @@ jeroen-tel/insects_in_space.jt | 2
 jesper-olsen/georg glaxo/JO.GeorgGlaxo title | 3
 ken-silverman-kdm/flysong.kdm | 3
 klystrack/Ocean Loader III.kt | 4
-kris-hatlelid/fiendish freddys - songs.kh | 3
+kris-hatlelid/fiendish freddys - songs.kh | 2
 kss/gradius 2.kss | 4
 leggless-music-editor/the punisher gameover.lme | 3
 mad-tracker-2/finde somewhere to hide.mt2 | 5
@@ -346,11 +346,11 @@ vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
   return existsSync(file) && statSync(file).isFile() ? new Response(readFileSync(file)) : new Response('', { status: 404 });
 });
 
-const COMPANION = /^(smp|smpl|ins|set)\.|\.(info|md|txt|ins|dum|fmb|pmb|kwv|nt|bin|set|src|n)$/i;
+const COMPANION = /^songplay$|^(smp|smpl|ins|set)\.|\.(info|md|txt|ins|dum|fmb|pmb|kwv|nt|bin|set|src|n)$/i;
 function companionsOf(path: string): Map<string, ArrayBuffer> {
   const stem = basename(path).replace(/^[a-z0-9]+\./i, '').replace(/\.[^.]+$/, '');
   return new Map(readdirSync(dirname(path), { withFileTypes: true })
-    .filter((e) => e.isFile() && e.name !== basename(path) && COMPANION.test(e.name) && (e.name.includes(stem) || /\.(set|kwv)$/i.test(e.name)))
+    .filter((e) => e.isFile() && e.name !== basename(path) && COMPANION.test(e.name) && (e.name.includes(stem) || /\.(set|kwv)$|^songplay$/i.test(e.name)))
     .map((e) => [e.name, bytesOf(join(dirname(path), e.name))]));
 }
 

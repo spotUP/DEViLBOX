@@ -4,7 +4,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseMikeDaviesFile, mikeDaviesTables } from '@/lib/import/formats/MikeDaviesParser';
+import { parseMikeDaviesFile } from '@/lib/import/formats/MikeDaviesParser';
+import { mikeDaviesTables } from '@/lib/import/formats/MikeDaviesGrid';
 import { exportMikeDavies } from '@/lib/export/MikeDaviesExporter';
 import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { encodeRobHubbardPattern } from '@/engine/uade/encoders/RobHubbardEncoder';
@@ -49,16 +50,14 @@ describe('Mike Davies grid and export', () => {
   it('an edited note changes only its note word, through the export router, and reloads', async () => {
     const song = load();
     setGridBaseline(baselineOf(song.patterns));
-    const x = song.uadeVariableLayout!.noteBytes!.find((y) => y.note + 1 <= 72 && bytes[x_off(y)] === 0 && bytes[x_off(y) + 1] < 0x7e)!;
+    const x = song.uadeVariableLayout!.noteBytes!.find((y) => y.note + 1 <= 72 && bytes[y.offset] < 0x7e)!;
     song.patterns[x.pattern].channels[x.channel].rows[x.row].note = x.note + 1;
     const out = await exportNativeSong(song, {});
     expect(out).not.toBeNull();
     const data = out!.data instanceof Blob ? new Uint8Array(await out!.data.arrayBuffer()) : new Uint8Array(out!.data as unknown as Uint8Array);
-    expect(data[x.offset + 1]).toBe(bytes[x.offset + 1] + 1);
-    expect(diffAt(data, bytes)).toEqual([x.offset + 1]);
+    expect(data[x.offset]).toBe(bytes[x.offset] + 1);
+    expect(diffAt(data, bytes)).toEqual([x.offset]);
     const re = parseMikeDaviesFile(data.slice().buffer as ArrayBuffer, NAME);
     expect(re.patterns[x.pattern].channels[x.channel].rows[x.row].note).toBe(x.note + 1);
   });
 });
-
-function x_off(n: { offset: number }): number { return n.offset; }

@@ -107,6 +107,8 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   customMade: 'pass',
   markCooksey: 'pass',
   seanConnolly: 'pass',
+  markII: 'pass',
+  mikeDavies: 'pass',
   jasonPage: 'pass',
   '669': 'pass',
   inStereoAmbiguous: 'pass',
@@ -308,6 +310,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   paulSummers: 'pass',
   markCooksey: 'pass',
   seanConnolly: 'pass',
+  markII: 'pass',
+  mikeDavies: 'pass',
 };
 
 /**
@@ -545,6 +549,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   paulSummers: 'fail',
   markCooksey: 'fail',
   seanConnolly: 'fail',
+  markII: 'pass',
+  mikeDavies: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -604,6 +610,9 @@ export const WALK_GRIDS: Record<string, string> = {
   markCooksey: 'src/lib/import/formats/__tests__/markCookseyTickExactNuade.test.ts',
   seanConnolly: 'src/lib/import/formats/__tests__/seanConnollyTickExactNuade.test.ts',
   paulSummers: 'src/lib/import/formats/__tests__/paulSummersTickExactNuade.test.ts',
+  krisHatlelid: 'src/lib/import/formats/__tests__/krisHatlelidTickExactNuade.test.ts',
+  markII: 'src/lib/import/formats/__tests__/markIITickExactNuade.test.ts',
+  mikeDavies: 'src/lib/import/formats/__tests__/mikeDaviesTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -656,7 +665,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   multiMediaSound: 'G11-multiMediaSound',
   thomasHermann: 'G11-thomasHermann',
   titanicsPacker: 'G11-titanicsPacker',
-  krisHatlelid: 'G11-krisHatlelid',
   ntsp: 'G11-ntsp',
   moshPacker: 'G11-moshPacker',
   nickPellingPacker: 'G11-nickPellingPacker',
@@ -678,8 +686,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   ufo: 'G11-ufo',
   scumm: 'G11-scumm',
   gluemon: 'U28',
-  mikeDavies: 'G11-mikeDavies',
-  markII: 'G11-markII',
   amiga_formats_catchall: 'G11-amiga_formats_catchall',
   uade_abk: 'G11-uade-only',
   uade_agi: 'G11-uade-only',

@@ -162,6 +162,22 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/SeanConnollyGrid')).seanConnollySubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/SeanConnollyGrid')).buildSeanConnollyGrid(new Uint8Array(bytes), '', subsong) !== null,
   },
+  // Mike Davies (md.): the table of track pointers (MikeDaviesGrid); nuade numbers the tunes from 0.
+  mikeDavies: {
+    key: 'mikeDavies',
+    names: /\.md$|(^|\/)md\./,
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/MikeDaviesGrid')).mikeDaviesSubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => (await import('./formats/MikeDaviesGrid')).buildMikeDaviesGrid(new Uint8Array(bytes), '', subsong) !== null,
+  },
+  // Kris Hatlelid (kh.): the table of song addresses (KrisHatlelidGrid); nuade numbers them from 0.
+  krisHatlelid: {
+    key: 'krisHatlelid',
+    names: /\.(kh|kris)$|(^|\/)kh\./,
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/KrisHatlelidGrid')).krisHatlelidSubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => (await import('./formats/KrisHatlelidGrid')).krisHatlelidSubsongAudible(new Uint8Array(bytes), subsong),
+  },
   // Jason Brooke (version A and B): the song records of the driver (JasonBrookeGrid); nuade and UADE number them from 0.
   jasonBrooke: {
     key: 'jasonBrooke',

@@ -36,6 +36,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | The Musical Enlightenment (`TMEParser.ts`, fixed 2026-12-07) | position note transpose, track instrument transpose (`playInstrumentTranspose`); neither on a step flagged absolute | typed note, typed instrument |
 | Tronic (`TronicParser.ts`, fixed 2026-12-07) | sequence step transpose (period-table index steps) | typed note |
 | Ron Klaren (`RonKlarenParser.ts`, fixed 2026-12-19) | position-list entry transpose (period-table index steps) | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`); EXCEPTION for recorded samples, see below |
+| Kris Hatlelid (`KrisHatlelidGrid.ts`, fixed 2026-12-22) | track-list entry transposition | typed note, named by the period its instrument plays it at (the sample's VHDR cycle length sets the octave per instrument) |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
 | CustomMade (`CustomMadeParser.ts`, 2026-12-17) | none: EXCEPTION, the voice-list entry transpose is baked into the cell (owner decision 2026-12-17: compiled driver with no editor, so the grid shows the heard note; layout `storeNote` / `playedNote` map it back to the track byte) | heard note = byte + 1 + transpose - $18 |
 

@@ -24,6 +24,7 @@ const SONGS: Array<[string, string]> = [
   ['pierreAdane', first('pierre-adane-packer')], ['seanConran', first('sean-conran')], ['paulSummers', first('paul-summers')],
   ['markCooksey', 'public/data/songs/mark-cooksey/mighty bombjack.mc'],
   ['seanConnolly', 'public/data/songs/sean-connolly/surf ninjas.scn'],
+  ['mikeDavies', 'public/data/songs/mike-davies/strider.md'],
 ];
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -41,8 +42,11 @@ describe('a note on a row the module stores none on', () => {
     // A Paul Summers instrument plays its own span of notes, so the changed note is one the same instrument plays elsewhere.
     const partner = (x: typeof notes[number], sameInstrument: boolean) => notes.find((y) =>
       y.c === x.c && y.cell.note !== x.cell.note && (!sameInstrument || y.cell.instrument === x.cell.instrument));
-    const note = notes.find((x) => partner(x, true)) ?? notes[0];
-    const other = partner(note, true) ?? partner(note, false) ?? note;
+    // Mike Davies' period table has gaps: a note known to play under the same transpose is one the player has.
+    const transpose = (x: typeof notes[number]) => variable?.playTranspose?.(x.p, x.r, x.c) ?? 0;
+    const alike = (x: typeof notes[number]) => notes.find((y) => y.c === x.c && y.cell.note !== x.cell.note && y.cell.instrument === x.cell.instrument && transpose(y) === transpose(x));
+    const note = notes.find((x) => alike(x)) ?? notes.find((x) => partner(x, true)) ?? notes[0];
+    const other = alike(note) ?? partner(note, true) ?? partner(note, false) ?? note;
     const blank = cells.find((x) => x.cell.note === 0 && !has(x.p, x.c, x.r))!;
     const warn = vi.spyOn(notify, 'warning');
     const { setCell } = useTrackerStore.getState();

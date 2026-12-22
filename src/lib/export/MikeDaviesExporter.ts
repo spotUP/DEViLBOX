@@ -1,7 +1,7 @@
 /**
  * MikeDaviesExporter.ts - save a Mike Davies song: the module it was loaded from, with each edited grid note written
- * into the note word of the event that played it. `noteBytes` (MikeDaviesParser.ts) pair each note cell with the file
- * offset of its note word and the grid note it showed; the period table is chromatic, so a change of n grid notes is
+ * into the note word of the event that played it. `noteBytes` (MikeDaviesGrid.ts) pair each note cell with the file
+ * offset of the low byte of its note word (the high byte is always 0) and the grid note it showed; the period table is chromatic, so a change of n grid notes is
  * n added to the note word. Same length, byte-exact where nothing was edited. A note where no event plays, a removed
  * note, a note word that would leave 1..$7F and a note word edited twice differently are warnings, not written.
  */
@@ -34,7 +34,7 @@ export async function exportMikeDavies(song: TrackerSong): Promise<MikeDaviesExp
       continue;
     }
     if (cell.note === n.note) continue;
-    const word = loaded[n.offset] * 256 + loaded[n.offset + 1] + (cell.note - n.note);
+    const word = loaded[n.offset] + (cell.note - n.note);
     if (cell.note === 0 || word < 1 || word > 0x7f) {
       warnings.push(`${where}: note ${cell.note} is out of the period table; not written`);
       continue;
@@ -44,8 +44,7 @@ export async function exportMikeDavies(song: TrackerSong): Promise<MikeDaviesExp
       continue;
     }
     written.set(n.offset, word);
-    out[n.offset] = word >> 8;
-    out[n.offset + 1] = word & 0xff;
+    out[n.offset] = word;
   }
   return { data: out, filename: name, warnings };
 }

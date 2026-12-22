@@ -14,12 +14,13 @@ import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
 const NAME = 'fiendish freddys - songs.kh';
 const raw = readFileSync(`public/data/songs/kris-hatlelid/${NAME}`);
 const bytes = new Uint8Array(raw);
-const load = () => parseKrisHatlelidFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, NAME);
+const driver = new Uint8Array(readFileSync('public/data/songs/kris-hatlelid/songplay'));
+const load = () => parseKrisHatlelidFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, NAME, driver);
 const diffAt = (a: Uint8Array, b: Uint8Array) => a.reduce<number[]>((l, v, k) => (v !== b[k] ? [...l, k] : l), []);
 
 describe('Kris Hatlelid grid and export', () => {
   it('finds the tables', () => {
-    expect(buildKrisHatlelidGrid(bytes)).not.toBeNull();
+    expect(buildKrisHatlelidGrid(bytes, driver)!.patterns.length).toBeGreaterThan(1);
   });
 
   it('every pattern block encodes back to its file bytes', () => {
@@ -58,7 +59,7 @@ describe('Kris Hatlelid grid and export', () => {
     expect(diffAt(data, bytes)).toEqual([x.offset]);
     expect(data[x.offset]).toBe(bytes[x.offset] + 1);
     expect(data[x.offset] & 0x80).toBe(bytes[x.offset] & 0x80);
-    const re = parseKrisHatlelidFile(data.slice().buffer as ArrayBuffer, NAME);
+    const re = parseKrisHatlelidFile(data.slice().buffer as ArrayBuffer, NAME, driver);
     expect(re.patterns[x.pattern].channels[x.channel].rows[x.row].note).toBe(x.note + 1);
   });
 });

@@ -15,7 +15,7 @@ const KH = resolve(import.meta.dirname, '../../../../public/data/songs/kris-hatl
 describe('hybrid native route grid', () => {
   it('the Kris Hatlelid parser grid carries the song notes, so the route keeps it instead of a blank grid', () => {
     const b = readFileSync(KH);
-    const song = parseKrisHatlelidFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, 'fiendish freddys - songs.kh');
+    const song = parseKrisHatlelidFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, 'fiendish freddys - songs.kh', new Uint8Array(readFileSync(resolve(KH, '../songplay'))));
     expect(nativeGridHasNotes(song)).toBe(true);
   });
 
