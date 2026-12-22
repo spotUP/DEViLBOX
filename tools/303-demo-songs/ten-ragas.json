@@ -1,0 +1,194 @@
+{
+  "name": "Charanjit Singh - Ten Ragas to a Disco Beat",
+  "id": "ten-ragas-demo",
+  "source": "Charanjit Singh - Teen Ragas to a Disco Beat",
+  "title": "Ten Ragas to a Disco Beat",
+  "author": "Charanjit Singh",
+  "bpm": 126,
+  "bpmEstimate": true,
+  "description": "The octave line as in the file, F then F sharp, on a sawtooth 303 over a TR-808 disco beat: four on the floor, open hat off the beat, clap on two and four, cowbell and conga, as the 1982 album's title promises. Knob values are ours, no source gives the record's; levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "disco1": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "disco2": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-"
+    ],
+    "disco3": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hho-hho-hho-hho-",
+      "b---b---b---b-b-"
+    ],
+    "disco4": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hho-hho-hho-hho-",
+      "g-gg--g-g-gg--gg"
+    ],
+    "percussion": [
+      "",
+      "----c-------c---",
+      "a-aaa-aaa-aaa-aa",
+      "g-gg--g-g-gg--gg"
+    ],
+    "clapfill": [
+      "k---k---k---k---",
+      "----c---c---c-cc",
+      "--o---o---o---o-"
+    ],
+    "tomfill": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "",
+      "m-m-m-m-mm-mm-mm"
+    ],
+    "cymbal": [
+      "k-------k-------",
+      "--------s-s-s-ss",
+      "",
+      "------------C---"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 4,
+      "line": null,
+      "beat": "disco1",
+      "fill": "clapfill"
+    },
+    {
+      "name": "Clap",
+      "bars": 4,
+      "line": null,
+      "beat": "disco2",
+      "fill": "tomfill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "disco2",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.55
+        ],
+        "resonance": [
+          0.25,
+          0.4
+        ],
+        "envMod": [
+          0.1,
+          0.35
+        ],
+        "decay": 0.4,
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Cowbell",
+      "bars": 16,
+      "line": 0,
+      "beat": "disco3",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.55,
+          0.7
+        ],
+        "resonance": [
+          0.4,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Percussion",
+      "bars": 8,
+      "line": 0,
+      "beat": "percussion",
+      "fill": "cymbal",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.4
+        ],
+        "decay": [
+          0.4,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Congas",
+      "bars": 16,
+      "line": 0,
+      "beat": "disco4",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.8
+        ],
+        "envMod": [
+          0.35,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "Cowbell again",
+      "bars": 16,
+      "line": 0,
+      "beat": "disco3",
+      "fill": "tomfill",
+      "knobs": {
+        "resonance": [
+          0.6,
+          0.8
+        ],
+        "decay": [
+          0.7,
+          0.35
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "disco1",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.25
+        ],
+        "resonance": [
+          0.8,
+          0.4
+        ],
+        "envMod": [
+          0.65,
+          0.35
+        ]
+      }
+    }
+  ]
+}

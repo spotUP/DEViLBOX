@@ -1,0 +1,194 @@
+{
+  "name": "Acid Pattern 2",
+  "id": "acid-pattern-2-demo",
+  "source": "Acid Pattern 2",
+  "title": "Acid Pattern 2",
+  "bpm": 140,
+  "description": "A dense octave line on A that drops to G in the last quarter, played as hard acid techno: square-wave 303 over a driving TR-909 with offbeat open hats and a ride at the peak; envelope and accent carry the build. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "drive": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "hard": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "C---------------------------------------------------------------"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c--c----c---",
+      "hhohhhohhhohhhoh",
+      "R-R-R-R-R-R-R-R-"
+    ],
+    "break": [
+      "",
+      "",
+      "--o---o---o---o-",
+      "R---R---R---R---"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "ssssssssssssssss",
+      "--o---o---o---o-"
+    ],
+    "toms": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "",
+      "l-l-m-m-t-t-tttt"
+    ],
+    "stop": [
+      "k---------------",
+      "--------ssssssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 8,
+      "line": null,
+      "beat": "kick",
+      "fill": "toms"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "drive",
+      "fill": "roll"
+    },
+    {
+      "name": "Enter",
+      "bars": 16,
+      "line": 0,
+      "beat": "drive",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.45
+        ],
+        "resonance": [
+          0.25,
+          0.7
+        ],
+        "envMod": [
+          0.1,
+          0.6
+        ],
+        "decay": 0.25,
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Hard",
+      "bars": 16,
+      "line": 0,
+      "beat": "hard",
+      "fill": "toms",
+      "knobs": {
+        "cutoff": [
+          0.45,
+          0.7
+        ],
+        "accent": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "break",
+      "fill": "stop",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.2
+        ],
+        "decay": [
+          0.25,
+          0.7
+        ],
+        "resonance": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Climb",
+      "bars": 16,
+      "line": 0,
+      "beat": "hard",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.2,
+          0.95
+        ],
+        "envMod": [
+          0.6,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "peak",
+      "fill": "toms",
+      "knobs": {
+        "decay": [
+          0.7,
+          0.3
+        ],
+        "accent": [
+          0.8,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "drive",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.1
+        ],
+        "envMod": [
+          0.9,
+          0.3
+        ]
+      }
+    }
+  ]
+}

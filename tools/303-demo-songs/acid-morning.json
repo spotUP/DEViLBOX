@@ -1,0 +1,206 @@
+{
+  "name": "Boston 168 - Acid Morning",
+  "id": "acid-morning-demo",
+  "source": "Boston 168 - Acid Morning",
+  "description": "A six-step octave line of slides that turns against the four-beat bar, on the square-wave 303 of the pattern's instrument file over a steady TR-909 with rolling closed hats. The cutoff starts shut, as in the file, and takes the whole song to open; the breakdown is long. Tempo and knob start values from the instrument file; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "open": [
+      "k---k---k---k---",
+      "",
+      "hhohhhohhhohhhoh"
+    ],
+    "main": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "C---------------------------------------------------------------"
+    ],
+    "ride": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "--R---R---R---R-"
+    ],
+    "mist": [
+      "",
+      "",
+      "h--h--h--h--h--h",
+      "R-----R-----R---"
+    ],
+    "snarebuild": [
+      "",
+      "s-------s-------s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "h--h--h--h--h--h"
+    ],
+    "fill": [
+      "k---k---k---k---",
+      "s--s--s--s--s-ss",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "crashin": [
+      "",
+      "ssssssssssssssss",
+      "",
+      "------------C---"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 8,
+      "line": null,
+      "beat": "kick",
+      "fill": "fill"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "roll",
+      "fill": "fill"
+    },
+    {
+      "name": "Shut",
+      "bars": 16,
+      "line": 0,
+      "beat": "roll",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "envMod": [
+          0.1,
+          0.55
+        ],
+        "volume": [
+          0.7,
+          1
+        ],
+        "resonance": [
+          0.25,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Opening",
+      "bars": 16,
+      "line": 0,
+      "beat": "open",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.55
+        ],
+        "resonance": [
+          0.6,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Main",
+      "bars": 16,
+      "line": 0,
+      "beat": "main",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.55,
+          0.7
+        ],
+        "decay": [
+          0.6,
+          0.4
+        ]
+      }
+    },
+    {
+      "name": "Breakdown",
+      "bars": 16,
+      "line": 0,
+      "beat": "mist",
+      "fill": "crashin",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.35
+        ],
+        "decay": [
+          0.4,
+          0.9
+        ],
+        "resonance": [
+          0.75,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Build",
+      "bars": 4,
+      "line": 0,
+      "beat": "snarebuild",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.95
+        ],
+        "envMod": [
+          0.55,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "roll",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.05
+        ],
+        "resonance": [
+          0.9,
+          0.6
+        ],
+        "decay": [
+          0.9,
+          0.6
+        ]
+      }
+    }
+  ]
+}

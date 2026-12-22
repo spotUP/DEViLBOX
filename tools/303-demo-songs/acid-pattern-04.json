@@ -1,0 +1,193 @@
+{
+  "name": "Acid Pattern 4",
+  "id": "acid-pattern-4-demo",
+  "source": "Acid Pattern 4",
+  "title": "Acid Pattern 4",
+  "bpm": 138,
+  "description": "An F line with slides that climbs two octaves at the end of the bar, played as acid trance: sawtooth 303 over a TR-909 with offbeat open hats, long snare rolls into each part and a 16-bar breakdown without kick. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "offbeat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "trance": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-",
+      "C---------------------------------------------------------------"
+    ],
+    "lift": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "C---------------R---R---R---R---R-------------------------------"
+    ],
+    "air": [
+      "",
+      "",
+      "h---h---h---h---",
+      "R-------R-------"
+    ],
+    "buildroll": [
+      "",
+      "s---s---s---s---s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "--o---o---o---o-"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss",
+      "--o---o---o---o-"
+    ],
+    "longroll": [
+      "",
+      "ssssssssssssssss",
+      "",
+      "C---------------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 8,
+      "line": null,
+      "beat": "kick",
+      "fill": "roll"
+    },
+    {
+      "name": "Offbeat",
+      "bars": 4,
+      "line": null,
+      "beat": "offbeat",
+      "fill": "roll"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "offbeat",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.5
+        ],
+        "resonance": [
+          0.25,
+          0.65
+        ],
+        "envMod": [
+          0.1,
+          0.5
+        ],
+        "decay": 0.4,
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Trance",
+      "bars": 16,
+      "line": 0,
+      "beat": "trance",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.7
+        ],
+        "decay": [
+          0.4,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Breakdown",
+      "bars": 16,
+      "line": 0,
+      "beat": "air",
+      "fill": "longroll",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.25
+        ],
+        "resonance": [
+          0.65,
+          0.9
+        ],
+        "decay": [
+          0.6,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Build",
+      "bars": 8,
+      "line": 0,
+      "beat": "buildroll",
+      "fill": "longroll",
+      "knobs": {
+        "cutoff": [
+          0.25,
+          0.6
+        ],
+        "envMod": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "lift",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.95
+        ],
+        "accent": [
+          0.5,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "offbeat",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.1
+        ],
+        "resonance": [
+          0.9,
+          0.5
+        ],
+        "envMod": [
+          0.8,
+          0.4
+        ]
+      }
+    }
+  ]
+}

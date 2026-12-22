@@ -1,0 +1,181 @@
+{
+  "name": "Acid Pattern 9",
+  "id": "acid-pattern-9-demo",
+  "source": "Acid Pattern 9",
+  "title": "Acid Pattern 9",
+  "bpm": 112,
+  "description": "A D sharp octave figure with two F sharps near the end, played as electro: square-wave 303 over a syncopated TR-808 beat with snare on two and four, cowbell and cymbal; the accent knob does as much as the cutoff. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        }
+      }
+    }
+  ],
+  "beats": {
+    "electro1": [
+      "k-----k---k-----",
+      "----s-------s---"
+    ],
+    "electro2": [
+      "k-----k---k-k---",
+      "----s-------s---",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "bell": [
+      "k-----k---k-k---",
+      "----s-------s---",
+      "hhhhhhhhhhhhhhoh",
+      "b-bb-b-bb-b-b-bb"
+    ],
+    "funk": [
+      "k--k--k---k-k---",
+      "----s--c----s--c",
+      "hhhhhhhhhhhhhhoh",
+      "C-bb-b-bb-b-b-bbb-bb-b-bb-b-b-bbb-bb-b-bb-b-b-bbb-bb-b-bb-b-b-bb"
+    ],
+    "bellsonly": [
+      "",
+      "------------c---",
+      "h-h-h-h-h-h-h-h-",
+      "b-bb-b-bb-b-b-bb"
+    ],
+    "snarefill": [
+      "k-----k---------",
+      "----s---s-s-ssss",
+      "hhhhhhhh--------"
+    ],
+    "tomfill": [
+      "k-----k---k-----",
+      "----s-------s---",
+      "",
+      "--------m-mm-mmm"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 4,
+      "line": null,
+      "beat": "electro1",
+      "fill": "tomfill"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "electro2",
+      "fill": "snarefill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "electro2",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.55
+        ],
+        "resonance": [
+          0.25,
+          0.6
+        ],
+        "envMod": [
+          0.1,
+          0.5
+        ],
+        "decay": 0.3,
+        "accent": [
+          0.2,
+          0.7
+        ],
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Cowbell",
+      "bars": 16,
+      "line": 0,
+      "beat": "bell",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.55,
+          0.7
+        ],
+        "accent": [
+          0.7,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Bells only",
+      "bars": 8,
+      "line": 0,
+      "beat": "bellsonly",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.35
+        ],
+        "resonance": [
+          0.6,
+          0.85
+        ],
+        "accent": [
+          1,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "Funk",
+      "bars": 16,
+      "line": 0,
+      "beat": "funk",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          0.85
+        ],
+        "accent": [
+          0.3,
+          1
+        ],
+        "envMod": [
+          0.5,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "electro1",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.15
+        ],
+        "decay": [
+          0.3,
+          0.6
+        ]
+      }
+    }
+  ]
+}

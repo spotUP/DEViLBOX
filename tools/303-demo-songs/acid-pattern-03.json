@@ -1,0 +1,168 @@
+{
+  "name": "Acid Pattern 3",
+  "id": "acid-pattern-3-demo",
+  "source": "Acid Pattern 3",
+  "title": "Acid Pattern 3",
+  "bpm": 104,
+  "description": "A low A sharp and G line with long tied notes, played slow and half-time: sawtooth 303 with a long decay over a sparse TR-808, snare on the third beat, congas and rimshots; the filter breathes in slow 16-bar sweeps. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "pulse": [
+      "k---------k-----"
+    ],
+    "half": [
+      "k---------k-----",
+      "--------s-------",
+      "--h---h---h---h-"
+    ],
+    "dub": [
+      "k---------k-----",
+      "--------s-------",
+      "h-h-h-h-h-h-h-oh",
+      "---g--g------g-g"
+    ],
+    "heavy": [
+      "k-----k---k-----",
+      "--------s-----r-",
+      "h-hhh-h-h-hhh-oh",
+      "g--g--g---g-g---"
+    ],
+    "space": [
+      "",
+      "--------r-------",
+      "--h---h---h---h-",
+      "---g--g------g--"
+    ],
+    "fill": [
+      "k---------k-k-k-",
+      "--------s---s-ss",
+      "",
+      "----m---m-m-mmmm"
+    ],
+    "drop": [
+      "",
+      "--------s-s-ssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 4,
+      "line": null,
+      "beat": "pulse"
+    },
+    {
+      "name": "Half-time",
+      "bars": 4,
+      "line": null,
+      "beat": "half",
+      "fill": "fill"
+    },
+    {
+      "name": "Low line",
+      "bars": 16,
+      "line": 0,
+      "beat": "half",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.5
+        ],
+        "resonance": [
+          0.25,
+          0.45
+        ],
+        "envMod": [
+          0.1,
+          0.35
+        ],
+        "decay": [
+          0.5,
+          0.8
+        ],
+        "accent": 0.7,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Dub",
+      "bars": 16,
+      "line": 0,
+      "beat": "dub",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.65
+        ],
+        "resonance": [
+          0.45,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Space",
+      "bars": 8,
+      "line": 0,
+      "beat": "space",
+      "fill": "drop",
+      "knobs": {
+        "cutoff": [
+          0.65,
+          0.2
+        ],
+        "envMod": [
+          0.35,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Heavy",
+      "bars": 16,
+      "line": 0,
+      "beat": "heavy",
+      "fill": "fill",
+      "knobs": {
+        "cutoff": [
+          0.2,
+          0.8
+        ],
+        "accent": [
+          0.7,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Fade",
+      "bars": 8,
+      "line": 0,
+      "beat": "half",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.15
+        ],
+        "decay": [
+          0.8,
+          0.4
+        ],
+        "resonance": [
+          0.7,
+          0.4
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "name": "Acid Pattern 8",
+  "id": "acid-pattern-8-demo",
+  "source": "Acid Pattern 8",
+  "title": "Acid Pattern 8",
+  "bpm": 150,
+  "description": "A D line that jumps wildly at the end of the bar, played fast as early rave: square-wave 303 over a TR-909 with a doubled kick, claps on every beat at the peak, 16th hats and short breaks; short decay, high resonance. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "stomp": [
+      "k---k---k---k-k-",
+      "",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "rave": [
+      "k---k---k---k-k-",
+      "----c-------c---",
+      "hhhhhhhhhhhhhhhh",
+      "C---------------------------------------------------------------"
+    ],
+    "mad": [
+      "k---k---k-k-k-k-",
+      "c---c---c---c---",
+      "hhhhhhhhhhhhhhho",
+      "C-------R---R---R---R---R---R---"
+    ],
+    "gap": [
+      "",
+      "c---c---c---c---",
+      "--o---o---o---o-"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "s-s-s-s-ssssssss"
+    ],
+    "kickroll": [
+      "k-k-k-k-kkkkkkkk",
+      "",
+      "",
+      "--------------C-"
+    ],
+    "cut": [
+      "k---------------",
+      "------------ssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 8,
+      "line": null,
+      "beat": "kick",
+      "fill": "kickroll"
+    },
+    {
+      "name": "Stomp",
+      "bars": 8,
+      "line": null,
+      "beat": "stomp",
+      "fill": "roll"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "stomp",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.6
+        ],
+        "resonance": [
+          0.25,
+          0.8
+        ],
+        "envMod": [
+          0.1,
+          0.55
+        ],
+        "decay": 0.2,
+        "accent": 0.7,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Rave",
+      "bars": 16,
+      "line": 0,
+      "beat": "rave",
+      "fill": "kickroll",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.85
+        ],
+        "envMod": [
+          0.55,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Gap",
+      "bars": 4,
+      "line": 0,
+      "beat": "gap",
+      "fill": "cut",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.4
+        ]
+      }
+    },
+    {
+      "name": "Mad",
+      "bars": 16,
+      "line": 0,
+      "beat": "mad",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          1
+        ],
+        "resonance": [
+          0.8,
+          0.95
+        ],
+        "accent": [
+          0.7,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Second gap",
+      "bars": 4,
+      "line": 0,
+      "beat": "gap",
+      "fill": "cut",
+      "knobs": {
+        "decay": [
+          0.2,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Rave again",
+      "bars": 16,
+      "line": 0,
+      "beat": "rave",
+      "fill": "kickroll",
+      "knobs": {
+        "decay": [
+          0.6,
+          0.2
+        ],
+        "envMod": [
+          0.8,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "stomp",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ],
+        "resonance": [
+          0.95,
+          0.6
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "name": "Acid Pattern 6",
+  "id": "acid-pattern-6-demo",
+  "source": "Acid Pattern 6",
+  "title": "Acid Pattern 6",
+  "bpm": 126,
+  "description": "A low C and A sharp drone held with ties, played as minimal techno: square-wave 303 over a bare TR-909 with rimshot and closed hats; little happens fast, each sweep takes 16 bars, and one part lifts the line a fourth. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "rim": [
+      "k---k---k---k---",
+      "------r-------r-"
+    ],
+    "tick": [
+      "k---k---k---k---",
+      "------r-------r-",
+      "--h---h---h---h-"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "------r---r---r-",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "ride": [
+      "k---k---k---k---",
+      "------r---r---r-",
+      "hhhhhhhhhhhhhhhh",
+      "--R---R---R---R-"
+    ],
+    "bare": [
+      "",
+      "------r-------r-",
+      "--h---h---h---h-"
+    ],
+    "rimfill": [
+      "k---k---k---k---",
+      "r--r--r--r--r-rr",
+      "--h---h---h---h-"
+    ],
+    "kickfill": [
+      "k---k---k-k-kkkk",
+      "",
+      "hhhhhhhhhhhhhhhh"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 8,
+      "line": null,
+      "beat": "kick",
+      "fill": "rimfill"
+    },
+    {
+      "name": "Drone in",
+      "bars": 16,
+      "line": 0,
+      "beat": "rim",
+      "fill": "rimfill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.35
+        ],
+        "resonance": [
+          0.25,
+          0.5
+        ],
+        "envMod": [
+          0.1,
+          0.2
+        ],
+        "decay": 0.7,
+        "accent": 0.4,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Tick",
+      "bars": 16,
+      "line": 0,
+      "beat": "tick",
+      "fill": "kickfill",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          0.55
+        ],
+        "resonance": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Lifted",
+      "bars": 16,
+      "line": 0,
+      "transpose": 5,
+      "beat": "roll",
+      "fill": "rimfill",
+      "knobs": {
+        "envMod": [
+          0.2,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Bare",
+      "bars": 8,
+      "line": 0,
+      "beat": "bare",
+      "fill": "kickfill",
+      "knobs": {
+        "cutoff": [
+          0.55,
+          0.25
+        ],
+        "decay": [
+          0.7,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Ride",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "fill": "rimfill",
+      "knobs": {
+        "cutoff": [
+          0.25,
+          0.8
+        ],
+        "accent": [
+          0.4,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "rim",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.1
+        ],
+        "envMod": [
+          0.6,
+          0.2
+        ],
+        "resonance": [
+          0.8,
+          0.5
+        ]
+      }
+    }
+  ]
+}

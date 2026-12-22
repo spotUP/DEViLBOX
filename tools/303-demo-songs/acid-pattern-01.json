@@ -1,0 +1,180 @@
+{
+  "name": "Acid Pattern 1",
+  "id": "acid-pattern-1-demo",
+  "source": "Acid Pattern 1",
+  "title": "Acid Pattern 1",
+  "bpm": 122,
+  "description": "A two-note D and F line with tied accents, played as a Chicago jack track: sawtooth 303 over a TR-808 with cowbell and clave, the cutoff opening slowly and the resonance rising to the peak. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "kickclap": [
+      "k---k---k---k---",
+      "----c-------c---"
+    ],
+    "jack": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--h---h---h---h-",
+      "--b---b-----b---"
+    ],
+    "full": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-ohh-ohh-ohh-oh",
+      "v--v--v---v-v---"
+    ],
+    "break": [
+      "",
+      "----c-------c---",
+      "a-a-a-a-a-a-a-a-",
+      "--b---b-----b---"
+    ],
+    "clapfill": [
+      "k---k---k---k---",
+      "----c-------cccc",
+      "--h---h---h---h-"
+    ],
+    "snarefill": [
+      "k-------k-------",
+      "s-s-s-s-ssssssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Claps",
+      "bars": 4,
+      "line": null,
+      "beat": "kickclap",
+      "fill": "clapfill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "jack",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.55
+        ],
+        "resonance": [
+          0.25,
+          0.55
+        ],
+        "envMod": [
+          0.1,
+          0.45
+        ],
+        "decay": 0.3,
+        "accent": 0.6,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Jack",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.55,
+          0.75
+        ],
+        "resonance": [
+          0.55,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "break",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.3
+        ],
+        "decay": [
+          0.3,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Rise",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.9
+        ],
+        "envMod": [
+          0.45,
+          0.75
+        ],
+        "resonance": [
+          0.75,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "fill": "snarefill",
+      "knobs": {
+        "accent": [
+          0.6,
+          0.9
+        ],
+        "decay": [
+          0.6,
+          0.35
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "kickclap",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.15
+        ],
+        "resonance": [
+          0.85,
+          0.5
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+{
+  "name": "Cut & Paste - Forget It",
+  "id": "forget-it-demo",
+  "source": "Cut & Paste - Forget It",
+  "description": "The file's two patterns chained one bar each: octave pairs joined by slides, on the square-wave 303 of the pattern's instrument file over a swung TR-909 house beat with rimshots and a ride. Tempo and knob start values from the instrument file; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k--k"
+    ],
+    "rim": [
+      "k---k---k---k--k",
+      "--r--r-r--r--r-r"
+    ],
+    "house": [
+      "k---k---k---k--k",
+      "----c-------c---",
+      "--o---o---o--ho-",
+      "--r--r-r--r--r-r"
+    ],
+    "ridehouse": [
+      "k---k---k---k--k",
+      "----c-------c---",
+      "h-oh-ho-h-oh-ho-",
+      "R---R---R---R-R-"
+    ],
+    "rims": [
+      "",
+      "--r--r-r--r--r-r",
+      "--o---o---o--ho-"
+    ],
+    "rimfill": [
+      "k---k---k-------",
+      "--r--r-r-rr-rrrr"
+    ],
+    "tomfill": [
+      "k---k---k---k--k",
+      "----c-------c---",
+      "",
+      "---t--t-m-m-l-ll"
+    ],
+    "crashfill": [
+      "",
+      "----s---s-s-s-ss",
+      "",
+      "--------------C-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 4,
+      "line": null,
+      "beat": "kick",
+      "fill": "rimfill"
+    },
+    {
+      "name": "Rimshots",
+      "bars": 4,
+      "line": null,
+      "beat": "rim",
+      "fill": "tomfill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "rim",
+      "fill": "rimfill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.5
+        ],
+        "envMod": [
+          0.1,
+          0.6
+        ],
+        "volume": [
+          0.7,
+          1
+        ],
+        "resonance": [
+          0.25,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "House",
+      "bars": 16,
+      "line": 0,
+      "beat": "house",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.7
+        ],
+        "resonance": [
+          0.5,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Rims only",
+      "bars": 8,
+      "line": 0,
+      "beat": "rims",
+      "fill": "crashfill",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.3
+        ],
+        "decay": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Ride",
+      "bars": 16,
+      "line": 0,
+      "beat": "ridehouse",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.85
+        ],
+        "accent": [
+          0.5,
+          0.9
+        ],
+        "envMod": [
+          0.6,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "rim",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.15
+        ],
+        "resonance": [
+          0.7,
+          0.5
+        ],
+        "decay": [
+          0.8,
+          0.5
+        ]
+      }
+    }
+  ]
+}

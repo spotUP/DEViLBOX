@@ -1,0 +1,163 @@
+{
+  "name": "Aphex Twin - Orphans",
+  "id": "orphans-demo",
+  "source": "Aphex Twin - Orphans",
+  "title": "Orphans",
+  "author": "Aphex Twin",
+  "bpm": 124,
+  "bpmEstimate": true,
+  "description": "The eight-step line, twice a bar, high and sliding, on a sawtooth 303 over a skittering TR-808 beat with clave and rimshot; the line drops an octave for the quiet middle part. Knob values are ours, no source gives the record's; levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "skitter1": [
+      "k------k--k-----",
+      "",
+      "h-hh-hh-h-hh-hh-"
+    ],
+    "skitter2": [
+      "k------k--k-----",
+      "----s-------s-s-",
+      "h-hh-hh-h-hh-hho",
+      "v--v---v--v-v---"
+    ],
+    "busy": [
+      "k--k---k--k---k-",
+      "----s--r----s-sr",
+      "hhhh-hhohhhh-hho",
+      "v--v---v--v-v---"
+    ],
+    "thin": [
+      "",
+      "---r---r--r---r-",
+      "h-hh-hh-h-hh-hh-",
+      "v--v---v--v-v---"
+    ],
+    "rimfill": [
+      "k------k--------",
+      "r-rr-rr-rrrrrrrr"
+    ],
+    "snarefill": [
+      "k------k--k-----",
+      "----s---s-ssssss",
+      "",
+      "--------------C-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 4,
+      "line": null,
+      "beat": "skitter1",
+      "fill": "rimfill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "skitter1",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.6
+        ],
+        "resonance": [
+          0.25,
+          0.55
+        ],
+        "envMod": [
+          0.1,
+          0.4
+        ],
+        "decay": 0.45,
+        "accent": 0.6,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Beat",
+      "bars": 16,
+      "line": 0,
+      "beat": "skitter2",
+      "fill": "rimfill",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.75
+        ],
+        "envMod": [
+          0.4,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Octave down",
+      "bars": 8,
+      "line": 0,
+      "transpose": -12,
+      "beat": "thin",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.4
+        ],
+        "decay": [
+          0.45,
+          0.8
+        ],
+        "resonance": [
+          0.55,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Busy",
+      "bars": 16,
+      "line": 0,
+      "beat": "busy",
+      "fill": "rimfill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.9
+        ],
+        "accent": [
+          0.6,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "skitter1",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.2
+        ],
+        "envMod": [
+          0.7,
+          0.3
+        ],
+        "decay": [
+          0.8,
+          0.4
+        ]
+      }
+    }
+  ]
+}

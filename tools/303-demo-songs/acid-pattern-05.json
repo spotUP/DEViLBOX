@@ -1,0 +1,172 @@
+{
+  "name": "Acid Pattern 5",
+  "id": "acid-pattern-5-demo",
+  "source": "Acid Pattern 5",
+  "title": "Acid Pattern 5",
+  "bpm": 118,
+  "description": "A sparse A line with rests and slides, played as deep acid house: sawtooth 303 leaving room for a TR-808 with congas, maracas and a rimshot figure; the knobs move gently, envelope more than cutoff. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---",
+      "",
+      "",
+      "a-a-a-a-a-a-a-a-"
+    ],
+    "rim": [
+      "k---k---k---k---",
+      "--r--r----r--r--",
+      "",
+      "a-a-a-a-a-a-a-a-"
+    ],
+    "deep": [
+      "k---k---k---k---",
+      "--r--r--c-r--r--",
+      "--o---o---o---o-",
+      "g--g-g--g--g-gg-"
+    ],
+    "warm": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-ohh-ohh-ohh-oh",
+      "g--g-g--g--g-gg-"
+    ],
+    "congas": [
+      "",
+      "--r--r----r--r--",
+      "a-a-a-a-a-a-a-a-",
+      "g-gg-g-gg-gg-ggg"
+    ],
+    "congafill": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "",
+      "g-g-ggg-g-gggggg"
+    ],
+    "tomfill": [
+      "k-------k-------",
+      "",
+      "",
+      "m--m--m-m-m-mmmm"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 8,
+      "line": null,
+      "beat": "kick",
+      "fill": "congafill"
+    },
+    {
+      "name": "Rimshot",
+      "bars": 4,
+      "line": null,
+      "beat": "rim",
+      "fill": "congafill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "rim",
+      "fill": "congafill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.5
+        ],
+        "resonance": [
+          0.25,
+          0.6
+        ],
+        "envMod": [
+          0.1,
+          0.6
+        ],
+        "decay": 0.5,
+        "accent": 0.7,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Deep",
+      "bars": 16,
+      "line": 0,
+      "beat": "deep",
+      "fill": "tomfill",
+      "knobs": {
+        "envMod": [
+          0.6,
+          0.8
+        ],
+        "resonance": [
+          0.6,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Congas",
+      "bars": 8,
+      "line": 0,
+      "beat": "congas",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.3
+        ],
+        "decay": [
+          0.5,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Warm",
+      "bars": 16,
+      "line": 0,
+      "beat": "warm",
+      "fill": "congafill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.75
+        ],
+        "accent": [
+          0.7,
+          0.95
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "rim",
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.2
+        ],
+        "envMod": [
+          0.8,
+          0.3
+        ],
+        "decay": [
+          0.85,
+          0.4
+        ]
+      }
+    }
+  ]
+}

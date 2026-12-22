@@ -1,0 +1,181 @@
+{
+  "name": "Acid Pattern 7",
+  "id": "acid-pattern-7-demo",
+  "source": "Acid Pattern 7",
+  "title": "Acid Pattern 7",
+  "bpm": 132,
+  "description": "A leaping line around C with sliding accents and a high C at the end of the bar, played as big beat: sawtooth 303 screaming over a TR-909 breakbeat with snare on two and four, ghost snares, crashes and tom fills. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "break1": [
+      "k---------k-----",
+      "----s-------s---"
+    ],
+    "break2": [
+      "k--k------k-----",
+      "----s--s----s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "big": [
+      "k--k------k--k--",
+      "----s--s-s--s---",
+      "h-h-h-h-h-h-h-o-",
+      "C---------------------------------------------------------------"
+    ],
+    "bigger": [
+      "k--k--k---k--k--",
+      "----s--s-s--s--s",
+      "h-hhh-hhh-hhh-o-",
+      "C-------------------------------C-------------------------------"
+    ],
+    "hatsonly": [
+      "",
+      "-------s-s------",
+      "h-h-h-h-h-h-h-o-"
+    ],
+    "tomfill": [
+      "k--k------------",
+      "----s-------ssss",
+      "",
+      "--------ttmmllll"
+    ],
+    "snarefill": [
+      "k-----k-----k---",
+      "--s-s---s-s---ss",
+      "",
+      "C---------------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro break",
+      "bars": 4,
+      "line": null,
+      "beat": "break1",
+      "fill": "snarefill"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "break2",
+      "fill": "tomfill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "break2",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.65
+        ],
+        "resonance": [
+          0.25,
+          0.75
+        ],
+        "envMod": [
+          0.1,
+          0.6
+        ],
+        "decay": 0.35,
+        "accent": 0.8,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Big",
+      "bars": 16,
+      "line": 0,
+      "beat": "big",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.65,
+          0.85
+        ],
+        "resonance": [
+          0.75,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Hats only",
+      "bars": 8,
+      "line": 0,
+      "beat": "hatsonly",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.35
+        ],
+        "decay": [
+          0.35,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Bigger",
+      "bars": 16,
+      "line": 0,
+      "beat": "bigger",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          1
+        ],
+        "envMod": [
+          0.6,
+          0.9
+        ],
+        "accent": [
+          0.8,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Second big",
+      "bars": 8,
+      "line": 0,
+      "beat": "big",
+      "fill": "tomfill",
+      "knobs": {
+        "decay": [
+          0.75,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "break1",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.2
+        ],
+        "resonance": [
+          0.9,
+          0.6
+        ]
+      }
+    }
+  ]
+}

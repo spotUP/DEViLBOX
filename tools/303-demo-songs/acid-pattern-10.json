@@ -1,0 +1,194 @@
+{
+  "name": "Acid Pattern 10",
+  "id": "acid-pattern-10-demo",
+  "source": "Acid Pattern 10",
+  "title": "Acid Pattern 10",
+  "bpm": 128,
+  "description": "A B line that keeps jumping up to a high A, played as Detroit-style techno: sawtooth 303 over a TR-909 with shuffling closed hats, a tom figure and the ride from the middle on; resonance and decay move against each other. Knob values and tempo are ours; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---",
+      "",
+      "h-hhh-hhh-hhh-hh"
+    ],
+    "toms": [
+      "k---k---k---k---",
+      "",
+      "h-hhh-hhh-hhh-hh",
+      "--l--m----l--t--"
+    ],
+    "detroit": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-hhh-hhh-hhh-hh",
+      "--l--m----l--t--"
+    ],
+    "ride": [
+      "k---k---k---k---",
+      "----c-------c--c",
+      "h-ohh-ohh-ohh-oh",
+      "R-RRR-RRR-RRR-RR"
+    ],
+    "tomsonly": [
+      "",
+      "",
+      "h-hhh-hhh-hhh-hh",
+      "--l--m--l-l--t-t"
+    ],
+    "tomfill": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "",
+      "l-lm-mt-ttmml-ll"
+    ],
+    "clapfill": [
+      "k---k---k---k-k-",
+      "----c---c-c-cccc",
+      "h-hhh-hhh-hhh-hh"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro",
+      "bars": 8,
+      "line": null,
+      "beat": "kick",
+      "fill": "tomfill"
+    },
+    {
+      "name": "Toms",
+      "bars": 4,
+      "line": null,
+      "beat": "toms",
+      "fill": "clapfill"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "toms",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.05,
+          0.5
+        ],
+        "resonance": [
+          0.25,
+          0.7
+        ],
+        "envMod": [
+          0.1,
+          0.4
+        ],
+        "decay": [
+          0.6,
+          0.3
+        ],
+        "accent": 0.6,
+        "volume": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "name": "Detroit",
+      "bars": 16,
+      "line": 0,
+      "beat": "detroit",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.75
+        ],
+        "resonance": [
+          0.7,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Toms only",
+      "bars": 8,
+      "line": 0,
+      "beat": "tomsonly",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.3
+        ],
+        "resonance": [
+          0.5,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Ride",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.9
+        ],
+        "envMod": [
+          0.4,
+          0.8
+        ],
+        "decay": [
+          0.6,
+          0.25
+        ]
+      }
+    },
+    {
+      "name": "Ride on",
+      "bars": 8,
+      "line": 0,
+      "beat": "ride",
+      "fill": "tomfill",
+      "knobs": {
+        "accent": [
+          0.6,
+          0.95
+        ],
+        "resonance": [
+          0.85,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "kick",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.15
+        ],
+        "envMod": [
+          0.8,
+          0.3
+        ]
+      }
+    }
+  ]
+}
