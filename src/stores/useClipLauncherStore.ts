@@ -3,7 +3,6 @@
  * Rules live in lib/launcher/clipLauncher; the song's scheduler calls stepLauncher() once per row.
  */
 import { create } from 'zustand';
-import type { TrackerCell } from '@typedefs/tracker';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -13,6 +12,7 @@ import {
   columnCell, defaultScenes, fitScenes, idleColumn, launcherRefusal, noteOffCell, queueColumn, queueScene, stepColumns,
   type ColumnAction, type LauncherClip, type LauncherColumn, type LauncherPatterns, type LauncherScene, type LaunchQuantise,
 } from '@/lib/launcher/clipLauncher';
+import { registerLauncherStep, type LauncherRow } from '@/lib/launcher/launcherClock';
 
 interface ClipLauncherState {
   /** The song's scenes; null until edited: one scene per pattern (defaultScenes). */
@@ -119,12 +119,6 @@ useTransportStore.subscribe((s, prev) => {
   if (prev.isPlaying && !s.isPlaying) useClipLauncherStore.setState({ columns: [], row: 0, songSilent: false });
 });
 
-export interface LauncherRow {
-  /** Per channel: undefined = the song's own cell, null = silent, else the clip's cell. */
-  cells: (TrackerCell | null | undefined)[];
-  songSilent: boolean;
-}
-
 /**
  * One row of the launcher clock, called by the song's scheduler on every row it voices. Null when the launcher
  * has nothing playing or queued (the song plays as written). When the launcher started the transport and its
@@ -154,3 +148,5 @@ export function stepLauncher(songRow?: number, patterns: LauncherPatterns = patt
   useClipLauncherStore.setState({ columns, row: row + 1 });
   return { cells, songSilent: s.songSilent };
 }
+
+registerLauncherStep(stepLauncher);
