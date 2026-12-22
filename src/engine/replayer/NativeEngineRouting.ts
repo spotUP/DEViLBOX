@@ -282,6 +282,8 @@ export interface NativeEngineStartResult {
 
 /** Track which engine keys are currently running to prevent duplicate starts */
 const _runningEngineKeys = new Set<string>();
+/** Engines whose load is under way (key in no other set yet): an overlapping start of the same engine waits for it. */
+const _startingEngines = new Map<string, Promise<void>>();
 
 /**
  * Engines with a native time seek (an engine instance method `seekToMs`). nuade: _nw_seek, restart and silent render
@@ -699,6 +701,8 @@ export async function startNativeEngines(
   muted: boolean,
   routedNativeEngines: Set<string>,
   startPosition?: NativeStartPosition,
+  /** False once a newer play or a stop replaced this start: it then loads and plays nothing more. */
+  isCurrent: () => boolean = () => true,
 ): Promise<NativeEngineStartResult> {
   // Wait for any pending async engine stops from the previous song to complete.
   // Prevents race conditions during rapid song switching where the old engine's
@@ -725,6 +729,9 @@ export async function startNativeEngines(
   for (const desc of WASM_ENGINES) {
     if (!shouldActivate(desc, song)) continue;
 
+    while (_startingEngines.has(desc.key)) await _startingEngines.get(desc.key);
+    if (!isCurrent()) return { suppressNotes, c64SidEngine, sf2Engine, hivelyEngine, uadeEngine, musicLineEngine, klysEngine };
+
     // Skip engines already running — prevents double-start when startNativeEngines
     // is called twice in quick succession (e.g. FT2Toolbar play + usePatternPlayback
     // effect both triggering it). The second loadSong would reinitialize the WASM
@@ -745,6 +752,8 @@ export async function startNativeEngines(
 
     if (desc.suppressNotes) suppressNotes = true;
 
+    let startEnded = (): void => {};
+    _startingEngines.set(desc.key, new Promise<void>((resolve) => { startEnded = resolve; }));
     try {
       const EngineClass = await resolveEngine(desc);
 
@@ -753,12 +762,14 @@ export async function startNativeEngines(
 
       // Load file data into the engine
       const { data: dataCopy, args: extraArgs } = await engineLoadArgs(song, desc, isDJDeck);
+      if (!isCurrent()) break;
 
       if (desc.loadMethod === 'loadTune') {
         await instance.loadTune!(dataCopy, ...extraArgs);
       } else {
         await instance.loadSong!(dataCopy);
       }
+      if (!isCurrent()) break;
 
       // Run engine-specific post-load setup
       desc.onStarted?.(instance, song);
@@ -767,6 +778,7 @@ export async function startNativeEngines(
         const { replayRestoredEdits } = await import('./liveCellEdits');
         await replayRestoredEdits(song);
       }
+      if (!isCurrent()) break;
 
       // Pre-create synth instrument so audio graph is connected before play()
       const firstInst = song.instruments.find(i => i.synthType === desc.synthType);
@@ -790,6 +802,7 @@ export async function startNativeEngines(
               ? gridStartFrame(song, startPosition.songPos, startPosition.row, sampleRate)
               : await rowStartFrame(song, startPosition.songPos, startPosition.row));
           if (frame !== null && frame > 0) await desc.startAt(instance, frame);
+          if (!isCurrent()) { _runningEngineKeys.delete(desc.key); break; }
         }
         const startMs = _pendingStartMs.get(desc.key);
         _pendingStartMs.delete(desc.key);
@@ -960,8 +973,12 @@ export async function startNativeEngines(
       console.error(`[NativeEngineRouting] Failed to start ${desc.key}:`, err);
       const failure = engineStartFailureMessage(desc.key, err);
       if (failure) notify.error(failure, 15000);
+    } finally {
+      _startingEngines.delete(desc.key);
+      startEnded();
     }
   }
+  if (!isCurrent()) return { suppressNotes, c64SidEngine, sf2Engine, hivelyEngine, uadeEngine, musicLineEngine, klysEngine };
 
   // --- C64 SID (instance-based, not singleton - special case) ---
   if (song.c64SidFileData && song.format === 'SID') {

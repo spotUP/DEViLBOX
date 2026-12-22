@@ -527,8 +527,12 @@ let _sunVoxMuteBridge: {
   engine: { muteModule(h: number, m: number): void; unmuteModule(h: number, m: number): void; setModuleMuteState(h: number, u: number[], m: number[]): void };
   getHandle: () => number;
   getInstruments: () => any[];
+  /** Generators whose instrument was swapped for another synth: hybrid playback sounds their notes. */
+  getSwappedModules: () => number[];
   getPattern: () => any | null;
 } | null = null;
+/** Swapped generators the song handle was last told to mute, so that a swap back can sound again. */
+let _mutedSwappedModules: number[] = [];
 
 // ── SunVox VU meter polling ────────────────────────────────────────────────
 // Polls module scope data at ~15Hz and feeds per-channel RMS levels into
@@ -613,6 +617,7 @@ function pollSunVoxLevels(): void {
 /** Called by SunVoxModularSynth when a song loads to register the mute bridge */
 export function registerSunVoxMuteBridge(bridge: typeof _sunVoxMuteBridge): void {
   _sunVoxMuteBridge = bridge;
+  _mutedSwappedModules = [];
   startSunVoxVuPolling();
 }
 
@@ -668,8 +673,14 @@ function forwardSunVoxModuleMute(channels: readonly MixerChannelState[], isSoloi
     const handle = bridge.getHandle();
     if (handle < 0) return;
 
+    const swapped = bridge.getSwappedModules();
+    for (const id of _mutedSwappedModules) if (!swapped.includes(id)) engine.unmuteModule(handle, id);
+    _mutedSwappedModules = swapped;
+    // The generator alone, not its chain: other generators can share the effects behind it.
+    const muteSwapped = () => { for (const id of swapped) engine.muteModule(handle, id); };
+
     const pattern = bridge.getPattern();
-    if (!pattern) return;
+    if (!pattern) { muteSwapped(); return; }
     const instruments = bridge.getInstruments();
 
     // Collect SunVox root module IDs into unmuted/muted lists.
@@ -707,6 +718,7 @@ function forwardSunVoxModuleMute(channels: readonly MixerChannelState[], isSoloi
 
     // Send full mute state to worklet — it walks the graph and handles shared modules
     engine.setModuleMuteState(handle, unmutedRoots, mutedRoots);
+    muteSwapped(); // last: a generator can sit in the chain of an audible one
   } catch (err) {
     console.warn('[Mixer] forwardSunVoxModuleMute error:', err);
   }

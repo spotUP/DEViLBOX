@@ -12,7 +12,7 @@ import { SunVoxEngine } from '@/engine/sunvox/SunVoxEngine';
 import type { SunVoxModuleGraphEntry } from '@/engine/sunvox/SunVoxEngine';
 import { SV_ID_TO_TYPE_STRING } from './SunVoxModuleDescriptors';
 import { SUNVOX_MODULE_TYPE_MAP } from './SunVoxModuleTypes';
-import { registerSunVoxMuteBridge, unregisterSunVoxMuteBridge } from '@/stores/useMixerStore';
+import { registerSunVoxMuteBridge, unregisterSunVoxMuteBridge, useMixerStore } from '@/stores/useMixerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { DEFAULT_SUNVOX } from '@/types/instrument/defaults';
@@ -25,6 +25,15 @@ let _sharedSongInitPromise: Promise<void> | null = null;
 /** Epoch counter — incremented on each resetSharedSunVoxHandle. Old instances with stale
  *  epochs won't touch the new shared handle during async disposal. */
 let _sharedEpoch = 0;
+/** Set while the shared song's mute bridge is registered. */
+let _unwatchSwaps: (() => void) | null = null;
+
+/** The song generators whose instrument is no longer a SunVox one: hybrid playback sounds their notes instead. */
+function swappedSongModules(): number[] {
+  return useInstrumentStore.getState().instruments.flatMap((i) =>
+    i.sunvox?.isSong && i.sunvox.noteTargetModuleId !== undefined && !i.synthType.startsWith('SunVox')
+      ? [i.sunvox.noteTargetModuleId] : []);
+}
 
 /**
  * Wait for any in-flight shared song load to finish before starting new work.
@@ -39,6 +48,8 @@ export async function awaitPendingSharedSongLoad(): Promise<void> {
 
 /** Force-reset shared state (call before loading a new song to prevent WASM crashes) */
 export function resetSharedSunVoxHandle(): void {
+  _unwatchSwaps?.();
+  _unwatchSwaps = null;
   unregisterSunVoxMuteBridge();
   _sharedEpoch++; // Invalidate all existing instances
   if (_sharedSongHandle >= 0) {
@@ -65,7 +76,10 @@ export function donatePreloadedHandle(handle: number): void {
   _sharedSongHandle = handle;
   _sharedSongRefCount = 1; // prevent _loadSongShared cleanup from destroying it
   _sharedSongInitPromise = Promise.resolve(); // already loaded
+  registerSongMuteBridge();
+}
 
+function registerSongMuteBridge(): void {
   // Register mute bridge so the mixer store can mute SunVox modules. The two
   // getters below used to reach their stores through CommonJS calls, which
   // throw in the browser bundle — so the bridge reported no instruments and no
@@ -80,12 +94,23 @@ export function donatePreloadedHandle(handle: number): void {
         return useInstrumentStore.getState().instruments.filter(i => i.synthType === 'SunVoxModular' && i.sunvox?.isSong);
       } catch { return []; }
     },
+    getSwappedModules: swappedSongModules,
     getPattern: () => {
       try {
         const s = useTrackerStore.getState();
         return s.patterns[s.currentPatternIndex] ?? null;
       } catch { return null; }
     },
+  });
+  // A swap (or a swap back) while the song plays is heard at once.
+  _unwatchSwaps?.();
+  let known = swappedSongModules().join();
+  _unwatchSwaps = useInstrumentStore.subscribe((state, before) => {
+    if (state.instruments === before.instruments) return;
+    const now = swappedSongModules().join();
+    if (now === known) return;
+    known = now;
+    useMixerStore.getState().reapplyAllMutes();
   });
 }
 
@@ -173,6 +198,8 @@ export class SunVoxModularSynth implements DevilboxSynth {
       })();
     }
     await _sharedSongInitPromise;
+    // A project restored from disk loads its song here, without donatePreloadedHandle.
+    if (!_unwatchSwaps) registerSongMuteBridge();
 
     this._handle = _sharedSongHandle;
     this._usesSharedHandle = true;

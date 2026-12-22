@@ -107,7 +107,11 @@ class SunVoxProcessor extends AudioWorkletProcessor {
   _muteOneModule(handle, moduleId) {
     const m = this.svlib;
     const key = `${handle}:${moduleId}`;
-    if (this._mutedModules.has(key)) return false;
+    const muted = this._mutedModules.get(key);
+    if (muted) { // again: the song may have automated the controller since
+      if (muted.volCtlIdx >= 0) m._sv_set_module_ctl_value(handle, moduleId, muted.volCtlIdx, m._sv_get_module_ctl_min(handle, moduleId, muted.volCtlIdx, 0), 0);
+      return false;
+    }
     const ctlCount = m._sv_get_number_of_module_ctls(handle, moduleId);
     let volCtlIdx = -1;
     for (let i = 0; i < ctlCount; i++) {
@@ -563,16 +567,8 @@ class SunVoxProcessor extends AudioWorkletProcessor {
 
       case 'play':
         if (m) {
-          // Clear any muted module state from a previous song
-          for (const [key, saved] of this._mutedModules) {
-            if (key.startsWith(`${data.handle}:`)) {
-              if (saved.volCtlIdx >= 0) {
-                const modId = parseInt(key.split(':')[1]);
-                m._sv_set_module_ctl_value(data.handle, modId, saved.volCtlIdx, saved.savedVal, 0);
-              }
-              this._mutedModules.delete(key);
-            }
-          }
+          // Mutes stay (loadSong clears the ones of a previous song). SunVox applies a controller at the next
+          // rendered block: a restore here, muted again before that block, saved the minimum as the real level.
           // Ensure volume is set before play.
           // Do NOT call sv_stop before sv_play — a double-stop puts the engine in
           // standby mode (no audio). sv_play_from_beginning already resets state.

@@ -18,6 +18,6 @@ export class LMESynth extends NuadeSongKeySynth {
 
   protected override startKey(module: ArrayBuffer, midi: number): void {
     const index = instrumentInModule(this.instrumentNumber - 1, (i) => readLMEInstrument(new Uint8Array(module), i) !== null);
-    if (index !== null) NuadeEngine.getInstance().keyOn(index, midi + PERIOD_INDEX_OF_MIDI_0);
+    if (index !== null) NuadeEngine.getInstance().keyOn(index, midi + PERIOD_INDEX_OF_MIDI_0, this);
   }
 }

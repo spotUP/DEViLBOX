@@ -75,6 +75,18 @@ describe('MedleySynth key order', () => {
     expect(log).not.toContain('keyOn 8 37');
   });
 
+  it('releasing the first key of a chord does not silence the key still held', async () => {
+    const s = new MedleySynth();
+    s.setInstrumentNumber(8);
+    s.triggerAttack('C3');
+    s.triggerAttack('E3');
+    await flush();
+    s.triggerRelease('C3');
+    expect(log.filter((l) => l !== 'keyLoad')).toEqual(['keyOn 8 37']);
+    s.triggerRelease('E3');
+    expect(log.filter((l) => l !== 'keyLoad')).toEqual(['keyOn 8 37', 'keyOff']);
+  });
+
   it('a new key cancels the previous pending timed release', async () => {
     vi.useFakeTimers();
     const s = new MedleySynth();

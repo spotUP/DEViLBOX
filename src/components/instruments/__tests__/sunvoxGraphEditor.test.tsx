@@ -42,6 +42,8 @@ const fake = vi.hoisted(() => {
     noteOn: () => {},
     noteOff: () => {},
     setModuleMuteState: () => {},
+    muteModule: () => {},
+    unmuteModule: () => {},
     sendMessage: () => {},
   };
   const recorded = new Proxy(engine, {
@@ -313,6 +315,28 @@ describe('muting a channel of a loaded .sunvox song', () => {
     } finally {
       useMixerStore.getState().setChannelMute(0, false);
       useMixerStore.getState().setChannelMute(1, false);
+      resetSharedSunVoxHandle();
+    }
+  });
+});
+
+describe('an instrument of a loaded .sunvox song swapped for another synth', () => {
+  it("silences the song's own module, so its notes sound once, and brings it back with the SunVox instrument", () => {
+    const module = (id: number, synthType: string) =>
+      ({ id, name: `I${id}`, synthType, sunvox: { ...DEFAULT_SUNVOX, isSong: true, noteTargetModuleId: id + 3 }, effects: [], volume: 0, pan: 0 }) as unknown as InstrumentConfig;
+    const single = () => fake.calls.filter((c) => c.fn === 'muteModule' || c.fn === 'unmuteModule').map((c) => [c.fn, ...c.args]);
+    useInstrumentStore.setState({ instruments: [module(1, 'SunVoxModular'), module(2, 'SunVoxModular')] });
+    donatePreloadedHandle(99);
+    try {
+      useMixerStore.getState().reapplyAllMutes(); // what playback does once the song has started
+      expect(single()).toEqual([]);
+      useInstrumentStore.setState({ instruments: [module(1, 'TB303'), module(2, 'SunVoxModular')] });
+      expect(single()).toEqual([['muteModule', 99, 4]]);
+      useMixerStore.getState().reapplyAllMutes(); // a new start restores every module in the worklet
+      expect(single()).toEqual([['muteModule', 99, 4], ['muteModule', 99, 4]]);
+      useInstrumentStore.setState({ instruments: [module(1, 'SunVoxModular'), module(2, 'SunVoxModular')] });
+      expect(single().at(-1)).toEqual(['unmuteModule', 99, 4]);
+    } finally {
       resetSharedSunVoxHandle();
     }
   });

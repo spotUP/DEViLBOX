@@ -224,6 +224,7 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
       subsong: typeof subsong === 'number' && subsong >= 0 ? subsong : undefined,
       companions: Array.from(companions ?? [], ([name, data]) => ({ name, data: data.slice(0) })),
     }, [moduleData]);
+    this.resumeHeldKey();
     await answered;
   }
 
@@ -235,12 +236,22 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
   pause(): void { this.post({ type: 'pause' }); }
 
   private _keyModule: ArrayBuffer | null = null;
+  private _keyFile: { bytes: ArrayBuffer; playerId: string; fileName: string } | null = null;
+  /** The key that is down, and the synth that pressed it: every nuade keyboard synth shares the one key voice. */
+  private _heldKey: { instrument: number; sounding: number; owner: object | undefined } | null = null;
   /**
    * Keyboard voice (nuade-wasm patch 0002, Medley): the worklet opens `bytes` on a second, parked player and plays keys
    * on it through the replayer's own note start, mixed into this engine's output. Sent once per module.
    */
   async keyLoad(bytes: ArrayBuffer, playerId: string, fileName: string): Promise<void> {
-    await this._initPromise;
+    // A song load can replace the node during the wait (resizeNode): a node that is not ready drops the message.
+    let ready: Promise<void>;
+    do { ready = this._initPromise; await ready; } while (ready !== this._initPromise);
+    this.postKeyModule({ bytes, playerId, fileName });
+  }
+  private postKeyModule(file: { bytes: ArrayBuffer; playerId: string; fileName: string }): void {
+    this._keyFile = file;
+    const { bytes, playerId, fileName } = file;
     if (this._keyModule === bytes) return;
     this._keyModule = bytes;
     const copy = bytes.slice(0);
@@ -248,8 +259,22 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
   }
   /** The key module's bytes were edited in place (Medley instrument editor): the next keyLoad sends them again. */
   forgetKeyModule(): void { this._keyModule = null; }
-  keyOn(instrument: number, sounding: number): void { this.post({ type: 'keyOn', instrument, sounding }); }
-  keyOff(): void { this.post({ type: 'keyOff' }); }
+  keyOn(instrument: number, sounding: number, owner?: object): void {
+    this._heldKey = { instrument, sounding, owner };
+    this.post({ type: 'keyOn', instrument, sounding });
+  }
+  /** Releases the key; with an `owner`, only when that synth's key is the one that is down. */
+  keyOff(owner?: object): void {
+    if (owner && this._heldKey?.owner !== owner) return;
+    this._heldKey = null;
+    this.post({ type: 'keyOff' });
+  }
+  /** loadModule closes the worklet's key player, and a new node has none: a key that is still down starts again. */
+  private resumeHeldKey(): void {
+    if (!this._heldKey || !this._keyFile) return;
+    this.postKeyModule(this._keyFile);
+    this.post({ type: 'keyOn', instrument: this._heldKey.instrument, sounding: this._heldKey.sounding });
+  }
 
   /** Bit N set = voice N audible - the mixer's solo/mute. */
   setMuteMask(mask: number): void { this._muteMask = mask; this.post({ type: 'setMuteMask', mask }); }

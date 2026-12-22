@@ -33,6 +33,10 @@ import { inlineWorkletImports, songBuffer, ROOT } from '@/engine/__tests__/workl
 import { setDevilboxAudioContext } from '@/utils/audio-context';
 import { sunVoxPatternEvent } from '@/lib/song/sunvoxTimeline';
 import { useTrackerStore } from '@/stores/useTrackerStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { useMixerStore } from '@/stores/useMixerStore';
+import { SunVoxEngine } from '@/engine/sunvox/SunVoxEngine';
+import { getSharedSunVoxHandle } from '@/engine/sunvox-modular/SunVoxModularSynth';
 import { useUIStore } from '@/stores/useUIStore';
 import { TRACKER_SUB_VIEWS } from '@/stores/uiViews';
 import { getNoteTable } from '@/engine/renderer/TrackerGLRenderer';
@@ -57,6 +61,8 @@ interface SunVoxLibrary {
   _sv_get_pattern_event(slot: number, pattern: number, track: number, line: number, column: number): number;
 }
 let sunvox: SunVoxLibrary;
+/** One block of the worklet: SunVox applies controller changes there. */
+let renderBlock = (): void => {};
 
 beforeAll(async () => {
   const glue = resolve(ROOT, 'public/sunvox/SunVox.js');
@@ -76,7 +82,7 @@ beforeAll(async () => {
   vi.stubGlobal('AudioWorkletNode', class {
     port: { onmessage: ((e: { data: unknown }) => void) | null; postMessage: (m: unknown) => void };
     constructor() {
-      type Proc = { port: { onmessage: ((e: { data: unknown }) => unknown) | null } };
+      type Proc = { process(i: Float32Array[][], o: Float32Array[][], p: object): boolean; port: { onmessage: ((e: { data: unknown }) => unknown) | null } };
       let Processor!: new () => Proc;
       const nodePort = this.port = { onmessage: null as ((e: { data: unknown }) => void) | null, postMessage: (m: unknown) => { void proc.port.onmessage?.({ data: m }); } };
       const scope: Record<string, unknown> = {
@@ -86,6 +92,7 @@ beforeAll(async () => {
       };
       new Function(...Object.keys(scope), inlineWorkletImports(readFileSync(resolve(ROOT, 'public/sunvox/SunVox.worklet.js'), 'utf8'), 'sunvox'))(...Object.values(scope));
       const proc = new Processor();
+      renderBlock = () => { proc.process([], [[new Float32Array(128), new Float32Array(128)]], {}); };
     }
     connect() {}
     disconnect() {}
@@ -263,5 +270,28 @@ describe('a SunVox song in the tracker', () => {
       .toEqual({ pat: 27, track: 1, line: 36, nn: -1, vv: 0x56, mm: -1, ccee: 0x034a, xxyy: 0x1234 });
     expect(sunVoxPatternEvent(source, 96, cell, { note: 49 })).toBeNull();
     expect(sunVoxPatternEvent(undefined, 0, cell, { note: 49 })).toBeNull();
+  });
+
+  it("silences a module in SunVox once its instrument is another synth, so each note sounds once", { timeout: 60000 }, async () => {
+    await openSong({ kind: 'bytes', name: 'last blow.sunvox', bytes: songBuffer(SONG) }, { origin: 'mcp' });
+    // Module 1 is an Analog generator, module 4 a MetaModule.
+    const levels = async () => {
+      renderBlock();
+      const graph = await SunVoxEngine.getInstance().getModuleGraph(getSharedSunVoxHandle());
+      return [1, 4].map((id) => graph.find((m) => m.id === id)!.controls.find((c) => c.name === 'Volume')!.value);
+    };
+    const swap = (synthType: 'TB303' | 'SunVoxModular') => useInstrumentStore.setState((state) => ({
+      instruments: state.instruments.map((i) => ([1, 4].includes(i.sunvox?.noteTargetModuleId ?? -1) ? { ...i, synthType } : i)),
+    }));
+    const before = await levels();
+    expect(Math.min(...before)).toBeGreaterThan(0);
+    swap('TB303');
+    expect(await levels()).toEqual([0, 0]);
+    SunVoxEngine.getInstance().play(getSharedSunVoxHandle()); // a new start, and the mutes it sends, in one block
+    useMixerStore.getState().reapplyAllMutes();
+    expect(await levels()).toEqual([0, 0]);
+    SunVoxEngine.getInstance().stop(getSharedSunVoxHandle());
+    swap('SunVoxModular');
+    expect(await levels()).toEqual(before);
   });
 });

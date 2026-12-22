@@ -57,7 +57,7 @@ export class MedleySynth implements DevilboxSynth {
     const tables = medleyTables(buf);
     if (!tables) return;
     const sounding = medleySoundingForGridNote(buf, tables, this.instrumentNumber, midi + GRID_NOTE_OF_MIDI_0);
-    if (sounding !== null) NuadeEngine.getInstance().keyOn(this.instrumentNumber, sounding);
+    if (sounding !== null) NuadeEngine.getInstance().keyOn(this.instrumentNumber, sounding, this);
   }
 
   /**
@@ -66,6 +66,8 @@ export class MedleySynth implements DevilboxSynth {
    */
   private _press = 0;
   private _released = true;
+  /** The note of the latest press: the one voice sounds it, so the release of an earlier key of a chord is not its release. */
+  private _note: string | number | undefined;
   private _releaseTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Milliseconds from now until audio-clock time `time` (0 when absent or past). */
@@ -84,6 +86,7 @@ export class MedleySynth implements DevilboxSynth {
     this.clearReleaseTimer();
     const press = ++this._press;
     this._released = false;
+    this._note = note;
     const midi = typeof note === 'string' ? noteToMidi(note) : (note ?? 48);
     void this.loadKeyModule().then((module) => {
       if (!module || this._disposed || press !== this._press || this._released) return;
@@ -92,15 +95,16 @@ export class MedleySynth implements DevilboxSynth {
   }
 
   /** Releases at audio-clock `time` when given (triggerAttackRelease, MCP trigger_note duration), else now. */
-  triggerRelease(_note?: string | number, time?: number): void {
+  triggerRelease(note?: string | number, time?: number): void {
     if (this._disposed) return;
+    if (typeof note === 'string' && typeof this._note === 'string' && note !== this._note) return;
     this.clearReleaseTimer();
     const press = this._press;
     const release = (): void => {
       this._releaseTimer = null;
       if (this._disposed || press !== this._press) return;
       this._released = true;
-      NuadeEngine.getInstance().keyOff();
+      NuadeEngine.getInstance().keyOff(this);
     };
     const ms = this.delayMs(time);
     if (ms > 0) this._releaseTimer = setTimeout(release, ms);
@@ -119,7 +123,7 @@ export class MedleySynth implements DevilboxSynth {
 
   dispose(): void {
     this.clearReleaseTimer();
-    if (!this._disposed) NuadeEngine.getInstance().keyOff();
+    if (!this._disposed && NuadeEngine.hasInstance()) NuadeEngine.getInstance().keyOff(this);
     this._disposed = true;
     if (NuadeEngine.hasInstance()) releaseEngineOutput(NuadeEngine.getInstance().output, this.output);
   }

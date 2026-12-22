@@ -40,6 +40,6 @@ export class AProSysSynth extends NuadeSongKeySynth {
   }
 
   protected override startKey(_module: ArrayBuffer, midi: number): void {
-    NuadeEngine.getInstance().keyOn(this.instrumentNumber - 1, midi + PERIOD_INDEX_OF_MIDI_0);
+    NuadeEngine.getInstance().keyOn(this.instrumentNumber - 1, midi + PERIOD_INDEX_OF_MIDI_0, this);
   }
 }

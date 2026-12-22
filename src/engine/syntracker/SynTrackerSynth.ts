@@ -50,6 +50,6 @@ export class SynTrackerSynth extends NuadeSongKeySynth {
 
   protected override startKey(module: ArrayBuffer, midi: number): void {
     const slot = this.slot(new Uint8Array(module));
-    if (slot >= 0) NuadeEngine.getInstance().keyOn(slot, midi + PERIOD_INDEX_OF_MIDI_0);
+    if (slot >= 0) NuadeEngine.getInstance().keyOn(slot, midi + PERIOD_INDEX_OF_MIDI_0, this);
   }
 }

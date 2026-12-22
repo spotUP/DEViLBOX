@@ -23,6 +23,6 @@ export class GlueMonSynth extends NuadeSongKeySynth {
     const index = instrumentInModule(this.instrumentNumber - 1, (i) => readGlueMonInstrument(bytes, i) !== null);
     if (index === null) return;
     const drum = index + 1 - GLUE_FIRST_DRUM_INSTRUMENT;
-    NuadeEngine.getInstance().keyOn(drum >= 0 && isGlueMonPercussion(bytes) ? FIRST_DRUM_COMMAND + drum : index, midi);
+    NuadeEngine.getInstance().keyOn(drum >= 0 && isGlueMonPercussion(bytes) ? FIRST_DRUM_COMMAND + drum : index, midi, this);
   }
 }

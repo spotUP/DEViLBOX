@@ -77,4 +77,45 @@ describe('NuadeEngine node is sized by the loaded song', () => {
     engine.play(); rig.render(50, 9); engine.stop();
     expect(await keyPeak()).toBeGreaterThan(0.01);
   }, 60_000);
+
+  // The first key pressed right after a song load was silent: the load, or the old song's synth going away, cut it.
+  const KEY_SONG = 'public/data/songs/syntracker/autumn melodies.synmod';
+  const heard = () => rig.render(400, 1 + 4 + engine.nodeVoices).peaks[0];
+  it.each([
+    ['of the same voice count', KEY_SONG, 'syntracker', 'a.synmod', 4],
+    ['of another voice count (new node)', SONGS[1]![1], 'oktalyzer', '45.okta', 6],
+  ])('a key held while a song %s loads keeps sounding, and stops at its release', async (_what, path, player, name, voices) => {
+    await engine.loadTune(songBuffer(KEY_SONG), 'syntracker', 'a.synmod');
+    await engine.keyLoad(songBuffer(KEY_SONG), 'syntracker', 'a.synmod');
+    engine.keyOn(1, 60);
+    expect(heard()).toBeGreaterThan(0.01);
+    await engine.loadTune(songBuffer(path), player, name);
+    expect(engine.nodeVoices).toBe(voices);
+    expect(heard()).toBeGreaterThan(0.01);
+    engine.keyOff();
+    heard(); // the release itself
+    expect(heard()).toBeLessThan(0.001);
+  }, 60_000);
+
+  it('a key pressed while the node is being replaced sounds', async () => {
+    await engine.loadTune(songBuffer(KEY_SONG), 'syntracker', 'a.synmod');
+    const load = engine.loadTune(songBuffer(SONGS[1]![1]), 'oktalyzer', '45.okta');
+    await engine.keyLoad(songBuffer(KEY_SONG), 'syntracker', 'a.synmod');
+    engine.keyOn(1, 60);
+    await load;
+    expect(engine.nodeVoices).toBe(6);
+    expect(heard()).toBeGreaterThan(0.01);
+    engine.keyOff();
+  }, 60_000);
+
+  it("the old song's synth going away does not cut the key of the new one", async () => {
+    const oldSynth = {}, newSynth = {};
+    await engine.keyLoad(songBuffer(KEY_SONG), 'syntracker', 'a.synmod');
+    engine.keyOn(1, 60, newSynth);
+    engine.keyOff(oldSynth);
+    expect(heard()).toBeGreaterThan(0.01);
+    engine.keyOff(newSynth);
+    heard();
+    expect(heard()).toBeLessThan(0.001);
+  }, 60_000);
 });

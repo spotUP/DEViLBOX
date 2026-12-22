@@ -2953,6 +2953,7 @@ export class TrackerReplayer {
         this._muted,
         this.routedNativeEngines,
         { songPos: this.songPos, row: this.pattPos },
+        () => gen === this._playGeneration,
       );
       _playLog('startNativeEngines');
       // Natives are routed now: the PT2 node value depends on that count.
