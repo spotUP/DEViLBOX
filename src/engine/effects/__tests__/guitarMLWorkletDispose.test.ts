@@ -83,7 +83,7 @@ describe.each(JS_EFFECTS)('%s', (worklet, wrapper) => {
   });
 
   it('its wrapper sends dispose on removal', () => {
-    expect(readFileSync(resolve(ROOT, wrapper), 'utf8')).toContain("this.workletNode?.port.postMessage({ type: 'dispose' });");
+    expect(readFileSync(resolve(ROOT, wrapper), 'utf8')).toContain('endWorklet(this.workletNode);');
   });
 });
 

@@ -29,6 +29,7 @@ import {
   noteNameToMidi,
   applyPitchOffset,
 } from './MAMEPitchUtils';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /**
  * Oscilloscope data callback
@@ -1197,8 +1198,7 @@ export abstract class MAMEBaseSynth implements DevilboxSynth, MAMEEffectTarget {
   dispose(): void {
     this._disposed = true;
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'dispose' });
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.oscCallbacks.clear();

@@ -28,6 +28,7 @@ import { SunPlayhead } from './SunTronicPlayhead';
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { pushChannelAudio } from '@/bridge/analysis/ChannelAudioTap';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Per-channel scope window pushed to the visualizer (VU meters + scopes read
  *  the same store). 256 = the store's documented per-channel length. */
@@ -337,8 +338,7 @@ export class SunTronicSongEngine {
     this._disposed = true;
     this.playing = false;
     this.stopPump();
-    try { this.workletNode?.port.postMessage({ type: 'dispose' }); } catch { /* port closed */ }
-    try { this.workletNode?.disconnect(); } catch { /* already disconnected */ }
+    endWorklet(this.workletNode);
     this.workletNode = null;
     this.renderer = null;
     this.playhead = null;

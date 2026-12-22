@@ -83,7 +83,7 @@ class OPL3Processor extends AudioWorkletProcessor {
         this.watchVoices = !!msg.on;
         this.framesSinceReport = REPORT_EVERY_FRAMES; // report at once, so the marker does not wait for the next interval
         break;
-      case 'destroy':
+      case 'dispose':
         if (this.ready) { this.module._oplDestroy(); this.ready = false; }
         break;
     }

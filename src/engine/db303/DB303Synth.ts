@@ -1,4 +1,5 @@
 import { td3Velocity } from '../td3Step';
+import { endWorklet } from '@engine/audio/endWorklet';
 import type { DevilboxSynth } from '@/types/synth';
 import type { TB303Config } from '@typedefs/instrument';
 import { getDevilboxAudioContext, noteToMidi, noteToFrequency, audioNow, timeToSeconds } from '@/utils/audio-context';
@@ -1171,7 +1172,7 @@ export class DB303Synth implements DevilboxSynth {
   dispose(): void {
     this._disposed = true;
     if (this.workletNode) {
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     if (this.headroom) {

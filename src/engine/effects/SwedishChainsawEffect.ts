@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 function clamp01(v: number): number { return Math.max(0, Math.min(1, v)); }
 
@@ -176,8 +177,7 @@ export class SwedishChainsawEffect extends Tone.ToneAudioNode {
 
   dispose(): this {
     if (this.workletNode) {
-      try { this.workletNode.port.postMessage({ type: 'dispose' }); } catch { /* */ }
-      try { this.workletNode.disconnect(); } catch { /* */ }
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.passthroughGain.dispose();

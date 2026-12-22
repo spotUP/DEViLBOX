@@ -19,6 +19,7 @@ import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceSt
 import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatchLoader';
 import { TAL_NATIVE_FACTORY_PRESETS, TAL_ALL_FACTORY_PRESETS } from './talNativePresets';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 export { TAL_NATIVE_FACTORY_PRESETS, TAL_ALL_FACTORY_PRESETS };
 
 /**
@@ -846,8 +847,7 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
   dispose(): void {
     this.unregisterVoiceHub();
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

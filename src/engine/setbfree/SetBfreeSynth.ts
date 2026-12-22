@@ -16,6 +16,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatchLoader';
 import { SETBFREE_NATIVE_FACTORY_PRESETS, SETBFREE_ALL_FACTORY_PRESETS } from './setbfreeNativePresets';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 export { SETBFREE_NATIVE_FACTORY_PRESETS, SETBFREE_ALL_FACTORY_PRESETS };
 
 export const SetBfreeParam = {
@@ -520,8 +521,7 @@ export class SetBfreeSynthEngine implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

@@ -13,6 +13,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { plaitsSpeechRecords } from './plaitsSpeechText';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Parameter indices, matching PP_* in plaits_synth.cc */
 export const PlaitsParam = {
@@ -354,8 +355,7 @@ export class PlaitsSynth implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

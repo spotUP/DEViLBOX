@@ -8,6 +8,7 @@
  * trunc(t x 22,050) plus its humanize in whole bus samples, as the demo places it.
  */
 import { butter, normFc, lp, resamplePoly } from './refDsp';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { DEMO_RATE, type DemoFx } from './scratchRender';
 
 /** The bus sample a context time falls on (trunc, as the demo's int()). A time a float error below a sample
@@ -132,7 +133,7 @@ export async function createDeckCBus(ctx: BaseAudioContext, destination: AudioNo
     clear() { node.port.postMessage({ type: 'clear' }); },
     dispose() {
       try { opts.beat?.disconnect(node); } catch { /* gone */ }
-      try { node.disconnect(); } catch { /* gone */ }
+      endWorklet(node);
     },
   };
 }

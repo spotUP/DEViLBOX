@@ -6,6 +6,7 @@
  */
 
 import { getDevilboxAudioContext } from '@utils/audio-context';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getToneEngine } from '@/engine/ToneEngine';
 
 export interface V2MMetadata {
@@ -282,7 +283,7 @@ export class V2MPlayer {
 
   async cleanup(): Promise<void> {
     if (this.processNode) {
-      this.processNode.disconnect();
+      endWorklet(this.processNode);
       this.processNode = null;
     }
     if (this.gain) {

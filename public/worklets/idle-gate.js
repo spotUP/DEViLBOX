@@ -67,6 +67,8 @@ if (!globalThis.__dbxIdleGate) {
           const d = e.data;
           if (d && (d.type === 'dispose' || d.cmd === 'dispose')) this.__disposed = true;
         });
+        // Setting onmessage starts a port; a processor that listens to nothing must be started here.
+        if (!this.port.onmessage) this.port.start?.();
       }
     }
     Disposable.prototype.process = function (inputs, outputs, parameters) {

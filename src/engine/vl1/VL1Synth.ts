@@ -17,6 +17,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 // ─── Param indices (must match VL1.worklet.js setParam) ──────────────────────
 
@@ -484,8 +485,7 @@ export class VL1SynthEngine implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

@@ -4,6 +4,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import type { OplVoiceStatus } from './oplVoiceStatus';
 import { levelToTotalLevel } from './oplLevel';
@@ -272,8 +273,7 @@ export class OPL3Synth implements DevilboxSynth {
     this._disposed = true;
     OPL3Synth.instances.delete(this);
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'destroy' });
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.output.disconnect();

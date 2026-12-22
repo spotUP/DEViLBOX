@@ -13,6 +13,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { DEFAULT_FM1AMB, FM1AMB_P, fm1ambTempoFromBpm, type Fm1AmbConfig, type Fm1AmbTransport } from './fm1ambParams';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -174,8 +175,7 @@ export class Fm1AmbSynth implements DevilboxSynth {
   dispose(): void {
     this.disposed = true;
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

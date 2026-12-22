@@ -6,6 +6,7 @@
  */
 
 import type { ModuleDescriptor, ModuleInstance, ModulePort } from '../../../types/modular';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { loadSidechainCompressor, SIDECHAIN_COMPRESSOR_PROCESSOR } from '../../effects/sidechainCompressorWorklet';
 
 export const CompressorDescriptor: ModuleDescriptor = {
@@ -165,7 +166,7 @@ export const CompressorDescriptor: ModuleDescriptor = {
 
       dispose: () => {
         disposed = true;
-        detector?.disconnect();
+        endWorklet(detector);
         sidechainIn.disconnect();
         duck.disconnect();
         input.disconnect();

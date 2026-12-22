@@ -97,6 +97,15 @@ describe('the effect idle gate', () => {
     }
   });
 
+  it('hears the dispose of a processor that has no message handler of its own', () => {
+    // Only setting onmessage starts a port; the sidechain and scrubber processors never set it.
+    let started = 0;
+    class Mute { port = { onmessage: null, addEventListener() {}, start() { started++; } }; process() { return true; } }
+    (globalThis as unknown as { registerProcessor(n: string, c: unknown): void }).registerProcessor('mute-processor', Mute);
+    new (registered.get('mute-processor')!)();
+    expect(started).toBe(1);
+  });
+
   it('leaves processors outside the list alone', () => {
     const p = new (registered.get('tfmx-processor')!)();
     run(p, 1000);

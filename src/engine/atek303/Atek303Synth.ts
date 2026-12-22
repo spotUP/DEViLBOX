@@ -12,6 +12,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_ATEK303, ATEK303_PARAMS, atek303ParamIndex, type Atek303Config } from './atek303Params';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export { DEFAULT_ATEK303, type Atek303Config };
 
@@ -168,8 +169,7 @@ export class Atek303Synth implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

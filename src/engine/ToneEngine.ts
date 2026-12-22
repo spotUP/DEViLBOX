@@ -4,6 +4,7 @@
  */
 
 import { isTd3Voice } from './td3Step';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
@@ -1066,7 +1067,7 @@ export class ToneEngine {
               // Use native AudioWorkletNode directly (matches FurnaceDispatch fix)
               const tempNode = new AudioWorkletNode(nativeCtx, 'it-filter-processor');
               tempNode.port.postMessage({ type: 'init', wasmBinary: binary });
-              tempNode.disconnect();
+              endWorklet(tempNode);
             }
 
             ToneEngine.itFilterWorkletLoaded = true;

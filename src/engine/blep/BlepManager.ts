@@ -9,6 +9,7 @@
  */
 
 import * as Tone from 'tone';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getNativeAudioNode, getNativeContext } from '@/utils/audio-context';
 
 export class BlepManager {
@@ -180,7 +181,7 @@ export class BlepManager {
   dispose(): void {
     this.disconnectNative();
     if (this.workletNode) {
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.initialized = false;

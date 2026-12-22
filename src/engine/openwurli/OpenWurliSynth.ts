@@ -6,6 +6,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import type { OpenWurliConfig } from '@typedefs/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 
@@ -209,8 +210,7 @@ export class OpenWurliSynth implements DevilboxSynth {
     if (this._disposed) return;
     this._disposed = true;
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'destroy' });
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.output.disconnect();

@@ -7,6 +7,7 @@ import {
   type BuzzmachineParameter,
 } from './BuzzmachineEngine';
 import { reportSynthError } from '../../stores/useSynthErrorStore';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /**
  * BuzzmachineSynth - DevilboxSynth wrapper for buzzmachine WASM effects
@@ -190,8 +191,7 @@ export class BuzzmachineSynth implements DevilboxSynth {
     if (this.workletNode) {
       // Free the machine in the worklet and stop its processor; a disconnected
       // node alone kept its WASM instance and process() alive.
-      try { this.workletNode.port.postMessage({ type: 'dispose' }); } catch { /* port closed */ }
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
   }

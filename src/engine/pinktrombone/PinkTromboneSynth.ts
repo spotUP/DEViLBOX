@@ -1,4 +1,5 @@
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SpeechSequencer } from '@/engine/speech/SpeechSequencer';
 import type { SpeechFrame } from '@/engine/speech/SpeechSequencer';
@@ -387,7 +388,7 @@ export class PinkTromboneSynth implements DevilboxSynth {
     this._speechSequencer.dispose();
     if (this._workletNode) {
       this._workletNode.port.postMessage({ type: 'allNotesOff' });
-      this._workletNode.disconnect();
+      endWorklet(this._workletNode);
       this._workletNode = null;
     }
     this.output.disconnect();

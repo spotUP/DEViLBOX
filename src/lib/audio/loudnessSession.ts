@@ -10,6 +10,7 @@
  */
 
 import * as Tone from 'tone';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { LoudnessMeter, type LoudnessSnapshot } from './loudnessMeter';
 
 export type { LoudnessSnapshot };
@@ -68,7 +69,7 @@ export function stopLoudnessSession(): void {
   if (!session) return;
   try { session.tap.disconnect(session.node); } catch { /* already detached */ }
   session.node.port.onmessage = null;
-  try { session.node.disconnect(); } catch { /* no outputs */ }
+  endWorklet(session.node);
   session = null;
 }
 

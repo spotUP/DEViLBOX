@@ -12,6 +12,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_MINITONE303, MINITONE303_PARAMS, miniTone303ParamIndex, type MiniTone303Config } from './miniTone303Params';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export { DEFAULT_MINITONE303, type MiniTone303Config };
 
@@ -178,8 +179,7 @@ export class MiniTone303Synth implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

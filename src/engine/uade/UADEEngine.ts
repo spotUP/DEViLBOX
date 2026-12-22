@@ -11,6 +11,7 @@
  * Follows the HivelyEngine pattern: static WASM/JS caching, per-context worklet loading.
  */
 
+import { endWorklet } from '@engine/audio/endWorklet';
 import { uadeFormatLabel } from './uadeFormatLabel';
 import { uadePlayerHint } from '@/lib/import/uadePlayerHint';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
@@ -662,7 +663,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
     this.workletNode.onprocessorerror = (event) => {
       console.error('[UADEEngine] AudioWorklet processor crashed:', event);
       // Disconnect to prevent further errors
-      try { this.workletNode?.disconnect(); } catch { /* */ }
+      endWorklet(this.workletNode);
       try { this.output.gain.setValueAtTime(0, 0); } catch { /* */ }
     };
   }

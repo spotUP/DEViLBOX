@@ -6,6 +6,7 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { endWorklet } from '@engine/audio/endWorklet';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -209,7 +210,7 @@ export class StartrekkerAMEngine extends WASMSingletonBase {
     this._disposed = true;
     this._voiceListeners.clear();
     try { this.workletNode?.port.postMessage({ type: 'stop' }); } catch { /* */ }
-    try { this.workletNode?.disconnect(); } catch { /* */ }
+    endWorklet(this.workletNode);
     this.workletNode = null;
     if (StartrekkerAMEngine.instance === this) {
       StartrekkerAMEngine.instance = null;

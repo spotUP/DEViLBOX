@@ -65,7 +65,7 @@ describe.skipIf(!existsSync(FXP))('Surge .fxp import is saved with the instrumen
 
   it('an .fxp of another plugin is not taken for a Surge patch', () => {
     const other = fileBytes.slice();
-    other.set([0x4f, 0x42, 0x58, 0x66], 16); // plugin id 'OBXf'
+    other.set([0x5a, 0x5a, 0x5a, 0x5a], 16); // plugin id 'ZZZZ', no importer claims it
     expect(presetFormatFor(other, 'x.fxp')).toBeUndefined();
   });
 });

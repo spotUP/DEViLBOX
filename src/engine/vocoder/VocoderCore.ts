@@ -26,6 +26,7 @@ import {
   loadWASMAssets,
   type WASMAssetsCache,
 } from '@/engine/wasm/WASMSingletonBase';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export type VocoderCarrierType = 0 | 1 | 2 | 3; // 0 saw, 1 square, 2 noise, 3 chord
 
@@ -305,8 +306,7 @@ export class VocoderCore {
   dispose(): void {
     this._disposed = true;
     if (this.workletNode) {
-      try { this.workletNode.port.postMessage({ type: 'dispose' }); } catch { /* ok */ }
-      try { this.workletNode.disconnect(); } catch { /* ok */ }
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this._isReady = false;

@@ -28,6 +28,7 @@ import { STAND_INS } from './synthPlatforms';
 import { chipKeysFor, chipKeyPlatform } from './chipKey';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { ChannelMeterFeed } from '@engine/tone/channelMeterFeed';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Channel meters for sequencer playback (note starts + held-note volume from the worklet). */
 const meterFeed = new ChannelMeterFeed();
@@ -2466,8 +2467,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     this.removeAllIsolation();
     this._isolationSlotMasks.fill(null);
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'dispose' });
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.initialized = false;

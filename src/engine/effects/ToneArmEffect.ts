@@ -16,6 +16,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { rampParam } from './rampParam';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
 function clamp01(v: number): number {
@@ -217,8 +218,7 @@ export class ToneArmEffect extends Tone.ToneAudioNode {
 
   // ─── Dispose ─────────────────────────────────────────────────────────────────
   dispose(): this {
-    try { this.workletNode?.port.postMessage({ type: 'dispose' }); } catch { /* */ }
-    try { this.workletNode?.disconnect(); } catch { /**/ }
+    endWorklet(this.workletNode);
     this.workletNode = null;
     this.dryGain.dispose();
     this.wetGain.dispose();

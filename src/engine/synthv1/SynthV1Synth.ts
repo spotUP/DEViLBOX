@@ -11,6 +11,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { loadNativePatch, captureNativeState, type NativePatch } from '@/engine/common/NativePatchLoader';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 // Parameter index map — per-page offsets (add page*40 for page 2)
 export const SV1 = {
@@ -734,8 +735,7 @@ export class SynthV1Engine implements DevilboxSynth {
   dispose(): void {
     this.unregisterVoiceHub();
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

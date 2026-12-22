@@ -23,6 +23,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 // ── Parameter IDs — must match juce-wasm/aelapse/AelapseEffect.cpp ──────────
 
@@ -407,8 +408,7 @@ export class AelapseEffect extends Tone.ToneAudioNode {
 
   dispose(): this {
     if (this.workletNode) {
-      try { this.workletNode.port.postMessage({ type: 'dispose' }); } catch { /* */ }
-      try { this.workletNode.disconnect(); } catch { /* */ }
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.passthroughGain.dispose();

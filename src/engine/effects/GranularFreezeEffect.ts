@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 // WASM parameter IDs (must match GranularFreezeEffect.cpp)
 const PARAM_FREEZE       = 0;
@@ -302,8 +303,7 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
 
   dispose(): this {
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'dispose' });
-      try { this.workletNode.disconnect(); } catch { /* ignored */ }
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     if (this.fallbackNode) {

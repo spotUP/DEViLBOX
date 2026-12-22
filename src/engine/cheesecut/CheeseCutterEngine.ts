@@ -8,6 +8,7 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
@@ -250,7 +251,7 @@ export class CheeseCutterEngine {
     this._unsubHardware = null;
     this.stop();
     if (this.workletNode) {
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     if (this.outputNode) {

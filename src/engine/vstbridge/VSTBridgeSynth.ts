@@ -16,6 +16,7 @@ import type { InstrumentConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { ensureVSTBridgeLoaded, createVSTBridgeNode } from './vstbridge-loader';
 import type { VSTBridgeDescriptor, VSTBridgeParam } from './synth-registry';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /**
  * Resolve a config key to a WASM parameter id: explicit descriptor mapping first,
@@ -376,8 +377,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
   dispose(): void {
     this._disposed = true;
     this._worklet?.port.postMessage({ type: 'allNotesOff' });
-    this._worklet?.port.postMessage({ type: 'dispose' });
-    this._worklet?.disconnect();
+    endWorklet(this._worklet);
     this._worklet = null;
     this.output.disconnect();
   }

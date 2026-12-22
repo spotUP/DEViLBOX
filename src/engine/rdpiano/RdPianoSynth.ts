@@ -18,6 +18,7 @@ import {
   loadWASMAssets,
   type WASMAssetsCache,
 } from '@/engine/wasm/WASMSingletonBase';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 // Parameter IDs (must match C++ enum)
 const PARAM = {
@@ -517,8 +518,7 @@ export class RdPianoSynth implements DevilboxSynth {
 
   dispose(): void {
     this._worklet?.port.postMessage({ type: 'allNotesOff' });
-    this._worklet?.port.postMessage({ type: 'dispose' });
-    this._worklet?.disconnect();
+    endWorklet(this._worklet);
     this._worklet = null;
     this.output.disconnect();
   }

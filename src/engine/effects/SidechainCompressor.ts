@@ -10,6 +10,7 @@
  */
 
 import * as Tone from 'tone';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { SIDECHAIN_COMPRESSOR_PROCESSOR, loadSidechainCompressor } from './sidechainCompressorWorklet';
 
@@ -222,7 +223,7 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
     this.torndown = true;
     if (this.gainComputer) {
       this.gainComputer.port.onmessage = null;
-      try { this.gainComputer.disconnect(); } catch { /* */ }
+      endWorklet(this.gainComputer);
     }
 
     this.duckGain.dispose();

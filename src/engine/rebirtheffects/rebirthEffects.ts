@@ -6,6 +6,7 @@
  * `dispose()`. The registry (src/engine/registry/effects/rebirth.ts) builds them.
  */
 import * as Tone from 'tone';
+import { endWorklet } from '@engine/audio/endWorklet';
 import {
   COMP_KNEE_DB, COMP_OFFSET_DB, DELAY_STEPS, DIST, PCF_ENV_OCTAVES, choiceIndex, clamp01, compCurve, curve,
   delayTime, distSettings, foldCurve, panPos, pcfDecay, pcfShape,
@@ -193,8 +194,7 @@ export class RebirthCompressor extends RebirthFx {
   }
 
   dispose(): this {
-    this.worklet?.port.close();
-    this.worklet?.disconnect();
+    endWorklet(this.worklet);
     this.passthrough.dispose();
     return super.dispose();
   }

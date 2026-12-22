@@ -13,6 +13,7 @@
  */
 
 import { LfoLink } from './lfoLink';
+import { endWorklet } from '@engine/audio/endWorklet';
 import * as Tone from 'tone';
 import type { DubBusSettings } from '../../types/dub';
 import { DEFAULT_DUB_BUS, DUB_CHARACTER_PRESETS, ALTEC_HPF_STEPS, snapToAltecStep } from '../../types/dub';
@@ -8888,7 +8889,7 @@ export class DubBus {
     for (const h of this.wobbleHandles) clearInterval(h);
     this.wobbleHandles.clear();
     // Tear down the reverse-capture tap + its silencer if they were allocated
-    try { this.reverseCapture?.disconnect(); } catch { /* ok */ }
+    endWorklet(this.reverseCapture);
     try { this.reverseCaptureSilencer?.disconnect(); } catch { /* ok */ }
     this.reverseCapture = null;
     this.reverseCaptureSilencer = null;

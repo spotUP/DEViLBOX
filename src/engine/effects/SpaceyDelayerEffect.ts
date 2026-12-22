@@ -24,6 +24,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export interface SpaceyDelayerOptions {
   firstTap?: number;    // ms (10-2000)
@@ -336,8 +337,7 @@ export class SpaceyDelayerEffect extends Tone.ToneAudioNode {
     this._disposed = true;
     this.disconnectFallback();
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'dispose' });
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.dryGain.dispose();

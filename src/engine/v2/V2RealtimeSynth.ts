@@ -6,6 +6,7 @@
  */
 
 import type { V2InstrumentConfig, V2GlobalEffects } from '../../types/v2Instrument';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { v2ConfigToBytes, DEFAULT_V2_GLOBALS } from '../../types/v2Instrument';
 
 export interface V2SynthOptions {
@@ -319,7 +320,7 @@ export class V2RealtimeSynth {
   dispose(): void {
     if (this.workletNode) {
       this.panic();
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.initialized = false;

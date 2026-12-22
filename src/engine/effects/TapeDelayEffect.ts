@@ -8,6 +8,7 @@
 
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Every control of the tape echo: [minimum, maximum, default]. */
 export const TAPE_ECHO_PARAMS = {
@@ -171,8 +172,7 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
   getParam(param: TapeEchoParam): number { return this._values[param]; }
 
   dispose(): this {
-    try { this.workletNode?.port.postMessage({ type: 'dispose' }); } catch { /* */ }
-    try { this.workletNode?.disconnect(); } catch { /* */ }
+    endWorklet(this.workletNode);
     try { this.dryGain.dispose(); } catch { /* */ }
     try { this.wetGain.dispose(); } catch { /* */ }
     return super.dispose();

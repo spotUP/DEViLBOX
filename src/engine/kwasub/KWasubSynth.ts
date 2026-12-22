@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { DEFAULT_KWASUB, type KWasubConfig } from './kwasubParams';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
@@ -185,8 +186,7 @@ export class KWasubSynth implements DevilboxSynth {
     this.unsubBpm?.();
     this.unsubBpm = null;
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

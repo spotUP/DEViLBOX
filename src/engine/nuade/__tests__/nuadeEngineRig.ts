@@ -7,7 +7,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { loadSharedWorkletScripts, ROOT, stereoOutputs, type WorkletProc } from '../../__tests__/workletHarness';
+import { inlineWorkletImports, loadSharedWorkletScripts, ROOT, stereoOutputs, type WorkletProc } from '../../__tests__/workletHarness';
 import { setDevilboxAudioContext } from '@/utils/audio-context';
 
 type Port = { postMessage(m: unknown, t?: unknown): void; onmessage: ((e: { data: unknown }) => void) | null };
@@ -33,7 +33,7 @@ export function installWorkletRig(dir: string, stem: string): Rig {
   const posted: Rig['posted'] = [];
   const nodeOptions: Rig['nodeOptions'] = [];
   let proc: WorkletProc | null = null;
-  const processorSource = readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8');
+  const processorSource = inlineWorkletImports(readFileSync(resolve(ROOT, `public/${dir}/${stem}.worklet.js`), 'utf8'), dir);
 
   const gain = (): Record<string, unknown> => ({ context: ctx, gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {}, disconnect() {} });
   const ctx: Record<string, unknown> & { outputLatency: number; baseLatency: number } = {

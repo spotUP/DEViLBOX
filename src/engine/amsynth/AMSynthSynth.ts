@@ -16,6 +16,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Parameter indices matching AMSynth's controls.h kAmsynthParameter enum */
 export const AMSynthParam = {
@@ -513,8 +514,7 @@ export class AMSynthSynth implements DevilboxSynth {
   dispose(): void {
     this.unregisterVoiceHub();
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

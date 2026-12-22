@@ -16,6 +16,7 @@
  */
 
 import * as Tone from 'tone';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getNativeAudioNode } from '@/utils/audio-context';
 
 /** Gain ramp time for click-free transitions (seconds) */
@@ -276,8 +277,8 @@ export class DeckScratchBuffer {
   stopReverse(): Promise<number> { return this.stopScratch(); }
 
   dispose(): void {
-    try { this.captureNode?.disconnect(); } catch { /* ignore */ }
-    try { this.playbackNode?.disconnect(); } catch { /* ignore */ }
+    endWorklet(this.captureNode);
+    endWorklet(this.playbackNode);
     try { this.playbackGain?.disconnect(); } catch { /* ignore */ }
   }
 }

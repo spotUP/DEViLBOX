@@ -6,6 +6,7 @@
  */
 
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
@@ -596,7 +597,7 @@ export class GTUltraEngine {
     if (this.workletNode) {
       this.workletNode.port.postMessage({ type: 'disableOsc' });
       useOscilloscopeStore.getState().clear();
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.outputNode.disconnect();

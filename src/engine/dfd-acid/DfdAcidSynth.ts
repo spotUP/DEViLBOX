@@ -11,6 +11,7 @@ import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '@/utils/au
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_DFD_ACID, DFD_ACID_LIVE_PARAMS, dfdAcidParamIndex, type DfdAcidConfig } from './dfdAcidParams';
 import { td3Articulation, Td3Articulation, td3Velocity } from '@engine/td3Step';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Engine::liveNote accents from this MIDI velocity up (dfd_acid.h) */
 export const DFD_ACID_ACCENT_VELOCITY = 112;
@@ -184,8 +185,7 @@ export class DfdAcidSynth implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

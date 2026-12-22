@@ -128,7 +128,7 @@ class DX7Processor extends AudioWorkletProcessor {
         }
         break;
       }
-      case 'destroy':
+      case 'dispose':
         if (this.ready) { this.module._dx7Destroy(); this.ready = false; }
         break;
     }

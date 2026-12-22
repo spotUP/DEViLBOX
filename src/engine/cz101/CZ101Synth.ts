@@ -14,6 +14,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToMidi } from '@utils/audio-context';
 import { cz101Transform } from './cz101Transform';
 import { CZ101_PRESET_BANK, CZ101_PRESET_NAMES, applyCzKnobs, cz101PresetByName } from './cz101Presets';
@@ -422,7 +423,7 @@ export class CZ101Synth implements DevilboxSynth {
 
   dispose(): void {
     if (this.workletNode) {
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.output.disconnect();

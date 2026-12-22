@@ -1,4 +1,5 @@
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import type { OidosConfig } from '@typedefs/oidosInstrument';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
@@ -297,7 +298,7 @@ export class OidosSynth implements DevilboxSynth {
     this._disposed = true;
 
     if (this.workletNode) {
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.output.disconnect();

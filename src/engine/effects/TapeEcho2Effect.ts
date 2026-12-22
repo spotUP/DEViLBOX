@@ -3,6 +3,7 @@ import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 import { TAPE_ECHO_2_PARAMS, getTapeEcho2Defaults, type TapeEcho2ParamKey } from '@constants/tapeEcho2Presets';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export { TAPE_ECHO_2_PARAMS, getTapeEcho2Defaults, type TapeEcho2ParamKey };
 
@@ -179,8 +180,7 @@ export class TapeEcho2Effect extends Tone.ToneAudioNode {
 
   dispose(): this {
     if (this.workletNode) {
-      try { this.workletNode.port.postMessage({ type: 'dispose' }); } catch { /* */ }
-      try { this.workletNode.disconnect(); } catch { /* */ }
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.passthroughGain.dispose();

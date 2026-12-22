@@ -1,4 +1,5 @@
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToFrequency, audioNow, timeToSeconds } from '@/utils/audio-context';
 import {
   BuzzmachineEngine,
@@ -865,7 +866,7 @@ export class BuzzmachineGenerator implements DevilboxSynth {
     this.output.disconnect();
 
     if (this.workletNode) {
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
 

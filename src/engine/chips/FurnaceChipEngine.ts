@@ -3,6 +3,7 @@
  */
 
 import { getNativeContext, getDevilboxAudioContext } from '@utils/audio-context';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export const FurnaceChipType = {
@@ -160,7 +161,7 @@ export class FurnaceChipEngine {
 
   /** Unwire the worklet (and with it the keepalive) and output gain of an instance being replaced. */
   private releaseNodes(): void {
-    try { this.workletNode?.disconnect(); } catch { /* context already closed */ }
+    endWorklet(this.workletNode);
     try { this.outputGain?.disconnect(); } catch { /* context already closed */ }
     this.workletNode = null;
     this.outputGain = null;

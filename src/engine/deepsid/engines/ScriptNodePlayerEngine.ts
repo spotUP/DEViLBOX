@@ -11,6 +11,7 @@
  *   window.player.loadMusicFromURL(blobUrl, opts, onOk, onFail) → loads + plays SID data
  */
 
+import { endWorklet } from '@engine/audio/endWorklet';
 import { SidStemFifo } from '../sidStemFifo';
 import type { SIDEngineType } from '../DeepSIDEngineManager';
 import { BASIC_ROM, KERNAL_ROM, CHAR_ROM } from '../c64roms';
@@ -744,7 +745,7 @@ export class ScriptNodePlayerEngine {
     this.voiceSplit = null;
     split.restore();
     try { this.adapter?.Module?._emu_enable_stems(0); } catch { /* emulator gone */ }
-    try { split.router.disconnect(); } catch { /* not connected */ }
+    endWorklet(split.router);
   }
 
   removeAfterProcessCallback(): void {

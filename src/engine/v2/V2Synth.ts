@@ -1,4 +1,5 @@
 import type { V2Config } from '@/types/instrument';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { DEFAULT_V2 } from '@/types/instrument';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -265,7 +266,7 @@ export class V2Synth implements DevilboxSynth {
     this._initialized = false;
 
     if (this._worklet) {
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
     }
     this.output.disconnect();
   }

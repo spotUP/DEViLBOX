@@ -6,6 +6,7 @@
  */
 
 import { getDevilboxAudioContext } from '@utils/audio-context';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getToneEngine } from '@/engine/ToneEngine';
 
 export interface AdPlugMetadata {
@@ -273,7 +274,7 @@ export class AdPlugPlayer {
   destroy() {
     this.stop();
     if (this.processNode) {
-      this.processNode.disconnect();
+      endWorklet(this.processNode);
       this.processNode = null;
     }
     if (this.gain) {

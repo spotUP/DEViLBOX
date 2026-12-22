@@ -11,6 +11,7 @@ import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { vibeFirmwareUrl } from './vibeFirmwareParams';
 import { useTransportStore } from '@/stores/useTransportStore';
 import vibeFirmwareFlags from './vibeFirmwareFlags.json';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export interface VibeHostConfig {
   /** Firmware id: a built-in under public/vibe/fw/ or a hub firmware under public/vibe/hub/. */
@@ -218,9 +219,8 @@ export class VibeHostSynth implements DevilboxSynth {
   }
 
   private stopWorklet(): void {
-    this.post({ type: 'dispose' });
     try { this.input.disconnect(); } catch { /* not connected yet */ }
-    this._worklet?.disconnect();
+    endWorklet(this._worklet);
     this._worklet = null;
   }
 

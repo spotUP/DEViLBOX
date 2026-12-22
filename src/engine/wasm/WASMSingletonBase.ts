@@ -24,6 +24,7 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 /** Mutable cache stored as a static field on each subclass. */
 export interface WASMAssetsCache {
@@ -304,8 +305,7 @@ export abstract class WASMSingletonBase {
 
   dispose(): void {
     this._disposed = true;
-    try { this.workletNode?.port.postMessage({ type: 'dispose' }); } catch { /* port closed */ }
-    try { this.workletNode?.disconnect(); } catch { /* already disconnected */ }
+    endWorklet(this.workletNode);
     this.workletNode = null;
   }
 }

@@ -10,6 +10,7 @@
  */
 
 import { getDevilboxAudioContext } from '@utils/audio-context';
+import { endWorklet } from '@engine/audio/endWorklet';
 import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -858,7 +859,7 @@ export class LibopenmptEngine {
   dispose(): void {
     this.removeAllIsolation();
     this.stop();
-    try { this.workletNode?.disconnect(); } catch { /* ignored */ }
+    endWorklet(this.workletNode);
     try { this.gainNode?.disconnect(); } catch { /* ignored */ }
     this.workletNode = null;
     this.gainNode = null;

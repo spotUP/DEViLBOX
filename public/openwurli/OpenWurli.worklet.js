@@ -53,7 +53,7 @@ class OpenWurliProcessor extends AudioWorkletProcessor {
           this.port.postMessage({ type: 'paramValue', paramId: msg.paramId, value: val });
         }
         break;
-      case 'destroy':
+      case 'dispose':
         if (this.ready) {
           this.module._owDestroy();
           this.ready = false;

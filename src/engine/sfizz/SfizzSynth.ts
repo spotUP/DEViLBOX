@@ -15,6 +15,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { getUserSoundFont, type UserSoundFontRef } from '@engine/fluidsynth/userSoundFonts';
 import { decodeSfzBundle } from './sfzBundle';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export const SfizzParam = {
   VOLUME: 0, PAN: 1, POLYPHONY: 2,
@@ -438,8 +439,7 @@ export class SfizzSynthEngine implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

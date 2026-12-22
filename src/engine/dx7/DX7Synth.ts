@@ -5,6 +5,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { DX7_LIBRARY_DIR } from './dx7Library';
 import { packDX7Voice } from './dx7sysex';
@@ -552,8 +553,7 @@ export class DX7Synth implements DevilboxSynth {
     DX7Synth.instances.delete(this);
     clearTimeout(this._trimTimer);
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'destroy' });
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.trim.disconnect();

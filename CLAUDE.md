@@ -129,6 +129,7 @@ Any port of an open-firmware or hardware synth (Mutable, FM-1, 303 clones, and t
 3. Every row gets an editor control, a faceplate control and a MIDI route, or a written not-applicable reason.
 4. The faceplate is a drawn front panel built from `hardware/eurorack/` (`ModulePanel`, `Jack`, `Led`, `PushButton`, `EurorackKnob`). Never a knob grid. Gate test: `hardware/__tests__/modulePortGate.test.tsx` (add the synth to `MODULE_VIEW_SYNTHS`).
 5. Report "N of M controls exposed" plus the not-applicable list. A missing row means the port is not done. Never call a missing control a follow-up.
+6. Every synth, effect or engine that creates an `AudioWorkletNode` drops it with `endWorklet(node)` (`src/engine/audio/endWorklet.ts`), never a bare `disconnect()`: Chrome runs a dropped worklet forever, and leaked 303s overloaded the app into silence (2026-12-22). If the node is created after an `await`, check the disposed flag first. Gate test: `src/engine/__tests__/droppedWorkletsStopRunning.test.ts`.
 
 ## Synth implementation references
 

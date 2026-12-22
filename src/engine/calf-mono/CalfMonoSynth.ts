@@ -12,6 +12,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatchLoader';
@@ -467,8 +468,7 @@ export class CalfMonoSynthImpl implements DevilboxSynth {
   dispose(): void {
     this.unregisterVoiceHub();
     if (this.node) {
-      this.node.disconnect();
-      this.node.port.postMessage({ type: 'destroy' });
+      endWorklet(this.node);
       this.node = null;
     }
     this.ready = false;

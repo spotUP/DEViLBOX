@@ -23,6 +23,7 @@
 
 import * as Tone from 'tone';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export type AutoTuneScale = 'major' | 'minor' | 'chromatic' | 'pentatonic' | 'blues';
 
@@ -251,8 +252,7 @@ export class AutoTuneEffect extends Tone.ToneAudioNode {
       this.smoothTimer = null;
     }
     if (this.detectorNode) {
-      try { this.detectorNode.port.postMessage({ type: 'dispose' }); } catch { /* ok */ }
-      try { this.detectorNode.disconnect(); } catch { /* ok */ }
+      endWorklet(this.detectorNode);
       this.detectorNode = null;
     }
     this.pitchShift.dispose();

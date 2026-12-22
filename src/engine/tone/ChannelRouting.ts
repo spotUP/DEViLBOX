@@ -5,6 +5,7 @@ import { TrackerEnvelope } from '../TrackerEnvelope';
 import { getChannelEffectsManager } from '../ChannelEffectsManager';
 import { getChannelFilterManager } from '../ChannelFilterManager';
 import { connectAudio } from './connectAudio';
+import { endWorklet } from '../audio/endWorklet';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
 
 // Voice state type (mirrors ToneEngine.ts interface)
@@ -439,6 +440,12 @@ export function releaseVoice(voice: VoiceState, time: number): void {
   } else if ((voice.instrument as any).triggerRelease) (voice.instrument as any).triggerRelease(time);
 }
 
+/** An IT voice filters through a raw worklet node, which has no dispose(): every note left one running. */
+function disposeVoiceFilter(filter: VoiceState['nodes']['filter']): void {
+  if (filter instanceof Tone.Filter) filter.dispose();
+  else endWorklet(filter);
+}
+
 /** Tear down the voice's routing nodes after a short delay. */
 export function disposeVoiceNodes(voice: VoiceState): void {
   // Dispose nodes after a short delay to allow for audio tail/clipping prevention
@@ -448,7 +455,7 @@ export function disposeVoiceNodes(voice: VoiceState): void {
     // its outputs), so every stopped voice would keep processing.
     try { voice.nodes.source?.disconnect(voice.nodes.gain); } catch { /* not connected */ }
     voice.nodes.gain.dispose();
-    if (typeof (voice.nodes.filter as any).dispose === 'function') (voice.nodes.filter as any).dispose();
+    disposeVoiceFilter(voice.nodes.filter);
     voice.nodes.panner.dispose();
   }, 100);
 }
@@ -943,7 +950,7 @@ export function updateChannelEnvelopes(ctx: ChannelRoutingContext, channelIndex:
     } else {
       // Dispose nodes
       voice.nodes.gain.dispose();
-      if (typeof (voice.nodes.filter as any).dispose === 'function') (voice.nodes.filter as any).dispose();
+      disposeVoiceFilter(voice.nodes.filter);
       voice.nodes.panner.dispose();
     }
   }

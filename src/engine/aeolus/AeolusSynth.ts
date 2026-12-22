@@ -13,6 +13,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export const AeolusParam = {
   GREAT_STOP_0: 0, GREAT_STOP_1: 1, GREAT_STOP_2: 2, GREAT_STOP_3: 3,
@@ -402,8 +403,7 @@ export class AeolusSynthEngine implements DevilboxSynth {
 
   dispose(): void {
     if (this._worklet) {
-      this._worklet.port.postMessage({ type: 'dispose' });
-      this._worklet.disconnect();
+      endWorklet(this._worklet);
       this._worklet = null;
     }
     this.isInitialized = false;

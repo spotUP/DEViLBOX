@@ -3,6 +3,7 @@
  * TypeScript wrapper for Tunefish WASM synth
  */
 import type { DevilboxSynth } from '@/types/synth';
+import { endWorklet } from '@engine/audio/endWorklet';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import {
@@ -344,7 +345,7 @@ export class TunefishSynth implements DevilboxSynth {
     this._disposed = true;
 
     if (this.workletNode) {
-      this.workletNode.disconnect();
+      endWorklet(this.workletNode);
       this.workletNode = null;
     }
     this.output.disconnect();

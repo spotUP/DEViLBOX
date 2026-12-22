@@ -11,6 +11,7 @@
  */
 
 import * as Tone from 'tone';
+import { endWorklet } from '@engine/audio/endWorklet';
 
 export class AmigaFilter extends Tone.ToneAudioNode {
   readonly name: string = 'AmigaFilter';
@@ -32,6 +33,7 @@ export class AmigaFilter extends Tone.ToneAudioNode {
   input: Tone.Gain;
   output: Tone.Gain;
   private _worklet: AudioWorkletNode | null = null;
+  private _torndown = false;
 
   private _initialized = false;
   private _initializing = false;
@@ -147,6 +149,7 @@ export class AmigaFilter extends Tone.ToneAudioNode {
 
       // Wait for module to be loaded
       await loadPromise;
+      if (this._torndown) return;
 
       // Use native AudioWorkletNode directly (not Tone.js wrapper) since
       // addModule was called on the native context. Matches DB303/FurnaceChip pattern.
@@ -271,6 +274,8 @@ export class AmigaFilter extends Tone.ToneAudioNode {
   }
 
   dispose(): this {
+    this._torndown = true;
+    endWorklet(this._worklet);
     super.dispose();
     this.input.dispose();
     this.output.dispose();
