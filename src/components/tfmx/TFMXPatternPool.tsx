@@ -5,11 +5,14 @@
  */
 
 import React, { useMemo } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import type { TFMXNativeData } from '@/types/tfmxNative';
 import { tfmxPatternPool, tfmxPatternCommandText } from './tfmxAdapter';
 
 export const TFMX_POOL_WIDTH = 240;
+/** Width of the strip the folded pool leaves at the right edge. */
+export const TFMX_POOL_STRIP_WIDTH = 32;
 
 const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
 
@@ -18,17 +21,21 @@ interface TFMXPatternPoolProps {
   selectedPattern: number;
   /** firstStep is the first trackstep that starts the pattern, -1 when none does. */
   onSelect: (patternIdx: number, firstStep: number) => void;
+  onCollapse: () => void;
 }
 
-export const TFMXPatternPool: React.FC<TFMXPatternPoolProps> = ({ native, selectedPattern, onSelect }) => {
+export const TFMXPatternPool: React.FC<TFMXPatternPoolProps> = ({ native, selectedPattern, onSelect, onCollapse }) => {
   const pool = useMemo(() => tfmxPatternPool(native), [native]);
   const used = pool.filter(p => p.uses > 0).length;
   const commands = native.patterns[selectedPattern] ?? [];
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-dark-bgSecondary border-l border-dark-border text-[10px] font-mono text-text-secondary">
-      <div className="px-2 py-1 border-b border-dark-border text-text-primary">
-        Pattern Pool <span className="text-text-muted">{pool.length} patterns, {used} used</span>
+      <div className="flex items-center gap-1 px-2 py-1 border-b border-dark-border text-text-primary">
+        <span className="flex-1">Pattern Pool <span className="text-text-muted">{pool.length} patterns, {used} used</span></span>
+        <Button variant="ghost" size="icon" className="p-0" onClick={onCollapse} title="Hide Pattern Pool" aria-label="Hide Pattern Pool">
+          <ChevronRight size={14} />
+        </Button>
       </div>
       <div className="grid grid-cols-[3ch_1fr_1fr_1fr] gap-x-2 px-2 py-0.5 text-text-muted border-b border-dark-border">
         <span>No.</span><span>Commands</span><span>Ticks</span><span>Uses</span>

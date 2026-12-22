@@ -61,6 +61,27 @@ describe('fitAndStretchChannelWidths', () => {
   });
 });
 
+describe('fit at the smallest text gives up side padding before a channel goes off screen', () => {
+  // Monkey Island beside the open TFMX pattern pool: 4 shown channels of 312, 1005 px of canvas.
+  const shown = [312, 0, 312, 312, 0, 312];
+  const fit = (width: number, on = true) => fitAndStretchChannelWidths(shown, LEFT, width, on, 1, 1, [], MIN_FIT_SCALE, 44);
+  it('every shown channel ends inside the canvas, text size unchanged', () => {
+    const out = fit(1005);
+    expect(out.scale).toBe(MIN_FIT_SCALE);
+    expect(out.leftEdge + sum(out.widths)).toBeLessThanOrEqual(1005);
+    expect(out.widths[1]).toBe(0);
+    for (const w of out.widths.filter(w => w > 0)) expect(w).toBeGreaterThanOrEqual(Math.floor(312 * MIN_FIT_SCALE) - Math.floor(44 * MIN_FIT_SCALE));
+  });
+  it('never takes more than the padding; past that the pattern scrolls', () => {
+    const out = fit(500);
+    expect(out.widths[0]).toBe(Math.floor(312 * MIN_FIT_SCALE) - Math.floor(44 * MIN_FIT_SCALE));
+    expect(out.leftEdge + sum(out.widths)).toBeGreaterThan(500);
+  });
+  it('fit off keeps the padding', () => {
+    expect(fit(500, false).widths[0]).toBe(312);
+  });
+});
+
 describe('fit off draws at the zoom slider scale', () => {
   const mins = [200, 200, 200];
   it('the manual scale sets scale and widths (zoom in grows, zoom out shrinks)', () => {

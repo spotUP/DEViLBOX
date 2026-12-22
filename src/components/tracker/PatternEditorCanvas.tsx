@@ -19,7 +19,7 @@ import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { tfmxDescribeCell } from '@components/tfmx/tfmxAdapter';
-import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, CHANNEL_PAD, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
+import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, CHANNEL_PAD, MIN_FIT_CHANNEL_PAD, MIN_FIT_SCALE, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
 import { ZOOM_MAX_PERCENT } from '@/lib/tracker/patternZoom';
 import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
@@ -658,7 +658,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const fitted = mobileCanvas
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
       : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, ZOOM_MAX_PERCENT / 100,
-          pattern.channels.map(c => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX))));
+          pattern.channels.map(c => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX))),
+          MIN_FIT_SCALE, CHANNEL_PAD - MIN_FIT_CHANNEL_PAD);
     const widths = fitted.widths;
     const offsets: number[] = [];
     let currentX = fitted.leftEdge;

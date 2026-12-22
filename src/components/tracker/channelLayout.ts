@@ -156,6 +156,8 @@ export const MIN_FIT_SCALE = MIN_FIT_FONT_PX / PATTERN_FONT_PX;
 
 /** Padding inside an open channel's minimum width (desktop main grid). */
 export const CHANNEL_PAD = 60;
+/** What fit may take that padding down to once the text is at its smallest. */
+export const MIN_FIT_CHANNEL_PAD = 16;
 /**
  * The scale at which the channels fill the canvas width. `widths` are
  * the channels' minimum widths and `leftEdge` the gutter before channel 0, both
@@ -201,6 +203,9 @@ export interface FittedChannelWidths {
  * pattern scrolls instead of the headers overflowing (owner 2026-12-21).
  * `minFitScale` is the readable-text floor of a view that can scroll sideways;
  * a view that cannot (the DJ deck) passes 0, or its last channels are cut off.
+ * `padSlack` is the empty side padding (px at scale 1) each channel may give up
+ * when it is still too wide at that floor: the padding goes before a channel is
+ * pushed off screen (owner 2026-12-22: TFMX channel 4 sat behind the pattern pool).
  */
 export function fitAndStretchChannelWidths(
   minWidths: readonly number[],
@@ -211,6 +216,7 @@ export function fitAndStretchChannelWidths(
   maxFitScale: number = 1,
   headerMinPx: readonly number[] = [],
   minFitScale: number = MIN_FIT_SCALE,
+  padSlack: number = 0,
 ): FittedChannelWidths {
   // Fit on: the scale that fills the width. Fit off: the hand-set zoom (1 = the base font).
   let scaleFloor = 0;
@@ -218,5 +224,11 @@ export function fitAndStretchChannelWidths(
   const scale = fit ? Math.max(minFitScale, scaleFloor, fitChannelScale(minWidths, leftEdge, availableWidth, maxFitScale)) : manualScale;
   const scaled = minWidths.map((w, i) => (w <= 0 ? w : Math.max(scale === 1 ? w : Math.floor(w * scale), headerMinPx[i] ?? 0)));
   const edge = Math.floor(leftEdge * scale);
+  const over = edge + scaled.reduce((a, b) => a + b, 0) - availableWidth;
+  if (fit && availableWidth > 0 && over > 0 && padSlack > 0) {
+    const give = scaled.map((w, i) => (w <= 0 ? 0 : Math.max(0, Math.min(Math.floor(padSlack * scale), w - (headerMinPx[i] ?? 0)))));
+    const share = Math.min(1, over / Math.max(1, give.reduce((a, b) => a + b, 0)));
+    give.forEach((g, i) => { scaled[i] -= Math.ceil(g * share); });
+  }
   return { scale, leftEdge: edge, widths: stretchChannelWidths(scaled, edge, availableWidth) };
 }

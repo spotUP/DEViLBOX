@@ -7,7 +7,7 @@
  * ├──────────────────────────────────────────────────┤
  * │ Arrangement on the time axis, or the raw trackstep table (second view, collapsible) │
  * ├──────────────────────────────────────────────────┤
- * │ Pattern Editor (selected pattern from pool)      │ Pattern Pool (TFMXPatternPool, right column)
+ * │ Pattern Editor (selected pattern from pool)      │ Pattern Pool (TFMXPatternPool, right column, folded to a strip by default)
  * └──────────────────────────────────────────────────┘
  *
  * Clicking a voice cell in the matrix → pattern editor shows that TFMX pattern.
@@ -23,8 +23,9 @@ import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 // tfmxAdapter used for format-mode single-pattern view (reserved for future per-pattern editing)
 import { TFMXTrackstepMatrix, TFMX_MATRIX_COLLAPSED_HEIGHT } from './TFMXTrackstepMatrix';
-import { TFMXPatternPool, TFMX_POOL_WIDTH } from './TFMXPatternPool';
+import { TFMXPatternPool, TFMX_POOL_WIDTH, TFMX_POOL_STRIP_WIDTH } from './TFMXPatternPool';
 import { TFMXArrangement } from './TFMXArrangement';
+import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
 import { TabStrip } from '@components/ui/TabStrip';
 import { Button } from '@components/ui/Button';
 
@@ -57,6 +58,9 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   const matrixCollapsed = useUIStore(s => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
   const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
+  const poolCollapsed = useUIStore(s => s.tfmxPoolCollapsed);
+  const togglePool = useUIStore(s => s.toggleTfmxPoolCollapsed);
+  const poolWidth = editorFullscreen ? 0 : poolCollapsed ? TFMX_POOL_STRIP_WIDTH : TFMX_POOL_WIDTH;
 
   const matrixH = matrixCollapsed ? TFMX_MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight;
 
@@ -176,7 +180,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         )}
         {!matrixCollapsed && fileData && songView === 'time' ? (
         <TFMXArrangement
-          width={containerWidth - TFMX_POOL_WIDTH}
+          width={containerWidth - poolWidth}
           height={matrixH - MATRIX_BORDER - SONG_VIEW_H}
           native={native}
           fileData={fileData}
@@ -187,7 +191,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         />
         ) : (
         <TFMXTrackstepMatrix
-          width={containerWidth - (editorFullscreen ? 0 : TFMX_POOL_WIDTH)}
+          width={containerWidth - poolWidth}
           height={(matrixCollapsed || !fileData ? matrixH : matrixH - SONG_VIEW_H) - MATRIX_BORDER}
           native={native}
           activeStep={activeStepIdx}
@@ -211,8 +215,13 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
 
       {/* Pattern Pool */}
       {!editorFullscreen && (
-        <div style={{ width: `${TFMX_POOL_WIDTH}px`, flexShrink: 0, minHeight: 0 }}>
-          <TFMXPatternPool native={native} selectedPattern={selectedPattern} onSelect={handlePoolSelect} />
+        <div style={{ width: poolWidth, flexShrink: 0, minHeight: 0 }}>
+          {poolCollapsed ? (
+            <CollapsedPanelStrip side="right" label="Pattern Pool" title="Show Pattern Pool" aria-label="Show Pattern Pool" aria-expanded={false}
+              className="bg-dark-bgSecondary border-l border-dark-border" onClick={togglePool} />
+          ) : (
+            <TFMXPatternPool native={native} selectedPattern={selectedPattern} onSelect={handlePoolSelect} onCollapse={togglePool} />
+          )}
         </div>
       )}
       </div>

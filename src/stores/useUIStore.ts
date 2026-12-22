@@ -147,6 +147,8 @@ interface UIStore {
   cmiCollapsed: boolean;
   /** Order / position matrix above the pattern editor folded up to its handle. Shared by every format view; not persisted, starts expanded. */
   orderMatrixCollapsed: boolean;
+  /** TFMX pattern pool beside the pattern editor folded to its strip; persisted, starts folded. */
+  tfmxPoolCollapsed: boolean;
   /** Expanded height (px) of that matrix, dragged from its bottom edge. Shared by every format view; persisted. */
   orderMatrixHeight: number;
   /** Height (px) of the GoatTracker Ultra DAW bottom panel, dragged from its top edge; persisted. */
@@ -256,6 +258,7 @@ interface UIStore {
   toggleCMICollapsed: () => void;
   setCMICollapsed: (collapsed: boolean) => void;
   toggleOrderMatrixCollapsed: () => void;
+  toggleTfmxPoolCollapsed: () => void;
   /** Set the matrix height; clamped so the pattern editor in a `columnHeight` px column keeps its minimum. */
   setOrderMatrixHeight: (height: number, columnHeight?: number) => void;
   /** Set the DAW bottom panel height; clamped so the piano roll in a `columnHeight` px column keeps its minimum. */
@@ -378,6 +381,7 @@ export const useUIStore = create<UIStore>()(
       scCollapsed: true, // SC panel collapsed by default
       cmiCollapsed: false, // CMI panel expanded by default to show rich editor
       orderMatrixCollapsed: false,
+      tfmxPoolCollapsed: true,
       orderMatrixHeight: ORDER_MATRIX_DEFAULT_HEIGHT,
       gtDawBottomPanelHeight: DAW_BOTTOM_PANEL_DEFAULT_HEIGHT,
       gtStudioTableHeight: null,
@@ -650,6 +654,11 @@ export const useUIStore = create<UIStore>()(
       toggleOrderMatrixCollapsed: () =>
         set((state) => {
           state.orderMatrixCollapsed = !state.orderMatrixCollapsed;
+        }),
+
+      toggleTfmxPoolCollapsed: () =>
+        set((state) => {
+          state.tfmxPoolCollapsed = !state.tfmxPoolCollapsed;
         }),
 
       setOrderMatrixHeight: (height, columnHeight) =>
@@ -981,6 +990,7 @@ export const useUIStore = create<UIStore>()(
         scCollapsed: state.scCollapsed,
         cmiCollapsed: state.cmiCollapsed,
         orderMatrixHeight: state.orderMatrixHeight,
+        tfmxPoolCollapsed: state.tfmxPoolCollapsed,
         gtDawBottomPanelHeight: state.gtDawBottomPanelHeight,
         gtStudioTableHeight: state.gtStudioTableHeight,
         dubDeckUserHeight: state.dubDeckUserHeight,
