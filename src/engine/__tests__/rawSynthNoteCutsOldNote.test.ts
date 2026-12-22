@@ -13,6 +13,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TrackerReplayer } from '../TrackerReplayer';
+import { flowRules } from '@/lib/tracker/flowRules';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { TrackerCell } from '@/types';
 import '../registry/builtin/furnace';
 
@@ -168,5 +170,43 @@ describe('a 303 tie', () => {
   it('lasts one row: the row after the held row triggers again', () => {
     const { trigger } = playRows([{ note: 49, flag1: 5 }, { note: 49 }, { note: 51 }]);
     expect(trigger).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * Owner 2026-12-22: "when i step it i hear all notes but when i play it some gets lost". Both song loops skipped rows
+   * without a note, so a hold over empty rows never ended and swallowed the next note.
+   */
+  describe.each(['processRowForSynths', 'fireHybridNotesForRow'] as const)('in a playing song (%s)', (loop) => {
+    function playSong(rows: Partial<TrackerCell>[]) {
+      engine.triggerNote.mockClear(); engine.triggerNoteAttack.mockClear();
+      const cells = rows.map((row) => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, ...row }));
+      useTrackerStore.setState({ patterns: [{ id: 'p', name: 'p', length: cells.length, channels: [{ id: 'c', name: 'c', rows: cells }] }] } as never);
+      const r = new TrackerReplayer() as unknown as Record<string, unknown>;
+      const tb303 = { id: 1, synthType: 'TB303' };
+      const ch = { instrument: tb303, lastPlayedNoteName: null, previousSlideFlag: false, volume: 64, playerPool: [], gainNode: { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, value: 1 } } };
+      Object.assign(r, {
+        flow: flowRules({ format: 'XM' }), song: { songPositions: [0] }, bpm: 125, speed: 6, channels: [ch],
+        instrumentMap: new Map([[1, tb303], [2, { id: 2, synthType: 'TB303' }]]), _replacedInstruments: new Set([1, 2]), scheduleChannelMeter() {},
+      });
+      cells.forEach((_, i) => { r.pattPos = i; (r[loop] as (time: number) => void).call(r, i * 0.12); });
+      const played = [...engine.triggerNote.mock.calls.map((c) => [c[3], c[1]]), ...engine.triggerNoteAttack.mock.calls.map((c) => [c[2], c[1]])];
+      return played.sort((a, b) => a[0] - b[0]).map(([time, note]) => `${Math.round(time / 0.12)}:${note}`);
+    }
+
+    it('plays the note after a hold over empty rows', () => {
+      expect(playSong([{ note: 32, instrument: 1, flag3: 5 }, { flag3: 5 }, {}, { note: 36, instrument: 1 }, { note: 32, instrument: 1 }]))
+        .toHaveLength(3);
+      expect(engine.triggerNoteRelease.mock.calls[0][2], 'the hold ends in its last row').toBeCloseTo(0.24 + 0.12 * 0.8, 6);
+    });
+
+    it('holds through a note-off row, then plays the next note', () => {
+      expect(playSong([{ note: 32, instrument: 1, flag3: 5 }, { note: 97 }, { note: 36, instrument: 1 }])).toHaveLength(2);
+      expect(engine.triggerNoteRelease.mock.calls[0][2]).toBeCloseTo(0.12 + 0.12 * 0.8, 6);
+    });
+
+    it('ends the hold on the instrument that sounds when the held row names another', () => {
+      playSong([{ note: 32, instrument: 1, flag3: 5 }, { instrument: 2 }, { note: 36, instrument: 2 }]);
+      expect(engine.triggerNoteRelease.mock.calls[0][0]).toBe(1);
+    });
   });
 });

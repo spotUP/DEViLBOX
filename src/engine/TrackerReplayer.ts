@@ -1647,13 +1647,16 @@ export class TrackerReplayer {
           } catch { /* ToneEngine not ready */ }
           channel.lastPlayedNoteName = null;
           channel.instrument = null;
+          channel.previousTieFlag = false;
         }
         continue;
       }
 
       // Case 2: Note-off: release the note this channel played. A synth that releases by note name
       // (WobbleBass, PolySynth-based, Sampler) ignores a release of any other note.
-      if (row.note === 97 && wasPlayingSynth) {
+      // A row held by a 303 tie goes to processHybridRow whatever it contains: only that row pass ends the hold.
+      const held = channel.previousTieFlag === true;
+      if (row.note === 97 && wasPlayingSynth && !held) {
         try {
           const engine = getToneEngine();
           const config = this.instrumentMap.get(chanInst);
@@ -1664,7 +1667,7 @@ export class TrackerReplayer {
       }
 
       // Case 3: Replaced instrument note → fire via ToneEngine
-      const instId = rowInst || chanInst;
+      const instId = held ? chanInst : rowInst || chanInst;
       if (!instId || !this._replacedInstruments.has(instId)) continue;
       if (extChip?.ids.has(instId)) continue; // the C++ sequencer plays this voice
 
@@ -1672,7 +1675,7 @@ export class TrackerReplayer {
       this.routeRowToChip(ch, channel, row, instId, time);
 
       // Only fire on rows with actual notes — empty rows sustain current note
-      if (row.note <= 0 || row.note >= 97) continue;
+      if (!held && (row.note <= 0 || row.note >= 97)) continue;
 
       // Update channel instrument config from the instrumentMap
       const updatedInst = this.instrumentMap.get(instId);
@@ -2044,8 +2047,11 @@ export class TrackerReplayer {
       }
 
       // Determine instrument ID
+      // A row held by a 303 tie goes to processHybridRow whatever it contains: only that row pass ends the hold,
+      // and it needs the instrument that sounds.
+      const held = channel.previousTieFlag === true;
       const instNum = row.instrument ?? 0;
-      if (instNum > 0) {
+      if (instNum > 0 && !held) {
         const instrument = this.instrumentMap.get(instNum);
         if (instrument) {
           channel.instrument = instrument;
@@ -2063,7 +2069,7 @@ export class TrackerReplayer {
       if (isSynth && inst) this.routeRowToChip(ch, channel, row, inst.id, time);
 
       // Note-off
-      if (row.note === 97) {
+      if (row.note === 97 && !held) {
         if (isSynth && inst) {
           try {
             const noteName = channel.lastPlayedNoteName || 'C4';
@@ -2077,7 +2083,7 @@ export class TrackerReplayer {
       // Trigger synth notes via processHybridRow. Sampler instruments are normally
       // played by a WASM replayer, but nativeSamplePlayback songs (MaxTrax) drive
       // their samplers from here too.
-      if (isPitchedNote(row.note) && (isSynth || this.song?.nativeSamplePlayback)) {
+      if ((held || isPitchedNote(row.note)) && (isSynth || this.song?.nativeSamplePlayback)) {
         this.processHybridRow(ch, channel, row, time);
       }
     }
