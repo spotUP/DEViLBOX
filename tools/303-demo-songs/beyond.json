@@ -1,0 +1,236 @@
+{
+  "name": "The Subjects Vs. Jeff Mills - Beyond (1993)",
+  "id": "beyond-demo",
+  "source": "The Subjects Vs. Jeff Mills - Beyond (1993)",
+  "title": "Beyond",
+  "author": "The Subjects vs. Jeff Mills",
+  "bpm": 140,
+  "bpmEstimate": true,
+  "description": "A low E hammered in sixteenths with accented notes that shoot up almost three octaves, on one 303 over a hard, clap-less TR-909: straight sixteenth hats, a rimshot figure, a looping tom and ride at the peak. Decay very short so the low notes are clicks and the high ones stabs; resonance is ridden close to the top. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.25,
+          "resonance": 0.8
+        },
+        "filterEnvelope": {
+          "envMod": 0.6,
+          "decay": 0.1
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "hats16": [
+      "k---k---k---k---",
+      "",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "rim": [
+      "k---k---k---k---",
+      "---r--r---r--r-r",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "tomloop": [
+      "k---k---k---k---",
+      "---r--r---r--r-r",
+      "hhhhhhhhhhhhhhhh",
+      "--m--m--m--m--m-"
+    ],
+    "ride": [
+      "k---k---k---k---",
+      "---r--r---r--r-r",
+      "hhohhhohhhohhhoh",
+      "RRRRRRRRRRRRRRRR"
+    ],
+    "strip": [
+      "",
+      "---r--r---r--r-r",
+      "",
+      "--m--m--m--m--m-"
+    ],
+    "kickroll": [
+      "k---k---k-k-kkkk",
+      "",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "tomdrop": [
+      "",
+      "",
+      "",
+      "t-t-m-m-l-l-llll"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "hats16",
+      "fill": "kickroll"
+    },
+    {
+      "name": "Hammer",
+      "bars": 16,
+      "line": 0,
+      "beat": "hats16",
+      "fill": "kickroll",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.1
+        ],
+        "accent": 0.7,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Rimshot",
+      "bars": 16,
+      "line": 0,
+      "beat": "rim",
+      "fill": "tomdrop",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.65
+        ],
+        "envMod": [
+          0.5,
+          0.85
+        ],
+        "accent": [
+          0.7,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Tom loop",
+      "bars": 16,
+      "line": 0,
+      "beat": "tomloop",
+      "fill": "kickroll",
+      "knobs": {
+        "cutoff": [
+          0.65,
+          0.8
+        ],
+        "resonance": [
+          0.6,
+          0.95
+        ],
+        "decay": [
+          0.1,
+          0.25
+        ]
+      }
+    },
+    {
+      "name": "Stripped",
+      "bars": 8,
+      "line": 0,
+      "beat": "strip",
+      "fill": "tomdrop",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.4
+        ],
+        "decay": [
+          0.25,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "Beyond",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "fill": "kickroll",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          1
+        ],
+        "envMod": [
+          0.85,
+          1
+        ],
+        "decay": [
+          0.5,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "Ride on",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "fill": "tomdrop",
+      "knobs": {
+        "resonance": [
+          0.95,
+          0.8
+        ],
+        "accent": [
+          0.9,
+          1
+        ],
+        "cutoff": [
+          1,
+          0.75
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "hats16",
+      "knobs": {
+        "cutoff": [
+          0.75,
+          0.1
+        ],
+        "envMod": [
+          1,
+          0.5
+        ]
+      }
+    }
+  ]
+}

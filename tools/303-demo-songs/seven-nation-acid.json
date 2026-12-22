@@ -1,0 +1,358 @@
+{
+  "name": "Seven Nation Acid",
+  "id": "seven-nation-acid-demo",
+  "source": "Seven Nation Acid (Part 1)",
+  "title": "Seven Nation Acid",
+  "author": "",
+  "bpm": 124,
+  "bpmEstimate": true,
+  "description": "The seven pattern files in order, one 303 each, taking turns and never together, sixteen bars a part, over a TR-909 stomp with floor toms. Parts 1 to 6 are long held notes, so the decay is long and the cutoff does the talking; parts 5 and 6 are square waves and build to part 7, the busy one, at the peak. Parts 1 and 3 hold the same steps. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "Part 1",
+      "source": "Seven Nation Acid (Part 1)",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.25,
+          "resonance": 0.6
+        }
+      }
+    },
+    {
+      "name": "Part 2",
+      "source": "Seven Nation Acid (Part 2)",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.4,
+          "resonance": 0.6
+        }
+      }
+    },
+    {
+      "name": "Part 3",
+      "source": "Seven Nation Acid (Part 3)"
+    },
+    {
+      "name": "Part 4",
+      "source": "Seven Nation Acid (Part 4)"
+    },
+    {
+      "name": "Part 5",
+      "source": "Seven Nation Acid (Part 5)",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        }
+      }
+    },
+    {
+      "name": "Part 6",
+      "source": "Seven Nation Acid (Part 6)",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        }
+      }
+    },
+    {
+      "name": "Part 7",
+      "source": "Seven Nation Acid (Part 7)"
+    }
+  ],
+  "beats": {
+    "stomp": [
+      "k---k---k---k---",
+      "",
+      "",
+      "l---l---l---l---"
+    ],
+    "stompsnare": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "",
+      "l-------l-------"
+    ],
+    "rock": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "rockcrash": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-h-",
+      "C---------------------------------------------------------------"
+    ],
+    "eights": [
+      "k-k-k-k-k-k-k-k-",
+      "----s-------s---",
+      "o---o---o---o---"
+    ],
+    "eightsroll": [
+      "k-k-k-k-k-k-k-k-",
+      "s-s-s-s-s-s-s-s-",
+      "o---o---o---o---",
+      "C---------------C---------------C---------------C-------l-l-m-t-"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-o-h-o-h-o-h-o-",
+      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+    ],
+    "tomfill": [
+      "k---k---k---k---",
+      "----s-------s-ss",
+      "",
+      "l-l-l-l-m-m-t-t-"
+    ],
+    "snareroll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss"
+    ],
+    "crashstop": [
+      "k---------------",
+      "s---------------",
+      "",
+      "C---------------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Stomp",
+      "bars": 4,
+      "line": null,
+      "beat": "stomp"
+    },
+    {
+      "name": "Stomp and snare",
+      "bars": 4,
+      "line": null,
+      "beat": "stompsnare",
+      "fill": "tomfill"
+    },
+    {
+      "name": "Part 1",
+      "bars": 16,
+      "line": 0,
+      "beat": "stompsnare",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.55
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.35
+        ],
+        "decay": [
+          0.3,
+          0.8
+        ],
+        "accent": 0.4,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Part 2",
+      "bars": 16,
+      "line": 1,
+      "beat": "rock",
+      "fill": "snareroll",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.65
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.35
+        ],
+        "decay": [
+          0.3,
+          0.8
+        ],
+        "accent": 0.4,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Part 3",
+      "bars": 16,
+      "line": 2,
+      "beat": "rockcrash",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.8
+        ],
+        "resonance": [
+          0.2,
+          0.75
+        ],
+        "envMod": [
+          0.05,
+          0.6
+        ],
+        "decay": [
+          0.3,
+          0.7
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Part 4",
+      "bars": 16,
+      "line": 3,
+      "beat": "rockcrash",
+      "fill": "snareroll",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.85
+        ],
+        "envMod": [
+          0.05,
+          0.6
+        ],
+        "decay": [
+          0.3,
+          0.9
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Part 5",
+      "bars": 16,
+      "line": 4,
+      "beat": "eights",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.7
+        ],
+        "resonance": [
+          0.2,
+          0.7
+        ],
+        "envMod": [
+          0.05,
+          0.6
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Part 6",
+      "bars": 16,
+      "line": 5,
+      "beat": "eightsroll",
+      "fill": "snareroll",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.95
+        ],
+        "resonance": [
+          0.2,
+          0.9
+        ],
+        "envMod": [
+          0.05,
+          0.8
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Part 7",
+      "bars": 16,
+      "line": 6,
+      "beat": "peak",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.9
+        ],
+        "resonance": [
+          0.2,
+          0.85
+        ],
+        "envMod": [
+          0.05,
+          0.8
+        ],
+        "decay": [
+          0.3,
+          0.5
+        ],
+        "accent": [
+          0.6,
+          0.9
+        ],
+        "volume": [
+          0.7,
+          1
+        ]
+      }
+    },
+    {
+      "name": "End",
+      "bars": 4,
+      "line": null,
+      "beat": "stomp",
+      "fill": "crashstop"
+    }
+  ]
+}

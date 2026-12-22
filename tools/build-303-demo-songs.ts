@@ -18,14 +18,16 @@ import { compressProject } from '../src/lib/projectCompression';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '../src/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '../src/midi/sysex/TD3PatternTranslator';
 
-type Knob = 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent';
+type Knob = 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent' | 'volume';
 interface Line {
   name: string;
+  /** This line's own .seq (base name in behringer-td-3) in place of the spec's: several files joined as lines of one song. */
+  source?: string;
   /** A pattern sheet in place of the .seq: one cell per step, note name then /A accent, /S slide; "." is a rest. */
   sheet?: string;
   /** Laid over the .dbi's (or the default) 303, one level deep: { "oscillator": { "type": "square" } }. */
   tb303?: Record<string, Record<string, unknown>>;
-  /** Used only when there is no .dbi: the .dbi's effects win. */
+  /** In place of the .dbi's effects, for a song whose sourced effects the .dbi lacks. */
   effects?: EffectConfig[];
 }
 interface Section {
@@ -73,6 +75,7 @@ const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 const KNOB_OF: Record<Knob, (tb: TB303Config) => number> = {
   cutoff: (tb) => tb.filter.cutoff, resonance: (tb) => tb.filter.resonance,
   envMod: (tb) => tb.filterEnvelope.envMod, decay: (tb) => tb.filterEnvelope.decay, accent: (tb) => tb.accent.amount,
+  volume: (tb) => tb.volume ?? 1, // before the effects: how hard the 303 drives a distortion
 };
 const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
 
@@ -88,9 +91,14 @@ function sheetSteps(sheet: string): TD3Step[] {
 
 async function build(spec: Spec): Promise<string> {
   const source = path.join(SONGS, 'behringer-td-3', spec.source);
-  const { patterns } = await parseTD3File(new Uint8Array(readFileSync(`${source}.seq`)).buffer);
+  // The .seq's own step count is the loop: Acid Tracks is 8 steps, twice a bar.
+  const seqSteps = async (name: string): Promise<TD3Step[]> => {
+    const { patterns } = await parseTD3File(new Uint8Array(readFileSync(path.join(SONGS, 'behringer-td-3', `${name}.seq`))).buffer);
+    return patterns.flatMap((p) => p.steps.slice(0, p.length)); // several patterns chain in file order
+  };
+  const seqs = await Promise.all(spec.lines.map((line) => (line.sheet ? [] : seqSteps(line.source ?? spec.source))));
   const dbi = existsSync(`${source}.dbi`) ? JSON.parse(readFileSync(`${source}.dbi`, 'utf8')) as InstrumentExport : null;
-  const bpm = dbi?.song?.bpm ?? spec.bpm;
+  const bpm = spec.bpm ?? dbi?.song?.bpm; // a sourced tempo in the spec beats the .dbi's, which is often the editor's default 120
   if (!bpm) throw new Error(`${spec.name}: no .dbi tempo and no "bpm" in the spec`);
 
   const base: InstrumentConfig = dbi?.instrument
@@ -100,10 +108,9 @@ async function build(spec: Spec): Promise<string> {
     for (const [group, values] of Object.entries(line.tb303 ?? {})) tb303[group] = { ...tb303[group], ...values };
     const instrument = {
       ...base, id: i + 1, name: line.name, tb303: tb303 as unknown as TB303Config,
-      effects: structuredClone(dbi ? base.effects : line.effects ?? []).map((e) => ({ ...e, id: `${e.id}-${i + 1}` })),
+      effects: structuredClone(line.effects ?? base.effects).map((e) => ({ ...e, id: `${e.id}-${i + 1}` })),
     };
-    // The .seq's own step count is the loop: Acid Tracks is 8 steps, twice a bar.
-    const steps = line.sheet ? sheetSteps(line.sheet) : patterns[0].steps.slice(0, patterns[0].length);
+    const steps = line.sheet ? sheetSteps(line.sheet) : seqs[i];
     const cells = td3StepsToTrackerCells(steps, TD3_FILE_BASE_OCTAVE).map((cell) => ({ ...cell, instrument: cell.note ? i + 1 : 0 }));
     return { instrument, cells, knobs: Object.fromEntries(Object.entries(KNOB_OF).map(([k, read]) => [k, read(instrument.tb303)])) as Record<Knob, number> };
   });
@@ -139,7 +146,8 @@ async function build(spec: Spec): Promise<string> {
         instrumentId: i + 1, color: ['#ec4899', '#22d3ee'][i % 2],
         rows: Array.from({ length: ROWS }, (_, row) => {
           if (i !== section.line) return { ...EMPTY };
-          const cell = line.cells[at(row) % line.cells.length];
+          // Counted from the song start, as a running sequencer: a 6-step line does not restart with each section.
+          const cell = line.cells[(songPatterns.length * ROWS + row) % line.cells.length];
           return { ...cell, note: cell.note && cell.note < 97 ? cell.note + (section.transpose ?? 0) : cell.note };
         }),
       }));

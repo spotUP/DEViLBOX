@@ -1,0 +1,199 @@
+{
+  "name": "The Prodigy - Claustrophobic Sting",
+  "id": "claustrophobic-sting-demo",
+  "source": "The Prodigy - Claustrophobic String",
+  "description": "An eight-step line, twice a bar, on one 303 over a TR-909 breakbeat instead of a four-on-the-floor: syncopated kick, snare with ghost notes, ride. The line loops so fast that resonance and accent are pushed hard and the cutoff is swept in long waves. Tempo from the pattern's instrument file; its knobs are all at the middle, so the sweeps are ours; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "hat": [
+      "",
+      "",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "break": [
+      "k-----k---k-----",
+      "----s--s-s--s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "breakopen": [
+      "k-----k---k-----",
+      "----s--s-s--s---",
+      "h-h-h-o-h-h-h-o-",
+      "C---------------------------------------------------------------"
+    ],
+    "breakride": [
+      "k--k--k---k--k--",
+      "----s--s-s--s---",
+      "R-R-R-R-R-R-R-R-",
+      "C---------------------------------------------------------------"
+    ],
+    "ghost": [
+      "",
+      "----s--s-s--s--s",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "snarefill": [
+      "k-----k---k-----",
+      "----s--s-s-sssss",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "tomfill": [
+      "k-----k---k-----",
+      "----s-------s---",
+      "",
+      "------l-l-m-m-tt"
+    ],
+    "stab": [
+      "k--k--k---------",
+      "s--s--s-ssssssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Hat",
+      "bars": 4,
+      "line": null,
+      "beat": "hat",
+      "fill": "snarefill"
+    },
+    {
+      "name": "Break and sting",
+      "bars": 16,
+      "line": 0,
+      "beat": "break",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.3
+        ],
+        "accent": 0.6,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Open",
+      "bars": 16,
+      "line": 0,
+      "beat": "breakopen",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.8
+        ],
+        "resonance": [
+          0.6,
+          0.9
+        ],
+        "accent": [
+          0.6,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Snare alone",
+      "bars": 8,
+      "line": 0,
+      "beat": "ghost",
+      "fill": "stab",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.3
+        ],
+        "decay": [
+          0.3,
+          0.65
+        ]
+      }
+    },
+    {
+      "name": "Ride",
+      "bars": 16,
+      "line": 0,
+      "beat": "breakride",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.95
+        ],
+        "envMod": [
+          0.5,
+          0.85
+        ],
+        "resonance": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Sting",
+      "bars": 16,
+      "line": 0,
+      "beat": "breakride",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.6
+        ],
+        "accent": [
+          0.85,
+          1
+        ],
+        "decay": [
+          0.65,
+          0.4
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "break",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.1
+        ],
+        "resonance": [
+          1,
+          0.6
+        ],
+        "envMod": [
+          0.85,
+          0.4
+        ]
+      }
+    }
+  ]
+}

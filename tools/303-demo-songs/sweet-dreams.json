@@ -1,0 +1,263 @@
+{
+  "name": "Eurythmics - Sweet Dreams",
+  "id": "sweet-dreams-demo",
+  "source": "Eurythmics - Sweet Dreams 1",
+  "title": "Sweet Dreams (Are Made of This)",
+  "author": "Eurythmics",
+  "bpm": 125,
+  "bpmEstimate": true,
+  "description": "The two bass figures of the song as two 303s that take turns, never together: the first on a sawtooth, the second on a square wave, over a plain TR-808 pop beat with the snare on two and four. The record played this on a Roland SH-101, not a 303. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303 1",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.3,
+          "resonance": 0.35
+        }
+      }
+    },
+    {
+      "name": "TB-303 2",
+      "source": "Eurythmics - Sweet Dreams 2",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        },
+        "filter": {
+          "cutoff": 0.3,
+          "resonance": 0.35
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "pulse": [
+      "k---k---k---k---",
+      "",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "pop": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "popclap": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-o-",
+      "----c-------c---"
+    ],
+    "full": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-o-",
+      "C---c-------c-------c-------c-------c-------c-------c-------c---"
+    ],
+    "half": [
+      "k-------k-------",
+      "",
+      "h-h-h-h-h-h-h-h-",
+      "--------c-------"
+    ],
+    "snarefill": [
+      "k---k---k---k---",
+      "----s-------s-ss",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "tomfill": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-h-h-h-h-h-h-h-",
+      "--------m-m-mmmm"
+    ],
+    "stop": [
+      "k---k---k-------",
+      "------------ssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Intro pulse",
+      "bars": 4,
+      "line": null,
+      "beat": "pulse",
+      "fill": "snarefill"
+    },
+    {
+      "name": "First figure",
+      "bars": 16,
+      "line": 0,
+      "beat": "pop",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.35
+        ],
+        "envMod": [
+          0.05,
+          0.4
+        ],
+        "decay": [
+          0.3,
+          0.35
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Second figure",
+      "bars": 16,
+      "line": 1,
+      "beat": "popclap",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.5
+        ],
+        "envMod": [
+          0.05,
+          0.45
+        ],
+        "decay": [
+          0.3,
+          0.35
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "First figure opens",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.8
+        ],
+        "envMod": [
+          0.4,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Half time",
+      "bars": 8,
+      "line": 1,
+      "beat": "half",
+      "fill": "stop",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.3
+        ],
+        "decay": [
+          0.35,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "First figure rises",
+      "bars": 16,
+      "line": 0,
+      "beat": "popclap",
+      "fill": "snarefill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.9
+        ],
+        "resonance": [
+          0.35,
+          0.6
+        ],
+        "decay": [
+          0.35,
+          0.55
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Second figure peak",
+      "bars": 16,
+      "line": 1,
+      "beat": "full",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.9
+        ],
+        "resonance": [
+          0.5,
+          0.7
+        ],
+        "envMod": [
+          0.45,
+          0.7
+        ],
+        "decay": [
+          0.7,
+          0.4
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "pulse",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.15
+        ],
+        "resonance": [
+          0.6,
+          0.35
+        ]
+      }
+    }
+  ]
+}

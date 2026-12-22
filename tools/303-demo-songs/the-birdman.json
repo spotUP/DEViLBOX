@@ -1,0 +1,239 @@
+{
+  "name": "Woody McBride - The Birdman",
+  "id": "the-birdman-demo",
+  "source": "Woody McBride - The Birdman",
+  "title": "The Birdman",
+  "author": "Woody McBride",
+  "bpm": 142,
+  "bpmEstimate": true,
+  "description": "Eight long tied notes a bar, creeping up by semitones with slides, on one 303 over a pounding TR-909: open hat on every off-beat, a syncopated rimshot, crash every four bars and a kick that doubles up in the fills. Every note is held, so envelope amount and decay are swept to make the notes bark and then smear; resonance stays high. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.2,
+          "resonance": 0.85
+        },
+        "filterEnvelope": {
+          "envMod": 0.7,
+          "decay": 0.2
+        }
+      }
+    }
+  ],
+  "beats": {
+    "pound": [
+      "k---k---k---k---"
+    ],
+    "poundhat": [
+      "k---k---k---k---",
+      "",
+      "hho-hho-hho-hho-"
+    ],
+    "bird": [
+      "k---k---k---k---",
+      "--r--r----r--r--",
+      "hho-hho-hho-hho-"
+    ],
+    "birdcrash": [
+      "k---k---k---k---",
+      "--r--r----r--r--",
+      "hho-hho-hho-hho-",
+      "C---------------------------------------------------------------"
+    ],
+    "wings": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hho-hho-hho-hho-",
+      "C-R-R-R---R-R-R---R-R-R---R-R-R---R-R-R---R-R-R---R-R-R---R-R-R-"
+    ],
+    "perch": [
+      "",
+      "--r--r----r--r--",
+      "--o---o---o---o-"
+    ],
+    "doublekick": [
+      "k-k-k-k-k-k-kkkk",
+      "",
+      "hho-hho-hho-hho-"
+    ],
+    "flutter": [
+      "",
+      "r-r-rrr-r-r-rrrr",
+      "",
+      "--------t-t-m-l-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Pound",
+      "bars": 4,
+      "line": null,
+      "beat": "pound"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "poundhat",
+      "fill": "doublekick"
+    },
+    {
+      "name": "Creeping",
+      "bars": 16,
+      "line": 0,
+      "beat": "poundhat",
+      "fill": "doublekick",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.45
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.2
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Rimshot",
+      "bars": 16,
+      "line": 0,
+      "beat": "bird",
+      "fill": "flutter",
+      "knobs": {
+        "cutoff": [
+          0.45,
+          0.6
+        ],
+        "decay": [
+          0.2,
+          0.5
+        ],
+        "envMod": [
+          0.5,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Crash",
+      "bars": 16,
+      "line": 0,
+      "beat": "birdcrash",
+      "fill": "doublekick",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.85
+        ],
+        "decay": [
+          0.5,
+          0.8
+        ],
+        "accent": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Perch",
+      "bars": 8,
+      "line": 0,
+      "beat": "perch",
+      "fill": "flutter",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.35
+        ],
+        "envMod": [
+          0.85,
+          0.5
+        ],
+        "resonance": [
+          0.6,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Wings",
+      "bars": 16,
+      "line": 0,
+      "beat": "wings",
+      "fill": "doublekick",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          1
+        ],
+        "envMod": [
+          0.5,
+          1
+        ],
+        "decay": [
+          0.8,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "Birdman",
+      "bars": 16,
+      "line": 0,
+      "beat": "wings",
+      "fill": "flutter",
+      "knobs": {
+        "resonance": [
+          1,
+          0.85
+        ],
+        "decay": [
+          0.3,
+          0.6
+        ],
+        "accent": [
+          0.8,
+          1
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "poundhat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ],
+        "envMod": [
+          1,
+          0.5
+        ]
+      }
+    }
+  ]
+}

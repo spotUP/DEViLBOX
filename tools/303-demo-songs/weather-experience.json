@@ -1,0 +1,217 @@
+{
+  "name": "The Prodigy - Weather Experience",
+  "id": "weather-experience-demo",
+  "source": "The Prodigy - Weather Experience",
+  "title": "Weather Experience",
+  "author": "The Prodigy",
+  "bpm": 130,
+  "bpmEstimate": true,
+  "description": "A line of tied, accented notes that climbs two octaves and then leaves a bar-end silent, on one 303 over a TR-909. It begins without drums but a ride, like weather coming in, and only then gets a rolling breakbeat with toms. Long decay throughout; the storm is the resonance and cutoff rising together. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.2,
+          "resonance": 0.4
+        },
+        "filterEnvelope": {
+          "envMod": 0.4,
+          "decay": 0.8
+        }
+      }
+    }
+  ],
+  "beats": {
+    "ride": [
+      "",
+      "",
+      "",
+      "R---R---R---R---"
+    ],
+    "ridehat": [
+      "",
+      "",
+      "--h---h---h---h-",
+      "R---R---R---R---"
+    ],
+    "roller": [
+      "k--k------k-----",
+      "----s-------s--s",
+      "h-hhh-hhh-hhh-hh"
+    ],
+    "rollertoms": [
+      "k--k------k-----",
+      "----s-------s--s",
+      "h-hhh-hhh-hhh-hh",
+      "-------------l-m"
+    ],
+    "storm": [
+      "k--k------k--k--",
+      "----s-------s--s",
+      "o-hho-hho-hho-hh",
+      "C------------l-m-------------l-m-------------l-m-------------l-m"
+    ],
+    "calm": [
+      "",
+      "------------r---",
+      "",
+      "R---R---R---R---"
+    ],
+    "thunder": [
+      "k-k-k-k-kkkkkkkk",
+      "",
+      "",
+      "l-l-l-l-m-m-t-t-"
+    ],
+    "answer": [
+      "k--k------k-----",
+      "----s-------ssss",
+      "h-hhh-hhh-hhh-hh",
+      "------------tml-"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Ride",
+      "bars": 4,
+      "line": null,
+      "beat": "ride"
+    },
+    {
+      "name": "Line in the distance",
+      "bars": 16,
+      "line": 0,
+      "beat": "ridehat",
+      "fill": "thunder",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.45
+        ],
+        "resonance": [
+          0.2,
+          0.4
+        ],
+        "envMod": [
+          0.05,
+          0.4
+        ],
+        "decay": [
+          0.3,
+          0.8
+        ],
+        "accent": 0.4,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Breakbeat",
+      "bars": 16,
+      "line": 0,
+      "beat": "roller",
+      "fill": "answer",
+      "knobs": {
+        "cutoff": [
+          0.45,
+          0.6
+        ],
+        "resonance": [
+          0.4,
+          0.6
+        ],
+        "accent": [
+          0.4,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Toms",
+      "bars": 16,
+      "line": 0,
+      "beat": "rollertoms",
+      "fill": "thunder",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.8
+        ],
+        "envMod": [
+          0.4,
+          0.7
+        ],
+        "resonance": [
+          0.6,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Calm",
+      "bars": 8,
+      "line": 0,
+      "beat": "calm",
+      "fill": "thunder",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.35
+        ],
+        "decay": [
+          0.8,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Storm",
+      "bars": 16,
+      "line": 0,
+      "beat": "storm",
+      "fill": "answer",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          1
+        ],
+        "resonance": [
+          0.75,
+          0.9
+        ],
+        "envMod": [
+          0.7,
+          0.9
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Clearing",
+      "bars": 8,
+      "line": 0,
+      "beat": "ridehat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.15
+        ],
+        "resonance": [
+          0.9,
+          0.4
+        ],
+        "decay": [
+          1,
+          0.7
+        ]
+      }
+    }
+  ]
+}

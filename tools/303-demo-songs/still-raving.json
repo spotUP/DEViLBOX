@@ -1,0 +1,235 @@
+{
+  "name": "Regal - Still Raving",
+  "id": "still-raving-demo",
+  "source": "Regal - Still Raving",
+  "title": "Still Raving",
+  "author": "Regal",
+  "bpm": 138,
+  "bpmEstimate": true,
+  "description": "A rolling sixteenth-note line on one note with three accented turns, on one 303 over a fast TR-909: sixteenth hats, off-beat open hat, clap, and a long snare rise into the peak. Because the line hardly leaves its root, the knobs make the song: short decay and a slow cutoff climb, then the decay opens at the peak. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.15,
+          "resonance": 0.7
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "tick": [
+      "k---k---k---k---",
+      "",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "roll16": [
+      "k---k---k---k---",
+      "",
+      "hhhhhhhhhhhhhhhh",
+      "--o---o---o---o-"
+    ],
+    "rave": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhhhhhhhhhhhhhhh",
+      "--o---o---o---o-"
+    ],
+    "ravecrash": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "C-o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o---o-",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "nokick": [
+      "",
+      "------------c---",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "snarerise": [
+      "",
+      "s---s---s---s---s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "cut": [
+      "k---k---k---k-k-",
+      "------------cccc"
+    ],
+    "gap": [
+      "",
+      "",
+      "",
+      "------------l-mt"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "tick",
+      "fill": "cut"
+    },
+    {
+      "name": "Rolling in",
+      "bars": 16,
+      "line": 0,
+      "beat": "roll16",
+      "fill": "cut",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.45
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.45
+        ],
+        "decay": [
+          0.3,
+          0.15
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Rave",
+      "bars": 16,
+      "line": 0,
+      "beat": "rave",
+      "fill": "gap",
+      "knobs": {
+        "cutoff": [
+          0.45,
+          0.7
+        ],
+        "accent": [
+          0.5,
+          0.8
+        ],
+        "envMod": [
+          0.45,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "nokick",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.25
+        ],
+        "decay": [
+          0.15,
+          0.6
+        ],
+        "resonance": [
+          0.6,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Snare rise",
+      "bars": 8,
+      "line": 0,
+      "beat": "snarerise",
+      "fill": "gap",
+      "knobs": {
+        "cutoff": [
+          0.25,
+          0.8
+        ],
+        "envMod": [
+          0.6,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "ravecrash",
+      "fill": "cut",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          1
+        ],
+        "decay": [
+          0.6,
+          0.35
+        ],
+        "resonance": [
+          0.85,
+          0.95
+        ]
+      }
+    },
+    {
+      "name": "Still raving",
+      "bars": 16,
+      "line": 0,
+      "beat": "ravecrash",
+      "fill": "gap",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.6
+        ],
+        "accent": [
+          0.8,
+          1
+        ],
+        "decay": [
+          0.35,
+          0.2
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "tick",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.1
+        ],
+        "resonance": [
+          0.95,
+          0.6
+        ]
+      }
+    }
+  ]
+}

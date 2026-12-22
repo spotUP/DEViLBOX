@@ -1,0 +1,267 @@
+{
+  "name": "The Pump Panel - Confusion (Blade)",
+  "id": "confusion-demo",
+  "source": "The Pump Panel - Confusion (Blade)",
+  "description": "The octave-jumping square-wave line on one 303 over a hard TR-909: off-beat open hat from the start, clap, a snare on every beat through the build, and two long snare-roll rises as the cutoff and resonance go to the top. Tempo 134 BPM and a guitar-pedal distortion as a blog gives them for the record; the pedal is unknown, so its drive is an estimate. Knob start values from the pattern's instrument file. Nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "effects": [
+        {
+          "category": "tonejs",
+          "type": "Distortion",
+          "enabled": true,
+          "wet": 100,
+          "parameters": {
+            "drive": 0.75,
+            "oversample": "none"
+          },
+          "id": "effect-pedal"
+        }
+      ]
+    }
+  ],
+  "beats": {
+    "kickoff": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "march": [
+      "k---k---k---k---",
+      "s---s---s---s---",
+      "--o---o---o---o-"
+    ],
+    "club": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "hh-hhh-hhh-hhh-h"
+    ],
+    "clubride": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+    ],
+    "offonly": [
+      "",
+      "",
+      "--o---o---o---o-"
+    ],
+    "longroll": [
+      "",
+      "s---s---s---s---s-s-s-s-s-s-s-s-s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "--o---o---o---o-"
+    ],
+    "drop": [
+      "",
+      "",
+      "",
+      "------------t-ml"
+    ],
+    "double": [
+      "k---k---k-k-k-k-",
+      "s---s---s-s-ssss"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick and hat",
+      "bars": 8,
+      "line": null,
+      "beat": "kickoff",
+      "fill": "double"
+    },
+    {
+      "name": "Line in",
+      "bars": 16,
+      "line": 0,
+      "beat": "kickoff",
+      "fill": "double",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.6
+        ],
+        "accent": 0,
+        "volume": [
+          0.42,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "March",
+      "bars": 8,
+      "line": 0,
+      "beat": "march",
+      "fill": "drop",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.8
+        ],
+        "resonance": [
+          0.6,
+          0.75
+        ],
+        "volume": [
+          0.7,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Club",
+      "bars": 16,
+      "line": 0,
+      "beat": "club",
+      "fill": "double",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.9
+        ],
+        "envMod": [
+          0.5,
+          0.8
+        ],
+        "decay": [
+          0.6,
+          0.4
+        ],
+        "volume": [
+          0.75,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "First rise",
+      "bars": 4,
+      "line": 0,
+      "beat": "longroll",
+      "fill": "drop",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.5
+        ],
+        "resonance": [
+          0.75,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Ride",
+      "bars": 16,
+      "line": 0,
+      "beat": "clubride",
+      "fill": "double",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          1
+        ],
+        "accent": [
+          0,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "Hat alone",
+      "bars": 4,
+      "line": 0,
+      "beat": "offonly",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.4
+        ],
+        "decay": [
+          0.4,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Second rise",
+      "bars": 4,
+      "line": 0,
+      "beat": "longroll",
+      "fill": "drop",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.9
+        ],
+        "resonance": [
+          0.9,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "clubride",
+      "fill": "double",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          1
+        ],
+        "envMod": [
+          0.8,
+          1
+        ],
+        "decay": [
+          0.8,
+          0.5
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "kickoff",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.2
+        ],
+        "resonance": [
+          1,
+          0.6
+        ],
+        "envMod": [
+          1,
+          0.6
+        ]
+      }
+    }
+  ],
+  "bpm": 134
+}

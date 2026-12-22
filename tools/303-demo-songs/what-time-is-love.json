@@ -1,0 +1,223 @@
+{
+  "name": "The KLF - What Time Is Love",
+  "id": "what-time-is-love-demo",
+  "source": "The KLF - What Time is Love",
+  "title": "What Time Is Love?",
+  "author": "The KLF",
+  "bpm": 120,
+  "bpmEstimate": true,
+  "description": "The three-note riff on one 303 over a bare TR-808, as spare as the 1988 Pure Trance original: kick, clap, a hat that only arrives late, and a cymbal for the peaks. The riff starts as a dull thud and is opened very slowly, sixteen bars at a time. The record played it on an Oberheim OB-8, not a 303. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "oscillator": {
+          "type": "square",
+          "waveformBlend": 1
+        },
+        "filter": {
+          "cutoff": 0.1,
+          "resonance": 0.4
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "kickclap": [
+      "k---k---k---k---",
+      "----c-------c---"
+    ],
+    "trance": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-"
+    ],
+    "trancecym": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "C---------------------------------------------------------------"
+    ],
+    "full": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-",
+      "C-----------------------------v-C-----------------------------v-"
+    ],
+    "riffalone": [
+      "",
+      "",
+      "",
+      "C---------------------------------------------------------------"
+    ],
+    "clapfill": [
+      "k---k---k---k---",
+      "----c-------cc-c"
+    ],
+    "kickout": [
+      "k---k---k-------",
+      "----c-------c-cc",
+      "",
+      "------------m-mm"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Riff in the dark",
+      "bars": 16,
+      "line": 0,
+      "beat": "kick",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.3
+        ],
+        "resonance": [
+          0.2,
+          0.4
+        ],
+        "envMod": [
+          0.05,
+          0.3
+        ],
+        "decay": [
+          0.3,
+          0.3
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Clap",
+      "bars": 16,
+      "line": 0,
+      "beat": "kickclap",
+      "fill": "kickout",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.5
+        ],
+        "envMod": [
+          0.3,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "Open hat",
+      "bars": 16,
+      "line": 0,
+      "beat": "trance",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.7
+        ],
+        "resonance": [
+          0.4,
+          0.6
+        ],
+        "accent": [
+          0.5,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Riff alone",
+      "bars": 8,
+      "line": 0,
+      "beat": "riffalone",
+      "fill": "kickout",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.4
+        ],
+        "decay": [
+          0.3,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "What time",
+      "bars": 16,
+      "line": 0,
+      "beat": "trancecym",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.9
+        ],
+        "resonance": [
+          0.6,
+          0.75
+        ],
+        "envMod": [
+          0.5,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Is love",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "kickout",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          1
+        ],
+        "decay": [
+          0.7,
+          0.45
+        ],
+        "accent": [
+          0.7,
+          0.9
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "kickclap",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ],
+        "envMod": [
+          0.75,
+          0.3
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "name": "Public Energy - Three O Three",
+  "id": "three-o-three-demo",
+  "source": "Publlic Energy - Three O Three",
+  "description": "A sparse line, a low accented slide and a rising run at the end of each bar, on one 303 over a TR-909 with off-beat open hats and a ride at the peak. The space in the line is left open; the cutoff and resonance climb so the last four notes scream by the peak. Tempo from the pattern's instrument file; its knobs are all at the middle, so the sweeps are ours; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "offhat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "drive": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "h-hhh-hhh-hhh-hh"
+    ],
+    "ride": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "C-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RRR-RR"
+    ],
+    "air": [
+      "",
+      "",
+      "--o---o---o---o-",
+      "R---R---R---R---"
+    ],
+    "answer": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "--o---o---o---o-",
+      "----------r--r-r"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss"
+    ],
+    "rise": [
+      "",
+      "ssssssssssssssss",
+      "",
+      "------------l-mt"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Hats in",
+      "bars": 4,
+      "line": null,
+      "beat": "offhat",
+      "fill": "roll"
+    },
+    {
+      "name": "Line enters",
+      "bars": 16,
+      "line": 0,
+      "beat": "offhat",
+      "fill": "answer",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.4
+        ],
+        "accent": 0.6,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Main",
+      "bars": 16,
+      "line": 0,
+      "beat": "drive",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.7
+        ],
+        "envMod": [
+          0.5,
+          0.7
+        ],
+        "resonance": [
+          0.6,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "air",
+      "fill": "rise",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.35
+        ],
+        "decay": [
+          0.4,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Climb",
+      "bars": 16,
+      "line": 0,
+      "beat": "drive",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          0.9
+        ],
+        "resonance": [
+          0.75,
+          0.9
+        ],
+        "accent": [
+          0.6,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 16,
+      "line": 0,
+      "beat": "ride",
+      "fill": "answer",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          1
+        ],
+        "envMod": [
+          0.7,
+          0.9
+        ],
+        "decay": [
+          0.8,
+          0.5
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "offhat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.15
+        ],
+        "resonance": [
+          0.9,
+          0.6
+        ],
+        "envMod": [
+          0.9,
+          0.5
+        ]
+      }
+    }
+  ]
+}

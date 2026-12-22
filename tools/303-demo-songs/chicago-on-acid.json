@@ -1,0 +1,222 @@
+{
+  "name": "Rob Threezy - Chicago On Acid",
+  "id": "chicago-on-acid-demo",
+  "source": "Rob Threezy - Chicago On Acid",
+  "title": "Chicago On Acid",
+  "author": "Rob Threezy",
+  "bpm": 128,
+  "bpmEstimate": true,
+  "description": "Sixteen notes, every one accented, jumping octaves: one 303 over a jacking TR-808 with an extra kick before the four, claps, clave and cowbell. Since every step carries the accent, the accent knob is swept like a second filter, with resonance high and decay short. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.2,
+          "resonance": 0.75
+        },
+        "accent": {
+          "amount": 0.2
+        }
+      }
+    }
+  ],
+  "beats": {
+    "jack": [
+      "k---k---k--kk---"
+    ],
+    "jackclap": [
+      "k---k---k--kk---",
+      "----c-------c---",
+      "a-a-a-a-a-a-a-a-"
+    ],
+    "house": [
+      "k---k---k--kk---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "--v--v----v--v--"
+    ],
+    "bell": [
+      "k---k---k--kk---",
+      "----c-------c--c",
+      "hhohhhohhhohhhoh",
+      "b--b--b---b-b---"
+    ],
+    "claps": [
+      "",
+      "----c-------c---",
+      "a-a-a-a-a-a-a-a-",
+      "--v--v----v--v--"
+    ],
+    "clapfill": [
+      "k---k---k--kk---",
+      "----c---c-c-cccc",
+      "a-a-a-a-a-a-a-a-"
+    ],
+    "congafill": [
+      "k---k---k--kk---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "--------g-g-ggmm"
+    ],
+    "kicks": [
+      "k---k---k-k-kkkk",
+      "",
+      "",
+      "C---------------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Jack",
+      "bars": 4,
+      "line": null,
+      "beat": "jack"
+    },
+    {
+      "name": "Claps",
+      "bars": 4,
+      "line": null,
+      "beat": "jackclap",
+      "fill": "clapfill"
+    },
+    {
+      "name": "Acid in",
+      "bars": 16,
+      "line": 0,
+      "beat": "jackclap",
+      "fill": "kicks",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.25
+        ],
+        "accent": [
+          0.2,
+          0.5
+        ],
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "House",
+      "bars": 16,
+      "line": 0,
+      "beat": "house",
+      "fill": "congafill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.65
+        ],
+        "accent": [
+          0.5,
+          0.9
+        ],
+        "resonance": [
+          0.6,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Cowbell",
+      "bars": 16,
+      "line": 0,
+      "beat": "bell",
+      "fill": "clapfill",
+      "knobs": {
+        "cutoff": [
+          0.65,
+          0.9
+        ],
+        "envMod": [
+          0.5,
+          0.8
+        ],
+        "decay": [
+          0.25,
+          0.45
+        ]
+      }
+    },
+    {
+      "name": "Claps only",
+      "bars": 8,
+      "line": 0,
+      "beat": "claps",
+      "fill": "kicks",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.3
+        ],
+        "accent": [
+          0.9,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "Back in",
+      "bars": 16,
+      "line": 0,
+      "beat": "bell",
+      "fill": "congafill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          1
+        ],
+        "accent": [
+          0.3,
+          1
+        ],
+        "resonance": [
+          0.9,
+          1
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "jackclap",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ],
+        "decay": [
+          0.45,
+          0.2
+        ],
+        "envMod": [
+          0.8,
+          0.4
+        ]
+      }
+    }
+  ]
+}

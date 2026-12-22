@@ -1,0 +1,233 @@
+{
+  "name": "Underground Resistance - The Seawolf",
+  "id": "the-seawolf-demo",
+  "source": "Underground Ressistance - The Seawolf",
+  "title": "The Seawolf",
+  "author": "Underground Resistance",
+  "bpm": 135,
+  "bpmEstimate": true,
+  "description": "Sixteen even notes with no accent and no slide in the file, two of them far above the rest like a sonar ping, on one 303 over a Detroit-style TR-909: shuffled closed hats, clap with a ghost snare, toms and a ride. With no accents to shape it, the line is phrased by slow resonance and cutoff waves, like the record's rising and sinking filter. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.2,
+          "resonance": 0.8
+        },
+        "filterEnvelope": {
+          "envMod": 0.35,
+          "decay": 0.25
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "shuffle": [
+      "k---k---k---k---",
+      "",
+      "--hh--hh--hh--hh"
+    ],
+    "detroit": [
+      "k---k---k---k---",
+      "----c--s----c---",
+      "--hh--hh--hh--hh"
+    ],
+    "deep": [
+      "k---k---k---k---",
+      "----c--s----c---",
+      "--hh--hh--hh--hh",
+      "l-----l--m------"
+    ],
+    "surface": [
+      "k---k---k---k---",
+      "----c--s----c---",
+      "--oh--oh--oh--oh",
+      "R-R-R-R-R-R-R-R-"
+    ],
+    "under": [
+      "",
+      "",
+      "--hh--hh--hh--hh",
+      "l-----l--m------"
+    ],
+    "ping": [
+      "k---k---k---k---",
+      "----c--s----cs-s",
+      "--hh--hh--hh--hh",
+      "----------t-t-tt"
+    ],
+    "dive": [
+      "",
+      "s-s-s-ssssssssss",
+      "",
+      "C---------------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Shuffle",
+      "bars": 4,
+      "line": null,
+      "beat": "shuffle",
+      "fill": "ping"
+    },
+    {
+      "name": "Submerged",
+      "bars": 16,
+      "line": 0,
+      "beat": "shuffle",
+      "fill": "ping",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.4
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.35
+        ],
+        "decay": [
+          0.3,
+          0.25
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Detroit",
+      "bars": 16,
+      "line": 0,
+      "beat": "detroit",
+      "fill": "dive",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.7
+        ],
+        "resonance": [
+          0.6,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Deep",
+      "bars": 16,
+      "line": 0,
+      "beat": "deep",
+      "fill": "ping",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.45
+        ],
+        "resonance": [
+          0.9,
+          1
+        ],
+        "envMod": [
+          0.35,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Under",
+      "bars": 8,
+      "line": 0,
+      "beat": "under",
+      "fill": "dive",
+      "knobs": {
+        "cutoff": [
+          0.45,
+          0.25
+        ],
+        "decay": [
+          0.25,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Surfacing",
+      "bars": 16,
+      "line": 0,
+      "beat": "surface",
+      "fill": "ping",
+      "knobs": {
+        "cutoff": [
+          0.25,
+          0.95
+        ],
+        "envMod": [
+          0.6,
+          0.8
+        ],
+        "decay": [
+          0.7,
+          0.35
+        ]
+      }
+    },
+    {
+      "name": "Seawolf",
+      "bars": 16,
+      "line": 0,
+      "beat": "surface",
+      "fill": "dive",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.7
+        ],
+        "resonance": [
+          1,
+          0.85
+        ],
+        "envMod": [
+          0.8,
+          0.95
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "shuffle",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.1
+        ],
+        "envMod": [
+          0.95,
+          0.4
+        ]
+      }
+    }
+  ]
+}

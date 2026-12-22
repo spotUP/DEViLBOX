@@ -1,0 +1,216 @@
+{
+  "name": "Tame Impala - Breathe Deeper",
+  "id": "breathe-deeper-demo",
+  "source": "Tame Impala - Breathe Deeper",
+  "title": "Breathe Deeper",
+  "author": "Tame Impala",
+  "bpm": 114,
+  "bpmEstimate": true,
+  "description": "A busy, melodic line full of accented slides, on one 303 over a slow TR-808 disco beat: snare and clap on two and four, open hat on the off-beat, congas and cowbell. Low resonance and a long decay keep it round like a bass guitar until the last third, where the filter opens into acid. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.35,
+          "resonance": 0.25
+        },
+        "filterEnvelope": {
+          "envMod": 0.3,
+          "decay": 0.6
+        }
+      }
+    }
+  ],
+  "beats": {
+    "hatsonly": [
+      "",
+      "",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "disco": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-o-h-o-h-o-h-o-"
+    ],
+    "discoconga": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-o-h-o-h-o-h-o-",
+      "--g--g-m--g-g-m-"
+    ],
+    "discobell": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-",
+      "b---b-b---b-b---"
+    ],
+    "congas": [
+      "",
+      "",
+      "a-a-a-a-a-a-a-a-",
+      "--g--g-m--g-g-m-"
+    ],
+    "pickup": [
+      "",
+      "------------s-ss",
+      "h-h-h-h-h-h-h-h-"
+    ],
+    "congafill": [
+      "k---k---k---k---",
+      "----s-------s---",
+      "h-o-h-o-h-o-h-o-",
+      "g-g-m-m-g-gmgmmm"
+    ],
+    "cymbal": [
+      "k---k---k---k---",
+      "----s-------ssss",
+      "",
+      "C---------------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Hats",
+      "bars": 4,
+      "line": null,
+      "beat": "hatsonly",
+      "fill": "pickup"
+    },
+    {
+      "name": "Bass alone with the beat",
+      "bars": 16,
+      "line": 0,
+      "beat": "disco",
+      "fill": "congafill",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.5
+        ],
+        "resonance": [
+          0.2,
+          0.25
+        ],
+        "envMod": [
+          0.05,
+          0.3
+        ],
+        "decay": [
+          0.3,
+          0.6
+        ],
+        "accent": 0.4,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Congas",
+      "bars": 16,
+      "line": 0,
+      "beat": "discoconga",
+      "fill": "cymbal",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.6
+        ],
+        "envMod": [
+          0.3,
+          0.5
+        ],
+        "accent": [
+          0.4,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Breathe",
+      "bars": 8,
+      "line": 0,
+      "beat": "congas",
+      "fill": "pickup",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.3
+        ],
+        "decay": [
+          0.6,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Cowbell",
+      "bars": 16,
+      "line": 0,
+      "beat": "discobell",
+      "fill": "congafill",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.7
+        ],
+        "resonance": [
+          0.25,
+          0.6
+        ],
+        "decay": [
+          0.9,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "Deeper",
+      "bars": 16,
+      "line": 0,
+      "beat": "discobell",
+      "fill": "cymbal",
+      "knobs": {
+        "cutoff": [
+          0.7,
+          0.95
+        ],
+        "resonance": [
+          0.6,
+          0.85
+        ],
+        "envMod": [
+          0.5,
+          0.8
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "disco",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.25
+        ],
+        "resonance": [
+          0.85,
+          0.3
+        ],
+        "envMod": [
+          0.8,
+          0.3
+        ]
+      }
+    }
+  ]
+}

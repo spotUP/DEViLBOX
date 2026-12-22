@@ -19,7 +19,7 @@ interface Spec {
   source: string;
   bpm?: number;
   kit: string;
-  lines: Array<{ sheet?: string; tb303?: Record<string, unknown> }>;
+  lines: Array<{ source?: string; sheet?: string; tb303?: Record<string, unknown>; effects?: Array<{ type: string; parameters: unknown }> }>;
   sections: Array<{ name: string; bars: number; line: number | null; transpose?: number }>;
 }
 
@@ -44,13 +44,16 @@ describe.each(specs)('303 demo song $name', (spec) => {
     const bytes = readFileSync(join(root, 'public/data/songs/devilbox', `${spec.name}.dbx`));
     const song = savedSongToApply(JSON.parse(decompressProject(new Uint8Array(bytes).buffer)));
     const source = join(root, 'public/data/songs/behringer-td-3', spec.source);
-    const { patterns } = await parseTD3File(new Uint8Array(readFileSync(`${source}.seq`)).buffer);
     const dbi = existsSync(`${source}.dbi`) ? JSON.parse(readFileSync(`${source}.dbi`, 'utf8')) as InstrumentExport : null;
-    const seqLine = td3StepsToTrackerCells(patterns[0].steps.slice(0, patterns[0].length), TD3_FILE_BASE_OCTAVE).map((c) => stepText(c));
-    const lines = spec.lines.map((line) => (line.sheet ? sheetText(line.sheet) : seqLine));
+    // A line's own "source" names its .seq; else the spec's.
+    const seqLine = async (name: string): Promise<string[]> => {
+      const { patterns } = await parseTD3File(new Uint8Array(readFileSync(join(root, 'public/data/songs/behringer-td-3', `${name}.seq`))).buffer);
+      return td3StepsToTrackerCells(patterns.flatMap((p) => p.steps.slice(0, p.length)), TD3_FILE_BASE_OCTAVE).map((c) => stepText(c));
+    };
+    const lines = await Promise.all(spec.lines.map(async (line) => (line.sheet ? sheetText(line.sheet) : seqLine(line.source ?? spec.source))));
 
     // Tempo, length, no master effects.
-    const bpm = dbi?.song?.bpm ?? spec.bpm;
+    const bpm = spec.bpm ?? dbi?.song?.bpm;
     expect([song.bpm, song.speed]).toEqual([bpm, 6]);
     const bars = spec.sections.reduce((sum, s) => sum + s.bars, 0);
     expect(song.order).toEqual(Array.from({ length: bars / 4 }, (_, i) => i));
@@ -64,7 +67,7 @@ describe.each(specs)('303 demo song $name', (spec) => {
     if (dbi) {
       spec.lines.forEach((line, i) => {
         if (!line.tb303) expect(song.instruments[i].tb303).toEqual(dbi.instrument.tb303);
-        expect(song.instruments[i].effects.map((e) => [e.type, e.parameters])).toEqual(dbi.instrument.effects.map((e) => [e.type, e.parameters]));
+        expect(song.instruments[i].effects.map((e) => [e.type, e.parameters])).toEqual((line.effects ?? dbi.instrument.effects).map((e) => [e.type, e.parameters]));
       });
     }
 
@@ -98,7 +101,7 @@ describe.each(specs)('303 demo song $name', (spec) => {
     for (const curve of curves) {
       const [prefix, knob] = curve.parameter.split('.');
       expect(prefix).toBe('tb303');
-      expect(['cutoff', 'resonance', 'envMod', 'decay', 'accent']).toContain(knob);
+      expect(['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'volume']).toContain(knob);
       expect(synthSource).toContain(`case '${knob}':`);
       expect(curve.enabled && curve.channelIndex < lines.length).toBe(true);
       const p = patternIndex.get(curve.patternId)!;

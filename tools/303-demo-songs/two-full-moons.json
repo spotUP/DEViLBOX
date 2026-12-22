@@ -1,0 +1,259 @@
+{
+  "name": "Union Jack - Two Full Moons and a Trout",
+  "id": "two-full-moons-demo",
+  "source": "Union Jack - Two Full Moons and a Trout",
+  "title": "Two Full Moons and a Trout",
+  "author": "Union Jack",
+  "bpm": 140,
+  "bpmEstimate": true,
+  "description": "A line on E across three octaves with slides into tied notes, on one 303 over a trance TR-909: off-beat open hat, clap only once the line is open, and a sixteen-bar breakdown without kick where the decay is long and the filter nearly shut, before a snare roll brings the peak. The sweeps are the longest of the set, as the style asks. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303",
+      "tb303": {
+        "filter": {
+          "cutoff": 0.1,
+          "resonance": 0.7
+        },
+        "filterEnvelope": {
+          "envMod": 0.5,
+          "decay": 0.4
+        }
+      }
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "offbeat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "gallop": [
+      "k---k---k---k---",
+      "",
+      "h-ohh-ohh-ohh-oh"
+    ],
+    "trance": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-ohh-ohh-ohh-oh",
+      "C---------------------------------------------------------------"
+    ],
+    "moons": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-ohh-ohh-ohh-oh",
+      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+    ],
+    "float": [
+      "",
+      "",
+      "",
+      "R-------R-------"
+    ],
+    "floathat": [
+      "",
+      "",
+      "--o---o---o---o-",
+      "R-------R-------"
+    ],
+    "longroll": [
+      "",
+      "s-------s-------s---s---s---s---s-s-s-s-s-s-s-s-ssssssssssssssss",
+      "--o---o---o---o-"
+    ],
+    "crash": [
+      "k---k---k---k---",
+      "------------ssss",
+      "--o---o---o---o-"
+    ],
+    "hush": [
+      "k---k---k-------"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Off-beat",
+      "bars": 4,
+      "line": null,
+      "beat": "offbeat",
+      "fill": "crash"
+    },
+    {
+      "name": "Line under water",
+      "bars": 16,
+      "line": 0,
+      "beat": "offbeat",
+      "fill": "crash",
+      "knobs": {
+        "cutoff": [
+          0,
+          0.4
+        ],
+        "resonance": [
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.5
+        ],
+        "decay": [
+          0.3,
+          0.4
+        ],
+        "accent": 0.5,
+        "volume": [
+          0.7,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Gallop",
+      "bars": 16,
+      "line": 0,
+      "beat": "gallop",
+      "fill": "crash",
+      "knobs": {
+        "cutoff": [
+          0.4,
+          0.65
+        ],
+        "envMod": [
+          0.5,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Trance",
+      "bars": 16,
+      "line": 0,
+      "beat": "trance",
+      "fill": "hush",
+      "knobs": {
+        "cutoff": [
+          0.65,
+          0.85
+        ],
+        "resonance": [
+          0.6,
+          0.85
+        ],
+        "accent": [
+          0.5,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Breakdown",
+      "bars": 12,
+      "line": 0,
+      "beat": "float",
+      "knobs": {
+        "cutoff": [
+          0.85,
+          0.15
+        ],
+        "decay": [
+          0.4,
+          0.95
+        ],
+        "envMod": [
+          0.7,
+          0.4
+        ]
+      }
+    },
+    {
+      "name": "Roll",
+      "bars": 4,
+      "line": 0,
+      "beat": "longroll",
+      "knobs": {
+        "cutoff": [
+          0.15,
+          0.6
+        ],
+        "envMod": [
+          0.4,
+          0.7
+        ]
+      }
+    },
+    {
+      "name": "Two full moons",
+      "bars": 16,
+      "line": 0,
+      "beat": "moons",
+      "fill": "crash",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          1
+        ],
+        "resonance": [
+          0.85,
+          0.95
+        ],
+        "decay": [
+          0.95,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "And a trout",
+      "bars": 8,
+      "line": 0,
+      "beat": "moons",
+      "fill": "hush",
+      "knobs": {
+        "envMod": [
+          0.7,
+          0.95
+        ],
+        "accent": [
+          0.75,
+          1
+        ],
+        "volume": [
+          0.85,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "floathat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ],
+        "resonance": [
+          0.95,
+          0.6
+        ],
+        "decay": [
+          0.5,
+          0.8
+        ]
+      }
+    }
+  ]
+}
