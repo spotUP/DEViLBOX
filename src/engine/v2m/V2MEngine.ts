@@ -9,7 +9,6 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
-import { endWorklet } from '@engine/audio/endWorklet';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -139,11 +138,8 @@ export class V2MEngine extends WASMSingletonBase {
   }
 
   override dispose(): void {
-    // Custom shutdown message (stop w/ fade) preserved from original.
-    this._disposed = true;
     try { this.workletNode?.port.postMessage({ type: 'stop', fadeMs: 0 }); } catch { /* */ }
-    endWorklet(this.workletNode);
-    this.workletNode = null;
+    super.dispose();
     if (V2MEngine.instance === this) {
       V2MEngine.instance = null;
     }

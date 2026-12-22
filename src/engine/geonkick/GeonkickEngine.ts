@@ -96,6 +96,9 @@ export class GeonkickEngine extends WASMSingletonBase {
 
   private _rejectInit: ((err: Error) => void) | null = null;
 
+  /** A synth, not a song's player: the preset import reads it without a song. */
+  override get outlivesSong(): boolean { return true; }
+
   private constructor() {
     super();
     // Replace the base class's init promise with one that also holds a reject

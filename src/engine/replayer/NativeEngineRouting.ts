@@ -10,6 +10,8 @@
  */
 
 import { setEngineSongRouted } from '../wasm/engineKeyHold';
+import { liveEngines } from '../wasm/WASMSingletonBase';
+import { getDJEngineIfActive } from '../dj/DJPhase';
 import { gridStartFrame } from './gridStartFrame';
 import { silenceIsNotTheSongs } from './performerSilence';
 import * as Tone from 'tone';
@@ -103,6 +105,26 @@ async function resolveEngine(desc: NativeEngineDescriptor): Promise<WASMSingleto
   if (desc.dynamicResolver) return desc.dynamicResolver();
   const mod = await import(/* @vite-ignore */ desc.dynamicImport!);
   return mod[desc.dynamicExportName!] as WASMSingletonStatic;
+}
+
+/**
+ * A new song was applied: end every song engine it does not play on. A stopped engine keeps its worklet
+ * node and wasm memory, so each format opened added one until the browser refused a new module.
+ */
+export async function releaseSongEngines(song: Partial<TrackerSong>): Promise<void> {
+  // shortcut: DJ decks play on the same engines, so nothing ends while the DJ engine lives; upgrade when a deck names its engine.
+  if (getDJEngineIfActive()) return;
+  const keep = new Set<unknown>();
+  for (const desc of WASM_ENGINES) {
+    if (!shouldActivate(desc, song as TrackerSong)) continue;
+    const cls = await resolveEngine(desc);
+    if (cls.hasInstance()) keep.add(cls.getInstance());
+  }
+  for (const engine of [...liveEngines]) {
+    if (engine.outlivesSong || keep.has(engine)) continue;
+    if (engine as unknown === _loadedSongEngine) releaseLoadedSongEngine();
+    try { engine.dispose(); } catch (e) { console.warn('[NativeEngineRouting] engine release failed:', e); }
+  }
 }
 
 function tryResolveSync(desc: NativeEngineDescriptor): WASMSingletonStatic | null {

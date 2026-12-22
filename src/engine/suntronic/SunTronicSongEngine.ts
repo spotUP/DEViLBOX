@@ -19,7 +19,7 @@
  * 'native' (default stays UADE until Gate E locks whole-song fidelity).
  */
 
-import { channelOutputNodeOptions } from '@engine/wasm/WASMSingletonBase';
+import { channelOutputNodeOptions, liveEngines } from '@engine/wasm/WASMSingletonBase';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { parseSunTronicV13Score, type SunV13Score } from '@/lib/import/formats/SunTronicV13';
 import { SunTronicNativeRenderer, NATIVE_SAMPLE_RATE, voiceScopeToInt16, type RenderChannels } from './SunTronicNativeRender';
@@ -108,6 +108,7 @@ export class SunTronicSongEngine {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
     this._initPromise = new Promise((resolve) => { this._resolveInit = resolve; });
+    liveEngines.add(this);
     void this.initialize();
   }
 
@@ -138,6 +139,7 @@ export class SunTronicSongEngine {
       // Per-voice dub sends (DevilboxChannelOutputs) — loaded before the resampler.
       try { await this.audioContext.audioWorklet.addModule(`${base}worklets/channel-outputs.js`); } catch { /* already loaded */ }
       await this.audioContext.audioWorklet.addModule(`${base}suntronic/SunTronicResampler.worklet.js`);
+      if (this._disposed) return;
       // Output 0 is the mix; 5..8 carry each Paula voice as a dub send.
       this.workletNode = new AudioWorkletNode(this.audioContext, 'suntronic-resampler', channelOutputNodeOptions(4));
       this.workletNode.port.onmessage = (e) => {
@@ -336,6 +338,9 @@ export class SunTronicSongEngine {
 
   dispose(): void {
     this._disposed = true;
+    liveEngines.delete(this);
+    this._resolveInit?.();
+    this._resolveInit = null;
     this.playing = false;
     this.stopPump();
     endWorklet(this.workletNode);

@@ -7,7 +7,6 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
-import { endWorklet } from '@engine/audio/endWorklet';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { MUSICLINE_TEMPLATE_URL } from './musicLineTemplate';
@@ -511,11 +510,8 @@ export class MusicLineEngine extends WASMSingletonBase {
   }
 
   override dispose(): void {
-    // Original used stop() + disconnect() (no 'dispose' message). Preserve.
-    this._disposed = true;
     this.stop();
-    endWorklet(this.workletNode);
-    this.workletNode = null;
+    super.dispose();
     this._positionCallbacks.clear();
     this._endedCallbacks.clear();
     if (MusicLineEngine.instance === this) {

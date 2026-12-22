@@ -14,6 +14,8 @@ import { Toggle } from '@components/controls/Toggle';
 import { notify } from '@stores/useNotificationStore';
 import { useXyPadStore } from '@stores/useXyPadStore';
 import { useMixerStore } from '@stores/useMixerStore';
+import { useTransportStore } from '@stores/useTransportStore';
+import { useChannelIsolation } from '@hooks/useChannelIsolation';
 import { startPadSession } from '@/engine/xypad/padSession';
 import { PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, getPadProgram, padReadout, type PadAxes } from '@/lib/xypad/padPrograms';
 
@@ -203,6 +205,22 @@ export const XyPadBar: React.FC = () => {
   return open ? <OpenBar /> : null;
 };
 
+/** Why the pad does nothing on its channel target, in one sentence; null when it reaches the target. */
+function useChannelProblem(target: string): string | null {
+  const { usable } = useChannelIsolation();
+  const isPlaying = useTransportStore((s) => s.isPlaying);
+  const channel = target.startsWith('channel:') ? Number(target.slice(8)) : null;
+  const noSlot = useMixerStore((s) => channel !== null && s.channelsWithoutSlot.includes(channel));
+  if (channel === null) return null;
+  const name = targetLabel(target);
+  if (!usable) {
+    return isPlaying
+      ? `This song's player has no separate output for ${name}, so the pad does nothing there. Choose Master.`
+      : `Play the song to see whether the pad reaches ${name}. Some players have no separate output for a channel.`;
+  }
+  return noSlot ? `All separate outputs are in use, so the pad does nothing on ${name}. Choose Master.` : null;
+}
+
 const OpenBar: React.FC = () => {
   const { slots, target, hold, touch, layer, padKey, sets, error, setTarget, setHold, setLayer, saveSet, loadSet, setOpen, setError } = useXyPadStore();
   const channelCount = useMixerStore((s) => s.channels.length);
@@ -225,7 +243,8 @@ const OpenBar: React.FC = () => {
     { value: 'deck:A', label: 'Deck A' },
     { value: 'deck:B', label: 'Deck B' },
   ];
-  const status = !slots.some((s) => s.on) ? 'Nothing switched on' : !touch ? 'Dry' : hold && !keyDown ? 'Held' : 'Playing';
+  const problem = useChannelProblem(target);
+  const status = !slots.some((s) => s.on) ? 'Nothing switched on' : !touch || problem ? 'Dry' : hold && !keyDown ? 'Held' : 'Playing';
   const select = `${SELECT_CLASS} w-40`;
 
   return (
@@ -238,6 +257,7 @@ const OpenBar: React.FC = () => {
         <Button size="sm" variant={hold ? 'primary' : 'default'} aria-pressed={hold} className="font-normal" onClick={() => setHold(!hold)}>Hold</Button>
         <Button size="sm" className="font-normal" title="For touch screens: the same pad without the key" onClick={() => setLayer(true)}>Touch pad</Button>
         <span data-testid="pad-status" className="text-[11px] text-text-primary">{status}</span>
+        {problem && <span role="status" data-testid="pad-problem" className="text-[11px] text-accent-warning">{problem}</span>}
         <span className="text-[10px] text-text-secondary">Hold {padKey} and move the pointer. Limiter after slot 4.</span>
         <Button variant="icon" size="icon" aria-label="Close effect pad" className="ml-auto" onClick={() => setOpen(false)}><X size={14} /></Button>
       </div>

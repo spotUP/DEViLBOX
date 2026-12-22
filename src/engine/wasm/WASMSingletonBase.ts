@@ -185,6 +185,9 @@ export async function loadWASMAssets(
   return promise;
 }
 
+/** Every engine with a running worklet node and wasm memory; releaseSongEngines() ends them when the song leaves. */
+export const liveEngines = new Set<{ dispose(): void; readonly outlivesSong?: boolean }>();
+
 /**
  * Base class for the singleton WASM engines. Provides instance state
  * (audioContext, output, initPromise, disposed) and lifecycle hooks.
@@ -204,6 +207,9 @@ export async function loadWASMAssets(
  *     on context change, some don't, so don't force it here).
  */
 export abstract class WASMSingletonBase {
+  /** True for an engine that something other than the open song uses: a song change leaves it alone. */
+  get outlivesSong(): boolean { return false; }
+
   protected audioContext: AudioContext;
   protected workletNode: AudioWorkletNode | null = null;
   readonly output: GainNode;
@@ -218,6 +224,7 @@ export abstract class WASMSingletonBase {
     this._initPromise = new Promise((resolve) => {
       this._resolveInit = resolve;
     });
+    liveEngines.add(this);
   }
 
   /**
@@ -233,6 +240,7 @@ export abstract class WASMSingletonBase {
   protected async initialize(cache: WASMAssetsCache): Promise<void> {
     try {
       await loadWASMAssets(this.audioContext, cache, this.getLoaderConfig());
+      if (this._disposed) return; // disposed while loading: a node made now would have no owner to end it
       this.createNode();
       // A processor that throws inside process() stops for good, and the
       // exception never reaches the page console: the engine just goes
@@ -305,8 +313,14 @@ export abstract class WASMSingletonBase {
 
   dispose(): void {
     this._disposed = true;
+    liveEngines.delete(this);
     endWorklet(this.workletNode);
     this.workletNode = null;
+    // No answer comes from an ended worklet: free whoever waits for one, or the engine's next start waits forever.
+    this._resolveInit?.();
+    this._resolveInit = null;
+    this._moduleLoad?.reject(Object.assign(new Error('Engine disposed'), { name: 'AbortError' }));
+    this._moduleLoad = null;
   }
 }
 

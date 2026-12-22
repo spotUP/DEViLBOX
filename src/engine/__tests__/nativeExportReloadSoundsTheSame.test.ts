@@ -239,6 +239,9 @@ const FORMATS: FormatRow[] = [
   { key: 'soundPlayer', rig: 'paula', files: ['scott-johnston/sjs.tune6'] },
   { key: 'customMade', rig: 'paula', files: ['custommade/cm.viking_child'] },
   { key: 'markCooksey', rig: 'paula', files: ['mark-cooksey/mighty bombjack.mc'] },
+  { key: 'seanConnolly', rig: 'paula', files: ['sean-connolly/surf ninjas.scn'] },
+  { key: 'markII', rig: 'paula', files: ['mark-ii/astarrsonix.mk2'] },
+  { key: 'mikeDavies', rig: 'paula', files: ['mike-davies/strider.md'] },
   { key: 'jasonPage', rig: 'paula', files: ['jason-page/jpn.virocop-14'] },
   // PC and chip-tracker formats: UADE refuses their files, so only bytes and grid are held (EXPECTED_NO_RIG).
   { key: '669', rig: 'paula', files: ['composer-669/speed fighter.669'] },
@@ -468,7 +471,7 @@ async function paulaTrace(bytes: Uint8Array, name: string): Promise<Trace | null
   // A fresh UADE per render: one that has played other songs carries their state into the next.
   const uade = await openUade();
   const companion = COMPANIONS[name];
-  if (companion) addUadeCompanion(uade as unknown as UadeWasm, basename(companion), readFileSync(join(SONGS, companion)).buffer as ArrayBuffer, 'G16');
+  if (companion) addUadeCompanion(uade as unknown as UadeWasm, basename(companion), new Uint8Array(readFileSync(join(SONGS, companion))).buffer, 'G16');
   let session: PaulaSession;
   try { session = new PaulaSession(uade, bytes, name); } catch (e) {
     if (/UADE refused/.test(String(e))) return null;

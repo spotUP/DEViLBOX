@@ -6,7 +6,6 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
-import { endWorklet } from '@engine/audio/endWorklet';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -206,12 +205,9 @@ export class StartrekkerAMEngine extends WASMSingletonBase {
   }
 
   override dispose(): void {
-    // Custom shutdown (stop message, not dispose) preserved from original.
-    this._disposed = true;
     this._voiceListeners.clear();
     try { this.workletNode?.port.postMessage({ type: 'stop' }); } catch { /* */ }
-    endWorklet(this.workletNode);
-    this.workletNode = null;
+    super.dispose();
     if (StartrekkerAMEngine.instance === this) {
       StartrekkerAMEngine.instance = null;
     }

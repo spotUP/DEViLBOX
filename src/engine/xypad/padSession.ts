@@ -43,8 +43,8 @@ async function attach(target: string, pad: XyPadEngine): Promise<Detach> {
   }
   if (kind === 'channel') {
     // shortcut: a channel is reached only where the song's engine gives each channel its own
-    // output (the same limit as master effects aimed at channels); elsewhere the pad stays silent
-    // and dry. Upgrade when every engine has isolation slots.
+    // output (the same limit as master effects aimed at channels); elsewhere the pad stays dry
+    // and its bar says so (XyPadBar channelProblem). Upgrade when every engine has isolation slots.
     const { scheduleWasmEffectRebuild } = await import('../../stores/useMixerStore');
     channelPad = { channel: Number(id), engine: pad };
     scheduleWasmEffectRebuild();

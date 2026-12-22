@@ -31,6 +31,8 @@ import { useDubStore } from '@/stores/useDubStore';
 import { useEnhanceAllSamplesStore } from '@/lib/audio/enhanceAllSamples';
 import { ensureBusIsFed } from '@/lib/dub/seedSendOnEnable';
 import { getToneEngine } from '@/engine/ToneEngine';
+import { liveEngines } from '@/engine/wasm/WASMSingletonBase';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { routesThroughLibopenmpt, warmLibopenmptPlayback } from '@/engine/libopenmpt/warmLibopenmptPlayback';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { EffectConfig } from '@typedefs/instrument';
@@ -202,6 +204,10 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   useInstrumentStore.getState().reset();
   useEnhanceAllSamplesStore.getState().resetForNewSong();
   engine.disposeAllInstruments();
+  if (liveEngines.size > 0) {
+    const { releaseSongEngines } = await import('@/engine/replayer/NativeEngineRouting');
+    await releaseSongEngines(song.engine as Partial<TrackerSong>);
+  }
 
   // A project's automation, and its old dubLane.events[] converted to curves
   // (one-time) - BEFORE the patterns enter the store, which freezes them.

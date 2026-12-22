@@ -61,7 +61,10 @@ describe('Aggressor 3o3 DB-303 panel', () => {
     expect(src('components/instruments/controls/TB303Controls.tsx')).toMatch(/enabledParams=\{isBuzz3o3 \? BUZZ3O3_PARAMS : undefined\}/);
     expect(src('components/instruments/shared/EditorHeader.tsx')).toMatch(/case 'Buzz3o3DF': updates\.tb303 = \{ \.\.\.DEFAULT_TB303 \}/);
     expect(src('stores/instrument/synthTypeDefaults.ts')).toMatch(/newType !== 'Buzz3o3DF'/);
-    expect(src('stores/useInstrumentStore.ts').match(/synthType === 'Buzz3o3DF'\) && \w+\.tb303 && updates\.tb303/g)).toHaveLength(2);
+    // One copy, in the dispatch that both the realtime and the full update go through.
+    const store = src('stores/useInstrumentStore.ts');
+    expect(store.match(/synthType === 'Buzz3o3DF'\) && \w+\.tb303 && updates\.tb303/g)).toHaveLength(1);
+    expect(store.match(/= routeEngineUpdate\(/g)).toHaveLength(2);
   });
 
   it('applyTB303Config writes all 17 machine parameters', () => {

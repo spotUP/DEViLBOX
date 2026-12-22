@@ -286,6 +286,9 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
    *  getInstance() checks this and recreates the engine. */
   private _poisoned = false;
 
+  /** The importer's scan, the instrument preview and the DJ decks use it too. */
+  override get outlivesSong(): boolean { return true; }
+
   private constructor() {
     super();
     // Override base init promise with one that carries a reject handle.

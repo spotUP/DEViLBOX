@@ -8,7 +8,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 // The sound is tested in src/engine/xypad/__tests__; here the session must not build audio.
 vi.mock('@/engine/xypad/padSession', () => ({ startPadSession: () => {} }));
 
+const isolation = vi.hoisted(() => ({ usable: false }));
+vi.mock('@hooks/useChannelIsolation', () => ({ useChannelIsolation: () => ({ usable: isolation.usable, reason: null }) }));
+
 import { XyPadBar, XyPadButton } from '../XyPadBar';
+import { useMixerStore } from '@stores/useMixerStore';
+import { useTransportStore } from '@stores/useTransportStore';
 import { DEFAULT_PAD_KEY, DEFAULT_PAD_SETS, DEFAULT_PAD_SLOTS, useXyPadStore } from '@stores/useXyPadStore';
 
 const state = () => useXyPadStore.getState();
@@ -23,6 +28,52 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+describe('effect pad aimed at a channel', () => {
+  const problem = () => screen.queryByTestId('pad-problem')?.textContent ?? null;
+  beforeEach(() => {
+    isolation.usable = false;
+    useMixerStore.setState({ channelsWithoutSlot: [] });
+    useTransportStore.setState({ isPlaying: true });
+    useXyPadStore.setState({ target: 'channel:2' });
+  });
+  afterEach(() => { useTransportStore.setState({ isPlaying: false }); useMixerStore.setState({ channelsWithoutSlot: [] }); });
+
+  it('says so when the player has no separate output, and never claims to play', () => {
+    render(<XyPadBar />);
+    expect(problem()).toContain('no separate output for Channel 3');
+    keyDown();
+    expect(status()).toBe('Dry');
+    keyUp();
+  });
+
+  it('says so when every separate output is taken', () => {
+    isolation.usable = true;
+    useMixerStore.setState({ channelsWithoutSlot: [2] });
+    render(<XyPadBar />);
+    expect(problem()).toContain('All separate outputs are in use');
+  });
+
+  it('does not call the player unable before the song has played', () => {
+    useTransportStore.setState({ isPlaying: false });
+    render(<XyPadBar />);
+    expect(problem()).toContain('Play the song');
+  });
+
+  it('says nothing for a channel it reaches, or for Master', () => {
+    isolation.usable = true;
+    render(<XyPadBar />);
+    expect(problem()).toBeNull();
+    keyDown();
+    expect(status()).toBe('Playing');
+    keyUp();
+    cleanup();
+    isolation.usable = false;
+    useXyPadStore.setState({ target: 'master' });
+    render(<XyPadBar />);
+    expect(problem()).toBeNull();
+  });
+});
 
 describe('effect pad bar', () => {
   it('shows nothing until the Effect pad button opens it', () => {

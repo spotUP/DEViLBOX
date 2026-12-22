@@ -115,6 +115,9 @@ export class SunVoxEngine extends WASMSingletonBase {
   private _songClock = { handle: -1, playId: 0, heard: null as { line: number; audioTime: number } | null };
   private _onSongLine: ((line: number, audioTime: number) => void) | null = null;
 
+  /** Its instruments share one handle that is kept outside the engine (SunVoxModularSynth). */
+  override get outlivesSong(): boolean { return true; }
+
   private constructor() {
     super();
     // Replace the base init promise with one that carries a reject handle.
