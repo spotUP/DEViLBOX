@@ -22,6 +22,7 @@ import { LANE_EDGE_ALPHA, LANE_FILL_ALPHA, LANE_HAIRLINE_ALPHA, LANE_EDIT_TEXT_A
 import { buildLanesSnapshot } from '@/lib/automation/laneSnapshot';
 import { laneColor } from '@/lib/automation/laneColors';
 import { parseColor } from '../glyph-atlas';
+import { HIDDEN_EFFECT_MARK_PX } from '@/lib/tracker/shownEffectColumns';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { TrackerRenderInput, TrackerLanesSnapshot, ChannelLanesSnapshot } from '../worker-types';
 
@@ -226,4 +227,37 @@ describe.each([
 it('carries the lane colour to WebGL as the same colour the 2D renderer fills with', () => {
   const lane = lanesOf(CURVES)!.p0[1]!.chosen!;
   expect(lane.rgb).toEqual(parseColor(lane.color).slice(0, 3));
+});
+
+describe('effect columns folded outside the open channel (shownEffectColumns.ts)', () => {
+  /** Four channels of 8 effect columns; every channel holds a command in the first column and, on row 30, in `hiddenKey`. */
+  const folded = (hiddenKey: 'effTyp2' | 'effTyp8', effectCols: number[] | undefined): TrackerRenderInput => {
+    const opts = input(null);
+    const base = { note: 49, instrument: 1, volume: 0, effTyp: 1, eff: 1, effTyp2: 0, eff2: 0 };
+    opts.patterns[0].channels.forEach((c) => { c.effectCols = 8; c.rows = Array.from({ length: ROWS }, (_, r) => (r === 30 ? { ...base, [hiddenKey]: 4 } : base)); });
+    opts.layout.effectCols = effectCols;
+    return opts;
+  };
+  const marks = (events: Event[]) => events.filter((e): e is Rect => e.kind === 'rect' && e.w === HIDDEN_EFFECT_MARK_PX && e.h === HIDDEN_EFFECT_MARK_PX);
+
+  it.each(['effTyp2', 'effTyp8'] as const)('WebGL marks the row of a closed channel whose hidden %s holds a command', (key) => {
+    const found = marks(renderGL(folded(key, [1, 8, 1, 1])));
+    expect(found).toHaveLength(3); // channel 1 is open and draws the command itself
+    for (const [i, ch] of [0, 2, 3].entries()) expect(inChannel(found[i], ch)).toBe(true);
+    expect(marks(renderGL(folded(key, undefined)))).toHaveLength(0);
+  });
+
+  it('WebGL draws all eight columns of the open channel and one of the others', () => {
+    const texts = (cols: number[]) => renderGL(folded('effTyp8', cols)).filter((e) => e.kind === 'text').length;
+    expect(texts([8, 1, 1, 1])).toBeGreaterThan(texts([1, 1, 1, 1]));
+    expect(texts([8, 1, 1, 1])).toBe(texts([1, 1, 1, 8]));
+  });
+
+  it('the 2D renderer marks the row too', () => {
+    const { events, gutter } = render2D(folded('effTyp2', [1, 8, 1, 1]));
+    const found = marks(events);
+    expect(found).toHaveLength(4); // it draws one effect column everywhere, the open channel included
+    found.forEach((m, ch) => expect(inChannel(m, ch, gutter)).toBe(true));
+    expect(marks(render2D(folded('effTyp2', undefined)).events)).toHaveLength(0);
+  });
 });

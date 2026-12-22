@@ -16,6 +16,8 @@
 import type { ChannelLayoutSnapshot } from './worker-types';
 
 export const LAYOUT_TWEEN_MS = 150;
+/** The slide when the cursor opens another channel's effect columns (owner 2026-12-22: about 0.1 s). */
+export const EFFECT_COLUMNS_TWEEN_MS = 100;
 /** Each half of a channel-count fade. Longer than the glide: at 150 ms the owner could not see it. */
 export const LAYOUT_FADE_MS = 400;
 
@@ -31,8 +33,10 @@ export function geometryEquals(a: LayoutGeometry, b: LayoutGeometry): boolean {
   const ao = a.layout.offsets, bo = b.layout.offsets, aw = a.layout.widths, bw = b.layout.widths;
   if (ao.length !== bo.length || aw.length !== bw.length) return false;
   for (let i = 0; i < ao.length; i++) if (ao[i] !== bo[i] || aw[i] !== bw[i]) return false;
-  return true;
+  return sameEffectCols(a.layout, b.layout);
 }
+
+const sameEffectCols = (a: ChannelLayoutSnapshot, b: ChannelLayoutSnapshot): boolean => a.effectCols?.join() === b.effectCols?.join();
 
 export class LayoutTween {
   /** What the renderer draws this frame (canvas px). Identity stable while a tween runs; the arrays are rewritten in place. */
@@ -51,12 +55,15 @@ export class LayoutTween {
   /** Where the 'out' phase starts (1, or less when a fade-in is cut short). */
   private outFrom = 1;
   private readonly duration: number;
+  /** Duration of the running geometry tween. */
+  private slide: number;
   private readonly fadeDuration: number;
 
   constructor(initial: LayoutGeometry, duration = LAYOUT_TWEEN_MS, fadeDuration = LAYOUT_FADE_MS) {
     this.current = initial;
     this.to = initial;
     this.duration = duration;
+    this.slide = duration;
     this.fadeDuration = fadeDuration;
   }
 
@@ -108,8 +115,10 @@ export class LayoutTween {
       this.phase = 'out';
     } else {
       this.mode = 'geometry';
+      this.slide = sameEffectCols(this.current.layout, to.layout) ? this.duration : Math.min(this.duration, EFFECT_COLUMNS_TWEEN_MS);
       this.from = cloneGeometry(this.current); // the picture on screen now, mid-tween included
       this.current = cloneGeometry(this.current); // own arrays to rewrite per frame
+      this.current.layout.effectCols = effectColsAt(this.from.layout.effectCols, to.layout.effectCols, 0);
       this.fade = 1;
     }
     this.start = now;
@@ -134,13 +143,14 @@ export class LayoutTween {
       if (this.covered) return false; // held at 0 under the overlay; already drawn at 0
       if (this.start === null) { this.start = now; this.fade = 0; return true; }
     }
-    const t = Math.min(1, (now - this.start!) / (this.mode === 'fade' ? this.fadeDuration : this.duration));
+    const t = Math.min(1, (now - this.start!) / (this.mode === 'fade' ? this.fadeDuration : this.slide));
     const e = easeOutCubic(t);
     if (this.mode === 'fade') {
       this.fade = e;
     } else {
       const f = this.from!, c = this.current, to = this.to;
       c.rowHeight = f.rowHeight + (to.rowHeight - f.rowHeight) * e;
+      c.layout.effectCols = effectColsAt(f.layout.effectCols, to.layout.effectCols, e);
       c.layout.totalWidth = f.layout.totalWidth + (to.layout.totalWidth - f.layout.totalWidth) * e;
       for (let i = 0; i < c.layout.offsets.length; i++) {
         c.layout.offsets[i] = f.layout.offsets[i] + (to.layout.offsets[i] - f.layout.offsets[i]) * e;
@@ -158,6 +168,11 @@ export class LayoutTween {
     this.current = this.to;
     this.fade = 1;
   }
+}
+
+/** Effect columns drawn at eased time `e`: a closing channel drops them at once, an opening one shows those that fit its width so far. */
+function effectColsAt(from: number[] | undefined, to: number[] | undefined, e: number): number[] | undefined {
+  return to?.map((n, ch) => { const f = from?.[ch] ?? n; return n > f ? Math.floor(f + (n - f) * e) : n; });
 }
 
 function cloneGeometry(g: LayoutGeometry): LayoutGeometry {

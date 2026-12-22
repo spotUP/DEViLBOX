@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LayoutTween, LAYOUT_TWEEN_MS, LAYOUT_FADE_MS, easeOutCubic, type LayoutGeometry } from '../layoutTween';
+import { LayoutTween, LAYOUT_TWEEN_MS, LAYOUT_FADE_MS, EFFECT_COLUMNS_TWEEN_MS, easeOutCubic, type LayoutGeometry } from '../layoutTween';
 
 const geo = (rowHeight: number, offsets: number[], width: number): LayoutGeometry => ({
   rowHeight,
@@ -171,5 +171,31 @@ describe('LayoutTween', () => {
     expect(t.fade).toBeLessThan(1);
     t.sample(2000 + LAYOUT_FADE_MS);
     expect(t.fade).toBe(1);
+  });
+});
+
+describe('LayoutTween with folded effect columns', () => {
+  const cols = (offsets: number[], widths: number[], effectCols?: number[]): LayoutGeometry =>
+    ({ rowHeight: 24, layout: { offsets, widths, totalWidth: 400, effectCols } });
+
+  it('slides for 100 ms; the opening channel gains columns as it widens, the closing one drops them at once', () => {
+    const t = new LayoutTween(cols([40, 340], [300, 100], [5, 1]));
+    const to = cols([40, 140], [100, 300], [1, 5]);
+    t.retarget(to, 0, false);
+    expect(t.current.layout.effectCols).toEqual([1, 1]);
+    t.sample(50);
+    expect(t.current.layout.effectCols![0]).toBe(1);
+    expect(t.current.layout.effectCols![1]).toBeGreaterThan(1);
+    expect(t.current.layout.effectCols![1]).toBeLessThan(5);
+    expect(t.current.layout.widths[1]).toBeLessThan(300);
+    t.sample(EFFECT_COLUMNS_TWEEN_MS);
+    expect(t.current).toBe(to);
+  });
+
+  it('a target that only changes the drawn columns is not equal geometry', () => {
+    const t = new LayoutTween(cols([40, 140], [100, 100], [1, 1]));
+    t.retarget(cols([40, 140], [100, 100]), 0, false);
+    t.sample(LAYOUT_TWEEN_MS);
+    expect(t.current.layout.effectCols).toBeUndefined();
   });
 });

@@ -26,8 +26,24 @@ import {
 export { MASK_NOTE, MASK_INSTRUMENT, MASK_VOLUME, MASK_EFFECT, MASK_EFFECT2 };
 
 import { isFullCellSelection, isSparseColumnSelection } from '@/lib/tracker/clipboardSelectionScope';
+import { EFFECT_FIELDS, effectTypeAt, effectValueAt } from '@/lib/tracker/shownEffectColumns';
 
 const hasMaskBit = (mask: number, bit: number): boolean => (mask & bit) !== 0;
+
+/**
+ * Effect columns 3 to 8 of a whole-cell paste (they follow the second effect column's mask bit). They can be out
+ * of sight, so an empty source column never erases a command of the target; `keepTarget` keeps every target command.
+ */
+function copyFurtherEffects(target: TrackerCell, source: TrackerCell, keepTarget = false): void {
+  for (let col = 2; col < EFFECT_FIELDS.length; col++) {
+    const typ = effectTypeAt(source, col), val = effectValueAt(source, col);
+    if (typ === 0 && val === 0) continue;
+    if (keepTarget && (effectTypeAt(target, col) !== 0 || effectValueAt(target, col) !== 0)) continue;
+    const [typKey, valKey] = EFFECT_FIELDS[col];
+    target[typKey] = typ;
+    target[valKey] = val;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Resolve selection (fallback to single cell at cursor)
@@ -260,6 +276,7 @@ export function pasteHelper(
       if (hasMaskBit(pasteMask, MASK_EFFECT2) && (!isSparse || columnTypes!.includes('effTyp2') || columnTypes!.includes('effParam2'))) {
         targetCell.effTyp2 = sourceCell.effTyp2;
         targetCell.eff2 = sourceCell.eff2;
+        if (!isSparse) copyFurtherEffects(targetCell, sourceCell);
       }
 
       // Flags and prob
@@ -360,6 +377,7 @@ export function pasteMixHelper(
         targetCell.effTyp2 = sourceCell.effTyp2;
         targetCell.eff2 = sourceCell.eff2;
       }
+      if (hasMaskBit(pasteMask, MASK_EFFECT2)) copyFurtherEffects(targetCell, sourceCell, true);
     }
   }
 }
@@ -411,6 +429,7 @@ export function pasteFloodHelper(
         if (hasMaskBit(pasteMask, MASK_EFFECT2)) {
           targetCell.effTyp2 = sourceCell.effTyp2;
           targetCell.eff2 = sourceCell.eff2;
+          copyFurtherEffects(targetCell, sourceCell);
         }
       }
       currentRow += clipboardRows;
@@ -466,6 +485,7 @@ export function pastePushForwardHelper(
       targetCell.eff = 0;
       targetCell.effTyp2 = 0;
       targetCell.eff2 = 0;
+      for (const [typKey, valKey] of EFFECT_FIELDS.slice(2)) if (targetCell[typKey] || targetCell[valKey]) { targetCell[typKey] = 0; targetCell[valKey] = 0; }
       targetCell.flag1 = 0;
       targetCell.flag2 = 0;
       targetCell.flag3 = 0;
@@ -496,6 +516,7 @@ export function pastePushForwardHelper(
       if (hasMaskBit(pasteMask, MASK_EFFECT2)) {
         targetCell.effTyp2 = sourceCell.effTyp2;
         targetCell.eff2 = sourceCell.eff2;
+        copyFurtherEffects(targetCell, sourceCell);
       }
     }
   }
@@ -542,6 +563,7 @@ export function pasteTrackHelper(
     if (hasMaskBit(pasteMask, MASK_EFFECT2)) {
       targetCell.effTyp2 = sourceCell.effTyp2;
       targetCell.eff2 = sourceCell.eff2;
+      copyFurtherEffects(targetCell, sourceCell);
     }
   }
 }

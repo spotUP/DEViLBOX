@@ -191,6 +191,8 @@ export interface ChannelLayoutSnapshot {
   offsets: number[]; // X offset for each channel (logical pixels)
   widths: number[];  // Width of each channel (logical pixels)
   totalWidth: number;
+  /** Effect columns drawn per channel when the others are folded (shownEffectColumns.ts); absent: every channel draws all of its own. */
+  effectCols?: number[];
 }
 
 // ─── Worker messages (main thread → worker) ───────────────────────────────────

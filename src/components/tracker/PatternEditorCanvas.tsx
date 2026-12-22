@@ -62,6 +62,8 @@ import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
 import { rowAtUnits, rowTop, textLaneLeft, textLanesWidth } from '@/lib/tracker/rowHeights';
+import { foldsEffectColumns, shownEffectColumns, shownLaneEffectColumns, widestOpenWidths } from '@/lib/tracker/shownEffectColumns';
+import { EFFECT_COLUMNS_TWEEN_MS } from '@engine/renderer/layoutTween';
 import { createChannelRowsClock, createRowProgressClock, sharedRowOfChannels } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { displayRingTime } from '@engine/audioLatency';
@@ -562,7 +564,20 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const addChannelPx = showAddChannel ? ADD_CHANNEL_BUTTON_PX : 0;
   // Channels with no data in any pattern are width 0 (hidden, not deleted): one list for the grid, headers, scopes, meters and the fit scale.
   const visibleMask = useVisibleChannelMask();
-  const { numChannels, channelOffsets: rawChannelOffsets, channelWidths, totalChannelsWidth, fitScale } = useMemo(() => {
+  // Songs with many effect columns show all of them in the cursor's channel only (shownEffectColumns.ts).
+  const [isDragging, setIsDragging] = useState(false);
+  const effectColumnsAtCursorOnly = useSettingsStore(s => s.effectColumnsAtCursorOnly);
+  const foldEffects = !isFormatMode && effectColumnsAtCursorOnly && !!pattern
+    && foldsEffectColumns(pattern.channels.map(c => formatEffectColumns(c.channelMeta?.effectCols, activeSongCapabilities().ui)));
+  // The columns stay put while the pointer is down, so a press or a drag selects what is under it; they slide on release.
+  const openChannelRef = useRef(activeChannelIndex);
+  if (!isDragging) openChannelRef.current = activeChannelIndex;
+  const openChannel = foldEffects ? openChannelRef.current : -1;
+  const { numChannels, channelOffsets: rawChannelOffsets, channelWidths, totalChannelsWidth, fitScale, drawnEffectCols } = useMemo((): {
+    numChannels: number; channelOffsets: number[]; channelWidths: number[]; totalChannelsWidth: number; fitScale: number;
+    /** Effect columns drawn per channel; absent when every channel draws all of its own. */
+    drawnEffectCols?: number[];
+  } => {
     // Global lane reserves GLOBAL_LANE_W between LNW (row number gutter) and
     // channel 0. When visible, every channel offset shifts right by that much.
     const globalLaneOffset = globalLaneVisible ? GLOBAL_LANE_W : 0;
@@ -617,19 +632,16 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const showAcid = columnVisibility.flag1 || columnVisibility.flag2 || columnVisibility.flag3 || columnVisibility.flag4;
     const showProb = columnVisibility.probability;
 
-    // Calculate per-channel minimum widths based on effectCols
-    const minWidths: number[] = [];
-
-    for (let ch = 0; ch < nc; ch++) {
+    // Minimum width of a channel that draws `effectCols` effect columns
+    const widthOf = (ch: number, effectCols: number): number => {
       const channel = pattern.channels[ch];
       const isCollapsed = channel?.collapsed;
 
       if (!isFormatMode && !isChannelVisible(visibleMask, ch)) {
-        minWidths.push(0);
+        return 0;
       } else if (isCollapsed) {
-        minWidths.push(noteWidth + (mobileCanvas ? 64 : COLLAPSED_CHANNEL_PAD));
+        return noteWidth + (mobileCanvas ? 64 : COLLAPSED_CHANNEL_PAD);
       } else {
-        const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
         const effectWidth = effectCols * effectCellWidth(CW, channel?.channelMeta?.effectNotation);
         const noteCols = channel?.channelMeta?.noteCols ?? 1;
         const extraNoteColWidth = (noteCols - 1) * (noteWidth + CW * 4 + 12);
@@ -642,10 +654,16 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
         // A channel with several text columns (ChannelData.textLanes, rowHeights.ts) holds them side by side, each as
         // wide as the effect columns it draws; the padding is the channel's, once.
-        minWidths.push(textLanesWidth(channel?.textLanes ?? 1, channel?.laneEffectCols, effectCols, noteWidth + paramWidth, effectCellWidth(CW, channel?.channelMeta?.effectNotation))
-          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom);
+        return textLanesWidth(channel?.textLanes ?? 1, shownLaneEffectColumns(channel?.laneEffectCols, effectCols), effectCols, noteWidth + paramWidth, effectCellWidth(CW, channel?.channelMeta?.effectNotation))
+          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom;
       }
-    }
+    };
+    const totals = pattern.channels.map(c => formatEffectColumns(c.channelMeta?.effectCols, activeSongCapabilities().ui));
+    const drawn = foldEffects ? shownEffectColumns(totals, openChannel) : undefined;
+    const minWidths = (drawn ?? totals).map((cols, ch) => widthOf(ch, cols));
+    const scaleWidths = foldEffects
+      ? widestOpenWidths(shownEffectColumns(totals, -1).map((cols, ch) => widthOf(ch, cols)), totals.map((cols, ch) => widthOf(ch, cols)))
+      : minWidths;
 
     // Few channels fill the canvas (scopes, headers, meters and hit-testing all
     // read these widths); many channels keep their minimums and scroll. The
@@ -655,7 +673,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
       : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, ZOOM_MAX_PERCENT / 100,
           pattern.channels.map(c => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX))),
-          MIN_FIT_SCALE, CHANNEL_PAD - MIN_FIT_CHANNEL_PAD);
+          MIN_FIT_SCALE, CHANNEL_PAD - MIN_FIT_CHANNEL_PAD, scaleWidths);
     const widths = fitted.widths;
     const offsets: number[] = [];
     let currentX = fitted.leftEdge;
@@ -667,8 +685,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       channelWidths: widths,
       totalChannelsWidth: currentX - Math.floor(LNW * fitted.scale),
       fitScale: fitted.scale,
+      drawnEffectCols: drawn,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -853,7 +872,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const hasAcid = hasTd3FlagColumns(cell);
     const hasProb = cell?.probability !== undefined;
     const hasOrn = cell?.ornament !== undefined;
-    const channelEffectCols = formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
+    const channelEffectCols = drawnEffectCols?.[channelIndex] ?? formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
+    const laneEffectCols = shownLaneEffectColumns(channel?.laneEffectCols, channelEffectCols);
     const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
     // For multi-note cols: each group = note+inst+vol+gaps
     const hasVolume = effectiveColumnVisibility().volume;
@@ -869,7 +889,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const rowTops = channel?.rowTops;
     const textLanes = channel?.collapsed ? 1 : channel?.textLanes ?? 1;
     const channelX = relativeX - (channelOffsets[channelIndex] ?? 0);
-    const laneLeft = (l: number) => textLaneLeft(l, textLanes, channel?.laneEffectCols, channelEffectCols, fullContentWidth, effCellW, channelWidths[channelIndex] ?? 0);
+    const laneLeft = (l: number) => textLaneLeft(l, textLanes, laneEffectCols, channelEffectCols, fullContentWidth, effCellW, channelWidths[channelIndex] ?? 0);
     let lane = 0;
     while (lane < textLanes - 1 && channelX >= laneLeft(lane + 1)) lane++;
     if (rowTops) rowIndex = rowAtUnits(rowTops, rowTop(rowTops, currentRow) + (relativeY - centerLineTop) / rowHeightRef.current, channel?.rowLanes, lane);
@@ -878,7 +898,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (channel?.collapsed) return { rowIndex: Math.max(0, Math.min(rowIndex, pattern.length - 1)), channelIndex, columnType: 'note' };
 
     // The pointer's text column draws its own effect columns (ChannelData.laneEffectCols).
-    const effectCols = textLanes > 1 ? channel?.laneEffectCols?.[lane] ?? channelEffectCols : channelEffectCols;
+    const effectCols = textLanes > 1 ? laneEffectCols?.[lane] ?? channelEffectCols : channelEffectCols;
     const chContentWidth = fullContentWidth - (channelEffectCols - effectCols) * effCellW;
     // The renderer draws at fitScale, so cell geometry is measured in scale-1 px.
     const chW = (laneLeft(lane + 1) - laneLeft(lane)) / fitScale;
@@ -906,9 +926,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       digitIndex: hit.digitIndex,
       effectColumnIndex: hit.effectColumnIndex,
     };
-  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale]);
+  }, [pattern, dimensions.height, scrollLeft, channelOffsets, channelWidths, numChannels, fitScale, drawnEffectCols]);
 
-  const [isDragging, setIsDragging] = useState(false);
   const isScratchDragRef = useRef(false);
   const [, setDragOverCell] = useState<{ channelIndex: number; rowIndex: number } | null>(null);
 
@@ -1683,6 +1702,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentThemeId, themeMode, formatThemeKeys, instrumentColorsKey]);
 
+  // Folded effect columns make the channels unequal, so the real offset of the cursor's channel is the scroll target.
+  const foldedScrollX = drawnEffectCols ? Math.max(0, (channelOffsets[mobileChannelIndex] ?? 0) - lnwCanvasPx) : null;
   // Center current channel on mobile
   useEffect(() => {
     if (isMobile && pattern) {
@@ -1697,13 +1718,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const channelWidth = noteWidth + paramWidth + 20 + 20;
       
       // Calculate target scroll to center the channel
-      const targetScroll = mobileChannelIndex * channelWidth;
+      const targetScroll = foldedScrollX ?? mobileChannelIndex * channelWidth;
       scrollLeftRef.current = targetScroll;
       layoutOut.scrollLeft = targetScroll; notifyChannelLayout();
       bridgeRef.current?.post({ type: 'scroll', x: targetScroll });
       setScrollLeft(targetScroll);
     }
-  }, [isMobile, mobileChannelIndex, pattern]);
+  }, [isMobile, mobileChannelIndex, pattern, foldedScrollX]);
 
   // Desktop: follow the cursor horizontally when Tab / arrows move it to a
   // channel that is currently off-screen. Without this the cursor can leave the
@@ -1714,7 +1735,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (isMobile || allChannelsFit || !pattern) return;
     const container = containerRef.current;
     if (!container) return;
-    const ch = activeChannelIndex;
+    const ch = openChannel >= 0 ? openChannel : activeChannelIndex;
     if (ch < 0 || ch >= channelOffsets.length) return;
     if (!followChannelGate(ch)) return;
 
@@ -1740,7 +1761,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (bottomScrollRef.current) bottomScrollRef.current.scrollLeft = next;
     // scrollLeftRef read (not scrollLeft state) to avoid re-firing on scroll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeChannelIndex, isMobile, allChannelsFit, pattern, channelOffsets, channelWidths, totalChannelsWidth, dimensions.width]);
+  }, [activeChannelIndex, openChannel, isMobile, allChannelsFit, pattern, channelOffsets, channelWidths, totalChannelsWidth, dimensions.width]);
 
   // Snapshot helpers — produce serializable snapshots from stores for the worker
   const snapshotTheme = useCallback((): ThemeSnapshot => gridThemeSnapshot(getCurrentTheme()), [getCurrentTheme]);
@@ -1819,6 +1840,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             eff4: cell.eff4,
             effTyp5: cell.effTyp5,
             eff5: cell.eff5,
+            effTyp6: cell.effTyp6, eff6: cell.eff6, effTyp7: cell.effTyp7, eff7: cell.eff7, effTyp8: cell.effTyp8, eff8: cell.eff8,
             extraNotes: cell.extraNotes,
             flag1: cell.flag1,
             flag2: cell.flag2,
@@ -1851,7 +1873,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     offsets: channelOffsets,
     widths:  channelWidths,
     totalWidth: totalChannelsWidth,
-  }), [channelOffsets, channelWidths, totalChannelsWidth]);
+    effectCols: drawnEffectCols,
+  }), [channelOffsets, channelWidths, totalChannelsWidth, drawnEffectCols]);
   // The worker's init and ready posts are made from callbacks created at mount
   // (init after a setTimeout, ready after the worker boots), when the canvas had
   // not been measured yet: they must read the layout of the latest render, or the
@@ -2633,6 +2656,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   effTyp3: cell.effTyp3, eff3: cell.eff3,
                   effTyp4: cell.effTyp4, eff4: cell.eff4,
                   effTyp5: cell.effTyp5, eff5: cell.eff5,
+                  effTyp6: cell.effTyp6, eff6: cell.eff6, effTyp7: cell.effTyp7, eff7: cell.eff7, effTyp8: cell.effTyp8, eff8: cell.eff8,
                   extraNotes: cell.extraNotes,
                   flag1: cell.flag1, flag2: cell.flag2, flag3: cell.flag3, flag4: cell.flag4, probability: cell.probability, ornament: cell.ornament,
                 })),
@@ -2711,7 +2735,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         playback: { row: playRow, smoothOffset, patternIndex: playPatIdx, isPlaying },
         theme: cachedTheme,
         ui: cachedUI,
-        layout: { offsets: channelOffsetsRef.current, widths: channelWidthsRef.current, totalWidth: totalChannelsWidth },
+        layout: { offsets: channelOffsetsRef.current, widths: channelWidthsRef.current, totalWidth: totalChannelsWidth, effectCols: snapshotLayoutRef.current().effectCols },
         dragOver: null,
         preview: useVoicePreviewStore.getState().preview,
         lanes: lanesSnapshotRef.current,
@@ -3717,11 +3741,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                         data-channel-header={idx}
                         onContextMenu={(e) => openChannelHeaderMenu(e, idx)}
                         className={`flex-shrink-0 flex items-center justify-between gap-1 ${isCollapsed ? 'px-1' : 'px-2'} py-1
-                          border-r border-dark-border transition-colors relative
+                          border-r border-dark-border ${drawnEffectCols ? 'transition-[width] motion-reduce:transition-none' : 'transition-colors'} relative
                           ${channel.muted ? 'opacity-50' : ''}
                           ${channel.solo ? 'bg-accent-primary/10' : ''}`}
                         style={{
                           width: channelWidth,
+                          // The slide of the grid's columns (layoutTween.ts): same time, same cubic ease-out.
+                          ...(drawnEffectCols && { transitionDuration: `${EFFECT_COLUMNS_TWEEN_MS}ms`, transitionTimingFunction: 'cubic-bezier(0.33, 1, 0.68, 1)' }),
                           backgroundColor: chColor ? `${chColor}${blendHex}` : undefined,
                           boxShadow: shadowParts.length > 0 ? shadowParts.join(', ') : undefined,
                         }}

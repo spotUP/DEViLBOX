@@ -32,7 +32,8 @@ import { JO_EFFECT_GLYPH } from '@/lib/import/formats/jesperOlsenEffectGlyphs';
 import { STK_EFFECT_GLYPH } from '@/lib/import/formats/synTrackerEffectGlyphs';
 import { V8_EFFECT_GLYPH } from '@/lib/import/formats/voices8EffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
-import { emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
+import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
+import { hasHiddenEffect, HIDDEN_EFFECT_MARK_PX } from '@/lib/tracker/shownEffectColumns';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
@@ -461,6 +462,12 @@ export class TrackerCanvas2DRenderer {
           } else {
             ctx.fillText(effStr, effBaseX, y);
           }
+          // This renderer draws the first effect column only, so the open channel carries the mark too (shownEffectColumns.ts).
+          if (cell && opts.layout.effectCols && hasHiddenEffect(cell, 1, chan.effectCols ?? 2)) {
+            if (isPlayRow) ctx.fillStyle = playText;
+            else tint(theme.textEffect, false);
+            ctx.fillRect(effBaseX + effectCellWidth(cw, chan.effectNotation), y - Math.floor(HIDDEN_EFFECT_MARK_PX / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX);
+          }
         }
       }
 
@@ -497,7 +504,7 @@ export class TrackerCanvas2DRenderer {
           noteColumnIndex: cursor.noteColumnIndex ?? 0,
           charWidth: cw,
           noteCols: chan?.noteCols ?? 1,
-          effectCols: chan?.effectCols ?? 2,
+          effectCols: opts.layout.effectCols?.[cursor.channelIndex] ?? chan?.effectCols ?? 2,
           effectNotation: chan?.effectNotation,
           hasAcid,
           hasVolume: ui.columnVisibility.volume !== false,

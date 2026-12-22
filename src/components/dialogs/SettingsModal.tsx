@@ -341,6 +341,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                 <SettingRow label="Show unused channels" description="Off: channels with no data in any pattern are hidden (never deleted). Moving the cursor right past the last channel shows the next one.">
                   <Toggle label="" value={s.showUnusedChannels} onChange={s.setShowUnusedChannels} size="sm" />
                 </SettingRow>
+                <SettingRow label="Show all effect columns in the cursor's channel only" description="For songs with 3 or more effect columns. The other channels show the first column, and a small dot marks a row with more commands.">
+                  <Toggle label="" value={s.effectColumnsAtCursorOnly} onChange={s.setEffectColumnsAtCursorOnly} size="sm" />
+                </SettingRow>
               </SettingsSection>
 
               <SettingsSection id="colors" title="Colors">

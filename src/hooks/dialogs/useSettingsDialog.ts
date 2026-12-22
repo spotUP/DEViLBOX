@@ -198,6 +198,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setFitAllChannelsDeck = useSettingsStore((s) => s.setFitAllChannelsDeck);
   const showUnusedChannels = useSettingsStore((s) => s.showUnusedChannels);
   const setShowUnusedChannels = useSettingsStore((s) => s.setShowUnusedChannels);
+  const effectColumnsAtCursorOnly = useSettingsStore((s) => s.effectColumnsAtCursorOnly);
+  const setEffectColumnsAtCursorOnly = useSettingsStore((s) => s.setEffectColumnsAtCursorOnly);
   const trackerVisualMode = useSettingsStore((s) => s.trackerVisualMode);
   const setTrackerVisualMode = useSettingsStore((s) => s.setTrackerVisualMode);
   const channelColorBlend = useSettingsStore((s) => s.channelColorBlend);
@@ -383,7 +385,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     vuMeterSwing, setVuMeterSwing, vuMeterMirror, setVuMeterMirror,
     trackerVisualBg, setTrackerVisualBg, trackerVisualMode, setTrackerVisualMode,
     fitAllChannelsTracker, setFitAllChannelsTracker, fitAllChannelsDeck, setFitAllChannelsDeck,
-    showUnusedChannels, setShowUnusedChannels,
+    showUnusedChannels, setShowUnusedChannels, effectColumnsAtCursorOnly, setEffectColumnsAtCursorOnly,
     channelColorBlend, setChannelColorBlend, instrumentColors, setInstrumentColors,
     instrumentColorMode, setInstrumentColorMode,
     channelRoleColors, setChannelRoleColors,

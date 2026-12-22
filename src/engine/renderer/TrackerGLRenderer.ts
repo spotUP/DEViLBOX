@@ -40,6 +40,7 @@ import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { columnBarRow, editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { rowsHeight, rowTop, textLaneLeft, unitsAtRow } from '@/lib/tracker/rowHeights';
+import { effectTypeAt, effectValueAt, hasHiddenEffect, HIDDEN_EFFECT_MARK_PX, shownLaneEffectColumns } from '@/lib/tracker/shownEffectColumns';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
   PatternSnapshot,
@@ -726,7 +727,8 @@ export class TrackerGLRenderer {
         fieldW = field.width;
       } else {
         // FIXED-COLUMN CURSOR
-        let cursorEffectCols = chData?.effectCols ?? 2;
+        let cursorEffectCols = layout.effectCols?.[cursor.channelIndex] ?? chData?.effectCols ?? 2;
+        const cursorLaneCols = shownLaneEffectColumns(chData?.laneEffectCols, cursorEffectCols);
         const cursorNotation = chData?.effectNotation;
         const cursorNoteCols = chData?.noteCols ?? 1;
         const CURSOR_NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
@@ -736,12 +738,12 @@ export class TrackerGLRenderer {
         // The caret's text column is as wide as the effect columns it draws, as the cells are (textLaneLeft).
         // shortcut: an effect column past the text column's own is not drawn, so the caret there lies outside it;
         // widen ChannelData.laneEffectCols on edit when typing into such a column is wanted.
-        if (caretLanes > 1 && chData?.laneEffectCols) {
+        if (caretLanes > 1 && cursorLaneCols) {
           const effW = effectCellWidth(CHAR_WIDTH, cursorNotation);
-          const left = textLaneLeft(caretLane, caretLanes, chData.laneEffectCols, cursorEffectCols, cursorContentWidth, effW, channelWidths[cursor.channelIndex]);
-          chW = textLaneLeft(caretLane + 1, caretLanes, chData.laneEffectCols, cursorEffectCols, cursorContentWidth, effW, channelWidths[cursor.channelIndex]) - left;
+          const left = textLaneLeft(caretLane, caretLanes, cursorLaneCols, cursorEffectCols, cursorContentWidth, effW, channelWidths[cursor.channelIndex]);
+          chW = textLaneLeft(caretLane + 1, caretLanes, cursorLaneCols, cursorEffectCols, cursorContentWidth, effW, channelWidths[cursor.channelIndex]) - left;
           colX = channelOffsets[cursor.channelIndex] - scrollX + left;
-          const laneCols = chData.laneEffectCols[caretLane] ?? cursorEffectCols;
+          const laneCols = cursorLaneCols[caretLane] ?? cursorEffectCols;
           cursorContentWidth -= (cursorEffectCols - laneCols) * effW;
           cursorEffectCols = laneCols;
         }
@@ -951,7 +953,9 @@ export class TrackerGLRenderer {
         const isCollapsed = chData.collapsed;
         const laneX = colX;
         const laneW = chW;
-        let effectCols = chData.effectCols ?? 2;
+        // The channel's own effect columns, and those drawn now (shownEffectColumns.ts).
+        let ownEffectCols = chData.effectCols ?? 2;
+        let effectCols = layout.effectCols?.[ch] ?? ownEffectCols;
         const effectNotation = chData.effectNotation;
         const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
         // Several text columns (ChannelData.textLanes): the cell is drawn in the text column of its row, which is
@@ -962,10 +966,12 @@ export class TrackerGLRenderer {
           const content = noteColGroupWidth(CHAR_WIDTH, showVolume) * (chData.noteCols ?? 1) + effectCols * effCellW
             + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
             + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
-          const left = textLaneLeft(lane, textLanes, chData.laneEffectCols, effectCols, content, effCellW, chW);
-          chW = textLaneLeft(lane + 1, textLanes, chData.laneEffectCols, effectCols, content, effCellW, chW) - left;
+          const laneCols = shownLaneEffectColumns(chData.laneEffectCols, effectCols);
+          const left = textLaneLeft(lane, textLanes, laneCols, effectCols, content, effCellW, chW);
+          chW = textLaneLeft(lane + 1, textLanes, laneCols, effectCols, content, effCellW, chW) - left;
           colX += left;
-          effectCols = chData.laneEffectCols?.[lane] ?? effectCols;
+          effectCols = laneCols?.[lane] ?? effectCols;
+          ownEffectCols = chData.laneEffectCols?.[lane] ?? ownEffectCols;
         }
         // Where the cell is drawn: the shared row, or the column's own place and height (rowHeights.ts).
         let cellY = y;
@@ -1135,18 +1141,18 @@ export class TrackerGLRenderer {
             }
           }
 
+          if (layout.effectCols && hasHiddenEffect(cell, effectCols, ownEffectCols)) {
+            const mc = instPair ? instPair[0] : colors.textEffect;
+            this.addRect(x + chContentWidth, textY + Math.floor((rowH - HIDDEN_EFFECT_MARK_PX) / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX, [mc[0], mc[1], mc[2], cellAlpha]);
+          }
+
           // Effects start after all note column groups
           let px = x + totalNoteCols * NOTE_COL_GROUP_W;
 
           // Effect columns (variable) — use EFFECT_CHARS and HEX_TABLE lookups
           for (let ecol = 0; ecol < effectCols; ecol++) {
-            let colEffTyp = 0;
-            let colEff = 0;
-            if (ecol === 0) { colEffTyp = cell.effTyp ?? 0; colEff = cell.eff ?? 0; }
-            else if (ecol === 1) { colEffTyp = cell.effTyp2 ?? 0; colEff = cell.eff2 ?? 0; }
-            else if (ecol === 2) { colEffTyp = cell.effTyp3 ?? 0; colEff = cell.eff3 ?? 0; }
-            else if (ecol === 3) { colEffTyp = cell.effTyp4 ?? 0; colEff = cell.eff4 ?? 0; }
-            else if (ecol === 4) { colEffTyp = cell.effTyp5 ?? 0; colEff = cell.eff5 ?? 0; }
+            const colEffTyp = effectTypeAt(cell, ecol);
+            const colEff = effectValueAt(cell, ecol);
 
             const hasEff = colEffTyp !== 0 || colEff !== 0;
             if (hasEff) {

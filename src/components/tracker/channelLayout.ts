@@ -206,6 +206,8 @@ export interface FittedChannelWidths {
  * `padSlack` is the empty side padding (px at scale 1) each channel may give up
  * when it is still too wide at that floor: the padding goes before a channel is
  * pushed off screen (owner 2026-12-22: TFMX channel 4 sat behind the pattern pool).
+ * `scaleWidths` are the widths the scale is fitted to when the drawn ones change with the cursor
+ * (shownEffectColumns.ts), so the text keeps one size.
  */
 export function fitAndStretchChannelWidths(
   minWidths: readonly number[],
@@ -217,11 +219,12 @@ export function fitAndStretchChannelWidths(
   headerMinPx: readonly number[] = [],
   minFitScale: number = MIN_FIT_SCALE,
   padSlack: number = 0,
+  scaleWidths: readonly number[] = minWidths,
 ): FittedChannelWidths {
   // Fit on: the scale that fills the width. Fit off: the hand-set zoom (1 = the base font).
   let scaleFloor = 0;
-  minWidths.forEach((w, i) => { if (w > 0 && (headerMinPx[i] ?? 0) > 0) scaleFloor = Math.max(scaleFloor, Math.min(1, headerMinPx[i] / w)); });
-  const scale = fit ? Math.max(minFitScale, scaleFloor, fitChannelScale(minWidths, leftEdge, availableWidth, maxFitScale)) : manualScale;
+  scaleWidths.forEach((w, i) => { if (w > 0 && (headerMinPx[i] ?? 0) > 0) scaleFloor = Math.max(scaleFloor, Math.min(1, headerMinPx[i] / w)); });
+  const scale = fit ? Math.max(minFitScale, scaleFloor, fitChannelScale(scaleWidths, leftEdge, availableWidth, maxFitScale)) : manualScale;
   const scaled = minWidths.map((w, i) => (w <= 0 ? w : Math.max(scale === 1 ? w : Math.floor(w * scale), headerMinPx[i] ?? 0)));
   const edge = Math.floor(leftEdge * scale);
   const over = edge + scaled.reduce((a, b) => a + b, 0) - availableWidth;

@@ -60,6 +60,7 @@ interface SettingsStore {
   trackerVisualBg: boolean;  // Enable WebGL visual background behind tracker pattern
   fitAllChannelsTracker: boolean; // Shrink the tracker pattern font so every channel fits the width (floor 10 px); a manual zoom turns it off
   fitAllChannelsDeck: boolean;    // Same for the DJ deck pattern views
+  effectColumnsAtCursorOnly: boolean; // Songs with 3+ effect columns show all of them only in the cursor's channel (default: on)
   showUnusedChannels: boolean;    // Show channels that hold no data in any pattern (default: hidden, never deleted)
   trackerVisualMode: number; // Current visualizer mode index (0-5)
   channelColorBlend: number; // Channel color background tint opacity (0-100, default 8)
@@ -123,6 +124,7 @@ interface SettingsStore {
   setFitAllChannelsTracker: (enabled: boolean) => void;
   setFitAllChannelsDeck: (enabled: boolean) => void;
   setShowUnusedChannels: (enabled: boolean) => void;
+  setEffectColumnsAtCursorOnly: (enabled: boolean) => void;
   setTrackerVisualMode: (mode: number) => void;
   setChannelColorBlend: (blend: number) => void;
   setInstrumentColors: (on: boolean) => void;
@@ -222,6 +224,7 @@ export const useSettingsStore = create<SettingsStore>()(
       fitAllChannelsTracker: true,
       fitAllChannelsDeck: true,
       showUnusedChannels: false,
+      effectColumnsAtCursorOnly: true,
       trackerVisualMode: 0,    // Default: spectrum bars
       channelColorBlend: 8,    // Default: 8% opacity for channel color tint
       instrumentColors: false, // Opt-in (Settings > Instrument Colors)
@@ -384,6 +387,11 @@ export const useSettingsStore = create<SettingsStore>()(
       setFitAllChannelsDeck: (enabled) =>
         set((state) => {
           state.fitAllChannelsDeck = enabled;
+        }),
+
+      setEffectColumnsAtCursorOnly: (enabled) =>
+        set((state) => {
+          state.effectColumnsAtCursorOnly = enabled;
         }),
 
       setShowUnusedChannels: (enabled) =>
@@ -614,6 +622,7 @@ export const useSettingsStore = create<SettingsStore>()(
         fitAllChannelsTracker: state.fitAllChannelsTracker,
         fitAllChannelsDeck: state.fitAllChannelsDeck,
         showUnusedChannels: state.showUnusedChannels,
+        effectColumnsAtCursorOnly: state.effectColumnsAtCursorOnly,
         trackerVisualMode: state.trackerVisualMode,
         channelColorBlend: state.channelColorBlend,
         instrumentColors: state.instrumentColors,
