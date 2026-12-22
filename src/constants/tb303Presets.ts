@@ -215,7 +215,11 @@ export const TB303_PRESETS: InstrumentPreset['config'][] = [
         duffingAmount: 0.15,
       },
     },
-    effects: [],
+    // The record's DOD distortion pedal; drive by ear. The echo is an estimate, no source names one.
+    effects: [
+      { id: 'higher-state-dist', category: 'tonejs', type: 'Distortion', enabled: true, wet: 100, parameters: { drive: 0.7, oversample: '2x' } },
+      { id: 'higher-state-echo', category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 30, parameters: { mode: 4, rate: 336, intensity: 0.45, echoVolume: 0.8, reverbVolume: 0.2, bass: 0, treble: 0, bpmSync: 1, syncDivision: '1/8d' } },
+    ],
     volume: -6,
     pan: 0,
   },

@@ -91,7 +91,37 @@
       }
     },
     "defaultOctave": 2,
-    "effects": [],
+    "effects": [
+      {
+        "id": "higher-state-dist",
+        "category": "tonejs",
+        "type": "Distortion",
+        "enabled": true,
+        "wet": 100,
+        "parameters": {
+          "drive": 0.7,
+          "oversample": "2x"
+        }
+      },
+      {
+        "id": "higher-state-echo",
+        "category": "tonejs",
+        "type": "SpaceEcho",
+        "enabled": true,
+        "wet": 30,
+        "parameters": {
+          "mode": 4,
+          "rate": 336,
+          "intensity": 0.45,
+          "echoVolume": 0.8,
+          "reverbVolume": 0.2,
+          "bass": 0,
+          "treble": 0,
+          "bpmSync": 1,
+          "syncDivision": "1/8d"
+        }
+      }
+    ],
     "volume": -6,
     "pan": 0
   },
@@ -99,6 +129,6 @@
     "title": "Higher State of Consciousness",
     "author": "Josh Wink",
     "description": "Pattern Group I, Pattern 1 A, entered 2023-02-10 11:19:11\nSaved from https://de.scribd.com/document/379019949/Famous-TB-303-Patterns-pdf#\n\nSource: https://acidmachine.de/patterns/higher-state-of-consciousness-1",
-    "bpm": 120
+    "bpm": 134
   }
 }

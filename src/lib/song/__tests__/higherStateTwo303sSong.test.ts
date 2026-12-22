@@ -24,6 +24,9 @@ describe('Higher State Of Consciousness (Two 303s).dbx', () => {
     expect(song.instruments.map((i) => i.tb303!.oscillator.type)).toEqual(['sawtooth', 'square']);
     expect(matchTB303Preset(song.instruments[0].tb303)).toBe('303 Higher State');
     expect(song.instruments[1].tb303!.filter).toEqual(song.instruments[0].tb303!.filter);
-    expect([song.bpm, song.speed]).toEqual([120, 6]);
+    expect([song.bpm, song.speed]).toEqual([134, 6]);
+    // Each 303 has its own pedal and echo; nothing on the master.
+    for (const inst of song.instruments) expect(inst.effects.map((e) => e.type)).toEqual(['Distortion', 'SpaceEcho']);
+    expect(song.extras!.masterEffects).toEqual([]);
   });
 });
