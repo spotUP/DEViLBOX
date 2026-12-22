@@ -40,6 +40,8 @@ import {
 } from './channelOverlayStyle';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { hasTd3FlagColumns } from '../td3Step';
+import { laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { songLaneKey } from './worker-types';
 
 const ROW_HEIGHT   = 24;
 const CHAR_WIDTH   = 10;
@@ -291,8 +293,21 @@ export class TrackerCanvas2DRenderer {
     }
 
     // ── Cell text ───────────────────────────────────────────────────────────
+    const laneSink: LaneRectSink = (x, y, w, h, lane, alpha) => {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = lane.color;
+      ctx.fillRect(x, y, w, h);
+    };
     ctx.font = font;
     ctx.textBaseline = 'middle';
+
+    // Song lane (channel -1), in its column at the right end of the gutter.
+    const songLanes = opts.lanes?.[songLaneKey(pattern.id)]?.[0];
+    if (songLanes?.width) {
+      const songX = lnw + (chanOffsets[0] ?? 0) - songLanes.width;
+      for (let r = startRow; r < endRow; r++) laneCellRects(songLanes, r, songX, (r - scrollRow) * rowH, songLanes.width, rowH, 1, laneSink);
+      ctx.globalAlpha = 1;
+    }
 
     for (let ch = 0; ch < numChan; ch++) {
       const chanX  = lnw + (chanOffsets[ch] ?? 0);
@@ -317,12 +332,16 @@ export class TrackerCanvas2DRenderer {
       // Dim text alpha for muted/non-solo channels
       if (isDimmed) ctx.globalAlpha = MUTED_TEXT_ALPHA;
 
+      const chLanes = chan.collapsed ? null : opts.lanes?.[pattern.id]?.[ch] ?? null;
       for (let r = startRow; r < endRow; r++) {
         // Unreachable rows (past D00 break) render at reduced alpha
         const isPastBreak = r >= breakRow;
-        const rowAlpha = isDimmed ? MUTED_TEXT_ALPHA : isPastBreak ? 0.25 : 1;
-        ctx.globalAlpha = rowAlpha;
+        const baseAlpha = isDimmed ? MUTED_TEXT_ALPHA : isPastBreak ? 0.25 : 1;
+        const rowAlpha = chLanes?.dimText ? baseAlpha * LANE_EDIT_TEXT_ALPHA : baseAlpha;
         const y   = (r - scrollRow) * rowH + rowH / 2;
+        // Automation lanes, before this row's text so they sit behind it.
+        if (chLanes) laneCellRects(chLanes, r, chanX, y - rowH / 2, chW, rowH, baseAlpha, laneSink);
+        ctx.globalAlpha = rowAlpha;
         const cell = chan.rows[r];
         const isPlayRow = isPlaying && r === playRow;
         const playText = theme.cursorRowText ?? theme.textNoteActive; // the look's current-row text, as in TrackerGLRenderer

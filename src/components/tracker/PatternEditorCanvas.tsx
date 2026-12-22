@@ -34,16 +34,16 @@ import { isChannelVisible } from '@/lib/tracker/visibleChannels';
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { useSongCapabilities, activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatEffectColumns } from '@/lib/formats/songCapabilities';
-import { AutomationLanes } from './AutomationLanes';
-import { GlobalLaneCurves } from './GlobalLaneCurves';
+import { LaneEditLayer, LaneHoverTag } from './LaneEditLayer';
 import { GlobalLaneHeader } from './GlobalLaneHeader';
 import { AutomationParameterPicker } from '../automation/AutomationParameterPicker';
 import { MacroLanes } from './MacroLanes';
 import { useUIStore } from '@stores/useUIStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
-import { usePatternEditor, AUTOMATION_LANE_WIDTH } from '@hooks/views/usePatternEditor';
-import { COLLAPSED_CHANNEL_PAD, laneReserveWidth, laneChannelMask } from '@hooks/views/automationLaneReserve';
+import { usePatternEditor } from '@hooks/views/usePatternEditor';
+import { COLLAPSED_CHANNEL_PAD } from '@hooks/views/automationLaneReserve';
+import { buildLanesSnapshot } from '@/lib/automation/laneSnapshot';
 import { ChannelVUMeter } from './ChannelVUMeter';
 import { ChannelVUMeters } from './ChannelVUMeters';
 import { ChannelColorPicker } from './ChannelColorPicker';
@@ -85,6 +85,7 @@ import type {
   ChannelSnapshot,
   CellSnapshot,
   LayoutMsg,
+  TrackerLanesSnapshot,
 } from '@engine/renderer/worker-types';
 import TrackerWorkerFactory from '@/workers/tracker-render.worker.ts?worker';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
@@ -152,9 +153,8 @@ const CHAR_WIDTH = FORMAT_CHAR_WIDTH;
 
 /** Width of the GLOBAL FX lane column rendered to the left of channel 1.
  *  Reserved when automation lanes are visible; pushes channels right by
- *  this much. Matches AUTOMATION_LANE_WIDTH so the column lines up
- *  visually with per-channel automation lanes. */
-const GLOBAL_LANE_W = AUTOMATION_LANE_WIDTH;
+ *  this much. Its lanes are drawn on this width by the grid renderer. */
+const GLOBAL_LANE_W = 56;
 // Mobile-scaled layout constants (must match TrackerCanvas2DRenderer MOBILE_SCALE)
 const MOBILE_SCALE = 1.6;
 
@@ -356,7 +356,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const visibleStartRef = useRef(0);
   const macroOverlayRef = useRef<HTMLDivElement>(null);
   const automationOverlayRef = useRef<HTMLDivElement>(null);
-  const automationPrevLenRef = useRef(0);
   const peerCursorDivRef = useRef<HTMLDivElement>(null);
   // Peer selection overlay (DOM overlay div — kept local)
   const peerSelectionDivRef = useRef<HTMLDivElement>(null);
@@ -453,6 +452,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   // Bridge to the OffscreenCanvas worker
   const bridgeRef = useRef<TrackerOffscreenBridge | null>(null);
+  /** The last `lanes` snapshot built: re-posted to a new worker, read by the main-thread renderer. */
+  const lanesSnapshotRef = useRef<TrackerLanesSnapshot | null>(null);
   // Ref-tracked scroll for immediate worker updates (avoids React re-renders on scroll)
   const scrollLeftRef = useRef(0);
   // The worker was given new patterns and is waiting for their channel layout (layoutHold.ts).
@@ -462,7 +463,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // ── Shared pattern editor logic ────────────────────────────────────────────
   const {
     pattern,
-    patterns,
     currentPatternIndex,
     addChannel,
     toggleChannelMute,
@@ -474,7 +474,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     copyTrack,
     cutTrack,
     pasteTrack,
-    showGhostPatterns,
     columnVisibility,
     rowHeight,
     rowHeightRef,
@@ -541,7 +540,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Until then a "+" in the row-number corner cell adds the first global parameter.
   // Curves only (song data): picking a parameter creates its curve, and Remove Lane deletes it.
   const songHasGlobalLane = useAutomationStore(s => s.curves.some(c => c.channelIndex === -1));
-  const laneMask = useAutomationStore(s => laneChannelMask(s, pattern?.id, pattern?.channels.length ?? 0));
   const globalLaneVisible = globalLaneAllowed && songHasGlobalLane;
 
   // Channel Metrics: calculate numChannels, offsets, and widths once per pattern/theme change
@@ -564,8 +562,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const addChannelPx = showAddChannel ? ADD_CHANNEL_BUTTON_PX : 0;
   // Channels with no data in any pattern are width 0 (hidden, not deleted): one list for the grid, headers, scopes, meters and the fit scale.
   const visibleMask = useVisibleChannelMask();
-  // Stable reference for the memoised AutomationLanes: collapsed channels draw no lanes.
-  const collapsedChannels = useMemo(() => (pattern?.channels ?? []).map(c => !!c.collapsed), [pattern]);
   const { numChannels, channelOffsets: rawChannelOffsets, channelWidths, totalChannelsWidth, fitScale } = useMemo(() => {
     // Global lane reserves GLOBAL_LANE_W between LNW (row number gutter) and
     // channel 0. When visible, every channel offset shifts right by that much.
@@ -647,7 +643,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // A channel with several text columns (ChannelData.textLanes, rowHeights.ts) holds them side by side, each as
         // wide as the effect columns it draws; the padding is the channel's, once.
         minWidths.push(textLanesWidth(channel?.textLanes ?? 1, channel?.laneEffectCols, effectCols, noteWidth + paramWidth, effectCellWidth(CW, channel?.channelMeta?.effectNotation))
-          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom + laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1'));
+          + (mobileCanvas ? 96 : CHANNEL_PAD) + rowNumberRoom);
       }
     }
 
@@ -672,7 +668,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       totalChannelsWidth: currentX - Math.floor(LNW * fitted.scale),
       fitScale: fitted.scale,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, showAutomationLanes, laneMask, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -1628,6 +1624,47 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     cellContextMenu.closeMenu();
   }, [cellContextMenu, cellContextMenu.cellInfo, cellContextMenu.cellInfo?.channelIndex, pattern]);
 
+  // Automation lanes behind the notes: the worker gets them when curves, a chosen lane
+  // (channelLanes), the edited or pointed-at lane, the song lane's width or a pattern's id or
+  // length change, never per frame. Format editors have their own channel numbering and get none.
+  const lanesOn = showAutomationLanes && !hideAutoLanesProp && !isFormatMode;
+  const editingLane = useAutomationStore(s => s.editingLane);
+  const laneHoverRef = useRef<{ channelIndex: number; parameter: string } | null>(null);
+  const sendLanesRef = useRef<() => void>(() => {});
+  const onLaneHover = useCallback((lane: { channelIndex: number; parameter: string } | null) => {
+    laneHoverRef.current = lane;
+    sendLanesRef.current();
+  }, []);
+  useEffect(() => {
+    let shape = '';
+    const send = () => {
+      const a = useAutomationStore.getState();
+      const patterns = useTrackerStore.getState().patterns;
+      shape = a.curves.length ? patterns.map((p) => `${p.id}:${p.length}`).join() : '';
+      const next = lanesOn
+        ? buildLanesSnapshot(patterns, a.curves, a.channelLanes, a.editingLane, { hover: laneHoverRef.current, songLaneWidth: globalLanePx })
+        : null;
+      if (next === null && lanesSnapshotRef.current === null) return;
+      lanesSnapshotRef.current = next;
+      bridgeRef.current?.post({ type: 'lanes', lanes: next });
+    };
+    sendLanesRef.current = send;
+    send();
+    if (!lanesOn) return;
+    const unsubCurves = useAutomationStore.subscribe((s, prev) => {
+      if (s.curves !== prev.curves || s.channelLanes !== prev.channelLanes || s.editingLane !== prev.editingLane) send();
+    });
+    const unsubPatterns = useTrackerStore.subscribe((s, prev) => {
+      // Note edits replace `patterns` too: only a new id or length moves a lane, and only a song with curves has any.
+      if (s.patterns === prev.patterns || useAutomationStore.getState().curves.length === 0) return;
+      if (s.patterns.map((p) => `${p.id}:${p.length}`).join() !== shape) send();
+    });
+    return () => { unsubCurves(); unsubPatterns(); };
+  }, [lanesOn, globalLanePx]);
+  // Editing a lane belongs to the pattern it was started in, and ends when the lanes are hidden.
+  const lanesShown = showAutomationLanes && !hideAutoLanesProp;
+  useEffect(() => () => { useAutomationStore.getState().setEditingLane(null); }, [pattern?.id, lanesShown]);
+
   // Voice to Notes ghost notes: forward the preview to the worker renderer on
   // every change (the main-thread renderer reads the store each frame).
   useEffect(() => {
@@ -2185,6 +2222,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // Worker is ready — send layout so it can start rendering
         bridge.post(buildLayoutMsg());
         bridge.post({ type: 'previewCells', preview: useVoicePreviewStore.getState().preview });
+        if (lanesSnapshotRef.current) bridge.post({ type: 'lanes', lanes: lanesSnapshotRef.current });
       },
       onMessage: (msg) => {
         if (msg.type === 'drawn') {
@@ -2676,6 +2714,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         layout: { offsets: channelOffsetsRef.current, widths: channelWidthsRef.current, totalWidth: totalChannelsWidth },
         dragOver: null,
         preview: useVoicePreviewStore.getState().preview,
+        lanes: lanesSnapshotRef.current,
       });
 
       mainThreadRafRef.current = requestAnimationFrame(tick);
@@ -2934,7 +2973,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           macroOverlayRef.current.style.top = `${overlayTop}px`;
         }
         if (automationOverlayRef.current) {
-          automationOverlayRef.current.style.top = `${overlayTop - automationPrevLenRef.current * rowHeightRef.current}px`;
+          automationOverlayRef.current.style.top = `${overlayTop}px`;
           // Live clipPath update — see playback branch for rationale
           const offsets = channelOffsetsRef.current;
           const widths = channelWidthsRef.current;
@@ -3074,10 +3113,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         macroOverlayRef.current.style.top = `${overlayTop}px`;
       }
       if (automationOverlayRef.current) {
-        // Subtract prevLen so AutomationLanes' internal top:prevLen*rh
-        // lands exactly on the current pattern's row 0 — keeping the
-        // ghost prev/next sections aligned with the cell ghost regions.
-        automationOverlayRef.current.style.top = `${overlayTop - automationPrevLenRef.current * rh}px`;
+        automationOverlayRef.current.style.top = `${overlayTop}px`;
         // Update clipPath imperatively from current refs so it always matches
         // the live channel layout, even right after a fullscreen toggle.
         const offsets = channelOffsetsRef.current;
@@ -3467,7 +3503,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                         Bus-wide dub params + song-level transport curves live
                         on this lane (channelIndex = -1). */}
                     {globalLaneVisible && (
-                      <GlobalLaneHeader width={globalLanePx} patternId={pattern?.id} />
+                      <GlobalLaneHeader width={globalLanePx} patternId={pattern?.id} patternLength={pattern?.length ?? 0} />
                     )}
                     {formatChannels.map((ch, idx) => {
                       const channel = ch.isPatternChannel ? pattern?.channels[idx] : undefined;
@@ -3657,7 +3693,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                       Bus-wide dub params + song-level transport curves live
                       on this lane (channelIndex = -1). */}
                   {globalLaneVisible && (
-                    <GlobalLaneHeader width={globalLanePx} patternId={pattern?.id} />
+                    <GlobalLaneHeader width={globalLanePx} patternId={pattern?.id} patternLength={pattern?.length ?? 0} />
                   )}
                   {(pattern?.channels ?? []).map((channel, idx) => {
                     // Trigger levels are animation-driven via RAF; ChannelVUMeter is disabled
@@ -3832,106 +3868,45 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
         {/* Canvas is created imperatively in useEffect to support OffscreenCanvas transfer */}
 
-        {/* Automation Lanes Overlay — positioned imperatively by RAF loop */}
+        {/* The lanes are drawn behind the notes by the grid renderer (laneRects.ts). The DOM holds only the
+            pointer tag and, while a lane is edited, its surface: that overlay follows the rows from the RAF loop. */}
         {pattern && (
           <>
-            {showAutomationLanes && !hideAutoLanesProp && !hideVUMeters && (
-              <>
-              {/* Per-channel automation pickers live in the channel header row
-                  (channelAutomationPickers); floated here at top -20 they sat
-                  hidden behind that row with a few pixels peeking out. */}
-              {(() => {
-                // Use `>= 1` so 1-pattern songs still allocate prev/next space.
-                // The ghost wraps around to the same pattern; AutomationLanes
-                // does the same internally — they must match or the inner
-                // ghost curves get clipped out of the outer container.
-                const prevLen = showGhostPatterns
-                  ? (currentPatternIndex > 0 ? patterns[currentPatternIndex - 1]?.length : (patterns.length >= 1 ? patterns[patterns.length - 1]?.length : 0)) || 0
-                  : 0;
-                const nextLen = showGhostPatterns
-                  ? (currentPatternIndex < patterns.length - 1 ? patterns[currentPatternIndex + 1]?.length : (patterns.length >= 1 ? patterns[0]?.length : 0)) || 0
-                  : 0;
-                automationPrevLenRef.current = prevLen;
-                const prevPattern = showGhostPatterns ? (currentPatternIndex > 0 ? patterns[currentPatternIndex - 1] : patterns[patterns.length - 1]) : undefined;
-                const nextPattern = showGhostPatterns ? (currentPatternIndex < patterns.length - 1 ? patterns[currentPatternIndex + 1] : patterns[0]) : undefined;
-                return (
-              <div
-                ref={automationOverlayRef}
-                style={{
-                  position: 'absolute',
-                  top: overlayTopRef.current - prevLen * rowHeight,
-                  left: 0,
-                  right: 0,
-                  height: (prevLen + pattern.length + nextLen) * rowHeight,
-                  pointerEvents: 'none',
-                  zIndex: 5,
-                  // clipPath set imperatively in RAF so resize/fullscreen
-                  // changes pick up new bounds on the next frame.
-                }}
-              >
-              {/* GLOBAL FX vertical lane — fills the globalLanePx slot
-                  reserved at the left of channel 0 (see globalLaneVisible).
-                  Renders a thin column of step markers for every curve at
-                  channelIndex = -1 (bus-wide dub params + song-level
-                  globals). Read-only for now; full editing parity with
-                  per-channel AutomationLanes is a follow-up. */}
-              {globalLaneVisible && pattern && (
-                <GlobalLaneCurves
+            {lanesOn && !hideVUMeters && (
+              <LaneHoverTag
+                patternId={pattern.id}
+                patternLength={pattern.length}
+                cellAt={getCellFromCoords}
+                channelOffsets={channelOffsets}
+                channelWidths={channelWidths}
+                scrollLeft={scrollLeft}
+                onHover={onLaneHover}
+              />
+            )}
+            {lanesShown && !hideVUMeters && editingLane && (() => {
+              // The song lane (channel -1) is the fixed column left of channel 1; a channel scrolls sideways with the grid.
+              const song = editingLane.channelIndex === -1;
+              const ch = editingLane.channelIndex - formatChannelOffset;
+              if (song ? !globalLaneVisible : !pattern.channels[ch] || pattern.channels[ch].collapsed) return null;
+              return (
+                // The RAF loop clips this overlay to the channel area (clipPath), clear of the row numbers.
+                <div
+                  ref={automationOverlayRef}
+                  style={{ position: 'absolute', top: overlayTopRef.current, left: 0, right: 0, height: pattern.length * rowHeight, pointerEvents: 'none', zIndex: 5 }}
+                >
+                  <LaneEditLayer
+                    key={`${pattern.id}/${editingLane.channelIndex}/${editingLane.parameter}`}
                     patternId={pattern.id}
                     patternLength={pattern.length}
                     rowHeight={rowHeight}
-                    laneLeft={lnwCanvasPx}
-                    laneWidth={globalLanePx}
-                  topOffset={prevLen * rowHeight}
-                />
-              )}
-              {globalLaneVisible && pattern && prevPattern && prevLen > 0 && (
-                <GlobalLaneCurves
-                  patternId={prevPattern.id}
-                  patternLength={prevLen}
-                  rowHeight={rowHeight}
-                  laneLeft={lnwCanvasPx}
-                  laneWidth={globalLanePx}
-                  topOffset={0}
-                  ghost
-                />
-              )}
-              {globalLaneVisible && pattern && nextPattern && nextLen > 0 && (
-                <GlobalLaneCurves
-                  patternId={nextPattern.id}
-                  patternLength={nextLen}
-                  rowHeight={rowHeight}
-                  laneLeft={lnwCanvasPx}
-                  laneWidth={globalLanePx}
-                  topOffset={(prevLen + pattern.length) * rowHeight}
-                  ghost
-                />
-              )}
-              <AutomationLanes
-                key={`automation-${pattern.id}`}
-                patternId={pattern.id}
-                patternLength={pattern.length}
-                rowHeight={rowHeight}
-                channelCount={pattern.channels.length}
-                channelOffsets={channelOffsets}
-                channelWidths={channelWidths}
-                rowNumWidth={lnwPx}
-                channelIndexOffset={formatChannelOffset}
-                collapsedChannels={collapsedChannels}
-                scrollOffset={0}
-                visibleStart={0}
-                containerHeight={dimensions.height}
-                /* parameter is resolved per-channel from useAutomationStore.channelLanes */
-                prevPatternId={showGhostPatterns ? (currentPatternIndex > 0 ? patterns[currentPatternIndex - 1]?.id : (patterns.length >= 1 ? patterns[patterns.length - 1]?.id : undefined)) : undefined}
-                prevPatternLength={showGhostPatterns ? (currentPatternIndex > 0 ? patterns[currentPatternIndex - 1]?.length : (patterns.length >= 1 ? patterns[patterns.length - 1]?.length : undefined)) : undefined}
-                nextPatternId={showGhostPatterns ? (currentPatternIndex < patterns.length - 1 ? patterns[currentPatternIndex + 1]?.id : (patterns.length >= 1 ? patterns[0]?.id : undefined)) : undefined}
-                nextPatternLength={showGhostPatterns ? (currentPatternIndex < patterns.length - 1 ? patterns[currentPatternIndex + 1]?.length : (patterns.length >= 1 ? patterns[0]?.length : undefined)) : undefined}
-              />
-              </div>
-                );
-              })()}
-              </>
-            )}
+                    channelIndex={editingLane.channelIndex}
+                    parameter={editingLane.parameter}
+                    left={song ? lnwCanvasPx : (channelOffsets[ch] ?? 0) - scrollLeft}
+                    width={song ? globalLanePx : channelWidths[ch] ?? 0}
+                  />
+                </div>
+              );
+            })()}
             {/* Internal Macro Columns Overlay (only when visible) */}
             {showMacroLanes && (
               <div

@@ -26,6 +26,7 @@ import { getToneEngine } from '@/engine/ToneEngine';
 import { isWholeSongSynth } from '@/engine/wholeSongSynths';
 import { WHOLE_SONG_AUTOMATION, getSongEngineSynthType } from '@/engine/wholeSongAutomation';
 import type { ChannelData } from '@typedefs/tracker';
+import { laneColor } from '@/lib/automation/laneColors';
 
 /** Editor modes where synth-internal params are NOT accessible (WASM owns playback) */
 const WASM_PLAYBACK_MODES = new Set([
@@ -38,7 +39,7 @@ export interface AutomatableParamInfo {
   name: string;        // Display name
   shortLabel: string;  // 3-char label for compact views
   section: string;     // NKSSection value
-  color: string;       // CSS variable
+  color: string;       // Lane colour, one per parameter (laneColors.ts)
   min: number;
   max: number;
 }
@@ -116,7 +117,7 @@ function getDynamicParamsForInstrument(instrumentId: number): AutomatableParamIn
       name: p.name,
       shortLabel: p.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3),
       section: p.section || NKSSection.SYNTHESIS,
-      color: getSectionColor(p.section || NKSSection.SYNTHESIS),
+      color: laneColor(p.id),
       min: p.min,
       max: p.max,
     }));
@@ -134,7 +135,7 @@ function nksToAutomatable(params: NKSParameter[]): AutomatableParamInfo[] {
       name: p.name,
       shortLabel: makeShortLabel(p.name),
       section: p.section,
-      color: getSectionColor(p.section),
+      color: laneColor(p.id),
       min: p.min,
       max: p.max,
     }));
@@ -240,7 +241,6 @@ function missingMasterFxGroup(missing: string[]): ParameterGroup {
  * (resolveMasterFxPick). Labels are the Master Effects modal names.
  */
 export function masterFxAutomationGroups(effects: EffectConfig[]): ParameterGroup[] {
-  const color = getSectionColor(NKSSection.EFFECTS);
   const group = (label: string, type: string, keyOf: (key: string) => string): ParameterGroup => ({
     label,
     section: NKSSection.EFFECTS,
@@ -249,7 +249,7 @@ export function masterFxAutomationGroups(effects: EffectConfig[]): ParameterGrou
       name: `${label}: ${d.label}`,
       shortLabel: makeShortLabel(d.label),
       section: NKSSection.EFFECTS,
-      color,
+      color: laneColor(d.key),
       min: d.min,
       max: d.max,
     })),

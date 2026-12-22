@@ -52,6 +52,8 @@ import {
   PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
 } from './channelOverlayStyle';
 import { hasTd3FlagColumns, td3FlagBlockWidth, TD3_FLAG_KEYS } from '../td3Step';
+import { laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { songLaneKey } from './worker-types';
 
 // ─── Constants matching PatternEditorCanvas ───────────────────────────────────
 const ROW_HEIGHT = 24;
@@ -316,6 +318,11 @@ export class TrackerGLRenderer {
   private readonly tmpColor: [number, number, number, number] = [0, 0, 0, 1];
   private readonly tmpColor2: [number, number, number, number] = [0, 0, 0, 1];
   // Format-theme text overrides for this frame: current-row text colour, and the caret rect whose glyphs take cursorText
+  private readonly laneSink: LaneRectSink = (x, y, w, h, lane, alpha) => {
+    const c = this.tmpColor2;
+    c[0] = lane.rgb[0]; c[1] = lane.rgb[1]; c[2] = lane.rgb[2]; c[3] = alpha;
+    this.addRect(x, y, w, h, c);
+  };
   private rowText: [number, number, number, number] | null = null;
   /** Height scale of the glyphs being added: below 1 on a row drawn lower than its text (rowHeights.ts). */
   private rowGrad: [number, number, number, number][] | null = null;
@@ -468,7 +475,7 @@ export class TrackerGLRenderer {
 
     const {
       patterns, currentPatternIndex, scrollX, cursor, selection,
-      playback, theme, ui, layout, dragOver, preview,
+      playback, theme, ui, layout, dragOver, preview, lanes,
     } = opts;
 
     const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx, channelRows: playChannelRows } = playback;
@@ -882,6 +889,10 @@ export class TrackerGLRenderer {
       if (inView) this.addGlyphString(lineNumStr, 4, y + (rowH - atlas.glyphLogicalHeight) / 2,
         atlas, this.tmpColor, bold);
 
+      // Song lane (channel -1): its column is the right end of the gutter and does not scroll sideways.
+      const songLanes = lanes && shared && inView ? lanes[songLaneKey(sourcePattern.id)]?.[0] : null;
+      if (songLanes?.width) laneCellRects(songLanes, rowIndex, channelOffsets[0] - songLanes.width, y, songLanes.width, rowH, ghostAlpha, this.laneSink);
+
       // Each channel
       for (let ch = 0; ch < numChannels; ch++) {
         let colX = channelOffsets[ch] - scrollX;
@@ -935,9 +946,11 @@ export class TrackerGLRenderer {
 
         // Combined alpha: ghost dimming × mute/solo dimming
         const chDimmed = isChannelDimmed(!!chData.muted, !!chData.solo, anySolo);
-        const cellAlpha = (chGhost ? 0.35 : 1.0) * (chDimmed ? MUTED_TEXT_ALPHA : 1.0);
+        let cellAlpha = (chGhost ? 0.35 : 1.0) * (chDimmed ? MUTED_TEXT_ALPHA : 1.0);
 
         const isCollapsed = chData.collapsed;
+        const laneX = colX;
+        const laneW = chW;
         let effectCols = chData.effectCols ?? 2;
         const effectNotation = chData.effectNotation;
         const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
@@ -974,6 +987,14 @@ export class TrackerGLRenderer {
           textY = cellY;
         }
         const gy = textY + (rowH - atlas.glyphLogicalHeight) / 2;
+
+        // Automation lanes: rectangles of this pass are flushed before the glyphs, so they sit behind the text.
+        // shortcut: not drawn in a column with rows of unequal height (rowTops), draw per row height if such a format gets lanes.
+        const chLanes = lanes && !isCollapsed && !varRows ? lanes[chSource.id]?.[ch] : null;
+        if (chLanes) {
+          laneCellRects(chLanes, cellRow, laneX, textY, laneW, rowH, cellAlpha, this.laneSink);
+          if (chLanes.dimText) cellAlpha *= LANE_EDIT_TEXT_ALPHA;
+        }
 
         // Voice to Notes ghost note for this cell (null = no preview here)
         const previewNote = preview && !chGhost && ch === preview.channelIndex

@@ -264,10 +264,37 @@ export type TrackerWorkerMsg =
   | { type: 'theme'; theme: ThemeSnapshot }
   | { type: 'dragOver'; cell: { channelIndex: number; rowIndex: number } | null }
   | { type: 'previewCells'; preview: PatternPreviewSnapshot | null }
+  /** Automation lanes drawn behind the notes. Posted when curves, patterns or a chosen lane change, never per frame. */
+  | { type: 'lanes'; lanes: TrackerLanesSnapshot | null }
   | { type: 'hitTest'; id: number; relX: number; relY: number };
 
 /** Cells a pending Voice to Notes take writes on one channel of the current pattern; drawn as ghost notes. note 0 = empty row of the span, 97 = note-off. */
 export interface PatternPreviewSnapshot { channelIndex: number; startRow: number; notes: number[] }
+
+/** One moving automation lane of one channel of one pattern. */
+export interface LaneSnapshot {
+  parameter: string;
+  /** Lane colour as CSS hex (Canvas2D) and as 0..1 red, green, blue (WebGL). */
+  color: string;
+  rgb: [number, number, number];
+  /** Four values per row, 0..1 (lanePath.ts sampleLane). */
+  samples: Float32Array;
+}
+/** The moving lanes of one channel: the chosen one is a fill behind the notes, the others thin lines. */
+export interface ChannelLanesSnapshot {
+  chosen: LaneSnapshot | null;
+  others: LaneSnapshot[];
+  /** The chosen lane is being edited: the channel's note text dims, the other lanes are not drawn. */
+  dimText?: boolean;
+  /** Parameter of the lane under the pointer: drawn at full strength. */
+  strong?: string;
+  /** Song lane only: width of its column in canvas pixels, ending at the first channel's left edge. */
+  width?: number;
+}
+/** Pattern id -> per channel index its lanes (null = none). Only patterns and channels with a moving lane are present. */
+export type TrackerLanesSnapshot = Record<string, (ChannelLanesSnapshot | null)[]>;
+/** Key of a pattern's song lane (channel -1) in TrackerLanesSnapshot: a one-entry list beside the channel lists. */
+export const songLaneKey = (patternId: string): string => `${patternId}/song`;
 
 // ─── Worker replies (worker → main thread) ────────────────────────────────────
 
@@ -488,6 +515,7 @@ export interface TrackerRenderInput {
   layout: ChannelLayoutSnapshot;
   dragOver: { channelIndex: number; rowIndex: number } | null;
   preview?: PatternPreviewSnapshot | null;
+  lanes?: TrackerLanesSnapshot | null;
   /** 0..1 opacity of the drawn frame over the background; omitted = 1. */
   fade?: number;
 }

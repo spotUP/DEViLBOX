@@ -1,0 +1,26 @@
+/**
+ * Words for an automation lane where no instrument parameter list names it (dub moves, chip
+ * registers, the song lane), and the number shown for a lane value.
+ */
+
+/** Dub lanes whose id says nothing to a reader; other dub.<moveId> lanes split the id. */
+const DUB_LANE_NAMES: Record<string, string> = { channelSend: 'Send', shapeSlot: 'Shape' };
+
+const words = (id: string): string => id.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+
+/** 'dub.echoIntensity' -> 'Dub Echo Intensity', 'paula.0.volume' -> 'Paula 1 Volume', 'global.tempo' -> 'Global Tempo'. */
+export function laneLabel(parameter: string): string {
+  if (parameter.startsWith('dub.')) {
+    const id = parameter.slice(4);
+    return `Dub ${DUB_LANE_NAMES[id] ?? words(id)}`;
+  }
+  const parts = parameter.split('.');
+  if (parts.length >= 3) {
+    const [chip, ch, ...rest] = parts;
+    return `${words(chip)} ${(parseInt(ch, 10) || 0) + 1} ${words(rest.join(' '))}`;
+  }
+  return parts.map(words).join(' ');
+}
+
+/** A lane value (0..1) as the header and the pointer tag show it: 0 to 100. */
+export const laneValueText = (value: number): string => String(Math.round(value * 100));

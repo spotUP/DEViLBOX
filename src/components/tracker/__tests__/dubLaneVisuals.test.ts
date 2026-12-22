@@ -33,7 +33,6 @@ import { join } from 'path';
 import { DUB_NKS_PARAMETERS, DUB_CHANNEL_SEND_PARAM } from '@/midi/performance/synthParameterMaps';
 
 const canvas = readFileSync(join(__dirname, '..', 'PatternEditorCanvas.tsx'), 'utf8');
-const lane = readFileSync(join(__dirname, '..', 'AutomationLane.tsx'), 'utf8');
 const params = readFileSync(
   join(__dirname, '..', '..', '..', 'hooks', 'useChannelAutomationParams.ts'), 'utf8',
 );
@@ -68,16 +67,6 @@ describe('X7(a) — the overlays follow scroll because one value owns their top'
 
   it('keeps scrollYRef for the canvas, which is what it actually holds', () => {
     expect(canvas).toMatch(/scrollYRef\.current\s+= baseY;/);
-  });
-});
-
-describe('X7(c) — a send ride draws the way it replays', () => {
-  it('draws dub MOVES as steps: a move is on, then off', () => {
-    expect(lane).toContain("const effectiveMode = isDubMove ? 'steps' : activeCurve.mode");
-  });
-
-  it('exempts the send, which is one continuous movement', () => {
-    expect(lane).toContain("!activeCurve.parameter.startsWith('dub.channelSend')");
   });
 });
 

@@ -138,11 +138,10 @@ describe('the tracker pattern view fits every channel to the width', () => {
     act(() => { useUIStore.getState().setJingleActive(false); });
   });
 
-  it('the startup jingle drops the automation lanes from the channel widths', async () => {
+  it('automation lanes take no channel width: they are drawn behind the notes', async () => {
     width = 400; // fit off and too narrow to stretch: the widths are the channels' own
     useSettingsStore.setState({ fitAllChannelsTracker: false });
     withChannels(10);
-    // A channel reserves lane width only while it has a lane in use (automationLaneReserve).
     act(() => { for (let ch = 0; ch < 10; ch++) useAutomationStore.getState().addActiveParameter(ch, 'cutoff'); });
     act(() => { useUIStore.setState({ showAutomationLanes: true }); });
     let view = await mount();
@@ -151,15 +150,8 @@ describe('the tracker pattern view fits every channel to the width', () => {
 
     act(() => { useUIStore.setState({ showAutomationLanes: false }); });
     view = await mount();
-    const noLanes = lastLayout().widths[0];
+    expect(lastLayout().widths[0]).toBe(withLanes);
     view.unmount(); cleanup();
-    expect(withLanes).toBeGreaterThan(noLanes);
-
-    act(() => { useUIStore.setState({ showAutomationLanes: true, jingleActive: true }); });
-    view = await mount();
-    expect(lastLayout().widths[0]).toBe(noLanes);
-    view.unmount(); cleanup();
-    act(() => { useUIStore.setState({ showAutomationLanes: false, jingleActive: false }); });
     act(() => { useAutomationStore.setState({ channelLanes: new Map() }); });
   });
 });

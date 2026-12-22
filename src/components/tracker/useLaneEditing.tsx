@@ -2,9 +2,8 @@
  * Editing an automation lane: press or drag to write points, double-click to
  * remove one, right-click for presets / clear / remove.
  *
- * Shared by the per-channel lanes (AutomationLanes) and the GLOBAL lane
- * (GlobalLaneCurves), so the global dub curves edit exactly like a channel's.
- * Positions are measured against `containerRef`; each lane passes its own
+ * Used by LaneEditLayer for a channel's lane and for the song lane alike.
+ * Positions are measured against `containerRef`; the lane passes its
  * left edge, width and vertical offset within that container.
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';

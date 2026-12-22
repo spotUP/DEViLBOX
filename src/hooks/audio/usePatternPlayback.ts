@@ -12,6 +12,7 @@ import { masterChainKey } from '@utils/masterChainKey';
 import { useEffect, useMemo, useRef, startTransition } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useTransportStore, useInstrumentStore, useAudioStore, useSettingsStore , useFormatStore } from '@stores';
+import { useMixerStore } from '@stores/useMixerStore';
 import { useEditorStore } from '@stores/useEditorStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { setFormatPlaybackRow, setFormatPlaybackPlaying } from '@engine/FormatPlaybackState';
@@ -165,6 +166,8 @@ export const usePatternPlayback = () => {
         engine.setChannelPan(idx, channel.pan);
       });
       engine.updateMuteStates(pattern.channels.map(ch => ({ muted: ch.muted, solo: ch.solo })));
+      // The pattern knows nothing of a muted or soloed mixer group.
+      if (useMixerStore.getState().groups.length > 0) useMixerStore.getState().reapplyAllMutes();
     }
   }, [pattern]);
 

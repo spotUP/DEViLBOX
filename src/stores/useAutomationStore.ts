@@ -116,6 +116,10 @@ interface AutomationStore {
   thinCurve: (curveId: string, tolerance?: number) => void;  // Reduce point count
   humanizeCurve: (curveId: string, amount?: number) => void; // Random variation
 
+  /** The lane being edited in the pattern view (started from its name in the channel header); view state, not saved. */
+  editingLane: { channelIndex: number; parameter: string } | null;
+  setEditingLane: (lane: { channelIndex: number; parameter: string } | null) => void;
+
   // Automation recording
   recordMode: boolean;
   setRecordMode: (enabled: boolean) => void;
@@ -696,6 +700,9 @@ export const useAutomationStore = create<AutomationStore>()(
       syncCurveToTracker(curveId);
     },
 
+    editingLane: null,
+    setEditingLane: (lane) => set((state) => { state.editingLane = lane; }),
+
     // Automation recording
     recordMode: false,
 
@@ -749,6 +756,7 @@ export const useAutomationStore = create<AutomationStore>()(
         automation: {},
         channelLanes: new Map<number, ChannelLaneState>(),
         copiedCurvePoints: null,
+        editingLane: null,
         recordMode: false,
       }),
   }))

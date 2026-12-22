@@ -22,6 +22,7 @@ import type {
   TrackerWorkerReply,
   PatternSnapshot,
   PatternPreviewSnapshot,
+  TrackerLanesSnapshot,
   CursorSnapshot,
   SelectionSnapshot,
   ThemeSnapshot,
@@ -76,6 +77,7 @@ let layout: ChannelLayoutSnapshot = { offsets: [], widths: [], totalWidth: 0 };
 let playback: { row: number; smoothOffset: number; patternIndex: number; isPlaying: boolean; channelRows?: number[] } = { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false };
 let dragOver: { channelIndex: number; rowIndex: number } | null = null;
 let preview: PatternPreviewSnapshot | null = null;
+let lanes: TrackerLanesSnapshot | null = null;
 const tween = new LayoutTween({ rowHeight: ui.rowHeight, layout });
 let drawVersion = 0; // bumps whenever tween.current is rewritten, keys the scaled* memos
 const layoutHold = new LayoutHold(); // new patterns wait for their channel layout
@@ -231,6 +233,11 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
       dirty = true;
       break;
 
+    case 'lanes':
+      lanes = msg.lanes;
+      dirty = true;
+      break;
+
     case 'hitTest': {
       const result = hitTest(msg.relX, msg.relY);
       if (result) {
@@ -325,6 +332,7 @@ function renderFrame(): void {
     layout: scaledLayout(),
     dragOver,
     preview,
+    lanes,
     fade: tween.fade,
   };
   renderer.render(lastPicture);

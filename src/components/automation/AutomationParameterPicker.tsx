@@ -3,6 +3,7 @@
  * Renders as a compact button bar above each channel's automation lane area.
  */
 
+import { laneValueText } from '@/lib/automation/laneNames';
 import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAutomationStore } from '@stores';
@@ -136,6 +137,10 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
                       style={{ backgroundColor: param.color }}
                     />
                     <span className="truncate">{param.name}</span>
+                    {/* A lane held at one value is not drawn in the pattern: its value stands here. */}
+                    {curve && curve.points.every(p => p.value === curve.points[0].value) && (
+                      <span className="ml-auto font-mono text-[10px] opacity-60">{laneValueText(curve.points[0].value)}</span>
+                    )}
                     {isActive && <span className="ml-auto text-[10px] opacity-60">✓</span>}
                   </button>
                 );

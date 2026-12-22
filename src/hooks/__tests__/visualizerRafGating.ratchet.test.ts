@@ -32,7 +32,6 @@ const MIGRATED_FILES = [
   'src/components/visualization/CircularVU.tsx',
   'src/components/dj/MixerVUMeter.tsx',
   'src/components/dj/DeckScopes.tsx',
-  'src/components/automation/AutomationLaneStrip.tsx',
   'src/components/dj/DeckVisualizer.tsx',
 ];
 

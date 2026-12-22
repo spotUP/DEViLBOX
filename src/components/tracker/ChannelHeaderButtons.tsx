@@ -17,6 +17,7 @@ import {
   toggleChannelAutomationParam,
 } from '@hooks/useChannelAutomationParams';
 import { ChannelContextMenu } from './ChannelContextMenu';
+import { ChannelLaneReadout } from './ChannelLaneReadout';
 import { ChannelColorPicker } from './ChannelColorPicker';
 import type { ChannelMenuHandlers } from './useChannelMenuItems';
 import { CHANNEL_HEADER_BUTTON_CLASS, channelHeaderShowsAllButtons } from './channelHeaderFit';
@@ -106,16 +107,25 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
       <Headphones size={12} />
     </button>
   );
+  // The channel's lanes by name and value; it gives way (truncates) before the buttons do.
+  const lanes = p.automationChannelIndex !== null && (
+    <ChannelLaneReadout channelIndex={p.automationChannelIndex} patternId={p.patternId || undefined} patternLength={p.patternLength} />
+  );
   if (!channelHeaderShowsAllButtons(p.headerWidth, p.labelMinPx, p.automationChannelIndex !== null)) {
     return (
-      <div className="flex items-center gap-1 flex-shrink-0 ml-1">
-        {muteButton}
-        {soloButton}
-        <OverflowMenu {...p} />
-      </div>
+      <>
+        {lanes}
+        <div className="flex items-center gap-1 flex-shrink-0 ml-1">
+          {muteButton}
+          {soloButton}
+          <OverflowMenu {...p} />
+        </div>
+      </>
     );
   }
   return (
+    <>
+    {lanes}
     <div className="flex items-center gap-1 flex-shrink-0 ml-1">
       {p.automationChannelIndex !== null && (
         <AutomationParameterPicker inline channelIndex={p.automationChannelIndex} patternId={p.patternId || undefined} buttonTitle="Add automation lane" />
@@ -138,5 +148,6 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
         <ChevronLeft size={12} />
       </button>
     </div>
+    </>
   );
 };

@@ -129,3 +129,47 @@ export function lanePathD(
   const fill = `M 0 0 L 0 ${height} L ${last} ${height} L ${[...pts].reverse().join(' L ')} L ${first} 0 Z`;
   return { line, fill };
 }
+
+/** Samples per row of the lane drawn behind the notes (pattern grid renderers). */
+export const LANE_SAMPLES_PER_CELL = 4;
+
+/** A point spread this small is one held value, a knob position and not a movement. */
+const LANE_HELD_RANGE = 0.001;
+
+export interface LaneSamples {
+  /** True when every point holds one value: the lane is not drawn, only named with `value`. */
+  held: boolean;
+  /** The held value; for a moving lane the value at row 0. */
+  value: number;
+  /** Largest point value minus smallest. */
+  range: number;
+  /**
+   * LANE_SAMPLES_PER_CELL values per row, 0..1. A row's value sits at the middle of its cell, so
+   * the samples of row r are taken at r - 3/8, r - 1/8, r + 1/8 and r + 3/8: the middles of the
+   * four slices of that cell. Empty for a held lane.
+   */
+  samples: Float32Array;
+}
+
+const NO_SAMPLES = new Float32Array(0);
+
+/** One lane of one pattern as data. Null when the lane has no points. */
+export function sampleLane(
+  points: readonly AutomationPoint[],
+  patternLength: number,
+  mode: AutomationMode = 'curve',
+): LaneSamples | null {
+  if (points.length === 0) return null;
+  let min = points[0].value;
+  let max = min;
+  for (const p of points) { if (p.value < min) min = p.value; if (p.value > max) max = p.value; }
+  const range = max - min;
+  const at = makeLaneEvaluator(points, mode);
+  if (range <= LANE_HELD_RANGE) return { held: true, value: points[0].value, range, samples: NO_SAMPLES };
+  const n = LANE_SAMPLES_PER_CELL;
+  const samples = new Float32Array(Math.max(0, patternLength) * n);
+  for (let k = 0; k < samples.length; k++) {
+    samples[k] = Math.min(1, Math.max(0, at((k + 0.5) / n - 0.5) ?? 0));
+  }
+  return { held: false, value: at(0) ?? 0, range, samples };
+}

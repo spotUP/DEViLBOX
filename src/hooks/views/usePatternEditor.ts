@@ -20,8 +20,7 @@
  * showMacroLanes, useInstrumentStore.
  */
 
-import { AUTOMATION_LANE_WIDTH, COLLAPSED_CHANNEL_PAD, laneReserveWidth, laneChannelMask } from './automationLaneReserve';
-import { useAutomationStore } from '@stores/useAutomationStore';
+import { COLLAPSED_CHANNEL_PAD } from './automationLaneReserve';
 import { CHANNEL_PAD } from '@components/tracker/channelLayout';
 import { useRef, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -46,7 +45,6 @@ import { td3FlagBlockWidth } from '@engine/td3Step';
 // ─── Layout constants (must match PatternEditorCanvas) ───────────────────────
 const CHAR_WIDTH = 10;
 const LINE_NUMBER_WIDTH = 40;
-export { AUTOMATION_LANE_WIDTH };
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -106,8 +104,6 @@ export function usePatternEditor() {
   // ── UI / display settings ─────────────────────────────────────────────────
   const trackerZoom = useUIStore((s) => s.trackerZoom);
   const trackWidthZoom = useUIStore((s) => s.trackWidthZoom);
-  const showAutomationLanes = useUIStore((s) => s.showAutomationLanes);
-  const laneMask = useAutomationStore((s) => laneChannelMask(s, pattern?.id, pattern?.channels.length ?? 0));
   // Rows follow the scale the pattern is drawn at: the fit scale or the zoom (PatternEditorCanvas publishes it).
   const trackerScale = useUIStore((s) => s.trackerScale);
   const baseRowHeight = useThemeStore((s) => gridRowUnits(s.getCurrentTheme().layers?.font) ?? 24);
@@ -208,11 +204,9 @@ export function usePatternEditor() {
       const channel = pattern.channels[ch];
       const isCollapsed = channel?.collapsed;
       const noteCols = channel?.channelMeta?.noteCols ?? 1;
-      // Fixed lane slot per channel with a lane in use; collapsed channels hide their lanes
-      const autoLaneExtra = laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1');
 
       if (isCollapsed) {
-        const cw = noteWidth + Math.round(COLLAPSED_CHANNEL_PAD * zoomFactor) + autoLaneExtra;
+        const cw = noteWidth + Math.round(COLLAPSED_CHANNEL_PAD * zoomFactor);
         offsets.push(currentX);
         widths.push(cw);
         currentX += cw;
@@ -227,7 +221,7 @@ export function usePatternEditor() {
           + (showAcid ? Math.round(td3FlagBlockWidth(CHAR_WIDTH) * zoomFactor) : 0)
           + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0)
           + (channel?.rows[0]?.ornament !== undefined ? Math.round((CHAR_WIDTH + 4) * zoomFactor) : 0);
-        const chWidth = noteWidth + extraNoteColWidth + paramWidth + Math.round(CHANNEL_PAD * zoomFactor) + autoLaneExtra;
+        const chWidth = noteWidth + extraNoteColWidth + paramWidth + Math.round(CHANNEL_PAD * zoomFactor);
         offsets.push(currentX);
         widths.push(chWidth);
         currentX += chWidth;
@@ -240,7 +234,7 @@ export function usePatternEditor() {
       channelWidths: widths,
       totalChannelsWidth: currentX - LINE_NUMBER_WIDTH,
     };
-  }, [pattern, columnVisibility, showAutomationLanes, laneMask, trackWidthZoom]);
+  }, [pattern, columnVisibility, trackWidthZoom]);
 
   // ─────────────────────────────────────────────────────────────────────────
 

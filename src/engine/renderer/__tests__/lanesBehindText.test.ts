@@ -1,0 +1,229 @@
+/**
+ * Automation lanes are drawn behind the note text in both pattern grid renderers: their rectangles
+ * come before the text, stay inside their channel, and a collapsed channel or a lane held at one
+ * value draws none.
+ */
+import { describe, it, expect, vi } from 'vitest';
+
+vi.mock('../glyph-atlas', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../glyph-atlas')>();
+  return {
+    ...real,
+    buildGlyphAtlas: (_gl: unknown, _f: string, _s: number, rowH: number, dpr: number) => ({
+      texture: {}, lookup: new Map(), glyphLogicalWidth: 8, advance: 8, glyphLogicalHeight: rowH,
+      atlasPixelWidth: 1, atlasPixelHeight: 1, dpr,
+    }),
+  };
+});
+
+import { TrackerGLRenderer } from '../TrackerGLRenderer';
+import { TrackerCanvas2DRenderer } from '../TrackerCanvas2DRenderer';
+import { LANE_EDGE_ALPHA, LANE_FILL_ALPHA, LANE_HAIRLINE_ALPHA, LANE_EDIT_TEXT_ALPHA, laneCellRects } from '../laneRects';
+import { buildLanesSnapshot } from '@/lib/automation/laneSnapshot';
+import { laneColor } from '@/lib/automation/laneColors';
+import { parseColor } from '../glyph-atlas';
+import type { AutomationCurve } from '@typedefs/automation';
+import type { TrackerRenderInput, TrackerLanesSnapshot, ChannelLanesSnapshot } from '../worker-types';
+
+const WIDTH = 800;
+const HEIGHT = 600;
+const CH_W = 160;
+const OFFSETS = [40, 200, 360, 520];
+const ROWS = 64;
+const CUTOFF = laneColor('tb303.cutoff');
+const DECAY = laneColor('tb303.decay');
+
+let n = 0;
+const curve = (channelIndex: number, parameter: string, pairs: [number, number][]): AutomationCurve => ({
+  id: `c${n++}`, patternId: 'p0', channelIndex, parameter, mode: 'curve', interpolation: 'linear', enabled: true,
+  points: pairs.map(([row, value]) => ({ row, value })),
+});
+/** Channel 1: a cutoff sweep (the widest, so chosen), a decay sweep, a held volume. Channel 2: a cutoff sweep. */
+const CURVES = [
+  curve(1, 'tb303.cutoff', [[0, 0.1], [63, 0.9]]),
+  curve(1, 'tb303.decay', [[0, 0.4], [63, 0.6]]),
+  curve(1, 'tb303.volume', [[0, 1], [63, 1]]),
+  curve(2, 'tb303.cutoff', [[0, 0.9], [63, 0.2]]),
+];
+const lanesOf = (curves: AutomationCurve[], editing: Parameters<typeof buildLanesSnapshot>[3] = null) =>
+  buildLanesSnapshot([{ id: 'p0', length: ROWS }], curves, new Map(), editing);
+
+function input(lanes: TrackerLanesSnapshot | null, collapsed: number[] = []): TrackerRenderInput {
+  const cell = { note: 49, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+  return {
+    patterns: [{
+      id: 'p0', length: ROWS,
+      channels: OFFSETS.map((_, i) => ({ id: `c${i}`, effectCols: 2, collapsed: collapsed.includes(i), rows: Array.from({ length: ROWS }, () => cell) })),
+    }],
+    currentPatternIndex: 0, scrollX: 0,
+    cursor: { rowIndex: 32, channelIndex: 0, columnType: 'note', digitIndex: 0 },
+    selection: null,
+    playback: { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false },
+    theme: {
+      accent: '#ff0000', accentSecondary: '#00ff00', accentGlow: 'rgba(255,0,0,0.2)', rowCurrent: '#222222',
+      bg: '#000000', rowNormal: '#101010', rowHighlight: '#181818', rowSecondaryHighlight: '#202020',
+      border: '#333333', trackerBorder: '#333333', textNote: '#ffffff', textNoteActive: '#ffffff',
+      textMuted: '#888888', textInstrument: '#ffffff', textVolume: '#ffffff', textEffect: '#ffffff',
+      lineNumber: '#888888', lineNumberHighlight: '#ffffff', selection: 'rgba(0,0,255,0.3)', bookmark: '#f59e0b',
+    },
+    ui: {
+      useHex: true, blankEmpty: false, showGhostPatterns: false,
+      columnVisibility: { flag1: false, flag2: false, probability: false },
+      trackerVisualBg: false, recordMode: false, rowHeight: 24,
+      rowHighlightInterval: 4, rowSecondaryHighlightInterval: 16,
+      showBeatLabels: false, noteDisplayOffset: 0, bookmarks: [],
+    },
+    layout: { offsets: OFFSETS, widths: OFFSETS.map(() => CH_W), totalWidth: 680 },
+    dragOver: null,
+    lanes,
+  };
+}
+
+type Event = { kind: 'rect'; x: number; y: number; w: number; h: number; color: string; alpha: number }
+  | { kind: 'text'; x: number; y: number; alpha: number } | { kind: 'flushRects' } | { kind: 'flushGlyphs' };
+type Rect = Extract<Event, { kind: 'rect' }>;
+const isLane = (e: Event): e is Rect => e.kind === 'rect' && (e.color === CUTOFF || e.color === DECAY);
+const hex = (c: number[]) => `#${c.slice(0, 3).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
+
+function renderGL(opts: TrackerRenderInput): Event[] {
+  const events: Event[] = [];
+  const target: Record<string, unknown> = { canvas: { width: 0, height: 0 } };
+  const gl = new Proxy(target, {
+    get(t, prop: string) {
+      if (prop in t) return t[prop];
+      if (prop === 'getShaderParameter' || prop === 'getProgramParameter') return () => true;
+      if (/^[A-Z0-9_]+$/.test(prop)) return 1;
+      return () => ({});
+    },
+  });
+  type Internals = Record<'addRect' | 'addGlyphString' | 'flushRects' | 'flushGlyphs', (...a: never[]) => unknown>;
+  const proto = TrackerGLRenderer.prototype as unknown as Internals;
+  const real = { ...proto, addRect: proto.addRect, addGlyphString: proto.addGlyphString, flushRects: proto.flushRects, flushGlyphs: proto.flushGlyphs };
+  const wrap = <K extends keyof Internals>(k: K, note: (a: unknown[]) => Event) => {
+    proto[k] = function (this: unknown, ...a: never[]) { events.push(note(a)); return real[k].apply(this, a); };
+  };
+  wrap('addRect', (a) => { const [x, y, w, h, c] = a as [number, number, number, number, number[]]; return { kind: 'rect', x, y, w, h, color: hex(c), alpha: c[3] }; });
+  wrap('addGlyphString', (a) => ({ kind: 'text', x: a[1] as number, y: a[2] as number, alpha: (a[4] as number[])[3] }));
+  wrap('flushRects', () => ({ kind: 'flushRects' }));
+  wrap('flushGlyphs', () => ({ kind: 'flushGlyphs' }));
+  try {
+    const r = new TrackerGLRenderer({ getContext: () => gl, width: 0, height: 0 } as unknown as OffscreenCanvas);
+    r.resize(WIDTH, HEIGHT, 1);
+    r.render(opts);
+  } finally {
+    Object.assign(proto, real);
+  }
+  return events;
+}
+
+/** The 2D renderer's own channel x of channel `ch` is `gutter + OFFSETS[ch]`; returned with the events. */
+function render2D(opts: TrackerRenderInput): { events: Event[]; gutter: number } {
+  const events: Event[] = [];
+  const t: Record<string, unknown> = { canvas: { width: WIDTH, height: HEIGHT }, globalAlpha: 1, fillStyle: '' };
+  const ctx = new Proxy(t, {
+    get: (o, k) => (k in o ? o[k as string]
+      : k === 'fillRect' ? (x: number, y: number, w: number, h: number) => { events.push({ kind: 'rect', x, y, w, h, color: String(o.fillStyle), alpha: Number(o.globalAlpha) }); }
+      : k === 'fillText' ? (_s: string, x: number, y: number) => { events.push({ kind: 'text', x, y, alpha: Number(o.globalAlpha) }); }
+      : k === 'measureText' ? () => ({ width: 10 }) : () => undefined),
+    set: (o, k, v) => { o[k as string] = v; return true; },
+  });
+  const r = new TrackerCanvas2DRenderer({ width: WIDTH, height: HEIGHT, getContext: () => ctx } as unknown as HTMLCanvasElement);
+  r.render(opts);
+  // The cursor channel (0) carries the accent tint over its full height: its x is the gutter.
+  const tint = events.find((e): e is Rect => e.kind === 'rect' && e.color === '#ff0000' && e.h === HEIGHT);
+  return { events, gutter: (tint?.x ?? OFFSETS[0]) - OFFSETS[0] };
+}
+
+const inChannel = (r: Rect, ch: number, gutter = 0) => r.x >= gutter + OFFSETS[ch] && r.x + r.w <= gutter + OFFSETS[ch] + CH_W;
+
+describe('lane rectangles of one cell', () => {
+  const ch: ChannelLanesSnapshot = lanesOf(CURVES)!.p0[1]!;
+  const cell = (lanes: ChannelLanesSnapshot, row: number) => {
+    const out: { x: number; w: number; alpha: number; parameter: string }[] = [];
+    laneCellRects(lanes, row, 100, 0, CH_W, 24, 1, (x, _y, w, _h, lane, alpha) => out.push({ x, w, alpha, parameter: lane.parameter }));
+    return out;
+  };
+
+  it('uses the channel width as the value scale: a higher value reaches further right', () => {
+    const fill = (row: number) => cell(ch, row).find((r) => r.parameter === 'tb303.cutoff' && r.alpha === LANE_FILL_ALPHA)!;
+    expect(fill(60).w).toBeGreaterThan(fill(2).w + CH_W / 2);
+    for (const r of [...cell(ch, 2), ...cell(ch, 60)]) {
+      expect(r.x).toBeGreaterThanOrEqual(100);
+      expect(r.x + r.w).toBeLessThanOrEqual(100 + CH_W);
+    }
+  });
+
+  it('draws the chosen lane as fill plus edge and another lane as a thin line only', () => {
+    const rects = cell(ch, 30);
+    expect(new Set(rects.filter((r) => r.parameter === 'tb303.cutoff').map((r) => r.alpha))).toEqual(new Set([LANE_FILL_ALPHA, LANE_EDGE_ALPHA]));
+    expect(new Set(rects.filter((r) => r.parameter === 'tb303.decay').map((r) => r.alpha))).toEqual(new Set([LANE_HAIRLINE_ALPHA]));
+    expect(rects.length).toBeLessThanOrEqual(12);
+  });
+
+  it('spends two rectangles on a row the chosen lane does not move across', () => {
+    const flat = lanesOf([curve(0, 'tb303.cutoff', [[0, 0.5], [8, 0.5], [16, 1]])])!.p0[0]!;
+    expect(cell(flat, 3)).toHaveLength(2);
+  });
+});
+
+describe.each([
+  ['WebGL', (o: TrackerRenderInput) => ({ events: renderGL(o), gutter: 0 })],
+  ['Canvas2D', render2D],
+] as const)('automation lanes in the %s renderer', (name, render) => {
+  it('draws the lanes inside their own channel, the held lane not at all', () => {
+    const { events, gutter } = render(input(lanesOf(CURVES)));
+    const lanes = events.filter(isLane);
+    expect(lanes.length).toBeGreaterThan(20);
+    expect(lanes.every((r) => inChannel(r, 1, gutter) || inChannel(r, 2, gutter))).toBe(true);
+    // Decay is only on channel 1; the held volume lane has no rectangle of its own colour anywhere.
+    expect(lanes.filter((r) => r.color === DECAY).every((r) => inChannel(r, 1, gutter))).toBe(true);
+    expect(events.some((e) => e.kind === 'rect' && e.color === laneColor('tb303.volume'))).toBe(false);
+  });
+
+  it('draws every lane rectangle before the text over it', () => {
+    const { events, gutter } = render(input(lanesOf(CURVES)));
+    if (name === 'WebGL') {
+      // Rectangles and glyphs are batched: after the last lane rectangle the rectangles are flushed, then the glyphs.
+      const last = events.reduce((at, e, i) => (isLane(e) ? i : at), -1);
+      const tail = events.slice(last + 1).filter((e) => e.kind === 'flushRects' || e.kind === 'flushGlyphs').map((e) => e.kind);
+      expect(tail).toEqual(['flushRects', 'flushGlyphs']);
+      expect(events.slice(0, last).some((e) => e.kind === 'flushGlyphs')).toBe(false);
+    } else {
+      // Drawn in order: no text of a row of the channel may come before that row's lane rectangles.
+      const lanes = events.map((e, i) => ({ e, i })).filter((x): x is { e: Rect; i: number } => isLane(x.e) && inChannel(x.e, 1, gutter));
+      for (const { e, i } of lanes) {
+        const earlierText = events.slice(0, i).some((t) => t.kind === 'text'
+          && t.x >= gutter + OFFSETS[1] && t.x < gutter + OFFSETS[1] + CH_W && t.y > e.y && t.y < e.y + e.h);
+        expect(earlierText).toBe(false);
+      }
+    }
+  });
+
+  it('draws no lane on a collapsed channel', () => {
+    const { events, gutter } = render(input(lanesOf(CURVES), [1]));
+    const lanes = events.filter(isLane);
+    expect(lanes.length).toBeGreaterThan(0);
+    expect(lanes.every((r) => inChannel(r, 2, gutter))).toBe(true);
+  });
+
+  it('adds no rectangle when no lane moves', () => {
+    const held = lanesOf([curve(1, 'tb303.cutoff', [[0, 0.5], [63, 0.5]])]);
+    expect(held).toBeNull();
+    const count = (o: TrackerRenderInput) => render(o).events.filter((e) => e.kind === 'rect').length;
+    expect(count(input(held))).toBe(count(input(null)));
+  });
+
+  it('dims the note text of the channel whose lane is edited', () => {
+    const { events, gutter } = render(input(lanesOf(CURVES, { channelIndex: 1, parameter: 'tb303.cutoff' })));
+    const text = (ch: number) => events.filter((e) => e.kind === 'text' && e.x >= gutter + OFFSETS[ch] && e.x < gutter + OFFSETS[ch] + CH_W) as Extract<Event, { kind: 'text' }>[];
+    expect(text(1).length).toBeGreaterThan(0);
+    expect(Math.max(...text(1).map((t) => t.alpha))).toBeCloseTo(LANE_EDIT_TEXT_ALPHA, 6);
+    expect(Math.max(...text(2).map((t) => t.alpha))).toBe(1);
+    expect(events.filter(isLane).some((r) => r.color === DECAY)).toBe(false);
+  });
+});
+
+it('carries the lane colour to WebGL as the same colour the 2D renderer fills with', () => {
+  const lane = lanesOf(CURVES)!.p0[1]!.chosen!;
+  expect(lane.rgb).toEqual(parseColor(lane.color).slice(0, 3));
+});
