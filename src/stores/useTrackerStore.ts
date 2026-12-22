@@ -4,6 +4,7 @@
  * Cursor and selection state live in useCursorStore (extracted for performance).
  */
 
+import { isMixPatch, mixColumnsRefusal, patternMixChannels } from '@/lib/tracker/mixColumns';
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
@@ -45,8 +46,7 @@ import { hippelLinkedEdits, hippelSpansFor } from '@/engine/hippel/hippelLinkedC
 import { aonLinkedEdits } from '@/lib/import/formats/artOfNoiseGrid';
 import { buzLinkedEdits } from '@/lib/import/formats/buzGrid';
 import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
-import { sunVoxPatternEvent } from '@/lib/song/sunvoxTimeline';
-import type { SunVoxEngine as SunVoxEngineType } from '@engine/sunvox/SunVoxEngine';
+import { sunVoxEventWrites, sunVoxLinkedEdits, sunVoxPatternEvent, type SunVoxEventWrite } from '@/lib/song/sunvoxTimeline';
 import { isCoSo } from '@/engine/hippel/rebuildHippelModule';
 import { moduleHeldIn } from '@/engine/formatFileDataFields';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
@@ -403,6 +403,14 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row, fmt.fileSubsongs?.current ?? 0);
 }
 
+/** A song with pan or send values shows those columns, so what is heard can be seen and edited. */
+function showMixColumnsFor(patterns: Pattern[]): void {
+  const used = [...patternMixChannels(patterns).values()];
+  const vis = useEditorStore.getState().columnVisibility;
+  const show = Object.fromEntries((['mixPan', 'sendA', 'sendB'] as const).filter((c) => !vis[c] && used.some((u) => u[c])).map((c) => [c, true]));
+  if (Object.keys(show).length > 0) useEditorStore.getState().setColumnVisibility(show);
+}
+
 /**
  * Cells that carry TD-3 step commands show the four flag columns: the cursor only steps into
  * visible columns, so flags written while hidden (a loaded song, the Acid Generator) were unreachable.
@@ -508,7 +516,9 @@ function pushEditAction(
     : aonModule ? aonLinkedEdits(new Uint8Array(aonModule), patternIndex, before, after, useTrackerStore.getState().patterns)
     : buzModule ? buzLinkedEdits(new Uint8Array(buzModule), patternIndex, before, after, useTrackerStore.getState().patterns)
     // A layout whose stored pattern plays at several song positions (Composer 669): grid cells with one file offset are one cell.
-    : (fmt.uadePatternLayout ?? fmt.uadeVariableLayout) && !UNLINKED_EDITS.has(type) ? sharedCellEdits((fmt.uadePatternLayout ?? fmt.uadeVariableLayout)!, patternIndex, before, after, useTrackerStore.getState().patterns) : [];
+    : (fmt.uadePatternLayout ?? fmt.uadeVariableLayout) && !UNLINKED_EDITS.has(type) ? sharedCellEdits((fmt.uadePatternLayout ?? fmt.uadeVariableLayout)!, patternIndex, before, after, useTrackerStore.getState().patterns)
+    // SunVox: a cloned pattern shares its events with its parent, row shifts included.
+    : sunVoxLinkedEdits(patternIndex, before, after, useTrackerStore.getState().patterns);
   if (linked.length === 0) { history.pushAction(type, description, patternIndex, before, after); return; }
   const others = [...new Set(linked.map((e) => e.pattern))];
   const befores = new Map(others.map((p) => [p, structuredClone(useTrackerStore.getState().patterns[p])]));
@@ -520,7 +530,7 @@ function pushEditAction(
   });
   const patterns = useTrackerStore.getState().patterns;
   history.pushMultiAction(type, description, [
-    { patternIndex, before, after },
+    { patternIndex, before, after: patterns[patternIndex] },
     ...others.filter((p) => p !== patternIndex).map((p) => ({ patternIndex: p, before: befores.get(p)!, after: patterns[p] })),
   ]);
   sendCellEdits(linked.map((e) => ({ pattern: e.pattern, row: e.row, channel: e.channel, cell: patterns[e.pattern].channels[e.channel].rows[e.row] })));
@@ -562,6 +572,7 @@ function syncBulkEdit(
 
   // The changed cells to the engine playing the song (native replayer or UADE).
   sendCellEdits(changedCells(patternIndex, pattern, before));
+  if (before) sendSunVoxEvents(sunVoxEventWrites(before, pattern));
 
   // MusicLine / PumaTracker / Symphonie (debounced re-export)
   debouncedWasmEngineReexport();
@@ -1021,13 +1032,22 @@ function resetChannelMismatchWarnings() {
   _warnedMismatches.clear();
 }
 
-/** Write an edited cell to the SunVox pattern, track and line it was read from. */
-function writeSunVoxCell(
-  engine: SunVoxEngineType, handle: number, channel: ChannelData | undefined, row: number,
-  cell: TrackerCell, changed: Partial<TrackerCell>,
-): void {
-  const ev = sunVoxPatternEvent(channel?.channelMeta?.sunvoxSource, row, cell, changed);
-  if (ev) engine.setPatternEvent(handle, ev.pat, ev.track, ev.line, ev.nn, ev.vv, ev.mm, ev.ccee, ev.xxyy);
+/**
+ * Write edited events to the SunVox project that plays.
+ *
+ * Reached by dynamic import rather than a static one: SunVoxModularSynth
+ * reads this store, so a static import would close a module-graph cycle.
+ */
+function sendSunVoxEvents(events: readonly SunVoxEventWrite[]): void {
+  if (events.length === 0) return;
+  void import('../engine/sunvox-modular/SunVoxModularSynth').then(async ({ getSharedSunVoxHandle }) => {
+    const handle = getSharedSunVoxHandle();
+    if (handle < 0) return;
+    const { SunVoxEngine } = await import('@engine/sunvox/SunVoxEngine');
+    if (!SunVoxEngine.hasInstance()) return;
+    const engine = SunVoxEngine.getInstance();
+    for (const ev of events) engine.setPatternEvent(handle, ev.pat, ev.track, ev.line, ev.nn, ev.vv, ev.mm, ev.ccee, ev.xxyy);
+  }).catch(() => { /* SunVox not active */ });
 }
 
 /**
@@ -1090,6 +1110,17 @@ export const useTrackerStore = create<TrackerStore>()(
       }),
 
     setCell: (channelIndex, rowIndex, update, targetPattern) => {
+      // Pan and sends belong to the mixer, not to the song's format: no format limit, layout or player sees them.
+      if (isMixPatch(update)) {
+        const refusal = mixColumnsRefusal(useFormatStore.getState().editorMode);
+        if (refusal) { notify.warning(refusal); return; }
+        const target = targetPattern ?? get().currentPatternIndex;
+        const before = get().patterns[target];
+        if (!before) return;
+        set((state) => { setCellInPattern(state.patterns[target], channelIndex, rowIndex, update); });
+        pushEditAction('EDIT_CELL', 'Edit cell', target, before, get().patterns[target]);
+        return;
+      }
       if (cosoRefusesNote(update)) return;
       const patternIndex = targetPattern ?? get().currentPatternIndex;
       // Format limits, same check as typed entry: refused fields are not written, ranged ones clamp.
@@ -1181,25 +1212,12 @@ export const useTrackerStore = create<TrackerStore>()(
           }
         }
       } catch { /* SunTronic not active */ }
-      // Sync edit to SunVox WASM sequencer if active.
-      //
-      // Reached by dynamic import rather than a static one: SunVoxModularSynth
-      // reads this store, so a static import would close a module-graph cycle
-      // for no gain — the work below is already asynchronous. It used to be a
-      // CommonJS call, which throws in the browser bundle, so no cell edit has
-      // ever reached the SunVox sequencer.
+      // Sync edit to the SunVox sequencer if active.
       {
-        const fullCell = get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex];
-        if (fullCell) {
-          void import('../engine/sunvox-modular/SunVoxModularSynth').then(({ getSharedSunVoxHandle }) => {
-            const handle = getSharedSunVoxHandle();
-            if (handle < 0) return;
-            return import('@engine/sunvox/SunVoxEngine').then(({ SunVoxEngine }) => {
-              if (!SunVoxEngine.hasInstance()) return;
-              writeSunVoxCell(SunVoxEngine.getInstance(), handle, get().patterns[patternIndex]?.channels[channelIndex], rowIndex, fullCell, cellUpdate);
-            });
-          }).catch(() => { /* SunVox not active */ });
-        }
+        const channel = get().patterns[patternIndex]?.channels[channelIndex];
+        const cell = channel?.rows[rowIndex];
+        const event = cell && sunVoxPatternEvent(channel.channelMeta?.sunvoxSource, rowIndex, cell, cellUpdate);
+        if (event) sendSunVoxEvents([event]);
       }
       // HivelyTracker / AHX: route the grid edit through the Hively editor's
       // own path (native track step + HivelyEngine.setTrackStep + projection
@@ -1298,16 +1316,11 @@ export const useTrackerStore = create<TrackerStore>()(
         const clearedCell = get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex];
         if (clearedCell) sendCellEdits([{ pattern: patternIndex, row: rowIndex, channel: channelIndex, cell: clearedCell }]);
       }
-      // Sync clear to SunVox WASM sequencer if active. Dynamic import for the
-      // same reason as the edit path above.
-      void import('../engine/sunvox-modular/SunVoxModularSynth').then(({ getSharedSunVoxHandle }) => {
-        const handle = getSharedSunVoxHandle();
-        if (handle < 0) return;
-        return import('@engine/sunvox/SunVoxEngine').then(({ SunVoxEngine }) => {
-          if (!SunVoxEngine.hasInstance()) return;
-          writeSunVoxCell(SunVoxEngine.getInstance(), handle, get().patterns[patternIndex]?.channels[channelIndex], rowIndex, EMPTY_CELL, EMPTY_CELL);
-        });
-      }).catch(() => { /* SunVox not active */ });
+      // Sync clear to the SunVox sequencer if active: every field, a value the grid cannot show included.
+      {
+        const event = sunVoxPatternEvent(get().patterns[patternIndex]?.channels[channelIndex]?.channelMeta?.sunvoxSource, rowIndex, EMPTY_CELL, EMPTY_CELL);
+        if (event) sendSunVoxEvents([event]);
+      }
       // Sync note clear to SunTronic pool block and re-project display grid.
       // A cleared note is note 0 (rest); applySunNoteEdit maps editedNote<=0 → pool 0.
       // Provenance captured before the clear (clearCellInPattern discards those fields).
@@ -2409,6 +2422,7 @@ export const useTrackerStore = create<TrackerStore>()(
       if (beforePattern) refuseUnstorableCells(patternIndex, beforePattern);
       const after = get().patterns[patternIndex];
       if (after) showTd3FlagColumnsFor([after]);
+      if (after) showMixColumnsFor([after]);
     },
 
     setOverlayChannelRows: (channelIndex, rows) =>
@@ -2692,6 +2706,7 @@ export const useTrackerStore = create<TrackerStore>()(
         useTransportStore.getState().setCurrentRow(0);
         useMixerStore.getState().resetMuteState(Math.max(...patterns.map((p) => p.channels.length)));
         showTd3FlagColumnsFor(patterns);
+        showMixColumnsFor(patterns);
         // Auto-name channels after the import chain settles. Fires on
         // every loadPatterns call but is safely idempotent — the helper
         // skips names that are neither placeholders nor role words, so user renames and

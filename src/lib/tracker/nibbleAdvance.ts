@@ -42,6 +42,9 @@ const NIBBLE_COUNTS: Record<string, number> = {
   flag2: 1,
   flag3: 1,
   flag4: 1,
+  mixPan: 2,
+  sendA: 2,
+  sendB: 2,
 };
 
 /** The profile's move for one keystroke; columns the profiles do not cover use the default profile's generic rule. */

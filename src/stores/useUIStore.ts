@@ -59,7 +59,7 @@ export type ModalId =
 
 export type StartupJingleStage = 'off' | 'awaiting-gesture' | 'playing' | 'done';
 
-export type TrackerViewMode = 'tracker' | 'grid' | 'pianoroll' | 'matrix' | 'sunvox' | 'dj' | 'drumpad' | 'vj';
+export type TrackerViewMode = 'tracker' | 'grid' | 'pianoroll' | 'matrix' | 'dj' | 'drumpad' | 'vj';
 
 export type DialogCommand =
   | 'interpolate-volume'

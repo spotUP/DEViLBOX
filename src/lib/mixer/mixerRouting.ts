@@ -4,6 +4,7 @@
  *
  * Groups feed the master only, so a routing loop cannot be expressed.
  */
+import type { MixUse } from '@/lib/tracker/mixColumns';
 import type { EffectConfig } from '@typedefs/instrument';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
 import { chainLatency } from './effectLatency';
@@ -105,16 +106,22 @@ export interface SlotRoute {
   /** Delay in front of the inserts, and behind them, seconds. */
   preDelay: number;
   postDelay: number;
+  /** The slot has a panner for the pattern's pan column. Absent without one. */
+  pan?: true;
 }
 
 /** Routes for the channels that need one. Empty for a mixer that uses no groups, sends or compensation. */
-export function slotRoutes(m: AlignableMixer, sampleRate: number): Map<number, SlotRoute> {
+export function slotRoutes(m: AlignableMixer, sampleRate: number, cells: ReadonlyMap<number, MixUse> = new Map()): Map<number, SlotRoute> {
   const a = computeAlignment(m, sampleRate);
   const routes = new Map<number, SlotRoute>();
   m.channels.forEach((c, ch) => {
     const group = c.outputGroup ?? null;
-    const route = { group, sends: c.sendLevels.some((l) => l > 0), preDelay: a.channels[ch], postDelay: group === null ? a.direct : 0 };
-    if (group !== null || route.sends || route.preDelay > 0 || route.postDelay > 0) routes.set(ch, route);
+    const cell = cells.get(ch);
+    const route: SlotRoute = {
+      group, sends: c.sendLevels.some((l) => l > 0) || !!(cell?.sendA || cell?.sendB), preDelay: a.channels[ch], postDelay: group === null ? a.direct : 0,
+      ...(cell?.mixPan && { pan: true as const }),
+    };
+    if (group !== null || route.sends || route.pan || route.preDelay > 0 || route.postDelay > 0) routes.set(ch, route);
   });
   return routes;
 }

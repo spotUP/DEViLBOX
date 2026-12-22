@@ -10,6 +10,7 @@
  * number and guarantees copy/cut/paste agree by construction.
  */
 
+import { isMixColumn } from './mixColumns';
 import type { CursorPosition } from '@typedefs';
 
 type ColumnType = CursorPosition['columnType'];
@@ -30,7 +31,7 @@ export const SPARSE_COLUMN_LIMIT = 10;
 export function isFullCellSelection(
   columnTypes: ColumnType[] | undefined,
 ): boolean {
-  return !columnTypes || columnTypes.length === 0 || columnTypes.length > SPARSE_COLUMN_LIMIT;
+  return !columnTypes || columnTypes.length === 0 || columnTypes.filter((c) => !isMixColumn(c)).length > SPARSE_COLUMN_LIMIT;
 }
 
 /**

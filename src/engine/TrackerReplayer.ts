@@ -13,6 +13,7 @@
  * Format-specific behavior is handled by effect handlers.
  */
 
+import { patternMixFollower } from './patternMixFollower';
 import { td3StepFlags } from './td3Step';
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
 import { breakRow, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
@@ -81,7 +82,7 @@ import {
   OCTAVE_UP, PERIOD_TABLE,
   NOTE_STRING_MAP,
   GROOVE_MAP,
-  xmNoteToNoteName, periodToNoteName,
+  NOTE_NAMES_CLEAN, xmNoteToNoteName, periodToNoteName,
   getGrooveOffset, getGrooveVelocity,
 } from './replayer/PeriodTables';
 import {
@@ -717,6 +718,7 @@ import { isTrackerScratchCommand } from './dj/DJScratchEngine';
 import { heldModuleBytes } from './formatFileDataFields';
 import { instrumentChannelUsage } from '@/lib/song/instrumentChannelUsage';
 import { sunVoxPositionToLine } from '@/lib/song/sunvoxTimeline';
+import { sunVoxNotesThroughMultiSynth } from '@engine/sunvox-modular/songNoteRoutes';
 
 export class TrackerReplayer {
   // Song data
@@ -978,6 +980,8 @@ export class TrackerReplayer {
   private _mlPositionUnsub: (() => void) | null = null;
   private _klysPositionUnsub: (() => void) | null = null;
   private _scPositionUnsub: (() => void) | null = null;
+  /** Per channel, the synth notes a SunVox MultiSynth passed on and nothing has ended yet. */
+  private _sunvoxRouted = new Map<number, { config: InstrumentConfig; note: string }[]>();
   /** SunVox plays the song and its reported line drives the playhead. */
   private _sunvoxClock: { engine: import('./sunvox/SunVoxEngine').SunVoxEngine; unsubscribe: () => void } | null = null;
   // Composite UADE cleanup returned by UADEEngine.subscribeToCoordinator;
@@ -1443,6 +1447,24 @@ export class TrackerReplayer {
   }
 
   /**
+   * The row's pan and send columns, when the row is heard. A clock that runs ahead waits for its row; once a registry
+   * engine reports its own rows, those (publishEngineRow) are the clock and the scheduler's are not.
+   */
+  private followMixColumns(time?: number): void {
+    if (this.isDJDeck || !this.song || !patternMixFollower.needed()) return;
+    const { songPositions } = this.song;
+    const { songPos, pattPos } = this;
+    const gen = this._playGeneration;
+    const follow = (): void => {
+      if (gen !== this._playGeneration || !this.playing || (this._engineRowMeters && this._lastEngineMeterRow >= 0)) return;
+      patternMixFollower.follow(songPositions, songPos, pattPos);
+    };
+    const ahead = time === undefined ? 0 : time - Tone.getContext().rawContext.currentTime;
+    if (ahead > 0.005) setTimeout(follow, ahead * 1000);
+    else follow();
+  }
+
+  /**
    * Drive the automation player for the current row. Called from
    * coordinator.dispatchEnginePosition for WASM-backed formats so curve
    * automation applies at row boundaries without the TS scheduler running.
@@ -1450,6 +1472,7 @@ export class TrackerReplayer {
    */
   private applyAutomationForRow(timing?: { time: number; duration: number }): void {
     if (!this.song) return;
+    this.followMixColumns(timing?.time);
     const ap = getAutomationPlayer();
     const curPattern = this.song.patterns[this.song.songPositions[this.songPos]];
     if (!curPattern) return;
@@ -1536,6 +1559,7 @@ export class TrackerReplayer {
     // Play Pattern loads a one-entry order: an engine position past it keeps the scheduler's.
     const pos = songPos < this.song.songPositions.length ? songPos : this.songPos;
     this.onRowChange?.(row, this.song.songPositions[pos] ?? 0, pos);
+    if (!this.isDJDeck) patternMixFollower.follow(this.song.songPositions, pos, row);
   }
 
   /**
@@ -1638,6 +1662,10 @@ export class TrackerReplayer {
 
       const wasPlayingSynth = chanInst && this._replacedInstruments.has(chanInst);
 
+      // A SunVox track sounds one note at a time: the next note or note-off ends what the last one started.
+      const isSunVox = !!livePattern.channels[ch].channelMeta?.sunvoxSource;
+      if (isSunVox && (row.note === 97 || (isPitchedNote(row.note) && rowInst))) this.releaseSunVoxRouted(ch, time);
+
       // Case 1: Row triggers a NON-replaced instrument → release synth, let libopenmpt play
       if (isPitchedNote(row.note) && rowInst && !this._replacedInstruments.has(rowInst)) {
         if (wasPlayingSynth) {
@@ -1650,6 +1678,7 @@ export class TrackerReplayer {
           channel.instrument = null;
           channel.previousTieFlag = false;
         }
+        if (isSunVox) this.playSunVoxRoutedNotes(ch, row, rowInst - 1, time);
         continue;
       }
 
@@ -1702,6 +1731,36 @@ export class TrackerReplayer {
     // as silence). The synth plays on top of the original sample. This is
     // acceptable until the OpenMPT core engine migration (Phase 2+) where
     // libopenmpt becomes the soundlib and we can silence samples directly.
+  }
+
+  /**
+   * SunVox song: a note on a MultiSynth sounds on the modules behind it, so on every swapped synth among them. The
+   * SunVox engine plays the modules that are not swapped.
+   */
+  private playSunVoxRoutedNotes(ch: number, row: TrackerCell, moduleId: number, time: number): void {
+    if (this.isChannelMuted(ch)) return;
+    const engine = getToneEngine();
+    const voices: { config: InstrumentConfig; note: string }[] = [];
+    for (const { moduleId: target, note, velocity } of sunVoxNotesThroughMultiSynth(moduleId, row.note, row.volume ?? 0)) {
+      const config = [...this.instrumentMap.values()].find((i) =>
+        i.sunvox?.isSong && i.sunvox.noteTargetModuleId === target && this._replacedInstruments.has(i.id));
+      if (!config) continue;
+      const midi = note + 11;
+      const name = `${NOTE_NAMES_CLEAN[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+      // Past the first voice: note action 1 (continue), or this note would cut the voices of the same cell.
+      engine.triggerNote(config.id, name, this.synthGateSeconds(config, false), time, velocity, config,
+        false, false, ch, undefined, undefined, voices.length > 0 ? 1 : 0);
+      if (voices.length === 0) this.scheduleChannelMeter(ch, velocity, time + 0.03);
+      voices.push({ config, note: name });
+    }
+    if (voices.length > 0) this._sunvoxRouted.set(ch, voices);
+  }
+
+  private releaseSunVoxRouted(ch: number, time: number): void {
+    for (const { config, note } of this._sunvoxRouted.get(ch) ?? []) {
+      getToneEngine().triggerNoteRelease(config.id, note, time, config, ch);
+    }
+    this._sunvoxRouted.delete(ch);
   }
 
   /**
@@ -3092,6 +3151,7 @@ export class TrackerReplayer {
     }
 
     this.playing = true;
+    if (!this.isDJDeck) patternMixFollower.begin(() => this._suppressNotes);
 
     // ── Universal hybrid playback setup (ALL formats) ──────────────────────
     // Rebuild _replacedInstruments from current instrument store state: every
@@ -3600,6 +3660,7 @@ export class TrackerReplayer {
     }
 
     this.playing = false;
+    if (!this.isDJDeck) patternMixFollower.reset();
     this._playGeneration++; // Invalidate any in-flight async play()
     if (!this.isDJDeck && this._engineRowMeters) this.driveMetersFromEngineRows(false);
 
@@ -3735,6 +3796,7 @@ export class TrackerReplayer {
     // Stop all channels (release synth notes + stop sample players)
     for (let i = 0; i < this.channels.length; i++) {
       this.stopChannel(this.channels[i], i);
+      this.releaseSunVoxRouted(i, 0);
     }
 
     // Hybrid notes wait up to HYBRID_LOOKAHEAD_SEC in the synth's own queue (DB-303 worklet

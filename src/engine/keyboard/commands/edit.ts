@@ -27,6 +27,7 @@ export function clearFieldAtCursor(): void {
     case 'effTyp': case 'effParam': setCell(ch, row, { effTyp: 0, eff: 0, effect: '' }); break;
     case 'effTyp2': case 'effParam2': setCell(ch, row, { effTyp2: 0, eff2: 0, effect2: '' }); break;
     case 'probability': setCell(ch, row, { probability: undefined }); break;
+    case 'mixPan': case 'sendA': case 'sendB': setCell(ch, row, { [cursor.columnType]: undefined }); break;
     default: setCell(ch, row, { [cursor.columnType]: 0 });
   }
 }

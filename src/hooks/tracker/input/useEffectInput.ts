@@ -4,6 +4,7 @@
  * effect2 type/param, flag columns, and probability column.
  */
 
+import { isMixColumn } from '@/lib/tracker/mixColumns';
 import { getColumnField } from '@/lib/tracker/noteColumns';
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
 import { useCallback, useMemo } from 'react';
@@ -19,6 +20,7 @@ import {
 } from './inputConstants';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { effectNotationOf, furnaceEffectTypeAfterDigit } from '@lib/tracker/effectNotation';
+import { SUNVOX_MAX_VELOCITY } from '@lib/song/sunvoxTimeline';
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
@@ -92,7 +94,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
           newValue = (currentValue & 0xF0) | hexDigit;
         }
 
-        newValue = limitedEntry('instrument', Math.min(128, newValue)) ?? newValue;
+        newValue = limitedEntry('instrument', Math.min(pattern.channels[cursorRef.current.channelIndex].channelMeta?.sunvoxSource ? 0xff : 128, newValue)) ?? newValue;
         setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { instrument: newValue });
         applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
         return true;
@@ -116,7 +118,9 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         e.preventDefault();
         const current = currentCell.volume || 0;
         const hexDigit = parseInt(key, 16);
-        const next = cursorRef.current.digitIndex === 0 ? (hexDigit << 4) | (current & 0x0f) : (current & 0xf0) | hexDigit;
+        const typed = cursorRef.current.digitIndex === 0 ? (hexDigit << 4) | (current & 0x0f) : (current & 0xf0) | hexDigit;
+        // A SunVox velocity ends at 81; the player writes no higher one, so the grid shows none.
+        const next = pattern.channels[cursorRef.current.channelIndex].channelMeta?.sunvoxSource ? Math.min(SUNVOX_MAX_VELOCITY, typed) : typed;
         setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { volume: next });
         applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
         return true;
@@ -296,6 +300,20 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
           effect2: effectString
         });
         applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
+        return true;
+      }
+
+      // ---------- MIX COLUMNS (pan, send A, send B): two hex digits ----------
+      const mixCol = cursorRef.current.columnType;
+      if (isMixColumn(mixCol) && /^[0-9a-f]$/i.test(key)) {
+        e.preventDefault();
+        const digit = parseInt(key, 16);
+        const value = currentCell[mixCol] ?? 0;
+        const { digitIndex } = cursorRef.current;
+        setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, {
+          [mixCol]: digitIndex === 0 ? (digit << 4) | (value & 0x0f) : (value & 0xf0) | digit,
+        });
+        applyEntryAdvance(mixCol, digitIndex);
         return true;
       }
 

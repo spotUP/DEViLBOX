@@ -69,6 +69,9 @@ export interface CellSnapshot {
   flag4?: number;
   probability?: number;
   ornament?: number;
+  mixPan?: number;
+  sendA?: number;
+  sendB?: number;
   params?: number[];
   /** Drawn with an accent background (format order matrix: position uses the selected pattern). */
   highlight?: boolean;
@@ -139,6 +142,9 @@ export interface ColumnVisibility {
   flag3?: boolean;
   flag4?: boolean;
   probability: boolean;
+  mixPan?: boolean;
+  sendA?: boolean;
+  sendB?: boolean;
 }
 
 export interface UIStateSnapshot {

@@ -5,13 +5,18 @@
  * Rows before line 0 exist in the file and are kept.
  */
 import type { SunVoxNoteEvent, SunVoxPatternData } from '@/engine/sunvox/SunVoxEngine';
-import type { TrackerCell } from '@/types';
+import type { Pattern, TrackerCell } from '@/types';
 
 const NOTE_OFF_SUNVOX = 128;
 const NOTE_OFF_CELL = 97;
+/** Velocity column: 0 = empty, 1..129 (81 hex) = velocity 0..128. */
+export const SUNVOX_MAX_VELOCITY = 129;
 
-/** Where a channel's rows live in the SunVox project: row r is line `line + r` of `track`, up to `lines`. */
-export interface SunVoxSource { pattern: number; track: number; line: number; lines: number }
+/**
+ * Where a channel's rows live in the SunVox project: row r is line `line + r` of `track`, up to `lines`.
+ * `data` is the pattern that holds the events: a clone shares them with the pattern it was cloned from.
+ */
+export interface SunVoxSource { pattern: number; track: number; line: number; lines: number; data?: number }
 
 export interface SunVoxSlice {
   /** The song line of row 0. */
@@ -51,7 +56,7 @@ export function sliceSunVoxTimeline(patterns: readonly SunVoxPatternData[]): Sun
         if (!p || track >= p.tracks) return null;
         const line = start - p.x;
         return {
-          source: { pattern: p.patIndex, track, line, lines: p.lines },
+          source: { pattern: p.patIndex, track, line, lines: p.lines, data: p.cloneOf >= 0 ? p.cloneOf : p.patIndex },
           events: p.notes[track].slice(line, line + end - start),
         };
       })),
@@ -107,21 +112,71 @@ export function countSunVoxEventsNotShown(patterns: readonly SunVoxPatternData[]
   return patterns.flatMap((p) => p.notes.flat()).filter((ev) => !sunVoxNoteFitsCell(ev.note) || ev.module + 1 > 0xff).length;
 }
 
+export interface SunVoxEventWrite { pat: number; track: number; line: number; nn: number; vv: number; mm: number; ccee: number; xxyy: number }
+
 /**
  * The sv_set_pattern_event arguments for an edited cell, or null when the row lies outside the SunVox
  * pattern. Only the fields the edit changed are written; -1 leaves the project's own value alone.
  */
 export function sunVoxPatternEvent(
   source: SunVoxSource | undefined, row: number, cell: TrackerCell, changed: Partial<TrackerCell>,
-): { pat: number; track: number; line: number; nn: number; vv: number; mm: number; ccee: number; xxyy: number } | null {
+): SunVoxEventWrite | null {
   if (!source || source.line + row >= source.lines) return null;
   const effect = ['effTyp', 'eff', 'effTyp2', 'eff2'].some((k) => k in changed);
   return {
     pat: source.pattern, track: source.track, line: source.line + row,
     nn: 'note' in changed ? (cell.note === NOTE_OFF_CELL ? NOTE_OFF_SUNVOX : cell.note) : -1,
-    vv: 'volume' in changed ? Math.min(129, Math.max(0, cell.volume)) : -1,
+    vv: 'volume' in changed ? Math.min(SUNVOX_MAX_VELOCITY, Math.max(0, cell.volume)) : -1,
     mm: 'instrument' in changed ? cell.instrument : -1,
     ccee: effect ? ((cell.effTyp & 0xff) << 8) | (cell.eff & 0xff) : -1,
     xxyy: effect ? (((cell.effTyp2 ?? 0) & 0xff) << 8) | ((cell.eff2 ?? 0) & 0xff) : -1,
   };
+}
+
+const EVENT_FIELDS = ['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'] as const;
+type SunVoxFields = Partial<Pick<TrackerCell, (typeof EVENT_FIELDS)[number]>>;
+
+/** The cells inside a SunVox pattern that an edit changed, each with only the fields that differ. */
+function changedSunVoxCells(before: Pattern, after: Pattern) {
+  return after.channels.flatMap((channel, c) => {
+    const source = channel.channelMeta?.sunvoxSource;
+    const old = before.channels[c];
+    // A channel that was moved brings its own SunVox track along: its cells did not change.
+    if (!source || old?.id !== channel.id) return [];
+    return channel.rows.flatMap((cell, row) => {
+      const was = old.rows[row];
+      if (!was || was === cell || source.line + row >= source.lines) return [];
+      const values: SunVoxFields = {};
+      for (const field of EVENT_FIELDS) if ((was[field] ?? 0) !== (cell[field] ?? 0)) values[field] = cell[field] ?? 0;
+      return Object.keys(values).length > 0 ? [{ source, channel: c, row, cell, values }] : [];
+    });
+  });
+}
+
+/** Every event a pattern edit (paste, transpose, insert row, undo ...) changes in the SunVox project. */
+export function sunVoxEventWrites(before: Pattern, after: Pattern): SunVoxEventWrite[] {
+  return changedSunVoxCells(before, after).flatMap(({ source, row, cell, values }) => sunVoxPatternEvent(source, row, cell, values) ?? []);
+}
+
+/** The other grid cells that show an event the edit changed: those of the pattern's clones. */
+export function sunVoxLinkedEdits(
+  patternIndex: number, before: Pattern, after: Pattern, patterns: readonly Pattern[],
+): { pattern: number; row: number; channel: number; values: SunVoxFields }[] {
+  const eventKey = (s: SunVoxSource, row: number) => `${s.data ?? s.pattern}:${s.track}:${s.line + row}`;
+  // One value per event: an edit over two clones at once leaves the value written last, as it does in SunVox.
+  const edited = new Map<string, SunVoxFields>();
+  for (const { source, row, values } of changedSunVoxCells(before, after)) {
+    const key = eventKey(source, row);
+    edited.set(key, { ...edited.get(key), ...values });
+  }
+  if (edited.size === 0) return [];
+  return patterns.flatMap((p, pattern) => (pattern === patternIndex ? after : p).channels.flatMap((channel, c) => {
+    const source = channel.channelMeta?.sunvoxSource;
+    if (!source) return [];
+    return channel.rows.flatMap((cell, row) => {
+      const values = source.line + row < source.lines ? edited.get(eventKey(source, row)) : undefined;
+      const differs = values && EVENT_FIELDS.some((f) => values[f] !== undefined && values[f] !== (cell[f] ?? 0));
+      return differs ? [{ pattern, row, channel: c, values }] : [];
+    });
+  }));
 }

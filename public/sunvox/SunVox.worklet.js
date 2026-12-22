@@ -196,6 +196,17 @@ class SunVoxProcessor extends AudioWorkletProcessor {
     };
   }
 
+  _readCurve(handle, moduleId, curve, length) {
+    const m = this.svlib;
+    const ptr = m._malloc(length * 4);
+    try {
+      m._sv_module_curve(handle, moduleId, curve, ptr, length, 0);
+      return Array.from(new Float32Array(m.HEAPU8.buffer, ptr, length));
+    } finally {
+      m._free(ptr);
+    }
+  }
+
   async handleMessage(data) {
     const m = this.svlib;
 
@@ -709,7 +720,10 @@ class SunVoxProcessor extends AudioWorkletProcessor {
           const ctlCount = Math.min(m._sv_get_number_of_module_ctls(data.handle, i), 32);
           const controls = [];
           for (let c = 0; c < ctlCount; c++) controls.push(this._readCtl(data.handle, i, c));
-          graphModules.push({ id: i, name, typeName, flags, inputs, outputs, controls });
+          // A MultiSynth passes notes on through its curves: note to velocity, velocity to velocity, note to pitch.
+          const curves = typeName === 'MultiSynth'
+            ? [128, 257, 128].map((length, c) => this._readCurve(data.handle, i, c, length)) : undefined;
+          graphModules.push({ id: i, name, typeName, flags, inputs, outputs, controls, curves });
         }
         this.port.postMessage({ type: 'moduleGraph', handle: data.handle, modules: graphModules });
         break;

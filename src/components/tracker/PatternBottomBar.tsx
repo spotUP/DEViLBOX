@@ -4,6 +4,9 @@
  * edit step, octave, column visibility, paste mode/mask.
  */
 
+import { isMixColumn, mixColumnsRefusal } from '@/lib/tracker/mixColumns';
+import { notify } from '@stores/useNotificationStore';
+import { useFormatStore } from '@stores/useFormatStore';
 import React from 'react';
 import { useEditorStore, MASK_NOTE, MASK_INSTRUMENT, MASK_VOLUME, MASK_EFFECT, MASK_EFFECT2 } from '@stores/useEditorStore';
 import { ChevronUp, ChevronDown } from 'lucide-react';
@@ -25,6 +28,9 @@ const COLUMN_TOGGLES: { key: keyof ColumnVisibility; label: string; title: strin
   { key: 'effect', label: 'Fx1', title: 'Effect column' },
   { key: 'effect2', label: 'Fx2', title: 'Effect 2 column' },
   { key: 'probability', label: 'Prb', title: 'Probability column' },
+  { key: 'mixPan', label: 'Pan', title: 'Pan column (00 left, 80 centre, FF right)' },
+  { key: 'sendA', label: 'SdA', title: 'Send A column (send bus 1)' },
+  { key: 'sendB', label: 'SdB', title: 'Send B column (send bus 2)' },
 ];
 
 export const PatternBottomBar: React.FC = () => {
@@ -116,7 +122,11 @@ export const PatternBottomBar: React.FC = () => {
         {COLUMN_TOGGLES.filter(({ key }) => formatColumns[key] !== false).map(({ key, label, title }) => (
           <Button variant="default" size="sm"
             key={key}
-            onClick={() => setColumnVisibility({ [key]: !columnVisibility[key] })}
+            onClick={() => {
+              const refusal = isMixColumn(key) ? mixColumnsRefusal(useFormatStore.getState().editorMode) : null;
+              if (refusal && !columnVisibility[key]) notify.warning(refusal);
+              else setColumnVisibility({ [key]: !columnVisibility[key] });
+            }}
             className={`font-mono ${
               columnVisibility[key]
                 ? 'bg-accent-primary/25 text-accent-primary'

@@ -20,6 +20,7 @@
  * showMacroLanes, useInstrumentStore.
  */
 
+import { mixBlockWidth } from '@/lib/tracker/mixColumns';
 import { COLLAPSED_CHANNEL_PAD } from './automationLaneReserve';
 import { CHANNEL_PAD } from '@components/tracker/channelLayout';
 import { useRef, useEffect, useMemo } from 'react';
@@ -220,7 +221,8 @@ export function usePatternEditor() {
           + effectWidth
           + (showAcid ? Math.round(td3FlagBlockWidth(CHAR_WIDTH) * zoomFactor) : 0)
           + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0)
-          + (channel?.rows[0]?.ornament !== undefined ? Math.round((CHAR_WIDTH + 4) * zoomFactor) : 0);
+          + (channel?.rows[0]?.ornament !== undefined ? Math.round((CHAR_WIDTH + 4) * zoomFactor) : 0)
+          + Math.round(mixBlockWidth(CHAR_WIDTH, columnVisibility) * zoomFactor);
         const chWidth = noteWidth + extraNoteColWidth + paramWidth + Math.round(CHANNEL_PAD * zoomFactor);
         offsets.push(currentX);
         widths.push(chWidth);

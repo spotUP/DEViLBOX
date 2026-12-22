@@ -118,10 +118,10 @@ export function planIsolationSlots(
     const inserts = (channelEffects.get(channelIndex) ?? []).filter(e => e.enabled);
     const routed = (routedEffects.get(channelIndex) ?? []).filter(e => e.enabled);
     const route = routes.get(channelIndex);
-    const needsPath = route !== undefined && (route.group !== null || route.sends);
+    const needsPath = route !== undefined && (route.group !== null || route.sends || route.pan === true);
     if (inserts.length + routed.length === 0 && !needsPath) continue;
     const bit = 1 << channelIndex;
-    if (inserts.length > 0 || route?.sends) {
+    if (inserts.length > 0 || route?.sends || route?.pan) {
       plan.push({ channels: [channelIndex], channelMask: bit, inserts, routed, ...(route && { route }) });
       continue;
     }
@@ -224,6 +224,8 @@ interface IsolationSlot {
   route: SlotRoute | undefined;
   /** Delay compensation in front of the inserts and behind everything; disposed with the slot. */
   delays: Tone.Delay[];
+  /** The pattern's pan column, last in the slot; null without one. */
+  panner: StereoPannerNode | null;
 }
 
 /** Sends a channel strip into a node, or back to the master input with null (ToneEngine.setChannelStripDestination). */
@@ -235,6 +237,8 @@ type DubActivation = 'wired' | 'unavailable' | 'fallback' | 'cancelled';
 export class ChannelRoutedEffectsManager {
   private slots: (IsolationSlot | null)[] = [];
   private masterEffectsInput: Tone.Gain;
+  /** Pan per channel from the pattern's pan column, kept for a slot that is built later. */
+  private slotPans = new Map<number, number>();
 
   /**
    * Sidechain tap system — allows sidechain compressors to tap per-channel audio
@@ -1262,6 +1266,8 @@ export class ChannelRoutedEffectsManager {
         delays.push(delay);
         return [delay];
       };
+      const panner = route?.pan ? audioContext.createStereoPanner() : null;
+      if (panner) panner.pan.value = this.slotPans.get(channelIndex) ?? 0;
       try {
         const destination = (route && route.group !== null && routing?.groupInput(route.group)) || this.masterEffectsInput;
         const connectPath = (path: Parameters<typeof connectAudio>[0][]): void => {
@@ -1270,7 +1276,7 @@ export class ChannelRoutedEffectsManager {
         const intoChain = [shapeOut ?? outputGain, ...alignBy(route?.preDelay ?? 0), ...chain];
         connectPath(intoChain);
         // The master effect graph is already wired from its input to its output.
-        connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), destination]);
+        connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), ...(panner ? [panner] : []), destination]);
         // Behind the inserts and in front of an aimed master effect, where the strip's own sends are.
         const tap = insertNodeCount > 0 ? effectNodes[insertNodeCount - 1] : delays.length > 0 && route!.preDelay > 0 ? delays[0] : shapeOut ?? outputGain;
         if (route?.sends) getSendBusManager().attachSource('slot', channelIndex, tap);
@@ -1280,6 +1286,7 @@ export class ChannelRoutedEffectsManager {
         engine.removeIsolation(slotIdx);
         shapeStage?.dispose();
         try { shapeOut?.disconnect(); } catch { /* */ }
+        try { panner?.disconnect(); } catch { /* */ }
         for (const n of [...effectNodes, ...(graph?.owned ?? []), ...delays]) { try { n.dispose(); } catch { /* */ } }
         continue;
       }
@@ -1309,6 +1316,7 @@ export class ChannelRoutedEffectsManager {
         shapeOut,
         route,
         delays,
+        panner,
       };
 
       console.log(`[ChannelRoutedEffects] Slot ${slotIdx}: ch${planned.channels.map(c => c + 1).join('+')} → ${enabledEffects.map(e => e.type).join(' → ')} (mask=0x${channelMask.toString(16)}) via worklet output[${outputIndex}]`);
@@ -1423,6 +1431,15 @@ export class ChannelRoutedEffectsManager {
   /** Channels whose effects, sends or group found no free slot at the last rebuild; they stay in the whole mix. */
   channelsWithoutSlot: readonly number[] = [];
 
+  /** Pan of a channel's slot, -1..1 (the pattern's pan column). */
+  setSlotPan(channelIndex: number, pan: number): void {
+    if (pan === 0) this.slotPans.delete(channelIndex);
+    else this.slotPans.set(channelIndex, pan);
+    for (const slot of this.slots) {
+      if (slot?.panner && slot.channels[0] === channelIndex) slot.panner.pan.setTargetAtTime(pan, slot.panner.context.currentTime, 0.01);
+    }
+  }
+
   private reattachSlots(
     engine: IsolationCapableEngine,
     workletNode: AudioWorkletNode,
@@ -1442,8 +1459,8 @@ export class ChannelRoutedEffectsManager {
       const effects = [...w.inserts, ...w.routed];
       if (!slot) return false;
       if (JSON.stringify(slot.route) !== JSON.stringify(w.route)) return false;
-      // A send tap belongs to one channel.
-      if (w.route?.sends && slot.channels[0] !== w.channels[0]) return false;
+      // A send tap and a panner belong to one channel.
+      if ((w.route?.sends || w.route?.pan) && slot.channels[0] !== w.channels[0]) return false;
       if (effects.some(e => e.sidechainSource !== undefined || e.parameters?.sidechainSource !== undefined)) return false;
       if (untargeted(slot.effectConfigs) !== untargeted(effects)) return false;
     }
@@ -1485,6 +1502,7 @@ export class ChannelRoutedEffectsManager {
       }
       if (slot.route?.sends) getSendBusManager().detachSource('slot', slot.channels[0]);
       for (const delay of slot.delays ?? []) delay.dispose();
+      try { slot.panner?.disconnect(); } catch { /* */ }
       slot.shapeStage?.dispose();
       try { slot.shapeOut?.disconnect(); } catch { /* */ }
       try { slot.outputGain.disconnect(); } catch { /* */ }

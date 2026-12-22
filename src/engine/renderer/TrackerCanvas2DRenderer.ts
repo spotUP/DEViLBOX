@@ -7,8 +7,9 @@
  * so the worker can swap between them transparently.
  */
 
+import { mixColumnWidth, shownMixColumns } from '@/lib/tracker/mixColumns';
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import type { TrackerRenderInput } from './worker-types';
+import type { ChannelSnapshot, TrackerRenderInput } from './worker-types';
 import { editRowTop } from '@/lib/tracker/editRowAnchor';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
@@ -40,7 +41,7 @@ import {
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
 } from './channelOverlayStyle';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
-import { hasTd3FlagColumns } from '../td3Step';
+import { hasTd3FlagColumns, td3FlagBlockWidth } from '../td3Step';
 import { laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
 
@@ -92,6 +93,16 @@ const HEX: string[] = Array.from({ length: 256 }, (_, i) => i.toString(16).toUpp
 const HEX1: string[] = Array.from({ length: 16 }, (_, i) => i.toString(16).toUpperCase());
 
 function hex2(v: number): string { return HEX[v & 0xff] ?? '00'; }
+
+/** Where a channel's mix columns start: behind every column that PatternEditorCanvas gives width to. */
+function mixBlockOffset(cw: number, { ui, layout }: TrackerRenderInput, chan: ChannelSnapshot | undefined, ch: number): number {
+  const vis = ui.columnVisibility;
+  return (chan?.noteCols ?? 1) * noteColGroupWidth(cw, vis.volume !== false)
+    + (layout.effectCols?.[ch] ?? chan?.effectCols ?? 2) * effectCellWidth(cw, chan?.effectNotation)
+    + (vis.flag1 || vis.flag2 || vis.flag3 || vis.flag4 ? td3FlagBlockWidth(cw) : 0)
+    + (vis.probability ? cw * 2 + 4 : 0)
+    + (chan?.rows[0]?.ornament !== undefined ? cw + 4 : 0);
+}
 
 // Effect type → display char (matches TrackerGLRenderer's EFFECT_CHARS)
 // Sized to cover the highest declared dub slot (42). Kept as a literal rather
@@ -159,6 +170,7 @@ export class TrackerCanvas2DRenderer {
     const pattern = patterns[activePatIdx];
 
     const { ctx, dpr, cw, lnw, colGap } = this;
+    const mixCols = shownMixColumns(opts.ui.columnVisibility);
     const font = theme.font ? `${theme.font.sizePx}px ${theme.font.family}` : this.font;
     const W = this.width;
     const H = this.height;
@@ -468,6 +480,13 @@ export class TrackerCanvas2DRenderer {
             else tint(theme.textEffect, false);
             ctx.fillRect(effBaseX + effectCellWidth(cw, chan.effectNotation), y - Math.floor(HIDDEN_EFFECT_MARK_PX / 2), HIDDEN_EFFECT_MARK_PX, HIDDEN_EFFECT_MARK_PX);
           }
+          const mixX = mixCols.length > 0 ? chanX + 2 + mixBlockOffset(cw, opts, chan, ch) : 0;
+          mixCols.forEach((c, i) => {
+            const v = cell?.[c];
+            if (isPlayRow) ctx.fillStyle = playText;
+            else tint(v === undefined ? theme.textMuted : theme.textEffect, v === undefined);
+            ctx.fillText(v === undefined ? '··' : hex2(v), mixX + i * mixColumnWidth(cw), y);
+          });
         }
       }
 
@@ -508,6 +527,8 @@ export class TrackerCanvas2DRenderer {
           effectNotation: chan?.effectNotation,
           hasAcid,
           hasVolume: ui.columnVisibility.volume !== false,
+          mixOff: mixBlockOffset(cw, opts, chan, ch),
+          mixColumns: mixCols,
         };
         const rect = computeCaretRect(caretInput);
         caretX = chanX + 2 + rect.offX;

@@ -8,6 +8,7 @@
  * and immer's proxy creation adds measurable overhead at 60 updates/sec.
  */
 
+import { MIX_COLUMNS, shownMixColumns } from '@/lib/tracker/mixColumns';
 import { effectNotationOf, effectTypeDigits, type EffectNotation } from '@/lib/tracker/effectNotation';
 import { create } from 'zustand';
 import type { CursorPosition, BlockSelection } from '@typedefs';
@@ -39,7 +40,7 @@ import {
 
 // Define column order for range selection
 const COLUMN_ORDER: CursorPosition['columnType'][] = [
-  'note', 'instrument', 'volume', 'effTyp', 'effTyp2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability', 'ornament'
+  'note', 'instrument', 'volume', 'effTyp', 'effTyp2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability', 'ornament', ...MIX_COLUMNS
 ];
 
 // Every column of a cell: a selection with this mask cuts/copies whole cells.
@@ -60,6 +61,9 @@ const DIGIT_COUNTS: Record<string, number> = {
   flag2: 1,
   flag3: 1,
   flag4: 1,
+  mixPan: 2,
+  sendA: 2,
+  sendB: 2,
 };
 
 /** Digits of a column in a channel: the effect type has 1 (tracker glyph) or 2 (Furnace code). */
@@ -172,6 +176,7 @@ export function channelColumns(pattern: CursorPattern, channelIndex: number): Ch
   if (vis.flag4) cols.push({ type: 'flag4', nci: 0 });
   if (vis.probability) cols.push({ type: 'probability', nci: 0 });
   if (channel?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
+  for (const c of shownMixColumns(vis)) cols.push({ type: c, nci: 0 });
   return cols;
 }
 

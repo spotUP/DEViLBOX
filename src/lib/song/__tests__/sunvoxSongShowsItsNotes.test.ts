@@ -31,7 +31,7 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 import { openSong } from '@/lib/song/openSong';
 import { inlineWorkletImports, songBuffer, ROOT } from '@/engine/__tests__/workletHarness';
 import { setDevilboxAudioContext } from '@/utils/audio-context';
-import { sunVoxPatternEvent } from '@/lib/song/sunvoxTimeline';
+import { sunVoxEventToCell, sunVoxPatternEvent } from '@/lib/song/sunvoxTimeline';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
@@ -42,6 +42,9 @@ import { TRACKER_SUB_VIEWS } from '@/stores/uiViews';
 import { getNoteTable } from '@/engine/renderer/TrackerGLRenderer';
 import { furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { notify } from '@/stores/useNotificationStore';
+import { getToneEngine } from '@/engine/ToneEngine';
+import { TrackerReplayer } from '@/engine/TrackerReplayer';
+import { sunVoxNotesThroughMultiSynth, throughMultiSynth } from '@/engine/sunvox-modular/songNoteRoutes';
 
 const SONG = 'public/data/songs/sunvox/last blow.sunvox';
 const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
@@ -59,6 +62,16 @@ interface SunVoxLibrary {
   _sv_get_pattern_tracks(slot: number, pattern: number): number;
   _sv_get_pattern_x(slot: number, pattern: number): number;
   _sv_get_pattern_event(slot: number, pattern: number, track: number, line: number, column: number): number;
+  _sv_lock_slot(slot: number): number;
+  _sv_unlock_slot(slot: number): number;
+  _sv_new_module(slot: number, type: number, name: number, x: number, y: number, z: number): number;
+  _sv_connect_module(slot: number, from: number, to: number): number;
+  _sv_module_curve(slot: number, module: number, curve: number, data: number, length: number, write: number): number;
+  _sv_get_module_ctl_value(slot: number, module: number, ctl: number, scaled: number): number;
+  _sv_set_module_ctl_value(slot: number, module: number, ctl: number, value: number, scaled: number): number;
+  _sv_send_event(slot: number, track: number, note: number, velocity: number, module: number, ctl: number, value: number): number;
+  _sv_audio_callback(out: number, frames: number, latency: number, time: number): number;
+  _sv_get_ticks(): number;
 }
 let sunvox: SunVoxLibrary;
 /** One block of the worklet: SunVox applies controller changes there. */
@@ -272,6 +285,55 @@ describe('a SunVox song in the tracker', () => {
     expect(sunVoxPatternEvent(undefined, 0, cell, { note: 49 })).toBeNull();
   });
 
+  it('shows an edit in every copy of a cloned pattern and plays it, bulk edits and undo included', { timeout: 60000 }, async () => {
+    await openSong({ kind: 'bytes', name: 'last blow.sunvox', bytes: songBuffer(SONG) }, { origin: 'mcp' });
+    const store = useTrackerStore.getState;
+    // The grid and the project the worklet plays, cell for cell.
+    const differences = async () => {
+      const project = new Map((await SunVoxEngine.getInstance().getPatterns(getSharedSunVoxHandle())).map((p) => [p.patIndex, p]));
+      return store().patterns.flatMap((pattern, p) => pattern.channels.flatMap((channel, c) => {
+        const source = channel.channelMeta?.sunvoxSource;
+        if (!source) return [];
+        return channel.rows.flatMap((cell, row) => {
+          if (source.line + row >= source.lines) return [];
+          const shown = gridText(cell, true), played = gridText(sunVoxEventToCell(project.get(source.pattern)!.notes[source.track][source.line + row]), true);
+          return shown === played ? [] : [`pattern ${p} channel ${c} row ${row}: grid "${shown}", SunVox "${played}"`];
+        });
+      }));
+    };
+    const inStep = () => vi.waitFor(async () => expect((await differences()).slice(0, 5)).toEqual([]), { timeout: 5000 });
+    const grid = () => store().patterns.map((p) => p.channels.map((ch) => ch.rows.map((cell) => gridText(cell, true))));
+    await inStep();
+
+    // A track with notes whose SunVox pattern is on the song line more than once.
+    const project = await SunVoxEngine.getInstance().getPatterns(getSharedSunVoxHandle());
+    const parents = new Set(project.map((p) => p.cloneOf).filter((p) => p >= 0));
+    const all = store().patterns.flatMap((pattern, p) => pattern.channels.map((channel, c) => ({ p, c, channel, source: channel.channelMeta?.sunvoxSource })));
+    const from = all.find(({ channel, source }) => source && parents.has(source.pattern) && channel.rows.some((cell) => cell.note > 0 && cell.note < 97))!;
+    const parent = from.source!.pattern;
+    const copies = project.filter((p) => p.cloneOf === parent).map((p) => p.patIndex);
+    expect(copies.length).toBeGreaterThan(0);
+    const original = grid();
+    const changedPatterns = () => new Set(all.filter(({ p, c }) => grid()[p][c].join() !== original[p][c].join()).map(({ source }) => source!.pattern));
+
+    store().setCurrentPattern(from.p);
+    store().setCell(from.c, 1, { note: 30, instrument: 2, volume: 0x41 });
+    expect([...changedPatterns()].sort()).toEqual([parent, ...copies].sort());
+    await inStep();
+    store().undoEdit();
+    expect(grid()).toEqual(original);
+    await inStep();
+
+    store().clearChannel(from.c);
+    expect([...changedPatterns()].sort()).toEqual([parent, ...copies].sort());
+    await inStep();
+    store().undoEdit();
+    expect(grid()).toEqual(original);
+    await inStep();
+    store().redoEdit();
+    await inStep();
+  });
+
   it("silences a module in SunVox once its instrument is another synth, so each note sounds once", { timeout: 60000 }, async () => {
     await openSong({ kind: 'bytes', name: 'last blow.sunvox', bytes: songBuffer(SONG) }, { origin: 'mcp' });
     // Module 1 is an Analog generator, module 4 a MetaModule.
@@ -293,5 +355,120 @@ describe('a SunVox song in the tracker', () => {
     SunVoxEngine.getInstance().stop(getSharedSunVoxHandle());
     swap('SunVoxModular');
     expect(await levels()).toEqual(before);
+  });
+
+  it('plays each note a MultiSynth passes on once on every swapped synth behind it, and ends it', { timeout: 60000 }, async () => {
+    await openSong({ kind: 'bytes', name: 'last blow.sunvox', bytes: songBuffer(SONG) }, { origin: 'mcp' });
+    await vi.waitFor(() => expect(sunVoxNotesThroughMultiSynth(6, 49, 0).map((n) => n.moduleId).sort()).toEqual([1, 10, 17]));
+    // Module 6 "Piano" is a MultiSynth: it plays the Analog generator 1, the Sampler 17 and, by MultiSynth 8, generator 10.
+    const swapped = useInstrumentStore.getState().instruments
+      .filter((i) => [1, 17].includes(i.sunvox?.noteTargetModuleId ?? -1)).map((i) => ({ ...i, synthType: 'TB303' as const }));
+    expect(swapped).toHaveLength(2);
+
+    const sounding = new Map<string, string>();
+    const started: string[] = [];
+    let now = 0;
+    Object.assign(getToneEngine(), {
+      triggerNote: (id: number, note: string, _d: number, _t: number, velocity: number, _c: unknown, _a: boolean, _s: boolean, ch: number, _p: unknown, _o: unknown, nna = 0) => {
+        if (nna === 0) for (const key of [...sounding.keys()]) if (key.endsWith(`:${ch}`)) sounding.delete(key); // ToneEngine cuts the channel
+        sounding.set(`${id}:${ch}`, note);
+        started.push(`${now}:${ch}:${id}:${note}:${velocity > 0}`);
+      },
+      triggerNoteRelease: (id: number, note: string, _t: number, _c: unknown, ch: number) => { if (sounding.get(`${id}:${ch}`) === note) sounding.delete(`${id}:${ch}`); },
+      triggerNoteCut: (id: number, note: string, _t: number, _c: unknown, ch: number) => { if (sounding.get(`${id}:${ch}`) === note) sounding.delete(`${id}:${ch}`); },
+    });
+    const { patterns, patternOrder } = useTrackerStore.getState();
+    const gain = { setValueAtTime() {}, cancelScheduledValues() {}, linearRampToValueAtTime() {}, value: 1 };
+    const coordinator = { songPos: 0, pattPos: 0, context: {}, stateRing: {} };
+    const replayer = Object.assign(Object.create(TrackerReplayer.prototype) as object, {
+      song: { songPositions: patternOrder }, coordinator, speed: 6, _bpm: 125, _sunvoxRouted: new Map(),
+      instrumentMap: new Map(swapped.map((i) => [i.id, i])), _replacedInstruments: new Set(swapped.map((i) => i.id)),
+      channels: patterns[0].channels.map(() => ({ instrument: null, volume: 64, lastPlayedNoteName: null, playerPool: [], gainNode: { gain } })),
+      isChannelMuted: () => false, scheduleChannelMeter: () => {}, routeRowToChip: () => {}, stepFurnaceTicksForRow: () => {},
+      furnaceTick: { holdsNote: () => false },
+    }) as unknown as { fireHybridNotesForRow(time: number): void };
+
+    const expected: string[] = [];
+    const wrong: string[] = [];
+    patternOrder.forEach((index, position) => {
+      for (let row = 0; row < patterns[index].length; row++) {
+        now = position * 1000 + row;
+        coordinator.songPos = position;
+        coordinator.pattPos = row;
+        replayer.fireHybridNotesForRow(now);
+        patterns[index].channels.forEach((channel, ch) => {
+          const cell = channel.rows[row];
+          const pitched = cell.note >= 1 && cell.note <= 96 && !!cell.instrument;
+          const name = !pitched ? '' : `${NOTE_NAMES[(cell.note - 1) % 12].replace('-', '')}${Math.floor((cell.note - 1) / 12)}`;
+          const targets = !pitched ? [] : cell.instrument === 7 ? swapped.map((i) => i.id) : swapped.filter((i) => i.id === cell.instrument).map((i) => i.id);
+          for (const id of targets) expected.push(`${now}:${ch}:${id}:${name}:true`);
+          const on = swapped.filter((i) => sounding.has(`${i.id}:${ch}`)).map((i) => i.id);
+          if ((pitched || cell.note === 97) && on.join() !== targets.join()) wrong.push(`${now} channel ${ch}: sounds ${on}, SunVox plays ${targets}`);
+        });
+      }
+    });
+    expect(expected.length).toBeGreaterThan(300);
+    expect(started.sort()).toEqual(expected.sort());
+    expect(wrong.slice(0, 10)).toEqual([]);
+  });
+
+  it('maps a note through a MultiSynth as the SunVox library does', () => {
+    const slot = 1;
+    sunvox._sv_open_slot(slot);
+    const out = sunvox._malloc(256 * 8), data = sunvox._malloc(257 * 4);
+    const render = () => { for (let i = 0; i < 4; i++) sunvox._sv_audio_callback(out, 256, 0, sunvox._sv_get_ticks()); };
+    const build = (type: string) => {
+      const name = sunvox._malloc(type.length + 1);
+      sunvox.HEAPU8.set([...new TextEncoder().encode(type), 0], name);
+      sunvox._sv_lock_slot(slot);
+      const id = sunvox._sv_new_module(slot, name, name, 0, 0, 0);
+      sunvox._sv_unlock_slot(slot);
+      expect(id).toBeGreaterThan(0);
+      return id;
+    };
+    const wire = (from: number, to: number) => { sunvox._sv_lock_slot(slot); sunvox._sv_connect_module(slot, from, to); sunvox._sv_unlock_slot(slot); };
+    const set = (module: number, ctl: number, value: number) => { sunvox._sv_set_module_ctl_value(slot, module, ctl, value, 0); render(); };
+    // The note and velocity that leave the MultiSynth drive the volume (0..1024) of an Amplifier each.
+    const [ms, pitch, velocity, pitchAmp, velocityAmp] = ['MultiSynth', 'Pitch2Ctl', 'Velocity2Ctl', 'Amplifier', 'Amplifier'].map(build);
+    wire(ms, pitch); wire(ms, velocity); wire(pitch, pitchAmp); wire(velocity, velocityAmp);
+    set(pitch, 0, 1); set(pitch, 2, 0); set(pitch, 3, 128); set(pitch, 6, 1); set(velocity, 4, 1); // Mode 1 = pitch: 8 steps a semitone from note 1; OUT controller 1 = Volume
+    const NAMES = ['Transpose', 'Random pitch', 'Velocity', 'Finetune', 'Random phase', 'Random velocity', 'Phase', 'Curve2 influence'];
+    const LENGTHS = [128, 257, 128];
+    const curve = (index: number, at: (i: number) => number) => {
+      new Float32Array(sunvox.HEAPU8.buffer, data, LENGTHS[index]).set(Array.from({ length: LENGTHS[index] }, (_, i) => at(i)));
+      sunvox._sv_module_curve(slot, ms, index, data, LENGTHS[index], 1);
+      render();
+    };
+    const flat = () => { curve(0, () => 1); curve(1, (i) => i / 256); curve(2, (i) => (i + 64) / 256); [128, 0, 256, 256, 0, 0, 0, 256].forEach((v, c) => set(ms, c, v)); };
+    const settings: [string, () => void][] = [
+      ['neutral', () => {}],
+      ['transpose and finetune', () => { set(ms, 0, 140); set(ms, 3, 512); }],
+      ['velocity', () => set(ms, 2, 100)],
+      ['key split', () => { curve(0, (i) => (i < 60 ? 1 : 0)); set(ms, 0, 135); }],
+      ['inverted velocity, half influence', () => { curve(1, (i) => 1 - i / 256); set(ms, 7, 128); }],
+      ['key split behind a pitch curve', () => { curve(0, (i) => (i < 60 ? 1 : 0)); curve(2, (i) => (i < 40 ? i + 64 : 164) / 256); }],
+      ['static pitch', () => curve(2, () => (60 + 64) / 256)],
+    ];
+    const wrong: string[] = [];
+    for (const [name, apply] of settings) {
+      flat();
+      apply();
+      const module = {
+        id: ms, name: '', typeName: 'MultiSynth', flags: 0, inputs: [], outputs: [],
+        controls: NAMES.map((ctl, c) => ({ name: ctl, min: 0, max: 0, type: 0, group: 0, value: sunvox._sv_get_module_ctl_value(slot, ms, c, 0) })),
+        curves: LENGTHS.map((length, c) => { sunvox._sv_module_curve(slot, ms, c, data, length, 0); return Array.from(new Float32Array(sunvox.HEAPU8.buffer, data, length)); }),
+      };
+      for (const note of [1, 25, 49, 60, 61, 90]) for (const vv of [1, 33, 65, 129]) {
+        sunvox._sv_send_event(slot, 0, note, vv, ms + 1, 0, 0);
+        render();
+        const heard = [pitchAmp, velocityAmp].map((amp) => sunvox._sv_get_module_ctl_value(slot, amp, 0, 0));
+        const ours = throughMultiSynth(module, note, (vv - 1) / 128);
+        if (Math.round(heard[0] / 8) + 1 !== ours.note || Math.abs(heard[1] / 1024 - ours.velocity) > 0.02) {
+          wrong.push(`${name}, note ${note} velocity ${vv}: SunVox ${heard[0] / 8 + 1} ${heard[1] / 1024}, ours ${ours.note} ${ours.velocity}`);
+        }
+      }
+    }
+    sunvox._sv_close_slot(slot);
+    expect(wrong).toEqual([]);
   });
 });

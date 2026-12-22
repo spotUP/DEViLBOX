@@ -152,10 +152,13 @@ function startWasmEffectRebuild(): Promise<void> {
 
         console.log(`[MixerStore] scheduleWasmEffectRebuild: rebuilding with ${channelEffects.size} channels having inserts, ${routedEffects.size} with routed master effects`);
         // 3. Groups, sends and delay compensation. Nothing in use: the same call as ever.
-        if (state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {
+        const { useTrackerStore } = await import('./useTrackerStore');
+        const { patternMixChannels } = await import('../lib/tracker/mixColumns');
+        const mixCells = patternMixChannels(useTrackerStore.getState().patterns);
+        if (mixCells.size === 0 && state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {
           await mgr.rebuild(channelEffects, engine, routedEffects);
         } else {
-          const routes = slotRoutes(state, engine.getAudioContext()?.sampleRate ?? 48000);
+          const routes = slotRoutes(state, engine.getAudioContext()?.sampleRate ?? 48000, mixCells);
           await mgr.rebuild(channelEffects, engine, routedEffects, { routes, groupInput: (id) => getToneEngine().mixerGroupInput(id) });
         }
         const channelsWithoutSlot = [...(mgr.channelsWithoutSlot ?? [])];

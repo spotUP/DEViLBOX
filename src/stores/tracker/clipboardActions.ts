@@ -4,6 +4,7 @@
  * All functions that modify pattern data expect to run on immer drafts.
  */
 
+import { MIX_COLUMNS } from '@/lib/tracker/mixColumns';
 import { cloneExtraNotes, clearExtraField, copyExtraField, mergeExtraField } from '@/lib/tracker/noteColumns';
 import type {
   Pattern,
@@ -119,6 +120,7 @@ export function copySelectionHelper(
         if (columnTypes.includes('flag3')) sparseCell.flag3 = sourceCell.flag3;
         if (columnTypes.includes('flag4')) sparseCell.flag4 = sourceCell.flag4;
         if (columnTypes.includes('probability')) sparseCell.probability = sourceCell.probability;
+        for (const c of MIX_COLUMNS) if (columnTypes.includes(c)) sparseCell[c] = sourceCell[c];
         channelData.push(sparseCell);
       }
     }
@@ -214,6 +216,7 @@ export function cutSelectionHelper(
           sparseCell.probability = cell.probability;
           cell.probability = undefined;
         }
+        for (const c of MIX_COLUMNS) if (columnTypes.includes(c)) { sparseCell[c] = cell[c]; cell[c] = undefined; }
         channelData.push(sparseCell);
       }
     }
@@ -286,12 +289,14 @@ export function pasteHelper(
         if (columnTypes!.includes('flag3')) targetCell.flag3 = sourceCell.flag3;
         if (columnTypes!.includes('flag4')) targetCell.flag4 = sourceCell.flag4;
         if (columnTypes!.includes('probability')) targetCell.probability = sourceCell.probability;
+        for (const c of MIX_COLUMNS) if (columnTypes!.includes(c)) targetCell[c] = sourceCell[c];
       } else {
         if (sourceCell.flag1 !== undefined) targetCell.flag1 = sourceCell.flag1;
         if (sourceCell.flag2 !== undefined) targetCell.flag2 = sourceCell.flag2;
         if (sourceCell.flag3 !== undefined) targetCell.flag3 = sourceCell.flag3;
         if (sourceCell.flag4 !== undefined) targetCell.flag4 = sourceCell.flag4;
         if (sourceCell.probability !== undefined) targetCell.probability = sourceCell.probability;
+        for (const c of MIX_COLUMNS) if (sourceCell[c] !== undefined) targetCell[c] = sourceCell[c];
       }
     }
   }
@@ -378,6 +383,7 @@ export function pasteMixHelper(
         targetCell.eff2 = sourceCell.eff2;
       }
       if (hasMaskBit(pasteMask, MASK_EFFECT2)) copyFurtherEffects(targetCell, sourceCell, true);
+        for (const c of MIX_COLUMNS) targetCell[c] ??= sourceCell[c];
     }
   }
 }
@@ -431,6 +437,7 @@ export function pasteFloodHelper(
           targetCell.eff2 = sourceCell.eff2;
           copyFurtherEffects(targetCell, sourceCell);
         }
+        for (const c of MIX_COLUMNS) if (sourceCell[c] !== undefined) targetCell[c] = sourceCell[c];
       }
       currentRow += clipboardRows;
     }
@@ -491,6 +498,7 @@ export function pastePushForwardHelper(
       targetCell.flag3 = 0;
       targetCell.flag4 = 0;
       targetCell.probability = 0;
+      for (const c of MIX_COLUMNS) targetCell[c] = sourceCell[c];
 
       if (hasMaskBit(pasteMask, MASK_NOTE)) {
         targetCell.note = sourceCell.note;
@@ -553,6 +561,7 @@ export function pasteTrackHelper(
     const sourceCell = trackClipboard[row];
     const targetCell = channel.rows[row];
 
+    for (const c of MIX_COLUMNS) targetCell[c] = sourceCell[c];
     if (hasMaskBit(pasteMask, MASK_NOTE)) targetCell.note = sourceCell.note;
     if (hasMaskBit(pasteMask, MASK_INSTRUMENT)) targetCell.instrument = sourceCell.instrument;
     if (hasMaskBit(pasteMask, MASK_VOLUME)) targetCell.volume = sourceCell.volume;

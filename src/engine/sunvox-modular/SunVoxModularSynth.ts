@@ -17,6 +17,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { DEFAULT_SUNVOX } from '@/types/instrument/defaults';
 import { markSelfSavedSunVoxPatch } from './selfSavedPatches';
+import { setSunVoxSongGraph } from './songNoteRoutes';
 
 /** Shared song-mode handle: all SunVoxModularSynth instances for the same song reuse this */
 let _sharedSongHandle = -1;
@@ -52,6 +53,7 @@ export function resetSharedSunVoxHandle(): void {
   _unwatchSwaps = null;
   unregisterSunVoxMuteBridge();
   _sharedEpoch++; // Invalidate all existing instances
+  setSunVoxSongGraph([]);
   if (_sharedSongHandle >= 0) {
     try {
       SunVoxEngine.getInstance().destroyHandle(_sharedSongHandle);
@@ -60,6 +62,17 @@ export function resetSharedSunVoxHandle(): void {
   _sharedSongHandle = -1;
   _sharedSongRefCount = 0;
   _sharedSongInitPromise = null;
+}
+
+/** Read the song's module graph again, for the notes a MultiSynth passes on to a swapped generator. */
+async function refreshSongNoteRoutes(): Promise<void> {
+  const epoch = _sharedEpoch;
+  try {
+    const graph = await SunVoxEngine.getInstance().getModuleGraph(_sharedSongHandle);
+    if (epoch === _sharedEpoch) setSunVoxSongGraph(graph);
+  } catch (err) {
+    console.error('[SunVoxModularSynth] Module graph read failed, notes through a MultiSynth reach no swapped synth:', err);
+  }
 }
 
 /**
@@ -84,6 +97,7 @@ function registerSongMuteBridge(): void {
   // getters below used to reach their stores through CommonJS calls, which
   // throw in the browser bundle — so the bridge reported no instruments and no
   // pattern, every time.
+  void refreshSongNoteRoutes();
   const engine = SunVoxEngine.getInstance();
   registerSunVoxMuteBridge({
     engine,
@@ -313,10 +327,11 @@ export class SunVoxModularSynth implements DevilboxSynth {
   }
 
   private _scheduleSave(): void {
-    if (this._instrumentId === null) return;
+    if (this._instrumentId === null && !this._usesSharedHandle) return;
     if (this._saveTimer) clearTimeout(this._saveTimer);
     this._saveTimer = setTimeout(() => {
       this._saveTimer = null;
+      if (this._usesSharedHandle) { void refreshSongNoteRoutes(); return; }
       void this._persistPatch().catch(err => console.error('[SunVoxModularSynth] Patch save failed:', err));
     }, SUNVOX_PATCH_SAVE_DEBOUNCE_MS);
   }

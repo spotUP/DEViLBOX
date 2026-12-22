@@ -15,6 +15,7 @@
  * identity). Format-mode editors (one canvas per channel, matrices) draw their
  * own channel lists and do not use this mask.
  */
+import { cellHasMix } from './mixColumns';
 import type { ChannelData, Pattern, TrackerCell } from '@typedefs/tracker';
 
 /** Songs with this many channels or fewer always show every channel. */
@@ -28,6 +29,7 @@ const NUMERIC_CELL_FIELDS: readonly (keyof TrackerCell)[] = [
 
 export function cellHasData(cell: TrackerCell | undefined): boolean {
   if (!cell) return false;
+  if (cellHasMix(cell)) return true;
   for (const f of NUMERIC_CELL_FIELDS) {
     const v = cell[f];
     if (typeof v === 'number' && v !== 0) return true;

@@ -117,6 +117,12 @@ export interface TrackerCell {
    *  ornament column; -1 = this line sets none. Shown when the channel's first row carries it. */
   ornament?: number;
 
+  /** Mix columns (lib/tracker/mixColumns.ts), 0..255; absent = no change, the last value above holds.
+   *  Mixer pan (0x80 = centre) and the channel's level into send bus 1 and 2. */
+  mixPan?: number;
+  sendA?: number;
+  sendB?: number;
+
   // Sonic Arranger: per-row instrument arpeggio table selector
   // 0 = no instrument arp (use XM 0xy if present), 1-3 = SA arp table 0-2
   saArpTable?: number;
@@ -603,7 +609,7 @@ export interface CursorPosition {
   channelIndex: number;
   rowIndex: number;
   noteColumnIndex: number; // which note column the cursor is in (0 = primary)
-  columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effParam' | 'effTyp2' | 'effParam2' | 'flag1' | 'flag2' | 'flag3' | 'flag4' | 'cutoff' | 'resonance' | 'envMod' | 'pan' | 'probability' | 'ornament' | 'automation';
+  columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effParam' | 'effTyp2' | 'effParam2' | 'flag1' | 'flag2' | 'flag3' | 'flag4' | 'cutoff' | 'resonance' | 'envMod' | 'pan' | 'probability' | 'ornament' | 'automation' | 'mixPan' | 'sendA' | 'sendB';
   digitIndex: number; // For hex input (0-2 depending on column)
   /** Format editor modes: index into the format's column list (the one cursor, P14f). Classic modes leave it unset. */
   formatColumnIndex?: number;
@@ -641,6 +647,9 @@ export type ColumnVisibility = {
   envMod: boolean;
   pan: boolean;
   probability: boolean;
+  mixPan?: boolean;
+  sendA?: boolean;
+  sendB?: boolean;
 };
 
 export interface TrackerState {
@@ -670,6 +679,9 @@ export const DEFAULT_COLUMN_VISIBILITY: ColumnVisibility = {
   envMod: false,
   pan: false,
   probability: false,
+  mixPan: false,
+  sendA: false,
+  sendB: false,
 };
 
 export const EMPTY_CELL: TrackerCell = {

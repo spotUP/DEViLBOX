@@ -48,6 +48,8 @@ export interface SunVoxModuleGraphEntry {
   inputs: number[];
   outputs: number[];
   controls: SunVoxControl[];
+  /** MultiSynth only: its note-to-velocity (128), velocity-to-velocity (257) and note-to-pitch (128) curves, 0..1. */
+  curves?: number[][];
 }
 
 export interface SunVoxSongMeta {
@@ -104,7 +106,8 @@ export class SunVoxEngine extends WASMSingletonBase {
   private _removeModuleQueue: Map<string, PendingResolvers<void>> = new Map();
   private _connectQueue: Map<string, PendingResolvers<number>> = new Map();
   private _disconnectQueue: Map<string, PendingResolvers<number>> = new Map();
-  private _moduleGraphQueue: Map<number, PendingResolvers<SunVoxModuleGraphEntry[]>> = new Map();
+  /** Per handle, in request order: the worklet answers each request once. */
+  private _moduleGraphQueue: Map<number, PendingResolvers<SunVoxModuleGraphEntry[]>[]> = new Map();
   private _moduleScopeQueue: Map<string, PendingResolvers<Float32Array>> = new Map();
   private _moduleLevelsQueue: Map<number, PendingResolvers<Float32Array>> = new Map();
 
@@ -359,11 +362,7 @@ export class SunVoxEngine extends WASMSingletonBase {
       }
 
       case 'moduleGraph': {
-        const resolver = this._moduleGraphQueue.get(data.handle!);
-        if (resolver) {
-          this._moduleGraphQueue.delete(data.handle!);
-          resolver.resolve((data.modules as SunVoxModuleGraphEntry[]) ?? []);
-        }
+        this._moduleGraphQueue.get(data.handle!)?.shift()?.resolve((data.modules as SunVoxModuleGraphEntry[]) ?? []);
         break;
       }
 
@@ -434,7 +433,7 @@ export class SunVoxEngine extends WASMSingletonBase {
     this._connectQueue.clear();
     for (const r of this._disconnectQueue.values()) r.reject(err);
     this._disconnectQueue.clear();
-    for (const r of this._moduleGraphQueue.values()) r.reject(err);
+    for (const r of [...this._moduleGraphQueue.values()].flat()) r.reject(err);
     this._moduleGraphQueue.clear();
     for (const r of this._moduleScopeQueue.values()) r.reject(err);
     this._moduleScopeQueue.clear();
@@ -707,7 +706,7 @@ export class SunVoxEngine extends WASMSingletonBase {
     await this._initPromise;
     if (this._disposed) throw new Error('[SunVoxEngine] not initialized');
     return new Promise<SunVoxModuleGraphEntry[]>((resolve, reject) => {
-      this._moduleGraphQueue.set(handle, { resolve, reject });
+      this._moduleGraphQueue.set(handle, [...(this._moduleGraphQueue.get(handle) ?? []), { resolve, reject }]);
       this.workletNode!.port.postMessage({ type: 'getModuleGraph', handle });
     });
   }

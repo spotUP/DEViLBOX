@@ -10,6 +10,7 @@
  * At 60fps with 256 rows × 16 channels, this is ~3 draw calls / frame.
  */
 
+import { mixBlockWidth, mixColumnWidth, shownMixColumns } from '@/lib/tracker/mixColumns';
 import { getColumnField } from '@/lib/tracker/noteColumns';
 import { cellGlows, createGlowClock, glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
 import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
@@ -540,6 +541,8 @@ export class TrackerGLRenderer {
     const noteWidth = CHAR_WIDTH * 3 + 4;
     const showAcid = ui.columnVisibility.flag1 || ui.columnVisibility.flag2 || !!ui.columnVisibility.flag3 || !!ui.columnVisibility.flag4;
     const showProb = ui.columnVisibility.probability;
+    const mixCols = shownMixColumns(ui.columnVisibility);
+    const mixW = mixBlockWidth(CHAR_WIDTH, ui.columnVisibility);
     const showVolume = ui.columnVisibility.volume !== false;
 
     // Visible rows
@@ -734,7 +737,7 @@ export class TrackerGLRenderer {
         const CURSOR_NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
         let cursorContentWidth = CURSOR_NOTE_COL_GROUP_W * cursorNoteCols + cursorEffectCols * effectCellWidth(CHAR_WIDTH, cursorNotation)
           + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
-          + (chData?.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
+          + (chData?.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
         // The caret's text column is as wide as the effect columns it draws, as the cells are (textLaneLeft).
         // shortcut: an effect column past the text column's own is not drawn, so the caret there lies outside it;
         // widen ChannelData.laneEffectCols on edit when typing into such a column is wanted.
@@ -761,6 +764,8 @@ export class TrackerGLRenderer {
           effectNotation: cursorNotation,
           hasAcid: hasAcidC,
           hasProb: showProb,
+          mixOff: cursorContentWidth - mixW,
+          mixColumns: mixCols,
           hasVolume: showVolume,
         };
         const rect = computeCaretRect(caretInput);
@@ -965,7 +970,7 @@ export class TrackerGLRenderer {
           const lane = chData.rowLanes?.[cellRow] ?? 0;
           const content = noteColGroupWidth(CHAR_WIDTH, showVolume) * (chData.noteCols ?? 1) + effectCols * effCellW
             + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
-            + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
+            + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
           const laneCols = shownLaneEffectColumns(chData.laneEffectCols, effectCols);
           const left = textLaneLeft(lane, textLanes, laneCols, effectCols, content, effCellW, chW);
           chW = textLaneLeft(lane + 1, textLanes, laneCols, effectCols, content, effCellW, chW) - left;
@@ -1079,7 +1084,7 @@ export class TrackerGLRenderer {
           const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
           const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effCellW
             + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
-            + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
+            + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
           const x = colX + Math.floor((chW - chContentWidth) / 2);
 
           // Render each note column group (note + inst + vol)
@@ -1287,6 +1292,15 @@ export class TrackerGLRenderer {
               this.addGlyphString(has ? HEX_TABLE[cell.ornament & 15][1] : '.', ox, gy, atlas, this.tmpColor, has && bold);
             }
           }
+
+          // Mix columns (pan, send A, send B): two hex digits each, last in the channel.
+          mixCols.forEach((c, i) => {
+            const v = cell[c];
+            const has = v !== undefined;
+            if (!has && ui.blankEmpty) return;
+            this.setTmpColor(this.lit(has ? (c === 'mixPan' ? colors.flagAccent : colors.flagSlide) : colors.textMuted, has ? glow : 0), cellAlpha);
+            this.addGlyphString(has ? HEX_TABLE[v & 0xff] : '..', x + chContentWidth - mixW + i * mixColumnWidth(CHAR_WIDTH), gy, atlas, this.tmpColor, has && bold);
+          });
         } // end fixed-column path
 
         // Selection highlight (rect pass would be cleaner but we need to do it here per row)

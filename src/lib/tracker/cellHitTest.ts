@@ -18,6 +18,7 @@
  * (charWidth*3+4) each, then optional acid flags and probability. In Furnace effect
  * notation an effect cell is 4 glyphs (two type digits, two value digits).
  */
+import { mixColumnWidth, type MixColumn } from './mixColumns';
 import { noteColGroupWidth } from './caretGeometry';
 import { effectCellWidth, effectTypeDigits, type EffectNotation } from './effectNotation';
 import { td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
@@ -35,7 +36,8 @@ export type CellColumnType =
   | 'flag3'
   | 'flag4'
   | 'probability'
-  | 'ornament';
+  | 'ornament'
+  | MixColumn;
 
 export interface CellHitInput {
   /** X offset (px) relative to the start of the channel's centered content box. */
@@ -51,6 +53,9 @@ export interface CellHitInput {
   hasOrn?: boolean;
   /** Volume column shown (default true); hidden = the slot is gone and a click never lands on it. */
   hasVolume?: boolean;
+  /** The mix columns drawn, and where their block starts (they stand last). */
+  mixStart?: number;
+  mixColumns?: readonly MixColumn[];
 }
 
 export interface CellHit {
@@ -77,6 +82,12 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
   // Clamp a pixel offset within a field to a nibble index [0 .. count-1].
   const nibbleOf = (offset: number, count: number) =>
     Math.min(count - 1, Math.max(0, Math.floor(offset / CW)));
+
+  if (input.mixColumns?.length && input.mixStart !== undefined && localX >= input.mixStart) {
+    const w = mixColumnWidth(input.charWidth);
+    const i = Math.min(input.mixColumns.length - 1, Math.floor((localX - input.mixStart) / w));
+    return { columnType: input.mixColumns[i], noteColumnIndex: 0, digitIndex: nibbleOf(localX - input.mixStart - i * w, 2) };
+  }
 
   if (localX < allNoteColsEnd) {
     const noteColumnIndex = Math.min(totalNoteCols - 1, Math.max(0, Math.floor(localX / NOTE_COL_GROUP_W)));

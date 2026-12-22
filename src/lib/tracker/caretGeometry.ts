@@ -13,6 +13,7 @@
  *   then effectCols × effect(cw*3+4), then optional acid flags, then probability.
  * In Furnace effect notation an effect cell is 4 chars (cw*4+4): a 2-digit type, a 2-digit value.
  */
+import { mixColumnWidth, type MixColumn } from './mixColumns';
 import { effectCellWidth, effectTypeDigits, type EffectNotation } from './effectNotation';
 import { td3FlagBlockWidth } from '@engine/td3Step';
 
@@ -29,6 +30,9 @@ export interface CaretGeometryInput {
   hasAcid: boolean;
   /** Whether the probability column is shown (shifts the ornament column). */
   hasProb?: boolean;
+  /** The mix columns drawn, and the offset of their block (they stand last). */
+  mixOff?: number;
+  mixColumns?: readonly MixColumn[];
   /** Whether the volume column is shown (default true); a format without one drops the slot. */
   hasVolume?: boolean;
 }
@@ -89,6 +93,10 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
     case 'flag4':      return { offX: acidOff + 3 * (cw + 4), width: cw };
     case 'probability':return { offX: probOff + d * cw, width: cw };
     case 'ornament':   return { offX: ornOff, width: cw };
+    case 'mixPan':
+    case 'sendA':
+    case 'sendB':
+      return { offX: (input.mixOff ?? ornOff) + Math.max(0, (input.mixColumns ?? []).indexOf(input.columnType)) * mixColumnWidth(cw) + d * cw, width: cw };
     default:           return { offX: effBase, width: cw };
   }
 }
@@ -106,7 +114,10 @@ export function computeFieldRect(input: CaretGeometryInput): CaretRect {
   switch (input.columnType) {
     case 'instrument':
     case 'volume':
-    case 'probability': return { offX: caret.offX, width: cw * 2 };
+    case 'probability':
+    case 'mixPan':
+    case 'sendA':
+    case 'sendB': return { offX: caret.offX, width: cw * 2 };
     case 'effTyp':
     case 'effParam':    return { offX: computeCaretRect({ ...input, columnType: 'effTyp', digitIndex: 0 }).offX, width: effW };
     case 'effTyp2':
