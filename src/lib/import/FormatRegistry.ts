@@ -209,6 +209,8 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
   }
   // Future Composer BSI carries "FUCO" whatever the name says (fc.* prefix, .fc extension).
   if (byName?.key === 'fc' && ascii(0, 'FUCO')) return byKey('fcBsi');
+  // .mso and mso.* carry the MSOB marker: the medley entry, whose own .ml extension belongs to MusicLine by name.
+  if (byName?.key === 'uade_mso' && ascii(0, 'MSOB')) return byKey('medley');
   return byName;
 }
 

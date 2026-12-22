@@ -153,6 +153,8 @@ export const MD_FX = {
   randomTrack: MD_FX_BASE + 4,
   /** Command 8: voice note offset added to every note (unsigned byte, wraps). */
   transpose: MD_FX_BASE + 8,
+  /** A tied note (bit 7 of its duration byte): the pitch changes without a new attack. No value. */
+  tie: MD_FX_BASE + 0x10 - 1,
 } as const;
 
 export const AMC_FX_BASE = 0x5b0;
@@ -282,7 +284,7 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [PR_FX.volumeEnvelope]: 'Y', [PR_FX.pitchEnvelope]: 'Z', [PR_FX.volume]: 'V', [PR_FX.tempo]: 'T', [PR_FX.flags]: 'F',
   [PR_FX.mode]: 'M', [PR_FX.command21]: 'X', [PR_FX.fade]: 'D', [PR_FX.fadeSecond]: 'G', [PR_FX.command23]: 'U',
   [PR_FX.command24]: 'K', [PR_FX.command25]: 'J', [PR_FX.command26]: 'N',
-  [MD_FX.volume]: 'V', [MD_FX.randomTrack]: 'R', [MD_FX.transpose]: 'T',
+  [MD_FX.volume]: 'V', [MD_FX.randomTrack]: 'R', [MD_FX.transpose]: 'T', [MD_FX.tie]: 'L',
   [SPL_FX.extraNote1]: 'N', [SPL_FX.extraNote2]: 'N', [SPL_FX.extraNote3]: 'N',
   [AMC_FX.arpeggio]: 'J',
   [SBR_FX.envelope]: 'E', [SBR_FX.vibratoDelay]: 'D', [SBR_FX.slideB]: 'X', [SBR_FX.chordHold]: 'H', [SBR_FX.chord]: 'C',

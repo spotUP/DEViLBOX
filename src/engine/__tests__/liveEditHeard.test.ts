@@ -121,6 +121,7 @@ const FILE: Record<string, string> = {
   synthPack: 'synth-pack/centerbase soft.osp',
   seanConran: 'sean-conran/count_duckula.scr',
   maniacsOfNoise: 'maniacs-of-noise/gyroscope.mon',
+  medley: 'medley/combat.mso',
   aProSys: 'aprosys/Petter A. Urkedal/cliffs.aps',
   steveBarrett: 'steve-barrett/street_fighter.sb',
   jasonBrooke: 'jason-brooke/feud pal.jb',

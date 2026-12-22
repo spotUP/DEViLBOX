@@ -84,6 +84,11 @@ describe('detectFormatFromContent', () => {
     expect(detectFormat('mmdc.captain planet')?.key).toBe('mmdc');
   });
 
+  it('a Medley .mso (MSOB) is the medley entry, not the UADE-only prefix entry of the same format', () => {
+    expect(detectFormat('combat.mso')?.key).toBe('uade_mso'); // by name alone
+    expect(keyOf('medley/combat.mso')).toBe('medley');
+  });
+
   it('a ChipTracker song named .mod (KRIS at 952) is KRIS, a ProTracker .mod stays MOD', () => {
     const whole = (rel: string): Uint8Array => new Uint8Array(readFileSync(songAt(rel)));
     expect(detectFormatFromContent('chuckrock.mod', whole('chiptracker/chuck rock - chuckrock.mod'))?.key).toBe('kris');

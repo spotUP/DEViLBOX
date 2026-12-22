@@ -11,25 +11,36 @@
  * Stream grammar (medley.c mdl_next_step / mdl_run_command): every item is two bytes.
  *   bit 7 set     command (low nibble) + parameter: 0 End, 1 Nop, 2 Volume, 3 Instrument, 4 RandomTrack, 5 Call track,
  *                 6 LoopStart count (0 = 256), 7 LoopEnd, 8 Transpose (voice note offset)
- *   otherwise     note (0 = rest) + duration; duration & 0x7f ticks (0 = skipped, no time), bit 7 = tie
+ *   otherwise     note (0 = rest: key off) + duration; duration & 0x7f ticks, bit 7 = tie (new pitch, no new attack).
+ *                 A duration byte of 0 takes no time; 0x80 counts down from 0 and lasts 256 ticks.
  * One tick = one 50 Hz player tick, the step duration counts down once per tick whatever the song speed.
- * Sounding note = (uint8)(note + song transpose + voice note offset + instrument transpose); the grid shows that value
- * (for a synth instrument it is the replayer's own shown note; for a sampled instrument it is unverified by ear).
+ * Sounding note = (uint8)(note + song transpose + voice note offset + instrument transpose). The cell is the note as it is
+ * typed: the note heard minus those three transposes, which `bias` holds per tick (docs/FORMAT_TYPED_NOTE_GRID.md).
  *
  * Layers (docs/FORMAT_COMMAND_STREAM_GRID.md): `blockRows` carry every track stream byte-exact (cutoff = 2, period =
- * byte 0, pan = byte 1). The display grid is carrier-less, one row per tick. A stored note byte is played from every
- * call and loop pass that reaches it, so `placements` lists each of them with the transpose delta in force.
- * RandomTrack (command 4) is shown as an effect (R, pair count) and ends the walk of that voice (the pick is made at run time); random-wait voices are not supported.
+ * byte 0, pan = byte 1). The display grid is carrier-less, one row per tick, all four voices walked together as the player
+ * does. A stored note byte is played from every call and loop pass that reaches it, so `placements` lists each of them.
+ * Random choices (command 4, and voices that wait a random time and then play a random track) come from the player's own
+ * generator: the running sum of its tick counter, both 0 at the song start. The walk computes the same choices.
  */
 import type { Pattern, TrackerCell } from '@/types';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { MD_FX } from './commandStreamEffectGlyphs';
 import { EFFECT_SLOTS } from './paulRobothamGrid';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { NOTE_OFF_VALUE } from '@/lib/tracker/noteValue';
 
 export const MEDLEY_ROWS_PER_PATTERN = 64;
-// A runaway guard only: combat.mso subsong 7 (Combat) really runs 123264 ticks (16 passes of its loop), so the cap must stay above any real song.
+// How far the walk looks for the repeat: combat.mso subsong 7 (Combat) repeats after 123264 ticks, birdfx.mso subsong 10 after 228480.
 const MAX_FRAMES = 400000;
-const MAX_STEPS = 4000000;
+/**
+ * Ten minutes, drawn of a song that does not repeat: one with random choices, or one whose voices have tracks of different
+ * lengths and meet again only after MAX_FRAMES (atmos.mso subsong 1). The second kind is drawn to the end of every voice's first pass at least.
+ */
+const UNREPEATED_TICKS = 30000;
+/** Items one step may run before the player gives up (mdl_internal.h MDL_MAX_STEP_COMMANDS). */
+const MAX_STEP_ITEMS = 4096;
+const TIE = 0x80;
 const STACK_DEPTH = 8;
 const CMD_END = 0, CMD_VOLUME = 2, CMD_INSTRUMENT = 3, CMD_RANDOM = 4, CMD_CALL = 5, CMD_LOOP_START = 6, CMD_LOOP_END = 7, CMD_TRANSPOSE = 8;
 
@@ -102,25 +113,31 @@ export function encodeMedleyStream(rows: TrackerCell[]): Uint8Array {
   return new Uint8Array(out);
 }
 
-// Sampled-instrument pitch (mdl_module.c mdl_note_region / mdl_region_wave / mdl_sample_period_index, medley.c
-// mdl_select_pitch). The replayer's period table (mdl_data.c) steps one semitone per index and holds ProTracker's C-1 (856)
-// at index MDL_C1_INDEX = 50, so DEViLBOX's note for period 856 (periodNotes.ts: 856 = note 13 = C-1, 428 = note 25 =
-// C-2) is index - 50 + 13. The medleyRoundtrip test reads mdl_data.c to hold the index of 856 and 428.
+// Pitch (mdl_module.c mdl_note_region / mdl_region_wave / mdl_sample_period_index, medley.c mdl_select_pitch). The
+// replayer's period table (mdl_data.c) steps one semitone per index and holds ProTracker's C-1 (856) at index
+// MDL_C1_INDEX = 50, so the note a period is named after (periodNotes.ts: 856 = note 13 = C-1) is index - 50 + 13. The
+// instruments keep waves of 128 down to 4 bytes, one cycle each, and the period follows the wave's size: one pitch has
+// another period on every note range. audibleShift(cycle bytes) turns the period's name into the note heard, so the notes
+// of all looped waves, and of the synthesised ones, stand in one scale. A one-shot recording keeps its period's name.
 const REGION_START = [0x00, 0x1a, 0x26, 0x32, 0x3e, 0x4a, 0x56, 0x62];
 const SAMPLED_PERIOD_BASE = 0x30;
 const C1_INDEX = 50;
 const PERIOD_COUNT = 110;
-const INST_TYPE = 0x10, INST_WAVE = 0x14, WAVE_OCTAVE = 0x14, TYPE_LOOPED = 1, TYPE_SYNTH = 2;
+const INST_TYPE = 0x10, INST_WAVE = 0x14, WAVE_LENGTH = 0x10, WAVE_OCTAVE = 0x14, TYPE_LOOPED = 1, TYPE_SYNTH = 2;
+/** Period index of a synthesised wave's note 0, and its cycle in bytes; each octave halves the period, then the cycle. */
+const SYNTH_PERIOD_BASE = 12, SYNTH_CYCLE = 32;
 const GRID_NOTE_OF_C1 = 13;
 
 /**
- * The grid note a note byte sounds on an instrument: for a synth instrument the sounding value itself, for a sampled one
- * the note of the period the replayer picks. Null when the period index is outside the replayer's table (or the wave is
- * missing), where the grid shows no note.
+ * The note heard for a sounding value on an instrument. Null when the period index is outside the replayer's table, the
+ * wave is missing or the note is outside the grid's range: the grid shows no note there.
  */
 export function medleySoundingGridNote(buf: Uint8Array, tables: MedleyTables, instrument: number, sounding: number): number | null {
+  const inRange = (note: number): number | null => (note >= 1 && note < NOTE_OFF_VALUE ? note : null);
   const rec = medleyEntry(buf, tables.instrument, instrument);
-  if (!rec || buf[rec + INST_TYPE] === TYPE_SYNTH) return sounding;
+  if (!rec) return null;
+  const type = buf[rec + INST_TYPE];
+  if (type === TYPE_SYNTH) return inRange(SYNTH_PERIOD_BASE + sounding - C1_INDEX + GRID_NOTE_OF_C1 + audibleShift(SYNTH_CYCLE));
   let region = REGION_START.length - 1;
   while (region > 0 && sounding < REGION_START[region]) region--;
   let wave = buf[rec + INST_WAVE + region];
@@ -128,10 +145,12 @@ export function medleySoundingGridNote(buf: Uint8Array, tables: MedleyTables, in
   const w = medleyEntry(buf, tables.wave, wave);
   if (!w) return null;
   let index = (sounding - buf[w + WAVE_OCTAVE] * 12) & 0xff;
-  if (buf[rec + INST_TYPE] === TYPE_LOOPED) index = (index - 12) & 0xff;
+  if (type === TYPE_LOOPED) index = (index - 12) & 0xff;
   index = (index + SAMPLED_PERIOD_BASE) & 0xff;
-  const note = index - C1_INDEX + GRID_NOTE_OF_C1;
-  return index < PERIOD_COUNT && note >= 1 ? note : null;
+  if (index >= PERIOD_COUNT) return null;
+  const length = (buf[w + WAVE_LENGTH] << 8) | buf[w + WAVE_LENGTH + 1];
+  const cycle = type > TYPE_SYNTH ? 0 : type === TYPE_LOOPED ? length >> 1 : length;
+  return inRange(index - C1_INDEX + GRID_NOTE_OF_C1 + audibleShift(cycle));
 }
 
 /**
@@ -163,16 +182,18 @@ export interface MedleyPlacement {
   voice: number; tick: number;
   /** File offset of the stored note byte. */
   offset: number;
-  /** Grid note shown. */
+  /** Grid note shown (the typed note: the note heard minus the transposes). */
   note: number;
-  /** Grid note minus the stored byte: song + voice + instrument transpose in force. Two cells of one byte with different deltas are not the same note. */
+  /** Grid note minus the stored byte: the instrument's scale. */
   delta: number;
+  /** Song transpose + voice note offset + instrument transpose in force. */
+  transpose: number;
   instrument: number;
   /** File offset of the argument byte of the Instrument command in force (it serves every note until the next one); -1 = the instrument is the song record's. */
   instrOffset: number;
 }
 
-/** A Volume, RandomTrack or Transpose command shown in an effect column: `offset` is its parameter byte, `slot` the effect column (0-based) of the cell at (voice, tick). */
+/** A Volume, RandomTrack or Transpose command or a tied note, shown in an effect column: `offset` is its parameter byte (the duration byte of a tied note), `slot` the effect column (0-based) of the cell at (voice, tick). */
 export interface MedleyEffect { voice: number; tick: number; offset: number; effTyp: number; slot: number; value: number }
 
 /**
@@ -203,8 +224,10 @@ export interface MedleyGrid {
   holds: MedleyHold[];
   effects: MedleyEffect[];
   ticks: number;
-  /** Voices whose walk stopped at a RandomTrack command. */
-  unsupportedVoices: number[];
+  /** Per voice and tick: the semitones the player adds to the cell's note. */
+  bias: number[][];
+  /** The tick the song goes back to at its end (a multiple of MEDLEY_ROWS_PER_PATTERN), -1 when it never repeats exactly. */
+  loopTick: number;
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -258,131 +281,177 @@ export function buildMedleyGrid(buf: Uint8Array, sourceFile: string, subsong = 1
   const placements: MedleyPlacement[] = [];
   const holds: MedleyHold[] = [];
   const effects: MedleyEffect[] = [];
-  const unsupported: number[] = [];
   const voiceTracks = [0, 1, 2, 3].map(v => buf[song + 0x10 + v]);
+  const timelines: TrackerCell[][] = [[], [], [], []];
+  const bias: number[][] = [[], [], [], []];
+  const trackStart = (track: number): number => { const t = medleyEntry(buf, tables.track, track); return t ? t + 0x10 : 0; };
 
-  // The state a voice keeps from one pass of its track to the next: End on the voice's own track only sets the position
-  // back to the track start (medley.c mdl_command_end); note offset, instrument and loop stack are not reset
-  // (mdl_reset_voice clears them once, at the song start).
-  interface VoiceState { noteOffset: number; inst: number; instAt: number; loops: Array<{ pos: number; count: number }> }
-  const states: VoiceState[] = [];
+  // The player's voice (medley.c MdlVoice). End on the voice's own track only sets the position back to the track start:
+  // note offset, instrument, volume and loop stack stay (mdl_reset_voice clears them once, at the song start).
+  interface Voice {
+    index: number; active: boolean; restart: number; pos: number; duration: number; noteOffset: number; inst: number; instAt: number; volume: number;
+    calls: number[]; loops: Array<[pos: number, count: number]>; waitMin: number; waitMask: number; wait: number;
+  }
+  const voices: Voice[] = [];
+  for (let v = 0; v < 4; v++) {
+    const restart = voiceTracks[v] ? trackStart(voiceTracks[v]) : 0;
+    if (!restart) continue;
+    const waitMin = buf[song + 0x26 + v];
+    voices.push({
+      index: v, active: waitMin === 0, restart, pos: restart, duration: 1, noteOffset: 0, inst: buf[song + 0x1a + v] || buf[song + 0x1e] || 1, instAt: -1,
+      volume: -1, calls: [], loops: [], waitMin, waitMask: buf[song + 0x2a + v], wait: 0,
+    });
+  }
 
-  // One pass of a voice's own track from `tick`; returns the tick it ends on (null = RandomTrack met).
-  const runPass = (voice: number, track: number, tick: number, line: TrackerCell[]): number | null => {
-    const span = medleyTrackSpan(buf, tables, track);
-    if (!span) return tick;
-    const state = states[voice];
-    let pos = span.start, steps = 0;
-    const calls: number[] = [];
-    const loops = state.loops;
-    while (pos + 1 < buf.length && steps++ < MAX_STEPS && tick < MAX_FRAMES) {
-      const op = buf[pos], arg = buf[pos + 1];
-      if (op >= 0x80) {
-        const cmd = op & 0x0f;
-        if (cmd === CMD_END) {
-          const ret = calls.pop();
-          if (ret === undefined) return tick;
-          pos = ret;
-          continue;
-        }
-        // a command takes no time: its parameter is drawn in an effect column of the cell of the tick it runs on
-        const fxTyp = cmd === CMD_VOLUME ? MD_FX.volume : cmd === CMD_RANDOM ? MD_FX.randomTrack : cmd === CMD_TRANSPOSE ? MD_FX.transpose : 0;
-        if (fxTyp) {
-          const cell = (line[tick] ??= emptyCell());
-          const slot = EFFECT_SLOTS.findIndex(([t]) => !cell[t]);
-          if (slot >= 0) {
-            cell[EFFECT_SLOTS[slot][0]] = fxTyp;
-            cell[EFFECT_SLOTS[slot][1]] = arg;
-            effects.push({ voice, tick, offset: pos + 1, effTyp: fxTyp, slot, value: arg });
-          }
-        }
-        // RandomTrack picks its track at run time (random state = sum of the tick counter): the voice's notes after it are not known
-        if (cmd === CMD_RANDOM) return null;
-        if (cmd === CMD_INSTRUMENT && medleyEntry(buf, tables.instrument, arg)) { state.inst = arg; state.instAt = pos + 1; }
-        else if (cmd === CMD_TRANSPOSE) state.noteOffset = arg;
-        else if (cmd === CMD_CALL) {
-          const s = medleyTrackSpan(buf, tables, arg);
-          if (calls.length < STACK_DEPTH && s) { calls.push(pos + 2); pos = s.start; continue; }
-        } else if (cmd === CMD_LOOP_START) {
-          if (loops.length < STACK_DEPTH) loops.push({ pos: pos + 2, count: arg === 0 ? 256 : arg });
-        } else if (cmd === CMD_LOOP_END) {
-          const top = loops[loops.length - 1];
-          if (top) {
-            if (--top.count > 0) { pos = top.pos; continue; }
-            loops.pop();
-          }
-        }
-        pos += 2;
-        continue;
-      }
-      const dur = arg & 0x7f;
-      if (dur !== 0) {
-        if (op !== 0) {
-          const sounding = (op + songTranspose + state.noteOffset + instTranspose(state.inst)) & 0xff;
-          const note = medleySoundingGridNote(buf, tables, state.inst, sounding);
-          if (note !== null) {
-            line[tick] = { ...(line[tick] ?? emptyCell()), note, instrument: state.inst };
-            placements.push({ voice, tick, offset: pos, note, delta: note - op, instrument: state.inst, instrOffset: state.instAt });
-          }
-        }
-        holds.push({ voice, tick, dur, offset: pos, rest: op === 0, transpose: songTranspose + state.noteOffset, instrument: state.inst });
-        tick += dur;
-      }
-      pos += 2;
-    }
-    return tick;
+  let randomState = 0, tickCount = 0, stalled = false, longestPass = 0;
+  const passed = new Set<number>();
+  let random = voices.some(v => v.waitMin !== 0);
+  const nextRandom = (): number => {
+    random = true;
+    randomState = (randomState + tickCount) & 0xffff;
+    return randomState >> 4;
   };
 
-  const timelines: TrackerCell[][] = [];
-  const passLen: number[] = [];
-  const startInst = buf[song + 0x1e];
-  for (let v = 0; v < 4; v++) {
-    const line: TrackerCell[] = [];
-    const track = voiceTracks[v];
-    let end = 0;
-    if (track) {
-      states[v] = { noteOffset: 0, inst: buf[song + 0x1a + v] || startInst || 1, instAt: -1, loops: [] };
-      const e = runPass(v, track, 0, line);
-      if (e === null) { unsupported.push(v); } else end = e;
+  // mdl_random_start: a waiting voice acts on every fourth tick; at the end of the wait it starts a track from its list.
+  const waitStep = (v: Voice): void => {
+    if (v.waitMin === 0 || (tickCount & 3) !== 0) return;
+    if (v.wait === 0) v.wait = ((nextRandom() & 0xff & ((v.waitMask - 1) & 0xff)) + v.waitMin) & 0xff;
+    v.wait = (v.wait - 1) & 0xff;
+    if (v.wait !== 0) return;
+    const choice = nextRandom() & ((buf[v.restart + 1] - 1) & 0xff);
+    const start = trackStart(buf[v.restart + 2 + choice * 2 + 1]);
+    if (!start) return;
+    v.pos = start;
+    v.duration = 1;
+    v.active = true;
+  };
+
+  const showEffect = (cell: TrackerCell, voice: number, tick: number, offset: number, effTyp: number, value: number): void => {
+    const slot = EFFECT_SLOTS.findIndex(([t]) => !cell[t]);
+    if (slot < 0) return;
+    cell[EFFECT_SLOTS[slot][0]] = effTyp;
+    cell[EFFECT_SLOTS[slot][1]] = value;
+    effects.push({ voice, tick, offset, effTyp, slot, value });
+  };
+
+  // mdl_next_step: commands up to the next note or rest that takes time.
+  const nextStep = (v: Voice, tick: number): void => {
+    const cell = emptyCell();
+    timelines[v.index][tick] = cell;
+    for (let items = 0; items < MAX_STEP_ITEMS; items++) {
+      const at = v.pos, op = buf[at] ?? 0, arg = buf[at + 1] ?? 0;
+      v.pos += 2;
+      if (op < 0x80) {
+        if (arg === 0) continue;
+        v.duration = arg & 0x7f;
+        const dur = v.duration || 256;
+        const transpose = songTranspose + i8(v.noteOffset) + instTranspose(v.inst);
+        bias[v.index][tick] = transpose;
+        if (op === 0) cell.note = NOTE_OFF_VALUE;
+        else {
+          const heard = medleySoundingGridNote(buf, tables, v.inst, (op + transpose) & 0xff);
+          if (heard !== null) {
+            const typed = heard - transpose;
+            const fits = typed >= 1 && typed < NOTE_OFF_VALUE;
+            cell.note = fits ? typed : heard;
+            if (!fits) bias[v.index][tick] = 0;
+            cell.instrument = v.inst;
+            placements.push({ voice: v.index, tick, offset: at, note: cell.note, delta: cell.note - op, transpose, instrument: v.inst, instrOffset: v.instAt });
+            if (arg & TIE) showEffect(cell, v.index, tick, at + 1, MD_FX.tie, 0);
+          }
+        }
+        for (let t = 1; t < dur; t++) bias[v.index][tick + t] = transpose;
+        holds.push({ voice: v.index, tick, dur, offset: at, rest: op === 0, transpose: songTranspose + i8(v.noteOffset), instrument: v.inst });
+        return;
+      }
+      const cmd = op & 0x0f;
+      // a command takes no time: its parameter is drawn in an effect column of the cell of the tick it runs on
+      const fxTyp = cmd === CMD_VOLUME ? MD_FX.volume : cmd === CMD_RANDOM ? MD_FX.randomTrack : cmd === CMD_TRANSPOSE ? MD_FX.transpose : 0;
+      if (fxTyp) showEffect(cell, v.index, tick, at + 1, fxTyp, arg);
+      if (cmd === CMD_END) {
+        const back = v.calls.pop();
+        if (back !== undefined) v.pos = back;
+        else if (v.waitMin === 0) {
+          v.pos = v.restart;
+          if (!passed.has(v.index)) { passed.add(v.index); longestPass = tick; }
+        } else {
+          v.active = false; // the player switches the voice off until its next random start
+          cell.note = NOTE_OFF_VALUE;
+          return;
+        }
+      } else if (cmd === CMD_VOLUME) v.volume = arg >> 1;
+      else if (cmd === CMD_INSTRUMENT) {
+        if (medleyEntry(buf, tables.instrument, arg)) { v.inst = arg; v.instAt = at + 1; }
+      } else if (cmd === CMD_RANDOM) {
+        if (arg === 0) continue;
+        // the entry's long counts from the table start here, and the track header is not skipped (mdl_track_from_table_start)
+        const entry = tables.track + buf[v.pos + (nextRandom() & (arg - 1)) * 2 + 1] * 4;
+        const relative = u32(buf, entry);
+        if (relative !== 0) v.pos = tables.track + relative;
+      } else if (cmd === CMD_CALL) {
+        const start = trackStart(arg);
+        if (start && v.calls.length < STACK_DEPTH) { v.calls.push(v.pos); v.pos = start; }
+      } else if (cmd === CMD_LOOP_START) {
+        if (v.loops.length < STACK_DEPTH) v.loops.push([v.pos, arg]);
+      } else if (cmd === CMD_LOOP_END) {
+        const top = v.loops[v.loops.length - 1];
+        if (!top) continue;
+        top[1] = (top[1] - 1) & 0xff; // a count of 0 wraps: 256 passes
+        if (top[1] === 0) v.loops.pop(); else v.pos = top[0];
+      } else if (cmd === CMD_TRANSPOSE) v.noteOffset = arg;
     }
-    line.length = Math.max(line.length, Math.min(end, MAX_FRAMES));
-    timelines.push(line);
-    passLen.push(end);
-  }
-  const ticks = Math.max(1, ...passLen);
-  // shorter voices loop (the voice restarts its own track on End) until the longest pass is full
-  for (let v = 0; v < 4; v++) {
-    const track = voiceTracks[v];
-    if (!track || passLen[v] <= 0 || unsupported.includes(v)) continue;
-    let t = passLen[v];
-    while (t < ticks) {
-      const e = runPass(v, track, t, timelines[v]);
-      if (e === null || e <= t) break;
-      t = e;
+    stalled = true;
+  };
+
+  // The song repeats from the first tick whose whole state came before. The loop start is moved to a pattern border, and
+  // the ticks before that border are played again at the end.
+  const seen = new Map<string, number>();
+  let tick = 0, end = MAX_FRAMES, loopTick = -1;
+  for (; tick < end && !stalled; tick++) {
+    if (random) end = Math.min(end, UNREPEATED_TICKS);
+    else if (loopTick < 0) {
+      const key = voices.map(v => [v.pos, v.duration, v.noteOffset, v.inst, v.volume, v.calls, v.loops].join()).join('|');
+      const first = seen.get(key);
+      if (first !== undefined) {
+        loopTick = Math.ceil(first / MEDLEY_ROWS_PER_PATTERN) * MEDLEY_ROWS_PER_PATTERN;
+        end = loopTick + tick - first;
+        if (tick >= end) break;
+      } else seen.set(key, tick);
     }
-    timelines[v].length = Math.max(timelines[v].length, ticks);
+    tickCount = (tickCount + 1) & 0xffff;
+    for (const v of voices) {
+      if (!v.active) { waitStep(v); continue; }
+      v.duration = (v.duration - 1) & 0xff;
+      if (v.duration === 0) nextStep(v, tick);
+    }
   }
-  const rows = Math.max(ticks, ...timelines.map(l => l.length));
-  const numPatterns = Math.ceil(Math.min(rows, MAX_FRAMES) / MEDLEY_ROWS_PER_PATTERN);
-  const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => ({
-    id: `pattern-${p}`, name: `Pattern ${p}`, length: MEDLEY_ROWS_PER_PATTERN,
-    channels: timelines.map((line, ch) => ({
-      id: `channel-${ch}`, name: `Voice ${ch + 1}`, muted: false, solo: false, collapsed: false,
-      volume: 100, pan: 0, instrumentId: null, color: null,
-      rows: Array.from({ length: MEDLEY_ROWS_PER_PATTERN }, (_, r) => ({ ...(line[p * MEDLEY_ROWS_PER_PATTERN + r] ?? emptyCell()) })),
-    })),
-    importMetadata: {
-      sourceFormat: 'MOD' as const, sourceFile, importedAt: new Date().toISOString(),
-      originalChannelCount: 4, originalPatternCount: numPatterns, originalInstrumentCount: buf[tables.instrument - 1] + 1,
-    },
-  }));
+  const ticks = Math.max(1, loopTick < 0 && !random ? Math.min(tick, Math.max(UNREPEATED_TICKS, longestPass)) : tick);
+  const drawn = (x: { tick: number }): boolean => x.tick < ticks;
+
+  const numPatterns = Math.ceil(ticks / MEDLEY_ROWS_PER_PATTERN);
+  const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => {
+    const length = Math.min(MEDLEY_ROWS_PER_PATTERN, ticks - p * MEDLEY_ROWS_PER_PATTERN);
+    return {
+      id: `pattern-${p}`, name: `Pattern ${p}`, length,
+      channels: timelines.map((line, ch) => ({
+        id: `channel-${ch}`, name: `Voice ${ch + 1}`, muted: false, solo: false, collapsed: false,
+        volume: 100, pan: 0, instrumentId: null, color: null,
+        rows: Array.from({ length }, (_, r) => ({ ...(line[p * MEDLEY_ROWS_PER_PATTERN + r] ?? emptyCell()) })),
+      })),
+      importMetadata: {
+        sourceFormat: 'MOD' as const, sourceFile, importedAt: new Date().toISOString(),
+        originalChannelCount: 4, originalPatternCount: numPatterns, originalInstrumentCount: buf[tables.instrument - 1] + 1,
+      },
+    };
+  });
   return {
     patterns, voices: 4, filePatternAddrs: addrs, filePatternSizes: sizes,
-    trackMap: patterns.map(() => voiceTracks.map(t => t)), blockRows, placements, holds, effects, ticks, unsupportedVoices: unsupported,
+    trackMap: patterns.map(() => voiceTracks.map(t => t)), blockRows,
+    placements: placements.filter(drawn), holds: holds.filter(drawn), effects: effects.filter(drawn), ticks, bias, loopTick,
   };
 }
 
-/** The notes typed inside one stream item: `k` ticks after its first tick, the note byte, and an instrument when it is not the one in force. */
+/** The notes typed inside one stream item: `k` ticks after its first tick, the note byte (0 = key off), and an instrument when it is not the one in force. */
 interface MedleySplit { hold: MedleyHold; adds: Array<{ k: number; byte: number; instrument: number }> }
 
 /**
@@ -425,8 +494,8 @@ function growMedleyStreams(module: Uint8Array, tables: MedleyTables, splits: Map
 export interface MedleyEditResult { data: Uint8Array; patched: number; warnings: string[] }
 
 /**
- * Write the grid's note edits into the module. Each changed cell becomes its stored note byte (grid note minus the transpose
- * in force there, 1..127) in place; cells that play the same byte must agree, else the byte is left and a warning returned.
+ * Write the grid's note edits into the module. Each changed cell becomes the stored byte that sounds as it
+ * under the transposes in force there (a key off is byte 0) in place; cells that play the same byte must agree, else the byte is left and a warning returned.
  * A note typed on a tick inside an item's duration (or on a rest) splits the item (growMedleyStreams); the module grows.
  */
 export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subsong = 1): MedleyEditResult {
@@ -439,14 +508,26 @@ export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subs
   const placed = new Set<string>();
   const wanted = new Map<number, Set<number>>();
   const tables = medleyTables(source);
+  const instTranspose = (inst: number): number => { const r = tables ? medleyEntry(source, tables.instrument, inst) : 0; return r ? i8(source[r + 0x13]) : 0; };
   const wantedInst = new Map<number, Set<number>>();
+  // The stored byte that plays a typed note on an instrument under a transpose, or null.
+  const byteOf = (note: number, inst: number, transpose: number): number | null => {
+    if (note === NOTE_OFF_VALUE) return 0;
+    if (!tables || note < 1 || note > NOTE_OFF_VALUE) return null;
+    const typed = note + transpose;
+    const heard = typed >= 1 && typed < NOTE_OFF_VALUE ? typed : note; // as buildMedleyGrid shows a note its cell cannot hold
+    const sounding = medleySoundingForGridNote(source, tables, inst, heard);
+    if (sounding === null || medleySoundingGridNote(source, tables, inst, sounding) !== heard) return null;
+    const byte = (sounding - transpose) & 0xff;
+    return byte >= 1 && byte < 0x80 ? byte : null;
+  };
   for (const pl of base.placements) {
     placed.add(`${pl.voice}:${pl.tick}`);
     const cell = cellAt(pl.voice, pl.tick);
     if (!cell) continue;
     if (cell.note !== pl.note) {
-      const b = (((cell.note ?? 0) - pl.delta) | 0);
-      if (b >= 1 && b < 0x80 && (cell.note ?? 0) > 0) {
+      const b = byteOf(cell.note ?? 0, pl.instrument, pl.transpose);
+      if (b !== null) {
         if (!wanted.has(pl.offset)) wanted.set(pl.offset, new Set());
         wanted.get(pl.offset)!.add(b);
       } else warnings.push(`voice ${pl.voice + 1} tick ${pl.tick}: note ${cell.note} is outside the stored range or removes the note; not written`);
@@ -471,6 +552,12 @@ export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subs
     if (!cell) continue;
     const [typKey, valKey] = EFFECT_SLOTS[fx.slot];
     const typ = cell[typKey] ?? 0, val = (cell[valKey] ?? 0) & 0xff;
+    if (fx.effTyp === MD_FX.tie && typ === 0) {
+      if (!wantedParam.has(fx.offset)) wantedParam.set(fx.offset, new Set());
+      wantedParam.get(fx.offset)!.add(source[fx.offset] & ~TIE); // the tie is taken away
+      continue;
+    }
+    if (fx.effTyp === MD_FX.tie && val !== 0) { warnings.push(`voice ${fx.voice + 1} tick ${fx.tick}: a tie has no value; not written`); continue; }
     if (typ !== fx.effTyp) { warnings.push(`voice ${fx.voice + 1} tick ${fx.tick}: the command in effect column ${fx.slot + 1} was changed or removed; not written`); continue; }
     if (val !== fx.value) {
       if (!wantedParam.has(fx.offset)) wantedParam.set(fx.offset, new Set());
@@ -495,18 +582,16 @@ export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subs
   // shortcut: RandomTrack reads a track entry relative to the table base (mdl_track_from_table_start), which a grown stream
   // cannot keep beside the normal entry-relative reading; modules with that command get no split. Upgrade when one needs it.
   const hasRandom = base.blockRows.some((rows) => rows.some((c) => ((c.period ?? 0) & 0x8f) === (0x80 | CMD_RANDOM)));
-  const instTranspose = (inst: number): number => { const r = tables ? medleyEntry(source, tables.instrument, inst) : 0; return r ? i8(source[r + 0x13]) : 0; };
   // Returns a warning text, or null when the typed note is taken into `splits`.
   const split = (v: number, tick: number, cell: TrackerCell): string | null => {
     const hold = base.holds.find((h) => h.voice === v && h.tick <= tick && tick < h.tick + h.dur && (h.rest || tick > h.tick));
     if (!hold || !tables) return 'no stream item lasts over this tick';
     if (hasRandom) return 'the module uses RandomTrack, its streams cannot grow';
     const inst = cell.instrument || hold.instrument;
-    const sounding = medleyEntry(source, tables.instrument, inst) ? medleySoundingForGridNote(source, tables, inst, cell.note) : null;
-    if (sounding === null || medleySoundingGridNote(source, tables, inst, sounding) !== cell.note) return `instrument ${inst} cannot play note ${cell.note}`;
-    const byte = (sounding - hold.transpose - instTranspose(inst)) & 0xff;
-    if (byte < 1 || byte > 0x7f) return `note ${cell.note} is outside the stored range`;
-    const add = { k: tick - hold.tick, byte, instrument: inst !== hold.instrument ? inst : 0 };
+    const byte = byteOf(cell.note, inst, hold.transpose + instTranspose(inst));
+    if (byte === null) return `instrument ${inst} cannot play note ${cell.note}`;
+    if (hold.dur > 0x7f) return 'the item lasts 256 ticks, its parts do not fit a duration byte';
+    const add = { k: tick - hold.tick, byte, instrument: byte !== 0 && inst !== hold.instrument ? inst : 0 };
     // the instrument in force is written back behind the note, so every play of the item must have the same one
     if (add.instrument && base.holds.some((h) => h.offset === hold.offset && h.instrument !== hold.instrument)) return 'the item plays under several instruments, a typed instrument cannot be written';
     const list = splits.get(hold.offset) ?? { hold, adds: [] };
@@ -519,7 +604,7 @@ export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subs
   const typed = (v: number, tick: number, cell: TrackerCell, a: TrackerCell, b: TrackerCell): void => {
     if (cellFieldsEqual(a, b)) return;
     // a note (with or without an instrument) and nothing else: split the item that lasts over the tick
-    if ((cell.note ?? 0) > 0 && cell.note < 97 && cellFieldsEqual({ ...a, note: 0, instrument: 0 }, { ...b, note: 0, instrument: 0 })) {
+    if ((cell.note ?? 0) > 0 && cell.note <= NOTE_OFF_VALUE && cellFieldsEqual({ ...a, note: 0, instrument: 0 }, { ...b, note: 0, instrument: 0 })) {
       const why = split(v, tick, cell);
       if (why) warnings.push(`voice ${v + 1} tick ${tick}: ${why}; not written`);
     } else stray++;

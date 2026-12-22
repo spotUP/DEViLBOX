@@ -57,7 +57,7 @@ describe('Medley track-stream grid', () => {
   it('puts known audio time on a known row (voice 1 of subsong 1 starts a note on tick 0; every voice loops)', async () => {
     const { raw } = await load();
     const g = buildMedleyGrid(raw, 'x', 1)!;
-    expect(g.unsupportedVoices).toEqual([]);
+    expect(g.loopTick).toBeGreaterThanOrEqual(0);
     expect(g.ticks).toBeGreaterThan(1);
     // track 10 (voice 4) is C5(2) C5(12) C0: after the call script, a note on tick 0 of that voice when one is placed there
     const first = g.placements.filter(p => p.tick === 0).map(p => p.voice);
@@ -72,14 +72,20 @@ describe('Medley track-stream grid', () => {
     const g = buildMedleyGrid(raw, 'x', 1)!;
     const at = (voice: number, tick: number) => g.placements.find(p => p.voice === voice && p.tick === tick);
     // voice:tick:stream offset:grid note. Voice 1 tick 108 is after a loop pass; voice 4 tick 114 follows a Call.
-    const known: Array<[number, number, number, number]> = [[0, 0, 904, 10], [0, 108, 906, 10], [3, 0, 938, 29], [3, 114, 940, 29]];
+    // Voice 1 plays the looped instrument 17: the player sets period index 47 (named note 10) and loops wave length >> 2
+    // = 32 words (medley.c mdl_choose_sample), so one cycle of 64 bytes sounds an octave above that name, note 22. The
+    // voice transpose is -3: the typed note is 25. medleyTickExactNuade.test.ts checks the same note against the player.
+    const known: Array<[number, number, number, number]> = [[0, 0, 904, 25], [0, 108, 906, 25], [3, 0, 938, 29], [3, 114, 940, 29]];
     for (const [v, t, off, note] of known) {
       const p = at(v, t);
       expect(p, `voice ${v} tick ${t}`).toBeTruthy();
       expect(p!.offset).toBe(off);
       expect(p!.note).toBe(note);
     }
-    expect(g.ticks).toBe(384);
+    expect(g.bias[0][0]).toBe(-3);
+    // One pass is 384 ticks. The voices keep volume and instrument at the restart, so the state of tick 0 never comes
+    // back: the song returns to the next pattern border, row 64.
+    expect([g.ticks - g.loopTick, g.loopTick]).toEqual([384, 64]);
   });
 
   it('a grid row is one 50 Hz replayer tick (speed * 2.5 / BPM = 0.02 s)', async () => {
@@ -96,9 +102,12 @@ describe('Medley track-stream grid', () => {
     patched[e + 2] = 0x88; // Transpose
     patched[e + 3] = 5;
     const g = buildMedleyGrid(patched, 'x', 1)!;
+    const plain = buildMedleyGrid(raw, 'x', 1)!;
     const note = (tick: number) => g.placements.find(p => p.voice === 3 && p.tick === tick)?.note;
     expect(note(180)).toBe(29); // first pass, before the transpose is reached again
-    expect(note(192)).toBe(34); // second pass: the transpose set in pass one is still in force
+    expect(note(192)).toBe(29); // second pass: the typed note stays, the transpose set in pass one is still in force
+    expect(g.bias[3][180] - plain.bias[3][180]).toBe(0);
+    expect(g.bias[3][192] - plain.bias[3][192]).toBe(5);
   });
 
   it('maps sampled pitch from the replayer period table (entry 50 = 856, entry 62 = 428)', async () => {
@@ -142,12 +151,17 @@ describe('Medley instruments and song length (combat.mso)', () => {
     expect(used.size).toBeGreaterThan(1);
   });
 
-  it('subsong 7 (Combat) is walked to its real end of 123264 ticks, not cut at 60000', async () => {
+  // The player restarts all three tracks on tick 123264 (nuade, MSO_TICKS=200000 in medleyTickExactNuade.test.ts). What the
+  // voices keep over the restart is all set again before tick 1984, the row the song returns to.
+  it('subsong 7 (Combat) is walked to its real end, one pass of 123264 ticks, not cut at 60000', async () => {
     const { raw } = await load();
     const g = buildMedleyGrid(raw, '', 7)!;
-    expect(g.ticks).toBe(123264);
+    expect([g.ticks - g.loopTick, g.loopTick]).toEqual([123264, 1984]);
+    for (const v of [0, 1, 3]) {
+      const first = g.holds.find(h => h.voice === v)!;
+      expect(g.holds.some(h => h.voice === v && h.tick === 123264 && h.offset === first.offset), `voice ${v + 1} restarts`).toBe(true);
+    }
     expect(g.patterns.length * 64).toBeGreaterThanOrEqual(g.ticks);
-    expect(buildMedleyGrid(raw, '', 1)!.ticks).toBe(384);
   });
 });
 
@@ -182,7 +196,7 @@ describe('Medley stream commands in the effect columns (combat.mso)', () => {
     expect(buildMedleyGrid(r.data, '', sub)!.effects.find(e => e.offset === 1841)!.value).toBe(64);
   });
 
-  it('Transpose command shows as T and an edit moves the notes after it, byte-exact', async () => {
+  it('Transpose command shows as T and an edit moves what is heard after it, not the typed notes, byte-exact', async () => {
     const { raw } = await load();
     const g = buildMedleyGrid(raw, '', 1)!;
     const fx = g.effects.find(e => e.effTyp === MD_FX.transpose && e.voice === 0 && e.offset === 1199)!;
@@ -195,11 +209,14 @@ describe('Medley stream commands in the effect columns (combat.mso)', () => {
     const diff: number[] = [];
     r.data.forEach((v, i) => { if (v !== raw[i]) diff.push(i); });
     expect(diff).toEqual([1199]);
-    const after = buildMedleyGrid(r.data, '', 1)!.placements.find(p => p.voice === 0 && p.tick === before.tick)!;
-    expect(after.note - before.note).toBe(2);
+    const g2 = buildMedleyGrid(r.data, '', 1)!;
+    const after = g2.placements.find(p => p.voice === 0 && p.tick === before.tick)!;
+    expect(after.note).toBe(before.note);
+    expect(after.transpose - before.transpose).toBe(2);
+    expect(g2.bias[0][before.tick] - g.bias[0][before.tick]).toBe(2);
   });
 
-  it('RandomTrack is shown as an effect with its bytes kept, and no note is invented after it', async () => {
+  it('RandomTrack is shown as an effect with its bytes kept, and the song has no loop point', async () => {
     const { raw } = await load();
     const patched = new Uint8Array(raw);
     patched[1840] = 0x84; // the Volume command of track 22 becomes RandomTrack with 2 choices
@@ -208,9 +225,8 @@ describe('Medley stream commands in the effect columns (combat.mso)', () => {
     const g = buildMedleyGrid(patched, '', sub)!;
     const fx = g.effects.find(e => e.offset === 1841)!;
     expect(fx.effTyp).toBe(MD_FX.randomTrack);
-    expect(g.unsupportedVoices).toContain(fx.voice);
+    expect(g.loopTick).toBe(-1);
     expect(cellAt(g, fx.voice, fx.tick)[FX_KEYS[fx.slot][1]]).toBe(2);
-    expect(g.placements.some(p => p.voice === fx.voice && p.tick > fx.tick)).toBe(false);
     const r = applyMedleyGridEdits(patched, g.patterns, sub);
     expect(r.warnings).toEqual([]);
     expect(Array.from(r.data)).toEqual(Array.from(patched));

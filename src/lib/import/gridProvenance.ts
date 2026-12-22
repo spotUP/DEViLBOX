@@ -303,6 +303,7 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   synthPack: 'pass',
   seanConran: 'pass',
   maniacsOfNoise: 'pass',
+  medley: 'pass',
 };
 
 /**
@@ -535,6 +536,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   synthPack: 'fail',
   seanConran: 'fail',
   maniacsOfNoise: 'pass',
+  medley: 'pass',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -590,6 +592,7 @@ export const WALK_GRIDS: Record<string, string> = {
   synthPack: 'src/lib/import/formats/__tests__/synthPackTickExactNuade.test.ts',
   seanConran: 'src/lib/import/formats/__tests__/seanConranTickExactNuade.test.ts',
   maniacsOfNoise: 'src/lib/import/formats/__tests__/maniacsOfNoiseTickExactNuade.test.ts',
+  medley: 'src/lib/import/formats/__tests__/medleyTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -626,7 +629,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   musicLine: 'U9',
   sawteeth: 'U13',
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
-  medley: 'G11-medley',
   markCooksey: 'G11-markCooksey',
   quartet: 'G11-quartet',
   psa: 'G11-psa',

@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { parseMedleyFile } from '../MedleyParser';
 import { buildMedleyGrid, medleySubsongCount, MEDLEY_FIRST_TUNE } from '../medleyGrid';
 import { fileSubsongFormatByKey, fileSubsongFormat } from '../../fileSubsongs';
+import { NOTE_OFF_VALUE } from '@/lib/tracker/noteValue';
 import { subsongStatus } from '@/lib/tracker/subsongSwitch';
 import { uadeEditableLoadArgs } from '@/engine/uade/uadeLoadArgs';
 
@@ -55,9 +56,13 @@ describe('Medley file subsongs (combat.mso)', () => {
     const combat = await parseMedleyFile(ab, 'combat.mso', 6);
     expect(combat.fileSubsongs).toMatchObject({ count: 7, current: 6 });
     expect(intro.patterns).not.toEqual(combat.patterns);
-    const voices = (s: typeof combat) => [0, 1, 2, 3].map(v => s.patterns.some(p => p.channels[v].rows.some(r => r.note > 0)));
+    const voices = (s: typeof combat) => [0, 1, 2, 3].map(v => s.patterns.some(p => p.channels[v].rows.some(r => r.note > 0 && r.note < NOTE_OFF_VALUE)));
     expect(voices(combat)).toEqual([true, true, false, true]);
     expect(voices(intro)).toEqual([true, false, false, true]);
+    // Voice 2 of the intro runs track 9, four rests of 96 ticks: the player lets the key go on each (medley.c
+    // mdl_next_step, byte 0 = key_on false), so the grid shows key offs there and no note.
+    const introVoice2 = intro.patterns.flatMap(p => p.channels[1].rows).map(r => r.note);
+    expect(introVoice2.flatMap((n, tick) => (n ? [[tick, n]] : []))).toEqual([0, 96, 192, 288, 384].map(tick => [tick, NOTE_OFF_VALUE]));
     // UADE numbers Medley's tunes 1..7: tune 6 is UADE subsong 7.
     expect(uadeEditableLoadArgs(combat)[1]).toBe(7);
     expect(uadeEditableLoadArgs(intro)[1]).toBe(1);

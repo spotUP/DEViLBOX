@@ -397,7 +397,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-magneticFieldsPacker | magneticFieldsPacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/MagneticFieldsPacker | M |
 | G11-speedySystem | speedySystem | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-tronic | tronic | UADE | UADE Paula + traceModuleReads (binary only) | L |
-| G11-medley | medley | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/medley; Replayers/MedleySoundEditor | M |
+| G11-medley | medley DONE 2026-12-22, checked by medleyTickExactNuade.test.ts (WALK) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/medley; Replayers/MedleySoundEditor | M |
 | G11-lme | lme | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by lmeGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/LME | M |
 | G11-markCooksey | markCooksey | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/mark_cooksey_old | M |
 | G11-quartet | quartet | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Quartet; Replayers/Quartet | M |

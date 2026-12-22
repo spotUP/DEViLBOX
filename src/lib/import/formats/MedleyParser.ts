@@ -28,23 +28,11 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig } from '@/types';
+import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { medleyEncoder } from '@/engine/uade/encoders/MedleyEncoder';
 import { buildMedleyGrid, medleyInstrumentList, MEDLEY_ROWS_PER_PATTERN, MEDLEY_FIRST_TUNE, medleySubsongCount, medleyTables, medleyInstrumentType } from './medleyGrid';
 import { chooseFileSubsong, fileSubsongFormatByKey, fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
-
-// ── Binary helpers ─────────────────────────────────────────────────────────
-
-function u32BE(buf: Uint8Array, off: number): number {
-  return (
-    ((buf[off] << 24) | (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3]) >>> 0
-  );
-}
-
-function u16BE(buf: Uint8Array, off: number): number {
-  return ((buf[off] << 8) | buf[off + 1]) >>> 0;
-}
 
 // ── Format detection ───────────────────────────────────────────────────────
 
@@ -73,6 +61,20 @@ export function isMedleyFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   );
 }
 
+/** The one empty pattern of a module whose grid cannot be read. */
+function emptyPattern(sourceFile: string): Pattern {
+  return {
+    id: 'pattern-0', name: 'Pattern 0', length: MEDLEY_ROWS_PER_PATTERN,
+    channels: Array.from({ length: 4 }, (_, ch) => ({
+      id: `channel-${ch}`, name: `Voice ${ch + 1}`, muted: false, solo: false, collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null,
+      rows: Array.from({ length: MEDLEY_ROWS_PER_PATTERN }, () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 })),
+    })),
+    importMetadata: {
+      sourceFormat: 'MOD', sourceFile, importedAt: new Date().toISOString(), originalChannelCount: 4, originalPatternCount: 0, originalInstrumentCount: 0,
+    },
+  };
+}
+
 // ── Main parser ────────────────────────────────────────────────────────────
 
 /**
@@ -85,9 +87,8 @@ export function isMedleyFormat(buffer: ArrayBuffer | Uint8Array): boolean {
  *   add.l  (a0),a0    (a0 = 4 + u32BE(buf,4) = targetOffset)
  *   move.w -2(a0),d0  (subsong count at targetOffset - 2)
  *
- * This parser extracts the subsong count where possible and creates a
- * metadata-only TrackerSong.  Actual audio playback is always delegated
- * to UADE.
+ * The grid is the walk of medleyGrid.ts. A module that walk cannot read opens empty with the reason in
+ * gridUnmatchedReason. Playback is the vendored player, never this grid.
  *
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive the module name)
@@ -111,91 +112,12 @@ export async function parseMedleyFile(buffer: ArrayBuffer, filename: string, sub
 
   const subsongCount = Math.max(medleySubsongCount(buf), 1);
 
-  // ── Scan for sample/instrument data ────────────────────────────────────────
-  //
-  // Medley (PV Synth) modules store instrument data after the header.
-  // Scan for plausible instrument entries in the data region.
-
-  let sampleCount = 1;
-  try {
-    // The target offset from the relPtr points to the subsong table area.
-    // Instrument data is typically between the header and that offset.
-    const relPtr = u32BE(buf, 4);
-    const dataRegion = 4 + relPtr;
-    const scanStart = 8;
-    const scanEnd = Math.min(dataRegion, buf.length - 4, 4096);
-
-    // Look for a block of u16 values that could be sample lengths (word-aligned, reasonable sizes)
-    for (let off = scanStart; off < scanEnd; off += 2) {
-      const val = u16BE(buf, off);
-      // Potential sample count stored as u16
-      if (val >= 2 && val <= 32) {
-        // Check if the next N u16 values look like sample lengths or periods
-        let valid = true;
-        for (let i = 1; i <= Math.min(val, 8); i++) {
-          if (off + i * 2 + 2 > buf.length) { valid = false; break; }
-          const next = u16BE(buf, off + i * 2);
-          if (next === 0) { valid = false; break; }
-        }
-        if (valid) {
-          sampleCount = val;
-          break;
-        }
-      }
-    }
-  } catch {
-    // Fall back to default
-  }
-
-  // ── Song positions (one per subsong) ──────────────────────────────────────
-
-  const songPositions = Array.from({ length: Math.max(subsongCount, 1) }, (_, i) => i % 1);
-
-  // ── Empty pattern (placeholder — UADE handles actual audio) ──────────────
-
-  const emptyRows = Array.from({ length: 64 }, () => ({
-    note: 0,
-    instrument: 0,
-    volume: 0,
-    effTyp: 0,
-    eff: 0,
-    effTyp2: 0,
-    eff2: 0,
-  }));
-
   const tunes: FileSubsongs = {
     ...(await chooseFileSubsong(fileSubsongFormatByKey('medley')!, buffer, filename, subsong)
       .catch((): FileSubsongs => ({ count: 1, current: 0, fileName: filename }))),
     engineFirst: MEDLEY_FIRST_TUNE,
   };
   const grid = buildMedleyGrid(buf, filename, tunes.current + MEDLEY_FIRST_TUNE);
-
-  const pattern = {
-    id: 'pattern-0',
-    name: 'Pattern 0',
-    length: 64,
-    channels: Array.from({ length: 4 }, (_, ch) => ({
-      id: `channel-${ch}`,
-      name: `Channel ${ch + 1}`,
-      muted: false,
-      solo: false,
-      collapsed: false,
-      volume: 100,
-      pan: (ch === 0 || ch === 3) ? -50 : 50,
-      instrumentId: null,
-      color: null,
-      rows: emptyRows,
-    })),
-    importMetadata: {
-      sourceFormat: 'MOD' as const,
-      sourceFile: filename,
-      importedAt: new Date().toISOString(),
-      originalChannelCount: 4,
-      originalPatternCount: 1,
-      originalInstrumentCount: sampleCount,
-      subsongCount,
-    },
-  };
 
   // One entry per filled instrument-table slot; id = the table index the stream's Instrument command and the grid cells use.
   // MedleySynth: the key plays the instrument on nuade's medley player itself (nuade-wasm patch 0002).
@@ -210,20 +132,15 @@ export async function parseMedleyFile(buffer: ArrayBuffer, filename: string, sub
     volume: 0,
     pan: 0,
   } as InstrumentConfig));
-  if (instruments.length === 0) {
-    for (let i = 0; i < sampleCount; i++) {
-      instruments.push({ id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
-    }
-  }
-
+  const patterns = grid?.patterns ?? [];
   return {
     name: `${moduleName} [Medley]${subsongCount > 1 ? ` (${subsongCount} subsongs)` : ''}`,
     format: 'MOD' as TrackerFormat,
-    patterns: grid ? grid.patterns : [pattern],
+    patterns: patterns.length ? patterns : [emptyPattern(filename)],
     instruments,
-    songPositions,
-    songLength: songPositions.length,
-    restartPosition: 0,
+    songPositions: patterns.length ? patterns.map((_, i) => i) : [0],
+    songLength: Math.max(1, patterns.length),
+    restartPosition: Math.max(0, (grid?.loopTick ?? 0) / MEDLEY_ROWS_PER_PATTERN),
     numChannels: 4,
     initialSpeed: 1,
     initialBPM: 125,
@@ -246,16 +163,17 @@ export async function parseMedleyFile(buffer: ArrayBuffer, filename: string, sub
         blockRows: grid.blockRows,
         propagateSharedCells: true,
         // One play of a timed stream item; a note typed inside it splits the item, so it shows at every play under the same
-        // transpose and instrument (sharedCellEdits; `soundTranspose` carries the instrument in force).
+        // instrument (sharedCellEdits; `soundTranspose` carries it). The typed note is the same under every transpose.
         holds: grid.holds.map(h => ({
           pattern: Math.floor(h.tick / MEDLEY_ROWS_PER_PATTERN), channel: h.voice, row: h.tick % MEDLEY_ROWS_PER_PATTERN,
-          span: h.dur - 1, at: h.offset, standalone: h.rest, transpose: h.transpose, soundTranspose: h.instrument, instrument: h.instrument,
+          span: h.dur - 1, at: h.offset, standalone: h.rest, transpose: 0, soundTranspose: h.instrument, instrument: h.instrument,
         })),
         noteBytes: grid.placements.map(pl => ({
           pattern: Math.floor(pl.tick / MEDLEY_ROWS_PER_PATTERN), channel: pl.voice,
-          row: pl.tick % MEDLEY_ROWS_PER_PATTERN, offset: pl.offset, note: pl.note, base: pl.delta,
+          row: pl.tick % MEDLEY_ROWS_PER_PATTERN, offset: pl.offset, note: pl.note, transpose: pl.delta,
         })),
+        playTranspose: (pattern: number, row: number, channel: number) => grid.bias[channel]?.[pattern * MEDLEY_ROWS_PER_PATTERN + row] ?? 0,
       } as UADEVariablePatternLayout,
-    } : {}),
+    } : { gridUnmatchedReason: 'the module has no song table the Medley player can read' }),
   };
 }
