@@ -1,0 +1,197 @@
+{
+  "name": "Phuture - Acid Traxx",
+  "id": "acid-traxx-demo",
+  "source": "Phuture \u200e- Acid Traxx",
+  "title": "Acid Tracks",
+  "author": "Phuture",
+  "bpm": 120,
+  "description": "The eight-step line, twice a bar, on a stock 303 over a TR-808, with the knobs moving all the way through as on the record: cutoff, resonance, envelope, decay and accent. The knob values are ours, no source gives the record's; levels not measured.",
+  "kit": "TR808",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "kickhat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "groove": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-"
+    ],
+    "full": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "hhohhhohhhohhhoh",
+      "---v--v---v-v---"
+    ],
+    "hats": [
+      "",
+      "",
+      "hhhhhhhhhhhhhhhh",
+      "a-a-a-a-a-a-a-a-"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss",
+      "--o---o---o---o-"
+    ],
+    "rollbreak": [
+      "",
+      "s-s-s-s-ssssssss"
+    ],
+    "tomfill": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-o-h-o-h-o-h-o-",
+      "--------m-m-g-gg"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Intro hats",
+      "bars": 4,
+      "line": null,
+      "beat": "kickhat",
+      "fill": "roll"
+    },
+    {
+      "name": "303 enters",
+      "bars": 16,
+      "line": 0,
+      "beat": "groove",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.1,
+          0.5
+        ],
+        "resonance": [
+          0.5,
+          0.8
+        ],
+        "envMod": 0.5,
+        "decay": 0.3,
+        "accent": 0.6
+      }
+    },
+    {
+      "name": "Main",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.5,
+          0.9
+        ],
+        "envMod": [
+          0.5,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "Squelch",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.9,
+          0.35
+        ],
+        "resonance": [
+          0.8,
+          1
+        ],
+        "decay": [
+          0.3,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "hats",
+      "fill": "rollbreak",
+      "knobs": {
+        "cutoff": [
+          0.35,
+          0.2
+        ],
+        "accent": [
+          0.6,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Rise",
+      "bars": 16,
+      "line": 0,
+      "beat": "full",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.2,
+          1
+        ],
+        "decay": [
+          0.8,
+          0.4
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 8,
+      "line": 0,
+      "beat": "full",
+      "fill": "roll",
+      "knobs": {
+        "envMod": [
+          0.75,
+          1
+        ],
+        "resonance": [
+          1,
+          0.85
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "kickhat",
+      "knobs": {
+        "cutoff": [
+          1,
+          0.1
+        ],
+        "envMod": [
+          1,
+          0.4
+        ]
+      }
+    }
+  ]
+}

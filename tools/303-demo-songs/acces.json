@@ -1,0 +1,190 @@
+{
+  "name": "DJ Misjah & DJ Timm - Acces",
+  "id": "acces-demo",
+  "source": "DJ Misjah & DJ Timm - Acces",
+  "description": "One square-wave 303 at full resonance over a TR-909. The cutoff opens through the build, closes in the break and climbs to the peak; decay, envelope and accent move with it. Knob start values from the pattern's instrument file; levels not measured.",
+  "kit": "TR909",
+  "lines": [
+    {
+      "name": "TB-303"
+    }
+  ],
+  "beats": {
+    "kick": [
+      "k---k---k---k---"
+    ],
+    "kickhat": [
+      "k---k---k---k---",
+      "",
+      "--o---o---o---o-"
+    ],
+    "groove": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-ohh-ohh-ohh-oh",
+      "C---------------------------------------------------------------"
+    ],
+    "peak": [
+      "k---k---k---k---",
+      "----c-------c---",
+      "h-ohh-ohh-ohh-oh",
+      "C-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-R-"
+    ],
+    "hats": [
+      "",
+      "",
+      "hhhhhhhhhhhhhhhh"
+    ],
+    "roll": [
+      "k---k---k---k---",
+      "s---s---s-s-ssss",
+      "--o---o---o---o-"
+    ],
+    "rollbreak": [
+      "",
+      "s-s-s-s-ssssssss"
+    ],
+    "tomfill": [
+      "k---k---k---k---",
+      "----c-------c-ss",
+      "h-ohh-ohh-ohh-oh",
+      "--------l-l-m-tt"
+    ]
+  },
+  "sections": [
+    {
+      "name": "Intro kick",
+      "bars": 4,
+      "line": null,
+      "beat": "kick"
+    },
+    {
+      "name": "Intro hats",
+      "bars": 4,
+      "line": null,
+      "beat": "kickhat",
+      "fill": "roll"
+    },
+    {
+      "name": "Build",
+      "bars": 16,
+      "line": 0,
+      "beat": "kickhat",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.15,
+          0.6
+        ]
+      }
+    },
+    {
+      "name": "Main",
+      "bars": 16,
+      "line": 0,
+      "beat": "groove",
+      "fill": "tomfill",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.8
+        ],
+        "decay": [
+          0.2,
+          0.45
+        ]
+      }
+    },
+    {
+      "name": "Break",
+      "bars": 8,
+      "line": 0,
+      "beat": "hats",
+      "fill": "rollbreak",
+      "knobs": {
+        "cutoff": [
+          0.8,
+          0.3
+        ]
+      }
+    },
+    {
+      "name": "Rise",
+      "bars": 16,
+      "line": 0,
+      "beat": "groove",
+      "fill": "roll",
+      "knobs": {
+        "cutoff": [
+          0.3,
+          0.95
+        ],
+        "envMod": [
+          0.7,
+          0.9
+        ]
+      }
+    },
+    {
+      "name": "Peak",
+      "bars": 8,
+      "line": 0,
+      "beat": "peak",
+      "knobs": {
+        "decay": [
+          0.45,
+          0.7
+        ],
+        "accent": [
+          0.1,
+          0.5
+        ]
+      }
+    },
+    {
+      "name": "Drop",
+      "bars": 4,
+      "line": 0,
+      "fill": "rollbreak",
+      "knobs": {
+        "cutoff": [
+          0.95,
+          0.6
+        ],
+        "decay": [
+          0.7,
+          0.2
+        ]
+      }
+    },
+    {
+      "name": "Second main",
+      "bars": 12,
+      "line": 0,
+      "beat": "peak",
+      "fill": "roll",
+      "knobs": {
+        "envMod": [
+          0.9,
+          0.7
+        ],
+        "accent": [
+          0.5,
+          0.1
+        ]
+      }
+    },
+    {
+      "name": "Outro",
+      "bars": 8,
+      "line": 0,
+      "beat": "kickhat",
+      "knobs": {
+        "cutoff": [
+          0.6,
+          0.1
+        ]
+      }
+    }
+  ]
+}
