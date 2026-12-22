@@ -1,7 +1,7 @@
 /**
  * Fil4EqEditor — visual effect editor for Fil4EQ master FX slot.
- * Live spectrum (shared EffectSpectrum, like the other EQ cards) above
- * Fil4EqPanel, which owns the presets, frequency curve and band controls. The live Fil4EqEffect node is retrieved directly
+ * Fil4EqPanel owns the presets, the frequency curve with its live spectrum and
+ * the band controls. The live Fil4EqEffect node is retrieved directly
  * via ToneEngine so all param writes bypass the generic store path.
  */
 
@@ -10,13 +10,9 @@ import type { VisualEffectEditorProps } from './shared';
 import { Fil4EqPanel } from '../Fil4EqPanel';
 import { Fil4EqEffect } from '@engine/effects/Fil4EqEffect';
 import { getToneEngine } from '@engine/ToneEngine';
-import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
-import { EffectSpectrum } from '../EffectVisualizer';
 
 export const Fil4EqEditor: React.FC<VisualEffectEditorProps> = ({ effect }) => {
   const [node, setNode] = useState<Fil4EqEffect | null>(null);
-
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
 
   // The node is created during the asynchronous master FX chain rebuild, and a
   // rebuild can replace it. Keep resolving while mounted: a 1 s cap left the card
@@ -40,10 +36,5 @@ export const Fil4EqEditor: React.FC<VisualEffectEditorProps> = ({ effect }) => {
     );
   }
 
-  return (
-    <div className="space-y-2">
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
-      <Fil4EqPanel effect={node} />
-    </div>
-  );
+  return <Fil4EqPanel effect={node} />;
 };

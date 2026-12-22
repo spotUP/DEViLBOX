@@ -33,8 +33,6 @@ export const ParametricEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, 
     { freq: 'b3Freq', gain: 'b3Gain', q: 'b3Q', label: 'Band 3', defF: 2000, color: '#eab308' },
     { freq: 'b4Freq', gain: 'b4Gain', q: 'b4Q', label: 'Band 4', defF: 8000, color: '#22c55e' },
   ];
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const eqBands: EQBand[] = bands.map(b => ({
     type: 'peaking' as const,
     freq: getParam(effect, b.freq, b.defF),
@@ -44,8 +42,7 @@ export const ParametricEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, 
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" />
       {bands.map((b) => (
         <Section key={b.freq}>
           <SectionHeader size="lg" color={b.color} title={b.label} />
@@ -76,8 +73,6 @@ export const ParametricEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, 
 // ============================================================================
 
 export const EQ5BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const eqBands: EQBand[] = [
     { type: 'lowShelf', freq: getParam(effect, 'lowShelfFreq', 100), gain: getParam(effect, 'lowShelfGain', 0), q: 0.7 },
     { type: 'peaking', freq: getParam(effect, 'peak1Freq', 500), gain: getParam(effect, 'peak1Gain', 0), q: getParam(effect, 'peak1Q', 1) },
@@ -88,8 +83,7 @@ export const EQ5BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Low Shelf" />
         <div className="flex justify-around items-end">
@@ -139,8 +133,6 @@ export const EQ5BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
 // ============================================================================
 
 export const ZamEQ2Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const bwToQ = (bw: number) => 1 / (2 * Math.sinh(Math.log(2) / 2 * bw));
   const eqBands: EQBand[] = [
     { type: 'peaking', freq: getParam(effect, 'lowFreq', 200), gain: getParam(effect, 'lowGain', 0), q: bwToQ(getParam(effect, 'lowBw', 1)) },
@@ -149,8 +141,7 @@ export const ZamEQ2Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpda
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Low Band" />
         <div className="flex justify-around items-end">
@@ -260,16 +251,13 @@ export const AmigaSoundEnhancerEditor: React.FC<VisualEffectEditorProps> = ({ ef
 // ============================================================================
 
 export const DynamicEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const eqBands: EQBand[] = [
     { type: 'peaking', freq: getParam(effect, 'processFreq', 1000), gain: getParam(effect, 'maxGain', 0), q: getParam(effect, 'processQ', 1) },
   ];
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Detection" />
         <div className="flex justify-around items-end">
@@ -384,8 +372,6 @@ export const ResonanceTamerEditor: React.FC<VisualEffectEditorProps> = ({ effect
 // ============================================================================
 
 export const KuizaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const eqBands: EQBand[] = [
     { type: 'lowShelf', freq: 200, gain: getParam(effect, 'low', 0), q: 0.7 },
     { type: 'peaking', freq: 800, gain: getParam(effect, 'lowMid', 0), q: 1 },
@@ -395,8 +381,7 @@ export const KuizaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Kuiza EQ" />
         <EQSliderBank className="flex justify-around items-end" min={-18} max={18} onChange={onUpdateParameter}
@@ -1146,8 +1131,6 @@ export const EQ8BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
   const lowShelfGain = getParam(effect, 'lowShelfGain', 0);
   const highShelfFreq = getParam(effect, 'highShelfFreq', 8000);
   const highShelfGain = getParam(effect, 'highShelfGain', 0);
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const peakDefaults = [250, 1000, 3500, 8000];
   const eqBands: EQBand[] = [
     { type: 'highpass', freq: hpFreq, gain: 0, q: 0.7 },
@@ -1164,8 +1147,7 @@ export const EQ8BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" height={130} dbRange={24} />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" height={130} dbRange={24} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Filters" />
         <div className="flex justify-around items-end">
@@ -1227,8 +1209,6 @@ const EQ12_COLORS = ['#1e3a5f', '#1e40af', '#2563eb', '#3b82f6', '#60a5fa', '#93
                      '#7dd3fc', '#38bdf8', '#0ea5e9', '#0284c7', '#0369a1', '#075985'];
 
 export const EQ12BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const eqBands: EQBand[] = EQ12_FREQS.map((freq, i) => ({
     type: 'peaking' as const,
     freq,
@@ -1238,8 +1218,7 @@ export const EQ12BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUp
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" height={130} dbRange={24} />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" height={130} dbRange={24} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="12-Band EQ" />
         <EQSliderBank className="flex justify-around items-end gap-1" min={-36} max={36} height={120}
@@ -1281,8 +1260,6 @@ const GEQ31_FREQS = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160,
   2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
 
 export const GEQ31Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
-  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
-
   const eqBands: EQBand[] = GEQ31_FREQS.map((freq, i) => ({
     type: 'peaking' as const,
     freq,
@@ -1292,8 +1269,7 @@ export const GEQ31Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
 
   return (
     <div className="space-y-4">
-      <EQCurve bands={eqBands} color="var(--color-accent)" height={130} dbRange={12} />
-      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <EQCurve effectId={effect.id} bands={eqBands} color="var(--color-accent)" height={130} dbRange={12} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="31-Band Graphic EQ" />
         {/* 31 equal columns fill the panel width: a fixed-width row overflowed and clipped the edge bands */}

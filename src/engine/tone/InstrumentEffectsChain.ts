@@ -10,6 +10,7 @@ import { getNativeAudioNode } from '@utils/audio-context';
 import type { VoiceState } from './ChannelRouting';
 import { LIVE_VOICE_BASE_CHANNEL } from '../furnace-dispatch/chipChannel';
 import { tapWhileSounding } from '../audio/signalPresence';
+import { SELF_TAPPED_EQ_TYPES } from '../audio/eqSpectrumTap';
 
 // Channel indices 1000+ are reserved for native synth global filters,
 // avoiding collision with per-channel voice indices (0-63).
@@ -186,6 +187,18 @@ export function getInstrumentEffectAnalysers(
   return null;
 }
 
+/** The node of an instrument effect in every instance chain of its instrument. */
+export function getInstrumentEffectNodes(
+  instrumentEffectNodes: Map<string, { node: Tone.ToneAudioNode }>,
+  effectId: string
+): Tone.ToneAudioNode[] {
+  const nodes: Tone.ToneAudioNode[] = [];
+  for (const [registryKey, { node }] of instrumentEffectNodes) {
+    if (registryKey.endsWith(`:${effectId}`)) nodes.push(node);
+  }
+  return nodes;
+}
+
 /** Side-branch pre/post taps for effect i of a built chain (same shape as the master chain taps). */
 function tapInstrumentEffect(
   nodes: Tone.ToneAudioNode[],
@@ -347,6 +360,8 @@ async function buildChainNow(
     let taps = effectTaps.get(ctx.instrumentEffectNodes);
     if (!taps) { taps = new Map(); effectTaps.set(ctx.instrumentEffectNodes, taps); }
     taps.get(registryKey)?.untap();
+    taps.delete(registryKey);
+    if (SELF_TAPPED_EQ_TYPES.has(config.type)) return;
     taps.set(registryKey, tapInstrumentEffect(effectNodes, i, bridge ?? instrument));
   });
 }

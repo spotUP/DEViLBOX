@@ -90,12 +90,15 @@ interface SettingsStore {
   showGhostPatterns: boolean;
   /** Pattern grid tints notes by the Auto Dub part they belong to (needs Auto Dub on). User preference, persisted, off by default. */
   showPartColors: boolean;
+  /** Live spectrum behind every equaliser curve. */
+  eqSpectrum: boolean;
 
   // Actions
   setLinearInterpolation: (enabled: boolean) => void;
   setMasterTuning: (hz: number) => void;
   setShowGhostPatterns: (enabled: boolean) => void;
   setShowPartColors: (enabled: boolean) => void;
+  setEqSpectrum: (enabled: boolean) => void;
   setFormatEngine: (format: keyof FormatEnginePreferences, engine: FormatEngineChoice | UADEImportMode) => void;
   /** Forget the stored choice of one format: it plays on its table default again. */
   resetFormatEngine: (format: keyof FormatEnginePreferences) => void;
@@ -238,6 +241,7 @@ export const useSettingsStore = create<SettingsStore>()(
       smoothScrolling: false,      // Default to stepped scrolling (classic tracker feel)
       showGhostPatterns: true,     // Default on
       showPartColors: false,       // Default off
+      eqSpectrum: true,            // Approved picture GF-1 has it on
       masterFxQuantize: true,      // Owner, 2026-10-08: channel on/offs in the master FX are quantized, switch on by default
       autoAdvanceSubsongs: true,   // Owner, 2026-10-05: "just skip to next subsong when it ends"
 
@@ -475,6 +479,8 @@ export const useSettingsStore = create<SettingsStore>()(
       set((state) => { state.showGhostPatterns = enabled; }),
     setShowPartColors: (enabled) =>
       set((state) => { state.showPartColors = enabled; }),
+    setEqSpectrum: (enabled) =>
+      set((state) => { state.eqSpectrum = enabled; }),
     })),
     {
       name: 'devilbox-settings',
@@ -641,6 +647,7 @@ export const useSettingsStore = create<SettingsStore>()(
         // Additive: a save without it merges in the default (off), no version bump.
         showPartColors: state.showPartColors,
         // Additive: a save without it merges in the default (on), no version bump.
+        eqSpectrum: state.eqSpectrum,
       }),
     }
   )

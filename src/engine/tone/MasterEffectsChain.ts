@@ -7,6 +7,7 @@ import { assembleMasterFxGraph } from './masterFxGraph';
 import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedEffectsManager } from './ChannelRoutedEffects';
 import { SIDECHAIN_KEY_DRUMS, resolveDrumKeyChannel, channelRoleTargets, onSongChange } from './sidechainKey';
 import { tapWhileSounding } from '../audio/signalPresence';
+import { SELF_TAPPED_EQ_TYPES } from '../audio/eqSpectrumTap';
 import { setEffectWet } from './EffectParameterEngine';
 import { withAmigaHead } from '@/constants/fxPresets';
 import { isEightBitSongLoaded } from '@/lib/autoFx/loadedSongFamily';
@@ -472,6 +473,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   const rawCtx = Tone.getContext().rawContext as AudioContext;
   for (let i = 0; i < successNodes.length; i++) {
     const config = successConfigs[i];
+    if (SELF_TAPPED_EQ_TYPES.has(config.type)) continue;
 
     const pre = rawCtx.createAnalyser();
     pre.fftSize = 2048;

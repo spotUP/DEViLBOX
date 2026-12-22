@@ -7,9 +7,17 @@
  * Supports: peaking, lowShelf, highShelf, highpass, lowpass filter types.
  */
 
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useCallback, useRef, useEffect, useMemo } from 'react';
 import { resolveColor, withAlpha } from '@components/ui/controlColor';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
+import { useEqSpectrum } from '@/hooks/useEqSpectrum';
+import { useAudioStore } from '@stores/useAudioStore';
+import { EqSpectrumLegend } from './EqSpectrumLegend';
+
+const FREQ_MIN = 20;
+const FREQ_MAX = 20000;
+const LOG_MIN = Math.log10(FREQ_MIN);
+const LOG_MAX = Math.log10(FREQ_MAX);
 
 export type EQBandType = 'peaking' | 'lowShelf' | 'highShelf' | 'highpass' | 'lowpass';
 
@@ -21,6 +29,8 @@ export interface EQBand {
 }
 
 interface EQCurveProps {
+  /** The equaliser effect whose live signal is drawn behind the curve. */
+  effectId: string;
   bands: EQBand[];
   color?: string;
   width?: number;
@@ -115,6 +125,7 @@ function magnitudeResponse(
 }
 
 export const EQCurve: React.FC<EQCurveProps> = ({
+  effectId,
   bands,
   color = 'var(--color-accent)',
   width: widthProp = 300,
@@ -132,7 +143,32 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     [bands, sampleRate],
   );
 
-  useEffect(() => {
+  // Memoised: the spectrum redraws every frame, the response only changes with the bands.
+  const points = useMemo(() => {
+    const numPoints = Math.min(width * 2, 512);
+    const out: [number, number][] = [];
+    for (let i = 0; i < numPoints; i++) {
+      const freq = Math.pow(10, LOG_MIN + (i / (numPoints - 1)) * (LOG_MAX - LOG_MIN));
+      // Multiply all band responses together
+      let totalMag = 1;
+      for (const coeffs of bandCoeffs) {
+        totalMag *= magnitudeResponse(coeffs, freq, sampleRate);
+      }
+      const db = 20 * Math.log10(totalMag || 1e-10);
+      const clampedDb = Math.max(-dbRange, Math.min(dbRange, db));
+      out.push([(i / (numPoints - 1)) * width, ((dbRange - clampedDb) / (2 * dbRange)) * height]);
+    }
+    return out;
+  }, [bandCoeffs, dbRange, sampleRate, width, height]);
+
+  const drawRef = useRef<(() => void) | null>(null);
+  const getNodes = useCallback(
+    () => useAudioStore.getState().toneEngineInstance?.getEffectNodes(effectId) ?? [],
+    [effectId],
+  );
+  const paintSpectrum = useEqSpectrum(getNodes, drawRef);
+
+  const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -143,10 +179,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
-    const freqMin = 20;
-    const freqMax = 20000;
-    const logMin = Math.log10(freqMin);
-    const logMax = Math.log10(freqMax);
+    paintSpectrum(ctx, 0, 0, width, height);
 
     // Grid lines
     ctx.strokeStyle = resolveColor('var(--color-border)');
@@ -154,7 +187,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
 
     // Frequency grid (decades)
     for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
-      const x = ((Math.log10(f) - logMin) / (logMax - logMin)) * width;
+      const x = ((Math.log10(f) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * width;
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, height);
@@ -184,30 +217,8 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     ctx.font = '8px monospace';
     ctx.textAlign = 'center';
     for (const [f, label] of [[100, '100'], [1000, '1k'], [10000, '10k']] as const) {
-      const x = ((Math.log10(f) - logMin) / (logMax - logMin)) * width;
+      const x = ((Math.log10(f) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * width;
       ctx.fillText(label, x, height - 2);
-    }
-
-    // Compute combined response
-    const numPoints = Math.min(width * 2, 512);
-    const points: [number, number][] = [];
-
-    for (let i = 0; i < numPoints; i++) {
-      const logFreq = logMin + (i / (numPoints - 1)) * (logMax - logMin);
-      const freq = Math.pow(10, logFreq);
-      const x = (i / (numPoints - 1)) * width;
-
-      // Multiply all band responses together
-      let totalMag = 1;
-      for (const coeffs of bandCoeffs) {
-        totalMag *= magnitudeResponse(coeffs, freq, sampleRate);
-      }
-
-      const db = 20 * Math.log10(totalMag || 1e-10);
-      const clampedDb = Math.max(-dbRange, Math.min(dbRange, db));
-      const y = ((dbRange - clampedDb) / (2 * dbRange)) * height;
-
-      points.push([x, y]);
     }
 
     // Draw filled area
@@ -238,22 +249,30 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     ctx.fillStyle = withAlpha(color, 0x80 / 255);
     for (const band of bands) {
       if (band.gain === 0 && band.type === 'peaking') continue;
-      const x = ((Math.log10(Math.max(freqMin, Math.min(freqMax, band.freq))) - logMin) / (logMax - logMin)) * width;
+      const x = ((Math.log10(Math.max(FREQ_MIN, Math.min(FREQ_MAX, band.freq))) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * width;
       ctx.beginPath();
       ctx.arc(x, height / 2, 2, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [bandCoeffs, bands, color, size, dbRange, sampleRate]);
+  }, [points, bands, color, size, width, height, dbRange, paintSpectrum]);
+
+  useEffect(() => {
+    drawRef.current = draw;
+    draw();
+  }, [draw]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      style={{
-        width: '100%',
-        height: `${heightProp}px`,
-        borderRadius: 4,
-        display: 'block',
-      }}
-    />
+    <div>
+      <canvas
+        ref={canvasRef}
+        style={{
+          width: '100%',
+          height: `${heightProp}px`,
+          borderRadius: 4,
+          display: 'block',
+        }}
+      />
+      <EqSpectrumLegend />
+    </div>
   );
 };

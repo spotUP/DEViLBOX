@@ -4,7 +4,9 @@
  */
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
+import { useEqSpectrum } from '@/hooks/useEqSpectrum';
 import { resolveColor } from '@components/ui/controlColor';
+import { EqSpectrumLegend } from './EqSpectrumLegend';
 import type { Fil4EqEffect, Fil4Params } from '@/engine/effects/Fil4EqEffect';
 
 const W = 600, H = 160;
@@ -117,6 +119,10 @@ export const Fil4EqCurve: React.FC<Props> = ({ effect, width = W, height = H, on
     return () => el.removeEventListener('wheel', prevent);
   }, [onBandChange]);
 
+  const drawRef = useRef<(() => void) | null>(null);
+  const getNodes = useCallback(() => [effect], [effect]);
+  const paintSpectrum = useEqSpectrum(getNodes, drawRef);
+
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -126,6 +132,8 @@ export const Fil4EqCurve: React.FC<Props> = ({ effect, width = W, height = H, on
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = resolveColor(COLOR_BG);
     ctx.fillRect(0, 0, width, height);
+
+    paintSpectrum(ctx, PAD_L, PAD_T, plotW, plotH);
 
     ctx.font = '9px monospace';
     ctx.textAlign = 'center';
@@ -159,9 +167,10 @@ export const Fil4EqCurve: React.FC<Props> = ({ effect, width = W, height = H, on
       }
       ctx.stroke();
     }
-  }, [magnitude, params, width, height, plotW, plotH, size]);
+  }, [magnitude, params, width, height, plotW, plotH, size, paintSpectrum]);
 
   useEffect(() => {
+    drawRef.current = draw;
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(draw);
     return () => { if (rafRef.current !== null) cancelAnimationFrame(rafRef.current); };
@@ -252,40 +261,43 @@ export const Fil4EqCurve: React.FC<Props> = ({ effect, width = W, height = H, on
   }, [onBandChange, params]);
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width, height, display: 'inline-block' }}>
-      <canvas ref={canvasRef}
-        className="block rounded" style={{ background: COLOR_BG, width, height }} />
-      {onBandChange && (
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-          {handles.map(h => {
-            const x = freqToX(h.freq, plotW);
-            const y = dbToY(h.gain, plotH);
-            const isActive = activeHandle === h.bandId;
-            return (
-              <div
-                key={h.bandId}
-                onPointerDown={e => handlePointerDown(e, h)}
-                onWheel={e => handleWheel(e, h)}
-                style={{
-                  position: 'absolute',
-                  left: x - 6,
-                  top: y - 6,
-                  width: 12,
-                  height: 12,
-                  borderRadius: '50%',
-                  background: h.color,
-                  opacity: h.enabled ? 1 : 0.5,
-                  cursor: 'grab',
-                  pointerEvents: 'auto',
-                  touchAction: 'none',
-                  border: isActive ? '2px solid white' : '2px solid transparent',
-                  boxSizing: 'border-box',
-                }}
-              />
-            );
-          })}
-        </div>
-      )}
+    <div style={{ width }}>
+      <div ref={containerRef} style={{ position: 'relative', width, height }}>
+        <canvas ref={canvasRef}
+          className="block rounded" style={{ background: COLOR_BG, width, height }} />
+        {onBandChange && (
+          <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+            {handles.map(h => {
+              const x = freqToX(h.freq, plotW);
+              const y = dbToY(h.gain, plotH);
+              const isActive = activeHandle === h.bandId;
+              return (
+                <div
+                  key={h.bandId}
+                  onPointerDown={e => handlePointerDown(e, h)}
+                  onWheel={e => handleWheel(e, h)}
+                  style={{
+                    position: 'absolute',
+                    left: x - 6,
+                    top: y - 6,
+                    width: 12,
+                    height: 12,
+                    borderRadius: '50%',
+                    background: h.color,
+                    opacity: h.enabled ? 1 : 0.5,
+                    cursor: 'grab',
+                    pointerEvents: 'auto',
+                    touchAction: 'none',
+                    border: isActive ? '2px solid white' : '2px solid transparent',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <EqSpectrumLegend />
     </div>
   );
 };

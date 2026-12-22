@@ -188,7 +188,7 @@ import {
   clearConnectedNativeOutputs,
   attachVoiceSource,
   cloneChainInput as _cloneChainInput,
-  getInstrumentEffectAnalysers,
+  getInstrumentEffectAnalysers, getInstrumentEffectNodes,
 } from './tone/InstrumentEffectsChain';
 import { connectAudio } from './tone/connectAudio';
 import { StereoSeparationNode } from './StereoSeparationNode';
@@ -5743,6 +5743,12 @@ export class ToneEngine {
 
   public getMasterEffectNode(effectId: string): Tone.ToneAudioNode | null {
     return _getMasterEffectNode(this._masterFxCtx, effectId);
+  }
+
+  /** Every live node of an effect: its master or channel-aimed node, else one per instance of its instrument. */
+  public getEffectNodes(effectId: string): Tone.ToneAudioNode[] {
+    const master = this.getMasterEffectNode(effectId);
+    return master ? [master] : getInstrumentEffectNodes(this.instrumentEffectNodes, effectId);
   }
 
   public getMasterEffectAnalysers(id: string): { pre: AnalyserNode; post: AnalyserNode } | null {
