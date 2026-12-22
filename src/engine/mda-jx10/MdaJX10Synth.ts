@@ -265,7 +265,7 @@ export class MdaJX10Synth implements DevilboxSynth {
         if (event.data.type === 'ready') {
           this.isInitialized = true;
           this.voiceHub.resume();
-          this.applyConfig(this.config);
+          this.sendAllParams();
           for (const { note, velocity } of this.pendingNotes) {
             this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
           }
@@ -292,6 +292,15 @@ export class MdaJX10Synth implements DevilboxSynth {
       console.error('Failed to initialize MdaJX10Synth:', error);
       throw error;
     }
+  }
+
+  /** Every value to the worklet; applyConfig only sends what differs from this.config, so it cannot push this.config itself. */
+  private sendAllParams(): void {
+    if (!this._worklet || !this.isInitialized) return;
+    CONFIG_KEYS.forEach((key, index) => {
+      const value = this.config[key];
+      if (value !== undefined) this._worklet!.port.postMessage({ type: 'setParam', index, value });
+    });
   }
 
   applyConfig(config: MdaJX10Config): void {
@@ -359,7 +368,7 @@ export class MdaJX10Synth implements DevilboxSynth {
     const preset = JX10_PRESETS[name];
     if (preset) {
       this.config = { ...preset };
-      this.applyConfig(this.config);
+      this.sendAllParams();
     }
   }
 

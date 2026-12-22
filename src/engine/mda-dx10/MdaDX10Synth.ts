@@ -204,7 +204,7 @@ export class MdaDX10Synth implements DevilboxSynth {
         if (event.data.type === 'ready') {
           console.log('[MdaDX10] WASM ready, pending notes:', this.pendingNotes.length);
           this.isInitialized = true;
-          this.applyConfig(this.config);
+          this.sendAllParams();
           for (const { note, velocity } of this.pendingNotes) {
             this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
           }
@@ -231,6 +231,15 @@ export class MdaDX10Synth implements DevilboxSynth {
       console.error('Failed to initialize MdaDX10Synth:', error);
       throw error;
     }
+  }
+
+  /** Every value to the worklet; applyConfig only sends what differs from this.config, so it cannot push this.config itself. */
+  private sendAllParams(): void {
+    if (!this._worklet || !this.isInitialized) return;
+    CONFIG_KEYS.forEach((key, index) => {
+      const value = this.config[key];
+      if (value !== undefined) this._worklet!.port.postMessage({ type: 'setParam', index, value });
+    });
   }
 
   applyConfig(config: MdaDX10Config): void {
@@ -300,7 +309,7 @@ export class MdaDX10Synth implements DevilboxSynth {
     const preset = DX10_PRESETS[name];
     if (preset) {
       this.config = { ...preset };
-      this.applyConfig(this.config);
+      this.sendAllParams();
     }
   }
 

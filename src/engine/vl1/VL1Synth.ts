@@ -479,7 +479,7 @@ export class VL1SynthEngine implements DevilboxSynth {
     const preset = VL1_PRESETS[name];
     if (preset) {
       this.config = { ...preset };
-      this.applyConfig(this.config);
+      this.pushFullConfig();
     }
   }
 

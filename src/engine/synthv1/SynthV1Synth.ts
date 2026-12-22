@@ -691,7 +691,7 @@ export class SynthV1Engine implements DevilboxSynth {
     const preset = SYNTHV1_PRESETS[name];
     if (preset) {
       this.config = { ...DEFAULT_SYNTHV1, ...preset };
-      this.applyConfig(this.config);
+      this.sendAllParams();
     }
   }
 

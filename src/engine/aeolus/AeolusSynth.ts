@@ -308,7 +308,7 @@ export class AeolusSynthEngine implements DevilboxSynth {
       this._worklet.port.onmessage = (event) => {
         if (event.data.type === 'ready') {
           this.isInitialized = true;
-          this.sendConfig(this.config);
+          this.sendAllParams();
           for (const { note, velocity } of this.pendingNotes) {
             this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
           }
@@ -334,17 +334,14 @@ export class AeolusSynthEngine implements DevilboxSynth {
     }
   }
 
-  private sendConfig(config: AeolusConfig): void {
+  /** Every value to the worklet, whether or not it changed. */
+  private sendAllParams(): void {
     if (!this._worklet || !this.isInitialized) return;
-    for (let i = 0; i < CONFIG_KEYS.length; i++) {
-      const key = CONFIG_KEYS[i];
-      const value = config[key];
+    CONFIG_KEYS.forEach((key, i) => {
+      const value = this.config[key];
       const wasmIdx = WASM_PARAM_INDEX[i];
-      if (value !== undefined && wasmIdx !== undefined && value !== this.config[key]) {
-        this.config[key] = value;
-        this._worklet.port.postMessage({ type: 'setParam', index: wasmIdx, value });
-      }
-    }
+      if (value !== undefined && wasmIdx !== undefined) this._worklet!.port.postMessage({ type: 'setParam', index: wasmIdx, value });
+    });
   }
 
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
@@ -397,7 +394,7 @@ export class AeolusSynthEngine implements DevilboxSynth {
     const preset = AEOLUS_PRESETS[name];
     if (preset) {
       this.config = { ...preset };
-      this.sendConfig(this.config);
+      this.sendAllParams();
     }
   }
 

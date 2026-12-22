@@ -265,10 +265,10 @@ export class SfizzSynthEngine implements DevilboxSynth {
       this._worklet.port.onmessage = (event) => {
         if (event.data.type === 'ready') {
           this.isInitialized = true;
-          this.sendConfig(this.config);
-          // An imported .sfz, else the default SFZ so the synth produces sound immediately
+          // An imported .sfz, else the saved preset's SFZ, else the default SFZ so the synth produces sound immediately
           if (this.config.userSfz) void this.loadUserSfz(this.config.userSfz);
-          else this.loadDefaultSFZ(baseUrl);
+          else this.loadPresetSFZ();
+          this.sendAllParams();
           for (const { note, velocity } of this.pendingNotes) {
             this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
           }
@@ -294,32 +294,22 @@ export class SfizzSynthEngine implements DevilboxSynth {
     }
   }
 
-  private _lastSfzPreset: string | undefined;
 
-  private sendConfig(config: SfizzConfig): void {
+  /** Every value to the worklet, whether or not it changed. */
+  private sendAllParams(): void {
     if (!this._worklet || !this.isInitialized) return;
     for (const key of CONFIG_KEYS) {
-      const value = config[key];
-      if (value !== undefined && value !== this.config[key]) {
-        this.config[key] = value as never;
-        const msg = buildParamMessage(key, value as number);
-        if (msg) this._worklet.port.postMessage(msg);
-      }
-    }
-    // Load new SFZ if preset changed
-    if (config.sfzPreset && config.sfzPreset !== this._lastSfzPreset) {
-      this._lastSfzPreset = config.sfzPreset;
-      const sfz = SFIZZ_PRESET_SFZ[config.sfzPreset];
-      if (sfz) this.loadSFZ(sfz, new Map());
+      const value = this.config[key];
+      const msg = value === undefined ? null : buildParamMessage(key, value as number);
+      if (msg) this._worklet.port.postMessage(msg);
     }
   }
 
-  private loadDefaultSFZ(_baseUrl: string): void {
-    // Load default preset SFZ using sfizz built-in oscillator (no sample files needed)
-    const sfz = SFIZZ_PRESET_SFZ['Sine Pad'];
-    if (sfz) {
-      this.loadSFZ(sfz, new Map());
-    }
+  private loadPresetSFZ(): void {
+    // Preset SFZs use sfizz's built-in oscillator (no sample files needed)
+    const saved = this.config.sfzPreset;
+    const name = saved && SFIZZ_PRESET_SFZ[saved] ? saved : 'Sine Pad';
+    this.loadSFZ(SFIZZ_PRESET_SFZ[name], new Map());
   }
 
   private _loadedUserSfz: string | undefined;
@@ -328,7 +318,6 @@ export class SfizzSynthEngine implements DevilboxSynth {
   async loadUserSfz(ref: UserSoundFontRef): Promise<void> {
     this.config.userSfz = ref;
     this.config.sfzPreset = '__file__';
-    this._lastSfzPreset = '__file__';
     if (!this._worklet || !this.isInitialized || this._loadedUserSfz === ref.hash) return;
     this._loadedUserSfz = ref.hash;
     const bytes = await getUserSoundFont(ref.hash);
@@ -428,12 +417,12 @@ export class SfizzSynthEngine implements DevilboxSynth {
     const preset = SFIZZ_PRESETS[name];
     if (preset) {
       this.config = { ...preset };
-      this.sendConfig(this.config);
       // Load the SFZ definition for this preset (different oscillator/envelope/filter)
       const sfz = SFIZZ_PRESET_SFZ[name];
       if (sfz) {
         this.loadSFZ(sfz, new Map());
       }
+      this.sendAllParams();
     }
   }
 
