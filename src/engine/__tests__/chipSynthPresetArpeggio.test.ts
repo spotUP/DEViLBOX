@@ -21,13 +21,21 @@ vi.mock('tone', () => {
     stop() { this.entry.started = false; return this; }
     dispose() { return this; }
   }
+  const context = { isOffline: false, currentTime: 0, setTimeout: () => 0 };
+  class Gain {
+    context = context;
+    connect() { return this; }
+    disconnect() { return this; }
+    now() { return 0; }
+    dispose() { return this; }
+  }
   class PolySynth {
-    volume = { value: 0 };
+    volume = { value: 0, setValueAtTime(v: number) { this.value = v; } };
+    toSeconds(t?: number) { return t ?? 0; }
     constructor(_v: unknown, _o: unknown) {}
     connect() { return this; }
     set() {}
-    triggerAttack(n: string) { attacks.push(`A:${n}`); }
-    triggerAttackRelease(n: string) { attacks.push(`AR:${n}`); }
+    triggerAttack(n: string) { attacks.push(n); }
     triggerRelease() {}
     releaseAll() {}
     dispose() {}
@@ -40,12 +48,12 @@ vi.mock('tone', () => {
     dispose() {}
   }
   return {
-    Clock, PolySynth, BitCrusher,
+    Clock, Gain, PolySynth, BitCrusher,
     Synth: class {},
     NoiseSynth: class {},
     Time: (v: number | string) => ({ toSeconds: () => (typeof v === 'number' ? v : 0.25) }),
     now: () => 0,
-    getContext: () => ({ setTimeout: () => 0 }),
+    getContext: () => context,
     getTransport: () => ({ bpm: { value: 120 }, state: 'stopped' }),
   };
 });
@@ -79,10 +87,13 @@ describe('ChipSynth preset apply enables the arpeggio', () => {
     voice.triggerAttack('C4');
     expect(clocks).toHaveLength(1);
     expect(clocks[0].started).toBe(true);
+    // a plain pluck would have attacked at the key press, once; the arp steps attack from the clock
+    const atKeyPress = attacks.length;
     clocks[0].cb();
+    const afterOneStep = attacks.length;
     clocks[0].cb();
-    // arp steps drove the synth; a plain pluck would have been a single 'A:C4'
-    expect(attacks).not.toContain('A:C4');
-    expect(attacks.filter((a) => a.startsWith('AR:')).length).toBeGreaterThanOrEqual(2);
+    expect(atKeyPress).toBe(0);
+    expect(afterOneStep).toBeGreaterThan(atKeyPress);
+    expect(attacks.length).toBeGreaterThan(afterOneStep);
   });
 });

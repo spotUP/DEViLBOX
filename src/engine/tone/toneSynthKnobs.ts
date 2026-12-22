@@ -19,6 +19,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { LFOWaveform, PitchEnvelopeConfig } from '@typedefs/instrument';
 import { getNormalizedVolume } from '../factories/volumeNormalization';
 import { registerVoiceSource } from './toneVoiceProbe';
+import { SleepingSynth, type HeldFilter } from './sleepingSynth';
 
 // ---------------------------------------------------------------------------------------------------------
 // Defaults (the layouts in constants/synthLayouts/toneSynths.ts import these, so a knob's resting value is the
@@ -354,22 +355,6 @@ export function staticFilterOptions(config: InstrumentConfig): Record<string, un
   return f ? { type: f.type, frequency: num(f.frequency, 20000), Q: num(f.Q, 1) } : {};
 }
 
-/**
- * Poly / FM / AM voices of the Synth family sound through a Tone.Filter when `config.filter` exists. The synth itself is
- * returned (its connect / disconnect / dispose route through the filter), registered with the voice probe as `filter`.
- */
-function attachStaticFilter(node: Tone.ToneAudioNode, config: InstrumentConfig): Tone.Filter {
-  const filter = new Tone.Filter({ ...staticFilterOptions(config), rolloff: toneFilterRolloff(config) } as never);
-  const baseConnect = node.connect.bind(node);
-  const baseDisconnect = node.disconnect.bind(node);
-  const baseDispose = node.dispose.bind(node);
-  baseConnect(filter);
-  node.connect = ((dest: Tone.InputNode, o?: number, i?: number) => { filter.connect(dest, o, i); return node; }) as typeof node.connect;
-  node.disconnect = ((dest?: Tone.InputNode, o?: number, i?: number) => { filter.disconnect(dest as never, o, i); return node; }) as typeof node.disconnect;
-  node.dispose = () => { baseDisconnect(); baseDispose(); filter.dispose(); return node; };
-  return filter;
-}
-
 // ---------------------------------------------------------------------------------------------------------
 // The rig
 // ---------------------------------------------------------------------------------------------------------
@@ -614,28 +599,53 @@ export function createToneSynthNode(synthType: string, config: InstrumentConfig,
   if (!MODULATED_TYPES.has(synthType)) throw new Error(`[toneSynthKnobs] ${synthType} is not a modulated Tone synth`);
   const options = toneVoiceOptions(synthType, config);
   const volume = getNormalizedVolume(synthType, config.volume);
-  let node: Tone.ToneAudioNode;
-  let staticFilter: Tone.Filter | undefined;
-  if (synthType === 'MonoSynth') {
-    const filter = { ...(options.filter as Record<string, unknown> | undefined), rolloff: toneFilterRolloff(config) };
-    node = new (toneVoiceClass('MonoSynth'))({ ...options, filter, volume } as never);
-  } else if (synthType === 'DuoSynth') {
-    node = new (toneVoiceClass('DuoSynth'))({ ...options, volume } as never);
-  } else if (synthType === 'Synth' && create.monophonic) {
-    // Tracker channels: a MonoSynth, so the engine can drive its frequency directly (arpeggio, portamento, vibrato).
+  let node: SleepingSynth;
+  let staticFilter: HeldFilter | undefined;
+  const throughStaticFilter = (): Record<string, Tone.Filter> => (staticFilter ? { filter: new Tone.Filter(staticFilter.options as never) } : {});
+  if (synthType === 'MonoSynth' || (synthType === 'Synth' && create.monophonic)) {
+    // Tracker-channel Synth: a MonoSynth, so the engine can drive its frequency directly (arpeggio, portamento, vibrato).
     // Its own filter is the static filter (no sweep), so a pattern note sounds like a keyboard note.
-    node = new (toneVoiceClass('MonoSynth'))({ ...options, ...monoStaticFilter(config), volume } as never);
-  } else if (create.monophonic) {
-    node = new (toneVoiceClass(synthType as 'FMSynth' | 'ToneAM'))({ ...options, volume } as never);
-    staticFilter = config.filter ? attachStaticFilter(node, config) : undefined;
-  } else {
-    const voice = toneVoiceClass(synthType as 'Synth' | 'FMSynth' | 'ToneAM');
-    const poly = new (Tone.PolySynth as unknown as new (o: Record<string, unknown>) => Tone.PolySynth)({
-      voice, options, volume, ...(create.polyphony !== undefined ? { maxPolyphony: create.polyphony } : {}),
+    const own = synthType === 'MonoSynth'
+      ? { filter: { ...(options.filter as Record<string, unknown> | undefined), rolloff: toneFilterRolloff(config) } }
+      : monoStaticFilter(config);
+    node = new SleepingSynth({
+      kind: 'mono', monoFilter: true, options: { ...options, ...own }, volume,
+      build: (voice) => ({ synth: new (toneVoiceClass('MonoSynth'))({ ...voice.options, volume: voice.volume.value } as never) }),
     });
-    node = poly;
-    staticFilter = config.filter ? attachStaticFilter(node, config) : undefined;
+  } else if (synthType === 'DuoSynth') {
+    node = new SleepingSynth({
+      kind: 'mono', options, volume,
+      build: (voice) => ({ synth: new (toneVoiceClass('DuoSynth'))({ ...voice.options, volume: voice.volume.value } as never) }),
+    });
+  } else {
+    const Voice = toneVoiceClass(synthType as 'Synth' | 'FMSynth' | 'ToneAM');
+    node = new SleepingSynth({
+      kind: create.monophonic ? 'mono' : 'poly', options, volume,
+      build: (voice) => ({
+        synth: create.monophonic
+          ? new Voice({ ...voice.options, volume: voice.volume.value } as never)
+          : new (Tone.PolySynth as unknown as new (o: Record<string, unknown>) => Tone.PolySynth)({
+            voice: Voice, options: voice.options, volume: voice.volume.value, ...(create.polyphony !== undefined ? { maxPolyphony: create.polyphony } : {}),
+          }),
+        chain: throughStaticFilter(),
+      }),
+    });
+    // Poly / FM / AM voices of the Synth family sound through a filter when `config.filter` exists.
+    if (config.filter) staticFilter = node.holdFilter('filter', { ...staticFilterOptions(config), rolloff: toneFilterRolloff(config) });
   }
-  registerVoiceSource(node, node, { modLfo: { rateHz: () => rigLfoRateHz(node) }, ...(staticFilter ? { filter: staticFilter } : {}) });
-  return node;
+  registerVoiceSource(node, node, {
+    modLfo: { rateHz: () => rigLfoRateHz(node) },
+    ...(staticFilter ? { filter: staticFilter } : {}),
+    // A DuoSynth runs a free vibrato LFO from the moment it is built.
+    ...(synthType === 'DuoSynth' ? { lfo: { rateHz: () => Number(node.options.vibratoRate ?? 5), get startTime() { return node.awakeSince; } } } : {}),
+  });
+  return node as unknown as Tone.ToneAudioNode;
+}
+
+/** A MetalSynth voice from the instrument's knobs. */
+export function createMetalSynthNode(config: InstrumentConfig): SleepingSynth {
+  return new SleepingSynth({
+    kind: 'mono', options: toneVoiceOptions('MetalSynth', config), volume: getNormalizedVolume('MetalSynth', config.volume),
+    build: (voice) => ({ synth: new Tone.MetalSynth({ ...voice.options, volume: voice.volume.value } as Partial<Tone.MetalSynthOptions>) }),
+  });
 }

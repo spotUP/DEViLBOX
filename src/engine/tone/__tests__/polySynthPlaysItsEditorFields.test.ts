@@ -55,7 +55,9 @@ interface Played { audio: Rendered; oscType: string; filterHz: number }
  * the poly voices' static Tone.Filter. NaN when the voice has no filter at all.
  */
 function inspect(made: object): { oscType: string; filterHz: number } {
-  const source = probe.voiceSourceOf(made) as {
+  // An idle instrument has no Tone synth (sleepingSynth.ts): wake it, as a note does.
+  const held = probe.voiceSourceOf(made) as { wake?: () => { awakeVoice: object | null } };
+  const source = (held.wake ? held.wake().awakeVoice : held) as {
     oscillator?: { type: string }; filterEnvelope?: { baseFrequency: number; octaves: number };
     get?: () => { oscillator?: { type: string } };
   };

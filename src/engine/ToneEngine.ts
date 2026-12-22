@@ -37,6 +37,7 @@ import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chip
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
 import { cutToneNote } from './tone/toneNoteCut';
 import { createToneSynthNode, toneVoiceTypeOf } from './tone/toneSynthKnobs';
+import { SleepingSynth } from './tone/sleepingSynth';
 import { TrackerEnvelope } from './TrackerEnvelope';
 import { InstrumentAnalyser } from './InstrumentAnalyser';
 import { songInstrumentWaveform } from './songInstrumentTriggers';
@@ -2587,7 +2588,7 @@ export class ToneEngine {
       case 'SuperSaw': {
         if (isTrackerChannel) {
           const oscType = config.polySynth?.oscillator?.type || config.oscillator?.type || 'sawtooth';
-          instrument = new Tone.MonoSynth({
+          const options = {
             oscillator: {
               type: (oscType === 'noise' ? 'sawtooth' : oscType) as Tone.ToneOscillatorType,
             } as any,
@@ -2597,8 +2598,11 @@ export class ToneEngine {
               sustain: (config.polySynth?.envelope?.sustain ?? config.envelope?.sustain ?? 70) / 100,
               release: (config.polySynth?.envelope?.release ?? config.envelope?.release ?? 1000) / 1000,
             },
-            volume: getNormalizedVolume('Synth', config.volume),
-          });
+          };
+          instrument = new SleepingSynth({
+            kind: 'mono', monoFilter: true, options, volume: getNormalizedVolume('Synth', config.volume),
+            build: (voice) => ({ synth: new Tone.MonoSynth({ ...voice.options, volume: voice.volume.value }) }),
+          }) as unknown as Tone.ToneAudioNode;
         } else {
           instrument = InstrumentFactory.createInstrument(config);
         }
@@ -3212,6 +3216,7 @@ export class ToneEngine {
       
       // Only slide if there was a previous note on this channel
       if (lastNote && lastNote.frequency > 0) {
+        if (instrument instanceof SleepingSynth) instrument.wake();
         // Get the oscillator frequency parameter
         // Different synths have different structures
         let freqParam: Tone.Param<'frequency'> | null = null;
@@ -3831,7 +3836,8 @@ export class ToneEngine {
         instrument instanceof Tone.MonoSynth ||
         instrument instanceof Tone.DuoSynth ||
         instrument instanceof Tone.FMSynth ||
-        instrument instanceof Tone.AMSynth
+        instrument instanceof Tone.AMSynth ||
+        (instrument instanceof SleepingSynth && instrument.kind === 'mono')
       ) {
         // MonoSynth-style: triggerRelease(time)
         instrument.triggerRelease(safeTime);
@@ -6180,7 +6186,7 @@ export class ToneEngine {
     const cents = semitones * 100;
 
     // PolySynth: detune all active voices AND the base instrument
-    if (instrument instanceof Tone.PolySynth) {
+    if (instrument instanceof Tone.PolySynth || (instrument instanceof SleepingSynth && instrument.kind === 'poly')) {
       // Detune active voices
       const activeVoices = (instrument as any)._activeVoices;
       if (activeVoices && activeVoices.length > 0) {

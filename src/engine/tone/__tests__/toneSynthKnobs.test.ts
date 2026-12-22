@@ -54,9 +54,14 @@ function engineMake(synthType: string, patch: Record<string, unknown> = {}, chan
   ids.push(id);
   const config = { ...cfg(synthType, patch), id } as InstrumentConfig;
   const inst = engine.getInstrument(id, config, channel) as object;
-  const node = voiceSourceOf(inst) as Any;
+  const node = awake(inst);
   return { id, node, voice: voiceOf(node), config };
 }
+/** The Tone synth behind an instrument. An idle one has none (sleepingSynth.ts), so it is woken first, as a note does. */
+const awake = (inst: object): Any => {
+  const source = voiceSourceOf(inst) as Any;
+  return source.wake ? source.wake().awakeVoice : source;
+};
 /** The Tone voice behind a PolySynth (its dummy voice carries every option), else the node itself. */
 const voiceOf = (node: Any): Any => (node._dummyVoice ?? node);
 function engineEdit(made: { id: number; config: InstrumentConfig }, patch: Record<string, unknown>): void {
@@ -187,7 +192,7 @@ describe('the voice rig: pitch envelope', () => {
     const before = made.node;
     engineEdit(made, { pitchEnvelope: env });
     expect(made.voice.rig.pitchEnvelope).toMatchObject({ peakCents: 1200, sustainCents: 0, decayS: 0.2 });
-    expect(voiceSourceOf(engine.getInstrument(made.id, made.config, 100) as object)).toBe(before);
+    expect(awake(engine.getInstrument(made.id, made.config, 100) as object)).toBe(before);
   });
 });
 
@@ -347,8 +352,8 @@ describe('FMSynth and AMSynth: modulation index, harmonicity, modulator', () => 
 
   it('the registry and the ToneJSSynthFactory paths build the same FM voice from the same keys', () => {
     const config = cfg('FMSynth', { modulationIndex: 12.5, harmonicity: 4.25 });
-    const viaRegistry = voiceOf(voiceSourceOf(Factory.createInstrument(config) as object) as Any);
-    const viaFactory = voiceOf(voiceSourceOf(factoryCreate(config) as object) as Any);
+    const viaRegistry = voiceOf(awake(Factory.createInstrument(config) as object));
+    const viaFactory = voiceOf(awake(factoryCreate(config) as object));
     for (const v of [viaRegistry, viaFactory]) {
       expect(v.modulationIndex.value).toBeCloseTo(12.5, 6);
       expect(v.harmonicity.value).toBeCloseTo(4.25, 6);
@@ -450,7 +455,7 @@ describe('MetalSynth and MembraneSynth', () => {
     engineEdit(made, { parameters: { harmonicity: 6, modulationIndex: 50, octaves: 1, resonance: 7000 } });
     expect([n.harmonicity, n.modulationIndex, n.octaves]).toEqual([6, 50, 1]);
     expect(n.resonance).toBeCloseTo(7000, 3);
-    const viaRegistry = voiceSourceOf(Factory.createInstrument(cfg('MetalSynth', { parameters: { harmonicity: 3.5 } })) as object) as Any;
+    const viaRegistry = awake(Factory.createInstrument(cfg('MetalSynth', { parameters: { harmonicity: 3.5 } })) as object);
     expect(viaRegistry.harmonicity).toBe(3.5);
   });
 

@@ -99,12 +99,16 @@ export interface VoiceReadable { readVoice(): VoiceReadout | null }
 
 type TriggerKind = 'poly' | 'mono' | 'noise';
 
+/** A sleepingSynth.ts stand-in: its Tone synth, and so the voice to read, exists only while it sounds. */
+interface SleepingLike { kind: TriggerKind; awakeVoice: object | null; awakeSince: number }
+const isSleeping = (o: object): o is SleepingLike => 'awakeVoice' in o;
+
 /** Extras a factory registers with the instrument it wraps. */
 export interface VoiceSourceExtras {
   /** A filter node the voice sounds through that no envelope drives (its `frequency.value` is the cutoff). */
   filter?: FilterLike;
   /** A free-running LFO: its rate now; `startTime` is when it started (Tone.now() frame), default the tracker's creation. */
-  lfo?: { rateHz: () => number; startTime?: number };
+  lfo?: { rateHz: () => number; readonly startTime?: number };
   /** The editor's per-voice LFO (toneSynthKnobs ToneRig): its rate now, 0 while it is off. It restarts at every attack. */
   modLfo?: { rateHz: () => number };
 }
@@ -174,6 +178,26 @@ function adapt(instrument: object): Adapter | null {
   const target = (reg?.source ?? instrument) as Record<string, unknown>;
   // A factory wrapper registers the Tone node it hides; the node may carry extras of its own (the rig's LFO clock).
   const extras = { ...registrations.get(target)?.extras, ...reg?.extras };
+  if (isSleeping(target)) return adaptSleeping(target, extras);
+  return adaptAwake(target, extras);
+}
+
+function adaptSleeping(target: SleepingLike & Record<string, unknown>, extras: VoiceSourceExtras): Adapter {
+  let voice: object | null = null;
+  let live: Adapter | null = null;
+  return {
+    target, kind: target.kind, lfo: extras.lfo, modLfo: extras.modLfo,
+    read: (midi) => {
+      if (target.awakeVoice !== voice) {
+        voice = target.awakeVoice;
+        live = voice && adaptAwake(voice as Record<string, unknown>, extras);
+      }
+      return live?.read(midi) ?? null;
+    },
+  };
+}
+
+function adaptAwake(target: Record<string, unknown>, extras: VoiceSourceExtras): Adapter | null {
   const base = { target, lfo: extras.lfo, modLfo: extras.modLfo };
 
   if (typeof (target as unknown as VoiceReadable).readVoice === 'function') {

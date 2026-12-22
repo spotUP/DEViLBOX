@@ -10,7 +10,7 @@ import { SynthRegistry } from '../SynthRegistry';
 import type { SynthDescriptor } from '../SynthDescriptor';
 import { registerVoiceSource } from '../../tone/toneVoiceProbe';
 import { getNormalizedVolume } from '../../factories/volumeNormalization';
-import { createToneSynthNode, toneVoiceOptions } from '../../tone/toneSynthKnobs';
+import { createMetalSynthNode, createToneSynthNode, toneVoiceOptions } from '../../tone/toneSynthKnobs';
 
 // The accent boost factor — must match ToneEngine.ACCENT_BOOST
 const ACCENT_BOOST = 1.35;
@@ -102,7 +102,7 @@ const toneSynths: SynthDescriptor[] = [
     loadMode: 'eager',
     volumeOffsetDb: 17,
     create: (config) => {
-      const synth = new Tone.MetalSynth({ ...toneVoiceOptions('MetalSynth', config), volume: getNormalizedVolume('MetalSynth', config.volume) } as Partial<Tone.MetalSynthOptions>);
+      const synth = createMetalSynthNode(config);
       return registerVoiceSource({
         triggerAttack: (note: string | number, time: number, velocity?: number) => synth.triggerAttack(note, time, velocity),
         triggerRelease: (time?: number) => synth.triggerRelease(time),
