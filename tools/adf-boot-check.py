@@ -18,6 +18,7 @@ correlation fails on correct disks: after a DMA stop the real Paula holds the la
 UADE goes to 0, and a flat or near-silent second has no envelope to correlate.
 --sweep N: the next N disks of the manifest that have no register comparison for their current image yet. Makes
 the UADE log itself from the song the disk was built with (public/data/songs) and stores each verdict as it comes.
+Verdict ERROR = the emulator itself failed (no answer, empty recording); --sweep tries once more and does not count it as done.
 Verdict PASS = PLAY seen, no crash crumb, DMA bit on in >=1 poll, WAV peak > 200 in each of the last 3 s.
 Results are stored per ADF name in test-data/adf-boot-check.json (resumable: finished PASS rows are
 skipped unless named with --only; --failed re-runs only non-PASS rows). The kill only targets the pid
@@ -170,6 +171,10 @@ CRASH_CRUMBS = (b"ADRE", b"BUSE", b"PRIV", b"CHK ", b"TRPV", b"TRCE", b"UNIN", b
 # Measured over 1746 disk and 2392 UADE lengths: always the table value or one more, and the running sums never
 # part by more than 2 words. So single lengths may differ by a word, the running sum by 3.
 CLOCKED_LENGTHS = {"Oktalyzer.adf"}
+# Ticked by the vertical blank, not a CIA timer. A PAL frame has 313 lines on the Amiga (49.92 Hz) and 312 in UADE's model
+# (custom.c, lof = 0; 50.08 Hz), so UADE's times are stretched by this much before they are compared.
+VBLANK_TICKED = {"PreTracker.adf"}
+UADE_FRAME = 313 / 312
 
 
 def clocked_miss(want, got):
@@ -214,17 +219,22 @@ def paula_writes(path, disk):
     return out
 
 
+HELD = ("VOL", "PER")
+
+
 def held(writes):
-    """Only the writes that change the value: writing the volume a channel already has does nothing."""
+    """Only the writes that change the value: writing the volume or period a channel already has does nothing."""
     return [w for i, w in enumerate(writes) if not i or w[1] != writes[i - 1][1]]
 
 
-def paula_compare(ref_log, disk_log, seconds, clocked=False):
+def paula_compare(ref_log, disk_log, seconds, clocked=False, stretch=1.0):
     """Compare all writes of the first `seconds`. The disk's start-up writes (at most 5 per register) come first."""
     ref, disk = paula_writes(ref_log, False), paula_writes(disk_log, True)
-    ref = {k: [w for w in v if w[0] < seconds] for k, v in ref.items()}
+    ref = {k: [(t * stretch, x) for t, x in v if t * stretch < seconds] for k, v in ref.items()}
     # A player whose audio interrupt repeats the volume (BenDaglish-SID) loses or gains a repeat when interrupts collide.
-    ref = {k: held(v) if k[1] == "VOL" else v for k, v in ref.items()}
+    # KrisHatlelid writes its note-off (volume 0, period 124) from the CIA handler and from the audio interrupt that can cut
+    # into it: once or twice, whichever comes first. So both registers are compared by value changes.
+    ref = {k: held(v) if k[1] in HELD else v for k, v in ref.items()}
     total = sum(len(v) for v in ref.values())
 
     def differences(offset):
@@ -236,7 +246,7 @@ def paula_compare(ref_log, disk_log, seconds, clocked=False):
             got = [(t - offset, v) for t, v in disk.get(key, []) if t - offset > (max(first, -0.06) if silent else -0.06)]
             best = None
             for skip in range(6):
-                miss, now = [], held(got[skip:]) if key[1] == "VOL" else got[skip:]
+                miss, now = [], held(got[skip:]) if key[1] in HELD else got[skip:]
                 lens = clocked and key[1] == "LEN"
                 off = set(clocked_miss([v for _, v in want], [v for _, v in now])) if lens else ()
                 for i, (t, v) in enumerate(want):
@@ -319,7 +329,8 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
             r["ref_delta"] = ref_delta(mono, sr, ref)
         if paula_ref:
             time.sleep(1)  # let the emulator write its log buffer out
-            r["paula"] = paula_compare(paula_ref, wav + ".paula", max(1, capture - 2), name in CLOCKED_LENGTHS)
+            r["paula"] = paula_compare(paula_ref, wav + ".paula", max(1, capture - 2), name in CLOCKED_LENGTHS,
+                                       UADE_FRAME if name in VBLANK_TICKED else 1.0)
         dma = any(int(x, 16) & 0xF for x in r["dmaconr"])
         loud = len(per) >= 3 and all(s["peak"] > 200 for s in per[-3:])
         # With --ref the tune may end before the window: judge by per-second envelope corr (>= 0.95 wherever the reference has audio).
@@ -343,7 +354,7 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
         if keep_wav:
             r["wav"] = wav
     except Exception as e:  # noqa: BLE001
-        r["error"] = str(e); r["verdict"] = "FAIL"; r["fail_reason"] = "error: " + str(e)
+        r["error"] = str(e); r["verdict"] = "ERROR"; r["fail_reason"] = "error: " + str(e)
     finally:
         p.terminate()
         try:
@@ -377,9 +388,13 @@ def sweep(todo, templates, res, purpose, capture):
         log = os.path.join(tempfile.gettempdir(), "adfbc-ref-%d.log" % os.getpid())
         try:
             song = sweep_ref(t, log, capture + 4)
-            r = (check(os.path.join(ROOT, "public", "amiga-adf", name), "%s %s" % (purpose, name[:-4]), t["target"], None,
-                       False, capture=capture, paula_ref=log) if song else
+            run = lambda: check(os.path.join(ROOT, "public", "amiga-adf", name), "%s %s" % (purpose, name[:-4]), t["target"],
+                                None, False, capture=capture, paula_ref=log)
+            r = (run() if song else
                  {"adf": name, "verdict": "NOSONG", "fail_reason": "song %s is not in public/data/songs" % t["provenWith"]["name"]})
+            if r["verdict"] == "ERROR":  # the emulator stopped answering, which says nothing about the disk
+                print("%s: %s, second try" % (name, r["fail_reason"]), flush=True)
+                r = run()
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             r = {"adf": name, "verdict": "NOREF", "fail_reason": str(e)[:400]}
         finally:
@@ -413,7 +428,7 @@ def main():
     man = {k: t["target"] for k, t in templates.items()}
     if a.sweep:
         names = [a.only.replace(".adf", "") + ".adf"] if a.only else sorted(templates)
-        done = lambda n: res.get(n, {}).get("sha256") == templates[n]["adfSha256"] and (not a.failed or res[n]["verdict"] == "PASS")
+        done = lambda n: res.get(n, {}).get("sha256") == templates[n]["adfSha256"] and res[n]["verdict"] in (("PASS",) if a.failed else ("PASS", "FAIL", "NOSONG", "NOREF"))
         todo = [n for n in names if a.only or not done(n)]
         print("%d disks left, checking %d" % (len(todo), min(a.sweep, len(todo))), flush=True)
         return sweep(todo[:a.sweep], templates, res, a.purpose, max(a.capture, 14))

@@ -701,9 +701,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // Baked vibrato samples per instrument and per vibrato setting: [PT3 note, sample index].
   const vibNear = new Map<Ins, Map<string, [number, number][]>>();
   // cut (a release tail): 0 when the tail has no free sample slot.
-  /** One silent frame (envelope, tone and noise masked, volume 0), looping; 0 when no sample slot is free. */
-  const silentSample = (): number => {
-    const b = [0, 1, 0x01, 0x90, 0, 0], k = b.join(','), hit = sampleKey.get(k);
+  /** Silent frames (envelope, tone and noise masked, volume 0), one by default, else as many and with the same loop as
+   *  sample like, so its position runs on unheard; 0 when no sample slot is free. */
+  const silentSample = (like?: number[]): number => {
+    const len = like?.[1] ?? 1;
+    const b = [like?.[0] ?? 0, len, ...Array.from({ length: len }, () => [0x01, 0x90, 0, 0]).flat()], k = b.join(','), hit = sampleKey.get(k);
     if (hit !== undefined) return hit;
     if (samples.length >= MAX_SAMPLES) return 0;
     samples.push(b); sampleKey.set(k, samples.length);
@@ -982,7 +984,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   /** R6 per tick from the channel's note at tick t0 to its next note. */
   const noiseFrom = (ch: number, t0: number): number[] => noise.r6.slice(t0, noise.starts[ch].find((x) => x > t0) ?? noise.r6.length);
   let rowIdx = 0, row = timeline[0], ticksAt = 0, frames = 0, curDelay = -1, firstDelay = -1;
-  const chan = [0, 1, 2].map(() => ({ ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, n: 0, env22: false, autoNum: 0, autoDen: 0, envOut: false,
+  // smp: the sample the sounding note plays; hush: that sample while silent frames stand in for it (sample quiet), else 0.
+  const chan = [0, 1, 2].map(() => ({ smp: 0, hush: 0, quiet: 0, ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, n: 0, env22: false, autoNum: 0, autoDen: 0, envOut: false,
     // Furnace slide: note (nv), pitch in 1/128 note, target, speed per tick (0 = none), E1/E2 (target becomes the note).
     // engine.cpp reset: vibratoFine 4 with non-linear pitch (linearPitch 0), else 15.
     vib: { depth: 0, rate: 0, fine: Number(m.compatFlags?.linearPitch ?? 2) === 0 ? 4 : 15, pitch: 0 } as Vib, arpV: 0, arpLen: Math.max(1, s.arpLen || 1),
@@ -1303,6 +1306,15 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     }
     return { curve, end, slid };
   };
+  /** The volume rises again after row (o, r) before the channel's next note or note off. */
+  const risesLater = (ch: number, o: number, r: number): boolean => {
+    for (; o < endOrder; o++, r = -1) for (let rr = r + 1; rr < orderLen[o]; rr++) {
+      const c = cellAt(ch, o, rr);
+      if (c && convertFurnaceNoteValue(c) >= 0) return false;
+      if (c && c.volume > 0) return true;
+    }
+    return false;
+  };
   const channelsWithNotes = [false, false, false];
   const orderRows: Pt3Row[][][] = []; // [order][channel][row], packed after all orders so a later row can still add a command
   // The rows just written and their frame count; none at the loop start (the song end plays before it on the repeat).
@@ -1415,7 +1427,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           const wantVol = st.baked ? 15 : st.stale ? st.fOut : st.vol >> 8;
           // PT3 has no volume 0: 0xC0 is the release byte, which ends the row's decode (a byte after it was read as the next
           // row: remark_music f1428 played one row late). Volume 0 releases in the note's place; PT3's Volume stays.
-          // shortcut: a later volume rise without a note stays silent (Furnace plays it); add a silent sample if a song needs it.
+          // A note that gets loud again without a new note runs on a silent sample until then (hush, below).
+          if (st.hush && (note !== 0xd0 || wantVol > 0)) {
+            if (note === 0xd0) { ops.push(0xd0 + st.hush); st.outSample = st.hush; }
+            st.hush = 0;
+          }
           if (wantVol !== st.outVol && (isNote || (cell.volume >= 0 && !st.baked))) { if (wantVol === 0) vol0 = true; else { ops.push(0xc0 | wantVol); st.outVol = wantVol; } }
           if (note === 0xc0) bentPlay(ch, frames - delay);
           if (note === 0xc0) st.pt = null;
@@ -1502,6 +1518,17 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (!envLive && (slideCmd || (envSet && envSlide !== 0))) { ops.push(0x08); args.unshift(...englsArgs(row.hz)); }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
+        // A vibrato or instrument change under the silent frames sent another sounding sample: silence that one too.
+        const heard = chan[ch].outSample > 0 && !(chan[ch].hush && chan[ch].outSample === chan[ch].quiet);
+        if (heard) chan[ch].smp = chan[ch].outSample;
+        // Furnace keeps a note at volume 0 running, and a later volume rise plays it (Second_Addition fades its first note in
+        // from 0): swap in silent frames of the same length and loop, and the rise swaps the note's own sample back.
+        if (chan[ch].hush ? heard : vol0 && chan[ch].on && chan[ch].smp > 0 && risesLater(ch, o, r)) {
+          const quiet = silentSample(samples[chan[ch].smp - 1]);
+          if (quiet) { ops.push(0xd0 + quiet); chan[ch].hush = chan[ch].smp; chan[ch].outSample = chan[ch].quiet = quiet; }
+          else { chan[ch].hush = 0; vol0 = true; lossy.add('volume rise after volume 0 without a note (no free PT3 sample; silent)'); }
+        }
+        if (chan[ch].hush) vol0 = false;
         // A note at volume 0 still sets the pitch a following 03 slides from (remark_music row 46): play it on a silent
         // sample, so PT3's Note moves while the channel stays quiet; the next sounding note re-sends its own sample.
         if (vol0 && note >= 0x50 && note < 0xb0) {

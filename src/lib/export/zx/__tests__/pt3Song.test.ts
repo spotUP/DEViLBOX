@@ -633,6 +633,37 @@ describe('autoEnvPt3', () => {
 });
 
 /** Furnace runs EC/FC/E7 at their tick and an ED row late (playback.cpp); PT3 has rows only, so the exporter cuts the row there. */
+describe('furnaceToPt3 volume rise after volume 0 without a new note', () => {
+  /** Sample switch bytes (0xD1..0xEF) and note or end bytes of channel A's first pattern, and the module. */
+  const build = (vols: number[], off = -1): { bytes: number[]; m: Uint8Array } => {
+    const mod = tinyModule();
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; octave: number; volume: number }[] }).rows;
+    vols.forEach((v, i) => { rows[i].volume = v; });
+    if (off >= 0) rows[off].note = 180;
+    const m = furnaceToPt3(mod).module, u16 = (a: number): number => m[a] | (m[a + 1] << 8), a = u16(u16(103));
+    return { bytes: Array.from(m.slice(a, m.indexOf(0, a))), m };
+  };
+  it('starts a note at volume 0 on silent frames and swaps its own sample back at the rise (Second_Addition fade-in)', () => {
+    const { bytes, m } = build([0, -1, 8, -1]);
+    expect(bytes).not.toContain(0xc0);
+    expect(bytes).toContain(0xc8);
+    const own = bytes.filter((b) => b >= 0xd1 && b <= 0xef);
+    expect(new Set(own).size).toBe(2);
+    expect(bytes.indexOf(own[own.length - 1])).toBeLessThan(bytes.indexOf(0xc8));
+    // Loop 1, 2 frames, both silent: the length and loop of the note's own two-frame sample.
+    expect(Buffer.from(m).includes(Buffer.from([1, 2, 0x01, 0x90, 0, 0, 0x01, 0x90, 0, 0]))).toBe(true);
+  });
+  it('keeps a held note alive through volume 0 in the middle and at the same volume afterwards', () => {
+    const { bytes } = build([8, 0, 8, -1]);
+    expect(bytes).not.toContain(0xc0);
+    expect(new Set(bytes.filter((b) => b >= 0xd1 && b <= 0xef)).size).toBe(2);
+  });
+  it('still releases a held note at volume 0 when nothing raises it before the next note off', () => {
+    expect(build([8, 0, -1, -1]).bytes).toContain(0xc0);
+    expect(build([8, 0, -1, 8], 2).bytes).toContain(0xc0);
+  });
+});
+
 describe('furnaceToPt3 rows cut at delayed effects and fast slides', () => {
   type Fx = { type: number; value: number };
   type Row = { note: number; octave?: number; instrument: number; effects: Fx[] };

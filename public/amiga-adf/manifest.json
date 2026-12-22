@@ -2636,7 +2636,7 @@
     },
     "JesperOlsen": {
       "adf": "JesperOlsen.adf",
-      "adfSha256": "59b3fc4c4c1edb26de1e86b2a407273ef91bfaade94294c15853d05fe06772e1",
+      "adfSha256": "c1f9c8dfbd0f8603674adbe52dd59577b5cbbf4e3bc62d138fe6fe6eccecf279",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2648,34 +2648,43 @@
         "bytes": 4,
         "endian": "big"
       },
+      "companionSlot": {
+        "diskOffset": 271964,
+        "maxBytes": 16384
+      },
+      "companionLengthWord": {
+        "diskOffset": 288356,
+        "bytes": 4,
+        "endian": "big"
+      },
       "authorSlot": {
-        "diskOffset": 272485,
+        "diskOffset": 288901,
         "bytes": 29,
         "note": "ASCII, space padded; drawn after BY on row 2, all blanks = no BY line"
       },
       "scrollSlot": {
-        "diskOffset": 272515,
+        "diskOffset": 288931,
         "bytes": 192,
         "note": "ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended"
       },
       "titleSlot": {
-        "diskOffset": 272456,
+        "diskOffset": 288872,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
       "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42C00",
+        "IMG_LEN": "0x46C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x233B8",
+        "BSS_BASE": "0xC5EC00",
+        "BSS_LEN": "0x1F3B8",
         "CHIP_BASE": "0x1C000",
         "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
       },
       "heapBytes": {
-        "any": 125872,
+        "any": 109488,
         "chipPool": 115376
       },
       "provenWith": {

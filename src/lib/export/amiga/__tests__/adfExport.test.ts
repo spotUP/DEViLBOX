@@ -200,6 +200,12 @@ describe('single-companion ExtLoad disks route by file name', () => {
     const mk = new Uint8Array(2048); mk.set([0x4d, 0x2e, 0x4b, 0x2e], 1080);
     expect(adfTemplateFor(mk, 'turtle-ready.adsc')).toBe('AudioSculpture');
   });
+  it('a Jesper Olsen song with its own replay code needs no WantedTeam.bin, a two-file song does', () => {
+    const e: AdfTemplateEntry = { ...manifest.templates.KrisHatlelid, adf: 'JesperOlsen.adf' }, t = tpl(manifest.templates.KrisHatlelid.adf);
+    const out = patchAdfSlot(t, e, new Uint8Array([0x60, 0, 3, 0x46]));
+    expect(new DataView(out.buffer).getUint32(e.companionLengthWord!.diskOffset, false)).toBe(0);
+    expect(() => patchAdfSlot(t, e, new Uint8Array([0, 6, 0, 3]))).toThrow(/companion/);
+  });
   it('the companion lands in its slot', () => {
     const e = manifest.templates.KrisHatlelid, t = tpl(e.adf);
     const out = patchAdfSlot(t, e, new Uint8Array([1, 2, 3, 4]), new Uint8Array([9, 8, 7]));

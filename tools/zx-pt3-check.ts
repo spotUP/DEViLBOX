@@ -4,7 +4,7 @@
 // Pass = the tape loaded and the player ran the requested frames (>= N frames of AY writes after the first one),
 //   every channel that has notes in the song sounded in some frame, and per channel at most PITCH_FAIL_SHARE of the frames where
 //   both Furnace and the tape sound with tone differ in pitch by more than CENTS_TOL cents (AY periods converted to Hz, so the
-//   Spectrum clock 1.7734 MHz vs the song's chip clock does not count as error). Volume is reported, not failed (macros are lossy).
+//   Spectrum clock 1.7734 MHz vs the song's chip clock does not count as error), and at most SILENT_FAIL_SHARE of the frames where Furnace sounds are silent on the tape. Volume is reported, not failed (macros are lossy).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ const FURNACE = ['/Applications/Furnace.app/Contents/MacOS/furnace', path.join(R
 const ZX_CLOCK = 1773400;
 const CENTS_TOL = 35;
 const PITCH_FAIL_SHARE = 0.05;
+const SILENT_FAIL_SHARE = 0.05;
 
 const args = process.argv.slice(2);
 const arg = (k: string): string | undefined => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
@@ -34,11 +35,11 @@ const DUMP = arg('--dump')?.split('-').map(Number);
 const BAD = args.includes('--bad'); // print every pitch-bad frame as ch:frame:cents
 const SONGS = path.join(ROOT, 'public/data/songs/furnace', DIR);
 // Owner decision 2026-12-15: songs over one 16 KB bank stay refused; the check passes when the refusal message appears.
-const EXPECTED_REFUSAL: Record<string, RegExp> = { 'ay8910/Second_Addition': /The PT3 module is \d+ bytes; one 16 KB bank holds \d+/ };
+const EXPECTED_REFUSAL: Record<string, RegExp> = {};
 
 type Regs = number[]; // 14 AY registers
 interface ChState { hz: number | null; vol: number; envHz: number | null; shape: number | null; noise: number | null }
-interface PitchDiff { both: number; pitchBad: number; volBad: number; onlyRef: number; onlyGot: number; first?: string; envBoth?: number; envBad?: number; envFirst?: string; noiseBad?: number }
+interface PitchDiff { both: number; sound: number; pitchBad: number; volBad: number; onlyRef: number; onlyGot: number; first?: string; envBoth?: number; envBad?: number; envFirst?: string; noiseBad?: number }
 interface Verdict { inputHash: string; pass: boolean; frames: number; sounding: number[]; hasNotes: boolean[]; pitch?: PitchDiff[]; lag?: number; lossy?: string[]; tapBytes?: number; error?: string; hz?: number; jitter?: Jitter }
 /** 60 Hz player timing in ms: shortest and longest gap between ticks, and the worst distance from an even 1/60 s grid. */
 interface Jitter { minGap: number; maxGap: number; maxOff: number }
@@ -146,11 +147,12 @@ function tickJitter(times: number[], hz: number): Jitter {
 
 function pitchDiff(ref: ChState[][], got: ChState[][], lag: number): PitchDiff[] {
   return [0, 1, 2].map((ch) => {
-    const d: PitchDiff = { both: 0, pitchBad: 0, volBad: 0, onlyRef: 0, onlyGot: 0 };
+    const d: PitchDiff = { both: 0, sound: 0, pitchBad: 0, volBad: 0, onlyRef: 0, onlyGot: 0 };
     for (let t = 0; t < ref.length && t + lag < got.length; t++) {
       const a = ref[t][ch], x = got[t + lag][ch];
       if (a.vol === 0 && x.vol === 0) continue;
       if (a.vol === 0 || x.vol === 0) { if (a.vol) d.onlyRef++; else d.onlyGot++; continue; }
+      d.sound++;
       if (Math.abs(a.vol - x.vol) > 2) d.volBad++;
       if (a.envHz !== null && x.envHz !== null) {
         d.envBoth = (d.envBoth ?? 0) + 1;
@@ -197,7 +199,8 @@ for (const name of names) {
     // Dump cell: tone Hz/volume, then e<env Hz>/<shape> when the channel plays the envelope, n<R6> when noise is on.
     const cell = (x: ChState): string => `${x.hz?.toFixed(0) ?? '-'}/${x.vol}${x.envHz !== null ? `e${x.envHz.toFixed(1)}/${x.shape}` : ''}${x.noise !== null ? `n${x.noise}` : ''}`.padStart(20);
     if (DUMP) for (let t = DUMP[0]; t <= DUMP[1] && t < ref.length; t++) console.log(t, ref[t].map(cell).join(' '), ' | ', (got[t + lag] ?? []).map(cell).join(' '));
-    const pitchOk = pitch.every((d, i) => !song.channelsWithNotes[i] || (d.pitchBad <= PITCH_FAIL_SHARE * d.both && (d.envBad ?? 0) <= PITCH_FAIL_SHARE * Math.max(1, d.envBoth ?? 0)));
+    // d.sound: frames both sound (d.both counts only frames where both have tone on).
+    const pitchOk = pitch.every((d, i) => !song.channelsWithNotes[i] || (d.onlyRef <= SILENT_FAIL_SHARE * (d.onlyRef + d.sound) && d.pitchBad <= PITCH_FAIL_SHARE * d.both && (d.envBad ?? 0) <= PITCH_FAIL_SHARE * Math.max(1, d.envBoth ?? 0)));
     v = { inputHash, pass: got.length >= FRAMES && song.channelsWithNotes.every((n, i) => !n || sounding[i] > 0) && pitchOk, frames: got.length, sounding, hasNotes: song.channelsWithNotes, pitch, lag, lossy: song.lossy, tapBytes: tap.length, hz, jitter };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);

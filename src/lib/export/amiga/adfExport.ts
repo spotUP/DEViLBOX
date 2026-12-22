@@ -196,7 +196,9 @@ export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, modu
     packCompanionTable(out, entry, companion);
   } else if (cs && cl) {
     if (Array.isArray(companion)) companion = companion[0]?.data;
-    if (!companion || companion.length === 0) throw new AdfExportError(`The ${entry.adf} disk needs the format's companion (sample) file, and the song has none.`);
+    // Jesper Olsen: a song that starts with a branch carries its own replay code; only the others load WantedTeam.bin.
+    if (!companion?.length && entry.adf === 'JesperOlsen.adf' && module[0] === 0x60 && module[1] === 0) companion = new Uint8Array(0);
+    else if (!companion || companion.length === 0) throw new AdfExportError(`The ${entry.adf} disk needs the format's companion (sample) file, and the song has none.`);
     if (companion.length > cs.maxBytes) throw new AdfExportError(`The companion file is ${companion.length} bytes. The ${entry.adf} disk has room for ${cs.maxBytes} bytes.`);
     if (out.length < cs.diskOffset + cs.maxBytes || out.length < cl.diskOffset + cl.bytes) throw new AdfExportError(`The template ${entry.adf} is too short for its own companion slot.`);
     out.fill(0, cs.diskOffset, cs.diskOffset + cs.maxBytes);
