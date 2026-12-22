@@ -95,7 +95,7 @@ digital-tracker-mod/essai_18.mod | 2
 dirk-bialluch/tpu.timelock ingame | 3
 disorder-tracker-2/hyper geckoo.plm | 4
 dynamic-synthesizer/dns.ptc | 2
-earache/bladerunner.ea | 2
+earache/bladerunner.ea | 1
 ems/ballade.song.ems | 2
 euphony/Mondschein/Mondschein.eup | 3
 face-the-music/rock.ftm | 2
@@ -144,7 +144,7 @@ ken-silverman-kdm/flysong.kdm | 3
 klystrack/Ocean Loader III.kt | 4
 kris-hatlelid/fiendish freddys - songs.kh | 3
 kss/gradius 2.kss | 4
-leggless-music-editor/the punisher gameover.lme | 2
+leggless-music-editor/the punisher gameover.lme | 3
 mad-tracker-2/finde somewhere to hide.mt2 | 5
 major-tom/pseudofever.arp | 2
 maniacs-of-noise/gyroscope.mon | 1
@@ -202,7 +202,7 @@ scott-johnston/sjs.awesome | 2
 scream-tracker-2/slideshow i.stm | 4
 screamtracker-stmik/futurebrain.stx | 4
 sean-connolly/surf ninjas.scn | 2
-sean-conran/count duckula.scr | 3
+sean-conran/count duckula.scr | 2
 sid/abaddon-starfish-test.sid | 4
 sid-factory-2/Driver 11 Test - Filter.sf2 | 4
 sid-wizard/bronkosaurus.swm | 4
@@ -238,7 +238,7 @@ suntronic/Lightforce | 2
 sunvox/last blow.sunvox | 4
 symphonie/pas 2 jade.symmod | 4
 synth-dream/sdr.monsterbusiness 1 | 2
-synth-pack/centerbase soft.osp | 1
+synth-pack/centerbase soft.osp | 2
 synthesis/space sound.syn | 0
 tcb-tracker/cannonfodder.tcb | 2
 tfm-music-maker/rainstorm.tfe | 4

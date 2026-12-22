@@ -184,7 +184,7 @@ export async function parseSeanConranFile(
     instruments,
     songPositions: patterns.map((_, i) => i),
     songLength: patterns.length,
-    restartPosition: 0,
+    restartPosition: (grid?.loopTick ?? 0) / SCR_ROWS_PER_PATTERN,
     numChannels: 4,
     initialSpeed: 1,
     initialBPM: 125,
@@ -197,13 +197,17 @@ export async function parseSeanConranFile(
     return song;
   }
 
-  // every tick that plays a stored note names its pitch byte; a stream played again shows the same byte again
+  // every tick that plays a stored note names its pitch byte; a stream played again shows the same byte again, and under
+  // another pitch shift another note: `transpose` is how far it sits from the first one
+  const firstNote = new Map<number, number>();
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
   for (let ch = 0; ch < 4; ch++) {
     grid.biasAt[ch].forEach((offset, tick) => {
       const note = grid.timeline[ch][tick].note;
       if (offset < 0 || note === 0 || note === 97) return;
-      noteBytes.push({ pattern: Math.floor(tick / SCR_ROWS_PER_PATTERN), channel: ch, row: tick % SCR_ROWS_PER_PATTERN, offset, note });
+      const first = firstNote.get(offset) ?? note;
+      firstNote.set(offset, first);
+      noteBytes.push({ pattern: Math.floor(tick / SCR_ROWS_PER_PATTERN), channel: ch, row: tick % SCR_ROWS_PER_PATTERN, offset, note, transpose: note - first });
     });
   }
   song.uadePlayerTickGrid = true;

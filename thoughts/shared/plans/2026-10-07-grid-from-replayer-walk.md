@@ -414,7 +414,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-alcatrazPacker | alcatrazPacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Alcatraz_Packer | M |
 | G11-bladePacker | bladePacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/BladePacker | M |
 | G11-multiMediaSound | multiMediaSound | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/MultiMedia_Sound; Replayers/MultimediaSound | M |
-| G11-seanConran | seanConran | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SeanConran | M |
+| G11-seanConran | seanConran DONE 2026-12-22, checked by seanConranTickExactNuade.test.ts (WALK) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SeanConran | M |
 | G11-thomasHermann | thomasHermann | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/ThomasHermann | M |
 | G11-titanicsPacker | titanicsPacker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Titanics Packer | M |
 | G11-krisHatlelid | krisHatlelid | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/KrisHatlelid | M |

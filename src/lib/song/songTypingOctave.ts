@@ -8,6 +8,7 @@ import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { PROTRACKER_TYPING_OCTAVE, periodToNote, songUsesAmigaPeriods, typingOctaveFor } from '@/lib/amiga/periodNotes';
+import { isEmptySound } from '@/lib/instruments/soundlessSlots';
 import { isPitchedNote, noteValueToPitch } from '@/lib/tracker/noteValue';
 
 /** B-3, period 113: the highest note ProTracker and Paula's DMA can play. */
@@ -26,7 +27,8 @@ export function songTypingOctave(
   // AHX / HVL: the owner's decision, HivelyTracker's own typing octave.
   if (format === 'AHX' || format === 'HVL') return standard;
 
-  const sampled = new Map(instruments.filter((i) => i.synthType === 'Sampler' && i.sample).map((i) => [i.id, i]));
+  // A format's empty sound only silences a voice (Mark II): its notes say nothing about where samples play.
+  const sampled = new Map(instruments.filter((i) => i.synthType === 'Sampler' && i.sample && !isEmptySound(i)).map((i) => [i.id, i]));
   const all: number[] = [];
   const heard: number[] = [];
   let byPeriod = false;

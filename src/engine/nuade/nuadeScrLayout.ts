@@ -23,11 +23,26 @@ export interface ScrLayout {
   markerRechecked: boolean;
   /** The pitch bias is a byte offset into the period table (else a word index). */
   pitchIndexBytes: boolean;
+  /** At the start voice v shifts its periods right by 5 + v; else by 8 - v. */
+  pitchShiftsAscend: boolean;
+  /** The pitch bias of a voice before its first note. */
+  startPitchBias: number;
+  /** Pitch bias units in one semitone, measured on the period table the module starts with. */
+  biasPerSemitone: number;
   trackTables: number[];
   /** Per voice, the command letter of each of the 15 slots (see ScrCommand in sc_module.h). */
   commands: string[];
   /** trackLists[subsong][voice]: where the voice's track list starts. */
   trackLists: number[][];
+}
+
+/** Table entries the step size is measured over. */
+const STEP_SPAN = 64;
+
+function biasPerSemitone(bytes: Uint8Array, pitchIndexBytes: boolean): number {
+  const period = (index: number): number => (bytes[2 * index] << 8) | bytes[2 * index + 1];
+  const semitones = 12 * Math.log2(period(0) / period(STEP_SPAN));
+  return Math.round(STEP_SPAN / semitones) * (pitchIndexBytes ? 2 : 1);
 }
 
 const CAP = 68 + 4 * 64;
@@ -50,6 +65,9 @@ export async function scrLayout(bytes: Uint8Array): Promise<ScrLayout | null> {
       lengthEndsAtZero: (v[3] & 2) !== 0,
       markerRechecked: (v[3] & 4) !== 0,
       pitchIndexBytes: (v[3] & 8) !== 0,
+      pitchShiftsAscend: (v[3] & 16) !== 0,
+      startPitchBias: (v[3] >> 8) & 0xff,
+      biasPerSemitone: biasPerSemitone(bytes, (v[3] & 8) !== 0),
       trackTables: Array.from(v.subarray(4, 8)),
       commands: Array.from({ length: SCR_VOICES }, (_, voice) =>
         String.fromCharCode(...v.subarray(8 + voice * SCR_COMMAND_SLOTS, 8 + (voice + 1) * SCR_COMMAND_SLOTS))),

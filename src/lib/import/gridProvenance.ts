@@ -301,6 +301,7 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   coreDesign: 'pass',
   pierreAdane: 'pass',
   synthPack: 'pass',
+  seanConran: 'pass',
 };
 
 /**
@@ -531,6 +532,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   coreDesign: 'fail',
   pierreAdane: 'fail',
   synthPack: 'fail',
+  seanConran: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -584,6 +586,7 @@ export const WALK_GRIDS: Record<string, string> = {
   coreDesign: 'src/lib/import/formats/__tests__/coreDesignTickExactNuade.test.ts',
   pierreAdane: 'src/lib/import/formats/__tests__/pierreAdaneTickExactNuade.test.ts',
   synthPack: 'src/lib/import/formats/__tests__/synthPackTickExactNuade.test.ts',
+  seanConran: 'src/lib/import/formats/__tests__/seanConranTickExactNuade.test.ts',
 };
 
 /** Scope view by design: no pattern grid exists or can exist. */
@@ -636,7 +639,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   bladePacker: 'G11-bladePacker',
   tomyTracker: 'U19',
   multiMediaSound: 'G11-multiMediaSound',
-  seanConran: 'G11-seanConran',
   thomasHermann: 'G11-thomasHermann',
   titanicsPacker: 'G11-titanicsPacker',
   krisHatlelid: 'G11-krisHatlelid',
