@@ -329,7 +329,7 @@ export function handleFormatKey(e: KeyboardEvent, host: FormatKeyHost): void {
         const value = typedNoteValue(col, typed);
         const plan = planNoteEntry(ctx);
         if (value !== null && plan.write) {
-          host.onCellChange?.(pos.channelIndex, plan.row, col.key, value);
+          host.onCellChange?.(pos.channelIndex, plan.row, col.key, value, true);
           stepCursorTo(plan.nextCursorRow);
         }
       }

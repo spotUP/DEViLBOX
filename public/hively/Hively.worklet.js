@@ -149,7 +149,8 @@ class HivelyProcessor extends AudioWorkletProcessor {
       // ── Standalone Instrument Player Messages ──
 
       case 'createPlayer': {
-        if (!this.wasm) { this.port.postMessage({ type: 'debug', msg: 'createPlayer: no wasm!' }); break; }
+        // Every request gets one 'playerCreated' answer, -1 for failure: the synth waits for it.
+        if (!this.wasm) { this.port.postMessage({ type: 'playerCreated', handle: -1 }); break; }
         const h = this.wasm._hively_create_player(Math.floor(sampleRate));
         this.port.postMessage({ type: 'debug', msg: 'createPlayer handle=' + h + ' sr=' + Math.floor(sampleRate) });
         if (h >= 0) {
@@ -162,10 +163,10 @@ class HivelyProcessor extends AudioWorkletProcessor {
             l: this.wasm._malloc(floatBytes),
             r: this.wasm._malloc(floatBytes),
           };
-          this.port.postMessage({ type: 'playerCreated', handle: h });
         } else {
-          this.port.postMessage({ type: 'error', message: 'hively_create_player failed (max players reached)' });
+          this.port.postMessage({ type: 'debug', msg: 'hively_create_player failed (max players reached)' });
         }
+        this.port.postMessage({ type: 'playerCreated', handle: h });
         break;
       }
 

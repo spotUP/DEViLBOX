@@ -93,7 +93,7 @@ registerEditableFormat({ formatId: "daveLowe", label: "Dave Lowe", patternCodec:
 registerEditableFormat({ formatId: "speedySystem", label: "", patternCodec: { kind: "variable" }, exporter: { module: "SpeedySystemExporter", fn: "exportSpeedySystem", ext: "ss", byLayout: true } });
 registerEditableFormat({ formatId: "jeroenTel", label: "Jeroen Tel", patternCodec: { kind: "fixed" }, exporter: { module: "JeroenTelExporter", fn: "exportJeroenTel", ext: "jt", byLayout: true } });
 registerEditableFormat({ formatId: "jochenHippelST", label: "Jochen Hippel ST", newSong: { template: "templates/jochenHippelST.hst", name: "Jochen Hippel ST" }, patternCodec: { kind: "fixed" }, exporter: { module: "JochenHippelSTExporter", fn: "exportJochenHippelST", byLayout: true } });
-registerEditableFormat({ formatId: "hivelyAHX", label: "HivelyTracker", patternCodec: { kind: "fixed" } });
+registerEditableFormat({ formatId: "hivelyAHX", label: "HivelyTracker", newSong: { template: "templates/ahx.ahx", name: "AHX" }, patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "hivelyHVL", label: "HivelyTracker", patternCodec: { kind: "variable" } });
 registerEditableFormat({ formatId: "ice", label: "IceTracker", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "iffSmus", label: "", newSong: { template: "templates/iffSmus.smus", name: "IFF SMUS" }, patternCodec: { kind: "variable" }, exporter: { module: "IffSmusExporter", fn: "exportIffSmus", byLayout: true } });

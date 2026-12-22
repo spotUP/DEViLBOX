@@ -11,7 +11,8 @@
  * and the view kept drawing the untouched native tracks (owner 2026-10-07, amanda.ahx).
  */
 import { useFormatStore } from '@stores/useFormatStore';
-import { useTrackerStore } from '@stores/useTrackerStore';
+import { useTrackerStore, withoutHivelyWriteBack } from '@stores/useTrackerStore';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { hivelyStepToCell } from '@/lib/import/formats/HivelyParser';
 import type { HivelyNativeStep } from '@/types/tracker';
 import type { OnCellChange } from '@/components/shared/format-editor-types';
@@ -39,7 +40,7 @@ export function projectHivelyTrack(trackIdx: number, rows?: readonly number[]): 
   if (!native || !track) return;
   const tracker = useTrackerStore.getState();
   const rowList = rows ?? track.steps.map((_, r) => r);
-  native.positions.forEach((pos, p) => {
+  withoutHivelyWriteBack(() => native.positions.forEach((pos, p) => {
     for (let ch = 0; ch < native.channels; ch++) {
       if (pos.track[ch] !== trackIdx) continue;
       for (const r of rowList) {
@@ -47,7 +48,7 @@ export function projectHivelyTrack(trackIdx: number, rows?: readonly number[]): 
         if (step) tracker.setCell(ch, r, hivelyStepToCell(step), p);
       }
     }
-  });
+  }));
 }
 
 /**
@@ -68,8 +69,11 @@ function pushHivelyTrackToEngine(trackIdx: number, rows?: readonly number[]): vo
   });
 }
 
-/** Edit one cell of the position shown by the view: channel `channelIdx`, row `rowIdx`, column `columnKey`. */
-export function editHivelyCell(position: number, channelIdx: number, rowIdx: number, columnKey: string, value: number): void {
+/**
+ * Edit one cell of the position shown by the view: channel `channelIdx`, row `rowIdx`, column `columnKey`.
+ * `instrument` goes into the same step (one undo entry).
+ */
+export function editHivelyCell(position: number, channelIdx: number, rowIdx: number, columnKey: string, value: number, instrument?: number): void {
   const fmt = useFormatStore.getState();
   const native = fmt.hivelyNative;
   // Format limits (note range, no note-off, instrument count), same gate as tracker keys. FX params stay raw: C 0x50-0xE0 is master volume.
@@ -80,7 +84,7 @@ export function editHivelyCell(position: number, channelIdx: number, rowIdx: num
   const update = hivelyStepUpdate(columnKey, value);
   const trackIdx = native?.positions[position]?.track[channelIdx];
   if (!native || !update || trackIdx === undefined || trackIdx < 0 || !native.tracks[trackIdx]?.steps[rowIdx]) return;
-  fmt.setHivelyTrackStep(trackIdx, rowIdx, update);
+  fmt.setHivelyTrackStep(trackIdx, rowIdx, instrument === undefined ? update : { ...update, instrument });
   projectHivelyTrack(trackIdx, [rowIdx]);
   pushHivelyTrackToEngine(trackIdx, [rowIdx]);
 }
@@ -109,7 +113,7 @@ export function editHivelyPosition(position: number, channelIdx: number, columnK
   if (!pos || !track) return;
   const transpose = pos.transpose[channelIdx] ?? 0;
   const tracker = useTrackerStore.getState();
-  track.steps.forEach((step, r) => tracker.setCell(channelIdx, r, hivelyStepToCell(step), position));
+  withoutHivelyWriteBack(() => track.steps.forEach((step, r) => tracker.setCell(channelIdx, r, hivelyStepToCell(step), position)));
   void import('@/engine/hively/HivelyEngine').then(({ HivelyEngine }) => {
     if (HivelyEngine.hasInstance()) HivelyEngine.getInstance().setPosition(position, channelIdx, pos.track[channelIdx], transpose);
   });
@@ -184,7 +188,14 @@ export function pasteHivelyTrack(trackIdx: number): void {
   if (hivelyTrackBuffer) writeHivelyTrack(trackIdx, hivelyTrackBuffer);
 }
 
-/** The view's `onFormatCellChange` for the position it shows. */
+/**
+ * The view's `onFormatCellChange` for the position it shows. A typed note takes the selected instrument with it, as
+ * HivelyTracker writes both (gui.c UNT_STP_NOTEANDINS): the replayer starts no voice for a step with instrument 0.
+ */
 export function hivelyCellChangeFor(position: number): OnCellChange {
-  return (channelIdx, rowIdx, columnKey, value) => editHivelyCell(position, channelIdx, rowIdx, columnKey, value);
+  return (channelIdx, rowIdx, columnKey, value, typed) => {
+    const selected = typed && columnKey === 'note' ? useInstrumentStore.getState().currentInstrumentId : null;
+    const instrument = selected ? limitedEntry('instrument', selected) : null;
+    editHivelyCell(position, channelIdx, rowIdx, columnKey, value, instrument ?? undefined);
+  };
 }

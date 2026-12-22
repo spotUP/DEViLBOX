@@ -137,13 +137,15 @@ export interface FormatChannel {
 
 /**
  * Change callback for the pattern editor.
- * Called when user modifies a cell.
+ * Called when user modifies a cell. `typed`: a note key wrote it (not paste, transpose or clear), so a format
+ * whose editor stores the selected instrument with a typed note can do so.
  */
 export type OnCellChange = (
   channelIdx: number,
   rowIdx: number,
   columnKey: string,
-  value: number
+  value: number,
+  typed?: boolean,
 ) => void;
 
 /**

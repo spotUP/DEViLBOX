@@ -184,10 +184,6 @@ export class HivelyEngine extends WASMSingletonBase implements IsolationCapableE
             this._resolveTune = null;
             this._rejectTune = null;
           }
-          if (this._playerHandleResolvers.length > 0) {
-            const resolve = this._playerHandleResolvers.shift()!;
-            resolve(-1);
-          }
           break;
 
         case 'position':
@@ -376,7 +372,7 @@ export class HivelyEngine extends WASMSingletonBase implements IsolationCapableE
     }
   }
 
-  /** Wait for the next 'playerCreated' message and return the handle. */
+  /** Wait for the next 'playerCreated' message and return the handle; -1 when no player could be created. */
   waitForPlayerHandle(): Promise<number> {
     return new Promise<number>((resolve) => {
       this._playerHandleResolvers.push(resolve);

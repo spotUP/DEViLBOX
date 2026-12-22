@@ -74,6 +74,7 @@ describe('New Song templates open through the product import without UADE', () =
   it.each([
     ['furnace', 'Furnace', 6],
     ['hively', 'HVL', 4],
+    ['hivelyAHX', 'AHX', 4],
     ['klystrack', 'KT', 4],
     ['sidfactory2', 'SID', 3],
     ['cheesecutter', 'SID', 3],
@@ -143,6 +144,7 @@ describe('New Song templates open through the product import without UADE', () =
     ['digiBoosterPro', /\.dbm$/],
     ['digitalSymphony', /\.dsym$/],
     ['kris', /\.kris$/],
+    ['hivelyAHX', /\.ahx$/],
   ] as const)('%s: the template exports in its own format through the product import', async (formatId, ext) => {
     const template = listNewSongFormats().find((f) => f.formatId === formatId)!.template;
     const raw = readFileSync(join('public', template));

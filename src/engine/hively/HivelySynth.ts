@@ -128,40 +128,46 @@ export class HivelySynth implements DevilboxSynth {
   }
 
   /**
-   * Set up this synth for standalone instrument playback.
-   * Call this with a HivelyConfig to enable per-note triggering.
+   * Set up this synth for standalone instrument playback, or change the instrument it plays.
+   * One player per synth: the instrument editor calls this on every knob step, and the C side holds 16 players
+   * (HivelyWrapper.c MAX_PLAYERS), so a player per call ran out and the synth went silent.
    */
   async setInstrument(partial: HivelyConfig): Promise<void> {
     // A partial block (an edit to an instrument created without one) fills from the default voice
-    const config = deepMerge(DEFAULT_HIVELY, partial);
-    this._pendingConfig = config;
-    this._setupPromise = this._doSetInstrument(config);
+    this._pendingConfig = deepMerge(DEFAULT_HIVELY, partial);
+    if (this._playerHandle >= 0) {
+      this._uploadInstrument();
+      return;
+    }
+    // A setup in flight uploads the newest config when its player arrives. Cleared when settled, so a failed one is retried.
+    this._setupPromise ??= this._createPlayer().finally(() => { this._setupPromise = null; });
     return this._setupPromise;
   }
 
-  private async _doSetInstrument(config: HivelyConfig): Promise<void> {
-    console.warn('[HivelySynth] setInstrument called, config entries:', config.performanceList.entries.length);
+  private async _createPlayer(): Promise<void> {
     this._instrumentMode = true;
 
     // Wait for engine to be ready
     await this.engine.ready();
     if (this._disposed) return;
 
-    // Request player creation from worklet
+    // Request player creation from worklet; the handle comes back via a 'playerCreated' message (-1: none free).
     this.engine.sendMessage({ type: 'createPlayer' });
+    const handle = await this.engine.waitForPlayerHandle();
+    if (handle < 0) return;
+    if (this._disposed) {
+      this.engine.sendMessage({ type: 'destroyPlayer', handle });
+      return;
+    }
+    this._playerHandle = handle;
+    this._uploadInstrument();
+  }
 
-    // The handle will come back via a 'playerCreated' message.
-    this._playerHandle = await this.engine.waitForPlayerHandle();
-    if (this._disposed || this._playerHandle < 0) return;
-
-    console.warn('[HivelySynth] player created, handle=' + this._playerHandle);
-
-    // Serialize and upload instrument data to WASM
-    const insBuffer = this.serializeInstrument(config);
-    this.engine.sendMessage(
-      { type: 'setInstrument', handle: this._playerHandle, buffer: insBuffer },
-      [insBuffer]
-    );
+  /** Upload the newest config into this synth's player (the C side rewrites the instrument in place). */
+  private _uploadInstrument(): void {
+    if (!this._pendingConfig || this._disposed) return;
+    const buffer = this.serializeInstrument(this._pendingConfig);
+    this.engine.sendMessage({ type: 'setInstrument', handle: this._playerHandle, buffer }, [buffer]);
   }
 
   /** Serialize HivelyConfig to the 22-byte + plist binary format */
@@ -206,10 +212,10 @@ export class HivelySynth implements DevilboxSynth {
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed) return;
 
-    // Lazy setup: if we have a pending config but haven't finished setup yet,
-    // wait for setup then trigger the note
-    if (!this._instrumentMode && this._pendingConfig && !this._setupPromise) {
-      this.setInstrument(this._pendingConfig);
+    // Lazy setup: a pending config with no player yet (never set up, or the last setup found no free player)
+    // sets one up, then triggers the note
+    if (this._playerHandle < 0 && this._pendingConfig && !this._setupPromise) {
+      void this.setInstrument(this._pendingConfig);
     }
 
     if (this._instrumentMode && this._playerHandle >= 0) {

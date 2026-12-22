@@ -85,6 +85,16 @@ import * as OpenMPTEditBridge from '@engine/libopenmpt/OpenMPTEditBridge';
 /** Set while a grid edit runs through the Hively editor, which writes the tracker grid back through setCell. */
 let hivelyEditInFlight = false;
 
+/**
+ * Run a write that copies the Hively song into the grid. setCell must not send it back as a new edit: each echo
+ * wrote the native step again and pushed its own undo entries, so undo in the Hively view never reached the edit.
+ */
+export function withoutHivelyWriteBack(write: () => void): void {
+  const outer = hivelyEditInFlight;
+  hivelyEditInFlight = true;
+  try { write(); } finally { hivelyEditInFlight = outer; }
+}
+
 // ── WASM engine re-export on an edit ─────────────────────────────────────────
 // For non-UADE WASM engines (MusicLine, PumaTracker), edits require
 // re-exporting the TrackerSong to native format and reloading the engine.
@@ -1209,8 +1219,7 @@ export const useTrackerStore = create<TrackerStore>()(
           void Promise.all([import('@/components/hively/hivelyEdit'), import('@/lib/import/formats/HivelyParser')])
             .then(([{ editHivelyCell, editHivelyGridNote }, { hvlEffectFromCell, hvlColumnEffectEdit }]) => {
               const fxValue = (t: number, e: number) => { const h = hvlEffectFromCell(t, e); return h ? (h.fx << 8) | h.fxParam : null; };
-              hivelyEditInFlight = true;
-              try {
+              withoutHivelyWriteBack(() => {
                 if (cellUpdate.note !== undefined) editHivelyGridNote(patternIndex, channelIndex, rowIndex, cellUpdate.note);
                 if (cellUpdate.instrument !== undefined) editHivelyCell(patternIndex, channelIndex, rowIndex, 'instrument', cellUpdate.instrument);
                 const v1 = fx1 && cell ? fxValue(cell.effTyp, cell.eff) : null;
@@ -1226,7 +1235,7 @@ export const useTrackerStore = create<TrackerStore>()(
                   const edit = step ? hvlColumnEffectEdit(step, k, param) : null;
                   if (edit) editHivelyCell(patternIndex, channelIndex, rowIndex, edit.slot, edit.value);
                 }
-              } finally { hivelyEditInFlight = false; }
+              });
             }).catch(() => { /* Hively editor not loadable */ });
         }
       }
