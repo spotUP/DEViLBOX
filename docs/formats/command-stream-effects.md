@@ -180,6 +180,28 @@ Formats: paulSummers.
 - effTyp 1534 (0x5FE), grid Pxx: slide step. Parameter: position of the slide, 0 = its start, 64 = the note played.
 - effTyp 1535 (0x5FF), grid Wxx: slide delay. Parameter: ticks before that position is set.
 
+### Mark Cooksey (commands read before a note; a parameter can change, a command cannot be added, removed or replaced)
+
+Formats: markCooksey.
+
+- effTyp 1352 (0x548), grid Vxx: volume. Parameter: volume of the voice, 0..255 where 256 would be full (old player: 0..16, 16 = full).
+- effTyp 1353 (0x549), grid Pxx: portamento. Parameter: length of the slide to every next note, in ticks.
+- effTyp 1354 (0x54A), grid Oxx: portamento off. Parameter: none, eff 0.
+
+### Sean Connolly (commands read before a note, one effect column per argument byte; read-only, only the notes can change)
+
+Formats: seanConnolly.
+
+- effTyp 1457 (0x5B1), grid Sxx: slide start. Parameter: the stored note the slide starts from (the cell holds the note it goes to).
+- effTyp 1458 (0x5B2), grid Rxx: slide rate. Parameter: period steps per tick.
+- effTyp 1459 (0x5B3), grid Jxx: arpeggio table. Parameter: number of the arpeggio table.
+- effTyp 1460 (0x5B4), grid Txx: sequence transpose. Parameter: semitones added to a wave sequence.
+- effTyp 1461 (0x5B5), grid Hxx: chunk high. Parameter: high byte of the length of a wave chunk.
+- effTyp 1462 (0x5B6), grid Lxx: chunk low. Parameter: low byte of that length.
+- effTyp 1463 (0x5B7), grid Kxx: keep instrument. Parameter: none, eff 0; later notes do not start the instrument again.
+- effTyp 1464 (0x5B8), grid Ixx: restart instrument. Parameter: none, eff 0; later notes start it again.
+- effTyp 1465 (0x5B9), grid Fxx: fade. Parameter: ticks between two volume steps of the fade of all voices.
+
 ## Not verified
 
 - Names are the table's own identifiers; glyphs are what the grid shows. Playback was not checked per command.

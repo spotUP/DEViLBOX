@@ -145,14 +145,22 @@ const FORMATS: Record<string, FileSubsongFormat> = {
       return typeof g !== 'string' && g.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.note > 0 && r.note < 97)));
     },
   },
-  // Mark Cooksey old player (mco. data files): (first stream - 8) / 16 records (markCookseyGrid); UADE and nuade number
-  // the songs from 0. A new-player module counts 0 here, so it keeps its single grid.
+  // Mark Cooksey, old player (mco. data files) and new player: the song records (markCookseyGrid); UADE and nuade number
+  // the songs from 0.
   markCooksey: {
     key: 'markCooksey',
     names: /(^|\/)mc[or]?\.|\.mc[or]?$/,
     fileDataField: 'uadeEditableFileData',
     count: async (bytes) => (await import('./formats/markCookseyGrid')).markCookseySubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/markCookseyGrid')).markCookseySubsongAudible(new Uint8Array(bytes), subsong),
+  },
+  // Sean Connolly v2: the song records before the streams (SeanConnollyGrid); nuade numbers them from 0.
+  seanConnolly: {
+    key: 'seanConnolly',
+    names: /\.scn$|(^|\/)(scn|s-c)\./,
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/SeanConnollyGrid')).seanConnollySubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => (await import('./formats/SeanConnollyGrid')).buildSeanConnollyGrid(new Uint8Array(bytes), '', subsong) !== null,
   },
   // Jason Brooke (version A and B): the song records of the driver (JasonBrookeGrid); nuade and UADE number them from 0.
   jasonBrooke: {

@@ -1,137 +1,75 @@
 /**
- * SeanConnollyParser — parser for Sean Connolly EMS format (.scn)
+ * SeanConnollyParser.ts - Sean Connolly songs (.scn): the four voices of the module's own 68k player.
+ * The v2 sampler builds open with the grid the player plays (SeanConnollyGrid.ts) and the samples of its instrument
+ * records. Any other build opens read-only with a notice; nuade or UADE plays it.
  *
- * Self-contained 68k binary using EMS V3.01/V3.18/V5.xx (4 voices).
- * Extracts metadata from header; UADE classic handles audio.
- *
- * Detection: byte 0 = 0x60 (BRA opcode) — common 68k player stub pattern.
- * The EMS player uses 4 hardware Amiga voices with Amiga-standard L/R panning.
+ * Detection: byte 0 = 0x60, byte 1 = 0 (bra.w), the start of the player's entry table.
  */
 
 import { songNameFromFilename } from '../songNameFromFilename';
-import type { TrackerSong } from '@engine/TrackerReplayer';
-import type { Pattern, InstrumentConfig, TrackerCell } from '@/types';
-import { buildSeanConnollyGrid } from './SeanConnollyGrid';
-
-function emptyCell(): TrackerCell {
-  return { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
-}
-
-function u16BE(buf: Uint8Array, off: number): number {
-  return ((buf[off] << 8) | buf[off + 1]) >>> 0;
-}
+import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
+import type { TrackerFormat, TrackerSong } from '@engine/TrackerReplayer';
+import type { Pattern, InstrumentConfig } from '@/types';
+import { createSamplerInstrument } from './AmigaUtils';
+import {
+  buildSeanConnollyGrid, emptyCell, seanConnollyInstrumentCount, seanConnollySample, seanConnollySubsongCount, seanConnollyV2Tables,
+  SEAN_CONNOLLY_ROWS_PER_PATTERN,
+} from './SeanConnollyGrid';
 
 export function isSeanConnollyFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   const data = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  if (data.length < 16) return false;
-  return (data[0] === 0x60 && data[1] === 0x00);
+  return data.length >= 16 && data[0] === 0x60 && data[1] === 0x00;
 }
 
-export function parseSeanConnollyFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** Parse a Sean Connolly module. `tunes` (its subsong list) picks the subsong; without it the first one is read. */
+export function parseSeanConnollyFile(buffer: ArrayBuffer, filename: string, tunes?: FileSubsongs): TrackerSong {
   const buf = new Uint8Array(buffer);
-  const name = songNameFromFilename(filename).replace(/^[^.]+\./, '');
-  const NUM_CHANNELS = 4;
-  const ROWS = 64;
-
-  // ── Scan for sample count / speed hints ───────────────────────────────────
-  //
-  // EMS players often store a sample count or speed value in the first
-  // few words after the BRA displacement. Scan for MOVE.W #imm patterns.
-
-  let sampleCount = NUM_CHANNELS;
-  try {
-    // BRA displacement at bytes 2-3 tells us where init code starts
-    const braDisp = u16BE(buf, 2);
-    const initOffset = 2 + braDisp;
-
-    // Scan init code for MOVE.W #imm,Dn to find sample count hints
-    if (initOffset > 4 && initOffset < buf.length - 4) {
-      for (let off = initOffset; off < Math.min(initOffset + 256, buf.length - 4); off += 2) {
-        const op = u16BE(buf, off);
-        // MOVE.W #imm,D0..D7
-        if ((op & 0xF1FF) === 0x303C) {
-          const val = u16BE(buf, off + 2);
-          if (val >= 1 && val <= 32) {
-            sampleCount = val;
-            break;
-          }
-        }
-      }
-    }
-  } catch {
-    // Fall back to default
-  }
-
-  const pattern: Pattern = {
-    id: 'pattern-0',
-    name: 'Pattern 0',
-    length: ROWS,
-    channels: Array.from({ length: NUM_CHANNELS }, (_, ch) => ({
-      id: `channel-${ch}`,
-      name: `EMS ${ch + 1}`,
-      muted: false,
-      solo: false,
-      collapsed: false,
-      volume: 100,
-      pan: (ch === 0 || ch === 3) ? -50 : 50,
-      instrumentId: null,
-      color: null,
-      rows: Array.from({ length: ROWS }, () => emptyCell()),
-    })),
-    importMetadata: {
-      sourceFormat: 'MOD' as const,
-      sourceFile: filename,
-      importedAt: new Date().toISOString(),
-      originalChannelCount: NUM_CHANNELS,
-      originalPatternCount: 1,
-      originalInstrumentCount: sampleCount,
-    },
+  const name = `${songNameFromFilename(filename).replace(/^[^.]+\./, '')} [Sean Connolly EMS]`;
+  const common = {
+    format: 'MOD' as TrackerFormat, numChannels: 4, initialBPM: 125, linearPeriods: false,
+    uadeEditableFileData: buffer.slice(0) as ArrayBuffer, uadeEditableFileName: filename,
   };
 
-  const instruments: InstrumentConfig[] = Array.from({ length: sampleCount }, (_, i) => ({
-    id: i + 1,
-    name: '',
-    type: 'sample' as const,
-    synthType: 'Sampler' as const,
-    effects: [],
-    volume: -6,
-    pan: 0,
-  } as InstrumentConfig));
-
-  const grid = buildSeanConnollyGrid(buf);
-  if (grid) {
+  const tables = seanConnollyV2Tables(buf);
+  const grid = buildSeanConnollyGrid(buf, filename, tunes?.current ?? 0);
+  if (tables && grid) {
+    const count = Math.max(seanConnollyInstrumentCount(buf, tables), ...grid.placements.map((pl) => pl.instrument));
+    const instruments = Array.from({ length: count }, (_, i): InstrumentConfig => {
+      const sample = seanConnollySample(buf, tables, i);
+      // a swept or sequenced wave is made by the player: no sample to hold
+      if (!sample) return { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 };
+      const record = tables.instruments + i * 16; // +1 start volume, +2 the volume the attack reaches
+      const volume = Math.min(64, Math.max(buf[record + 1], buf[record + 2]));
+      return createSamplerInstrument(i + 1, '', sample.pcm, volume, 8287, sample.loopStart, sample.loopLength ? sample.loopStart + sample.loopLength : 0);
+    });
+    const subsongs = seanConnollySubsongCount(buf);
     return {
-      name: `${name} [Sean Connolly EMS]`,
-      format: 'MOD' as any,
-      patterns: [grid.pattern],
-      instruments,
-      songPositions: [0],
-      songLength: 1,
-      restartPosition: 0,
-      numChannels: NUM_CHANNELS,
-      initialSpeed: grid.rowTicks,
-      initialBPM: 125,
-      linearPeriods: false,
+      ...common,
+      name: subsongs > 1 ? `${name} (${subsongs} subsongs)` : name,
+      patterns: grid.patterns, instruments,
+      songPositions: grid.patterns.map((_, i) => i), songLength: grid.patterns.length,
+      restartPosition: grid.loopTick / SEAN_CONNOLLY_ROWS_PER_PATTERN,
+      initialSpeed: 1,
       uadePlayerTickGrid: true,
+      ...(tunes ? fileSubsongsField(tunes) : {}),
       uadeVariableLayout: grid.layout,
-      uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
-      uadeEditableFileName: filename,
     };
   }
 
+  const pattern: Pattern = {
+    id: 'pattern-0', name: 'Pattern 0', length: 64,
+    channels: Array.from({ length: 4 }, (_, ch) => ({
+      id: `channel-${ch}`, name: `Voice ${ch + 1}`, muted: false, solo: false, collapsed: false,
+      volume: 100, pan: ch === 0 || ch === 3 ? -50 : 50, instrumentId: null, color: null,
+      rows: Array.from({ length: 64 }, emptyCell),
+    })),
+    importMetadata: {
+      sourceFormat: 'MOD' as const, sourceFile: filename, importedAt: new Date().toISOString(),
+      originalChannelCount: 4, originalPatternCount: 1, originalInstrumentCount: 0,
+    },
+  };
   return {
-    name: `${name} [Sean Connolly EMS]`,
-    format: 'MOD' as any,
-    patterns: [pattern],
-    instruments,
-    songPositions: [0],
-    songLength: 1,
-    restartPosition: 0,
-    numChannels: NUM_CHANNELS,
-    initialSpeed: 6,
-    initialBPM: 125,
-    linearPeriods: false,
-    uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
-    uadeEditableFileName: filename,
+    ...common, name, patterns: [pattern], instruments: [], songPositions: [0], songLength: 1, restartPosition: 0, initialSpeed: 6,
+    gridUnmatchedReason: tables ? 'this Sean Connolly tune has no notes' : 'the notes of this Sean Connolly player version are not decoded',
   };
 }

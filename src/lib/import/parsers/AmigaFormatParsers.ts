@@ -2650,10 +2650,13 @@ export async function tryRouteFormat(
   // ── Sean Connolly — native parser provides detection; UADE handles audio.
   if (matchesExt(filename, ['scn'])) {
     const { isSeanConnollyFormat, parseSeanConnollyFile } = await import('@lib/import/formats/SeanConnollyParser');
+    const scTunes = isSeanConnollyFormat(buffer)
+      ? await chooseFileSubsong(fileSubsongFormatByKey('seanConnolly')!, buffer, originalFileName, requestedSubsong)
+      : undefined;
     return withNativeThenUADE('seanConnolly', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
         const ab = buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer;
-        if (isSeanConnollyFormat(buf)) return parseSeanConnollyFile(ab, name);
+        if (isSeanConnollyFormat(buf)) return parseSeanConnollyFile(ab, name, scTunes);
         return null;
       },
       'SeanConnollyParser', { injectUADE: true });

@@ -17,28 +17,38 @@
  *     (plays once), 0x65 call [op, sub, transpose, repeats] (plays repeats + 1 times); the sub table entry i is
  *     table + 2i + its signed word; transpose is set (not added). 0x66 return (repeat or pop; clears transpose).
  *     0x67 channel off. 0x68 jump [op, s16]: target = op address + s16 (the song loop when backwards). 0x69
- *     portamento (1 arg). 0x6B portamento off. Every other op loops on itself in the replayer (a hang), so the walk
- *     stops there.
+ *     portamento (1 arg: its length in ticks). 0x6B portamento off. Every other op loops on itself in the replayer (a
+ *     hang), so the walk stops there.
+ *   - A rest and the channel off silence the voice: a note-off cell. Volume and portamento are effects on the row they
+ *     are read (MC_FX), a note whose instrument has no sample long only changes the pitch (tone portamento 300).
  *   - Instrument record (play routine `lea (pc),a0; add.w d1,d1; adda.w d1,a0; adda.w (a0),a0`): longs sample, loop,
  *     env, env; words +16, +18, +20, +22. The base period is +20 when the sample long is set, else +22.
  *
  * Layers (docs/FORMAT_COMMAND_STREAM_GRID.md): `blockRows` carry every stream start a channel reaches (main stream,
  * jump targets, subroutines) byte-exact to its first ending command, one carrier cell per byte (cutoff = 1,
  * period = byte). The display grid is one row per frame. A note byte is played from every call and repeat that
- * reaches it, so `placements` lists each of them with its delta (grid note minus stored byte, for the transpose and
- * instrument in force); the period table has four steps per semitone, so one byte step is one semitone.
+ * reaches it, so `placements` lists each of them. The cell holds the note as stored: its transpose goes beside it
+ * (docs/FORMAT_TYPED_NOTE_GRID.md) and `delta` is that note minus the stored byte, for the instrument in force. The
+ * period table has four steps per semitone, so one byte step is one semitone.
+ * The voices loop on their own: the grid runs until all of them are back in a state they were in before.
  */
 import type { Pattern, TrackerCell } from '@/types';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { NOTE_OFF_VALUE } from '@/lib/tracker/noteValue';
+import { MC_FX } from './commandStreamEffectGlyphs';
+import { EFFECT_SLOTS } from './paulRobothamGrid';
 
 export const MARK_COOKSEY_ROWS_PER_PATTERN = 64;
 // A runaway guard only (about 2 hours at 50 Hz).
 const MAX_TICKS = 360000;
+// 20 minutes at 50 Hz
+const MAX_JOINT_LOOP = 60000;
 const COMMAND_LIMIT = 4096;
 const NOTE_OPS = 0x60;
 const MAX_NOTE_BYTE = 0x5f;
-const MAX_DEPTH = 16;
+// markcooksey.h MC_STACK_FRAMES
+const MAX_DEPTH = 4;
 
 const u16 = (b: Uint8Array, o: number): number => (o >= 0 && o + 1 < b.length ? (b[o] << 8) | b[o + 1] : 0);
 const u32 = (b: Uint8Array, o: number): number => ((u16(b, o) << 16) | u16(b, o + 2)) >>> 0;
@@ -64,7 +74,10 @@ function findLea(buf: Uint8Array, from: number, to: number, lea: number, tail: n
 }
 
 export interface MarkCookseyTables {
-  song: number; sub: number; instrument: number; period: number;
+  song: number;
+  /** Songs in the table; 0 when its end is not found. */
+  songs: number;
+  sub: number; instrument: number; period: number;
   /** Address the instrument record's sample and loop longs are relative to (`lea (pc),a1; move.l (a0)+,d0; beq; add.l a1,d0`). */
   sampleBase: number;
   /** Per voice, the volume scale in the replayer's variables at module start (record + 0x48); notes play at it until a 0x63 volume op. */
@@ -79,9 +92,11 @@ export function findMarkCookseyTables(buf: Uint8Array): MarkCookseyTables | null
     const at = base + 4 * k;
     return u16(buf, at) === 0x6000 ? at + 2 + s16(u16(buf, at + 2)) : -1;
   };
-  const play = entry(0), init = entry(1);
+  const play = entry(0), init = entry(1), effects = entry(2);
   if (play < 0 || init < 0) return null;
   const song = findLea(buf, init, init + 64, 0x43fa, []);
+  // the sound effects' own table of the same records follows the songs (markcooksey.c find_tables)
+  const songEnd = effects < 0 ? -1 : findLea(buf, effects, effects + 64, 0x43fa, []);
   const span = Math.min(buf.length, play + 0x800); // covers the tick's 0x600 code span
   const sub = findLea(buf, play, span, 0x41fa, [0xd040, 0xd0c0, 0xd0d0]);
   const instrument = findLea(buf, play, span, 0x41fa, [0xd241, 0xd0c1, 0xd0d0]);
@@ -93,7 +108,7 @@ export function findMarkCookseyTables(buf: Uint8Array): MarkCookseyTables | null
   let stride = 0;
   for (let o = play; o + 4 <= span; o += 2) if (u16(buf, o) === 0x4bed) { stride = -s16(u16(buf, o + 2)); break; }
   const voiceScale = [0, 1, 2, 3].map(v => state > 0 && stride > 0 && state + 4 + v * stride + 0x4a <= buf.length ? u16(buf, state + 4 + v * stride + 0x48) : 0);
-  return { song, sub, instrument, period, sampleBase, voiceScale };
+  return { song, songs: songEnd > song ? Math.floor((songEnd - song) / 16) : 0, sub, instrument, period, sampleBase, voiceScale };
 }
 
 export function encodeMarkCookseyStream(rows: TrackerCell[]): Uint8Array {
@@ -107,7 +122,9 @@ export interface MarkCookseyPlacement {
   note: number;
   /** The voice's volume scale in force (the 0x63 op's byte, else the start snapshot). */
   scale: number;
-  /** Grid note minus the stored byte, for the transpose and instrument in force. */
+  /** Semitones the voice's sub-sequence call adds to the note when it plays. */
+  transpose: number;
+  /** Grid note minus the stored byte, for the instrument in force. */
   delta: number;
   instrument: number;
   /** Stored bytes per grid note step (the old player's period byte moves 2 per semitone); 1 when absent. */
@@ -115,10 +132,22 @@ export interface MarkCookseyPlacement {
   /** Stored byte range that still plays a note of the table for the transpose in force; 0..0x5F when absent. */
   minByte?: number;
   maxByte?: number;
+  /** The transpose moves the stored note off the period table, so the pitch heard is a word of the replayer's code (old player). The cell still holds the typed note. */
+  offTable?: boolean;
   /** The Paula period the replayer writes (table word * base period >> 16), when it is off the grid note's; new player only. */
   period?: number;
-  /** The old player's 04 retune: a new period on the sounding sample, not restarted (its cell carries tone portamento 300). */
+  /** A new period on the sounding sample, not restarted (old player: 04; new player: an instrument without a sample). Its cell carries tone portamento 300. */
   retune?: boolean;
+}
+
+/** A volume or portamento command, shown as effect `effTyp` on the row the voice reads it. */
+export interface MarkCookseyEffect {
+  voice: number; tick: number;
+  /** File offset of the argument byte; -1 for a command without one. */
+  offset: number;
+  effTyp: number; value: number;
+  /** Index into EFFECT_SLOTS. */
+  slot: number;
 }
 
 export interface MarkCookseyGrid {
@@ -129,15 +158,31 @@ export interface MarkCookseyGrid {
   trackMap: number[][];
   blockRows: TrackerCell[][];
   placements: MarkCookseyPlacement[];
+  effects: MarkCookseyEffect[];
   ticks: number;
+  /** The common multiple of the voices' loops, in ticks; longer than the grid when it is over 20 minutes. */
+  jointLoop: number;
+  /** The tick the song goes on from after the last one; -1 when every voice ends. */
+  loopTick: number;
+  /** Notes the replayer plays that no grid note names (a period off the note table); they have no cell. */
+  unnamedNotes: number;
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
 interface Frame { start: number; ret: number; count: number; kind: 'call' | 'loop' | 'mark' }
 interface VoiceWalk {
-  pc: number; stack: Frame[]; stackBytes: number; transpose: number; scale: number; instrument: number;
-  tick: number; active: boolean; ended: boolean;
+  pc: number; stack: Frame[]; stackBytes: number; transpose: number; scale: number; instrument: number; glide: number;
+  tick: number;
+}
+type NotePlace = Omit<MarkCookseyPlacement, 'voice' | 'tick' | 'scale'>;
+/** What a voice reads on one tick. */
+interface Sink {
+  block: (start: number) => void;
+  note: (pl: NotePlace) => void;
+  /** The voice goes silent. */
+  off: () => void;
+  effect: (offset: number, effTyp: number, value: number) => void;
 }
 
 /** One replayer's reading of its streams; the walk, the timeline and the patterns are shared. */
@@ -150,14 +195,37 @@ interface StreamReader {
   /** The op at `at` ends a carrier block (return, end, jump). */
   endsBlock: (at: number) => boolean;
   /** Read one frame of `w` (until a note or rest); returns its duration, or 0 when the voice stopped. */
-  step: (voice: number, w: VoiceWalk, blockOf: (start: number) => void, place: (w: VoiceWalk, pl: NotePlace) => void) => number;
+  step: (w: VoiceWalk, sink: Sink) => number;
 }
-type NotePlace = Omit<MarkCookseyPlacement, 'voice' | 'tick' | 'scale'>;
+
+const lcm = (a: number, b: number): number => {
+  let x = a, y = b;
+  while (y) [x, y] = [y, x % y];
+  return (a / x) * b;
+};
+
+/** When a voice first repeats: it is in the state of tick `first` again `cycle` ticks later, or has ended before `first`. */
+function loopSpan(reader: StreamReader, w: VoiceWalk): { first: number; cycle: number; loops: boolean } {
+  const none = (): void => undefined;
+  const sink: Sink = { block: none, note: none, off: none, effect: none };
+  const seen = new Map<string, number>();
+  while (w.tick < MAX_TICKS) {
+    const key = [w.pc, w.transpose, w.scale, w.instrument, w.glide, ...w.stack.map(f => `${f.kind}${f.start},${f.ret},${f.count}`)].join();
+    const first = seen.get(key);
+    if (first !== undefined) return { first, cycle: w.tick - first, loops: true };
+    seen.set(key, w.tick);
+    const d = reader.step(w, sink);
+    if (d === 0) break;
+    w.tick += d;
+  }
+  return { first: w.tick + 1, cycle: 1, loops: false };
+}
 
 /** The D040 D040 4EFB replayer (see the file header). */
 function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number): StreamReader {
+  const recordOf = (instr: number): number => t.instrument + 2 * instr + s16(u16(buf, t.instrument + 2 * instr));
   const basePeriod = (instr: number): number => {
-    const rec = t.instrument + 2 * instr + s16(u16(buf, t.instrument + 2 * instr));
+    const rec = recordOf(instr);
     if (rec < 0 || rec + 24 > buf.length) return 0;
     return u32(buf, rec) !== 0 ? u16(buf, rec + 20) : u16(buf, rec + 22);
   };
@@ -166,7 +234,7 @@ function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number)
     if (index < 0 || w + 2 > buf.length) return 0;
     return Math.floor((u16(buf, w) * basePeriod(instr)) / 65536);
   };
-  const step: StreamReader['step'] = (_voice, w, blockOf, place) => {
+  const step: StreamReader['step'] = (w, sink) => {
     for (let guard = 0; guard < COMMAND_LIMIT; guard++) {
       const at = w.pc;
       const byte = buf[at] ?? 0x7f;
@@ -175,14 +243,14 @@ function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number)
       w.pc += opSize(op);
       if (op < NOTE_OPS) {
         const instr = buf[at + 1];
-        if (byte <= MAX_NOTE_BYTE) {
-          const period = paulaPeriod(byte + w.transpose, instr), note = periodToGridNote(period);
-          if (note > 0) place(w, { offset: at, note, delta: note - byte, instrument: instr + 1, period });
-        }
+        // the replayer masks bit 7 for the command only: the note is the whole byte
+        const period = paulaPeriod(byte + w.transpose, instr), note = periodToGridNote(period) - w.transpose;
+        const retune = u32(buf, recordOf(instr)) === 0;
+        sink.note({ offset: at, note: period > 0 ? note : 0, transpose: w.transpose, delta: note - byte, instrument: instr + 1, period, ...(retune ? { retune } : {}) });
         return Math.max(buf[at + 2], 1);
       }
       switch (op) {
-        case 0x60: return Math.max(u16(buf, at + 1), 1);
+        case 0x60: sink.off(); return Math.max(u16(buf, at + 1), 1);
         case 0x64: case 0x65: {
           if (w.stack.length >= MAX_DEPTH) break;
           const idx = buf[at + 1];
@@ -191,7 +259,7 @@ function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number)
           w.transpose = s8(buf[at + 2]);
           w.stack.push({ start, ret: w.pc, count: op === 0x65 ? buf[at + 3] : 0, kind: 'call' });
           w.pc = start;
-          blockOf(start);
+          sink.block(start);
           continue;
         }
         case 0x66: {
@@ -204,21 +272,20 @@ function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number)
           w.transpose = 0;
           continue;
         }
-        case 0x67: w.active = false; w.ended = true; return 0;
+        case 0x67: sink.off(); return 0;
         case 0x68: {
           const target = at + s16(u16(buf, at + 1));
           if (target <= 0 || target >= buf.length) break;
-          if (w.stack.length === 0 && target <= at) w.ended = true;
           w.pc = target;
-          blockOf(target);
+          sink.block(target);
           continue;
         }
-        case 0x63: w.scale = buf[at + 1]; continue;
-        default: continue; // 0x69 / 0x6B portamento
+        case 0x63: w.scale = buf[at + 1]; sink.effect(at + 1, MC_FX.volume, w.scale); continue;
+        case 0x69: w.glide = buf[at + 1]; sink.effect(at + 1, MC_FX.portamento, w.glide); continue;
+        case 0x6b: w.glide = -1; sink.effect(-1, MC_FX.portamentoOff, 0); continue;
       }
       break;
     }
-    w.active = false; w.ended = true;
     return 0;
   };
   return {
@@ -260,6 +327,8 @@ const MCO_PERIODS = [
 /** Byte offset of MCO_PERIODS[0] from the table origin. */
 const MCO_PERIOD_FIRST = -4;
 const MCO_PERIOD_LAST = MCO_PERIOD_FIRST + 2 * (MCO_PERIODS.length - 1);
+/** The grid note of the table origin (byte 0); the table is chromatic, so every even byte is this many semitones off its note. */
+const MCO_DELTA = periodToGridNote(MCO_PERIODS[-MCO_PERIOD_FIRST / 2]);
 const MCO_OP_SIZE = [3, 3, 2, 2, 2, 2, 1, 2, 1, 2, 1, 3, 1, 1];
 const MCO_STACK_BYTES = 40;
 /** The voice volumes of the eagleplayer's replayer at start (it plays at them until a volume command). */
@@ -279,7 +348,6 @@ export function findMarkCookseyOldTables(buf: Uint8Array): MarkCookseyOldTables 
 
 function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables, subsong: number): StreamReader {
   const size = (at: number): number => (buf[at] % 4 === 0 && buf[at] / 4 < MCO_OP_SIZE.length ? MCO_OP_SIZE[buf[at] / 4] : 0);
-  const stop = (w: VoiceWalk): number => { w.active = false; w.ended = true; return 0; };
   const push = (w: VoiceWalk, f: Frame): boolean => {
     const bytes = f.kind === 'loop' ? 6 : 4;
     if (w.stackBytes + bytes > MCO_STACK_BYTES) return false;
@@ -287,7 +355,7 @@ function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables, subsong: numb
     return true;
   };
   const pop = (w: VoiceWalk): void => { w.stackBytes -= w.stack.pop()?.kind === 'loop' ? 6 : 4; };
-  const step: StreamReader['step'] = (_voice, w, blockOf, place) => {
+  const step: StreamReader['step'] = (w, sink) => {
     for (let guard = 0; guard < COMMAND_LIMIT; guard++) {
       const at = w.pc, n = size(at);
       if (n === 0 || at + n > buf.length) break;
@@ -297,29 +365,30 @@ function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables, subsong: numb
       switch (buf[at]) {
         case 0x00: case 0x04: {
           const index = w.transpose + a1;
-          // an odd offset is an address error on the 68000; outside the table the replayer reads code words
-          if ((a1 & 1) === 0 && (w.transpose & 1) === 0 && index >= MCO_PERIOD_FIRST && index <= MCO_PERIOD_LAST) {
-            const note = periodToGridNote(MCO_PERIODS[(index - MCO_PERIOD_FIRST) / 2]);
-            place(w, {
-              offset: at + 1, note, delta: note - a1 / 2, instrument: w.instrument, byteStep: 2,
-              minByte: Math.max(0, MCO_PERIOD_FIRST - w.transpose), maxByte: Math.min(0xfe, MCO_PERIOD_LAST - w.transpose),
+          // an odd offset is an address error on the 68000
+          if ((a1 & 1) === 0 && (w.transpose & 1) === 0) {
+            const offTable = index < MCO_PERIOD_FIRST || index > MCO_PERIOD_LAST;
+            sink.note({
+              offset: at + 1, note: a1 / 2 + MCO_DELTA, transpose: w.transpose / 2, delta: MCO_DELTA, instrument: w.instrument, byteStep: 2,
+              ...(offTable ? { offTable } : {}),
+              minByte: offTable ? 0 : Math.max(0, MCO_PERIOD_FIRST - w.transpose), maxByte: offTable ? 0xfe : Math.min(0xfe, MCO_PERIOD_LAST - w.transpose),
               ...(buf[at] === 0x04 ? { retune: true } : {}),
             });
-          }
-          return a2 > 0 ? a2 : stop(w);
+          } else sink.note({ offset: at + 1, note: 0, transpose: 0, delta: 0, instrument: w.instrument });
+          return a2;
         }
         case 0x08: w.instrument = (a1 >> 2) + 1; continue;
-        case 0x0c: w.scale = a1 * 4; continue;
-        case 0x10: return s8(a1) > 0 ? s8(a1) : stop(w);
-        case 0x14: return a1 > 0 ? a1 : stop(w);
-        case 0x18: return stop(w);
+        case 0x0c: w.scale = a1 * 4; sink.effect(at + 1, MC_FX.volume, a1); continue;
+        case 0x10: return Math.max(s8(a1), 0);
+        case 0x14: sink.off(); return a1;
+        case 0x18: sink.off(); return 0;
         case 0x1c: case 0x2c: {
           const index = buf[at] === 0x2c ? a2 : a1;
           const start = t.sequences + s16(u16(buf, t.sequences + index));
           if (start <= 0 || start >= buf.length || !push(w, { start, ret: w.pc, count: 0, kind: 'call' })) break;
           if (buf[at] === 0x2c) w.transpose = s8(a1);
           w.pc = start;
-          blockOf(start);
+          sink.block(start);
           continue;
         }
         case 0x20:
@@ -335,13 +404,12 @@ function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables, subsong: numb
         case 0x30: if (!push(w, { start: 0, ret: w.pc, count: 0, kind: 'mark' })) break; continue;
         case 0x34:
           if (!top || top.kind === 'loop') break;
-          w.ended = true; // the replayer reports the song end here
           w.pc = top.ret;
           continue;
       }
       break;
     }
-    return stop(w);
+    return 0;
   };
   return {
     starts: [0, 1, 2, 3].map(ch => {
@@ -355,16 +423,28 @@ function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables, subsong: numb
   };
 }
 
+/** Instruments of a new-player module: the table of words ends where its first record starts (markcooksey.c mc_instrument_count). */
+export function markCookseyInstrumentCount(buf: Uint8Array, t: MarkCookseyTables): number {
+  let end = 512, count = 0;
+  for (; count * 2 < end && t.instrument + count * 2 + 2 <= buf.length; count++) {
+    const record = count * 2 + s16(u16(buf, t.instrument + count * 2));
+    if (record > 0) end = Math.min(end, record);
+  }
+  return count;
+}
+
 /**
- * Subsongs of an old-player file: the 16-byte records run from data +8 up to the first stream (markcooksey_old.c
- * mco_load: (first stream - 8) / 16, at most 255). 0 for a new-player module (its song count is not read here yet,
- * so it keeps the single grid of subsong 0) or a file that is no Mark Cooksey module.
+ * Subsongs of the file. New player: the 16-byte records between the song table and the sound effects' table
+ * (markcooksey.c find_tables). Old player: those from data +8 up to the first stream (markcooksey_old.c mco_load:
+ * (first stream - 8) / 16). 0 when the file is no Mark Cooksey module or has more than 255.
  */
 export function markCookseySubsongCount(buf: Uint8Array): number {
-  const old = findMarkCookseyTables(buf) ? null : findMarkCookseyOldTables(buf);
-  if (!old) return 0;
-  const count = Math.floor((u32(buf, old.song) - 8) / 16);
-  return count > 0 && count <= 255 && old.song + count * 16 <= buf.length ? count : 0;
+  const t = findMarkCookseyTables(buf);
+  const old = t ? null : findMarkCookseyOldTables(buf);
+  const song = t?.song ?? old?.song;
+  if (song === undefined) return 0;
+  const count = t ? t.songs : Math.floor((u32(buf, song) - 8) / 16);
+  return count > 0 && count <= 255 && song + count * 16 <= buf.length ? count : 0;
 }
 
 /** A subsong sounds when its walked grid has a note. */
@@ -375,7 +455,7 @@ export const markCookseySubsongAudible = (buf: Uint8Array, subsong: number): boo
 export function buildMarkCookseyGrid(buf: Uint8Array, sourceFile: string, subsong = 0): MarkCookseyGrid | null {
   const t = findMarkCookseyTables(buf);
   const old = t ? null : findMarkCookseyOldTables(buf);
-  if (subsong < 0 || (old && subsong > 0 && subsong >= markCookseySubsongCount(buf))) return null;
+  if (subsong < 0 || (subsong > 0 && subsong >= markCookseySubsongCount(buf))) return null;
   const reader = t ? newPlayerReader(buf, t, subsong) : old ? oldPlayerReader(buf, old, subsong) : null;
   if (!reader) return null;
 
@@ -400,100 +480,146 @@ export function buildMarkCookseyGrid(buf: Uint8Array, sourceFile: string, subson
     sizes.push(end - start);
   };
 
+  const fresh = (pc: number, ch: number): VoiceWalk =>
+    ({ pc, stack: [], stackBytes: 0, transpose: 0, scale: reader.scale[ch], instrument: 0, glide: -1, tick: 0 });
+  // The song repeats once every voice does: from the last voice to enter its loop, over the common multiple of the loops.
+  const R = MARK_COOKSEY_ROWS_PER_PATTERN;
+  const spans = reader.starts.map((pc, ch) => (pc === null ? { first: 0, cycle: 1, loops: false } : loopSpan(reader, fresh(pc, ch))));
+  const first = Math.max(1, ...spans.map(v => v.first));
+  const loops = spans.some(v => v.loops);
+  let loopTick = -1, ticks = Math.min(first, MAX_TICKS), jointLoop = 0;
+  if (loops) {
+    // the loop start moves to a pattern border; the ticks before the border play again at the end
+    loopTick = Math.ceil(Math.max(...spans.map(v => v.first)) / R) * R;
+    jointLoop = spans.reduce((l, v) => lcm(l, v.cycle), 1);
+    // shortcut: voices whose loops meet only after MAX_JOINT_LOOP show one turn of the longest loop, a longer pattern list when a song needs them
+    ticks = loopTick + (jointLoop <= MAX_JOINT_LOOP ? jointLoop : Math.max(...spans.map(v => v.cycle)));
+  }
+
   const placements: MarkCookseyPlacement[] = [];
+  const effects: MarkCookseyEffect[] = [];
+  let unnamedNotes = 0;
   const timelines: TrackerCell[][] = [[], [], [], []];
-  const walks: Array<VoiceWalk | null> = reader.starts.map((pc, ch) => {
-    if (pc === null) return null;
+  reader.starts.forEach((pc, voice) => {
+    if (pc === null) return;
     blockOf(pc);
-    return { pc, stack: [], stackBytes: 0, transpose: 0, scale: reader.scale[ch], instrument: 0, tick: 0, active: true, ended: false };
-  });
-  const step = (voice: number, w: VoiceWalk): number => reader.step(voice, w, blockOf, (pw, pl) => {
-    // a retune keeps the sample playing: tone portamento with no speed reads as "no retrigger", the op byte stays 04
-    timelines[voice][pw.tick] = { ...emptyCell(), note: pl.note, instrument: pl.instrument, ...(pl.retune ? { effTyp: 0x03 } : {}) };
-    const { offset, note, delta, instrument, ...range } = pl;
-    placements.push({ voice, tick: pw.tick, offset, note, scale: pw.scale, delta, instrument, ...range });
-  });
-  const runUntil = (voice: number, w: VoiceWalk, limit: number, firstPass: boolean): void => {
-    while (w.active && w.tick < limit && !(firstPass && w.ended)) {
-      const d = step(voice, w);
+    const w = fresh(pc, voice);
+    let read: MarkCookseyEffect[] = [];
+    const cellAt = (tick: number): TrackerCell => (timelines[voice][tick] ??= emptyCell());
+    const sink: Sink = {
+      block: blockOf,
+      note: pl => {
+        if (pl.note <= 0) { unnamedNotes++; return; }
+        Object.assign(cellAt(w.tick), { note: pl.note, instrument: pl.instrument });
+        placements.push({ voice, tick: w.tick, scale: w.scale, ...pl });
+      },
+      off: () => { cellAt(w.tick).note = NOTE_OFF_VALUE; },
+      effect: (offset, effTyp, value) => { read.push({ voice, tick: w.tick, offset, effTyp, value, slot: 0 }); },
+    };
+    while (w.tick < ticks) {
+      read = [];
+      const d = reader.step(w, sink);
+      // a retune keeps the sample playing: tone portamento with no speed in the first column reads as "no retrigger"
+      const last = placements[placements.length - 1];
+      const retune = last?.voice === voice && last.tick === w.tick && last.retune;
+      if (retune) cellAt(w.tick).effTyp = 0x03;
+      read.forEach((fx, i) => {
+        fx.slot = i + (retune ? 1 : 0);
+        if (fx.slot >= EFFECT_SLOTS.length) return; // shortcut: five commands per row, more columns when a song reads more
+        const [typ, val] = EFFECT_SLOTS[fx.slot];
+        cellAt(w.tick)[typ] = fx.effTyp;
+        cellAt(w.tick)[val] = fx.value;
+        effects.push(fx);
+      });
       if (d === 0) break;
       w.tick += d;
     }
-  };
-  walks.forEach((w, v) => { if (w) runUntil(v, w, MAX_TICKS, true); });
+  });
   if (placements.length === 0) return null;
-  const ticks = Math.max(1, ...walks.map(w => (w ? Math.min(w.tick, MAX_TICKS) : 0)));
-  // Shorter channels keep looping (their state carries on) until the longest pass is full.
-  walks.forEach((w, v) => { if (w && w.active) runUntil(v, w, ticks, false); });
-  // A note read on the last looping frame can lie past the grid.
-  const kept = placements.filter(pl => pl.tick < ticks);
 
-  const R = MARK_COOKSEY_ROWS_PER_PATTERN;
   const numPatterns = Math.ceil(ticks / R);
-  const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => ({
-    id: `pattern-${p}`, name: `Pattern ${p}`, length: R,
-    channels: timelines.map((line, ch) => ({
-      id: `channel-${ch}`, name: `Voice ${ch + 1}`, muted: false, solo: false, collapsed: false,
-      volume: 100, pan: (ch === 0 || ch === 3) ? -50 : 50, instrumentId: null, color: null,
-      rows: Array.from({ length: R }, (_, r) => ({ ...(line[p * R + r] ?? emptyCell()) })),
-    })),
-    importMetadata: {
-      sourceFormat: 'MOD' as const, sourceFile, importedAt: new Date().toISOString(),
-      originalChannelCount: 4, originalPatternCount: blockRows.length, originalInstrumentCount: 0,
-    },
-  }));
+  const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => {
+    const length = Math.min(R, ticks - p * R);
+    return {
+      id: `pattern-${p}`, name: `Pattern ${p}`, length,
+      channels: timelines.map((line, ch) => ({
+        id: `channel-${ch}`, name: `Voice ${ch + 1}`, muted: false, solo: false, collapsed: false,
+        volume: 100, pan: (ch === 0 || ch === 3) ? -50 : 50, instrumentId: null, color: null,
+        rows: Array.from({ length }, (_, r) => ({ ...(line[p * R + r] ?? emptyCell()) })),
+      })),
+      importMetadata: {
+        sourceFormat: 'MOD' as const, sourceFile, importedAt: new Date().toISOString(),
+        originalChannelCount: 4, originalPatternCount: blockRows.length, originalInstrumentCount: 0,
+      },
+    };
+  });
   // Each voice's block at a pattern's first note: the stream a cell there was most likely read from.
   const blockAt: number[][] = [[], [], [], []];
-  for (const pl of kept) {
+  for (const pl of placements) {
     const block = addrs.findIndex((a, i) => pl.offset >= a && pl.offset < a + sizes[i]);
     const p = Math.floor(pl.tick / R);
     if (blockAt[pl.voice][p] === undefined && block >= 0) blockAt[pl.voice][p] = block;
   }
   const trackMap = patterns.map((_, p) => [0, 1, 2, 3].map(v => blockAt[v][p] ?? -1));
-  return { patterns, voices: 4, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements: kept, ticks };
+  return { patterns, voices: 4, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements, effects, ticks, jointLoop, loopTick, unnamedNotes };
 }
 
 export interface MarkCookseyEditResult { data: Uint8Array; patched: number; warnings: string[] }
 
 /**
- * Write the grid's note edits into the module. Each changed note cell becomes its stored note byte (grid note minus the
- * delta in force) in place; cells that play the same byte must agree, else the byte is left and a warning returned.
- * Instruments are the note's own byte but also pick the base period, so they are not written.
+ * Write the grid's edits into the module: a changed note cell becomes its stored note byte (grid note minus its delta), a
+ * changed effect value its argument byte, in place. Cells that play the same byte must agree, else the byte is left and
+ * a warning returned. Instruments are not written: the instrument's byte also picks the base period.
  */
-export function applyMarkCookseyGridEdits(source: Uint8Array, edited: Pattern[], subsong = 0): MarkCookseyEditResult {
+export function applyMarkCookseyGridEdits(source: Uint8Array, edited: readonly Pattern[], subsong = 0): MarkCookseyEditResult {
   const base = buildMarkCookseyGrid(source, '', subsong);
   const out = new Uint8Array(source);
   const warnings: string[] = [];
   if (!base) return { data: out, patched: 0, warnings: ['the module is not a Mark Cooksey module this grid can read'] };
   const R = MARK_COOKSEY_ROWS_PER_PATTERN;
   const cellAt = (voice: number, tick: number): TrackerCell | undefined => edited[Math.floor(tick / R)]?.channels[voice]?.rows[tick % R];
-  const placed = new Set<string>();
+  // The form exportedEditRefusal.ts looks a cell up by.
+  const whereOf = (voice: number, tick: number): string => `Mark Cooksey voice ${voice + 1}, pattern ${Math.floor(tick / R)}, row ${tick % R}`;
   const wanted = new Map<number, Set<number>>();
+  const want = (offset: number, byte: number): void => { wanted.set(offset, (wanted.get(offset) ?? new Set<number>()).add(byte)); };
+  const placed = new Set<string>();
   for (const pl of base.placements) {
     placed.add(`${pl.voice}:${pl.tick}`);
     const cell = cellAt(pl.voice, pl.tick);
     if (!cell) continue;
-    if ((cell.note ?? 0) !== pl.note) {
-      const b = ((cell.note ?? 0) - pl.delta) * (pl.byteStep ?? 1);
-      if ((cell.note ?? 0) > 0 && b >= (pl.minByte ?? 0) && b <= (pl.maxByte ?? MAX_NOTE_BYTE)) {
-        if (!wanted.has(pl.offset)) wanted.set(pl.offset, new Set());
-        wanted.get(pl.offset)!.add(b);
-      } else warnings.push(`voice ${pl.voice + 1} tick ${pl.tick}: note ${cell.note} is outside the stored range or removes the note; not written`);
+    const where = whereOf(pl.voice, pl.tick);
+    const note = cell.note ?? 0;
+    if (note !== pl.note) {
+      const b = (note - pl.delta) * (pl.byteStep ?? 1);
+      if (note === 0 || note === NOTE_OFF_VALUE) warnings.push(`${where}: a stored note can only be changed, not removed; it is not written`);
+      else if (b >= (pl.minByte ?? 0) && b <= (pl.maxByte ?? MAX_NOTE_BYTE)) want(pl.offset, b);
+      else warnings.push(`${where}: note ${note} is outside the stored range; it is not written`);
     }
-    if ((cell.instrument ?? 0) !== pl.instrument) {
-      warnings.push(`voice ${pl.voice + 1} tick ${pl.tick}: instrument edits are not written (the instrument is its own byte or command)`);
-    }
+    if ((cell.instrument ?? 0) !== pl.instrument) warnings.push(`${where}: the instrument is its own byte or command; the change is not written`);
+  }
+  const slots = new Map<string, number[]>();
+  for (const fx of base.effects) {
+    const key = `${fx.voice}:${fx.tick}`;
+    slots.set(key, [...(slots.get(key) ?? []), fx.slot]);
+    const cell = cellAt(fx.voice, fx.tick);
+    if (!cell) continue;
+    const [typKey, valKey] = EFFECT_SLOTS[fx.slot];
+    const value = cell[valKey] ?? 0;
+    if (cell[typKey] !== fx.effTyp || (fx.offset < 0 && value !== fx.value)) {
+      warnings.push(`${whereOf(fx.voice, fx.tick)}: the command in effect column ${fx.slot + 1} cannot be changed or removed; it is not written`);
+    } else if (value !== fx.value) want(fx.offset, value & 0xff);
   }
   let patched = 0;
   for (const [offset, set] of wanted) {
     if (set.size === 1) { out[offset] = [...set][0]; patched++; }
-    else warnings.push(`stream byte ${offset}: cells that play it were edited to different notes; not written`);
+    else warnings.push(`stream byte ${offset}: cells that play it were edited to different values; not written`);
   }
-  let stray = 0;
   edited.forEach((pat, p) => pat.channels.forEach((chn, v) => chn.rows.forEach((cell, r) => {
-    if (placed.has(`${v}:${p * R + r}`)) return;
-    if (!cellFieldsEqual(cell, base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell())) stray++;
+    const key = `${v}:${p * R + r}`;
+    const a: TrackerCell = { ...cell }, b: TrackerCell = { ...(base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell()) };
+    if (placed.has(key)) { a.note = b.note = 0; a.instrument = b.instrument = 0; }
+    for (const slot of slots.get(key) ?? []) for (const k of EFFECT_SLOTS[slot]) { a[k] = 0; b[k] = 0; }
+    if (!cellFieldsEqual(a, b)) warnings.push(`${whereOf(v, p * R + r)}: the module has no note or command stored for this; it is not written`);
   })));
-  if (stray > 0) warnings.push(`${stray} edited cell(s) are not on a note; not written (the stream would change length)`);
   return { data: out, patched, warnings };
 }

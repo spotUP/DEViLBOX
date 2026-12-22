@@ -45,8 +45,7 @@ describe('parseMarkCookseyFile — commando.mc', () => {
 
   it('creates at least one instrument slot (up to MI_MaxSamples = 64 per the assembly InfoBuffer)', async () => {
     const song = await parseMarkCookseyFile(loadBuf(FILE1), 'commando.mc');
-    // The slot count follows the sample table the binary scan finds (8 placeholders when it finds none), so it is
-    // file-specific; the format guarantees only 1..64 slots.
+    // The slots are the records of the module's instrument table, so the count is file-specific.
     expect(song.instruments.length).toBeGreaterThanOrEqual(1);
     expect(song.instruments.length).toBeLessThanOrEqual(64);
   });

@@ -22,6 +22,8 @@ const SONGS: Array<[string, string]> = [
   ['steveBarrett', first('steve-barrett')], ['specialFX', 'public/data/songs/special-fx-st/wildwheels_ingame.jd'], ['jasonBrooke', first('jason-brooke')],
   ['paulShields', first('paul-shields')], ['infogrames', first('infogrames')], ['coreDesign', first('core-design')],
   ['pierreAdane', first('pierre-adane-packer')], ['seanConran', first('sean-conran')], ['paulSummers', first('paul-summers')],
+  ['markCooksey', 'public/data/songs/mark-cooksey/mighty bombjack.mc'],
+  ['seanConnolly', 'public/data/songs/sean-connolly/surf ninjas.scn'],
 ];
 
 afterEach(() => { vi.restoreAllMocks(); });

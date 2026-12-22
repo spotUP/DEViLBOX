@@ -106,6 +106,7 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   soundPlayer: 'pass',
   customMade: 'pass',
   markCooksey: 'pass',
+  seanConnolly: 'pass',
   jasonPage: 'pass',
   '669': 'pass',
   inStereoAmbiguous: 'pass',
@@ -305,6 +306,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   maniacsOfNoise: 'pass',
   medley: 'pass',
   paulSummers: 'pass',
+  markCooksey: 'pass',
+  seanConnolly: 'pass',
 };
 
 /**
@@ -540,6 +543,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   maniacsOfNoise: 'pass',
   medley: 'pass',
   paulSummers: 'fail',
+  markCooksey: 'fail',
+  seanConnolly: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';
@@ -596,6 +601,8 @@ export const WALK_GRIDS: Record<string, string> = {
   seanConran: 'src/lib/import/formats/__tests__/seanConranTickExactNuade.test.ts',
   maniacsOfNoise: 'src/lib/import/formats/__tests__/maniacsOfNoiseTickExactNuade.test.ts',
   medley: 'src/lib/import/formats/__tests__/medleyTickExactNuade.test.ts',
+  markCooksey: 'src/lib/import/formats/__tests__/markCookseyTickExactNuade.test.ts',
+  seanConnolly: 'src/lib/import/formats/__tests__/seanConnollyTickExactNuade.test.ts',
   paulSummers: 'src/lib/import/formats/__tests__/paulSummersTickExactNuade.test.ts',
 };
 
@@ -633,7 +640,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   musicLine: 'U9',
   sawteeth: 'U13',
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
-  markCooksey: 'G11-markCooksey',
   quartet: 'G11-quartet',
   psa: 'G11-psa',
   tme: 'G11-tme',
@@ -672,7 +678,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   ufo: 'G11-ufo',
   scumm: 'G11-scumm',
   gluemon: 'U28',
-  seanConnolly: 'G11-seanConnolly',
   mikeDavies: 'G11-mikeDavies',
   markII: 'G11-markII',
   amiga_formats_catchall: 'G11-amiga_formats_catchall',

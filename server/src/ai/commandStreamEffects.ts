@@ -4,7 +4,7 @@
 // "command-stream-effects" and docs/formats/command-stream-effects.md (kept equal by
 // src/utils/__tests__/commandStreamEffects.test.ts). Gaps: thoughts/spot/2026-11-12_effect-mapping-gaps.md.
 import { type EffectBlock, PARAM_NOT_DOCUMENTED, renderBlocks, rowsFromFx } from './effectBlockDoc';
-import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MD_FX, PR_FX, PS_FX, RK_FX, RR_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
+import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MC_FX, MD_FX, PR_FX, PS_FX, RK_FX, RR_FX, SC_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
 
 export const COMMAND_STREAM_TOPIC = 'command-stream-effects';
 
@@ -54,6 +54,24 @@ const PAUL_SUMMERS_PARAMS: Record<number, string> = {
   [PS_FX.slideDelay]: 'ticks before that position is set',
 };
 
+const MARK_COOKSEY_PARAMS: Record<number, string> = {
+  [MC_FX.volume]: 'volume of the voice, 0..255 where 256 would be full (old player: 0..16, 16 = full)',
+  [MC_FX.portamento]: 'length of the slide to every next note, in ticks',
+  [MC_FX.portamentoOff]: 'none, eff 0',
+};
+
+const SEAN_CONNOLLY_PARAMS: Record<number, string> = {
+  [SC_FX.slideStart]: 'the stored note the slide starts from (the cell holds the note it goes to)',
+  [SC_FX.slideRate]: 'period steps per tick',
+  [SC_FX.arpeggioTable]: 'number of the arpeggio table',
+  [SC_FX.sequenceTranspose]: 'semitones added to a wave sequence',
+  [SC_FX.chunkHigh]: 'high byte of the length of a wave chunk',
+  [SC_FX.chunkLow]: 'low byte of that length',
+  [SC_FX.keepInstrument]: 'none, eff 0; later notes do not start the instrument again',
+  [SC_FX.restartInstrument]: 'none, eff 0; later notes start it again',
+  [SC_FX.fade]: 'ticks between two volume steps of the fade of all voices',
+};
+
 export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['riffRaff'], title: 'Riff Raff', rows: rowsFromFx(RR_FX, CS_EFFECT_GLYPH) },
   { formats: ['howieDavies'], title: 'Howie Davies', rows: rowsFromFx(HD_FX, CS_EFFECT_GLYPH) },
@@ -69,6 +87,8 @@ export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['speedySystem'], title: 'Speedy System (3-byte cell; the period slides are standard 1xx / 2xx with the low byte of the 16-bit amount, H in the second effect column is its high byte; a cell holds a note or a slide, never both)', rows: rowsFromFx(SS_FX, CS_EFFECT_GLYPH, (id) => SPEEDY_PARAMS[id]) },
   { formats: ['jasonBrooke'], title: 'Jason Brooke (commands read before a row, one effect column per argument byte; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(JB_FX, CS_EFFECT_GLYPH, (id) => JASON_BROOKE_PARAMS[id]) },
   { formats: ['paulSummers'], title: 'Paul Summers (commands read before a note, one effect column per argument byte; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(PS_FX, CS_EFFECT_GLYPH, (id) => PAUL_SUMMERS_PARAMS[id]) },
+  { formats: ['markCooksey'], title: 'Mark Cooksey (commands read before a note; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(MC_FX, CS_EFFECT_GLYPH, (id) => MARK_COOKSEY_PARAMS[id]) },
+  { formats: ['seanConnolly'], title: 'Sean Connolly (commands read before a note, one effect column per argument byte; read-only, only the notes can change)', rows: rowsFromFx(SC_FX, CS_EFFECT_GLYPH, (id) => SEAN_CONNOLLY_PARAMS[id]) },
 ];
 
 export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke, Paul Summers)
