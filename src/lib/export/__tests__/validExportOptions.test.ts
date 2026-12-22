@@ -9,7 +9,7 @@ const base: ValidExportInput = {
   nesRom: false, quadTone: false, tad: false, zxPt3: false,
 };
 const set = (o: Partial<ValidExportInput>) => [...validExportOptions({ ...base, ...o })].sort();
-const ALWAYS = ['audio', 'midi', 'song'];
+const ALWAYS = ['audio', 'midi', 'patternBundle', 'song'];
 
 describe('validExportOptions', () => {
   it('MOD (4ch samples, native + adf): module formats, native, adf, no chip', () => {

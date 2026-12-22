@@ -9,11 +9,12 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Mic } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Library, Mic } from 'lucide-react';
 import { useUIStore } from '@stores';
 import { useAudioStore, selectMasterFxSwitchOn } from '@stores/useAudioStore';
 import { masterFxButtonState } from '@/lib/audio/masterFxButtonState';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { usePatternLibraryStore } from '@stores/usePatternLibraryStore';
 import { useEditorControls } from '@hooks/views/useEditorControls';
 import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
@@ -76,6 +77,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const masterFxBypassed = useAudioStore(s => s.masterEffectsBypassed);
   const setMasterFxBypassed = useAudioStore(s => s.setMasterEffectsBypassed);
   const masterFxSwitchOn = useAudioStore(selectMasterFxSwitchOn);
+  const libraryOpen = usePatternLibraryStore((st) => st.panelOpen);
   const masterFx = masterFxButtonState(useAudioStore(s => s.masterEffects), modalOpen === 'masterFx', masterFxBypassed);
   const dialogOpen = useUIStore(s => s.dialogOpen);
   const closeDialogCommand = useUIStore(s => s.closeDialogCommand);
@@ -190,6 +192,20 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           >
             <Activity size={12} />
             <span>Automation</span>
+          </Button>
+        )}
+
+        {/* Pattern library panel toggle (tracker view; a phone opens it from the panel bar) */}
+        {viewMode === 'tracker' && (
+          <Button
+            variant="compact"
+            onClick={() => usePatternLibraryStore.getState().setPanelOpen(!libraryOpen)}
+            className={`h-6 border-transparent ${libraryOpen ? 'bg-dark-bgActive text-text-primary' : 'bg-dark-bgSecondary text-text-secondary hover:text-text-primary'}`}
+            title={libraryOpen ? 'Close the pattern library' : 'Open the pattern library'}
+            aria-pressed={libraryOpen}
+          >
+            <Library size={12} />
+            <span>Library</span>
           </Button>
         )}
 

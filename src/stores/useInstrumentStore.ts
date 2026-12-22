@@ -333,7 +333,7 @@ export async function decodeSliceSource(inst: InstrumentConfig | undefined): Pro
  * instrument is appended last. Only when 128 is taken does it fall back to
  * the lowest free gap.
  */
-function findNextId(existingIds: number[]): number | undefined {
+export function findNextId(existingIds: number[]): number | undefined {
   const next = existingIds.reduce((m, id) => Math.max(m, id), 0) + 1;
   if (next <= 128) return next;
   for (let id = 1; id <= 128; id++) {

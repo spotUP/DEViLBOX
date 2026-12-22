@@ -86,6 +86,17 @@ export async function loadFile(
 
     // === NON-SONG FORMATS (additive/modify) ===
 
+    // .dbpat - pattern library bundle: into the library, the open song stays as it is
+    if (filename.endsWith('.dbpat')) {
+      const { usePatternLibraryStore } = await import('@stores/usePatternLibraryStore');
+      try {
+        const count = await usePatternLibraryStore.getState().importBundle(file);
+        return { success: true, message: `Added ${count} ${count === 1 ? 'pattern' : 'patterns'} from ${file.name} to the pattern library` };
+      } catch (err) {
+        return { success: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    }
+
     // .dbi - DEViLBOX instrument
     if (filename.endsWith('.dbi')) {
       return await loadInstrumentFile(file);

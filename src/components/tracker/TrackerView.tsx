@@ -55,6 +55,7 @@ import { Music2, Activity, ExternalLink, Undo2, Maximize2, Minimize2 } from 'luc
 import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { HorizontalReveal } from '@components/ui/HorizontalReveal';
 import { InstrumentList } from '@components/instruments/InstrumentList';
+import { PatternLibraryDock } from './PatternLibraryPanel';
 import { MusicLineView } from '@/components/musicline/MusicLineView';
 import { DJPitchSlider } from '@components/transport/DJPitchSlider';
 import { PatternMinimap } from './PatternMinimap';
@@ -734,6 +735,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             </div>
           </ResponsivePanel>
         )}
+
+        {/* Pattern library (GF-5): 340 px beside the editor, a sheet on a phone */}
+        {!editorFullscreen && <PatternLibraryDock />}
 
         {/* Instrument Panel Toggle Button - Flex item 3 */}
         {isWide && (

@@ -39,7 +39,7 @@ export interface ValidExportInput {
 }
 
 export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
-  const v = new Set<ExportMode>(['song', 'audio', 'midi']); // valid for every song
+  const v = new Set<ExportMode>(['song', 'audio', 'midi', 'patternBundle']); // valid for every song (the bundle is the library's, not the song's)
   if (i.instrumentCount > 0) { v.add('instrument'); v.add('sfx'); v.add('nano'); }
   const hasSamples = i.synthTypes.some((synthType) => writesAsModuleSample({ synthType }));
   for (const f of ['mod', 'xm', 'it', 's3m'] as const) {

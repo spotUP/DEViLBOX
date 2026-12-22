@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Download, Upload, FileMusic, Zap, Settings, Volume2, Music2, Cpu, Cable } from 'lucide-react';
+import { X, Download, Upload, FileMusic, Zap, Settings, Volume2, Music2, Cpu, Cable, Library } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 import { useMIDIStore } from '@stores/useMIDIStore';
@@ -14,6 +14,7 @@ import { AudioExportPanel } from './AudioExportPanel';
 import { MidiExportPanel } from './MidiExportPanel';
 import { ModuleExportPanel } from './ModuleExportPanel';
 import { ChipExportPanel } from './ChipExportPanel';
+import { PatternBundleExportPanel } from './PatternBundleExportPanel';
 import { notify } from '@stores/useNotificationStore';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { GtExportFormat } from '@lib/export/c64/gtExportOptions';
@@ -39,6 +40,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioHandlerRef = useRef<(() => Promise<false | void>) | null>(null);
+  const bundleHandlerRef = useRef<(() => Promise<false | void>) | null>(null);
   const midiHandlerRef = useRef<(() => Promise<false | void>) | null>(null);
   const moduleHandlerRef = useRef<(() => Promise<false | void>) | null>(null);
   const chipHandlerRef = useRef<(() => Promise<false | void>) | null>(null);
@@ -76,6 +78,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
         case 'instrument':
           return await ex.handleExportInstrument(onClose);
+
+        case 'patternBundle': {
+          if (await bundleHandlerRef.current?.() === false) { notify.warning('Choose at least one library pattern to export.'); return; }
+          break;
+        }
 
         case 'audio': {
           if (await audioHandlerRef.current?.() === false) return;
@@ -281,6 +288,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   >
                     <Settings size={24} className="mx-auto mb-2" />
                     <div className="font-mono text-sm font-semibold break-words leading-tight">Instrument</div>
+                  </button>
+                  )}
+                  {ex.validModes.has('patternBundle') && (
+                  <button
+                    onClick={() => ex.setExportMode('patternBundle')}
+                    className={`
+                      p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                      ${ex.exportMode === 'patternBundle'
+                        ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                        : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                      }
+                    `}
+                  >
+                    <Library size={24} className="mx-auto mb-2" />
+                    <div className="font-mono text-sm font-semibold break-words leading-tight">Pattern Library</div>
                   </button>
                   )}
                   {ex.validModes.has('audio') && (
@@ -868,6 +890,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   </div>
                 </div>
               )}
+
+              {ex.exportMode === 'patternBundle' && <PatternBundleExportPanel handlerRef={bundleHandlerRef} />}
 
               {ex.exportMode === 'audio' && (
                 <AudioExportPanel

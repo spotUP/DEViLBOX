@@ -192,7 +192,7 @@ export async function classifySong(file: File): Promise<SongKind | null> {
 
   // Not a song by name. Instruments, DB303 XML and audio samples are the
   // loader's; anything else may still be a song by its header.
-  if (filename.endsWith('.dbi') || filename.endsWith('.sunsynth') || filename.endsWith('.xml') || isAudioFile(filename)) {
+  if (filename.endsWith('.dbi') || filename.endsWith('.dbpat') || filename.endsWith('.sunsynth') || filename.endsWith('.xml') || isAudioFile(filename)) {
     return null;
   }
   try {

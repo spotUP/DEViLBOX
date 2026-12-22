@@ -54,7 +54,7 @@ import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } fr
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'nsfCart' | 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'gtPlayer' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'nsfCart' | 'patternBundle' | 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'gtPlayer' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -70,6 +70,7 @@ export const EXPORT_MODE_OPTIONS: ExportModeOption[] = [
   { value: 'song', label: 'Song (.dbx)' },
   { value: 'sfx', label: 'SFX (.sfx.json)' },
   { value: 'instrument', label: 'Instrument (.dbi)' },
+  { value: 'patternBundle', label: 'Pattern library bundle (.dbpat)' },
   { value: 'audio', label: 'Audio (.wav)' },
   { value: 'midi', label: 'MIDI (.mid)' },
   { value: 'xm', label: 'XM Module (.xm)' },
@@ -85,6 +86,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   song: '.dbx',
   sfx: '.sfx.json',
   instrument: '.dbi',
+  patternBundle: '.dbpat',
   audio: '.wav',
   midi: '.mid',
   xm: '.xm',
