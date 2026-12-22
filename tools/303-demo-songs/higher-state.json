@@ -2,7 +2,7 @@
   "name": "Josh Wink - Higher State Of Consciousness (Two 303s)",
   "id": "higher-state-two-303s",
   "source": "Josh Wink - Higher State Of Consciousness",
-  "description": "Two 303s that take turns, never together, half the song each: channel 1 plays the TD-3 pattern (saw), channel 2 the pattern sheet \"Tweekin Acid Funk\" (square). TR-909 drums. The cutoff, resonance, envelope, decay and accent sweeps start from knobs tuned by ear.",
+  "description": "Two 303s that take turns, never together, half the song each: channel 1 plays the TD-3 pattern (saw), channel 2 the pattern sheet \"Tweekin Acid Funk\" (square). TR-909 drums. The cutoff, resonance, envelope, decay and volume sweeps are ours: the 303 enters quiet and dark and opens slowly to the peak.",
   "kit": "TR909",
   "lines": [
     {
@@ -82,13 +82,25 @@
       "beat": "groove",
       "fill": "roll",
       "knobs": {
+        "volume": [
+          0.42,
+          0.7
+        ],
         "cutoff": [
-          0.3,
-          0.68
+          0,
+          0.42
         ],
         "resonance": [
-          0.7,
-          0.85
+          0.2,
+          0.6
+        ],
+        "envMod": [
+          0.05,
+          0.27
+        ],
+        "decay": [
+          0.3,
+          0.62
         ]
       }
     },
@@ -96,16 +108,28 @@
       "name": "First 303 main",
       "bars": 16,
       "line": 0,
-      "beat": "peak",
+      "beat": "groove",
       "fill": "tomfill",
       "knobs": {
+        "volume": [
+          0.7,
+          0.85
+        ],
         "cutoff": [
-          0.68,
-          0.92
+          0.42,
+          0.68
+        ],
+        "resonance": [
+          0.6,
+          0.8
         ],
         "envMod": [
-          0.37,
-          0.55
+          0.27,
+          0.37
+        ],
+        "decay": [
+          0.62,
+          0.74
         ]
       }
     },
@@ -116,13 +140,13 @@
       "beat": "hats",
       "fill": "rollbreak",
       "knobs": {
-        "cutoff": [
-          0.92,
-          0.35
+        "volume": [
+          0.85,
+          0.6
         ],
-        "envMod": [
-          0.55,
-          0.37
+        "cutoff": [
+          0.68,
+          0.2
         ],
         "decay": [
           0.74,
@@ -137,9 +161,25 @@
       "beat": "groove",
       "fill": "tomfill",
       "knobs": {
+        "volume": [
+          0.5,
+          0.75
+        ],
         "cutoff": [
-          0.35,
-          0.68
+          0.1,
+          0.5
+        ],
+        "resonance": [
+          0.3,
+          0.7
+        ],
+        "envMod": [
+          0.1,
+          0.3
+        ],
+        "decay": [
+          0.4,
+          0.74
         ]
       }
     },
@@ -150,16 +190,20 @@
       "beat": "peak",
       "fill": "roll",
       "knobs": {
+        "volume": [
+          0.75,
+          1
+        ],
         "cutoff": [
-          0.68,
+          0.5,
           1
         ],
         "resonance": [
-          0.85,
+          0.7,
           0.95
         ],
         "envMod": [
-          0.37,
+          0.3,
           0.7
         ]
       }
@@ -171,13 +215,17 @@
       "beat": "hats",
       "fill": "rollbreak",
       "knobs": {
+        "volume": [
+          1,
+          0.7
+        ],
         "cutoff": [
           1,
-          0.45
+          0.35
         ],
-        "accent": [
-          0.9,
-          0.6
+        "envMod": [
+          0.7,
+          0.4
         ]
       }
     },
@@ -188,9 +236,17 @@
       "beat": "peak",
       "fill": "roll",
       "knobs": {
-        "cutoff": [
-          0.5,
+        "volume": [
+          0.8,
           1
+        ],
+        "cutoff": [
+          0.45,
+          1
+        ],
+        "resonance": [
+          0.8,
+          0.9
         ],
         "envMod": [
           0.37,
@@ -208,21 +264,21 @@
       "line": 1,
       "beat": "kickhat",
       "knobs": {
+        "volume": [
+          0.7,
+          0.42
+        ],
         "cutoff": [
-          0.68,
-          0.15
+          0.5,
+          0.05
         ],
         "resonance": [
           0.95,
-          0.6
+          0.3
         ],
         "envMod": [
-          0.7,
-          0.37
-        ],
-        "accent": [
-          0.6,
-          0.9
+          0.4,
+          0.1
         ]
       }
     }
