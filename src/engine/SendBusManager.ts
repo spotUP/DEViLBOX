@@ -1,197 +1,127 @@
 /**
- * SendBusManager — Auxiliary send/return buses for parallel effects processing.
+ * SendBusManager — send/return buses for parallel effects.
  *
- * Creates up to 4 return buses, each with its own effect chain + volume/pan.
- * Channels send audio to these buses via send level knobs.
- * Return buses mix into the master effects input.
+ *   channel → send gain → bus insert chain → level → mute → master effects
  *
- * Architecture:
- *   channel → sendGain[busN] (controlled by send level) → returnBus[N] → returnEffects → master
- *
- * Common usage:
- *   Bus A: Shared reverb (all channels send varying amounts)
- *   Bus B: Shared delay
- *   Bus C: Parallel compression
- *   Bus D: Special FX
+ * A bus's effects live in ChannelEffectsManager under the bus's chain key, like
+ * every other insert chain. The last two buses are built when first used.
  */
 
 import * as Tone from 'tone';
-import type { EffectConfig } from '@typedefs/instrument';
-import { createEffect } from './factories/EffectFactory';
+import { getChannelEffectsManager } from './ChannelEffectsManager';
+import { connectAudio } from './tone/connectAudio';
+import { AlignDelay } from './tone/AlignDelay';
+import { NUM_SEND_BUSES, chainKey } from '@/lib/mixer/mixerRouting';
 
-export const NUM_SEND_BUSES = 4;
+/** Buses built with the engine; the others on first use, so a song without them has no extra nodes. */
+const EAGER_BUSES = 4;
+const RAMP_SEC = 0.05;
 
 interface SendBus {
-  name: string;
-  input: Tone.Gain;    // Sum of all channel sends
-  output: Tone.Gain;   // After effects, before master
-  volume: Tone.Gain;   // Return level
-  effects: Array<{ config: EffectConfig; node: Tone.ToneAudioNode }>;
-  muted: boolean;
+  input: Tone.Gain;
+  /** End of the insert chain, the return level. */
+  volume: Tone.Gain;
+  /** The bus mute. */
+  output: Tone.Gain;
+  align: AlignDelay;
 }
 
+/** Where a channel's post-insert audio can be tapped: its strip, and its isolation slot when it has one. */
+export type SendSource = 'strip' | 'slot';
+
+interface Source { channel: number; node: unknown; gains: Map<number, Tone.Gain> }
+
 class SendBusManager {
-  private buses: SendBus[] = [];
-  private sendGainCache = new Map<string, Tone.Gain>(); // key: `${channelIndex}-${busIndex}`
+  private master: Tone.Gain | null = null;
+  private buses = new Map<number, SendBus>();
+  private levels = new Map<string, number>(); // `${channel}-${bus}`
+  private sources = new Map<string, Source>(); // `${source}-${channel}`
 
-  /**
-   * Initialize send buses. Call after ToneEngine is ready.
-   * @param masterEffectsInput — The node to connect return bus outputs to
-   */
+  /** @param masterEffectsInput The node the return buses feed. */
   init(masterEffectsInput: Tone.Gain): void {
-    this.dispose(); // Clean up any existing buses
-
-    const names = ['Send A', 'Send B', 'Send C', 'Send D'];
-    for (let i = 0; i < NUM_SEND_BUSES; i++) {
-      const input = new Tone.Gain(1);
-      const output = new Tone.Gain(1);
-      const volume = new Tone.Gain(1);
-
-      // Default routing: input → volume → output → master
-      input.connect(volume);
-      volume.connect(output);
-      output.connect(masterEffectsInput);
-
-      this.buses.push({
-        name: names[i],
-        input,
-        output,
-        volume,
-        effects: [],
-        muted: false,
-      });
-    }
+    this.dispose();
+    this.master = masterEffectsInput;
+    for (let i = 0; i < EAGER_BUSES; i++) this.bus(i);
   }
 
-  /**
-   * Get the input node for a send bus (channels connect their send gains here).
-   */
-  getBusInput(busIndex: number): Tone.Gain | null {
-    return this.buses[busIndex]?.input ?? null;
+  private bus(index: number): SendBus | null {
+    const existing = this.buses.get(index);
+    if (existing) return existing;
+    if (!this.master || index < 0 || index >= NUM_SEND_BUSES) return null;
+    const key = chainKey({ kind: 'send', bus: index });
+    const input = getChannelEffectsManager().getChainInput(key);
+    const volume = getChannelEffectsManager().getChainOutput(key);
+    const output = new Tone.Gain(1);
+    volume.connect(output);
+    output.connect(this.master);
+    const bus = { input, volume, output, align: new AlignDelay(output, this.master) };
+    this.buses.set(index, bus);
+    return bus;
   }
 
-  /**
-   * Set return level for a bus.
-   */
   setBusVolume(busIndex: number, level: number): void {
-    const bus = this.buses[busIndex];
-    if (!bus) return;
-    bus.volume.gain.rampTo(level, 0.05);
+    if (level === 1 && !this.buses.has(busIndex)) return;
+    this.bus(busIndex)?.volume.gain.rampTo(level, RAMP_SEC);
   }
 
-  /**
-   * Mute/unmute a return bus.
-   */
   setBusMute(busIndex: number, muted: boolean): void {
-    const bus = this.buses[busIndex];
-    if (!bus) return;
-    bus.muted = muted;
-    bus.output.gain.rampTo(muted ? 0 : 1, 0.05);
+    if (!muted && !this.buses.has(busIndex)) return;
+    this.bus(busIndex)?.output.gain.rampTo(muted ? 0 : 1, RAMP_SEC);
   }
 
-  /**
-   * Add an effect to a return bus's chain.
-   */
-  async addBusEffect(busIndex: number, config: EffectConfig): Promise<void> {
-    const bus = this.buses[busIndex];
-    if (!bus) return;
-
-    const node = await createEffect(config) as Tone.ToneAudioNode;
-    if (!node) return;
-
-    bus.effects.push({ config, node });
-    this.rebuildBusRouting(bus);
+  /** Delay compensation per bus, seconds. */
+  setAlignment(seconds: readonly number[]): void {
+    seconds.forEach((s, i) => { if (s > 0 || this.buses.has(i)) this.bus(i)?.align.set(s); });
   }
 
-  /**
-   * Remove an effect from a return bus.
-   */
-  removeBusEffect(busIndex: number, effectIndex: number): void {
-    const bus = this.buses[busIndex];
-    if (!bus || effectIndex < 0 || effectIndex >= bus.effects.length) return;
-
-    const removed = bus.effects.splice(effectIndex, 1)[0];
-    if (removed) {
-      try { removed.node.disconnect(); } catch { /* ok */ }
-      removed.node.dispose();
+  /** How much of a channel goes to a bus. Kept for a strip or slot that is built later. */
+  setSendLevel(channel: number, busIndex: number, level: number): void {
+    if (level > 0) this.levels.set(`${channel}-${busIndex}`, level);
+    else this.levels.delete(`${channel}-${busIndex}`);
+    for (const source of this.sources.values()) {
+      if (source.channel !== channel) continue;
+      const gain = source.gains.get(busIndex) ?? (level > 0 ? this.tap(source, busIndex, 0) : null);
+      gain?.gain.rampTo(level, RAMP_SEC);
     }
-    this.rebuildBusRouting(bus);
   }
 
-  /**
-   * Get bus info for UI.
-   */
-  getBusInfo(): Array<{ name: string; muted: boolean; effectCount: number }> {
-    return this.buses.map(b => ({
-      name: b.name,
-      muted: b.muted,
-      effectCount: b.effects.length,
-    }));
+  /** A channel's strip or slot now exists: feed its sends from `node`. */
+  attachSource(kind: SendSource, channel: number, node: unknown): void {
+    this.detachSource(kind, channel);
+    const source: Source = { channel, node, gains: new Map() };
+    this.sources.set(`${kind}-${channel}`, source);
+    for (let i = 0; i < NUM_SEND_BUSES; i++) {
+      const level = this.levels.get(`${channel}-${i}`) ?? 0;
+      if (level > 0) this.tap(source, i, level);
+    }
   }
 
-  /**
-   * Get or create a send gain for a channel → bus connection.
-   * On first call, connects the channel's Tone.Channel to the bus input.
-   */
-  getOrCreateSendGainForChannel(
-    channelIndex: number,
-    busIndex: number,
-    channelNode: Tone.Channel
-  ): Tone.Gain | null {
-    const bus = this.buses[busIndex];
+  detachSource(kind: SendSource, channel: number): void {
+    const source = this.sources.get(`${kind}-${channel}`);
+    if (!source) return;
+    for (const gain of source.gains.values()) gain.dispose();
+    this.sources.delete(`${kind}-${channel}`);
+  }
+
+  private tap(source: Source, busIndex: number, level: number): Tone.Gain | null {
+    const bus = this.bus(busIndex);
     if (!bus) return null;
-
-    const key = `${channelIndex}-${busIndex}`;
-    let sendGain = this.sendGainCache.get(key);
-    if (!sendGain) {
-      sendGain = new Tone.Gain(0);
-      channelNode.connect(sendGain);
-      sendGain.connect(bus.input);
-      this.sendGainCache.set(key, sendGain);
-    }
-    return sendGain;
-  }
-
-  private rebuildBusRouting(bus: SendBus): void {
-    // Disconnect input from everything
-    try { bus.input.disconnect(); } catch { /* ok */ }
-    for (const fx of bus.effects) {
-      try { fx.node.disconnect(); } catch { /* ok */ }
-    }
-
-    if (bus.effects.length === 0) {
-      // Direct: input → volume → output
-      bus.input.connect(bus.volume);
-    } else {
-      // input → effects chain → volume
-      bus.input.connect(bus.effects[0].node);
-      for (let i = 0; i < bus.effects.length - 1; i++) {
-        bus.effects[i].node.connect(bus.effects[i + 1].node);
-      }
-      bus.effects[bus.effects.length - 1].node.connect(bus.volume);
-    }
+    const gain = new Tone.Gain(level);
+    connectAudio(source.node, gain);
+    gain.connect(bus.input);
+    source.gains.set(busIndex, gain);
+    return gain;
   }
 
   dispose(): void {
-    for (const gain of this.sendGainCache.values()) {
-      try { gain.disconnect(); } catch { /* ok */ }
-      gain.dispose();
-    }
-    this.sendGainCache.clear();
-
-    for (const bus of this.buses) {
-      for (const fx of bus.effects) {
-        try { fx.node.disconnect(); } catch { /* ok */ }
-        fx.node.dispose();
-      }
-      bus.input.disconnect();
-      bus.output.disconnect();
-      bus.volume.disconnect();
-      bus.input.dispose();
+    for (const source of this.sources.values()) for (const gain of source.gains.values()) gain.dispose();
+    this.sources.clear();
+    for (const [index, bus] of this.buses) {
+      bus.align.dispose();
       bus.output.dispose();
-      bus.volume.dispose();
+      getChannelEffectsManager().disposeChannel(chainKey({ kind: 'send', bus: index }));
     }
-    this.buses = [];
+    this.buses.clear();
   }
 }
 

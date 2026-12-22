@@ -88,6 +88,9 @@ import { preloadTR909Resources } from './tr909/TR909Synth';
 import { SynthRegistry } from './registry/SynthRegistry';
 import { VoiceAllocator } from './audio/VoiceAllocator';
 import { getSendBusManager } from './SendBusManager';
+import { MixerGroupBuses } from './MixerGroupBuses';
+import { AlignDelay } from './tone/AlignDelay';
+import { computeAlignment, anythingSoloed, MAX_ALIGN_DELAY_SEC, type AlignableMixer, type MixerGroupState } from '@/lib/mixer/mixerRouting';
 import { getNormalizedVolume } from './factories/volumeNormalization';
 import { setInstrumentVolumeOn, restoreInstrumentOutputGain, fadeOutThenRestoreInstrumentOutput } from './instrumentOutputLevel';
 
@@ -159,6 +162,8 @@ import {
   disposeChannelOutputs as _disposeChannelOutputs,
   setChannelStripDestination as _setChannelStripDestination,
   setChannelStripDubTap as _setChannelStripDubTap,
+  setChannelBaseDestination as _setChannelBaseDestination,
+  setChannelAlignment as _setChannelAlignment,
   getChannelLevels as _getChannelLevels,
   getChannelWaveform as _getChannelWaveform,
   updateChannelEnvelopes as _updateChannelEnvelopes,
@@ -647,6 +652,8 @@ export class ToneEngine {
 
     // Initialize send/return buses — returns feed into masterEffectsInput
     getSendBusManager().init(this.masterEffectsInput);
+    this.groupBuses = new MixerGroupBuses(this.masterEffectsInput);
+    this.synthBusAlign = new AlignDelay(this.synthBusPitchShift.output, this.masterEffectsInput);
 
     // Meters start disconnected to avoid idle CPU usage from AnalyserNode processing.
     // Connected on play via connectMeters(), disconnected on stop via disconnectMeters().
@@ -1520,6 +1527,7 @@ export class ToneEngine {
     const sampleDb = this._manualSampleGainDb + this.autoGainSampleCorr;
     const synthDb = this._manualSynthGainDb + this.autoGainSynthCorr;
     this.masterInput.gain.value = Math.pow(10, sampleDb / 20);
+    this.groupBuses.setStripGain(this.masterInput.gain.value);
     this.synthBus.gain.value = Math.pow(10, synthDb / 20);
     applyChannelSynthLaneGains(this._laneCtx);
   }
@@ -1702,8 +1710,50 @@ export class ToneEngine {
   private applyPitchShiftLatency(): void {
     const latency = this.synthBusPitchShift.latencySec();
     setChannelVoiceDelays(this._channelCtx, latency);
-    this.nativeVoiceDelay.delayTime.value = Math.min(Math.max(latency, 0), MAX_VOICE_DELAY_SEC);
+    this.nativeVoiceDelay.delayTime.value = Math.min(Math.max(latency + this.mixAlignSec, 0), MAX_VOICE_DELAY_SEC);
   }
+
+  private groupBuses!: MixerGroupBuses;
+  /** Delay compensation of audio that passes no channel strip: engines that mix the song themselves, shared synths. */
+  private synthBusAlign!: AlignDelay;
+  private mixAlignSec = 0;
+  /** Strips that go straight to the master while a bus is slower. */
+  private directAlign: Tone.Delay | null = null;
+
+  /**
+   * Put the mixer's groups, outputs, sends and delay compensation in the graph.
+   * With no group and no compensation it adds no node.
+   */
+  public applyMixerRouting(mixer: AlignableMixer & {
+    groups: readonly MixerGroupState[];
+    channels: readonly { muted: boolean; soloed: boolean; outputGroup?: number | null }[];
+  }): void {
+    const align = computeAlignment(mixer, Tone.getContext().sampleRate);
+    this.groupBuses.sync(mixer.groups, mixer.channels, anythingSoloed(mixer.channels, mixer.groups), align.groups);
+    const retired = align.direct > 0 ? null : this.directAlign;
+    if (align.direct > 0) {
+      this.directAlign ??= new Tone.Delay({ delayTime: 0, maxDelay: MAX_ALIGN_DELAY_SEC }).connect(this.masterInput);
+      this.directAlign.delayTime.value = Math.min(align.direct, MAX_ALIGN_DELAY_SEC);
+    } else {
+      this.directAlign = null;
+    }
+    mixer.channels.forEach((c, ch) => {
+      _setChannelAlignment(this._channelCtx, ch, align.channels[ch]);
+      _setChannelBaseDestination(this._channelCtx, ch, this.groupBuses.stripInput(c.outputGroup) ?? this.directAlign);
+    });
+    retired?.dispose();
+    this.groupBuses.prune(mixer.groups);
+    getSendBusManager().setAlignment(align.sends);
+    this.synthBusAlign.set(align.mix);
+    if (this.mixAlignSec !== align.mix) {
+      this.mixAlignSec = align.mix;
+      this.applyPitchShiftLatency();
+    }
+  }
+
+  /** A group bus's input, for channels that reach it outside their strip (isolation slots). */
+  public mixerGroupInput(id: number): Tone.Gain | null { return this.groupBuses.input(id); }
+  public mixerGroupLevel(id: number): number { return this.groupBuses.meterLevel(id); }
 
   /**
    * Set global detune in cents for synth instruments (Wxx effect / DJ slider).
@@ -5616,6 +5666,9 @@ export class ToneEngine {
     this.paulaFilter?.dispose();
     this.synthBusMeter.dispose();
     this.masterMeter.dispose();
+    this.groupBuses.dispose();
+    this.synthBusAlign.dispose();
+    this.directAlign?.dispose();
     this.synthBusPitchShift.dispose();
     this.synthBus.dispose();
     this.masterEffectsInput.dispose();

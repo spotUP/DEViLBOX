@@ -24,6 +24,10 @@ import { dubSendBaselines } from '@/lib/dub/channelSendBaseline';
 import { CHANNEL_SHAPES, channelShapeNormFromValue, channelShapeValueFromNorm, clampChannelShapeValue, isChannelShapeKind, type ChannelShapeKind } from '@/lib/dub/channelShape';
 import { migrateMixerChannelShape } from '@/lib/persistence/migrations';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
+import {
+  MAX_INSERT_EFFECTS, MAX_MIXER_GROUPS, NUM_SEND_BUSES, anythingSoloed, chainKey, slotRoutes, withGroupMutes,
+  type MixerChainTarget, type MixerGroupState,
+} from '@/lib/mixer/mixerRouting';
 
 /**
  * Who is writing a channel's dub send / mute.
@@ -139,7 +143,15 @@ function startWasmEffectRebuild(): Promise<void> {
         }
 
         console.log(`[MixerStore] scheduleWasmEffectRebuild: rebuilding with ${channelEffects.size} channels having inserts, ${routedEffects.size} with routed master effects`);
-        await mgr.rebuild(channelEffects, engine, routedEffects);
+        // 3. Groups, sends and delay compensation. Nothing in use: the same call as ever.
+        if (state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {
+          await mgr.rebuild(channelEffects, engine, routedEffects);
+        } else {
+          const routes = slotRoutes(state, engine.getAudioContext()?.sampleRate ?? 48000);
+          await mgr.rebuild(channelEffects, engine, routedEffects, { routes, groupInput: (id) => getToneEngine().mixerGroupInput(id) });
+        }
+        const channelsWithoutSlot = [...(mgr.channelsWithoutSlot ?? [])];
+        if (channelsWithoutSlot.join() !== useMixerStore.getState().channelsWithoutSlot.join()) useMixerStore.setState({ channelsWithoutSlot });
       } catch (e) {
         console.warn('[MixerStore] Failed to rebuild WASM per-channel effects:', e);
       } finally {
@@ -404,7 +416,7 @@ export function mixerAudibleMask(channels: ReadonlyArray<Pick<MixerChannelState,
   return mask;
 }
 
-function forwardReplayerMuteMask(channels: MixerChannelState[], isSoloing: boolean): void {
+function forwardReplayerMuteMask(channels: readonly MixerChannelState[], isSoloing: boolean): void {
   const mask = mixerAudibleMask(channels, isSoloing);
 
   // Forward to TrackerReplayer (affects ToneEngine note triggering)
@@ -640,7 +652,7 @@ export function getActiveGainEngine(): { setChannelGain(ch: number, gain: number
  * Forward effective channel gain to the active WASM engine.
  * Computes gain from volume + mute/solo state and sends to the engine.
  */
-function forwardSunVoxModuleMute(channels: MixerChannelState[], isSoloing: boolean): void {
+function forwardSunVoxModuleMute(channels: readonly MixerChannelState[], isSoloing: boolean): void {
   try {
     if (!_sunVoxMuteBridge) return;
     const bridge = _sunVoxMuteBridge;
@@ -696,7 +708,7 @@ export function muteUsesMuteMaskOnly(editorMode: string): boolean {
   return editorMode === 'classic';
 }
 
-function forwardWasmChannelGain(ch: number, channels: MixerChannelState[], isSoloing: boolean): void {
+function forwardWasmChannelGain(ch: number, channels: readonly MixerChannelState[], isSoloing: boolean): void {
   const fmt = useFormatStore.getState();
 
   // Furnace uses mute API (binary on/off)
@@ -744,7 +756,7 @@ function forwardWasmChannelGain(ch: number, channels: MixerChannelState[], isSol
 /**
  * Forward all channel gains/mutes to the active WASM engine.
  */
-function forwardAllWasmChannelGains(channels: MixerChannelState[], isSoloing: boolean): void {
+function forwardAllWasmChannelGains(channels: readonly MixerChannelState[], isSoloing: boolean): void {
   const fmt = useFormatStore.getState();
 
   // Furnace uses mute API
@@ -829,8 +841,10 @@ export interface MixerChannelState {
   soloed: boolean;
   name: string;
   effects: [string | null, string | null]; // 2 FX slots: effect type name or null (legacy)
-  insertEffects: EffectConfig[]; // Full insert effect chain (up to 4)
+  insertEffects: EffectConfig[]; // Full insert effect chain (up to MAX_INSERT_EFFECTS)
   sendLevels: number[]; // Send levels per return bus (0-1), indexed by bus number
+  /** The mixer group this channel plays into, or null for the master. */
+  outputGroup: number | null;
   dubSend: number;  // 0–1 send into shared DubBus (0 = no send, 1 = full send)
   dubRole: string | null; // User-set channel role override for AutoDub targeting. null = use classifier.
   /** Per-channel sound-shaping slot on the dub send (lib/dub/channelShape.ts). Replaced dubFilterMode. */
@@ -853,7 +867,8 @@ function defaultChannels(count = 16): MixerChannelState[] {
     name: `CH ${i + 1}`,
     effects: [null, null],
     insertEffects: [],
-    sendLevels: [0, 0, 0, 0], // 4 send buses
+    sendLevels: new Array<number>(NUM_SEND_BUSES).fill(0),
+    outputGroup: null,
     dubSend: 0,               // dub bus send (0 = off)
     dubRole: null,            // auto — use classifier
     dubShape: 'off',
@@ -888,17 +903,38 @@ export interface SendBusState {
 }
 
 function defaultSendBuses(): SendBusState[] {
-  return [
-    { name: 'Send A', volume: 1, muted: false, effects: [] },
-    { name: 'Send B', volume: 1, muted: false, effects: [] },
-    { name: 'Send C', volume: 1, muted: false, effects: [] },
-    { name: 'Send D', volume: 1, muted: false, effects: [] },
-  ];
+  return Array.from({ length: NUM_SEND_BUSES }, (_, i) => ({ name: `Send ${String.fromCharCode(65 + i)}`, volume: 1, muted: false, effects: [] }));
+}
+
+/** Values read back from a song file. */
+const finite = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+const restoredChain = (fx: unknown): EffectConfig[] => (Array.isArray(fx) ? (fx as EffectConfig[]).slice(0, MAX_INSERT_EFFECTS) : []);
+
+function restoredGroups(saved: MixerSnapshot['groups']): MixerGroupState[] {
+  const groups: MixerGroupState[] = [];
+  for (const g of Array.isArray(saved) ? saved : []) {
+    if (!g || typeof g.id !== 'number' || !Number.isInteger(g.id) || g.id < 1 || g.id > MAX_MIXER_GROUPS || groups.some((o) => o.id === g.id)) continue;
+    groups.push({
+      id: g.id,
+      name: g.name || `Group ${g.id}`,
+      volume: finite(g.volume, 1),
+      pan: finite(g.pan, 0),
+      muted: g.muted === true,
+      soloed: g.soloed === true,
+      insertEffects: restoredChain(g.insertEffects),
+    });
+  }
+  return groups;
 }
 
 interface MixerStoreState {
   channels: MixerChannelState[];
   sendBuses: SendBusState[];
+  groups: MixerGroupState[];
+  /** Delay the faster paths so all arrive together (lib/mixer/effectLatency for what is known). */
+  delayCompensation: boolean;
+  /** Channels the playing engine had no isolation slot left for: their effects, sends and group are not heard. Not saved. */
+  channelsWithoutSlot: number[];
   domPanelVisible: boolean;
   isSoloing: boolean;
 }
@@ -953,9 +989,21 @@ interface MixerStoreActions {
   // Send bus return controls
   setSendBusVolume: (busIndex: number, volume: number) => void;
   setSendBusMute: (busIndex: number, muted: boolean) => void;
-  addSendBusEffect: (busIndex: number, effect: EffectConfig) => void;
-  removeSendBusEffect: (busIndex: number, effectIndex: number) => void;
-  setSendBusEffects: (busIndex: number, effects: EffectConfig[]) => void;
+
+  // Insert chains of channels, groups and send buses
+  addChainEffect: (target: MixerChainTarget, effect: EffectConfig) => void;
+  removeChainEffect: (target: MixerChainTarget, effectIndex: number) => void;
+  toggleChainEffect: (target: MixerChainTarget, effectIndex: number) => void;
+  moveChainEffect: (target: MixerChainTarget, fromIndex: number, toIndex: number) => void;
+  updateChainEffect: (target: MixerChainTarget, effectIndex: number, updates: Partial<EffectConfig>) => void;
+
+  // Group buses
+  addGroup: () => void;
+  /** Its channels go back to the master. */
+  removeGroup: (id: number) => void;
+  updateGroup: (id: number, updates: Partial<Pick<MixerGroupState, 'name' | 'volume' | 'pan' | 'muted' | 'soloed'>>) => void;
+  setChannelOutput: (ch: number, group: number | null) => void;
+  setDelayCompensation: (on: boolean) => void;
 
   // Effect presets
   loadChannelInsertPreset: (ch: number, effects: EffectConfig[]) => void;
@@ -971,7 +1019,7 @@ interface MixerStoreActions {
   resetDubSends: () => void;
   /** Clear every channel's performer dub role: an override belongs to one song. */
   resetDubRoles: () => void;
-  /** Clear every channel's insert chain (a new song starts with none; a .dbx restores its own). */
+  /** Clear inserts, sends, send buses and groups (a new song starts with none; a .dbx restores its own). */
   resetInsertEffects: () => void;
 }
 
@@ -986,6 +1034,9 @@ export interface MixerSnapshot {
    */
   master?: { volume: number };
   sendBuses?: Partial<SendBusState>[];
+  /** Absent in saves made before 2026-12-22: no groups, no compensation. */
+  groups?: Partial<MixerGroupState>[];
+  delayCompensation?: boolean;
 }
 
 type MixerStore = MixerStoreState & MixerStoreActions;
@@ -994,6 +1045,9 @@ function buildInitialState(): MixerStoreState {
   return {
     channels: defaultChannels(),
     sendBuses: defaultSendBuses(),
+    groups: [],
+    delayCompensation: false,
+    channelsWithoutSlot: [],
     domPanelVisible: false,
     isSoloing: false,
   };
@@ -1005,6 +1059,32 @@ export const useMixerStore = create<MixerStore>()(
     // updates happen immediately; only the Zustand state write is deferred
     // so React doesn't re-render 50+ subscribers on every mouse-move frame.
     const batch = createBatchedSet<MixerStore>(set as any);
+
+    /** The channels as they sound: their group's mute and solo folded in. */
+    const strips = (): { channels: readonly MixerChannelState[]; isSoloing: boolean } => {
+      const { channels, groups, isSoloing } = get();
+      return { channels: withGroupMutes(channels, groups), isSoloing };
+    };
+
+    /** Groups, outputs, sends and delay compensation into the audio graph. */
+    const applyRouting = (): void => applyToEngine(() => getToneEngine().applyMixerRouting(get()));
+
+    const chainOf = (state: MixerStoreState, t: MixerChainTarget): EffectConfig[] | undefined =>
+      t.kind === 'channel' ? state.channels[t.channel]?.insertEffects
+        : t.kind === 'group' ? state.groups.find((g) => g.id === t.id)?.insertEffects
+          : state.sendBuses[t.bus]?.effects;
+
+    /** An effect came, went or was switched: channels have a second copy in the engine's slots, and the delays may differ. */
+    const chainChanged = (t: MixerChainTarget): void => {
+      const compensating = get().delayCompensation;
+      if (compensating) applyRouting();
+      if (t.kind === 'channel' || compensating) scheduleWasmEffectRebuild();
+    };
+
+    const clearChain = (t: MixerChainTarget): void => {
+      const mgr = getChannelEffectsManager();
+      for (let i = mgr.getEffects(chainKey(t)).length - 1; i >= 0; i--) mgr.removeEffect(chainKey(t), i);
+    };
 
     return {
     ...buildInitialState(),
@@ -1018,7 +1098,7 @@ export const useMixerStore = create<MixerStore>()(
       applyToEngine(() => {
         getToneEngine().setMixerChannelVolume(ch, toDb(vol));
       });
-      const { channels, isSoloing } = get();
+      const { channels, isSoloing } = strips();
       forwardWasmChannelGain(ch, channels, isSoloing);
       // Batched store write
       batch(`ch${ch}-vol`, (state) => {
@@ -1044,11 +1124,11 @@ export const useMixerStore = create<MixerStore>()(
         state.channels[ch].muted = muted;
       });
       applyToEngine(() => {
-        const { channels: chans, isSoloing: soloing } = get();
-        const effectiveMute = isChannelSilenced(muted, chans[ch].soloed, soloing);
+        const { channels: chans, isSoloing: soloing } = strips();
+        const effectiveMute = isChannelSilenced(chans[ch].muted, chans[ch].soloed, soloing);
         getToneEngine().setChannelMute(ch, effectiveMute);
       });
-      const { channels: chans, isSoloing: soloing } = get();
+      const { channels: chans, isSoloing: soloing } = strips();
       forwardWasmChannelGain(ch, chans, soloing);
       forwardReplayerMuteMask(chans, soloing);
       syncMuteToPatternChannels();
@@ -1064,22 +1144,16 @@ export const useMixerStore = create<MixerStore>()(
           state.channels.forEach((c, i) => {
             if (i !== ch) c.soloed = false;
           });
+          for (const g of state.groups) g.soloed = false;
         }
         state.channels[ch].soloed = soloed;
-        // Invariant: isSoloing is true exactly when some channel is soloed.
-        state.isSoloing = state.channels.some((c) => c.soloed);
+        // Invariant: isSoloing is true exactly when some channel or group is soloed.
+        state.isSoloing = anythingSoloed(state.channels, state.groups);
       });
 
       // Recompute effective mutes for all channels based on solo state
-      const { channels, isSoloing } = get();
-      applyToEngine(() => {
-        channels.forEach((c, i) => {
-          const effectiveMute = isChannelSilenced(c.muted, c.soloed, isSoloing);
-          getToneEngine().setChannelMute(i, effectiveMute);
-        });
-      });
-      forwardAllWasmChannelGains(channels, isSoloing);
-      forwardReplayerMuteMask(channels, isSoloing);
+      get().reapplyAllMutes();
+      if (get().groups.length > 0) applyRouting();
       syncMuteToPatternChannels();
     },
 
@@ -1092,6 +1166,7 @@ export const useMixerStore = create<MixerStore>()(
           c.muted = false;
           c.soloed = false;
         });
+        for (const g of state.groups) { g.muted = false; g.soloed = false; }
         state.isSoloing = false;
       });
       // Apply to all engines
@@ -1101,14 +1176,15 @@ export const useMixerStore = create<MixerStore>()(
           getToneEngine().setChannelMute(i, false);
         });
       });
-      const { channels, isSoloing } = get();
+      if (get().groups.length > 0) applyRouting();
+      const { channels, isSoloing } = strips();
       forwardAllWasmChannelGains(channels, isSoloing);
       forwardReplayerMuteMask(channels, isSoloing);
       syncMuteToPatternChannels();
     },
 
     reapplyAllMutes(): void {
-      const { channels, isSoloing } = get();
+      const { channels, isSoloing } = strips();
       applyToEngine(() => {
         channels.forEach((c, i) => {
           const effectiveMute = isChannelSilenced(c.muted, c.soloed, isSoloing);
@@ -1134,79 +1210,127 @@ export const useMixerStore = create<MixerStore>()(
     },
 
     // Per-channel insert effects
-    addChannelInsertEffect(ch: number, effect: EffectConfig): void {
-      set((state) => {
-        if (ch < 0 || ch >= state.channels.length) return;
-        if (state.channels[ch].insertEffects.length >= 4) return;
-        state.channels[ch].insertEffects.push(effect);
-      });
-      // Apply to native audio engine + WASM isolation
-      getChannelEffectsManager().addEffect(ch, effect);
-      scheduleWasmEffectRebuild();
+    addChannelInsertEffect(channel, effect): void { get().addChainEffect({ kind: 'channel', channel }, effect); },
+    removeChannelInsertEffect(channel, effectIndex): void { get().removeChainEffect({ kind: 'channel', channel }, effectIndex); },
+    toggleChannelInsertEffect(channel, effectIndex): void { get().toggleChainEffect({ kind: 'channel', channel }, effectIndex); },
+    moveChannelInsertEffect(channel, from, to): void { get().moveChainEffect({ kind: 'channel', channel }, from, to); },
+    updateChannelInsertEffect(channel, effectIndex, updates): void { get().updateChainEffect({ kind: 'channel', channel }, effectIndex, updates); },
+
+    addChainEffect(t, effect): void {
+      const chain = chainOf(get(), t);
+      if (!chain || chain.length >= MAX_INSERT_EFFECTS) return;
+      set((state) => { chainOf(state, t)!.push(effect); });
+      void getChannelEffectsManager().addEffect(chainKey(t), effect);
+      chainChanged(t);
     },
 
-    removeChannelInsertEffect(ch: number, effectIndex: number): void {
-      set((state) => {
-        if (ch < 0 || ch >= state.channels.length) return;
-        state.channels[ch].insertEffects.splice(effectIndex, 1);
-      });
-      getChannelEffectsManager().removeEffect(ch, effectIndex);
-      scheduleWasmEffectRebuild();
+    removeChainEffect(t, effectIndex): void {
+      if (!chainOf(get(), t)?.[effectIndex]) return;
+      set((state) => { chainOf(state, t)!.splice(effectIndex, 1); });
+      getChannelEffectsManager().removeEffect(chainKey(t), effectIndex);
+      chainChanged(t);
     },
 
-    toggleChannelInsertEffect(ch: number, effectIndex: number): void {
+    toggleChainEffect(t, effectIndex): void {
+      if (!chainOf(get(), t)?.[effectIndex]) return;
       set((state) => {
-        if (ch < 0 || ch >= state.channels.length) return;
-        const fx = state.channels[ch].insertEffects[effectIndex];
-        if (fx) fx.enabled = !fx.enabled;
+        const fx = chainOf(state, t)![effectIndex];
+        fx.enabled = !fx.enabled;
       });
-      getChannelEffectsManager().toggleEffect(ch, effectIndex);
-      scheduleWasmEffectRebuild();
+      getChannelEffectsManager().toggleEffect(chainKey(t), effectIndex);
+      chainChanged(t);
     },
 
-    moveChannelInsertEffect(ch: number, fromIndex: number, toIndex: number): void {
+    moveChainEffect(t, fromIndex, toIndex): void {
+      const chain = chainOf(get(), t);
+      if (!chain?.[fromIndex] || !chain[toIndex]) return;
       set((state) => {
-        if (ch < 0 || ch >= state.channels.length) return;
-        const arr = state.channels[ch].insertEffects;
-        const [item] = arr.splice(fromIndex, 1);
-        if (item) arr.splice(toIndex, 0, item);
+        const arr = chainOf(state, t)!;
+        arr.splice(toIndex, 0, ...arr.splice(fromIndex, 1));
       });
-      getChannelEffectsManager().moveEffect(ch, fromIndex, toIndex);
-      scheduleWasmEffectRebuild();
+      getChannelEffectsManager().moveEffect(chainKey(t), fromIndex, toIndex);
+      chainChanged(t);
     },
 
-    updateChannelInsertEffect(ch: number, effectIndex: number, updates: Partial<EffectConfig>): void {
+    updateChainEffect(t, effectIndex, updates): void {
+      const before = chainOf(get(), t)?.[effectIndex];
+      if (!before) return;
+      if (updates.enabled !== undefined && updates.enabled !== before.enabled) get().toggleChainEffect(t, effectIndex);
+      if (updates.parameters === undefined && updates.wet === undefined) return;
       set((state) => {
-        if (ch < 0 || ch >= state.channels.length) return;
-        const fx = state.channels[ch].insertEffects[effectIndex];
-        if (!fx) return;
-        if (updates.parameters) {
-          fx.parameters = { ...fx.parameters, ...updates.parameters };
-        }
+        const fx = chainOf(state, t)![effectIndex];
+        if (updates.parameters) fx.parameters = { ...fx.parameters, ...updates.parameters };
         if (updates.wet !== undefined) fx.wet = updates.wet;
-        if (updates.enabled !== undefined) fx.enabled = updates.enabled;
       });
 
-      if (updates.enabled !== undefined) {
-        getChannelEffectsManager().toggleEffect(ch, effectIndex);
-        // Toggle changes which effects are active — needs rebuild
-        scheduleWasmEffectRebuild();
-      } else {
-        // Push parameter/wet changes to both engines in real-time
-        const state = get();
-        const effect = state.channels[ch]?.insertEffects[effectIndex];
-        if (effect) {
-          const cloned = structuredClone(effect) as EffectConfig;
-          getChannelEffectsManager().updateEffectParams(ch, effectIndex, cloned);
-          // Also update WASM routed effects (no rebuild needed for param changes)
-          try {
-            const mgr = getChannelRoutedEffectsManager();
-            if (mgr?.hasActiveSlots) {
-              mgr.updateEffectParams(ch, effectIndex, cloned);
-            }
-          } catch { /* manager not initialized yet */ }
-        }
+      // Push parameter/wet changes to both engines in real-time
+      const chain = chainOf(get(), t)!;
+      const cloned = structuredClone(chain[effectIndex]) as EffectConfig;
+      getChannelEffectsManager().updateEffectParams(chainKey(t), effectIndex, cloned);
+      if (t.kind === 'channel' && cloned.enabled) {
+        // The slot holds the enabled effects only.
+        const slotIndex = chain.slice(0, effectIndex).filter((fx) => fx.enabled).length;
+        try {
+          const mgr = getChannelRoutedEffectsManager();
+          if (mgr?.hasActiveSlots) mgr.updateEffectParams(t.channel, slotIndex, cloned);
+        } catch { /* manager not initialized yet */ }
       }
+      if (get().delayCompensation) chainChanged(t);
+    },
+
+    addGroup(): void {
+      const { groups } = get();
+      if (groups.length >= MAX_MIXER_GROUPS) return;
+      let id = 1;
+      while (groups.some((g) => g.id === id)) id++;
+      set((state) => {
+        state.groups.push({ id, name: `Group ${id}`, volume: 1, pan: 0, muted: false, soloed: false, insertEffects: [] });
+      });
+      applyRouting();
+    },
+
+    removeGroup(id): void {
+      if (!get().groups.some((g) => g.id === id)) return;
+      set((state) => {
+        state.groups = state.groups.filter((g) => g.id !== id);
+        for (const c of state.channels) if (c.outputGroup === id) c.outputGroup = null;
+        state.isSoloing = anythingSoloed(state.channels, state.groups);
+      });
+      applyRouting();
+      get().reapplyAllMutes();
+      scheduleWasmEffectRebuild();
+    },
+
+    updateGroup(id, updates): void {
+      if (!get().groups.some((g) => g.id === id)) return;
+      set((state) => {
+        if (updates.soloed) {
+          // Exclusive, as on the channels.
+          for (const g of state.groups) g.soloed = false;
+          for (const c of state.channels) c.soloed = false;
+        }
+        Object.assign(state.groups.find((g) => g.id === id)!, updates);
+        state.isSoloing = anythingSoloed(state.channels, state.groups);
+      });
+      applyRouting();
+      if (updates.muted === undefined && updates.soloed === undefined) return;
+      get().reapplyAllMutes();
+      syncMuteToPatternChannels();
+    },
+
+    setChannelOutput(ch, group): void {
+      const { channels, groups } = get();
+      if (!channels[ch] || (group !== null && !groups.some((g) => g.id === group))) return;
+      set((state) => { state.channels[ch].outputGroup = group; });
+      applyRouting();
+      get().reapplyAllMutes();
+      scheduleWasmEffectRebuild();
+    },
+
+    setDelayCompensation(on): void {
+      set((state) => { state.delayCompensation = on; });
+      applyRouting();
+      scheduleWasmEffectRebuild();
     },
 
     // Dub bus send — routes through the multi-output WASM worklet via
@@ -1418,28 +1542,15 @@ export const useMixerStore = create<MixerStore>()(
 
     // Send levels
     setChannelSendLevel(ch: number, sendIndex: number, level: number): void {
-      const clampedLevel = Math.max(0, Math.min(1, level));
-      set((state) => {
-        if (ch < 0 || ch >= state.channels.length) return;
-        if (sendIndex < 0 || sendIndex >= state.channels[ch].sendLevels.length) return;
-        state.channels[ch].sendLevels[sendIndex] = clampedLevel;
-      });
-
-      // Wire audio graph: connect channel output to send bus input
-      try {
-        const engine = getToneEngine();
-        const channelOutput = engine.getChannelOutputByIndex(ch);
-        if (!channelOutput) return;
-
-        const sendGain = getSendBusManager().getOrCreateSendGainForChannel(
-          ch, sendIndex, channelOutput.channel
-        );
-        if (sendGain) {
-          sendGain.gain.rampTo(clampedLevel, 0.05);
-        }
-      } catch {
-        // Engine not initialized yet — send levels will be applied when channels are created
-      }
+      const previous = get().channels[ch]?.sendLevels[sendIndex];
+      if (previous === undefined || !Number.isFinite(level)) return;
+      const clamped = Math.max(0, Math.min(1, level));
+      set((state) => { state.channels[ch].sendLevels[sendIndex] = clamped; });
+      applyToEngine(() => getSendBusManager().setSendLevel(ch, sendIndex, clamped));
+      if ((previous > 0) === (clamped > 0)) return;
+      // The first send gives the channel a path of its own in an engine that mixes itself; the last one gives it back.
+      if (get().delayCompensation) applyRouting();
+      scheduleWasmEffectRebuild();
     },
 
     // Send bus return controls
@@ -1460,82 +1571,14 @@ export const useMixerStore = create<MixerStore>()(
       try { getSendBusManager().setBusMute(busIndex, muted); } catch { /* engine not ready */ }
     },
 
-    addSendBusEffect(busIndex: number, effect: EffectConfig): void {
-      set((state) => {
-        if (busIndex < 0 || busIndex >= state.sendBuses.length) return;
-        state.sendBuses[busIndex].effects.push(effect);
-      });
-      getSendBusManager().addBusEffect(busIndex, effect);
-    },
-
-    removeSendBusEffect(busIndex: number, effectIndex: number): void {
-      set((state) => {
-        if (busIndex < 0 || busIndex >= state.sendBuses.length) return;
-        state.sendBuses[busIndex].effects.splice(effectIndex, 1);
-      });
-      getSendBusManager().removeBusEffect(busIndex, effectIndex);
-    },
-
-    setSendBusEffects(busIndex: number, effects: EffectConfig[]): void {
-      // Clear existing, then add all new effects
-      const bus = getSendBusManager();
-      const currentInfo = bus.getBusInfo();
-      if (busIndex < 0 || busIndex >= currentInfo.length) return;
-
-      // Remove all existing effects (reverse order)
-      for (let i = currentInfo[busIndex].effectCount - 1; i >= 0; i--) {
-        bus.removeBusEffect(busIndex, i);
-      }
-
-      set((state) => {
-        if (busIndex < 0 || busIndex >= state.sendBuses.length) return;
-        state.sendBuses[busIndex].effects = effects;
-      });
-
-      // Add new effects
-      for (const fx of effects) {
-        bus.addBusEffect(busIndex, fx);
-      }
-
-      // Auto-route: when loading a preset with effects, set all channels'
-      // send levels to 50% so the user hears the effect immediately.
-      // When clearing (empty effects), reset send levels to 0.
-      const autoLevel = effects.length > 0 ? 0.5 : 0;
-      const state = get();
-      for (let ch = 0; ch < state.channels.length; ch++) {
-        const current = state.channels[ch].sendLevels[busIndex] ?? 0;
-        // Only auto-route if currently at 0 (don't overwrite user adjustments)
-        if (effects.length > 0 && current > 0) continue;
-        // For clearing, always reset
-        if (effects.length === 0 && current === 0) continue;
-        get().setChannelSendLevel(ch, busIndex, autoLevel);
-      }
-    },
-
     // Effect presets — load a full effect chain onto a channel
     loadChannelInsertPreset(ch: number, effects: EffectConfig[]): void {
-      // Clear existing insert effects
-      const mgr = getChannelEffectsManager();
-      const existing = mgr.getEffects(ch);
-      for (let i = existing.length - 1; i >= 0; i--) {
-        mgr.removeEffect(ch, i);
-      }
-
-      set((state) => {
-        if (ch < 0 || ch >= state.channels.length) return;
-        state.channels[ch].insertEffects = [];
-      });
-
-      // Add new effects
-      for (const fx of effects) {
-        set((state) => {
-          if (ch < 0 || ch >= state.channels.length) return;
-          state.channels[ch].insertEffects.push(fx);
-        });
-        mgr.addEffect(ch, fx);
-      }
-      // Rebuild WASM isolation for the new effect chain
-      scheduleWasmEffectRebuild();
+      if (!get().channels[ch]) return;
+      const target: MixerChainTarget = { kind: 'channel', channel: ch };
+      clearChain(target);
+      set((state) => { state.channels[ch].insertEffects = []; });
+      for (const fx of effects) get().addChainEffect(target, fx);
+      chainChanged(target);
     },
 
     /**
@@ -1581,27 +1624,42 @@ export const useMixerStore = create<MixerStore>()(
     },
 
     /**
-     * Clear every channel's insert chain. Inserts sit on a channel index, so a
+     * Clear every insert chain, send and group. Inserts sit on a channel index, so a
      * song inherited the last song's: 2026-12-10 SWINGIN1.MON (3 tracks) held
      * four chains the retired channel-insert Auto FX had written, every track
      * went into an isolation slot and a master effect aimed at track 1 seemed
      * not to take it out of the mix.
      */
     resetInsertEffects(): void {
-      const had = get().channels.map((c, ch) => (c.insertEffects.length > 0 ? ch : -1)).filter((ch) => ch >= 0);
-      if (had.length === 0) return;
-      const mgr = getChannelEffectsManager();
-      for (const ch of had) {
-        for (let i = mgr.getEffects(ch).length - 1; i >= 0; i--) mgr.removeEffect(ch, i);
-      }
-      set((state) => {
-        for (const ch of had) state.channels[ch].insertEffects = [];
+      const { channels, groups, sendBuses, delayCompensation } = get();
+      const inUse = groups.length > 0 || delayCompensation
+        || channels.some((c) => c.insertEffects.length > 0 || c.sendLevels.some((l) => l > 0))
+        || sendBuses.some((b) => b.effects.length > 0 || b.muted || b.volume !== 1);
+      if (!inUse) return;
+      channels.forEach((c, channel) => {
+        if (c.insertEffects.length > 0) clearChain({ kind: 'channel', channel });
+        c.sendLevels.forEach((l, bus) => { if (l > 0) applyToEngine(() => getSendBusManager().setSendLevel(channel, bus, 0)); });
       });
+      sendBuses.forEach((b, bus) => {
+        if (b.effects.length > 0) clearChain({ kind: 'send', bus });
+        applyToEngine(() => { getSendBusManager().setBusVolume(bus, 1); getSendBusManager().setBusMute(bus, false); });
+      });
+      set((state) => {
+        for (const c of state.channels) { c.insertEffects = []; c.sendLevels = c.sendLevels.map(() => 0); c.outputGroup = null; }
+        state.sendBuses = defaultSendBuses();
+        state.groups = [];
+        state.delayCompensation = false;
+        state.isSoloing = anythingSoloed(state.channels, []);
+      });
+      applyRouting();
       scheduleWasmEffectRebuild();
     },
 
     loadMixerState(snapshot: MixerSnapshot): void {
+      get().resetInsertEffects(); // the outgoing chains leave the audio before the new ones come
       set((state) => {
+        state.groups = restoredGroups(snapshot.groups);
+        state.delayCompensation = snapshot.delayCompensation === true;
         // Merge saved channels over defaults (partial — older saves may lack newer fields)
         const defaults = defaultChannels();
         for (let i = 0; i < Math.min(snapshot.channels.length, state.channels.length); i++) {
@@ -1611,18 +1669,23 @@ export const useMixerStore = create<MixerStore>()(
           for (const k of Object.keys(saved)) {
             if (typeof (base as unknown as Record<string, unknown>)[k] === 'number' && !Number.isFinite(saved[k])) delete saved[k];
           }
-          state.channels[i] = { ...base, ...(saved as Partial<MixerChannelState>) };
+          const channel = { ...base, ...(saved as Partial<MixerChannelState>) };
+          channel.sendLevels = base.sendLevels.map((_, bus) => finite(channel.sendLevels?.[bus], 0));
+          channel.insertEffects = restoredChain(channel.insertEffects);
+          if (!state.groups.some((g) => g.id === channel.outputGroup)) channel.outputGroup = null;
+          state.channels[i] = channel;
         }
         if (snapshot.sendBuses) {
           const defaultBuses = defaultSendBuses();
           for (let i = 0; i < Math.min(snapshot.sendBuses.length, state.sendBuses.length); i++) {
-            state.sendBuses[i] = { ...defaultBuses[i < defaultBuses.length ? i : 0], ...snapshot.sendBuses[i] };
+            const bus = { ...defaultBuses[i], ...snapshot.sendBuses[i] };
+            state.sendBuses[i] = { ...bus, volume: finite(bus.volume, 1), effects: restoredChain(bus.effects) };
           }
         }
-        state.isSoloing = state.channels.some(c => c.soloed);
+        state.isSoloing = anythingSoloed(state.channels, state.groups);
       });
       // Apply loaded state to audio engine
-      const { channels, isSoloing } = get();
+      const { channels, isSoloing } = strips();
       applyToEngine(() => {
         const engine = getToneEngine();
         channels.forEach((c, i) => {
@@ -1635,6 +1698,22 @@ export const useMixerStore = create<MixerStore>()(
       forwardAllWasmChannelGains(channels, isSoloing);
       forwardReplayerMuteMask(channels, isSoloing);
       syncMuteToPatternChannels();
+
+      const loaded = get();
+      const fill = (target: MixerChainTarget): void => {
+        for (const fx of chainOf(loaded, target) ?? []) void getChannelEffectsManager().addEffect(chainKey(target), fx);
+      };
+      loaded.channels.forEach((c, channel) => {
+        fill({ kind: 'channel', channel });
+        c.sendLevels.forEach((l, bus) => { if (l > 0) applyToEngine(() => getSendBusManager().setSendLevel(channel, bus, l)); });
+      });
+      loaded.sendBuses.forEach((b, bus) => {
+        fill({ kind: 'send', bus });
+        applyToEngine(() => { getSendBusManager().setBusVolume(bus, b.volume); getSendBusManager().setBusMute(bus, b.muted); });
+      });
+      for (const g of loaded.groups) fill({ kind: 'group', id: g.id });
+      applyRouting();
+      scheduleWasmEffectRebuild();
     },
   };
   })

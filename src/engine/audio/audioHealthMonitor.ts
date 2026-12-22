@@ -23,6 +23,7 @@ import type { TrackerCell } from '@typedefs/tracker';
 import { OverloadWindow } from '@/lib/audio/audioOverload';
 import { SILENCE_GRACE_SEC, SilenceClock, judgeUnansweredNotes } from '@/lib/audio/playbackSilenceWatchdog';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
+import { withGroupMutes } from '@/lib/mixer/mixerRouting';
 import { getNoteTriggerLog } from '../debug/noteTriggerLog';
 import { createFinalOutputProbe, destinationFeeders, type FinalOutputProbe } from './destinationFeeders';
 import { PlaybackSilenceReader, playbackStatsOf, readEngineRender, type TransportReading } from './playbackSilenceReader';
@@ -69,8 +70,8 @@ function instrumentCanSound(id: number): boolean {
 }
 
 function channelCanSound(index: number): boolean {
-  const { channels, isSoloing } = useMixerStore.getState();
-  const ch = channels[index];
+  const { channels, groups, isSoloing } = useMixerStore.getState();
+  const ch = withGroupMutes(channels, groups)[index];
   return !ch || (ch.volume > 0 && !isChannelSilenced(ch.muted, ch.soloed, isSoloing));
 }
 

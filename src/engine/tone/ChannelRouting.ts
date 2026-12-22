@@ -4,6 +4,8 @@ import { isDevilboxSynth, type DevilboxSynth } from '@typedefs/synth';
 import { TrackerEnvelope } from '../TrackerEnvelope';
 import { getChannelEffectsManager } from '../ChannelEffectsManager';
 import { getChannelFilterManager } from '../ChannelFilterManager';
+import { getSendBusManager } from '../SendBusManager';
+import { AlignDelay } from './AlignDelay';
 import { connectAudio } from './connectAudio';
 import { endWorklet } from '../audio/endWorklet';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
@@ -44,6 +46,8 @@ export interface ChannelOutput {
   /** Post-delay join: delayed voices plus the channel's synth lane, into the effect chain. */
   join: Tone.Gain;
   channel: Tone.Channel;
+  /** Mixer delay compensation between `join` and the inserts. */
+  align: AlignDelay;
   /**
    * Post-fader waveform of the channel: the channel scope draws it and the
    * channel level is its RMS. It is the same 256-sample analyser a Tone.Meter
@@ -198,8 +202,8 @@ export function getRealtimeChannelLevels(state: ChannelMeterState, numChannels: 
  * added/removed dynamically without reconnecting external nodes.
  */
 /**
- * Mixer volume/pan set for channels whose chain is not built yet, applied when
- * it is. Setting a value used to BUILD the chain: the mixer re-applies all 16
+ * The mixer's volume/pan per channel: applied when a chain is built, and the
+ * volume again when a mute ends. Setting a value used to BUILD the chain: the mixer re-applies all 16
  * channels' state, so every song got 16 chains - input, Tone.Channel, meter,
  * effect chain and HPF/LPF each - processed every quantum, on a 4-channel MOD
  * about 150 nodes nobody used (2026-09-29 audio trace).
@@ -231,18 +235,49 @@ function stripDestinationsOf(ctx: ChannelRoutingContext): Map<number, Tone.Input
   return m;
 }
 
-/** Send a channel strip into `destination`, or back to the master input with null. */
-export function setChannelStripDestination(ctx: ChannelRoutingContext, channelIndex: number, destination: Tone.InputNode | null): void {
-  const routes = stripDestinationsOf(ctx);
-  const previous = routes.get(channelIndex) ?? ctx.masterInput;
-  const next = destination ?? ctx.masterInput;
+/**
+ * Where a strip goes without such an effect: its group bus, or a shared
+ * alignment delay. Absent means the master input.
+ */
+const baseDestinations = new WeakMap<ChannelRoutingContext['channelOutputs'], Map<number, Tone.InputNode>>();
+const alignSeconds = new WeakMap<ChannelRoutingContext['channelOutputs'], Map<number, number>>();
+
+function mapOf<T>(store: WeakMap<ChannelRoutingContext['channelOutputs'], Map<number, T>>, ctx: ChannelRoutingContext): Map<number, T> {
+  let m = store.get(ctx.channelOutputs);
+  if (!m) { m = new Map(); store.set(ctx.channelOutputs, m); }
+  return m;
+}
+
+function destinationOf(ctx: ChannelRoutingContext, channelIndex: number): Tone.InputNode {
+  return stripDestinationsOf(ctx).get(channelIndex) ?? mapOf(baseDestinations, ctx).get(channelIndex) ?? ctx.masterInput;
+}
+
+function reroute(ctx: ChannelRoutingContext, channelIndex: number, routes: Map<number, Tone.InputNode>, destination: Tone.InputNode | null): void {
+  const previous = destinationOf(ctx, channelIndex);
   if (destination) routes.set(channelIndex, destination);
   else routes.delete(channelIndex);
+  const next = destinationOf(ctx, channelIndex);
   if (previous === next) return;
   const out = ctx.channelOutputs.get(channelIndex);
   if (!out) return;
   try { out.channel.disconnect(previous); } catch { /* already gone with its effect */ }
   out.channel.connect(next);
+}
+
+/** The strip's mixer output: a group's input, or the master with null. */
+export function setChannelBaseDestination(ctx: ChannelRoutingContext, channelIndex: number, destination: Tone.InputNode | null): void {
+  reroute(ctx, channelIndex, mapOf(baseDestinations, ctx), destination);
+}
+
+/** Delay compensation of one strip, seconds. Kept for a strip built later. */
+export function setChannelAlignment(ctx: ChannelRoutingContext, channelIndex: number, seconds: number): void {
+  mapOf(alignSeconds, ctx).set(channelIndex, seconds);
+  ctx.channelOutputs.get(channelIndex)?.align.set(seconds);
+}
+
+/** Send a channel strip into `destination`, or back to its mixer output with null. */
+export function setChannelStripDestination(ctx: ChannelRoutingContext, channelIndex: number, destination: Tone.InputNode | null): void {
+  reroute(ctx, channelIndex, stripDestinationsOf(ctx), destination);
 }
 
 /**
@@ -304,11 +339,16 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
     connectAudio(chainOutput, filterInput);
     connectAudio(filterOutput, channel);
     channel.connect(scope);
-    channel.connect(stripDestinationsOf(ctx).get(channelIndex) ?? ctx.masterInput);
+    channel.connect(destinationOf(ctx, channelIndex));
     const dubTap = stripDubTapsOf(ctx).get(channelIndex);
     if (dubTap) channel.connect(dubTap);
 
+    const align = new AlignDelay(join, chainInput);
+    align.set(mapOf(alignSeconds, ctx).get(channelIndex) ?? 0);
+    getSendBusManager().attachSource('strip', channelIndex, channel);
+
     ctx.channelOutputs.set(channelIndex, {
+      align,
       input,
       voiceDelay,
       join,
@@ -323,7 +363,6 @@ export function getChannelOutput(ctx: ChannelRoutingContext, channelIndex: numbe
     if (pending) {
       if (pending.volumeDb !== undefined) channel.volume.value = pending.volumeDb;
       if (pending.pan !== undefined) channel.pan.value = pending.pan;
-      pendingMixOf(ctx).delete(channelIndex);
     }
   }
 
@@ -743,31 +782,38 @@ export function setChannelMute(ctx: ChannelRoutingContext, channelIndex: number,
   const channelOutput = ctx.channelOutputs.get(channelIndex);
   if (channelOutput) {
     channelOutput.channel.mute = muted;
+    // Tone's unmute restores what the volume read when the mute came: mid-ramp,
+    // or before a fader move made while muted.
+    const volumeDb = pendingMixOf(ctx).get(channelIndex)?.volumeDb;
+    if (!muted && volumeDb !== undefined) channelOutput.channel.volume.value = volumeDb;
   }
+}
+
+/** Short enough to feel direct, long enough not to click. */
+const MIX_RAMP_SEC = 0.02;
+
+function rampParam(param: { value: number; rampTo?: (value: number, seconds: number) => unknown }, value: number): void {
+  if (param.rampTo) param.rampTo(value, MIX_RAMP_SEC);
+  else param.value = value;
 }
 
 /** Sets the persistent mixer fader volume (dB) on the channel output.
  *  Unlike setChannelVolume (which affects active voice gains), this sets
  *  the channel's Tone.Channel node directly — persists across notes. */
 export function setMixerChannelVolume(ctx: ChannelRoutingContext, channelIndex: number, volumeDb: number): void {
-  const channelOutput = ctx.channelOutputs.get(channelIndex);
-  if (channelOutput) {
-    channelOutput.channel.volume.value = volumeDb;
-  } else {
-    const m = pendingMixOf(ctx);
-    m.set(channelIndex, { ...m.get(channelIndex), volumeDb });
-  }
+  const m = pendingMixOf(ctx);
+  m.set(channelIndex, { ...m.get(channelIndex), volumeDb });
+  const channel = ctx.channelOutputs.get(channelIndex)?.channel;
+  // Writing the volume of a muted Tone.Channel unmutes it; setChannelMute applies it later.
+  if (channel && !channel.mute) rampParam(channel.volume, volumeDb);
 }
 
 /** Sets the persistent mixer pan on the channel output (-1..1). */
 export function setMixerChannelPan(ctx: ChannelRoutingContext, channelIndex: number, pan: number): void {
-  const channelOutput = ctx.channelOutputs.get(channelIndex);
-  if (channelOutput) {
-    channelOutput.channel.pan.value = pan;
-  } else {
-    const m = pendingMixOf(ctx);
-    m.set(channelIndex, { ...m.get(channelIndex), pan });
-  }
+  const m = pendingMixOf(ctx);
+  m.set(channelIndex, { ...m.get(channelIndex), pan });
+  const channel = ctx.channelOutputs.get(channelIndex)?.channel;
+  if (channel) rampParam(channel.pan, pan);
 }
 
 /**
@@ -803,6 +849,8 @@ export function disposeChannelOutputs(ctx: ChannelRoutingContext): void {
   getChannelFilterManager().disposeAll();
 
   ctx.channelOutputs.forEach((channelOutput, channelIndex) => {
+    getSendBusManager().detachSource('strip', channelIndex);
+    channelOutput.align.dispose();
     try {
       channelOutput.scope.dispose();
     } catch (e) {

@@ -56,6 +56,7 @@ import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { HorizontalReveal } from '@components/ui/HorizontalReveal';
 import { InstrumentList } from '@components/instruments/InstrumentList';
 import { PatternLibraryDock } from './PatternLibraryPanel';
+import { MixerDock } from '@components/mixer/MixerPanel';
 import { MusicLineView } from '@/components/musicline/MusicLineView';
 import { DJPitchSlider } from '@components/transport/DJPitchSlider';
 import { PatternMinimap } from './PatternMinimap';
@@ -782,6 +783,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         )}
         <DockZone zone="right" />
       </div>
+      {!editorFullscreen && viewMode === 'tracker' && <MixerDock />}
       <DockZone zone="bottom" />
       </div>
 

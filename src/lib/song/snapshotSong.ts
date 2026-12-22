@@ -129,6 +129,8 @@ export function snapshotSong(): SavedSongFields {
     mixer: {
       channels: useMixerStore.getState().channels,
       sendBuses: useMixerStore.getState().sendBuses,
+      groups: useMixerStore.getState().groups,
+      delayCompensation: useMixerStore.getState().delayCompensation,
     },
     // Dub bus tuning (character preset + coloring params) and Auto Dub state
     ...dubSnapshot(),

@@ -19,6 +19,8 @@
  */
 
 import * as Tone from 'tone';
+import { MAX_ALIGN_DELAY_SEC, type SlotRoute } from '@/lib/mixer/mixerRouting';
+import { getSendBusManager } from '../SendBusManager';
 import type { EffectConfig } from '@typedefs/instrument';
 import { createEffect } from '../factories/EffectFactory';
 import { dubSendToGain, storedDubSendGains } from '@/lib/dub/dubSendCurve';
@@ -78,7 +80,17 @@ export interface PlannedIsolationSlot {
   inserts: EffectConfig[];
   /** Enabled master effects aimed at the channels. */
   routed: EffectConfig[];
+  /** Group, sends and delay compensation, when the mixer uses any. */
+  route?: SlotRoute;
 }
+
+/** The mixer routing a rebuild must follow; passed only while the mixer uses groups, sends or delay compensation. */
+export interface SlotRouting {
+  routes: ReadonlyMap<number, SlotRoute>;
+  groupInput(id: number): Tone.ToneAudioNode | null;
+}
+
+const NO_ROUTES: ReadonlyMap<number, SlotRoute> = new Map();
 
 /**
  * Which isolation slots a set of channel effects needs.
@@ -90,29 +102,35 @@ export interface PlannedIsolationSlot {
  * one slot is the right semantics and costs one libopenmpt module however many
  * channels it covers. Before this each channel took a slot and only the first
  * four had an effect ("Ambient Delay only works on 4 channels").
+ *
+ * A channel in a mixer group or with a send needs a slot even without effects;
+ * sends are per channel, so such a channel shares with none.
  */
 export function planIsolationSlots(
   channelEffects: ReadonlyMap<number, EffectConfig[]>,
   routedEffects: ReadonlyMap<number, EffectConfig[]>,
+  routes: ReadonlyMap<number, SlotRoute> = NO_ROUTES,
 ): PlannedIsolationSlot[] {
   const plan: PlannedIsolationSlot[] = [];
   const shared = new Map<string, PlannedIsolationSlot>();
-  for (const channelIndex of new Set([...channelEffects.keys(), ...routedEffects.keys()])) {
+  for (const channelIndex of new Set([...channelEffects.keys(), ...routedEffects.keys(), ...routes.keys()])) {
     const inserts = (channelEffects.get(channelIndex) ?? []).filter(e => e.enabled);
     const routed = (routedEffects.get(channelIndex) ?? []).filter(e => e.enabled);
-    if (inserts.length + routed.length === 0) continue;
+    const route = routes.get(channelIndex);
+    const needsPath = route !== undefined && (route.group !== null || route.sends);
+    if (inserts.length + routed.length === 0 && !needsPath) continue;
     const bit = 1 << channelIndex;
-    if (inserts.length > 0) {
-      plan.push({ channels: [channelIndex], channelMask: bit, inserts, routed });
+    if (inserts.length > 0 || route?.sends) {
+      plan.push({ channels: [channelIndex], channelMask: bit, inserts, routed, ...(route && { route }) });
       continue;
     }
-    const key = routed.map(e => e.id).join('\u0000');
+    const key = [route?.group ?? '', ...routed.map(e => e.id)].join('\u0000');
     const group = shared.get(key);
     if (group) {
       group.channels.push(channelIndex);
       group.channelMask |= bit;
     } else {
-      const slot: PlannedIsolationSlot = { channels: [channelIndex], channelMask: bit, inserts: [], routed };
+      const slot: PlannedIsolationSlot = { channels: [channelIndex], channelMask: bit, inserts: [], routed, ...(route && { route }) };
       shared.set(key, slot);
       plan.push(slot);
     }
@@ -202,6 +220,9 @@ interface IsolationSlot {
    */
   shapeStage: ChannelShapeStage | null;
   shapeOut: GainNode | null;
+  route: SlotRoute | undefined;
+  /** Delay compensation in front of the inserts and behind everything; disposed with the slot. */
+  delays: Tone.Delay[];
 }
 
 /** Sends a channel strip into a node, or back to the master input with null (ToneEngine.setChannelStripDestination). */
@@ -1085,12 +1106,13 @@ export class ChannelRoutedEffectsManager {
     channelEffects: Map<number, EffectConfig[]>,
     engine?: IsolationCapableEngine,
     routedEffects: ReadonlyMap<number, EffectConfig[]> = new Map(),
+    routing?: SlotRouting,
   ): Promise<void> {
     // One rebuild at a time. A rebuild is teardown + async effect creation +
     // slot assignment; two interleaved ones each tore down before the other
     // had stored its slots, so the overwritten slots' effects (a GuitarML
     // worklet each) were never disposed.
-    const run = this.rebuildQueue.then(() => this.rebuildExclusive(channelEffects, engine, routedEffects));
+    const run = this.rebuildQueue.then(() => this.rebuildExclusive(channelEffects, engine, routedEffects, routing));
     this.rebuildQueue = run.catch(() => undefined);
     return run;
   }
@@ -1102,6 +1124,7 @@ export class ChannelRoutedEffectsManager {
     channelEffects: Map<number, EffectConfig[]>,
     engine: IsolationCapableEngine | undefined,
     routedEffects: ReadonlyMap<number, EffectConfig[]>,
+    routing: SlotRouting | undefined,
   ): Promise<void> {
     console.log(`[ChannelRoutedEffects] rebuild() called with ${channelEffects.size} channels:`,
       [...channelEffects.entries()].map(([ch, fx]) => `ch${ch}: ${fx.length} effects (${fx.filter(e=>e.enabled).length} enabled)`));
@@ -1124,7 +1147,7 @@ export class ChannelRoutedEffectsManager {
     // stop) destroys the worklet's slot modules, never the effect nodes or
     // their connections, so re-posting the masks is all a play needs. Tearing
     // them down made every play start the channels' effects cold (2026-10-22).
-    if (this.reattachSlots(engine, workletNode, channelEffects, routedEffects)) return;
+    if (this.reattachSlots(engine, workletNode, channelEffects, routedEffects, routing?.routes)) return;
 
     let slotIdx = 0;
     // Sidechain-keyed effects in the slots, wired once every slot is assigned
@@ -1135,10 +1158,11 @@ export class ChannelRoutedEffectsManager {
     // Sidechain taps take free slots after the effects, so leave room for the
     // ones already asked for.
     const capacity = (engine.maxIsolationSlots?.() ?? DEFAULT_ISOLATION_SLOTS) - this.sidechainConsumers.size - this.shapeInserts.size;
-    const plan = planIsolationSlots(channelEffects, routedEffects);
+    const plan = planIsolationSlots(channelEffects, routedEffects, routing?.routes);
+    this.channelsWithoutSlot = plan.slice(Math.max(capacity, 0)).flatMap(p => p.channels);
     if (plan.length > capacity) {
       const dropped = plan.slice(Math.max(capacity, 0)).flatMap(p => p.channels).map(c => `ch${c + 1}`);
-      console.warn(`[ChannelRoutedEffects] Only ${Math.max(capacity, 0)} isolation slots available, no effects on ${dropped.join(', ')}`);
+      console.warn(`[ChannelRoutedEffects] Only ${Math.max(capacity, 0)} isolation slots available, no effects, sends or group on ${dropped.join(', ')}`);
     }
 
     // Create every slot's effects BEFORE any channel leaves the main mix.
@@ -1173,7 +1197,7 @@ export class ChannelRoutedEffectsManager {
           console.warn(`[ChannelRoutedEffects] Failed to create ${config.type}:`, e);
         }
       }
-      if (effectNodes.length > 0) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
+      if (effectNodes.length > 0 || planned.route) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
     }
 
     // From here to the end of the loop nothing awaits: old slots out, new in.
@@ -1224,24 +1248,37 @@ export class ChannelRoutedEffectsManager {
         ? assembleMasterFxGraph(routedNodes.map((node, i) => ({ node: node as Tone.ToneAudioNode, config: nodeConfigs[insertNodeCount + i] })), 0)
         : null;
       const chain: IsolationSlot['effectNodes'] = [...effectNodes.slice(0, insertNodeCount), ...(graph ? [graph.input] : [])];
-      const chainOut = graph ? graph.output : chain[chain.length - 1];
       // shortcut: a slot shared by several channels has no per-channel point, so their shape stays on the send; upgrade by giving each channel its own slot.
       const shapeOut = planned.channels.length === 1 ? audioContext.createGain() : null;
       const shapeStage = shapeOut ? new ChannelShapeStage(audioContext, outputGain, shapeOut, shapeOut.gain) : null;
       if (shapeStage) { const { kind, value } = this.getEffectiveChannelShape(planned.channels[0]); shapeStage.set(kind, value); }
+      const { route } = planned;
+      const delays: Tone.Delay[] = [];
+      const alignBy = (sec: number): Tone.Delay[] => {
+        if (sec <= 0) return [];
+        const delay = new Tone.Delay({ delayTime: Math.min(sec, MAX_ALIGN_DELAY_SEC), maxDelay: MAX_ALIGN_DELAY_SEC });
+        delays.push(delay);
+        return [delay];
+      };
       try {
-        connectAudio(shapeOut ?? outputGain, chain[0]);
-        for (let i = 0; i < chain.length - 1; i++) {
-          connectAudio(chain[i], chain[i + 1]);
-        }
-        connectAudio(chainOut, this.masterEffectsInput);
+        const destination = (route && route.group !== null && routing?.groupInput(route.group)) || this.masterEffectsInput;
+        const connectPath = (path: Parameters<typeof connectAudio>[0][]): void => {
+          for (let i = 0; i < path.length - 1; i++) connectAudio(path[i], path[i + 1]);
+        };
+        const intoChain = [shapeOut ?? outputGain, ...alignBy(route?.preDelay ?? 0), ...chain];
+        connectPath(intoChain);
+        // The master effect graph is already wired from its input to its output.
+        connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), destination]);
+        // Behind the inserts and in front of an aimed master effect, where the strip's own sends are.
+        const tap = insertNodeCount > 0 ? effectNodes[insertNodeCount - 1] : delays.length > 0 && route!.preDelay > 0 ? delays[0] : shapeOut ?? outputGain;
+        if (route?.sends) getSendBusManager().attachSource('slot', channelIndex, tap);
       } catch (e) {
         console.warn(`[ChannelRoutedEffects] Failed to wire the effects of ch${planned.channels.map(c => c + 1).join('+')}, channels back in the main mix:`, e);
         try { workletNode.disconnect(outputGain, outputIndex); } catch { /* */ }
         engine.removeIsolation(slotIdx);
         shapeStage?.dispose();
         try { shapeOut?.disconnect(); } catch { /* */ }
-        for (const n of [...effectNodes, ...(graph?.owned ?? [])]) { try { n.dispose(); } catch { /* */ } }
+        for (const n of [...effectNodes, ...(graph?.owned ?? []), ...delays]) { try { n.dispose(); } catch { /* */ } }
         continue;
       }
 
@@ -1268,6 +1305,8 @@ export class ChannelRoutedEffectsManager {
         graphNodes: graph?.owned ?? [],
         shapeStage,
         shapeOut,
+        route,
+        delays,
       };
 
       console.log(`[ChannelRoutedEffects] Slot ${slotIdx}: ch${planned.channels.map(c => c + 1).join('+')} → ${enabledEffects.map(e => e.type).join(' → ')} (mask=0x${channelMask.toString(16)}) via worklet output[${outputIndex}]`);
@@ -1303,7 +1342,7 @@ export class ChannelRoutedEffectsManager {
    */
   updateEffectParams(channelIndex: number, effectIndex: number, config: EffectConfig): void {
     const slot = this.slots.find(s => s && s.channels.includes(channelIndex));
-    if (!slot || effectIndex >= slot.effectNodes.length) return;
+    if (!slot || effectIndex < 0 || effectIndex >= slot.effectNodes.length) return;
 
     this.applyEffectUpdate(slot, effectIndex, config);
   }
@@ -1379,14 +1418,18 @@ export class ChannelRoutedEffectsManager {
     return this.slots.some(s => (s?.routedCount ?? 0) > 0);
   }
 
+  /** Channels whose effects, sends or group found no free slot at the last rebuild; they stay in the whole mix. */
+  channelsWithoutSlot: readonly number[] = [];
+
   private reattachSlots(
     engine: IsolationCapableEngine,
     workletNode: AudioWorkletNode,
     channelEffects: ReadonlyMap<number, EffectConfig[]>,
     routedEffects: ReadonlyMap<number, EffectConfig[]>,
+    routes: ReadonlyMap<number, SlotRoute> | undefined,
   ): boolean {
     if (this.slotsWorklet !== workletNode || this.sidechainTaps.size > 0 || this.sidechainConsumers.size > 0 || this.shapeInserts.size > 0) return false;
-    const wanted = planIsolationSlots(channelEffects, routedEffects);
+    const wanted = planIsolationSlots(channelEffects, routedEffects, routes);
     const built = this.slots.filter((s): s is IsolationSlot => s !== null);
     if (wanted.length === 0 || built.length !== wanted.length) return false;
     // A retarget changes only which channels a slot carries: compare the effects without their target.
@@ -1396,6 +1439,9 @@ export class ChannelRoutedEffectsManager {
       const slot = this.slots[i];
       const effects = [...w.inserts, ...w.routed];
       if (!slot) return false;
+      if (JSON.stringify(slot.route) !== JSON.stringify(w.route)) return false;
+      // A send tap belongs to one channel.
+      if (w.route?.sends && slot.channels[0] !== w.channels[0]) return false;
       if (effects.some(e => e.sidechainSource !== undefined || e.parameters?.sidechainSource !== undefined)) return false;
       if (untargeted(slot.effectConfigs) !== untargeted(effects)) return false;
     }
@@ -1414,6 +1460,7 @@ export class ChannelRoutedEffectsManager {
       if (engine.updateIsolationMask) engine.updateIsolationMask(slot.slotIndex, slot.channelMask);
       else engine.addIsolation(slot.slotIndex, slot.channelMask);
     }
+    this.channelsWithoutSlot = [];
     return true;
   }
 
@@ -1434,6 +1481,8 @@ export class ChannelRoutedEffectsManager {
         try { node.disconnect(); } catch { /* */ }
         try { node.dispose(); } catch { /* */ }
       }
+      if (slot.route?.sends) getSendBusManager().detachSource('slot', slot.channels[0]);
+      for (const delay of slot.delays ?? []) delay.dispose();
       slot.shapeStage?.dispose();
       try { slot.shapeOut?.disconnect(); } catch { /* */ }
       try { slot.outputGain.disconnect(); } catch { /* */ }

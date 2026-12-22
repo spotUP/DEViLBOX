@@ -9,11 +9,12 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Library, Mic } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Library, Mic, SlidersVertical } from 'lucide-react';
 import { useUIStore } from '@stores';
 import { useAudioStore, selectMasterFxSwitchOn } from '@stores/useAudioStore';
 import { masterFxButtonState } from '@/lib/audio/masterFxButtonState';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { useMixerStore } from '@stores/useMixerStore';
 import { usePatternLibraryStore } from '@stores/usePatternLibraryStore';
 import { useEditorControls } from '@hooks/views/useEditorControls';
 import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
@@ -78,6 +79,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const setMasterFxBypassed = useAudioStore(s => s.setMasterEffectsBypassed);
   const masterFxSwitchOn = useAudioStore(selectMasterFxSwitchOn);
   const libraryOpen = usePatternLibraryStore((st) => st.panelOpen);
+  const mixerOpen = useMixerStore((s) => s.domPanelVisible);
   const masterFx = masterFxButtonState(useAudioStore(s => s.masterEffects), modalOpen === 'masterFx', masterFxBypassed);
   const dialogOpen = useUIStore(s => s.dialogOpen);
   const closeDialogCommand = useUIStore(s => s.closeDialogCommand);
@@ -206,6 +208,20 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           >
             <Library size={12} />
             <span>Library</span>
+          </Button>
+        )}
+
+        {/* Mixer panel toggle (tracker view; a phone opens it from the panel bar) */}
+        {viewMode === 'tracker' && (
+          <Button
+            variant="compact"
+            onClick={() => useMixerStore.getState().toggleDomPanel()}
+            className={`h-6 border-transparent ${mixerOpen ? 'bg-dark-bgActive text-text-primary' : 'bg-dark-bgSecondary text-text-secondary hover:text-text-primary'}`}
+            title={mixerOpen ? 'Close the mixer' : 'Open the mixer'}
+            aria-pressed={mixerOpen}
+          >
+            <SlidersVertical size={12} />
+            <span>Mixer</span>
           </Button>
         )}
 

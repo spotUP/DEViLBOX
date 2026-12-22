@@ -31,6 +31,7 @@ import { songPartsOf, partChannelsAt, nextPartNote, songHasPart, type PartTarget
 import type { InstrumentConfig } from '@/types/instrument/defaults';
 import { useMixerStore } from '@/stores/useMixerStore';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
+import { withGroupMutes } from '@/lib/mixer/mixerRouting';
 
 /**
  * Rows per beat at the DEFAULT speed of 6 ticks/row. Kept for callers that
@@ -239,7 +240,7 @@ function liveParts(): { parts: SongParts; position: number } | null {
 /** Muted (or soloed out) channels: an echo lane stands in for its source only then (songParts aimable). */
 function silencedNow(): (ch: number) => boolean {
   const mixer = useMixerStore.getState();
-  return (ch) => { const c = mixer.channels[ch]; return !!c && isChannelSilenced(c.muted, c.soloed, mixer.isSoloing); };
+  return (ch) => { const c = withGroupMutes(mixer.channels, mixer.groups)[ch]; return !!c && isChannelSilenced(c.muted, c.soloed, mixer.isSoloing); };
 }
 
 /** Channels carrying `want` in the playing position, most notes first; an echo lane only while its source is muted or resting. */

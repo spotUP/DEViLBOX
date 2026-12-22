@@ -1,9 +1,8 @@
 /**
- * ChannelEffectsManager — Per-channel insert effects for the mixer.
+ * ChannelEffectsManager — the mixer's insert effect chains.
  *
- * Creates and manages audio effect chains per channel. Each channel can have
- * up to 4 insert effects. The effect chain is inserted between the channel's
- * output and the master bus.
+ * One chain per channel, group bus and send bus, each under the number
+ * `chainKey` (lib/mixer/mixerRouting) gives it.
  *
  * Architecture:
  *   instrument → channelGain → channelPan → [effect1 → effect2 → ...] → masterInput
@@ -14,16 +13,25 @@
 import * as Tone from 'tone';
 import type { EffectConfig } from '@typedefs/instrument';
 import { createEffect } from './factories/EffectFactory';
-import { applyEffectParametersDiff } from './tone/EffectParameterEngine';
+import { applyEffectParametersDiff, setEffectWet } from './tone/EffectParameterEngine';
+import { connectAudio } from './tone/connectAudio';
+import { MAX_INSERT_EFFECTS } from '@/lib/mixer/mixerRouting';
 
-export const MAX_CHANNEL_FX_SLOTS = 4;
+interface ChainEffect {
+  config: EffectConfig;
+  /** Null while the effect is still loading, or when it failed to load. */
+  node: Tone.ToneAudioNode | null;
+  enabled: boolean;
+}
+
+/** Native effects have no `disconnect` of their own; their output node does. */
+function unplug(node: Tone.ToneAudioNode): void {
+  const n = node as unknown as { disconnect?: () => void; output?: { disconnect(): void } };
+  try { if (n.disconnect) n.disconnect(); else n.output?.disconnect(); } catch { /* already disconnected */ }
+}
 
 interface ChannelFXChain {
-  effects: Array<{
-    config: EffectConfig;
-    node: Tone.ToneAudioNode;
-    enabled: boolean;
-  }>;
+  effects: ChainEffect[];
   input: Tone.Gain;
   output: Tone.Gain;
 }
@@ -51,16 +59,26 @@ class ChannelEffectsManager {
   }
 
   /**
-   * Add an effect to a channel's insert chain.
+   * Add an effect to a channel's insert chain. Its place is taken at once and
+   * the node joins when it has loaded, so effects keep the order they were
+   * added in, and a remove, move or toggle meanwhile acts on the right one.
    */
   async addEffect(channelIndex: number, config: EffectConfig): Promise<void> {
     const chain = this.getOrCreateChain(channelIndex);
-    if (chain.effects.length >= MAX_CHANNEL_FX_SLOTS) return;
+    if (chain.effects.length >= MAX_INSERT_EFFECTS) return;
 
+    const entry: ChainEffect = { config, node: null, enabled: config.enabled !== false };
+    chain.effects.push(entry);
     const node = await createEffect(config) as Tone.ToneAudioNode;
     if (!node) return;
+    if (!chain.effects.includes(entry)) { node.dispose(); return; }
 
-    chain.effects.push({ config, node, enabled: true });
+    setEffectWet(node, config.wet / 100);
+    entry.node = node;
+    // Edits made while it loaded.
+    const latest = entry.config;
+    entry.config = config;
+    if (latest !== config) this.updateEffectParams(channelIndex, chain.effects.indexOf(entry), latest);
     this.rebuildChainRouting(chain);
 
     // Wire sidechain source if this effect supports external sidechain input
@@ -78,8 +96,8 @@ class ChannelEffectsManager {
     if (!chain || effectIndex < 0 || effectIndex >= chain.effects.length) return;
 
     const removed = chain.effects.splice(effectIndex, 1)[0];
-    if (removed) {
-      try { removed.node.disconnect(); } catch { /* already disconnected */ }
+    if (removed?.node) {
+      unplug(removed.node);
       removed.node.dispose();
     }
     this.rebuildChainRouting(chain);
@@ -139,29 +157,16 @@ class ChannelEffectsManager {
   private rebuildChainRouting(chain: ChannelFXChain): void {
     // Disconnect everything
     try { chain.input.disconnect(); } catch { /* ok */ }
-    for (const fx of chain.effects) {
-      try { fx.node.disconnect(); } catch { /* ok */ }
-    }
+    for (const fx of chain.effects) if (fx.node) unplug(fx.node);
 
     // Build chain: input → [enabled effects] → output
-    const enabledEffects = chain.effects.filter(e => e.enabled);
-
-    if (enabledEffects.length === 0) {
-      // Direct passthrough
-      chain.input.connect(chain.output);
-      return;
+    let from: Tone.ToneAudioNode = chain.input;
+    for (const fx of chain.effects) {
+      if (!fx.enabled || !fx.node) continue;
+      connectAudio(from, fx.node);
+      from = fx.node;
     }
-
-    // Input → first effect
-    chain.input.connect(enabledEffects[0].node);
-
-    // Chain effects together
-    for (let i = 0; i < enabledEffects.length - 1; i++) {
-      enabledEffects[i].node.connect(enabledEffects[i + 1].node);
-    }
-
-    // Last effect → output
-    enabledEffects[enabledEffects.length - 1].node.connect(chain.output);
+    connectAudio(from, chain.output);
   }
 
   /**
@@ -183,15 +188,11 @@ class ChannelEffectsManager {
 
     const effect = chain.effects[effectIndex];
     const prevConfig = effect.config;
+    if (!effect.node) { effect.config = config; return; } // applied when it has loaded
 
     // Update wet if changed
     if (config.wet !== prevConfig.wet) {
-      const wetValue = config.wet / 100;
-      if ('wet' in effect.node && effect.node.wet instanceof Tone.Signal) {
-        effect.node.wet.rampTo(wetValue, 0.02);
-      } else if ('wet' in effect.node && typeof (effect.node as Record<string, unknown>).wet === 'number') {
-        (effect.node as Record<string, unknown>).wet = wetValue;
-      }
+      setEffectWet(effect.node, config.wet / 100);
     }
 
     // Compute changed parameters
@@ -248,9 +249,9 @@ class ChannelEffectsManager {
   disposeAll(): void {
     for (const chain of this.chains.values()) {
       for (const fx of chain.effects) {
-        try { fx.node.disconnect(); } catch { /* ok */ }
-        fx.node.dispose();
+        if (fx.node) { unplug(fx.node); fx.node.dispose(); }
       }
+      chain.effects = [];
       chain.input.disconnect();
       chain.output.disconnect();
       chain.input.dispose();
@@ -266,9 +267,9 @@ class ChannelEffectsManager {
     const chain = this.chains.get(channelIndex);
     if (!chain) return;
     for (const fx of chain.effects) {
-      try { fx.node.disconnect(); } catch { /* ok */ }
-      fx.node.dispose();
+      if (fx.node) { unplug(fx.node); fx.node.dispose(); }
     }
+    chain.effects = [];
     chain.input.disconnect();
     chain.output.disconnect();
     chain.input.dispose();
