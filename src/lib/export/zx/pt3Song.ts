@@ -755,8 +755,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       return sampleFor(ins, shift, forceEnv, n, slide, false, cut, undefined, r6, undefined, hz);
     }
     if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
-    if (cut && (tailSamples >= room.samples || samples.length >= MAX_SAMPLES || (room.keys && !room.keys.has(pk)))) return 0;
-    if (cut) tailSamples++;
+    // room holds the tails of the build without bends, so it does not know a bent tail; bentKeep has already given it a slot.
+    const tailKept = cut && bends;
+    if (cut && !tailKept && (tailSamples >= room.samples || samples.length >= MAX_SAMPLES || (room.keys && !room.keys.has(pk)))) return 0;
+    if (cut && !tailKept) tailSamples++;
     if (samples.length >= MAX_SAMPLES) { lossy.add(`samples past ${MAX_SAMPLES} (sample ${MAX_SAMPLES} reused)`); return MAX_SAMPLES; }
     add();
     if (vk) {

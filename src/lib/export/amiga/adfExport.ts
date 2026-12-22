@@ -19,6 +19,8 @@ import { isSoundMasterFormat } from '../../import/formats/SoundMasterParser';
 import { isTFMXFile } from '../../import/formats/TFMXParser';
 import { isSonixSynthInstr } from '../../import/formats/IffSmusParser';
 import { isSidMon1Format } from '../../import/formats/SidMon1Parser';
+import { isRJPFormat } from '../../import/formats/RichardJosephParser';
+import { isSunTronicV13Format } from '../../import/formats/SunTronicV13';
 import { romScrollText } from '../romScrollText';
 
 export interface AdfTemplateEntry {
@@ -87,6 +89,10 @@ export function adfTemplateFor(m: Uint8Array, filename?: string, manifest?: AdfM
   if (ascii(m, 0, 'DIGI Booster module')) return 'DIGI-Booster';
   if (['M.K.', 'M!K!', 'FLT4', '4CHN'].some((t) => ascii(m, 1080, t))) return 'PTK-Prowiz';
   if (m.length >= 4 && be32(m, 0) === 0x48e7fffe) return 'SUN-Tronic';
+  // SunTronic V1.3 (The Sun Machine): the module is its own DeliTracker custom player; its instr/ files fill the file table.
+  if (isSunTronicV13Format(m)) return 'SunTronic-V1.3';
+  // Richard Joseph Player: the .sng name is shared with other trackers, the RJPxSMOD header is not. The .ins file rides in the companion slot.
+  if (isRJPFormat(m)) return 'RichardJoseph_Player';
   if (m.length >= 2 && m[0] === 0x4e && m[1] === 0xf9) return 'CustomMade';
   // Anders 0land: "mpl" + version digit, then a bra.w into the embedded player.
   if (ascii(m, 0, 'mpl') && m[3] >= 0x30 && m[3] <= 0x39 && m[10] === 0x60 && m[11] === 0x00) return 'Anders_0land';
@@ -300,5 +306,5 @@ export async function adfAvailableForLiveSong(): Promise<boolean> {
   const native = await exportNativeFile();
   if (!native) return false;
   const manifest = await (await fetch(`${import.meta.env.BASE_URL}amiga-adf/manifest.json`)).json() as AdfManifest;
-  return adfTemplateFor(native.data, native.filename, manifest) !== null;
+  return (adfTemplateFor(native.data, native.filename, manifest) ?? '') in manifest.templates;
 }

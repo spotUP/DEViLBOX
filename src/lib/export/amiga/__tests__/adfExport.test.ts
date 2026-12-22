@@ -225,6 +225,29 @@ describe('modules with no magic test route by eagleplayer.conf names', () => {
   });
 });
 
+describe('templates for Dave Lowe New, Sound Player, Richard Joseph and SunTronic V1.3', () => {
+  // SJS.* is Scott Johnston's own Sound Player ("SoundPlayer (c) 1991 by Scott Johnston" in the player), so the sjs prefix belongs to that disk.
+  it.each([
+    ['dave-lowe-new/m-bison.dln', null, 'DaveLoweNew'],
+    ['scott-johnston/sjs.lemmings intro', 'scott-johnston/smp.lemmings intro', 'SoundPlayer'],
+    ['richard-joseph/cannon fodder (intro).sng', 'richard-joseph/cannon fodder (intro).ins', 'RichardJoseph_Player'],
+  ])('%s: module and companion fit the disk', async (p, comp, name) => {
+    const m = song(p), c = comp ? song(comp) : undefined;
+    const r = await buildAdf(m, p.split('/').pop()!, manifest, async (f) => tpl(f), c);
+    const e = manifest.templates[name];
+    expect(r.template).toBe(name);
+    expect(Buffer.from(r.data.subarray(e.moduleSlot.diskOffset, e.moduleSlot.diskOffset + m.length)).equals(Buffer.from(m))).toBe(true);
+    if (c) expect(Buffer.from(r.data.subarray(e.companionSlot!.diskOffset, e.companionSlot!.diskOffset + c.length)).equals(Buffer.from(c))).toBe(true);
+  });
+  it('a SunTronic V1.3 module takes its instr/ files in the file table', async () => {
+    const files = ['n-chord.x', 'th-snare1', 'th-bais', 'rausch'].map((n) => ({ name: `instr/${n}`, data: song(`tsm/ballblazer/instr/${n}`) }));
+    const r = await buildAdf(song('tsm/ballblazer/cust.ballblazer'), 'cust.ballblazer', manifest, async (f) => tpl(f), files);
+    const t = manifest.templates['SunTronic-V1.3'].companionTable!;
+    expect(r.template).toBe('SunTronic-V1.3');
+    expect(Buffer.from(r.data.subarray(t.nameDiskOffset, t.nameDiskOffset + 9)).toString('latin1')).toBe('n-chord.x');
+  });
+});
+
 describe('companion file table (Sonix: every .instr / .ss on one disk)', () => {
   // Synthetic template: module slot, a 64-byte companion slot, a 3-row table with 16-byte name slots.
   const entry: AdfTemplateEntry = {

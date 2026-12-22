@@ -12,6 +12,10 @@ with `lsof -p <pid> | grep -i adf`, then reads over IPC:
 and records the Paula mix with AUDIO_RECORD, giving per-second peak and RMS.
 --ref <wav> (e.g. `npx tsx tools/uade-audit/render-devilbox.ts <song> ref.wav`): onset-aligned whole-file
 RMS/peak delta in dB, both folded to mono as (L+R)/2.
+--paula-ref <log> (npx tsx tools/uade-audit/paula-log.ts <song> ref.log 24): every Paula register write of the disk
+against UADE's: same values, same order, same time to 12 ms, per channel. Prefer it to --ref, whose envelope
+correlation fails on correct disks: after a DMA stop the real Paula holds the last sample value (a DC level) where
+UADE goes to 0, and a flat or near-silent second has no envelope to correlate.
 Verdict PASS = PLAY seen, no crash crumb, DMA bit on in >=1 poll, WAV peak > 200 in each of the last 3 s.
 Results are stored per ADF name in test-data/adf-boot-check.json (resumable: finished PASS rows are
 skipped unless named with --only; --failed re-runs only non-PASS rows). The kill only targets the pid
@@ -158,12 +162,69 @@ def env_corr(a, sr, b, rsr):
 CRASH_CRUMBS = (b"ADRE", b"BUSE", b"PRIV", b"CHK ", b"TRPV", b"TRCE", b"UNIN", b"SPUR", b"ILVL", b"ILLG", b"DIV0", b"LINA")
 
 
-def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0, capture=8.0):
+def paula_writes(path, disk):
+    """{(channel, register): [(seconds, value)]}. Disk times are colour clocks and its pointer halves are hex."""
+    out, high = {}, {}
+    for line in open(path, errors="replace"):
+        m = re.match(r"([\d.]+) AUD([0-3])(LCH|LCL|LEN|PER|VOL) (\w+)$", line.strip())
+        if not m:
+            continue
+        t, c, reg = float(m[1]) / (3546895.0 if disk else 1.0), int(m[2]), m[3]
+        v = int(m[4], 16 if disk and reg in ("LCH", "LCL") else 10)
+        if reg == "LCH":
+            high[c] = v; continue
+        if reg == "LCL":
+            reg, v = "PTR", high.get(c, 0) << 16 | v
+        elif reg == "VOL":  # 7 bits count; UADE logs 64 as 63; a 68000 byte write puts the byte in both halves
+            v = min(v & 0x7F, 63)
+        out.setdefault((c, reg), []).append((t, v))
+    return out
+
+
+def paula_compare(ref_log, disk_log, seconds):
+    """Compare all writes of the first `seconds`. The disk's start-up writes (at most 5 per register) come first."""
+    ref, disk = paula_writes(ref_log, False), paula_writes(disk_log, True)
+    ref = {k: [w for w in v if w[0] < seconds] for k, v in ref.items()}
+    total = sum(len(v) for v in ref.values())
+
+    def differences(offset):
+        bad, ptr = [], {}
+        for key, want in sorted(ref.items()):
+            # A channel at volume 0 is silent: whatever the disk writes there before UADE's first write is start-up.
+            first = want[0][0] - 0.012 if want else 0
+            silent = not any(v for t, v in disk.get((key[0], "VOL"), []) if t - offset < first)
+            got = [(t - offset, v) for t, v in disk.get(key, []) if t - offset > (max(first, -0.06) if silent else -0.06)]
+            best = None
+            for skip in range(6):
+                miss = []
+                for i, (t, v) in enumerate(want):
+                    g = got[i + skip] if i + skip < len(got) else (None, None)
+                    same = g[0] is not None and abs(g[0] - t) <= 0.012 and (
+                        ptr.get(v, g[1]) == g[1] if key[1] == "PTR" else v == g[1])
+                    if not same:
+                        miss.append("AUD%d%s at %.3f s: UADE %s, disk %s at %s" % (key[0], key[1], t, v, g[1], g[0] and "%.3f" % g[0]))
+                if best is None or len(miss) < len(best[0]):
+                    best = (miss, skip)
+            if key[1] == "PTR" and not best[0]:  # one sample address on the disk per UADE address, on all channels
+                for i, (_, v) in enumerate(want):
+                    if ptr.setdefault(v, got[i + best[1]][1]) != got[i + best[1]][1]:
+                        best[0].append("AUD%dPTR: UADE address %d has two disk addresses" % (key[0], v))
+            bad += best[0]
+        return bad
+    starts = {round(disk[k][s][0] - v[0][0], 4) for k, v in ref.items() if v for s in range(6) if s < len(disk.get(k, []))}
+    if not total or not starts:
+        return {"writes": total, "bad": total, "first": "no Paula writes to compare"}
+    bad = min((differences(o) for o in starts), key=len)
+    return {"writes": total, "seconds": seconds, "bad": len(bad), "first": bad[0] if bad else None}
+
+
+def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0, capture=8.0, paula_ref=None):
     work = tempfile.mkdtemp(prefix="adfbc-")
     name = os.path.basename(adf)
     cfg, wav = os.path.join(work, "run.uae"), os.path.join(work, "rec.wav")
     open(cfg, "w").write("config_description=%s\nfloppy0=%s\n" % (purpose, os.path.abspath(adf)) + COMMON + CFG[target] + "".join(kv + "\n" for kv in extra.split(";") if kv))
-    p = subprocess.Popen([FORK, "-f", cfg, "-G", "--log"], stdout=open(wav + ".log", "w"), stderr=subprocess.STDOUT)
+    p = subprocess.Popen([FORK, "-f", cfg, "-G", "--log"], stdout=open(wav + ".log", "w"), stderr=subprocess.STDOUT,
+                         env=dict(os.environ, UPROUGH_CIALOG=wav + ".paula") if paula_ref else None)
     r = {"adf": name, "target": target, "pid": p.pid, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     try:
         sock = own_socket(p.pid)
@@ -213,6 +274,9 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
         r["peak_rms_per_s"] = per
         if ref:
             r["ref_delta"] = ref_delta(mono, sr, ref)
+        if paula_ref:
+            time.sleep(1)  # let the emulator write its log buffer out
+            r["paula"] = paula_compare(paula_ref, wav + ".paula", max(1, capture - 2))
         dma = any(int(x, 16) & 0xF for x in r["dmaconr"])
         loud = len(per) >= 3 and all(s["peak"] > 200 for s in per[-3:])
         # With --ref the tune may end before the window: judge by per-second envelope corr (>= 0.95 wherever the reference has audio).
@@ -228,6 +292,8 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
             why.append("min per-second corr %s at s%d < 0.95" % (min(cs), allc.index(min(cs))) if cs else "no judged second in the reference")
         elif not ref and not ok:
             why.append("last 3 s peak %s, need > 200 each" % [s["peak"] for s in per[-3:]])
+        if paula_ref and r["paula"]["bad"]:
+            why.append("%d of %d Paula writes differ, first: %s" % (r["paula"]["bad"], r["paula"]["writes"], r["paula"]["first"]))
         r["verdict"] = "FAIL" if why else "PASS"
         if why:
             r["fail_reason"] = "; ".join(why)
@@ -243,6 +309,8 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
             p.kill(); p.wait()
         if not keep_wav and not dump and os.path.exists(wav):
             os.remove(wav)
+        if os.path.exists(wav + ".paula"):
+            os.remove(wav + ".paula")
     return r
 
 
@@ -252,6 +320,7 @@ def main():
     ap.add_argument("--purpose", required=True, help="window title, e.g. 'DEViLBOX ADF agent N: boot check'")
     ap.add_argument("--target", choices=sorted(CFG))
     ap.add_argument("--ref", help="UADE.wasm reference WAV (single ADF)")
+    ap.add_argument("--paula-ref", help="UADE register log from tools/uade-audit/paula-log.ts (single ADF)")
     ap.add_argument("--only", help="ADF base name (with or without .adf)")
     ap.add_argument("--failed", action="store_true", help="re-run only rows that are not PASS")
     ap.add_argument("--manifest", default=MANIFEST, help="manifest.json to read targets from (e.g. a scratch rebuild copy)")
@@ -275,7 +344,7 @@ def main():
         if not a.only and not a.failed and old == "PASS":
             print("skip %s (PASS recorded)" % name); continue
         target = a.target or man.get(name, "a500")
-        r = check(adf, a.purpose, target, a.ref, a.keep_wav, a.cfg_extra, a.dump, a.dump_at, a.capture)
+        r = check(adf, a.purpose, target, a.ref, a.keep_wav, a.cfg_extra, a.dump, a.dump_at, a.capture, a.paula_ref)
         res[name] = r
         os.makedirs(os.path.dirname(RESULTS), exist_ok=True)
         json.dump(res, open(RESULTS, "w"), indent=1)

@@ -329,6 +329,15 @@ describe('furnaceToPt3', () => {
     expect(Buffer.from(released.module).equals(Buffer.from(furnaceToPt3(withRelease(100)).module))).toBe(false);
     expect(Buffer.from(furnaceToPt3(withRelease(101)).module).equals(Buffer.from(released.module))).toBe(true);
   });
+  it('gives a release tail with a pitch macro its free sample slot (remark_music)', () => {
+    // The slot count is taken on a build without bends, which does not know a bent tail: it lost its bend, or the note was cut, with slots free.
+    const mod = Object.assign(tinyModule(), { instruments: [{ macros: [
+      { code: 0, length: 4, loop: -1, release: 1, delay: 0, speed: 1, data: [15, 15, 8, 4] },
+      { code: 4, length: 4, loop: -1, release: 1, delay: 0, speed: 1, data: [0, 0, 200, 400] },
+    ] }] });
+    (mod.patterns.get('0_0_0') as unknown as { rows: { note: number }[] }).rows[2].note = 102;
+    expect(furnaceToPt3(mod).lossy.filter((x) => /note cut|dropped/.test(x))).toEqual([]);
+  });
   it('starts the release tail sample on the held step, which Furnace replays on the first released tick', () => {
     // macroInt.cpp doMacro: val = val[pos++] re-reads the release step before moving on, so the tail is 15, 8, 4, not 8, 4.
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 4, loop: -1, release: 1, delay: 0, speed: 1, data: [15, 15, 8, 4] }] }] });

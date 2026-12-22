@@ -99,3 +99,29 @@ Per-tick writes, NSFe (check copy with the `time` chunk) against the committed-i
 | Future_Re-ference | fme7, banked, DPCM banks | 10,678 | 470, first at 10,213 (the host restart above) |
 
 In Future_Re-ference each 8 KB DPCM bank n was mapped to 4 KB pages 2n and 2n+1.
+
+## 2026-12-22, agent rom5 (updates rows PT3, Amiga formats, tsm / dave-lowe-new / scott-johnston / richard-joseph above)
+
+Amiga disks: 112 templates, all rebuilt after the linker order fix in build_adf.py; staleness check OK. New: DaveLoweNew, RichardJoseph_Player, SunTronic-V1.3; SoundPlayer (scott-johnston) rebuilt.
+
+`tools/adf-boot-check.py --paula-ref` compares every pointer, length, period and volume write of the disk with UADE (log from `tools/uade-audit/paula-log.ts`), first 18 s, 12 ms tolerance. DMACON is not compared. One song per disk:
+
+| Disk | Writes | Differ |
+|---|---|---|
+| DaveLoweNew | 4,660 | 0 |
+| SoundPlayer | 8,616 | 0 |
+| RichardJoseph_Player | 7,380 | 0 |
+| SunTronic-V1.3 | 11,476 | 0 |
+| DaveLowe | 1,430 | 0 |
+| Maximum_Effect | 3,320 | 0 |
+| SIDMon1.0 (A1200) | 6,185 | 0 |
+| Oktalyzer | 10,588 | 324 to 395 between runs |
+
+- Oktalyzer: the length register of the two mixed channels (2 and 3) differs by one word. The template published before gives 324 too, so the rebuild is not the cause. Cause not traced.
+- The other 104 rebuilt templates were not booted after the rebuild.
+- The old envelope check failed DaveLoweNew because Paula holds the last sample value after a DMA stop and UADE returns to 0. The song itself was right.
+- Too large for the disk slots: 4 dave-lowe-new songs (over 229,376 bytes), 5 richard-joseph .ins files, tsm instrument sets over 180,224 bytes.
+
+ZX PT3: in remark_music a release tail with a pitch macro lost its free sample slot. 5 cut tails before, 0 after; Vectrex_Torture, Drifting in Colour, AyMate and demoscenetypebeat keep the same size and losses. Drifting in Colour and Vectrex_Torture are at the PT3 limits (31 samples, 15 ornaments, 16 KB). The vibrato drift is the 64-frame sample limit. tools/zx-pt3-check.ts was not run: it needs Furnace.app, which is not installed.
+
+AdLib CMF, LAA, EDL, ROL: committed earlier (fbc6e7cf5b, d3a2522f4a).

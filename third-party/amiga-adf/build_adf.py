@@ -372,6 +372,8 @@ def package(a, player, asm, target, native):
 
     inc = ['-I', HERE, '-I', os.path.join(HERE, 'score'), '-I', stage,
            '-I', os.path.join(UADE_ROOT, 'amigasrc', 'score')]
+    # input_sdk.s reaches its (data) with 16-bit pc-relative code: keep the two side by side. Behind the score the
+    # distance passes 32 KB; vasm before 2.0f wrapped it silently and the keyboard state landed outside the image.
     ld = os.path.join(stage, 'adf.ld')
     open(ld, 'w').write(f"""MEMORY {{
   chipram : org = 0x{CHIP_BASE:X}, len = 0x{CHIP_END - CHIP_BASE:X}
@@ -379,7 +381,7 @@ def package(a, player, asm, target, native):
 }}
 SECTIONS {{
   chip : {{ *(uadechip) . = ALIGN(4); _chip_end = .; }} > chipram
-  image : {{ *(code) *(text) *(CODE) *(uadesoundcore) *(data) *(DATA) *(uadedata) . = ALIGN(512); _img_end = .; }} > imgram
+  image : {{ *(code) *(data) *(text) *(CODE) *(uadesoundcore) *(DATA) *(uadedata) . = ALIGN(512); _img_end = .; }} > imgram
   bss : {{ *(uadelowbss) *(uadeany) *(uadestack) *(BSS) . = ALIGN(4); _bss_end = .; }} > imgram
 }}
 """)

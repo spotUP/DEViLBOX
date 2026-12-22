@@ -2,7 +2,7 @@
   "templates": {
     "AM-Composer": {
       "adf": "AM-Composer.adf",
-      "adfSha256": "21e3437944599c3715ef3dbb366140fcf3ba646a921e0d0d052111d23ab5fee9",
+      "adfSha256": "ba3d4984c16778220e0cea9ea334a2c87ecdefb3783b572fc977b4f38727ff2e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -49,7 +49,7 @@
         "bytes": 145210
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "81fd19d25d2e5813f314fe54f2f88606926204825e364b3467e56f74c3c34f0b"
       },
       "prefixes": [
@@ -58,7 +58,7 @@
     },
     "AProSys": {
       "adf": "AProSys.adf",
-      "adfSha256": "978956d36f81e089800d236bca80e95541f36de9a12eb8d673ff30a509202116",
+      "adfSha256": "e063058bfcf41658b2ca27236289cb55a04a84e872cf61a7dd24e9bfd39725f6",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -105,7 +105,7 @@
         "bytes": 1890
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "9385d3bae2d6908ef2ee43dc284db6f81d28e1e9f0d8488cb520788890eb8e65"
       },
       "prefixes": [
@@ -114,7 +114,7 @@
     },
     "AbyssHighestExperience": {
       "adf": "AbyssHighestExperience.adf",
-      "adfSha256": "11d49e832badf5bb39a02eddb7f0c4cc616a9c99be4bfa879f97eb40ae3a4ce4",
+      "adfSha256": "eead277d357289136672a4d8f8d6515a1e52e70068c7ee63f5609aa2bf955887",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -161,7 +161,7 @@
         "bytes": 26327
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "ce55646788639b86811063178613a5b31f783a325dbc60919cfc9596143d3db0"
       },
       "prefixes": [
@@ -171,7 +171,7 @@
     },
     "ActionAmics": {
       "adf": "ActionAmics.adf",
-      "adfSha256": "1ca425e152896bab2dda1132e4131ef942a57e7eb07d4423c56cc05d6523ed71",
+      "adfSha256": "dd51bf7bd1bb896a41766b66c2baf7751cefa7f4b8c44fe1778406c5df8cd78a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -218,7 +218,7 @@
         "bytes": 140880
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "cedf7487f4b42085fac61d143f63b424dd2f932d9746527fa466467750c380bd"
       },
       "prefixes": [
@@ -227,7 +227,7 @@
     },
     "Anders_0land": {
       "adf": "Anders_0land.adf",
-      "adfSha256": "d06d7e226b240187fe2669832a80c8953058c169693cc03a056e2f86fdc5978f",
+      "adfSha256": "cc861c3d5c192ea5f2a4757bf3cd9d603cce753bc1c81a8d3b22685a8f0ddf82",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -274,7 +274,7 @@
         "bytes": 3036
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "3e58a705b80e61ceb42c2e17e7c4a1f95ae829125267b041fcd434877b416b0a"
       },
       "prefixes": [
@@ -283,7 +283,7 @@
     },
     "ArtAndMagic": {
       "adf": "ArtAndMagic.adf",
-      "adfSha256": "94f8777bbd2f2bc9ec8449fb47bffabb91eee6918c90c51304990cec54cf63f3",
+      "adfSha256": "f056422272d5220a07f7ed894e31bf38e0e3c37089e39c17dbb074eeeef3a93c",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -330,7 +330,7 @@
         "bytes": 57522
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "c89661bc4b22bb5c05ae8f69321da6bdb54d59d21ae87453689ca3f056ed36ae"
       },
       "prefixes": [
@@ -339,7 +339,7 @@
     },
     "ArtOfNoise-4V": {
       "adf": "ArtOfNoise-4V.adf",
-      "adfSha256": "02b005ba412896ffee75e4525189c9fb053aebec195f28e855bd9675d3f0308d",
+      "adfSha256": "8cb0841d35f3d11837463a16b74a550b295b7472075a640e4d18277aee385a54",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -386,7 +386,7 @@
         "bytes": 63356
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "5da857dab93a7f3d5c7570468c7076b48b5ae19b242d12788c7f004d0250f873"
       },
       "prefixes": [
@@ -396,7 +396,7 @@
     },
     "Ashley_Hogg": {
       "adf": "Ashley_Hogg.adf",
-      "adfSha256": "38402885d2a7e47cc483fe5ced74a9109368b8318533fb668591040f7da388ae",
+      "adfSha256": "64f56abcf201cbc8bf48a7532f40387c48d6648327dd3b29653dad7bc0296e46",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -443,7 +443,7 @@
         "bytes": 38444
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "80949d8cbfea483bf1b7e37d9fcc0d01189cd7e16e17cf09bf2173bd5c869443"
       },
       "prefixes": [
@@ -452,7 +452,7 @@
     },
     "AudioSculpture": {
       "adf": "AudioSculpture.adf",
-      "adfSha256": "edbdeb6faa6224b1dc899684e70bde2011906d9530cfa7a9c56713be7585be4f",
+      "adfSha256": "de1a3cabe7ab87ad4f3846a447dd159eb99b84788a7524727cb9e172d6eee146",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -508,7 +508,7 @@
         "bytes": 6204
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "2eb9551384c6eaaaacb87e1ac2ee726ccb096653f9c76bd55f9e6e0919b88d95"
       },
       "prefixes": [
@@ -518,7 +518,7 @@
     },
     "BeathovenSynthesizer": {
       "adf": "BeathovenSynthesizer.adf",
-      "adfSha256": "495d9c1c66246667e362c39548f8401cca487a4b858c9200e1849756b707b9bb",
+      "adfSha256": "e1f7df896f5020dde5a0126fbfad5dfec108f70f36607338e0a7e8394356a684",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -565,7 +565,7 @@
         "bytes": 22264
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "8f2ea3e1681e89dde07583ca2835670722c86e420fc61ee8544aee5f581e1461"
       },
       "prefixes": [
@@ -574,7 +574,7 @@
     },
     "BenDaglish": {
       "adf": "BenDaglish.adf",
-      "adfSha256": "890104cfdad590a389724c14593db1853b17cfcb73441ba263342856f42a42f9",
+      "adfSha256": "477796c4a1846d27cc47c39249f64785885394830ea54c163a0c0a8872a48839",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -621,7 +621,7 @@
         "bytes": 63200
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "585f3910710270470e6fe9d370bc650f627aa25f15de5eb69dea6e4bbbe58935"
       },
       "prefixes": [
@@ -630,7 +630,7 @@
     },
     "BenDaglish-SID": {
       "adf": "BenDaglish-SID.adf",
-      "adfSha256": "13520e02b643879e0acff63f858ae05760d67ba4f77b11855b8ce5f222499cf5",
+      "adfSha256": "36095e153cad0ef74bbb92b159ee0ace836fd1ab7fa6aa59b95b09f53dae1245",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -677,7 +677,7 @@
         "bytes": 8352
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "c8f58610d481c28f85579f8b01af941ab5136af2160980fa63051e95a0c619a9"
       },
       "prefixes": [
@@ -686,7 +686,7 @@
     },
     "ChipTracker": {
       "adf": "ChipTracker.adf",
-      "adfSha256": "d99fc4acec8ef8e27ceea28658eb4dc5fe7f99e9d4231c6da104a3501533393e",
+      "adfSha256": "2ad9d68a2a0e90d57fdace0be57889bef45eb048eca41c532ed8f7f5bb474321",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -733,7 +733,7 @@
         "bytes": 9016
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "a2f2aa49e74ff36956548abeaf36753acced51be9d42df6efd6dca48c7eaf7cc"
       },
       "prefixes": [
@@ -742,7 +742,7 @@
     },
     "CoreDesign": {
       "adf": "CoreDesign.adf",
-      "adfSha256": "84b842a38c40d726f34ce67369122feef08a26ee86395afd9fedbedb2fac97ac",
+      "adfSha256": "02a405cce0c757e3cc9d1bdac88ab38d25ffdf8730ac7999f21ce2de8ff8dd25",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -789,7 +789,7 @@
         "bytes": 156532
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "bcb2294a92023d97bb322e2bf8ec0700ae94a17cf059f34ec9af5e7958795fd6"
       },
       "prefixes": [
@@ -798,7 +798,7 @@
     },
     "CustomMade": {
       "adf": "CustomMade.adf",
-      "adfSha256": "1d4f69bd49a64cc49588f4bd7921ab7d59f80a9b5a42b62636a100359e34bc1a",
+      "adfSha256": "4b681d9c89d8a91c20d198e2c16905fcaf87f8e0b469864b9856b152c5c9750f",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -845,7 +845,7 @@
         "bytes": 11368
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "170b379f48461877ddcee732338668f3a6c900eadfe08bee119f8fd2af161e49"
       },
       "prefixes": [
@@ -856,7 +856,7 @@
     },
     "DIGI-Booster": {
       "adf": "DIGI-Booster.adf",
-      "adfSha256": "a3fdba0141aec03616ca5265818d8a44826a44ddb3a1f630d976ac7009142c52",
+      "adfSha256": "ef4c454db50324b43f5c4b74048813f8f0ff5b17bd2acba9c88e986b5ee638bb",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -903,7 +903,7 @@
         "bytes": 521656
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "485b77266dba0b59f5f71de1beabde89c6396dc0e203f50ee38e068b9683f133"
       },
       "prefixes": [
@@ -913,7 +913,7 @@
     },
     "DaveLowe": {
       "adf": "DaveLowe.adf",
-      "adfSha256": "8a1179729352adeed329c3640e73fb767e537b2e3c756bf60c27071dbf932d0d",
+      "adfSha256": "e9c78810fa291147cf379732b1eec85edaade1d15e993a4a799fb2c53f8f8cbc",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -960,16 +960,72 @@
         "bytes": 122564
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "b77bea3bd4732607e7aaa4ca9cd48057654d5b2fff55b58ab0365b2f84d2409b"
       },
       "prefixes": [
         "dl"
       ]
     },
+    "DaveLoweNew": {
+      "adf": "DaveLoweNew.adf",
+      "adfSha256": "e84c35bc699987e901826d7f5d3f1c1ef2a35b54facfe8a7187467a3994d95de",
+      "target": "a500",
+      "cpu": "68000",
+      "moduleSlot": {
+        "diskOffset": 48640,
+        "maxBytes": 229376
+      },
+      "moduleLengthWord": {
+        "diskOffset": 48636,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "authorSlot": {
+        "diskOffset": 278525,
+        "bytes": 29,
+        "note": "ASCII, space padded; drawn after BY on row 2, all blanks = no BY line"
+      },
+      "scrollSlot": {
+        "diskOffset": 278555,
+        "bytes": 192,
+        "note": "ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended"
+      },
+      "titleSlot": {
+        "diskOffset": 278496,
+        "bytes": 29,
+        "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
+      },
+      "chipArenaBytes": 409524,
+      "memory": {
+        "IMG_BASE": "0xC18000",
+        "IMG_LEN": "0x44400",
+        "IMG_DISK": "0x400",
+        "BSS_BASE": "0xC5C400",
+        "BSS_LEN": "0x21BB8",
+        "CHIP_BASE": "0x1C000",
+        "CHIP_LEN": "0x63FB4",
+        "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 119728,
+        "chipPool": 110256
+      },
+      "provenWith": {
+        "name": "m-bison.dln",
+        "bytes": 21547
+      },
+      "sources": {
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
+        "player": "9a4a46d1acd9c092dff189df0edd2bbf17a9568914e9fba06b9bd3bc4c26ccf2"
+      },
+      "prefixes": [
+        "dln"
+      ]
+    },
     "DavidHanney": {
       "adf": "DavidHanney.adf",
-      "adfSha256": "ddfa62a874e6a50fe4af3a310489aac4f8d33a32a0fe6c1d52eba18504a6d79a",
+      "adfSha256": "0334ed2be0e367aab12642f20eda5e9b7d8f8b6b15c74f2a46aa0370bf7f1244",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1016,7 +1072,7 @@
         "bytes": 3402
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "1691e2912938304d52713afd162f01836b3e6fed92a786c88af92485c3ac2e3f"
       },
       "prefixes": [
@@ -1025,7 +1081,7 @@
     },
     "DavidWhittaker": {
       "adf": "DavidWhittaker.adf",
-      "adfSha256": "0ec8edcafc6ea07e907fc2f1eb2719a060c79c5c585493dbd1973b9868df0846",
+      "adfSha256": "bfa39da258b13891a596c41fdf0b7f01f83b367c58a68867bb4cd27b45dcf889",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1072,7 +1128,7 @@
         "bytes": 45810
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "f2b0eeb0d4152b07d1e9db8eab078e656da297a5513dd8f5f7864a7f35f51845"
       },
       "prefixes": [
@@ -1082,7 +1138,7 @@
     },
     "DeltaMusic1.3": {
       "adf": "DeltaMusic1.3.adf",
-      "adfSha256": "71ecf94d945511b4c1f8a35e694e56bb9fc0b984304a23907224e985b9efcb79",
+      "adfSha256": "0b244647a6b5befb25df43614a20f40572b3a9f695e42f57a24a848e9a59c5ca",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1129,7 +1185,7 @@
         "bytes": 10692
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "52cf7dbf8320f20931a88344aa687a4d6a60f529232d19453b5eb61111f0856e"
       },
       "prefixes": [
@@ -1140,7 +1196,7 @@
     },
     "DeltaMusic2.0": {
       "adf": "DeltaMusic2.0.adf",
-      "adfSha256": "061ffd0e363a48baa6dc8b0f544a54ac44c04732af4e8f4496741a09d5dd08dd",
+      "adfSha256": "8b2398e17374b1bbe0f9ba5b51b34a4c4b1a80b1015113d9bbed9be8b860bc4e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1187,7 +1243,7 @@
         "bytes": 20922
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "90b92efe40439d66458d438a233935aeec118dce54cd5b52325c4f55fa1124f5"
       },
       "prefixes": [
@@ -1197,7 +1253,7 @@
     },
     "Desire": {
       "adf": "Desire.adf",
-      "adfSha256": "ec5148ac1cd974b821e859ad0c9d47349dfa53958563a8eb58d277b2439507bf",
+      "adfSha256": "b01956193719673fad047ca342b2ba4ea805aae7189d5b5a070b6bb563926571",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1244,7 +1300,7 @@
         "bytes": 87852
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "30afeb818559561504a9c5a765e45d6d477287ea4f2a0ff26e1b9f4c06729d93"
       },
       "prefixes": [
@@ -1253,7 +1309,7 @@
     },
     "DigitalSoundStudio": {
       "adf": "DigitalSoundStudio.adf",
-      "adfSha256": "efa50a18369c3314bbfbcef8243fc68731decaaf35ceb4b4d5c680c82c41979a",
+      "adfSha256": "ee3c4893a34749b0c9c876b9a1251e0ab9c97c6f625f444f86b7f98d68aab1bf",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1300,7 +1356,7 @@
         "bytes": 131252
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "57e1efe89779580e38384b1ec5f2d392bebd7657c90932961777d0319176b07c"
       },
       "prefixes": [
@@ -1309,7 +1365,7 @@
     },
     "DynamicSynthesizer": {
       "adf": "DynamicSynthesizer.adf",
-      "adfSha256": "700b618713968194569fb3650fd37b933fbc1c6f34a4da784337355fb4ab2674",
+      "adfSha256": "04e68c0230334481a37c565ae137e3fd2733ffebad5e0b6ca69fc040248d638d",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -1356,7 +1412,7 @@
         "bytes": 14096
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "d992f5d2d9a9b315bf718af6f45cb93de49208e89a34453caba841d44b223509"
       },
       "prefixes": [
@@ -1365,7 +1421,7 @@
     },
     "EMS": {
       "adf": "EMS.adf",
-      "adfSha256": "00fe819c08d94f01b5171ec83e2c98bbae2236a34dac4024020102e6f0c08741",
+      "adfSha256": "1352d941d3f42c5e007cb4f9c14cd82abe0504ef49f495707e0a70b00cb1c727",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1412,7 +1468,7 @@
         "bytes": 46060
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "7803230a31cb7eca7525f741aba05ebd413166ab9f4398106eceaefe7c017472"
       },
       "prefixes": [
@@ -1421,7 +1477,7 @@
     },
     "EMS-6": {
       "adf": "EMS-6.adf",
-      "adfSha256": "da541072ccb09aa5e0ddfb5ed555e9a6acacfd969e24ed2d2d607abe2852677c",
+      "adfSha256": "5d7ada5be55913a5a9a717fe8754f0d0fe11d8a1f7330c0185156ac92dc6a3b5",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -1468,7 +1524,7 @@
         "bytes": 4094
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "40b48f7d514976d9e84585fd9a47b5075384caa0e27fe56ef537c4ee55710658"
       },
       "prefixes": [
@@ -1477,7 +1533,7 @@
     },
     "EarAche": {
       "adf": "EarAche.adf",
-      "adfSha256": "e2b1592b7c23d780f265960c9ca30951941e5379448dd059a1600c1ded7c3c9b",
+      "adfSha256": "118cc5db59f6a8dc2257ab02a45a378a40149a65a4b2353733f0f0b1e8db1f12",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1524,7 +1580,7 @@
         "bytes": 24388
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "84c59afbfaf1ac5eb94d1f2cec466104dd35d87f1cda5438d7f3f80a95afb41c"
       },
       "prefixes": [
@@ -1534,7 +1590,7 @@
     },
     "FashionTracker": {
       "adf": "FashionTracker.adf",
-      "adfSha256": "d270cdb630980787cc178fc755462c50d0493e32f6c2e98c6eeeecd99f10cab2",
+      "adfSha256": "cc5dec2487b26e6f1495d51211b2fae053430f87ab63baf8ee187034ebd62a02",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1581,7 +1637,7 @@
         "bytes": 67502
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "2efe79f959409fdef19733587490257633669d4fa281c3f8f597e9c970ba2cec"
       },
       "prefixes": [
@@ -1590,7 +1646,7 @@
     },
     "ForgottenWorlds_Game": {
       "adf": "ForgottenWorlds_Game.adf",
-      "adfSha256": "964ce1930ad22c058f90c88b107e0515e3d566114d24c18f7f5bc767eff48dd3",
+      "adfSha256": "15f793cc77ea18f88399cc02f99ae0de0fa3be12b8c5af416364236d3b7b8963",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1637,7 +1693,7 @@
         "bytes": 22400
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "57b1fcb6bdc97761cf50b5dde271dfdf5ce37716f45aff6dd8e908e0e28b9bef"
       },
       "prefixes": [
@@ -1646,7 +1702,7 @@
     },
     "Fred": {
       "adf": "Fred.adf",
-      "adfSha256": "9a795934eb3dda5ceaf85482dabeafa031e3172c797d5b6070e56b47afa5443f",
+      "adfSha256": "6dbd9e564a0a5889e2b77f84b7c88ba50a35ef2a7ea83ef9954ef4170eca3553",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1693,7 +1749,7 @@
         "bytes": 9704
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "d4baa46ca6d2275aa3b707e3b4c5fc84e934c7afa4dc4d758e3f14230dfa0c4b"
       },
       "prefixes": [
@@ -1702,7 +1758,7 @@
     },
     "FutureComposer1.3": {
       "adf": "FutureComposer1.3.adf",
-      "adfSha256": "3cd822ce0c099f9bca2a7c4896a6bd529fc61e514db949fd642cb4a6e5a4c23f",
+      "adfSha256": "82870f2e27c647021885b9c826d9945b1a56bf1e4decaccc5820859ff82c9c73",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1749,7 +1805,7 @@
         "bytes": 3638
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "1899c2bb0bc1cc8c7cebd0c8b2213ac0c4bcec9ad78386524b05d44a006a52bb"
       },
       "prefixes": [
@@ -1760,7 +1816,7 @@
     },
     "FutureComposer1.4": {
       "adf": "FutureComposer1.4.adf",
-      "adfSha256": "ca256870d4f6be07cce61f2207fcc988ed922ac0ec725fbfa14b791b6cf435c3",
+      "adfSha256": "fe1e6f0c35638806b7722515e2e3963bba50ae59e858d6894a51a302fbb8389a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1807,7 +1863,7 @@
         "bytes": 13724
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "507e430c3cf08c3e324820111ba49ef25125ce80fd5bd7d787ebb3d83a9552e3"
       },
       "prefixes": [
@@ -1818,7 +1874,7 @@
     },
     "FuturePlayer": {
       "adf": "FuturePlayer.adf",
-      "adfSha256": "46dc08f3080a2adda7efe32280977aa8ecc46c913004f9e8c58e9a918ccef3a4",
+      "adfSha256": "ce6fb9dc5ae394bc646f832e314b4d9ab24db2c030f77341650205e69345ea4b",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1865,7 +1921,7 @@
         "bytes": 22716
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "4d00b5fbd586cd0638303939fa490a5ff29f1da9ccd54042f6910c42b2e75227"
       },
       "prefixes": [
@@ -1874,7 +1930,7 @@
     },
     "GMC": {
       "adf": "GMC.adf",
-      "adfSha256": "0d6a063971b01340da60a8ef0f9cdbe7f0d020eb14a9264dee1b8e2de0ebbf28",
+      "adfSha256": "d21138f7f46187c39e1b7d6e29af5f630e1b5a1510f1d606504b743c661884c9",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1921,7 +1977,7 @@
         "bytes": 11726
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "4f3d0faa4bd9392de9d07ffa694866c12e978821292491d5c725e769fce9d858"
       },
       "prefixes": [
@@ -1930,7 +1986,7 @@
     },
     "GlueMon": {
       "adf": "GlueMon.adf",
-      "adfSha256": "66de5926489f6be282d5d979261614cc36a3f0a54d22f0434abc6293c36039d7",
+      "adfSha256": "b1774be8f89a9c9de3789b094a400be77f3cfb84052fe4af2e76a476d37b0f5f",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -1977,7 +2033,7 @@
         "bytes": 686
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "369688c5a8c00e26b0cae3436d7a76d30d43f04c58bae27d9fb8a1bdfbba9705"
       },
       "prefixes": [
@@ -1987,7 +2043,7 @@
     },
     "HowieDavies": {
       "adf": "HowieDavies.adf",
-      "adfSha256": "b2377d8a0edf4553c3b45c7afc790bb6ea6d5d57fd9cd504c615e1a9f4a38fc3",
+      "adfSha256": "7c947f57500dd87521cb4862002f8fa0ae3050a9281ad801888278d939727408",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2034,7 +2090,7 @@
         "bytes": 92244
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "d4d5651d0ff363f5f5714e6eb0526e7e857843021d2e6aa57c5e057f8efbd18a"
       },
       "prefixes": [
@@ -2043,7 +2099,7 @@
     },
     "ImagesMusicSystem": {
       "adf": "ImagesMusicSystem.adf",
-      "adfSha256": "d8731338e02b71a83402f2c36c3f9b70b7df9a4de3a806bf8a6526438c996c90",
+      "adfSha256": "37dca41a89b3f23de471d0270759cd493def75575f4152bb6dce9b202b07ea89",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2090,7 +2146,7 @@
         "bytes": 50836
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "a5fde25ab13b6fa89a61d637691836a57ce719c7b672ea21be3701889043e48c"
       },
       "prefixes": [
@@ -2099,7 +2155,7 @@
     },
     "InStereo": {
       "adf": "InStereo.adf",
-      "adfSha256": "33c3d54bbc92e84c9d87db532e5f4b320e4c38be76a2ee8bb7219a17d8db98c4",
+      "adfSha256": "145be7938b979a3740204993fe76d894ecd3542a8df5192142f93a52487cfa71",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2146,7 +2202,7 @@
         "bytes": 45656
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "13ba07791cfb2100088cecd16fe0c698894eecdebc02ef5538a4cf71509705dc"
       },
       "prefixes": [
@@ -2155,7 +2211,7 @@
     },
     "InStereo2.0": {
       "adf": "InStereo2.0.adf",
-      "adfSha256": "0754538dce86bbc7dd7445cbfed2a01e35fe48fae5668575bfa1eb1082936f58",
+      "adfSha256": "6a54d8d826429ddf080ea016963198f0ac1420f1d7a677a130f14f9bb1e582ac",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2202,7 +2258,7 @@
         "bytes": 12090
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "b8012df6952b4215203fa91daae977331aced914449373c3576c26d75a6a3994"
       },
       "prefixes": [
@@ -2211,7 +2267,7 @@
     },
     "Infogrames": {
       "adf": "Infogrames.adf",
-      "adfSha256": "c66a37b6e8b6aba018c094856ab75b9786ccc7a293002a1806432f35dc530a4f",
+      "adfSha256": "e9709bd7605bf3f8d043d4ef1f827997b3c26f8b27edbe6d3fb9c7d40001f6f1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2267,7 +2323,7 @@
         "bytes": 2627
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "f0a852d1f48db10853081f639bb7fdfae7d9296cec2ec4e8451bee15082bf342"
       },
       "prefixes": [
@@ -2276,7 +2332,7 @@
     },
     "JamCracker": {
       "adf": "JamCracker.adf",
-      "adfSha256": "308f53b720201b3e11cc9d8256539d5ac74c5031eb5a2644e3487b2ce8383e57",
+      "adfSha256": "c6853be672c6f96bcaf5f9116cc49dcb8334fb41a04bf4c0861858a31100b1f1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2323,7 +2379,7 @@
         "bytes": 48577
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "1686b55a62f7469096b84dc7769c4d71b73530d8e15b5b032a1d1a08795d4f5d"
       },
       "prefixes": [
@@ -2333,7 +2389,7 @@
     },
     "JankoMrsicFlogel": {
       "adf": "JankoMrsicFlogel.adf",
-      "adfSha256": "814ecabffc77e2192b55edf92aa695b8b1d18200414b7774ad86f5b217fb9357",
+      "adfSha256": "e9f3c5d4299c793b1ba91a40cbd02edf251e6ffd6828ac5b983c93f1ef949c96",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2380,7 +2436,7 @@
         "bytes": 3816
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "fe76fef41e10b924c8da5075c65505844101eaaf1f48fda6913aed459854eb11"
       },
       "prefixes": [
@@ -2389,7 +2445,7 @@
     },
     "JasonBrooke": {
       "adf": "JasonBrooke.adf",
-      "adfSha256": "31d1b86d8fcdb2ff1cea71f3eec9ce912ffe8d01ceb4f48c7cbc748ab8c359a9",
+      "adfSha256": "cd6f68e221525222f87c2eb1862c1df8a9740f6ef97e2c898f36b2ef4f326a57",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2436,7 +2492,7 @@
         "bytes": 26130
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "30fd88b24dd7612c20a143cb5037b37d42d9e9f1e2659f9757ddfc7152be26be"
       },
       "prefixes": [
@@ -2447,7 +2503,7 @@
     },
     "JasonPage": {
       "adf": "JasonPage.adf",
-      "adfSha256": "d341a475cc6ef9a70c4d592ea3b21e4d951cf54db96da2e7ffb6bdfbb9b642a6",
+      "adfSha256": "ce3a5d8ee190dad2d07c0f6c3ee9dbc36c4032754042ffd9b954333a6c13c449",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2503,7 +2559,7 @@
         "bytes": 1284
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "f5ace202a2c88bd999463a7a64c055b7fe50806d09fc4424bd190f18472f0128"
       },
       "prefixes": [
@@ -2514,7 +2570,7 @@
     },
     "JeroenTel": {
       "adf": "JeroenTel.adf",
-      "adfSha256": "c9bd8980ae9dd42b3231f38627e13dd292641e089c2e44d6e520afb35cc1f227",
+      "adfSha256": "2b77320e949a1533e261af4bd110fca918ecae7e269c04b897f9fb1aa746d372",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2561,7 +2617,7 @@
         "bytes": 57876
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "0dee2968cc7fdaa4d7756b741e01dc52d67073e0324bd41a310baf1bafbc4605"
       },
       "prefixes": [
@@ -2571,7 +2627,7 @@
     },
     "JesperOlsen": {
       "adf": "JesperOlsen.adf",
-      "adfSha256": "aad8d98f8490478d3fc96bed7920971df0f5a546a6fea145845ee672bc48062f",
+      "adfSha256": "59b3fc4c4c1edb26de1e86b2a407273ef91bfaade94294c15853d05fe06772e1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2618,7 +2674,7 @@
         "bytes": 8484
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "ba37c9fad4fdfc7922db6780e89b69352a761ade9baf8b9a3f41dad48e2e695d"
       },
       "prefixes": [
@@ -2627,7 +2683,7 @@
     },
     "JochenHippel-7V": {
       "adf": "JochenHippel-7V.adf",
-      "adfSha256": "1b7c702fc9b1291bff7bb3286899616eceb185260b32772738075622b03741bd",
+      "adfSha256": "de78d5a4b01800277aa8d69eb640df13ce39b4d3dc443e6413c7f769dab5e02e",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -2674,7 +2730,7 @@
         "bytes": 45394
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "91f90a57be47174a401fe51ff20fdbe55d5f10dc8bd2f12b4bbfb182f8789b41"
       },
       "prefixes": [
@@ -2684,7 +2740,7 @@
     },
     "JochenHippel-CoSo": {
       "adf": "JochenHippel-CoSo.adf",
-      "adfSha256": "188096b7633f4b21afb1aacd7b986cb144bfb5be07778b27d379e15bdbb6b91d",
+      "adfSha256": "7f7895d75cf6276490d6e1f5c1dda8702d918a0e7e0ed896f165ac5f93b6ecbc",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2731,7 +2787,7 @@
         "bytes": 24340
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "d008b7a6bd2bbb7f1e281a64ff29a8e37db1d564ea130294317f4b5e86dc418f"
       },
       "prefixes": [
@@ -2741,7 +2797,7 @@
     },
     "Jochen_Hippel_ST": {
       "adf": "Jochen_Hippel_ST.adf",
-      "adfSha256": "a02cc9912a7566c583bf976a39605a4bb1d5d7376eb268b6e77d79134a6c2426",
+      "adfSha256": "d86b20a0b6d80f664a2ad058c4770c7674b15bc0e91a043ea9d547e70fa12eac",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2788,7 +2844,7 @@
         "bytes": 6058
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "77ac8e01e0d5258e01fd2f85ef0c2a70485ed96c1dffd9a2673d09639924effc"
       },
       "prefixes": [
@@ -2797,7 +2853,7 @@
     },
     "KrisHatlelid": {
       "adf": "KrisHatlelid.adf",
-      "adfSha256": "5c68dcd7e185a04226b2c882a53292cc406db3cf7a86346e39ed43c57fe899d6",
+      "adfSha256": "27bfc70724170d687f0a21924930be820ceb6f9a85c73a32ad2a8cc891ae6172",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2853,7 +2909,7 @@
         "bytes": 37788
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "4cb3011691d4694a037f88ea6733431641b866e6e874b89a1da33a4ea6c9ebee"
       },
       "prefixes": [
@@ -2862,7 +2918,7 @@
     },
     "LegglessMusicEditor": {
       "adf": "LegglessMusicEditor.adf",
-      "adfSha256": "9ebf673544c5d028f80f86b4414cf82a32886fc568f6ada3e471003fc885aa0d",
+      "adfSha256": "51c1b55bc20f59cc090cafb05388fe40274ee752b80b25b2b33e061a284dd1c0",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2909,7 +2965,7 @@
         "bytes": 7510
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "2bdc70650fc577838b1b9b96649f8cc5f424057d8baa51bbdf69c6bd36b0b61f"
       },
       "prefixes": [
@@ -2918,7 +2974,7 @@
     },
     "MCMD": {
       "adf": "MCMD.adf",
-      "adfSha256": "1bead4297a455b473e8fcf29d5620d762cde26ef9d4a9a35f94b4ff1663e8872",
+      "adfSha256": "a235edefa7c58e0d97dbb51db51de736aa8403adfa68f0ac6290f2f59382b05e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -2965,7 +3021,7 @@
         "bytes": 9102
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "beaeecfa1a6948fc343051f6deb65469b23b36645dd6a2ef01c05e0eef98a741"
       },
       "prefixes": [
@@ -2974,7 +3030,7 @@
     },
     "MED": {
       "adf": "MED.adf",
-      "adfSha256": "caccd04c5366f436535df1037573c07470a836b3cb3ce626b197f18a541c35a5",
+      "adfSha256": "6a87da97642bd81f6287ef462edcda452119f2c8b0a81c62cd013dc36b550a29",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3021,7 +3077,7 @@
         "bytes": 30474
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "fcaa3c81076b4814e90548fa474d11c36031a270560818c9b7ddfa3985a65199"
       },
       "prefixes": [
@@ -3034,7 +3090,7 @@
     "MED-A1200": {
       "player": "MED",
       "adf": "MED-A1200.adf",
-      "adfSha256": "daa775c18e09c2489e9c186329aeb4f9dc7f0efc199102c92a8d288336ff143f",
+      "adfSha256": "14b6451914e4bba4b6c9412f008de69b22692cda65b940214369d237e250740f",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -3081,13 +3137,13 @@
         "bytes": 136168
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "fcaa3c81076b4814e90548fa474d11c36031a270560818c9b7ddfa3985a65199"
       }
     },
     "MMDC": {
       "adf": "MMDC.adf",
-      "adfSha256": "d753cd49efc1337f0f394dad7ed92e2a9eddf3c47ef45502ff802a4e5cad1791",
+      "adfSha256": "d2e3a2659184b806f10d97edecc00e7994c4fe3b1f0264a5e09989980df0012f",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3134,7 +3190,7 @@
         "bytes": 48088
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "a35544d53e1fcab7f97580e476ddd342ef95e8d5ccce4738bbf280381231b6e6"
       },
       "prefixes": [
@@ -3143,7 +3199,7 @@
     },
     "MajorTom": {
       "adf": "MajorTom.adf",
-      "adfSha256": "c2f55de82b3412d7dfc24728514ad37ab42caf3967c19c1705a7882048a00f29",
+      "adfSha256": "a4e0fc8030068a67c79bb767d035c5f9af575ab639f89965dac15b1259d3c564",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3190,7 +3246,7 @@
         "bytes": 39488
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "9bfeb7a2ba0520e6a4e7120100655cb2de954851ba14ad821d7720cca2e54ba7"
       },
       "prefixes": [
@@ -3202,7 +3258,7 @@
     },
     "ManiacsOfNoise": {
       "adf": "ManiacsOfNoise.adf",
-      "adfSha256": "4311ac71bb08b5a4c6e8055e2d036e8480d7a08afe5e4fa55f71c3be55703ad1",
+      "adfSha256": "d244b2fb1ee8fb2bb8c95c719d7cfee9995c88eaccafa9bbb4c3f4606f85d37c",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3249,7 +3305,7 @@
         "bytes": 7788
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "78f69e67b65005c8ed1b82414f276e8706ccd2af5231fb5dde2af7bb05d90451"
       },
       "prefixes": [
@@ -3258,7 +3314,7 @@
     },
     "MarkII": {
       "adf": "MarkII.adf",
-      "adfSha256": "4fd2f31818be74eed6de5892203caadea1ddb6b7791a80abb2d84f08160b13b0",
+      "adfSha256": "58ba9b3d03c1239b13aadf38e3673527ca5224b261604fa7b7c495f6d44a3b4d",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3305,7 +3361,7 @@
         "bytes": 181028
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "e4a0ec7dae2820d188f5626d6230d184be30084418dbbd0ef879640bc103281d"
       },
       "prefixes": [
@@ -3315,7 +3371,7 @@
     },
     "Mark_Cooksey": {
       "adf": "Mark_Cooksey.adf",
-      "adfSha256": "53f62933fbb5b2a5477d8ba8eb4ee8b40af40c22906d0c7c112eba0c5f35e306",
+      "adfSha256": "ec802b816e53d6264775588871792b66abe5e20b9d490c2fd70ec0c80b6ff5b0",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3362,7 +3418,7 @@
         "bytes": 44414
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "e925ee79c5db0c8306ee195a00c089b77eba7631af7990d7dce78181a30f5b8c"
       },
       "prefixes": [
@@ -3372,7 +3428,7 @@
     },
     "MartinWalker": {
       "adf": "MartinWalker.adf",
-      "adfSha256": "7ebb9e667b202a7bed93ecb7a7a444d990ac8d30eae4e1cc469aed695c178b14",
+      "adfSha256": "b4c999ba0f2945773f1917212cb6ae0a399ae30c51392b4a634f8172a81491e8",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3419,7 +3475,7 @@
         "bytes": 50942
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "06242050ee6c21b9c4e4882244db0849d0765e29513cc1c4707150e4e027862a"
       },
       "prefixes": [
@@ -3429,7 +3485,7 @@
     },
     "Maximum_Effect": {
       "adf": "Maximum_Effect.adf",
-      "adfSha256": "372e468edcc31887da40617d7b0c48ca09f8cbae6992fd3f8c5b65148d0b650f",
+      "adfSha256": "2d9c53eaca8cb90fe64e24585baf07d5d305e1c5da242f591a7dee1cf587189b",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3485,7 +3541,7 @@
         "bytes": 804
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "72ec3766fe73156e6ac352e8de4d1470a3a8b9bd092c633f5de897c6b457382c"
       },
       "prefixes": [
@@ -3494,7 +3550,7 @@
     },
     "Medley": {
       "adf": "Medley.adf",
-      "adfSha256": "40543eca37353a86bd367f4724b908b175aa960a3e8b2d96315220f6f0f87a85",
+      "adfSha256": "a17b475285f2b3731ce45826f0bd0940d46ece056ef13f4bb4432ce022d4773b",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3541,7 +3597,7 @@
         "bytes": 11076
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "848ece09e39e00cccc8c7495e8666b8080621dfe69cacb1e09971c91f9354beb"
       },
       "prefixes": [
@@ -3550,7 +3606,7 @@
     },
     "MikeDavies": {
       "adf": "MikeDavies.adf",
-      "adfSha256": "6ba276836ec386ca4173432ff972671ff3444afbf9af1d527182d99a829ff122",
+      "adfSha256": "3350d88159595fd086b9a9825424864349f9259f11d7e6f39184123b12ae5f2b",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3597,7 +3653,7 @@
         "bytes": 88886
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "6c155a39e910ccd2e908b311559a158525a6b19973db34be0285f945f5d9e13a"
       },
       "prefixes": [
@@ -3606,7 +3662,7 @@
     },
     "Mugician": {
       "adf": "Mugician.adf",
-      "adfSha256": "1558a9cb0e1da87283bc42012ab8c5e82f5b8df6448ff4f0a3ff1547e87a825c",
+      "adfSha256": "378dde3e60ab81bcbc456220f227937690aaab60faee59ddc1f30e01bc5ec7a4",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3653,7 +3709,7 @@
         "bytes": 10332
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "0f0da6015c69602f0b2eef3dc9e155c7a021b26194455bc0195c6e6c80ee1a04"
       },
       "prefixes": [
@@ -3663,7 +3719,7 @@
     },
     "MultiMedia_Sound": {
       "adf": "MultiMedia_Sound.adf",
-      "adfSha256": "a8d89ed2ede2d5ae8bff580a11d2b958b2d63975c22b6e77a158c48eaeef6322",
+      "adfSha256": "7c0ff468d28e83590e5d56e029ca016ffd104b891ce794b3f56e7df19522a678",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3710,7 +3766,7 @@
         "bytes": 84914
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "cf73a1c31c1da1b8a85d714b98a87dd67fad0c69bd396027f6ec1e1f0ebeb513"
       },
       "prefixes": [
@@ -3720,7 +3776,7 @@
     },
     "MusicAssembler": {
       "adf": "MusicAssembler.adf",
-      "adfSha256": "286faff6a830498c228d14b4f80dda4b03e4d7f0e58f8fdfb77b0dff11395b8e",
+      "adfSha256": "b874e78d4af0c551ff05ee87c9fdcb9155c39e6cc18fea190048588099f88805",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3767,7 +3823,7 @@
         "bytes": 113600
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "2f9c5e3c849f342a342f7300a05301750571ece7d3c1cc4642194bbb4e5ff56a"
       },
       "prefixes": [
@@ -3776,7 +3832,7 @@
     },
     "Oktalyzer": {
       "adf": "Oktalyzer.adf",
-      "adfSha256": "7168d187ad069b283dd1b2ec1bdffb99533bb65f90db6817256ce9a2c7a537fd",
+      "adfSha256": "e5e15adc04bbf30a9e44308b55b94555c1412498cfc07754b56da390d7250859",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3823,7 +3879,7 @@
         "bytes": 218296
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "c0abc75d756f56eec22b3e191c56f272ff74a28001a53f56153e3cfea4fdd636"
       },
       "prefixes": [
@@ -3833,7 +3889,7 @@
     },
     "PTK-Prowiz": {
       "adf": "PTK-Prowiz.adf",
-      "adfSha256": "71e8d6de56860ef1e9ae7711d186c2b90c8130398083efbdc2528f66ce3a1a3c",
+      "adfSha256": "108b593b58fc2a23384798fec512a45327c052ee0f5b3db9428b7329cd60ea96",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -3880,7 +3936,7 @@
         "bytes": 114154
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "cea8f553a382654d56d8d7e27ec26cf9374db54e3e9dcab5be9b4f092e57e9ca"
       },
       "prefixes": [
@@ -4008,7 +4064,7 @@
     },
     "PaulRobotham": {
       "adf": "PaulRobotham.adf",
-      "adfSha256": "8658530a2bbc46d808b08f74820f786e6a72cea6cd0428f11b39290fa3236bcd",
+      "adfSha256": "158a898b8fd78896174ae1920e4a31be1fd4f21300c7ac7d4f3a58a75c80a80b",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4064,7 +4120,7 @@
         "bytes": 2044
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "26b8c25f908f2635ee5796543a963662107123b389ff5896093565853543bd1a"
       },
       "prefixes": [
@@ -4073,7 +4129,7 @@
     },
     "PaulShields": {
       "adf": "PaulShields.adf",
-      "adfSha256": "d0f03b5030345cb07ef5b9b752af9c262054f1479a4a3c2b57411a624947d42a",
+      "adfSha256": "a4991717764df5aa15eaace11e93417cd9a1269910e838b15905fe8a64de92cb",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4120,7 +4176,7 @@
         "bytes": 58518
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "a9e784ac46a2854ad2ba6d9c0bd9ad049d0577fb71b7e059deec6d1aca2e82e5"
       },
       "prefixes": [
@@ -4129,7 +4185,7 @@
     },
     "PaulSummers": {
       "adf": "PaulSummers.adf",
-      "adfSha256": "c7bf01e0a0a2f1da8d1a3da50c99f5fa8916e86ffda9ca69f851c49f385d262a",
+      "adfSha256": "8c71990631b0037c7c7a57899a1ae2ec9595f3597730a4557db79093437951f5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4176,7 +4232,7 @@
         "bytes": 87472
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "084d5fa3413cd0104540c1590bfd414954946b27d2de4f8d622953f7f1411b61"
       },
       "prefixes": [
@@ -4185,7 +4241,7 @@
     },
     "PeterVerswyvelen": {
       "adf": "PeterVerswyvelen.adf",
-      "adfSha256": "245c4c1debcdd3fd0e9695cfa962ec521560b9045e13dca0f3ff4e0d1a676d64",
+      "adfSha256": "0802eeb15f6020ed5f552af303d00a3996848c87b354234204e2f24dd88f5dd7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4232,7 +4288,7 @@
         "bytes": 114686
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "908e7582da066a05f8ae9500c63629f1d022554503c145cd478edf5bc9147807"
       },
       "prefixes": [
@@ -4241,7 +4297,7 @@
     },
     "PierreAdane": {
       "adf": "PierreAdane.adf",
-      "adfSha256": "8d82c7048016cf458295c7df043ed7bb6cb73590ef68d92400e379cc2e03eabe",
+      "adfSha256": "12efd9ead269c67f5b9ff4c752cd66e0a48a66e5d9fc883967793fffe51358c3",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4297,7 +4353,7 @@
         "bytes": 2014
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "803f830e56676b0abd8b25075860764db266e35dbea9258163e99814db2705bc"
       },
       "prefixes": [
@@ -4306,7 +4362,7 @@
     },
     "PreTracker": {
       "adf": "PreTracker.adf",
-      "adfSha256": "d044d62e55efa273933fef465b9e55f7444a7c8c16aade60a0fab8417ed4cebd",
+      "adfSha256": "36ffa4d66ce155377c32cadc2a0e2763b90a884dffb679597ec6ec0eaab29658",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4353,7 +4409,7 @@
         "bytes": 8860
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "b407ebe41c8cb44b1ae39b7a19d14c0f4c96a261aa3e941140003fbf1dc9bd47"
       },
       "prefixes": [
@@ -4362,7 +4418,7 @@
     },
     "ProfessionalSoundArtists": {
       "adf": "ProfessionalSoundArtists.adf",
-      "adfSha256": "db40342f8c29c57af8b6ee143494c0f54e731452e35d076c9e0c9afa7bf85a7b",
+      "adfSha256": "8b3a71f7e4c559bd9e841bb5133056ff8b9e244c34d64acc1c96a76b43f32a37",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4409,7 +4465,7 @@
         "bytes": 21386
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "46f3c5a338474594f13d5f3112d3cdd4797ac023224e9ac81af5bec8dccbe0c3"
       },
       "prefixes": [
@@ -4418,7 +4474,7 @@
     },
     "Protracker4": {
       "adf": "Protracker4.adf",
-      "adfSha256": "5893c87aeb3cbbed52e1eac9756cd90bdf399bcafb80cbb8adbfa4b35d4f586b",
+      "adfSha256": "6958e9dc5760fd401e37d64f9b209d3932d4c817dc4680285e0b7c155ad0ac80",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4461,14 +4517,14 @@
         "bytes": 2962
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "3bd4f13a7731254f53e1699177480f2bba5d7ceef8f356cd9260c90781a9c4bd"
       },
       "native": "pt4"
     },
     "PumaTracker": {
       "adf": "PumaTracker.adf",
-      "adfSha256": "3e8146d835515bac892fffdf4854f818b6a68d1c71dd9bb0bcc50aff7fcd98ee",
+      "adfSha256": "eee834d41eeee36067c30088953f3dad10bf14b2962e392bf4a2abcebcb951fa",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4515,7 +4571,7 @@
         "bytes": 15338
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "383851f0c1ee26252d08baa7798d99a6b73029a4cf386bc541e078b97708c9c3"
       },
       "prefixes": [
@@ -4524,7 +4580,7 @@
     },
     "QuadraComposer": {
       "adf": "QuadraComposer.adf",
-      "adfSha256": "ae5b6174b4b0cd98053638cf21227d25fdf84c0930c39d8530d0d012a179a26e",
+      "adfSha256": "87d920ecd02194c18c6964f494b2815c3e53add2af86495325f57d1e1d83d546",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4571,7 +4627,7 @@
         "bytes": 39490
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "5753455cd768b3cd6880442673a659bc7ae95328da00be9cb5e200cc3315c92e"
       },
       "prefixes": [
@@ -4581,7 +4637,7 @@
     },
     "Quartet_PSG": {
       "adf": "Quartet_PSG.adf",
-      "adfSha256": "c52cf2b20e6f3354745e2f102540f839b0efb6a7c89a1d6e2d5eb3f4a7cf01c0",
+      "adfSha256": "35cb43b331b84f9cdbec6a1bd20d54ba2db8f7295698e27e3cab7aa582bf2bd9",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4628,16 +4684,81 @@
         "bytes": 20888
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "47b474f74554764d83b081091025acec042407b7d717620445cabed0811c9ce7"
       },
       "prefixes": [
         "sqt"
       ]
     },
+    "RichardJoseph_Player": {
+      "adf": "RichardJoseph_Player.adf",
+      "adfSha256": "a1b4b8bd18a20c0d85cebdbe738898321eb47a6cfd22fff1c8dd3d2a36420480",
+      "target": "a500",
+      "cpu": "68000",
+      "moduleSlot": {
+        "diskOffset": 44148,
+        "maxBytes": 20480
+      },
+      "moduleLengthWord": {
+        "diskOffset": 44144,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "companionSlot": {
+        "diskOffset": 64628,
+        "maxBytes": 229376
+      },
+      "companionLengthWord": {
+        "diskOffset": 294012,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "authorSlot": {
+        "diskOffset": 294569,
+        "bytes": 29,
+        "note": "ASCII, space padded; drawn after BY on row 2, all blanks = no BY line"
+      },
+      "scrollSlot": {
+        "diskOffset": 294599,
+        "bytes": 192,
+        "note": "ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended"
+      },
+      "titleSlot": {
+        "diskOffset": 294540,
+        "bytes": 29,
+        "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
+      },
+      "chipArenaBytes": 409524,
+      "memory": {
+        "IMG_BASE": "0xC18000",
+        "IMG_LEN": "0x48200",
+        "IMG_DISK": "0x400",
+        "BSS_BASE": "0xC60200",
+        "BSS_LEN": "0x1DDB8",
+        "CHIP_BASE": "0x1C000",
+        "CHIP_LEN": "0x63FB4",
+        "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 103856,
+        "chipPool": 322224
+      },
+      "provenWith": {
+        "name": "cannon fodder (intro).sng",
+        "bytes": 2523
+      },
+      "sources": {
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
+        "player": "5cd302cbb0a2bdbce66a6f7ae6cf667eeaa512a1118b4d7fe3aa681011da7728"
+      },
+      "prefixes": [
+        "rjp"
+      ]
+    },
     "RiffRaff": {
       "adf": "RiffRaff.adf",
-      "adfSha256": "2b865a1b3a71bc14ebc4d218c351300554671a56cd308f07b0df169d2f387fc4",
+      "adfSha256": "bf3430d9438330b4294188f4edb19e7509c8064dbf483a288d1cf9c358d60420",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4684,7 +4805,7 @@
         "bytes": 20976
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "807af51dcaa2424f33deaa783d92f56789a3b044ccf7446b5bf50a8e66d1679d"
       },
       "prefixes": [
@@ -4693,7 +4814,7 @@
     },
     "RobHubbard_ST": {
       "adf": "RobHubbard_ST.adf",
-      "adfSha256": "190f19517f033f6179e504c77b56810fa6d720d86e706368e85a7d95a502906d",
+      "adfSha256": "de25a5ba1daee6b508b113b63e812cd651d84fd54ca5c2c0035d321f5faf2a40",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4740,7 +4861,7 @@
         "bytes": 2762
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "c0eb7d5db6322231137b22cd8c1e215e2a11abc9fb1ae1d7512ac3ea15d60db6"
       },
       "prefixes": [
@@ -4749,7 +4870,7 @@
     },
     "SCUMM": {
       "adf": "SCUMM.adf",
-      "adfSha256": "bdceb512678dfc1823c35a89371f73a1004ee2322ea7106d6e78b22f357e5d58",
+      "adfSha256": "d5fa464b7b2bf0b92a0fd8fe45c90c3659d9400a19aed81d49dcd0f482713448",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4796,7 +4917,7 @@
         "bytes": 51024
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "283f05b2449590656104563becfa613d2f50f16ee5d05ded8d7d049075dfbeb2"
       },
       "prefixes": [
@@ -4805,7 +4926,7 @@
     },
     "SIDMon1.0": {
       "adf": "SIDMon1.0.adf",
-      "adfSha256": "132d58fc48f5651787f72b4e670988cde991bf0b042218f47fc7e2089ba2cf9d",
+      "adfSha256": "271eae647a47fba75b755eff0271526be383239d16d53d9c8f154ef62853e2f8",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
@@ -4852,7 +4973,7 @@
         "bytes": 30586
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "5f3595024cffd7753f5f1854d49aa2bcb09a094d86d4544fa3dbc6e734c8ba4c"
       },
       "prefixes": [
@@ -4863,7 +4984,7 @@
     },
     "SIDMon2.0": {
       "adf": "SIDMon2.0.adf",
-      "adfSha256": "6ff55bf439d632196aebbffac8e6a80ddf4271053dbbf4816eeb882f23191e01",
+      "adfSha256": "70aeab2e42275eb2175447d8d2bf6c3f1ca7ab89fdf1d2870c222734d49225a6",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4910,7 +5031,7 @@
         "bytes": 11408
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "0eacdeb971ff72da0fa6fc6c7a3db84bc0764721689c1fb4d1c7865fab95bb29"
       },
       "prefixes": [
@@ -4919,7 +5040,7 @@
     },
     "SUN-Tronic": {
       "adf": "SUN-Tronic.adf",
-      "adfSha256": "2396b28ff15108ab44c3ead6a64e706fcb0888e35eaabd90916dde6e34f27d05",
+      "adfSha256": "1724f15ce61a8aa5f95e1873a6863df2d3df4bf4e73a859482fdc53909c07323",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -4966,7 +5087,7 @@
         "bytes": 4186
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "2ab53b0fc75461d73518752864a64efce8266ef19b6015497d7b2bc546e3f1bd"
       },
       "prefixes": [
@@ -4975,7 +5096,7 @@
     },
     "SeanConnolly": {
       "adf": "SeanConnolly.adf",
-      "adfSha256": "d4ae4f530de36b170b83064b83b744d02a975b34cc5e961ff757ddd1482bac99",
+      "adfSha256": "74b646b01a95cb42b4d4abcfe4c9e46e825245cb108dd8dca869799862e5186d",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5022,7 +5143,7 @@
         "bytes": 72652
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "7ea24449a8ccfa0b5e32f0fca837fc09fc14fdc50e0a64dfc172fa05fea8d268"
       },
       "prefixes": [
@@ -5033,7 +5154,7 @@
     "SonicArranger": {
       "player": "SonicArranger-pc-all",
       "adf": "SonicArranger.adf",
-      "adfSha256": "c56fcba5b50413daac4875fdd1e9d0a3866a5a11cca83c76930445b4ec7af946",
+      "adfSha256": "ae0835b7f6dd65fb8add9dfc6585473b3b9ccaa192654255ba6b2d8317d4b6e8",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5080,13 +5201,13 @@
         "bytes": 93062
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "c8e08908de1f0b2dac9a11c03c3ddcabb48de0b740f3c5e4f7fe7e22c2f9eb31"
       }
     },
     "SonixMusicDriver": {
       "adf": "SonixMusicDriver.adf",
-      "adfSha256": "39ab0a54613614a65fbe434354a93797fdc1c82b56ee0a80663913ac1295828b",
+      "adfSha256": "1b29529609548a10015dfec063027ae314e4c0c067ecf55fab91308bc8f7d157",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5149,7 +5270,7 @@
         "bytes": 6146
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "074e8fbcc7e4d0bd64195580d3ed4fb6724ff39559f3238966e08541297bddf2"
       },
       "prefixes": [
@@ -5160,7 +5281,7 @@
     },
     "Sound-FX": {
       "adf": "Sound-FX.adf",
-      "adfSha256": "355d7a5bdf2c9fe3af516f7c3b6b36d0798afe314f615f333019dd218dafa7df",
+      "adfSha256": "0acedc8ee24f8d0bde2b83dfff9f78577a7bbe9897095830c02b7452426a4808",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5207,7 +5328,7 @@
         "bytes": 174460
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "5317864b73d15d4c50dcbd613c4319ec3b62ab48f58935b00e33aec676cf632e"
       },
       "prefixes": [
@@ -5217,7 +5338,7 @@
     },
     "SoundControl": {
       "adf": "SoundControl.adf",
-      "adfSha256": "fcf20a4c0b8df172a1533e7f922eb01e982a3d9f870a13d23b598404552cb844",
+      "adfSha256": "3edbf5874028fc3ed7386fa971192d9795407db40044b1ee5f071ad19e96e1f1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5264,7 +5385,7 @@
         "bytes": 64994
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "d8a7cb2bac53068bd659026c207fd6656ef5515f9480248b6d241266da4eec7a"
       },
       "prefixes": [
@@ -5274,7 +5395,7 @@
     },
     "SoundFactory": {
       "adf": "SoundFactory.adf",
-      "adfSha256": "6ec0de86c59506daca71681ecd3b2b81c83f29d76b5c7f6697f9af8f44224dfb",
+      "adfSha256": "45da269b78881d9efd8fcaa667db75f527bd41abc653b12a64936fe684b2c9db",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5321,7 +5442,7 @@
         "bytes": 1754
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "37e8c3895642340bd0fee30d9961105e7c6937651a3940631bed500d77be6102"
       },
       "prefixes": [
@@ -5330,7 +5451,7 @@
     },
     "SoundImages": {
       "adf": "SoundImages.adf",
-      "adfSha256": "c05bb91f2ae41f4fe1d3d304a40255fbd892617859243e23d165fdbfc7b26d2a",
+      "adfSha256": "aae9211914e36d74a67894e86779ccd52beb18457454c745f294f6bd04d3af05",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5377,7 +5498,7 @@
         "bytes": 102144
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "d4f4119e7da53c7cca58430af97854d394865426f4a54bbb80815645a5f1c29c"
       },
       "prefixes": [
@@ -5386,7 +5507,7 @@
     },
     "SoundMaster": {
       "adf": "SoundMaster.adf",
-      "adfSha256": "45ec6d6c4104497122264cdc881834b848cd2682fc2ab88305fe2594b72a5f0b",
+      "adfSha256": "13e439c37c9f331bf967f04408a968700c97361b69cf6e83d1d95b8e2bf2f36e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5433,7 +5554,7 @@
         "bytes": 36702
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "5333b44d3e5f26198d81c5acc5a2ab66738f2f1579e8e479ab469a2642b23c0f"
       },
       "prefixes": [
@@ -5446,7 +5567,7 @@
     },
     "SoundMon2.0": {
       "adf": "SoundMon2.0.adf",
-      "adfSha256": "5393a54910aa67f424c088692f6f0c0f2fadb14de7507d64dfdf965fd0b16850",
+      "adfSha256": "278c3ba4f8c3dd40a6f76b01b42eace1cfe1ea4375add875753468985139ba25",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5493,7 +5614,7 @@
         "bytes": 92962
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "b4ea4f36b8769cb5d394357c16eabe0340487b0d68b5858a6b345bcfaa2c2faa"
       },
       "prefixes": [
@@ -5503,7 +5624,7 @@
     },
     "SoundPlayer": {
       "adf": "SoundPlayer.adf",
-      "adfSha256": "f5d02da1b69551bb47dc7613538340d40e2690d7fb12b544749a6af023333449",
+      "adfSha256": "daa99d2a5f652a2f224333aca43c79e25eff61d60361348a18294cf852232a4b",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5517,49 +5638,49 @@
       },
       "companionSlot": {
         "diskOffset": 63856,
-        "maxBytes": 65536
+        "maxBytes": 106496
       },
       "companionLengthWord": {
-        "diskOffset": 129400,
+        "diskOffset": 170360,
         "bytes": 4,
         "endian": "big"
       },
       "authorSlot": {
-        "diskOffset": 129929,
+        "diskOffset": 170905,
         "bytes": 29,
         "note": "ASCII, space padded; drawn after BY on row 2, all blanks = no BY line"
       },
       "scrollSlot": {
-        "diskOffset": 129959,
+        "diskOffset": 170935,
         "bytes": 192,
         "note": "ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended"
       },
       "titleSlot": {
-        "diskOffset": 129900,
+        "diskOffset": 170876,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
       "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x20000",
+        "IMG_LEN": "0x2A000",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC38000",
-        "BSS_LEN": "0x45FB8",
+        "BSS_BASE": "0xC42000",
+        "BSS_LEN": "0x3BFB8",
         "CHIP_BASE": "0x1C000",
         "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
       },
       "heapBytes": {
-        "any": 268208,
+        "any": 227248,
         "chipPool": 323248
       },
       "provenWith": {
-        "name": "sjs.awesome",
-        "bytes": 5991
+        "name": "sjs.lemmings intro",
+        "bytes": 4851
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "33fa804c621384e1348d5b0cbc5ec64255e58f69d8ab81bba27ea6071550ba04"
       },
       "prefixes": [
@@ -5568,7 +5689,7 @@
     },
     "SoundProgrammingLanguage": {
       "adf": "SoundProgrammingLanguage.adf",
-      "adfSha256": "245b12f9ab5b235d4c99164251ad60872a41be96ac963124e3892823941d812c",
+      "adfSha256": "5aa8b54bb32d08ca494bf6e49354b7fa333af75290eb85a7c827c0d89d1e27ef",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5615,7 +5736,7 @@
         "bytes": 71584
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "a236e5cb6c75d877579d71a4a9e732d5243a537af4df0b9069b1f17f57166b81"
       },
       "prefixes": [
@@ -5624,7 +5745,7 @@
     },
     "Special-FX": {
       "adf": "Special-FX.adf",
-      "adfSha256": "f93dc45349dace5e3708df5c8d37b09b159deeec5fa14aaa76cde5d59e1b3675",
+      "adfSha256": "9410819a22c3ad50fe351f969b33958164d0ea89825537b53f1a2ad8f85ad3d0",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5671,7 +5792,7 @@
         "bytes": 9924
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "d331f792b4df75eef8c0a0d8b9541e96b3db642c7a0a965ecb4d388d3d1e121a"
       },
       "prefixes": [
@@ -5680,7 +5801,7 @@
     },
     "SpeedySystem": {
       "adf": "SpeedySystem.adf",
-      "adfSha256": "9fa7b35977278042f69956cbb66807778c9c39ad84af384e94e54b4fd6c032d4",
+      "adfSha256": "b702461c8fde83c0494a0f798a2daa4db4eeddbe8c90a7c8618c32f3fd5dcc30",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5727,7 +5848,7 @@
         "bytes": 264198
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "9a557c331989c1ff462f6f706d67aaa6089d7c6f7043164b7f1bf989440d26db"
       },
       "prefixes": [
@@ -5736,7 +5857,7 @@
     },
     "SteveBarrett": {
       "adf": "SteveBarrett.adf",
-      "adfSha256": "04bb57bef635257df584d6554fdff64ab84b34b0a7adc0cdf608c834c7619e88",
+      "adfSha256": "29a5515583812426acd606542ff0940e622a3120ad2c1f980b0a2968dc636944",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5783,16 +5904,86 @@
         "bytes": 35482
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "cd61c36426c75c2db1e067da05aa991866513d0209e726da23bc0b8b1aa9f4e7"
       },
       "prefixes": [
         "sb"
       ]
     },
+    "SunTronic-V1.3": {
+      "player": "custom",
+      "adf": "SunTronic-V1.3.adf",
+      "adfSha256": "b3b08a33bd51f2171bb26a28c28a3e759b099e81e952a266bff807a45b312208",
+      "target": "a500",
+      "cpu": "68000",
+      "moduleSlot": {
+        "diskOffset": 48048,
+        "maxBytes": 20480
+      },
+      "moduleLengthWord": {
+        "diskOffset": 48044,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "companionSlot": {
+        "diskOffset": 68528,
+        "maxBytes": 180224
+      },
+      "companionLengthWord": {
+        "diskOffset": 248760,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "companionTable": {
+        "diskOffset": 248752,
+        "entries": 32,
+        "entryBytes": 16,
+        "nameDiskOffset": 249264,
+        "nameBytes": 32
+      },
+      "authorSlot": {
+        "diskOffset": 250801,
+        "bytes": 29,
+        "note": "ASCII, space padded; drawn after BY on row 2, all blanks = no BY line"
+      },
+      "scrollSlot": {
+        "diskOffset": 250831,
+        "bytes": 192,
+        "note": "ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended"
+      },
+      "titleSlot": {
+        "diskOffset": 250772,
+        "bytes": 29,
+        "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
+      },
+      "chipArenaBytes": 409536,
+      "memory": {
+        "IMG_BASE": "0xC18000",
+        "IMG_LEN": "0x3D800",
+        "IMG_DISK": "0x400",
+        "BSS_BASE": "0xC55800",
+        "BSS_LEN": "0x287B8",
+        "CHIP_BASE": "0x1C000",
+        "CHIP_LEN": "0x63FC0",
+        "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 147376,
+        "chipPool": 319164
+      },
+      "provenWith": {
+        "name": "cust.ballblazer",
+        "bytes": 9516
+      },
+      "sources": {
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
+        "player": "d5fc92fa5075ffc6f71054bf56d0032095b08f736e8a60667a14954836e67129"
+      }
+    },
     "SynTracker": {
       "adf": "SynTracker.adf",
-      "adfSha256": "e6cbf839cacab386a0925f3652dac9ce00ea9598f4d61b8e5b1bba8249590258",
+      "adfSha256": "d48628c3a78505697ad04b2bfa7abd5526a93617f291956aa343eafe8619c172",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5839,7 +6030,7 @@
         "bytes": 24804
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "e6bf03124918bd44b9778ccb908045a945fce931da088378f669ceefa354ed09"
       },
       "prefixes": [
@@ -5849,7 +6040,7 @@
     },
     "SynthPack": {
       "adf": "SynthPack.adf",
-      "adfSha256": "f530d22cbb0bd24d938c025f790c3d6679288c7576d63f00fd494d8f568074f5",
+      "adfSha256": "7dadd537b0ec68092a36e9400944c97adbe03546fc382a61aa2da41b31713567",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5905,7 +6096,7 @@
         "bytes": 1950
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "2c69bb3d3ae92c2ec823dc54de66d798cbc04eeffd7894f573882943f5c7d23d"
       },
       "prefixes": [
@@ -5914,7 +6105,7 @@
     },
     "TCB_Tracker": {
       "adf": "TCB_Tracker.adf",
-      "adfSha256": "da429d4bd97cfd06d424aa024cf12b2dc7178d2377a8a7a230fe89d7841a587b",
+      "adfSha256": "5c9b57813850b385b5ccaac265dbeb2dd385db18557719cd7632872ecf1f26f5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -5961,7 +6152,7 @@
         "bytes": 246519
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "62043dab5c4c1c88ee998a2e3d17a7d4b9b04f1e5181d7e04fe90f5b9a9ad4ec"
       },
       "prefixes": [
@@ -5971,7 +6162,7 @@
     "TFMX-Pro": {
       "player": "TFMX",
       "adf": "TFMX-Pro.adf",
-      "adfSha256": "2deca6c1e0e66bd49a3145490f34fa5f8c1d650d0cee64099ef51f11e1728ab1",
+      "adfSha256": "e2d8694b2437d9ca2bbe04e796f302e57c25e2b294d1e5d73e0cad4b4a688518",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -6027,13 +6218,13 @@
         "bytes": 8836
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "fdf114e1d76ec0fc1d6e7471ec63fe93f0a043d367a562b8b2a398b74538dc21"
       }
     },
     "TheMusicalEnlightenment": {
       "adf": "TheMusicalEnlightenment.adf",
-      "adfSha256": "79c36cf7eaa5f342e4ce9e369d0e3c1265a7d7bd17ec05d0102898599bf7ef39",
+      "adfSha256": "f727242117b23fe83e921348e26d2f3a09e82d5f85fa94bb7623ad9e20a28190",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -6080,7 +6271,7 @@
         "bytes": 22112
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "f853263ee50ebb979548c2bc4af5ef46d02043157b4d6766e51fcfd1c78990ee"
       },
       "prefixes": [
@@ -6089,7 +6280,7 @@
     },
     "TimFollin": {
       "adf": "TimFollin.adf",
-      "adfSha256": "e7174b88b9ff1bcb4b913f602c5906c57b3c8214a9f40f41e77551cb3d5ca4a4",
+      "adfSha256": "83b0c0d47ca6776a9ad7444070e10ca751263d7f485da490a4a9e8f615aed99d",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -6136,7 +6327,7 @@
         "bytes": 25010
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "7fa5340ad37bd2a7cc93f45cf3a76d5bb5befa685eca94935dc1877665cfe142"
       },
       "prefixes": [
@@ -6145,7 +6336,7 @@
     },
     "TomyTracker": {
       "adf": "TomyTracker.adf",
-      "adfSha256": "69ee3e7c0de96b7eb6c75121f414a691f6bd216944c03f28e286dbc3e9f65422",
+      "adfSha256": "aa0e873c726f402b9de473c4c9ea79139584bfc2833334a6895e556784ef9193",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -6192,7 +6383,7 @@
         "bytes": 25894
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "a89e24b7c81dad6d4dda6a3f8fc6e4746e625ac0710149811753611a7a41c765"
       },
       "prefixes": [
@@ -6201,7 +6392,7 @@
     },
     "Tronic": {
       "adf": "Tronic.adf",
-      "adfSha256": "6514ca7292951d65f71dab9f3e18d3cee8af45d8ea059b370ff3a6c3b882adee",
+      "adfSha256": "bbbdb2a103e8fce24478918fbb60368c20aa9a74b494c66fa175fb1c15a5f3a7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -6248,7 +6439,7 @@
         "bytes": 12552
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "e757301807ad2e5da81f5dcff3351959e0cfa571a2e793f799ae0c967c5d7135"
       },
       "prefixes": [
@@ -6260,7 +6451,7 @@
     },
     "VoodooSupremeSynthesizer": {
       "adf": "VoodooSupremeSynthesizer.adf",
-      "adfSha256": "bdf2a1ce05c20d5002e33e31da0b8516e776a28b53e789a15e17bbdab152dea9",
+      "adfSha256": "cc5c56d66ca6b074660a562ca45a997fa2ca2b9cd7effd858486fb4c9a2f8edb",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -6307,7 +6498,7 @@
         "bytes": 10560
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "abcec5eb773a98393a5c0e88b77eb72f4ce4da4e47eebc02c7deffebbf1e459f"
       },
       "prefixes": [
@@ -6316,7 +6507,7 @@
     },
     "WallyBeben": {
       "adf": "WallyBeben.adf",
-      "adfSha256": "e1b58aadc52f13ce5f8603c3b9fbe616b6657f707e0619b474633006609a88d5",
+      "adfSha256": "f970784d007906205f9188937eb94a6f87bbf1ad8d7f241a593aea2db719ec68",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
@@ -6363,7 +6554,7 @@
         "bytes": 54076
       },
       "sources": {
-        "tool": "567125824b2c5ea637becd1c4e9a50e3fc7e97a5d37b71b86b5d464f393767a0",
+        "tool": "6ea75033dce2e9b0508ab45624100ea7c5651e9d392869b9a8ed2a282f125ae2",
         "player": "1b7f099bfd6e0cba436984b53be86343fb1831a809d5a15fd9f46a764124ad16"
       },
       "prefixes": [
