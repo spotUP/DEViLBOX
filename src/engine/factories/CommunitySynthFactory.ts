@@ -24,6 +24,7 @@ import {
 } from '@/types/instrument';
 import { registerVoiceSource } from '../tone/toneVoiceProbe';
 import { registerCutTargets } from '../tone/toneNoteCut';
+import { createSleepingGraph } from '../tone/sleepingGraph';
 import { createWobbleFilterDrive, createWobbleDistortion, wobbleFilterDriveMakeup, wobbleDistortionMakeup } from './wobbleBassSaturation';
 import { WavetableSynth } from '../WavetableSynth';
 import { DrumKitSynth } from '../DrumKitSynth';
@@ -213,91 +214,104 @@ export function createWavetable(config: InstrumentConfig): WavetableSynth {
 
 export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode {
   const fmtConfig = config.formantSynth || DEFAULT_FORMANT_SYNTH;
-  const formants = VOWEL_FORMANTS[fmtConfig.vowel] || VOWEL_FORMANTS['A'];
+  let formants = VOWEL_FORMANTS[fmtConfig.vowel] || VOWEL_FORMANTS['A'];
 
-  // Create source oscillator
-  const synth = new Tone.PolySynth(Tone.Synth, {
-    oscillator: {
-      type: fmtConfig.oscillator?.type || 'sawtooth',
-    } as Partial<Tone.OmniOscillatorOptions>,
-    envelope: {
-      attack: (fmtConfig.envelope?.attack || 10) / 1000,
-      decay: (fmtConfig.envelope?.decay || 200) / 1000,
-      sustain: (fmtConfig.envelope?.sustain ?? 70) / 100,
-      release: (fmtConfig.envelope?.release || 300) / 1000,
-    },
-    volume: getNormalizedVolume('FormantSynth', config.volume),
+  let envelope = {
+    attack: (fmtConfig.envelope?.attack || 10) / 1000,
+    decay: (fmtConfig.envelope?.decay || 200) / 1000,
+    sustain: (fmtConfig.envelope?.sustain ?? 70) / 100,
+    release: (fmtConfig.envelope?.release || 300) / 1000,
+  };
+  const output = new Tone.Volume(getNormalizedVolume('FormantSynth', config.volume));
+  const heldNotes = new Set<string>();
+
+  const build = () => {
+    const synth = new Tone.PolySynth(Tone.Synth, {
+      oscillator: {
+        type: fmtConfig.oscillator?.type || 'sawtooth',
+      } as Partial<Tone.OmniOscillatorOptions>,
+      envelope,
+    });
+    synth.maxPolyphony = 32;
+
+    // 3 parallel bandpass filters for formants with lower Q for more output, mixed together with boost
+    const mix = new Tone.Gain(2).connect(output);
+    const filters = [formants.f1, formants.f2, formants.f3].map((frequency) => {
+      const filter = new Tone.Filter({ type: 'bandpass', frequency, Q: 3 }).connect(mix);
+      synth.connect(filter);
+      return filter;
+    });
+    return {
+      synth,
+      filters,
+      dispose: () => [synth, ...filters, mix].forEach((node) => node.dispose()),
+    };
+  };
+  const graph = createSleepingGraph({
+    context: output.context,
+    build,
+    tail: () => envelope.release + 0.25,
+    held: () => heldNotes.size > 0,
   });
-  synth.maxPolyphony = 32;
 
-  // Create 3 parallel bandpass filters for formants with lower Q for more output
-  const f1 = new Tone.Filter({
-    type: 'bandpass',
-    frequency: formants.f1,
-    Q: 3,
-  });
-  const f2 = new Tone.Filter({
-    type: 'bandpass',
-    frequency: formants.f2,
-    Q: 3,
-  });
-  const f3 = new Tone.Filter({
-    type: 'bandpass',
-    frequency: formants.f3,
-    Q: 3,
-  });
-
-  // Mix formants together with boost
-  const output = new Tone.Gain(2);
-
-  synth.connect(f1);
-  synth.connect(f2);
-  synth.connect(f3);
-  f1.connect(output);
-  f2.connect(output);
-  f3.connect(output);
-
-  return registerVoiceSource({
-    triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
-      try { synth.triggerRelease(note, time); } catch { /* ignore */ }
-      synth.triggerAttackRelease(note, duration, time, velocity);
-    },
+  // The voice probe and the note cut keep one source for the instrument's life, so they get this stand-in for the
+  // PolySynth of the moment.
+  const source = {
+    context: output.context,
+    now: () => output.now(),
+    get _activeVoices() { return (graph.current?.synth as unknown as { _activeVoices: unknown[] } | undefined)?._activeVoices ?? []; },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
+      heldNotes.add(note);
+      const { synth } = graph.wake();
       try { synth.triggerRelease(note, time); } catch { /* ignore */ }
       synth.triggerAttack(note, time, velocity);
     },
     triggerRelease: (note: string, time?: number) => {
-      synth.triggerRelease(note, time);
+      heldNotes.delete(note);
+      if (!graph.current) return;
+      graph.current.synth.triggerRelease(note, time);
+      graph.sleepAfter(time ?? output.now());
     },
-    releaseAll: () => synth.releaseAll(),
+  };
+
+  return registerVoiceSource({
+    triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
+      const t = time ?? output.now();
+      source.triggerAttack(note, t, velocity);
+      source.triggerRelease(note, t + Tone.Time(duration).toSeconds());
+    },
+    triggerAttack: (note: string, time?: number, velocity?: number) => source.triggerAttack(note, time, velocity),
+    triggerRelease: (note: string, time?: number) => source.triggerRelease(note, time),
+    releaseAll: () => {
+      heldNotes.clear();
+      if (!graph.current) return;
+      graph.current.synth.releaseAll();
+      graph.sleepAfter(output.now());
+    },
     connect: (dest: Tone.InputNode) => output.connect(dest),
     disconnect: (dest?: Tone.InputNode) => output.disconnect(dest),
     dispose: () => {
-      synth.dispose();
-      f1.dispose();
-      f2.dispose();
-      f3.dispose();
+      graph.dispose();
       output.dispose();
     },
     applyConfig: (newConfig: Record<string, unknown>) => {
       const fc = newConfig || DEFAULT_FORMANT_SYNTH;
       const env = fc.envelope as Record<string, number>;
-      const fmts = VOWEL_FORMANTS[fc.vowel as keyof typeof VOWEL_FORMANTS];
+      formants = VOWEL_FORMANTS[fc.vowel as keyof typeof VOWEL_FORMANTS];
+      envelope = {
+        attack: env.attack / 1000,
+        decay: env.decay / 1000,
+        sustain: env.sustain / 100,
+        release: env.release / 1000,
+      };
 
-      synth.set({
-        envelope: {
-          attack: env.attack / 1000,
-          decay: env.decay / 1000,
-          sustain: env.sustain / 100,
-          release: env.release / 1000,
-        }
-      });
-      f1.frequency.rampTo(fmts.f1, 0.1);
-      f2.frequency.rampTo(fmts.f2, 0.1);
-      f3.frequency.rampTo(fmts.f3, 0.1);
+      if (!graph.current) return; // the next build takes the stored settings
+      graph.current.synth.set({ envelope });
+      const { filters } = graph.current;
+      [formants.f1, formants.f2, formants.f3].forEach((frequency, i) => filters[i].frequency.rampTo(frequency, 0.1));
     },
-    volume: synth.volume,
-  } as unknown as Tone.ToneAudioNode, synth);
+    volume: output.volume,
+  } as unknown as Tone.ToneAudioNode, source);
 }
 
 /** LFO cycles per 4 beats for each tempo-synced division. */
@@ -647,62 +661,54 @@ export function createWobbleBass(config: InstrumentConfig): Tone.ToneAudioNode {
     };
   };
 
-  let graph: ReturnType<typeof build> | null = null;
-  const wake = () => (graph ??= build());
-  // Longest tail after a release: the amplitude or the filter envelope, plus room for the filters to ring out.
-  let busyUntil = 0;
-  const sleepAfter = (end: number) => {
-    // An offline render (export, Tone.Offline) runs every timer before it renders audio, so sleeping there would dispose the graph before its notes are heard.
-    if (output.context.isOffline) return;
-    busyUntil = Math.max(busyUntil, end + Math.max(live.envelope.release, live.filterEnvelope.release) / 1000 + 0.25);
-    output.context.setTimeout(() => {
-      if (!graph || heldNotes.size || output.context.currentTime < busyUntil) return;
-      graph.dispose();
-      graph = null;
-    }, Math.max(0, busyUntil - output.context.currentTime) + 0.05);
-  };
+  const graph = createSleepingGraph({
+    context: output.context,
+    build,
+    // Longest tail after a release: the amplitude or the filter envelope, plus room for the filters to ring out.
+    tail: () => Math.max(live.envelope.release, live.filterEnvelope.release) / 1000 + 0.25,
+    held: () => heldNotes.size > 0,
+  });
 
   const wrapper = {
     triggerAttackRelease: (note: string, duration: number, time?: number, velocity?: number) => {
       const t = time ?? Tone.now();
       const end = t + Tone.Time(duration).toSeconds();
-      const g = wake();
+      const g = graph.wake();
       g.attack(note, t, velocity ?? 0.8);
       g.release(note, end);
       g.releaseFilterEnv(end);
-      sleepAfter(end);
+      graph.sleepAfter(end);
     },
     triggerAttack: (note: string, time?: number, velocity?: number) => {
       const v = velocity ?? 0.8;
       heldNotes.delete(note); // the newest note is the last key
       heldNotes.set(note, v);
-      wake().attack(note, time ?? Tone.now(), v);
+      graph.wake().attack(note, time ?? Tone.now(), v);
     },
     triggerRelease: (note: string, time?: number) => {
       const t = time ?? Tone.now();
       heldNotes.delete(note);
-      if (!graph) return;
-      if (heldNotes.size === 0) graph.releaseFilterEnv(t);
-      graph.release(note, t);
-      sleepAfter(t);
+      if (!graph.current) return;
+      if (heldNotes.size === 0) graph.current.releaseFilterEnv(t);
+      graph.current.release(note, t);
+      graph.sleepAfter(t);
     },
     releaseAll: () => {
       heldNotes.clear();
-      if (!graph) return;
-      graph.releaseAll();
-      sleepAfter(Tone.now());
+      if (!graph.current) return;
+      graph.current.releaseAll();
+      graph.sleepAfter(Tone.now());
     },
     connect: (dest: Tone.InputNode) => output.connect(dest),
     disconnect: (dest?: Tone.InputNode) => output.disconnect(dest),
     dispose: () => {
-      graph?.dispose();
-      graph = null;
+      graph.dispose();
       output.dispose();
     },
     applyConfig: (newConfig: Record<string, unknown>) => {
       const before = live;
       live = mergeWobbleConfig(live, (newConfig ?? DEFAULT_WOBBLE_BASS) as Partial<WobbleBassConfig>);
-      graph?.update(before); // an idle instance takes the edit when it is built (update(null) applies all of `live`)
+      graph.current?.update(before); // an idle instance takes the edit when it is built (update(null) applies all of `live`)
     },
     volume: output.volume,
   };

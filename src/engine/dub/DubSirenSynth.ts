@@ -2,6 +2,8 @@ import * as Tone from 'tone';
 import type { DubSirenConfig } from '@/types/instrument';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, getNativeAudioNode, audioNow, noteToFrequency } from '@/utils/audio-context';
+import { createSleepingGraph, echoTailSeconds, type SleepingGraph } from '../tone/sleepingGraph';
+import { KeptReverb } from '../tone/keptReverb';
 
 // Safe frequency range for BiquadFilterNode — prevents unstable coefficients
 // that produce NaN/Infinity and poison the entire downstream audio graph.
@@ -25,15 +27,12 @@ export class DubSirenSynth implements DevilboxSynth {
   readonly name = 'DubSirenSynth';
   readonly output: GainNode;
   readonly ready: Promise<void>;
-  private osc: Tone.Oscillator;
-  private filter: Tone.Filter;
-  private reverb: Tone.Reverb;
-  private delay: Tone.FeedbackDelay;
-  private distortion: Tone.Distortion;
-  private gate: Tone.Gain;
-  private _toneOutput: Tone.Volume;
-  private signal: Tone.Signal<"frequency">;
-  private lfo: Tone.LFO;
+  private readonly _toneOutput: Tone.Volume;
+  private readonly reverb: KeptReverb;
+  private readonly graph: SleepingGraph<ReturnType<DubSirenSynth['build']>>;
+  /** Every setting, so an edit made while the graph sleeps is in the next build. */
+  private readonly live;
+  private held = false;
 
   constructor(config: DubSirenConfig) {
     // Merge with defaults to handle partial configs
@@ -51,115 +50,164 @@ export class DubSirenSynth implements DevilboxSynth {
     const nativeOut = getNativeAudioNode(this._toneOutput);
     if (nativeOut) nativeOut.connect(this.output);
 
-    // Effects Chain
-    this.reverb = new Tone.Reverb({
-      decay: cfg.reverb.decay,
-      wet: cfg.reverb.enabled ? cfg.reverb.wet : 0
-    });
-
-    this.delay = new Tone.FeedbackDelay({
+    this.live = {
+      oscType: cfg.oscillator.type,
+      frequency: cfg.oscillator.frequency,
+      lfoEnabled: cfg.lfo.enabled,
+      lfoType: cfg.lfo.type,
+      lfoRate: cfg.lfo.rate,
+      lfoDepth: cfg.lfo.depth,
       delayTime: cfg.delay.time,
-      feedback: cfg.delay.feedback,
-      wet: cfg.delay.enabled ? cfg.delay.wet : 0
+      delayFeedback: cfg.delay.feedback,
+      delayWet: cfg.delay.enabled ? cfg.delay.wet : 0,
+      filterFreq: clampFilterFreq(cfg.filter.frequency),
+      filterType: cfg.filter.type,
+      rolloff: cfg.filter.rolloff as number,
+      reverbWet: cfg.reverb.enabled ? cfg.reverb.wet : 0,
+      // Saturation for that "gritty" 555 timer sound
+      distortion: 0.1,
+    };
+
+    this.reverb = new KeptReverb(cfg.reverb.decay);
+    // Expose reverb readiness — the reverb passes no wet audio until its IR is generated
+    this.ready = this.reverb.ready;
+
+    this.graph = createSleepingGraph({
+      context: this._toneOutput.context,
+      build: () => this.build(),
+      tail: () => (this.live.delayWet > 0 ? echoTailSeconds(this.live.delayTime, this.live.delayFeedback) : 0)
+        + (this.live.reverbWet > 0 ? this.reverb.tail : 0) + 0.25,
+      held: () => this.held,
+    });
+  }
+
+  private build() {
+    const { live } = this;
+
+    // Effects Chain
+    const reverb = this.reverb.createNode(live.reverbWet);
+
+    const delay = new Tone.FeedbackDelay({
+      delayTime: live.delayTime,
+      feedback: live.delayFeedback,
+      wet: live.delayWet
     });
 
     // Cap rolloff at -12 (single biquad). Steeper rolloffs (-24, -48, -96)
     // cascade multiple BiquadFilterNodes which diverge under fast automation
     // ("state is bad" error) and poison the entire downstream audio graph.
-    const safeRolloff = Math.max(-12, cfg.filter.rolloff) as Tone.FilterRollOff;
-    this.filter = new Tone.Filter({
-      frequency: clampFilterFreq(cfg.filter.frequency),
-      type: cfg.filter.type,
+    const safeRolloff = Math.max(-12, live.rolloff) as Tone.FilterRollOff;
+    const filter = new Tone.Filter({
+      frequency: live.filterFreq,
+      type: live.filterType,
       rolloff: safeRolloff,
       Q: 1
     });
 
-    // Saturation for that "gritty" 555 timer sound
-    this.distortion = new Tone.Distortion(0.1);
+    const distortion = new Tone.Distortion(live.distortion);
 
     // Gate for triggering
-    this.gate = new Tone.Gain(0);
+    const gate = new Tone.Gain(0);
 
     // Oscillator
-    this.osc = new Tone.Oscillator({
-      type: cfg.oscillator.type
+    const osc = new Tone.Oscillator({
+      type: live.oscType
     });
 
     // Control Signals
     // Base Frequency Signal
-    this.signal = new Tone.Signal({
+    const signal = new Tone.Signal({
       units: "frequency",
-      value: cfg.oscillator.frequency,
+      value: live.frequency,
     });
 
     // LFO for modulation
-    this.lfo = new Tone.LFO({
-      type: cfg.lfo.type,
-      frequency: cfg.lfo.rate,
+    const lfo = new Tone.LFO({
+      type: live.lfoType,
+      frequency: live.lfoRate,
       amplitude: 1, // Always 1, we control range via min/max
-      min: -cfg.lfo.depth, // Depth in Hz for frequency modulation
-      max: cfg.lfo.depth
+      min: -live.lfoDepth, // Depth in Hz for frequency modulation
+      max: live.lfoDepth
     });
 
     // Connect modulation
     // Note: Tone.js params sum input signals.
     // We set osc frequency to 0 so the signal drives it entirely
-    this.osc.frequency.value = 0;
-    this.signal.connect(this.osc.frequency);
-    
-    if (cfg.lfo.enabled) {
-      this.lfo.connect(this.osc.frequency);
-      this.lfo.start();
+    osc.frequency.value = 0;
+    signal.connect(osc.frequency);
+
+    // The graph is built by the note that needs it, so its sources start now, without Tone's lookahead
+    const now = this._toneOutput.context.currentTime;
+    if (live.lfoEnabled) {
+      lfo.connect(osc.frequency);
+      lfo.start(now);
     }
 
     // Audio Chain
     // Authentic Dub Path: Osc -> Gate -> Filter -> Distortion -> Delay -> Reverb -> Output
-    this.osc.connect(this.gate);
-    this.gate.connect(this.filter);
-    this.filter.connect(this.distortion);
-    this.distortion.connect(this.delay);
-    this.delay.connect(this.reverb);
-    this.reverb.connect(this._toneOutput);
+    osc.connect(gate);
+    gate.connect(filter);
+    filter.connect(distortion);
+    distortion.connect(delay);
+    delay.connect(reverb.input);
+    reverb.output.connect(this._toneOutput);
 
     // Start oscillator immediately (it's gated)
-    this.osc.start();
+    osc.start(now);
 
-    // Expose reverb readiness — Tone.Reverb passes no audio until its IR is generated
-    this.ready = this.reverb.ready;
+    return {
+      osc, lfo, signal, gate, filter, distortion, delay, reverb,
+      dispose: () => {
+        // Stop running audio sources before disposing
+        try { osc.stop(); } catch { /* ignore */ }
+        try { lfo.stop(); } catch { /* ignore */ }
+        [osc, gate, filter, distortion, reverb, delay, signal, lfo].forEach((node) => node.dispose());
+      },
+    };
+  }
+
+  /** A longer delay or reverb set during the tail keeps the graph awake for it. */
+  private extendTail() {
+    if (this.graph.current) this.graph.sleepAfter(this._toneOutput.context.currentTime);
   }
 
   /**
    * Apply a full configuration to the synth
    */
   applyConfig(config: DubSirenConfig) {
-    this.osc.type = config.oscillator.type;
+    this.setOscType(config.oscillator.type);
     this.setFrequency(config.oscillator.frequency);
-    
-    this.lfo.type = config.lfo.type;
+
+    this.setLFOType(config.lfo.type);
     this.setLFORate(config.lfo.rate);
     this.setLFODepth(config.lfo.depth);
-    
-    // Toggle LFO connection
-    if (config.lfo.enabled) {
-      if (this.lfo.state !== 'started') {
-        this.lfo.start();
-        this.lfo.connect(this.osc.frequency);
-      }
-    } else {
-      this.lfo.stop();
-      this.lfo.disconnect();
-    }
+    this.live.lfoEnabled = config.lfo.enabled;
 
     this.setDelayTime(config.delay.time);
     this.setDelayFeedback(config.delay.feedback);
     this.setDelayMix(config.delay.enabled ? config.delay.wet : 0);
 
     this.setFilterFreq(config.filter.frequency);
-    this.filter.type = config.filter.type;
-    this.filter.rolloff = Math.max(-12, config.filter.rolloff) as Tone.FilterRollOff;
+    this.live.filterType = config.filter.type;
+    this.live.rolloff = config.filter.rolloff;
 
     this.reverb.decay = config.reverb.decay;
-    this.reverb.wet.rampTo(config.reverb.enabled ? config.reverb.wet : 0, 0.1);
+    this.setReverbMix(config.reverb.enabled ? config.reverb.wet : 0);
+
+    const awake = this.graph.current;
+    if (!awake) return;
+    // Toggle LFO connection
+    if (config.lfo.enabled) {
+      if (awake.lfo.state !== 'started') {
+        awake.lfo.start();
+        awake.lfo.connect(awake.osc.frequency);
+      }
+    } else {
+      awake.lfo.stop();
+      awake.lfo.disconnect();
+    }
+    awake.filter.type = config.filter.type;
+    awake.filter.rolloff = Math.max(-12, config.filter.rolloff) as Tone.FilterRollOff;
   }
 
   /**
@@ -171,6 +219,8 @@ export class DubSirenSynth implements DevilboxSynth {
   triggerAttack(note?: string | number, time?: number, velocity?: number) {
     void velocity;
     const t = time || audioNow();
+    this.held = true;
+    const { signal, gate } = this.graph.wake();
 
     // Siren frequency is governed by the preset's `oscillator.frequency`
     // (or the real-time Frequency knob). MIDI notes are intentionally
@@ -190,12 +240,13 @@ export class DubSirenSynth implements DevilboxSynth {
       note === 'C3' || note === 48 || note === '48';
     if (note !== undefined && note !== null && !isC3Sentinel) {
       const freq = noteToFrequency(note);
-      this.signal.setValueAtTime(freq, t);
+      this.live.frequency = freq;
+      signal.setValueAtTime(freq, t);
     }
 
     // Anti-click: 2ms exponential ramp (~6ms to 95%) instead of instant jump
-    this.gate.gain.cancelScheduledValues(t);
-    this.gate.gain.setTargetAtTime(1, t, 0.002);
+    gate.gain.cancelScheduledValues(t);
+    gate.gain.setTargetAtTime(1, t, 0.002);
   }
 
   /**
@@ -203,9 +254,13 @@ export class DubSirenSynth implements DevilboxSynth {
    */
   triggerRelease(time?: number) {
     const t = time || audioNow();
+    this.held = false;
+    const awake = this.graph.current;
+    if (!awake) return;
     // Anti-click: 2ms exponential ramp instead of instant jump
-    this.gate.gain.cancelScheduledValues(t);
-    this.gate.gain.setTargetAtTime(0, t, 0.002);
+    awake.gate.gain.cancelScheduledValues(t);
+    awake.gate.gain.setTargetAtTime(0, t, 0.002);
+    this.graph.sleepAfter(t);
   }
 
   /**
@@ -227,21 +282,21 @@ export class DubSirenSynth implements DevilboxSynth {
       case 'delayTime': this.setDelayTime(value); break;
       case 'delayFeedback': this.setDelayFeedback(value); break;
       case 'delayMix': this.setDelayMix(value); break;
-      case 'reverbMix': this.reverb.wet.rampTo(value, 0.1); break;
+      case 'reverbMix': this.setReverbMix(value); break;
       case 'volume': this._toneOutput.volume.rampTo(-40 + value * 40, 0.05); break;
-      case 'distortion': this.distortion.distortion = value; break;
+      case 'distortion':
+        this.live.distortion = value;
+        if (this.graph.current) this.graph.current.distortion.distortion = value;
+        break;
     }
   }
 
   get(param: string): number | undefined {
     switch (param) {
-      case 'frequency': return (Number(this.signal.value) - 100) / 900;
-      case 'lfoRate': return (Number(this.lfo.frequency.value) - 0.1) / 19.9;
-      case 'lfoDepth': return Number(this.lfo.max) / 500;
-      case 'cutoff': {
-        const f = Number(this.filter.frequency.value);
-        return Math.log(f / 200) / Math.log(10000 / 200);
-      }
+      case 'frequency': return (this.live.frequency - 100) / 900;
+      case 'lfoRate': return (this.live.lfoRate - 0.1) / 19.9;
+      case 'lfoDepth': return this.live.lfoDepth / 500;
+      case 'cutoff': return Math.log(this.live.filterFreq / 200) / Math.log(10000 / 200);
       case 'volume': return (Number(this._toneOutput.volume.value) + 40) / 40;
       default: return undefined;
     }
@@ -249,59 +304,68 @@ export class DubSirenSynth implements DevilboxSynth {
 
   // Parameter Setters
   setOscType(type: 'sine' | 'square' | 'sawtooth' | 'triangle') {
-    this.osc.type = type;
+    this.live.oscType = type;
+    if (this.graph.current) this.graph.current.osc.type = type;
   }
 
   setFrequency(hz: number) {
-    this.signal.rampTo(hz, 0.1);
+    this.live.frequency = hz;
+    this.graph.current?.signal.rampTo(hz, 0.1);
   }
 
   setLFOType(type: 'sine' | 'square' | 'sawtooth' | 'triangle') {
-    this.lfo.type = type;
+    this.live.lfoType = type;
+    if (this.graph.current) this.graph.current.lfo.type = type;
   }
 
   setLFORate(hz: number) {
-    this.lfo.frequency.rampTo(Math.max(0.01, Math.min(40, hz)), 0.1);
+    this.live.lfoRate = Math.max(0.01, Math.min(40, hz));
+    this.graph.current?.lfo.frequency.rampTo(this.live.lfoRate, 0.1);
   }
 
   setLFODepth(depth: number) {
     // Depth is in Hz for frequency modulation, min/max control the range
-    this.lfo.min = -depth;
-    this.lfo.max = depth;
+    this.live.lfoDepth = depth;
+    const awake = this.graph.current;
+    if (!awake) return;
+    awake.lfo.min = -depth;
+    awake.lfo.max = depth;
   }
 
   setDelayTime(time: number) {
     // Clamp delay time to valid range [0, 1] to prevent console warnings
-    const clampedTime = Math.max(0, Math.min(1, time));
-    this.delay.delayTime.rampTo(clampedTime, 0.1);
+    this.live.delayTime = Math.max(0, Math.min(1, time));
+    this.graph.current?.delay.delayTime.rampTo(this.live.delayTime, 0.1);
+    this.extendTail();
   }
 
   setDelayFeedback(feedback: number) {
-    this.delay.feedback.rampTo(Math.max(0, Math.min(0.95, feedback)), 0.1);
+    this.live.delayFeedback = Math.max(0, Math.min(0.95, feedback));
+    this.graph.current?.delay.feedback.rampTo(this.live.delayFeedback, 0.1);
+    this.extendTail();
   }
 
   setDelayMix(wet: number) {
-    this.delay.wet.rampTo(wet, 0.1);
+    this.live.delayWet = wet;
+    this.graph.current?.delay.wet.rampTo(wet, 0.1);
+    this.extendTail();
+  }
+
+  private setReverbMix(wet: number) {
+    this.live.reverbWet = wet;
+    this.graph.current?.reverb.wet.rampTo(wet, 0.1);
+    this.extendTail();
   }
 
   setFilterFreq(hz: number) {
-    this.filter.frequency.rampTo(clampFilterFreq(hz), 0.1);
+    this.live.filterFreq = clampFilterFreq(hz);
+    this.graph.current?.filter.frequency.rampTo(this.live.filterFreq, 0.1);
   }
 
   dispose(): void {
-    // Stop running audio sources before disposing
-    try { this.osc.stop(); } catch { /* ignore */ }
-    try { this.lfo.stop(); } catch { /* ignore */ }
-    this.osc.dispose();
-    this.gate.dispose();
-    this.filter.dispose();
-    this.distortion.dispose();
-    this.reverb.dispose();
-    this.delay.dispose();
+    this.graph.dispose();
     this._toneOutput.dispose();
     this.output.disconnect();
-    this.signal.dispose();
-    this.lfo.dispose();
   }
 
   get volume() {

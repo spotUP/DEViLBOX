@@ -2,22 +2,35 @@ import * as Tone from 'tone';
 import type { SpaceLaserConfig } from '@/types/instrument';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, getNativeAudioNode, audioNow, noteToFrequency } from '@/utils/audio-context';
+import { createSleepingGraph, echoTailSeconds, type SleepingGraph } from './tone/sleepingGraph';
+import { KeptReverb } from './tone/keptReverb';
+
+const liveSettings = (config: SpaceLaserConfig) => ({
+  fmRatio: config.fm.ratio,
+  fmAmount: config.fm.amount,
+  cutoff: config.filter.cutoff,
+  q: config.filter.resonance / 10,
+  noiseGain: config.noise.amount / 100,
+  delayTime: config.delay.time,
+  delayFeedback: config.delay.feedback,
+  delayWet: config.delay.enabled ? config.delay.wet : 0,
+  reverbWet: config.reverb.enabled ? config.reverb.wet : 0,
+});
 
 export class SpaceLaserSynth implements DevilboxSynth {
   readonly name = 'SpaceLaserSynth';
   readonly output: GainNode;
   readonly ready: Promise<void>;
-  private synth: Tone.FMSynth;
-  private filter: Tone.Filter;
-  private noise: Tone.Noise;
-  private noiseGain: Tone.Gain;
-  private reverb: Tone.Reverb;
-  private delay: Tone.FeedbackDelay;
-  private _toneOutput: Tone.Volume;
+  private readonly _toneOutput: Tone.Volume;
+  private readonly reverb: KeptReverb;
+  private readonly graph: SleepingGraph<ReturnType<SpaceLaserSynth['build']>>;
   private config: SpaceLaserConfig;
+  /** Every setting a knob can move, so an edit made while the graph sleeps is in the next build. */
+  private live: ReturnType<typeof liveSettings>;
 
   constructor(config: SpaceLaserConfig) {
     this.config = config;
+    this.live = liveSettings(config);
 
     // Output: native GainNode bridged from Tone.js Volume
     this.output = getDevilboxAudioContext().createGain();
@@ -25,28 +38,42 @@ export class SpaceLaserSynth implements DevilboxSynth {
     const nativeOut = getNativeAudioNode(this._toneOutput);
     if (nativeOut) nativeOut.connect(this.output);
 
+    this.reverb = new KeptReverb(config.reverb.decay);
+    // Expose reverb readiness — the reverb passes no wet audio until its IR is generated
+    this.ready = this.reverb.ready;
+
+    this.graph = createSleepingGraph({
+      context: this._toneOutput.context,
+      build: () => this.build(),
+      // The envelope release (0.1 s), the echoes and the reverb, plus room for the filter to ring out
+      tail: () => (this.live.delayWet > 0 ? echoTailSeconds(this.live.delayTime, this.live.delayFeedback) : 0)
+        + (this.live.reverbWet > 0 ? this.reverb.tail : 0) + 0.35,
+      held: () => false, // every shot releases itself after its sweep
+    });
+  }
+
+  private build() {
+    const { config, live } = this;
+
     // Effects Chain
-    this.reverb = new Tone.Reverb({
-      decay: config.reverb.decay,
-      wet: config.reverb.enabled ? config.reverb.wet : 0
+    const reverb = this.reverb.createNode(live.reverbWet);
+
+    const delay = new Tone.FeedbackDelay({
+      delayTime: live.delayTime,
+      feedback: live.delayFeedback,
+      wet: live.delayWet
     });
 
-    this.delay = new Tone.FeedbackDelay({
-      delayTime: config.delay.time,
-      feedback: config.delay.feedback,
-      wet: config.delay.enabled ? config.delay.wet : 0
-    });
-
-    this.filter = new Tone.Filter({
-      frequency: config.filter.cutoff,
+    const filter = new Tone.Filter({
+      frequency: live.cutoff,
       type: config.filter.type,
-      Q: config.filter.resonance / 10
+      Q: live.q
     });
 
     // FM Synth for the core metallic sound
-    this.synth = new Tone.FMSynth({
-      harmonicity: config.fm.ratio,
-      modulationIndex: config.fm.amount,
+    const synth = new Tone.FMSynth({
+      harmonicity: live.fmRatio,
+      modulationIndex: live.fmAmount,
       oscillator: { type: 'sine' },
       modulation: { type: 'square' },
       envelope: {
@@ -64,25 +91,36 @@ export class SpaceLaserSynth implements DevilboxSynth {
     });
 
     // Noise for extra grit
-    this.noise = new Tone.Noise({
+    const noise = new Tone.Noise({
       type: config.noise.type,
       volume: -Infinity
     });
-    this.noiseGain = new Tone.Gain(config.noise.amount / 100);
-    this.noise.connect(this.noiseGain);
+    const noiseGain = new Tone.Gain(live.noiseGain);
+    noise.connect(noiseGain);
 
     // Audio Chain
-    this.synth.connect(this.filter);
-    this.noiseGain.connect(this.filter);
-    this.filter.connect(this.delay);
-    this.delay.connect(this.reverb);
-    this.reverb.connect(this._toneOutput);
+    synth.connect(filter);
+    noiseGain.connect(filter);
+    filter.connect(delay);
+    delay.connect(reverb.input);
+    reverb.output.connect(this._toneOutput);
 
     // Start background nodes
-    this.noise.start();
+    noise.start(this._toneOutput.context.currentTime);
 
-    // Expose reverb readiness — Tone.Reverb passes no audio until its IR is generated
-    this.ready = this.reverb.ready;
+    return {
+      synth, filter, noise, noiseGain, delay, reverb,
+      dispose: () => {
+        // Stop noise before disposing to ensure clean shutdown
+        noise.stop();
+        [synth, filter, noise, noiseGain, reverb, delay].forEach((node) => node.dispose());
+      },
+    };
+  }
+
+  /** A longer delay or reverb set during the tail keeps the graph awake for it. */
+  private extendTail() {
+    if (this.graph.current) this.graph.sleepAfter(this._toneOutput.context.currentTime);
   }
 
   /**
@@ -90,26 +128,29 @@ export class SpaceLaserSynth implements DevilboxSynth {
    */
   applyConfig(config: SpaceLaserConfig) {
     this.config = config;
-    
-    this.synth.harmonicity.value = config.fm.ratio;
-    this.synth.modulationIndex.value = config.fm.amount;
-    
-    this.synth.envelope.decay = config.laser.sweepTime / 1000;
-    this.synth.modulationEnvelope.decay = config.laser.sweepTime / 1000;
-
-    this.noise.type = config.noise.type;
-    this.noiseGain.gain.rampTo(config.noise.amount / 100, 0.1);
-
-    this.filter.type = config.filter.type;
-    this.filter.frequency.rampTo(config.filter.cutoff, 0.1);
-    this.filter.Q.rampTo(config.filter.resonance / 10, 0.1);
-
-    this.delay.delayTime.rampTo(config.delay.time, 0.1);
-    this.delay.feedback.rampTo(config.delay.feedback, 0.1);
-    this.delay.wet.rampTo(config.delay.enabled ? config.delay.wet : 0, 0.1);
-
+    const live = this.live = liveSettings(config);
     this.reverb.decay = config.reverb.decay;
-    this.reverb.wet.rampTo(config.reverb.enabled ? config.reverb.wet : 0, 0.1);
+
+    const awake = this.graph.current;
+    if (!awake) return;
+    awake.synth.harmonicity.value = live.fmRatio;
+    awake.synth.modulationIndex.value = live.fmAmount;
+
+    awake.synth.envelope.decay = config.laser.sweepTime / 1000;
+    awake.synth.modulationEnvelope.decay = config.laser.sweepTime / 1000;
+
+    awake.noise.type = config.noise.type;
+    awake.noiseGain.gain.rampTo(live.noiseGain, 0.1);
+
+    awake.filter.type = config.filter.type;
+    awake.filter.frequency.rampTo(live.cutoff, 0.1);
+    awake.filter.Q.rampTo(live.q, 0.1);
+
+    awake.delay.delayTime.rampTo(live.delayTime, 0.1);
+    awake.delay.feedback.rampTo(live.delayFeedback, 0.1);
+    awake.delay.wet.rampTo(live.delayWet, 0.1);
+    awake.reverb.wet.rampTo(live.reverbWet, 0.1);
+    this.extendTail();
   }
 
   /**
@@ -123,20 +164,23 @@ export class SpaceLaserSynth implements DevilboxSynth {
     const startFreq = note ? noteToFrequency(note) : this.config.laser.startFreq;
     const endFreq = this.config.laser.endFreq;
 
+    const { synth } = this.graph.wake();
+
     // Trigger envelope and set initial frequency (triggerAttack sets frequency internally)
-    this.synth.triggerAttack(startFreq, t, velocity);
+    synth.triggerAttack(startFreq, t, velocity);
 
     // PITCH SWEEP - The "Pew Pew"
     // Schedule the frequency ramp AFTER triggerAttack sets the initial frequency
-    this.synth.frequency.cancelScheduledValues(t + 0.001);
+    synth.frequency.cancelScheduledValues(t + 0.001);
     if (this.config.laser.sweepCurve === 'exponential') {
-      this.synth.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
+      synth.frequency.exponentialRampToValueAtTime(endFreq, t + duration);
     } else {
-      this.synth.frequency.linearRampToValueAtTime(endFreq, t + duration);
+      synth.frequency.linearRampToValueAtTime(endFreq, t + duration);
     }
 
     // Auto-release after duration
-    this.synth.triggerRelease(t + duration);
+    synth.triggerRelease(t + duration);
+    this.graph.sleepAfter(t + duration);
   }
 
   /**
@@ -144,7 +188,9 @@ export class SpaceLaserSynth implements DevilboxSynth {
    */
   triggerRelease(_note?: string | number, time?: number) {
     const t = time === null || time === undefined ? audioNow() : time;
-    this.synth.triggerRelease(t);
+    if (!this.graph.current) return;
+    this.graph.current.synth.triggerRelease(t);
+    this.graph.sleepAfter(t);
   }
 
   /**
@@ -158,40 +204,34 @@ export class SpaceLaserSynth implements DevilboxSynth {
    * Set a named parameter (for automation). Values are 0-1 normalized.
    */
   set(param: string, value: number): void {
+    const awake = this.graph.current;
     switch (param) {
-      case 'fmRatio': this.synth.harmonicity.rampTo(0.5 + value * 15.5, 0.05); break;
-      case 'fmAmount': this.synth.modulationIndex.rampTo(value * 100, 0.05); break;
-      case 'cutoff': this.filter.frequency.rampTo(200 * Math.pow(10000 / 200, value), 0.05); break;
-      case 'resonance': this.filter.Q.rampTo(value * 10, 0.05); break;
-      case 'noiseAmount': this.noiseGain.gain.rampTo(value, 0.05); break;
-      case 'delayTime': this.delay.delayTime.rampTo(value, 0.1); break;
-      case 'delayFeedback': this.delay.feedback.rampTo(value, 0.1); break;
-      case 'delayMix': this.delay.wet.rampTo(value, 0.1); break;
-      case 'reverbMix': this.reverb.wet.rampTo(value, 0.1); break;
+      case 'fmRatio': this.live.fmRatio = 0.5 + value * 15.5; awake?.synth.harmonicity.rampTo(this.live.fmRatio, 0.05); break;
+      case 'fmAmount': this.live.fmAmount = value * 100; awake?.synth.modulationIndex.rampTo(this.live.fmAmount, 0.05); break;
+      case 'cutoff': this.live.cutoff = 200 * Math.pow(10000 / 200, value); awake?.filter.frequency.rampTo(this.live.cutoff, 0.05); break;
+      case 'resonance': this.live.q = value * 10; awake?.filter.Q.rampTo(this.live.q, 0.05); break;
+      case 'noiseAmount': this.live.noiseGain = value; awake?.noiseGain.gain.rampTo(this.live.noiseGain, 0.05); break;
+      case 'delayTime': this.live.delayTime = value; awake?.delay.delayTime.rampTo(this.live.delayTime, 0.1); break;
+      case 'delayFeedback': this.live.delayFeedback = value; awake?.delay.feedback.rampTo(this.live.delayFeedback, 0.1); break;
+      case 'delayMix': this.live.delayWet = value; awake?.delay.wet.rampTo(this.live.delayWet, 0.1); break;
+      case 'reverbMix': this.live.reverbWet = value; awake?.reverb.wet.rampTo(this.live.reverbWet, 0.1); break;
       case 'volume': this._toneOutput.volume.rampTo(-40 + value * 40, 0.05); break;
     }
+    this.extendTail();
   }
 
   get(param: string): number | undefined {
     switch (param) {
-      case 'fmRatio': return (Number(this.synth.harmonicity.value) - 0.5) / 15.5;
-      case 'fmAmount': return Number(this.synth.modulationIndex.value) / 100;
-      case 'cutoff': return Math.log(Number(this.filter.frequency.value) / 200) / Math.log(10000 / 200);
+      case 'fmRatio': return (this.live.fmRatio - 0.5) / 15.5;
+      case 'fmAmount': return this.live.fmAmount / 100;
+      case 'cutoff': return Math.log(this.live.cutoff / 200) / Math.log(10000 / 200);
       case 'volume': return (Number(this._toneOutput.volume.value) + 40) / 40;
       default: return undefined;
     }
   }
 
   dispose(): void {
-    // Stop noise before disposing to ensure clean shutdown
-    this.noise.stop();
-
-    this.synth.dispose();
-    this.filter.dispose();
-    this.noise.dispose();
-    this.noiseGain.dispose();
-    this.reverb.dispose();
-    this.delay.dispose();
+    this.graph.dispose();
     this._toneOutput.dispose();
     this.output.disconnect();
   }
