@@ -241,7 +241,11 @@ export function scorePattern(type: LibraryPatternType, ctx: DJJugglePerformanceC
   if (policy === 'phrase' && beatLevel) blocked.push('moderate confidence: phrase trading only');
   if (policy === 'none') blocked.push('low confidence');
   if (pi > Math.min(1, intensity + 0.3)) blocked.push('above the intensity budget');
-  if (ctx.lastJuggle && ctx.lastJuggle.patternType === type) blocked.push('immediate repeat of the last pattern');
+  // A double of another track is new material. MUSICAL has no other pattern for a double, so blocking it on
+  // the type alone allowed one stand-alone juggle in a whole set (AUTODJ-FEW-MOVES).
+  const master = ctx.masterDeck === 'A' ? a : b;
+  const newDouble = type === 'double' && !ctx.lastJuggle?.sourceTracks.includes(master.trackId);
+  if (ctx.lastJuggle && ctx.lastJuggle.patternType === type && !newDouble) blocked.push('immediate repeat of the last pattern');
   if (type === 'double' && !ctx.sameTrackOnBothDecks) blocked.push('needs the same track on both decks');
   if (type !== 'double' && ctx.sameTrackOnBothDecks && !['loopTighten', 'beatTrade', 'transformer'].includes(type)) blocked.push('same track: doubles only');
   if ((type === 'callResponse') && !material?.call) blocked.push('no call/response material');

@@ -522,11 +522,11 @@ export class DJMixerEngine {
     let fadeSec = 1.0; // fallback at 120 BPM = 2 beats
     try {
       const { useDJStore } = await import('@/stores/useDJStore');
+      const { heardDeckBpm } = await import('./DJPhase');
       const state = useDJStore.getState();
       const deckA = state.decks.A;
       const deckB = state.decks.B;
-      const bpm = deckA.beatGrid?.bpm || deckA.detectedBPM ||
-                  deckB.beatGrid?.bpm || deckB.detectedBPM || 120;
+      const bpm = heardDeckBpm(deckA) || heardDeckBpm(deckB) || 120;
       // 2 beats, clamped 0.5–2.0s
       fadeSec = Math.min(2.0, Math.max(0.5, (60 / bpm) * 2));
     } catch { /* use fallback */ }

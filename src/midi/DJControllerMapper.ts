@@ -964,7 +964,8 @@ export class DJControllerMapper {
       const deckState = store.decks[deckId];
       
       // Calculate new position based on BPM and beat count
-      const beatsPerSecond = deckState.effectiveBPM / 60;
+      // A stretch of the track, in track seconds: the grid's BPM, not the pitched one.
+      const beatsPerSecond = (deckState.beatGrid?.bpm || deckState.detectedBPM || 120) / 60;
       const secondsToJump = beats / beatsPerSecond;
       const newPosition = deckState.audioPosition + secondsToJump;
       

@@ -4,7 +4,7 @@
  * needs these; importing DJAutoSync instead pulled the whole DJ graph into the
  * song-persistence import cycle.
  */
-import { useDJStore } from '@/stores/useDJStore';
+import { useDJStore, type DeckState } from '@/stores/useDJStore';
 import type { DJEngine } from './DJEngine';
 import type { DeckId } from './DeckEngine';
 import type { BeatGridData } from './DJAudioCache';
@@ -37,6 +37,24 @@ export interface PhaseInfo {
   barPhase: number;
 }
 
+/** A deck's effective BPM: its base BPM at a pitch offset in semitones, to 0.01 BPM. */
+export function pitchedBpm(baseBpm: number, semitones: number): number {
+  return Math.round(baseBpm * Math.pow(2, semitones / 12) * 100) / 100;
+}
+
+/**
+ * The BPM a deck is heard at: its base BPM moved by the pitch fader. Key lock keeps the pitch,
+ * never the tempo, so it plays no part here. Repitch lock holds the rate while the fader moves.
+ */
+export function heardDeckBpm(
+  deck: Pick<DeckState, 'beatGrid' | 'playbackMode' | 'detectedBPM' | 'effectiveBPM' | 'pitchOffset' | 'repitchLockedPitch'>,
+): number {
+  const analysed = deck.beatGrid?.bpm ?? 0;
+  // A tracker deck's effectiveBPM already follows the song's tempo and the fader.
+  if (analysed <= 0 && deck.playbackMode !== 'audio') return deck.effectiveBPM;
+  return pitchedBpm(analysed > 0 ? analysed : deck.detectedBPM, deck.repitchLockedPitch ?? deck.pitchOffset);
+}
+
 /**
  * Get the time until the next downbeat (bar start) in the given deck.
  */
@@ -47,7 +65,7 @@ export function timeToNextDownbeat(deckId: DeckId): number {
   const state = useDJStore.getState().decks[deckId];
   if (!state.beatGrid || state.beatGrid.bpm <= 0) return 0;
 
-  const barPeriod = (60 / state.beatGrid.bpm) * state.beatGrid.timeSignature;
+  const barPeriod = (60 / heardDeckBpm(state)) * state.beatGrid.timeSignature;
   return barPeriod * (1 - phase.barPhase);
 }
 

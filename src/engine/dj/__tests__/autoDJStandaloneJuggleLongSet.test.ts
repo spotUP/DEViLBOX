@@ -164,6 +164,32 @@ describe('P4.LS: stand-alone juggles over a long set', () => {
     await expectNothingLeft(r);
   }, 900_000);
 
+  it('AUTODJ-FEW-MOVES: three tracks in 12 minutes, MUSICAL: a double per track, not one for the whole set', async () => {
+    const analysis = tiledAnalysis(14 * 60);
+    const rig = await setupStandalone(holder, { track: TRACK, bpm: BPM, startSec: 5, analysis, durationSec: analysis.durationSec });
+    (rig.dj as unknown as { preloadNextTrack: () => Promise<void> }).preloadNextTrack = async () => {};
+    const j = rig.dj.getJuggle();
+    rig.dj.startPolling();
+    let sec = 0;
+    let track = 0;
+    await runStandalone(rig, 12 * 60 * 1000, () => {
+      // The playing track is another one every 4 minutes (the transition itself is not run here).
+      const n = Math.floor(sec++ / 240);
+      if (n !== track && !rig.decks.B.isPlaying()) {
+        track = n;
+        // As a load does: the file name first (it clears the old track's analysis), then this track's own.
+        const { beatGrid } = useDJStore.getState().decks.A;
+        useDJStore.getState().setDeckState('A', { fileName: `track${n}.wav` });
+        useDJStore.getState().setDeckState('A', { trackAnalysis: { ...analysis, id: `track${n}.wav` }, beatGrid, analysisState: 'ready' });
+      }
+      return false;
+    }, 1000);
+    const history = j.getHistory().map((h) => `${h.patternType} of ${h.sourceTracks[0]}`);
+    const why = `history ${history.join(', ')}; log: ${getDecisionLog().list(400, 'JUGGLE').map((e) => e.reasons[0]).join(' | ')}`;
+    expect(history.length, why).toBe(3);
+    expect(new Set(history).size, why).toBe(3);
+  }, 900_000);
+
   it('30 minutes, PERFORMER: repeated juggles, each at least the cooldown after the last hand-back, within the budget, nothing left running', async () => {
     const seconds = 30 * 60;
     const r = await longSet('PERFORMER', seconds);

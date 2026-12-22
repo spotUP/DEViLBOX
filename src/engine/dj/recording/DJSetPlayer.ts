@@ -171,9 +171,8 @@ export class DJSetPlayer {
         if (deck && event.value != null) DJActions.setDeckPitch(deck, event.value);
         break;
       case 'keyLock':
-        if (deck && event.values) {
-          store.setDeckState(deck, { keyLockEnabled: event.values.enabled as boolean });
-        }
+        // Through the action: the store alone lit the button and left the deck's key lock as it was.
+        if (deck && event.values) DJActions.setDeckKeyLock(deck, event.values.enabled as boolean);
         break;
 
       // ── Scratch ──

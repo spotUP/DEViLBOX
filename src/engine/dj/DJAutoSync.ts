@@ -10,10 +10,10 @@
  * beat grid from the DJPipeline.
  */
 
-import { useDJStore, type DeckState } from '@/stores/useDJStore';
+import { useDJStore } from '@/stores/useDJStore';
 import { getDJEngine } from './DJEngine';
-import { getPhaseInfo, getCurrentPosition, timeToNextDownbeat, onNextDownbeat, phaseAt, type PhaseInfo } from './DJPhase';
-export { getPhaseInfo, timeToNextDownbeat, onNextDownbeat, phaseAt };
+import { getPhaseInfo, getCurrentPosition, timeToNextDownbeat, onNextDownbeat, phaseAt, pitchedBpm, heardDeckBpm, type PhaseInfo } from './DJPhase';
+export { getPhaseInfo, timeToNextDownbeat, onNextDownbeat, phaseAt, pitchedBpm, heardDeckBpm };
 import { setDeckPitch } from './DJActions';
 import type { DeckId } from './DeckEngine';
 import type { BeatGridData } from './DJAudioCache';
@@ -205,7 +205,7 @@ export function timeToNextBeat(deckId: DeckId): number {
   const state = useDJStore.getState().decks[deckId];
   if (!state.beatGrid || state.beatGrid.bpm <= 0) return 0;
 
-  const beatPeriod = 60 / state.beatGrid.bpm;
+  const beatPeriod = 60 / heardDeckBpm(state); // wall time: the grid runs at the heard tempo
   return beatPeriod * (1 - phase.beatPhase);
 }
 
@@ -256,7 +256,7 @@ export async function quantizedPlay(
   
   // If delay is very short (< 50ms), wait for the NEXT boundary instead
   // This prevents starting mid-beat due to timing jitter
-  const beatPeriod = 60 / (otherDeck.beatGrid.bpm || 120);
+  const beatPeriod = 60 / (heardDeckBpm(otherDeck) || 120);
   const barPeriod = beatPeriod * (otherDeck.beatGrid.timeSignature || 4);
   const period = mode === 'bar' ? barPeriod : beatPeriod;
   const effectiveDelay = delay < 0.05 ? delay + period : delay;
@@ -371,24 +371,6 @@ export function autoMatchOnLoad(deckId: DeckId): void {
   syncBPMToOther(deckId, otherDeckId);
   // Pre-phase-align to the bar grid so quantizedPlay drops in cleanly later.
   phaseAlign(deckId, otherDeckId, 'bar');
-}
-
-/** A deck's effective BPM: its base BPM at a pitch offset in semitones, to 0.01 BPM. */
-export function pitchedBpm(baseBpm: number, semitones: number): number {
-  return Math.round(baseBpm * Math.pow(2, semitones / 12) * 100) / 100;
-}
-
-/**
- * The BPM a deck is heard at: its base BPM moved by the pitch fader. Key lock keeps the pitch,
- * never the tempo, so it plays no part here. Repitch lock holds the rate while the fader moves.
- */
-export function heardDeckBpm(
-  deck: Pick<DeckState, 'beatGrid' | 'playbackMode' | 'detectedBPM' | 'effectiveBPM' | 'pitchOffset' | 'repitchLockedPitch'>,
-): number {
-  const analysed = deck.beatGrid?.bpm ?? 0;
-  // A tracker deck's effectiveBPM already follows the song's tempo and the fader.
-  if (analysed <= 0 && deck.playbackMode !== 'audio') return deck.effectiveBPM;
-  return pitchedBpm(analysed > 0 ? analysed : deck.detectedBPM, deck.repitchLockedPitch ?? deck.pitchOffset);
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────

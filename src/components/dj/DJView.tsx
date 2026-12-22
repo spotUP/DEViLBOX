@@ -46,7 +46,7 @@ import { DJAutoMixNowButton } from './DJAutoMixNowButton';
 import { DJVocoderControl } from './DJVocoderControl';
 import { DJRemoteControlButton } from './DJRemoteControlButton';
 import { DeckAudioWaveform } from './DeckAudioWaveform';
-import { getPhaseInfo } from '@/engine/dj/DJAutoSync';
+import { getPhaseInfo, heardDeckBpm } from '@/engine/dj/DJAutoSync';
 import { useDJKeyboardHandler } from './DJKeyboardHandler';
 import type { SeratoTrack } from '@/lib/serato';
 import { getDJPipeline } from '@/engine/dj/DJPipeline';
@@ -158,7 +158,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
         }
         let phaseDiff = Math.abs(phaseA.beatPhase - phaseB.beatPhase);
         if (phaseDiff > 0.5) phaseDiff = 1 - phaseDiff;
-        const beatPeriodMs = (60 / (s.decks.A.beatGrid?.bpm ?? 120)) * 1000;
+        const beatPeriodMs = (60 / (heardDeckBpm(s.decks.A) || 120)) * 1000;
         const rawDrift = Math.round(phaseDiff * beatPeriodMs);
 
         // Rolling average of last 10 samples (1 second) for stable display

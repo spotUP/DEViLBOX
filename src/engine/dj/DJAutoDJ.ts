@@ -22,6 +22,7 @@ import {
   beatMatchedTransition, skipTransition,
   cutTransition, filterBuildTransition, bassSwapTransition, echoOutTransition,
 } from './DJQuantizedFX';
+import { heardDeckBpm } from './DJPhase';
 import { loadPlaylistTrackToDeck } from './DJTrackLoader';
 import { keyCompatibility } from './DJKeyUtils';
 import { detectDrumBreakTail, isChordChangeImminent } from './smartCuts';
@@ -1492,11 +1493,11 @@ class DJAutoDJ {
     const state = useDJStore.getState();
     const deckState = state.decks[this.activeDeck];
     if (this.plan) {
-      const bpm = deckState.beatGrid?.bpm || deckState.detectedBPM || deckState.effectiveBPM || 125;
+      const bpm = heardDeckBpm(deckState) || 125;
       // A juggle transition's ladder runs before its release: the trigger lead covers both.
       return ((this.plan.durationBeats + (this.plan.juggle?.tradeBeats ?? 0)) * 60) / bpm;
     }
-    const bpm = deckState.beatGrid?.bpm || deckState.detectedBPM || deckState.effectiveBPM || 125;
+    const bpm = heardDeckBpm(deckState) || 125;
     const beatsPerBar = deckState.beatGrid?.timeSignature || 4;
     const totalBeats = state.autoDJTransitionBars * beatsPerBar;
     return (totalBeats * 60) / bpm;

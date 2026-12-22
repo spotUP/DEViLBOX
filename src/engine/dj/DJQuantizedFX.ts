@@ -12,7 +12,7 @@
 
 import { getDJEngine } from './DJEngine';
 import type { DeckId } from './DeckEngine';
-import { timeToNextBeat, timeToNextDownbeat, onNextBeat, onNextDownbeat, syncBPMToOther, phaseAlign } from './DJAutoSync';
+import { timeToNextBeat, timeToNextDownbeat, onNextBeat, onNextDownbeat, syncBPMToOther, phaseAlign, heardDeckBpm } from './DJAutoSync';
 import { useDJStore } from '@/stores/useDJStore';
 import { crossfadeFor, filterFor, sampleCurve } from './autodj/transitionCurves';
 
@@ -205,7 +205,7 @@ export function quantizeAction(
 
   // Compute delay from the reference deck's grid.
   const grid = store.decks[refDeckId].beatGrid!;
-  const beatPeriod = grid.bpm > 0 ? 60 / grid.bpm : 0.5;
+  const beatPeriod = 60 / (heardDeckBpm(store.decks[refDeckId]) || 120);
   const period = mode === 'bar' ? beatPeriod * (grid.timeSignature || 4) : beatPeriod;
   const rawDelay = mode === 'bar' ? timeToNextDownbeat(refDeckId) : timeToNextBeat(refDeckId);
 
@@ -314,7 +314,7 @@ export function filterSweep(
   let durationMs = 500; // fallback (1 beat at 120 BPM)
   try {
     const state = useDJStore.getState().decks[deckId];
-    const bpm = state.beatGrid?.bpm || state.detectedBPM || state.effectiveBPM || 120;
+    const bpm = heardDeckBpm(state) || 120;
     durationMs = (beats * 60 / bpm) * 1000;
   } catch { /* use fallback */ }
 
@@ -393,7 +393,7 @@ function curveSweep(
   let bpm = 120;
   try {
     const state = useDJStore.getState().decks[referenceDeckId];
-    bpm = state.beatGrid?.bpm || state.detectedBPM || state.effectiveBPM || 120;
+    bpm = heardDeckBpm(state) || 120;
   } catch { /* fallback */ }
   const durationMs = Math.max(1, (beats * 60 / bpm) * 1000);
   startSweepTimer(sweep, key, durationMs, (progress) => apply(sampleCurve(keyframes, progress * beats)), onDone);
@@ -435,7 +435,7 @@ export function crossfaderSweep(
   let durationMs = 8000; // fallback
   try {
     const state = useDJStore.getState().decks[referenceDeckId];
-    const bpm = state.beatGrid?.bpm || state.detectedBPM || state.effectiveBPM || 120;
+    const bpm = heardDeckBpm(state) || 120;
     durationMs = (beats * 60 / bpm) * 1000;
   } catch { /* fallback */ }
 
@@ -849,7 +849,7 @@ export function echoOut(
   let durationMs = 2000;
   try {
     const state = useDJStore.getState().decks[deckId];
-    const bpm = state.beatGrid?.bpm || state.detectedBPM || state.effectiveBPM || 120;
+    const bpm = heardDeckBpm(state) || 120;
     durationMs = (beats * 60 / bpm) * 1000;
   } catch { /* fallback */ }
 
