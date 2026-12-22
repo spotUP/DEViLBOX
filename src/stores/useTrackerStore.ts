@@ -1262,6 +1262,9 @@ export const useTrackerStore = create<TrackerStore>()(
       // Capture SunTronic provenance BEFORE the clear — clearCellInPattern replaces
       // the cell with EMPTY_CELL which loses sunBlockIndex/sunRowInBlock/sunPosition.
       const preClearCell = get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex];
+      // The same check as setCell: a stored event the format cannot take out stays, with the reason.
+      const refusal = preClearCell ? layoutEditRefusal(patternIndex, channelIndex, rowIndex, { ...preClearCell, ...EMPTY_CELL }) : null;
+      if (refusal) { notify.warning(refusalNotice(refusal)); return; }
       const sunClearBi = preClearCell?.sunBlockIndex;
       const sunClearRi = preClearCell?.sunRowInBlock;
       const sunClearPos = preClearCell?.sunPosition;

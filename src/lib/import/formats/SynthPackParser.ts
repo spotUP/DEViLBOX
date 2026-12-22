@@ -168,6 +168,15 @@ export function parseSynthPackFile(buffer: ArrayBuffer, filename: string, set?: 
       decodeCell: decodeSynthPackCell,
       getCellFileOffset: (p, r, c) => shown[p]?.at[r]?.[c] ?? -1,
       propagateSharedCells: true,
+      // The player leaves a note list only one event at a time, on the row an event names (sp_longs.c
+      // sp_long_column_row): an event can be changed in place, never taken out or put in.
+      effectPatches: (p, r, c, cell) => {
+        const off = shown[p]?.at[r]?.[c] ?? -1;
+        const refusal = off < 0
+          ? (cell.note || cell.instrument || cell.volume || cell.effTyp || cell.eff ? 'the note list has no event on this row' : null)
+          : (!cell.note && decodeSynthPackCell(buf.subarray(off, off + EVENT)).note ? 'an event cannot be removed from the note list; a note off stops the note' : null);
+        return { patches: [], noteUnchanged: false, refusal };
+      },
       playInstrumentTranspose: (p, _r, c) => shift(p, c, 1),
       playTranspose: (p, r, c) => {
         const off = shown[p]?.at[r]?.[c] ?? -1;
