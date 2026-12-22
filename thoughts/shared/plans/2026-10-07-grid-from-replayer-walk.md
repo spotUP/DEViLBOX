@@ -436,7 +436,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-midiLoriciel | midiLoriciel | EaglePlayer | EaglePlayer runner voice records + UADE Paula | M |
 | G11-onEscapee | onEscapee | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/onEscapee | M |
 | G11-paulTonge | paulTonge | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Paul Tonge | M |
-| G11-maniacsOfNoise | maniacsOfNoise | UADE | UADE Paula + traceModuleReads (binary only) | L |
+| G11-maniacsOfNoise | maniacsOfNoise DONE 2026-12-22, checked by maniacsOfNoiseTickExactNuade.test.ts (WALK) | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-mdx | mdx | Mdxmini | mdxmini register log | M |
 | G11-pmd | pmd | Pmdmini | pmdmini register log | M |
 | G11-piyoPiyo | piyoPiyo | PiyoPiyo | PiyoPiyo replayer event stream (chords) | S |

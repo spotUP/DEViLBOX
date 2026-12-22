@@ -1,6 +1,6 @@
 /**
  * Maniacs of Noise (.mon): the grid is read from the module's sequences and patterns (maniacsOfNoiseGrid.ts).
- * Real songs: gyroscope.mon, unreal flying.mon.
+ * Real songs, one or more per replayer version.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
@@ -11,13 +11,20 @@ import { encodeVariableBlock } from '@/engine/uade/UADEPatternEncoder';
 import { buildManiacsOfNoiseGrid, detectManiacsOfNoise, maniacsOfNoiseSubsongCount, MANIACS_OF_NOISE_ROWS_PER_PATTERN, MON_SLIDE_LENGTH_EFFECT, MON_SLIDE_NOTE_EFFECT, MON_VOLUME_BASE } from '../maniacsOfNoiseGrid';
 import type { TrackerCell } from '@/types';
 import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
-import { periodToNote } from '@/lib/amiga/periodNotes';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 
 const ROOT = resolve(__dirname, '../../../../../public/data/songs');
 const FIXTURES = [
   { name: 'gyroscope.mon', path: `${ROOT}/maniacs-of-noise/gyroscope.mon` },
   { name: 'unreal flying.mon', path: `${ROOT}/maniacs-of-noise/unreal flying.mon` },
+  { name: 'unreal level 2.mon', path: `${ROOT}/maniacs-of-noise/unreal level 2.mon` },
+  { name: 'conspiracy - cracktro.mon', path: `${ROOT}/maniacs-of-noise/conspiracy - cracktro.mon` },
+  { name: 'dragonwars-combat.mon', path: `${ROOT}/maniacs-of-noise/dragonwars-combat.mon` },
+  { name: 'mysterworlds-endofgame.mon', path: `${ROOT}/maniacs-of-noise/mysterworlds-endofgame.mon` },
 ];
+
+type Grid = ReturnType<typeof buildManiacsOfNoiseGrid>;
 
 function load(path: string, name: string) {
   const b = readFileSync(path);
@@ -38,10 +45,9 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
     expect(grid.placements.length).toBeGreaterThan(20);
     expect(grid.patterns.length).toBe(Math.ceil(grid.ticks / MANIACS_OF_NOISE_ROWS_PER_PATTERN));
     for (const pl of grid.placements) {
-      expect(pl.note).toBeGreaterThanOrEqual(1);
-      expect(pl.note).toBeLessThanOrEqual(96);
+      expect(isPitchedNote(pl.note)).toBe(true);
     }
-    const notes = grid.patterns.reduce((n, p) => n + p.channels.reduce((m, c) => m + c.rows.filter(r => r.note > 0).length, 0), 0);
+    const notes = grid.patterns.reduce((n, p) => n + p.channels.reduce((m, c) => m + c.rows.filter(r => isPitchedNote(r.note)).length, 0), 0);
     expect(notes).toBe(grid.placements.length);
   });
 
@@ -78,18 +84,18 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
       const diff: number[] = [];
       out.data.forEach((b, i) => { if (b !== raw[i]) diff.push(i); });
       expect(diff).toEqual([offset]);
-      // Independent pitch check from the period table: byte + transpose, scaled by the tuning.
+      // Independent pitch check from the period table: the byte itself (typed note), scaled by the tuning.
       const pl = grid.placements.find(p => p.offset === offset)!;
       const m = grid.module;
-      const at = m.base + m.layout.periodTable + ((out.data[offset] + pl.transpose) & 0xff) * 2;
-      expect(periodToNote((((raw[at] << 8) | raw[at + 1]) * pl.tuning) >> 10)).toBe(want);
+      const at = m.base + m.layout.periodTable + out.data[offset] * 2;
+      expect(periodToGridNote((((raw[at] << 8) | raw[at + 1]) * pl.tuning) >> 10)).toBe(want);
       hit++;
       break;
     }
     expect(hit).toBe(1);
   });
 
-  it('an edit on a cell with no note is refused with a warning', async () => {
+  it('a note typed on an empty row reads back after export, or is refused with a warning and no change', async () => {
     const { raw, song } = load(path, name);
     const nb = song.uadeVariableLayout!.noteBytes!;
     const used = new Set(nb.map(x => `${x.pattern}:${x.channel}:${x.row}`));
@@ -97,21 +103,25 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
     while (used.has(`0:0:${row}`)) row++;
     song.patterns[0].channels[0].rows[row].note = 30;
     const out = await exportManiacsOfNoise(song);
+    if (out.warnings.length === 0) {
+      expect(buildManiacsOfNoiseGrid(out.data, name)!.patterns[0].channels[0].rows[row].note).toBe(30);
+      return;
+    }
     expect(out.warnings.length).toBe(1);
     expect(Array.from(out.data)).toEqual(Array.from(raw));
   });
 
   // Every column: change the cell(s) that share one command byte, export, read the module again.
   describe.each([
-    ['instrument', (g: ReturnType<typeof buildManiacsOfNoiseGrid>) => g!.placements.filter(p => p.instrumentAt >= 0), 'instrumentAt',
-      (c: TrackerCell) => { c.instrument = 7; }, (c: TrackerCell) => c.instrument, 7],
-    ['volume', (g: ReturnType<typeof buildManiacsOfNoiseGrid>) => g!.placements.filter(p => p.volumeAt >= 0 && p.volume < 0x30), 'volumeAt',
-      (c: TrackerCell) => { c.volume = MON_VOLUME_BASE + 0x2a; }, (c: TrackerCell) => c.volume, MON_VOLUME_BASE + 0x2a],
-    ['slide note', (g: ReturnType<typeof buildManiacsOfNoiseGrid>) => g!.placements.filter(p => p.slideNoteAt >= 0), 'slideNoteAt',
-      (c: TrackerCell) => { c.eff = 0x21; }, (c: TrackerCell) => c.eff, 0x21],
-    ['slide length', (g: ReturnType<typeof buildManiacsOfNoiseGrid>) => g!.placements.filter(p => p.slideNoteAt >= 0), 'slideLengthAt',
-      (c: TrackerCell) => { c.eff2 = 0x15; }, (c: TrackerCell) => c.eff2, 0x15],
-  ] as const)('%s column', (column, pick, atKey, edit, read, expected) => {
+    ['instrument', (g: Grid) => g!.placements.filter(p => p.instrumentAt >= 0), 'instrumentAt',
+      (c: TrackerCell, x: number) => { c.instrument = x; }, (c: TrackerCell) => c.instrument, (g: Grid) => g!.placements.map(p => p.instrument)],
+    ['volume', (g: Grid) => g!.placements.filter(p => p.volumeAt >= 0 && p.volume < 0x30), 'volumeAt',
+      (c: TrackerCell, x: number) => { c.volume = x; }, (c: TrackerCell) => c.volume, () => [MON_VOLUME_BASE + 0x2a, MON_VOLUME_BASE + 0x29]],
+    ['slide note', (g: Grid) => g!.placements.filter(p => p.slideNoteAt >= 0), 'slideNoteAt',
+      (c: TrackerCell, x: number) => { c.eff = x; }, (c: TrackerCell) => c.eff, () => [0x21, 0x20]],
+    ['slide length', (g: Grid) => g!.placements.filter(p => p.slideLengthAt >= 0), 'slideLengthAt',
+      (c: TrackerCell, x: number) => { c.eff2 = x; }, (c: TrackerCell) => c.eff2, () => [0x15, 0x14]],
+  ] as const)('%s column', (column, pick, atKey, edit, read, values) => {
     it('writes one command byte and reads back on every note that command reaches', async (ctx) => {
       const { raw, song } = load(path, name);
       const grid = buildManiacsOfNoiseGrid(raw, name)!;
@@ -120,7 +130,10 @@ describe.each(FIXTURES)('Maniacs of Noise grid: $name', ({ name, path }) => {
       const at = pls[0][atKey as 'instrumentAt'];
       const same = pls.filter(p => p[atKey as 'instrumentAt'] === at);
       const cells = same.map(pl => song.patterns[Math.floor(pl.tick / MANIACS_OF_NOISE_ROWS_PER_PATTERN)].channels[pl.voice].rows[pl.tick % MANIACS_OF_NOISE_ROWS_PER_PATTERN]);
-      cells.forEach(edit);
+      // A value the song can hold (an instrument it has) that is not the stored one.
+      const expected = values(grid).find(x => x > 0 && x !== read(cells[0]));
+      if (expected === undefined) return ctx.skip();
+      cells.forEach(c => edit(c, expected));
       const out = await exportManiacsOfNoise(song);
       expect(out.warnings, column).toEqual([]);
       const diff: number[] = [];

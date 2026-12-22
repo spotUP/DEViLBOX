@@ -120,6 +120,7 @@ const FILE: Record<string, string> = {
   pierreAdane: 'pierre-adane-packer/Pierre-Eric Loriaux/Ivanhoe/ivanhoe - level1 (forest).pap',
   synthPack: 'synth-pack/centerbase soft.osp',
   seanConran: 'sean-conran/count_duckula.scr',
+  maniacsOfNoise: 'maniacs-of-noise/gyroscope.mon',
   aProSys: 'aprosys/Petter A. Urkedal/cliffs.aps',
   steveBarrett: 'steve-barrett/street_fighter.sb',
   jasonBrooke: 'jason-brooke/feud pal.jb',

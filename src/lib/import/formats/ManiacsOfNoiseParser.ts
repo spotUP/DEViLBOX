@@ -1,5 +1,5 @@
 /**
- * ManiacsOfNoiseParser.ts — Maniacs of Noise format detection and stub parser
+ * ManiacsOfNoiseParser.ts — Maniacs of Noise format detection and parser
  *
  * Detection (from eagleplayer.conf: ManiacsOfNoise  prefixes=mon):
  *   Prefix-based detection: mon.songname
@@ -10,20 +10,10 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
-import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { maniacsOfNoiseEncoder } from '@/engine/uade/encoders/ManiacsOfNoiseEncoder';
 import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { buildManiacsOfNoiseGrid, MANIACS_OF_NOISE_ROWS_PER_PATTERN } from './maniacsOfNoiseGrid';
-
-function u16BE(buf: Uint8Array, off: number): number {
-  return ((buf[off] << 8) | buf[off + 1]) >>> 0;
-}
-
-function u32BE(buf: Uint8Array, off: number): number {
-  return (((buf[off] << 24) | (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3]) >>> 0);
-}
 
 /**
  * Detect Maniacs of Noise format by filename prefix or extension.
@@ -53,17 +43,18 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^mon\./i, '').replace(/\.mon$/i, '') || baseName;
 
-  // A recognised module (maniacsOfNoiseGrid.ts) opens as an editable tick grid; anything else keeps the stub below.
+  // A recognised module (maniacsOfNoiseGrid.ts) opens as an editable tick grid; anything else keeps the empty grid below.
   const grid = buildManiacsOfNoiseGrid(buf, filename, tunes?.current ?? 0);
   if (grid) {
     const R = MANIACS_OF_NOISE_ROWS_PER_PATTERN;
+    const played = new Map(grid.placements.map(pl => [pl.tick * 4 + pl.voice, pl.playTranspose]));
     return {
       name: `${moduleName} [Maniacs of Noise]`, format: 'MOD' as TrackerFormat,
       patterns: grid.patterns,
       instruments: Array.from({ length: Math.max(1, grid.instrumentCount) }, (_, i) => ({
         id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
       } as InstrumentConfig)),
-      songPositions: grid.patterns.map((_, i) => i), songLength: grid.patterns.length, restartPosition: 0,
+      songPositions: grid.patterns.map((_, i) => i), songLength: grid.patterns.length, restartPosition: Math.max(0, grid.loopTick / R),
       numChannels: 4, initialSpeed: 1, initialBPM: 125, linearPeriods: false,
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
       uadeEditableFileName: filename,
@@ -81,6 +72,7 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
         trackMap: grid.trackMap,
         blockRows: grid.blockRows,
         propagateSharedCells: true,
+        playTranspose: (p: number, r: number, ch: number) => played.get((p * R + r) * 4 + ch) ?? 0,
         holds: grid.holds.map(h => ({
           pattern: Math.floor(h.tick / R), channel: h.voice, row: h.tick % R, span: h.dur - 1, at: h.offset,
           standalone: h.rest, transpose: h.transpose, soundTranspose: h.tuning, instrument: h.instrument,
@@ -94,67 +86,16 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
           return [
             ...(pl.instrumentAt >= 0 ? [{ ...at, offset: pl.instrumentAt, fields: ['instrument' as const] }] : []),
             ...(pl.volumeAt >= 0 ? [{ ...at, offset: pl.volumeAt, fields: ['volume' as const] }] : []),
-            ...(pl.slideNoteAt >= 0 ? [{ ...at, offset: pl.slideNoteAt, fields: ['effTyp' as const, 'eff' as const] }, { ...at, offset: pl.slideLengthAt, fields: ['effTyp2' as const, 'eff2' as const] }] : []),
+            ...(pl.slideNoteAt >= 0 ? [{ ...at, offset: pl.slideNoteAt, fields: ['effTyp' as const, 'eff' as const] }] : []),
+            ...(pl.slideLengthAt >= 0 ? [{ ...at, offset: pl.slideLengthAt, fields: ['effTyp2' as const, 'eff2' as const] }] : []),
           ];
         }),
       } as UADEVariablePatternLayout,
     };
   }
 
-  // ── Scan for instrument/sample data ───────────────────────────────────────
-  //
-  // Maniacs of Noise modules are 68k player binaries. Scan for common
-  // opcode patterns to find sample count hints and tables.
-
+  // Not a known version of the replayer: its code and data cannot be read, so the grid stays empty and read-only.
   const NUM_CHANNELS = 4;
-  let sampleCount = NUM_CHANNELS;
-
-  try {
-    // Look for LEA instructions ($41FA, $43FA) to find data tables
-    const scanEnd = Math.min(buf.length - 4, 2048);
-
-    for (let off = 0; off < scanEnd; off += 2) {
-      const op = u16BE(buf, off);
-      if (op === 0x41FA && off + 4 <= buf.length) {
-        const disp = u16BE(buf, off + 2);
-        const signedDisp = disp < 0x8000 ? disp : disp - 0x10000;
-        const target = off + 2 + signedDisp;
-        if (target > 0 && target + 8 <= buf.length) {
-          // Try counting plausible sample entries (u32 + u16 per entry = 6 bytes)
-          let count = 0;
-          let soff = target;
-          for (let i = 0; i < 32 && soff + 6 <= buf.length; i++) {
-            const ptr = u32BE(buf, soff);
-            const len = u16BE(buf, soff + 4) * 2;
-            if (len === 0 || len > 0x80000) break;
-            if (ptr > buf.length * 4) break;
-            count++;
-            soff += 6;
-          }
-          if (count >= 2) {
-            sampleCount = count;
-            break;
-          }
-        }
-      }
-    }
-  } catch {
-    // Fall back to defaults
-  }
-
-  const instruments: InstrumentConfig[] = [];
-  for (let i = 0; i < sampleCount; i++) {
-    instruments.push({
-      id: i + 1,
-      name: '',
-      type: 'synth' as const,
-      synthType: 'Synth' as const,
-      effects: [],
-      volume: 0,
-      pan: 0,
-    } as InstrumentConfig);
-  }
-
   const emptyRows = Array.from({ length: 64 }, () => ({
     note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
   }));
@@ -171,27 +112,16 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
       sourceFormat: 'MOD' as const, sourceFile: filename,
       importedAt: new Date().toISOString(),
       originalChannelCount: NUM_CHANNELS, originalPatternCount: 1,
-      originalInstrumentCount: sampleCount,
+      originalInstrumentCount: 0,
     },
   };
 
   return {
     name: `${moduleName} [Maniacs of Noise]`, format: 'MOD' as TrackerFormat,
-    patterns: [pattern], instruments, songPositions: [0],
+    patterns: [pattern], instruments: [], songPositions: [0],
     songLength: 1, restartPosition: 0, numChannels: NUM_CHANNELS,
     initialSpeed: 6, initialBPM: 125, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
-    uadePatternLayout: {
-      formatId: 'maniacsOfNoise',
-      patternDataFileOffset: 0,
-      bytesPerCell: 4,
-      rowsPerPattern: 64,
-      numChannels: NUM_CHANNELS,
-      numPatterns: 1,
-      moduleSize: buffer.byteLength,
-      encodeCell: encodeMODCell,
-      decodeCell: decodeMODCell,
-    } as UADEPatternLayout,
   };
 }
