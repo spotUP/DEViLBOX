@@ -199,7 +199,7 @@ export const MainMenu: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
     { id: 'song-cleanup', label: 'Song Cleanup...', disabled: noGridReason !== undefined, title: noGridReason, onClick: () => useUIStore.getState().openDialogCommand('song-cleanup') },
     { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, disabled: noGridReason !== undefined, title: noGridReason, onClick: () => setShowClearModal(true) },
     { type: 'divider' as const },
-    { id: 'ai', label: 'AI Composition', icon: <Wand2 size={14} />, checked: aiOpen, onClick: toggleAI },
+    { id: 'ai', label: 'AI Assistant', icon: <Wand2 size={14} />, checked: aiOpen, onClick: toggleAI },
     { type: 'divider' as const },
     { id: 'info', label: 'Song Info', icon: <InfoIcon size={14} />, onClick: () => { const s = useUIStore.getState(); if (s.modalOpen === 'moduleInfo') { s.closeModal(); } else { s.openModal('moduleInfo'); } } },
     { id: 'song-metadata', label: 'Song Metadata...', icon: <Tags size={14} />, onClick: () => useUIStore.getState().openModal('songMetadata') },

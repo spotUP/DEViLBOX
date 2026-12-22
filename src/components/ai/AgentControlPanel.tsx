@@ -1,5 +1,5 @@
 /**
- * AgentControlPanel - Settings, AI Help: the switch that lets an AI agent control the app (GF-9),
+ * AgentControlPanel - the Agent Control part of the AI side panel: the switch that lets an AI agent control the app (GF-9),
  * what an agent can do, pairing, and the paired agents.
  */
 import React, { useState } from 'react';
@@ -90,7 +90,7 @@ export const AgentControlPanel: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="flex flex-col gap-2">
         <div className="rounded bg-dark-bgTertiary p-2">
           <div className="text-[11px] font-medium text-text-primary mb-1">A paired agent can</div>
           <ul className="flex flex-col gap-1">{CAN.map((t) => <Line key={t} allowed text={t} />)}</ul>

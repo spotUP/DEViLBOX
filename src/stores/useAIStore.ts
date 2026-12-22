@@ -142,9 +142,13 @@ export interface AIMessage {
   isStreaming?: boolean;
 }
 
+export type AIPanelTab = 'chat' | 'agent';
+
 interface AIState {
   /** true = panel expanded; false (default) = collapsed to its header. */
   isOpen: boolean;
+  /** The part of the panel on show; not persisted. */
+  panelTab: AIPanelTab;
   messages: AIMessage[];
   isStreaming: boolean;
   conversationId: string | null;
@@ -164,6 +168,9 @@ interface AIActions {
   toggle: () => void;
   open: () => void;
   close: () => void;
+  setPanelTab: (tab: AIPanelTab) => void;
+  /** The header sign's click: expand the panel on Agent Control. */
+  openAgentControl: () => void;
   setStreaming: (streaming: boolean) => void;
   setConversationId: (id: string) => void;
   setError: (error: string | null) => void;
@@ -184,6 +191,7 @@ export const useAIStore = create<AIState & AIActions>()(
   persist(
   immer((set) => ({
     isOpen: false,
+    panelTab: 'chat' as AIPanelTab,
     messages: [],
     isStreaming: false,
     conversationId: null,
@@ -197,6 +205,8 @@ export const useAIStore = create<AIState & AIActions>()(
     toggle: () => set((s) => { s.isOpen = !s.isOpen; }),
     open: () => set((s) => { s.isOpen = true; }),
     close: () => set((s) => { s.isOpen = false; }),
+    setPanelTab: (tab) => set((s) => { s.panelTab = tab; }),
+    openAgentControl: () => set((s) => { s.isOpen = true; s.panelTab = 'agent'; }),
 
     setStreaming: (streaming) => set((s) => { s.isStreaming = streaming; }),
     setConversationId: (id) => set((s) => { s.conversationId = id; }),

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { startAgentLink } from '@/bridge/agentLinkClient';
 import { AGENT_CONTROL_KEY, useAgentControlStore } from '@stores/useAgentControlStore';
 
-/** Runs the agent link while the caller is on screen. Only for AppLayout, which shows the sign with Disconnect. */
+/** Runs the agent link while the caller is on screen. Only for AppLayout, which shows the sign or the side panel's line with Disconnect. */
 export function useAgentLink(): void {
   const enabled = useAgentControlStore((s) => s.enabled);
 

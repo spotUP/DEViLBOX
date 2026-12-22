@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
-import { useAIStore, AI_PROVIDERS, modelOptionsFor, isVendorProvider, type AIProvider } from '@stores/useAIStore';
+import { useAIStore, AI_PROVIDERS, modelOptionsFor, isVendorProvider, type AIProvider, type AIPanelTab } from '@stores/useAIStore';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -15,6 +15,9 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { sendMessage, stopStreaming, checkAIStatus, refreshVendorModels, type AIStatus } from '@/services/aiChatService';
 import { Button } from '@components/ui/Button';
 import { AIKeysPanel } from './AIKeysPanel';
+import { AgentControlPanel } from './AgentControlPanel';
+import { AgentControlSign } from '@components/layout/AgentControlSign';
+import { TabStrip } from '@components/ui/TabStrip';
 import { AISetupWizard } from './AISetupWizard';
 import { useAIKeysStore } from '@stores/useAIKeysStore';
 import { useAIWizardStore } from '@stores/useAIWizardStore';
@@ -26,7 +29,14 @@ import { ChevronRight, Copy } from 'lucide-react';
 import { copyAIChatLog } from '@/utils/aiChatLog';
 import { notify } from '@stores/useNotificationStore';
 
+const PANEL_TABS: ReadonlyArray<{ id: AIPanelTab; label: string }> = [
+  { id: 'chat', label: 'Chat' },
+  { id: 'agent', label: 'Agent Control' },
+];
+
 export const AIPanel: React.FC = () => {
+  const panelTab = useAIStore((s) => s.panelTab);
+  const setPanelTab = useAIStore((s) => s.setPanelTab);
   const isOpen = useAIStore((s) => s.isOpen);
   const messages = useAIStore((s) => s.messages);
   const isStreaming = useAIStore((s) => s.isStreaming);
@@ -180,6 +190,17 @@ export const AIPanel: React.FC = () => {
         </div>
       </div>
 
+      {/* While an agent is connected: who it is, with Disconnect. Above both parts. */}
+      <AgentControlSign inPanel />
+
+      <TabStrip tabs={PANEL_TABS} active={panelTab} onChange={setPanelTab} ariaLabel="AI Assistant parts" className="m-2 shrink-0" />
+
+      {panelTab === 'agent' ? (
+        <div className="flex-1 overflow-y-auto p-3">
+          <AgentControlPanel />
+        </div>
+      ) : (
+      <>
       {/* Provider and model pickers: dropdowns, so any number of providers and models fits the panel width */}
       <div className="flex items-center gap-2 px-2 py-1 bg-dark-bgSecondary border-b border-dark-border shrink-0">
         <label className="flex items-center gap-1 flex-1 min-w-0 text-[10px] font-mono text-text-muted">
@@ -256,6 +277,8 @@ export const AIPanel: React.FC = () => {
         isStreaming={isStreaming}
         disabled={authStatus !== null && !authStatus.available}
       />
+      </>
+      )}
     </div>
   );
 };

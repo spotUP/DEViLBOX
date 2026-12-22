@@ -22,7 +22,7 @@ const BEFORE = [
   'Play Song', 'Play Pattern', 'Load', 'Save', 'Save As...', 'Export', 'Share', 'Send Changes Back', 'Copy Author Link', 'Collab', 'Undo', 'Redo',
   'Generate Up Rough Song...', 'Generate Dub Techno Song...', 'Import Up Rough Song...',
   'Export Up Rough Song...', 'Preview Up Rough Song', 'New Song', 'Revisions', 'Log Viewer', 'Panels', 'Song Cleanup...',
-  'Clear All Patterns', 'AI Composition', 'Song Info', 'Song Metadata...', 'Help & Shortcuts', 'About DEViLBOX', 'Nibbles',
+  'Clear All Patterns', 'AI Assistant', 'Song Info', 'Song Metadata...', 'Help & Shortcuts', 'About DEViLBOX', 'Nibbles',
 ];
 const TRACKER_ONLY = ['Play Song', 'Play Pattern', 'Undo', 'Redo', 'Song Cleanup...', 'Clear All Patterns'];
 
