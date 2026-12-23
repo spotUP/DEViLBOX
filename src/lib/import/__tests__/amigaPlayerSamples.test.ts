@@ -13,6 +13,7 @@ import { parseManiacsOfNoiseFile } from '../formats/ManiacsOfNoiseParser';
 import { parseMultiMediaSoundFile } from '../formats/MultiMediaSoundParser';
 import { parsePSAFile } from '../formats/PSAParser';
 import { parsePeterVerswyvelenPackerFile } from '../formats/PeterVerswyvelenPackerParser';
+import { parseSilmarilsFile } from '../formats/SilmarilsParser';
 import { parseSpecialFXFile } from '../formats/SpecialFXParser';
 import { parseSpeedyA1File } from '../formats/SpeedyA1SystemParser';
 import { parseTomyTrackerFile } from '../formats/TomyTrackerParser';
@@ -23,6 +24,7 @@ const PARSERS: Record<string, (buffer: ArrayBuffer, filename: string) => Tracker
   'multimedia-sound': parseMultiMediaSoundFile,
   'peter-verswyvelen': parsePeterVerswyvelenPackerFile,
   'professional-sound-artists': parsePSAFile,
+  'silmarils': parseSilmarilsFile,
   'special-fx': parseSpecialFXFile,
   'speedy-a1-system': parseSpeedyA1File,
   'tomy-tracker': parseTomyTrackerFile,
@@ -520,6 +522,20 @@ const SONGS: Array<[string, number, PlayerRow[]]> = [
   ]],
   ['special-fx/striker ingame.jd', 1, [
     [1, 5476, 0, 0, '38a695b0a3b762a70976599c247ec2b3', ''],
+  ]],
+  ['silmarils/bostonbombclub.mok', 12, [
+    [1, 17212, 0, 0, '41be184b922c5260e3732595be7d5b3a', ''],
+    [2, 6464, 0, 0, '76126402a2c9e2e2a3ae6978f8d798b9', ''],
+    [3, 10460, 0, 0, '3ed0156cf42931940b32b6bda767eb39', ''],
+    [6, 5982, 0, 0, '6f6f203964cba0ccceb9847213925d26', ''],
+    [8, 5132, 0, 0, 'e5c8e5fbfe1ef7e137e4c9d27fff3e54', ''],
+    [9, 716, 0, 0, '22f8396d3fa1bf86453dde41fede341d', ''],
+    [10, 1168, 0, 0, 'dc63f5e4f00a800dad8ad96590530baa', ''],
+    [11, 2016, 0, 0, 'b1f647570bb2f9a5863ec40f74e58121', ''],
+    [12, 5230, 0, 0, '371d9434b16dd8c2b53537e65268e950', ''],
+    [13, 1704, 0, 0, '511c1d486f6402698ab591e312ed2fad', ''],
+    [14, 8100, 0, 0, 'aa6b92499375d0f703c6b513ee8ccb54', ''],
+    [15, 1704, 0, 0, 'ed9edd8d60cf87e02f3a0de9bac9ec77', ''],
   ]],
   ['multimedia-sound/bottle popper.mms', 31, [
     [1, 3144, 0, 0, 'ac87122de4e7e9ab227ca58fb516d59c', 'J-Bass1'],

@@ -3,8 +3,8 @@
  *
  * A Note command is `note, volume`; the note byte plus the instrument's note base indexes the player's 128-entry period table
  * (third-party/nuade/players/silmarils/sil_music.c s_periods). The grid note is measured from that period
- * (periodToGridNote), never from a base constant. The per-instrument note base lives in the module's script and is not read
- * here, so it is taken as 0. The raw byte rides in the invisible `period` field; only a note edit changes the module.
+ * (periodToGridNote), never from a base constant. The instrument's note base is a play-time transpose: the parser reports it
+ * as the layout's playTranspose, the cell keeps the typed note. The raw byte rides in the invisible `period` field; only a note edit changes the module.
  */
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
@@ -17,6 +17,7 @@ export const SIL_PERIODS = [
   0x03BC, 0x0386, 0x0353, 0x0324, 0x02F6, 0x02CC, 0x02A4, 0x027E, 0x025A, 0x0238, 0x0218, 0x01FA, 0x01DE, 0x01C3, 0x01AA,
   0x0192, 0x017B, 0x0166, 0x0152, 0x013F, 0x012D, 0x011C, 0x010C, 0x00FD, 0x00EF, 0x00E2, 0x00D5, 0x00C9, 0x00BE, 0x00B3,
   0x00A9, 0x009F, 0x0096, 0x008E, 0x0086, 0x007F,
+  ...Array<number>(40).fill(0x007F),
 ];
 
 const GRID_NOTES = SIL_PERIODS.map(periodToGridNote);

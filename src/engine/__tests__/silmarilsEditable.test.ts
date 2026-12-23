@@ -81,6 +81,18 @@ describe('Silmarils export (exporter direct)', () => {
     expect(diff).toEqual([off]);
     expect(out[off]).toBe(want);
   });
+
+  it('says that a changed instrument is not saved', async () => {
+    const { exportSilmarils } = await import('@/lib/export/SilmarilsExporter');
+    const song = parseSilmarilsFile(load(), 'silmarils_smallest.mok');
+    const g = await import('@/lib/song/gridBaseline');
+    g.setGridBaseline(g.baselineOf(song.patterns), g.extraBaselineOf(song.patterns));
+    expect((await exportSilmarils(song)).warnings).toEqual([]);
+    const { p, c, r } = noteCell(song);
+    const cell = song.patterns[p].channels[c].rows[r];
+    song.patterns[p].channels[c].rows[r] = { ...cell, instrument: cell.instrument + 1 };
+    expect((await exportSilmarils(song)).warnings).toEqual([expect.stringMatching(/^1 instrument change/)]);
+  });
 });
 
 describe('Silmarils note on an empty row', () => {

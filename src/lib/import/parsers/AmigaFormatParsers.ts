@@ -2751,7 +2751,7 @@ export async function tryRouteFormat(
       'AProSysParser', { injectUADE: true });
   }
   // ── Silmarils (.mok / MOK.* prefix) ──────────────────────────────────────
-  // Stub parser: filename-based title + 3 placeholder instruments (3-voice MIDI clone).
+  // Grid from the music streams, instruments from the samples the song's script names.
   // Enhanced scan gives garbled "mok [CIA unreliable...]" title due to MIDI clone format.
   if (matchesExt(filename, ['mok'])) {
     const { parseSilmarilsFile } = await import('@lib/import/formats/SilmarilsParser');

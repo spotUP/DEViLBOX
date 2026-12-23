@@ -4,6 +4,7 @@
  * edited. A note on an empty row grows its music block, which moves to the file end (insertSilmarilsNote).
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { parseSilmarilsFile } from '@/lib/import/formats/SilmarilsParser';
 import { patchModuleByLayout } from './layoutPatch';
 
 export interface SilmarilsExportResult {
@@ -19,11 +20,12 @@ export async function exportSilmarils(song: TrackerSong): Promise<SilmarilsExpor
   if (!layout) throw new Error('Silmarils export needs the pattern layout the song was loaded with');
   const name = (song.uadeEditableFileName ?? 'module.mok').split('/').pop() ?? 'module.mok';
   const r = patchModuleByLayout(src, layout, song.patterns);
-  return {
-    data: r.bytes,
-    filename: name,
-    warnings: r.unplaced.length > 0
-      ? [`${r.unplaced.length} note(s) typed on rows the module has no place for were not saved`]
-      : [],
-  };
+  const warnings: string[] = [];
+  if (r.unplaced.length > 0) warnings.push(`${r.unplaced.length} note(s) typed on rows the module has no place for were not saved`);
+  // The module names an instrument for a voice until the next Select command, not per note; the export writes note bytes only.
+  const saved = parseSilmarilsFile(r.bytes.slice().buffer as ArrayBuffer, name).patterns;
+  const lost = song.patterns.flatMap((p, pi) => p.channels.flatMap((c, ci) => c.rows.filter((cell, ri) =>
+    cell.note > 0 && cell.instrument > 0 && cell.instrument !== saved[pi]?.channels[ci]?.rows[ri]?.instrument))).length;
+  if (lost > 0) warnings.push(`${lost} instrument change(s) were not saved: the format sets the instrument for a voice, not for a note`);
+  return { data: r.bytes, filename: name, warnings };
 }

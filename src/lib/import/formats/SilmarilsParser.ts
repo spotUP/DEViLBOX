@@ -10,13 +10,16 @@
  *
  * The grid is the music blocks' command streams (third-party/nuade/players/silmarils/sil_music.c): one pattern per
  * music block, one row per wait byte, a Note command's note byte is the editable cell. Waits, volumes, Select
- * and Tail commands stay carrier bytes.
+ * and Tail commands stay carrier bytes. A note's instrument is the slot the voice's last Select command chose, plus 1; the
+ * song's script names each slot's sample and note base (silmarilsScript.ts).
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeSilmarilsCell, decodeSilmarilsCell } from '@/engine/uade/encoders/SilmarilsEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
+import { SIL_SLOTS, readSilmarilsSlots } from './silmarilsScript';
 
 export function isSilmarilsFormat(_buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
   if (filename) {
@@ -32,15 +35,18 @@ const MAX_BLOCKS = 4096;
 const u16 = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1];
 const u32 = (b: Uint8Array, o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
 
-/** One music block's rows: `rows[r][c]` is the file offset of voice c's note byte on row r, or -1. */
-type Stream = number[][];
+/** One row of a music block, per voice: the file offset of the note byte and the instrument slot it plays, each -1 for none. */
+interface StreamRow { at: number[]; slot: number[] }
+type Stream = StreamRow[];
 
 /** Walk one command stream (run_batch): 0xFF + command introduces, a byte below 0x80 repeats, from 0x80 a wait. */
 function readStream(buf: Uint8Array, start: number, end: number): Stream | null {
   const rows: Stream = [];
-  let cur = [-1, -1, -1];
+  const selected = [-1, -1, -1];
+  const emptyRow = (): StreamRow => ({ at: [-1, -1, -1], slot: [-1, -1, -1] });
+  let cur = emptyRow();
   let used = false;
-  const flush = () => { rows.push(cur); cur = [-1, -1, -1]; used = false; };
+  const flush = () => { rows.push(cur); cur = emptyRow(); used = false; };
   let pos = start;
   let command = -1;
   let ch = 0;
@@ -59,12 +65,14 @@ function readStream(buf: Uint8Array, start: number, end: number): Stream | null 
     if (ch >= NUM_CH) return null;
     if (command === 1) {
       if (pos + 2 > end) return null;
-      if (cur[ch] >= 0) flush();
-      cur[ch] = pos;
+      if (cur.at[ch] >= 0) flush();
+      cur.at[ch] = pos;
+      cur.slot[ch] = selected[ch];
       used = true;
       pos += 2;
     } else if (command === 2) {
-      pos += 1;
+      if (pos >= end || buf[pos] >= SIL_SLOTS) return null;
+      selected[ch] = buf[pos++];
     } else if (command !== 3) {
       return null;
     }
@@ -72,14 +80,14 @@ function readStream(buf: Uint8Array, start: number, end: number): Stream | null 
   return null;
 }
 
-/** The music blocks of the container (sil_container_parse): the form at +4 (0 or 6 prefix), the header, the block table. */
-function musicBlocks(buf: Uint8Array): Array<{ entry: number; block: number; rows: Stream }> | null {
+/** The container (sil_container_parse): the form at +4 (0 or 6 prefix), the header, the block table. */
+function readContainer(buf: Uint8Array): { base: number; blocks: Array<{ entry: number; block: number }> } | null {
   const base = u16(buf, 4) === 0x16 ? 0 : u16(buf, 4 + 6) === 0x16 ? 6 : -1;
   if (base < 0 || buf.length < base + 0x12) return null;
   const header = base + u32(buf, base + 0xE);
   if (header + 0x12 > buf.length || u32(buf, header) !== 0x58) return null;
   const table = header + 0x58;
-  const blocks: Array<{ entry: number; block: number; rows: Stream }> = [];
+  const blocks: Array<{ entry: number; block: number }> = [];
   for (let i = 0; i < MAX_BLOCKS; i++) {
     const entry = table + 4 * i;
     if (entry + 4 > buf.length) return null;
@@ -87,15 +95,17 @@ function musicBlocks(buf: Uint8Array): Array<{ entry: number; block: number; row
     if (off === 0 || off >>> 24) break;
     const block = entry + off;
     if (block + BLOCK_HEADER > buf.length) return null;
-    if (u16(buf, block + 6) !== 0xFF02) continue;
-    const rows = readStream(buf, block + 6, Math.min(buf.length, block + u32(buf, block + 2)));
-    if (rows) blocks.push({ entry, block, rows });
+    blocks.push({ entry, block });
   }
-  return blocks.length > 0 ? blocks : null;
+  return { base, blocks };
 }
 
-function musicStreams(buf: Uint8Array): Stream[] | null {
-  return musicBlocks(buf)?.map((b) => b.rows) ?? null;
+function musicBlocks(buf: Uint8Array): Array<{ entry: number; block: number; rows: Stream }> {
+  return (readContainer(buf)?.blocks ?? []).flatMap(({ entry, block }) => {
+    if (u16(buf, block + 6) !== 0xFF02) return [];
+    const rows = readStream(buf, block + 6, Math.min(buf.length, block + u32(buf, block + 2)));
+    return rows ? [{ entry, block, rows }] : [];
+  });
 }
 
 /**
@@ -105,8 +115,7 @@ function musicStreams(buf: Uint8Array): Stream[] | null {
  * to the file end (even address) and its table entry repointed; no other block moves.
  */
 function insertSilmarilsNote(buf: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell): Uint8Array | null {
-  const blocks = musicBlocks(buf);
-  const b = blocks?.[pattern];
+  const b = musicBlocks(buf)[pattern];
   if (!b || channel >= NUM_CH) return null;
   const noteByte = encodeSilmarilsCell({ ...cell, period: undefined })[0];
   if (decodeSilmarilsCell(new Uint8Array([noteByte])).note !== cell.note) return null;
@@ -181,8 +190,10 @@ export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): Track
   const buf = new Uint8Array(buffer);
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^mok\./i, '').replace(/\.mok$/i, '') || baseName;
-  const streams = musicStreams(buf);
-  if (!streams) throw new Error('Silmarils: no readable music block');
+  const streams = musicBlocks(buf).map((b) => b.rows);
+  const container = readContainer(buf);
+  if (!container || streams.length === 0) throw new Error('Silmarils: no readable music block');
+  const slots = readSilmarilsSlots(buf, container.base, container.blocks.map((b) => b.block));
 
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
   const patterns: Pattern[] = streams.map((rows, k) => ({
@@ -192,22 +203,23 @@ export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): Track
     channels: Array.from({ length: NUM_CH }, (_, c) => ({
       id: `channel-${c}`, name: `Voice ${c + 1}`, muted: false, solo: false, collapsed: false, volume: 100,
       pan: c === 0 ? -50 : c === 1 ? 0 : 50, instrumentId: null, color: null,
-      rows: rows.map((r) => (r[c] < 0 ? empty : decodeSilmarilsCell(buf.subarray(r[c], r[c] + 1)))),
+      rows: rows.map(({ at, slot }) => (at[c] < 0 ? empty : { ...decodeSilmarilsCell(buf.subarray(at[c], at[c] + 1)), instrument: slot[c] + 1 })),
     })),
     importMetadata: {
       sourceFormat: 'MOD' as const, sourceFile: filename, importedAt: new Date().toISOString(),
-      originalChannelCount: NUM_CH, originalPatternCount: streams.length, originalInstrumentCount: 0,
+      originalChannelCount: NUM_CH, originalPatternCount: streams.length, originalInstrumentCount: slots?.size ?? 0,
     },
   }));
 
-  const instruments: InstrumentConfig[] = [];
-  for (let i = 0; i < NUM_CH; i++) {
-    instruments.push({
-      id: i + 1, name: '',
-      type: 'synth' as const, synthType: 'Synth' as const,
-      effects: [], volume: 0, pan: 0,
-    } as InstrumentConfig);
-  }
+  // A slot the notes select but this file has no sample for (a song whose samples are in a main file) stays an empty instrument.
+  const used = streams.flatMap((rows) => rows.flatMap((r) => r.slot)).filter((s) => s >= 0);
+  const instruments = [...new Set([...(slots?.keys() ?? []), ...used])].sort((a, b) => a - b).map((slot): InstrumentConfig => {
+    const sample = slots?.get(slot);
+    return sample
+      ? createSamplerInstrument(slot + 1, '', sample.pcm, 64, AMIGA_RATE_AT_C2, sample.loopStart, sample.loopEnd)
+      : { id: slot + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  });
+  const transposed = [...(slots?.values() ?? [])].some((s) => s.noteBase !== 0);
 
   return {
     name: `${moduleName} [Silmarils]`,
@@ -227,7 +239,8 @@ export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): Track
       encodeCell: encodeSilmarilsCell,
       encodeOverStored: true,
       decodeCell: decodeSilmarilsCell,
-      getCellFileOffset: (p, r, c) => streams[p]?.[r]?.[c] ?? -1,
+      getCellFileOffset: (p, r, c) => streams[p]?.[r]?.at[c] ?? -1,
+      ...(transposed ? { playTranspose: (p: number, r: number, c: number) => ((slots?.get(streams[p]?.[r]?.slot[c] ?? -1)?.noteBase ?? 0) << 16) >> 16 } : {}),
       insertNote: insertSilmarilsNote,
     } satisfies UADEPatternLayout,
   };
