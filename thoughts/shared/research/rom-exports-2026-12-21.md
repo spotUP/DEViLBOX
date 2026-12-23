@@ -47,12 +47,12 @@ They were tallied for this table, not run again on today's code.
 | sid | 12 / 12 | closed | 02e36b8c4e |
 | pt3 | 5 / 5 | closed, with defects | ZX and Vectrex routes |
 | sndh | 215 / 222 | closed | Atari ST check |
-| iff-smus, sonix | 731, 203 | template exists | SonixMusicDriver disk; matched on file prefix, not per song |
+| iff-smus, sonix | 731, 203 | done, 1 .smus song refused, see "rom13" | SonixMusicDriver disk for the Amiga 500, a larger one for the Amiga 1200 |
 | suntronic | 193 / 410 | template exists | SUN-Tronic disk; same caveat |
 | dave-lowe, sound-images, special-fx, quartet-psg, aprosys | 45, 33, 31, 4, 28 | template exists | same caveat |
 | ad-lib | 3,488 / 3,517 | open for about 1,430 | .rad, .a2m, .hsc, .lds, .d00, .cmf, .laa, .edl and .rol have a route. Next by count: amd 143, sci 104, sa2 75. raw 316 and imf 202 are register streams: excluded |
 | richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | templates built (rom5), see "rom12" for tsm and scott-johnston | Text from before rom5: no template was built yet. A 68k player exists for each in third-party/uade*/players (RichardJoseph, TSMPlayer, DaveLoweNew, ScottJohnston); build with third-party/amiga-adf/build_adf.py. The DaveLowe template takes `dl` songs only, not `.dln`. richard-joseph (.sng + .ins) and scott-johnston (.sjs + .smp) need the companion slot. scott-johnston .sid export refuses all 62 |
-| quartet-st | 538 / 863 | not re-examined | - |
+| quartet-st | 538 / 863 | closed | quartetPrg.ts; `test-data/atari-st-quartet-prg-check.json`: 557 songs, all pass |
 | special-fx-st | 36 / 37 | done for the YM part, see "rom12" | all 36 .doda files export; sampled drums are not in the rips |
 | nsf, nsfe, nintendo-sound-format as cartridge | 15,188, 331, 3,637 | closed, with refusals | 898858f89e, see "NSF cartridge" |
 | vgm, s98, gym, gbs, hes, spc, kss, ym | - | not possible | rips and register logs: no song data for a driver |
@@ -338,7 +338,7 @@ Not run in DOSBox or on a real PC.
 | scott-johnston | 31 of 31 | one | 5,669 | 0 |
 | tsm | 60 of 64 | cust.ballblazer | 3,053 | 0 |
 
-The 4 tsm entries without a disk: paranoimia and paranoimia 2 are refused because `isSunTronicV13Format` does not recognise them, the instruments of strange are 244,160 bytes (the disk has room for 180,224), and `pseudo oops.cus` lies outside a song folder.
+(Superseded by "rom13": paranoimia, paranoimia 2 and strange now build.) The 4 tsm entries without a disk: paranoimia and paranoimia 2 are refused because `isSunTronicV13Format` does not recognise them, the instruments of strange are 244,160 bytes (the disk has room for 180,224), and `pseudo oops.cus` lies outside a song folder.
 
 **Every exported SunTronic V1.3 disk played the same song until this fix.** A V1.3 module is its own player. The template held the stock song ballblazer twice: as the player and in the module slot. The export replaces the slot only, but the disk ran the player copy. The stock disk matched UADE, so the check of the stock image could not show it. `uade_glue.s` now runs the module slot when the player is `custom` (`UADE_CUSTOM`, set by `build_adf.py`), and the second copy is gone.
 
@@ -353,6 +353,39 @@ Paula writes of patched disks against UADE, new template (old template in bracke
 | paranoimia | 1,590 in 6 s | 4 (1,574) |
 | ballblazer, the stock image | 3,053 in 12 s | 0 |
 
-The 4 in paranoimia are periods of channel 3 at volume 0, before the first note of that channel, so they are silent. Where the values come from was not traced.
+The 4 in paranoimia are periods of channel 3 at volume 0, before the first note of that channel, so they are silent. Where the values come from: see "rom13".
 
-All 112 templates were rebuilt. Only `SunTronic-V1.3.adf` changed; the other 111 are byte-identical and only their source hashes in the manifest are new. The other custom modules (neuromancer, bards tale, skyfox2) are still not offered as a disk, and the last two are larger than the 20,480 byte slot.
+All 112 templates were rebuilt. Only `SunTronic-V1.3.adf` changed; the other 111 are byte-identical and only their source hashes in the manifest are new. The other custom modules (neuromancer, bards tale, skyfox2) were not offered as a disk here; "rom13" adds them.
+
+## rom13 (2026-12-23, uncommitted)
+
+**1. Channel filter lanes were baked as chip commands (real bug, fixed).** `AutomationBaker.ts` matched any lane name containing "filter". A `mixer.filter*` lane (0 = full high pass, 0.5 = off, 1 = full low pass) became a chip cutoff command. It is now left out and named in the dropped-lane warning. Resonance lanes become Z80 to Z8F, and envelope, type and Q lanes are no longer baked as cutoff. 4 new tests; all 4 fail on the old code.
+
+**2. SunTronic V1.3 disks.** The rule at fault was in `adfTemplateFor`, not in `isSunTronicV13Format`: paranoimia is not a SunTronic V1.3 song, but another DeliTracker custom module (first tag `DTP_CustomPlayer`). The disk runs any such module, so the export now asks for that tag. This also adds neuromancer, skyfox2 and bards tale. Two more refusals went away:
+
+- 60 V1.3 songs (43 in suntronic, 17 in tsm) use synth sounds only and were refused for having no sample files. A song that names files but has none is still refused.
+- A folder that holds the instruments of many songs (137 files for `suntronic/my-one.src`) exceeded the file table. Only the files the song names go on the disk. Checked over 280 V1.3 songs: no file is dropped whose name occurs in the module.
+
+strange hits one limit: its 11 instrument files are 244,160 bytes and the slot is 180,224. The Amiga 500 image does not link with a slot of 249,856 bytes (the chip memory pool shrinks by the slot). It goes on the new `SunTronic-V1.3-A1200.adf` (slot 262,144 bytes, module slot 81,920). `buildAdf` takes the `-A1200` template only when the song does not fit the normal one.
+
+**3. The 4 writes of paranoimia.** Its channel structure starts with a null instrument pointer. Until the first note of channel 3 (0.153 s) the player reads pitch and speed through it, from the 68000 vectors at address 0, which differ between UADE and an Amiga. The writes are AUD3PER at volume 0. Original player behaviour, silent, nothing to fix.
+
+**4. Largest open gap: iff-smus.** Chosen because 203 of the 748 .smus files did not fit the Sonix disk (about 199 have more than 131,072 bytes of instruments), and it needs no owner decision and no download. `SonixMusicDriver-A1200.adf` has a companion slot of 393,216 bytes, a module slot of 45,056 and 127 files. One song is still refused: Rhapsody, 514,124 bytes. The player copies its instruments into chip memory, and a first build with a 524,288 byte slot stopped with "AllocMem past end of pool" (808,624 bytes) and was silent. 24 songs have an instrument file missing from the collection. By size every other song fits; three were booted.
+
+Paula writes against UADE, 6 s each:
+
+| Song | Disk | Writes | Differ |
+|---|---|---|---|
+| strange | SunTronic A1200 | 188 | 0 |
+| skyfox2 | SunTronic A1200 | 401 | 0 |
+| bards tale | SunTronic A1200 | 912 | 0 |
+| my-one (only the instruments it names) | SunTronic | 2,737 | 0 |
+| shades | SunTronic | 3,710 | 0 |
+| aliens (synth sounds only) | SunTronic | 3,150 | 28 |
+| Chunkbet (final image) | Sonix A1200 | 766 | 0 |
+| war (524,288 byte build) | Sonix A1200 | 60 | 0 |
+| Pokie (524,288 byte build) | Sonix A1200 | 134 | 0 |
+
+The 28 in aliens are periods, nearly all of 10,000 to 65,000, on notes that fade from volume 10 to 0. They look like reads past the pitch table, so they depend on memory contents; that is inferred, not proven.
+
+The table in "rom12" and the gap list above are corrected where they changed. No real Amiga was used.

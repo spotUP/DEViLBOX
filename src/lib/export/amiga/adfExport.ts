@@ -20,7 +20,7 @@ import { isTFMXFile } from '../../import/formats/TFMXParser';
 import { isSonixSynthInstr } from '../../import/formats/IffSmusParser';
 import { isSidMon1Format } from '../../import/formats/SidMon1Parser';
 import { isRJPFormat } from '../../import/formats/RichardJosephParser';
-import { isSunTronicV13Format } from '../../import/formats/SunTronicV13';
+import { isSunTronicV13Format, sunTronicCompanionPaths } from '../../import/formats/SunTronicV13';
 import { romScrollText } from '../romScrollText';
 
 export interface AdfTemplateEntry {
@@ -58,6 +58,18 @@ const ascii = (b: Uint8Array, at: number, s: string): boolean =>
   b.length >= at + s.length && [...s].every((c, i) => b[at + i] === c.charCodeAt(0));
 const be32 = (b: Uint8Array, at: number): number => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0;
 
+/** DTP_CustomPlayer, the first tag of every DeliTracker module that carries its own player. An ordinary player file has other tags. */
+const DTP_CUSTOM_PLAYER = 0x80004455;
+
+/** A DeliTracker custom module: a load file whose first hunk starts with the player header (moveq #-1,d0; rts; 'DELIRIUM'; tag list pointer). */
+function isDeliCustomModule(m: Uint8Array): boolean {
+  if (m.length < 0x40 || be32(m, 0) !== 0x3f3 || be32(m, 4) !== 0) return false;
+  const code = 0x14 + 4 * be32(m, 8) + 8; // header with one size per hunk, then HUNK_CODE and its size
+  if (code + 16 > m.length || be32(m, code) !== 0x70ff4e75 || !ascii(m, code + 4, 'DELIRIUM')) return false;
+  const tags = code + be32(m, code + 12);
+  return tags + 4 <= m.length && be32(m, tags) === DTP_CUSTOM_PLAYER;
+}
+
 /** The template name for a module, from the same magic tests the on-disk screen code uses; null when no player is on a disk. */
 export function adfTemplateFor(m: Uint8Array, filename?: string, manifest?: AdfManifest): string | null {
   // Checked first: an .aam module can start with bytes another player's magic test accepts (agony-level1.aam reads as SUN-Tronic).
@@ -89,8 +101,9 @@ export function adfTemplateFor(m: Uint8Array, filename?: string, manifest?: AdfM
   if (ascii(m, 0, 'DIGI Booster module')) return 'DIGI-Booster';
   if (['M.K.', 'M!K!', 'FLT4', '4CHN'].some((t) => ascii(m, 1080, t))) return 'PTK-Prowiz';
   if (m.length >= 4 && be32(m, 0) === 0x48e7fffe) return 'SUN-Tronic';
-  // SunTronic V1.3 (The Sun Machine): the module is its own DeliTracker custom player; its instr/ files fill the file table.
-  if (isSunTronicV13Format(m)) return 'SunTronic-V1.3';
+  // A DeliTracker custom module (SunTronic V1.3, Paranoimia, ...) is its own player. The SunTronic disk runs whatever is in its slot;
+  // the instr/ files of a SunTronic V1.3 song fill the file table.
+  if (isDeliCustomModule(m)) return 'SunTronic-V1.3';
   // Richard Joseph Player: the .sng name is shared with other trackers, the RJPxSMOD header is not. The .ins file rides in the companion slot.
   if (isRJPFormat(m)) return 'RichardJoseph_Player';
   if (m.length >= 2 && m[0] === 0x4e && m[1] === 0xf9) return 'CustomMade';
@@ -168,6 +181,14 @@ function packCompanionTable(out: Uint8Array, entry: AdfTemplateEntry, files: Adf
   }
 }
 
+/** The disk a song goes on: the A500 one, or its larger `-A1200` build when the module or its files do not fit the A500 one. Only the file table disks (Sonix, SunTronic V1.3) have such a pair. */
+function adfVariantFor(name: string, manifest: AdfManifest, module: Uint8Array, companion?: Uint8Array | AdfCompanion[]): string {
+  const entry = manifest.templates[name], large = `${name}-A1200`;
+  if (!entry?.companionTable || !entry.companionSlot || !manifest.templates[large] || !Array.isArray(companion)) return name;
+  const bytes = companion.reduce((n, f) => n + f.data.length + (f.data.length & 1), 0);
+  return module.length > entry.moduleSlot.maxBytes || bytes > entry.companionSlot.maxBytes || companion.length > entry.companionTable.entries ? large : name;
+}
+
 /** Writes `module` into the template's slot and patches the length word. Throws AdfExportError when it cannot fit. */
 export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, module: Uint8Array, companion?: Uint8Array | AdfCompanion[]): Uint8Array {
   const { diskOffset, maxBytes } = entry.moduleSlot;
@@ -190,7 +211,8 @@ export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, modu
   new DataView(out.buffer).setUint32(lw.diskOffset, module.length, false);
   const cs = entry.companionSlot, cl = entry.companionLengthWord;
   if (cs && cl && entry.companionTable && Array.isArray(companion)) {
-    if (companion.length === 0) throw new AdfExportError(`The ${entry.adf} disk needs the format's companion files, and the song has none.`);
+    // Custom modules can do without: 60 SunTronic V1.3 songs use synth sounds only, others hold their samples. A V1.3 song that names files needs them.
+    if (companion.length === 0 && !(isDeliCustomModule(module) && sunTronicCompanionPaths(module).length === 0)) throw new AdfExportError(`The ${entry.adf} disk needs the format's companion files, and the song has none.`);
     if (out.length < cs.diskOffset + cs.maxBytes) throw new AdfExportError(`The template ${entry.adf} is too short for its own companion slot.`);
     out.fill(0, cs.diskOffset, cs.diskOffset + cs.maxBytes);
     packCompanionTable(out, entry, companion);
@@ -264,13 +286,19 @@ export interface AdfResult { data: Uint8Array; filename: string; warnings: strin
 export async function buildAdf(
   module: Uint8Array, baseName: string, manifest: AdfManifest, loadTemplate: (file: string) => Promise<Uint8Array>, companion?: Uint8Array | AdfCompanion[], author = '',
 ): Promise<AdfResult> {
-  const name = adfTemplateFor(module, baseName, manifest);
+  // A SunTronic folder holds the instruments of all its songs (137 files in one): only those this song names go on the disk.
+  if (Array.isArray(companion) && isSunTronicV13Format(module)) {
+    const base = (p: string) => p.split('/').pop()!.toLowerCase(), wanted = new Set(sunTronicCompanionPaths(module).map(base));
+    companion = companion.filter((c) => wanted.has(base(c.name)));
+  }
+  const format = adfTemplateFor(module, baseName, manifest);
+  const name = format && adfVariantFor(format, manifest, module, companion);
   const entry = name ? manifest.templates[name] : undefined;
-  if (!name || !entry) throw new AdfExportError('No Amiga disk player exists for this format yet.');
+  if (!format || !name || !entry) throw new AdfExportError('No Amiga disk player exists for this format yet.');
   const data = patchAdfSlot(await loadTemplate(entry.adf), entry, module, companion);
   data.set(adfTitleBytes(baseName, entry.titleSlot.bytes), entry.titleSlot.diskOffset);
   if (entry.authorSlot) data.set(adfTextBytes(author.trim(), entry.authorSlot.bytes, 0x20), entry.authorSlot.diskOffset);
-  if (entry.scrollSlot) data.set(adfScrollBytes(baseName, name, entry.scrollSlot.bytes), entry.scrollSlot.diskOffset);
+  if (entry.scrollSlot) data.set(adfScrollBytes(baseName, format, entry.scrollSlot.bytes), entry.scrollSlot.diskOffset);
   return { data, filename: `${adfSongName(baseName) || 'song'}.adf`, warnings: adfHeapWarnings(entry, companion), template: name, machine: MACHINE_NAME[entry.target] };
 }
 

@@ -250,7 +250,28 @@ describe('templates for Dave Lowe New, Sound Player, Richard Joseph and SunTroni
     const r = await buildAdf(song('tsm/ballblazer/cust.ballblazer'), 'cust.ballblazer', manifest, async (f) => tpl(f), files);
     const t = manifest.templates['SunTronic-V1.3'].companionTable!;
     expect(r.template).toBe('SunTronic-V1.3');
-    expect(Buffer.from(r.data.subarray(t.nameDiskOffset, t.nameDiskOffset + 9)).toString('latin1')).toBe('n-chord.x');
+    // n-chord.x lies in the folder, but the module does not name it, so its player never opens it.
+    const name = (i: number) => Buffer.from(r.data.subarray(t.nameDiskOffset + i * t.nameBytes, t.nameDiskOffset + (i + 1) * t.nameBytes)).toString('latin1').replace(/\0.*$/s, '');
+    expect([0, 1, 2, 3].map(name)).toEqual(['th-snare1', 'th-bais', 'rausch', '']);
+  });
+  // Other people's DeliTracker custom modules run on the same disk; none of them names a sample file.
+  it.each(['tsm/paranoimia/cust.paranoimia', 'tsm/paranoimia 2/cust.paranoimia 2', 'tsm/pseudo oops.cus', 'delitracker-custom/neuromancer.cus',
+    'tsm/kompo2/cust.kompo2'])('%s fits the disk without sample files', async (p) => {
+    const m = song(p);
+    const r = await buildAdf(m, p.split('/').pop()!, manifest, async (f) => tpl(f), []);
+    const e = manifest.templates['SunTronic-V1.3'], t = e.companionTable!;
+    expect(r.template).toBe('SunTronic-V1.3');
+    expect(Buffer.from(r.data.subarray(e.moduleSlot.diskOffset, e.moduleSlot.diskOffset + m.length)).equals(Buffer.from(m))).toBe(true);
+    expect(r.data.subarray(t.nameDiskOffset, t.nameDiskOffset + t.entries * t.nameBytes).every((b) => b === 0)).toBe(true);
+  });
+  it('takes only the instruments the song names from a folder that holds those of many songs', async () => {
+    const many = Array.from({ length: 137 }, (_, i) => ({ name: `instr/other${i}.x`, data: new Uint8Array(2) }));
+    expect((await buildAdf(song('suntronic/my-one.src'), 'my-one.src', manifest, async (f) => tpl(f), many)).template).toBe('SunTronic-V1.3');
+  });
+  it('a song that names sample files is refused without them, and a player file is no custom module', () => {
+    const e = manifest.templates['SunTronic-V1.3'];
+    expect(() => patchAdfSlot(tpl(e.adf), e, song('tsm/ballblazer/cust.ballblazer'), [])).toThrow(/companion files/);
+    expect(adfTemplateFor(song('riff-raff/EaglePlayers/Riff Raff'), 'Riff Raff', manifest)).not.toBe('SunTronic-V1.3');
   });
   it('a SunTronic V1.3 disk holds no code of the stock song, which would play instead of the exported one', () => {
     const stock = Buffer.from(song('tsm/ballblazer/cust.ballblazer')), other = song('tsm/paranoimia/cust.paranoimia');
@@ -298,6 +319,26 @@ describe('companion file table (Sonix: every .instr / .ss on one disk)', () => {
     expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [f('a', 65)])).toThrow(/64 bytes/);
     expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [f('a-name-of-16-chr')])).toThrow(/does not fit/);
     expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [])).toThrow(/companion/);
+  });
+});
+
+describe('the larger A1200 disk (Sonix, SunTronic V1.3)', () => {
+  const smus = new Uint8Array([...new TextEncoder().encode('FORM'), 0, 0, 0, 4, ...new TextEncoder().encode('SMUS')]);
+  const build = (m: Uint8Array, name: string, files: { name: string; data: Uint8Array }[]) => buildAdf(m, name, manifest, async (f) => tpl(f), files);
+  const file = (n: number) => [{ name: 'a.ss', data: new Uint8Array(n).fill(1) }];
+  it('is taken only when the module or its files do not fit the A500 disk', async () => {
+    const e = manifest.templates.SonixMusicDriver;
+    expect((await build(smus, 'x.smus', file(e.companionSlot!.maxBytes))).template).toBe('SonixMusicDriver');
+    const big = await build(smus, 'x.smus', file(e.companionSlot!.maxBytes + 1));
+    expect([big.template, big.machine]).toEqual(['SonixMusicDriver-A1200', 'Amiga 1200']);
+    const long = new Uint8Array(e.moduleSlot.maxBytes + 1); long.set(smus);
+    expect((await build(long, 'x.smus', file(2))).template).toBe('SonixMusicDriver-A1200');
+    await expect(build(smus, 'x.smus', file(manifest.templates['SonixMusicDriver-A1200'].companionSlot!.maxBytes + 1))).rejects.toThrow(/room for/);
+  });
+  it('holds the custom modules that are larger than the A500 slot', async () => {
+    for (const p of ['delitracker-custom/skyfox2.cus', 'delitracker-custom/bards tale.cus']) {
+      expect((await build(song(p), p.split('/')[1], [])).template).toBe('SunTronic-V1.3-A1200');
+    }
   });
 });
 

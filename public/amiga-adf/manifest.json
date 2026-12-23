@@ -6578,6 +6578,146 @@
       "prefixes": [
         "wb"
       ]
+    },
+    "SonixMusicDriver-A1200": {
+      "player": "SonixMusicDriver",
+      "adf": "SonixMusicDriver-A1200.adf",
+      "adfSha256": "2776d070cf5f479899bb20e64fc97ea80ae629010a857e11ddb4c3ec6ab3cdce",
+      "target": "a1200",
+      "cpu": "68020",
+      "moduleSlot": {
+        "diskOffset": 54996,
+        "maxBytes": 45056
+      },
+      "moduleLengthWord": {
+        "diskOffset": 54992,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "companionSlot": {
+        "diskOffset": 100052,
+        "maxBytes": 393216
+      },
+      "companionLengthWord": {
+        "diskOffset": 493276,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "companionTable": {
+        "diskOffset": 493268,
+        "entries": 127,
+        "entryBytes": 16,
+        "nameDiskOffset": 495300,
+        "nameBytes": 32
+      },
+      "authorSlot": {
+        "diskOffset": 499871,
+        "bytes": 29,
+        "note": "ASCII, space padded; drawn after BY on row 2, all blanks = no BY line"
+      },
+      "scrollSlot": {
+        "diskOffset": 499901,
+        "bytes": 192,
+        "note": "ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended"
+      },
+      "titleSlot": {
+        "diskOffset": 499842,
+        "bytes": 29,
+        "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
+      },
+      "chipArenaBytes": 933812,
+      "memory": {
+        "IMG_BASE": "0x100000",
+        "IMG_LEN": "0x7A400",
+        "IMG_DISK": "0x400",
+        "BSS_BASE": "0x17A400",
+        "BSS_LEN": "0x83BC0",
+        "CHIP_BASE": "0x1C000",
+        "CHIP_LEN": "0xE3FB4",
+        "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 521144,
+        "chipPool": 808624
+      },
+      "provenWith": {
+        "name": "alex.smus",
+        "bytes": 11568
+      },
+      "sources": {
+        "tool": "3d8d54a3cc0b16fc8c571d55834679fef0c1ae946cb5932a2c3eafb1eeb02745",
+        "player": "074e8fbcc7e4d0bd64195580d3ed4fb6724ff39559f3238966e08541297bddf2"
+      }
+    },
+    "SunTronic-V1.3-A1200": {
+      "player": "custom",
+      "adf": "SunTronic-V1.3-A1200.adf",
+      "adfSha256": "fc5e859210cea59d7089bbed8e6a3222553463e228f9acb623fede85c4574399",
+      "target": "a1200",
+      "cpu": "68020",
+      "moduleSlot": {
+        "diskOffset": 38528,
+        "maxBytes": 81920
+      },
+      "moduleLengthWord": {
+        "diskOffset": 38524,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "companionSlot": {
+        "diskOffset": 120448,
+        "maxBytes": 262144
+      },
+      "companionLengthWord": {
+        "diskOffset": 382600,
+        "bytes": 4,
+        "endian": "big"
+      },
+      "companionTable": {
+        "diskOffset": 382592,
+        "entries": 32,
+        "entryBytes": 16,
+        "nameDiskOffset": 383104,
+        "nameBytes": 32
+      },
+      "authorSlot": {
+        "diskOffset": 384641,
+        "bytes": 29,
+        "note": "ASCII, space padded; drawn after BY on row 2, all blanks = no BY line"
+      },
+      "scrollSlot": {
+        "diskOffset": 384671,
+        "bytes": 192,
+        "note": "ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended"
+      },
+      "titleSlot": {
+        "diskOffset": 384612,
+        "bytes": 29,
+        "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
+      },
+      "chipArenaBytes": 933824,
+      "memory": {
+        "IMG_BASE": "0x100000",
+        "IMG_LEN": "0x5E200",
+        "IMG_DISK": "0x400",
+        "BSS_BASE": "0x15E200",
+        "BSS_LEN": "0x9FDB8",
+        "CHIP_BASE": "0x1C000",
+        "CHIP_LEN": "0xE3FC0",
+        "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 636336,
+        "chipPool": 709308
+      },
+      "provenWith": {
+        "name": "cust.ballblazer",
+        "bytes": 9516
+      },
+      "sources": {
+        "tool": "3d8d54a3cc0b16fc8c571d55834679fef0c1ae946cb5932a2c3eafb1eeb02745",
+        "player": "d5fc92fa5075ffc6f71054bf56d0032095b08f736e8a60667a14954836e67129"
+      }
     }
   }
 }

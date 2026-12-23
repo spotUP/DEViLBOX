@@ -176,6 +176,11 @@ function opNibbleEffect(effNum: number, maxPerOp: number): EffectMapping {
   };
 }
 
+/** A lane that sets a filter's cutoff. Resonance, envelope, mode and type lanes also have "filter" in their name. */
+function isCutoffLane(p: string): boolean {
+  return /cutoff$|(^|[._])filter([._]?freq(uency)?)?$/.test(p) && !/(env|lfo)\w*cutoff$/.test(p);
+}
+
 // ── C64/SID ─────────────────────────────────────────────────────────────────
 
 function getC64EffectMapping(p: string): EffectMapping | null {
@@ -190,7 +195,7 @@ function getC64EffectMapping(p: string): EffectMapping | null {
     };
   }
   // Filter cutoff (11-bit via 0x40-0x47)
-  if (p.includes('cutoff') || (p.includes('filter') && !p.includes('filterselect') && !p.includes('filtermode'))) {
+  if (isCutoffLane(p)) {
     return {
       write: (cell, v, prevValue, fmt) => {
         const cutoff = norm(v, 2047);
@@ -388,7 +393,7 @@ function getSNESEffectMapping(p: string): EffectMapping | null {
 // ── Amiga Paula ─────────────────────────────────────────────────────────────
 
 function getAmigaEffectMapping(p: string): EffectMapping | null {
-  if (p.includes('ledfilter') || p.includes('amigafilter') || (p.includes('filter') && !p.includes('filtermode'))) return absEffect(0x10, 1);
+  if (p.includes('ledfilter') || p.includes('amigafilter') || isCutoffLane(p)) return absEffect(0x10, 1);
   if (p.includes('ampmod') || p.includes('am')) return absEffect(0x11, 255);
   if (p.includes('pitchmod') || p.includes('pm')) return absEffect(0x12, 255);
   return null;
@@ -533,6 +538,8 @@ function getEffectMapping(param: string, format: FormatConstraints): EffectMappi
 
   // ── Dub move parameters ──────────────────────────────────────────────────
   if (p.startsWith('dub.')) return getDubEffectMapping(p);
+  // The mixer's channel filter (high-pass below 0.5, low-pass above) is DEViLBOX's own: no format has a command for it.
+  if (p.startsWith('mixer.filter')) return null;
 
   // ── Chip-specific effects (Furnace format) ────────────────────────────
   if (chip) {
@@ -641,7 +648,7 @@ function getEffectMapping(param: string, format: FormatConstraints): EffectMappi
 
   // ── Filter Cutoff ─────────────────────────────────────────────────────
   // IT/S3M: Zxx 0x00-0x7F (effect type 26)
-  if (p.includes('cutoff') || (p.includes('filter') && !p.includes('filterselect') && !p.includes('filtermode'))) {
+  if (isCutoffLane(p)) {
     if (format.name !== 'IT' && format.name !== 'S3M') return null;
 
     return {
