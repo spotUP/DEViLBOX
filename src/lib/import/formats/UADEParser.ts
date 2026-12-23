@@ -19,6 +19,8 @@ import type { UADEEngine, UADEEnhancedScanRow, UADEMetadata, UADEPaulaSample } f
 import { enhancedSamplesAreUnusable, isDegenerateSample, nativeGridHasNotes } from '@lib/import/uadeScanQuality';
 import { uadeKeyVolume } from '@lib/import/uadeKeyLevel';
 import { createSamplerInstrument } from './AmigaUtils';
+import { isMODFormat } from './MODParser';
+import { FormatRefusedError } from '../FormatRefusedError';
 import { UADE_EXTENSIONS, isUADEFormat } from '../uadeExtensions';
 import { retagInstrumentsForUadeAudio } from '../parsers/withFallback';
 export { isUADEFormat };
@@ -223,6 +225,11 @@ export async function parseUADEFile(
     silent.gridUnmatchedReason = `${POKEYNOISE_GRID_REASON} This one is silent: the player also needs the file ${info}. Open both files together.`;
     dropScanCells(silent);
     return silent;
+  }
+  // UADE plays a mod_comp.* file without checking it: this type name is what its player (EP_PTK-Prowiz.s, is_PTK_comp)
+  // gives a file none of its packers matched. Without a module tag nothing says the bytes are a module, and any file opened as an empty song.
+  if (prefix === 'mod_comp' && metadata.formatName.endsWith('Protracker compatible') && !isMODFormat(buffer)) {
+    throw new FormatRefusedError(`${filename.replace(/^mod_comp\./i, '')}: this is not a module. It has no module tag, and it matches no packed module format`);
   }
   const scanRows = metadata.scanData ?? [];
 

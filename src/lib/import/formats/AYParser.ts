@@ -242,7 +242,7 @@ export async function parseAYFile(buffer: ArrayBuffer, filename: string, create?
 
   const instruments: InstrumentConfig[] = Array.from({ length: 3 }, (_, i) => ({
     id: i + 1,
-    name: `AY ${String.fromCharCode(65 + i)}`,
+    name: '',
     type: 'synth' as const,
     synthType: 'AyletSynth' as const,
     effects: [] as [],

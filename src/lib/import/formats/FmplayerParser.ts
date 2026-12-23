@@ -67,22 +67,23 @@ function buildInstruments(): InstrumentConfig[] {
   const insts: InstrumentConfig[] = [];
   let id = 1;
 
-  const add = (name: string, synthType: InstrumentConfig['synthType'], chipType: number, ops: number = 4) => {
+  // Nameless: the file stores no instrument names.
+  const add = (synthType: InstrumentConfig['synthType'], chipType: number, ops: number = 4) => {
     insts.push({
-      id: id++, name, type: 'synth', synthType,
+      id: id++, name: '', type: 'synth', synthType,
       furnace: { ...DEFAULT_FURNACE, chipType, ops } as FurnaceConfig,
       effects: [], volume: 0, pan: 0,
     });
   };
 
   // FM 1-6: YM2608 OPNA FM
-  for (let i = 1; i <= NUM_FM; i++) add(`FM ${i}`, 'FmplayerSynth', 1);
+  for (let i = 1; i <= NUM_FM; i++) add('FmplayerSynth', 1);
   // SSG 1-3: AY-compatible PSG
-  for (let i = 1; i <= NUM_SSG; i++) add(`SSG ${i}`, 'FmplayerSynth', 6, 2);
+  for (let i = 1; i <= NUM_SSG; i++) add('FmplayerSynth', 6, 2);
   // Rhythm: OPNA
-  add('Rhythm', 'FmplayerSynth', 1);
+  add('FmplayerSynth', 1);
   // ADPCM: OPNA
-  add('ADPCM', 'FmplayerSynth', 1);
+  add('FmplayerSynth', 1);
 
   return insts;
 }

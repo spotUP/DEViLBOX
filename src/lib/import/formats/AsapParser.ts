@@ -89,7 +89,7 @@ export async function parseAsapFile(buffer: ArrayBuffer, filename: string): Prom
 
   const instruments: InstrumentConfig[] = Array.from({ length: numCh }, (_, i) => ({
     id: i + 1,
-    name: `POKEY ${i + 1}`,
+    name: '',
     type: 'synth' as const,
     synthType: 'AsapSynth' as const,
     furnace: { ...DEFAULT_FURNACE, chipType: 20, ops: 2 },

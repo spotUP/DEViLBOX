@@ -98,8 +98,8 @@ export async function parseS98File(buffer: ArrayBuffer, filename = 'song.s98'): 
   const h = readS98Header(buffer);
   const names = h.devices.map((d) => s98DeviceName(d.type));
 
-  const instruments: InstrumentConfig[] = names.map((name, i): InstrumentConfig => ({
-    id: i + 1, name, type: 'synth', synthType: 'S98Synth', effects: [], volume: 0, pan: 0,
+  const instruments: InstrumentConfig[] = names.map((_, i): InstrumentConfig => ({
+    id: i + 1, name: '', type: 'synth', synthType: 'S98Synth', effects: [], volume: 0, pan: 0,
   }));
   const pattern = emptyPattern(names.length, 64);
   pattern.channels.forEach((ch, i) => { ch.name = names[i]; });

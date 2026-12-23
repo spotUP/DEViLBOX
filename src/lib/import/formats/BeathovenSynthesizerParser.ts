@@ -116,13 +116,13 @@ export function parseBeathovenSynthesizerFile(buffer: ArrayBuffer, filename: str
         if (pcmOff >= 0 && pcmOff + smpLength <= buf.length) {
           const pcm = buf.slice(pcmOff, pcmOff + smpLength);
           instruments.push(createSamplerInstrument(
-            i + 1, `BSS ${i + 1}`, pcm, 64, 8287, 0, 0,
+            i + 1, '', pcm, 64, 8287, 0, 0,
           ));
           continue;
         }
       }
       instruments.push({
-        id: i + 1, name: `BSS ${i + 1}`,
+        id: i + 1, name: '',
         type: 'synth' as const, synthType: 'Synth' as const,
         effects: [], volume: 0, pan: 0,
       } as InstrumentConfig);
@@ -134,13 +134,13 @@ export function parseBeathovenSynthesizerFile(buffer: ArrayBuffer, filename: str
     const sampleDataStart = codeStart + codeSize - sampleSize;
     if (sampleDataStart >= 0 && sampleDataStart + sampleSize <= buf.length) {
       const pcm = buf.slice(sampleDataStart, sampleDataStart + sampleSize);
-      instruments.push(createSamplerInstrument(1, 'BSS Sample', pcm, 64, 8287, 0, 0));
+      instruments.push(createSamplerInstrument(1, '', pcm, 64, 8287, 0, 0));
     }
   }
 
   if (instruments.length === 0) {
     instruments.push({
-      id: 1, name: 'BSS Sample',
+      id: 1, name: '',
       type: 'synth' as const, synthType: 'Synth' as const,
       effects: [], volume: 0, pan: 0,
     } as InstrumentConfig);

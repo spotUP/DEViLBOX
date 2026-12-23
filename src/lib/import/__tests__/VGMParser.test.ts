@@ -53,9 +53,9 @@ describe('VGMParser', () => {
     u8[off++] = 0x66;                                       // end
 
     const song = await parseVGMFile(buf, 'test.vgm');
-    // Should detect YM2151 and create an OPM instrument
-    const opmInst = song.instruments.find(i => /opm|ym2151/i.test(i.name));
-    expect(opmInst).toBeDefined();
+    // Should detect YM2151 and create its instruments, nameless: a VGM stores no names
+    expect(song.instruments.length).toBeGreaterThan(0);
+    expect(song.instruments.every(i => i.name === '')).toBe(true);
     // OPM channels start at 0; channel 0 should have a note from the key-on
     const hasNote = song.patterns[0].channels.some(ch => ch.rows.some(r => r.note > 0 && r.note < 97));
     expect(hasNote).toBe(true);
@@ -83,8 +83,9 @@ describe('VGMParser', () => {
     vgm[0x47] = 0x66; // end
 
     const song = await parseVGMFile(vgm.buffer, 'test.vgm');
-    // Should detect SN76489 and create a PSG instrument
-    expect(song.instruments.some(i => i.name.toLowerCase().includes('sn') || i.name.toLowerCase().includes('psg'))).toBe(true);
+    // Should detect SN76489 and create its instruments, nameless: a VGM stores no names
+    expect(song.instruments.length).toBeGreaterThan(0);
+    expect(song.instruments.every(i => i.name === '')).toBe(true);
     // Should have at least one non-zero note
     const hasNote = song.patterns[0].channels.some(ch => ch.rows.some(r => r.note > 0 && r.note < 97));
     expect(hasNote).toBe(true);

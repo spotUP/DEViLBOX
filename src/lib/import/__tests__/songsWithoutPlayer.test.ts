@@ -9,6 +9,8 @@ import { describe, it, expect } from 'vitest';
 import { classifySong } from '@/lib/song/openSong';
 import { FORMAT_REGISTRY, detectFormatFromContent, noPlayerNotice } from '../FormatRegistry';
 import { FormatRefusedError } from '../FormatRefusedError';
+import type { UADEEngine, UADEMetadata } from '@engine/uade/UADEEngine';
+import { parseUADEFile } from '../formats/UADEParser';
 import { parseModuleToSong } from '../parseModuleToSong';
 import { prepareModuleImport } from '../prepareModuleImport';
 
@@ -55,6 +57,32 @@ describe('a song without a player is refused by name', () => {
     expect((error as Error).message).toMatch(reason);
     expect((error as Error).message).toContain(name);
   });
+
+  // UADE accepts any bytes under the packed-module name the fallback gives an untagged .mod, so these opened as one empty pattern.
+  it('polly rock.mod is a PollyTracker song, not a module', async () => {
+    const error = await parseModuleToSong(new File([real('pollytracker/polly rock.mod')], 'polly rock.mod')).then(() => null, (e: unknown) => e);
+    expect(error).toBeInstanceOf(FormatRefusedError);
+    expect((error as Error).message).toMatch(/polly rock\.mod: a PollyTracker song from the Commodore 64/);
+  }, 60_000);
+
+  // UADE needs an AudioContext, so its answer is given here as measured on the real engine.
+  it.each([
+    ['type: Protracker compatible', 'hello there, '.repeat(2400), true],
+    ['type: Unic Tracker', 'hello there, '.repeat(2400), false],
+    ['type: Protracker compatible', `${'\0'.repeat(1080)}M.K.${'\0'.repeat(1024)}`, false],
+  ])('a mod_comp file UADE calls "%s" (%#) is refused only without packer and tag', async (formatName, text, refused) => {
+    const meta: UADEMetadata = { player: 'PTK-Prowiz', formatName, minSubsong: 0, maxSubsong: 0, subsongCount: 1 };
+    const engine = { ready: () => Promise.resolve() } as unknown as UADEEngine;
+    const buffer = new TextEncoder().encode(text).buffer;
+    const error = await parseUADEFile(buffer, 'mod_comp.letter', 'classic', 0, meta, undefined, engine).then(() => null, (e: unknown) => e);
+    expect(error instanceof FormatRefusedError).toBe(refused);
+    if (refused) expect((error as Error).message).toMatch(/^letter: this is not a module/);
+  });
+
+  it('still opens a packed module without a tag', async () => {
+    const song = await parseModuleToSong(new File([real('unic-tracker/african dreams.unic')], 'african dreams.mod'));
+    expect(song.patterns.length).toBeGreaterThan(0);
+  }, 60_000);
 
   it('a .gsflib alone is a library, not a song', () => {
     expect(noPlayerNotice('AGB-AI2E-USA.gsflib', gsf)).toMatch(/library of a Game Boy Advance set/);

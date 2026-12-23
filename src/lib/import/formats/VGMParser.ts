@@ -152,9 +152,10 @@ interface InstrumentLayout {
 function buildInstruments(chips: VGMChips): InstrumentLayout {
   const insts: InstrumentConfig[] = [];
   let id = 1;
-  const add = (name: string, synthType: InstrumentConfig['synthType'], chipType: number, ops: number = 4) => {
+  // Nameless: the file stores no instrument names.
+  const add = (synthType: InstrumentConfig['synthType'], chipType: number, ops: number = 4) => {
     insts.push({
-      id: id++, name, type: 'synth', synthType,
+      id: id++, name: '', type: 'synth', synthType,
       furnace: { ...DEFAULT_FURNACE, chipType, ops } as FurnaceConfig,
       effects: [], volume: 0, pan: 0,
     });
@@ -164,18 +165,18 @@ function buildInstruments(chips: VGMChips): InstrumentLayout {
   let opmInstIdx  = -1;
   let snInstIdx   = -1;
 
-  if (chips.ym2612)  { opn2InstIdx = insts.length; add('OPN2 FM',  'FurnaceOPN',    1); }
-  if (chips.ym2151)  { opmInstIdx  = insts.length; add('OPM FM',   'FurnaceOPM',    33); }
-  if (chips.ym2203)  add('OPN FM',   'FurnaceOPN2203', 1);
-  if (chips.ym2608)  add('OPNA FM',  'FurnaceOPNA',   1);
-  if (chips.ym2610)  add('OPNB FM',  'FurnaceOPNB',   1);
-  if (chips.ym3812)  add('OPL2 FM',  'FurnaceOPL',    14, 2);
-  if (chips.ymf262)  add('OPL3 FM',  'FurnaceOPL',    14, 2);
-  if (chips.ym2413)  add('OPLL FM',  'FurnaceOPLL',   13, 2);
-  if (chips.sn76489) { snInstIdx   = insts.length; add('SN PSG',   'FurnacePSG',    0,  2); }
-  if (chips.ay8910)  add('AY PSG',   'FurnaceAY',     6,  2);
+  if (chips.ym2612)  { opn2InstIdx = insts.length; add('FurnaceOPN',    1); }
+  if (chips.ym2151)  { opmInstIdx  = insts.length; add('FurnaceOPM',    33); }
+  if (chips.ym2203)  add('FurnaceOPN2203', 1);
+  if (chips.ym2608)  add('FurnaceOPNA',   1);
+  if (chips.ym2610)  add('FurnaceOPNB',   1);
+  if (chips.ym3812)  add('FurnaceOPL',    14, 2);
+  if (chips.ymf262)  add('FurnaceOPL',    14, 2);
+  if (chips.ym2413)  add('FurnaceOPLL',   13, 2);
+  if (chips.sn76489) { snInstIdx   = insts.length; add('FurnacePSG',    0,  2); }
+  if (chips.ay8910)  add('FurnaceAY',     6,  2);
   // Default if nothing detected
-  if (insts.length === 0) { opn2InstIdx = 0; add('FM', 'FurnaceOPN', 1); }
+  if (insts.length === 0) { opn2InstIdx = 0; add('FurnaceOPN', 1); }
 
   // Assign output channel ranges:
   // OPN2: 6 channels (0-5)

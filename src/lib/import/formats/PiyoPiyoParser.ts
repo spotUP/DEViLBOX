@@ -70,8 +70,8 @@ export async function parsePiyoPiyoFile(buffer: ArrayBuffer | Uint8Array, filena
     }
   }
 
-  const instruments: InstrumentConfig[] = TRACK_NAMES.map((name, i) => ({
-    id: i + 1, name, type: 'synth' as const, synthType: 'PiyoPiyoSynth' as const, effects: [] as [], volume: 0, pan: 0,
+  const instruments: InstrumentConfig[] = TRACK_NAMES.map((_, i) => ({
+    id: i + 1, name: '', type: 'synth' as const, synthType: 'PiyoPiyoSynth' as const, effects: [] as [], volume: 0, pan: 0,
   }));
   const { speed, bpm } = piyoPiyoTempo(h.waitMs);
   return {

@@ -104,7 +104,7 @@ function speedAndBpm(tempo: number, r: number): { speed: number; bpm: number } {
 function pcSpeakerInstrument(): InstrumentConfig {
   const preset = FURNACE_CHIP_PRESETS.find((p) => p.synthType === 'FurnacePCSPKR');
   if (!preset) throw new Error('AnsiMusicParser: PC Speaker preset missing');
-  return { ...preset, id: 1, name: 'PC Speaker' } as InstrumentConfig;
+  return { ...preset, id: 1, name: '' } as InstrumentConfig;
 }
 
 export function parseAnsiMusicFile(buffer: ArrayBuffer, filename = 'song', subsong = 0): TrackerSong {

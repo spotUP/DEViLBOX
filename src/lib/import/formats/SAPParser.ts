@@ -174,14 +174,14 @@ export function sapOnsetsOf(buffer: ArrayBuffer): SapOnset[][] {
  * One row is one song step: the main step of the note onsets in frames (plan R6/R7, as Tim Follin). An onset off the
  * step keeps its exact frame as a row offset, and note columns grow through the shared placer: no onset is dropped.
  */
-function framesToPattern(frameStates: FrameNotes[], instruments: InstrumentConfig[], numCh: number): { pattern: Pattern; step: number } {
+function framesToPattern(frameStates: FrameNotes[], numCh: number): { pattern: Pattern; step: number } {
   const onsets = sapOnsets(frameStates, numCh);
   const step = mainStepFromOnsets(onsets.map((o) => o.map((x) => x.tick)));
   const clock = makeRowClock([{ tick: 0, speed: step }]);
   const rows = Math.max(1, clock.rowsForTicks(frameStates.length));
 
   const channels: ChannelData[] = Array.from({ length: numCh }, (_, i): ChannelData => ({
-    id: `ch${i}`, name: instruments[i]?.name || `POKEY ${i + 1}`,
+    id: `ch${i}`, name: `POKEY ${i + 1}`,
     muted: false, solo: false, collapsed: false,
     volume: 100, pan: 0, instrumentId: null, color: null,
     rows: Array.from({ length: rows }, emptyCell),
@@ -221,7 +221,7 @@ export async function parseSAPFile(buffer: ArrayBuffer, filename: string): Promi
 
   const instruments: InstrumentConfig[] = Array.from({ length: numCh }, (_, i) => ({
     id: i + 1,
-    name: `POKEY ${i + 1}`,
+    name: '',
     type: 'synth' as const,
     synthType: 'AsapSynth' as const,
     furnace: { ...DEFAULT_FURNACE, chipType: 20, ops: 2 },
@@ -235,7 +235,7 @@ export async function parseSAPFile(buffer: ArrayBuffer, filename: string): Promi
   if (meta.dataOffset > 0 && meta.initAddr > 0 && meta.playerAddr > 0) {
     try {
       const frameStates = runSAPEmulation(buf, meta, numCh);
-      const built = frameStates.length > 0 ? framesToPattern(frameStates, instruments, numCh) : null;
+      const built = frameStates.length > 0 ? framesToPattern(frameStates, numCh) : null;
       if (built) step = built.step;
       pattern = built ? built.pattern : {
             id: 'p0', name: 'Pattern 1', length: 16,

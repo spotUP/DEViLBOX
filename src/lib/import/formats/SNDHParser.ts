@@ -40,8 +40,8 @@ export async function parseSNDHFile(buffer: ArrayBuffer, filename = 'song.snd', 
   const subtunes = meta?.subsongCount ?? 1;
   const track = subsong >= 0 && subsong < subtunes ? subsong + 1 : 0;
 
-  const instruments: InstrumentConfig[] = ['YM A', 'YM B', 'YM C'].map((name, i): InstrumentConfig => ({
-    id: i + 1, name, type: 'synth', synthType: 'PsgplaySynth', effects: [], volume: 0, pan: 0,
+  const instruments: InstrumentConfig[] = [1, 2, 3].map((id): InstrumentConfig => ({
+    id, name: '', type: 'synth', synthType: 'PsgplaySynth', effects: [], volume: 0, pan: 0,
   }));
   const pattern = emptyPattern(3, 64); // channels YM A, B, C
 

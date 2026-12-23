@@ -164,7 +164,7 @@ export function parseJochenHippelSTFile(buffer: ArrayBuffer, filename: string, s
   });
 
   const instruments: InstrumentConfig[] = Array.from({ length: edit.volSeqs }, (_, i) => ({
-    id: i + 1, name: `Volume sequence ${i}`, type: 'synth' as const,
+    id: i + 1, name: '', type: 'synth' as const,
     // A key starts the volume sequence (and the sound sequence it names) on the native player's keyboard voice.
     synthType: 'HippelStSynth' as const, effects: [], volume: 0, pan: 0,
     metadata: { hippelStInstrument: i },

@@ -203,7 +203,7 @@ export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): Track
   const instruments: InstrumentConfig[] = [];
   for (let i = 0; i < NUM_CH; i++) {
     instruments.push({
-      id: i + 1, name: `Silmarils ${i + 1}`,
+      id: i + 1, name: '',
       type: 'synth' as const, synthType: 'Synth' as const,
       effects: [], volume: 0, pan: 0,
     } as InstrumentConfig);

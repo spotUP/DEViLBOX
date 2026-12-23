@@ -220,7 +220,7 @@ function parseRADv1(buf: Uint8Array, filename: string): TrackerSong {
     instruments.push(inst);
     instIndex.set(instNum, instruments.length);
   }
-  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, 'Default'));
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
 
   // Order list: count byte, then entries; bit 7 marks a jump to order index (low 7 bits), kept in radOrderJumps.
   const songPositions: number[] = [];
@@ -316,7 +316,7 @@ function parseRADv2(buf: Uint8Array, filename: string): TrackerSong {
     instruments.push(inst);
   }
 
-  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, 'Default'));
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
 
   // Read order list
   const songPositions: number[] = [];
@@ -364,12 +364,12 @@ function parseHSC(buf: Uint8Array, filename: string): TrackerSong {
     const off = 128 + i * 12;
     if (off + 12 > buf.length) break;
 
-    const inst = makeOPLInstrument(i + 1, `HSC ${i + 1}`);
+    const inst = makeOPLInstrument(i + 1, '');
     applyOPLRegisters(inst, buf, off);
     // Byte 11: unused/padding
     instruments.push(inst);
   }
-  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, 'Default'));
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
 
   // Pattern data starts at offset 1280 (128 + 48*12)
   // Each pattern: 64 rows × 9 channels × 2 bytes per cell
@@ -549,7 +549,7 @@ function parseDROv1(buf: Uint8Array, filename: string): TrackerSong {
   const ticksPerRow = 20;
   const patterns = oplEventsToPatterns(events, numCh, ticksPerRow);
   const songPositions = patterns.map((_, i) => i);
-  const instruments = [makeOPLInstrument(1, hwType === 1 ? 'OPL3 FM' : 'OPL2 FM')];
+  const instruments = [makeOPLInstrument(1, '')];
 
   const title = filename.replace(/\.dro$/i, '');
   return buildSong(`${title} (DRO)`, patterns, instruments, songPositions, numCh, 6, 125);
@@ -592,7 +592,7 @@ function parseDROv2(buf: Uint8Array, filename: string): TrackerSong {
   const ticksPerRow = 20;
   const patterns = oplEventsToPatterns(events, numCh, ticksPerRow);
   const songPositions = patterns.map((_, i) => i);
-  const instruments = [makeOPLInstrument(1, oplFormat === 2 ? 'OPL3 FM' : 'OPL2 FM')];
+  const instruments = [makeOPLInstrument(1, '')];
 
   const title = filename.replace(/\.dro$/i, '');
   return buildSong(`${title} (DRO v2)`, patterns, instruments, songPositions, numCh, 6, 125);
@@ -636,7 +636,7 @@ function parseIMF(buf: Uint8Array, filename: string): TrackerSong {
   const ticksPerRow = 10;
   const patterns = oplEventsToPatterns(events, NUM_CH, ticksPerRow);
   const songPositions = patterns.map((_, i) => i);
-  const instruments = [makeOPLInstrument(1, 'OPL2 FM')];
+  const instruments = [makeOPLInstrument(1, '')];
 
   const title = filename.replace(/\.(imf|wlf)$/i, '');
   return buildSong(`${title} (IMF)`, patterns, instruments, songPositions, NUM_CH, 6, 125);
@@ -673,12 +673,12 @@ function parseCMF(buf: Uint8Array, filename: string): TrackerSong {
     const off = instOffset + i * 16;
     if (off + 16 > buf.length) break;
 
-    const inst = makeOPLInstrument(i + 1, `CMF ${i + 1}`);
+    const inst = makeOPLInstrument(i + 1, '');
     // CMF instruments: 16 bytes, first 11 map to standard OPL registers
     applyOPLRegisters(inst, buf, off);
     instruments.push(inst);
   }
-  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, 'Default'));
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
 
   // Parse MIDI-like event stream → note events
   const tickRate = ticksPerSecond > 0 ? ticksPerSecond : 120;

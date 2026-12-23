@@ -364,7 +364,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   // We create silent placeholders so instrument indices work correctly in patterns
   for (let smp = 0; smp < NUM_FM_INSTRS; smp++) {
     const fmNameBase = 930 + smp * 13;
-    const fmName     = readString(bytes, fmNameBase, 13) || `FM ${smp + 1}`;
+    const fmName     = readString(bytes, fmNameBase, 13);
     // Preserve the raw 11-byte OPL2 register dump (fmInstr[smp] at +1346) so it
     // survives an export round-trip; an FM-only .c67 has no PCM and its instruments
     // are otherwise all-silent, which the parser's validator rejects.

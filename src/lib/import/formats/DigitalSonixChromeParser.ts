@@ -228,7 +228,7 @@ function dscBlocks(m: DscModule): DscBlock[] {
 
 function recordInstrument(m: DscModule, i: number): InstrumentConfig {
   const r = m.records[i];
-  const name = `Sample ${i + 1} (period ${r.period})`;
+  const name = '';
   const end = Math.min(r.pcmOffset + r.length, m.pcm.length);
   const pcm = m.pcm.slice(Math.min(r.pcmOffset, end), end);
   if (pcm.length === 0) {

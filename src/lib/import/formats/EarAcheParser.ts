@@ -123,7 +123,7 @@ export function parseEarAcheFile(buffer: ArrayBuffer, filename: string): Tracker
 
   const instruments: InstrumentConfig[] = Array.from({ length: tables?.instrumentCount || 4 }, (_, i) => ({
     id: i + 1,
-    name: `EarAche ${i + 1}`,
+    name: '',
     type: 'sample' as const,
     synthType: 'Sampler' as const,
     effects: [],

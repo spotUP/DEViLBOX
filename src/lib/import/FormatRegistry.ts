@@ -62,6 +62,29 @@ export const isSnevenTrackerModule = (b: Uint8Array): boolean =>
 export const SNEVEN_TRACKER_NOT_PLAYABLE = 'SnevenTracker modules are not playable yet';
 
 /**
+ * A PollyTracker (Aleksi Eeben, Commodore 64) memory image, run-length packed: AE, count, value, closed by AE 00 at the
+ * file's last byte. From 0x201D on, the unpacked image holds only 6-bit samples. HVSC's DEMOS/UNKNOWN/Polly_Rock.sid
+ * ("written using Polly Tracker") carries the same unpacked samples as `pollytracker/polly rock.mod` (checked 2026-12-23).
+ * Needs the whole file.
+ */
+function isPollyTrackerSong(b: Uint8Array): boolean {
+  let at = 0;
+  let out = 0;
+  while (at < b.length) {
+    let value = b[at++];
+    let count = 1;
+    if (value === 0xae) {
+      count = b[at++];
+      if (count === 0) return at === b.length && out > 0x201d;
+      value = b[at++];
+    }
+    out += count;
+    if (out > 0x201d && value > 0x3f) return false;
+  }
+  return false;
+}
+
+/**
  * Songs no player here can play, told by their bytes: the registry key when the format has one, and the sentence
  * the opener refuses the file with. `size` is the whole file's when `bytes` is only its head.
  * Players that exist elsewhere: thoughts/shared/research/missing-players-2026-12-23.md
@@ -77,6 +100,7 @@ function songWithoutPlayer(filename: string, bytes: Uint8Array, size: number): {
   if (ext === 'mus' && starts(0, 0x7d, 0x00) && starts(0x6d, 0x72, 0x73, 0x78, 0x78, 0x7d, 0x75)) {
     return { notice: 'no player for this .mus - it is a MIDI event score of an unidentified game' };
   }
+  if (ext === 'mod' && isPollyTrackerSong(bytes)) return { notice: 'a PollyTracker song from the Commodore 64, not an Amiga module. There is no player for it yet' };
   // A 45-byte head and one 6-byte event for each count.
   const isSequence = ext === 'seq' && starts(0, 0, 2) && bytes.length >= 6 && size === 45 + 6 * u32(2);
   // A table of record numbers, FFFFFFFF where a sequence is unused.

@@ -177,7 +177,7 @@ function recordInstrument(song: SmSong, i: number): InstrumentConfig {
   const loops = slot.repeatLength > 1 && slot.repeatOffset < pcm.length;
   const loopStart = loops ? slot.repeatOffset : 0;
   const loopEnd = loops ? Math.min(pcm.length, slot.repeatOffset + slot.repeatLength * 2) : 0;
-  return createSamplerInstrument(i + 1, `${name} (sample ${sample})`, pcm, 64, SAMPLE_RATE, loopStart, loopEnd);
+  return createSamplerInstrument(i + 1, name, pcm, 64, SAMPLE_RATE, loopStart, loopEnd);
 }
 
 // ── Main parser ─────────────────────────────────────────────────────────────

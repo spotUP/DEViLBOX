@@ -198,7 +198,7 @@ export function parsePierreAdaneFile(buffer: ArrayBuffer, filename: string): Tra
   const instruments: InstrumentConfig[] = [];
   for (let n = 1; n <= 15 && 8 * n + 8 <= buf.length && buf[8 * n] !== 0xff; n++) {
     instruments.push({
-      id: n, name: `Pierre Adane ${n}`, type: 'synth' as const,
+      id: n, name: '', type: 'synth' as const,
       synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
     } as InstrumentConfig);
   }

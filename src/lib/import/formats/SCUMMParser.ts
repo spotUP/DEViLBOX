@@ -39,7 +39,7 @@ export function parseSCUMMFile(buffer: ArrayBuffer, filename: string): TrackerSo
     format: 'MOD' as TrackerFormat,
     patterns,
     instruments: [...used].sort((a, c) => a - c).map((id) => ({
-      id, name: `Record ${id - 1}`, type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
+      id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
     } as InstrumentConfig)),
     songPositions: patterns.map((_, i) => i),
     songLength: patterns.length,

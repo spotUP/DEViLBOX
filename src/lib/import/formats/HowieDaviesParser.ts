@@ -81,11 +81,11 @@ export function parseHowieDaviesFile(buffer: ArrayBuffer, filename: string): Tra
         let pcmOff = sampleDataStart + smpOffset;
         if (pcmOff + smpLength > buf.length) pcmOff = codeStart + smpOffset;
         if (pcmOff >= 0 && pcmOff + smpLength <= buf.length) {
-          instruments.push(createSamplerInstrument(i + 1, `HD ${i + 1}`, buf.slice(pcmOff, pcmOff + smpLength), 64, 8287, 0, 0));
+          instruments.push(createSamplerInstrument(i + 1, '', buf.slice(pcmOff, pcmOff + smpLength), 64, 8287, 0, 0));
           continue;
         }
       }
-      instruments.push({ id: i + 1, name: `HD ${i + 1}`, type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
+      instruments.push({ id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
     }
   }
 

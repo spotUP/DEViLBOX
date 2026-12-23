@@ -21,8 +21,7 @@ describe('SAPParser', () => {
     buf.set(terminator, headerBytes.length);
 
     const song = await parseSAPFile(buf.buffer, 'test.sap');
-    expect(song.name).toContain('Test Song');
-    expect(song.name).toContain('Tester');
+    expect(song.name).toBe('Test Song'); // the composer stays out of the title
     expect(song.songLength).toBe(2);
     expect(song.numChannels).toBe(4);
   });

@@ -515,7 +515,7 @@ export async function parseHippelCoSoFile(
 
     instruments.push({
       id: i + 1,
-      name: `CoSo ${i + 1}`,
+      name: '',
       type: 'synth' as const,
       synthType: 'HippelCoSoSynth' as const,
       hippelCoso: hcConfig,
