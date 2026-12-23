@@ -47,6 +47,9 @@ afterAll(() => { server?.close(); vi.unstubAllGlobals(); });
 
 describe('GET /api/modland/search (reachability: index build -> flag -> query)', () => {
   it('returns the song row and never the smpl.<tune> companion beside it', async () => {
+    // The bulk build switches the search sync triggers off: they must be back after it.
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'modland_files' ORDER BY name").all())
+      .toEqual([{ name: 'modland_ad' }, { name: 'modland_ai' }]);
     // Sentinel: the index build ran the companion rule and flagged the sample halves.
     const flagged = db.prepare('SELECT filename FROM modland_files WHERE is_companion = 1 ORDER BY filename').all();
     expect(flagged).toEqual([{ filename: 'smpl.otherscore' }, { filename: 'smpl.rocknroll' }]);

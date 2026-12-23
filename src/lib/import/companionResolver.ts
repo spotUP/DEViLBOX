@@ -242,28 +242,74 @@ export function companionNameFor(companion: string, moduleName: string): string 
 function lower(s: string): string { return s.toLowerCase(); }
 
 /**
+ * One folder's names, looked up instead of scanned. Every question the shapes below ask ("who shares my stem",
+ * "is X.sdata here") is a map lookup: a scan per question per module made a whole-folder pass quadratic, 26 s of
+ * blocked page for the 5189 songs of songs/nsf (2026-12-23). Lists keep the listing's order.
+ */
+interface SiblingIndex {
+  names: ReadonlySet<string>;
+  /** First sibling with this lower-case name. */
+  find(want: string): string | undefined;
+  byStem: ReadonlyMap<string, { name: string; role: string | null }[]>;
+  /** Siblings named `<key>.<anything>`, key in lower case. */
+  byDottedPrefix: ReadonlyMap<string, string[]>;
+  banks: string[];
+  /** Siblings whose name matches `re`, filtered once per pattern. */
+  matching(re: RegExp): string[];
+}
+
+function indexSiblings(siblings: string[]): SiblingIndex {
+  const byLower = new Map<string, string>();
+  const byStem = new Map<string, { name: string; role: string | null }[]>();
+  const byDottedPrefix = new Map<string, string[]>();
+  const push = <T>(map: Map<string, T[]>, key: string, value: T): void => {
+    const list = map.get(key);
+    if (list) list.push(value); else map.set(key, [value]);
+  };
+  for (const name of siblings) {
+    const low = lower(name);
+    if (!byLower.has(low)) byLower.set(low, name);
+    const { stem, role } = splitName(name);
+    push(byStem, stem, { name, role });
+    for (let dot = low.indexOf('.'); dot >= 0; dot = low.indexOf('.', dot + 1)) push(byDottedPrefix, low.slice(0, dot), name);
+  }
+  const matched = new Map<string, string[]>();
+  return {
+    names: new Set(siblings),
+    find: (want) => byLower.get(want),
+    byStem,
+    byDottedPrefix,
+    banks: siblings.filter(isSharedBank),
+    matching(re) {
+      const known = matched.get(re.source);
+      if (known) return known;
+      const found = siblings.filter((n) => re.test(n));
+      matched.set(re.source, found);
+      return found;
+    },
+  };
+}
+
+/**
  * Shape 1: a sibling with the same stem and a DIFFERENT role word.
  * The candidate must carry a role word — two songs that merely share a name
  * (`foo.mod`, `foo.xm`) are not companions.
  */
-function sharedStem(module: NameParts, moduleName: string, siblings: string[]): string[] {
+function sharedStem(module: NameParts, moduleName: string, siblings: SiblingIndex): string[] {
   const out: string[] = [];
-  for (const s of siblings) {
+  for (const { name: s, role } of siblings.byStem.get(module.stem) ?? []) {
     if (lower(s) === lower(moduleName)) continue;
     if (isSharedBank(s)) continue;   // shape 5, decided last
-    const parts = splitName(s);
-    if (parts.role === null) continue;
-    if (parts.stem !== module.stem) continue;
-    if (module.role !== null && parts.role === module.role) continue;   // guard 1
+    if (role === null) continue;
+    if (module.role !== null && role === module.role) continue;   // guard 1
     out.push(s);
   }
   return out;
 }
 
 /** Shape 2: the module's own name plus another extension. */
-function suffixed(moduleName: string, siblings: string[]): string[] {
-  const prefix = lower(moduleName) + '.';
-  return siblings.filter(s => lower(s) !== lower(moduleName) && lower(s).startsWith(prefix));
+function suffixed(moduleName: string, siblings: SiblingIndex): string[] {
+  return siblings.byDottedPrefix.get(lower(moduleName)) ?? [];
 }
 
 /**
@@ -276,10 +322,9 @@ function infogramesBankStem(stem: string): string | null {
 }
 
 /** Shape 3: the named special cases the server carried. */
-function specialCases(moduleName: string, siblings: string[]): string[] {
+function specialCases(moduleName: string, { find }: SiblingIndex): string[] {
   const out: string[] = [];
   const name = lower(moduleName);
-  const find = (want: string): string | undefined => siblings.find(s => lower(s) === want);
   const dot = name.lastIndexOf('.');
   if (dot > 0) {
     const sdata = find(name.slice(0, dot) + '.sdata');
@@ -395,14 +440,13 @@ function subdirectories(moduleName: string, listing: CompanionListing, sources: 
  * only when no OTHER sibling carries the module's stem, which would mean a
  * tune-specific companion exists that the rules above failed to name.
  */
-function sharedBank(module: NameParts, moduleName: string, siblings: string[], ownFound: boolean): string | null {
+function sharedBank(module: NameParts, moduleName: string, siblings: SiblingIndex, ownFound: boolean): string | null {
   if (ownFound) return null;
   if (isSharedBank(moduleName)) return null;
-  const bank = siblings.find(s => isSharedBank(s));
+  const bank = siblings.banks[0];
   if (!bank) return null;
-  for (const s of siblings) {
-    if (lower(s) === lower(moduleName) || isSharedBank(s)) continue;
-    if (splitName(s).stem === module.stem) return null;
+  for (const { name: s } of siblings.byStem.get(module.stem) ?? []) {
+    if (lower(s) !== lower(moduleName) && !isSharedBank(s)) return null;
   }
   return bank;
 }
@@ -421,16 +465,21 @@ function dedupe(list: string[]): string[] {
 
 /** The companions a module should be registered with, tune-specific first. `head`: the module's first bytes, when held, for formats known by content (IFF SMUS). */
 export function resolveCompanions(moduleName: string, listing: CompanionListing, head?: Uint8Array): CompanionResolution {
+  return resolveIndexed(moduleName, listing, indexSiblings(listing.siblings), head);
+}
+
+/** `resolveCompanions` with the folder's index in hand: a whole-folder pass builds it once. */
+function resolveIndexed(moduleName: string, listing: CompanionListing, siblings: SiblingIndex, head?: Uint8Array): CompanionResolution {
   const module = splitName(moduleName);
   const sources: Record<string, string> = {};
   const ownSiblings = dedupe([
-    ...sharedStem(module, moduleName, listing.siblings),
-    ...suffixed(moduleName, listing.siblings),
-    ...specialCases(moduleName, listing.siblings),
+    ...sharedStem(module, moduleName, siblings),
+    ...suffixed(moduleName, siblings),
+    ...specialCases(moduleName, siblings),
   ]).slice(0, MAX_COMPANIONS);
   const ownSubdirs = dedupe(subdirectories(moduleName, listing, sources, head)).slice(0, MAX_SUBDIR_FILES);
   const own = dedupe([...ownSiblings, ...ownSubdirs]);
-  const bank = sharedBank(module, moduleName, listing.siblings, own.length > 0);
+  const bank = sharedBank(module, moduleName, siblings, own.length > 0);
   const companions = bank ? [...own, bank] : own;
   // MusicMaker: the song `<tune>.sdata` keeps its instruments in `<tune>.i`
   // (unpacked) or `<tune>.ip` (packed). The player picks the codec by the
@@ -455,8 +504,8 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing,
   const pr = /^(.*)\.dat$/i.exec(moduleName);
   if (pr) {
     const asked = `${pr[1]}.SSD`;
-    const own = listing.siblings.find((n) => n.toLowerCase() === asked.toLowerCase());
-    const banks = listing.siblings.filter((n) => /\.ssd$/i.test(n));
+    const own = siblings.find(asked.toLowerCase());
+    const banks = siblings.matching(/\.ssd$/i);
     if (!own && banks.length === 1 && !companions.includes(asked)) { companions.push(asked); sources[asked] = banks[0]; }
   }
   // Euphony (FM Towns): the song's header names an FM voice bank (`<name>.fmb`)
@@ -465,15 +514,15 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing,
   // goes along and the player picks by the header (modland keeps one song
   // per folder with its banks: Euphony/Aya/Mondschein/ fmtone2.fmb piano.pmb).
   if (/\.eup$/i.test(moduleName)) {
-    for (const n of listing.siblings) {
-      if (/\.(fmb|pmb)$/i.test(n) && !companions.includes(n)) companions.push(n);
+    for (const n of siblings.matching(/\.(fmb|pmb)$/i)) {
+      if (!companions.includes(n)) companions.push(n);
     }
   }
   // GSF (Game Boy Advance): the song's `_lib` tag, at the file's end, names the library its set shares; the parser
   // picks by the tag, like the Euphony banks above.
   if (/\.(mini)?gsf$/i.test(moduleName)) {
-    for (const n of listing.siblings) {
-      if (/\.gsflib$/i.test(n) && !companions.includes(n)) companions.push(n);
+    for (const n of siblings.matching(/\.gsflib$/i)) {
+      if (!companions.includes(n)) companions.push(n);
     }
   }
   // MDX (X68000): the header names the PDX sample bank mdxmini loads for the ADPCM tracks. With the header in
@@ -481,9 +530,8 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing,
   // the header, like the Euphony banks above.
   if (/\.mdx$/i.test(moduleName)) {
     const want = head ? mdxPdxNameFromHead(head).toLowerCase() : '';
-    for (const n of listing.siblings) {
-      const pick = want ? n.toLowerCase() === want : /\.pdx$/i.test(n);
-      if (pick && !companions.includes(n)) companions.push(n);
+    for (const n of want ? listing.siblings.filter((s) => s.toLowerCase() === want) : siblings.matching(/\.pdx$/i)) {
+      if (!companions.includes(n)) companions.push(n);
     }
   }
   // Behringer TD-3: X.seq / X.sqs holds only steps; its 303 sound (knobs + effects) rides in X.dbi beside it.
@@ -491,7 +539,7 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing,
   const td3 = /^(.*)\.(seq|sqs)$/i.exec(moduleName.split('/').pop() ?? moduleName);
   if (td3) {
     const want = `${td3[1]}.dbi`.toLowerCase();
-    const dbi = listing.siblings.find((n) => n.toLowerCase() === want);
+    const dbi = siblings.find(want);
     if (dbi && !companions.includes(dbi)) companions.push(dbi);
   }
   const kept = new Set(companions);
@@ -559,6 +607,20 @@ export async function modlandListing(
   return listing;
 }
 
+/** The sample half of a TFMX pair: smpl.<tune> or <tune>.smpl. */
+export const isTfmxSampleFile = (name: string): boolean => /(^|\/)smpl\.[^/]*$|\.smpl$/i.test(name);
+
+/**
+ * Why a TFMX tune cannot open: its samples are in a second file that did not come with it. Null for any other file.
+ * Only the headers of the two-file form count; TFMXPAK, TFHD and TFMX-MOD files hold their samples.
+ */
+export function missingTfmxSamplesNotice(moduleName: string, head: Uint8Array, companions: Iterable<string> = []): string | null {
+  if (!/^(TFMX-SONG |TFMX |tfmxsong)/.test(String.fromCharCode(...head.subarray(0, 10)))) return null;
+  const wanted = expectedCompanionNames(moduleName).find(isTfmxSampleFile);
+  if (!wanted || [...companions].some(isTfmxSampleFile)) return null;
+  return `${moduleName}: missing sample file ${wanted}. Open both files together.`;
+}
+
 /**
  * What a lone module's format is expected to want beside it — for the
  * prompt when a single file is dropped and nothing can be looked for.
@@ -610,9 +672,10 @@ export function expectedCompanionNames(moduleName: string, head?: Uint8Array): s
  * in its own right; the caller answers that from the format registry.
  */
 export function companionFilesIn(listing: CompanionListing, keepAsModule: (name: string) => boolean = () => false): Set<string> {
+  const siblings = indexSiblings(listing.siblings);
   const claimedBy = new Map<string, Set<string>>();
   for (const module of listing.siblings) {
-    const res = resolveCompanions(module, listing);
+    const res = resolveIndexed(module, listing, siblings);
     for (const registered of res.companions) {
       // The file on disk is the read-from source when it differs (a shared `.ssd` as `<song>.SSD`).
       const c = res.sources[registered] ?? registered;
@@ -622,9 +685,9 @@ export function companionFilesIn(listing: CompanionListing, keepAsModule: (name:
   }
   const out = new Set<string>();
   for (const [file, claimants] of claimedBy) {
-    const own = resolveCompanions(file, listing);
+    const own = resolveIndexed(file, listing, siblings);
     const ownFiles = own.companions.map((c) => own.sources[c] ?? c);
-    const mutual = listing.siblings.includes(file)
+    const mutual = siblings.names.has(file)
       && [...claimants].every((m) => ownFiles.includes(m));
     if (mutual && keepAsModule(file)) continue;
     out.add(file);
@@ -657,17 +720,17 @@ export const PARTNER_REQUIRED_ROLES: ReadonlySet<string> = new Set(['jpn', 'jpnd
  */
 export function partnerlessFilesIn(listing: CompanionListing): Set<string> {
   const out = new Set<string>();
-  const names = new Set(listing.siblings.map(lower));
+  const siblings = indexSiblings(listing.siblings);
   let claimed: Set<string> | undefined;
   for (const file of listing.siblings) {
     const { role } = splitName(file);
     if (role !== null && PARTNER_REQUIRED_ROLES.has(role)
-      && resolveCompanions(file, listing).companions.length === 0) out.add(file);
+      && resolveIndexed(file, listing, siblings).companions.length === 0) out.add(file);
     // A lone instrument bank (Richard Joseph `<tune>.ins`, Infogrames `<set>.ins`) no listed song claims:
     // richard-joseph/bob4.ins offered alone is UADE "Cannot play file" / ret=-1.
     if (role === 'ins' && !(claimed ??= companionFilesIn(listing)).has(file)) out.add(file);
     const owner = /^(.+)\.(nt|as)$/i.exec(file);
-    if (owner && !names.has(lower(owner[1]))) out.add(file);
+    if (owner && !siblings.find(lower(owner[1]))) out.add(file);
   }
   return out;
 }

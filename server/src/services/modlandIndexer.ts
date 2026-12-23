@@ -86,6 +86,12 @@ function indexEntries(text: string): number {
   const companions = companionPathsIn(listed);
 
   db.transaction(() => {
+    // The rebuild below fills the search index in one pass. Left on, the per-row sync triggers did that work a
+    // second time and held the server for 40 s instead of 3 s (2026-12-23). A rollback brings them back.
+    const triggers = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'modland_files'")
+      .all() as { name: string; sql: string }[];
+    for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`);
+
     // Clear old data
     deleteAll.run();
 
@@ -122,6 +128,7 @@ function indexEntries(text: string): number {
 
     // Rebuild FTS from content table
     db.prepare("INSERT INTO modland_fts(modland_fts) VALUES ('rebuild')").run();
+    for (const t of triggers) db.exec(t.sql);
   })();
 
   return totalInserted;

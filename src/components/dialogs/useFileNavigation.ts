@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   isFileSystemAccessSupported,
   requestDirectoryAccess,
@@ -151,6 +152,12 @@ export function setLastFileSource(source: FileSource): void {
   updateFileBrowserMemory({ fileSource: source });
 }
 
+/** Folders up to this many rows are drawn whole. */
+const LONG_LIST_ROWS = 200;
+/** First guess for a row not drawn yet, in px; drawn rows are measured. */
+const ROW_HEIGHT = 50;
+const ROW_GAP = 8;
+
 export function useFileNavigation({
   isOpen,
   fileSource,
@@ -231,6 +238,8 @@ export function useFileNavigation({
 
   // Quick-nav: press 0-9 or a-z to jump to matching file
   const fileListRef = useRef<HTMLDivElement>(null);
+  // Each load gets a number: one that a newer load overtook must not write its rows.
+  const loadRunRef = useRef(0);
   const jumpRef = useRef<{ typed: string; index: number; time: number }>({ typed: '', index: -1, time: 0 });
 
   // Auth state
@@ -258,6 +267,23 @@ export function useFileNavigation({
       checkAccess();
     }
   }, [isOpen]);
+
+  // A long folder draws only the rows near the screen: 5189 rows blocked the page 1.4 s per opening and per click.
+  const isLongList = files.length > LONG_LIST_ROWS;
+  const virtualizer = useVirtualizer({
+    count: isLongList ? files.length : 0,
+    getScrollElement: () => fileListRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    gap: ROW_GAP,
+    overscan: 12,
+  });
+  const drawn = virtualizer.getVirtualItems();
+  const fileRows = isLongList
+    ? drawn.map(({ index }) => ({ file: files[index], index }))
+    : files.map((file, index) => ({ file, index }));
+  const fileRowsPadding = isLongList && drawn.length > 0
+    ? { paddingTop: drawn[0].start, paddingBottom: virtualizer.getTotalSize() - drawn[drawn.length - 1].end }
+    : { paddingTop: 0, paddingBottom: isLongList ? virtualizer.getTotalSize() : 0 };
 
   // Quick-nav keyboard handler: 0-9, a-z jump to matching file
   // Called by the dialog's key trap, which keeps the key from reaching document
@@ -300,15 +326,16 @@ export function useFileNavigation({
       // Load stays disabled while a folder is selected.
       setSelectedFile(files[targetIndex]);
 
-      // Scroll into view — account for the "..(back)" row offset
+      // Scroll into view, clear of the sticky "..(back)" row
       const hasBackRow = currentPath !== '' && fileSource === 'demo';
-      const rowIndex = hasBackRow ? targetIndex + 1 : targetIndex;
       const container = fileListRef.current;
       if (container) {
-        const rows = container.querySelectorAll('[data-file-row]');
-        const row = rows[rowIndex];
+        const row = container.querySelector(`[data-index="${targetIndex}"]`);
+        const backRow = hasBackRow ? container.querySelector('[data-file-row]') : null;
         if (row) {
-          glideRowIntoView(container, row, hasBackRow ? rows[0].getBoundingClientRect().height : 0);
+          glideRowIntoView(container, row, backRow?.getBoundingClientRect().height ?? 0);
+        } else {
+          virtualizer.scrollToIndex(targetIndex, { align: 'center' });
         }
       }
     }
@@ -316,6 +343,8 @@ export function useFileNavigation({
 
   // Load files based on view mode
   const loadFiles = useCallback(async () => {
+    const run = ++loadRunRef.current;
+    const overtaken = () => run !== loadRunRef.current;
     // Modland and HVSC tabs handle their own data loading
     if (fileSource === 'modland' || fileSource === 'hvsc' || fileSource === 'online') return;
 
@@ -328,6 +357,7 @@ export function useFileNavigation({
       // If viewing cloud files
       if (fileSource === 'cloud' && isAuthenticated()) {
         const files = await listUserFiles('songs');
+        if (overtaken()) return;
         setCloudFiles(files);
         items = files.map((f: ServerFile) => ({
           id: f.id,
@@ -380,12 +410,27 @@ export function useFileNavigation({
         }
 
         const manifestIds = new Set(items.map(i => i.id));
+        const songsDir = (currentPath || 'songs').replace(/^\/+/, '');
+        const listable = (all: FileItem[]): FileItem[] => {
+          const shown = songsDir === 'songs' || songsDir.startsWith('songs/')
+            ? demoSongEntries(all, songsDir.slice('songs/'.length), i => manifestIds.has(i.id))
+            : all;
+          return extensions
+            ? shown.filter(i => i.isDirectory || extensions.includes(i.name.slice(i.name.lastIndexOf('.')).toLowerCase()))
+            : shown;
+        };
 
         // Supplement with server API entries (adds files not in the static bundle)
         if (hasServerFS) {
+          // The bundled list is usable now; the server only adds to it, however long it takes to answer.
+          if (items.length > 0 && !overtaken()) {
+            setFiles(listable(items));
+            setIsLoading(false);
+          }
           try {
             const targetPath = currentPath || 'songs';
             const entries = await listServerDirectory(targetPath);
+            items = items.map(i => ({ ...i }));   // the rows on screen keep theirs
             const existing = new Map(items.map(i => [i.id, i]));
             for (const e of entries) {
               const known = existing.get(e.path);
@@ -410,14 +455,7 @@ export function useFileNavigation({
           }
         }
 
-        const songsDir = (currentPath || 'songs').replace(/^\/+/, '');
-        if (songsDir === 'songs' || songsDir.startsWith('songs/')) {
-          items = demoSongEntries(items, songsDir.slice('songs/'.length), i => manifestIds.has(i.id));
-        }
-
-        if (extensions) {
-          items = items.filter(i => i.isDirectory || extensions.includes(i.name.slice(i.name.lastIndexOf('.')).toLowerCase()));
-        }
+        items = listable(items);
 
         if (items.length === 0 && !pickMode) {
           const dirHandle = getCurrentDirectory();
@@ -437,12 +475,11 @@ export function useFileNavigation({
         }
       }
 
-
-      setFiles(items);
+      if (!overtaken()) setFiles(items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load files');
+      if (!overtaken()) setError(err instanceof Error ? err.message : 'Failed to load files');
     } finally {
-      setIsLoading(false);
+      if (!overtaken()) setIsLoading(false);
     }
   }, [currentPath, electronDirectory, hasServerFS, fileSource, pickMode, extensions]);
 
@@ -791,6 +828,9 @@ export function useFileNavigation({
 
     // Refs
     fileListRef,
+    fileRows,
+    fileRowsPadding,
+    measureFileRow: isLongList ? virtualizer.measureElement : undefined,
     handleFileListScroll,
     handleQuickNavKey,
     lastClickRef,

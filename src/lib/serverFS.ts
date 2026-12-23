@@ -34,6 +34,9 @@ export async function isServerFSAvailable(): Promise<boolean> {
   }
 }
 
+/** A listing takes well under a second; a busy server that holds the request must not hold its caller. */
+const LIST_TIMEOUT_MS = 10_000;
+
 let manifestPromise: Promise<string[]> | null = null;
 
 /** The build-time manifest is 1+ MB: fetched as its own chunk on first use, never part of the initial bundle. A failed load is retried on the next call. */
@@ -136,7 +139,9 @@ export async function listServerDirectory(dirPath: string): Promise<ServerFileEn
   }
 
   const encodedSubpath = subpath.split('/').map(s => encodeURIComponent(s)).join('/');
-  const response = await fetch(`${API_BASE}/demo/${type}/${encodedSubpath}`);
+  const response = await fetch(`${API_BASE}/demo/${type}/${encodedSubpath}`, {
+    signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
+  });
 
   if (!response.ok) {
     throw new Error(`Failed to list directory: ${response.statusText}`);

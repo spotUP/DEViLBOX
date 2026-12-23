@@ -380,9 +380,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                     <SortHeaderCell column="modified" label="Modified" sort={nav.sort} onSort={nav.setSort} className="w-20" align="right" />
                     <div className="w-16 flex-shrink-0" />
                   </div>
-                  {nav.files.map((file) => (
+                  <div className="flex flex-col gap-2" style={nav.fileRowsPadding}>
+                  {nav.fileRows.map(({ file, index }) => (
                     <div
                       key={file.id}
+                      ref={nav.measureFileRow}
+                      data-index={index}
                       data-file-row
                       onClick={() => {
                         // Directories: open on single click
@@ -457,6 +460,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                       </div>
                     </div>
                   ))}
+                  </div>
                 </div>
               )}
             </div>
