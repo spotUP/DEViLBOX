@@ -22,7 +22,6 @@ vi.mock('@/stores/useFormatStore', () => ({
     subscribe: () => () => {},
   },
 }));
-vi.mock('@/engine/nuade/nuadeKeyboard', () => ({ keyboardModuleOnNuade: () => new ArrayBuffer(8) }));
 vi.mock('@/lib/import/formats/medleyGrid', () => ({
   medleyTables: () => ({}),
   medleySoundingForGridNote: () => 37,

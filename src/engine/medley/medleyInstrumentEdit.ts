@@ -1,19 +1,23 @@
 /**
  * medleyInstrumentEdit.ts - the write-back of the Medley instrument editor.
  *
- * The song's module bytes (useFormatStore.nuadeFileData, the same buffer as song.nuadeFileData) are the single source of
- * truth: a field is written into them in place, so the native export (nativeExportRouter maps nuadeFileData to the
- * exporter's input), the session save (restoreFromStoredBytes) and the next play (engineLoadArgs) all carry it.
+ * The song's module bytes (useFormatStore.nuadeFileData, or uadeEditableFileData for a song on UADE; the same buffer the song
+ * holds) are the single source of truth: a field is written into them in place, so the native export (nativeExportRouter maps
+ * nuadeFileData to the exporter's input), the session save (restoreFromStoredBytes) and the next play (engineLoadArgs) all
+ * carry it.
  *
  * Heard at once:
  * - keyboard voice: MedleySynth sends the module to the worklet's parked key player on each attack, cached by buffer
  *   identity; forgetKeyModule makes the next key send the edited bytes.
  * - playing song: the 'engine-swap' route (applyEditedModuleToEngine) hands nuade the module, which runs it silently
  *   to the frame already played and plays on. The replayer copies an instrument at its next Instrument command.
+ *   On UADE the changed bytes are written into the chip RAM the player reads (applyEditedModuleToChipRam).
+ *   A voice there keeps its copy until its next Instrument command, or until the next play.
  */
-import { useFormatStore } from '@/stores/useFormatStore';
+import { useFormatStore, type FormatStore } from '@/stores/useFormatStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
+import { isMedleyFormat } from '@/lib/import/formats/MedleyParser';
 import { applyMedleyWrite, type MedleyWrite } from '@/lib/import/formats/medleyInstrument';
 
 /** A real Medley module: the instrument bank of a Medley instrument made outside a Medley song. */
@@ -22,10 +26,12 @@ export const MEDLEY_STANDALONE_FILE_NAME = 'combat.mso';
 let standalone: ArrayBuffer | null = null;
 let standaloneLoad: Promise<ArrayBuffer | null> | null = null;
 
-/** True when a Medley song plays on nuade (its bytes are the module); else the standalone module is used. */
-export function medleySongLoaded(): boolean {
-  const f = useFormatStore.getState();
-  return f.nuadePlayerId === 'medley' && !!f.nuadeFileData;
+type MedleySongFields = Pick<FormatStore, 'nuadePlayerId' | 'nuadeFileData' | 'uadeEditableFileData'>;
+
+/** The loaded Medley song's module, on nuade or on UADE; null when another song (or none) is loaded. */
+export function medleySongModule(f: MedleySongFields = useFormatStore.getState()): ArrayBuffer | null {
+  if (f.nuadePlayerId === 'medley' && f.nuadeFileData) return f.nuadeFileData;
+  return f.uadeEditableFileData && isMedleyFormat(f.uadeEditableFileData) ? f.uadeEditableFileData : null;
 }
 
 /** Fetch the standalone module once. Edits are written into it in place, so it lives for the session. */
@@ -38,11 +44,11 @@ export function loadMedleyStandaloneModule(): Promise<ArrayBuffer | null> {
 }
 
 /**
- * The module bytes the editor and the keyboard voice share: the Medley song's on nuade, else the standalone module
+ * The module bytes the editor and the keyboard voice share: the Medley song's, else the standalone module
  * once loadMedleyStandaloneModule has resolved; null before that.
  */
 export function medleyKeyboardModule(): ArrayBuffer | null {
-  return medleySongLoaded() ? useFormatStore.getState().nuadeFileData : standalone;
+  return medleySongModule() ?? standalone;
 }
 
 /** The module bytes the editor reads and writes (a view on medleyKeyboardModule), or null when none is loaded. */
@@ -58,14 +64,20 @@ export function applyMedleyInstrumentWrites(writes: MedleyWrite[]): boolean {
   let changed = false;
   for (const w of writes) changed = applyMedleyWrite(buf, w) || changed;
   if (!changed) return false;
-  if (NuadeEngine.hasInstance()) {
-    NuadeEngine.getInstance().forgetKeyModule();
-    if (medleySongLoaded() && useTransportStore.getState().isPlaying) void swapIntoPlayingSong(buf);
-  }
+  if (NuadeEngine.hasInstance()) NuadeEngine.getInstance().forgetKeyModule();
+  if (medleySongModule() && useTransportStore.getState().isPlaying) void sendToPlayingSong(buf);
   return true;
 }
 
-async function swapIntoPlayingSong(buf: Uint8Array): Promise<void> {
+async function sendToPlayingSong(buf: Uint8Array): Promise<void> {
+  if (!useFormatStore.getState().nuadeFileData) {
+    const [{ applyEditedModuleToChipRam }, { liveTrackerSong }] = await Promise.all([
+      import('@/engine/uade/liveModuleEdits'),
+      import('@/lib/song/liveSong'),
+    ]);
+    await applyEditedModuleToChipRam(liveTrackerSong());
+    return;
+  }
   const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { peekTrackerReplayer }, { liveTrackerSong }] = await Promise.all([
     import('@/engine/replayer/wasmEngineRegistry'),
     import('@/engine/replayer/engineModuleSwap'),

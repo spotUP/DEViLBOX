@@ -126,3 +126,74 @@ describe('an instrument edit while an already edited song plays', () => {
     useTransportStore.setState({ isPlaying: false });
   }, 240_000);
 });
+
+/**
+ * A Medley song on UADE: the instrument editor writes into the song's module bytes. It used to look for them in the nuade
+ * field only, so on UADE it showed and changed the standalone module and the song never heard an edit.
+ */
+describe('a Medley instrument edit in a song that plays on UADE', () => {
+  it('is written into the song, heard while it plays and again after a second edit', async () => {
+    const { useSettingsStore } = await import('@/stores/useSettingsStore');
+    useSettingsStore.getState().setFormatEngine('medley' as never, 'uade');
+    await importSong('public/data/songs/medley/combat.mso');
+    const { useTransportStore } = await import('@/stores/useTransportStore');
+    const { useFormatStore } = await import('@/stores/useFormatStore');
+    const { liveTrackerSong } = await import('@/lib/song/liveSong');
+    const { playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
+    const { engineLoadArgs } = await import('@/engine/replayer/NativeEngineRouting');
+    const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+    const { applyMedleyInstrumentWrites, medleyEditableModule } = await import('@/engine/medley/medleyInstrumentEdit');
+    const { medleyInstrumentList } = await import('@/lib/import/formats/medleyGrid');
+    const { medleyInstrumentWrite, readMedleyInstrument } = await import('@/lib/import/formats/medleyInstrument');
+
+    expect(playingDescriptor(liveTrackerSong())?.key).toBe('UADEEditable');
+    expect(useFormatStore.getState().nuadeFileData).toBeNull();
+    const { engine, proc } = await engineOnWorklet();
+    const control = await engineOnWorklet();
+    vi.spyOn(UADEEngine, 'getInstance').mockReturnValue(engine);
+    vi.spyOn(UADEEngine, 'hasInstance').mockReturnValue(true);
+    const start = async (e: UADEEngine) => {
+      const song = liveTrackerSong();
+      const { data, args } = await engineLoadArgs(song, playingDescriptor(song)!, false);
+      await e.loadTune(data, ...(args as []));
+      e.play();
+      await e.readMemory(0, 1);
+    };
+    await start(engine);
+    await start(control.engine);
+    expect(render(proc, 2)).toEqual(render(control.proc, 2));
+
+    useTransportStore.setState({ isPlaying: true });
+    const inChipRam = async (length: number) => {
+      const b = await engine.readMemory(0x100, 4);
+      return engine.readMemory(((b[0]! << 24) | (b[1]! << 16) | (b[2]! << 8) | b[3]!) >>> 0, length);
+    };
+    const loudness = (samples: number[]) => Math.sqrt(samples.reduce((n, v) => n + v * v, 0) / samples.length);
+    let ratio = 0.9;
+    for (const divide of [4, 1000]) {
+      const module = medleyEditableModule()!;
+      expect(module.buffer, "the editor's bytes are the song's").toBe(useFormatStore.getState().uadeEditableFileData);
+      expect(applyMedleyInstrumentWrites(medleyInstrumentList(module).flatMap(({ number }) => {
+        const ins = readMedleyInstrument(module, number)!;
+        return (['maxLevel', 'sustainLevel'] as const).map((f) => medleyInstrumentWrite(ins.offset, f, Math.floor(ins[f] / divide)));
+      }))).toBe(true);
+      // All the writes, not the first: they go to the worklet one run at a time.
+      await vi.waitFor(async () => expect(await inChipRam(module.length)).toEqual(module), { timeout: 10_000, interval: 100 });
+      // A voice copies the instrument record at its Instrument command, so one set at the song's start plays on as it was:
+      // each edit makes the song quieter than the last, not at once by the whole amount.
+      // The song also ends and loops in here: the restart has to read the edited module, or the next edit finds the opened one.
+      render(proc, 3); render(control.proc, 3); // the notes that sounded at the edit end
+      const [edited, plain] = [loudness(render(proc, 6)), loudness(render(control.proc, 6))];
+      console.log(`[medley-uade] levels / ${divide}: edited ${edited}, unedited ${plain}`);
+      expect(plain).toBeGreaterThan(0.001);
+      expect(edited / plain, `every level divided by ${divide}`).toBeLessThan(ratio);
+      ratio = edited / plain;
+    }
+    expect(new Uint8Array((await exportNativeSong(liveTrackerSong()))!.data as Uint8Array), 'export carries the edit').toEqual(medleyEditableModule());
+    // Stop and Play: every voice reads the edited record, and with no level left the song is silent.
+    engine.stop();
+    await start(engine);
+    expect(loudness(render(proc, 6)), 'the next play').toBeLessThan(0.001);
+    useTransportStore.setState({ isPlaying: false });
+  }, 240_000);
+});

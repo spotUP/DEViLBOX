@@ -20,6 +20,8 @@ export interface ChipRamPort {
   writeMemory(addr: number, data: Uint8Array): Promise<void>;
   /** The module bytes chip RAM was last loaded with: a new object per load. */
   readonly loadedModule?: Uint8Array | null;
+  /** Replace the file the player reads again when the song ends and loops. */
+  replaceSongFile?(module: Uint8Array): void;
 }
 
 export type LiveModuleResult =
@@ -90,15 +92,17 @@ export function diffRuns(a: Uint8Array, b: Uint8Array, gap = 8): Array<{ offset:
 }
 
 /**
- * Write the module `exported` (the native export of the stores now) into the chip RAM the song plays from.
+ * Write `module` (the native export of the stores now) into the chip RAM the song plays from.
  * The diff's first baseline is the module the engine loaded; `song.uadeEditableFileData` when the engine was given
  * another form of it (packed, so another length).
  */
 export async function writeEditedModuleLive(
   song: TrackerSong,
-  exported: Uint8Array,
+  module: Uint8Array,
   port: ChipRamPort,
 ): Promise<LiveModuleResult> {
+  // A copy: an exporter may hand out the live bytes, and an edit made during the writes below belongs to the next call.
+  const exported = module.slice();
   if (!song.uadeEditableFileData) return { status: 'unplaced', why: 'the song carries no module bytes' };
   const inEngine = port.loadedModule;
   const loaded = inEngine ?? song.uadeEditableFileData;
@@ -112,7 +116,8 @@ export async function writeEditedModuleLive(
   const first = runs[0];
   const base = await moduleBase(loaded, baseline, first, port);
   if (base === null) return { status: 'unplaced', why: 'chip RAM does not hold the module bytes at the base address nor anywhere else' };
+  port.replaceSongFile?.(exported); // before the writes: a restart between them already reads the edit
   for (const run of runs) await port.writeMemory(base + run.offset, run.bytes);
-  lastWritten.set(loaded, exported.slice());
+  lastWritten.set(loaded, exported);
   return { status: 'live', bytes: runs.reduce((n, r) => n + r.bytes.length, 0), runs: runs.length };
 }

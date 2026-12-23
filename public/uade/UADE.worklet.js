@@ -354,6 +354,13 @@ class UADEProcessor extends AudioWorkletProcessor {
         }
         break;
       }
+      case 'replaceSongFile': {
+        // The core replays this file when the song ends and loops: with the opened one there, live edits were lost.
+        const fs = this._wasm && this._wasm.FS;
+        if (fs && this._songBasename) fs.writeFile('/uade/' + this._songBasename, new Uint8Array(data.data));
+        break;
+      }
+
       case 'writeMemory': {
         const { requestId, addr, data: writeData } = data;
         if (!this._wasm || !this._ready) {

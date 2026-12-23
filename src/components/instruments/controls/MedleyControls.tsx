@@ -24,7 +24,7 @@ import {
   medleyInstrumentWrite, medleyWaveRegionWrite, medleyModulatorWrite, medleyWaveFieldWrite,
   MEDLEY_REGION_START, type MedleyInstrumentScalar, type MedleyModulatorKey, type MedleyWrite, type MedleyModulator,
 } from '@/lib/import/formats/medleyInstrument';
-import { applyMedleyInstrumentWrites, loadMedleyStandaloneModule, medleyEditableModule } from '@/engine/medley/medleyInstrumentEdit';
+import { applyMedleyInstrumentWrites, loadMedleyStandaloneModule, medleyEditableModule, medleySongModule } from '@/engine/medley/medleyInstrumentEdit';
 
 export interface MedleyControlsProps {
   instrument: InstrumentConfig;
@@ -70,20 +70,19 @@ export const MedleyControls: React.FC<MedleyControlsProps> = ({ instrument }) =>
   const number = (instrument.metadata as { medleyInstrument?: number } | undefined)?.medleyInstrument ?? instrument.id;
   // The bytes change in place; `version` re-reads them after each write, the store field after a song change.
   const [version, setVersion] = useState(0);
-  const moduleData = useFormatStore((s) => s.nuadeFileData);
-  const playerId = useFormatStore((s) => s.nuadePlayerId);
+  const songModule = useFormatStore(medleySongModule);
   const [region, setRegion] = useState(0);
 
   // No Medley song: the standalone module (the keyboard voice's bank too) is fetched once, then read.
   useEffect(() => {
-    if (moduleData && playerId === 'medley') return;
+    if (songModule) return;
     let live = true;
     void loadMedleyStandaloneModule().then(() => { if (live) setVersion((v) => v + 1); });
     return () => { live = false; };
-  }, [moduleData, playerId]);
+  }, [songModule]);
   const buf = useMemo(() => medleyEditableModule(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [moduleData, playerId, version]);
+    [songModule, version]);
   const ins = useMemo(() => (buf ? readMedleyInstrument(buf, number) : null), [buf, number]);
   const waves = useMemo(() => (buf ? medleyWaveList(buf) : []), [buf]);
 

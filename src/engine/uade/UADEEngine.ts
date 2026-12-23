@@ -1295,6 +1295,12 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
     return promise;
   }
 
+  /** Give the core the edited module to restart from: a song that ends and loops is read from its file again. */
+  replaceSongFile(module: Uint8Array): void {
+    const copy = module.slice();
+    this.workletNode?.port.postMessage({ type: 'replaceSongFile', data: copy.buffer }, [copy.buffer]);
+  }
+
   /** Enable or disable Paula write logging (fires-and-forgets; no response). */
   enablePaulaLog(enable: boolean): void {
     this.workletNode?.port.postMessage({ type: 'enablePaulaLog', enable });

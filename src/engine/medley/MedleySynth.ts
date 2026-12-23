@@ -14,10 +14,9 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
-import { keyboardModuleOnNuade } from '@/engine/nuade/nuadeKeyboard';
 import { holdEngineOutput, releaseEngineOutput } from '@/engine/wasm/engineKeyHold';
 import { medleyTables, medleySoundingForGridNote } from '@/lib/import/formats/medleyGrid';
-import { loadMedleyStandaloneModule, medleySongLoaded, MEDLEY_STANDALONE_FILE_NAME } from './medleyInstrumentEdit';
+import { loadMedleyStandaloneModule, medleySongModule, MEDLEY_STANDALONE_FILE_NAME } from './medleyInstrumentEdit';
 
 /** DEViLBOX grid note of a MIDI key: grid note 13 (C-1, period 856) is MIDI 24. */
 const GRID_NOTE_OF_MIDI_0 = -11;
@@ -43,8 +42,8 @@ export class MedleySynth implements DevilboxSynth {
 
   /** The Medley song's module, or the standalone module when no Medley song is loaded (instrument made on its own). */
   protected async loadKeyModule(): Promise<ArrayBuffer | null> {
-    const song = medleySongLoaded();
-    const module = song ? keyboardModuleOnNuade() : await loadMedleyStandaloneModule();
+    const song = medleySongModule();
+    const module = song ?? await loadMedleyStandaloneModule();
     if (!module) return null;
     const name = song ? useFormatStore.getState().nuadeFileName || 'song.mso' : MEDLEY_STANDALONE_FILE_NAME;
     await NuadeEngine.getInstance().keyLoad(module, 'medley', name);
