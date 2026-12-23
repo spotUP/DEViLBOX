@@ -39,6 +39,8 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Kris Hatlelid (`KrisHatlelidGrid.ts`, fixed 2026-12-22) | track-list entry transposition | typed note, named by the period its instrument plays it at (the sample's VHDR cycle length sets the octave per instrument) |
 | PMD (`PMDGrid.ts`, fixed 2026-12-22) | part shift commands F5, E7 and B2 | typed note: FM key byte 0x40 and SSG key byte 0x30 = C-4, checked against the driver's own frequency words |
 | SunTronic (`SunTronicParser.ts`, fixed 2026-12-23) | per-voice step transpose of the sequence table | typed note: table index `~byte`; the player sounds index `~byte - transpose` (a lower index is a higher note) |
+| MCMD (`MCMDParser.ts`, fixed 2026-12-23) | track row note transpose, track row instrument transpose (`playInstrumentTranspose`) | typed note, typed instrument |
+| Jeroen Tel (`JeroenTelParser.ts`, fixed 2026-12-23) | track-list transpose | stored note byte + 13 (byte 0 = C-1); the transpose is `playTranspose` |
 | Thomas Hermann (`thomasHermannGrid.ts`, 2026-12-23) | per-voice transposition of the position | typed note; the position transposition is `playTranspose` |
 | Jesper Olsen (`jesperOlsenGrid.ts`, `jesperOlsenOldGrid.ts`, 2026-12-23) | voice transpose; the older song form also adds a song transpose and the sample's note offset | typed note; the sum is `playTranspose` |
 | Quartet ST (`quartetStGrid.ts`, 2026-12-23) | none in the format | typed note, stored as the editor's 32-bit frequency value; the instrument is the sample select record in force |

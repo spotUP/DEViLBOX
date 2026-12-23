@@ -13,6 +13,7 @@
  */
 
 import type { TrackerCell } from '@/types';
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
 
 function reverseXMFEffect(effTyp: number, eff: number): { xmfEff: number; param: number } {
@@ -21,6 +22,7 @@ function reverseXMFEffect(effTyp: number, eff: number): { xmfEff: number; param:
   switch (effTyp) {
     case 0x0B: return { xmfEff: 0x0B, param: Math.max(0, eff - 1) }; // position jump (parser incremented)
     case 0x0E: return { xmfEff: (eff >> 4) | 0xE0, param: eff & 0x0F }; // extended: 0xExy
+    case PSA_FX.speed: return { xmfEff: 0x0F, param: eff };
     default:   return { xmfEff: effTyp, param: eff };
   }
 }

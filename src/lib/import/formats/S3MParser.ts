@@ -26,7 +26,7 @@
  *   +0   sampleType u8      (1=PCM; others = adlib/empty)
  *   +1   filename[12]
  *   +13  dataPointer[3]     → (b[0] | b[1]<<8 | b[2]<<16) * 16
- *   +16  length u32LE
+ *   +16  length u32LE        (AdLib: the 11 OPL2 register bytes start here)
  *   +20  loopStart u32LE
  *   +24  loopEnd u32LE
  *   +28  defaultVolume u8
@@ -49,6 +49,9 @@
  * Reference: OpenMPT Load_s3m.cpp, S3MTools.h
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { extendedS3MToGrid } from './s3mExtendedEffect';
+import { s3mAdlibInstrument } from './s3mAdlibInstrument';
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import { readOrderList, remapPositionJumps } from './orderMarkers';
@@ -221,7 +224,7 @@ function mapS3MVolume(rawVol: number): number {
 function mapS3MEffect(cmd: number, param: number): [number, number] {
   switch (cmd) {
     case  0: return [0, 0];
-    case  1: return [0x0F, param];                         // A: set speed → Fxx
+    case  1: return param >= 0x20 ? [PSA_FX.speed, param] : [0x0F, param]; // A: set speed; Fxx from 20h is a tempo
     case  2: return [0x0B, param];                         // B: position jump
     case  3: return [0x0D, param];                         // C: pattern break
     case  4: return [0x0A, param];                         // D: volume slide
@@ -246,19 +249,8 @@ function mapS3MEffect(cmd: number, param: number): [number, number] {
     case 17: return [0x0E, 0x90 | (param & 0x0F)];        // Q: retrig → E9x
     case 18: return [0x07, param];                         // R: tremolo
     case 19: {                                             // S: extended sub-commands
-      const sub = (param >> 4) & 0x0F;
-      const val =  param       & 0x0F;
-      switch (sub) {
-        case 0x3: return [0x0E, 0x30 | val]; // S3x → E3x glissando
-        case 0x4: return [0x0E, 0x40 | val]; // S4x → E4x vibrato waveform
-        case 0x5: return [0x0E, 0x50 | val]; // S5x → E5x finetune
-        case 0x6: return [0x0E, 0x60 | val]; // S6x → E6x pattern loop
-        case 0x8: return [0x0E, 0x80 | val]; // S8x → E8x set panning (coarse)
-        case 0xC: return [0x0E, 0xC0 | val]; // SCx → ECx note cut
-        case 0xD: return [0x0E, 0xD0 | val]; // SDx → EDx note delay
-        case 0xE: return [0x0E, 0xE0 | val]; // SEx → EEx pattern delay
-        default:  return [0, 0];
-      }
+      const eff = extendedS3MToGrid(param);
+      return eff === null ? [0, 0] : [0x0E, eff];
     }
     case 20:                                               // T: set tempo (BPM ≥ 32)
       return param >= 0x20 ? [0x0F, param] : [0, 0];
@@ -398,9 +390,8 @@ export function parseS3MFile(buffer: ArrayBuffer, filename: string): TrackerSong
 
     const sampleType = u8(v, smpOff);
     if (sampleType !== 1) {
-      // AdLib or empty — skip
       const name = readString(v, smpOff + 48, 28).replace(/\0/g, '').trim() || '';
-      instruments.push(makeEmptyInstrumentConfig(id, name));
+      instruments.push(s3mAdlibInstrument(raw, id, name) ?? makeEmptyInstrumentConfig(id, name));
       continue;
     }
 

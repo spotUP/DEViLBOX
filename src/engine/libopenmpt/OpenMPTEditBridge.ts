@@ -14,6 +14,7 @@
  * Loaded via markLoaded() at the end of parseWithOpenMPT.
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import type { TrackerCell } from '@/types/tracker';
 import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
 import type { SampleEdit } from '@/lib/song/sampleEdit';
@@ -208,6 +209,7 @@ function mapEffectToOpenMPT(effTyp: number, eff: number): { cmd: number; param: 
     case 12: return { cmd: 13, param: eff };
     case 13: return { cmd: 14, param: _dxxBcd ? bcdToRow(eff) : eff };
     case 14: return { cmd: 19, param: eff };
+    case PSA_FX.speed: return { cmd: 16, param: eff }; // CMD_SPEED of 20h and above
     case 15: return eff < 0x20 ? { cmd: 16, param: eff } : { cmd: 17, param: eff };
     case 16: return { cmd: 23, param: eff };
     case 17: return { cmd: 24, param: eff };

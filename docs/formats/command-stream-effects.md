@@ -278,6 +278,31 @@ Formats: ayStructured.
 - effTyp 1373 (0x55D), grid Dxx: envelope d. Parameter: envelope period, low byte.
 - effTyp 1374 (0x55E), grid Exx: envelope e. Parameter: envelope period, low byte.
 
+### Jeroen Tel
+
+Formats: jeroenTel.
+
+- effTyp 1568 (0x620), grid Jxx: arpeggio. Parameter: the arpeggio list the note plays.
+- effTyp 1569 (0x621), grid Sxx: slide speed. Parameter: period units per tick, from the note of the row to the slide target; beside slide target.
+- effTyp 1570 (0x622), grid Txx: slide target. Parameter: the stored note the slide ends on, 0 = C-1; second effect column beside slide speed.
+- effTyp 1571 (0x623), grid Lxx: legato. Parameter: 1: the note does not start the instrument again.
+- effTyp 1572 (0x624), grid Vxx: vibrato. Parameter: 1: the note vibrates at once, without the instrument's vibrato delay.
+
+### Oktalyzer (volume, speed 1..15, position jump, filter and period slides are standard Cxx, Axy, EAx, EBx, Fxx, Bxx, E0x, 1xx and 2xx)
+
+Formats: oktalyzer.
+
+- effTyp 1584 (0x630), grid Xxx: arpeggio1. Parameter: high nibble semitones down, low nibble semitones up.
+- effTyp 1585 (0x631), grid Yxx: arpeggio2. Parameter: high nibble semitones down, low nibble semitones up.
+- effTyp 1586 (0x632), grid Zxx: arpeggio3. Parameter: high nibble semitones down, low nibble semitones up.
+- effTyp 1587 (0x633), grid Dxx: note down tick. Parameter: semitones down per tick.
+- effTyp 1588 (0x634), grid Uxx: note up tick. Parameter: semitones up per tick.
+- effTyp 1589 (0x635), grid Lxx: note down line. Parameter: semitones down on the first tick of the row.
+- effTyp 1590 (0x636), grid Hxx: note up line. Parameter: semitones up on the first tick of the row.
+- effTyp 1591 (0x637), grid Rxx: release. Parameter: not used.
+- effTyp 1592 (0x638), grid Oxx: old volume. Parameter: 0..0x40 volume, 0x41..0x4F down and 0x51..0x5F up per tick, 0x61..0x6F down and 0x71..0x7F up once per row.
+- effTyp 1593 (0x639), grid Nxx: nothing. Parameter: the stored argument; the player ignores the command.
+
 ## Not verified
 
 - Names are the table's own identifiers; glyphs are what the grid shows. Playback was not checked per command.

@@ -6,6 +6,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { encodeOktalyzerCell } from '@/engine/uade/encoders/OktalyzerEncoder';
 import { exportLoopPoints } from './exportLoopPoints';
 
 function writeStr(view: DataView, offset: number, str: string): void {
@@ -38,19 +39,6 @@ function xmNoteToOKT(xmNote: number): number {
   if (xmNote === 0) return 0;
   const okt = xmNote - 12;
   return (okt < 1 || okt > 36) ? 0 : okt;
-}
-
-function mapXMEffectToOKT(effTyp: number, eff: number): [number, number] {
-  switch (effTyp) {
-    case 0x0F: return [1, eff];   // Set speed
-    case 0x0B: return [2, eff];   // Position jump
-    case 0x0C: return [10, eff];  // Set volume
-    case 0x01: return [11, eff];  // Portamento up
-    case 0x02: return [12, eff];  // Portamento down
-    case 0x03: return [13, eff];  // Tone portamento
-    case 0x0A: return [17, eff];  // Volume slide
-    default:   return [0, 0];
-  }
 }
 
 /** A song parsed from an Oktalyzer file: the edited cells go back into a copy of the original module (byte-exact when unedited). */
@@ -105,7 +93,7 @@ export function exportOktalyzer(song: TrackerSong): ArrayBuffer {
       for (let j = 0; j < frameCount; j++) {
         // Convert 16-bit signed → 8-bit signed
         const s16 = wav.getInt16(dataOffset + j * 2, true);
-        pcm[j] = ((s16 >> 8) + 128) & 0xFF;
+        pcm[j] = (s16 >> 8) & 0xFF;
       }
       ({ loopStart, loopEnd } = exportLoopPoints(inst.sample, frameCount));
     }
@@ -131,24 +119,24 @@ export function exportOktalyzer(song: TrackerSong): ArrayBuffer {
   chunks.push(speeData);
 
   // ── SLEN chunk ──────────────────────────────────────────────────────────
-  const songLen = song.songPositions.length;
+  // SLEN is the number of patterns, PLEN the number of positions; the table is always 128 bytes (oktalyzer.c).
+  const songLen = Math.min(128, song.songPositions.length);
   const slenData = new Uint8Array(2);
-  new DataView(slenData.buffer).setUint16(0, songLen, false);
+  new DataView(slenData.buffer).setUint16(0, song.patterns.length, false);
   chunks.push(iffChunkHeader('SLEN', 2));
   chunks.push(slenData);
 
   // ── PLEN chunk ──────────────────────────────────────────────────────────
   const plenData = new Uint8Array(2);
-  new DataView(plenData.buffer).setUint16(0, song.patterns.length, false);
+  new DataView(plenData.buffer).setUint16(0, songLen, false);
   chunks.push(iffChunkHeader('PLEN', 2));
   chunks.push(plenData);
 
   // ── PATT chunk ──────────────────────────────────────────────────────────
-  const pattData = new Uint8Array(songLen);
+  const pattData = new Uint8Array(128);
   song.songPositions.slice(0, songLen).forEach((pos, i) => { pattData[i] = pos & 0xFF; });
-  chunks.push(iffChunkHeader('PATT', songLen));
+  chunks.push(iffChunkHeader('PATT', 128));
   chunks.push(pattData);
-  if (songLen & 1) chunks.push(new Uint8Array(1)); // IFF padding
 
   // ── PBOD chunks (one per pattern) ───────────────────────────────────────
   for (const pattern of song.patterns) {
@@ -164,13 +152,9 @@ export function exportOktalyzer(song: TrackerSong): ArrayBuffer {
       for (let ch = 0; ch < numChans; ch++) {
         const cell = pattern.channels[ch]?.rows[row];
         const cellOffset = 2 + row * numChans * 4 + ch * 4;
-        const note = xmNoteToOKT(cell?.note ?? 0);
-        const sampleNum = cell?.instrument ?? 0;
-        const [cmd, data] = mapXMEffectToOKT(cell?.effTyp ?? 0, cell?.eff ?? 0);
-        bodyData[cellOffset]     = note;
-        bodyData[cellOffset + 1] = sampleNum;
-        bodyData[cellOffset + 2] = cmd;
-        bodyData[cellOffset + 3] = data;
+        if (!cell) continue;
+        bodyData.set(encodeOktalyzerCell(cell), cellOffset);
+        bodyData[cellOffset] = xmNoteToOKT(cell.note);
       }
     }
 
@@ -179,8 +163,9 @@ export function exportOktalyzer(song: TrackerSong): ArrayBuffer {
     if (bodySize & 1) chunks.push(new Uint8Array(1));
   }
 
-  // ── SBOD chunks (one per sample) ────────────────────────────────────────
+  // ── SBOD chunks (one per sample with a length; players skip the empty ones) ──
   for (const pcm of samplePCMs) {
+    if (pcm.length === 0) continue;
     chunks.push(iffChunkHeader('SBOD', pcm.length));
     chunks.push(pcm);
     if (pcm.length & 1) chunks.push(new Uint8Array(1));

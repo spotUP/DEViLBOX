@@ -8,6 +8,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types/tracker';
 import type { Pattern } from '@/types';
 import type { TrackerOrderPosition } from '@/engine/dj/autodj/types';
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { breakRow, flowRules } from '@/lib/tracker/flowRules';
 import type { PlayedRows } from '@/lib/tracker/tickGridPosition';
 
@@ -139,6 +140,8 @@ export function timeOrderPositions(
             if (typ === EFF_SPEED_TEMPO) {
               if (v === 0) { if (rules.f00Stops) stop = true; }
               else { tempoCommands++; if (v < 0x20) speed = v; else bpm = v; }
+            } else if (typ === PSA_FX.speed) {
+              if (v > 0) { tempoCommands++; speed = v; }
             } else if (typ === EFF_POSITION_JUMP) {
               jump = v;
             } else if (typ === EFF_PATTERN_BREAK) {

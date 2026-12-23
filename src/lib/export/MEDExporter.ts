@@ -45,15 +45,29 @@ export function mapXMEffectToMED(effTyp: number, eff: number): [number, number] 
     case 0x05: return [0x5, eff];          // tone porta + vol slide
     case 0x06: return [0x6, eff];          // vibrato + vol slide
     case 0x07: return [0x7, eff];          // tremolo
-    case 0x08: return [0x8, eff];          // set panning
     case 0x09: return [0x19, eff];         // sample offset (MED 0x19, not 0x09)
     case 0x0A: return [0xA, eff];          // volume slide
     case 0x0B: return [0xB, eff];          // position jump
     case 0x0C: return [0xC, Math.min(eff, 64)]; // set volume (hex; volHex-dependent on decode)
     case 0x0D: return [0x1D, eff];         // pattern break (MED 0x1D = hex param)
-    case 0x0E: return [0xE, eff];          // extended
-    case 0x0F: return [0xF, eff];          // speed/tempo (lossy — decode reconverts)
+    case 0x0E: return mapExtendedToMED(eff >> 4, eff & 0x0F);
+    case 0x0F: return [eff > 0 && eff <= 0x20 ? 0x9 : 0xF, eff]; // speed / tempo (tempo is lossy — decode reconverts)
     default:   return [0x0, 0];
+  }
+}
+
+/** ProTracker's Exy in MED's own commands: MED's command E is the synth waveform jump, so it never carries them. */
+function mapExtendedToMED(sub: number, val: number): [number, number] {
+  switch (sub) {
+    case 0x0: return [0xF, val ? 0xF8 : 0xF9];              // filter off / on
+    case 0x6: return [0x16, val];                            // loop
+    case 0x9: return val === 3 ? [0xF, 0xF1] : val === 2 ? [0xF, 0xF3] : [0x1F, val]; // retrigger
+    case 0xA: return [0x1A, val];                            // volume up once
+    case 0xB: return [0x1B, val];                            // volume down once
+    case 0xC: return val ? [0x18, val] : [0xF, 0xFF];        // stop note
+    case 0xD: return val === 3 ? [0xF, 0xF2] : [0x1F, val << 4]; // delay
+    case 0xE: return [0x1E, val];                            // repeat row
+    default:  return [0x0, 0];
   }
 }
 
@@ -208,7 +222,9 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
         const cell = pattern.channels[ch]?.rows[row];
         const noteVal = cell?.note ?? 0;
         const inst    = (cell?.instrument ?? 0) & 0x3F;
-        const [cmd, param] = mapXMEffectToMED(cell?.effTyp ?? 0, cell?.eff ?? 0);
+        const mapped = mapXMEffectToMED(cell?.effTyp ?? 0, cell?.eff ?? 0);
+        // MMD0 has room for commands 0-F only; 1x masked to 4 bits would be another command.
+        const [cmd, param] = mapped[0] > 0x0F ? [0, 0] : mapped;
 
         // rawNote: 6-bit 1-based note index (0 = no note). note 97 (cut) has no MMD0
         // encoding — emit no note.

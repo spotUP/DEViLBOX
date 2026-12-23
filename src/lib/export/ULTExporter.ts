@@ -10,6 +10,7 @@
  * edited block every unchanged row keeps its original 5 bytes; only changed rows go through the translation below.
  * A song nothing was edited in comes back as the module it was loaded from.
  */
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { pcm8ToWAV } from '@/lib/import/formats/AmigaUtils';
@@ -52,6 +53,7 @@ export function encodeULTEffect(effTyp: number, eff: number, version: number, wa
       if (hi === 0x9 || hi === 0xC || hi === 0xD) return [0xE, eff];
       if (hi === 0x6) return version >= V4 ? [0xE, 0x80 | lo] : null;
       return null;
+    case PSA_FX.speed: return eff <= 0x2F ? [0xF, eff] : null;
     case 0x0F: return eff >= 0x20 && eff <= 0x2F ? null : [0xF, eff]; // 0x20-0x2F is speed in ULT but tempo in XM
     default: return null;
   }

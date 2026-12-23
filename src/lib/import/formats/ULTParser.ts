@@ -26,6 +26,7 @@
  * Reference: OpenMPT Load_ult.cpp (BSD licence)
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
@@ -210,8 +211,7 @@ function translateULTEffect(
         return [XM_SPEED, param]; // fits in XM speed range
       }
       // Params 0x20-0x2F (32-47): speed in ULT but BPM in XM.
-      // Can't represent speed>31 in XM. Use speed=31 as closest approximation.
-      return [XM_SPEED, 0x1F];
+      return [PSA_FX.speed, param];
 
     default:
       return [EFF_NONE, PAR_NONE];

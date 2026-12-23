@@ -6,6 +6,9 @@
  * parsers with the reference OpenMPT implementation.
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { s3mAdlibInstrument } from '@/lib/import/formats/s3mAdlibInstrument';
+import { extendedS3MToGrid } from '@/lib/import/formats/s3mExtendedEffect';
 import { easyTraxLayout } from '@/lib/import/formats/easyTraxLayout';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell } from '@/types/tracker';
@@ -128,12 +131,14 @@ function mapEffect(cmd: number, param: number): { effTyp: number; eff: number } 
     case 13: return { effTyp: 12, eff: param }; // CMD_VOLUME → Cxx
     case 14: return { effTyp: 13, eff: param }; // CMD_PATTERNBREAK → Dxx
     case 15: return { effTyp: 27, eff: param }; // CMD_RETRIG → Rxy (multi-retrig)
-    case 16: return { effTyp: 15, eff: param }; // CMD_SPEED → Fxx (speed < 0x20)
+    case 16: return { effTyp: param >= 0x20 ? PSA_FX.speed : 15, eff: param }; // CMD_SPEED → Fxx; Fxx from 20h is a tempo
     case 17: return { effTyp: 15, eff: param }; // CMD_TEMPO → Fxx (tempo >= 0x20)
     case 18: return { effTyp: 29, eff: param }; // CMD_TREMOR → Txy
     case 19: return { effTyp: 14, eff: param }; // CMD_MODCMDEX → Exy (extended)
-    case 20: // CMD_S3MCMDEX → convert to XM extended (Exy)
-      return { effTyp: 14, eff: param };
+    case 20: { // CMD_S3MCMDEX → convert to XM extended (Exy)
+      const extended = extendedS3MToGrid(param);
+      return extended === null ? { effTyp: 0, eff: 0 } : { effTyp: 14, eff: extended };
+    }
     case 21: return { effTyp: 0, eff: 0 }; // CMD_CHANNELVOLUME (no XM equiv)
     case 22: return { effTyp: 0, eff: 0 }; // CMD_CHANNELVOLSLIDE (no XM equiv)
     case 23: return { effTyp: 16, eff: param }; // CMD_GLOBALVOLUME → Gxx
@@ -456,6 +461,10 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
       const name = hasInstruments
         ? (instrumentNames[i] || '')
         : (sampleNames[i] || '');
+
+      // An AdLib instrument has no sample; the soundlib reports a silent one of 4 frames.
+      const adlib = format === 'S3M' ? s3mAdlibInstrument(new Uint8Array(buffer), i + 1, name) : null;
+      if (adlib) { instruments.push(adlib); continue; }
 
       // XM/IT instrument n is not sample n: read the sample its keyboard plays on C-4.
       const sampleIdx = await osl.getInstrumentSample(i + 1);

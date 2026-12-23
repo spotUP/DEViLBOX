@@ -2,7 +2,7 @@
  * kdmGrid.ts - Ken Silverman KDM (.kdm) module carrier and grid mapping.
  *
  * File layout (kdm_engine.c, kdm_load): int32 version (0), int32 notes M
- * (1..8192), int32 tracks T (1..256); then per track four bytes wave,
+ * (1..8192), int32 tracks T (1..256); then four arrays of T bytes: wave,
  * quantize, defL, defR; then M int32 times (1/120 s ticks, ascending); then
  * the byte arrays track, pitch, volL (0 = note off), volR, fxF, fxV and, in
  * newer songs, fxP (older songs, e.g. flysong and klabsong, have no fxP and
@@ -116,7 +116,7 @@ export function kdmEventCell(m: KdmModule, i: number): TrackerCell {
   const fxF = byteAt(m, 4, i), fxV = byteAt(m, 5, i);
   const signed = pitch >= 242 ? pitch - 256 : pitch;
   const cell: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
-  const wave = m.image[HEADER + 4 * byteAt(m, 0, i)];
+  const wave = m.image[HEADER + byteAt(m, 0, i)];
   cell.instrument = wave + 1;
   if (volL === 0) {
     cell.note = KDM_GRID_NOTE_OFF;
@@ -152,7 +152,7 @@ function insertKdmEvent(bytes: Uint8Array, e: KdmGridEdit): Uint8Array | string 
   const note = c.note ?? 0;
   const off = note === KDM_GRID_NOTE_OFF;
   if (!off && (note < 1 || note > 75 + NOTE_BIAS)) return `note ${note} is outside the KDM pitch range`;
-  const wave = bytes[HEADER + 4 * t];
+  const wave = bytes[HEADER + t];
   if ((c.instrument ?? 0) > 0 && c.instrument !== wave + 1) return `instrument ${c.instrument} is not track ${t}'s wave (${wave + 1}); KDM sets the instrument per track`;
   if (m.notes >= 8192) return 'the song already has 8192 events';
   const time = m.times[0] + (e.pattern * KDM_ROWS + e.row) * m.zoom;

@@ -1,6 +1,6 @@
 /**
  * Jeroen Tel octave: the grid names a note by the period Paula plays (UADE AUDxPER log, periodToNote 428 = C-2 = 25),
- * absolute pitch, on real songs. Mapping: JeroenTelParser (note + 12 + JT_NOTE_OFFSET). Complements jeroenTelGridNames.
+ * absolute pitch, on real songs: the cell's stored note plus the track list's transpose. Complements jeroenTelGridNames.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ async function voicesMatching(rel: string): Promise<{ matched: number; octaves: 
   expect(song).toBeTruthy();
   const order = song.songPositions?.length ? song.songPositions : song.patterns.map((_, i) => i);
   const grid: number[][] = song.patterns[0].channels.map(() => []);
-  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r) => { if (r.note > 0 && r.note < 97) grid[ch].push(r.note); }));
+  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) grid[ch].push(r.note + (song.uadePatternLayout?.playTranspose?.(p, row, ch) ?? 0)); }));
   const paula = await paulaNotes(mod, bytes, name, join(ROOT, rel, '..'), 30);
   let matched = 0;
   for (let ch = 0; ch < grid.length; ch++) {

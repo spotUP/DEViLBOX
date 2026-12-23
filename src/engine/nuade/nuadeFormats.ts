@@ -218,7 +218,7 @@ export function nuadeFormatForRegistryKey(key: string | null | undefined): Nuade
 export const NUADE_INSTRUMENT_BASE: Readonly<Record<string, number>> = {
   amcomposer: 1, dsc: 1, dss: 1, earache: 1, ems: 1, facethemusic: 1,
   jasonbrooke: 1, maniacsofnoise: 1, markcooksey: 1, markcooksey_old: 1, mikedavies: 1, mmdc: 1,
-  oktalyzer: 0, peterverswyvelen: 1, professionalsoundartists: 1, pumatracker: 1, scumm: 1, seanconnolly: 1,
+  oktalyzer: 1, peterverswyvelen: 1, professionalsoundartists: 1, pumatracker: 1, scumm: 1, seanconnolly: 1,
   seanconran: 1, sonicarranger: 1, soundcontrol: 1, soundfx: 1, soundimages: 1, soundmaster: 1,
   speedya1system: 1, speedysystem: 1, stevebarrett: 1, suntronic: 1, tomytracker: 1, wallybeben: 1,
   // Instruments that are chip synths of the player itself

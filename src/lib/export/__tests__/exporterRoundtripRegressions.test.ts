@@ -83,6 +83,12 @@ describe('exporter round-trip regressions', () => {
     const song = parseOktalyzerFile(raw, 'les granges brulees.okta');
     const out = await toU8(exportOktalyzer(song));
     expect(String.fromCharCode(...out.slice(0, 8))).toBe('OKTASONG'); // not 'FORM'
+    // Written from the grid (no original file): the order keeps its 34 positions.
+    const built = await toU8(exportOktalyzer({ ...song, oktalyzerFileData: undefined }));
+    const { getNativeFormatMetadata } = await import('@lib/import/NativeFormatMetadata');
+    expect(parseOktalyzerFile(built.buffer.slice(0) as ArrayBuffer, 'built.okta').songPositions).toEqual(song.songPositions);
+    expect(song.songPositions).toHaveLength(34);
+    expect(getNativeFormatMetadata('okt', built.buffer.slice(0) as ArrayBuffer)).toMatchObject({ channels: 8, patterns: song.patterns.length, orders: 34 });
     const re = parseOktalyzerFile(out.buffer.slice(0) as ArrayBuffer, 'les granges brulees.okta');
     const { cells, matched } = cellMatch(song, re);
     expect(cells).toBeGreaterThan(0);

@@ -11,6 +11,7 @@
  * pattern delay (formats per flowRules: the row lasts x extra rows of time, effects are not re-read on the
  * repeats) follow TrackerReplayer.advanceRow / processRowForSynths (pBreakFlag, pattDelTime).
  */
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { breakRow, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { TrackerCell } from '@/types/tracker';
@@ -78,6 +79,7 @@ export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MO
         for (const [typ, param] of effectsOf(cell)) {
           if (param === undefined) continue;
           if (typ === 0xF && param > 0) { if (param < 32) speed = param; else bpm = param; }
+          else if (typ === PSA_FX.speed) { if (param > 0) speed = param; }
           else if (typ === 0xF && rules.f00Stops) stopHere = true;
           else if (typ === 0xB) { jumpTo = param; posJumpFlag = true; }
           else if (typ === 0xD) { pBreakPos = breakRow(rules, param); posJumpFlag = true; }

@@ -721,6 +721,7 @@ export type { DisplayState } from './PlaybackCoordinator';
 import { PlaybackCoordinator, type DisplayState } from './PlaybackCoordinator';
 import { cellPeriod, songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
 import { isTrackerScratchCommand } from './dj/DJScratchEngine';
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { heldModuleBytes } from './formatFileDataFields';
 import { instrumentChannelUsage } from '@/lib/song/instrumentChannelUsage';
 import { sunVoxPositionToLine } from '@/lib/song/sunvoxTimeline';
@@ -2050,6 +2051,10 @@ export class TrackerReplayer {
         } else {
           this.bpm = param;
         }
+      } else if (effect === PSA_FX.speed && param > 0) {
+        // A speed command of its own: 32 ticks and more stay a speed
+        this.speed = param;
+        this.putTransportSpeed(param);
       } else if (effect === 0xB) {
         // Bxx: Position jump
         this.songPos = param - 1; // advanceRow will increment
@@ -2099,6 +2104,8 @@ export class TrackerReplayer {
       ]) {
         if (eTyp === 0xF && eVal !== undefined && eVal > 0) {
           if (eVal < 32) { this.speed = eVal; this.putTransportSpeed(eVal); } else this.bpm = eVal;
+        } else if (eTyp === PSA_FX.speed && eVal !== undefined && eVal > 0) {
+          this.speed = eVal; this.putTransportSpeed(eVal);
         } else if (eTyp === 0xF && eVal === 0 && this.flow.f00Stops) {
           // F00 in any effect column stops the song, as in orderWalk / timeToPosition
           this.stop();

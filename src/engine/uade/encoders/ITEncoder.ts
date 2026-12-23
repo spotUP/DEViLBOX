@@ -20,6 +20,8 @@
  * Effect reverse mapping: same as S3M (A=1..Z=26).
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { extendedGridToS3M } from '@/lib/import/formats/s3mExtendedEffect';
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
 import { registerVariableEncoder } from '../UADEPatternEncoder';
@@ -94,18 +96,14 @@ function reverseITEffect(effTyp: number, eff: number): { cmd: number; param: num
       switch (sub) {
         case 0x1: return { cmd: 6, param: 0xF0 | val };
         case 0x2: return { cmd: 5, param: 0xF0 | val };
-        case 0x3: return { cmd: 19, param: 0x30 | val };
-        case 0x4: return { cmd: 19, param: 0x40 | val };
-        case 0x5: return { cmd: 19, param: 0x50 | val };
-        case 0x6: return { cmd: 19, param: 0x60 | val };
-        case 0x8: return { cmd: 19, param: 0x80 | val };
         case 0x9: return { cmd: 17, param: val };
-        case 0xC: return { cmd: 19, param: 0xC0 | val };
-        case 0xD: return { cmd: 19, param: 0xD0 | val };
-        case 0xE: return { cmd: 19, param: 0xE0 | val };
-        default:  return { cmd: 0, param: 0 };
+        default: {
+          const param = extendedGridToS3M(eff);
+          return param === null ? { cmd: 0, param: 0 } : { cmd: 19, param };
+        }
       }
     }
+    case PSA_FX.speed: return { cmd: 1, param: eff }; // A: a speed of 20h and above
     case 0x0F: {
       if (eff < 0x20) return { cmd: 1, param: eff };
       return { cmd: 20, param: eff };

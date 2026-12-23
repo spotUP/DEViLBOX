@@ -5,6 +5,7 @@
  * This replaces the need for TypeScript-based binary serializers.
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import type { Pattern } from '@/types/tracker';
 import type { TrackerFormat } from '@/engine/TrackerReplayer';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
@@ -52,6 +53,7 @@ function mapEffectToOpenMPT(effTyp: number, eff: number): { cmd: number; param: 
     case 12: return { cmd: 13, param: eff }; // Volume → CMD_VOLUME
     case 13: return { cmd: 14, param: eff }; // PatBreak → CMD_PATTERNBREAK
     case 14: return { cmd: 19, param: eff }; // Extended → CMD_MODCMDEX
+    case PSA_FX.speed: return { cmd: 16, param: eff }; // CMD_SPEED of 20h and above
     case 15: return eff < 0x20               // Speed or Tempo
       ? { cmd: 16, param: eff }              // CMD_SPEED
       : { cmd: 17, param: eff };             // CMD_TEMPO

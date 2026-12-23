@@ -12,7 +12,7 @@ import type { TrackerSong } from '@engine/TrackerReplayer';
 export interface GridFollowPosition extends GridPosition { ticks: number }
 
 export type TickGridSong = Pick<TrackerSong, 'initialSpeed' | 'songPositions' | 'patterns' | 'restartPosition'>
-  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout'>>;
+  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout' | 'uadePlayerFirstTick'>>;
 
 /** The played rows of a song whose layout carries each row's own length. */
 function timedRows(rowTicks: readonly (readonly number[])[], loopFrom: number): PlayedRows {
@@ -33,6 +33,8 @@ function timedRows(rowTicks: readonly (readonly number[])[], loopFrom: number): 
 export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number; passTicks?: number }): TickGrid {
   const rowTicks = song.uadePatternLayout?.rowTicks;
   return {
+    // The player counts from its first tick; the ticks it runs before it reads row 0 are not the grid's.
+    firstTick: song.uadePlayerFirstTick,
     // Where the parser measured it: the tick of row 0 and the pass length.
     ...measured,
     speed: song.initialSpeed || 6,

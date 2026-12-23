@@ -11,12 +11,11 @@
  * Total: 33 of 36 AdLib formats are extractable and editable.
  */
 
+import { applyOPLRegisters, makeOPLInstrument } from './oplRegisters';
 import { fileSubsongsField } from '../fileSubsongs';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
-import { DEFAULT_OPL3 } from '@/types/instrument';
-import { totalLevelToLevel } from '@/engine/opl3/oplLevel';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -33,45 +32,6 @@ function emptyPattern(id: string, name: string, numCh: number, rows: number): Pa
       rows: Array.from({ length: rows }, emptyCell),
     })),
   };
-}
-
-function makeOPLInstrument(id: number, name: string): InstrumentConfig {
-  return {
-    id, name, type: 'synth', synthType: 'OPL3',
-    opl3: { ...DEFAULT_OPL3 },
-    effects: [], volume: 64, pan: 0,
-  };
-}
-
-function applyOPLRegisters(inst: InstrumentConfig, regs: Uint8Array): void {
-  const o = inst.opl3;
-  if (!o) return;
-  o.op1Tremolo = (regs[0] >> 7) & 1;
-  o.op1Vibrato = (regs[0] >> 6) & 1;
-  o.op1SustainHold = (regs[0] >> 5) & 1;
-  o.op1KSR = (regs[0] >> 4) & 1;
-  o.op1Multi = regs[0] & 0x0F;
-  o.op2Tremolo = (regs[1] >> 7) & 1;
-  o.op2Vibrato = (regs[1] >> 6) & 1;
-  o.op2SustainHold = (regs[1] >> 5) & 1;
-  o.op2KSR = (regs[1] >> 4) & 1;
-  o.op2Multi = regs[1] & 0x0F;
-  o.op1KSL = (regs[2] >> 6) & 0x03;
-  o.op1Level = totalLevelToLevel(regs[2] & 0x3F); // OPL TL is inverted: 0=loud, 63=quiet → convert to 63=loud
-  o.op2KSL = (regs[3] >> 6) & 0x03;
-  o.op2Level = totalLevelToLevel(regs[3] & 0x3F);
-  o.op1Attack = (regs[4] >> 4) & 0x0F;
-  o.op1Decay = regs[4] & 0x0F;
-  o.op2Attack = (regs[5] >> 4) & 0x0F;
-  o.op2Decay = regs[5] & 0x0F;
-  o.op1Sustain = (regs[6] >> 4) & 0x0F;
-  o.op1Release = regs[6] & 0x0F;
-  o.op2Sustain = (regs[7] >> 4) & 0x0F;
-  o.op2Release = regs[7] & 0x0F;
-  o.op1Waveform = regs[8] & 0x07;
-  o.op2Waveform = regs[9] & 0x07;
-  o.feedback = (regs[10] >> 1) & 0x07;
-  o.connection = regs[10] & 0x01;
 }
 
 // ── CmodPlayer note → MIDI note mapping ───────────────────────────────────────

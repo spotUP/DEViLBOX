@@ -743,6 +743,8 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
     if (cell.effTyp !== was.effTyp || cell.eff !== was.eff) {
       const [e, p] = mapXMEffectToMED(cell.effTyp ?? 0, cell.eff ?? 0);
       if (isMMD1Plus) { raw[2] = e; raw[3] = p; }
+      // MMD0 has room for commands 0-F only; 1x masked to 4 bits would be another command.
+      else if (e > 0x0F) { raw[1] &= 0xF0; raw[2] = 0; }
       else { raw[1] = (raw[1] & 0xF0) | (e & 0x0F); raw[2] = p; }
     }
     return raw;
@@ -805,7 +807,7 @@ function mapMEDEffect(cmd: number, param: number, ctx: MEDTempoCtx): { effTyp: n
     case 0x5: return { effTyp: 0x05, eff: param };   // Tone porta + volume slide
     case 0x6: return { effTyp: 0x06, eff: param };   // Vibrato + volume slide
     case 0x7: return { effTyp: 0x07, eff: param };   // Tremolo
-    case 0x8: return { effTyp: 0x08, eff: param };   // Set panning
+    case 0x8: return { effTyp: 0, eff: 0 };           // Hold and decay: no grid command for it (never a panning)
     case 0x9:                                         // Set secondary speed (MED) — NOT sample offset
       if (param > 0 && param <= 0x20) return { effTyp: 0x0F, eff: param };
       return { effTyp: 0, eff: 0 };
@@ -824,12 +826,7 @@ function mapMEDEffect(cmd: number, param: number, ctx: MEDTempoCtx): { effTyp: n
       return { effTyp: 0x0C, eff: vol };
     }
     case 0xD: return { effTyp: 0x0A, eff: param };   // Volume slide (MED 0x0D = ProTracker 0x0A)
-    case 0xE: {
-      // Extended effects
-      const sub = (param >> 4) & 0xF;
-      const val = param & 0xF;
-      return { effTyp: 0x0E, eff: (sub << 4) | val };
-    }
+    case 0xE: return { effTyp: 0, eff: 0 };           // Synth waveform jump: no grid command (never ProTracker's Exx)
     case 0xF: {
       // MED 0x0F (Misc/Tempo) — mirrors OpenMPT ConvertMEDEffect case 0x0F
       if (param === 0) return { effTyp: 0x0D, eff: 0 };  // pattern break
@@ -846,6 +843,7 @@ function mapMEDEffect(cmd: number, param: number, ctx: MEDTempoCtx): { effTyp: n
         case 0xF3: return { effTyp: 0x0E, eff: 0x92 }; // play note three times
         case 0xF8: return { effTyp: 0x0E, eff: 0x01 }; // filter off (E01)
         case 0xF9: return { effTyp: 0x0E, eff: 0x00 }; // filter on (E00)
+        case 0xFF: return { effTyp: 0x0E, eff: 0xC0 }; // turn the note off (_ChannelO8 in OctaMED's pro8player.a)
         default:   return { effTyp: 0, eff: 0 };       // ignore (MIDI pedal, end-of-song, etc.)
       }
     }

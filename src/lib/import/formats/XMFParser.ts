@@ -47,6 +47,7 @@
  * Reference: OpenMPT soundlib/Load_xmf.cpp
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
@@ -169,9 +170,7 @@ function translateXMFEffect(rawCmd: number, rawParam: number, type: number): Eff
   }
 
   // Type!=4: CMD_SPEED (0x0F) with param=0x20 → use as speed not tempo
-  if (type !== 4 && outCmd === CMD_SPEED && param === 0x20) {
-    // Keep as speed (already CMD_SPEED)
-  }
+  if (type !== 4 && outCmd === CMD_SPEED && param === 0x20) outCmd = PSA_FX.speed;
 
   return { command: outCmd, param };
 }

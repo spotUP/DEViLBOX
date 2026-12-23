@@ -35,6 +35,8 @@ const SONGS: string[] = (process.env.UADE_TICK_SONGS ?? [
   'desire/batmanreturns.dsr',
   'aprosys/Petter A. Urkedal/cliffs.aps',
   'aprosys/Petter A. Urkedal/cmolviolin.aps',
+  'jeroen-tel/insects_in_space.jt',
+  'jeroen-tel/stormlord title.jt',
 ].join(',')).split(',');
 
 // Major Tom rewrites every voice's sample pointers each tick (its four sequences), so a pointer write is no note

@@ -21,6 +21,15 @@
  * number. Both are shown with the Hippel CoSo ids (HC_FX), the same two note parameters of the same player family:
  * portamento in the first effect column, the frequency sequence in the first free one. Editing the shown value writes the
  * parameter byte (effectPatches); the flags themselves stay as stored.
+ *
+ * Transposes (mcmd.c read_track_row): the player adds the track row's note transpose to every note, and its command byte
+ * (0-7F) to every instrument; a command of 80 and up keeps the instrument transpose of the row before. The cells show the
+ * typed values, the layout reports both as playTranspose / playInstrumentTranspose.
+ *
+ * Song end (mcmd.c read_track_row, k_song_end_row): after the last track row the player takes one track entry from its own
+ * code (pattern 2F, note transpose 8, instrument transpose 41, all voices) in place of the loop row, then goes on at the row
+ * after the loop row. That entry is the last grid position, "Song end". When the module has fewer patterns, the player reads
+ * the module bytes behind the table: the position then shows them and has no place to save an edit.
  */
 import type { TrackerCell, Pattern, InstrumentConfig } from '@/types';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -42,6 +51,8 @@ const INFO_PORTAMENTO = 0x40;
 const INFO_ALT_FSEQ = 0x80;
 const INFO_INSTRUMENT = 0x3F;
 const MAX_TABLE_SIZE = 0x7FFF;
+/** The track entry the player takes at the end of the song, from its own code (mcmd.c k_song_end_row). */
+const SONG_END = { pattern: 0x2F, noteTranspose: 0x08, instrumentTranspose: 0x41 };
 
 interface McmdTables {
   fseqCount: number;
@@ -58,6 +69,7 @@ interface McmdTables {
   vseqCount: number;
   first: number;
   last: number;
+  loop: number;
   speed: number;
 }
 
@@ -83,7 +95,7 @@ function layoutTables(b: Uint8Array): McmdTables | null {
   if (sampleData > b.length) return null;
   const first = be16(b, subsongs), last = be16(b, subsongs + 2), loop = be16(b, subsongs + 6);
   if (!(first <= loop && loop <= last && last < trackRows)) return null;
-  return { fseqCount, vseqs, samples, sampleCount, sampleData, patterns, patternCount, patternSize, tracks, trackRows, subsongs, vseqCount, first, last, speed: be16(b, subsongs + 4) };
+  return { fseqCount, vseqs, samples, sampleCount, sampleData, patterns, patternCount, patternSize, tracks, trackRows, subsongs, vseqCount, first, last, loop, speed: be16(b, subsongs + 4) };
 }
 
 export function isMcmdFormat(buffer: ArrayBuffer | Uint8Array): boolean {
@@ -204,10 +216,26 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
   if (!t) throw new Error('Not an MCMD module');
   const rowsPerPattern = t.patternSize / ROW_SIZE;
   const trackRowCount = t.last - t.first + 1;
-  const patternAt = (trackRow: number, voice: number): number =>
-    b[t.tracks + (t.first + trackRow) * TRACK_ROW_SIZE + voice * 3] ?? 0;
+  /** The grid positions: the track rows, then the entry the player takes at the song end. */
+  const positionCount = trackRowCount + 1;
+  const patternAt = (position: number, voice: number): number =>
+    position === trackRowCount ? SONG_END.pattern : b[t.tracks + (t.first + position) * TRACK_ROW_SIZE + voice * 3] ?? 0;
+  const songEnd = t.patterns + SONG_END.pattern * t.patternSize;
+  /** The player reads row 0 without a look at it, and leaves the pattern before a later row that holds the end mark. */
+  let songEndRows = 1;
+  while (songEndRows < rowsPerPattern && ((b[songEnd + songEndRows * ROW_SIZE] ?? 0) & NOTE_MASK) !== NOTE_PATTERN_END) songEndRows++;
+  const rowsOf = (position: number): number => (position === trackRowCount ? songEndRows : rowsPerPattern);
+  /** Per voice and track row, the instrument transpose in force. The first row's byte is taken as it is (mcmd_start). */
+  const instrumentTransposes = Array.from({ length: VOICES }, (_, voice) => {
+    let current = 0;
+    return Array.from({ length: trackRowCount }, (_, trackRow) => {
+      const command = b[t.tracks + (t.first + trackRow) * TRACK_ROW_SIZE + voice * 3 + 2] ?? 0;
+      if (trackRow === 0 || command <= NOTE_MASK) current = command;
+      return current;
+    });
+  });
   const cellOffset = (pattern: number, row: number, channel: number): number => {
-    if (pattern < 0 || pattern >= trackRowCount || row < 0 || row >= rowsPerPattern || channel < 0 || channel >= VOICES) return -1;
+    if (pattern < 0 || pattern >= positionCount || row < 0 || row >= rowsOf(pattern) || channel < 0 || channel >= VOICES) return -1;
     const pool = patternAt(pattern, channel);
     return pool >= t.patternCount ? -1 : t.patterns + pool * t.patternSize + row * ROW_SIZE;
   };
@@ -216,18 +244,18 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
   const paramAt = (off: number, row: number): number => b[off + 1 - ROW_SIZE + (row === 0 ? t.patternSize : 0)] ?? 0;
 
   const baseName = filename.split('/').pop() ?? filename;
-  const patterns: Pattern[] = Array.from({ length: trackRowCount }, (_, p) => ({
+  const patterns: Pattern[] = Array.from({ length: positionCount }, (_, p) => ({
     id: `pattern-${p}`,
-    name: `Track row ${t.first + p}`,
-    length: rowsPerPattern,
+    name: p === trackRowCount ? 'Song end' : `Track row ${t.first + p}`,
+    length: rowsOf(p),
     channels: Array.from({ length: VOICES }, (_, ch) => ({
       id: `channel-${ch}`,
       name: `Voice ${ch + 1}`,
       muted: false, solo: false, collapsed: false, volume: 100,
       pan: ch === 0 || ch === 3 ? -50 : 50,
       instrumentId: null, color: null,
-      rows: Array.from({ length: rowsPerPattern }, (_, r) => {
-        const off = cellOffset(p, r, ch);
+      rows: Array.from({ length: rowsOf(p) }, (_, r) => {
+        const off = p === trackRowCount ? songEnd + r * ROW_SIZE : cellOffset(p, r, ch);
         return off < 0 ? decodeMcmdCell(new Uint8Array(ROW_SIZE)) : decodeMcmdCell(b.subarray(off, off + ROW_SIZE), paramAt(off, r));
       }),
     })),
@@ -236,7 +264,7 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
       sourceFile: filename,
       importedAt: new Date().toISOString(),
       originalChannelCount: VOICES,
-      originalPatternCount: trackRowCount,
+      originalPatternCount: positionCount,
       originalInstrumentCount: t.vseqCount,
     },
   }));
@@ -249,12 +277,15 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
     bytesPerCell: ROW_SIZE,
     rowsPerPattern,
     numChannels: VOICES,
-    numPatterns: trackRowCount,
+    numPatterns: positionCount,
     moduleSize: buffer.byteLength,
     encodeCell: encodeMcmdCell,
     encodeOverStored: true,
     decodeCell: decodeMcmdCell,
     getCellFileOffset: cellOffset,
+    playTranspose: (pattern, _row, channel) => pattern === trackRowCount ? SONG_END.noteTranspose :
+      ((b[t.tracks + (t.first + pattern) * TRACK_ROW_SIZE + channel * 3 + 1] ?? 0) << 24) >> 24,
+    playInstrumentTranspose: (pattern, _row, channel) => pattern === trackRowCount ? SONG_END.instrumentTranspose : instrumentTransposes[channel]?.[pattern] ?? 0,
     effectPatches: (pattern, row, channel, cell) => {
       // An edited portamento / frequency-sequence value goes to the parameter byte (the info byte of the row before). The flags stay.
       const off = cellOffset(pattern, row, channel);
@@ -279,8 +310,8 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
     patterns,
     instruments,
     songPositions: patterns.map((_, i) => i),
-    songLength: trackRowCount,
-    restartPosition: 0,
+    songLength: positionCount,
+    restartPosition: t.loop - t.first + 1,
     numChannels: VOICES,
     initialSpeed: Math.max(1, t.speed),
     initialBPM: 125,

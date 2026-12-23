@@ -5,9 +5,9 @@
  * song.songPositions, every pattern re-packed (S3M-style rows: per row the cells in channel order, then a 0 byte), then each
  * sample's stored delta PCM copied from the original with its header offset moved. A song nothing was edited in comes back as the
  * module it was loaded from. Sample audio edits are not carried (the parser keeps the delta bytes only in the original module).
- * Cell mapping inverts PTMParser: note 97 -> 254, effect 0x53/0x8x (panning) -> command 8.
+ * Cell mapping inverts PTMParser: note 97 -> 254, effect E8x (panning) -> command 8.
  */
-import { ptmRawNote } from '@/engine/uade/encoders/PTMEncoder';
+import { ptmRawEffect, ptmRawNote, ptmRawVolume } from '@/engine/uade/encoders/PTMEncoder';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
@@ -24,14 +24,6 @@ const SAMPLE_HDR = 80;
 const ROWS = 64;
 const align16 = (n: number): number => (n + 15) & ~15;
 
-/** Effect (effTyp, eff) back to a PTM (command, param); null when PTM has no such command. */
-function ptmEffect(effTyp: number, eff: number): [number, number] | null {
-  if (effTyp === 0 && eff === 0) return null;
-  if (effTyp === 0x53 && (eff & 0xF0) === 0x80) return [0x08, ((eff & 0x0F) + 1) << 3];
-  if (effTyp <= 0x0F) return [effTyp, eff & 0xFF];
-  return null;
-}
-
 /** One pattern in PTM's packed form. */
 export function packPTMPattern(pattern: Pattern, numChannels: number): Uint8Array {
   const out: number[] = [];
@@ -41,14 +33,14 @@ export function packPTMPattern(pattern: Pattern, numChannels: number): Uint8Arra
       if (!cell) continue;
       const note = cell.note ?? 0;
       const instr = cell.instrument ?? 0;
-      const fx = ptmEffect(cell.effTyp ?? 0, cell.eff ?? 0);
-      const vol = Math.min(64, cell.volume ?? 0);
+      const fx = ptmRawEffect(cell.effTyp ?? 0, cell.eff ?? 0);
+      const vol = ptmRawVolume(cell.volume ?? 0);
       const hasNote = note !== 0 || instr !== 0;
-      if (!hasNote && !fx && vol === 0) continue;
-      out.push(ch | (hasNote ? 0x20 : 0) | (fx ? 0x40 : 0) | (vol ? 0x80 : 0));
+      if (!hasNote && !fx && vol === null) continue;
+      out.push(ch | (hasNote ? 0x20 : 0) | (fx ? 0x40 : 0) | (vol !== null ? 0x80 : 0));
       if (hasNote) out.push(note === 97 ? 254 : ptmRawNote(note), instr & 0xFF);
       if (fx) out.push(fx[0], fx[1]);
-      if (vol) out.push(vol);
+      if (vol !== null) out.push(vol);
     }
     out.push(0);
   }

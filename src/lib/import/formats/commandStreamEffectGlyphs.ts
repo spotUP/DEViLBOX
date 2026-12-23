@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x534..0x537, 0x538..0x53a, 0x540..0x542, 0x544..0x546, 0x548..0x54a, 0x550..0x554, 0x557..0x55e, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de and 0x5e0..0x5ff
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x534..0x537, 0x538..0x53a, 0x540..0x542, 0x544..0x546, 0x548..0x54a, 0x550..0x554, 0x557..0x55e, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de, 0x5e0..0x5ff and 0x630..0x639
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -416,8 +416,48 @@ export const MM_FX = {
   nothing: MM_FX_BASE + 17,
 } as const;
 
+export const JT_FX_BASE = 0x620;
+/** Jeroen Tel track entries (third-party/nuade/players/jeroentel/jeroentel.c read_note). */
+export const JT_FX = {
+  /** J: arpeggio list the note plays. */
+  arpeggio: JT_FX_BASE,
+  /** S: slide speed, period units per tick, from the note of the row to the note of T. */
+  slideSpeed: JT_FX_BASE + 1,
+  /** T: stored note the slide ends on, 0 = C-1. */
+  slideTarget: JT_FX_BASE + 2,
+  /** L: the note does not start the instrument again. */
+  legato: JT_FX_BASE + 3,
+  /** V: the note vibrates at once, without the instrument's vibrato delay (bit 7 of the note). */
+  vibrato: JT_FX_BASE + 4,
+} as const;
+
+export const OKT_FX_BASE = 0x630;
+/** Oktalyzer commands without an exact standard effect (third-party/nuade/players/oktalyzer/oktalyzer.c do_channel_effect). */
+export const OKT_FX = {
+  /** X: arpeggio 1 (command A), note - high nibble, note, note + low nibble, in the order of the player's table. */
+  arpeggio1: OKT_FX_BASE,
+  /** Y: arpeggio 2 (command B), note, note + low nibble, note, note - high nibble. */
+  arpeggio2: OKT_FX_BASE + 1,
+  /** Z: arpeggio 3 (command C), as X in the order of the player's second table. */
+  arpeggio3: OKT_FX_BASE + 2,
+  /** D: semitones down on every tick. */
+  noteDownTick: OKT_FX_BASE + 3,
+  /** U: semitones up on every tick. */
+  noteUpTick: OKT_FX_BASE + 4,
+  /** L: semitones down once. */
+  noteDownLine: OKT_FX_BASE + 5,
+  /** H: semitones up once. */
+  noteUpLine: OKT_FX_BASE + 6,
+  /** R: the sample leaves its loop and plays its end. */
+  release: OKT_FX_BASE + 7,
+  /** O: the volume of the tick before, then the argument as a volume command. */
+  oldVolume: OKT_FX_BASE + 8,
+  /** N: a command the player ignores. */
+  nothing: OKT_FX_BASE + 9,
+} as const;
+
 export const CS_FX_MIN = RR_FX_BASE;
-export const CS_FX_MAX = MM_FX.nothing;
+export const CS_FX_MAX = OKT_FX.nothing;
 
 export const CS_EFFECT_GLYPH: Record<number, string> = {
   [RR_FX.setVolume]: 'V', [RR_FX.volumeSlide]: 'S', [RR_FX.volumeSlideRate]: 'R', [RR_FX.masterFade]: 'F',
@@ -457,6 +497,9 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [MM_FX.glideTo]: 'T', [MM_FX.glideLevel]: 'U', [MM_FX.mark]: 'M', [MM_FX.volumeByNote]: 'V', [MM_FX.bend]: 'B',
   [MM_FX.pitchScale]: 'C', [MM_FX.periodSlide]: 'P', [MM_FX.volumeSlide]: 'S', [MM_FX.alternate]: 'X', [MM_FX.table]: 'E',
   [MM_FX.tableBank]: 'I', [MM_FX.tempoRatio]: 'Q', [MM_FX.nothing]: 'Z',
+  [JT_FX.arpeggio]: 'J', [JT_FX.slideSpeed]: 'S', [JT_FX.slideTarget]: 'T', [JT_FX.legato]: 'L', [JT_FX.vibrato]: 'V',
+  [OKT_FX.arpeggio1]: 'X', [OKT_FX.arpeggio2]: 'Y', [OKT_FX.arpeggio3]: 'Z', [OKT_FX.noteDownTick]: 'D', [OKT_FX.noteUpTick]: 'U',
+  [OKT_FX.noteDownLine]: 'L', [OKT_FX.noteUpLine]: 'H', [OKT_FX.release]: 'R', [OKT_FX.oldVolume]: 'O', [OKT_FX.nothing]: 'N',
   [PS_FX.volume]: 'V', [PS_FX.slideSteps]: 'N', [PS_FX.slideStep]: 'P', [PS_FX.slideDelay]: 'W',
 };
 

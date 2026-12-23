@@ -20,6 +20,8 @@
  * Must reverse the mapS3MEffect() from S3MParser.
  */
 
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
+import { extendedGridToS3M } from '@/lib/import/formats/s3mExtendedEffect';
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
 import { registerVariableEncoder } from '../UADEPatternEncoder';
@@ -83,18 +85,14 @@ function reverseS3MEffect(effTyp: number, eff: number): { cmd: number; param: nu
       switch (sub) {
         case 0x1: return { cmd: 6, param: 0xF0 | val };  // Fine porta up → FFx
         case 0x2: return { cmd: 5, param: 0xF0 | val };  // Fine porta dn → EFx
-        case 0x3: return { cmd: 19, param: 0x30 | val };  // S3x
-        case 0x4: return { cmd: 19, param: 0x40 | val };  // S4x
-        case 0x5: return { cmd: 19, param: 0x50 | val };  // S5x
-        case 0x6: return { cmd: 19, param: 0x60 | val };  // S6x
-        case 0x8: return { cmd: 19, param: 0x80 | val };  // S8x
         case 0x9: return { cmd: 17, param: val };          // Q: retrig
-        case 0xC: return { cmd: 19, param: 0xC0 | val };  // SCx
-        case 0xD: return { cmd: 19, param: 0xD0 | val };  // SDx
-        case 0xE: return { cmd: 19, param: 0xE0 | val };  // SEx
-        default:  return { cmd: 0, param: 0 };
+        default: {
+          const param = extendedGridToS3M(eff);
+          return param === null ? { cmd: 0, param: 0 } : { cmd: 19, param };
+        }
       }
     }
+    case PSA_FX.speed: return { cmd: 1, param: eff }; // A: a speed of 20h and above
     case 0x0F: {
       // Speed or tempo
       if (eff < 0x20) return { cmd: 1, param: eff };  // A: set speed

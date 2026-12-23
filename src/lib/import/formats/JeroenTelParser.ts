@@ -29,13 +29,15 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
-import { amigaNoteToXM, createSamplerInstrument } from './AmigaUtils';
+import { createSamplerInstrument } from './AmigaUtils';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { JT_FX } from './commandStreamEffectGlyphs';
+import { addCellEffect } from './cellEffectSlots';
 
 // Editing: tracks are variable-length byte streams, so the layout is per cell (getCellFileOffset): the file offset of the
 // note byte of the entry that starts on that row. Only a note edit is written (the entry's duration, instrument, volume and
-// slide bytes stay); the player stores the note before the voice's transpose, so the byte written is the grid note minus
-// that transpose (JeroenTelExporter.ts).
+// slide bytes stay); the grid shows the stored note and the voice's transpose is playTranspose, so the byte written is the
+// grid note itself (JeroenTelExporter.ts).
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -44,8 +46,10 @@ const MIN_FILE_SIZE = 1701;
 
 /** Maximum number of instruments to create as placeholders. */
 const MAX_INSTRUMENTS = 128;
-/** Semitones the player's notes sit above ProTracker's index (see the grid build). */
-const JT_NOTE_OFFSET = 1;
+/** Grid note of the stored note 0: the player's period table starts at C-1 (periodToNote names its first period 13). */
+const JT_NOTE_OFFSET = 13;
+/** Periods in the player's table (nuade jt_internal.h). */
+const JT_PERIOD_COUNT = 36;
 
 // ── Format detection ───────────────────────────────────────────────────────
 
@@ -91,6 +95,8 @@ export interface JTDataPointers {
   trackTableOff: number;
   subsongTableOff: number;
   sampleTableOff: number;
+  /** Per voice, the track-list position it goes back to at the song's end. */
+  restartPositions: number[];
 }
 
 /**
@@ -127,7 +133,7 @@ function scanJTDataPointers(buf: Uint8Array): JTDataPointers | null {
   // origin = D7 - pos2
   const origin = (d7 - pos2) & 0xFFFFFFFF;
 
-  // FindR: scan for 0xB23C00FF or 0x0C0100FF (skip — used for repeat values)
+  // FindR: scan for 0xB23C00FF or 0x0C0100FF (the end of a track list)
   let posR = 0;
   while (posR + 3 < len) {
     const v = readLong(buf, posR);
@@ -135,7 +141,9 @@ function scanJTDataPointers(buf: Uint8Array): JTDataPointers | null {
     posR += 2;
   }
   if (posR + 3 >= len) return null;
-  // We don't need the repeat values for pattern parsing, just advance past
+  // Behind the compare with $FF: four move.b #position,abs.l, the track-list positions the voices go back to at the song's end
+  // (nuade jt_module.c read_restart_positions); a player without them goes back to the start.
+  const restartPositions = [0, 1, 2, 3].map((v) => (readWord(buf, posR + 6) === 0x13FC ? buf[posR + 9 + v * 8] ?? 0 : 0));
 
   // Find3: scan for 0x267C → track pointer table (next long is absolute addr)
   let pos3 = posR;
@@ -196,7 +204,7 @@ function scanJTDataPointers(buf: Uint8Array): JTDataPointers | null {
     return null;
   }
 
-  return { origin, trackTableOff, subsongTableOff, sampleTableOff };
+  return { origin, trackTableOff, subsongTableOff, sampleTableOff, restartPositions };
 }
 
 /**
@@ -250,112 +258,67 @@ export function readJTSample(buf: Uint8Array, ptrs: JTDataPointers, index: numbe
 
 // ── Track data parsing ────────────────────────────────────────────────────
 
-/** A single entry decoded from a JT track byte stream. */
+/** One entry of a JT track: what the player does when the voice's duration has run out. */
 interface JTTrackEntry {
-  duration: number;   // bits 0-4 of the command byte (0-31 ticks)
-  note: number;       // raw note value (0 = none)
-  instrument: number; // sample table index (-1 = no change)
-  volume: number;     // volume override (0 = no change, 1-127 = value)
-  slide: number;      // portamento speed (0 = none)
-  noteAt: number;     // file offset of the note byte (-1: a spacer row has none)
+  duration: number;    // the voice reads its next entry duration + 1 steps later
+  note: number;        // the stored note byte, 0 = C-1; -1 for a pause
+  instrument: number;  // instrument table index (-1 = no change)
+  arpeggio: number;    // arpeggio list number (-1 = the entry names none)
+  slideSpeed: number;  // period units per tick towards slideTarget (0 = no slide)
+  slideTarget: number; // note byte the slide ends on
+  legato: boolean;     // the instrument is not started again
+  noteAt: number;      // file offset of the note byte (-1: a pause has none)
 }
 
 /**
- * Parse a Jeroen Tel track byte stream starting at `trackOff` in `buf`.
- *
- * Track byte encoding (from the Play_1 routine):
- *   - Read byte D3. Duration = D3 & 0x1F, glide = D3 & 0x20, type = D3 & 0xC0
- *   - If D3 >= 0xE0: volume prefix → next byte = volume, then re-read command byte
- *   - If D3 >= 0xC0: end of row (advance sequence pos; if next byte = 0xFF → end of track)
- *   - Type 0x00 (bits 6-7 = 00): note only → next byte = note
- *   - Type 0x40 (bits 6-7 = 01): note + slide → next byte = slide speed, next = note
- *   - Type 0x80 (bits 6-7 = 10): instrument change → next byte = instrument index,
- *     then if next byte has bit 7 set: volume override (& 0x7F), skip extra byte
- *     finally next byte = note
+ * Decode the track at `trackOff` byte for byte as the player does (third-party/nuade/players/jeroentel/jeroentel.c read_note):
+ *   head: bits 0-4 duration, bit 5 legato, bits 6-7 kind.
+ *   head >= 0xE0: an arpeggio number follows (and turns legato off), then the kind is read from the byte after it; the duration
+ *   stays the head's.
+ *   kind 0xC0: pause. 0x80: instrument number, optionally an arpeggio number with bit 7 set. 0x40: slide speed, slide target.
+ *   Every kind but a pause ends with the note byte (bit 7: the note vibrates without the instrument's delay).
+ *   0xFF after an entry ends the track; the entry itself still lasts its duration.
  */
 function parseJTTrack(buf: Uint8Array, trackOff: number): JTTrackEntry[] {
   const entries: JTTrackEntry[] = [];
-  let pos = trackOff;
-  const len = buf.length;
+  const byteAt = (i: number): number => buf[trackOff + i] ?? 0xFF;
   const MAX_ENTRIES = 512; // safety limit
+  let pos = 0;
 
-  while (pos < len && entries.length < MAX_ENTRIES) {
-    let d3 = buf[pos];
-    let volume = 0;
-
-    // Volume prefix: if byte >= 0xE0, next byte is volume, then re-read
-    if (d3 >= 0xE0) {
-      pos++;
-      if (pos >= len) break;
-      volume = buf[pos];
-      pos++;
-      if (pos >= len) break;
-      d3 = buf[pos];
+  while (entries.length < MAX_ENTRIES && trackOff + pos < buf.length) {
+    let at = pos;
+    const head = byteAt(at);
+    let kind = head;
+    const entry: JTTrackEntry = {
+      duration: head & 0x1F, note: -1, instrument: -1, arpeggio: -1, slideSpeed: 0, slideTarget: 0, legato: (head & 0x20) !== 0, noteAt: -1,
+    };
+    if (head >= 0xE0) {
+      entry.arpeggio = byteAt(++at);
+      kind = byteAt(++at);
+      entry.legato = false;
     }
-
-    const duration = d3 & 0x1F;
-    const glide = (d3 & 0x20) !== 0;
-    const typeBits = d3 & 0xC0;
-
-    // End of row marker (>= 0xC0 after removing volume prefix case)
-    if (d3 >= 0xC0) {
-      // Check if next byte is 0xFF (end of track)
-      pos++;
-      if (pos >= len || buf[pos] === 0xFF) break;
-      // Otherwise this is just a rest/spacer row with the given duration
-      entries.push({ duration, note: 0, instrument: -1, volume, slide: 0, noteAt: -1 });
+    if (kind >= 0xC0) {
+      entry.legato = false;
+      entries.push(entry);
+      if (byteAt(at + 1) === 0xFF) break;
+      pos++; // the player steps over one byte, also when an arpeggio number came first
       continue;
     }
-
-    let note = 0;
-    let instrument = -1;
-    let slide = 0;
-    let noteAt = -1;
-
-    if (typeBits === 0x40) {
-      // Type 1: note + slide
-      pos++;
-      if (pos >= len) break;
-      slide = buf[pos]; // slide speed
-      pos++;
-      if (pos >= len) break;
-      note = buf[pos];
-      noteAt = pos;
-    } else if (typeBits === 0x80) {
-      // Type 2: instrument change + note
-      pos++;
-      if (pos >= len) break;
-      const instrByte = buf[pos];
-      instrument = instrByte;
-      pos++;
-      if (pos >= len) break;
-      // Check if next byte has bit 7 set → volume override
-      const nextByte = buf[pos];
-      if (nextByte & 0x80) {
-        volume = nextByte & 0x7F;
-        pos++;
-        if (pos >= len) break;
+    if ((kind & 0xC0) === 0x80) {
+      entry.instrument = byteAt(++at);
+      if (byteAt(at + 1) & 0x80) {
+        entry.arpeggio = byteAt(++at) & 0x7F;
+        entry.legato = false;
       }
-      note = buf[pos];
-      noteAt = pos;
-    } else {
-      // Type 0: note only
-      pos++;
-      if (pos >= len) break;
-      note = buf[pos];
-      noteAt = pos;
+    } else if ((kind & 0xC0) === 0x40) {
+      entry.slideSpeed = byteAt(++at);
+      entry.slideTarget = byteAt(++at);
     }
-
-    if (glide && slide === 0) {
-      // Glide bit set but no explicit slide speed — mark as portamento
-      slide = 1;
-    }
-
-    entries.push({ duration, note, instrument, volume, slide, noteAt });
-
-    // Check for track terminator (0xFF after the note byte)
-    pos++;
-    if (pos >= len || buf[pos] === 0xFF) break;
+    entry.note = byteAt(++at);
+    entry.noteAt = trackOff + at;
+    entries.push(entry);
+    if (byteAt(at + 1) === 0xFF) break;
+    pos = at + 1;
   }
 
   return entries;
@@ -557,14 +520,17 @@ export async function parseJeroenTelFile(
       transpose: number;
     }
     const voiceSteps: VoiceStep[][] = [[], [], [], []];
+    /** Per voice: the step its restart position names (steps are counted without the transpose entries). */
+    const restartSteps = [0, 0, 0, 0];
     /** Per pattern, channel, row: file offset of the note byte of the entry starting there (-1: none). */
     const cellOffsetMap: number[][][] = [];
-    /** Per pattern, channel, row: the transpose the grid note there was shifted by. */
+    /** Per pattern, channel, row: the track-list transpose the player adds to the note there. */
     const transposeMap: number[][][] = [];
 
     for (let v = 0; v < 4; v++) {
       let seqOff = voiceSeqOffs[v];
       if (seqOff >= buf.length) continue;
+      const restartOff = seqOff + ptrs.restartPositions[v];
       let transpose = 0;
       const MAX_STEPS = 256;
       let stepCount = 0;
@@ -572,6 +538,7 @@ export async function parseJeroenTelFile(
       while (seqOff < buf.length && stepCount < MAX_STEPS) {
         const b = buf[seqOff];
         if (b === 0xFF || b === 0xFE) break;
+        if (seqOff === restartOff) restartSteps[v] = stepCount;
 
         if (b >= 0x80) {
           // Transpose: value - 0xC0 (signed)
@@ -593,8 +560,10 @@ export async function parseJeroenTelFile(
     const voiceRows: TrackerCell[][] = [[], [], [], []];
     const voiceOffs: number[][] = [[], [], [], []];
     const voiceTransposes: number[][] = [[], [], [], []];
+    const restartRows = [0, 0, 0, 0];
     for (let ch = 0; ch < 4; ch++) {
-      for (const vstep of voiceSteps[ch]) {
+      for (const [stepIndex, vstep] of voiceSteps[ch].entries()) {
+        if (stepIndex === restartSteps[ch]) restartRows[ch] = voiceRows[ch].length;
         // Look up track pointer: trackTableOff + trackIndex * 4 -> absolute pointer
         const tpOff = ptrs.trackTableOff + vstep.trackIndex * 4;
         if (tpOff + 3 >= buf.length) continue;
@@ -603,22 +572,20 @@ export async function parseJeroenTelFile(
         if (trackFileOff >= buf.length) continue;
 
         for (const entry of parseJTTrack(buf, trackFileOff)) {
-          // JT note n plays the period ProTracker's index n + 1 does. Measured against the Paula writes of
-          // stormlord title.jt: with index + 12 every grid note sat one semitone under the period the player
-          // wrote (voice 2: grid 25, 24, 32, 31 against periods 404, 428, 269, 285 = notes 26, 25, 33, 32), so a
-          // key on a grid note sounded a semitone away from the song's note.
-          const noteVal = entry.note > 0
-            ? amigaNoteToXM(entry.note + vstep.transpose) + JT_NOTE_OFFSET
-            : 0;
-          voiceRows[ch].push({
-            note: noteVal > 0 ? Math.max(1, Math.min(96, noteVal)) : 0,
+          // The stored note, not the heard one: the track list's transpose is the layout's playTranspose.
+          const cell: TrackerCell = {
+            note: entry.note >= 0 ? Math.min(96, (entry.note & 0x7F) + JT_NOTE_OFFSET) : 0,
             instrument: entry.instrument >= 0 ? entry.instrument + 1 : 0,
-            volume: entry.volume > 0 ? (0x10 + Math.min(entry.volume, 64)) : 0,
-            effTyp: entry.slide > 0 ? 0x03 : 0,
-            eff: entry.slide > 0 ? Math.min(entry.slide, 0xFF) : 0,
-            effTyp2: 0,
-            eff2: 0,
-          });
+            volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
+          };
+          if (entry.arpeggio >= 0) addCellEffect(cell, JT_FX.arpeggio, entry.arpeggio);
+          if (entry.slideSpeed > 0) {
+            addCellEffect(cell, JT_FX.slideSpeed, entry.slideSpeed);
+            addCellEffect(cell, JT_FX.slideTarget, entry.slideTarget);
+          }
+          if (entry.legato) addCellEffect(cell, JT_FX.legato, 1);
+          if (entry.note >= 0x80) addCellEffect(cell, JT_FX.vibrato, 1);
+          voiceRows[ch].push(cell);
           voiceOffs[ch].push(entry.noteAt);
           voiceTransposes[ch].push(vstep.transpose);
           // An entry of duration d holds its voice d + 1 steps (read at $FF with duration d; counted down at 0 until $FF).
@@ -631,16 +598,23 @@ export async function parseJeroenTelFile(
       }
     }
 
-    // The first voice to reach its sequence end ($FF) sends all four back to their first entry (nuade end_song), so the
+    // The first voice to reach its sequence end ($FF) sends all four back to their restart position (nuade end_song), so the
     // song is as long as its shortest voice; the rest of a longer voice is never heard.
     const voiceLengths = voiceRows.map((r) => r.length).filter((n) => n > 0);
     const totalRows = Math.max(1, voiceLengths.length > 0 ? Math.min(...voiceLengths) : 1);
     const JT_ROWS_PER_PATTERN = 64;
-    const numSteps = Math.ceil(totalRows / JT_ROWS_PER_PATTERN);
+    // A pattern starts on the row the song goes back to, so that the restart is a song position.
+    // shortcut: voices that go back to different rows have no common loop row and restart at 0, unroll the loop if a song does it
+    const loopRow = restartRows.every((r) => r === restartRows[0]) && restartRows[0] < totalRows ? restartRows[0] : 0;
+    const patternStarts: number[] = [];
+    for (let r = 0; r < loopRow; r += JT_ROWS_PER_PATTERN) patternStarts.push(r);
+    const restartPosition = patternStarts.length;
+    for (let r = loopRow; r < totalRows; r += JT_ROWS_PER_PATTERN) patternStarts.push(r);
+    const numSteps = patternStarts.length;
 
     for (let step = 0; step < numSteps; step++) {
-      const start = step * JT_ROWS_PER_PATTERN;
-      const patLen = Math.min(JT_ROWS_PER_PATTERN, totalRows - start);
+      const start = patternStarts[step];
+      const patLen = (patternStarts[step + 1] ?? totalRows) - start;
 
       const channels: ChannelData[] = Array.from({ length: 4 }, (_, ch) => ({
         id: `channel-${ch}`,
@@ -691,11 +665,14 @@ export async function parseJeroenTelFile(
         instruments,
         songPositions,
         songLength: songPositions.length,
-        restartPosition: 0,
+        restartPosition,
         numChannels: 4,
         initialSpeed: speed1,
         initialBPM: 125,
         linearPeriods: false,
+        // The counter starts one whole step before the first notes are read (nuade jt_start, jt_tick).
+        uadePlayerTickGrid: true,
+        uadePlayerFirstTick: speed1,
         uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
         uadeEditableFileName: filename,
         uadePatternLayout: {
@@ -713,9 +690,13 @@ export async function parseJeroenTelFile(
             const at = cellOffsetMap[pattern]?.[channel]?.[row] ?? -1;
             if (wasNote === undefined || cell.note === wasNote) return { patches: [], noteUnchanged: true };
             if (at < 0) return { patches: [], noteUnchanged: false };
-            const raw = (cell.note > 0 ? cell.note - 12 - JT_NOTE_OFFSET : 0) - (transposeMap[pattern]?.[channel]?.[row] ?? 0);
-            return { patches: [[at, Math.max(0, Math.min(0x7F, raw))]], noteUnchanged: true };
+            // Every entry with a note byte plays a note, and the period table has 36: anything else has no byte to store.
+            const raw = cell.note - JT_NOTE_OFFSET;
+            if (raw < 0 || raw >= JT_PERIOD_COUNT) return { patches: [], noteUnchanged: true, refusal: 'a Jeroen Tel note is one of C-1 to B-3 and cannot be removed' };
+            return { patches: [[at, (buf[at] & 0x80) | raw]], noteUnchanged: true };
           },
+          playTranspose: (pattern: number, row: number, channel: number): number =>
+            transposeMap[pattern]?.[channel]?.[row] ?? 0,
           getCellFileOffset: (pattern: number, row: number, channel: number): number =>
             cellOffsetMap[pattern]?.[channel]?.[row] ?? -1,
         } as UADEPatternLayout,

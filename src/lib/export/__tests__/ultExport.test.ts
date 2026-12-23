@@ -1,11 +1,13 @@
 /** UltraTracker (.ult) re-pack: unedited export is the loaded module; pattern, order and sample edits reparse to the edited values; unrepresentable effects warn. */
+import { PSA_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { parseULTFile } from '@/lib/import/formats/ULTParser';
 import { createWavFile } from '@/lib/import/InstrumentConverter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
-import { exportULT } from '../ULTExporter';
+import { encodeXMFCell } from '@/engine/uade/encoders/XMFEncoder';
+import { encodeULTEffect, exportULT } from '../ULTExporter';
 
 const FIXTURE = join(process.cwd(), 'public/data/songs/ultra-tracker/seasons.ult');
 const ab = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
@@ -49,4 +51,14 @@ describe('ULTExporter', () => {
     const out = await exportULT(song);
     expect(out.warnings.join('\n')).toContain('cannot be written');
   });
+});
+
+it('writes a set speed of 20h to 2Fh back as the speed it was, and drops a tempo ULT cannot hold', () => {
+  expect(encodeULTEffect(PSA_FX.speed, 0x28, 0x34, () => {})).toEqual([0xF, 0x28]);
+  expect(encodeULTEffect(0x0F, 0x28, 0x34, () => {})).toBeNull();
+});
+
+it('XMF writes its set speed of 20h back as command 0F', () => {
+  const cell = { note: 0, instrument: 0, volume: 0, effTyp: PSA_FX.speed, eff: 0x20, effTyp2: 0, eff2: 0 };
+  expect([...encodeXMFCell(cell)]).toEqual([0, 0, 0x0F, 0, 0, 0x20]);
 });

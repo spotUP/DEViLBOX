@@ -9,6 +9,9 @@
  * engine data (2026-09-29 audit). One parser, one apply.
  */
 import { migrateModuleNoteNames } from '@/lib/persistence/migrations/moduleNoteNames';
+import { migrateOktalyzerCells, migrateOktalyzerOrder } from '@/lib/persistence/migrations/oktalyzerCells';
+import { migrateModuleCommands } from '@/lib/persistence/migrations/moduleCommands';
+import { migratePtmVolumes } from '@/lib/persistence/migrations/ptmVolumes';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 import type { Pattern } from '@/types';
@@ -113,6 +116,12 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   migrateHivelyNoteNames(patterns, engine.hivelyNative, data.gridBaseline);
   // DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Control grids saved under other names than the note the module plays.
   migrateModuleNoteNames(patterns, instruments as InstrumentConfig[], engine, data.gridBaseline);
+  // Oktalyzer grids saved with the file's sample numbers and a wrong command table.
+  migrateOktalyzerCells(patterns, instruments as InstrumentConfig[], (engine as { oktalyzerFileData?: ArrayBuffer }).oktalyzerFileData, data.gridBaseline);
+  // PTM grids saved with the file's volumes where the volume column counts from 0x10.
+  migratePtmVolumes(patterns, engine, data.gridBaseline);
+  // KDM instrument numbers, S3M / IT Sxy and long speeds, MED 8 / E / FFF.
+  migrateModuleCommands(patterns, engine, data.gridBaseline);
   // SunVoxModular instruments are SunVoxSynth graphs now (schema 26).
   migrateSunVoxModularInstruments(instruments);
 
@@ -129,6 +138,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     const indexById = new Map(patterns.map((p, i) => [p.id, i]));
     order = data.sequence.map((id) => indexById.get(id)).filter((i): i is number => i !== undefined);
   }
+  order = migrateOktalyzerOrder(order, (engine as { oktalyzerFileData?: ArrayBuffer }).oktalyzerFileData);
 
   const curves = Array.isArray(data.automationCurves) && data.automationCurves.length > 0 ? data.automationCurves
     : Array.isArray(data.automation) ? data.automation

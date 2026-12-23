@@ -1,8 +1,8 @@
 /**
  * JeroenTelExporter.ts - save a Jeroen Tel (jt.*) song: the module it was loaded from, with each edited note written where the
  * parser's layout puts it (JeroenTelParser.ts layout: the note byte of the track entry starting on that row). The byte is the grid
- * note minus the voice's transpose; durations, instruments, volumes and slides are kept, so the file keeps its length and is
- * byte-exact where nothing was edited. A note typed on a row inside an entry's duration comes back as a warning. Tracks are shared
+ * note (the voice's transpose is the layout's playTranspose, not in the cell); durations, instruments and slides are kept, so the
+ * file keeps its length and is byte-exact where nothing was edited. A note typed on a row inside an entry's duration comes back as a warning. Tracks are shared
  * between voices and positions, so an edit shows wherever the track is played.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';

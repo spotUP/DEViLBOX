@@ -8,11 +8,11 @@
  *   CMOD — 4 words: channel pair modes (0=stereo, 1=mono-left, 2=mono-right)
  *   SAMP — Sample headers (32 bytes each): name[20], length[4], loopStart[4], loopEnd[4], pad[2], volume[2]
  *   SPEE — Tempo (word)
- *   SLEN — Song length (word)
- *   PLEN — Pattern count (word)
- *   PATT — Song sequence (SLEN bytes)
+ *   SLEN — Pattern count (word)
+ *   PLEN — Song length in positions (word)
+ *   PATT — Song sequence (128 bytes, the first PLEN are played)
  *   PBOD — Pattern body (one per pattern): 4 bytes per row-channel: note, sample, cmd, data
- *   SBOD — Sample PCM data (one chunk per sample, 8-bit signed)
+ *   SBOD — Sample PCM data (one chunk per sample with a length, 8-bit signed)
  *
  * Note: The file starts with "OKTASONG" (8 bytes), NOT an IFF FORM container.
  * Chunks follow immediately at offset 8.
@@ -24,8 +24,8 @@ import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeOktalyzerCell, decodeOktalyzerCell, mapOKTEffect } from '@/engine/uade/encoders/OktalyzerEncoder';
-import { amigaNoteToXM, createSamplerInstrument } from './AmigaUtils';
+import { encodeOktalyzerCell, decodeOktalyzerCell } from '@/engine/uade/encoders/OktalyzerEncoder';
+import { createSamplerInstrument } from './AmigaUtils';
 
 const TEXT_DECODER = new TextDecoder('iso-8859-1');
 
@@ -127,17 +127,17 @@ export function parseOktalyzerFile(buffer: ArrayBuffer, filename: string): Track
       }
 
       case 'SLEN': {
-        songLength = readU16BE(buf, dataStart);
-        break;
-      }
-
-      case 'PLEN': {
         patternCount = readU16BE(buf, dataStart);
         break;
       }
 
+      case 'PLEN': {
+        songLength = readU16BE(buf, dataStart);
+        break;
+      }
+
       case 'PATT': {
-        // Song sequence: songLength bytes
+        // Song sequence: the first songLength of 128 bytes
         for (let i = 0; i < songLength && i < chunkSize; i++) {
           sequence.push(buf[dataStart + i]);
         }
@@ -179,10 +179,8 @@ export function parseOktalyzerFile(buffer: ArrayBuffer, filename: string): Track
     }
   }
 
-  // Assign PCM data to samples (in order)
-  for (let i = 0; i < samples.length && i < samplePcmQueue.length; i++) {
-    samples[i].pcm = samplePcmQueue[i];
-  }
+  // Only a sample with a length has an SBOD chunk; the player skips the empty ones the same way.
+  samples.filter((s) => s.length > 0).forEach((s, i) => { s.pcm = samplePcmQueue[i] ?? null; });
 
   // ── Build instruments ────────────────────────────────────────────────────
   const instruments: InstrumentConfig[] = samples.map((samp, i) => {
@@ -204,26 +202,7 @@ export function parseOktalyzerFile(buffer: ArrayBuffer, filename: string): Track
   // ── Build patterns ───────────────────────────────────────────────────────
   const trackerPatterns: Pattern[] = patterns.map((pat, patIdx) => {
     const channels: ChannelData[] = Array.from({ length: pat.channels }, (_, ch) => {
-      const rows: TrackerCell[] = pat.cells.map(rowCells => {
-        const base = ch * 4;
-        const rawNote = rowCells[base];
-        const sampleNum = rowCells[base + 1];
-        const cmd = rowCells[base + 2];
-        const data = rowCells[base + 3];
-
-        // Map Oktalyzer effect commands to XM effects
-        const { effTyp, eff } = mapOKTEffect(cmd, data);
-
-        return {
-          note: amigaNoteToXM(rawNote),
-          instrument: sampleNum,
-          volume: 0,
-          effTyp,
-          eff,
-          effTyp2: 0,
-          eff2: 0,
-        };
-      });
+      const rows: TrackerCell[] = pat.cells.map(rowCells => decodeOktalyzerCell(Uint8Array.from(rowCells.slice(ch * 4, ch * 4 + 4))));
 
       return {
         id: `channel-${ch}`,

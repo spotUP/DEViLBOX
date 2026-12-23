@@ -90,7 +90,7 @@ describe('Steve Barrett playhead follows the grid Fxx (STEVEBARRETT-GRID-TIME)',
     Object.assign(rows[71], { effTyp: 0x0f, eff: 2 });
     const grid = songTickGrid(song);
     expect(grid.played).toBeDefined();
-    let tick = 0, speed = song.initialSpeed;
+    let tick = song.uadePlayerFirstTick!, speed = song.initialSpeed;
     const len = song.patterns[0].length;
     const off: number[] = [];
     rows.forEach((c, r) => {

@@ -40,7 +40,7 @@ describe('Oktalyzer editable grid', () => {
     const off = layout.getCellFileOffset!(0, 3, 1);
     song.patterns[0].channels[1].rows[3] = cell;
     const changed = (await exportNativeSong(song))!.data as Uint8Array;
-    expect(Array.from(changed.subarray(off, off + 4))).toEqual([25, 7, 10, 0x20]);
+    expect(Array.from(changed.subarray(off, off + 4))).toEqual([25, 6, 31, 0x20]);
     expect(changed.length).toBe(bytes.length);
 
     // Playback: the live edit reaches the replayer as the module's own note and command, not the grid's.
@@ -48,7 +48,7 @@ describe('Oktalyzer editable grid', () => {
     vi.spyOn(OktalyzerEngine, 'hasInstance').mockReturnValue(true);
     vi.spyOn(OktalyzerEngine, 'getInstance').mockReturnValue({ setCell: OktalyzerEngine.prototype.setCell, workletNode: { port: { postMessage: setCell } } } as never);
     await sendCellEditsToEngine(song, [{ pattern: 0, row: 3, channel: 1, cell }]);
-    expect(setCell).toHaveBeenCalledWith(expect.objectContaining({ type: 'setCell', note: 25, instrument: 7, effect: 10, effectArg: 0x20 }));
+    expect(setCell).toHaveBeenCalledWith(expect.objectContaining({ type: 'setCell', note: 25, instrument: 6, effect: 31, effectArg: 0x20 }));
     vi.restoreAllMocks();
   }, 120_000);
 });

@@ -180,12 +180,12 @@ function decodeDeltaPCM8(raw: Uint8Array): Uint8Array {
 // ── Effect command conversion ─────────────────────────────────────────────────
 
 /**
- * Convert a raw PTM effect command (0x00–0x0F, MOD-style letters A–P) and
+ * Convert a raw PTM effect command (0x00–0x11) and
  * parameter into a TrackerCell effTyp / eff pair.
  *
  * PTM effects are MOD commands 0–15 (0=arpeggio, 1=portaUp, …, F=speed/bpm)
  * but portamento and volume slides behave like S3M (fine slides share the same
- * letter). Command 0x08 (panning) is remapped to S3MCMDEX per OpenMPT.
+ * letter). Command 0x08 (panning) is the grid's E8x.
  *
  * Returns { effTyp, eff } with the canonical XM effect encoding used by the
  * rest of the codebase (effTyp matches standard MOD/XM numbering).
@@ -205,12 +205,8 @@ function convertPTMEffect(
     case 0x05: return { effTyp: 0x05, eff: param };  // Tone porta + vol slide
     case 0x06: return { effTyp: 0x06, eff: param };  // Vibrato + vol slide
     case 0x07: return { effTyp: 0x07, eff: param };  // Tremolo
-    case 0x08: {
-      // Panning → S3MCMDEX (0x53 = 'S' in XM extended commands)
-      // Formula from OpenMPT: 0x80 | ((max(param >> 3, 1) - 1) & 0x0F)
-      const panVal = (Math.max((param >> 3), 1) - 1) & 0x0F;
-      return { effTyp: 0x53, eff: 0x80 | panVal };  // CMD_S3MCMDEX
-    }
+    case 0x08:                                        // Panning: 0x80 | ((max(param >> 3, 1) - 1) & 0x0F), as OpenMPT
+      return { effTyp: 0x0E, eff: 0x80 | ((Math.max(param >> 3, 1) - 1) & 0x0F) };
     case 0x09: return { effTyp: 0x09, eff: param };  // Sample offset
     case 0x0A: return { effTyp: 0x0A, eff: param };  // Volume slide
     case 0x0B: return { effTyp: 0x0B, eff: param };  // Position jump
@@ -218,7 +214,10 @@ function convertPTMEffect(
     case 0x0D: return { effTyp: 0x0D, eff: param };  // Pattern break
     case 0x0E: return { effTyp: 0x0E, eff: param };  // Extended MOD (Exy)
     case 0x0F: return { effTyp: 0x0F, eff: param };  // Set speed / BPM
-    default:   return { effTyp: 0x00, eff: 0x00 };  // Unknown → ignore
+    case 0x10: return { effTyp: 0x10, eff: param };  // Global volume
+    case 0x11: return { effTyp: 0x1B, eff: param };  // Multi retrig
+    // 0x12 fine vibrato and 0x13-0x16 note slides have no grid command; the cell stays blank.
+    default:   return { effTyp: 0x00, eff: 0x00 };
   }
 }
 
@@ -412,31 +411,14 @@ export function decodePTM(
           const command = bytes[pos++];
           const param   = bytes[pos++];
 
-          // Global volume (command 0x10 in OpenMPT's effTrans offset but 0x00
-          // remapped via ConvertModCommand → CMD_GLOBALVOLUME only when
-          // command == 0x10). For PTM, commands 0x00–0x0F are standard MOD
-          // effects. Command 0x10+ are extended and rarely used; we ignore
-          // them for now (the reference implementation maps them to exotic
-          // IT/S3M commands not needed for basic playback).
-          if (command <= 0x0F) {
-            const effParam = param;
-
-            // Global volume special case: command 0x0C treated as set-volume
-            // inside PTM (CMD_GLOBALVOLUME is command 0x10 in OpenMPT's extra
-            // table, not 0x0C). Standard handling applies here.
-
-            const { effTyp, eff } = convertPTMEffect(command, effParam);
-            cell.effTyp = effTyp;
-            cell.eff    = eff;
-          }
-          // Commands > 0x0F: extended PTM effects (rare), ignore for playback
+          Object.assign(cell, convertPTMEffect(command, param));
         }
 
         if (b & 0x80) {
           // Volume column byte (0–64)
           if (pos >= buffer.byteLength) break;
           const vol = bytes[pos++];
-          cell.volume = Math.min(vol, 64);
+          cell.volume = 0x10 + Math.min(vol, 64); // the grid's volume column: 0x10 = volume 0
         }
       }
 

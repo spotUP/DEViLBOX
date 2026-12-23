@@ -72,24 +72,25 @@ function hvlMeta(buf: Uint8Array): NativeFormatMeta {
   return UNKNOWN;
 }
 
-/** Oktalyzer: IFF FORM/OKTA container */
+/** Oktalyzer: "OKTASONG", then IFF style chunks. SLEN counts patterns, PLEN positions. */
 function oktMeta(buf: Uint8Array): NativeFormatMeta {
   if (buf.length < 16) return UNKNOWN;
-  if (str(buf, 0, 4) !== 'FORM' || str(buf, 8, 4) !== 'OKTA') return UNKNOWN;
-  let offset = 12;
-  let orders = -1, patterns = -1, samples = -1;
+  if (str(buf, 0, 8) !== 'OKTASONG') return UNKNOWN;
+  let offset = 8;
+  let orders = -1, patterns = -1, samples = -1, channels = 8;
   while (offset + 8 <= buf.length) {
     const id     = str(buf, offset, 4);
     const size   = u32BE(buf, offset + 4);
     const data   = offset + 8;
     offset      += 8 + size + (size & 1);  // IFF chunks are word-aligned
-    if      (id === 'SLEN') orders   = u16BE(buf, data);
-    else if (id === 'PLEN') patterns = u16BE(buf, data);
+    if      (id === 'CMOD') channels = [0, 2, 4, 6].reduce((n, i) => n + (u16BE(buf, data + i) ? 2 : 1), 0);
+    else if (id === 'SLEN') patterns = u16BE(buf, data);
+    else if (id === 'PLEN') orders   = u16BE(buf, data);
     else if (id === 'SAMP') samples  = Math.floor(size / 32);
     if (orders !== -1 && patterns !== -1 && samples !== -1) break;
   }
   // In Oktalyzer, instruments = samples (one sample slot per instrument)
-  return { channels: 8, patterns, orders, instruments: samples, samples };
+  return { channels, patterns, orders, instruments: samples, samples };
 }
 
 /** OctaMED / MED: MMD0–MMD3 */
