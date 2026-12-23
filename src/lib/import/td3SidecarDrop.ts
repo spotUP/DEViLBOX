@@ -6,10 +6,17 @@
  * lone .dbi.
  */
 import { bundledSongDir } from './companionFetch';
+import { noPlayerNotice } from './FormatRegistry';
+import { isTD3File } from './TD3PatternLoader';
 import { acquireNeighbourCompanions } from '@/lib/song/acquireSource';
 import { notify } from '@stores/useNotificationStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+
+/** A dropped file for the TD-3 dialog. Other sequencers' .seq files go on to openSong, which refuses them by name. */
+export async function isTd3Drop(file: File): Promise<boolean> {
+  return isTD3File(file.name) && !noPlayerNotice(file.name, new Uint8Array(await file.arrayBuffer()));
+}
 
 /** `X.dbi` for `X.seq` / `X.sqs`. */
 export function td3SidecarName(seqName: string): string {

@@ -28,7 +28,7 @@ import { createDefaultTB303Instrument } from '@/lib/instrumentFactory';
 import { instrumentToDbiJson } from '@/lib/export/exporters';
 import { bundledSongDir, gatherCompanions } from '@/lib/import/companionFetch';
 import { pickCompanionsFromDrop } from '@/lib/import/companionDrop';
-import { applyDbiToLoadedTd3, td3DropCompanions } from '@/lib/import/td3SidecarDrop';
+import { applyDbiToLoadedTd3, isTd3Drop, td3DropCompanions } from '@/lib/import/td3SidecarDrop';
 import type { EffectConfig } from '@/types/instrument/effects';
 
 const file = (name: string, text = ''): File => new File([text], name);
@@ -82,4 +82,11 @@ describe('TD-3 sidecar on drag and drop', () => {
     expect(after[0].tb303?.filter.cutoff).toBe(1234);
     expect(after[0].effects.map((e) => e.type)).toEqual(['Distortion']);
   });
+});
+
+it('an Atari sequencer .seq is not for the TD-3 dialog, a TD-3 one is', async () => {
+  const atari = new Uint8Array(45 + 6 * 3);
+  atari.set([0, 2, 0, 0, 0, 3]);
+  expect(await isTd3Drop(new File([atari], 'GHSC1.SEQ'))).toBe(false);
+  expect(await isTd3Drop(new File([new Uint8Array([0x23, 0x98, 0x54, 0x76])], 'Acid Pattern 1.seq'))).toBe(true);
 });

@@ -79,7 +79,7 @@ import { openUserSong } from '@lib/song/openUserSong';
 import { pickCompanionsFromDrop } from '@lib/import/companionDrop';
 import { expectedCompanionNames } from '@lib/import/companionResolver';
 import { companionRelativeName } from '@lib/import/companionRelativeName';
-import { applyDbiToLoadedTd3, td3DropCompanions } from '@lib/import/td3SidecarDrop';
+import { applyDbiToLoadedTd3, isTd3Drop, td3DropCompanions } from '@lib/import/td3SidecarDrop';
 import { runPrefetchIfNeeded } from '@/lib/SamplePackPrefetcher';
 import { PeerMouseCursor } from '@components/collaboration/PeerMouseCursor';
 import { PeerVideoWindow } from '@components/collaboration/PeerVideoWindow';
@@ -778,7 +778,7 @@ function App() {
     }
 
     // TD-3 / TB-303 pattern files get a dedicated import dialog
-    if (/\.(sqs|seq)$/i.test(file.name)) {
+    if (await isTd3Drop(file)) {
       // Its X.dbi sidecar: dropped with it, else a bundled song's; the dialog's import hands them to the load.
       useUIStore.getState().setPendingCompanionFiles(await td3DropCompanions(file, useUIStore.getState().pendingCompanionFiles));
       useUIStore.getState().setPendingTD3File(file);

@@ -35,6 +35,7 @@ import { useDJLayoutContext } from './DJLayoutContext';
 // DeckAudioWaveform moved to full-width strip in DJView
 import { DeckPatternDisplay } from './DeckPatternDisplay';
 import { deckNumber } from '@/lib/deckIdentity';
+import { isTd3Drop } from '@/lib/import/td3SidecarDrop';
 
 interface DJDeckProps {
   deckId: 'A' | 'B' | 'C';
@@ -294,7 +295,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
       const engine = getDJEngine();
 
       // TD-3 pattern files → route to import dialog (not a DJ-playable format)
-      if (/\.(sqs|seq)$/i.test(file.name)) {
+      if (await isTd3Drop(file)) {
         const { useUIStore } = await import('@stores/useUIStore');
         useUIStore.getState().setPendingTD3File(file);
         return;
