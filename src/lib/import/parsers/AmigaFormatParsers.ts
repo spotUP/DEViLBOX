@@ -23,6 +23,7 @@ import { tryUADEPrefixParse } from './UADEPrefixParsers';
 import { tryPCTrackerParse } from './PCTrackerParsers';
 import { detectFormatFromContent, getFormatExtensions } from '@lib/import/FormatRegistry';
 import { songWalks, WalkCancelledError, type SongWalkClient } from '@/lib/import/formats/songWalkClient';
+import { isTfmxSampleFile } from '@/lib/import/companionResolver';
 import { chooseFileSubsong, fileSubsongFormatByKey } from '@/lib/import/fileSubsongs';
 
 /**
@@ -614,8 +615,7 @@ export async function tryRouteFormat(
       let smplData: ArrayBuffer | undefined;
       if (companionFiles) {
         for (const [key, val] of companionFiles) {
-          const base = key.split('/').pop()?.toLowerCase() ?? '';
-          if (base.startsWith('smpl.')) {
+          if (isTfmxSampleFile(key)) {
             smplData = val;
             break;
           }

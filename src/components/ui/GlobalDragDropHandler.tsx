@@ -11,8 +11,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload } from 'lucide-react';
-import { isSupportedFormat, isSupportedByHeader } from '@lib/import/FormatRegistry';
-import { FILE_DIALOG_EXTENSIONS, PROJECT_JSON_EXTENSIONS, isCompanionFile, isCompanionOnly } from '@/lib/file/fileDialogExtensions';
+import { pickMainFile } from '@/lib/import/companionDrop';
+import { isCompanionOnly } from '@/lib/file/fileDialogExtensions';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 
 interface GlobalDragDropHandlerProps {
@@ -21,41 +21,6 @@ interface GlobalDragDropHandlerProps {
   /** Called when a drop contains ONLY Sonix instrument companions (.instr/.ss) and no song. */
   onStandaloneInstruments?: (files: File[]) => Promise<void>;
   children: React.ReactNode;
-}
-
-const extensionOf = (filename: string): string => filename.slice(filename.lastIndexOf('.')).toLowerCase();
-
-function isSupportedFile(filename: string): boolean {
-  const lower = filename.toLowerCase();
-  // endsWith, not the last dot: some extensions are two parts (.tfmx1.5).
-  if (FILE_DIALOG_EXTENSIONS.some((e) => lower.endsWith(e))) return true;
-  // Also check prefix-based formats (e.g. sog.*, mcmd.*, hip.*)
-  return isSupportedFormat(lower);
-}
-
-/**
- * Pick the main song file from a drop. Name-based support first; then a header
- * fallback for extensionless Amiga rips (SunTronic V1.3 "Delirium" songs ship as
- * `newest_play`, `paradroid.final`, etc. — the name reveals nothing, the DELIRIUM
- * magic is unambiguous). Reads only the header of each name-rejected candidate.
- */
-async function pickMainFile(dropped: File[]): Promise<File | undefined> {
-  const companion = await Promise.all(dropped.map(isCompanionFile));
-  const candidates = dropped.filter((_, i) => !companion[i]);
-  // A .json beside a song is usually its metadata, so it is main only when the drop holds nothing else to load
-  const isProjectJson = (f: File) => PROJECT_JSON_EXTENSIONS.includes(extensionOf(f.name));
-  const files = candidates.filter((f) => !isProjectJson(f));
-  // An .sfz drop carries its .wav samples, which are supported files too: the .sfz is the main file
-  // A TD-3 .seq/.sqs drop carries its .dbi sidecar: the pattern is the main file, never the instrument
-  const byName = files.find((f) => /\.sfz$/i.test(f.name)) ?? files.find((f) => /\.(seq|sqs)$/i.test(f.name)) ?? files.find((f) => isSupportedFile(f.name));
-  if (byName) return byName;
-  for (const f of files) {
-    try {
-      const head = new Uint8Array(await f.slice(0, 0x1000).arrayBuffer()); // 8 Voices needs 0xD00
-      if (isSupportedByHeader(head, f.name)) return f;
-    } catch { /* unreadable candidate — skip */ }
-  }
-  return companion.includes(true) ? undefined : candidates.find(isProjectJson);
 }
 
 async function readFilesFromEntry(entry: FileSystemEntry): Promise<File[]> {
@@ -124,9 +89,10 @@ export const GlobalDragDropHandler: React.FC<GlobalDragDropHandlerProps> = ({
 
     const handleDragOver = (e: DragEvent) => { e.preventDefault(); };
 
+    const hideOverlay = () => setIsDragging(false);
+
     const handleDrop = async (e: DragEvent) => {
       e.preventDefault();
-      setIsDragging(false);
 
       // A drop is a user gesture — resume the AudioContext synchronously (before any await)
       // so playback isn't blocked by the browser autoplay policy. Without this, dropping a
@@ -224,13 +190,16 @@ export const GlobalDragDropHandler: React.FC<GlobalDragDropHandlerProps> = ({
     // Use window-level listeners so drops work everywhere, over any view
     // divs that are appended to document.body outside the React tree of this component.
     window.addEventListener('dragenter', handleDragEnter);
-    window.addEventListener('dragleave', handleDragLeave);
+    // Capture: a drop target that stops propagation (DJ deck, playlist, pattern grid) must not leave the overlay up.
+    window.addEventListener('dragleave', handleDragLeave, true);
+    window.addEventListener('drop', hideOverlay, true);
     window.addEventListener('dragover', handleDragOver);
     window.addEventListener('drop', handleDrop);
 
     return () => {
       window.removeEventListener('dragenter', handleDragEnter);
-      window.removeEventListener('dragleave', handleDragLeave);
+      window.removeEventListener('dragleave', handleDragLeave, true);
+      window.removeEventListener('drop', hideOverlay, true);
       window.removeEventListener('dragover', handleDragOver);
       window.removeEventListener('drop', handleDrop);
     };

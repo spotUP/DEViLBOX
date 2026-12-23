@@ -202,7 +202,7 @@ function ModlandContributionWrapper() {
 function withCompanionHint(file: File, companionFiles: Map<string, ArrayBuffer> | undefined, message: string): string {
   if (companionFiles && companionFiles.size > 0) return message;
   const expected = expectedCompanionNames(file.name);
-  if (expected.length === 0) return message;
+  if (expected.length === 0 || expected.some((name) => message.includes(name))) return message;
   return `${message}\n\nThis format keeps its samples in a second file. Drop it together with the module: ${expected.join(' or ')}`;
 }
 

@@ -48,6 +48,8 @@ import { applySong, type SongToApply, type SongSource } from '@/lib/song/applySo
 import { useSongLoadStore, setSongLoadPhase, throwIfSongLoadCancelled, type OpenPhase } from '@/stores/useSongLoadStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { FormatRefusedError } from '@/lib/import/FormatRefusedError';
+import { missingTfmxSamplesNotice } from '@/lib/import/companionResolver';
 import { songWalks } from '@/lib/import/formats/songWalkClient';
 
 export type { OpenPhase };
@@ -235,6 +237,13 @@ export async function prepareSong(src: SongSourceRef, hooks: PrepareHooks = {}):
   return { kind: 'prepared', file, songKind, companions, info, uadeMetadata, sidInfo, ...(fileSubsongs ? { fileSubsongs } : {}) };
 }
 
+/** Refuse a TFMX tune that came without its sample file here: the engine would only fail at play. */
+async function refuseWithoutSamples(file: File, companions?: Map<string, ArrayBuffer>): Promise<void> {
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const notice = missingTfmxSamplesNotice(file.name, head, companions?.keys());
+  if (notice) throw new FormatRefusedError(notice);
+}
+
 /** Route an acquired file to its branch. The branch bodies live in songBranches.ts. */
 async function route(kind: SongKind, file: File, o: OpenOptions, companions?: Map<string, ArrayBuffer>, prepared?: PreparedSong): Promise<FileLoadResult> {
   const options: FileLoadOptions = {
@@ -373,6 +382,7 @@ function queueDeckParse<T>(run: () => Promise<T>): Promise<T> {
 async function openDeckSong(src: SongSourceRef, o: OpenOptions & { target: DeckTarget }): Promise<DeckSong | { ok: false; error: string }> {
   try {
     const { file, companions } = await acquire(src, false);
+    await refuseWithoutSamples(file, companions);
     const bytes = await file.arrayBuffer();
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const { UADEEngine } = await import('@engine/uade/UADEEngine');
@@ -453,6 +463,7 @@ export async function openSong(src: SongSourceRef | StoredSongSource, o: OpenOpt
       options = chosen.options;
     }
     const prepared = source.kind === 'prepared' ? source : undefined;
+    if (prepared) await refuseWithoutSamples(prepared.file, prepared.companions); // before the open song is unloaded
 
     let kind: SongKind | null = prepared?.songKind ?? null;
     let started = false;
@@ -468,6 +479,7 @@ export async function openSong(src: SongSourceRef | StoredSongSource, o: OpenOpt
       companionCount = companions?.size ?? 0;
       useSongLoadStore.setState({ label: name, fileName: name });
       throwIfCancelled();
+      await refuseWithoutSamples(file, companions);
       kind ??= await classifySong(file);
       if (!kind) return { success: false, error: `Unsupported file format: ${file.name}` } as FileLoadResult;
       throwIfCancelled();

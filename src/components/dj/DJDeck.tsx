@@ -36,6 +36,8 @@ import { useDJLayoutContext } from './DJLayoutContext';
 import { DeckPatternDisplay } from './DeckPatternDisplay';
 import { deckNumber } from '@/lib/deckIdentity';
 import { isTd3Drop } from '@/lib/import/td3SidecarDrop';
+import { pickCompanionsFromDrop, pickMainFile } from '@/lib/import/companionDrop';
+import { companionList } from '@/lib/song/acquireSource';
 
 interface DJDeckProps {
   deckId: 'A' | 'B' | 'C';
@@ -286,7 +288,8 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
     setIsDragOver(false);
     dragCountRef.current = 0;
 
-    const file = Array.from(e.dataTransfer.files)[0];
+    const dropped = Array.from(e.dataTransfer.files);
+    const file = dropped.length > 1 ? (await pickMainFile(dropped)) ?? dropped[0] : dropped[0];
     if (!file) return;
 
     setVizResetKey((k) => k + 1);
@@ -354,14 +357,20 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
           seratoBeatGrid: seratoBeatGrid,
           seratoKey: seratoKey,
         });
-      } else if (isUADEFormat(file.name)) {
+        return;
+      }
+
+      // A two-file song (mdat.* + smpl.*) dropped as a pair
+      const picked = pickCompanionsFromDrop(file, dropped.filter((f) => f !== file)).files;
+      const companions = new Map(await Promise.all(picked.map(async (p) => [p.key, await p.file.arrayBuffer()] as const)));
+      if (isUADEFormat(file.name)) {
         // UADE format — use dedicated pre-render path
         const moduleBuffer = await file.arrayBuffer();
-        await loadUADEToDeck(engine, deckId, moduleBuffer, file.name, true);
+        await loadUADEToDeck(engine, deckId, moduleBuffer, file.name, true, undefined, undefined, undefined, companionList(companions));
         useDJStore.getState().setDeckViewMode('visualizer');
       } else {
         // Non-UADE tracker module (XM/IT/S3M/etc.)
-        const { song, bytes: moduleBuffer } = await openDeckTrack({ kind: 'file', file }, deckId);
+        const { song, bytes: moduleBuffer } = await openDeckTrack({ kind: 'file', file, companions }, deckId);
         cacheSong(file.name, song);
         const bpmResult = detectBPM(song);
 
@@ -376,7 +385,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
         });
 
         try {
-          const result = await getDJPipeline().loadOrEnqueue(moduleBuffer, file.name, deckId, 'high');
+          const result = await getDJPipeline().loadOrEnqueue(moduleBuffer, file.name, deckId, 'high', companionList(companions));
           await loadRenderToDeck(engine, deckId, result, { fileName: file.name, trackName: song.name || file.name, song, interimBpm: bpmResult.bpm });
           useDJStore.getState().setDeckViewMode('visualizer');
         } catch (err) {
@@ -385,6 +394,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
       }
     } catch (err) {
       console.error(`[DJDeck] Failed to load ${file.name} to deck ${deckId}:`, err);
+      notify.error(err instanceof Error ? err.message : String(err));
     } finally {
       setIsLoadingDrop(false);
     }
