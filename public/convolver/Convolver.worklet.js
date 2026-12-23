@@ -11,6 +11,9 @@
  */
 const QUANTUM = 128;
 const HALF_PI = Math.PI / 2;
+// -140 dBFS. An echo or a filter in front of the reverb fades towards zero for the better part of a minute; exact zero as
+// the test kept the reverb convolving that nothing for as long.
+const SILENT = 1e-7;
 let kernel = null;
 let nextId = 0;
 
@@ -79,7 +82,7 @@ class ConvolutionReverbProcessor extends AudioWorkletProcessor {
     let sounding = false;
     if (left) {
       for (let i = 0; i < QUANTUM; i++) {
-        if (left[i] !== 0 || right[i] !== 0) { sounding = true; break; }
+        if (Math.abs(left[i]) > SILENT || Math.abs(right[i]) > SILENT) { sounding = true; break; }
       }
     }
     if (sounding) this.quiet = 0;

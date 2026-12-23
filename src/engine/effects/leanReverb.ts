@@ -1,17 +1,10 @@
 import * as Tone from 'tone';
+import { createConvolutionNode, loadKernel, normalizationScale, playedResponse } from '@engine/audio/convolution';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { renderResponse } from '../tone/keptReverb';
 
 /** The response ends here, below its start: 100 dB down nobody hears it under any music, 16 bits hold 96. */
 const INAUDIBLE_DB = 100;
-
-/** ConvolverNode's own normalisation, from the Web Audio specification. */
-function normalizationScale(response: AudioBuffer): number {
-  let sum = 0;
-  for (let c = 0; c < response.numberOfChannels; c++) for (const v of response.getChannelData(c)) sum += v * v;
-  const power = Math.max(Math.sqrt(sum / (response.numberOfChannels * response.length)), 0.000125);
-  return (0.00125 / power) * (44100 / response.sampleRate);
-}
 
 /** Seconds of the response that can be heard. Tone.Reverb decays with this time constant (Param.exponentialApproachValueAtTime). */
 export function audibleReverbSeconds(decay: number, preDelay: number): number {
@@ -40,40 +33,15 @@ interface Convolution {
   /** The audible response, left and right, at its playing level. */
   response: [Float32Array, Float32Array] | null;
   wetPathGain: number;
+  /** The processor died here once: the native graph plays from then on. */
+  failed: boolean;
   disposed: boolean;
 }
 const convolutions = new WeakMap<Tone.Reverb, Convolution>();
 function convolutionOf(reverb: Tone.Reverb): Convolution {
   let held = convolutions.get(reverb);
-  if (!held) convolutions.set(reverb, held = { node: null, response: null, wetPathGain: 1, disposed: false });
+  if (!held) convolutions.set(reverb, held = { node: null, response: null, wetPathGain: 1, failed: false, disposed: false });
   return held;
-}
-
-let kernelBytes: Promise<ArrayBuffer> | null = null;
-const kernels = new WeakMap<object, Promise<ArrayBuffer | null>>();
-
-/** The convolution kernel, with its processor registered on `raw`; null where a context cannot run it (the native graph plays then). */
-function loadKernel(raw: BaseAudioContext): Promise<ArrayBuffer | null> {
-  let kernel = kernels.get(raw);
-  if (!kernel) {
-    kernel = (async () => {
-      if (!raw.audioWorklet || typeof AudioWorkletNode === 'undefined') return null;
-      const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
-      kernelBytes ??= fetch(`${base}convolver/Convolver.wasm`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`Convolver.wasm ${r.status}`))));
-      const [bytes] = await Promise.all([kernelBytes, raw.audioWorklet.addModule(`${base}convolver/Convolver.worklet.js`)]);
-      return bytes;
-    })().catch(() => { kernelBytes = null; return null; });
-    kernels.set(raw, kernel);
-  }
-  return kernel;
-}
-
-/** The part of a rendered response that can be heard, at the level a ConvolverNode plays the whole one. */
-function playedResponse(whole: AudioBuffer, seconds: number): [Float32Array, Float32Array] {
-  const length = Math.min(whole.length, Math.ceil(seconds * whole.sampleRate));
-  const scale = normalizationScale(whole);
-  const channel = (c: number) => whole.getChannelData(Math.min(c, whole.numberOfChannels - 1)).slice(0, length).map((v) => v * scale);
-  return [channel(0), channel(1)];
 }
 
 let LeanReverb: typeof Tone.Reverb | null = null;
@@ -87,7 +55,7 @@ let LeanReverb: typeof Tone.Reverb | null = null;
  * that, and rests when its input and its tail are silent.
  *
  * The response is Tone.Reverb's, without the part nobody can hear: a 7 s reverb
- * is 155 dB down at its end. Where the worklet cannot load, the native
+ * is 155 dB down at its end. Where the worklet cannot load or dies, the native
  * convolver plays the same response in Tone.Reverb's own graph.
  */
 export function createReverb(options: ReverbOptions): Tone.Reverb {
@@ -103,7 +71,7 @@ export function createReverb(options: ReverbOptions): Tone.Reverb {
         await previous;
         if (held.disposed) return;
         held.response = playedResponse(whole.get() as AudioBuffer, audibleReverbSeconds(decay, preDelay));
-        if (!kernel || !this.convolveInWorklet(held, raw, kernel)) this.convolveNatively(held);
+        if (!kernel || held.failed || !this.convolveInWorklet(held, raw, kernel)) this.convolveNatively(held);
       });
       await this.ready;
       return this;
@@ -126,15 +94,13 @@ export function createReverb(options: ReverbOptions): Tone.Reverb {
       }
       let node: AudioWorkletNode;
       try {
-        node = new AudioWorkletNode(raw, 'convolution-reverb', {
-          numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-          channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers',
-          processorOptions: { wasm: kernel, left, right, wetGain: held.wetPathGain },
-        });
+        node = createConvolutionNode(raw, kernel, [left, right], held.wetPathGain);
       } catch {
         return false;
       }
       held.node = node;
+      // A processor that cannot start or that throws (a kernel that does not compile, no memory) leaves a node that is silent for good, the dry sound too.
+      node.onprocessorerror = () => { if (held.node === node) this.leaveWorklet(held); };
       // The node takes the place of Tone.Reverb's whole graph; `wet` stays the same signal and now drives the node's mix.
       // The crossfade's own output gain stays: it is this effect's output, and what follows is connected to it.
       const dryWet = (this as unknown as { _dryWet: Tone.CrossFade })._dryWet;
@@ -146,6 +112,21 @@ export function createReverb(options: ReverbOptions): Tone.Reverb {
       Tone.connect(this.input, node);
       Tone.connect(node, dryWet.output);
       return true;
+    }
+
+    /** Puts Tone.Reverb's own graph back in the place of the dead node (the connections of Tone's Effect and CrossFade). */
+    leaveWorklet(held: Convolution): void {
+      endWorklet(held.node);
+      held.node = null;
+      held.failed = true;
+      const { _dryWet: dryWet, effectSend } = this as unknown as { _dryWet: Tone.CrossFade; effectSend: Tone.Gain };
+      this.input.disconnect();
+      this.wet.disconnect();
+      this.input.fan(dryWet.a, effectSend);
+      dryWet.a.connect(dryWet.output);
+      dryWet.b.connect(dryWet.output);
+      this.wet.connect((dryWet as unknown as { _g2a: Tone.GainToAudio })._g2a);
+      this.convolveNatively(held);
     }
 
     convolveNatively(held: Convolution): void {

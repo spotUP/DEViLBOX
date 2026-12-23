@@ -176,5 +176,8 @@ export function tapeSaturationCurve(drive: number): Float32Array {
       ? (Math.tanh(x * k) * 0.95 + x * 0.02) / posSlope
       : Math.tanh(x * 0.85 * k) / negSlope;
   }
+  // Silence in must be silence out: input 0 falls between the two middle points, and rounding left it at -217 dB, a
+  // constant that keeps this node and every node behind it running for ever.
+  curve[2047] = -curve[2048];
   return curve;
 }

@@ -24,5 +24,8 @@ export function makeTapeSatCurve(drive: number): Float32Array<ArrayBuffer> {
       ? Math.tanh(x * kPos) / kPos
       : Math.tanh(x * kNeg) / kNeg;
   }
+  // Zero lies between the two middle points, and the halves bend differently: without this, silence came out at -217 dB and
+  // kept everything behind the stage computing.
+  curve[n / 2 - 1] = -curve[n / 2];
   return curve;
 }

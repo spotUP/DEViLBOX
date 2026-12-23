@@ -32,6 +32,8 @@ if (!globalThis.__dbxIdleGate) {
     // 46 ms of every second of the audio thread between them.
     'mverb-processor', 'another-delay-processor', 'signalsmith-stretch',
     'clouds-warps-processor',
+    // The drum pad's vocoder and freeze: built with the pad, unheard most of the time.
+    'vocoder-processor', 'granular-freeze-processor',
   ]);
   // -80 dBFS. Not lower: the dub bus's external feedback loop keeps a floor
   // near -91 dBFS circulating with nothing playing (measured), which would
@@ -39,7 +41,8 @@ if (!globalThis.__dbxIdleGate) {
   const SILENT = 1e-4;
   const QUIET_QUANTA = 375;     // ~1 s at 48 kHz
   // Clouds records up to 7.4 s (118784 samples at 16 kHz). Resting sooner would keep old sound and play it at the next wake.
-  const LONG_QUIET_QUANTA = { 'clouds-warps-processor': 3750 };
+  // The freeze records up to 2 s, and its grains can start a second apart. The vocoder's own noise gate closes over a few seconds.
+  const LONG_QUIET_QUANTA = { 'clouds-warps-processor': 3750, 'granular-freeze-processor': 3750, 'vocoder-processor': 3750 };
 
   // By processor name; the VSTBridge synths share one processor, so those go by synth class.
   const GATED_INSTRUMENTS = new Set(['amsynth-processor', 'HelmSynth']);

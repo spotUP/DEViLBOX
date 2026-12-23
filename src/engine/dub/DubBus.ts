@@ -14,6 +14,7 @@
 
 import { LfoLink } from './lfoLink';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { createConvolution, loadKernel, type Convolution } from '@engine/audio/convolution';
 import * as Tone from 'tone';
 import type { DubBusSettings } from '../../types/dub';
 import { DEFAULT_DUB_BUS, DUB_CHARACTER_PRESETS, ALTEC_HPF_STEPS, snapToAltecStep } from '../../types/dub';
@@ -627,13 +628,13 @@ export class DubBus {
    *  musical setting may disable it. tanh soft-clip, unity asymptote. */
   private extFeedbackLimit: WaveShaperNode;
 
-  // ─── Club simulation (ConvolverNode on master output) ─────────────────
-  private clubConvolver: ConvolverNode;
+  // ─── Club simulation (convolution on the echo return) ─────────────────
+  /** Made when club sim is first enabled. */
+  private clubConvolver: Convolution | null = null;
   private clubDry: GainNode;
   private clubWet: GainNode;
   private _clubSimPreset: string = '';
-  /** Whether the ConvolverNode is currently connected to return_.
-   *  We only wire it when club sim is enabled to avoid null-buffer issues. */
+  /** Whether the club convolver is currently connected to return_. Only while club sim is enabled. */
   private _clubConvolverWired = false;
 
   // ─── Chain order state ─────────────────────────────────────────────────
@@ -1650,8 +1651,10 @@ export class DubBus {
   private masterChorusLfoGainR!: GainNode;
   private masterChorusWet!: GainNode;
   private masterChorusDry!: GainNode;
-  // Club Simulator — Tone.Convolver with a generated small-room IR.
-  private masterConvolver: ConvolverNode | null = null;
+  // Club Simulator — convolution with a generated room IR.
+  private masterConvolver: Convolution | null = null;
+  private _masterConvolverWired = false;
+  private _masterConvolverOff: ReturnType<typeof setTimeout> | undefined;
   private masterConvolverWet!: GainNode;
   private masterConvolverDry!: GainNode;
   // JA Press vinyl — DSP is applied POST-MASTER so vinyl noise processes the
@@ -2373,20 +2376,14 @@ export class DubBus {
     this.extFeedbackDelay = this.context.createDelay(0.01);
     this.extFeedbackDelay.delayTime.value = 128 / this.context.sampleRate;
 
-    // Club simulation: ConvolverNode with synthetic IR on the master output.
+    // Club simulation: convolution with a synthetic IR on the echo return.
     // Dry/wet crossfade so clubSimMix=0 is pure dry, 1 is pure wet.
-    this.clubConvolver = this.context.createConvolver();
+    void loadKernel(this.context); // in place before club sim is switched on
     this.clubDry = this.context.createGain();
     this.clubWet = this.context.createGain();
     const clubEnabled = this.settings.clubSimEnabled;
     this.clubDry.gain.value = clubEnabled ? 1 - this.settings.clubSimMix : 1;
     this.clubWet.gain.value = clubEnabled ? this.settings.clubSimMix : 0;
-    // Generate initial IR
-    if (clubEnabled) {
-      const preset = CLUB_IR_PRESETS[this.settings.clubSimPreset] ?? CLUB_IR_PRESETS.soundSystem;
-      this.clubConvolver.buffer = generateIR(this.context, preset);
-      this._clubSimPreset = this.settings.clubSimPreset;
-    }
 
     // Tape saturation — asymmetric tanh curve that models the positive/negative
     // asymmetry of transformer-coupled magnetic tape. Softens positive peaks
@@ -2743,7 +2740,7 @@ export class DubBus {
 
     // Club simulation: return → dry/wet split → master.
     // When off (default): only the dry path is wired (return_ → clubDry → master).
-    // The ConvolverNode is NOT connected until club sim is enabled, because
+    // The convolver is NOT made or connected until club sim is enabled, because
     // a ConvolverNode with null buffer can cause browser-specific audio
     // graph issues (silent output, rendering errors) on some Chrome versions.
     this.return_.connect(this.clubDry);
@@ -2773,9 +2770,7 @@ export class DubBus {
     this._syncReturnAttached();
     this._followRecordSpinning();
     if (clubEnabled) {
-      this.return_.connect(this.clubConvolver);
-      this.clubConvolver.connect(this.clubWet);
-      this._clubConvolverWired = true;
+      this._wireClubConvolver(this.settings.clubSimPreset);
     }
 
     // External feedback loop: echo out → EQ → gain → delay → input (back to
@@ -4969,17 +4964,9 @@ export class DubBus {
       const mix = enabled ? merged.clubSimMix : 0;
       this.clubDry.gain.setTargetAtTime(enabled ? 1 - mix : 1, now, 0.02);
       this.clubWet.gain.setTargetAtTime(mix, now, 0.02);
-      // Wire/unwire the ConvolverNode lazily to avoid null-buffer issues.
+      // Make and wire the convolver only while it is used.
       if (enabled && !this._clubConvolverWired) {
-        this.return_.connect(this.clubConvolver);
-        this.clubConvolver.connect(this.clubWet);
-        this._clubConvolverWired = true;
-        // Ensure we have a buffer
-        if (!this.clubConvolver.buffer) {
-          const preset = CLUB_IR_PRESETS[merged.clubSimPreset] ?? CLUB_IR_PRESETS.soundSystem;
-          this.clubConvolver.buffer = generateIR(this.context, preset);
-          this._clubSimPreset = merged.clubSimPreset;
-        }
+        this._wireClubConvolver(merged.clubSimPreset);
       } else if (!enabled && this._clubConvolverWired) {
         // Let the tail finish before cutting the wire.
         //
@@ -5005,8 +4992,9 @@ export class DubBus {
           if (this._disposed) return;
           // Re-enabled during the fade — leave the wiring alone.
           if (this._clubConvolverWired) return;
-          try { this.return_.disconnect(convolver); } catch { /* ok */ }
-          try { convolver.disconnect(wet); } catch { /* ok */ }
+          if (!convolver) return;
+          try { this.return_.disconnect(convolver.input); } catch { /* ok */ }
+          try { convolver.output.disconnect(wet); } catch { /* ok */ }
         }, Math.ceil(fadeSec * 1000) + 20);
       }
     }
@@ -5022,7 +5010,7 @@ export class DubBus {
       const wired = this._clubConvolverWired;
       const targetMix = merged.clubSimEnabled ? merged.clubSimMix : 0;
       if (!wired) {
-        this.clubConvolver.buffer = generateIR(this.context, preset);
+        this.clubConvolver?.setResponse(generateIR(this.context, preset));
       } else {
         const duckSec = 0.06;
         try {
@@ -5032,7 +5020,7 @@ export class DubBus {
         } catch { /* ok */ }
         setTimeout(() => {
           if (this._disposed) return;
-          try { this.clubConvolver.buffer = generateIR(this.context, preset); } catch { /* ok */ }
+          try { this.clubConvolver?.setResponse(generateIR(this.context, preset)); } catch { /* ok */ }
           const backAt = this.context.currentTime;
           try {
             this.clubWet.gain.cancelScheduledValues(backAt);
@@ -8553,13 +8541,13 @@ export class DubBus {
     if (!this.masterConvolverWet) return;
     const ctx = this.context;
     const now = ctx.currentTime;
-    if (on && !this.masterConvolver) {
+    clearTimeout(this._masterConvolverOff);
+    if (on && !this._masterConvolverWired) {
       try {
-        this.masterConvolver = ctx.createConvolver();
-        this.masterConvolver.buffer = generateIR(ctx, CLUB_IR_PRESETS.soundSystem);
-        this.masterConvolver.normalize = true;
-        this.masterConvolverDry.connect(this.masterConvolver);
-        this.masterConvolver.connect(this.masterConvolverWet);
+        this.masterConvolver ??= createConvolution(ctx, generateIR(ctx, CLUB_IR_PRESETS.soundSystem));
+        this.masterConvolverDry.connect(this.masterConvolver.input);
+        this.masterConvolver.output.connect(this.masterConvolverWet);
+        this._masterConvolverWired = true;
       } catch (err) {
         console.warn('[DubBus] club-sim convolver init failed:', err);
         return;
@@ -8570,6 +8558,27 @@ export class DubBus {
       this.masterConvolverWet.gain.setValueAtTime(this.masterConvolverWet.gain.value, now);
       this.masterConvolverWet.gain.linearRampToValueAtTime(on ? 0.82 : 0, now + 0.3);
     } catch { /* ok */ }
+    if (on || !this._masterConvolverWired) return;
+    // Faded out: take the whole mix off its input, or it convolves unheard until the page closes.
+    const convolver = this.masterConvolver!;
+    this._masterConvolverOff = setTimeout(() => {
+      if (this._disposed) return;
+      this._masterConvolverWired = false;
+      try { this.masterConvolverDry.disconnect(convolver.input); } catch { /* ok */ }
+      try { convolver.output.disconnect(this.masterConvolverWet); } catch { /* ok */ }
+    }, 320);
+  }
+
+  /** Puts the club room between the echo return and its wet gain. */
+  private _wireClubConvolver(presetName: string): void {
+    if (!this.clubConvolver) {
+      const preset = CLUB_IR_PRESETS[presetName] ?? CLUB_IR_PRESETS.soundSystem;
+      this.clubConvolver = createConvolution(this.context, generateIR(this.context, preset));
+      this._clubSimPreset = presetName;
+    }
+    this.return_.connect(this.clubConvolver.input);
+    this.clubConvolver.output.connect(this.clubWet);
+    this._clubConvolverWired = true;
   }
 
   /**
@@ -8955,7 +8964,8 @@ export class DubBus {
     try { this.extFeedbackDelay.disconnect(); } catch { /* ok */ }
     try { this.extFeedbackShelfComp.disconnect(); } catch { /* ok */ }
     try { this.inputClip.disconnect(); } catch { /* ok */ }
-    try { this.clubConvolver.disconnect(); } catch { /* ok */ }
+    try { this.clubConvolver?.dispose(); } catch { /* ok */ }
+    try { this.masterConvolver?.dispose(); } catch { /* ok */ }
     try { this.spring.dispose(); } catch { /* ok */ }
     try { this.echo.dispose(); } catch { /* ok */ }
     this._teardownPlateStage();

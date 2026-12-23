@@ -43,7 +43,7 @@ beforeAll(() => {
   }
   (g.registerProcessor as (n: string, c: unknown) => void)('re201-processor', Echo);
   (g.registerProcessor as (n: string, c: unknown) => void)('tfmx-processor', Echo);
-  for (const name of ['mverb-processor', 'another-delay-processor', 'signalsmith-stretch', 'clouds-warps-processor']) {
+  for (const name of ['mverb-processor', 'another-delay-processor', 'signalsmith-stretch', 'clouds-warps-processor', 'vocoder-processor', 'granular-freeze-processor']) {
     (g.registerProcessor as (n: string, c: unknown) => void)(name, Echo);
   }
 });
@@ -75,8 +75,8 @@ describe('the effect idle gate', () => {
     expect(p.dsp).toBe(idle2 + 1);
   });
 
-  it('rests a Clouds or Warps pad left alone, but not before its recording holds only silence', () => {
-    const p = new (registered.get('clouds-warps-processor')!)();
+  it.each(['clouds-warps-processor', 'vocoder-processor', 'granular-freeze-processor'])('rests a %s pad left alone, but not before its recording holds only silence', (name) => {
+    const p = new (registered.get(name)!)();
     run(p, 20, 0.3);
     const before = p.dsp;
     run(p, 2800);               // 7.4 s: the longest Clouds recording still holds sound

@@ -17,14 +17,65 @@ export function createDbGainFilter(options: Partial<Tone.FilterOptions>): Tone.F
   return filter;
 }
 
-/** The generic 'Filter' effect, shared by EffectFactory and the effect registry. */
+const ROLLOFFS = [-12, -24, -48, -96];
+
+/**
+ * The generic 'Filter' effect, shared by EffectFactory and the effect registry.
+ *
+ * Tone.Filter's sound, from plain biquads. Tone.Filter drives the frequency, Q, detune and gain of every stage from four
+ * constant sources, which run in every block and make the biquad take its values sample by sample. The 303 songs hold about
+ * nine of these filters each, all of them one stage. As in Tone.Filter, the rolloff is a cascade: -12, -24, -48 and -96 are
+ * one to four stages.
+ */
+export class FilterEffect extends Tone.ToneAudioNode {
+  readonly name = 'Filter';
+  readonly input = new Tone.Gain(1);
+  readonly output = new Tone.Gain(1);
+  private stages: Tone.BiquadFilter[] = [];
+  private readonly values: { frequency: number; Q: number; gain: number };
+  private filterType: BiquadFilterType;
+
+  constructor(p: { type: BiquadFilterType; frequency: number; rolloff: number; Q: number; gain: number }) {
+    super();
+    this.filterType = p.type;
+    this.values = { frequency: p.frequency, Q: p.Q, gain: p.gain };
+    this.setRolloff(p.rolloff);
+  }
+
+  setType(type: BiquadFilterType): void {
+    this.filterType = type;
+    for (const stage of this.stages) stage.type = type;
+  }
+
+  setRolloff(rolloff: number): void {
+    const count = ROLLOFFS.indexOf(Number(rolloff)) + 1;
+    if (count === 0) throw new Error(`Filter rolloff can only be ${ROLLOFFS.join(', ')}`);
+    this.input.disconnect();
+    for (const stage of this.stages) stage.dispose();
+    this.stages = Array.from({ length: count }, () => new Tone.BiquadFilter({ type: this.filterType, ...this.values }));
+    Tone.connectSeries(this.input, ...this.stages, this.output);
+  }
+
+  /** `gain` is in decibels and moves in a straight line, `frequency` in even musical steps. */
+  rampTo(name: 'frequency' | 'Q' | 'gain', value: number, seconds: number): void {
+    this.values[name] = value;
+    for (const stage of this.stages) stage[name].rampTo(value, seconds);
+  }
+
+  dispose(): this {
+    super.dispose();
+    for (const stage of this.stages) stage.dispose();
+    return this;
+  }
+}
+
 export function createFilterEffect(p: {
   type?: BiquadFilterType; frequency?: number; rolloff?: number; Q?: number; gain?: number;
-}): Tone.Filter {
-  return createDbGainFilter({
+}): FilterEffect {
+  return new FilterEffect({
     type: p.type || 'lowpass',
     frequency: p.frequency || 5000,
-    rolloff: (p.rolloff || -12) as Tone.FilterRollOff,
+    rolloff: p.rolloff || -12,
     Q: p.Q || 1,
     gain: p.gain || 0,
   });

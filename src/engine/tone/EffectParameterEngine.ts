@@ -10,6 +10,7 @@ import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { CloudsEffect, WarpsEffect } from '../effects/CloudsWarpsEffect';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { BiPhaseEffect } from '../effects/BiPhaseEffect';
+import { FilterEffect } from '../factories/dbGainFilter';
 import { DubFilterEffect } from '../effects/DubFilterEffect';
 import { MoogFilterEffect, type MoogFilterModel, type MoogFilterMode } from '../effects/MoogFilterEffect';
 import { MVerbEffect } from '../effects/MVerbEffect';
@@ -203,14 +204,12 @@ export function applyEffectParametersDiff(
     }
 
     case 'Filter':
-      if (node instanceof Tone.Filter) {
-        if ('frequency' in changed) node.frequency.rampTo(changed.frequency as number, R);
-        if ('Q' in changed) node.Q.rampTo(changed.Q as number, R);
-        if ('type' in changed) node.type = changed.type as Tone.Filter['type'];
-        if ('rolloff' in changed) node.rolloff = changed.rolloff as Tone.FilterRollOff;
-        // dB, carried unconverted (createDbGainFilter): a linear ramp, since
-        // rampTo's exponential ramp for 'decibels' clamps a cut to 0 dB.
-        if ('gain' in changed) node.gain.linearRampTo(changed.gain as number, R);
+      if (node instanceof FilterEffect) {
+        if ('frequency' in changed) node.rampTo('frequency', changed.frequency as number, R);
+        if ('Q' in changed) node.rampTo('Q', changed.Q as number, R);
+        if ('type' in changed) node.setType(changed.type as BiquadFilterType);
+        if ('rolloff' in changed) node.setRolloff(changed.rolloff as number);
+        if ('gain' in changed) node.rampTo('gain', changed.gain as number, R);
       }
       break;
 

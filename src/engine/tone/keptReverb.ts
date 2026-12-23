@@ -4,6 +4,7 @@
  * first note cannot hold one. `createNode` returns the same signal path as Tone.Reverb with the kept response.
  */
 import * as Tone from 'tone';
+import { createConvolution, loadKernel, type Convolution } from '@engine/audio/convolution';
 
 /** Tone.Reverb's default. */
 const PRE_DELAY = 0.01;
@@ -25,15 +26,18 @@ export function renderResponse(decay: number, sampleRate: number, preDelay = PRE
   return context.render();
 }
 
+const rawContext = (): BaseAudioContext => Tone.getContext().rawContext as unknown as BaseAudioContext;
+
 export class KeptReverb {
   /** Resolves when the response of the newest decay is in place. */
   ready: Promise<void> = Promise.resolve();
   private _decay = 0;
   private response: Tone.ToneAudioBuffer | null = null;
-  private convolver: Tone.Convolver | null = null;
+  private convolution: Convolution | null = null;
   private readonly sampleRate = Tone.getContext().sampleRate;
 
   constructor(decay: number) {
+    void loadKernel(rawContext()); // in place before the first note builds the graph
     this.decay = decay;
   }
 
@@ -45,7 +49,7 @@ export class KeptReverb {
     this.ready = renderResponse(seconds, this.sampleRate).then((response) => {
       if (this._decay !== seconds) return; // a newer decay is on its way
       this.response = response;
-      if (this.convolver) this.convolver.buffer = response;
+      this.convolution?.setResponse(response.get() as AudioBuffer);
     });
   }
 
@@ -55,19 +59,21 @@ export class KeptReverb {
   createNode(wet: number) {
     const input = new Tone.Gain();
     const output = new Tone.CrossFade(wet);
-    const convolver = new Tone.Convolver();
-    if (this.response) convolver.buffer = this.response;
+    // Until the response has been rendered there is no wet sound, as in Tone.Reverb.
+    const response = this.response?.get() as AudioBuffer | undefined;
+    const convolution = createConvolution(rawContext(), response ?? rawContext().createBuffer(2, 1, this.sampleRate));
     input.connect(output.a);
-    input.chain(convolver, output.b);
-    this.convolver = convolver;
+    Tone.connect(input, convolution.input);
+    Tone.connect(convolution.output, output.b);
+    this.convolution = convolution;
     return {
       input,
       output,
       wet: output.fade,
       dispose: () => {
-        if (this.convolver === convolver) this.convolver = null;
+        if (this.convolution === convolution) this.convolution = null;
         input.dispose();
-        convolver.dispose();
+        convolution.dispose();
         output.dispose();
       },
     };
