@@ -13,11 +13,7 @@ import { deepMerge } from '@/lib/migration';
 import { DEFAULT_SOUNDMON } from '@/types/instrument/defaults';
 import { applyPresetToPreview } from '../wholeSongKeyboard/presetBankParams';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import type { useInstrumentStore as InstrumentStore } from '@/stores/useInstrumentStore';
-
-// Loaded lazily: the store module imports the engine, which creates this synth.
-let instrumentStore: typeof InstrumentStore | null = null;
-void import('@/stores/useInstrumentStore').then((m) => { instrumentStore = m.useInstrumentStore; });
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 
 /** Keyboard module built for a standalone instrument, cached per config object (an edit makes a new one). */
 let standalone: { config: object; slot: number; bytes: Promise<ArrayBuffer> } | null = null;
@@ -75,7 +71,7 @@ export class SoundMonSynth {
 
   /** Bank preset keys: the store copy wins, so an editor write is heard on the next key. */
   private presetParams(): Record<string, unknown> | null {
-    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._slot);
+    const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === this._slot);
     if (!inst || inst.synthType !== 'SoundMonWasmSynth') return null;
     return (inst.parameters as Record<string, unknown> | undefined) ?? null;
   }
@@ -108,7 +104,7 @@ export class SoundMonSynth {
   /** With no SoundMon song in this replayer: a one-instrument module of this voice's config, for the preview voice. */
   private standaloneModule(): Promise<ArrayBuffer> | null {
     if (useFormatStore.getState().soundMonFileData || this._slot > 15) return null;
-    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._slot);
+    const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === this._slot);
     if (!inst || (inst.synthType !== 'SoundMonSynth' && inst.synthType !== 'SoundMonWasmSynth')) return null;
     const config = inst.soundMon ?? DEFAULT_SOUNDMON;
     if (standalone?.config === config && standalone.slot === this._slot) return standalone.bytes;

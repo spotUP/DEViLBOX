@@ -17,11 +17,7 @@ import { stPeriodForKey } from './stKeyNote';
 import { buildAMPreviewModule } from './stamNtBlock';
 import { DEFAULT_STARTREKKER_AM } from '@/types/instrument/defaults';
 import type { StartrekkerAMConfig } from '@/types/instrument/exotic';
-import type { useInstrumentStore as InstrumentStore } from '@/stores/useInstrumentStore';
-
-// Loaded lazily: the store module imports the engine, which creates this synth.
-let instrumentStore: typeof InstrumentStore | null = null;
-void import('@/stores/useInstrumentStore').then((m) => { instrumentStore = m.useInstrumentStore; });
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 
 /** What each engine's worklet keyboard copy holds now, shared by every synth on that engine. Per engine: a new
  *  engine (context swap, dispose) starts with an empty copy, so the same config must be sent to it again. */
@@ -56,7 +52,7 @@ export class StartrekkerAMSynth implements DevilboxSynth {
 
   /** The instrument's AM parameters now (an edit replaces the config object, so it is re-sent). */
   private amConfig(): StartrekkerAMConfig | null {
-    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this.instrument);
+    const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === this.instrument);
     if (!inst || inst.synthType !== 'StartrekkerAMSynth') return null;
     return inst.startrekkerAM ?? DEFAULT_STARTREKKER_AM;
   }

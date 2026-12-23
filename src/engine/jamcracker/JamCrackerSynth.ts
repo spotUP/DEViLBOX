@@ -18,11 +18,7 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { buildJamBytes } from '@/lib/export/jamExport';
 import { deepMerge } from '@/lib/migration';
 import { DEFAULT_JAMCRACKER } from '@/types/instrument/defaults';
-import type { useInstrumentStore as InstrumentStore } from '@/stores/useInstrumentStore';
-
-// Loaded lazily: the store module imports the engine, which creates this synth.
-let instrumentStore: typeof InstrumentStore | null = null;
-void import('@/stores/useInstrumentStore').then((m) => { instrumentStore = m.useInstrumentStore; });
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 
 /** The preview module load in flight or done, shared by every synth on the one engine. */
 let previewReady: Promise<unknown> | null = null;
@@ -93,7 +89,7 @@ export class JamCrackerSynth implements DevilboxSynth {
   }
 
   private instrument() {
-    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._instrumentIndex + 1);
+    const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === this._instrumentIndex + 1);
     return inst?.synthType === 'JamCrackerSynth' ? inst : undefined;
   }
 

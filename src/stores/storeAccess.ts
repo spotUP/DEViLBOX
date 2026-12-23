@@ -23,6 +23,9 @@ interface MinimalStore {
   subscribe: (...args: unknown[]) => unknown;
 }
 
+/** Type-only reference, erased at build: this module stays without imports. */
+type InstrumentListStore = { getState(): { instruments: import('@/types/instrument').InstrumentConfig[] } };
+
 let _trackerStore: MinimalStore | null = null;
 let _editorStore: MinimalStore | null = null;
 let _cursorStore: MinimalStore | null = null;
@@ -128,6 +131,14 @@ export function getCursorStoreRef(): MinimalStore {
 export function getInstrumentStoreRef(): MinimalStore {
   if (!_instrumentStore) throw new Error('[storeAccess] useInstrumentStore accessed before registration');
   return _instrumentStore;
+}
+
+/** Null rather than throwing, for a synth's config lookup: the synth modules
+ *  load before the store. Never load the store in the background from a synth
+ *  module instead: that import outlives whatever caused it, and another import
+ *  meanwhile meets a half-made store. */
+export function getInstrumentStoreRefOrNull(): InstrumentListStore | null {
+  return _instrumentStore as InstrumentListStore | null;
 }
 
 /** Null rather than throwing: the FX chain is built while a song loads, which

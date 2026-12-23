@@ -9,11 +9,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, SynthType } from '@/types/instrument';
 import type { Pattern } from '@/types/tracker';
-import type { useInstrumentStore as InstrumentStore } from '@/stores/useInstrumentStore';
-
-// Loaded lazily: the store module imports the engine, which creates the synths.
-let instrumentStore: typeof InstrumentStore | null = null;
-void import('@/stores/useInstrumentStore').then((m) => { instrumentStore = m.useInstrumentStore; });
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 
 export type ConfigExporter = (song: TrackerSong) => Promise<{ data: Blob | Uint8Array | ArrayBuffer }>;
 
@@ -86,7 +82,7 @@ async function buildFromConfig(k: KeyboardCopy, inst: InstrumentConfig): Promise
  * is now (its edited parameters). A copy still being built plays when ready (the key's start time is then dropped).
  */
 export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, inst?: InstrumentConfig) => void): void {
-  const inst = instrumentStore?.getState().instruments.find((i) => i.id === k.instrumentId);
+  const inst = getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === k.instrumentId);
   if (k.songData) {
     if (held.get(k.engine) !== k.songData) {
       k.engine.previewLoad(k.songData.slice(0));

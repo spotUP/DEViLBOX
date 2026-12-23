@@ -17,7 +17,7 @@
  */
 import { useFormatStore } from '@stores/useFormatStore';
 import type { useInstrumentStore as InstrumentStoreType } from '@stores/useInstrumentStore';
-import { getInstrumentStoreRef } from '@stores/storeAccess';
+import { getInstrumentStoreRef, getInstrumentStoreRefOrNull } from '@stores/storeAccess';
 import { KlysEngine } from '@/engine/klystrack/KlysEngine';
 import type { KlysNativeInstrument, KlysNativeWavetable } from '@/types/tracker';
 import { klysInstrumentToEngine, klysNativeWithSongData } from '@/engine/klystrack/klysSongData';
@@ -52,7 +52,7 @@ const clone = (i: Inst): Inst => ({ ...i, adsr: { ...i.adsr }, fm: { ...i.fm, ad
 
 /** The instrument-list entry of slot `index`. */
 function configOf(index: number) {
-  return instrumentState().instruments.find((c) => c.id === klysInstrumentId(index));
+  return getInstrumentStoreRefOrNull()?.getState().instruments.find((c) => c.id === klysInstrumentId(index));
 }
 
 /**

@@ -5,6 +5,7 @@
  * second instance of the WASM module held by the engine's worklet, so it sounds as the song plays it
  * and never starts the song.
  */
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -56,13 +57,9 @@ export class ProTrekkrSynth implements DevilboxSynth {
     this.engine.previewLoad(data.slice(0));
     this.loadedFor = data;
     // The voice opens the original file; the store holds the edits made since, the same push as an edit.
-    // Loaded on demand to keep this synth out of the store import cycle (songPersistenceImportCycle.test.ts);
-    // the synth is built at song load, so the push lands long before the first key.
-    void import('@/stores/useInstrumentStore').then(({ useInstrumentStore }) => {
-      for (const inst of useInstrumentStore.getState().instruments) {
-        if (inst.synthType === 'ProTrekkrSynth' && inst.parameters) this.engine.setInstrumentParams(inst.id - 1, inst.parameters);
-      }
-    });
+    for (const inst of getInstrumentStoreRefOrNull()?.getState().instruments ?? []) {
+      if (inst.synthType === 'ProTrekkrSynth' && inst.parameters) this.engine.setInstrumentParams(inst.id - 1, inst.parameters);
+    }
     // Song fields edited since (303 knobs), keyed "name:index".
     for (const [key, value] of Object.entries(useFormatStore.getState().protrekkrFieldEdits ?? {})) {
       const at = key.lastIndexOf(':');

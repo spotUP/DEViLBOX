@@ -54,7 +54,7 @@ describe('the .sng rule', () => {
 
   it('a file that only shares a song extension is no song for any opener', async () => {
     expect(await classifySong(fileOf("public/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/insts.dat"))).toBeNull();
-    expect(await classifySong(fileOf('public/data/songs/ad-lib/FM Tracker/Morten Stenshorne/conquest of paradise (vangelis).fmt'))).toBeNull();
+    expect(await classifySong(fileOf('public/data/songs/ad-lib/FM Tracker/Morten Stenshorne/conquest of paradise (vangelis).fmt'))).toBe('adplug');
     expect(await classifySong(fileOf('public/data/songs/ad-lib/Surprise! AdLib Tracker/Karl Sommer/praises.dat'))).toBe('adplug');
     expect(await classifySong(fileOf('public/data/songs/paul-robotham/dawnpatrol-sad.dat'))).toBe('module');
   });

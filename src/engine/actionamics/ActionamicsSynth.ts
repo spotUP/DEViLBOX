@@ -5,6 +5,7 @@
  * Without one (a bank preset in an empty song) the key loads the template module with one note of
  * instrument 0, writes this instrument's parameters into it, and plays it in the WASM replayer.
  */
+import { getInstrumentStoreRefOrNull } from '@/stores/storeAccess';
 import type { DevilboxSynth } from '@/types/synth';
 import type { InstrumentConfig } from '@/types/instrument';
 import { noteToMidi } from '@/utils/audio-context';
@@ -13,10 +14,6 @@ import { keyOnWholeSongPlayer } from '../wholeSongKeyboard';
 import { ActionamicsEngine } from './ActionamicsEngine';
 import { applyPresetToPreview } from '../wholeSongKeyboard/presetBankParams';
 import { buildActionamicsPreviewModule, loadActionamicsTemplate } from './actionamicsTemplate';
-
-// Loaded lazily: the store imports the engine graph that creates this synth.
-let instrumentStore: typeof import('@/stores/useInstrumentStore').useInstrumentStore | null = null;
-void import('@/stores/useInstrumentStore').then((m) => { instrumentStore = m.useInstrumentStore; });
 
 export class ActionamicsSynth implements DevilboxSynth {
   private engine: ActionamicsEngine;
@@ -46,7 +43,7 @@ export class ActionamicsSynth implements DevilboxSynth {
 
   /** The store copy wins, so an editor write is heard on the next key without re-creating the voice. */
   private currentParams(): Record<string, unknown> | undefined {
-    const inst = this.id == null ? undefined : instrumentStore?.getState().instruments.find((i) => i.id === this.id);
+    const inst = this.id == null ? undefined : getInstrumentStoreRefOrNull()?.getState().instruments.find((i) => i.id === this.id);
     return (inst?.parameters as Record<string, unknown> | undefined) ?? this.params;
   }
 
