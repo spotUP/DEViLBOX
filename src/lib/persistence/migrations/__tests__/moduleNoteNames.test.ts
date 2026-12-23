@@ -8,11 +8,12 @@ import { parseDigiBoosterProFile } from '@/lib/import/formats/DigiBoosterProPars
 import { parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
+import { parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
 import { decodePTM } from '@/lib/import/formats/PTMParser';
 import { decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
 import { baselineOf, hashCell } from '@/lib/song/gridBaseline';
-import { noteValueToPitch } from '@/lib/tracker/noteValue';
+import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { migrateModuleNoteNames, type ModuleNoteBytes } from '../moduleNoteNames';
 
 /** The name the code before 2026-12-23 gave a Sound Control 3.x byte. */
@@ -35,6 +36,8 @@ const CASES: [string, number | ((byte: number) => number), (b: ArrayBuffer) => T
   ['soundcontrol/north sea inferno ongame1.sc', oldSoundControl, (b) => parseSoundControlFile(new Uint8Array(b), 'x.sc')],
   ['sonix/snx/Rise Of The Dragon/bar 1.snx', 11, sonix], // numbers 1 to 62: the octave below C-0 too
   ['sonix/tiny/It Came From The Desert/maintitle.tiny', 11, sonix],
+  ['gluemon/gnu-song.glue', -24, (b) => parseGlueMonFile(b, 'x.glue')], // the old names reach the octave below C-0
+  ['gluemon/memphis.glue', -24, (b) => parseGlueMonFile(b, 'x.glue')],
 ];
 
 function load([file, shift, parse]: (typeof CASES)[number]) {
@@ -49,7 +52,7 @@ function load([file, shift, parse]: (typeof CASES)[number]) {
       return;
     }
     const pitch = noteValueToPitch(c.note);
-    if (pitch !== null) c.note = pitch + shift;
+    if (pitch !== null) c.note = pitch + shift > 0 ? pitch + shift : pitchToNoteValue(pitch + shift);
   })));
   const instruments = structuredClone(song.instruments);
   if (shift === 12) for (const i of instruments) if (i.sample && i.metadata?.modPlayback) {
@@ -65,7 +68,7 @@ const firstNote = (patterns: Pattern[], instrument?: number) => {
   throw new Error('no note');
 };
 
-describe('a saved DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Control 3.x / Sonix song opens with the notes its module plays', () => {
+describe('a saved DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Control 3.x / Sonix / GlueMon song opens with the notes its module plays', () => {
   for (const test of CASES) describe(test[0], () => {
     it('grid, baseline and samplers equal a fresh load, and a second run changes nothing', () => {
       const s = load(test);

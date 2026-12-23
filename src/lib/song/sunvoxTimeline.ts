@@ -102,6 +102,14 @@ export function sunVoxEventToCell(ev: SunVoxNoteEvent): TrackerCell {
   };
 }
 
+/**
+ * The SunVox note byte a MIDI key plays: the byte of the cell that key writes. SunVox counts its notes from C-0 = 1,
+ * so MIDI 60 is byte 49. It has no note below C-0.
+ */
+export function sunVoxNoteForKey(midi: number): number {
+  return Math.max(1, Math.min(127, midi - 11));
+}
+
 /** Digits of the module column: SunVox's MM is 16 bits; two hold every number up to 99 in hex and in decimal. */
 export function sunVoxInstrumentDigits(patterns: readonly SunVoxPatternData[], instrumentIds: readonly number[]): 2 | 4 {
   return instrumentIds.some((id) => id > 99) || patterns.some((p) => p.notes.some((track) => track.some((ev) => ev.module + 1 > 99))) ? 4 : 2;

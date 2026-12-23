@@ -198,7 +198,7 @@ describe('SunVoxSynth', () => {
   // ── 3. triggerAttack ─────────────────────────────────────────────────
 
   describe('triggerAttack', () => {
-    it('sends noteOn with the correct MIDI note for a string note name', async () => {
+    it('sends the SunVox note number of a string note name, the byte a C-4 cell holds', async () => {
       const synth = new SunVoxSynth();
       await synth.setModule(new ArrayBuffer(4));
 
@@ -208,11 +208,11 @@ describe('SunVoxSynth', () => {
         (c) => c[0].type === 'noteOn'
       )?.[0];
       expect(msg).toBeDefined();
-      expect(msg.note).toBe(60); // C4 = MIDI 60
+      expect(msg.note).toBe(49); // SunVox counts from C-0 = 1
       synth.dispose();
     });
 
-    it('sends noteOn with a numeric note directly', async () => {
+    it('takes a numeric note as a MIDI key', async () => {
       const synth = new SunVoxSynth();
       await synth.setModule(new ArrayBuffer(4));
 
@@ -221,11 +221,11 @@ describe('SunVoxSynth', () => {
       const msg = (mockEngine.sendMessage as Mock).mock.calls.find(
         (c) => c[0].type === 'noteOn'
       )?.[0];
-      expect(msg?.note).toBe(72);
+      expect(msg?.note).toBe(61);
       synth.dispose();
     });
 
-    it('defaults to MIDI 60 (C4) when no note is provided', async () => {
+    it('defaults to C-4 when no note is provided', async () => {
       const synth = new SunVoxSynth();
       await synth.setModule(new ArrayBuffer(4));
 
@@ -234,7 +234,7 @@ describe('SunVoxSynth', () => {
       const msg = (mockEngine.sendMessage as Mock).mock.calls.find(
         (c) => c[0].type === 'noteOn'
       )?.[0];
-      expect(msg?.note).toBe(60);
+      expect(msg?.note).toBe(49);
       synth.dispose();
     });
 

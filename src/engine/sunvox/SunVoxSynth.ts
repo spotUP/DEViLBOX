@@ -16,6 +16,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SunVoxEngine } from './SunVoxEngine';
 import type { SunVoxControl } from './SunVoxEngine';
+import { sunVoxNoteForKey } from '@/lib/song/sunvoxTimeline';
 
 export class SunVoxSynth implements DevilboxSynth {
   readonly name = 'SunVoxSynth';
@@ -134,7 +135,7 @@ export class SunVoxSynth implements DevilboxSynth {
       type: 'noteOn',
       handle: this._handle,
       moduleId: this._moduleId,
-      note: midiNote,
+      note: sunVoxNoteForKey(midiNote),
       vel,
       time,
     });

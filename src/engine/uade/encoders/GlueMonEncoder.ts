@@ -18,7 +18,9 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
 
 /** 0xFF = rest / hold (no change to the voice). */
@@ -40,8 +42,13 @@ const GLUE_PERIODS: readonly number[] = [
   428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226,
   214,
 ];
-/** The grid note of each table entry: c_1 (below C-0) up to C-3. */
-const GLUE_GRID_NOTES = GLUE_PERIODS.map(periodToGridNote);
+/** Every sound of the player, drums included, loops a wave of this many bytes. */
+export const GLUE_WAVE_BYTES = 32;
+/** Semitones from the name of a period to the pitch heard: one wave is one cycle, so period 428 sounds middle C. */
+export const GLUE_NOTE_SHIFT = audibleShift(GLUE_WAVE_BYTES);
+const glueNoteOfPeriod = (period: number): number => pitchToNoteValue(periodToPitch(period) + GLUE_NOTE_SHIFT);
+/** The grid note of each table entry, named by the pitch it sounds: C-1 up to C-5. */
+const GLUE_GRID_NOTES = GLUE_PERIODS.map(glueNoteOfPeriod);
 
 /** The grid note a stored byte plays, 97 for the note-off byte; 0 for a byte that is neither (rest, marker). */
 export function glueMonByteToNote(v: number): number {
@@ -94,7 +101,7 @@ export const GLUE_DRUMS: readonly { wave: string; period: number; step: number; 
 ];
 /** In a percussion song voices 1-3 are instruments 1-3 and the drum commands follow. */
 export const GLUE_FIRST_DRUM_INSTRUMENT = 4;
-const GLUE_DRUM_NOTES = GLUE_DRUMS.map((d) => periodToGridNote(d.period - d.step));
+const GLUE_DRUM_NOTES = GLUE_DRUMS.map((d) => glueNoteOfPeriod(d.period - d.step));
 const GLUE_DRUM_FIRST = 0xc8;
 
 /** The drum command (0..7) whose sound starts on a grid note, `prefer` if it is one of them; -1 when none does. */
@@ -140,7 +147,7 @@ export function glueMonCellRefusal(cell: TrackerCell, was: TrackerCell, voice: n
     return null;
   }
   if (note === GRID_NOTE_OFF) return null;
-  if (note && glueMonNoteToByte(note) === null) return 'this format plays the notes from the octave below C-0 up to C-3';
+  if (note && glueMonNoteToByte(note) === null) return 'this format plays the notes from C-1 up to C-5';
   if (instrument && !note) return 'an instrument needs a note on the same row';
   return instrument && instrument !== voice + 1 ? `voice ${voice + 1} always plays instrument ${voice + 1}` : null;
 }

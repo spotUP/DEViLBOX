@@ -39,8 +39,8 @@ describe('note off', () => {
     expect(syn.uadePatternLayout!.effectPatches!(0, 0, 0, { ...cell, note: 91 }).refusal).toMatch(/B-5/);
     expect(syn.uadePatternLayout!.effectPatches!(0, 0, 0, { ...cell, note: 72 }).refusal).toBeFalsy();
     const songs = ['gnu-song.glue', 'memphis.glue'].map((f) => parseGlueMonFile(read(`gluemon/${f}`).slice().buffer, f));
-    const refusals = songs.map((s) => s.uadePatternLayout!.effectPatches!(0, 0, 3, { ...cell, note: 97 }).refusal);
+    const refusals = songs.map((s) => s.uadePatternLayout!.effectPatches!(0, 0, 3, { ...s.patterns[0].channels[3].rows[0], note: 97 }).refusal);
     expect(refusals.some(Boolean)).toBe(true);
-    expect(songs[0].uadePatternLayout!.effectPatches!(0, 0, 0, { ...cell, note: 97 }).refusal).toBeFalsy();
+    expect(songs[0].uadePatternLayout!.effectPatches!(0, 0, 0, { ...songs[0].patterns[0].channels[0].rows[0], note: 97 }).refusal).toBeFalsy();
   });
 });

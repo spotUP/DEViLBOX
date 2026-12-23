@@ -18,6 +18,7 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 import { DEFAULT_SUNVOX } from '@/types/instrument/defaults';
 import { markSelfSavedSunVoxPatch } from './selfSavedPatches';
 import { setSunVoxSongGraph } from './songNoteRoutes';
+import { sunVoxNoteForKey } from '@/lib/song/sunvoxTimeline';
 
 /** Shared song-mode handle: all SunVoxModularSynth instances for the same song reuse this */
 let _sharedSongHandle = -1;
@@ -531,7 +532,7 @@ export class SunVoxModularSynth implements DevilboxSynth {
     else midiNote = 60;
 
     const vel = Math.max(1, Math.min(128, Math.round((velocity ?? 1) * 127) + 1));
-    this.engine.noteOn(this._handle, this._noteTargetSvId, midiNote, vel, time);
+    this.engine.noteOn(this._handle, this._noteTargetSvId, sunVoxNoteForKey(midiNote), vel, time);
   }
 
   triggerRelease(_note?: string | number, time?: number): void {

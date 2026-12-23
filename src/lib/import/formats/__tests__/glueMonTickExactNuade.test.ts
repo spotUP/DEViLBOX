@@ -102,8 +102,8 @@ describe('GlueMon: the pattern grid is what the player plays', () => {
 
   const NONE = { note: 0, instrument: 0 };
   it.each<[string, Array<[number, number, Partial<TrackerCell>]>]>([
-    [GNU, [[0, 1, { note: 25, instrument: 1 }], [0, 3, { note: 97, instrument: 0 }], [1, 2, { note: 37, instrument: 2 }], [2, 5, { note: -11, instrument: 3 }], [3, 7, { note: 30, instrument: 4 }], [3, 0, NONE]]],
-    [MEMPHIS, [[0, 1, { note: 25, instrument: 1 }], [1, 2, NONE], [2, 5, { note: 97, instrument: 0 }], ...GLUE_DRUMS.map((_, i): [number, number, Partial<TrackerCell>] => [3, i + 2, { instrument: i + 4 }]), [3, 11, NONE]]],
+    [GNU, [[0, 1, { note: 49, instrument: 1 }], [0, 3, { note: 97, instrument: 0 }], [1, 2, { note: 61, instrument: 2 }], [2, 5, { note: 14, instrument: 3 }], [3, 7, { note: 54, instrument: 4 }], [3, 0, NONE]]],
+    [MEMPHIS, [[0, 1, { note: 49, instrument: 1 }], [1, 2, NONE], [2, 5, { note: 97, instrument: 0 }], ...GLUE_DRUMS.map((_, i): [number, number, Partial<TrackerCell>] => [3, i + 2, { instrument: i + 4 }]), [3, 11, NONE]]],
   ])('%s: typed and cleared cells are exported, reload as typed, and the player plays them', async (name, edits) => {
     const original = load(name);
     const song = parse(original, name);
@@ -130,14 +130,14 @@ describe('GlueMon: the pattern grid is what the player plays', () => {
     const why = (ch: number, cell: Partial<TrackerCell>) => layout.effectPatches!(0, 0, ch, { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, ...cell }).refusal;
     expect(why(0, { effTyp: 12, eff: 0x20 })).toContain('no effects');
     expect(why(0, { volume: 0x20 })).toContain('no volume');
-    expect(why(0, { note: 25, instrument: 3 })).toContain('always plays instrument 1');
+    expect(why(0, { note: 49, instrument: 3 })).toContain('always plays instrument 1');
     expect(why(0, { instrument: 1 })).toContain('needs a note');
-    expect(why(0, { note: 60, instrument: 1 })).toContain('up to C-3');
+    expect(why(0, { note: 62, instrument: 1 })).toContain('up to C-5');
     expect(why(3, { note: 97 })).toContain('no note off');
     expect(why(3, { instrument: 2 })).toContain('4 to 11');
-    expect(why(3, { note: 60 })).toContain('no drum');
-    expect(why(0, { note: 25, instrument: 1 })).toBeNull();
-    expect(why(0, { note: 25 })).toBeNull();
+    expect(why(3, { note: 62 })).toContain('no drum');
+    expect(why(0, { note: 49, instrument: 1 })).toBeNull();
+    expect(why(0, { note: 49 })).toBeNull();
     expect(why(3, { instrument: 5 })).toBeNull();
   });
 });

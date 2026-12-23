@@ -229,9 +229,9 @@ describe('GlueMon keys', () => {
     const { song, bytes } = await load(GLUE, parseGlueMonFile);
     const rowFrames = song.initialSpeed * (RATE / 50);
     const cell = (pos: number, voice: number, row: number) => song.patterns[song.songPositions[pos]].channels[voice].rows[row];
-    expect(cell(0, 1, 14)).toMatchObject({ note: 10, instrument: 2 });
+    expect(cell(0, 1, 14)).toMatchObject({ note: 34, instrument: 2 });
     const wave = onset(stem(GLUE, 'gluemon', bytes, 1, 4)).slice(0, HEAD);
-    expect(likeness(wave, onset(await press(instrument(2), 10 + MIDI_OF_GRID_0, RATE)).slice(0, HEAD))).toBeGreaterThan(0.99);
+    expect(likeness(wave, onset(await press(instrument(2), 34 + MIDI_OF_GRID_0, RATE)).slice(0, HEAD))).toBeGreaterThan(0.99);
 
     expect(cell(6, 3, 9).instrument).toBe(6);
     const at = (6 * song.patterns[song.songPositions[0]].length + 9) * rowFrames;

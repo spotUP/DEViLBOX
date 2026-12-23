@@ -50,6 +50,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Reality AdLib Tracker 1 and 2 (`radFormat.ts`, 2026-12-23) | none in patterns; an instrument riff or a T effect takes the note as the riff's transposition | stored octave and note, octave * 12 + 1-12, 15 = note off; "last instrument again" shows the instrument the player starts, blank when it differs between plays; riffs are not in the grid |
 | Sound Images, Tony Williams (`tonyWilliamsGrid.ts`, fixed 2026-12-23) | transpose commands per voice (87) or for all voices | typed note = note byte + 13 (period 856, the first entry of the module's own table); `playTranspose` |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
+| GlueMon (`GlueMonParser.ts`, fixed 2026-12-23) | none | typed note; its 32-byte waves are named by the pitch they sound at (`audibleShift.ts`) |
 | CustomMade (`CustomMadeParser.ts`, 2026-12-17) | none: EXCEPTION, the voice-list entry transpose is baked into the cell (owner decision 2026-12-17: compiled driver with no editor, so the grid shows the heard note; layout `storeNote` / `playedNote` map it back to the track byte) | heard note = byte + 1 + transpose - $18 |
 
 Known gaps (2026-12-02): PreTracker shares one grid pattern between positions with equal tracks and transposes; a track

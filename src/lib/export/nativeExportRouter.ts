@@ -805,7 +805,7 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   // Ron Klaren (ronKlarenNoteIndex writes the period index, three octaves of which lie below period 856), and
   // Fred Gray (storeNote takes the shift between the stored byte and the note it plays), and
   // SynTracker (synTrackerNoteByte looks the note up in the player's period table, which holds that whole octave), and
-  // GlueMon (glueMonNoteToByte writes the index into the player's period table, which starts two octaves below period 856), and
+  // GlueMon (glueMonNoteToByte writes the index into the player's period table, which starts at C-1, and refuses a lower note by cell), and
   // Jesper Olsen (joEdit and joOldEdit write that same kind of index; the table reaches four octaves below), and
   // Delta Music 2 (noteToDm2Byte adds the player's two octaves back, so stored byte 13 is the note c_1), and
   // Voodoo Supreme (voodooByteFor looks the note up in the player's period table).

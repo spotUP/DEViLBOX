@@ -113,7 +113,7 @@ future-player/hybris.fp | 2
 game-music-creator/barbarian 2 title.gmc | 2
 gbs/airforce delta.gbs | 4
 general-digimusic/breakin's chipsong.gdm | 3
-gluemon/gnu-song.glue | 0
+gluemon/gnu-song.glue | 2
 goat-tracker-ultra/Jammer/$3LastNight_Jammer.sng | 4
 graoumf-tracker-2/gimmekuh.gt2 | 4
 gym/level1.gym | 4

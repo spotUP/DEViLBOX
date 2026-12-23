@@ -2,7 +2,8 @@
  * DigiBooster Pro, PTM, TCB Tracker and Face The Music grids saved before 2026-12-23 name every note 12
  * (DBM, PTM) or 36 (TCB, FTM) semitones above the note the module plays; Delta Music 2 grids show the file's
  * period index (24 above the pitch), and Sound Control 3.x grids a guess that also dropped two notes of every octave;
- * Sonix SNX and TINY grids show the file's note number (11 above the pitch). A saved song keeps its module
+ * Sonix SNX and TINY grids show the file's note number (11 above the pitch); GlueMon grids name the period, 24 below
+ * the pitch its 32-byte waves sound. A saved song keeps its module
  * bytes, so the old grid is told from a new one by comparing it with today's decode of those bytes: that
  * makes the step idempotent, and a grid that fits neither is left alone.
  */
@@ -12,9 +13,11 @@ import { isTCBTrackerFormat, decodeTCBTracker } from '@/lib/import/formats/TCBTr
 import { isFaceTheMusicFormat, parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
+import { isGlueMonFormat, parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
 import { dm2ByteToNote } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { encodeSoundControl3xCell, sc3xNoteToXm } from '@/engine/uade/encoders/SoundControlEncoder';
+import { GLUE_NOTE_SHIFT } from '@/engine/uade/encoders/GlueMonEncoder';
 import { gridToSonixNumber, sonixNumberToGrid } from '@/engine/uade/encoders/SonixMusicDriverEncoder';
 import { getCellFileOffset, type UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { hashCell } from '@/lib/song/gridBaseline';
@@ -44,20 +47,24 @@ interface SavedModule {
   move: (oldNote: number) => number;
   /** DBM / PTM: the samplers were built for ProTracker names and Amiga periods. */
   oldSamplers?: boolean;
+  /** The old grid used the octave below C-0 (negative note values). */
+  lowOctave?: boolean;
 }
 
 const noteAt = (song: TrackerSong, p: number, c: number, r: number): number => song.patterns[p]?.channels[c]?.rows[r]?.note ?? 0;
 
-/** The old names were all `shift` semitones too high. */
+/** The old names were all `shift` semitones too high (negative: too low). */
 function shifted(song: TrackerSong, shift: number): SavedModule {
   return {
     song,
     oldNote: (p, c, r) => {
       const pitch = noteValueToPitch(noteAt(song, p, c, r));
-      return pitch === null ? 0 : pitch + shift;
+      if (pitch === null) return 0;
+      return pitch + shift > 0 ? pitch + shift : pitchToNoteValue(pitch + shift);
     },
-    move: (n) => pitchToNoteValue(n - shift),
+    move: (n) => pitchToNoteValue((n < 0 ? noteValueToPitch(n) ?? n : n) - shift),
     oldSamplers: shift === 12,
+    lowOctave: shift < 0,
   };
 }
 
@@ -128,6 +135,7 @@ function decodeSaved(engine: ModuleNoteBytes): SavedModule | null {
         const song = parseFaceTheMusicFile(bytes, 'saved.ftm');
         return song && shifted(song, 36);
       }
+      if (isGlueMonFormat(bytes)) return shifted(parseGlueMonFile(bytes.buffer, 'saved.glue'), -GLUE_NOTE_SHIFT);
       if (isPTMFormat(bytes.buffer)) return shifted(decodePTM(bytes.buffer, 'saved.ptm'), 12);
       if (isTCBTrackerFormat(bytes.buffer)) return shifted(decodeTCBTracker(bytes.buffer, 'saved.tcb'), 36);
     } catch (e) {
@@ -177,7 +185,7 @@ export function migrateModuleNoteNames(
         if (isPitchedNote(fresh) && cell.instrument > 0 && cell.instrument === song.patterns[pi].channels[c].rows[r].instrument) cell.note = fresh;
       }
       // 97 was also the old name of a pitched note; the module says which one it is (the branch above).
-      else if (kept > 0 && kept !== 97) cell.note = move(kept);
+      else if ((kept > 0 || (kept < 0 && decoded.lowOctave)) && kept !== 97) cell.note = move(kept);
       for (const col of cell.extraNotes ?? []) {
         if (col.note && col.note !== 97 && !swapped.has(col.instrument || last[c])) col.note = move(col.note);
       }

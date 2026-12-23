@@ -4,7 +4,7 @@
  */
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { NuadeSongKeySynth, instrumentInModule, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
-import { GLUE_FIRST_DRUM_INSTRUMENT } from '@/engine/uade/encoders/GlueMonEncoder';
+import { GLUE_FIRST_DRUM_INSTRUMENT, GLUE_NOTE_SHIFT } from '@/engine/uade/encoders/GlueMonEncoder';
 import { isGlueMonFormat, isGlueMonPercussion, readGlueMonInstrument } from '@/lib/import/formats/GlueMonParser';
 
 /** The pattern command of the first drum (gluemon.c). */
@@ -17,12 +17,12 @@ export class GlueMonSynth extends NuadeSongKeySynth {
     standaloneUrl: '/data/songs/gluemon/memphis.glue',
   };
 
-  /** The C key routine takes a MIDI key as it is; a drum has one pitch. */
+  /** The C key routine takes the player's table index, which is the MIDI number of the period's name; a drum has one pitch. */
   protected override startKey(module: ArrayBuffer, midi: number): void {
     const bytes = new Uint8Array(module);
     const index = instrumentInModule(this.instrumentNumber - 1, (i) => readGlueMonInstrument(bytes, i) !== null);
     if (index === null) return;
     const drum = index + 1 - GLUE_FIRST_DRUM_INSTRUMENT;
-    NuadeEngine.getInstance().keyOn(drum >= 0 && isGlueMonPercussion(bytes) ? FIRST_DRUM_COMMAND + drum : index, midi, this);
+    NuadeEngine.getInstance().keyOn(drum >= 0 && isGlueMonPercussion(bytes) ? FIRST_DRUM_COMMAND + drum : index, midi - GLUE_NOTE_SHIFT, this);
   }
 }
