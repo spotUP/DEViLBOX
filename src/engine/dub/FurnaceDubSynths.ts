@@ -7,17 +7,10 @@
  */
 import { DivCmd, FurnaceDispatchEngine } from '@/engine/furnace-dispatch/FurnaceDispatchEngine';
 import {
-  CHIP_DUB_FAMILIES, heldCommands, heldNote, midiOfNoteByte, shotCommands,
+  CHIP_DUB_FAMILIES, chipSoundPeak, heldCommands, heldNote, midiOfNoteByte, shotCommands,
   type ChipCommand, type ChipDubFamily, type ChipDubSynths, type HeldSound, type ShotSound,
 } from './chipDubSynths';
 import { SID_SIREN_PRESETS } from './SIDDubSynths';
-import { generatedPeak } from './programmeReference';
-
-/** The programme-level entry each sound is measured against. */
-const MOVE_OF: Record<HeldSound | ShotSound, string> = {
-  siren: 'siren', oscBass: 'oscBass', crushBass: 'crushBass', ping: 'sonarPing', snare: 'noiseBurst',
-  subSwell: 'subSwell', radioRiser: 'radioRiser', subBooster: 'subHarmonic', slam: 'springSlam',
-};
 
 const IDLE_MS = 10_000;
 const SIREN_STEP_MS = 50;
@@ -133,7 +126,7 @@ export class FurnaceDubSynths implements ChipDubSynths {
   private setLevel(f: ChipDubFamily, sound: HeldSound | ShotSound): void {
     const out = this.engine.getOrCreateSharedGain();
     const ctx = this.engine.getNativeCtx();
-    if (out && ctx) out.gain.setTargetAtTime(generatedPeak(MOVE_OF[sound]) / f.peaks[sound], ctx.currentTime, 0.005);
+    if (out && ctx) out.gain.setTargetAtTime(chipSoundPeak(sound) / f.peaks[sound], ctx.currentTime, 0.005);
   }
 
   /** Send a sound's commands; whatever was still queued on its channels is dropped first. */

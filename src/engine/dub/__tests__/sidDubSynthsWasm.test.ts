@@ -8,14 +8,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { startWorklet, stereoOutputs } from '@/engine/__tests__/workletHarness';
 import { preprocessEmscriptenJS } from '@/engine/mame/mame-wasm-loader';
 import { GTUltraEngine } from '@/engine/gtultra/GTUltraEngine';
-import { SIDDubSynths } from '../SIDDubSynths';
-import { midiOfNoteByte } from '../chipDubSynths';
+import { SID_PEAKS, SIDDubSynths } from '../SIDDubSynths';
+import { chipSoundPeak, midiOfNoteByte, type HeldSound, type ShotSound } from '../chipDubSynths';
 
 const RATE = 48000;
 const BLOCK = 128;
 const clock = globalThis as unknown as { __workletClock: number };
 
-async function sid(): Promise<{ dub: SIDDubSynths; engine: GTUltraEngine; render: (seconds: number) => Float32Array }> {
+async function sid(): Promise<{ dub: SIDDubSynths; engine: GTUltraEngine; levels: number[]; render: (seconds: number) => Float32Array }> {
   clock.__workletClock = 0;
   const { proc } = await startWorklet('gtultra', 'GTUltra', (c) => preprocessEmscriptenJS(c, '/gtultra/'), 'GTUltra', true);
   const engine = Object.create(GTUltraEngine.prototype) as GTUltraEngine;
@@ -24,7 +24,8 @@ async function sid(): Promise<{ dub: SIDDubSynths; engine: GTUltraEngine; render
     context: { get currentTime() { return clock.__workletClock; } },
   });
   const dub = new SIDDubSynths();
-  Object.assign(dub, { engine });
+  const levels: number[] = [];
+  Object.assign(dub, { engine, _outputGain: { gain: { setTargetAtTime: (v: number) => { levels.push(v); } } } });
   (dub as unknown as { _setupInstruments(): void })._setupInstruments();
   const render = (seconds: number): Float32Array => {
     const blocks = Math.ceil((seconds * RATE) / BLOCK);
@@ -37,7 +38,7 @@ async function sid(): Promise<{ dub: SIDDubSynths; engine: GTUltraEngine; render
     }
     return out;
   };
-  return { dub, engine, render };
+  return { dub, engine, levels, render };
 }
 
 /** Fundamental by autocorrelation, 12 Hz to 2 kHz; 0 for silence. */
@@ -80,5 +81,51 @@ describe('SID dub sounds play the pitch the other chips play', () => {
       console.log(`[sid-dub] ${name} ${hz.toFixed(2)} Hz, others ${want.toFixed(2)} Hz, peak ${peak.toFixed(3)}`);
       expect(Math.abs(12 * Math.log2(hz / want))).toBeLessThan(1);
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('SID dub sounds are loud enough to hear over a C64 song', () => {
+  /** Render while the siren's sweep timer runs. */
+  const play = (render: (s: number) => Float32Array, seconds: number): Float32Array[] =>
+    Array.from({ length: Math.round(seconds * 20) }, () => { const a = render(0.05); vi.advanceTimersByTime(50); return a; });
+  const peakOf = (parts: Float32Array[]): number => parts.reduce((m, a) => a.reduce((x, v) => Math.max(x, Math.abs(v)), m), 0);
+
+  it.each<[HeldSound | ShotSound, (d: SIDDubSynths) => void]>([
+    ['siren', (d) => { d.startSiren(); }], ['oscBass', (d) => { d.startOscBass(); }], ['crushBass', (d) => { d.startCrushBass(); }],
+    ['ping', (d) => d.firePing(undefined, 200)], ['snare', (d) => d.fireSnare()], ['subSwell', (d) => d.fireSubSwell(undefined, 400)],
+    ['radioRiser', (d) => d.fireRadioRiser(1200)], ['subBooster', (d) => d.fireSubBooster(0x5d, 120)], ['slam', (d) => d.fireSlam(250)],
+  ])('%s leaves the output at its level against the music', async (sound, fire) => {
+    vi.useFakeTimers();
+    try {
+      const { dub, levels, render } = await sid();
+      dub.fireSnare(20); // the chip's volume switches on with a click at its first sound
+      render(1.5);
+      fire(dub);
+      if (sound === 'siren' || sound === 'oscBass' || sound === 'crushBass') play(render, 0.3); // its attack
+      const peak = peakOf(play(render, 1.6));
+      console.log(`[sid-dub] ${sound} peak ${peak.toFixed(3)}`);
+      expect(peak / SID_PEAKS[sound]).toBeGreaterThan(0.8);
+      expect(peak / SID_PEAKS[sound]).toBeLessThan(1.25);
+      expect(levels.at(-1)! * SID_PEAKS[sound]).toBeCloseTo(chipSoundPeak(sound), 5);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('the siren sounds without gaps while it sweeps', async () => {
+    vi.useFakeTimers();
+    try {
+      const { dub, render } = await sid();
+      dub.startSiren();
+      play(render, 0.2);
+      const rms = play(render, 1.5).map((a) => Math.sqrt(a.reduce((x, v) => x + v * v, 0) / a.length));
+      expect(Math.min(...rms) / Math.max(...rms)).toBeGreaterThan(0.7);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('the slam is as loud as the WebAudio slam, not a quarter of it', () => {
+    expect(chipSoundPeak('slam')).toBeCloseTo(0.14, 5); // no music: presence 0.14 of full scale
+  });
+
+  it('the bass is as loud as the resonant WebAudio bass', () => {
+    expect(chipSoundPeak('oscBass')).toBeGreaterThan(0.2); // no music: 0.05 before the resonance
   });
 });

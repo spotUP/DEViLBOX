@@ -14,6 +14,9 @@
  */
 
 import { AudioDataBus } from '@/engine/vj/AudioDataBus';
+import { isRecordSpinning } from '@/lib/dub/vinylLevel';
+import { useDJStore } from '@/stores/useDJStore';
+import { useTransportStore } from '@/stores/useTransportStore';
 import {
   smoothProgrammeLevel,
   generatedPeakFor,
@@ -24,11 +27,21 @@ import {
 /** Minimum gap between samples. Four a second is plenty for a reference. */
 const SAMPLE_INTERVAL_MS = 250;
 
+/** Is there music to measure? A dub sound's own tail after a stop is not the programme. */
+function musicPlays(): boolean {
+  return isRecordSpinning(
+    useTransportStore.getState().isPlaying,
+    Object.values(useDJStore.getState().decks).some((d) => d.isPlaying),
+  );
+}
+
 let _level: ProgrammeLevel | null = null;
 let _lastSampleMs = -Infinity;
 
 /**
- * The current programme level, sampled at most four times a second.
+ * The current programme level, sampled at most four times a second and only
+ * while music plays; after a stop it stays at the level of that music. DubBus
+ * calls this on its trim watch, so a press finds a settled reading.
  *
  * Returns the smoothed reading rather than the instantaneous one: programme
  * level moves constantly, and a reference that followed every frame would make
@@ -37,7 +50,7 @@ let _lastSampleMs = -Infinity;
  */
 export function getProgrammeLevel(): ProgrammeLevel {
   const now = performance.now();
-  if (now - _lastSampleMs >= SAMPLE_INTERVAL_MS) {
+  if (now - _lastSampleMs >= SAMPLE_INTERVAL_MS && musicPlays()) {
     _lastSampleMs = now;
     try {
       const bus = AudioDataBus.getShared();

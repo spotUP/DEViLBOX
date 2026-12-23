@@ -3021,8 +3021,10 @@ export class DubBus {
     if (this._chipSynthsDisposed) return;
     this._sidSynths ??= new SIDDubSynths();
     await this._sidSynths.init(this.context);
-    // Route SID synth output into the dub bus input chain
-    try { this._sidSynths?.output?.connect(this.input); } catch { /* already connected */ }
+    // Both ways into the bus, as the other chips: through the input alone the sounds are heard only as echo and spring
+    const output = this._sidSynths?.output;
+    output?.connect(this.input);
+    output?.connect(this.return_);
     this._sidSynthsLoaded = true;
   }
 
@@ -3080,7 +3082,7 @@ export class DubBus {
     if (this._sidSynths) {
       const output = this._sidSynths.output;
       if (output) {
-        try { output.disconnect(this.input); } catch { /* ok */ }
+        try { output.disconnect(this.input); output.disconnect(this.return_); } catch { /* ok */ }
       }
       // Don't dispose — keep the engine warm for quick re-enable
     }
@@ -5346,6 +5348,9 @@ export class DubBus {
     this._trimWatch = setInterval(() => {
       if (!this.masterInsertActive || this._disposed) { this._stopTrimWatch(); return; }
       try {
+        // Keep the reference for generated sounds current. Read only on a
+        // press, it was 0 at the first press and seconds behind after that.
+        getProgrammeLevel();
         // The ride is stepped HERE only. `_applyMasterTrim` also runs on every
         // settings write, and a slider drag would otherwise release the ride
         // as fast as it produced writes.

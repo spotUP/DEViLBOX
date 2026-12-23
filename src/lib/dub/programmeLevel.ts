@@ -247,6 +247,9 @@ export function smoothProgrammeLevel(
   if (!previous || !previous.valid) {
     return { rms: reading.rms, peak: reading.peak, lowShare, valid };
   }
+  // Silence says nothing about how loud the tune is. Following it down would
+  // leave a move pressed after a stop far too quiet to hear.
+  if (!valid) return previous;
   const rising = reading.peak > previous.peak;
   const alpha = rising ? 0.3 : 0.05;
   return {
@@ -254,7 +257,7 @@ export function smoothProgrammeLevel(
     peak: previous.peak + (reading.peak - previous.peak) * alpha,
     // The spectral balance of a tune moves slowly; follow it slowly.
     lowShare: previous.lowShare + (lowShare - previous.lowShare) * 0.05,
-    valid: valid || previous.valid,
+    valid,
   };
 }
 

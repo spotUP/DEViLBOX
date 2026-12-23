@@ -566,6 +566,19 @@ describe('knobs the snapshot walker cannot show, read at their consumer', () => 
     expect(await run('dub-siren-foghorn')).toEqual([{ preset: 'classic', note: undefined }]);
   });
 
+  it('the SID sounds reach the dry return as well as the echo, and SID mode off unplugs both', async () => {
+    const rig = await withBus({});
+    const p = priv(rig.bus);
+    const output = rig.ctx.createGain();
+    const on = vi.spyOn(output, 'connect');
+    const off = vi.spyOn(output, 'disconnect');
+    p._sidSynths = { output, isReady: true, init: async () => undefined, dispose: () => undefined };
+    await rig.bus.enableSIDMode();
+    expect(on.mock.calls.map((c) => c[0] as unknown)).toEqual([p.input, p.return_]);
+    rig.bus.disableSIDMode();
+    expect(off.mock.calls.map((c) => c[0] as unknown)).toEqual([p.input, p.return_]);
+  });
+
   it('every generated sound goes to the chip of the loaded song, and to WebAudio while that chip is not ready', async () => {
     const { registerFormatStore } = await import('@stores/storeAccess');
     const song = { sourceFileName: 'break the box.mod' as string | null, songFormat: 'MOD', editorMode: 'classic' };

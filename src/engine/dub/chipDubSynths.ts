@@ -11,6 +11,8 @@ import { FurnaceDispatchPlatform as P } from '@/engine/furnace-dispatch/platform
 import { encodeFurnaceInstrument } from '@lib/export/FurnaceInstrumentEncoder';
 import type { FurnaceConfig, FurnaceOperatorConfig } from '@/types/instrument';
 import type { SIDSirenPreset } from './SIDDubSynths';
+import { generatedPeak } from './programmeReference';
+import { SILENT_PROGRAMME_PEAK } from '@/lib/dub/programmeLevel';
 
 /** The sounds the dub deck generates. Notes are bytes, 0x60 = C-2 on every chip. */
 export interface ChipDubSynths {
@@ -82,6 +84,22 @@ export interface ChipDubFamily {
   /** Output peak of each sound at full volume, before the deck's level gain. Measured by chipDubSynthsWasm.test.ts. */
   peaks: Record<HeldSound | ShotSound, number>;
   upload(to: ChipUploads, platform: number): void;
+}
+
+/** The programme-level entry each sound is measured against. */
+const MOVE_OF: Record<HeldSound | ShotSound, string> = {
+  siren: 'siren', oscBass: 'oscBass', crushBass: 'crushBass', ping: 'sonarPing', snare: 'noiseBurst',
+  subSwell: 'subSwell', radioRiser: 'radioRiser', subBooster: 'subHarmonic', slam: 'springSlam',
+};
+
+/** The peak a chip sound plays at against the music, as its WebAudio sound in DubBus does. */
+export function chipSoundPeak(sound: HeldSound | ShotSound): number {
+  const peak = generatedPeak(MOVE_OF[sound]);
+  // slamSpring plays its presence over the silent-programme peak: 0.14 was set by ear with that factor in.
+  if (sound === 'slam') return peak / SILENT_PROGRAMME_PEAK;
+  // startOscBass: the 18 dB resonance on a saw's fundamental (2/pi) raises the peak 5 times, then the soft clip holds it.
+  if (sound === 'oscBass') return 0.4 * Math.tanh(2.5 * 5.06 * peak);
+  return peak;
 }
 
 // ── Patches ─────────────────────────────────────────────────────────────────

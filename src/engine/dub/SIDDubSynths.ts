@@ -9,9 +9,10 @@
  *   Ch 1: Hold-style bass (oscBass, crushBass)
  *   Ch 2: One-shots (ping, snare, subSwell, riser)
  *
- * Output connects to DubBus.input so echo + spring process the sound.
+ * Output connects to DubBus.input (echo + spring) and to DubBus.return_ (dry).
  */
 
+import { chipSoundPeak, type HeldSound, type ShotSound } from './chipDubSynths';
 import { GTUltraEngine } from '../gtultra/GTUltraEngine';
 
 // SID waveform | gate bit (bit 0 = gate on)
@@ -96,6 +97,11 @@ const INSTRUMENTS: Record<number, [number, number, number]> = {
   [INST.STAB]:             [PULSE_GATE,  adsr(0, 6),   adsr(0, 0)],    // 204ms decay — short staccato stab
 };
 
+/** Peak of each deck sound at the engine output, measured from the WASM (sidDubSynthsWasm.test.ts); a held sound after its attack. */
+export const SID_PEAKS: Record<HeldSound | ShotSound, number> = {
+  siren: 0.210, oscBass: 0.208, crushBass: 0.212, ping: 0.295, snare: 0.290, subSwell: 0.164, radioRiser: 0.221, subBooster: 0.189, slam: 0.352,
+};
+
 // ── Siren presets ─────────────────────────────────────────────────────────────
 // Each preset defines: instrument, base note, sweep range, and sweep rate.
 // Selected via setSirenPreset() — auto-dub and UI can cycle through these.
@@ -136,7 +142,7 @@ export class SIDDubSynths {
     this._ready = new Promise(resolve => { this._readyResolve = resolve; });
   }
 
-  /** The GainNode to connect to DubBus.input. Available after init(). */
+  /** The GainNode to connect to DubBus.input and DubBus.return_. Available after init(). */
   get output(): GainNode | null {
     return this._outputGain;
   }
@@ -160,7 +166,7 @@ export class SIDDubSynths {
     try {
       // Create a gain node to tap the engine output before it reaches DubBus
       this._outputGain = audioCtx.createGain();
-      this._outputGain.gain.value = 0.7; // SID is hot — pull back slightly
+      this._outputGain.gain.value = 0.7; // until the first sound sets its own level
 
       this.engine = new GTUltraEngine(audioCtx, {
         onReady: () => {
@@ -241,6 +247,12 @@ export class SIDDubSynths {
     return SID_SIREN_PRESETS;
   }
 
+  /** Level the next sound against the music, as the other chips do. */
+  private _setLevel(sound: HeldSound | ShotSound): void {
+    if (!this.engine || !this._outputGain) return;
+    this._outputGain.gain.setTargetAtTime(chipSoundPeak(sound) / SID_PEAKS[sound], this.engine.currentTime, 0.005);
+  }
+
   // ── Siren: Sweeping waveform ─────────────────────────────────────────
   /**
    * Start a dub siren using the active preset. The stepped frequency is
@@ -254,6 +266,7 @@ export class SIDDubSynths {
     if (!engine) {
       return () => {};
     }
+    this._setLevel('siren');
 
     const p = this._sirenPreset;
     const bn = baseNote ?? p.baseNote;
@@ -270,7 +283,8 @@ export class SIDDubSynths {
     this._sirenInterval = setInterval(() => {
       const offset = Math.sin(this._sirenPhase) * rn;
       const note = Math.round(bn + offset);
-      engine.playTestNote(CH_SIREN, gtNote(note), inst);
+      // Slide: a new key-on runs the SID's hard restart, which silenced the siren between the steps
+      engine.playTestNote(CH_SIREN, gtNote(note), inst, undefined, true);
       this._sirenPhase += step;
     }, 50);
 
@@ -287,6 +301,7 @@ export class SIDDubSynths {
   firePing(note = 0x80, durationMs = 500): void {
     const engine = this.engine;
     if (!engine) return;
+    this._setLevel('ping');
     const t = engine.currentTime;
     engine.playTestNote(CH_ONESHOT, gtNote(note), INST.PING, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
@@ -296,6 +311,7 @@ export class SIDDubSynths {
   fireSnare(durationMs = 200): void {
     const engine = this.engine;
     if (!engine) return;
+    this._setLevel('snare');
     const t = engine.currentTime;
     engine.playTestNote(CH_ONESHOT, 0x80, INST.SNARE, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
@@ -305,6 +321,7 @@ export class SIDDubSynths {
   startOscBass(note = 0x60): () => void {
     const engine = this.engine;
     if (!engine) return () => {};
+    this._setLevel('oscBass');
     engine.playTestNote(CH_BASS, gtNote(note), INST.OSC_BASS);
     return () => engine.releaseTestNote(CH_BASS);
   }
@@ -313,6 +330,7 @@ export class SIDDubSynths {
   startCrushBass(note = 0x60): () => void {
     const engine = this.engine;
     if (!engine) return () => {};
+    this._setLevel('crushBass');
     engine.playTestNote(CH_BASS, gtNote(note), INST.CRUSH_BASS);
     return () => engine.releaseTestNote(CH_BASS);
   }
@@ -321,6 +339,7 @@ export class SIDDubSynths {
   fireSubSwell(note = 0x60, durationMs = 2000): void {
     const engine = this.engine;
     if (!engine) return;
+    this._setLevel('subSwell');
     const t = engine.currentTime;
     engine.playTestNote(CH_ONESHOT, gtNote(note), INST.SUB_SWELL, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
@@ -330,6 +349,7 @@ export class SIDDubSynths {
   fireRadioRiser(durationMs = 3000): void {
     const engine = this.engine;
     if (!engine) return;
+    this._setLevel('radioRiser');
     const t = engine.currentTime;
     engine.playTestNote(CH_ONESHOT, 0x80, INST.RISER, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
@@ -397,6 +417,7 @@ export class SIDDubSynths {
   fireSubBooster(note = 0x50, durationMs = 120): void {
     const engine = this.engine;
     if (!engine) return;
+    this._setLevel('subBooster');
     const t = engine.currentTime;
     engine.playTestNote(CH_ONESHOT, gtNote(note), INST.SUB_BASS, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
@@ -412,6 +433,7 @@ export class SIDDubSynths {
   fireSlam(durationMs = 250): void {
     const engine = this.engine;
     if (!engine) return;
+    this._setLevel('slam');
     // Metal shang: short noise burst on CH_ONESHOT
     const t = engine.currentTime;
     engine.playTestNote(CH_ONESHOT, 0x80, INST.SNARE, t);
