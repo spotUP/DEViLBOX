@@ -11,6 +11,7 @@
  */
 import { getJingleEngine, STARTUP_JINGLE_URL } from '@engine/jingle/JingleEngine';
 import { injectMouthPatterns, teardownMouthPatterns } from '@engine/jingle/JinglePatterns';
+import { START_PUNCH_LINES } from '@/constants/startPunchLines';
 import { useCollaborationStore } from '@stores/useCollaborationStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useUIStore, type StartupJingleStage } from '@stores/useUIStore';
@@ -25,12 +26,34 @@ function currentPolicy() {
 let began = false;
 let gestureHandled = false;
 let loading: Promise<boolean> | null = null;
+let punchLineShown = false;
 
 /** Test hook: forget module state between tests. */
 export function resetStartupSequenceForTest(): void {
   began = false;
   gestureHandled = false;
   loading = null;
+  punchLineShown = false;
+}
+
+/** How long the start line stays before the field goes back to "All Right". */
+export const START_PUNCH_LINE_MS = 4000;
+
+/**
+ * One random line in the status field, once per page load, at the moment the
+ * user can see the field: when the app is shown with no start dialog over it
+ * (App.tsx, whenAppShown), or when the start dialog closes (closeStartDialog).
+ * Never over a message that is already there; any later message replaces it at
+ * once (setStatusMessage cancels the timer).
+ */
+export function showStartPunchLine(): void {
+  if (punchLineShown) return;
+  const ui = useUIStore.getState();
+  if (ui.modalOpen === 'tips' || ui.modalOpen === 'collab') return; // closeStartDialog shows it
+  punchLineShown = true;
+  if (ui.statusMessage !== 'All Right') return;
+  const line = START_PUNCH_LINES[Math.floor(Math.random() * START_PUNCH_LINES.length)];
+  ui.setStatusMessage(line, false, START_PUNCH_LINE_MS);
 }
 
 /** The one blocking dialog a start opens. */
@@ -87,6 +110,7 @@ export function openStartDialog(buildNumber: string): void {
 export function closeStartDialog(): void {
   void startStartupJingle();
   useUIStore.getState().closeModal();
+  showStartPunchLine();
 }
 
 /** True while song loads must wait: the jingle is pending or playing. */

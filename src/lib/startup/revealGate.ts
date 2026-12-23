@@ -62,11 +62,17 @@ function showApp(missed: string[]): void {
   // Two frames: the last report's own paint (a worker frame, a resolved chunk) lands first.
   requestAnimationFrame(() => requestAnimationFrame(() => {
     document.getElementById('root')?.classList.remove('boot-hidden');
+    appShown();
     const boot = document.getElementById('boot-screen');
     // A held boot screen (BootLook: audio still starting) stays up; BootLook fades it on release.
     if (boot && !boot.dataset.held) fadeOutBootScreen(boot);
   }));
 }
+
+let appShown: () => void = () => {};
+const appShownPromise = new Promise<void>((resolve) => { appShown = resolve; });
+/** Resolves when the app is no longer hidden behind the boot screen: the user can see it. */
+export function whenAppShown(): Promise<void> { return appShownPromise; }
 
 /** Fades the boot screen out and removes it. */
 export function fadeOutBootScreen(boot: HTMLElement): void {
