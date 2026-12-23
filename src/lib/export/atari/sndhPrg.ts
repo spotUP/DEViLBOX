@@ -127,15 +127,18 @@ export interface RunnerScreenMeta { title?: string; author?: string; year?: stri
  * `rateHz`. Also used by Quartet PSG (quartetPrg.ts), whose song file is its own driver with an SNDH-shaped entry table.
  * Text = runner + driver + player screen data (stPlayerScreen.ts); the runner moves the screen data past its stack
  * before driver init, since drivers keep buffers past the end of their file.
+ * `relocs`: driver offsets (even, ascending) of longs that hold a driver-relative address; they go into the GEMDOS
+ * relocation table, so TOS adds the load address. Empty for position-independent drivers.
  */
-export function packRunnerPrg(driver: Uint8Array, rateHz: number, d0: number, meta: RunnerScreenMeta = {}): Uint8Array {
+export function packRunnerPrg(driver: Uint8Array, rateHz: number, d0: number, meta: RunnerScreenMeta = {}, relocs: readonly number[] = []): Uint8Array {
   const title = meta.title ?? '';
   const author = meta.author ?? '';
   const message = romScrollText([title, author, meta.year ?? ''].filter(Boolean).join(' - ')) + '   ***   ';
   const screen = buildStScreen({ title, author, song: meta.song ?? 1, songs: meta.songs ?? 1, message });
   const datOff = STUB.length + driver.length + (driver.length & 1);
   const textLen = datOff + screen.data.length;
-  const prg = new Uint8Array(28 + textLen + 4);
+  const fixups = gemdosFixups(relocs.map((o) => STUB.length + o));
+  const prg = new Uint8Array(28 + textLen + fixups.length);
   const dv = new DataView(prg.buffer);
   dv.setUint16(0, 0x601a);
   dv.setUint32(2, textLen);
@@ -149,8 +152,28 @@ export function packRunnerPrg(driver: Uint8Array, rateHz: number, d0: number, me
   prg.set(driver, 28 + STUB.length);
   prg.set(screen.data, 28 + datOff);
   dv.setUint32(10, SNDH_WORK_BSS); // ph_blen; ph_slen (14) stays 0, or TOS looks for the relocation table past the file
-  // Header symbol length, flags and the relocation long stay 0.
+  for (const o of relocs) {
+    const at = 28 + STUB.length + o;
+    dv.setUint32(at, dv.getUint32(at) + STUB.length);
+  }
+  prg.set(fixups, 28 + textLen);
+  // Header symbol length and flags stay 0.
   return prg;
+}
+
+/** GEMDOS relocation table: the first fixup's text offset as a long, then byte steps (1 = 254 further, no fixup), 0 ends it. */
+function gemdosFixups(offsets: readonly number[]): Uint8Array {
+  if (offsets.length === 0) return new Uint8Array(4);
+  const first = offsets[0];
+  const out = [first >>> 24, (first >> 16) & 0xff, (first >> 8) & 0xff, first & 0xff];
+  for (let i = 1; i < offsets.length; i++) {
+    let step = offsets[i] - offsets[i - 1];
+    if (step <= 0 || step & 1) throw new Error('Relocations must be ascending and even.');
+    for (; step > 254; step -= 254) out.push(1);
+    out.push(step);
+  }
+  out.push(0);
+  return new Uint8Array(out);
 }
 
 /** An SNDH song is loaded. */

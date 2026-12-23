@@ -6,7 +6,7 @@
 // .prg hash has a recorded pass).
 // --quartet-psg: every song of every corpus .sqt -> packQuartetPsgPrg (the song's own original driver on the SNDH runner)
 // -> Hatari, results test-data/atari-st-quartet-psg-prg-check.json (key file#song). Pass = the SNDH pass minus (d).
-// --special-fx-st: every song of every position-independent corpus .doda -> packSpecialFxStPrg (the replay ripped with
+// --special-fx-st: every song of every corpus .doda -> packSpecialFxStPrg (the replay ripped with
 // the song on the SNDH runner) -> Hatari, results test-data/atari-st-special-fx-st-prg-check.json. Same verdict as
 // --quartet-psg. Builds the exporter refuses are listed as [REFUSED], not run.
 // --quartet: corpus Quartet ST .4v + bank -> packQuartetPrg (the real exporter, original player) -> Hatari. Pass = the

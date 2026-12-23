@@ -301,6 +301,8 @@ def main():
     asm += ['-DHIP7V_VOICES=1'] if player == 'JochenHippel-7V' else []
     asm += ['-DOKT_VOICES=1'] if player == 'Oktalyzer' else []
     asm += ['-DCOSO_VOICES=1'] if player == 'JochenHippel-CoSo' else []
+    # A DeliTracker custom module is its own player: the disk must run the slot, not a second copy of the staged song.
+    asm += ['-DUADE_CUSTOM=1'] if player == 'custom' else []
     needs_020 = {l.split('\t')[0] for l in open(MIN_CPU_TSV) if l.strip() and not l.startswith('#')}
     target = a.target or ('a1200' if player in needs_020 else 'a500')
     t = TARGETS[target]
@@ -400,6 +402,8 @@ SECTIONS {{
         else:
             s, n = re.subn(r'^UADE_MODULE_BYTES\s+equ\s+\d+', f'UADE_MODULE_BYTES       equ     {slot}', sizes_src, flags=re.M)
             assert n == 1, 'uade_sizes.i: no UADE_MODULE_BYTES line'
+            if player == 'custom':   # the slot is relocated as the player: room for the largest one, not the staged one
+                s = re.sub(r'^UADE_RELOC_BYTES\s+equ\s+\d+', f'UADE_RELOC_BYTES        equ     {slot}', s, flags=re.M)
             open(sizes, 'w').write(s + f'UADE_MODULE_LEN         equ     {len(mod)}\n')
             defs = []
         objs = []

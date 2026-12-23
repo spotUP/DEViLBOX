@@ -51,9 +51,9 @@ They were tallied for this table, not run again on today's code.
 | suntronic | 193 / 410 | template exists | SUN-Tronic disk; same caveat |
 | dave-lowe, sound-images, special-fx, quartet-psg, aprosys | 45, 33, 31, 4, 28 | template exists | same caveat |
 | ad-lib | 3,488 / 3,517 | open for about 1,430 | .rad, .a2m, .hsc, .lds, .d00, .cmf, .laa, .edl and .rol have a route. Next by count: amd 143, sci 104, sa2 75. raw 316 and imf 202 are register streams: excluded |
-| richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | open | no template was built yet. A 68k player exists for each in third-party/uade*/players (RichardJoseph, TSMPlayer, DaveLoweNew, ScottJohnston); build with third-party/amiga-adf/build_adf.py. The DaveLowe template takes `dl` songs only, not `.dln`. richard-joseph (.sng + .ins) and scott-johnston (.sjs + .smp) need the companion slot. scott-johnston .sid export refuses all 62 |
+| richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | templates built (rom5), see "rom12" for tsm and scott-johnston | Text from before rom5: no template was built yet. A 68k player exists for each in third-party/uade*/players (RichardJoseph, TSMPlayer, DaveLoweNew, ScottJohnston); build with third-party/amiga-adf/build_adf.py. The DaveLowe template takes `dl` songs only, not `.dln`. richard-joseph (.sng + .ins) and scott-johnston (.sjs + .smp) need the companion slot. scott-johnston .sid export refuses all 62 |
 | quartet-st | 538 / 863 | not re-examined | - |
-| special-fx-st | 35 / 37 | partly | 22 .doda files keep variables at fixed game addresses |
+| special-fx-st | 36 / 37 | done for the YM part, see "rom12" | all 36 .doda files export; sampled drums are not in the rips |
 | nsf, nsfe, nintendo-sound-format as cartridge | 15,188, 331, 3,637 | closed, with refusals | 898858f89e, see "NSF cartridge" |
 | vgm, s98, gym, gbs, hes, spc, kss, ym | - | not possible | rips and register logs: no song data for a driver |
 | Furnace: ESFM, Virtual Boy, OPL, MSX, OPZ, X16, AY8930, 2600, WonderSwan, Lynx, OPM, X68000, PC-98, VIC-20, YMZ280B | 39, 33, 20, 12, 12, 10, 8, 6, 6, 5, 5, 5, 4, 2, 2 | open | each needs a new target: owner decision |
@@ -197,7 +197,7 @@ Next: the sweep command in section rom7. Failures again: add `--failed --only <n
 
 **ZX PT3** (`tools/zx-pt3-check.ts`, all rows current). Pass: AY-3-8910_Jam, AyMate, Flat Wave Society, cardboardmywater, demoscenetypebeat, vibe_zone, remark_music, Second_Addition. Fail:
 
-- Drifting in Colour: off pitch 168 of 949, 10 of 1,253, 195 of 1,394 (before 220 of 905, 151 of 1,282, 98 of 1,176). Channel 3 has more off-pitch frames than before (8.3% to 14.0%); channels 1 and 2 improved. Cause of the channel 3 rise not traced.
+- Drifting in Colour: off pitch 168 of 949, 10 of 1,253, 195 of 1,394 (before 220 of 905, 151 of 1,282, 98 of 1,176). Channel 3 has more off-pitch frames than before (8.3% to 14.0%); channels 1 and 2 improved. Cause of the channel 3 rise not traced. (Corrected in section rom9: the two rows were measured at different player rates; the exporter did not get worse on channel 3.)
 - Vectrex_Torture: 296 of 1,434 on channel 1 (before 297); first at frame 1, 349.8 Hz expected, 277.1 Hz played.
 
 Second_Addition now fits on ZX (tape 21,224 bytes) because vibrato and E5 are dropped. Channel 1 is silent for 186 frames where the reference sounds, although the check says OK. `EXPECTED_REFUSAL` in `zx-pt3-check.ts` still lists the song and is out of date; not changed.
@@ -205,3 +205,154 @@ Second_Addition now fits on ZX (tape 21,224 bytes) because vibrato and E5 are dr
 **Vectrex PT3** (`tools/vectrex-pt3-check.ts`): 9 of 10 songs, 0 register differences over 3,012 ticks. Second_Addition is refused (23,857 bytes, one bank is 16,384), as decided on 15 December.
 
 `adfExport.test.ts` and `pt3Song.test.ts`: 122 of 122, run before Desire was published. Type-check not run by this agent.
+
+## rom9 (2026-12-22, uncommitted)
+
+**The four failing Amiga disks pass**, 12 s of Paula writes against UADE, `tools/adf-boot-check.py`:
+
+| Disk | Before | After | Cause |
+|---|---|---|---|
+| JesperOlsen | 4,628 of 4,630 differ, silent | 0 of 3,789 | The song needs `WantedTeam.bin`; the disk had no companion slot. Rebuilt with one (16,384 bytes) and published, only its manifest entry changed |
+| KrisHatlelid | 135 of 1,072 | 0 of 1,028 | Check fault. The note-off pair (volume 0, period 124) is written once or twice, depending on which interrupt comes first |
+| JasonBrooke | stopped before PLAY | 0 of 3,215 | Not reproduced. The emulator stopped answering its control socket; why is not known |
+| Jochen_Hippel_ST | timed out | 0 of 6,035 | Not reproduced; the log of the failing run was not found |
+
+JesperOlsen: the write count is lower than before because repeated equal periods are no longer counted. Two more songs were checked on the scratch copy of the same image: Georg Glaxo (0 of 6,109) and guldkornsexpressen (0 of 279). The second starts with a branch (bytes 60 00) and carries its own replay code, so `patchAdfSlot` in `adfExport.ts` gives it an empty companion; other songs still need `WantedTeam.bin`. The export was not run in the app.
+
+Changes to the check, both of which make it looser:
+
+- Periods are compared by value changes, as volumes already were. A changed number of repeated, equal period writes is no longer reported on any disk.
+- PreTracker is ticked by the vertical blank. The disk runs 313 lines per frame (20.032 ms), UADE 312 (19.97 ms). The check stretches UADE's times by 313/312 for the disks in `VBLANK_TICKED`, which holds PreTracker only. Before 2,684 of 4,210 differ, after 0 of 4,202.
+
+An emulator that stops answering is now `ERROR`, not `FAIL`, and is tried once more. PreTracker did this on 3 of 6 boots, with a machine load of 24 measured afterwards; the link with the load is not proven.
+
+**Sweep**: 30 disks in three runs. 28 passed at once, PreTracker after the change above, and Protracker4 was not compared because its song `pt4x_40.mod` is not in `public/data/songs`. Now 86 of 112 disks pass on their current image, 0 known failures, 26 have no comparison: Protracker4, SeanConnolly, SonicArranger, SonixMusicDriver, Sound-FX, SoundControl, SoundFactory, SoundImages, SoundMaster, SoundMon2.0, SoundPlayer, SoundProgrammingLanguage, Special-FX, SpeedySystem, SteveBarrett, SunTronic-V1.3, SynTracker, SynthPack, TCB_Tracker, TFMX-Pro, TheMusicalEnlightenment, TimFollin, TomyTracker, Tronic, VoodooSupremeSynthesizer, WallyBeben.
+
+**ZX PT3, Drifting in Colour**: the rise from 98 of 1,176 to 195 of 1,394 on channel 3 is not an exporter regression. Commit 00f4ebfcf7 (15 December) moved 60 Hz songs from a 50 Hz to a 60 Hz player, and the old row was measured at 50 Hz. Off-pitch frames per channel:
+
+| Exporter | Player | Channel 1 | Channel 2 | Channel 3 |
+|---|---|---|---|---|
+| 15 December | 50 Hz | 218 of 905 | 151 of 1,282 | 98 of 1,176 |
+| 15 December | 60 Hz | 148 of 949 | 13 of 1,253 | 195 of 1,394 |
+| Before rom8 (6fd9892792) | 60 Hz | 148 of 949 | 13 of 1,253 | 195 of 1,394 |
+| Now | 60 Hz | 168 of 949 | 10 of 1,253 | 195 of 1,394 |
+
+The module has no row cuts at all: it only fits without them (split 0). The song still fails. On channel 3 vibrato and slides are dropped at the PT3 limits (31 samples, 16 KB), so the pitch stays flat. rom8 did cost 20 frames on channel 1, through the rule in `glissando` that fits a slide to the first frame of the next row: the search then keeps more release tails (277 cut to 200) but drops more pitch macros (27 to 53) and shares more noise samples (18 to 103). Not changed: weighting those losses to suit this one song would be a fitted value.
+
+**ZX PT3, Second_Addition**: `zx-pt3-check.ts` now fails a channel that is silent for more than 5% of the frames where the reference sounds (`SILENT_FAIL_SHARE`), and `EXPECTED_REFUSAL` is empty. The committed exporter fails that check. Cause: a note at volume 0 was put on a one-frame silent sample or released, so a later volume rise without a new note stayed silent. `pt3Song.ts` now starts such a note on silent frames of its own sample's length and loop, and swaps the real sample back at the rise. Channel 1 silent frames 186 to 0 (sounding in both 364 to 550), module 15,862 to 15,863 bytes. With no free sample slot the note is still released, and the export lists it as a loss.
+
+All 10 songs run again with the new check and exporter: 8 pass; Drifting in Colour and Vectrex_Torture (296 of 1,434 on channel 1, unchanged) fail. The Vectrex export uses the same `pt3Song.ts`; its check was not run again.
+
+Tests: `pt3Song.test.ts` and `adfExport.test.ts` 126 of 126, `tools/test_adf_boot_check.py` 9 of 9. Type-check not run.
+
+## rom10 (2026-12-23, uncommitted)
+
+**Disks**: 112 of 112 pass on their current image (before 86, with 26 not compared). Of the 26, 22 passed as they were (Sound-FX on its second boot). Four needed work:
+
+- **Voodoo Supreme Synthesizer: the disk was wrong.** On an A500 one player tick took 3 frames (319 times) or 4 (9 times), so songs played at about a third of their speed. The disk is now built for the A1200, where each tick takes one frame: 0 of 4,201 writes differ (before 4,198 of 4,210). The export dialog reads the machine from the manifest and names the Amiga 1200.
+- **TimFollin: the check was wrong.** 0 of 953 writes differed, but the song ends at 11.86 s and the check wanted audio DMA after that.
+- **SoundImages: UADE is the odd one out.** The player writes the sample loop in the audio interrupt that follows a sample start. UADE left out 7 of 62 such writes in 12 s; the disk wrote all of them. Why UADE misses the interrupt is not traced.
+- **Protracker4: the reference was wrong.** UADE plays `pt4x_40.mod` with a player that does not know samples 32 to 40, so it leaves those notes out. The sweep now puts Virgill-mothership.mod on a scratch copy of the disk (`UADE_SONG`). The shipped disk's own song was checked by reading its pattern rows against the disk's log, not against a second player.
+
+Changes that make `tools/adf-boot-check.py` looser, and why the difference cannot be heard:
+
+| Rule | Disks | Why |
+|---|---|---|
+| `song_ended`: no audio DMA needed | any disk with 0 differing writes whose four volumes end at 0 in UADE | the recorded output is constant after the end |
+| `VBLANK_TICKED`: UADE times stretched by 313/312 | Voodoo added | PAL frame length; values and order are still compared |
+| `LOOP_REPEATS`: equal repeats of sample address and length ignored, also a leading 0 | Protracker4 | writing the same value again changes nothing; the 0 comes before the first note |
+| `LOST_LOOPS`: a loop write UADE lacks may be extra on the disk | SoundImages | allowed only when the next note starts before the sample reaches its loop; otherwise it still fails |
+
+A capture that gets less than its emulated time in four times that wall time is now `ERROR` and is tried again; it was compared as if complete (SoundImages, 789 of 1,087, at a machine load above 20).
+
+**DOS AdLib**: `public/dos/adlplay3.exe` (65,606 bytes, source `tools/dos-rad-player/a2mplay.cpp` with `-DTRACKERS`) plays 13 more file types: amd, xms, sa2, sat, dfm, cff, mad, bam, mkj, jbm, xsm, mtk, dmo. That is 391 more songs of the corpus. The song file itself goes into the program; nothing is captured. All 391, and 21 songs of the older types on the rebuilt `adlplay.exe` and `adlplay2.exe`, match native AdPlug over 3,000 ticks. This ran in the CPU harness (`verify/verify.sh`), not in DOSBox.
+
+Not added: `raw`, `rac` and SNGPlay `.sng` are register captures. `imf` (202 songs) is a stream of register writes as its own format: owner decision. `sci` (104), `ksm` (41) and AdLib Tracker `.sng` need a second file with the instruments. `xad` (9) and `s3m` with AdLib instruments (35) are not done.
+
+**Vectrex PT3**, rerun because `pt3Song.ts` changed: 9 of 10 songs have 0 differences over 3,012 ticks. Second_Addition is still refused, 23,858 bytes against 16,384 (before 23,857).
+
+Tests: `tools/test_adf_boot_check.py` 13 of 13, `dosRadExport.test.ts` and `adfExport.test.ts` pass, 112 templates up to date. Type-check not run.
+
+## rom11 (2026-12-23, uncommitted)
+
+**Vectrex PT3: the 16,384-byte refusal was not a cartridge limit.** `pt3Song.ts` applied the size of one ZX Spectrum 128 bank (`MODULE_CAP`) to every target. A plain Vectrex cartridge holds 32,768 bytes and the player takes 3,336, so 29,432 are free. No packing was needed. `furnaceToPt3` now takes the room as a parameter; the ZX tape keeps one bank and still refuses Second_Addition (owner decision of 15 December).
+
+| Song | Player + module before | Now | Register differences against the Z80 player |
+|---|---|---|---|
+| Second_Addition | refused (module 23,858 bytes) | 28,783 bytes | 0 over 12,012 ticks |
+| Drifting in Colour | 19,224 bytes | 25,240 bytes | 0 over 3,012 ticks |
+| the other 8 | unchanged | unchanged | 0 over 3,012 ticks |
+
+The Second_Addition module is now 25,447 bytes; the 23,858 of the refusal was already a build with parts left out to save room. The check compares the 6809 player with the Z80 player on the same module. It does not compare with Furnace. The conversion to PT3 still reports 9 kinds of loss for Second_Addition (envelope macros that change within a note, vibrato phase, effect 03, notes outside the PT3 range); these are PT3 limits, not size.
+
+Drifting in Colour gains: release tails cut 469 to 68, EC and ED effects (348) no longer lost. It pays for them with sample slots: noise periods shared with a neighbour 17 to 108, pitch macros dropped 24 to 53.
+
+A module over 16 KB does not fit the ZX bank, so the check's reference loads it at 0x9400, below the bank, and patches the address in the player (`zxReference` in `tools/vectrex-pt3-check.ts`). This is for the check only.
+
+**SoundImages: why UADE misses loop writes.** The driver turns the audio DMA on, then clears the pending audio interrupts three instructions later, then enables them (`move.w 14(a5),$96(a6)` ... `move.w d0,$9C(a6)`, `move.w 16(a5),$9A(a6)`). UADE raises the interrupt of a sample start at the next line start (`audio_handler` state 1 in `third-party/uade-3.05/src/audio.c`). When a line starts between the two writes, the driver clears that interrupt and the loop is never written.
+
+Proof: a scratch copy of `future basketball main.tw` with the clear moved before the DMA start. Starts without a loop write in 12 s: 7 of 62 before, 0 of 62 after. The same change adds writes to 5 of the 8 other songs measured (3 registers per recovered loop), and none to the remaining 3.
+
+The gap is in the driver, so a real Amiga could hit it as well. Which starts are lost depends on where in the line the player runs. The disk in the emulator lost none in 12 s; real hardware was not measured. UADE is not changed, and `LOST_LOOPS` stays.
+
+**AdLib DOS programs: Sierra (sci), Ken Silverman (ksm), XAD and Scream Tracker 3 (s3m) with AdLib instruments.** The program carries the song file and, where the format needs one, the instrument file, and runs AdPlug's player for the format on a real AdLib card. It is not a register capture. SCI plays in `adlplay.exe`; ksm, xad and s3m play in the new `adlplay4.exe` (65,606 bytes).
+
+- SCI needs `<first three letters>patch.003`. The import now carries it with the song. Without it the export stops with a message that names the file.
+- KSM needs `insts.dat`, which is in `public/dos`.
+
+Checked with `tools/dos-rad-player/verify/verify.sh` over 3,000 ticks, every OPL write against native AdPlug:
+
+| Format | Files | Equal | Refused by name |
+|---|---|---|---|
+| sci | 104 | 104 | 0 |
+| ksm | 41 | 41 | 0 |
+| xad | 9 | 9 | 0 |
+| s3m | 35 | 27 | 8 |
+| 8 older types | 40 | 40 | 0 |
+
+The 8 refused s3m files: 3 by Manwe also play samples. 4 by Bisqwit mark their AdLib instruments `SCRS` instead of `SCRI`, and AdPlug loads none of them. "(opl2) casements" has 0x0A where the header needs 0x1A, and its own text says "do not use AdPlug".
+
+The check first reported the 4 Bisqwit files as equal, because both sides had written nothing. `verify.sh` now fails a song when the reference writes nothing, and `assertS3m` in `dosRadExport.ts` refuses those files. No other song in the run had an empty log.
+
+Not run in DOSBox or on a real PC.
+
+## rom12 (2026-12-23, uncommitted)
+
+**1. SoundImages: closed, the driver is left as it is.** The order that loses starts in UADE (audio DMA on, clear the pending audio interrupts, then enable them) is code of the original game driver. It is inside each song file: the sequence is in 35 of 35 `.tw` files in `public/data/songs/sound-images`, and in neither `third-party/uade-3.05/players/SoundImages` nor the empty disk template `public/amiga-adf/SoundImages.adf`. The offset of the DMA word differs per rip (12, 14, 6 or 10 from a5). Changing it would change the original song's player. The disk loses 0 loop writes in 12 s in the emulator.
+
+**2. special-fx-st: the 22 refused `.doda` songs.** The route knew only the position-independent build of the driver. 21 of the refused rips use absolute addresses inside the game's memory, and Lost Patrol addresses its variables from a6. `specialFxStPrg.ts` now finds the entries of all three builds. The program carries a normal GEMDOS relocation table for the absolute ones (`packRunnerPrg(..., relocs)` in `sndhPrg.ts`), so the module is not moved to a game address at run time.
+
+- Proof: `tools/special-fx-st-check/check.mts` runs the original rip at its game address and the exported program side by side, and compares every YM write per tick. 122 of 122 songs in 36 of 36 files are equal over 6,000 ticks each (5,452,301 writes). Results: `test-data/special-fx-st-tick-check.json`.
+- `battlecommand.doda` cannot run on a 68000 as ripped: 13 entries of its command jump table are 2 bytes short. `specialFxStCommandTableRepair` corrects them. For this one file the comparison is against the repaired rip, not the raw one.
+- Six songs make stray reads through a null pointer. The original does the same, with the same count.
+- Limit: the games start sampled drums with Timer A. The sample data is not in any of the rips, so the program plays the YM part only.
+
+- Hatari: all 122 songs of all 36 files boot, call the driver at 50 Hz and write changing notes and volumes until the end of the check. Results: `test-data/atari-st-special-fx-st-prg-check.json`. Not run on a real ST.
+
+**3. `recordZxTap` is dead.** `src/lib/export/zx/zxTapCapture.ts` recorded the AY registers for songs that were not PT3. Commit 69ab9e9445 (2026-12-12) replaced it with `exportZxFurnaceAyTap`, which writes song data for the real PT3 player. `zxPt3TapExportWiring.test.ts` asserts that the export dialog does not use it. It is a register capture, so it is not wired again. The file is left in place.
+
+**4. tsm and scott-johnston already have a disk** (built by rom5). Paula writes against UADE, from `test-data/adf-boot-check.json` on the current images:
+
+| Format | Songs that build a disk | Disk song checked | Writes in 12 s | Differ |
+|---|---|---|---|---|
+| scott-johnston | 31 of 31 | one | 5,669 | 0 |
+| tsm | 60 of 64 | cust.ballblazer | 3,053 | 0 |
+
+The 4 tsm entries without a disk: paranoimia and paranoimia 2 are refused because `isSunTronicV13Format` does not recognise them, the instruments of strange are 244,160 bytes (the disk has room for 180,224), and `pseudo oops.cus` lies outside a song folder.
+
+**Every exported SunTronic V1.3 disk played the same song until this fix.** A V1.3 module is its own player. The template held the stock song ballblazer twice: as the player and in the module slot. The export replaces the slot only, but the disk ran the player copy. The stock disk matched UADE, so the check of the stock image could not show it. `uade_glue.s` now runs the module slot when the player is `custom` (`UADE_CUSTOM`, set by `build_adf.py`), and the second copy is gone.
+
+Paula writes of patched disks against UADE, new template (old template in brackets):
+
+| Song | Writes | Differ |
+|---|---|---|
+| paradroid, exported with its 6 instrument files | 1,646 in 6 s | 0 (not run) |
+| paranoimia 2 | 1,031 in 6 s | 0 (1,015) |
+| pseudo oops | 1,526 in 6 s | 0 (1,512) |
+| neuromancer (another custom module) | 904 in 6 s | 0 (898) |
+| paranoimia | 1,590 in 6 s | 4 (1,574) |
+| ballblazer, the stock image | 3,053 in 12 s | 0 |
+
+The 4 in paranoimia are periods of channel 3 at volume 0, before the first note of that channel, so they are silent. Where the values come from was not traced.
+
+All 112 templates were rebuilt. Only `SunTronic-V1.3.adf` changed; the other 111 are byte-identical and only their source hashes in the manifest are new. The other custom modules (neuromancer, bards tale, skyfox2) are still not offered as a disk, and the last two are larger than the 20,480 byte slot.

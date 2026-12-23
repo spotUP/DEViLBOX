@@ -656,7 +656,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   const sndhLoaded = atariStPrgAvailable(useFormatStore((s) => s.sndhFileData));
   const quartetStLoaded = quartetPrgAvailable(useFormatStore((s) => s.uadeEditableFileName), useFormatStore((s) => s.uadeCompanionFiles));
   const quartetPsgLoaded = quartetPsgPrgAvailable(useFormatStore((s) => s.uadeEditableFileName));
-  // Special FX ST: the .doda module's own ripped 68000 replay; builds with fixed game addresses are refused at export.
+  // Special FX ST: the .doda module's own ripped 68000 replay, relocated when it carries fixed game addresses.
   const specialFxStLoaded = specialFxStPrgAvailable(useFormatStore((s) => s.uadeEditableFileName));
   const atariStPrgOk = sndhLoaded || quartetStLoaded || quartetPsgLoaded || specialFxStLoaded;
   const [atariStPrgBusy, setAtariStPrgBusy] = useState(false);

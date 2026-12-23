@@ -182,7 +182,9 @@ UADE_FRAME = 313 / 312
 # only seen in its period and volume.
 LOOP_REPEATS = {"Protracker4.adf"}
 # UADE misses some audio interrupts right after a sample start (SoundImages: 7 of 62 in 12 s), and this player writes the loop in
-# that interrupt. An Amiga raises it each time. unheard_loops() lets such a write pass only while nobody can hear it.
+# that interrupt. The driver turns the DMA on and clears INTREQ three instructions later. UADE raises the interrupt at the next
+# line start; when that falls between the two writes, the driver clears it. The disk's emulator never hit that gap.
+# unheard_loops() lets such a write pass only while nobody can hear it.
 LOST_LOOPS = {"SoundImages.adf"}
 # Its own song (pt4x_40.mod, 40 samples) is one UADE cannot play: it leaves out the notes of samples 32 to 40. The sweep
 # puts an ordinary MOD on a scratch copy of the disk instead.

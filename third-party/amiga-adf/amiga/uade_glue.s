@@ -395,7 +395,11 @@ _uade_init_super:
         else
         move.l  #_uade_module_src,a0
         move.l  _uade_module_len,d7     ; DEViLBOX ADF: patchable length word, not the slot size
+        ifd     UADE_CUSTOM
+        move.l  a0,d6                   ; a DeliTracker custom module is its own player: run the patched slot
+        else
         move.l  #_uade_player_src,d6
+        endc
         endc
         move.l  _uade_mod_base(pc),a1
         ; Bounds check: FAIL LOUDLY rather than silently overrun the arena.
@@ -2994,7 +2998,9 @@ _uade_lowmem_save:      ds.b UADE_MSG_END-$100
 ; a playlist build never tries to open a file that mode does not produce.
 _uade_player_src:
         ifnd    UADE_SONG_COUNT
+        ifnd    UADE_CUSTOM
         incbin  "current.uadeplayer"
+        endc
         endc
         even
 ; DEViLBOX ADF: the real module length. UADE_MODULE_BYTES is the slot size

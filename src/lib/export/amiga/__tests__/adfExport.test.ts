@@ -252,6 +252,19 @@ describe('templates for Dave Lowe New, Sound Player, Richard Joseph and SunTroni
     expect(r.template).toBe('SunTronic-V1.3');
     expect(Buffer.from(r.data.subarray(t.nameDiskOffset, t.nameDiskOffset + 9)).toString('latin1')).toBe('n-chord.x');
   });
+  it('a SunTronic V1.3 disk holds no code of the stock song, which would play instead of the exported one', () => {
+    const stock = Buffer.from(song('tsm/ballblazer/cust.ballblazer')), other = song('tsm/paranoimia/cust.paranoimia');
+    const e = manifest.templates['SunTronic-V1.3'], t = Buffer.from(tpl(e.adf));
+    const out = Buffer.from(patchAdfSlot(tpl(e.adf), e, other, [{ name: 'none', data: new Uint8Array(2) }]));
+    const chunks: Buffer[] = [];
+    for (let i = 0; i + 64 <= stock.length; i += 64) {
+      const c = stock.subarray(i, i + 64);
+      if (new Set(c).size > 24 && !Buffer.from(other).includes(c)) chunks.push(c);
+    }
+    expect(chunks.length).toBeGreaterThan(5);
+    expect(chunks.filter((c) => !t.includes(c))).toHaveLength(0);
+    expect(chunks.filter((c) => out.includes(c))).toHaveLength(0);
+  });
 });
 
 describe('companion file table (Sonix: every .instr / .ss on one disk)', () => {
