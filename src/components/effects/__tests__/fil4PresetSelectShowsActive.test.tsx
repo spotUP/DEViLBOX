@@ -6,7 +6,7 @@
  * <select> that reset to its placeholder after applying (ledger L24).
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, screen } from '@testing-library/react';
+import { act, render, fireEvent, cleanup, screen } from '@testing-library/react';
 import React from 'react';
 import type { Fil4Params } from '@/engine/effects/Fil4EqEffect';
 
@@ -62,5 +62,19 @@ describe('Fil4EqPanel preset select', () => {
     expect(effect.params.hp).toMatchObject({ enabled: true, freq: 300 });
     expect(effect.params.ls.gain).toBe(-24);
     expect(screen.getByTitle(/Apply an EQ preset/).textContent).toBe('Telephone');
+  });
+
+  it('a band switch writes the effect outside rendering, and two edits at once both count', { timeout: 30000 }, async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const effect = fakeEffect();
+    const { Fil4EqPanel } = await import('../Fil4EqPanel');
+    render(React.createElement(React.StrictMode, null,
+      React.createElement(Fil4EqPanel, { effect: effect as unknown as import('@/engine/effects/Fil4EqEffect').Fil4EqEffect })));
+    const [highPass, lowShelf] = screen.getAllByText('OFF');
+    act(() => { highPass.click(); lowShelf.click(); });
+    expect(screen.getAllByText('ON')).toHaveLength(2);
+    expect([effect.params.hp, effect.params.lp, effect.params.ls, effect.params.hs, ...effect.params.p].filter((b) => b.enabled)).toHaveLength(2);
+    expect(errors.mock.calls.filter(([m]) => String(m).includes('Cannot update a component'))).toEqual([]);
+    errors.mockRestore();
   });
 });

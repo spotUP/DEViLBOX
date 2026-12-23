@@ -95,6 +95,7 @@ import {
   removeEffectFromList,
   reorderEffectsList,
   applyEffectUpdates,
+  withUniqueEffectIds,
 } from './instrument/effectsChainOps';
 import {
   getInitialConfig,
@@ -414,6 +415,10 @@ const MONO_SYNTH_TYPES = new Set([
   'MAMECM3394', 'MAMETMS36XX', 'MAMESN76477',
   'MAMEUPD931', 'MAMEUPD933',
 ]);
+
+/** Ids of the effects on every instrument but `id`: a chain that lands on `id` must not share one. */
+const effectIdsBeside = (instruments: readonly InstrumentConfig[], id: number): Set<string> =>
+  new Set(instruments.filter((i) => i.id !== id).flatMap((i) => (i.effects ?? []).map((e) => e.id)));
 
 /**
  * A complete instrument config from a partial one: defaults merged in,
@@ -967,6 +972,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const retyped = get().instruments.find((inst) => inst.id === id);
       if (updates.synthType && retyped && updates.synthType !== retyped.synthType && refuseSynth(updates.synthType)) return;
       if (updates.name && updates.name !== retyped?.name) updates = { ...updates, name: capName(updates.name) };
+      if (updates.effects) updates = { ...updates, effects: withUniqueEffectIds(updates.effects as EffectConfig[], effectIdsBeside(get().instruments, id)) };
       // A native setBfree preset is the instrument's setbfree config: the editor and later knob moves read it from there.
       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
       if (bfreePreset) {
@@ -1363,6 +1369,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       set((state) => {
         const newInstrument = buildInstrumentConfig(newId, config);
+        newInstrument.effects = withUniqueEffectIds(newInstrument.effects ?? [], effectIdsBeside(state.instruments, newId));
         state.instruments.push(newInstrument);
         state.currentInstrumentId = newId;
       });
@@ -1410,6 +1417,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
             finalConfig.monophonic = true;
           }
         }
+
+        if (finalConfig.effects) finalConfig.effects = withUniqueEffectIds(finalConfig.effects, effectIdsBeside(state.instruments, finalConfig.id));
 
         // Check if instrument with this ID already exists
         const existing = state.instruments.find((i) => i.id === finalConfig.id);
@@ -1528,6 +1537,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const cloned: InstrumentConfig = structuredClone(original);
         cloned.id = newId;
         cloned.name = capName(`${original.name} (Copy)`);
+        cloned.effects = withUniqueEffectIds(cloned.effects ?? [], effectIdsBeside(state.instruments, newId));
         const at = state.instruments.findIndex((i) => i.id === newId);
         if (at >= 0) state.instruments[at] = cloned; else state.instruments.push(cloned);
         state.currentInstrumentId = newId;
@@ -1998,6 +2008,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
           Object.assign(instrument, preset.config);
           instrument.id = targetInstrumentId; // Preserve the ID
           if (preset.config.name) instrument.name = capName(preset.config.name);
+          if (preset.config.effects) instrument.effects = withUniqueEffectIds(preset.config.effects as EffectConfig[], effectIdsBeside(state.instruments, targetInstrumentId));
         }
       });
 
@@ -2054,6 +2065,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       // Migrate old instruments (backward compatibility)
       // Also fix any out-of-range IDs (e.g. Date.now() timestamps from older versions)
       const usedIds = new Set<number>();
+      const effectIds = new Set<string>();
       const migratedInstruments = newInstruments.map(inst => {
         // Ensure complete config for the synthType
         const completeInst = ensureCompleteInstrumentConfig(inst);
@@ -2085,11 +2097,11 @@ export const useInstrumentStore = create<InstrumentStore>()(
           // Sampler = sample, everything else = synth
           type: inst.type || (inst.synthType === 'Sampler' ? 'sample' as const : 'synth' as const),
           // Migrate old effects without category field
-          effects: inst.effects?.map(effect => ({
+          effects: withUniqueEffectIds(inst.effects ?? [], effectIds).map(effect => ({
             ...effect,
             // Add category if missing - default to 'tonejs' for old saved songs
             category: effect.category || ('tonejs' as const),
-          })) || [],
+          })),
         };
       }).filter((inst): inst is NonNullable<typeof inst> => inst !== null);
 

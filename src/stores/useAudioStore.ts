@@ -12,6 +12,7 @@ import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParam
 import { fil4FromStored, fil4ToStored } from '@engine/effects/fil4Bands';
 import { getDefaultEffectWet } from '@engine/factories/EffectFactory';
 import { createBatchedSet } from '@/utils/batchedSet';
+import { withUniqueEffectIds } from './instrument/effectsChainOps';
 import { targetsChannels } from '@engine/tone/sidechainKey';
 
 interface AudioStore {
@@ -327,7 +328,7 @@ export const useAudioStore = create<AudioStore>()(
         state.presetGainCompensationDb = presetGainCompensationDb ?? 0;
 
         // Migrate old effects without category field (backward compatibility)
-        const migratedEffects = effects.map(raw => {
+        const migratedEffects = withUniqueEffectIds(effects).map(raw => {
           const effect = repairNonFiniteEffectValues(raw);
           const withCategory = {
             ...effect,

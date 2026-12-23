@@ -5,6 +5,9 @@
  * role shares one isolation slot, then the whole-mix EQ + ceiling. Set again
  * when another song loads. Turning it off puts back the chain that was there
  * before, exactly. Channel inserts stay the user's.
+ *
+ * A song that brings its own master effects keeps them: the auto chain follows
+ * them, they leave with the song, and turning Auto off leaves them alone.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -30,6 +33,8 @@ interface AutoFxStore {
   enabled: boolean;
   /** The user's chains from before Auto was turned on; null while Auto is off. */
   saved: AutoFxSnapshot | null;
+  /** Make-up gain (dB) of the master effects the loaded song brought while Auto was on; null when it brought none. */
+  songGainDb: number | null;
   setEnabled: (on: boolean) => void;
 }
 
@@ -38,11 +43,16 @@ let stopWatch: (() => void) | null = null;
 // a changed role, or another song, sets the chain again, so the user's tweaks
 // to an auto chain survive edits.
 let appliedKey: string | null = null;
+// Turning Auto on replaces the chain that is there; it is in `saved`.
+let replaceChain = false;
 
 const AUTO_ID = 'auto-fx-';
 let idCounter = 0;
 const withIds = (chain: AutoFxEffect[]): EffectConfig[] =>
   chain.map((e) => ({ ...e, id: `${AUTO_ID}${Date.now()}-${idCounter++}` }));
+
+const ownEffects = (chain: ReadonlyArray<EffectConfig>): EffectConfig[] =>
+  chain.filter((e) => !e.id?.startsWith(AUTO_ID));
 
 const copyChain = (chain: ReadonlyArray<EffectConfig>): EffectConfig[] =>
   chain.map((e) => ({ ...e, parameters: { ...e.parameters } }));
@@ -81,7 +91,12 @@ export async function applyAutoFx(): Promise<void> {
   });
 
   const audio = useAudioStore.getState();
-  audio.setMasterEffects([...roleEffects, ...withIds(plan.master)], plan.gainCompensationDb);
+  const own = replaceChain ? [] : ownEffects(audio.masterEffects);
+  replaceChain = false;
+  audio.setMasterEffects(
+    [...own, ...roleEffects, ...withIds(plan.master)],
+    plan.gainCompensationDb + (useAutoFxStore.getState().songGainDb ?? 0),
+  );
   // Headroom: the safety limiter stays on under an auto chain.
   if (!audio.masterLimiterEnabled) audio.setMasterLimiterEnabled(true);
 }
@@ -141,12 +156,14 @@ export const useAutoFxStore = create<AutoFxStore>()(
     (set, get) => ({
       enabled: false,
       saved: null,
+      songGainDb: null,
       setEnabled: (on) => {
         if (on === get().enabled) return;
         if (on) {
           const audio = useAudioStore.getState();
           set({
             enabled: true,
+            songGainDb: null,
             saved: {
               masterEffects: copyChain(audio.masterEffects),
               presetGainCompensationDb: audio.presetGainCompensationDb,
@@ -155,16 +172,22 @@ export const useAutoFxStore = create<AutoFxStore>()(
             },
           });
           appliedKey = null;
+          replaceChain = true;
           arm();
           void applyAutoFx();
           return;
         }
         stopWatch?.();
         stopWatch = null;
-        const saved = get().saved;
-        set({ enabled: false, saved: null });
-        if (!saved) return;
-        putBack(saved);
+        const { saved, songGainDb } = get();
+        set({ enabled: false, saved: null, songGainDb: null });
+        if (songGainDb !== null) {
+          const audio = useAudioStore.getState();
+          audio.setMasterEffects(ownEffects(audio.masterEffects), songGainDb);
+          if (saved) audio.setMasterLimiterEnabled(saved.masterLimiterEnabled);
+        } else if (saved) {
+          putBack(saved);
+        }
       },
     }),
     {
@@ -181,19 +204,44 @@ export const useAutoFxStore = create<AutoFxStore>()(
 /**
  * Set the master chain a project was saved with. One saved while Auto was on
  * holds the auto chain; with Auto off that chain must not come back as if it
- * were the user's.
+ * were the user's. With Auto on, the auto chain is set again behind the
+ * project's own effects. `sameSession`: a page reload, not another song.
  */
-export function restoreSongChain(effects: EffectConfig[], gainCompensationDb?: number): void {
+export function restoreSongChain(effects: EffectConfig[], gainCompensationDb?: number, sameSession = false): void {
   const { enabled, saved } = useAutoFxStore.getState();
-  if (!enabled && saved) useAutoFxStore.setState({ saved: null });
-  const own = effects.filter((e) => !e.id?.startsWith(AUTO_ID));
-  if (enabled || own.length === effects.length) {
+  const own = ownEffects(effects);
+  const hasAuto = own.length < effects.length;
+  if (enabled) {
+    if (!sameSession) {
+      // A gain saved with an auto chain was measured for that chain, not for the song's own effects.
+      useAutoFxStore.setState({ songGainDb: own.length > 0 ? (hasAuto ? 0 : gainCompensationDb ?? 0) : null });
+    }
+    useAudioStore.getState().setMasterEffects(effects, gainCompensationDb);
+    replaceChain = false;
+    appliedKey = null; // the same song opened again needs its auto chain again
+    scheduleApply();
+    return;
+  }
+  if (saved) useAutoFxStore.setState({ saved: null });
+  if (!hasAuto) {
     useAudioStore.getState().setMasterEffects(effects, gainCompensationDb);
   } else if (saved) {
     putBack(saved);
   } else {
     useAudioStore.getState().setMasterEffects(own);
   }
+}
+
+/** A song without a master chain of its own was loaded: with Auto on, the previous song's effects leave. */
+export function dropPreviousSongChain(): void {
+  const { enabled, songGainDb } = useAutoFxStore.getState();
+  if (!enabled) return;
+  const audio = useAudioStore.getState();
+  const auto = audio.masterEffects.filter((e) => e.id?.startsWith(AUTO_ID));
+  if (auto.length < audio.masterEffects.length) {
+    audio.setMasterEffects(auto, audio.presetGainCompensationDb - (songGainDb ?? 0));
+  }
+  useAutoFxStore.setState({ songGainDb: null });
 }
 
 // Auto left on in an earlier visit: watch for the first song of this one.

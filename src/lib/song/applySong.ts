@@ -24,7 +24,7 @@ import { useProjectStore } from '@/stores/useProjectStore';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import { useClipLauncherStore } from '@/stores/useClipLauncherStore';
 import { useHistoryStore } from '@/stores/useHistoryStore';
-import { restoreSongChain } from '@/stores/useAutoFxStore';
+import { dropPreviousSongChain, restoreSongChain } from '@/stores/useAutoFxStore';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { useDubStore } from '@/stores/useDubStore';
@@ -127,9 +127,9 @@ export function applyDubExtras(x: Pick<ProjectExtras, 'dubBus' | 'autoDub'>): vo
 }
 
 /** Restore a project's state beyond the song, after the song is in place. */
-async function applyProjectExtras(x: ProjectExtras): Promise<void> {
+async function applyProjectExtras(x: ProjectExtras, source: SongSource): Promise<void> {
   if (x.linearPeriods != null) useEditorStore.getState().setLinearPeriods(x.linearPeriods);
-  if (x.masterEffects) restoreSongChain(x.masterEffects, x.masterGainCompensationDb);
+  if (x.masterEffects) restoreSongChain(x.masterEffects, x.masterGainCompensationDb, source === 'recovery');
   useTransportStore.getState().setGrooveTemplate(x.grooveTemplateId || 'straight');
   if (x.mixer) useMixerStore.getState().loadMixerState(x.mixer);
   // setDubBus merges over defaults, so an older file missing newer fields loads.
@@ -284,7 +284,8 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
     info: song.metadata.info,
   });
 
-  if (song.extras) await applyProjectExtras(song.extras);
+  if (!song.extras?.masterEffects) dropPreviousSongChain();
+  if (song.extras) await applyProjectExtras(song.extras, source);
 
   // Undoing into the previous song is not meaningful.
   useHistoryStore.getState().clearHistory();

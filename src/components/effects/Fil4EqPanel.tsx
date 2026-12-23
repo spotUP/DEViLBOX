@@ -45,6 +45,9 @@ function stateFromEffect(effect: Fil4EqEffect): PanelState {
   };
 }
 
+/** A changed value switches a disabled band on, unless the patch itself sets `enabled`. */
+const patchBand = (band: BandState, patch: Partial<BandState>): BandState => ({ ...band, enabled: true, ...patch });
+
 // ── Value formatters ──────────────────────────────────────────────────────────
 const fmtHz = (v: number) =>
   v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${Math.round(v)}`;
@@ -142,58 +145,36 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect, copies }) => {
     busEnabled: !!dubBus?.enabled,
   });
 
-  // Auto-enable a band when any value (freq/gain/q/bw) is changed while it
-  // is disabled, UNLESS the patch is itself toggling the enabled flag.
-  const autoEnable = (enabled: boolean, patch: Partial<BandState>) =>
-    !enabled && !('enabled' in patch);
-
+  // Each edit starts from the effect, and its 'params' event brings the result back into `state`. The effect must not be
+  // written inside a state updater: React runs those while rendering, and the event sets the curve's state too.
   const setHP = useCallback((patch: Partial<BandState>) => {
-    setState(s => {
-      const next = { ...s.hp, ...(autoEnable(s.hp.enabled, patch) ? { enabled: true } : {}), ...patch };
-      effect.setHP(next.enabled, next.freq, next.q);
-      return { ...s, hp: next };
-    });
+    const next = patchBand(stateFromEffect(effect).hp, patch);
+    effect.setHP(next.enabled, next.freq, next.q);
   }, [effect]);
 
   const setLP = useCallback((patch: Partial<BandState>) => {
-    setState(s => {
-      const next = { ...s.lp, ...(autoEnable(s.lp.enabled, patch) ? { enabled: true } : {}), ...patch };
-      effect.setLP(next.enabled, next.freq, next.q);
-      return { ...s, lp: next };
-    });
+    const next = patchBand(stateFromEffect(effect).lp, patch);
+    effect.setLP(next.enabled, next.freq, next.q);
   }, [effect]);
 
   const setLS = useCallback((patch: Partial<BandState>) => {
-    setState(s => {
-      const next = { ...s.ls, ...(autoEnable(s.ls.enabled, patch) ? { enabled: true } : {}), ...patch };
-      effect.setLowShelf(next.enabled, next.freq, next.gain, next.q);
-      return { ...s, ls: next };
-    });
+    const next = patchBand(stateFromEffect(effect).ls, patch);
+    effect.setLowShelf(next.enabled, next.freq, next.gain, next.q);
   }, [effect]);
 
   const setHS = useCallback((patch: Partial<BandState>) => {
-    setState(s => {
-      const next = { ...s.hs, ...(autoEnable(s.hs.enabled, patch) ? { enabled: true } : {}), ...patch };
-      effect.setHighShelf(next.enabled, next.freq, next.gain, next.q);
-      return { ...s, hs: next };
-    });
+    const next = patchBand(stateFromEffect(effect).hs, patch);
+    effect.setHighShelf(next.enabled, next.freq, next.gain, next.q);
   }, [effect]);
 
   const setP = useCallback((band: 0|1|2|3, patch: Partial<BandState>) => {
-    setState(s => {
-      const bands = [...s.p];
-      bands[band] = { ...bands[band], ...(autoEnable(s.p[band].enabled, patch) ? { enabled: true } : {}), ...patch };
-      const b = bands[band];
-      effect.setBand(band, b.enabled, b.freq, b.bw, b.gain);
-      return { ...s, p: bands };
-    });
+    const next = patchBand(stateFromEffect(effect).p[band], patch);
+    effect.setBand(band, next.enabled, next.freq, next.bw, next.gain);
   }, [effect]);
 
   const setAutoEqStrength = useCallback((v: number) => setDubBus({ autoEqStrength: v }), [setDubBus]);
 
-  const setGain = useCallback((v: number) => {
-    setState(s => { effect.setMasterGain(v); return { ...s, masterGain: v }; });
-  }, [effect]);
+  const setGain = useCallback((v: number) => effect.setMasterGain(v), [effect]);
 
   const handleBandChange = useCallback((bandId: BandId, patch: { freq?: number; gain?: number; q?: number; bw?: number; enabled?: boolean }) => {
     switch (bandId) {

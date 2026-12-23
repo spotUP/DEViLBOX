@@ -17,6 +17,7 @@ import { useFormatStore } from './useFormatStore';
 import type { EffectConfig } from '@typedefs/instrument';
 import { getChannelEffectsManager } from '../engine/ChannelEffectsManager';
 import { createBatchedSet } from '@/utils/batchedSet';
+import { generateEffectId, withUniqueEffectIds } from './instrument/effectsChainOps';
 import { getSendBusManager } from '../engine/SendBusManager';
 import { getChannelRoutedEffectsManager } from '../engine/tone/ChannelRoutedEffects';
 import { getActiveDubBus } from '../engine/dub/DubBus';
@@ -936,9 +937,10 @@ function defaultSendBuses(): SendBusState[] {
 
 /** Values read back from a song file. */
 const finite = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
-const restoredChain = (fx: unknown): EffectConfig[] => (Array.isArray(fx) ? (fx as EffectConfig[]) : []);
+/** `ids`: the effect ids the song has used so far, over all its chains. */
+const restoredChain = (fx: unknown, ids: Set<string>): EffectConfig[] => (Array.isArray(fx) ? withUniqueEffectIds(fx as EffectConfig[], ids) : []);
 
-function restoredGroups(saved: MixerSnapshot['groups']): MixerGroupState[] {
+function restoredGroups(saved: MixerSnapshot['groups'], ids: Set<string>): MixerGroupState[] {
   const groups: MixerGroupState[] = [];
   for (const g of Array.isArray(saved) ? saved : []) {
     if (!g || typeof g.id !== 'number' || !Number.isInteger(g.id) || g.id < 1 || g.id > MAX_MIXER_GROUPS || groups.some((o) => o.id === g.id)) continue;
@@ -949,7 +951,7 @@ function restoredGroups(saved: MixerSnapshot['groups']): MixerGroupState[] {
       pan: finite(g.pan, 0),
       muted: g.muted === true,
       soloed: g.soloed === true,
-      insertEffects: restoredChain(g.insertEffects),
+      insertEffects: restoredChain(g.insertEffects, ids),
     });
   }
   return groups;
@@ -1247,8 +1249,9 @@ export const useMixerStore = create<MixerStore>()(
     addChainEffect(t, effect): void {
       const chain = chainOf(get(), t);
       if (!chain || chain.length >= MAX_INSERT_EFFECTS) return;
-      set((state) => { chainOf(state, t)!.push(effect); });
-      void getChannelEffectsManager().addEffect(chainKey(t), effect);
+      const added = { ...effect, id: generateEffectId() };
+      set((state) => { chainOf(state, t)!.push(added); });
+      void getChannelEffectsManager().addEffect(chainKey(t), added);
       chainChanged(t);
     },
 
@@ -1604,8 +1607,9 @@ export const useMixerStore = create<MixerStore>()(
       if (!get().channels[ch]) return;
       const target: MixerChainTarget = { kind: 'channel', channel: ch };
       clearChain(target);
-      set((state) => { state.channels[ch].insertEffects = [...effects]; });
-      for (const fx of effects) void getChannelEffectsManager().addEffect(chainKey(target), fx);
+      const added = effects.map((fx) => ({ ...fx, id: generateEffectId() }));
+      set((state) => { state.channels[ch].insertEffects = added; });
+      for (const fx of added) void getChannelEffectsManager().addEffect(chainKey(target), fx);
       chainChanged(target);
     },
 
@@ -1686,7 +1690,8 @@ export const useMixerStore = create<MixerStore>()(
     loadMixerState(snapshot: MixerSnapshot): void {
       get().resetInsertEffects(); // the outgoing chains leave the audio before the new ones come
       set((state) => {
-        state.groups = restoredGroups(snapshot.groups);
+        const effectIds = new Set<string>();
+        state.groups = restoredGroups(snapshot.groups, effectIds);
         state.delayCompensation = snapshot.delayCompensation === true;
         // Merge saved channels over defaults (partial — older saves may lack newer fields)
         const defaults = defaultChannels();
@@ -1699,7 +1704,7 @@ export const useMixerStore = create<MixerStore>()(
           }
           const channel = { ...base, ...(saved as Partial<MixerChannelState>) };
           channel.sendLevels = base.sendLevels.map((_, bus) => finite(channel.sendLevels?.[bus], 0));
-          channel.insertEffects = restoredChain(channel.insertEffects);
+          channel.insertEffects = restoredChain(channel.insertEffects, effectIds);
           if (!state.groups.some((g) => g.id === channel.outputGroup)) channel.outputGroup = null;
           state.channels[i] = channel;
         }
@@ -1707,7 +1712,7 @@ export const useMixerStore = create<MixerStore>()(
           const defaultBuses = defaultSendBuses();
           for (let i = 0; i < Math.min(snapshot.sendBuses.length, state.sendBuses.length); i++) {
             const bus = { ...defaultBuses[i], ...snapshot.sendBuses[i] };
-            state.sendBuses[i] = { ...bus, volume: finite(bus.volume, 1), effects: restoredChain(bus.effects) };
+            state.sendBuses[i] = { ...bus, volume: finite(bus.volume, 1), effects: restoredChain(bus.effects, effectIds) };
           }
         }
         state.isSoloing = anythingSoloed(state.channels, state.groups);

@@ -7,8 +7,21 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParameters';
 
 /** Generate a unique effect ID. */
-function generateEffectId(): string {
+export function generateEffectId(): string {
   return `effect-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+}
+
+/**
+ * The chain with every effect under an id of its own. Live nodes are found by id, so two effects
+ * that share one (or have none, as in older songs) turn each other's knobs. The first use of an id
+ * keeps it: automation lanes name effects by id. `taken` holds the ids used elsewhere, and collects these.
+ */
+export function withUniqueEffectIds(chain: readonly EffectConfig[], taken: Set<string> = new Set()): EffectConfig[] {
+  return chain.map((fx) => {
+    const id = fx.id && !taken.has(fx.id) ? fx.id : generateEffectId();
+    taken.add(id);
+    return id === fx.id ? fx : { ...fx, id };
+  });
 }
 
 /** Create a new Tone.js-category effect config (legacy path). */
