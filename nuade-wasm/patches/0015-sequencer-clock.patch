@@ -1,0 +1,111 @@
+--- a/include/nuade/players/musicmaker.h	2026-12-23 19:59:34
++++ b/include/nuade/players/musicmaker.h	2026-12-23 19:59:41
+@@ -230,6 +230,7 @@
+     MmInstruments instruments;
+     Mm4 four;
+     Mm8 eight;
++    uint32_t sequencer_ticks; // see mm_sequencer_ticks
+ };
+ 
+ // The eagleplayers' Check2: the FORM / song headers and, for the old "name.sdata", the file name.
+@@ -248,6 +249,10 @@
+ bool mm_start(MmPlayer* player, NuadeVoices* voices);
+ 
+ MmTickResult mm_tick(MmPlayer* player, NuadeVoices* voices);
++
++// Ticks that ran the song's events since mm_start (DEViLBOX, nuade-wasm/patches/0015): not every mm_tick does. The count
++// runs on when the song loops.
++uint32_t mm_sequencer_ticks(const MmPlayer* player);
+ 
+ // The song's tracks: 4, or 8 for the 8 voice replayer, which mixes two tracks into each Paula voice.
+ uint32_t mm_track_count(const MmPlayer* player);
+--- a/players/musicmaker/musicmaker.c	2026-12-23 19:59:34
++++ b/players/musicmaker/musicmaker.c	2026-12-23 19:59:41
+@@ -57,6 +57,7 @@
+ }
+ 
+ bool mm_start(MmPlayer* player, NuadeVoices* voices) {
++    player->sequencer_ticks = 0;
+     if (player->variant == MmVariant_8V) {
+         return mm8_start(&player->eight, &player->song, &player->instruments, voices);
+     }
+@@ -65,7 +66,15 @@
+ }
+ 
+ MmTickResult mm_tick(MmPlayer* player, NuadeVoices* voices) {
++    // The 4 voice replayer's first interrupt and the second half of a tick that starts samples run no events.
++    if (player->variant == MmVariant_8V || (!player->four.first_tick && !player->four.second_half_pending)) {
++        player->sequencer_ticks++;
++    }
+     return player->variant == MmVariant_8V ? mm8_tick(&player->eight, voices) : mm4_tick(&player->four, voices);
++}
++
++uint32_t mm_sequencer_ticks(const MmPlayer* player) {
++    return player->sequencer_ticks;
+ }
+ 
+ uint32_t mm_track_count(const MmPlayer* player) {
+--- a/players/musicmaker/musicmaker_nuade.c	2026-12-23 19:59:34
++++ b/players/musicmaker/musicmaker_nuade.c	2026-12-23 20:00:50
+@@ -46,6 +46,23 @@
+     return (NuadeTickResult) { .length = tick.length, .flags = tick.looped ? NuadeTick_Looped : NuadeTick_None };
+ }
+ 
++// The sequencer ticks run (DEViLBOX, nuade-wasm/patches/0015), 0 on the tick that reads the first row. The framework's own
++// count takes every interrupt, and the 4 voice replayer splits a tick that starts samples into two.
++// The count runs on when the song loops.
++static NuadePositionResult musicmaker_position(void* user_data) {
++    const MmPlayer* player = (const MmPlayer*)user_data;
++    const uint32_t ticks = mm_sequencer_ticks(player);
++    const uint32_t grid = mm_grid_ticks(player);
++    if (ticks == 0 || grid == 0) {
++        return (NuadePositionResult) { .valid = false };
++    }
++    return (NuadePositionResult) { .valid = true,
++                                   .position = { .mode = NuadeScroll_Rows,
++                                                 .row = (ticks - 1) / grid,
++                                                 .tick = (ticks - 1) % grid,
++                                                 .speed = grid } };
++}
++
+ static void musicmaker_metadata(void* user_data, const NuadeMetadataSink* sink) {
+     sink->set_tag(sink->ctx, NUADE_META_FORMAT, "MusicMaker V8");
+     sink->set_tag(sink->ctx, NUADE_META_TITLE, mm_title((const MmPlayer*)user_data));
+@@ -95,6 +112,7 @@
+     .close = musicmaker_close,
+     .start = musicmaker_start,
+     .tick = musicmaker_tick,
++    .position = musicmaker_position,
+     .metadata = musicmaker_metadata,
+     .voice_info = musicmaker_voice_info,
+     .grid_ticks = musicmaker_grid_ticks,
+--- a/players/thomashermann/thomashermann_nuade.c	2026-12-23 19:59:34
++++ b/players/thomashermann/thomashermann_nuade.c	2026-12-23 19:59:41
+@@ -54,6 +54,19 @@
+     return (NuadeTickResult) { .length = tick.length, .flags = tick.looped ? NuadeTick_Looped : NuadeTick_None };
+ }
+ 
++// The sequencer ticks run (DEViLBOX, nuade-wasm/patches/0015), 0 on the tick that reads the first row. The framework's own
++// count takes every thm_tick, and those also run for the envelope timer and for the start of an audio block.
++// The count runs on when the song loops.
++static NuadePositionResult thomashermann_position(void* user_data) {
++    const ThmPlayer* player = (const ThmPlayer*)user_data;
++    // thm_start puts the first run one period ahead, and each run puts the next one a period on.
++    const uint32_t ticks
++        = player->sequencer_period ? (uint32_t)(player->next_sequencer / player->sequencer_period) - 1 : 0;
++    return (NuadePositionResult) { .valid = ticks != 0,
++                                   .position
++                                   = { .mode = NuadeScroll_Rows, .row = ticks ? ticks - 1 : 0, .speed = 1 } };
++}
++
+ static void thomashermann_metadata(void* user_data, const NuadeMetadataSink* sink) {
+     (void)user_data;
+     sink->set_tag(sink->ctx, NUADE_META_FORMAT, "Thomas Hermann");
+@@ -97,6 +110,7 @@
+     .close = thomashermann_close,
+     .start = thomashermann_start,
+     .tick = thomashermann_tick,
++    .position = thomashermann_position,
+     .metadata = thomashermann_metadata,
+     .voice_info = thomashermann_voice_info,
+     .sample_count = thomashermann_sample_count,

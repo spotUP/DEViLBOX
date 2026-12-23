@@ -1,7 +1,7 @@
 {
  "version": 1,
  "instrument": {
-  "wasm": "febd946fe4ab",
+  "wasm": "fb2a33646fba",
   "known_good": {
    "song": "public/data/songs/bp-soundmon-3/antidust.bp3",
    "correlation": 0.9739032057230175,
@@ -1652,24 +1652,6 @@
    "songPass": false,
    "sha": "83523b56966b66b212bf4e02",
    "ms": 455
-  },
-  {
-   "correlation": 0.9453549662570959,
-   "lagMs": -20,
-   "windowSecs": 30,
-   "uadeEndAt": -1,
-   "nuadeEndAt": -1,
-   "peak": 0.899169921875,
-   "rms": 0.3188797646337764,
-   "voices": 4,
-   "player": "majortom",
-   "uadeRms": 0.3092040886596035,
-   "swapMs": 140.1584589999984,
-   "format": "majortom",
-   "song": "public/data/songs/major-tom/pseudofever.arp",
-   "songPass": true,
-   "sha": "64ceb929be6366b212bf4e02",
-   "ms": 465
   },
   {
    "correlation": 0.9845138705132664,
@@ -4162,12 +4144,30 @@
    "voices": 4,
    "player": "fcbsi",
    "uadeRms": 0.06727097882980117,
-   "swapMs": 134.73183399999994,
+   "swapMs": 155.554083,
    "format": "fcbsi",
    "song": "public/data/songs/future-composer-bsi/newtek.bsi",
    "songPass": false,
-   "sha": "b7d0f9e894d1febd946fe4abnoown",
-   "ms": 420
+   "sha": "b7d0f9e894d1fb2a33646fbanoown",
+   "ms": 469
+  },
+  {
+   "correlation": 0.9453549662570959,
+   "lagMs": -20,
+   "windowSecs": 30,
+   "uadeEndAt": -1,
+   "nuadeEndAt": -1,
+   "peak": 0.899169921875,
+   "rms": 0.3188797646337764,
+   "voices": 4,
+   "player": "majortom",
+   "uadeRms": 0.3092040886596035,
+   "swapMs": 165.710333,
+   "format": "majortom",
+   "song": "public/data/songs/major-tom/pseudofever.arp",
+   "songPass": true,
+   "sha": "64ceb929be63fb2a33646fba",
+   "ms": 594
   }
  ]
 }

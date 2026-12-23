@@ -28,6 +28,8 @@ export interface TickGrid {
   loopRows?: number;
   /** The tick count at which row 0 plays (default 0). */
   firstTick?: number;
+  /** The player's order number at the grid's position 0, for a player that reports order and row (default 0). */
+  firstOrder?: number;
   /**
    * Ticks of one pass, when the player restarts its song after exactly that
    * many: the count wraps on it (and rows past the pass hold its last row),

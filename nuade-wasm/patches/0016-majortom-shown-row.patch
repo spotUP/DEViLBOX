@@ -1,0 +1,43 @@
+--- a/include/nuade/players/majortom.h
++++ b/include/nuade/players/majortom.h
+@@ -106,6 +106,9 @@
+     uint16_t speed_counter;
+     uint8_t position;
+     uint32_t row_offset; // bytes into the pattern
++    // The row that plays (DEViLBOX, nuade-wasm/patches/0016): position and row_offset name the next one
++    uint8_t shown_position;
++    uint32_t shown_row;
+     bool unmapped;       // the replayer read memory the port does not model
+     bool ended;
+     uint16_t file_speed; // the speed word of the file, which the speed effect overwrites
+--- a/players/majortom/majortom.c
++++ b/players/majortom/majortom.c
+@@ -117,6 +117,8 @@
+     player->speed_counter = MT_FIRST_ROW_TICKS;
+     player->position = 0;
+     player->row_offset = 0;
++    player->shown_position = 0;
++    player->shown_row = 0;
+     player->unmapped = false;
+     player->ended = false;
+     for (int ch = 0; ch < MT_VOICES; ch++) {
+@@ -461,6 +463,8 @@
+ // Reads the four cells of the row and moves to the next row. Returns true when the song passed its last position.
+ 
+ static bool mt_run_row(MtPlayer* player) {
++    player->shown_position = (uint8_t)player->position;
++    player->shown_row = player->row_offset / MT_ROW_BYTES;
+     for (int ch = 0; ch < MT_VOICES; ch++) {
+         mt_read_cell(player, ch);
+     }
+@@ -577,8 +581,8 @@
+ }
+ 
+ MtPosition mt_position(const MtPlayer* player) {
+-    return (MtPosition) { .order = player->position,
+-                          .row = (int)(player->row_offset / MT_ROW_BYTES),
++    return (MtPosition) { .order = player->shown_position,
++                          .row = (int)player->shown_row,
+                           .speed = mt_speed(&player->module) };
+ }
+ 

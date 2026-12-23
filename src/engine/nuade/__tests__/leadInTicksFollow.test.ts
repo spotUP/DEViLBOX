@@ -8,11 +8,16 @@
  * FCBSI is the counter-case: fcbsi_start sets speed_counter to 0 and fcbsi_tick steps the voices when it drops below 0, so the
  * player reads its first row on tick 0 and the grid must not wait. The player starts the tune the grid shows: a file of
  * several tunes opens on the first one that sounds (Desire). A song with its samples in a second file gets that file.
+ *
+ * Thomas Hermann and MusicMaker's 4 voice replayer are called for more than the sequencer (envelope timer, audio block, the
+ * second half of a tick that starts samples): the player counts its sequencer ticks itself (nuade-wasm/patches/0015).
+ * MusicMaker reads its first row on tick 0, and a grid row is two of its ticks whatever speed the grid shows.
  */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { GridFollow, songTickGrid, type GridFollowPosition } from '@/engine/replayer/tickGridFollow';
+import { musicMakerNoteOf } from '@/lib/import/formats/MusicMakerParser';
 import { NUADE_FORMATS } from '../nuadeFormats';
 import { NuadeHeadless } from '../nuadeHeadless';
 
@@ -21,7 +26,10 @@ const SECONDS = 40;
 /** The sample file of a song that keeps its samples apart: the local file, and the name the player asks for. */
 const SAMPLES: Record<string, { path: string; name: string }> = {
   paulrobotham: { path: 'public/data/songs/paul-robotham/mdtest.ssd', name: 'dawnpatrol-sad.SSD' },
+  thomashermann: { path: 'public/data/songs/thomas-hermann/Thomas Hermann/smp.blueangel69', name: 'smp.blueangel69' },
 };
+/** The note a voice reports, as a grid note, where the player's numbers are not semitones (MusicMaker: 16 to an octave, 12 up). */
+const NOTE_OF: Record<string, (note: number) => number> = { musicmaker: (n) => musicMakerNoteOf(Math.max(0, n - 12)) };
 
 /** The share of the notes shown that the player starts on that tick, with and without the lead-in. */
 async function shares(id: string, path: string): Promise<{ first: number; follow: number; without: number; notes: number }> {
@@ -40,7 +48,7 @@ async function shares(id: string, path: string): Promise<{ first: number; follow
     const r = nu.render(240, true);
     frame += r.frames;
     const s = nu.snapshot(frame);
-    if (s) ticks[s.row * Math.max(1, s.speed) + s.tick] ??= s.voices.map((v) => v.note);
+    if (s) ticks[s.row * Math.max(1, s.speed) + s.tick] ??= s.voices.map((v) => (NOTE_OF[id] ? NOTE_OF[id](v.note) : v.note));
     if (r.flags & 1 || r.frames === 0) break;
   }
   nu.close();
@@ -73,11 +81,11 @@ async function shares(id: string, path: string): Promise<{ first: number; follow
 }
 
 describe('the row shown counts the ticks a player runs before row 0', () => {
-  it.each(['jeroentel', 'majortom', 'stevebarrett', 'fcbsi', 'paulrobotham', 'desire'])('%s', async (id) => {
+  it.each(['jeroentel', 'stevebarrett', 'fcbsi', 'paulrobotham', 'desire', 'thomashermann', 'musicmaker'])('%s', async (id) => {
     const path = NUADE_FORMATS[id]!.corpus.find((p) => existsSync(p))!;
     const r = await shares(id, path);
     console.log(`[lead-in] ${id} ${path}: first ${r.first}, ${r.notes} notes, ${r.follow.toFixed(3)} on their tick, ${r.without.toFixed(3)} without the lead-in`);
-    if (id === 'fcbsi') expect(r.first).toBe(0);
+    if (id === 'fcbsi' || id === 'musicmaker') expect(r.first).toBe(0);
     else expect(r.first).toBeGreaterThan(0);
     expect(r.notes).toBeGreaterThan(20);
     expect(r.follow).toBeGreaterThan(0.9);

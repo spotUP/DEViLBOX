@@ -9,6 +9,10 @@ import { join } from 'node:path';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import { GridFollow, songTickGrid, type GridFollowPosition } from '@engine/replayer/tickGridFollow';
 import { periodToNote } from '@/lib/amiga/periodNotes';
+import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
+import { parsePT36File } from '@/lib/import/formats/PT36Parser';
+import { GLUE_FIRST_DRUM_INSTRUMENT } from '@/engine/uade/encoders/GlueMonEncoder';
+import { decodeActionamicsModule } from '@/lib/import/formats/ActionamicsModule';
 import { parseEMSFile } from '@/lib/import/formats/EMSParser';
 import { parseEMSv6File } from '@/lib/import/formats/EMSv6Parser';
 import { parseDavidHanneyFile } from '@/lib/import/formats/DavidHanneyParser';
@@ -161,5 +165,111 @@ describe('the row shown is the row the player reads', () => {
     expect(p.song.initialSpeed).toBe(7);
     expect(p.notes).toBeGreaterThan(300);
     expect(p.heard / p.notes).toBeGreaterThan(0.95);
+  }, 120000);
+});
+
+/**
+ * The playhead went back to the first pattern at each pattern change: these players report a row inside the pattern plus an
+ * order, and the table read the row as a tick count of the whole song. On the first tick of each row shown, the voice reports
+ * the note of that row; the players number notes differently, so the distance to the grid is the most frequent one of the song.
+ */
+async function visits(id: string, bytes: Uint8Array<ArrayBuffer>, name: string, seconds: number): Promise<{ song: TrackerSong; orders: number[]; jumps: string[]; share: number; notes: number; twice: number[]; twiceShare: number; twiceNotes: number; byTickOrders: number[] }> {
+  // A FORM/MODL song goes to UADE by default, which has no audio context here: read it with the format's own parser.
+  const song = id === 'protracker4' ? await parsePT36File(bytes.slice().buffer, name) : await parseModuleToSong(new File([bytes.slice()], name));
+  const follow = new GridFollow();
+  follow.setGrid(songTickGrid(song));
+  let at: GridFollowPosition = { songPos: 0, row: 0, ticks: 0 };
+  follow.onPosition((p) => { at = p; });
+  // The mapping these players had: the row read as a tick count.
+  const byTick = new GridFollow();
+  byTick.setGrid(songTickGrid(song));
+  const byTickOrders = new Set<number>();
+  byTick.onPosition((p) => { byTickOrders.add(p.songPos); });
+  const nu = await NuadeHeadless.create(RATE);
+  nu.open(bytes, name, id);
+  expect(nu.start(0)).toBe(true);
+  const hits: { pos: number; distance: number }[] = [];
+  const orders: number[] = [];
+  const jumps: string[] = [];
+  let shown = '', reported = '';
+  for (let frame = 0; frame < RATE * seconds;) {
+    const r = nu.render(STEP, true);
+    frame += r.frames;
+    const s = nu.snapshot(frame);
+    if (s) {
+      if (NUADE_FORMATS[id]!.followBy === 'tick') follow.followTicks(s.row * Math.max(1, s.speed) + s.tick);
+      else follow.followOrderRow(s.order, s.row);
+      byTick.followTicks(s.row * Math.max(1, s.speed) + s.tick);
+      const now = `${at.songPos}:${at.row}`;
+      const player = `${s.order}:${s.row}`;
+      if (player !== reported && now === shown) jumps.push(`${player} stays on ${now}`);
+      reported = player;
+      if (now !== shown) {
+        shown = now;
+        if (orders.at(-1) !== at.songPos) orders.push(at.songPos);
+        const pattern = song.songPositions[at.songPos]!;
+        song.patterns[pattern]!.channels.forEach((ch, c) => {
+          const cell = ch.rows[at.row]!;
+          if (cell.note < 1 || cell.note > 96 || !s.voices[c]) return;
+          // A GlueMon drum command sets a waveform and a period, never the voice's note (gluemon.c play_percussion).
+          if (id === 'gluemon' && (cell.instrument ?? 0) >= GLUE_FIRST_DRUM_INSTRUMENT) return;
+          hits.push({ pos: at.songPos, distance: s.voices[c]!.note - cell.note - (song.uadePatternLayout?.playTranspose?.(pattern, at.row, c) ?? 0) });
+        });
+      }
+    }
+    if (r.flags & 1 || r.frames === 0) break;
+  }
+  nu.close();
+  const count = new Map<number, number>();
+  for (const h of hits) count.set(h.distance, (count.get(h.distance) ?? 0) + 1);
+  const usual = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const shareOf = (list: typeof hits): number => list.filter((h) => h.distance === usual).length / Math.max(1, list.length);
+  // Positions that play a pattern an earlier position of the song played.
+  const twice = [...new Set(orders)].filter((p) => song.songPositions.indexOf(song.songPositions[p]!) < p);
+  const again = hits.filter((h) => twice.includes(h.pos));
+  return { song, orders, jumps, share: shareOf(hits), notes: hits.length, twice, twiceShare: shareOf(again), twiceNotes: again.length, byTickOrders: [...byTickOrders] };
+}
+
+describe('the playhead goes on to the next pattern where the player reports an order and a row in it', () => {
+  it.each([
+    ['actionamics', 'actionamics/dynablaster.ast'],
+    ['digmug', 'digital-mugician-2/cockwise.mug'],
+    ['digmug', 'digital-mugician/flight.dmu'],
+    ['digmug', 'digital-mugician-2/snickle.mug2'],
+    ['protracker4', 'protracker-iff/the drainer.ptm'],
+    ['gluemon', 'gluemon/memphis.glue'],
+    ['majortom', 'major-tom/pseudofever.arp'],
+    ['gluemon', 'gluemon/gnu-song.glue'],
+  ])('%s %s', async (id, path) => {
+    const v = await visits(id, read(path), path.split('/').pop()!, 120);
+    console.log(`[order-row] ${id} ${path}: order ${v.orders.join(' ')}; ${v.notes} notes, ${v.share.toFixed(3)} on their row; used again ${v.twice.join(' ')}: ${v.twiceNotes} notes, ${v.twiceShare.toFixed(3)}; by tick only ${v.byTickOrders.join(' ')}; patterns ${v.song.songPositions.join(' ')}`);
+    expect(v.jumps.slice(0, 5)).toEqual([]);
+    expect(v.orders.length).toBeGreaterThan(2);
+    // Up one position at a time, back to an earlier one when the song loops, or to the position a ProTracker Bxx in the pattern names.
+    const jumpsTo = (from: number, to: number): boolean => id === 'protracker4'
+      && v.song.patterns[v.song.songPositions[from]!]!.channels.some((ch) => ch.rows.some((c) => c.effTyp === 0x0b && c.eff === to));
+    v.orders.slice(1).forEach((o, i) => expect(o === v.orders[i]! + 1 || v.orders[i] === v.song.songPositions.length - 1 || jumpsTo(v.orders[i]!, o), `${v.orders[i]} then ${o}`).toBe(true));
+    // Read as a tick count, the row never leaves the first pattern (in the Actionamics song it does, so that song proves only the rows).
+    if (id !== 'actionamics') expect(v.byTickOrders).toEqual([0]);
+    expect(v.notes).toBeGreaterThan(20);
+    expect(v.share).toBeGreaterThan(0.9);
+    // Actionamics draws one pattern per position, so no pattern of its grid is used twice.
+    if (v.twiceNotes > 0) expect(v.twiceShare).toBeGreaterThan(0.9);
+  }, 120000);
+
+  it('Actionamics: a song that starts at position 3 of the file starts at the top of its grid, and Play from here finds the row', async () => {
+    const bytes = read('actionamics/dynablaster.ast');
+    const u32 = (at: number): number => new DataView(bytes.buffer).getUint32(at);
+    const part = (i: number): number => u32(2 + i * 4);
+    // The song list: after the module info, the positions (three tables), the instruments and the five lists.
+    const songs = 62 + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].reduce((n, i) => n + part(i), 0);
+    bytes[songs] = 3;
+    expect(decodeActionamicsModule(bytes)!.songs[0]!.start).toBe(3);
+    const v = await visits('actionamics', bytes, 'dynablaster.ast', 60);
+    expect(v.orders.slice(0, 3)).toEqual([0, 1, 2]);
+    expect(v.share).toBeGreaterThan(0.9);
+    const follow = new GridFollow();
+    follow.setGrid(songTickGrid(v.song));
+    expect(follow.targetOf(1, 5, 'orderRow')).toEqual({ kind: 'orderRow', order: 4, row: 5 });
   }, 120000);
 });

@@ -5,6 +5,7 @@
  */
 import { tickGridPosition, gridRowSpan, type TickGrid, type GridPosition, type PlayedRows } from '@/lib/tracker/tickGridPosition';
 import { playedRowsOf } from '@/lib/tracker/orderWalk';
+import { decodeActionamicsModule } from '@/lib/import/formats/ActionamicsModule';
 import type { RowTarget } from '@engine/rowPreview/rowTarget';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 
@@ -12,7 +13,7 @@ import type { TrackerSong } from '@engine/TrackerReplayer';
 export interface GridFollowPosition extends GridPosition { ticks: number }
 
 export type TickGridSong = Pick<TrackerSong, 'initialSpeed' | 'songPositions' | 'patterns' | 'restartPosition'>
-  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout' | 'uadePlayerFirstTick'>>;
+  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments' | 'uadePatternLayout' | 'uadePlayerFirstTick' | 'nuadeFileData' | 'actionamicsFileData'>>;
 
 /** The played rows of a song whose layout carries each row's own length. */
 function timedRows(rowTicks: readonly (readonly number[])[], loopFrom: number): PlayedRows {
@@ -29,15 +30,27 @@ function timedRows(rowTicks: readonly (readonly number[])[], loopFrom: number): 
   return out;
 }
 
+/**
+ * Actionamics numbers the positions of the whole file; the grid holds sub-song 0 from its start position on
+ * (walkActionamicsSong). Every other grid starts at the player's order 0.
+ */
+function firstOrderOf(song: TickGridSong): number | undefined {
+  const bytes = (song.format as string) === 'AST' ? song.nuadeFileData ?? song.actionamicsFileData : undefined;
+  return bytes && decodeActionamicsModule(new Uint8Array(bytes))?.songs[0]?.start;
+}
+
 /** The grid geometry a player tick count maps onto: the song as loaded (speed ticks per row, patterns in order). */
 export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number; passTicks?: number }): TickGrid {
   const rowTicks = song.uadePatternLayout?.rowTicks;
+  // A MusicMaker row is two player ticks; its initialSpeed only makes the row's length a legal BPM (tempoForRowMs).
+  const speed = song.format === 'MusicMaker' ? 2 : song.initialSpeed;
   return {
     // The player counts from its first tick; the ticks it runs before it reads row 0 are not the grid's.
     firstTick: song.uadePlayerFirstTick,
+    firstOrder: firstOrderOf(song),
     // Where the parser measured it: the tick of row 0 and the pass length.
     ...measured,
-    speed: song.initialSpeed || 6,
+    speed: speed || 6,
     songPositions: song.songPositions,
     patternLengths: song.patterns.map((p) => p.length),
     // The player loops its song; the grid goes round with it.
@@ -49,7 +62,7 @@ export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number
       patterns: song.patterns,
       songPositions: song.songPositions,
       songLength: song.songLength ?? song.songPositions.length,
-      initialSpeed: song.initialSpeed,
+      initialSpeed: speed,
       initialBPM: song.initialBPM ?? 125,
     }, {
       // Audio Sculpture's E starts a macro, not ProTracker's extended set (ASREPLAY.S mt_com2).
@@ -70,7 +83,7 @@ export class GridFollow {
    * grid's own order and row; 'tick' players report a tick count, the row is `speed` ticks of it.
    */
   targetOf(songPos: number, row: number, followBy: 'orderRow' | 'tick'): RowTarget {
-    if (followBy === 'orderRow' || !this.grid) return { kind: 'orderRow', order: songPos, row };
+    if (followBy === 'orderRow' || !this.grid) return { kind: 'orderRow', order: songPos + (this.grid?.firstOrder ?? 0), row };
     return { kind: 'ticks', ...gridRowSpan(this.grid, songPos, row) };
   }
 
@@ -94,9 +107,9 @@ export class GridFollow {
    */
   followOrderRow(order: number, row: number): void {
     if (!this.grid || this.callbacks.size === 0) return;
-    const { songPositions, patternLengths } = this.grid;
+    const { songPositions, patternLengths, firstOrder = 0 } = this.grid;
     if (songPositions.length === 0) return;
-    const songPos = Math.min(Math.max(0, order), songPositions.length - 1);
+    const songPos = Math.min(Math.max(0, order - firstOrder), songPositions.length - 1);
     const len = Math.max(1, patternLengths[songPositions[songPos]!] ?? 64);
     const at = { songPos, row: Math.min(Math.max(0, row), len - 1), ticks: 0 };
     for (const cb of this.callbacks) cb(at);
