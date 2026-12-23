@@ -1,0 +1,137 @@
+/**
+ * The cost table of the Amiga hybrid player (amiga-hybrid/cost-table.json) is
+ * what the plan's cycle budget and the later cost meter stand on. Every total
+ * is summed again from its instruction list, compared with section 11 of the
+ * plan, and the loops written out must be real 68020 code without address
+ * stalls on the 68060.
+ */
+import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { ROOT } from './workletHarness';
+
+type Cycles = Record<string, number>;
+interface Table {
+  addressStall68060: { baseOrLongIndexScale1or4: number; wordIndexOrScale2or8: number };
+  classes: Record<string, { cycles: Cycles; page: Record<string, string> }>;
+  guesses: Record<string, { cycles: number }>;
+  loops: Record<string, { written: boolean; instructions: { op: string; class: string }[]; total: Cycles }>;
+  sums: Record<string, { parts: string[]; cycles: Cycles }>;
+}
+const table = JSON.parse(readFileSync(resolve(ROOT, 'amiga-hybrid/cost-table.json'), 'utf8')) as Table;
+const plan = readFileSync(resolve(ROOT, 'thoughts/shared/plans/2026-12-23-amiga-hybrid-synth-format.md'), 'utf8');
+const TARGETS = ['68060', '68040', '68030', '68020'];
+const M = '68060';
+const written = Object.entries(table.loops).filter(([, l]) => l.written);
+
+/** The cells of the plan row whose first cell is `name`, inside section `section`. */
+function planRow(section: string, name: string): string[] {
+  const text = plan.split(`### ${section} `)[1]?.split('\n##')[0] ?? '';
+  const row = text.split('\n').find((l) => l.startsWith(`| ${name} |`));
+  if (!row) throw new Error(`no row "${name}" in section ${section}`);
+  return row.split('|').slice(1, -1).map((c) => c.trim());
+}
+const sum = (row: string) => table.sums[row].cycles[M];
+
+describe('Amiga hybrid cost table', () => {
+  it('has a manual page and a time for every class on every target', () => {
+    for (const [name, c] of Object.entries(table.classes)) for (const t of TARGETS) {
+      expect(c.cycles[t], `${name} ${t}`).toBeGreaterThanOrEqual(0);
+      expect(c.page[t], `${name} ${t}`).toMatch(/^\d+-\d+/);
+    }
+  });
+
+  it('totals are the sums of the instruction lists', () => {
+    for (const [name, l] of Object.entries(table.loops)) for (const t of TARGETS) {
+      expect(l.instructions.reduce((n, i) => n + table.classes[i.class].cycles[t], 0), `${name} ${t}`).toBe(l.total[t]);
+    }
+    for (const [name, s] of Object.entries(table.sums)) for (const t of TARGETS) {
+      const n = s.parts.reduce((a, p) => a + table.loops[p.split('/')[0]].total[t] / (p.endsWith('/2') ? 2 : 1), 0);
+      expect(n, `${name} ${t}`).toBe(s.cycles[t]);
+    }
+  });
+
+  it('no written loop waits for an address register or index on the 68060', () => {
+    const { baseOrLongIndexScale1or4: short, wordIndexOrScale2or8: long } = table.addressStall68060;
+    let uses = 0;
+    for (const [name, l] of written) {
+      const list = l.instructions;
+      list.forEach((user, at) => {
+        for (const [, reg, size, scale] of user.op.matchAll(/,([da]\d)\.([wl])(?:\*(\d))?\)/g)) {
+          uses++;
+          const stall = size === 'w' || scale === '2' || scale === '8' ? long : short;
+          let between = 0;
+          for (let k = 1; k <= list.length; k++) {
+            const prev = list[(at - k + list.length) % list.length];
+            if (prev.op.endsWith(`,${reg}`) && !prev.op.startsWith('cmp')) break;
+            between += table.classes[prev.class].cycles[M];
+          }
+          expect(between, `${name}: ${user.op}`).toBeGreaterThanOrEqual(stall);
+        }
+      });
+    }
+    expect(uses).toBeGreaterThan(10);
+  });
+
+  it.skipIf(!existsSync('/opt/homebrew/bin/vasmm68k_mot'))('written loops assemble as 68020 code', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hy-cost-'));
+    try {
+      const src = written.map(([name, l]) =>
+        `${name}:\n.loop\n${l.instructions.map((i) => ` ${i.op}`).join('\n')}\n.high\n.low\n rts\n`).join('\n');
+      writeFileSync(join(dir, 'loops.s'), src);
+      execFileSync('/opt/homebrew/bin/vasmm68k_mot',
+        ['-quiet', '-m68020', '-no-opt', '-Fbin', '-o', join(dir, 'loops.bin'), join(dir, 'loops.s')], { stdio: 'pipe' });
+      expect(readFileSync(join(dir, 'loops.bin')).length).toBeGreaterThan(300);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('section 11 of the plan shows these totals', () => {
+    for (const row of ['Sample, plain', 'Sample, interpolated', 'Sample, plain, filter', 'Sample, interpolated, filter',
+      'Synth, one oscillator, no filter', 'Synth, one oscillator, filter', 'Synth, two oscillators, filter',
+      'Synth, pulse plus second oscillator, filter', 'Acid', 'Add: drive',
+      'Add: first send (keep the mono result 1, send 5)', 'Add: each further send']) {
+      const [, cycles, , fast, slow] = planRow('11.1', row);
+      expect(Number(cycles), row).toBe(sum(row));
+      expect(fast, row).toBe(`${(sum(row) / 17.48).toFixed(2)} %`);
+      expect(slow, row).toBe(`${(sum(row) / 22.69).toFixed(2)} %`);
+    }
+    for (const row of ['Delay 1', 'Delay 2', 'Reverb, half rate', 'Chorus', 'All four sends on']) {
+      const cell = planRow('11.2', row)[1].split('+').reduce((n, part) => n + parseInt(part.trim(), 10), 0);
+      expect(cell, row).toBe(sum(row));
+    }
+    const { control, tick, chipRam } = table.guesses;
+    const fixed14 = sum('Output stage, 14-bit') + chipRam.cycles + 2 + tick.cycles;
+    const fixed4 = sum('Output stage, four channels') + chipRam.cycles + 4 + tick.cycles;
+    expect(planRow('11.3', '14-bit stereo, plain split')[5]).toBe(String(fixed14));
+    expect(planRow('11.3', 'Four 8-bit channels')[5]).toBe(String(fixed4));
+
+    const cell = (budget: number, fixed: number, voice: number) =>
+      [budget, budget / 1.5].map((b) => Math.floor((b - fixed) / (voice + control.cycles))).join(' / ');
+    const synth = sum('Synth, two oscillators, filter');
+    const send = sum('Add: first send (keep the mono result 1, send 5)');
+    const cases: [string, number, number][] = [
+      ['14-bit, no effects, synth voices (two oscillators, filter)', fixed14, synth],
+      ['14-bit, no effects, acid voices', fixed14, sum('Acid')],
+      ['14-bit, no effects, interpolated sample voices', fixed14, sum('Sample, interpolated')],
+      ['14-bit, no effects, plain sample voices', fixed14, sum('Sample, plain')],
+      ['14-bit, all four send effects, synth voices each with one send', fixed14 + sum('All four sends on'), synth + send],
+      ['Four 8-bit channels, no effects, synth voices', fixed4, synth - table.loops.monoSaving.total[M]],
+    ];
+    for (const [row, fixed, voice] of cases) {
+      expect(planRow('11.4', row).slice(1), row).toEqual([cell(1748, fixed, voice), cell(2269, fixed, voice)]);
+    }
+    for (const row of Object.keys(table.sums).filter((r) => !r.startsWith('Delay 2'))) {
+      const cells = planRow('11.5', row).slice(1).map(Number);
+      expect(cells, row).toEqual(TARGETS.map((t) => table.sums[row].cycles[t]));
+    }
+  });
+
+  it('no timing row of the plan is from memory', () => {
+    const timing = plan.split('\n').filter((l) => /68060|68040|68030|68020|cycle/.test(l) && /from memory/.test(l) && !/^\| 0 /.test(l));
+    expect(timing).toEqual([]);
+  });
+});

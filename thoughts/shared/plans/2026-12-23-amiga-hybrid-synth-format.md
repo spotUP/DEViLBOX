@@ -23,7 +23,7 @@ How numbers are marked in this plan:
 - **calculated**: summed by hand from the timing table in 5.1 or derived by
   arithmetic from a constant. Never measured.
 - **from a source**: taken from a named document. Where the document was not
-  reread in this session it says "from memory".
+  reread it says "from memory".
 - **guess**: no source and no derivation; a placeholder until a build step
   replaces it.
 
@@ -151,8 +151,8 @@ ways. Each line is my reading; the owner can overrule any of them.
 | Volume register | 0 to 64 | from a source: same manual (from memory) |
 | 14-bit method: one channel at volume 64 carries the high 8 bits, its partner at volume 1 the low 6 bits | - | from a source: method of the AHI Paula driver and CyberSound (from memory; not in the manual) |
 | A1200 output filter corner | about 7 kHz | from a source: demo system `tools/softsynth_engine.py`, `PAULA_MODELS` (read) |
-| 68060 lacks the 64-bit multiply and divide forms, `movep`, `cas2`, `chk2`, `cmp2` (they trap) | - | from a source: MC68060 User's Manual (from memory). The player uses none of them |
-| 68060 caches | 8 KB instruction, 8 KB data | from a source: same manual (from memory) |
+| 68060 lacks the 64-bit multiply and divide forms, `movep`, `cas2`, `chk2`, `cmp2` (they trap) | - | from a source: MC68060 User's Manual, page 8-8 (read 2026-12-23). The player uses none of them |
+| 68060 caches | 8 KB instruction, 8 KB data | from a source: same manual, page 1-4 (read 2026-12-23) |
 | Chip RAM longword write from an accelerator | 28 cycles at 50 MHz | **guess**: two colour-clock slots; differs per accelerator card |
 | Interrupt request must be cleared twice on fast processors | - | **guess** from common practice, not from a source |
 | DEViLBOX 68k host | `musashi-host/src/amiga_host.c` sets a 68020 | read this session |
@@ -293,16 +293,19 @@ What a machine without a 68060 needs:
 3. Fast RAM, strongly advised. Without it the mix buffers and tables sit in
    chip RAM and every access is slower (**guess**: unusable for more than a
    few plain sample voices).
-4. A cost table for that processor in DEViLBOX. Only the 68060 table is
-   calculated in this plan. The older processors are dominated by the
-   multiply: `muls.w` and `muls.l` take about 16 and 20 cycles on a 68040 and
-   about 28 and 44 on a 68030 or 68020, against 2 on the 68060 (from a
-   source: the Motorola manuals of those processors, from memory, not
-   reread). Rough consequence (**guess**): a synth voice costs about 4 times
-   the 68060 cycle count on a 68040 and about 8 times on a 68030; a 40 MHz
-   68040 carries about 7 synth voices at 28604 Hz, a 50 MHz 68030 about 5, a
-   stock 14 MHz A1200 two or three plain sample voices at 22030 Hz. DEViLBOX
-   labels these targets "estimated" until someone measures them.
+4. A cost table for that processor in DEViLBOX: `amiga-hybrid/cost-table.json`
+   has one for all four (step 0, section 11.5). The older processors are
+   dominated by the multiply: `muls.w` and `muls.l` between registers take 16
+   and 20 cycles on a 68040 (manual page 10-25), 28 and 46 on a 68030 (11-29),
+   27 and 45 on a 68020 (8-30), against 2 on the 68060. A synth voice (two
+   oscillators, filter) costs 155 cycles on a 68040, 348 on a 68030 and 362 on
+   a 68020, against 41 (calculated; the last two are upper bounds). A 40 MHz
+   68040 carries about 7 such voices at 28604 Hz, a 50 MHz 68030 about 3
+   (the first draft guessed 5), a
+   stock 14 MHz A1200 about 2 plain sample voices at 22030 Hz in 14-bit mode or
+   4 in four-channel mode (**guess**: control and tick work scaled by the
+   synth voice's ratio, chip RAM wait by the clock). DEViLBOX labels these
+   targets "estimated" until someone measures them.
 5. A 68000 or 68010: cannot run the player; one line of text at start
    (Interpreted 2).
 
@@ -314,19 +317,28 @@ wants songs for machines below a 68040.
 
 ### 5.1 Timing table used
 
-From a source: MC68060 User's Manual, instruction execution times, from
-memory, not reread. Build step 0 rereads it and corrects every sum.
+From a source: MC68060 User's Manual, chapter 10, reread on 2026-12-23
+(step 0). The data file `amiga-hybrid/cost-table.json` holds every
+instruction class with document page and cycles for all four processors.
 
-| Instruction class | Cycles |
-|-------------------|--------|
-| Register or immediate arithmetic, logic, move, shift, swap, ext | 1 |
-| Move or arithmetic with one memory operand, data cache hit, also `(d8,An,Xn*scale)` | 1 |
-| `muls.w`, `muls.l` with 32-bit result | 2 |
-| Conditional branch predicted right: taken 0, not taken 1 | 0 or 1 |
-| Conditional branch predicted wrong | 7 |
+| Instruction class | Cycles | Page |
+|-------------------|--------|------|
+| Register or immediate arithmetic, logic, move, shift, swap, ext, `addx` between registers | 1 | 10-3, 10-4, 10-15 to 10-19, 10-22 |
+| Move or arithmetic with one memory operand, data cache hit, also `(d8,An,Xn*scale)` | 1 | 10-14 to 10-16 |
+| `muls.w`, `muls.l` with 32-bit result (operand in a register, `(An)` or `(d16,An)`) | 2 | 10-16 |
+| Conditional branch predicted right: taken 0, not taken 1 | 0 or 1 | 10-21 |
+| Conditional branch predicted wrong | 7 | 10-21 |
+| Wait when a register is used in an address too soon after it was changed: long index with scale 1 or 4, or base register | up to 2 | 10-10 |
+| The same for a word index, or scale 2 or 8 | up to 3 | 10-10 |
+
+The last two rows were missing from the first draft. Each cycle of other work
+between the change and the use takes one cycle off the wait (derived from the
+pipeline on page 1-8). The loops below are ordered so that no wait is left;
+the test checks it. The loop branch is predicted wrong once at the end of
+every run; those 7 cycles per run belong to the control work of 5.10.
 
 Counting rule: one instruction per cycle, no credit for the 68060 running two
-instructions at once. Every total below is **calculated** with this rule.
+instructions at once and no charge for cache misses. Every total below is **calculated** with this rule.
 
 Number formats: a voice signal is 16-bit signed. A gain word is 0 to 32767
 with 2048 as unity. The mix bus is 32-bit; a full-level voice at unity gain
@@ -336,17 +348,16 @@ from the sum of the gains (**guess** that this headroom is enough).
 ### 5.2 Sample voice, plain, straight to the stereo bus: 12 cycles
 
 ```
-; a0 sample, d0 position, d1 fraction, d5/d6 step
-; d4 left gain, d7 right gain (long, already shifted for an 8-bit source)
+; a0 sample, d0 position, d1 fraction, d5/d6 step, d4 left gain, d7 right gain
 .loop   move.b  (a0,d0.l),d2    ; 1
-        extb.l  d2              ; 1
-        move.l  d2,d3           ; 1
-        muls.l  d4,d2           ; 2  left
-        muls.l  d7,d3           ; 2  right
-        add.l   d2,(a1)+        ; 1
-        add.l   d3,(a1)+        ; 1
         add.l   d5,d1           ; 1  fraction
         addx.l  d6,d0           ; 1  position plus carry
+        lsl.w   #8,d2           ; 1  sample to 16 bits, sign included
+        move.w  d2,d3           ; 1
+        muls.w  d4,d2           ; 2  left
+        muls.w  d7,d3           ; 2  right
+        add.l   d2,(a1)+        ; 1
+        add.l   d3,(a1)+        ; 1
         cmpa.l  a4,a1           ; 1
         bne.s   .loop           ; 0
 ```
@@ -356,22 +367,22 @@ from the sum of the gains (**guess** that this headroom is enough).
 ```
 .loop   move.b  (a0,d0.l),d2    ; 1  s0
         move.b  1(a0,d0.l),d3   ; 1  s1
+        move.l  d1,d7           ; 1
+        add.l   d5,d1           ; 1
+        addx.l  d6,d0           ; 1
         ext.w   d2              ; 1
         ext.w   d3              ; 1
         sub.w   d2,d3           ; 1  s1 - s0
-        move.l  d1,d7           ; 1
         swap    d7              ; 1
         lsr.w   #8,d7           ; 1  fraction, 8 bits
         muls.w  d7,d3           ; 2
-        asl.w   #8,d2           ; 1  s0 to 16 bits
+        lsl.w   #8,d2           ; 1  s0 to 16 bits
         add.w   d3,d2           ; 1  interpolated, 16 bits (word wrap is exact here)
         move.w  d2,d3           ; 1
         muls.w  (a5),d2         ; 2  left gain
         muls.w  2(a5),d3        ; 2  right gain
         add.l   d2,(a1)+        ; 1
         add.l   d3,(a1)+        ; 1
-        add.l   d5,d1           ; 1
-        addx.l  d6,d0           ; 1
         cmpa.l  a4,a1           ; 1
         bne.s   .loop           ; 0
 ```
@@ -383,30 +394,36 @@ block of one slice, then a post loop (5.5).
 
 | Source | Cycles | How counted |
 |--------|--------|-------------|
-| Sample, plain | 7 | `move.b`, `ext.w`, `asl.w #8`, store, `add.l`, `addx.l`, `cmpa` |
+| Sample, plain | 6 | `move.b`, `add.l`, `addx.l`, `lsl.w #8`, store, `cmpa` |
 | Sample, interpolated | 16 | loop 5.3 without its 7 gain and bus cycles, plus one store |
-| One wavetable oscillator | 6 | `add.l`, `addx.w`, `and.w`, read, store, `cmpa` |
+| One wavetable oscillator | 6 | read, copy, `lsr.l`, store, `add.l`, `cmpa` |
 | Two wavetable oscillators | 14 | loop below |
-| Pulse with variable width (two saw reads) plus a second oscillator | 19 | loop below plus one more phase, read and subtract (5); instruction list only, loop not written out |
+| Pulse with variable width (two saw reads) plus a second oscillator | 18 | loop below plus copy, width, shift and one subtract from memory (4); written out in the data file |
 
 Each wavetable holds one cycle of 2048 words, band-limited for its octave;
 the note's step picks the table. Saw, triangle, sine, square and noise are
 tables.
 
+An oscillator's phase is one 32-bit register; the top 11 bits are the table
+index, so the wrap is free. (The first draft added the step with `addx.w` from
+memory. The 68000 family has no such instruction; that loop did not
+assemble.)
+
 ```
-; two oscillators
-.loop   add.l   d5,d1           ; 1  osc 1 fraction
-        addx.w  8(a5),d0        ; 1  osc 1 index (step in memory)
-        and.w   d7,d0           ; 1  wrap 2047
-        move.w  (a0,d0.w*2),d2  ; 1
-        add.l   (a5),d4         ; 1  osc 2 fraction
-        addx.w  4(a5),d3        ; 1  osc 2 index
-        and.w   d7,d3           ; 1
-        move.w  (a2,d3.w*2),d6  ; 1
-        muls.w  6(a5),d6        ; 2  osc 2 level
-        asr.l   #7,d6           ; 1
-        add.w   d6,d2           ; 1
+; d0/d1 phases, d5/d6 steps, d7 = 21, d4 level of oscillator 2, a0/a2 tables
+; the indexes in d2/d3 are made one sample ahead
+.loop   move.w  (a2,d3.l*2),d3  ; 1
+        muls.w  d4,d3           ; 2  osc 2 level
+        asr.l   #7,d3           ; 1
+        move.w  (a0,d2.l*2),d2  ; 1
+        add.w   d3,d2           ; 1
+        add.l   d6,d1           ; 1
+        move.l  d1,d3           ; 1
+        lsr.l   d7,d3           ; 1  next index of osc 2
         move.w  d2,(a1)+        ; 1
+        add.l   d5,d0           ; 1
+        move.l  d0,d2           ; 1
+        lsr.l   d7,d2           ; 1  next index of osc 1
         cmpa.l  a4,a1           ; 1
         bne.s   .loop           ; 0
 ```
@@ -454,35 +471,52 @@ inside a slice.
 
 Drive, 9 cycles (instruction list, not written out): amount `muls.w` 2,
 shift 1, clamp with two compare-and-branch pairs 4 (both normally not
-taken), index shift 1, read from a 4096-word saturation table 1. A driven
+taken), index shift 1, read from a 4096-word saturation table 1. The loop must
+put 3 cycles of other work (the next sample's start) between the last two, or
+the drive costs 12. A driven
 signal that clips takes a wrongly predicted branch at each edge of the
 clipped stretch: **guess** under 2 cycles per sample on average.
 
 ### 5.6 Acid voice: one oscillator and a 4-pole ladder with saturation: 45 cycles
 
 ```
-.loop   add.l   d5,d1           ; 1  oscillator
-        addx.w  (a5),d2         ; 1
-        and.w   2(a5),d2        ; 1
-        move.w  (a0,d2.w*2),d0  ; 1
-        move.l  d7,d3           ; 1  feedback from stage 4
-        muls.l  4(a5),d3        ; 2  resonance
+; a6 step, d1 phase, d4 = 21, d2 index one sample ahead, a0 wave, a3 saturation table
+; a1, d5, d6, d7 the four stages
+.loop   move.w  (a0,d2.l*2),d0  ; 1
+        move.l  d7,d3           ; 1
+        muls.l  (a5),d3         ; 2  resonance
         asr.l   #8,d3           ; 1
         sub.l   d3,d0           ; 1
-        asr.w   #4,d0           ; 1  table index
+        asr.w   #4,d0           ; 1
+        add.l   a6,d1           ; 1
+        move.l  d1,d2           ; 1
+        lsr.l   d4,d2           ; 1  next index, fills the wait for d0
         move.l  (a3,d0.w*4),d0  ; 1  saturation table, 4096 entries
-        ; stage 1 of 4, state in d4; stages 2 to 4 alike
         move.l  d0,d3           ; 1
-        sub.l   d4,d3           ; 1
-        muls.l  8(a5),d3        ; 2  g
+        sub.l   a1,d3           ; 1  stage 1; g is 4(a5)
+        muls.l  4(a5),d3        ; 2
         asr.l   #8,d3           ; 1
-        add.l   d3,d4           ; 1  6 per stage, 24 for four
-        ; ... stages 2, 3, 4 ...
+        adda.l  d3,a1           ; 1
+        move.l  a1,d3           ; 1
+        sub.l   d5,d3           ; 1  stage 2
+        muls.l  4(a5),d3        ; 2
+        asr.l   #8,d3           ; 1
+        add.l   d3,d5           ; 1
+        move.l  d5,d3           ; 1
+        sub.l   d6,d3           ; 1  stage 3
+        muls.l  4(a5),d3        ; 2
+        asr.l   #8,d3           ; 1
+        add.l   d3,d6           ; 1
+        move.l  d6,d3           ; 1
+        sub.l   d7,d3           ; 1  stage 4
+        muls.l  4(a5),d3        ; 2
+        asr.l   #8,d3           ; 1
+        add.l   d3,d7           ; 1
         move.l  d7,d3           ; 1
         asr.l   #2,d3           ; 1
         move.w  d3,d0           ; 1
-        muls.w  12(a5),d3       ; 2  left gain
-        muls.w  14(a5),d0       ; 2  right gain
+        muls.w  8(a5),d3        ; 2  left gain
+        muls.w  10(a5),d0       ; 2  right gain
         add.l   d3,(a2)+        ; 1
         add.l   d0,(a2)+        ; 1
         cmpa.l  a4,a2           ; 1
@@ -522,10 +556,10 @@ Delay, one side, 13 cycles:
         swap    d2              ; 1
         add.w   (a0)+,d2        ; 1  plus the send bus
         move.w  d2,(a2,d4.w*2)  ; 1  write
-        ext.l   d3              ; 1
-        add.l   d3,(a1)+        ; 1  into the mix
         addq.w  #1,d4           ; 1
         and.w   d7,d4           ; 1
+        ext.l   d3              ; 1
+        add.l   d3,(a1)+        ; 1  into the mix
         cmpa.l  a4,a0           ; 1
         bne.s   .loop           ; 0
 ```
@@ -534,7 +568,7 @@ Reverb: one damped comb is 18 cycles (read 1, copy 1, subtract 1, damping
 multiply and shift 4, add to state 1, copy 1, feedback multiply and shift 4,
 add input 1, write 1, sum 1, index 2). One allpass is 17 (read 1, copy 1, two
 multiplies with shifts 8, subtract 1, copy 1, add 1, write 1, index 2, pass
-on 1). Per reverb sample 4 x 18 + 2 x 17 + 4 = 110; at half rate 55 per
+on 1). Input and loop 4. Per reverb sample 4 x 18 + 2 x 17 + 4 = 110; at half rate 55 per
 output sample, plus 2 to repeat each sample: 57. The long lines do not fit
 the data cache; they are read in order, so **guess** 2 to 3 more cycles per
 sample.
@@ -552,12 +586,12 @@ longword per four samples:
 ```
         move.l  (a0)+,d0        ; 1  from the mix bus
         asr.l   #8,d0           ; 1
-        muls.l  d5,d0           ; 2  master level
+        muls.l  d7,d0           ; 2  master level
         asr.l   #8,d0           ; 1
-        asr.l   #5,d0           ; 1  to 16 bits
-        cmp.l   d6,d0           ; 1
+        asr.l   #3,d0           ; 1  to 16 bits
+        cmp.l   a5,d0           ; 1
         bgt.s   .high           ; 1  not taken: below the knee
-        cmp.l   d7,d0           ; 1
+        cmp.l   a6,d0           ; 1
         blt.s   .low            ; 1
         move.w  d0,d1           ; 1
         lsr.w   #8,d1           ; 1
@@ -579,9 +613,14 @@ longword per four samples:
   value from a small curve table. Cost in the normal path: none. "Limit off"
   sets the knee at the clip level.
 - Master level: the multiply above (2 cycles per side, already counted).
+  256 is unity and also the highest value: the bus shifted by 8 fills 24
+  bits, so a larger factor would wrap a full bus. (The first draft shifted by
+  5 at the end, unity 1024, and wrapped from 8 full voices in phase; step 1
+  has a test with 16.)
 - Correction table (Q13): the split (7 cycles) becomes one read of a
   two-byte entry from a table indexed by the 14-bit level, 32 KB. Same
-  instruction count; the table is four times the data cache, so loud
+  instruction count, not written out, and the read may wait up to 3 cycles for
+  its index (5.1); the table is four times the data cache, so loud
   wideband music misses the cache often. **Guess: 0 to 30 cycles per sample
   more.** Step 2 measures it.
 
@@ -594,7 +633,7 @@ register.
 
 | Item | Cycles per sample | Mark |
 |------|-------------------|------|
-| Per active voice: envelopes, LFO, glide, coefficient lookup, gains, loop choice, register load | 4 (about 120 per slice of 32 samples) | **guess** |
+| Per active voice: envelopes, LFO, glide, coefficient lookup, gains, loop choice, register load, wrongly predicted loop ends | 4 (about 120 per slice of 32 samples) | **guess** |
 | Song tick, interrupt entry, buffer swap | 4 | **guess** |
 | Clearing the mix bus | 2 in 14-bit mode, 4 in four-channel mode | calculated |
 
@@ -891,7 +930,10 @@ again.
 Cycles per output sample. The cost per sample does not depend on the rate;
 the share does: 1748 cycles per sample at 28604 Hz, 2269 at 22030 Hz, for a
 68060 at 50 MHz (calculated). "Calculated" figures come from the timing table
-in 5.1, which is from a source from memory. Nothing here is measured.
+in 5.1, read from the MC68060 User's Manual. Every calculated total is the sum
+of an instruction list in `amiga-hybrid/cost-table.json`; the test
+`src/engine/__tests__/amigaHybridCostTable.test.ts` compares the two. Nothing
+here is measured.
 
 ### 11.1 Per voice (14-bit mode; four-channel mode is 4 less)
 
@@ -899,16 +941,16 @@ in 5.1, which is from a source from memory. Nothing here is measured.
 |-------|--------|------|-------------------|-------------------|
 | Sample, plain | 12 | calculated | 0.69 % | 0.53 % |
 | Sample, interpolated | 22 | calculated | 1.26 % | 0.97 % |
-| Sample, plain, filter | 34 | calculated | 1.95 % | 1.50 % |
+| Sample, plain, filter | 33 | calculated | 1.89 % | 1.45 % |
 | Sample, interpolated, filter | 43 | calculated | 2.46 % | 1.90 % |
 | Synth, one oscillator, no filter | 15 | calculated | 0.86 % | 0.66 % |
 | Synth, one oscillator, filter | 33 | calculated | 1.89 % | 1.45 % |
 | Synth, two oscillators, filter | 41 | calculated | 2.35 % | 1.81 % |
-| Synth, pulse plus second oscillator, filter | 46 | calculated | 2.63 % | 2.03 % |
+| Synth, pulse plus second oscillator, filter | 45 | calculated | 2.57 % | 1.98 % |
 | Acid | 45 | calculated | 2.57 % | 1.98 % |
 | Add: drive | 9 | calculated | 0.51 % | 0.40 % |
 | Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
-| Add: first send on a sample voice without filter (it leaves its direct loop) | 9 to 10 | calculated | 0.57 % | 0.44 % |
+| Add: first send on a sample voice without filter (it leaves its direct loop) | 9 | calculated | 0.51 % | 0.40 % |
 | Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
 | Add: control work, every active voice | 4 | guess | 0.23 % | 0.18 % |
 
@@ -941,7 +983,7 @@ An effect that is switched off costs nothing.
 
 Calculated: (cycles per sample - fixed work - effects) / (voice + 4). The
 second figure in each cell divides the whole machine by 1.5 first, the
-safety factor against my timing table and cache misses (the factor itself is
+safety factor against cache misses and everything not measured (the factor itself is
 a **guess**). Pairing of instructions on the 68060 should pull the truth
 toward the first figure.
 
@@ -954,6 +996,12 @@ toward the first figure.
 | 14-bit, all four send effects, synth voices each with one send | 29 / 18 | 40 / 25 |
 | Four 8-bit channels, no effects, synth voices | 40 / 26 | 53 / 35 |
 
+Step 0 result: **no voice count drops.** The base times were right. The
+address waits of page 10-10, which the first draft did not know, would have
+cost 1 cycle per sample voice, 3 per oscillator and 6 per acid voice in the
+first draft's instruction order (two-oscillator synth voices 33 instead of 37
+at 28604 Hz); the reordered loops avoid them.
+
 Two whole songs, as examples (14-bit, calculated):
 
 | Song | Cycles | 28604 Hz | 22030 Hz |
@@ -963,9 +1011,31 @@ Two whole songs, as examples (14-bit, calculated):
 
 ### 11.5 Other targets
 
-No table is calculated for the 68040, 68030 and 68020; see 4.4 for the
-guesses. Build step 0 calculates them from their manuals; until then
-DEViLBOX shows them as "estimated".
+Cycles per output sample, calculated from the manuals named in the data file
+(68040: execute column; 68030 and 68020: instruction-cache case, zero wait
+states, no credit for overlapping instructions, multiplies at their longest,
+so upper bounds). Not measured; DEViLBOX shows these targets as "estimated".
+
+| Loop or sum | 68060 | 68040 | 68030 | 68020 |
+|-------------|-------|-------|-------|-------|
+| Sample, plain | 12 | 45 | 96 | 99 |
+| Sample, interpolated | 22 | 75 | 162 | 167 |
+| Sample, plain, filter | 33 | 127 | 294 | 306 |
+| Sample, interpolated, filter | 43 | 157 | 352 | 364 |
+| Synth, one oscillator, no filter | 15 | 51 | 124 | 131 |
+| Synth, one oscillator, filter | 33 | 128 | 296 | 308 |
+| Synth, two oscillators, filter | 41 | 155 | 348 | 362 |
+| Synth, pulse plus second oscillator, filter | 45 | 163 | 366 | 381 |
+| Acid | 45 | 178 | 412 | 432 |
+| Add: drive | 9 | 31 | 60 | 65 |
+| Add: first send (keep the mono result 1, send 5) | 6 | 22 | 52 | 55 |
+| Add: each further send | 5 | 21 | 49 | 51 |
+| Delay 1 | 27 | 71 | 163 | 172 |
+| Reverb, half rate | 58 | 161.5 | 321 | 328 |
+| Chorus | 38 | 84 | 186 | 195 |
+| All four sends on | 150 | 387.5 | 833 | 867 |
+| Output stage, 14-bit | 37 | 95 | 202 | 216 |
+| Output stage, four channels | 41 | 69 | 138 | 154 |
 
 ## 12. Build steps, in order
 
@@ -974,8 +1044,8 @@ project's build queue; tests are the affected files only.
 
 | Step | Work | Finish line | Proof a machine can check |
 |------|------|-------------|---------------------------|
-| 0 | Reread the MC68060 timing chapter (and the multiply and branch timings of the 68040, 68030, 68020). Write the cost table as one data file: per loop variant its instruction list with cycles, per target | No "from memory" left on a timing row of this plan; the data file exists | A test sums each instruction list and compares with the totals in the data file and with section 11 of this plan |
-| 1 | Smallest core: jump table, `hy_init`, `hy_mix_block` with the plain sample loop and the 14-bit plain split. Assembled with `vasmm68k_mot`, run on the Musashi host from a test | One block comes out of the real 68k code in DEViLBOX's host | A test feeds a sample with known bytes at known gain and compares every output byte with values worked out by hand in the test |
+| 0 (done 2026-12-23) | Reread the MC68060 timing chapter (and the multiply and branch timings of the 68040, 68030, 68020). Write the cost table as one data file: per loop variant its instruction list with cycles, per target | No "from memory" left on a timing row of this plan; the data file exists | A test sums each instruction list and compares with the totals in the data file and with section 11 of this plan |
+| 1 (done 2026-12-23; code `amiga-hybrid/core/hy_core.s`, test `src/engine/__tests__/amigaHybridCore.test.ts`) | Smallest core: jump table, `hy_init`, `hy_mix_block` with the plain sample loop and the 14-bit plain split. Assembled with `vasmm68k_mot`, run on the Musashi host from a test | One block comes out of the real 68k code in DEViLBOX's host | A test feeds a sample with known bytes at known gain and compares every output byte with values worked out by hand in the test |
 | 2 | Timing program for the real A1200 (needs the owner, section 13): each loop of step 0 for 50 blocks, timed with a CIA timer; chip RAM write time; correction-table cache cost. Runs beside the later steps; nothing waits for it | A result file from the real machine | A script reads the result file into the "measured" column of the cost data file and reports each loop's ratio to the calculated figure |
 | 3 | Amiga takeover layer: buffers, interrupt, overrun counter; a boot disk that plays one sample in a loop | The disk plays in the emulator rig | The rig dumps the first 250 blocks of the Paula buffers; a script compares them byte for byte with the Musashi output of step 1's test. Overrun counter read back as 0. Emulator speed in the browser logged as a multiple of realtime |
 | 4 | Control slices, envelopes, LFO, pitch tables; sample voice variants (interpolation, filter, drive) | A fixed test instrument plays a scale | Buffer equality as in step 3; closed-form tests: a constant input through the open low pass comes out at the same level, an envelope reaches sustain at the slice the table says |
@@ -1012,8 +1082,9 @@ project's build queue; tests are the affected files only.
 
 ## 14. Open risks
 
-1. **The timing table is from memory and nothing is measured.** Every total
-   may be off by a factor 1.5 either way. Steps 0 and 2 close this.
+1. **Nothing is measured.** The instruction times are from the manuals
+   (step 0), but cache misses, bus waits and pairing are not in the sums.
+   Step 2 closes this.
 2. **Control work per voice (4 cycles) is a guess.** It weighs as much as
    10 percent of a synth voice and more than a third of a plain sample
    voice.
@@ -1038,13 +1109,13 @@ project's build queue; tests are the affected files only.
    range; the caps are found in steps 4 to 6.
 9. **Mix bus headroom:** more than 32 full-level voices in phase wrap the
    bus. A warning in the editor, not a guard in the player.
-10. **Targets below the 68060 are guesses.** Their cost tables need the
-    manuals (step 0) and, to be trusted, a measurement on such a machine,
+10. **Targets below the 68060 are calculated, not measured.** To be trusted
+    their cost tables need a measurement on such a machine,
     which the owner may not have.
 11. **Emulator speed in the browser** for a heavy song is unmeasured.
 12. **Sound against the existing softsynth:** the new integer voices will not
     match the old float voices; "resembles" is the owner's ear (Q6).
-13. **Loops marked "instruction list only"** (pulse oscillator, chorus,
+13. **Loops marked "instruction list only"** (four-channel output, chorus,
     drive, reverb allpass) are less certain than the loops written out.
 14. **Scope:** three voice types, four send effects, two output modes, two
     rates, two layers, an editor, an export and a demo backend. Step 1 is
