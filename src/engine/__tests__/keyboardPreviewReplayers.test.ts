@@ -30,6 +30,7 @@ import { dm1NoteForKey } from '@/engine/deltamusic1/dm1KeyNote';
 import { dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { dm2NoteForKey } from '@/engine/deltamusic2/dm2KeyNote';
+import { noteValueToMidi } from '@/lib/tracker/noteValue';
 import { parseInStereo1File } from '@/lib/import/formats/InStereo1Parser';
 import { parseInStereo2File } from '@/lib/import/formats/InStereo2Parser';
 import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
@@ -426,7 +427,7 @@ describe.each(['delta-music-2/anthrox_intro.dm2', 'delta-music-2/asperity megade
       const b = await startWorklet('deltamusic2', 'DeltaMusic2', emscriptenTransform);
       await b.send({ type: 'loadModule', moduleData: ab.slice(0) });
       await b.send({ type: 'previewLoad', buffer: ab.slice(0) });
-      await b.send({ type: 'noteOn', instrument: n.ins - 1, note: dm2NoteForKey(n.note + 11) });
+      await b.send({ type: 'noteOn', instrument: n.ins - 1, note: dm2NoteForKey(noteValueToMidi(n.note)!) });
       const pr = renderTicks(b.proc, ticks + 12, 0);
       const pOn = rmsPerTick(pr, ticks + 12).findIndex((v) => v >= 0.02);
       expect(pOn, `${name} voice ${ch}: the key sounds`).toBeGreaterThanOrEqual(0);
@@ -628,8 +629,8 @@ describe.each(['delta-music-2/anthrox_intro.dm2', 'delta-music-2/asperity megade
     const song = parseDeltaMusic2File(new Uint8Array(corpus(name)), name) as unknown as GridSong;
     let withNote = 0;
     for (const pi of song.songPositions) for (const ch of song.patterns[pi].channels) for (const c of ch.rows) {
-      if (c.instrument > 0) expect(c.note > 0, 'an instrument number on a row without a note').toBe(true);
-      if (c.note > 0 && c.instrument > 0) withNote++;
+      if (c.instrument > 0) expect(c.note !== 0, 'an instrument number on a row without a note').toBe(true);
+      if (c.note !== 0 && c.instrument > 0) withNote++;
     }
     expect(withNote, 'notes keep their instruments').toBeGreaterThan(50);
   });

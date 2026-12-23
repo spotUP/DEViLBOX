@@ -83,8 +83,8 @@ describe('SNX tick-grid semantics', () => {
     const cells = parseSnxVoiceStream(stream, 0, stream.length);
 
     expect(cells.length).toBe(2);
-    expect(cells[0].note).toBe(36);
-    expect(cells[1].note).toBe(40);
+    expect(cells[0].note).toBe(25);
+    expect(cells[1].note).toBe(29);
   });
 
   it('sub-row grace notes collapse: two onsets within one row keep the first', () => {
@@ -100,7 +100,7 @@ describe('SNX tick-grid semantics', () => {
     const cells = parseSnxVoiceStream(stream, 0, stream.length);
 
     expect(cells.length).toBe(1);
-    expect(cells[0].note).toBe(36); // first onset in the row wins
+    expect(cells[0].note).toBe(25); // first onset in the row wins
   });
 
   it('encoder is the tick-grid inverse: parse -> encode -> parse is grid-identical', () => {
@@ -136,7 +136,7 @@ describe('SNX tick-grid semantics', () => {
 
     expect(cells.length).toBe(1);
     const c = cells[0];
-    expect(c.note).toBe(36);
+    expect(c.note).toBe(25);
     // Velocity 64/127 -> XM volume 0x10 + round(64/127*64) = 0x10 + 32 = 0x30.
     expect(c.volume).toBe(0x10 + Math.round((64 / 127) * 64));
     expect(c.effTyp).toBe(SNX_FX.chanVol);
@@ -183,7 +183,7 @@ describe('SNX tick-grid semantics', () => {
     ]);
     const cells = parseSnxVoiceStream(stream, 0, stream.length);
     expect(cells.length).toBe(2);
-    expect(cells[0].note).toBe(36);
-    expect(cells[1].note).toBe(40);
+    expect(cells[0].note).toBe(25);
+    expect(cells[1].note).toBe(29);
   });
 });

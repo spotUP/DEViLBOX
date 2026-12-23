@@ -2,14 +2,14 @@
  * DeltaMusic2Encoder — Encodes TrackerCell back to Delta Music 2.0 (.dm2) format.
  *
  * Cell encoding (4 bytes per row in block):
- *   byte[0]: note index (0 = no note; 1-84 = period table index)
+ *   byte[0]: note index (0 = no note; 1-84 = index into the module's period table at 0xAE2)
  *   byte[1]: instrument (0-based in file, parser converts to 1-based)
  *   byte[2]: effect type
  *   byte[3]: effect argument
  *
  * Note mapping:
- *   Parser: DM2 note value is used directly as XM note (note + transpose → xmNote)
- *   Reverse: xmNote is the raw DM2 note index (1-based, 1-96 range)
+ *   Index 25 plays period 1712 = C-0, 49 plays 428 = C-2, so grid pitch = index - 24. Indices 1-12 lie under the
+ *   grid's lowest name and show as c_1; 73-84 all play period 113 and keep their linear names (C-4..B-4).
  *
  * Effect mapping:
  *   decodeCell stores the DM2 effect command + argument VERBATIM (raw native codes), so
@@ -19,20 +19,30 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { NOTE_LOWEST, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+
+/** Note index minus grid pitch. */
+const DM2_INDEX_BASE = 24;
+/** Last index the period table holds. */
+const DM2_LAST_INDEX = 84;
+
+/** DM2 note byte -> grid note (0 = no note). */
+export function dm2ByteToNote(byte: number): number {
+  return byte === 0 ? 0 : pitchToNoteValue(byte - DM2_INDEX_BASE) || (byte < DM2_INDEX_BASE ? NOTE_LOWEST : 0);
+}
+
+/** Grid note -> DM2 note byte; 0 for a note the format cannot play (above B-4, note 60). */
+export function noteToDm2Byte(note: number): number {
+  const pitch = noteValueToPitch(note);
+  return pitch === null || pitch + DM2_INDEX_BASE > DM2_LAST_INDEX ? 0 : pitch + DM2_INDEX_BASE;
+}
 
 function encodeDeltaMusic2Cell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
-  // Byte 0: note index (DM2 note = XM note directly)
-  // Parser: xmNote = Math.max(1, Math.min(96, line.note + transpose))
-  // In the block data, the raw note is stored without transpose
-  // For encoding, we store the XM note as-is (transpose is applied at pattern level)
-  if (note > 0 && note <= 96) {
-    out[0] = note;
-  } else {
-    out[0] = 0;
-  }
+  // Byte 0: note index, as typed (the transpose is applied at play time). An unchanged note keeps its byte.
+  out[0] = stored && dm2ByteToNote(stored[0]) === note ? stored[0] : noteToDm2Byte(note);
 
   // Byte 1: instrument (parser converts 0-based to 1-based; reverse: 1-based to 0-based)
   const instr = cell.instrument ?? 0;

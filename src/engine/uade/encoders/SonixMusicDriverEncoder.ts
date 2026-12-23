@@ -22,7 +22,7 @@
  * 0-tick no-op that would drop the row.
  *
  * Reverse mappings:
- *   xmNote -> noteIndex: noteIndex = clamp(xmNote, 1, 127) (parser: xmNote = clamp(noteIndex, 1, 96))
+ *   grid note -> note number: gridToSonixNumber (parser: sonixNumberToGrid)
  *   xmVol -> velByte:    velByte = round((clamp(xmVol - 0x10, 0, 64) / 64) * 127)
  *   instrument -> register: register = instrument - 1 (parser: instrument = register + 1)
  *
@@ -35,6 +35,21 @@ import type { VariableLengthEncoder } from '../UADEPatternEncoder';
 import { registerVariableEncoder } from '../UADEPatternEncoder';
 import { SNX_TICKS_PER_ROW } from '@/engine/sonix/sonixPosition';
 import { SNX_FX } from '@/lib/import/formats/sonixEffectGlyphs';
+import { midiToNoteValue, noteValueToMidi, NOTE_HIGHEST } from '@/lib/tracker/noteValue';
+
+/**
+ * Grid note of an SNX / TINY note number (1-127). The number is a MIDI note: the driver subtracts 36 and takes the
+ * remainder of 12 as the semitone, 0 = C, with number 36 = 64.8 Hz = C-2 (sonix.c snx_synttech_period).
+ * Numbers above 107 show as the highest grid note; the driver plays them as 107 too.
+ */
+export function sonixNumberToGrid(number: number): number {
+  return midiToNoteValue(number) || NOTE_HIGHEST;
+}
+
+/** The note number of a grid note; 0 when the stream has none (note off, and c_1, whose number 0 means "no note"). */
+export function gridToSonixNumber(note: number): number {
+  return noteValueToMidi(note) ?? 0;
+}
 
 /** Push a WAIT covering `ticks` CIA ticks, chunked to the 0x3FFF opcode ceiling. */
 function pushWait(words: number[], ticks: number): void {
@@ -117,8 +132,8 @@ function encodeSnxVoiceStream(rows: TrackerCell[], _channel: number): Uint8Array
     if (fx.tempo !== null && fx.tempo > 0) words.push(0x8200 | fx.tempo);
     if (fx.detune !== null && fx.detune !== 0) words.push(0x8300 | fx.detune);
 
-    if (note > 0 && note <= 96) {
-      const noteIndex = Math.max(1, Math.min(127, note));
+    const noteIndex = gridToSonixNumber(note);
+    if (noteIndex > 0) {
       // Velocity rides the note word's low byte; volume column 0x10-0x50 -> 0-127.
       const velByte = vol >= 0x10
         ? Math.round(((Math.min(vol, 0x50) - 0x10) / 64) * 127)
@@ -201,8 +216,8 @@ function encodeTinyVoiceStream(rows: TrackerCell[], _channel: number): Uint8Arra
       lastInstr = instr;
     }
 
-    if (note > 0) {
-      const noteIndex = Math.max(1, Math.min(127, note));
+    const noteIndex = gridToSonixNumber(note);
+    if (noteIndex > 0) {
       // The parser expands a note of duration d into its row plus d-1 hold rows, so the hold rows after this note fold back into its duration (cap 255, the low byte).
       let dur = 1;
       while (dur < 255 && i + dur < rows.length && isTinyEmptyRow(rows[i + dur])) dur++;
@@ -210,6 +225,7 @@ function encodeTinyVoiceStream(rows: TrackerCell[], _channel: number): Uint8Arra
       i += dur;
       continue;
     }
+    words.push(0x8001); // a row without a playable note still lasts one tick
     i++;
   }
 

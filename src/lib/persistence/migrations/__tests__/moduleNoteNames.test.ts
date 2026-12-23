@@ -1,23 +1,40 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import type { Pattern } from '@/types/tracker';
+import type { Pattern, TrackerCell } from '@/types/tracker';
 import { samplePlaybackRate } from '@engine/samplePlaybackRate';
 import { getCellFileOffset, type UADEPatternLayout } from '@engine/uade/UADEPatternEncoder';
 import { parseDigiBoosterProFile } from '@/lib/import/formats/DigiBoosterProParser';
 import { parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
+import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
+import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
+import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
 import { decodePTM } from '@/lib/import/formats/PTMParser';
 import { decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
 import { baselineOf, hashCell } from '@/lib/song/gridBaseline';
 import { noteValueToPitch } from '@/lib/tracker/noteValue';
 import { migrateModuleNoteNames, type ModuleNoteBytes } from '../moduleNoteNames';
 
-const CASES: [string, number, (b: ArrayBuffer) => TrackerSong | null][] = [
+/** The name the code before 2026-12-23 gave a Sound Control 3.x byte. */
+const oldSoundControl = (b: number) => (b >> 4 === 0 || b >> 4 > 8 || (b & 15) > 9 ? 0 : Math.min(96, ((b >> 4) - 1) * 12 + Math.round(((b & 15) / 10) * 12) + 13));
+
+const sonix = (b: ArrayBuffer): TrackerSong | null => {
+  const song = decodeSonixStreams(new Uint8Array(b), 'x');
+  return song && { ...song, sonixFileData: b };
+};
+
+/** File, old name (semitones above today's, or a function of the module byte), parser. */
+const CASES: [string, number | ((byte: number) => number), (b: ArrayBuffer) => TrackerSong | null][] = [
   ['digibooster-pro/invisibility.dbm', 12, (b) => parseDigiBoosterProFile(new Uint8Array(b), 'x.dbm')],
   ['protracker-iff/rew_vibr.ptm', 12, (b) => decodePTM(b, 'x.ptm')],
   ['tcb-tracker/cannonfodder.tcb', 36, (b) => decodeTCBTracker(b, 'x.tcb')],
   ['tcb-tracker/m-demo3 3.tcb', 36, (b) => decodeTCBTracker(b, 'x.tcb')],
   ['face-the-music/rock.ftm', 36, (b) => parseFaceTheMusicFile(new Uint8Array(b), 'x.ftm')],
+  ['delta-music-2/anthrox_intro.dm2', (byte) => Math.min(96, byte), (b) => parseDeltaMusic2File(new Uint8Array(b), 'x.dm2')],
+  ['delta-music-2/asperity megademo 3.dm2', (byte) => Math.min(96, byte), (b) => parseDeltaMusic2File(new Uint8Array(b), 'x.dm2')],
+  ['soundcontrol/north sea inferno ongame1.sc', oldSoundControl, (b) => parseSoundControlFile(new Uint8Array(b), 'x.sc')],
+  ['sonix/snx/Rise Of The Dragon/bar 1.snx', 11, sonix], // numbers 1 to 62: the octave below C-0 too
+  ['sonix/tiny/It Came From The Desert/maintitle.tiny', 11, sonix],
 ];
 
 function load([file, shift, parse]: (typeof CASES)[number]) {
@@ -25,10 +42,15 @@ function load([file, shift, parse]: (typeof CASES)[number]) {
   const song = parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)!;
   // The song as the old code saved it: every note `shift` higher, DBM / PTM samplers ProTracker-named.
   const patterns = structuredClone(song.patterns);
-  for (const p of patterns) for (const ch of p.channels) for (const c of ch.rows) {
+  patterns.forEach((p, pi) => p.channels.forEach((ch, ci) => ch.rows.forEach((c, r) => {
+    if (typeof shift === 'function') {
+      const at = getCellFileOffset(song.uadePatternLayout as UADEPatternLayout, pi, r, ci);
+      c.note = at < 0 ? 0 : shift(b[at]);
+      return;
+    }
     const pitch = noteValueToPitch(c.note);
     if (pitch !== null) c.note = pitch + shift;
-  }
+  })));
   const instruments = structuredClone(song.instruments);
   if (shift === 12) for (const i of instruments) if (i.sample && i.metadata?.modPlayback) {
     i.sample.baseNote = 'C3';
@@ -43,7 +65,7 @@ const firstNote = (patterns: Pattern[], instrument?: number) => {
   throw new Error('no note');
 };
 
-describe('a saved DBM / PTM / TCB / Face The Music song opens with the notes its module plays', () => {
+describe('a saved DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Control 3.x / Sonix song opens with the notes its module plays', () => {
   for (const test of CASES) describe(test[0], () => {
     it('grid, baseline and samplers equal a fresh load, and a second run changes nothing', () => {
       const s = load(test);
@@ -60,9 +82,10 @@ describe('a saved DBM / PTM / TCB / Face The Music song opens with the notes its
     it('an edited note stays an edit and moves with the rest', () => {
       const s = load(test);
       const { p, c, r, cell } = firstNote(s.patterns);
-      cell.note += 1;
+      const step = test[1] === oldSoundControl ? 12 : 1; // the old Sound Control names had no even semitones
+      cell.note += step;
       migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
-      expect(cell.note).toBe(s.song.patterns[p].channels[c].rows[r].note + 1);
+      expect(cell.note).toBe(s.song.patterns[p].channels[c].rows[r].note + step);
       const flat = s.patterns[p].channels.slice(0, c).reduce((n, ch) => n + ch.rows.length, 0) + r;
       expect(s.baseline[p][flat]).not.toBe(hashCell(cell));
     });
@@ -82,6 +105,42 @@ describe('a saved DBM / PTM / TCB / Face The Music song opens with the notes its
     const before = structuredClone(s.patterns);
     migrateModuleNoteNames(s.patterns, s.instruments, {}, s.baseline);
     expect(s.patterns).toEqual(before);
+  });
+});
+
+describe('Delta Music 2 and Sound Control 3.x', () => {
+  const DM2 = CASES[5], SC = CASES[7];
+
+  it('Sound Control: a note the old grid did not show comes back, unless the user had cleared the cell', () => {
+    const s = load(SC);
+    const hidden: TrackerCell[] = [];
+    s.patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+      if (cell.note === 0 && s.song.patterns[pi].channels[c].rows[r].note !== 0) hidden.push(cell);
+    })));
+    expect(hidden.length).toBeGreaterThan(10);
+    hidden[0].instrument = 0;
+    migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+    expect(hidden[0].note).toBe(0);
+    expect(hidden.slice(1).every((c) => c.note !== 0)).toBe(true);
+  });
+
+  it('a deleted note stays deleted', () => {
+    for (const test of [DM2, SC]) {
+      const s = load(test);
+      const { cell } = firstNote(s.patterns);
+      cell.note = 0;
+      migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+      expect(cell.note).toBe(0);
+    }
+  });
+
+  it('Delta Music 2 waveforms get the rate of a fresh load', () => {
+    const s = load(DM2);
+    const synths = s.instruments.filter((i) => i.synthType === 'DeltaMusic2Synth' && i.sample);
+    expect(synths.length).toBeGreaterThan(0);
+    for (const i of synths) i.sample!.sampleRate = 2072;
+    migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+    expect(s.instruments.map((i) => i.sample?.sampleRate)).toEqual(s.song.instruments.map((i) => i.sample?.sampleRate));
   });
 });
 

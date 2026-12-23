@@ -595,9 +595,48 @@ src/lib/persistence/migrations/moduleNoteNames.ts. PTM (protracker-iff) has libo
 - delta-music-2: the period table is in the module at file offset 0xae2 (third-party/nuade/players/deltamusic2/deltamusic2.c:26,
   period_at). Read in both corpus songs: byte 1 = 6848, 13 = 3424, 25 = 1712, 37 = 856, 49 = 428, 61 = 214, 73 and up = 113.
   So byte 49 is C-2 (grid 25): the parser writes the byte itself, 24 semitones too high. Bytes 73-84 all play period 113.
+- (SUPERSEDED, the grid numbers of the next entry are two octaves off: see the w10oct2 section below.)
 - soundcontrol: period = 0xd600 >> octave with 16 slots per octave (soundcontrol.c:14, 214-233). Octave 7 slot 0 = 428 = C-2.
   Version 3.x byte 0x70 = grid 25, before track and sample transpose. The slots are plain semitones (0xca00 = one semitone
   below 0xd600), but sc3xNoteToXm (SoundControlParser.ts) stretches ten slots over twelve semitones and drops slots 10 and 11:
   a wrong decode, not only a wrong octave. Version 4.0/5.0 counts 12 per octave (period_for_linear_note): 84 = grid 25.
 - Both need a rename, the inverse encoder and a saved-song migration (add them to decodeSaved in moduleNoteNames.ts).
 - Still no reference read: maxtrax, sonix, sonix-music-driver, sonix-smus, mcmd instrument 1, digital-tracker-dtm instrument 14.
+
+## Delta Music 2 and Sound Control applied, the rest read (2026-12-23, w10oct2)
+
+**Correction of the soundcontrol entry above.** The loop that builds the replayer's period table starts at i = 2 (soundcontrol.c,
+`base >> i`, i = 2..9), so octave digit 5, not 7, holds 0xd600 >> 7 = 428. Sound Control 3.x byte 0x50 = 428 = C-2 = grid 25;
+4.0 and 5.0 number 60 (byte 0x50) = grid 25. The 4.0/5.0 names in the parser were already right and did not change.
+
+- delta-music-2: grid = byte - 24 (`dm2ByteToNote`). Bytes 1-12 (periods 6848-3616) have no grid name and show as the lowest
+  note; the stored byte is kept until the note is changed. Bytes 73-84 keep their own names, though all play 113.
+- soundcontrol 3.x: grid = `periodToGridNote(base[slot] >> (2 + octave))`; slots 0-11 are the twelve semitones, slot 12 (0x6b00) is
+  the next C, slots 13-15 hold period 0. The ten-slot guess is gone; slots 10 and 11 show notes again.
+- Saved songs: src/lib/persistence/migrations/moduleNoteNames.ts reads the module bytes in the save.
+- Limits: a grid-only export (no original module) writes the lowest-note byte for the unnamed low bytes. In a song saved with the
+  old Sound Control names, a typed note below the old C-1 becomes empty: the old encoder wrote byte 0 for it.
+
+References for the others, read from the replayers. Nothing below is changed in the code.
+
+- sonix-smus and sonix (.smus): RIGHT as they are. The event is a MIDI note number, and the grid is number - 11, so C is C.
+  sonix.c `snx_synttech_period(36)` = 0xd5c8 >> 2 = 13682 with a 128-byte cycle over period * 4: 64.8 Hz = C2 = MIDI 36.
+  These are not period-table formats, so "above period 113" does not show a wrong name.
+- sonix-music-driver (SNX and TINY): WRONG, proven. The same synth code takes the same number (SonixMusicDriver_v1.asm lbC01EC48:
+  number - 0x24, divided by 12; remainder 0 = ratio 0x8000 = C). parseSnxVoiceStream and parseTinyVoiceStream write the number
+  itself into the grid, 11 semitones high: every C is shown as B. The fix: grid = number - 11 as in smusNoteToXM; the inverses in
+  SonixMusicDriverEncoder.ts and in the TINY writer; the low octave for numbers below 12; the migration of saved songs.
+- maxtrax: semitone WRONG, proven; octave is a choice. maxtrax.c CalcNote: log2(period) * 65536 = 654711 - (number - 45) * 5461,
+  so number 45 with tune 0 = period 1016 = A. The grid writes the number itself, so A is shown as G#. The period rule gives
+  number - 35 (45 = A-0) for a one-octave sample. The replayer moves to a sample one octave larger while the period is above 508,
+  so the period alone does not name the octave. The MIDI rule used for SMUS gives number - 11 (45 = A-2). The missing piece is
+  the owner's choice between the two, not a measurement.
+- mcmd instrument 1: RIGHT as it is. mcmd.c period_at / hip_note_period: index 24 = 428, grid = index + 1. The high cell (index 82,
+  3 of 6 notes) is past the 72-entry table on its own; the voice's sequence value and note transpose move it (7 bits kept). The
+  cell holds the typed note, so it keeps its name.
+- digital-tracker-dtm instrument 14: RIGHT as it is. The file stores octave and semitone, and Load_dtm.cpp reads
+  (note >> 4) * 12 + (note & 15) + NOTE_MIN + 11; the grid shows that name in FT2 numbering (C-4 = the sample's own rate). All
+  81 notes are grid note 70; the sample does not play from a period table.
+
+- delta-music-2 opens at octave 3 now (was 2): the sampled instruments 5 and 6 of anthrox_intro.dm2 play byte 61 = note 37 = C-3
+  only, 19 notes. The old 2 was the fallback for names above period 113.

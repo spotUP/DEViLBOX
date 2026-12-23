@@ -43,7 +43,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { idGenerator } from '@utils/idGenerator';
-import { sonixEncoder, sonixTinyEncoder } from '@/engine/uade/encoders/SonixMusicDriverEncoder';
+import { sonixEncoder, sonixNumberToGrid, sonixTinyEncoder } from '@/engine/uade/encoders/SonixMusicDriverEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { parseSonixSynthInstr } from '@/engine/sonix/sonixInstrument';
 import { SNX_TICKS_PER_ROW } from '@/engine/sonix/sonixPosition';
@@ -370,9 +370,7 @@ function emptyCell(): TrackerCell {
  *   0x82 tempo     -> effect column, effTyp SNX_FX.tempo
  *   0x83 detune    -> effect column, effTyp SNX_FX.detune
  *
- * Note index → XM note: note indices are a direct pitch offset used by the SNX player
- * against the instrument's base frequency. Without instrument data we map index
- * directly: xmNote = clamp(noteIndex, 1, 96).
+ * Note index → grid note: the index is a MIDI note number, see sonixNumberToGrid.
  */
 type SnxEffType = 'chanVol' | 'tempo' | 'detune';
 
@@ -447,7 +445,7 @@ export function parseSnxVoiceStream(
     const velByte   = word & 0xFF;
     if (noteIndex === 0) continue; // note 0 / release: 0 ticks, no trigger
 
-    const nn = { tick, note: Math.max(1, Math.min(96, noteIndex)), instr: currentInstr, vel: velByte };
+    const nn = { tick, note: sonixNumberToGrid(noteIndex), instr: currentInstr, vel: velByte };
     const last = notes.length > 0 ? notes[notes.length - 1] : null;
     if (last && last.tick === tick) notes[notes.length - 1] = nn;
     else notes.push(nn);
@@ -798,9 +796,7 @@ function parseSnxBinary(
  *   0x80nn          rest for nn ticks
  *   0x00–0x7Fnn     note on: high byte = note index (semitone), low byte = DURATION in ticks
  *
- * Note index is a direct pitch offset used by the TINY synth against the
- * instrument's base frequency; without running the type-1 synth we map it
- * directly (grid pitch = raw index, clamp 1–96), same convention as SNX.
+ * The note index is a MIDI note number, as in SNX (sonixNumberToGrid).
  * One tracker row = one player tick, so a note of duration d occupies its
  * on-row plus (d-1) hold rows (matching how SNX rests expand).
  */
@@ -846,9 +842,8 @@ function parseTinyVoiceStream(
     if (noteIndex === 0) {
       for (let t = 0; t < dur; t++) cells.push(emptyCell());
     } else {
-      const xmNote = Math.max(1, Math.min(96, noteIndex));
       cells.push({
-        note: xmNote,
+        note: sonixNumberToGrid(noteIndex),
         instrument: currentInstr,
         volume: 0,
         effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
@@ -1069,6 +1064,15 @@ export function buildSonixSidecarFiles(
   return out.length > 0 ? out : undefined;
 }
 
+/** The grid and instruments of an SNX or TINY module; null for IFF SMUS, which IffSmusParser reads. */
+export function decodeSonixStreams(buf: Uint8Array, filename: string, companionFiles?: Map<string, ArrayBuffer>): TrackerSong | null {
+  switch (detectSonixFormat(buf)) {
+    case 'snx': return parseSnxBinary(buf, filename, companionFiles);
+    case 'tiny': return parseTinyBinary(buf, filename, companionFiles);
+    default: return null;
+  }
+}
+
 export async function parseSonixFile(
   buffer: ArrayBuffer,
   filename: string,
@@ -1087,18 +1091,9 @@ export async function parseSonixFile(
     return song;
   }
 
-  if (subFormat === 'tiny') {
-    // TINY binary format: decode the 4 voice command streams to an editable grid
-    // (byte-exact via raw-block carrier) and attach the file + companion sidecars
-    // so the Sonix WASM engine renders synthesis from the external .instr/.ss.
-    const song = parseTinyBinary(buf, filename, companionFiles);
-    song.sonixFileData = buffer.slice(0);
-    song.sonixSidecarFiles = buildSonixSidecarFiles(companionFiles);
-    return song;
-  }
-
-  // SNX binary format: parse note streams, tail-named + typed instruments
-  const song = parseSnxBinary(buf, filename, companionFiles);
+  // SNX / TINY: the voice command streams as an editable grid (byte-exact via the raw-block carrier), plus the file and
+  // its companion sidecars, so the Sonix WASM engine renders synthesis from the external .instr/.ss.
+  const song = decodeSonixStreams(buf, filename, companionFiles)!;
   song.sonixFileData = buffer.slice(0);
   song.sonixSidecarFiles = buildSonixSidecarFiles(companionFiles);
   return song;

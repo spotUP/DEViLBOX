@@ -1,6 +1,8 @@
 /**
  * DigiBooster Pro, PTM, TCB Tracker and Face The Music grids saved before 2026-12-23 name every note 12
- * (DBM, PTM) or 36 (TCB, FTM) semitones above the note the module plays. A saved song keeps its module
+ * (DBM, PTM) or 36 (TCB, FTM) semitones above the note the module plays; Delta Music 2 grids show the file's
+ * period index (24 above the pitch), and Sound Control 3.x grids a guess that also dropped two notes of every octave;
+ * Sonix SNX and TINY grids show the file's note number (11 above the pitch). A saved song keeps its module
  * bytes, so the old grid is told from a new one by comparing it with today's decode of those bytes: that
  * makes the step idempotent, and a grid that fits neither is left alone.
  */
@@ -8,8 +10,15 @@ import { isDigiBoosterProFormat, parseDigiBoosterProFile } from '@/lib/import/fo
 import { isPTMFormat, decodePTM } from '@/lib/import/formats/PTMParser';
 import { isTCBTrackerFormat, decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
 import { isFaceTheMusicFormat, parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
+import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
+import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
+import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
+import { dm2ByteToNote } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { encodeSoundControl3xCell, sc3xNoteToXm } from '@/engine/uade/encoders/SoundControlEncoder';
+import { gridToSonixNumber, sonixNumberToGrid } from '@/engine/uade/encoders/SonixMusicDriverEncoder';
+import { getCellFileOffset, type UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { hashCell } from '@/lib/song/gridBaseline';
-import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern } from '@/types/tracker';
@@ -20,24 +29,107 @@ export interface ModuleNoteBytes {
   libopenmptFileData?: Bytes;
   uadeEditableFileData?: Bytes;
   faceTheMusicFileData?: Bytes;
+  deltaMusic2FileData?: Bytes;
+  soundControlFileData?: Bytes;
+  sonixFileData?: Bytes;
+  sonixSidecarFiles?: Array<{ path: string; data: ArrayBuffer }> | null;
 }
 
-/** Today's decode of the saved module and how far above it the old names were; null for every other song. */
-function decodeSaved(engine: ModuleNoteBytes): { song: TrackerSong; shift: number } | null {
+interface SavedModule {
+  /** Today's decode of the saved module. */
+  song: TrackerSong;
+  /** The name the old code gave the module's note in this cell; 0 where it showed none. */
+  oldNote: (pattern: number, channel: number, row: number) => number;
+  /** Today's name of a note the user typed under an old name. */
+  move: (oldNote: number) => number;
+  /** DBM / PTM: the samplers were built for ProTracker names and Amiga periods. */
+  oldSamplers?: boolean;
+}
+
+const noteAt = (song: TrackerSong, p: number, c: number, r: number): number => song.patterns[p]?.channels[c]?.rows[r]?.note ?? 0;
+
+/** The old names were all `shift` semitones too high. */
+function shifted(song: TrackerSong, shift: number): SavedModule {
+  return {
+    song,
+    oldNote: (p, c, r) => {
+      const pitch = noteValueToPitch(noteAt(song, p, c, r));
+      return pitch === null ? 0 : pitch + shift;
+    },
+    move: (n) => pitchToNoteValue(n - shift),
+    oldSamplers: shift === 12,
+  };
+}
+
+/** The old names were a function of the module's note byte. */
+function byByte(song: TrackerSong, bytes: Uint8Array, name: (byte: number) => number, move: (oldNote: number) => number): SavedModule {
+  const layout = song.uadePatternLayout as UADEPatternLayout;
+  return {
+    song,
+    oldNote: (p, c, r) => {
+      const at = getCellFileOffset(layout, p, r, c);
+      return at < 0 ? 0 : name(bytes[at]);
+    },
+    move,
+  };
+}
+
+/** Sound Control 3.x before 2026-12-23: ten slots spread over twelve semitones, slots 10 and 11 shown as no note. */
+function oldSc3xName(byte: number): number {
+  const octave = byte >> 4, slot = byte & 0x0f;
+  if (octave === 0 || octave > 8 || slot > 9) return 0;
+  return Math.min(96, (octave - 1) * 12 + Math.round((slot / 10) * 12) + 13);
+}
+/** The byte that code wrote for a typed note: the sound the user heard. 0 under its range. */
+function oldSc3xByte(note: number): number {
+  const raw = note - 13;
+  return raw < 0 ? 0 : ((Math.floor(raw / 12) + 1) << 4) | Math.round(((raw % 12) * 10) / 12);
+}
+
+/** The saved module and its old names; null for every other song. */
+function decodeSaved(engine: ModuleNoteBytes): SavedModule | null {
+  try {
+    if (engine.deltaMusic2FileData) {
+      const bytes = new Uint8Array(engine.deltaMusic2FileData).slice();
+      const song = parseDeltaMusic2File(bytes, 'saved.dm2');
+      return song && byByte(song, bytes, (b) => Math.min(96, b), dm2ByteToNote);
+    }
+    if (engine.soundControlFileData) {
+      const bytes = new Uint8Array(engine.soundControlFileData).slice();
+      const song = parseSoundControlFile(bytes, 'saved.sc');
+      // 4.0 and later always had the right names.
+      if (!song || (song.uadePatternLayout as UADEPatternLayout).encodeCell !== encodeSoundControl3xCell) return null;
+      return byByte(song, bytes, oldSc3xName, (n) => sc3xNoteToXm(oldSc3xByte(n)));
+    }
+    if (engine.sonixFileData) {
+      // The instrument files decide which slots are samplers, so without them every sampler would count as swapped.
+      const files = new Map(engine.sonixSidecarFiles?.map((f) => [f.path, f.data]));
+      const song = decodeSonixStreams(new Uint8Array(engine.sonixFileData).slice(), 'saved.snx', files);
+      // SMUS always had the right names.
+      return song && {
+        song,
+        oldNote: (p, c, r) => Math.min(96, gridToSonixNumber(noteAt(song, p, c, r))),
+        move: sonixNumberToGrid,
+      };
+    }
+  } catch (e) {
+    console.warn('[migration] saved module not readable, note names kept as saved', e);
+    return null;
+  }
   for (const data of [engine.digiBoosterProFileData, engine.faceTheMusicFileData, engine.libopenmptFileData, engine.uadeEditableFileData]) {
     if (!data) continue;
     const bytes = new Uint8Array(data).slice();
     try {
       if (isDigiBoosterProFormat(bytes)) {
         const song = parseDigiBoosterProFile(bytes, 'saved.dbm');
-        return song && { song, shift: 12 };
+        return song && shifted(song, 12);
       }
       if (isFaceTheMusicFormat(bytes)) {
         const song = parseFaceTheMusicFile(bytes, 'saved.ftm');
-        return song && { song, shift: 36 };
+        return song && shifted(song, 36);
       }
-      if (isPTMFormat(bytes.buffer)) return { song: decodePTM(bytes.buffer, 'saved.ptm'), shift: 12 };
-      if (isTCBTrackerFormat(bytes.buffer)) return { song: decodeTCBTracker(bytes.buffer, 'saved.tcb'), shift: 36 };
+      if (isPTMFormat(bytes.buffer)) return shifted(decodePTM(bytes.buffer, 'saved.ptm'), 12);
+      if (isTCBTrackerFormat(bytes.buffer)) return shifted(decodeTCBTracker(bytes.buffer, 'saved.tcb'), 36);
     } catch (e) {
       console.warn('[migration] saved module not readable, note names kept as saved', e);
       return null;
@@ -52,15 +144,14 @@ export function migrateModuleNoteNames(
 ): void {
   const decoded = decodeSaved(engine);
   if (!decoded) return;
-  const { song, shift } = decoded;
-  const freshNote = (p: number, c: number, r: number) => song.patterns[p]?.channels[c]?.rows[r]?.note ?? 0;
+  const { song, oldNote, move } = decoded;
 
   let old = 0, named = 0;
   patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
-    const pitch = noteValueToPitch(freshNote(pi, c, r));
-    if (pitch === null) return;
-    if (cell.note === pitch + shift) old++;
-    else if (cell.note === freshNote(pi, c, r)) named++;
+    const was = oldNote(pi, c, r);
+    if (was === 0) return;
+    if (cell.note === was) old++;
+    else if (cell.note === noteAt(song, pi, c, r)) named++;
   })));
   if (old <= named) return;
 
@@ -78,11 +169,17 @@ export function migrateModuleNoteNames(
       if (cell.instrument > 0) last[c] = cell.instrument;
       const unedited = baseline?.[pi]?.[i] === hashCell(cell);
       const kept = cell.note;
-      // 97 was also the old name of a pitched note; the module says which one it is.
-      const isKeyOff = kept === 97 && noteValueToPitch(freshNote(pi, c, r)) !== 97 - shift;
-      if (kept > 0 && !isKeyOff) cell.note = pitchToNoteValue(kept - shift);
+      const was = oldNote(pi, c, r);
+      const fresh = noteAt(song, pi, c, r);
+      if (was !== 0 && kept === was) cell.note = fresh;
+      // A note the old code did not show. It showed its instrument, so a cell without it was cleared by the user.
+      else if (was === 0 && kept === 0) {
+        if (isPitchedNote(fresh) && cell.instrument > 0 && cell.instrument === song.patterns[pi].channels[c].rows[r].instrument) cell.note = fresh;
+      }
+      // 97 was also the old name of a pitched note; the module says which one it is (the branch above).
+      else if (kept > 0 && kept !== 97) cell.note = move(kept);
       for (const col of cell.extraNotes ?? []) {
-        if (col.note && col.note !== 97 && !swapped.has(col.instrument || last[c])) col.note = pitchToNoteValue(col.note - shift);
+        if (col.note && col.note !== 97 && !swapped.has(col.instrument || last[c])) col.note = move(col.note);
       }
       if (unedited) baseline![pi][i] = hashCell(cell);
       if (swapped.has(last[c])) cell.note = kept;
@@ -90,10 +187,16 @@ export function migrateModuleNoteNames(
   });
 
   // DBM and PTM samplers were built for ProTracker names and Amiga periods; the file's own are C-4 at the sample's rate.
-  if (shift === 12) for (const inst of instruments) {
+  if (decoded.oldSamplers) for (const inst of instruments) {
     const mod = inst.metadata?.modPlayback;
     if (inst.synthType !== 'Sampler' || inst.sample?.baseNote !== 'C3' || !mod?.usePeriodPlayback) continue;
     inst.sample.baseNote = 'C4';
     mod.usePeriodPlayback = false;
+  }
+
+  // Delta Music 2 waveforms were stored at a rate that fitted the old names.
+  if (engine.deltaMusic2FileData) for (const inst of instruments) {
+    const fresh = song.instruments.find((i) => i.id === inst.id)?.sample;
+    if (fresh && inst.sample?.sampleRate === 2072) inst.sample = fresh;
   }
 }

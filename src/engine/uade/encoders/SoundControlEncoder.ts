@@ -10,8 +10,8 @@
  * Wait/empty cells cannot be converted to notes (would change byte count).
  *
  * Note encoding:
- *   SC 3.x: hi-nibble = octave (1-8), lo-nibble = note (0-9)
- *   SC 4.0+: 1-based index into period table
+ *   SC 3.x: hi-nibble = octave (0-7), lo-nibble = semitone (0-11; 12 plays the next C); the byte indexes the period table
+ *   SC 4.0+: the same nibbles, 12 semitones to the octave and an octave of 12 entries
  *
  * The parser records each note event's file offset during parsing, enabling
  * getCellFileOffset to return the correct address for chip RAM patching.
@@ -19,7 +19,8 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
-import { periodToNote } from '@/lib/amiga/periodNotes';
+import { periodToGridNote, periodToNote } from '@/lib/amiga/periodNotes';
+import { NOTE_LOWEST } from '@/lib/tracker/noteValue';
 
 /**
  * Byte-exact carrier restore. SoundControlParser.decodeCell stashes the exact 4 source
@@ -72,50 +73,54 @@ function xmToSc40Note(xmNote: number): number {
   return 0;
 }
 
+/** Slot 12 of an octave, which only 3.x reaches: the C above. Slots 13-15 hold period 0. */
+const SC3X_SLOT_12_PERIOD = 0x6b00;
+
 /**
- * Reverse of sc3xNoteToXm: XM note → SC 3.x note byte (octave<<4 | noteInOct).
- * sc3xNoteToXm does: (octave-1)*12 + round(noteInOct/10*12) + 13 (SoundControlParser)
- * Reverse: subtract 13, divide by 12 to get octave, find closest noteInOct
+ * Sound Control 3.x note byte -> grid note. The replayer (soundcontrol-wasm/src/soundcontrol.c, sc_build_periods and
+ * sc_play_track) uses the byte itself as the index into 8 octaves of 16 periods, base[slot] >> (2 + octave), and is
+ * silent from 0x80 up: 0x50 plays 428 = C-2. A period under c_1 has no name in the grid and shows as c_1.
  */
+function sc3xNoteToXm(noteByte: number): number {
+  const slot = noteByte & 0x0f;
+  if (noteByte === 0 || noteByte >= 0x80 || slot > 12) return 0;
+  const base = slot === 12 ? SC3X_SLOT_12_PERIOD : SC40_BASE_PERIOD[slot];
+  return periodToGridNote(base >> (2 + (noteByte >> 4))) || NOTE_LOWEST;
+}
+
+/** Grid note -> SC 3.x note byte; 0 for a note the format cannot play (above B-4, note 60). */
 function xmToSc3xNote(xmNote: number): number {
   if (xmNote === 0) return 0;
-  const raw = xmNote - 13;
-  if (raw < 0) return 0;
-  const octave = Math.floor(raw / 12) + 1;
-  const semitone = raw % 12;
-  // Reverse: noteInOct = round(semitone * 10 / 12)
-  const noteInOct = Math.round((semitone * 10) / 12);
-  if (octave < 1 || octave > 8 || noteInOct > 9) return 0;
-  return (octave << 4) | noteInOct;
+  for (let n = 95; n >= 24; n--) {
+    const b = (Math.floor(n / 12) << 4) | (n % 12);
+    if (sc3xNoteToXm(b) === xmNote) return b;
+  }
+  return 0;
 }
 
-/**
- * Encode a TrackerCell to SC 4.0+ format (4 bytes).
- */
+function encodeCellWith(toByte: (note: number) => number, toNote: (noteByte: number) => number, cell: TrackerCell, stored?: Uint8Array): Uint8Array {
+  const out = new Uint8Array(4);
+  const note = cell.note ?? 0;
+  // Several bytes can share a grid name (3.x slot 12, periods under the lowest name): an unchanged note keeps its byte.
+  out[0] = stored && toNote(stored[0]) === note ? stored[0] : toByte(note);
+  out[1] = stored?.[1] ?? DEFAULT_DURATION; // duration is not in the grid: an edit of an existing event keeps its stored byte, a new note gets the default
+  out[2] = scSampleNumber(cell.instrument);
+  out[3] = (cell.volume ?? 0) & 0x7F;
+  applySoundControlCarriers(out, cell);
+  return out;
+}
+
+/** Encode a TrackerCell to SC 4.0+ format (4 bytes). */
 function encodeSoundControl40Cell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
-  const out = new Uint8Array(4);
-  out[0] = xmToSc40Note(cell.note ?? 0);
-  out[1] = stored?.[1] ?? DEFAULT_DURATION; // duration is not in the grid: an edit of an existing event keeps its stored byte, a new note gets the default
-  out[2] = scSampleNumber(cell.instrument);
-  out[3] = (cell.volume ?? 0) & 0x7F;
-  applySoundControlCarriers(out, cell);
-  return out;
+  return encodeCellWith(xmToSc40Note, sc40NoteToXm, cell, stored);
 }
 
-/**
- * Encode a TrackerCell to SC 3.x format (4 bytes).
- */
+/** Encode a TrackerCell to SC 3.x format (4 bytes). */
 function encodeSoundControl3xCell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
-  const out = new Uint8Array(4);
-  out[0] = xmToSc3xNote(cell.note ?? 0);
-  out[1] = stored?.[1] ?? DEFAULT_DURATION; // duration is not in the grid: an edit of an existing event keeps its stored byte, a new note gets the default
-  out[2] = scSampleNumber(cell.instrument);
-  out[3] = (cell.volume ?? 0) & 0x7F;
-  applySoundControlCarriers(out, cell);
-  return out;
+  return encodeCellWith(xmToSc3xNote, sc3xNoteToXm, cell, stored);
 }
 
 // Register the 4.0+ encoder as default (most common)
 registerPatternEncoder('soundControl', () => encodeSoundControl40Cell);
 
-export { encodeSoundControl40Cell, encodeSoundControl3xCell, xmToSc40Note, sc40NoteToXm, xmToSc3xNote };
+export { encodeSoundControl40Cell, encodeSoundControl3xCell, xmToSc40Note, sc40NoteToXm, xmToSc3xNote, sc3xNoteToXm };

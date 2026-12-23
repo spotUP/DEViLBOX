@@ -80,7 +80,7 @@ dave-lowe/- unknown/californiagames2.dl | 2
 david-hanney/tearaway thomas unused.dh | 2
 david-whittaker/apb.dw | 2
 delta-music/crusaders1.dm | 3
-delta-music-2/anthrox_intro.dm2 | 2
+delta-music-2/anthrox_intro.dm2 | 3
 desire/batmanreturns.dsr | 2
 devilbox/303-Demo.dbx | 4
 digi-trakker/mayday.mdl | 3
@@ -325,7 +325,6 @@ voices8 td3 snevenTracker gsf atariSequence
 /** Samplers whose key and cell pitch still differ, each with its open cause. */
 const PITCH_OPEN = new Set([
   'maxtrax', // notes named above the period range
-  'soundcontrol', // notes named above the period range
   'mcmd', // instrument 1 only, named above the period range
   'digital-tracker-dtm', // instrument 14, above the period table
 ]);

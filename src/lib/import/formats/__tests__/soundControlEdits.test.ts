@@ -45,7 +45,7 @@ describe('Sound Control note edits', { timeout: 120000 }, () => {
     }
     expect(at, 'a track that ends before its pattern').not.toBeNull();
     const before = structuredClone(song.patterns);
-    // A note the module can hold (a 3.x module has ten notes to the octave): the one the track's own last note plays.
+    // A note the module can hold: the one the track's own last note plays.
     const typed = song.patterns[at!.p].channels[at!.ch].rows[at!.row - 2].note;
     song.patterns[at!.p].channels[at!.ch].rows[at!.row] = { ...song.patterns[at!.p].channels[at!.ch].rows[at!.row], note: typed, instrument: 1, volume: 0 };
     const out = await exportSoundControl(song);

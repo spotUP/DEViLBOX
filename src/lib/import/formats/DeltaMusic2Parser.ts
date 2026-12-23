@@ -28,20 +28,9 @@
  *   +               8 sample offsets (uint32 BE each) + sample PCM data
  *
  * Note mapping:
- *   The DM2 note byte is a direct index into the period table embedded at 0xAE2.
- *   For synth instruments the note index IS the XM note number (1-based), because
- *   the period table mirrors the standard XM period table layout. The sample is stored
- *   at a base rate of PAL_CLOCK / (2 × periods[REFERENCE_NOTE]) so that note N plays
- *   the waveform at the correct Amiga frequency.
- *
- *   For PCM sample instruments, the same mapping applies: use note index as XM note,
- *   store sample at PAL C-3 rate (8287 Hz) with baseNote='C3' (XM note 37), and
- *   the DM2 note value maps directly to the XM note in the pattern cell.
- *
- *   REFERENCE_NOTE = 37 (period 856 = ProTracker C-1 → XM C3 = note 37)
- *   At XM note 37, baseNote 'C3': plays at natural sample rate.
- *   DM2 note 37 (period 856) at PAL: 3546895/(2×856) = 2072 Hz sample rate.
- *   DM2 note 61 (period 214) at PAL: 3546895/(2×214) = 8287 Hz = C-3 PAL standard.
+ *   The DM2 note byte is a direct index into the period table embedded at 0xAE2: 25 = period 1712 = C-0,
+ *   49 = 428 = C-2, 61 = 214 = C-3 (dm2ByteToNote in DeltaMusic2Encoder). PCM samples and synth waveforms are
+ *   stored at Paula's rate at period 428 (8287 Hz) and play by the grid note's period, like every Amiga sample.
  */
 
 import { songNameFromFilename } from '../songNameFromFilename';
@@ -49,7 +38,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { DeltaMusic2Config, DeltaMusic2VolEntry, DeltaMusic2VibEntry, UADEChipRamInfo } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeDeltaMusic2Cell } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { dm2ByteToNote, encodeDeltaMusic2Cell, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { createSamplerInstrument } from './AmigaUtils';
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -57,26 +46,8 @@ import { createSamplerInstrument } from './AmigaUtils';
 /** PAL Amiga clock frequency (Hz) */
 const PAL_CLOCK = 3546895;
 
-/**
- * Reference DM2 note index for base-note tuning.
- * DM2 note 37 → period 856 → sample rate 2072 Hz → base-note 'C3' (XM note 37).
- * All synth waveforms are stored at this rate so note values map 1:1 to XM notes.
- */
-const REFERENCE_NOTE = 37;
-
-/**
- * PAL sample rate at the reference note (period 856).
- * Synth waveforms are stored at this rate with baseNote='C3'.
- */
-const SYNTH_BASE_RATE = Math.round(PAL_CLOCK / (2 * 856)); // 2072 Hz
-
-/**
- * PAL Amiga C-3 reference sample rate (period 214).
- * PCM samples are stored at this rate with baseNote='C3', matching Amiga standard.
- * At DM2 note 61 (period 214), PCM samples play at natural rate.
- * Since note 61 ≠ 37 (REFERENCE_NOTE), PCM samples use a different rate from synth.
- */
-const PCM_BASE_RATE = Math.round(PAL_CLOCK / (2 * 214)); // 8287 Hz
+/** Paula's PAL rate at period 428 (C-2), the rate every sample and waveform is stored at. */
+const C2_RATE = Math.round(PAL_CLOCK / 428); // 8287 Hz
 
 // ── Utility ────────────────────────────────────────────────────────────────
 
@@ -185,10 +156,9 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
     periods.push(u16BE(bytes, 0xAE2 + i * 2));
   }
 
-  // Verify the REFERENCE_NOTE period matches expected value for correct tuning
-  // periods[37] should be 856 (PAL ProTracker C-1). If not, log a warning.
-  if (periods[REFERENCE_NOTE] !== 856) {
-    console.warn(`[DeltaMusic2Parser] Unexpected reference period: ${periods[REFERENCE_NOTE]} (expected 856)`);
+  // Note byte 49 is C-2 (dm2ByteToNote).
+  if (periods[49] !== 428) {
+    console.warn(`[DeltaMusic2Parser] Unexpected period of note byte 49: ${periods[49]} (expected 428)`);
   }
 
   // ── Start speed (int8 at 0xBBB) ───────────────────────────────────────
@@ -431,7 +401,7 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       const loopStart = hasLoop ? inst.repeatStart : 0;
       const loopEnd   = hasLoop ? inst.repeatStart + inst.repeatLength : 0;
 
-      builtInstrument = createSamplerInstrument(id, '', pcmUint8, 64, PCM_BASE_RATE, loopStart, loopEnd);
+      builtInstrument = createSamplerInstrument(id, '', pcmUint8, 64, C2_RATE, loopStart, loopEnd);
     } else if (!inst.isSample && inst.sampleLength > 0 && waveforms.length > 0) {
       // ── Synth (waveform) instrument ───────────────────────────────────
       // The first entry in inst.table gives the initial waveform index.
@@ -450,14 +420,8 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
         pcmUint8[j] = waveform[j % 256] & 0xff;
       }
 
-      // Store at SYNTH_BASE_RATE (2072 Hz) with baseNote='C3' (XM note 37).
-      // This ensures that DM2 note N (used directly as XM note N in patterns)
-      // plays the waveform at the correct Amiga period frequency:
-      //   playbackRate = SYNTH_BASE_RATE × 2^((N − 37)/12)
-      //   = (PAL_CLOCK/2/856) × 2^((N−37)/12)
-      //   = PAL_CLOCK / (2 × periods[N])   [because periods[N] = 856 / 2^((N−37)/12)]
       builtInstrument = {
-        ...createSamplerInstrument(id, '', pcmUint8, 64, SYNTH_BASE_RATE, 0, playLen),
+        ...createSamplerInstrument(id, '', pcmUint8, 64, C2_RATE, 0, playLen),
         type: 'synth' as const,
         synthType: 'DeltaMusic2Synth' as const,
       } as InstrumentConfig;
@@ -531,12 +495,9 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
 
         const line = block[row];
 
-        // The grid shows the typed DM2 note byte (the period table index is the XM note number directly);
+        // The grid names the typed DM2 note byte by the period it indexes;
         // the track entry's transpose is a play-time offset reported by the layout's playTranspose.
-        let xmNote = 0;
-        if (line.note > 0) {
-          xmNote = Math.min(96, line.note);
-        }
+        const xmNote = dm2ByteToNote(line.note);
 
         // DEViLBOX instruments are 1-based
         // The replayer reads a row's instrument only when the row has a note (dm2_process_channel):
@@ -629,13 +590,13 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
     moduleSize: bytes.length,
     encodeCell: encodeDeltaMusic2Cell,
     decodeCell: (raw: Uint8Array): TrackerCell => {
-      // byte[0] = note (0=none, 1-96), byte[1] = instrument (0-based), byte[2] = effect, byte[3] = effectArg
+      // byte[0] = note (0=none, 1-84), byte[1] = instrument (0-based), byte[2] = effect, byte[3] = effectArg
       const noteRaw = raw[0];
       const instrRaw = raw[1];
       const dm2Eff = raw[2];
       const dm2Arg = raw[3];
 
-      const note = (noteRaw > 0 && noteRaw <= 96) ? noteRaw : 0;
+      const note = dm2ByteToNote(noteRaw);
       const instrument = instrRaw > 0 ? instrRaw + 1 : 0;
 
       // Store the DM2 effect command + argument VERBATIM (native raw codes), exactly as
@@ -668,6 +629,9 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       return { patches, noteUnchanged: false };
     },
     encodeOverStored: true,
+    // The period table ends at index 84 (B-4): the grid refuses a note the module cannot hold.
+    storeNote: (_p: number, _r: number, _c: number, note: number) => (noteToDm2Byte(note) ? { note } : null),
+    playedNote: (_p: number, _r: number, _c: number, stored: Partial<TrackerCell>) => stored.note ?? null,
     // A grid pattern is a song position; each channel plays a shared block. The cell shows the typed note, so every
     // position that plays the block shows the same cell.
     propagateSharedCells: true,

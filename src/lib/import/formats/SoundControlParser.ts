@@ -52,9 +52,10 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeSoundControl40Cell, encodeSoundControl3xCell, sc40NoteToXm, xmToSc40Note } from '@/engine/uade/encoders/SoundControlEncoder';
+import { encodeSoundControl40Cell, encodeSoundControl3xCell, sc40NoteToXm, xmToSc40Note, sc3xNoteToXm, xmToSc3xNote } from '@/engine/uade/encoders/SoundControlEncoder';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 import { soundControlSplitWait, soundControlAppendNote } from './soundControlEdits';
 
 // ── Utility ────────────────────────────────────────────────────────────────
@@ -87,23 +88,6 @@ function readString(buf: Uint8Array, off: number, len: number): string {
 function periodToFreq(period: number): number {
   if (period <= 0) return 8287;
   return Math.round(PAL_CLOCK / (2 * period));
-}
-
-/**
- * Convert Sound Control note byte to XM note number.
- * Format 3.x: hi-nibble = octave (1-8), lo-nibble = note (0-9), 0=empty
- * Format 4.0+: direct index into period table (1-based; 0=empty)
- */
-function sc3xNoteToXm(noteByte: number): number {
-  if (noteByte === 0) return 0;
-  const octave = (noteByte >> 4) & 0x0f;
-  const noteInOct = noteByte & 0x0f;
-  if (octave === 0 || octave > 8 || noteInOct > 9) return 0;
-  // Map 10-note octave to standard 12-note: SC uses only C,D,E,F,G,A,B + accidentals
-  // Best approximation: map the 10 notes linearly across 12 semitones
-  const semitone = Math.round((noteInOct / 10) * 12);
-  const xmNote = (octave - 1) * 12 + semitone + 13; // +13 to start at C-1 (XM note 13)
-  return Math.max(1, Math.min(96, xmNote));
 }
 
 // ── Format Identification ──────────────────────────────────────────────────
@@ -344,8 +328,8 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
       const c3Rate = periodToFreq(214); // C-3 period
       if (samp.sampleData && samp.sampleData.length > 0) {
         const hasLoop = samp.loopEnd > samp.loopStart;
-        const loopStart = hasLoop ? samp.loopStart * 2 : 0;
-        const loopEnd   = hasLoop ? samp.loopEnd * 2 : 0;
+        const loopStart = hasLoop ? samp.loopStart : 0; // bytes, as the sample length (nuade soundcontrol.c sc3x_play_sample)
+        const loopEnd   = hasLoop ? samp.loopEnd : 0;
         instrConfigs.push(
           createSamplerInstrument(instrId, samp.name || '', samp.sampleData, 64, c3Rate, loopStart, loopEnd)
         );
@@ -378,6 +362,9 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
   // Where each track ends (its end marker's file offset) and how many rows it has: a note past its end is put in front of the marker.
   const trackEnds = new Map<number, { at: number; rows: number }>();
 
+  const noteOfByte = is40orHigher ? sc40NoteToXm : sc3xNoteToXm;
+  const byteOfNote = is40orHigher ? xmToSc40Note : xmToSc3xNote;
+
   function trackToRows(trackNum: number): TrackerCell[] {
     const track = tracks[trackNum];
     if (!track) return [emptyCell()];
@@ -395,9 +382,7 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
         continue;
       }
       if (row.isNote) {
-        const xmNote = is40orHigher
-          ? sc40NoteToXm(row.note)
-          : sc3xNoteToXm(row.note);
+        const xmNote = noteOfByte(row.note);
         const sampIdx = row.sampleOrInstr;
         const id = sampleIdMap.get(sampIdx) ?? 0;
         cells.push({
@@ -496,11 +481,9 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     patternDataFileOffset: tracksBase, // tracks section starts at offset 64
     bytesPerCell: 4,
     encodeOverStored: true, // byte 1 (duration) is not in the grid: edits keep the stored byte
-    // SC 4.0+ plays C-0..B-4 only (a 96-entry period table): the grid refuses a note the module cannot hold.
-    ...(is40orHigher ? {
-      storeNote: (_p: number, _r: number, _c: number, note: number) => (xmToSc40Note(note) ? { note } : null),
-      playedNote: (_p: number, _r: number, _c: number, stored: Partial<TrackerCell>) => stored.note ?? null,
-    } : {}),
+    // The period table ends at B-4 (and starts at C-0 in 4.0+, c_1 in 3.x): the grid refuses a note the module cannot hold.
+    storeNote: (_p: number, _r: number, _c: number, note: number) => (byteOfNote(note) ? { note } : null),
+    playedNote: (_p: number, _r: number, _c: number, stored: Partial<TrackerCell>) => stored.note ?? null,
     rowsPerPattern: 64, // nominal (actual varies per track)
     numChannels,
     numPatterns: trackerPatterns.length,
@@ -511,7 +494,7 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
       const noteByte = raw[0];
       const instrument = sampleIdMap.get(raw[2]) ?? 0;
       const volume = raw[3] & 0x7F;
-      const note = is40orHigher ? sc40NoteToXm(noteByte) : sc3xNoteToXm(noteByte);
+      const note = noteOfByte(noteByte);
       // Byte-exact carrier. The 4-byte note event is lossy in the XM view: the note maps
       // through a nearest-match period table, the volume masks its top bit (&0x7F), and
       // the duration (raw[1]) is not shown in the grid. Stash the raw 4 source bytes in the invisible
@@ -533,7 +516,8 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     // A note on a row that is a tick of a wait: the wait is split around it (soundControlEdits.ts).
     growCell: (module, pattern, row, channel, cell) => {
       const note = cell.note ?? 0;
-      if (note <= 0 || note >= 97) return 'only a note can be put on a blank row of this module';
+      if (!isPitchedNote(note)) return 'only a note can be put on a blank row of this module';
+      if (!byteOfNote(note)) return 'this module cannot hold that note';
       const pos = positions[pattern];
       const trackNum = pos ? (pos[channel] ?? 0) : -1;
       const wait = trackRowWaits.get(trackNum)?.[row];

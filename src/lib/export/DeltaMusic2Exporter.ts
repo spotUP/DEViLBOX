@@ -19,6 +19,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
 
@@ -129,8 +130,8 @@ function buildBlock(
     const off = row * 4;
     const note = cell.note ?? 0;
 
-    // Byte 0: note (XM note = DM2 note index directly, 0 = no note)
-    block[off] = (note > 0 && note <= 96) ? note : 0;
+    // Byte 0: note (period table index, 0 = no note)
+    block[off] = noteToDm2Byte(note);
 
     // Byte 1: instrument (1-based → 0-based)
     const instr = cell.instrument ?? 0;

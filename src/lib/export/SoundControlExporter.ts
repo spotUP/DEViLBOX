@@ -1,7 +1,7 @@
 /**
- * SoundControlExporter.ts — Export TrackerSong to Sound Control 4.0 binary format.
+ * SoundControlExporter.ts — Export TrackerSong to Sound Control 3.x binary format.
  *
- * Produces a valid Sound Control 4.0 module file with the following layout (big-endian):
+ * Produces a valid Sound Control 3.x module file (its notes name a sample; 4.0 needs an instruments section) with the following layout (big-endian):
  *
  *   Header (64 bytes):
  *     0x00   16 bytes   Song name (padded with zeroes)
@@ -9,14 +9,12 @@
  *     0x14   uint32 BE  samplesLen  — size of samples section
  *     0x18   uint32 BE  posListLen  — size of position list
  *     0x1C   uint32 BE  instrLen    — size of instruments section (0 for this exporter)
- *     0x20   uint16 BE  skip (0)
- *     0x22   uint16 BE  version (3 = SC 4.0)
- *     0x24   uint16 BE  speed
- *     0x26   26 bytes   padding (zeroes to fill to offset 0x40)
+ *     0x20   uint16 BE  version (2 = SC 3.x)
+ *     0x22   30 bytes   padding (zeroes to fill to offset 0x40)
  *
  *   Tracks section (at offset 0x40):
  *     256 × uint16 BE   Track offset table (relative to 0x40)
- *     Track data:        16-byte name + event pairs/quads + 0xFF 0xFF end marker
+ *     Track data:        16-byte name + 4-byte events + 0xFF 0xFF end marker
  *
  *   Samples section:
  *     256 × uint32 BE   Sample offset table (relative to samples section start)
@@ -36,7 +34,9 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { editedCells } from '@/lib/song/gridBaseline';
 import { exportLoopPoints } from './exportLoopPoints';
-import { xmToSc40Note } from '@/engine/uade/encoders/SoundControlEncoder';
+import { xmToSc3xNote } from '@/engine/uade/encoders/SoundControlEncoder';
+import { soundControlStepMs } from '@/lib/import/formats/SoundControlParser';
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 
 // ── Binary write helpers ────────────────────────────────────────────────────
 
@@ -70,9 +70,9 @@ function writeS16BE(buf: Uint8Array, off: number, val: number): void {
 interface SCSampleExport {
   name: string;
   pcmSigned: Uint8Array;  // 8-bit signed PCM
-  length: number;         // in words (for the header field)
-  loopStart: number;      // in words
-  loopEnd: number;        // in words
+  length: number;         // in bytes, as the player reads it and the loop points (nuade soundcontrol.c)
+  loopStart: number;
+  loopEnd: number;
   noteTranspose: number;
 }
 
@@ -113,9 +113,9 @@ function extractSample(
   return {
     name: inst.name ?? '',
     pcmSigned: pcm,
-    length: Math.floor(frames / 2),         // in words
-    loopStart: Math.floor(loopStartSamples / 2),  // in words
-    loopEnd: Math.floor(loopEndSamples / 2),      // in words
+    length: frames,
+    loopStart: loopStartSamples,
+    loopEnd: loopEndSamples,
     noteTranspose: 0,
   };
 }
@@ -180,6 +180,8 @@ export async function exportSoundControl(
   for (let i = 0; i < Math.min(MAX_SAMPLES, song.instruments.length); i++) {
     sampleExports.push(extractSample(song.instruments[i]));
   }
+  // The player only accepts a module whose sample 0 exists (its table entry 0x400 is the format's mark).
+  sampleExports[0] ??= { name: '', pcmSigned: new Uint8Array(2), length: 2, loopStart: 0, loopEnd: 0, noteTranspose: 0 };
 
   if (song.instruments.length > MAX_SAMPLES) {
     warnings.push(
@@ -187,102 +189,105 @@ export async function exportSoundControl(
     );
   }
 
-  // ── Build unique tracks ─────────────────────────────────────────────────
-  // Each (pattern, channel) pair becomes a unique track.
-  // A track contains: 16-byte name + event data + 0xFF 0xFF end marker.
-  //
-  // Event data per row:
-  //   - Note row: 4 bytes { noteByte, sampleOrInstr, 0, volume }
-  //   - Wait (empty): 2 bytes { 0x00, numTicks } — we batch consecutive empties
-  //   - End: 2 bytes { 0xFF, 0xFF }
+  // ── Timing ──────────────────────────────────────────────────────────────
+  // The 3.x player steps a track every 30 ms, whatever the song's speed. A row that is not a whole number of steps starts
+  // on the nearest one, so the song keeps its tempo.
+  const rowMs = (Math.max(1, song.initialSpeed || 6) * 2500) / Math.max(1, song.initialBPM || 125);
+  const stepOf = (row: number): number => Math.round((row * rowMs) / soundControlStepMs(0, false, 0));
+  if (Math.abs(rowMs / soundControlStepMs(0, false, 0) - stepOf(1)) > 1e-6) {
+    warnings.push(`A row lasts ${rowMs.toFixed(1)} ms and Sound Control steps every 30 ms; rows are moved to the nearest step.`);
+  }
 
+  // ── Build unique tracks ─────────────────────────────────────────────────
+  // A track is a 16-byte name, 4-byte events { note or 0 = wait, steps, sample, volume } and the 0xFF 0xFF end marker (nuade
+  // soundcontrol.c). Voices that play the same events share one track, as in modules the original editor wrote.
   interface TrackData {
     name: string;
     events: Uint8Array;
   }
 
-  const trackDataList: TrackData[] = [];
-  // Map "patIdx:ch" → track index
+  // The first event of the module is one row long: the grid takes the common length of all events as its row, so long
+  // events are cut at whole rows too.
+  const rowSteps = Math.max(1, stepOf(1));
+  const longest = Math.floor(255 / rowSteps) * rowSteps || 255;
+  let limit = rowSteps;
+  const emitTo = (events: number[], note: number, steps: number, sample: number, volume: number): void => {
+    for (let left = steps, head = true; left > 0; head = false) {
+      const n = Math.min(limit, 255, left);
+      limit = longest;
+      if (head) events.push(note, n, sample, volume);
+      else events.push(0, n, 0, 0);
+      left -= n;
+    }
+  };
+
+  // Track 0 is a silence as long as the longest pattern. The Amiga player has no "no track": it would read an offset of 0
+  // as events, and a track that ends early ends the position for every voice.
+  const silence: number[] = [];
+  emitTo(silence, 0, Math.max(1, ...song.songPositions.map((p) => stepOf(song.patterns[p]?.length ?? 0))), 0, 0);
+  const trackDataList: TrackData[] = [{ name: 'Empty', events: new Uint8Array([...silence, 0xFF, 0xFF]) }];
+  // "patIdx:ch" to track index, and the events of a track to its index
   const trackMap = new Map<string, number>();
+  const trackByEvents = new Map<string, number>();
+  let droppedTracks = 0;
+  let droppedCells = 0;
 
-  // Track 0 is reserved as "empty track" (just end marker)
-  const emptyTrackEvents = new Uint8Array([0xFF, 0xFF]);
-  trackDataList.push({ name: 'Empty', events: emptyTrackEvents });
-
-  for (let p = 0; p < song.patterns.length; p++) {
+  for (const p of new Set(song.songPositions)) {
     const pat = song.patterns[p];
+    if (!pat) continue;
     for (let ch = 0; ch < NUM_CHANNELS; ch++) {
       const key = `${p}:${ch}`;
       const channel = pat.channels[ch];
-      if (!channel) {
-        trackMap.set(key, 0); // empty track
+      const notes: Array<{ step: number; bytes: [number, number, number] }> = [];
+      for (let row = 0; channel && row < pat.length; row++) {
+        const cell = channel.rows[row];
+        const note = cell?.note ?? 0;
+        // An event is a note or a wait: a row without a pitched note has nowhere to keep its instrument, volume or note off.
+        if (!cell || !isPitchedNote(note)) {
+          if (cell && (note !== 0 || cell.instrument || cell.volume)) droppedCells++;
+          continue;
+        }
+        const scNote = xmToSc3xNote(note);
+        if (scNote === 0) {
+          warnings.push(`row ${row} voice ${ch + 1}: note ${note} is outside the format's range (c_1..B-4)`);
+          continue;
+        }
+        const step = stepOf(row);
+        // Rows shorter than a step can meet on one: the later note is the one heard.
+        if (notes.length > 0 && notes[notes.length - 1].step === step) { notes.pop(); droppedCells++; }
+        // Instrument: XM is 1-based, SC is 0-based. Volume 0 is a silent note, which these modules use to end a sound.
+        notes.push({ step, bytes: [scNote, cell.instrument > 0 ? (cell.instrument - 1) & 0xFF : 0, Math.min(64, cell.volume ?? 0)] });
+      }
+      // The first of voices 1-4 to end its track ends the position, so voice 1 always has one of the full length.
+      if (notes.length === 0 && ch > 0) {
+        trackMap.set(key, 0);
         continue;
       }
 
-      // Build event bytes
       const eventBytes: number[] = [];
-      let pendingWaits = 0;
-
-      const flushWaits = () => {
-        while (pendingWaits > 0) {
-          const w = Math.min(255, pendingWaits);
-          eventBytes.push(0x00, w);
-          pendingWaits -= w;
-        }
-      };
-
-      for (let row = 0; row < pat.length; row++) {
-        const cell = channel.rows[row];
-        const note = cell?.note ?? 0;
-        const instr = cell?.instrument ?? 0;
-        const vol = cell?.volume ?? 0;
-
-        if (note === 0 && instr === 0 && vol === 0) {
-          // Empty row → accumulate wait
-          pendingWaits++;
-          continue;
-        }
-
-        // Flush any pending waits before a note event
-        flushWaits();
-
-        // Note event: 4 bytes
-        const scNote = xmToSc40Note(note);
-        if (note > 0 && note !== 97 && scNote === 0) warnings.push(`row ${row} voice ${ch + 1}: note ${note} is outside the format's range (C-0..B-4)`);
-        // Instrument: XM is 1-based, SC is 0-based
-        const scInstr = instr > 0 ? instr - 1 : 0;
-        eventBytes.push(
-          scNote > 0 ? scNote : 1, // dat1 must be non-zero for note event
-          scInstr & 0xFF,
-          0,                        // unused byte (yy)
-          vol & 0x7F,
-        );
-      }
-
-      // Flush trailing waits
-      flushWaits();
-
-      // End marker
+      const end = Math.max(1, stepOf(pat.length));
+      emitTo(eventBytes, 0, notes[0]?.step ?? end, 0, 0);
+      notes.forEach(({ step, bytes: [note, sample, volume] }, i) => emitTo(eventBytes, note, (notes[i + 1]?.step ?? end) - step, sample, volume));
       eventBytes.push(0xFF, 0xFF);
 
-      // Check if track is just the end marker (effectively empty)
-      if (eventBytes.length === 2) {
-        trackMap.set(key, 0);
-      } else {
-        const trackIdx = trackDataList.length;
-        if (trackIdx >= MAX_TRACKS) {
-          warnings.push(`Too many unique tracks (>${MAX_TRACKS}); some channels will be empty.`);
+      const same = eventBytes.join();
+      let trackIdx = trackByEvents.get(same);
+      if (trackIdx === undefined) {
+        const used = 512 + trackDataList.reduce((sum, t) => sum + TRACK_NAME_SIZE + t.events.length, 0);
+        if (trackDataList.length >= MAX_TRACKS || used + TRACK_NAME_SIZE + eventBytes.length >= 0x8000) {
+          droppedTracks++;
           trackMap.set(key, 0);
-        } else {
-          trackMap.set(key, trackIdx);
-          trackDataList.push({
-            name: `P${p}Ch${ch + 1}`,
-            events: new Uint8Array(eventBytes),
-          });
+          continue;
         }
+        trackIdx = trackDataList.length;
+        trackDataList.push({ name: `P${p}Ch${ch + 1}`, events: new Uint8Array(eventBytes) });
+        trackByEvents.set(same, trackIdx);
       }
+      trackMap.set(key, trackIdx);
     }
   }
+  if (droppedTracks > 0) warnings.push(`A module holds 255 different tracks and 32 KB of them; ${droppedTracks} voice parts are left empty.`);
+  if (droppedCells > 0) warnings.push(`${droppedCells} rows hold something other than a note of their own (instrument, volume, note off); not written.`);
 
   // ── Build track offset table and track data blob ───────────────────────
   // Offset table: 256 × uint16 (512 bytes)
@@ -326,19 +331,19 @@ export async function exportSoundControl(
     offset: number;
   }> = [];
 
-  for (let i = 0; i < Math.min(MAX_SAMPLES, song.instruments.length); i++) {
+  for (let i = 0; i < sampleExports.length; i++) {
     const s = sampleExports[i];
     if (!s) continue;
 
-    const pcmLen = s.pcmSigned.length;
+    const pcmLen = s.pcmSigned.length + (s.pcmSigned.length & 1); // the 68000 reads the next sample's header at an even address
     const entrySize = SAMPLE_HEADER_SIZE + pcmLen;
     const entry = new Uint8Array(entrySize);
 
     // Sample header (64 bytes):
     //   0x00  16 bytes  name
-    //   0x10  uint16    length (in words)
-    //   0x12  uint16    loopStart (in words)
-    //   0x14  uint16    loopEnd (in words)
+    //   0x10  uint16    length (in bytes)
+    //   0x12  uint16    loopStart (in bytes)
+    //   0x14  uint16    loopEnd (in bytes)
     //   0x16  20 bytes  skip
     //   0x2A  int16     noteTranspose
     //   0x2C  16 bytes  skip
@@ -380,11 +385,8 @@ export async function exportSoundControl(
   writeU32BE(output, 0x14, samplesLen);
   writeU32BE(output, 0x18, posListLen);
   writeU32BE(output, 0x1C, 0); // instrLen = 0 (no instruments section)
-  writeU16BE(output, 0x20, 0); // skip
-  writeU16BE(output, 0x22, 3); // version = 3 (SC 4.0)
-  const speed = Math.max(1, Math.min(31, song.initialSpeed ?? 6));
-  writeU16BE(output, 0x24, speed);
-  // 0x26 - 0x3F: padding (already zero)
+  writeU16BE(output, 0x20, 2); // version = 2 (SC 3.x; nuade soundcontrol.c identify_module)
+  // 0x22 - 0x3F: padding (already zero)
 
   // ── Write tracks section ──────────────────────────────────────────────
   const tracksBase = HEADER_SIZE; // 0x40
@@ -392,7 +394,7 @@ export async function exportSoundControl(
   // Track offset table: 256 × uint16
   // Only write offsets for tracks that are referenced
   for (let t = 0; t < MAX_TRACKS; t++) {
-    if (t < trackDataList.length && t > 0) {
+    if (t < trackDataList.length) {
       // Track t exists — write its offset
       writeU16BE(output, tracksBase + t * 2, trackAbsOffsets[t]);
     }
@@ -420,7 +422,7 @@ export async function exportSoundControl(
   // Initialize all offsets to 0
   // Write offsets for samples that exist
   let sampleIdx = 0;
-  for (let i = 0; i < Math.min(MAX_SAMPLES, song.instruments.length); i++) {
+  for (let i = 0; i < sampleExports.length; i++) {
     const s = sampleExports[i];
     if (!s) continue;
     const entry = sampleEntries[sampleIdx];

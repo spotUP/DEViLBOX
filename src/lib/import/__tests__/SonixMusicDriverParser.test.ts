@@ -178,7 +178,7 @@ describe('parseSonixFile — SNX synthetic', () => {
   it('populates note 32 on channel 0', async () => {
     const song = await parseSonixFile(makeSnxBuffer(), 'snx.test');
     const row0 = song.patterns[0].channels[0].rows[0];
-    expect(row0.note).toBe(32);
+    expect(row0.note).toBe(21); // MIDI 32 = G#1
     expect(row0.instrument).toBe(2); // register 1 → 1-based index 2
   });
 

@@ -111,7 +111,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   const engine = decodeNativeEngineFields(data.nativeEngineData, data.nativeEngineMeta, data.linearPeriods, data.nativeCompanionFiles) as SongToApply['engine'];
   // AHX / HVL grids saved with the file's note bytes: HivelyTracker's names.
   migrateHivelyNoteNames(patterns, engine.hivelyNative, data.gridBaseline);
-  // DBM / PTM / TCB / Face The Music grids saved an octave or three above the note the module plays.
+  // DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Control grids saved under other names than the note the module plays.
   migrateModuleNoteNames(patterns, instruments as InstrumentConfig[], engine, data.gridBaseline);
   // SunVoxModular instruments are SunVoxSynth graphs now (schema 26).
   migrateSunVoxModularInstruments(instruments);
