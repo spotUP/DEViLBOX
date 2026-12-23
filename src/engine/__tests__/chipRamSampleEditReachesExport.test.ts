@@ -77,7 +77,7 @@ describe('a sample edit on a chip-RAM Sampler reaches chip RAM and the export', 
     expect(out.length).toBe(raw.length);
     expect([...out.subarray(base, base + len)]).toEqual([...pcm].map((b) => b & 0xff));
     expect(out.readUInt16BE(sec.lengthField!)).toBe(len / 2);
-    expect(out.readUInt32BE(sec.loopPtrField!)).toBe(base + len - 32);
+    expect(out.readUInt32BE(sec.loopPtrField!)).toBe(base + len - 32 - (sec.pointerBase ?? 0));
     expect(out.readUInt16BE(sec.loopLenField!)).toBe(16);
     // Bytes outside the sample, its tail and the three entry fields are untouched.
     const fields = new Set([...Array(2).keys()].map((i) => sec.lengthField! + i)

@@ -67,19 +67,22 @@ describe('Tony Williams corpus', () => {
     expect(song.instruments.map((i) => i.id)).toEqual([...used].sort((a, b) => a - b).map((n) => n + 1));
     expect(song.instruments.length).toBeGreaterThan(1);
     const dv = new DataView(buf);
+    expect(walk.info.pointerBase).toBe(4);
     for (const inst of song.instruments) {
       const o = walk.info.instrumentTable + (inst.id - 1) * 12;
-      const ptr = dv.getUint32(o);
-      const len = dv.getUint16(o + 4) * 2;
+      // the player adds a5 (4) to both pointers
+      const ptr = walk.info.pointerBase + dv.getUint32(o);
+      const loopPtr = walk.info.pointerBase + dv.getUint32(o + 6);
+      const loopLen = dv.getUint16(o + 10) * 2;
+      const once = dv.getUint16(o + 4) * 2;
+      const looped = loopLen > 2 && loopPtr >= ptr && loopPtr <= ptr + once;
+      const len = looped ? Math.max(once, loopPtr - ptr + loopLen) : once;
       // The sampler WAV is 16-bit mono (signed 8-bit PCM << 8) from byte 44; decode it back to the file's bytes.
       const wav = new DataView(inst.sample!.audioBuffer!);
       const pcm = new Uint8Array(len);
       for (let i = 0; i < len; i++) pcm[i] = wav.getInt16(44 + i * 2, true) >> 8;
       expect(len).toBeGreaterThan(0);
       expect(Buffer.from(pcm).equals(Buffer.from(raw.subarray(ptr, ptr + len)))).toBe(true);
-      const loopPtr = dv.getUint32(o + 6);
-      const loopLen = dv.getUint16(o + 10) * 2;
-      const looped = loopLen > 2 && loopPtr >= ptr && loopPtr + loopLen <= ptr + len;
       expect(inst.sample!.loop).toBe(looped);
       if (looped) {
         expect(inst.sample!.loopStart).toBe(loopPtr - ptr);

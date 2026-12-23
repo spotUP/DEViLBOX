@@ -11,6 +11,7 @@
  *   sampleOffset  where the 8-bit signed PCM starts; `instrSize` is the bytes allocated to it
  *   lengthField   big-endian u16 holding the sample length in words
  *   loopPtrField  big-endian u32 holding the loop start as a module-relative pointer (sampleOffset + loopStart)
+ *   pointerBase   what the player adds to that pointer (default 0): the field holds sampleOffset + loopStart - pointerBase
  *   loopLenField  big-endian u16 holding the loop length in words (1 word = no loop, Paula's minimum)
  *
  * Size-changing edits: the module cannot grow here (every later pointer would move), so a longer sample is clamped
@@ -83,8 +84,15 @@ export function applyChipRamSampleEdits(source: Uint8Array, instruments: readonl
     // The WAV the parser builds repeats a very short sample to 512 frames; only the allocated head is the sample.
     const len = Math.min(pcm.length, alloc) & ~1;
     for (let i = 0; i < len; i++) { const b = pcm[i] & 0xff; if (data[base + i] !== b) { data[base + i] = b; patched++; } }
-    const origLen = sec.lengthField != null ? view.getUint16(sec.lengthField) * 2 : alloc;
-    if (sec.lengthField != null) {
+    const pointerBase = sec.pointerBase ?? 0;
+    let origLen = sec.lengthField != null ? view.getUint16(sec.lengthField) * 2 : alloc;
+    if (sec.loopPtrField != null && sec.loopLenField != null) {
+      // A loop that runs past the sample proper: the instrument holds both, up to the loop's end.
+      const at = view.getUint32(sec.loopPtrField) + pointerBase - base;
+      const bytes = view.getUint16(sec.loopLenField) * 2;
+      if (bytes > 2 && at >= 0 && at <= origLen && at + bytes > origLen && at + bytes <= alloc) origLen = at + bytes;
+    }
+    if (sec.lengthField != null && len !== origLen) {
       const words = len >> 1;
       if (view.getUint16(sec.lengthField) !== words) put(sec.lengthField, [words >> 8, words & 0xff]);
     }
@@ -96,7 +104,7 @@ export function applyChipRamSampleEdits(source: Uint8Array, instruments: readonl
       const looped = !!s && s.loopType !== 'off' && end - start > 2;
       // The loop the module holds now, read as the parser reads it (a loop outside the sample is no loop). Write
       // the loop fields only when the wanted loop differs, so an untouched entry keeps its bytes.
-      const curPtr = view.getUint32(sec.loopPtrField);
+      const curPtr = view.getUint32(sec.loopPtrField) + pointerBase;
       const curBytes = view.getUint16(sec.loopLenField) * 2;
       const curValid = curBytes > 2 && curPtr >= base && curPtr + curBytes <= base + origLen;
       const curStart = curValid ? curPtr - base : 0;
@@ -104,7 +112,7 @@ export function applyChipRamSampleEdits(source: Uint8Array, instruments: readonl
       const wantStart = looped ? start : 0;
       const wantEnd = looped ? end : 0;
       if (curStart !== wantStart || curEnd !== wantEnd) {
-        const ptr = base + wantStart;
+        const ptr = base + wantStart - pointerBase;
         const words = looped ? (end - start) >> 1 : 1;
         put(sec.loopPtrField, [ptr >>> 24, (ptr >> 16) & 0xff, (ptr >> 8) & 0xff, ptr & 0xff]);
         put(sec.loopLenField, [words >> 8, words & 0xff]);

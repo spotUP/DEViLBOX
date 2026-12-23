@@ -93,6 +93,8 @@ export interface TwSongInfo {
   /** frames per stream step: high byte of the song record's 5th word (init 0x934 -> a5@(18); the 50 Hz IRQ steps the voices when a5@(19) counts down to 0) */
   speed: number;
   dialect: TwDialect;
+  /** file offset the player's a5 points at (`lea pc@(x),a5`, 4 in the corpus): sample pointers are relative to it */
+  pointerBase: number;
   /** voices the driver steps */
   voices: number;
   bpm: number;
@@ -111,6 +113,8 @@ export interface TwWalk {
   blocks: number[];
   /** per voice: block offsets in list order */
   voiceBlocks: number[][];
+  /** file offsets of the list words the player reads: block pointers and loop targets */
+  listWords?: number[];
 }
 
 const u16 = (b: Uint8Array, o: number): number => ((b[o] ?? 0) << 8) | (b[o + 1] ?? 0);
@@ -131,6 +135,12 @@ function scanLea(b: Uint8Array, mul: number): number {
   return -1;
 }
 
+/** `lea pc@(d16),a5` of the init and interrupt code; the note routine adds a5 to the table's sample and loop pointers. */
+function scanA5(b: Uint8Array): number {
+  for (let i = 0; i + 4 <= Math.min(b.length, 0x4000); i += 2) if (u16(b, i) === 0x4bfa) return i + 2 + ((u16(b, i + 2) << 16) >> 16);
+  return 0;
+}
+
 const GEN2_ID = 'Sound Images Generation 2';
 
 /** Generation 2: the song-start code `move.w (a1)+,d0; beq; lea pc@(table),a2` names the voice-list table. */
@@ -147,7 +157,7 @@ function twGen2Info(b: Uint8Array, song: number): TwSongInfo | null {
       lists.push(off);
     }
     // the tick adds 137 to an accumulator and steps the voices each time it passes 250: speed 2 at BPM 137
-    return { base, songs: 1, lists, instrumentTable: -1, speed: 2, dialect: 2, voices: 3, bpm: 137 };
+    return { base, songs: 1, lists, instrumentTable: -1, speed: 2, dialect: 2, pointerBase: 0, voices: 3, bpm: 137 };
   }
   return null;
 }
@@ -208,6 +218,8 @@ export interface TwCmdBehaviour {
    *  block: rewrites the stream pointer (end of block, list jump); stop: returns without saving it (song end) */
   end: 'next' | 'time' | 'block' | 'stop';
   tr: Tw87 | null;
+  /** the operand byte selects the instrument (`moveb a1@+,d0; muluw #12,d0`; chuckie egg 2) */
+  instr?: true;
 }
 export type TwCmdProfile = Map<number, TwCmdBehaviour>;
 
@@ -255,13 +267,14 @@ function insnLen(b: Uint8Array, pc: number): number {
 
 /** Follow one handler from `h` along its straight path (bra followed, bcc/bsr skipped). */
 function scanHandler(b: Uint8Array, h: number, loop: number): TwCmdBehaviour | undefined {
-  let pc = h, len = 0, peek = 0, tr: Tw87 | null = null;
+  let pc = h, len = 0, peek = 0, tr: Tw87 | null = null, instr = false;
   for (let guard = 0; guard < 64 && pc + 2 <= b.length; guard++) {
-    if (pc === loop) return { len, end: 'next', tr };
+    if (pc === loop) return instr ? { len, end: 'next', tr, instr } : { len, end: 'next', tr };
     const w = u16(b, pc);
     if (w === 0x4e75) return { len, end: 'stop', tr };
     if ((w & 0xff00) === 0x6000) { const d = w & 0xff; pc = d === 0 ? pc + 2 + s16(b, pc + 2) : pc + 2 + ((d << 24) >> 24); continue; }
     if ((w & 0xfff8) === 0x2148) { if ((w & 7) === 1) return { len, end: 'time', tr }; }
+    if (w === 0xc0fc && u16(b, pc + 2) === 12 && len === 1) instr = true;
     const hi = w >> 12;
     if ((hi >= 1 && hi <= 3 && (w & 0x0fc0) === 0x0240) || (w & 0xffc0) === 0x43c0 || (w & 0xfec0) === 0xd2c0) return { len: len + peek, end: 'block', tr };
     if ((w & 0xf038) === 0x5008 && (w & 7) === 1) { if (!(w & 0x100)) len += ((w >> 9) & 7) || 8; else return undefined; }
@@ -328,27 +341,23 @@ export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
   let voices = TW_VOICES;
   if (base < 0) { base = scanShiftLea(b); rec = 8; voices = 3; }
   if (base < 0) return null;
-  // the table holds no count: records run up to the first list (future basketball-3: 0x1ea/10 overshoots, record 2 lists from 0x28)
-  let songs = Math.floor(u16(b, base) / rec);
-  for (let guard = 0; guard < 64 && songs > 0; guard++) {
-    let min = Infinity;
-    for (let i = 0; i < songs; i++) for (let v = 0; v < voices; v++) { const w = u16(b, base + i * rec + v * 2); if (w > 0) min = Math.min(min, w); }
-    const n = Math.floor(min / rec);
-    if (n >= songs) break;
-    songs = n;
+  // the table holds no count: records run up to the first list, and any record can name that list (turtles: the sixth)
+  let songs = 0;
+  for (let first = Infinity; (songs + 1) * rec <= first && base + (songs + 1) * rec <= b.length; songs++) {
+    for (let v = 0; v < voices; v++) { const w = u16(b, base + songs * rec + v * 2); if (w > 0) first = Math.min(first, w); }
   }
   if (songs < 1 || songs > 32 || song >= songs) return null;
   const lists: number[] = [];
   for (let v = 0; v < voices; v++) {
     const rel = u16(b, base + song * rec + v * 2);
-    // sound-effect build (blinkys): an unused voice has a 0 list offset; -1 marks it empty
-    if (rel === 0 && v > 0) { lists.push(-1); continue; }
+    // the song start skips a voice with a 0 list offset (`movew (a1)+,d0; beq`); -1 marks it empty
+    if (rel === 0) { lists.push(-1); continue; }
     const off = base + rel;
     if (off + 4 > b.length) return null;
     lists.push(off);
   }
   const speed = b[base + song * rec + voices * 2] ?? 0;
-  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, voices, bpm: 125, op87: twCmd87(b), cmds: twCmdProfile(b) };
+  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, pointerBase: scanA5(b), voices, bpm: 125, op87: twCmd87(b), cmds: twCmdProfile(b) };
 }
 
 export function readTwBlock(b: Uint8Array, start: number, dialect: TwDialect = 1): TwCommand[] | null {
@@ -369,18 +378,40 @@ export function readTwBlock(b: Uint8Array, start: number, dialect: TwDialect = 1
   return null;
 }
 
-/** Walk one song's four voices through their lists once, on the 50 Hz tick timeline. */
+/** The byte the player hands its command dispatch when a list runs out: `moveb pc@(end),d0; braw dispatch` (turtles 0x502). */
+function listEndCommand(b: Uint8Array): number {
+  for (let i = 0; i + 6 <= Math.min(b.length, 0x4000); i += 2) {
+    if (u16(b, i) === 0x103a && u16(b, i + 4) === 0x6000) return b[i + 2 + s16(b, i + 2)] ?? -1;
+  }
+  return -1;
+}
+
+interface TwVoice {
+  /** file offset of the next list word, -1: the voice is off */
+  list: number;
+  /** list words the voice has read: a jump command back to one is a loop too */
+  read: Set<number>;
+  tick: number;
+  dur: number;
+  transpose: number;
+  /** the tick the voice reached the end of its list the first time, -1 before */
+  passEnd: number;
+  cmds: TwCommand[];
+  next: number;
+  block: number;
+  steps: number;
+}
+
+/**
+ * Walk one song on the player's tick timeline: the voices step together, in voice order within a tick, as the interrupt
+ * steps them. The song is as long as its longest voice list; a voice with a shorter list goes on at its loop target
+ * until then (the word after the 0 word). A song end command stops every voice, so nothing behind it is read.
+ */
 export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwWalk | null {
   const b = input instanceof Uint8Array ? input : new Uint8Array(input);
   const info = twSongInfo(b, song);
   if (!info) return null;
   if (info.dialect === 2) return walkGen2(b, info);
-  const events: TwEvent[] = [];
-  const blocks: number[] = [];
-  const voiceBlocks: number[][] = [];
-  let ticks = 0;
-  // 0x83/0x94 clear the player's global state: the first voice to reach one ends the song for all voices
-  let songEnd = Infinity;
   const op87 = info.op87 ?? 'transpose';
   const prof = info.cmds ?? null;
   const trOf = (op: number): Tw87 | null => {
@@ -389,56 +420,81 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
     return op === 0x87 && op87 !== 'rest' ? op87 : null;
   };
   const stops = (op: number): boolean => { const p = prof?.get(op); return p ? p.end === 'stop' : op === 0x83 || op === 0x94; };
-  let globalTranspose = false;
-  for (let ch = 0; ch < info.voices; ch++) {
-    const entries: number[] = [];
-    const listAt = info.lists[ch] ?? -1;
-    for (let p = listAt, n = 0; listAt >= 0 && p + 2 <= b.length && n < 4096; p += 2, n++) {
-      const w = u16(b, p);
-      if (w === 0 && n > 0) break;
-      entries.push(info.base + w);
-      // sound-effect build: a block ending in song end / stop is the last one; the words after it are not a list
-      const last = readTwBlock(b, info.base + w, info.dialect);
-      const end = last?.[last.length - 1]?.op;
-      if (end !== undefined && stops(end)) break;
-    }
-    voiceBlocks.push(entries);
-    let tick = 0;
-    let dur = 1;
-    let transpose = 0;
-    for (const start of entries) {
-      if (!blocks.includes(start)) blocks.push(start);
-      const cmds = readTwBlock(b, start, info.dialect);
-      if (!cmds) return null;
-      for (const cmd of cmds) {
-        const op = cmd.op;
-        let pitch = -1;
-        if (op < 0x80) pitch = (op + transpose) & 0x3f;
-        events.push({ tick, channel: ch, block: start, cmd, pitch, transpose });
-        if (stops(op)) songEnd = Math.min(songEnd, tick);
-        const tr = op >= 0x80 && op < 0xe0 ? trOf(op) : null;
-        if (op >= 0xe0) dur = op - 0xdf;
-        else if (tr === 'transpose') transpose = (cmd.args[0] ?? 0) << 24 >> 24;
-        else if (tr === 'globalTranspose') globalTranspose = true;
-        else if (twAdvancesTime(op, op87, prof)) tick += dur;
-        if (tick > TW_MAX_TICKS) return null;
+  // a block end with an operand word is the jump to another list
+  const jumps = (op: number): boolean => twEndsBlock(op, info.dialect, prof) && !stops(op) && twOperandLen(op, info.dialect, 0, op87, prof) === 2;
+  const endCmd = listEndCommand(b);
+  const endJumps = endCmd >= 0x80 && jumps(endCmd);
+  const channelEvents: TwEvent[][] = [];
+  const voiceBlocks: number[][] = [];
+  const voices: TwVoice[] = info.lists.map((list) => {
+    channelEvents.push([]);
+    voiceBlocks.push([]);
+    return { list, read: new Set<number>(), tick: 0, dur: 1, transpose: 0, passEnd: list < 0 ? 0 : -1, cmds: [], next: 0, block: -1, steps: 0 };
+  });
+  const listWords = new Set<number>();
+  let globalTranspose = 0;
+  let songEnd = Infinity;
+  const off = (v: TwVoice): void => { if (v.passEnd < 0) v.passEnd = v.tick; v.list = -1; };
+  const enter = (v: TwVoice, list: number): void => {
+    if (list < 0 || list + 2 > b.length) return off(v);
+    if (v.read.has(list) && v.passEnd < 0) v.passEnd = v.tick;
+    v.list = list;
+  };
+  /** Runs one voice up to its next wait; false: the stream cannot be read. */
+  const step = (ch: number, v: TwVoice): boolean => {
+    for (let guard = 0; guard < 4096; guard++) {
+      if (v.next >= v.cmds.length) {
+        const w = v.list + 2 <= b.length ? s16(b, v.list) : 0;
+        if (w === 0) {
+          // the player's own song end: every voice has met the end of its list once
+          if (v.passEnd < 0) v.passEnd = v.tick;
+          if (!endJumps) { if (endCmd >= 0x80 && stops(endCmd)) songEnd = v.tick; off(v); return true; }
+          listWords.add(v.list + 2);
+          enter(v, info.base + s16(b, v.list + 2));
+          // every voice through its list once: the song is over, the loop is not walked
+          if (v.list < 0 || voices.every((x) => x.passEnd >= 0 && x.passEnd <= v.tick)) return true;
+          continue;
+        }
+        listWords.add(v.list);
+        v.read.add(v.list);
+        v.block = info.base + w;
+        v.list += 2;
+        const cmds = readTwBlock(b, v.block, info.dialect);
+        if (!cmds) return false;
+        v.cmds = cmds;
+        v.next = 0;
+        if (v.passEnd < 0) voiceBlocks[ch]!.push(v.block);
       }
+      const cmd = v.cmds[v.next++]!;
+      const op = cmd.op;
+      const tr = op >= 0x80 && op < 0xe0 ? trOf(op) : null;
+      const transpose = v.transpose + globalTranspose;
+      channelEvents[ch]!.push({ tick: v.tick, channel: ch, block: v.block, cmd, pitch: op < 0x80 ? (op + transpose) & 0x3f : -1, transpose });
+      if (stops(op)) { songEnd = v.tick; off(v); return true; }
+      if (jumps(op)) enter(v, info.base + (((cmd.args[0] ?? 0) << 24) >> 16 | (cmd.args[1] ?? 0)));
+      if (v.list < 0) return true;
+      if (op >= 0xe0) v.dur = op - 0xdf;
+      else if (tr === 'transpose') v.transpose = (cmd.args[0] ?? 0) << 24 >> 24;
+      else if (tr === 'globalTranspose') globalTranspose = (cmd.args[0] ?? 0) << 24 >> 24;
+      else if (twAdvancesTime(op, op87, prof)) { v.tick += v.dur; return true; }
     }
-    ticks = Math.max(ticks, tick);
+    // a loop that never waits: the player would hang on it
+    off(v);
+    return true;
+  };
+  for (;;) {
+    let ch = -1;
+    voices.forEach((v, i) => { if (v.list >= 0 && (ch < 0 || v.tick < voices[ch]!.tick)) ch = i; });
+    if (ch < 0 || songEnd < Infinity) break;
+    const v = voices[ch]!;
+    if (v.tick > TW_MAX_TICKS) return null;
+    if (voices.every((x) => x.passEnd >= 0 && x.passEnd <= v.tick)) break;
+    if (!step(ch, v)) return null;
   }
-  if (globalTranspose) {
-    // replay in tick, voice, stream order (shortcut: assumes the IRQ steps voices 0..3 in order; read the IRQ loop if a same-tick tie matters)
-    let transpose = 0;
-    const order = events.map((_, i) => i).sort((x, y) => events[x]!.tick - events[y]!.tick || events[x]!.channel - events[y]!.channel || x - y);
-    for (const i of order) {
-      const e = events[i]!;
-      e.transpose = transpose;
-      if (e.cmd.op < 0x80) e.pitch = (e.cmd.op + transpose) & 0x3f;
-      else if (e.cmd.op < 0xe0 && trOf(e.cmd.op) === 'globalTranspose') transpose = (e.cmd.args[0] ?? 0) << 24 >> 24;
-    }
-  }
-  if (songEnd < ticks) ticks = songEnd;
-  return { channels: info.voices, ticks: Math.max(1, ticks), events, info, blocks, voiceBlocks };
+  const events = channelEvents.flat();
+  const blocks = [...new Set(voiceBlocks.flat())];
+  const ticks = Math.min(songEnd, Math.max(...voices.map((v) => v.passEnd)));
+  return { channels: info.voices, ticks: Math.max(1, ticks), events, info, blocks, voiceBlocks, listWords: [...listWords] };
 }
 
 /**

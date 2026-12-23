@@ -10,7 +10,7 @@
 import type { Pattern } from '@/types';
 import { buildTwGrid, TW_NOTE_BASE, TW_ROWS_PER_PATTERN, type TwSource } from './tonyWilliamsGrid';
 import { TW_FX } from './tonyWilliamsEffectGlyphs';
-import { twAdvancesTime, twEndsBlock, twInstrLo, walkTonyWilliams, type TwWalk } from './tonyWilliamsWalk';
+import { twAdvancesTime, twEndsBlock, walkTonyWilliams, type TwWalk } from './tonyWilliamsWalk';
 import { relocateTonyWilliams, type TwSplice } from './tonyWilliamsRelocate';
 
 type Cell = Record<string, number | undefined>;
@@ -20,7 +20,7 @@ function cellOf(patterns: Pattern[], s: TwSource): Cell | null {
 }
 
 /** The same-length and length-changing edits, then each note typed on a row no note starts on (addNote). */
-export function applyTwGridEdits(original: Uint8Array, walk: TwWalk, patterns: Pattern[]): { data: Uint8Array; warnings: string[] } {
+export function applyTwGridEdits(original: Uint8Array, walk: TwWalk, patterns: Pattern[], song = 0): { data: Uint8Array; warnings: string[] } {
   const r = applyTwStreamEdits(original, walk, patterns);
   const grid = buildTwGrid(walk);
   if (patterns.length !== grid.patterns.length) return r;
@@ -28,7 +28,7 @@ export function applyTwGridEdits(original: Uint8Array, walk: TwWalk, patterns: P
   patterns.forEach((pat, p) => pat.channels.forEach((ch, c) => ch.rows.forEach((cell, row) => {
     if (c >= walk.channels || (cell.note ?? 0) < 1 || (cell.note ?? 0) >= 97 || hasNote.has(`${p}/${c}/${row}`)) return;
     if ((grid.patterns[p]?.channels[c]?.rows[row]?.note ?? 0) !== 0) return;
-    r.data = addNote(r.data, { pattern: p, channel: c, row, note: cell.note, instrument: cell.instrument ?? 0 }, r.warnings);
+    r.data = addNote(r.data, { pattern: p, channel: c, row, note: cell.note, instrument: cell.instrument ?? 0 }, r.warnings, song);
   })));
   return r;
 }
@@ -41,10 +41,10 @@ interface Add { pattern: number; channel: number; row: number; note: number; ins
  * keeps its timing. Everything after moves through tonyWilliamsRelocate.ts. Unless the reloaded song has the same
  * length and the cell reads back as the note, nothing is written.
  */
-function addNote(file: Uint8Array, a: Add, warnings: string[]): Uint8Array {
+function addNote(file: Uint8Array, a: Add, warnings: string[], song: number): Uint8Array {
   const where = `pattern ${a.pattern} channel ${a.channel + 1} row ${a.row}`;
   const refuse = (why: string): Uint8Array => { warnings.push(`${where}: ${why}; the note was not written.`); return file; };
-  const walk = walkTonyWilliams(file, 0);
+  const walk = walkTonyWilliams(file, song);
   if (!walk) return refuse('the stream could not be walked');
   if (walk.info.dialect === 2) return refuse('the Generation 2 driver has no relocation');
   // shortcut: the D0-DF instrument bytes below are dialect 1; dialect 3 selects with C0-DF, upgrade when it gets edit tests
@@ -77,7 +77,7 @@ function addNote(file: Uint8Array, a: Add, warnings: string[]): Uint8Array {
       if (twAdvancesTime(op, walk.info.op87, walk.info.cmds)) break;
     }
   }
-  const byte = a.note - TW_NOTE_BASE - cover.e.transpose;
+  const byte = a.note - TW_NOTE_BASE;
   if (a.note < TW_NOTE_BASE || byte < 0 || byte > 0x3f) return refuse(`note ${a.note} is outside the player's table`);
   const d1 = tick - cover.e.tick;
   const at = cover.e.cmd.offset;
@@ -86,7 +86,7 @@ function addNote(file: Uint8Array, a: Add, warnings: string[]): Uint8Array {
     { at: at + cover.e.cmd.length, remove: 0, insert: Uint8Array.from([0xdf + cover.dur - d1, ...(swap ? [0xd0 + a.instrument - 1] : []), byte, ...(restore ? [0xd0 + instrument - 1] : []), 0xdf + cover.dur]) },
   ]);
   if ('error' in r) return refuse(r.error);
-  const w2 = walkTonyWilliams(r.data, 0);
+  const w2 = walkTonyWilliams(r.data, song);
   const g1 = buildTwGrid(walk).patterns;
   const g2 = w2 ? buildTwGrid(w2).patterns : [];
   const got = g2[a.pattern]?.channels[a.channel]?.rows[a.row];
@@ -125,15 +125,15 @@ function applyTwStreamEdits(original: Uint8Array, walk: TwWalk, patterns: Patter
     if (s.kind === 'note') {
       const n = cell.note ?? 0;
       if (n === s.value) continue;
-      const byte = n - TW_NOTE_BASE - s.transpose;
+      const byte = n - TW_NOTE_BASE;
       if (n < TW_NOTE_BASE || byte < 0 || byte > 0x3f) warnings.push(`${where}: note ${n} is outside the player's table.`);
       else put(s.offset, byte, where);
     } else if (s.kind === 'instrument') {
       const i = cell.instrument ?? 0;
       if (i === s.value) continue;
-      const lo = twInstrLo(walk.info.dialect);
-      if (i < 1 || i > 0xe0 - lo) warnings.push(`${where}: instrument ${i} is outside 1..${0xe0 - lo}.`);
-      else put(s.offset, lo + i - 1, where);
+      const max = s.op === 0 ? 256 : 0xe0 - s.op;
+      if (i < 1 || i > max) warnings.push(`${where}: instrument ${i} is outside 1..${max}.`);
+      else put(s.offset, s.op + i - 1, where);
     } else {
       const key = SLOT[s.slot];
       if (!key) continue;

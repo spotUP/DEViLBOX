@@ -22,10 +22,11 @@ export async function exportTonyWilliams(song: TrackerSong): Promise<TonyWilliam
   bytes = new Uint8Array(samples.data);
   warnings.push(...samples.warnings);
   if (song.uadeVariableLayout) {
-    const walk = walkTonyWilliams(original, 0);
+    const subsong = song.fileSubsongs?.current ?? 0;
+    const walk = walkTonyWilliams(original, subsong);
     if (!walk) warnings.push('The stream could not be walked; exporting the original bytes.');
     else {
-      const r = applyTwGridEdits(bytes, walk, song.patterns);
+      const r = applyTwGridEdits(bytes, walk, song.patterns, subsong);
       bytes = new Uint8Array(r.data);
       warnings.push(...r.warnings);
     }

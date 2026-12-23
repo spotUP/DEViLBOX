@@ -119,9 +119,9 @@ describe('Tony Williams per-player command table', () => {
     expect(p.get(0x94)?.end).toBe('stop');
   });
 
-  it('walks future basketball-3 (song count from the first list, not the first word) and shinobi (8-byte records, 3 voices)', () => {
+  it('walks future basketball-3 (4 records: the third names the list at 0x28, right behind the fourth) and shinobi (8-byte records, 3 voices)', () => {
     const fb = walkTonyWilliams(load('future basketball-3.tw'), 0)!;
-    expect(fb.info.songs).toBe(2);
+    expect(fb.info.songs).toBe(4);
     expect(fb.ticks).toBe(2048);
     const sh = walkTonyWilliams(load('shinobi.tw'), 0)!;
     expect(sh.info.songs).toBe(10);

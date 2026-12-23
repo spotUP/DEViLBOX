@@ -7,47 +7,52 @@ import type { InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TrackerCell } from '@/types';
 import { tonyWilliamsEncoder } from '@/engine/uade/encoders/TonyWilliamsEncoder';
-import { walkTonyWilliams, twSongInfo, readTwBlock, twInstrLo } from './tonyWilliamsWalk';
-import { buildTwGrid } from './tonyWilliamsGrid';
+import { walkTonyWilliams, twSongInfo, readTwBlock, twInstrLo, type TwCmdProfile } from './tonyWilliamsWalk';
+import { buildTwGrid, TW_ROWS_PER_PATTERN } from './tonyWilliamsGrid';
 import { createSamplerInstrument } from './AmigaUtils';
 
 const TW_INSTR_ENTRY = 12;
-const TW_MAX_INSTR = 16;
 /** Amiga C-3 sample rate, as every sibling sampler parser uses. */
 const TW_SAMPLE_RATE = 8287;
 
 /**
  * One sample instrument per table entry a D0-DF command selects (id = entry + 1, the id the grid shows).
  * Entry: long sample ptr + word length (words), long loop ptr + word loop length (words); pointers are offsets from
- * the file start (the player's a5). A loop pointing outside the sample (the shared silent-loop stub) means no loop.
+ * the player's a5 (`base`). The sample plays once, then its loop: a loop that starts inside or right behind the sample
+ * is kept and the instrument reaches to the loop's end. Any other loop (the shared silent-loop stub) means no loop.
  * The file carries no names, so none are invented.
  */
-function buildTwSampleInstruments(bytes: Uint8Array, table: number, blockRows: TrackerCell[][], lo: number): InstrumentConfig[] {
+function buildTwSampleInstruments(bytes: Uint8Array, table: number, blockRows: TrackerCell[][], lo: number, base: number, cmds: TwCmdProfile | null | undefined): InstrumentConfig[] {
   if (table < 0) return [];
   const used = new Set<number>();
-  for (const rows of blockRows) for (const c of rows) { const op = c.period ?? 0; if (op >= lo && op <= 0xdf) used.add(op - lo); }
+  for (const rows of blockRows) for (const c of rows) {
+    const op = c.period ?? 0;
+    if (cmds?.get(op)?.instr) used.add(c.pan ?? 0);
+    else if (op >= lo && op <= 0xdf && !cmds?.get(op)) used.add(op - lo);
+  }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out: InstrumentConfig[] = [];
   for (const idx of [...used].sort((a, b) => a - b)) {
     const o = table + idx * TW_INSTR_ENTRY;
-    if (idx >= TW_MAX_INSTR || o + TW_INSTR_ENTRY > bytes.length) continue;
-    const ptr = view.getUint32(o);
-    const len = view.getUint16(o + 4) * 2;
-    const loopPtr = view.getUint32(o + 6);
+    if (o + TW_INSTR_ENTRY > bytes.length) continue;
+    const ptr = base + view.getUint32(o);
+    let len = view.getUint16(o + 4) * 2;
+    const loopPtr = base + view.getUint32(o + 6);
     const loopLen = view.getUint16(o + 10) * 2;
-    if (len === 0 || ptr + len > bytes.length) continue;
     let loopStart = 0;
     let loopEnd = 0;
-    if (loopLen > 2 && loopPtr >= ptr && loopPtr + loopLen <= ptr + len) {
+    if (len > 0 && loopLen > 2 && loopPtr >= ptr && loopPtr - ptr <= len) {
       loopStart = loopPtr - ptr;
       loopEnd = loopStart + loopLen;
+      len = Math.max(len, loopEnd);
     }
+    if (len === 0 || ptr + len > bytes.length) continue;
     const inst = createSamplerInstrument(idx + 1, '', bytes.slice(ptr, ptr + len), 64, TW_SAMPLE_RATE, loopStart, loopEnd);
     // The generic chip-RAM sample path (chipRamSamplePatch.ts): PCM at `ptr` (len bytes allocated), and the table
     // entry's length / loop fields. The module base is UADE's to say at play time; file offsets are what the patch needs.
     inst.uadeChipRam = {
       moduleBase: 0, moduleSize: bytes.length, instrBase: ptr, instrSize: len,
-      sections: { sampleOffset: ptr, lengthField: o + 4, loopPtrField: o + 6, loopLenField: o + 10 },
+      sections: { sampleOffset: ptr, lengthField: o + 4, loopPtrField: o + 6, loopLenField: o + 10, pointerBase: base },
     };
     out.push(inst);
   }
@@ -84,7 +89,7 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
     blockRawBytes.push(bytes.slice(a, end));
     sizes.push(end - a);
   }
-  const instruments = buildTwSampleInstruments(bytes, walk.info.instrumentTable, blockRows, twInstrLo(walk.info.dialect));
+  const instruments = buildTwSampleInstruments(bytes, walk.info.instrumentTable, blockRows, twInstrLo(walk.info.dialect), walk.info.pointerBase, walk.info.cmds);
   const baseName = filename.replace(/^.*\//, '').replace(/\.[^.]+$/, '');
   const result: TrackerSong = {
     // Cells play by ProTracker periods (byte 0 = 856 = C-1, the player's table at 0x634): an Amiga-period format, as
@@ -106,6 +111,7 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
     encoder: tonyWilliamsEncoder, filePatternAddrs: addrs, filePatternSizes: sizes,
     trackMap: grid.blockAtStart.map((row) => row.map((a) => addrs.indexOf(a))),
     blockRows, blockRawBytes,
+    playTranspose: (pattern, row, channel) => grid.transposeAt[channel]?.[pattern * TW_ROWS_PER_PATTERN + row] ?? 0,
   };
   (result as unknown as { uadeVariableLayout: UADEVariablePatternLayout }).uadeVariableLayout = layout;
   return result;

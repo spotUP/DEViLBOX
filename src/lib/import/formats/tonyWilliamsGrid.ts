@@ -63,8 +63,9 @@ export interface TwSource {
   channel: number;
   row: number;
   kind: 'note' | 'instrument' | 'effect';
-  /** file offset of the command byte (note byte, D0 byte, or effect command byte) */
+  /** file offset of the command byte (note byte, D0 byte, or effect command byte); of the operand where that names the instrument */
   offset: number;
+  /** the command byte; for an instrument the byte that selects the first one */
   op: number;
   /** effect: slot and effTyp shown; note: transpose in force */
   slot: number;
@@ -80,6 +81,8 @@ export interface TwGrid {
   rows: number;
   /** per pattern and voice, the block playing on the pattern's first tick (-1: none yet) */
   blockAtStart: number[][];
+  /** per voice and tick, the semitones the player adds to the voice's typed notes */
+  transposeAt: number[][];
   sources: TwSource[];
 }
 
@@ -100,8 +103,10 @@ export function buildTwGrid(walk: TwWalk): TwGrid {
   const grid: TrackerCell[][] = Array.from({ length: voices }, () => Array.from({ length: rows }, emptyCell));
   const used: number[][] = Array.from({ length: voices }, () => new Array<number>(rows).fill(0));
   const blockAt: number[][] = Array.from({ length: voices }, () => new Array<number>(rows).fill(-1));
+  const transposeAt: number[][] = Array.from({ length: voices }, () => new Array<number>(rows).fill(0));
+  const curTranspose = new Array<number>(voices).fill(0);
   const raw: Array<Omit<TwSource, 'pattern' | 'row'> & { tick: number }> = [];
-  const pendingInstr: Array<{ offset: number; value: number } | null> = new Array(voices).fill(null);
+  const pendingInstr: Array<{ offset: number; value: number; lo: number } | null> = new Array(voices).fill(null);
   const curBlock = new Array<number>(voices).fill(-1);
   // The walk emits one voice after another; the row sweep below needs tick order (stable: voice order within a tick).
   const ev = walk.events.map((e, i) => ({ e, i })).sort((a, b) => a.e.tick - b.e.tick || a.i - b.i).map((x) => x.e);
@@ -112,20 +117,24 @@ export function buildTwGrid(walk: TwWalk): TwGrid {
       if (!e) break;
       const ch = e.channel;
       curBlock[ch] = e.block;
+      curTranspose[ch] = e.transpose;
       const cell = grid[ch]?.[e.tick];
       if (!cell) continue;
       const op = e.cmd.op;
       if (op < 0x80) {
-        cell.note = Math.min(96, TW_NOTE_BASE + e.pitch);
+        // the typed note: the transpose in force is reported by playTranspose, never added here
+        cell.note = Math.min(96, TW_NOTE_BASE + op);
         raw.push({ tick: e.tick, channel: ch, kind: 'note', offset: e.cmd.offset, op, slot: -1, effTyp: 0, transpose: e.transpose, value: cell.note });
         const pi = pendingInstr[ch];
         if (pi) {
           cell.instrument = pi.value;
-          raw.push({ tick: e.tick, channel: ch, kind: 'instrument', offset: pi.offset, op: instrLo, slot: -1, effTyp: 0, transpose: 0, value: pi.value });
+          raw.push({ tick: e.tick, channel: ch, kind: 'instrument', offset: pi.offset, op: pi.lo, slot: -1, effTyp: 0, transpose: 0, value: pi.value });
           pendingInstr[ch] = null;
         }
-      } else if (op >= instrLo && op <= 0xdf) {
-        pendingInstr[ch] = { offset: e.cmd.offset, value: op - instrLo + 1 };
+      } else if (op >= instrLo && op <= 0xdf && !walk.info.cmds?.get(op)) {
+        pendingInstr[ch] = { offset: e.cmd.offset, value: op - instrLo + 1, lo: instrLo };
+      } else if (walk.info.cmds?.get(op)?.instr) {
+        pendingInstr[ch] = { offset: e.cmd.offset + 1, value: (e.cmd.args[0] ?? 0) + 1, lo: 0 };
       } else {
         const fx = twCommandEffect(e, dialect, walk.info.op87, walk.info.cmds);
         const slot = used[ch]?.[e.tick] ?? 0;
@@ -138,7 +147,10 @@ export function buildTwGrid(walk: TwWalk): TwGrid {
         }
       }
     }
-    for (let ch = 0; ch < voices; ch++) blockAt[ch]![t] = curBlock[ch] ?? -1;
+    for (let ch = 0; ch < voices; ch++) {
+      blockAt[ch]![t] = curBlock[ch] ?? -1;
+      transposeAt[ch]![t] = curTranspose[ch] ?? 0;
+    }
   }
   const patterns: Pattern[] = [];
   const songPositions: number[] = [];
@@ -159,5 +171,5 @@ export function buildTwGrid(walk: TwWalk): TwGrid {
       if (r.tick >= start && r.tick < start + len) sources.push({ ...r, pattern: p, row: r.tick - start });
     }
   }
-  return { patterns, songPositions, rows, blockAtStart, sources };
+  return { patterns, songPositions, rows, blockAtStart, transposeAt, sources };
 }

@@ -5,13 +5,13 @@
  * not found, any displacement that no longer fits 16 bits, any pointer into a deleted span -> { error }.
  * Layout and the pointer list: thoughts/spot/2026-11-04_tw-editability.md ("2026-11-14 tail pointer hunt").
  */
-import { readTwBlock, twSongInfo, walkTonyWilliams } from './tonyWilliamsWalk';
+import { readTwBlock, twInstrLo, twSongInfo, walkTonyWilliams } from './tonyWilliamsWalk';
 
 export interface TwSplice { at: number; remove: number; insert: Uint8Array }
 export interface TwPointer { kind: 'record' | 'list' | 'disp' | 'instrument' | 'sfx'; site: number; oldTarget: number; newTarget: number }
 export type TwRelocation = { data: Uint8Array; pointers: TwPointer[]; pad: number } | { error: string };
 
-/** Instrument table entries (12 bytes, sample long at +0, loop long at +6): the player reads 8 (4 voices x 2 banks). */
+/** Instrument table entries (12 bytes, sample long at +0, loop long at +6) moved at least; more when a stream selects more. */
 const INSTRUMENTS = 8;
 
 const u16 = (b: Uint8Array, o: number): number => ((b[o] ?? 0) << 8) | (b[o + 1] ?? 0);
@@ -29,15 +29,22 @@ export function relocateTonyWilliams(original: Uint8Array, requested: TwSplice[]
   const len = b.length;
   const info0 = twSongInfo(b, 0);
   if (!info0 || info0.instrumentTable < 0) return { error: 'song structure not recognised' };
-  const { base, songs, instrumentTable } = info0;
+  const { base, songs, instrumentTable, pointerBase } = info0;
+  let instruments = INSTRUMENTS;
+  const listWords = new Set<number>();
 
   // every block of every song: where the chunk (blocks' end to EOF) starts
   const blocks: Array<{ start: number; end: number }> = [];
   for (let s = 0; s < songs; s++) {
     const w = walkTonyWilliams(b, s);
     if (!w) return { error: `song ${s} could not be walked` };
+    for (const site of w.listWords ?? []) listWords.add(site);
+    for (const e of w.events) {
+      const op = e.cmd.op;
+      if (op >= twInstrLo(w.info.dialect) && op <= 0xdf && !w.info.cmds?.get(op)) instruments = Math.max(instruments, op - twInstrLo(w.info.dialect) + 1);
+    }
     for (const st of w.blocks) {
-      const cmds = readTwBlock(b, st);
+      const cmds = readTwBlock(b, st, w.info.dialect);
       const last = cmds?.[cmds.length - 1];
       if (!last) return { error: 'block could not be read' };
       if (!blocks.some((x) => x.start === st)) blocks.push({ start: st, end: last.offset + last.length });
@@ -86,23 +93,16 @@ export function relocateTonyWilliams(original: Uint8Array, requested: TwSplice[]
   for (let s = 0; s < songs; s++) {
     const info = twSongInfo(b, s);
     if (!info) return { error: `song ${s} not readable` };
-    for (let v = 0; v < 4; v++) {
-      const site = base + s * 10 + v * 2;
+    const voices = info.lists.length;
+    for (let v = 0; v < voices; v++) {
+      const site = base + s * (voices * 2 + 2) + v * 2;
       const rel = u16(b, site);
-      if (rel === 0 && v > 0) continue;
+      if (rel === 0) continue;
       word('record', site, base + rel, (t) => t - base);
     }
-    for (const listAt of info.lists) {
-      for (let p = listAt, n = 0; listAt >= 0 && p + 2 <= len && n < 4096; p += 2, n++) {
-        const w = u16(b, p);
-        if (w === 0 && n > 0) { if (p + 4 <= len) word('list', p + 2, base + u16(b, p + 2), (t) => t - base); break; }
-        word('list', p, base + w, (t) => t - base);
-        const cmds = readTwBlock(b, base + w);
-        const end = cmds?.[cmds.length - 1]?.op;
-        if (end === 0x83 || end === 0x94) break;
-      }
-    }
   }
+  // only the words the player reads: behind a voice another voice's song end stops, other data follows
+  for (const site of listWords) word('list', site, base + u16(b, site), (t) => t - base);
   // a jump command (0x82) carries a target whose meaning is not proven: refuse a splice before it
   for (let s = 0; s < songs; s++) {
     if (walkTonyWilliams(b, s)?.events.some((e) => e.cmd.op === 0x82)) return { error: 'blocks hold a jump command (0x82); its target is not relocated' };
@@ -132,17 +132,17 @@ export function relocateTonyWilliams(original: Uint8Array, requested: TwSplice[]
   if (term < 0) return { error: 'tail routine end (bra.w into the head) not found' };
   disp(chunkStart, term);
 
-  // instrument table: sample and loop longs are file offsets
-  for (let k = 0; k < INSTRUMENTS; k++) {
+  // instrument table: sample and loop longs are offsets from a5 (pointerBase)
+  for (let k = 0; k < instruments; k++) {
     for (const o of [0, 6]) {
       const site = instrumentTable + k * 12 + o;
-      const v = u32(b, site);
+      const v = u32(b, site) + pointerBase; // the player adds a5
       if (site + 4 > len || v > len) return { error: `instrument table entry ${k} is not a file offset` };
       if (deleted(v)) { fail('instrument pointer into a deleted span'); continue; }
-      const nv = v + shift(v);
-      if (nv === v) continue;
+      if (shift(v) === 0) continue;
+      const nv = v + shift(v) - pointerBase;
       data[site] = nv >>> 24; data[site + 1] = (nv >>> 16) & 255; data[site + 2] = (nv >>> 8) & 255; data[site + 3] = nv & 255;
-      pointers.push({ kind: 'instrument', site, oldTarget: v, newTarget: nv });
+      pointers.push({ kind: 'instrument', site, oldTarget: v, newTarget: nv + pointerBase });
     }
   }
 
