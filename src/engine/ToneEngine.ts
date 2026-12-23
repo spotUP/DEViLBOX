@@ -190,6 +190,8 @@ import {
   type InstrumentEffectsContext,
   buildInstrumentEffectChain as _buildInstrumentEffectChain,
   rebuildInstrumentEffects as _rebuildInstrumentEffects,
+  restEffectChain as _restEffectChain,
+  wakeEffectChain as _wakeEffectChain,
   setInstrumentOutputOverride as _setInstrumentOutputOverride,
   removeInstrumentOutputOverride as _removeInstrumentOutputOverride,
   throwInstrumentToEffect as _throwInstrumentToEffect,
@@ -1277,6 +1279,8 @@ export class ToneEngine {
     // Create sampler instruments
     samplerConfigs.forEach((config) => {
       this.getInstrument(config.id, config);
+      // The next getInstrument (a played note) wakes it.
+      _restEffectChain(this._instrFxCtx, this.getInstrumentKey(config.id, -1));
     });
 
     // Create and wait for speech synths
@@ -2249,6 +2253,7 @@ export class ToneEngine {
           const jcIdx = typeof config.id === 'number' ? config.id - 1 : 0;
           (cached as any).set('instrumentIndex', jcIdx);
         }
+        _wakeEffectChain(this.instrumentEffectChains, key);
         // Type matches, return cached instrument
         return cached ?? null;
       }

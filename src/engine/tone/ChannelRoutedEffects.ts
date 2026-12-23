@@ -33,6 +33,7 @@ import { getMixerStoreRefOrNull, getTrackerStoreRef, registerRebuildDubConnectio
 import { useDubStore } from '@stores/useDubStore';
 import { effectiveDubSend } from '@/lib/dub/sendAudibility';
 import { connectAudio } from './connectAudio';
+import { createSlotSleeper, notesNear, type SlotSleeper } from './slotSleep';
 import { assembleMasterFxGraph } from './masterFxGraph';
 import { PAD_CHANNEL_EFFECT, padChannelNode } from '../xypad/padSession';
 import { DUB_OUTPUT_BASE, registerDubOutputBase, dubOutputBaseOf } from './dubOutputBase';
@@ -260,6 +261,8 @@ export interface IsolationCapableEngine {
   maxIsolationSlots?(): number;
   /** Whether a slot can be limited to some of the module's instruments. Absent means no. */
   supportsInstrumentSlots?(): boolean;
+  /** Called on every new song position and row, and with null on stop. */
+  onSongRow?: ((at: { position: number; row: number } | null) => void) | null;
   addIsolation(slotIndex: number, channelMask: number, instruments?: SlotInstruments): void;
   removeIsolation(slotIndex: number): void;
   /** Retarget a running slot to new channels without recreating it. Absent: addIsolation is used. */
@@ -298,6 +301,8 @@ interface IsolationSlot {
   delays: Tone.Delay[];
   /** The pattern's pan column, last in the slot; null without one. */
   panner: StereoPannerNode | null;
+  /** An instrument slot leaves the graph while its instruments are silent. */
+  sleeper?: SlotSleeper;
   /** Set on an instrument slot, with the mask it was planned with (a tap or shape insert takes a channel out of it). */
   instruments?: InstrumentEffectGroup;
   plannedMask: number;
@@ -1376,6 +1381,7 @@ export class ChannelRoutedEffectsManager {
         return [delay];
       };
       const panner = route?.pan ? audioContext.createStereoPanner() : null;
+      let sleeper: SlotSleeper | undefined;
       if (panner) panner.pan.value = this.slotPans.get(channelIndex) ?? 0;
       try {
         const destination = (route && route.group !== null && routing?.groupInput(route.group))
@@ -1385,8 +1391,10 @@ export class ChannelRoutedEffectsManager {
         };
         const intoChain = [shapeOut ?? outputGain, ...alignBy(route?.preDelay ?? 0), ...chain];
         connectPath(intoChain);
+        const exit = instruments ? audioContext.createGain() : null;
         // The master effect graph is already wired from its input to its output.
-        connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), ...(panner ? [panner] : []), destination]);
+        connectPath([graph ? graph.output : intoChain[intoChain.length - 1], ...alignBy(route?.postDelay ?? 0), ...(panner ? [panner] : []), exit ?? destination]);
+        if (exit) sleeper = createSlotSleeper(audioContext, workletNode, outputIndex, exit, destination);
         // Behind the inserts and in front of an aimed master effect, where the strip's own sends are.
         const tap = insertNodeCount > 0 ? effectNodes[insertNodeCount - 1] : delays.length > 0 && route!.preDelay > 0 ? delays[0] : shapeOut ?? outputGain;
         if (route?.sends) getSendBusManager().attachSource('slot', channelIndex, tap);
@@ -1427,11 +1435,13 @@ export class ChannelRoutedEffectsManager {
         route,
         delays,
         panner,
+        sleeper,
         instruments,
         plannedMask: channelMask,
         into,
       };
       slotOf.set(planned, slotIdx);
+      if (sleeper) engine.onSongRow = this.followSongRow;
 
       console.log(`[ChannelRoutedEffects] Slot ${slotIdx}: ${label} → ${enabledEffects.map(e => e.type).join(' → ')} (mask=0x${channelMask.toString(16)}) via worklet output[${outputIndex}]`);
       slotIdx++;
@@ -1565,6 +1575,14 @@ export class ChannelRoutedEffectsManager {
     }
   }
 
+  /** Wake the instrument slots the song is about to play, let the others sleep. */
+  private followSongRow = (at: { position: number; row: number } | null): void => {
+    const { patterns, patternOrder } = getTrackerStoreRef().getState() as { patterns: Parameters<typeof notesNear>[0]; patternOrder: number[] };
+    for (const slot of this.slots) {
+      if (slot?.sleeper && slot.instruments) slot.sleeper.setNear(!!at && notesNear(patterns, patternOrder, at.position, at.row, slot.instruments));
+    }
+  };
+
   private reattachSlots(
     engine: IsolationCapableEngine,
     workletNode: AudioWorkletNode,
@@ -1600,6 +1618,7 @@ export class ChannelRoutedEffectsManager {
       slot.channels = [...w.channels];
       slot.channelMask = slot.plannedMask = w.channelMask;
       slot.instruments = w.instruments;
+      slot.sleeper?.setNear(true); // a play follows: the first row may play it
       slot.effectConfigs = [...w.inserts, ...w.routed];
       if (engine.updateIsolationMask) engine.updateIsolationMask(slot.slotIndex, slot.channelMask);
       else engine.addIsolation(slot.slotIndex, slot.channelMask);
@@ -1628,6 +1647,7 @@ export class ChannelRoutedEffectsManager {
       if (slot.route?.sends) getSendBusManager().detachSource('slot', slot.channels[0]);
       for (const delay of slot.delays ?? []) delay.dispose();
       try { slot.panner?.disconnect(); } catch { /* */ }
+      slot.sleeper?.dispose();
       slot.shapeStage?.dispose();
       try { slot.shapeOut?.disconnect(); } catch { /* */ }
       try { slot.outputGain.disconnect(); } catch { /* */ }

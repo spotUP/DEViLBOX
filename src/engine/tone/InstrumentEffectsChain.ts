@@ -173,6 +173,30 @@ function cloneInputsOf(ctx: InstrumentEffectsContext, instrumentId: number): Arr
   return out;
 }
 
+// Chains built but not joined to the output, per chain map. The value joins the finished chain.
+const restingChains = new WeakMap<object, Map<number, (() => void) | null>>();
+
+/**
+ * Keep the effect chain of `key` off the audio graph until wakeEffectChain.
+ * In a module song the module engine plays the samples, so a preloaded
+ * Sampler's own chain is silent, yet Chrome renders every node that reaches
+ * the output: 28 such chains (19 reverbs) made a song render at half speed.
+ * Call it before the queued build runs, in the same task as getInstrument.
+ */
+export function restEffectChain(ctx: InstrumentEffectsContext, key: number): void {
+  let resting = restingChains.get(ctx.instrumentEffectChains);
+  if (!resting) { resting = new Map(); restingChains.set(ctx.instrumentEffectChains, resting); }
+  resting.set(key, null);
+}
+
+/** Join a resting chain to the output; a chain still being built joins when it is done. */
+export function wakeEffectChain(instrumentEffectChains: object, key: number): void {
+  const resting = restingChains.get(instrumentEffectChains);
+  const join = resting?.get(key);
+  resting?.delete(key);
+  join?.();
+}
+
 type EffectTap = { pre: AnalyserNode; post: AnalyserNode; untap: () => void };
 // Pre/post scope taps per instrument effect, keyed like instrumentEffectNodes (a stable Map, so it owns the lookup).
 const effectTaps = new WeakMap<object, Map<string, EffectTap>>();
@@ -322,6 +346,7 @@ async function buildChainNow(
     connectInstrumentTo(output);
 
     connectChainOutput(ctx, key, output, isNativeSynth);
+    restingChains.get(ctx.instrumentEffectChains)?.delete(key);
 
     ctx.instrumentEffectChains.set(key, { effects: [], output });
     return;
@@ -355,9 +380,6 @@ async function buildChainNow(
     connectInstrumentTo(output);
   }
 
-  console.log('[ToneEngine] buildInstrumentEffectChain: connecting output to destination (native:', isNativeSynth, ')');
-  connectChainOutput(ctx, key, output, isNativeSynth);
-
   ctx.instrumentEffectChains.set(key, { effects: effectNodes as Tone.ToneAudioNode[], output, bridge });
   console.log('[ToneEngine] buildInstrumentEffectChain: chain built and stored for key', key);
 
@@ -365,15 +387,25 @@ async function buildChainNow(
   // Keyed by chain key and effect id: one instrument may own one chain per
   // tracker channel, and every chain carries its own copy of each effect.
   enabledEffects.forEach((config, i) => {
-    const registryKey = instrumentEffectNodeKey(key, config.id);
-    ctx.instrumentEffectNodes.set(registryKey, { node: effectNodes[i] as Tone.ToneAudioNode, config });
+    ctx.instrumentEffectNodes.set(instrumentEffectNodeKey(key, config.id), { node: effectNodes[i] as Tone.ToneAudioNode, config });
+  });
+
+  // Everything that makes Chrome render the chain: its output and its scope taps.
+  const join = () => {
+    connectChainOutput(ctx, key, output, isNativeSynth);
     let taps = effectTaps.get(ctx.instrumentEffectNodes);
     if (!taps) { taps = new Map(); effectTaps.set(ctx.instrumentEffectNodes, taps); }
-    taps.get(registryKey)?.untap();
-    taps.delete(registryKey);
-    if (SELF_TAPPED_EQ_TYPES.has(config.type)) return;
-    taps.set(registryKey, tapInstrumentEffect(effectNodes, i, bridge ?? instrument));
-  });
+    for (const [i, config] of enabledEffects.entries()) {
+      const registryKey = instrumentEffectNodeKey(key, config.id);
+      taps.get(registryKey)?.untap();
+      taps.delete(registryKey);
+      if (SELF_TAPPED_EQ_TYPES.has(config.type)) continue;
+      taps.set(registryKey, tapInstrumentEffect(effectNodes, i, bridge ?? instrument));
+    }
+  };
+  const resting = restingChains.get(ctx.instrumentEffectChains);
+  if (resting?.has(key)) resting.set(key, join);
+  else join();
 }
 
 /** Registry key for one effect node inside one instrument instance's chain. */
@@ -533,6 +565,7 @@ export function disposeInstrumentEffectChain(
   ctx: InstrumentEffectsContext,
   key: number
 ): void {
+  restingChains.get(ctx.instrumentEffectChains)?.delete(key);
   const chain = ctx.instrumentEffectChains.get(key);
   if (chain) {
     releaseEffectChain(ctx, chain);

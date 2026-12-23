@@ -91,6 +91,8 @@ export class LibopenmptEngine {
   private _lastRow: number = 0;
   private _lastSpeed: number = 6;
   private _lastTempo: number = 125;
+  /** The instrument slots follow the song by this (ChannelRoutedEffects); it outlives a stop, unlike onPosition. */
+  onSongRow: ((at: { position: number; row: number } | null) => void) | null = null;
   private _onTransportEvent: ((event: 'seek' | 'pause' | 'unpause' | 'stop', order?: number, row?: number) => void) | null = null;
 
   /** Per-channel effect isolation: tracks which slots are active and their channel masks. */
@@ -198,6 +200,7 @@ export class LibopenmptEngine {
     switch (cmd) {
       case 'pos': {
         const position = this._orders ? this._orders.toPosition(order) : order;
+        if (this._playing && (position !== this._lastOrder || row !== this._lastRow)) this.onSongRow?.({ position, row });
         this._lastOrder = position;
         this._lastRow = row;
         this._lastSpeed = speed ?? 6;
@@ -509,6 +512,7 @@ export class LibopenmptEngine {
     // Immediately mute output to prevent audio leaking while the async
     // stop message is processed by the worklet thread.
     try { if (this.gainNode) this.gainNode.gain.setValueAtTime(0, 0); } catch { /* best effort */ }
+    this.onSongRow?.(null);
     this._onTransportEvent?.('stop');
   }
 
@@ -586,6 +590,7 @@ export class LibopenmptEngine {
     const order = this._orders ? this._orders.toSlot(position) : position;
     if (this._pendingLoad !== null) this._startOrderRow = { o: order, r: row };
     this.workletNode.port.postMessage({ cmd: 'setOrderRow', val: { o: order, r: row } });
+    this.onSongRow?.({ position, row });
     this._onTransportEvent?.('seek', order, row);
   }
 
