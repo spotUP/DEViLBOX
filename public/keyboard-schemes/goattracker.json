@@ -4,6 +4,7 @@
   "description": "Original GoatTracker 2 keys (gfkeys.c F-keys, gpattern.c pattern editor). Display only: the GT editor acts on these keys in originalFormatKeys.ts.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "F1": "play_song_start",
       "Shift+F1": "play_song_start_follow",
       "F2": "play_pattern_start",

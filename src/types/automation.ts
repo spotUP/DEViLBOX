@@ -2,7 +2,11 @@
  * Automation Types - Parameter Automation Curves
  */
 
-export type AutomationMode = 'steps' | 'curve' | 'keyframes';
+/**
+ * `bezier` (2026-12-23): points carry handles and each segment is a cubic Bezier. A song saved
+ * before that date never has it, so its lanes go through the branches they always did.
+ */
+export type AutomationMode = 'steps' | 'curve' | 'keyframes' | 'bezier';
 
 export type InterpolationType = 'linear' | 'exponential' | 'easeIn' | 'easeOut' | 'easeBoth';
 
@@ -16,9 +20,21 @@ export type AutomationSourceRef =
   | { type: 'macro'; instrumentId: number; macroType: string; frame: number }
   | { type: 'furnace-effect'; row: number; channel: number; effectCol: number };
 
+/** A curve handle, as an offset from its point: rows down the pattern and value across the lane. */
+export interface AutomationHandle {
+  row: number;
+  value: number;
+}
+
 export interface AutomationPoint {
   row: number;
   value: number; // 0-1 normalized
+  /** Bezier lanes only. The handle towards the previous point (row <= 0). Absent = no bend on that side. */
+  handleIn?: AutomationHandle;
+  /** Bezier lanes only. The handle towards the next point (row >= 0). */
+  handleOut?: AutomationHandle;
+  /** Bezier lanes only. True = the two handles move apart (a corner); absent = they stay in one line. */
+  corner?: boolean;
   tension?: number; // 0-1, per-point curve tension (optional override)
   curveType?: InterpolationType; // per-segment interpolation override
   sourceRef?: AutomationSourceRef;
@@ -87,6 +103,44 @@ export function blendLane(blend: LaneBlend | undefined, base: number, lane: numb
 }
 
 /**
+ * The two control points of the Bezier segment from `before` to `after`, as drawn and as played.
+ * Each handle's row is held inside the segment: with both control rows between the two point rows
+ * the curve's row only ever grows along it, so a row has exactly one value and time never runs back.
+ */
+export function bezierControls(
+  before: AutomationPoint, after: AutomationPoint,
+): { out: AutomationHandle; in: AutomationHandle } {
+  const h = Math.max(0, after.row - before.row);
+  return {
+    out: {
+      row: before.row + Math.max(0, Math.min(h, before.handleOut?.row ?? 0)),
+      value: before.value + (before.handleOut?.value ?? 0),
+    },
+    in: {
+      row: after.row + Math.max(-h, Math.min(0, after.handleIn?.row ?? 0)),
+      value: after.value + (after.handleIn?.value ?? 0),
+    },
+  };
+}
+
+/** Value of the Bezier segment `before`..`after` at `row` (between the two), held to 0..1. */
+export function bezierSegmentValue(before: AutomationPoint, after: AutomationPoint, row: number): number {
+  const c = bezierControls(before, after);
+  const at = (a: number, b: number, d: number, e: number, t: number): number => {
+    const u = 1 - t;
+    return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * d + t * t * t * e;
+  };
+  // The row along the curve never falls, so halving finds the one place it equals `row`.
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (at(before.row, c.out.row, c.in.row, after.row, mid) < row) lo = mid; else hi = mid;
+  }
+  return Math.max(0, Math.min(1, at(before.value, c.out.value, c.in.value, after.value, (lo + hi) / 2)));
+}
+
+/**
  * Interpolate an automation curve value at a given row.
  * Handles all interpolation modes. Works with any AutomationCurve or bare points array.
  */
@@ -115,6 +169,8 @@ export function interpolateAutomationValue(
 
   // Step mode — hold previous value
   if (mode === 'steps') return before ? before.value : null;
+
+  if (mode === 'bezier' && before && after) return bezierSegmentValue(before, after, row);
 
   // Interpolate between surrounding points
   if (before && after) {

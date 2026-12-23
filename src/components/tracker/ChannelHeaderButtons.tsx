@@ -7,7 +7,9 @@
  */
 
 import React from 'react';
-import { Volume2, VolumeX, Headphones, ChevronLeft } from 'lucide-react';
+import { Volume2, VolumeX, Headphones, ChevronLeft, Columns3 } from 'lucide-react';
+import { useAutomationStore } from '@stores';
+import { useCursorStore } from '@stores/useCursorStore';
 import { CHANNEL_COLORS, type ChannelData } from '@typedefs/tracker';
 import type { MenuItemType } from '@components/common/ContextMenu';
 import { AutomationParameterPicker } from '@components/automation/AutomationParameterPicker';
@@ -39,6 +41,8 @@ export interface ChannelHeaderButtonsProps {
   labelMinPx: number;
   /** Show the "+" automation lane picker; its channel index is offset for format headers. */
   automationChannelIndex: number | null;
+  /** Show the channel focus button (this channel alone with its automation lanes beside it). */
+  canFocusLanes?: boolean;
   menuHandlers: ChannelMenuHandlers;
   onColor: (color: string | null) => void;
   onMute: () => void;
@@ -46,10 +50,19 @@ export interface ChannelHeaderButtonsProps {
   onCollapse: () => void;
 }
 
+/** Focus this channel with its lanes, or return to all channels. The cursor goes along, so typing stays in view. */
+function toggleChannelFocus(automationChannelIndex: number, channelIndex: number): void {
+  const store = useAutomationStore.getState();
+  const on = store.focusChannel === automationChannelIndex;
+  store.setFocusChannel(on ? null : automationChannelIndex);
+  if (!on) useCursorStore.getState().moveCursorToChannel(channelIndex);
+}
+
 /** Colour and automation-lane entries: the buttons that have no item in the channel menu yet. */
 const OverflowMenu: React.FC<ChannelHeaderButtonsProps> = (p) => {
   const autoIndex = p.automationChannelIndex ?? -1;
   const { params } = useChannelAutomationParams(autoIndex);
+  const focused = useAutomationStore((s) => s.focusChannel === autoIndex);
   const extra: MenuItemType[] = [
     {
       id: 'color',
@@ -75,6 +88,13 @@ const OverflowMenu: React.FC<ChannelHeaderButtonsProps> = (p) => {
       })),
     });
   }
+  if (p.canFocusLanes && p.automationChannelIndex !== null) {
+    extra.push({
+      id: 'focus-lanes',
+      label: focused ? 'Show All Channels' : 'Focus Channel Lanes',
+      onClick: () => toggleChannelFocus(autoIndex, p.channelIndex),
+    });
+  }
   return (
     <ChannelContextMenu
       compact
@@ -90,6 +110,8 @@ const OverflowMenu: React.FC<ChannelHeaderButtonsProps> = (p) => {
 
 export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => {
   const { channel } = p;
+  const focusIndex = p.canFocusLanes ? p.automationChannelIndex : null;
+  const focused = useAutomationStore((s) => focusIndex !== null && s.focusChannel === focusIndex);
   const muteButton = (
     <button data-ui="button"
       onClick={p.onMute}
@@ -117,7 +139,7 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
       <ChannelFxChip channelIndex={p.channelIndex} />
     </>
   );
-  if (!channelHeaderShowsAllButtons(p.headerWidth, p.labelMinPx, p.automationChannelIndex !== null)) {
+  if (!channelHeaderShowsAllButtons(p.headerWidth, p.labelMinPx, p.automationChannelIndex !== null, focusIndex !== null)) {
     return (
       <>
         {lanes}
@@ -135,6 +157,17 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
     <div className="flex items-center gap-1 flex-shrink-0 ml-1">
       {p.automationChannelIndex !== null && (
         <AutomationParameterPicker inline channelIndex={p.automationChannelIndex} patternId={p.patternId || undefined} buttonTitle="Add automation lane" />
+      )}
+      {focusIndex !== null && (
+        <button data-ui="button"
+          onClick={() => toggleChannelFocus(focusIndex, p.channelIndex)}
+          className={`${CHANNEL_HEADER_BUTTON_CLASS} ${focused ? 'bg-accent-primary/20 text-accent-primary' : IDLE}`}
+          title={focused ? 'Show All Channels' : 'Focus Channel Lanes'}
+          aria-label={focused ? 'Show All Channels' : 'Focus Channel Lanes'}
+          aria-pressed={focused}
+        >
+          <Columns3 size={12} />
+        </button>
       )}
       <ChannelContextMenu
         channelIndex={p.channelIndex}

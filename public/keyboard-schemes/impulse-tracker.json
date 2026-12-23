@@ -4,6 +4,7 @@
   "description": "Impulse Tracker keyboard layout from Schism Tracker source (page_patedit.c). Authentic IT mapping.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "Space": "toggle_edit_mode",
       "NumpadEnter": "play_row",
       "Tab": "next_channel",
@@ -164,6 +165,7 @@
       "Ctrl+Alt+K": "show_chord_progression"
     },
     "mac": {
+      "Cmd+Shift+U": "focus_channel_lanes",
       "Space": "toggle_edit_mode",
       "NumpadEnter": "play_row",
       "Tab": "next_channel",

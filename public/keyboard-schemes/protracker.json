@@ -4,6 +4,7 @@
   "description": "ProTracker keyboard layout from pt2-clone source (pt2_keyboard.c). Authentic Amiga MOD tracker mapping.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "Escape": "show_main_screen",
       "F1": "select_octave_low",
       "F2": "select_octave_high",
@@ -136,6 +137,7 @@
       "Ctrl+Alt+K": "show_chord_progression"
     },
     "mac": {
+      "Cmd+Shift+U": "focus_channel_lanes",
       "Escape": "show_main_screen",
       "F1": "select_octave_low",
       "F2": "select_octave_high",

@@ -9,7 +9,7 @@
  * themselves, smoothed with a monotone cubic so a segment never swings past
  * its two end values and so never leaves 0..1.
  */
-import type { AutomationPoint, AutomationMode } from '@typedefs/automation';
+import { interpolateAutomationValue, type AutomationPoint, type AutomationMode } from '@typedefs/automation';
 
 /** Samples per row the path is drawn with. Eight keeps a 16 px row smooth. */
 export const LANE_SAMPLES_PER_ROW = 8;
@@ -25,6 +25,11 @@ export function makeLaneEvaluator(
 ): (row: number) => number | null {
   const n = points.length;
   if (n === 0) return () => null;
+  // A Bezier lane is drawn with the function that plays and exports it: the handles are the shape.
+  if (mode === 'bezier') {
+    const sorted = [...points];
+    return (row) => interpolateAutomationValue(sorted, row, 'linear', 'bezier');
+  }
   const xs = points.map(p => p.row);
   const ys = points.map(p => p.value);
 

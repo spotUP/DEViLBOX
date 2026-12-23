@@ -4,6 +4,7 @@
   "description": "Original klystrack keys (shortcutdefs.c, event.c). Display only: the klystrack editor handles these keys itself.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "F5": "play_song",
       "F6": "play_from_cursor",
       "Shift+F6": "play_pattern_loop",

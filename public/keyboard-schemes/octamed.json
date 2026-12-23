@@ -4,6 +4,7 @@
   "description": "OctaMED SoundStudio keyboard layout from official documentation. Authentic Amiga tracker mapping.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "Up": "cursor_up",
       "Down": "cursor_down",
       "Left": "cursor_left",
@@ -145,6 +146,7 @@
       "Ctrl+Alt+K": "show_chord_progression"
     },
     "mac": {
+      "Cmd+Shift+U": "focus_channel_lanes",
       "Up": "cursor_up",
       "Down": "cursor_down",
       "Left": "cursor_left",

@@ -3,6 +3,8 @@
  */
 
 import { useUIStore } from '@stores/useUIStore';
+import { useAutomationStore } from '@stores/useAutomationStore';
+import { useCursorStore } from '@stores/useCursorStore';
 
 export function showHelp(): boolean {
   useUIStore.getState().openDialogCommand('keyboard-help');
@@ -98,6 +100,13 @@ export function viewMidiMapping(): boolean {
 
 export function viewOptions(): boolean {
   return openSettings();
+}
+
+/** Channel focus: the cursor's channel at the left edge with its automation lanes beside it; again returns to all channels. */
+export function focusChannelLanes(): boolean {
+  const lanes = useAutomationStore.getState();
+  lanes.setFocusChannel(lanes.focusChannel === null ? useCursorStore.getState().cursor.channelIndex : null);
+  return true;
 }
 
 export function toggleFullscreen(): boolean {

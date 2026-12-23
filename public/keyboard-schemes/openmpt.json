@@ -4,6 +4,7 @@
   "description": "OpenMPT / ModPlug Tracker keyboard layout from official wiki documentation. Modern Windows tracker/DAW.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "Ctrl+N": "new_file",
       "Ctrl+O": "open_file",
       "Ctrl+W": "close_file",
@@ -176,6 +177,7 @@
       "Ctrl+Alt+K": "show_chord_progression"
     },
     "mac": {
+      "Cmd+Shift+U": "focus_channel_lanes",
       "Cmd+N": "new_file",
       "Cmd+O": "open_file",
       "Cmd+W": "close_file",

@@ -4,6 +4,7 @@
   "description": "Original HivelyTracker keys (gui.c). Display only: the HivelyTracker editor handles these keys itself.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "F1": "octave_1",
       "F2": "octave_2",
       "F3": "octave_3",

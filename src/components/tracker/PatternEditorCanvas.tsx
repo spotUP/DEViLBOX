@@ -40,6 +40,7 @@ import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { useSongCapabilities, activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatEffectColumns } from '@/lib/formats/songCapabilities';
 import { LaneEditLayer, LaneHoverTag } from './LaneEditLayer';
+import { ChannelFocusLanes, writeFocusRows } from './ChannelFocusLanes';
 import { GlobalLaneHeader } from './GlobalLaneHeader';
 import { AutomationParameterPicker } from '../automation/AutomationParameterPicker';
 import { MacroLanes } from './MacroLanes';
@@ -374,6 +375,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const visibleStartRef = useRef(0);
   const macroOverlayRef = useRef<HTMLDivElement>(null);
   const automationOverlayRef = useRef<HTMLDivElement>(null);
+  const focusLanesRef = useRef<HTMLDivElement>(null);
   const peerCursorDivRef = useRef<HTMLDivElement>(null);
   // Peer selection overlay (DOM overlay div — kept local)
   const peerSelectionDivRef = useRef<HTMLDivElement>(null);
@@ -559,6 +561,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Shown only once the song uses it, decided song-wide so the grid does not shift between patterns.
   // Until then a "+" in the row-number corner cell adds the first global parameter.
   // Curves only (song data): picking a parameter creates its curve, and Remove Lane deletes it.
+  // Channel focus: one channel at the left edge, its lanes over the rest of the editor (ChannelFocusLanes).
+  // A view of the song only: the other channels get width 0 below, the song's channels are not touched.
+  const focusAllowed = channelAutomationPickers && !isFormatMode && !mobileCanvas;
+  const focusChannelStored = useAutomationStore(s => s.focusChannel);
+  const focusCh = focusAllowed && paneActive && focusChannelStored !== null && !!pattern?.channels[focusChannelStored - formatChannelOffset]
+    ? focusChannelStored - formatChannelOffset : null;
   const songHasGlobalLane = useAutomationStore(s => s.curves.some(c => c.channelIndex === -1 && c.patternId !== SONG_LANE_PATTERN_ID));
   const globalLaneVisible = globalLaneAllowed && songHasGlobalLane;
 
@@ -694,7 +702,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, ZOOM_MAX_PERCENT / 100,
           pattern.channels.map((c, i) => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[i] === '1')))),
           MIN_FIT_SCALE, CHANNEL_PAD - MIN_FIT_CHANNEL_PAD, scaleWidths);
-    const widths = fitted.widths;
+    // Channel focus keeps the channel at its normal width and hides the others the way the visible mask does.
+    const widths = focusCh === null ? fitted.widths : fitted.widths.map((w, i) => (i === focusCh ? w : 0));
     const offsets: number[] = [];
     let currentX = fitted.leftEdge;
     for (const w of widths) { offsets.push(currentX); currentX += w; }
@@ -707,7 +716,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       fitScale: fitted.scale,
       drawnEffectCols: drawn,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel, channelsWithFx]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel, channelsWithFx, focusCh]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -3084,6 +3093,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // Keep the value React renders from in step with what we write here,
         // so a re-render lands on the same pixel instead of snapping back.
         overlayTopRef.current = overlayTop;
+        writeFocusRows(focusLanesRef.current, overlayTop, centerLineTop);
         if (macroOverlayRef.current) {
           macroOverlayRef.current.style.top = `${overlayTop}px`;
         }
@@ -3237,6 +3247,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       scrollYRef.current       = baseY;
       overlayTopRef.current    = overlayTop;
       visibleStartRef.current  = vStart;
+      writeFocusRows(focusLanesRef.current, overlayTop, centerLineTop);
       if (macroOverlayRef.current) {
         macroOverlayRef.current.style.top = `${overlayTop}px`;
       }
@@ -3897,6 +3908,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             headerWidth={channelWidth}
                             labelMinPx={HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[idx] === '1')}
                             automationChannelIndex={channelAutomationPickers ? idx + formatChannelOffset : null}
+                            canFocusLanes={focusAllowed}
                             menuHandlers={channelMenuHandlers}
                             onColor={(color) => setChannelColor(idx, color)}
                             onMute={() => toggleChannelMute(idx)}
@@ -4038,6 +4050,18 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 </div>
               );
             })()}
+            {focusCh !== null && pattern && (
+              <ChannelFocusLanes
+                patternId={pattern.id}
+                patternLength={pattern.length}
+                rowHeight={rowHeight}
+                channelIndex={focusCh + formatChannelOffset}
+                left={(channelOffsets[focusCh] ?? 0) + (channelWidths[focusCh] ?? 0) - scrollLeft}
+                rowsTop={overlayTopRef.current}
+                litTop={editRowTop(dimensions.height, rowHeight, gridReferenceHeight())}
+                rowsRef={focusLanesRef}
+              />
+            )}
             {/* Internal Macro Columns Overlay (only when visible) */}
             {showMacroLanes && (
               <div

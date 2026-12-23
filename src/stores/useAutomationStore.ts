@@ -6,10 +6,12 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { canBakeParameter } from '@/lib/export/AutomationBaker';
-import { laneMode } from '@/lib/automation/laneSteps';
+import { laneMode, laneSteps } from '@/lib/automation/laneSteps';
 import type { PadSetup } from '@/lib/automation/padLanes';
 import type {
   AutomationCurve,
+  AutomationHandle,
+  AutomationPoint,
   AutomationPreset,
   AutomationParameter,
   InterpolationType,
@@ -25,6 +27,29 @@ interface AutomationData {
       [parameter: string]: AutomationCurve;
     };
   };
+}
+
+/** A change to one point's handles: absent = leave as it is, null = remove. */
+export interface PointHandles {
+  handleIn?: AutomationHandle | null;
+  handleOut?: AutomationHandle | null;
+  corner?: boolean;
+}
+
+/** Presets are drawn over rows 0..63 (types/automation.ts AUTOMATION_PRESETS). */
+const PRESET_LAST_ROW = 63;
+
+/**
+ * A preset's points placed on rows lo..hi, whole rows only. Where two preset points land on one
+ * row (a range shorter than the preset) the later one stays, so a row still has one value.
+ */
+export function presetPointsForRows(preset: AutomationPreset, lo: number, hi: number): AutomationPoint[] {
+  const byRow = new Map<number, AutomationPoint>();
+  for (const p of preset.points) {
+    const row = lo + Math.round((p.row / PRESET_LAST_ROW) * (hi - lo));
+    byRow.set(row, { row, value: p.value });
+  }
+  return [...byRow.values()].sort((x, y) => x.row - y.row);
 }
 
 interface ChannelLaneState {
@@ -61,6 +86,15 @@ interface AutomationStore {
   updatePoint: (curveId: string, row: number, value: number) => void;
   clearPoints: (curveId: string) => void;
   setPointCurveType: (curveId: string, row: number, curveType: InterpolationType | undefined) => void;
+  /**
+   * Set a point's Bezier handles (null removes one). The lane becomes a Bezier lane: from then on
+   * it is drawn, played and exported from its handles (types/automation.ts bezierSegmentValue).
+   */
+  setPointHandles: (curveId: string, row: number, handles: PointHandles) => void;
+  /** Move a point to another row and value, handles kept. It stays between its two neighbours. */
+  movePoint: (curveId: string, fromRow: number, toRow: number, value: number) => void;
+  /** Put a preset shape on rows fromRow..toRow only; points outside those rows stay. */
+  applyPresetToRows: (curveId: string, preset: AutomationPreset, fromRow: number, toRow: number) => void;
 
   // Preset application
   applyPreset: (curveId: string, preset: AutomationPreset) => void;
@@ -120,6 +154,12 @@ interface AutomationStore {
 
   /** The lane being edited in the pattern view (started from its name in the channel header); view state, not saved. */
   editingLane: { channelIndex: number; parameter: string } | null;
+  /**
+   * The channel shown alone with its lanes as wide columns (ChannelFocusLanes.tsx); null = all channels.
+   * A view state only: never saved, and the song's channels and their order are not touched.
+   */
+  focusChannel: number | null;
+  setFocusChannel: (channelIndex: number | null) => void;
   setEditingLane: (lane: { channelIndex: number; parameter: string } | null) => void;
 
   // Automation recording
@@ -344,6 +384,52 @@ export const useAutomationStore = create<AutomationStore>()(
             rebuildAutomationIndex(state);
           }
         }
+      });
+      syncCurveToTracker(curveId);
+    },
+
+    setPointHandles: (curveId, row, handles) => {
+      set((state) => {
+        const curve = state.curves.find((c) => c.id === curveId);
+        const point = curve?.points.find((p) => p.row === row);
+        // A stepped lane (a list of choices) has no line between its steps, so it takes no handles.
+        if (!curve || !point || laneSteps(curve.parameter)) return;
+        curve.mode = 'bezier';
+        if (handles.handleIn !== undefined) { if (handles.handleIn) point.handleIn = handles.handleIn; else delete point.handleIn; }
+        if (handles.handleOut !== undefined) { if (handles.handleOut) point.handleOut = handles.handleOut; else delete point.handleOut; }
+        if (handles.corner !== undefined) { if (handles.corner) point.corner = true; else delete point.corner; }
+        rebuildAutomationIndex(state);
+      });
+      syncCurveToTracker(curveId);
+    },
+
+    movePoint: (curveId, fromRow, toRow, value) => {
+      set((state) => {
+        const curve = state.curves.find((c) => c.id === curveId);
+        const i = curve ? curve.points.findIndex((p) => p.row === fromRow) : -1;
+        if (!curve || i < 0) return;
+        // Between the neighbours, never onto or past one: the point order is the order of time.
+        const prev = curve.points[i - 1]?.row ?? -Infinity;
+        const next = curve.points[i + 1]?.row ?? Infinity;
+        const row = toRow <= prev || toRow >= next ? fromRow : toRow;
+        curve.points[i].row = row;
+        curve.points[i].value = Math.max(0, Math.min(1, value));
+        rebuildAutomationIndex(state);
+      });
+      syncCurveToTracker(curveId);
+    },
+
+    applyPresetToRows: (curveId, preset, fromRow, toRow) => {
+      set((state) => {
+        const curve = state.curves.find((c) => c.id === curveId);
+        if (!curve) return;
+        const lo = Math.min(fromRow, toRow);
+        const hi = Math.max(fromRow, toRow);
+        curve.points = [
+          ...curve.points.filter((p) => p.row < lo || p.row > hi),
+          ...presetPointsForRows(preset, lo, hi),
+        ].sort((a, b) => a.row - b.row);
+        rebuildAutomationIndex(state);
       });
       syncCurveToTracker(curveId);
     },
@@ -713,6 +799,9 @@ export const useAutomationStore = create<AutomationStore>()(
     editingLane: null,
     setEditingLane: (lane) => set((state) => { state.editingLane = lane; }),
 
+    focusChannel: null,
+    setFocusChannel: (channelIndex) => set((state) => { state.focusChannel = channelIndex; }),
+
     padSetup: null,
     setPadSetup: (setup) => set({ padSetup: setup }),
 
@@ -770,6 +859,7 @@ export const useAutomationStore = create<AutomationStore>()(
         channelLanes: new Map<number, ChannelLaneState>(),
         copiedCurvePoints: null,
         editingLane: null,
+        focusChannel: null,
         padSetup: null,
         recordMode: false,
       }),

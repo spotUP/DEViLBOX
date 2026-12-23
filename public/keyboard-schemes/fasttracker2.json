@@ -4,6 +4,7 @@
   "description": "FastTracker 2 keyboard layout from ft2-clone source (ft2_keyboard.c). Authentic DOS/PC mapping.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "Space": "play_stop_toggle",
       "NumpadEnter": "swap_instrument_bank",
       "F1": "set_octave_0",
@@ -176,6 +177,7 @@
       "Ctrl+Alt+K": "show_chord_progression"
     },
     "mac": {
+      "Cmd+Shift+U": "focus_channel_lanes",
       "Space": "play_stop_toggle",
       "NumpadEnter": "swap_instrument_bank",
       "F1": "set_octave_0",

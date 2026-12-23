@@ -4,6 +4,7 @@
   "description": "Original SID Factory II keys (config.ini Key.ScreenEdit.* and Key.Track.*). Display only: the SF2 editor acts on these keys in SF2KeyboardHandler.ts.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "F1": "play_song",
       "F2": "play_from_marker",
       "Shift+F2": "play_from_sequence_top",

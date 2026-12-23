@@ -50,6 +50,6 @@ export function channelHeaderButtonsFit(headerWidth: number, count: number, labe
 }
 
 /** True when a header `headerWidth` px wide holds the full button row; otherwise it folds to mute, solo and the menu. */
-export function channelHeaderShowsAllButtons(headerWidth: number, labelMinPx: number, hasAutomationPicker: boolean): boolean {
-  return channelHeaderButtonsFit(headerWidth, 5 + (hasAutomationPicker ? 1 : 0), labelMinPx);
+export function channelHeaderShowsAllButtons(headerWidth: number, labelMinPx: number, hasAutomationPicker: boolean, hasFocusButton = false): boolean {
+  return channelHeaderButtonsFit(headerWidth, 5 + (hasAutomationPicker ? 1 : 0) + (hasFocusButton ? 1 : 0), labelMinPx);
 }

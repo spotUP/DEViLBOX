@@ -19,6 +19,7 @@ import { KeyComboFormatter } from '@engine/keyboard/KeyComboFormatter';
 import type { PlatformType, CommandContext, Command } from '@engine/keyboard/types';
 import { useVocoderStore } from '@stores/useVocoderStore';
 import { markKeyHandled } from '@lib/tracker/keyHandledSentinel';
+import { useAutomationStore } from '@stores/useAutomationStore';
 import { originalKeyOwnerClaims } from '@lib/tracker/formatModeKeyOwnership';
 
 // Import command implementations
@@ -65,7 +66,7 @@ import { undo, redo } from '@engine/keyboard/commands/history';
 
 // New command modules
 import {
-  toggleFullscreen, showHelp, viewGeneral, viewPattern, viewSamples, viewInstruments, viewComments,
+  toggleFullscreen, focusChannelLanes, showHelp, viewGeneral, viewPattern, viewSamples, viewInstruments, viewComments,
   openPatternEditor, openSampleEditor, openInstrumentEditor, showSynthEditor, openMessageEditor,
   showOrderList, openSettings, toggleTreeView, viewMidiMapping, viewOptions,
   showFilesPanel, showPlayPanel, showInstrumentsPanel, showBlockPanel, showEditPanel,
@@ -425,6 +426,7 @@ function initializeRegistry() {
     
     // === VIEW COMMANDS ===
     { name: 'toggle_fullscreen', contexts: ['global'], handler: toggleFullscreen, description: 'Toggle fullscreen' },
+    { name: 'focus_channel_lanes', contexts: ['global'], handler: focusChannelLanes, description: 'Focus the cursor channel with its automation lanes' },
     { name: 'show_help', contexts: ['global'], handler: showHelp, description: 'Show help' },
     { name: 'view_general', contexts: ['global'], handler: viewGeneral, description: 'View general' },
     { name: 'view_pattern', contexts: ['global'], handler: viewPattern, description: 'View pattern' },
@@ -1969,6 +1971,17 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
       // tracker view from DJ/VJ/drumpad/other non-tracker views.
       if (e.key === 'Escape' && _activeView !== 'tracker') {
         import('@/engine/dj/DJActions').then(({ djPanic }) => djPanic()).catch(() => { /* ok */ });
+        return;
+      }
+
+      // Escape in the channel focus view returns to all channels, before a scheme that binds Escape (stop) gets it.
+      // A lane being edited and an open menu take Escape first.
+      if (e.key === 'Escape' && useAutomationStore.getState().focusChannel !== null
+        && !useAutomationStore.getState().editingLane && !document.querySelector('[data-context-menu]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        useAutomationStore.getState().setFocusChannel(null);
+        markKeyHandled(e);
         return;
       }
 

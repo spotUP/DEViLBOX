@@ -4,6 +4,7 @@
   "description": "Renoise keyboard layout from official documentation. Modern tracker/DAW style.",
   "platform": {
     "pc": {
+      "Ctrl+Shift+U": "focus_channel_lanes",
       "F1": "layout_preset_1",
       "F2": "layout_preset_2",
       "F3": "layout_preset_3",
@@ -139,6 +140,7 @@
       "Ctrl+Alt+K": "show_chord_progression"
     },
     "mac": {
+      "Cmd+Shift+U": "focus_channel_lanes",
       "F1": "layout_preset_1",
       "F2": "layout_preset_2",
       "F3": "layout_preset_3",
