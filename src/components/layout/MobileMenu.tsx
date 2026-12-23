@@ -4,11 +4,12 @@
  */
 
 import React, { useState, useRef, useCallback } from 'react';
-import { Menu, X, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, Save, FilePlus, Trash2, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair } from 'lucide-react';
+import { Menu, X, Settings, Download, HelpCircle, Sliders, Zap, FolderOpen, Save, FilePlus, Trash2, List, Music, Grid3x3, Clock, Smartphone, LogIn, LogOut, User, LayoutGrid, Radio, Disc3, Monitor, Columns, Grid2x2, Music4, Fingerprint, Share2, Undo2, Redo2, Crosshair, Repeat } from 'lucide-react';
 import { useXyPadStore } from '@stores/useXyPadStore';
 import { shareCurrentSong } from '@lib/share/shareService';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { playPattern } from '@engine/keyboard/commands/transport';
 import { haptics } from '@/utils/haptics';
 import { MIDIToolbarDropdown } from '@components/midi/MIDIToolbarDropdown';
 import { AddToHomeScreenModal } from '@components/dialogs/AddToHomeScreenModal';
@@ -211,6 +212,15 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               >
                 <Share2 size={20} className="text-accent-primary" />
                 <span className="text-text-primary font-medium">Share</span>
+              </button>
+
+              {/* The bar's Play plays the song; this loops the current pattern. */}
+              <button
+                onClick={() => handleMenuClick(() => playPattern())}
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50"
+              >
+                <Repeat size={20} className="text-accent-primary" />
+                <span className="text-text-primary font-medium">Play Pattern</span>
               </button>
 
               <button

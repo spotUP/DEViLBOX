@@ -86,6 +86,9 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
 
   const handlePlay = useCallback(() => {
     Tone.start();
+    // Pattern loop is the store's default; Play here plays the song, as Play Song does on the desktop.
+    const transport = useTransportStore.getState();
+    if (!transport.isPlaying) transport.setIsLooping(false);
     togglePlayPause().catch(console.error);
   }, [togglePlayPause]);
 
@@ -111,6 +114,7 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
       {/* Play/Stop */}
       <Button variant="primary" size="sm"
         onClick={handlePlay}
+        aria-label={isPlaying ? 'Stop' : 'Play Song'}
         className={`w-8 h-8 flex items-center justify-center rounded flex-shrink-0 transition-all active:scale-90 ${
           isPlaying ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-primary'
         }`}
