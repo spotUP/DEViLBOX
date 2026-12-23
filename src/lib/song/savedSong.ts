@@ -19,6 +19,8 @@ import { migrateGridOctaveBias, migrateHivelyNoteNames, migrateNoteColumns, migr
 import { decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
 import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
+import type { TrackerFormat, TrackerSong } from '@/engine/TrackerReplayer';
+import { decompressProject } from '@/lib/projectCompression';
 import type { SongToApply, ProjectExtras } from './applySong';
 import type { GridBaseline } from './gridBaseline';
 import type { LauncherScene } from '@/lib/launcher/clipLauncher';
@@ -153,5 +155,28 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     extras,
     gridBaseline: data.gridBaseline ?? null,
     gridBaselineExtra: data.gridBaselineExtra ?? null,
+  };
+}
+
+/** A .dbx as a DJ deck reads it (pattern view, tempo, length); the tracker's stores stay as they are. */
+export function savedSongAsTrackerSong(bytes: ArrayBuffer, filename: string): TrackerSong {
+  let data: SavedSongFields;
+  try { data = JSON.parse(decompressProject(bytes)); } catch { throw new Error(`${filename} is not a DEViLBOX song`); }
+  if (!Array.isArray(data?.patterns) || data.patterns.length === 0 || !Array.isArray(data.instruments)) throw new Error(`${filename} is not a DEViLBOX song`);
+  const { patterns, instruments, order, bpm, speed, metadata, engine } = savedSongToApply(data);
+  const imported = patterns[0].importMetadata;
+  const songPositions = order.length > 0 ? order : patterns.map((_, i) => i);
+  return {
+    ...(engine as Partial<TrackerSong>),
+    name: metadata?.name || filename.replace(/\.[^.]+$/, ''),
+    author: metadata?.author,
+    format: (imported?.sourceFormat ?? engine.format ?? 'XM') as TrackerFormat,
+    patterns, instruments, songPositions,
+    songLength: songPositions.length,
+    restartPosition: imported?.modData?.restartPosition ?? 0,
+    numChannels: patterns[0].channels.length,
+    initialSpeed: speed,
+    initialBPM: bpm,
+    renderOnly: true,
   };
 }

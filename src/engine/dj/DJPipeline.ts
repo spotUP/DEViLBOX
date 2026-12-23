@@ -33,6 +33,8 @@ import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
 import { EXTENDED_ANALYSIS_VERSION } from './autodj/activityTimelines';
 import { DemucsEngine } from '@engine/demucs/DemucsEngine';
 import { attachChannelScopes, type ChannelScopeTrack } from './channelScopeTrack';
+import { isDevilboxSong, renderDeckSong, renderTimeoutMs } from './DJSongRender';
+import { songRowTimeline } from './songRowTimeline';
 import type { StemResult } from '@engine/demucs/types';
 
 // ── Auto-gain ────────────────────────────────────────────────────────────────
@@ -414,6 +416,9 @@ export class DJPipeline {
   /** What the running task is, for preemption: a scope re-render, another LOW-priority task, or a load (null). */
   private currentBackground: 'scopes' | 'low' | null = null;
   private currentDeckId: DeckId | null = null;
+  /** Ends the .dbx render in flight (its hidden page goes with it). */
+  private songRender: AbortController | null = null;
+  private disposed = false;
 
   // Pending render/analysis callbacks keyed by task id
   private renderCallbacks = new Map<string, {
@@ -959,6 +964,8 @@ export class DJPipeline {
   dispose(): void {
     this.stopProgressTicker();
     this.cancelAll();
+    this.disposed = true;
+    this.songRender?.abort(new Error('Pipeline disposed'));
     this.renderWorker?.terminate();
     this.analysisWorker?.terminate();
     this.renderWorker = null;
@@ -988,7 +995,7 @@ export class DJPipeline {
       /* 180s — generous enough for long UADE / SC68 tracks that can take
        * 60-120s to render fully. Previously 60s would time-out mid-render
        * and strand pending worker callbacks in their maps (leak). */
-      const TASK_TIMEOUT_MS = 180_000;
+      const TASK_TIMEOUT_MS = renderTimeoutMs(task.filename, 180_000);
       let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
       const timeoutPromise = new Promise<never>((_, rej) => {
         timeoutHandle = setTimeout(() => {
@@ -1040,7 +1047,7 @@ export class DJPipeline {
    * and the user is told. Background tasks (no deck) only log.
    */
   private reportDeckTaskFailure(task: PipelineTask, err: unknown): void {
-    if (!task.deckId) return;
+    if (!task.deckId || this.disposed) return;
     useDJStore.getState().setDeckState(task.deckId, { analysisState: 'none' });
     notify.error(`Could not render ${task.filename}: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -1292,7 +1299,33 @@ export class DJPipeline {
 
   // ── Worker Communication ─────────────────────────────────────────────────
 
+  /** A DEViLBOX song: rendered by the tracker's own engine in a hidden page, not by the render worker. */
+  private doSongRender(task: PipelineTask): Promise<RenderOutput> {
+    return new Promise((resolve, reject) => {
+      const abort = this.songRender = new AbortController();
+      // Preemption and the task timeout reject through this map: the page ends with them.
+      this.renderCallbacks.set(task.id, { resolve, reject: (err) => { abort.abort(err); reject(err); } });
+      void (async () => {
+        const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
+        const song = await parseModuleToSong(new File([task.fileBuffer], task.filename));
+        const seconds = Math.min(songRowTimeline(song).endMs / 1000, task.maxRenderSeconds ?? Infinity);
+        if (!(seconds > 0)) throw new Error('The song is empty');
+        return renderDeckSong(task.fileBuffer, task.filename, seconds, {
+          signal: abort.signal,
+          onProgress: (progress) => {
+            this.updateDeckAnalysisState(task.id, 'rendering', this.currentDeckId);
+            this.emitTaskProgress(task.id, progress * 50);
+          },
+        });
+      })().then(resolve, reject).finally(() => {
+        this.renderCallbacks.delete(task.id);
+        if (this.songRender === abort) this.songRender = null;
+      });
+    });
+  }
+
   private doRender(task: PipelineTask): Promise<RenderOutput> {
+    if (isDevilboxSong(task.filename)) return this.doSongRender(task);
     return new Promise((resolve, reject) => {
       if (!this.renderWorker) {
         reject(new Error('Render worker not initialized'));

@@ -16,6 +16,7 @@ import type { PipelineResult } from './DJPipeline';
 import { openDeckTrack } from '@/lib/song/openSong';
 import { companionList } from '@/lib/song/acquireSource';
 import { detectBPM } from './DJBeatDetector';
+import { renderTimeoutMs } from './DJSongRender';
 import { cacheSong, getCachedSong } from './DJSongCache';
 import { isAudioFile } from '@/lib/audioFileUtils';
 import { getCachedAudioByFilename } from './DJAudioCache';
@@ -144,7 +145,7 @@ export async function preRenderTrack(track: PlaylistTrack): Promise<PreRenderedT
   // Auto DJ skip decisions unreasonably on actually-broken tracks.
   const PRERENDER_TIMEOUT_MS = 60000;
   const timeoutPromise = new Promise<PreRenderedTrack | null>((_, reject) => {
-    setTimeout(() => reject(new Error('Track pre-render timeout')), PRERENDER_TIMEOUT_MS);
+    setTimeout(() => reject(new Error('Track pre-render timeout')), renderTimeoutMs(track.fileName, PRERENDER_TIMEOUT_MS));
   });
 
   markRenderingStart(track.fileName);
@@ -462,7 +463,7 @@ export async function loadPlaylistTrackToDeck(
     timer = setTimeout(() => {
       abort.abort();
       reject(new Error('Track load timeout'));
-    }, LOAD_TIMEOUT_MS);
+    }, renderTimeoutMs(track.fileName, LOAD_TIMEOUT_MS));
   });
   const load = loadPlaylistTrackToDeckInternal(track, deckId, abort.signal);
   // Settled after the timeout (cancelled, or failed): nothing waits for it any more.

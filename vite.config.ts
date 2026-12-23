@@ -317,6 +317,7 @@ export default defineConfig({
       input: {
         main: 'index.html',
         controller: 'controller.html',
+        djRender: 'dj-render.html',
       },
       // Ensure worklet files are copied to output
       external: (id) => id.includes('chiptune3.worklet') || id.includes('libopenmpt.worklet'),

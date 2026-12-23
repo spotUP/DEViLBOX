@@ -658,7 +658,7 @@ export class DeckEngine {
     this.renderSeparation.setSeparation(resolvePremixedSeparation(settings));
 
     // Apply Furnace compat flags to the dispatch engine (if this is a .fur song)
-    if (song.compatFlags && Object.keys(song.compatFlags).length > 0) {
+    if (!song.renderOnly && song.compatFlags && Object.keys(song.compatFlags).length > 0) {
       const { FurnaceDispatchEngine } = await import('@engine/furnace-dispatch/FurnaceDispatchEngine');
       FurnaceDispatchEngine.getInstance().setCompatFlags(song.compatFlags as any);
     }
@@ -667,6 +667,7 @@ export class DeckEngine {
     // The deck holds this song from here: the pattern view reads it now, not
     // when the audio load that follows writes the file name.
     useDJStore.getState().setDeckState(this.id, { songVersion: (useDJStore.getState().decks[this.id]?.songVersion ?? 0) + 1 });
+    if (song.renderOnly) return;
     const usage = instrumentChannelUsage(song.patterns);
     await engine.preloadInstruments(song.instruments, usage, instrumentNoteUsage(song.patterns));
     await engine.ensureWASMSynthsReady(song.instruments, usage);

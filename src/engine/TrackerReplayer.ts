@@ -290,6 +290,8 @@ export interface TrackerSong {
   linearPeriods?: boolean;
   /** The file's original bytes, for byte-exact re-export (Cinter crunch, raw-mode WAV). Set by parsers that keep them. */
   originalModuleData?: { base64: string; format: 'MOD' | 'XM' | 'IT' | 'S3M' | 'UNKNOWN'; sourceFile?: string };
+  /** Opened from a .dbx for a DJ deck, which plays only its rendered audio: no live synths are built for it. */
+  renderOnly?: boolean;
   // Display-only note offset (semitones) — adjusts note display without affecting playback
   noteDisplayOffset?: number;
   // Per-song note offset applied during MOD export (semitones) — adjusts the

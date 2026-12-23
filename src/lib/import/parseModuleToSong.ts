@@ -57,6 +57,11 @@ export async function parseModuleToSong(file: File, requestedSubsong?: number, p
   // Absent: the format picks (a command-stream file opens on its first tune that sounds); UADE counts from 0.
   const subsong = requestedSubsong ?? 0;
   let buffer = await file.arrayBuffer();
+  // A DEViLBOX song on a DJ deck (the tracker opens its own through openSong).
+  if (/\.(dbx|dbox)$/.test(filename)) {
+    const { savedSongAsTrackerSong } = await import('@/lib/song/savedSong');
+    return savedSongAsTrackerSong(buffer, file.name);
+  }
   const explicitPrefs = getFormatEngine();
   // The routes read plain native/uade values for every key; the table's keys resolve through the one resolver.
   const prefs = resolvedFormatEngines(explicitPrefs);
