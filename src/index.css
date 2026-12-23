@@ -2048,7 +2048,13 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
 /* Calmer Modern Dark: the bar is one lighter surface (the toolbar's own secondary colour), its groups have no box
    and are told apart by a wider gap; value inputs stay darker. Larger buttons. */
 .ft2-toolbar.ft2-toolbar-calm .ft2-toolbar-row {
-  column-gap: 16px;
+  column-gap: 10px;
+}
+
+/* Labels as wide as their word, so every control fits on one line and More is not needed. */
+.ft2-toolbar.ft2-toolbar-calm .ft2-numeric-label {
+  width: auto;
+  letter-spacing: 0;
 }
 
 .ft2-toolbar.ft2-toolbar-calm .btn-sm {
@@ -2078,8 +2084,7 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
 }
 
 /* Buttons end here, value inputs begin: a wider gap after File and Share (its card in the calmer Modern Dark). */
-.ft2-toolbar:not(.ft2-toolbar-calm) .ft2-file-section,
-.ft2-toolbar-calm [data-calm-group="File"] {
+.ft2-toolbar:not(.ft2-toolbar-calm) .ft2-file-section {
   margin-right: 14px;
 }
 

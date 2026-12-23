@@ -1,6 +1,7 @@
 /** Calmer Modern Dark: every control behind More still works, and no other theme changes. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CalmGroup, useMoreControls } from '../CalmLayout';
@@ -53,6 +54,40 @@ describe('More in the Modern Dark theme', () => {
     expect(flat.contains(screen.getByText('Play'))).toBe(true);
     expect(screen.getByRole('group', { name: 'Decks' }).className).toContain('bg-dark-bgSecondary');
     expect(screen.getByText('Decks')).toBeTruthy();
+  });
+
+  it('has no More and hides nothing while the whole row fits on one line, and brings both back when it does not', () => {
+    useThemeStore.setState({ currentThemeId: 'modern' });
+    let resized = (): void => undefined;
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { resized = cb; } observe() { /* fired by hand */ } disconnect() { /* nothing held */ } });
+    let secondLine = false;
+    // The last group drops to the next line when the row, with everything shown, is too narrow.
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const allShown = !document.querySelector('[data-more-content].hidden');
+      const top = this.dataset.calmGroup === 'Last' && secondLine && allShown ? 40 : 0;
+      return { top, bottom: top + 32 } as DOMRect;
+    });
+    const Row: React.FC = () => {
+      const [row, setRow] = useState<HTMLDivElement | null>(null);
+      const more = useMoreControls('sm', 'default', row);
+      return <div ref={setRow}><CalmGroup label="First"><i>a</i></CalmGroup>{more.wrap(<button>Rare</button>)}<CalmGroup label="Last"><i>b</i></CalmGroup>{more.button}</div>;
+    };
+    render(<Row />);
+    const rare = screen.getByText('Rare');
+    expect(screen.queryByRole('button', { name: /More/ })).toBeNull();
+    expect(rare.parentElement?.className).toBe('contents');
+    secondLine = true;
+    act(() => resized());
+    expect(screen.getByRole('button', { name: /More/ })).toBeTruthy();
+    expect(rare.parentElement?.className).toBe('hidden');
+    act(() => resized());
+    expect(rare.parentElement?.className).toBe('hidden');
+    secondLine = false;
+    act(() => resized());
+    expect(screen.queryByRole('button', { name: /More/ })).toBeNull();
+    expect(screen.getByText('Rare')).toBe(rare);
+    rects.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it.each(['custom', 'tb303', 'silver'])('changes nothing in another theme: %s', (id) => {

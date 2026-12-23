@@ -444,8 +444,9 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   const waitingLabel = waitingRepliesLabel(newReplies);
   // Phone and narrow window: the fixed top bar is hidden, so its Menu is shown here instead.
   const topBarHidden = useTopBarHidden();
-  // Modern Dark only: labelled groups, rarely used fields behind More.
-  const more = useMoreControls('sm');
+  // Modern Dark only: rarely used fields go behind More when the row is too narrow for all of them.
+  const [toolbarRow, setToolbarRow] = useState<HTMLDivElement | null>(null);
+  const more = useMoreControls('sm', 'default', toolbarRow);
   const calm = useCalmLayout();
 
   // Owner 2026-12-22: Play Song, Play Pattern, then one File button (Load, Save, Save As, Export, Share), all left of
@@ -563,7 +564,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
         <>
           <div className="flex flex-1 min-w-0 flex-wrap gap-y-1 items-start overflow-hidden">
             <div className="min-w-0 flex-1 overflow-hidden">
-              <div className="ft2-toolbar-row">
+              <div className="ft2-toolbar-row" ref={setToolbarRow}>
                 {/* Hidden while the dub deck is expanded: the NavBar shows the transport there */}
                 {stripCollapsed && actionButtons}
                 <CalmGroup label="Song position" flat hideLabel>
@@ -603,7 +604,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
                 <div className="ft2-section ft2-col-4">
                   <FT2NumericInput label="Edit Step" value={editStep} onChange={setEditStep} min={0} max={16} />
                 </div>)}
-                <CalmGroup label="Tempo" flat>
+                <CalmGroup label="Tempo" flat hideLabel>
                 {more.wrap(
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Speed" value={speed} onChange={setSpeed} min={1} max={31} />
@@ -622,7 +623,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
                 </div>
                 </>)}
                 <FT2SubsongInput className="ft2-section ft2-col-3" />
-                <CalmGroup label="Instrument" flat>
+                <CalmGroup label="Instrument" flat hideLabel>
                     <div className="ft2-section">
                   <InstrumentSelector />
                 </div>
