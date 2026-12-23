@@ -44,6 +44,7 @@ import { songToSongFile, type SongMeta } from '@lib/uprough/songFile';
 import { isSynthCompatibleWithChannel, getChannelBadge, getSynthBadge } from '../constants/channelTypeCompat';
 import { hippelLinkedEdits, hippelSpansFor } from '@/engine/hippel/hippelLinkedCells';
 import { aonLinkedEdits } from '@/lib/import/formats/artOfNoiseGrid';
+import { musicMakerLinkedEdits, withMusicMakerCellLinked } from '@/lib/export/MusicMakerExporter';
 import { buzLinkedEdits } from '@/lib/import/formats/buzGrid';
 import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 import { sunVoxEventWrites, sunVoxLinkedEdits, sunVoxPatternEvent, type SunVoxEventWrite } from '@/lib/song/sunvoxTimeline';
@@ -401,7 +402,10 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   });
   // The module the exporter reads (nativeExportRouter): uadeEditableFileData, the nuade / EaglePlayer copy of it, or the PMD song.
   const musicMaker = moduleHeldIn(fmt, 'musicMakerFileData');
-  if (musicMaker) return exportedEditRefusal('musicMaker', musicMaker, after, pattern, channel, row);
+  if (musicMaker) {
+    const linked = withMusicMakerCellLinked(new Uint8Array(musicMaker), after, pattern, channel, row, cell);
+    return exportedEditRefusal('musicMaker', musicMaker, linked, pattern, channel, row);
+  }
   if (storedChipGrid(fmt) === 'strc') return exportedEditRefusal('ayStructured', fmt.ayFileData, after, pattern, channel, row);
   const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData ?? fmt.pmdFileData;
   return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row, fmt.fileSubsongs?.current ?? 0);
@@ -534,11 +538,14 @@ function pushEditAction(
   const aonModule = UNLINKED_EDITS.has(type) ? null : moduleHeldIn(fmt, 'artOfNoiseFileData');
   // Buzzic blocks and instruments share patterns through their sequences: a pattern byte shows in every cell that reads it.
   const buzModule = UNLINKED_EDITS.has(type) ? null : moduleHeldIn(fmt, 'buzFileData');
+  // Music Maker melodies play the same macro at many places: an event shows in every one of them. Row moves too, they only rewrite events.
+  const musicMakerModule = moduleHeldIn(fmt, 'musicMakerFileData');
   // Art of Noise positions share stored patterns: an edit shows in every position of the same stored pattern.
   const linked: Array<{ pattern: number; row: number; channel: number; values: Partial<import('@/types/tracker').TrackerCell> }> = spans
     ? hippelLinkedEdits(spans, patternIndex, before, after, useTrackerStore.getState().patterns)
     : aonModule ? aonLinkedEdits(new Uint8Array(aonModule), patternIndex, before, after, useTrackerStore.getState().patterns)
     : buzModule ? buzLinkedEdits(new Uint8Array(buzModule), patternIndex, before, after, useTrackerStore.getState().patterns)
+    : musicMakerModule ? musicMakerLinkedEdits(new Uint8Array(musicMakerModule), patternIndex, before, after, useTrackerStore.getState().patterns)
     // A layout whose stored pattern plays at several song positions (Composer 669): grid cells with one file offset are one cell.
     : (fmt.uadePatternLayout ?? fmt.uadeVariableLayout) && !UNLINKED_EDITS.has(type) ? sharedCellEdits((fmt.uadePatternLayout ?? fmt.uadeVariableLayout)!, patternIndex, before, after, useTrackerStore.getState().patterns)
     // SunVox: a cloned pattern shares its events with its parent, row shifts included.

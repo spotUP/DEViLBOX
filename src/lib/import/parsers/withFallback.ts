@@ -10,6 +10,7 @@
  *   - nativeOnly:    always use native parser (no UADE fallback)
  */
 
+import { FormatRefusedError } from '../FormatRefusedError';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { UADEEngine, UADEMetadata } from '@/engine/uade/UADEEngine';
 import type { FormatEnginePreferences } from '@/stores/useSettingsStore';
@@ -312,6 +313,7 @@ export async function withNativeThenUADE(
         }
       }
     } catch (err) {
+      if (err instanceof FormatRefusedError) throw err; // refused on purpose, with the reason for the user
       console.warn(`[${parserName}] Native parse failed for ${ctx.originalFileName}:`, err);
     }
     // Native parse failed — fall back to UADE for display too
@@ -338,6 +340,7 @@ export async function withNativeThenUADE(
         return injectUADEPlayback(result, ctx);
       }
     } catch (err) {
+      if (err instanceof FormatRefusedError) throw err;
       console.warn(`[${parserName}] Native parse failed for ${ctx.originalFileName}, falling back to UADE:`, err);
     }
   }

@@ -2922,7 +2922,7 @@ export async function tryRouteFormat(
       ? { ...ctx, originalFileName: `${mm4Base.slice(mm4Dot + 1)}.${mm4Base.slice(0, mm4Dot)}` }
       : ctx;
     return withNativeThenUADE('musicMaker4V', mm4Ctx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isMusicMaker4VFormat(buf as ArrayBuffer, name)) return parseMusicMaker4VFile(buf as ArrayBuffer, name); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isMusicMaker4VFormat(buf as ArrayBuffer, name)) return parseMusicMaker4VFile(buf as ArrayBuffer, name, getBasename(originalFileName)); return null; },
       'MusicMakerParser/4V', { injectUADE: true });
   }
 
@@ -2937,7 +2937,7 @@ export async function tryRouteFormat(
       ? { ...ctx, originalFileName: `${mm8Base.slice(mm8Dot + 1)}.${mm8Base.slice(0, mm8Dot)}` }
       : ctx;
     return withNativeThenUADE('musicMaker8V', mm8Ctx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isMusicMaker8VFormat(buf as ArrayBuffer, name)) return parseMusicMaker8VFile(buf as ArrayBuffer, name); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isMusicMaker8VFormat(buf as ArrayBuffer, name)) return parseMusicMaker8VFile(buf as ArrayBuffer, name, getBasename(originalFileName)); return null; },
       'MusicMakerParser/8V', { injectUADE: true });
   }
 

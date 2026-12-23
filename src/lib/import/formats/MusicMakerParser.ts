@@ -33,23 +33,12 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell, ChannelData } from '@/types';
-import { createSamplerInstrument } from './AmigaUtils';
+import { FormatRefusedError } from '../FormatRefusedError';
 import { noteToPeriod, periodToNote } from '@/lib/amiga/periodNotes';
 import { MM_FX } from './commandStreamEffectGlyphs';
 import { tempoForRowMs, bpmForRowMs } from '../rowTempo';
 
 const MIN_IFF_SIZE = 12;
-
-/** 2-byte song header magic ('SE' = 0x5345) found at SDAT+4 */
-const MMV8_SONGID = 0x5345;
-
-/** Default instrument count when no SEI1 extended header is present */
-const DEFAULT_INSTNUM = 26;
-/** Safety cap to prevent runaway loops on malformed files (SEI1-specified counts are trusted up to this) */
-const MAX_INSTNUM = 64;
-
-/** Amiga standard sample rate: C-3 at period 214 (PAL) */
-const AMIGA_SAMPLE_RATE = 8363;
 
 const TEXT_DECODER = new TextDecoder('iso-8859-1');
 
@@ -109,47 +98,6 @@ export function readChunks(buf: Uint8Array): Map<string, IFFChunk> {
   return chunks;
 }
 
-// ── INAM name reader ───────────────────────────────────────────────────────────
-
-/**
- * Parse INAM chunk into a map of slot index → instrument name.
- *
- * INAM header (4 bytes): entry_size (u16) + name_off (u16)
- * Typically entry_size=60, name_off=36, giving a 24-byte name field.
- * Names are null-terminated Amiga library paths: "System:Instruments/egit2".
- * We strip the path prefix and return just the basename ("egit2").
- */
-function readInamNames(buf: Uint8Array, chunk: IFFChunk): Map<number, string> {
-  const names = new Map<number, string>();
-  if (chunk.size < 4) return names;
-
-  const entry_size = u16be(buf, chunk.offset);
-  const name_off   = u16be(buf, chunk.offset + 2);
-  if (entry_size === 0 || name_off >= entry_size) return names;
-
-  const nameFieldLen = entry_size - name_off;
-  const dataStart = chunk.offset + 4;
-  const numEntries = Math.floor((chunk.size - 4) / entry_size);
-
-  for (let i = 0; i < numEntries && i < MAX_INSTNUM; i++) {
-    const eoff = dataStart + i * entry_size;
-    if (eoff + entry_size > chunk.offset + chunk.size) break;
-
-    const nameStart = eoff + name_off;
-    const raw = readStr(buf, nameStart, nameFieldLen);
-    if (!raw) continue;
-
-    // Strip Amiga volume/path prefix: "System:Instruments/egit2" → "egit2".
-    // If the path was truncated mid-component (e.g. "System:A1000Backup/dh0/I")
-    // the last slash gives a single char — skip those, the fallback name is better.
-    const slash = raw.lastIndexOf('/');
-    const name = slash >= 0 ? raw.slice(slash + 1) : raw;
-    if (name.length >= 2) names.set(i, name);
-  }
-
-  return names;
-}
-
 // ── Core parser ────────────────────────────────────────────────────────────────
 
 function parseMusicMakerFile(
@@ -157,124 +105,36 @@ function parseMusicMakerFile(
   filename: string,
   numChannels: 4 | 8,
   label: string,
+  shownName: string,
 ): TrackerSong {
   const buf = new Uint8Array(buffer);
 
   const baseName = filename.split('/').pop() ?? filename;
-  let moduleName = baseName.replace(/^(mm4|mm8|sdata)\./i, '') || baseName;
+  const moduleName = baseName.replace(/^(mm4|mm8|sdata)\./i, '') || baseName;
 
-  // Chunks are only present in IFF files; prefix-based legacy files have no IFF container.
-  const isIFF = buf.length >= MIN_IFF_SIZE && readTag4(buf, 0) === 'FORM';
-
-  // FORM/MMV8 with a decodable SDAT: same grid compiler as the split .sdata form; the file itself stays the engine's data.
-  if (isIFF && readTag4(buf, 8) === 'MMV8') {
+  // FORM/MMV8: same grid compiler as the split .sdata form; the file itself stays the engine's data. The engine reads the
+  // FORM with the same decoder, so a file that does not decode has no notes and no sound: it is refused by name.
+  if (buf.length >= MIN_IFF_SIZE && readTag4(buf, 0) === 'FORM') {
     try {
+      const type = readTag4(buf, 8);
+      if (type !== 'MMV8') throw new Error(`file type ${type} is not known`);
       const ch = readChunks(buf);
       const sdat = ch.get('SDAT'), pins = ch.get('PINS'), inst = ch.get('INST');
       const ic = pins ?? inst;
-      if (sdat && ic) {
-        const stem = 'iff';
-        const sdata = sdatBody(buf, sdat);
-        const names = ch.get('INAM');
-        const comp = new Map<string, ArrayBuffer>([[`${stem}.${pins ? 'ip' : 'i'}`, buf.slice(ic.offset, ic.offset + ic.size).buffer as ArrayBuffer]]);
-        // INAM in a saved IFF: a 2200-byte path block, u16 name length (16), then the 36 x 16-byte table a split song keeps in .ip.n.
-        // shortcut: layout measured on easystyleofmsx.mm4 + house2.mm8 only; other layouts fall back to the whole chunk.
-        const nameAt = names && names.size >= 2202 + 36 * 16 && u16be(buf, names.offset + 2200) === 16 ? names.offset + 2202 : names?.offset;
-        if (names && nameAt !== undefined) comp.set(`${stem}.${pins ? 'ip' : 'i'}.n`, buf.slice(nameAt, nameAt === names.offset ? names.offset + names.size : nameAt + 36 * 16).buffer as ArrayBuffer);
-        const song = parseMusicMakerSongFile(sdata, `${stem}.sdata`, comp);
-        return { ...song, name: moduleName, musicMakerFileData: buf.slice().buffer as ArrayBuffer };
-      }
-    } catch { /* not a decodable song: fall through to the skeleton */ }
-  }
-  const chunks = isIFF ? readChunks(buf) : new Map<string, IFFChunk>();
-
-  // ── Song name from SDAT ──────────────────────────────────────────────────────
-  // SDAT layout: [4 bytes: internal size][MMV8_SONGID (2 bytes)][name (20 bytes)]
-  const sdat = chunks.get('SDAT');
-  if (sdat && sdat.size >= 26) {
-    const base = sdat.offset;
-    if (u16be(buf, base + 4) === MMV8_SONGID) {
-      const songName = readStr(buf, base + 6, 20);
-      if (songName.length > 0) moduleName = songName;
-    }
-  }
-
-  // ── Instrument names from INAM ───────────────────────────────────────────────
-  const inam = chunks.get('INAM');
-  const inamNames = inam ? readInamNames(buf, inam) : new Map<number, string>();
-
-  // ── Instruments from INST ────────────────────────────────────────────────────
-  // INST layout:
-  //   Optional SEI1 header (8 bytes): 'SEI1' + 'XX' + inst_count
-  //   N × 8-byte instrument entries
-  //   4 bytes defsnd block
-  //   Concatenated PCM data (signed 8-bit)
-  const instruments: InstrumentConfig[] = [];
-  // Real files use either 'PINS' or 'INST' for the PCM/instrument chunk.
-  // Try PINS first (most common in practice), fall back to INST.
-  const inst = chunks.get('PINS') ?? chunks.get('INST');
-
-  if (inst && inst.size >= 8) {
-    const chunkEnd = inst.offset + inst.size;
-    let hdrPos = inst.offset;
-    let instCount = DEFAULT_INSTNUM;
-
-    // Check for SEI1 extended header
-    if (
-      hdrPos + 8 <= chunkEnd &&
-      readTag4(buf, hdrPos) === 'SEI1' &&
-      readTag2(buf, hdrPos + 4) === 'XX'
-    ) {
-      instCount = u16be(buf, hdrPos + 6);
-      hdrPos += 8;
-    }
-
-    // Clamp to prevent runaway loops on malformed files.
-    // When SEI1 is present it specifies the real count; allow up to MAX_INSTNUM.
-    // When absent, instCount is already DEFAULT_INSTNUM (26).
-    instCount = Math.min(instCount, MAX_INSTNUM);
-
-    // Sample PCM data starts after: N × 8-byte headers + 4-byte defsnd
-    const sampleDataStart = hdrPos + instCount * 8 + 4;
-
-    if (sampleDataStart <= chunkEnd) {
-      let sampleOff = sampleDataStart;
-
-      for (let i = 0; i < instCount; i++) {
-        const entryOff = hdrPos + i * 8;
-        if (entryOff + 8 > chunkEnd) break;
-
-        const sampleLenBytes = u16be(buf, entryOff + 0); // total sample size
-        const repeatLenBytes = u16be(buf, entryOff + 2); // 0 = one-shot
-        const loopStartBytes = u16be(buf, entryOff + 4); // loop start offset
-        const loopLenWords   = u16be(buf, entryOff + 6); // loop length in words
-
-        if (sampleLenBytes === 0) continue; // empty slot — no PCM to advance past
-
-        const sampleEnd = sampleOff + sampleLenBytes;
-        if (sampleEnd > chunkEnd) break; // truncated
-
-        const pcm = buf.slice(sampleOff, sampleEnd);
-        sampleOff = sampleEnd;
-
-        // loopLenWords > 0 and repeatLenBytes > 0 → has loop
-        const hasLoop = repeatLenBytes > 0 && loopLenWords > 0;
-        const loopStartSamples = hasLoop ? loopStartBytes : 0;
-        // loopLenWords is in Amiga 16-bit words (2 bytes each = 2 samples for 8-bit mono)
-        const loopEndSamples = hasLoop
-          ? loopStartBytes + loopLenWords * 2
-          : pcm.length;
-
-        instruments.push(createSamplerInstrument(
-          i + 1,
-          inamNames.get(i) ?? '',
-          pcm,
-          64,               // default volume (max)
-          AMIGA_SAMPLE_RATE,
-          loopStartSamples,
-          loopEndSamples,
-        ));
-      }
+      if (!sdat) throw new Error('the song data is missing or cut off');
+      if (!ic) throw new Error('the instruments are missing or cut off');
+      const stem = 'iff';
+      const sdata = sdatBody(buf, sdat);
+      const names = ch.get('INAM');
+      const comp = new Map<string, ArrayBuffer>([[`${stem}.${pins ? 'ip' : 'i'}`, buf.slice(ic.offset, ic.offset + ic.size).buffer as ArrayBuffer]]);
+      // INAM in a saved IFF: a 2200-byte path block, u16 name length (16), then the 36 x 16-byte table a split song keeps in .ip.n.
+      // shortcut: layout measured on easystyleofmsx.mm4 + house2.mm8 only; other layouts fall back to the whole chunk.
+      const nameAt = names && names.size >= 2202 + 36 * 16 && u16be(buf, names.offset + 2200) === 16 ? names.offset + 2202 : names?.offset;
+      if (names && nameAt !== undefined) comp.set(`${stem}.${pins ? 'ip' : 'i'}.n`, buf.slice(nameAt, nameAt === names.offset ? names.offset + names.size : nameAt + 36 * 16).buffer as ArrayBuffer);
+      const song = parseMusicMakerSongFile(sdata, `${stem}.sdata`, comp);
+      return { ...song, name: moduleName, musicMakerFileData: buf.slice().buffer as ArrayBuffer };
+    } catch (err) {
+      throw new FormatRefusedError(`${shownName}: this Music Maker song cannot be read (${err instanceof Error ? err.message : String(err)})`);
     }
   }
 
@@ -307,7 +167,7 @@ function parseMusicMakerFile(
       importedAt: new Date().toISOString(),
       originalChannelCount: numChannels,
       originalPatternCount: 1,
-      originalInstrumentCount: instruments.length,
+      originalInstrumentCount: 0,
     },
   };
 
@@ -315,7 +175,7 @@ function parseMusicMakerFile(
     name: `${moduleName} [${label}]`,
     format: 'MOD' as TrackerFormat,
     patterns: [pattern],
-    instruments,
+    instruments: [],
     songPositions: [0],
     songLength: 1,
     restartPosition: 0,
@@ -368,9 +228,10 @@ export function isMusicMaker4VFormat(
   return base.startsWith('mm4.') || base.startsWith('sdata.');
 }
 
-export function parseMusicMaker4VFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** `shownName`: the name in a refusal, where `filename` was turned into the UADE prefix form. */
+export function parseMusicMaker4VFile(buffer: ArrayBuffer, filename: string, shownName = filename): TrackerSong {
   if (!isMusicMaker4VFormat(buffer, filename)) throw new Error('Not a Music Maker 4V module');
-  return parseMusicMakerFile(buffer, filename, 4, 'Music Maker 4V');
+  return parseMusicMakerFile(buffer, filename, 4, 'Music Maker 4V', shownName);
 }
 
 // ── Music Maker 8V ─────────────────────────────────────────────────────────────
@@ -405,9 +266,9 @@ export function isMusicMaker8VFormat(
   return base.startsWith('mm8.');
 }
 
-export function parseMusicMaker8VFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+export function parseMusicMaker8VFile(buffer: ArrayBuffer, filename: string, shownName = filename): TrackerSong {
   if (!isMusicMaker8VFormat(buffer, filename)) throw new Error('Not a Music Maker 8V module');
-  return parseMusicMakerFile(buffer, filename, 8, 'Music Maker 8V');
+  return parseMusicMakerFile(buffer, filename, 8, 'Music Maker 8V', shownName);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════

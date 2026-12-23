@@ -42,6 +42,20 @@ describe('a song without a player is refused by name', () => {
     }
   });
 
+  // Only the whole file shows that a Music Maker song does not decode, so the import refuses it, not the 128-byte look before it.
+  it.each([
+    ['cut.mm8', 'musicmaker-v8/house2.mm8', (b: Uint8Array) => b.slice(0, 60), /song data is missing or cut off/],
+    ['cut.mm4', 'music-maker-4v/easystyleofmsx.mm4', (b: Uint8Array) => b.slice(0, 60), /song data is missing or cut off/],
+    ['noise.mm8', 'musicmaker-v8/house2.mm8', (b: Uint8Array) => b.map((x, i) => (i < 24 ? x : 0xff)), /cannot be read/],
+    ['other.mm4', 'music-maker-4v/easystyleofmsx.mm4', (b: Uint8Array) => b.map((x, i) => (i === 11 ? 0x34 : x)), /file type MMV4 is not known/],
+  ] as const)('%s, a Music Maker song that does not decode', async (name, source, damage, reason) => {
+    const file = new File([damage(real(source)) as Uint8Array<ArrayBuffer>], name);
+    const error = await parseModuleToSong(file).then(() => null, (e: unknown) => e);
+    expect(error).toBeInstanceOf(FormatRefusedError);
+    expect((error as Error).message).toMatch(reason);
+    expect((error as Error).message).toContain(name);
+  });
+
   it('a .gsflib alone is a library, not a song', () => {
     expect(noPlayerNotice('AGB-AI2E-USA.gsflib', gsf)).toMatch(/library of a Game Boy Advance set/);
     expect(noPlayerNotice('AGB-AI2E-USA-0001.minigsf', gsf)).toBeNull();

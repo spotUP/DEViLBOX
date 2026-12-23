@@ -3,7 +3,8 @@
  * instrument, volume and command value edits patched into the triples they came from (MusicMakerParser.buildMusicMakerGrid gives the
  * offsets). Byte-exact where nothing was edited. A note typed into an empty cell splits the triple that covers it: that
  * triple keeps the rows before the cell and a new triple after it plays the rest (3 bytes longer; the macro index is
- * rebuilt by scanning, so no pointer moves). A macro shared by several positions changes everywhere it is played.
+ * rebuilt by scanning, so no pointer moves). A macro shared by several positions changes everywhere it is played;
+ * musicMakerLinkedEdits shows that in the grid.
  * Edits the triple cannot hold (legato instrument, other bank, cell no triple covers, a command added or removed) come back as
  * warnings; exportedEditRefusal.ts turns them into refusals while typing.
  */
@@ -134,6 +135,67 @@ function patchedSdata(iff: ArrayBuffer | Uint8Array | null | undefined, edited: 
     res = Uint8Array.from([...res.subarray(0, at + 3), ...bytes, d - rows, ...res.subarray(at + 3)]);
   }
   return { out: res, warnings };
+}
+
+/**
+ * Cells that show the same stored bytes carry the same key, by original file: the triple's offset, plus the distance from it
+ * for an empty row it covers (a note typed there splits the triple, so it plays wherever the triple does).
+ */
+const keyCache = new WeakMap<ArrayBufferLike, string[][][]>();
+function cellKeys(original: Uint8Array): string[][][] {
+  const known = keyCache.get(original.buffer);
+  if (known) return known;
+  const { sources } = buildMusicMakerGrid(readMusicMakerIff(original).song);
+  const last: { at: number; k: number }[] = [];
+  const keys = sources.map((voices) => voices.map((rows, v) => rows.map((src) => {
+    if (src) last[v] = { at: src.at, k: 0 };
+    else if (last[v]) last[v].k++;
+    return last[v] ? `${last[v].at}+${last[v].k}` : '';
+  })));
+  keyCache.set(original.buffer, keys);
+  return keys;
+}
+
+const FIELDS = ['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2', 'effTyp3', 'eff3'] as const;
+type GridPatterns = ReadonlyArray<{ channels: ReadonlyArray<{ rows: ReadonlyArray<Cell> }> }>;
+export interface MusicMakerLinkedEdit { pattern: number; row: number; channel: number; values: Partial<Cell> }
+
+/** Every cell of `patterns` that shows an edited event and does not hold its new value yet. Of two edits to one event the last counts. */
+function linkedEdits(original: Uint8Array, edits: { pattern: number; channel: number; row: number; cell: Cell }[], patterns: GridPatterns): MusicMakerLinkedEdit[] {
+  const keys = cellKeys(original);
+  const byKey = new Map(edits.map((e) => [keys[e.pattern]?.[e.channel]?.[e.row] ?? '', e.cell]));
+  byKey.delete('');
+  const out: MusicMakerLinkedEdit[] = [];
+  if (byKey.size === 0) return out;
+  keys.forEach((voices, pattern) => voices.forEach((rows, channel) => rows.forEach((key, row) => {
+    const cell = byKey.get(key), there = patterns[pattern]?.channels[channel]?.rows[row];
+    if (!cell || !there || cell === there) return;
+    const values: Partial<Cell> = {};
+    for (const f of FIELDS) if ((there[f] ?? 0) !== (cell[f] ?? 0)) values[f] = cell[f] ?? 0;
+    if (Object.keys(values).length) out.push({ pattern, row, channel, values });
+  })));
+  return out;
+}
+
+/** The other places that play an event edited in `patternIndex`, with what they now show (the store writes them in the same undo step). */
+export function musicMakerLinkedEdits(original: Uint8Array, patternIndex: number, before: GridPatterns[number], after: GridPatterns[number], patterns: GridPatterns): MusicMakerLinkedEdit[] {
+  const edits = after.channels.flatMap((ch, channel) => ch.rows.flatMap((cell, row) => {
+    const was = before.channels[channel]?.rows[row];
+    return was && was !== cell && FIELDS.some((f) => (was[f] ?? 0) !== (cell[f] ?? 0)) ? [{ pattern: patternIndex, channel, row, cell }] : [];
+  }));
+  return linkedEdits(original, edits, patterns);
+}
+
+/** The grid with one edited cell carried to every place its event plays: what the refusal check has to judge. */
+export function withMusicMakerCellLinked(original: Uint8Array, patterns: TrackerSong['patterns'], pattern: number, channel: number, row: number, cell: Cell): TrackerSong['patterns'] {
+  const links = linkedEdits(original, [{ pattern, channel, row, cell }], patterns);
+  if (links.length === 0) return patterns;
+  return patterns.map((p, pi) => !links.some((l) => l.pattern === pi) ? p : {
+    ...p, channels: p.channels.map((ch, ci) => {
+      const here = links.filter((l) => l.pattern === pi && l.channel === ci);
+      return here.length === 0 ? ch : { ...ch, rows: ch.rows.map((c, ri) => ({ ...c, ...here.find((l) => l.row === ri)?.values })) };
+    }),
+  });
 }
 
 /** What the exporter would refuse of a grid, for exportedEditRefusal.ts. `original`: the FORM/MMV8 the song plays from. */
