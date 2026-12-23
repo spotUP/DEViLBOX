@@ -7,7 +7,7 @@
  *   2: instrument-direct 0x80 | tempo 0x40 | level 0..0x3f (with tempo: the row length, else the volume)
  *   3: arpeggio table offset (arpeggio flag) or slide speed towards the note
  * The stored note is a period-table index; index 0 is period 1710 (C-0 in periodNotes naming). The step cell's note
- * and the order list's octave are added by the player: the parser's noteOffset carries them.
+ * and the order list's octave are added by the player: the parser's storeNote / playedNote carry them.
  * Grid: note = index + APS_NOTE0, instrument = byte 1 + 1, volume 0x10 + level (0 when the tempo flag is set),
  * effect 0xy = arpeggio offset, 3xx = slide speed. Flag bits the grid does not show come from the stored bytes.
  */

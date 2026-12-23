@@ -86,6 +86,7 @@ describe('Voodoo Supreme transport start', () => {
   it('the seek tick is the grid row in UADE time: Paula periods there are the grid notes in force', async () => {
     const { openUade, PaulaSession, PAULA_REG } = await import('@/engine/__tests__/gridOracle');
     const { periodToGridNote } = await import('@/lib/amiga/periodNotes');
+    const { audibleShift } = await import('@/lib/amiga/audibleShift');
     const target = tickOf(3, 5);
     const column = (v: number) => song.patterns.flatMap((p) => p.channels[v].rows);
     // The grid note in force at `tick`: the last pitched cell at or before its row (97 = key off, 0 = empty).
@@ -96,16 +97,23 @@ describe('Voodoo Supreme transport start', () => {
     };
     const session = new PaulaSession(await openUade(), new Uint8Array(song.uadeEditableFileData as ArrayBuffer), 'voo8.vss');
     const period = [0, 0, 0, 0];
-    session.drain();
+    const words = [0, 0, 0, 0];
+    // The load writes the length once; a voice that never changes its wave writes no other.
+    for (const x of session.drain()) if (x.voice < 4 && x.reg === PAULA_REG.LEN) words[x.voice] = x.value;
     for (let c = 0; c < (target + 1) * 2; c++) {
       const w = session.step();
       if (!w) break;
-      for (const x of w) if (x.voice < 4 && x.reg === PAULA_REG.PER && x.value > 0) period[x.voice] = x.value;
+      for (const x of w) {
+        if (x.voice < 4 && x.reg === PAULA_REG.PER && x.value > 0) period[x.voice] = x.value;
+        if (x.voice < 4 && x.reg === PAULA_REG.LEN) words[x.voice] = x.value;
+      }
     }
     session.close();
-    const lines = [0, 1, 2, 3].map((v) => `voice ${v} tick ${target}: grid ${inForce(v, target)}, Paula ${period[v]} -> ${periodToGridNote(period[v])}`);
+    // The grid names the pitch heard: a looped wave of AUDxLEN words sounds above the name of its period.
+    const heard = [0, 1, 2, 3].map((v) => periodToGridNote(period[v]) + audibleShift(words[v] * 2));
+    const lines = [0, 1, 2, 3].map((v) => `voice ${v} tick ${target}: grid ${inForce(v, target)}, Paula ${period[v]}, ${words[v]} words -> ${heard[v]}`);
     console.log(lines.join('\n'));
     // Within a semitone: voo8 voice 3 samples below its table period (voodooGridMatchesPaula.test.ts), and vibrato moves a period.
-    for (let v = 0; v < 4; v++) expect(Math.abs(periodToGridNote(period[v]) - inForce(v, target)), lines[v]).toBeLessThanOrEqual(1);
+    for (let v = 0; v < 4; v++) expect(Math.abs(heard[v] - inForce(v, target)), lines[v]).toBeLessThanOrEqual(1);
   }, 180000);
 });

@@ -37,9 +37,10 @@
  * There is no other command byte, so the grid has no unknown bytes to mark.
  *
  * UADE handles actual audio playback. The grid is the module's own track bytes walked from the voice lists
- * (decodeCustomMadeGrid): cell = the HEARD note, track note byte + voice-list transpose baked in (owner decision 2026-12-17:
+ * (decodeCustomMadeGrid): cell = the HEARD note, track note byte + voice-list transpose baked in, plus the octaves a short
+ * looped wave sounds above its period's name (8 bytes 4 octaves, 16 bytes 3, 32 bytes 2; audibleShift.ts) (owner decision 2026-12-17:
  * compiled driver with no editor, so there is no typed note to show; docs/FORMAT_TYPED_NOTE_GRID.md exception).
- * Edits write the heard note minus the cell's own transpose back to the byte; layout storeNote / playedNote map shared tracks.
+ * Edits write the heard note minus the cell's own transpose and wave octaves back to the byte; layout storeNote / playedNote map shared tracks.
  *
  * Reference:
  *   third-party/uade-3.05/amigasrc/players/wanted_team/CustomMade/CustomMade_v1.asm
@@ -54,6 +55,7 @@ import { RK_FX } from './commandStreamEffectGlyphs';
 import { addCellEffect, effectEditPatches } from './cellEffectSlots';
 import type { TrackerCell } from '@/types';
 import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { audibleShift } from '@/lib/amiga/audibleShift';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -181,7 +183,8 @@ export async function parseCustomMadeFile(
   return readCustomMade(buffer, filename, subsong);
 }
 
-function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number): TrackerSong {
+/** The synchronous parser (saved-song migration reads through it). */
+export function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number): TrackerSong {
   if (!isCustomMadeFormat(buffer, filename)) {
     throw new Error('Not a Custom Made module');
   }
@@ -245,7 +248,12 @@ function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number):
   for (const [i, ins] of (grid?.instruments ?? []).entries()) {
     const pcm = buf.slice(Math.max(0, ins.sample), Math.max(0, Math.min(buf.length, ins.sample + ins.words * 2)));
     // shortcut: the keyboard preview rate is the PAL C-2 rate, not measured per instrument; audio comes from UADE.
-    instruments.push(createSamplerInstrument(i + 1, '', pcm, 64, 8287, 0, ins.oneShot ? 0 : pcm.length));
+    const inst = createSamplerInstrument(i + 1, '', pcm, 64, 8287, 0, ins.oneShot ? 0 : pcm.length);
+    const play = inst.metadata?.modPlayback;
+    const shift = cmWaveShift(buf, ins);
+    // A key plays the pitch of the cell with its name: a wave named by what is heard sounds that many semitones lower in the table.
+    if (play && shift) play.relativeNote = -shift;
+    instruments.push(inst);
   }
   if (instruments.length > 0) sampleCount = instruments.length;
 
@@ -273,7 +281,7 @@ function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number):
   // on every note, as the replayer has no "keep previous" state to hide); the step's $80/$84 commands and a $81 portamento
   // speed as effects (Ron Klaren ids: same player family, same command bytes).
   const cellOf = (ev: CustomMadeEvent): TrackerCell => {
-    const cell: TrackerCell = { ...emptyCell(), note: cmHeardNote(ev.byte, ev.transpose), instrument: ev.instrument };
+    const cell: TrackerCell = { ...emptyCell(), note: cmHeardNote(ev.byte, ev), instrument: ev.instrument };
     for (const f of ev.fx) addCellEffect(cell, f.typ, f.val);
     return cell;
   };
@@ -350,12 +358,12 @@ function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number):
       // Cells hold the heard note; the stored field is the raw track byte, so a track shared at two transposes maps between them.
       storeNote: (pattern: number, row: number, channel: number, gridNote: number) => {
         const ev = eventAt(pattern, row, channel);
-        const byte = ev ? cmTrackByte(gridNote, ev.transpose) : null;
+        const byte = ev ? cmTrackByte(gridNote, ev) : null;
         return byte === null ? null : { note: byte };
       },
       playedNote: (pattern: number, row: number, channel: number, stored: Partial<TrackerCell>) => {
         const ev = eventAt(pattern, row, channel);
-        const note = ev && stored.note !== undefined ? cmHeardNote(stored.note, ev.transpose) : 0;
+        const note = ev && stored.note !== undefined ? cmHeardNote(stored.note, ev) : 0;
         return note || null;
       },
       propagateSharedCells: true,
@@ -372,9 +380,9 @@ function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number):
         const patches = [...(fx && !fx.refusal ? fx.patches : []), ...(ins && !ins.refusal ? ins.patches : [])];
         // The first refusal reason goes back with the patches; the store shows it and keeps the old cell.
         const refusal = fx?.refusal ?? ins?.refusal ?? null;
-        if (!grid || !(cell.note > 0)) return { patches, noteUnchanged: true, refusal };
+        if (!grid || !cell.note) return { patches, noteUnchanged: true, refusal };
         if (!ev) return { patches, noteUnchanged: false, refusal }; // a row inside a held note: layoutPatch hands it to insertNote
-        const value = cmTrackByte(cell.note, ev.transpose);
+        const value = cmTrackByte(cell.note, ev);
         if (value === null) return { patches, noteUnchanged: true, refusal };
         return { patches: [...patches, [ev.noteOffset, value]], noteUnchanged: true, refusal };
       },
@@ -386,17 +394,26 @@ function readCustomMade(buffer: ArrayBuffer, filename: string, subsong: number):
 
 /** Replayer period-table index = track byte + voice-list transpose; index 24 is 1712 = C-0 (pitch 1). */
 const CM_INDEX_C0 = 24;
-/** The grid note a track byte plays at under a voice-list transpose (0 when the grid has no such note). */
-const cmHeardNote = (byte: number, transpose: number): number => pitchToNoteValue(byte + transpose - CM_INDEX_C0 + 1);
-/** The track byte that plays a grid note under a voice-list transpose; null when no byte 0..$7F does. */
-function cmTrackByte(note: number, transpose: number): number | null {
+type CmNaming = Pick<CustomMadeEvent, 'transpose' | 'shift'>;
+/** The grid note a track byte sounds under a voice-list transpose and a wave (0 when the grid has no such note). */
+const cmHeardNote = (byte: number, { transpose, shift }: CmNaming): number => pitchToNoteValue(byte + transpose + shift - CM_INDEX_C0 + 1);
+/** Semitones a looped wave sounds above its period's name; 0 for a one-shot, a recorded sample and a flat (silent) wave. */
+function cmWaveShift(buf: Uint8Array, { sample, words, oneShot }: CustomMadeGrid['instruments'][number]): number {
+  if (oneShot || sample < 0) return 0;
+  const wave = buf.subarray(sample, sample + words * 2);
+  return wave.every((v) => v === wave[0]) ? 0 : Math.max(0, audibleShift(wave.length));
+}
+/** The track byte that sounds a grid note under a voice-list transpose and a wave; null when no byte 0..$7F does. */
+function cmTrackByte(note: number, { transpose, shift }: CmNaming): number | null {
   const pitch = noteValueToPitch(note);
-  const byte = pitch === null ? -1 : pitch - 1 + CM_INDEX_C0 - transpose;
+  const byte = pitch === null ? -1 : pitch - 1 + CM_INDEX_C0 - transpose - shift;
   return byte >= 0 && byte <= 0x7F ? byte : null;
 }
 
 interface CustomMadeEvent {
   noteOffset: number; byte: number; transpose: number; instrument: number;
+  /** Semitones the instrument's wave sounds above its period's name (cmWaveShift): in the grid note only, never in the player's index. */
+  shift: number;
   /** File offset of the argument of this step's own `82 xx` (instrument - 1), or -1 when the step carries none. */
   instAt: number;
   /** Step commands in stream order: $80 arpeggio table, $84 envelope speed, $81 portamento speed; `at` = the argument byte. */
@@ -491,6 +508,8 @@ export function decodeCustomMadeGrid(buf: Uint8Array, subsong = 0): CustomMadeGr
     instruments.push({ sample: fileOff(u32BE(buf, wave)), words: u16BE(buf, wave + 4), oneShot: buf[e + 8] !== 0 });
   }
 
+  const shifts = instruments.map((ins) => cmWaveShift(buf, ins));
+
   const entries: CustomMadeGrid['entries'] = [];
   // Each voice loops its own list at the -1 marker; the song ends (UADE restarts it) once every voice has looped, i.e.
   // after the longest voice's first pass. Shorter voices are walked on through their loop up to that tick, so the grid
@@ -506,8 +525,8 @@ export function decodeCustomMadeGrid(buf: Uint8Array, subsong = 0): CustomMadeGr
     let stopped = Infinity;
     let fx: CustomMadeEvent['fx'] = [];
     let instAt = -1;
-    const add = (row: number, ev: Omit<CustomMadeEvent, 'fx' | 'transpose' | 'instrument' | 'trackStart' | 'instAt'>, transpose: number, trackStart: number) => {
-      events.set(row, { ...ev, transpose, instrument, trackStart, fx, instAt });
+    const add = (row: number, ev: Omit<CustomMadeEvent, 'fx' | 'transpose' | 'shift' | 'instrument' | 'trackStart' | 'instAt'>, transpose: number, trackStart: number) => {
+      events.set(row, { ...ev, transpose, shift: shifts[instrument - 1] ?? 0, instrument, trackStart, fx, instAt });
       fx = [];
       instAt = -1;
     };
@@ -621,7 +640,7 @@ export function insertCustomMadeNote(bytes: Uint8Array, channel: number, row: nu
   const ev = ch.events.get(r0);
   if (!ev || r0 === row) return null;
   const dur = bytes[ev.durOffset];
-  const value = cmTrackByte(note, ev.transpose);
+  const value = cmTrackByte(note, ev);
   if (value === null || dur > 63 || r0 + dur <= row) return null;
   const evEnd = ev.durOffset + 1;
   const trackEnd = customMadeTrackEnd(bytes, ev.trackStart);

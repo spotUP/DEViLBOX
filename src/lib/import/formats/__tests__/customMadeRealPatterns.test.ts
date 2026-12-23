@@ -9,6 +9,10 @@ import { parseCustomMadeFile } from '../CustomMadeParser';
 import { RK_FX } from '../commandStreamEffectGlyphs';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
+/** Semitones a looped wave sounds above the name of its period: 32 bytes two octaves, 16 bytes three. */
+const WAVE_32 = 24;
+const WAVE_16 = 36;
+
 const FILE = join(__dirname, '../../../../../public/data/songs/custommade/cm.viking_child');
 
 describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
@@ -19,30 +23,33 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     const layout = song.uadePatternLayout!;
     const cell = (row: number, ch: number) => song.patterns[Math.floor(row / 64)].channels[ch].rows[row % 64];
 
+    // Voice 0 and 2 play 16-byte waves (instruments 6 and 7), voice 3 a 32-byte one (instrument 5).
+    expect([5, 6, 7].map((i) => song.instruments[i - 1].sample!.loopEnd)).toEqual([32, 16, 16]);
+
     // Voice 0 track $1D79: 80 00 82 05 | 15 02 | 1C 04 | 1C 02 | 1D 02
     expect([...bytes.subarray(0x1d79, 0x1d85)]).toEqual([0x80, 0x00, 0x82, 0x05, 0x15, 0x02, 0x1c, 0x04, 0x1c, 0x02, 0x1d, 0x02]);
     const v0 = [[0, 0x15, 0x1d7d], [2, 0x1c, 0x1d7f], [6, 0x1c, 0x1d81], [8, 0x1d, 0x1d83]];
     for (const [row, byte, off] of v0) {
       // The instrument the replayer plays ($82 05 from row 0) shows on every note, not only where it changes.
-      expect(cell(row, 0)).toMatchObject({ note: byte + 1, instrument: 0x05 + 1 });
+      expect(cell(row, 0)).toMatchObject({ note: byte + 1 + WAVE_16, instrument: 0x05 + 1 });
       expect(layout.getCellFileOffset!(Math.floor(row / 64), row % 64, 0)).toBe(off);
     }
     // Rows inside a held step stay empty (duration byte 04 at $1D80 covers rows 2..5).
     for (const row of [1, 3, 4, 5, 7]) expect(cell(row, 0).note).toBe(0);
 
-    // Voice 3 track $1E61: 82 04 | 15 02 | 15 04, voice-list transpose $0C: the cell is the heard note, byte + 1 - 12
-    // (UADE period 1016 = A-0 at row 0, research custommade-notes-vs-sound-2026-12-17.md), and the byte stays the stored note.
+    // Voice 3 track $1E61: 82 04 | 15 02 | 15 04, voice-list transpose $0C: the cell is the heard note, byte + 1 - 12 + the wave
+    // (UADE period 1016 = A-0 at row 0, heard as A-2, research custommade-notes-vs-sound-2026-12-17.md), and the byte stays the stored note.
     expect([...bytes.subarray(0x1e61, 0x1e67)]).toEqual([0x82, 0x04, 0x15, 0x02, 0x15, 0x04]);
-    expect(cell(0, 3)).toMatchObject({ note: 0x15 + 1 - 12, instrument: 0x04 + 1 });
-    expect(cell(0, 3).note).toBe(periodToGridNote(1016));
-    expect(cell(2, 3)).toMatchObject({ note: 0x15 + 1 - 12 });
+    expect(cell(0, 3)).toMatchObject({ note: 0x15 + 1 - 12 + WAVE_32, instrument: 0x04 + 1 });
+    expect(cell(0, 3).note).toBe(periodToGridNote(1016) + WAVE_32);
+    expect(cell(2, 3)).toMatchObject({ note: 0x15 + 1 - 12 + WAVE_32 });
     expect(layout.playTranspose).toBeUndefined();
     expect(layout.storeNote!(0, 0, 3, cell(0, 3).note)).toEqual({ note: 0x15 });
 
     // Voice 2 track $1EC4: step bytes at $1ECA / $1ECE / $1ED0 land 32 rows apart.
-    expect(cell(0, 2).note).toBe(bytes[0x1eca] + 1);
-    expect(cell(32, 2).note).toBe(bytes[0x1ece] + 1);
-    expect(cell(64, 2).note).toBe(bytes[0x1ed0] + 1);
+    expect(cell(0, 2).note).toBe(bytes[0x1eca] + 1 + WAVE_16);
+    expect(cell(32, 2).note).toBe(bytes[0x1ece] + 1 + WAVE_16);
+    expect(cell(64, 2).note).toBe(bytes[0x1ed0] + 1 + WAVE_16);
 
     // Step commands as effects: voice 0 `80 00` -> arpeggio 00; voice 2 `80 0B 82 06 84 01 15 20 80 0A 11 20`.
     expect([...bytes.subarray(0x1ec4, 0x1ece)]).toEqual([0x80, 0x0b, 0x82, 0x06, 0x84, 0x01, 0x15, 0x20, 0x80, 0x0a]);
@@ -97,9 +104,9 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     [0x1d3c, 0x1d48, 0x1d54, 0x1d60].forEach((entry, i) => {
       expect([u16(entry), u16(entry + 2)]).toEqual([u16(0x1d3c), u16(0x1d3e)]); // same track pointer in all four
       expect(u16(entry + 10)).toBe(2);
-      // the heard note: stored byte + 1 + (voice-list transpose - $18)
+      // the heard note: stored byte + 1 + (voice-list transpose - $18) + the 32-byte wave of instrument 5
       const byte = bytes[layout.getCellFileOffset!(10 + i, 0, 3)];
-      expect(song.patterns[10 + i].channels[3].rows[0].note).toBe(byte + 1 + ((u16(entry + 6) << 16) >> 16) - 0x18);
+      expect(song.patterns[10 + i].channels[3].rows[0].note).toBe(byte + 1 + ((u16(entry + 6) << 16) >> 16) - 0x18 + WAVE_32);
     });
     expect([10, 11, 12, 13].map((p) => u16([0x1d3c, 0x1d48, 0x1d54, 0x1d60][p - 10] + 6))).toEqual([0x0c, 0x0a, 0x0c, 0x0a]);
     // one stored track at two transposes: the cells differ by the 2 semitones you hear, the stored byte is the same

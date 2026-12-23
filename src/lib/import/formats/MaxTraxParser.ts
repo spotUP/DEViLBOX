@@ -15,8 +15,9 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import { parseMaxTrax, isMaxTraxFormat, decodeMaxTraxSamples, type MaxTraxData } from './maxtrax/maxtraxFormat';
-import { deriveGrid, typeNoteAt, patchAtEvents, setNotePatch } from '@/lib/maxtrax/maxtraxGrid';
+import { deriveGrid, shownNoteCells, typeNoteAt, patchAtEvents, setNotePatch } from '@/lib/maxtrax/maxtraxGrid';
 import type { MaxTraxGrid, GridNoteCell } from '@/lib/maxtrax/maxtraxGrid.types';
+import { isPitchedNote, midiToNoteValue, NOTE_HIGHEST, noteValueToMidi } from '@/lib/tracker/noteValue';
 import { createSamplerInstrument } from './AmigaUtils';
 import { songNameFromFilename } from '../songNameFromFilename';
 
@@ -47,15 +48,14 @@ function maxTraxPatchIds(data: MaxTraxData) {
 /**
  * The grid cells a score shows, one per (column, absolute row): the first note-on of a row wins; a note-off
  * shows as key-off (97: TrackerCell 0=empty, 1-96=notes, 97=note off) only on a row no note-on took.
+ * Event numbers are MIDI notes and named so, as SMUS songs are: 45 = A-2. Numbers above B-7 show as B-7; an unedited
+ * cell keeps its file number.
  */
 function maxTraxDisplayCells(grid: MaxTraxGrid): { column: number; row: number; note: number; on: GridNoteCell | null }[] {
-  const taken = new Map<string, { column: number; row: number; note: number; on: GridNoteCell | null }>();
-  for (const c of grid.noteCells) {
-    const k = `${c.column}:${c.row}`;
-    if (taken.has(k)) continue;
-    taken.set(k, { column: c.column, row: c.row, note: c.kind === 'noteOn' ? c.pitch : 97, on: c.kind === 'noteOn' ? c : null });
-  }
-  return [...taken.values()];
+  return [...shownNoteCells(grid.noteCells).values()].map((c) => {
+    const on = c.kind === 'noteOn' ? c : null;
+    return { column: c.column, row: c.row, note: on ? midiToNoteValue(on.pitch) || NOTE_HIGHEST : 97, on };
+  });
 }
 
 /**
@@ -82,7 +82,7 @@ export function applyMaxTraxGridEdits(data: MaxTraxData, original: MaxTraxData, 
     const noteEdited = note !== (prev?.note ?? 0);
     if (!noteEdited && (instrument === 0 || instrument === (prev?.instrument ?? 0))) return;
     if (noteEdited) {
-      const next = note >= 1 && note <= 96 ? typeNoteAt(score!, deriveGrid(score!, MAXTRAX_TICKS_PER_ROW), column, row, note) : null;
+      const next = isPitchedNote(note) ? typeNoteAt(score!, deriveGrid(score!, MAXTRAX_TICKS_PER_ROW), column, row, noteValueToMidi(note)!) : null;
       if (!next) { warnings.push(`MaxTrax: the edit at pattern ${p}, voice ${column + 1}, row ${r} has no score event to become and was not exported`); return; }
       score = next;
     }
@@ -128,8 +128,7 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
       instrumentId: null, color: null,
       rows: Array.from({ length: ROWS_PER_PATTERN }, emptyCell),
     })),
-    // MOD (Amiga period) note math — without this, playback falls back to 'XM'
-    // which treats note > 96 as key-off and silences most MaxTrax MIDI notes.
+    // MOD (Amiga period) note math for the keyboard's samplers; without this the song counts as 'XM'.
     importMetadata: {
       sourceFormat: 'MOD' as const, sourceFile: filename,
       importedAt: new Date().toISOString(),
@@ -146,12 +145,18 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
     const id = i + 1; // maxTraxPatchIds: bank order, not patch number
     const loopStart = smp.attackLen;
     const loopEnd = smp.sustainLen > 0 ? smp.attackLen + smp.sustainLen : 0;
-    instruments.push(createSamplerInstrument(
+    const inst = createSamplerInstrument(
       id, '', smp.pcm,
       Math.min(64, Math.max(1, smp.volume >> 2)), // MaxTrax vol 0-256ish → 0-64
       8287, // nominal Amiga C-3 rate; MaxTrax repitches per note
       loopStart, loopEnd,
-    ));
+    );
+    // max.asm CalcNote: number 45 (A-2) plays the first octave's sample at period 1016 (A-0), 24 below its name;
+    // tune counts 24ths of a semitone.
+    const tune = Math.round(smp.tune / 24);
+    inst.metadata!.modPlayback!.relativeNote = tune - 24;
+    inst.sample!.detune = ((smp.tune - tune * 24) * 100) / 24;
+    instruments.push(inst);
   }
   // Fallback so the bank is never empty.
   if (instruments.length === 0) {

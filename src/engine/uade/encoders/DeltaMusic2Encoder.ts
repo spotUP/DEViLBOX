@@ -8,8 +8,10 @@
  *   byte[3]: effect argument
  *
  * Note mapping:
- *   Index 25 plays period 1712 = C-0, 49 plays 428 = C-2, so grid pitch = index - 24. Indices 1-12 lie under the
- *   grid's lowest name and show as c_1; 73-84 all play period 113 and keep their linear names (C-4..B-4).
+ *   A sample instrument is named by the period: index 25 plays period 1712 = C-0, 49 plays 428 = C-2, so grid
+ *   pitch = index - 24. A synth instrument loops a short wave and is named by the pitch heard, dm2WaveShift semitones
+ *   higher (16 bytes: 36). Indices under the grid's lowest name show as c_1; 73-84 all play period 113 and keep their
+ *   linear names.
  *
  * Effect mapping:
  *   decodeCell stores the DM2 effect command + argument VERBATIM (raw native codes), so
@@ -20,29 +22,41 @@
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
 import { NOTE_LOWEST, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import type { DeltaMusic2Config } from '@/types/instrument';
 
 /** Note index minus grid pitch. */
 const DM2_INDEX_BASE = 24;
 /** Last index the period table holds. */
 const DM2_LAST_INDEX = 84;
 
-/** DM2 note byte -> grid note (0 = no note). */
-export function dm2ByteToNote(byte: number): number {
-  return byte === 0 ? 0 : pitchToNoteValue(byte - DM2_INDEX_BASE) || (byte < DM2_INDEX_BASE ? NOTE_LOWEST : 0);
+/** Semitones between the name of the period a synth instrument plays at and the pitch heard; 0 for a sample. */
+export function dm2WaveShift(config?: Pick<DeltaMusic2Config, 'isSample' | 'waveLength'>): number {
+  const length = config && !config.isSample ? config.waveLength ?? 0 : 0;
+  // shortcut: a wave is taken as one cycle, and under 8 bytes keeps the period's name (it sounds above the grid's top
+  // octave); count the cycles when a song uses waves that hold several.
+  return length < 8 ? 0 : audibleShift(Math.min(length, 256));
 }
 
-/** Grid note -> DM2 note byte; 0 for a note the format cannot play (above B-4, note 60). */
-export function noteToDm2Byte(note: number): number {
+/** DM2 note byte -> grid note (0 = no note); `wave` = dm2WaveShift of the instrument that plays it. */
+export function dm2ByteToNote(byte: number, wave = 0): number {
+  if (byte === 0) return 0;
+  return pitchToNoteValue(Math.min(96, byte - DM2_INDEX_BASE + wave)) || (byte - DM2_INDEX_BASE + wave < 0 ? NOTE_LOWEST : 0);
+}
+
+/** Grid note -> DM2 note byte; 0 for a note the player's table does not hold. */
+export function noteToDm2Byte(note: number, wave = 0): number {
   const pitch = noteValueToPitch(note);
-  return pitch === null || pitch + DM2_INDEX_BASE > DM2_LAST_INDEX ? 0 : pitch + DM2_INDEX_BASE;
+  const byte = pitch === null ? 0 : pitch + DM2_INDEX_BASE - wave;
+  return byte < 1 || byte > DM2_LAST_INDEX ? 0 : byte;
 }
 
-function encodeDeltaMusic2Cell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
+function encodeDeltaMusic2Cell(cell: TrackerCell, stored?: Uint8Array, wave = 0): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
   // Byte 0: note index, as typed (the transpose is applied at play time). An unchanged note keeps its byte.
-  out[0] = stored && dm2ByteToNote(stored[0]) === note ? stored[0] : noteToDm2Byte(note);
+  out[0] = stored && dm2ByteToNote(stored[0], wave) === note ? stored[0] : noteToDm2Byte(note, wave);
 
   // Byte 1: instrument (parser converts 0-based to 1-based; reverse: 1-based to 0-based)
   const instr = cell.instrument ?? 0;

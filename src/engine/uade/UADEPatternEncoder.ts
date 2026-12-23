@@ -111,8 +111,10 @@ export interface UADEPatternLayout {
    * note is the note decodeCell / encodeCell work in. null: the grid note of this cell is not its stored note plus an
    * offset (an absolute pitch from an instrument macro), so a grid note edit has no stored note to land in.
    * Undefined field: offset 0 everywhere. Read through encodeStoredCell and sharedCellEdits.
+   * `instrument`: the cell's instrument number, for an offset that follows the instrument's wave length (AProSys);
+   * undefined: the one the file has there.
    */
-  noteOffset?: (pattern: number, row: number, channel: number) => number | null;
+  noteOffset?: (pattern: number, row: number, channel: number, instrument?: number) => number | null;
 
   /**
    * A format whose grid shows the TYPED note while the player adds a per-position transpose at play time (SidMon 1
@@ -144,9 +146,10 @@ export interface UADEPatternLayout {
    * storeNote: the cell fields that make encodeCell store the grid note at this cell, null when the note cannot be
    * stored there. playedNote: the grid note stored fields (from storeNote) play at a cell, null when none.
    * Set both or neither; they take precedence over noteOffset. Read through storedNoteFields / playedNoteOf.
+   * `instrument`: as for noteOffset.
    */
-  storeNote?: (pattern: number, row: number, channel: number, gridNote: number) => Partial<TrackerCell> | null;
-  playedNote?: (pattern: number, row: number, channel: number, stored: Partial<TrackerCell>) => number | null;
+  storeNote?: (pattern: number, row: number, channel: number, gridNote: number, instrument?: number) => Partial<TrackerCell> | null;
+  playedNote?: (pattern: number, row: number, channel: number, stored: Partial<TrackerCell>, instrument?: number) => number | null;
 
   /**
    * A cell whose bytes depend on where it sits - a step's transposes, a row
@@ -205,7 +208,7 @@ export function encodeStoredCell(
   // storeNote takes the grid value itself, so the octave below C-0 (negative values) goes through it too.
   const storable = (note >= 1 && note <= 96) || (!!layout.storeNote && isLowOctaveNote(note));
   if (!transposesNotes(layout) || !storable) return layout.encodeCell(cell, stored, channel, pattern, row);
-  const fields = storedNoteFields(layout, pattern, row, channel, note);
+  const fields = storedNoteFields(layout, pattern, row, channel, note, cell.instrument || undefined);
   if (!fields) return null;
   const bytes = layout.encodeCell({ ...cell, ...fields }, stored, channel, pattern, row);
   if (!layout.storeNote && layout.decodeCell && layout.decodeCell(bytes).note !== fields.note) return null;
@@ -218,16 +221,16 @@ export function transposesNotes(layout: UADEPatternLayout): boolean {
 }
 
 /** The cell fields that store a grid note at a cell (storeNote, else the note minus noteOffset); null when it cannot be stored there. */
-export function storedNoteFields(layout: UADEPatternLayout, pattern: number, row: number, channel: number, gridNote: number): Partial<TrackerCell> | null {
-  if (layout.storeNote) return layout.storeNote(pattern, row, channel, gridNote);
-  const offset = layout.noteOffset ? layout.noteOffset(pattern, row, channel) : 0;
+export function storedNoteFields(layout: UADEPatternLayout, pattern: number, row: number, channel: number, gridNote: number, instrument?: number): Partial<TrackerCell> | null {
+  if (layout.storeNote) return layout.storeNote(pattern, row, channel, gridNote, instrument);
+  const offset = layout.noteOffset ? layout.noteOffset(pattern, row, channel, instrument) : 0;
   return offset === null ? null : { note: gridNote - offset };
 }
 
 /** The grid note stored fields (from storedNoteFields) play at a cell; null when none. */
-export function playedNoteOf(layout: UADEPatternLayout, pattern: number, row: number, channel: number, stored: Partial<TrackerCell>): number | null {
-  if (layout.playedNote) return layout.playedNote(pattern, row, channel, stored);
-  const offset = layout.noteOffset ? layout.noteOffset(pattern, row, channel) : 0;
+export function playedNoteOf(layout: UADEPatternLayout, pattern: number, row: number, channel: number, stored: Partial<TrackerCell>, instrument?: number): number | null {
+  if (layout.playedNote) return layout.playedNote(pattern, row, channel, stored, instrument);
+  const offset = layout.noteOffset ? layout.noteOffset(pattern, row, channel, instrument) : 0;
   return offset === null || stored.note === undefined ? null : stored.note + offset;
 }
 

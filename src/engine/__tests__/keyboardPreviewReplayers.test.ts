@@ -18,7 +18,7 @@ import { resolve } from 'node:path';
 import { startWorklet, ROOT, type WorkletProc } from './workletHarness';
 import { parseDavidWhittakerFile } from '@/lib/import/formats/DavidWhittakerParser';
 import { dwPeriodForKey } from '@/engine/davidwhittaker/dwKeyNote';
-import type { DavidWhittakerConfig } from '@/types/instrument/exotic';
+import type { DavidWhittakerConfig, DeltaMusic2Config } from '@/types/instrument/exotic';
 import { parseStartrekkerAMFile } from '@/lib/import/formats/StartrekkerAMParser';
 import { stPeriodForKey } from '@/engine/startrekker-am/stKeyNote';
 import { parseDigitalMugicianFile } from '@/lib/import/formats/DigitalMugicianParser';
@@ -30,6 +30,7 @@ import { dm1NoteForKey } from '@/engine/deltamusic1/dm1KeyNote';
 import { dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { dm2NoteForKey } from '@/engine/deltamusic2/dm2KeyNote';
+import { dm2WaveShift } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { noteValueToMidi } from '@/lib/tracker/noteValue';
 import { parseInStereo1File } from '@/lib/import/formats/InStereo1Parser';
 import { parseInStereo2File } from '@/lib/import/formats/InStereo2Parser';
@@ -56,7 +57,7 @@ const emscriptenTransform = (c: string) => c
   .replace('HEAPF32=new Float32Array(b);', 'HEAPF32=Module["HEAPF32"]=new Float32Array(b);');
 
 interface Cell { note: number; instrument: number; effTyp?: number; eff?: number; effTyp2?: number; effTyp3?: number; effTyp4?: number; effTyp5?: number }
-interface GridSong { instruments: Array<{ id: number; name?: string; synthType?: string; digMug?: { sampleIndex?: number; fineTune?: number }; inStereo2?: { instrumentNumber?: number }; davidWhittaker?: DavidWhittakerConfig }>; initialSpeed: number; songPositions: number[]; patterns: Array<{ length: number; channels: Array<{ rows: Cell[] }> }> }
+interface GridSong { instruments: Array<{ id: number; name?: string; synthType?: string; digMug?: { sampleIndex?: number; fineTune?: number }; inStereo2?: { instrumentNumber?: number }; davidWhittaker?: DavidWhittakerConfig; deltaMusic2?: DeltaMusic2Config }>; initialSpeed: number; songPositions: number[]; patterns: Array<{ length: number; channels: Array<{ rows: Cell[] }> }> }
 
 /**
  * First note of channel `ch` in song order that carries only the commands a key plays too (the envelope,
@@ -427,7 +428,7 @@ describe.each(['delta-music-2/anthrox_intro.dm2', 'delta-music-2/asperity megade
       const b = await startWorklet('deltamusic2', 'DeltaMusic2', emscriptenTransform);
       await b.send({ type: 'loadModule', moduleData: ab.slice(0) });
       await b.send({ type: 'previewLoad', buffer: ab.slice(0) });
-      await b.send({ type: 'noteOn', instrument: n.ins - 1, note: dm2NoteForKey(noteValueToMidi(n.note)!) });
+      await b.send({ type: 'noteOn', instrument: n.ins - 1, note: dm2NoteForKey(noteValueToMidi(n.note)!, dm2WaveShift(song.instruments[n.ins - 1].deltaMusic2)) });
       const pr = renderTicks(b.proc, ticks + 12, 0);
       const pOn = rmsPerTick(pr, ticks + 12).findIndex((v) => v >= 0.02);
       expect(pOn, `${name} voice ${ch}: the key sounds`).toBeGreaterThanOrEqual(0);

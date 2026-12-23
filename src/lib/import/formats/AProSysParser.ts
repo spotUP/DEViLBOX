@@ -10,7 +10,8 @@
  *   tracks: 4-byte entries, the grid cells (AProSysEncoder.ts).
  * Grid: one pattern per step (step.rows rows, 4 channels); song positions walk the order list. Each cell is the track
  * entry its voice reads at that row, so a track shared by several steps or voices is one stored cell (propagateSharedCells).
- * Grid note = stored note + the step cell's note + the octave in force when the step plays (noteOffset).
+ * Grid note = stored note + the step cell's note + the octave in force when the step plays + the octaves the instrument's
+ * short wave sounds above its period's name (storeNote / playedNote; 64 bytes 1 octave, 32 bytes 2, 16 bytes 3, 8 bytes 4).
  * Playback stays UADE; edits reach the module in place through getCellFileOffset (fixed 4-byte cells, byte-exact).
  */
 
@@ -18,18 +19,22 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
-import { decodeAProSysCell, encodeAProSysCell } from '@/engine/uade/encoders/AProSysEncoder';
+import { APS_NOTE0, decodeAProSysCell, encodeAProSysCell } from '@/engine/uade/encoders/AProSysEncoder';
 import type { AProSysConfig } from '@/types/instrument';
 import { INSTRUMENT_SIZE, SAMPLE_RECORD_SIZE } from './aProSysInstrument';
+import { audibleShift } from '@/lib/amiga/audibleShift';
 
 const MAGIC = 'ADRVPACK';
 const STEP_SIZE = 26;
 const NUM_CH = 4;
 const NO_NOTE = 0x3f;
+/** The player's period table (aprosys_voice.c k_periods), C-0 to B-3. */
+const PERIOD_COUNT = 48;
 // Sample record kinds (aprosys_internal.h ApsSampleKind); the others generate a wave or move a window over a sample.
 const KIND_LOOP = 0;
 const KIND_ONCE = 1;
 const KIND_CHAIN = 2;
+const KIND_WAVE = 3;
 const KIND_SILENCE = 0xd;
 
 export function isAProSysFormat(_buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
@@ -121,9 +126,24 @@ export function writeAProSysInstruments(original: Uint8Array, out: Uint8Array, i
   }
 }
 
+/**
+ * Semitones the sample record at `at` sounds above its period's name: a generated wave (aprosys_voice.c set_len, record byte 3 in
+ * words) or a whole looped sample is one cycle of its length. 0 for every other kind.
+ */
+function recordShift(bytes: ArrayLike<number>, at: number): number {
+  if (at + SAMPLE_RECORD_SIZE > bytes.length) return 0;
+  const kind = bytes[at]! >> 4;
+  const words = kind === KIND_WAVE ? bytes[at + 3]! : kind === KIND_LOOP ? (bytes[at + 4]! << 8) | bytes[at + 5]! : 0;
+  return words > 1 ? Math.max(0, audibleShift(words * 2)) : 0;
+}
+
+/** Semitones an instrument sounds above the names of the periods it plays. */
+export const aProSysWaveShift = (config: AProSysConfig): number => recordShift(config.samples, config.record[0]! * SAMPLE_RECORD_SIZE);
+
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
-export function parseAProSysFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** `waveNames` false names every note by its period, as the grid did before 2026-12-23 (saved-song migration). */
+export function parseAProSysFile(buffer: ArrayBuffer, filename: string, waveNames = true): TrackerSong {
   const buf = new Uint8Array(buffer);
   const sections = readSections(buf);
   if (!sections) throw new Error('AProSys: not an ADRVPACK module');
@@ -197,11 +217,41 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
     const off = tracks.at + (((buf[vc + 4] << 8) | buf[vc + 5]) + r) * 4;
     return off + 4 <= tracks.at + tracks.len ? off : -1;
   };
-  const noteOffset = (p: number, _r: number, ch: number): number | null => {
+  // The wave the cell starts, found as the player does (aprosys.c select_sound): a direct entry's byte moves the record,
+  // and a number past its section reads on in the module (effects2.aps plays instrument 83 of 9).
+  const waveShift = (p: number, r: number, ch: number, instrument?: number): number => {
+    const off = cellOffset(p, r, ch);
+    if (off < 0 || !waveNames) return 0;
+    const entry = instrument === undefined ? buf[off + 1] : instrument - 1;
+    const base = buf[voiceCell(stepOf(p), ch) + 1];
+    const direct = (buf[off + 2] & 0x80) !== 0;
+    const ins = direct ? base : base + entry;
+    const insAt = instr.at + ins * INSTRUMENT_SIZE;
+    return insAt < buf.length ? recordShift(buf, sampleRecords.at + (buf[insAt] + (direct ? entry : 0)) * SAMPLE_RECORD_SIZE) : 0;
+  };
+  /** What the player adds to an entry's note before it looks up the period; null where the voice is silent. */
+  const stepNote = (p: number, ch: number): number | null => {
     const step = stepOf(p);
     if (step < 0) return null;
     const n = buf[voiceCell(step, ch)] & 0x3f;
     return n === NO_NOTE ? null : n + (played[p]!.octave ?? 0);
+  };
+  // A note past the period table has no pitch (the player reads its own data as a period, aps_period_lookup): it keeps
+  // the name that counts on from the table, and no such note can be typed.
+  const playedNote = (p: number, r: number, ch: number, stored: Partial<TrackerCell>, instrument?: number): number | null => {
+    const base = stepNote(p, ch);
+    if (base === null || stored.note === undefined) return null;
+    const note = stored.note + base;
+    return note < APS_NOTE0 + PERIOD_COUNT ? note + waveShift(p, r, ch, instrument) : note;
+  };
+  const storeNote = (p: number, r: number, ch: number, gridNote: number, instrument?: number): Partial<TrackerCell> | null => {
+    const base = stepNote(p, ch);
+    const off = cellOffset(p, r, ch);
+    if (base === null || off < 0) return null;
+    const own = decodeAProSysCell(buf.subarray(off, off + 4));
+    if (own.note > 0 && (instrument ?? own.instrument) === own.instrument && playedNote(p, r, ch, own) === gridNote) return { note: own.note };
+    const note = gridNote - waveShift(p, r, ch, instrument);
+    return note - base >= APS_NOTE0 && note < APS_NOTE0 + PERIOD_COUNT ? { note: note - base } : null;
   };
 
   // The player adds the step cell's instrument to the entry's; an instrument-direct entry plays the step cell's own
@@ -238,8 +288,7 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
         const off = cellOffset(p, r, ch);
         if (off < 0) return emptyCell();
         const cell = decodeAProSysCell(buf.subarray(off, off + 4));
-        const shift = noteOffset(p, r, ch);
-        if (cell.note > 0 && shift !== null) cell.note += shift;
+        if (cell.note > 0) cell.note = playedNote(p, r, ch, cell) ?? cell.note;
         return cell;
       }),
     })),
@@ -256,7 +305,13 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
     const first = buf[instr.at + i * INSTRUMENT_SIZE];
     const s = readSample(buf, first, sampleRecords, sampleData);
     const aProSys = decodeAProSysInstrument(buf, i) ?? undefined;
-    if (s) return { ...createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd), aProSys };
+    if (s) {
+      const inst = createSamplerInstrument(i + 1, '', s.pcm, 64, AMIGA_RATE_AT_C2, s.loopStart, s.loopEnd);
+      const play = inst.metadata?.modPlayback;
+      const shift = waveNames ? recordShift(buf, sampleRecords.at + first * SAMPLE_RECORD_SIZE) : 0;
+      if (play && shift) play.relativeNote = -shift;
+      return { ...inst, aProSys };
+    }
     const record = first * SAMPLE_RECORD_SIZE;
     const silent = record >= sampleRecords.len || buf[sampleRecords.at + record] >> 4 === KIND_SILENCE;
     return {
@@ -294,7 +349,8 @@ export function parseAProSysFile(buffer: ArrayBuffer, filename: string): Tracker
       decodeCell: decodeAProSysCell,
       getCellFileOffset: cellOffset,
       propagateSharedCells: true,
-      noteOffset,
+      storeNote,
+      playedNote,
       playInstrumentTranspose,
       rowTicks,
     } satisfies UADEPatternLayout,

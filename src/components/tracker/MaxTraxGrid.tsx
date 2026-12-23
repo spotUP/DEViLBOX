@@ -10,10 +10,10 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import { useTransportStore } from '@stores/useTransportStore';
 import { handleMaxTraxKey, type MaxTraxCursor } from '@/lib/maxtrax/maxtraxKeyboard';
+import { shownNoteCells } from '@/lib/maxtrax/maxtraxGrid';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type {
   MaxTraxGrid as MaxTraxGridType,
-  GridNoteCell,
   GridEffectCell,
 } from '@/lib/maxtrax/maxtraxGrid.types';
 
@@ -130,13 +130,7 @@ export const MaxTraxGrid: React.FC<MaxTraxGridProps> = React.memo(({ grid, edit 
   });
 
   // Build lookup: `${colIdx}:${row}` → GridNoteCell
-  const noteCellsByColRow = React.useMemo(() => {
-    const map = new Map<string, GridNoteCell>();
-    for (const c of noteCells) {
-      map.set(`${c.column}:${c.row}`, c);
-    }
-    return map;
-  }, [noteCells]);
+  const noteCellsByColRow = React.useMemo(() => shownNoteCells(noteCells), [noteCells]);
 
   const globalEffectsByRow = React.useMemo(() => {
     const map = new Map<number, GridEffectCell>();

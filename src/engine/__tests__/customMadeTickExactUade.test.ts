@@ -7,6 +7,8 @@
  *   - a note step: the tick's first period = period table[track byte + voice-list transpose], a sample retrigger on that
  *     tick, the sample address of the step's instrument (SamplesInfo entry; one module load address for the whole song)
  *     and its length in words;
+ *   - its grid cell: the note heard, from UADE's own period and sample length (a looped wave of up to 64 bytes is one cycle;
+ *     a recorded sample, a one-shot and a flat wave are named by the period);
  *   - a `81` portamento step: no retrigger on that tick;
  *   - and UADE retriggers no sample on a tick the grid has no step for.
  * Not compared: volume (envelope) and the periods between steps (arpeggio table, portamento slide, vibrato).
@@ -20,7 +22,9 @@ import { describe, it, expect } from 'vitest';
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { openUade, PaulaSession, PAULA_REG } from './gridOracle';
-import { decodeCustomMadeGrid } from '@/lib/import/formats/CustomMadeParser';
+import { decodeCustomMadeGrid, readCustomMade } from '@/lib/import/formats/CustomMadeParser';
+import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
 
 const ROOT = join(__dirname, '../../..');
 const PUBLIC = join(ROOT, 'public/data/songs/custommade');
@@ -81,6 +85,7 @@ describe('CustomMade grid is tick-exact against the UADE replayer', () => {
           if (u?.trigger || ev) console.log(t, u ? `per ${u.per} trigger ${u.trigger} len ${u.len}` : 'no write', ev ? `step byte ${ev.byte} tr ${ev.transpose} ins ${ev.instrument} fx ${ev.fx.map((f) => f.typ).join(',')}` : '');
         }
       }
+      const song = readCustomMade(bytes.slice().buffer, name, sub);
       const bad: string[] = [];
       let steps81 = 0;
       let notes = 0;
@@ -110,6 +115,14 @@ describe('CustomMade grid is tick-exact against the UADE replayer', () => {
           const address = ((u.lch ?? 0) << 16) | (u.lcl ?? 0);
           loadAddress ??= address - ins.sample;
           if (address - ins.sample !== loadAddress) bad.push(`${where}: instrument ${ev.instrument} sample at ${address - loadAddress} want ${ins.sample}`);
+          if (!ev.fx.some((f) => f.typ === 3)) {
+            const wave = bytes.subarray(ins.sample, ins.sample + ins.words * 2);
+            const isWave = !ins.oneShot && u.len! <= 32 && wave.some((b) => b !== wave[0]);
+            // MIDI 12 is C-0, pitch 1; A-4 (69) is 440 Hz.
+            const heard = isWave ? Math.round(69 + 12 * Math.log2(3546895 / (u.per! * u.len! * 2) / 440)) - 11 : periodToPitch(u.per!);
+            const shown = song.patterns[row >> 6].channels[v].rows[row & 63].note;
+            if (shown !== pitchToNoteValue(heard)) bad.push(`${where}: shows pitch ${noteValueToPitch(shown)}, heard ${heard}`);
+          }
           if (u.len !== ins.words) bad.push(`${where}: instrument ${ev.instrument} length ${u.len} want ${ins.words}`);
         }
         ticks[v].forEach((u, t) => { if (u?.trigger && t < compared && !stepTicks.has(t)) bad.push(`voice ${v} tick ${t}: player retriggers, grid has no step`); });

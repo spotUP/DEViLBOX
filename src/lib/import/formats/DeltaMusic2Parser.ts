@@ -29,8 +29,9 @@
  *
  * Note mapping:
  *   The DM2 note byte is a direct index into the period table embedded at 0xAE2: 25 = period 1712 = C-0,
- *   49 = 428 = C-2, 61 = 214 = C-3 (dm2ByteToNote in DeltaMusic2Encoder). PCM samples and synth waveforms are
- *   stored at Paula's rate at period 428 (8287 Hz) and play by the grid note's period, like every Amiga sample.
+ *   49 = 428 = C-2, 61 = 214 = C-3 (dm2ByteToNote in DeltaMusic2Encoder). A synth instrument loops a short wave, so
+ *   its notes carry the name of the pitch heard: dm2WaveShift semitones above the period's name. PCM samples and
+ *   synth waveforms are stored at Paula's rate at period 428 (8287 Hz) and play by the note's period.
  */
 
 import { songNameFromFilename } from '../songNameFromFilename';
@@ -38,7 +39,8 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { DeltaMusic2Config, DeltaMusic2VolEntry, DeltaMusic2VibEntry, UADEChipRamInfo } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { dm2ByteToNote, encodeDeltaMusic2Cell, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { dm2ByteToNote, dm2WaveShift, encodeDeltaMusic2Cell, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { noteValueName } from '@/lib/tracker/noteValue';
 import { createSamplerInstrument } from './AmigaUtils';
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -302,6 +304,7 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
         pitchBend,
         table: new Uint8Array(table),
         isSample: isSampleByte === 0xff,
+        ...(isSampleByte === 0xff ? {} : { waveLength: sLen }),
       },
       instrBase: base,
     });
@@ -370,6 +373,8 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
   // Instruments are 0-indexed in DM2 pattern cells; DEViLBOX uses 1-based IDs.
   // rawInstruments may contain nulls (holes) only from a break during loading.
   const dm2Instruments = rawInstruments.filter((x): x is DM2Instrument => x !== null);
+  // A grid number 0 on a note is instrument 1: the player reads the instrument byte of every note, and 0 is stored.
+  const waveOf = (instrument: number | undefined) => dm2WaveShift(dm2Instruments[Math.max(1, instrument ?? 0) - 1]?.dm2Config);
   const instruments: InstrumentConfig[] = [];
 
   for (let i = 0; i < dm2Instruments.length; i++) {
@@ -426,6 +431,9 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
         type: 'synth' as const,
         synthType: 'DeltaMusic2Synth' as const,
       } as InstrumentConfig;
+      // Played as a sampler, the wave takes the period below its notes' names.
+      const wave = dm2WaveShift(inst.dm2Config);
+      if (wave !== 0 && builtInstrument.metadata?.modPlayback) builtInstrument.metadata.modPlayback.relativeNote = -wave;
     } else {
       // Placeholder (no sample data / no waveforms)
       builtInstrument = {
@@ -496,14 +504,14 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
 
         const line = block[row];
 
-        // The grid names the typed DM2 note byte by the period it indexes;
-        // the track entry's transpose is a play-time offset reported by the layout's playTranspose.
-        const xmNote = dm2ByteToNote(line.note);
-
         // DEViLBOX instruments are 1-based
         // The replayer reads a row's instrument only when the row has a note (dm2_process_channel):
         // on a note-less row the byte is unused and must not show as an instrument number.
         const instrId = line.note > 0 && line.instrument < dm2Instruments.length ? line.instrument + 1 : 0;
+
+        // The grid names the typed DM2 note byte by the pitch it plays with the row's instrument;
+        // the track entry's transpose is a play-time offset reported by the layout's playTranspose.
+        const xmNote = dm2ByteToNote(line.note, waveOf(instrId));
 
         // Effect mapping: DM2 effects -> XM effects (dm2EffectToGrid, inverted by effectPatches)
         const g = dm2EffectToGrid(line.effect, line.effectArg, arpeggios);
@@ -589,7 +597,7 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
     numChannels: 4,
     numPatterns: trackerPatterns.length,
     moduleSize: bytes.length,
-    encodeCell: encodeDeltaMusic2Cell,
+    encodeCell: (cell, stored) => encodeDeltaMusic2Cell(cell, stored, waveOf(cell.instrument)),
     decodeCell: (raw: Uint8Array): TrackerCell => {
       // byte[0] = note (0=none, 1-84), byte[1] = instrument (0-based), byte[2] = effect, byte[3] = effectArg
       const noteRaw = raw[0];
@@ -597,8 +605,8 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       const dm2Eff = raw[2];
       const dm2Arg = raw[3];
 
-      const note = dm2ByteToNote(noteRaw);
       const instrument = instrRaw > 0 ? instrRaw + 1 : 0;
+      const note = dm2ByteToNote(noteRaw, waveOf(instrument));
 
       // Store the DM2 effect command + argument VERBATIM (native raw codes), exactly as
       // encodeDeltaMusic2Cell writes them back (out[2]=effTyp, out[3]=eff). DM2's effect set
@@ -620,6 +628,11 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       if (!entry || !line) return { patches, noteUnchanged: false };
       const at = blockDataOffset + entry.blockNumber * 64 + row * 4;
       const want = cell.instrument ?? 0;
+      // The period table ends at index 84, and a wave's names lie higher: refuse a note its instrument cannot play.
+      const wave = waveOf(want);
+      if (cell.note && cell.note !== dm2ByteToNote(line.note, wave) && !noteToDm2Byte(cell.note, wave)) {
+        return { patches, noteUnchanged: false, refusal: `the Delta Music 2 player has no ${noteValueName(cell.note) ?? 'note off'} for this instrument` };
+      }
       const cur = line.note > 0 && line.instrument < dm2Instruments.length ? line.instrument + 1 : 0;
       if (line.note > 0 && want > 0 && want !== cur) patches.push([at + 1, want - 1]);
       const g = dm2EffectToGrid(line.effect, line.effectArg, arpeggios);
@@ -630,9 +643,6 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       return { patches, noteUnchanged: false };
     },
     encodeOverStored: true,
-    // The period table ends at index 84 (B-4): the grid refuses a note the module cannot hold.
-    storeNote: (_p: number, _r: number, _c: number, note: number) => (noteToDm2Byte(note) ? { note } : null),
-    playedNote: (_p: number, _r: number, _c: number, stored: Partial<TrackerCell>) => stored.note ?? null,
     // A grid pattern is a song position; each channel plays a shared block. The cell shows the typed note, so every
     // position that plays the block shows the same cell.
     propagateSharedCells: true,

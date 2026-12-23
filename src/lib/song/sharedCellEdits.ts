@@ -46,7 +46,7 @@ export function sharedCellEdits(
       if (!there) return;
       const values: Partial<TrackerCell> = {};
       for (const k of keys) {
-        const want = k === 'note' ? sharedNote(layout, cell.note, [patternIndex, row, channel], [pattern, row, ch]) : cell[k];
+        const want = k === 'note' ? sharedNote(layout, cell, [patternIndex, row, channel], [pattern, row, ch]) : cell[k];
         if (want === undefined) continue;
         if (JSON.stringify(there[k]) !== JSON.stringify(want)) (values as Record<string, unknown>)[k] = structuredClone(want);
       }
@@ -60,10 +60,10 @@ export function sharedCellEdits(
  * The grid note a sharing position shows for a note written at another: the same stored note, played at that
  * position (noteOffset / storeNote of the layout: a transposed sequence). Undefined when either position cannot hold it.
  */
-function sharedNote(layout: UADEPatternLayout, note: number | undefined, from: [number, number, number], to: [number, number, number]): number | undefined {
+function sharedNote(layout: UADEPatternLayout, { note, instrument }: Partial<TrackerCell>, from: [number, number, number], to: [number, number, number]): number | undefined {
   if (!transposesNotes(layout) || note === undefined || note < 1 || note > 96) return note;
-  const stored = storedNoteFields(layout, ...from, note);
-  const moved = stored ? playedNoteOf(layout, ...to, stored) : null;
+  const stored = storedNoteFields(layout, ...from, note, instrument || undefined);
+  const moved = stored ? playedNoteOf(layout, ...to, stored, instrument || undefined) : null;
   return moved !== null && moved >= 1 && moved <= 96 ? moved : undefined;
 }
 

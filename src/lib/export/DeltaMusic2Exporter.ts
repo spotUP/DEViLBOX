@@ -19,7 +19,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { dm2WaveShift, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
 
@@ -130,11 +130,11 @@ function buildBlock(
     const off = row * 4;
     const note = cell.note ?? 0;
 
-    // Byte 0: note (period table index, 0 = no note)
-    block[off] = noteToDm2Byte(note);
+    // Byte 0: note (period table index, 0 = no note). A note without a number plays instrument 1 (byte 1 = 0).
+    const instr = cell.instrument ?? 0;
+    block[off] = noteToDm2Byte(note, dm2WaveShift(song.instruments[Math.max(1, instr) - 1]?.deltaMusic2));
 
     // Byte 1: instrument (1-based → 0-based)
-    const instr = cell.instrument ?? 0;
     block[off + 1] = instr > 0 ? (instr - 1) & 0xFF : 0;
 
     // Bytes 2-3: effect + param (reverse XM → DM2 mapping)
@@ -311,8 +311,8 @@ export async function exportDeltaMusic2(
         }
       }
     } else if (!isSample && dm2) {
-      // Synth instrument: sampleLength from table waveform size
-      sampleLenWords = 128; // 256 bytes / 2 = typical DM2 waveform
+      // Synth instrument: the bytes of the wave its player loops, a whole 256-byte waveform when unknown
+      sampleLenWords = (dm2.waveLength ?? 256) >> 1;
     }
 
     instrSampleSlotMap.push(sampleSlotIdx);

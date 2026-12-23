@@ -77,6 +77,20 @@ export function deriveGrid(score: MaxTraxScore, ticksPerRow: number): MaxTraxGri
   return { ticksPerRow: TPR, rowCount: maxRow + 1, columns: sortedColumns, noteCells, effectCells };
 }
 
+/**
+ * What each cell of the grid shows, keyed `column:row`: the first note-on of the row (the one typeNoteAt edits), or a
+ * note-off when no note starts there. A note that ends on the row where the next one starts does not hide it.
+ */
+export function shownNoteCells(noteCells: readonly GridNoteCell[]): Map<string, GridNoteCell> {
+  const shown = new Map<string, GridNoteCell>();
+  for (const c of noteCells) {
+    const key = `${c.column}:${c.row}`;
+    const there = shown.get(key);
+    if (!there || (there.kind === 'noteOff' && c.kind === 'noteOn')) shown.set(key, c);
+  }
+  return shown;
+}
+
 // ---------------------------------------------------------------------------
 // Edit ops — all pure: take a MaxTraxScore, return a NEW MaxTraxScore, never mutate input.
 // ---------------------------------------------------------------------------

@@ -10,8 +10,8 @@
 import type { InstrumentConfig } from '@/types/instrument';
 import { getInstrumentStoreRef } from '@/stores/storeAccess';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
-import { NuadeSongKeySynth, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
-import { isAProSysModule, writeAProSysInstruments } from '@/lib/import/formats/AProSysParser';
+import { NuadeSongKeySynth, instrumentInModule, type NuadeKeyFormat } from '@/engine/nuade/NuadeSongKeySynth';
+import { aProSysWaveShift, decodeAProSysInstrument, isAProSysModule, writeAProSysInstruments } from '@/lib/import/formats/AProSysParser';
 
 /** The player's period table starts at 1710, so period 428 (C-2, MIDI 36) is its entry 24. */
 const PERIOD_INDEX_OF_MIDI_0 = -12;
@@ -39,7 +39,14 @@ export class AProSysSynth extends NuadeSongKeySynth {
     return lastEdited;
   }
 
-  protected override startKey(_module: ArrayBuffer, midi: number): void {
-    NuadeEngine.getInstance().keyOn(this.instrumentNumber - 1, midi + PERIOD_INDEX_OF_MIDI_0, this);
+  /** The key plays the pitch of its name, as the grid names it: a short wave sounds octaves above its period's name. */
+  protected override startKey(module: ArrayBuffer, midi: number): void {
+    const bytes = new Uint8Array(module);
+    const number = instrumentInModule(this.instrumentNumber - 1, (i) => decodeAProSysInstrument(bytes, i) !== null);
+    if (number === null) return;
+    const config = decodeAProSysInstrument(bytes, number);
+    const index = midi + PERIOD_INDEX_OF_MIDI_0 - (config ? aProSysWaveShift(config) : 0);
+    if (index < 0) return; // below the player's lowest period: no such note
+    NuadeEngine.getInstance().keyOn(number, index, this);
   }
 }

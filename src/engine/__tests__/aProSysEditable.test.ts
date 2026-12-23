@@ -17,7 +17,9 @@ const path = 'public/data/songs/aprosys/action.aps';
 const load = () => { const b = readFileSync(path); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 // action.aps step 0, voice 0: cell note 9, track 0x20 (tracks section at 860); the order list plays steps 8..23 at octave 0.
 const TRACK0 = 860 + 0x20 * 4;
-const gridNote = (stored: number) => stored + APS_NOTE0 + 9;
+// Instruments 2 and 3, typed below, loop a generated wave of 32 words (64 bytes): one octave above the period's name.
+const WAVE_64 = 12;
+const gridNote = (stored: number) => stored + APS_NOTE0 + 9 + WAVE_64;
 
 describe('AProSys editable grid', () => {
   const song = parseAProSysFile(load(), 'action.aps');

@@ -30,6 +30,23 @@ Ledger: OCTAVE-0-SIBLINGS-MEASURE (measurement for OCTAVE-0-SIBLINGS). Read-only
 - **Voodoo, Voodoo Supreme** (one parser, `voodooSupremeGrid.ts`): every voo8 voice loops AUDxLEN 0x10 = 32 bytes, so names go up 24. In silkworm, voices with LEN 64 words stream recorded samples and keep the period's name; the mode byte of command 0x88 (bit 0x20) tells them apart.
 - **MCMD** (`MCMDParser.ts`): 32-byte waves were named 2 octaves too low, 16-byte waves 3. Recorded samples keep the period's name, also those with a short loop at their end. A drum whose frequency sequence has the top bit set plays one fixed period whatever the cell holds; the key now plays that period.
 
+## Fixed 2026-12-23 (shortwaves2)
+
+- **CustomMade** (`CustomMadeParser.ts`): the name follows the instrument's wave. A looped, non-flat wave of 32 bytes goes up 24 semitones, 16 bytes 36, 8 bytes 48. One-shot samples and flat waves keep the period's name.
+- **AProSys** (`AProSysParser.ts`, `AProSysSynth.ts`): generated waves (record kind 3) go up by their length: 4 words 48, 8 words 36, 16 words 24, 32 words 12, 64 words 0. A whole looped sample (kind 0) follows the same rule. Kind 5 (only ppy and santymohl, instrument 12) keeps the period's name.
+- In both formats the key, a typed note, a shared cell and a saved song follow the name.
+- **MCMD conversion** (`OpenMPTExporter.ts`): MOD, XM, S3M and IT export now reads `relativeNote` and `fixedPeriod`. Error in cents before: MCMD to XM and S3M waves +3600, drum instrument 6 +1200, drum instrument 4 -6100; to MOD waves +2300, instrument 4 -7400, instrument 6 -1300; a plain MOD to XM, IT and S3M about +1215, to MOD about -103. After: at most 6 cents. `src/lib/export/modExport.ts` (`exportSongToMOD`) does not read the two fields and was not changed or measured.
+
+## Measured 2026-12-23, not changed (shortwaves2)
+
+Numbers are pitches as the period names them (1 = C-0, 25 = C-2), low..median..high. A 32-byte wave sounds 24 higher, 16 bytes 36, 64 bytes 12.
+
+- **PumaTracker**: liquid kids ins 4 (32 bytes) -9..6..23, ins 6 21..28..43, samples ins 7, 13, 14, 15 24..48. St-castle, all 32 bytes: ins 1-3 22..27..42, ins 5 27..39..46, ins 6-7 8..18..27, ins 8 39..44.
+- **Delta Music 1**: crusaders1, 32 bytes: ins 1 36..47, ins 2 1..29..41, ins 3-4 6..14..29, ins 5 and 7 26; sample ins 6 at 38. Triplex1: 32-byte waves 1..21..35, samples 30..47. Needs a rule per instrument.
+- **Fred Gray**: 16-byte waves. Blacklamp voice 1 11..30..44, voice 2 15..25..40, voice 3 -12..1..13. Eco -12..31, where ins 3 is a 376-byte loop at -12..2. Stargoose -12..47. Victoryroad -10..35. Eco shows that one shift for the format is wrong.
+- **Maniacs of Noise**: gyroscope ins 2 (64 bytes) 8..13..16, ins 1 29..44, ins 3 (16 bytes) 29..46, ins 4-12 (32 bytes) 17..23. Mysterworlds ins 12 (16 bytes) 14..28. Unreal flying (32 and 64 bytes) 6..45. Unreal level 2 ins 1 (32 bytes) -12, ins 2 (32 bytes) 27..46, the rest recorded samples. Conspiracy and dragonwars have only recorded samples. Needs a rule per instrument.
+- **SynTracker**: every wave is 32 bytes. Autumn 4..47 (bass -12..18), billich -10..45, glowing -12..44, grey -5..44, nuclear -5..44, relax -4..44. Curious thoughts goes below the lowest grid note, so its grid is not shown at all; the +24 names would let it show. Noname-tekkno has samples only.
+
 ## Left: PumaTracker (read 2026-12-23, nothing edited)
 
 Volume script C0 number >= 10 selects a built-in 32-byte wave; samples 0..9 loop whole when shorter than 0x50 words, longer ones play once. The name depends on the cell's instrument plus the order's instrument transpose. `PumaTrackerEncoder.ts`, `pumaTrackerTrack.ts` and `PumaTrackerExporter.ts` have neither the position nor the sound at hand, so they need that input first. About 14 test files touch it.

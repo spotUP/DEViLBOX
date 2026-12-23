@@ -1,10 +1,10 @@
 /**
  * DigiBooster Pro, PTM, TCB Tracker and Face The Music grids saved before 2026-12-23 name every note 12
  * (DBM, PTM) or 36 (TCB, FTM) semitones above the note the module plays; Delta Music 2 grids show the file's
- * period index (24 above the pitch), and Sound Control 3.x grids a guess that also dropped two notes of every octave;
- * Sonix SNX and TINY grids show the file's note number (11 above the pitch); GlueMon grids name the period, 24 below
+ * period index (24 above the period's name), then the period's name where a short wave sounds up to 48 higher, and Sound Control 3.x grids a guess that also dropped two notes of every octave;
+ * Sonix SNX and TINY grids and MaxTrax grids show the file's note number (11 above the pitch); GlueMon grids name the period, 24 below
  * the pitch its 32-byte waves sound; MCMD grids did the same for its 16- and 32-byte waves, and
- * Voodoo Supreme grids for its 32-byte synthesis voices. A saved song keeps its module
+ * Voodoo Supreme grids for its 32-byte synthesis voices, and Custom Made and AProSys grids for their 8- to 64-byte waves. A saved song keeps its module
  * bytes, so the old grid is told from a new one by comparing it with today's decode of those bytes: that
  * makes the step idempotent, and a grid that fits neither is left alone.
  */
@@ -16,13 +16,16 @@ import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
 import { isGlueMonFormat, parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
 import { isMcmdFormat, parseMcmdFile } from '@/lib/import/formats/MCMDParser';
+import { isAProSysModule, parseAProSysFile } from '@/lib/import/formats/AProSysParser';
+import { isCustomMadeFormat, readCustomMade } from '@/lib/import/formats/CustomMadeParser';
 import { parseVoodooSupremeSynthesizerFile } from '@/lib/import/formats/VoodooSupremeSynthesizerParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
-import { dm2ByteToNote } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { parseMaxTraxFile } from '@/lib/import/formats/MaxTraxParser';
+import { dm2ByteToNote, dm2WaveShift, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { encodeSoundControl3xCell, sc3xNoteToXm } from '@/engine/uade/encoders/SoundControlEncoder';
 import { GLUE_NOTE_SHIFT } from '@/engine/uade/encoders/GlueMonEncoder';
 import { gridToSonixNumber, sonixNumberToGrid } from '@/engine/uade/encoders/SonixMusicDriverEncoder';
-import { getCellFileOffset, type UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { getCellFileOffset, playedNoteOf, storedNoteFields, type UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { hashCell } from '@/lib/song/gridBaseline';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
@@ -39,6 +42,7 @@ export interface ModuleNoteBytes {
   soundControlFileData?: Bytes;
   sonixFileData?: Bytes;
   sonixSidecarFiles?: Array<{ path: string; data: ArrayBuffer }> | null;
+  maxTraxFileData?: Bytes;
 }
 
 interface SavedModule {
@@ -106,6 +110,40 @@ function savedMcmd(bytes: Uint8Array): SavedModule {
   };
 }
 
+/** Custom Made: the old grid named the period of a wave, today's names what is heard (relativeNote of its sampler). */
+function savedCustomMade(bytes: Uint8Array): SavedModule | null {
+  // shortcut: compares with the first tune; a song saved on another tune fits neither grid and is left alone.
+  const song = readCustomMade(bytes.slice().buffer, 'saved.cm', 0);
+  if (song.gridUnmatchedReason) return null;
+  const shiftOf = new Map(song.instruments.map((i) => [i.id, -(i.metadata?.modPlayback?.relativeNote ?? 0)]));
+  const by = (note: number, semitones: number) => {
+    const pitch = noteValueToPitch(note);
+    return pitch === null ? note : pitchToNoteValue(pitch + semitones);
+  };
+  const shiftAt = (p: number, c: number, r: number) => shiftOf.get(song.patterns[p]?.channels[c]?.rows[r]?.instrument ?? 0) ?? 0;
+  return {
+    song,
+    oldNote: (p, c, r) => by(noteAt(song, p, c, r), -shiftAt(p, c, r)),
+    move: (note, cell, p, c, r) => by(note, noteAt(song, p, c, r) ? shiftAt(p, c, r) : shiftOf.get(cell.instrument ?? 0) ?? 0),
+    lowOctave: true,
+    retune: true,
+  };
+}
+/** AProSys: the old grid named the period of a wave. */
+function savedAProSys(bytes: Uint8Array): SavedModule {
+  const parse = (waveNames: boolean) => parseAProSysFile(bytes.slice().buffer, 'saved.aps', waveNames);
+  const [song, old] = [parse(true), parse(false)];
+  const [layout, oldLayout] = [song, old].map((s) => s.uadePatternLayout as UADEPatternLayout);
+  return {
+    song,
+    oldNote: (p, c, r) => noteAt(old, p, c, r),
+    move: (note, cell, p, c, r) => {
+      const stored = storedNoteFields(oldLayout, p, r, c, note, cell.instrument || undefined);
+      return (stored && playedNoteOf(layout, p, r, c, stored, cell.instrument || undefined)) ?? note;
+    },
+    retune: true,
+  };
+}
 /** Voodoo Supreme before 2026-12-23: the period's name, without the wave the voice loops (`transpose` of the note's record). */
 function savedVoodoo(bytes: Uint8Array): SavedModule | null {
   const song = parseVoodooSupremeSynthesizerFile(bytes.slice().buffer as ArrayBuffer, 'saved.vss');
@@ -125,6 +163,23 @@ function savedVoodoo(bytes: Uint8Array): SavedModule | null {
   };
 }
 
+/** Delta Music 2: the grid showed the file's period index, then the name of its period; today's names are the pitch heard. */
+function savedDm2(bytes: Uint8Array, patterns: Pattern[]): SavedModule | null {
+  const song = parseDeltaMusic2File(bytes, 'saved.dm2');
+  if (!song) return null;
+  const waves = new Map(song.instruments.map((i) => [i.id, dm2WaveShift(i.deltaMusic2)]));
+  const saved = (name: (byte: number) => number, toByte: (note: number) => number, lowOctave: boolean): SavedModule => ({
+    ...byByte(song, bytes, name, (n) => n),
+    move: (n, cell) => dm2ByteToNote(toByte(n), waves.get(cell.instrument || 1)) || n,
+    lowOctave,
+  });
+  const fits = (s: SavedModule) => patterns.reduce((sum, p, pi) => sum + p.channels.reduce((n, ch, c) => n + ch.rows.filter((cell, r) =>
+    cell.note !== 0 && cell.note === s.oldNote(pi, c, r) && cell.note !== noteAt(song, pi, c, r)).length, 0), 0);
+  const index = saved((b) => Math.min(96, b), (n) => n, false);
+  const period = saved((b) => dm2ByteToNote(b), (n) => noteToDm2Byte(n), true);
+  return fits(index) > fits(period) ? index : period;
+}
+
 /** Sound Control 3.x before 2026-12-23: ten slots spread over twelve semitones, slots 10 and 11 shown as no note. */
 function oldSc3xName(byte: number): number {
   const octave = byte >> 4, slot = byte & 0x0f;
@@ -138,12 +193,10 @@ function oldSc3xByte(note: number): number {
 }
 
 /** The saved module and its old names; null for every other song. */
-function decodeSaved(engine: ModuleNoteBytes): SavedModule | null {
+function decodeSaved(engine: ModuleNoteBytes, patterns: Pattern[]): SavedModule | null {
   try {
     if (engine.deltaMusic2FileData) {
-      const bytes = new Uint8Array(engine.deltaMusic2FileData).slice();
-      const song = parseDeltaMusic2File(bytes, 'saved.dm2');
-      return song && byByte(song, bytes, (b) => Math.min(96, b), dm2ByteToNote);
+      return savedDm2(new Uint8Array(engine.deltaMusic2FileData).slice(), patterns);
     }
     if (engine.soundControlFileData) {
       const bytes = new Uint8Array(engine.soundControlFileData).slice();
@@ -163,6 +216,11 @@ function decodeSaved(engine: ModuleNoteBytes): SavedModule | null {
         move: sonixNumberToGrid,
       };
     }
+    if (engine.maxTraxFileData) {
+      const song = parseMaxTraxFile(new Uint8Array(engine.maxTraxFileData).slice().buffer, 'saved.mxtx');
+      // Numbers above B-7 are named B-7, for the file's notes and for typed ones.
+      return { ...shifted(song, 11), move: sonixNumberToGrid, retune: true };
+    }
   } catch (e) {
     console.warn('[migration] saved module not readable, note names kept as saved', e);
     return null;
@@ -181,6 +239,8 @@ function decodeSaved(engine: ModuleNoteBytes): SavedModule | null {
       }
       if (isGlueMonFormat(bytes)) return shifted(parseGlueMonFile(bytes.buffer, 'saved.glue'), -GLUE_NOTE_SHIFT);
       if (isMcmdFormat(bytes)) return savedMcmd(bytes);
+      if (isAProSysModule(bytes)) return savedAProSys(bytes);
+      if (isCustomMadeFormat(bytes.buffer)) return savedCustomMade(bytes);
       const voodoo = savedVoodoo(bytes);
       if (voodoo) return voodoo;
       if (isPTMFormat(bytes.buffer)) return shifted(decodePTM(bytes.buffer, 'saved.ptm'), 12);
@@ -224,10 +284,19 @@ function migrateDm2Speeds(patterns: Pattern[], song: TrackerSong, baseline?: num
 export function migrateModuleNoteNames(
   patterns: Pattern[], instruments: InstrumentConfig[], engine: ModuleNoteBytes, baseline?: number[][] | null,
 ): void {
-  const decoded = decodeSaved(engine);
+  const decoded = decodeSaved(engine, patterns);
   if (!decoded) return;
   const { song, oldNote, move } = decoded;
-  if (engine.deltaMusic2FileData) migrateDm2Speeds(patterns, song, baseline);
+  if (engine.deltaMusic2FileData) {
+    migrateDm2Speeds(patterns, song, baseline);
+    // Instruments saved before the wave names carry no wave length, which a key needs to match the grid.
+    for (const inst of instruments) {
+      const fresh = song.instruments.find((i) => i.id === inst.id);
+      if (inst.synthType !== 'DeltaMusic2Synth' || !inst.deltaMusic2 || inst.deltaMusic2.waveLength !== undefined || !fresh?.deltaMusic2?.waveLength) continue;
+      inst.deltaMusic2.waveLength = fresh.deltaMusic2.waveLength;
+      if (inst.metadata?.modPlayback && fresh.metadata?.modPlayback) inst.metadata.modPlayback = fresh.metadata.modPlayback;
+    }
+  }
 
   let old = 0, named = 0;
   patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
@@ -255,6 +324,11 @@ export function migrateModuleNoteNames(
       const was = oldNote(pi, c, r);
       const fresh = noteAt(song, pi, c, r);
       if (was !== 0 && kept === was) cell.note = fresh;
+      // MaxTrax: a key-off (no instrument) hid the note that starts on its row.
+      else if (engine.maxTraxFileData && kept === 97 && !cell.instrument && isPitchedNote(fresh)) {
+        const { note, instrument, volume } = song.patterns[pi].channels[c].rows[r];
+        Object.assign(cell, { note, instrument, volume });
+      }
       // A note the old code did not show. It showed its instrument, so a cell without it was cleared by the user.
       else if (was === 0 && kept === 0) {
         if (isPitchedNote(fresh) && cell.instrument > 0 && cell.instrument === song.patterns[pi].channels[c].rows[r].instrument) cell.note = fresh;

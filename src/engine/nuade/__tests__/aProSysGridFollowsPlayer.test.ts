@@ -21,6 +21,8 @@ const RATE = 48000;
 const STEP = 960; // 20 ms, one player tick
 const TICK_HZ = 709379 / 14187; // the CIA timer period nearest below 50 Hz
 const LIMIT = RATE * 3600;
+/** Semitones a one-cycle wave of so many words sounds above its period's name (3546895 / (period * bytes) Hz). */
+const WAVE_SEMITONES: Record<number, number> = { 4: 48, 8: 36, 16: 24, 32: 12 };
 const PERIODS = 48; // the player's period table (aprosys_voice.c k_periods, C-1 to B-4)
 
 describe('AProSys: the grid is where the player is', () => {
@@ -30,6 +32,11 @@ describe('AProSys: the grid is where the player is', () => {
     const bytes = new Uint8Array(readFileSync(join(DIR, path)));
     const name = path.split('/').pop()!;
     const song = parseAProSysFile(bytes.slice().buffer, name);
+    const plain = parseAProSysFile(bytes.slice().buffer, name, false); // every note by its period's index
+    // The player reads instruments and sample records past the end of their section on in the module.
+    const sections: number[] = [];
+    for (let i = 0, at = 8; i < 9; i++) { sections.push(at + 4); at += 4 + new DataView(bytes.buffer).getUint32(at); }
+    const [instrumentsAt, recordsAt] = [sections[4]!, sections[6]!];
     const follow = new GridFollow();
     const grid = songTickGrid(song);
     follow.setGrid(grid);
@@ -73,9 +80,17 @@ describe('AProSys: the grid is where the player is', () => {
         const instrument = cell.instrument - 1 + song.uadePatternLayout!.playInstrumentTranspose!(pattern, at.row, c);
         // The player names the period it starts (nuade numbers C-1 as 0). A note past its table sounds the 68k player's
         // own data read as a period (aps_period_lookup), so there only the instrument can be compared.
-        const sameNote = cell.note - 1 >= PERIODS || v.note === cell.note - 1;
+        // The cell names the pitch heard: a generated wave (record kind 3) sounds octaves above its period's name.
+        const stored = song.uadePatternLayout!.getCellFileOffset!(pattern, at.row, c);
+        const record = recordsAt + (bytes[instrumentsAt + instrument * 26]! + (bytes[stored + 2]! & 0x80 ? bytes[stored + 1]! : 0)) * 6;
+        const kind = bytes[record]! >> 4;
+        const words = kind === 3 ? bytes[record + 3]! : kind === 0 ? bytes[record + 4]! * 256 + bytes[record + 5]! : 0;
+        const index = plain.patterns[pattern]!.channels[c]!.rows[at.row]!.note - 1;
+        const named = index + 1 + (index < PERIODS ? WAVE_SEMITONES[words] ?? 0 : 0);
+        if (cell.note !== named && wrong.length < 5) wrong.push(`${now} channel ${c + 1}: grid ${cell.note}, heard ${named}`);
+        const sameNote = index >= PERIODS || v.note === index;
         if ((!sameNote || v.instrument !== instrument) && wrong.length < 5) {
-          wrong.push(`${now} channel ${c + 1}: player note ${v.note} instrument ${v.instrument}, grid note ${cell.note - 1} instrument ${instrument}`);
+          wrong.push(`${now} channel ${c + 1}: player note ${v.note} instrument ${v.instrument}, grid note ${index} instrument ${instrument}`);
         }
       });
     }

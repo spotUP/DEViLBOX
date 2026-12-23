@@ -28,7 +28,8 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Sonic Arranger (`SonicArrangerParser.ts`) | position note transpose | typed note |
 | InStereo 1.0 / 2.0 | position noteTranspose (IS2: unless the line sets disableNoteTranspose) | typed note |
 | Synthesis, Digital Mugician | position transpose | typed note |
-| Delta Music 1 / 2 | track transpose (DM1 in period-index steps) | typed note |
+| Delta Music 1 | track transpose (in period-index steps) | typed note |
+| Delta Music 2 | track transpose | typed note; a synth instrument's notes carry the pitch its looped wave sounds (`dm2WaveShift`), a sample's the period's name |
 | Sawteeth | part transpose | typed note |
 | PreTracker | position transpose | typed note |
 | PumaTracker | position noteTranspose | typed note |

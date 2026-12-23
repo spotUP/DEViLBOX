@@ -83,7 +83,7 @@ export async function populatePatternsFromChipRAM(
         cellsDecoded++;
         // decodeCell gives the stored note; the grid shows the played note (a rest, 97, has no transpose).
         if (transposesNotes(layout) && cell.note > 0 && cell.note < 97) {
-          cell.note = playedNoteOf(layout, pat, row, ch, { note: cell.note }) ?? existingRow.note;
+          cell.note = playedNoteOf(layout, pat, row, ch, { note: cell.note }, cell.instrument || undefined) ?? existingRow.note;
         }
 
         if (cell.note > 0 || cell.instrument > 0 || cell.effTyp > 0) {

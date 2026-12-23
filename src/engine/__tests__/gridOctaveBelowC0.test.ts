@@ -145,9 +145,9 @@ describe('the octave below C-0', () => {
 
 describe('formats whose player has that octave save a song that uses it', () => {
   it.each([
-    ['Delta Music 2', 'delta-music-2/anthrox_intro.dm2'],
-    ['Voodoo Supreme', 'voodoo/voo8.vss'],
-  ])('%s: unedited byte for byte, and a low note raised one step is there after a reload', async (_label, file) => {
+    ['Delta Music 2 (sample)', 'delta-music-2/anthrox_intro.dm2', 37, 5],
+    ['Voodoo Supreme (32-byte wave)', 'voodoo/voo8.vss', 24, 2],
+  ])('%s: unedited byte for byte, and a low note typed, then raised one step, is there after a reload', async (_label, file, note, instrument) => {
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
     const { baselineOf, setGridBaseline } = await import('@/lib/song/gridBaseline');
@@ -157,16 +157,21 @@ describe('formats whose player has that octave save a song that uses it', () => 
     setGridBaseline(baselineOf(song.patterns)); // as applySong does; the layout writers save only edited cells
     expect(Buffer.compare((await exportNativeSong(song))!.data, bytes)).toBe(0);
 
-    // Every cell with that note, so the cells that play one stored note several times agree.
+    // The songs hold no note below C-0 since short waves are named by the pitch heard, so one is typed over a note they hold:
+    // every cell with that note and instrument, so the cells that play one stored note several times agree.
     const cells = (p: typeof song.patterns) => p.flatMap((q) => q.channels.flatMap((c) => c.rows));
-    const low = cells(song.patterns).map((c) => c.note).find((n) => isLowOctaveNote(n) && n < -1)!;
-    const raised = cells(song.patterns).filter((c) => c.note === low);
-    expect(raised.length).toBeGreaterThan(0);
-    for (const c of raised) c.note = low + 1;
-    const out = (await exportNativeSong(song))!;
-    expect(Buffer.compare(out.data, bytes)).not.toBe(0);
-    const again = await load(out.data) as typeof song;
-    expect(cells(again.patterns).map((c) => c.note)).toEqual(cells(song.patterns).map((c) => c.note));
+    const typed = cells(song.patterns).filter((c) => c.note === note && c.instrument === instrument);
+    expect(typed.length).toBeGreaterThan(0);
+    let before: Uint8Array = bytes;
+    for (const low of [-3, -2]) {
+      expect(isLowOctaveNote(low)).toBe(true);
+      for (const c of typed) c.note = low;
+      const out = (await exportNativeSong(song))!;
+      expect(Buffer.compare(out.data, before)).not.toBe(0);
+      const again = await load(out.data) as typeof song;
+      expect(cells(again.patterns).map((c) => c.note)).toEqual(cells(song.patterns).map((c) => c.note));
+      before = out.data;
+    }
     setGridBaseline(null);
   });
 });

@@ -12,10 +12,12 @@ import { parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
 import { parseVoodooSupremeSynthesizerFile } from '@/lib/import/formats/VoodooSupremeSynthesizerParser';
 import { parseMcmdFile } from '@/lib/import/formats/MCMDParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
+import { parseMaxTraxFile } from '@/lib/import/formats/MaxTraxParser';
 import { decodePTM } from '@/lib/import/formats/PTMParser';
 import { decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
 import { baselineOf, hashCell } from '@/lib/song/gridBaseline';
 import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import { dm2ByteToNote } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { migrateModuleNoteNames, type ModuleNoteBytes } from '../moduleNoteNames';
 
 /** The name the code before 2026-12-23 gave a Sound Control 3.x byte. */
@@ -46,6 +48,9 @@ const CASES: [string, number | ((byte: number) => number), (b: ArrayBuffer) => T
   ['voodoo/voo8.vss', -24, (b) => parseVoodooSupremeSynthesizerFile(b, 'x.vss')], // every voice loops a 32-byte wave
   ['mcmd/ep-trmonsterbusiness.mcmd', oldMcmd, (b) => parseMcmdFile(b, 'x.mcmd')],
   ['mcmd/Zymox/ep-bbsintro91.mcmd', oldMcmd, (b) => parseMcmdFile(b, 'x.mcmd')],
+  ['maxtrax/antmusic.mxtx', 11, (b) => parseMaxTraxFile(b, 'x.mxtx')],
+  // The period's name, as the grid showed it for a few hours on 2026-12-23.
+  ['delta-music-2/anthrox_intro.dm2', (byte) => dm2ByteToNote(byte), (b) => parseDeltaMusic2File(new Uint8Array(b), 'x.dm2')],
 ];
 
 function load([file, shift, parse]: (typeof CASES)[number]) {
@@ -123,6 +128,17 @@ describe('a saved DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Contr
   });
 });
 
+it('MaxTrax: a note the old grid hid behind the key-off of the note before it comes back unedited', () => {
+  const s = load(CASES.find(([file]) => file.startsWith('maxtrax/'))!);
+  const { p, c, r, cell } = firstNote(s.patterns);
+  Object.assign(cell, { note: 97, instrument: 0, volume: 0 });
+  const flat = s.patterns[p].channels.slice(0, c).reduce((n, ch) => n + ch.rows.length, 0) + r;
+  s.baseline[p][flat] = hashCell(cell);
+  migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+  expect(s.patterns).toEqual(s.song.patterns);
+  expect(s.baseline).toEqual(baselineOf(s.song.patterns));
+});
+
 describe('Delta Music 2 and Sound Control 3.x', () => {
   const DM2 = CASES[5], SC = CASES[7];
 
@@ -162,6 +178,15 @@ describe('Delta Music 2 and Sound Control 3.x', () => {
       expect(s.patterns).toEqual(s.song.patterns);
     }
     expect(baselineOf(s.patterns).flat().filter((h, i) => h !== baseline.flat()[i])).toHaveLength(1);
+  });
+
+  it('Delta Music 2: a grid of period names, and instruments saved without a wave length', () => {
+    const s = load(['delta-music-2/asperity megademo 3.dm2', (byte) => dm2ByteToNote(byte), DM2[2]]);
+    expect(s.patterns).not.toEqual(s.song.patterns);
+    for (const i of s.instruments) delete i.deltaMusic2?.waveLength;
+    migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+    expect(s.patterns).toEqual(s.song.patterns);
+    expect(s.instruments.map((i) => i.deltaMusic2?.waveLength)).toEqual(s.song.instruments.map((i) => i.deltaMusic2?.waveLength));
   });
 
   it('Delta Music 2 waveforms get the rate of a fresh load', () => {

@@ -1,5 +1,6 @@
 /**
- * Delta Music 2 and Sound Control 3.x grids name each note byte by the period the replayer plays for it
+ * Delta Music 2 and Sound Control 3.x grids name each note byte by the period the replayer plays for it, and
+ * Delta Music 2 synth instruments, which loop a short wave, by the pitch heard (DM2-NOTE-NAMES)
  * (KEYBOARD-OCTAVE-NO-ORACLE, 2026-12-23). Delta Music 2 showed the raw table index, two octaves high; Sound Control 3.x
  * a guess of ten notes to the octave, up to three octaves high, that showed slots 10 and 11 as no note at all.
  */
@@ -8,13 +9,15 @@ import { readFileSync } from 'node:fs';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types/tracker';
 import { openUade, PaulaNoteOns, PaulaSession } from '@/engine/__tests__/gridOracle';
-import { dm2ByteToNote, encodeDeltaMusic2Cell, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
+import { dm2ByteToNote, dm2WaveShift, encodeDeltaMusic2Cell, noteToDm2Byte } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { encodeSoundControl3xCell, sc3xNoteToXm, xmToSc3xNote } from '@/engine/uade/encoders/SoundControlEncoder';
 import { dm2NoteForKey } from '@/engine/deltamusic2/dm2KeyNote';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { exportDeltaMusic2 } from '@/lib/export/DeltaMusic2Exporter';
 import { exportSoundControl } from '@/lib/export/SoundControlExporter';
-import { NOTE_LOWEST, noteValueToMidi } from '@/lib/tracker/noteValue';
+import { freqToMidi } from '@/engine/mame/MAMEPitchUtils';
+import { AMIGA_PAL_FREQUENCY } from '@/engine/replayer/PeriodTables';
+import { NOTE_LOWEST, noteValueName, noteValueToMidi } from '@/lib/tracker/noteValue';
 import { parseDeltaMusic2File } from '../DeltaMusic2Parser';
 import { parseSoundControlFile } from '../SoundControlParser';
 
@@ -38,26 +41,55 @@ function shownNotes(song: TrackerSong, bytes: Uint8Array): Map<number, number> {
 describe('Delta Music 2', () => {
   const periodOf = (bytes: Uint8Array, index: number) => (bytes[0xae2 + index * 2] << 8) | bytes[0xae3 + index * 2];
 
-  it.each(DM2)('%s: every note is named after its period in the module', (f) => {
+  it.each(DM2)('%s: a sample note is named after its period, a wave note after the pitch heard, and its key plays it', async (f) => {
     const bytes = read(f);
     expect(periodOf(bytes, 49)).toBe(428);
-    const shown = shownNotes(parseDeltaMusic2File(bytes, f)!, bytes);
-    expect(shown.size).toBeGreaterThan(10);
-    for (const [byte, note] of shown) expect(note, `byte ${byte}`).toBe(periodToGridNote(periodOf(bytes, byte)) || NOTE_LOWEST);
+    const song = parseDeltaMusic2File(bytes, f)!;
+    let waves = 0, samples = 0;
+    song.patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+      const at = song.uadePatternLayout!.getCellFileOffset!(pi, r, c);
+      if (at < 0 || bytes[at] === 0) return;
+      const inst = song.instruments[bytes[at + 1]], head = inst.uadeChipRam!.instrBase;
+      const period = periodOf(bytes, bytes[at]), loop = ((bytes[head] << 8) | bytes[head + 1]) * 2;
+      const where = `position ${pi} channel ${c} row ${r}, instrument ${cell.instrument}`;
+      if (bytes[head + 38] === 0xff || loop < 8) {
+        samples++;
+        expect(cell.note, where).toBe(periodToGridNote(period));
+      } else {
+        waves++;
+        expect(noteValueToMidi(cell.note), where).toBe(Math.round(freqToMidi(AMIGA_PAL_FREQUENCY / (period * loop))));
+      }
+      expect(dm2NoteForKey(noteValueToMidi(cell.note)!, dm2WaveShift(inst.deltaMusic2)), where).toBe(bytes[at]);
+    })));
+    expect(waves).toBeGreaterThan(50);
+    expect(samples).toBeGreaterThan(0);
+    expect(new Uint8Array(await (await exportDeltaMusic2(song)).data.arrayBuffer())).toEqual(bytes);
     expect([dm2ByteToNote(49), dm2ByteToNote(25), dm2ByteToNote(0)]).toEqual([25, 1, 0]);
+  });
+
+  it('anthrox_intro.dm2 shows no note in the octave below C-0 ("c+1")', () => {
+    const names = parseDeltaMusic2File(read(DM2[0]), 'x.dm2')!.patterns.map((p) => p.channels.map((ch) => ch.rows.filter((c) => c.note !== 0).map((c) => noteValueName(c.note))));
+    const bass = new Set(names.flatMap((p) => p[0]));
+    console.log('[dm2] names per channel', [0, 1, 2, 3].map((c) => [...new Set(names.flatMap((p) => p[c]))].join(' ')));
+    expect(bass).toEqual(new Set(['A-1', 'A#1', 'C-2', 'D-2', 'C-3']));
+    expect(names.flat(2).filter((n) => /^[a-z]/.test(n ?? ''))).toEqual([]);
   });
 
   it('every byte survives an edit beside it, every grid note comes back, a note past the table is refused', () => {
     for (let b = 0; b <= 84; b++) expect(encodeDeltaMusic2Cell(cellOf(dm2ByteToNote(b)), Uint8Array.of(b, 0, 0, 0))[0]).toBe(b);
     for (let b = 13; b <= 84; b++) expect(noteToDm2Byte(dm2ByteToNote(b))).toBe(b);
     const layout = parseDeltaMusic2File(read(DM2[0]), 'x.dm2')!.uadePatternLayout!;
-    expect(layout.storeNote!(0, 0, 0, 60)).toEqual({ note: 60 });
-    for (const note of [61, 96, 97]) expect(layout.storeNote!(0, 0, 0, note), `note ${note}`).toBeNull();
+    // Instrument 2 loops 16 bytes (36 semitones up), instrument 5 is a sample.
+    const refusal = (note: number, instrument: number) => layout.effectPatches!(0, 0, 0, { ...cellOf(note), instrument }).refusal ?? null;
+    for (const [note, instrument] of [[60, 5], [96, 2], [13, 2]]) expect(refusal(note, instrument), `note ${note}`).toBeNull();
+    for (const [note, instrument] of [[61, 5], [96, 5], [97, 5], [97, 2], [12, 2]]) expect(refusal(note, instrument), `note ${note}`).toMatch(/Delta Music 2 player has no/);
+    expect(layout.encodeCell({ ...cellOf(25), instrument: 2 })[0]).toBe(13);
+    expect(layout.encodeCell({ ...cellOf(25), instrument: 5 })[0]).toBe(49);
   });
 
   it('a key plays the byte the grid stores for it', () => {
     for (const note of [NOTE_LOWEST, 1, 25, 60]) expect(dm2NoteForKey(noteValueToMidi(note)!)).toBe(noteToDm2Byte(note));
-    expect(dm2NoteForKey(107)).toBe(84);
+    expect([dm2NoteForKey(107), dm2NoteForKey(107, 36), dm2NoteForKey(0, 36), dm2NoteForKey(24 + 11 + 1, 36)]).toEqual([84, 84, 1, 13]);
   });
 
   it('a song written from the grid alone holds the same note bytes', async () => {

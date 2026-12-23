@@ -55,7 +55,7 @@ ahx/aces_high.ahx | 3
 amc/krymini jingle 1.amc | 2
 amigaklang/JosSs-Cream.mod | 2
 anders-oland/hot.primemover_01 | 3
-AProSys/Petter A. Urkedal/cliffs.aps | 2
+AProSys/Petter A. Urkedal/cliffs.aps | 3
 art-and-magic/agony-level1.aam | 3
 art-of-noise/action_section.aon | 3
 ashley-hogg/ash.nobby the aardvark | 2
@@ -75,7 +75,7 @@ composer-667/speed fighter.667 | 5
 composer-669/fonetag.669 | 5
 composer-670-cdfm/amnesia_credits.c67 | 3
 core-design/dynamite dux.core | 1
-custommade/battle squadron hiscore.cm | 1
+custommade/battle squadron hiscore.cm | 3
 dave-lowe/- unknown/californiagames2.dl | 2
 david-hanney/tearaway thomas unused.dh | 2
 david-whittaker/apb.dw | 2
@@ -324,7 +324,6 @@ voices8 td3 snevenTracker gsf atariSequence
 
 /** Samplers whose key and cell pitch still differ, each with its open cause. */
 const PITCH_OPEN = new Set([
-  'maxtrax', // notes named above the period range
   'digital-tracker-dtm', // instrument 14, above the period table
 ]);
 

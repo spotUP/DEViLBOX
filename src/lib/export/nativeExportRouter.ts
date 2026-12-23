@@ -807,7 +807,7 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   // SynTracker (synTrackerNoteByte looks the note up in the player's period table, which holds that whole octave), and
   // GlueMon (glueMonNoteToByte writes the index into the player's period table, which starts at C-1, and refuses a lower note by cell), and
   // Jesper Olsen (joEdit and joOldEdit write that same kind of index; the table reaches four octaves below), and
-  // Delta Music 2 (noteToDm2Byte adds the player's two octaves back, so stored byte 13 is the note c_1), and
+  // Delta Music 2 (noteToDm2Byte finds the note's index in the player's period table for the cell's instrument; a sample's byte 13 is the note c_1), and
   // Voodoo Supreme (voodooByteFor looks the note up in the player's period table).
   // The project file (.dbx) stores the grid as it is. Every other native writer would drop such a note or write it an octave off: refuse the song instead.
   const exporter = NATIVE_EXPORTERS.find((e) => e.matches(song));
