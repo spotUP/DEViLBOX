@@ -148,6 +148,14 @@ export function padReadout(slot: PadSlot, x: number, y: number): string {
   return `${program.x.label} ${formatAxis(program.x, v[program.x.param])}, ${program.y.label} ${formatAxis(program.y, v[program.y.param])}`;
 }
 
+/** "Cutoff 155 Hz": what a slot does at a place along one direction of the pad (0..1 from left, or from the bottom). */
+export function padZoneText(slot: PadSlot, along: 'x' | 'y', t: number): string {
+  const program = getPadProgram(slot.program);
+  if (!program) return '';
+  const axis = (along === 'x') !== (slot.axes === 'swap') ? program.x : program.y;
+  return `${axis.label} ${formatAxis(axis, padValues(program, slot.axes, t, t)[axis.param])}`;
+}
+
 /** What the beat looper is told for a set of values at a tempo. */
 export function looperSettings(program: PadProgram, values: Record<string, number>, bpm: number):
   { mode: 'loop' | 'tape'; seconds: number; dir: number; speed: number; glide: number } {

@@ -93,7 +93,8 @@ describe('effect pad bar', () => {
     expect(status()).toBe('Playing');
     expect(screen.getByTestId('pad-layer')).toBeTruthy();
     expect(screen.getByTestId('pad-readout').textContent).toContain('Stutter');
-    keyDown(); // auto-repeat changes nothing
+    fireEvent.keyDown(window, { key: DEFAULT_PAD_KEY, code: 'Backquote', repeat: true });
+    expect(state().touch).not.toBeNull(); // auto-repeat changes nothing
     keyUp();
     expect(state().touch).toBeNull();
     expect(screen.queryByTestId('pad-layer')).toBeNull();
@@ -172,6 +173,68 @@ describe('effect pad bar', () => {
     expect(state().touch).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close pad' }));
     expect(screen.queryByTestId('pad-layer')).toBeNull();
+  });
+
+  const escape = () => fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape' });
+
+  it('Escape ends a stuck key, a held effect and the touch layer', () => {
+    render(<XyPadBar />);
+    keyDown();
+    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    escape(); // key still down, Hold on
+    expect(state()).toMatchObject({ touch: null, hold: false });
+    expect(screen.queryByTestId('pad-layer')).toBeNull();
+    fireEvent.keyDown(window, { key: DEFAULT_PAD_KEY, code: 'Backquote', repeat: true });
+    expect(state().touch).toBeNull(); // the key's auto-repeat does not start it again
+    keyUp();
+
+    keyDown();
+    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    keyUp();
+    expect(status()).toBe('Held');
+    escape();
+    expect(status()).toBe('Dry');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Touch pad' }));
+    escape();
+    expect(screen.queryByTestId('pad-layer')).toBeNull();
+  });
+
+  it('a lost key release never traps the pointer: Close pad, Command and a second press all end it', () => {
+    render(<XyPadBar />);
+    const ways = [
+      () => fireEvent.click(screen.getByRole('button', { name: 'Close pad' })),
+      () => fireEvent.keyDown(window, { key: 'Meta', code: 'MetaLeft' }),
+      () => keyDown(),
+    ];
+    for (const end of ways) {
+      keyDown();
+      expect(screen.getByTestId('pad-layer')).toBeTruthy();
+      end(); // no key release before it
+      expect(state().touch).toBeNull();
+      expect(screen.queryByTestId('pad-layer')).toBeNull();
+    }
+  });
+
+  it('labels each zone with what the switched-on slots do there', () => {
+    render(<XyPadBar />); // Stutter and Low pass filter are on
+    keyDown();
+    const text = (id: string) => screen.getByTestId(id).textContent;
+    expect(text('pad-column-0')).toContain('1 Stutter: Length 1/32');
+    expect(text('pad-column-3')).toContain('1 Stutter: Length 1/4');
+    expect(text('pad-column-0')).toContain('2 Low pass filter: Cutoff 155 Hz');
+    expect(text('pad-row-0')).toContain('Pitch 1.13 x');
+    expect(text('pad-column-0')).not.toContain('Dub echo');
+    state().setSlot(0, { axes: 'swap' });
+    keyUp();
+    keyDown();
+    expect(text('pad-row-3')).toContain('Length 1/4');
+    keyUp();
+  });
+
+  it('Escape reaches the view while the pad is idle', () => {
+    render(<XyPadBar />);
+    expect(escape()).toBe(true);
   });
 
   it('closing the bar during a touch ends the touch', () => {

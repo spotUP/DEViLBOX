@@ -4,7 +4,7 @@
  * over the whole window is the pad: left to right is X, bottom to top is Y.
  * State is useXyPadStore; the sound follows it in src/engine/xypad/padSession.ts.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GripVertical, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
@@ -17,7 +17,7 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
 import { startPadSession } from '@/engine/xypad/padSession';
-import { PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, getPadProgram, padReadout, type PadAxes } from '@/lib/xypad/padPrograms';
+import { PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, getPadProgram, padReadout, padZoneText, type PadAxes, type PadSlot } from '@/lib/xypad/padPrograms';
 
 const SELECT_CLASS = 'h-6 bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded hover:bg-dark-bgHover';
 const INPUT_CLASS = 'h-6 w-28 px-1.5 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] focus:outline-none focus:ring-1 focus:ring-accent-primary';
@@ -42,12 +42,18 @@ const isTextField = (target: EventTarget | null): boolean =>
 /**
  * The pad key: down starts the effect where the pointer is, up ends it. Typed in a text field the
  * key stays text. Losing the window (or a key release that never arrives with it) ends the touch.
- * Returns true while the key is down.
+ * A Mac sends no key release while Command is down, so Command ends it, and so does pressing the key
+ * again. Escape and the returned `close` always end the pad, Hold and the touch layer included.
  */
-function usePadKey(): boolean {
+function usePadKey(): { down: boolean; close: () => void } {
   const [down, setDown] = useState(false);
   const code = useRef<string | null>(null);
   const pointer = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+  const close = useCallback(() => {
+    code.current = null;
+    setDown(false);
+    useXyPadStore.getState().endTouch();
+  }, []);
   useEffect(() => {
     const end = () => {
       if (code.current === null) return;
@@ -56,12 +62,22 @@ function usePadKey(): boolean {
       useXyPadStore.getState().letGo();
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== useXyPadStore.getState().padKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      const pad = useXyPadStore.getState();
+      if (e.key === 'Escape' && (code.current !== null || pad.layer || pad.touch || pad.hold)) {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+        return;
+      }
+      if (e.key === 'Meta') { end(); return; }
+      if (e.key !== pad.padKey || e.ctrlKey || e.metaKey || e.altKey) return;
       if (code.current === null && isTextField(e.target)) return;
       // The key belongs to the pad: no view sees it, and auto-repeat does nothing.
       e.preventDefault();
       e.stopPropagation();
-      if (code.current !== null) return;
+      if (e.repeat) return;
+      // A second press while the first still counts as down: its release was lost.
+      if (code.current !== null) { end(); return; }
       code.current = e.code || e.key;
       const at = padPosition(pointer.current.x, pointer.current.y);
       useXyPadStore.getState().touchAt(at.x, at.y);
@@ -85,13 +101,41 @@ function usePadKey(): boolean {
       document.removeEventListener('visibilitychange', onHidden);
       end();
     };
-  }, []);
-  return down;
+  }, [close]);
+  return { down, close };
 }
 
-/** The clear layer over the whole window while the pad is on. Takes all pointer input. */
-const PadLayer: React.FC<{ byKey: boolean }> = ({ byKey }) => {
-  const { slots, touch, hold, target, padKey, touchAt, letGo, setHold, setLayer } = useXyPadStore();
+const ZONES = 4;
+const ZONE_LABEL = 'absolute rounded border bg-dark-bgSecondary px-2 py-1 text-[11px]';
+
+/** Four columns and four rows over the window, each saying what every switched-on slot does there. */
+const PadZones: React.FC<{ slots: { slot: PadSlot; index: number }[]; at: { x: number; y: number } | null }> = ({ slots, at }) => {
+  const label = (along: 'x' | 'y', zone: number): React.ReactNode => slots.map(({ slot, index }) => (
+    <div key={index}>
+      <span className="text-text-secondary">{index + 1} {getPadProgram(slot.program)?.label}: </span>{padZoneText(slot, along, (zone + 0.5) / ZONES)}
+    </div>
+  ));
+  const border = (t: number | undefined, zone: number): string =>
+    t !== undefined && Math.min(ZONES - 1, Math.floor(t * ZONES)) === zone ? 'border-accent-primary' : 'border-dark-borderLight';
+  return (
+    <div data-testid="pad-zones" className="absolute inset-0 bg-dark-bg/50 pointer-events-none">
+      {Array.from({ length: ZONES }, (_, zone) => (
+        <React.Fragment key={zone}>
+          <div className="absolute top-0 bottom-0 border-r border-dark-borderLight" style={{ left: `${(zone * 100) / ZONES}%`, width: `${100 / ZONES}%` }}>
+            <div data-testid={`pad-column-${zone}`} className={`${ZONE_LABEL} ${border(at?.x, zone)} bottom-2 left-1/2 -translate-x-1/2 w-max max-w-[95%]`}>{label('x', zone)}</div>
+          </div>
+          <div className="absolute left-0 right-0 border-t border-dark-borderLight" style={{ bottom: `${(zone * 100) / ZONES}%`, height: `${100 / ZONES}%` }}>
+            <div data-testid={`pad-row-${zone}`} className={`${ZONE_LABEL} ${border(at?.y, zone)} top-2 left-2 max-w-[45%]`}>{label('y', zone)}</div>
+          </div>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};
+
+/** The layer over the whole window while the pad is on. Takes all pointer input. */
+const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, onClose }) => {
+  const { slots, touch, hold, target, padKey, touchAt, letGo, setHold } = useXyPadStore();
   const pressed = useRef(false);
   const steer = (e: React.PointerEvent) => { const p = padPosition(e.clientX, e.clientY); touchAt(p.x, p.y); };
   const release = () => { if (pressed.current) { pressed.current = false; letGo(); } };
@@ -115,6 +159,7 @@ const PadLayer: React.FC<{ byKey: boolean }> = ({ byKey }) => {
       onPointerUp={release}
       onPointerCancel={release}
     >
+      {onSlots.length > 0 && <PadZones slots={onSlots} at={touch} />}
       {touch && (
         <>
           <div className="absolute top-0 bottom-0 w-px bg-accent-primary pointer-events-none" style={{ left }} />
@@ -139,15 +184,9 @@ const PadLayer: React.FC<{ byKey: boolean }> = ({ byKey }) => {
         </div>
       )}
       <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded border border-dark-borderLight bg-dark-bgSecondary px-2 py-1 text-[11px]" onPointerDown={(e) => e.stopPropagation()}>
-        {byKey ? (
-          <span>Pad on. Click to switch Hold. Let go of {padKey} to end.</span>
-        ) : (
-          <>
-            <span>Pad on. Press and drag.</span>
-            <Button size="sm" variant={hold ? 'primary' : 'default'} aria-pressed={hold} className="font-normal" onClick={() => setHold(!hold)}>Hold</Button>
-            <Button size="sm" className="font-normal" onClick={() => setLayer(false)}>Close pad</Button>
-          </>
-        )}
+        <span>{byKey ? `Pad on. Click to switch Hold. Let go of ${padKey} to end, or press Escape.` : 'Pad on. Press and drag. Escape ends it.'}</span>
+        {!byKey && <Button size="sm" variant={hold ? 'primary' : 'default'} aria-pressed={hold} className="font-normal" onClick={() => setHold(!hold)}>Hold</Button>}
+        <Button size="sm" className="font-normal" onClick={onClose}>Close pad</Button>
       </div>
     </div>,
     document.body,
@@ -224,7 +263,7 @@ function useChannelProblem(target: string): string | null {
 const OpenBar: React.FC = () => {
   const { slots, target, hold, touch, layer, padKey, sets, error, setTarget, setHold, setLayer, saveSet, loadSet, setOpen, setError } = useXyPadStore();
   const channelCount = useMixerStore((s) => s.channels.length);
-  const keyDown = usePadKey();
+  const { down: keyDown, close } = usePadKey();
   const [setName, setSetName] = useState('');
   const [newName, setNewName] = useState('');
 
@@ -258,13 +297,13 @@ const OpenBar: React.FC = () => {
         <Button size="sm" className="font-normal" title="For touch screens: the same pad without the key" onClick={() => setLayer(true)}>Touch pad</Button>
         <span data-testid="pad-status" className="text-[11px] text-text-primary">{status}</span>
         {problem && <span role="status" data-testid="pad-problem" className="text-[11px] text-accent-warning">{problem}</span>}
-        <span className="text-[10px] text-text-secondary">Hold {padKey} and move the pointer. Limiter after slot 4.</span>
+        <span className="text-[10px] text-text-secondary">Hold {padKey} and move the pointer. Escape ends it, Hold included. Limiter after slot 4.</span>
         <Button variant="icon" size="icon" aria-label="Close effect pad" className="ml-auto" onClick={() => setOpen(false)}><X size={14} /></Button>
       </div>
       <div className="flex gap-1.5 overflow-x-auto [&>*]:w-[210px] [&>*]:shrink-0 md:grid md:grid-cols-2 md:overflow-visible md:[&>*]:w-auto lg:grid-cols-4">
         {slots.map((_, i) => <Slot key={i} index={i} />)}
       </div>
-      {(keyDown || layer) && <PadLayer byKey={keyDown} />}
+      {(keyDown || layer) && <PadLayer byKey={keyDown} onClose={close} />}
     </div>
   );
 };

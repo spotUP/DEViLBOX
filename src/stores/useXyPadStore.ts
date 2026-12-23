@@ -53,7 +53,7 @@ interface XyPadState {
   touchAt(x: number, y: number): void;
   /** The pointer, key or button let go. With Hold on the position stays. */
   letGo(): void;
-  /** Back to dry whatever Hold says. */
+  /** Back to dry whatever Hold says, the touch layer closed. */
   endTouch(): void;
 }
 
@@ -98,7 +98,7 @@ export const useXyPadStore = create<XyPadState>()(
       setError: (error) => set({ error }),
       touchAt: (x, y) => set({ pressed: true, touch: { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) } }),
       letGo: () => set(get().hold ? { pressed: false } : { pressed: false, touch: null }),
-      endTouch: () => set({ touch: null, pressed: false, hold: false }),
+      endTouch: () => set({ touch: null, pressed: false, hold: false, layer: false }),
     }),
     {
       name: 'devilbox-xypad-v1',
