@@ -128,7 +128,7 @@ unconfirmed whether the yardstick or the grid changed.
 | Jason Brooke | formats-jasonBrooke | C-bin | OPEN | UADE; binary only | JasonBrookeParser.ts:69 stub; ledger: tick-rebuilt scan grid scored 0.97 on ikari_warriors.jb | traceModuleReads; Paula 61/24/14/81 | L | W10 |
 | Jason Page | formats-jasonPage | C-src | OPEN | UADE | JasonPageParser.ts:477 stub; the flag is 'Load Failed' = companion SMP.virocop-14 not fetched (sweep plan open item), not a grid fault | amigasrc/wanted_team/JasonPage | M | W9 |
 | Jeroen Tel | formats-jeroenTel | C-src | OPEN | UADE (injectUADE) | JeroenTelParser.ts:482-647 track byte stream (Play_1 encoding); gVP 0.43/0.71/1.00/1.00 | UADE Paula + voice records; amigasrc/wanted_team/JeroenTel | M | W8 |
-| Jesper Olsen | formats-jesperOlsen | C-src | OPEN | UADE | JesperOlsenParser.ts:221 + jesperOlsenGrid.ts + JesperOlsenModule.ts (8ff7677a5: L/G songs decoded, Format 0 still scan, playhead + CI test open); gVP 0.61/0.74/0.36/0.34 | UADE Paula + voice records; research 2026-10-06_jesper-olsen-format.md | M | W6 |
+| Jesper Olsen | formats-jesperOlsen | C-src | OPEN | UADE | JesperOlsenParser.ts:221 + jesperOlsenGrid.ts + JesperOlsenModule.ts (8ff7677a5: L/G songs decoded; 2026-12-23: Format 0 (A2) decoded, L and A2 per-tick exact and G row-exact in jesperOlsenTickExactNuade.test.ts; open: G ticks, playhead, A1 and Format 1 without a song); gVP 0.61/0.74/0.36/0.34 | UADE Paula + voice records; research 2026-10-06_jesper-olsen-format.md | M | W6 |
 | Music Assembler | formats-musicAssembler | B | OPEN | MusicAssembler wasm (wasmEngineRegistry.ts:177); no position message | MusicAssemblerParser.ts:399 decodeTrack, patterns :767, per-byte blockRows | UADE (amigasrc/ma) + ma-wasm trace | M | W3 |
 | MusicLine Editor | formats-musicLine (empty, frozen, silent) | B | OPEN | MusicLine wasm (has onPosition) | MusicLineParser.ts:477 PARTs; parseMusicLineFile on harmonic disorder.ml gives 29 patterns / 402 notes (run 10-07), so the 'empty' fault is not the decoder: wiring or engine - unconfirmed | musicline-wasm trace; amigasrc/musicline_editor | L | W3 |
 | Rob Hubbard | formats-robHubbard | C-src | REVERIFY | UADE (injectUADE, AmigaFormatParsers.ts:506-513); robhubbard-wasm serves the keyboard voice only | RobHubbardParser.ts:415 decodeRHBlock + tick grid; gVP 1.00x4; no grid commit since 07-12 | UADE Paula; amigasrc/wanted_team/RobHubbard | S | W2 |
@@ -312,13 +312,13 @@ bar test first (revert check: it must fail on the old grid), then fix.
 - **U17 Anders Oland + Core Design (M).** Anders0landParser.ts:404, CoreDesignParser.ts:312 (stub);
   runner voice records from amigasrc/wanted_team/Anders0land and CoreDesign.
   Core Design half DONE 2026-12-21, checked by coreDesignTickExactNuade.test.ts (WALK). Anders Oland half unchanged.
-- **U18 Jesper Olsen finish (M).** Format 0 (guldkornsexpressen, routine inside the file) still scans;
+- **U18 Jesper Olsen finish (M).** 2026-12-23: Format 0 (A2) no longer scans, see the Jesper Olsen row above for what is open. Earlier text: Format 0 (guldkornsexpressen, routine inside the file) still scans;
   L playhead and the UADE CI test are open (8ff7677a5); gVP 0.61/0.74/0.36/0.34 says the L/G grid is
   not yet the walk. Test: jesperOlsenGridMatchesPlayer.test.ts.
 
 ### Wave 7
 
-- **U19 Fashion Tracker + Tomy Tracker + TCB Tracker (S each).** MOD-like cells over UADE with asm
+- **U19 Fashion Tracker + Tomy Tracker + TCB Tracker (S each).** Tomy Tracker DONE 2026-12-23, tomyTrackerTickExactNuade.test.ts. MOD-like cells over UADE with asm
   (wanted_team/FashionTracker-v1.0, TomyTracker, TCB Tracker). Fashion: resolve the contradiction
   between fashionTrackerGrid.test.ts (claims 1.00) and gVP 0.47/0.25/1.00 first.
 - **U20 Digital Symphony + Images Music System (S each).** libopenmpt is the engine; oracle =
@@ -387,7 +387,7 @@ reporting comes with that walk.
 Source: the registry audit. 144 of 279 FORMAT_REGISTRY keys are classed RECONSTRUCTED (a static guesser, heuristic walker, UADE scan or a stub grid that falls to the UADE scan); the 25 listed in the 61-format table above keep their U-ids, the rest become the units below. Guard: src/engine/__tests__/gridProvenanceGuard.test.ts + src/lib/import/gridProvenance.ts: a key with no entry, or RECONSTRUCTED without a unit id defined in this file, fails CI.
 Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc = M, binary-only player or no source = L (reverse work). Sizes are estimates, not measured. Class column of the research doc is from the 10-06 provenance audit (H rows = judged from code/header, no corpus song).
 
-- **U28 C-bin family (Wave 10, owner decision D1)**: GlueMon, Jason Brooke, Fred Gray, Earache, Beathoven Synthesizer (uade_bss), David Hanney (uade_dh), Tim Follin (uade_tf). Recommended in D1: keep the scope view. Registry keys carry U28 so the guard accepts them until D1 is answered. Jason Brooke and Fred Gray DONE 2026-12-21: both grids follow the player's walk (jasonBrookeGridMatchesPlayer.test.ts, fredGrayGridMatchesPlayer.test.ts), now WALK.
+- **U28 C-bin family (Wave 10, owner decision D1)** (GlueMon DONE 2026-12-23, glueMonTickExactNuade.test.ts): GlueMon, Jason Brooke, Fred Gray, Earache, Beathoven Synthesizer (uade_bss), David Hanney (uade_dh), Tim Follin (uade_tf). Recommended in D1: keep the scope view. Registry keys carry U28 so the guard accepts them until D1 is answered. Jason Brooke and Fred Gray DONE 2026-12-21: both grids follow the player's walk (jasonBrookeGridMatchesPlayer.test.ts, fredGrayGridMatchesPlayer.test.ts), now WALK.
 - **G11-uade-only (M to start, then per format)**: the 61 `uade_*` registry keys have no native parser entry. Step 1: map each key to the parser AmigaFormatParsers.ts routes its prefix to (e.g. uade_ast to Actionamics, uade_fredmon to Fred, uade_hip/uade_sog to Hippel ST, uade_sun to SunTronic, uade_tomy to Tomy, uade_rkl to Ron Klaren) and move the key to that format's class in gridProvenance.ts; step 2: what is left is a true UADE-scan grid, one unit each. Not verified per key in this audit.
 
 | Unit | Format (registry key) | Engine | Oracle | Size |

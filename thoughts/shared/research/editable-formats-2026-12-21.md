@@ -262,3 +262,32 @@ Source: `third-party/nuade/players/musicmaker/` (mm_event.c, mm_file.c). Oracle:
 - A typed note splits the event that covers the row. Rows of a pause or a glide are refused. A command's parameter can change; a command cannot be added, removed or replaced, except R (loop).
 - Limits: a typed note without R01 plays its sample once. An event shared by several places changes everywhere it plays, while the other cells show the old value until reload. Volume goes to the nearest of 15 levels.
 - Not measured: an edit while the song plays.
+
+## tomyTracker: per-tick proof of the stored cells (2026-12-23)
+
+`src/lib/import/formats/__tests__/tomyTrackerTickExactNuade.test.ts`: position, row, speed, note, period, Paula period, instrument, volume, slide target and vibrato position of all four voices equal the grid on every tick. inconvenient intro.sg: 9213 ticks, 4148 notes, 0 wrong. irrepressible intro.sg: 6150 ticks, 2170 notes, 0 wrong. A copy with typed cells of every effect also has 0 wrong.
+
+- Defect fixed: the grid showed the format's own command numbers as if they were ProTracker effects (command 3 slides up, but showed as tone portamento). Now 1 and 2 show as 3xx, 3 as 1xx, 4 as 2xx, 5 as 4xx, 6 as 6xx, 7 as Axx, 8 as 0xx, 10 as Cxx, 11 as D00, 12 as E00/E01, 13 as Fxx (S from 0x20). Command 9 does nothing in the player and shows nothing.
+- The restart position is read from offset 0x1BA, and all 31 instruments are listed (was 30).
+- An edit is written over the stored bytes; fields that are not changed keep them.
+- Refused with a reason: volume column, second effect, note off, notes outside C-1 to B-3, instruments without a sample, other effects, and an edit after which the player would refuse the whole song (first note of a voice without an instrument, arpeggio together with a row longer than 32 ticks).
+- Limit: the whole-song check sees the module as opened plus the one cell, not other edits that are not exported yet.
+- Commands 2, 8 and 12 occur in neither song. The typed-cells test covers 8 and 12. The filter command is read from the original player's code; nuade does nothing with it, so its sound is not measured.
+
+## gluemon: per-tick proof of the stored notes (2026-12-23)
+
+`src/lib/import/formats/__tests__/glueMonTickExactNuade.test.ts`: position, pattern, row, tick, note, period, volume and drum slide equal the grid on every tick. gnu-song.glue: 5377 ticks, 1270 notes, 0 wrong. memphis.glue: 2049 ticks, 531 notes, 193 drums, 0 wrong. Edited copies of both also have 0 wrong.
+
+- The decoder was already right. New are the refusals: a cell is one byte, so volume and effects, a voice with another voice's instrument, an instrument without a note, and notes or instruments the drum lane does not have are refused with a reason.
+- Defect fixed: the export router refused every GlueMon song with notes below C-0 (85 in gnu-song.glue, 115 in memphis.glue), although the writer stores them.
+
+## jesperOlsen: stored cells against the real player (2026-12-23)
+
+Test: `src/lib/import/formats/__tests__/jesperOlsenTickExactNuade.test.ts`. Oracle: nuade's C ports (`jo_c.c`, `jo_a.c`), voice state after every tick. Each song is compared as written and again after every row was edited.
+
+- LollyPop (driver L): 2548 ticks, 902 notes, 0 wrong. Two more notes sit on the end tick and are not compared.
+- Guldkornsexpressen (old form, A2, `jesperOlsenOldGrid.ts`): 14 playing subsongs, 17068 ticks, 3535 notes, 0 wrong. Subsong 14 plays nothing. This song had no grid before.
+- Georg Glaxo (driver G): 5904 nuade ticks, 835 notes, 0 wrong, on nuade's row clock (tempo $22 added to a byte that starts at $ff, about 7.5 ticks a row). The module's own routine takes 3 ticks a row, so row order and notes are proven here, the ticks are not.
+- The voice transpose left the cell (layout `playTranspose`). A cell the format cannot hold is refused with a reason; before, a removed note was dropped silently.
+- An edit of a stored row shows at every place that plays it (layout hook `sharedCells`).
+- Not covered: A1 and Format 1 (no song in the project), a tempo command inside a track, repeat count edits (refused, they would move rows), commands the songs do not store. A voice transpose edit changes the played pitch shown only after a reload.

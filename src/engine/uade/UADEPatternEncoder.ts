@@ -86,6 +86,15 @@ export interface UADEPatternLayout {
    */
   propagateSharedCells?: boolean;
 
+  /**
+   * With propagateSharedCells: the other cells an edit changes, for a format whose stored row plays at other ROW numbers too
+   * (Jesper Olsen), or whose cell shows bytes of two places. Answers instead of the same-row search.
+   */
+  sharedCells?: (
+    pattern: number, row: number, channel: number, before: TrackerCell, after: TrackerCell,
+    patterns: ReadonlyArray<{ channels: ReadonlyArray<{ rows: ReadonlyArray<TrackerCell> }> }>,
+  ) => Array<{ pattern: number; row: number; channel: number; values: Partial<TrackerCell> }>;
+
   /** With propagateSharedCells: cell fields a grid position owns itself (not stored in the shared cell), never carried to the others. */
   positionBoundFields?: (row: number, channel: number) => ReadonlyArray<keyof TrackerCell>;
 

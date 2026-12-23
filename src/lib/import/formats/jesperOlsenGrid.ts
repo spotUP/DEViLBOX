@@ -7,27 +7,25 @@
  * tempo to an 8-bit counter, a row every time it wraps - $5A gives rows 3,3,
  * 3,2,... ticks apart; G counts two nibbles, $22 = every 3 ticks), and each
  * row a voice reads sits on the row of the tick it was read. A cell is that
- * file row: note (with the voice's transpose at that moment), rest = note cut,
+ * file row: the stored note (the voice's transpose at that moment is the
+ * layout's playTranspose, never in the cell), rest = note cut,
  * release = note off, its set-words as the instrument column and private
  * effects (jesperOlsenEffectGlyphs.ts), and the step's set-words on the
  * step's first row.
  *
  * A cell maps back to its file row, so an edit is a write of that row's
  * bytes in place (note byte, tie bit, the values of the set-words it has):
- * `joWriteCell`. Growing a row (a set-word it does not have, a note where the
- * voice holds) moves every later byte and is not written.
+ * `joEdit`. What the row has no byte for (a removed note, a set-word it does
+ * not have) is refused with the reason.
  */
 
 import type { TrackerCell } from '@/types';
 import { JoPlayer, joPeriod, type JoRowRead, type JoSetWord } from './JesperOlsenModule';
 import { JO_FIELD_FX, JO_FX } from './jesperOlsenEffectGlyphs';
-
-/** The grid's first and last note (C-0 .. B-3 by period index 48 .. 94). */
-const FIRST_INDEX = 48;
-const LAST_INDEX = 94;
-export const JO_NOTE_CUT = 254;
-export const JO_NOTE_OFF = 97;
-const EFFECT_SLOTS = 5;
+import {
+  joEffectEdit, joEffectsOf, joEmptyCell, joIndexOf, joInstrumentRefusal, joNoteRefusal, joSetEffects, joTypedNote,
+  JO_NOTE_CUT, JO_NOTE_OFF, type JoEdit, type JoEffect, type JoStoredEffect,
+} from './jesperOlsenCells';
 
 export interface JoGrid {
   /** Tick (0 = the first play call) of every grid row. */
@@ -67,103 +65,94 @@ function instrumentCommand(cmds: JoSetWord[]): number {
   return -1;
 }
 
-/** The period index a note row names (L: the record's note after the transpose). */
-function noteIndex(read: JoRowRead): number {
-  return (read.a + read.transpose) & 0x7f;
+const isNote = (read: JoRowRead) => read.a < 0x7e;
+
+/** What the driver adds to the row's note, signed. */
+export const joTranspose = (read: JoRowRead): number => (read.transpose << 24) >> 24;
+
+/** The set-words of a row as effects, in file order, without the instrument. */
+function storedEffects(read: JoRowRead): JoStoredEffect[] {
+  const cmds = commandsOf(read);
+  const ins = instrumentCommand(cmds);
+  return cmds.flatMap((c, i): JoStoredEffect[] => {
+    if (i === ins) return [];
+    const fx = JO_FIELD_FX[c.field];
+    if (fx === undefined) {
+      return [
+        { fx: JO_FX.field, at: c.at, value: c.field, fixed: 'the field a set-word names cannot change; only its value (Y)' },
+        { fx: JO_FX.value, at: c.at + 1, value: c.value },
+      ];
+    }
+    return [{ fx, at: c.at + 1, value: c.value, ...(fx === JO_FX.repeat ? { fixed: 'another repeat count would move every later row of the voice' } : {}) }];
+  });
 }
 
 export function joCell(read: JoRowRead | undefined): TrackerCell {
-  const cell: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+  const cell = joEmptyCell();
   if (!read) return cell;
-  const effects: Array<[number, number]> = [];
+  const effects: JoEffect[] = [];
   if (read.a === 0x7f) cell.note = JO_NOTE_CUT;
   else if (read.a === 0x7e) cell.note = JO_NOTE_OFF;
   else {
-    const idx = noteIndex(read);
-    if (idx >= FIRST_INDEX && idx <= LAST_INDEX) {
-      cell.note = idx - FIRST_INDEX + 1;
-      cell.period = joPeriod(idx);
-    } else effects.push([JO_FX.rawNote, read.a]);
+    cell.note = joTypedNote(read.a);
+    cell.period = joPeriod((read.a + read.transpose) & 0x7f);
+    if (!cell.note) effects.push([JO_FX.rawNote, read.a]);
   }
   if (read.b & 0x80) effects.push([JO_FX.tie, 0]);
   const cmds = commandsOf(read);
   const ins = instrumentCommand(cmds);
-  cmds.forEach((c, i) => {
-    if (i === ins) { cell.instrument = c.value + 1; return; }
-    const fx = JO_FIELD_FX[c.field];
-    if (fx !== undefined) effects.push([fx, c.value]);
-    else effects.push([JO_FX.field, c.field], [JO_FX.value, c.value]);
-  });
-  if (effects.length > EFFECT_SLOTS) throw new Error(`JO: a row with ${effects.length} effects (at ${read.noteAt})`);
-  setEffects(cell, effects);
+  if (ins >= 0) cell.instrument = cmds[ins].value + 1;
+  joSetEffects(cell, [...effects, ...storedEffects(read).map((e): JoEffect => [e.fx, e.value])]);
   return cell;
 }
 
-function setEffects(cell: TrackerCell, effects: Array<[number, number]>): void {
-  const [e1, e2, e3, e4, e5] = effects;
-  if (e1) { cell.effTyp = e1[0]; cell.eff = e1[1]; }
-  if (e2) { cell.effTyp2 = e2[0]; cell.eff2 = e2[1]; }
-  if (e3) { cell.effTyp3 = e3[0]; cell.eff3 = e3[1]; }
-  if (e4) { cell.effTyp4 = e4[0]; cell.eff4 = e4[1]; }
-  if (e5) { cell.effTyp5 = e5[0]; cell.eff5 = e5[1]; }
-}
-
-function effectsOf(cell: TrackerCell): Array<[number, number]> {
-  return ([
-    [cell.effTyp, cell.eff], [cell.effTyp2, cell.eff2], [cell.effTyp3, cell.eff3],
-    [cell.effTyp4, cell.eff4], [cell.effTyp5, cell.eff5],
-  ] as Array<[number | undefined, number | undefined]>)
-    .filter(([t, v]) => (t ?? 0) !== 0 || (v ?? 0) !== 0)
-    .map(([t, v]) => [t ?? 0, v ?? 0]);
-}
-
-/** Effect columns a cell needs (the channel shows at least 2). */
-export function joCellEffectColumns(cell: TrackerCell): number {
-  return effectsOf(cell).length;
-}
-
 /**
- * The byte runs (file offsets) that make `read`'s file row say what `cell`
- * says: the note byte, the tie bit of the length byte, the value byte of each
- * set-word the row already has. [] when nothing changes; parts the row cannot
- * hold in place (a removed note, a set-word it does not have) are not written.
+ * The byte writes that make `read`'s file row say what `cell` says, or why the row cannot say it.
+ * `sharers`: every read of the same file row (the note must have a pitch under each one's transpose).
  */
-export function joWriteCell(read: JoRowRead, cell: TrackerCell): Array<{ offset: number; bytes: Uint8Array }> {
-  const runs: Array<{ offset: number; bytes: Uint8Array }> = [];
-  const effects = effectsOf(cell);
-  const has = (t: number) => effects.some(([e]) => e === t);
+export function joEdit(read: JoRowRead, cell: TrackerCell, sharers: JoRowRead[], playable: (instrument: number) => boolean): JoEdit {
+  const no = (refusal: string): JoEdit => ({ patches: [], refusal });
+  const shown = joEffectsOf(cell);
+  const fx = joEffectEdit(storedEffects(read), shown.filter(([t]) => t !== JO_FX.tie && t !== JO_FX.rawNote));
+  if (fx.refusal) return fx;
+  const patches = [...fx.patches];
 
-  let a = read.a;
+  const raw = shown.find(([t]) => t === JO_FX.rawNote)?.[1];
+  let a: number;
   if (cell.note === JO_NOTE_CUT) a = 0x7f;
   else if (cell.note === JO_NOTE_OFF) a = 0x7e;
-  else if (cell.note >= 1 && cell.note <= LAST_INDEX - FIRST_INDEX + 1) {
-    const v = (cell.note - 1 + FIRST_INDEX - read.transpose) & 0xff;
-    if (v < 0x7e) a = v;
-  } else if (has(JO_FX.rawNote)) a = effects.find(([e]) => e === JO_FX.rawNote)![1] & 0xff;
-  const b = has(JO_FX.tie) ? read.b | 0x80 : read.b & 0x7f;
-  if (a !== read.a || b !== read.b) runs.push({ offset: read.noteAt, bytes: Uint8Array.of(a, b) });
+  else {
+    const index = joIndexOf(cell.note);
+    if (index === null && raw === undefined) return no('a stored row always has a note, a rest or a release; it can be changed, not removed');
+    if (raw !== undefined && !(isNote(read) && joTypedNote(read.a) === 0)) return no('type the note in the note column');
+    a = index ?? raw!;
+    if (a < 0 || a >= 0x7e) return no('the player has no pitch for this note');
+    const why = a === read.a ? null : joNoteRefusal(a, sharers.map(joTranspose));
+    if (why) return no(why);
+  }
+  if (a !== read.a) patches.push([read.noteAt, a]);
+  const tied = shown.some(([t]) => t === JO_FX.tie);
+  if (tied !== ((read.b & 0x80) !== 0)) patches.push([read.noteAt + 1, read.b ^ 0x80]);
 
-  // Set-word values, matched by position against what the row holds.
   const cmds = commandsOf(read);
   const ins = instrumentCommand(cmds);
-  const shown = effects.filter(([e]) => e !== JO_FX.tie && e !== JO_FX.rawNote);
-  const want: number[] = [];
-  let k = 0;
-  let fits = true;
-  cmds.forEach((c, i) => {
-    if (i === ins) { want.push(cell.instrument > 0 ? (cell.instrument - 1) & 0xff : c.value); return; }
-    const fx = JO_FIELD_FX[c.field];
-    if (fx !== undefined) {
-      const e = shown[k++];
-      if (!e || e[0] !== fx) { fits = false; want.push(c.value); } else want.push(e[1] & 0xff);
-    } else {
-      const x = shown[k++], y = shown[k++];
-      if (!x || !y || x[0] !== JO_FX.field || x[1] !== c.field || y[0] !== JO_FX.value) { fits = false; want.push(c.value); } else want.push(y[1] & 0xff);
-    }
-  });
-  cmds.forEach((c, i) => {
-    if (i !== ins && !fits) return;
-    if (want[i] !== c.value) runs.push({ offset: c.at + 1, bytes: Uint8Array.of(want[i]) });
-  });
-  return runs;
+  const stored = ins >= 0 ? cmds[ins].value + 1 : 0;
+  const why = joInstrumentRefusal(cell.instrument, stored, playable);
+  if (why) return no(why);
+  if (cell.instrument !== stored) patches.push([cmds[ins].at + 1, cell.instrument - 1]);
+  return { patches, refusal: null };
+}
+
+/** Every byte a cell of this row can write. */
+export function joBytes(read: JoRowRead): number[] {
+  return [read.noteAt, read.noteAt + 1, ...commandsOf(read).map((c) => c.at + 1)];
+}
+
+/** The row as it reads with other bytes in the module. */
+export function joWithBytes(read: JoRowRead, bytes: ReadonlyMap<number, number>): JoRowRead {
+  const set = (c: JoSetWord): JoSetWord => ({ ...c, value: bytes.get(c.at + 1) ?? c.value });
+  return {
+    ...read, a: bytes.get(read.noteAt) ?? read.a, b: bytes.get(read.noteAt + 1) ?? read.b,
+    commands: read.commands.map(set), stepCommands: read.stepCommands.map(set),
+  };
 }

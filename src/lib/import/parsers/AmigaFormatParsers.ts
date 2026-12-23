@@ -2346,8 +2346,9 @@ export async function tryRouteFormat(
   // ── Jesper Olsen (JO.* / *.jo) ────────────────────────────────────────────
   // LollyPop / Georg Glaxo songs: the grid is the driver's own row reads,
   // decoded from the song (JesperOlsenModule.ts); UADE plays with the
-  // WantedTeam.bin companion. Songs carrying their own routine (Format 0/1)
-  // have no decoded grid: the parser throws and UADE's scan grid is used.
+  // WantedTeam.bin companion. The game music of Guldkornsexpressen carries its
+  // own routine and is decoded too (jesperOlsenOldGrid.ts); for the other songs
+  // with their own routine the parser throws and UADE's read-only grid is used.
   if (matchesExt(filename, ['jo'])) {
     const { isJesperOlsenFormat, parseJesperOlsenFile } = await import('@lib/import/formats/JesperOlsenParser');
     return withNativeThenUADE('jesperOlsen', ctx,

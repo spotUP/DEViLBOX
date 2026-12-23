@@ -32,6 +32,7 @@ export function sharedCellEdits(
   after.channels.forEach((ch, channel) => ch.rows.forEach((cell, row) => {
     const old = before.channels[channel]?.rows[row];
     if (!old) return;
+    if (layout.sharedCells) { if (old !== cell) out.push(...layout.sharedCells(patternIndex, row, channel, old, cell, patterns)); return; }
     const bound = layout.positionBoundFields?.(row, channel) ?? [];
     const keys = ([...new Set([...Object.keys(old), ...Object.keys(cell)])] as Array<keyof TrackerCell>).filter((k) => !bound.includes(k) && JSON.stringify(old[k]) !== JSON.stringify(cell[k]));
     if (keys.length === 0) return;

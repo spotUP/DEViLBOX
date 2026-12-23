@@ -20,15 +20,15 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { decodeTomyCell, encodeTomyCell, TOMY_BYTES_PER_CELL } from '@/engine/uade/encoders/TomyTrackerEncoder';
+import { decodeTomyCell, encodeTomyCell, tomyCellRefusal, TOMY_BYTES_PER_CELL } from '@/engine/uade/encoders/TomyTrackerEncoder';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
 /** Minimum file size (704 base + 1024 pattern). */
 const MIN_FILE_SIZE = 1728;
 
-/** Maximum samples supported by Tomy Tracker. */
-const MAX_SAMPLES = 30;
+/** Instrument records of 14 bytes from offset 8 (TMY_INSTRUMENTS). */
+const MAX_SAMPLES = 31;
 
 /** Maximum value for the D1/D2 size field (2 MB). */
 const MAX_SIZE_FIELD = 0x200000;
@@ -39,6 +39,8 @@ const PATTERN_BASE = 704;
 const PATTERN_SIZE = 1024;
 const ROWS_PER_PATTERN = 64;
 const NUM_CHANNELS = 4;
+/** Restart position word, 1-based: the entry the song goes on from after the last one. */
+const RESTART_OFFSET = 0x1ba;
 /** Order-list count byte (positions in the song). */
 const ORDER_COUNT_OFFSET = 445;
 /** Order list: entry i pattern = byte[ORDER_LIST_OFFSET + 2*i] >> 2. */
@@ -122,6 +124,8 @@ export function parseTomyTrackerFile(buffer: ArrayBuffer, filename: string): Tra
   }
   if (songPositions.length === 0) songPositions.push(0);
 
+  const restart = (buf[RESTART_OFFSET] << 8) | buf[RESTART_OFFSET + 1];
+
   // ── Instrument placeholders (sample editing not yet decoded) ──────────────
 
   const instruments: InstrumentConfig[] = Array.from(
@@ -184,7 +188,7 @@ export function parseTomyTrackerFile(buffer: ArrayBuffer, filename: string): Tra
     instruments,
     songPositions,
     songLength: songPositions.length,
-    restartPosition: 0,
+    restartPosition: restart >= 1 && restart <= songPositions.length ? restart - 1 : 0,
     numChannels: NUM_CHANNELS,
     initialSpeed: 6,
     initialBPM: 125,
@@ -199,8 +203,15 @@ export function parseTomyTrackerFile(buffer: ArrayBuffer, filename: string): Tra
       numChannels: NUM_CHANNELS,
       numPatterns: patternCount || 1,
       moduleSize: buffer.byteLength,
-      encodeCell: encodeTomyCell,
+      encodeOverStored: true,
+      encodeCell: (cell, stored) => encodeTomyCell(cell, stored),
       decodeCell: decodeTomyCell,
+      effectPatches: (p, row, ch, cell) => {
+        const at = PATTERN_BASE + p * PATTERN_SIZE + (row * NUM_CHANNELS + ch) * TOMY_BYTES_PER_CELL;
+        const refusal = tomyCellRefusal(cell, buf, at);
+        const bytes = refusal ? [] : Array.from(encodeTomyCell(cell, buf.subarray(at, at + TOMY_BYTES_PER_CELL)));
+        return { patches: bytes.map((v, i): [number, number] => [at + i, v]), noteUnchanged: true, refusal };
+      },
     } as UADEPatternLayout,
   };
 }

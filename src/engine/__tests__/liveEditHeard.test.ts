@@ -131,6 +131,8 @@ const FILE: Record<string, string> = {
   tme: 'the-musical-enlightenment/64_conversion.tme',
   seanConnolly: 'sean-connolly/surf ninjas.scn',
   psa: 'professional-sound-artists/the punisher - title.psa',
+  tomyTracker: 'tomy-tracker/irrepressible intro.sg',
+  gluemon: 'gluemon/memphis.glue',
   thomasHermann: 'thomas-hermann/Thomas Hermann/thm.nightdawn',
   jasonPage: 'jason-page/jpn.virocop-14',
   markII: 'mark-ii/astarrsonix.mk2',

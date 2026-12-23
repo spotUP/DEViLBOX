@@ -122,6 +122,29 @@ export function encodeGlueMonDrumCell(cell: TrackerCell): Uint8Array {
   return new Uint8Array([drum < 0 ? GLUE_REST : GLUE_DRUM_FIRST + drum]);
 }
 
+/**
+ * Why the one byte of a cell cannot hold `cell`, or null. `was`: the cell the stored byte shows. The voice decides the sound
+ * (gluemon.c start_note): voices 1 to 4 always play their own wave, and the drum lane one command per instrument number.
+ */
+export function glueMonCellRefusal(cell: TrackerCell, was: TrackerCell, voice: number, drumLane: boolean): string | null {
+  const { note, instrument } = cell;
+  if (cell.volume || cell.effTyp || cell.eff || cell.effTyp2 || cell.eff2) return 'this format has notes only: no volume and no effects';
+  if (note === was.note && instrument === was.instrument) return null;
+  if (drumLane) {
+    if (note === GRID_NOTE_OFF) return 'The drum voice has no note off'; // the player would play pattern bytes as a waveform
+    const shown = glueMonDrumShown(encodeGlueMonDrumCell({ ...cell, period: was.period })[0]);
+    if (note && note !== was.note && note !== shown.note) return 'no drum of this format starts on this note';
+    if (instrument && instrument !== shown.instrument) return note && note !== was.note
+      ? `this note is drum instrument ${shown.instrument}`
+      : `the drum voice has the instruments ${GLUE_FIRST_DRUM_INSTRUMENT} to ${GLUE_FIRST_DRUM_INSTRUMENT + GLUE_DRUMS.length - 1}`;
+    return null;
+  }
+  if (note === GRID_NOTE_OFF) return null;
+  if (note && glueMonNoteToByte(note) === null) return 'this format plays the notes from the octave below C-0 up to C-3';
+  if (instrument && !note) return 'an instrument needs a note on the same row';
+  return instrument && instrument !== voice + 1 ? `voice ${voice + 1} always plays instrument ${voice + 1}` : null;
+}
+
 registerPatternEncoder('glueMon', () => encodeGlueMonCell);
 
 export { encodeGlueMonCell };

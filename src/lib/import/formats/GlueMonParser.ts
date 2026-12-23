@@ -34,7 +34,7 @@ import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { InstrumentParameterGroup } from './instrumentParameters';
 import {
-  GLUE_DRUMS, GLUE_FIRST_DRUM_INSTRUMENT, encodeGlueMonCell, encodeGlueMonDrumCell, glueMonByteToNote, glueMonDrumOfNote, glueMonDrumShown, glueMonNoteToByte,
+  GLUE_DRUMS, GLUE_FIRST_DRUM_INSTRUMENT, encodeGlueMonCell, encodeGlueMonDrumCell, glueMonByteToNote, glueMonCellRefusal, glueMonDrumOfNote, glueMonDrumShown, glueMonNoteToByte,
 } from '@/engine/uade/encoders/GlueMonEncoder';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -294,11 +294,11 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
       moduleSize: buffer.byteLength,
       encodeCell: (cell, _stored, channel) => (isDrumLane(channel) ? encodeGlueMonDrumCell(cell) : encodeGlueMonCell(cell)),
       decodeCell: decodeGlueCell,
-      // Only a note voice has a note-off byte: in the drum lane the player would play pattern bytes as a waveform.
-      effectPatches: (_p, _r, c, cell) => ({
-        patches: [], noteUnchanged: false,
-        refusal: isDrumLane(c) && cell.note === 97 ? 'The drum voice has no note off' : null,
-      }),
+      effectPatches: (p, r, c, cell) => {
+        if (!regionValid) return { patches: [], noteUnchanged: true, refusal: 'this file has no pattern data the player reads' };
+        const at = patternBase + p * patternLen + r * NUM_CHANNELS + c;
+        return { patches: [], noteUnchanged: false, refusal: glueMonCellRefusal(cell, decodeGlueCell(buf.subarray(at, at + 1), at), c, isDrumLane(c)) };
+      },
       // The grid note is the stored note; a note the player's table or drum commands lack is refused (exporter warns), not clamped.
       storeNote: (_p, _r, c, note) =>
         (isDrumLane(c) ? glueMonDrumOfNote(note) < 0 : glueMonNoteToByte(note) === null) ? null : { note },

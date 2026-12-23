@@ -40,6 +40,8 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | PMD (`PMDGrid.ts`, fixed 2026-12-22) | part shift commands F5, E7 and B2 | typed note: FM key byte 0x40 and SSG key byte 0x30 = C-4, checked against the driver's own frequency words |
 | SunTronic (`SunTronicParser.ts`, fixed 2026-12-23) | per-voice step transpose of the sequence table | typed note: table index `~byte`; the player sounds index `~byte - transpose` (a lower index is a higher note) |
 | Thomas Hermann (`thomasHermannGrid.ts`, 2026-12-23) | per-voice transposition of the position | typed note; the position transposition is `playTranspose` |
+| Jesper Olsen (`jesperOlsenGrid.ts`, `jesperOlsenOldGrid.ts`, 2026-12-23) | voice transpose; the older song form also adds a song transpose and the sample's note offset | typed note; the sum is `playTranspose` |
+| Major Tom (`MajorTomParser.ts`, fixed 2026-12-23) | transpose byte per position, added to the note byte | typed note; `playTranspose`, one grid pattern per distinct transpose |
 | Jason Page (`jasonPageGrid.ts`, fixed 2026-12-23) | track word transpose | typed note; the Graftgold and Virocop replayers have different period tables, so the same byte names a different note in each |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
 | CustomMade (`CustomMadeParser.ts`, 2026-12-17) | none: EXCEPTION, the voice-list entry transpose is baked into the cell (owner decision 2026-12-17: compiled driver with no editor, so the grid shows the heard note; layout `storeNote` / `playedNote` map it back to the track byte) | heard note = byte + 1 + transpose - $18 |

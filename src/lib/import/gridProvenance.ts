@@ -111,6 +111,8 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   desire: 'pass',
   paulRobotham: 'pass',
   psa: 'pass',
+  tomyTracker: 'pass',
+  gluemon: 'pass',
   thomasHermann: 'pass',
   musicMaker: 'pass',
   musicMaker4V: 'pass',
@@ -327,6 +329,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   scumm: 'pass',
   tme: 'pass',
   psa: 'pass',
+  tomyTracker: 'pass',
+  gluemon: 'pass',
   thomasHermann: 'pass',
   musicMaker: 'pass',
   musicMaker4V: 'pass',
@@ -584,6 +588,10 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   tme: 'pass',
   // psa: every row is a stored four-byte cell.
   psa: 'pass',
+  // tomyTracker: every row is a stored four-byte cell.
+  tomyTracker: 'pass',
+  // gluemon: every row is a stored byte.
+  gluemon: 'pass',
   // thomasHermann: every row is a stored three-byte cell.
   thomasHermann: 'pass',
   // musicMaker: the event that covers the row is split; rows of a pause or a glide are refused (exportedEditRefusal.ts).
@@ -660,6 +668,8 @@ export const WALK_GRIDS: Record<string, string> = {
   scumm: 'src/lib/import/formats/__tests__/scummTickExactNuade.test.ts',
   tme: 'src/lib/import/formats/__tests__/tmeTickExactNuade.test.ts',
   psa: 'src/lib/import/formats/__tests__/psaTickExactNuade.test.ts',
+  tomyTracker: 'src/lib/import/formats/__tests__/tomyTrackerTickExactNuade.test.ts',
+  gluemon: 'src/lib/import/formats/__tests__/glueMonTickExactNuade.test.ts',
   thomasHermann: 'src/lib/import/formats/__tests__/thomasHermannTickExactNuade.test.ts',
   musicMaker: 'src/lib/import/formats/__tests__/musicMakerTickExactNuade.test.ts',
   musicMaker4V: 'src/lib/import/formats/__tests__/musicMakerTickExactNuade.test.ts',
@@ -719,7 +729,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   novoTradePacker: 'G11-novoTradePacker',
   alcatrazPacker: 'G11-alcatrazPacker',
   bladePacker: 'G11-bladePacker',
-  tomyTracker: 'U19',
   multiMediaSound: 'G11-multiMediaSound',
   titanicsPacker: 'G11-titanicsPacker',
   ntsp: 'G11-ntsp',
@@ -737,7 +746,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   mdx: 'G11-mdx',
   adplug: 'G11-adplug',
   ufo: 'G11-ufo',
-  gluemon: 'U28',
   amiga_formats_catchall: 'G11-amiga_formats_catchall',
   uade_abk: 'G11-uade-only',
   uade_agi: 'G11-uade-only',

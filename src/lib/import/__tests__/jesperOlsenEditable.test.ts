@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const sentinel = vi.hoisted(() => ({ exporter: 0, poked: [] as Array<{ pattern: number; row: number; channel: number }> }));
+const sentinel = vi.hoisted(() => ({ exporter: 0, poked: [] as Array<{ pattern: number; row: number; channel: number }>, sent: [] as Array<{ pattern: number; row: number; channel: number }> }));
 // Sentinel: Export reached the format's own registered exporter (EditableFormatRegistry.builtins.ts), not a generic fallback.
 vi.mock('@lib/export/JesperOlsenExporter', async (importOriginal) => {
   const orig = await importOriginal<typeof import('@lib/export/JesperOlsenExporter')>();
@@ -34,6 +34,16 @@ vi.mock('@/engine/uade/writeCellToChipRam', () => ({
   writeCellToChipRam: async (_song: unknown, pattern: number, row: number, channel: number) => { sentinel.poked.push({ pattern, row, channel }); },
 }));
 
+// The typed cell is sent in a second batch, which does not reach the writer mock above when both batches load it at once: recorded at the dispatch.
+vi.mock('@/engine/replayer/liveCellEdits', async (orig) => {
+  const real = await orig<typeof import('@/engine/replayer/liveCellEdits')>();
+  const sendCellEditsToEngine: typeof real.sendCellEditsToEngine = async (song, edits) => {
+    if (song && real.liveEditRoute(song).route === 'chip-ram') sentinel.sent.push(...edits.map(({ pattern, row, channel }) => ({ pattern, row, channel })));
+    await real.sendCellEditsToEngine(song, edits);
+  };
+  return { ...real, sendCellEditsToEngine };
+});
+
 import { exportNativeSong } from '@lib/export/nativeExportRouter';
 import { liveEditRoute } from '@/engine/replayer/liveCellEdits';
 import { useTrackerStore } from '@/stores/useTrackerStore';
@@ -46,7 +56,7 @@ const settle = async () => {
   for (let waited = 0; waited < 8000 && sentinel.poked.length === 0; waited += 50) await new Promise((r) => setTimeout(r, 50));
 };
 
-beforeEach(() => { sentinel.poked = []; });
+beforeEach(() => { sentinel.poked = []; sentinel.sent = []; });
 
 describe('Jesper Olsen is editable through the product load path', () => {
   it('an unedited song exports byte-identical, and a keystroke reaches the module the engine is handed', async () => {
@@ -79,7 +89,10 @@ describe('Jesper Olsen is editable through the product load path', () => {
 
     store.setCell(voice, row, { note: cell.note > 12 ? cell.note - 1 : cell.note + 1 });
     await settle();
-    expect(sentinel.poked).toEqual([{ pattern: pat, row, channel: voice }]);
+    await vi.waitFor(() => expect(sentinel.sent).toContainEqual({ pattern: pat, row, channel: voice }), { timeout: 5000 });
+    expect(sentinel.poked.length).toBeGreaterThan(0);
+    // One stored row plays at several places: the edit reaches each of them, and nothing else.
+    expect([...sentinel.poked, ...sentinel.sent].every((c) => layout.getCellFileOffset!(c.pattern, c.row, c.channel) === at)).toBe(true);
     const edited = new Uint8Array((await exportNativeSong(null, {}))!.data);
     expect(sentinel.exporter).toBe(2);
     expect(edited.length).toBe(raw.length);

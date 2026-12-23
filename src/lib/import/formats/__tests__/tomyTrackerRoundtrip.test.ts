@@ -45,7 +45,7 @@ describe('TomyTracker parse + codec', () => {
     let checked = 0;
     for (let off = PATTERN_BASE; off + TOMY_BYTES_PER_CELL <= end; off += TOMY_BYTES_PER_CELL) {
       const orig = buf.subarray(off, off + TOMY_BYTES_PER_CELL);
-      const re = encodeTomyCell(decodeTomyCell(orig));
+      const re = encodeTomyCell(decodeTomyCell(orig), orig);
       expect([...re], `cell @${off}`).toEqual([...orig]);
       checked++;
     }
@@ -62,8 +62,8 @@ describe('TomyTracker parse + codec', () => {
  * (AUDxLCH, AUDxLCL, AUDxLEN, AUDxPER of one voice) read through periodToPtNote, captured once
  * with the Paula write log (tools/uade-audit/gridVsPaula.ts, strict reading). The capture starts
  * after the player's first row (UADE runs the first interrupt inside load), so the grid is read
- * from row 1 of the first position. Notes under tone portamento (commands 1 and 2) do not
- * retrigger and a pattern break (command 11) ends the pattern, as in the player.
+ * from row 1 of the first position. Notes under tone portamento (commands 1 and 2, effect 3) do not
+ * retrigger and a pattern break (command 11, effect D) ends the pattern, as in the player.
  */
 const EXPECTED: Record<string, number[][]> = {
   'public/data/songs/tomy-tracker/inconvenient intro.sg': [
@@ -99,8 +99,8 @@ describe('TomyTracker grid is the tune the player plays', () => {
           let brk = false;
           for (let ch = 0; ch < 4; ch++) {
             const cell = pat.channels[ch].rows[row];
-            if (cell.note > 0 && cell.effTyp !== 1 && cell.effTyp !== 2) played[ch].push(cell.note);
-            if (cell.effTyp === 11) brk = true;
+            if (cell.note > 0 && cell.effTyp !== 3) played[ch].push(cell.note);
+            if (cell.effTyp === 13) brk = true;
           }
           if (brk) break;
         }

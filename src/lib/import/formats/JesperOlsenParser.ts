@@ -15,21 +15,44 @@
  *   (guldkornsexpressen); `C0FC`, or `0280 0000` then `00FF C0FC`, then the
  *   table `6AE0 64E0` 800..1700 bytes on.
  *
- * Formats 0 and 1 have no decoded grid here; the parser throws and the route
- * takes UADE's.
+ * Of Format 0 one song is decoded: the game music of Guldkornsexpressen
+ * (nuade's replayer A2), jesperOlsenOldGrid.ts. Its title music (A1) and Format
+ * 1 have no song here to prove a grid against; the parser throws and the route
+ * takes UADE's read-only grid.
  * Research: thoughts/shared/research/2026-10-06_jesper-olsen-format.md
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, Pattern } from '@/types';
-import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import type { InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
 import { decodeJoModule, isJoOffsetTableSong, joSubsongCount, type JoInstrument, type JoModule } from './JesperOlsenModule';
-import { buildJoGrid, joCell, joCellEffectColumns, joWriteCell } from './jesperOlsenGrid';
+import { buildJoGrid, joBytes, joCell, joEdit, joTranspose, joWithBytes } from './jesperOlsenGrid';
+import { joLayout, joPatterns, JO_ROWS_PER_PATTERN } from './jesperOlsenCells';
+import {
+  buildJoOldGrid, isJoOldSong, joOldBytes, joOldCell, joOldEdit, joOldSample, joOldSubsongCount, joOldTranspose,
+  joOldWithBytes, JO_OLD_SAMPLE_COUNT,
+} from './jesperOlsenOldGrid';
 
 const MIN_FILE_SIZE = 20;
-const ROWS_PER_PATTERN = 64;
 const NUM_CHANNELS = 4;
+function moduleNameOf(filename: string): string {
+  const baseName = filename.split('/').pop() ?? filename;
+  return baseName.replace(/^jo\./i, '').replace(/\.jo$/i, '') || baseName;
+}
+
+function importMeta(filename: string, patterns: number, instruments: number) {
+  return {
+    sourceFormat: 'MOD' as const, sourceFile: filename, importedAt: new Date().toISOString(),
+    originalChannelCount: NUM_CHANNELS, originalPatternCount: patterns, originalInstrumentCount: instruments,
+  };
+}
+
+function groupBy<T>(rows: Array<T | undefined>, key: (row: T) => number): Map<number, T[]> {
+  const out = new Map<number, T[]>();
+  for (const r of rows) if (r !== undefined) out.set(key(r), [...(out.get(key(r)) ?? []), r]);
+  return out;
+}
+
 /** Paula's C-2 rate (period 428); a cell's note is the driver's own period index. */
 const SAMPLE_RATE = 8287;
 
@@ -203,10 +226,10 @@ function iffName(buf: Uint8Array, ins: JoInstrument): string {
 export function parseJesperOlsenFile(buffer: ArrayBuffer, filename: string, subsong = 0): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isJesperOlsenFormat(buf)) throw new Error('Not a Jesper Olsen module');
-  if (!isJoOffsetTableSong(buf)) throw new Error('Jesper Olsen: the song carries its own replay routine (Format 0/1); no decoded grid');
+  if (isJoOldSong(buf)) return parseOldSong(buffer, buf, filename, subsong);
+  if (!isJoOffsetTableSong(buf)) throw new Error('Jesper Olsen: the song carries its own replay routine, and that routine has no decoded grid');
 
-  const baseName = filename.split('/').pop() ?? filename;
-  const moduleName = baseName.replace(/^jo\./i, '').replace(/\.jo$/i, '') || baseName;
+  const moduleName = moduleNameOf(filename);
   const m = decodeJoModule(buf);
   const count = joSubsongCount(buf);
   if (subsong < 0 || subsong >= count) throw new Error(`Jesper Olsen: subsong ${subsong} of ${count}`);
@@ -214,36 +237,7 @@ export function parseJesperOlsenFile(buffer: ArrayBuffer, filename: string, subs
   const grid = buildJoGrid(buf, subsong);
   const nRows = grid.rowTicks.length;
   if (nRows === 0) throw new Error(`Jesper Olsen: subsong ${subsong} plays nothing`);
-  const nPatterns = Math.ceil(nRows / ROWS_PER_PATTERN);
-  const readAt = (p: number, row: number, ch: number) => (ch >= 0 && ch < NUM_CHANNELS ? grid.reads[p * ROWS_PER_PATTERN + row]?.[ch] : undefined);
-
-  const columns = Array.from({ length: NUM_CHANNELS }, (_, ch) => grid.reads.map((r) => joCell(r[ch])));
-  const patterns: Pattern[] = Array.from({ length: nPatterns }, (_, p) => {
-    const first = p * ROWS_PER_PATTERN;
-    const length = Math.min(ROWS_PER_PATTERN, nRows - first);
-    return {
-      id: `pattern-${p}`,
-      name: `Rows ${first}-${first + length - 1}`,
-      length,
-      channels: columns.map((cells, ch) => {
-        const rows = cells.slice(first, first + length);
-        const effectCols = Math.max(2, ...rows.map(joCellEffectColumns));
-        return {
-          id: `channel-${ch}`, name: `Channel ${ch + 1}`, muted: false,
-          solo: false, collapsed: false, volume: 100,
-          pan: ch === 0 || ch === 3 ? -50 : 50,
-          instrumentId: null, color: null, rows,
-          ...(effectCols > 2 ? { channelMeta: { importedFromMOD: false, effectCols } } : {}),
-        };
-      }),
-      importMetadata: {
-        sourceFormat: 'MOD' as const, sourceFile: filename,
-        importedAt: new Date().toISOString(),
-        originalChannelCount: NUM_CHANNELS, originalPatternCount: m.patterns.length,
-        originalInstrumentCount: m.instruments.length,
-      },
-    };
-  });
+  const patterns = joPatterns(nRows, (g, ch) => joCell(grid.reads[g][ch]), importMeta(filename, m.patterns.length, m.instruments.length));
 
   // The instrument column is an index into the voice's instrument table (one
   // table per start entry; every corpus song has one): table 0's order.
@@ -267,26 +261,18 @@ export function parseJesperOlsenFile(buffer: ArrayBuffer, filename: string, subs
   // 125 BPM = 50 ticks/s; the TS clock's rows run at the driver's mean row rate.
   const bpm = even ? 125 : Math.round((125 * speed) / ticksPerRow);
 
-  const layout: UADEPatternLayout = {
-    formatId: 'jesperOlsen',
-    patternDataFileOffset: 0,
-    bytesPerCell: 2,
-    rowsPerPattern: ROWS_PER_PATTERN,
-    numChannels: NUM_CHANNELS,
-    numPatterns: nPatterns,
-    moduleSize: buffer.byteLength,
-    encodeCell: () => { throw new Error('Jesper Olsen cells are written through writeCell (their bytes depend on the voice\'s transpose)'); },
-    getCellFileOffset: (p, row, ch) => readAt(p, row, ch)?.noteAt ?? -1,
-    writeCell: (p, row, ch, cell) => {
-      const read = readAt(p, row, ch);
-      return read ? joWriteCell(read, cell) : [];
-    },
-  };
+  const sharers = groupBy(grid.reads.flat(), (r) => r.noteAt);
+  const layout = joLayout({
+    numPatterns: patterns.length, moduleSize: buffer.byteLength, gridRows: nRows,
+    rowAt: (g, ch) => grid.reads[g]?.[ch],
+    noteAt: (r) => r.noteAt, bytesOf: joBytes, withBytes: joWithBytes, cell: joCell, transpose: joTranspose,
+    edit: (r, cell) => joEdit(r, cell, sharers.get(r.noteAt) ?? [], (i) => i <= table.length),
+  });
 
   return {
     name: `${moduleName} [Jesper Olsen]`, format: 'MOD' as TrackerFormat,
     patterns, instruments,
-    songPositions: patterns.map((_, i) => i), songLength: nPatterns, restartPosition: 0,
+    songPositions: patterns.map((_, i) => i), songLength: patterns.length, restartPosition: 0,
     numChannels: NUM_CHANNELS,
     initialSpeed: speed, initialBPM: bpm, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
@@ -302,6 +288,41 @@ export function parseJesperOlsenFile(buffer: ArrayBuffer, filename: string, subs
       start: subsong,
       first: 1,
     } : undefined,
+    uadePatternLayout: layout,
+  };
+}
+
+/** Guldkornsexpressen, game music (jesperOlsenOldGrid.ts). */
+function parseOldSong(buffer: ArrayBuffer, buf: Uint8Array, filename: string, subsong: number): TrackerSong {
+  const count = joOldSubsongCount(buf);
+  if (subsong < 0 || subsong >= count) throw new Error(`Jesper Olsen: subsong ${subsong} of ${count}`);
+  const grid = buildJoOldGrid(buf, subsong);
+  // A record that only sets tempo and volume plays nothing: one empty pattern.
+  const gridRows = grid.steps || JO_ROWS_PER_PATTERN;
+  const patterns = joPatterns(gridRows, (g, ch) => joOldCell(grid.reads[g]?.[ch], buf), importMeta(filename, Math.ceil(gridRows / JO_ROWS_PER_PATTERN), JO_OLD_SAMPLE_COUNT));
+  const instruments = Array.from({ length: JO_OLD_SAMPLE_COUNT }, (_, i): InstrumentConfig => {
+    const sample = joOldSample(buf, i);
+    return sample
+      ? createSamplerInstrument(i + 1, '', buf.slice(sample.start, sample.start + sample.length), sample.volume, SAMPLE_RATE, 0, 0)
+      : { id: i + 1, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 };
+  });
+  const sharers = groupBy(grid.reads.flat(), (r) => r.noteAt);
+  const layout = joLayout({
+    numPatterns: patterns.length, moduleSize: buffer.byteLength, gridRows,
+    rowAt: (g, ch) => grid.reads[g]?.[ch],
+    noteAt: (r) => r.noteAt, bytesOf: joOldBytes, withBytes: joOldWithBytes, cell: (r) => joOldCell(r, buf), transpose: joOldTranspose,
+    edit: (r, cell) => joOldEdit(r, cell, sharers.get(r.noteAt) ?? [], (i) => joOldSample(buf, i - 1) !== null),
+  });
+  return {
+    name: `${moduleNameOf(filename)} [Jesper Olsen]`, format: 'MOD' as TrackerFormat,
+    patterns, instruments,
+    songPositions: patterns.map((_, i) => i), songLength: patterns.length, restartPosition: 0,
+    numChannels: NUM_CHANNELS,
+    initialSpeed: grid.speed, initialBPM: 125, linearPeriods: false,
+    uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
+    uadeEditableFileName: filename,
+    uadePlayerTickGrid: true,
+    uadeEditableSubsongs: { count, speeds: Array.from({ length: count }, (_, i) => buildJoOldGrid(buf, i).speed), start: subsong, first: 1 },
     uadePatternLayout: layout,
   };
 }

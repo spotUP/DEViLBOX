@@ -248,6 +248,8 @@ const FORMATS: FormatRow[] = [
   // The grid opens on the first tune that sounds: tune 2 (the first is silent).
   { key: 'desire', rig: 'paula', subsong: 2, files: ['desire/batmanreturns.dsr'] },
   { key: 'psa', rig: 'paula', files: ['professional-sound-artists/the punisher - title.psa'] },
+  { key: 'tomyTracker', rig: 'paula', files: ['tomy-tracker/irrepressible intro.sg'], pick: (s) => Promise.resolve(pickNote(s, s.songPositions[0])) },
+  { key: 'gluemon', rig: 'paula', files: ['gluemon/memphis.glue', 'gluemon/gnu-song.glue'], pick: (s) => Promise.resolve(pickNote(s, s.songPositions[0])) },
   { key: 'thomasHermann', rig: 'paula', files: ['thomas-hermann/Thomas Hermann/thm.nightdawn'] },
   { key: 'paulRobotham', rig: 'paula', files: ['paul-robotham/dawnpatrol-sad.dat'] },
   { key: 'markII', rig: 'paula', files: ['mark-ii/astarrsonix.mk2'] },

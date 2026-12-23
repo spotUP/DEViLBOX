@@ -54,6 +54,27 @@ export const JO_FX = {
 export const JO_FX_MIN = JO_FX.tie;
 export const JO_FX_MAX = JO_FX.value;
 
+/** What only the older song form (Guldkornsexpressen, jesperOlsenOldGrid.ts) stores (reserved block 0x522..0x52F). */
+export const JO_OLD_FX = {
+  /** K: keep: the next row does not restart its sample (length word $4xxx). */
+  held: 0x522,
+  /** A: the note is played as written, without the voice and song transpose (note bit 7). */
+  fixed: 0x523,
+  /** E: effect flags, the first byte of a $20xx word (bit 0 = slide goes on, no pitch program; bit 1 = keep the slide sum). */
+  flags: 0x524,
+  /** D: portamento, the second byte of that word. */
+  portamento: 0x525,
+  /** I, J: high and low byte of the slide speed. */
+  slideHigh: 0x526,
+  slideLow: 0x527,
+  /** B: pitch flags (bit 0 = the pitch ignores the program step, bit 1 = pitch off). */
+  pitchFlags: 0x528,
+  /** G: transpose of all voices. */
+  songTranspose: 0x529,
+  /** M: master volume. */
+  master: 0x52a,
+} as const;
+
 /** Record field (set-word first byte - $80) -> its effect id. */
 export const JO_FIELD_FX: Readonly<Record<number, number>> = {
   0x06: JO_FX.repeat,
@@ -85,6 +106,15 @@ export const JO_EFFECT_GLYPH: Record<number, string> = {
   [JO_FX.wave]: 'H',
   [JO_FX.field]: 'X',
   [JO_FX.value]: 'Y',
+  [JO_OLD_FX.held]: 'K',
+  [JO_OLD_FX.fixed]: 'A',
+  [JO_OLD_FX.flags]: 'E',
+  [JO_OLD_FX.portamento]: 'D',
+  [JO_OLD_FX.slideHigh]: 'I',
+  [JO_OLD_FX.slideLow]: 'J',
+  [JO_OLD_FX.pitchFlags]: 'B',
+  [JO_OLD_FX.songTranspose]: 'G',
+  [JO_OLD_FX.master]: 'M',
 };
 
 /** A Jesper Olsen private effect as a 3-char grid token, or null outside the block. */
