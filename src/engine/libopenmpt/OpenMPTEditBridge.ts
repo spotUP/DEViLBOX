@@ -872,9 +872,11 @@ export function samplerC5Speed(wavRate: number, baseNote: string | undefined, ce
  * when the slot is past the end. A module with XM/IT instruments refuses (its
  * instrument ids are not sample slots). Shared by the play-time module and the
  * exporter so both carry the same sample; `gain` scales the PCM (the play-time
- * module passes samplerSampleGain). Returns whether the slot was written.
+ * module passes samplerSampleGain). `rateAt61` is the playback rate the exporter
+ * worked out for note 61 (its cells are named by the song's format, not the
+ * target's). Returns whether the slot was written.
  */
-export async function writeSamplerSlot(osl: Soundlib, inst: InstrumentConfig, cellFormat: SaveFormat, gain = 1): Promise<boolean> {
+export async function writeSamplerSlot(osl: Soundlib, inst: InstrumentConfig, cellFormat: SaveFormat, gain = 1, rateAt61?: number): Promise<boolean> {
   if (!writesAsModuleSample(inst)) return false;
   const sample = inst.sample;
   if (!sample || !samplerSource(sample)) return false;
@@ -884,7 +886,8 @@ export async function writeSamplerSlot(osl: Soundlib, inst: InstrumentConfig, ce
   const wav = await samplerPcm(bytes);
   if (!wav || wav.pcm.length === 0) return false;
   const pcm = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * gain * 32767))));
-  if (!(await osl.setSampleData(inst.id, pcm, samplerC5Speed(wav.sampleRate, sample.baseNote, cellFormat), false))) return false;
+  const c5Speed = rateAt61 === undefined ? samplerC5Speed(wav.sampleRate, sample.baseNote, cellFormat) : Math.round(wav.sampleRate * rateAt61);
+  if (!(await osl.setSampleData(inst.id, pcm, c5Speed, false))) return false;
   // The loop is written after the data: replacing the data leaves the old loop flags on the new length.
   const type = sample.loop ? (sample.loopType === 'pingpong' ? 'pingpong' : 'forward') : 'off';
   await osl.setSampleLoop(inst.id, sample.loopStart || 0, sample.loopEnd || 0, type);
