@@ -873,6 +873,8 @@ export class TrackerReplayer {
   // pattern editor, etc.) don't need to change.
   public get onRowChange() { return this.coordinator.onRowChange; }
   public set onRowChange(v) { this.coordinator.onRowChange = v; }
+  public get onRowAudio() { return this.coordinator.onRowAudio; }
+  public set onRowAudio(v) { this.coordinator.onRowAudio = v; }
   public get onChannelRowChange() { return this.coordinator.onChannelRowChange; }
   public set onChannelRowChange(v) { this.coordinator.onChannelRowChange = v; }
   public get onSongEnd() { return this.coordinator.onSongEnd; }
@@ -1573,6 +1575,7 @@ export class TrackerReplayer {
     // Play Pattern loads a one-entry order: an engine position past it keeps the scheduler's.
     const pos = songPos < this.song.songPositions.length ? songPos : this.songPos;
     this.onRowChange?.(row, this.song.songPositions[pos] ?? 0, pos);
+    this.onRowAudio?.(row, Tone.getContext().rawContext.currentTime);
     if (!this.isDJDeck) patternMixFollower.follow(this.song.songPositions, pos, row);
   }
 
@@ -4152,6 +4155,9 @@ export class TrackerReplayer {
    */
   private queueDisplayState(time: number, row: number, pattern: number, position: number, tick: number, duration: number = 0): void {
     this.coordinator.queueDisplayState(time, row, pattern, position, tick, duration);
+    // As publishSchedulerRow: once a registry engine reports its own rows, the scheduler's nominal ones are not heard.
+    if (this._engineRowMeters && this._lastEngineMeterRow >= 0) return;
+    this.onRowAudio?.(row, time - outputLatencySec(this.coordinator.context.audioContext));
   }
 
   /**

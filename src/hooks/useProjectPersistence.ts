@@ -11,6 +11,7 @@
 import { useEffect, useCallback, useRef } from 'react';
 import { beginBootRestore, endBootRestore } from '@/lib/startup/bootRestore';
 import { isShareLink } from '@/lib/share/shareLink';
+import { openedShareId, setOpenedShare } from '@/lib/share/openedShare';
 import { shouldWriteRecovery, hasProjectContent, postLoadFlags, decideBootRestore } from '@/lib/persistence/recoveryGate';
 import { useTrackerStore, useInstrumentStore, useProjectStore, useTransportStore, useThemeStore } from '@stores';
 import type { AutomationCurve } from '@typedefs/automation';
@@ -159,6 +160,8 @@ interface SavedProject {
   nativeCompanionFiles?: SerializedCompanionFiles;
   mixer?: import('@stores/useMixerStore').MixerSnapshot;
   dubBus?: Partial<import('@/types/dub').DubBusSettings>;
+  /** Public id of the share link the song came from; in this browser's storage only (storedProject), never in a file. */
+  openedFromShare?: string;
   autoDub?: { enabled: boolean; persona: string; intensity: number; moveBlacklist: string[] };
   /**
    * Gate M1 — what the dub performer played and why (see
@@ -434,6 +437,11 @@ function buildSavedProject(): SavedProject {
   } as SavedProject;
 }
 
+/** The project as this browser stores it: what a file holds, plus the share link it came from. */
+function storedProject(): SavedProject {
+  return { ...buildSavedProject(), openedFromShare: openedShareId() };
+}
+
 // ============================================================================
 // PUBLIC API
 // ============================================================================
@@ -456,7 +464,7 @@ export async function saveProjectToStorage(options?: { explicit?: boolean }): Pr
   }
 
   try {
-    const savedProject = buildSavedProject();
+    const savedProject = storedProject();
     await idbPut(savedProject);
     // Save a revision copy (non-blocking — don't let revision failures block saves)
     idbPutRevision(savedProject)
@@ -509,6 +517,7 @@ export async function applySavedProject(project: SavedProject, opts?: { fromReco
       return { ...restored.song, gridBaseline: restored.baseline, gridBaselineExtra: restored.baselineExtra };
     },
   });
+  setOpenedShare(project.openedFromShare);
   // The engine plays the stored (original) bytes: its first start sends the edited cells again.
   if (redecoded) setRestoredEditsPending(true);
 
@@ -684,6 +693,7 @@ export async function saveOpenSongBeforeReplace(): Promise<void> {
       schemaVersion: SCHEMA_VERSION,
       savedAt: new Date().toISOString(),
       ...fields,
+      openedFromShare: openedShareId(),
       fingerprint,
     } as ReplacedRecord);
   } catch (err) {
@@ -717,6 +727,7 @@ export async function loadLocalRevision(key: number, kind: LocalRevision['kind']
     const project = await (kind === 'replaced' ? idbGetReplaced(key) : idbGetRevision(key));
     if (!project || !prepareSavedProject(project, 'accept')) return false;
     await openSavedSong({ name: project.metadata?.name || 'revision', source: 'revision', song: () => savedSongToApply(project) });
+    setOpenedShare(project.openedFromShare);
     useProjectStore.getState().markAsSaved();
     // Restoring user's own revision — auto-save is safe
     markExplicitlySaved();
@@ -919,7 +930,7 @@ export function useProjectPersistence() {
     const hasContent = liveProjectHasContent();
     if (!shouldWriteRecovery({ isDirty, hasContent })) return;
     try {
-      idbPutRecovery(buildSavedProject()).catch((err) => {
+      idbPutRecovery(storedProject()).catch((err) => {
         // IDB write rejected (quota / abort) — best-effort net, swallow.
         console.warn('[Persistence] recovery snapshot write failed:', err);
       });

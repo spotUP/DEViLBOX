@@ -200,6 +200,37 @@ describe('useProjectPersistence — IDB round-trip', () => {
     expect(hold?.points.map((pt) => [pt.row, pt.value])).toEqual([[12, 1], [20, 0]]);
   }, SLOW_MS);
 
+  // SHARE-SEND-BACK-AFTER-RELOAD: the share a song came from was only in memory, so a reload lost Send Changes Back.
+  it('keeps the share link a song came from over a reload, and out of the exported file', async () => {
+    const mod = await import('../useProjectPersistence');
+    const { useOpenedShareStore, openedShareId, setOpenedShare } = await import('@/lib/share/openedShare');
+    const { canSendBack } = await import('@/lib/share/shareService');
+    localStorage.setItem('devilbox.shareOwnerKeys', JSON.stringify({ Ab3dEf9h: 'secret-owner-key' }));
+    setOpenedShare('Ab3dEf9h');
+
+    expect(await mod.saveProjectToStorage({ explicit: true })).toBe(true);
+    const { decompressProject } = await import('@/lib/projectCompression');
+    const file = decompressProject(await mod.serializeProjectToBlob().arrayBuffer());
+    expect(file).toContain('"patterns"'); // the readable file, not its packed bytes
+    expect(file).not.toContain('Ab3dEf9h');
+    expect(file).not.toContain('secret-owner-key');
+
+    useOpenedShareStore.setState({ opened: null }); // the reload
+    expect(await mod.loadProjectFromStorage()).toBe(true);
+    expect(openedShareId()).toBe('Ab3dEf9h');
+    expect(canSendBack()).toBe(true);
+
+    // A song that came from no share has nobody to send changes back to.
+    setOpenedShare(undefined);
+    await mod.saveProjectToStorage({ explicit: true });
+    setOpenedShare('Ab3dEf9h');
+    expect(await mod.loadProjectFromStorage()).toBe(true);
+    expect(canSendBack()).toBe(false);
+
+    setOpenedShare('../not-an-id');
+    expect(openedShareId()).toBeUndefined();
+  }, SLOW_MS);
+
   it('load of a pre-v20 project without dubLane does not crash', async () => {
     // Additive-schema contract: v19 projects (no dubLane anywhere) must
     // continue to load cleanly. If load returns true, patterns exist;

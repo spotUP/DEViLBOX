@@ -15,6 +15,8 @@ import { startTransportForCapture, type CaptureTransport } from '../audioExport'
 function makeTransport(overrides: Partial<CaptureTransport> = {}): CaptureTransport {
   return {
     isLooping: true,
+    metronomeEnabled: false,
+    setMetronomeEnabled: vi.fn(),
     stop: vi.fn(),
     play: vi.fn(),
     setCurrentRow: vi.fn(),
@@ -53,6 +55,14 @@ describe('startTransportForCapture', () => {
     restore();
 
     expect(t.setIsLooping).toHaveBeenLastCalledWith(false);
+  });
+
+  it('keeps the metronome out of the capture and switches it back on after', () => {
+    const t = makeTransport({ metronomeEnabled: true });
+    const restore = startTransportForCapture(() => t, vi.fn());
+    expect(t.setMetronomeEnabled).toHaveBeenLastCalledWith(false);
+    restore();
+    expect(t.setMetronomeEnabled).toHaveBeenLastCalledWith(true);
   });
 
   it('survives a transport whose stop() throws (nothing was playing)', () => {

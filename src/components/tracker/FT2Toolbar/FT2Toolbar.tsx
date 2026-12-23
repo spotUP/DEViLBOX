@@ -21,7 +21,7 @@ import { useTrackerStore, useTransportStore, useUIStore, useEditorStore } from '
 import { useShallow } from 'zustand/react/shallow';
 import { notify } from '@stores/useNotificationStore';
 import { reviewNextReply, useShareInboxStore } from '@lib/share/shareInbox';
-import { useSharePromptStore } from '@lib/share/sharePromptStore';
+import { useOpenedShareStore } from '@lib/share/openedShare';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
@@ -156,8 +156,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   const engine = getToneEngine();
   // A song is opening (openSong publishes it): the Load button waits.
   const isLoading = useSongLoadStore((state) => state.depth > 0);
-  // Re-render triggers for canSendBack(): a song load, and the Play prompt shown right after a share opens.
-  useSharePromptStore((s) => s.name);
+  // Re-render triggers for canSendBack(): a song load, and the share id set after the song opened or was restored.
+  useOpenedShareStore((s) => s.opened);
   const waitingReplies = useShareInboxStore((s) => s.waiting);
   const newReplies = waitingReplies.filter((r) => !r.handled).length;
   const inboxBusy = useShareInboxStore((s) => s.busy);

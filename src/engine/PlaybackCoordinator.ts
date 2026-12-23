@@ -267,6 +267,8 @@ export class PlaybackCoordinator {
 
   // ── UI position callbacks ────────────────────────────────────────────────
   onRowChange: RowChangeCallback | null = null;
+  /** Every row that starts, with the audio time (seconds) its sound enters the graph; may come ahead of that time. */
+  onRowAudio: ((row: number, audioTime: number) => void) | null = null;
   onChannelRowChange: ChannelRowChangeCallback | null = null;
   onSongEnd: SongEndCallback | null = null;
   onTickProcess: TickProcessCallback | null = null;
@@ -274,6 +276,7 @@ export class PlaybackCoordinator {
   /** Drop all callbacks (called on dispose). */
   clearCallbacks(): void {
     this.onRowChange = null;
+    this.onRowAudio = null;
     this.onChannelRowChange = null;
     this.onSongEnd = null;
     this.onTickProcess = null;
@@ -372,6 +375,7 @@ export class PlaybackCoordinator {
     }
     const rowDuration = (2.5 / ctx.bpm) * ctx.speed;
     this.stateRing.queue(time, row, patternNum, position, 0, rowDuration);
+    this.onRowAudio?.(row, noteTime ?? time);
     if (this.onRowChange) {
       // A hybrid engine reports a row its lookahead (HYBRID_LOOKAHEAD_SEC) before the row leaves it. The
       // row listeners (the pattern editor's position store) show the row on arrival, so hold the call

@@ -9,7 +9,7 @@ import { inlineFragment, isSharePath, parseShareLink, sharePath, SHARE_UPLOAD_MA
 import { downloadShare, uploadShare, uploadReply } from './shareApi';
 import { IS_LOCAL_HOST } from '@lib/apiBase';
 import { useSharePromptStore } from './sharePromptStore';
-import { currentSongGeneration } from '@/lib/song/songLifecycle';
+import { openedShareId, setOpenedShare } from './openedShare';
 
 /** The current song as a ShareSong: its native file when the format has an exporter and that file holds the whole song, else a .dbx. */
 export async function currentSong(): Promise<{ song: ShareSong; warnings: string[] }> {
@@ -31,14 +31,6 @@ export async function currentSong(): Promise<{ song: ShareSong; warnings: string
 }
 
 const OWNER_KEYS = 'devilbox.shareOwnerKeys';
-/** Share id the open song came from, and that song's load generation; sent as the parent of the next upload. */
-let openedFromShare: { id: string; generation: number } | undefined;
-
-/** The parent id, only while the song opened from that share is still the current song. */
-function parentShareId(): string | undefined {
-  return openedFromShare?.generation === currentSongGeneration() ? openedFromShare.id : undefined;
-}
-
 /** Owner keys this browser holds: share id -> key (insertion order, newest last). */
 export function ownerKeys(): Record<string, string> {
   try {
@@ -56,11 +48,11 @@ export function rememberOwnerKey(id: string, key: string): void {
 }
 
 /** True while the open song came from a share link (and has not been replaced since). */
-export const canSendBack = (): boolean => parentShareId() !== undefined;
+export const canSendBack = (): boolean => openedShareId() !== undefined;
 
 /** Send Changes Back: upload the song as currently edited as a reply to the share it came from. */
 export async function sendChangesBack(): Promise<void> {
-  const id = parentShareId();
+  const id = openedShareId();
   if (!id) { notify.error('This song did not come from a share link.'); return; }
   try {
     const { song, warnings } = await currentSong();
@@ -122,7 +114,7 @@ export async function buildShareLink(): Promise<{ link: string; warnings: string
   if (container.length > SHARE_UPLOAD_MAX) throw new Error('This song is over 8 MB, too big to share. Export it as a file instead.');
   const title = await songTitle(song.name);
   try {
-    const { id, ownerKey } = await uploadShare(container, title, parentShareId());
+    const { id, ownerKey } = await uploadShare(container, title, openedShareId());
     rememberOwnerKey(id, ownerKey);
     return { link: `${shareOrigin()}${sharePath(title, id)}`, warnings };
   } catch (e) {
@@ -154,8 +146,7 @@ export async function openShareHash(link: string): Promise<boolean> {
     const container = ref.mode === 'inline' ? ref.container : await downloadShare(ref.id);
     const song = unpackShare(container);
     await openSharedSong(song);
-    openedFromShare = ref.id ? { id: ref.id, generation: currentSongGeneration() } : undefined;
-    // After openedFromShare: the prompt's change is what re-renders the Send Changes Back item.
+    setOpenedShare(ref.id);
     useSharePromptStore.getState().show(song.name);
     return true;
   } finally {

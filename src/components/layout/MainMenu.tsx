@@ -34,7 +34,7 @@ import { notify } from '@stores/useNotificationStore';
 import { editorOfMode } from '@lib/formats/songCapabilities';
 import { shareCurrentSong, sendChangesBack, copyAuthorLink, canSendBack } from '@lib/share/shareService';
 import { reviewNextReply, useShareInboxStore } from '@lib/share/shareInbox';
-import { useSharePromptStore } from '@lib/share/sharePromptStore';
+import { useOpenedShareStore } from '@lib/share/openedShare';
 import { SONG_FILE_ACCEPT, SONG_FILE_EXTENSION } from '@lib/uprough/songFile';
 import { renderSong } from '@lib/uprough/generateClient';
 import { playAudition, stopAudition } from '@lib/uprough/auditionPlayer';
@@ -85,8 +85,8 @@ export const MainMenu: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
   const playSong = useFT2ToolbarActions((s) => s.playSong);
   const playPattern = useFT2ToolbarActions((s) => s.playPattern);
   const isLoading = useSongLoadStore((s) => s.depth > 0);
-  // Re-render triggers for canSendBack(): a song load, and the Play prompt shown right after a share opens.
-  useSharePromptStore((s) => s.name);
+  // Re-render triggers for canSendBack(): a song load, and the share id set after the song opened or was restored.
+  useOpenedShareStore((s) => s.opened);
   const waitingReplies = useShareInboxStore((s) => s.waiting);
   const inboxBusy = useShareInboxStore((s) => s.busy);
   const aiOpen = useAIStore((s) => s.isOpen);

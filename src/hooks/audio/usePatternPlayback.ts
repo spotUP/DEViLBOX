@@ -18,6 +18,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { setFormatPlaybackRow, setFormatPlaybackPlaying } from '@engine/FormatPlaybackState';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
+import { clickOnBeat } from '@engine/metronomeClick';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import type { UADEEngine } from '@engine/uade/UADEEngine';
 import { liveTrackerSong, liveSongFormat } from '@/lib/song/liveSong';
@@ -570,6 +571,7 @@ export const usePatternPlayback = () => {
         let lastPatternNum = -1;
         let lastPosition = -1;
 
+        replayer.onRowAudio = clickOnBeat;
         replayer.onRowChange = (row, patternNum, position) => {
           // Always update currentRow so external consumers (MK2 displays, etc.)
           // can follow playback via the transport store.

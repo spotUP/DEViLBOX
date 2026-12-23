@@ -485,6 +485,8 @@ export async function captureLiveSong(options: {
 /** Minimal slice of the transport store that capture orchestration needs. */
 export interface CaptureTransport {
   isLooping: boolean;
+  metronomeEnabled: boolean;
+  setMetronomeEnabled(enabled: boolean): void;
   stop(): void;
   play(): Promise<void> | void;
   setCurrentRow(row: number): void;
@@ -515,9 +517,12 @@ export function startTransportForCapture(
   rewindSong();
   const wasLooping = getFreshState().isLooping;
   transport.setIsLooping(false); // song mode: advance through all patterns
+  const hadMetronome = getFreshState().metronomeEnabled;
+  transport.setMetronomeEnabled(false); // its clicks run through the master, which is what is captured
   return () => {
     try { getFreshState().stop(); } catch { /* ok */ }
     try { getFreshState().setIsLooping(wasLooping); } catch { /* ok */ }
+    try { getFreshState().setMetronomeEnabled(hadMetronome); } catch { /* ok */ }
   };
 }
 
