@@ -6,6 +6,7 @@
 
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import {
   WASMChannelOutputsEngine,
   channelOutputNodeOptions,
@@ -23,6 +24,13 @@ function voodooTransform(code: string): string {
     .replace(/var\s+wasmBinary;/, 'var wasmBinary = Module["wasmBinary"];')
     .replace('HEAPU8=new Uint8Array(b);', 'HEAPU8=Module["HEAPU8"]=new Uint8Array(b);')
     .replace('HEAPF32=new Float32Array(b);', 'HEAPF32=Module["HEAPF32"]=new Float32Array(b);');
+}
+
+/** The file of the open song if it is a Voodoo Supreme song; UADE or nuade plays it, so this engine has not loaded it. */
+function openSongBytes(): ArrayBuffer | null {
+  const s = getFormatStoreRefOrNull()?.getState() as
+    { uadeVariableLayout?: { formatId: string } | null; uadeEditableFileData?: ArrayBuffer | null; nuadeFileData?: ArrayBuffer | null } | undefined;
+  return s?.uadeVariableLayout?.formatId === 'uade_vss' ? s.uadeEditableFileData ?? s.nuadeFileData ?? null : null;
 }
 
 export class VoodooEngine extends WASMChannelOutputsEngine {
@@ -108,22 +116,27 @@ export class VoodooEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('VoodooEngine not initialized');
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
-    this._hasModule = true;
   }
 
-  private _hasModule = false;
   private _keyModule: Promise<void> | null = null;
+  /** The song bytes _keyModule loaded; null = the template. */
+  private _keySource: ArrayBuffer | null = null;
   private _keyGen = 0;
 
-  /** With no song loaded, load the shipped template (a copy of the real song voo8.vss) so the
-   *  keyboard voice and the instrument editor have instruments to use. */
+  /** The keyboard voice and the instrument editor use the open song's instruments. With no Voodoo song open they
+   *  use the shipped template (a copy of the real song voo8.vss). */
   ensureModule(): Promise<void> {
-    if (this._hasModule) return Promise.resolve();
-    this._keyModule ??= fetch('/templates/voodoo.vss')
-      .then((r) => { if (!r.ok) throw new Error(`Voodoo template fetch failed: ${r.status}`); return r.arrayBuffer(); })
-      .then((b) => this.loadTune(b))
-      .catch((err: unknown) => { this._keyModule = null; throw err; });
-    return this._keyModule;
+    const source = openSongBytes();
+    if (this._keyModule && this._keySource === source) return this._keyModule;
+    this._keySource = source;
+    const bytes = source
+      ? Promise.resolve(source)
+      : fetch('/templates/voodoo.vss').then((r) => { if (!r.ok) throw new Error(`Voodoo template fetch failed: ${r.status}`); return r.arrayBuffer(); });
+    const loading: Promise<void> = bytes
+      .then((b) => { if (this._keyModule === loading) return this.loadTune(b); })
+      .catch((err: unknown) => { if (this._keyModule === loading) this._keyModule = null; throw err; });
+    this._keyModule = loading;
+    return loading;
   }
 
   /** Keyboard key (C vs_key on voice 0, the song's own track routine with the instrument's song

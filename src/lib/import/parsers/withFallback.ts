@@ -69,6 +69,8 @@ const NATIVE_AUDITION_SYNTHS = new Set([
   // Ron Klaren plays on RonKlarenEngine; a key runs the instrument through the song's own track routine (rk_key),
   // so the keyboard sounds like the pattern. The parser's PCM is one waveform loop with no envelope or vibrato.
   'RonKlarenWasmSynth',
+  // Voodoo Supreme: a key runs the instrument through the song's own track routine on VoodooEngine (vs_key).
+  'VoodooWasmSynth',
 ]);
 
 /**

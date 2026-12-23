@@ -7,8 +7,7 @@ import { isTd3Voice } from './td3Step';
 import { endWorklet } from '@engine/audio/endWorklet';
 import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
-import { WholeSongKeyboardSynth, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
-import { audibleShift } from '@/lib/amiga/audibleShift';
+import { WholeSongKeyboardSynth, aimWholeSongKeyboard, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { keyVoiceConfig } from './keyVoiceConfig';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
@@ -2269,7 +2268,9 @@ export class ToneEngine {
           if (typeof fpPtr === 'number' && fpPtr > 0) {
             (cached as any).set('instrumentPtr', fpPtr);
           }
-        } else if (cached && (config.synthType === 'JamCrackerSynth' || hasWholeSongKeyboard(config.synthType))) {
+        } else if (cached && hasWholeSongKeyboard(config.synthType)) {
+          aimWholeSongKeyboard(cached as unknown as WholeSongKeyboardSynth, config);
+        } else if (cached && config.synthType === 'JamCrackerSynth') {
           const jcIdx = typeof config.id === 'number' ? config.id - 1 : 0;
           (cached as any).set('instrumentIndex', jcIdx);
         }
@@ -2314,7 +2315,9 @@ export class ToneEngine {
             if (typeof fpPtr === 'number' && fpPtr > 0) {
               (existingSynth as any).set('instrumentPtr', fpPtr);
             }
-          } else if (config.synthType === 'JamCrackerSynth' || hasWholeSongKeyboard(config.synthType)) {
+          } else if (hasWholeSongKeyboard(config.synthType)) {
+            aimWholeSongKeyboard(existingSynth as unknown as WholeSongKeyboardSynth, config);
+          } else if (config.synthType === 'JamCrackerSynth') {
             const jcIdx = typeof config.id === 'number' ? config.id - 1 : 0;
             (existingSynth as any).set('instrumentIndex', jcIdx);
           }
@@ -2981,9 +2984,7 @@ export class ToneEngine {
         // Whole-song engines with a C note routine play the key on the engine itself.
         if (hasWholeSongKeyboard(config.synthType)) {
           const ws = new WholeSongKeyboardSynth(config.synthType!);
-          ws.set('instrumentIndex', typeof config.id === 'number' ? config.id - 1 : 0);
-          // The Ron Klaren grid names a looped wave by the pitch heard; the key must play that note's period.
-          if (config.ronKlaren && !config.ronKlaren.isSample) ws.set('noteShift', audibleShift(config.ronKlaren.waveformData?.length ?? 0));
+          aimWholeSongKeyboard(ws, config);
           instrument = ws;
           break;
         }

@@ -41,8 +41,9 @@ export function getCategoryForSynth(synthType: SynthType): SynthCategory | undef
  *   Fred Editor (FredReplayerWasm2), TFMXModule: whole-song replayers (WHOLE_SONG_SYNTH_TYPES) with no keyboard voice in
  *   InstrumentFactory; a key would fall to the default Tone synth. The browser lists RonKlarenWasm, Fred, TFMX, HippelCoSo
  *   and HippelSt for keys.
- * - PiyoPiyo, PxTone, Organya, Ixalance, Psycle, V2M, ZXTune, Aylet, Psgplay, GME, S98, TFM, QSF, GSF, ASAP, FMP, MDX, PMD:
+ * - PxTone, Ixalance, Psycle, V2M, ZXTune, Aylet, Psgplay, GME, S98, TFM, QSF, GSF, ASAP, FMP, MDX, PMD:
  *   whole-song players of a song file (WHOLE_SONG_SYNTH_TYPES); no per-instrument key entry.
+ * - PiyoPiyo, Organya: the same, but a key plays the open song's instrument (WHOLE_SONG_KEYBOARD_ENGINES).
  */
 export const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
   Oidos: 'Oidos', WaveSabreSynth: 'WaveSabre', VFX: 'Ensoniq VFX', AUPlugin: 'AU Plugin',

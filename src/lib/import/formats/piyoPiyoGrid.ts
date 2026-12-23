@@ -104,6 +104,25 @@ export function piyoPiyoEventCell(m: Pick<PiyoPiyoModule, 'octaves'>, t: number,
   return cell;
 }
 
+/**
+ * A copy of the song that holds only a keyboard note: `note` (as the grid shows it) on track `track`, struck once and
+ * never looped. Null when the track has no such key (a track has 24).
+ */
+export function piyoPiyoKeyCopy(bytes: Uint8Array, track: number, note: number): Uint8Array | null {
+  const m = decodePiyoPiyoModule(bytes);
+  if (!m || track < 0 || track >= PIYOPIYO_TRACKS) return null;
+  const key = note - NOTE_BIAS - octaveShift(m, track);
+  if (key < 0 || key >= PIYOPIYO_KEYS) return null;
+  const out = new Uint8Array(EVENTS_AT + PIYOPIYO_TRACKS * 4);
+  out.set(bytes.subarray(0, EVENTS_AT));
+  const dv = new DataView(out.buffer);
+  dv.setUint32(12, 0, true);
+  dv.setUint32(16, 0xffffffff, true);
+  dv.setUint32(20, 1, true);
+  dv.setUint32(EVENTS_AT + track * 4, 1 << key, true);
+  return out;
+}
+
 export interface PiyoPiyoGridEdit { pattern: number; row: number; channel: number; cell: TrackerCell }
 
 /**

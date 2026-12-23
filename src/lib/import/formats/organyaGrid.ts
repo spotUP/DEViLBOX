@@ -23,7 +23,8 @@
  *    consecutive extra channels in file order.
  *  - note = pitch + 13: pitch 36 is 262 Hz (wave_size * freq_table * 2^j / 8,
  *    organya.h:514), tracker C-4 is 261.6 Hz = note 49. Pitch 255 shows no note.
- *  - instrument = the track's instrument + 1 (per track, so not editable per cell).
+ *  - instrument = track + 1: a track's wave, finetune and pipi flag are its own, and drum wave numbers count another
+ *    list than melody ones, so the wave number does not name a sound. Per track, so not editable per cell.
  *  - volume = 0x10 + (vol >> 2) (0 = keep). A volume edit writes (v << 2) | 2.
  *  - effTyp 0x14 / eff = the event's length in ticks. effTyp2 8 / eff2 = pan * 21 (0 = keep).
  *  - freq, pipi, loop points and wait are carried, never shown.
@@ -32,6 +33,7 @@ import type { TrackerCell } from '@/types';
 
 export const ORGANYA_ROWS = 64;
 export const ORGANYA_TRACKS = 16;
+export const ORGANYA_MELODY_TRACKS = 8;
 export const ORGANYA_NO_VALUE = 255;
 const NOTE_BIAS = 13;
 const MAX_PITCH = 95;
@@ -40,6 +42,9 @@ const PAN_EFFECT = 8;
 const PAN_STEP = 21;
 const HEADER = 18;
 const RECORD = 6;
+/** What organya.h plays before a track sets its own (ORG_DEFAULT_VOLUME, ORG_DEFAULT_PAN). */
+const DEFAULT_VOLUME = 200;
+const CENTRE_PAN = 6;
 
 export interface OrganyaPlace { pattern: number; row: number; channel: number }
 
@@ -125,11 +130,31 @@ const byteAt = (m: OrganyaModule, t: number, k: number, i: number): number => m.
 /** The grid cell event i of track t shows. */
 export function organyaEventCell(m: OrganyaModule, t: number, i: number): TrackerCell {
   const pitch = byteAt(m, t, 1, i), length = byteAt(m, t, 2, i), vol = byteAt(m, t, 3, i), pan = byteAt(m, t, 4, i);
-  const cell: TrackerCell = { note: 0, instrument: m.image[HEADER + t * RECORD + 2] + 1, volume: 0, effTyp: LENGTH_EFFECT, eff: length, effTyp2: 0, eff2: 0 };
+  const cell: TrackerCell = { note: 0, instrument: t + 1, volume: 0, effTyp: LENGTH_EFFECT, eff: length, effTyp2: 0, eff2: 0 };
   if (pitch <= MAX_PITCH && pitch + NOTE_BIAS <= 96) cell.note = pitch + NOTE_BIAS;
   if (vol !== ORGANYA_NO_VALUE) cell.volume = 0x10 + (vol >> 2);
   if (pan !== ORGANYA_NO_VALUE) { cell.effTyp2 = PAN_EFFECT; cell.eff2 = pan * PAN_STEP; }
   return cell;
+}
+
+/**
+ * A copy of the song that holds only a keyboard note: `note` (as the grid shows it) on track `track`, at the centre and
+ * at `velocity` 0-64 of the format's default volume. The wait is long, so the note sounds until the key is let go.
+ * Null when the track or the note does not exist in the format.
+ */
+export function organyaKeyCopy(bytes: Uint8Array, track: number, note: number, velocity: number): Uint8Array | null {
+  const pitch = note - NOTE_BIAS;
+  if (!isOrganyaModule(bytes) || track < 0 || track >= ORGANYA_TRACKS || pitch < 0 || pitch > MAX_PITCH) return null;
+  const records = HEADER + ORGANYA_TRACKS * RECORD;
+  const out = new Uint8Array(records + 8); // one event: position 0, then pitch, length, volume, pan
+  out.set(bytes.subarray(0, records));
+  const dv = new DataView(out.buffer);
+  dv.setUint16(6, 1000, true);
+  dv.setUint32(10, 0, true);
+  dv.setUint32(14, 0x7fffffff, true); // no loop: the note is not struck again
+  for (let t = 0; t < ORGANYA_TRACKS; t++) dv.setUint16(HEADER + t * RECORD + 4, t === track ? 1 : 0, true);
+  out.set([pitch, 255, Math.min(DEFAULT_VOLUME, Math.round((DEFAULT_VOLUME * velocity) / 64)), CENTRE_PAN], records + 4);
+  return out;
 }
 
 export interface OrganyaGridEdit { pattern: number; row: number; channel: number; cell: TrackerCell }
@@ -150,8 +175,9 @@ function insertOrganyaEvent(bytes: Uint8Array, e: OrganyaGridEdit): Uint8Array |
   const c = e.cell;
   const note = c.note ?? 0;
   if (note < NOTE_BIAS || note > 96) return `note ${note} is outside the Organya pitch range`;
-  const inst = m.image[HEADER + t * RECORD + 2] + 1;
-  if ((c.instrument ?? 0) > 0 && c.instrument !== inst) return `instrument ${c.instrument} is not track ${t}'s (${inst}); Organya sets the instrument per track`;
+  // Songs saved before 2026-12-23 name the track's wave number + 1 in their cells: still accepted.
+  const oldInst = m.image[HEADER + t * RECORD + 2] + 1;
+  if ((c.instrument ?? 0) > 0 && c.instrument !== t + 1 && c.instrument !== oldInst) return `instrument ${c.instrument} is not track ${t}'s (${t + 1}); Organya sets the instrument per track`;
   const n = m.count[t];
   if (n >= 0xffff) return `track ${t} already has 65535 events`;
   const pos = (e.pattern * ORGANYA_ROWS + e.row) * m.zoom;

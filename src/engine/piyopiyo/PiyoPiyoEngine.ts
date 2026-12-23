@@ -28,7 +28,10 @@ export class PiyoPiyoEngine extends WASMSingletonBase {
   private lanes: number[] = [1, 1, 1, 1];
   private channelMask = 0xffffffff;
 
-  private constructor() {
+  /** False for the keyboard voice, which loads a song per key. */
+  protected get logsLoads(): boolean { return true; }
+
+  protected constructor() {
     super();
     void this._initPiyoPiyo();
   }
@@ -75,7 +78,7 @@ export class PiyoPiyoEngine extends WASMSingletonBase {
           break;
         case 'moduleLoaded':
           this.settleModuleLoad();
-          console.log(`[PiyoPiyoEngine] loaded: ${data.records} records, ${data.waitMs} ms each`);
+          if (this.logsLoads) console.log(`[PiyoPiyoEngine] loaded: ${data.records} records, ${data.waitMs} ms each`);
           break;
         case 'position':
           this._positions.emit(data);

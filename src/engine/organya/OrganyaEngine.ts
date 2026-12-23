@@ -22,7 +22,10 @@ export class OrganyaEngine extends WASMSingletonBase {
   private static cache: WASMAssetsCache = createWASMAssetsCache();
   private static soundbankData: ArrayBuffer | null = null;
 
-  private constructor() {
+  /** False for the keyboard voice, which loads a song per key. */
+  protected get logsLoads(): boolean { return true; }
+
+  protected constructor() {
     super();
     // Use overridden initialize() below to also fetch the soundbank.
     void this._initOrganya();
@@ -100,7 +103,7 @@ export class OrganyaEngine extends WASMSingletonBase {
 
         case 'moduleLoaded':
           this.settleModuleLoad();
-          console.log('[OrganyaEngine] Module loaded');
+          if (this.logsLoads) console.log('[OrganyaEngine] Module loaded');
           break;
 
         case 'position':

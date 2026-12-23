@@ -209,6 +209,8 @@ export interface InstrumentMetadata {
    * subtracts it so a typed key plays the pitch the grid names (G15b).
    */
   hippelKeySeq?: number;
+  /** Semitones the grid names this instrument's notes above their period; a key on a whole-song engine plays the period (audibleShift.ts). */
+  keyNoteShift?: number;
 }
 
 /** Note at which a Sampler plays at playbackRate 1 when the sample names none. */

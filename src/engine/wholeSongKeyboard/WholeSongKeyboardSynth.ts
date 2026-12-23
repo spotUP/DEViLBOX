@@ -14,6 +14,8 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import type { InstrumentConfig } from '@/types/instrument';
+import { audibleShift } from '@/lib/amiga/audibleShift';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { midiToXMNote, xmNoteToPeriod } from '@/lib/xmConversions';
 import { QuadraComposerEngine } from '@/engine/quadracomposer/QuadraComposerEngine';
@@ -31,6 +33,8 @@ import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 import { VoodooEngine } from '@/engine/voodoo/VoodooEngine';
 import { BuzEngine } from '@/engine/buz/BuzEngine';
 import { AyletKeyEngine } from '@/engine/aylet/AyletKeyEngine';
+import { OrganyaKeyEngine } from '@/engine/organya/OrganyaKeyEngine';
+import { PiyoPiyoKeyEngine } from '@/engine/piyopiyo/PiyoPiyoKeyEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -59,10 +63,20 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   VoodooWasmSynth: () => VoodooEngine.getInstance(),
   BuzWasmSynth: () => BuzEngine.getInstance(),
   AyletSynth: () => AyletKeyEngine.getInstance(),
+  OrganyaSynth: () => OrganyaKeyEngine.getInstance(),
+  PiyoPiyoSynth: () => PiyoPiyoKeyEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {
   return !!synthType && Object.prototype.hasOwnProperty.call(WHOLE_SONG_KEYBOARD_ENGINES, synthType);
+}
+
+/** Point the synth, which all instruments of a song share, at one instrument: its index and how far the grid names it above its period. */
+export function aimWholeSongKeyboard(synth: Pick<WholeSongKeyboardSynth, 'set'>, config: Pick<InstrumentConfig, 'id' | 'metadata' | 'ronKlaren'>): void {
+  synth.set('instrumentIndex', typeof config.id === 'number' ? config.id - 1 : 0);
+  // The Ron Klaren grid names a looped wave by the pitch heard; the key must play that note's period.
+  const rk = config.ronKlaren;
+  synth.set('noteShift', config.metadata?.keyNoteShift ?? (rk && !rk.isSample ? audibleShift(rk.waveformData?.length ?? 0) : 0));
 }
 
 /** Keyboard note (name or MIDI number) to the Amiga period the C note-on takes. */

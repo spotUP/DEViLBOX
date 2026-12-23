@@ -218,14 +218,20 @@ typedef struct VsVoiceInfo {
     uint8_t  waveform_mask;
     uint8_t  synthesis_mode;
     uint8_t  morph_speed;
+
+    int      key_sample;  // first operand of the last set-sample command, -1 = none (sample1_idx changes while a note plays)
 } VsVoiceInfo;
+
+// One keyboard instrument: the voice at the first note the song plays with this (sample, waveform table) pair
+typedef struct VsKeySetup {
+    VsVoiceInfo voice;
+    uint16_t    length;   // Paula length (words) at capture
+} VsKeySetup;
 
 // Mix channel
 typedef struct VsMixChannel {
     const int8_t* sample_data;
     uint32_t sample_length;  // in bytes (Paula Length * 2)
-    uint32_t loop_start;
-    uint32_t loop_length;
     uint32_t sample_offset;
     uint64_t position_fp;
     uint16_t period;
@@ -271,13 +277,12 @@ struct VsModule {
     float tick_accumulator;
     float ticks_per_frame;
 
-    // Keyboard voice: per instrument, voice 0 state at the instrument's first song note
+    // Keyboard voice: the instruments in the order the song first plays them, the order voodooSupremeGrid.ts numbers them
     int          current_subsong;
-    VsVoiceInfo* key_setup;
-    uint8_t*     key_setup_valid;
-    uint16_t*    key_setup_length;   // Paula length (words) at capture
+    VsKeySetup*  key_setup;
     int          key_setup_count;
-    bool         key_capturing;
+    uint8_t      key_capturing;      // 0 off, 1 at notes, 2 at note cuts
+    uint8_t      key_wrapped;        // bit per voice that has run a goto
     bool         key_active;         // song paused, voice 0 plays the key track
     uint8_t      key_track[2];
     VsTrackData  key_td;
@@ -391,8 +396,6 @@ static void paula_set_dma(VsMixChannel* c, bool enabled) {
             c->sample_data   = c->pending_sample;
             c->sample_offset = c->pending_offset;
             c->sample_length = c->pending_offset + (uint32_t)c->paula_length * 2;
-            c->loop_start    = 0;
-            c->loop_length   = 0;
             c->position_fp   = (uint64_t)c->pending_offset << SAMPLE_FRAC_BITS;
             c->active        = true;
         }
@@ -412,8 +415,6 @@ static void paula_interrupt(VsMixChannel* c) {
         c->sample_data   = c->pending_sample;
         c->sample_offset = c->pending_offset;
         c->sample_length = c->pending_offset + (uint32_t)c->paula_length * 2;
-        c->loop_start    = c->pending_offset;
-        c->loop_length   = (uint32_t)c->paula_length * 2;
         c->position_fp   = (uint64_t)c->pending_offset << SAMPLE_FRAC_BITS;
     }
 }
@@ -973,6 +974,7 @@ static void initialize_sound(VsModule* m, int subsong) {
         v->waveform_mask           = 0;
         v->synthesis_mode          = VS_SYNTH_NONE;
         v->morph_speed             = 0;
+        v->key_sample              = -1;
 
         VsMixChannel* c = &m->channels[i];
         memset(c, 0, sizeof(VsMixChannel));
@@ -1498,6 +1500,7 @@ static void cmd_do_loop(VsVoiceInfo* v) {
 static void cmd_set_sample(VsModule* m, VsVoiceInfo* v, uint8_t* track) {
     uint8_t num1 = track[v->track_position++];
     v->sample1_idx    = num1;
+    v->key_sample     = num1;
     v->sample1_offset = 0;
     v->sample1_number = find_sample_number(m, num1);
 
@@ -1589,6 +1592,7 @@ static void cmd_set_transpose(VsVoiceInfo* v, uint8_t* track) {
 static void cmd_goto(VsModule* m, VsVoiceInfo* v, uint8_t* track) {
     v->track_position = (track[v->track_position] << 8) | track[v->track_position + 1];
 
+    m->key_wrapped |= (uint8_t)(1 << v->channel_number);
     m->all_voices_taken <<= 1;
     m->all_voices_taken |= 1;
 }
@@ -1601,17 +1605,22 @@ static void cmd_set_waveform_mask(VsVoiceInfo* v, uint8_t* track) {
     v->waveform_mask = track[v->track_position++];
 }
 
-// Keyboard setup of the voice's instrument: kind 1 at a note, kind 2 at a note cut (used only until a note strikes it).
+// Keep the voice as keyboard instrument if its (sample, waveform table) pair is new. kind 1 = note, 2 = note cut.
 static void key_capture_voice(VsModule* m, const VsVoiceInfo* v, const VsMixChannel* c, uint8_t kind) {
-    int sn = v->sample1_number;
-    if (!m->key_capturing || sn < 0 || sn >= m->key_setup_count) return;
-    if (m->key_setup_valid[sn] == 1 || (kind == 2 && m->key_setup_valid[sn])) return;
-    m->key_setup[sn] = *v;
+    if (m->key_capturing != kind || (v->key_sample < 0 && v->waveform_table_idx < 0)) return;
+    for (int i = 0; i < m->key_setup_count; i++) {
+        const VsVoiceInfo* k = &m->key_setup[i].voice;
+        if (k->key_sample == v->key_sample && k->waveform_table_idx == v->waveform_table_idx) return;
+    }
+    VsKeySetup* grown = (VsKeySetup*)realloc(m->key_setup, (size_t)(m->key_setup_count + 1) * sizeof(VsKeySetup));
+    if (!grown) return;
+    m->key_setup = grown;
+    VsKeySetup* k = &grown[m->key_setup_count++];
+    k->voice  = *v;
+    k->length = c->paula_length;
     // A cut stopped the envelope (tick counter 0); restart it as cmd_set_volume_envelope does, or a voice whose
     // reset flags keep the envelope across notes stays silent.
-    if (kind == 2) { m->key_setup[sn].vol_env_position = 0; m->key_setup[sn].vol_env_tick_counter = 1; }
-    m->key_setup_length[sn] = c->paula_length;
-    m->key_setup_valid[sn] = kind;
+    if (kind == 2) { k->voice.vol_env_position = 0; k->voice.vol_env_tick_counter = 1; }
 }
 
 static VsTrackResult parse_track_command(VsModule* m, VsVoiceInfo* v, VsMixChannel* c, uint8_t* track, uint8_t cmd) {
@@ -1655,6 +1664,7 @@ static VsTrackResult parse_track_command(VsModule* m, VsVoiceInfo* v, VsMixChann
             break;
 
         case VS_EFFECT_PORTAMENTO:
+            key_capture_voice(m, v, c, 1);
             cmd_portamento(v, track);
             return VS_TRACK_SET_WAIT;
 
@@ -1779,32 +1789,22 @@ static void play_tick(VsModule* m) {
 // Keyboard voice
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// Play the song silently once and keep, per instrument, voice state at its first note.
+// Play the song silently to the tick where every voice has looped, and keep each instrument at its first note.
+// A song with no notes (the New Song blank is all cuts) keeps the instruments its cuts are set up with.
 static void key_capture_all(VsModule* m) {
-    int n = m->num_all_samples;
-    m->key_setup        = (VsVoiceInfo*)calloc(n > 0 ? n : 1, sizeof(VsVoiceInfo));
-    m->key_setup_valid  = (uint8_t*)calloc(n > 0 ? n : 1, 1);
-    m->key_setup_length = (uint16_t*)calloc(n > 0 ? n : 1, sizeof(uint16_t));
-    if (!m->key_setup || !m->key_setup_valid || !m->key_setup_length) return;
-    m->key_setup_count = n;
-
-    m->key_capturing = true;
-    for (int t = 0, found = 0; t < 15000 && !m->has_ended && found < n; t++) {
-        play_tick(m);
-        found = 0;
-        for (int i = 0; i < n; i++) found += m->key_setup_valid[i] == 1;
+    for (uint8_t kind = 1; kind <= 2 && m->key_setup_count == 0; kind++) {
+        m->key_wrapped   = 0;
+        m->key_capturing = kind;
+        for (int t = 0; t < 60000 && m->key_wrapped != 15; t++) play_tick(m);   // 20 minutes
+        m->key_capturing = 0;
+        initialize_sound(m, m->current_subsong);
     }
-    m->key_capturing = false;
-    initialize_sound(m, m->current_subsong);
 }
 
-// Instrument struck by the song, else the lowest one that was.
+// The instrument, or the song's first one for a number the song never plays.
 static int key_pick(const VsModule* m, int inst) {
-    if (!m->key_setup_valid) return -1;
-    if (inst >= 0 && inst < m->key_setup_count && m->key_setup_valid[inst]) return inst;
-    for (int i = 0; i < m->key_setup_count; i++)
-        if (m->key_setup_valid[i]) return i;
-    return -1;
+    if (inst >= 0 && inst < m->key_setup_count) return inst;
+    return m->key_setup_count > 0 ? 0 : -1;
 }
 
 int vs_key(VsModule* m, int inst, int period) {
@@ -1827,11 +1827,15 @@ int vs_key(VsModule* m, int inst, int period) {
     if (!m->key_active)
         for (int i = 1; i < 4; i++) paula_set_volume(&m->channels[i], 0);
 
-    *v = m->key_setup[s];
+    *v = m->key_setup[s].voice;
     v->channel_number = 0;
     v->transpose = 0;
+    v->portamento_increment = 0;   // a slide of the note before the capture is not part of the instrument
     stack_init(&v->stack);
-    paula_set_length(c, m->key_setup_length[s]);
+    paula_set_length(c, m->key_setup[s].length);
+    // The key before may have left Paula on a sample; a synthesis voice loops its own buffer (cmd_set_waveform_table does the same).
+    if (!(v->synthesis_mode & VS_SYNTH_FREQUENCY_MAPPED))
+        paula_set_address(c, -1, v->audio_buffer[v->use_audio_buffer], 0, false);
 
     int note = 0;
     for (int i = 1; i < 99; i++)
@@ -1858,6 +1862,17 @@ int vs_key_active(const VsModule* m) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #define AMIGA_CLOCK 3546895.0
+
+// Paula interrupts and takes over its address registers at the end of every buffer, a repeated one included. The part of
+// the step past the end is kept, or a 32-byte wave plays flat.
+static void buffer_end(VsModule* m, int ch) {
+    VsMixChannel* c = &m->channels[ch];
+    uint64_t past = c->position_fp - ((uint64_t)c->sample_length << SAMPLE_FRAC_BITS);
+    audio_interrupt(m, ch);
+    uint32_t length = c->sample_length - c->sample_offset;
+    if (c->pending_sample == nullptr || length == 0) { c->active = false; return; }
+    c->position_fp += past % ((uint64_t)length << SAMPLE_FRAC_BITS);
+}
 
 size_t vs_render(VsModule* module, float* interleaved_stereo, size_t frames) {
     if (!module || !interleaved_stereo || frames == 0)
@@ -1901,30 +1916,8 @@ size_t vs_render(VsModule* module, float* interleaved_stereo, size_t frames) {
             c->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
             uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
 
-            if (new_pos >= c->sample_length) {
-                if (c->loop_length > 0) {
-                    while (new_pos >= c->sample_length) {
-                        uint32_t overshoot = new_pos - c->sample_length;
-                        new_pos = c->loop_start + overshoot;
-                        c->sample_offset = c->loop_start;
-                        c->sample_length = c->loop_start + c->loop_length;
-
-                        if (new_pos >= c->sample_length && c->loop_length > 0) {
-                            uint32_t loop_offset = (new_pos - c->loop_start) % c->loop_length;
-                            new_pos = c->loop_start + loop_offset;
-                            break;
-                        }
-                    }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
-                }
-                else {
-                    // For VSS, trigger audio interrupt on sample end
-                    audio_interrupt(module, ch);
-                    // If still no loop, deactivate
-                    if (c->loop_length == 0)
-                        c->active = false;
-                }
-            }
+            if (new_pos >= c->sample_length)
+                buffer_end(module, ch);
         }
 
         *out++ = left * 0.5f;
@@ -1971,28 +1964,8 @@ size_t vs_render_multi(VsModule* module, float* ch0, float* ch1, float* ch2, flo
             c->position_fp += (uint64_t)(step * (double)(1 << SAMPLE_FRAC_BITS));
             uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
 
-            if (new_pos >= c->sample_length) {
-                if (c->loop_length > 0) {
-                    while (new_pos >= c->sample_length) {
-                        uint32_t overshoot = new_pos - c->sample_length;
-                        new_pos = c->loop_start + overshoot;
-                        c->sample_offset = c->loop_start;
-                        c->sample_length = c->loop_start + c->loop_length;
-
-                        if (new_pos >= c->sample_length && c->loop_length > 0) {
-                            uint32_t loop_offset = (new_pos - c->loop_start) % c->loop_length;
-                            new_pos = c->loop_start + loop_offset;
-                            break;
-                        }
-                    }
-                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
-                }
-                else {
-                    audio_interrupt(module, ch);
-                    if (c->loop_length == 0)
-                        c->active = false;
-                }
-            }
+            if (new_pos >= c->sample_length)
+                buffer_end(module, ch);
         }
 
         frames_written++;
@@ -2070,8 +2043,6 @@ void vs_destroy(VsModule* module) {
 
     free(module->all_sample_indices);
     free(module->key_setup);
-    free(module->key_setup_valid);
-    free(module->key_setup_length);
     if (module->original_data) free(module->original_data);
     free(module);
 }
@@ -2111,22 +2082,21 @@ bool vs_has_ended(const VsModule* module) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 int vs_get_instrument_count(const VsModule* module) {
-    // Voodoo Supreme uses waveforms as "instruments"
-    return module ? module->num_all_samples : 0;
+    // An instrument is a (sample, waveform table) pair the song plays
+    return module ? module->key_setup_count : 0;
 }
 
 float vs_get_instrument_param(const VsModule* module, int inst, const char* param) {
-    if (!module || !module->current_song || inst < 0 || inst >= module->num_all_samples || !param) return -1.0f;
-    int data_idx = module->all_sample_indices[inst];
+    if (!module || !module->current_song || !param) return -1.0f;
+    int s = key_pick(module, inst);
+    if (s < 0) return -1.0f;
+    if (strcmp(param, "volume") == 0) return (float)module->key_setup[s].voice.master_volume;
+    int data_idx = module->key_setup[s].voice.key_sample;
     if (data_idx < 0 || data_idx >= module->current_song->data_count) return -1.0f;
     const VsModuleData* md = &module->current_song->data[data_idx];
     if (md->type != VS_DATA_WAVEFORM) return -1.0f;
     const VsWaveform* wf = &md->u.waveform;
 
-    if (strcmp(param, "volume") == 0) {
-        int s = key_pick(module, inst);
-        return s < 0 ? -1.0f : (float)module->key_setup[s].master_volume;
-    }
     if (strcmp(param, "isSample") == 0)     return (float)wf->is_sample;
     if (strcmp(param, "dataLength") == 0)   return (float)wf->data_length;
     if (strcmp(param, "sampleLength") == 0) return (float)wf->sample_length;
@@ -2136,19 +2106,20 @@ float vs_get_instrument_param(const VsModule* module, int inst, const char* para
 }
 
 void vs_set_instrument_param(VsModule* module, int inst, const char* param, float value) {
-    if (!module || !module->current_song || inst < 0 || inst >= module->num_all_samples || !param) return;
-    int data_idx = module->all_sample_indices[inst];
+    if (!module || !module->current_song || !param) return;
+    int s = key_pick(module, inst);
+    if (s < 0) return;
+    if (strcmp(param, "volume") == 0) {
+        module->key_setup[s].voice.master_volume = (uint8_t)(value < 0 ? 0 : value > 64 ? 64 : value);
+        return;
+    }
+    int data_idx = module->key_setup[s].voice.key_sample;
     if (data_idx < 0 || data_idx >= module->current_song->data_count) return;
     VsModuleData* md = &module->current_song->data[data_idx];
     if (md->type != VS_DATA_WAVEFORM) return;
     VsWaveform* wf = &md->u.waveform;
 
-    if (strcmp(param, "sampleLength") == 0) { wf->sample_length = (uint16_t)value; return; }
-    if (strcmp(param, "volume") == 0) {
-        int s = key_pick(module, inst);
-        if (s >= 0) module->key_setup[s].master_volume = (uint8_t)(value < 0 ? 0 : value > 64 ? 64 : value);
-        return;
-    }
+    if (strcmp(param, "sampleLength") == 0) wf->sample_length = (uint16_t)value;
 }
 
 size_t vs_export(const VsModule* module, uint8_t* out, size_t max_size) {

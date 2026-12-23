@@ -14,7 +14,7 @@
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
-import { decodeOrganyaModule, organyaEventCell, ORGANYA_ROWS, type OrganyaModule } from './organyaGrid';
+import { decodeOrganyaModule, organyaEventCell, ORGANYA_ROWS, ORGANYA_TRACKS, type OrganyaModule } from './organyaGrid';
 
 // ── Format detection ──────────────────────────────────────────────────────────
 
@@ -28,6 +28,12 @@ export function isOrganyaFormat(buffer: ArrayBuffer): boolean {
   // "Org-" = 0x4F 0x72 0x67 0x2D
   return view[0] === 0x4F && view[1] === 0x72 && view[2] === 0x67 && view[3] === 0x2D;
 }
+
+/** One instrument per track (id = track + 1): the track's own sound. The format names none. */
+const trackInstruments = (): InstrumentConfig[] => Array.from({ length: ORGANYA_TRACKS }, (_, t) => ({
+  id: t + 1, name: '', type: 'synth' as const,
+  synthType: 'OrganyaSynth' as const, effects: [], volume: 0, pan: 0,
+} as InstrumentConfig));
 
 // ── Parser ────────────────────────────────────────────────────────────────────
 
@@ -89,10 +95,7 @@ export async function parseOrganyaFile(
     },
   };
 
-  const instruments: InstrumentConfig[] = [{
-    id: 1, name: '', type: 'synth' as const,
-    synthType: 'OrganyaSynth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig];
+  const instruments = trackInstruments();
 
   return {
     name: `${baseName} [Organya]`,
@@ -143,10 +146,7 @@ function buildGridSong(m: OrganyaModule, buffer: ArrayBuffer, filename: string):
     name: `${baseName} [Organya]`,
     format: 'Organya' as TrackerFormat,
     patterns,
-    instruments: [{
-      id: 1, name: '', type: 'synth' as const,
-      synthType: 'OrganyaSynth' as const, effects: [], volume: 0, pan: 0,
-    } as InstrumentConfig],
+    instruments: trackInstruments(),
     songPositions: positions,
     songLength: positions.length,
     restartPosition: 0,

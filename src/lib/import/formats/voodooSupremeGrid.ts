@@ -70,6 +70,8 @@ export interface VoodooGrid {
   notesPerVoice: number[];
   /** number of distinct (sample, waveform table) sounds the grid refers to */
   instrumentCount: number;
+  /** per instrument: the semitones its notes are named above their period (`shift` at its first note) */
+  instrumentShifts: number[];
   /** each note cell (any note column) and the file byte of the track command that played it (a note byte, a portamento's start byte, or the 0xFF of a note cut) */
   noteBytes: VoodooNoteByte[];
 }
@@ -123,6 +125,7 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
     sample1: number; waveTable: number; shift: number; on: boolean; wrapped: boolean;
   }
   const instrumentIds = new Map<string, number>();
+  const instrumentShifts: number[] = [];
   const voices: Voice[] = [];
   for (let v = 0; v < VOICES; v++) {
     voices.push({ track: v, pos: offsets[v], counter: 1, transpose: 0, stack: [], sample1: -1, waveTable: -1, shift: WAVE_SHIFT, on: true, wrapped: false });
@@ -134,7 +137,7 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
     if (v.sample1 < 0 && v.waveTable < 0) return 0;
     const key = `${v.sample1}:${v.waveTable}`;
     let id = instrumentIds.get(key);
-    if (id === undefined) { id = instrumentIds.size + 1; instrumentIds.set(key, id); }
+    if (id === undefined) { id = instrumentIds.size + 1; instrumentIds.set(key, id); instrumentShifts.push(v.shift); }
     return id;
   };
 
@@ -257,5 +260,5 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
     }));
     return { id: `pattern-${p}`, name: `Pattern ${p}`, length, channels };
   });
-  return { patterns, songPositions: patterns.map((_, i) => i), rows, ticksPerRow: rowTicks, notesPerVoice, instrumentCount: instrumentIds.size, noteBytes };
+  return { patterns, songPositions: patterns.map((_, i) => i), rows, ticksPerRow: rowTicks, notesPerVoice, instrumentCount: instrumentIds.size, instrumentShifts, noteBytes };
 }

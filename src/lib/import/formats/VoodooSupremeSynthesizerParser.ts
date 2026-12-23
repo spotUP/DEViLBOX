@@ -37,10 +37,12 @@ export function parseVoodooSupremeSynthesizerFile(buffer: ArrayBuffer, filename:
   const instrumentCount = typeof grid === 'string' ? 4 : Math.max(4, grid.instrumentCount);
   const instruments: InstrumentConfig[] = [];
   for (let i = 0; i < instrumentCount; i++) {
+    const keyNoteShift = typeof grid === 'string' ? 0 : grid.instrumentShifts[i] ?? 0;
     instruments.push({
       id: i + 1, name: '',
       type: 'synth' as const, synthType: 'VoodooWasmSynth' as const,
       effects: [], volume: 0, pan: 0,
+      metadata: { keyNoteShift },
     } as InstrumentConfig);
   }
 
