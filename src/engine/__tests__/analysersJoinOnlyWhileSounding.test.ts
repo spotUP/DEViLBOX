@@ -6,10 +6,10 @@
  * a switched-off bus running. A measuring tap now joins the graph only while
  * the app sounds (engine/audio/signalPresence.ts tapWhileSounding).
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { tapWhileSounding, _setSoundingForTest } from '../audio/signalPresence';
+import { tapWhileRead, tapWhileSounding, _setSoundingForTest } from '../audio/signalPresence';
 
 afterEach(() => _setSoundingForTest(false));
 
@@ -34,6 +34,28 @@ describe('a measuring tap', () => {
   });
 });
 
+describe('an effect scope tap', () => {
+  it('costs nothing until its scope reads it, and leaves a second after the last read', () => {
+    vi.useFakeTimers();
+    _setSoundingForTest(true);
+    const from = { connect: vi.fn(), disconnect: vi.fn() };
+    const analyser = {} as AnalyserNode;
+    const tap = tapWhileRead([[from as unknown as AudioNode, analyser], [null, analyser]]);
+    vi.advanceTimersByTime(5_000);
+    expect(from.connect).not.toHaveBeenCalled();
+    for (let frame = 0; frame < 100; frame++) { tap.read(); vi.advanceTimersByTime(33); }
+    expect(from.connect).toHaveBeenCalledTimes(1);
+    expect(from.disconnect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1_100);
+    expect(from.disconnect).toHaveBeenCalledTimes(1);
+    tap.read();
+    expect(from.connect).toHaveBeenCalledTimes(2);
+    tap.untap();
+    expect(from.disconnect).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+});
+
 describe('every always-on analyser goes through it', () => {
   const src = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 
@@ -54,13 +76,14 @@ describe('every always-on analyser goes through it', () => {
     expect(src('src/engine/dj/DeckEngine.ts')).toMatch(/this\._untapScope = tapWhileSounding/);
     expect(src('src/engine/dj/DeckEngine.ts')).toMatch(/this\._untapMeter = tapWhileSounding/);
     expect(src('src/engine/dj/DJMixerEngine.ts')).toMatch(/this\.untapMasterMeter = tapWhileSounding/);
-    expect(src('src/engine/tone/MasterEffectsChain.ts')).toMatch(/tapWhileSounding\(\(\) => preNative\.connect\(pre\)/);
-    expect(src('src/engine/tone/MasterEffectsChain.ts')).toMatch(/tapWhileSounding\(\(\) => postNative\.connect\(post\)/);
+    for (const chain of ['MasterEffectsChain', 'InstrumentEffectsChain']) {
+      expect(src(`src/engine/tone/${chain}.ts`)).toMatch(/tapWhileRead\(\[\[preNative, pre\], \[postNative, post\]\]\)/);
+    }
   });
 
-  it('a switched-off dub bus leaves the graph while the app is silent, and returns on sound or on switch-on', () => {
+  it('a switched-off dub bus leaves the graph, while the app sounds too, once its tail is out', () => {
     const s = src('src/engine/dub/DubBus.ts');
-    expect(s).toMatch(/const detach = !this\.enabled && !isSounding\(\) && !this\._disposed;/);
+    expect(s).toMatch(/const detach = !this\.enabled && !this\._holdsTail && !this\._disposed;/);
     expect(s).toMatch(/this\._unsubReturnAttach = subscribeSounding\(\(\) => this\._syncReturnAttached\(\)\);/);
     expect(s).toMatch(/this\.enabled = settings\.enabled;[^}]{0,250}\n\s*this\._syncReturnAttached\(\);/);
   });

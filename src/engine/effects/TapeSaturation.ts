@@ -19,7 +19,7 @@ export class TapeSaturation extends Tone.ToneAudioNode {
   // Signal chain nodes
   private inputGain: Tone.Gain;
   private saturation: Tone.WaveShaper;
-  private toneFilter: Tone.Filter;
+  private toneFilter: Tone.BiquadFilter;
   private outputGain: Tone.Gain;
   private dryGain: Tone.Gain;
   private wetGain: Tone.Gain;
@@ -55,10 +55,10 @@ export class TapeSaturation extends Tone.ToneAudioNode {
     );
 
     // Tone control (high shelf roll-off)
-    this.toneFilter = new Tone.Filter({
+    // A plain biquad: Tone.Filter adds four constant sources that run every block.
+    this.toneFilter = new Tone.BiquadFilter({
       type: 'lowpass',
       frequency: this._tone,
-      rolloff: -12,
       Q: 0.7,
     });
 

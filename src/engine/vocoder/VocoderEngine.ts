@@ -15,6 +15,7 @@
  */
 
 import * as Tone from 'tone';
+import { createReverb } from '@/engine/effects/leanReverb';
 import { useVocoderStore, type CarrierType, type VocoderFXParams } from '@/stores/useVocoderStore';
 import { VocoderCore, CARRIER_NAME_TO_INT } from './VocoderCore';
 import { AutoTuneEffect, type AutoTuneScale } from '@/engine/effects/AutoTuneEffect';
@@ -119,7 +120,7 @@ export class VocoderEngine {
 
     if (fxActive) {
       if (fx.reverbWet > 0 && fx.reverbDecay > 0) {
-        this.reverb = new Tone.Reverb({ decay: fx.reverbDecay, preDelay: 0.01, wet: fx.reverbWet });
+        this.reverb = createReverb({ decay: fx.reverbDecay, preDelay: 0.01, wet: fx.reverbWet });
       }
       if (fx.delayWet > 0 && fx.delayTime > 0) {
         this.delay = new Tone.FeedbackDelay({ delayTime: fx.delayTime, feedback: fx.delayFeedback, wet: fx.delayWet });

@@ -184,22 +184,14 @@ class ADGenerator {
 
 type VCOType = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'whitenoise' | 'pinknoise';
 
-function createWhiteNoiseOsc(audioCtx: AudioContext): AudioBufferSourceNode {
-  const sr = audioCtx.sampleRate;
-  const buffer = audioCtx.createBuffer(1, sr, sr);
-  const data = buffer.getChannelData(0);
+type NoiseType = 'whitenoise' | 'pinknoise';
+
+function fillWhiteNoise(data: Float32Array): void {
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() - 0.5) * 2;
-  const source = audioCtx.createBufferSource();
-  source.loop = true;
-  source.buffer = buffer;
-  return source;
 }
 
-function createPinkNoiseOsc(audioCtx: AudioContext): AudioBufferSourceNode {
+function fillPinkNoise(data: Float32Array): void {
   let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-  const sr = audioCtx.sampleRate;
-  const buffer = audioCtx.createBuffer(1, sr, sr);
-  const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) {
     const white = Math.random() * 2 - 1;
     b0 = 0.99886 * b0 + white * 0.0555179;
@@ -211,6 +203,20 @@ function createPinkNoiseOsc(audioCtx: AudioContext): AudioBufferSourceNode {
     data[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
     data[i] *= 0.11;
     b6 = white * 0.115926;
+  }
+}
+
+/** One second of each noise per context. It was made afresh for every hit: 192 KB and 48000 random numbers a time. */
+const noiseBuffers = new WeakMap<BaseAudioContext, Partial<Record<NoiseType, AudioBuffer>>>();
+
+function createNoiseOsc(type: NoiseType, audioCtx: AudioContext): AudioBufferSourceNode {
+  let buffers = noiseBuffers.get(audioCtx);
+  if (!buffers) { buffers = {}; noiseBuffers.set(audioCtx, buffers); }
+  let buffer = buffers[type];
+  if (!buffer) {
+    const sr = audioCtx.sampleRate;
+    buffer = buffers[type] = audioCtx.createBuffer(1, sr, sr);
+    (type === 'whitenoise' ? fillWhiteNoise : fillPinkNoise)(buffer.getChannelData(0));
   }
   const source = audioCtx.createBufferSource();
   source.loop = true;
@@ -224,26 +230,26 @@ class VCO {
   private osc: OscillatorNode | AudioBufferSourceNode;
 
   constructor(type: VCOType, audioCtx: AudioContext) {
-    if (type === 'whitenoise') {
-      this.osc = createWhiteNoiseOsc(audioCtx);
-      this.output = this.osc;
+    if (type === 'whitenoise' || type === 'pinknoise') {
+      const noise = createNoiseOsc(type, audioCtx);
+      this.osc = noise;
+      this.output = noise;
       // Noise has no frequency param — provide a dummy
       this.frequency = audioCtx.createGain().gain;
-    } else if (type === 'pinknoise') {
-      this.osc = createPinkNoiseOsc(audioCtx);
-      this.output = this.osc;
-      this.frequency = audioCtx.createGain().gain;
+      // Another part of the shared noise for each hit.
+      this.start = (time) => noise.start(time, Math.random());
     } else {
       const osc = audioCtx.createOscillator();
       osc.type = type;
       this.osc = osc;
       this.output = osc;
       this.frequency = osc.frequency;
+      this.start = (time) => osc.start(time);
     }
   }
 
-  start(time: number): void { this.osc.start(time); }
-  stop(): void { try { this.osc.stop(); } catch (_) { /* already stopped */ } }
+  readonly start: (time: number) => void;
+  stop(time: number): void { this.osc.stop(time); }
   connect(node: AudioNode | Connectable): void { connectTo(this.output, node); }
 }
 
@@ -341,27 +347,22 @@ const SQUARE_OSC_AMPLITUDE = 0.3;
 
 class SquareOscBank {
   output: VCA;
-  private outputVCA: VCA;
-  private oscBank: Array<{ osc: VCO; vca: VCA }>;
+  private oscBank: VCO[];
 
   constructor(audioCtx: AudioContext) {
-    this.outputVCA = new VCA(audioCtx);
-    this.outputVCA.amplitude.value = 1;
+    this.output = new VCA(audioCtx);
+    this.output.amplitude.value = SQUARE_OSC_AMPLITUDE;
     this.oscBank = SQUARE_OSC_FREQUENCIES.map(freq => {
       const osc = new VCO('square', audioCtx);
       osc.frequency.value = freq;
-      const vca = new VCA(audioCtx);
-      vca.amplitude.value = SQUARE_OSC_AMPLITUDE;
-      osc.connect(vca);
-      vca.connect(this.outputVCA);
-      return { osc, vca };
+      osc.connect(this.output);
+      return osc;
     });
-    this.output = this.outputVCA;
   }
 
-  start(time: number): void { this.oscBank.forEach(({ osc }) => osc.start(time)); }
-  stop(): void { this.oscBank.forEach(({ osc }) => osc.stop()); }
-  connect(node: AudioNode | Connectable): void { connectTo(this.outputVCA.output, node); }
+  start(time: number): void { this.oscBank.forEach((osc) => osc.start(time)); }
+  stop(time: number): void { this.oscBank.forEach((osc) => osc.stop(time)); }
+  connect(node: AudioNode | Connectable): void { connectTo(this.output.output, node); }
 }
 
 class SwingVCA {
@@ -381,6 +382,19 @@ class SwingVCA {
   }
 
   connect(node: AudioNode | Connectable): void { connectTo(this.output, node); }
+}
+
+/** What the filters behind an envelope still ring after it has closed. */
+const VOICE_TAIL_MS = 50;
+
+/**
+ * End a voice when its longest envelope has closed. Every voice used to run for a full second: a closed hat sounds 50 ms,
+ * so 0.95 s of its six oscillators were rendered for nobody.
+ */
+function endVoice(audioCtx: AudioContext, sources: readonly { stop(time: number): void }[], output: VCA, time: number, soundMs: number): void {
+  const end = time + (soundMs + VOICE_TAIL_MS) / 1000;
+  sources.forEach((source) => source.stop(end));
+  setTimeout(() => output.disconnect(), (end - audioCtx.currentTime) * 1000 + 100);
 }
 
 // ─── Drum Modules ────────────────────────────────────────────────────────────
@@ -426,8 +440,7 @@ function bassDrum(
   oscEnv.trigger(time);
   ampEnv.trigger(time);
 
-  setTimeout(() => { vco.stop(); outputVCA.disconnect(); },
-    (time - audioCtx.currentTime) * 1000 + 1000);
+  endVoice(audioCtx, [vco], outputVCA, time, 2 + decayTime);
   return outputVCA;
 }
 
@@ -471,9 +484,7 @@ function snareDrum(
   noiseEnv.trigger(time);
   snappyEnv.trigger(time);
 
-  setTimeout(() => {
-    highOsc.stop(); lowOsc.stop(); noiseOsc.stop(); outputVCA.disconnect();
-  }, (time - audioCtx.currentTime) * 1000 + 1000);
+  endVoice(audioCtx, [highOsc, lowOsc, noiseOsc], outputVCA, time, 75);
   return outputVCA;
 }
 
@@ -515,9 +526,7 @@ function cowbell(
   shortEnv.trigger(time);
   longEnv.trigger(time);
 
-  setTimeout(() => {
-    lowOsc.stop(); highOsc.stop(); outputVCA.disconnect();
-  }, (time - audioCtx.currentTime) * 1000 + 1000);
+  endVoice(audioCtx, [lowOsc, highOsc], outputVCA, time, 15 + 400);
   return outputVCA;
 }
 
@@ -545,9 +554,7 @@ function hiHat(
   oscBank.start(time);
   env.trigger(time);
 
-  setTimeout(() => {
-    oscBank.stop(); outputVCA.disconnect();
-  }, (time - audioCtx.currentTime) * 1000 + 1000);
+  endVoice(audioCtx, [oscBank], outputVCA, time, decay);
   return outputVCA;
 }
 
@@ -634,9 +641,7 @@ function claveRimshot(
   claveEnv.trigger(time);
   swingEnv.trigger(time);
 
-  setTimeout(() => {
-    claveOsc.stop(); rimOsc.stop(); outputVCA.disconnect();
-  }, (time - audioCtx.currentTime) * 1000 + 1000);
+  endVoice(audioCtx, [claveOsc, rimOsc], outputVCA, time, 50);
   return outputVCA;
 }
 
@@ -721,10 +726,7 @@ function cymbal(
   midEnv.trigger(time);
   highEnv.trigger(time);
 
-  // cymbal has longer cleanup (2000ms)
-  setTimeout(() => {
-    oscBank.stop(); outputVCA.disconnect();
-  }, (time - audioCtx.currentTime) * 1000 + 2000);
+  endVoice(audioCtx, [oscBank], outputVCA, time, Math.max(lowDecay, MID_DECAY));
   return outputVCA;
 }
 
@@ -776,9 +778,7 @@ function maracasHandclap(
 
   outputVCA.connect(destination);
 
-  setTimeout(() => {
-    osc.stop(); outputVCA.disconnect();
-  }, (time - audioCtx.currentTime) * 1000 + 1000);
+  endVoice(audioCtx, [osc], outputVCA, time, selector === 1 ? 115 : 30);
   return outputVCA;
 }
 
@@ -855,9 +855,7 @@ function tomConga(
   oscEnv.trigger(time);
   noiseEnv.trigger(time);
 
-  setTimeout(() => {
-    osc.stop(); noiseOsc.stop(); outputVCA.disconnect();
-  }, (time - audioCtx.currentTime) * 1000 + 1000);
+  endVoice(audioCtx, [osc, noiseOsc], outputVCA, time, Math.max(oscDecay, noiseDecay));
   return outputVCA;
 }
 

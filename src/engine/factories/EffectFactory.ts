@@ -6,6 +6,7 @@
 import { paramNumber, paramOptional } from '../registry/effects/paramNumber';
 import * as Tone from 'tone';
 import { createFilterEffect } from './dbGainFilter';
+import { createReverb } from '../effects/leanReverb';
 import { getWetPathGain } from './effectGainCompensation';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
@@ -244,7 +245,7 @@ export async function createEffect(
       break;
 
     case 'Reverb': {
-      const reverb = new Tone.Reverb({
+      const reverb = createReverb({
         decay: p.decay || 1.5,
         preDelay: p.preDelay || 0.01,
         wet: wetValue,
@@ -435,7 +436,7 @@ export async function createEffect(
       // Use Tone.Reverb (ConvolverNode-based) instead of Tone.JCReverb which
       // depends on FeedbackCombFilter AudioWorklets that fail to initialize.
       const roomVal = Math.max(0, Math.min(paramNumber(p.roomSize, 0.5), 0.99));
-      const jcr = new Tone.Reverb({
+      const jcr = createReverb({
         decay: 0.5 + roomVal * 9.5,  // roomSize 0-1 → decay 0.5-10s
         preDelay: 0.01,
         wet: wetValue,

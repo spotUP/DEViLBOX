@@ -34,7 +34,7 @@ vi.mock('../ChannelRoutedEffects', () => ({
   getChannelRoutedEffectsManager: () => null,
 }));
 vi.mock('../sidechainKey', () => ({ SIDECHAIN_KEY_DRUMS: -2, resolveDrumKeyChannel: () => null, channelRoleTargets: async () => [], onSongChange: () => {} }));
-vi.mock('../../audio/signalPresence', () => ({ tapWhileSounding: () => () => {} }));
+vi.mock('../../audio/signalPresence', () => ({ tapWhileSounding: () => () => {}, tapWhileRead: () => ({ read: () => {}, untap: () => {} }) }));
 vi.mock('../EffectParameterEngine', () => ({ setEffectWet: () => {} }));
 vi.mock('../../../stores/useAudioStore', () => ({ useAudioStore: { getState: () => audioState } }));
 

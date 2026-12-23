@@ -6,7 +6,7 @@ import { getNativeAudioNode } from '@utils/audio-context';
 import { assembleMasterFxGraph } from './masterFxGraph';
 import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedEffectsManager } from './ChannelRoutedEffects';
 import { SIDECHAIN_KEY_DRUMS, resolveDrumKeyChannel, channelRoleTargets, onSongChange } from './sidechainKey';
-import { tapWhileSounding } from '../audio/signalPresence';
+import { tapWhileRead } from '../audio/signalPresence';
 import { SELF_TAPPED_EQ_TYPES } from '../audio/eqSpectrumTap';
 import { setEffectWet } from './EffectParameterEngine';
 import { withAmigaHead } from '@/constants/fxPresets';
@@ -17,7 +17,7 @@ export interface MasterEffectsContext {
   blepInput: Tone.Gain;
   masterEffectsNodes: Tone.ToneAudioNode[];
   masterEffectConfigs: Map<string, { node: Tone.ToneAudioNode; config: EffectConfig }>;
-  masterEffectAnalysers: Map<string, { pre: AnalyserNode; post: AnalyserNode; untap?: () => void }>;
+  masterEffectAnalysers: Map<string, { pre: AnalyserNode; post: AnalyserNode; read?: () => void; untap?: () => void }>;
   masterEffectsRebuildVersion: number;
   _isPlaying: boolean;
   _notifyNoiseEffectsPlaying: (playing: boolean) => void;
@@ -494,12 +494,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
     const preNative = preOutputNode
       ? getNativeAudioNode(preOutputNode)
       : getNativeAudioNode(preSourceToneNode);
-    // Both taps join the graph only while the app sounds (tapWhileSounding):
-    // an analyser is processed every quantum whether its scope is open or not.
-    const untaps: Array<() => void> = [];
-    if (preNative) {
-      untaps.push(tapWhileSounding(() => preNative.connect(pre), () => preNative.disconnect(pre)));
-    } else {
+    if (!preNative) {
       // Some effect types don't expose their internal AudioNode — analyser won't display
       console.debug('[ToneEngine] Pre-analyser: could not get native node for effect', config.id);
     }
@@ -509,13 +504,13 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
     const postNative = postOutputNode
       ? getNativeAudioNode(postOutputNode)
       : getNativeAudioNode(successNodes[i]);
-    if (postNative) {
-      untaps.push(tapWhileSounding(() => postNative.connect(post), () => postNative.disconnect(post)));
-    } else {
+    if (!postNative) {
       console.debug('[ToneEngine] Post-analyser: could not get native node for effect', config.id);
     }
 
-    ctx.masterEffectAnalysers.set(config.id, { pre, post, untap: () => untaps.forEach((u) => u()) });
+    // Both taps join the graph only while an open scope reads them: an analyser
+    // is processed every quantum whether anything reads it or not.
+    ctx.masterEffectAnalysers.set(config.id, { pre, post, ...tapWhileRead([[preNative, pre], [postNative, post]]) });
   }
 
   // Sync playback state into freshly created noise-generating nodes
@@ -661,9 +656,12 @@ export function rampMasterEffectParam(
  * Returns the pre/post AnalyserNodes for a master effect by ID.
  * Pre-analyser receives the signal before the effect; post receives after.
  * Returns null if the effect ID is not found (effect disabled or not yet built).
+ * Ask again per frame: they only listen while read.
  */
 export function getMasterEffectAnalysers(ctx: MasterEffectsContext, id: string): { pre: AnalyserNode; post: AnalyserNode } | null {
-  return ctx.masterEffectAnalysers.get(id) ?? null;
+  const tap = ctx.masterEffectAnalysers.get(id);
+  tap?.read?.();
+  return tap ?? null;
 }
 
 /**

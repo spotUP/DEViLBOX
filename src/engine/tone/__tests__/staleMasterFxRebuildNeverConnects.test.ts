@@ -41,7 +41,7 @@ vi.mock('../ChannelRoutedEffects', () => ({
   getChannelRoutedEffectsManager: () => null,
 }));
 vi.mock('../sidechainKey', () => ({ SIDECHAIN_KEY_DRUMS: -2, resolveDrumKeyChannel: () => null, channelRoleTargets: async () => [], onSongChange: () => {} }));
-vi.mock('../../audio/signalPresence', () => ({ tapWhileSounding: () => () => {} }));
+vi.mock('../../audio/signalPresence', () => ({ tapWhileSounding: () => () => {}, tapWhileRead: () => ({ read: () => {}, untap: () => {} }) }));
 vi.mock('../EffectParameterEngine', () => ({ setEffectWet: () => {} }));
 // The store module loads slowly the first time (a cold dynamic import).
 vi.mock('../../../stores/useAudioStore', async () => {

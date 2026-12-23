@@ -92,6 +92,8 @@ function hpfHzToNormalized(hz: number): number {
  * @param originHz  the knob's steady setting (the move's origin)
  */
 const MASTER_HPF_IDLE_HZ = 20;
+/** How long a switched-off bus keeps running, for its longest echoes to die. */
+const BUS_DRAIN_MS = 30_000;
 
 /** The sidechain pump's compressor curve (knee dB, ratio) and its threshold for a SIDECHAIN amount. */
 const SIDECHAIN_KNEE_DB = 6;
@@ -4325,8 +4327,18 @@ export class DubBus {
    * app (measured 2026-10-12). Silent, every probe would read silence anyway.
    */
   private _tap(source: AudioNode, probe: AudioNode, into: Array<() => void> = this._probeUntaps): void {
-    into.push(tapWhileSounding(() => source.connect(probe), () => source.disconnect(probe)));
+    let untap: (() => void) | null = null;
+    // A sleeping bus is not measured either: each analyser would pull its whole wet chain.
+    const sync = () => {
+      if (this._returnDetached === !untap) return;
+      if (untap) { untap(); untap = null; }
+      else untap = tapWhileSounding(() => source.connect(probe), () => source.disconnect(probe));
+    };
+    sync();
+    this._tapSyncs.add(sync);
+    into.push(() => { this._tapSyncs.delete(sync); untap?.(); untap = null; });
   }
+  private _tapSyncs = new Set<() => void>();
   private _probeUntaps: Array<() => void> = [];
   private _stageUntaps: Array<() => void> = [];
   private _preInsertUntap: (() => void) | null = null;
@@ -5319,17 +5331,29 @@ export class DubBus {
   }
 
   /**
-   * A switched-off bus in a silent app leaves the graph: its return is
-   * unplugged, so Chrome stops processing the echo, spring, filters and
-   * everything else behind it (measured 2026-10-12: the off bus ran with the
-   * app idle). Nothing audible can be cut - the app is silent, which includes
-   * the bus's own tail. It plugs back in on the first sound
-   * (engine/audio/signalPresence.ts) and, synchronously, when the bus is
-   * switched on.
+   * A switched-off bus leaves the graph: its return is unplugged, so Chrome
+   * stops processing the echo, spring, filters and everything else behind it.
+   * It used to come back with the first sound of the app, and cost 17 % of the
+   * audio thread under every song played with the bus off (2026-12-23), though
+   * the return of an off bus is shut and lets nothing through. It plugs back
+   * in, synchronously, when the bus is switched on.
    */
   private _returnDetached = false;
+  /** Switched on, or its echoes may still be ringing behind the closed return. */
+  private _holdsTail = false;
+  private _drainTimer: ReturnType<typeof setTimeout> | null = null;
   private _syncReturnAttached(): void {
-    const detach = !this.enabled && !isSounding() && !this._disposed;
+    if (this.enabled) {
+      this._holdsTail = true;
+      if (this._drainTimer) clearTimeout(this._drainTimer);
+      this._drainTimer = null;
+    } else if (!isSounding()) {
+      this._holdsTail = false;
+    } else if (this._holdsTail && !this._drainTimer) {
+      // Its return is shut, so nobody hears the tail; but it must ring out, or it would sound when the bus comes on again.
+      this._drainTimer = setTimeout(() => { this._drainTimer = null; this._holdsTail = false; this._syncReturnAttached(); }, BUS_DRAIN_MS);
+    }
+    const detach = !this.enabled && !this._holdsTail && !this._disposed;
     if (detach === this._returnDetached) return;
     const target = this._returnJoinedAtInsert ? this.returnTrim : this.master;
     try {
@@ -5337,6 +5361,7 @@ export class DubBus {
       else this.returnSum.connect(target);
     } catch { /* ok */ }
     this._returnDetached = detach;
+    this._tapSyncs.forEach((sync) => sync());
   }
   private _unsubReturnAttach: (() => void) | null = null;
 
@@ -6534,9 +6559,9 @@ export class DubBus {
    * Announcement only — it changes no state and no audio. `settings` still
    * holds what the USER set, which is what a move restores to.
    */
-  /** The bus input and return, for the move audibility log's meters (moveAudibilityLog.ts). */
-  getAuditNodes(): { input: AudioNode; ret: AudioNode } {
-    return { input: this.input, ret: this.return_ };
+  /** The bus input and return, for the move audibility log's meters (moveAudibilityLog.ts), which rest while the bus is out of the graph. */
+  getAuditNodes(): { input: AudioNode; ret: AudioNode; attached: () => boolean } {
+    return { input: this.input, ret: this.return_, attached: () => !this._returnDetached };
   }
 
   /** The input gate's gain for the bus as it is now: open when enabled, shut while disabled or draining. */
@@ -8821,6 +8846,8 @@ export class DubBus {
   private _releaseIdleTaps(): void {
     this._unsubReturnAttach?.();
     this._unsubReturnAttach = null;
+    if (this._drainTimer) clearTimeout(this._drainTimer);
+    this._drainTimer = null;
     this._unsubRecordSpinning?.();
     this._unsubRecordSpinning = null;
     if (this._vinylStopTimer) clearTimeout(this._vinylStopTimer);

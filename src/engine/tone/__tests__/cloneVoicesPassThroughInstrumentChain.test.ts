@@ -24,7 +24,7 @@ vi.mock('tone', () => ({
 }));
 vi.mock('@typedefs/synth', () => ({ isDevilboxSynth: () => false }));
 vi.mock('@utils/audio-context', () => ({ getNativeAudioNode: () => null }));
-vi.mock('../../audio/signalPresence', () => ({ tapWhileSounding: () => () => {} }));
+vi.mock('../../audio/signalPresence', () => ({ tapWhileSounding: () => () => {}, tapWhileRead: () => ({ read: () => {}, untap: () => {} }) }));
 vi.mock('../../InstrumentFactory', () => ({ InstrumentFactory: { createEffect: async () => new Gain() } }));
 vi.mock('../../InstrumentAnalyser', () => ({ InstrumentAnalyser: class {} }));
 vi.mock('../../ChannelFilterManager', () => ({ getChannelFilterManager: () => ({ getInput: () => ({}), getOutput: () => ({}) }) }));

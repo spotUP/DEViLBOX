@@ -9,7 +9,7 @@ import { connectAudio } from './connectAudio';
 import { getNativeAudioNode } from '@utils/audio-context';
 import type { VoiceState } from './ChannelRouting';
 import { LIVE_VOICE_BASE_CHANNEL } from '../furnace-dispatch/chipChannel';
-import { tapWhileSounding } from '../audio/signalPresence';
+import { tapWhileRead } from '../audio/signalPresence';
 import { SELF_TAPPED_EQ_TYPES } from '../audio/eqSpectrumTap';
 import { notify } from '@stores/useNotificationStore';
 
@@ -197,17 +197,17 @@ export function wakeEffectChain(instrumentEffectChains: object, key: number): vo
   join?.();
 }
 
-type EffectTap = { pre: AnalyserNode; post: AnalyserNode; untap: () => void };
+type EffectTap = { pre: AnalyserNode; post: AnalyserNode; read: () => void; untap: () => void };
 // Pre/post scope taps per instrument effect, keyed like instrumentEffectNodes (a stable Map, so it owns the lookup).
 const effectTaps = new WeakMap<object, Map<string, EffectTap>>();
 
-/** Pre/post AnalyserNodes of an instrument effect (any instance chain of its instrument), or null. */
+/** Pre/post AnalyserNodes of an instrument effect (any instance chain of its instrument), or null. Ask again per frame: they only listen while read. */
 export function getInstrumentEffectAnalysers(
   instrumentEffectNodes: Map<string, unknown>,
   effectId: string
 ): { pre: AnalyserNode; post: AnalyserNode } | null {
   for (const [registryKey, tap] of effectTaps.get(instrumentEffectNodes) ?? []) {
-    if (registryKey.endsWith(`:${effectId}`)) return tap;
+    if (registryKey.endsWith(`:${effectId}`)) { tap.read(); return tap; }
   }
   return null;
 }
@@ -243,10 +243,7 @@ function tapInstrumentEffect(
     ? (isDevilboxSynth(source) ? source.output : nativeOf(source))
     : nativeOf(nodes[i - 1]);
   const postNative = nativeOf(nodes[i]);
-  const untaps: Array<() => void> = [];
-  if (preNative) untaps.push(tapWhileSounding(() => preNative.connect(pre), () => preNative.disconnect(pre)));
-  if (postNative) untaps.push(tapWhileSounding(() => postNative.connect(post), () => postNative.disconnect(post)));
-  return { pre, post, untap: () => untaps.forEach((u) => u()) };
+  return { pre, post, ...tapWhileRead([[preNative, pre], [postNative, post]]) };
 }
 
 /** Run builds of one instrument key strictly one after another (two quick adds must not leak a chain). */

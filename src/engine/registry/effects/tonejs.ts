@@ -8,6 +8,7 @@
 
 import * as Tone from 'tone';
 import { createFilterEffect } from '@/engine/factories/dbGainFilter';
+import { createReverb } from '../../effects/leanReverb';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { EffectDescriptor } from '../EffectDescriptor';
 import { EffectRegistry } from '../EffectRegistry';
@@ -162,7 +163,7 @@ const tonejs: EffectDescriptor[] = [
     loadMode: 'eager',
     create: async (c: EffectConfig) => {
       const p = c.parameters;
-      const reverb = new Tone.Reverb({ decay: paramNumber(p.decay, 8.6), preDelay: paramNumber(p.preDelay, 0.4), wet: c.wet / 100 });
+      const reverb = createReverb({ decay: paramNumber(p.decay, 8.6), preDelay: paramNumber(p.preDelay, 0.4), wet: c.wet / 100 });
       await reverb.ready;
       return reverb;
     },
@@ -182,7 +183,7 @@ const tonejs: EffectDescriptor[] = [
     create: async (c: EffectConfig) => {
       const p = c.parameters;
       const roomVal = Math.max(0, Math.min(paramNumber(p.roomSize, 0.7), 0.99));
-      const jcr = new Tone.Reverb({ decay: 0.5 + roomVal * 9.5, preDelay: 0.01, wet: c.wet / 100 });
+      const jcr = createReverb({ decay: 0.5 + roomVal * 9.5, preDelay: 0.01, wet: c.wet / 100 });
       await jcr.ready;
       return jcr;
     },

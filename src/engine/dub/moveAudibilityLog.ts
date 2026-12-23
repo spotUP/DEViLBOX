@@ -34,7 +34,7 @@ const HELD_CAP_MS = 10000;
 const results: MoveAuditResult[] = [];
 export function getMoveAudit(): MoveAuditResult[] { return results.slice(); }
 
-type Meter = { an: AnalyserNode; buf: Float32Array<ArrayBuffer>; hist: number[] };
+type Meter = { node: AudioNode; an: AnalyserNode; joined: boolean; buf: Float32Array<ArrayBuffer>; hist: number[] };
 type Pending = {
   moveId: string; channelId?: number; origin: string; atMs: number;
   before: Levels; peak: Levels; endAtMs: number; held: boolean; released: boolean;
@@ -48,27 +48,32 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let meters: { input: Meter; ret: Meter; master: Meter } | null = null;
 const pending = new Map<string, Pending>();
 let unsubs: Array<() => void> = [];
+let busAttached: () => boolean = () => true;
 
 const db = (p: number) => Math.round(10 * Math.log10(Math.max(p, 1e-12)) * 10) / 10;
 // The meters join the graph only while they are read (runTimer): an
 // analyser is processed every quantum with everything upstream of it.
-let meterSources: Array<[AudioNode, AnalyserNode]> = [];
-let metersJoined = false;
+function joinMeter(m: Meter, join: boolean): void {
+  if (join === m.joined) return;
+  m.joined = join;
+  try { if (join) m.node.connect(m.an); else m.node.disconnect(m.an); } catch { /* node gone */ }
+}
+/** The bus's own meters also wait for the bus: they kept all 220 nodes of a switched-off bus rendering. */
 function joinMeters(join: boolean): void {
-  if (join === metersJoined) return;
-  metersJoined = join;
-  for (const [node, an] of meterSources) {
-    try { if (join) node.connect(an); else node.disconnect(an); } catch { /* node gone */ }
-  }
+  if (!meters) return;
+  const bus = join && (busAttached() || pending.size > 0);
+  joinMeter(meters.input, bus);
+  joinMeter(meters.ret, bus);
+  joinMeter(meters.master, join);
 }
 function meter(node: AudioNode): Meter {
   const an = node.context.createAnalyser();
   an.fftSize = 2048;
-  meterSources.push([node, an]);
-  return { an, buf: new Float32Array(2048), hist: [] };
+  return { node, an, joined: false, buf: new Float32Array(2048), hist: [] };
 }
 function read(m: Meter): number {
-  m.an.getFloatTimeDomainData(m.buf);
+  // An analyser out of the graph keeps its last block: a bus at rest is silence.
+  if (m.joined) m.an.getFloatTimeDomainData(m.buf); else m.buf.fill(0);
   let e = 0; for (const v of m.buf) e += v * v;
   const p = e / m.buf.length;
   m.hist.push(p); if (m.hist.length > HISTORY) m.hist.shift();
@@ -123,15 +128,15 @@ function runTimer(): void {
 }
 
 /** Meter a bus's input and return and the master output, and audit every move fire. */
-export function installMoveAudibilityLog(nodes: { input: AudioNode; ret: AudioNode; master: AudioNode } | null): void {
+export function installMoveAudibilityLog(nodes: { input: AudioNode; ret: AudioNode; master: AudioNode; attached?: () => boolean } | null): void {
   for (const u of unsubs) u();
   unsubs = [];
   if (timer) { clearInterval(timer); timer = null; }
   pending.clear();
   joinMeters(false);
-  meterSources = [];
   meters = null;
   if (!nodes) return;
+  busAttached = nodes.attached ?? (() => true);
   meters = { input: meter(nodes.input), ret: meter(nodes.ret), master: meter(nodes.master) };
   unsubs.push(subscribeSounding(runTimer));
   runTimer();

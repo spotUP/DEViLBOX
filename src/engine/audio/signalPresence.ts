@@ -97,3 +97,33 @@ export function tapWhileSounding(connect: () => void, disconnect: () => void): (
     if (joined) { joined = false; try { disconnect(); } catch { /* already gone */ } }
   };
 }
+
+/** A scope tap that nobody has read for this long leaves the graph. */
+const TAP_UNREAD_MS = 1_000;
+
+/**
+ * `tapWhileSounding` for taps (from, analyser) whose owner knows when they are
+ * read: they join on the first `read()` and leave one second after the last one. An effect scope
+ * reads every frame while its editor is open, and never otherwise: 20
+ * instrument effects held 40 analysers, each an FFT-sized copy per quantum
+ * that also kept its effect rendering, for scopes nobody had opened.
+ */
+export function tapWhileRead(edges: ReadonlyArray<readonly [AudioNode | null, AudioNode]>): { read: () => void; untap: () => void } {
+  let leave: Array<() => void> = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastRead = 0;
+  const untap = () => { clearTimeout(timer); leave.forEach((l) => l()); leave = []; };
+  const check = () => {
+    const left = lastRead + TAP_UNREAD_MS - Date.now();
+    if (left > 0) timer = setTimeout(check, left); else untap();
+  };
+  return {
+    read: () => {
+      lastRead = Date.now();
+      if (leave.length) return;
+      leave = edges.map(([from, to]) => tapWhileSounding(() => from?.connect(to), () => from?.disconnect(to)));
+      timer = setTimeout(check, TAP_UNREAD_MS);
+    },
+    untap,
+  };
+}

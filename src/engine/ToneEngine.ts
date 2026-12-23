@@ -402,7 +402,7 @@ export class ToneEngine {
   private masterEffectConfigs: Map<string, { node: Tone.ToneAudioNode; config: EffectConfig }> = new Map();
   private masterEffectsRebuildVersion = 0;
   // Pre/post AnalyserNode taps for each master effect (for visualizers)
-  private masterEffectAnalysers: Map<string, { pre: AnalyserNode; post: AnalyserNode; untap?: () => void }> = new Map();
+  private masterEffectAnalysers: Map<string, { pre: AnalyserNode; post: AnalyserNode; read?: () => void; untap?: () => void }> = new Map();
   private _isPlaying = false;
 
   // Track native engine routing destinations (engine key → gain node + connected destinations)
