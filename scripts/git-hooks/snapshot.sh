@@ -201,6 +201,7 @@ SNAPSHOT_KEPT_PATHS=(
   /third-party/furnace-master/src/engine/song.h
   /third-party/furnace-master/src/engine/song.cpp
   /third-party/furnace-master/src/engine/fileOps/fur.cpp
+  /third-party/odin2-master/Source/AudioValueTree.h
   /public/models/vestax-mixer.glb
 )
 # The sparse-checkout file (non-cone, gitignore syntax: the last matching line wins).

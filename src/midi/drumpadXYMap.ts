@@ -57,18 +57,22 @@ function synthXY(
   };
 }
 
-/** Like synthXY, for synths whose set() takes panel units (min..max). */
+/** synthXY for synths whose set() takes min..max in the parameter's own unit, not 0-1. */
+function rawXY(...args: Parameters<typeof synthXY>): DrumPadXYMapping {
+  const { x, y } = synthXY(...args);
+  return { x: { ...x, raw: true }, y: { ...y, raw: true } };
+}
+
+/** rawXY for two controls that share the range 0..max. */
 function panelXY(
   xParam: string, xLabel: string, yParam: string, yLabel: string, max: number,
 ): DrumPadXYMapping {
-  return {
-    x: { target: 'synth', param: xParam, label: xLabel, min: 0, max, curve: 'linear', raw: true },
-    y: { target: 'synth', param: yParam, label: yLabel, min: 0, max, curve: 'linear', raw: true },
-  };
+  return rawXY(xParam, xLabel, 0, max, yParam, yLabel, 0, max);
 }
 
 // ── Explicit mappings for synths with unique performance params ──
 
+// 'synth' names must be the ones the synth's own set() takes; it ignores any other name in silence.
 const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   // ─── Acid / Bass ───
   TB303:       synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
@@ -89,16 +93,16 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
   // ─── FM / Modulation ───
   FMSynth:     synthXY('modulationIndex', 'FM Index', 0, 40, 'harmonicity', 'Harm', 0.5, 10),
   ToneAM:      synthXY('filter.frequency', 'Cutoff', 20, 20000, 'harmonicity', 'Harm', 0.5, 10, 'log'),
-  DX7:         synthXY('dx7.algorithm', 'Algorithm', 0, 31, 'dx7.feedback', 'Feedback', 0, 7),
-  OPL3:        synthXY('opl3.feedback', 'Feedback', 0, 7, 'opl3.modLevel', 'Mod Lvl', 0, 63),
+  DX7:         rawXY('algorithm', 'Algorithm', 0, 31, 'feedback', 'Feedback', 0, 7),
+  OPL3:        rawXY('feedback', 'Feedback', 0, 7, 'op1Level', 'Mod Level', 0, 63),
 
   // ─── Percussion ───
   MetalSynth:    synthXY('harmonicity', 'Harm', 0.1, 20, 'modulationIndex', 'FM Index', 0, 40),
   MembraneSynth: synthXY('pitchDecay', 'Pitch Dcy', 0, 1, 'octaves', 'Octaves', 0, 8),
   TR808:       panelXY('kick_tone', 'Kick Tone', 'kick_decay', 'Kick Decay', 100),
-  TR909:         synthXY('tune', 'Tune', -120, 120, 'decay', 'Decay', 0, 2000),
+  TR909:         padFilter(),
   Synare:        synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
-  Geonkick:      synthXY('geonkick.filterCutoff', 'Cutoff', 20, 20000, 'geonkick.distortion', 'Dist', 0, 100, 'log'),
+  Geonkick:      rawXY('filterCutoff', 'Cutoff', 20, 20000, 'distDrive', 'Dist', 0, 10, 'log'),
 
   // ─── Effects / Weird ───
   DubSiren:    synthXY('frequency', 'Freq', 0, 1, 'lfoRate', 'LFO Rate', 0, 1),
@@ -108,85 +112,85 @@ const EXPLICIT_MAP: Partial<Record<SynthType, DrumPadXYMapping>> = {
 
   // ─── Chip / Retro ───
   ChipSynth:   synthXY('chipSynth.envelope.decay', 'Decay', 0.01, 1, 'chipSynth.envelope.sustain', 'Sustain', 0, 1),
-  VL1:         synthXY('vl1.tone', 'Tone', 0, 9, 'vl1.tempo', 'Tempo', 0, 9),
+  VL1:         synthXY('vibrato', 'Vibrato', 0, 1, 'tempo', 'Tempo', 0, 1),
   C64SID:      padFilter(),
 
   // ─── Speech ───
-  Sam:           synthXY('sam.pitch', 'Pitch', 0, 255, 'sam.speed', 'Speed', 0, 255),
-  PinkTrombone:  synthXY('pinkTrombone.tongueX', 'Tongue X', 0, 1, 'pinkTrombone.tongueY', 'Tongue Y', 0, 1),
-  DECtalk:       synthXY('dectalk.pitch', 'Pitch', 50, 500, 'dectalk.speed', 'Speed', 75, 600),
-  V2Speech:      synthXY('v2.filter1Cutoff', 'Cutoff', 0, 127, 'v2.filter1Reso', 'Reso', 0, 127),
+  Sam:           padFilter(),
+  PinkTrombone:  synthXY('tongueIndex', 'Tongue X', 0, 1, 'tongueDiameter', 'Tongue Y', 0, 1),
+  DECtalk:       rawXY('pitch', 'Pitch', 0, 1, 'rate', 'Speed', 75, 600),
+  V2Speech:      padFilter(),
 
   // ─── Demoscene ───
-  V2:            synthXY('v2.filter1Cutoff', 'Cutoff', 0, 127, 'v2.filter1Reso', 'Reso', 0, 127),
-  Oidos:         synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  OidosSynth:    synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  WaveSabreSynth: synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
-  TunefishSynth: synthXY('filter.frequency', 'Cutoff', 20, 20000, 'filter.Q', 'Reso', 0, 100, 'log'),
+  V2:            padFilter(),
+  Oidos:         synthXY('filterLow', 'Filter Low', 0, 1, 'filterHigh', 'Filter High', 0, 1),
+  OidosSynth:    synthXY('filterLow', 'Filter Low', 0, 1, 'filterHigh', 'Filter High', 0, 1),
+  WaveSabreSynth: padFilter(),
+  TunefishSynth: synthXY('lpFilterCutoff', 'Cutoff', 0, 1, 'lpFilterResonance', 'Reso', 0, 1),
 
   // ─── Wavetable / Granular / Additive ───
   Wavetable:     synthXY('cutoff', 'Cutoff', 0, 1, 'morphPosition', 'WavePos', 0, 1),
-  GranularSynth: synthXY('granular.grainSize', 'Grain Sz', 10, 500, 'granular.grainDensity', 'Density', 1, 100),
-  HarmonicSynth: synthXY('harmonicSynth.harmonicSpread', 'Spread', 0, 1, 'harmonicSynth.brightness', 'Bright', 0, 1),
+  GranularSynth: padFilter(),
+  HarmonicSynth: rawXY('filterCutoff', 'Cutoff', 20, 20000, 'filterResonance', 'Reso', 0, 30, 'log'),
 
   // ─── Keyboards / Organs ───
   Organ:           synthXY('organ.vibrato', 'Vibrato', 0, 1, 'organ.keyClick', 'Click', 0, 1),
-  TonewheelOrgan:  synthXY('organ.vibratoDepth', 'Vibrato', 0, 1, 'organ.overdrive', 'Drive', 0, 1),
-  SetBfree:        synthXY('setbfree.drawbar1', 'Drawbar 1', 0, 8, 'setbfree.vibrato', 'Vibrato', 0, 1),
-  Aeolus:          synthXY('aeolus.swell', 'Swell', 0, 1, 'aeolus.tremulant', 'Tremulant', 0, 1),
-  OpenWurli:       synthXY('openwurli.drive', 'Drive', 0, 1, 'openwurli.tremolo', 'Tremolo', 0, 1),
-  Melodica:        synthXY('melodica.vibratoRate', 'Vibrato', 0, 10, 'melodica.brightness', 'Bright', 0, 1),
+  TonewheelOrgan:  synthXY('Vibrato:Depth', 'Vibrato', 0, 1, 'Tone:Overdrive', 'Drive', 0, 1),
+  SetBfree:        rawXY('upper16', 'Drawbar 1', 0, 8, 'upper8', 'Drawbar 3', 0, 8),
+  Aeolus:          synthXY('swellExpression', 'Swell', 0, 1, 'tremulantDepth', 'Tremulant', 0, 1),
+  OpenWurli:       synthXY('speakerCharacter', 'Speaker', 0, 1, 'tremoloDepth', 'Tremolo', 0, 1),
+  Melodica:        rawXY('Vibrato:Rate', 'Vibrato', 0, 10, 'Tone:Brightness', 'Bright', 0, 1),
 
   // ─── Ported Synths (WASM) ───
-  RaffoSynth:    synthXY('raffo.cutoff', 'Cutoff', 0, 1, 'raffo.resonance', 'Reso', 0, 1),
-  CalfMono:      synthXY('calfMono.cutoff', 'Cutoff', 0, 1, 'calfMono.resonance', 'Reso', 0, 1),
+  RaffoSynth:    rawXY('filterCutoff', 'Cutoff', 500, 10000, 'filterResonance', 'Reso', 0, 10, 'log'),
+  CalfMono:      padFilter(),
   SynthV1:       synthXY('synthv1.dcf1Cutoff', 'Cutoff', 0, 1, 'synthv1.dcf1Reso', 'Reso', 0, 1),
   TalNoizeMaker: synthXY('talNoizeMaker.cutoff', 'Cutoff', 0, 1, 'talNoizeMaker.resonance', 'Reso', 0, 1),
-  Amsynth:       synthXY('amsynth.filterCutoff', 'Cutoff', 0, 1, 'amsynth.filterResonance', 'Reso', 0, 1),
+  Amsynth:       rawXY('filterCutoff', 'Cutoff', -0.5, 1.5, 'filterResonance', 'Reso', 0, 0.97),
 
   // ─── VSTBridge / WAM ───
-  Vital:       synthXY('vital.macro1', 'Macro 1', 0, 1, 'vital.macro2', 'Macro 2', 0, 1),
-  Odin2:       synthXY('odin2.filterCutoff', 'Cutoff', 0, 1, 'odin2.filterResonance', 'Reso', 0, 1),
-  Surge:       synthXY('surge.filterCutoff', 'Cutoff', 0, 1, 'surge.filterResonance', 'Reso', 0, 1),
-  Helm:        synthXY('helm.filterCutoff', 'Cutoff', 0, 1, 'helm.filterResonance', 'Reso', 0, 1),
-  Sorcer:      synthXY('sorcer.filterCutoff', 'Cutoff', 0, 1, 'sorcer.filterResonance', 'Reso', 0, 1),
-  OBXf:        synthXY('obxf.filterCutoff', 'Cutoff', 0, 1, 'obxf.filterResonance', 'Reso', 0, 1),
-  Monique:     synthXY('monique.cutoff', 'Cutoff', 0, 1, 'monique.resonance', 'Reso', 0, 1),
-  WAMOBXd:     synthXY('wamobxd.filterCutoff', 'Cutoff', 0, 1, 'wamobxd.filterResonance', 'Reso', 0, 1),
-  WAMSynth101: synthXY('wamsynth101.filterCutoff', 'Cutoff', 0, 1, 'wamsynth101.filterResonance', 'Reso', 0, 1),
+  Vital:       synthXY('macro_control_1', 'Macro 1', 0, 1, 'macro_control_2', 'Macro 2', 0, 1),
+  Odin2:       rawXY('fil1_freq', 'Cutoff', 20, 20000, 'fil1_res', 'Reso', 0, 1, 'log'),
+  Surge:       padFilter(),
+  Helm:        rawXY('Filter:Cutoff', 'Cutoff', 28, 127, 'Filter:Resonance', 'Reso', 0, 1),
+  Sorcer:      synthXY('Filter:Cutoff', 'Cutoff', 0, 1, 'LFO:Amp', 'LFO', 0, 1),
+  OBXf:        synthXY('Filter:Cutoff', 'Cutoff', 0, 1, 'Filter:Resonance', 'Reso', 0, 1),
+  Monique:     synthXY('filter1Cutoff', 'Cutoff', 0, 1, 'filter1Resonance', 'Reso', 0, 1),
+  WAMOBXd:     padFilter(),
+  WAMSynth101: padFilter(),
 
   // ─── SF2 / SFZ ───
-  FluidSynth:  synthXY('fluidsynth.filterCutoff', 'Cutoff', 0, 1, 'fluidsynth.filterResonance', 'Reso', 0, 1),
-  Sfizz:       synthXY('sfizz.cutoff', 'Cutoff', 0, 1, 'sfizz.resonance', 'Reso', 0, 1),
+  FluidSynth:  padFilter(),
+  Sfizz:       padFilter(),
   ZynAddSubFX: synthXY('zynaddsubfx.filterCutoff', 'Cutoff', 0, 1, 'zynaddsubfx.filterResonance', 'Reso', 0, 1),
 
   // ─── Phase Distortion ───
   CZ101:       panelXY('dcw_depth', 'Wave Depth', 'dcw_rate', 'Wave Rate', 127),
-  MAMEUPD933:  synthXY('mameupd933.lineSelect', 'Line', 0, 7, 'mameupd933.env1Rate', 'Env Rate', 0, 99),
+  MAMEUPD933:  rawXY('dcw_depth', 'Wave Depth', 0, 127, 'dcw_rate', 'Wave Rate', 0, 127),
 
   // ─── MAME Specials ───
-  MAMESN76477:  synthXY('mamesn76477.vcoFreq', 'VCO Freq', 0, 1, 'mamesn76477.noiseFilter', 'Noise Flt', 0, 1),
-  CEM3394:      synthXY('cem3394.filterCutoff', 'Cutoff', 0, 1, 'cem3394.filterResonance', 'Reso', 0, 1),
-  SCSP:         synthXY('scsp.filterCutoff', 'Cutoff', 0, 1, 'scsp.filterResonance', 'Reso', 0, 1),
-  MAMECMI:      synthXY('mamecmi.filterCutoff', 'Cutoff', 0, 1, 'mamecmi.filterResonance', 'Reso', 0, 1),
-  MAMEVFX:      synthXY('mamevfx.filterCutoff', 'Cutoff', 0, 1, 'mamevfx.filterResonance', 'Reso', 0, 1),
-  MAMEDOC:      synthXY('mamedoc.filterCutoff', 'Cutoff', 0, 1, 'mamedoc.filterResonance', 'Reso', 0, 1),
+  MAMESN76477:  padFilter(),
+  CEM3394:      rawXY('cutoff', 'Cutoff', 20, 20000, 'resonance', 'Reso', 0, 1, 'log'),
+  SCSP:         padFilter(),
+  MAMECMI:      rawXY('filter_cutoff', 'Cutoff', 0, 255, 'envelope_rate', 'Env Rate', 0, 1),
+  MAMEVFX:      synthXY('cutoff', 'Cutoff', 0, 1, 'resonance', 'Reso', 0, 1),
+  MAMEDOC:      padFilter(),
 
   // ─── Speech synths ───
-  MAMEMEA8000:  synthXY('mamemea8000.pitch', 'Pitch', 0, 1, 'mamemea8000.speed', 'Speed', 0, 1),
-  MAMESP0250:   synthXY('mamesp0250.pitch', 'Pitch', 0, 1, 'mamesp0250.speed', 'Speed', 0, 1),
-  MAMEVotrax:   synthXY('mamevotrax.pitch', 'Pitch', 0, 1, 'mamevotrax.speed', 'Speed', 0, 1),
-  MAMETMS5220:  synthXY('mametms5220.pitch', 'Pitch', 0, 1, 'mametms5220.speed', 'Speed', 0, 1),
-  MAMEUPD931:   synthXY('mameupd931.pitch', 'Pitch', 0, 1, 'mameupd931.speed', 'Speed', 0, 1),
+  MAMEMEA8000:  rawXY('f1_index', 'Formant 1', 0, 31, 'f2_index', 'Formant 2', 0, 31),
+  MAMESP0250:   rawXY('vowel', 'Vowel', 0, 7, 'brightness', 'Bright', 0, 1),
+  MAMEVotrax:   rawXY('phoneme', 'Phoneme', 0, 63, 'inflection', 'Inflection', 0, 3),
+  MAMETMS5220:  rawXY('pitch_index', 'Pitch', 0, 63, 'brightness', 'Bright', 0, 1),
+  MAMEUPD931:   rawXY('wave_a', 'Wave A', 0, 7, 'wave_b', 'Wave B', 0, 7),
 
   // ─── MAME Organ ───
-  MAMETMS36XX:  synthXY('mametms36xx.tune', 'Tune', 0, 1, 'mametms36xx.volume', 'Volume', 0, 1),
+  MAMETMS36XX:  synthXY('detune', 'Detune', 0, 1, 'volume', 'Volume', 0, 1),
 
   // ─── Klystrack ───
   KlysSynth:    synthXY('klystrack.cutoff', 'Cutoff', 0, 1, 'klystrack.resonance', 'Reso', 0, 1),
 
   // ─── Sawteeth ───
-  SawteethSynth: synthXY('sawteeth.cutoff', 'Cutoff', 0, 1, 'sawteeth.resonance', 'Reso', 0, 1),
+  SawteethSynth: padFilter(),
 
   // ─── Modular ───
   ModularSynth:  padFilter(),
