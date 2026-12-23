@@ -920,5 +920,6 @@ function _parseDigiBoosterProFile(bytes: Uint8Array, filename: string): TrackerS
     linearPeriods:   false,
     uadeVariableLayout,
     digiBoosterProFileData: bytes.slice(0),
+    libopenmptFileData: bytes.slice(0).buffer, // the shipped libopenmpt plays the file itself, echo included
   };
 }

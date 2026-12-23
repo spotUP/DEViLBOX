@@ -1664,7 +1664,9 @@ export async function tryRouteFormat(
         _pt36[8] === 0x4D && _pt36[9] === 0x4F && _pt36[10] === 0x44 && _pt36[11] === 0x4C) {
       try {
         const { parsePT36File } = await import('@lib/import/formats/PT36Parser');
-        return await parsePT36File(buffer, originalFileName);
+        const song = await parsePT36File(buffer, originalFileName);
+        song.libopenmptFileData = buffer.slice(0);
+        return song;
       } catch (err) {
         console.warn(`[PT36Parser] Native parse failed for ${filename}, falling through to OpenMPT:`, err);
       }

@@ -168,7 +168,10 @@ export async function exportSongToMOD(
   // A name the import trimmed (space padding, control bytes, bytes after the NUL) is written as the file had it while unchanged.
   const modData = importMetadata?.sourceFormat === 'MOD' ? importMetadata.modData : undefined;
   // A song libopenmpt opened (M&K!, FA08 ...) has no MOD import metadata: its file's header holds the same fields.
-  const file = !modData?.rawSampleNames && song.libopenmptFileData && song.libopenmptFileData.byteLength >= 1084 ? new Uint8Array(song.libopenmptFileData) : undefined;
+  // Only a MOD's own bytes: a DigiBooster Pro, Digital Symphony or Impulse Tracker file has something else at these offsets.
+  const bytes = !modData?.rawSampleNames && song.libopenmptFileData && song.libopenmptFileData.byteLength >= 1084 ? new Uint8Array(song.libopenmptFileData) : undefined;
+  const bytesTag = bytes ? String.fromCharCode(...bytes.subarray(1080, 1084)) : '';
+  const file = bytesTag in FORMAT_TAG_CHANNELS || /^(\dCHN|\d\dC[HN]|TDZ\d|N\.T\.|NSMS|LARD|PATT)$/.test(bytesTag) ? bytes : undefined;
   const fileStr = (off: number, len: number) => (file ? String.fromCharCode(...file.subarray(off, off + len)) : undefined);
   const fileTag = fileStr(1080, 4);
   // The file's own tag while its width is the export's (M&K! 4, FA08 8 ...).

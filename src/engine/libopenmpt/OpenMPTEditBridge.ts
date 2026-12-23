@@ -35,10 +35,17 @@ let _format: SaveFormat = 'mod';
  * player gets and the module's own save/restore are XM, which keeps that sample.
  */
 let _playXm = false;
+/**
+ * The container that keeps an edited module nearest its file, when that is not the cells' format:
+ * libopenmpt writes neither DBM nor Digital Symphony (adoptOpenMPTModule).
+ */
+let _saveAs: SaveFormat = 'mod';
+/** The loaded module came from a .dbm: its cells carry DigiBooster commands (dbmEffectToOpenMPT). */
+let _dbmEffects = false;
 /** The format the soundlib module is saved in to play or restore it: everything it holds survives. */
-const liveFormat = (): SaveFormat => (_playXm ? 'xm' : _format);
+const liveFormat = (): SaveFormat => (_playXm ? 'xm' : _saveAs);
 /** The bytes the player gets: a MOD turned XM keeps the MOD's channel panning (osl_save_xm_mod_panned). */
-const savePlayable = (osl: Soundlib): Promise<ArrayBuffer | null> => (_playXm ? osl.saveXmModPanned() : osl.saveModule(_format));
+const savePlayable = (osl: Soundlib): Promise<ArrayBuffer | null> => (_playXm ? osl.saveXmModPanned() : osl.saveModule(_saveAs));
 /** The loaded song's Dxx cells are BCD (flowRules); libopenmpt holds the decimal row. */
 let _dxxBcd = true;
 let _hotReloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -214,6 +221,29 @@ function mapEffectToOpenMPT(effTyp: number, eff: number): { cmd: number; param: 
   }
 }
 
+/**
+ * A DigiBoosterProParser grid cell's command as Load_dbm.cpp ConvertDBMEffect reads it, so a
+ * rewritten cell plays as the file's own. Commands with no XM number are 0x40 + the DBM command.
+ */
+function dbmEffectToOpenMPT(effTyp: number, eff: number): { cmd: number; param: number } {
+  const up = eff & 0xF0, low = eff & 0x0F;
+  switch (effTyp) {
+    case 0x05: case 0x06: case 0x0A: // the up nibble wins, unless either nibble makes it a fine slide
+      return mapEffectToOpenMPT(effTyp, up !== 0 && up !== 0xF0 && low !== 0x0F ? up : eff);
+    case 0x0E:
+      if (up === 0x30) return { cmd: 20, param: 0x9F }; // play backwards
+      if (up === 0x40) return { cmd: 20, param: 0xC0 }; // channel sound off
+      if (up === 0x50 && low <= 1) return { cmd: 21, param: low === 0 ? 0 : 0x40 }; // channel on / off
+      if (up === 0x70) return { cmd: 20, param: 0xA0 | low }; // coarse offset
+      break;
+    case 0x10: return { cmd: 23, param: Math.min(eff, 128) };
+    case 0x5F: return { cmd: 43, param: eff }; // echo switch
+    case 0x60: case 0x61: case 0x62: case 0x63: // echo delay, feedback, mix, cross: fixed MIDI macros
+      return { cmd: 31, param: 128 + (effTyp - 0x60) * 32 + (eff >> 3) };
+  }
+  return mapEffectToOpenMPT(effTyp, eff);
+}
+
 type Soundlib = typeof import('@lib/import/wasm/OpenMPTSoundlib');
 
 /** Write one TrackerCell into the soundlib pattern, in the bridge's current format. */
@@ -257,7 +287,7 @@ async function writeCell(
     volume = folded.volume;
     // The editor's Bxx counts song positions, the module's counts order slots ("+++"/"---" markers included).
     const eff = folded.command.effTyp === POSITION_JUMP ? Math.min(positionToSlot(folded.command.eff), 0xFF) : folded.command.eff;
-    const fx = mapEffectToOpenMPT(folded.command.effTyp, eff);
+    const fx = (_dbmEffects ? dbmEffectToOpenMPT : mapEffectToOpenMPT)(folded.command.effTyp, eff);
     command = fx.cmd;
     param   = fx.param;
   }
@@ -303,14 +333,17 @@ async function writePatternCells(
  * Mark the bridge as active on a module that now holds the song: after a
  * parseWithOpenMPT import or after building one. `source` is the song buffer
  * the module stands for, `patternIds` the store pattern in each module slot.
+ * `file`: how a module libopenmpt loads but cannot write back is kept (see _saveAs, _dbmEffects).
  */
-export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?: string[], dxxBcd = format !== 'it'): void {
+export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?: string[], dxxBcd = format !== 'it', file: { saveAs?: SaveFormat; dbmEffects?: boolean } = {}): void {
   if (_foreignLoads > 0) return;
   _loaded = true;
   _dirty = false;
   _needsRebuild = false;
   _edited = false;
   _format = format;
+  _saveAs = file.saveAs ?? format;
+  _dbmEffects = file.dbmEffects ?? false;
   _playXm = false;
   _dxxBcd = dxxBcd;
   _owned = new WeakSet<ArrayBuffer>();
@@ -695,11 +728,17 @@ const UNITY_SAMPLE_PREAMP = 256;
  * Sampler at full volume needs over its sample; samplerSampleGain carries the
  * volume in the sample itself, so a pattern note at volume 64 plays at the
  * key's level. The XM keeps the pre-amp in its SPA. chunk, so the saved song
- * plays the same. Imported modules keep their own level.
+ * plays the same. A song read from a module file keeps the soundlib's default
+ * instead (isFromFile): its cells mix as many channels as the file did, at the
+ * file's volumes, and at this pre-amp they clipped (2026-12-23, an 18-channel
+ * .dbm peaked at 14 times full scale).
  */
 export function builtSongSamplePreAmp(): number {
   return Math.round(UNITY_SAMPLE_PREAMP * Math.pow(10, instrumentOffsetDb('Sampler') / 20));
 }
+
+/** The song's patterns were read from a module file, not written in DEViLBOX. */
+const isFromFile = (song: ModuleSong): boolean => song.patterns.some((p) => !!p.importMetadata?.sourceFile);
 
 /**
  * The gain a Sampler's PCM is written at in the play-time module: its key level
@@ -717,6 +756,7 @@ export interface ModuleSong extends SongStructure {
   initialSpeed: number;
   /** XM stores whole BPM; a fractional tempo is rounded. */
   initialBPM: number;
+  patterns: (SongStructure['patterns'][number] & { importMetadata?: { sourceFile?: string } })[];
 }
 
 /**
@@ -736,11 +776,11 @@ export async function createModuleForSong(
   if (!foreign) return enqueue(() => buildModule(osl, song, cancelled));
   return enqueue(async () => {
     const saved = _loaded ? await osl.saveModule(liveFormat()) : null;
-    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen };
+    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen };
     try {
       return await buildModule(osl, song, cancelled);
     } finally {
-      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
+      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _saveAs, _dbmEffects, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
       // A module that cannot be restored is gone: the bridge must not claim it.
       if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
       else if (_loaded && _playXm) await osl.changeModTypeToXm(); // the XM file drops the MOD's channel panning
@@ -758,7 +798,7 @@ async function buildModule(
   const numPat = song.patterns.length || 1;
   if (!(await osl.createNewModule(1 /* XM */, song.numChannels || 4, numPat))) return null;
   markLoaded('xm');
-  await osl.setSamplePreAmp(builtSongSamplePreAmp());
+  if (!isFromFile(song)) await osl.setSamplePreAmp(builtSongSamplePreAmp());
   // libopenmpt sequences the song from this module, so it starts at the
   // song's tempo, not the XM default of 125 BPM / speed 6.
   await osl.setInitialSpeed(song.initialSpeed);
@@ -912,7 +952,7 @@ async function writeSamplerInstrument(osl: Soundlib, inst: InstrumentConfig): Pr
     const held = await osl.getSampleInfo(inst.id);
     if ((held?.length ?? 0) > 0) return false;
   }
-  if (!(await writeSamplerSlot(osl, inst, liveFormat(), samplerSampleGain(inst)))) return false;
+  if (!(await writeSamplerSlot(osl, inst, _format, samplerSampleGain(inst)))) return false;
   _samplerSlots.set(inst.id, source);
   return true;
 }
@@ -994,8 +1034,8 @@ export async function syncSampleEdit(instrumentId: number, sample: SampleConfig,
       // A MOD stores finetune only, no rate, so SaveMod drops the rate the WAV needs (the player would
       // play it octaves low). The module becomes an XM in memory instead, which keeps the 16-bit data
       // at its own rate and every sample at its MOD pitch; the song stays a MOD for its exports.
-      if (_format === 'mod' && wav.sampleRate !== origRate && !_playXm) _playXm = await osl.changeModTypeToXm();
-      if (_format === 'mod' && wav.sampleRate !== origRate && !_playXm) {
+      if (_saveAs === 'mod' && wav.sampleRate !== origRate && !_playXm) _playXm = await osl.changeModTypeToXm();
+      if (_saveAs === 'mod' && wav.sampleRate !== origRate && !_playXm) {
         // A soundlib without the type change: resample to the original rate, the pitch the MOD holds.
         const { resample } = await import('@lib/export/neogeo/neoGeoCompose');
         pcm = resample(pcm, wav.sampleRate, origRate);
@@ -1091,6 +1131,8 @@ function clearState(): void {
   _needsRebuild = false;
   _edited = false;
   _format = 'mod';
+  _saveAs = 'mod';
+  _dbmEffects = false;
   _playXm = false;
   _dxxBcd = true;
   _owned = new WeakSet<ArrayBuffer>();

@@ -825,6 +825,7 @@ function parseDigitalSymphonyFileImpl(bytes: Uint8Array, filename: string): Trac
     linearPeriods:   false,
     uadeVariableLayout: variableLayout,
     digitalSymphonyFileData: bytes.slice(0),
+    libopenmptFileData: bytes.slice(0).buffer, // the shipped libopenmpt plays the file itself
   };
 }
 

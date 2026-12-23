@@ -12,6 +12,7 @@ import type { Pattern, ChannelData, TrackerCell } from '@/types/tracker';
 import type { InstrumentConfig, SampleConfig } from '@/types/instrument';
 import { createWavFile, arrayBufferToBase64 } from '../InstrumentConverter';
 import * as osl from './OpenMPTSoundlib';
+import type { SaveFormat } from './OpenMPTSoundlib';
 import { flowRules, rowToBcd } from '@/lib/tracker/flowRules';
 import { remapPositionJumps } from '@/lib/import/formats/orderMarkers';
 
@@ -280,22 +281,36 @@ export async function readOpenMPTSampleConfig(sampleIdx: number): Promise<Sample
 }
 
 /**
+ * How the edit bridge holds each module file libopenmpt plays from its own bytes, keyed by the
+ * file's format (a pattern's sourceFormat, else the song's): the format whose note numbering the
+ * cells use, and for a file libopenmpt loads but cannot write, the container an edited copy plays
+ * from. IT is the nearest to both (thoughts/shared/research/imported-song-level-2026-12-23.md).
+ */
+const ADOPTED: Partial<Record<string, { format: SaveFormat; dxxBcd?: boolean; saveAs?: SaveFormat; dbmEffects?: boolean }>> = {
+  MOD: { format: 'mod' }, XM: { format: 'xm' }, S3M: { format: 's3m' }, IT: { format: 'it' }, MPTM: { format: 'it' }, DIGI: { format: 'mod' },
+  DBM: { format: 'it', dbmEffects: true },
+  DigitalSymphony: { format: 'mod', dxxBcd: false, saveAs: 'it' },
+  PTM: { format: 's3m' }, PT36: { format: 'mod' },
+};
+
+/**
  * The native MOD and XM parsers (PCTrackerParsers) leave playback to libopenmpt
  * through libopenmptFileData but never load that module into the soundlib, so
  * the edit bridge stayed off and no cell edit reached playback. Load it and
  * activate the bridge, as parseWithOpenMPT does for the formats it converts.
  */
 export async function adoptOpenMPTModule(song: Pick<TrackerSong, 'format' | 'libopenmptFileData' | 'patterns'>): Promise<boolean> {
-  const format = ({ MOD: 'mod', XM: 'xm', S3M: 's3m', IT: 'it', MPTM: 'it', DIGI: 'mod' } as const)[song.format as string] ?? null;
+  const byFormat = ADOPTED[String(song.format)];
+  const how = byFormat && (ADOPTED[String(song.patterns[0]?.importMetadata?.sourceFormat)] ?? byFormat);
   const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
-  if (!format || !song.libopenmptFileData || bridge.ownsSongData(song.libopenmptFileData)) return false;
+  if (!how || !song.libopenmptFileData || bridge.ownsSongData(song.libopenmptFileData)) return false;
   try {
     if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return false;
   } catch (err) {
     console.warn('[OpenMPT WASM] Soundlib unavailable, pattern edits stay out of playback:', err);
     return false;
   }
-  bridge.markLoaded(format, song.libopenmptFileData, song.patterns.map(p => p.id));
+  bridge.markLoaded(how.format, song.libopenmptFileData, song.patterns.map(p => p.id), how.dxxBcd, how);
   return bridge.isActive();
 }
 

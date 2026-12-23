@@ -172,9 +172,9 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   soundfx: 'pass',
   graoumfTracker2: 'pass',
   gameMusicCreator: 'pass',
-  digitalSymphony: 'n/a',
+  digitalSymphony: 'pass',
   symphoniePro: 'pass',
-  digiBoosterPro: 'n/a',
+  digiBoosterPro: 'pass',
   ams: 'pass',
   // ProTrekkr / NoiseTrekker grid WASM, measured 2026-12-13 (liveEditHeard.test.ts, noisetrekker-2/money.ntk).
   protrekkr: 'pass',
@@ -418,9 +418,9 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   soundfx: 'pass',
   graoumfTracker2: 'pass',
   gameMusicCreator: 'pass',
-  digitalSymphony: 'n/a',
+  digitalSymphony: 'pass',
   symphoniePro: 'pass',
-  digiBoosterPro: 'n/a',
+  digiBoosterPro: 'pass',
   ams: 'pass',
   // ProTrekkr / NoiseTrekker grid WASM, measured 2026-12-13 (liveEditHeard.test.ts, noisetrekker-2/money.ntk).
   protrekkr: 'pass',
