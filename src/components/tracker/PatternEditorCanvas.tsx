@@ -33,6 +33,7 @@ import { movePaneToRow, paneView, playheadInPane, usePaneView, useSplitPatternSt
 import { useEffectCellHover } from './useEffectCellHover';
 import { sunVoxDescribeCell } from '@/lib/song/sunvoxEffectDescription';
 import { sunVoxPatternEdges, sunVoxRowNumbers } from '@/lib/song/sunvoxTimeline';
+import { proTracker4DescribeCell, proTracker4SubEffects } from '@/lib/song/protracker4EffectDescription';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
@@ -170,10 +171,10 @@ const GLOBAL_LANE_W = 56;
 // Mobile-scaled layout constants (must match TrackerCanvas2DRenderer MOBILE_SCALE)
 const MOBILE_SCALE = 1.6;
 
-/** TFMX and SunVox grid cells use their own command names on hover; other formats use the XM/FT2 table. */
+/** TFMX, SunVox and ProTracker 4 grid cells use their own command names on hover; other formats use the XM/FT2 table. */
 const songHoverDescriber = () => {
-  const { tfmxNative, sunvoxFileData } = useFormatStore.getState();
-  return tfmxNative ? tfmxDescribeCell : sunvoxFileData ? sunVoxDescribeCell : null;
+  const { tfmxNative, sunvoxFileData, uadePatternLayout } = useFormatStore.getState();
+  return tfmxNative ? tfmxDescribeCell : sunvoxFileData ? sunVoxDescribeCell : proTracker4SubEffects(uadePatternLayout) ? proTracker4DescribeCell : null;
 };
 const M_CHAR_WIDTH = Math.round(CHAR_WIDTH * MOBILE_SCALE);
 const M_LINE_NUMBER_WIDTH = Math.round(FORMAT_GUTTER_WIDTH * MOBILE_SCALE);

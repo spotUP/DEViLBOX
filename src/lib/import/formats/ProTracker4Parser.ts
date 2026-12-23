@@ -16,7 +16,7 @@
 import type { ParsedInstrument } from '@/types/tracker';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { convertParsedInstruments } from '../InstrumentConverter';
-import { parseMODFile } from './MODParser';
+import { modTagForChannels, parseMODFile, warnModuleCutOff } from './MODParser';
 
 const HEADER_SIZE = 1084;
 const SAMPLE_HEADER_SIZE = 30;
@@ -29,6 +29,8 @@ export interface ProTracker4Scan {
   samples: Pt4Sample[];
   /** A footer, a PT4X block or a valid dynamic-loop envelope is present. */
   extended: boolean;
+  /** Sample bytes the headers promise past the end of a cut-off file (libpt4 plays them as silence). */
+  missingBytes: number;
 }
 
 /** Channel count by module id, as libpt4 reads it. Null: not a module the PT4 path takes (FLT8, 15-sample). */
@@ -45,7 +47,7 @@ function channelsForId(id: string): number | null {
 
 const tag = (b: Uint8Array, at: number) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
 
-/** Walk the file the way libpt4's loader does. Null when it is not a 31-sample module or is cut short. */
+/** Walk the file the way libpt4's loader does. Null when it is not a 31-sample module. */
 export function scanProTracker4(buffer: ArrayBuffer): ProTracker4Scan | null {
   const b = new Uint8Array(buffer);
   const view = new DataView(buffer);
@@ -67,7 +69,6 @@ export function scanProTracker4(buffer: ArrayBuffer): ProTracker4Scan | null {
   for (let cur = 0; cur < headers.length; cur++) {
     const header = headers[cur];
     const length = view.getUint16(header + 22, false) * 2;
-    if (at + length > len) return null;
     samples.push({ header, data: at, length });
     at += length;
     if (length && (b[header + 24] & 0x80) && at + 4 <= len) {
@@ -89,7 +90,7 @@ export function scanProTracker4(buffer: ArrayBuffer): ProTracker4Scan | null {
       }
     }
   }
-  return { channels, samples, extended };
+  return { channels, samples, extended, missingBytes: Math.max(0, at - len) };
 }
 
 /** True for a file with a PT 4.1 addition. A plain MOD is false: it stays on the MOD path. */
@@ -97,17 +98,14 @@ export function isProTracker4Format(buffer: ArrayBuffer): boolean {
   return scanProTracker4(buffer)?.extended === true;
 }
 
-/** The module id the MOD parser reads this channel count from. */
-function plainModId(channels: number): string {
-  if (channels === 4) return 'M.K.';
-  return channels < 10 ? `${channels}CHN` : `${channels}CH`;
-}
-
 export async function parseProTracker4File(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
   const scan = scanProTracker4(buffer);
   if (!scan) throw new Error('Not a ProTracker 4 module');
   const b = new Uint8Array(buffer);
   const view = new DataView(buffer);
+  if (scan.missingBytes > 0) warnModuleCutOff(filename, scan.missingBytes);
+  /** A sample's bytes, zeros where the file is cut off. */
+  const sampleData = (s: Pt4Sample) => { const d = new Uint8Array(s.length); d.set(b.subarray(s.data, s.data + s.length)); return d; };
 
   // The same song as a plain MOD: header, patterns, then the data of samples
   // 1..31 back to back (envelopes, PT4X block and footer left out).
@@ -115,10 +113,10 @@ export async function parseProTracker4File(buffer: ArrayBuffer, filename: string
   const patternsEnd = first31[0].data;
   const plain = new Uint8Array(patternsEnd + first31.reduce((n, s) => n + s.length, 0));
   plain.set(b.subarray(0, patternsEnd));
-  const id = plainModId(scan.channels);
+  const id = modTagForChannels(scan.channels);
   for (let i = 0; i < 4; i++) plain[1080 + i] = id.charCodeAt(i);
   let at = patternsEnd;
-  for (const s of first31) { plain.set(b.subarray(s.data, s.data + s.length), at); at += s.length; }
+  for (const s of first31) { plain.set(sampleData(s), at); at += s.length; }
 
   const song = await parseMODFile(plain.buffer, filename);
 
@@ -133,7 +131,7 @@ export async function parseProTracker4File(buffer: ArrayBuffer, filename: string
       samples: s.length === 0 ? [] : [{
         id: slot,
         name,
-        pcmData: b.slice(s.data, s.data + s.length).buffer,
+        pcmData: sampleData(s).buffer,
         loopStart: view.getUint16(s.header + 26, false) * 2,
         loopLength: loopLength * 2,
         loopType: loopLength > 1 ? 'forward' as const : 'none' as const,

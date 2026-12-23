@@ -26,21 +26,15 @@ import { bufferToAmigaPcm8 } from '@lib/audio/amigaPcm8';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
 import { exportLoopPoints } from './exportLoopPoints';
 import { buildPSKcChunk } from '@/lib/amiga/pskcColors';
+import { modChannelsForTag, modTagForChannels, SOUNDTRACKER_15, SOUNDTRACKER_15_LENGTH_OFFSET } from '@lib/import/formats/MODParser';
 
 export interface ModExportOptions {
   bakeSynths?: boolean;
-  /** 4 (M.K., default), 6 (6CHN) or 8 (8CHN) channels. */
+  /** 4 (M.K.), 6 (6CHN) or 8 (8CHN) channels; by default a loaded MOD keeps its own width (1 to 32). */
   channelCount?: 4 | 6 | 8;
   /** Title (20 characters); defaults to the song's name. */
   moduleName?: string;
 }
-
-const FORMAT_TAGS: Record<4 | 6 | 8, string> = { 4: 'M.K.', 6: '6CHN', 8: '8CHN' };
-// Tags the writer keeps as read, by width (4/6/8 only: the widths this writer writes).
-const FORMAT_TAG_CHANNELS: Record<string, number> = {
-  'M.K.': 4, 'M!K!': 4, 'M&K!': 4, 'FLT4': 4, '4CHN': 4, '6CHN': 6, '8CHN': 8, 'FLT8': 8, 'OCTA': 8, 'CD81': 8,
-  'FA04': 4, 'FA06': 6, 'FA08': 8,
-};
 
 export interface ModExportResult {
   blob: Blob;
@@ -86,11 +80,12 @@ export async function exportSongToMOD(
   options?: ModExportOptions,
 ): Promise<ModExportResult> {
   const warnings: string[] = [];
-  // The song's own width (CD81, FA08, 8CHN ... import as 8 channels); 4 dropped channels 5-8 from every 6/8-channel module.
-  const NUM_CHANNELS = options?.channelCount ?? ([6, 8].includes(song.numChannels) ? song.numChannels : 4);
-  if (![4, 6, 8].includes(NUM_CHANNELS)) throw new Error(`MOD supports 4, 6 or 8 channels (got ${NUM_CHANNELS})`);
   const title = options?.moduleName ?? song.name ?? 'untitled';
   const importMetadata = song.patterns[0]?.importMetadata;
+  // A module read from a MOD keeps its own width (1CHN ... 32CH); a song from elsewhere gets one every MOD tracker reads.
+  const ownWidth = importMetadata?.sourceFormat === 'MOD' && modChannelsForTag(importMetadata.modData?.moduleType ?? '') === song.numChannels;
+  const NUM_CHANNELS = options?.channelCount ?? (ownWidth || [6, 8].includes(song.numChannels) ? song.numChannels : 4);
+  if (!ownWidth && ![4, 6, 8].includes(NUM_CHANNELS)) throw new Error(`MOD supports 4, 6 or 8 channels (got ${NUM_CHANNELS})`);
 
   // Automation curves become effect commands (MOD has no automation).
   // A pattern shorter than 64 rows ends on a pattern break (D00) on its last row; MODParser reads it back.
@@ -171,12 +166,12 @@ export async function exportSongToMOD(
   // Only a MOD's own bytes: a DigiBooster Pro, Digital Symphony or Impulse Tracker file has something else at these offsets.
   const bytes = !modData?.rawSampleNames && song.libopenmptFileData && song.libopenmptFileData.byteLength >= 1084 ? new Uint8Array(song.libopenmptFileData) : undefined;
   const bytesTag = bytes ? String.fromCharCode(...bytes.subarray(1080, 1084)) : '';
-  const file = bytesTag in FORMAT_TAG_CHANNELS || /^(\dCHN|\d\dC[HN]|TDZ\d|N\.T\.|NSMS|LARD|PATT)$/.test(bytesTag) ? bytes : undefined;
+  const file = modChannelsForTag(bytesTag) !== undefined || /^(\dCHN|\d\dC[HN]|TDZ\d|N\.T\.|NSMS|LARD|PATT)$/.test(bytesTag) ? bytes : undefined;
   const fileStr = (off: number, len: number) => (file ? String.fromCharCode(...file.subarray(off, off + len)) : undefined);
   const fileTag = fileStr(1080, 4);
   // The file's own tag while its width is the export's (M&K! 4, FA08 8 ...).
   const tagAsRead = modData?.moduleType?.length === 4 ? modData.moduleType
-    : fileTag && (FORMAT_TAG_CHANNELS[fileTag] ?? 0) === NUM_CHANNELS ? fileTag : undefined;
+    : fileTag && modChannelsForTag(fileTag) === NUM_CHANNELS ? fileTag : undefined;
   // Digital Tracker (FA04/FA06/FA08) puts 4 more header bytes after the tag; pattern data starts at 1088.
   const extraHeader = tagAsRead && /^FA0[468]$/.test(tagAsRead) ? 4 : 0;
   const HEADER = 1084 + extraHeader;
@@ -215,7 +210,7 @@ export async function exportSongToMOD(
   const orderScale = keepTag && tagAsRead === 'FLT8' ? 2 : 1;
   const tail = modData?.patternOrderTable ?? [];
   for (let i = 0; i < 128; i++) output[952 + i] = ((i < order.length ? order[i] : tail[i] ?? 0) * orderScale) & 0xFF;
-  writeStr(output, 1080, keepTag ? tagAsRead! : FORMAT_TAGS[NUM_CHANNELS as 4 | 6 | 8], 4);
+  writeStr(output, 1080, keepTag ? tagAsRead! : modTagForChannels(NUM_CHANNELS), 4);
 
   // ── Patterns: 4-byte ProTracker cells (sample split across byte0/byte2) ──────
   let pos = HEADER;
@@ -259,9 +254,25 @@ export async function exportSongToMOD(
   }
   if (pskc) output.set(pskc, pos);
 
+  let written: Uint8Array = output;
+  if (modData?.moduleType === SOUNDTRACKER_15) {
+    if (NUM_CHANNELS === 4 && !pskc && slots.slice(15).every((s) => s.pcm.length === 0 && !s.name)) {
+      // A Soundtracker module goes back as one: without the 16 empty sample headers and the tag.
+      written = new Uint8Array(output.length - 484);
+      written.set(output.subarray(0, SOUNDTRACKER_15_LENGTH_OFFSET));
+      written.set(output.subarray(950, 1080), SOUNDTRACKER_15_LENGTH_OFFSET);
+      written.set(output.subarray(1084), 600);
+    } else {
+      warnings.push('This song no longer fits a 15-sample Soundtracker module: it was saved as a 31-sample ProTracker module.');
+    }
+  }
+  // A cut-off file is saved as it was: the zeros the import put in for its missing end stay out while nothing is there.
+  const missing = modData?.missingBytes ?? 0;
+  if (missing > 0 && !pskc && written.subarray(-missing).every((v) => v === 0)) written = written.subarray(0, -missing);
+
   const baseName = title.replace(/[^a-zA-Z0-9_\-. ]/g, '').slice(0, 40) || 'untitled';
   return {
-    blob: new Blob([output], { type: 'application/octet-stream' }),
+    blob: new Blob([written as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }),
     filename: `${baseName}.mod`,
     warnings,
   };

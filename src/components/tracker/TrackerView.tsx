@@ -12,6 +12,7 @@ import { useSettingsStore } from '@stores/useSettingsStore';
 import { GridSequencer } from '@components/grid/GridSequencer';
 import { PianoRollView } from './PianoRollView';
 import { neoGeoChannelEffects } from '@/lib/export/neogeo/neoGeoChannelEffects';
+import { proTracker4SubEffects } from '@/lib/song/protracker4EffectDescription';
 import { useTrackerStore, useCursorStore, useInstrumentStore, useUIStore , useFormatStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerView } from '@hooks/views/useTrackerView';
@@ -813,6 +814,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         })()}
         allowedEffects={neoGeoChannelEffects(useFormatStore.getState().furnaceNative?.chipIds, useCursorStore.getState().cursor.channelIndex)}
         effectFits={caps.effectFits}
+        subEffects={proTracker4SubEffects(useFormatStore.getState().uadePatternLayout)}
       />
       <ResponsivePanel id="undo-history" title="Undo History" phone="keep" onClose={() => setShowUndoHistory(false)}>
         <UndoHistoryPanel isOpen={showUndoHistory} onClose={() => setShowUndoHistory(false)} />

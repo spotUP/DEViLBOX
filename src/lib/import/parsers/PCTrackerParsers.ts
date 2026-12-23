@@ -46,8 +46,8 @@ export async function tryPCTrackerParse(
             return isXMFormat(buffer) ? parseXMFile(buffer, originalFileName) : null;
           })()
         : await (async () => {
-            const { isMODFormat, parseMODFile } = await import('@lib/import/formats/MODParser');
-            return isMODFormat(buffer) ? parseMODFile(buffer, originalFileName) : null;
+            const { isMODFormat, isSoundtracker15Format, parseMODFile } = await import('@lib/import/formats/MODParser');
+            return isMODFormat(buffer) || isSoundtracker15Format(buffer) ? parseMODFile(buffer, originalFileName) : null;
           })();
       if (song) return { ...song, libopenmptFileData: buffer.slice(0) };
     } catch (err) {

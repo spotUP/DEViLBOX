@@ -20,6 +20,7 @@ import { periodToNote as amigaPeriodToNote, AMIGA_PERIODS } from '@/lib/amiga/pe
 import { xmNoteToString } from '@/lib/xmConversions';
 import { encodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
+import { notify } from '@/stores/useNotificationStore';
 
 /**
  * MOD File Header
@@ -81,29 +82,58 @@ const FORMAT_CHANNELS: { [key: string]: number } = {
   '9CHN': 9, // 9-channel
   'OCTA': 8, // Octalyser
   'CD81': 8, // Octalyser/Atari
+  'CD61': 6, // Octalyser/Atari 6-channel
+  '!PM!': 4,
+  'EXO4': 4, // StarTrekker
   'TDZ1': 1, // TakeTracker 1-channel
   'TDZ2': 2, // TakeTracker 2-channel
   'TDZ3': 3, // TakeTracker 3-channel
-  '10CH': 10, '11CH': 11, '12CH': 12, '13CH': 13, '14CH': 14, '15CH': 15,
-  '16CH': 16, '17CH': 17, '18CH': 18, '19CH': 19, '20CH': 20, '21CH': 21,
-  '22CH': 22, '24CH': 24, '28CH': 28, '32CH': 32,
+  'TDZ4': 4, // TakeTracker 4-channel
 };
+
+/** Channels of a 31-sample module by its tag at byte 1080; undefined for an unknown tag. 9 to 32 channels are "10CH" or "10CN". */
+export function modChannelsForTag(tag: string): number | undefined {
+  if (Object.hasOwn(FORMAT_CHANNELS, tag)) return FORMAT_CHANNELS[tag];
+  const wide = /^\d\dC[HN]$/.test(tag) ? parseInt(tag, 10) : 0;
+  return wide >= 9 && wide <= 32 ? wide : undefined;
+}
+
+/** The tag a module of this many channels gets. */
+export function modTagForChannels(channels: number): string {
+  if (channels === 4) return 'M.K.';
+  return channels < 10 ? `${channels}CHN` : `${channels}CH`;
+}
+
+/** `modData.moduleType` of a Soundtracker module: 15 samples and no tag. */
+export const SOUNDTRACKER_15 = '15 samples';
+/** A 31-sample header has 16 more sample headers, before the song length at 470, and the 4-byte tag after the orders. */
+export const SOUNDTRACKER_15_LENGTH_OFFSET = 470;
+const SOUNDTRACKER_15_HEADER = 600;
 
 /**
  * Parse MOD file from ArrayBuffer
  */
-export async function parseMOD(buffer: ArrayBuffer, filename: string): Promise<{
+export async function parseMOD(source: ArrayBuffer, filename: string): Promise<{
   header: MODHeader;
   patterns: MODNote[][][]; // [pattern][row][channel]
   instruments: ParsedInstrument[];
   metadata: ImportMetadata;
 }> {
-  const view = new DataView(buffer);
-  let offset = 0;
-
   // Read header
-  const header = readMODHeader(view);
-  offset = header.patternDataOffset;
+  const header = readMODHeader(new DataView(source));
+  let offset = header.patternDataOffset;
+
+  // A cut-off file: the missing end reads as zeros (as libpt4 does), and the user is told.
+  const wholeLength = offset + header.patternCount * header.channelCount * 256 + header.samples.reduce((n, s) => n + s.length * 2, 0);
+  const missingBytes = Math.max(0, wholeLength - source.byteLength);
+  let buffer = source;
+  if (missingBytes > 0) {
+    const whole = new Uint8Array(wholeLength);
+    whole.set(new Uint8Array(source));
+    buffer = whole.buffer;
+    warnModuleCutOff(filename, missingBytes);
+  }
+  const view = new DataView(buffer);
 
   // Read patterns (64 rows × channels × 4 bytes per note)
   const patterns: MODNote[][][] = [];
@@ -217,9 +247,14 @@ export async function parseMOD(buffer: ArrayBuffer, filename: string): Promise<{
   // ProTracker 2.3FC by PSK: per-sample colours in a trailing PSKc chunk, kept as read for a byte-exact save.
   const pskcWords = readPSKcWords(buffer);
   if (pskcWords) metadata.modData!.pskcWords = pskcWords;
+  if (missingBytes > 0) metadata.modData!.missingBytes = missingBytes;
   if (header.patternDataOffset > 1084) metadata.modData!.rawTagExtra = rawBytes(1084, header.patternDataOffset - 1084);
 
   return { header, patterns, instruments, metadata };
+}
+
+export function warnModuleCutOff(filename: string, missingBytes: number): void {
+  notify.warning(`"${filename}" is cut off: the last ${missingBytes} bytes are missing and play as silence.`, 10000);
 }
 
 /**
@@ -379,17 +414,7 @@ function readMODHeader(view: DataView): MODHeader {
   let formatTag = '';
   for (let i = 0; i < 4; i++) formatTag += String.fromCharCode(view.getUint8(offset + i));
 
-  // Parse channel count: known tags first, then dynamic "NNnCH"/"NNCH" patterns
-  let channelCount = FORMAT_CHANNELS[formatTag];
-  if (!channelCount) {
-    // "5CHN", "7CHN", "9CHN" — single digit + CHN
-    const m1 = formatTag.match(/^(\d)CHN$/);
-    if (m1) channelCount = parseInt(m1[1]);
-    // "10CH".."32CH" — two digits + CH
-    const m2 = formatTag.match(/^(\d{2})CH$/);
-    if (m2) channelCount = parseInt(m2[1]);
-  }
-  if (!channelCount) channelCount = 4; // Default to 4 if unknown
+  const channelCount = modChannelsForTag(formatTag) ?? 4; // Default to 4 if unknown
   // Strip null bytes from formatTag for display
   formatTag = formatTag.replace(/\0/g, '');
   if (formatTag === 'FLT8') {
@@ -398,6 +423,12 @@ function readMODHeader(view: DataView): MODHeader {
     for (let i = 0; i < 128; i++) patternOrderTable[i] >>= 1;
     maxPattern = Math.max(...patternOrderTable);
   }
+  // Trackers store every pattern the 128-entry table names, also one past the song length; the samples come after it.
+  // Entries past the song length can be junk, so the file must be long enough to hold those patterns.
+  const patternDataOffset = /^FA0[468]$/.test(formatTag) ? 1088 : 1084;
+  const storedPatterns = Math.max(...patternOrderTable) + 1;
+  const sampleBytes = samples.reduce((n, s) => n + s.length * 2, 0);
+  if (view.byteLength >= patternDataOffset + storedPatterns * channelCount * 256 + sampleBytes) maxPattern = storedPatterns - 1;
 
   return {
     title,
@@ -408,7 +439,7 @@ function readMODHeader(view: DataView): MODHeader {
     formatTag,
     channelCount,
     patternCount: maxPattern + 1,
-    patternDataOffset: /^FA0[468]$/.test(formatTag) ? 1088 : 1084,
+    patternDataOffset,
   };
 }
 
@@ -513,19 +544,40 @@ export function convertMODEffect(effect: number, param: number): string {
 
 // ── TrackerSong wrapper ───────────────────────────────────────────────────────
 
-const MOD_FORMAT_TAGS = new Set([
-  'M.K.', 'M!K!', 'M&K!', 'FA04', 'FA06', 'FA08', 'FLT4', 'FLT8', '4CHN', '6CHN', '8CHN',
-  'OCTA', 'CD81', '2CHN', 'TDZ1', 'TDZ2', 'TDZ3',
-]);
-
 /** Detect MOD by format tag at byte offset 1080 (4 bytes). */
 export function isMODFormat(buffer: ArrayBuffer): boolean {
   if (buffer.byteLength < 1084) return false;
   const bytes = new Uint8Array(buffer, 1080, 4);
   const tag = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-  return MOD_FORMAT_TAGS.has(tag);
+  return modChannelsForTag(tag) !== undefined;
 }
 
+/** A Soundtracker module: 15 samples and no tag, so the header itself must hold up. The test is libpt4's (load.c, plausible_15). */
+export function isSoundtracker15Format(buffer: ArrayBuffer): boolean {
+  const b = new Uint8Array(buffer);
+  if (b.length < SOUNDTRACKER_15_HEADER || isMODFormat(buffer)) return false;
+  if (b.subarray(0, 20).some((c) => c !== 0 && (c < 32 || c > 126))) return false;
+  if (b[470] < 1 || b[470] > 128) return false;
+  const orders = b.subarray(472, 600);
+  if (orders.some((p) => p > 63)) return false;
+  let sampleBytes = 0;
+  for (let h = 20; h < 470; h += 30) {
+    if (b[h + 25] > 64 || (b[h + 24] & 0x70) !== 0) return false;
+    sampleBytes += ((b[h + 22] << 8) | b[h + 23]) * 2;
+  }
+  return b.length + 2048 >= SOUNDTRACKER_15_HEADER + (Math.max(...orders) + 1) * 1024 + sampleBytes;
+}
+
+/** The same module with 16 empty samples and the ProTracker tag added, for the one MOD parser. */
+function soundtracker15AsMOD(buffer: ArrayBuffer): ArrayBuffer {
+  const b = new Uint8Array(buffer);
+  const mod = new Uint8Array(b.length + 1084 - SOUNDTRACKER_15_HEADER);
+  mod.set(b.subarray(0, SOUNDTRACKER_15_LENGTH_OFFSET));
+  mod.set(b.subarray(SOUNDTRACKER_15_LENGTH_OFFSET, SOUNDTRACKER_15_HEADER), 950);
+  for (let i = 0; i < 4; i++) mod[1080 + i] = 'M.K.'.charCodeAt(i);
+  mod.set(b.subarray(SOUNDTRACKER_15_HEADER), 1084);
+  return mod.buffer;
+}
 
 /**
  * Parse a MOD file into a TrackerSong: `parseMOD`, then the one MOD
@@ -536,7 +588,9 @@ export function isMODFormat(buffer: ArrayBuffer): boolean {
  * gets this same song.
  */
 export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
-  const { header, patterns: modPatterns, instruments: parsedInstruments, metadata } = await parseMOD(buffer, filename);
+  const soundtracker15 = isSoundtracker15Format(buffer);
+  const { header, patterns: modPatterns, instruments: parsedInstruments, metadata } = await parseMOD(soundtracker15 ? soundtracker15AsMOD(buffer) : buffer, filename);
+  if (soundtracker15) metadata.modData!.moduleType = SOUNDTRACKER_15;
   const converted = convertMODModule(
     modPatterns, header.channelCount, metadata, parsedInstruments.map((i) => i.name), buffer,
   );
@@ -553,7 +607,7 @@ export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promi
   // Fixed 4-byte cells, row-major: 4 channels x 4 bytes/row = 16 bytes/row, 64 rows = 1024 bytes/pattern.
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'mod',
-    patternDataFileOffset: header.patternDataOffset,
+    patternDataFileOffset: soundtracker15 ? SOUNDTRACKER_15_HEADER : header.patternDataOffset,
     bytesPerCell: 4,
     rowsPerPattern: 64,
     numChannels: header.channelCount,

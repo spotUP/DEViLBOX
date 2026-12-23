@@ -550,6 +550,8 @@ export interface ImportMetadata {
     rawTagExtra?: string;
     /** ProTracker 2.3FC PSKc chunk words as read (entry 0 default, 1..31 samples, 0xFFFF = no colour); written back byte-exact. */
     pskcWords?: number[];
+    /** Bytes the header promises past the end of a cut-off file; read as zeros, left out again on export while they still are. */
+    missingBytes?: number;
   };
 
   // Preserve original samples
