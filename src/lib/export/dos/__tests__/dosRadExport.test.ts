@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
+import { readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
-import { packDosRad, packDosA2m, packDosAdl, adlPlayerFile, dosComExportAvailable, DOS_COM_MAX_BYTES } from '../dosRadExport';
+import { packDosRad, packDosA2m, packDosAdl, adlPlayerFile, dosComExportAvailable, sciPatchName, findsSciPatch, DOS_COM_MAX_BYTES } from '../dosRadExport';
 
 const root = resolve(__dirname, '../../../../..');
 const driver = new Uint8Array(readFileSync(resolve(root, 'public/dos/radplay.com')));
@@ -135,6 +135,58 @@ describe('packDosAdl', () => {
       expect(() => packDosAdl(player, new Uint8Array(2048), ext, text), ext).toThrow(/Not a playable/);
     }
     expect(adlPlayerFile('dmo')).toBe('adlplay3.exe');
+  });
+
+  it('adds the instrument file after Sierra and Ken Silverman songs, and names a missing one', () => {
+    const text = { title: '', author: '' };
+    const adlib = (path: string) => new Uint8Array(readFileSync(resolve(root, 'public/data/songs/ad-lib', path)));
+    const sierra = readdirSync(resolve(root, 'public/data/songs/ad-lib/Sierra'), { recursive: true, encoding: 'utf8' });
+    const song = sierra.find((f) => /kq1[^/]*\.sci$/i.test(f))!, patch = adlib(`Sierra/${sierra.find((f) => /kq1patch\.003$/i.test(f))!}`);
+    const sci = adlib(`Sierra/${song}`);
+    const out = packDosAdl(exe, sci, 'sci', text, patch);
+    expect(out.subarray(out.length - patch.length)).toEqual(patch);
+    expect(out.subarray(out.length - patch.length - 4 - sci.length, out.length - patch.length - 4)).toEqual(sci);
+    expect(() => packDosAdl(exe, sci, 'sci', text)).toThrow(/patch\.003 is missing/);
+    expect(() => packDosAdl(exe, sci, 'sci', text, patch.subarray(0, 100))).toThrow(/too short/);
+    expect(() => packDosAdl(exe, rad, 'sci', text, patch)).toThrow(/Not a Sierra/);
+    expect(sciPatchName('Sierra/kq1song1.sci')).toBe('kq1patch.003');
+    expect(['KQ1PATCH.003', 'patch.003', 'lb1patch.003', '3'].map((n) => findsSciPatch('kq1patch.003', n))).toEqual([true, true, false, false]);
+
+    const insts = new Uint8Array(readFileSync(resolve(root, 'public/dos/insts.dat')));
+    const ksm = new Uint8Array(86);
+    expect(() => packDosAdl(exe, ksm, 'ksm', text, insts)).toThrow(/Not a Ken Silverman/);
+    ksm[80] = 1;
+    expect(packDosAdl(exe, ksm, 'ksm', text, insts).subarray(-insts.length)).toEqual(insts);
+    expect(() => packDosAdl(exe, ksm, 'ksm', text)).toThrow(/insts\.dat is missing/);
+    expect(['sci', 'ksm', 'xad', 's3m'].map((e) => adlPlayerFile(e as 'sci'))).toEqual(['adlplay.exe', 'adlplay4.exe', 'adlplay4.exe', 'adlplay4.exe']);
+  });
+
+  it('takes AdLib Scream Tracker 3 and XAD songs only, and refuses S3M samples', () => {
+    const text = { title: '', author: '' };
+    // One order, two instruments: headers at paragraphs 8 and 9.
+    const s3m = (...types: number[]) => {
+      const t = new Uint8Array(0xE0);
+      t.set([0x1A, 16], 28); t.set([1, 0, 2, 0, 0, 0], 32); t.set([0x53, 0x43, 0x52, 0x4D], 44); t.set([8, 0, 9, 0], 0x61);
+      types.forEach((type, i) => { t[0x80 + i * 16] = type; t.set([0x53, 0x43, 0x52, 0x49], 0x80 + i * 16 + 76); });
+      return t;
+    };
+    expect(packDosAdl(exe, s3m(2, 0), 's3m', text).length).toBeGreaterThan(exe.length);
+    expect(() => packDosAdl(exe, s3m(2, 1), 's3m', text)).toThrow(/cannot play samples/);
+    expect(() => packDosAdl(exe, s3m(1, 1), 's3m', text)).toThrow(/no AdLib instruments/);
+    const sampleMark = s3m(2, 0);
+    sampleMark[0x80 + 79] = 0x53; // "SCRS": AdPlug loads nothing, so the program would be silent
+    expect(() => packDosAdl(exe, sampleMark, 's3m', text)).toThrow(/Instrument 1 .*SCRI/);
+    const badHeader = s3m(2, 0);
+    badHeader[28] = 0x0A;
+    expect(() => packDosAdl(exe, badHeader, 's3m', text)).toThrow(/cannot read the header/);
+    expect(dosComExportAvailable(null, null, null, s3m(2, 0).buffer)).toBe(true);
+    expect(dosComExportAvailable(null, null, null, s3m(1, 0).buffer)).toBe(false);
+    const xad = new Uint8Array(100);
+    expect(() => packDosAdl(exe, xad, 'xad', text)).toThrow(/Not an XAD/);
+    xad.set([0x58, 0x41, 0x44, 0x21]);
+    expect(() => packDosAdl(exe, xad, 'xad', text)).toThrow(/format 0 is not supported/);
+    xad[76] = 6;
+    expect(packDosAdl(exe, xad, 'xad', text).length).toBeGreaterThan(exe.length);
   });
 
   it('enables export by file name, because HSC and LDS have no signature', () => {

@@ -44,11 +44,9 @@ public:
 class CFileProvider {
 public:
   binistream *file;
-#ifdef ROL_EDL
-  binistream *bank = 0; // the instrument bank a .rol song names its instruments in
-  binistream *open(const std::string &name) const {
-    return name.size() > 4 && !strcmp(name.c_str() + name.size() - 4, ".bnk") ? bank : file;
-  }
+#if defined(ADL) && !defined(TRACKERS) // adlplay3.exe has no room for it, and its songs need no second file
+  binistream *bank = 0; // the second file of a .rol, .sci or .ksm song, with its instruments
+  binistream *open(const std::string &name) const { return strcmp(name.c_str(), "tune.a2m") ? bank : file; }
 #else
   binistream *open(const std::string &) const { return file; }
 #endif

@@ -1,6 +1,7 @@
 // Reference: the vendored AdPlug HSC, LDS, D00, CMF, LAA and ROL players, the small tracker players of adlplay3.exe and bbmp's EdLib player, logging every OPL write per tick plus the PIT divisor the
 // tick rate needs. CMF and LAA wait from event to event, ROL and EDL may tick slowly: each wait is split into timer periods of at most 1/60 s, and
-// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo> <ticks>  (a .rol takes the standard.bnk beside it)
+// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci> <ticks>
+// (a .rol takes the standard.bnk beside it, a .ksm the insts.dat, a .sci the patch.003 whose name starts with the same three letters)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -23,6 +24,14 @@
 #include "xsm.h"
 #include "mtk.h"
 #include "dmo.h"
+#include "s3m.h"
+#include "ksm.h"
+#include "bmf.h"
+#include "flash.h"
+#include "hybrid.h"
+#include "hyp.h"
+#include "psi.h"
+#include "rat.h"
 #include "bbmp_players.h"
 #include "fprovide.h"
 #include "adplug.h"
@@ -49,8 +58,20 @@ static CPlayer *pickCmf(const char *name, Copl *opl) {
   if (FILE *f = fopen(name, "rb")) { fread(sig, 1, 4, f); fclose(f); }
   return !memcmp(sig, "A.H.", 4) ? (CPlayer *)new CcmfmacsoperaPlayer(opl) : new CcmfPlayer(opl);
 }
-// The formats of adlplay3.exe.
-static CPlayer *pickTracker(const char *ext, Copl *o) {
+static CPlayer *pickXad(const char *name, Copl *o) {
+  char head[80] = {};
+  if (FILE *f = fopen(name, "rb")) { fread(head, 1, 80, f); fclose(f); }
+  switch (head[76]) {
+    case 1: return new CxadhypPlayer(o);
+    case 2: return new CxadpsiPlayer(o);
+    case 3: return new CxadflashPlayer(o);
+    case 4: return new CxadbmfPlayer(o);
+    case 5: return new CxadratPlayer(o);
+    default: return new CxadhybridPlayer(o);
+  }
+}
+// The formats of adlplay3.exe and adlplay4.exe.
+static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   auto is = [ext](const char *e) { return !strcasecmp(ext, e); };
   if (is("amd") || is("xms")) return new CamdLoader(o);
   if (is("sa2") || is("sat")) return new Csa2Loader(o);
@@ -63,14 +84,17 @@ static CPlayer *pickTracker(const char *ext, Copl *o) {
   if (is("xsm")) return new CxsmPlayer(o);
   if (is("mtk")) return new CmtkLoader(o);
   if (is("dmo")) return new CdmoLoader(o);
+  if (is("s3m")) return new Cs3mPlayer(o);
+  if (is("ksm")) return new CksmPlayer(o);
+  if (is("xad")) return pickXad(name, o);
   return 0;
 }
 int main(int c, char **v) {
   LogOpl opl;
   CProvider_Filesystem fp;
   const char *ext = strrchr(v[1], '.') + 1;
-  bool laa = !strcasecmp(ext, "laa"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl");
-  CPlayer *tracker = pickTracker(ext, &opl);
+  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl");
+  CPlayer *tracker = pickTracker(v[1], ext, &opl);
   CPlayer *p = tracker ? tracker : rol ? new CrolPlayer(&opl) : edl ? bbmpEdlFactory(&opl) : (*ext | 32) == 'h' ? (CPlayer *)new ChscPlayer(&opl) : laa ? new CmidPlayer(&opl) : cmf ? pickCmf(v[1], &opl) : (*ext | 32) == 'l' ? (CPlayer *)new CldsPlayer(&opl) : new Cd00Player(&opl);
   if (!p->load(v[1], fp)) { fprintf(stderr, "load failed\n"); return 1; }
   // (adlplay.exe clears OPL3 mode, register 105h, before the player starts; verify.sh drops that one line.)

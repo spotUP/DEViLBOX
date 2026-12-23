@@ -498,6 +498,8 @@ export async function extractAdPlugPatterns(
       initialBPM: finalBpm,
       adplugFileData: buffer.slice(0),
       adplugFileName: filename,
+      // The instrument file (SCI patch.003, SNG .ins): play and the DOS export need it after the import.
+      uadeCompanionFiles: companions?.length ? new Map(companions.map((c) => [c.name, c.data])) : undefined,
       adplugTicksPerRow: usedCapture ? Math.max(1, M._adplug_capture_get_ticks_per_row()) : undefined,
       ...fileSubsongsField(tunes),
     };

@@ -13,6 +13,8 @@
 // 64 KB segment of code. A .rol tune is followed by a uint32 length and the instrument bank (standard.bnk) its instrument names refer to.
 // A fourth time with -DADL -DTRACKERS (public/dos/adlplay3.exe) for the small tracker formats: .amd .xms .sa2 .sat .dfm .cff .mad
 // .bam .mkj .jbm .xsm .mtk .dmo.
+// A fifth time with -DADL -DKSM_XAD (public/dos/adlplay4.exe) for .ksm, .xad and .s3m songs with AdLib instruments. A .ksm tune is followed by its instrument file
+// (insts.dat), a .sci tune (adlplay.exe) by the patch.003 of its game, both as the bank of a .rol is.
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
@@ -146,6 +148,16 @@ namespace std { using ::memcmp; using ::memcpy; using ::strlen; }
 #undef notetable
 #include "s3m.cpp"
 #include "dmo.cpp"
+#elif defined(KSM_XAD)
+#include "s3m.cpp"
+#include "ksm.cpp"
+#include "xad.cpp"
+#include "bmf.cpp"
+#include "flash.cpp"
+#include "hybrid.cpp"
+#include "hyp.cpp"
+#include "psi.cpp"
+#include "rat.cpp"
 #else
 #include "hsc.cpp"
 #include "lds.cpp"
@@ -198,10 +210,17 @@ static Ca2mv2Player *player;
 #endif
 static binistream tuneStream;
 static CFileProvider tuneProvider;
-#ifdef ROL_EDL
+#if defined(ADL) && !defined(TRACKERS)
 static binistream bankStream;
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-
+// The second file follows the tune: a uint32 length, then its bytes.
+static void openBank() {
+  bankStream.size = le32(tuneStream.data + tuneStream.size);
+  bankStream.data = tuneStream.data + tuneStream.size + 4;
+  tuneProvider.bank = &bankStream;
+}
+#endif
+#ifdef ROL_EDL
 struct EdlPlayer : misc::GuardedD00 {
   explicit EdlPlayer(Copl *o) : GuardedD00(o, true) {}
   // As CedlPlayer::load in bbmp_edl.cpp.
@@ -368,6 +387,19 @@ extern "C" void radMain() {
   }
   // XSM ticks 5 times a second and tracker tempos may be slow: wait in periods of at most 1/60 s, so the screen keeps moving.
   maxPeriod = 19886;
+#elif defined(KSM_XAD)
+  if (tuneProvider.ext[0] == 'k') { openBank(); player = new CksmPlayer(opl); }
+  else if (tuneProvider.ext[0] == 's') player = new Cs3mPlayer(opl);
+  else switch (tuneStream.data[76]) { // the player number in the XAD header (xad.h)
+    case 1: player = new CxadhypPlayer(opl); break;
+    case 2: player = new CxadpsiPlayer(opl); break;
+    case 3: player = new CxadflashPlayer(opl); break;
+    case 4: player = new CxadbmfPlayer(opl); break;
+    case 5: player = new CxadratPlayer(opl); break;
+    default: player = new CxadhybridPlayer(opl);
+  }
+  // Flash songs tick 17.5 times a second, slower than the PC timer can: wait in periods of at most 1/60 s.
+  maxPeriod = 19886;
 #else
   switch (tuneProvider.ext[0]) {
 #ifndef ROL_EDL
@@ -381,6 +413,12 @@ extern "C" void radMain() {
     case 'c':
       if (!memcmp(tuneStream.data, "A.H.", 4)) player = new CcmfmacsoperaPlayer(opl); else player = new CcmfPlayer(opl);
       break;
+    case 's': // Sierra: the MIDI player, with the instruments of the game's patch.003
+      atEnd = true;
+      x87Single();
+      openBank();
+      player = new CmidPlayer(opl);
+      break;
     default: player = new Cd00Player(opl);
   }
   // CMF and LAA tick only when an event is due, up to minutes apart: wait in periods of 1/60 s, so the screen keeps moving.
@@ -389,9 +427,7 @@ extern "C" void radMain() {
     case 'r': // rol.cpp computes its rate in floats too
       x87Single();
       atEnd = true;
-      bankStream.size = le32(tuneStream.data + tuneStream.size);
-      bankStream.data = tuneStream.data + tuneStream.size + 4;
-      tuneProvider.bank = &bankStream;
+      openBank();
       player = new CrolPlayer(opl);
       break;
     default: player = new EdlPlayer(opl);

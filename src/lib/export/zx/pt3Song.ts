@@ -110,7 +110,11 @@ function pickTuning(tuningHz: number, notes: number[], clock = ZX_CLOCK, ayClock
 }
 /** BASIC PRINT lines: the S.V. Bulba player is shipped with credit. */
 const PT3_CREDIT = ['PT3 player (c) 2004-2007', 'S.V.Bulba, Vortex Tracker II'];
-const MODULE_BASE = 0xC000,MODULE_CAP = 0x4000;
+const MODULE_BASE = 0xC000;
+/** One ZX Spectrum 128 bank. Other targets pass their own room to furnaceToPt3. */
+const ZX_BANK = 0x4000;
+/** Largest module in bytes; furnaceToPt3 sets it for one conversion, like FRAME_HZ. */
+let MODULE_CAP = ZX_BANK;
 
 /** Macro value per tick; the last value holds, or the loop restarts. */
 function expand(mac: FurnaceMacro | undefined, ticks: number, fallback: number): number[] {
@@ -449,11 +453,13 @@ function ornamentBytes(mac: FurnaceMacro, lossy: Lossy, tickHz: number): { bytes
 export const playerHzFor = (m: FurnaceModule, subsong = 0): number => (Math.abs((m.subsongs[subsong]?.hz ?? 50) - 60) < 0.5 ? 60 : 50);
 
 /** clock: the AY clock the module will play at (ZX 1773400; Vectrex 1500000 with the retuned tables of pt3Tables.ts).
- *  playerHz: player calls per second (50, or 60 for the ZX player's 60 Hz mode); frames in the result count player calls. */
-export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author = '', clock = ZX_CLOCK, playerHz = 50): Pt3Song {
-  const prev = FRAME_HZ;
+ *  playerHz: player calls per second (50, or 60 for the ZX player's 60 Hz mode); frames in the result count player calls.
+ *  cap: bytes the target has for the module (ZX: one bank; Vectrex: the cartridge after the player). */
+export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author = '', clock = ZX_CLOCK, playerHz = 50, cap = ZX_BANK): Pt3Song {
+  const prev = FRAME_HZ, prevCap = MODULE_CAP;
   FRAME_HZ = playerHz;
-  try { return furnaceToPt3At(m, subsong, title, author, clock); } finally { FRAME_HZ = prev; }
+  MODULE_CAP = cap;
+  try { return furnaceToPt3At(m, subsong, title, author, clock); } finally { FRAME_HZ = prev; MODULE_CAP = prevCap; }
 }
 
 function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author: string, clock: number): Pt3Song {
@@ -536,7 +542,7 @@ function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author
       near = best;
       if (!out) continue;
       out = withNoise(out);
-      if (mask !== 7) for (let ch = 0; ch < 3; ch++) if (!((mask >> ch) & 1)) out.lossy.push(`pitch slides on channel ${ch + 1} (dropped so the module fits 16 KB)`);
+      if (mask !== 7) for (let ch = 0; ch < 3; ch++) if (!((mask >> ch) & 1)) out.lossy.push(`pitch slides on channel ${ch + 1} (dropped so the module fits ${MODULE_CAP} bytes)`);
       return { song: out, mask };
     }
     return null;
@@ -1601,7 +1607,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   mod[posAt + positions.length] = 0xff;
   patPtr.forEach((p, i) => p.forEach((a, c) => w(patTab + i * 6 + c * 2, a)));
   mod.set(body, patTab + patList.length * 6);
-  if (mod.length > MODULE_CAP) throw new Error(`The PT3 module is ${mod.length} bytes; one 16 KB bank holds ${MODULE_CAP}. Shorten the song.`);
+  if (mod.length > MODULE_CAP) throw new Error(`The PT3 module is ${mod.length} bytes; the player has room for ${MODULE_CAP}. Shorten the song.`);
   if (!channelsWithNotes.some(Boolean)) lossy.add('no notes in the first three channels');
   return { song: { module: mod, lossy: lossy.list(), channelsWithNotes, frames }, samples: samples.length, orns: ornaments.length, tailUses, bentFrames, slideBad };
 }

@@ -441,9 +441,10 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       fur.warnings.forEach((w) => notify.warning(w));
       const title = metadata.name || 'song';
       const author = metadata.author && metadata.author !== 'Unknown' ? metadata.author : '';
-      const song = furnaceToPt3(await parseFurnaceSong(fur.bytes.slice().buffer), 0, title, author, VECTREX_AY_CLOCK);
+      const player = await fetchVectrexPlayer();
+      const song = furnaceToPt3(await parseFurnaceSong(fur.bytes.slice().buffer), 0, title, author, VECTREX_AY_CLOCK, 50, player.maxCartridge - player.dataOffset);
       song.lossy.forEach((w) => notify.warning(w));
-      const r = buildVectrexPt3Cartridge(song.module, await fetchVectrexPlayer(), title.slice(0, 16), author || undefined);
+      const r = buildVectrexPt3Cartridge(song.module, player, title.slice(0, 16), author || undefined);
       downloadFn(new Blob([r.bin as BlobPart], { type: 'application/octet-stream' }), `${title}.bin`);
       notify.success(`Vectrex cartridge exported (PT3 song data ${r.moduleBytes} bytes, ${Math.round(song.frames / 50)} s, ${r.bin.byteLength} bytes).`);
       onClose();
@@ -531,8 +532,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       setMdRomBusy(false);
     }
   }, [metadata]);
-  // MS-DOS AdLib program (Reality's RADPlayer + the .rad tune, or an AdPlug replayer + the Adlib Tracker II, HSC, LDS, D00, CMF, LAA, EDL, ROL or small tracker song).
-  const dosComAvailable = dosComExportAvailable(useFormatStore((s) => s.radFileData), useFormatStore((s) => s.adplugFileData), useFormatStore((s) => s.adplugFileName));
+  // MS-DOS AdLib program (Reality's RADPlayer + the .rad tune, or an AdPlug replayer + the Adlib Tracker II, HSC, LDS, D00, CMF, LAA, EDL, ROL, SCI, KSM, XAD, AdLib S3M or small tracker song).
+  const dosComAvailable = dosComExportAvailable(useFormatStore((s) => s.radFileData), useFormatStore((s) => s.adplugFileData), useFormatStore((s) => s.adplugFileName), useFormatStore((s) => s.libopenmptFileData));
   const dosComExt = useFormatStore((s) => s.radFileData) ? '.com' : '.exe';
   const [dosComBusy, setDosComBusy] = useState(false);
   const handleExportDosCom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {

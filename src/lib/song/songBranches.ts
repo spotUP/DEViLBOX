@@ -1009,7 +1009,7 @@ async function applyAdPlugSong(song: import('@/engine/TrackerReplayer').TrackerS
       adplugFileName: song.adplugFileName,
       adplugTicksPerRow: (song as { adplugTicksPerRow?: number }).adplugTicksPerRow,
       // The tunes of the file (Westwood ADL, ...): the tracker's live subsong switch reopens at one.
-      ...({ fileSubsongs: song.fileSubsongs } as object),
+      ...({ fileSubsongs: song.fileSubsongs, uadeCompanionFiles: song.uadeCompanionFiles } as object),
     },
     // OPL3Synth is created on demand at play; creating it during the drop
     // makes an audible transient.

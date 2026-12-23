@@ -172,6 +172,16 @@ describe('furnaceToPt3', () => {
     expect(song.module.length).toBeLessThanOrEqual(16384);
     expect(dropped).toBeLessThan(79);
   }, 120000);
+  it('refuses a song over one ZX bank and builds it for a target with more room (Second_Addition on a Vectrex cartridge)', async () => {
+    const fur = readFileSync('public/data/songs/furnace/ay8910/Second_Addition.fur');
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
+    const vx = JSON.parse(readFileSync('public/vectrex/player.json', 'utf8')) as { maxCartridge: number; dataOffset: number };
+    expect(() => furnaceToPt3(m)).toThrow(/room for 16384/);
+    const song = furnaceToPt3(m, 0, '', '', undefined, 50, vx.maxCartridge - vx.dataOffset);
+    expect(song.module.length).toBeGreaterThan(16384);
+    expect(song.lossy.filter((l) => /pitch slides on channel/.test(l))).toEqual([]);
+    expect(() => furnaceToPt3(m)).toThrow(/room for 16384/); // the room of one conversion does not leak into the next
+  }, 240000);
   it('models non-linear slides at the song AY clock (clockSel 4 = Vectrex 1.5 MHz), not at the 1.79 MHz default', () => {
     // Vectrex_Torture ch1: Furnace slides the period register, so at 1.5 MHz the slide is 1.19x faster in pitch.
     const song = (clockSel: number | null, slide: boolean): FurnaceModule => {

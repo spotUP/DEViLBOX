@@ -25,6 +25,17 @@ const ZX_CLOCK = 1773400;
 const PURPOSE = 'DEViLBOX vectrex-pt3: 1:1 AY diff';
 const MASK = [0xff, 0x0f, 0xff, 0x0f, 0xff, 0x0f, 0x1f, 0x3f, 0x1f, 0x1f, 0x1f, 0xff, 0xff];
 const ALIGN = 12;
+/** Reference only: the ZX player reads the module from any address, so a module over one bank loads into the RAM below
+ *  bank 0 (from the end of the player's variables). The operand of its LD HL,MDLADDR (offset 107) names that address. */
+const ZX_LOW = (ZX_META.varsEnd + 255) & 0xff00, ZX_MDLADDR = 109;
+function zxReference(module: Uint8Array): { bytes: Uint8Array } & typeof ZX_META {
+  const bytes = new Uint8Array(ZX_BIN);
+  if (module.length <= ZX_META.bankSize) return { bytes, ...ZX_META };
+  if (bytes[ZX_MDLADDR - 1] !== 0x21 || (bytes[ZX_MDLADDR] | (bytes[ZX_MDLADDR + 1] << 8)) !== ZX_META.dataAddress) throw new Error('pt3player.bin: LD HL,MDLADDR not found');
+  if (ZX_LOW + module.length > 0x10000) throw new Error(`reference: the ZX RAM holds ${0x10000 - ZX_LOW} bytes, the module has ${module.length}`);
+  bytes[ZX_MDLADDR] = ZX_LOW & 0xff; bytes[ZX_MDLADDR + 1] = ZX_LOW >> 8;
+  return { bytes, ...ZX_META, dataAddress: ZX_LOW };
+}
 
 const args = process.argv.slice(2);
 const arg = (k: string): string | undefined => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
@@ -130,9 +141,9 @@ for (const name of names) {
   let v: Verdict;
   try {
     const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
-    const song = furnaceToPt3(m, 0, m.name || name, m.author, ZX_CLOCK);
+    const song = furnaceToPt3(m, 0, m.name || name, m.author, ZX_CLOCK, 50, VX_META.maxCartridge - VX_META.dataOffset);
     const tap = path.join(dir, 'song.tap'), cart = path.join(dir, 'song.bin');
-    writeFileSync(tap, buildZxPt3Tap(song.module, { bytes: new Uint8Array(ZX_BIN), ...ZX_META }, (m.name || name).slice(0, 10)));
+    writeFileSync(tap, buildZxPt3Tap(song.module, zxReference(song.module), (m.name || name).slice(0, 10)));
     const { bin } = buildVectrexPt3Cartridge(song.module, { ...VX_META, bytes: new Uint8Array(VX_BIN) }, (m.name || name).slice(0, 16), 'devilbox', '', ZX_CLOCK);
     writeFileSync(cart, bin);
     writeFileSync(path.join(dir, 'zx.lua'), LUA(path.join(dir, 'zx.log'), TICKS + ALIGN, ZX_HOOK, ZX_BOOT));

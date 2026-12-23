@@ -604,7 +604,7 @@ export interface TrackerSong {
   adplugFileName?: string;
   /** Ticks per row for AdPlug position tracking (capture formats) */
   adplugTicksPerRow?: number;
-  /** Companion files for two-file UADE formats (e.g. smp.*, .ins, .set) */
+  /** Companion files for two-file formats (UADE smp.*, .ins, .set; AdPlug patch.003) */
   uadeCompanionFiles?: Map<string, ArrayBuffer>;
   /** Raw Symphonie Pro (.symmod) binary for SymphonieEngine playback + export */
   symphonieFileData?: ArrayBuffer;
@@ -3506,7 +3506,7 @@ export class TrackerReplayer {
         const ok = await adplugPlayer.load(
           this.song.adplugFileData,
           this.song.adplugFileName || 'song.d00',
-          undefined,
+          [...this.song.uadeCompanionFiles ?? []].map(([name, data]) => ({ name, data: new Uint8Array(data) })),
           true,
           this.song.adplugTicksPerRow,
         );
