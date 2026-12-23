@@ -182,6 +182,8 @@ import {
   updateInstrumentEffectParams as _updateInstrumentEffectParams,
   registerSidechainResolver,
 } from './tone/MasterEffectsChain';
+import { getChannelRoutedEffectsManager } from './tone/ChannelRoutedEffects';
+import { scheduleWasmEffectRebuild } from '@stores/storeAccess';
 import { captureLiveAudio, mixAndNormalize, MONO_WASM_SYNTHS } from '@/lib/audio/LiveCapture';
 import { notifyInstrumentAttack, notifyInstrumentRelease } from './instrumentPlaybackTracker';
 import {
@@ -5702,6 +5704,10 @@ export class ToneEngine {
   }
 
   public async rebuildInstrumentEffects(instrumentId: number, effects: EffectConfig[]): Promise<void> {
+    // In a song a Sampler's notes come from the module player: its chain there runs in an isolation slot.
+    const { useInstrumentStore } = await import('../stores/useInstrumentStore');
+    const synthType = useInstrumentStore.getState().instruments.find(i => i.id === instrumentId)?.synthType;
+    if (synthType === 'Sampler' || synthType === 'Player') scheduleWasmEffectRebuild();
     return _rebuildInstrumentEffects(this._instrFxCtx, instrumentId, effects);
   }
 
@@ -5791,6 +5797,7 @@ export class ToneEngine {
 
   public updateInstrumentEffectParams(effectId: string, config: EffectConfig): void {
     _updateInstrumentEffectParams(this.instrumentEffectNodes, this._masterFxCtx.applyEffectParametersDiff, effectId, config);
+    getChannelRoutedEffectsManager()?.updateInstrumentSlotEffect(config);
   }
 
   private applyEffectParametersDiff(node: Tone.ToneAudioNode, type: string, changed: Record<string, number | string>): void {

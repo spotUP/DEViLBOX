@@ -147,6 +147,32 @@ function warmUpLibopenmpt() {
 //
 // Processor
 //
+/**
+ * A copy of a MOD file with the data of every sample `plays` refuses set to zero, or null when the
+ * bytes are not a plain MOD. libopenmpt's own instrument mute is exact for XM, IT and S3M, but in a
+ * MOD it changes how the next sample on the channel is swapped in (micro15-goto80: 0.29 off the mix).
+ */
+const silenceModSamples = (buffer, plays) => {
+	if (buffer.byteLength < 1084) return null
+	const out = new Uint8Array(buffer.slice(0))
+	const tag = String.fromCharCode(...out.subarray(1080, 1084))
+	const channels = /^(M\.K\.|M!K!|M&K!|N\.T\.|FLT4)$/.test(tag) ? 4
+		: tag === 'FLT8' || tag === 'OCTA' || tag === 'CD81' ? 8
+		: Number(/^(\d)CHN$/.exec(tag)?.[1] ?? /^(\d\d)C[HN]$/.exec(tag)?.[1] ?? 0)
+	if (!channels) return null
+	let at = 1084 + (Math.max(...out.subarray(952, 1080)) + 1) * channels * 256
+	const length = (id) => (out[id * 30 + 12] << 8 | out[id * 30 + 13]) * 2
+	let total = 0
+	for (let id = 1; id <= 31; id++) total += length(id)
+	if (at + total > out.length) return null
+	for (let id = 1; id <= 31; id++) {
+		const end = at + length(id)
+		if (!plays(id)) out.fill(0, at, end)
+		at = end
+	}
+	return out.buffer
+}
+
 // Maximum number of isolation slots for per-channel effect routing.
 // Output 0 = main mix, outputs 1..MAX = isolation slots.
 const MAX_ISOLATION_SLOTS = 16
@@ -630,8 +656,9 @@ class MPT extends AudioWorkletProcessor {
 				break
 			case 'addIsolation':
 				// Create a secondary module instance for per-channel effect routing.
-				// v = { slotIndex: number, channelMask: number }
-				this.addIsolationSlot_(v.slotIndex, v.channelMask)
+				// v = { slotIndex, channelMask, only?: number[], without?: number[] }: module
+				// instrument numbers the slot plays, or leaves to an instrument slot.
+				this.addIsolationSlot_(v.slotIndex, v.channelMask, v.only, v.without)
 				break
 			case 'removeIsolation':
 				// Destroy an isolation slot. v = { slotIndex: number }
@@ -792,7 +819,7 @@ class MPT extends AudioWorkletProcessor {
 		const kept = {
 			userMuteMask: this.userMuteMask,
 			isolatedBits: this.isolatedBits,
-			isolationMasks: this.isolationSlots.map(slot => slot ? slot.channelMask : null),
+			isolation: this.isolationSlots.map(slot => slot && { mask: slot.channelMask, only: slot.only, without: slot.without }),
 			dubChannels: this.dubSlots.map(slot => !!slot),
 			osc: this.oscEnabled,
 		}
@@ -804,7 +831,7 @@ class MPT extends AudioWorkletProcessor {
 			this.channels = libopenmpt._openmpt_module_get_num_channels(this.modulePtr)
 			this.userMuteMask = kept.userMuteMask
 			this.isolatedBits = kept.isolatedBits
-			kept.isolationMasks.forEach((mask, i) => { if (mask !== null) this.addIsolationSlot_(i, mask) })
+			kept.isolation.forEach((k, i) => { if (k) this.addIsolationSlot_(i, k.mask, k.only, k.without) })
 			kept.dubChannels.forEach((on, ch) => { if (on) this.addDubSlot_(ch) })
 			this.recomputeMainMask_()
 			this.reapplyIsolationMasks_()
@@ -1142,9 +1169,10 @@ class MPT extends AudioWorkletProcessor {
 
 	/**
 	 * Create a secondary module instance in isolation slot N.
-	 * The slot renders ONLY channels set in channelMask.
+	 * The slot renders ONLY channels set in channelMask, and of those only the instruments
+	 * in `only` (an instrument with effects), or all but the ones in `without`.
 	 */
-	addIsolationSlot_(slotIndex, channelMask) {
+	addIsolationSlot_(slotIndex, channelMask, only, without) {
 		if (slotIndex < 0 || slotIndex >= MAX_ISOLATION_SLOTS) return
 		if (!this.moduleBuffer || !libopenmpt._openmpt_module_ext_create_from_memory) {
 			this.port.postMessage({ cmd: 'isolationError', slotIndex, error: 'no moduleBuffer or ext API: buf=' + !!this.moduleBuffer + ' api=' + !!libopenmpt._openmpt_module_ext_create_from_memory })
@@ -1159,7 +1187,9 @@ class MPT extends AudioWorkletProcessor {
 		// Tear down existing slot if any
 		this.removeIsolationSlot_(slotIndex)
 
-		const byteArray = new Int8Array(this.moduleBuffer)
+		const plays = only || without ? (id) => (only ? only.includes(id) : !without.includes(id)) : null
+		const silenced = plays && silenceModSamples(this.moduleBuffer, plays)
+		const byteArray = new Int8Array(silenced || this.moduleBuffer)
 		const ptrToFile = libopenmpt._malloc(byteArray.byteLength)
 		libopenmpt.HEAPU8.set(byteArray, ptrToFile)
 
@@ -1182,6 +1212,7 @@ class MPT extends AudioWorkletProcessor {
 		// Extract mute + volume function pointers from interactive interface
 		let muteFunc = 0
 		let volumeFunc = 0
+		let instrumentMuteFunc = 0
 		if (libopenmpt._openmpt_module_ext_get_interface && libopenmpt.stackSave) {
 			const INTERACTIVE_STRUCT_SIZE = 64
 			const ifacePtr = libopenmpt._malloc(INTERACTIVE_STRUCT_SIZE)
@@ -1200,9 +1231,21 @@ class MPT extends AudioWorkletProcessor {
 						: (off) => new DataView(libopenmpt.HEAPU8.buffer).getUint32(ifacePtr + off, true)
 					volumeFunc = read32(32) // set_channel_volume (i32,i32,f64)->i32
 					muteFunc = read32(40)   // set_channel_mute_status (i32,i32,i32)->i32
+					instrumentMuteFunc = read32(48) // set_instrument_mute_status (i32,i32,i32)->i32
 				}
 				libopenmpt._free(ifacePtr)
 			}
+		}
+
+		if (plays && !silenced) {
+			// Before the first render: muting a playing sample cuts it. The call answers 0 past the last instrument.
+			const muteInstrument = instrumentMuteFunc ? libopenmpt.wasmTable.get(instrumentMuteFunc) : null
+			if (!muteInstrument) {
+				libopenmpt._openmpt_module_ext_destroy(extPtr)
+				this.port.postMessage({ cmd: 'isolationError', slotIndex, error: 'no instrument mute' })
+				return
+			}
+			for (let id = 1; muteInstrument(extPtr, id - 1, plays(id) ? 0 : 1); id++);
 		}
 
 		// CRITICAL: if mute function extraction failed, abort — otherwise the
@@ -1237,6 +1280,8 @@ class MPT extends AudioWorkletProcessor {
 			leftPtr,
 			rightPtr,
 			channelMask,
+			only,
+			without,
 			paused: this.paused,
 		}
 

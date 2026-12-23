@@ -83,7 +83,7 @@ function startWasmEffectRebuild(): Promise<void> {
   _wasmRebuildRunning = true;
   _wasmRebuildCurrent = (async () => {
       try {
-        const { refreshChannelIsolation } = await import('../engine/tone/ChannelRoutedEffects');
+        const { refreshChannelIsolation, groupInstrumentEffects } = await import('../engine/tone/ChannelRoutedEffects');
         // The same answer the master chain used to decide where each effect
         // lives (engine running, isolation slots).
         const { engine } = await refreshChannelIsolation();
@@ -154,12 +154,17 @@ function startWasmEffectRebuild(): Promise<void> {
         // 3. Groups, sends and delay compensation. Nothing in use: the same call as ever.
         const { useTrackerStore } = await import('./useTrackerStore');
         const { patternMixChannels } = await import('../lib/tracker/mixColumns');
-        const mixCells = patternMixChannels(useTrackerStore.getState().patterns);
+        const { patterns } = useTrackerStore.getState();
+        const mixCells = patternMixChannels(patterns);
+        // Effects of the Samplers the module player sounds; none leaves the calls below as they were.
+        const { useInstrumentStore } = await import('./useInstrumentStore');
+        const instrumentEffects = groupInstrumentEffects(useInstrumentStore.getState().instruments, patterns);
         if (mixCells.size === 0 && state.groups.length === 0 && !state.delayCompensation && !state.channels.some((c) => c.sendLevels.some((l) => l > 0))) {
-          await mgr.rebuild(channelEffects, engine, routedEffects);
+          if (instrumentEffects.length > 0) await mgr.rebuild(channelEffects, engine, routedEffects, undefined, instrumentEffects);
+          else await mgr.rebuild(channelEffects, engine, routedEffects);
         } else {
           const routes = slotRoutes(state, engine.getAudioContext()?.sampleRate ?? 48000, mixCells);
-          await mgr.rebuild(channelEffects, engine, routedEffects, { routes, groupInput: (id) => getToneEngine().mixerGroupInput(id) });
+          await mgr.rebuild(channelEffects, engine, routedEffects, { routes, groupInput: (id) => getToneEngine().mixerGroupInput(id) }, instrumentEffects);
         }
         const channelsWithoutSlot = [...(mgr.channelsWithoutSlot ?? [])];
         if (channelsWithoutSlot.join() !== useMixerStore.getState().channelsWithoutSlot.join()) useMixerStore.setState({ channelsWithoutSlot });
@@ -864,7 +869,7 @@ export interface MixerChannelState {
   soloed: boolean;
   name: string;
   effects: [string | null, string | null]; // 2 FX slots: effect type name or null (legacy)
-  insertEffects: EffectConfig[]; // Full insert effect chain (up to MAX_INSERT_EFFECTS)
+  insertEffects: EffectConfig[]; // Full insert effect chain. By hand up to MAX_INSERT_EFFECTS; a loaded preset or song keeps its whole chain
   sendLevels: number[]; // Send levels per return bus (0-1), indexed by bus number
   /** The mixer group this channel plays into, or null for the master. */
   outputGroup: number | null;
@@ -931,7 +936,7 @@ function defaultSendBuses(): SendBusState[] {
 
 /** Values read back from a song file. */
 const finite = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
-const restoredChain = (fx: unknown): EffectConfig[] => (Array.isArray(fx) ? (fx as EffectConfig[]).slice(0, MAX_INSERT_EFFECTS) : []);
+const restoredChain = (fx: unknown): EffectConfig[] => (Array.isArray(fx) ? (fx as EffectConfig[]) : []);
 
 function restoredGroups(saved: MixerSnapshot['groups']): MixerGroupState[] {
   const groups: MixerGroupState[] = [];
@@ -1599,8 +1604,8 @@ export const useMixerStore = create<MixerStore>()(
       if (!get().channels[ch]) return;
       const target: MixerChainTarget = { kind: 'channel', channel: ch };
       clearChain(target);
-      set((state) => { state.channels[ch].insertEffects = []; });
-      for (const fx of effects) get().addChainEffect(target, fx);
+      set((state) => { state.channels[ch].insertEffects = [...effects]; });
+      for (const fx of effects) void getChannelEffectsManager().addEffect(chainKey(target), fx);
       chainChanged(target);
     },
 

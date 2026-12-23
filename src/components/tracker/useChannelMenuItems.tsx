@@ -37,7 +37,6 @@ import { type MenuItemType } from '@components/common/ContextMenu';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { channelCountIsFixed } from '@/lib/formatCompatibility';
 import { useAutomationStore } from '@stores/useAutomationStore';
-import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useUIStore } from '@stores/useUIStore';
 import { GENERATORS, type GeneratorType } from '@utils/patternGenerators';
@@ -132,24 +131,21 @@ export function useChannelMenuItems(
     addCurve: s.addCurve,
     addPoint: s.addPoint,
   })));
-  const { updateInstrument } = useInstrumentStore(useShallow((s) => ({
-    updateInstrument: s.updateInstrument,
-  })));
   const setChannelDubSend = useMixerStore((s) => s.setChannelDubSend);
 
   const userFxPresets = useMasterFxUserPresetStore((s) => s.presets);
 
   const handleApplyChannelFxPreset = useCallback((preset: Pick<MasterFxPreset, 'name' | 'effects'>) => {
-    if (!channel?.instrumentId) return;
-
+    // The channel's own insert chain: an instrument's effects are not in the path of notes a song engine plays,
+    // and would follow the instrument to other channels.
     const effects = preset.effects.map((fx, index) => ({
       ...fx,
       id: `channel-fx-${Date.now()}-${index}`,
     }));
 
-    updateInstrument(channel.instrumentId, { effects });
+    useMixerStore.getState().loadChannelInsertPreset(channelIndex, effects);
     notify.success(`Applied ${preset.name} to CH ${(channelIndex + 1).toString().padStart(2, '0')}`);
-  }, [channel?.instrumentId, channelIndex, updateInstrument]);
+  }, [channelIndex]);
 
   const curves = getCurvesForPattern(patternId, channelIndex);
   const hasCurves = curves.length > 0;

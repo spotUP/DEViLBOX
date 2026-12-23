@@ -20,6 +20,7 @@ import { resolvePremixedSeparation } from '@engine/stereoSeparationPolicy';
 export const interpolationFilterFor = (smooth: boolean): number => (smooth ? 0 : 1);
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { registerDubOutputBase } from '../tone/dubOutputBase';
+import type { SlotInstruments } from '../tone/ChannelRoutedEffects';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import { outputLatencySec } from '../audioLatency';
 
@@ -97,6 +98,8 @@ export class LibopenmptEngine {
   /** Per-channel dub-send outputs. Indices [MAX_DUB_OFFSET + ch] on the worklet. */
   static readonly MAX_DUB_CHANNELS = 32;
   static readonly DUB_OUTPUT_BASE = 1 + LibopenmptEngine.MAX_ISOLATION_SLOTS; // = 17
+  /** What each slot was asked to play, kept over play and stop so a slot the worklet dropped comes back the same. */
+  private _isolationSlotInstruments: (SlotInstruments | undefined)[] = [];
   private _isolationSlotMasks: (number | null)[] = new Array(LibopenmptEngine.MAX_ISOLATION_SLOTS).fill(null);
   /** Pending getWorkletDiag() resolvers, settled by the 'diagState' reply. */
   private _diagStateWaiters: ((v: Record<string, unknown> | null) => void)[] = [];
@@ -774,17 +777,24 @@ export class LibopenmptEngine {
     return LibopenmptEngine.MAX_ISOLATION_SLOTS;
   }
 
-  addIsolation(slotIndex: number, channelMask: number): void {
+  /** The module's instrument numbers are the editor's instrument ids, so a slot can carry one instrument. */
+  supportsInstrumentSlots(): boolean {
+    return true;
+  }
+
+  addIsolation(slotIndex: number, channelMask: number, instruments?: SlotInstruments): void {
     if (!this.workletNode || !this.context || slotIndex < 0 || slotIndex >= LibopenmptEngine.MAX_ISOLATION_SLOTS) return;
     // The worklet has this slot already: re-adding recreates its module, which
     // restarts the slot at the start of the row. Load, stop and the worklet's
     // isolationError clear the mask, so a slot the worklet lost is re-added.
-    if (this._isolationSlotMasks[slotIndex] === channelMask) return;
+    if (this._isolationSlotMasks[slotIndex] === channelMask
+      && JSON.stringify(this._isolationSlotInstruments?.[slotIndex]) === JSON.stringify(instruments)) return;
 
     this._isolationSlotMasks[slotIndex] = channelMask;
+    (this._isolationSlotInstruments ??= [])[slotIndex] = instruments;
 
     // Tell worklet to create the isolation module for this slot
-    this.workletNode.port.postMessage({ cmd: 'addIsolation', val: { slotIndex, channelMask } });
+    this.workletNode.port.postMessage({ cmd: 'addIsolation', val: { slotIndex, channelMask, ...instruments } });
     this._updateMainMuteMask();
 
     console.log(`[LibopenmptEngine] addIsolation: slot=${slotIndex}, mask=0x${channelMask.toString(16)}, output=${slotIndex + 1}`);
@@ -805,6 +815,12 @@ export class LibopenmptEngine {
    */
   updateIsolationMask(slotIndex: number, channelMask: number): void {
     if (!this.workletNode || slotIndex < 0 || slotIndex >= LibopenmptEngine.MAX_ISOLATION_SLOTS) return;
+    if (this._isolationSlotMasks[slotIndex] === null) {
+      // Play and stop drop the worklet's slots, and it ignores a mask for a slot it does not have:
+      // the channels then played dry in the main mix from the second play on.
+      this.addIsolation(slotIndex, channelMask, this._isolationSlotInstruments?.[slotIndex]);
+      return;
+    }
     this._isolationSlotMasks[slotIndex] = channelMask;
     this.workletNode.port.postMessage({ cmd: 'updateIsolationMask', val: { slotIndex, channelMask } });
     this._updateMainMuteMask();

@@ -310,7 +310,7 @@ export const DEVILBOX_TIPS: Tip[] = [
   },
   {
     title: "Master vs Channel FX",
-    content: "Channel effects process individual instruments. Master effects process the final mix. Use Master FX for glue compression and final polish!",
+    content: "Channel effects process everything that plays on one channel. Master effects process the final mix. Use Master FX for glue compression and final polish!",
     category: 'workflow'
   },
   {

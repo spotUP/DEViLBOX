@@ -133,7 +133,7 @@ const ChannelStrip: React.FC<StripContext & { index: number; name: string; routa
   const st = useMixerStore.getState();
   return (
     <Strip label={name} bar="bg-accent-primary" name={<span className="truncate" title={name}>{name}</span>}>
-      <EffectSlots heading="Inserts" owner={name} effects={channel.insertEffects} count={MAX_INSERT_EFFECTS} disabled={!routable} onOpen={() => onOpenChain({ kind: 'channel', channel: index })} />
+      <EffectSlots heading="Inserts" owner={name} effects={channel.insertEffects} count={Math.max(MAX_INSERT_EFFECTS, channel.insertEffects.length)} disabled={!routable} onOpen={() => onOpenChain({ kind: 'channel', channel: index })} />
       <div className="flex flex-col gap-0.5">
         <Heading>Sends</Heading>
         {channel.sendLevels.map((level, i) => {
@@ -204,7 +204,7 @@ const GroupStrip: React.FC<StripContext & { id: number }> = ({ id, meters, sampl
         <button type="button" onClick={() => st.removeGroup(id)} title="Remove the group; its channels go to the master" aria-label={`Remove ${group.name}`} className="text-text-muted hover:text-accent-error"><X size={12} /></button>
       </>}
     >
-      <EffectSlots heading="Inserts" owner={group.name} effects={group.insertEffects} count={MAX_INSERT_EFFECTS} onOpen={() => onOpenChain({ kind: 'group', id })} />
+      <EffectSlots heading="Inserts" owner={group.name} effects={group.insertEffects} count={Math.max(MAX_INSERT_EFFECTS, group.insertEffects.length)} onOpen={() => onOpenChain({ kind: 'group', id })} />
       <div className="flex-1" />
       <PanFader owner={group.name} pan={group.pan} volume={group.volume} onPan={(v) => st.updateGroup(id, { pan: v })} onVolume={(v) => st.updateGroup(id, { volume: v })} source={source} meters={meters} />
       <MuteSolo owner={group.name} muted={group.muted} soloed={group.soloed} onMute={() => st.updateGroup(id, { muted: !group.muted })} onSolo={() => st.updateGroup(id, { soloed: !group.soloed })} />
@@ -219,7 +219,7 @@ const SendStrip: React.FC<StripContext & { index: number }> = ({ index, sampleRa
   const st = useMixerStore.getState();
   return (
     <Strip label={bus.name} bar="bg-accent-highlight" bus name={<span className="truncate">{bus.name}</span>}>
-      <EffectSlots heading="Effects" owner={bus.name} effects={bus.effects} count={MAX_INSERT_EFFECTS} onOpen={() => onOpenChain({ kind: 'send', bus: index })} />
+      <EffectSlots heading="Effects" owner={bus.name} effects={bus.effects} count={Math.max(MAX_INSERT_EFFECTS, bus.effects.length)} onOpen={() => onOpenChain({ kind: 'send', bus: index })} />
       <div className="flex-1" />
       <div className="flex justify-center">
         <Fader size="lg" value={bus.volume} min={0} max={1} title={`Return volume of ${bus.name}: ${percent(bus.volume)}`} onChange={(v) => st.setSendBusVolume(index, v)} />
