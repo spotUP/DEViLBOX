@@ -50,7 +50,7 @@ They were tallied for this table, not run again on today's code.
 | iff-smus, sonix | 731, 203 | done, 1 .smus song refused, see "rom13" | SonixMusicDriver disk for the Amiga 500, a larger one for the Amiga 1200 |
 | suntronic | 193 / 410 | template exists | SUN-Tronic disk; same caveat |
 | dave-lowe, sound-images, special-fx, quartet-psg, aprosys | 45, 33, 31, 4, 28 | template exists | same caveat |
-| ad-lib | 3,488 / 3,517 | open for about 1,430 | .rad, .a2m, .hsc, .lds, .d00, .cmf, .laa, .edl and .rol have a route. Next by count: amd 143, sci 104, sa2 75. raw 316 and imf 202 are register streams: excluded |
+| ad-lib | 3,488 / 3,517 | open for about 1,430 | .rad, .a2m, .hsc, .lds, .d00, .cmf, .laa, .edl and .rol have a route. Next by count: amd 143, sci 104, sa2 75. raw 316 are register recordings: excluded. imf (201 songs) has a route since rom15, by owner decision |
 | richard-joseph, tsm, dave-lowe-new, scott-johnston | 76, 63, 41, 32 | templates built (rom5), see "rom12" for tsm and scott-johnston | Text from before rom5: no template was built yet. A 68k player exists for each in third-party/uade*/players (RichardJoseph, TSMPlayer, DaveLoweNew, ScottJohnston); build with third-party/amiga-adf/build_adf.py. The DaveLowe template takes `dl` songs only, not `.dln`. richard-joseph (.sng + .ins) and scott-johnston (.sjs + .smp) need the companion slot. scott-johnston .sid export refuses all 62 |
 | quartet-st | 538 / 863 | closed | quartetPrg.ts; `test-data/atari-st-quartet-prg-check.json`: 557 songs, all pass |
 | special-fx-st | 36 / 37 | done for the YM part, see "rom12" | all 36 .doda files export; sampled drums are not in the rips |
@@ -267,7 +267,7 @@ A capture that gets less than its emulated time in four times that wall time is 
 
 **DOS AdLib**: `public/dos/adlplay3.exe` (65,606 bytes, source `tools/dos-rad-player/a2mplay.cpp` with `-DTRACKERS`) plays 13 more file types: amd, xms, sa2, sat, dfm, cff, mad, bam, mkj, jbm, xsm, mtk, dmo. That is 391 more songs of the corpus. The song file itself goes into the program; nothing is captured. All 391, and 21 songs of the older types on the rebuilt `adlplay.exe` and `adlplay2.exe`, match native AdPlug over 3,000 ticks. This ran in the CPU harness (`verify/verify.sh`), not in DOSBox.
 
-Not added: `raw`, `rac` and SNGPlay `.sng` are register captures. `imf` (202 songs) is a stream of register writes as its own format: owner decision. `sci` (104), `ksm` (41) and AdLib Tracker `.sng` need a second file with the instruments. `xad` (9) and `s3m` with AdLib instruments (35) are not done.
+Not added: `raw`, `rac` and SNGPlay `.sng` are register captures. `imf` (202 songs) is a stream of register writes as its own format: allowed by the owner on 2026-12-23, done in rom15. `sci` (104), `ksm` (41) and AdLib Tracker `.sng` need a second file with the instruments. `xad` (9) and `s3m` with AdLib instruments (35) are not done.
 
 **Vectrex PT3**, rerun because `pt3Song.ts` changed: 9 of 10 songs have 0 differences over 3,012 ticks. Second_Addition is still refused, 23,858 bytes against 16,384 (before 23,857).
 
@@ -389,3 +389,60 @@ Paula writes against UADE, 6 s each:
 The 28 in aliens are periods, nearly all of 10,000 to 65,000, on notes that fade from volume 10 to 0. They look like reads past the pitch table, so they depend on memory contents; that is inferred, not proven.
 
 The table in "rom12" and the gap list above are corrected where they changed. No real Amiga was used.
+
+## rom14 (2026-12-23, uncommitted)
+
+Machine checks of exports that had waited for an owner test. No real hardware and no export dialog was used.
+
+**1. AdLib MS-DOS programs.** New tool `tools/dos-rad-player/verify/dosbox-check.py`: packs the song, runs it in DOSBox-X 2026.12.01 without picture or sound, captures the OPL writes and compares them with native AdPlug (`ref-adl`, same source as the app's WASM). First 40 s of each song:
+
+| Song | Register changes | Equal, in order | Timing |
+|---|---|---|---|
+| polly.sa2 | 8,835 | 8,835 | within 2 ms |
+| monster.amd | 6,137 | 6,137 | within 11 ms |
+| kq1 dance.sci + kq1patch.003 | 5,325 | 5,325 | late: 92 ms at 10 s, 199 at 20 s, 303 at 32 s, 380 at 40 s |
+
+The Sierra program plays about 0.95 percent slow. NOT FIXED. Likely cause, not proven: `nextPeriod()` in `tools/dos-rad-player/dosglue.h` calls `setPit()` after `playerTick()`, and writing the control word restarts the timer count, so the time of the interrupt and the OPL writes is lost at each change of the divisor. The DRO capture omits writes that change nothing, so those are not compared. The `.sci` alone: `exportDosCom` refuses it and names `kq1patch.003` (new test in dosRadExport.test.ts, 15 of 15).
+
+**2. Second_Addition.fur.** Song length by its own flow (speeds, one pattern break, stop at order 46 row 63): 10,921 ticks at 60 Hz, 182 s, about 9,101 player ticks at 50 Hz. Vectrex cartridge against the Z80 player in MAME: 12,012 ticks, 0 register differences, so past the end. ZX Spectrum against the Furnace reference, 1,500 frames: channel 1 enters at frame 6 at volume 1, then 2 at frame 12, 3 at 18, 4 at 24, 8 at 50, 12 at 75, 15 by 100, the same as Furnace; no frame is silent where Furnace sounds. Channel 3: 17 of 1,164 frames differ in pitch, 38 of 1,089 in envelope.
+
+**3. lollypop-subgame 01.jo + WantedTeam.bin.** Disk boots on an emulated Amiga 500; 0 of 3,789 Paula writes in 12 s differ from UADE.
+
+**4. aliens: cause proven, original player behaviour, nothing to fix.** 57 of 6,283 writes in 12 s differ (28 of 3,150 was the shorter run). All 57 are AUD1PER. The player (module hunk 1, 0x66a to 0x6c8) subtracts the arpeggio from the high byte of the pitch as a byte without a bounds check, then reads the period table at 0x14bc and interpolates to the next word. A result of -2 or -1 becomes index 254 or 255. The table has 84 words before the first relocated pointer (0x1564), so those indexes read a pointer (0x16b8) whose value depends on where the module was loaded. The disk loads it 0x9000 bytes lower than UADE (sample pointers). Test: relocate hunk 1 for both addresses and look for one index and fraction that gives both values. With UADE base 0x261c0 all 57 pairs are reproduced exactly, 52 of them only by index 254 or 255 (the other 5 fit 173 or 253 at the same fraction, also past the table). That base also puts the first sample buffer at the player's own channel structure (fp + 2734 + 58). The section rom13 sentence "inferred, not proven" is superseded.
+
+## rom15 (2026-12-23, uncommitted)
+
+**1. MS-DOS programs that change their timer rate ran at the wrong speed: fixed.** Cause proven by before and after runs in DOSBox-X: `nextPeriod()` in `tools/dos-rad-player/dosglue.h` restarted the timer after the player tick, so the time of the interrupt and of the OPL writes was added at every rate change. The fix keeps a song clock on PIT channel 2 (speaker off): the period after a rate change is started shorter by the time already used. An interrupt of the old period that was still waiting is not counted as a tick.
+
+Every format that changes its rate during a song had the fault. Drift after about 40 s against native AdPlug, all register changes equal and in order both times:
+
+| Song | Changes | Before | After |
+|---|---|---|---|
+| kq1 dance.sci | 5,325 | 380 ms | 1 ms |
+| monkey island 2 - ville de la booty2.laa | 21,147 | -237 ms | -2 ms |
+| kisall5.cmf | 1,946 | 286 ms | 0 ms |
+| global alternative trance.dmo | 6,811 | -563 ms | 3 ms |
+| demo4.jbm | 1,402 | 257 ms | -8 ms |
+| video - mist.rol | 651 | 87 ms | -6 ms |
+| (opl2) rance 4.1 - bird.s3m | 6,959 | 598 ms | -1 ms |
+| toccata.mad | 1,126 | 393 ms | 0 ms |
+| neo intro tune in fm.xms | 5,651 | 188 ms | 1 ms |
+| monster.amd | 6,137 | 11 ms | 2 ms |
+| polly.sa2 (constant rate) | 8,835 | 2 ms | -5 ms |
+
+Timer survey of up to 12 songs per format: amd, cmf, dmo, imf, jbm, laa, mad, mtk, rol, s3m, sci, xad, xms and xsm change the rate; bam, cff, d00, dfm, edl, hsc, ksm, lds, mkj, sa2 and sat do not. mtk, xad and xsm were not run in DOSBox.
+
+The extra code pushed `a2mplay.exe` and `adlplay3.exe` into their 4 KB stack, so `build.sh` now compiles both groups with `-Oz` (7 KB smaller for a2mplay) and `a2mplay.cpp` has the two 64-bit shift helpers that `-Oz` calls.
+
+**2. IMF songs export as an MS-DOS program.** Owner decision 2026-12-23, an exception to "never a register stream": IMF is the file the original games stored and played. The file goes on the disk unchanged, played by AdPlug's `imf.cpp` in `adlplay2.exe`. Rate from the same source: `.imf` 560 Hz, `.wlf` 700 Hz (the app has no AdPlug database, which could say otherwise per song). raw, rac, dro and SNGPlay `.sng` stay refused. 201 of the 202 corpus files pass; `astaris.imf` is an Imago Orpheus module and is refused by name.
+
+| Song | Changes | Equal, in order | Drift |
+|---|---|---|---|
+| Cosmo mdevo.imf (560 Hz) | 4,043 | 4,043 | 1 ms |
+| Duke Nukem 2 hesbacka.imf (560 Hz) | 4,473 | 4,473 | 9 ms |
+| Bio Menace whodol.imf (560 Hz, with length word) | 2,569 | 2,569 | 1 ms |
+| Bio Menace antspant.imf under a .wlf name (700 Hz) | 4,617 | 4,617 | 1 ms |
+
+The corpus has no real `.wlf` file, so 700 Hz was checked with a renamed copy.
+
+Tests: `dosRadExport.test.ts` 16 of 16 (IMF through the real `exportDosCom`, file unchanged), `exportDialogNativeOption.test.tsx` 12 of 12 (an IMF song opened by the app's loader shows "MS-DOS AdLib Program (.exe)" in the real dialog). `radplay.com` and `a2mplay.exe` have new code too: two .a2m songs and rip8.rad give the same OPL writes as the old programs for 60 s and more. No automatic test guards the timer; `dosbox-check.py` is the check. No real hardware.

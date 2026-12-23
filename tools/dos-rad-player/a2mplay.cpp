@@ -9,7 +9,7 @@
 //
 // Compiled a second time with -DADL (build.sh: public/dos/adlplay.exe) for the small AdPlug players below. That tail
 // carries the song's file extension (3 letters and a zero) between the length and the tune, which picks the player.
-// A third time with -DADL -DROL_EDL (public/dos/adlplay2.exe) for .rol and .edl: all players together do not fit the one
+// A third time with -DADL -DROL_EDL (public/dos/adlplay2.exe) for .rol, .edl and .imf/.wlf: all players together do not fit the one
 // 64 KB segment of code. A .rol tune is followed by a uint32 length and the instrument bank (standard.bnk) its instrument names refer to.
 // A fourth time with -DADL -DTRACKERS (public/dos/adlplay3.exe) for the small tracker formats: .amd .xms .sa2 .sat .dfm .cff .mad
 // .bam .mkj .jbm .xsm .mtk .dmo.
@@ -39,6 +39,18 @@ int memcmp(const void *a, const void *b, size_t n) {
   const uint8_t *p = (const uint8_t *)a, *q = (const uint8_t *)b;
   for (; n; n--, p++, q++) if (*p != *q) return *p - *q;
   return 0;
+}
+// 64-bit shifts, which -Oz calls instead of writing them out. Halves only: a 64-bit shift here would call itself.
+union Halves { uint64_t all; uint32_t half[2]; };
+uint64_t __ashldi3(uint64_t v, int n) {
+  Halves h; h.all = v;
+  for (; n > 0; n--) { h.half[1] = h.half[1] << 1 | h.half[0] >> 31; h.half[0] <<= 1; }
+  return h.all;
+}
+uint64_t __lshrdi3(uint64_t v, int n) {
+  Halves h; h.all = v;
+  for (; n > 0; n--) { h.half[0] = h.half[0] >> 1 | h.half[1] << 31; h.half[1] >>= 1; }
+  return h.all;
 }
 size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
 int strncmp(const char *a, const char *b, size_t n) {
@@ -122,6 +134,7 @@ static char *strstr(char *s, const char *t) {
 #include "d00.cpp"
 #include "composer.cpp"
 #include "rol.cpp"
+#include "imf.cpp"
 // EdLib .edl: bbmp's converter (edl.inc and blast.inc, cut out by build.sh) unpacks the song and makes the D00 that
 // AdPlug's D00 player plays, as the app does. There are no exceptions here: a damaged song ends the program.
 static void dosPrint(const char *s);
@@ -430,9 +443,13 @@ extern "C" void radMain() {
       openBank();
       player = new CrolPlayer(opl);
       break;
+    case 'i': case 'w': // id Software music, .wlf at 700 Hz and .imf at 560 Hz (imf.cpp getrate); its rate is a float too
+      x87Single();
+      player = new CimfPlayer(opl);
+      break;
     default: player = new EdlPlayer(opl);
   }
-  // ROL ticks 4 to 30 times a second and EDL may be slow too: wait in periods of at most 1/60 s, so the screen keeps moving.
+  // ROL ticks 4 to 30 times a second, IMF ticks once per event, and EDL may be slow too: wait in periods of at most 1/60 s, so the screen keeps moving.
   maxPeriod = 19886;
 #endif
 #endif

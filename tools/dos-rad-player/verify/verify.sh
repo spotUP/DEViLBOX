@@ -4,7 +4,7 @@
 # Needs: python3 with unicorn (pip install unicorn in a venv; VENV=<dir>), clang++, npx tsx.
 # A2M/A2T songs run against AdPlug's a2m-v2 (ref-a2m.cpp); their logs also carry the PIT divisor per tick.
 # HSC, LDS, D00, CMF, LAA, EDL, ROL and small tracker songs do the same against AdPlug's players (ref-adl.cpp).
-# usage: verify.sh <ticks> <song.rad|.a2m|.a2t|.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci>...
+# usage: verify.sh <ticks> <song.rad|.a2m|.a2t|.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf>...
 set -e
 here=${0:A:h}; root=$here/../../..; out=${OUT_DIR:-${TMPDIR:-/tmp}/dos-rad-verify}; py=${VENV:+$VENV/bin/}python3
 mkdir -p $out
@@ -22,14 +22,14 @@ if [[ ! -x $out/ref-adl ]]; then
   bbmp=$root/wasm/chip-players/adplug-wasm/bbmp
   nice -n 19 clang -O1 -w -c $bbmp/blast/blast.c -o $out/blast.o
   nice -n 19 clang++ -O1 -std=c++17 -w -Dregister= -Dstricmp=strcasecmp -I$src -I$bio -I$bbmp -I$bbmp/include -I$bbmp/blast $here/ref-adl.cpp $bbmp/bbmp_edl.cpp $out/blast.o $out/nukedopl.o \
-    $src/{hsc,lds,d00,cmf,cmfmcsop,mid,rol,composer,protrack,amd,sa2,dfm,cff,mad,bam,mkj,jbm,xsm,mtk,s3m,dmo,ksm,xad,bmf,flash,hybrid,hyp,psi,rat,nemuopl,player,fprovide}.cpp \
+    $src/{hsc,lds,d00,cmf,cmfmcsop,mid,rol,imf,database,composer,protrack,amd,sa2,dfm,cff,mad,bam,mkj,jbm,xsm,mtk,s3m,dmo,ksm,xad,bmf,flash,hybrid,hyp,psi,rat,nemuopl,player,fprovide}.cpp \
     $bio/binfile.cpp $bio/binio.cpp $bio/binstr.cpp $out/debug.c.o -o $out/ref-adl
 fi
 n=$1; shift
 for f in "$@"; do
   npx tsx $here/pack.ts "$f" $out/t.com T TEST || { echo "[REFUSED] $f"; continue; }
   if [[ $f == *.(a2m|a2t|A2M|A2T) ]]; then $out/ref-a2m "$f" $n | awk -v n=$n '$1<=n' > $out/t.ref; pit='^$'
-  elif [[ ${f:l} == *.(hsc|lds|ld0|d00|cmf|laa|edl|rol|amd|xms|sa2|sat|dfm|cff|mad|bam|mkj|jbm|xsm|mtk|dmo|s3m|ksm|xad|sci) ]]; then $out/ref-adl "$f" $n | awk -v n=$n '$1<=n' > $out/t.ref; pit='^0 105 00$'
+  elif [[ ${f:l} == *.(hsc|lds|ld0|d00|cmf|laa|edl|rol|amd|xms|sa2|sat|dfm|cff|mad|bam|mkj|jbm|xsm|mtk|dmo|s3m|ksm|xad|sci|imf|wlf) ]]; then $out/ref-adl "$f" $n | awk -v n=$n '$1<=n' > $out/t.ref; pit='^0 105 00$'
   else $out/ref "$f" $n | awk -v n=$n '$1<=n' > $out/t.ref; pit=' pit '; fi
   nice -n 19 $py $here/dosharness.py $out/t.com $n 2>/dev/null | awk -v n=$n '$1<=n' | grep -v -- "$pit" > $out/t.dos || true
   # Two silent logs are equal too: a song the reference cannot load is a failure, not a pass.

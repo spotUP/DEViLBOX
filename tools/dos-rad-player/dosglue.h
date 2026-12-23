@@ -34,20 +34,47 @@ static void oplWrite(void *, uint16_t reg, uint8_t val) {
 // Timer interrupt body. Returns 1 when the BIOS 18.2 Hz handler is due (the asm stub chains to it).
 static void playerTick();
 static uint32_t pitDivisor;
+static void pitCount(uint32_t d) { outb(0x40, (uint8_t)d); outb(0x40, (uint8_t)(d >> 8)); } // 65536 is written as 0
 static void setPit(uint32_t d) {
-  uint16_t v = (uint16_t)d; // 65536 wraps to 0, which the PIT reads as 65536
-  outb(0x43, 0x36); outb(0x40, (uint8_t)v); outb(0x40, (uint8_t)(v >> 8));
+  outb(0x43, 0x36); pitCount(d);
   pitDivisor = d;
 }
+// Song clock: PIT channel 2 runs freely (gate on, speaker off) from startClock, so restarting channel 0 loses no time.
+static uint8_t oldPort61;
+static void startClock() {
+  oldPort61 = inb(0x61);
+  outb(0x61, (uint8_t)((oldPort61 & ~2) | 1));
+  outb(0x43, 0xB4); outb(0x42, 0); outb(0x42, 0);
+}
+static uint16_t clockNow() {
+  outb(0x43, 0x80);
+  uint8_t lo = inb(0x42);
+  return (uint16_t)-(lo | inb(0x42) << 8); // it counts down
+}
+static bool timerPending() { outb(0x20, 0x0A); return inb(0x20) & 1; }
 static uint32_t waitLeft, waitParts;
-// Start the next timer period: the whole tick, or an even part of a long one.
+static uint16_t due;     // song clock time of the running tick
+static bool skipPending; // the old period ran out during the tick: its interrupt still comes and is not a tick
+enum { kShortest = 600 }; // 0.5 ms, longer than the rest of the interrupt takes
+// Start the next timer period: the whole tick, or an even part of a long one. The tick itself took time (30 us for each
+// OPL write), so a period of another length is started shorter by that much: the next tick is due `d` after this one was.
 static void nextPeriod() {
   if (!waitLeft) { waitLeft = divisor; waitParts = (divisor + maxPeriod - 1) / maxPeriod; }
   uint32_t d = waitLeft / waitParts--;
   waitLeft -= d;
-  if (d != pitDivisor) setPit(d);
+  int32_t late = (int16_t)(clockNow() - due);
+  if (late < 0) late = 0;
+  due += (uint16_t)d;
+  if (d == pitDivisor && (uint32_t)late < d) return; // the timer reloads itself on time
+  uint32_t first = d > (uint32_t)late + kShortest ? d - late : kShortest; // still late after that: the next tick catches up
+  // Mode 2: a count written without a control word starts when the running period ends (mode 3 may restart at once).
+  outb(0x43, 0x34); pitCount(first);
+  skipPending = timerPending();
+  if (first != d) pitCount(d);
+  pitDivisor = d;
 }
 extern "C" int radTick() {
+  if (skipPending) { skipPending = false; return 0; }
   if (!waitLeft) playerTick();
   nextPeriod();
   ticks++;
@@ -201,6 +228,8 @@ static void runUntilKey(bool opl3) {
   asm volatile("movw %%cs, %0" : "=r"(cs));
   asm volatile("cli");
   setVector(((uint32_t)cs << 16) | (uint16_t)(uintptr_t)&isr8);
+  startClock();
+  due = clockNow();
   nextPeriod();
   asm volatile("sti");
 
@@ -214,6 +243,7 @@ static void runUntilKey(bool opl3) {
 
   asm volatile("cli");
   setPit(65536);
+  outb(0x61, oldPort61);
   setVector(oldIsr8);
   asm volatile("sti");
 }

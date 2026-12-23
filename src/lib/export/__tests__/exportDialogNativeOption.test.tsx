@@ -74,10 +74,10 @@ beforeAll(() => {
   g.self ??= globalThis;
   (g.self as Record<string, unknown>).location ??= { href: 'file:///bd/Bd.js' };
   g.WorkerGlobalScope ??= class {};
-  const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX']];
+  const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['adplug', 'AdPlugPlayer']];
   vi.stubGlobal('fetch', async (url: string) => {
     for (const [dir, name] of WASM_BUNDLES) {
-      const m = new RegExp(`${dir}/(${name}\\.(?:js|wasm))$`).exec(String(url));
+      const m = new RegExp(`${dir}/(${name}\\.(?:js|wasm))(?:\\?.*)?$`).exec(String(url));
       if (m) return new Response(readFileSync(join(ROOT, 'public', dir, m[1])), { status: 200 });
     }
     throw new Error(`unexpected fetch in test: ${url}`);
@@ -114,4 +114,18 @@ describe('Export dialog Native option comes from the native export router', { ti
       expect(Buffer.from(saved[0].bytes).equals(Buffer.from(routed!.data))).toBe(true);
     });
   }
+});
+
+describe('Export dialog MS-DOS AdLib Program option', { timeout: 120_000 }, () => {
+  it('shows for an id Software (IMF) song opened through the app', async () => {
+    const path = join(SONGS, 'ad-lib/Apogee/Bobby Prince/Bio Menace/antspant.imf');
+    const file = new File([new Uint8Array(readFileSync(path))], basename(path));
+    const { classifySong } = await import('@/lib/song/openSong');
+    const { loadAdPlugFile } = await import('@/lib/song/songBranches');
+    expect(await classifySong(file)).toBe('adplug');
+    expect(await loadAdPlugFile(file)).toMatchObject({ success: true });
+    const { ExportDialog } = await import('@/lib/export/ExportDialog');
+    render(<ExportDialog isOpen onClose={() => {}} />);
+    expect(await screen.findByText('MS-DOS AdLib Program (.exe)')).toBeTruthy();
+  });
 });

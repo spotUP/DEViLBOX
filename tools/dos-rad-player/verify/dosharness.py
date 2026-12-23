@@ -15,7 +15,7 @@ if img[:2] == b'MZ': img = img[int.from_bytes(img[8:10], 'little') * 16:]  # sam
 mu.mem_write(SEG * 16 + 0x100, img)
 for r in (UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS): mu.reg_write(r, SEG)
 mu.reg_write(UC_X86_REG_SP, 0xFFFE)
-st = {'vec': None, 'tick': 0, 'addr': {0x388: 0, 0x38A: 0}, 'polls': 0, 'pit': []}
+st = {'vec': None, 'tick': 0, 'addr': {0x388: 0, 0x38A: 0}, 'polls': 0, 'pit': [], 'period': 0, 'clock': 0, 'latch': []}
 out = []
 def push16(v):
     sp = (mu.reg_read(UC_X86_REG_SP) - 2) & 0xFFFF
@@ -35,7 +35,7 @@ def intr(uc, no, _):
                 fl |= 0x40; uc.reg_write(UC_X86_REG_EFLAGS, fl)
                 # hardware IRQ0 lands here: push FLAGS/CS/IP of the next instruction, enter the hooked vector
                 push16(fl | 0x200); push16(uc.reg_read(UC_X86_REG_CS)); push16(uc.reg_read(UC_X86_REG_IP))
-                st['tick'] += 1
+                st['tick'] += 1; st['clock'] += st['period']  # code takes no time here: PIT channel 2 moves by whole periods
                 uc.reg_write(UC_X86_REG_CS, st['vec'][0]); uc.reg_write(UC_X86_REG_IP, st['vec'][1])
             else:
                 uc.reg_write(UC_X86_REG_EFLAGS, fl & ~0x40)
@@ -54,15 +54,19 @@ def intr(uc, no, _):
     else: raise Exception('int %x' % no)
 def outp(uc, port, size, val, _):
     # PIT channel 0 reload (mode write on 43h, then low and high byte on 40h): logged as "tick pit <divisor>"
-    if port == 0x43: st['pit'] = []
+    if port == 0x43:
+        if val in (0x34, 0x36): st['pit'] = []
+        elif val == 0x80: st['latch'] = list((-st['clock'] & 0xFFFF).to_bytes(2, 'little'))
     elif port == 0x40:
         st['pit'].append(val & 0xff)
-        if len(st['pit']) == 2: out.append('%d pit %d' % (st['tick'], (st['pit'][0] | st['pit'][1] << 8) or 65536))
+        if len(st['pit']) == 2:
+            st['period'] = (st['pit'][0] | st['pit'][1] << 8) or 65536
+            out.append('%d pit %d' % (st['tick'], st['period']))
     elif port in (0x388, 0x38A): st['addr'][port] = val
     elif port in (0x389, 0x38B):
         b = port - 1
         out.append('%d %03x %02x' % (st['tick'], st['addr'][b] | (0x100 if b == 0x38A else 0), val))
-def inp(uc, port, size, _): return 0
+def inp(uc, port, size, _): return st['latch'].pop(0) if port == 0x42 else 0
 mu.hook_add(UC_HOOK_INTR, intr)
 mu.hook_add(UC_HOOK_INSN, outp, None, 1, 0, UC_X86_INS_OUT)
 mu.hook_add(UC_HOOK_INSN, inp, None, 1, 0, UC_X86_INS_IN)

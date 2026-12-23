@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
-import { packDosRad, packDosA2m, packDosAdl, adlPlayerFile, dosComExportAvailable, sciPatchName, findsSciPatch, DOS_COM_MAX_BYTES } from '../dosRadExport';
+import { packDosRad, packDosA2m, packDosAdl, adlPlayerFile, dosComExportAvailable, exportDosCom, sciPatchName, findsSciPatch, DOS_COM_MAX_BYTES } from '../dosRadExport';
 
 const root = resolve(__dirname, '../../../../..');
 const driver = new Uint8Array(readFileSync(resolve(root, 'public/dos/radplay.com')));
@@ -135,6 +135,48 @@ describe('packDosAdl', () => {
       expect(() => packDosAdl(player, new Uint8Array(2048), ext, text), ext).toThrow(/Not a playable/);
     }
     expect(adlPlayerFile('dmo')).toBe('adlplay3.exe');
+  });
+
+  it('the export of a Sierra song loaded without its instrument file names that file', async () => {
+    const { useFormatStore } = await import('@stores');
+    const before = useFormatStore.getState();
+    const sci = new Uint8Array(readFileSync(resolve(root, 'public/data/songs/ad-lib', 'Sierra/Ken Allen/Kings Quest 1/kq1 dance.sci')));
+    useFormatStore.setState({ radFileData: null, adplugFileData: sci.buffer, adplugFileName: 'kq1 dance.sci', uadeCompanionFiles: new Map() });
+    try {
+      await expect(exportDosCom({ title: '', author: '' })).rejects.toThrow(/kq1patch\.003 of this Sierra song is not loaded/);
+    } finally {
+      useFormatStore.setState(before, true);
+    }
+  });
+
+  it('puts an id Software song on the disk unchanged, and refuses an Imago Orpheus module named .imf', async () => {
+    const songs = resolve(root, 'public/data/songs/ad-lib');
+    const read = (path: string) => new Uint8Array(readFileSync(resolve(songs, path)));
+    const text = { title: 'Ants', author: '' };
+    const imf = read('Apogee/Bobby Prince/Bio Menace/antspant.imf');
+    expect(adlPlayerFile('imf')).toBe('adlplay2.exe');
+    expect(adlPlayerFile('wlf')).toBe('adlplay2.exe');
+
+    const { useFormatStore } = await import('@stores');
+    const before = useFormatStore.getState();
+    vi.stubGlobal('fetch', async (url: string) => new Response(readFileSync(resolve(root, 'public/dos', String(url).split('/').pop()!.split('?')[0]))));
+    useFormatStore.setState({ radFileData: null, adplugFileData: imf.slice().buffer, adplugFileName: 'antspant.imf', uadeCompanionFiles: new Map() });
+    try {
+      const { data, ext } = await exportDosCom(text);
+      expect(ext).toBe('EXE');
+      expect(data.subarray(data.length - imf.length)).toEqual(imf);
+    } finally {
+      useFormatStore.setState(before, true);
+      vi.unstubAllGlobals();
+    }
+
+    // Every real song of the corpus passes: with and without a length word, and with the last delay cut off.
+    const all = readdirSync(songs, { recursive: true, encoding: 'utf8' }).filter((f) => /\.imf$/i.test(f) && !f.endsWith('astaris.imf'));
+    expect(all.length).toBeGreaterThan(200);
+    const refused = all.filter((f) => { try { packDosAdl(exe, read(f), 'imf', text); return false; } catch { return true; } });
+    expect(refused).toEqual([]);
+    expect(() => packDosAdl(exe, read('astaris.imf'), 'imf', text)).toThrow(/Not an id Software music file/);
+    expect(dosComExportAvailable(null, imf.buffer, 'song.raw')).toBe(false);
   });
 
   it('adds the instrument file after Sierra and Ken Silverman songs, and names a missing one', () => {

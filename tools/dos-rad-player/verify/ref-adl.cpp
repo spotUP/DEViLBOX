@@ -1,6 +1,6 @@
 // Reference: the vendored AdPlug HSC, LDS, D00, CMF, LAA and ROL players, the small tracker players of adlplay3.exe and bbmp's EdLib player, logging every OPL write per tick plus the PIT divisor the
 // tick rate needs. CMF and LAA wait from event to event, ROL and EDL may tick slowly: each wait is split into timer periods of at most 1/60 s, and
-// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci> <ticks>
+// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf> <ticks>
 // (a .rol takes the standard.bnk beside it, a .ksm the insts.dat, a .sci the patch.003 whose name starts with the same three letters)
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +13,7 @@
 #include "cmfmcsop.h"
 #include "mid.h"
 #include "rol.h"
+#include "imf.h"
 #include "amd.h"
 #include "sa2.h"
 #include "dfm.h"
@@ -85,6 +86,7 @@ static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   if (is("mtk")) return new CmtkLoader(o);
   if (is("dmo")) return new CdmoLoader(o);
   if (is("s3m")) return new Cs3mPlayer(o);
+  if (is("imf") || is("wlf")) return new CimfPlayer(o);
   if (is("ksm")) return new CksmPlayer(o);
   if (is("xad")) return pickXad(name, o);
   return 0;
