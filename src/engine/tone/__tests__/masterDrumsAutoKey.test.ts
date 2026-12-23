@@ -17,11 +17,12 @@ vi.mock('@utils/audio-context', async (orig) => ({
   getNativeAudioNode: (n: unknown) => n,
 }));
 
+// First: entered through MasterEffectsChain, the mocks above leave the instrument store half loaded (import cycle).
+import { useTrackerStore } from '@stores/useTrackerStore';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { wireMasterSidechain } from '../MasterEffectsChain';
 import { SIDECHAIN_KEY_DRUMS } from '../sidechainKey';
 import { parseSoundMonFile } from '@/lib/import/formats/SoundMonParser';
-import { useTrackerStore } from '@stores/useTrackerStore';
-import { useInstrumentStore } from '@stores/useInstrumentStore';
 
 describe('master sidechain "Drums (auto)"', () => {
   it('keys the compressor on the song drum channel', async () => {
