@@ -8,8 +8,12 @@ const file = readFileSync(resolve(__dirname, '../../../../../public/data/songs/m
 const song = parseMDXFile(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
 
 describe('MDX voices -> instruments', () => {
+  it('leaves every instrument nameless: the file stores no names', () => {
+    expect(new Set(song.instruments.map((i) => i.name))).toEqual(new Set(['']));
+  });
+
   it('instruments get distinct patches from the voice block, not an empty template', () => {
-    const fm = song.instruments.filter((i) => i.name.startsWith('Voice '));
+    const fm = song.instruments.filter((i) => i.furnace);
     expect(fm.length).toBeGreaterThan(1);
     const patches = new Set(fm.map((i) => JSON.stringify([i.furnace?.algorithm, i.furnace?.feedback, i.furnace?.operators.map((o) => [o.tl, o.ar, o.mult])])));
     expect(patches.size).toBeGreaterThan(1);
@@ -37,21 +41,23 @@ describe('MDX voices -> instruments', () => {
     const src = new Uint8Array([...head, at >> 8, at & 0xFF, ...table, ...body, ...voice]);
     expect(base + 20).toBe(head.length + 2 + table.length);
     const s = parseMDXFile(src.buffer);
-    const adpcm = s.instruments.find((i) => i.name === 'ADPCM');
+    const instrumentOf = (from: typeof s, ch: number) => from.instruments.find((i) => i.id === from.patterns[0].channels[ch].rows[0].instrument);
+    const adpcm = instrumentOf(s, 8);
+    expect(adpcm).toBeDefined();
+    expect(adpcm?.id).not.toBe(instrumentOf(s, 0)?.id);
     expect(adpcm?.synthType).toBe('FurnaceOPM'); // no PDX: placeholder stays
     // With the PDX, bank 1 (@1) tone 5 (PDX slot 96 + 5) plays from grid note 5 + 4 = MIDI 20 as a sample.
     const withPdx = parseMDXFile(src.buffer, new Map([[96 + 5, new Int16Array([0, 16384, -16384, 0])]]));
-    const kit = withPdx.instruments.find((i) => i.name === 'ADPCM');
+    const kit = instrumentOf(withPdx, 8);
     expect(kit?.id).toBe(adpcm?.id);
     expect(kit?.synthType).toBe('DrumKit');
     expect(kit?.drumKit?.keymap).toHaveLength(1);
     expect(kit?.drumKit?.keymap[0]).toMatchObject({ noteStart: 20, noteEnd: 20 });
     expect(kit?.drumKit?.keymap[0].sampleUrl).toMatch(/^data:audio\/wav/);
     expect([...rebuildMDXChannels(src, src, withPdx.patterns).bytes]).toEqual([...src]);
-    const byId = new Map(s.instruments.map((i) => [i.id, i.name]));
-    const named = (ch: number) => byId.get(s.patterns[0].channels[ch].rows[0].instrument);
-    expect(named(0)).toBe('Voice 1');
-    expect(named(8)).toBe('ADPCM');
+    // The FM track plays voice 1 of the voice block, the ADPCM track the placeholder.
+    expect(JSON.stringify(instrumentOf(s, 0)?.furnace)).not.toBe(JSON.stringify(adpcm?.furnace));
+    expect([...s.instruments, ...withPdx.instruments].map((i) => i.name).join('')).toBe('');
     expect(new Set(s.instruments.map((i) => i.id)).size).toBe(s.instruments.length);
     // Instrument numbers are display only: unedited rebuild stays the source bytes.
     expect([...rebuildMDXChannels(src, src, s.patterns).bytes]).toEqual([...src]);

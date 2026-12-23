@@ -355,7 +355,7 @@ export function applyDesireGridEdits(source: Uint8Array, edited: readonly Patter
       } else {
         const byte = byteOf(pl.voice, cell.note, pl.transpose);
         if (byte < 0) refuse('the player cannot play this note under the transpose in force');
-        else if (!pl.note && instrument && instrument !== pl.inst + 1) refuse(`instrument ${pl.inst + 1} is in force on this row, and a note cannot bring its own`);
+        else if (!pl.note && instrument && instrument !== pl.inst + 1) refuse(`${pl.inst < 0 ? 'no instrument is set on this track yet' : `instrument ${pl.inst + 1} is in force on this row`}, and a note cannot bring its own`);
         else want(pl.off, byte);
       }
     }

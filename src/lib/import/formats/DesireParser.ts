@@ -204,7 +204,7 @@ export function parseDesireFile(buffer: ArrayBuffer, filename: string, subsong?:
       trackMap: grid.patterns.map(() => [-1, -1, -1, -1]),
       // A loop body and a track named twice are stored once: an edit shows at every play.
       propagateSharedCells: true,
-      noteBytes: grid.placements.map((pl) => ({ ...at(pl), offset: pl.off, note: pl.gridNote, transpose: pl.shift })),
+      noteBytes: grid.placements.map((pl) => ({ ...at(pl), offset: pl.off, note: pl.gridNote, transpose: pl.shift, instrument: Math.max(0, pl.inst + 1) })),
       columnBytes: [
         ...grid.placements.filter((pl) => pl.note && pl.instOff >= 0).map((pl) => ({ ...at(pl), offset: pl.instOff, fields: ['instrument' as const] })),
         ...grid.effects.map((fx) => ({ ...at(fx), offset: fx.offset, fields: [EFFECT_SLOTS[fx.slot][1]] })),

@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
-import { TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP } from '@/types/tfmxNative';
+import { TFMX_DELAY_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP } from '@/types/tfmxNative';
 import { tfmxCommandDelay } from '@/engine/tfmx/tfmxPlayPosition';
 import type { TrackerCell } from '@/types';
 
@@ -75,6 +75,27 @@ describe.each(['mdat.hbtitle', 'mdat.turrican_bonus', 'mdat.rocknroll'])('TFMX s
       }
     }
     console.log(`${name}: ${rows.length} stacked rows, ${shown} second notes shown, ${split} of them in a second track`);
+  });
+
+  it('a changed delay changes the module or is refused with a reason, never neither', () => {
+    let written_ = 0, refused = 0;
+    const refusalOf = (r: { p: number; ch: number; row: number }, cell: TrackerCell) => layout.effectPatches!(r.p, r.row, r.ch, cell).refusal;
+    song.patterns.forEach((pattern, p) => pattern.channels.forEach((channel, ch) => channel.rows.forEach((cell, row) => {
+      const at = { p, ch, row }, where = `pattern ${p} column ${ch} row ${row}`;
+      expect(refusalOf(at, cell), `${where} unedited`).toBeNull();
+      if (!SLOTS.some(([t]) => cell[t] === TFMX_DELAY_EFFTYP)) return;
+      expect(refusalOf(at, { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }), `${where} cleared`).toBeNull();
+      for (const [t, v] of SLOTS) for (const change of [1, -1]) {
+        if (cell[t] !== TFMX_DELAY_EFFTYP) continue;
+        const edited = { ...cell, [v]: ((cell[v] ?? 0) + change) & 0xFF };
+        const same = Buffer.compare(written(at, edited), buf) === 0;
+        const refusal = refusalOf(at, edited);
+        expect(Boolean(refusal), `${where} ${t} ${change}`).toBe(same);
+        if (refusal) refused++; else written_++;
+      }
+    })));
+    console.log(`${name}: ${written_} delay edits written, ${refused} refused`);
+    expect(written_ + refused).toBeGreaterThan(0);
   });
 
   it('a note typed on a stacked row changes the command of the note that sounds, wherever it is stored', () => {

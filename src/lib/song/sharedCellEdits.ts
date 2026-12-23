@@ -67,7 +67,7 @@ function sharedNote(layout: UADEPatternLayout, note: number | undefined, from: [
 }
 
 /** Stored note of each grid note cell of a variable layout: the file offset and the base (table index = byte + base) of its command. */
-const groupsOf = new WeakMap<object, Map<string, Array<{ pattern: number; channel: number; row: number; col: number; transpose: number }>>>();
+const groupsOf = new WeakMap<object, Map<string, Array<{ pattern: number; channel: number; row: number; col: number; transpose: number; instrument?: number }>>>();
 function noteGroups(layout: UADEVariablePatternLayout) {
   let groups = groupsOf.get(layout);
   if (!groups) {
@@ -75,7 +75,7 @@ function noteGroups(layout: UADEVariablePatternLayout) {
     for (const n of layout.noteBytes ?? []) {
       const key = `${n.offset}:${n.base ?? 0}`;
       const list = groups.get(key) ?? [];
-      list.push({ pattern: n.pattern, channel: n.channel, row: n.row, col: n.col ?? 0, transpose: n.transpose ?? 0 });
+      list.push({ pattern: n.pattern, channel: n.channel, row: n.row, col: n.col ?? 0, transpose: n.transpose ?? 0, instrument: n.instrument });
       groups.set(key, list);
     }
     groupsOf.set(layout, groups);
@@ -93,7 +93,7 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
   const keyOf = new Map<string, { key: string; transpose: number }>();
   groups.forEach((list, key) => list.forEach((c) => keyOf.set(`${c.pattern}:${c.channel}:${c.row}:${c.col}`, { key, transpose: c.transpose })));
   const work = new Map<string, { pattern: number; row: number; channel: number; cell: TrackerCell }>();
-  let holdInstrument = false;
+  let showInstrument = false;
   after.channels.forEach((ch, channel) => ch.rows.forEach((cell, row) => {
     const old = before.channels[channel]?.rows[row];
     if (!old) return;
@@ -121,7 +121,7 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
           work.set(key, w);
           w.cell.note = note;
           w.cell.instrument = cell.instrument;
-          holdInstrument = true;
+          showInstrument = true;
         }
         continue;
       }
@@ -139,6 +139,12 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
           work.set(k, w);
         }
         setColumnField(w.cell, a.col, 'note', moved);
+        // The instrument in force at the repeat shows with its note, as a reload shows it.
+        if (a.instrument !== undefined) {
+          if (moved < 1 || moved > 96) w.cell.instrument = 0;
+          else w.cell.instrument ||= a.instrument;
+          showInstrument = true;
+        }
       }
     }
   }));
@@ -174,7 +180,7 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
       }
     }
   }));
-  if (holdInstrument) changed.add('instrument');
+  if (showInstrument) changed.add('instrument');
   const out: SharedCellEdit[] = [];
   for (const w of work.values()) {
     const src = patterns[w.pattern].channels[w.channel].rows[w.row];

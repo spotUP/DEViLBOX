@@ -13,6 +13,7 @@ import { AyletEngine } from '@engine/aylet/AyletEngine';
 import { liveEditRoute, sendCellEditsToEngine } from '@engine/replayer/liveCellEdits';
 import { editorModeOfSong } from '@/lib/formats/editorModeOfSong';
 import { parseZxtuneFile } from '@/lib/import/formats/ZxtuneParser';
+import { notify } from '@/stores/useNotificationStore';
 
 const createPt3 = async () => (await import('../../../public/pt3/Pt3Edit.js')).default({ locateFile: (f: string) => resolve(ROOT, 'public/pt3', f) });
 const NAME = 'D-Juice_-_Plaintive__1999_.pt3';
@@ -21,6 +22,24 @@ const periodToXm = (p: number) => Math.round(12 * Math.log2(1773400 / (16 * p) /
 type AyMod = { HEAPU8: Uint8Array; _aylet_wasm_step_frame(): number; _aylet_wasm_get_regs(): number };
 
 describe('PT3 live edit', () => {
+  it('tells the user when PT3 has no such effect, once, and stays quiet for edits it stores', async () => {
+    const song = await parseZxtuneFile(NAME, songBuffer(`public/data/songs/pt3/${NAME}`), createPt3);
+    const p = song.songPositions[0];
+    const warn = vi.spyOn(notify, 'warning').mockImplementation(() => '');
+    const edit = async (row: number, change: object) => {
+      warn.mockClear();
+      const cell = { ...song.patterns[p].channels[0].rows[row], ...change };
+      song.patterns[p].channels[0].rows[row] = cell;
+      await sendCellEditsToEngine(song, [{ pattern: p, row, channel: 0, cell }]);
+      return warn.mock.calls.map((c) => c[0]);
+    };
+    expect(await edit(2, { effTyp: 0x0F, eff: 5 }), 'a speed PT3 stores').toEqual([]);
+    expect(await edit(2, { effTyp: 0x0F, eff: 0 }), 'an effect still being typed').toEqual([]);
+    expect(await edit(4, { effTyp: 0x0A, eff: 5 })).toEqual(['ProTracker 3 cannot store this effect: the edit was not written.']);
+    expect(await edit(6, { note: 40, instrument: 1 }), 'a later good edit in the same pattern').toEqual([]);
+    warn.mockRestore();
+  });
+
   it('pokes the typed note into the running tune and the player plays it', async () => {
     const song = await parseZxtuneFile(NAME, songBuffer(`public/data/songs/pt3/${NAME}`), createPt3);
     expect(liveEditRoute(song).route).toBe('pt3-module');

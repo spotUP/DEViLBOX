@@ -493,6 +493,26 @@ function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
 }
 
 /**
+ * A row shift, reverse or swap is one move: putting back single refused cells would lose or double notes. When any moved
+ * cell has no byte to write (layoutEditRefusal), the pattern goes back as it was, with one notice. True: refused.
+ */
+function refusedWholeMove(patternIndex: number, before: Pattern): boolean {
+  const after = useTrackerStore.getState().patterns[patternIndex];
+  for (const [ch, channel] of after.channels.entries()) {
+    for (const [row, cell] of channel.rows.entries()) {
+      const old = before.channels[ch]?.rows[row];
+      if (!old || old === cell) continue;
+      const reason = layoutEditRefusal(patternIndex, ch, row, cell, old);
+      if (!reason) continue;
+      useTrackerStore.setState((state) => { state.patterns[patternIndex] = before; });
+      notify.warning(refusalNotice(reason));
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The one place a pattern edit enters the undo history. In a Hippel song a
  * block the module reuses is one pattern used at several steps and voices
  * (hippelLinkedCells), so the edit is carried to every grid copy first and
@@ -1346,6 +1366,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         clearChannelInPattern(state.patterns[state.currentPatternIndex], channelIndex);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CLEAR_CHANNEL', 'Clear channel', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1356,6 +1377,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         clearPatternCells(state.patterns[state.currentPatternIndex]);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CLEAR_PATTERN', 'Clear pattern', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1366,6 +1388,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         insertRowInChannel(state.patterns[state.currentPatternIndex], channelIndex, rowIndex);
       });
+      if (refusedWholeMove(patternIndex, beforePattern)) return;
       pushEditAction('INSERT_ROW', 'Insert row', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1376,6 +1399,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         deleteRowInChannel(state.patterns[state.currentPatternIndex], channelIndex, rowIndex);
       });
+      if (refusedWholeMove(patternIndex, beforePattern)) return;
       pushEditAction('DELETE_ROW', 'Delete row', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1405,6 +1429,7 @@ export const useTrackerStore = create<TrackerStore>()(
         state.clipboard = cutSelectionHelper(pattern, selection, cursor);
       });
       useCursorStore.getState().clearSelection();
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CUT_SELECTION', 'Cut', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1562,6 +1587,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const result = cutTrackHelper(p, channelIndex);
         if (result) state.trackClipboard = result;
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CUT_TRACK', 'Cut track', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1595,6 +1621,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const result = cutCommandsHelper(p, channelIndex);
         if (result) state.cmdsClipboard = result;
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CUT_COMMANDS', 'Cut commands', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1619,6 +1646,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         killToEndHelper(state.patterns[state.currentPatternIndex], channelIndex, fromRow);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('KILL_TO_END', 'Kill to end', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1628,6 +1656,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         killToStartHelper(state.patterns[state.currentPatternIndex], channelIndex, toRow);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('KILL_TO_START', 'Kill to start', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1649,6 +1678,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         swapChannelsHelper(state.patterns[state.currentPatternIndex], ch1, ch2);
       });
+      if (refusedWholeMove(patternIndex, beforePattern)) return;
       pushEditAction('SWAP_CHANNELS', `Swap ch ${ch1+1}↔${ch2+1}`, patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1658,6 +1688,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         reverseBlockHelper(state.patterns[state.currentPatternIndex], channelIndex, startRow, endRow);
       });
+      if (refusedWholeMove(patternIndex, beforePattern)) return;
       pushEditAction('REVERSE_BLOCK', 'Reverse block', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1667,6 +1698,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         doubleBlockHelper(state.patterns[state.currentPatternIndex], channelIndex, startRow, endRow);
       });
+      if (refusedWholeMove(patternIndex, beforePattern)) return;
       pushEditAction('DOUBLE_BLOCK', 'Double block', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1676,6 +1708,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         halveBlockHelper(state.patterns[state.currentPatternIndex], channelIndex, startRow, endRow);
       });
+      if (refusedWholeMove(patternIndex, beforePattern)) return;
       pushEditAction('HALVE_BLOCK', 'Halve block', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1707,6 +1740,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const allTracks = p.channels.map((_, ch) => cutTrackHelper(p, ch)).filter(Boolean);
         if (allTracks.length > 0) state.patternClipboard = allTracks;
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('CUT_PATTERN', 'Cut pattern', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1917,6 +1951,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (!currentSel) return;
         legatoSelectionHelper(state.patterns[state.currentPatternIndex], currentSel);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('LEGATO', 'Legato', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },

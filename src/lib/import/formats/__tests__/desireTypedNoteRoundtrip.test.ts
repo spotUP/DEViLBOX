@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { parseDesireFile } from '@lib/import/formats/DesireParser';
 import { exportNativeSong, selectNativeExporter } from '@/lib/export/nativeExportRouter';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
+import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
 const DIR = 'public/data/songs/desire';
@@ -52,6 +53,49 @@ describe.each(FILES)('Desire typed note round trip: %s', (name) => {
     const used = new Set(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.map((r) => r.instrument))).filter(Boolean));
     expect(used.size).toBeGreaterThan(0);
     for (const id of used) expect(song.instruments.find((i) => i.id === id)?.sample, `instrument ${id}`).toBeTruthy();
+  });
+
+  it('shows the instrument at every repeat of a newly typed note at once, as a reload shows it', async () => {
+    const first = load(raw, name);
+    const at = (s: TrackerSong, b: { pattern: number; channel: number; row: number }) => s.patterns[b.pattern].channels[b.channel].rows[b.row];
+    const places = first.uadeVariableLayout!.noteBytes!;
+    let repeats = 0;
+    // The first few rests, stored once and played more than once, that take the note under the instrument in force.
+    for (const b of places.filter((n) => !at(first, n).note && n.instrument && places.some((o) => o !== n && o.offset === n.offset))) {
+      if (repeats >= 3) break;
+      const song = load(raw, name);
+      const before = structuredClone(song.patterns[b.pattern]);
+      Object.assign(at(song, b), { note: NOTE, instrument: b.instrument });
+      const edits = sharedCellEdits(song.uadeVariableLayout!, b.pattern, before, song.patterns[b.pattern], song.patterns);
+      if (!edits.length) continue;
+      for (const e of edits) Object.assign(at(song, e), e.values);
+      const res = await exportRaw(song);
+      if (res.warnings.length) continue;
+      const shown = rows(song);
+      const reloaded = rows(load(res.data as Uint8Array, name));
+      for (const e of edits) {
+        const [now, then] = [shown, reloaded].map((g) => g[e.pattern][e.channel][e.row]);
+        expect(now.instrument, `pattern ${e.pattern} voice ${e.channel} row ${e.row}`).toBeGreaterThan(0);
+        expect([now.note, now.instrument]).toEqual([then.note, then.instrument]);
+      }
+      repeats++;
+      // Taken away again, the repeats are empty as before.
+      const typed = structuredClone(song.patterns[b.pattern]);
+      Object.assign(at(song, b), { note: 0, instrument: 0 });
+      for (const e of sharedCellEdits(song.uadeVariableLayout!, b.pattern, typed, song.patterns[b.pattern], song.patterns)) Object.assign(at(song, e), e.values);
+      expect(rows(song)).toEqual(rows(load(raw, name)));
+    }
+    expect(repeats).toBeGreaterThan(0);
+  });
+
+  it('never names an instrument 0 when a note is typed before any instrument', async () => {
+    const song = load(raw, name);
+    const b = song.uadeVariableLayout!.noteBytes!.find((n) => n.instrument === 0 && n.note === 0);
+    if (!b) return console.log(`${name}: every rest comes after an instrument`);
+    Object.assign(song.patterns[b.pattern].channels[b.channel].rows[b.row], { note: NOTE, instrument: 2 });
+    const { warnings } = await exportRaw(song);
+    expect(warnings.join()).toMatch(/no instrument is set on this track yet/);
+    expect(warnings.join()).not.toMatch(/instrument 0/);
   });
 
   it('reloads a note typed in an empty cell, leaving every other cell', async () => {

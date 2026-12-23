@@ -1316,29 +1316,40 @@ export function parseTFMXFile(
   };
   // The bytes of every command word of a stacked row, by file offset. A word the row runs twice (a loop within the tick,
   // mdat.rocknroll) has two entries: the edited one wins.
-  const stackWrites = (stack: readonly TFMXStackEntry[], cell: TrackerCell, channel: number): Map<number, Uint8Array> => {
+  const stackWrites = (stack: readonly TFMXStackEntry[], cell: TrackerCell, channel: number): { writes: Map<number, Uint8Array>; refusal: string | null } => {
+    let refusal: string | null = null;
     const writes = new Map<number, Uint8Array>();
     for (const entry of stack) {
       const { bytes, same } = stackEntryBytes(entry, cell, channel);
       if (!same || !writes.has(entry.fileOffset)) writes.set(entry.fileOffset, bytes);
     }
     // An edited delay moves its tick group: the wait that ends on the group takes the difference, the group's
-    // own wait gives it back, so every later command keeps its tick. A move no wait byte can hold is not written.
+    // own wait gives it back, so every later command keeps its tick. A move no wait byte can hold is not written, and `refusal` says so.
     for (const entry of stack) {
-      // One command that waits before itself (a loop of one) cannot move alone: its next passes would move too.
-      if (entry.delaySlot < 0 || entry.moveFrom < 0 || entry.moveTo < 0 || entry.moveFrom === entry.moveTo) continue;
+      if (entry.delaySlot < 0) continue;
       const [typ, par] = EFFECT_SLOTS[entry.delaySlot];
       const delta = (cell[typ] === TFMX_DELAY_EFFTYP ? (cell[par] ?? 0) << 24 >> 24 : 0) - entry.delay;
+      if (!delta) continue;
+      // One command that waits before itself (a loop of one) cannot move alone: its next passes would move too.
+      if (entry.moveFrom < 0 || entry.moveTo < 0 || entry.moveFrom === entry.moveTo) {
+        refusal ??= 'no wait of its own comes before this command, so its delay cannot change';
+        continue;
+      }
       const waitAt = (cmd: number): number => cmd + (buf[cmd] === 0xF3 ? 1 : 3);
-      const before = buf[waitAt(entry.moveFrom)] + delta, own = buf[waitAt(entry.moveTo)] - delta;
-      if (!delta || before < 0 || before > 255 || own < 0 || own > 255) continue;
+      // From the words written so far: two delays of one row can share a wait.
+      const waitOf = (cmd: number): number => writes.get(cmd)?.[waitAt(cmd) - cmd] ?? buf[waitAt(cmd)];
+      const before = waitOf(entry.moveFrom) + delta, own = waitOf(entry.moveTo) - delta;
+      if (before < 0 || before > 255 || own < 0 || own > 255) {
+        refusal ??= 'the waits around this command cannot take that delay';
+        continue;
+      }
       for (const [cmd, value] of [[entry.moveFrom, before], [entry.moveTo, own]]) {
         const word = Uint8Array.from(writes.get(cmd) ?? buf.subarray(cmd, cmd + 4));
         word[waitAt(cmd) - cmd] = value;
         writes.set(cmd, word);
       }
     }
-    return writes;
+    return { writes, refusal };
   };
 
   // The command that holds a track over a tick of a grid pattern, or ends the step on it: of the track that plays the
@@ -1387,7 +1398,7 @@ export function parseTFMXFile(
       }
       // A stacked row (several commands of one voice on one tick): each command gets back its own part of the
       // row. This writes the commands stored back to back from the row's first one; extraCellRuns writes the rest.
-      const writes = stackWrites(stack, cell, channel);
+      const { writes } = stackWrites(stack, cell, channel);
       const out: number[] = [];
       for (let at = stack[0].fileOffset; writes.has(at); at += 4) out.push(...writes.get(at)!);
       return Uint8Array.from(out);
@@ -1395,9 +1406,17 @@ export function parseTFMXFile(
     extraCellRuns: (pattern, row, channel, cell) => {
       const stack = gridStacks[pattern]?.get(row * NUM_CHANNELS + channel) ?? [];
       if (!stack.length) return [];
-      const writes = stackWrites(stack, cell, channel);
+      const { writes } = stackWrites(stack, cell, channel);
       for (let at = stack[0].fileOffset; writes.delete(at); at += 4);
       return [...writes].map(([offset, bytes]) => ({ offset, bytes }));
+    },
+    // Writes nothing itself: says why a delay edit has no byte to change. Clearing the whole cell takes its commands away and leaves the timing.
+    effectPatches: (pattern, row, channel, cell) => {
+      const stack = gridStacks[pattern]?.get(row * NUM_CHANNELS + channel) ?? [];
+      const empty = !cell.note && !cell.instrument && !cell.volume && EFFECT_SLOTS.every(([typ, par]) => !cell[typ] && !cell[par]);
+      const added = EFFECT_SLOTS.some(([typ], slot) => cell[typ] === TFMX_DELAY_EFFTYP && !stack.some((e) => e.delaySlot === slot));
+      const refusal = empty ? null : added ? 'a delay cannot be added to this row' : stackWrites(stack, cell, channel).refusal;
+      return { patches: [], noteUnchanged: false, refusal };
     },
     commandCovering,
     // A row a track waits through: the wait is split there (insertTFMXCommand). The tick is this layout's; `module` may

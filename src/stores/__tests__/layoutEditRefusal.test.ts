@@ -31,6 +31,39 @@ describe('byte-exact edit refusal reaches the owner', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses a row shift, reverse or channel swap as a whole, and puts back what a cut cannot take away', async () => {
+    const raw = readFileSync(FILE);
+    const song = await parseCustomMadeFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, 'cm.viking_child');
+    const warn = vi.spyOn(notify, 'warning');
+    const store = () => useTrackerStore.getState();
+    const actions: Array<[string, boolean, () => void]> = [
+      ['insertRow', true, () => store().insertRow(0, 1)],
+      ['deleteRow', true, () => store().deleteRow(0, 1)],
+      ['reverseBlock', true, () => store().reverseBlock(0, 0, 15)],
+      ['doubleBlock', true, () => store().doubleBlock(0, 0, 15)],
+      ['halveBlock', true, () => store().halveBlock(0, 0, 15)],
+      ['swapChannels', true, () => store().swapChannels(0, 1)],
+      ['clearChannel', false, () => store().clearChannel(0)],
+      ['clearPattern', false, () => store().clearPattern()],
+      ['cutTrack', false, () => store().cutTrack(0)],
+      ['killToEnd', false, () => store().killToEnd(0, 0)],
+    ];
+    for (const [name, whole, run] of actions) {
+      useFormatStore.setState({ uadePatternLayout: song.uadePatternLayout! });
+      useTrackerStore.setState({ patterns: structuredClone(song.patterns), currentPatternIndex: 0 });
+      const before = store().patterns[0];
+      warn.mockClear();
+      run();
+      const after = store().patterns[0];
+      expect(warn, name).toHaveBeenCalledTimes(1);
+      if (whole) expect(after, name).toEqual(before);
+      after.channels.forEach((c, ch) => c.rows.forEach((cell, row) => {
+        const old = before.channels[ch].rows[row];
+        if (JSON.stringify(cell) !== JSON.stringify(old)) expect(layoutEditRefusal(0, ch, row, cell, old), `${name} voice ${ch} row ${row}`).toBeNull();
+      }));
+    }
+  });
+
   it('writes a STRC edit the file can hold and refuses one it cannot, with a notice', () => {
     const file = readFileSync(join(process.cwd(), 'public/data/songs/ay-strc/mega mix 1.strc'));
     const ayFileData = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;

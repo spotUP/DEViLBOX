@@ -117,18 +117,23 @@ describe('no parser invents an instrument name', () => {
     const offenders = new Map<string, string>();
     const counts = new Map<string, number>();
     let parsed = 0;
+    const read = new Set<string>(), unread: string[] = [];
     for (const p of picks) {
       const mod = await load(p.module);
-      const fn = mod?.[p.parseFn] as ((b: ArrayBuffer | Uint8Array, n: string) => unknown) | undefined;
+      const fn = mod?.[p.parseFn] as ((b: ArrayBuffer | Uint8Array, n?: string) => unknown) | undefined;
       if (!fn) continue;
       const fileName = p.path.slice(p.path.lastIndexOf('/') + 1);
       type SongLike = { instruments?: Array<{ name?: string }> };
       let song: SongLike | null = null as SongLike | null;
-      for (const arg of [p.bytes, p.bytes.buffer.slice(p.bytes.byteOffset, p.bytes.byteOffset + p.bytes.byteLength)]) {
-        try { song = (await fn(arg as Uint8Array, fileName)) as SongLike; if (song?.instruments) break; } catch { /* try other arg form */ }
+      let error = 'no instruments';
+      const buffer = p.bytes.buffer.slice(p.bytes.byteOffset, p.bytes.byteOffset + p.bytes.byteLength) as ArrayBuffer;
+      // Bytes or buffer with the file name, or the buffer alone (MDX: the second argument is the PDX sample bank).
+      for (const args of [[p.bytes, fileName], [buffer, fileName], [buffer]] as Array<[ArrayBuffer | Uint8Array, string?]>) {
+        try { song = (await fn(...args)) as SongLike; if (song?.instruments) break; } catch (e) { error = e instanceof Error ? e.message : String(e); }
       }
-      if (!song?.instruments) continue;
+      if (!song?.instruments) { unread.push(`${p.key}: ${fileName}: ${error}`); continue; }
       parsed++;
+      read.add(p.key);
       const text = latin1(p.bytes);
       for (const inst of song.instruments) {
         const name = inst.name ?? '';
@@ -138,7 +143,9 @@ describe('no parser invents an instrument name', () => {
         }
       }
     }
+    if (unread.length) console.log(`songs whose names were not checked (parser gave no song):\n${unread.join('\n')}`);
     expect(parsed).toBeGreaterThan(30);
+    expect(read).toContain(picks.find((p) => p.parseFn === 'parseMDXFile')?.key);
     expect([...offenders.entries()].map(([k, v]) => `${v} x${counts.get(k)}`), 'invented names (one line per format)').toEqual([]);
   }, 120_000);
 });

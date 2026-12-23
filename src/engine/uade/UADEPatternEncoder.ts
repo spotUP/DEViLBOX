@@ -368,7 +368,7 @@ export interface UADEVariablePatternLayout {
    * sharing an offset show one byte at different transposes, so a shared edit is moved by the difference (sharedCellEdits.ts).
    * `note` 0: a step that shows no note but can take one (Mark II slide / hold / tied step).
    */
-  noteBytes?: Array<{ pattern: number; channel: number; row: number; offset: number; note: number; base?: number; transpose?: number; col?: number; porta?: boolean; cut?: boolean }>;
+  noteBytes?: Array<{ pattern: number; channel: number; row: number; offset: number; note: number; base?: number; transpose?: number; col?: number; porta?: boolean; cut?: boolean; /** Instrument in force here, shown with a note (Desire: a note brings none). */ instrument?: number }>;
 
   /**
    * With noteBytes: two note cells with the same file offset and base are one stored note (a track played several times), so a

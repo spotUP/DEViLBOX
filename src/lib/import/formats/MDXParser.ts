@@ -426,7 +426,7 @@ function eventsToPatterns(
 
   // Build instrument assignment: each FM voice @n maps to an instrument index. On tracks past 8 (ADPCM / PCM8) @n is
   // a PDX bank, not a voice (MDXmini set_voice; the note picks the tone in that bank), so banks get their own
-  // instruments, numbered after the FM ones (the default 'OPM FM' instrument takes id 1 when no voice is used).
+  // instruments, numbered after the FM ones (the default OPM instrument takes id 1 when no voice is used).
   const usedVoices = new Set<number>();
   const usedBanks = new Set<number>();
   channelResults.forEach((ch, chIdx) => {
@@ -632,15 +632,16 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?:
   // Convert timeline events to tracker patterns
   const { patterns, bpm, noteOffsets, voiceToInst, bankToInst, ticksPerRow } = eventsToPatterns(channelResults, numChannels);
 
+  // Instruments stay nameless: the file stores no names.
   // One instrument per voice the song selects, patch from the voice block (what MDXmini plays).
   const voiceBlock = parseVoiceBlock(buf, header.voiceDataOffset);
   const instruments: InstrumentConfig[] = [...voiceToInst].map(([voiceNum, instId]) =>
-    opmVoiceToInstrument(voiceBlock.get(voiceNum) ?? emptyOPMVoice(), instId, `Voice ${voiceNum}`));
+    opmVoiceToInstrument(voiceBlock.get(voiceNum) ?? emptyOPMVoice(), instId, ''));
 
   // If no voices were extracted, create a default OPM instrument
   if (instruments.length === 0) {
     instruments.push({
-      id: 1, name: 'OPM FM', type: 'synth', synthType: 'FurnaceOPM',
+      id: 1, name: '', type: 'synth', synthType: 'FurnaceOPM',
       furnace: { ...DEFAULT_FURNACE, chipType: 33, ops: 4 } as FurnaceConfig,
       effects: [], volume: 0, pan: 0,
     });
@@ -650,16 +651,15 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?:
   if (numChannels > 8) {
     const banks = bankToInst.size > 0 ? [...bankToInst] : [[0, instruments.length + 1]];
     for (const [bank, id] of banks) {
-      const name = bankToInst.size > 1 ? `ADPCM Bank ${bank}` : 'ADPCM';
       // With the PDX the bank's tones play from the keyboard; without it the FM placeholder stays.
       const drumKit = pdxTones ? pdxBankDrumKit(pdxTones, bank) : null;
       if (drumKit) {
-        instruments.push({ id, name, type: 'sample', synthType: 'DrumKit', drumKit, effects: [], volume: 0, pan: 0 });
+        instruments.push({ id, name: '', type: 'sample', synthType: 'DrumKit', drumKit, effects: [], volume: 0, pan: 0 });
         continue;
       }
       instruments.push({
         id,
-        name,
+        name: '',
         type: 'synth',
         synthType: 'FurnaceOPM', // closest available
         furnace: { ...DEFAULT_FURNACE, chipType: 33, ops: 4 } as FurnaceConfig,
