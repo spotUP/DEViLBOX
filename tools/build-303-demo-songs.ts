@@ -21,7 +21,7 @@ import { APP_VERSION } from '../src/constants/version';
 import { compressProject } from '../src/lib/projectCompression';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '../src/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '../src/midi/sysex/TD3PatternTranslator';
-import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, busChain, drumChain, laneTrim, type DrumLane, type DrumVoice } from './303-drum-characters';
+import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, busChain, busFader, drumChain, laneTrim, type DrumLane, type DrumVoice } from './303-drum-characters';
 import { voiceLanes, type VoiceSpec } from './303-voice-lanes';
 import { harmonyOf, partInstrument, partRows, sectionsOf, voicesOf, writtenRows, type PartSpec } from './303-demo-parts';
 
@@ -398,8 +398,8 @@ async function build(spec: Spec): Promise<string> {
     automationCurves, masterEffects: [],
     ...(dirty ? { mixer: {
       channels: [...lines.map(() => ({})), ...DRUM_LANE_KEYS.map((lane) => ({ outputGroup: 1, sendLevels: [dirty.parallel!.send[lane], 0, 0, 0, 0, 0] }))],
-      groups: [{ id: 1, name: 'Drums', volume: 1, pan: 0, muted: false, soloed: false, insertEffects: busChain(character!, 'bus', bpm) }],
-      sendBuses: [{ name: 'Drum dirt', volume: 1, muted: false, effects: busChain(character!, 'parallel', bpm) }],
+      groups: [{ id: 1, name: 'Drums', volume: busFader(character!), pan: 0, muted: false, soloed: false, insertEffects: busChain(character!, 'bus', bpm) }],
+      sendBuses: [{ name: 'Drum dirt', volume: busFader(character!), muted: false, effects: busChain(character!, 'parallel', bpm) }],
       delayCompensation: false,
     } } : {}),
   }))));
