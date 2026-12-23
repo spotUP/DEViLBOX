@@ -99,7 +99,7 @@ function noteTriple(now: Cell, bank: number, max: number, level = 15): [number, 
 }
 
 /** The song's bytes with the grid's edits patched in, plus warnings for edits it cannot hold. Single patch path for export, playback and refusal. */
-function patchedSdata(iff: ArrayBuffer | Uint8Array | null | undefined, edited: TrackerSong['patterns']): { out: Uint8Array; warnings: string[] } {
+function patchedSdata(iff: ArrayBuffer | Uint8Array | null | undefined, edited: Readonly<TrackerSong['patterns']>): { out: Uint8Array; warnings: string[] } {
   if (!iff) throw new Error('Music Maker export needs the song it was loaded from');
   const { song: orig } = readMusicMakerIff(iff);
   const out = orig.sdata.slice();
@@ -137,7 +137,7 @@ function patchedSdata(iff: ArrayBuffer | Uint8Array | null | undefined, edited: 
 }
 
 /** What the exporter would refuse of a grid, for exportedEditRefusal.ts. `original`: the FORM/MMV8 the song plays from. */
-export const applyMusicMakerGridEdits = (original: Uint8Array, patterns: TrackerSong['patterns']): { warnings: string[] } => patchedSdata(original, patterns);
+export const applyMusicMakerGridEdits = (original: Uint8Array, patterns: Readonly<TrackerSong['patterns']>): { warnings: string[] } => patchedSdata(original, patterns);
 
 /**
  * Plan a new triple for a note typed into an empty cell: find the triple played last before it in the same voice and,
