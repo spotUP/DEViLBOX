@@ -34,6 +34,7 @@ import { injectMouthPatterns, teardownMouthPatterns, updateChannels } from '../J
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useNotificationStore } from '@stores/useNotificationStore';
+import { useUIStore } from '@stores/useUIStore';
 import { resetStore } from '@stores/__tests__/_harness';
 import type { InstrumentConfig } from '@typedefs/instrument';
 
@@ -93,5 +94,16 @@ describe('startup jingle lips on a song with a mixed-kind chip', () => {
     expect(after).toEqual(before);
     expect(after[SSG_CH][3]).toEqual({ note: 37, instrument: 1 });
     expect(warnings()).toBe(0);
+  });
+
+  // Owner 2026-12-23: "it didnt show". The start punch line stood for 80 ms, then "CHANNEL REMOVED" replaced it.
+  it('leaves the status field alone when the lip channels go', async () => {
+    injectMouthPatterns();
+    await vi.dynamicImportSettled(); // the store writes its messages after a dynamic import
+    useUIStore.getState().setStatusMessage('a punch line', false, 0);
+    teardownMouthPatterns();
+    await vi.dynamicImportSettled();
+    expect(current().channels.length).toBe(SONG_CHANNELS);
+    expect(useUIStore.getState().statusMessage).toBe('a punch line');
   });
 });
