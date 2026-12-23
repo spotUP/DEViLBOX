@@ -12,7 +12,7 @@
  * (or the owner, by hand) sets it.
  */
 import '@/engine/dj/DJEngine'; // the mock first, alone: it must be registered before the store/engine import cycle starts
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterAll, beforeEach } from 'vitest';
 import type { DJPlaylist, PlaylistTrack } from '@/stores/useDJPlaylistStore';
 
 vi.mock('@/lib/cloudSync', () => ({
@@ -41,6 +41,9 @@ function track(id: string, extra: Partial<PlaylistTrack> = {}): PlaylistTrack {
 function playlist(id: string, t: PlaylistTrack): DJPlaylist {
   return { id, name: id, createdAt: 0, updatedAt: 0, tracks: [t] };
 }
+
+// useMixerStore starts importing every engine when it loads; left pending, those imports fail the run at teardown.
+afterAll(() => vi.dynamicImportSettled(), 60_000);
 
 describe('a DJ track that loads is never left flagged bad', () => {
   beforeEach(() => {

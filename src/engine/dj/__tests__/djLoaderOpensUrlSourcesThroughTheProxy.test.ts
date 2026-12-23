@@ -6,7 +6,7 @@
  * does not serve with a reason the playlist shows.
  */
 import '@/engine/dj/DJEngine'; // the mock first, alone: it must be registered before the store/engine import cycle starts
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterAll } from 'vitest';
 
 // Keep the audio engine out: only the source resolution is under test.
 vi.mock('../DJEngine', () => ({ getDJEngine: vi.fn() }));
@@ -14,6 +14,9 @@ vi.mock('../DJPipeline', () => ({ getDJPipeline: vi.fn(), analysisFromCachedAudi
 vi.mock('@/lib/song/openSong', () => ({ openDeckTrack: vi.fn() }));
 vi.mock('../DJAudioCache', () => ({ getCachedAudioByFilename: vi.fn() }));
 vi.mock('@/stores/useDJStore', () => ({ useDJStore: { getState: vi.fn() } }));
+
+// useMixerStore starts importing every engine when it loads; left pending, those imports fail the run at teardown.
+afterAll(() => vi.dynamicImportSettled(), 60_000);
 
 describe('DJ loader opens URL sources through the proxy', () => {
   it('a hippoplayer.se /data/Modules entry opens at the proxy /webdata path', async () => {
