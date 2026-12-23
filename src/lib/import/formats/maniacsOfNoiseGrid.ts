@@ -70,6 +70,9 @@ const MON_LAYOUTS: Layout[] = [
   L('MysteryWorldsEnd', 0x190BD113467DBD36n, 0x19A, 0xA4, 0x7DA, 0x5C2, 12, 0x1B2, 0x1AC, 0x30),
 ];
 
+/** mon_module.c wave_table: address of the wave table, only in the version whose wave lists hold table indexes. */
+const MYSTERY_WORLDS_WAVE_TABLE = 0x1aa4;
+
 const be16 = (b: Uint8Array, o: number): number => (o >= 0 && o + 1 < b.length ? (b[o] << 8) | b[o + 1] : 0);
 const s16 = (v: number): number => (v << 16) >> 16;
 const pcTarget = (b: Uint8Array, at: number): number => at + s16(be16(b, at));
@@ -150,6 +153,55 @@ const isPatternWord = (word: number): boolean => word < 0xf000;
 
 /** The note byte a voice plays is valid when it reads as a Note. */
 const isNoteByte = (version: Version, byte: number): boolean => monCommandOf(version, byte) === 'Note';
+
+export interface ManiacsOfNoiseSample { pcm: Uint8Array; loopStart: number; loopEnd: number }
+
+/**
+ * The sound of instrument `n` (0-based), as the player's own mon_instrument_pcm reads it: a sample with its loop, or
+ * the first wave of the instrument's wave list, looped whole. Null when the record leads to no sound in the file.
+ */
+export function maniacsOfNoiseSample(b: Uint8Array, m: ManiacsOfNoiseModule, n: number): ManiacsOfNoiseSample | null {
+  const { version } = m.layout;
+  const at = m.instruments + n * INSTRUMENT_BYTES;
+  if (at + INSTRUMENT_BYTES > b.length) return null;
+  const isSample = isOld(version) ? b[at] === 0 : b[at] !== 0 || version === 'DragonWars';
+  let start = m.songs + (((be16(b, at + 4) << 16) | be16(b, at + 6)) >>> 0);
+  let words = be16(b, at + 8);
+  if (!isSample) {
+    const wave = firstWave(b, m, m.songs + s16(be16(b, at + 4)));
+    if (!wave) return null;
+    ({ start, words } = wave);
+  }
+  start -= start & 1; // Paula reads words
+  if (words === 0 || start < 0 || start >= b.length) return null;
+  const pcm = b.slice(start, start + words * 2);
+  if (!isSample) return { pcm, loopStart: 0, loopEnd: pcm.length };
+  const loop = be16(b, at + 10);
+  if (loop === 0xffff || loop >= words) return { pcm, loopStart: 0, loopEnd: 0 };
+  const from = version === 'Gyroscope' ? s16(loop) : s16(loop) * 2;
+  return from >= 0 && from < pcm.length ? { pcm, loopStart: from, loopEnd: pcm.length } : { pcm, loopStart: 0, loopEnd: 0 };
+}
+
+/** The first wave a wave list plays: its commands set the length or the speed, a jump first means no wave. */
+function firstWave(b: Uint8Array, m: ManiacsOfNoiseModule, list: number): { start: number; words: number } | null {
+  if (m.layout.version === 'MysteryWorldsEnd') {
+    for (let at = list, g = 0; g < COMMAND_GUARD && at >= 0 && at < b.length; g++, at += 2) {
+      if (b[at] === 0xff) return null;
+      if (b[at] === 0xfe) continue;
+      const entry = MYSTERY_WORLDS_WAVE_TABLE + b[at] * 4;
+      return { words: be16(b, entry), start: m.songs + s16(be16(b, entry + 2)) };
+    }
+    return null;
+  }
+  let words = 0;
+  for (let at = list, g = 0; g < COMMAND_GUARD && at >= 0 && at < b.length; g++, at += 4) {
+    const word = be16(b, at);
+    if (word === 0xffff) return null;
+    if (word === 0xfffd) words = be16(b, at + 2);
+    else if (word !== 0xfffe) return { words, start: m.songs + s16(word) };
+  }
+  return null;
+}
 
 export interface ManiacsOfNoisePlacement {
   voice: number; tick: number;

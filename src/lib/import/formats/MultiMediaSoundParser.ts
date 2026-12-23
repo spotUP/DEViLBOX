@@ -23,6 +23,7 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { decodeMmsCell, encodeMmsCell, MMS_CELL_SIZE } from '@/engine/uade/encoders/MultiMediaSoundEncoder';
 
@@ -38,6 +39,8 @@ const ORDER_LEN_OFFSET = 0x432;
 const ORDER_OFFSET = 0x434;
 const MAX_ORDER = 128;
 const PATTERN_OFFSET = 0x4b8;
+const SAMPLE_INFO_OFFSET = 0x90;
+const SAMPLE_INFO_SIZE = 30;
 const ROWS = 64;
 const CHANNELS = 4;
 const PATTERN_SIZE = ROWS * CHANNELS * 4;
@@ -93,6 +96,24 @@ export function isMultiMediaSoundFormat(buffer: ArrayBuffer | Uint8Array): boole
   return true;
 }
 
+/**
+ * Sample slot `i` (MultiMedia Sound_V1.asm SampleInit and the note start): a 30-byte record from $90 with a 22-byte name,
+ * length in words, volume, repeat start in bytes and repeat length in words. The repeat may lie behind the length: the
+ * data runs on to its end. Null for a slot without data.
+ */
+function readInstrument(buf: Uint8Array, i: number, start: number): InstrumentConfig | null {
+  const record = SAMPLE_INFO_OFFSET + i * SAMPLE_INFO_SIZE;
+  const length = u16BE(buf, record + 22) * 2;
+  const loopStart = u16BE(buf, record + 26), loopBytes = u16BE(buf, record + 28) * 2;
+  const loops = loopBytes > 2;
+  const pcm = buf.slice(start, start + Math.min(u32BE(buf, i * 4), loops ? Math.max(length, loopStart + loopBytes) : length));
+  if (pcm.length === 0) return null;
+  pcm.fill(0, 0, 4); // InstallSamples
+  const name = String.fromCharCode(...buf.subarray(record, record + 22)).split('\0')[0].trimEnd();
+  return createSamplerInstrument(i + 1, name, pcm, Math.min(64, u16BE(buf, record + 24)), AMIGA_RATE_AT_C2,
+    loops ? loopStart : 0, loops ? Math.min(pcm.length, loopStart + loopBytes) : 0);
+}
+
 // ── Main parser ─────────────────────────────────────────────────────────────
 
 /**
@@ -128,8 +149,11 @@ export function parseMultiMediaSoundFile(buffer: ArrayBuffer, filename: string):
   // ── Instruments: one per non-empty sample slot (the first 31 longwords are the sample sizes) ──
 
   const instruments: InstrumentConfig[] = [];
+  let sampleStart = PATTERN_OFFSET + wanted * PATTERN_SIZE;
   for (let i = 0; i < NUM_LONGS; i++) {
-    instruments.push({
+    const inst = readInstrument(buf, i, sampleStart);
+    sampleStart += u32BE(buf, i * 4);
+    instruments.push(inst ?? {
       id: i + 1,
       name: '',
       type: 'synth' as const,

@@ -35,6 +35,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell, ChannelData } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { decodePeterVerswyvelenPackerCell, encodePeterVerswyvelenPackerCell } from '@/engine/uade/encoders/PeterVerswyvelenPackerEncoder';
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -202,6 +203,29 @@ function extractPVPPatterns(
 
 // ── Main parser ─────────────────────────────────────────────────────────────
 
+/**
+ * The 31 samples as the replayer's init finds them (peterverswyvelen.c): packed one after another behind the pattern
+ * data, the first two words of each cleared. Null for a number without a sound.
+ */
+function readSamples(b: Uint8Array, patCount: number, songLen: number): Array<InstrumentConfig | null> {
+  let start = 0x100 + patCount * 2 + songLen * 8 + u16BE(b, 0xfe);
+  return Array.from({ length: NUM_SAMPLES }, (_, i) => {
+    const header = i * 8;
+    const length = u16BE(b, header) * 2;
+    const loopStart = u16BE(b, header + 4) * 2;
+    const loopBytes = u16BE(b, header + 6) * 2;
+    const from = start;
+    start += (length << 16) >> 16; // adda.w: a signed step
+    // A sample with a loop start plays up to its loop end, not its length.
+    const pcm = b.slice(from, from + (loopStart ? loopStart + loopBytes : length));
+    if (length === 0 || pcm.length === 0) return null;
+    pcm.fill(0, 0, 4);
+    const loops = loopBytes > 2 && loopStart < pcm.length;
+    return createSamplerInstrument(i + 1, '', pcm, Math.min(64, u16BE(b, header + 2)), AMIGA_RATE_AT_C2,
+      loops ? loopStart : 0, loops ? Math.min(pcm.length, loopStart + loopBytes) : 0);
+  });
+}
+
 export function parsePeterVerswyvelenPackerFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isPeterVerswyvelenPackerFormat(buf)) throw new Error('Not a Peter Verswyvelen Packer module');
@@ -213,23 +237,8 @@ export function parsePeterVerswyvelenPackerFile(buffer: ArrayBuffer, filename: s
   const patCount = u16BE(buf, 248);
   const songLen = u16BE(buf, 250);
 
-  const instruments: InstrumentConfig[] = [];
-  for (let i = 0; i < NUM_SAMPLES; i++) {
-    const base = i * 8;
-    const length = u16BE(buf, base) * 2;     // length in words → bytes
-    const volume = u16BE(buf, base + 2);
-    if (length > 0) {
-      instruments.push({
-        id: i + 1,
-        name: '',
-        type: 'synth' as const,
-        synthType: 'Synth' as const,
-        effects: [],
-        volume: Math.min(64, volume),
-        pan: 0,
-      } as InstrumentConfig);
-    }
-  }
+  const samples = readSamples(buf, patCount, songLen);
+  const instruments = samples.filter((inst) => inst !== null);
 
   // ── Extract patterns ──────────────────────────────────────────────────────
   let patterns: Pattern[] = [];
@@ -242,10 +251,11 @@ export function parsePeterVerswyvelenPackerFile(buffer: ArrayBuffer, filename: s
     songPositions = extracted.songPositions;
     cellOffsets = extracted.cellOffsets;
 
-    // Ensure we have at least as many instruments as referenced in patterns
-    while (instruments.length < extracted.instrumentCount) {
+    // A number the patterns use without a sample keeps an empty instrument under its own number.
+    for (let id = 1; id <= extracted.instrumentCount; id++) {
+      if (samples[id - 1]) continue;
       instruments.push({
-        id: instruments.length + 1,
+        id,
         name: '',
         type: 'synth' as const,
         synthType: 'Synth' as const,
@@ -254,6 +264,7 @@ export function parsePeterVerswyvelenPackerFile(buffer: ArrayBuffer, filename: s
         pan: 0,
       } as InstrumentConfig);
     }
+    instruments.sort((a, b) => a.id - b.id);
   }
 
   // Fallback: empty pattern if extraction failed

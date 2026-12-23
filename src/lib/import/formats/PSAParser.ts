@@ -22,6 +22,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { PSA_CELL_SIZE, decodePsaCell, encodePsaCell, psaCellRefusal } from './psaGrid';
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -58,6 +59,19 @@ export function isPSAFormat(buffer: ArrayBuffer | Uint8Array): boolean {
 }
 
 // ── Main parser ─────────────────────────────────────────────────────────────
+
+/** The 64-byte instrument record at `o` (professionalsoundartists.c). Null for a record without sample data: pulse-width instruments build their wave while playing. */
+function readInstrument(b: Uint8Array, o: number, id: number): InstrumentConfig | null {
+  const word = (at: number): number => (b[o + at] << 8) | b[o + at + 1];
+  const start = u32BE(b, o), length = word(4) * 2;
+  const pulseWidth = b[o + 0xe] !== 0;
+  if (pulseWidth || length === 0 || start + length > b.length) return null;
+  const loopAt = u32BE(b, o + 6), loopStart = loopAt - start, loopBytes = word(0xa) * 2;
+  const loops = loopAt !== 0 && loopBytes > 2 && loopStart >= 0 && loopStart < length;
+  const name = String.fromCharCode(...b.subarray(o + 0x20, o + 0x40).filter((c) => c >= 0x20 && c < 0x7f)).trimEnd();
+  return createSamplerInstrument(id, name, b.slice(start, start + length), Math.min(64, word(0xc)), AMIGA_RATE_AT_C2,
+    loops ? loopStart : 0, loops ? Math.min(length, loopStart + loopBytes) : 0);
+}
 
 /**
  * Parse a PSA module file into a TrackerSong.
@@ -110,6 +124,7 @@ export function parsePSAFile(buffer: ArrayBuffer, filename: string): TrackerSong
   const instruments: InstrumentConfig[] = Array.from(
     { length: instrumentCount || 1 },
     (_, i) =>
+      readInstrument(buf, u32BE(buf, 40) + (i << 6), i + 1) ??
       ({
         id: i + 1,
         name: '',

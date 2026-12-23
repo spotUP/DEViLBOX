@@ -22,7 +22,9 @@ export function expectPlayerSample(song: TrackerSong, [id, bytes, loopStart, loo
   const inst = samplers(song).find((i) => i.id === id)!;
   expect(inst.name).toBe(name);
   const sample = inst.sample!;
-  const pcm = samplePcm8(sample)!;
+  // pcm8ToWAV puts frames in between for a rate below 8000 Hz; every step-th frame is the file's own.
+  const step = Math.max(1, Math.ceil(8000 / sample.sampleRate!));
+  const pcm = samplePcm8(sample)!.filter((_, i) => i % step === 0);
   expect(createHash('md5').update(new Uint8Array(pcm.buffer, pcm.byteOffset + from, bytes - from)).digest('hex')).toBe(md5);
   expect(sample.loop).toBe(loopBytes > 0);
   if (loopBytes > 0) expect([sample.loopStart, sample.loopEnd]).toEqual([loopStart, loopStart + loopBytes]);
@@ -33,7 +35,8 @@ export function expectPlayerSample(song: TrackerSong, [id, bytes, loopStart, loo
   }
   // Period 428 (grid note 25, C-2) plays the sample at its own rate.
   expect(sample.baseNote).toBe('C3');
-  expect(Math.round(inst.metadata!.modPlayback!.periodMultiplier! / noteToPeriod(25))).toBe(sample.sampleRate);
+  // One Hz of slack: a tuned instrument rounds its rate from the already rounded 8287.
+  expect(Math.abs(inst.metadata!.modPlayback!.periodMultiplier! / noteToPeriod(25) - sample.sampleRate!)).toBeLessThanOrEqual(1);
 }
 
 /** The instrument numbers on the note rows of the grid that have no instrument. */

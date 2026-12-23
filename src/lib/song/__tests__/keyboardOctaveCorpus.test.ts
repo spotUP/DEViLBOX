@@ -179,7 +179,7 @@ peter-verswyvelen/Uncle Tom/zarathrusta title.pvp | 2
 pierre-adane-packer/Ivanhoe_ivanhoe - bonus.pap | 2
 pmd/obj0176-1.pmd | 4
 pretracker/the little things.prt | 3
-professional-sound-artists/test module.psa | 2
+professional-sound-artists/test module.psa | 3
 protracker-iff/rew_vibr.ptm | 4
 protrekkr/devenirunpoulet.ptk | 4
 protrekkr-2/aulral.ptk | 4

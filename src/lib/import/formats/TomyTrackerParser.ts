@@ -20,6 +20,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import { decodeTomyCell, encodeTomyCell, tomyCellRefusal, TOMY_BYTES_PER_CELL } from '@/engine/uade/encoders/TomyTrackerEncoder';
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -95,6 +96,19 @@ export function isTomyTrackerFormat(buffer: ArrayBuffer | Uint8Array): boolean {
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive the module name)
  */
+/** Instrument record `i` and its sample (tomytracker.c tmy_instrument_pcm); null for a record without a sound. */
+function readInstrument(b: Uint8Array, i: number): InstrumentConfig | null {
+  const record = 8 + i * 14;
+  const word = (o: number): number => (b[record + o] << 8) | b[record + o + 1];
+  const start = u32BE(b, record + 2), loopStart = u32BE(b, record + 8) - start, loopBytes = word(12) * 2;
+  const from = u32BE(b, 4) + start;
+  const pcm = b.slice(from, from + word(6) * 2);
+  if (pcm.length === 0) return null;
+  const loops = loopBytes > 2 && loopStart >= 0 && loopStart + loopBytes <= pcm.length;
+  return createSamplerInstrument(i + 1, '', pcm, Math.min(64, word(0)), AMIGA_RATE_AT_C2,
+    loops ? loopStart : 0, loops ? loopStart + loopBytes : 0);
+}
+
 export function parseTomyTrackerFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
 
@@ -126,11 +140,12 @@ export function parseTomyTrackerFile(buffer: ArrayBuffer, filename: string): Tra
 
   const restart = (buf[RESTART_OFFSET] << 8) | buf[RESTART_OFFSET + 1];
 
-  // ── Instrument placeholders (sample editing not yet decoded) ──────────────
+  // ── Instruments ───────────────────────────────────────────────────────────
 
   const instruments: InstrumentConfig[] = Array.from(
     { length: MAX_SAMPLES },
     (_, i) =>
+      readInstrument(buf, i) ??
       ({
         id: i + 1,
         name: '',

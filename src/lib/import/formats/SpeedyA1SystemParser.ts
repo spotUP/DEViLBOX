@@ -16,6 +16,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { speedyA1Encoder } from '@/engine/uade/encoders/SpeedyA1Encoder';
 import { periodToNote } from '@/lib/amiga/periodNotes';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 const NUM_CHANNELS = 4;
 export const SA1_ROWS = 16;
@@ -34,6 +35,8 @@ const FORM_TAG = 0x464f524d;
 const TABLES_TO_FORM = 0x280;
 const MAX_POSITIONS = 512;
 const MAX_SAMPLE = 0x1f;
+/** Five tables of 32 longs: file start, size, data start, one shot length, repeat length. */
+const SAMPLE_TABLE_BYTES = 0x80;
 
 /** The replayer's period table (sa_module.c k_periods): 16 entries per octave, 0 where the number is not a note. */
 export const SA1_PERIODS: readonly number[] = [
@@ -50,19 +53,35 @@ const u16 = (b: Uint8Array, o: number): number => (o >= 0 && o + 2 <= b.length ?
 /** Grid note of a note byte, 0 when the byte plays no note. */
 export const speedyA1GridNote = (byte: number): number => (byte < EFFECT_FIRST ? periodToNote(SA1_PERIODS[byte]) : 0);
 
-/** Check2 of the eagleplayer (sa_module.c find_tables): header tag, order list bounds and the first sample's FORM tag. */
-export function isSpeedyA1Format(buf: Uint8Array): boolean {
-  if (buf.length < PATTERNS_OFFSET || u32(buf, 0) >>> 16 !== 0 || u32(buf, 0xc) !== TAG) return false;
+/** Check2 of the eagleplayer: header tag, order list bounds and the first sample's FORM tag. */
+export const isSpeedyA1Format = (buf: Uint8Array): boolean => findTables(buf) >= 0;
+
+/** File offset of the sample tables (sa_module.c find_tables), -1 for another format. */
+function findTables(buf: Uint8Array): number {
+  if (buf.length < PATTERNS_OFFSET || u32(buf, 0) >>> 16 !== 0 || u32(buf, 0xc) !== TAG) return -1;
   let highest = 0;
   for (let o = ORDER_OFFSET; o < PATTERNS_OFFSET; o += 2) {
     const w = u16(buf, o);
     if (w === ORDER_END) break;
-    if (w > 0xff) return false;
+    if (w > 0xff) return -1;
     highest = Math.max(highest, w);
   }
   let tables = PATTERNS_OFFSET + (highest + 1) * PATTERN_BYTES;
   while (tables + 4 <= buf.length && u32(buf, tables) === 0) tables += 4;
-  return tables + 4 <= buf.length && u32(buf, tables + TABLES_TO_FORM) === FORM_TAG;
+  return tables + 4 <= buf.length && u32(buf, tables + TABLES_TO_FORM) === FORM_TAG ? tables : -1;
+}
+
+/** A sample as a note with an envelope plays it (sa_module.c resolve_sample): one shot part, then the repeat part. */
+function readSample(b: Uint8Array, tables: number, sample: number): InstrumentConfig | null {
+  const entry = (table: number): number => u32(b, tables + table * SAMPLE_TABLE_BYTES + sample * 4);
+  const start = tables + (entry(2) | 0), oneShot = entry(3), repeat = entry(4);
+  const words = ((oneShot + repeat) >>> 1) & 0xffff;
+  const pcm = start >= 0 ? b.slice(start, start + words * 2) : new Uint8Array(0);
+  if (pcm.length === 0) return null;
+  const repeatBytes = ((repeat >>> 1) & 0xffff) * 2;
+  const loops = repeatBytes > 2 && oneShot < pcm.length;
+  return createSamplerInstrument(sample + 1, '', pcm, 64, AMIGA_RATE_AT_C2,
+    loops ? oneShot : 0, loops ? Math.min(pcm.length, oneShot + repeatBytes) : 0);
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -156,7 +175,8 @@ export function parseSpeedyA1File(buffer: ArrayBuffer, filename: string): Tracke
     propagateSharedCells: true,
   } : undefined;
 
-  const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, b) => a - b).map((id) => ({
+  const tables = findTables(buf);
+  const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, b) => a - b).map((id) => readSample(buf, tables, id - 1) ?? ({
     id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig));
 

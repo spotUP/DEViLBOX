@@ -13,7 +13,8 @@ import type { InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { maniacsOfNoiseEncoder } from '@/engine/uade/encoders/ManiacsOfNoiseEncoder';
 import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
-import { buildManiacsOfNoiseGrid, MANIACS_OF_NOISE_ROWS_PER_PATTERN } from './maniacsOfNoiseGrid';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
+import { buildManiacsOfNoiseGrid, maniacsOfNoiseSample, MANIACS_OF_NOISE_ROWS_PER_PATTERN } from './maniacsOfNoiseGrid';
 
 /**
  * Detect Maniacs of Noise format by filename prefix or extension.
@@ -51,9 +52,14 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
     return {
       name: `${moduleName} [Maniacs of Noise]`, format: 'MOD' as TrackerFormat,
       patterns: grid.patterns,
-      instruments: Array.from({ length: Math.max(1, grid.instrumentCount) }, (_, i) => ({
-        id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-      } as InstrumentConfig)),
+      instruments: Array.from({ length: Math.max(1, grid.instrumentCount) }, (_, i) => {
+        const sample = maniacsOfNoiseSample(buf, grid.module, i);
+        // The grid note is the tuned period's pitch, so the sample sounds at its own rate on period 428.
+        if (sample) return createSamplerInstrument(i + 1, '', sample.pcm, 64, AMIGA_RATE_AT_C2, sample.loopStart, sample.loopEnd);
+        return {
+          id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
+        } as InstrumentConfig;
+      }),
       songPositions: grid.patterns.map((_, i) => i), songLength: grid.patterns.length, restartPosition: Math.max(0, grid.loopTick / R),
       numChannels: 4, initialSpeed: 1, initialBPM: 125, linearPeriods: false,
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

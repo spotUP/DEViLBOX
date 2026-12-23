@@ -37,6 +37,7 @@
  */
 
 import { songNameFromFilename } from '@/lib/import/songNameFromFilename';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -109,6 +110,8 @@ function hasBraTable(buf: Uint8Array): boolean {
 // ── Module layout (specialfx.c locate_code / locate_tables) ─────────────────
 
 const OP_BRA_W = 0x6000;
+const OP_BSR_W = 0x6100;
+const OP_LEA_A0 = 0x41f9;
 const OP_LEA_A2 = 0x45f9;
 const OP_LEA_A3 = 0x47f9;
 const OP_LEA_A5 = 0x4bf9;
@@ -166,6 +169,8 @@ export interface SpecialFXModule {
   trackPatternByte: boolean;
   /** Atari ST build: its own track and pattern command bytes (see analyseSpecialFXST). */
   st: boolean;
+  /** Amiga build: file offsets the instruments are found from: the setup and play routines, the driver's code. */
+  code?: { setup: number; play: number; start: number; end: number };
 }
 
 export function analyseSpecialFX(b: Uint8Array): SpecialFXModule | null {
@@ -221,6 +226,7 @@ export function analyseSpecialFX(b: Uint8Array): SpecialFXModule | null {
   }
   return {
     base, songs, patterns, voices, subsongs,
+    code: { setup: braTarget(b, 0), play, start: codeStart, end: hi },
     patternsStartRelative: indexedAddaFollows(b, patternLea + 6, OP_ADDA_W_INDEX_A2),
     patternsPlayRelative: playLea >= 0 && indexedAddaFollows(b, playLea + 6, OP_ADDA_W_INDEX_A3),
     trackPatternByte,
@@ -496,6 +502,116 @@ function walkVoiceST(
   return { notes, end: tick };
 }
 
+// ── Instruments (specialfx.c build_instruments / instrument_get) ────────────
+
+const TAG_FORM = 0x464f524d;
+const TAG_8SVX = 0x38535658;
+const TAG_VHDR = 0x56484452;
+const TAG_BODY = 0x424f4459;
+/** Chunk sizes from this on end the driver's walk. */
+const MAX_CHUNK_SIZE = 0x7ffffff0;
+const MAX_FORM_DEPTH = 8;
+const MAX_SETUP_ENTRIES = 256;
+const RECORD_SIZE = 16;
+
+interface JDInstrument { baseNote: number; sample: number; words: number; repeat: number; repeatWords: number }
+
+/** The setup routine's 8SVX walk. It keeps the last VHDR and BODY: a form it cannot read leaves the previous ones. */
+function formWalker(b: Uint8Array): (form: number, length: number) => Omit<JDInstrument, 'baseNote'> {
+  let vhdr = 0, body = 0;
+  const walk = (from: number, length: number, depth: number): boolean => {
+    let pos = from, left = length, ok = true;
+    while (left > 0 && pos < b.length) {
+      const tag = rd32(b, pos), size = rd32(b, pos + 4), data = pos + 8;
+      if ((depth === 0 && tag !== TAG_FORM) || size >= MAX_CHUNK_SIZE) return false;
+      if (tag === TAG_FORM) {
+        if (depth >= MAX_FORM_DEPTH || rd32(b, data) !== TAG_8SVX) return false;
+        ok = walk(data + 4, size - 4, depth + 1) && ok;
+        if (!ok && depth === 0) return false;
+      } else if (tag === TAG_VHDR) vhdr = data;
+      else if (tag === TAG_BODY) body = data;
+      const advance = ((size + 1) & ~1) + 8;
+      pos += advance;
+      left -= advance;
+    }
+    return ok;
+  };
+  return (form, length) => {
+    walk(form, length, 0);
+    const oneShot = rd32(b, vhdr) & ~1, repeat = rd32(b, vhdr + 4) & ~1;
+    return { sample: body, words: ((oneShot + repeat) >>> 1) & 0xffff, repeat: body + oneShot, repeatWords: (repeat >>> 1) & 0xffff };
+  };
+}
+
+/** Reads the instrument a grid number names (command byte + 1); null where the driver has no sound for it. */
+function specialFXInstruments(b: Uint8Array, m: SpecialFXModule): ((id: number) => InstrumentConfig | null) | null {
+  if (!m.code) return null; // Atari ST build: YM2149 instruments
+  const { play, start, end } = m.code;
+  const addrAt = (o: number): number => (rd32(b, o) - m.base) | 0;
+
+  // [bsr.w] lea list,a0 / lea instruments,a1 / [lea extra,a2]
+  const bsrFirst = rd16(b, m.code.setup) === OP_BSR_W;
+  const setup = m.code.setup + (bsrFirst ? 4 : 0);
+  let list = addrAt(setup + 2);
+  const records = addrAt(setup + 8);
+  const third = rd16(b, setup + 12) === OP_LEA_A2;
+  let extra = third ? addrAt(setup + 14) : 0;
+
+  // The instrument command: lea table,a0 / moveq #0,d0 / move.b (a3)+,d0 / asl.w #4,d0
+  let select = -1;
+  for (let o = (start + 1) & ~1; o + 12 <= end && select < 0; o += 2) {
+    if (rd16(b, o) === OP_LEA_A0 && rd16(b, o + 6) === 0x7000 && rd16(b, o + 8) === 0x101b && rd16(b, o + 10) === 0xe940) select = addrAt(o + 2);
+  }
+  const periodLea = findWord(b, play, play + 0x20, OP_LEA_A5);
+  if (select < 0 || periodLea < 0) return null;
+  const firstPeriod = rd16(b, addrAt(periodLea + 2));
+  if (firstPeriod === 0) return null;
+
+  const walk = formWalker(b);
+  const built: JDInstrument[] = [];
+  while (built.length < MAX_SETUP_ENTRIES) {
+    const step = bsrFirst ? rd16s(b, list) : rd32(b, list) | 0;
+    if (step === 0) break;
+    let form: number, length: number, baseNote: number;
+    if (bsrFirst && third) {
+      form = addrAt(extra) + 8;
+      length = addrAt(extra + 4) - form;
+      extra += 4;
+    } else if (third) {
+      form = extra;
+      length = rd32(b, form + 4) + 8;
+      extra += length;
+    } else {
+      form = list + step;
+      length = (bsrFirst ? rd16s(b, form + 6) : rd32(b, form + 4)) + 8;
+    }
+    if (bsrFirst) { baseNote = rd16s(b, list + 2); list += 6; }
+    else if (third) { baseNote = rd16s(b, records + RECORD_SIZE * built.length); list += 4; }
+    else { baseNote = rd16s(b, list + 4); list += 8; }
+    built.push({ baseNote, ...walk(form, length) });
+  }
+
+  return (id) => {
+    const record = select + RECORD_SIZE * (id - 1);
+    const inst = built[(record - records) / RECORD_SIZE] ?? {
+      baseNote: rd16s(b, record), sample: addrAt(record + 2), words: rd16(b, record + 6),
+      repeat: addrAt(record + 8), repeatWords: rd16(b, record + 12),
+    };
+    const pcm = inst.sample > 0 ? b.slice(inst.sample, inst.sample + inst.words * 2) : new Uint8Array(0);
+    if (pcm.length === 0) return null;
+    const loopStart = inst.repeat - inst.sample;
+    const loops = inst.repeatWords > 1 && loopStart >= 0 && loopStart < pcm.length;
+    // Grid note 1 is note byte 0, which plays entry -baseNote of the semitone period table; C-2 (25) is period 428.
+    const tuning = (428 / firstPeriod) * 2 ** ((24 - inst.baseNote) / 12);
+    const config = createSamplerInstrument(id, '', pcm, 64, Math.round(AMIGA_RATE_AT_C2 * tuning),
+      loops ? loopStart : 0, loops ? Math.min(pcm.length, loopStart + inst.repeatWords * 2) : 0);
+    // A period-played Sampler takes its pitch from periodMultiplier; the sample rate alone does not move it.
+    const modPlayback = config.metadata?.modPlayback;
+    if (modPlayback) modPlayback.periodMultiplier *= tuning;
+    return config;
+  };
+}
+
 const gcd = (a: number, c: number): number => (c === 0 ? a : gcd(c, a % c));
 
 /**
@@ -616,7 +732,8 @@ export function parseSpecialFXFile(buffer: ArrayBuffer, filename: string): Track
     noteBytes,
   } : undefined;
 
-  const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, c) => a - c).map((id) => ({
+  const readInstrument = m && specialFXInstruments(buf, m);
+  const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, c) => a - c).map((id) => readInstrument?.(id) ?? ({
     id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig));
 

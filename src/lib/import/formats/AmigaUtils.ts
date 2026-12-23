@@ -58,8 +58,9 @@ export function pcm8ToWAV(
     const upLen = pcm.length * upsampleFactor;
     const upPcm = new Uint8Array(upLen);
     for (let i = 0; i < pcm.length; i++) {
-      const a = pcm[i];
-      const b = pcm[(i + 1) % pcm.length];
+      // Signed bytes: between -1 (0xff) and 1 lies 0, not 128.
+      const a = (pcm[i] << 24) >> 24;
+      const b = (pcm[(i + 1) % pcm.length] << 24) >> 24;
       for (let k = 0; k < upsampleFactor; k++) {
         upPcm[i * upsampleFactor + k] = Math.round(a + (b - a) * (k / upsampleFactor)) & 0xff;
       }

@@ -1,7 +1,7 @@
 ---
 date: 2026-12-19
 topic: Formats that load with only empty placeholder instruments
-status: audit, nothing here is fixed
+status: audit; 13 of the 21 formats in group A are fixed, see Verdicts
 ---
 # Placeholder instruments
 
@@ -146,3 +146,52 @@ Files:
 - `src/lib/import/formats/SunTronicParser.ts:291, 311, 322, 495`
 - `src/lib/import/formats/ThomasHermannParser.ts:179, 187`
 - `src/lib/import/formats/WallyBebenParser.ts:315, 332, 350`
+
+## Verdicts, batch 1 (2026-12-19, session 0b7c13)
+
+No shared layer could fix several formats: each has its own sample table. Shared parts are `AMIGA_RATE_AT_C2` in `AmigaUtils.ts` and the test helper `src/lib/import/__tests__/helpers/playerInstruments.ts`. Every reader follows the C player in `third-party/nuade/players/<format>/`. The result was compared with a dump from that C code for every song on disk.
+
+| Format | Verdict | Songs compared | Result |
+|---|---|---|---|
+| SynTracker | fixed, fd0b3464d7 | 16 | 16 to 26 samples per song, identical. Synth instruments 1-16 get their 32-byte start wave, looped; the player's wave morph and filter are not in the sample. Only named slots without data stay empty (the message of commit fd0b3464d7 wrongly says synth instruments stay empty). Cell byte 0xFF is the player's COLUMN_KEEP, not a missing instrument. |
+| EMS | fixed, f02b65d43a | 2 | `ballade` 1, `je taime` 6, identical. `perception.ems` is refused as "Not an EMS module", as before (EMSv6). |
+| TME | fixed, be3aaf2bdb | 2 | 7 of 7 in both songs, identical. |
+| ArtAndMagic | fixed, a8fc1d0bd7 | 2 | `agony-level2` 6, `agony-level1` 6, identical except the first bytes of sample 1, where the player's init writes its address table; the reader keeps the file bytes. Level 1 ids 7, 8, 10, 12 and 100 are not selected by the song and are left out. |
+| AProSys | fixed, bf596cca6a | 30 | 0 to 4 samples per song, identical. Most songs use only generated waves; those instruments have no PCM in the file and stay empty. |
+
+Remaining in group A after batch 2: ManiacsOfNoise, MultiMediaSound, PSA, PeterVerswyvelenPacker, Silmarils, SpecialFX, SpeedyA1System, TomyTracker; also the mixed Sound Images.
+
+## Verdicts, batch 2 (2026-12-19, session 0b7c13, agent a1d5be7e)
+
+Expected values come from each player's own C code (`*_instrument_pcm` in third-party/nuade/players/<format>/), dumped to number, bytes, loop and md5.
+
+STATE: committed, not pushed: Anders0land 5be93f8d64, FashionTracker 924f85ce29, ForgottenWorlds 84a28aff2c, JasonBrooke f0ea285cca, LME 5923ac3cc3, MCMD 527fa655a9, MarkII e9e0db59a9, MikeDavies aeff03608e. Not heard by the owner yet.
+
+| Format | Songs compared | Samples per song in the player |
+|---|---|---|
+| Anders0land | 4 | 8, 3, 8, 1. `primemover 07.hot` is a truncated file; missing bytes are zero, as the player pads them. |
+| FashionTracker | 1 | 16 |
+| ForgottenWorlds | 3 | 5, 6, 4 |
+| JasonBrooke | 5 | feud 5, ikari warriors 11 (two copies), pacland 27, world darts 8 |
+| LME | 1 | 2 |
+| MCMD | 5 | samples in the file: 8, 36, 8, 51, 37. An instrument is a sequence that can play several samples; it gets the sample and pitch heard on most ticks (first of equals). That is our choice, not a player fact. `endless piracy crack intro` instrument 7 stays empty: its sample 36 is past the end of the file. |
+| MarkII | 1 | astarrsonix 22 |
+| MikeDavies | 1 | strider 7 |
+
+ManiacsOfNoise is not started. The C reader is `mon_instrument_pcm` (mon_module.c:306); grid number = index + 1, and the grid note already comes from the tuned period, so 8287 Hz at C-2 should be right. The player gives gyroscope 12 samples and unreal flying 17.
+
+## Verdicts, batch 3 (2026-12-23, agent w10inst)
+
+STATE: uncommitted, not heard by the owner. Compared with a native dump of each C player: 387 samples in 52 songs, no difference in bytes, loops or names. MultiMediaSound has no C player; its rows follow the assembly layout. The Special FX pitch per instrument is derived from the player source, not compared with a dump. Found on the way and fixed: `pcm8ToWAV` in `AmigaUtils.ts` interpolated signed bytes as unsigned for rates below 8000 Hz, for every format that uses it.
+
+| Format | Songs | Instruments with a sample |
+|---|---|---|
+| ManiacsOfNoise | 6 | 3, 15, 12, 12, 17, 30 (all used ones) |
+| PeterVerswyvelenPacker | 8 of 12 | 1 to 12. Four songs (ziriax ingame, jingle, level 1, level 2) are refused by the importer and by the C player alike. |
+| PSA | 2 | 5 of 8, 2 of 7. The rest are pulse-width instruments or have no data. |
+| SpeedyA1System | 1 | 10 of 10 |
+| TomyTracker | 2 | 13, 7 of 31 slots |
+| SpecialFX | 32 | every instrument the grid uses. Pitch per instrument from its base note; an instrument with the no-transpose flag still shows transposed notes in the grid. |
+| MultiMediaSound | 1 | 9 of 31 slots |
+
+Left as they are: Silmarils (a script in the song sets the note base, the sample slots and the instrument number; needs `sil_script.c` ported), Sound Images (`parseSoundImagesFile` has no caller, the song comes from the UADE scan), Special FX for the Atari ST (YM2149, no samples).
