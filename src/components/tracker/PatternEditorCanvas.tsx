@@ -53,7 +53,8 @@ import { ChannelVUMeters } from './ChannelVUMeters';
 import { ChannelColorPicker } from './ChannelColorPicker';
 import { ChannelHeaderContextMenu } from './ChannelHeaderContextMenu';
 import { ChannelHeaderButtons } from './ChannelHeaderButtons';
-import { HEADER_LABEL_MIN_PX, FORMAT_HEADER_LABEL_MIN_PX, channelHeaderMinPx, COLLAPSED_CHANNEL_HEADER_MIN_PX } from './channelHeaderFit';
+import { HEADER_LABEL_MIN_PX, FORMAT_HEADER_LABEL_MIN_PX, channelFxChipRoom, channelHeaderMinPx, COLLAPSED_CHANNEL_HEADER_MIN_PX } from './channelHeaderFit';
+import { ChannelFxChip } from './ChannelFxChip';
 import type { ChannelMenuHandlers } from './useChannelMenuItems';
 import { CellContextMenu, useCellContextMenu } from './CellContextMenu';
 import { ParameterEditor } from './ParameterEditor';
@@ -529,6 +530,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Channel role: the mixer's pick, else the classifier's — the same pair the
   // Dub Deck dropdown reads (useSongAutoRoles + channelRoleLabel).
   const mixerChannels = useMixerStore(s => s.channels);
+  // Channels with effects of their own, one character each: their headers hold a chip, and only a change here re-lays the grid.
+  const channelsWithFx = useMixerStore(s => s.channels.map(c => (c.insertEffects.length > 0 ? '1' : '0')).join(''));
   const autoRoles = useSongAutoRoles();
 
   // Use larger sizes on mobile iOS (Canvas2D main-thread path) for finger-friendly targets
@@ -622,7 +625,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // Label-only (synthetic) channels have no buttons to fit.
         headerMinPx: mobileCanvas ? [] : formatChannels.map((ch, i) => {
           const c = ch.isPatternChannel ? pattern?.channels[i] : undefined;
-          return !c ? 0 : c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(FORMAT_HEADER_LABEL_MIN_PX);
+          return !c ? 0 : c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(FORMAT_HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[i] === '1'));
         }),
       });
     }
@@ -686,7 +689,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const fitted = mobileCanvas
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
       : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, ZOOM_MAX_PERCENT / 100,
-          pattern.channels.map(c => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX))),
+          pattern.channels.map((c, i) => (c.collapsed ? COLLAPSED_CHANNEL_HEADER_MIN_PX : channelHeaderMinPx(HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[i] === '1')))),
           MIN_FIT_SCALE, CHANNEL_PAD - MIN_FIT_CHANNEL_PAD, scaleWidths);
     const widths = fitted.widths;
     const offsets: number[] = [];
@@ -701,7 +704,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       fitScale: fitted.scale,
       drawnEffectCols: drawn,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale, foldEffects, openChannel, channelsWithFx]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -3589,6 +3592,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               currentColor={mobileChannel?.color}
               onColorSelect={(color) => setChannelColor(mobileChannelIndex, color)}
             />
+            <ChannelFxChip channelIndex={mobileChannelIndex} />
           </div>
         </div>
       )}
@@ -3720,7 +3724,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                   patternId={pattern?.id ?? ''}
                                   patternLength={pattern?.length ?? 0}
                                   headerWidth={channelWidth}
-                                  labelMinPx={FORMAT_HEADER_LABEL_MIN_PX}
+                                  labelMinPx={FORMAT_HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[idx] === '1')}
                                   automationChannelIndex={channelAutomationPickers ? idx + formatChannelOffset : null}
                                   menuHandlers={channelMenuHandlers}
                                   onColor={(color) => setChannelColor(idx, color)}
@@ -3897,7 +3901,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             patternId={pattern?.id ?? ''}
                             patternLength={pattern?.length ?? 0}
                             headerWidth={channelWidth}
-                            labelMinPx={HEADER_LABEL_MIN_PX}
+                            labelMinPx={HEADER_LABEL_MIN_PX + channelFxChipRoom(channelsWithFx[idx] === '1')}
                             automationChannelIndex={channelAutomationPickers ? idx + formatChannelOffset : null}
                             menuHandlers={channelMenuHandlers}
                             onColor={(color) => setChannelColor(idx, color)}

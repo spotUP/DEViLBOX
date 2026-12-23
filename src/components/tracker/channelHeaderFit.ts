@@ -18,6 +18,10 @@ const HEADER_CHROME_PX = 24;
 export const HEADER_LABEL_MIN_PX = 48;
 /** Label group room in a format header: channel number, a short name, role chip, VU meter. */
 export const FORMAT_HEADER_LABEL_MIN_PX = 72;
+/** Width of the FX chip a header shows while its channel has effects (ChannelFxChip). */
+export const CHANNEL_FX_CHIP_PX = 34;
+/** Room the chip takes in a header, gap included; 0 without effects. */
+export const channelFxChipRoom = (hasEffects: boolean): number => (hasEffects ? CHANNEL_FX_CHIP_PX + CHANNEL_HEADER_BUTTON_GAP_PX : 0);
 /** Buttons a folded header keeps: mute, solo and the menu button holding the rest. */
 const FOLDED_BUTTON_COUNT = 3;
 

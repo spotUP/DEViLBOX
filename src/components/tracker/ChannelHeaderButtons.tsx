@@ -17,6 +17,7 @@ import {
   toggleChannelAutomationParam,
 } from '@hooks/useChannelAutomationParams';
 import { ChannelContextMenu } from './ChannelContextMenu';
+import { ChannelFxChip } from './ChannelFxChip';
 import { ChannelLaneReadout } from './ChannelLaneReadout';
 import { ChannelColorPicker } from './ChannelColorPicker';
 import type { ChannelMenuHandlers } from './useChannelMenuItems';
@@ -34,7 +35,7 @@ export interface ChannelHeaderButtonsProps {
   patternLength: number;
   /** Width of the whole header (px): decides between the button row and the menu button. */
   headerWidth: number;
-  /** Room the label group needs (channel number, VU meter, role chip). */
+  /** Room the label group needs (channel number, VU meter, role chip), FX chip included. */
   labelMinPx: number;
   /** Show the "+" automation lane picker; its channel index is offset for format headers. */
   automationChannelIndex: number | null;
@@ -108,8 +109,13 @@ export const ChannelHeaderButtons: React.FC<ChannelHeaderButtonsProps> = (p) => 
     </button>
   );
   // The channel's lanes by name and value; it gives way (truncates) before the buttons do.
-  const lanes = p.automationChannelIndex !== null && (
-    <ChannelLaneReadout channelIndex={p.automationChannelIndex} patternId={p.patternId || undefined} patternLength={p.patternLength} />
+  const lanes = (
+    <>
+      {p.automationChannelIndex !== null && (
+        <ChannelLaneReadout channelIndex={p.automationChannelIndex} patternId={p.patternId || undefined} patternLength={p.patternLength} />
+      )}
+      <ChannelFxChip channelIndex={p.channelIndex} />
+    </>
   );
   if (!channelHeaderShowsAllButtons(p.headerWidth, p.labelMinPx, p.automationChannelIndex !== null)) {
     return (

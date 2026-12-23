@@ -31,7 +31,7 @@ describe('GoatTracker order matrix', () => {
     expect(src).toMatch(/<SongOrderMatrix/);
     expect(shared).toMatch(/\bhideVUMeters\b/);
     const canvas = readFileSync(resolve(__dirname, '../PatternEditorCanvas.tsx'), 'utf8');
-    expect(canvas).toMatch(/const layoutOut = hideVUMeters \? ownLayoutRef\.current : channelLayout;/);
+    expect(canvas).toMatch(/const layoutOut = hideVUMeters \|\| !paneActive \? ownLayoutRef\.current : channelLayout;/);
     expect(canvas).not.toMatch(/\bchannelLayout\.(scrollLeft|offsets|widths|numChannels) = /);
   });
 
