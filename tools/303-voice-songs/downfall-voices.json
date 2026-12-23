@@ -8,13 +8,16 @@
     "hook": "scratch_021.wav",
     "room": 0.7,
     "samples": [
-      { "name": "scratch_021 dark", "file": "scratch_021.wav", "from": 0, "to": 808, "sound": "dark", "volume": -30 },
-      { "name": "scratch_021 hall", "file": "scratch_021.wav", "from": 0, "to": 808, "sound": "hall", "volume": -30 },
-      { "name": "scratch_022 reversed hall", "file": "scratch_022.wav", "from": 0, "to": 978, "reverse": true, "sound": "hall", "volume": -31 },
-      { "name": "scratch_022 hall", "file": "scratch_022.wav", "from": 0, "to": 978, "sound": "hall", "volume": -31 },
-      { "name": "scratch_020 dark", "file": "scratch_020.wav", "from": 0, "to": 670, "sound": "dark", "volume": -31 },
-      { "name": "scratch_036 phone", "file": "scratch_036.wav", "from": 0, "to": 1580, "sound": "phone", "volume": -33 },
-      { "name": "scratch_027", "file": "scratch_027.wav", "from": 0, "to": 1143, "sound": "room", "volume": -31 }
+      { "name": "scratch_021 dark", "file": "scratch_021.wav", "from": 0, "to": 808, "sound": "dark", "volume": -27 },
+      { "name": "scratch_021 hall", "file": "scratch_021.wav", "from": 0, "to": 808, "sound": "hall", "volume": -27 },
+      { "name": "scratch_022 reversed hall", "file": "scratch_022.wav", "from": 0, "to": 978, "reverse": true, "sound": "hall", "volume": -28 },
+      { "name": "scratch_022 hall", "file": "scratch_022.wav", "from": 0, "to": 978, "sound": "hall", "volume": -28 },
+      { "name": "scratch_020 dark", "file": "scratch_020.wav", "from": 0, "to": 670, "sound": "dark", "volume": -28 },
+      { "name": "scratch_036 phone", "file": "scratch_036.wav", "from": 0, "to": 1580, "sound": "phone", "volume": -30 },
+      { "name": "scratch_027 wash", "file": "scratch_027.wav", "from": 0, "to": 1143, "sound": "wash", "volume": -27 },
+      { "name": "scratch_027 throw", "file": "scratch_027.wav", "from": 0, "to": 1143, "sound": "throw", "volume": -29 },
+      { "name": "scratch_027 ring", "file": "scratch_027.wav", "from": 0, "to": 1143, "sound": "ring", "volume": -28 },
+      { "name": "scratch_027 radio", "file": "scratch_027.wav", "from": 0, "to": 1143, "sound": "radio", "volume": -29 }
     ],
     "lanes": {
       "Voices": [
@@ -43,12 +46,12 @@
         { "at": [92, 10], "play": "scratch_021 dark" }
       ],
       "Scratches": [
-        { "at": [32, 14], "play": "scratch_027", "cut": 8, "pitch": -3 },
-        { "at": [39, 11], "play": "scratch_027", "cut": 7, "pitch": -3, "vol": 44 },
-        { "at": [39, 14], "play": "scratch_027", "cut": 7, "pitch": -5 },
-        { "at": [56, 14], "play": "scratch_027", "cut": 8, "pitch": -3 },
-        { "at": [80, 11], "play": "scratch_027", "cut": 7, "pitch": -3, "vol": 44 },
-        { "at": [80, 14], "play": "scratch_027", "cut": 7, "pitch": -5 }
+        { "at": [32, 14], "play": "scratch_027 wash", "cut": 8, "pitch": -3 },
+        { "at": [39, 11], "play": "scratch_027 throw", "cut": 7, "pitch": -3, "vol": 44 },
+        { "at": [39, 14], "play": "scratch_027 throw", "cut": 7, "pitch": -5 },
+        { "at": [56, 14], "play": "scratch_027 ring", "cut": 8, "pitch": -3 },
+        { "at": [80, 11], "play": "scratch_027 radio", "cut": 7, "pitch": -3, "vol": 44 },
+        { "at": [80, 14], "play": "scratch_027 radio", "cut": 7, "pitch": -5 }
       ]
     }
   }

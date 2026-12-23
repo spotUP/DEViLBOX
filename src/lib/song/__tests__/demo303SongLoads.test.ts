@@ -101,8 +101,10 @@ function placementFaults(voices: Voices, sections: BaseSpec['sections'], bpm: nu
   return faults;
 }
 
-// Kick peak in dBFS through its chain, per kit and drum character: thoughts/spot/303-drums-report.md (offline render).
-const KICK_PEAK: Record<string, number> = { 'TR808/chicago808': -8.7, 'TR808/dubby': -8.8, 'TR909/warehouse': -18.3, 'TR909/dubby': -17.7 };
+// RMS in dBFS of drums plus 303 over the beats where a voice plays, per kit and drum character: tools/303-voice-level-measure.ts
+// (offline render, 2026-12-23). The kick peak was the anchor before; a 909 kick peaks 9.6 dB under an 808 kick while the music is
+// only 3 dB lower, so the voices of the 909 songs came out too low (owner on Downfall: "the voices are a bit too low").
+const MUSIC_RMS: Record<string, number> = { 'TR808/chicago808': -15.4, 'TR808/dubby': -14.0, 'TR909/warehouse': -17.1, 'TR909/dubby': -18.1 };
 const VOICE_SPECS = join(process.cwd(), 'tools/303-voice-songs');
 
 describe('placementFaults', () => {
@@ -132,7 +134,7 @@ describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voic
   const alt = load(`${folder}/${baseSpec.name}.dbx`);
   const samplers = song.instruments.filter((i) => i.synthType === 'Sampler');
   const pcm = (url: string) => decodeWavBytes(new Uint8Array(Buffer.from(url.split(',')[1], 'base64')));
-  const kick = KICK_PEAK[`${baseSpec.kit}/${baseSpec.drums.character}`];
+  const music = MUSIC_RMS[`${baseSpec.kit}/${baseSpec.drums.character}`];
 
   it('places voices and scratches by the guide', () => {
     expect(placementFaults(spec.voices, baseSpec.sections, song.bpm)).toEqual([]);
@@ -182,13 +184,13 @@ describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voic
     }
   });
 
-  it('plays no sample above the kick: peak at the level the module plays it, under the kick of its drum character', () => {
-    expect(kick, `${baseSpec.kit}/${baseSpec.drums.character} has no measured kick peak in this test`).toBeDefined();
+  it('plays every sample at the level of its music: dry peak, as the module plays it, within 5 dB under and 7 dB over the RMS of drums plus 303', () => {
+    expect(music, `${baseSpec.kit}/${baseSpec.drums.character} has no measured music level in this test`).toBeDefined();
     for (const inst of samplers) {
       const peak = pcm(inst.sample!.url!)!.pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
       const db = 20 * Math.log10(peak * samplerSampleGain(inst)) + instrumentOffsetDb('Sampler');
-      expect(db, inst.name).toBeLessThan(kick);
-      expect(db, inst.name).toBeGreaterThan(kick - 12);
+      expect(db, inst.name).toBeLessThan(music + 7);
+      expect(db, inst.name).toBeGreaterThan(music - 5);
     }
   });
 

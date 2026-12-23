@@ -22,7 +22,7 @@ export const VOICE_RATE = 22050;
 export const VOICE_PEAK_DB = -1;
 
 /** One effect chain each: see CHAINS. */
-export type Sound = 'room' | 'dub' | 'phone' | 'hall' | 'dark' | 'ring' | 'phaser' | 'wah' | 'low' | 'mid';
+export type Sound = 'room' | 'dub' | 'phone' | 'hall' | 'dark' | 'ring' | 'phaser' | 'wah' | 'low' | 'mid' | 'throw' | 'wash' | 'flange' | 'chop' | 'radio';
 export interface VoiceSample {
   /** Instrument name: the pack file's own name. */
   name: string;
@@ -135,6 +135,17 @@ const CHAINS: Record<Sound, Array<Step | ((bpm: number) => Step)>> = {
   // Two closed steps of a filter opening; `room` is the open one.
   low: [pass('lowpass', 500, 3), tape(30), room(1.4, 22)],
   mid: [pass('lowpass', 1500, 3), tape(30), room(1.4, 22)],
+  // Added 2026-12-23 (owner: "the samples needs much more effects ... most are dry"). New sounds only: a change to one above changes every song that uses it.
+  // Echo throw: loud dotted-eighth repeats that outlast the word.
+  throw: [pass('highpass', 300), tape(40), echo(0.75, 0.68, 70), room(2, 30)],
+  // Reverb throw: the word disappears into a long bright room.
+  wash: [pass('highpass', 350), tape(30), room(6, 80), pass('lowpass', 4500, 0.7)],
+  // Flanger-like: a slow deep chorus with a short delay, into an eighth echo.
+  flange: [pass('highpass', 250), tape(40), ['Chorus', 85, { frequency: 0.35, delayTime: 2.5, depth: 0.9 }], echo(0.5, 0.35, 30)],
+  // Gate: a deep tremolo at the sixteenth, into a dotted-eighth echo.
+  chop: [pass('highpass', 300), tape(40), (bpm) => ['Tremolo', 100, { frequency: Math.round(100 * bpm / 15) / 100, depth: 0.85 }], echo(0.75, 0.45, 35)],
+  // `phone` with a tail: the telephone band into a dotted-eighth echo and a room.
+  radio: [pass('highpass', 600), ['Distortion', 100, { drive: 0.4, oversample: '2x' }], pass('bandpass', 1800, 1.2), echo(0.75, 0.55, 45), room(1.5, 20)],
 };
 function chain(sound: Sound, id: number, bpm: number): EffectConfig[] {
   return CHAINS[sound].map((step, n) => {
