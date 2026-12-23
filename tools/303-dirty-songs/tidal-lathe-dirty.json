@@ -1,0 +1,155 @@
+{
+  "base": "303-own-songs/tidal-lathe.json",
+  "name": "Tidal Lathe (Dirty)",
+  "id": "own-tidal-lathe-dirty",
+  "title": "Tidal Lathe (Dirty)",
+  "description": "Hypnotic deep acid: one square-wave TB-303 playing a 12-step loop over a four-to-the-floor TR-909, so the line starts a beat earlier in every bar and its single accent walks across the kick, meeting it again every three bars. A rimshot keeps the line's three-beat cycle, a one-note square riff marks where the bar is. Almost nothing changes for long stretches: one knob moves at a time, slowly, and the peak is twelve bars where the filter is finally open. Line, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing. Test version with the dirty drum profile lofiHouse; the 303 lines are the original's.",
+  "drums": {
+    "character": "lofiHouse",
+    "moves": {
+      "Slack water": {
+        "hats": 0.7,
+        "hatsRes": 0.4,
+        "kick": [
+          0.5,
+          0.25
+        ],
+        "dirt": 0.3
+      },
+      "First turn": {
+        "hats": [
+          0.7,
+          0.45
+        ],
+        "hatsRes": 0.4,
+        "kick": [
+          0.25,
+          0.0
+        ],
+        "dirt": [
+          0.3,
+          0.5
+        ]
+      },
+      "Flood": {
+        "hats": [
+          0.45,
+          0.1
+        ],
+        "hatsRes": [
+          0.4,
+          0.1
+        ],
+        "dirt": [
+          0.5,
+          0.8
+        ]
+      },
+      "Eddy": {
+        "hats": [
+          0.3,
+          0.55,
+          0.3
+        ],
+        "hatsRes": 0.45,
+        "wet": [
+          "perc",
+          "snare"
+        ],
+        "dirt": 0.3
+      },
+      "Race": {
+        "hats": [
+          0.3,
+          0.0
+        ],
+        "hatsRes": [
+          0.3,
+          0.05
+        ],
+        "wetFill": [
+          "perc"
+        ],
+        "dirt": [
+          0.5,
+          1
+        ]
+      },
+      "Stand": {
+        "hats": 0.6,
+        "hatsRes": 0.55,
+        "wet": [
+          "snare",
+          "perc"
+        ],
+        "kick": 0.4,
+        "dirt": 0.2
+      },
+      "Spring tide": {
+        "hats": [
+          0.3,
+          0.0,
+          0.2,
+          0.0
+        ],
+        "hatsRes": [
+          0.2,
+          0.05
+        ],
+        "kick": 0.0,
+        "dirt": 1
+      },
+      "Crest": {
+        "hats": 0.0,
+        "wetFill": [
+          "snare"
+        ],
+        "dirt": 1
+      },
+      "Ebb": {
+        "hats": [
+          0.0,
+          0.35
+        ],
+        "perc": [
+          0.0,
+          0.3
+        ],
+        "wet": [
+          "perc"
+        ],
+        "dirt": [
+          1,
+          0.5
+        ]
+      },
+      "Neap": {
+        "hats": 0.5,
+        "hatsRes": 0.45,
+        "wet": [
+          "snare",
+          "perc"
+        ],
+        "dirt": 0.3
+      },
+      "Out": {
+        "hats": [
+          0.5,
+          0.75
+        ],
+        "wet": [
+          "snare",
+          "perc"
+        ],
+        "kick": [
+          0.0,
+          0.5
+        ],
+        "dirt": [
+          0.3,
+          0.1
+        ]
+      }
+    }
+  }
+}

@@ -1,21 +1,24 @@
-"""Check the parts of the 303 demo song specs against the acid rules. Usage: python3 tools/check-303-demo-specs.py [--alt | --own] [spec names]"""
+"""Check the parts of the 303 demo song specs against the acid rules. Usage: python3 tools/check-303-demo-specs.py [--alt | --own | --dirty] [spec names]"""
 import glob, json, os, re, sys
 
-own = '--own' in sys.argv
+dirty = '--dirty' in sys.argv  # tools/303-dirty-songs: each spec is its base with its own fields on top, as the builder reads it
+own = dirty or '--own' in sys.argv
 alt = own or '--alt' in sys.argv
-names = [a for a in sys.argv[1:] if a not in ('--alt', '--own')]
+names = [a for a in sys.argv[1:] if a not in ('--alt', '--own', '--dirty')]
 allowed = set()
 for line in open('thoughts/spot/303-sounds-in-tune.md').read().split('## Do not use')[0].splitlines():
     allowed.update(re.findall(r'[A-Z]\w+/[A-Za-z0-9 \[\]-]+[A-Za-z0-9\]]', line))
-specs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(f"tools/{'303-own-songs' if own else '303-demo-songs-alt' if alt else '303-demo-songs'}/*.json"))}
+specs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(f"tools/{'303-dirty-songs' if dirty else '303-own-songs' if own else '303-demo-songs-alt' if alt else '303-demo-songs'}/*.json"))}
 # Drums: every song but The Birdman picks a character (tools/303-drum-characters.ts) and has drum movement no other 303 song has.
+specs = {name: {**json.load(open('tools/' + spec['base'])), **spec} if 'base' in spec else spec for name, spec in specs.items()}
 characters = set(re.findall(r'^  (\w+): \{\n    mood', open('tools/303-drum-characters.ts').read(), re.M))
 movement = lambda spec: json.dumps(list(spec.get('drums', {}).get('moves', {}).values()))
 movements = {}
-for f in sorted(glob.glob('tools/303-demo-songs/*.json') + glob.glob('tools/303-demo-songs-alt/*.json') + glob.glob('tools/303-own-songs/*.json')):
+for f in sorted(glob.glob('tools/303-demo-songs/*.json') + glob.glob('tools/303-demo-songs-alt/*.json') + glob.glob('tools/303-own-songs/*.json') + glob.glob('tools/303-dirty-songs/*.json')):
     movements.setdefault(movement(json.load(open(f))), []).append(f[6:-5])
 figures, shapes, bad = {}, {}, 0
 for name, spec in specs.items():
+    if dirty: own = '303-own-songs' in spec['base']; alt = own or '303-demo-songs-alt' in spec['base']  # the rules of the base song's folder
     faults, parts = [], spec['parts']
     if len(parts) > 3: faults.append('more than three parts')
     if not alt and not any(p['kind'] == 'bass' for p in parts): faults.append('no bass part')

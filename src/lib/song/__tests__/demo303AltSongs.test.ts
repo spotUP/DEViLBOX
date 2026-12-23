@@ -107,3 +107,40 @@ describe.each(specs)('303 demo song $name', (spec) => {
     }
   });
 });
+
+// The dirty drum test versions (tools/303-dirty-songs, built with --dirty): the base song with other drums only.
+describe('303 songs with dirty drums', () => {
+  const dir = 'tools/303-dirty-songs';
+  const dirty = (existsSync(join(root, dir)) ? readdirSync(join(root, dir)) : []).filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(join(root, dir, f), 'utf8')) as { name: string; base: string; drums: { kits?: Record<string, string> } });
+  const load = (folder: string, name: string) => savedSongToApply(JSON.parse(decompressProject(new Uint8Array(readFileSync(join(root, 'public/data/songs/devilbox', folder, `${name}.dbx`))).buffer)));
+
+  it.each(dirty.map((spec) => [spec.name, spec] as const))('%s keeps the 303s and routes the drums through a group and a parallel send', (_name, spec) => {
+    const base = JSON.parse(readFileSync(join(root, 'tools', spec.base), 'utf8')) as Spec;
+    const was = load(spec.base.startsWith('303-own-songs') ? '303-own' : '', base.name);
+    const song = load('303-dirty', spec.name);
+    const lines = base.lines.length;
+    expect(song.instruments.slice(0, lines)).toEqual(was.instruments.slice(0, lines));
+    expect(song.patterns.length).toBe(was.patterns.length);
+    song.patterns.forEach((pattern, p) => {
+      expect(pattern.channels.slice(0, lines).map((c) => c.rows)).toEqual(was.patterns[p].channels.slice(0, lines).map((c) => c.rows));
+      // The drums play the same steps; only the instrument's chain and the send A column differ.
+      pattern.channels.slice(lines, lines + 4).forEach((channel, lane) => expect(channel.rows.map((r) => r.note)).toEqual(was.patterns[p].channels[lines + lane].rows.map((r) => r.note)));
+    });
+    // Curve and pattern ids carry the song id; the place, target and points are what the player reads.
+    const tb303 = (curves: AutomationCurve[]) => curves.filter((c) => c.parameter.startsWith('tb303.')).map((c) => [c.channelIndex, c.parameter, c.points]);
+    expect(tb303(song.extras!.automation as AutomationCurve[])).toEqual(tb303(was.extras!.automation as AutomationCurve[]));
+    expect(song.extras!.masterEffects).toEqual([]);
+
+    const mixer = song.extras!.mixer as { channels: Array<{ outputGroup?: number; sendLevels?: number[] }>; groups: Array<{ id: number; insertEffects: unknown[] }>; sendBuses: Array<{ effects: unknown[] }> };
+    expect(mixer.groups.map((g) => g.id)).toEqual([1]);
+    expect(mixer.groups[0].insertEffects.length).toBeGreaterThan(1);
+    expect(mixer.sendBuses[0].effects.length).toBeGreaterThan(1);
+    expect(mixer.channels.map((c) => c.outputGroup ?? null)).toEqual([...Array.from({ length: lines }, () => null), 1, 1, 1, 1]);
+    const sends = song.patterns.flatMap((pattern) => pattern.channels[lines].rows.map((r) => (r as { sendA?: number }).sendA)).filter((v) => v !== undefined);
+    expect(new Set(sends).size).toBeGreaterThan(2); // the parallel dirt follows the sections
+    const drums = (s: typeof song) => s.instruments.filter((i) => i.synthType === 'TR909' || i.synthType === 'TR808');
+    expect(drums(song).map((i) => i.effects)).not.toEqual(drums(was).map((i) => i.effects));
+    for (const [lane, kit] of Object.entries(spec.drums.kits ?? {})) expect(drums(song).some((i) => i.synthType === kit && i.name.toLowerCase().includes(lane === 'hats' ? 'hat' : lane))).toBe(true);
+  });
+});

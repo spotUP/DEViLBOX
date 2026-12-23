@@ -1,0 +1,157 @@
+{
+  "base": "303-own-songs/twin-solder.json",
+  "name": "Twin Solder (Dirty)",
+  "id": "own-twin-solder-dirty",
+  "title": "Twin Solder (Dirty)",
+  "description": "Two TB-303s and a shuffled TR-909, nothing else. The low one, a saw, plays a sparse 16-step line in G with a held first note, a slide down from B flat and an accented jump to D. The high one, a square two octaves up, has its own 32-step line that plays in the low one's gaps and meets it on two steps. They take turns alone, answer each other, swap which one is open, and for sixteen bars the high one crowds onto the low one's beats and screams while the low one stays underneath. Both lines, the drums, the arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing. Test version with the dirty drum profile rawChicago808; the 303 lines are the original's.",
+  "drums": {
+    "character": "rawChicago808",
+    "kits": {
+      "kick": "TR808"
+    },
+    "moves": {
+      "Tin": {
+        "hats": 0.6,
+        "hatsRes": 0.3,
+        "kick": [
+          0.35,
+          0.1
+        ],
+        "dirt": 0.3
+      },
+      "Flux": {
+        "hats": [
+          0.6,
+          0.35
+        ],
+        "hatsRes": [
+          0.3,
+          0.15
+        ],
+        "kick": [
+          0.1,
+          0.0
+        ],
+        "dirt": [
+          0.3,
+          0.5
+        ]
+      },
+      "Second iron": {
+        "hats": [
+          0.35,
+          0.15
+        ],
+        "hatsRes": [
+          0.15,
+          0.05
+        ],
+        "dirt": 0.6
+      },
+      "High alone": {
+        "hats": 0.55,
+        "hatsRes": 0.5,
+        "wet": [
+          "perc",
+          "snare"
+        ],
+        "dirt": 0.75
+      },
+      "Joint": {
+        "hats": [
+          0.15,
+          0.0
+        ],
+        "wetFill": [
+          "snare"
+        ],
+        "dirt": [
+          0.75,
+          1
+        ]
+      },
+      "Low alone": {
+        "hats": 0.6,
+        "hatsRes": 0.55,
+        "wet": [
+          "snare"
+        ],
+        "kick": 0.4,
+        "dirt": 0.2
+      },
+      "Bridge": {
+        "hats": [
+          0.3,
+          0.0
+        ],
+        "hatsRes": [
+          0.3,
+          0.05
+        ],
+        "kick": 0.0,
+        "wetFill": [
+          "perc"
+        ],
+        "dirt": [
+          0.2,
+          1
+        ]
+      },
+      "Cold joint": {
+        "hats": 0.65,
+        "hatsRes": 0.6,
+        "wet": [
+          "snare",
+          "perc"
+        ],
+        "dirt": 1
+      },
+      "Weld": {
+        "hats": 0.0,
+        "hatsRes": 0.05,
+        "dirt": 0.4
+      },
+      "Apart": {
+        "hats": [
+          0.0,
+          0.3
+        ],
+        "perc": 0.25,
+        "wet": [
+          "perc"
+        ],
+        "dirt": [
+          0.5,
+          1
+        ]
+      },
+      "Tail": {
+        "hats": [
+          0.3,
+          0.55
+        ],
+        "wet": [
+          "snare"
+        ],
+        "dirt": [
+          1,
+          0.6
+        ]
+      },
+      "Out": {
+        "hats": [
+          0.55,
+          0.7
+        ],
+        "wet": [
+          "snare",
+          "perc"
+        ],
+        "dirt": [
+          0.5,
+          0.1
+        ]
+      }
+    }
+  }
+}

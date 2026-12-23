@@ -23,6 +23,9 @@ const echo = (beats: number, feedback: number, wet: number): Fx => ['FeedbackDel
 const ping = (beats: number, feedback: number, wet: number): Fx => ['PingPongDelay', wet, { beats, feedback }];
 const pan = (frequency: number, depth: number): Fx => ['AutoPanner', 100, { frequency, depth }];
 const comp = (threshold: number, ratio: number, attack: number, release: number): Fx => ['Compressor', 100, { threshold, ratio, attack, release, knee: 6 }];
+const crush = (bits: number, wet = 100): Fx => ['BitCrusher', wet, { bits }];
+const lp = (frequency: number): Fx => ['Filter', 100, { type: 'lowpass', frequency, rolloff: -12, Q: 1, gain: 0 }];
+const tape = (wow: number, flutter: number, saturation: number, toneShift: number): Fx => ['TapeDegradation', 100, { wow, flutter, hiss: 0, dropouts: 0, saturation, toneShift }];
 
 interface Character {
   /** What it is, for the report and the instrument list. */
@@ -30,6 +33,10 @@ interface Character {
   chains: Record<DrumVoice, Fx[]>;
   /** Where the hats and the percussion sit, the channel's pan, -100 left to 100 right; kick and snare stay in the middle. */
   pan: { hats: number; perc: number };
+  /** The dirty profiles only. The insert chain of the mixer group every drum lane plays into: the shared drum bus. */
+  bus?: Fx[];
+  /** The dirty profiles only. Send A's return chain and how much of each lane goes there (0 to 1): distortion beside the drums. */
+  parallel?: { chain: Fx[]; send: Record<DrumLane, number> };
 }
 
 export const DRUM_CHARACTERS: Record<string, Character> = {
@@ -93,6 +100,92 @@ export const DRUM_CHARACTERS: Record<string, Character> = {
     },
     pan: { hats: -15, perc: 22 },
   },
+  // The six profiles of the owner's guide (dirtyhousedrums.txt, Part 7). Each lane has one Compressor, the bus one and
+  // the parallel return one, so the look-ahead is alike on every path and the parallel return does not comb the drums.
+  rawChicago808: {
+    mood: 'Raw Chicago 808: even harmonics and tape on the kick, a driven mid snare, 12-bit hats, one saturated bus',
+    chains: {
+      kick: [cheb(2, 25), sat(45, 7000), eq(2, 0, -2, 80, 3000), dist(0.15), comp(-20, 4, 0.02, 0.1)],
+      snare: [sat(50, 9000), eq(-1, 3, 1, 250, 4000), dist(0.2, 60), comp(-22, 3, 0.01, 0.1)],
+      hats: [crush(12), hp(6000), sat(30, 11000), comp(-28, 2, 0.005, 0.08)],
+      perc: [sat(45, 8000), eq(-2, 2, 0, 300, 4000), comp(-26, 3, 0.01, 0.1)],
+      snareWet: [sat(50, 9000), eq(-1, 3, 1, 250, 4000), dist(0.2, 60), verb(0.4, 14, 0.003), comp(-22, 3, 0.01, 0.1)],
+      percWet: [sat(45, 8000), eq(-2, 2, 0, 300, 4000), echo(0.5, 0.25, 16), comp(-26, 3, 0.01, 0.1)],
+    },
+    pan: { hats: 12, perc: -18 },
+    bus: [sat(25, 12000), comp(-18, 2, 0.03, 0.12)],
+    parallel: { chain: [hp(120), dist(0.5), lp(6000), comp(-24, 4, 0.01, 0.1)], send: { kick: 0.25, snare: 0.5, hats: 0.3, perc: 0.5 } },
+  },
+  chicago909Acid: {
+    mood: 'Chicago 909 Acid: a clipped kick that keeps its click, a bright driven snare, saturated hats, an overdriven bus',
+    chains: {
+      kick: [dist(0.25), eq(1, 1, 0, 90, 2500), comp(-20, 4, 0.02, 0.08)],
+      snare: [sat(55, 11000), eq(-2, 2, 3, 220, 5000), dist(0.3, 70), comp(-22, 3, 0.008, 0.1)],
+      hats: [sat(40, 12000), hp(7000), eq(0, 0, 2, 300, 9000), comp(-28, 2, 0.004, 0.07)],
+      perc: [dist(0.3), eq(-2, 2, 1, 300, 4500), comp(-26, 3, 0.008, 0.1)],
+      snareWet: [sat(55, 11000), eq(-2, 2, 3, 220, 5000), dist(0.3, 70), verb(0.6, 16, 0.004), comp(-22, 3, 0.008, 0.1)],
+      percWet: [dist(0.3), eq(-2, 2, 1, 300, 4500), ping(0.75, 0.3, 18), comp(-26, 3, 0.008, 0.1)],
+    },
+    pan: { hats: -14, perc: 20 },
+    bus: [dist(0.12, 50), eq(1, 0, 1, 100, 6000), comp(-16, 3, 0.03, 0.1)],
+    parallel: { chain: [hp(150), dist(0.7), eq(-6, 3, -3, 250, 4000), comp(-26, 5, 0.005, 0.08)], send: { kick: 0.2, snare: 0.55, hats: 0.35, perc: 0.5 } },
+  },
+  dirtyWarehouse: {
+    mood: 'Dirty Warehouse: a dark tape kick, a boxy clipped snare, 10-bit hats, a hard compressed bus and a big room',
+    chains: {
+      kick: [sat(60, 5000), dist(0.35), eq(3, -1, -3, 70, 2500), hp(30), comp(-18, 5, 0.025, 0.12)],
+      snare: [dist(0.5), eq(-3, 4, -1, 300, 3500), comp(-22, 4, 0.01, 0.12)],
+      hats: [crush(10), hp(4000), lp(9000), comp(-28, 3, 0.005, 0.08)],
+      perc: [crush(12), sat(50, 6000), comp(-26, 3, 0.01, 0.1)],
+      snareWet: [dist(0.5), eq(-3, 4, -1, 300, 3500), verb(1.2, 22, 0.01), comp(-22, 4, 0.01, 0.12)],
+      percWet: [crush(12), sat(50, 6000), echo(0.75, 0.4, 22), comp(-26, 3, 0.01, 0.1)],
+    },
+    pan: { hats: 18, perc: -24 },
+    bus: [sat(40, 8000), eq(1, 0, -2, 100, 5000), comp(-20, 4, 0.02, 0.15)],
+    parallel: { chain: [hp(100), dist(0.85), lp(4000), comp(-28, 6, 0.005, 0.1)], send: { kick: 0.3, snare: 0.6, hats: 0.4, perc: 0.6 } },
+  },
+  hardAcidTechno: {
+    mood: 'Hard Acid Techno: a twice clipped kick with its low end held, odd harmonics on snare and percussion, crushed hats, a clipped bus',
+    chains: {
+      kick: [dist(0.5), cheb(3, 20), eq(1, 2, 0, 80, 2000), hp(32), dist(0.3), comp(-16, 5, 0.012, 0.06)],
+      snare: [dist(0.65), eq(-4, 3, 2, 250, 4500), cheb(3, 30), comp(-20, 4, 0.006, 0.08)],
+      hats: [dist(0.5), hp(6000), crush(12, 50), comp(-26, 3, 0.003, 0.06)],
+      perc: [dist(0.6), cheb(5, 25), eq(-3, 3, 0, 300, 4000), comp(-24, 4, 0.006, 0.08)],
+      snareWet: [dist(0.65), eq(-4, 3, 2, 250, 4500), cheb(3, 30), verb(0.3, 12, 0.002), comp(-20, 4, 0.006, 0.08)],
+      percWet: [dist(0.6), cheb(5, 25), eq(-3, 3, 0, 300, 4000), echo(0.25, 0.35, 15), comp(-24, 4, 0.006, 0.08)],
+    },
+    pan: { hats: -20, perc: 26 },
+    bus: [dist(0.2), comp(-14, 4, 0.02, 0.08)],
+    parallel: { chain: [hp(200), dist(0.95), cheb(4, 40), comp(-28, 6, 0.004, 0.08)], send: { kick: 0.2, snare: 0.6, hats: 0.45, perc: 0.6 } },
+  },
+  lofiHouse: {
+    mood: 'Lo-Fi House: every lane through few bits and a low-pass, as an old sampler, then one wobbling tape for the whole kit',
+    chains: {
+      kick: [crush(12), lp(5000), sat(40, 4000), comp(-20, 3, 0.03, 0.15)],
+      snare: [crush(10), lp(7000), eq(-1, 2, -1, 250, 4000), comp(-22, 3, 0.012, 0.12)],
+      hats: [crush(8), hp(3000), lp(8000), comp(-28, 2, 0.006, 0.08)],
+      perc: [crush(10), lp(6000), sat(35, 6000), comp(-26, 3, 0.012, 0.1)],
+      snareWet: [crush(10), lp(7000), eq(-1, 2, -1, 250, 4000), verb(0.8, 18, 0.006), comp(-22, 3, 0.012, 0.12)],
+      percWet: [crush(10), lp(6000), sat(35, 6000), echo(0.5, 0.3, 18), comp(-26, 3, 0.012, 0.1)],
+    },
+    pan: { hats: 10, perc: -14 },
+    bus: [tape(20, 15, 35, 40), comp(-18, 2.5, 0.03, 0.2)],
+    parallel: { chain: [crush(6), lp(3000), comp(-26, 4, 0.01, 0.12)], send: { kick: 0.15, snare: 0.45, hats: 0.35, perc: 0.45 } },
+  },
+  raw909Jam: {
+    mood: 'Raw 909 Jam: nearly bare lanes with a little tape, the dirt comes from one overdriven mixer bus',
+    chains: {
+      kick: [sat(30, 10000), dist(0.15), comp(-20, 3, 0.03, 0.1)],
+      snare: [sat(35, 12000), eq(0, 1, 2, 220, 5000), comp(-22, 3, 0.01, 0.1)],
+      hats: [sat(25, 14000), hp(6500), comp(-28, 2, 0.005, 0.07)],
+      perc: [sat(35, 10000), comp(-26, 3, 0.01, 0.1)],
+      snareWet: [sat(35, 12000), eq(0, 1, 2, 220, 5000), verb(0.5, 10, 0.003), comp(-22, 3, 0.01, 0.1)],
+      percWet: [sat(35, 10000), echo(0.5, 0.2, 12), comp(-26, 3, 0.01, 0.1)],
+    },
+    pan: { hats: 16, perc: -20 },
+    bus: [dist(0.25), eq(1, 0, 1, 100, 6000), comp(-14, 3, 0.03, 0.1)],
+    parallel: { chain: [hp(100), dist(0.6), comp(-24, 4, 0.01, 0.1)], send: { kick: 0.15, snare: 0.35, hats: 0.2, perc: 0.35 } },
+  },
 };
 
 type Kit = 'TR909' | 'TR808';
@@ -131,6 +224,31 @@ export const DRUM_TRIM: Record<string, Record<Kit, Record<DrumVoice, number>>> =
     TR909: { kick: -13.2, snare: -19.5, hats: -19.2, perc: -17.9, snareWet: -19.4, percWet: -18.3 },
     TR808: { kick: -3.2, snare: -3.3, hats: -7, perc: -3.8, snareWet: -3.3, percWet: -4 },
   },
+  // The six dirty profiles (thoughts/spot/303-drums-report.md, "Dirty drums"), measured 2026-12-23 with the same rule.
+  rawChicago808: {
+    TR909: { kick: -1.3, snare: -18.5, hats: -22.7, perc: -13.2, snareWet: -18.1, percWet: -12.9 },
+    TR808: { kick: -2, snare: 1.3, hats: -12.7, perc: 3, snareWet: 1.6, percWet: 3.2 },
+  },
+  chicago909Acid: {
+    TR909: { kick: -12, snare: -22.4, hats: -24.9, perc: -18, snareWet: -21.9, percWet: -19.4 },
+    TR808: { kick: -11.5, snare: -2.4, hats: -16.1, perc: 0.8, snareWet: -2.1, percWet: 0.6 },
+  },
+  dirtyWarehouse: {
+    TR909: { kick: -13.6, snare: -27.3, hats: -27.2, perc: -13.8, snareWet: -26.2, percWet: -15.6 },
+    TR808: { kick: -14.1, snare: -12.8, hats: -15.8, perc: 4, snareWet: -10.4, percWet: 3.4 },
+  },
+  hardAcidTechno: {
+    TR909: { kick: -11.5, snare: -25.8, hats: -39.8, perc: -21.9, snareWet: -25.5, percWet: -21.7 },
+    TR808: { kick: -12.1, snare: -12.8, hats: -31.8, perc: 0.3, snareWet: -11.9, percWet: -0.1 },
+  },
+  lofiHouse: {
+    TR909: { kick: 0.8, snare: -17.8, hats: -23.4, perc: -14.7, snareWet: -17.3, percWet: -14.4 },
+    TR808: { kick: 2.3, snare: 1.6, hats: -8.8, perc: 2.4, snareWet: 1.7, percWet: 2.6 },
+  },
+  raw909Jam: {
+    TR909: { kick: -1.3, snare: -15.7, hats: -26.8, perc: -14.3, snareWet: -15.5, percWet: -14.2 },
+    TR808: { kick: -1, snare: 1.4, hats: -17.1, perc: 3.1, snareWet: 1.3, percWet: 3.2 },
+  },
 };
 
 /** The chain of one drum voice as the app's effect list; delay times follow the tempo. */
@@ -139,6 +257,38 @@ export function drumChain(character: string, voice: DrumVoice, bpm: number, kit:
   const out: Fx = ['EQ3', 100, { low: trim, mid: trim, high: trim, lowFrequency: 250, highFrequency: 3500 }];
   return [...DRUM_CHARACTERS[character].chains[voice], out].map(([type, wet, { beats, ...parameters }], n) => ({
     id: `${voice}-${n + 1}`, category: 'tonejs', type, enabled: true, wet,
+    parameters: beats === undefined ? parameters : { time: Math.round(Number(beats) * 60000 / bpm) / 1000, ...parameters },
+  } as EffectConfig));
+}
+
+/** Peak in dBFS of each bare lane at instrument volume -10, measured offline: places a lane of the other drum machine at the level of the song's own. */
+const DRUM_BARE_PEAK: Record<Kit, Record<DrumLane, number>> = {
+  TR909: { kick: -7.4, snare: -9.9, hats: -17, perc: -20.4 },
+  TR808: { kick: -8.5, snare: -6.6, hats: -16.1, perc: -2.6 },
+};
+
+/** The trim of a voice that plays `kit` in a song of `songKit` (drums.kits); undefined when the voice has no measured trim. */
+export function laneTrim(character: string, voice: DrumVoice, kit: Kit, songKit: Kit): number | undefined {
+  const trim = DRUM_TRIM[character]?.[kit]?.[voice];
+  const lane = voice.replace('Wet', '') as DrumLane;
+  return trim === undefined || kit === songKit ? trim : Math.round(10 * (trim + DRUM_BARE_PEAK[songKit][lane] - DRUM_BARE_PEAK[kit][lane])) / 10;
+}
+
+/**
+ * dB at the end of a dirty profile's drum group chain and of its parallel chain: the whole kit's peak back at the level
+ * of the song's earlier drums, or lower when its RMS would rise more than 3 dB. Measured on one test song per profile.
+ * shortcut: one number per profile, right only for that song's lanes and levels; measure per song before a profile goes to more songs.
+ */
+const DRUM_BUS_TRIM: Record<string, number> = { rawChicago808: -14.3, chicago909Acid: -14.6, dirtyWarehouse: -14.5, hardAcidTechno: -25.2, lofiHouse: -10, raw909Jam: -10.6 };
+
+/** The insert chain of the drum mixer group ('bus') or of the parallel send return ('parallel') of a dirty profile. */
+export function busChain(character: string, which: 'bus' | 'parallel', bpm: number): EffectConfig[] {
+  const trim = DRUM_BUS_TRIM[character];
+  const list = which === 'bus' ? DRUM_CHARACTERS[character].bus : DRUM_CHARACTERS[character].parallel?.chain;
+  if (trim === undefined || !list) throw new Error(`drum character ${character} has no measured ${which} chain`);
+  const out: Fx = ['EQ3', 100, { low: trim, mid: trim, high: trim, lowFrequency: 250, highFrequency: 3500 }];
+  return [...list, out].map(([type, wet, { beats, ...parameters }], n) => ({
+    id: `drum-${which}-${n + 1}`, category: 'tonejs', type, enabled: true, wet,
     parameters: beats === undefined ? parameters : { time: Math.round(Number(beats) * 60000 / bpm) / 1000, ...parameters },
   } as EffectConfig));
 }

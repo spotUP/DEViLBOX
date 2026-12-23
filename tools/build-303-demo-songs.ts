@@ -21,7 +21,8 @@ import { APP_VERSION } from '../src/constants/version';
 import { compressProject } from '../src/lib/projectCompression';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '../src/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '../src/midi/sysex/TD3PatternTranslator';
-import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, drumChain, type DrumLane, type DrumVoice } from './303-drum-characters';
+import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, busChain, drumChain, laneTrim, type DrumLane, type DrumVoice } from './303-drum-characters';
+import { voiceLanes, type VoiceSpec } from './303-voice-lanes';
 import { harmonyOf, partInstrument, partRows, sectionsOf, voicesOf, writtenRows, type PartSpec } from './303-demo-parts';
 
 type Knob = 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent' | 'volume' | 'delayMix';
@@ -66,7 +67,7 @@ type LaneMove = number | number[];
  * 0.3 is about 4 kHz, 0.5 about 1.4 kHz). hatsRes: that filter's resonance on the hats, 0 to 1. wet: lanes (snare, perc)
  * that play their wet instrument through the section; wetFill: only in its last bar.
  */
-type DrumMove = Partial<Record<DrumLane | 'hatsRes', LaneMove>> & { wet?: DrumLane[]; wetFill?: DrumLane[] };
+type DrumMove = Partial<Record<DrumLane | 'hatsRes', LaneMove>> & { wet?: DrumLane[]; wetFill?: DrumLane[]; dirt?: LaneMove };
 interface Spec {
   name: string;
   id: string;
@@ -82,7 +83,7 @@ interface Spec {
   parts: PartSpec[];
   drumVolume?: number;
   /** One instrument and effect chain per drum lane (303-drum-characters.ts) and its moves, by section name. Left out: one bare drum machine. */
-  drums?: { character: string; moves?: Record<string, DrumMove> };
+  drums?: { character: string; kits?: Partial<Record<DrumLane, 'TR909' | 'TR808'>>; moves?: Record<string, DrumMove> };
   /** Channel volume 0 to 100 of the four drum lanes. */
   drumLevels?: number[];
   /** Ticks (0 to 3, a step has 6) by which every second step of a drum lane comes late. */
@@ -91,10 +92,14 @@ interface Spec {
   /** Up to four lanes (kick, snare, hats, percussion) of 16 steps a bar; a lane repeats over the section. "kkkk/9595" adds a volume 1 to 9 per step. */
   beats: Record<string, string[]>;
   sections: Section[];
+  /** Voice and scratch samples placed by hand (303-voice-lanes.ts). */
+  voices?: VoiceSpec;
 }
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const [SPEC_DIR, SONG_DIR] = process.argv.includes('--own') ? ['tools/303-own-songs', 'devilbox/303-own']
+const [SPEC_DIR, SONG_DIR] = process.argv.includes('--dirty') ? ['tools/303-dirty-songs', 'devilbox/303-dirty']
+  : process.argv.includes('--own') ? ['tools/303-own-songs', 'devilbox/303-own']
+  : process.argv.includes('--voices') ? ['tools/303-voice-songs', 'devilbox/303-alt']
   : process.argv.includes('--alt') ? ['tools/303-demo-songs-alt', 'devilbox/303-alt'] : ['tools/303-demo-songs', 'devilbox'];
 const SPECS = path.join(ROOT, SPEC_DIR);
 const SONGS = path.join(ROOT, 'public/data/songs');
@@ -217,10 +222,16 @@ async function build(spec: Spec): Promise<string> {
   ];
   // The first keeps the drum machine's place after the 303s; the others follow the parts, whose ids stay.
   const voiceId = new Map(drumVoices.map((voice, n) => [voice, n === 0 ? drumId : drumId + spec.parts.length + n]));
+  // A lane may play the other drum machine (drums.kits): its own input level and trim, at the place of the song's kit.
+  const laneKit = (voice: DrumVoice) => spec.drums?.kits?.[voice.replace('Wet', '') as DrumLane] ?? spec.kit;
+  // The shared drum group and the parallel dirt send of a character that has them (mixer groups and send bus A).
+  const dirty = character && DRUM_CHARACTERS[character].bus && DRUM_CHARACTERS[character].parallel ? DRUM_CHARACTERS[character] : undefined;
+  let dirtNow = 1;
   const drums: InstrumentConfig[] = character
     ? drumVoices.map((voice) => ({
-      id: voiceId.get(voice)!, name: `${kitName} ${DRUM_VOICE_NAMES[voice]}`, type: 'synth', synthType: spec.kit, effects: drumChain(character, voice, bpm, spec.kit),
-      volume: Math.round((-10 + DRUM_INPUT[spec.kit][voice.replace('Wet', '') as DrumLane]) * 10) / 10, pan: 0,
+      id: voiceId.get(voice)!, name: `${laneKit(voice) === 'TR909' ? 'TR-909' : 'TR-808'} ${DRUM_VOICE_NAMES[voice]}`, type: 'synth', synthType: laneKit(voice),
+      effects: drumChain(character, voice, bpm, laneKit(voice), laneTrim(character, voice, laneKit(voice), spec.kit)),
+      volume: Math.round((-10 + DRUM_INPUT[laneKit(voice)][voice.replace('Wet', '') as DrumLane]) * 10) / 10, pan: 0,
     }))
     : [{ id: drumId, name: kitName, type: 'synth', synthType: spec.kit, effects: [], volume: spec.drumVolume ?? -10, pan: 0 }];
   // The channel filter of a drum lane (AutomationPlayer "mixer." targets). The filter keeps its place after a stop,
@@ -230,11 +241,12 @@ async function build(spec: Spec): Promise<string> {
   const laneOf = (key: DrumKey) => DRUM_LANE_KEYS.indexOf(key === 'hatsRes' ? 'hats' : key);
   const drumMoved = !character ? [] : (Object.keys(DRUM_TARGET) as DrumKey[]).filter((key) => laneUsed[laneOf(key)]);
   for (const [name, m] of Object.entries(moves)) for (const key of Object.keys(m)) {
-    if (key !== 'wet' && key !== 'wetFill' && !drumMoved.includes(key as DrumKey)) throw new Error(`${spec.name}: drums in "${name}" move "${key}", which is no lane that plays`);
+    if (key !== 'wet' && key !== 'wetFill' && !(key === 'dirt' && dirty) && !drumMoved.includes(key as DrumKey)) throw new Error(`${spec.name}: drums in "${name}" move "${key}", which is no lane that plays`);
   }
   const drumNow = Object.fromEntries(drumMoved.map((key) => [key, key === 'hatsRes' ? 0.05 : 0])) as Record<DrumKey, number>; // 0.05 is the filter's resting Q of 1
 
   const parts = spec.parts.map((part, i) => partInstrument(part, drumId + 1 + i));
+  const voice = spec.voices && voiceLanes(spec.voices, drumId + spec.parts.length + Math.max(1, drumVoices.length), bpm);
   for (const part of spec.parts) for (const name of sectionsOf(part)) if (!spec.sections.some((s) => s.name === name)) throw new Error(`${spec.name}: ${part.sound} names no section "${name}"`);
   const harmonies = lines.map((line) => harmonyOf(line.cells));
   const playing = spec.sections.filter((s) => voicesIn(s).length > 0);
@@ -269,6 +281,15 @@ async function build(spec: Spec): Promise<string> {
       return { knob, points: [] as KnobPoint[], value: (row: number) => from + (end - from) * row / total };
     }));
     const move = moves[section.name] ?? {};
+    // The parallel dirt amount of the section, written as send A values on the drum lanes (the pattern mix column).
+    const dirtTo = move.dirt ?? dirtNow;
+    const dirtValues = Array.isArray(dirtTo) ? dirtTo : [dirtTo, dirtTo];
+    if (dirtValues.length < 2 || dirtValues.some((v) => !(v >= 0 && v <= 1))) throw new Error(`${spec.name}: drums dirt in "${section.name}" is not 0 to 1`);
+    dirtNow = dirtValues[dirtValues.length - 1];
+    const dirtAt = (row: number): number => {
+      const x = Math.min(dirtValues.length - 1, row * (dirtValues.length - 1) / total), n = Math.min(dirtValues.length - 2, Math.floor(x));
+      return dirtValues[n] + (dirtValues[n + 1] - dirtValues[n]) * (x - n);
+    };
     const drumSweeps = drumMoved.map((key) => {
       const to = move[key];
       const values = to === undefined ? [drumNow[key], drumNow[key]] : Array.isArray(to) ? to : [to, to];
@@ -314,7 +335,7 @@ async function build(spec: Spec): Promise<string> {
           const [steps, levels = ''] = ((inFill ? fill : lanes)[lane] ?? '').split('/');
           const step = inFill ? row % 16 : at(row);
           const letter = steps[step % (steps.length || 1)] ?? '-';
-          const drum = DRUM_LETTERS[spec.kit].indexOf(letter);
+          const drum = DRUM_LETTERS[laneKit(DRUM_LANE_KEYS[lane])].indexOf(letter);
           if (drum < 0 && !'-.'.includes(letter)) throw new Error(`${spec.name}: no ${spec.kit} drum "${letter}"`);
           if (drum < 0) return { ...EMPTY };
           const level = Number(levels[step % (levels.length || 1)] ?? 0);
@@ -323,7 +344,7 @@ async function build(spec: Spec): Promise<string> {
           const key = DRUM_LANE_KEYS[lane];
           const wet = (key === 'snare' || key === 'perc') && (move.wet?.includes(key) || (move.wetFill?.includes(key) && at(row) >= total - 16));
           return { ...EMPTY, note: DRUM_C + drum, instrument: voiceId.get(wet ? `${key}Wet` : key) ?? drumId, ...(levels ? { volume: 0x10 + Math.round(level * 64 / 9) } : {}), ...(late ? { effTyp: 0xe, eff: 0xd0 + late } : {}) };
-        }),
+        }).map((cell, row) => (dirty && row % 4 === 0 ? { ...cell, sendA: Math.round(255 * dirty.parallel!.send[DRUM_LANE_KEYS[lane]] * dirtAt(at(row))) } : cell)),
       }));
       spec.parts.forEach((part, n) => {
         const plays = sectionsOf(part).includes(section.name) && (part.play || part.kind !== 'riser' || p === section.bars / 4 - 1);
@@ -332,6 +353,10 @@ async function build(spec: Spec): Promise<string> {
           instrumentId: parts[n].id, color: '#8b5cf6',
           rows: part.play ? writtenRows(part.play[section.name]?.[voice], p, parts[n].id) : plays ? partRows(part, voice, harmony, parts[n].id, voices[0]?.transpose ?? 0) : Array.from({ length: ROWS }, () => ({ ...EMPTY })),
         });
+      });
+      for (const lane of voice?.rows(songPatterns.length) ?? []) channels.push({
+        id: `ch-${channels.length + 1}`, name: lane.name, muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
+        instrumentId: voice!.instruments[0].id, color: '#8b5cf6', rows: lane.rows,
       });
       songPatterns.push({ id, name: `${section.name} ${p + 1}`, length: ROWS, channels });
       // A pattern's first and last row, so the next pattern carries on where this one ends, and the points between.
@@ -364,9 +389,15 @@ async function build(spec: Spec): Promise<string> {
       createdAt: DATE, modifiedAt: DATE, version: '1.0.0',
       description: `${spec.description}${spec.source ? ' Arrangement, drums and all other parts by DEViLBOX, not the record\'s.' : ''}${spec.bpmEstimate ? ' The tempo is an estimate.' : ''}`,
     },
-    bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums[0], ...parts, ...drums.slice(1)],
+    bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums[0], ...parts, ...drums.slice(1), ...(voice?.instruments ?? [])],
     patterns: songPatterns, sequence: songPatterns.map((p) => (p as { id: string }).id), patternOrder: songPatterns.map((_, i) => i),
     automationCurves, masterEffects: [],
+    ...(dirty ? { mixer: {
+      channels: [...lines.map(() => ({})), ...DRUM_LANE_KEYS.map((lane) => ({ outputGroup: 1, sendLevels: [dirty.parallel!.send[lane], 0, 0, 0, 0, 0] }))],
+      groups: [{ id: 1, name: 'Drums', volume: 1, pan: 0, muted: false, soloed: false, insertEffects: busChain(character!, 'bus', bpm) }],
+      sendBuses: [{ name: 'Drum dirt', volume: 1, muted: false, effects: busChain(character!, 'parallel', bpm) }],
+      delayCompensation: false,
+    } } : {}),
   }))));
   return `${file}: ${bars} bars, ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} at ${bpm} BPM, ${automationCurves.length} curves${SONG_DIR !== 'devilbox' ? `, ${Math.round(100 * count.changed / (count.rows || 1))}% of the 303 steps changed, ${count.together} bars with several 303s` : ''}`;
 }
@@ -374,4 +405,9 @@ async function build(spec: Spec): Promise<string> {
 const only = process.argv.indexOf('--only') > 0 ? process.argv[process.argv.indexOf('--only') + 1] : '';
 const files = readdirSync(SPECS).filter((f) => f.endsWith('.json') && f.includes(only)).sort();
 if (files.length === 0) throw new Error(`no spec matches "${only}" in ${SPECS}`);
-for (const f of files) console.log(await build(JSON.parse(readFileSync(path.join(SPECS, f), 'utf8')) as Spec));
+// A spec with "base" (a path under tools/) is that spec with its own fields on top: the same 303 lines, drums and sections.
+const read = (file: string): Spec & { base?: string } => JSON.parse(readFileSync(file, 'utf8'));
+for (const f of files) {
+  const { base, ...own } = read(path.join(SPECS, f));
+  console.log(await build(base ? { ...read(path.join(ROOT, 'tools', base)), ...own } : own));
+}

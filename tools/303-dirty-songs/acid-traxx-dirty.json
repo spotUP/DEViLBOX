@@ -1,0 +1,113 @@
+{
+  "base": "303-demo-songs/acid-traxx.json",
+  "name": "Phuture - Acid Traxx (Dirty)",
+  "id": "acid-traxx-demo-dirty",
+  "title": "Acid Tracks (Dirty)",
+  "description": "The eight-step line, twice a bar, on a stock 303 over a TR-808, with the knobs moving all the way through as on the record: cutoff, resonance, envelope, decay and accent. The knob values are ours, no source gives the record's; levels not measured. Test version with the dirty drum profile chicago909Acid; the 303 lines are the original's.",
+  "drums": {
+    "character": "chicago909Acid",
+    "kits": {
+      "kick": "TR909",
+      "snare": "TR909"
+    },
+    "moves": {
+      "Intro kick": {
+        "kick": [
+          0.4,
+          0.15
+        ],
+        "dirt": 0.3
+      },
+      "Intro hats": {
+        "kick": [
+          0.15,
+          0.0
+        ],
+        "hats": [
+          0.6,
+          0.35
+        ],
+        "dirt": [
+          0.3,
+          0.5
+        ]
+      },
+      "303 enters": {
+        "hats": 0.35,
+        "hatsRes": 0.2,
+        "dirt": 0.6
+      },
+      "Main": {
+        "hats": [
+          0.35,
+          0.1
+        ],
+        "hatsRes": [
+          0.2,
+          0.05
+        ],
+        "dirt": 0.75
+      },
+      "Squelch": {
+        "hats": [
+          0.1,
+          0.3,
+          0.1,
+          0.3
+        ],
+        "perc": 0.3,
+        "dirt": [
+          0.75,
+          1
+        ]
+      },
+      "Break": {
+        "hats": 0.5,
+        "hatsRes": 0.4,
+        "wet": [
+          "snare",
+          "perc"
+        ],
+        "dirt": 0.2
+      },
+      "Rise": {
+        "hats": [
+          0.5,
+          0.0
+        ],
+        "hatsRes": [
+          0.4,
+          0.05
+        ],
+        "perc": [
+          0.3,
+          0.0
+        ],
+        "wetFill": [
+          "snare"
+        ],
+        "dirt": [
+          0.2,
+          1
+        ]
+      },
+      "Peak": {
+        "hats": 0.0,
+        "dirt": 1
+      },
+      "Outro": {
+        "hats": [
+          0.0,
+          0.5
+        ],
+        "wet": [
+          "snare"
+        ],
+        "dirt": [
+          1,
+          0.3
+        ]
+      }
+    }
+  }
+}
