@@ -144,7 +144,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={carrierFreq}
             min={20}
-            max={2000}
+            max={2000} logarithmic
             onChange={(v) => tweak('carrierFreq', v)}
             label="Freq"
             tone="primary"

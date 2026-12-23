@@ -9,7 +9,7 @@ import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixel
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
 import { haptics } from '@/utils/haptics';
-import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
+import { routedParamValue, subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
 import { wakeMaster } from '@engine/audio/masterIdle';
 import { knobKeyStep, roundKnobKeyValue } from './knobKeyStep';
 import { CONTROL_KEYS_ATTR } from '@/lib/keyboard/isTextEntryTarget';
@@ -630,7 +630,14 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     let subscribe = imperativeSubscribe;
     if (!subscribe && paramKey) {
       const key = paramKey;
-      subscribe = (cb) => subscribeToParamLiveValue(key, cb);
+      // The router sends its own 0-1 input. On a logarithmic knob that is not the knob position,
+      // so show the value the route writes, at its place on the knob.
+      subscribe = (cb) => subscribeToParamLiveValue(key, (n) => {
+        const v = logarithmicRef.current ? routedParamValue(key, n) : undefined;
+        if (v === undefined) return cb(n);
+        const shown = Math.max(minRef.current, Math.min(maxRef.current, v));
+        update(logToLinear(shown, minRef.current, maxRef.current), shown);
+      });
     }
     if (!subscribe) return;
     const off = subscribe(update);

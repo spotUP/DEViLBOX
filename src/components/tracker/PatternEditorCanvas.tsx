@@ -44,7 +44,7 @@ import { AutomationParameterPicker } from '../automation/AutomationParameterPick
 import { MacroLanes } from './MacroLanes';
 import { useUIStore } from '@stores/useUIStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
-import { editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { editRowBand, editRowTop, editRowWindow, freeCursorAnchor } from '@/lib/tracker/editRowAnchor';
 import { usePatternEditor } from '@hooks/views/usePatternEditor';
 import { COLLAPSED_CHANNEL_PAD } from '@hooks/views/automationLaneReserve';
 import { buildLanesSnapshot } from '@/lib/automation/laneSnapshot';
@@ -733,6 +733,19 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const referenceHeight = dimensions.height + deckOffset;
   const referenceHeightRef = useRef(referenceHeight);
   referenceHeightRef.current = referenceHeight;
+  // First row shown while the cursor moves freely over the grid (centralise cursor off).
+  const freeTopRowRef = useRef(0);
+  /** The anchor `editRowTop` takes now: the grid's own, or the free cursor's when centralise cursor is off.
+   *  A playing pattern scrolls under a fixed bar, and a format view keeps its centred row. */
+  const gridReferenceHeight = useCallback((): number => {
+    if (isFormatModeRef.current || useUIStore.getState().centraliseCursor) return referenceHeightRef.current;
+    const playing = (useTransportStore.getState().isPlaying && playheadInPane(pane)) || useWasmPositionStore.getState().active;
+    if (playing) return referenceHeightRef.current;
+    const anchor = freeCursorAnchor(
+      paneView(pane).cursor.rowIndex, freeTopRowRef.current, dimensionsRef.current.height, rowHeightRef.current);
+    freeTopRowRef.current = anchor.topRow;
+    return anchor.referenceHeight;
+  }, [pane]);
   const lnwPxRef = useRef(lnwPx);
   fitScaleRef.current = fitScale;
   lnwPxRef.current = lnwPx;
@@ -853,7 +866,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
     // Adjust for scrollY (which is baseY in render)
     // We want to know which row is at relativeY. The currentRow is at centerLineTop.
-    const centerLineTop = editRowTop(dimensions.height, rowHeightRef.current, referenceHeightRef.current);
+    const centerLineTop = editRowTop(dimensions.height, rowHeightRef.current, gridReferenceHeight());
     const rowOffset = Math.floor((relativeY - centerLineTop) / rowHeightRef.current);
     
     const transportState = useTransportStore.getState();
@@ -1816,6 +1829,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       rowHeight:          Math.round((gridRowUnits(getCurrentTheme().layers?.font) ?? 24) * fitScaleRef.current),
       rowHighlightInterval: ui.rowHighlightInterval,
       rowSecondaryHighlightInterval: ui.rowSecondaryHighlightInterval,
+      currentRowHighlight: ui.showCurrentRowHighlight,
       showBeatLabels:     ui.showBeatLabels,
       perChannelRowNumbers,
       noteDisplayOffset:  getTrackerReplayer().getSong()?.noteDisplayOffset ?? 0,
@@ -1924,7 +1938,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     type: 'layout',
     w: Math.max(1, dimensionsRef.current.width),
     h: Math.max(1, dimensionsRef.current.height),
-    referenceH: Math.max(1, referenceHeightRef.current),
+    referenceH: Math.max(1, gridReferenceHeight()),
     dpr: window.devicePixelRatio || 1,
     scale: fitScaleRef.current,
     uiState: snapshotUIRef.current(),
@@ -2478,7 +2492,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           channelIndex: s.cursor.channelIndex,
           columnType:  s.cursor.columnType,
           digitIndex:  s.cursor.digitIndex,
-        }});
+        }, referenceH: Math.max(1, gridReferenceHeight()) });
       }
       if (s.selection !== prev.selection) {
         b.post({ type: 'selection', selection: s.selection ? {
@@ -2503,10 +2517,16 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (s.useHexNumbers !== prev.useHexNumbers || s.blankEmptyCells !== prev.blankEmptyCells
           || s.trackerZoom !== prev.trackerZoom || s.rowHighlightInterval !== prev.rowHighlightInterval
           || s.showBeatLabels !== prev.showBeatLabels
+          || s.centraliseCursor !== prev.centraliseCursor || s.showCurrentRowHighlight !== prev.showCurrentRowHighlight
           || s.showAutomationLanes !== prev.showAutomationLanes || s.showMacroLanes !== prev.showMacroLanes) {
         requestLayoutPost();
       }
     });
+
+    // A free cursor hands the edit row back to the centre while something plays, and takes it again after.
+    const repostAnchor = () => { if (!useUIStore.getState().centraliseCursor) requestLayoutPost(); };
+    const unsubPlaying = useTransportStore.subscribe((s, prev) => { if (s.isPlaying !== prev.isPlaying) repostAnchor(); });
+    const unsubWasmPlaying = useWasmPositionStore.subscribe((s, prev) => { if (s.active !== prev.active) repostAnchor(); });
 
     // Subscribe to settings store
     const unsubSettings = useSettingsStore.subscribe((s, prev) => {
@@ -2527,6 +2547,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       unsubEditor();
       unsubCursor();
       unsubUI();
+      unsubPlaying();
+      unsubWasmPlaying();
       unsubSettings();
       bridge.dispose();
       bridgeRef.current = null;
@@ -2603,6 +2625,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     let prevUIZoom: unknown = null;
     let prevUIFit: unknown = null;
     let prevRecordMode: unknown = null;
+    let prevCentralise: unknown = null;
+    let prevRowBar: unknown = null;
     let needsRender = true; // Force first frame
 
     const tick = (now: number) => {
@@ -2759,6 +2783,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         prevUIHex = uiStore.useHexNumbers; prevUIZoom = uiStore.trackerZoom; prevUIFit = uiStore.trackerScale;
         cachedUI = null; needsRender = true;
       }
+      if (uiStore.centraliseCursor !== prevCentralise || uiStore.showCurrentRowHighlight !== prevRowBar) {
+        prevCentralise = uiStore.centraliseCursor; prevRowBar = uiStore.showCurrentRowHighlight;
+        cachedUI = null; needsRender = true;
+      }
       if (editorState.recordMode !== prevRecordMode) {
         prevRecordMode = editorState.recordMode; cachedUI = null; needsRender = true;
       }
@@ -2786,6 +2814,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (!cachedUI) cachedUI = snapshotUI();
 
       // ── Render ─────────────────────────────────────────────────────
+      renderer.setReferenceHeight(gridReferenceHeight());
       renderer.render({
         patterns: cachedPatterns,
         currentPatternIndex: patIdx,
@@ -3053,7 +3082,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         const cursorRow = paneView(pane).cursor.rowIndex;
         const h = dimensions.height;
         const rh = rowHeightRef.current;
-        const centerLineTop = editRowTop(h, rh, referenceHeightRef.current);
+        const centerLineTop = editRowTop(h, rh, gridReferenceHeight());
         const overlayTop = centerLineTop - cursorRow * rh;
         // Keep the value React renders from in step with what we write here,
         // so a re-render lands on the same pixel instead of snapping back.
@@ -3203,7 +3232,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
       const h = dimensions.height;
       const rh = rowHeightRef.current;
-      const { centerLineTop, topLines } = editRowWindow(h, rh, referenceHeightRef.current);
+      const { centerLineTop, topLines } = editRowWindow(h, rh, gridReferenceHeight());
       const vStart       = currentRow - topLines;
       const baseY        = centerLineTop - topLines * rh - smoothOffset;
       const overlayTop   = centerLineTop - currentRow * rh - smoothOffset;

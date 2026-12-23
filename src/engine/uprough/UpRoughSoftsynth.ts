@@ -56,11 +56,14 @@ export class UpRoughSoftsynth implements DevilboxSynth {
     return v;
   }
 
-  /** Replace voice/params/seed (live edit). A different voice with no params given resets to its defaults. */
-  applyConfig(config: UpRoughSoftsynthConfig): void {
-    this.voiceId = config.voice;
+  /**
+   * Replace voice/params/seed (live edit). A different voice with no params given resets to its defaults.
+   * A knob on an instrument without a stored config sends only `params`: the voice and seed then stay.
+   */
+  applyConfig(config: Partial<UpRoughSoftsynthConfig>): void {
+    this.voiceId = config.voice ?? this.voiceId;
     this.params = { ...config.params };
-    this.seed = config.seed;
+    this.seed = config.seed ?? this.seed;
   }
 
   /** The tracker note (DEViLBOX MIDI, C-4 = 60) as the host's number (C-4 = 48), the only note conversion. */

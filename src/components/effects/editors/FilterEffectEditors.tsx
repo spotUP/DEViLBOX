@@ -58,7 +58,7 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={baseFrequency}
             min={20}
-            max={2000}
+            max={2000} logarithmic
             onChange={(v) => onUpdateParameter('baseFrequency', v)}
             label="Base Freq"
             size="sm"
@@ -243,7 +243,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={lowFrequency}
             min={20}
-            max={1000}
+            max={1000} logarithmic
             onChange={(v) => onUpdateParameter('lowFrequency', v)}
             label="Low Freq"
             size="sm"
@@ -253,7 +253,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={highFrequency}
             min={1000}
-            max={10000}
+            max={10000} logarithmic
             onChange={(v) => onUpdateParameter('highFrequency', v)}
             label="High Freq"
             size="sm"
@@ -321,7 +321,7 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={frequency}
             min={20}
-            max={20000}
+            max={20000} logarithmic
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Frequency"
             tone="primary"
@@ -388,7 +388,7 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={cutoff}
             min={20}
-            max={10000}
+            max={10000} logarithmic
             onChange={(v) => onUpdateParameter('cutoff', v)}
             label="Cutoff"
             tone="primary"
@@ -655,7 +655,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={cutoff}
             min={20}
-            max={20000}
+            max={20000} logarithmic
             onChange={(v) => onUpdateParameter('cutoff', v)}
             label="Cutoff"
             tone="primary"

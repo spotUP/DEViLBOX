@@ -37,7 +37,7 @@ export const SampleAdditiveDialog: React.FC<SampleAdditiveDialogProps> = ({ isOp
         </div>
         <div className="text-[10px] font-mono text-text-muted">Pitch and Envelope</div>
         <div className="flex items-center justify-center gap-6">
-          <Knob label="Pitch" value={opts.pitchHz} min={20} max={2000} defaultValue={DEFAULT_ADDITIVE_SAMPLE.pitchHz}
+          <Knob label="Pitch" value={opts.pitchHz} min={20} max={2000} logarithmic defaultValue={DEFAULT_ADDITIVE_SAMPLE.pitchHz}
             onChange={set('pitchHz')} formatValue={(v) => `${v.toFixed(1)} Hz`} title="Frequency of harmonic 1" />
           <Knob label="Length" value={opts.lengthMs} min={10} max={5000} defaultValue={DEFAULT_ADDITIVE_SAMPLE.lengthMs}
             onChange={set('lengthMs')} formatValue={(v) => `${Math.round(v)} ms`} title="Length of the rendered sample" />

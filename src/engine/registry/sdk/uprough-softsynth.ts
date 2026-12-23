@@ -14,7 +14,7 @@ const descriptor: SynthDescriptor = {
   category: 'native',
   loadMode: 'lazy',
 
-  create: (config) => new UpRoughSoftsynth(config.upRoughSoftsynth || DEFAULT_UPROUGH_SOFTSYNTH),
+  create: (config) => new UpRoughSoftsynth({ ...DEFAULT_UPROUGH_SOFTSYNTH, ...config.upRoughSoftsynth }),
 
   parameters: [
     {

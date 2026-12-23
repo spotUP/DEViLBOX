@@ -420,7 +420,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
         ))}
         <div className="flex items-center gap-2 ml-4">
           <span className="text-[10px] text-text-muted">Cutoff:</span>
-          <Knob value={cutoff} min={MIN_FREQ} max={MAX_FREQ} step={1} onChange={handleCutoffChange} size="sm" hideValue />
+          <Knob value={cutoff} min={MIN_FREQ} max={MAX_FREQ} logarithmic step={1} onChange={handleCutoffChange} size="sm" hideValue />
           <span className="text-[10px] font-mono text-accent-primary w-14 text-right">
             {cutoff >= 1000 ? `${(cutoff / 1000).toFixed(1)} kHz` : `${cutoff} Hz`}
           </span>

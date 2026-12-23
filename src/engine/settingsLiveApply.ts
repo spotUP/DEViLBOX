@@ -58,7 +58,7 @@ const defaultDeps: LiveApplyDeps = {
   restart: async () => {
     const transport = useTransportStore.getState();
     transport.stop();
-    await transport.play();
+    await transport.play({ countIn: false });
   },
 };
 

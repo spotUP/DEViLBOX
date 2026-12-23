@@ -157,6 +157,8 @@ export interface UIStateSnapshot {
   rowHeight: number;           // Derived from trackerZoom (80-200%)
   rowHighlightInterval: number; // Every N rows gets a highlight color
   rowSecondaryHighlightInterval: number; // Every M rows gets a stronger highlight (bar lines)
+  /** Draw the bar on the current row (absent = drawn). */
+  currentRowHighlight?: boolean;
   showBeatLabels: boolean;     // Show beat.tick format in line number gutter
   /** Also draw the row number at each channel's left edge (format ui perChannelRowNumbers). */
   perChannelRowNumbers?: boolean;
@@ -255,7 +257,8 @@ export type TrackerWorkerMsg =
       awaitLayout?: boolean;
     }
   | { type: 'scroll'; x: number }
-  | { type: 'cursor'; cursor: CursorSnapshot }
+  /** `referenceH`: where the edit row sits when the cursor moves over the grid (freeCursorAnchor); absent = unchanged. */
+  | { type: 'cursor'; cursor: CursorSnapshot; referenceH?: number }
   | { type: 'selection'; selection: SelectionSnapshot | null }
   | {
       type: 'playback';

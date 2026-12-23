@@ -138,6 +138,8 @@ interface UIStore {
   showBeatLabels: boolean; // Show beat.tick labels alongside row numbers
   chordEntryMode: boolean; // Chord entry: spread notes across channels
   blankEmptyCells: boolean; // Hide ---, .., ... etc. for clean pattern view
+  centraliseCursor: boolean; // Keep the cursor row in the middle of the pattern grid; off = the cursor moves and the grid scrolls at its edges
+  showCurrentRowHighlight: boolean; // Draw the bar on the current row
 
   // Responsive layout state
   knobPanelCollapsed: boolean;
@@ -247,6 +249,8 @@ interface UIStore {
   toggleBeatLabels: () => void;
   toggleChordEntryMode: () => void;
   setBlankEmptyCells: (blank: boolean) => void;
+  setCentraliseCursor: (on: boolean) => void;
+  setShowCurrentRowHighlight: (on: boolean) => void;
   setStatusMessage: (msg: string, carry?: boolean, timeout?: number) => void;
 
   // Responsive layout actions
@@ -374,6 +378,8 @@ export const useUIStore = create<UIStore>()(
       showBeatLabels: false, // Beat labels off by default
       chordEntryMode: false, // Chord entry off by default
       blankEmptyCells: false, // Show ---, .., ... by default
+      centraliseCursor: true,
+      showCurrentRowHighlight: true,
 
       // Responsive layout state (default to expanded/visible)
       knobPanelCollapsed: true, // TB-303 panel ALWAYS collapsed by default
@@ -588,6 +594,16 @@ export const useUIStore = create<UIStore>()(
       setBlankEmptyCells: (blank) =>
         set((state) => {
           state.blankEmptyCells = blank;
+        }),
+
+      setCentraliseCursor: (on) =>
+        set((state) => {
+          state.centraliseCursor = on;
+        }),
+
+      setShowCurrentRowHighlight: (on) =>
+        set((state) => {
+          state.showCurrentRowHighlight = on;
         }),
 
       setStatusMessage: (msg, carry = false, timeout = 2000) =>
@@ -1007,6 +1023,8 @@ export const useUIStore = create<UIStore>()(
         showBeatLabels: state.showBeatLabels,
         chordEntryMode: state.chordEntryMode,
         blankEmptyCells: state.blankEmptyCells,
+        centraliseCursor: state.centraliseCursor,
+        showCurrentRowHighlight: state.showCurrentRowHighlight,
         performanceQuality: state.performanceQuality,
         scratchEnabled: state.scratchEnabled,
         scratchAcceleration: state.scratchAcceleration,

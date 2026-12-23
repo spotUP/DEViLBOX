@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cellGlows, columnBarRow, createGlowClock, editBarRow, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
+import { cellGlows, columnBarRow, createGlowClock, editBarRow, editRowTop, editRowWindow, freeCursorAnchor, glowTextColor, noteGlow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -20,6 +20,24 @@ describe('editRowTop', () => {
   it('pins the row to the bottom edge once the deck reaches it', () => {
     expect(editRowTop(200, ROW_H, 600)).toBe(200 - ROW_H);
     expect(editRowTop(60, ROW_H, 1000)).toBe(60 - ROW_H);
+  });
+});
+
+describe('freeCursorAnchor (centralise cursor off)', () => {
+  it('moves the cursor row over a still grid and scrolls only at the edges', () => {
+    const H = 10 * ROW_H;
+    let top = 0;
+    const move = (row: number) => {
+      const a = freeCursorAnchor(row, top, H, ROW_H);
+      top = a.topRow;
+      return { top, y: editRowTop(H, ROW_H, a.referenceHeight) };
+    };
+    expect(move(0)).toEqual({ top: 0, y: 0 });
+    expect(move(5)).toEqual({ top: 0, y: 5 * ROW_H });
+    expect(move(9)).toEqual({ top: 0, y: 9 * ROW_H });
+    expect(move(10)).toEqual({ top: 1, y: 9 * ROW_H });
+    expect(move(4)).toEqual({ top: 1, y: 3 * ROW_H });
+    expect(move(0)).toEqual({ top: 0, y: 0 });
   });
 });
 

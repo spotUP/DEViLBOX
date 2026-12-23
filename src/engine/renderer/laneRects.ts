@@ -4,7 +4,7 @@
  * value scale (left edge 0, right edge the maximum). The chosen lane is a soft fill with an edge
  * line; the other moving lanes are thin lines. Held lanes never reach here (laneSnapshot.ts).
  */
-import type { ChannelLanesSnapshot, LaneSnapshot } from './worker-types';
+import type { ChannelLanesSnapshot, LaneSnapshot, TrackerLanesSnapshot } from './worker-types';
 
 /** Fill of the chosen lane: weak enough that note text over it keeps its contrast in every theme. */
 export const LANE_FILL_ALPHA = 0.13;
@@ -49,6 +49,15 @@ function laneRects(
     sink(x0 + Math.min(xa, xb), y0, Math.max(1, Math.abs(xb - xa)), hj, lane, lineAlpha);
   }
 }
+
+/**
+ * Whether channel `ch` shows lanes: its ground is then neutral (no channel colour, accent or part
+ * tint), so the lane colours are the only colour behind the notes. The channel header keeps its colour.
+ */
+export const drawsLanes = (
+  lanes: TrackerLanesSnapshot | null | undefined, patternId: string, ch: number,
+  channel: { collapsed?: boolean; rowTops?: number[] } | undefined,
+): boolean => !!lanes?.[patternId]?.[ch] && !channel?.collapsed && !channel?.rowTops;
 
 /**
  * Rectangles of the lanes of `row` in a channel at x..x+w, cell top y, height h. `alpha` is the

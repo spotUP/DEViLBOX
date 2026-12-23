@@ -1,0 +1,406 @@
+/**
+ * Knob pages for the synths that had none (NKS-ALL-SYNTHS step 2).
+ *
+ * Every row names a parameter its synth reads; __tests__/everySynthHasAKnobPage.test.ts checks each one against the
+ * engine's own table (the shipped wasm where there is one). The first rows are the most useful ones: filter, envelope,
+ * level. A synth whose ids had no route also gets its routes from the same rows (STANDALONE_ROUTES), so the range on
+ * the page and the range sent to the engine cannot differ.
+ */
+import type { SynthType } from '@typedefs/instrument';
+import type { NKSParameter } from './types';
+import { NKSParameterType, NKSSection } from './types';
+import { MINITONE303_PARAMS, MINITONE303_WAVES } from '@/engine/minitone303/miniTone303Params';
+import { ATEK303_PARAMS } from '@/engine/atek303/atek303Params';
+import { DFD_ACID_CHOICES, DFD_ACID_LIVE_PARAMS } from '@/engine/dfd-acid/dfdAcidParams';
+import { REBIRTH_808_LAYOUT, REBIRTH_909_LAYOUT, drumParamKey, type DrumKitLayout } from '@/engine/rebirthdrums/rebirthDrumLayout';
+import { INSERT_PARAMS } from '@/engine/uprough/effects/insertEffects';
+import { HELM_PARAMETER_ORDER } from '@/lib/helmPresetLoader';
+
+const { SYNTHESIS, FILTER, ENVELOPE, LFO, EFFECTS, MODULATION, SEQUENCER, MIXER, OUTPUT } = NKSSection;
+
+interface Row {
+  /** Parameter key inside the synth; the page id is `<prefix>.<key>`. */
+  key: string | number;
+  name: string;
+  section: NKSSection;
+  def: number;
+  min: number;
+  max: number;
+  /** Whole numbers only. */
+  whole?: boolean;
+  /** Choice names, in order from min. */
+  choices?: readonly string[];
+  /** The engine takes the page value divided by this (VL-1 choices are 0, 0.1, 0.2 ...). */
+  divide?: number;
+}
+
+type RowTuple = [key: string | number, name: string, def: number, min?: number, max?: number];
+
+/** Continuous knobs of one section; the range is `lo..hi` where a row gives none. */
+const knobs = (section: NKSSection, lo: number, hi: number, rows: RowTuple[]): Row[] =>
+  rows.map(([key, name, def, min = lo, max = hi]) => ({ key, name, section, def, min, max }));
+const whole = (section: NKSSection, rows: Array<[key: string | number, name: string, def: number, min: number, max: number]>): Row[] =>
+  rows.map(([key, name, def, min, max]) => ({ key, name, section, def, min, max, whole: true }));
+const choice = (section: NKSSection, key: string, name: string, def: number, choices: readonly string[], divide?: number): Row =>
+  ({ key, name, section, def, min: 0, max: choices.length - 1, whole: true, choices, divide });
+
+const OFF_ON = ['Off', 'On'] as const;
+/** The usual controller numbers, for the first row of a page that has the name. */
+const CC: Record<string, number> = { cutoff: 74, resonance: 71, attack: 73, release: 72, volume: 7 };
+
+function page(prefix: string, rows: Row[]): NKSParameter[] {
+  return rows.map((r, i) => ({
+    id: `${prefix}.${r.key}`,
+    name: r.name,
+    section: r.section,
+    type: !r.whole ? NKSParameterType.FLOAT
+      : !r.choices ? NKSParameterType.INT
+        : r.choices === OFF_ON ? NKSParameterType.BOOLEAN : NKSParameterType.SELECTOR,
+    min: r.min,
+    max: r.max,
+    defaultValue: r.def,
+    ...(r.choices ? { valueStrings: [...r.choices] } : {}),
+    page: Math.floor(i / 8),
+    index: i % 8,
+    ...(CC[r.name.toLowerCase()] !== undefined ? { ccNumber: CC[r.name.toLowerCase()] } : {}),
+    isAutomatable: true,
+  }));
+}
+
+// ── Engines with a parameter table in TypeScript ─────────────────────────────
+
+interface TableParam { id: string; label: string; lo: number; hi: number; def: number; steps: number }
+
+/** Rows for a whole table: the ids in `order` first, each in its section, then the rest as effects. */
+function tableRows(table: readonly TableParam[], order: Array<[NKSSection, string[]]>, choicesOf: (id: string) => readonly string[] | undefined): Row[] {
+  const sections = new Map(order.flatMap(([section, ids]) => ids.map((id) => [id, section] as const)));
+  const rank = [...sections.keys()];
+  const at = (id: string) => (sections.has(id) ? rank.indexOf(id) : rank.length);
+  return [...table].sort((a, b) => at(a.id) - at(b.id)).map((p) => ({
+    key: p.id, name: p.label, section: sections.get(p.id) ?? EFFECTS, def: p.def, min: p.lo, max: p.hi,
+    whole: p.steps > 0, choices: p.steps === 2 && !choicesOf(p.id) ? OFF_ON : choicesOf(p.id),
+  }));
+}
+
+const MINITONE303_ROWS = tableRows(MINITONE303_PARAMS, [
+  [FILTER, ['cutoff', 'resonance', 'envMod']], [ENVELOPE, ['decay', 'accent']], [SYNTHESIS, ['wave']], [EFFECTS, ['drive']],
+  [SYNTHESIS, ['pulseWidth']], [ENVELOPE, ['attack', 'ampDecay', 'sustain', 'release']], [SYNTHESIS, ['glide', 'legato']],
+], (id) => (id === 'wave' ? MINITONE303_WAVES : undefined));
+
+const ATEK303_ROWS = tableRows(ATEK303_PARAMS, [
+  [FILTER, ['cutoff', 'resonance', 'envMod']], [ENVELOPE, ['decay', 'accent']], [SYNTHESIS, ['tuning', 'wave']], [EFFECTS, ['drive']],
+  [SYNTHESIS, ['pulseWidth', 'squareDroop', 'sawReset', 'sawDroop']], [FILTER, ['filterDrive']],
+  [SYNTHESIS, ['slideTime', 'autoLegato', 'otaSaturation', 'outputSaturation', 'drift', 'unit']],
+], (id) => ATEK303_PARAMS.find((p) => p.id === id)?.choices);
+
+const DFD_ACID_ROWS = tableRows(DFD_ACID_LIVE_PARAMS, [
+  [FILTER, ['cutoff', 'res', 'envmod']], [ENVELOPE, ['decay', 'accent', 'vcadecay']], [EFFECTS, ['drive']], [OUTPUT, ['volume']],
+  [SYNTHESIS, ['wave', 'pw', 'sub', 'noise', 'tune', 'oct', 'glide', 'voice', 'detune', 'pdrop', 'pdec']],
+  [EFFECTS, ['drive2', 'tone', 'fold', 'growl', 'vowel', 'width']],
+], (id) => DFD_ACID_CHOICES[id]);
+
+const drumRows = (kit: DrumKitLayout): Row[] => kit.groups.flatMap((g) => g.knobs.map((k): Row => ({
+  key: drumParamKey(g.id, k.key), name: `${g.label} ${k.label}`, section: /level$/i.test(k.key) ? MIXER : /decay|attack/i.test(k.key) ? ENVELOPE : SYNTHESIS,
+  def: k.def, min: 0, max: 1, ...(k.switchLabels ? { whole: true, choices: k.switchLabels } : {}),
+})));
+
+/** The effect knobs every Up Rough voice has. The other parameters differ per voice, so a page per type cannot name them. */
+const SOFTSYNTH_ROWS: Row[] = INSERT_PARAMS.map((p) => ({
+  key: p.key, name: p.label, section: EFFECTS, def: p.default, min: p.min ?? 0, max: p.max ?? (p.options ? p.options.length - 1 : 1),
+  whole: p.type !== 'knob', choices: p.type === 'toggle' ? OFF_ON : p.options?.map((o) => o.label),
+}));
+
+// ── Engines whose table is inside the wasm (the key is the table index) ──────
+
+const FM1DUB_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 100, [[12, 'Cutoff', 45], [38, 'Resonance', 0, -50, 50], [39, 'Envelope Amount', 0, -50, 50]]),
+  ...knobs(ENVELOPE, 0, 100, [[13, 'Decay', 35]]),
+  ...knobs(MIXER, 0, 100, [[0, 'Chord', 70], [1, 'Pings', 35], [2, 'Bass', 60], [3, 'Drums', 65]]),
+  ...knobs(EFFECTS, 0, 100, [[8, 'Echo', 55], [11, 'Echo Feedback', 60], [118, 'Echo Tone', 50], [10, 'Reverb', 35], [31, 'Reverb Size', 55], [30, 'Duck', 50], [119, 'Width', 50], [226, 'DJ Filter', 0, -50, 50]]),
+  ...knobs(SEQUENCER, 0, 100, [[4, 'Density', 30], [5, 'Vary', 82], [7, 'Hits', 50], [15, 'Motion', 50], [26, 'Swing', 10]]),
+  ...knobs(MIXER, 0, 100, [[27, 'Hats', 50], [29, 'Crackle', 35], [32, 'Cloud', 30]]),
+  ...knobs(ENVELOPE, 0, 100, [[36, 'Attack', 0], [42, 'Ping Length', 0, -50, 50]]),
+  ...knobs(SYNTHESIS, 0, 100, [[14, 'Ping Tone', 40], [37, 'Colour', 0, -50, 50], [40, 'Tone', 0, -50, 50], [41, 'Ratio', 0, -50, 50], [47, 'Glide', 0, -50, 50], [25, 'Fifth', 20]]),
+  ...whole(SYNTHESIS, [[22, 'Chord Voice', 0, 0, 6], [33, 'Ping Voice', 0, 0, 4], [34, 'Bass Voice', 0, 0, 4], [35, 'Drum Kit', 0, 0, 4], [21, 'Ping Octave', 0, -2, 2], [23, 'Bass Octave', 0, -1, 1], [16, 'Tune', 0, -50, 50]]),
+  ...whole(SEQUENCER, [[18, 'Tempo', 122, 40, 160], [19, 'Root', 5, 0, 11], [20, 'Mode', 1, 0, 12], [24, 'Groove', 1, 0, 9], [28, 'Stabs', 3, 1, 9], [6, 'Change', 4, 0, 6]]),
+  ...whole(EFFECTS, [[9, 'Echo Time', 1, 0, 5]]),
+];
+
+const FM1AMB_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 100, [[12, 'Bright', 40]]),
+  ...knobs(ENVELOPE, 0, 100, [[13, 'Swell', 60]]),
+  ...knobs(MIXER, 0, 100, [[0, 'Pad', 60], [1, 'Bells', 65], [2, 'Bass', 45], [3, 'Pulse', 40]]),
+  ...knobs(EFFECTS, 0, 100, [[8, 'Echo', 45], [10, 'Reverb', 65], [11, 'Reverb Size', 80]]),
+  ...knobs(SEQUENCER, 0, 100, [[4, 'Density', 40], [5, 'Evolve', 35], [7, 'Hits', 35], [15, 'Motion', 50], [26, 'Swing', 0]]),
+  ...knobs(MIXER, 0, 100, [[27, 'Hats', 50]]),
+  ...knobs(SYNTHESIS, 0, 100, [[6, 'Drift', 25], [14, 'Bell Tone', 50], [24, 'Glide', 20], [25, 'Fifth', 35]]),
+  ...whole(SYNTHESIS, [[22, 'Pad Tone', 0, 0, 1], [21, 'Bell Octave', 0, -2, 2], [23, 'Bass Octave', 0, -1, 1], [16, 'Tune', 0, -50, 50]]),
+  ...whole(SEQUENCER, [[18, 'Tempo', 72, 30, 120], [19, 'Root', 2, 0, 11], [20, 'Mode', 1, 0, 7]]),
+  ...whole(EFFECTS, [[9, 'Echo Time', 3, 0, 5]]),
+];
+
+const KWASUB_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 127, [[27, 'Cutoff', 90], [28, 'Resonance', 15], [30, 'Filter Envelope Amount', 0, -64, 63], [29, 'Filter Drive', 0]]),
+  ...knobs(ENVELOPE, 0, 127, [[33, 'Attack', 0], [34, 'Decay', 70], [35, 'Sustain', 127], [36, 'Release', 40]]),
+  ...knobs(MIXER, 0, 127, [[1, 'Oscillator A Level', 100], [9, 'Oscillator B Level', 100], [18, 'Sub Level', 0], [20, 'Noise Level', 0]]),
+  ...knobs(OUTPUT, 0, 127, [[98, 'Master Output', 90], [97, 'Sub Boost', 0], [96, 'Master Glue', 30]]),
+  ...knobs(EFFECTS, 0, 127, [[77, 'Saturation Amount', 40]]),
+  ...knobs(ENVELOPE, 0, 127, [[37, 'Filter Attack', 0], [38, 'Filter Decay', 70], [39, 'Filter Sustain', 64], [40, 'Filter Release', 40]]),
+  ...whole(FILTER, [[26, 'Filter Type', 0, 0, 6]]),
+  ...knobs(FILTER, 0, 127, [[31, 'Key Track', 64], [32, 'Velocity', 0]]),
+  ...whole(SYNTHESIS, [[0, 'Oscillator A Engine', 0, 0, 10], [8, 'Oscillator B Engine', 0, 0, 10], [16, 'Sub Wave', 0, 0, 3], [17, 'Sub Octave', 1, 0, 2]]),
+  ...knobs(SYNTHESIS, 0, 127, [[2, 'Oscillator A Parameter 1', 85], [3, 'Oscillator A Parameter 2', 0], [4, 'Oscillator A Parameter 3', 0], [21, 'Noise Color', 40], [23, 'Cross Mod', 0], [24, 'Drift', 10], [100, 'Glide', 0]]),
+  ...knobs(LFO, 0, 127, [[47, 'LFO 1 Rate', 70], [49, 'LFO 1 Depth', 0, -64, 63], [56, 'LFO 2 Rate', 70], [58, 'LFO 2 Depth', 0, -64, 63]]),
+  ...knobs(MODULATION, 0, 127, [[41, 'Mod Envelope Attack', 0], [42, 'Mod Envelope Decay', 50], [43, 'Mod Envelope Amount', 0, -64, 63]]),
+  ...knobs(EFFECTS, 0, 127, [[86, 'Chorus Mix', 50], [123, 'Phaser Mix', 64], [91, 'Delay Mix', 30], [89, 'Delay Feedback', 60], [95, 'Reverb Mix', 25], [112, 'Compressor Amount', 50], [130, 'OTT Amount', 0]]),
+];
+
+const DUBPLATE_ROWS: Row[] = [
+  ...knobs(MIXER, 0, 100, [[0, 'Pad', 45], [1, 'Lead', 55], [2, 'Bass', 65], [3, 'Drums', 75]]),
+  ...knobs(FILTER, 0, 100, [[9, 'Pad Bright', 35], [34, 'Acid Cutoff', 35], [35, 'Acid Resonance', 70], [36, 'Acid Envelope Mod', 55]]),
+  ...knobs(ENVELOPE, 0, 100, [[12, 'Pad Attack', 45], [13, 'Pad Hold', 35], [14, 'Pad Release', 55], [37, 'Acid Decay', 40], [38, 'Acid Accent', 50]]),
+  ...knobs(FILTER, 0, 100, [[24, 'Drone Cutoff', 45], [25, 'Drone Resonance', 45]]),
+  ...knobs(SYNTHESIS, 0, 100, [[39, 'Acid Slide', 30]]),
+  ...knobs(EFFECTS, 0, 100, [[67, 'Echo', 45], [69, 'Reverb', 40], [70, 'Reverb Size', 70]]),
+  ...knobs(ENVELOPE, 0, 100, [[27, 'Drone Attack', 25], [28, 'Drone Decay', 55]]),
+  ...knobs(MODULATION, 0, 100, [[29, 'Drone Amount', 35], [31, 'Drone Depth', 55], [17, 'Pad Depth', 25], [22, 'Pad Pump', 60]]),
+  ...knobs(MIXER, 0, 100, [[4, 'Vinyl', 20], [49, 'Drum Level', 85], [98, 'Pluck', 30]]),
+  ...knobs(EFFECTS, 0, 100, [[46, 'Drum Drive', 40]]),
+  ...knobs(SEQUENCER, 0, 100, [[6, 'Evolve', 40], [7, 'Motion', 60], [8, 'Drift', 60], [41, 'Acid Density', 60], [47, 'Drum Swing', 0], [15, 'Pad Rest', 20], [100, 'Pluck Density', 45]]),
+  ...knobs(ENVELOPE, 0, 100, [[102, 'Pluck Decay', 45]]),
+  ...knobs(SYNTHESIS, 0, 100, [[11, 'Pad Detune', 30]]),
+  ...whole(SYNTHESIS, [[10, 'Pad Sound', 1, 0, 29], [73, 'Tune', 0, -50, 50]]),
+  ...whole(SEQUENCER, [[5, 'Tempo', 128, 56, 190], [71, 'Root', 9, 0, 11], [72, 'Mode', 5, 0, 17]]),
+  ...whole(EFFECTS, [[68, 'Echo Time', 1, 0, 5]]),
+];
+
+const LOAFBREAKER_ROWS: Row[] = [
+  ...knobs(OUTPUT, 0, 100, [[5, 'Volume', 80]]),
+  ...knobs(ENVELOPE, 5, 100, [[4, 'Gate', 100]]),
+  ...whole(SYNTHESIS, [[0, 'Break', 0, 0, 3], [2, 'Pitch', 0, -24, 24]]),
+  ...whole(SEQUENCER, [[1, 'Tempo', 135, 60, 240], [3, 'Swing', 50, 50, 75]]),
+];
+
+/** The first three layers of the built-in firmware; another firmware gets the same table positions under these names. */
+const VIBE_LAYER_DEFAULTS: Array<[layer: string, defaults: number[]]> = [
+  ['A', [46, 22, 28, 1, 60, 70, 0, 100]], ['B', [40, 30, 45, 2, 30, 70, 0, 100]], ['C', [50, 10, 16, 80, 105, 35, 0, 100]],
+];
+const VIBE_ROWS: Row[] = VIBE_LAYER_DEFAULTS.flatMap(([layer, defs], l) => ([
+  ['Cutoff', FILTER], ['Resonance', FILTER], ['Envelope Amount', FILTER], ['Attack', ENVELOPE], ['Release', ENVELOPE],
+  ['LFO Rate', LFO], ['LFO To Filter', LFO], ['Volume', OUTPUT],
+] as Array<[string, NKSSection]>).map(([name, section], i): Row => ({
+  key: `p${l * 8 + i}`, name: `Layer ${layer} ${name}`, section, def: defs[i], min: i === 2 ? -64 : 0, max: i === 2 ? 63 : 127, whole: true,
+})));
+
+// ── Synths that need routes too ──────────────────────────────────────────────
+
+const REBIRTH303_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 1, [['cutoff', 'Cutoff', 0.35], ['resonance', 'Resonance', 0.78], ['envmod', 'Envelope Mod', 0.55]]),
+  ...knobs(ENVELOPE, 0, 1, [['decay', 'Decay', 0.4], ['accent', 'Accent', 0.7]]),
+  ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.8]]),
+  ...knobs(SYNTHESIS, 0, 1, [['tuning', 'Tuning', 0.5]]),
+  choice(SYNTHESIS, 'waveform', 'Waveform', 0, ['Saw', 'Square']),
+];
+
+const NARRATOR_ROWS: Row[] = [
+  ...whole(SYNTHESIS, [['pitch', 'Pitch', 110, 65, 320], ['rate', 'Rate', 150, 40, 400], ['sampfreq', 'Sample Rate', 22200, 5000, 28000]]),
+  choice(SYNTHESIS, 'sex', 'Sex', 0, ['Male', 'Female']),
+  choice(SYNTHESIS, 'mode', 'Mode', 0, ['Natural', 'Robotic']),
+];
+
+const VL1_ROWS: Row[] = [
+  choice(SYNTHESIS, 'sound', 'Sound', 0, ['Piano', 'Fantasy', 'Violin', 'Flute', 'Guitar 1', 'Guitar 2', 'English Horn', 'Cello', 'Trumpet', 'Clarinet'], 10),
+  ...knobs(ENVELOPE, 0, 1, [['attack', 'Attack', 0], ['decay', 'Decay', 0.4], ['sustainLevel', 'Sustain Level', 0.5], ['sustainTime', 'Sustain Time', 0.3], ['release', 'Release', 0.2]]),
+  ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.7], ['balance', 'Balance', 0.5]]),
+  ...knobs(MODULATION, 0, 1, [['vibrato', 'Vibrato', 0], ['tremolo', 'Tremolo', 0]]),
+  choice(SYNTHESIS, 'octave', 'Octave', 1, ['Low', 'Mid', 'High'], 2),
+  ...knobs(SYNTHESIS, 0.5, 1.5, [['tune', 'Tune', 1]]),
+  choice(SEQUENCER, 'rhythmOn', 'Rhythm', 0, OFF_ON),
+  choice(SEQUENCER, 'rhythm', 'Rhythm Pattern', 0, ['Off', 'March', 'Waltz', '4 Beat', 'Swing', 'Rock 1', 'Rock 2', 'Bossanova', 'Samba', 'Rhumba'], 10),
+  ...knobs(SEQUENCER, 0, 1, [['tempo', 'Tempo', 0.5]]),
+];
+
+const FLUIDSYNTH_ROWS: Row[] = [
+  ...knobs(OUTPUT, 0, 10, [['gain', 'Gain', 0.4]]),
+  ...whole(SYNTHESIS, [['program', 'Program', 0, 0, 127], ['bank', 'Bank', 0, 0, 128], ['transpose', 'Transpose', 0, -24, 24]]),
+  ...knobs(EFFECTS, 0, 1, [['reverbLevel', 'Reverb Level', 0.9], ['reverbRoomSize', 'Reverb Room Size', 0.2, 0, 1.2], ['reverbDamping', 'Reverb Damping', 0], ['reverbWidth', 'Reverb Width', 0.5, 0, 100]]),
+  ...knobs(EFFECTS, 0, 10, [['chorusLevel', 'Chorus Level', 2], ['chorusSpeed', 'Chorus Speed', 0.3, 0.1, 5], ['chorusDepth', 'Chorus Depth', 8, 0, 21]]),
+  ...whole(EFFECTS, [['chorusVoices', 'Chorus Voices', 3, 0, 99]]),
+  choice(EFFECTS, 'chorusType', 'Chorus Type', 0, ['Sine', 'Triangle']),
+  ...whole(SYNTHESIS, [['polyphony', 'Polyphony', 64, 1, 256]]),
+];
+
+const VFX_ROWS: Row[] = [
+  // The ES5506 has no resonance: this parameter is its second filter cutoff.
+  ...knobs(FILTER, 0, 1, [['cutoff', 'Cutoff', 0.7], ['resonance', 'Second Cutoff', 1], ['filter_env', 'Filter Envelope', 0.5], ['filter_vel', 'Filter Velocity', 0.5]]),
+  ...knobs(ENVELOPE, 0, 1, [['attack', 'Attack', 0], ['decay', 'Decay', 0.3], ['sustain', 'Sustain', 0.7], ['release', 'Release', 0.3]]),
+  ...knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.8]]),
+  ...knobs(SYNTHESIS, 0, 1, [['wave', 'Wave', 0], ['wave_start', 'Wave Start', 0], ['wave_end', 'Wave End', 1 / 64], ['pitch', 'Pitch', 0.5], ['fine', 'Fine Tune', 0.5]]),
+];
+
+const OSC_BASS_ROWS: Row[] = [
+  ...knobs(OUTPUT, 0, 0.9, [['level', 'Level', 0.45]]),
+  ...knobs(FILTER, 1, 30, [['resonance', 'Resonance', 18]]),
+  ...knobs(ENVELOPE, 1, 2000, [['attackMs', 'Attack', 80], ['releaseMs', 'Release', 200]]),
+];
+const CRUSH_BASS_ROWS: Row[] = [
+  ...knobs(FILTER, 300, 8000, [['lpHz', 'Cutoff', 2000]]),
+  ...knobs(OUTPUT, 0, 0.9, [['level', 'Level', 0.55]]),
+  ...whole(SYNTHESIS, [['bits', 'Bits', 3, 1, 8]]),
+  ...knobs(ENVELOPE, 1, 2000, [['attackMs', 'Attack', 60], ['releaseMs', 'Release', 200]]),
+];
+const SONAR_PING_ROWS: Row[] = [
+  ...knobs(OUTPUT, 0, 1, [['level', 'Level', 0.8]]),
+  ...knobs(ENVELOPE, 20, 2000, [['durationMs', 'Duration', 140], ['decayRatio', 'Decay Ratio', 0.35, 0.02, 0.95]]),
+];
+const RADIO_RISER_ROWS: Row[] = [
+  ...knobs(OUTPUT, 0, 1, [['level', 'Level', 0.7]]),
+  ...knobs(FILTER, 20, 12000, [['startHz', 'Start Frequency', 200], ['endHz', 'End Frequency', 5000], ['bandwidth', 'Bandwidth', 6, 1, 20]]),
+  ...knobs(ENVELOPE, 0.05, 10, [['sweepSec', 'Sweep Time', 1.2]]),
+];
+const SUB_SWELL_ROWS: Row[] = [
+  ...knobs(OUTPUT, 0, 1, [['level', 'Level', 0.8]]),
+  ...knobs(ENVELOPE, 50, 4000, [['durationMs', 'Duration', 400]]),
+  ...knobs(SYNTHESIS, 0, 4, [['pitchOctaves', 'Octaves Down', 0]]),
+];
+
+/** Ranges from helm_common.cpp; the keys are Helm's own parameter names. */
+const HELM_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 1, [['cutoff', 'Cutoff', 80, 28, 127], ['resonance', 'Resonance', 0.5], ['fil_env_depth', 'Filter Envelope Depth', 0, -128, 128], ['keytrack', 'Filter Key Track', 0, -1, 1]]),
+  ...knobs(ENVELOPE, 0, 4, [['amp_attack', 'Attack', 0.11], ['amp_decay', 'Decay', 1.5], ['amp_sustain', 'Sustain', 1, 0, 1], ['amp_release', 'Release', 0.3]]),
+  ...knobs(ENVELOPE, 0, 4, [['fil_attack', 'Filter Attack', 0], ['fil_decay', 'Filter Decay', 1.5], ['fil_sustain', 'Filter Sustain', 0.5, 0, 1], ['fil_release', 'Filter Release', 1.5]]),
+  choice(FILTER, 'filter_on', 'Filter', 0, OFF_ON),
+  ...knobs(FILTER, 0, 2, [['filter_blend', 'Filter Blend', 0]]),
+  ...knobs(OUTPUT, 0, 1.4143, [['volume', 'Volume', 0.7071]]),
+  ...knobs(SYNTHESIS, -9, -1, [['portamento', 'Portamento', -7]]),
+  ...knobs(MIXER, 0, 1, [['osc_1_volume', 'Oscillator 1 Volume', 0.548], ['osc_2_volume', 'Oscillator 2 Volume', 0.548], ['sub_volume', 'Sub Volume', 0], ['noise_volume', 'Noise Volume', 0]]),
+  ...whole(SYNTHESIS, [['osc_1_waveform', 'Oscillator 1 Waveform', 4, 0, 10], ['osc_2_waveform', 'Oscillator 2 Waveform', 4, 0, 10], ['osc_1_transpose', 'Oscillator 1 Transpose', 0, -48, 48], ['osc_2_transpose', 'Oscillator 2 Transpose', 0, -48, 48], ['osc_1_unison_voices', 'Oscillator 1 Unison Voices', 1, 1, 15]]),
+  ...knobs(SYNTHESIS, 0, 100, [['osc_1_unison_detune', 'Oscillator 1 Unison Detune', 10], ['osc_2_unison_detune', 'Oscillator 2 Unison Detune', 10], ['cross_modulation', 'Cross Modulation', 0, 0, 0.5], ['osc_feedback_amount', 'Oscillator Feedback', 0, -1, 1]]),
+  ...knobs(LFO, -1, 1, [['mono_lfo_1_frequency', 'LFO 1 Frequency', 1, -7, 6], ['mono_lfo_1_amplitude', 'LFO 1 Amplitude', 1]]),
+  choice(EFFECTS, 'distortion_on', 'Distortion', 0, OFF_ON),
+  ...knobs(EFFECTS, 0, 1, [['distortion_drive', 'Distortion Drive', 0, -30, 30], ['distortion_mix', 'Distortion Mix', 1]]),
+  choice(EFFECTS, 'delay_on', 'Delay', 0, OFF_ON),
+  ...knobs(EFFECTS, 0, 1, [['delay_dry_wet', 'Delay Mix', 0.5], ['delay_feedback', 'Delay Feedback', 0.4, -1, 1]]),
+  choice(EFFECTS, 'reverb_on', 'Reverb', 0, OFF_ON),
+  ...knobs(EFFECTS, 0, 1, [['reverb_dry_wet', 'Reverb Mix', 0.5], ['reverb_feedback', 'Reverb Feedback', 0.9, 0.8, 1], ['reverb_damping', 'Reverb Damping', 0.5]]),
+];
+
+/** PARAMS of juce-wasm/sorcer/SorcerWASM.cpp; the key is the parameter number. */
+const SORCER_ROWS: Row[] = [
+  ...knobs(FILTER, 0, 1, [[5, 'Cutoff', 1], [6, 'Filter LFO Range', 0]]),
+  ...knobs(ENVELOPE, 0, 1, [[11, 'Attack', 0.01, 0.01], [12, 'Decay', 0.3], [13, 'Sustain', 1], [14, 'Release', 0.2]]),
+  ...knobs(OUTPUT, 0, 1, [[15, 'Volume', 0.3]]),
+  ...knobs(LFO, 0, 1, [[7, 'LFO Frequency', 0.3], [8, 'LFO Amplitude', 0.1], [9, 'LFO To Wavetable 1 Position', 0], [10, 'LFO To Wavetable 2 Position', 0]]),
+  ...knobs(MIXER, 0, 1, [[0, 'Oscillator 1 Volume', 0.3], [1, 'Oscillator 2 Volume', 0.3], [2, 'Oscillator 3 Volume', 0.3]]),
+  ...knobs(SYNTHESIS, 0, 1, [[3, 'Wavetable 1 Position', 0], [4, 'Wavetable 2 Position', 0]]),
+  choice(EFFECTS, '16', 'Compressor', 0, OFF_ON),
+  ...knobs(EFFECTS, 0, 1, [[17, 'Compressor Threshold', 0], [18, 'Compressor Attack', 0], [19, 'Compressor Release', 0], [20, 'Compressor Makeup', 0]]),
+];
+
+// ── Routes made from the rows ────────────────────────────────────────────────
+
+export interface StandaloneRoute {
+  /** Where the value is kept in the instrument config; the store's live path carries it to the synth. */
+  path?: string;
+  /** Or the number of a bridge synth's parameter. */
+  paramId?: number;
+  transform: (normalized: number) => number;
+}
+
+/** Page value (0-1) to the engine's own units. */
+function toEngine({ min, max, whole: round, divide = 1 }: Row): (n: number) => number {
+  return (n) => {
+    const v = min + n * (max - min);
+    return (round ? Math.round(v) : v) / divide;
+  };
+}
+const configRoutes = (prefix: string, rows: Row[], path = prefix): Array<[string, StandaloneRoute]> =>
+  rows.map((r) => [`${prefix}.${r.key}`, { path: `${path}.${r.key}`, transform: toEngine(r) }]);
+const bridgeRoutes = (prefix: string, rows: Row[], idOf: (key: string | number) => number): Array<[string, StandaloneRoute]> =>
+  rows.map((r) => [`${prefix}.${r.key}`, { paramId: idOf(r.key), transform: toEngine(r) }]);
+
+const REBIRTH808_ROWS = drumRows(REBIRTH_808_LAYOUT);
+const REBIRTH909_ROWS = drumRows(REBIRTH_909_LAYOUT);
+
+export const STANDALONE_ROUTES: ReadonlyArray<[id: string, route: StandaloneRoute]> = [
+  ...configRoutes('rebirth303', REBIRTH303_ROWS),
+  ...configRoutes('rebirth808', REBIRTH808_ROWS),
+  ...configRoutes('rebirth909', REBIRTH909_ROWS),
+  ...configRoutes('narrator', NARRATOR_ROWS),
+  ...configRoutes('vl1', VL1_ROWS),
+  ...configRoutes('fluidsynth', FLUIDSYNTH_ROWS),
+  ...configRoutes('upRoughSoftsynth', SOFTSYNTH_ROWS, 'upRoughSoftsynth.params'),
+  ...configRoutes('oscBass', OSC_BASS_ROWS),
+  ...configRoutes('crushBass', CRUSH_BASS_ROWS),
+  ...configRoutes('sonarPing', SONAR_PING_ROWS),
+  ...configRoutes('radioRiser', RADIO_RISER_ROWS),
+  ...configRoutes('subSwell', SUB_SWELL_ROWS),
+  ...bridgeRoutes('helm', HELM_ROWS, (key) => (HELM_PARAMETER_ORDER as readonly string[]).indexOf(String(key))),
+  ...bridgeRoutes('sorcer', SORCER_ROWS, Number),
+];
+
+// ── Pages ────────────────────────────────────────────────────────────────────
+
+/** For a synth whose only control that is the same for every instrument is its output level. */
+const VOLUME_NKS_PARAMETERS: NKSParameter[] = page('mixer', knobs(OUTPUT, 0, 1, [['volume', 'Volume', 0.7]]));
+
+/**
+ * Song replayers (the song data sets the sound, the instrument is a label or a keyboard voice of it) and hosts whose
+ * parameters belong to the loaded plugin, patch or SynthDef.
+ */
+export const VOLUME_ONLY_TYPES = [
+  // Hosts: the parameters differ per plugin, patch, SynthDef or project.
+  'WAM', 'WAMFaustFlute', 'WAMOBXd', 'WAMSynth101', 'WAMTinySynth', 'SuperCollider', 'SunVoxSynth', 'SunVoxModular', 'ModularSynth',
+  // Keyboard voices of a song format: the imported instrument data is the sound.
+  'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'AProSysSynth', 'JxsSynth',
+  // Whole-song replayers.
+  'V2MSynth', 'UADEEditableSynth', 'MaxTraxSynth', 'AyletSynth', 'PiyoPiyoSynth', 'PsgplaySynth', 'GmeSynth', 'S98Synth', 'TFMSynth',
+  'StoneTrackerSynth', 'NuadeSynth', 'EaglePlayerSynth', 'MusicMakerSynth', 'QsfSynth', 'FmplayerSynth', 'SawteethSynth', 'EupminiSynth',
+  'FutureComposerWasmSynth', 'QuadraComposerWasmSynth', 'ArtOfNoiseSynth', 'MusicAssemblerSynth', 'BenDaglishSynth',
+  'SoundControlWasmSynth', 'ActionamicsWasmSynth', 'JxsWasmSynth', 'BeRoTrackerWasmSynth', 'AxsWasmSynth', 'BuzWasmSynth',
+  'KdmWasmSynth', 'PieceWasmSynth', 'T0astWasmSynth', 'Voices8WasmSynth', 'MonotoneWasmSynth', 'ActivisionProWasmSynth',
+  'FaceTheMusicWasmSynth', 'SonixSynth', 'IxalanceSynth', 'CpsycleSynth', 'ProTrekkrSynth', 'PumaTrackerSynth', 'HippelSynth',
+  'Cinter4Synth', 'DavidWhittakerWasmSynth', 'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'DssWasmSynth',
+  'FredReplayerWasmSynth2', 'GmcWasmSynth', 'InStereo1WasmSynth', 'InStereo2WasmSynth', 'MdxminiSynth', 'OktalyzerWasmSynth',
+  'PmdminiSynth', 'RonKlarenWasmSynth', 'SidMon2Synth', 'SonicArrangerWasmSynth', 'SoundFactory2WasmSynth', 'SoundFxWasmSynth',
+  'SoundMonWasmSynth', 'SynthesisWasmSynth', 'TFMXModuleSynth', 'VoodooWasmSynth',
+] as const satisfies readonly SynthType[];
+
+/** Types with no page, and why. */
+export const NO_KNOB_PAGE: Partial<Record<SynthType, string>> = {
+  SF2Synth: 'has no synth per instrument: the SID engine plays the song',
+  RonKlarenSynth: 'has no engine of its own: the format plays on RonKlarenWasmSynth',
+  Kontakt: 'an external plugin host: its controls belong to the loaded instrument',
+  AUPlugin: 'an external plugin host: its controls belong to the loaded plugin',
+};
+
+const VFX_PAGE = page('mamevfx', VFX_ROWS);
+
+export const STANDALONE_PAGES: Partial<Record<SynthType, NKSParameter[]>> = {
+  ...Object.fromEntries(VOLUME_ONLY_TYPES.map((t) => [t, VOLUME_NKS_PARAMETERS])),
+  MiniTone303: page('miniTone303', MINITONE303_ROWS),
+  Atek303: page('atek303', ATEK303_ROWS),
+  DfdAcid: page('dfdAcid', DFD_ACID_ROWS),
+  Fm1Dub: page('fm1dub', FM1DUB_ROWS),
+  Fm1Amb: page('fm1amb', FM1AMB_ROWS),
+  KWasub: page('kwasub', KWASUB_ROWS),
+  Dubplate: page('dubplate', DUBPLATE_ROWS),
+  LoafBreaker: page('loafbreaker', LOAFBREAKER_ROWS),
+  VibeHost: page('vibeHost', VIBE_ROWS),
+  ReRebirth303: page('rebirth303', REBIRTH303_ROWS),
+  ReRebirth808: page('rebirth808', REBIRTH808_ROWS),
+  ReRebirth909: page('rebirth909', REBIRTH909_ROWS),
+  Narrator: page('narrator', NARRATOR_ROWS),
+  VL1: page('vl1', VL1_ROWS),
+  FluidSynth: page('fluidsynth', FLUIDSYNTH_ROWS),
+  UpRoughSoftsynth: page('upRoughSoftsynth', SOFTSYNTH_ROWS),
+  VFX: VFX_PAGE,
+  MAMEVFX: VFX_PAGE,
+  OscBass: page('oscBass', OSC_BASS_ROWS),
+  CrushBass: page('crushBass', CRUSH_BASS_ROWS),
+  SonarPing: page('sonarPing', SONAR_PING_ROWS),
+  RadioRiser: page('radioRiser', RADIO_RISER_ROWS),
+  SubSwell: page('subSwell', SUB_SWELL_ROWS),
+  Helm: page('helm', HELM_ROWS),
+  Sorcer: page('sorcer', SORCER_ROWS),
+};

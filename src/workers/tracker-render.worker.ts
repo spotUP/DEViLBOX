@@ -176,6 +176,10 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
 
     case 'cursor':
       cursor = msg.cursor;
+      if (msg.referenceH !== undefined && msg.referenceH !== referenceHeight) {
+        referenceHeight = msg.referenceH;
+        renderer?.setReferenceHeight(referenceHeight / scale);
+      }
       dirty = true;
       break;
 

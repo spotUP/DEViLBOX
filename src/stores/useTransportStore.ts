@@ -77,7 +77,8 @@ interface TransportStore extends TransportState {
   setJitter: (jitter: number) => void;
   setUseMpcScale: (use: boolean) => void;
   setPosition: (position: string) => void;
-  play: () => Promise<void>;
+  /** `countIn: false`: a start the user did not press (export, restart, subsong switch) never counts in. */
+  play: (options?: { countIn?: boolean }) => Promise<void>;
   pause: () => void;
   stop: () => void;
   togglePlayPause: () => Promise<void>;
@@ -166,6 +167,32 @@ let _followWarned = false;
 function setMeters(fn: 'connectMeters' | 'disconnectMeters'): void {
   void import('@engine/ToneEngine').then((m) => m.getToneEngine()[fn]()).catch(() => { /* engine not ready */ });
 }
+
+/** True while the count-in clicks run and the song has not started yet. */
+let _countingIn = false;
+
+/**
+ * Count-in: with it on and record mode armed, one bar of clicks before the song starts.
+ * False = stopped, or started again, while it ran.
+ */
+async function countIn(gen: number, bpm: number, beats: number, volume: number): Promise<boolean> {
+  const { getToneEngine } = await import('@engine/ToneEngine');
+  if (gen !== _playGeneration) return false;
+  _countingIn = true;
+  const seconds = getToneEngine().startCountIn(beats, bpm, volume);
+  await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+  if (gen !== _playGeneration) return false;
+  _countingIn = false;
+  return true;
+}
+
+function cancelCountIn(): void {
+  if (!_countingIn) return;
+  _countingIn = false;
+  void import('@engine/ToneEngine').then((m) => m.getToneEngine().cancelCountIn());
+}
+
+const recordArmed = (): boolean => (getEditorStoreRef().getState() as { recordMode?: boolean }).recordMode === true;
 
 export const useTransportStore = create<TransportStore>()(
   immer((set, _get) => ({
@@ -267,8 +294,9 @@ export const useTransportStore = create<TransportStore>()(
         state.position = position;
       }),
 
-    play: async () => {
+    play: async (options) => {
       const gen = ++_playGeneration;
+      cancelCountIn();
       wakeMaster();
       // GoatTracker: its own engine plays; the TS scheduler has nothing to voice.
       if (gtUltraOwnsTransport(editorModeNow())) {
@@ -289,6 +317,10 @@ export const useTransportStore = create<TransportStore>()(
       // called fire-and-forget (e.g. from forcePosition) and the user stops
       // before the awaits resolve.
       if (gen !== _playGeneration) return;
+
+      const { countInEnabled, isPlaying, bpm, timeSignature, metronomeVolume } = _get();
+      if (countInEnabled && options?.countIn !== false && !isPlaying && recordArmed()
+          && !await countIn(gen, bpm, timeSignature[0], metronomeVolume)) return;
 
       set((state) => {
         state.isPlaying = true;
@@ -312,6 +344,7 @@ export const useTransportStore = create<TransportStore>()(
       // Invalidate any in-flight async play() — it must not set isPlaying=true
       // after stop. play() checks _playGeneration before setting isPlaying.
       ++_playGeneration;
+      cancelCountIn();
       if (gtUltraOwnsTransport(editorModeNow())) gtUltraStop();
       // Cancel any pending throttled row update — without this, a queued
       // setCurrentRowThrottled timer (up to 250ms) can fire after stop and
@@ -333,7 +366,10 @@ export const useTransportStore = create<TransportStore>()(
         set((state) => { state.isPlaying = !isPlaying; state.isPaused = false; });
         return;
       }
+      // The button during a count-in calls the recording off.
+      if (_countingIn) { _get().stop(); return; }
       if (!isPlaying) {
+        const gen = ++_playGeneration;
         // Auto-bake before starting
         instrumentState().autoBakeInstruments();
         
@@ -344,6 +380,8 @@ export const useTransportStore = create<TransportStore>()(
         // See: https://github.com/Tonejs/Tone.js/issues/164
         await unlockIOSAudio(); // Play silent MP3 + pump AudioContext for iOS
         await Tone.start();
+        const { countInEnabled, bpm, timeSignature, metronomeVolume } = _get();
+        if (countInEnabled && recordArmed() && !await countIn(gen, bpm, timeSignature[0], metronomeVolume)) return;
       }
 
       set((state) => {

@@ -16,6 +16,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import * as Tone from 'tone';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
+import { toggleCentraliseCursor, toggleCurrentRowHighlight } from '@engine/keyboard/commands/misc';
 import { playRow } from '@engine/keyboard/commands/playRow';
 import { parseMPTClipboard } from '@lib/import/MPTClipboardParser';
 import { xmNoteToString } from '@lib/xmConversions';
@@ -662,9 +663,7 @@ export const useTrackerInput = () => {
         e.preventDefault();
         const beh = useEditorStore.getState().activeBehavior;
         if (beh.itMaskVariables) {
-          // IT: Ctrl+C = centralize cursor (scroll view to center on cursor row)
-          window.dispatchEvent(new CustomEvent('tracker:center-cursor'));
-          useUIStore.getState().setStatusMessage('CENTRALIZE');
+          toggleCentraliseCursor();
         } else {
           copySelection();
           useUIStore.getState().setStatusMessage('COPY');
@@ -1375,14 +1374,7 @@ export const useTrackerInput = () => {
         e.preventDefault();
         const beh = useEditorStore.getState().activeBehavior;
         if (beh.itMaskVariables) {
-          // IT: Ctrl+H = toggle row highlight on/off
-          const currentHighlight = beh.primaryHighlight;
-          const newHighlight = currentHighlight === 0 ? 4 : 0;
-          // Dispatch event so the pattern editor can pick up the highlight change
-          window.dispatchEvent(new CustomEvent('tracker:toggle-row-highlight', {
-            detail: { primaryHighlight: newHighlight }
-          }));
-          useUIStore.getState().setStatusMessage(`ROW HIGHLIGHT: ${newHighlight > 0 ? 'ON' : 'OFF'}`);
+          toggleCurrentRowHighlight();
         } else if (beh.ptEffectMacros && recordMode) {
           // PT: Ctrl+H = transpose selection +1 semitone
           transposeSelection(1);

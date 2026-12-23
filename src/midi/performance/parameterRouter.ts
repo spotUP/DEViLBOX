@@ -18,6 +18,7 @@ import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
 import { isToneParameterSynth, normalizedFor, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
 import { getNKSParametersForSynth } from './synthParameterMaps';
+import { STANDALONE_ROUTES } from './standalonePages';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
 type DJEngineModule = typeof import('../../engine/dj/DJEngine');
@@ -61,6 +62,8 @@ interface ConfigRoute {
   path: string;
   /** Transform normalized 0-1 value to engine value */
   transform?: (normalized: number) => number;
+  /** The synth's set() has no such 0-1 key: only the store's live path carries the value, in engine units. */
+  storeOnly?: true;
 }
 
 interface VSTBridgeRoute {
@@ -1031,6 +1034,11 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'masterFx.slot2.param0':   { type: 'config', path: '__masterFx__' },
   'masterFx.masterVolume':   { type: 'config', path: '__masterFx__' },
   'masterFx.limiterCeiling': { type: 'config', path: '__masterFx__' },
+
+  // ── Synths whose routes come from their knob page ────────────────
+  ...Object.fromEntries(STANDALONE_ROUTES.map(([id, { path, paramId, transform }]): [string, ParameterRoute] => [id, path !== undefined
+    ? { type: 'config', path, transform, storeOnly: true }
+    : { type: 'vstbridge', paramId: paramId!, transform }])),
 };
 
 // ============================================================================
@@ -1477,7 +1485,9 @@ export function routeParameterToEngine(
       // Synths expect 0-1 normalized values — they do their own internal
       // conversion (Hz, dB, etc.). Don't send the route transform output.
       // Exception: a `parameters.<key>` route is a panel key, and set() takes that key in panel units.
-      if (route.path.startsWith('parameters.')) {
+      if (route.storeOnly) {
+        // The store update below reaches the synth.
+      } else if (route.path.startsWith('parameters.')) {
         sendDirectToSynth(instrument.id, route.path.slice('parameters.'.length), value);
       } else {
         sendDirectToSynth(instrument.id, synthParam, normalizedValue);
@@ -1894,6 +1904,11 @@ function applyDJMutation(state: DJMutableState, param: string, value: number): v
       state.decks.B.scratchVelocity = clamp(-4 + value * 8, -8, 8);
       break;
   }
+}
+
+/** The value `param`'s route writes for a normalized 0-1 input; undefined when the route has no transform. */
+export function routedParamValue(param: string, normalized: number): number | undefined {
+  return PARAMETER_ROUTES[param]?.transform?.(normalized);
 }
 
 // ── Imperative live-value subscribers (bypass React render entirely) ──────

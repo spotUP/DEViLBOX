@@ -71,6 +71,30 @@ export class MetronomeManager {
     this.metronomeSynth.triggerAttackRelease(note, '32n', time, velocity);
   }
 
+  /**
+   * One bar of clicks before recording, downbeat first; works with the metronome switched off.
+   * Returns the seconds until the downbeat of the song. `cancelCountIn` silences what is left.
+   */
+  public startCountIn(beats: number, bpm: number, volume: number): number {
+    this.initMetronome();
+    this.setMetronomeVolume(volume);
+    const beatSeconds = 60 / bpm;
+    const start = Tone.now();
+    for (let i = 0; i < beats; i++) {
+      this.metronomeSynth?.triggerAttackRelease(i === 0 ? 'C5' : 'C4', '32n', start + i * beatSeconds, i === 0 ? 0.8 : 0.5);
+    }
+    return start - Tone.immediate() + beats * beatSeconds;
+  }
+
+  public cancelCountIn(): void {
+    // The clicks are already on the audio clock; dropping the synth is what silences them.
+    this.metronomeSynth?.dispose();
+    this.metronomeSynth = null;
+    this.metronomeVolume?.dispose();
+    this.metronomeVolume = null;
+    if (this.metronomeEnabled) this.initMetronome();
+  }
+
   public stopMetronome(): void {
     if (this.metronomePart) {
       this.metronomePart.stop();

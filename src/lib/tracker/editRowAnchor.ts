@@ -18,6 +18,22 @@ export function editRowTop(height: number, rowH: number, referenceHeight: number
 }
 
 /**
+ * Centralise cursor off: the cursor moves over the grid and the grid scrolls only when it would leave
+ * it. `topRow` is the first row shown before the move. `referenceHeight` is the value that makes
+ * `editRowTop` put the edit row on the cursor's row, so every reader of the anchor stays unchanged.
+ */
+export function freeCursorAnchor(
+  cursorRow: number,
+  topRow: number,
+  height: number,
+  rowH: number,
+): { topRow: number; referenceHeight: number } {
+  const visible = Math.max(1, Math.floor(height / rowH));
+  const top = Math.max(0, Math.min(cursorRow, Math.max(topRow, cursorRow - visible + 1)));
+  return { topRow: top, referenceHeight: (2 * (cursorRow - top) + 1) * rowH };
+}
+
+/**
  * Rows to lay out around the edit row: `topLines` above it and `visibleLines`
  * in all, enough to fill the grid from its top edge to its bottom edge
  * (plus one row of slack each side for the sub-row scroll offset).

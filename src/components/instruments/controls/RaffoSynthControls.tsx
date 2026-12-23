@@ -134,7 +134,7 @@ export const RaffoSynthControls: React.FC<RaffoSynthControlsProps> = ({ config, 
         <div className="grid grid-cols-3 gap-2">
           <div className="flex flex-col gap-1">
             <label className="text-text-muted text-[10px]">Cutoff</label>
-            <Knob value={merged.filterCutoff ?? 3000} min={500} max={10000} step={10} onChange={(v) => updateParam('filterCutoff', v)} size="sm" hideValue />
+            <Knob value={merged.filterCutoff ?? 3000} min={500} max={10000} logarithmic step={10} onChange={(v) => updateParam('filterCutoff', v)} size="sm" hideValue />
             <span className="text-text-muted text-[10px]">{Math.round(merged.filterCutoff ?? 3000)} Hz</span>
           </div>
           <div className="flex flex-col gap-1">

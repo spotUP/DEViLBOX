@@ -102,7 +102,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
         </div>
         <div className="flex items-center gap-6">
           {renderWaveSelector(config.oscillator.type, (t) => updateOsc({ type: t }), "Waveform")}
-          <Knob paramKey="siren.osc.frequency" value={config.oscillator.frequency} min={60} max={1000} onChange={(v) => updateOsc({ frequency: v })} label="Freq" color={knobColor} formatValue={(v) => `${Math.round(v)}Hz`} />
+          <Knob paramKey="siren.osc.frequency" value={config.oscillator.frequency} min={60} max={1000} logarithmic onChange={(v) => updateOsc({ frequency: v })} label="Freq" color={knobColor} formatValue={(v) => `${Math.round(v)}Hz`} />
         </div>
       </div>
 
@@ -187,7 +187,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
               ))}
             </div>
             <div className="flex items-center gap-4">
-              <Knob paramKey="siren.filter.frequency" value={config.filter.frequency} min={20} max={10000} onChange={(v) => updateFilter({ frequency: v })} label="Cutoff" color={knobColor} formatValue={(v) => `${Math.round(v)}Hz`} />
+              <Knob paramKey="siren.filter.frequency" value={config.filter.frequency} min={20} max={10000} logarithmic onChange={(v) => updateFilter({ frequency: v })} label="Cutoff" color={knobColor} formatValue={(v) => `${Math.round(v)}Hz`} />
               <FilterFrequencyResponse filterType={config.filter.type as FilterType} cutoff={Math.log10(Math.max(config.filter.frequency, 20) / 20) / 3} resonance={0} poles={2} color={knobColor} width={180} height={50} />
             </div>
           </div>

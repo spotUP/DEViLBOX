@@ -187,7 +187,7 @@ const GenericSynthKnobs: React.FC<{
       label: 'Filter', accent: '#fb923c', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: `color-mix(in srgb, ${themeHue('#fb923c')} 30%, var(--color-border))`,
       content: (
         <div className="flex items-end gap-3">
-          <Knob paramKey={resolveParamKey(instrument.synthType, 'filter.frequency')} value={filter?.frequency ?? 2000} min={20} max={20000} onChange={(v) => updateFilter('frequency', v)} label="Cutoff" color="#fb923c" size="sm" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+          <Knob paramKey={resolveParamKey(instrument.synthType, 'filter.frequency')} value={filter?.frequency ?? 2000} min={20} max={20000} logarithmic onChange={(v) => updateFilter('frequency', v)} label="Cutoff" color="#fb923c" size="sm" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob paramKey={resolveParamKey(instrument.synthType, 'filter.Q')} value={filter?.Q ?? 1} min={0} max={100} onChange={(v) => updateFilter('Q', v)} label="Resonance" color="#fb923c" size="sm" formatValue={(v) => v.toFixed(1)} />
         </div>
       ),

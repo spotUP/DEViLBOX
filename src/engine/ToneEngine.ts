@@ -5579,6 +5579,8 @@ export class ToneEngine {
   public isMetronomeEnabled(): boolean { return this.metronome?.isMetronomeEnabled() ?? false; }
   public setMetronomeVolume(volume: number): void { this.ensureMetronome().setMetronomeVolume(volume); }
   public triggerMetronomeClick(time: number, isDownbeat: boolean = false): void { this.metronome?.triggerMetronomeClick(time, isDownbeat); }
+  public startCountIn(beats: number, bpm: number, volume: number): number { return this.ensureMetronome().startCountIn(beats, bpm, volume); }
+  public cancelCountIn(): void { this.metronome?.cancelCountIn(); }
   public stopMetronome(): void { this.metronome?.stopMetronome(); }
   private disposeMetronome(): void { this.metronome?.dispose(); this.metronome = null; }
 

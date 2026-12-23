@@ -169,7 +169,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
           </div>
           <div className="flex flex-wrap items-end gap-4">
             <Knob
-              value={config.filter.cutoff} min={20} max={20000}
+              value={config.filter.cutoff} min={20} max={20000} logarithmic
               onChange={(v) => updateFilter({ cutoff: v })}
               label="Cutoff" color={knobColorFilter}
               formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`}

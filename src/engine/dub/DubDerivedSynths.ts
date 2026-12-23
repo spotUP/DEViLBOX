@@ -52,6 +52,9 @@ export class OscBassSynth implements DevilboxSynth {
     this.output = this.volNode;
   }
 
+  /** Each note reads the config, so an edit is heard from the next note. */
+  applyConfig(cfg: Partial<OscBassConfig>): void { this.cfg = { ...this.cfg, ...cfg }; }
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number) {
     // Hold-style synth: a second attack replaces the first voice.
     if (this.active) this.forceStop();
@@ -142,6 +145,9 @@ export class CrushBassSynth implements DevilboxSynth {
     this.output = this.volNode;
   }
 
+  /** Each note reads the config, so an edit is heard from the next note. */
+  applyConfig(cfg: Partial<CrushBassConfig>): void { this.cfg = { ...this.cfg, ...cfg }; }
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number) {
     if (this.active) this.forceStop();
     const t = time ?? audioNow();
@@ -228,6 +234,9 @@ export class SonarPingSynth implements DevilboxSynth {
     this.output = this.volNode;
   }
 
+  /** Each note reads the config, so an edit is heard from the next note. */
+  applyConfig(cfg: Partial<SonarPingConfig>): void { this.cfg = { ...this.cfg, ...cfg }; }
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number) {
     const t = time ?? audioNow();
     const freq = resolveFreq(note, 1000);
@@ -283,6 +292,9 @@ export class RadioRiserSynth implements DevilboxSynth {
     this.volNode.gain.value = 1;
     this.output = this.volNode;
   }
+
+  /** Each note reads the config, so an edit is heard from the next note. */
+  applyConfig(cfg: Partial<RadioRiserConfig>): void { this.cfg = { ...this.cfg, ...cfg }; }
 
   private getNoiseBuffer(): AudioBuffer {
     if (this.noiseBuf) return this.noiseBuf;
@@ -368,6 +380,9 @@ export class SubSwellSynth implements DevilboxSynth {
     this.volNode.gain.value = 1;
     this.output = this.volNode;
   }
+
+  /** Each note reads the config, so an edit is heard from the next note. */
+  applyConfig(cfg: Partial<SubSwellConfig>): void { this.cfg = { ...this.cfg, ...cfg }; }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number) {
     const t = time ?? audioNow();

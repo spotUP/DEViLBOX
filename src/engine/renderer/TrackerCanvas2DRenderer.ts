@@ -42,7 +42,7 @@ import {
 } from './channelOverlayStyle';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { hasTd3FlagColumns, td3FlagBlockWidth } from '../td3Step';
-import { laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { drawsLanes, laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
 
 const ROW_HEIGHT   = 24;
@@ -149,6 +149,8 @@ export class TrackerCanvas2DRenderer {
     this.font   = mobile ? M_FONT : FONT;
     this.colGap = mobile ? M_COL_GAP : COL_GAP;
   }
+
+  setReferenceHeight(referenceH: number): void { this.referenceHeight = referenceH; }
 
   resize(w: number, h: number, dpr: number, referenceH: number = h): void {
     this.width  = w;
@@ -336,9 +338,10 @@ export class TrackerCanvas2DRenderer {
         ctx.fillRect(chanX, 0, chW, H);
       };
       if (isStripedChannel(ch)) overlay('#000000', CHANNEL_STRIPE_ALPHA);
-      if (ch === cursor.channelIndex) overlay(theme.accent, CURSOR_CHANNEL_TINT_ALPHA);
+      const neutral = drawsLanes(opts.lanes, pattern.id, ch, chan);
+      if (ch === cursor.channelIndex) overlay(neutral ? theme.textNote : theme.accent, CURSOR_CHANNEL_TINT_ALPHA);
       const tint = chan.color || ui.roleColors?.[ch]; // own colour, else role colour (effectiveChannelColor)
-      if (tint) overlay(tint, CHANNEL_COLOR_TINT_ALPHA);
+      if (tint && !neutral) overlay(tint, CHANNEL_COLOR_TINT_ALPHA);
       if (isDimmed) overlay('#000000', MUTED_OVERLAY_ALPHA);
       ctx.globalAlpha = 1;
 
@@ -566,15 +569,17 @@ export class TrackerCanvas2DRenderer {
     }
 
     // ── Center line ─────────────────────────────────────────────────────────
-    const centerY = editRowTop(H, rowH, this.referenceHeight) + rowH / 2;
-    ctx.strokeStyle = theme.accentGlow;
-    ctx.lineWidth   = 1;
-    ctx.globalAlpha = 0.4;
-    ctx.beginPath();
-    ctx.moveTo(0, centerY);
-    ctx.lineTo(W, centerY);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    if (ui.currentRowHighlight !== false) {
+      const centerY = editRowTop(H, rowH, this.referenceHeight) + rowH / 2;
+      ctx.strokeStyle = theme.accentGlow;
+      ctx.lineWidth   = 1;
+      ctx.globalAlpha = 0.4;
+      ctx.beginPath();
+      ctx.moveTo(0, centerY);
+      ctx.lineTo(W, centerY);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     if (opts.fade !== undefined && opts.fade < 1) {
       ctx.globalAlpha = 1 - opts.fade;

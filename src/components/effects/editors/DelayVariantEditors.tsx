@@ -785,7 +785,7 @@ const TumultEQBand: React.FC<{
         ))}
       </div>
     )}
-    <Knob label="Freq" value={freq} min={20} max={20000} unit="Hz"
+    <Knob label="Freq" value={freq} min={20} max={20000} logarithmic unit="Hz"
       onChange={(v) => onSet(freqKey, v)} size="sm" />
     {showGain && gainKey && (
       <Knob label="Gain" value={gain ?? 0} min={-24} max={24} unit="dB"

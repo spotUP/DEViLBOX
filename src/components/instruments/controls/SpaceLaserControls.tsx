@@ -65,7 +65,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <Knob
             value={config.laser.startFreq}
             min={100}
-            max={10000}
+            max={10000} logarithmic
             onChange={(v) => updateLaser({ startFreq: v })}
             label="Start"
             color={knobColor}
@@ -74,7 +74,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <Knob
             value={config.laser.endFreq}
             min={20}
-            max={2000}
+            max={2000} logarithmic
             onChange={(v) => updateLaser({ endFreq: v })}
             label="End"
             color={knobColor}
@@ -199,7 +199,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
             <Knob
               value={config.filter.cutoff}
               min={20}
-              max={15000}
+              max={15000} logarithmic
               onChange={(v) => updateFilter({ cutoff: v })}
               label="Cutoff"
               color={knobColor}

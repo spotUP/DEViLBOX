@@ -56,6 +56,32 @@ describe('fast-path knob follows a value set elsewhere', () => {
   });
 });
 
+/** LOG-FREQUENCY-KNOBS-SIBLINGS: a logarithmic knob on a MIDI route that scales linearly. */
+describe('logarithmic frequency knob', () => {
+  function CutoffKnob() {
+    const [v, setV] = useState(20);
+    return <Knob label="Cutoff" value={v} min={20} max={10000} logarithmic onChange={setV}
+      paramKey="siren.filter.frequency" formatValue={(x) => String(Math.round(x))} />;
+  }
+
+  it('shows the frequency the MIDI route writes, not the knob curve of the controller value', () => {
+    const { container } = render(<CutoffKnob />);
+    act(() => fireParamLiveSubscribers('siren.filter.frequency', 0.5));
+    expect(readout(container)).toBe('5010'); // 20 + 0.5 * 9980
+  });
+
+  it('half the drag range is the geometric middle', () => {
+    const { container } = render(<CutoffKnob />);
+    const surface = container.querySelector('.knob-body') as HTMLElement;
+    fireEvent.pointerDown(surface, pointer(200));
+    fireEvent.pointerMove(surface, pointer(125));
+    fireEvent.pointerUp(surface, pointer(125));
+    const hz = Number(readout(container));
+    expect(hz).toBeGreaterThan(400); // sqrt(20 * 10000) = 447; a linear knob gives 5010
+    expect(hz).toBeLessThan(500);
+  });
+});
+
 /**
  * "the knobs are never turned during the 303 demo in the tour" (2026-12-16).
  *

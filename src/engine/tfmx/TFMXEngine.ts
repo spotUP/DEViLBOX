@@ -57,6 +57,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
 
   private _playerHandleResolvers: Array<(handle: number) => void> = [];
   private _positionCallbacks: Array<(update: TFMXModulePosition) => void> = [];
+  private _songEndCallbacks: Array<() => void> = [];
   private _moduleLoadedInfo: { voices: number; songs: number; duration: number } = { voices: 0, songs: 0, duration: 0 };
 
   /** The subsong loadTune started; a reload (a macro edit, a grid edit) keeps it. */
@@ -168,7 +169,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
           break;
 
         case 'songEnd':
-          console.log('[TFMXEngine] Song ended');
+          for (const cb of [...this._songEndCallbacks]) cb();
           break;
       }
     };
@@ -275,6 +276,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
     this.sendMessage({ type: 'moduleStop' });
     this.sendMessage({ type: 'resetPlayers' });
     this._positionCallbacks = [];
+    this._songEndCallbacks = [];
   }
 
   onPositionUpdate(callback: (update: TFMXModulePosition) => void): () => void {
@@ -282,6 +284,15 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
     return () => {
       const idx = this._positionCallbacks.indexOf(callback);
       if (idx >= 0) this._positionCallbacks.splice(idx, 1);
+    };
+  }
+
+  /** The song's own data stopped the player (track command EFFE 0000, or every track ended); a song that loops never reports it. The worklet renders no more of it. */
+  onSongEnd(callback: () => void): () => void {
+    this._songEndCallbacks.push(callback);
+    return () => {
+      const idx = this._songEndCallbacks.indexOf(callback);
+      if (idx >= 0) this._songEndCallbacks.splice(idx, 1);
     };
   }
 
@@ -340,6 +351,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
   override dispose(): void {
     super.dispose();
     this._positionCallbacks = [];
+    this._songEndCallbacks = [];
     if (TFMXEngine.instance === this) {
       TFMXEngine.instance = null;
     }

@@ -196,7 +196,7 @@ export interface ChannelData {
   /** Rows of unequal height (src/lib/tracker/rowHeights.ts): where each own row starts and the last one ends, in row units. Absent when every row lasts one unit. */
   rowTops?: number[];
   /** Text column of each own row (src/lib/tracker/rowHeights.ts placeTextLanes); absent: every row in the first. */
-  rowLanes?: number[];
+  rowLanes?: number[]; // -1: an empty row without room, its dashes are not drawn (placeTextLanes)
   /** Text columns the channel is wide, the same in every pattern of the song; absent: one. */
   textLanes?: number;
   /** Effect columns each text column draws: the most any of its rows uses in the whole song. Absent: channelMeta.effectCols in each. */

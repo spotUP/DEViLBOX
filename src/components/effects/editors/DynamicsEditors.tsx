@@ -324,9 +324,9 @@ export const MultibandCompEditor: React.FC<VisualEffectEditorProps> = ({ effect,
       <Section>
         <SectionHeader size="lg" color={DYN_PRIMARY} title="Crossover" />
         <div className="flex justify-around items-end">
-          <Knob value={lowCross} min={40} max={1000} onChange={(v) => onUpdateParameter('lowCrossover', v)}
+          <Knob value={lowCross} min={40} max={1000} logarithmic onChange={(v) => onUpdateParameter('lowCrossover', v)}
             label="Low X" color={DYN_PRIMARY} formatValue={(v) => `${Math.round(v)} Hz`} />
-          <Knob value={highCross} min={500} max={10000} onChange={(v) => onUpdateParameter('highCrossover', v)}
+          <Knob value={highCross} min={500} max={10000} logarithmic onChange={(v) => onUpdateParameter('highCrossover', v)}
             label="High X" color={DYN_SECONDARY} formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
         </div>
       </Section>
@@ -526,9 +526,9 @@ export const GOTTCompEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUp
       <Section>
         <SectionHeader size="lg" tone="primary" title="Crossover" />
         <div className="flex justify-around items-end">
-          <Knob value={lowCross} min={40} max={1000} onChange={(v) => onUpdateParameter('lowCross', v)}
+          <Knob value={lowCross} min={40} max={1000} logarithmic onChange={(v) => onUpdateParameter('lowCross', v)}
             label="Low X" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
-          <Knob value={highCross} min={500} max={12000} onChange={(v) => onUpdateParameter('highCross', v)}
+          <Knob value={highCross} min={500} max={12000} logarithmic onChange={(v) => onUpdateParameter('highCross', v)}
             label="High X" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
         </div>
       </Section>
@@ -618,7 +618,7 @@ export const SidechainGateEditor: React.FC<VisualEffectEditorProps> = ({ effect,
           />
         </div>
         <div className="flex justify-around items-end">
-          <Knob value={scFreq} min={20} max={10000} onChange={(v) => onUpdateParameter('scFreq', v)}
+          <Knob value={scFreq} min={20} max={10000} logarithmic onChange={(v) => onUpdateParameter('scFreq', v)}
             label="SC Freq" tone="secondary" formatValue={(v) => `${Math.round(v)} Hz`} />
           <Knob value={scQ} min={0.1} max={10} onChange={(v) => onUpdateParameter('scQ', v)}
             label="SC Q" tone="highlight" formatValue={(v) => v.toFixed(1)} />
@@ -671,7 +671,7 @@ export const SidechainLimiterEditor: React.FC<VisualEffectEditorProps> = ({ effe
           />
         </div>
         <div className="flex justify-around items-end">
-          <Knob value={scFreq} min={20} max={10000} onChange={(v) => onUpdateParameter('scFreq', v)}
+          <Knob value={scFreq} min={20} max={10000} logarithmic onChange={(v) => onUpdateParameter('scFreq', v)}
             label="SC Freq" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
           <Knob value={scGain} min={-12} max={12} onChange={(v) => onUpdateParameter('scGain', v)}
             label="SC Gain" tone="secondary" formatValue={(v) => `${v.toFixed(1)} dB`} />
@@ -703,9 +703,9 @@ export const MultibandGateEditor: React.FC<VisualEffectEditorProps> = ({ effect,
       <Section>
         <SectionHeader size="lg" tone="primary" title="Crossover" />
         <div className="flex justify-around items-end">
-          <Knob value={lowCross} min={40} max={1000} onChange={(v) => onUpdateParameter('lowCross', v)}
+          <Knob value={lowCross} min={40} max={1000} logarithmic onChange={(v) => onUpdateParameter('lowCross', v)}
             label="Low X" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
-          <Knob value={highCross} min={500} max={10000} onChange={(v) => onUpdateParameter('highCross', v)}
+          <Knob value={highCross} min={500} max={10000} logarithmic onChange={(v) => onUpdateParameter('highCross', v)}
             label="High X" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
         </div>
       </Section>
@@ -756,9 +756,9 @@ export const MultibandLimiterEditor: React.FC<VisualEffectEditorProps> = ({ effe
       <Section>
         <SectionHeader size="lg" tone="primary" title="Crossover" />
         <div className="flex justify-around items-end">
-          <Knob value={lowCross} min={40} max={1000} onChange={(v) => onUpdateParameter('lowCross', v)}
+          <Knob value={lowCross} min={40} max={1000} logarithmic onChange={(v) => onUpdateParameter('lowCross', v)}
             label="Low X" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
-          <Knob value={highCross} min={500} max={10000} onChange={(v) => onUpdateParameter('highCross', v)}
+          <Knob value={highCross} min={500} max={10000} logarithmic onChange={(v) => onUpdateParameter('highCross', v)}
             label="High X" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
         </div>
       </Section>
@@ -976,9 +976,9 @@ export const MultibandClipperEditor: React.FC<VisualEffectEditorProps> = ({ effe
       <Section>
         <SectionHeader size="lg" tone="primary" title="Crossover" />
         <div className="flex justify-around items-end">
-          <Knob value={lowCross} min={40} max={1000} onChange={(v) => onUpdateParameter('lowCross', v)}
+          <Knob value={lowCross} min={40} max={1000} logarithmic onChange={(v) => onUpdateParameter('lowCross', v)}
             label="Low X" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
-          <Knob value={highCross} min={500} max={12000} onChange={(v) => onUpdateParameter('highCross', v)}
+          <Knob value={highCross} min={500} max={12000} logarithmic onChange={(v) => onUpdateParameter('highCross', v)}
             label="High X" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
         </div>
       </Section>
@@ -1029,9 +1029,9 @@ export const MultibandDynamicsEditor: React.FC<VisualEffectEditorProps> = ({ eff
       <Section>
         <SectionHeader size="lg" tone="primary" title="Crossover" />
         <div className="flex justify-around items-end">
-          <Knob value={lowCross} min={40} max={1000} onChange={(v) => onUpdateParameter('lowCross', v)}
+          <Knob value={lowCross} min={40} max={1000} logarithmic onChange={(v) => onUpdateParameter('lowCross', v)}
             label="Low X" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
-          <Knob value={highCross} min={500} max={12000} onChange={(v) => onUpdateParameter('highCross', v)}
+          <Knob value={highCross} min={500} max={12000} logarithmic onChange={(v) => onUpdateParameter('highCross', v)}
             label="High X" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
         </div>
       </Section>
@@ -1095,9 +1095,9 @@ export const MultibandExpanderEditor: React.FC<VisualEffectEditorProps> = ({ eff
       <Section>
         <SectionHeader size="lg" tone="primary" title="Crossover" />
         <div className="flex justify-around items-end">
-          <Knob value={lowCross} min={40} max={1000} onChange={(v) => onUpdateParameter('lowCross', v)}
+          <Knob value={lowCross} min={40} max={1000} logarithmic onChange={(v) => onUpdateParameter('lowCross', v)}
             label="Low X" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
-          <Knob value={highCross} min={500} max={12000} onChange={(v) => onUpdateParameter('highCross', v)}
+          <Knob value={highCross} min={500} max={12000} logarithmic onChange={(v) => onUpdateParameter('highCross', v)}
             label="High X" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
         </div>
       </Section>

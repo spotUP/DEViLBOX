@@ -207,6 +207,21 @@ describe.each([
     expect(lanes.every((r) => inChannel(r, 2, gutter))).toBe(true);
   });
 
+  it('leaves the channel colour and accent out behind lanes, and keeps them on a channel without', () => {
+    const tints = (lanes: TrackerLanesSnapshot | null, cursorChannel: number, collapsed: number[] = []) => {
+      const opts = input(lanes, collapsed);
+      opts.patterns[0].channels.forEach((c) => { c.color = '#12ab34'; });
+      opts.cursor.channelIndex = cursorChannel;
+      const full = render(opts).events.filter((e): e is Rect => e.kind === 'rect' && e.h === HEIGHT && e.w > 4); // not the 2 px edge stripe
+      return { colour: full.filter((r) => r.color === '#12ab34').length, accent: full.filter((r) => r.color === '#ff0000').length };
+    };
+    expect(tints(null, 1)).toEqual({ colour: 4, accent: 1 });
+    expect(tints(lanesOf(CURVES), 1)).toEqual({ colour: 2, accent: 0 });
+    expect(tints(lanesOf(CURVES), 0)).toEqual({ colour: 2, accent: 1 });
+    // A collapsed channel draws no lane, so it keeps its colour.
+    expect(tints(lanesOf(CURVES), 0, [1])).toEqual({ colour: 3, accent: 1 });
+  });
+
   it('adds no rectangle when no lane moves', () => {
     const held = lanesOf([curve(1, 'tb303.cutoff', [[0, 0.5], [63, 0.5]])]);
     expect(held).toBeNull();

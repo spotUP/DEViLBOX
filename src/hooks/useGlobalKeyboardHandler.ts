@@ -115,7 +115,7 @@ import {
   showAbout, showKeyboardHelp, openManual, panic, centerCursor,
   insertKeyoff, insertNoteCut, insertFadeOut, renderToSample, renderToInstrument, renderSong, exportMp3,
   quickSave, revertToSaved, resetView, increasePatternSize, decreasePatternSize,
-  toggleHexMode, toggleRowHighlight, toggleChannelNames, zoomIn, zoomOut, resetZoom, fitToWindow,
+  toggleHexMode, toggleRowHighlight, toggleCurrentRowHighlight, toggleCentraliseCursor, toggleChannelNames, zoomIn, zoomOut, resetZoom, fitToWindow,
   clonePattern as clonePatternCmd, createPattern, deletePattern, importMidi, exportMidi, importSample, exportSample,
   patternProperties, songProperties, cleanupUnused, toggleRecording, previewInstrument, previewSample, previewNoteAtCursor, stopPreview,
   tempoTap, showQuantizeDialog, showHumanizeDialog, showChordProgressionDialog, showGrooveSettings, applySwing, runScript, recordMacro,
@@ -652,6 +652,7 @@ function initializeRegistry() {
     { name: 'decrease_pattern_size', contexts: ['pattern'], handler: decreasePatternSize, description: 'Decrease pattern size' },
     { name: 'toggle_hex_mode', contexts: ['global'], handler: toggleHexMode, description: 'Toggle hex mode' },
     { name: 'toggle_row_highlight', contexts: ['pattern'], handler: toggleRowHighlight, description: 'Toggle row highlight' },
+    { name: 'toggle_current_row_highlight', contexts: ['pattern'], handler: toggleCurrentRowHighlight, description: 'Toggle current row highlight' },
     { name: 'toggle_channel_names', contexts: ['pattern'], handler: toggleChannelNames, description: 'Toggle channel names' },
     { name: 'zoom_in', contexts: ['global'], handler: zoomIn, description: 'Zoom in' },
     { name: 'zoom_out', contexts: ['global'], handler: zoomOut, description: 'Zoom out' },
@@ -1595,7 +1596,7 @@ function initializeRegistry() {
       useUIStore.getState().setStatusMessage('Auto-space: use edit step', false, 1000);
       return true;
     }, description: 'Toggle auto-space' },
-    { name: 'toggle_centralise_cursor', contexts: ['global'], handler: toggleContinuousScroll, description: 'Toggle centralise cursor' },
+    { name: 'toggle_centralise_cursor', contexts: ['global'], handler: toggleCentraliseCursor, description: 'Toggle centralise cursor' },
     { name: 'toggle_channel_divisions', contexts: ['global'], handler: toggleChannelNames, description: 'Toggle channel divisions' },
     { name: 'toggle_channel_plugin_editor', contexts: ['global'], handler: togglePluginEditor, description: 'Toggle channel plugin editor' },
     { name: 'toggle_clipboard_manager', contexts: ['global'], handler: () => {
@@ -1633,7 +1634,7 @@ function initializeRegistry() {
       useUIStore.getState().setStatusMessage('Timing mode: BPM/Speed in transport', false, 1000);
       return true;
     }, description: 'Toggle timing mode' },
-    { name: 'highlight_current_line', contexts: ['pattern'], handler: toggleRowHighlight, description: 'Highlight current line' },
+    { name: 'highlight_current_line', contexts: ['pattern'], handler: toggleCurrentRowHighlight, description: 'Highlight current line' },
 
     // === VIEW SCHEME ===
     ...Array.from({ length: 7 }, (_, i) => ({

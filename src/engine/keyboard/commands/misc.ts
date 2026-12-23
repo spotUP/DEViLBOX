@@ -90,6 +90,22 @@ export function toggleRowHighlight(): boolean {
   return true;
 }
 
+/** Impulse Tracker Ctrl+H: the bar on the current row, not the every-N-rows highlight above. */
+export function toggleCurrentRowHighlight(): boolean {
+  const { showCurrentRowHighlight, setShowCurrentRowHighlight, setStatusMessage } = useUIStore.getState();
+  setShowCurrentRowHighlight(!showCurrentRowHighlight);
+  setStatusMessage(`Current row highlight: ${showCurrentRowHighlight ? 'OFF' : 'ON'}`, false, 1000);
+  return true;
+}
+
+/** Impulse Tracker Ctrl+C: keep the cursor row in the middle of the grid, or let the cursor move over it. */
+export function toggleCentraliseCursor(): boolean {
+  const { centraliseCursor, setCentraliseCursor, setStatusMessage } = useUIStore.getState();
+  setCentraliseCursor(!centraliseCursor);
+  setStatusMessage(`Centralise cursor: ${centraliseCursor ? 'OFF' : 'ON'}`, false, 1000);
+  return true;
+}
+
 export function toggleChannelNames(): boolean {
   useUIStore.getState().toggleChannelNames();
   const shown = useUIStore.getState().showChannelNames;
@@ -314,6 +330,7 @@ export function openManual(): boolean {
   return true;
 }
 export function centerCursor(): boolean {
+  useUIStore.getState().setCentraliseCursor(true);
   useUIStore.getState().setStatusMessage('Cursor centered', false, 800);
   return true;
 }

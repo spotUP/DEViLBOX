@@ -103,7 +103,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             paramKey="synare.tune"
             value={config.oscillator.tune}
             min={40}
-            max={1000}
+            max={1000} logarithmic
             onChange={(v) => updateOsc({ tune: v })}
             label="Tune"
             color={knobColor}
@@ -271,7 +271,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             paramKey="synare.filterCutoff"
             value={config.filter.cutoff}
             min={20}
-            max={10000}
+            max={10000} logarithmic
             onChange={(v) => updateFilter({ cutoff: v })}
             label="Cutoff"
             color={knobColor}

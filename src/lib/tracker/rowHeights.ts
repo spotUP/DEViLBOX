@@ -22,24 +22,38 @@
  * high. Patterns are drawn one after the other in pattern order and the last is followed by the first, so lanes
  * are placed on one running tick count and the last rows also keep clear of the first rows.
  * The rows are all the function knows of a column, so what a column stands for (a voice, a track) is the
- * caller's choice. Returns the lane of each row per step, and the lane count (at least 1).
+ * caller's choice. `emptyFirst`: the step's first row holds no command, only dashes (the row that starts the
+ * column's time). It never makes a text column nor moves a command to one: it takes a lane that is free there,
+ * or lane -1, which is not drawn. Returns the lane of each row per step, and the lane count (at least 1).
  */
-export function placeTextLanes(steps: readonly { ticks: readonly number[]; end: number }[], unit: number): { lanes: number[][]; count: number } {
+export function placeTextLanes(steps: readonly { ticks: readonly number[]; end: number; emptyFirst?: boolean }[], unit: number): { lanes: number[][]; count: number } {
   const last: number[] = [];  // per lane: running tick of its last text
   const first: number[] = []; // per lane: running tick of its first text
   const total = steps.reduce((sum, step) => sum + step.end, 0);
+  const placed: number[][] = [[]]; // per lane: running tick of every text
   let start = 0;
   const lanes = steps.map((step) => {
-    const of = step.ticks.map((tick) => {
+    const of = step.ticks.map((tick, row) => {
+      if (row === 0 && step.emptyFirst) return -1;
       const at = start + tick;
       let lane = 0;
       while (lane < last.length && (last[lane] + unit > at || at + unit > first[lane] + total)) lane++;
       if (lane === last.length) first.push(at);
       last[lane] = at;
+      (placed[lane] ??= []).push(at);
       return lane;
     });
     start += step.end;
     return of;
+  });
+  start = 0;
+  steps.forEach((step, s) => {
+    const at = start + (step.ticks[0] ?? 0);
+    if (step.emptyFirst && step.ticks.length) {
+      lanes[s][0] = placed.findIndex((texts) => texts.every((t) => Math.abs(t - at) >= unit && total - Math.abs(t - at) >= unit));
+      if (lanes[s][0] >= 0) placed[lanes[s][0]].push(at);
+    }
+    start += step.end;
   });
   return { lanes, count: Math.max(1, last.length) };
 }

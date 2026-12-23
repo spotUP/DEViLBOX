@@ -63,7 +63,7 @@ const check = async (name: string) => {
   const buffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   const song = await parseModuleToSong(new File([mdat], `mdat.${name}`), undefined, undefined, undefined, new Map([[`smpl.${name}`, buffer(smpl)]]));
   const native = song.tfmxNative!, layout = song.uadePatternLayout!, unit = native.gridTicksPerRow!;
-  const result = { rows: 0, commands: 0, twice: 0, missing: 0, offTick: 0, close: 0, width: 0, click: 0, order: 0, cut: 0, wider: 0, lanes: 1, px: 0, pxBefore: 0, pxPerSecond: 0 };
+  const result = { rows: 0, commands: 0, twice: 0, missing: 0, offTick: 0, close: 0, width: 0, click: 0, order: 0, cut: 0, hidden: 0, wider: 0, lanes: 1, px: 0, pxBefore: 0, pxPerSecond: 0 };
 
   // Commands: file offsets per cell (the first, then the stacked ones).
   const shown = new Set<number>();
@@ -114,6 +114,8 @@ const check = async (name: string) => {
         if (tops ? tops[row] !== ticks[row] / unit : ticks[row] !== row * unit) result.offTick++;
         if (row > 0 && ticks[row] < ticks[row - 1]) result.order++;
         const lane = channel.rowLanes?.[row] ?? 0;
+        // Not drawn: only an empty first row of a step, for which no text column has room (placeTextLanes).
+        if (lane < 0) { if (row > 0 || usedSlots(channel.rows[row]) || channel.rows[row].note || layout.getCellFileOffset!(p, row, ch) >= 0) result.hidden++; continue; }
         if (lane >= count) result.width++;
         if (usedSlots(channel.rows[row]) > Math.min(cols, laneCols?.[lane] ?? cols)) result.cut++;
         const y = base + rowTop(tops, row);
@@ -163,10 +165,11 @@ describe.skipIf(NAMES.length === 0)('TFMX text is never squeezed', { timeout: 90
     expect(bad.length, bad.slice(0, 12).join('\n')).toBe(0);
     expect(total.rows).toBeGreaterThan(0);
     if (NAMES.length === 148) {
-      // Known before the text columns and the same with the old layout (2026-12-20), kept exact so that a change
-      // shows: 8 commands the walk plays in "masterblazer race" are in no cell, and 42 cells in "oxxonians",
-      // "rocknroll" and "rocknroll-high times" hold one command twice. Ledger: TFMX-GRID-COMMAND-GAPS.
-      expect({ missing: total.missing, twice: total.twice }).toEqual({ missing: 8, twice: 42 });
+      // Kept exact so that a change shows. The 5: "masterblazer race" holds one pattern on track 4 through steps that
+      // are played several times (EFFE 0001), so each pass of a step plays other commands of it, and the grid has one
+      // pattern per step: the first pass. Ledger: TFMX-STEP-PASS-PATTERNS.
+      // (Was 8 missing: held rows counted every step once; and 42 twice: two tracks playing one pattern on one voice.)
+      expect({ missing: total.missing, twice: total.twice }).toEqual({ missing: 5, twice: 0 });
     }
   });
 
@@ -185,6 +188,15 @@ describe('text columns (placeTextLanes)', () => {
     // The last row of the song ends 2 ticks before the first row of the first step: not in its lane.
     expect(placeTextLanes([{ ticks: [0], end: 16 }, { ticks: [0, 14], end: 16 }], 8).lanes).toEqual([[0], [0, 1]]);
     expect(placeTextLanes([{ ticks: [0, 8, 16], end: 24 }], 8)).toEqual({ lanes: [[0, 0, 0]], count: 1 });
+  });
+
+  it('an empty first row of a step never makes a text column, and never moves a command to one', () => {
+    // The last command of the song is on the first row (tick 24 wraps to 0), as in mdat.monkey island channel 3.
+    const steps = [{ ticks: [0, 12, 24], end: 24 }];
+    expect(placeTextLanes(steps, 8)).toEqual({ lanes: [[0, 0, 1]], count: 2 });
+    expect(placeTextLanes([{ ...steps[0], emptyFirst: true }], 8)).toEqual({ lanes: [[-1, 0, 0]], count: 1 });
+    // With room it is drawn like any row.
+    expect(placeTextLanes([{ ticks: [0, 12], end: 24, emptyFirst: true }], 8)).toEqual({ lanes: [[0, 0]], count: 1 });
   });
 
   it('a text column is as wide as the effect columns it draws, and the channel is shared out the same way', () => {

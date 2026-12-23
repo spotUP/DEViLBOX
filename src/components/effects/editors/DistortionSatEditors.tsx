@@ -83,9 +83,9 @@ export const SaturatorEditor: React.FC<VisualEffectEditorProps> = ({ effect, onU
       <Section>
         <SectionHeader size="lg" tone="secondary" title="Tone" />
         <div className="flex justify-around items-end">
-          <Knob value={preFreq} min={200} max={20000} onChange={(v) => onUpdateParameter('preFreq', v)}
+          <Knob value={preFreq} min={200} max={20000} logarithmic onChange={(v) => onUpdateParameter('preFreq', v)}
             label="Pre LPF" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-          <Knob value={postFreq} min={200} max={20000} onChange={(v) => onUpdateParameter('postFreq', v)}
+          <Knob value={postFreq} min={200} max={20000} logarithmic onChange={(v) => onUpdateParameter('postFreq', v)}
             label="Post LPF" tone="highlight" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
@@ -113,13 +113,13 @@ export const ExciterEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
       <Section>
         <SectionHeader size="lg" tone="primary" title="Exciter" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={frequency} min={500} max={12000} onChange={(v) => onUpdateParameter('frequency', v)}
+          <Knob value={frequency} min={500} max={12000} logarithmic onChange={(v) => onUpdateParameter('frequency', v)}
             label="Frequency" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
           <Knob value={amount} min={0} max={1} onChange={(v) => onUpdateParameter('amount', v)}
             label="Amount" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={blend} min={0} max={1} onChange={(v) => onUpdateParameter('blend', v)}
             label="Blend" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={ceil} min={2000} max={20000} onChange={(v) => onUpdateParameter('ceil', v)}
+          <Knob value={ceil} min={2000} max={20000} logarithmic onChange={(v) => onUpdateParameter('ceil', v)}
             label="Ceiling" tone="highlight" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
           <Knob value={mix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)}
             label="Int. Mix" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
@@ -235,9 +235,9 @@ export const DistortionShaperEditor: React.FC<VisualEffectEditorProps> = ({ effe
       <Section>
         <SectionHeader size="lg" tone="primary" title="Filters" />
         <div className="flex justify-around items-end">
-          <Knob value={preLpf} min={200} max={20000} onChange={(v) => onUpdateParameter('preLpf', v)}
+          <Knob value={preLpf} min={200} max={20000} logarithmic onChange={(v) => onUpdateParameter('preLpf', v)}
             label="Pre LPF" tone="primary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-          <Knob value={postLpf} min={200} max={20000} onChange={(v) => onUpdateParameter('postLpf', v)}
+          <Knob value={postLpf} min={200} max={20000} logarithmic onChange={(v) => onUpdateParameter('postLpf', v)}
             label="Post LPF" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />

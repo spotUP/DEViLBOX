@@ -811,7 +811,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                       {/* Filter Sliders */}
                       <div className="flex gap-4 mt-2 w-full">
                         <div className="flex-1">
-                          <Knob value={sample.loCutHz} min={40} max={20000} step={1} onChange={(v) => {
+                          <Knob value={sample.loCutHz} min={40} max={20000} logarithmic step={1} onChange={(v) => {
                               const newVal = v;
                               setSamples((prev) =>
                                 prev.map((s, i) => (i === index ? { ...s, loCutHz: newVal } : s))
@@ -824,7 +824,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                             }} size="sm" hideValue />
                         </div>
                         <div className="flex-1">
-                          <Knob value={sample.hiCutHz} min={40} max={20000} step={1} onChange={(v) => {
+                          <Knob value={sample.hiCutHz} min={40} max={20000} logarithmic step={1} onChange={(v) => {
                               const newVal = v;
                               setSamples((prev) =>
                                 prev.map((s, i) => (i === index ? { ...s, hiCutHz: newVal } : s))

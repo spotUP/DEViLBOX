@@ -68,7 +68,7 @@ export async function loadTrackerSong(path: string): Promise<void> {
 
 async function trackerPlay(): Promise<void> {
   const { useTransportStore } = await import('@/stores/useTransportStore');
-  await useTransportStore.getState().play();
+  await useTransportStore.getState().play({ countIn: false });
 }
 
 async function trackerStop(): Promise<void> {
@@ -763,7 +763,7 @@ export const TOUR_SCRIPT: TourStep[] = [
       // Let the React usePatternPlayback effect handle loadSong + replayer.play().
       // DO NOT call replayer.play() directly — that creates a race condition with
       // the effect's own loadSong/play, causing both to abort via _playGeneration.
-      await useTransportStore.getState().play();
+      await useTransportStore.getState().play({ countIn: false });
     },
     postDelay: 4000,
   },

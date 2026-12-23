@@ -126,9 +126,12 @@ export function createTfmxTrackRows(): (
   return (grid, pattern, tracks, tickPhase, ticksPassed) => {
     // The step number stays when the song loops back to the step it is on (mdat.monkey island: one step of 3456 ticks,
     // then the same step again). Past its last tick the step has started again, like any new step.
-    // shortcut: a step no track ends is as long as its first run (TFMXParser stepLen) and restarts here too, upgrade when the grid shows the endless loop of such a step
+    // A step no track ends (TFMXParser stepLen) starts again here only while a track runs: with every track stopped
+    // the song is over, and the columns stay at the end (mdat.m.u.d.s-2).
+    // shortcut: a song that starts again out of an endless step (mdat.gemz-gemz4) shows its first step one tick early, upgrade when the decoder reports the restart
     const end = grid.gridStepTicks?.[pattern] ?? 0;
-    if (tracks[0] !== step || (end > 0 && stepTick + ticksPassed >= end)) {
+    const runs = tracks.some((offset, i) => i % 2 === 1 && offset >= 0);
+    if (tracks[0] !== step || (runs && end > 0 && stepTick + ticksPassed >= end)) {
       // A new step starts every track on the same tick, when the first track's pattern ended: the ticks of the new
       // step already played are the most any track has left after waiting out its old command. A track cut off in
       // the middle of a wait has none left by its own count (mdat.hbtitle step 3).

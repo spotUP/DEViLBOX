@@ -115,7 +115,7 @@ export const AmbientDelayEditor: React.FC<VisualEffectEditorProps> = ({
       <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Filter" />
         <div className="flex justify-around items-end">
-          <Knob value={filterFreq} min={100} max={10000} onChange={(v) => onUpdateParameter('filterFreq', v)}
+          <Knob value={filterFreq} min={100} max={10000} logarithmic onChange={(v) => onUpdateParameter('filterFreq', v)}
             label="Freq" tone="primary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`} />
           <Knob value={filterQ} min={0.1} max={10} onChange={(v) => onUpdateParameter('filterQ', v)}

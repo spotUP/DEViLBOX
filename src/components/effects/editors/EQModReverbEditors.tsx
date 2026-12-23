@@ -47,7 +47,7 @@ export const ParametricEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, 
         <Section key={b.freq}>
           <SectionHeader size="lg" color={b.color} title={b.label} />
           <div className="flex justify-around items-end">
-            <Knob value={getParam(effect, b.freq, b.defF)} min={20} max={20000}
+            <Knob value={getParam(effect, b.freq, b.defF)} min={20} max={20000} logarithmic
               onChange={(v) => onUpdateParameter(b.freq, v)} label="Freq" color={b.color}
               formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
             <EQSlider value={getParam(effect, b.gain, 0)} min={-18} max={18}
@@ -103,7 +103,7 @@ export const EQ5BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
             { f: 'peak3Freq', g: 'peak3Gain', q: 'peak3Q', def: 5000, c: '#6ee7b7' },
           ].map((p) => (
             <React.Fragment key={p.f}>
-              <Knob value={getParam(effect, p.f, p.def)} min={20} max={20000}
+              <Knob value={getParam(effect, p.f, p.def)} min={20} max={20000} logarithmic
                 onChange={(v) => onUpdateParameter(p.f, v)} label="Freq" color={p.c}
                 formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <EQSlider value={getParam(effect, p.g, 0)} min={-18} max={18}
@@ -115,7 +115,7 @@ export const EQ5BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
       <Section>
         <SectionHeader size="lg" tone="highlight" title="High Shelf" />
         <div className="flex justify-around items-end">
-          <Knob value={getParam(effect, 'highShelfFreq', 8000)} min={1000} max={18000}
+          <Knob value={getParam(effect, 'highShelfFreq', 8000)} min={1000} max={18000} logarithmic
             onChange={(v) => onUpdateParameter('highShelfFreq', v)} label="Freq" tone="highlight"
             formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
           <EQSlider value={getParam(effect, 'highShelfGain', 0)} min={-18} max={18}
@@ -145,7 +145,7 @@ export const ZamEQ2Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpda
       <Section>
         <SectionHeader size="lg" tone="primary" title="Low Band" />
         <div className="flex justify-around items-end">
-          <Knob value={getParam(effect, 'lowFreq', 200)} min={20} max={2000}
+          <Knob value={getParam(effect, 'lowFreq', 200)} min={20} max={2000} logarithmic
             onChange={(v) => onUpdateParameter('lowFreq', v)} label="Freq" tone="primary"
             formatValue={(v) => `${Math.round(v)} Hz`} />
           <EQSlider value={getParam(effect, 'lowGain', 0)} min={-18} max={18}
@@ -158,7 +158,7 @@ export const ZamEQ2Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpda
       <Section>
         <SectionHeader size="lg" tone="secondary" title="High Band" />
         <div className="flex justify-around items-end">
-          <Knob value={getParam(effect, 'highFreq', 4000)} min={500} max={16000}
+          <Knob value={getParam(effect, 'highFreq', 4000)} min={500} max={16000} logarithmic
             onChange={(v) => onUpdateParameter('highFreq', v)} label="Freq" tone="secondary"
             formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
           <EQSlider value={getParam(effect, 'highGain', 0)} min={-18} max={18}
@@ -261,7 +261,7 @@ export const DynamicEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, onU
       <Section>
         <SectionHeader size="lg" tone="primary" title="Detection" />
         <div className="flex justify-around items-end">
-          <Knob value={getParam(effect, 'detectFreq', 1000)} min={20} max={20000}
+          <Knob value={getParam(effect, 'detectFreq', 1000)} min={20} max={20000} logarithmic
             onChange={(v) => onUpdateParameter('detectFreq', v)} label="Detect" tone="primary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={getParam(effect, 'detectQ', 1)} min={0.1} max={10}
@@ -274,7 +274,7 @@ export const DynamicEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, onU
       <Section>
         <SectionHeader size="lg" tone="secondary" title="Processing" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={getParam(effect, 'processFreq', 1000)} min={20} max={20000}
+          <Knob value={getParam(effect, 'processFreq', 1000)} min={20} max={20000} logarithmic
             onChange={(v) => onUpdateParameter('processFreq', v)} label="Proc Freq" tone="highlight"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={getParam(effect, 'processQ', 1)} min={0.1} max={10}
@@ -627,7 +627,7 @@ export const RingModEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
           ))}
         </div>
         <div className="flex justify-around items-end">
-          <Knob value={frequency} min={20} max={5000} onChange={(v) => onUpdateParameter('frequency', v)}
+          <Knob value={frequency} min={20} max={5000} logarithmic onChange={(v) => onUpdateParameter('frequency', v)}
             label="Frequency" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
           <Knob value={lfoRate} min={0} max={20} onChange={(v) => onUpdateParameter('lfoRate', v)}
             label="LFO Rate" tone="primary" formatValue={(v) => `${v.toFixed(1)} Hz`} />
@@ -795,7 +795,7 @@ export const VintageDelayEditor: React.FC<VisualEffectEditorProps> = ({ effect, 
             onChange={(v) => onUpdateParameter('time', v)} label="Time" tone="primary" formatValue={(v) => `${Math.round(v)} ms`} />
           <Knob value={getParam(effect, 'feedback', 0.4)} min={0} max={0.95}
             onChange={(v) => onUpdateParameter('feedback', v)} label="Feedback" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={getParam(effect, 'cutoff', 3000)} min={200} max={12000}
+          <Knob value={getParam(effect, 'cutoff', 3000)} min={200} max={12000} logarithmic
             onChange={(v) => onUpdateParameter('cutoff', v)} label="Tone" tone="primary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={getParam(effect, 'drive', 0.3)} min={0} max={1}
@@ -833,10 +833,10 @@ export const ArtisticDelayEditor: React.FC<VisualEffectEditorProps> = ({ effect,
       </Section>
       <Section>
         <div className="flex justify-around items-end">
-          <Knob value={getParam(effect, 'lpf', 12000)} min={200} max={20000}
+          <Knob value={getParam(effect, 'lpf', 12000)} min={200} max={20000} logarithmic
             onChange={(v) => onUpdateParameter('lpf', v)} label="LPF" tone="highlight"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-          <Knob value={getParam(effect, 'hpf', 40)} min={20} max={2000}
+          <Knob value={getParam(effect, 'hpf', 40)} min={20} max={2000} logarithmic
             onChange={(v) => onUpdateParameter('hpf', v)} label="HPF" tone="highlight" formatValue={(v) => `${Math.round(v)} Hz`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
@@ -859,7 +859,7 @@ export const SlapbackDelayEditor: React.FC<VisualEffectEditorProps> = ({ effect,
             onChange={(v) => onUpdateParameter('time', v)} label="Time" tone="primary" formatValue={(v) => `${Math.round(v)} ms`} />
           <Knob value={getParam(effect, 'feedback', 0.1)} min={0} max={0.7}
             onChange={(v) => onUpdateParameter('feedback', v)} label="Feedback" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={getParam(effect, 'tone', 4000)} min={200} max={12000}
+          <Knob value={getParam(effect, 'tone', 4000)} min={200} max={12000} logarithmic
             onChange={(v) => onUpdateParameter('tone', v)} label="Tone" tone="secondary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
@@ -883,10 +883,10 @@ export const ZamDelayEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUp
             onChange={(v) => onUpdateParameter('time', v)} label="Time" tone="primary" formatValue={(v) => `${Math.round(v)} ms`} />
           <Knob value={getParam(effect, 'feedback', 0.4)} min={0} max={0.95}
             onChange={(v) => onUpdateParameter('feedback', v)} label="Feedback" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={getParam(effect, 'lpf', 8000)} min={200} max={20000}
+          <Knob value={getParam(effect, 'lpf', 8000)} min={200} max={20000} logarithmic
             onChange={(v) => onUpdateParameter('lpf', v)} label="LPF" tone="secondary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-          <Knob value={getParam(effect, 'hpf', 60)} min={20} max={2000}
+          <Knob value={getParam(effect, 'hpf', 60)} min={20} max={2000} logarithmic
             onChange={(v) => onUpdateParameter('hpf', v)} label="HPF" tone="highlight" formatValue={(v) => `${Math.round(v)} Hz`} />
         </div>
       </Section>
@@ -1151,20 +1151,20 @@ export const EQ8BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
       <Section>
         <SectionHeader size="lg" tone="primary" title="Filters" />
         <div className="flex justify-around items-end">
-          <Knob value={hpFreq} min={EQ8_FREQ_RANGES.hpFreq[0]} max={EQ8_FREQ_RANGES.hpFreq[1]} onChange={(v) => onUpdateParameter('hpFreq', v)}
+          <Knob value={hpFreq} min={EQ8_FREQ_RANGES.hpFreq[0]} max={EQ8_FREQ_RANGES.hpFreq[1]} logarithmic onChange={(v) => onUpdateParameter('hpFreq', v)}
             label="HP Freq" tone="secondary" formatValue={fmtFreq} />
-          <Knob value={lpFreq} min={EQ8_FREQ_RANGES.lpFreq[0]} max={EQ8_FREQ_RANGES.lpFreq[1]} onChange={(v) => onUpdateParameter('lpFreq', v)}
+          <Knob value={lpFreq} min={EQ8_FREQ_RANGES.lpFreq[0]} max={EQ8_FREQ_RANGES.lpFreq[1]} logarithmic onChange={(v) => onUpdateParameter('lpFreq', v)}
             label="LP Freq" tone="secondary" formatValue={fmtFreq} />
         </div>
       </Section>
       <Section>
         <SectionHeader size="lg" tone="primary" title="Shelves" />
         <div className="flex justify-around items-end">
-          <Knob value={lowShelfFreq} min={EQ8_FREQ_RANGES.lowShelfFreq[0]} max={EQ8_FREQ_RANGES.lowShelfFreq[1]} onChange={(v) => onUpdateParameter('lowShelfFreq', v)}
+          <Knob value={lowShelfFreq} min={EQ8_FREQ_RANGES.lowShelfFreq[0]} max={EQ8_FREQ_RANGES.lowShelfFreq[1]} logarithmic onChange={(v) => onUpdateParameter('lowShelfFreq', v)}
             label="Lo Freq" tone="primary" formatValue={fmtFreq} />
           <EQSlider value={lowShelfGain} min={-36} max={36}
             onChange={(v) => onUpdateParameter('lowShelfGain', v)} label="Lo Gain" color="var(--color-accent)" />
-          <Knob value={highShelfFreq} min={EQ8_FREQ_RANGES.highShelfFreq[0]} max={EQ8_FREQ_RANGES.highShelfFreq[1]} onChange={(v) => onUpdateParameter('highShelfFreq', v)}
+          <Knob value={highShelfFreq} min={EQ8_FREQ_RANGES.highShelfFreq[0]} max={EQ8_FREQ_RANGES.highShelfFreq[1]} logarithmic onChange={(v) => onUpdateParameter('highShelfFreq', v)}
             label="Hi Freq" tone="secondary" formatValue={fmtFreq} />
           <EQSlider value={highShelfGain} min={-36} max={36}
             onChange={(v) => onUpdateParameter('highShelfGain', v)} label="Hi Gain" color="var(--color-accent-secondary)" />
@@ -1180,7 +1180,7 @@ export const EQ8BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
           <Section key={band}>
             <SectionHeader size="lg" color={colors[band - 1]} title={`Peak ${band}`} />
             <div className="flex justify-around items-end">
-              <Knob value={freq} min={fMin} max={fMax} onChange={(v) => onUpdateParameter(`peak${band}Freq`, v)}
+              <Knob value={freq} min={fMin} max={fMax} logarithmic onChange={(v) => onUpdateParameter(`peak${band}Freq`, v)}
                 label="Freq" color={colors[band - 1]} formatValue={fmtFreq} />
               <EQSlider value={gain} min={-36} max={36}
                 onChange={(v) => onUpdateParameter(`peak${band}Gain`, v)} label="Gain" color={colors[band - 1]} />

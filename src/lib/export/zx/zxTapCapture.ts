@@ -19,7 +19,7 @@ async function recordOnce(): Promise<RegisterWrite[]> {
   if (transport.isPlaying) transport.stop();
   transport.setIsLooping(false);
   session.startRecording();
-  await transport.play();
+  await transport.play({ countIn: false });
   const t0 = Date.now();
   // Song end = the transport stops by itself (looping is off).
   while (useTransportStore.getState().isPlaying && Date.now() - t0 < MAX_RECORD_MS) {

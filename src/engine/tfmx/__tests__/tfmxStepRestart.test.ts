@@ -58,3 +58,45 @@ describe.each(['monkey island'])('TFMX step played again: %s', (name) => {
     expect(longestStill, 'reports in a row with the first column on the same place').toBeLessThan(43);
   }, 240_000);
 });
+
+/**
+ * A step no track ends (17 of the 148 local songs reach one). Every track stops: the song is over, and the decoder
+ * stays there (15 songs, m.u.d.s-2: 1046 ticks); the grid went back to the top as if the step played again. Or a
+ * track loops for ever (F1 without a count): the decoder starts the song again, one tick after the loop
+ * (mdat.turrican aliens: one step, again every 814 ticks; mdat.gemz-gemz4).
+ */
+describe('TFMX step no track ends', () => {
+  it.skipIf(!existsSync(`${SONGS}/mdat.turrican aliens`) || !existsSync(`${SONGS}/mdat.m.u.d.s-2`)).each([
+    ['turrican aliens', [814, 1628, 2442, 3256]],
+    ['m.u.d.s-2', []],
+  ])('%s: the first column goes back to the top on the tick the decoder does, and only then', async (name, expected) => {
+    const mdat = readFileSync(`${SONGS}/mdat.${name}`), smpl = readFileSync(`${SONGS}/smpl.${name}`);
+    const buffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    const song = await parseModuleToSong(new File([mdat], `mdat.${name}`), undefined, undefined, undefined, new Map([[`smpl.${name}`, buffer(smpl)]]));
+    const native = song.tfmxNative!;
+    const session = (await loadTfmxWalkModule()).open(new Uint8Array(mdat), native.activeSubsong ?? 0, new Uint8Array(smpl));
+    const trackRows = createTfmxTrackRows();
+    const shown: number[] = [], decoder: number[] = [];
+    let tick = 0, lastPhase = 0, lastRow = 0, lastOffset = -1, start = -1;
+    for (let samples = 512; samples <= 70 * 44100; samples += 512) {
+      session.render(512);
+      const tracks = session.tracks()!, clock = session.tickClock()!;
+      const passed = tfmxTicksPassed(512, clock[1], lastPhase, clock[0]);
+      lastPhase = clock[0];
+      tick += passed;
+      const row = trackRows(native, native.gridSteps.indexOf(tracks[0]), tracks, clock[0], passed)(0)[0];
+      if (row < lastRow - 1) shown.push(tick);
+      lastRow = row;
+      if (start < 0) start = tracks[1];
+      // Back on the song's first command. The F1 loop goes there too, two ticks before the song starts again.
+      if (tracks[1] === start && lastOffset !== start && lastOffset >= 0) {
+        if (decoder.length && tick - decoder[decoder.length - 1] <= 2) decoder.pop();
+        decoder.push(tick);
+      }
+      if (tracks[1] >= 0) lastOffset = tracks[1];
+    }
+    expect(tick, 'ticks played, past the end of the step').toBeGreaterThan(1100);
+    expect(decoder, 'the decoder starts the song again').toEqual(expected);
+    expect(shown, 'the grid goes back to the top').toEqual(expected);
+  }, 240_000);
+});

@@ -54,7 +54,7 @@ import {
   PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
 } from './channelOverlayStyle';
 import { hasTd3FlagColumns, td3FlagBlockWidth, TD3_FLAG_KEYS } from '../td3Step';
-import { laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
+import { drawsLanes, laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
 
 // ─── Constants matching PatternEditorCanvas ───────────────────────────────────
@@ -430,6 +430,9 @@ export class TrackerGLRenderer {
 
   // ─── Public API ─────────────────────────────────────────────────────────────
 
+  /** Move the edit row without touching the canvas size (centralise cursor off). */
+  setReferenceHeight(referenceH: number): void { this.referenceHeight = referenceH; }
+
   resize(logicalW: number, logicalH: number, dpr: number, referenceH: number = logicalH): void {
     this.width  = logicalW;
     this.height = logicalH;
@@ -627,7 +630,7 @@ export class TrackerGLRenderer {
         this.addRect(0, y, width, rowH, [bgColor[0], bgColor[1], bgColor[2], alpha]);
         // Row number column in the card's own colour, on every row but the current one.
         const nb = colors.lineNumberBg;
-        if (nb && i !== barRow) this.addRect(0, y, channelOffsets[0], rowH, [nb[0], nb[1], nb[2], isGhostRow ? 0.35 : 1]);
+        if (nb && !(ui.currentRowHighlight !== false && i === barRow)) this.addRect(0, y, channelOffsets[0], rowH, [nb[0], nb[1], nb[2], isGhostRow ? 0.35 : 1]);
       }
     }
 
@@ -638,6 +641,7 @@ export class TrackerGLRenderer {
       const chW  = channelWidths[ch];
       if (chW <= 0 || colX + chW < 0 || colX > width) continue; // width 0 = hidden channel
       const chData = pattern.channels[ch];
+      const neutral = drawsLanes(lanes, pattern.id, ch, chData);
 
       // Every second channel slightly darker, so channel boundaries read at a glance
       if (isStripedChannel(ch)) {
@@ -646,12 +650,12 @@ export class TrackerGLRenderer {
       // Active channel highlight, in the accent hue so it never reads as one of the brightness stripes. A one-channel
       // table (an instrument step table) has nothing to tell apart; tinting it all only tints the whole surface.
       if (ch === cursor.channelIndex && numChannels > 1) {
-        const ac = colors.accent;
+        const ac = neutral ? colors.textNote : colors.accent;
         this.addRect(colX, 0, chW, height, [ac[0], ac[1], ac[2], CURSOR_CHANNEL_TINT_ALPHA]);
       }
       // Channel color tint: its own colour, else its role colour (effectiveChannelColor)
       const tint = chData.color || ui.roleColors?.[ch];
-      if (tint) {
+      if (tint && !neutral) {
         const c = parseColor(tint);
         this.addRect(colX, 0, chW, height, [c[0], c[1], c[2], CHANNEL_COLOR_TINT_ALPHA]);
       }
@@ -669,7 +673,7 @@ export class TrackerGLRenderer {
         const row = tints[k], ch = tints[k + 1], len = tints[k + 2];
         const rgb = DUB_PART_RGB[tints[k + 3]];
         const chW = channelWidths[ch];
-        if (!rgb || !chW || row + len <= vStart || row >= visibleEnd) continue;
+        if (!rgb || !chW || row + len <= vStart || row >= visibleEnd || drawsLanes(lanes, pattern.id, ch, pattern.channels[ch])) continue;
         const colX = channelOffsets[ch] - scrollX;
         if (colX + chW < 0 || colX > width) continue;
         const y = baseY + (row - vStart) * rowH;
@@ -691,10 +695,11 @@ export class TrackerGLRenderer {
     }
 
     // Edit-row bar: always solid, over the visual background too
-    this.addRect(0, centerLineTop, width, rowH, colors.rowCurrent);
+    const showBar = ui.currentRowHighlight !== false;
+    if (showBar) this.addRect(0, centerLineTop, width, rowH, colors.rowCurrent);
     // Bevel edge of the bar (one pixel of the look's font); the caret stays inside it so it never paints over it.
-    const barEdge = colors.rowBevelLight && colors.rowBevelDark ? (theme.font ? theme.font.sizePx / theme.font.cellPx : 1) : 0;
-    if (colors.rowBevelLight && colors.rowBevelDark) {
+    const barEdge = showBar && colors.rowBevelLight && colors.rowBevelDark ? (theme.font ? theme.font.sizePx / theme.font.cellPx : 1) : 0;
+    if (showBar && colors.rowBevelLight && colors.rowBevelDark) {
       const [left, right] = theme.rowBevel?.topRight ? [colors.rowBevelDark, colors.rowBevelLight] : [colors.rowBevelLight, colors.rowBevelDark];
       this.addRect(0, centerLineTop, barEdge, rowH, left);
       this.addRect(width - barEdge, centerLineTop, barEdge, rowH, right);
@@ -707,7 +712,7 @@ export class TrackerGLRenderer {
       const chData = pattern.channels[cursor.channelIndex];
       // The caret is in the text column of its row (ChannelData.rowLanes).
       const caretLanes = chData?.textLanes ?? 1;
-      const caretLane = chData?.rowLanes?.[cursor.rowIndex] ?? 0;
+      const caretLane = Math.max(0, chData?.rowLanes?.[cursor.rowIndex] ?? 0);
       let chW  = channelWidths[cursor.channelIndex] / caretLanes;
       let colX = channelOffsets[cursor.channelIndex] - scrollX + caretLane * chW;
       const chColumns = chData?.columnSpecs ?? ui.columns;
@@ -880,7 +885,7 @@ export class TrackerGLRenderer {
       let bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
       const grad = this.rowGrad;
-      this.rowText = i === barRow && !isGhostRow ? colors.cursorRowText
+      this.rowText = showBar && i === barRow && !isGhostRow ? colors.cursorRowText
         : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - barRow + (grad.length >> 1)))] : null;
       let lineNumStr: string;
       if (ui.showBeatLabels) {
@@ -933,6 +938,8 @@ export class TrackerGLRenderer {
         } else if (chPlayRow >= 0) cellRow = rowIndex + chWhole - playRow;
         const chData = chSource.channels[ch];
         if (!chData) continue;
+        // An empty row that has no room for its dashes (rowHeights.ts placeTextLanes): no text.
+        if (chData.rowLanes?.[cellRow] === -1) continue;
         // Rows past a column's own rows are padding to the pattern's length: nothing is there.
         if (cellRow < 0 || cellRow >= (chData.ownRows ?? Infinity)) continue;
         const cell = chData.rows[cellRow];
@@ -946,7 +953,7 @@ export class TrackerGLRenderer {
         // A column on its own row clock shows its heard cell at currentRow too, and fades on its own fraction.
         behind = chGhost === isGhostRow ? heardBehind : isPlaying && !chGhost ? currentRow - i : -1;
         bold = behind === 0 && !theme.font;
-        this.rowText = i === chBar && !chGhost ? colors.cursorRowText
+        this.rowText = showBar && i === chBar && !chGhost ? colors.cursorRowText
           : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - chBar + (grad.length >> 1)))] : null;
         // PT2.3 FC rule: note, instrument digits and empty dashes take the colour of the instrument sounding on the row.
         const instPair = this.instColors?.get(cell.instrument || carriedInstrument(chData.rows, cellRow)) ?? null;

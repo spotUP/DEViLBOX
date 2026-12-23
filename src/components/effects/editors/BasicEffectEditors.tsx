@@ -289,7 +289,7 @@ export const PhaserEditor: React.FC<VisualEffectEditorProps> = ({
           <Knob
             value={baseFrequency}
             min={50}
-            max={1000}
+            max={1000} logarithmic
             onChange={(v) => onUpdateParameter('baseFrequency', v)}
             label="Base Freq"
             size="sm"

@@ -151,7 +151,7 @@ export async function switchSubsong(index: number): Promise<void> {
         tracker.setPatternOrder(order);
         tracker.setCurrentPattern(order[0]);
         transport.setSpeed(subs.speeds[index] ?? 6);
-        if (wasPlaying) await transport.play();
+        if (wasPlaying) await transport.play({ countIn: false });
         return;
       }
       // No per-tune orders and no rebuild: the grid is not tune-specific, so the order stays as it is (index is a tune, not a pattern).
@@ -208,7 +208,7 @@ export async function switchSubsong(index: number): Promise<void> {
       if (wasPlaying) transport.stop();
       useFormatStore.setState({ orderSubsongs: { ...subs, current: index } });
       rewindPlayhead(subs.starts[index]);
-      if (wasPlaying) await transport.play();
+      if (wasPlaying) await transport.play({ countIn: false });
       return;
     }
     case 'goattracker': {
@@ -227,7 +227,7 @@ export async function switchSubsong(index: number): Promise<void> {
       useFormatStore.setState({ goatTrackerSubsongs: { ...subs, current: index } });
       gt.updatePlaybackPos({ position: 0, row: 0 });
       gt.refreshAllOrders();
-      if (wasPlaying) await transport.play();
+      if (wasPlaying) await transport.play({ countIn: false });
       return;
     }
     case 'cheesecutter': {
@@ -240,7 +240,7 @@ export async function switchSubsong(index: number): Promise<void> {
       if (wasPlaying) transport.stop();
       useCheeseCutterStore.getState().setCurrentSubtune(index);
       fmt.setSidMetadata({ ...fmt.sidMetadata!, currentSubsong: index });
-      if (wasPlaying) await transport.play();
+      if (wasPlaying) await transport.play({ countIn: false });
       return;
     }
     case 'sf2': {

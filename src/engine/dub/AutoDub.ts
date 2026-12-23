@@ -3207,7 +3207,7 @@ export async function runChannelAudioScrub(
   try { useTrackerStore.getState().setCurrentPosition(richestPosition); } catch { /* ok */ }
 
   // Start silent playback
-  try { await useTransportStore.getState().play(); } catch {
+  try { await useTransportStore.getState().play({ countIn: false }); } catch {
     restoreMaster();
     return;
   }

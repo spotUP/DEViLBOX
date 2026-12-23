@@ -234,7 +234,11 @@ export const useEditorStore = create<EditorStore>()(
       set((state) => { state.autoRecord = !state.autoRecord; }),
 
     toggleMultiChannelRecord: () =>
-      set((state) => { state.multiChannelRecord = !state.multiChannelRecord; }),
+      set((state) => {
+        state.multiChannelRecord = !state.multiChannelRecord;
+        // What note entry reads while recording (useNoteInput getTargetChannel).
+        state.multiRecEnabled = state.multiChannelRecord;
+      }),
 
     setLinearPeriods: (enabled) =>
       set((state) => { state.linearPeriods = enabled; }),

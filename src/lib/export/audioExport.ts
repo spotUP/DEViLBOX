@@ -474,7 +474,7 @@ export async function captureLiveSong(options: {
     const capturePromise = captureAudioLiveToBuffer(durationSec + 1, { onProgress, unmuteAll, signal });
     // An abort during play() rejects before the await below is reached.
     capturePromise.catch(() => {});
-    await useTransportStore.getState().play();
+    await useTransportStore.getState().play({ countIn: false });
     const buffer = await capturePromise;
     return trimLeadingSilence(buffer);
   } finally {

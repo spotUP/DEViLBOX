@@ -76,6 +76,8 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   const autoAdvanceMode = useGTUltraStore((s) => s.autoAdvanceMode);
   const cycleAutoAdvanceMode = useGTUltraStore((s) => s.cycleAutoAdvanceMode);
   const viewMode = useGTUltraStore((s) => s.viewMode);
+  const dawGridSnap = useGTUltraStore((s) => s.dawGridSnap);
+  const setDawGridSnap = useGTUltraStore((s) => s.setDawGridSnap);
   const editorFullscreen = useUIStore((s) => s.editorFullscreen);
   // TrackerView drops the FT2 panel in DAW mode and in editor fullscreen; there this toolbar is the only Position/Speed readout.
   const ft2PanelShown = viewMode !== 'daw' && !editorFullscreen;
@@ -148,6 +150,12 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
           ...SPEED_OPTIONS,
         ]}
       />
+      {viewMode === 'daw' && (
+        <CustomSelect value={String(dawGridSnap)} onChange={(v) => setDawGridSnap(Number(v) as typeof dawGridSnap)} className={SEL}
+          title="Rows the left and right arrow keys move in the piano roll"
+          options={[1, 2, 4, 8, 16].map((n) => ({ value: String(n), label: n === 1 ? 'Step 1 row' : `Step ${n} rows` }))}
+        />
+      )}
 
       <button
         onClick={() => setSidCount(sidCount === 1 ? 2 : 1)}

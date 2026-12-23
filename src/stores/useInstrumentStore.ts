@@ -492,6 +492,11 @@ const WASM_FORMAT_CONFIG_KEYS = new Set([
  *  but updateInstrument still runs its invalidation/replayer-sync step; null = no live route (rebuild or no-op). */
 type EngineRoute = 'done' | 'continue' | null;
 
+/** The dub bus voices that are also instruments, and the config key each reads. */
+const DUB_DERIVED_CONFIG_KEYS: Partial<Record<InstrumentConfig['synthType'], 'oscBass' | 'crushBass' | 'sonarPing' | 'radioRiser' | 'subSwell'>> = {
+  OscBass: 'oscBass', CrushBass: 'crushBass', SonarPing: 'sonarPing', RadioRiser: 'radioRiser', SubSwell: 'subSwell',
+};
+
 /**
  * The per-synth live engine update, shared by updateInstrument and updateInstrumentRealtime so the two
  * chains cannot drift apart (TR-909 and DrumMachine knobs were dead because only one chain had a branch).
@@ -630,6 +635,11 @@ function routeEngineUpdate(
   if (inst.synthType === 'ReRebirth909' && inst.rebirth909 && updates.rebirth909) {
     engine.updateComplexSynthParameters(id, inst.rebirth909);
     return 'continue'; // Live, but updateInstrument still syncs the replayer
+  }
+  const dubKey = DUB_DERIVED_CONFIG_KEYS[inst.synthType];
+  if (dubKey && inst[dubKey] && updates[dubKey]) {
+    engine.updateComplexSynthParameters(id, inst[dubKey]);
+    return 'done'; // Handled
   }
   if (inst.synthType === 'OpenWurli' && inst.openWurli && updates.openWurli) {
     engine.updateComplexSynthParameters(id, inst.openWurli);

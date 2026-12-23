@@ -26,6 +26,7 @@ import {
   ORGANYA_NKS_PARAMETERS, OPENMPT_NKS_PARAMETERS,
   KLYSTRACK_NKS_PARAMETERS,
 } from './remainingParameterMaps';
+import { STANDALONE_PAGES } from './standalonePages';
 
 // ============================================================================
 // TB-303 (Acid Bass)
@@ -1898,10 +1899,8 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Odin2': ODIN2_NKS_PARAMETERS,
   'Surge': SURGE_NKS_PARAMETERS,
   'Monique': MONIQUE_NKS_PARAMETERS,
-  'VL1': GENERIC_NKS_PARAMETERS,
 
   // WAM plugin (generic until auto-profiled at runtime)
-  'WAM': GENERIC_NKS_PARAMETERS,
 
   // Additive / Vocal / Speech
   'HarmonicSynth': HARMONICSYNTH_NKS_PARAMETERS,
@@ -1917,7 +1916,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'SCSP': FURNACE_FM_NKS_PARAMETERS,
 
   // MAME synths (FM-based)
-  'MAMEVFX': FURNACE_FM_NKS_PARAMETERS,
   'MAMEDOC': FURNACE_FM_NKS_PARAMETERS,
   'MAMERSA': POLYSYNTH_NKS_PARAMETERS,
   'MAMESWP30': FURNACE_FM_NKS_PARAMETERS,
@@ -1959,7 +1957,6 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'SetBfree': SETBFREE_NKS_PARAMETERS,
   'ZynAddSubFX': ZYNADDSUBFX_NKS_PARAMETERS,
   'Aeolus': ORGAN_NKS_PARAMETERS,
-  'FluidSynth': GENERIC_NKS_PARAMETERS,
   'Sfizz': SFIZZ_NKS_PARAMETERS,
 
   // MDA Instrument Plugins
@@ -1985,20 +1982,10 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   // VSTBridge aliases
   'OBXf': OBXD_NKS_PARAMETERS,
   'Amsynth': AMSYNTH_NKS_PARAMETERS,
-  'Helm': GENERIC_NKS_PARAMETERS,
-  'Sorcer': GENERIC_NKS_PARAMETERS,
 
   // Named WAM Synths
-  'WAMFaustFlute': GENERIC_NKS_PARAMETERS,
-  'WAMOBXd': GENERIC_NKS_PARAMETERS,
-  'WAMSynth101': GENERIC_NKS_PARAMETERS,
-  'WAMTinySynth': GENERIC_NKS_PARAMETERS,
 
   // Dynamic/modular synths
-  'SuperCollider': GENERIC_NKS_PARAMETERS,
-  'SunVoxSynth': GENERIC_NKS_PARAMETERS,
-  'SunVoxModular': GENERIC_NKS_PARAMETERS,
-  'ModularSynth': GENERIC_NKS_PARAMETERS,
 
   // UADE / Exotic Amiga synths (from uadeParameterMaps.ts)
   ...UADE_PARAMETER_MAP,
@@ -2044,6 +2031,8 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'PxtoneSynth': PXTONE_NKS_PARAMETERS,
   'OrganyaSynth': ORGANYA_NKS_PARAMETERS,
   'KlysSynth': KLYSTRACK_NKS_PARAMETERS,
+
+  ...STANDALONE_PAGES,
 };
 
 /**

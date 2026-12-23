@@ -281,7 +281,7 @@ export function renderAllSections(
               color="#ff6b6b" modulatedColor="#fbbf24" backgroundColor="#0a0a0a"
             />
             <div className="flex gap-2 mt-2 justify-center">
-              <Knob value={instrument.filter.frequency} min={20} max={20000}
+              <Knob value={instrument.filter.frequency} min={20} max={20000} logarithmic
                 onChange={(v) => updateFilter('frequency', v)}
                 label="Cutoff" tone="error"
                 formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
@@ -579,7 +579,7 @@ function renderFilterTab(
             <Knob
               value={instrument.filter.frequency}
               min={20}
-              max={20000}
+              max={20000} logarithmic
               onChange={(v) => updateFilter('frequency', v)}
               label="Cutoff"
               tone="error"
@@ -731,7 +731,7 @@ export function renderSpecialParameters(
           <SectionHeader tone="warning" title="Pluck Parameters" />
           <div className="grid grid-cols-2 gap-3">
             <Knob value={params.attackNoise ?? 1} min={0} max={10} step={0.1} onChange={(v) => updateParam('attackNoise', v)} label="Attack" tone="warning" formatValue={(v) => v.toFixed(1)} />
-            <Knob value={params.dampening ?? 4000} min={100} max={10000} onChange={(v) => updateParam('dampening', v)} label="Dampening" tone="warning" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            <Knob value={params.dampening ?? 4000} min={100} max={10000} logarithmic onChange={(v) => updateParam('dampening', v)} label="Dampening" tone="warning" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
             <Knob value={params.resonance ?? 0.9} min={0.1} max={0.999} step={0.001} onChange={(v) => updateParam('resonance', v)} label="Resonance" tone="warning" formatValue={(v) => v.toFixed(3)} />
           </div>
         </section>
@@ -755,10 +755,10 @@ export function renderSpecialParameters(
         <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
           <SectionHeader tone="error" title="Metal Parameters" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.frequency ?? 200} min={50} max={1000} onChange={(v) => updateParam('frequency', v)} label="Frequency" tone="error" formatValue={(v) => `${Math.round(v)}Hz`} />
+            <Knob value={params.frequency ?? 200} min={50} max={1000} logarithmic onChange={(v) => updateParam('frequency', v)} label="Frequency" tone="error" formatValue={(v) => `${Math.round(v)}Hz`} />
             <Knob value={params.harmonicity ?? 5.1} min={0.5} max={20} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" tone="error" formatValue={(v) => v.toFixed(1)} />
             <Knob value={params.modulationIndex ?? 32} min={1} max={100} onChange={(v) => updateParam('modulationIndex', v)} label="Mod Index" tone="error" formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={params.resonance ?? 4000} min={100} max={8000} onChange={(v) => updateParam('resonance', v)} label="Resonance" tone="error" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            <Knob value={params.resonance ?? 4000} min={100} max={8000} logarithmic onChange={(v) => updateParam('resonance', v)} label="Resonance" tone="error" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           </div>
         </section>
       );
@@ -900,7 +900,7 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight mb-3">
             <p className="text-[10px] font-mono text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={ssConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, cutoff: v } } })} label="Cutoff" tone="error" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={ssConfig.filter.cutoff} min={20} max={20000} logarithmic onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, cutoff: v } } })} label="Cutoff" tone="error" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <Knob value={ssConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, resonance: v } } })} label="Reso" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={ssConfig.filter.envelopeAmount} min={-100} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, envelopeAmount: v } } })} label="Env Amt" tone="error" bipolar formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={ssConfig.filter.keyTracking ?? 0} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, keyTracking: v } } })} label="Key Trk" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
@@ -1130,7 +1130,7 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={wbConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={wbConfig.filter.cutoff} min={20} max={20000} logarithmic onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <Knob value={wbConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, resonance: v } } })} label="Reso" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={wbConfig.filter.drive} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, drive: v } } })} label="Drive" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={wbConfig.filterEnvelope.amount} min={-100} max={100} bipolar onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filterEnvelope: { ...wbConfig.filterEnvelope, amount: v } } })} label="Env Amt" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
@@ -1235,7 +1235,7 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={pwmConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={pwmConfig.filter.cutoff} min={20} max={20000} logarithmic onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <Knob value={pwmConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, resonance: v } } })} label="Reso" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={pwmConfig.filter.envelopeAmount} min={-100} max={100} bipolar onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, envelopeAmount: v } } })} label="Env Amt" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={pwmConfig.filter.keyTracking} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, keyTracking: v } } })} label="Key Trk" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
@@ -1362,7 +1362,7 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={wtConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, cutoff: v } } })} label="Cutoff" tone="primary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={wtConfig.filter.cutoff} min={20} max={20000} logarithmic onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, cutoff: v } } })} label="Cutoff" tone="primary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <Knob value={wtConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, resonance: v } } })} label="Reso" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={wtConfig.filter.envelopeAmount} min={-100} max={100} bipolar onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, envelopeAmount: v } } })} label="Env Amt" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
@@ -1412,7 +1412,7 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={grConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ granular: { ...grConfig, filter: { ...grConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={grConfig.filter.cutoff} min={20} max={20000} logarithmic onChange={(v) => onChange({ granular: { ...grConfig, filter: { ...grConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <Knob value={grConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, filter: { ...grConfig.filter, resonance: v } } })} label="Reso" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>

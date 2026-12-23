@@ -390,7 +390,7 @@ const dubDerivedDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     volumeOffsetDb: 6,
     create: (config) => {
-      const synth = new OscBassSynth(config.oscBass || DEFAULT_OSC_BASS);
+      const synth = new OscBassSynth({ ...DEFAULT_OSC_BASS, ...config.oscBass });
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => {
@@ -405,7 +405,7 @@ const dubDerivedDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     volumeOffsetDb: 6,
     create: (config) => {
-      const synth = new CrushBassSynth(config.crushBass || DEFAULT_CRUSH_BASS);
+      const synth = new CrushBassSynth({ ...DEFAULT_CRUSH_BASS, ...config.crushBass });
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: (synth, _note, time) => {
@@ -420,7 +420,7 @@ const dubDerivedDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     volumeOffsetDb: 4,
     create: (config) => {
-      const synth = new SonarPingSynth(config.sonarPing || DEFAULT_SONAR_PING);
+      const synth = new SonarPingSynth({ ...DEFAULT_SONAR_PING, ...config.sonarPing });
       return synth as unknown as Tone.ToneAudioNode;
     },
     // Trigger-only voice: no meaningful release, but we still answer
@@ -434,7 +434,7 @@ const dubDerivedDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     volumeOffsetDb: 6,
     create: (config) => {
-      const synth = new RadioRiserSynth(config.radioRiser || DEFAULT_RADIO_RISER);
+      const synth = new RadioRiserSynth({ ...DEFAULT_RADIO_RISER, ...config.radioRiser });
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: () => true,
@@ -446,7 +446,7 @@ const dubDerivedDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     volumeOffsetDb: 6,
     create: (config) => {
-      const synth = new SubSwellSynth(config.subSwell || DEFAULT_SUB_SWELL);
+      const synth = new SubSwellSynth({ ...DEFAULT_SUB_SWELL, ...config.subSwell });
       return synth as unknown as Tone.ToneAudioNode;
     },
     onTriggerRelease: () => true,
