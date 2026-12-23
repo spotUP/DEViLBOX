@@ -133,9 +133,9 @@ const check = async (name: string) => {
         if (last[lane] !== undefined && y - last[lane] < 1 - 1e-9) result.close++;
         first[lane] ??= y;
         last[lane] = y;
-        // A click in the middle of the text, in the text's column, finds the row. A step shorter than one row
-        // (circus attractions-game: 3 ticks, row unit 6) holds only part of its text: the click is in that part.
-        if (tops && rowAtUnits(tops, rowTop(tops, row) + Math.min(0.5, (rowsHeight(tops, rows) - rowTop(tops, row)) / 2), channel.rowLanes, lane) !== row) result.click++;
+        // A click anywhere on the text finds the row, also on the part that runs on below the step's end: a command
+        // on the step's last ticks, or a step shorter than one row (TFMX-SHORT-STEP-TEXT).
+        if (tops && [0, 0.5, 1 - 1e-6].some((part) => rowAtUnits(tops, rowTop(tops, row) + part, channel.rowLanes, lane) !== row)) result.click++;
       }
       base += rowsHeight(tops, rows);
     });
