@@ -21,7 +21,7 @@ describe('mute reaches channels past 16', () => {
   beforeAll(async () => { ({ useMixerStore } = await import('@/stores/useMixerStore')); }, 120_000);
 
   it('a 17-channel song load gives channel 16 a strip, and muting it reaches the engine', () => {
-    useMixerStore.getState().resetMuteState(17);
+    useMixerStore.getState().fitStrips(17);
     expect(useMixerStore.getState().channels).toHaveLength(17);
 
     engineMutes.length = 0;
@@ -31,7 +31,7 @@ describe('mute reaches channels past 16', () => {
   });
 
   it('a smaller song never shrinks the strip list', () => {
-    useMixerStore.getState().resetMuteState(4);
+    useMixerStore.getState().fitStrips(4);
     expect(useMixerStore.getState().channels.length).toBeGreaterThanOrEqual(16);
   });
 });

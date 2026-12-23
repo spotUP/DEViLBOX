@@ -76,12 +76,12 @@ describe('useMixerStore — solo/mute interaction (tracker convention)', () => {
     expect(ch.muted).toBe(true);
   });
 
-  it('resetMuteState clears every mute, solo, and the soloing flag', () => {
+  it('resetChannelStrips clears every mute, solo, and the soloing flag', () => {
     const mix = useMixerStore.getState();
     mix.setChannelMute(0, true);
     mix.setChannelMute(3, true);
     mix.setChannelSolo(7, true);
-    mix.resetMuteState();
+    mix.resetChannelStrips();
     const s = useMixerStore.getState();
     expect(s.isSoloing).toBe(false);
     for (const ch of s.channels) {

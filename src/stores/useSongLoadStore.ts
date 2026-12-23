@@ -58,6 +58,8 @@ interface SongLoadState {
    * into the restored song.
    */
   silent: boolean;
+  /** The open file is opened again at another subsong: the user's mixer stays (applySong). */
+  sameSong: boolean;
   /** The loading panel's Cancel button: the running openSong sets it, the panel calls it. */
   cancel: (() => void) | null;
 }
@@ -73,6 +75,7 @@ export const useSongLoadStore = create<SongLoadState>(() => ({
   interactive: true,
   cancelled: false,
   silent: false,
+  sameSong: false,
   cancel: null,
 }));
 

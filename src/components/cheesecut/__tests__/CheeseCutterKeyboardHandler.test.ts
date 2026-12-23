@@ -36,7 +36,7 @@ beforeEach(() => {
 
 describe('CheeseCutter original keys', () => {
   it('Ctrl+Shift+digit solos and Ctrl+digit mutes through the mixer (single mute/solo state)', () => {
-    useMixerStore.getState().resetMuteState(3);
+    useMixerStore.getState().resetChannelStrips();
     const M = () => useMixerStore.getState();
     key('@', { code: 'Digit2', ctrlKey: true, shiftKey: true });
     expect(M().channels[1].soloed).toBe(true);

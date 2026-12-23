@@ -2750,12 +2750,13 @@ export const useTrackerStore = create<TrackerStore>()(
           selection: null,
         });
       }
-      // Reset mixer mute/solo AFTER set() completes to avoid nested setState
+      // Mixer strips AFTER set() completes to avoid nested setState. A subsong switch and a pattern
+      // append land here too, so nothing is cleared; applySong resets the mixer for a new song.
       if (patterns.length > 0) {
         // The play-start seek reads the transport row; clear it so a new song
         // begins at row 0 rather than the previous song's leftover row.
         useTransportStore.getState().setCurrentRow(0);
-        useMixerStore.getState().resetMuteState(Math.max(...patterns.map((p) => p.channels.length)));
+        useMixerStore.getState().fitStrips(Math.max(...patterns.map((p) => p.channels.length)));
         showTd3FlagColumnsFor(patterns);
         showMixColumnsFor(patterns);
         // Auto-name channels after the import chain settles. Fires on

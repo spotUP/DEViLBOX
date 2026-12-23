@@ -1043,9 +1043,13 @@ interface MixerStoreActions {
   // Effect presets
   loadChannelInsertPreset: (ch: number, effects: EffectConfig[]) => void;
 
-  // Reset mute/solo state (called on song load)
-  /** Clear mute/solo; grow the strip list to `channelCount` so songs past 16 channels (e.g. 17-channel Neo Geo ext-FM) can be muted. */
-  resetMuteState: (channelCount?: number) => void;
+  /**
+   * New patterns are in the tracker store: grow the strip list to `channelCount` (a 17-channel Neo Geo ext-FM
+   * song must be mutable too) and put the mixer's mutes and solos on them. Clears nothing.
+   */
+  fitStrips: (channelCount: number) => void;
+  /** Every channel's volume, pan, mute, solo, name and dub settings back to neutral (a new song). */
+  resetChannelStrips: () => void;
   reapplyAllMutes: () => void;
 
   // Bulk load mixer state from saved project
@@ -1103,6 +1107,17 @@ export const useMixerStore = create<MixerStore>()(
 
     /** Groups, outputs, sends and delay compensation into the audio graph. */
     const applyRouting = (): void => applyToEngine(() => getToneEngine().applyMixerRouting(get()));
+
+    /** Every channel's stored dub reverb, sweep and shape into the dub chains already built. */
+    const applyDubChains = (): void => applyToEngine(() => {
+      const manager = getChannelRoutedEffectsManager();
+      if (!manager) return;
+      get().channels.forEach((_, ch) => {
+        const fx = manager.getPerChannelFx(ch);
+        if (fx) manager.seedPerChannelFx(ch, fx);
+        manager.applyChannelShape(ch);
+      });
+    });
 
     const chainOf = (state: MixerStoreState, t: MixerChainTarget): EffectConfig[] | undefined =>
       t.kind === 'channel' ? state.channels[t.channel]?.insertEffects
@@ -1192,29 +1207,12 @@ export const useMixerStore = create<MixerStore>()(
       syncMuteToPatternChannels();
     },
 
-    resetMuteState(channelCount?: number): void {
-      set((state) => {
-        if (channelCount && channelCount > state.channels.length) {
-          state.channels.push(...defaultChannels(channelCount).slice(state.channels.length));
-        }
-        state.channels.forEach((c) => {
-          c.muted = false;
-          c.soloed = false;
-        });
-        for (const g of state.groups) { g.muted = false; g.soloed = false; }
-        state.isSoloing = false;
-      });
-      // Apply to all engines
-      applyToEngine(() => {
-        const { channels } = get();
-        channels.forEach((_, i) => {
-          getToneEngine().setChannelMute(i, false);
-        });
-      });
+    fitStrips(channelCount: number): void {
+      if (channelCount > get().channels.length) {
+        set((state) => { state.channels.push(...defaultChannels(channelCount).slice(state.channels.length)); });
+      }
+      get().reapplyAllMutes();
       if (get().groups.length > 0) applyRouting();
-      const { channels, isSoloing } = strips();
-      forwardAllWasmChannelGains(channels, isSoloing);
-      forwardReplayerMuteMask(channels, isSoloing);
       syncMuteToPatternChannels();
     },
 
@@ -1661,6 +1659,32 @@ export const useMixerStore = create<MixerStore>()(
     },
 
     /**
+     * Put every channel strip back to neutral: a song without mixer data kept the volume, pan,
+     * mute and solo of the song before it (MIXER-LEVELS-INHERITED, 2026-12-23). Runs before
+     * resetInsertEffects, which takes the chains, sends and groups out of the audio. The mutes reach
+     * the pattern channels when the new patterns land (fitStrips), never the outgoing song's.
+     */
+    resetChannelStrips(): void {
+      batch.flush(); // a fader write still waiting for its frame would land on the new song
+      set((state) => {
+        state.channels = defaultChannels(state.channels.length).map((neutral, i) => {
+          const { insertEffects, sendLevels, outputGroup } = state.channels[i];
+          return { ...neutral, insertEffects, sendLevels, outputGroup };
+        });
+        state.isSoloing = anythingSoloed(state.channels, state.groups);
+      });
+      applyToEngine(() => {
+        const engine = getToneEngine();
+        get().channels.forEach((c, i) => {
+          engine.setMixerChannelVolume(i, toDb(c.volume));
+          engine.setMixerChannelPan(i, c.pan);
+        });
+      });
+      get().reapplyAllMutes();
+      applyDubChains();
+    },
+
+    /**
      * Clear every insert chain, send and group. Inserts sit on a channel index, so a
      * song inherited the last song's: 2026-12-10 SWINGIN1.MON (3 tracks) held
      * four chains the retired channel-insert Auto FX had written, every track
@@ -1737,6 +1761,7 @@ export const useMixerStore = create<MixerStore>()(
       forwardAllWasmChannelGains(channels, isSoloing);
       forwardReplayerMuteMask(channels, isSoloing);
       syncMuteToPatternChannels();
+      applyDubChains();
 
       const loaded = get();
       const fill = (target: MixerChainTarget): void => {

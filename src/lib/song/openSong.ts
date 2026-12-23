@@ -472,7 +472,7 @@ export async function openSong(src: SongSourceRef | StoredSongSource, o: OpenOpt
     const start = options.start ?? START_BY_ORIGIN[options.origin];
     let name = sourceName(source);
     const loaded = await withSongLoad(name, async () => {
-      useSongLoadStore.setState({ interactive, cancel });
+      useSongLoadStore.setState({ interactive, cancel, sameSong: o.origin === 'subsong' });
       phase('acquire');
       const { file, companions } = await acquire(source);
       name = file.name;

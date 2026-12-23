@@ -70,7 +70,7 @@ const others = (c: number) => [0, 1, 2, 3, 4, 5, 6, 7].filter((x) => x !== c);
 
 describe('8 Voices: channel mute and solo', () => {
   beforeAll(async () => { await muteRegistryReady; }, 60_000);
-  beforeEach(() => { useMixerStore.getState().resetMuteState(); });
+  beforeEach(() => { useMixerStore.getState().resetChannelStrips(); });
 
   it('every channel of the song sounds in the measured part, and unmuted is the whole mix', async () => {
     const p = await makeProc();

@@ -33,7 +33,7 @@ const fx = (id: string): EffectConfig => ({ id, category: 'tonejs', type: 'EQ3',
 const m = () => useMixerStore.getState();
 
 describe('mixer groups in the store', () => {
-  beforeEach(() => { m().resetInsertEffects(); m().resetMuteState(); applied.mockClear(); chains.clear(); sendLevels.clear(); });
+  beforeEach(() => { m().resetInsertEffects(); m().resetChannelStrips(); applied.mockClear(); chains.clear(); sendLevels.clear(); });
 
   it('group mute and solo reach the channels in it', () => {
     m().addGroup();

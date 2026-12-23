@@ -94,7 +94,7 @@ export async function withSongLoad<T>(label: string, load: () => Promise<T>, opt
   } finally {
     useSongLoadStore.setState((s) => {
       const depth = s.depth - 1;
-      return depth === 0 ? { depth, label: '', fileName: null, unloadedForLoad: false, phase: 'idle' as const, interactive: true, cancelled: false, silent: false, cancel: null } : { depth };
+      return depth === 0 ? { depth, label: '', fileName: null, unloadedForLoad: false, phase: 'idle' as const, interactive: true, cancelled: false, silent: false, sameSong: false, cancel: null } : { depth };
     });
   }
 }

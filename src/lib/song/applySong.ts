@@ -9,7 +9,7 @@
  * thoughts/shared/research/2026-09-29_load-save-export-paths.md).
  *
  * Keeps the user's master FX chain (a performance setup, not part of a song);
- * resets everything per song - transport, automation, instruments, dub sends,
+ * resets everything per song - transport, automation, instruments, the mixer,
  * undo history (owner decisions, plan 2026-09-29-single-load-save-path).
  */
 import type { InstrumentConfig } from '@/types/instrument';
@@ -18,6 +18,7 @@ import { instrumentChannelUsage, instrumentNoteUsage } from './instrumentChannel
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useMixerStore } from '@stores/useMixerStore';
+import { useSongLoadStore } from '@/stores/useSongLoadStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -199,9 +200,14 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // Per-song state. The dub sends are fader positions for one song, written
   // back from the audio graph - a new song inherited the last one's moves
   // (2026-09-22, jennipha.ahx opening the Dub Deck at 45 / 25 / 43 / 25 %).
-  useMixerStore.getState().resetDubSends();
-  useMixerStore.getState().resetDubRoles();
-  useMixerStore.getState().resetInsertEffects();
+  // The rest of the mixer goes neutral with them; a song's own mixer data loads over it below.
+  // Another tune of the open file is the same song: its mixer stays.
+  if (!useSongLoadStore.getState().sameSong) {
+    useMixerStore.getState().resetDubSends();
+    useMixerStore.getState().resetDubRoles();
+    useMixerStore.getState().resetChannelStrips();
+    useMixerStore.getState().resetInsertEffects();
+  }
   useAutomationStore.getState().reset();
   useTransportStore.getState().reset();
   useInstrumentStore.getState().reset();
