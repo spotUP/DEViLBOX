@@ -27,7 +27,7 @@ import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
 import { parseDeltaMusic1File } from '@/lib/import/formats/DeltaMusic1Parser';
 import { dm1NoteForKey } from '@/engine/deltamusic1/dm1KeyNote';
-import { dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
+import { dm1IndexToNote, dm1WaveShift, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { dm2NoteForKey } from '@/engine/deltamusic2/dm2KeyNote';
 import { dm2WaveShift } from '@/engine/uade/encoders/DeltaMusic2Encoder';
@@ -342,14 +342,16 @@ describe.each(['delta-music/crusaders1.dm'])('Delta Music 1 %s: a typed note is 
       // vibrato, ADSR settings) changes what the replayer makes of the note, which a key cannot say.
       let n = null as { note: number; ins: number } | null;
       let done = false;
+      const waveOf = (id: number) => dm1WaveShift((song as unknown as { instruments: Array<{ deltaMusic1?: Parameters<typeof dm1WaveShift>[0] }> }).instruments[id - 1]?.deltaMusic1);
       const dm1Transpose = (song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose;
       for (const pi of song.songPositions) {
         song.patterns[pi].channels[ch].rows.forEach((c, row) => {
           if (done || c.note <= 0) return;
           done = true;
           // The grid shows the typed note; the heard pitch adds the track transpose in period-index steps.
-          // Grid note 1 is the clamp for every period index below C-0 (the byte is in a carrier), not a pitch.
-          const heard = dm1IndexToNote((noteToDM1Index(c.note) + (dm1Transpose?.(pi, row, ch) ?? 0)) & 0xff);
+          // A wave instrument's notes carry the pitch heard, dm1WaveShift above the period's name.
+          const wave = waveOf(c.instrument);
+          const heard = dm1IndexToNote((noteToDM1Index(c.note, wave) + (dm1Transpose?.(pi, row, ch) ?? 0)) & 0xff, wave);
           if (c.instrument > 0 && !c.effTyp && !c.eff && c.note > 1 && heard > 1) n = { note: heard, ins: c.instrument };
         });
         if (done) break;
@@ -366,7 +368,7 @@ describe.each(['delta-music/crusaders1.dm'])('Delta Music 1 %s: a typed note is 
       const b = await startWorklet('deltamusic1', 'DeltaMusic1', emscriptenTransform);
       await b.send({ type: 'loadModule', moduleData: ab.slice(0) });
       await b.send({ type: 'previewLoad', buffer: ab.slice(0) });
-      await b.send({ type: 'noteOn', instrument: n.ins - 1, note: dm1NoteForKey(n.note + 11) });
+      await b.send({ type: 'noteOn', instrument: n.ins - 1, note: dm1NoteForKey(n.note + 11, waveOf(n.ins)) });
       const pr = renderTicks(b.proc, ticks + 12, 0);
       const pOn = rmsPerTick(pr, ticks + 12).findIndex((v) => v >= 0.02);
       expect(pOn, `${name} voice ${ch}: the key sounds`).toBeGreaterThanOrEqual(0);

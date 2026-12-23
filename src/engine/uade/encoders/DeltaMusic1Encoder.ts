@@ -10,17 +10,18 @@
  * DeltaMusic uses 16-row blocks (not 64), assembled from 4 track sequences.
  *
  * Note mapping: DeltaMusic1Notes.noteToDM1Index, the inverse of the name the
- * parser gives a note byte (the period it plays, periodNotes naming). An
- * unedited cell carries its exact source note byte in `period` (set by the
- * parser's decodeCell) and gets it back verbatim, since several bytes share
- * a name.
+ * parser gives a note byte (the pitch heard: the period it plays, plus the
+ * wave shift of a synth instrument). Several bytes share a name, so an
+ * unchanged note keeps the stored byte, and a cell from the parser's
+ * decodeCell gets the exact byte in its `period` back verbatim.
  */
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
-import { noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
+import { dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 
-function encodeDeltaMusic1Cell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
+/** `wave` = dm1WaveShift of the instrument that plays the cell. */
+function encodeDeltaMusic1Cell(cell: TrackerCell, stored?: Uint8Array, wave = 0): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
@@ -28,9 +29,10 @@ function encodeDeltaMusic1Cell(cell: TrackerCell, stored?: Uint8Array): Uint8Arr
   const instr = cell.instrument ?? 0;
   out[0] = instr > 0 ? (instr - 1) & 0xFF : 0;
 
-  // Byte 1: note index - the exact source byte when decodeCell left it in the
-  // carrier, else the index that plays the grid note.
-  out[1] = cell.period !== undefined ? cell.period & 0xFF : noteToDM1Index(note);
+  // Byte 1: note index - the stored byte while it still names the note, the exact source byte when decodeCell left it
+  // in the carrier, else the index that sounds the grid note.
+  if (stored && dm1IndexToNote(stored[1], wave) === note) out[1] = stored[1];
+  else out[1] = cell.period !== undefined ? cell.period & 0xFF : noteToDM1Index(note, wave);
 
   // Byte 2-3: effect type + param
   out[2] = (cell.effTyp ?? 0) & 0xFF;

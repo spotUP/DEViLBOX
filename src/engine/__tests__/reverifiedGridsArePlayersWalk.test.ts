@@ -18,6 +18,8 @@ import { join } from 'node:path';
 import { openUade, PaulaSession, PaulaNoteOns, PAULA_CHUNK, type PaulaLogModule } from './gridOracle';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { soundedGridNote } from '@/engine/uade/soundedGridNote';
+import { dm1WaveShift } from '@/lib/import/formats/DeltaMusic1Notes';
+import { noteValueToPitch } from '@/lib/tracker/noteValue';
 import { paulaNotes, score, type LogModule } from '../../../tools/uade-audit/gridVsPaulaCore';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { installDwNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
@@ -63,7 +65,10 @@ function gridPitches(song: TrackerSong, bytes: Uint8Array): number[][] {
     const off = fixed?.storeNote && fixed.decodeCell ? fixed.getCellFileOffset?.(p, row, ch) ?? -1 : -1;
     return off >= 0 ? fixed!.decodeCell!(bytes.subarray(off, off + fixed!.bytesPerCell), off) : undefined;
   };
-  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) out[ch].push(soundedGridNote(layout, r.note, p, row, ch, stored(p, row, ch))); }));
+  // Paula's periods know no wave: a Delta Music 1 wave note goes back to its period's name (0 for every other format).
+  const wave = (instrument: number) => dm1WaveShift(song.instruments[instrument - 1]?.deltaMusic1);
+  const paulaName = (note: number, instrument: number) => (layout?.formatId === 'deltaMusic1' ? (noteValueToPitch(note) ?? 0) - wave(instrument) : note);
+  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) out[ch].push(paulaName(soundedGridNote(layout, r.note, p, row, ch, stored(p, row, ch)), r.instrument)); }));
   return out;
 }
 

@@ -20,7 +20,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { DeltaMusic1Config } from '@/types';
-import { noteToDM1Index, gridEffectToDm1 } from '@/lib/import/formats/DeltaMusic1Notes';
+import { dm1WaveShift, DM1_WAVE_BYTES, noteToDM1Index, gridEffectToDm1 } from '@/lib/import/formats/DeltaMusic1Notes';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { exportLoopPoints } from './exportLoopPoints';
 
@@ -116,7 +116,8 @@ export async function exportDeltaMusic1(
     let repeatStartWords = 0;
     let repeatLenWords = 0;
 
-    if (inst.sample?.audioBuffer) {
+    // A synth's `sample` is the one wave the editor draws; the pool in its config holds them all.
+    if (inst.sample?.audioBuffer && (isSample || !dm1Cfg?.sampleData)) {
       // Decode WAV to 8-bit signed PCM
       const wav = new DataView(inst.sample.audioBuffer);
       // Find data chunk size (assume standard WAV: data at offset 40, size at 40, PCM at 44)
@@ -211,9 +212,10 @@ export async function exportDeltaMusic1(
     for (let a = 0; a < 8; a++) {
       header[16 + a] = (arpeggio[a] ?? 0) & 0xff;
     }
-    // sampleLength in words, uint16 BE at 24-25
-    header[24] = (sampleLenWords >> 8) & 0xff;
-    header[25] = sampleLenWords & 0xff;
+    // sampleLength, uint16 BE at 24-25. For a synth the player loops this many BYTES of the pool: one wave.
+    const lengthField = isSample ? sampleLenWords : dm1Cfg?.waveLength ?? DM1_WAVE_BYTES;
+    header[24] = (lengthField >> 8) & 0xff;
+    header[25] = lengthField & 0xff;
     // repeatStart in words, uint16 BE at 26-27
     header[26] = (repeatStartWords >> 8) & 0xff;
     header[27] = repeatStartWords & 0xff;
@@ -282,10 +284,11 @@ export async function exportDeltaMusic1(
           if (!cell) return { instrument: 0, note: 0, effect: 0, effectArg: 0 };
 
           const xmNote = cell.note ?? 0;
-          const dm1Note = xmNote === 97 ? 0 : noteToDM1Index(xmNote);
-
-          // Instrument: DEViLBOX 1-based -> DM1 0-based
+          // Instrument: DEViLBOX 1-based -> DM1 0-based; a cell without one plays the first
           const instrId = cell.instrument ?? 0;
+          const wave = dm1WaveShift(song.instruments[Math.max(1, instrId) - 1]?.deltaMusic1);
+          const dm1Note = noteToDM1Index(xmNote, wave);
+
           const dm1Instr = instrId > 0 ? (instrId - 1) & 0xff : 0;
 
           // Effects

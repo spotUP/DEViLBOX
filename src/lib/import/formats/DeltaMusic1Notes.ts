@@ -8,13 +8,18 @@
  * would suggest, and 72..83 all hold 113.
  *
  * Names follow the one Amiga naming (src/lib/amiga/periodNotes.ts, period
- * 428 = C-2): a DM1 pitch is named by the period it plays. Index 25 (1712) is
- * C-0 = note 1, index 36 (856) is C-1 = 13. Indices 1..24 (6848..1808) lie
- * below C-0, which a grid cell cannot hold; they read as C-0. Indices 72..83
- * read as B-3 (113), what they play. The pattern codec keeps every note byte
- * exact through its `period` carrier.
+ * 428 = C-2). A sample is named by the period it plays: index 25 (1712) is
+ * C-0 = note 1, index 36 (856) is C-1 = 13. A synth instrument loops a
+ * 32-byte wave and is named by the pitch heard, dm1WaveShift semitones
+ * higher: its index 36 is C-3. Indices 13..24 of a sample are the octave
+ * below C-0 (c_1..b_1), 1..12 lie below the grid's lowest name and read as
+ * c_1. Indices 72..83 read as 71, what they play. An unedited cell keeps its
+ * exact note byte (encodeDeltaMusic1Cell).
  */
-import { noteToPeriod, periodToNote } from '@/lib/amiga/periodNotes';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { NOTE_LOWEST, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
+import type { DeltaMusic1Config } from '@/types/instrument';
 
 /** Source: NostalgicPlayer DeltaMusic10/Tables.cs (84 entries, index 0 = no note). */
 export const DM1_PERIODS: readonly number[] = [
@@ -30,30 +35,43 @@ export const DM1_PERIODS: readonly number[] = [
 /** Last index with its own period (71 = 113); 72..83 repeat it. */
 const DM1_LAST_DISTINCT = 71;
 
-/**
- * The note a DM1 period index plays (note byte + track transpose), in
- * periodNotes naming; 0 for no note. The player adds note and transpose as
- * bytes, so the index wraps at 256; past the table's end it is clamped to
- * the last entry.
- */
-export function dm1IndexToNote(index: number): number {
-  const i = index & 0xff;
-  if (i === 0) return 0;
-  return periodToNote(DM1_PERIODS[Math.min(i, DM1_PERIODS.length - 1)]);
+/** Bytes of one wave in a synth instrument's pool; the sound table counts in these. */
+export const DM1_WAVE_BYTES = 32;
+
+/** Semitones between the name of the period a synth instrument plays at and the pitch heard; 0 for a sample. */
+export function dm1WaveShift(config?: Pick<DeltaMusic1Config, 'isSample' | 'waveLength'>): number {
+  const length = config && !config.isSample ? config.waveLength ?? DM1_WAVE_BYTES : 0;
+  // shortcut: a wave is taken as one cycle, and under 8 bytes keeps the period's name (as dm2WaveShift);
+  // count the cycles when a song uses waves that hold several.
+  return length < 8 ? 0 : audibleShift(Math.min(length, 256));
 }
 
 /**
- * The DM1 period index that plays a note (periodNotes naming), for writing a
- * grid note back as a note byte; 0 for no note. Notes the table lacks (10 =
- * A-0, between 1076 and 960) take the nearest period.
+ * The note a DM1 period index sounds (note byte + track transpose), in
+ * periodNotes naming; 0 for no note. The player adds note and transpose as
+ * bytes, so the index wraps at 256; past the table's end it is clamped to
+ * the last entry. `wave` = dm1WaveShift of the instrument that plays it.
  */
-export function noteToDM1Index(note: number): number {
-  const period = noteToPeriod(note);
-  if (!(period > 0)) return 0;
+export function dm1IndexToNote(index: number, wave = 0): number {
+  const i = index & 0xff;
+  if (i === 0) return 0;
+  const pitch = periodToPitch(DM1_PERIODS[Math.min(i, DM1_PERIODS.length - 1)]) + wave;
+  return pitchToNoteValue(Math.min(96, pitch)) || (pitch < 0 ? NOTE_LOWEST : 0);
+}
+
+/**
+ * The DM1 period index that sounds a note (periodNotes naming), for writing a
+ * grid note back as a note byte; 0 for no note. A note the table lacks takes
+ * the nearest index: A-0 of a sample (between 1076 and 960) the one above it,
+ * notes outside the table its ends.
+ */
+export function noteToDM1Index(note: number, wave = 0): number {
+  const target = noteValueToPitch(note);
+  if (target === null) return 0;
   let best = 0, bestDiff = Infinity;
   for (let i = 1; i <= DM1_LAST_DISTINCT; i++) {
-    const diff = Math.abs(DM1_PERIODS[i] - period);
-    if (diff < bestDiff) { bestDiff = diff; best = i; }
+    const diff = Math.abs(periodToPitch(DM1_PERIODS[i]) + wave - target);
+    if (diff <= bestDiff) { bestDiff = diff; best = i; }
   }
   return best;
 }

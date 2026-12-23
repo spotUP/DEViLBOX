@@ -13,6 +13,7 @@ import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKey
 import { DEFAULT_DELTAMUSIC1 } from '@/types/instrument/defaults';
 import { DeltaMusic1Engine } from './DeltaMusic1Engine';
 import { dm1NoteForKey } from './dm1KeyNote';
+import { dm1WaveShift } from '@/lib/import/formats/DeltaMusic1Notes';
 import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class DeltaMusic1Synth implements DevilboxSynth {
@@ -44,7 +45,7 @@ export class DeltaMusic1Synth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (note === undefined) return;
-    const key = dm1NoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+    const midi = typeof note === 'string' ? noteToMidi(note) : note;
     playOnKeyboardCopy({
       engine: this.engine, songData: useFormatStore.getState().deltaMusic1FileData,
       instrumentId: this.instrumentId, synthType: 'DeltaMusic1Synth',
@@ -54,7 +55,7 @@ export class DeltaMusic1Synth implements DevilboxSynth {
       const n = fromConfig ? 0 : this.instrumentIndex;
       if (n < 0) return;
       applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
-      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+      this.engine.noteOn(n, dm1NoteForKey(midi, dm1WaveShift(inst?.deltaMusic1)), fromConfig ? undefined : time);
     });
   }
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time); }

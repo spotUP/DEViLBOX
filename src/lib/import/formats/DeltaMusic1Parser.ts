@@ -27,9 +27,10 @@
  *
  * Note mapping:
  *   DM1 note byte 0 = no note. Non-zero: note + channel.Transpose -> index into DM1 Periods.
- *   A cell is named by the period it plays (DeltaMusic1Notes.ts, periodNotes naming):
- *   index 36 = 856 = C-1 = note 13. The table skips 1016, so indices below 34 sit a
- *   semitone lower than a straight offset would name them.
+ *   A sample's cell is named by the period it plays (DeltaMusic1Notes.ts, periodNotes naming):
+ *   index 36 = 856 = C-1 = note 13. A synth instrument loops a 32-byte wave, so its cells carry
+ *   the name of the pitch heard, dm1WaveShift semitones higher (index 36 = C-3). The table skips
+ *   1016, so indices below 34 sit a semitone lower than a straight offset would name them.
  *
  * Instrument header sizes:
  *   isSample=true:  30 bytes (no 48-byte synth table)
@@ -44,7 +45,8 @@ import type { Pattern, TrackerCell, InstrumentConfig, UADEChipRamInfo, DeltaMusi
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeDeltaMusic1Cell } from '@/engine/uade/encoders/DeltaMusic1Encoder';
 import { createSamplerInstrument } from './AmigaUtils';
-import { dm1IndexToNote, noteToDM1Index, dm1EffectToGrid, gridEffectToDm1 } from './DeltaMusic1Notes';
+import { dm1IndexToNote, dm1WaveShift, noteToDM1Index, dm1EffectToGrid, gridEffectToDm1 } from './DeltaMusic1Notes';
+import { isPitchedNote, noteValueName } from '@/lib/tracker/noteValue';
 
 // -- Constants ---------------------------------------------------------------
 
@@ -170,6 +172,7 @@ function buildDM1Config(inst: DM1Instrument): DeltaMusic1Config {
     isSample:      inst.isSample,
     table:         inst.table ? [...inst.table] : null,
     sampleData:    inst.sampleData ? Array.from(inst.sampleData) : undefined,
+    ...(inst.isSample ? {} : { waveLength: inst.sampleLength }), // bytes: the player loops this much of the pool
   };
 }
 
@@ -181,6 +184,11 @@ function buildDM1Config(inst: DM1Instrument): DeltaMusic1Config {
  * Throws if the format check fails or the file is critically malformed.
  */
 export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
+  return readDeltaMusic1(buffer, filename);
+}
+
+/** parseDeltaMusic1File without the promise, for the saved-song migration. */
+export function readDeltaMusic1(buffer: ArrayBuffer, filename: string): TrackerSong {
   if (!isDeltaMusic1Format(buffer)) {
     throw new Error(`[DeltaMusic1Parser] Not a Delta Music 1.0 file: ${filename}`);
   }
@@ -450,6 +458,9 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
         synthType: 'DeltaMusic1Synth' as const,
       } as InstrumentConfig;
       synthInst.deltaMusic1 = buildDM1Config(inst);
+      // Played as a sampler, the wave takes the period below its notes' names.
+      const wave = dm1WaveShift(synthInst.deltaMusic1);
+      if (wave !== 0 && synthInst.metadata?.modPlayback) synthInst.metadata.modPlayback.relativeNote = -wave;
       if (chipRam) synthInst.uadeChipRam = chipRam;
       trackerInstruments.push(synthInst);
 
@@ -504,6 +515,11 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
     effectiveEntries.push(resolved);
     loopPositions.push(loopPos);
   }
+  // A cell without an instrument plays the first one, as the stored 0 does.
+  const waveOf = (instrument: number | undefined): number => {
+    const inst = instruments[Math.max(1, instrument ?? 0) - 1];
+    return inst ? dm1WaveShift({ isSample: inst.isSample, waveLength: inst.sampleLength }) : 0;
+  };
   const maxTrackLen = Math.max(...effectiveEntries.map(t => t.length), 1);
   const trackerPatterns: Pattern[] = [];
 
@@ -544,13 +560,9 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
 
         // The grid shows the typed DM1 note index; the player adds the channel transpose as a byte at play time
         // (the layout's playTranspose reports it).
-        let xmNote = 0;
-        if (line.note !== 0) {
-          xmNote = dm1IndexToNote(line.note);
-        }
-
         // Instrument is 0-based in DM1, 1-based in DEViLBOX; only set on a note trigger
         const instrId = (line.note !== 0 && line.instrument < 20) ? line.instrument + 1 : 0;
+        const xmNote = dm1IndexToNote(line.note, waveOf(instrId));
 
         // -- Effect mapping (DM1 Effect enum -> XM effects) ----------------
         //   0x00 None
@@ -638,6 +650,13 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
   }
   const moduleName = filename.replace(/.[^/.]+$/, '');
 
+  // The note byte an instrument plays a grid note with; 0 when its table has none.
+  const byteFor = (note: number, instrument: number | undefined): number => {
+    const wave = waveOf(instrument);
+    const idx = noteToDM1Index(note, wave);
+    return dm1IndexToNote(idx, wave) === note ? idx : 0;
+  };
+
   // Build uadePatternLayout with getCellFileOffset for track/block indirection
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'deltaMusic1',
@@ -647,7 +666,7 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
     numChannels: 4,
     numPatterns: numBlocks,
     moduleSize: buffer.byteLength,
-    encodeCell: encodeDeltaMusic1Cell,
+    encodeCell: (cell, stored) => encodeDeltaMusic1Cell(cell, stored, waveOf(cell.instrument)),
     decodeCell: (raw: Uint8Array): TrackerCell => {
       // byte[0] = instrument (0-based), byte[1] = note index, byte[2] = effect, byte[3] = effectArg
       const instrRaw = raw[0];
@@ -658,9 +677,9 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
       const instrument = instrRaw > 0 ? instrRaw + 1 : 0; // 0-based → 1-based
       // Named like the grid (DeltaMusic1Notes, without the track transpose,
       // which lives in the track, not the cell). Several bytes share a name
-      // (1..25 read as C-0, 71..83 as B-3), so the exact byte rides in the
-      // `period` carrier, which encodeDeltaMusic1Cell writes back verbatim.
-      const note = dm1IndexToNote(noteRaw);
+      // (71..83 all play 113), so the exact byte rides in the `period`
+      // carrier, which encodeDeltaMusic1Cell writes back verbatim.
+      const note = dm1IndexToNote(noteRaw, waveOf(instrument));
 
       // Store the DM1 effect command + argument VERBATIM (native raw codes), exactly as
       // encodeDeltaMusic1Cell writes them back (out[2]=effTyp, out[3]=eff). DM1's effect set
@@ -679,6 +698,11 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
       if (!entry || !line) return { patches, noteUnchanged: false };
       const at = blockDataFileOffset + entry.blockNumber * 64 + row * 4;
       const want = cell.instrument ?? 0;
+      // Waves and samples name the same bytes differently: refuse a note its instrument cannot play.
+      const note = cell.note ?? 0;
+      if (isPitchedNote(note) && note !== dm1IndexToNote(line.note, waveOf(want)) && !byteFor(note, want)) {
+        return { patches, noteUnchanged: false, refusal: `the Delta Music 1 player has no ${noteValueName(note)} for this instrument` };
+      }
       const cur = line.note !== 0 && line.instrument < 20 ? line.instrument + 1 : 0;
       if (line.note !== 0 && want > 0 && want !== cur) patches.push([at, want - 1]);
       const g = dm1EffectToGrid(line.effect, line.effectArg);
@@ -694,15 +718,14 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
     // Effects show XM-mapped and are not written back over a module cell (encoder), so they stay with the position.
     positionBoundFields: () => ['volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
     // The grid names the typed note byte; the player plays Periods[(note byte + transpose) & 0xff]. The table is
-    // not one semitone per index (it skips 1016, and bytes below C-0 such as triplex1's 10 and 22 read as C-0), so
-    // the stored byte rides exact in the `period` carrier. Null for a note the table lacks (A-0).
-    storeNote: (_pattern: number, _row: number, _channel: number, gridNote: number): Partial<TrackerCell> | null => {
-      const idx = noteToDM1Index(gridNote);
-      if (idx === 0 || dm1IndexToNote(idx) !== gridNote) return null;
-      return { period: idx };
+    // not one semitone per index (it skips 1016), so the stored byte rides exact in the `period` carrier. Null for a
+    // note the instrument cannot play (A-0 of a sample, A-2 of a wave).
+    storeNote: (_pattern, _row, _channel, gridNote, instrument): Partial<TrackerCell> | null => {
+      const idx = byteFor(gridNote, instrument);
+      return idx ? { period: idx } : null;
     },
-    playedNote: (_pattern: number, _row: number, _channel: number, stored: Partial<TrackerCell>): number | null =>
-      stored.period ? dm1IndexToNote(stored.period) || null : null,
+    playedNote: (_pattern, _row, _channel, stored, instrument): number | null =>
+      stored.period ? dm1IndexToNote(stored.period, waveOf(instrument)) || null : null,
     // The track entry's transpose the player adds to the note byte, in period-table index steps (not semitones);
     // never applied to the grid.
     playTranspose: (pattern: number, _row: number, channel: number): number => trackEntryAt(pattern, channel)?.transpose ?? 0,

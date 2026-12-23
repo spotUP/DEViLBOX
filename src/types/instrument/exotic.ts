@@ -255,6 +255,8 @@ export interface DeltaMusic1Config {
   table: number[] | null;
   /** Raw waveform pool bytes (sampleData from parser) for XM waveform extraction */
   sampleData?: number[];
+  /** Bytes of the waveform the player loops (synth instruments of a loaded module). */
+  waveLength?: number;
 }
 
 export interface DeltaMusic2VolEntry {

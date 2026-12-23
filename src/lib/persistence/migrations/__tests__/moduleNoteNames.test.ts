@@ -6,6 +6,9 @@ import { samplePlaybackRate } from '@engine/samplePlaybackRate';
 import { getCellFileOffset, type UADEPatternLayout } from '@engine/uade/UADEPatternEncoder';
 import { parseDigiBoosterProFile } from '@/lib/import/formats/DigiBoosterProParser';
 import { parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
+import { readDeltaMusic1 } from '@/lib/import/formats/DeltaMusic1Parser';
+import { DM1_PERIODS } from '@/lib/import/formats/DeltaMusic1Notes';
+import { periodToNote } from '@/lib/amiga/periodNotes';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
 import { parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
@@ -25,6 +28,9 @@ const oldSoundControl = (b: number) => (b >> 4 === 0 || b >> 4 > 8 || (b & 15) >
 
 /** The name the code before 2026-12-23 gave an MCMD note byte. */
 const oldMcmd = (b: number) => ((b & 0x7f) > 1 && (b & 0x7f) < 96 ? (b & 0x7f) + 1 : 0);
+
+/** The name the code before 2026-12-24 gave a Delta Music 1 note byte. */
+const oldDm1 = (b: number) => periodToNote(DM1_PERIODS[Math.min(b, 83)]);
 
 const sonix = (b: ArrayBuffer): TrackerSong | null => {
   const song = decodeSonixStreams(new Uint8Array(b), 'x');
@@ -51,6 +57,8 @@ const CASES: [string, number | ((byte: number) => number), (b: ArrayBuffer) => T
   ['maxtrax/antmusic.mxtx', 11, (b) => parseMaxTraxFile(b, 'x.mxtx')],
   // The period's name, as the grid showed it for a few hours on 2026-12-23.
   ['delta-music-2/anthrox_intro.dm2', (byte) => dm2ByteToNote(byte), (b) => parseDeltaMusic2File(new Uint8Array(b), 'x.dm2')],
+  ['delta-music/crusaders1.dm', oldDm1, (b) => readDeltaMusic1(b, 'x.dm')],
+  ['delta-music/triplex1.dm', oldDm1, (b) => readDeltaMusic1(b, 'x.dm')], // bytes under C-0 all showed as C-0
 ];
 
 function load([file, shift, parse]: (typeof CASES)[number]) {
@@ -61,7 +69,7 @@ function load([file, shift, parse]: (typeof CASES)[number]) {
   patterns.forEach((p, pi) => p.channels.forEach((ch, ci) => ch.rows.forEach((c, r) => {
     if (typeof shift === 'function') {
       const at = getCellFileOffset(song.uadePatternLayout as UADEPatternLayout, pi, r, ci);
-      c.note = at < 0 ? 0 : shift(b[at]);
+      c.note = at < 0 ? 0 : shift(b[shift === oldDm1 ? at + 1 : at]); // Delta Music 1 stores the instrument first
       return;
     }
     const pitch = noteValueToPitch(c.note);
@@ -78,9 +86,9 @@ function load([file, shift, parse]: (typeof CASES)[number]) {
   }
   return { song, patterns, instruments, baseline: baselineOf(patterns), engine: song as ModuleNoteBytes, shift };
 }
-const firstNote = (patterns: Pattern[], instrument?: number) => {
+const firstNote = (patterns: Pattern[], instrument?: number, above = 0) => {
   for (const [p, pat] of patterns.entries()) for (const [c, ch] of pat.channels.entries()) for (const [r, cell] of ch.rows.entries()) {
-    if (cell.note > 0 && cell.note !== 97 && cell.instrument > 0 && (instrument === undefined || cell.instrument === instrument)) return { p, c, r, cell };
+    if (cell.note > above && cell.note !== 97 && cell.instrument > 0 && (instrument === undefined || cell.instrument === instrument)) return { p, c, r, cell };
   }
   throw new Error('no note');
 };
@@ -101,7 +109,8 @@ describe('a saved DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Contr
 
     it('an edited note stays an edit and moves with the rest', () => {
       const s = load(test);
-      const { p, c, r, cell } = firstNote(s.patterns);
+      // Delta Music 1 showed every byte under C-0 as C-0 (1); a step from there says nothing about the byte's own pitch.
+      const { p, c, r, cell } = firstNote(s.patterns, undefined, test[1] === oldDm1 ? 1 : 0);
       const step = test[1] === oldSoundControl ? 12 : 1; // the old Sound Control names had no even semitones
       cell.note += step;
       migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
@@ -187,6 +196,15 @@ describe('Delta Music 2 and Sound Control 3.x', () => {
     migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
     expect(s.patterns).toEqual(s.song.patterns);
     expect(s.instruments.map((i) => i.deltaMusic2?.waveLength)).toEqual(s.song.instruments.map((i) => i.deltaMusic2?.waveLength));
+  });
+
+  it('Delta Music 1: instruments saved without a wave length get it, with the tuning of their sampler copy', () => {
+    const s = load(CASES.find(([file]) => file.endsWith('crusaders1.dm'))!);
+    for (const i of s.instruments) { delete i.deltaMusic1?.waveLength; if (i.deltaMusic1 && i.metadata?.modPlayback) i.metadata.modPlayback.relativeNote = 0; }
+    migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+    const kept = (all: typeof s.instruments) => all.map((i) => [i.deltaMusic1?.waveLength || 0, i.deltaMusic1?.waveLength ? i.metadata?.modPlayback?.relativeNote : 0]);
+    expect(kept(s.instruments)).toEqual(kept(s.song.instruments));
+    expect(kept(s.instruments)).toContainEqual([32, -24]);
   });
 
   it('Delta Music 2 waveforms get the rate of a fresh load', () => {

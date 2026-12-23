@@ -2,6 +2,7 @@
  * DigiBooster Pro, PTM, TCB Tracker and Face The Music grids saved before 2026-12-23 name every note 12
  * (DBM, PTM) or 36 (TCB, FTM) semitones above the note the module plays; Delta Music 2 grids show the file's
  * period index (24 above the period's name), then the period's name where a short wave sounds up to 48 higher, and Sound Control 3.x grids a guess that also dropped two notes of every octave;
+ * Delta Music 1 grids name the period of its 32-byte waves too, 24 below the pitch heard, and every note under C-0 as C-0;
  * Sonix SNX and TINY grids and MaxTrax grids show the file's note number (11 above the pitch); GlueMon grids name the period, 24 below
  * the pitch its 32-byte waves sound; MCMD grids did the same for its 16- and 32-byte waves, and
  * Voodoo Supreme grids for its 32-byte synthesis voices, and Custom Made and AProSys grids for their 8- to 64-byte waves. A saved song keeps its module
@@ -13,6 +14,8 @@ import { isPTMFormat, decodePTM } from '@/lib/import/formats/PTMParser';
 import { isTCBTrackerFormat, decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
 import { isFaceTheMusicFormat, parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
+import { readDeltaMusic1 } from '@/lib/import/formats/DeltaMusic1Parser';
+import { DM1_PERIODS, dm1IndexToNote, dm1WaveShift, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
 import { isGlueMonFormat, parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
 import { isMcmdFormat, parseMcmdFile } from '@/lib/import/formats/MCMDParser';
@@ -27,6 +30,7 @@ import { GLUE_NOTE_SHIFT } from '@/engine/uade/encoders/GlueMonEncoder';
 import { gridToSonixNumber, sonixNumberToGrid } from '@/engine/uade/encoders/SonixMusicDriverEncoder';
 import { getCellFileOffset, playedNoteOf, storedNoteFields, type UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { hashCell } from '@/lib/song/gridBaseline';
+import { periodToNote } from '@/lib/amiga/periodNotes';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -38,6 +42,7 @@ export interface ModuleNoteBytes {
   libopenmptFileData?: Bytes;
   uadeEditableFileData?: Bytes;
   faceTheMusicFileData?: Bytes;
+  deltaMusic1FileData?: Bytes;
   deltaMusic2FileData?: Bytes;
   soundControlFileData?: Bytes;
   sonixFileData?: Bytes;
@@ -180,6 +185,22 @@ function savedDm2(bytes: Uint8Array, patterns: Pattern[]): SavedModule | null {
   return fits(index) > fits(period) ? index : period;
 }
 
+/** Delta Music 1 before 2026-12-24: the period's name for waves too, and C-0 for every period under it. */
+function savedDm1(bytes: Uint8Array): SavedModule {
+  const song = readDeltaMusic1(bytes.slice().buffer as ArrayBuffer, 'saved.dm');
+  const layout = song.uadePatternLayout as UADEPatternLayout;
+  const waves = new Map(song.instruments.map((i) => [i.id, dm1WaveShift(i.deltaMusic1)]));
+  return {
+    song,
+    oldNote: (p, c, r) => {
+      const at = getCellFileOffset(layout, p, r, c);
+      return at < 0 ? 0 : periodToNote(DM1_PERIODS[Math.min(bytes[at + 1], DM1_PERIODS.length - 1)]);
+    },
+    // The old code stored a typed note as the byte of that period: today's name of the byte is what was heard.
+    move: (n, cell) => dm1IndexToNote(noteToDM1Index(n), waves.get(cell.instrument || 1)) || n,
+  };
+}
+
 /** Sound Control 3.x before 2026-12-23: ten slots spread over twelve semitones, slots 10 and 11 shown as no note. */
 function oldSc3xName(byte: number): number {
   const octave = byte >> 4, slot = byte & 0x0f;
@@ -195,6 +216,7 @@ function oldSc3xByte(note: number): number {
 /** The saved module and its old names; null for every other song. */
 function decodeSaved(engine: ModuleNoteBytes, patterns: Pattern[]): SavedModule | null {
   try {
+    if (engine.deltaMusic1FileData) return savedDm1(new Uint8Array(engine.deltaMusic1FileData).slice());
     if (engine.deltaMusic2FileData) {
       return savedDm2(new Uint8Array(engine.deltaMusic2FileData).slice(), patterns);
     }
@@ -296,6 +318,14 @@ export function migrateModuleNoteNames(
       inst.deltaMusic2.waveLength = fresh.deltaMusic2.waveLength;
       if (inst.metadata?.modPlayback && fresh.metadata?.modPlayback) inst.metadata.modPlayback = fresh.metadata.modPlayback;
     }
+  }
+
+  // Delta Music 1: as above, the wave length of instruments saved before the wave names.
+  if (engine.deltaMusic1FileData) for (const inst of instruments) {
+    const fresh = song.instruments.find((i) => i.id === inst.id);
+    if (inst.synthType !== 'DeltaMusic1Synth' || !inst.deltaMusic1 || inst.deltaMusic1.waveLength !== undefined || !fresh?.deltaMusic1?.waveLength) continue;
+    inst.deltaMusic1.waveLength = fresh.deltaMusic1.waveLength;
+    if (inst.metadata?.modPlayback && fresh.metadata?.modPlayback) inst.metadata.modPlayback = fresh.metadata.modPlayback;
   }
 
   let old = 0, named = 0;
