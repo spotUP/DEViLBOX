@@ -59,16 +59,19 @@ async function compare(name: string): Promise<{ wrong: string[]; notes: number; 
       if (tick >= pass) continue;
       const cell = song.patterns[p]!.channels[ch]!.rows[r]!;
       const noteTranspose = layout.playTranspose?.(p, r, ch) ?? 0;
+      // The note number the cell's name stands for: a wave is named by its pitch, mcmdPitch.test.ts.
+      const at = layout.getCellFileOffset!(p, r, ch), row = at < 0 ? [0, 0] : [bytes[at]!, bytes[at + 1]!];
+      const number = cell.note === 0 ? 0 : layout.encodeCell(cell, new Uint8Array([row[0]! & 0x80, row[1]!]), ch, p, r)[0]! & 0x7F;
       const instrumentTranspose = layout.playInstrumentTranspose?.(p, r, ch) ?? 0;
       if (tick % speed === 0 && p === songEnd) {
         // Bytes behind the pattern table can hold a note number the grid has no name for: the player holds the stored number.
         const stored = bytes[songEndBytes + 2 * r] ?? 0, index = stored & 0x7F;
-        check(`voice ${ch} cell`, index > 1 && index < 96 ? index + 1 : 0, cell.note);
+        check(`voice ${ch} cell`, index > 1 && index < 96 ? index : 0, number);
         if (index > 0) held[ch]!.note = index;
         if (index > 0 && !(stored & 0x80)) held[ch]!.instrument = ((bytes[songEndBytes + 2 * r + 1] ?? 0) & 0x3F) + instrumentTranspose;
-        if (cell.note > 0) check(`voice ${ch} cell instrument`, held[ch]!.instrument, cell.instrument - 1 + instrumentTranspose);
-      } else if (tick % speed === 0 && cell.note > 0) {
-        held[ch] = { note: cell.note - 1, instrument: cell.instrument - 1 + instrumentTranspose };
+        if (cell.note !== 0) check(`voice ${ch} cell instrument`, held[ch]!.instrument, cell.instrument - 1 + instrumentTranspose);
+      } else if (tick % speed === 0 && cell.note !== 0) {
+        held[ch] = { note: number, instrument: cell.instrument - 1 + instrumentTranspose };
         notes++;
         if (noteTranspose || instrumentTranspose) transposed++;
       }

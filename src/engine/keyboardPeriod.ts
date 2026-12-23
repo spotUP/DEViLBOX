@@ -27,7 +27,7 @@ export function gridNoteOfName(name: string): number {
  * XM-style one (note numbers, not periods).
  */
 export function keyboardPeriod(
-  modPlayback: { usePeriodPlayback?: boolean; relativeNote?: number } | undefined,
+  modPlayback: { usePeriodPlayback?: boolean; relativeNote?: number; fixedPeriod?: number } | undefined,
   note: string,
   amigaMode: boolean,
   given?: number,
@@ -38,14 +38,13 @@ export function keyboardPeriod(
   // key plays the song's real period, not the table's.
   if (detune) { const p = keyboardPeriod(modPlayback, note, amigaMode); return p && p * 2 ** (-detune / 1200); }
   if (!modPlayback?.usePeriodPlayback || !amigaMode) return undefined;
+  if (modPlayback.fixedPeriod) return modPlayback.fixedPeriod;
   const n = gridNoteOfName(note);
-  const period = noteToPeriod(n);
-  if (!period) return undefined;
   // relativeNote: the instrument's own note offset (e.g. the PumaTracker pitch script D0). The replayer reads the period
   // table at note + offset, so the key does too: a scaled period missed the table's rounding by up to 8 cents.
   const shift = modPlayback.relativeNote ?? 0;
   // shortcut: below the table's first note the scaled period stands in; fine while no offset instrument is keyed that low.
-  return noteToPeriod(n + shift) || period * 2 ** (-shift / 12);
+  return noteToPeriod(n + shift) || noteToPeriod(n) * 2 ** (-shift / 12) || undefined;
 }
 
 /**

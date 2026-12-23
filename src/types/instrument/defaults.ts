@@ -170,6 +170,7 @@ export interface InstrumentMetadata {
     periodMultiplier: number; // AMIGA_PALFREQUENCY_HALF = 3546895
     finetune: number; // -8 to +7 (ProTracker) or -128 to +127 (XM)
     relativeNote?: number; // XM sample relative note (-96 to +95 semitones)
+    fixedPeriod?: number; // The one period the player uses for this instrument, whatever note the cell holds (MCMD drums)
     defaultVolume?: number; // Sample's default volume (0-64) for channel init
     panning?: number; // Sample default panning (0-255, 128 = center)
     fadeout?: number; // Fadeout rate

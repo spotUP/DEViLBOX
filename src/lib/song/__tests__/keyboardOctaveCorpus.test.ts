@@ -153,7 +153,7 @@ mark-cooksey-old/mco.overlander | 2
 mark-ii/astarrsonix.mk2 | 2
 maximum-effect/MAX.DinosaurDetective gamedat | 2
 maxtrax/antmusic.mxtx | 2
-mcmd/- unknown/endless piracy crack intro.mcmd | 1
+mcmd/- unknown/endless piracy crack intro.mcmd | 2
 mdx/1943kaia.mdx | 4
 michel-winogradoff/MIDI.Bumpy'sArcadeFantasy | 1
 midi/303-pattern_3.mid | 4
@@ -325,7 +325,6 @@ voices8 td3 snevenTracker gsf atariSequence
 /** Samplers whose key and cell pitch still differ, each with its open cause. */
 const PITCH_OPEN = new Set([
   'maxtrax', // notes named above the period range
-  'mcmd', // instrument 1 only, named above the period range
   'digital-tracker-dtm', // instrument 14, above the period table
 ]);
 

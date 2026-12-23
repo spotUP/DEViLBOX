@@ -9,6 +9,8 @@ import { parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
 import { parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
+import { parseVoodooSupremeSynthesizerFile } from '@/lib/import/formats/VoodooSupremeSynthesizerParser';
+import { parseMcmdFile } from '@/lib/import/formats/MCMDParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
 import { decodePTM } from '@/lib/import/formats/PTMParser';
 import { decodeTCBTracker } from '@/lib/import/formats/TCBTrackerParser';
@@ -18,6 +20,9 @@ import { migrateModuleNoteNames, type ModuleNoteBytes } from '../moduleNoteNames
 
 /** The name the code before 2026-12-23 gave a Sound Control 3.x byte. */
 const oldSoundControl = (b: number) => (b >> 4 === 0 || b >> 4 > 8 || (b & 15) > 9 ? 0 : Math.min(96, ((b >> 4) - 1) * 12 + Math.round(((b & 15) / 10) * 12) + 13));
+
+/** The name the code before 2026-12-23 gave an MCMD note byte. */
+const oldMcmd = (b: number) => ((b & 0x7f) > 1 && (b & 0x7f) < 96 ? (b & 0x7f) + 1 : 0);
 
 const sonix = (b: ArrayBuffer): TrackerSong | null => {
   const song = decodeSonixStreams(new Uint8Array(b), 'x');
@@ -38,6 +43,9 @@ const CASES: [string, number | ((byte: number) => number), (b: ArrayBuffer) => T
   ['sonix/tiny/It Came From The Desert/maintitle.tiny', 11, sonix],
   ['gluemon/gnu-song.glue', -24, (b) => parseGlueMonFile(b, 'x.glue')], // the old names reach the octave below C-0
   ['gluemon/memphis.glue', -24, (b) => parseGlueMonFile(b, 'x.glue')],
+  ['voodoo/voo8.vss', -24, (b) => parseVoodooSupremeSynthesizerFile(b, 'x.vss')], // every voice loops a 32-byte wave
+  ['mcmd/ep-trmonsterbusiness.mcmd', oldMcmd, (b) => parseMcmdFile(b, 'x.mcmd')],
+  ['mcmd/Zymox/ep-bbsintro91.mcmd', oldMcmd, (b) => parseMcmdFile(b, 'x.mcmd')],
 ];
 
 function load([file, shift, parse]: (typeof CASES)[number]) {
@@ -53,6 +61,10 @@ function load([file, shift, parse]: (typeof CASES)[number]) {
     }
     const pitch = noteValueToPitch(c.note);
     if (pitch !== null) c.note = pitch + shift > 0 ? pitch + shift : pitchToNoteValue(pitch + shift);
+    for (const e of c.extraNotes ?? []) {
+      const extra = noteValueToPitch(e.note ?? 0);
+      if (extra !== null) e.note = pitchToNoteValue(extra + shift);
+    }
   })));
   const instruments = structuredClone(song.instruments);
   if (shift === 12) for (const i of instruments) if (i.sample && i.metadata?.modPlayback) {
@@ -68,7 +80,7 @@ const firstNote = (patterns: Pattern[], instrument?: number) => {
   throw new Error('no note');
 };
 
-describe('a saved DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Control 3.x / Sonix / GlueMon song opens with the notes its module plays', () => {
+describe('a saved DBM / PTM / TCB / Face The Music / Delta Music 2 / Sound Control 3.x / Sonix / GlueMon / MCMD song opens with the notes its module plays', () => {
   for (const test of CASES) describe(test[0], () => {
     it('grid, baseline and samplers equal a fresh load, and a second run changes nothing', () => {
       const s = load(test);
@@ -187,6 +199,25 @@ describe('the migrated grid still writes the module bytes that play', () => {
         expect(encode(ch.rows, c)).toEqual(encode(s.song.patterns[pi].channels[c].rows, c))));
     }
   });
+});
+
+it('Voodoo Supreme: only the notes of wave voices move, a voice that plays a sample keeps its names', () => {
+  const s = load(['voodoo-supreme/silkworm.vss', 0, (b) => parseVoodooSupremeSynthesizerFile(b, 'x.vss')]);
+  let waves = 0, samples = 0;
+  for (const n of s.song.uadeVariableLayout!.noteBytes!) {
+    if (n.cut) continue;
+    if (!n.transpose) { samples++; continue; }
+    waves++;
+    const cell = s.patterns[n.pattern].channels[n.channel].rows[n.row];
+    const old = pitchToNoteValue(noteValueToPitch(n.note)! - n.transpose);
+    if (n.col) cell.extraNotes![n.col - 1].note = old; else cell.note = old;
+  }
+  expect(Math.min(waves, samples)).toBeGreaterThan(100);
+  expect(s.patterns).not.toEqual(s.song.patterns);
+  for (let run = 0; run < 2; run++) {
+    migrateModuleNoteNames(s.patterns, s.instruments, s.engine, s.baseline);
+    expect(s.patterns).toEqual(s.song.patterns);
+  }
 });
 
 /** DBM is the one format of the four that plays from the grid, so its saved songs do change: this is by how much. */

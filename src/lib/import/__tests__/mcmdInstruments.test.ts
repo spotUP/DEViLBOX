@@ -124,8 +124,8 @@ describe.each(SONGS)('MCMD %s: instruments hold the samples the player plays', (
 
 it('tunes an instrument by the pitch value of its frequency sequence', () => {
   const rate = (file: string, id: number) => samplers(load(file)).find((i) => i.id === id)!.sample!.sampleRate;
-  // 7: one tick an octave up, then its own pitch. 2: the drum plays period 428 itself. 3: the drum plays note 40, sixteen above C-2.
+  // 7: one tick an octave up, then its own pitch. 2: the drum plays period 428 itself. 3: the drum plays note 40, period 170.
   expect(rate('ep-trmonsterbusiness.mcmd', 7)).toBe(8287);
   expect(rate('ep-trmonsterbusiness.mcmd', 2)).toBe(8287);
-  expect(rate('ep-trmonsterbusiness.mcmd', 3)).toBe(20882);
+  expect(rate('ep-trmonsterbusiness.mcmd', 3)).toBe(20864);
 });

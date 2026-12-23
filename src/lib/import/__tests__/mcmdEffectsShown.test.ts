@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseMcmdFile, encodeMcmdCell } from '../formats/MCMDParser';
+import { parseMcmdFile } from '../formats/MCMDParser';
 import { HC_FX, commandStreamEffectToString } from '../formats/commandStreamEffectGlyphs';
 import { patchModuleByLayout } from '@lib/export/layoutPatch';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
@@ -35,7 +35,7 @@ describe('MCMD effects shown (ep-trmonsterbusiness.mcmd)', () => {
       const off = offOf(c);
       if (off < 0) continue;
       const stored = bytes.subarray(off, off + 2);
-      expect(Array.from(encodeMcmdCell(c.cell, stored))).toEqual(Array.from(stored));
+      expect(Array.from(layout.encodeCell(c.cell, stored, c.ch, c.pi, c.row))).toEqual(Array.from(stored));
       rows++;
     }
     expect(rows).toBe(1024);
@@ -67,7 +67,7 @@ describe('MCMD effects shown (ep-trmonsterbusiness.mcmd)', () => {
         const off = pl.getCellFileOffset!(c.pi, c.row, c.ch);
         if (off < 0) continue;
         const stored = patched.subarray(off, off + 2);
-        expect(Array.from(encodeMcmdCell(c.cell, stored))).toEqual(Array.from(stored));
+        expect(Array.from(pl.encodeCell(c.cell, stored, c.ch, c.pi, c.row))).toEqual(Array.from(stored));
       }
       setGridBaseline(baselineOf(ps.patterns));
       const edited = structuredClone(ps.patterns);

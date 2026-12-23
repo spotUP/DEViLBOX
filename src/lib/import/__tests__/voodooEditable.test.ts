@@ -26,7 +26,7 @@ describe.each(FILES)('Voodoo Supreme editable: %s', (path) => {
       expect(n.offset).toBeLessThan(bytes.length);
       expect(getColumnField(song.patterns[n.pattern].channels[n.channel].rows[n.row], n.col ?? 0, 'note')).toBe(n.note);
       if (n.cut) expect(bytes[n.offset]).toBe(0xff);
-      else expect(voodooNoteForIndex(Math.min(98, Math.max(0, bytes[n.offset] + (n.base ?? 0))))).toBe(n.note);
+      else expect(voodooNoteForIndex(Math.min(98, Math.max(0, bytes[n.offset] + (n.base ?? 0))), n.transpose)).toBe(n.note);
     }
   });
 
@@ -70,7 +70,7 @@ describe.each(FILES)('Voodoo Supreme editable: %s', (path) => {
       const cell = song.patterns[n.pattern].channels[n.channel].rows[n.row];
       expect(cell.extraNotes?.[(n.col ?? 0) - 1]?.note).toBe(n.note);
       if (n.cut) expect(bytes[n.offset]).toBe(0xff);
-      else expect(voodooNoteForIndex(Math.min(98, Math.max(0, bytes[n.offset] + (n.base ?? 0))))).toBe(n.note);
+      else expect(voodooNoteForIndex(Math.min(98, Math.max(0, bytes[n.offset] + (n.base ?? 0))), n.transpose)).toBe(n.note);
     }
   });
 

@@ -125,7 +125,7 @@ describe('New Song templates open through the product import without UADE', () =
     const used = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).filter((r) => r.note || r.effTyp || r.eff || r.extraNotes?.some((e) => e.note));
     expect(used.length).toBe(0);
     const at = song.uadeVariableLayout!.noteBytes!.find((n) => (n.col ?? 0) === 0)!;
-    const note = Array.from({ length: 0x80 }, (_, b) => voodooNoteForIndex(b + (at.base ?? 0))).find((n) => n >= 37 && n < 97) ?? 0;
+    const note = Array.from({ length: 0x80 }, (_, b) => voodooNoteForIndex(b + (at.base ?? 0), at.transpose)).find((n) => n >= 37 && n < 97) ?? 0;
     expect(note).toBeGreaterThan(0);
     song.patterns[at.pattern].channels[at.channel].rows[at.row].note = note;
     const out = await exportVoodooSupreme(song);

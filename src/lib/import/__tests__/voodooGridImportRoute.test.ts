@@ -2,9 +2,8 @@
  * Voodoo Supreme phase A: loading .vss files through parseModuleToSong yields the decoder's time-aligned grid
  * (display only; note write-back is phase B). Expected values were measured from the song bytes with the decoder:
  * voo8.vss: 787 rows (8 ticks per row, 50 Hz; 6289 at one tick per row), 365 / 599 / 481 / 562 notes per voice; silkworm.vss: 865 rows (6913),
- * 790 / 723 / 312 / 298 notes per voice. Pitch = periodToPitch of the replayer's table period (voo8 voice 0 first note: table
- * period 224 = pitch 36), shown lifted by 12 on both songs (octaveLift) because the lowest pitch is -11. Octave unverified
- * against audio.
+ * 790 / 723 / 312 / 298 notes per voice. Pitch = the heard note (voo8 voice 0 first note: table
+ * period 224 on a looped 32-byte wave = 495 Hz = 60; silkworm's first note is a sample at period 212 = 37).
  */
 import { columnNotes } from '@/lib/tracker/noteColumns';
 import { isPitchedNote } from '@/lib/tracker/noteValue';
@@ -41,10 +40,10 @@ describe('voodoo supreme import route', () => {
     expect(rowsOf(song, 0).length).toBe(787);
     expect([0, 1, 2, 3].map((v) => played(song, v).length)).toEqual([365, 599, 481, 562]);
     const first = song.patterns[0].channels.map((c) => c.rows.slice(0, 16).map((r) => r.note));
-    expect(first[0]).toEqual([36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36]);
+    expect(first[0]).toEqual([60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60]);
     // row 0 cut on voices 1 and 2: the voice has not sounded yet, so it shows empty (its 0xFF byte is kept for export)
-    expect(first[1]).toEqual([0, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39]);
-    expect(first[2]).toEqual([0, 0, 43, 43, 0, 43, 43, 0, 43, 43, 0, 43, 44, 0, 44, 44]);
+    expect(first[1]).toEqual([0, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63]);
+    expect(first[2]).toEqual([0, 0, 67, 67, 0, 67, 67, 0, 67, 67, 0, 67, 68, 0, 68, 68]);
   });
   it('silkworm.vss', async () => {
     const song = await load('public/data/songs/voodoo-supreme/silkworm.vss');

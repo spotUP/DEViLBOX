@@ -16,10 +16,15 @@
  * change state cost no time. The grid runs to the first tick at which every voice has executed a goto (or ended); a voice
  * that wrapped earlier keeps looping until then. One grid row is the greatest common divisor of all note ticks.
  *
- * Pitch: see voodooNoteForIndex (periodToNote of the period the replayer writes to Paula; measured against UADE's AUDxPER log). Not shown in phase A: portamento slides (the start note is shown), period table octave commands,
+ * Pitch: the note a musician hears (voodooNoteForIndex): the table period the replayer writes to AUDxPER, and the length Paula
+ * loops. A voice loops its 32-byte synthesis buffer (AUDxLEN 0x10) unless the last waveform command set the frequency mapped
+ * bit (0x20): then it plays its sample on in blocks of 0x40 words, a recording under its period name. Measured per note against
+ * UADE's AUDxPER and AUDxLEN log. Not shown in phase A: portamento slides (the start note is shown), period table octave commands,
  * envelopes, waveform tables, subsongs after the first. Note write-back (phase B): every note cell, extra note columns included, records the file byte of its command (noteBytes), written in place by VoodooSupremeExporter.
  */
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { makeRowClock, mainStepFromOnsets, makeOnsetPlacer, setNoteColumn } from './stepRowClock';
 import { BD_FX } from './benDaglishEffectGlyphs';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
@@ -29,6 +34,10 @@ const ROWS_PER_PATTERN = 64;
 const MAX_TICKS = 400000;
 const COMMAND_GUARD = 65536;
 const NOTE_OFF = 97;
+/** voodoo.c VS_WAVE_BYTES: the buffer a synthesis voice loops. */
+const WAVE_SHIFT = audibleShift(32);
+/** voodoo.c VS_SYNTH_FREQUENCY_MAPPED. */
+const FREQUENCY_MAPPED = 0x20;
 
 /** The replayer's period table (voodoo.c vs_periods[99]): 12 entries per octave, the last three are zero (silent). */
 export const VOODOO_PERIODS: readonly number[] = [
@@ -43,13 +52,13 @@ export const VOODOO_PERIODS: readonly number[] = [
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
 /**
- * The grid note of a table index (note byte + transpose, clamped like period_index): periodToNote of the table period,
- * which is the value the replayer writes to AUDxPER for a note-on (measured: voo8 voice 0 first note writes 224 = note 36).
- * 0 for the silent zero entries. Periods above 1712 show as the octave below C-0 (periodToGridNote).
+ * The grid note of a table index (note byte + transpose, clamped like period_index): the name of the table period the replayer
+ * writes to AUDxPER for a note-on (measured: voo8 voice 0 first note writes 224), `shift` semitones up for the wave the voice
+ * loops. 0 for the silent zero entries.
  */
-export function voodooNoteForIndex(index: number): number {
+export function voodooNoteForIndex(index: number, shift = 0): number {
   const period = VOODOO_PERIODS[Math.max(0, Math.min(98, index))];
-  return period > 0 ? periodToGridNote(period) : 0;
+  return period > 0 ? pitchToNoteValue(periodToPitch(period) + shift) : 0;
 }
 
 export interface VoodooGrid {
@@ -65,24 +74,24 @@ export interface VoodooGrid {
   noteBytes: VoodooNoteByte[];
 }
 
-/** `col` is the note column of the cell (absent or 0 = the cell's own note, 1 and up = extraNotes[col - 1]). */
-export interface VoodooNoteByte { pattern: number; channel: number; row: number; offset: number; note: number; base: number; col?: number; porta?: boolean; cut?: boolean }
+/** `transpose`: the semitones the voice's looped wave sounds above the period name when this command runs (0 for a sample). `col` is the note column of the cell (absent or 0 = the cell's own note, 1 and up = extraNotes[col - 1]). */
+export interface VoodooNoteByte { pattern: number; channel: number; row: number; offset: number; note: number; base: number; transpose: number; col?: number; porta?: boolean; cut?: boolean }
 
 /**
- * The note byte (0..0x7F) whose table index (byte + base) shows `note`, nearest to `current`; -1 when the table has none.
+ * The note byte (0..0x7F) whose table index (byte + base) shows `note` on a voice `shift` semitones above the period name, nearest to `current`; -1 when the table has none.
  * A byte of 0x80 and up is a command, so the range stops at 0x7F.
  */
-export function voodooByteFor(note: number, base: number, current: number): number {
+export function voodooByteFor(note: number, base: number, current: number, shift = 0): number {
   let best = -1;
   for (let b = 0; b < 0x80; b++) {
-    if (voodooNoteForIndex(b + base) !== note) continue;
+    if (voodooNoteForIndex(b + base, shift) !== note) continue;
     if (best < 0 || Math.abs(b - current) < Math.abs(best - current)) best = b;
   }
   return best;
 }
 
 /** Where a note event sits in the file: the table index is (byte + base), base being the voice's transpose when the note played. */
-interface Event { tick: number; note: number; instrument: number; offset?: number; base?: number; porta?: boolean; cut?: boolean }
+interface Event { tick: number; note: number; instrument: number; shift: number; offset?: number; base?: number; porta?: boolean; cut?: boolean }
 
 export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
   const size = file.length;
@@ -111,12 +120,12 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
 
   interface Voice {
     track: number; pos: number; counter: number; transpose: number; stack: number[];
-    sample1: number; waveTable: number; on: boolean; wrapped: boolean;
+    sample1: number; waveTable: number; shift: number; on: boolean; wrapped: boolean;
   }
   const instrumentIds = new Map<string, number>();
   const voices: Voice[] = [];
   for (let v = 0; v < VOICES; v++) {
-    voices.push({ track: v, pos: offsets[v], counter: 1, transpose: 0, stack: [], sample1: -1, waveTable: -1, on: true, wrapped: false });
+    voices.push({ track: v, pos: offsets[v], counter: 1, transpose: 0, stack: [], sample1: -1, waveTable: -1, shift: WAVE_SHIFT, on: true, wrapped: false });
   }
   const events: Event[][] = Array.from({ length: VOICES }, () => []);
   let reason: string | null = null;
@@ -140,13 +149,13 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
       const cmdAt = v.pos;
       const cmd = byte();
       if (cmd < 0x80) {
-        const note = voodooNoteForIndex(cmd + v.transpose);
-        events[index].push({ tick, note, instrument: instrumentOf(v), offset: cmdAt, base: v.transpose });
+        const note = voodooNoteForIndex(cmd + v.transpose, v.shift);
+        events[index].push({ tick, note, instrument: instrumentOf(v), offset: cmdAt, shift: v.shift, base: v.transpose });
         v.counter = byte();
         return;
       }
       switch (cmd) {
-        case 0xff: events[index].push({ tick, note: NOTE_OFF, instrument: 0, offset: cmdAt, base: v.transpose, cut: true }); v.counter = byte(); return;
+        case 0xff: events[index].push({ tick, note: NOTE_OFF, instrument: 0, offset: cmdAt, shift: v.shift, base: v.transpose, cut: true }); v.counter = byte(); return;
         case 0x81: { // gosub
           const arg = byte();
           if (arg >= offsets.length) { reason = 'a gosub names a track outside the offset table'; return; }
@@ -169,12 +178,12 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
         }
         case 0x85: v.sample1 = byte(); byte(); break;
         case 0x86: case 0x87: case 0x8c: case 0x8d: byte(); break;
-        case 0x88: v.waveTable = byte(); byte(); break;
+        case 0x88: v.waveTable = byte(); v.shift = byte() & FREQUENCY_MAPPED ? 0 : WAVE_SHIFT; break;
         case 0x89: { // portamento: start note sounds, stop note and the slide ticks follow; the third byte is the wait
           const startAt = v.pos;
           const start = byte();
           byte();
-          events[index].push({ tick, note: voodooNoteForIndex(start + v.transpose), instrument: instrumentOf(v), offset: startAt, base: v.transpose, porta: true });
+          events[index].push({ tick, note: voodooNoteForIndex(start + v.transpose, v.shift), instrument: instrumentOf(v), offset: startAt, shift: v.shift, base: v.transpose, porta: true });
           v.counter = byte();
           return;
         }
@@ -228,11 +237,11 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
       if (pl.col === 0) {
         cell.note = note;
         cell.instrument = e.instrument;
-        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note, base: e.base ?? 0, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
+        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note, base: e.base ?? 0, transpose: e.shift, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
         if (offset > 0) { cell.effTyp = BD_FX.rowOffset; cell.eff = offset; }
       } else {
         setNoteColumn(cell, pl.col, note, e.instrument, offset);
-        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note, base: e.base ?? 0, col: pl.col, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
+        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note, base: e.base ?? 0, transpose: e.shift, col: pl.col, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
       }
       if (!e.cut) notesPerVoice[v]++;
     }

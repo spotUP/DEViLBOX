@@ -3,7 +3,8 @@
  * (DBM, PTM) or 36 (TCB, FTM) semitones above the note the module plays; Delta Music 2 grids show the file's
  * period index (24 above the pitch), and Sound Control 3.x grids a guess that also dropped two notes of every octave;
  * Sonix SNX and TINY grids show the file's note number (11 above the pitch); GlueMon grids name the period, 24 below
- * the pitch its 32-byte waves sound. A saved song keeps its module
+ * the pitch its 32-byte waves sound; MCMD grids did the same for its 16- and 32-byte waves, and
+ * Voodoo Supreme grids for its 32-byte synthesis voices. A saved song keeps its module
  * bytes, so the old grid is told from a new one by comparing it with today's decode of those bytes: that
  * makes the step idempotent, and a grid that fits neither is left alone.
  */
@@ -14,6 +15,8 @@ import { isFaceTheMusicFormat, parseFaceTheMusicFile } from '@/lib/import/format
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { parseSoundControlFile } from '@/lib/import/formats/SoundControlParser';
 import { isGlueMonFormat, parseGlueMonFile } from '@/lib/import/formats/GlueMonParser';
+import { isMcmdFormat, parseMcmdFile } from '@/lib/import/formats/MCMDParser';
+import { parseVoodooSupremeSynthesizerFile } from '@/lib/import/formats/VoodooSupremeSynthesizerParser';
 import { decodeSonixStreams } from '@/lib/import/formats/SonixMusicDriverParser';
 import { dm2ByteToNote } from '@/engine/uade/encoders/DeltaMusic2Encoder';
 import { encodeSoundControl3xCell, sc3xNoteToXm } from '@/engine/uade/encoders/SoundControlEncoder';
@@ -43,12 +46,14 @@ interface SavedModule {
   song: TrackerSong;
   /** The name the old code gave the module's note in this cell; 0 where it showed none. */
   oldNote: (pattern: number, channel: number, row: number) => number;
-  /** Today's name of a note the user typed under an old name. */
-  move: (oldNote: number) => number;
+  /** Today's name of a note the user typed under an old name in this cell. */
+  move: (oldNote: number, cell: { instrument?: number }, pattern: number, channel: number, row: number) => number;
   /** DBM / PTM: the samplers were built for ProTracker names and Amiga periods. */
   oldSamplers?: boolean;
   /** The old grid used the octave below C-0 (negative note values). */
   lowOctave?: boolean;
+  /** The saved samplers hold the pitch that fitted the old names: they take the one of today's import. */
+  retune?: boolean;
 }
 
 const noteAt = (song: TrackerSong, p: number, c: number, r: number): number => song.patterns[p]?.channels[c]?.rows[r]?.note ?? 0;
@@ -78,6 +83,45 @@ function byByte(song: TrackerSong, bytes: Uint8Array, name: (byte: number) => nu
       return at < 0 ? 0 : name(bytes[at]);
     },
     move,
+  };
+}
+
+/** MCMD before 2026-12-23: the note byte's period named every note. Today's name depends on the sound the cell plays. */
+function savedMcmd(bytes: Uint8Array): SavedModule {
+  const parse = (b: Uint8Array) => parseMcmdFile(b.slice().buffer as ArrayBuffer, 'saved.mcmd');
+  const song = parse(bytes);
+  const oldName = (byte: number) => { const index = byte & 0x7f; return index > 1 && index < 96 ? index + 1 : 0; };
+  return {
+    ...byByte(song, bytes, oldName, (n) => n),
+    // The old code stored a typed note as the byte below its name: today's import names that byte.
+    move: (n, cell, p, c, r) => {
+      const at = getCellFileOffset(song.uadePatternLayout as UADEPatternLayout, p, r, c);
+      if (at < 0 || n < 1 || n > 96) return n;
+      const edited = bytes.slice();
+      edited[at] = (edited[at] & 0x80) | (n - 1);
+      edited[at + 1] = (edited[at + 1] & 0xc0) | ((Math.max(1, cell.instrument ?? 1) - 1) & 0x3f);
+      return noteAt(parse(edited), p, c, r) || n;
+    },
+    retune: true,
+  };
+}
+
+/** Voodoo Supreme before 2026-12-23: the period's name, without the wave the voice loops (`transpose` of the note's record). */
+function savedVoodoo(bytes: Uint8Array): SavedModule | null {
+  const song = parseVoodooSupremeSynthesizerFile(bytes.slice().buffer as ArrayBuffer, 'saved.vss');
+  if (song.gridUnmatchedReason) return null;
+  const shiftName = (note: number, by: number) => {
+    const pitch = isPitchedNote(note) ? noteValueToPitch(note) : null;
+    return pitch === null ? note : pitchToNoteValue(pitch + by);
+  };
+  const at = new Map<string, { note: number; transpose: number }>();
+  for (const n of song.uadeVariableLayout?.noteBytes ?? []) if (!n.col) at.set(`${n.pattern}:${n.channel}:${n.row}`, { note: n.note, transpose: n.transpose ?? 0 });
+  return {
+    song,
+    oldNote: (p, c, r) => { const n = at.get(`${p}:${c}:${r}`); return n ? shiftName(n.note, -n.transpose) : 0; },
+    // shortcut: a second note column takes the first column's voice sound; split it when a row holds a wave and a sample.
+    move: (note, _cell, p, c, r) => shiftName(note, at.get(`${p}:${c}:${r}`)?.transpose ?? 0),
+    lowOctave: true,
   };
 }
 
@@ -136,6 +180,9 @@ function decodeSaved(engine: ModuleNoteBytes): SavedModule | null {
         return song && shifted(song, 36);
       }
       if (isGlueMonFormat(bytes)) return shifted(parseGlueMonFile(bytes.buffer, 'saved.glue'), -GLUE_NOTE_SHIFT);
+      if (isMcmdFormat(bytes)) return savedMcmd(bytes);
+      const voodoo = savedVoodoo(bytes);
+      if (voodoo) return voodoo;
       if (isPTMFormat(bytes.buffer)) return shifted(decodePTM(bytes.buffer, 'saved.ptm'), 12);
       if (isTCBTrackerFormat(bytes.buffer)) return shifted(decodeTCBTracker(bytes.buffer, 'saved.tcb'), 36);
     } catch (e) {
@@ -185,7 +232,7 @@ export function migrateModuleNoteNames(
   let old = 0, named = 0;
   patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
     const was = oldNote(pi, c, r);
-    if (was === 0) return;
+    if (was === 0 || was === noteAt(song, pi, c, r)) return; // the same name then and now tells nothing
     if (cell.note === was) old++;
     else if (cell.note === noteAt(song, pi, c, r)) named++;
   })));
@@ -213,9 +260,9 @@ export function migrateModuleNoteNames(
         if (isPitchedNote(fresh) && cell.instrument > 0 && cell.instrument === song.patterns[pi].channels[c].rows[r].instrument) cell.note = fresh;
       }
       // 97 was also the old name of a pitched note; the module says which one it is (the branch above).
-      else if ((kept > 0 || (kept < 0 && decoded.lowOctave)) && kept !== 97) cell.note = move(kept);
+      else if ((kept > 0 || (kept < 0 && decoded.lowOctave)) && kept !== 97) cell.note = move(kept, cell, pi, c, r);
       for (const col of cell.extraNotes ?? []) {
-        if (col.note && col.note !== 97 && !swapped.has(col.instrument || last[c])) col.note = move(col.note);
+        if (col.note && col.note !== 97 && !swapped.has(col.instrument || last[c])) col.note = move(col.note, col, pi, c, r);
       }
       if (unedited) baseline![pi][i] = hashCell(cell);
       if (swapped.has(last[c])) cell.note = kept;
@@ -228,6 +275,11 @@ export function migrateModuleNoteNames(
     if (inst.synthType !== 'Sampler' || inst.sample?.baseNote !== 'C3' || !mod?.usePeriodPlayback) continue;
     inst.sample.baseNote = 'C4';
     mod.usePeriodPlayback = false;
+  }
+
+  if (decoded.retune) for (const inst of instruments) {
+    const fresh = song.instruments.find((i) => i.id === inst.id)?.metadata?.modPlayback;
+    if (inst.synthType === 'Sampler' && inst.metadata?.modPlayback && fresh) inst.metadata.modPlayback = fresh;
   }
 
   // Delta Music 2 waveforms were stored at a rate that fitted the old names.

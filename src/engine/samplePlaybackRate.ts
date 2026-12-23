@@ -28,7 +28,10 @@ export function samplePlaybackRate(inst: InstrumentConfig | undefined, xmNote: n
   if (!inst || !(xmNote >= 1 && xmNote <= 96)) return 1;
   const mod = inst.metadata?.modPlayback;
   if (mod?.usePeriodPlayback && (!format || songUsesAmigaPeriods(format))) {
-    const period = cellPeriod({ note: xmNote, period: storedPeriod }, mod.finetune ?? 0);
+    // The instrument's own note offset or fixed period, as in keyboardPeriod.
+    const shift = mod.relativeNote ?? 0, finetune = mod.finetune ?? 0;
+    const period = mod.fixedPeriod || cellPeriod({ note: xmNote + shift, period: storedPeriod }, finetune)
+      || cellPeriod({ note: xmNote }, finetune) * 2 ** (-shift / 12);
     if (period <= 0) return 1;
     return (mod.periodMultiplier || AMIGA_PAL_CLOCK) / period / (inst.sample?.sampleRate || 8363);
   }

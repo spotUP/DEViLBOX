@@ -39,7 +39,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Kris Hatlelid (`KrisHatlelidGrid.ts`, fixed 2026-12-22) | track-list entry transposition | typed note, named by the period its instrument plays it at (the sample's VHDR cycle length sets the octave per instrument) |
 | PMD (`PMDGrid.ts`, fixed 2026-12-22) | part shift commands F5, E7 and B2 | typed note: FM key byte 0x40 and SSG key byte 0x30 = C-4, checked against the driver's own frequency words |
 | SunTronic (`SunTronicParser.ts`, fixed 2026-12-23) | per-voice step transpose of the sequence table | typed note: table index `~byte`; the player sounds index `~byte - transpose` (a lower index is a higher note) |
-| MCMD (`MCMDParser.ts`, fixed 2026-12-23) | track row note transpose, track row instrument transpose (`playInstrumentTranspose`) | typed note, typed instrument |
+| MCMD (`MCMDParser.ts`, fixed 2026-12-23) | track row note transpose, track row instrument transpose (`playInstrumentTranspose`) | typed note, typed instrument; its 16- and 32-byte waves are named by the pitch they sound at (`audibleShift.ts`) |
 | Jeroen Tel (`JeroenTelParser.ts`, fixed 2026-12-23) | track-list transpose | stored note byte + 13 (byte 0 = C-1); the transpose is `playTranspose` |
 | Thomas Hermann (`thomasHermannGrid.ts`, 2026-12-23) | per-voice transposition of the position | typed note; the position transposition is `playTranspose` |
 | Jesper Olsen (`jesperOlsenGrid.ts`, `jesperOlsenOldGrid.ts`, 2026-12-23) | voice transpose; the older song form also adds a song transpose and the sample's note offset | typed note; the sum is `playTranspose` |
@@ -51,6 +51,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Sound Images, Tony Williams (`tonyWilliamsGrid.ts`, fixed 2026-12-23) | transpose commands per voice (87) or for all voices | typed note = note byte + 13 (period 856, the first entry of the module's own table); `playTranspose` |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
 | GlueMon (`GlueMonParser.ts`, fixed 2026-12-23) | none | typed note; its 32-byte waves are named by the pitch they sound at (`audibleShift.ts`) |
+| Voodoo Supreme, Voodoo (`voodooSupremeGrid.ts`, fixed 2026-12-23) | none reported; the 0x8a transpose is in the name | played note; a synth voice (32-byte wave) is named by the pitch it sounds at, a sample voice (0x88 mode bit 0x20) by its period |
 | CustomMade (`CustomMadeParser.ts`, 2026-12-17) | none: EXCEPTION, the voice-list entry transpose is baked into the cell (owner decision 2026-12-17: compiled driver with no editor, so the grid shows the heard note; layout `storeNote` / `playedNote` map it back to the track byte) | heard note = byte + 1 + transpose - $18 |
 
 Known gaps (2026-12-02): PreTracker shares one grid pattern between positions with equal tracks and transposes; a track

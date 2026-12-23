@@ -3,7 +3,7 @@
  * grid note written into the track command that played it. The grid is a reading of the player (voodooSupremeGrid.ts), so a
  * cell is not a place in the file: the layout's `noteBytes` pairs each note cell with the file byte of its command (a note
  * byte below 0x80, or a portamento's start byte) and the transpose in force. The replayer plays the period table entry
- * (byte + transpose), so an edited note is the byte whose entry shows the new note. Same length, and byte-exact where nothing
+ * (byte + transpose) on the voice's wave (`transpose` of the pair), so an edited note is the byte whose entry shows the new note. Same length, and byte-exact where nothing
  * was edited. Extra note columns (several notes in one row of a voice) carry their own byte like the first column. A removed
  * note or a note-off becomes the note cut command 0xFF (same size as note + wait; the cell reloads as a note-off); a portamento
  * is longer, so removing it is a warning. Note cuts already in the file are recorded like notes (`cut`): a note put on one
@@ -60,7 +60,7 @@ export async function exportVoodooSupreme(song: TrackerSong): Promise<VoodooSupr
       warnings.push(`${label}: note ${note} is not in the player's period table; not written`);
       continue;
     } else {
-      nb = voodooByteFor(note, n.base ?? 0, n.cut ? 0 : loaded[n.offset]);
+      nb = voodooByteFor(note, n.base ?? 0, n.cut ? 0 : loaded[n.offset], n.transpose);
       if (nb < 0) {
         warnings.push(`${label}: note ${note} is not in the player's period table; not written`);
         continue;

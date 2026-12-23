@@ -33,10 +33,11 @@ export function expectPlayerSample(song: TrackerSong, [id, bytes, loopStart, loo
   for (let i = bytes; i < pcm.length; i++) {
     if (pcm[i] !== (loopBytes > 0 ? pcm[i % bytes] : 0)) expect.fail(`instrument ${id}: byte ${i} after the sample's end`);
   }
-  // Period 428 (grid note 25, C-2) plays the sample at its own rate.
+  // Period 428 (grid note 25, C-2) plays the sample at its own rate, or the one period of a fixed-pitch drum.
   expect(sample.baseNote).toBe('C3');
   // One Hz of slack: a tuned instrument rounds its rate from the already rounded 8287.
-  expect(Math.abs(inst.metadata!.modPlayback!.periodMultiplier! / noteToPeriod(25) - sample.sampleRate!)).toBeLessThanOrEqual(1);
+  const play = inst.metadata!.modPlayback!;
+  expect(Math.abs(play.periodMultiplier / (play.fixedPeriod ?? noteToPeriod(25)) - sample.sampleRate!)).toBeLessThanOrEqual(1);
 }
 
 /** The instrument numbers on the note rows of the grid that have no instrument. */

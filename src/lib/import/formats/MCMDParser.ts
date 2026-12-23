@@ -10,8 +10,8 @@
  * of a row is the two bytes it holds, so an edit lands in the pattern pool where the replayer reads it. A pattern that
  * several voices or track rows share shows once per use; an edit to one use is saved into the shared bytes.
  *
- * Cell: note byte bits 0-6 = note index (0 none, 1 pattern end, 2.. a note; shown as XM note = index + 1, the CoSo
- * convention where index 12 = C-1), bit 7 = keep the running instrument. Info byte bits 0-5 = instrument (volume
+ * Cell: note byte bits 0-6 = note index (0 none, 1 pattern end, 2.. a note), shown under the name mcmdNoteNames gives it:
+ * the pitch heard for a wave, index + 1 (the period's name, index 12 = C-1) for a recorded sample. Bit 7 = keep the running instrument. Info byte bits 0-5 = instrument (volume
  * sequence number, shown + 1), bit 6 = portamento, bit 7 = alternative frequency sequence; both flags and the
  * parameter an info byte carries on a row without a note are kept from the stored bytes.
  *
@@ -36,6 +36,9 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { HC_FX } from './commandStreamEffectGlyphs';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
+import { audibleShift } from '@/lib/amiga/audibleShift';
+import { noteToPeriod } from '@/lib/amiga/periodNotes';
+import { noteValueName, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 const HEADER_SIZE = 0x12;
 const SEQUENCE_SIZE = 64;
@@ -51,6 +54,10 @@ const INFO_PORTAMENTO = 0x40;
 const INFO_ALT_FSEQ = 0x80;
 const INFO_INSTRUMENT = 0x3F;
 const MAX_TABLE_SIZE = 0x7FFF;
+/** hip_note_period: the notes above this one play no table period, the last 12 up to it are the octave below note 0. */
+const LAST_TABLE_NOTE = 71;
+const LOW_OCTAVE_NOTE = 60;
+const TABLE_NOTES = 72;
 /** The track entry the player takes at the end of the song, from its own code (mcmd.c k_song_end_row). */
 const SONG_END = { pattern: 0x2F, noteTranspose: 0x08, instrumentTranspose: 0x41 };
 
@@ -111,14 +118,15 @@ function mcmdEffects(info: number, param: number): Array<[number, number]> {
 }
 
 /**
- * Decode a row's two bytes. A note index below 2 or above 95 has no XM note and shows empty; the encoder keeps its bytes.
+ * Decode a row's two bytes. `name` gives the grid note of the note index; 0 shows empty and the encoder keeps the bytes.
  * `param` (the info byte of the row before) adds the portamento / frequency-sequence effects; without it none is shown.
  */
-export function decodeMcmdCell(bytes: Uint8Array, param?: number): TrackerCell {
+function decodeMcmdCell(bytes: Uint8Array, name: (index: number) => number, param?: number): TrackerCell {
   const index = (bytes[0] ?? 0) & NOTE_MASK;
-  const hasNote = index > NOTE_PATTERN_END && index + 1 <= 96;
+  const note = index > NOTE_PATTERN_END ? name(index) : 0;
+  const hasNote = note !== 0;
   const cell: TrackerCell = {
-    note: hasNote ? index + 1 : 0,
+    note,
     instrument: hasNote ? ((bytes[1] ?? 0) & INFO_INSTRUMENT) + 1 : 0,
     volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
   };
@@ -128,27 +136,6 @@ export function decodeMcmdCell(bytes: Uint8Array, param?: number): TrackerCell {
     if (second) { cell.effTyp2 = second[0]; cell.eff2 = second[1]; }
   }
   return cell;
-}
-
-/** Encode a cell over the row's stored bytes; fields the grid does not show (flags, parameter, no-instrument bit) are kept. */
-export function encodeMcmdCell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
-  const out = new Uint8Array(ROW_SIZE);
-  const s0 = stored?.[0] ?? 0, s1 = stored?.[1] ?? 0;
-  const shown = decodeMcmdCell(stored ?? out);
-  if (cell.note === shown.note && cell.instrument === shown.instrument) {
-    out[0] = s0; out[1] = s1;
-    return out;
-  }
-  if (cell.note <= 0) {
-    // Cleared note: the note byte goes, the info byte stays (it may be the parameter of a portamento row).
-    out[0] = 0; out[1] = s1;
-    return out;
-  }
-  const keepsInstrument = (s0 & NOTE_PATTERN_END) !== 0 ? 0 : s0 & NOTE_NO_INSTRUMENT;
-  out[0] = ((cell.note - 1) & NOTE_MASK) | keepsInstrument;
-  const instrument = Math.max(1, cell.instrument || 1) - 1;
-  out[1] = (s1 & ~INFO_INSTRUMENT & 0xFF) | (instrument & INFO_INSTRUMENT);
-  return out;
 }
 
 /** Ticks of a frequency sequence that count for the instrument it stands for. */
@@ -184,7 +171,49 @@ function sequenceSound(b: Uint8Array, t: McmdTables, fseq: number): { sample: nu
 }
 
 /** The period table (hip_note_period) holds 113, the period of note 47, for 48..59; from 60 the octave below note 0 follows. */
-const periodOctaveNote = (note: number): number => (note < 48 ? note : note < 60 ? 47 : note - 72);
+const periodOctaveNote = (note: number): number => (note < 48 ? note : note < LOW_OCTAVE_NOTE ? 47 : note - TABLE_NOTES);
+
+/**
+ * Semitones the grid names the notes of a sound above their period (audibleShift): a sample that loops as a whole is one
+ * cycle of a wave. 0 for a recorded sample, also one with a loop at its end (BASS_AMI, WBASS3), whose period names it.
+ */
+function waveShift(b: Uint8Array, t: McmdTables, sample: number): number {
+  const record = t.samples + sample * SAMPLE_SIZE;
+  const bytes = be16(b, record + 22) * 2, loopBytes = be16(b, record + 26) * 2;
+  return sample < t.sampleCount && loopBytes > 2 && be16(b, record + 24) === 0 && loopBytes === bytes ? audibleShift(loopBytes) : 0;
+}
+
+/** What names the notes of a cell: the pitch value and wave shift of the sound it plays, null when its period names them. */
+type McmdNaming = { value: number; shift: number } | null;
+
+function sequenceNaming(b: Uint8Array, t: McmdTables, fseq: number): McmdNaming {
+  const sound = sequenceSound(b, t, fseq);
+  if (!sound || sound.value & 0x80) return null;
+  const shift = waveShift(b, t, sound.sample);
+  return shift === 0 ? null : { value: sound.value, shift };
+}
+
+/**
+ * The grid note of a note index at a cell, or the reverse. A wave is named by the pitch heard, less the track transpose
+ * (that is the layout's playTranspose): the player reads the period at index + sequence value + transpose (note_period).
+ */
+function noteOfIndex(index: number, naming: McmdNaming, transpose: number): number {
+  if (!naming) return index + 1 <= 96 ? index + 1 : 0;
+  const played = (index + naming.value + transpose) & NOTE_MASK;
+  if (played > LAST_TABLE_NOTE) return index + 1 <= 96 ? index + 1 : 0;
+  return pitchToNoteValue((played < LOW_OCTAVE_NOTE ? played : played - TABLE_NOTES) + 1 + naming.shift - transpose);
+}
+
+/** Null when no note index plays that note there. */
+function indexOfNote(note: number, naming: McmdNaming, transpose: number): number | null {
+  if (!naming) return note > 0 ? (note - 1) & NOTE_MASK : null;
+  const pitch = noteValueToPitch(note);
+  if (pitch === null) return null;
+  const played = pitch - 1 - naming.shift + transpose;
+  if (played < LOW_OCTAVE_NOTE - TABLE_NOTES || played >= LOW_OCTAVE_NOTE) return null;
+  const index = ((played < 0 ? played + TABLE_NOTES : played) - naming.value - transpose) & NOTE_MASK;
+  return index > NOTE_PATTERN_END ? index : null;
+}
 
 /** The instrument of a volume sequence: the sample its frequency sequence plays, under the name the file stores for it. */
 function mcmdInstrument(b: Uint8Array, t: McmdTables, vseq: number): InstrumentConfig {
@@ -198,15 +227,20 @@ function mcmdInstrument(b: Uint8Array, t: McmdTables, vseq: number): InstrumentC
   const name = String.fromCharCode(...b.subarray(record, record + 18)).split('\0')[0];
   const loopStart = be16(b, record + 24), loopBytes = be16(b, record + 26) * 2;
   const loops = loopBytes > 2 && loopStart + loopBytes <= bytes;
-  // The value is added to the note. With its top bit set it is the note itself (drums): right on C-2, the sample's own rate.
-  const note = sound.value & NOTE_MASK;
-  const shift = sound.value & 0x80 ? periodOctaveNote(note) - 24 : sound.value;
-  const tuning = 2 ** (shift / 12);
+  const wave = waveShift(b, t, sound.sample);
+  // The value is added to the note. With its top bit set it is the note itself (drums), whatever note the cell holds.
+  const note = sound.value & NOTE_MASK, pitch = periodOctaveNote(note) + 1;
+  const fixed = sound.value & 0x80 && note <= LAST_TABLE_NOTE ? noteToPeriod(pitch) || noteToPeriod(pitch + 12) * 2 : 0;
+  // The names of a wave hold the value already, so the wave itself is not tuned by it.
+  const tuning = sound.value & 0x80 || wave !== 0 ? 1 : 2 ** (sound.value / 12);
   const inst = createSamplerInstrument(vseq + 1, name, b.slice(start, start + bytes), 64,
-    Math.round(AMIGA_RATE_AT_C2 * tuning), loops ? loopStart : 0, loops ? loopStart + loopBytes : 0);
-  // A period-played Sampler takes its pitch from periodMultiplier; the sample rate alone does not move it.
+    Math.round(fixed ? (AMIGA_RATE_AT_C2 * noteToPeriod(25)) / fixed : AMIGA_RATE_AT_C2 * tuning), loops ? loopStart : 0, loops ? loopStart + loopBytes : 0);
   const play = inst.metadata?.modPlayback;
-  if (play) play.periodMultiplier *= tuning;
+  if (!play) return inst;
+  if (fixed) play.fixedPeriod = fixed;
+  if (wave !== 0 && !fixed) play.relativeNote = -wave;
+  // A period-played Sampler takes its pitch from periodMultiplier; the sample rate alone does not move it.
+  play.periodMultiplier *= tuning;
   return inst;
 }
 
@@ -243,6 +277,62 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
   /** The parameter of the note row at `off`: the info byte of the row before it, the pattern's last row for row 0 (mcmd.c step_voice). */
   const paramAt = (off: number, row: number): number => b[off + 1 - ROW_SIZE + (row === 0 ? t.patternSize : 0)] ?? 0;
 
+  const playTranspose = (position: number, voice: number): number => position === trackRowCount ? SONG_END.noteTranspose :
+    ((b[t.tracks + (t.first + position) * TRACK_ROW_SIZE + voice * 3 + 1] ?? 0) << 24) >> 24;
+  const playInstrumentTranspose = (position: number, voice: number): number =>
+    position === trackRowCount ? SONG_END.instrumentTranspose : instrumentTransposes[voice]?.[position] ?? 0;
+
+  const namings = new Map<number, McmdNaming>();
+  const namingOf = (fseq: number): McmdNaming => {
+    let n = namings.get(fseq);
+    if (n === undefined) namings.set(fseq, n = sequenceNaming(b, t, fseq));
+    return n;
+  };
+  /** The naming a row starts its note with (start_instrument): the parameter's sequence, or that of the played instrument. */
+  const startedNaming = (position: number, voice: number, info: number, param: number): McmdNaming => {
+    if (info & INFO_ALT_FSEQ) return namingOf(param);
+    const vseq = ((info & INFO_INSTRUMENT) + playInstrumentTranspose(position, voice)) & 0xff;
+    return vseq < t.vseqCount ? namingOf(b[t.vseqs + vseq * SEQUENCE_SIZE + 1] ?? 0) : null;
+  };
+  /** The naming of the instrument that runs when a row is reached, for the notes that keep it. In song order, as loaded. */
+  const running = Array.from({ length: VOICES }, (_, voice) => {
+    let now: McmdNaming = null;
+    return Array.from({ length: trackRowCount }, (_, p) => Array.from({ length: rowsPerPattern }, (_, r) => {
+      const before = now;
+      const off = cellOffset(p, r, voice);
+      const byte = off < 0 ? 0 : b[off];
+      if ((byte & NOTE_MASK) > NOTE_PATTERN_END && !(byte & NOTE_NO_INSTRUMENT)) now = startedNaming(p, voice, b[off + 1], paramAt(off, r));
+      return before;
+    }));
+  });
+  /** The naming of a cell over its stored bytes, with its own instrument number (grid number, from 1) when it has one. */
+  const namingAt = (p: number, r: number, voice: number, s0: number, s1: number, param: number, instrument = 0): McmdNaming => {
+    if (s0 & NOTE_NO_INSTRUMENT && (s0 & NOTE_MASK) !== NOTE_PATTERN_END) return running[voice]?.[p]?.[r] ?? null;
+    return startedNaming(p, voice, instrument > 0 ? (s1 & INFO_ALT_FSEQ) | ((instrument - 1) & INFO_INSTRUMENT) : s1, param);
+  };
+  const paramOf = (p: number, r: number, voice: number): number => { const off = cellOffset(p, r, voice); return off < 0 ? 0 : paramAt(off, r); };
+  const decodeAt = (p: number, r: number, voice: number, bytes: Uint8Array, param: number): TrackerCell => {
+    const naming = namingAt(p, r, voice, bytes[0] ?? 0, bytes[1] ?? 0, param);
+    return decodeMcmdCell(bytes, (index) => noteOfIndex(index, naming, playTranspose(p, voice)), param);
+  };
+  /** The note index a typed note is stored as, null when the player has none for it there. */
+  const typedIndex = (p: number, r: number, voice: number, cell: TrackerCell, s0: number, s1: number): number | null =>
+    indexOfNote(cell.note, namingAt(p, r, voice, s0, s1, paramOf(p, r, voice), cell.instrument), playTranspose(p, voice));
+  /** Encode a cell over the row's stored bytes; fields the grid does not show (flags, parameter, no-instrument bit) are kept. */
+  const encodeCell = (cell: TrackerCell, stored?: Uint8Array, voice = 0, p = 0, r = 0): Uint8Array => {
+    const s0 = stored?.[0] ?? 0, s1 = stored?.[1] ?? 0;
+    const shown = decodeAt(p, r, voice, new Uint8Array([s0, s1]), paramOf(p, r, voice));
+    if (cell.note === shown.note && cell.instrument === shown.instrument) return new Uint8Array([s0, s1]);
+    // Cleared note: the note byte goes, the info byte stays (it may be the parameter of a portamento row).
+    if (!cell.note) return new Uint8Array([0, s1]);
+    // The same note under a new instrument number keeps the pitch of its name, not its byte.
+    const index = typedIndex(p, r, voice, cell, s0, s1);
+    if (index === null) return new Uint8Array([s0, s1]); // effectPatches gives the reason
+    const keepsInstrument = (s0 & NOTE_PATTERN_END) !== 0 ? 0 : s0 & NOTE_NO_INSTRUMENT;
+    const instrument = Math.max(1, cell.instrument || 1) - 1;
+    return new Uint8Array([index | keepsInstrument, (s1 & ~INFO_INSTRUMENT & 0xFF) | (instrument & INFO_INSTRUMENT)]);
+  };
+
   const baseName = filename.split('/').pop() ?? filename;
   const patterns: Pattern[] = Array.from({ length: positionCount }, (_, p) => ({
     id: `pattern-${p}`,
@@ -256,7 +346,7 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
       instrumentId: null, color: null,
       rows: Array.from({ length: rowsOf(p) }, (_, r) => {
         const off = p === trackRowCount ? songEnd + r * ROW_SIZE : cellOffset(p, r, ch);
-        return off < 0 ? decodeMcmdCell(new Uint8Array(ROW_SIZE)) : decodeMcmdCell(b.subarray(off, off + ROW_SIZE), paramAt(off, r));
+        return off < 0 ? decodeAt(p, r, ch, new Uint8Array(ROW_SIZE), 0) : decodeAt(p, r, ch, b.subarray(off, off + ROW_SIZE), paramAt(off, r));
       }),
     })),
     importMetadata: {
@@ -279,20 +369,18 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
     numChannels: VOICES,
     numPatterns: positionCount,
     moduleSize: buffer.byteLength,
-    encodeCell: encodeMcmdCell,
+    encodeCell,
     encodeOverStored: true,
-    decodeCell: decodeMcmdCell,
     getCellFileOffset: cellOffset,
-    playTranspose: (pattern, _row, channel) => pattern === trackRowCount ? SONG_END.noteTranspose :
-      ((b[t.tracks + (t.first + pattern) * TRACK_ROW_SIZE + channel * 3 + 1] ?? 0) << 24) >> 24,
-    playInstrumentTranspose: (pattern, _row, channel) => pattern === trackRowCount ? SONG_END.instrumentTranspose : instrumentTransposes[channel]?.[pattern] ?? 0,
+    playTranspose: (pattern, _row, channel) => playTranspose(pattern, channel),
+    playInstrumentTranspose: (pattern, _row, channel) => playInstrumentTranspose(pattern, channel),
     effectPatches: (pattern, row, channel, cell) => {
       // An edited portamento / frequency-sequence value goes to the parameter byte (the info byte of the row before). The flags stay.
       const off = cellOffset(pattern, row, channel);
       if (off < 0) return { patches: [], noteUnchanged: false };
       const stored = b.subarray(off, off + ROW_SIZE);
       const param = paramAt(off, row);
-      const shown = decodeMcmdCell(stored, param);
+      const shown = decodeAt(pattern, row, channel, stored, param);
       const wanted = [[cell.effTyp, cell.eff], [cell.effTyp2, cell.eff2]];
       const was = [[shown.effTyp, shown.eff], [shown.effTyp2, shown.eff2]];
       for (let i = 0; i < 2; i++) {
@@ -300,7 +388,9 @@ export function parseMcmdFile(buffer: ArrayBuffer, filename: string): TrackerSon
           return { patches: [[off + 1 - ROW_SIZE + (row === 0 ? t.patternSize : 0), wanted[i][1] & 0xFF]], noteUnchanged: false };
         }
       }
-      return { patches: [], noteUnchanged: false };
+      const unplayable = cell.note !== 0 && (cell.note !== shown.note || cell.instrument !== shown.instrument)
+        && typedIndex(pattern, row, channel, cell, stored[0], stored[1]) === null;
+      return { patches: [], noteUnchanged: false, refusal: unplayable ? `the MCMD player has no ${noteValueName(cell.note) ?? 'note off'} for this instrument here` : null };
     },
   };
 
