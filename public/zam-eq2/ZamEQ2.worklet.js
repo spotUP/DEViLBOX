@@ -76,6 +76,7 @@ class ZamEQ2Processor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.handle >= 0) this.Module._zam_eq2_destroy(this.handle);
       if (this.inputPtrL) this.Module._free(this.inputPtrL);
@@ -89,6 +90,7 @@ class ZamEQ2Processor extends AudioWorkletProcessor {
   async initialize(data) {
     try {
       const M = await getOrCreateModule(data.wasmBinary, data.jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
       this.handle = M._zam_eq2_create(sampleRate);
       if (this.handle < 0) throw new Error('zam_eq2_create failed');
       const bs = 128 * 4;

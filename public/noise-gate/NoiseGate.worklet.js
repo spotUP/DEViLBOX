@@ -151,6 +151,7 @@ class NoiseGateProcessor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.handle >= 0) this.Module._noise_gate_destroy(this.handle);
       if (this.inputPtrL)  this.Module._free(this.inputPtrL);
@@ -172,6 +173,7 @@ class NoiseGateProcessor extends AudioWorkletProcessor {
       if (!wasmBinary || !jsCode) throw new Error('Missing wasmBinary or jsCode');
 
       const Module = await getOrCreateModule(wasmBinary, jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
 
       // Create effect instance
       this.handle = Module._noise_gate_create(sampleRate);

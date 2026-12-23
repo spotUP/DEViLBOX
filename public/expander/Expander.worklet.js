@@ -115,6 +115,7 @@ class ExpanderProcessor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.handle >= 0) this.Module._expander_destroy(this.handle);
       if (this.inputPtrL)  this.Module._free(this.inputPtrL);
@@ -135,6 +136,7 @@ class ExpanderProcessor extends AudioWorkletProcessor {
       const { wasmBinary, jsCode } = data;
       if (!wasmBinary || !jsCode) throw new Error('Missing wasmBinary or jsCode');
       const Module = await getOrCreateModule(wasmBinary, jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
       this.handle = Module._expander_create(sampleRate);
       if (this.handle < 0) throw new Error('expander_create returned ' + this.handle);
       const bufBytes = 128 * 4;

@@ -69,6 +69,7 @@ class DynamicsProcProcessor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.handle >= 0) this.Module._dynamics_proc_destroy(this.handle);
       if (this.inputPtrL) this.Module._free(this.inputPtrL);
@@ -82,6 +83,7 @@ class DynamicsProcProcessor extends AudioWorkletProcessor {
   async initialize(data) {
     try {
       const M = await getOrCreateModule(data.wasmBinary, data.jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
       this.handle = M._dynamics_proc_create(sampleRate);
       if (this.handle < 0) throw new Error('dynamics_proc_create failed');
       const bs = 128 * 4;

@@ -71,6 +71,7 @@ class JunoChorusProcessor extends AudioWorkletProcessor {
     if (fn) fn(h, value);
   }
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.handle >= 0) this.Module._juno_chorus_destroy(this.handle);
       if (this.inputPtrL) this.Module._free(this.inputPtrL);
@@ -83,6 +84,7 @@ class JunoChorusProcessor extends AudioWorkletProcessor {
   async initialize(data) {
     try {
       const M = await getOrCreateModule(data.wasmBinary, data.jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
       this.handle = M._juno_chorus_create(sampleRate);
       if (this.handle < 0) throw new Error('juno_chorus_create failed');
       const bs = 128 * 4;

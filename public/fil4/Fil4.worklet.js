@@ -182,6 +182,7 @@ class Fil4Processor extends AudioWorkletProcessor {
   async initialize(data) {
     try {
       const M = await getOrCreateModule(data.wasmBinary, data.jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
       this.handle = M._fil4_create(sampleRate);
       if (this.handle < 0) throw new Error('fil4_create failed');
       const bs = 128 * 4;
@@ -201,6 +202,7 @@ class Fil4Processor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module && this.handle >= 0) {
       this.Module._fil4_destroy(this.handle);
       this.Module._free(this.L_ptr);
