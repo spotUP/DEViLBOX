@@ -31,12 +31,15 @@ if (!globalThis.__dbxIdleGate) {
     // the DJ decks' Key Lock stretchers and the synth-bus pitch resampler ran
     // 46 ms of every second of the audio thread between them.
     'mverb-processor', 'another-delay-processor', 'signalsmith-stretch',
+    'clouds-warps-processor',
   ]);
   // -80 dBFS. Not lower: the dub bus's external feedback loop keeps a floor
   // near -91 dBFS circulating with nothing playing (measured), which would
   // hold every effect awake. Nothing at -80 dBFS is audible in a mix.
   const SILENT = 1e-4;
   const QUIET_QUANTA = 375;     // ~1 s at 48 kHz
+  // Clouds records up to 7.4 s (118784 samples at 16 kHz). Resting sooner would keep old sound and play it at the next wake.
+  const LONG_QUIET_QUANTA = { 'clouds-warps-processor': 3750 };
 
   // By processor name; the VSTBridge synths share one processor, so those go by synth class.
   const GATED_INSTRUMENTS = new Set(['amsynth-processor', 'HelmSynth']);
@@ -130,6 +133,7 @@ if (!globalThis.__dbxIdleGate) {
     if (name === 'vstbridge-processor' || GATED_INSTRUMENTS.has(name)) return originalRegister.call(this, name, gateInstrument(name, cls));
     if (!GATED.has(name)) return originalRegister.call(this, name, cls);
     const process = cls.prototype.process;
+    const quietQuanta = LONG_QUIET_QUANTA[name] ?? QUIET_QUANTA;
     class Gated extends cls {
       constructor(...args) {
         super(...args);
@@ -153,7 +157,7 @@ if (!globalThis.__dbxIdleGate) {
       }
       const keep = process.call(this, inputs, outputs, parameters);
       if (quietIn && silent(outputs)) {
-        if (++this.__quiet >= QUIET_QUANTA) this.__idle = true;
+        if (++this.__quiet >= quietQuanta) this.__idle = true;
       } else {
         this.__quiet = 0;
       }

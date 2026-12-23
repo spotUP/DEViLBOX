@@ -66,6 +66,7 @@ import { useResponsiveSafe } from '@contexts/ResponsiveContext';
 import { haptics } from '@/utils/haptics';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
+import { followScratchGrab } from './scratchGrab';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
 import { rowAtUnits, rowTop, textLaneLeft, textLanesWidth } from '@/lib/tracker/rowHeights';
 import { foldsEffectColumns, shownEffectColumns, shownLaneEffectColumns, widestOpenWidths } from '@/lib/tracker/shownEffectColumns';
@@ -981,23 +982,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   // Document-level handlers for scratch drag (cursor can leave canvas bounds)
   // Use pointer events so touch drag works on iOS/mobile
-  useEffect(() => {
-    const onDocPointerMove = (e: PointerEvent) => {
-      if (!isScratchDragRef.current) return;
-      getTrackerScratchController().onGrabMove(e.clientY, performance.now());
-    };
-    const onDocPointerUp = () => {
-      if (!isScratchDragRef.current) return;
-      isScratchDragRef.current = false;
-      getTrackerScratchController().onGrabEnd(performance.now());
-    };
-    document.addEventListener('pointermove', onDocPointerMove);
-    document.addEventListener('pointerup', onDocPointerUp);
-    return () => {
-      document.removeEventListener('pointermove', onDocPointerMove);
-      document.removeEventListener('pointerup', onDocPointerUp);
-    };
-  }, []);
+  useEffect(() => followScratchGrab(isScratchDragRef, getTrackerScratchController), []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();

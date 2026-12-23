@@ -43,7 +43,7 @@ beforeAll(() => {
   }
   (g.registerProcessor as (n: string, c: unknown) => void)('re201-processor', Echo);
   (g.registerProcessor as (n: string, c: unknown) => void)('tfmx-processor', Echo);
-  for (const name of ['mverb-processor', 'another-delay-processor', 'signalsmith-stretch']) {
+  for (const name of ['mverb-processor', 'another-delay-processor', 'signalsmith-stretch', 'clouds-warps-processor']) {
     (g.registerProcessor as (n: string, c: unknown) => void)(name, Echo);
   }
 });
@@ -73,6 +73,20 @@ describe('the effect idle gate', () => {
     p.port.onmessage!({ data: { type: 'param' } });
     run(p, 1);                  // a message wakes it: its tail can sound without input
     expect(p.dsp).toBe(idle2 + 1);
+  });
+
+  it('rests a Clouds or Warps pad left alone, but not before its recording holds only silence', () => {
+    const p = new (registered.get('clouds-warps-processor')!)();
+    run(p, 20, 0.3);
+    const before = p.dsp;
+    run(p, 2800);               // 7.4 s: the longest Clouds recording still holds sound
+    expect(p.dsp).toBe(before + 2800);
+    run(p, 1200);
+    const idleAt = p.dsp;
+    run(p, 1000);
+    expect(p.dsp).toBe(idleAt);
+    run(p, 1, 0.3);
+    expect(p.dsp).toBe(idleAt + 1);
   });
 
   it('keeps running while its own output still sounds', () => {

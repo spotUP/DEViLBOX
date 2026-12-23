@@ -118,6 +118,25 @@ describe('X/Y pad engine', () => {
     expect(same(input, output, 0.3 + engineModule.PAD_RELEASE_SECONDS + 0.01, 0.6)).toBe(true);
   });
 
+  it('is dry at full level after quick presses, moves and releases in any order, and builds no node for a press', async () => {
+    let seed = 7;
+    const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const script: Record<number, (e: InstanceType<typeof engineModule.XyPadEngine>) => void> = {};
+    for (let i = 0; i < 60; i++) {
+      const [act, again, x, y] = [random(), random(), random(), random()];
+      script[(4 + i) * 0.016] = (e) => {
+        if (act < 0.45) e.down(x, y); else if (act < 0.6) e.move(x, y); else if (act < 0.8) e.up(); else e.release();
+        // Press and release inside one block: both see the same clock.
+        if (again < 0.3) { e.down(y, x); e.up(); }
+      };
+    }
+    script[1.04] = (e) => { e.down(0.5, 0); e.up(); };
+    const { input, output, made } = await render(2, [true, false, true], script);
+    expect(same(input, output, 1.04 + engineModule.PAD_RELEASE_SECONDS + 0.01, 2)).toBe(true);
+    expect(made).toHaveLength(2);
+    expect(made.every((m) => m.applied.at(-1)?.on === false)).toBe(true);
+  });
+
   it('drops the node of a slot that is switched off, and every node on dispose', async () => {
     const ctx = new OfflineAudioContext(1, RATE, RATE);
     const made: Made[] = [];
