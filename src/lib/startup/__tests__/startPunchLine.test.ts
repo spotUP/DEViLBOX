@@ -73,13 +73,23 @@ describe('start punch line', () => {
     expect(status().startsWith('Loading a.mod')).toBe(true);
   });
 
-  it('does not overwrite a message that is already showing', async () => {
+  it('waits for a song load message to end, then shows once', async () => {
     useSongLoadStore.setState({ depth: 1, label: 'a.mod', phase: 'parse', startedAt: performance.now() });
-    await showStartPunchLine();
+    void showStartPunchLine();
+    await vi.advanceTimersByTimeAsync(0);
     expect(status().startsWith('Loading a.mod')).toBe(true);
     useSongLoadStore.setState({ depth: 0, phase: 'idle' });
-    await showStartPunchLine();
-    expect(status()).toBe('All Right');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(START_PUNCH_LINES).toContain(status());
+  });
+
+  it('waits for the tempo message of a restored song (jingle and dialog off)', async () => {
+    useUIStore.getState().setStatusMessage('BPM 128', false, 2000);
+    void showStartPunchLine();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(status()).toBe('BPM 128');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(START_PUNCH_LINES).toContain(status());
   });
 
   it('waits until the patterns are drawn', async () => {

@@ -44,17 +44,17 @@ export const START_PUNCH_LINE_MS = 4000;
  * One random line in the status field, once per page load, when the tracker is
  * ready: the patterns are drawn, no start dialog is over it and the jingle,
  * which draws in the pattern, has ended. Asked for at mount (App.tsx) and when
- * the start dialog closes (closeStartDialog). Never over a message that is already there; any later message replaces it at
- * once (setStatusMessage cancels the timer).
+ * the start dialog closes (closeStartDialog). Never over a message that is already there: it waits for that one to end.
+ * Any later message replaces it at once (setStatusMessage cancels the timer).
  */
 export async function showStartPunchLine(): Promise<void> {
   await whenAppReady();
   await whenStartupJingleDone();
+  await whenStatusFree(); // a restored song leaves its "BPM 128" in the field
   if (punchLineShown) return;
   const ui = useUIStore.getState();
   if (ui.modalOpen === 'tips' || ui.modalOpen === 'collab') return; // closeStartDialog shows it
   punchLineShown = true;
-  if (ui.statusMessage !== 'All Right') return;
   const line = START_PUNCH_LINES[Math.floor(Math.random() * START_PUNCH_LINES.length)];
   ui.setStatusMessage(line, false, START_PUNCH_LINE_MS);
 }
@@ -131,6 +131,18 @@ export function whenStartupJingleDone(): Promise<void> {
   return new Promise<void>((resolve) => {
     const unsubscribe = useUIStore.subscribe((state) => {
       if (isStartupHolding(state.startupJingleStage)) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+function whenStatusFree(): Promise<void> {
+  const free = () => useUIStore.getState().statusMessage === 'All Right';
+  if (free()) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const unsubscribe = useUIStore.subscribe(() => {
+      if (!free()) return;
       unsubscribe();
       resolve();
     });
