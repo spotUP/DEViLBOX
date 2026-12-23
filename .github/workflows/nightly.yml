@@ -48,7 +48,9 @@ jobs:
 
       # Offline-render suites of 15 s or more in CI (tools/test-tiers/heavy.json).
       # They left the per-push fast tier on 2026-10-11 (CI took about 2 h).
+      # Runs also when the gate above is red: on 22 and 23 December 2026 one red test there hid this tier.
       - name: Heavy tier (offline renders)
+        if: ${{ !cancelled() }}
         run: npm run test:heavy
         env:
           VITEST_MAX_WORKERS: '2'

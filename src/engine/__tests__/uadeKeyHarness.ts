@@ -100,9 +100,10 @@ export async function renderKeys(config: InstrumentConfig, presses: KeyPress[], 
 /**
  * What Paula makes of a sample: the bytes at 3546895 / period per second, looped as the shape says, at the
  * channel volume the player wrote over the note's first 160 ms (its envelope, one step per 10 ms scan chunk),
- * at UADE's output gain.
+ * at UADE's output gain. `interpolated` draws a line from each byte to the next, as the Sampler's buffer source does,
+ * where Paula holds the byte: the reference for a key's level, which holding raises on a bright wave.
  */
-export function paulaVoice(sh: Shape, frames: number): Float32Array {
+export function paulaVoice(sh: Shape, frames: number, interpolated = false): Float32Array {
   const bytes = new Int8Array(sh.pcm);
   const out = new Float32Array(frames);
   const step = 3546895 / sh.period / SR;
@@ -113,7 +114,9 @@ export function paulaVoice(sh: Shape, frames: number): Float32Array {
     let j = Math.floor(pos);
     if (sh.loopLength > 0 && j >= sh.loopStart + sh.loopLength) { pos = sh.loopStart + ((pos - sh.loopStart) % sh.loopLength); j = Math.floor(pos); }
     const volume = volumes[Math.min(volumes.length - 1, Math.floor(i / chunkFrames))];
-    out[i] = j < bytes.length ? bytes[j] * (volume / 64) * 0.48 / 128 : 0;
+    const next = sh.loopLength > 0 && j + 1 >= sh.loopStart + sh.loopLength ? sh.loopStart : j + 1;
+    const byte = interpolated ? bytes[j] + ((bytes[next] ?? 0) - bytes[j]) * (pos - j) : bytes[j];
+    out[i] = j < bytes.length ? byte * (volume / 64) * 0.48 / 128 : 0;
     pos += step;
   }
   return out;
