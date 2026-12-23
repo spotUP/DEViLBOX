@@ -89,6 +89,19 @@ describe('Amiga hybrid cost table', () => {
     }
   });
 
+  it('the core runs exactly the listed loops', () => {
+    const core = readFileSync(resolve(ROOT, 'amiga-hybrid/core/hy_core.s'), 'utf8');
+    const parts = core.split(/^; cost table: /m).slice(1);
+    expect(parts.map((p) => p.split('\n')[0]).sort()).toEqual(['directInterpolated', 'directPlain', 'postDrive', 'postFilter',
+      'postFilterBand', 'postFilterBandDrive', 'postFilterDrive', 'postFilterHigh', 'postFilterHighDrive', 'sourceInterpolated', 'sourcePlain']);
+    for (const part of parts) {
+      const [name, ...lines] = part.split('\n');
+      const ops = lines.map((l) => l.replace(/;.*/, '').trim().replace(/\s+/, ' ')).filter((l) => l && !l.startsWith('.'));
+      const listed = table.loops[name].instructions.map((i) => i.op.replace(/ \.(loop|high|low)$/, (_, l: string) => ` .${name}${l === 'loop' ? '' : `_${l}`}`));
+      expect(ops.slice(0, listed.length), name).toEqual(listed);
+    }
+  });
+
   it('section 11 of the plan shows these totals', () => {
     for (const row of ['Sample, plain', 'Sample, interpolated', 'Sample, plain, filter', 'Sample, interpolated, filter',
       'Synth, one oscillator, no filter', 'Synth, one oscillator, filter', 'Synth, two oscillators, filter',

@@ -1,7 +1,7 @@
 /*
  * hy_cli.c - call routines of a 68k binary on the Musashi Amiga host
  *
- *   hy_cli <ram in> <ram out> <entry>,<a0>,<a1>,<a2>,<a3>,<a4> ...   (hex)
+ *   hy_cli <ram in> <ram out> <entry>,<a0>,...,<a4>[,<d0>,<d1>,<d2>] ...   (hex)
  *
  * Loads a memory image at address 0, makes the calls in order, prints
  * d0-d7/a0-a6 after each and writes the memory back. $400 and the top 4 KB are
@@ -19,7 +19,7 @@
 
 int main(int argc, char **argv) {
   if (argc < 4) {
-    fprintf(stderr, "usage: hy_cli <ram in> <ram out> <entry>,<a0>,...,<a4> ...\n");
+    fprintf(stderr, "usage: hy_cli <ram in> <ram out> <entry>,<a0>,...,<a4>[,<d0>,<d1>,<d2>] ...\n");
     return 2;
   }
   ah_reset(44100);
@@ -33,7 +33,8 @@ int main(int argc, char **argv) {
     uint32_t d[8], a[7], entry;
     for (int r = 0; r < 8; r++) d[r] = 0xD0D0D000u + r;
     for (int r = 0; r < 7; r++) a[r] = 0xA0A0A000u + r;
-    if (sscanf(argv[i], "%x,%x,%x,%x,%x,%x", &entry, &a[0], &a[1], &a[2], &a[3], &a[4]) != 6) {
+    if (sscanf(argv[i], "%x,%x,%x,%x,%x,%x,%x,%x,%x", &entry, &a[0], &a[1], &a[2], &a[3], &a[4],
+               &d[0], &d[1], &d[2]) < 6) {
       fprintf(stderr, "bad call %s\n", argv[i]);
       return 2;
     }

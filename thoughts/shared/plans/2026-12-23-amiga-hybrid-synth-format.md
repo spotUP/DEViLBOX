@@ -469,13 +469,74 @@ inside a slice.
         bne.s   .loop           ; 0
 ```
 
-Drive, 9 cycles (instruction list, not written out): amount `muls.w` 2,
-shift 1, clamp with two compare-and-branch pairs 4 (both normally not
-taken), index shift 1, read from a 4096-word saturation table 1. The loop must
-put 3 cycles of other work (the next sample's start) between the last two, or
-the drive costs 12. A driven
-signal that clips takes a wrongly predicted branch at each edge of the
-clipped stretch: **guess** under 2 cycles per sample on average.
+The band and high pass forms cost the same 27: the band form copies `d2`
+instead of `d1`, the high form copies `d0` right after `high` is known.
+
+Drive costs 9 (written out in step 4): amount `muls.w` 2, shift 1, clamp with
+two compare-and-branch pairs 4 (both normally not taken), index shift 1, read
+from a 4096-word saturation table 1. Three cycles of other work must stand
+between the last two, so the loops overlap two samples. A driven signal that
+clips takes a wrongly predicted branch at each edge of the clipped stretch:
+**guess** under 2 cycles per sample on average.
+
+```
+; drive, gain, pan. a3 middle of the table, d4 amount, d5/d6 clamp limits
+.loop   move.w  (a3,d0.l*2),d1  ; 1  the sample before this one
+        move.w  d1,d3           ; 1
+        muls.w  (a5),d1         ; 2
+        muls.w  2(a5),d3        ; 2
+        move.w  (a1)+,d0        ; 1  the next sample
+        muls.w  d4,d0           ; 2
+        asr.l   #8,d0           ; 1
+        cmp.l   d5,d0           ; 1
+        bgt.w   .high           ; 1
+        cmp.l   d6,d0           ; 1
+        blt.w   .low            ; 1
+        asr.l   #4,d0           ; 1
+        add.l   d1,(a2)+        ; 1
+        add.l   d3,(a2)+        ; 1
+        cmpa.l  a4,a2           ; 1
+        bne.s   .loop           ; 0
+```
+
+It is entered at the fifth instruction with d1 = d3 = 0 and a2 two longwords
+before the bus, so the first turn adds zero to unused memory.
+
+```
+; filter, drive, gain, pan. a0/a6 clamp limits, a5 -> left, right, amount
+; before the loop: d0 = first sample, d3 = band
+.loop   muls.l  d5,d3           ; 2
+        asr.l   #8,d3           ; 1
+        add.l   d3,d1           ; 1
+        move.l  d2,d4           ; 1
+        muls.l  d6,d4           ; 2
+        asr.l   #8,d4           ; 1
+        sub.l   d1,d0           ; 1
+        sub.l   d4,d0           ; 1
+        muls.l  d5,d0           ; 2
+        asr.l   #8,d0           ; 1
+        add.l   d0,d2           ; 1
+        move.l  d1,d7           ; 1
+        asr.l   #2,d7           ; 1
+        muls.w  4(a5),d7        ; 2
+        asr.l   #8,d7           ; 1
+        cmp.l   a0,d7           ; 1
+        bgt.w   .high           ; 1
+        cmp.l   a6,d7           ; 1
+        blt.w   .low            ; 1
+        asr.l   #4,d7           ; 1
+        move.w  (a1)+,d0        ; 1  the next sample
+        ext.l   d0              ; 1
+        move.l  d2,d3           ; 1  its f * band
+        move.w  (a3,d7.l*2),d7  ; 1
+        move.w  d7,d4           ; 1
+        muls.w  (a5),d7         ; 2
+        muls.w  2(a5),d4        ; 2
+        add.l   d7,(a2)+        ; 1
+        add.l   d4,(a2)+        ; 1
+        cmpa.l  a4,a2           ; 1
+        bne.s   .loop           ; 0
+```
 
 ### 5.6 Acid voice: one oscillator and a 4-pole ladder with saturation: 45 cycles
 
@@ -1047,8 +1108,8 @@ project's build queue; tests are the affected files only.
 | 0 (done 2026-12-23) | Reread the MC68060 timing chapter (and the multiply and branch timings of the 68040, 68030, 68020). Write the cost table as one data file: per loop variant its instruction list with cycles, per target | No "from memory" left on a timing row of this plan; the data file exists | A test sums each instruction list and compares with the totals in the data file and with section 11 of this plan |
 | 1 (done 2026-12-23; code `amiga-hybrid/core/hy_core.s`, test `src/engine/__tests__/amigaHybridCore.test.ts`) | Smallest core: jump table, `hy_init`, `hy_mix_block` with the plain sample loop and the 14-bit plain split. Assembled with `vasmm68k_mot`, run on the Musashi host from a test | One block comes out of the real 68k code in DEViLBOX's host | A test feeds a sample with known bytes at known gain and compares every output byte with values worked out by hand in the test |
 | 2 | Timing program for the real A1200 (needs the owner, section 13): each loop of step 0 for 50 blocks, timed with a CIA timer; chip RAM write time; correction-table cache cost. Runs beside the later steps; nothing waits for it | A result file from the real machine | A script reads the result file into the "measured" column of the cost data file and reports each loop's ratio to the calculated figure |
-| 3 | Amiga takeover layer: buffers, interrupt, overrun counter; a boot disk that plays one sample in a loop | The disk plays in the emulator rig | The rig dumps the first 250 blocks of the Paula buffers; a script compares them byte for byte with the Musashi output of step 1's test. Overrun counter read back as 0. Emulator speed in the browser logged as a multiple of realtime |
-| 4 | Control slices, envelopes, LFO, pitch tables; sample voice variants (interpolation, filter, drive) | A fixed test instrument plays a scale | Buffer equality as in step 3; closed-form tests: a constant input through the open low pass comes out at the same level, an envelope reaches sustain at the slice the table says |
+| 3 (done 2026-12-24; layer `amiga-hybrid/amiga/hy_amiga.s`, disk `amiga-hybrid/disk/hy_disk.s`, check `tools/amiga-hybrid-disk.py`, results `test-data/amiga-hybrid-disk.json`, notes below the table) | Amiga takeover layer: buffers, interrupt, overrun counter; a boot disk that plays one sample in a loop | The disk plays in the emulator rig | The rig dumps the first 250 blocks of the Paula buffers; a script compares them byte for byte with the Musashi output of step 1's test. Overrun counter read back as 0. Emulator speed in the browser logged as a multiple of realtime |
+| 4 (done 2026-12-24; core `amiga-hybrid/core/hy_core.s`, tables `tools/amiga-hybrid-tables.py`, same test, disk and check as steps 1 and 3, notes below the table) | Control slices, envelopes, LFO, pitch tables; sample voice variants (interpolation, filter, drive) | A fixed test instrument plays a scale | Buffer equality as in step 3; closed-form tests: a constant input through the open low pass comes out at the same level, an envelope reaches sustain at the slice the table says |
 | 5 | Subtractive synth voice | Fixed test patch plays | Buffer equality; the loop statistics show the expected variant for each switch combination |
 | 6 | Acid voice with accent and slide | Fixed test line plays | Buffer equality; the ladder input stays in the table range for every cutoff and resonance byte (a test runs all 65536 pairs on the host) |
 | 7 | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
@@ -1059,6 +1120,92 @@ project's build queue; tests are the affected files only.
 | 12 | Disk export and the demo system music backend | An exported disk boots and plays; the demo system builds with the player | Rig: block counter advances, overrun counter 0; the demo build exits 0 |
 | 13 | Real A1200 session with the owner (section 13) | Correction table measured and built in; timings in the cost file | The table file exists and the step 9 test still passes with the plain table selected; cost file has no empty "measured" cell for the 68060 |
 | 14 | Owner listens on the real machine; owner names the format | Verdict and name | Name replaces the working constants in the one constants file; a search finds no `HYB1` outside old test files |
+
+Step 3, measured 2026-12-24 (Amiberry, emulated A1200; not real 68060 timing):
+
+| Machine | Voices | Blocks compared | Blocks different | Blocks mixed | Overruns |
+|---|---|---|---|---|---|
+| 68060, 8 MB fast RAM | 1 | 250 | 0 | 658 | 0 |
+| 68060, 8 MB fast RAM | 8 | 250 | 0 | 656 | 0 |
+| 68020, chip RAM only | 1 | 250 | 0 | 654 | 0 |
+| 68020, chip RAM only | 8 | 250 | 0 | 422 | 421 |
+
+- The last row proves that the overrun counter counts and that a late mix still
+  gives the right bytes. In the 0-overrun rows the check also reads Paula's
+  pointer writes: buffers A and B alternate, one block (20.00 ms) apart.
+- The handler may not run before channels 1 to 3 have fetched their first
+  pointers, so `hy_start` enables the interrupt two raster lines after the DMA.
+- `hy_state` returns the address of two longwords in d0: blocks mixed (written
+  by the core), overruns (written by the layer). Position and loop statistics
+  come with the song layer. `hs_voices` is now at offset 304.
+- The layer has no stop routine yet: the disk never exits. Step 12 needs one.
+- **Musashi host speed, in multiples of realtime** (one block = 20 ms; the Mac
+  was busy). The browser itself is not measured; Node.js runs the same
+  WebAssembly engine as Chrome:
+
+  | Build | 1 voice | 8 voices |
+  |---|---|---|
+  | native | 53 to 64 | 21 to 26 |
+  | WebAssembly, default flags (as `MusashiHost.cmake` builds today) | 4.9 | 1.6 |
+  | WebAssembly with `-sSUPPORT_LONGJMP=wasm` | 38 | 10.3 |
+
+  Musashi's instruction loop calls `setjmp`; by default Emscripten then sends
+  every emulated instruction through JavaScript. Step 10 must build the host
+  with that flag, or a normal song will not play in real time.
+
+Step 4, measured 2026-12-24 (Amiberry, emulated 68060, 8 MB fast RAM; not real
+68060 timing): a C major scale up and down, 16 notes, each through the next of
+the 16 variants of the sample voice. 250 blocks compared, 0 different,
+0 overruns.
+
+- `hs_voices` is now at offset 392; a voice record is 120 bytes. The core is
+  19 KB, most of it tables, written by `tools/amiga-hybrid-tables.py`.
+- **Voices that fit** at 28604 Hz, 14-bit, no effects, rule of section 11.4
+  (whole machine / divided by 1.5). Loop cycles are calculated, not measured:
+
+  | Sample voice | Cycles per sample | Control work 4 (cost table) | Control work 6, with filter 9 |
+  |---|---|---|---|
+  | plain | 12 | 104 / 68 | 93 / 60 |
+  | interpolated | 22 | 64 / 42 | 59 / 39 |
+  | plain, drive | 24 | 59 / 39 | 55 / 36 |
+  | interpolated, drive | 34 | 44 / 28 | 41 / 27 |
+  | plain, filter | 33 | 45 / 29 | 39 / 26 |
+  | interpolated, filter | 43 | 35 / 23 | 32 / 21 |
+  | plain, filter, drive | 42 | 36 / 23 | 32 / 21 |
+  | interpolated, filter, drive | 52 | 29 / 19 | 27 / 17 |
+
+- **The guess of 4 cycles for control work is too low.** Counted on the Musashi
+  host outside the inner loops: 149 to 151 instructions per slice for a voice
+  without filter or drive, 174 with drive, 218 to 220 with filter, 235 to 239
+  with both; 6 to 11 of them are multiplications. With 2 cycles for each of
+  those that is 5 to 8 cycles per sample, before divisions and wrongly
+  predicted branches; 6 and 9 above add **a guess** for them. `cost-table.json`
+  still says 4: the figures of section 11 and the owner's budget rest on it, so
+  it changes on purpose, not here (see risk 2).
+- Resonance is capped by the lowest damping: 92 low pass, 104 band pass, 160
+  high pass, of 256; the worst measured gain stays at or below 4. The high pass
+  damping starts at 240.
+- Not built: `hy_set_param`, `hy_set_pos`, glide.
+
+Open questions of step 4. The plan does not define these; the nearest rule was
+taken and each can still change without touching an inner loop:
+
+1. Cutoff byte: 32 steps per octave, top = one sixth of the mix rate (4767 Hz).
+2. Resonance: low pass Q of about 2.8 at most. More would cost one bit of
+   precision in the filter.
+3. Volume is linear; pan is a linear balance with unity on both sides in the
+   centre; track pan and patch pan add up.
+4. Envelopes are linear, one slice to about 10 s, square law. Times are per
+   slice, so they are 30 percent longer at 22030 Hz, and the short slice at the
+   end of a block counts as a full one.
+5. LFO: 0.05 to 25.6 Hz, restarts at every note; depth is in 1/64 semitone and
+   in cutoff steps.
+6. Key follow 255 moves the cutoff one octave per octave. The filter envelope
+   amount is in cutoff steps.
+7. Drive is 1 to 32 times into a tanh curve.
+8. A note with instrument 0 keeps the working patch.
+9. A voice at the resonance cap can reach four times full level, so the bus can
+   wrap with 8 such voices instead of the 32 of risk 9.
 
 ## 13. What needs the owner's real A1200
 
@@ -1087,7 +1234,9 @@ project's build queue; tests are the affected files only.
    Step 2 closes this.
 2. **Control work per voice (4 cycles) is a guess.** It weighs as much as
    10 percent of a synth voice and more than a third of a plain sample
-   voice.
+   voice. Step 4 counted it for the sample voice: 5 to 8 cycles before
+   divisions and wrongly predicted branches, so 4 is too low. Section 11 is
+   too hopeful by that much until the cost table is changed.
 3. **Chip RAM bus speed differs per accelerator card;** 28 cycles per
    longword is a guess. If it is several times worse, the output stage is
    the largest fixed cost in both modes.
@@ -1106,7 +1255,8 @@ project's build queue; tests are the affected files only.
    load are guesses.
 8. **Integer filters at extreme settings** (very low cutoff, high resonance)
    can ring or become unstable. The cutoff and resonance tables must cap the
-   range; the caps are found in steps 4 to 6.
+   range; the caps are found in steps 4 to 6. Those of the sample voice
+   are in the step 4 notes of section 12.
 9. **Mix bus headroom:** more than 32 full-level voices in phase wrap the
    bus. A warning in the editor, not a guard in the player.
 10. **Targets below the 68060 are calculated, not measured.** To be trusted
@@ -1116,7 +1266,7 @@ project's build queue; tests are the affected files only.
 12. **Sound against the existing softsynth:** the new integer voices will not
     match the old float voices; "resembles" is the owner's ear (Q6).
 13. **Loops marked "instruction list only"** (four-channel output, chorus,
-    drive, reverb allpass) are less certain than the loops written out.
+    reverb allpass) are less certain than the loops written out.
 14. **Scope:** three voice types, four send effects, two output modes, two
     rates, two layers, an editor, an export and a demo backend. Step 1 is
     small on purpose so the one-source route is proven before the rest.
