@@ -9,8 +9,8 @@ import * as Tone from 'tone';
 const PRE_DELAY = 0.01;
 
 /** Renders the response as Tone.Reverb.generate does: a stereo noise burst that decays over `decay` seconds. */
-function renderResponse(decay: number, sampleRate: number): Promise<Tone.ToneAudioBuffer> {
-  const context = new Tone.OfflineContext(2, decay + PRE_DELAY, sampleRate);
+export function renderResponse(decay: number, sampleRate: number, preDelay = PRE_DELAY): Promise<Tone.ToneAudioBuffer> {
+  const context = new Tone.OfflineContext(2, decay + preDelay, sampleRate);
   const merge = new Tone.Merge({ context });
   const gain = new Tone.Gain({ context }).toDestination();
   merge.connect(gain);
@@ -20,8 +20,8 @@ function renderResponse(decay: number, sampleRate: number): Promise<Tone.ToneAud
     noise.start(0);
   });
   gain.gain.setValueAtTime(0, 0);
-  gain.gain.setValueAtTime(1, PRE_DELAY);
-  gain.gain.exponentialApproachValueAtTime(0, PRE_DELAY, decay);
+  gain.gain.setValueAtTime(1, preDelay);
+  gain.gain.exponentialApproachValueAtTime(0, preDelay, decay);
   return context.render();
 }
 

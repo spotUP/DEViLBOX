@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { rampDryWet } from './rampParam';
+import { createReverb } from './leanReverb';
 
 export interface SpaceEchoOptions {
   mode?: number;        // 1-12
@@ -217,8 +218,8 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
     this.head3Gain = new Tone.Gain(0);
 
     // 2. Reverb
-    this.reverb = new Tone.Reverb({ decay: 2.5, preDelay: 0.01 });
-    this.reverb.generate(); 
+    // The shared reverb: Tone.Reverb's sound from one worklet (leanReverb.ts). It renders its response itself.
+    this.reverb = createReverb({ decay: 2.5, preDelay: 0.01 });
     this.reverbGain = new Tone.Gain(this._options.reverbVolume);
 
     this.echoGain = new Tone.Gain(this._options.echoVolume);

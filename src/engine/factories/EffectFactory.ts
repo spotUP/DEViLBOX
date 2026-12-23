@@ -128,6 +128,12 @@ export function applyWetGain(node: unknown, g: number): 'effectReturn' | 'setWet
   // (mono) or `_merge` (stereo). A gain goes in between. Not ON effectReturn:
   // Tone's feedback effects feed their loop from it, so scaling it there
   // shortened the repeats (FeedbackDelay read -1.8 dB for a -3.9 dB trim).
+  // An effect that mixes inside itself says so, Tone.Effect fields or not (the reverb, leanReverb.ts).
+  const settable = node as { setWetPathGain?: (gain: number) => void };
+  if (typeof settable.setWetPathGain === 'function') {
+    settable.setWetPathGain(g);
+    return 'setWetPathGain';
+  }
   const tone = node as { effectReturn?: unknown; _merge?: unknown; _dryWet?: { b?: unknown }; _wetPathGainNode?: Tone.Gain; dispose?: () => unknown };
   const wetSource = tone.effectReturn instanceof Tone.Gain ? tone.effectReturn : tone._merge;
   const crossfadeB = tone._dryWet?.b;
@@ -144,11 +150,6 @@ export function applyWetGain(node: unknown, g: number): 'effectReturn' | 'setWet
       tone.dispose = () => { cal.dispose(); return dispose?.(); };
     }
     return 'effectReturn';
-  }
-  const settable = node as { setWetPathGain?: (gain: number) => void };
-  if (typeof settable.setWetPathGain === 'function') {
-    settable.setWetPathGain(g);
-    return 'setWetPathGain';
   }
   return 'none';
 }
