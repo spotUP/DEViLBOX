@@ -24,13 +24,13 @@ import { useTransportStore } from '../../stores/useTransportStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { DrumPadEngine } from '../../engine/drumpad/DrumPadEngine';
 import { NoteRepeatEngine } from '../../engine/drumpad/NoteRepeatEngine';
-import { setDrumPadInstances } from '../../engine/drumpad/drumPadInstance';
+import { pressedDrumPads, setDrumPadInstances } from '../../engine/drumpad/drumPadInstance';
 import type { NoteRepeatRate } from '../../engine/drumpad/NoteRepeatEngine';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { getAudioContext } from '../../audio/AudioContextSingleton';
 import { getNativeAudioNode } from '../../utils/audio-context';
 import { applyVelocityCurve, PAD_INSTRUMENT_BASE, MPK_SLOT_COUNT, mpkSlotId } from '../../types/drumpad';
-import type { ScratchActionId } from '../../types/drumpad';
+import type { DrumPad, ScratchActionId } from '../../types/drumpad';
 import { fireDjFx, releaseDjFx } from '../../engine/drumpad/DjFxActions';
 import { DUB_ACTION_HANDLERS } from '../../engine/dub/DubActions';
 import { getDJEngineIfActive } from '../../engine/dj/DJEngine';
@@ -284,7 +284,27 @@ const EXCLUDED_PAD_VIEWS = new Set<string>();
 let _engine: DrumPadEngine | null = null;
 let _noteRepeat: NoteRepeatEngine | null = null;
 let _refCount = 0;
-const _heldPads = new Set<number>();
+/** Each held (or latched) pad as it was when pressed: the release ends what that press started,
+ *  whatever program is loaded by then. */
+const _heldPads = new Map<number, DrumPad>();
+/** DJ FX starts that still wait for the beat, by pad: the function takes the start back. */
+const _pendingFx = new Map<number, () => void>();
+
+/** Take back a start that still waits for the beat. False when none waits. */
+function cancelPendingFx(padId: number): boolean {
+  const cancel = _pendingFx.get(padId);
+  if (!cancel) return false;
+  _pendingFx.delete(padId);
+  cancel();
+  return true;
+}
+
+/** End a pad's DJ FX: take back a waiting start, else release the running effect. */
+function endPadFx(pad: DrumPad): void {
+  if (!pad.djFxAction) return;
+  if (!cancelPendingFx(pad.id)) releaseDjFx(pad.djFxAction, { source: 'midi' });
+  useDrumPadStore.getState().setFxPadActive(pad.id, false);
+}
 const _pendingReleases = new Map<number, ReturnType<typeof setTimeout>>();
 // Active dub-action releasers keyed by padId — release is called on pad
 // release / releaseAllHeld / engine teardown. One-shot throws never register
@@ -317,7 +337,7 @@ export function clearDubReleasers(): void {
 
 /** Returns the currently held pad IDs (for joystick modulation routing) */
 export function getHeldDrumPads(): number[] {
-  return Array.from(_heldPads);
+  return Array.from(_heldPads.keys());
 }
 
 // The getters live in a leaf module so readers (parameterRouter, DJActions,
@@ -381,7 +401,10 @@ function disposeEngineIfUnused(): void {
     _engine.dispose();
     _pendingReleases.forEach(t => clearTimeout(t));
     _pendingReleases.clear();
+    _pendingFx.forEach(cancel => cancel());
+    _pendingFx.clear();
     _heldPads.clear();
+    pressedDrumPads.clear();
     _engine = null;
     _noteRepeat = null;
     setDrumPadInstances(null, null);
@@ -454,51 +477,46 @@ export function useMIDIPadRouting() {
 
   // ── Release all held pads ──
   const releaseAllHeld = useCallback(() => {
-    _heldPads.forEach(padId => {
+    _heldPads.forEach((pad, padId) => {
       _noteRepeat?.stopRepeat(padId);
+      // `currentProgram` keeps this callback new per program: PadGrid runs it when it changes.
       if (currentProgram && _engine) {
-        const pad = currentProgram.pads.find(p => p.id === padId);
-        if (pad) {
-          // Stop scratch actions — previously this loop only covered
-          // djFxAction/dubAction/pttAction/synth, leaving a scratch pad
-          // running forever on bank switch / ESC / dj-panic. The handler
-          // with start=false is the canonical "finish current cycle" path.
-          if (pad.scratchAction) {
-            runScratchAction(pad.scratchAction, false);
-          }
-          if (pad.djFxAction) {
-            releaseDjFx(pad.djFxAction, { source: 'midi' });
-            setFxPadActive(padId, false);
-          }
-          if (pad.dubAction) {
-            const release = _dubReleasers.get(padId);
-            if (release) { release(); _dubReleasers.delete(padId); }
-          }
-          if (pad.pttAction) {
-            useVocoderStore.getState().setPTT(false);
-          }
-          if (pad.playMode === 'sustain') {
-            _engine.stopPad(padId, pad.release / 1000);
-          }
-          if (pad.synthConfig || pad.instrumentId != null) {
-            try {
-              let instId: number;
-              let config: any;
-              if (pad.synthConfig) {
-                instId = PAD_INSTRUMENT_BASE + pad.id;
-                config = { ...pad.synthConfig, id: instId };
-              } else {
-                instId = pad.instrumentId!;
-                config = useInstrumentStore.getState().getInstrument(instId);
-              }
-              const pending = _pendingReleases.get(instId);
-              if (pending) { clearTimeout(pending); _pendingReleases.delete(instId); }
-              if (config) {
-                const note = pad.instrumentNote || 'C4';
-                getToneEngine().triggerNoteRelease(instId, note, 0, config);
-              }
-            } catch { /* ignore */ }
-          }
+        // Stop scratch actions — previously this loop only covered
+        // djFxAction/dubAction/pttAction/synth, leaving a scratch pad
+        // running forever on bank switch / ESC / dj-panic. The handler
+        // with start=false is the canonical "finish current cycle" path.
+        if (pad.scratchAction) {
+          runScratchAction(pad.scratchAction, false);
+        }
+        endPadFx(pad);
+        if (pad.dubAction) {
+          const release = _dubReleasers.get(padId);
+          if (release) { release(); _dubReleasers.delete(padId); }
+        }
+        if (pad.pttAction) {
+          useVocoderStore.getState().setPTT(false);
+        }
+        if (pad.playMode === 'sustain') {
+          _engine.stopPad(padId, pad.release / 1000);
+        }
+        if (pad.synthConfig || pad.instrumentId != null) {
+          try {
+            let instId: number;
+            let config: any;
+            if (pad.synthConfig) {
+              instId = PAD_INSTRUMENT_BASE + pad.id;
+              config = { ...pad.synthConfig, id: instId };
+            } else {
+              instId = pad.instrumentId!;
+              config = useInstrumentStore.getState().getInstrument(instId);
+            }
+            const pending = _pendingReleases.get(instId);
+            if (pending) { clearTimeout(pending); _pendingReleases.delete(instId); }
+            if (config) {
+              const note = pad.instrumentNote || 'C4';
+              getToneEngine().triggerNoteRelease(instId, note, 0, config);
+            }
+          } catch { /* ignore */ }
         }
       }
     });
@@ -509,7 +527,8 @@ export function useMIDIPadRouting() {
     _dubReleasers.forEach((release) => { try { release(); } catch { /* ok */ } });
     _dubReleasers.clear();
     _heldPads.clear();
-  }, [currentProgram, setFxPadActive]);
+    pressedDrumPads.clear();
+  }, [currentProgram]);
 
   const triggerPad = useCallback((padId: number, velocity: number) => {
     const ctx = getAudioContext();
@@ -519,6 +538,10 @@ export function useMIDIPadRouting() {
     if (!currentProgram || !_engine) return;
     const pad = currentProgram.pads.find(p => p.id === padId);
     if (!pad) return;
+    pressedDrumPads.add(padId);
+    // Still held from another program: its effect ends here, this pad takes the place.
+    const held = _heldPads.get(padId);
+    if (held && held.djFxAction !== pad.djFxAction) endPadFx(held);
 
     // Emit a visual-feedback event so the PadGrid's velocity flash fires for
     // MIDI / external triggers too, not only mouse/touch. Keeps the audio
@@ -560,6 +583,7 @@ export function useMIDIPadRouting() {
               console.warn(`[DubBus] Pad ${padId} auto-released after ${DUB_RELEASE_TIMEOUT_MS / 1000}s — no note-off received`);
               _dubReleasers.delete(padId);
               _heldPads.delete(padId);
+              pressedDrumPads.delete(padId);
               try { release(); } catch { /* ok */ }
             }
           }, DUB_RELEASE_TIMEOUT_MS);
@@ -585,9 +609,8 @@ export function useMIDIPadRouting() {
       const fxMode = pad.playMode ?? 'sustain';
 
       // Toggle OFF: second press on an already-active toggle pad disengages.
-      if (fxMode === 'toggle' && _heldPads.has(padId)) {
-        releaseDjFx(pad.djFxAction, { source: 'midi' });
-        setFxPadActive(padId, false);
+      if (fxMode === 'toggle' && held?.djFxAction === pad.djFxAction) {
+        endPadFx(held);
         _heldPads.delete(padId);
         return;
       }
@@ -604,18 +627,25 @@ export function useMIDIPadRouting() {
         if (!pad.djFxAction) return;
         fireDjFx(pad.djFxAction, { source: 'midi' });
         setFxPadActive(padId, true);
-        // Only 'sustain' and 'toggle' need held-state tracking so releasePad
-        // can disengage (sustain) or the next press can disengage (toggle).
-        // 'oneshot' fires and forgets — no disengage path.
-        if (fxMode !== 'oneshot') _heldPads.add(padId);
       };
 
+      cancelPendingFx(padId);
+
       if (shouldQuantize && getQuantizeMode() !== 'off') {
-        quantizeAction('A', engageFx, { allowSolo: true, kind: 'play' });
+        let started = false;
+        const cancel = quantizeAction('A', () => {
+          started = true;
+          _pendingFx.delete(padId);
+          engageFx();
+        }, { allowSolo: true, kind: 'play' });
+        if (!started) _pendingFx.set(padId, cancel);
       } else {
         engageFx();
       }
     }
+
+    // Always track held state for release
+    _heldPads.set(padId, pad);
 
     // Sample playback
     if (pad.sample) {
@@ -716,23 +746,17 @@ export function useMIDIPadRouting() {
       } catch { /* ignore synth errors */ }
     }
 
-    // Always track held state for release
-    _heldPads.add(padId);
-
     // Note repeat
     if (noteRepeatEnabled && _noteRepeat) {
       _noteRepeat.startRepeat(pad, velocity);
-      _heldPads.add(padId);
     }
   }, [currentProgram, setFxPadActive, noteRepeatEnabled]);
 
   // ── Full-featured pad release ──
   const releasePad = useCallback((padId: number) => {
-    if (!_heldPads.has(padId)) return;
-
-    if (!currentProgram || !_engine) return;
-    const pad = currentProgram.pads.find(p => p.id === padId);
-    if (!pad) return;
+    pressedDrumPads.delete(padId);
+    const pad = _heldPads.get(padId);
+    if (!pad || !_engine) return;
 
     // Toggle-mode djFxAction pads: note-off is a no-op — the pad stays
     // 'held' so the next press can disengage it.
@@ -750,10 +774,7 @@ export function useMIDIPadRouting() {
     if (pad.djFxAction) {
       // Only sustain mode disengages on release. Oneshot actions run their
       // own timeline; toggle was handled above.
-      if (pad.playMode === 'sustain') {
-        releaseDjFx(pad.djFxAction, { source: 'midi' });
-        setFxPadActive(padId, false);
-      }
+      if (pad.playMode !== 'oneshot') endPadFx(pad);
     }
 
     // Stop scratch action on release (finish current cycle gracefully)
@@ -805,7 +826,7 @@ export function useMIDIPadRouting() {
         try { _engine.detachSynthPadDubSend(pad.id); } catch { /* ignore */ }
       } catch { /* ignore */ }
     }
-  }, [currentProgram, setFxPadActive]);
+  }, []);
 
   // ── MIDI handler (register once globally, uses latest callbacks via refs) ──
   const triggerRef = useRef(triggerPad);
@@ -821,6 +842,8 @@ export function useMIDIPadRouting() {
     _midiRegistered = true;
 
     const manager = getMIDIManager();
+    /** The pad each sounding note pressed: its note off goes there, whatever bank is shown by then. */
+    const notePads = new Map<number, number>();
 
     const handler = (message: MIDIMessage) => {
       const view = useUIStore.getState().activeView;
@@ -850,9 +873,11 @@ export function useMIDIPadRouting() {
       const padId = padIndex + 1 + bankOffset;
 
       if (message.type === 'noteOn' && message.velocity) {
+        notePads.set(message.note, padId);
         triggerRef.current(padId, message.velocity);
       } else if (message.type === 'noteOff' || (message.type === 'noteOn' && message.velocity === 0)) {
-        releaseRef.current(padId);
+        releaseRef.current(notePads.get(message.note) ?? padId);
+        notePads.delete(message.note);
       }
     };
 

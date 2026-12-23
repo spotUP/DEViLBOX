@@ -191,4 +191,48 @@ describe('X/Y pad session', () => {
     expect(made[0].applied.at(-1)?.on).toBe(false);
     expect(detached).toBe(1);
   });
+
+  it('pressed while the pad still loads and held: it starts when the pad is ready, and ends at the release', async () => {
+    const store = storeModule.useXyPadStore.getState();
+    store.setOpen(false);
+    made.length = 0;
+    store.setOpen(true);
+    store.touchAt(0.3, 0.7);
+    await settle();
+    expect(made[0].applied.at(-1)?.on).toBe(true);
+    store.letGo();
+    expect(made[0].applied.at(-1)?.on).toBe(false);
+  });
+});
+
+describe('X/Y pad session: quick target changes', () => {
+  const settle = async (): Promise<void> => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+
+  it('never leaves the pad in a target it was moved away from', async () => {
+    session.resetPadSessionForTest();
+    const inside: string[] = [];
+    const store = storeModule.useXyPadStore;
+    store.setState({ open: false, hold: false, touch: null, target: 'master', slots: storeModule.DEFAULT_PAD_SLOTS, error: null });
+    session.startPadSession(
+      async () => fakeDeps(new OfflineAudioContext(1, RATE, RATE), []),
+      async (target) => {
+        await Promise.resolve(); await Promise.resolve();
+        inside.push(target);
+        return () => { inside.splice(inside.indexOf(target), 1); };
+      },
+    );
+    store.getState().setOpen(true);
+    await Promise.resolve(); await Promise.resolve();
+    store.getState().setTarget('deck:A');
+    store.getState().setTarget('deck:B');
+    await settle();
+    expect(inside).toEqual(['deck:B']);
+    store.getState().setTarget('deck:A');
+    store.getState().setTarget('master');
+    await settle();
+    expect(inside).toEqual(['master']);
+    store.getState().setOpen(false);
+    await settle();
+    expect(inside).toEqual([]);
+  });
 });

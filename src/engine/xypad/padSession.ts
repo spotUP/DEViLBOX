@@ -5,6 +5,7 @@
  */
 import { useXyPadStore } from '../../stores/useXyPadStore';
 import { useTransportStore } from '../../stores/useTransportStore';
+import { pressedDrumPads } from '../drumpad/drumPadInstance';
 import { XyPadEngine, type XyPadDeps } from './XyPadEngine';
 
 type Detach = () => void;
@@ -12,6 +13,9 @@ type Detach = () => void;
 let engine: XyPadEngine | null = null;
 let detach: Detach | null = null;
 let opening = 0;
+/** Goes up with every new place for the pad, so an attach that was overtaken takes itself out. */
+let aim = 0;
+let attaching: Promise<void> = Promise.resolve();
 let attachPad: typeof attach;
 
 /** The pad aimed at a tracker channel: read by the channel effect rebuild in useMixerStore. */
@@ -75,10 +79,45 @@ function fail(message: string): void {
   useXyPadStore.getState().setError(message);
 }
 
-function close(): void {
-  opening++;
+function takeOut(): void {
+  aim++;
   detach?.();
   detach = null;
+}
+
+/** Move the pad to a target. One attach at a time, and only the newest stays: never in two places. */
+async function putIn(target: string, pad: XyPadEngine): Promise<void> {
+  takeOut();
+  const mine = aim;
+  const turn = attaching.then(async () => {
+    if (mine !== aim) return;
+    const undo = await attachPad(target, pad);
+    if (mine !== aim) undo(); else detach = undo;
+  });
+  attaching = turn.catch(() => {});
+  try {
+    await turn;
+  } catch (error) {
+    if (mine === aim) throw error;
+  }
+  if (mine === aim) pad.setBpm(await targetBpm(target));
+}
+
+/** Bring the sound to where the store's touch is. Safe to call at any time. */
+function followTouch(): void {
+  if (!engine) return;
+  const { touch, target } = useXyPadStore.getState();
+  if (!touch) engine.release();
+  else if (engine.engaged) engine.move(touch.x, touch.y);
+  else {
+    engine.down(touch.x, touch.y);
+    void targetBpm(target).then((bpm) => engine?.setBpm(bpm));
+  }
+}
+
+function close(): void {
+  opening++;
+  takeOut();
   engine?.dispose();
   engine = null;
 }
@@ -94,10 +133,10 @@ async function open(makeDeps: (onError: (m: string) => void) => Promise<XyPadDep
     const state = useXyPadStore.getState();
     pad.setSpace(state.space);
     await pad.setSlots(state.slots);
-    const undo = await attachPad(state.target, pad);
-    if (mine !== opening) { undo(); return; }
-    detach = undo;
-    pad.setBpm(await targetBpm(state.target));
+    if (mine !== opening) return;
+    // The target may have changed while the slots loaded.
+    await putIn(useXyPadStore.getState().target, pad);
+    if (mine === opening) followTouch(); // pressed while loading, and still down
   } catch (error) {
     if (mine !== opening) return;
     close();
@@ -110,13 +149,8 @@ async function retarget(target: string): Promise<void> {
   const pad = engine;
   if (!pad) return;
   pad.release();
-  detach?.();
-  detach = null;
   try {
-    const undo = await attachPad(target, pad);
-    if (engine !== pad) { undo(); return; }
-    detach = undo;
-    pad.setBpm(await targetBpm(target));
+    await putIn(target, pad);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
     // A target that is not there: the pad goes back to the master.
@@ -148,13 +182,8 @@ export function startPadSession(
     if (state.space !== prev.space) engine.setSpace(state.space);
     if (state.target !== prev.target) void retarget(state.target);
     // Hold lives in the store: with Hold on, letting go keeps the touch, so no release comes here.
-    if (state.touch !== prev.touch) {
-      if (!state.touch) engine.release();
-      else if (!prev.touch || !engine.engaged) {
-        engine.down(state.touch.x, state.touch.y);
-        void targetBpm(state.target).then((bpm) => engine?.setBpm(bpm));
-      } else engine.move(state.touch.x, state.touch.y);
-    }
+    // Release on any change with no touch, so a missed one heals; it does nothing when dry.
+    if (state.touch !== prev.touch || !state.touch) followTouch();
   });
   // A tempo change during a loop: the loop length follows.
   useTransportStore.subscribe((state, prev) => {
@@ -178,23 +207,21 @@ export function resetPadSessionForTest(): void {
 
 /**
  * MIDI: the joystick that bends a held drum pad moves the effect pad while the pad's bar is open.
- * The held drum pad is the button for down; letting it go ends the touch.
+ * The drum pad under a finger is the button for down; letting it go ends the touch. A latched pad
+ * is not under a finger: it never holds the touch.
  * Returns true when the pad took the values.
  */
 let midiWatch: ReturnType<typeof setInterval> | null = null;
-let heldPads: (() => number[]) | null = null;
 export function padMidiXY(x: number | null, y: number | null): boolean {
   const state = useXyPadStore.getState();
-  if (!state.open) return false;
+  if (!state.open || pressedDrumPads.size === 0) return false;
   const at = state.touch ?? { x: 0.5, y: 0.5 };
   state.touchAt(x ?? at.x, y ?? at.y);
   // shortcut: the release of the drum pad is polled, because the pad release has five call sites
   // and no event. Upgrade when the pad button is a MIDI-learnable action of its own.
   if (!midiWatch) {
-    // Loaded here, not imported: that hook pulls in the drum pad engine graph.
-    void import('../../hooks/drumpad/useMIDIPadRouting').then((m) => { heldPads = m.getHeldDrumPads; });
     midiWatch = setInterval(() => {
-      if (!heldPads || heldPads().length > 0) return;
+      if (pressedDrumPads.size > 0) return;
       if (midiWatch) clearInterval(midiWatch);
       midiWatch = null;
       useXyPadStore.getState().letGo();

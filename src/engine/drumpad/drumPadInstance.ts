@@ -14,6 +14,12 @@
 import type { DrumPadEngine } from './DrumPadEngine';
 import type { NoteRepeatEngine } from './NoteRepeatEngine';
 
+/**
+ * The pads under a finger now. A latched pad stays on after its release but is not in here.
+ * useMIDIPadRouting writes it; the X/Y effect pad reads it (the drum pad is its button).
+ */
+export const pressedDrumPads = new Set<number>();
+
 let engine: DrumPadEngine | null = null;
 let noteRepeat: NoteRepeatEngine | null = null;
 

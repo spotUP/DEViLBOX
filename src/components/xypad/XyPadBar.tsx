@@ -45,7 +45,7 @@ const isTextField = (target: EventTarget | null): boolean =>
  * The pad key: down starts the effect where the pointer is, up ends it. Typed in a text field the
  * key stays text. Losing the window (or a key release that never arrives with it) ends the touch.
  * A Mac sends no key release while Command is down, so Command ends it, and so does pressing the key
- * again. Escape and the returned `close` always end the pad, Hold and the touch layer included.
+ * again. Losing the window ends a touch on the "Touch pad" layer too. Escape and the returned `close` always end the pad, Hold and the touch layer included.
  */
 function usePadKey(): { down: boolean; close: () => void } {
   const [down, setDown] = useState(false);
@@ -89,17 +89,21 @@ function usePadKey(): { down: boolean; close: () => void } {
       if (code.current !== null && (e.code || e.key) === code.current) { e.stopPropagation(); end(); }
     };
     const onPointer = (e: PointerEvent) => { pointer.current = { x: e.clientX, y: e.clientY }; };
-    const onHidden = () => { if (document.hidden) end(); };
+    const onLost = () => {
+      end();
+      if (useXyPadStore.getState().layer) useXyPadStore.getState().letGo();
+    };
+    const onHidden = () => { if (document.hidden) onLost(); };
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('pointermove', onPointer, { capture: true, passive: true });
-    window.addEventListener('blur', end);
+    window.addEventListener('blur', onLost);
     document.addEventListener('visibilitychange', onHidden);
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('pointermove', onPointer, true);
-      window.removeEventListener('blur', end);
+      window.removeEventListener('blur', onLost);
       document.removeEventListener('visibilitychange', onHidden);
       end();
     };
@@ -143,7 +147,8 @@ const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, on
   const slots = useXyPadStore((s) => s.slots);
   const hold = useXyPadStore((s) => s.hold);
   const { touchAt, letGo, setHold } = useXyPadStore.getState();
-  const pressed = useRef(false);
+  /** The pointer that plays the pad (the newest finger), while it is down. */
+  const pointer = useRef<number | null>(null);
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const field = useRef<HTMLCanvasElement>(null);
   const lens = useRef<HTMLDivElement>(null);
@@ -156,7 +161,14 @@ const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, on
   const lensHeight = Math.max(1, onSlots.length) * lane;
 
   const steer = (e: React.PointerEvent) => { const p = padPosition(e.clientX, e.clientY); touchAt(p.x, p.y); };
-  const release = () => { if (pressed.current) { pressed.current = false; letGo(); } };
+  const release = (e: React.PointerEvent) => { if (e.pointerId === pointer.current) { pointer.current = null; letGo(); } };
+  const move = (e: React.PointerEvent) => {
+    // The store says whether the key is down: this layer is still here for a moment after the release.
+    if (byKey) { if (useXyPadStore.getState().pressed) steer(e); return; }
+    if (e.pointerId !== pointer.current) return;
+    // No button down: the release was lost.
+    if (e.buttons === 0) release(e); else steer(e);
+  };
 
   useEffect(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -221,15 +233,16 @@ const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, on
       aria-label="Effect pad"
       className="fixed inset-0 z-[9999] touch-none select-none cursor-crosshair font-sans text-text-primary bg-dark-bg/85"
       onContextMenu={(e) => e.preventDefault()}
-      onPointerMove={(e) => { if (byKey || pressed.current) steer(e); }}
+      onPointerMove={move}
       onPointerDown={(e) => {
         if (byKey) { setHold(!hold); return; }
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        pressed.current = true;
+        pointer.current = e.pointerId;
         steer(e);
       }}
       onPointerUp={release}
       onPointerCancel={release}
+      onLostPointerCapture={release}
     >
       <canvas ref={field} data-testid="pad-field" aria-hidden className="absolute inset-0 w-full h-full pointer-events-none" />
       <div ref={lineX} className={`${line} bottom-0 w-px`} />

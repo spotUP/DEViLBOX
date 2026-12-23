@@ -3,7 +3,7 @@
  * the key stays text in a text field, click switches Hold, target and saved sets reach the store.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 // The sound is tested in src/engine/xypad/__tests__; here the session must not build audio.
 vi.mock('@/engine/xypad/padSession', () => ({ startPadSession: () => {} }));
@@ -173,6 +173,50 @@ describe('effect pad bar', () => {
     expect(state().touch).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close pad' }));
     expect(screen.queryByTestId('pad-layer')).toBeNull();
+  });
+
+  it('a pointer move that arrives between the key release and the next draw does not start it again', () => {
+    render(<XyPadBar />);
+    keyDown();
+    const layer = screen.getByTestId('pad-layer');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: DEFAULT_PAD_KEY, code: 'Backquote' }));
+      layer.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }));
+    });
+    expect(state()).toMatchObject({ touch: null, pressed: false });
+  });
+
+  it('Touch pad: a lost pointer release never leaves the effect on', () => {
+    render(<XyPadBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Touch pad' }));
+    const layer = screen.getByTestId('pad-layer');
+    const lost = [
+      () => fireEvent.blur(window),
+      () => fireEvent.lostPointerCapture(layer, { pointerId: 1 }),
+      () => fireEvent.pointerMove(layer, { pointerId: 1, buttons: 0 }),
+    ];
+    for (const lose of lost) {
+      fireEvent.pointerDown(layer, { pointerId: 1, buttons: 1 });
+      fireEvent.pointerMove(layer, { pointerId: 1, buttons: 1, clientX: 9 });
+      expect(state().touch).not.toBeNull();
+      lose(); // no pointer up
+      expect(state()).toMatchObject({ touch: null, pressed: false });
+      fireEvent.pointerMove(layer, { pointerId: 1, buttons: 0 });
+      expect(state().touch).toBeNull();
+    }
+  });
+
+  it('Touch pad: only the newest finger steers, and its release ends the effect', () => {
+    render(<XyPadBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Touch pad' }));
+    const layer = screen.getByTestId('pad-layer');
+    fireEvent.pointerDown(layer, { pointerId: 1, buttons: 1 });
+    fireEvent.pointerDown(layer, { pointerId: 2, buttons: 1, clientX: 0, clientY: window.innerHeight });
+    fireEvent.pointerMove(layer, { pointerId: 1, buttons: 1, clientX: 50 });
+    fireEvent.pointerUp(layer, { pointerId: 1 });
+    expect(state().touch).toEqual({ x: 0, y: 0 });
+    fireEvent.pointerUp(layer, { pointerId: 2 });
+    expect(state().touch).toBeNull();
   });
 
   const escape = () => fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape' });
