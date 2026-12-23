@@ -538,3 +538,15 @@ Still failing:
 1. Add `ppf_cr.cpp` to a new `adlplay7.exe` in `tools/dos-rad-player/build.sh`; the others stay unchanged. It needs `std::vector`, `std::to_string` and the `Copl` writer; the shim has vector, the info/facts and log parts can be left out.
 2. Add fmf and ftf to `a2mplay.cpp` and `src/lib/export/dos/dosRadExport.ts`; the song file goes on the disk unchanged.
 3. `verify.sh 3000` on all 19 songs against the native bbmp replayer, then one DOSBox-X run per format. sig (4), lem (3) and d01 (1 of 3 plays) use the same pattern next.
+
+## rom23 (2026-12-23, uncommitted): Pixel Painters and AdLib-only S3M to MS-DOS
+
+26 more AdLib songs: fmf 11, ftf 8, as3m 7. The song file goes on the disk unchanged.
+
+- fmf and ftf: `build.sh` cuts the replayer out of `bbmp/adlib/ppf_cr.cpp` and compiles it into a new program, `public/dos/adlplay7.exe`. The exporter refuses files with the same layout checks as the replayer.
+- as3m is a normal S3M file, so it plays in `adlplay4.exe`, which did not change.
+- Per-tick check against native AdPlug (`verify.sh`): 26 of 26 songs, 0 writes differ, silent after the key. fmf and ftf ran for the whole song and the restart, as3m for 6,000 ticks.
+- DOSBox-X, 20 seconds, one song per type: electranoid - sb main.fmf 859 of 859 register changes, xatax - pellet.ftf 997 of 997, peloponnesos.as3m 598 of 598. ftf uses OPL3, so run `dosbox-check.py` with `OPLMODE=opl3`.
+- The other programs rebuild byte for byte, except `adlplay.exe` and `adlplay3.exe`. Both contain `hsc.cpp`, which another task changed at the same time (it now loads all 50 patterns, not 25). The rom20dos builds of these two were kept. Build and verify them again after that change lands.
+
+Not done: sig 4, lem 3, d01 and fmt 2 (`verify/ref-adl.cpp` already links their native players), dtl (needs a sample player).

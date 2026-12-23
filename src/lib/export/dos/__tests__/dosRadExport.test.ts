@@ -166,6 +166,40 @@ describe('packDosAdl', () => {
     }
   });
 
+  it('packs Pixel Painters songs for adlplay7.exe and refuses a damaged one', () => {
+    const text = { title: '', author: '' };
+    const player = new Uint8Array(readFileSync(resolve(root, 'public/dos/adlplay7.exe')));
+    for (const ext of ['fmf', 'ftf'] as const) {
+      const dir = resolve(root, `public/data/songs/ad-lib/Pixel Painters ${ext.toUpperCase()}/_unknown`);
+      const songs = readdirSync(dir).filter((f) => f.endsWith(`.${ext}`));
+      expect(songs.length).toBeGreaterThan(7);
+      expect(adlPlayerFile(ext)).toBe('adlplay7.exe');
+      for (const name of songs) {
+        const tune = new Uint8Array(readFileSync(resolve(dir, name)));
+        expect(adlTuneExt(name)).toBe(ext);
+        const out = packDosAdl(player, tune, ext, text);
+        expect(out.subarray(out.length - tune.length), name).toEqual(tune);
+        expect(() => packDosAdl(player, tune.subarray(0, tune.length - 1), ext, text), name).toThrow(/^Not a Pixel Painters/);
+      }
+    }
+  });
+
+  it('packs an .as3m song as the Scream Tracker 3 song it is', () => {
+    const text = { title: '', author: '' };
+    const player = new Uint8Array(readFileSync(resolve(root, 'public/dos/adlplay4.exe')));
+    const dir = resolve(root, 'public/data/songs/ad-lib/Screamtracker 3 AdLib');
+    const songs = readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.as3m'));
+    expect(songs).toHaveLength(7);
+    for (const name of songs) {
+      const tune = new Uint8Array(readFileSync(resolve(dir, name)));
+      const ext = adlTuneExt(name);
+      expect(ext).toBe('as3m');
+      expect(adlPlayerFile('as3m')).toBe('adlplay4.exe');
+      const out = packDosAdl(player, tune, 'as3m', text);
+      expect(String.fromCharCode(...out.subarray(out.length - tune.length - 4, out.length - tune.length)), name).toBe('s3m\0');
+    }
+  });
+
   it('puts the number of the open tune after a Westwood song, and refuses a Coktel Vision song', async () => {
     const { useFormatStore } = await import('@stores');
     const before = useFormatStore.getState();

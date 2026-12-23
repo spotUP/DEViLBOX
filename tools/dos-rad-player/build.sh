@@ -31,7 +31,7 @@ nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Oz -std=c++11
   -c "$here/a2mplay.cpp" -o "$out/a2mplay.o"
 node "$here/link-flat.mjs" "$out/a2mplay.o" "$root/public/dos/a2mplay.exe" --exe
 
-# HSC, LDS, D00, CMF, LAA and SCI (adlplay), ROL, EDL and IMF (adlplay2), the small tracker formats (adlplay3), KSM, XAD and S3M (adlplay4), PIS, MTR, PLX, Ultima 6, DTM, FMK and Herad (adlplay5), Westwood ADL (adlplay6), each a segment of its own: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
+# HSC, LDS, D00, CMF, LAA and SCI (adlplay), ROL, EDL and IMF (adlplay2), the small tracker formats (adlplay3), KSM, XAD and S3M (adlplay4), PIS, MTR, PLX, Ultima 6, DTM, FMK and Herad (adlplay5), Westwood ADL (adlplay6), FMF and FTF (adlplay7), each a segment of its own: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
 for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h cmf.cpp cmf.h cmfmcsop.cpp cmfmcsop.h mid.cpp mid.h mididata.h load_helper.h strnlen.h rol.cpp rol.h imf.cpp imf.h composer.cpp composer.h \
   protrack.cpp protrack.h amd.cpp amd.h sa2.cpp sa2.h dfm.cpp dfm.h cff.cpp cff.h mad.cpp mad.h bam.cpp bam.h mkj.cpp mkj.h xsm.cpp xsm.h \
   mtk.cpp mtk.h jbm.cpp jbm.h s3m.cpp s3m.h dmo.cpp dmo.h \
@@ -45,8 +45,10 @@ bbmp=$root/wasm/chip-players/adplug-wasm/bbmp
 cp "$bbmp/blast/blast.h" "$out/blast.h"
 sed -e '/^#include <setjmp.h>/d' -e 's/longjmp(s->env, 1)/badSong()/' -e 's/setjmp(s.env) != 0/0/' -e '/jmp_buf env;/d' \
   -e 's/^    struct state s; /    static struct state s; /' "$bbmp/blast/blast.c" > "$out/blast.inc"
-for f in adlplay adlplay2 adlplay3 adlplay4 adlplay5 adlplay6; do
-  case $f in adlplay) def= ;; adlplay2) def=-DROL_EDL ;; adlplay3) def=-DTRACKERS ;; adlplay4) def=-DKSM_XAD ;; adlplay5) def=-DMORE ;; *) def="-DMORE -DWESTWOOD" ;; esac
+# FMF and FTF: bbmp's ppf_cr.cpp without its command line program; a2mplay.cpp stands in for its common.h.
+{ sed -e '/^#include "common.h"/d' -e '/^int playPpfCr/,$d' "$bbmp/adlib/ppf_cr.cpp"; echo '}'; } > "$out/ppf.inc"
+for f in adlplay adlplay2 adlplay3 adlplay4 adlplay5 adlplay6 adlplay7; do
+  case $f in adlplay) def= ;; adlplay2) def=-DROL_EDL ;; adlplay3) def=-DTRACKERS ;; adlplay4) def=-DKSM_XAD ;; adlplay5) def=-DMORE ;; adlplay7) def=-DPIXEL ;; *) def="-DMORE -DWESTWOOD" ;; esac
   nice -n 19 clang++ -DADL $def -target i386-unknown-none-elf -m16 -march=i386 -Oz -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
   -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx \
   -fno-omit-frame-pointer -fdata-sections -w -nostdinc -isystem "$(clang -print-resource-dir)/include" -I"$here/shim" -I"$out" -I"$here" \

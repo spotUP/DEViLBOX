@@ -17,6 +17,7 @@
 // (insts.dat), a .sci tune (adlplay.exe) by the patch.003 of its game, both as the bank of a .rol is.
 // A sixth time with -DADL -DMORE (public/dos/adlplay5.exe) for .pis .mtr .plx .m .dtm .fmk, and the Herad songs (.sdb .agd .sqx .hsq .ha2).
 // A seventh time with -DADL -DMORE -DWESTWOOD (public/dos/adlplay6.exe) for Westwood .adl, which is past 64 KB with the others. An .adl file holds several tunes: the number of the one to play follows it as a bank of one byte.
+// An eighth time with -DADL -DPIXEL (public/dos/adlplay7.exe) for the Pixel Painters songs .fmf and .ftf, by bbmp's replayer.
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
@@ -203,6 +204,24 @@ namespace std { using ::memcmp; using ::memcpy; using ::strlen; }
 #include "hyp.cpp"
 #include "psi.cpp"
 #include "rat.cpp"
+#elif defined(PIXEL)
+// ppf.inc (cut out by build.sh) is bbmp's ppf_cr.cpp; this is what it uses of its common.h. The log is never on.
+#include <vector>
+#include "player.h"
+namespace adlib {
+struct Song {
+  virtual ~Song() {}
+  virtual bool tick() = 0;
+  virtual double hz() const = 0;
+};
+struct OplLog {
+  void write(int, int) {}
+  void line(const char *) {}
+  void tickStart() {}
+  void tickEnd(bool) {}
+};
+}
+#include "ppf.inc"
 #elif defined(WESTWOOD)
 #include "adl.cpp"
 #undef override
@@ -299,6 +318,33 @@ struct EdlPlayer : misc::GuardedD00 {
     rewind(0);
     return true;
   }
+};
+#endif
+
+#ifdef PIXEL
+// The app's CbbmpAdlibPlayer (bbmp_players.cpp) records these ticks at load and replays them; here they run live.
+struct PixelPlayer : CPlayer {
+  std::vector<uint8_t> file;
+  adlib::FmfLayout fmf;
+  adlib::FtfLayout ftf;
+  adlib::Song *song = 0;
+  bool isFmf = false;
+  explicit PixelPlayer(Copl *o) : CPlayer(o) {}
+  bool load(const std::string &, const CFileProvider &) override {
+    file = std::vector<uint8_t>(tuneStream.data, tuneStream.data + tuneStream.size);
+    isFmf = adlib::fmfLayout(file, fmf);
+    if (!isFmf && !adlib::ftfLayout(file, ftf)) return false;
+    rewind(0);
+    return true;
+  }
+  void rewind(int) override {
+    delete song;
+    if (isFmf) song = new adlib::Fmf(file, fmf, *opl, 0);
+    else song = new adlib::Ftf(file, ftf, *opl, 0);
+  }
+  bool update() override { return song->tick(); }
+  float getrefresh() override { return (float)song->hz(); }
+  std::string gettype() override { return std::string(); }
 };
 #endif
 
@@ -459,6 +505,12 @@ extern "C" void radMain() {
     default: player = new CxadhybridPlayer(opl);
   }
   // Flash songs tick 17.5 times a second, slower than the PC timer can: wait in periods of at most 1/60 s.
+  maxPeriod = 19886;
+#elif defined(PIXEL)
+  x87Single();
+  atEnd = true;
+  player = new PixelPlayer(opl);
+  // FTF ticks 16.4 times a second, slower than the PC timer can: wait in periods of at most 1/60 s.
   maxPeriod = 19886;
 #elif defined(WESTWOOD)
   player = new CadlPlayer(opl);

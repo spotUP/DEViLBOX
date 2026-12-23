@@ -1,6 +1,6 @@
 // Reference: the vendored AdPlug HSC, LDS, D00, CMF, LAA and ROL players, the small tracker players of adlplay3.exe and bbmp's EdLib player, logging every OPL write per tick plus the PIT divisor the
 // tick rate needs. CMF and LAA wait from event to event, ROL and EDL may tick slowly: each wait is split into timer periods of at most 1/60 s, and
-// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf|.pis|.mtr|.plx|.m|.dtm|.fmk|.sdb|.agd|.sqx|.hsq|.ha2|.adl> <ticks>
+// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf|.pis|.mtr|.plx|.m|.dtm|.fmk|.sdb|.agd|.sqx|.hsq|.ha2|.adl|.fmf|.ftf|.as3m> <ticks>
 // (a .rol takes the standard.bnk beside it, a .ksm the insts.dat, a .sci the patch.003 whose name starts with the same three letters)
 // An .adl holds several tunes: SUBSONG=<number> picks one; ticks "tune" prints the one the app opens (adplug_wasm.cpp chooseDefaultSubsong).
 #include <cstdio>
@@ -49,15 +49,6 @@ CAdPlugDatabase *CAdPlug::database = 0;
 // Zeroed blocks, as the DOS player's operator new: a field the player never sets reads the same on both sides.
 void *operator new(size_t n) { return calloc(1, n); }
 void operator delete(void *p) noexcept { free(p); }
-std::vector<unsigned char> bbmpReadAll(const CFileProvider &fp, const std::string &name) { // as in bbmp_players.cpp
-  std::vector<unsigned char> out;
-  binistream *f = fp.open(name);
-  if (!f) return out;
-  out.resize(CFileProvider::filesize(f));
-  f->readString((char *)out.data(), out.size());
-  fp.close(f);
-  return out;
-}
 static int tick;
 static bool quiet, keyOn;
 struct LogOpl : Copl {
@@ -108,7 +99,7 @@ static CPlayer *pickXad(const char *name, Copl *o) {
     default: return new CxadhybridPlayer(o);
   }
 }
-// The formats of adlplay3.exe to adlplay6.exe.
+// The formats of adlplay3.exe to adlplay7.exe.
 static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   auto is = [ext](const char *e) { return !strcasecmp(ext, e); };
   if (is("amd") || is("xms")) return new CamdLoader(o);
@@ -122,7 +113,7 @@ static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   if (is("xsm")) return new CxsmPlayer(o);
   if (is("mtk")) return new CmtkLoader(o);
   if (is("dmo")) return new CdmoLoader(o);
-  if (is("s3m")) return new Cs3mPlayer(o);
+  if (is("s3m") || is("as3m")) return new Cs3mPlayer(o);
   if (is("imf") || is("wlf")) return new CimfPlayer(o);
   if (is("ksm")) return new CksmPlayer(o);
   if (is("xad")) return pickXad(name, o);
@@ -134,13 +125,14 @@ static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   if (is("fmk")) return new CfmkPlayer(o);
   if (is("sdb") || is("agd") || is("sqx") || is("hsq") || is("ha2")) return new CheradPlayer(o);
   if (is("adl")) return new CadlPlayer(o);
+  if (is("fmf") || is("ftf")) return bbmpAdlibFactory(o);
   return 0;
 }
 int main(int c, char **v) {
   LogOpl opl;
   CProvider_Filesystem fp;
   const char *ext = strrchr(v[1], '.') + 1;
-  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk");
+  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk"), pixel = !strcasecmp(ext, "fmf") || !strcasecmp(ext, "ftf");
   quiet = !strcmp(v[2], "tune");
   CPlayer *tracker = pickTracker(v[1], ext, &opl);
   CPlayer *p = tracker ? tracker : rol ? new CrolPlayer(&opl) : edl ? bbmpEdlFactory(&opl) : (*ext | 32) == 'h' ? (CPlayer *)new ChscPlayer(&opl) : laa ? new CmidPlayer(&opl) : cmf ? pickCmf(v[1], &opl) : (*ext | 32) == 'l' ? (CPlayer *)new CldsPlayer(&opl) : new Cd00Player(&opl);
@@ -151,7 +143,7 @@ int main(int c, char **v) {
   int ticks = atoi(v[2]); unsigned last = 0, left = 0, wait = 17045, parts = 0, most = tracker || laa || cmf || rol || edl ? 19886 : 65536;
   for (tick = 0; tick <= ticks; tick++) {
     if (!left) {
-      if (tick && !p->update() && (laa || rol || fmk)) {
+      if (tick && !p->update() && (laa || rol || fmk || pixel)) {
         for (int i = 0; i < 9; i++) opl.write(0xB0 + i, 0);
         opl.write(0xBD, 0);
         p->rewind(0);

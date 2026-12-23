@@ -4,7 +4,7 @@
 DOSBox-X records its OPL port writes (DX-CAPTURE /O, a DRO v2 file); ref-adl (built by verify.sh) logs AdPlug's writes per tick.
 A DRO file starts at the first key-on with the register state so far, and leaves out writes that change nothing.
 Both sides are reduced to that: the state at the first key-on, then every change in order, with its time.
-usage: dosbox-check.py <dir with ref-adl> <seconds> <song>...   (OPL2 songs of adlplay*.exe)
+usage: dosbox-check.py <dir with ref-adl> <seconds> <song>...   (OPL2 songs of adlplay*.exe; OPLMODE=opl3 for songs that use an OPL3 card, such as .ftf)
 """
 import os, struct, subprocess, sys, tempfile
 
@@ -60,7 +60,7 @@ def main():
             env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
             log = subprocess.run(["nice", "-n", "19", "dosbox-x", "-defaultconf", "-fastlaunch", "-exit", "-time-limit", str(int(seconds * 3 + 60)),
                 "-set", "dosbox captures=" + d, "-set", "cpu cputype=486", "-set", "cpu core=normal", "-set", "cpu cycles=fixed 30000",
-                "-set", "sblaster oplmode=opl2", "-c", "mount c " + d, "-c", "c:", "-c", "autotype -w 30 -p 10 " + ", " * max(0, int(seconds / 10) - 1) + "esc",  # -w stops at 30 s, a comma waits 10 s more
+                "-set", "sblaster oplmode=" + os.environ.get("OPLMODE", "opl2"), "-c", "mount c " + d, "-c", "c:", "-c", "autotype -w 30 -p 10 " + ", " * max(0, int(seconds / 10) - 1) + "esc",  # -w stops at 30 s, a comma waits 10 s more
                 "-c", "dx-capture /o /-d T.EXE > OUT.TXT", "-c", "exit"], env=env, cwd=d, capture_output=True, text=True, timeout=seconds * 4 + 90)
             files = [f for f in os.listdir(d) if f.lower().endswith(".dro")]
             if not files:
