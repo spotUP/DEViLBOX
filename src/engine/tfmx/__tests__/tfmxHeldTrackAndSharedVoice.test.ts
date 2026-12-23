@@ -68,8 +68,8 @@ describe('TFMX grid cells against the decoder', () => {
     expect(twice).toEqual([]);
   });
 
-  it.skipIf(!has('monkey island'))('monkey island: channels 3 and 4 need no second text column, 1 and 2 (commands too close) do', () => {
+  it.skipIf(!has('monkey island'))('monkey island: every channel shows one note column, also where commands play close together (1 and 2)', () => {
     const { song } = load('monkey island');
-    for (const pattern of song.patterns) expect(pattern.channels.slice(0, 4).map((c) => c.textLanes ?? 1)).toEqual([2, 2, 1, 1]);
+    for (const pattern of song.patterns) expect(pattern.channels.slice(0, 4).map((c) => c.textLanes ?? 1)).toEqual([1, 1, 1, 1]);
   });
 });

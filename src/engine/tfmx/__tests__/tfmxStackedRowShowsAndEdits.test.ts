@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
 import { TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP } from '@/types/tfmxNative';
+import { tfmxCommandDelay } from '@/engine/tfmx/tfmxPlayPosition';
 import type { TrackerCell } from '@/types';
 
 const SLOTS = [['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3'], ['effTyp4', 'eff4'], ['effTyp5', 'eff5'], ['effTyp6', 'eff6'], ['effTyp7', 'eff7'], ['effTyp8', 'eff8']] as const;
@@ -32,13 +33,10 @@ describe.each(['mdat.hbtitle', 'mdat.turrican_bonus', 'mdat.rocknroll'])('TFMX s
   // A row is the song's step (owner 2026-12-17) and can hold several ticks: the note column is the note that sounds
   // on the row's first tick group (the last note of the commands with the first command's delay). Every other note,
   // of that tick or a later one, shows as K/M/L.
-  const delayOf = (p: number, offset: number): number => {
-    const d = song.tfmxNative!.gridDelays?.[p] ?? [];
-    for (let i = 0; i < d.length; i += 3) if (d[i] === offset) return d[i + 1];
-    return 0;
-  };
-  const soundingOf = (r: { p: number; offsets: number[] }): number | undefined =>
-    r.offsets.filter((o) => buf[o] < 0xF0 && delayOf(r.p, o) === delayOf(r.p, r.offsets[0])).at(-1);
+  const delayOf = (r: { p: number; ch: number; row: number }, offset: number): number =>
+    tfmxCommandDelay(song.tfmxNative!.gridDelays?.[r.p], offset, r.ch, song.tfmxNative!.gridDelayRows?.[r.p], r.row);
+  const soundingOf = (r: { p: number; ch: number; row: number; offsets: number[] }): number | undefined =>
+    r.offsets.filter((o) => buf[o] < 0xF0 && delayOf(r, o) === delayOf(r, r.offsets[0])).at(-1);
   const cellOf = (r: { p: number; ch: number; row: number }): TrackerCell => song.patterns[r.p].channels[r.ch].rows[r.row];
   const written = (r: { p: number; ch: number; row: number }, cell: TrackerCell): Uint8Array => {
     const out = buf.slice();

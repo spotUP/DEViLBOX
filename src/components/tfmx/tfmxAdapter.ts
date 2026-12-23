@@ -394,7 +394,10 @@ export function tfmxDescribeCell(cell: object | undefined, slot: number): Effect
   if (typ === TFMX_NOTE_EFFTYP) return { command: `K${hex(val)}`, name: 'Second note', meaning: 'A second note of this voice on the same tick.', value: `Note index ${val}` };
   if (typ === TFMX_MACRO_EFFTYP) return { command: `M${hex(val)}`, name: 'Second note macro', meaning: 'The macro of the second note.', value: `Macro ${val}` };
   if (typ === TFMX_VOLUME_EFFTYP) return { command: `L${hex(val)}`, name: 'Second note volume', meaning: 'The relative volume of the second note.', value: `Volume ${val}` };
-  if (typ === TFMX_DELAY_EFFTYP) return { command: `T${hex(val)}`, name: 'Delay', meaning: 'The commands from this column on play this many ticks after the row starts. Editing it moves them.', value: `${val} ticks` };
+  if (typ === TFMX_DELAY_EFFTYP) {
+    const ticks = val << 24 >> 24; // a signed byte
+    return { command: `T${hex(val)}`, name: 'Delay', meaning: 'The commands from this column on play this many ticks after the row starts, or before it (FF is 1 tick before). Editing it moves them.', value: ticks < 0 ? `${-ticks} ticks before` : `${ticks} ticks` };
+  }
   if (typ === TFMX_KEYUP_EFFTYP) return { command: `U${hex(val)}`, name: 'Key-up (F5)', meaning: 'A key-up of this voice on the same tick as the row\'s note.', value: 'None' };
   if (hasNote && slot === 0 && typ === 0x0F) return { command, name: 'Note with wait ($80-$BF)', meaning: 'Plays the note, then waits before the next pattern step.', value: `Wait ${val} jiffies` };
   if (hasNote && slot === 0 && typ === 0x03) return { command, name: 'Portamento note ($C0-$EF)', meaning: 'Slides from the current pitch to this note.', value: `Speed ${val}` };

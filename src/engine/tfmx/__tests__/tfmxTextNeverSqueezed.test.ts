@@ -3,9 +3,11 @@
  *
  * Owner report (2026-12-20): "some note text are squished". A row shorter than one row unit was drawn as low as
  * it lasted, down to half a row, with its glyphs scaled (24.7 % of the command rows of the local songs). Owner
- * choice (draft tfmx-c): text at the exact tick, always full height; a command closer than one row height to the
- * text before it in its column goes to the channel's next text column (src/lib/tracker/rowHeights.ts
- * placeTextLanes, ChannelData.rowLanes / textLanes).
+ * choice (draft tfmx-c): text at the exact tick, always full height.
+ *
+ * Owner order (2026-12-23): "tfmx songs should not show two note rows per channel". A command closer than one row
+ * height to the text before it went to a second text column of the channel (430 of 1184 channels, 145 of 148 songs).
+ * It now joins that row, behind a delay column (T) that gives its exact tick (TFMXParser placeTFMXRows).
  *
  * Every local TFMX song goes through the app's load route (parseModuleToSong). Asked of each:
  *  - every command the song walk plays (tfmxSongWalk, the time axis) is in the grid, and no cell holds a
@@ -13,7 +15,7 @@
  *  - every row is at its exact tick;
  *  - no two texts of one text column are closer than one row height, across step borders and the song's
  *    wrap too, as the renderer draws them (the pattern before and after in pattern order);
- *  - a channel has the same count of text columns in every pattern;
+ *  - every channel shows one text column, and a command off its row's tick has its delay in the cell;
  *  - a click on a text finds its row, and the rows the arrow keys step through are in time order;
  *  - a text column draws every effect column its rows use (no command is cut off), and it is the same width in
  *    every pattern.
@@ -43,6 +45,8 @@ import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
 import { placeTextLanes, rowAtUnits, rowTop, rowsHeight, textLaneLeft, textLanesWidth, TEXT_LANE_GAP } from '@/lib/tracker/rowHeights';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { CHANNEL_PAD, fitChannelScale } from '@/components/tracker/channelLayout';
+import { parseTFMXFile } from '@/lib/import/formats/TFMXParser';
+import { TFMX_DELAY_EFFTYP } from '@/types/tfmxNative';
 import type { TrackerCell } from '@/types/tracker';
 
 /** Effect columns a cell uses: its last slot with a command, counted from 1. */
@@ -63,7 +67,7 @@ const check = async (name: string) => {
   const buffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   const song = await parseModuleToSong(new File([mdat], `mdat.${name}`), undefined, undefined, undefined, new Map([[`smpl.${name}`, buffer(smpl)]]));
   const native = song.tfmxNative!, layout = song.uadePatternLayout!, unit = native.gridTicksPerRow!;
-  const result = { rows: 0, commands: 0, twice: 0, missing: 0, offTick: 0, close: 0, width: 0, click: 0, order: 0, cut: 0, hidden: 0, wider: 0, lanes: 1, px: 0, pxBefore: 0, pxPerSecond: 0 };
+  const result = { rows: 0, commands: 0, twice: 0, missing: 0, offTick: 0, close: 0, width: 0, click: 0, order: 0, cut: 0, hidden: native.gridHiddenStacks ?? 0, unshown: 0, wider: 0, lanes: 1, px: 0, pxBefore: 0, pxPerSecond: 0 };
 
   // Commands: file offsets per cell (the first, then the stacked ones).
   const shown = new Set<number>();
@@ -82,6 +86,12 @@ const check = async (name: string) => {
     });
     const stacked = native.gridStackOffsets?.[p] ?? [];
     for (let i = 0; i < stacked.length; i += 3) add(p, stacked[i + 1], stacked[i + 2], stacked[i]);
+    const delays = native.gridDelays?.[p] ?? [];
+    for (let i = 0; i < delays.length; i += 3) {
+      const cell = pattern.channels[delays[i + 2]].rows[native.gridDelayRows![p][i / 3]] as unknown as Record<string, number | undefined>;
+      const signs = [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => cell[n === 1 ? 'effTyp' : `effTyp${n}`] === TFMX_DELAY_EFFTYP).map((n) => cell[n === 1 ? 'eff' : `eff${n}`]);
+      if (!signs.includes(delays[i + 1] & 0xFF)) result.unshown++;
+    }
   });
   for (const event of walkTfmxSong(new Uint8Array(mdat), native).events) if (!shown.has(event.offset)) result.missing++;
 
@@ -111,7 +121,8 @@ const check = async (name: string) => {
       if (JSON.stringify(channel.laneEffectCols) !== JSON.stringify(laneCols) || (channel.channelMeta?.effectCols ?? 1) !== cols) result.width++;
       for (let row = 0; row < rows; row++) {
         result.rows++;
-        if (tops ? tops[row] !== ticks[row] / unit : ticks[row] !== row * unit) result.offTick++;
+        // A row unit below one tick (oxxonians: 0.5) draws a row inside its own tick, not always at its start.
+        if (tops ? (unit < 1 ? Math.floor(tops[row] * unit + 1e-9) !== ticks[row] : tops[row] !== ticks[row] / unit) : ticks[row] !== row * unit) result.offTick++;
         if (row > 0 && ticks[row] < ticks[row - 1]) result.order++;
         const lane = channel.rowLanes?.[row] ?? 0;
         // Not drawn: only an empty first row of a step, for which no text column has room (placeTextLanes).
@@ -140,14 +151,14 @@ const check = async (name: string) => {
 describe.skipIf(NAMES.length === 0)('TFMX text is never squeezed', { timeout: 900000 }, () => {
   it(`all ${NAMES.length} local songs: every command once, at its tick, a full row height clear of the text before it`, async () => {
     const bad: string[] = [];
-    const total = { songs: 0, rows: 0, commands: 0, close: 0, closeSongs: 0, missing: 0, twice: 0, twoLanes: 0, widest: 0 };
+    const total = { songs: 0, rows: 0, commands: 0, close: 0, closeSongs: 0, missing: 0, twice: 0, widest: 0 };
     const px: number[] = [], pxBefore: number[] = [], owner: Record<string, unknown> = {};
     for (const name of NAMES) {
       let r: Awaited<ReturnType<typeof check>>;
       try { r = await check(name); } catch (error) { bad.push(`${name}: load failed: ${String(error)}`); continue; }
       total.songs++; total.rows += r.rows; total.commands += r.commands; total.close += r.close; total.missing += r.missing; total.twice += r.twice;
       if (r.close) total.closeSongs++;
-      if (r.lanes <= 2) total.twoLanes++;
+      if (r.lanes > 1) bad.push(`${name}: ${r.lanes} note columns in one channel`);
       total.widest = Math.max(total.widest, r.lanes);
       // twice and missing are counted over all songs below: they do not come from the text layout.
       const { rows: _rows, commands: _commands, lanes: _lanes, twice: _twice, missing: _missing, px: songPx, pxBefore: songPxBefore, pxPerSecond, ...faults } = r;
@@ -176,6 +187,29 @@ describe.skipIf(NAMES.length === 0)('TFMX text is never squeezed', { timeout: 90
   it('the renderer never scales a glyph', () => {
     const source = readFileSync(resolve(import.meta.dirname, '../../renderer/TrackerGLRenderer.ts'), 'utf8');
     expect(source).not.toMatch(/glyphScale/);
+  });
+});
+
+describe('one note column in the densest songs', () => {
+  // Songs of a file other than its first: 4 tracks on one voice (race), a dense step start (level 1), short steps (loader).
+  it.skipIf(NAMES.length !== 148).each([['masterblazer race', 3], ['turrican 3 level 1', 1], ['turrican 3 loader', 1], ['acieed1', 1]])('mdat.%s, song %i', (name, songNumber) => {
+    const mdat = readFileSync(`${SONGS}/mdat.${name}`);
+    const parsed = parseTFMXFile(new Uint8Array(mdat).slice().buffer as ArrayBuffer, `mdat.${name}`, songNumber);
+    expect(parsed.tfmxNative!.gridHiddenStacks).toBe(0);
+    parsed.patterns[0].channels.forEach((_, ch) => {
+      let base = 0, last = -Infinity;
+      for (const { channels } of parsed.patterns) {
+        const { rowTops, rowLanes, ownRows, textLanes } = channels[ch];
+        expect(textLanes ?? 1).toBe(1);
+        for (let row = 0; row < ownRows!; row++) {
+          if ((rowLanes?.[row] ?? 0) < 0) continue;
+          const y = base + rowTop(rowTops, row);
+          expect(y - last, `channel ${ch + 1} row ${row}`).toBeGreaterThanOrEqual(1 - 1e-9);
+          last = y;
+        }
+        base += rowsHeight(rowTops, ownRows!);
+      }
+    });
   });
 });
 

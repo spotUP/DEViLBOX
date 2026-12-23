@@ -52,7 +52,7 @@ import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { insertTFMXCommand } from '@/lib/export/tfmxInsertNote';
 import { placeTextLanes, rowTopsFromTicks } from '@/lib/tracker/rowHeights';
 import { walkTfmxSong } from '@/lib/tfmx/tfmxSongWalk';
-import { tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
+import { TFMX_ROW_JIFFIES, tfmxJiffiesPerTick, tfmxRulerUnit } from '@/lib/tfmx/tfmxTimeAxis';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -204,7 +204,7 @@ interface TFMXStackEntry {
    *  [note, macro, volume], or a key-up's one column. Empty for the primary command. */
   shown: number[];
   primary: boolean;
-  /** Pattern ticks after the row's own tick this command plays at (0 on songs whose waits share a step). */
+  /** Pattern ticks after the row's own tick this command plays at (0 for most; below 0: before it, placeTFMXRows). */
   delay: number;
   /** Effect column of the delay this command's tick group starts with (-1: none, delay 0 or not the group's first). */
   delaySlot: number;
@@ -243,8 +243,8 @@ function stackTFMXCommands(cmds: readonly DecodedTFMXCommand[], delays: readonly
     const delay = delays[i] ?? 0;
     let delaySlot = -1;
     if (delay !== (i ? delays[i - 1] ?? 0 : 0)) {
-      if (used < EFFECT_SLOTS.length) {
-        Object.assign(cell, { [EFFECT_SLOTS[used][0]]: TFMX_DELAY_EFFTYP, [EFFECT_SLOTS[used][1]]: delay });
+      if (used < EFFECT_SLOTS.length && delay >= -128 && delay <= 127) {
+        Object.assign(cell, { [EFFECT_SLOTS[used][0]]: TFMX_DELAY_EFFTYP, [EFFECT_SLOTS[used][1]]: delay & 0xFF });
         delaySlot = used++;
       } else overflow = true;
     }
@@ -270,6 +270,82 @@ function stackTFMXCommands(cmds: readonly DecodedTFMXCommand[], delays: readonly
     return { fileOffset: cmd.fileOffset, cell: cmd.cell, slots, shown, primary: i === primary, delay, delaySlot, moveFrom: -1, moveTo: -1 };
   });
   return { cell, entries, used, overflow };
+}
+
+/** A command of one grid column on the song's running tick count, and its grid pattern. */
+interface TFMXColumnCommand { cmd: DecodedTFMXCommand; at: number; pattern: number }
+
+/** A row that holds commands: its own tick in the step, and the tick it is drawn at (they differ only when a row unit is below one tick). */
+interface TFMXPlacedRow { tick: number; top: number; cmds: DecodedTFMXCommand[]; delays: number[] }
+
+type TFMXRowMode = 'exact' | 'late' | 'any';
+
+/**
+ * The rows of one grid column (a Paula voice) over the whole song, so that it needs one text column only (owner
+ * 2026-12-23): no two texts are closer than one row height (`unit` ticks), also over a step border and the song's
+ * wrap. `cmds` is in play order, `starts` the running tick each grid pattern starts on, `total` the song's length.
+ * A row sits on the tick of its first command. A command too close to the text before it joins that row, behind a
+ * delay column that gives its exact tick (stackTFMXCommands). A row that would come too close to the text after it,
+ * or holds more than the effect columns, starts earlier and says so with a delay too.
+ * Where the commands of a step do not fit that way, `late` lets as few as needed sit in a row after their tick, with
+ * a delay below 0. Returns [first command, running tick] per row, or null when the commands do not fit. `any` always
+ * fits: it lets a row hold more than a cell shows (counted as `overflow`).
+ */
+function placeTFMXRows(cmds: readonly TFMXColumnCommand[], starts: readonly number[], total: number, unit: number, mode: TFMXRowMode): [number, number][] | null {
+  const n = cmds.length;
+  if (n === 0) return [];
+  // Two passes of a short loop are the same bytes: in one cell, an edit of one would be undone by the other.
+  const fits = (from: number, to: number, row: number): boolean => mode === 'any' ||
+    new Set(cmds.slice(from, to).map((c) => c.cmd.fileOffset)).size === to - from && !stackTFMXCommands(cmds.slice(from, to).map((c) => c.cmd), cmds.slice(from, to).map((c) => c.at - row)).overflow;
+  // The latest tick a row that starts with command i can sit on, so that all commands after it still have room.
+  const latest: number[] = [];
+  const lateAllowed = new Set<number>();
+  const solve = (end: number, from: number): number => {
+    latest[n] = end;
+    for (let i = from; i >= 0; i--) {
+      const { at, pattern } = cmds[i];
+      const wanted = lateAllowed.has(i) ? at + unit : at;
+      latest[i] = -Infinity;
+      for (let next = i + 1; next <= n && cmds[next - 1].pattern === pattern && latest[i] < wanted; next++) {
+        if (!fits(i, next, at)) break;
+        const row = Math.min(wanted, latest[next] - unit);
+        if (row >= starts[pattern] && row > latest[i] && fits(i, next, row)) latest[i] = row;
+      }
+      if (latest[i] === -Infinity) return i;
+    }
+    return -1;
+  };
+  let wrap = total + cmds[0].at, from = n - 1;
+  for (;;) {
+    const stuck = solve(wrap, from);
+    from = n - 1;
+    if (stuck >= 0) {
+      // One more command of the step may come after its tick: the first that shares its tick with the one before it,
+      // else the first of the others. None left: no room.
+      const step = cmds.map((_, i) => i).filter((i) => i > stuck && cmds[i].pattern === cmds[stuck].pattern && !lateAllowed.has(i));
+      const more = step.find((i) => cmds[i].at === cmds[i - 1].at) ?? step[0];
+      if (mode !== 'late' || more === undefined) return null;
+      lateAllowed.add(more);
+      from = more; // the commands after it keep their place
+    } else if (total + latest[0] < wrap) wrap = total + latest[0]; // the first row moved up: the last ones keep clear of it
+    else break;
+  }
+  const rows: [number, number][] = [];
+  for (let i = 0; i < n;) {
+    const row = latest[i];
+    rows.push([i, row]);
+    // The next row starts as early as it can, so few commands need a delay; a tick is split only when it must be.
+    let split = n;
+    for (let next = i + 1; next <= n; next++) {
+      if (latest[next] - unit >= row && fits(i, next, row)) {
+        split = next;
+        if (next === n || cmds[next].at !== cmds[next - 1].at || cmds[next].pattern !== cmds[next - 1].pattern) break;
+      }
+      if (next === n || cmds[next].pattern !== cmds[i].pattern) break;
+    }
+    i = split;
+  }
+  return rows;
 }
 
 /**
@@ -754,10 +830,10 @@ export function parseTFMXFile(
   }
   // TFMXNativeData.gridDelays of one grid pattern: flat [fileOffset, delay, column, ...] of the commands off their row's tick.
   const stackDelays = (stacks: ReadonlyMap<number, TFMXStackEntry[]>): number[] =>
-    [...stacks].flatMap(([key, entries]) => entries.filter((e) => e.delay > 0).flatMap((e) => [e.fileOffset, e.delay, key % NUM_CHANNELS]));
+    [...stacks].flatMap(([key, entries]) => entries.filter((e) => e.delay !== 0).flatMap((e) => [e.fileOffset, e.delay, key % NUM_CHANNELS]));
   // TFMXNativeData.gridDelayRows: the row of each stackDelays entry, in the same order.
   const stackDelayRows = (stacks: ReadonlyMap<number, TFMXStackEntry[]>): number[] =>
-    [...stacks].flatMap(([key, entries]) => entries.filter((e) => e.delay > 0).map(() => Math.floor(key / NUM_CHANNELS)));
+    [...stacks].flatMap(([key, entries]) => entries.filter((e) => e.delay !== 0).map(() => Math.floor(key / NUM_CHANNELS)));
   const stepLayouts: StepLayout[] = []; // by grid pattern; empty steps have none
   const loopCopies = new WeakSet<DecodedTFMXCommand>(); // commands laid out again by a later loop pass
   const commandAt = new Map<number, DecodedTFMXCommand>(); // file offset -> its decoded command
@@ -765,75 +841,62 @@ export function parseTFMXFile(
   // One ruler row in pattern ticks, the same in every column of every step (owner 2026-12-20, one time axis): the
   // most used wait of the commands the song plays (tfmxTimeAxis.ts). Read from the song's bytes alone.
   const walk = walkTfmxSong(buf, { tracksteps: nativeTracksteps, patternPointers, firstStep, lastStep, songTempos, activeSubsong: clampedSong });
-  const ticksPerRow = tfmxRulerUnit(walk);
+  let ticksPerRow = tfmxRulerUnit(walk);
   // Where each track is in its pattern when the song first comes to a step. An EFFE 1 line plays steps again and a
   // held track plays on through every pass, so the steps' own lengths added up in file order fall short of it.
   // shortcut: one grid pattern per step shows the first pass, a held track's commands of later passes are not shown, upgrade when a step has a grid pattern per pass
   const playedAt = new Map<number, number[]>();
   for (const visit of walk.visits) if (!playedAt.has(visit.step)) playedAt.set(visit.step, visit.played);
   // The rows of one step, column by column, on one time axis (owner 2026-12-20). Every column has a row on each
-  // ruler line (every `unit` ticks from the step's start), and a row on every tick it runs commands, at that exact
-  // tick, so no command needs a delay and none is moved to a ruler line. A row's text is drawn at its tick, at
-  // full height (rowHeights.ts), so a tick is the same height in every column. An empty ruler row is left out
-  // where its text would lie on other text: within one row of a command of the column, or less than one row
-  // before the step's end (the next step's first row); the row on tick 0 always stays, the column's time starts
-  // there. Columns differ in row count: the pattern is as
-  // long as its longest column, the others are padded with empty cells past their own end (channelTicks holds a
-  // column's own rows only).
-  const layoutRows = ({ voiceTicks, stepLen }: StepLayout, unit: number) => {
+  // ruler line (every `unit` ticks from the step's start), and the rows of its commands (`placed`, placeTFMXRows). A
+  // row's text is drawn at its tick, at full height (rowHeights.ts), so a tick is the same height in every column.
+  // An empty ruler row is left out where its text would lie on other text: within one row of a command row of the
+  // column, or less than one row before the step's end (the next step's first row), and on the tick of a command that
+  // shows in the row above; the row on tick 0 always stays, the column's time starts there. Columns differ in row
+  // count: the pattern is as long as its longest column, the others are padded with empty cells past their own end
+  // (channelTicks holds a column's own rows only).
+  const layoutRows = ({ stepLen, waitBefore }: StepLayout, placed: readonly TFMXPlacedRow[][], unit: number) => {
     const channelRows: TrackerCell[][] = Array.from({ length: NUM_CHANNELS }, () => []);
     const offsetMap: (number | -1)[][] = Array.from({ length: NUM_CHANNELS }, () => []);
     const channelTicks: number[][] = [];
+    const channelTops: number[][] = [];
     const channelUsed: number[][] = Array.from({ length: NUM_CHANNELS }, () => []); // effect columns each own row uses
     const stacks = new Map<number, TFMXStackEntry[]>();
     const stackOffsets: number[] = [];
     const repeats: number[] = []; // flat [row, column, ...]: cells that hold only later loop passes of their commands
-    let used = 0, overflow = 0;
+    let overflow = 0;
     for (let ch = 0; ch < NUM_CHANNELS; ch++) {
-      const byTick = voiceTicks[ch];
-      const events = [...byTick.keys()].sort((a, b) => a - b);
       // Rows run to the step's end, not only to the column's last command: a track that loops, or waits on its
       // last command, plays on past it (owner 2026-12-18, mdat.hbtitle step 4: the grid stopped, then jumped).
-      const marks = new Set(events.filter((tick) => tick < stepLen));
-      for (let tick = 0; tick < stepLen; tick += unit) {
-        if (tick === 0 || (tick + unit <= stepLen && !events.some((at) => Math.abs(at - tick) < unit))) marks.add(tick);
+      const rows = [...placed[ch]];
+      const busy = new Set(placed[ch].flatMap(({ tick, delays }) => delays.map((delay) => tick + delay)));
+      for (let tick = 0; tick < stepLen || tick === 0; tick += Math.max(1, unit)) {
+        if (tick === 0 ? !placed[ch].some((row) => row.top === 0)
+          : tick + unit <= stepLen && !busy.has(tick) && !placed[ch].some((row) => Math.abs(row.top - tick) < unit)) rows.push({ tick, top: tick, cmds: [], delays: [] });
       }
-      const ticks = [...marks].sort((a, b) => a - b);
-      // Commands the decoder still runs on the tick the step ends (a track before the ending one): rows of no length.
-      for (const tick of events) if (tick >= stepLen) ticks.push(tick);
-      // A tick with more commands than one cell's effect columns hold takes further rows of no length on the
-      // same tick, so no command is hidden.
-      const rowTicksOfChannel: number[] = [];
-      for (const tick of ticks) {
-        const groups: DecodedTFMXCommand[][] = [[]];
-        for (const cmd of byTick.get(tick) ?? []) {
-          const group = groups[groups.length - 1];
-          // A command is in a cell once: a loop of no length reads it again, and two tracks can play one pattern on
-          // one voice (mdat.oxxonians step 47, tracks 0 and 4). Both are the same bytes of the file.
-          if (group.some((c) => c.fileOffset === cmd.fileOffset)) continue;
-          if (group.length && stackTFMXCommands([...group, cmd]).overflow) groups.push([cmd]);
-          else group.push(cmd);
+      rows.sort((a, b) => a.top - b.top);
+      rows.forEach(({ cmds, delays }, row) => {
+        offsetMap[ch].push(cmds.length ? cmds[0].fileOffset : -1);
+        if (cmds.length && cmds.every((cmd) => loopCopies.has(cmd))) repeats.push(row, ch);
+        if (cmds.length < 2 && !delays[0]) {
+          channelRows[ch].push(cmds.length ? cmds[0].cell : emptyTFMXCell());
+          channelUsed[ch].push(usedEffectSlots(channelRows[ch][row]));
+          return;
         }
-        for (const cmds of groups) {
-          const row = rowTicksOfChannel.length;
-          rowTicksOfChannel.push(tick);
-          offsetMap[ch].push(cmds.length ? cmds[0].fileOffset : -1);
-          if (cmds.length && cmds.every((cmd) => loopCopies.has(cmd))) repeats.push(row, ch);
-          if (cmds.length < 2) {
-            channelRows[ch].push(cmds.length ? cmds[0].cell : emptyTFMXCell());
-            channelUsed[ch].push(usedEffectSlots(channelRows[ch][row]));
-            continue;
-          }
-          const stacked = stackTFMXCommands(cmds);
-          channelRows[ch].push(stacked.cell);
-          channelUsed[ch].push(Math.max(stacked.used, usedEffectSlots(stacked.cell)));
-          stacks.set(row * NUM_CHANNELS + ch, stacked.entries);
-          for (const cmd of cmds.slice(1)) stackOffsets.push(cmd.fileOffset, ch, row);
-          used = Math.max(used, stacked.used);
-          if (stacked.overflow) overflow++;
-        }
-      }
-      channelTicks.push(rowTicksOfChannel);
+        const stacked = stackTFMXCommands(cmds, delays);
+        stacked.entries.forEach((entry, i) => {
+          if (entry.delaySlot < 0) return;
+          entry.moveFrom = waitBefore.get(entry.fileOffset) ?? -1;
+          entry.moveTo = cmds.find((cmd, j) => j >= i && delays[j] === delays[i] && tfmxCommandTicks(buf, cmd.fileOffset) > 0)?.fileOffset ?? -1;
+        });
+        channelRows[ch].push(stacked.cell);
+        channelUsed[ch].push(Math.max(stacked.used, usedEffectSlots(stacked.cell)));
+        stacks.set(row * NUM_CHANNELS + ch, stacked.entries);
+        for (const cmd of cmds.slice(1)) stackOffsets.push(cmd.fileOffset, ch, row);
+        if (stacked.overflow) overflow++;
+      });
+      channelTicks.push(rows.map((row) => row.tick));
+      channelTops.push(rows.map((row) => row.top));
     }
     const length = Math.max(1, ...channelTicks.map((ticks) => ticks.length));
     for (let ch = 0; ch < NUM_CHANNELS; ch++) while (channelRows[ch].length < length) {
@@ -845,7 +908,7 @@ export function parseTFMXFile(
     // Decoder time of each row: commands sit on the tick the decoder reads them (loop passes unrolled), so a row's
     // tick is its decoder tick; the step ends on the first F0 any track reaches.
     const decoderTicks = rowTicks.map((tick) => Math.min(stepLen, tick));
-    return { channelRows, offsetMap, rowTicks, channelTicks, channelUsed, stacks, stackOffsets, decoderTicks, repeats, used, overflow };
+    return { channelRows, offsetMap, rowTicks, channelTicks, channelTops, channelUsed, stacks, stackOffsets, decoderTicks, repeats, overflow };
   };
 
   const pushGridPattern = (channelRows: TrackerCell[][]): void => {
@@ -1036,34 +1099,68 @@ export function parseTFMXFile(
     const stepLen = endTrack >= 0 ? endTick : (endless ? lastFirst : lastTick) + 1;
     const layout: StepLayout = { voiceTicks, lastTick, timings, stepLen, waitBefore, endTick, endTrack, columns };
     stepLayouts[trackerPatterns.length] = layout;
-    const rows = layoutRows(layout, ticksPerRow);
-    gridRowTicks.push(rows.rowTicks);
-    rowDecoderTicks.push(rows.decoderTicks);
-    stepTicks.push(stepLen);
-    gridChannelRowTicks.push(rows.channelTicks);
-    channelOffsetMaps.push(rows.offsetMap);
-    gridStacks.push(rows.stacks);
-    gridStackOffsets.push(rows.stackOffsets);
-    gridRepeats.push(rows.repeats);
-    gridSteps.push(stepIdx);
-    stepJiffiesPerTick.push(((walkSpeed + 1) * 50) / walkRateHz);
-
-    pushGridPattern(rows.channelRows);
+    // Its rows are laid out below, when the whole song is known.
+    pushEmptyStep(stepIdx, stepLen);
   }
 
   // Ensure at least one pattern
   if (trackerPatterns.length === 0) pushEmptyStep(-1, 1);
 
+  // The rows of every column over the whole song (placeTFMXRows). A step that takes no time is drawn one row high.
+  const placeRows = (unit: number, mode: TFMXRowMode) => {
+    const starts: number[] = [];
+    let total = 0;
+    trackerPatterns.forEach((_, p) => { starts.push(total); total += stepLayouts[p] && stepTicks[p] || unit; });
+    const placed: TFMXPlacedRow[][][] = trackerPatterns.map(() => Array.from({ length: NUM_CHANNELS }, () => []));
+    for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+      const cmds: TFMXColumnCommand[] = [];
+      stepLayouts.forEach((layout, pattern) => {
+        for (const [tick, onTick] of [...layout.voiceTicks[ch]].sort((a, b) => a[0] - b[0])) {
+          // A command is in a cell once: a loop of no length reads it again, and two tracks can play one pattern on
+          // one voice (mdat.oxxonians step 47, tracks 0 and 4). Both are the same bytes of the file.
+          onTick.forEach((cmd, i) => {
+            if (onTick.findIndex((c) => c.fileOffset === cmd.fileOffset) === i) cmds.push({ cmd, at: starts[pattern] + tick, pattern });
+          });
+        }
+      });
+      const rows = placeTFMXRows(cmds, starts, total, unit, mode);
+      if (!rows) return null;
+      rows.forEach(([from, row], r) => {
+        const own = cmds.slice(from, rows[r + 1]?.[0]);
+        const start = starts[own[0].pattern], top = row - start, tick = Math.floor(top);
+        placed[own[0].pattern][ch].push({ tick, top, cmds: own.map((c) => c.cmd), delays: own.map((c) => c.at - start - tick) });
+      });
+    }
+    return placed;
+  };
+  // Commands denser than a cell holds per row, or a step shorter than a row, need rows further apart: a shorter unit,
+  // first one that scrolls no faster than a module at speed 3 (tfmxRulerUnit), and faster only when nothing else fits.
+  // A unit below one tick draws the commands of one tick in rows below each other (mdat.masterblazer race, song 4).
+  const units = Array.from({ length: ticksPerRow }, (_, i) => ticksPerRow - i).filter((unit) => ticksPerRow % unit === 0);
+  const calm = units.filter((unit) => unit === ticksPerRow || unit * tfmxJiffiesPerTick(walk) >= TFMX_ROW_JIFFIES / 2);
+  let placed: ReturnType<typeof placeRows> = null;
+  for (const [unit, mode] of [
+    ...calm.map((u) => [u, 'exact'] as const), ...calm.map((u) => [u, 'late'] as const),
+    ...[...units, 1 / 2, 1 / 4, 1 / 8].flatMap((u) => [[u, 'exact'], [u, 'late']] as const),
+  ]) {
+    placed = placeRows(unit, mode);
+    if (placed) { ticksPerRow = unit; break; }
+  }
+  if (!placed) placed = placeRows(ticksPerRow = 1, 'any')!;
+  const placedRows = placed;
+
   let hiddenStacks = 0;
   const gridChannelUsed: number[][][] = [];
+  const gridChannelTops: number[][][] = [];
   stepLayouts.forEach((layout, p) => {
-    const rows = layoutRows(layout, ticksPerRow);
+    const rows = layoutRows(layout, placedRows[p], ticksPerRow);
     gridChannelUsed[p] = rows.channelUsed;
+    gridChannelTops[p] = rows.channelTops;
     trackerPatterns[p].channels.forEach((ch, c) => {
       ch.rows = rows.channelRows[c];
       ch.ownRows = rows.channelTicks[c].length;
       // Every row at its exact tick, so every column scrolls at the same speed (rowHeights.ts).
-      ch.rowTops = rowTopsFromTicks(rows.channelTicks[c], layout.stepLen, ticksPerRow);
+      ch.rowTops = rowTopsFromTicks(rows.channelTops[c], layout.stepLen || ticksPerRow, ticksPerRow);
     });
     trackerPatterns[p].length = rows.rowTicks.length;
     channelOffsetMaps[p] = rows.offsetMap;
@@ -1076,33 +1173,23 @@ export function parseTFMXFile(
     hiddenStacks += rows.overflow;
   });
 
-  // Text columns: a row closer than one row height to the text before it goes to the channel's next text column,
-  // so no text is squeezed (rowHeights.ts). A channel is as many text columns wide as its fullest spot in the
-  // whole song needs, in every pattern, so it never changes width while the song plays.
+  // One text column per channel (owner 2026-12-23): placeTFMXRows keeps the command rows a row height apart, and only
+  // an empty first row can lie on the text that runs on over the step's start. That row is not drawn (lane -1), and a
+  // click there finds the text (rowAtUnits). A channel is as wide as its fullest row in the whole song, in every
+  // pattern, so it never changes width while the song plays.
   for (let c = 0; c < NUM_CHANNELS; c++) {
     // In ticks, as drawn: a pattern without rowTops (even rows, an empty step) is drawn one row unit per row.
-    const placed = placeTextLanes(trackerPatterns.map((pattern, p) => {
-      const ticks = gridChannelRowTicks[p][c], emptyFirst = !(channelOffsetMaps[p]?.[c]?.[0] >= 0);
+    const { lanes } = placeTextLanes(trackerPatterns.map((pattern, p) => {
+      const ticks = gridChannelTops[p]?.[c] ?? [0], emptyFirst = !(channelOffsetMaps[p]?.[c]?.[0] >= 0);
       return pattern.channels[c].rowTops
-        ? { ticks, end: Math.max(stepTicks[p], ticks[ticks.length - 1]), emptyFirst }
+        ? { ticks, end: Math.max(stepTicks[p] || ticksPerRow, ticks[ticks.length - 1]), emptyFirst }
         : { ticks: ticks.map((_, row) => row * ticksPerRow), end: ticks.length * ticksPerRow, emptyFirst };
     }), ticksPerRow);
-    // A text column draws the effect columns its own fullest row in the whole song uses, and the channel those
-    // of its fullest text column: a channel is not as wide as the fullest row of another channel, and a text
-    // column that holds a few short commands is not a whole cell wide (owner 2026-12-20, channels far too wide).
-    const laneCols: number[] = Array(placed.count).fill(1);
-    placed.lanes.forEach((lanes, p) => lanes.forEach((lane, row) => {
-      if (lane >= 0) laneCols[lane] = Math.max(laneCols[lane], gridChannelUsed[p]?.[c]?.[row] ?? 1);
-    }));
-    const channelCols = Math.max(...laneCols);
-    // One text column needs no lanes, unless a row is not drawn: the text before it then runs on over the step's end,
-    // and a click there must find it (rowAtUnits).
-    const laned = placed.count > 1 || placed.lanes.some((lanes) => lanes[0] < 0);
+    const channelCols = Math.max(1, ...gridChannelUsed.flatMap((used) => used[c]));
+    const hidesRows = lanes.some((rows) => rows[0] < 0);
     trackerPatterns.forEach((pattern, p) => {
       const ch = pattern.channels[c];
-      ch.rowLanes = laned ? placed.lanes[p] : undefined;
-      ch.textLanes = placed.count > 1 ? placed.count : undefined;
-      ch.laneEffectCols = placed.count > 1 ? laneCols : undefined;
+      ch.rowLanes = hidesRows ? lanes[p] : undefined;
       if (channelCols > 1) ch.channelMeta = { importedFromMOD: false, ...ch.channelMeta, effectCols: channelCols };
     });
   }
@@ -1238,9 +1325,10 @@ export function parseTFMXFile(
     // An edited delay moves its tick group: the wait that ends on the group takes the difference, the group's
     // own wait gives it back, so every later command keeps its tick. A move no wait byte can hold is not written.
     for (const entry of stack) {
-      if (entry.delaySlot < 0 || entry.moveFrom < 0 || entry.moveTo < 0) continue;
+      // One command that waits before itself (a loop of one) cannot move alone: its next passes would move too.
+      if (entry.delaySlot < 0 || entry.moveFrom < 0 || entry.moveTo < 0 || entry.moveFrom === entry.moveTo) continue;
       const [typ, par] = EFFECT_SLOTS[entry.delaySlot];
-      const delta = (cell[typ] === TFMX_DELAY_EFFTYP ? cell[par] ?? 0 : 0) - entry.delay;
+      const delta = (cell[typ] === TFMX_DELAY_EFFTYP ? (cell[par] ?? 0) << 24 >> 24 : 0) - entry.delay;
       const waitAt = (cmd: number): number => cmd + (buf[cmd] === 0xF3 ? 1 : 3);
       const before = buf[waitAt(entry.moveFrom)] + delta, own = buf[waitAt(entry.moveTo)] - delta;
       if (!delta || before < 0 || before > 255 || own < 0 || own > 255) continue;

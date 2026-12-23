@@ -250,7 +250,7 @@ export interface TFMXNativeData {
    *  (tfmxRulerUnit). Rows are drawn at one height per unit, so a tick is the same height in every column. */
   gridTicksPerRow?: number;
   /** gridDelays[gridPattern] = flat [fileOffset, delay, column, ...]: the commands of a column that play
-   *  `delay` ticks after their row's own tick (gridRowTicks). Empty when every command sits on a row's tick. */
+   *  `delay` ticks after their row's own tick (gridChannelRowTicks), or before it when `delay` is below 0. */
   gridDelays?: number[][];
   /** gridDelayRows[gridPattern][i] = the row of gridDelays entry i (its i-th triple). A command a loop plays again
    *  sits in several rows of a column, and each pass has its own delay; the row tells the passes apart. */
@@ -295,7 +295,8 @@ export const TFMX_MACRO_EFFTYP = 22;
 export const TFMX_KEYUP_EFFTYP = 30;
 /** Grid effTyp of a row delay, base-36 'T': the pattern ticks after the row's own tick that the row's commands
  *  from this column on (up to the next 'T') play at; in front of every other column it also holds for the note
- *  column. Only in songs whose command ticks share no step (gridTicksPerRow). Editing it moves those commands. */
+ *  column. A signed byte (FE = 2 ticks before the row). Stands where commands play too close for a text row
+ *  each, so a channel needs one note column only. Editing it moves those commands. */
 export const TFMX_DELAY_EFFTYP = 29;
 
 /** Grid effTyp of a TFMX pattern command byte (F0-FF) shown as its raw nibble, with the colliding ones moved to their own codes. */
