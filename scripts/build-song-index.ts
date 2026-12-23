@@ -261,6 +261,14 @@ for (const id of Object.keys(aliases)) {
   if (listed.has(id) || !listed.has(aliases[id])) delete aliases[id];
 }
 
+// The folder listings are read from disk too, so they need the same filter.
+const committed = (dir: string) => (name: string) => !notInGitWeb.has(`${dir}/${name}`.normalize('NFC'));
+const notInGitWeb = new Set([...notInGit].map(webPath));
+for (const [dir, listing] of Object.entries(dirs)) {
+  listing.siblings = listing.siblings.filter(committed(dir));
+  for (const [sub, names] of Object.entries(listing.subdirs ?? {})) listing.subdirs[sub] = names.filter(committed(`${dir}/${sub}`));
+}
+
 writeFileSync(OUT, `${JSON.stringify({
   generated: new Date().toISOString(),
   perEntry: PER_ENTRY,
