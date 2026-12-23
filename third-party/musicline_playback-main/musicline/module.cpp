@@ -1075,6 +1075,8 @@ bool MLModule::InitTune(u32 num) {
 
             chan->m_TunePos = 0;
             chan->m_PartPos = 0;
+            chan->m_PlayTunePos = 0;
+            chan->m_PlayPartPos = 0;
 
             chan->m_VoiceOff = 0;
 

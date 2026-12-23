@@ -144,6 +144,7 @@ void Channel::PlayVoice(MLModule* data) {
                 m_PartNum = (cline->_Fx.command << 8) | cline->_Fx.data;
                 m_TransposeNum = cline->_Fx.hi - 0x10;
                 part = data->m_PartList[m_PartNum];
+                const u8 tunePos = m_TunePos;
 
                 while (1) {
                     pos = m_PartPos;
@@ -217,6 +218,8 @@ void Channel::PlayVoice(MLModule* data) {
                         }
                     } else {
                         // playinst
+                        m_PlayTunePos = tunePos;
+                        m_PlayPartPos = pos;
                         if (nte != 0) {
                             m_Instrument[m_InstNum].RemovePitchEffects();
                             m_Instrument[m_InstNum].m_PartInst = 0;
@@ -354,6 +357,7 @@ void Channel::PlayPattern(MLModule* data, int pattern) {
                         }
                     }
                 } else {
+                    m_PlayPartPos = pos;
                     if (nte != 0) {
                         //						m_Instrument[InstNum].RemovePitchEffects();
                         m_Instrument[m_InstNum].m_PartInst = 0;

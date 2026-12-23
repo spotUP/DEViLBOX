@@ -176,30 +176,29 @@ void ml_set_pattern_loop(int start, int end) {
 
 /**
  * ml_get_position() → current tune-list position (0-based).
- * This is the row index within the tune's channel list (m_TunePos on ch 0).
+ * This is the row index within the tune's channel list (ch 0) of the row that sounds.
  */
 int ml_get_position() {
     if (!s_song) return 0;
     MLModule* mod = s_song->get_module();
     if (!mod) return 0;
     // Return the tune-position of the first active channel (channel 0 in ChannelBuf).
-    // m_TunePos is a u8 (0-255) on the Channel object, not on MLModule directly.
     if (mod->m_ChannelBuf[0]) {
-        return mod->m_ChannelBuf[0]->m_TunePos;
+        return mod->m_ChannelBuf[0]->m_PlayTunePos;
     }
     return 0;
 }
 
 /**
  * ml_get_row() → current pattern row (0-based) for channel 0.
- * This is m_PartPos on the first channel.
+ * This is the row that sounds, not the next row to read (m_PartPos).
  */
 int ml_get_row() {
     if (!s_song) return 0;
     MLModule* mod = s_song->get_module();
     if (!mod) return 0;
     if (mod->m_ChannelBuf[0]) {
-        return mod->m_ChannelBuf[0]->m_PartPos;
+        return mod->m_ChannelBuf[0]->m_PlayPartPos;
     }
     return 0;
 }
@@ -213,7 +212,7 @@ int ml_get_channel_row(int ch) {
     if (!mod) return 0;
     int numCh = mod->m_TuneList[0] ? mod->m_TuneList[0]->Channels : 0;
     if (ch < 0 || ch >= numCh || !mod->m_ChannelBuf[ch]) return 0;
-    return mod->m_ChannelBuf[ch]->m_PartPos;
+    return mod->m_ChannelBuf[ch]->m_PlayPartPos;
 }
 
 /**
@@ -225,7 +224,7 @@ int ml_get_channel_position(int ch) {
     if (!mod) return 0;
     int numCh = mod->m_TuneList[0] ? mod->m_TuneList[0]->Channels : 0;
     if (ch < 0 || ch >= numCh || !mod->m_ChannelBuf[ch]) return 0;
-    return mod->m_ChannelBuf[ch]->m_TunePos;
+    return mod->m_ChannelBuf[ch]->m_PlayTunePos;
 }
 
 /**

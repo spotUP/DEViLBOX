@@ -687,6 +687,9 @@ class Channel {
     u8 m_TunePos;
     u8 m_PartPos;
     u8 m_PartPosWork;
+    // DEViLBOX: the row that sounds now. m_TunePos/m_PartPos already hold the next row to read.
+    u8 m_PlayTunePos;
+    u8 m_PlayPartPos;
 
     u8 m_TuneJumpCount;
     u8 m_PartJmpCnt;
