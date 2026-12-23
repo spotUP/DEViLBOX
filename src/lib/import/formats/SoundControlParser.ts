@@ -5,22 +5,22 @@
  * with up to 6 channels, independent track/position lists, and instruments
  * with ADSR envelopes + sample command sequences.
  *
- * Three sub-formats exist based on the magic/version bytes at offset 0x20:
- *   3.x — version word < 0x0400 (no instruments section)
- *   4.0 — version word = 0x0400
- *   5.0 — version word = 0x0500
+ * Three sub-formats exist, told apart as the player does (nuade soundcontrol.c identify_module):
+ *   3.x — version word 2 and no instruments section
+ *   4.0 — version word 3 and an instruments section, total length one of the player's known 4.0 modules
+ *   5.0 — version word 3 and an instruments section, any other length
  *
  * Reference: NostalgicPlayer SoundControlWorker.cs (authoritative loader)
  * Reference spec: thoughts/shared/research/nostalgicplayer/Sound Control.txt
  *
  * File layout (big-endian):
- *   0x00  10 bytes  Song name
- *   0x0A   4 bytes  TL — Length of tracks
- *   0x0E   4 bytes  SL — Length of samples
- *   0x12   4 bytes  PLL — Length of position list
- *   0x16   4 bytes  IL — Length of instruments (only from 4.0; else 0)
- *   0x1A   2 bytes  Version? (skip)
- *   0x1C   2 bytes  Speed (only from 4.0)
+ *   0x00  16 bytes  Song name
+ *   0x10   4 bytes  TL — Length of tracks
+ *   0x14   4 bytes  SL — Length of samples
+ *   0x18   4 bytes  PLL — Length of position list
+ *   0x1C   4 bytes  IL — Length of instruments (only from 4.0; else 0)
+ *   0x20   2 bytes  Version (2 = 3.x, 3 = 4.0/5.0)
+ *   0x22   2 bytes  Speed (only from 4.0)
  *   0x40  TL bytes  Tracks section (offset table + track data)
  *   0x40+TL  SL bytes  Samples section (offset table + sample info + PCM data)
  *   0x40+TL+SL  PLL bytes  Position list (6 channels × 2 bytes each entry)
@@ -41,11 +41,7 @@
  * Position list:
  *   Each entry = 12 bytes: 6 channels × { uint8 trackNum, uint8 unused }
  *
- * Detection: total module size = 64 + TL + SL + PLL + IL must match file size (approx)
- * We identify by checking that:
- *   - file length >= 64
- *   - version word (at 0x1C after 2 skip) — see LoadTracks
- *   - track section length field > 0
+ * Detection: see isSoundControlFormat.
  *
  * Extensions: .sc, .sct (but .sc extension is also used by other formats)
  */
@@ -100,6 +96,7 @@ function periodToFreq(period: number): number {
  *   2. tracksLen at offset 16 must be < 0x8000 and even
  *   3. At position (tracksLen + 64 - 2): uint16 must be 0xFFFF
  *   4. At position (tracksLen + 64):     uint32 must be 0x00000400
+ *   5. Version 2 without an instruments section, or version 3 with one
  *
  * Header layout (big-endian):
  *   0x00  16 bytes  Song name
@@ -107,9 +104,8 @@ function periodToFreq(period: number): number {
  *   0x14   4 bytes  samplesLen
  *   0x18   4 bytes  posListLen
  *   0x1C   4 bytes  sampleCommandsLen (instruments section, 4.0+ only)
- *   0x20   2 bytes  skip
- *   0x22   2 bytes  version: 2 = 3.x, 3 = 4.0/5.0
- *   0x24   2 bytes  speed (4.0+ only)
+ *   0x20   2 bytes  version: 2 = 3.x, 3 = 4.0/5.0
+ *   0x22   2 bytes  speed (4.0+ only)
  */
 export function isSoundControlFormat(bytes: Uint8Array): boolean {
   if (bytes.length < 576) return false;
@@ -127,7 +123,7 @@ export function isSoundControlFormat(bytes: Uint8Array): boolean {
   // At (tracksLen + 64): must be 0x00000400
   if (u32BE(bytes, checkPos + 2) !== 0x00000400) return false;
 
-  return true;
+  return u16BE(bytes, 0x20) === (u32BE(bytes, 0x1C) === 0 ? 2 : 3);
 }
 
 // ── Internal types ─────────────────────────────────────────────────────────
@@ -167,25 +163,16 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
   // samplesLen:        uint32 BE at 0x14
   // posListLen:        uint32 BE at 0x18
   // sampleCommandsLen: uint32 BE at 0x1C
-  // skip 2 bytes at 0x20
-  // version:           uint16 BE at 0x22  (2 = SC3.x, 3 = SC4.x/5.x)
-  // speed:             uint16 BE at 0x24  (SC4.0+)
+  // version:           uint16 BE at 0x20  (2 = SC3.x, 3 = SC4.x/5.x)
+  // speed:             uint16 BE at 0x22  (SC4.0+)
   const songName   = readString(bytes, 0x00, 16).trim() || filename.replace(/\.[^/.]+$/, '');
   const tracksLen  = u32BE(bytes, 0x10);
   const samplesLen = u32BE(bytes, 0x14);
   const posListLen = u32BE(bytes, 0x18);
   const instrLen   = u32BE(bytes, 0x1C);
 
-  // version at 0x22 (after 2 skip bytes at 0x20)
-  // 3 = SC4.0/5.0; 2 = SC3.x
-  const versionWord = u16BE(bytes, 0x22);
-  let speed = 6;
-  if (versionWord >= 3) {
-    speed = u16BE(bytes, 0x24) || 6;
-    if (speed < 1 || speed > 31) speed = 6;
-  }
-
-  const is40orHigher = versionWord >= 3;
+  const is40orHigher = u16BE(bytes, 0x20) === 3;
+  const speed = u16BE(bytes, 0x22);
 
   // Section offsets
   const tracksBase   = 64;
@@ -561,14 +548,19 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
+/** Total lengths of the 4.0 modules the driver knows (nuade soundcontrol.c sc_known_40_modules). */
+const KNOWN_40_LENGTHS = [81906, 95960, 54544];
+
 /**
  * Milliseconds per track step at the 50 Hz tick (nuade soundcontrol.c). 3.x: the track steps on every second call of
  * process_counter, called once per tick plus once more every max_speed_counter ticks (3, or 2 for the two 3.2 modules
- * the driver knows by length), so 2 steps per 3 ticks (30 ms) or 3 per 4 (26.7 ms). 4.0: speed / 187 steps per tick
- * (shortcut: 5.0 modules, 46 x 4, are told apart only by the driver's known-module table; treated as 4.0).
+ * the driver knows by length), so 2 steps per 3 ticks (30 ms) or 3 per 4 (26.7 ms). 4.0: speed / 187 steps per tick;
+ * 5.0: speed / 46 per tick and a step on every fourth. The driver knows a 4.0 module by its length.
+ * shortcut: the header speed is used; the driver's own speed table for the subsongs of one known 4.0 module (81906 bytes)
+ * is not, upgrade when subsongs of known modules are listed.
  */
 export function soundControlStepMs(totalLength: number, is40: boolean, speed: number): number {
-  if (is40) return (20 * 187) / Math.max(1, speed);
+  if (is40) return (20 * (KNOWN_40_LENGTHS.includes(totalLength) ? 187 : 46 * 4)) / Math.max(1, speed);
   const msc = totalLength === 154704 || totalLength === 103808 ? 2 : 3;
   return (20 * 2 * msc) / (msc + 1);
 }
