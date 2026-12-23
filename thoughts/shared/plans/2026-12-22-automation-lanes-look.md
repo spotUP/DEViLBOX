@@ -219,6 +219,7 @@ Stays: `AutomationCurve.tsx` (used by `AutomationPanel`), `useLaneEditing.tsx`,
 
 1. Look: A, behind the notes, full channel width.
 2. A lane held at one value is not drawn; its name and value stand in the channel header only.
+   CHANGED by the owner 2026-12-23: a held lane away from its resting value is drawn as a thin straight line; at rest it stays hidden.
 3. Editing starts with a click on the lane name in the channel header.
 4. One colour per parameter, the same on every channel.
 

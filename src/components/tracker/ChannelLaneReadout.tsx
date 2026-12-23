@@ -1,7 +1,7 @@
 /**
  * ChannelLaneReadout - the automation lanes of one channel, in its header: the chosen lane's name
  * and its value at the play row (the cursor row when stopped), and one small square per other
- * lane. A lane held at one value is not drawn in the pattern; its name and value stand here only.
+ * lane. A lane held at its resting value is not drawn in the pattern; its name and value stand here only.
  * A click on the name starts or ends editing that lane in the pattern (LaneEditLayer).
  * Channel -1 is the song lane. Plan: thoughts/shared/plans/2026-12-22-automation-lanes-look.md.
  */
@@ -41,7 +41,7 @@ export const ChannelLaneReadout: React.FC<ChannelLaneReadoutProps> = React.memo(
   const value = (l: LaneInfo) => laneValueText(laneValueAtRow(l, row), l.parameter);
   const store = useAutomationStore.getState();
   const pick = (l: LaneInfo) => {
-    // A held lane cannot be the chosen one (nothing to draw): its square opens it for editing.
+    // A held lane cannot be the chosen, filled one (at most a thin line): its square opens it for editing.
     if (l.held || editing) store.setEditingLane({ channelIndex, parameter: l.parameter });
     if (!l.held) store.setActiveParameter(channelIndex, l.parameter);
   };

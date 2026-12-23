@@ -75,12 +75,14 @@ describe('the edited lane', () => {
 });
 
 describe('the pointer over a lane', () => {
-  it('names the moving lane whose line is under it, never a held one', () => {
+  it('names the lane whose line is under it, held or moving, never one held at rest', () => {
     seed(0, 'tb303.cutoff', [[0, 0.2], [15, 0.2001]]);
-    seed(0, 'tb303.decay', [[0, 0.8], [15, 0.8]]); // held: not drawn, so nothing to point at
+    seed(0, 'mixer.filterPosition', [[0, 0.8], [15, 0.8]]);
+    seed(0, 'mixer.volume', [[0, 1], [15, 1]]); // held at rest: not drawn, so nothing to point at
     seed(0, 'tb303.resonance', [[0, 0.5], [15, 0.6]]);
     expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 50, WIDTH)?.parameter).toBe('tb303.resonance');
-    expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 80, WIDTH)).toBeNull();
+    expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 80, WIDTH)?.parameter).toBe('mixer.filterPosition');
+    expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 100, WIDTH)).toBeNull();
     expect(laneAtPointer('p1', 16, 0, 0, LANE_INSET + 35, WIDTH)).toBeNull();
   });
 });

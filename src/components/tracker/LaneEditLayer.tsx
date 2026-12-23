@@ -82,7 +82,7 @@ export const LaneEditLayer: React.FC<LaneEditLayerProps> = ({ patternId, pattern
   );
 };
 
-/** The moving lane of a channel whose line is nearest to x (pixels from the channel's left edge) on `row`, within reach. */
+/** The drawn lane of a channel whose line is nearest to x (pixels from the channel's left edge) on `row`, within reach. */
 export function laneAtPointer(
   patternId: string, patternLength: number, channelIndex: number, row: number, x: number, channelWidth: number,
 ): { parameter: string; value: number } | null {
@@ -92,7 +92,7 @@ export function laneAtPointer(
   let best: { parameter: string; value: number } | null = null;
   let bestDx = HOVER_REACH + 1;
   for (const l of channelLaneInfo(a.curves, a.channelLanes, patternId, channelIndex, patternLength).lanes) {
-    if (l.held) continue;
+    if (!l.drawn) continue;
     const value = laneValueAtRow(l, row);
     const dx = Math.abs(LANE_INSET + value * span - x);
     if (dx < bestDx) { bestDx = dx; best = { parameter: l.parameter, value }; }

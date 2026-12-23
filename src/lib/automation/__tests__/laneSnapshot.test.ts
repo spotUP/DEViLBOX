@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildLanesSnapshot, channelLaneInfo, chosenLane, laneValueAtRow } from '../laneSnapshot';
 import { laneLabel } from '../laneNames';
+import { laneRest } from '../laneRest';
 import { songLaneKey } from '@engine/renderer/worker-types';
 import { laneColor } from '../laneColors';
 import { resolveAutomationParams } from '@hooks/useChannelAutomationParams';
@@ -59,12 +60,39 @@ describe('chosen lane', () => {
 });
 
 describe('lanes worker message', () => {
-  it('is null when no lane moves, so the renderers do nothing', () => {
+  it('is null when no lane is drawn, so the renderers do nothing', () => {
     expect(buildLanesSnapshot(patterns, [], none)).toBeNull();
-    expect(buildLanesSnapshot(patterns, [curve('p0', 0, 'tb303.volume', [[0, 1], [15, 1]])], none)).toBeNull();
+    expect(buildLanesSnapshot(patterns, [curve('p0', 0, 'mixer.filterPosition', [[0, 0.5], [15, 0.5]])], none)).toBeNull();
   });
 
-  it('carries only moving lanes, per pattern and channel, the chosen one apart', () => {
+  it('draws a lane held away from rest as a thin straight line, never as the chosen lane', () => {
+    const closed = curve('p0', 3, 'mixer.filterPosition', [[0, 0.85]]);
+    for (const channelLanes of [none, new Map([[3, { activeParameter: 'mixer.filterPosition' }]])]) {
+      const ch = buildLanesSnapshot(patterns, [closed], channelLanes)!.p0[3]!;
+      expect(ch.chosen).toBeNull();
+      expect(ch.others.map((l) => [l.parameter, l.color])).toEqual([['mixer.filterPosition', laneColor('mixer.filterPosition')]]);
+      expect(ch.others[0].samples).toEqual(new Float32Array(64).fill(0.85));
+    }
+    expect(channelLaneInfo([closed], none, 'p0', 3, 16).chosen).toBeNull();
+  });
+
+  it.each([
+    ['mixer.filterPosition', 0.5, 0.85], ['mixer.filterPosition', 64 / 127, 0.45], ['mixer.filterResonance', 0.05, 0.4],
+    ['mixer.volume', 1, 0.7], ['mixer.pan', 0.5, 0], ['mixer.mute', 0, 1],
+    ['performance.pitchBend', 0.5, 0.75], ['performance.aftertouch', 0, 0.3], ['pad.on', 0, 1], ['pad.x', 0.5, 0.1],
+    ['dub.channelSend', 0, 0.6], ['dub.echoThrow', 0, 1],
+  ])('%s held at %f is hidden, at %f a line', (parameter, rest, away) => {
+    expect(buildLanesSnapshot(patterns, [curve('p0', 0, parameter, [[0, rest], [15, rest]])], none)).toBeNull();
+    expect(buildLanesSnapshot(patterns, [curve('p0', 0, parameter, [[0, away], [15, away]])], none)!.p0[0]!.others).toHaveLength(1);
+  });
+
+  it('draws a held lane whose resting value is not known, and rests a blended lane where it changes nothing', () => {
+    for (const parameter of ['tb303.cutoff', 'dub.echoWet', 'global.bpm', 'fx.unknown']) expect(laneRest({ parameter })).toBeNull();
+    expect(laneRest({ parameter: 'tb303.cutoff', blend: 'add' })).toBe(0.5);
+    expect(laneRest({ parameter: 'mixer.pan', blend: 'multiply' })).toBe(1);
+  });
+
+  it('carries the drawn lanes, per pattern and channel, the chosen one apart', () => {
     const snap = buildLanesSnapshot(patterns, [
       curve('p0', 2, 'tb303.volume', [[0, 1], [15, 1]]),
       curve('p0', 2, 'tb303.decay', [[0, 0.5], [15, 0.6]]),
@@ -78,7 +106,7 @@ describe('lanes worker message', () => {
     expect(ch.chosen?.parameter).toBe('tb303.cutoff');
     expect(ch.chosen?.color).toBe(laneColor('tb303.cutoff'));
     expect(ch.chosen?.samples).toHaveLength(64);
-    expect(ch.others.map((l) => l.parameter)).toEqual(['tb303.decay']);
+    expect(ch.others.map((l) => l.parameter)).toEqual(['tb303.volume', 'tb303.decay']);
     expect(ch.dimText).toBeUndefined();
   });
 

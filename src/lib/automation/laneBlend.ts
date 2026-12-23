@@ -3,6 +3,7 @@ import { useAutomationStore } from '@/stores/useAutomationStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { readLaneBase } from '@/engine/automation/laneBase';
 import { isBlended, type AutomationCurve, type LaneBlend } from '@typedefs/automation';
+import { NEUTRAL } from './laneRest';
 import { performanceRest } from './performanceLanes';
 
 export const LANE_BLENDS: ReadonlyArray<{ id: LaneBlend; label: string; title: string }> = [
@@ -10,9 +11,6 @@ export const LANE_BLENDS: ReadonlyArray<{ id: LaneBlend; label: string; title: s
   { id: 'add', label: 'Add', title: 'The lane moves the value up or down from where the knob is; the middle changes nothing' },
   { id: 'multiply', label: 'Multiply', title: 'The lane scales the value, 100 percent at the top' },
 ];
-
-/** The value at which a lane of this mode leaves the knob alone. */
-const NEUTRAL: Record<LaneBlend, number> = { replace: 1, add: 0.5, multiply: 1 };
 
 /** The instrument a lane drives: the channel's own, else the first one its cells name. */
 function laneInstrument(curve: AutomationCurve): number | null {

@@ -2,7 +2,8 @@
  * Automation lanes behind the note text: the rectangles of one cell of one channel, shared by the
  * WebGL renderer and the Canvas2D fallback so both draw the same picture. The channel width is the
  * value scale (left edge 0, right edge the maximum). The chosen lane is a soft fill with an edge
- * line; the other moving lanes are thin lines. Held lanes never reach here (laneSnapshot.ts).
+ * line; the other lanes are thin lines, straight for a lane held away from its resting value. A lane
+ * held at rest never reaches here (laneSnapshot.ts).
  */
 import type { ChannelLanesSnapshot, LaneSnapshot, TrackerLanesSnapshot } from './worker-types';
 
@@ -10,7 +11,7 @@ import type { ChannelLanesSnapshot, LaneSnapshot, TrackerLanesSnapshot } from '.
 export const LANE_FILL_ALPHA = 0.13;
 /** Edge line of the chosen lane. */
 export const LANE_EDGE_ALPHA = 0.45;
-/** Line of every other moving lane. */
+/** Line of every other drawn lane. */
 export const LANE_HAIRLINE_ALPHA = 0.22;
 /** Note text of a channel whose lane is being edited. */
 export const LANE_EDIT_TEXT_ALPHA = 0.35;

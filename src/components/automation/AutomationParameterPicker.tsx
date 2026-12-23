@@ -145,7 +145,7 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
                       {param.name}
                       {note && <span className="block text-[10px] text-text-muted">{note}</span>}
                     </span>
-                    {/* A lane held at one value is not drawn in the pattern: its value stands here. */}
+                    {/* A lane held at one value is at most a thin line in the pattern: its value stands here. */}
                     {curve && curve.points.every(p => p.value === curve.points[0].value) && (
                       <span className="ml-auto font-mono text-[10px] opacity-60">{laneValueText(curve.points[0].value, curve.parameter)}</span>
                     )}

@@ -282,7 +282,7 @@ export type TrackerWorkerMsg =
 /** Cells a pending Voice to Notes take writes on one channel of the current pattern; drawn as ghost notes. note 0 = empty row of the span, 97 = note-off. */
 export interface PatternPreviewSnapshot { channelIndex: number; startRow: number; notes: number[] }
 
-/** One moving automation lane of one channel of one pattern. */
+/** One drawn automation lane of one channel of one pattern. */
 export interface LaneSnapshot {
   parameter: string;
   /** Lane colour as CSS hex (Canvas2D) and as 0..1 red, green, blue (WebGL). */
@@ -291,7 +291,7 @@ export interface LaneSnapshot {
   /** Four values per row, 0..1 (lanePath.ts sampleLane). */
   samples: Float32Array;
 }
-/** The moving lanes of one channel: the chosen one is a fill behind the notes, the others thin lines. */
+/** The drawn lanes of one channel: the chosen one is a fill behind the notes, the others thin lines (null = only held lanes, all lines). */
 export interface ChannelLanesSnapshot {
   chosen: LaneSnapshot | null;
   others: LaneSnapshot[];
@@ -302,7 +302,7 @@ export interface ChannelLanesSnapshot {
   /** Song lane only: width of its column in canvas pixels, ending at the first channel's left edge. */
   width?: number;
 }
-/** Pattern id -> per channel index its lanes (null = none). Only patterns and channels with a moving lane are present. */
+/** Pattern id -> per channel index its lanes (null = none). Only patterns and channels with a drawn lane are present. */
 export type TrackerLanesSnapshot = Record<string, (ChannelLanesSnapshot | null)[]>;
 /** Key of a pattern's song lane (channel -1) in TrackerLanesSnapshot: a one-entry list beside the channel lists. */
 export const songLaneKey = (patternId: string): string => `${patternId}/song`;

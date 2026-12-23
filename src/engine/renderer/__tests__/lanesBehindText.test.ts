@@ -39,11 +39,13 @@ const curve = (channelIndex: number, parameter: string, pairs: [number, number][
   id: `c${n++}`, patternId: 'p0', channelIndex, parameter, mode: 'curve', interpolation: 'linear', enabled: true,
   points: pairs.map(([row, value]) => ({ row, value })),
 });
-/** Channel 1: a cutoff sweep (the widest, so chosen), a decay sweep, a held volume. Channel 2: a cutoff sweep. */
+/** Channel 1: a cutoff sweep (the widest, so chosen), a decay sweep, a volume held away from rest,
+ * a filter held off. Channel 2: a cutoff sweep. */
 const CURVES = [
   curve(1, 'tb303.cutoff', [[0, 0.1], [63, 0.9]]),
   curve(1, 'tb303.decay', [[0, 0.4], [63, 0.6]]),
-  curve(1, 'tb303.volume', [[0, 1], [63, 1]]),
+  curve(1, 'tb303.volume', [[0, 0.8], [63, 0.8]]),
+  curve(1, 'mixer.filterPosition', [[0, 0.5], [63, 0.5]]),
   curve(2, 'tb303.cutoff', [[0, 0.9], [63, 0.2]]),
 ];
 const lanesOf = (curves: AutomationCurve[], editing: Parameters<typeof buildLanesSnapshot>[3] = null) =>
@@ -171,14 +173,18 @@ describe.each([
   ['WebGL', (o: TrackerRenderInput) => ({ events: renderGL(o), gutter: 0 })],
   ['Canvas2D', render2D],
 ] as const)('automation lanes in the %s renderer', (name, render) => {
-  it('draws the lanes inside their own channel, the held lane not at all', () => {
+  it('draws the lanes inside their own channel, a held lane as one thin line, a lane held at rest not at all', () => {
     const { events, gutter } = render(input(lanesOf(CURVES)));
     const lanes = events.filter(isLane);
     expect(lanes.length).toBeGreaterThan(20);
     expect(lanes.every((r) => inChannel(r, 1, gutter) || inChannel(r, 2, gutter))).toBe(true);
-    // Decay is only on channel 1; the held volume lane has no rectangle of its own colour anywhere.
+    // Decay is only on channel 1; the lane held at rest has no rectangle of its own colour anywhere.
     expect(lanes.filter((r) => r.color === DECAY).every((r) => inChannel(r, 1, gutter))).toBe(true);
-    expect(events.some((e) => e.kind === 'rect' && e.color === laneColor('tb303.volume'))).toBe(false);
+    expect(events.some((e) => e.kind === 'rect' && e.color === laneColor('mixer.filterPosition'))).toBe(false);
+    const held = events.filter((e): e is Rect => e.kind === 'rect' && e.color === laneColor('tb303.volume'));
+    expect(held.length).toBeGreaterThan(5);
+    expect(new Set(held.map((r) => `${r.x} ${r.w}`)).size).toBe(1);
+    expect(held[0].w).toBe(1);
   });
 
   it('draws every lane rectangle before the text over it', () => {
@@ -222,8 +228,8 @@ describe.each([
     expect(tints(lanesOf(CURVES), 0, [1])).toEqual({ colour: 3, accent: 1 });
   });
 
-  it('adds no rectangle when no lane moves', () => {
-    const held = lanesOf([curve(1, 'tb303.cutoff', [[0, 0.5], [63, 0.5]])]);
+  it('adds no rectangle when every lane is held at rest', () => {
+    const held = lanesOf([curve(1, 'mixer.filterPosition', [[0, 0.5], [63, 0.5]])]);
     expect(held).toBeNull();
     const count = (o: TrackerRenderInput) => render(o).events.filter((e) => e.kind === 'rect').length;
     expect(count(input(held))).toBe(count(input(null)));

@@ -137,7 +137,7 @@ export const LANE_SAMPLES_PER_CELL = 4;
 const LANE_HELD_RANGE = 0.001;
 
 export interface LaneSamples {
-  /** True when every point holds one value: the lane is not drawn, only named with `value`. */
+  /** True when every point holds one value: a straight line at `value`, drawn only away from rest (laneSnapshot.ts). */
   held: boolean;
   /** The held value; for a moving lane the value at row 0. */
   value: number;
