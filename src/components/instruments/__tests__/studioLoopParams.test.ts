@@ -8,6 +8,6 @@ describe('Waveform Studio samples are looped', () => {
   });
   it('SampleEditor writes the loop params when the studio commits', () => {
     const src = readFileSync('src/components/instruments/SampleEditor.tsx', 'utf8');
-    expect(src).toContain("handleBufferProcessed({ buffer: buf, dataUrl }, label, STUDIO_LOOP_PARAMS)");
+    expect(src).toContain("handleBufferProcessed({ buffer: buf, dataUrl }, label, STUDIO_LOOP_PARAMS, pitch)");
   });
 });

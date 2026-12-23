@@ -10,6 +10,7 @@ import type { InstrumentConfig } from '@/types/instrument';
 import { InstrumentFactory } from '@/engine/InstrumentFactory';
 import { getEditorMode } from '@/components/instruments/editors/UnifiedInstrumentEditor';
 import { DEFAULT_INSTEREO1, DEFAULT_DAVID_WHITTAKER } from '@/types/instrument/defaults';
+import { registerInstrumentStore } from '@/stores/storeAccess';
 
 const posts: Array<{ engine: string; msg: unknown[] }> = [];
 function fakeEngine(engine: string) {
@@ -29,6 +30,8 @@ const store = { instruments: [] as InstrumentConfig[] };
 const formatState: Record<string, unknown> = {};
 vi.mock('@/stores/useFormatStore', () => ({ useFormatStore: { getState: () => formatState } }));
 vi.mock('@/stores/useInstrumentStore', () => ({ useInstrumentStore: { getState: () => store } }));
+// The real store registers itself on load; synths read it through storeAccess, so the fake one must too.
+registerInstrumentStore({ getState: () => store });
 vi.mock('@/utils/audio-context', async (orig) => ({
   ...(await orig<typeof import('@/utils/audio-context')>()),
   getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }) }),
