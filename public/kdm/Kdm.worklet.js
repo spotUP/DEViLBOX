@@ -11,6 +11,7 @@ class KdmProcessor extends AudioWorkletProcessor {
     this.open = false;
     this.initialized = false;
     this.initializing = false;
+    this.muteMask = 0xffffffff; // bit N set = grid channel N audible
     this.playing = false;
     this.outPtr = 0;
     this.outBuf = null;
@@ -24,7 +25,19 @@ class KdmProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
+  applyMuteMask() {
+    if (this.module && typeof this.module._kdm_set_mute_mask === 'function') {
+      this.module._kdm_set_mute_mask(this.muteMask);
+    }
+  }
+
   async handleMessage(data) {
+    if (data.type === 'setMuteMask') {
+      // Kept here too: a mask sent while the module is still loading is applied after init.
+      this.muteMask = data.mask >>> 0;
+      this.applyMuteMask();
+      return;
+    }
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
       case 'init':
@@ -139,6 +152,7 @@ class KdmProcessor extends AudioWorkletProcessor {
       const config = {};
       if (wasmBinary) config.wasmBinary = wasmBinary;
       this.module = await globalThis.createKdm(config);
+      this.applyMuteMask();
       this.outPtr = this.module._malloc(128 * 2 * 4);
       this.updateBufferViews();
       this.initialized = true;

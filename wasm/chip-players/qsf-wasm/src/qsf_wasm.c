@@ -17,6 +17,7 @@
 
 #include "psflib/psflib.h"
 #include "highly_quixotic/qsound.h"
+#include "highly_quixotic/qsound_ctr.h"
 
 /* ── State ─────────────────────────────────────────────────────────────────── */
 
@@ -44,6 +45,15 @@ typedef struct {
 } QsfState;
 
 static QsfState g_state;
+
+/* Bit N set = voice N audible: 0-15 the PCM voices, 16-18 the ADPCM voices. Outlives the song. */
+static uint32_t g_mute_mask = 0xffffffffu;
+
+static void apply_mute_mask(void) {
+    /* the chip's own mask is the other way round: 1 = muted */
+    if (g_state.qsound_state)
+        qsoundc_set_mute_mask(qsound_get_qmix_state(g_state.qsound_state), ~g_mute_mask & 0x7ffffu);
+}
 
 /* ── Helpers ───────────────────────────────────────────────────────────────── */
 
@@ -282,6 +292,7 @@ int qsf_wasm_load(const uint8_t* data, uint32_t len) {
     if (!g_state.qsound_state) return -2;
 
     qsound_clear_state(g_state.qsound_state);
+    apply_mute_mask();
 
     /* Set Kabuki encryption key if present */
     if (g_state.has_key && g_state.key_data[0]) {
@@ -381,6 +392,12 @@ int qsf_wasm_render(float* output, uint32_t frames) {
 EMSCRIPTEN_KEEPALIVE
 uint32_t qsf_wasm_get_length(void) {
     return g_state.length_ms;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void qsf_wasm_set_mute_mask(uint32_t mask) {
+    g_mute_mask = mask;
+    apply_mute_mask();
 }
 
 EMSCRIPTEN_KEEPALIVE

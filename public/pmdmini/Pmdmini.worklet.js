@@ -15,13 +15,26 @@ class PmdminiProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.muteMask = null; // { parts, drums, chipDrums }, 1 = audible
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
+  applyMuteMask() {
+    if (this.muteMask && this.module && typeof this.module._pmdmini_wasm_set_mute_mask === 'function') {
+      this.module._pmdmini_wasm_set_mute_mask(this.muteMask.parts, this.muteMask.drums, this.muteMask.chipDrums);
+    }
+  }
+
   async handleMessage(data) {
+    if (data.type === 'setMuteMask') {
+      // Kept here too: a mask sent while the module is still loading is applied after init.
+      this.muteMask = data;
+      this.applyMuteMask();
+      return;
+    }
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
@@ -158,6 +171,7 @@ class PmdminiProcessor extends AudioWorkletProcessor {
 
       try {
         this.module = await globalThis.Pmdmini(config);
+        this.applyMuteMask();
       } finally {
         WebAssembly.instantiate = origInstantiate;
       }

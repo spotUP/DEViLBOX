@@ -36,6 +36,26 @@ struct Open {
   bool key = false;                        // keyboard voice: sequencer frozen, output never ends
 };
 std::unique_ptr<Open> g_open;
+uint32_t g_mask = 0xffffffffu;  // bit N set = channel N audible; outlives the song
+
+/* Engine::chunk with the mixer's muted channels silent: they and their background notes run on
+ * unheard. The engine's own muted flag is borrowed only while mixing, so the sequencer (which
+ * reads it to decide on background notes) never sees the mixer's mask. */
+void maskedChunk(Open& o, float* out, int n) {
+  Engine& e = *o.engine;
+  std::vector<Voice*> held;
+  auto hold = [&](Voice& v, int c) {
+    if (c < 0 || c > 31 || (g_mask >> c & 1) || v.muted) return;
+    v.muted = true;
+    held.push_back(&v);
+  };
+  if (!o.key) {
+    for (size_t c = 0; c < e.ch.size(); ++c) hold(e.ch[c], int(c));
+    for (auto& v : e.pool) hold(v, v.owner);
+  }
+  e.chunk(out, n);
+  for (Voice* v : held) v->muted = false;
+}
 
 /* Engine::block renders a whole 16384-frame BLOCK (0.37 s) in one go, so Player would do all
  * that work inside one 128-frame worklet call. This does the same steps as Engine::block (plug-in
@@ -60,7 +80,7 @@ void fill(Open& o) {
     int n = int(e.remain < BLOCK - g_blockPos ? e.remain : BLOCK - g_blockPos);
     if (n > PIECE) n = PIECE;
     e.remain -= n;
-    e.chunk(p.buf.data(), n);
+    maskedChunk(o, p.buf.data(), n);
     g_blockPos += n;
     p.have = n;
     p.at = 0;
@@ -131,6 +151,8 @@ EMSCRIPTEN_KEEPALIVE int brt_poke(int pattern, int offset, const uint8_t* bytes,
   std::memcpy(reinterpret_cast<uint8_t*>(cells.data()) + offset, bytes, (size_t)count);
   return 1;
 }
+
+EMSCRIPTEN_KEEPALIVE void brt_set_mute_mask(uint32_t mask) { g_mask = mask; }
 
 /* Stereo float frames in -1..1; returns how many were written, fewer than asked at the end. */
 EMSCRIPTEN_KEEPALIVE int brt_render(float* out, int frames) {

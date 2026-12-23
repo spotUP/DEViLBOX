@@ -156,6 +156,11 @@ export class T0astEngine extends WASMChannelOutputsEngine {
   stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'pause' }); }
 
+  /** Bit N set = channel N audible: the mixer's mute and solo. */
+  setMuteMask(mask: number): void {
+    this.workletNode?.port.postMessage({ type: 'setMuteMask', mask });
+  }
+
   onPositionUpdate(cb: (update: T0astPositionUpdate) => void): () => void {
     this._positionCallbacks.add(cb);
     return () => this._positionCallbacks.delete(cb);

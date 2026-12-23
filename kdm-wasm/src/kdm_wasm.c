@@ -64,6 +64,9 @@ EMSCRIPTEN_KEEPALIVE int kdm_render(float* out, int frames) {
   return g_open ? synthw_kdm_render(out, frames) : 0;
 }
 
+/* Bit N set = grid channel N audible (32 and up always are). */
+EMSCRIPTEN_KEEPALIVE void kdm_set_mute_mask(uint32_t mask) { mute_mask = mask; }
+
 EMSCRIPTEN_KEEPALIVE void kdm_close(void) {
   synthw_kdm_close();
   g_open = 0;

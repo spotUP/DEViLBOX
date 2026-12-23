@@ -68,7 +68,7 @@ set_target_properties(Pmdmini PROPERTIES
 target_link_options(Pmdmini PRIVATE
     "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME='createPmdmini'"
-    "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_pmdmini_wasm_init','_pmdmini_wasm_load','_pmdmini_wasm_render','_pmdmini_wasm_get_length','_pmdmini_wasm_get_position','_pmdmini_wasm_get_loop_count','_pmdmini_wasm_get_tracks','_pmdmini_wasm_get_notes','_pmdmini_wasm_stop','_pmdmini_wasm_is_playing']"
+    "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_pmdmini_wasm_init','_pmdmini_wasm_load','_pmdmini_wasm_render','_pmdmini_wasm_set_mute_mask','_pmdmini_wasm_get_length','_pmdmini_wasm_get_position','_pmdmini_wasm_get_loop_count','_pmdmini_wasm_get_tracks','_pmdmini_wasm_get_notes','_pmdmini_wasm_stop','_pmdmini_wasm_is_playing','_setfmwait','_setssgwait','_setrhythmwait','_setadpcmwait']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAPF32']"
     "SHELL:-s ALLOW_MEMORY_GROWTH=1"
     "SHELL:-s INITIAL_MEMORY=16777216"

@@ -158,6 +158,11 @@ export class AxsEngine extends WASMChannelOutputsEngine {
   stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'pause' }); }
 
+  /** Bit N set = track N audible: the mixer's mute and solo. */
+  setMuteMask(mask: number): void {
+    this.workletNode?.port.postMessage({ type: 'setMuteMask', mask });
+  }
+
   onPositionUpdate(cb: (update: AxsPositionUpdate) => void): () => void {
     this._positionCallbacks.add(cb);
     return () => this._positionCallbacks.delete(cb);

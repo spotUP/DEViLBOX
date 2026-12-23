@@ -630,11 +630,12 @@ INLINE INT16 pcm_update(struct qsound_chip *chip, int voice_no, INT32 *echo_out)
 	INT32 new_phase;
 	INT16 output;
 	
-	if (chip->muteMask & (1<<voice_no))
-		return 0;
-	
 	// Read sample from rom and apply volume
 	output = (v->volume * get_sample(chip, v->bank, v->addr))>>14;
+	
+	// DEViLBOX: a muted voice runs on unheard, so it comes back in the right place.
+	if (chip->muteMask & (1<<voice_no))
+		output = 0;
 	
 	*echo_out += (output * v->echo)<<2;
 	
@@ -663,12 +664,6 @@ INLINE void adpcm_update(struct qsound_chip *chip, int voice_no, int nibble)
 
 	INT32 delta;
 	INT8 step;
-
-	if (chip->muteMask & (1<<(16+voice_no)))
-	{
-		chip->voice_output[16+voice_no] = 0;
-		return;
-	}
 
 	if(!nibble)
 	{
@@ -774,6 +769,10 @@ static void state_normal_update(struct qsound_chip *chip)
 			if(pan_index > 97)
 				pan_index = 97;
 			
+			// Muted here and not at the source: an ADPCM voice's output is also its decoder state.
+			if (chip->muteMask & (1 << v))
+				continue;
+
 			// Apply different volume tables on the dry and wet inputs.
 			dry -= (chip->voice_output[v] * chip->pan_tables[ch][PANTBL_DRY][pan_index]);
 			wet -= (chip->voice_output[v] * chip->pan_tables[ch][PANTBL_WET][pan_index]);

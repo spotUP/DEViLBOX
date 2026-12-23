@@ -88,6 +88,12 @@ struct KeyOverride {
   int vol;
 };
 
+// The listener's channel mask: bit i = instrument i is heard. Instruments past 31 always are.
+// It outlives the song, like the mixer that sets it.
+uint32_t g_mask = 0xFFFFFFFFu;
+
+bool audible(int ins) { return ins > 31 || ((g_mask >> ins) & 1u); }
+
 // ---------------------------------------------------------------- Buzzic 1
 
 struct B1 {
@@ -464,8 +470,8 @@ bool b2_next_row(B2& b) {
   float* win = b.window.data();
   std::memmove(win, win + 2 * R, sizeof(float) * 2 * static_cast<size_t>(b.wn - R));
   std::memset(win + 2 * (b.wn - R), 0, sizeof(float) * 2 * static_cast<size_t>(R));
-  for (Instrument& in : b.ins)
-    if (!in.mute) b2_note(b, in);
+  for (size_t i = 0; i < b.ins.size(); ++i)
+    if (!b.ins[i].mute && audible(static_cast<int>(i))) b2_note(b, b.ins[i]);
   b.row++;
   b.pos = 0;
   b.ready = b.row_len;
@@ -482,6 +488,11 @@ struct State {
   float b1_gain = 0;
   std::vector<uint8_t> raw;   // the song's bytes (Buzzic 1 reads its instruments again for a key)
   int b1_ins = 0;             // Buzzic 1 instruments
+  std::vector<uint32_t> b1_seed;  // the noise generator before each note, [instrument * rows + row]
+  // Once the mask has changed the rest of Buzzic 1's song is made again, a row at a time.
+  bool b1_live = false;
+  int b1_row = 0;             // the next row to make
+  long long b1_lead = 0;      // frames an echo with a negative delay can sound before its row
   // Keyboard: one fixed-length note rendered into key_buf; the song stays frozen meanwhile.
   bool key = false;
   std::vector<float> key_buf;
@@ -498,6 +509,38 @@ void release() {
 
 const char* kNot = "not a Buzzic song";
 const char* kCut = "the song is cut short";
+
+// Adds the heard instruments' notes of one row that still sound at frame `from`.
+void b1_make_row(int row, long long from) {
+  B1& b = g->b1;
+  const int rows = static_cast<int>(b.F / b.rows_per);
+  for (int i = 0; i < g->b1_ins; ++i) {
+    const uint8_t* ins = g->raw.data() + static_cast<size_t>(i) * b.q;
+    if (ins[128] || !audible(i)) continue;
+    const int len = b.v11 ? b1_stream(b, s8(ins[131]), row) : ins[131];
+    const long long echo = std::max(0LL, 441LL * s8(ins[141]) * std::max<int>(0, s8(ins[142])));
+    if (row * b.rows_per + 441LL * len + echo <= from) continue;
+    b.rand = g->b1_seed[static_cast<size_t>(i) * rows + row];
+    b1_note(b, ins, row);
+  }
+}
+
+// Makes the rows whose sound can reach the frame at the playhead.
+void b1_make_due() {
+  B1& b = g->b1;
+  const int rows = static_cast<int>(b.F / b.rows_per);
+  while (g->b1_row < rows && g->b1_row * b.rows_per - g->b1_lead <= g->b1_pos) b1_make_row(g->b1_row++, g->b1_pos);
+}
+
+// Buzzic 1 is one finished buffer: drop what has not been heard and make it again with the mask.
+// Frames before the playhead get stray sums; nothing reads them again.
+void b1_remake() {
+  B1& b = g->b1;
+  std::fill(b.buf.begin() + 2 * g->b1_pos, b.buf.end(), 0.0f);
+  g->b1_live = true;
+  g->b1_row = 0;
+  b1_make_due();
+}
 
 int open_b1(const uint8_t* data, size_t size, int track, synth_info* info) {
   B1& b = g->b1;
@@ -524,10 +567,15 @@ int open_b1(const uint8_t* data, size_t size, int track, synth_info* info) {
 
   b.buf.assign(2 * static_cast<size_t>(b.F + 1), 0.0f);
   b.rand = 1;
+  g->b1_seed.assign(static_cast<size_t>(n * rows), 1);
   for (int i = 0; i < n; ++i) {
     const uint8_t* ins = data + static_cast<size_t>(i) * b.q;
     if (ins[128]) continue;
-    for (long long r = 0; r < rows; ++r) b1_note(b, ins, static_cast<int>(r));
+    for (long long r = 0; r < rows; ++r) {
+      g->b1_seed[static_cast<size_t>(i * rows + r)] = b.rand;
+      b1_note(b, ins, static_cast<int>(r));
+    }
+    g->b1_lead = std::max(g->b1_lead, -441LL * s8(ins[141]) * std::max<int>(0, s8(ins[142])));
   }
   g->b1_pos = start;
   g->b1_end = b.F;
@@ -537,6 +585,7 @@ int open_b1(const uint8_t* data, size_t size, int track, synth_info* info) {
   for (int i = 0; i < n; ++i) set_name(info, data + static_cast<size_t>(i) * b.q, 128);
   std::snprintf(info->type, sizeof(info->type), "%s", b.v11 ? "Buzzic 1.1" : "Buzzic");
   info->duration_ms = static_cast<long>(static_cast<double>(b.F - start) * 1000.0 / 44100.0);
+  if (g_mask != 0xFFFFFFFFu) b1_remake();
   return 1;
 }
 
@@ -762,6 +811,7 @@ extern "C" int synthw_buz_render(float* out, int frames) {
     const float* buf = g->b1.buf.data();
     const float gain = g->b1_gain;
     while (done < frames && g->b1_pos < g->b1_end) {
+      if (g->b1_live) b1_make_due();
       for (int c = 0; c < 2; ++c) {
         float v = buf[2 * g->b1_pos + c] * gain;
         if (v != v) v = 0;
@@ -787,6 +837,12 @@ extern "C" int synthw_buz_render(float* out, int frames) {
     }
   }
   return done;
+}
+
+extern "C" void synthw_buz_set_mute_mask(uint32_t mask) {
+  if (mask == g_mask) return;
+  g_mask = mask;
+  if (g && g->kind == 1 && !g->key) b1_remake();  // Buzzic 2 reads the mask at its next row
 }
 
 extern "C" void synthw_buz_close(void) { release(); }

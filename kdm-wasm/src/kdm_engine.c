@@ -50,7 +50,11 @@ typedef struct {
   long long base_inc, inc;
   int base_l, base_r, gain_l, gain_r;
   int fx[3], count[3];  /* frequency, volume, panning */
+  int channel;          /* grid channel of the note that started it */
 } Voice;
+
+/* Bit N set = grid channel N audible. Outside g, so a mask outlives the song. */
+static uint32_t mute_mask = 0xffffffffu;
 
 static struct {
   int open;
@@ -59,6 +63,7 @@ static struct {
   int notes, tracks;
   int track_wave[kMaxTracks];
   int* time;
+  int* channel;         /* grid channel per note, see number_channels */
   unsigned char *track, *pitch, *vol_l, *vol_r, *fx_f, *fx_v, *fx_p;
   long long ticks, tick;
   int next;             /* next note to handle */
@@ -88,8 +93,24 @@ static int fail(synth_info* info, const char* why) {
 }
 
 static void release(void) {
-  free(g.time); free(g.track); free(g.mem); free(g.acc); free(g.buf);
+  free(g.time); free(g.channel); free(g.track); free(g.mem); free(g.acc); free(g.buf);
   memset(&g, 0, sizeof(g));
+}
+
+/* The grid's channels (kdmGrid.ts decodeKdmModule): a track owns as many as its largest chord,
+ * and the events of one track at one time take them in file order. */
+static void number_channels(void) {
+  int lanes[kMaxTracks], last[kMaxTracks], lane[kMaxTracks], first = 0, i;
+  for (i = 0; i < g.tracks; ++i) { lanes[i] = 1; last[i] = -1; }
+  for (i = 0; i < g.notes; ++i) {
+    const int t = g.track[i];
+    lane[t] = last[t] >= 0 && g.time[last[t]] == g.time[i] ? lane[t] + 1 : 0;
+    last[t] = i;
+    g.channel[i] = lane[t];
+    if (lane[t] + 1 > lanes[t]) lanes[t] = lane[t] + 1;
+  }
+  for (i = 0; i < g.tracks; ++i) { const int n = lanes[i]; lanes[i] = first; first += n; }
+  for (i = 0; i < g.notes; ++i) g.channel[i] += lanes[g.track[i]];
 }
 
 /* round(16384 sin(a pi / 1024)) */
@@ -217,8 +238,9 @@ int synthw_kdm_open(const char* path, const uint8_t* data, size_t size, int trac
   g.notes = (int)m;
   g.tracks = (int)t;
   g.time = malloc(sizeof(int) * (size_t)m);
+  g.channel = malloc(sizeof(int) * (size_t)m);
   g.track = calloc(7, (size_t)m);
-  if (!g.time || !g.track) { release(); return fail(info, "the song can't be loaded"); }
+  if (!g.time || !g.channel || !g.track) { release(); return fail(info, "the song can't be loaded"); }
   g.pitch = g.track + m; g.vol_l = g.pitch + m; g.vol_r = g.vol_l + m;
   g.fx_f = g.vol_r + m; g.fx_v = g.fx_f + m; g.fx_p = g.fx_v + m;
   for (i = 0; i < t; ++i) g.track_wave[i] = data[12 + i];
@@ -237,6 +259,7 @@ int synthw_kdm_open(const char* path, const uint8_t* data, size_t size, int trac
   }
   /* The song plays from its first note's time until all notes are handled, which is
    * at the latest time; it starts again in that tick, which isn't played. */
+  number_channels();
   g.ticks = last - (long long)g.time[0];
   if (g.ticks < 1) { release(); return fail(info, "the song can't be loaded"); }
 
@@ -300,6 +323,7 @@ static void handle_note(int n) {
       if (g.voice[v].pos > g.voice[best].pos) best = v;
     x = &g.voice[best];
     x->wave = wave;
+    x->channel = g.channel[n];
     x->end = w->start + w->length;
     x->pos = -(w->length * 4096);
     x->base_inc = x->inc = inc;
@@ -338,7 +362,8 @@ static void mix(long long* pos_io, long long* end_io, const Voice* x, long long*
   const Wave* w = &g.waves[x->wave];
   long long pos = *pos_io, end = *end_io;
   const long long inc = x->inc;
-  const long long gl = x->gain_l, gr = x->gain_r;
+  const int muted = x->channel < 32 && !(mute_mask >> x->channel & 1);
+  const long long gl = muted ? 0 : x->gain_l, gr = muted ? 0 : x->gain_r;
   int i;
   for (i = 0; i < frames && pos < 0; ++i) {
     const long long at = end + (pos >> 12);

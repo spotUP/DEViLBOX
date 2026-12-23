@@ -138,11 +138,11 @@ export function parseQsfFile(buffer: ArrayBuffer, filename: string): TrackerSong
   const baseName = songNameFromFilename(filename);
   const title = tags.title || tags.game || baseName;
 
-  // QSound hardware has 16 channels but we present a simple stereo view
-  const numChannels = 2;
+  // One channel per voice of the chip, so mute and solo reach the voice (qsf_wasm_set_mute_mask).
+  // The cells stay empty: a QSF holds a Z80 program, not a pattern.
+  const numChannels = 19;
   const pattern = emptyPattern(numChannels, 64);
-  pattern.channels[0].name = 'QSound L';
-  pattern.channels[1].name = 'QSound R';
+  for (let i = 16; i < numChannels; i++) pattern.channels[i].name = `ADPCM ${i - 15}`;
 
   const qsfInst: InstrumentConfig = {
     id: 1, name: 'QSound', type: 'synth', synthType: 'QsfSynth',

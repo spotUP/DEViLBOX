@@ -13,6 +13,8 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { buildPmdGrid } from '@/lib/import/formats/PMDGrid';
+import { pmdDriverMask } from './pmdDriverMask';
 
 /** Pmdmini additionally rewrites HEAP16 (used by its OPNA emulator). */
 function pmdminiTransform(code: string): string {
@@ -28,6 +30,8 @@ function pmdminiTransform(code: string): string {
 export class PmdminiEngine extends WASMSingletonBase {
   private static instance: PmdminiEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+  private _channelNames: string[] = [];
+  private _mask = 0xffffffff;
 
   private constructor() {
     super();
@@ -105,6 +109,10 @@ export class PmdminiEngine extends WASMSingletonBase {
     await this._initPromise;
     if (!this.workletNode) throw new Error('PmdminiEngine not initialized');
 
+    const channels = buildPmdGrid(new Uint8Array(buffer))?.patterns[0]?.channels ?? [];
+    this._channelNames = channels.map((c) => c.name);
+    this.setMuteMask(this._mask);
+
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage(
       { type: 'loadModule', moduleData: buffer },
@@ -122,6 +130,12 @@ export class PmdminiEngine extends WASMSingletonBase {
 
   pause(): void {
     this.workletNode?.port.postMessage({ type: 'stop' });
+  }
+
+  /** Bit N set = grid channel N audible: the mixer's mute and solo. */
+  setMuteMask(mask: number): void {
+    this._mask = mask;
+    this.workletNode?.port.postMessage({ type: 'setMuteMask', ...pmdDriverMask(this._channelNames, mask) });
   }
 
   override dispose(): void {

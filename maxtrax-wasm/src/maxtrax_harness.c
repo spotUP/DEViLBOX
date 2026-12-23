@@ -253,7 +253,115 @@ static int g_mxtx_call_dbg = 0;
  * After this #include the READ/WRITE macros, hw_write{8,16,32}, and the
  * 68k register globals (d0..d7, a0..a6, sp) are all in scope.
  * ---------------------------------------------------------------------- */
+/* The player's NoteOn is wrapped so the harness learns which voice an event got
+ * (channel mute, below). A call `NoteOn()` becomes the wrapper, the declaration
+ * and definition `NoteOn(void)` become NoteOn_player. */
+static void mtx_note_on(void);
+#define NoteOn(x)   MTX_NOTEON_##x
+#define MTX_NOTEON_ mtx_note_on()
+#define MTX_NOTEON_void NoteOn_player(void)
 #include "generated/maxtrax/maxtrax.c"
+#undef NoteOn
+
+/* -----------------------------------------------------------------------
+ * Channel mute
+ *
+ * The player hands each note to any free Paula voice, so a grid channel is not
+ * a voice. deriveGrid (src/lib/maxtrax/maxtraxGrid.ts) places a note in the
+ * lowest column of its score channel whose last note has ended; the same rule
+ * runs here over the same events, and each voice carries the column of the note
+ * it plays. A muted voice keeps running with its Paula output gain at 0.
+ *
+ * NOTE: maxtrax.c defines `for` to 0 - use `while`.
+ * ---------------------------------------------------------------------- */
+#define MTX_COL_NONE 255u  /* no column: always heard */
+static uint32_t g_mute_mask = 0xFFFFFFFFu;  /* bit n = grid channel n is heard */
+static uint8_t  g_voice_col[4] = { MTX_COL_NONE, MTX_COL_NONE, MTX_COL_NONE, MTX_COL_NONE };
+static uint8_t *g_event_col = NULL;         /* column of each event of the score */
+static uint32_t g_event_col_count = 0;
+static uint32_t g_event_col_score = 0;      /* score the table was made for, 0 = make it again */
+
+static void mtx_build_columns(uint32_t score) {
+    static uint32_t col_end[MTX_COL_NONE];
+    static uint8_t  col_chan[MTX_COL_NONE], col_sub[MTX_COL_NONE], col_rank[MTX_COL_NONE];
+    uint8_t chan_cols[16] = { 0 };
+    uint32_t n = READ32(score + (uint32_t)score_NumEvents);
+    uint32_t ev = READ32(score + (uint32_t)score_Data);
+    uint32_t now = 0, i = 0, cols = 0, c, k;
+
+    g_event_col = (uint8_t *)realloc(g_event_col, n ? n : 1);
+    g_event_col_count = g_event_col ? n : 0;
+    g_event_col_score = score;
+    while (i < g_event_col_count) {
+        uint8_t cmd = READ8(ev + (uint32_t)cev_Command);
+        now += READ16(ev + (uint32_t)cev_StartTime);
+        g_event_col[i] = MTX_COL_NONE;
+        if (cmd < 0x80) {
+            uint8_t mch = READ8(ev + (uint32_t)cev_Data) & 0x0f;
+            c = 0;
+            while (c < cols && !(col_chan[c] == mch && col_end[c] <= now)) c++;
+            if (c == cols && cols < MTX_COL_NONE) {
+                col_chan[c] = mch;
+                col_sub[c] = chan_cols[mch]++;
+                cols++;
+            }
+            if (c < cols) {
+                col_end[c] = now + READ16(ev + (uint32_t)cev_StopTime);
+                g_event_col[i] = (uint8_t)c;
+            }
+        }
+        ev += (uint32_t)cev_sizeof;
+        i++;
+    }
+    /* Like the grid: at least four columns, the empty ones on the lowest unused channels. */
+    c = 0;
+    while (cols < 4 && c < 16) {
+        if (!chan_cols[c]) { col_chan[cols] = (uint8_t)c; col_sub[cols] = 0; cols++; }
+        c++;
+    }
+    /* The grid shows them by score channel, then in the order they were needed. */
+    c = 0;
+    while (c < cols) {
+        col_rank[c] = 0;
+        k = 0;
+        while (k < cols) {
+            if (col_chan[k] < col_chan[c] || (col_chan[k] == col_chan[c] && col_sub[k] < col_sub[c])) col_rank[c]++;
+            k++;
+        }
+        c++;
+    }
+    i = 0;
+    while (i < g_event_col_count) {
+        if (g_event_col[i] != MTX_COL_NONE) g_event_col[i] = col_rank[g_event_col[i]];
+        i++;
+    }
+}
+
+/* NoteOn, then: which voice took the note, and which column is the event in.
+ * MusicServer keeps the event in A2, which NoteOn saves and restores. */
+static void mtx_note_on(void) {
+    uint32_t gd = (uint32_t)(uintptr_t)_globaldata;
+    NoteOn_player();
+    if (!(READ8(gd + (uint32_t)glob_Flags) & (1u << MUSICB_ADDED_NOTE))) return;
+    uint32_t score = READ32(gd + (uint32_t)glob_CurrentScore);
+    uint8_t vi = READ8(gd + (uint32_t)glob_LastVoice);
+    if (!score || vi >= 4) return;
+    if (score != g_event_col_score) mtx_build_columns(score);
+    uint32_t idx = (a2 - READ32(score + (uint32_t)score_Data)) / (uint32_t)cev_sizeof;
+    g_voice_col[vi] = idx < g_event_col_count ? g_event_col[idx] : MTX_COL_NONE;
+}
+
+static void mtx_apply_mute(void) {
+    int vi = 0;
+    while (vi < 4) {
+        uint8_t c = g_voice_col[vi];
+        paula_set_channel_gain(vi, c > 31 || ((g_mute_mask >> c) & 1u) ? 1.0f : 0.0f);
+        vi++;
+    }
+}
+
+/* Bit n = grid channel n is heard. Keeps its value from song to song. */
+EXPORT void maxtrax_set_mute_mask(uint32_t mask) { g_mute_mask = mask; }
 
 /* -----------------------------------------------------------------------
  * Helpers used by multiple shims
@@ -641,6 +749,8 @@ EXPORT int maxtrax_load(const uint8_t *data, uint32_t len, int score) {
     g_ioa_peak_depth = 0;
     g_ioa_dequeued = 0;
     g_render_clock = 0;
+    g_event_col_score = 0;
+    memset(g_voice_col, MTX_COL_NONE, sizeof(g_voice_col));
     g_file_data = data;
     g_file_size = len;
     g_file_pos  = 0;
@@ -766,6 +876,7 @@ EXPORT int maxtrax_render(float *buffer, int frames) {
         int remaining = VBLANK_SAMPLES - g_vblank_accum;
         int chunk = frames - written;
         if (chunk > remaining) chunk = remaining;
+        mtx_apply_mute();
         paula_render(buffer + written * 2, chunk);
         mtx_poll_completions();   /* reply finished one-shot blocks, advance queues */
         written += chunk;
@@ -1070,6 +1181,7 @@ EXPORT int maxtrax_set_event(int score, int index,
     WRITE8 (ev_addr + (uint32_t)cev_Data,      (uint8_t) data);
     WRITE16(ev_addr + (uint32_t)cev_StartTime, (uint16_t)startTime);
     WRITE16(ev_addr + (uint32_t)cev_StopTime,  (uint16_t)stopTime);
+    g_event_col_score = 0; /* the edit can move notes to other columns */
     return 0;
 }
 

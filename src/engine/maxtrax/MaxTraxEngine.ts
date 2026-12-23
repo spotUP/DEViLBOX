@@ -191,6 +191,11 @@ export class MaxTraxEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'stop' });
   }
 
+  /** Bit N set = grid column N audible: the mixer's mute and solo. */
+  setMuteMask(mask: number): void {
+    this.workletNode?.port.postMessage({ type: 'setMuteMask', mask });
+  }
+
   override dispose(): void {
     super.dispose();
     if (MaxTraxEngine.instance === this) {

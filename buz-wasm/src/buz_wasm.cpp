@@ -52,6 +52,9 @@ EMSCRIPTEN_KEEPALIVE int buz_instrument_count(void) { return g_open ? key_count(
 EMSCRIPTEN_KEEPALIVE int buz_get_key_volume(int inst) { return g_open ? synthw_buz_key_volume(inst) : -1; }
 EMSCRIPTEN_KEEPALIVE void buz_set_key_volume(int inst, int vol) { if (g_open) synthw_buz_set_key_volume(inst, vol); }
 
+/* Bit i = instrument i (grid channel i) is heard. Keeps its value from song to song. */
+EMSCRIPTEN_KEEPALIVE void buz_set_mute_mask(uint32_t mask) { synthw_buz_set_mute_mask(mask); }
+
 EMSCRIPTEN_KEEPALIVE void buz_close(void) {
   synthw_buz_close();
   g_open = 0;

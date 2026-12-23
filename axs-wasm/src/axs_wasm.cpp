@@ -66,10 +66,15 @@ EMSCRIPTEN_KEEPALIVE int axs_row(void) {
 EMSCRIPTEN_KEEPALIVE int axs_start_bpm(void) { return g_open ? axs::clampi(g_open->song->shdrBpm, 32, 255) : 125; }
 EMSCRIPTEN_KEEPALIVE int axs_start_speed(void) { return g_open ? (g_open->song->shdrTpr > 0 ? g_open->song->shdrTpr : 1) : 6; }
 
+/* Bit N set = track N audible; outlives the song. A keyboard voice (track 15) ignores it. */
+static uint32_t g_mask = 0xffffffffu;
+EMSCRIPTEN_KEEPALIVE void axs_set_mute_mask(uint32_t mask) { g_mask = mask; }
+
 /* Stereo float frames in -1..1; returns how many were written, fewer than asked at the end. */
 EMSCRIPTEN_KEEPALIVE int axs_render(float* out, int frames) {
   if (!g_open || frames <= 0) return 0;
   Open& o = *g_open;
+  axs::trackMask = o.key ? g_mask | 1u << 15 : g_mask;
   int got = 0;
   for (; got < frames && o.k < o.end; o.k++) {
     while (o.pos >= 1.0 || o.at >= o.have) {

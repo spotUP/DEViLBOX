@@ -503,6 +503,9 @@ struct ChanState {
   ColState col[2];
 };
 
+/* Bit N set = channel N audible (DEViLBOX's mixer; not in the bbmp source). */
+uint32_t channelMask = 0xffffffffu;
+
 class Engine {
  public:
   Engine(Song& song, bool synth) : song_(song), synth_(synth) {
@@ -986,7 +989,9 @@ class Engine {
         t.link[kind] = s(X(t.link[kind]) + X(w) * X(v.ins.linkAmount));
       }
       // output
-      if (b & 0x80) {
+      if ((b & 0x80) && !(channelMask >> c & 1)) {
+        v.lastL = v.lastR = 0;  // muted: it still runs and feeds its links
+      } else if (b & 0x80) {
         const float val = s(X(w) * X(v.ins.level));
         const float p = s(X(v.pan) * D255 + EPS);
         const float l = s(X(val) * X(p));

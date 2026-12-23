@@ -172,6 +172,7 @@ static void coeffs(Biquad& f, int type, int32_t cutoff, int32_t res) {
 struct Voice {
   Setup su;
   int inst = 0, note = 0, vel = 0, idx = 0;
+  int trk = 0;  // the block track that played it, for the mute mask
   bool pending = false;
   Osc o[2];
   int32_t Vol = 0, step = 0, w[2] = {0, 0}, mixNow = 0;
@@ -442,7 +443,7 @@ static void control(Song& s, int k, int c, int v) {
 }
 
 /* §7.1 + §7.2 */
-static void start(Song& s, int i, int note, int vel) {
+static void start(Song& s, int t, int i, int note, int vel) {
   Inst& in = s.inst[i];
   int found = -1; bool fresh = false;
   if (in.raw[12] >= 64)
@@ -451,7 +452,7 @@ static void start(Song& s, int i, int note, int vel) {
     for (int j = 0; j < VOICES; j++) if (s.v[j].stage() == 0) { found = j; fresh = true; break; }
   if (found < 0) return;
   Voice& v = s.v[found];
-  v.idx = found; v.inst = i; v.note = note & 127; v.pending = false;
+  v.idx = found; v.trk = t; v.inst = i; v.note = note & 127; v.pending = false;
   if (i == 7) {  // §10.1
     const DNote& d = s.dn[v.note];
     if (d.sample <= 0 || d.sample >= (int)s.samp.size() || s.samp[d.sample].n <= 0) return;
@@ -521,8 +522,8 @@ static void noteOff(Song& s, int t) {
   s.nsNote[t] = 0;
 }
 static void play(Song& s, int t, int i, int n, int v) {
-  if (s.nsInst[t] == i && s.nsNote[t] == n) { noteOff(s, t); start(s, i, n - 1, v); }
-  else { start(s, i, n - 1, v); noteOff(s, t); }
+  if (s.nsInst[t] == i && s.nsNote[t] == n) { noteOff(s, t); start(s, t, i, n - 1, v); }
+  else { start(s, t, i, n - 1, v); noteOff(s, t); }
   s.nsInst[t] = i; s.nsNote[t] = n;
 }
 
@@ -694,6 +695,9 @@ static int32_t drumSample(Song& s, Voice& v) {
   return P24(v.su.amp.level, v.filtered ? v.flt.run(smp) : smp);
 }
 
+/* Bit N set = track N audible. */
+static uint32_t trackMask = 0xffffffffu;
+
 /* §12 one output frame (16-bit range, two ints) */
 static void frame(Song& s, int32_t& outL, int32_t& outR) {
   for (int i = 0; i < 7; i++) {  // §9
@@ -707,6 +711,7 @@ static void frame(Song& s, int32_t& outL, int32_t& outR) {
   for (Voice& v : s.v) {
     if (v.stage() == 0) continue;
     const int32_t o = v.inst == 7 ? drumSample(s, v) : synthSample(s, v);
+    if (!(trackMask >> v.trk & 1)) continue;  // muted: it runs on unheard
     dry += o;
     bus[v.su.bus & 1] += P24(o, v.su.send);
   }

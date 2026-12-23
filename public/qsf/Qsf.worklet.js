@@ -15,13 +15,26 @@ class QsfProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.muteMask = 0xffffffff; // bit N set = grid channel N audible
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
+  applyMuteMask() {
+    if (this.module && typeof this.module._qsf_wasm_set_mute_mask === 'function') {
+      this.module._qsf_wasm_set_mute_mask(this.muteMask);
+    }
+  }
+
   async handleMessage(data) {
+    if (data.type === 'setMuteMask') {
+      // Kept here too: a mask sent while the module is still loading is applied after init.
+      this.muteMask = data.mask >>> 0;
+      this.applyMuteMask();
+      return;
+    }
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
@@ -161,6 +174,7 @@ class QsfProcessor extends AudioWorkletProcessor {
 
       try {
         this.module = await globalThis.Qsf(config);
+        this.applyMuteMask();
       } finally {
         WebAssembly.instantiate = origInstantiate;
       }

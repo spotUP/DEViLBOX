@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  *
  * WebAssembly front for piece.cpp (Aquaplus P/ECE music driver replayer, clean-room by creep,
- * bbmp-replayers/piece). piece.cpp and piece.h are kept byte-identical to the bbmp source;
+ * bbmp-replayers/piece). piece.cpp and piece.h are kept byte-identical to the bbmp source,
+ * except the part mute mask (partMask);
  * piece.cpp is included here so the play position and live edits reach Song::d, the command
  * bytes the sequencer reads (step() reads d[p.pos] for every command).
  *
@@ -83,6 +84,9 @@ EMSCRIPTEN_KEEPALIVE int piece_poke(int offset, const uint8_t* bytes, int count)
   std::memcpy(d.data() + offset, bytes, (size_t)count);
   return 1;
 }
+
+/* Bit N set = part N audible; outlives the song. */
+EMSCRIPTEN_KEEPALIVE void piece_set_mute_mask(uint32_t mask) { piece::partMask = mask; }
 
 /* Stereo float frames in -1..1; returns how many were written, fewer than asked at the end.
  * The loop of bbmp-piece.cpp main(), made resumable. */

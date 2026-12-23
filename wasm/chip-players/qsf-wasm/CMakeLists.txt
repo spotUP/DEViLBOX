@@ -51,7 +51,7 @@ set_target_properties(Qsf PROPERTIES
 )
 
 target_link_options(Qsf PRIVATE
-    -sEXPORTED_FUNCTIONS=['_malloc','_free','_qsf_wasm_init','_qsf_wasm_load','_qsf_wasm_render','_qsf_wasm_get_length','_qsf_wasm_stop','_qsf_wasm_dispose']
+    -sEXPORTED_FUNCTIONS=['_malloc','_free','_qsf_wasm_init','_qsf_wasm_load','_qsf_wasm_render','_qsf_wasm_set_mute_mask','_qsf_wasm_get_length','_qsf_wasm_stop','_qsf_wasm_dispose']
     -sEXPORTED_RUNTIME_METHODS=['ccall','cwrap']
     -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]
     -sEXPORT_NAME='createQsf'

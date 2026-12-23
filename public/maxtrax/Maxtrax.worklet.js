@@ -27,6 +27,7 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
     this.module = null;
     this.initialized = false;
     this.initializing = false;
+    this.muteMask = 0xffffffff; // bit N set = grid channel N audible
 
     // WASM output buffer (allocated after WASM init)
     this.wasmBufPtr = 0;
@@ -49,7 +50,19 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (e) => this.handleMessage(e.data);
   }
 
+  applyMuteMask() {
+    if (this.module && typeof this.module._maxtrax_set_mute_mask === 'function') {
+      this.module._maxtrax_set_mute_mask(this.muteMask);
+    }
+  }
+
   handleMessage(data) {
+    if (data.type === 'setMuteMask') {
+      // Kept here too: a mask sent while the module is still loading is applied after init.
+      this.muteMask = data.mask >>> 0;
+      this.applyMuteMask();
+      return;
+    }
     switch (data.type) {
       case 'init':
         this.initModule(data.wasmBinary, data.jsCode);
@@ -191,6 +204,7 @@ class MaxtraxProcessor extends AudioWorkletProcessor {
 
       try {
         this.module = await globalThis.createMaxtrax(config);
+        this.applyMuteMask();
       } finally {
         WebAssembly.instantiate = origInstantiate;
       }

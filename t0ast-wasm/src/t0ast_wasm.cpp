@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  *
  * WebAssembly front for bbmp-t0ast.cpp (T0AST replayer, clean-room by creep).
- * bbmp-t0ast.cpp and resample.h are kept byte-identical to the bbmp source; the program is
+ * bbmp-t0ast.cpp and resample.h are kept byte-identical to the bbmp source,
+ * except the channel mute mask (channelMask); the program is
  * included here (its main renamed, its Engine state opened) so the play position and live
  * edits can reach the decoded pattern cells the sequencer reads.
  *
@@ -49,6 +50,7 @@ int g_made = 0;  // frames of the current BLOCK already in Player::buf
 /* Key mode (t0ast_key): the song is paused, no ticks run, so only the keyed voice sounds and the
  * output never runs out. Cleared by t0ast_key(-1) or a fresh t0ast_open. */
 bool g_key = false;
+uint32_t g_mask = 0xffffffffu;  // the mixer's mask; outlives the song, a keyed note ignores it
 
 void fill(Player& p) {
   if (p.at == BLOCK) {  // what Player::frame does at a BLOCK edge, minus the whole-block render
@@ -350,6 +352,7 @@ EMSCRIPTEN_KEEPALIVE int t0ast_render(float* out, int frames) {
   if (!g_open || frames <= 0) return 0;
   Open& o = *g_open;
   if ((int)g_pcm.size() < frames * 2) g_pcm.resize(frames * 2);
+  channelMask = g_key ? 0xffffffffu : g_mask;
   int got = 0;
   while (got < frames && (o.left > 0 || g_key)) {
     if (o.rs) o.rs->frame(&g_pcm[2 * got]);
@@ -360,6 +363,9 @@ EMSCRIPTEN_KEEPALIVE int t0ast_render(float* out, int frames) {
   for (int i = 0; i < got * 2; i++) out[i] = g_pcm[i] / 32768.0f;
   return got;
 }
+
+/* Bit N set = channel N audible. */
+EMSCRIPTEN_KEEPALIVE void t0ast_set_mute_mask(uint32_t mask) { g_mask = mask; }
 
 EMSCRIPTEN_KEEPALIVE void t0ast_close(void) { g_open.reset(); }
 

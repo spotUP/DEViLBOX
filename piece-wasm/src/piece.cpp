@@ -588,6 +588,8 @@ std::string title(const Song* s) { return s->title; }
 std::string title2(const Song* s) { return s->title2; }
 int parts(const Song* s) { return s->nparts; }
 
+uint32_t partMask = 0xffffffffu;
+
 int render16k(Song* s, float* out, int n) {
   for (int i = 0; i < n; i++) {
     if (s->frameLeft <= 0) {
@@ -607,7 +609,8 @@ int render16k(Song* s, float* out, int n) {
       if (!p.used) continue;
       if (!p.ended) playing = true;
       if (p.stage != OFF) sounding = true;
-      sum += voice(p) * VOICE;
+      const double y = voice(p) * VOICE;  // a muted part still runs
+      if (partMask >> (&p - &s->part[0]) & 1) sum += y;
     }
     if (!playing && !sounding) return i;
     // the driver sums the parts in 16 bits

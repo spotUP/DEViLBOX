@@ -96,6 +96,11 @@ export class QsfEngine extends WASMSingletonBase {
   stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
 
+  /** Bit N set = QSound voice N audible: the mixer's mute and solo. */
+  setMuteMask(mask: number): void {
+    this.workletNode?.port.postMessage({ type: 'setMuteMask', mask });
+  }
+
   override dispose(): void {
     super.dispose();
     if (QsfEngine.instance === this) QsfEngine.instance = null;

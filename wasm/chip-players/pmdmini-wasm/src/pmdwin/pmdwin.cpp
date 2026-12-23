@@ -1207,6 +1207,12 @@ void PMDWIN::rhythmmain(QQ *qq)
 //=============================================================================
 //	PSGリズム ON
 //=============================================================================
+// DEViLBOX: single drums of the rhythm part (bits 0-10) and of the rhythm chip (bits 0-5), 1 = audible
+extern "C" {
+int pmd_drum_mask = 0x7ff;
+int pmd_chip_drum_mask = 0x3f;
+}
+
 uchar * PMDWIN::rhythmon(QQ *qq, uchar *bx, int al, int *result)
 {
 	int		cl, dl, bx_;
@@ -1231,7 +1237,7 @@ uchar * PMDWIN::rhythmon(QQ *qq, uchar *bx, int al, int *result)
 	
 	if(open_work.kp_rhythm_flag) {
 		for(cl = 0; cl < 11; cl++) {
-			if(al & (1 << cl)) {
+			if(al & pmd_drum_mask & (1 << cl)) {
 				opna.SetReg(rhydat[cl][0], rhydat[cl][1]);
 				if((dl = (rhydat[cl][2] & open_work.rhythmmask))) { // no check yet
 					if(dl < 0x80) {
@@ -1269,7 +1275,7 @@ uchar * PMDWIN::rhythmon(QQ *qq, uchar *bx, int al, int *result)
 			bx_ >>= 1;
 			al++;
 		}
-		effgo(qq, al);
+		if(pmd_drum_mask & (1 << al)) effgo(qq, al);
 		bx_ >>= 1;
 	}while(pmdwork.ppsdrv_flag && bx_);	// PPSDRVなら２音目以上も鳴らしてみる
 	
@@ -5046,6 +5052,9 @@ uchar * PMDWIN::rhykey(uchar *si)
 	int		al, dl;
 	
 	if((dl = (*si++ & open_work.rhythmmask)) == 0) {
+		return si;
+	}
+	if(dl < 0x80 && (dl &= pmd_chip_drum_mask) == 0) {
 		return si;
 	}
 

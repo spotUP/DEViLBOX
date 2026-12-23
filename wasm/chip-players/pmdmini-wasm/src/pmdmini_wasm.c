@@ -16,6 +16,19 @@ static int s_initialized = 0;
 static int s_playing = 0;
 static int s_sample_rate = 44100;
 
+/* 1 = audible. Parts are the driver's MusPart index (0-23), drums the bits of the rhythm part's
+ * drum word, chip drums the YM2608 rhythm voices. They outlive the song. */
+static unsigned s_parts = 0xffffffu;
+extern int pmd_drum_mask, pmd_chip_drum_mask;
+
+static void apply_part_mask(void) {
+    if (!s_playing) return;
+    for (int i = 0; i < 24; i++) {
+        if (i == 10 || i == 14 || i == 15) continue; /* rhythm (masked per drum), dummy, sound effects */
+        if (s_parts >> i & 1) maskoff(i); else maskon(i);
+    }
+}
+
 EMSCRIPTEN_KEEPALIVE
 void pmdmini_wasm_init(int sample_rate) {
     s_sample_rate = sample_rate > 0 ? sample_rate : 44100;
@@ -23,6 +36,14 @@ void pmdmini_wasm_init(int sample_rate) {
     pmd_setrate(s_sample_rate);
     s_initialized = 1;
     s_playing = 0;
+}
+
+EMSCRIPTEN_KEEPALIVE
+void pmdmini_wasm_set_mute_mask(unsigned parts, unsigned drums, unsigned chip_drums) {
+    s_parts = parts;
+    pmd_drum_mask = (int)(drums & 0x7ffu);
+    pmd_chip_drum_mask = (int)(chip_drums & 0x3fu);
+    apply_part_mask();
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -47,6 +68,7 @@ int pmdmini_wasm_load(const unsigned char *data, int len) {
 
     music_start();
     s_playing = 1;
+    apply_part_mask();
     return 0;
 }
 
