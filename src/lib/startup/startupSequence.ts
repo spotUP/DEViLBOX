@@ -16,6 +16,7 @@ import { useCollaborationStore } from '@stores/useCollaborationStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useUIStore, type StartupJingleStage } from '@stores/useUIStore';
 import { whenBootRestoreDone } from './bootRestore';
+import { whenAppReady } from './revealGate';
 import { startupPolicy } from './startupPolicy';
 
 function currentPolicy() {
@@ -40,13 +41,15 @@ export function resetStartupSequenceForTest(): void {
 export const START_PUNCH_LINE_MS = 4000;
 
 /**
- * One random line in the status field, once per page load, at the moment the
- * user can see the field: when the app is shown with no start dialog over it
- * (App.tsx, whenAppShown), or when the start dialog closes (closeStartDialog).
- * Never over a message that is already there; any later message replaces it at
+ * One random line in the status field, once per page load, when the tracker is
+ * ready: the patterns are drawn, no start dialog is over it and the jingle,
+ * which draws in the pattern, has ended. Asked for at mount (App.tsx) and when
+ * the start dialog closes (closeStartDialog). Never over a message that is already there; any later message replaces it at
  * once (setStatusMessage cancels the timer).
  */
-export function showStartPunchLine(): void {
+export async function showStartPunchLine(): Promise<void> {
+  await whenAppReady();
+  await whenStartupJingleDone();
   if (punchLineShown) return;
   const ui = useUIStore.getState();
   if (ui.modalOpen === 'tips' || ui.modalOpen === 'collab') return; // closeStartDialog shows it
@@ -110,7 +113,7 @@ export function openStartDialog(buildNumber: string): void {
 export function closeStartDialog(): void {
   void startStartupJingle();
   useUIStore.getState().closeModal();
-  showStartPunchLine();
+  void showStartPunchLine();
 }
 
 /** True while song loads must wait: the jingle is pending or playing. */
@@ -167,10 +170,7 @@ export function beginStartupSequence(): void {
   if (!currentPolicy().runJingle) return;
   setStage('awaiting-gesture');
   const jingle = getJingleEngine();
-  jingle.onEnd(() => {
-    finish();
-    useUIStore.getState().setStatusMessage('DEVILBOX READY', false, 3000);
-  });
+  jingle.onEnd(finish); // the start line follows (showStartPunchLine)
   loading = jingle
     .preload(STARTUP_JINGLE_URL)
     .then(() => true)

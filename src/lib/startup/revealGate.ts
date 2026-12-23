@@ -28,17 +28,19 @@ export interface RevealGateOptions {
   timeoutMs: number;
   /** Called once: with no parts when all reported, with the missing parts at the ceiling. */
   onReveal: (missed: string[]) => void;
+  /** Called once: when every expected part has reported, which is after onReveal if the ceiling came first. */
+  onReady?: () => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
 }
 
-export function createRevealGate({ timeoutMs, onReveal, setTimer = (fn, ms) => setTimeout(fn, ms) }: RevealGateOptions): RevealGate {
+export function createRevealGate({ timeoutMs, onReveal, onReady, setTimer = (fn, ms) => setTimeout(fn, ms) }: RevealGateOptions): RevealGate {
   const pending = new Map<string, number>();
   let revealed = false;
   const reveal = (missed: string[]) => {
     if (revealed) return;
     revealed = true;
-    pending.clear();
     onReveal(missed);
+    if (missed.length === 0) onReady?.();
   };
   setTimer(() => reveal([...pending.keys()]), timeoutMs);
   return {
@@ -47,9 +49,10 @@ export function createRevealGate({ timeoutMs, onReveal, setTimer = (fn, ms) => s
     },
     report(part) {
       const n = pending.get(part);
-      if (revealed || n === undefined) return;
+      if (n === undefined) return;
       if (n > 1) pending.set(part, n - 1); else pending.delete(part);
-      if (pending.size === 0) reveal([]);
+      if (pending.size > 0) return;
+      if (revealed) onReady?.(); else reveal([]);
     },
     get revealed() { return revealed; },
   };
@@ -71,8 +74,14 @@ function showApp(missed: string[]): void {
 
 let appShown: () => void = () => {};
 const appShownPromise = new Promise<void>((resolve) => { appShown = resolve; });
-/** Resolves when the app is no longer hidden behind the boot screen: the user can see it. */
-export function whenAppShown(): Promise<void> { return appShownPromise; }
+let partsReady: () => void = () => {};
+const partsReadyPromise = new Promise<void>((resolve) => { partsReady = resolve; });
+/**
+ * Resolves when the app is on screen and every part of its first view is done
+ * (the restored song, the pattern grid's first frame), also when the app had to
+ * show at the ceiling before that.
+ */
+export async function whenAppReady(): Promise<void> { await Promise.all([appShownPromise, partsReadyPromise]); }
 
 /** Fades the boot screen out and removes it. */
 export function fadeOutBootScreen(boot: HTMLElement): void {
@@ -83,7 +92,7 @@ export function fadeOutBootScreen(boot: HTMLElement): void {
 
 let gate: RevealGate | null = null;
 function theGate(): RevealGate {
-  gate ??= createRevealGate({ timeoutMs: REVEAL_TIMEOUT_MS, onReveal: showApp });
+  gate ??= createRevealGate({ timeoutMs: REVEAL_TIMEOUT_MS, onReveal: showApp, onReady: partsReady });
   return gate;
 }
 

@@ -48,6 +48,20 @@ describe('revealGate', () => {
     expect(onReveal).toHaveBeenCalledTimes(1);
   });
 
+  it('is ready only when the late part reports, not at the ceiling', () => {
+    const onReady = vi.fn();
+    let ceiling: () => void = () => {};
+    const gate = createRevealGate({ timeoutMs: 4000, onReveal: () => {}, onReady, setTimer: (fn) => { ceiling = fn; } });
+    gate.expect('app');
+    gate.expect('pattern-grid');
+    gate.report('app');
+    ceiling();
+    expect(gate.revealed).toBe(true);
+    expect(onReady).not.toHaveBeenCalled();
+    gate.report('pattern-grid');
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores parts expected after the reveal', () => {
     const { gate, onReveal, timeout } = makeGate();
     gate.expect('app');

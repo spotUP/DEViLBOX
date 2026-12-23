@@ -35,7 +35,7 @@ import { setupInstrumentSelectionSync } from './midi/instrumentSelectionWiring';
 import { getToneEngine } from '@engine/ToneEngine';
 import { installSettingsLiveApply } from '@engine/settingsLiveApply';
 import { beginStartupSequence, closeStartDialog, openStartDialog, showStartPunchLine } from '@lib/startup/startupSequence';
-import { holdRevealUntil, reportRevealPartWhenPainted, whenAppShown } from '@lib/startup/revealGate';
+import { holdRevealUntil, reportRevealPartWhenPainted } from '@lib/startup/revealGate';
 import { BootLook } from '@lib/startup/BootLook';
 import type { EffectConfig } from './types/instrument';
 import { Zap, Music, Sliders, Download, List } from 'lucide-react';
@@ -263,8 +263,8 @@ function App() {
   // now; song loads wait for the jingle. Exactly one blocking dialog opens at
   // start, and closing it (closeStartDialog) is the gesture that starts the jingle.
   useEffect(() => { beginStartupSequence(); }, []);
-  // One punch line in the status field once the app is on screen (once per page load, strict mode included).
-  useEffect(() => { void whenAppShown().then(showStartPunchLine); }, []);
+  // One punch line in the status field once the tracker is ready (once per page load, strict mode included).
+  useEffect(() => { void showStartPunchLine(); }, []);
 
   // Fetch the instrument editor chunk while idle. Without this the first open
   // shows nothing (Suspense fallback is null) until the whole chunk has loaded.
