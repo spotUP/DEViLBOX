@@ -124,42 +124,13 @@ function extractSampleFromInstrument(
 // ── Note encoding ───────────────────────────────────────────────────────────
 
 /**
- * Convert XM note back to TCB note byte.
- *
- * Parser mapping: xmNote = octave * 12 + semitone + 37 + noteOffset
- * We export format 1 with noteOffset=3 (non-Amiga freqs default):
- *   xmNote = octave * 12 + semitone + 40
- *   reverse: raw = xmNote - 40, octave = floor(raw/12), semitone = raw%12
- *   noteByte = (octave << 4) | semitone, valid range 0x10-0x3B
- *
- * Actually the encoder already handles this — we use encodeTCBTrackerCell logic
- * but inline it here since the encoder's noteOffset assumption may differ.
- * The encoder uses xmNote-1 directly which assumes noteOffset was factored in
- * during parsing. For format 1, noteOffset=3, so:
- *   parser: xmNote = octave*12 + semitone + 37 + 3 = octave*12 + semitone + 40
- *   reverse: adjusted = xmNote - 40, octave = floor(adjusted/12), semi = adjusted%12
+ * Grid note -> TCB note byte (high nibble octave 1-3, low nibble semitone), 0 when TCB has no such note.
+ * Format 1 has noteOffset 3, so the parser reads octave*12 + semitone + 1 + 3.
  */
 function encodeNote(xmNote: number): number {
-  if (xmNote <= 0 || xmNote > 96) return 0;
-
-  // For format 1 with noteOffset=3:
-  // xmNote = octave*12 + semitone + 37 + 3 = octave*12 + semitone + 40
-  // But the encoder subtracts 1: octave = floor((xmNote-1)/12), semi = (xmNote-1)%12
-  // That gives the raw noteByte. Let's check: if octave=1, semi=0, xmNote=40+12=52
-  //   encoder: octave=floor(51/12)=4, semi=51%12=3 → noteByte=0x43 (WRONG)
-  //
-  // The existing encoder is designed for chip-RAM patching where noteOffset is already
-  // baked into the stored note value. We need to reverse the parser's mapping properly.
-  //
-  // Parser: xmNote = octave*12 + semitone + 37 + noteOffset
-  // For fmt1 noteOffset=3: xmNote = octave*12 + semitone + 40
-  // Reverse: val = xmNote - 40; octave = floor(val/12); semitone = val % 12
-  const val = xmNote - 40;
-  if (val < 0) return 0;
-  const octave = Math.floor(val / 12);
-  const semitone = val % 12;
-  if (octave < 1 || octave > 3 || semitone < 0 || semitone > 11) return 0;
-  return (octave << 4) | semitone;
+  const val = xmNote - 4;
+  if (xmNote > 96 || val < 12 || val >= 48) return 0;
+  return (Math.floor(val / 12) << 4) | (val % 12);
 }
 
 // ── Main exporter ───────────────────────────────────────────────────────────

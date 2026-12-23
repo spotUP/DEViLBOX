@@ -49,7 +49,7 @@
  *     else  → set channel volume (1-9) + instrument
  *   byte1 & 0x3F:
  *     35+   → key off
- *     1-34  → note: NOTE_MIDDLEC - 13 + note (OpenMPT: NOTE_MIDDLEC=61 → C5=61 → note 49+note)
+ *     1-34  → note; 13 = OpenMPT's NOTE_MIDDLEC = period 428 = grid 25 (C-2), so grid note = 12 + note
  *     0     → no note change
  *
  * References:
@@ -296,7 +296,7 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
       if (noteBits >= 35) {
         cell.note = 97;  // Key-off
       } else if (noteBits !== 0) {
-        cell.note = 48 + noteBits;
+        cell.note = 12 + noteBits; // note bits 13 play Paula period 428 = C-2 = 25
         // If no instrument was set in this event, carry forward the last one
         if (cell.instrument === 0 && lastInstr > 0) {
           cell.instrument = lastInstr;

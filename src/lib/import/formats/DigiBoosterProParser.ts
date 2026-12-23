@@ -75,6 +75,7 @@ import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig, UADEChipRamInfo } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { digiBoosterProEncoder } from '@/engine/uade/encoders/DigiBoosterProEncoder';
 
 // ── Binary reader ─────────────────────────────────────────────────────────────
@@ -495,7 +496,7 @@ function buildInstrumentConfig(
     sample: {
       audioBuffer: wavBuf,
       url:         dataUrl,
-      baseNote:    'C3',
+      baseNote:    'C4', // FT2 naming: grid 49 = C-4 = raw 0x40 = the sample at its own rate
       detune:      0,
       loop:        hasLoop,
       loopType:    hasLoop
@@ -509,7 +510,7 @@ function buildInstrumentConfig(
     },
     metadata: {
       modPlayback: {
-        usePeriodPlayback: true,
+        usePeriodPlayback: false,
         periodMultiplier:  3546895,
         finetune:          0,
         defaultVolume:     vol,
@@ -527,7 +528,7 @@ function buildInstrumentConfig(
  *
  * Key-off note value: 97 (XM standard key-off = note 97).
  * Note encoding: rawNote 0x1F = key-off;
- *   else ((rawNote >> 4) * 12) + (rawNote & 0x0F) + 13
+ *   else ((rawNote >> 4) * 12) + (rawNote & 0x0F) + 1 (FT2 naming; OpenMPT's note number is 12 more)
  *
  * Effect bit ordering (bits 2-5 of mask byte):
  *   bit 2 (0x04): c2 follows
@@ -576,7 +577,7 @@ function parsePattern(
         if (rawNote === 0x1F) {
           cell.note = 97; // key-off
         } else if (rawNote > 0 && rawNote < 0xFE) {
-          cell.note = ((rawNote >> 4) * 12) + (rawNote & 0x0F) + 13;
+          cell.note = pitchToNoteValue(((rawNote >> 4) * 12) + (rawNote & 0x0F) + 1);
         }
       }
     }
@@ -907,7 +908,7 @@ function _parseDigiBoosterProFile(bytes: Uint8Array, filename: string): TrackerS
 
   return {
     name:            songName,
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat, // note-number cells, as the other PC-named grids
     patterns,
     instruments,
     songPositions,

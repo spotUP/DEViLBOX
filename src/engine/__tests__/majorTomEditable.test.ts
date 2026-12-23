@@ -79,3 +79,55 @@ describe('Major Tom export (exporter direct)', () => {
     expect(out[off]).toBe(0x30);
   });
 });
+
+// No Major Tom song in the collection uses the transpose table, so the real song gets transposes written into it.
+describe('Major Tom position transpose stays out of the grid', () => {
+  const buffer = load();
+  const bytes = new Uint8Array(buffer);
+  const order = Array.from({ length: 24 }, (_, i) => bytes[0x140 + i]);
+  const twice = order.findIndex((p, i) => order.indexOf(p) < i);
+  const first = order.indexOf(order[twice]);
+  bytes[0x240 + first] = 0x02;
+  bytes[0x240 + twice] = 0xf0;
+  const plain = parseMajorTomFile(load(), 'pseudofever.arp');
+  const song = parseMajorTomFile(buffer, 'pseudofever.arp');
+  const layout = song.uadePatternLayout!;
+  const rawIndex = (b: number) => (((b - 0x10) & 0xff) >> 4) * 12 + (b & 0xf);
+
+  it('shows the typed notes and reports what the player adds', () => {
+    let transposed = 0;
+    order.forEach((fp, pos) => {
+      const gp = song.songPositions[pos];
+      expect(song.patterns[gp].channels.map((c) => c.rows)).toEqual(plain.patterns[fp].channels.map((c) => c.rows));
+      for (let ch = 0; ch < 4; ch++) for (let r = 0; r < 64; r++) {
+        const off = 0x6240 + fp * 1024 + r * 16 + ch * 4;
+        expect(layout.getCellFileOffset!(gp, r, ch)).toBe(off);
+        if (!bytes[off]) continue;
+        // majortom.c: voice->note = (uint8_t)(row.note + transpose), split into nibbles after the add
+        const heard = rawIndex((bytes[off] + bytes[0x240 + pos]) & 0xff);
+        expect(rawIndex(bytes[off]) + layout.playTranspose!(gp, r, ch)).toBe(heard);
+        if (heard !== rawIndex(bytes[off])) transposed++;
+      }
+    });
+    expect(transposed).toBeGreaterThan(0);
+    expect(song.songPositions[twice]).not.toBe(song.songPositions[first]);
+  });
+
+  it('a song without transposes keeps its patterns and order', () => {
+    expect(plain.songPositions).toEqual(order);
+    expect(plain.patterns.length).toBe(14);
+  });
+
+  it('an edit in the second view of a pattern reaches the file', async () => {
+    const g = await import('@/lib/song/gridBaseline');
+    const { patchModuleByLayout } = await import('@/lib/export/layoutPatch');
+    g.setGridBaseline(g.baselineOf(song.patterns), g.extraBaselineOf(song.patterns));
+    const gp = song.songPositions[twice];
+    const rows = song.patterns[gp].channels[0].rows;
+    const note = periodToGridNote(MAJORTOM_PERIODS[rows[0].note === periodToGridNote(MAJORTOM_PERIODS[24]) ? 25 : 24]);
+    rows[0] = { ...rows[0], note, instrument: 1 };
+    const out = patchModuleByLayout(buffer, layout, song.patterns).bytes;
+    const off = layout.getCellFileOffset!(gp, 0, 0);
+    expect(layout.decodeCell!(out.subarray(off, off + 4)).note).toBe(note);
+  });
+});

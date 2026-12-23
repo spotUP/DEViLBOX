@@ -54,7 +54,7 @@ describe('Face The Music: an edit is heard while the song plays', { timeout: 300
     expect(cells.length, 'the first patterns have notes to edit').toBeGreaterThan(0);
     await assertLiveSwap(expect as never, spec, cells.slice(0, 10), (cell) => {
       const cur = useTrackerStore.getState().patterns[cell.p].channels[cell.ch].rows[cell.row].note;
-      useTrackerStore.getState().setCell(cell.ch, cell.row, { note: cur + (cur > 60 ? -2 : 2) });
+      useTrackerStore.getState().setCell(cell.ch, cell.row, { note: cur + (cur > 24 ? -2 : 2) });
     });
   });
 });

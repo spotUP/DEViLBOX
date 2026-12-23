@@ -84,7 +84,7 @@ delta-music-2/anthrox_intro.dm2 | 2
 desire/batmanreturns.dsr | 2
 devilbox/303-Demo.dbx | 4
 digi-trakker/mayday.mdl | 3
-digibooster-pro/invisibility.dbm | 2
+digibooster-pro/invisibility.dbm | 5
 digital-mugician/believe.dmu | 2
 digital-mugician-2/cockwise.mug | 2
 digital-sonix-and-chrome/David Hanlon/dragon'sbreath dbfx.dsc | 0
@@ -98,7 +98,7 @@ dynamic-synthesizer/dns.ptc | 2
 earache/bladerunner.ea | 1
 ems/ballade.song.ems | 2
 euphony/Mondschein/Mondschein.eup | 3
-face-the-music/rock.ftm | 2
+face-the-music/rock.ftm | 3
 farandole-composer/dark dreams.far | 4
 fashion-tracker/ivory tover ii.ex | 2
 follin-player-ii/follin_smallest.tf | 2
@@ -180,7 +180,7 @@ pierre-adane-packer/Ivanhoe_ivanhoe - bonus.pap | 2
 pmd/obj0176-1.pmd | 4
 pretracker/the little things.prt | 3
 professional-sound-artists/test module.psa | 2
-protracker-iff/rew_vibr.ptm | 2
+protracker-iff/rew_vibr.ptm | 4
 protrekkr/devenirunpoulet.ptk | 4
 protrekkr-2/aulral.ptk | 4
 psm/Epic Pinball - Song 0 - Title.psm | 6
@@ -240,7 +240,7 @@ symphonie/pas 2 jade.symmod | 4
 synth-dream/sdr.monsterbusiness 1 | 2
 synth-pack/centerbase soft.osp | 2
 synthesis/space sound.syn | 0
-tcb-tracker/cannonfodder.tcb | 2
+tcb-tracker/cannonfodder.tcb | 3
 tfm-music-maker/rainstorm.tfe | 4
 tfmx/mdat.hbtitle | 3
 the-musical-enlightenment/64 conversion.tme | 2
@@ -324,10 +324,6 @@ voices8 td3 snevenTracker gsf atariSequence
 
 /** Samplers whose key and cell pitch still differ, each with its open cause. */
 const PITCH_OPEN = new Set([
-  'digibooster-pro', // notes named above the period range
-  'face-the-music', // notes named above the period range
-  'tcb-tracker', // notes named above the period range
-  'protracker-iff', // notes named above the period range
   'maxtrax', // notes named above the period range
   'soundcontrol', // notes named above the period range
   'mcmd', // instrument 1 only, named above the period range

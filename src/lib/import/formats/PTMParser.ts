@@ -46,6 +46,7 @@ import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/type
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { ptmEncoder } from '@/engine/uade/encoders/PTMEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { pitchToNoteValue } from '@/lib/tracker/noteValue';
 import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Binary helpers ────────────────────────────────────────────────────────────
@@ -247,10 +248,15 @@ function parseSampleHeader(v: DataView, off: number): PTMSampleInfo {
  *
  * @throws If the buffer fails PTM validation.
  */
-export async function parsePTMFile(
+export async function parsePTMFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
+  return decodePTM(buffer, filename);
+}
+
+/** The parse itself, synchronous: the saved-song migration compares a stored grid with it. */
+export function decodePTM(
   buffer: ArrayBuffer,
   filename: string,
-): Promise<TrackerSong> {
+): TrackerSong {
   if (!isPTMFormat(buffer)) {
     throw new Error('PTMParser: file does not pass PTM format validation');
   }
@@ -394,7 +400,7 @@ export async function parsePTMFile(
           if (rawNote === 254) {
             cell.note = 97; // NOTE_CUT (XM convention)
           } else if (rawNote >= 1 && rawNote <= 120) {
-            cell.note = rawNote; // PTM notes are 1-indexed, same as XM
+            cell.note = pitchToNoteValue(rawNote - 12); // OpenMPT's note number: 61 = C-5 = the grid's C-4 (49)
           } else {
             cell.note = 0; // empty
           }
@@ -547,7 +553,7 @@ export async function parsePTMFile(
     const name = hdr.name || hdr.filename || '';
 
     instruments.push(
-      createSamplerInstrument(id, name, pcmBytes, volume, sampleRate, loopStartBytes, loopEndBytes),
+      createSamplerInstrument(id, name, pcmBytes, volume, sampleRate, loopStartBytes, loopEndBytes, true),
     );
   }
 

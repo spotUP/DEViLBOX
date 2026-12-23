@@ -37,8 +37,8 @@ describe('Face The Music edit -> export -> import', () => {
     // Notes on rows 2 and 5: both 2 rows after the row following the previous
     // event. Default spacing 0 applies after the first, so the second needs its own.
     const rows = Array.from({ length: 8 }, () => ({ ...EMPTY_CELL }));
-    rows[2] = { ...rows[2], note: 49 + 1 };
-    rows[5] = { ...rows[5], note: 49 + 3 };
+    rows[2] = { ...rows[2], note: 13 + 1 };
+    rows[5] = { ...rows[5], note: 13 + 3 };
     expect(Array.from(encodeFtmEventStream(rows, 0))).toEqual([0xF0, 2, 0x00, 2, 0xF0, 2, 0x00, 4]);
     // Default spacing 2: only the first event (spacing 0 before it) needs a line.
     expect(Array.from(encodeFtmEventStream(rows, 2))).toEqual([0xF0, 2, 0x00, 2, 0x00, 4]);
@@ -58,8 +58,8 @@ describe('Face The Music edit -> export -> import', () => {
       const rows = pats[P].channels[CH].rows;
       const notes = rows.map((x, r) => (isNote(x.note) ? r : -1)).filter((r) => r >= 0);
       const empty = rows.findIndex((x) => !x.note && !x.instrument && !x.effTyp);
-      rows[empty] = { ...rows[empty], note: 60, instrument: 1 };
-      rows[notes[0]] = { ...rows[notes[0]], note: rows[notes[0]].note === 70 ? 71 : 70 };
+      rows[empty] = { ...rows[empty], note: 24, instrument: 1 };
+      rows[notes[0]] = { ...rows[notes[0]], note: rows[notes[0]].note === 34 ? 35 : 34 };
       rows[notes[1]] = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
 
       const out = await exportFaceTheMusic(song);

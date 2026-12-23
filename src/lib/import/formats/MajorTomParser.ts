@@ -4,15 +4,18 @@
  * Layout from third-party/nuade/players/majortom (mt_module.c): 0x13a song length, 0x13c restart, 0x13e speed (u16),
  * 0x140 order list (256 B), 0x340 instrument block table, 0x6240 patterns of 1024 B = 64 rows x 4 voices x
  * [note, instrument, effect, param]. Playback is UADE; the grid is the file's own cells, edited in place.
- * shortcut: per-position transpose (0x240) is not applied to the grid, upgrade when a song uses a non-zero one.
+ * 0x240 holds one transpose byte per position, added to the note byte at play time (majortom.c:446). The grid keeps the
+ * typed note and playTranspose reports the transpose. A file pattern played with several transposes gets one grid pattern
+ * per transpose, all on the same file cells, because the hook knows the pattern and not the position.
  */
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { decodeMajorTomCell, encodeMajorTomCell } from '@/engine/uade/encoders/MajorTomEncoder';
+import { decodeMajorTomCell, encodeMajorTomCell, majorTomTransposeSteps } from '@/engine/uade/encoders/MajorTomEncoder';
 
 const PAT_START = 0x6240;
 const ORDER = 0x140;
+const TRANSPOSE = 0x240;
 const ROWS = 64;
 const NUM_CH = 4;
 
@@ -28,12 +31,23 @@ export function parseMajorTomFile(buffer: ArrayBuffer, filename: string): Tracke
   const fitting = Math.floor((buf.length - PAT_START) / 1024);
   const length = Math.max(1, buf[0x13a]);
   const order = Array.from({ length }, (_, i) => buf[ORDER + i]);
-  const numPatterns = Math.min(fitting, Math.max(...order) + 1);
-  const songPositions = order.filter((p) => p < numPatterns);
+  const filePatterns = Math.min(fitting, Math.max(...order) + 1);
+  // Grid pattern p < filePatterns is file pattern p with the transpose of its first position; further transposes are appended.
+  const views: Array<{ fp: number; transpose: number | null }> = Array.from({ length: filePatterns }, (_, fp) => ({ fp, transpose: null }));
+  const songPositions: number[] = [];
+  order.forEach((fp, pos) => {
+    if (fp >= filePatterns) return;
+    const transpose = buf[TRANSPOSE + pos];
+    views[fp].transpose ??= transpose;
+    let view = views.findIndex((v) => v.fp === fp && v.transpose === transpose);
+    if (view < 0) view = views.push({ fp, transpose }) - 1;
+    songPositions.push(view);
+  });
+  const numPatterns = views.length;
   const speed = ((buf[0x13e] << 8) | buf[0x13f]) || 6;
 
   const cellOffset = (p: number, row: number, ch: number): number =>
-    p < 0 || p >= numPatterns || row < 0 || row >= ROWS || ch < 0 || ch >= NUM_CH ? -1 : PAT_START + p * 1024 + row * 16 + ch * 4;
+    p < 0 || p >= numPatterns || row < 0 || row >= ROWS || ch < 0 || ch >= NUM_CH ? -1 : PAT_START + views[p].fp * 1024 + row * 16 + ch * 4;
 
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => ({
     id: `pattern-${p}`,
@@ -84,6 +98,11 @@ export function parseMajorTomFile(buffer: ArrayBuffer, filename: string): Tracke
       encodeOverStored: true,
       decodeCell: decodeMajorTomCell,
       getCellFileOffset: cellOffset,
+      ...(numPatterns > filePatterns && { propagateSharedCells: true }),
+      playTranspose: (p, row, ch) => {
+        const at = cellOffset(p, row, ch);
+        return at < 0 ? 0 : majorTomTransposeSteps(buf[at], views[p].transpose ?? 0);
+      },
     } satisfies UADEPatternLayout,
   };
 }

@@ -16,17 +16,18 @@
  *       0x10-0x90: set volume ((data0 >> 4) - 1 scaled 0-8 → 0-64) + instrument
  *     data1 low 6 bits = note:
  *       0 = no note
- *       1-34 = note (XM note = 48 + noteBits)
+ *       1-34 = note (grid note = 12 + noteBits)
  *       35+ = key-off (XM note 97)
  *
  * Reverse mapping:
- *   XM note → FTM note bits: noteBits = xmNote - 48 (range 1-34)
+ *   XM note → FTM note bits: noteBits = xmNote - 12 (range 1-34)
  *   Key-off → noteBits = 35
  *   param = ((data0 & 0x0F) << 2) | (data1 >> 6)
  *     → data0 low nibble = (param >> 2) & 0x0F
  *     → data1 high 2 bits = param & 0x03
  */
 
+import { noteValueToPitch } from '@/lib/tracker/noteValue';
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
 import { registerVariableEncoder } from '../UADEPatternEncoder';
@@ -47,7 +48,8 @@ export interface FtmCellFields {
  */
 export function ftmCellFields(cell: Pick<TrackerCell, 'note' | 'instrument' | 'volume' | 'effTyp' | 'eff'>): FtmCellFields {
   const xm = cell.note ?? 0;
-  const note = xm === 97 ? 35 : xm > 0 ? Math.max(1, Math.min(34, xm - 48)) : 0;
+  const pitch = noteValueToPitch(xm);
+  const note = xm === 97 ? 35 : pitch !== null ? Math.max(1, Math.min(34, pitch - 12)) : 0;
   const instrument = (cell.instrument ?? 0) & 0x3F;
   switch (cell.effTyp ?? 0) {
     case 0x1C: return { note, effect: 11, arg: (cell.eff ?? 0) & 0x3F };

@@ -54,6 +54,8 @@ describe('PC native grid octave matches libopenmpt', () => {
     'general-digimusic/tilbury fair (remix).gdm',
     'digital-tracker-dtm/sonic subspace.dtm',
     'screamtracker-stmik/futurebrain.stx',
+    'digibooster-pro/invisibility.dbm',
+    'protracker-iff/rew_vibr.ptm',
   ])('%s', async (path) => {
     shimOpenMptScriptTag();
     const name = path.split('/').pop()!;

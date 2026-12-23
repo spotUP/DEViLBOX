@@ -4,8 +4,8 @@
  * A row is 4 voices x 4 bytes [note, instrument, effect, param]
  * (third-party/nuade/players/majortom/mt_module.c). Note byte 0 = no note; otherwise the period index is
  * ((note - 0x10) >> 4) * 12 + (note & 0xf) into mt_period_words (mt_data.c). The grid note is measured from that
- * period (periodToGridNote), never from a base constant. The per-position transpose is not applied: the grid shows the
- * stored byte, so an edit writes back the byte the user typed.
+ * period (periodToGridNote), never from a base constant. The per-position transpose stays out of the cell
+ * (the layout's playTranspose reports it), so an edit writes back the byte the user typed.
  */
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
@@ -27,6 +27,16 @@ export function majorTomIndex(b: number): number {
   if (b < 0x10 || (b & 0xf) > 11) return -1;
   const i = ((b - 0x10) >> 4) * 12 + (b & 0xf);
   return i < MAJORTOM_PERIODS.length ? i : -1;
+}
+
+/**
+ * Semitones a position transpose byte moves a stored note byte: the player adds the two bytes (majortom.c:446) and only then
+ * splits the sum into octave and semitone nibbles (majortom.c:336), so a semitone carry can depend on the note.
+ */
+export function majorTomTransposeSteps(note: number, transpose: number): number {
+  const steps = (b: number) => (((b - 0x10) & 0xff) >> 4) * 12 + (b & 0xf);
+  const from = note || 0x40; // an empty cell: a C stands for the note typed there
+  return steps((from + transpose) & 0xff) - steps(from);
 }
 
 export function decodeMajorTomCell(bytes: Uint8Array): TrackerCell {

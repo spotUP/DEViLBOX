@@ -63,8 +63,8 @@ describe('Face The Music live edit', () => {
     const row = events[target] - 1;
     expect(before[row]).toBe(0);
 
-    // C-5 in the grid (48 + FTM note 13), instrument 3.
-    engine.setCell(Math.floor(row / rpm), row % rpm, ch, 61, 3, 0, 0);
+    // C-2 in the grid (12 + FTM note 13), instrument 3.
+    engine.setCell(Math.floor(row / rpm), row % rpm, ch, 25, 3, 0, 0);
     await new Promise((res) => setTimeout(res, 0));
     expect(cellAt(ch, row)).toEqual({ note: 13, effect: 0, arg: 3 });
     const after = notesOf(ch);

@@ -226,7 +226,7 @@ const FORMATS: FormatRow[] = [
   { key: 'tonyWilliams', rig: 'paula', files: ['sound-images/future basketball main.tw'] },
   { key: 'beathoven', rig: 'paula', files: ['beathoven-synthesizer/tristar cracktro.bss'] },
   { key: 'synthesis', rig: 'paula', files: ['synthesis/space sound.syn'] },
-  // TCB notes are octaves 1-3 only (note bytes 0x10-0x3B); the picked note is 52, the lowest C-1, so the default move down (50) has no
+  // TCB notes are octaves 1-3 only (note bytes 0x10-0x3B); the picked note is 16, the file's lowest octave, so the default move down (14) has no
   // note byte and writes an empty note: move it up two semitones instead.
   { key: 'tcbTracker', rig: 'paula', files: ['tcb-tracker/m-demo3 3.tcb'], pick: (s) => {
     const e = pickNote(s);

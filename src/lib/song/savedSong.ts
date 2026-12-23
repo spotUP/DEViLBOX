@@ -8,6 +8,7 @@
  * instruments, none of them set the editor mode unless the song had native
  * engine data (2026-09-29 audit). One parser, one apply.
  */
+import { migrateModuleNoteNames } from '@/lib/persistence/migrations/moduleNoteNames';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 import type { Pattern } from '@/types';
@@ -110,6 +111,8 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   const engine = decodeNativeEngineFields(data.nativeEngineData, data.nativeEngineMeta, data.linearPeriods, data.nativeCompanionFiles) as SongToApply['engine'];
   // AHX / HVL grids saved with the file's note bytes: HivelyTracker's names.
   migrateHivelyNoteNames(patterns, engine.hivelyNative, data.gridBaseline);
+  // DBM / PTM / TCB / Face The Music grids saved an octave or three above the note the module plays.
+  migrateModuleNoteNames(patterns, instruments as InstrumentConfig[], engine, data.gridBaseline);
   // SunVoxModular instruments are SunVoxSynth graphs now (schema 26).
   migrateSunVoxModularInstruments(instruments);
 

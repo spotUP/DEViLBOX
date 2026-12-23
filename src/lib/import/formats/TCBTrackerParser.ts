@@ -194,10 +194,15 @@ export function isTCBTrackerFormat(buffer: ArrayBuffer, filename?: string): bool
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive module name; must have tcb. prefix)
  */
-export async function parseTCBTrackerFile(
+export async function parseTCBTrackerFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
+  return decodeTCBTracker(buffer, filename);
+}
+
+/** The parse itself, synchronous: the saved-song migration compares a stored grid with it. */
+export function decodeTCBTracker(
   buffer: ArrayBuffer,
   filename: string,
-): Promise<TrackerSong> {
+): TrackerSong {
   const buf = new Uint8Array(buffer);
 
   if (!isTCBTrackerFormat(buffer, filename)) {
@@ -339,13 +344,13 @@ export async function parseTCBTrackerFile(
         // noteOffset from amigaFreqs flag: 3 for non-Amiga freqs, 0 for Amiga freqs.
         // OpenMPT: m.note = NOTE_MIDDLEC-24 + octave*12 + semitone + noteOffset
         //        = 37 + octave*12 + semitone + noteOffset
-        // DEViLBOX note = OpenMPT note - 12 = 25 + octave*12 + semitone + noteOffset
+        // Grid note = OpenMPT note - 36 (OpenMPT 61 = 8363 Hz = period 428 = grid 25, C-2) = 1 + octave*12 + semitone + noteOffset
         let xmNote = 0;
         if (noteByte >= 0x10 && noteByte <= 0x3B) {
           const octave = noteByte >> 4;
           const semitone = noteByte & 0x0F;
           if (semitone < 12) {
-            xmNote = octave * 12 + semitone + 37 + noteOffset;
+            xmNote = octave * 12 + semitone + 1 + noteOffset;
           }
         }
 
@@ -439,13 +444,13 @@ export async function parseTCBTrackerFile(
       const effectType = instrEffect & 0x0F;
 
       // Note: high nibble=octave, low nibble=semitone (0x10-0x3B valid)
-      // xmNote = octave*12 + semitone + 37 + noteOffset
+      // xmNote = octave*12 + semitone + 1 + noteOffset
       let xmNote = 0;
       if (noteByte >= 0x10 && noteByte <= 0x3B) {
         const octave   = noteByte >> 4;
         const semitone = noteByte & 0x0F;
         if (semitone < 12) {
-          xmNote = octave * 12 + semitone + 37 + noteOffset;
+          xmNote = octave * 12 + semitone + 1 + noteOffset;
         }
       }
 

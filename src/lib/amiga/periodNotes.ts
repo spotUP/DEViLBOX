@@ -129,7 +129,7 @@ export function cellPeriod(cell: { note?: number; period?: number } | undefined,
  */
 export const NOTE_NUMBER_FORMATS: ReadonlySet<string> = new Set([
   // PC / note-number trackers
-  'XM', 'IT', 'S3M', 'AdPlug', 'AHX', 'HVL', 'KT', 'FUR', 'DMF', 'XRNS', 'Organya', 'PxTone',
+  'XM', 'IT', 'S3M', 'DBM', 'AdPlug', 'AHX', 'HVL', 'KT', 'FUR', 'DMF', 'XRNS', 'Organya', 'PxTone',
   // C64
   'SID',
   // chip and game-music players (registry families chip-dump, c64-chip)

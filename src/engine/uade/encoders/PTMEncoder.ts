@@ -8,15 +8,22 @@
  *   b & 0x40        → command + param follow (2 bytes)
  *   b & 0x80        → volume byte follows (1 byte)
  *
- * Note encoding: raw note 1-120 = XM note 1-120; 254 = note cut (XM 97)
+ * Note encoding: raw note 1-120 = grid pitch + 12 (OpenMPT's note number); 254 = note cut (XM 97)
  * Effects: standard MOD/XM effects 0x00-0x0F (same numbering)
  */
 
+import { noteValueToPitch } from '@/lib/tracker/noteValue';
 import type { TrackerCell } from '@/types';
 import type { VariableLengthEncoder } from '../UADEPatternEncoder';
 import { registerVariableEncoder } from '../UADEPatternEncoder';
 
 const XM_NOTE_CUT = 97;
+
+/** The file's note byte of a grid note, 0 when the grid value plays none. */
+export function ptmRawNote(note: number): number {
+  const pitch = noteValueToPitch(note);
+  return pitch === null ? 0 : pitch + 12;
+}
 
 export const ptmEncoder: VariableLengthEncoder = {
   formatId: 'ptm',
@@ -48,12 +55,12 @@ export const ptmEncoder: VariableLengthEncoder = {
         buf.push(flag);
 
         if (hasNote) {
-          // Note: XM note 1-120 → raw 1-120; XM 97 → 254 (note cut)
+          // Note: grid pitch + 12 → raw 1-120; XM 97 → 254 (note cut)
           let rawNote = 0;
           if (note === XM_NOTE_CUT) {
             rawNote = 254;
-          } else if (note >= 1 && note <= 120) {
-            rawNote = note;
+          } else {
+            rawNote = ptmRawNote(note);
           }
           buf.push(rawNote);
           buf.push(instr & 0xFF);

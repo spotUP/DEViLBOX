@@ -11,8 +11,8 @@
  *     bit 4: c1 (command1) follows
  *     bit 5: p1 (param1) follows
  *
- * Note encoding: key-off → 0x1F; else ((xmNote - 13) / 12 << 4) | ((xmNote - 13) % 12)
- *   Reverse of parser: cell.note = ((rawNote >> 4) * 12) + (rawNote & 0x0F) + 13
+ * Note encoding: key-off → 0x1F; else ((xmNote - 1) / 12 << 4) | ((xmNote - 1) % 12)
+ *   Reverse of parser: cell.note = ((rawNote >> 4) * 12) + (rawNote & 0x0F) + 1
  *
  * Effect reverse mapping (XM effTyp → DBM command):
  *   Must reverse the convertDBMEffect() mapping from the parser.
@@ -77,13 +77,13 @@ function reverseDBMEffect(effTyp: number, eff: number): { cmd: number; param: nu
 
 /**
  * Convert XM note to DBM raw note byte.
- * Parser: ((rawNote >> 4) * 12) + (rawNote & 0x0F) + 13
- * Reverse: semi = xmNote - 13; rawNote = (floor(semi/12) << 4) | (semi % 12)
+ * Parser: ((rawNote >> 4) * 12) + (rawNote & 0x0F) + 1
+ * Reverse: semi = xmNote - 1; rawNote = (floor(semi/12) << 4) | (semi % 12)
  */
 function xmNoteToDBM(xmNote: number): number {
   if (xmNote === 97) return 0x1F; // key-off
   if (xmNote <= 0) return 0;
-  const semi = xmNote - 13;
+  const semi = xmNote - 1;
   if (semi < 0 || semi >= 120) return 0;
   const octave = Math.floor(semi / 12);
   const noteInOctave = semi % 12;

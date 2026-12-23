@@ -2,7 +2,7 @@
  * Regression: TCB Tracker ("AN COOL!") write-back corrupted notes and dropped effects.
  *
  * Two codec bugs:
- *   1. The note-byte inverse used `(xmNote-1)/12` and ignored the parser's +37+noteOffset
+ *   1. The note-byte inverse used `(xmNote-1)/12` and ignored the parser's note
  *      bias, so every real note re-encoded to octave 6+ (out of TCB's 1..3 range) and was
  *      written as 0x00 — ~8% of cells silently lost their note on chip-RAM write-back.
  *   2. Only effect 0x0D was preserved; every other effect nibble in byte[1] was dropped.
@@ -59,10 +59,10 @@ describe('TCBTracker pattern codec', () => {
   });
 
   it('standalone encodeTCBTrackerCell inverts the note byte with the song noteOffset (non-Amiga=3)', () => {
-    // noteByte 0x29 = octave 2, semitone 9 → xmNote = 24+9+37+3 = 73 (non-Amiga freqs).
-    const cell = { note: 73, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+    // noteByte 0x29 = octave 2, semitone 9 → xmNote = 24+9+1+3 = 37 (non-Amiga freqs).
+    const cell = { note: 37, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
     expect(encodeTCBTrackerCell(cell, 3)[0]).toBe(0x29);
-    // With Amiga freqs (noteOffset=0) the same noteByte maps to xmNote 70 (= 24+9+37).
-    expect(encodeTCBTrackerCell({ ...cell, note: 70 }, 0)[0]).toBe(0x29);
+    // With Amiga freqs (noteOffset=0) the same noteByte maps to xmNote 34 (= 24+9+1).
+    expect(encodeTCBTrackerCell({ ...cell, note: 34 }, 0)[0]).toBe(0x29);
   });
 });

@@ -7,6 +7,7 @@
  * module it was loaded from. Sample audio edits are not carried (the parser keeps the delta bytes only in the original module).
  * Cell mapping inverts PTMParser: note 97 -> 254, effect 0x53/0x8x (panning) -> command 8.
  */
+import { ptmRawNote } from '@/engine/uade/encoders/PTMEncoder';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
@@ -45,7 +46,7 @@ export function packPTMPattern(pattern: Pattern, numChannels: number): Uint8Arra
       const hasNote = note !== 0 || instr !== 0;
       if (!hasNote && !fx && vol === 0) continue;
       out.push(ch | (hasNote ? 0x20 : 0) | (fx ? 0x40 : 0) | (vol ? 0x80 : 0));
-      if (hasNote) out.push(note === 97 ? 254 : note >= 1 && note <= 120 ? note : 0, instr & 0xFF);
+      if (hasNote) out.push(note === 97 ? 254 : ptmRawNote(note), instr & 0xFF);
       if (fx) out.push(fx[0], fx[1]);
       if (vol) out.push(vol);
     }

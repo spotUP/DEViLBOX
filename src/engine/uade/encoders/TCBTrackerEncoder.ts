@@ -8,10 +8,10 @@
  *            Instrument: 0-15 (maps to 1-16 in parser)
  *
  * Note mapping (MUST match TCBTrackerParser.decodeCell — its exact inverse):
- *   Parser: xmNote = octave*12 + semitone + 37 + noteOffset
+ *   Parser: xmNote = octave*12 + semitone + 1 + noteOffset
  *           (octave = noteByte>>4 ∈ 1..3, semitone = noteByte&0x0F ∈ 0..11)
- *   Inverse: base = xmNote - 37 - noteOffset; octave = base/12; semitone = base%12
- *   The OLD formula here (`(xmNote-1)/12`) ignored the +37+noteOffset bias, so every
+ *   Inverse: base = xmNote - 1 - noteOffset; octave = base/12; semitone = base%12
+ *   The OLD formula here (`(xmNote-1)/12`) ignored the parser's note bias, so every
  *   real note re-encoded to octave 6+ (out of range) and was written as 0x00 — that was
  *   ~8% of cells lost on write-back. noteOffset is a per-song value (3 for non-Amiga
  *   freqs, 0 for Amiga freqs), so the parser threads it into the layout's encodeCell.
@@ -55,7 +55,7 @@ export function encodeTCBTrackerCell(cell: TrackerCell, noteOffset = 3, specialV
 
   // Byte 0: TCB note byte — exact inverse of the parser's decode.
   if (xmNote > 0) {
-    const base = xmNote - 37 - noteOffset; // = octave*12 + semitone
+    const base = xmNote - 1 - noteOffset; // = octave*12 + semitone
     const octave = Math.floor(base / 12);
     const semitone = base % 12;
     if (base >= 0 && octave >= 1 && octave <= 3 && semitone >= 0 && semitone <= 11) {
