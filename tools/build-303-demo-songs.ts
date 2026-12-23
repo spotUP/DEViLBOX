@@ -21,7 +21,7 @@ import { APP_VERSION } from '../src/constants/version';
 import { compressProject } from '../src/lib/projectCompression';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '../src/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '../src/midi/sysex/TD3PatternTranslator';
-import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, busChain, busFader, drumChain, laneTrim, type DrumLane, type DrumVoice } from './303-drum-characters';
+import { DRUM_CHARACTERS, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, busChain, busFader, channelChain, laneTrim, type DrumLane, type DrumVoice } from './303-drum-characters';
 import { voiceLanes, type VoiceSpec } from './303-voice-lanes';
 import { harmonyOf, partInstrument, partRows, sectionsOf, voicesOf, writtenRows, type PartSpec } from './303-demo-parts';
 
@@ -64,8 +64,8 @@ interface Section {
 type LaneMove = number | number[];
 /**
  * What the drums do in one section. kick, snare, hats, perc: the lane's channel filter, 0 open to 1 closed (a low-pass,
- * 0.3 is about 4 kHz, 0.5 about 1.4 kHz). hatsRes: that filter's resonance on the hats, 0 to 1. wet: lanes (snare, perc)
- * that play their wet instrument through the section; wetFill: only in its last bar.
+ * 0.3 is about 4 kHz, 0.5 about 1.4 kHz); the hats close only LANE_CLOSES of it. hatsRes: that filter's resonance on the
+ * hats, 0 to 1. wet: lanes (snare, perc) that play on their wet channel through the section; wetFill: only in its last bar.
  */
 type DrumMove = Partial<Record<DrumLane | 'hatsRes', LaneMove>> & { wet?: DrumLane[]; wetFill?: DrumLane[]; dirt?: LaneMove };
 interface Spec {
@@ -82,7 +82,7 @@ interface Spec {
   /** What plays beside the 303 and the drums, each with its own sound, figure and sections (303-demo-parts.ts). */
   parts: PartSpec[];
   drumVolume?: number;
-  /** One instrument and effect chain per drum lane (303-drum-characters.ts) and its moves, by section name. Left out: one bare drum machine. */
+  /** One effect chain per drum lane, on its mixer channel (303-drum-characters.ts), and its moves, by section name. Left out: one bare drum machine. */
   drums?: { character: string; kits?: Partial<Record<DrumLane, 'TR909' | 'TR808'>>; moves?: Record<string, DrumMove> };
   /** Channel volume 0 to 100 of the four drum lanes. */
   drumLevels?: number[];
@@ -107,6 +107,17 @@ const SONGS = path.join(ROOT, 'public/data/songs');
 const DATE = '2026-12-22T00:00:00.000Z';
 const ROWS = 64;
 const DRUM_LANES = ['Kick', 'Snare', 'Hats', 'Percussion'];
+/**
+ * How much of a spec's closed amount a lane's channel low-pass really closes. Hats: owner 2026-12-23, Tidal Lathe (Dirty):
+ * at 0.70 closed (about 500 Hz) the hats were "super quiet", at 0.28 "right all the way" (thoughts/spot/hats-level-owner-2026-12-23.md).
+ * The TR-808 hats sit higher up, so the same filter takes more of them: measured (tools/303-lane-measure.ts, `filterLoss`)
+ * the TR-909 hats lose 2.9 dB at 0.28 and 3.7 dB at 0.30, the TR-808 hats 9.2 dB at 0.28 and 2.5 dB at 0.20. So the
+ * TR-808 hats close less, to the same loss. Kick and percussion lose nothing down to 0.65, the snare under 3 dB at 0.5.
+ */
+const LANE_CLOSES: Record<'TR808' | 'TR909', Record<DrumLane, number>> = {
+  TR909: { kick: 1, snare: 1, hats: 0.4, perc: 1 },
+  TR808: { kick: 1, snare: 1, hats: 0.27, perc: 1 },
+};
 // One letter per drum, in the order of the kit's note map (src/engine/drumNoteMap.ts): the position is the semitone.
 const DRUM_LETTERS = { TR909: 'kshocrlmtCR', TR808: 'kshocrvbCamg' };
 const DRUM_C = 49; // C-4: the kits play at their own pitch in octave 4
@@ -214,27 +225,32 @@ async function build(spec: Spec): Promise<string> {
   if (character && spec.drumVolume !== undefined) throw new Error(`${spec.name}: drumVolume does nothing beside drums.character (the chains set the level); use drumLevels`);
   if (character && !DRUM_CHARACTERS[character]) throw new Error(`${spec.name}: no drum character "${character}"`);
   for (const name of Object.keys(moves)) if (!spec.sections.some((s) => s.name === name)) throw new Error(`${spec.name}: drums name no section "${name}"`);
-  // One instrument per lane that plays, and a wet one for a snare or percussion lane that a section opens up.
+  // One drum machine for all lanes (owner 2026-12-23), two when lanes play the other machine (drums.kits). Each lane's
+  // chain is on its mixer channel. A snare or percussion lane that a section opens up has a second, wet channel.
   const laneUsed = DRUM_LANE_KEYS.map((_, lane) => Object.values(spec.beats).some((b) => /[a-zA-Z]/.test((b[lane] ?? '').split('/')[0])));
-  const opens = (lane: DrumLane) => Object.values(moves).some((m) => m.wet?.includes(lane) || m.wetFill?.includes(lane));
-  const drumVoices: DrumVoice[] = !character ? [] : [
-    ...DRUM_LANE_KEYS.filter((_, lane) => laneUsed[lane]),
-    ...(['snare', 'perc'] as const).filter((lane) => laneUsed[DRUM_LANE_KEYS.indexOf(lane)] && opens(lane)).map((lane) => `${lane}Wet` as DrumVoice),
-  ];
-  // The first keeps the drum machine's place after the 303s; the others follow the parts, whose ids stay.
-  const voiceId = new Map(drumVoices.map((voice, n) => [voice, n === 0 ? drumId : drumId + spec.parts.length + n]));
-  // A lane may play the other drum machine (drums.kits): its own input level and trim, at the place of the song's kit.
-  const laneKit = (voice: DrumVoice) => spec.drums?.kits?.[voice.replace('Wet', '') as DrumLane] ?? spec.kit;
+  // Whether a section opens a lane up on this step, and whether any hit of the song lands there: a wet channel without a hit is not made.
+  const opensAt = (move: DrumMove, lane: DrumLane, step: number, total: number) => Boolean(move.wet?.includes(lane) || (move.wetFill?.includes(lane) && step >= total - 16));
+  const hitsWet = (lane: DrumLane) => spec.sections.some((section) => {
+    const total = section.bars * 16, n = DRUM_LANE_KEYS.indexOf(lane);
+    const text = (name: string | undefined) => ((name === undefined ? undefined : spec.beats[name])?.[n] ?? '').split('/')[0];
+    const [steps, fill] = [text(section.beat), section.fill === undefined ? undefined : text(section.fill)];
+    return Array.from({ length: total }, (_, step) => step).some((step) => {
+      const inFill = fill !== undefined && step >= total - 16;
+      const line = inFill ? fill : steps;
+      return /[a-zA-Z]/.test(line[(inFill ? step % 16 : step) % (line.length || 1)] ?? '-') && opensAt(moves[section.name] ?? {}, lane, step, total);
+    });
+  });
+  const wetLanes = !character ? [] : (['snare', 'perc'] as const).filter(hitsWet);
+  const laneKit = (lane: DrumLane) => spec.drums?.kits?.[lane] ?? spec.kit;
+  const kits = [...new Set([spec.kit, ...DRUM_LANE_KEYS.filter((_, lane) => laneUsed[lane]).map(laneKit)])];
+  // The first keeps the drum machine's place after the 303s; a second follows the parts, whose ids stay.
+  const kitId = new Map(kits.map((kit, n) => [kit, n === 0 ? drumId : drumId + spec.parts.length + n]));
   // The shared drum group and the parallel dirt send of a character that has them (mixer groups and send bus A).
   const dirty = character && DRUM_CHARACTERS[character].bus && DRUM_CHARACTERS[character].parallel ? DRUM_CHARACTERS[character] : undefined;
   let dirtNow = 1;
-  const drums: InstrumentConfig[] = character
-    ? drumVoices.map((voice) => ({
-      id: voiceId.get(voice)!, name: `${laneKit(voice) === 'TR909' ? 'TR-909' : 'TR-808'} ${DRUM_VOICE_NAMES[voice]}`, type: 'synth', synthType: laneKit(voice),
-      effects: drumChain(character, voice, bpm, laneKit(voice), laneTrim(character, voice, laneKit(voice), spec.kit)),
-      volume: Math.round((-10 + DRUM_INPUT[laneKit(voice)][voice.replace('Wet', '') as DrumLane]) * 10) / 10, pan: 0,
-    }))
-    : [{ id: drumId, name: kitName, type: 'synth', synthType: spec.kit, effects: [], volume: spec.drumVolume ?? -10, pan: 0 }];
+  const drums: InstrumentConfig[] = kits.map((kit) => ({ id: kitId.get(kit)!, name: kit === 'TR909' ? 'TR-909' : 'TR-808', type: 'synth', synthType: kit, effects: [], volume: spec.drumVolume ?? -10, pan: 0 }));
+  // The drum channels in order: the four lanes, then the wet ones. A wet channel is its lane over again (level, pan, group, send, filter) with the wet chain.
+  const drumChannels: { voice: DrumVoice; lane: DrumLane }[] = [...DRUM_LANE_KEYS.map((lane) => ({ voice: lane as DrumVoice, lane })), ...wetLanes.map((lane) => ({ voice: `${lane}Wet` as DrumVoice, lane }))];
   // The channel filter of a drum lane (AutomationPlayer "mixer." targets). The filter keeps its place after a stop,
   // so every lane that plays has its curves in every pattern, moved or not.
   const DRUM_TARGET = { kick: 'mixer.filterPosition', snare: 'mixer.filterPosition', hats: 'mixer.filterPosition', perc: 'mixer.filterPosition', hatsRes: 'mixer.filterResonance' } as const;
@@ -247,7 +263,7 @@ async function build(spec: Spec): Promise<string> {
   const drumNow = Object.fromEntries(drumMoved.map((key) => [key, key === 'hatsRes' ? 0.05 : 0])) as Record<DrumKey, number>; // 0.05 is the filter's resting Q of 1
 
   const parts = spec.parts.map((part, i) => partInstrument(part, drumId + 1 + i));
-  const voice = spec.voices && voiceLanes(spec.voices, drumId + spec.parts.length + Math.max(1, drumVoices.length), bpm);
+  const voice = spec.voices && voiceLanes(spec.voices, drumId + spec.parts.length + kits.length, bpm);
   for (const part of spec.parts) for (const name of sectionsOf(part)) if (!spec.sections.some((s) => s.name === name)) throw new Error(`${spec.name}: ${part.sound} names no section "${name}"`);
   const harmonies = lines.map((line) => harmonyOf(line.cells));
   const playing = spec.sections.filter((s) => voicesIn(s).length > 0);
@@ -332,25 +348,29 @@ async function build(spec: Spec): Promise<string> {
           return { ...cell, note: cell.note && cell.note < 97 ? cell.note + (voice.transpose ?? 0) : cell.note };
         }),
       }));
-      DRUM_LANES.forEach((name, lane) => channels.push({
-        id: `ch-${lines.length + lane + 1}`, name, muted: false, solo: false, collapsed: false,
-        volume: (spec.drumLevels ?? [100, 80, 60, 60])[lane], pan: Math.round((character && DRUM_CHARACTERS[character].pan[DRUM_LANE_KEYS[lane] as 'hats' | 'perc']) || 0), instrumentId: voiceId.get(DRUM_LANE_KEYS[lane]) ?? drumId, color: '#f59e0b',
-        rows: Array.from({ length: ROWS }, (_, row) => {
-          const inFill = fill.length > 0 && at(row) >= total - 16;
-          const [steps, levels = ''] = ((inFill ? fill : lanes)[lane] ?? '').split('/');
-          const step = inFill ? row % 16 : at(row);
-          const letter = steps[step % (steps.length || 1)] ?? '-';
-          const drum = DRUM_LETTERS[laneKit(DRUM_LANE_KEYS[lane])].indexOf(letter);
-          if (drum < 0 && !'-.'.includes(letter)) throw new Error(`${spec.name}: no ${spec.kit} drum "${letter}"`);
-          if (drum < 0) return { ...EMPTY };
-          const level = Number(levels[step % (levels.length || 1)] ?? 0);
-          if (levels && !(level >= 1 && level <= 9)) throw new Error(`${spec.name}: drum volumes "${levels}" are not 1 to 9`);
-          const late = row % 2 ? spec.drumSwing?.[lane] ?? 0 : 0;
-          const key = DRUM_LANE_KEYS[lane];
-          const wet = (key === 'snare' || key === 'perc') && (move.wet?.includes(key) || (move.wetFill?.includes(key) && at(row) >= total - 16));
-          return { ...EMPTY, note: DRUM_C + drum, instrument: voiceId.get(wet ? `${key}Wet` : key) ?? drumId, ...(levels ? { volume: 0x10 + Math.round(level * 64 / 9) } : {}), ...(late ? { effTyp: 0xe, eff: 0xd0 + late } : {}) };
-        }).map((cell, row) => (dirty && row % 4 === 0 ? { ...cell, sendA: Math.round(255 * dirty.parallel!.send[DRUM_LANE_KEYS[lane]] * dirtAt(at(row))) } : cell)),
-      }));
+      drumChannels.forEach(({ voice: drumVoice, lane: key }, n) => {
+        const lane = DRUM_LANE_KEYS.indexOf(key);
+        channels.push({
+          id: `ch-${lines.length + n + 1}`, name: n < 4 ? DRUM_LANES[lane] : DRUM_VOICE_NAMES[drumVoice], muted: false, solo: false, collapsed: false,
+          volume: (spec.drumLevels ?? [100, 80, 60, 60])[lane], pan: Math.round((character && DRUM_CHARACTERS[character].pan[key as 'hats' | 'perc']) || 0), instrumentId: kitId.get(laneKit(key))!, color: '#f59e0b',
+          rows: Array.from({ length: ROWS }, (_, row) => {
+            const inFill = fill.length > 0 && at(row) >= total - 16;
+            const [steps, levels = ''] = ((inFill ? fill : lanes)[lane] ?? '').split('/');
+            const step = inFill ? row % 16 : at(row);
+            const letter = steps[step % (steps.length || 1)] ?? '-';
+            const drum = DRUM_LETTERS[laneKit(key)].indexOf(letter);
+            if (drum < 0 && !'-.'.includes(letter)) throw new Error(`${spec.name}: no ${spec.kit} drum "${letter}"`);
+            if (drum < 0) return { ...EMPTY };
+            const level = Number(levels[step % (levels.length || 1)] ?? 0);
+            if (levels && !(level >= 1 && level <= 9)) throw new Error(`${spec.name}: drum volumes "${levels}" are not 1 to 9`);
+            const late = row % 2 ? spec.drumSwing?.[lane] ?? 0 : 0;
+            // A hit plays on the lane's wet channel where the section opens it up, else on the lane's own.
+            const wet = wetLanes.includes(key as 'snare' | 'perc') && opensAt(move, key, at(row), total);
+            if (wet !== n >= 4) return { ...EMPTY };
+            return { ...EMPTY, note: DRUM_C + drum, instrument: kitId.get(laneKit(key))!, ...(levels ? { volume: 0x10 + Math.round(level * 64 / 9) } : {}), ...(late ? { effTyp: 0xe, eff: 0xd0 + late } : {}) };
+          }).map((cell, row) => (dirty && row % 4 === 0 ? { ...cell, sendA: Math.round(255 * dirty.parallel!.send[key] * dirtAt(at(row))) } : cell)),
+        });
+      });
       spec.parts.forEach((part, n) => {
         const plays = sectionsOf(part).includes(section.name) && (part.play || part.kind !== 'riser' || p === section.bars / 4 - 1);
         for (let voice = 0; voice < voicesOf(part); voice++) channels.push({
@@ -373,16 +393,18 @@ async function build(spec: Spec): Promise<string> {
           points: rows.map((row) => ({ row, value: Math.round(value(at(row)) * 10000) / 10000 })),
         });
       }));
-      const drumCurve = (lane: number, parameter: string, points: Array<{ row: number; value: number }>) => automationCurves.push({
-        id: `${id}-drum${lane}-${parameter.split('.')[1]}`, patternId: id, channelIndex: lines.length + lane, parameter, mode: 'curve', interpolation: 'linear', enabled: true, points,
+      const drumCurve = (channel: number, parameter: string, points: Array<{ row: number; value: number }>) => automationCurves.push({
+        id: `${id}-drum${channel}-${parameter.split('.')[1]}`, patternId: id, channelIndex: lines.length + channel, parameter, mode: 'curve', interpolation: 'linear', enabled: true, points,
       });
       for (const { key, lane, turns, value } of drumSweeps) {
         const rows = [...new Set([0, ...turns.map((turn) => turn - p * ROWS).filter((row) => row > 0 && row < ROWS - 1), ROWS - 1])].sort((a, b) => a - b);
-        drumCurve(lane, DRUM_TARGET[key], rows.map((row) => {
+        const points = rows.map((row) => {
           const closed = Math.round(value(at(row)) * 10000) / 10000;
           // A filter lane is 0 high-pass, 0.5 off, 1 low-pass; the specs only close the low-pass.
-          return { row, value: DRUM_TARGET[key] === 'mixer.filterPosition' ? 0.5 + closed / 2 : closed };
-        }));
+          return { row, value: DRUM_TARGET[key] === 'mixer.filterPosition' ? Math.round((0.5 + closed * LANE_CLOSES[laneKit(key as DrumLane)][key as DrumLane] / 2) * 100000) / 100000 : closed };
+        });
+        // The lane's channel and, for its filter, the lane's wet channel.
+        drumChannels.forEach((c, channel) => { if (c.lane === DRUM_LANE_KEYS[lane] && (channel < 4 || key !== 'hatsRes')) drumCurve(channel, DRUM_TARGET[key], points); });
       }
     }
   }
@@ -401,10 +423,13 @@ async function build(spec: Spec): Promise<string> {
     bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums[0], ...parts, ...drums.slice(1), ...(voice?.instruments ?? [])],
     patterns: songPatterns, sequence: songPatterns.map((p) => (p as { id: string }).id), patternOrder: songPatterns.map((_, i) => i),
     automationCurves, masterEffects: [],
-    ...(dirty ? { mixer: {
-      channels: [...lines.map(() => ({})), ...DRUM_LANE_KEYS.map((lane) => ({ outputGroup: 1, sendLevels: [dirty.parallel!.send[lane], 0, 0, 0, 0, 0] }))],
-      groups: [{ id: 1, name: 'Drums', volume: busFader(character!), pan: 0, muted: false, soloed: false, insertEffects: busChain(character!, 'bus', bpm) }],
-      sendBuses: [{ name: 'Drum dirt', volume: busFader(character!), muted: false, effects: busChain(character!, 'parallel', bpm) }],
+    ...(character ? { mixer: {
+      channels: [...lines.map(() => ({})), ...drumChannels.map(({ voice: drumVoice, lane }) => ({
+        ...(dirty ? { outputGroup: 1, sendLevels: [dirty.parallel!.send[lane], 0, 0, 0, 0, 0] } : {}),
+        insertEffects: laneUsed[DRUM_LANE_KEYS.indexOf(lane)] ? channelChain(character, drumVoice, bpm, laneKit(lane), laneTrim(character, drumVoice, laneKit(lane), spec.kit)) : [],
+      }))],
+      groups: dirty ? [{ id: 1, name: 'Drums', volume: busFader(character), pan: 0, muted: false, soloed: false, insertEffects: busChain(character, 'bus', bpm) }] : [],
+      sendBuses: dirty ? [{ name: 'Drum dirt', volume: busFader(character), muted: false, effects: busChain(character, 'parallel', bpm) }] : [],
       delayCompensation: false,
     } } : {}),
   }))));

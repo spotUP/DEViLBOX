@@ -104,7 +104,8 @@ describe.each(specs)('303 demo song $name', (spec) => {
       });
       const drumNotes = pattern.channels.slice(lines.length, lines.length + 4).flatMap((c) => c.rows.filter((r) => r.note));
       if (drumNotes.length > 0) drumPatterns++;
-      const partLanes = pattern.channels.slice(lines.length + 4);
+      // After the four drum lanes come their wet channels (demo303Drums.ts), then the parts.
+      const partLanes = pattern.channels.slice(lines.length + 4).filter((c) => !/ wet$/.test(c.name));
       expect(partLanes).toHaveLength(partOfLane.length);
       partLanes.forEach((channel, lane) => {
         const part = partOfLane[lane];

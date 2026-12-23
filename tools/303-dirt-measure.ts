@@ -38,7 +38,7 @@ const scaled = (x: Float32Array, g: number): Float32Array => x.map((v) => v * g)
 const sum = (xs: Float32Array[]): Float32Array => xs[0].map((_, i) => xs.reduce((s, x) => s + x[i], 0));
 
 /** One lane of one drum machine, two bars, peak at `target` dBFS. */
-async function stem(kit: Kit, lane: Lane, bpm: number, target: number): Promise<Float32Array> {
+export async function stem(kit: Kit, lane: Lane, bpm: number, target: number): Promise<Float32Array> {
   const step = 60 / bpm / 4, n = Math.round(32 * step * SR);
   const ctx = new OfflineAudioContext(1, n, SR);
   let synth: { trigger: (type: never, time: number) => void };
@@ -62,7 +62,7 @@ async function stem(kit: Kit, lane: Lane, bpm: number, target: number): Promise<
 }
 
 /** A chain on a mono signal; `linear` leaves the bit crushers out. Tone.BitCrusher's own formula stands in for its worklet. */
-async function through(chain: Fx[], x: Float32Array, linear: boolean): Promise<Float32Array> {
+export async function through(chain: Fx[], x: Float32Array, linear: boolean): Promise<Float32Array> {
   let part: Fx[] = [];
   const flush = async (): Promise<void> => { if (part.length) { x = (await renderChain(part, x))[0]; part = []; } };
   for (const fx of chain) {
@@ -75,6 +75,9 @@ async function through(chain: Fx[], x: Float32Array, linear: boolean): Promise<F
   await flush();
   return x;
 }
+
+/** A lane's chain after its input level step, which `stem` already holds; a module from before 2026-12-23 has no channelChain (the chain sat on the instrument). */
+const laneChain = (M: { drumChain: (...a: unknown[]) => Fx[]; channelChain?: (...a: unknown[]) => Fx[] }, ...a: unknown[]): Fx[] => (M.channelChain ? M.channelChain(...a).slice(1) : M.drumChain(...a));
 
 const SHAPERS = ['Distortion', 'Chebyshev', 'TapeSaturation', 'BitCrusher', 'TapeDegradation'];
 /** `x` through the chain without its shapers, moved to where it fits `y` best (an oversampled shaper is late by some samples). */
@@ -164,12 +167,12 @@ async function main(): Promise<void> {
       const dry = await stem(kit, lane, song.bpm, n < 2 ? -12 : -18);
       let trim = M.laneTrim(song.character, lane, kit, song.kit) as number;
       const was = trim;
-      let chain = M.drumChain(song.character, lane, song.bpm, kit, trim) as Fx[];
+      let chain = laneChain(M, song.character, lane, song.bpm, kit, trim);
       let out = await through(chain, dry, false);
       // The trim is an EQ3, no plain gain: step until the lane's RMS is the earlier one's.
       for (let n = 0; match && n < 6 && Math.abs(match[song.name].lanes[lane].rms - db(rms(out))) > 0.15; n++) {
         trim = Math.round(10 * (trim + 0.6 * (match[song.name].lanes[lane].rms - db(rms(out))))) / 10;
-        chain = M.drumChain(song.character, lane, song.bpm, kit, trim) as Fx[];
+        chain = laneChain(M, song.character, lane, song.bpm, kit, trim);
         out = await through(chain, dry, false);
       }
       const lin = await linear(chain, dry, out);
@@ -203,4 +206,5 @@ async function main(): Promise<void> {
   writeFileSync(outPath, JSON.stringify(result, null, 1));
   process.exit(0);
 }
-void main();
+// Also imported for `stem` and `through` (tools/303-lane-measure.ts): the report runs only as the entry.
+if (process.argv[1]?.endsWith('303-dirt-measure.ts')) void main();

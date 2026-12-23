@@ -14,7 +14,7 @@ import { td3StepsToTrackerCells } from '@/midi/sysex/TD3PatternTranslator';
 import { xmNoteToString } from '@/lib/xmConversions';
 import { cellHasTd3Flag } from '@engine/td3Step';
 import { savedSongToApply } from '../savedSong';
-import { DRUM_CURVE, expectFatDrums } from './demo303Drums';
+import { DRUM_CURVE, drumNotes, expectFatDrums } from './demo303Drums';
 
 interface Voice { line: number; vary?: string; transpose?: number }
 interface Spec {
@@ -124,23 +124,32 @@ describe('303 songs with dirty drums', () => {
     expect(song.patterns.length).toBe(was.patterns.length);
     song.patterns.forEach((pattern, p) => {
       expect(pattern.channels.slice(0, lines).map((c) => c.rows)).toEqual(was.patterns[p].channels.slice(0, lines).map((c) => c.rows));
-      // The drums play the same steps; only the instrument's chain and the send A column differ.
-      pattern.channels.slice(lines, lines + 4).forEach((channel, lane) => expect(channel.rows.map((r) => r.note)).toEqual(was.patterns[p].channels[lines + lane].rows.map((r) => r.note)));
+      // The drums play the same steps; only the lane's chain, its wet hits and the send A column differ.
+      expect(drumNotes(pattern, lines)).toEqual(drumNotes(was.patterns[p], lines));
     });
     // Curve and pattern ids carry the song id; the place, target and points are what the player reads.
     const tb303 = (curves: AutomationCurve[]) => curves.filter((c) => c.parameter.startsWith('tb303.')).map((c) => [c.channelIndex, c.parameter, c.points]);
     expect(tb303(song.extras!.automation as AutomationCurve[])).toEqual(tb303(was.extras!.automation as AutomationCurve[]));
     expect(song.extras!.masterEffects).toEqual([]);
 
-    const mixer = song.extras!.mixer as { channels: Array<{ outputGroup?: number; sendLevels?: number[] }>; groups: Array<{ id: number; insertEffects: unknown[] }>; sendBuses: Array<{ effects: unknown[] }> };
+    const pattern0 = song.patterns[0].channels.map((c) => c.name);
+    const DRUM_CHANNEL = /^(Kick|Snare|Hats|Percussion)( wet)?$/;
+    const mixer = song.extras!.mixer as { channels: Array<{ outputGroup?: number; sendLevels?: number[]; insertEffects?: unknown[] }>; groups: Array<{ id: number; insertEffects: unknown[] }>; sendBuses: Array<{ effects: unknown[] }> };
     expect(mixer.groups.map((g) => g.id)).toEqual([1]);
     expect(mixer.groups[0].insertEffects.length).toBeGreaterThan(1);
     expect(mixer.sendBuses[0].effects.length).toBeGreaterThan(1);
-    expect(mixer.channels.map((c) => c.outputGroup ?? null)).toEqual([...Array.from({ length: lines }, () => null), 1, 1, 1, 1]);
+    expect(mixer.channels.map((c) => c.outputGroup ?? null)).toEqual([...Array.from({ length: lines }, () => null), ...pattern0.slice(lines).map((name) => (DRUM_CHANNEL.test(name) ? 1 : null))].slice(0, mixer.channels.length));
     const sends = song.patterns.flatMap((pattern) => pattern.channels[lines].rows.map((r) => (r as { sendA?: number }).sendA)).filter((v) => v !== undefined);
     expect(new Set(sends).size).toBeGreaterThan(2); // the parallel dirt follows the sections
     const drums = (s: typeof song) => s.instruments.filter((i) => i.synthType === 'TR909' || i.synthType === 'TR808');
-    expect(drums(song).map((i) => i.effects)).not.toEqual(drums(was).map((i) => i.effects));
-    for (const [lane, kit] of Object.entries(spec.drums.kits ?? {})) expect(drums(song).some((i) => i.synthType === kit && i.name.toLowerCase().includes(lane === 'hats' ? 'hat' : lane))).toBe(true);
+    const chains = (s: typeof song) => (s.extras!.mixer as typeof mixer).channels.slice(lines, lines + 4).map((c) => c.insertEffects);
+    expect(chains(song)).not.toEqual(chains(was));
+    // One instrument per drum machine: the song's, and the other one when a lane plays it.
+    expect(drums(song).map((i) => i.synthType).sort()).toEqual([...new Set([base.kit, ...Object.values(spec.drums.kits ?? {})])].sort());
+    for (const [lane, kit] of Object.entries(spec.drums.kits ?? {})) {
+      const channel = lines + ['kick', 'snare', 'hats', 'perc'].indexOf(lane);
+      const ids = new Set(song.patterns.flatMap((p) => p.channels[channel].rows.filter((r) => r.note).map((r) => r.instrument)));
+      expect([...ids].map((id) => song.instruments.find((i) => i.id === id)!.synthType)).toEqual([kit]);
+    }
   });
 });
