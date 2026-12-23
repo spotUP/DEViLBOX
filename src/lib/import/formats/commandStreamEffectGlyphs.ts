@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x548..0x54a, 0x550..0x554, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de and 0x5e0..0x5ff
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x544..0x546, 0x548..0x54a, 0x550..0x554, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de and 0x5e0..0x5ff
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -58,6 +58,17 @@ export const SPL_FX = {
   extraNote2: SPL_FX_BASE + 1,
   /** N: fourth note byte of the command. */
   extraNote3: SPL_FX_BASE + 2,
+} as const;
+
+export const PSA_FX_BASE = 0x544;
+/** Professional Sound Artists: the amounts the standard Fxx and Axy have no room for (psaGrid.ts). */
+export const PSA_FX = {
+  /** S: ticks per row, 32 and up. */
+  speed: PSA_FX_BASE,
+  /** U: the volume rises by the parameter on every tick, 16 and up. */
+  volumeUp: PSA_FX_BASE + 1,
+  /** D: the volume falls by the parameter on every tick, 16 and up. */
+  volumeDown: PSA_FX_BASE + 2,
 } as const;
 
 export const MC_FX_BASE = 0x548;
@@ -373,6 +384,7 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   'E', [JB_FX.unknown]: 'Y',
   [SC_FX.slideStart]: 'S', [SC_FX.slideRate]: 'R', [SC_FX.arpeggioTable]: 'J', [SC_FX.sequenceTranspose]: 'T',
   [SC_FX.chunkHigh]: 'H', [SC_FX.chunkLow]: 'L', [SC_FX.keepInstrument]: 'K', [SC_FX.restartInstrument]: 'I', [SC_FX.fade]: 'F',
+  [PSA_FX.speed]: 'S', [PSA_FX.volumeUp]: 'U', [PSA_FX.volumeDown]: 'D',
   [MC_FX.volume]: 'V', [MC_FX.portamento]: 'P', [MC_FX.portamentoOff]: 'O',
   [PS_FX.volume]: 'V', [PS_FX.slideSteps]: 'N', [PS_FX.slideStep]: 'P', [PS_FX.slideDelay]: 'W',
 };

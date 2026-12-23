@@ -4,7 +4,7 @@
 // "command-stream-effects" and docs/formats/command-stream-effects.md (kept equal by
 // src/utils/__tests__/commandStreamEffects.test.ts). Gaps: thoughts/spot/2026-11-12_effect-mapping-gaps.md.
 import { type EffectBlock, PARAM_NOT_DOCUMENTED, renderBlocks, rowsFromFx } from './effectBlockDoc';
-import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MC_FX, MD_FX, MK2_FX, PR_FX, PS_FX, RK_FX, RR_FX, SC_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
+import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, JB_FX, MC_FX, MD_FX, MK2_FX, PR_FX, PSA_FX, PS_FX, RK_FX, RR_FX, SC_FX, SS_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
 
 export const COMMAND_STREAM_TOPIC = 'command-stream-effects';
 
@@ -103,6 +103,7 @@ export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['markCooksey'], title: 'Mark Cooksey (commands read before a note; a parameter can change, a command cannot be added, removed or replaced)', rows: rowsFromFx(MC_FX, CS_EFFECT_GLYPH, (id) => MARK_COOKSEY_PARAMS[id]) },
   { formats: ['seanConnolly'], title: 'Sean Connolly (commands read before a note, one effect column per argument byte; read-only, only the notes can change)', rows: rowsFromFx(SC_FX, CS_EFFECT_GLYPH, (id) => SEAN_CONNOLLY_PARAMS[id]) },
   { formats: ['markII'], title: 'Mark II (step and song row flags; read-only, only notes, instruments and volumes can change)', rows: rowsFromFx(MK2_FX, CS_EFFECT_GLYPH, (id) => MARK_II_PARAMS[id]) },
+  { formats: ['psa'], title: 'Professional Sound Artists (amounts too large for the standard Fxx and Axy; every other effect is standard)', rows: rowsFromFx(PSA_FX, CS_EFFECT_GLYPH, (id) => ({ [PSA_FX.speed]: 'ticks per row, 32..129', [PSA_FX.volumeUp]: 'volume steps per tick, 16..127', [PSA_FX.volumeDown]: 'volume steps per tick, 16..127' } as Record<number, string>)[id]) },
 ];
 
 export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett, Speedy System, Jason Brooke, Paul Summers)

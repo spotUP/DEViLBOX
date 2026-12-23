@@ -22,7 +22,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { decodePSACell, encodePSACell } from '@/engine/uade/encoders/PSAEncoder';
+import { PSA_CELL_SIZE, decodePsaCell, encodePsaCell, psaCellRefusal } from './psaGrid';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -141,6 +141,7 @@ export function parsePSAFile(buffer: ArrayBuffer, filename: string): TrackerSong
   const numPatterns = Math.min(fitting, Math.max(1, ...allSubs.flat().map((p) => p + 1)));
   const cellOffset = (p: number, row: number, ch: number): number =>
     p < 0 || p >= numPatterns || row < 0 || row >= ROWS || ch < 0 || ch >= NUM_CH ? -1 : patStart + p * 1024 + row * 16 + ch * 4;
+  const storedCell = (p: number, row: number, ch: number): Uint8Array => buf.subarray(cellOffset(p, row, ch), cellOffset(p, row, ch) + PSA_CELL_SIZE);
 
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, p) => ({
     id: `pattern-${p}`,
@@ -149,7 +150,7 @@ export function parsePSAFile(buffer: ArrayBuffer, filename: string): TrackerSong
     channels: Array.from({ length: NUM_CH }, (_, ch) => ({
       id: `channel-${ch}`, name: `Channel ${ch + 1}`, muted: false, solo: false, collapsed: false, volume: 100,
       pan: ch === 0 || ch === 3 ? -50 : 50, instrumentId: null, color: null,
-      rows: Array.from({ length: ROWS }, (_, r) => decodePSACell(buf.subarray(cellOffset(p, r, ch), cellOffset(p, r, ch) + 4))),
+      rows: Array.from({ length: ROWS }, (_, r) => decodePsaCell(storedCell(p, r, ch))),
     })),
     importMetadata: {
       sourceFormat: 'MOD' as const, sourceFile: filename, importedAt: new Date().toISOString(),
@@ -157,6 +158,10 @@ export function parsePSAFile(buffer: ArrayBuffer, filename: string): TrackerSong
     },
   }));
   const order = (allSubs[0] ?? []).filter((p) => p < numPatterns);
+
+  // Behind the last position the player goes to the subsong's loop entry (count_row); 0xffff there stops the song.
+  const loopAt = ((buf[subStart(0) + 4] << 8) | buf[subStart(0) + 5]) - ((buf[subStart(0)] << 8) | buf[subStart(0) + 1]);
+  const restartPosition = loopAt > 0 && loopAt >> 1 < order.length ? loopAt >> 1 : 0;
 
   const nameParts: string[] = [`${moduleName} [PSA]`];
   if (subsongCount > 1) nameParts.push(`(${subsongCount} subsongs)`);
@@ -169,9 +174,9 @@ export function parsePSAFile(buffer: ArrayBuffer, filename: string): TrackerSong
     instruments,
     songPositions: order.length ? order : [0],
     songLength: order.length || 1,
-    restartPosition: 0,
+    restartPosition,
     numChannels: 4,
-    initialSpeed: 6,
+    initialSpeed: 7, // speed byte 6 (psa_start): the counter runs through 0
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
@@ -179,15 +184,23 @@ export function parsePSAFile(buffer: ArrayBuffer, filename: string): TrackerSong
     uadePatternLayout: {
       formatId: 'psa',
       patternDataFileOffset: patStart,
-      bytesPerCell: 4,
+      bytesPerCell: PSA_CELL_SIZE,
       rowsPerPattern: ROWS,
       numChannels: NUM_CH,
       numPatterns,
       moduleSize: buffer.byteLength,
-      encodeCell: encodePSACell,
+      encodeCell: encodePsaCell,
       encodeOverStored: true,
-      decodeCell: decodePSACell,
+      decodeCell: decodePsaCell,
       getCellFileOffset: cellOffset,
+      effectPatches: (pattern, row, channel, cell) => {
+        const off = cellOffset(pattern, row, channel);
+        if (off < 0) return { patches: [], noteUnchanged: false };
+        const column = Array.from({ length: ROWS }, (_, r) => storedCell(pattern, r, channel));
+        const refusal = psaCellRefusal(cell, column, row, instrumentCount);
+        if (refusal) return { patches: [], noteUnchanged: true, refusal };
+        return { patches: Array.from(encodePsaCell(cell, column[row]), (v, i): [number, number] => [off + i, v]), noteUnchanged: true };
+      },
     } satisfies UADEPatternLayout,
   };
 }

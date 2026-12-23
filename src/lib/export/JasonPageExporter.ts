@@ -1,6 +1,6 @@
 /**
  * JasonPageExporter.ts - save a Jason Page song: the module it was loaded from with the grid's note edits written into
- * the stored note bytes of its patterns (jasonPageGrid.applyJasonPageGridEdits). A note edit moves one byte in place, so
+ * the stored note bytes of its patterns (jasonPageGrid.applyJasonPageGridEdits). A note edit changes one byte in place, so
  * an unedited export is byte-identical to the source. The sample file (smp.*) is not touched. Edits the pattern has no
  * place for come back as warnings.
  */

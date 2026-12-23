@@ -127,6 +127,8 @@ const FILE: Record<string, string> = {
   scumm: 'scumm/zaktitle.scumm',
   tme: 'the-musical-enlightenment/64_conversion.tme',
   seanConnolly: 'sean-connolly/surf ninjas.scn',
+  psa: 'professional-sound-artists/the punisher - title.psa',
+  jasonPage: 'jason-page/jpn.virocop-14',
   markII: 'mark-ii/astarrsonix.mk2',
   mikeDavies: 'mike-davies/strider.md',
   ashleyHogg: 'ashley-hogg/ash.nobby the aardvark',

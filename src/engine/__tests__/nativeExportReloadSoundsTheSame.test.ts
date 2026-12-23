@@ -242,6 +242,7 @@ const FORMATS: FormatRow[] = [
   { key: 'scumm', rig: 'paula', files: ['scumm/zaktitle.scumm'] },
   { key: 'tme', rig: 'paula', files: ['the-musical-enlightenment/64_conversion.tme'] },
   { key: 'seanConnolly', rig: 'paula', files: ['sean-connolly/surf ninjas.scn'] },
+  { key: 'psa', rig: 'paula', files: ['professional-sound-artists/the punisher - title.psa'] },
   { key: 'markII', rig: 'paula', files: ['mark-ii/astarrsonix.mk2'] },
   { key: 'mikeDavies', rig: 'paula', files: ['mike-davies/strider.md'] },
   { key: 'ashleyHogg', rig: 'paula', files: ['ashley-hogg/ash.nobby the aardvark'] },

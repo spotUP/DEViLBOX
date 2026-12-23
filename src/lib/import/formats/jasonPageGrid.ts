@@ -16,7 +16,14 @@
  *     speed, when the instrument is 0x77: portamento); 0x40..0x7F duration & 0x3F (counter and duration); 0x80..0xF8
  *     instrument & 0x7F; F9 FA FB FD wait, end the step; FC [arg] and FE [hi lo] end the step; FF ends the pattern
  *     (next track entry, same step). Pitch: (note + transpose), clamped to 0x54 when at or above it (signed byte),
- *     indexes the player's period table lbW001334 (in the eagleplayer, not the module).
+ *     indexes the player's period table (in the eagleplayer, not the module): lbW0002A0 for the Graftgold replayer,
+ *     lbW001334 for Virocop's.
+ *
+ * A cell holds the note as stored; the track word's transpose goes beside it (`playTranspose`, docs/FORMAT_TYPED_NOTE_GRID.md).
+ * Proof against the running player: __tests__/jasonPageTickExactNuade.test.ts.
+ *
+ * Not shown in the grid: the slide (FE), the hold volume (FC) and the slide speed of a portamento note. No song in
+ * public/data/songs has them; their bytes are kept.
  *
  * Layers as markCookseyGrid.ts (docs/FORMAT_COMMAND_STREAM_GRID.md): `blockRows` carry every pattern a voice reaches,
  * byte-exact from its start to the last byte the replayer reads (its FF), one carrier cell per byte (cutoff = 1,
@@ -26,6 +33,7 @@
 import type { Pattern, TrackerCell } from '@/types';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 export const JASON_PAGE_ROWS_PER_PATTERN = 64;
 // A runaway guard only (sequencer steps).
@@ -34,9 +42,20 @@ const READ_LIMIT = 4096;
 const MAX_NOTE_BYTE = 0x3f;
 const PORTA_INSTRUMENT = 0x77;
 const LEGATO_INSTRUMENT = 0x78; // Graftgold: notes of this instrument change the pitch only
+const REST = 0xf9;
 
-/** lbW001334, the eagleplayer's period table. */
-const PERIODS = [
+/** lbW0002A0, the period table of the Graftgold replayer. */
+const PERIODS_GRAFTGOLD = [
+  0xeee, 0xe17, 0xd4d, 0xc8e, 0xbd9, 0xb2f, 0xa8e, 0x9f7, 0x967, 0x8e0, 0x861, 0x7e8, 0x777, 0x70b,
+  0x6a6, 0x647, 0x5ec, 0x597, 0x547, 0x4fb, 0x4b3, 0x470, 0x430, 0x3f4, 0x3bb, 0x385, 0x353, 0x323,
+  0x2f6, 0x2cb, 0x2a3, 0x27d, 0x25a, 0x238, 0x218, 0x1fa, 0x1dd, 0x1c3, 0x1a9, 0x191, 0x17b, 0x165,
+  0x151, 0x13e, 0x12d, 0x11c, 0x10c, 0xfd, 0xee, 0xe1, 0xd4, 0xc8, 0xbd, 0xb3, 0xa8, 0x9f,
+  0x96, 0x8e, 0x86, 0x7e, 0x77, 0x70, 0x6a, 0x64, 0x5e, 0x59, 0x54, 0x4f, 0x4b, 0x47,
+  0x43, 0x3f, 0x3b, 0x38, 0x35, 0x32, 0x2f, 0x2c, 0x2a, 0x27, 0x25, 0x23, 0x21, 0x1f,
+];
+
+/** lbW001334, the period table of Virocop's replayer. */
+const PERIODS_VIROCOP = [
   0x6b0, 0x650, 0x5f4, 0x5a0, 0x54c, 0x500, 0x4b8, 0x474, 0x434, 0x3f8,
   0x3c0, 0x38a, 0x358, 0x328, 0x2fa, 0x2d0, 0x2a6, 0x280, 0x25c, 0x23a,
   0x21a, 0x1fc, 0x1e0, 0x1c5, 0x1ac, 0x194, 0x17d, 0x168, 0x153, 0x140,
@@ -50,12 +69,19 @@ const PERIODS = [
 const u16 = (b: Uint8Array, o: number): number => (o >= 0 && o + 1 < b.length ? (b[o] << 8) | b[o + 1] : 0);
 const s8 = (v: number): number => (v << 24) >> 24;
 
-/** Grid note of a note byte under a transpose, as lbC001912 computes the period; 0 when it reads past the table. */
-export function jasonPageGridNote(byte: number, transpose: number): number {
+/** Pitch (1 = C-0) a note byte plays at under a transpose, as lbC001912 computes the period; null when it reads past the table or below the grid's notes. */
+export function jasonPagePitch(byte: number, transpose: number, graftgold: boolean): number | null {
   const sum = (byte + transpose) & 0xff;
-  const index = s8(sum) >= 0x54 ? 0x54 : sum & 0x7f;
-  const period = PERIODS[index];
-  return period ? periodToGridNote(period) : 0;
+  const period = (graftgold ? PERIODS_GRAFTGOLD : PERIODS_VIROCOP)[s8(sum) >= 0x54 ? 0x54 : sum & 0x7f];
+  return period ? noteValueToPitch(periodToGridNote(period)) : null;
+}
+
+/** The typed note of a note byte, and the semitones the track's transpose adds when it plays; null = no pitch. A byte that is no grid note by itself shows the note heard. */
+export function jasonPageTypedNote(byte: number, transpose: number, graftgold: boolean): { note: number; playTranspose: number } | null {
+  const heard = jasonPagePitch(byte, transpose, graftgold);
+  if (heard === null) return null;
+  const pitch = jasonPagePitch(byte, 0, graftgold) ?? heard;
+  return { note: pitchToNoteValue(pitch), playTranspose: heard - pitch };
 }
 
 export interface JasonPageTables { tracks: number[]; patTable: number; patBase: number; speed: number; graftgold: boolean }
@@ -80,11 +106,18 @@ export interface JasonPagePlacement {
   /** File offset of the stored note byte. */
   offset: number;
   note: number;
+  /** Semitones the player adds to the cell's note here. */
+  playTranspose: number;
   transpose: number;
   /** Grid note minus the stored byte. */
   delta: number;
   instrument: number;
+  /** Bytes of the command: 2 for a portamento note and its speed. */
+  size: number;
 }
+
+/** A row on which the voice reads a one-byte rest: a note byte fits in its place. */
+export interface JasonPageRest { voice: number; tick: number; offset: number; transpose: number; instrument: number; /** On some play of this byte a note would be a portamento note, which takes one more byte. */ porta: boolean; /** Some play of this byte comes before the voice's first instrument byte: a note here plays instrument 1 on the first pass and the song's last one after the loop. */ unset: boolean }
 
 export interface JasonPageGrid {
   patterns: Pattern[];
@@ -95,12 +128,14 @@ export interface JasonPageGrid {
   trackMap: number[][];
   blockRows: TrackerCell[][];
   placements: JasonPagePlacement[];
+  rests: JasonPageRest[];
+  graftgold: boolean;
   ticks: number;
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
-interface Voice { track: number; idx: number; pat: number; pos: number; transpose: number; counter: number; dur: number; instr: number; loopStep: number }
+interface Voice { track: number; idx: number; pat: number; pos: number; transpose: number; counter: number; dur: number; instr: number; instrSet: boolean; loopStep: number }
 
 /** Build the grid of subsong 0 of a Jason Page module; null when it is not one the walk can read. */
 export function buildJasonPageGrid(buf: Uint8Array, sourceFile: string): JasonPageGrid | null {
@@ -110,8 +145,9 @@ export function buildJasonPageGrid(buf: Uint8Array, sourceFile: string): JasonPa
   // Pattern start -> one past the last byte the replayer read from it.
   const blockEnd = new Map<number, number>();
   const placements: JasonPagePlacement[] = [];
+  const rests: JasonPageRest[] = [];
   const timelines: TrackerCell[][] = [[], [], [], []];
-  const voices: Voice[] = t.tracks.map(track => ({ track, idx: 0, pat: -1, pos: 0, transpose: 0, counter: 0, dur: 0, instr: 0, loopStep: -1 }));
+  const voices: Voice[] = t.tracks.map(track => ({ track, idx: 0, pat: -1, pos: 0, transpose: 0, counter: 0, dur: 0, instr: 0, instrSet: false, loopStep: -1 }));
 
   /** One sequencer step of one voice; false when the song ended (track FF) or the data cannot be read. */
   const step = (v: number, w: Voice, tick: number): boolean => {
@@ -142,18 +178,20 @@ export function buildJasonPageGrid(buf: Uint8Array, sourceFile: string): JasonPa
       const b = buf[at];
       let size = 1;
       let endsStep = true;
+      const porta = !t.graftgold && w.instr === PORTA_INSTRUMENT;
+      const instrument = w.instr < (t.graftgold ? LEGATO_INSTRUMENT : PORTA_INSTRUMENT) ? w.instr + 1 : 0;
       if (b < 0x40) {
-        if (!t.graftgold && w.instr === PORTA_INSTRUMENT) size = 2;
-        const note = jasonPageGridNote(b, w.transpose);
-        if (note > 0) {
-          const instrument = w.instr < (t.graftgold ? LEGATO_INSTRUMENT : PORTA_INSTRUMENT) ? w.instr + 1 : 0;
-          timelines[v][tick] = { ...emptyCell(), note, instrument };
-          placements.push({ voice: v, tick, offset: at, note, transpose: w.transpose, delta: note - b, instrument });
+        if (porta) size = 2;
+        const typed = jasonPageTypedNote(b, w.transpose, t.graftgold);
+        if (typed) {
+          timelines[v][tick] = { ...emptyCell(), note: typed.note, instrument };
+          placements.push({ voice: v, tick, offset: at, ...typed, transpose: w.transpose, delta: typed.note - b, instrument, size });
         }
       } else if (b < 0x80) { w.dur = b & 0x3f; w.counter = w.dur; endsStep = false; }
-      else if (b <= 0xf8 || (t.graftgold && b < 0xfe)) { w.instr = b & 0x7f; endsStep = false; }
+      else if (b < REST || (t.graftgold && b > REST && b < 0xfe)) { w.instr = b & 0x7f; w.instrSet = true; endsStep = false; }
       else if (b === 0xfc && !t.graftgold) size = 2;
       else if (b === 0xfe) size = 3;
+      else if (b !== 0xff) rests.push({ voice: v, tick, offset: at, transpose: w.transpose, instrument, porta, unset: !w.instrSet });
       blockEnd.set(w.pat, Math.max(blockEnd.get(w.pat) ?? 0, Math.min(at + size, buf.length)));
       if (b === 0xff) { w.pat = -1; w.pos = 0; w.idx += 2; continue; }
       w.pos = (w.pos + size) & 0xff;
@@ -171,6 +209,13 @@ export function buildJasonPageGrid(buf: Uint8Array, sourceFile: string): JasonPa
   ticks = Math.max(ticks, 1);
   const kept = placements.filter(pl => pl.tick < ticks);
   if (kept.length === 0) return null;
+
+  // One byte serves every play of its row, so what one play cannot take none can.
+  const unset = new Set(rests.filter(r => r.unset).map(r => r.offset));
+  const porta = new Set(rests.filter(r => r.porta).map(r => r.offset));
+  const slides = new Set(placements.filter(pl => pl.size > 1).map(pl => pl.offset));
+  for (const r of rests) { r.unset = unset.has(r.offset); r.porta = porta.has(r.offset); }
+  for (const pl of placements) if (slides.has(pl.offset)) pl.size = 2;
 
   const addrs = [...blockEnd.keys()];
   const sizes = addrs.map(a => blockEnd.get(a)! - a);
@@ -198,55 +243,65 @@ export function buildJasonPageGrid(buf: Uint8Array, sourceFile: string): JasonPa
     if (blockAt[pl.voice][p] === undefined && block >= 0) blockAt[pl.voice][p] = block;
   }
   const trackMap = patterns.map((_, p) => [0, 1, 2, 3].map(v => blockAt[v][p] ?? -1));
-  return { patterns, voices: 4, speed: t.speed, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements: kept, ticks };
+  return { patterns, voices: 4, speed: t.speed, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements: kept, rests: rests.filter(r => r.tick < ticks), graftgold: t.graftgold, ticks };
 }
 
 export interface JasonPageEditResult { data: Uint8Array; patched: number; warnings: string[] }
 
 /**
- * Write the grid's note edits into the module. Each changed note cell becomes the note byte (0..0x3F) that plays that
- * note under the transpose in force, nearest the stored one; cells that play the same byte must agree, else the byte
- * is left and a warning returned. Instruments are separate bytes that change the stream's state, so they are not written.
+ * Write the grid's note edits into the module, each in the one byte the voice reads on that row, so no pattern changes
+ * length: a changed note becomes the note byte (0..0x3F) of that note nearest the stored one, a removed note becomes a
+ * rest, and a note typed on a rest takes the place of the rest byte. The instrument is a separate byte that changes the
+ * stream's state for every later note, so a typed note plays with the instrument in force. exportedEditRefusal.ts looks
+ * a cell up by the warning's place.
  */
-export function applyJasonPageGridEdits(source: Uint8Array, edited: Pattern[]): JasonPageEditResult {
+export function applyJasonPageGridEdits(source: Uint8Array, edited: readonly Pattern[]): JasonPageEditResult {
   const base = buildJasonPageGrid(source, '');
   const out = new Uint8Array(source);
   const warnings: string[] = [];
   if (!base) return { data: out, patched: 0, warnings: ['the module is not a Jason Page module this grid can read'] };
   const R = JASON_PAGE_ROWS_PER_PATTERN;
-  const cellAt = (voice: number, tick: number): TrackerCell | undefined => edited[Math.floor(tick / R)]?.channels[voice]?.rows[tick % R];
-  const placed = new Set<string>();
-  const wanted = new Map<number, Set<number>>();
-  for (const pl of base.placements) {
-    placed.add(`${pl.voice}:${pl.tick}`);
-    const cell = cellAt(pl.voice, pl.tick);
-    if (!cell) continue;
-    const note = cell.note ?? 0;
-    if (note !== pl.note) {
-      const stored = source[pl.offset];
-      let best = -1;
-      for (let b = 0; b <= MAX_NOTE_BYTE; b++) {
-        if (jasonPageGridNote(b, pl.transpose) === note && (best < 0 || Math.abs(b - stored) < Math.abs(best - stored))) best = b;
-      }
-      if (note > 0 && best >= 0) {
-        if (!wanted.has(pl.offset)) wanted.set(pl.offset, new Set());
-        wanted.get(pl.offset)!.add(best);
-      } else warnings.push(`voice ${pl.voice + 1} row ${pl.tick}: note ${note} has no note byte under transpose ${pl.transpose} or removes the note; not written`);
-    }
-    if ((cell.instrument ?? 0) !== pl.instrument) {
-      warnings.push(`voice ${pl.voice + 1} row ${pl.tick}: instrument edits are not written (the instrument is a separate stream byte)`);
-    }
-  }
-  let patched = 0;
-  for (const [offset, set] of wanted) {
-    if (set.size === 1) { out[offset] = [...set][0]; patched++; }
-    else warnings.push(`pattern byte ${offset}: cells that play it were edited to different notes; not written`);
-  }
-  let stray = 0;
+  const at = (x: { voice: number; tick: number }): string => `${x.voice}:${x.tick}`;
+  const placed = new Map(base.placements.map(pl => [at(pl), pl]));
+  const rests = new Map(base.rests.map(r => [at(r), r]));
+  const wanted = new Map<number, Array<{ byte: number; refuse: (why: string) => void }>>();
   edited.forEach((pat, p) => pat.channels.forEach((chn, v) => chn.rows.forEach((cell, r) => {
-    if (placed.has(`${v}:${p * R + r}`)) return;
-    if (!cellFieldsEqual(cell, base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell())) stray++;
+    const was = base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell();
+    if (cellFieldsEqual(cell, was)) return;
+    const refuse = (why: string): void => { warnings.push(`Jason Page voice ${v + 1}, pattern ${p}, row ${r}: ${why}; it is not written`); };
+    const tick = p * R + r;
+    const pl = placed.get(`${v}:${tick}`);
+    const rest = rests.get(`${v}:${tick}`);
+    const note = cell.note ?? 0;
+    const instrument = cell.instrument ?? 0;
+    if (!cellFieldsEqual({ ...cell, note: was.note, instrument: was.instrument }, was)) return refuse('this grid writes notes only, no volume and no effect');
+    const slot = pl ?? rest;
+    if (!slot) return refuse(tick >= base.ticks ? 'the song ends before this row' : 'the voice waits on this row, and a note would make its pattern longer');
+    if (note === 0) {
+      if (instrument !== 0 && instrument !== pl?.instrument) return refuse('an instrument needs a note');
+      if (pl && pl.size > 1) return refuse('a slide note cannot be removed, its speed byte follows it');
+      if (!pl) return;
+      wanted.set(slot.offset, [...(wanted.get(slot.offset) ?? []), { byte: REST, refuse }]);
+      return;
+    }
+    if (rest?.unset) return refuse('this rest is also played before the voice has an instrument');
+    if (rest?.porta) return refuse('a note of the slide instrument needs a speed byte, and the pattern has no room for it');
+    if (instrument !== slot.instrument) {
+      return refuse(slot.instrument ? `the voice plays instrument ${slot.instrument} here, set by an earlier byte of the pattern` : 'the voice changes only the pitch here, without an instrument');
+    }
+    if (note === was.note) return;
+    const stored = pl ? source[pl.offset] : 0;
+    let best = -1;
+    for (let b = 0; b <= MAX_NOTE_BYTE; b++) {
+      if (jasonPageTypedNote(b, slot.transpose, base.graftgold)?.note === note && (best < 0 || Math.abs(b - stored) < Math.abs(best - stored))) best = b;
+    }
+    if (best < 0) return refuse(note === 97 ? 'the format has no note off' : 'the note is outside the range of the pattern bytes');
+    wanted.set(slot.offset, [...(wanted.get(slot.offset) ?? []), { byte: best, refuse }]);
   })));
-  if (stray > 0) warnings.push(`${stray} edited cell(s) are not on a note; not written (the pattern would change length)`);
+  let patched = 0;
+  for (const [offset, edits] of wanted) {
+    if (edits.every(e => e.byte === edits[0].byte)) { out[offset] = edits[0].byte; patched++; }
+    else edits.forEach(e => e.refuse('the cells that play this pattern byte were edited to different notes'));
+  }
   return { data: out, patched, warnings };
 }

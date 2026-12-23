@@ -108,6 +108,7 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   markCooksey: 'pass',
   scumm: 'pass',
   tme: 'pass',
+  psa: 'pass',
   seanConnolly: 'pass',
   markII: 'pass',
   mikeDavies: 'pass',
@@ -315,6 +316,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   markCooksey: 'pass',
   scumm: 'pass',
   tme: 'pass',
+  psa: 'pass',
+  jasonPage: 'pass',
   seanConnolly: 'pass',
   markII: 'pass',
   mikeDavies: 'pass',
@@ -559,6 +562,10 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   markCooksey: 'fail',
   // tme: every row of a track is a stored step; notes past the player's three octaves are refused.
   tme: 'pass',
+  // psa: every row is a stored four-byte cell.
+  psa: 'pass',
+  // jasonPage: only a stored rest takes a note, and the songs hold 4 such rows (emptyRowRefusal lets those through); every other empty row is a wait.
+  jasonPage: 'fail',
   // scumm: a new event in the voice's list; the list moves to the file end.
   scumm: 'pass',
   // seanConnolly: a rest takes the note in place; inside a sounding note the event is cut in two and the pattern moves to the file end.
@@ -626,6 +633,8 @@ export const WALK_GRIDS: Record<string, string> = {
   markCooksey: 'src/lib/import/formats/__tests__/markCookseyTickExactNuade.test.ts',
   scumm: 'src/lib/import/formats/__tests__/scummTickExactNuade.test.ts',
   tme: 'src/lib/import/formats/__tests__/tmeTickExactNuade.test.ts',
+  psa: 'src/lib/import/formats/__tests__/psaTickExactNuade.test.ts',
+  jasonPage: 'src/lib/import/formats/__tests__/jasonPageTickExactNuade.test.ts',
   seanConnolly: 'src/lib/import/formats/__tests__/seanConnollyTickExactNuade.test.ts',
   paulSummers: 'src/lib/import/formats/__tests__/paulSummersTickExactNuade.test.ts',
   krisHatlelid: 'src/lib/import/formats/__tests__/krisHatlelidTickExactNuade.test.ts',
@@ -670,8 +679,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   sawteeth: 'U13',
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
   quartet: 'G11-quartet',
-  psa: 'G11-psa',
-  jasonPage: 'U26',
   laxity: 'G11-laxity',
   musicMaker4V: 'G11-musicMaker4V',
   musicMaker8V: 'U10',

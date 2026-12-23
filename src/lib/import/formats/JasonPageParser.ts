@@ -553,6 +553,7 @@ export async function parseJasonPageFile(
   // in place by JasonPageExporter. UADE plays the module.
   if (grid) {
     const R = JASON_PAGE_ROWS_PER_PATTERN;
+    const played = new Map(grid.placements.map(pl => [pl.tick * 4 + pl.voice, pl.playTranspose]));
     return {
       name: `${moduleName} [Jason Page ${variantLabel}]`,
       format: 'MOD' as TrackerFormat,
@@ -578,6 +579,12 @@ export async function parseJasonPageFile(
           pattern: Math.floor(pl.tick / R), channel: pl.voice, row: pl.tick % R,
           offset: pl.offset, note: pl.note, base: pl.delta,
         })),
+        // A rest byte takes a typed note: it shows at every play of that byte with the same transpose and instrument.
+        holds: grid.rests.filter(h => !h.unset && !h.porta).map(h => ({
+          pattern: Math.floor(h.tick / R), channel: h.voice, row: h.tick % R, span: 0, at: h.offset, standalone: true,
+          transpose: h.transpose, soundTranspose: h.instrument, instrument: h.instrument,
+        })),
+        playTranspose: (p: number, r: number, ch: number) => played.get((p * R + r) * 4 + ch) ?? 0,
       } as UADEVariablePatternLayout,
     };
   }

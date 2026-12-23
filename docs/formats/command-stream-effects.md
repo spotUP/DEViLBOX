@@ -217,6 +217,14 @@ Formats: markII.
 - effTyp 1501 (0x5DD), grid Oxx: fade out. Parameter: none, eff 0; first step of a song row, the volume ramps out.
 - effTyp 1502 (0x5DE), grid Nxx: note byte. Parameter: the stored note byte, 0x60..0x7F.
 
+### Professional Sound Artists (amounts too large for the standard Fxx and Axy; every other effect is standard)
+
+Formats: psa.
+
+- effTyp 1348 (0x544), grid Sxx: speed. Parameter: ticks per row, 32..129.
+- effTyp 1349 (0x545), grid Uxx: volume up. Parameter: volume steps per tick, 16..127.
+- effTyp 1350 (0x546), grid Dxx: volume down. Parameter: volume steps per tick, 16..127.
+
 ## Not verified
 
 - Names are the table's own identifiers; glyphs are what the grid shows. Playback was not checked per command.

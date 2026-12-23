@@ -1,6 +1,6 @@
 /**
  * exportedEditRefusal.ts - per-cell refusal for the formats whose grid edits are only checked by their exporter
- * (Riff Raff, Howie Davies, Sound Programming Language, Beathoven, Paul Summers, Mark Cooksey, Sean Connolly, Mark II, PMD, Ashley Hogg, SCUMM). The exporter's own apply function is run on the
+ * (Riff Raff, Howie Davies, Sound Programming Language, Beathoven, Paul Summers, Mark Cooksey, Sean Connolly, Mark II, PMD, Ashley Hogg, SCUMM, Jason Page). The exporter's own apply function is run on the
  * grid as it would be after the edit; a "not written" warning for that cell is the refusal. No second copy of the
  * encoding rules lives here.
  */
@@ -10,6 +10,7 @@ import { applyRiffRaffGridEdits } from './riffRaffEdits';
 import { applyHowieDaviesGridEdits } from './howieDaviesEdits';
 import { applySplGridEdits } from './soundProgrammingLanguageEdits';
 import { applyBeathovenGridEdits } from './beathovenEdits';
+import { applyJasonPageGridEdits } from './jasonPageGrid';
 import { applyMarkCookseyGridEdits } from './markCookseyGrid';
 import { applyMarkIIGridEdits } from './markIIEdits';
 import { applyMikeDaviesGridEdits } from './MikeDaviesGrid';
@@ -35,6 +36,7 @@ const APPLY: Record<string, Apply> = {
   markII: applyMarkIIGridEdits,
   mikeDavies: applyMikeDaviesGridEdits,
   pmd: applyPmdGridEdits,
+  jasonPage: applyJasonPageGridEdits,
 };
 
 // One export per grid state: a bulk edit checks every changed cell against the same patterns array.
