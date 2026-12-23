@@ -45,6 +45,7 @@ import {
   convertFurnaceNoteValue,
 } from './furnace/FurnacePatternParser';
 import { parseInstrument, encodeInstrumentAsINS2 } from './furnace/FurnaceInstrumentParser';
+import { macroValuesFromPre245 } from '@/lib/furnace/macroUnits';
 
 // Re-export sub-parser types so existing consumers keep working
 export type {
@@ -2721,12 +2722,13 @@ export function convertFurnaceToDevilbox(module: FurnaceModule, subsongIndex = 0
       macros: inst.macros.map(m => ({
         code: m.code,
         type: m.code,  // Downstream code uses 'type' as slot identifier
-        data: [...m.data],
+        data: module.version < 245 ? macroValuesFromPre245(m.data, m.type) : [...m.data],
         loop: m.loop,
         release: m.release,
         speed: m.speed,
         mode: m.mode,
         delay: m.delay,
+        open: m.type & 15,
       })),
       wavetables: inst.wavetables
         .filter(wIdx => wIdx < module.wavetables.length)
@@ -2747,12 +2749,13 @@ export function convertFurnaceToDevilbox(module: FurnaceModule, subsongIndex = 0
         opMacros.map(m => ({
           code: m.code,
           type: m.code,
-          data: [...m.data],
+          data: module.version < 245 ? macroValuesFromPre245(m.data, m.type) : [...m.data],
           loop: m.loop,
           release: m.release,
           speed: m.speed,
           mode: m.mode,
           delay: m.delay,
+          open: m.type & 15,
         }))
       );
     }

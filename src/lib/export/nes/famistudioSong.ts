@@ -33,6 +33,7 @@ import L_p_n163_2w from '../../../../public/nes/famistudio/player-n163-2w.json';
 import L_p_n163_4w from '../../../../public/nes/famistudio/player-n163-4w.json';
 import L_p_n163_8w from '../../../../public/nes/famistudio/player-n163-8w.json';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
+import { macroValuesFromPre245 } from '../../furnace/macroUnits';
 /** Furnace note value of a cell, -1 = no note. convertFurnaceNoteValue also returns -1 (and below) for a real note under
  *  C-0 (old-format octave -1: turtle_byte pulse 2 order 20 row 48, B-(-1)), which read as an empty cell and dropped the
  *  note, instrument and duty. Here such a note counts as a note at 0; the note byte itself uses the true value (below). */
@@ -225,15 +226,7 @@ const DEFAULT_ENV: Record<'vol' | 'arp' | 'duty' | 'pitch', number[]> = {
 export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro {
   const kind = ((mac.type & 15) >> 1) & 3;
   if (kind !== 1 && kind !== 2) return mac;
-  const v = mac.data.slice();
-  if (version < 245) {
-    if (v[0] >= v[1]) v[0] = v[1] + ((255 + (v[0] - v[1]) * 255) >> 8);
-    const span = Math.abs(v[1] - v[0]);
-    if (kind === 1) {
-      for (const i of [2, 4, 7, 8]) v[i] = Math.trunc(((v[i] ?? 0) * (span << 8)) / 255);
-      v[5] = v[0] + Math.trunc(((v[1] - v[0]) * v[5]) / 255);
-    } else v[11] = [(span * v[11]) >> 1, (span * v[11]) >> 2, v[11] << 6, v[11]][v[12] & 3];
-  }
+  const v = version < 245 ? macroValuesFromPre245(mac.data, mac.type) : mac.data.slice();
   const [low, high, ar, ht, dr, sl, st, sr] = v, speed = v[11], wave = v[12] & 3, phase = v[13];
   const inv = low > high, d = inv ? -1 : 1; // low above high mirrors every comparison
   const out: number[] = [];

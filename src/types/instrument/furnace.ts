@@ -73,11 +73,12 @@ export interface FurnaceMacro {
   data: number[];    // Up to 256 steps
   loop: number;      // Loop point (-1 = no loop)
   release: number;   // Release point (-1 = no release)
-  mode: number;      // Macro mode (0=sequence, 1=ADSR, 2=LFO)
+  mode: number;      // DivInstrumentMacro::mode (1 = relative pitch macro); the ADSR / LFO kind is in `open`
   // Added from Furnace's DivInstrumentMacro - optional for backward compatibility
   delay?: number;    // Macro start delay in ticks
   speed?: number;    // Macro speed (1 = normal, 2 = half speed, etc.)
-  open?: boolean;    // Whether loop is "open" (continues past release)
+  /** DivInstrumentMacro::open: bit 0 = shown open in the editor, 2 = ADSR, 4 = LFO (data[] holds parameters), 8 = active release */
+  open?: number;
 }
 
 // Complete per-operator macro set from Furnace

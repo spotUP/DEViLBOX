@@ -25,7 +25,7 @@ function makeFormatDisplay(p: ChipParameterDef): (v: number) => string {
   const fmt = p.formatValue;
   if (fmt === 'percent') return (v) => `${Math.round(v * 100)}%`;
   if (fmt === 'int')     return (v) => `${Math.round(v)}`;
-  if (fmt === 'hz')      return (v) => `${Math.round(v)} Hz`;
+  if (fmt === 'hz')      return (v) => `${v < 100 ? v.toFixed(1) : Math.round(v)} Hz`;
   if (fmt === 'db')      return (v) => `${Math.round(v)} dB`;
   if (fmt === 'seconds') return (v) => v >= 1 ? `${v.toFixed(2)}s` : `${Math.round(v * 1000)}ms`;
   // Default: int for large ranges, percent for 0-1

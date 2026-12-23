@@ -19,6 +19,7 @@ import { RotateCcw, Plus, Minus, Repeat, Flag, Zap } from 'lucide-react';
 import { withAlpha } from '@components/ui/controlColor';
 import { useThemeRevision } from '@hooks/useThemeRevision';
 import { macroCode, type MacroRange } from '@/lib/furnace/chipMacroProfiles';
+import { MACRO_OPEN_KIND } from '@/lib/furnace/macroUnits';
 
 import { Button } from '../../ui/Button';
 import { clearPlot, plotGrid, plotInk } from '@components/visualization/plotDisplay';
@@ -481,12 +482,16 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
     onChange({ ...macro, data: newData, loop: newLoop, release: newRelease });
   };
 
+  // Reset and presets write steps, so an ADSR or LFO macro becomes a sequence.
+  const asSequence = (macro.open ?? 0) & ~MACRO_OPEN_KIND;
+
   const resetMacro = () => {
     onChange({
       ...macro,
       data: Array(macro.data.length).fill(bipolar ? 0 : minValue),
       loop: -1,
       release: -1,
+      open: asSequence,
     });
   };
 
@@ -496,6 +501,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
       data:    [...preset.data],
       loop:    preset.loop    ?? -1,
       release: preset.release ?? -1,
+      open:    asSequence,
     });
     setShowPresets(false);
   };

@@ -306,6 +306,7 @@ function convertFurnaceInstrument(
       mode: m.mode ?? 0,
       delay: m.delay,
       speed: m.speed,
+      open: m.open,
     } as FurnaceMacro)),
 
     // Per-operator macros
@@ -320,6 +321,7 @@ function convertFurnaceInstrument(
         mode: m.mode ?? 0,
         delay: m.delay,
         speed: m.speed,
+        open: m.open,
       } as FurnaceMacro))
     ),
 

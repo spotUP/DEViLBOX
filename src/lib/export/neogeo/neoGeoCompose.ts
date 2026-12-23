@@ -11,6 +11,7 @@ import type { Pattern, TrackerCell, ChannelData } from '@/types/tracker';
 import type { InstrumentConfig, FurnaceConfig, FurnaceAmigaConfig } from '@/types/instrument';
 import { ym2610TimerBHz, volumeColumnEffect, isNeoGeoInstrument, kitSamples, type FurnaceModuleSong } from '../FurnaceModuleExporter';
 import { readNoteMapEntry } from '@/lib/furnace/noteMap';
+import { MACRO_OPEN_KIND } from '@/lib/furnace/macroUnits';
 import { xmVolToFurnace } from '@/lib/import/furnaceEditorCells';
 import { neoChannelKind, neoGeoAllowedEffects, FX_ANY, FX_FM_ONLY, type NeoChannelKind } from './neoGeoChannelEffects';
 
@@ -184,7 +185,7 @@ function lintInstrument(inst: InstrumentConfig, out: string[]): void {
     for (const m of macros) {
       const code = m.code ?? -1;
       if (!SSG_MACROS.has(code)) out.push(`${label}: SSG macro ${code} is not converted (pitch/phase reset crash furtool)`);
-      if (m.mode !== 0) out.push(`${label}: macro ${code} must be a sequence (mode 0)`);
+      if (m.mode !== 0 || ((m.open ?? 0) & MACRO_OPEN_KIND)) out.push(`${label}: macro ${code} must be a sequence (mode 0)`);
       if (m.release >= 0) out.push(`${label}: macro ${code} has a release point`);
       if (m.delay || (m.speed ?? 1) !== 1) out.push(`${label}: macro ${code} has delay or speed`);
       if (m.data.some((v) => v < 0 || v > 255)) out.push(`${label}: macro ${code} has a value outside 0-255`);

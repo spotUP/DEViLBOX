@@ -24,6 +24,7 @@ import {
   type FurnaceMacro as FileMacro,
 } from '../import/formats/furnace/FurnaceInstrumentParser';
 import { DIV_INS_AY, DIV_INS_POKEMINI } from './FurnaceInstrumentEncoder';
+import { MACRO_OPEN_KIND, macroValuesToPre245 } from '@/lib/furnace/macroUnits';
 
 // Format constants
 const DIV_ENGINE_VERSION = 228;
@@ -206,24 +207,26 @@ function ayFileInstrument(inst: InstrumentConfig, tgt: AyScrambleTargetDef, warn
     const envelopeName = AY_SCRAMBLE_ENVELOPE_MACRO_NAMES[code];
     const name = AY_SCRAMBLE_MACRO_NAMES[code] ?? envelopeName ?? (keepAll ? `code ${code}` : undefined);
     if (!name) { warnings.push(`${label}: macro ${code} left out, the player runs volume, arpeggio, duty and wave macros only`); continue; }
-    if (keepAll && (!AY_SCRAMBLE_MACRO_NAMES[code] && !envelopeName || m.mode !== 0 || m.release >= 0)) {
+    const isEnvelope = ((m.open ?? 0) & MACRO_OPEN_KIND) !== 0; // ADSR or LFO: data[] holds parameters
+    if (keepAll && (!AY_SCRAMBLE_MACRO_NAMES[code] && !envelopeName || isEnvelope || m.mode !== 0 || m.release >= 0)) {
       warnings.push(`${label}: ${name} macro kept with its mode and release, outside the player contract`);
     }
-    if (!keepAll && m.mode !== 0) { warnings.push(`${label}: ${name} macro left out, it is an ADSR or LFO macro, not a sequence`); continue; }
+    if (!keepAll && (isEnvelope || m.mode !== 0)) { warnings.push(`${label}: ${name} macro left out, it is an ADSR or LFO macro, not a sequence`); continue; }
     if (!keepAll && m.release >= 0) warnings.push(`${label}: ${name} macro release point removed, the player has no release`);
     let data = m.data.slice(0, 255);
-    if (code === 0 && data.some((v) => v < 0 || v > tgt.volMax)) {
+    if (isEnvelope) data = macroValuesToPre245(data, m.open ?? 0); // FUR_AY_SCRAMBLE_VERSION is before 245
+    if (code === 0 && !isEnvelope && data.some((v) => v < 0 || v > tgt.volMax)) {
       warnings.push(`${label}: volume macro values clamped to 0-${tgt.volMax}`);
       data = data.map((v) => Math.max(0, Math.min(tgt.volMax, v)));
     }
-    if (code === 3 && data.some((v) => (v & AY_WAVE_ENVELOPE_BIT) !== 0)) {
+    if (code === 3 && !isEnvelope && data.some((v) => (v & AY_WAVE_ENVELOPE_BIT) !== 0)) {
       warnings.push(`${label}: wave macro keeps the hardware envelope bit, outside the old player contract, BossGame compiler must support it`);
     }
     if (envelopeName) warnings.push(`${label}: ${envelopeName} macro kept, outside the old player contract, BossGame compiler must support it`);
     macros.push({
       code, length: data.length, loop: m.loop < 0 || m.loop >= data.length ? 255 : m.loop,
       release: keepAll && m.release >= 0 && m.release < data.length ? m.release : 255,
-      mode: keepAll ? m.mode : 0, type: 0, delay: m.delay ?? 0, speed: m.speed ?? 1, data,
+      mode: keepAll ? m.mode : 0, type: isEnvelope ? (m.open ?? 0) & 15 : 0, delay: m.delay ?? 0, speed: m.speed ?? 1, data,
     });
   }
   if (cfg.opMacroArrays?.some((a) => a.some((m) => m.data.length > 0))) warnings.push(`${label}: per-operator macros left out`);

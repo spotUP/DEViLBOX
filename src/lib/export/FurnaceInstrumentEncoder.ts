@@ -303,7 +303,7 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
         writer.writeUint8(macro.loop !== undefined ? macro.loop : 255);         // loop (255 = no loop)
         writer.writeUint8(macro.release !== undefined ? macro.release : 255);   // rel (255 = no release)
         writer.writeUint8(macro.mode ?? 0);                                     // mode
-        writer.writeUint8(macro.open ? 1 : 0);                                 // open
+        writer.writeUint8((macro.open ?? 0) & 15);                              // open bits (ADSR, LFO, active release)
 
         for (const value of macro.data) {
           writer.writeInt32(value);
@@ -342,7 +342,7 @@ export function encodeFurnaceInstrument(config: FurnaceConfig, name: string = 'I
             writer.writeUint8(macro.loop !== undefined ? macro.loop : 255);         // loop
             writer.writeUint8(macro.release !== undefined ? macro.release : 255);   // rel
             writer.writeUint8(macro.mode ?? 0);                                     // mode
-            writer.writeUint8(macro.open ? 1 : 0);                                 // open
+            writer.writeUint8((macro.open ?? 0) & 15);                              // open bits (ADSR, LFO, active release)
             for (const value of macro.data) {
               writer.writeInt32(value);
             }

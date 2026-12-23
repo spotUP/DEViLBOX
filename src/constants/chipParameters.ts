@@ -105,9 +105,9 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetCount: 5,
     presetNames: ['UFO', 'Laser', 'Explosion', 'Siren', 'Engine'],
     parameters: [
-      { key: 'vco_freq', label: 'VCO Freq', group: 'VCO', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
-      { key: 'slf_freq', label: 'SLF Freq', group: 'SLF', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
-      { key: 'noise_freq', label: 'Noise Freq', group: 'Noise', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
+      { key: 'vco_freq', label: 'VCO Freq', group: 'VCO', type: 'knob', min: 8, max: 12544, step: 0.1, default: 640, unit: 'Hz', formatValue: 'hz', logarithmic: true },
+      { key: 'slf_freq', label: 'SLF Freq', group: 'SLF', type: 'knob', min: 0.1, max: 100, step: 0.1, default: 88.5, unit: 'Hz', formatValue: 'hz', logarithmic: true },
+      { key: 'noise_freq', label: 'Noise Freq', group: 'Noise', type: 'knob', min: 580, max: 97800, step: 1, default: 12757, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'vco_duty_cycle', label: 'VCO Duty', group: 'VCO', type: 'knob', min: 0.18, max: 1.0, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'mixer_mode', label: 'Mixer Mode', group: 'Mixer', type: 'select', min: 0, max: 7, default: 0, formatValue: 'int', options: [
         { value: 0, label: 'VCO' }, { value: 1, label: 'SLF' }, { value: 2, label: 'Noise' },
@@ -120,7 +120,7 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
       { key: 'attack_time', label: 'Attack', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.1, unit: 's', formatValue: 'seconds', logarithmic: true },
       { key: 'decay_time', label: 'Decay', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.5, unit: 's', formatValue: 'seconds', logarithmic: true },
       { key: 'one_shot_time', label: 'One-Shot', group: 'Envelope', type: 'knob', min: 0.001, max: 10, step: 0.001, default: 0.2, unit: 's', formatValue: 'seconds', logarithmic: true },
-      { key: 'noise_filter_freq', label: 'Noise Filter', group: 'Noise', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
+      { key: 'noise_filter_freq', label: 'Noise Filter', group: 'Noise', type: 'knob', min: 100, max: 10000, step: 1, default: 3446, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'amplitude', label: 'Amplitude', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
       { key: 'vco_mode', label: 'VCO Mode', group: 'VCO', type: 'select', min: 0, max: 1, default: 0, formatValue: 'int', options: [
         { value: 0, label: 'External' }, { value: 1, label: 'SLF Modulates' },
@@ -776,13 +776,13 @@ export const CHIP_SYNTH_DEFS: Record<string, ChipSynthDef> = {
     presetCount: 0,
     parameters: [
       { key: 'volume', label: 'Volume', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
-      { key: 'vco_frequency', label: 'VCO Freq', group: 'VCO', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
+      { key: 'vco_frequency', label: 'VCO Freq', group: 'VCO', type: 'knob', min: 8, max: 12544, step: 0.1, default: 440, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'modulation', label: 'Modulation', group: 'VCO', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
       { key: 'wave_select', label: 'Waveform', group: 'VCO', type: 'select', min: 0, max: 7, step: 1, default: 2, formatValue: 'int', options: [{ value: 0, label: 'Silent' }, { value: 1, label: 'Pulse' }, { value: 2, label: 'Sawtooth' }, { value: 3, label: 'Pulse+Saw' }, { value: 4, label: 'Triangle' }, { value: 5, label: 'Pulse+Tri' }, { value: 6, label: 'Saw+Tri' }, { value: 7, label: 'All' }] },
       { key: 'pulse_width', label: 'Pulse Width', group: 'VCO', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'mixer_balance', label: 'Mixer Balance', group: 'Mixer', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.5, formatValue: 'percent' },
       { key: 'resonance', label: 'Resonance', group: 'Filter', type: 'knob', min: 0, max: 1, step: 0.01, default: 0, formatValue: 'percent' },
-      { key: 'cutoff', label: 'Cutoff', group: 'Filter', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
+      { key: 'cutoff', label: 'Cutoff', group: 'Filter', type: 'knob', min: 20, max: 20000, step: 1, default: 2000, unit: 'Hz', formatValue: 'hz', logarithmic: true },
       { key: 'final_gain', label: 'Final Gain', group: 'Output', type: 'knob', min: 0, max: 1, step: 0.01, default: 0.8, formatValue: 'percent' },
     ],
   },

@@ -843,7 +843,8 @@ int fur_ins_from_ins2(const uint8_t* data, size_t len) {
   DivInstrument* ins=new DivInstrument;
   try {
     SafeReader reader(data,len);
-    if (ins->readInsData(reader,232,NULL)!=DIV_DATA_SUCCESS) {
+    // The editor's store holds current units (songs load through this engine), so no conversion from an older version.
+    if (ins->readInsData(reader,DIV_ENGINE_VERSION,NULL)!=DIV_DATA_SUCCESS) {
       delete ins;
       snprintf(g_errorBuf,sizeof(g_errorBuf),"invalid INS2 instrument data");
       return -1;

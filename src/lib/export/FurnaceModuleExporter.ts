@@ -25,6 +25,7 @@ import {
   type FurnaceInstrument,
   type FurnaceMacro as FileMacro,
 } from '@/lib/import/formats/furnace/FurnaceInstrumentParser';
+import { MACRO_OPEN_KIND, macroValuesToPre245 } from '@/lib/furnace/macroUnits';
 import { resolveInsType, DIV_INS_ADPCMA, DIV_INS_ADPCMB, DIV_INS_GB } from './FurnaceInstrumentEncoder';
 import { editorEffectToFurnace, xmVolToFurnace, xmNoteToFurnace } from '@/lib/import/furnaceEditorCells';
 import { maxVolumeOfChannel } from '@engine/furnace-dispatch/channelVolume';
@@ -34,9 +35,9 @@ import { FurnaceDispatchPlatform } from '@engine/furnace-dispatch/platforms';
  * Furnace format version written: DIV_ENGINE_VERSION of Furnace 0.6.8.3 (engine.h at v0.6.8.3, 232),
  * the oldest player the songs must open in (BossGame checks them in the installed 0.6.8.3). 0.6.8.3
  * reads only the INFO layout; INF2 / SNG2 / CFLG / GROV start at 240. Later Furnace (and the vendored
- * 245 engine) reads 232 too; its <245 ADSR / LFO macro conversion does not touch these files, since
- * the writer only writes plain sequence macros (toFileMacro: open bit 0 only). ngdevkit furtool.py
- * reads `version <= 240` with this INFO reader.
+ * 245 engine) reads 232 too and converts ADSR / LFO macro values from the units before 245, so this
+ * writer stores them in those units (toModuleMacro). ngdevkit furtool.py reads `version <= 240` with
+ * this INFO reader, and takes sequence macros only.
  */
 export const FUR_EXPORT_VERSION = 232;
 /** Furnace 0.6.8.3 pattern length limit (DIV_MAX_ROWS at v0.6.8.3). */
@@ -446,7 +447,7 @@ function encodeRows(rows: FileCell[]): Bytes {
 
 // -- Instruments ------------------------------------------------------------------
 
-/** A store macro in the field shape encodeInstrumentAsINS2 reads (length, 255 = no loop/release). */
+/** A store macro in the field shape encodeInstrumentAsINS2 reads (length, 255 = no loop/release), values in current units. */
 export function toFileMacro(m: FurnaceMacro): FileMacro {
   return {
     code: m.code ?? 0,
@@ -454,11 +455,17 @@ export function toFileMacro(m: FurnaceMacro): FileMacro {
     loop: m.loop < 0 ? 255 : m.loop,
     release: m.release < 0 ? 255 : m.release,
     mode: m.mode,
-    type: m.open ? 1 : 0,
+    type: (m.open ?? 0) & 15,
     delay: m.delay ?? 0,
     speed: m.speed ?? 1,
     data: m.data.slice(0, 255),
   };
+}
+
+/** toFileMacro for a file of FUR_EXPORT_VERSION, which readers convert from the units before version 245. */
+function toModuleMacro(m: FurnaceMacro): FileMacro {
+  const f = toFileMacro(m);
+  return { ...f, data: macroValuesToPre245(f.data, f.type) };
 }
 
 /** True for an ADPCM-A / ADPCM-B voice that carries its own sample (the rule the live synth uses). */
@@ -632,10 +639,10 @@ function toFileInstrument(name: string, cfg: FurnaceConfig, samples: ModuleSampl
       softEnv: !!cfg.gb.softEnv, alwaysInit: !!cfg.gb.alwaysInit, doubleWave: !!cfg.gb.doubleWave,
       hwSeqLen: cfg.gb.hwSeq?.length ?? 0, hwSeq: cfg.gb.hwSeq ?? [],
     } : undefined,
-    macros: cfg.macros.filter((m) => m.data.length > 0).map(toFileMacro),
+    macros: cfg.macros.filter((m) => m.data.length > 0).map(toModuleMacro),
     samples: [],
     wavetables: [],
-    opMacroArrays: operatorMacrosOf(cfg)?.map((a) => a.map(toFileMacro)),
+    opMacroArrays: operatorMacrosOf(cfg)?.map((a) => a.map(toModuleMacro)),
     // The instrument points at its sample by module index, as the live synth does.
     // One sample for every note: a note map would name samples the module does not hold.
     // A drum kit keeps its note map, each key's sample moved to its file index.
@@ -647,7 +654,7 @@ function toFileInstrument(name: string, cfg: FurnaceConfig, samples: ModuleSampl
   };
 }
 
-function checkInstrument(inst: InstrumentConfig, cfg: FurnaceConfig, problems: string[], warnings: string[]): void {
+function checkInstrument(inst: InstrumentConfig, cfg: FurnaceConfig, neoGeo: boolean, problems: string[], warnings: string[]): void {
   const label = `Instrument ${inst.id} "${inst.name}"`;
   const own = ownSamples(cfg);
   own.forEach((sample, i) => {
@@ -658,6 +665,9 @@ function checkInstrument(inst: InstrumentConfig, cfg: FurnaceConfig, problems: s
   const rawOpMacros = (cfg.opMacroArrays ?? []).some((a) => a.some((m) => m.data.length > 0));
   if (!rawOpMacros && (cfg.opMacros ?? []).some((o) => o?.kvs && o.kvs.data.length > 0)) {
     warnings.push(`${label}: KVS operator macro left out, Furnace has no KVS macro`);
+  }
+  if (neoGeo && [cfg.macros, ...(operatorMacrosOf(cfg) ?? [])].some((a) => a.some((m) => m.data.length > 0 && ((m.open ?? 0) & MACRO_OPEN_KIND)))) {
+    warnings.push(`${label}: has an ADSR or LFO macro, which Furnace plays but the Neo Geo ROM tool (furtool) does not read`);
   }
 }
 
@@ -678,7 +688,7 @@ export function exportFurnaceModule(song: FurnaceModuleSong): FurnaceModuleResul
   if (skipped.length > 0) {
     warnings.push(`Left out ${skipped.length} instrument(s) that are not Neo Geo voices: ${skipped.map((i) => `${i.id} "${i.name}"`).join(', ')}`);
   }
-  for (const inst of neo) checkInstrument(inst, inst.furnace as FurnaceConfig, problems, warnings);
+  for (const inst of neo) checkInstrument(inst, inst.furnace as FurnaceConfig, !song.chip, problems, warnings);
 
   // Patterns
   if (song.patterns.length === 0) problems.push('The song has no patterns');

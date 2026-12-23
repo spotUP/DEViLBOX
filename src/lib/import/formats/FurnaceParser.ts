@@ -72,13 +72,13 @@ export class FurnaceParser {
             this.readFMFeature(reader, config, version);
             break;
           case 'MA':
-            this.readMAFeature(reader, config);
+            this.readMAFeature(reader, config, featEnd);
             break;
           case 'O1':
           case 'O2':
           case 'O3':
           case 'O4':
-            this.readOxFeature(reader, config, featCodeRaw.charCodeAt(1) - 0x31);
+            this.readOxFeature(reader, config, featCodeRaw.charCodeAt(1) - 0x31, featEnd);
             break;
           case '64':
             this.read64Feature(reader, config);
@@ -220,8 +220,8 @@ export class FurnaceParser {
   // MA — instrument macros
   // ---------------------------------------------------------------------------
 
-  private static readMAFeature(reader: BinaryReader, config: FurnaceConfig): void {
-    const macros = this.readMacroBlock(reader);
+  private static readMAFeature(reader: BinaryReader, config: FurnaceConfig, featEnd: number): void {
+    const macros = this.readMacroBlock(reader, featEnd);
     config.macros = macros;
   }
 
@@ -229,8 +229,8 @@ export class FurnaceParser {
   // O1-O4 — per-operator macros
   // ---------------------------------------------------------------------------
 
-  private static readOxFeature(reader: BinaryReader, config: FurnaceConfig, opIndex: number): void {
-    const macros = this.readMacroBlock(reader);
+  private static readOxFeature(reader: BinaryReader, config: FurnaceConfig, opIndex: number, featEnd: number): void {
+    const macros = this.readMacroBlock(reader, featEnd);
     if (!config.opMacroArrays) config.opMacroArrays = [[], [], [], []];
     config.opMacroArrays[opIndex] = macros;
   }
@@ -239,19 +239,16 @@ export class FurnaceParser {
   // Shared macro block reader (used by MA and O1-O4)
   // ---------------------------------------------------------------------------
 
-  private static readMacroBlock(reader: BinaryReader): FurnaceMacro[] {
+  // Furnace instrument.cpp readFeatureMA: each macro is its header directly followed by its own values, up to code 255.
+  private static readMacroBlock(reader: BinaryReader, featEnd: number): FurnaceMacro[] {
     const macroHeaderLen = reader.readUint16();
-    const headerStart = reader.getOffset();
+    const macros: FurnaceMacro[] = [];
+    if (macroHeaderLen === 0) return macros;
 
-    const headers: Array<{
-      code: number; len: number; loop: number; rel: number;
-      mode: number; wordSize: number; delay: number; speed: number;
-    }> = [];
-
-    // Read macro headers until 0xFF terminator
-    while (true) {
-      const macroCode = reader.readUint8();
-      if (macroCode === 255) break;
+    while (reader.getOffset() < featEnd) {
+      const endOfHeader = reader.getOffset() + macroHeaderLen;
+      const code = reader.readUint8();
+      if (code === 255) break;
 
       const len = reader.readUint8();
       const loop = reader.readUint8();
@@ -261,18 +258,11 @@ export class FurnaceParser {
       const wordSize = (wordSizeByte >> 6) & 3;
       const delay = reader.readUint8();
       const speed = reader.readUint8();
+      reader.seek(endOfHeader);
 
-      headers.push({ code: macroCode, len, loop, rel, mode, wordSize, delay, speed });
-    }
-
-    // Seek to data section (past header)
-    reader.seek(headerStart + macroHeaderLen);
-
-    const macros: FurnaceMacro[] = [];
-    for (const h of headers) {
       const data: number[] = [];
-      for (let i = 0; i < h.len; i++) {
-        switch (h.wordSize) {
+      for (let i = 0; i < len; i++) {
+        switch (wordSize) {
           case 0: data.push(reader.readUint8()); break;
           case 1: data.push(reader.readInt8()); break;
           case 2: data.push(reader.readInt16()); break;
@@ -280,14 +270,16 @@ export class FurnaceParser {
         }
       }
       macros.push({
-        code: h.code,
-        type: h.wordSize,
+        code,
+        type: wordSize,
         data,
-        loop: h.loop === 255 ? -1 : h.loop,
-        release: h.rel === 255 ? -1 : h.rel,
-        mode: h.mode,
-        delay: h.delay,
-        speed: h.speed,
+        loop: loop === 255 ? -1 : loop,
+        release: rel === 255 ? -1 : rel,
+        mode,
+        delay,
+        speed,
+        // The .fui comes from Furnace's own writer (fileops WASM), so ADSR / LFO values are in current units.
+        open: wordSizeByte & 15,
       });
     }
     return macros;

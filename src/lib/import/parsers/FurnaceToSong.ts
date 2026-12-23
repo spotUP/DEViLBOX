@@ -109,14 +109,15 @@ function computeBPM(sub: FurnaceSubsong): number {
 
 /**
  * INS2 macros as convertToInstrument wants them. Its `type` is the macro slot id (the converter copies
- * it to `code`); the file's own type byte is only the word size, and passing it made every volume,
- * arpeggio and duty macro read as slot 1 in the store.
+ * it to `code`); the file's own type byte holds the word size and, in bits 0-3, the `open` bits (ADSR, LFO,
+ * active release). Passing that byte as `type` made every volume, arpeggio and duty macro read as slot 1.
  */
-export function furnaceMacrosForConverter(macros: ReadonlyArray<{ code: number; data: number[]; loop?: number; release?: number; mode?: number; delay?: number; speed?: number }>) {
+export function furnaceMacrosForConverter(macros: ReadonlyArray<{ code: number; type?: number; data: number[]; loop?: number; release?: number; mode?: number; delay?: number; speed?: number }>) {
   return macros.map(m => ({
     code: m.code, type: m.code, data: m.data,
     loop: m.loop ?? -1, release: m.release ?? -1,
     mode: m.mode ?? 0, delay: m.delay ?? 0, speed: m.speed ?? 1,
+    open: (m.type ?? 0) & 15,
   }));
 }
 

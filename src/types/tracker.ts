@@ -381,7 +381,8 @@ export interface FurnaceMacroData {
   loop: number;      // Loop point (-1 = no loop)
   release: number;   // Release point (-1 = none)
   speed: number;     // Macro speed (1 = every tick, 2 = every 2 ticks, etc.)
-  mode?: number;     // Macro mode (0=sequence, 1=ADSR, 2=LFO)
+  mode?: number;     // DivInstrumentMacro::mode (1 = relative pitch macro)
+  open?: number;     // DivInstrumentMacro::open bits: 2 = ADSR, 4 = LFO, 8 = active release
   delay?: number;    // Macro start delay in ticks
 }
 

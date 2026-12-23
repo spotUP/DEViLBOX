@@ -147,7 +147,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
   const formatValue = useCallback((param: ChipParameterDef, value: number): string => {
     if (param.formatValue === 'percent') return `${Math.round(value * 100)}%`;
     if (param.formatValue === 'int') return String(Math.round(value));
-    if (param.formatValue === 'hz') return `${Math.round(value)} Hz`;
+    if (param.formatValue === 'hz') return `${value < 100 ? value.toFixed(1) : Math.round(value)} Hz`;
     if (param.formatValue === 'db') return `${value.toFixed(1)} dB`;
     if (param.formatValue === 'seconds') return `${value.toFixed(3)}s`;
     if (param.options) {
