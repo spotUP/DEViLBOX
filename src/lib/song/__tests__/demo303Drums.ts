@@ -9,7 +9,7 @@ import type { AutomationCurve } from '@typedefs/automation';
 import type { savedSongToApply } from '../savedSong';
 
 const player = readFileSync(join(process.cwd(), 'src/engine/AutomationPlayer.ts'), 'utf8');
-const APPLIED = { filterPosition: 'setPosition', filterResonance: 'setResonance' } as const;
+const APPLIED = { filterPosition: 'setPosition\\(channelIndex, value \\* 2 - 1\\)', filterResonance: 'setResonance\\(channelIndex, value\\)' } as const;
 export const DRUM_CURVE = /^mixer\.(filterPosition|filterResonance)$/;
 
 /** The four drum lanes follow the 303s. A spec without "drums" (The Birdman) keeps one bare drum machine. */
@@ -32,7 +32,9 @@ export function expectFatDrums(song: ReturnType<typeof savedSongToApply>, spec: 
   for (const curve of curves) {
     expect(curve.parameter).toMatch(DRUM_CURVE);
     const knob = curve.parameter.split('.')[1] as keyof typeof APPLIED;
-    expect(player).toMatch(new RegExp(`case '${knob}':\\s+getChannelFilterManager\\(\\)\\.${APPLIED[knob]}\\(channelIndex, value\\)`));
+    expect(player).toMatch(new RegExp(`case '${knob}':\\s+getChannelFilterManager\\(\\)\\.${APPLIED[knob]}`));
+    // 0.5 is off; the drums only close the low-pass half above it.
+    if (knob === 'filterPosition') for (const point of curve.points) expect(point.value).toBeGreaterThanOrEqual(0.5);
     expect(used[curve.channelIndex - lines]?.size, `${curve.parameter} on a drum lane that plays`).toBeGreaterThan(0);
   }
   // The channel filter keeps its place after a pattern ends, so every pattern sets it on every lane that plays.

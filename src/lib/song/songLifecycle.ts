@@ -15,6 +15,7 @@ import { useOscilloscopeStore } from '@/stores/useOscilloscopeStore';
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getToneEngine } from '@/engine/ToneEngine';
+import { getChannelFilterManager } from '@/engine/ChannelFilterManager';
 import { releaseEngineSubscriptions } from '@/engine/replayer/NativeEngineRouting';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
@@ -55,6 +56,8 @@ export async function unloadSong(): Promise<void> {
     // song to pick their engine, and the new song only reaches it at play.
     replayer.releaseSong();
   } catch { /* replayer not initialized yet */ }
+  // After the replayer's stop, so no lane of the outgoing song closes a filter again.
+  getChannelFilterManager().resetAll();
   try {
     const { getAdPlugPlayer } = await import('@/lib/import/AdPlugPlayer');
     getAdPlugPlayer().stop();

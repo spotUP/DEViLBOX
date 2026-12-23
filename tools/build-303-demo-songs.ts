@@ -373,7 +373,11 @@ async function build(spec: Spec): Promise<string> {
       });
       for (const { key, lane, turns, value } of drumSweeps) {
         const rows = [...new Set([0, ...turns.map((turn) => turn - p * ROWS).filter((row) => row > 0 && row < ROWS - 1), ROWS - 1])].sort((a, b) => a - b);
-        drumCurve(lane, DRUM_TARGET[key], rows.map((row) => ({ row, value: Math.round(value(at(row)) * 10000) / 10000 })));
+        drumCurve(lane, DRUM_TARGET[key], rows.map((row) => {
+          const closed = Math.round(value(at(row)) * 10000) / 10000;
+          // A filter lane is 0 high-pass, 0.5 off, 1 low-pass; the specs only close the low-pass.
+          return { row, value: DRUM_TARGET[key] === 'mixer.filterPosition' ? 0.5 + closed / 2 : closed };
+        }));
       }
     }
   }

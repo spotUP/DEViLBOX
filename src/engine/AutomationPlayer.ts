@@ -216,7 +216,7 @@ export class AutomationPlayer {
             engine.setChannelMute(channelIndex, value >= 0.5);
             break;
           case 'filterPosition':
-            getChannelFilterManager().setPosition(channelIndex, value);
+            getChannelFilterManager().setPosition(channelIndex, value * 2 - 1); // 0.5 is off, as on the MIDI route
             break;
           case 'filterResonance':
             getChannelFilterManager().setResonance(channelIndex, value);

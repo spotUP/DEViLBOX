@@ -138,6 +138,16 @@ class ChannelFilterManager {
     }
   }
 
+  /** Every channel's filter off, at its resting Q: a new song does not inherit the last one's. */
+  resetAll(): void {
+    for (const [channelIndex, cf] of this.filters) {
+      this.setPosition(channelIndex, 0);
+      cf.resonance = 1;
+      glide(cf.hpf.Q, 1, 0.05);
+      glide(cf.lpf.Q, 1, 0.05);
+    }
+  }
+
   /**
    * Dispose all filter nodes for cleanup.
    */
