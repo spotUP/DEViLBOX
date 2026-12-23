@@ -16,6 +16,8 @@ import { isSunTronicV13Format, parseSunTronicV13Score } from '@/lib/import/forma
 import { SunTronicPlayer, type SunWalkGroup } from '@/engine/suntronic/SunTronicPlayer';
 import { periodToPitch, periodToGridNote } from '@/lib/amiga/periodNotes';
 import { addCompanions } from '../../../tools/uade-audit/uadeRenderCore';
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
+import { timeOrderPositions } from '@/lib/tracker/orderWalk';
 import { openUade, PaulaSession, gridVoiceRows } from './gridOracle';
 
 const DIR = 'public/data/songs/suntronic';
@@ -82,20 +84,23 @@ describe('SunTronic V1.3 grid against UADE per tick', () => {
       }
       const end = Math.min(STEPS, avail - shift);
 
-      // Row time: the grid's speed and tempo against the vblank the replayer decodes the row on.
+      // Row time: the grid's speed commands against the vblank the replayer decodes the row on.
       const gridRowLen = (song.initialSpeed ?? 6) * 125 / (song.initialBPM ?? 125);
       v.gridRowLen = gridRowLen;
+      const gridTicks = timeOrderPositions(song).rowTicks.flat();
       const base = rowsAt[0];
-      for (let r = 0; r + 1 < base.length && base[r + 1].c < end; r++) {
+      for (let r = 0; r < gridTicks.length && r + 1 < base.length && base[r + 1].c < end; r++) {
         const len = base[r + 1].c - base[r].c;
         v.rowLens[len] = (v.rowLens[len] ?? 0) + 1;
         v.rows++;
-        if (Math.abs(r * gridRowLen - (base[r].c - base[0].c)) < Math.max(len, gridRowLen)) v.timeOk++;
-        else v.firstBad ??= `row ${r}: grid time ${r * gridRowLen} vblanks, replayer ${base[r].c - base[0].c}`;
+        if (Math.abs(gridTicks[r] - (base[r].c - base[0].c)) < len) v.timeOk++;
+        else v.firstBad ??= `row ${r}: grid time ${gridTicks[r]} vblanks, replayer ${base[r].c - base[0].c}`;
       }
 
       for (let ch = 0; ch < 4; ch++) {
         const grid = gridVoiceRows(song, ch);
+        const sounded = song.songPositions.flatMap((p) => song.patterns[p].channels[ch].rows
+          .map((cell, i) => soundedGridNote(song.uadeVariableLayout, cell.note, p, i, ch)));
         // A song that loops decodes its positions again: those rows belong to the grid rows of the first pass,
         // not to the empty rows that fill up the last pattern.
         const firstRow = new Map<string, number>();
@@ -115,12 +120,22 @@ describe('SunTronic V1.3 grid against UADE per tick', () => {
           // replayer decoded (the last fired one sounds). The instrument's arp row and vibrato then move
           // the heard period; `deltas` tallies heard minus typed, and playerOk ties that to UADE.
           const typed = g.notes.filter((n) => n.fired).pop()!.pitch;
-          const tablePeriod = typed < 72 ? (score.h1[score.periodsOff + typed * 2] << 8) | score.h1[score.periodsOff + typed * 2 + 1] : 0;
-          const want = tablePeriod ? periodToGridNote(tablePeriod) : 0;
-          const d = heard - periodToPitch(tablePeriod || 1);
+          const periodOf = (i: number) => i < 72 ? (score.h1[score.periodsOff + i * 2] << 8) | score.h1[score.periodsOff + i * 2 + 1] : 0;
+          const tablePeriod = periodOf(typed);
+          if (!tablePeriod) {
+            // The transpose moved the index past the 72-entry table (tank1: 0 - 1 = 255). The replayer then plays half
+            // of a relocated pointer, a period that depends on the load address and has no note name: the cell must
+            // hold the stored byte's own note.
+            const stored = periodOf((typed + g.transpose) & 0xff);
+            if (stored && grid[r].note === periodToGridNote(stored)) v.pitchOk++;
+            else v.firstBad ??= `voice ${ch + 1} row ${r}: grid note ${grid[r].note}, stored byte ${(typed + g.transpose) & 0xff}`;
+            continue;
+          }
+          const want = periodToGridNote(tablePeriod);
+          const d = heard - periodToPitch(tablePeriod);
           v.deltas[String(d)] = (v.deltas[String(d)] ?? 0) + 1;
-          if (grid[r].note === want && want !== 0) v.pitchOk++;
-          else if (!v.firstBad || !v.firstBad.includes('period')) v.firstBad = `${v.firstBad ? v.firstBad + '; ' : ''}voice ${ch + 1} row ${r}: grid note ${grid[r].note}, table note ${want} (period ${tablePeriod}), UADE period ${p} = note ${heard} (transpose ${g.transpose}, raw ${g.notes.map((n) => n.pitch).join('/')})`;
+          if (sounded[r] === want && want !== 0) v.pitchOk++;
+          else if (!v.firstBad || !v.firstBad.includes('period')) v.firstBad = `${v.firstBad ? v.firstBad + '; ' : ''}voice ${ch + 1} row ${r}: grid note ${grid[r].note} sounding ${sounded[r]}, table note ${want} (period ${tablePeriod}), UADE period ${p} = note ${heard} (transpose ${g.transpose}, raw ${g.notes.map((n) => n.pitch).join('/')})`;
         }
       }
       if (OUT) writeFileSync(OUT, JSON.stringify(done, null, 1));

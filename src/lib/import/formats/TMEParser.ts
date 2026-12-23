@@ -16,9 +16,8 @@
  *   checks at offset 0x1290 = 4752, so both patterns are checked unconditionally.)
  *
  * Metadata extraction (from DTP_InitPlayer in TME_v3.s):
- *   Subsong count: read buf[5] (second byte of the longword at offset 4).
- *   Valid range is 0-15; a value of 0 means one subsong (slot 0 only).
- *   Total subsong count = buf[5] + 1, clamped to 1-16.
+ *   Subsongs: up to 16 records of 4 bytes at offset 4 (first position, end position, speed, voice mask);
+ *   a record that starts 0, 0 ends the list (musicalenlightenment.c parse_songs).
  *
  * Single-file format: player code + music data in one binary.
  * Actual audio playback is delegated to UADE.
@@ -57,6 +56,11 @@ const COMMAND_SIZE = 4;
 const TRACK_SIZE = ROWS * TME_STEP_SIZE;
 const FLAG_ABSOLUTE_NOTE = 0x04;
 const FLAG_ABSOLUTE_INSTRUMENT = 0x08;
+
+/** The player's period table: three octaves (musicalenlightenment.c k_periods, without the three words behind it). */
+const PERIOD_COUNT = 36;
+/** The grid note of note byte 1. */
+const LOWEST_NOTE = 13;
 
 /** Maximum subsong count (slots 0-15 → max 16 subsongs). */
 const MAX_SUBSONGS = 16;
@@ -175,10 +179,8 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
 
   // ── Metadata extraction ───────────────────────────────────────────────────
 
-  // From InitPlayer: subsong slots are encoded in byte 5 (second byte of the
-  // longword at offset 4). Valid range is 0-15; add 1 for total subsong count.
-  const rawSubsongs = buf[5];
-  const subsongCount = Math.min(Math.max(rawSubsongs + 1, 1), MAX_SUBSONGS);
+  let subsongCount = 0;
+  while (subsongCount < MAX_SUBSONGS && (buf[4 + subsongCount * 4] !== 0 || buf[5 + subsongCount * 4] !== 0)) subsongCount++;
 
   const instruments = readInstruments(buf);
 
@@ -205,6 +207,37 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
   const playInstrumentTranspose = (pattern: number, row: number, channel: number): number => {
     const off = stepAt(pattern, row, channel);
     return off < 0 || buf[off + 4] & FLAG_ABSOLUTE_INSTRUMENT ? 0 : positionByte(pattern, channel, 1);
+  };
+
+  /** Why the player cannot play this step at a position it is on (it reads past the period table or has no sample), or null. */
+  const stepRefusal = (step: Uint8Array, was: Uint8Array, off: number): string | null => {
+    const note = step[0] & 0x7f;
+    if (note === 0 || tmeStoredNote(step[0]) === 97) return null;
+    if (step[0] === was[0] && step[1] === was[1]) return null;
+    for (let pos = 0; pos < positionCount; pos++) for (let ch = 0; ch < VOICES; ch++) {
+      const row = (off - stepAt(pos, 0, ch)) / TME_STEP_SIZE;
+      if (row < 0 || row >= ROWS) continue; // another track
+      const index = ((note + (step[4] & FLAG_ABSOLUTE_NOTE ? 0 : positionByte(pos, ch, 2))) & 0xff) - 1;
+      if (index < 0 || index >= PERIOD_COUNT) return `with the transpose of position ${pos} this note is outside the player's three octaves`;
+      if (step[0] & 0x80) continue; // tied: the playing instrument goes on
+      if (step[1] === 0) {
+        if (!instrumentBefore(pos, row, ch)) return 'no instrument plays on this voice yet; type the note with an instrument';
+        continue;
+      }
+      const played = (step[1] - 1 + (step[4] & FLAG_ABSOLUTE_INSTRUMENT ? 0 : positionByte(pos, ch, 1))) & (INSTRUMENT_COUNT - 1);
+      if (buf[INSTRUMENTS_OFFSET + played * INSTRUMENT_SIZE + INSTRUMENT_NAME_AT] === 0) return `position ${pos} plays this as instrument ${played + 1}, which has no sample`;
+    }
+    return null;
+  };
+  /** Whether a step before this one, from the start of the subsong the position is in, gives the voice an instrument. */
+  const instrumentBefore = (pos: number, row: number, ch: number): boolean => {
+    let start = 0;
+    for (let i = 0; i < subsongCount; i++) if (buf[4 + i * 4] <= pos && pos < buf[5 + i * 4]) start = Math.max(start, buf[4 + i * 4]);
+    for (let at = pos * ROWS + row - 1; at >= start * ROWS; at--) {
+      const off = stepAt(Math.floor(at / ROWS), at % ROWS, ch);
+      if (off >= 0 && buf[off + 1] !== 0 && buf[off] !== 0 && buf[off] < 0x7e) return true;
+    }
+    return false;
   };
 
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
@@ -257,9 +290,17 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       if (off < 0) return { patches: [], noteUnchanged: false };
       const step = buf.subarray(off, off + TME_STEP_SIZE);
       const fields = tmeFieldPatches(step, cell, cell.instrument ?? 0);
+      // Below C-1 there is no note byte: the encoder would wrap it into another note.
+      if (cell.note !== 0 && cell.note !== tmeStoredNote(step[0]) && cell.note < LOWEST_NOTE) {
+        return { patches: [], noteUnchanged: true, refusal: 'the lowest note of this format is C-1' };
+      }
       // The note byte goes in here too (the generic encode would write the carrier over the field patches).
       const nb = encodeTmeCell({ ...cell, period: decodeTmeCell(step).period })[0];
       if (nb !== step[0]) fields.set(0, nb);
+      const next = step.slice();
+      for (const [i, v] of fields) next[i] = v;
+      const refusal = stepRefusal(next, step, off);
+      if (refusal) return { patches: [], noteUnchanged: true, refusal };
       return { patches: [...fields].map(([i, v]) => [off + i, v] as [number, number]), noteUnchanged: true };
     },
   };
@@ -276,7 +317,7 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
     songLength: patterns.length,
     restartPosition: 0,
     numChannels: VOICES,
-    initialSpeed: 6,
+    initialSpeed: buf[6] + 1, // the player counts the speed byte down to 0 (play_row)
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

@@ -25,8 +25,10 @@ export interface SunPosition {
 export interface SunTronicNativeData {
   /** Dedup'd block pool at raw pitch (transpose 0). Index === blockIndex. */
   blocks: TrackerCell[][];
-  /** Song arrangement (subsong 0). */
+  /** Song arrangement of the tune the grid shows. */
   positions: SunPosition[];
+  /** That tune's number in the file; absent = 0. */
+  subsong?: number;
   /** Command widths for this score — needed to re-decode a pool cell's sunRaw at
    *  a position transpose (reprojectSunGrid). Same object decodeSunBlockPool used. */
   widths: SunCmdWidths;
@@ -40,8 +42,7 @@ export interface SunTronicNativeData {
  * Decode each track block at transpose=0 (raw pitch) so blockRows[i] is
  * independent of any position-level transpose. Concatenating sunRaw on each
  * cell reproduces the original block bytes exactly (pool byte-exact property).
- * Mirrors the Hively model (separate from the 4-ch grid walks, which bake
- * transpose for display).
+ * Mirrors the Hively model (separate from the 4-ch grid walks).
  *
  * Previously inlined in parseSunTronicV13File (SunTronicParser.ts ~603-626).
  * Extracted here so layout builder and native-data builder share ONE decode.
@@ -114,14 +115,16 @@ export function buildPoolRowIndex(
  *
  * @param score   Parsed V1.3 score (from parseSunTronicV13Score).
  * @param blockRows  Transpose-0 pool (from decodeSunBlockPool).
+ * @param subsong    The tune whose positions to take.
  */
 export function buildSunTronicNativeData(
   score: SunV13Score,
   blockRows: TrackerCell[][],
+  subsong = 0,
 ): SunTronicNativeData {
-  const subsong0 = score.subsongs[0];
-  const positions: SunPosition[] = subsong0
-    ? subsong0.entries.map((e) => ({
+  const tune = score.subsongs[subsong];
+  const positions: SunPosition[] = tune
+    ? tune.entries.map((e) => ({
         blockIndex: e.trackPtrs.map(
           (p) => score.blockIndexByOffset.get(p) ?? -1,
         ) as [number, number, number, number],
@@ -134,5 +137,6 @@ export function buildSunTronicNativeData(
     positions,
     widths: { arpShift: score.arpShift, volSlideRateFromStream: score.volSlideRateFromStream },
     numSampled: score.sampledInstruments.length,
+    ...(subsong > 0 ? { subsong } : {}),
   };
 }

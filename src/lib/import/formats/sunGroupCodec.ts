@@ -17,7 +17,7 @@
  */
 
 import type { TrackerCell } from '@/types';
-import { sunCommandLen, sunPitchToNote, noteToSunPitch } from './SunTronicV13';
+import { sunCommandLen, sunPitchToNote, noteToSunPitch, nearestSunPitch } from './SunTronicV13';
 import type { SunCmdWidths } from './SunTronicV13';
 import { SUN_EFFECT_BY_OP, sunEncodeEffect } from './sunEffectMap';
 import { SUN_FX } from './sunEffectGlyphs';
@@ -63,8 +63,8 @@ export function decodeSunGroup(
 
   const groupStart = pos;
 
-  // FX slot index — fills effTyp/eff, effTyp2/eff2, effTyp3/eff3 … effTyp5/eff5.
-  // We track a running slot index (0-based); slots beyond 5 are silently dropped.
+  // FX slot index — fills effTyp/eff, effTyp2/eff2, effTyp3/eff3 … effTyp6/eff6.
+  // We track a running slot index (0-based); slots beyond 6 are silently dropped.
   let fxSlot = 0;
 
   /** Write {effTyp, param} into the next free FX slot on `cell`. */
@@ -75,7 +75,7 @@ export function decodeSunGroup(
       case 2: cell.effTyp3 = effTyp; cell.eff3 = param; break;
       case 3: cell.effTyp4 = effTyp; cell.eff4 = param; break;
       case 4: cell.effTyp5 = effTyp; cell.eff5 = param; break;
-      // slots 5+ (effTyp6..8) are beyond the 6-slot limit — drop silently.
+      case 5: cell.effTyp6 = effTyp; cell.eff6 = param; break;
     }
     fxSlot++;
   }
@@ -196,7 +196,7 @@ export function decodeSunGroup(
 export { noteToSunPitch };
 
 /**
- * FX columns in TrackerCell order (slot 0→4).
+ * FX columns in TrackerCell order (slot 0→5).
  * Returns {effTyp, param} for each occupied slot (effTyp > 0).
  */
 function fxColumns(cell: TrackerCell): Array<{ effTyp: number; param: number }> {
@@ -206,6 +206,7 @@ function fxColumns(cell: TrackerCell): Array<{ effTyp: number; param: number }> 
     { effTyp: cell.effTyp3 ?? 0, param: cell.eff3 ?? 0 },
     { effTyp: cell.effTyp4 ?? 0, param: cell.eff4 ?? 0 },
     { effTyp: cell.effTyp5 ?? 0, param: cell.eff5 ?? 0 },
+    { effTyp: cell.effTyp6 ?? 0, param: cell.eff6 ?? 0 },
   ].filter(c => c.effTyp !== 0);
 }
 
@@ -214,7 +215,7 @@ function fxColumns(cell: TrackerCell): Array<{ effTyp: number; param: number }> 
  *
  * **Verbatim path:** if `cell.sunRaw` is present AND re-decoding it with the
  * same `transpose`/`curInstr`/`numSampled`/`widths` produces display fields
- * that match `cell` (note, instrument, effTyp1-5 / eff1-5), the raw bytes are
+ * that match `cell` (note, instrument, effTyp1-6 / eff1-6), the raw bytes are
  * returned unchanged — preserving the exact byte sequence from the original
  * file.
  *
@@ -250,7 +251,8 @@ export function encodeSunGroup(
       (redecoded.effTyp2 ?? 0) === (cell.effTyp2 ?? 0) && (redecoded.eff2 ?? 0) === (cell.eff2 ?? 0) &&
       (redecoded.effTyp3 ?? 0) === (cell.effTyp3 ?? 0) && (redecoded.eff3 ?? 0) === (cell.eff3 ?? 0) &&
       (redecoded.effTyp4 ?? 0) === (cell.effTyp4 ?? 0) && (redecoded.eff4 ?? 0) === (cell.eff4 ?? 0) &&
-      (redecoded.effTyp5 ?? 0) === (cell.effTyp5 ?? 0) && (redecoded.eff5 ?? 0) === (cell.eff5 ?? 0);
+      (redecoded.effTyp5 ?? 0) === (cell.effTyp5 ?? 0) && (redecoded.eff5 ?? 0) === (cell.eff5 ?? 0) &&
+      (redecoded.effTyp6 ?? 0) === (cell.effTyp6 ?? 0) && (redecoded.eff6 ?? 0) === (cell.eff6 ?? 0);
 
     if (fieldsMatch) {
       return [...cell.sunRaw];
@@ -265,7 +267,7 @@ export function encodeSunGroup(
   // Gather all FX slots.
   const cols = fxColumns(cell);
 
-  // Emit FX opcodes in column order (slot 0→4).
+  // Emit FX opcodes in column order (slot 0→5).
   // volSlideRate has no independent opcode — it is paired onto the preceding
   // 0x9a when widths.volSlideRateFromStream is true.
   for (const col of cols) {
@@ -321,4 +323,137 @@ export function encodeSunGroup(
   out.push(0x00);
 
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// patchSunGroup — change only the edited part of a group's bytes
+// ---------------------------------------------------------------------------
+
+/** The fields an edit changes; everything absent keeps its bytes. */
+export interface SunGroupEdit {
+  /** The typed note at transpose 0; 0 clears it. */
+  note?: number;
+  /** Instrument number; 0 = none on this row. */
+  instrument?: number;
+  /** Effect slot (0-based) → its new command; effTyp 0 clears it. */
+  fx?: Map<number, { effTyp: number; param: number }>;
+}
+
+/**
+ * Apply an edit to a group's own bytes. A cell shows one note and one instrument, but a group may hold more: several
+ * notes, a select after the sounding note that the next row's bare note plays. Re-encoding from the cell drops those;
+ * this keeps every byte the edit does not name.
+ *
+ * Returns undefined when the bytes cannot carry the edit (no note and no select to place a note at, a command that has
+ * no opcode, a truncated group): the caller then re-encodes from the cell.
+ */
+export function patchSunGroup(
+  raw: readonly number[],
+  edit: SunGroupEdit,
+  numSampled: number,
+  widths: SunCmdWidths,
+): number[] | undefined {
+  type Token = { kind: 'note' | 'select' | 'fx' | 'other'; bytes: number[]; slots: Array<{ effTyp: number; param: number }> };
+  const src = Uint8Array.from(raw);
+  let tokens: Token[] = [];
+  let terminated = false;
+  for (let pos = 0; pos < src.length;) {
+    const b = src[pos];
+    const len = sunCommandLen(src, pos, widths);
+    if (pos + len > src.length) return undefined;
+    const bytes = Array.from(src.subarray(pos, pos + len));
+    pos += len;
+    if (b === 0x00) { terminated = true; break; }
+    if (b >= 0xb8) {
+      tokens.push({ kind: 'note', bytes, slots: [] });
+      continue;
+    }
+    if (b <= 0x7f) {
+      tokens.push({ kind: 'select', bytes, slots: [] });
+      continue;
+    }
+    const slots = fxColumns(decodeSunGroup(Uint8Array.from([...bytes, 0]), 0, 0, 0, numSampled, widths).cell);
+    tokens.push({ kind: slots.length > 0 ? 'fx' : 'other', bytes, slots });
+  }
+
+  if (edit.fx && edit.fx.size > 0) {
+    const encode = (at: { effTyp: number; param: number }, rate?: { effTyp: number; param: number }): Token | undefined => {
+      const enc = sunEncodeEffect(at.effTyp, at.param, widths);
+      if (!enc) return undefined;
+      const bytes = [enc.op, ...enc.argBytes];
+      if (enc.op === 0x9a && widths.volSlideRateFromStream) {
+        // This player always reads a rate byte; 1 is the rate the other variant has fixed in code.
+        bytes.push((rate?.effTyp === SUN_FX.volSlideRate ? rate.param : 1) & 0xff);
+      }
+      return { kind: 'fx', bytes, slots: [] };
+    };
+    const kept: Token[] = [];
+    let slot = 0;
+    for (const token of tokens) {
+      const first = slot;
+      slot += token.slots.length;
+      if (!token.slots.some((_, i) => edit.fx!.has(first + i))) { kept.push(token); continue; }
+      const [at, rate] = token.slots.map((s, i) => edit.fx!.get(first + i) ?? s);
+      if (at.effTyp === 0) continue;
+      const patched = encode(at, rate);
+      if (!patched) return undefined;
+      kept.push(patched);
+    }
+    const added: Token[] = [];
+    for (const [s, fx] of [...edit.fx].sort((a, b) => a[0] - b[0])) {
+      // A slide rate is the second byte of the volume slide before it, never a command of its own.
+      if (s < slot || fx.effTyp === 0 || fx.effTyp === SUN_FX.volSlideRate) continue;
+      const token = encode(fx, edit.fx.get(s + 1));
+      if (!token) return undefined;
+      added.push(token);
+    }
+    kept.splice(kept.map((t) => t.kind).lastIndexOf('fx') + 1, 0, ...added);
+    tokens = kept;
+  }
+
+  const lastNote = () => tokens.map((t) => t.kind).lastIndexOf('note');
+  if (edit.note !== undefined) {
+    if (edit.note === 0) {
+      // The selects stay: a later bare note plays the instrument they stage.
+      tokens = tokens.flatMap((t) => (t.kind !== 'note' ? [t]
+        : t.bytes.length > 1 ? [{ kind: 'select' as const, bytes: t.bytes.slice(1), slots: [] }] : []));
+    } else {
+      const noteByte = ~nearestSunPitch(edit.note) & 0xff;
+      const at = lastNote();
+      if (at >= 0) {
+        const old = tokens[at].bytes;
+        if (sunPitchToNote(~old[0] & 0xff) !== edit.note) tokens[at] = { ...tokens[at], bytes: [noteByte, ...old.slice(1)] };
+      } else if (tokens.some((t) => t.kind === 'select')) {
+        tokens.push({ kind: 'note', bytes: [noteByte], slots: [] });
+      } else return undefined;
+    }
+  }
+
+  const at = lastNote();
+  // An instrument on a row without a note has no meaning in the grid and would change the rows below: left alone.
+  if (edit.instrument !== undefined && at >= 0) {
+    const id = edit.instrument;
+    const select = id > numSampled ? 0x40 | (id - numSampled - 1) : id;
+    let before = at - 1;
+    while (before >= 0 && tokens[before].kind !== 'note' && tokens[before].kind !== 'select') before--;
+    if (tokens[at].bytes.length === 1 && before >= 0 && tokens[before].kind === 'select') {
+      if (id > 0) tokens[before] = { ...tokens[before], bytes: [select] };
+      else tokens.splice(before, 1);
+    } else {
+      const note = tokens[at].bytes[0];
+      tokens[at] = { ...tokens[at], bytes: id > 0 ? [note, select] : [note] };
+    }
+  }
+
+  // The bytes must read back as edited, or the caller re-encodes.
+  const bytes = tokens.flatMap((t) => t.bytes);
+  if (terminated) bytes.push(0x00);
+  const back = decodeSunGroup(Uint8Array.from(bytes), 0, 0, 1, numSampled, widths, bytes.length).cell;
+  if (edit.note !== undefined && back.note !== (edit.note === 0 ? 0 : sunPitchToNote(nearestSunPitch(edit.note)))) return undefined;
+  if (edit.instrument && at >= 0 && back.instrument !== edit.instrument) return undefined;
+  const shown = fxColumns(back);
+  for (const fx of edit.fx?.values() ?? []) {
+    if (fx.effTyp !== 0 && !shown.some((c) => c.effTyp === fx.effTyp && c.param === fx.param)) return undefined;
+  }
+  return bytes;
 }

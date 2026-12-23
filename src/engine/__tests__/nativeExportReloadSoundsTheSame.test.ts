@@ -239,6 +239,8 @@ const FORMATS: FormatRow[] = [
   { key: 'soundPlayer', rig: 'paula', files: ['scott-johnston/sjs.tune6'] },
   { key: 'customMade', rig: 'paula', files: ['custommade/cm.viking_child'] },
   { key: 'markCooksey', rig: 'paula', files: ['mark-cooksey/mighty bombjack.mc'] },
+  { key: 'scumm', rig: 'paula', files: ['scumm/zaktitle.scumm'] },
+  { key: 'tme', rig: 'paula', files: ['the-musical-enlightenment/64_conversion.tme'] },
   { key: 'seanConnolly', rig: 'paula', files: ['sean-connolly/surf ninjas.scn'] },
   { key: 'markII', rig: 'paula', files: ['mark-ii/astarrsonix.mk2'] },
   { key: 'mikeDavies', rig: 'paula', files: ['mike-davies/strider.md'] },

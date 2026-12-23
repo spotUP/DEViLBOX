@@ -54,6 +54,10 @@ class FakeNode {
 const CORPUS = join(process.cwd(), 'public/data/songs/suntronic');
 const SAMPLE_RATE = 44100;
 
+/** Song row the position starts on. */
+const firstRowOf = (song: { songPositions: number[]; patterns: Array<{ length: number }> }, pos: number): number =>
+  song.songPositions.slice(0, pos).reduce((n, p) => n + song.patterns[p].length, 0);
+
 beforeAll(() => { vi.stubGlobal('AudioWorkletNode', FakeNode); vi.useFakeTimers(); });
 afterAll(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -69,7 +73,7 @@ describe('SunTronic native engine reports the row the music is on', () => {
     await engine.ready();
     const reports: Array<{ consumed: number; flat: number }> = [];
     let consumed = 0;
-    engine.onPositionUpdate((u) => reports.push({ consumed, flat: u.songPos * 64 + u.row }));
+    engine.onPositionUpdate((u) => reports.push({ consumed, flat: firstRowOf(song, u.songPos) + u.row }));
     const instr = join(CORPUS, 'instr');
     const companions = readdirSync(instr).map((n) => ({ name: n, data: new Uint8Array(readFileSync(join(instr, n))) }));
     await engine.loadTune(bytes, companions);
@@ -118,7 +122,7 @@ describe('SunTronic native engine reports the row the music is on', () => {
     const instr = join(CORPUS, 'instr');
     const companions = readdirSync(instr).map((n) => ({ name: n, data: new Uint8Array(readFileSync(join(instr, n))) }));
     const reports: number[] = [];
-    engine.onPositionUpdate((u) => reports.push(u.songPos * 64 + u.row));
+    engine.onPositionUpdate((u) => reports.push(firstRowOf(song, u.songPos) + u.row));
     // NativeEngineRouting order: loadTune (starts at the top), startAt -> seekFrames, play.
     await engine.loadTune(bytes, companions);
     posted.length = 0;

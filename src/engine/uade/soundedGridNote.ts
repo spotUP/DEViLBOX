@@ -6,6 +6,7 @@
  * byte (`period` carrier, from layout.decodeCell) when given, and its result is a pitch (1 = C-0, linear below it).
  * Future Composer's period table is not linear past index 47 (113 padding, then a low octave), so its typed byte
  * (grid note - 13) + transpose goes through the table too.
+ * SunTronic's transpose is subtracted from the period-table index (a lower index is a higher note).
  * MED keeps its own helper (medSoundedNote.ts): its sounded note also folds octaves per instrument.
  */
 import type { TrackerCell } from '@/types';
@@ -14,6 +15,7 @@ import { sm1IndexToXM, xmToSm1Index } from './encoders/SidMon1Encoder';
 import { DM1_PERIODS, dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { fcPeriodIdxToXM } from '@/lib/import/formats/FCNotes';
+import { noteToSunPitch, sunPitchToNote } from '@/lib/import/formats/SunTronicV13';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 export function soundedGridNote(
@@ -39,6 +41,10 @@ export function soundedGridNote(
   }
   if (t === 0) return note;
   if (layout?.formatId === 'sidmon1') return sm1IndexToXM(xmToSm1Index(note) + t);
+  if (layout?.formatId === 'sunTronic') {
+    const pitch = noteToSunPitch(note);
+    return pitch < 0 ? note : sunPitchToNote((pitch - t) & 0xff);
+  }
   // Through the pitch: stored values skip 0 (empty), so a transpose across C-0 must not count it as a step.
   return pitchToNoteValue(noteValueToPitch(note)! + t);
 }

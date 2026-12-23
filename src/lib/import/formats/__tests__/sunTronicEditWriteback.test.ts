@@ -21,19 +21,14 @@ describe('SunTronic edited block re-encodes (writeback)', () => {
     // capture originalNote (raw, transpose=0) BEFORE applySunNoteEdit mutates the pool cell
     const originalRawNote = nd.blocks[fp][row].note;
 
-    // The pool stores notes decoded at transpose=0 (pool table index = ~byte). The
-    // replayer plays PERIODS[~byte - transpose], so the grid shows table index
-    // (poolIdx - transpose) and applySunNoteEdit stores (typedIdx + transpose).
+    // The grid shows the byte's own table entry, so the typed note is what the pool stores.
     // Expected values come straight from the PERIODS table, not from the codec.
     const idxOf = (note: number) => SUN_PERIODS.findIndex((p) => periodToGridNote(p) === note);
     const noteAt = (idx: number) => periodToGridNote(SUN_PERIODS[idx]);
-    const transpose0 = nd.positions[0].transpose[0];
-    const displayIdx = idxOf(originalRawNote) - transpose0;      // what the grid shows
-    const editedIdx = displayIdx - 2;                            // 2 table steps = 2 semitones up
-    expect(editedIdx + transpose0).toBeGreaterThanOrEqual(1);
-    expect(editedIdx + transpose0).toBeLessThanOrEqual(68);
+    const editedIdx = idxOf(originalRawNote) - 2;                // 2 table steps = 2 semitones up
+    expect(editedIdx).toBeGreaterThanOrEqual(0);
     const editedDisplayNote = noteAt(editedIdx);
-    const expectedPoolNote = noteAt(editedIdx + transpose0);
+    const expectedPoolNote = editedDisplayNote;
 
     const before = Array.from(L.encoder.encodePattern(nd.blocks[fp], 0));
     applySunNoteEdit(nd, fp, row, 0, editedDisplayNote, 0); // voice=0, position=0
@@ -78,21 +73,19 @@ describe('SunTronic edited block re-encodes (writeback)', () => {
     expect(nd.blocks[0][0].note).toBe(0); // must be 0 (rest), not -5
   });
 
-  it('a typed note whose pool index leaves the nameable table clamps to its edge (never blank)', () => {
-    // Pool index = typed index + transpose. Past index 68 (period 3424, the lowest note the
-    // grid names) the edit clamps to 68; below index 0 it clamps to 0. Never a rest.
-    const mk = (t: number): SunTronicNativeData => ({
-      blocks: [[{ note: 40, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }]],
-      positions: [{ blockIndex: [0, 0, 0, 0], transpose: [t, t, t, t] }],
-      widths: { arpShift: 4, volSlideRateFromStream: false },
-      numSampled: 0,
-    });
-    const low = mk(5);
-    applySunNoteEdit(low, 0, 0, 0, periodToGridNote(SUN_PERIODS[66]), 0); // 66 + 5 = 71
-    expect(low.blocks[0][0].note).toBe(periodToGridNote(SUN_PERIODS[68]));
-    const high = mk(-5);
-    applySunNoteEdit(high, 0, 0, 0, periodToGridNote(SUN_PERIODS[2]), 0); // 2 - 5 = -3
-    expect(high.blocks[0][0].note).toBe(periodToGridNote(SUN_PERIODS[0]));
+  it('a typed note keeps its own table entry under any transpose (nothing clamps at the table edges)', () => {
+    const typedAt = (t: number, idx: number): number => {
+      const nd: SunTronicNativeData = {
+        blocks: [[{ note: 40, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }]],
+        positions: [{ blockIndex: [0, 0, 0, 0], transpose: [t, t, t, t] }],
+        widths: { arpShift: 4, volSlideRateFromStream: false },
+        numSampled: 0,
+      };
+      applySunNoteEdit(nd, 0, 0, 0, periodToGridNote(SUN_PERIODS[idx]), 0);
+      return nd.blocks[0][0].note;
+    };
+    expect(typedAt(5, 66)).toBe(periodToGridNote(SUN_PERIODS[66]));
+    expect(typedAt(-5, 2)).toBe(periodToGridNote(SUN_PERIODS[2]));
   });
 
   it('a typed note the period table lacks goes to the nearest table note, never to a rest', () => {

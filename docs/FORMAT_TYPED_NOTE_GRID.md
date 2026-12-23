@@ -38,6 +38,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Ron Klaren (`RonKlarenParser.ts`, fixed 2026-12-19) | position-list entry transpose (period-table index steps) | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`); EXCEPTION for recorded samples, see below |
 | Kris Hatlelid (`KrisHatlelidGrid.ts`, fixed 2026-12-22) | track-list entry transposition | typed note, named by the period its instrument plays it at (the sample's VHDR cycle length sets the octave per instrument) |
 | PMD (`PMDGrid.ts`, fixed 2026-12-22) | part shift commands F5, E7 and B2 | typed note: FM key byte 0x40 and SSG key byte 0x30 = C-4, checked against the driver's own frequency words |
+| SunTronic (`SunTronicParser.ts`, fixed 2026-12-23) | per-voice step transpose of the sequence table | typed note: table index `~byte`; the player sounds index `~byte - transpose` (a lower index is a higher note) |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
 | CustomMade (`CustomMadeParser.ts`, 2026-12-17) | none: EXCEPTION, the voice-list entry transpose is baked into the cell (owner decision 2026-12-17: compiled driver with no editor, so the grid shows the heard note; layout `storeNote` / `playedNote` map it back to the track byte) | heard note = byte + 1 + transpose - $18 |
 

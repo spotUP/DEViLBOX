@@ -19,6 +19,8 @@
  *   public/data/songs/suntronic/mule.src   (1 sampled: n-chord.x, rows/pos 32)
  *   public/data/songs/suntronic/kompo.pc   (0 sampled / 3 synth, rows/pos 16)
  */
+import { timeOrderPositions } from '@/lib/tracker/orderWalk';
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
@@ -68,7 +70,7 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     const song = parseSunTronicFile(loadModule('mule.src'), 'mule.src', loadCompanions());
     expect(song.numChannels).toBe(4);
     // Table indices 69..71 (periods 3624..4064) fire 66 times in one pass (UADE oracle): no guessed cells.
-    expect(song.gridUnmatchedReason).toMatch(/^66 notes play outside the range the grid can name/);
+    expect(song.gridUnmatchedReason).toMatch(/^66 notes are written outside the range the grid can name/);
     expect(song.uadeVariableLayout).toBeFalsy();
 
     // sampled instrument from the module's own name table, PCM from instr/ sidecar
@@ -94,18 +96,23 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     expect(totalNotes).toBeGreaterThan(0);
   });
 
-  it('gliders.src: applies per-voice sequence transpose to displayed pitch', () => {
-    // The replayer computes pitch = (~byte) − transpose, so the grid must show the
-    // transposed note, NOT the raw decoded byte.
+  it('gliders.src: the grid holds the typed note and the layout the per-voice sequence transpose', () => {
+    // The replayer computes pitch = (~byte) − transpose: the byte is the grid cell, the
+    // transpose is playTranspose, and the sounded note is both together.
     //
     // Fixture witness: channel 1, pattern 0, row 32 holds note byte 0xE8 (table index 23)
-    // under sequence transpose −4: index 27, period 320 = F-2 (30). Without the
-    // transpose it would be index 23, period 254 = A-2 (34).
+    // = period 254 = A-2 (34), under sequence transpose −4: it sounds index 27,
+    // period 320 = F-2 (30).
     const song = parseSunTronicFile(loadModule('gliders.src'), 'gliders.src', loadCompanions());
-    const cell = song.patterns[0].channels[1].rows[32];
+    // Row 32 of the song, wherever the position boundaries fall.
+    let pat = 0, row = 32;
+    while (row >= song.patterns[song.songPositions[pat]].length) row -= song.patterns[song.songPositions[pat++]].length;
+    const cell = song.patterns[song.songPositions[pat]].channels[1].rows[row];
     expect(cell.sunRaw![0]).toBe(0xe8);
     expect(song.sunTronicNative!.positions[cell.sunPosition!].transpose[1]).toBe(-4);
-    expect(cell.note).toBe(30);
+    expect(cell.note).toBe(34);
+    expect(song.uadeVariableLayout!.playTranspose!(song.songPositions[pat], row, 1)).toBe(-4);
+    expect(soundedGridNote(song.uadeVariableLayout, cell.note, song.songPositions[pat], row, 1)).toBe(30);
   });
 
   it('mule.src: a song with notes below the nameable range shows the notice', () => {
@@ -197,12 +204,14 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
     expect(score.blocks.length).toBeGreaterThan(0);
 
     // Full parse loads all 14 sampled instruments as sample-type from the
-    // module's own name table + instr/ sidecars. Its row length changes (3 and 6 vblanks),
-    // which one grid speed cannot show: the notice, not a guessed grid.
+    // module's own name table + instr/ sidecars. Its row length changes (3 and 6 vblanks);
+    // the speed commands in the grid give every row its real length, so the grid is shown.
     const song = parseSunTronicFile(loadModule('suntronic-donner.src'), 'suntronic-donner.src', loadCompanions());
     expect(song.instruments.length).toBe(14);
     expect(song.instruments.every((i) => i.type === 'sample')).toBe(true);
-    expect(song.gridUnmatchedReason).toMatch(/row length changes during the song \(3, 6 vblanks\)/);
+    expect(song.gridUnmatchedReason ?? null).toBeNull();
+    const ticks = timeOrderPositions(song).rowTicks.flat();
+    expect([...new Set(ticks.slice(1).map((t, i) => t - ticks[i]))].sort()).toEqual([3, 6]);
   });
 
   for (const name of ['gliders.src', 'kompo.pc']) {

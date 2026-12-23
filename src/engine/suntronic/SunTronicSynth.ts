@@ -23,22 +23,16 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { SunTronicConfig } from '@typedefs/sunTronicInstrument';
 import { resolveSunTronicConfig } from '@/lib/suntronic/config';
 import { getDevilboxAudioContext, audioNow, noteToMidi } from '@/utils/audio-context';
-import { SUN_PERIODS } from './SunTronicEffects';
+import { midiToNoteValue } from '@/lib/tracker/noteValue';
+import { nearestSunPitch } from '@/lib/import/formats/SunTronicV13';
 import { renderSunSynthPreview, sunConfigToInstrument } from './SunTronicVoiceRenderer';
 import { loadSunTronicTemplateConfig } from './sunTronicTemplate';
 
 /** Baked preview length (seconds) — long enough to hear the envelope evolve. */
 const PREVIEW_SECONDS = 1.5;
-/**
- * Map a MIDI note to a SUN_PERIODS semitone index. SUN_PERIODS note 0 sits at
- * index 12 (12 guard words precede it); MIDI 60 (C4) → index 36, a mid-table
- * pitch. Audition pitch need not be musically exact yet — the fix is producing
- * the correct single voice, not whole-song playback.
- */
-function midiToPeriodIndex(note: string | number): number {
-  const midi = noteToMidi(note);
-  const idx = midi - 24;
-  return Math.max(0, Math.min(SUN_PERIODS.length - 1, idx));
+/** The period-table index of a key: the note the grid shows for that key (index 0 is the highest pitch). */
+export function midiToPeriodIndex(note: string | number): number {
+  return nearestSunPitch(midiToNoteValue(noteToMidi(note)));
 }
 
 interface ActiveVoice {

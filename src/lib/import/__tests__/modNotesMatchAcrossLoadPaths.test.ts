@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseMODFile } from '../formats/MODParser';
 import { parseModuleToSong } from '../parseModuleToSong';
+import { useSettingsStore } from '@/stores/useSettingsStore';
 import { periodToNote, noteToPeriod, AMIGA_PERIODS, PT_FIRST_NOTE, PT_LAST_NOTE } from '@/lib/amiga/periodNotes';
 import { TrackerReplayer } from '@/engine/TrackerReplayer';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
@@ -50,6 +51,22 @@ describe('MOD note numbering across load paths', () => {
     }
     // Guard against a vacuous pass: the fixture's first pattern has notes.
     expect(noted).toBeGreaterThan(0);
+  });
+
+  it('engine setting mod = uade gives the same grid and hands the file to UADE', async () => {
+    const native = await parseModuleToSong(new File([ab], 'twang.mod'));
+    expect(native.libopenmptFileData).toBeTruthy();
+    const before = useSettingsStore.getState().formatEngine.mod;
+    useSettingsStore.getState().setFormatEngine('mod', 'uade');
+    try {
+      const song = await parseModuleToSong(new File([ab], 'twang.mod'));
+      expect(song.libopenmptFileData).toBeUndefined();
+      expect(song.uadeEditableFileData?.byteLength).toBe(ab.byteLength);
+      expect(firstPatternCells(song).map((ch) => ch.map((c) => c.note ?? 0)))
+        .toEqual(firstPatternCells(native).map((ch) => ch.map((c) => c.note ?? 0)));
+    } finally {
+      useSettingsStore.getState().setFormatEngine('mod', before);
+    }
   });
 
   it('replayer noteToPeriod round-trips every ProTracker note', () => {

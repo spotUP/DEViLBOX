@@ -223,9 +223,9 @@ export class SunTronicNativeRenderer {
     if (ch >= 0 && ch < 4) this.vUserGain[ch] = gain < 0 ? 0 : gain;
   }
 
-  constructor(score: SunV13Score, slotPcm: (Int8Array | null)[], drin?: Int8Array) {
+  constructor(score: SunV13Score, slotPcm: (Int8Array | null)[], drin?: Int8Array, subsong = 0) {
     this.slotPcm = slotPcm;
-    this.player = new SunTronicPlayer(score, { sampleData: slotPcm, drin });
+    this.player = new SunTronicPlayer(score, { sampleData: slotPcm, drin, subsong });
     for (const inst of score.synthInstruments) this.byOff.set(inst.recordOff, inst);
     this.vr = [0, 1, 2, 3].map(() => ({
       state: createVoiceState(),

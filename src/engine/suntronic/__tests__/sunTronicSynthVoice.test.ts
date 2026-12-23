@@ -217,3 +217,13 @@ describe('SunTronic native wavetable generator (MEGAEFFECTS port)', () => {
     expect(out.some((v) => v !== 0)).toBe(true);
   });
 });
+
+describe('instrument keyboard preview', () => {
+  it('sounds the period the grid names for the key (C-2 = 428), a higher key a lower table index', async () => {
+    const { midiToPeriodIndex } = await import('../SunTronicSynth');
+    const { SUN_PERIODS } = await import('@/lib/import/formats/SunTronicV13');
+    expect(SUN_PERIODS[midiToPeriodIndex('C2')]).toBe(428);
+    expect(SUN_PERIODS[midiToPeriodIndex('C3')]).toBe(214);
+    expect(midiToPeriodIndex('C#2')).toBe(midiToPeriodIndex('C2') - 1);
+  });
+});

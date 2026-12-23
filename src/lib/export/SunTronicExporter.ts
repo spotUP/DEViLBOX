@@ -46,6 +46,7 @@ import {
 } from '@/lib/import/formats/SunTronicV13';
 import { parseSunTronicFile } from '@/lib/import/formats/SunTronicParser';
 import { applySunNoteEdit } from '@/lib/import/formats/sunReproject';
+import { patchSunGroup, type SunGroupEdit } from '@/lib/import/formats/sunGroupCodec';
 import type { SunTronicNativeData } from '@/lib/import/formats/sunNativeData';
 
 // ── Small binary helpers ─────────────────────────────────────────────────────
@@ -348,7 +349,10 @@ function recompileWithLengthChange(
  * undefined when the song carries no pool to compare against.
  */
 const SUN_COLUMN_FIELDS = [
-  'instrument', 'effTyp', 'eff', 'effTyp2', 'eff2', 'effTyp3', 'eff3', 'effTyp4', 'eff4', 'effTyp5', 'eff5',
+  'instrument', 'effTyp', 'eff', 'effTyp2', 'eff2', 'effTyp3', 'eff3', 'effTyp4', 'eff4', 'effTyp5', 'eff5', 'effTyp6', 'eff6',
+] as const;
+const SUN_FX_SLOTS = [
+  ['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3'], ['effTyp4', 'eff4'], ['effTyp5', 'eff5'], ['effTyp6', 'eff6'],
 ] as const;
 
 function poolWithGridEdits(song: TrackerSong, original: Uint8Array): SunTronicNativeData | undefined {
@@ -356,7 +360,7 @@ function poolWithGridEdits(song: TrackerSong, original: Uint8Array): SunTronicNa
   if (!live) return undefined;
   const native = structuredClone(live);
   const ab = original.buffer.slice(original.byteOffset, original.byteOffset + original.byteLength) as ArrayBuffer;
-  const baseline = parseSunTronicFile(ab, song.name || 'song');
+  const baseline = parseSunTronicFile(ab, song.name || 'song', undefined, song.fileSubsongs);
   const edited = new Map(song.patterns.map((p) => [p.id, p]));
   for (const bp of baseline.patterns) {
     const ep = edited.get(bp.id);
@@ -370,8 +374,8 @@ function poolWithGridEdits(song: TrackerSong, original: Uint8Array): SunTronicNa
         if (bi === undefined || bi < 0 || ri === undefined || pos === undefined) continue;
         const e = erows[r];
         if ((e.note ?? 0) !== b.note) applySunNoteEdit(native, bi, ri, ch, e.note ?? 0, pos);
-        // Instrument and effect columns carry no transpose: copy the edited fields onto the pool cell
-        // and drop its carrier so the encoder re-emits the group from them.
+        // Instrument and effect columns: copy the edited fields onto the pool cell and change only their bytes in
+        // its carrier; a carrier that cannot hold the edit is dropped and the encoder re-emits the group.
         const poolCell = native.blocks[bi]?.[ri];
         if (!poolCell) continue;
         let touched = false;
@@ -384,7 +388,12 @@ function poolWithGridEdits(song: TrackerSong, original: Uint8Array): SunTronicNa
         // The pool is decoded with no staged instrument, so a bare note byte reads as note 0 there:
         // take the note from the grid, or the re-encode drops it.
         if (e.note) applySunNoteEdit(native, bi, ri, ch, e.note, pos);
-        poolCell.sunRaw = undefined;
+        const fx: NonNullable<SunGroupEdit['fx']> = new Map();
+        SUN_FX_SLOTS.forEach(([t, p], slot) => {
+          if ((e[t] ?? 0) !== (b[t] ?? 0) || (e[p] ?? 0) !== (b[p] ?? 0)) fx.set(slot, { effTyp: e[t] ?? 0, param: e[p] ?? 0 });
+        });
+        const instrument = (e.instrument ?? 0) !== (b.instrument ?? 0) ? e.instrument ?? 0 : undefined;
+        poolCell.sunRaw = poolCell.sunRaw && patchSunGroup(poolCell.sunRaw, { instrument, fx }, native.numSampled, native.widths);
       }
     }
   }
@@ -392,7 +401,7 @@ function poolWithGridEdits(song: TrackerSong, original: Uint8Array): SunTronicNa
 }
 
 /**
- * Write the position matrix (`sunTronicNative.positions`, subsong 0) into the
+ * Write the position matrix (`sunTronicNative.positions`, of the tune the grid shows) into the
  * sequence entries of `data`. Each entry is 0x14 bytes in hunk#1: four u32BE
  * trackPtrs (h1-relative, RELOC32 values) then four s8 transposes.
  *
@@ -405,7 +414,7 @@ function poolWithGridEdits(song: TrackerSong, original: Uint8Array): SunTronicNa
  */
 function writeSunPositions(data: Uint8Array, native: SunTronicNativeData): Uint8Array | null {
   const score = parseSunTronicV13Score(data);
-  const sub = score.subsongs[0];
+  const sub = score.subsongs[native.subsong ?? 0];
   if (!sub) return null;
   let out: Uint8Array | null = null;
   const n = Math.min(sub.entries.length, native.positions.length);

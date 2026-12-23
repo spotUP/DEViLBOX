@@ -7,7 +7,7 @@
  * the music on at sample N" from the samples the worklet reports as consumed.
  *
  * The grid is one pass of the replayer's walk (SunTronicWalk): flat row i = the i-th
- * group voice 0 decoded, drawn as pattern floor(i / rowsPerPattern), row i % rowsPerPattern.
+ * group voice 0 decoded, drawn in the pattern of its sequence position.
  * A live group is placed on that walk by its (position,row) key, following the walk
  * in order and re-finding its place when the song loops.
  */
@@ -20,11 +20,14 @@ export class SunPlayhead {
   private readonly log: Array<{ sample: number; idx: number }> = [];
   private next = 0;
 
-  private readonly rowsPerPattern: number;
+  private readonly rows: SunPlayheadRow[] = [];
 
-  constructor(walkVoice0: SunWalkGroup[], rowsPerPattern = 64) {
-    this.rowsPerPattern = rowsPerPattern;
+  constructor(walkVoice0: SunWalkGroup[]) {
     this.keys = walkVoice0.map((g) => `${g.position}:${g.row}`);
+    for (const { position } of walkVoice0) {
+      const last = this.rows.at(-1);
+      this.rows.push({ songPos: position, row: last?.songPos === position ? last.row + 1 : 0 });
+    }
   }
 
   /** Voice 0 decoded `group` when the renderer was at `sample`. */
@@ -46,8 +49,7 @@ export class SunPlayhead {
     for (let i = 0; i < this.log.length && this.log[i].sample <= sample; i++) k = i;
     if (k < 0) return null;
     if (k > 0) this.log.splice(0, k);
-    const idx = this.log[0].idx;
-    return { songPos: Math.floor(idx / this.rowsPerPattern), row: idx % this.rowsPerPattern };
+    return this.rows[this.log[0].idx];
   }
 
   clear(): void { this.log.length = 0; this.next = 0; }

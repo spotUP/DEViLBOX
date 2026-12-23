@@ -37,7 +37,10 @@ import type { SunV13Score, SunCmdWidths } from './SunTronicV13';
 import { sunPitchToNote } from './SunTronicV13';
 import { decodeSunGroup, encodeSunGroup } from './sunGroupCodec';
 import { decodeSunBlockPool, buildSunTronicNativeData, buildPoolRowIndex } from './sunNativeData';
-import { walkSunTronic, sunWalkClockSkew } from '@/engine/suntronic/SunTronicWalk';
+import { walkSunTronic, sunWalkClockSkew, type SunSongWalk } from '@/engine/suntronic/SunTronicWalk';
+import type { SunWalkGroup } from '@/engine/suntronic/SunTronicPlayer';
+import { fileSubsongsField, type FileSubsongs } from '@/lib/import/fileSubsongs';
+import { timeOrderPositions } from '@/lib/tracker/orderWalk';
 
 // ── Binary helpers ──────────────────────────────────────────────────────────
 
@@ -65,8 +68,8 @@ function s16BE(buf: Uint8Array, off: number): number {
  *   Covers unedited cells AND byte-splice edits (direct sunRaw mutation).
  *   The exporter uses this path for in-place note-byte mutations.
  *
- *   Re-encode (sunRaw undefined/null): `applySunNoteEdit` clears sunRaw when
- *   it writes a new note into a pool cell. `encodeSunGroup` is then called to
+ *   Re-encode (sunRaw undefined/null): an edit the group's own bytes cannot
+ *   carry (patchSunGroup) clears sunRaw. `encodeSunGroup` is then called to
  *   synthesise fresh group bytes from the display cell fields.
  *
  * Cursor threading: the running `curInstr` is mirrored by re-decoding the
@@ -329,12 +332,13 @@ export function parseSunTronicFile(
   buffer: ArrayBuffer,
   filename: string,
   companionFiles?: Map<string, ArrayBuffer>,
+  tunes?: FileSubsongs,
 ): TrackerSong {
   const buf = new Uint8Array(buffer);
 
   // V1.3 "Delirium" generation (hunk executable, .src/.pc) — real score decode.
   if (isSunTronicV13Format(buf)) {
-    return parseSunTronicV13File(buffer, filename, companionFiles);
+    return parseSunTronicV13File(buffer, filename, companionFiles, tunes);
   }
 
   if (!isSunTronicRawRip(buf)) {
@@ -447,8 +451,8 @@ export function parseSunTronicFile(
 // (docs/FORMAT_COMMAND_STREAM_GRID.md): carrier-less display patterns +
 // off-grid blockRows/blockRawBytes carriers on the variable layout.
 
-const V13_ROWS_PER_PATTERN = 64;
-const V13_MAX_TOTAL_ROWS = 64 * 128;
+/** Rows of the one empty pattern a song without a grid carries. */
+const V13_EMPTY_ROWS = 64;
 const V13_SAMPLE_RATE = 8287;
 
 const emptyV13Cell = (): TrackerCell => ({
@@ -530,77 +534,51 @@ function buildV13Instruments(
 }
 
 /**
- * Walk one voice through the subsong sequence, emitting one display cell per
- * grammar row + the covering file-pattern index per row.
+ * Walk one voice through a tune's sequence: one list of display cells per position, holding the notes as the blocks
+ * store them (the position's transpose is play-time only, see playTranspose below).
  *
- * Display approximation: rows/position mutations via 0x8C/0x8B apply to THIS
- * voice immediately (the real 0x8C hits all voices at its playback tick —
- * cross-voice timing is not simulated for display).
+ * `rowsPerPosition` is what the replayer plays of each position (its walk), so row-count commands and the end of the
+ * song need no second reading here.
  *
  * Each cell is a full TrackerCell produced by decodeSunGroup: note, instrument,
- * up to 5 FX columns, and sunRaw carrier. Ghost notes (arps/glides/effects that
+ * up to 6 FX columns, and sunRaw carrier. Ghost notes (arps/glides/effects that
  * play under the native player but were invisible) are now visible grid cells.
  */
 function walkV13Voice(
   score: SunV13Score,
   voice: number,
   poolRowIndex: Map<number, { blockIndex: number; rowInBlock: number }>,
-): { cells: TrackerCell[]; fpPerRow: number[] } {
+  subsong: number,
+  rowsPerPosition: readonly number[],
+): TrackerCell[][] {
   const h1 = score.h1;
   // Variant-dependent operand widths — MUST match the audio player's controlOpcode,
   // or this walk desyncs from the stream and drops later notes. See SunCmdWidths.
   const widths = { arpShift: score.arpShift, volSlideRateFromStream: score.volSlideRateFromStream };
-  const cells: TrackerCell[] = [];
-  const fpPerRow: number[] = [];
-  let rowsPerPos = score.rowsPerPositionDefault;
   let curInstr = 0;
   const numSampled = score.sampledInstruments.length;
-  const sub = score.subsongs[0];
-  if (!sub) return { cells, fpPerRow };
 
-  sub.entries.forEach((entry, positionIndex) => {
-    const ptr = entry.trackPtrs[voice];
-    // Per-voice note transpose is position metadata (sequence layer): the
-    // replayer computes displayed pitch as `(~byte) - transpose` (layout spec
-    // §4.2 / §5). decodeSunGroup bakes the transpose into the display note.
-    const transpose = entry.transposes[voice];
+  return rowsPerPosition.map((rowCount, positionIndex) => {
+    const cells: TrackerCell[] = [];
+    const ptr = score.subsongs[subsong].entries[positionIndex].trackPtrs[voice];
     const fp = score.blockIndexByOffset.get(ptr) ?? -1;
     if (fp < 0 || ptr >= h1.length) {
-      for (let r = 0; r < rowsPerPos && cells.length < V13_MAX_TOTAL_ROWS; r++) {
-        cells.push(emptyV13Cell());
-        fpPerRow.push(-1);
-      }
-      return;
+      return Array.from({ length: rowCount }, emptyV13Cell);
     }
     let pos = ptr;
-    for (let r = 0; r < rowsPerPos && cells.length < V13_MAX_TOTAL_ROWS; r++) {
+    for (let r = 0; r < rowCount; r++) {
       // Cursor offset at the START of this group — the byte the pool row-index
       // is keyed on. Capture before decodeSunGroup advances `pos`.
       const groupStart = pos;
       // Delegate the per-group item walk to decodeSunGroup (single source of
       // truth for note/instrument/FX decode). Thread curInstr forward across
-      // groups within this position; transpose and numSampled are position-level.
-      const decoded = decodeSunGroup(h1, pos, transpose, curInstr, numSampled, widths);
+      // groups of the whole voice.
+      const decoded = decodeSunGroup(h1, pos, 0, curInstr, numSampled, widths);
       curInstr = decoded.curInstr;
       pos = decoded.nextPos;
 
-      // 0x8c (rowsGlobal, effTyp 48) and 0x8b (rowsVoice, effTyp 49) mutate the
-      // row-cadence for this position. Check all 5 FX slots since decodeSunGroup
-      // may place them in any slot.
-      for (const [eTyp, eVal] of [
-        [decoded.cell.effTyp  ?? 0, decoded.cell.eff  ?? 0],
-        [decoded.cell.effTyp2 ?? 0, decoded.cell.eff2 ?? 0],
-        [decoded.cell.effTyp3 ?? 0, decoded.cell.eff3 ?? 0],
-        [decoded.cell.effTyp4 ?? 0, decoded.cell.eff4 ?? 0],
-        [decoded.cell.effTyp5 ?? 0, decoded.cell.eff5 ?? 0],
-      ] as [number, number][]) {
-        if ((eTyp === 48 || eTyp === 49) && eVal >= 1) {
-          rowsPerPos = eVal;
-        }
-      }
-
       // Stamp provenance so edits route back to the pool block. A position can
-      // reuse a SHORT block (e.g. rowCount=1) yet play `rowsPerPos` rows: the
+      // reuse a SHORT block (e.g. rowCount=1) yet play more rows: the
       // cursor flows past the block end into the FOLLOWING pool blocks. The old
       // guard `r < blocks[fp].rowCount` stamped only the rows inside the start
       // block, leaving every overflow row unprovenanced → played + visible but
@@ -614,10 +592,9 @@ function walkV13Voice(
       }
 
       cells.push(decoded.cell);
-      fpPerRow.push(fp);
     }
+    return cells;
   });
-  return { cells, fpPerRow };
 }
 
 /** Parse a SunTronic V1.3 Delirium module into an editable TrackerSong. */
@@ -625,6 +602,7 @@ function parseSunTronicV13File(
   buffer: ArrayBuffer,
   filename: string,
   companionFiles?: Map<string, ArrayBuffer>,
+  tunes?: FileSubsongs,
 ): TrackerSong {
   const buf = new Uint8Array(buffer);
   const score = parseSunTronicV13Score(buf);
@@ -634,34 +612,48 @@ function parseSunTronicV13File(
 
   const instruments = buildV13Instruments(score, companionFiles);
 
-  // ── display grid: independent per-voice walks of subsong 0 ──
+  // ── display grid: one pattern per sequence position, as long as the replayer plays it ──
+  const subsong = tunes && score.subsongs[tunes.current] ? tunes.current : 0;
+  const entries = score.subsongs[subsong]?.entries ?? [];
+  let walk: SunSongWalk | null = null;
+  let unmatched: string | null = null;
+  try {
+    walk = walkSunTronic(score, { subsong });
+  } catch (err) {
+    unmatched = `the replayer could not walk the song: ${err instanceof Error ? err.message : String(err)}`;
+  }
+  const rowsPerPosition: number[] = [];
+  for (const g of walk?.voices[0] ?? []) {
+    if (g.position < entries.length) rowsPerPosition[g.position] = (rowsPerPosition[g.position] ?? 0) + 1;
+  }
   // Pool row-index maps each group-start offset → its owning (block, row) so a
   // voice that flows past a short block into following blocks still stamps the
   // correct provenance on every played row (SunTronic ghost-note fix).
   const poolRowIndex = buildPoolRowIndex(score);
-  const voices = [0, 1, 2, 3].map((v) => walkV13Voice(score, v, poolRowIndex));
-  const maxRows = Math.max(1, ...voices.map((v) => v.cells.length));
+  const voices = [0, 1, 2, 3].map((v) => walkV13Voice(score, v, poolRowIndex, subsong, rowsPerPosition));
 
-  // SunTronic groups stack up to 5 effects per row (effTyp..effTyp5). The grid
+  // SunTronic groups stack up to 6 effects per row (effTyp..effTyp6). The grid
   // renders `channelMeta.effectCols` columns per channel — without it the editor
   // shows a single effect column and every extra FX is invisible/uneditable.
   // Size each voice to the highest effect slot it actually uses (min 1).
   const voiceEffectCols = voices.map((v) => {
     let cols = 1;
-    for (const c of v.cells) {
-      if ((c.effTyp5 ?? 0) !== 0) { cols = 5; break; }
-      if ((c.effTyp4 ?? 0) !== 0) cols = Math.max(cols, 4);
+    for (const c of v.flat()) {
+      if ((c.effTyp6 ?? 0) !== 0) { cols = 6; break; }
+      if ((c.effTyp5 ?? 0) !== 0) cols = Math.max(cols, 5);
+      else if ((c.effTyp4 ?? 0) !== 0) cols = Math.max(cols, 4);
       else if ((c.effTyp3 ?? 0) !== 0) cols = Math.max(cols, 3);
       else if ((c.effTyp2 ?? 0) !== 0) cols = Math.max(cols, 2);
     }
     return cols;
   });
-  const numPatterns = Math.max(1, Math.ceil(maxRows / V13_ROWS_PER_PATTERN));
+  // A song the replayer walks no row of keeps one empty pattern (the notice path below).
+  const patternLengths = rowsPerPosition.length > 0 ? rowsPerPosition : [V13_EMPTY_ROWS];
 
-  const patterns = Array.from({ length: numPatterns }, (_, p) => ({
+  const patterns = patternLengths.map((length, p) => ({
     id: `pattern-${p}`,
     name: `Pattern ${p}`,
-    length: V13_ROWS_PER_PATTERN,
+    length,
     channels: Array.from({ length: 4 }, (_, ch) => ({
       id: `channel-${ch}`,
       name: `Channel ${ch + 1}`,
@@ -673,15 +665,14 @@ function parseSunTronicV13File(
       instrumentId: null,
       color: null,
       channelMeta: { importedFromMOD: false, effectCols: voiceEffectCols[ch] },
-      rows: Array.from({ length: V13_ROWS_PER_PATTERN }, (_, r) =>
-        voices[ch].cells[p * V13_ROWS_PER_PATTERN + r] ?? emptyV13Cell()),
+      rows: voices[ch][p] ?? Array.from({ length }, emptyV13Cell),
     })),
     importMetadata: {
       sourceFormat: 'MOD' as const,
       sourceFile: filename,
       importedAt: new Date().toISOString(),
       originalChannelCount: 4,
-      originalPatternCount: numPatterns,
+      originalPatternCount: patternLengths.length,
       originalInstrumentCount: instruments.length,
     },
   }));
@@ -695,12 +686,12 @@ function parseSunTronicV13File(
   // Decode each block at transpose=0 (raw pitch). Single source of truth —
   // decodeSunBlockPool owns the pool decode logic (sunNativeData.ts).
   const blockRows: TrackerCell[][] = decodeSunBlockPool(score);
-  const trackMap = Array.from({ length: numPatterns }, (_, p) =>
-    [0, 1, 2, 3].map((ch) => voices[ch].fpPerRow[p * V13_ROWS_PER_PATTERN] ?? -1));
+  const native = buildSunTronicNativeData(score, blockRows, subsong);
+  const trackMap = patternLengths.map((_, p) => [...(native.positions[p]?.blockIndex ?? [-1, -1, -1, -1])]);
 
   // Build encoder with this song's variant-dependent widths and sampled count.
-  // Unedited cells (sunRaw intact) round-trip verbatim; edited cells (sunRaw
-  // cleared by applySunNoteEdit) are re-encoded via encodeSunGroup.
+  // Cells with sunRaw go out verbatim; a cell whose edit cleared it is re-encoded
+  // via encodeSunGroup.
   const layoutWidths: SunCmdWidths = {
     arpShift: score.arpShift,
     volSlideRateFromStream: score.volSlideRateFromStream,
@@ -712,7 +703,7 @@ function parseSunTronicV13File(
     formatId: 'sunTronic',
     numChannels: 4,
     numFilePatterns: score.blocks.length,
-    rowsPerPattern: V13_ROWS_PER_PATTERN,
+    rowsPerPattern: patternLengths,
     moduleSize: buffer.byteLength,
     encoder: layoutEncoder,
     filePatternAddrs,
@@ -720,6 +711,8 @@ function parseSunTronicV13File(
     trackMap,
     blockRows,
     blockRawBytes,
+    // The position's transpose, in period-table steps (soundedGridNote); the cells hold the block's own note.
+    playTranspose: (pattern, _row, channel) => native.positions[pattern]?.transpose[channel] ?? 0,
   };
 
   const song: TrackerSong = {
@@ -737,7 +730,8 @@ function parseSunTronicV13File(
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadeVariableLayout,
-    sunTronicNative: buildSunTronicNativeData(score, blockRows),
+    sunTronicNative: native,
+    ...(tunes ? fileSubsongsField({ ...tunes, current: subsong }) : {}),
   };
 
   if (song.patterns.length === 0) console.warn('[SunTronic V1.3] no patterns extracted');
@@ -746,42 +740,47 @@ function parseSunTronicV13File(
   // grids). The walk shares one row index across voices only while the voices share a
   // row clock; a song whose voices do not (per-voice speed) opens in the scope view with
   // the reason recorded, and carries no editable grid.
-  let unmatched: string | null = null;
-  try {
-    const walk = walkSunTronic(score);
+  if (walk) {
     unmatched = sunWalkClockSkew(walk).reason;
     // Speed = the vblanks the replayer spends on a row (voice 1's decode steps), not a default.
     const base = walk.voices[0];
-    const rowLengths = new Set(base.slice(1).map((g, i) => g.step - base[i].step));
-    if (rowLengths.size === 1) song.initialSpeed = [...rowLengths][0];
-    else if (!unmatched && rowLengths.size > 1) {
-      unmatched = `the row length changes during the song (${[...rowLengths].sort((x, y) => x - y).join(', ')} vblanks) and the grid shows one speed`;
+    const rowLengths = base.slice(1).map((g, i) => g.step - base[i].step);
+    if (rowLengths.length > 0) song.initialSpeed = rowLengths[0];
+    const lengths = [...new Set(rowLengths)].sort((x, y) => x - y);
+    if (!unmatched && lengths.length > 1) {
+      // The speed commands in the cells must give every row the time the replayer gives it.
+      const ticks = timeOrderPositions(song).rowTicks.flat();
+      const agree = ticks.length === base.length && base.every((g, i) => ticks[i] === g.step - base[0].step);
+      if (!agree) unmatched = `the row length changes during the song (${lengths.join(', ')} vblanks) and the commands in the grid do not show where`;
     }
-    // A fired pitch the grid cannot name (table index above 68: periods 3624..4064, or outside
+    // A stored pitch the grid cannot name (table index above 68: periods 3624..4064, or outside
     // the 72-entry table) would show as an empty cell.
-    const unnamed = walk.voices.flat().flatMap((g) => g.notes).filter((n) => n.fired && n.pitch > 68).length;
+    const typedNote = (g: SunWalkGroup): number | undefined => {
+      const last = g.notes.filter((n) => n.fired).pop();
+      return last && sunPitchToNote((last.pitch + g.transpose) & 0xff);
+    };
+    const unnamed = walk.voices.flat().filter((g) => typedNote(g) === 0).length;
     if (!unmatched && unnamed > 0) {
-      unmatched = `${unnamed} notes play outside the range the grid can name (period 3624 and longer)`;
+      unmatched = `${unnamed} notes are written outside the range the grid can name (period 3624 and longer)`;
     }
     // Every note the replayer fires must sit in the grid at its row (measured against UADE:
     // sunTronicTickExactUade.test.ts); a song where one does not is not shown.
     const missing = walk.voices.reduce((count, groups, ch) => {
       const rows = song.songPositions.flatMap((p) => song.patterns[p].channels[ch].rows);
-      return count + groups.slice(0, rows.length).filter((g, r) => {
-        const last = g.notes.filter((n) => n.fired).pop();
-        return last !== undefined && rows[r].note !== sunPitchToNote(last.pitch);
+      return count + groups.filter((g, r) => {
+        const typed = typedNote(g);
+        return typed !== undefined && rows[r]?.note !== typed;
       }).length;
     }, 0);
     if (!unmatched && missing > 0) unmatched = `${missing} notes the replayer plays are not at their row in the grid`;
-  } catch (err) {
-    unmatched = `the replayer could not walk the song: ${err instanceof Error ? err.message : String(err)}`;
+    if (!unmatched && rowsPerPosition.length === 0) unmatched = 'the replayer plays no row of this song';
   }
   if (unmatched) {
     console.warn(`[SunTronic V1.3] ${filename}: no grid - ${unmatched}`);
-    const rows = Array.from({ length: V13_ROWS_PER_PATTERN }, emptyV13Cell);
+    const rows = Array.from({ length: V13_EMPTY_ROWS }, emptyV13Cell);
     song.patterns = [{
       ...patterns[0],
-      id: 'pattern-0', name: 'Pattern 0', length: V13_ROWS_PER_PATTERN,
+      id: 'pattern-0', name: 'Pattern 0', length: V13_EMPTY_ROWS,
       channels: patterns[0].channels.map((c) => ({ ...c, rows: rows.map((r) => ({ ...r })) })),
     }];
     song.songPositions = [0];

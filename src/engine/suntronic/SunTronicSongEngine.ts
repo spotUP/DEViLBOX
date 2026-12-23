@@ -80,6 +80,7 @@ export class SunTronicSongEngine {
 
   // Song render state (rebuilt on each loadTune; recreated to restart from top).
   private score: SunV13Score | null = null;
+  private subsong = 0;
   private slotPcm: (Int8Array | null)[] = [];
   private renderer: SunTronicNativeRenderer | null = null;
   // The grid row the music is on: voice 0's decoded rows with the sample each was
@@ -170,12 +171,13 @@ export class SunTronicSongEngine {
    * companion PCM sidecars, then start streaming playback. Sequencer-driven:
    * playback begins here (play() just re-asserts it), matching Cinter4Engine.
    */
-  async loadTune(moduleData: ArrayBuffer | Uint8Array, companions?: SunTronicCompanions): Promise<void> {
+  async loadTune(moduleData: ArrayBuffer | Uint8Array, companions?: SunTronicCompanions, subsong = 0): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('SunTronicSongEngine not initialized');
 
     const bytes = moduleData instanceof Uint8Array ? moduleData : new Uint8Array(moduleData);
     this.score = parseSunTronicV13Score(bytes);
+    this.subsong = subsong;
     this.slotPcm = resolveSlotPcm(this.score.instrumentNames, companions);
     this.startFromTop();
   }
@@ -185,8 +187,8 @@ export class SunTronicSongEngine {
     if (!this.score || !this.workletNode) return;
     this.stopPump();
     this.workletNode.port.postMessage({ type: 'reset' });
-    this.renderer = new SunTronicNativeRenderer(this.score, this.slotPcm);
-    this.playhead = new SunPlayhead(walkSunTronic(this.score).voices[0]);
+    this.renderer = new SunTronicNativeRenderer(this.score, this.slotPcm, undefined, this.subsong);
+    this.playhead = new SunPlayhead(walkSunTronic(this.score, { subsong: this.subsong }).voices[0]);
     this.lastReported = '';
     this.renderer.setRowListener((sample, g) => { if (g.channel === 0) this.playhead?.push(sample, g); });
     // Re-apply the user's mute/solo/volume to the fresh renderer.

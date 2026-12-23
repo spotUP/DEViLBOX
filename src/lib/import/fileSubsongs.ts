@@ -84,6 +84,21 @@ const FORMATS: Record<string, FileSubsongFormat> = {
       return !!walk && walk.events.some((e) => e.kind === RH_WALK.note);
     },
   },
+  // SunTronic V1.3: the score's sequence table. The bytes are the same for the native engine and UADE.
+  suntronic: {
+    key: 'suntronic',
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => {
+      const { isSunTronicV13Format, parseSunTronicV13Score } = await import('./formats/SunTronicV13');
+      const buf = new Uint8Array(bytes);
+      return isSunTronicV13Format(buf) ? parseSunTronicV13Score(buf).subsongs.length : 0;
+    },
+    audible: async (bytes, subsong) => {
+      const [{ parseSunTronicV13Score }, { walkSunTronic }] = await Promise.all([import('./formats/SunTronicV13'), import('@/engine/suntronic/SunTronicWalk')]);
+      const walk = walkSunTronic(parseSunTronicV13Score(new Uint8Array(bytes)), { subsong });
+      return walk.voices.some((v) => v.some((g) => g.notes.some((n) => n.fired)));
+    },
+  },
   // JayTrax: S subsongs of 16564 bytes share the patterns and instruments (jxsGrid.ts); the engine opens one by index.
   // Medley (.mso): the song table's tunes 1..N, registry tune i = table entry i + 1 (medleyGrid.MEDLEY_FIRST_TUNE); UADE plays the same numbers.
   medley: {

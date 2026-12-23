@@ -29,7 +29,6 @@ import {
   parseSunTronicV13Score,
   sunCommandLen,
   sunPitchToNote,
-  noteToSunPitch,
   type SunV13Score,
 } from '../SunTronicV13';
 import { SunTronicPlayer } from '../../../../engine/suntronic/SunTronicPlayer';
@@ -240,12 +239,9 @@ describe('SunTronic provenance coverage — every played row is editable (short-
           }
           const block = native.blocks[bi];
           if (!block || ri >= block.length) { unprovenanced++; continue; }
-          // Pool decodes at transpose 0; display subtracts the position transpose.
-          const poolNote: number = block[ri].note;
-          const t: number = native.positions[pos].transpose[ch];
-          const expected = poolNote === 0 ? 0 : sunPitchToNote((noteToSunPitch(poolNote) - t) & 0xff);
-          // Only count as a mismatch when neither side clamps to a rest (0):
-          // near the 1..96 boundary the raw-domain clamp legitimately diverges.
+          // The grid shows the typed note, which is what the pool holds. A bare note reads 0 in the
+          // pool (it is decoded with no staged instrument).
+          const expected: number = block[ri].note;
           if (expected !== 0 && cell.note !== 0 && expected !== cell.note) poolMismatch++;
         }
       }

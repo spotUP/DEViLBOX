@@ -1295,7 +1295,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     suppressNotes: true,
     fileDataKey: 'sunTronicSongFileData',
     loadMethod: 'loadTune',
-    getLoadArgs: (song) => [song.sunTronicCompanionPcm ?? []],
+    getLoadArgs: (song) => [song.sunTronicCompanionPcm ?? [], song.fileSubsongs?.current ?? 0],
     supportsPause: false,
     supportsResume: false,
     needsDirectRouting: true,

@@ -2727,16 +2727,13 @@ export async function tryRouteFormat(
   }
   // ── SCUMM (.scumm) — native pattern display + UADE classic audio ─────────
   // eagleplayer.conf: scumm.* prefix — self-contained 68k binary (player + data fused).
-  // BRA.W at offset 4 jumps to player code; music data between title string and player.
-  // Four voice event streams with absolute tick timestamps and Amiga period values.
+  // The parser takes every .scumm file: a driver it does not know opens without notes and with the reason, never with
+  // a scanned grid.
   if (matchesExt(filename, ['scumm'])) {
     const scummCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['scumm']) };
-    const { isSCUMMFormat, parseSCUMMFile } = await import('@lib/import/formats/SCUMMParser');
+    const { parseSCUMMFile } = await import('@lib/import/formats/SCUMMParser');
     return withNativeThenUADE('scumm', scummCtx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => {
-        if (isSCUMMFormat(buf)) return parseSCUMMFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
-        return null;
-      },
+      (buf: Uint8Array | ArrayBuffer, name: string) => parseSCUMMFile(buf as ArrayBuffer, name),
       'SCUMMParser', { injectUADE: true });
   }
   // AProSys (APS.* prefix) - ADRVPACK sections; editable step/track grid, UADE audio
@@ -2774,6 +2771,7 @@ export async function tryRouteFormat(
   const suntronicByHeader = !suntronicByExt && isSunTronicV13Format(new Uint8Array(buffer));
   if (suntronicByExt || suntronicByHeader) {
     const { isSunTronicFormat, parseSunTronicFile } = await import('@lib/import/formats/SunTronicParser');
+    const sunTunes = isSunTronicV13Format(new Uint8Array(buffer)) ? await chooseFileSubsong(fileSubsongFormatByKey('suntronic')!, buffer, originalFileName, requestedSubsong) : undefined;
     // Native browser playback (Gate B.2): only for V1.3 "Delirium" score
     // executables (the byte-exact native player supports these; raw .sun/.tsm
     // rips are not V1.3 and stay on UADE), and only when the user opted into
@@ -2781,7 +2779,7 @@ export async function tryRouteFormat(
     // fidelity. When native, a dedicated engine drives audio (no UADE at runtime).
     if (prefs.suntronic === 'native' && isSunTronicV13Format(new Uint8Array(buffer))) {
       try {
-        const result = await parseSunTronicFile(buffer, originalFileName, companionFiles);
+        const result = await parseSunTronicFile(buffer, originalFileName, companionFiles, sunTunes);
         if (result) {
           (result as any).sunTronicSongFileData = buffer.slice(0);
           if (companionFiles && companionFiles.size > 0) {
@@ -2803,7 +2801,7 @@ export async function tryRouteFormat(
     }
     return withNativeThenUADE('suntronic', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
-        if (isSunTronicFormat(buf)) return parseSunTronicFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, companionFiles);
+        if (isSunTronicFormat(buf)) return parseSunTronicFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, companionFiles, sunTunes);
         return null;
       },
       'SunTronicParser', { injectUADE: true });
@@ -3148,6 +3146,19 @@ export async function tryRouteFormat(
   // ── UADE-only prefix formats + catch-all ─────────────────────────────────
   { const uadeResult = await tryUADEPrefixParse(buffer, filename, originalFileName, prefs, subsong, preScannedMeta, companionFiles, uadeEngine);
     if (uadeResult) return uadeResult; }
+
+  // ── MOD with the engine setting on UADE: the same native grid, UADE plays it ──
+  // Only Amiga four-channel files; the rest (6CHN, 8CHN, ...) no Amiga replayer plays, they stay on libopenmpt.
+  if (prefs.mod === 'uade' && matchesExt(filename, ['mod', 'm15'])) {
+    const { isMODFormat, parseMODFile } = await import('@lib/import/formats/MODParser');
+    const { isProTracker4Format } = await import('@lib/import/formats/ProTracker4Parser');
+    if (isMODFormat(buffer) && !isProTracker4Format(buffer)) {
+      const song = await parseMODFile(buffer, originalFileName);
+      if (song.numChannels === 4) {
+        return withNativeThenUADE('mod', ctx, () => song, 'MODParser', { injectUADE: true });
+      }
+    }
+  }
 
   // ── PC tracker formats (S3M, IT, XM, MOD) — native then libopenmpt ──────
   { const pcResult = await tryPCTrackerParse(buffer, filename, originalFileName, prefs, subsong, preScannedMeta, foreign);

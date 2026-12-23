@@ -124,6 +124,8 @@ const FILE: Record<string, string> = {
   medley: 'medley/combat.mso',
   paulSummers: 'paul-summers/everton_fc_-_jingles.snk',
   markCooksey: 'mark-cooksey/mighty bombjack.mc',
+  scumm: 'scumm/zaktitle.scumm',
+  tme: 'the-musical-enlightenment/64_conversion.tme',
   seanConnolly: 'sean-connolly/surf ninjas.scn',
   markII: 'mark-ii/astarrsonix.mk2',
   mikeDavies: 'mike-davies/strider.md',

@@ -103,13 +103,14 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
       if (note === (getColumnField(old, col, 'note') ?? 0)) continue;
       const from = keyOf.get(`${patternIndex}:${channel}:${row}:${col}`);
       if (from === undefined) {
-        // No stored note: a note typed inside a hold (EMS v6) splits one stored command, so it shows at every play of it
+        // No stored note: a note typed inside a hold (EMS v6, Sean Connolly) splits one stored command, so it shows at every play of it
         // (a play under another transpose shows another note or instrument, SidMon II: left alone).
         const rpp = layout.rowsPerPattern;
         if (typeof rpp !== 'number') continue;
         const abs = (p: number, r: number): number => p * rpp + r;
         const k = (h: { pattern: number; row: number }): number => abs(patternIndex, row) - abs(h.pattern, h.row);
-        const hold = col === 0 && note > 0 ? layout.holds?.find((h) => h.channel === channel && k(h) <= h.span && (h.standalone ? k(h) >= 0 : k(h) > 0)) : undefined;
+        // a typed note taken away again (0) goes at every play too
+        const hold = col === 0 && (note > 0 || (note === 0 && !!old.note)) ? layout.holds?.find((h) => h.channel === channel && k(h) <= h.span && (h.standalone ? k(h) >= 0 : k(h) > 0)) : undefined;
         for (const a of hold ? layout.holds!.filter((h) => h.at === hold.at && h !== hold && h.transpose === hold.transpose && h.soundTranspose === hold.soundTranspose) : []) {
           const to = abs(a.pattern, a.row) + k(hold!);
           const tp = Math.floor(to / rpp), tr = to % rpp;

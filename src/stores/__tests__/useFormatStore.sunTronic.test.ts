@@ -37,12 +37,10 @@ describe('setSunTronicPositionCell', () => {
 });
 
 // ── Reprojection regression ──────────────────────────────────────────────────
-// Asserts that setSunTronicPositionCell re-projects the display grid atomically:
-// the player reads table index = pool index - transpose and a lower index is a higher note, so pool
-// note 40 (index 17) with new transpose 5 = index 12 = note 45 must appear in the tracker store patterns.
-// This test FAILS before reprojectSunGrid is wired into the action (fails-on-revert).
+// A transpose edit is stored without touching the typed note of the grid: it applies at play time
+// (layout playTranspose, docs/FORMAT_TYPED_NOTE_GRID.md).
 
-describe('setSunTronicPositionCell re-projects display grid', () => {
+describe('setSunTronicPositionCell and the display grid', () => {
   const makeChannel = (rows: Pattern['channels'][0]['rows']): Pattern['channels'][0] => ({
     id: 'ch0', name: 'CH0', muted: false, solo: false, collapsed: false,
     volume: 100, pan: 0, instrumentId: null, color: null, rows,
@@ -80,13 +78,10 @@ describe('setSunTronicPositionCell re-projects display grid', () => {
     useTrackerStore.setState({ patterns: [makeDisplayPattern()] });
   });
 
-  it('re-projects cell note after transpose edit (pool 40 + tr 5 = 45)', () => {
+  it('a transpose edit is stored and leaves the typed note', () => {
     useFormatStore.getState().setSunTronicPositionCell(0, 0, 'transpose', 5);
 
-    // Transpose stored correctly
     expect(useFormatStore.getState().sunTronicNative!.positions[0].transpose[0]).toBe(5);
-    // Display note re-projected: 40 + 5 = 45
-    const note = useTrackerStore.getState().patterns[0].channels[0].rows[0].note;
-    expect(note).toBe(45);
+    expect(useTrackerStore.getState().patterns[0].channels[0].rows[0].note).toBe(40);
   });
 });

@@ -267,13 +267,14 @@ export const walkStats = { voices: 0, rows: 0 };
 interface GridCellLike {
   note: number; instrument: number;
   effTyp?: number; eff?: number; effTyp2?: number; eff2?: number; effTyp3?: number; eff3?: number;
-  effTyp4?: number; eff4?: number; effTyp5?: number; eff5?: number;
+  effTyp4?: number; eff4?: number; effTyp5?: number; eff5?: number; effTyp6?: number; eff6?: number;
 }
 
 function gridFx(c: GridCellLike): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   const slots: Array<[number | undefined, number | undefined]> = [
     [c.effTyp, c.eff], [c.effTyp2, c.eff2], [c.effTyp3, c.eff3], [c.effTyp4, c.eff4], [c.effTyp5, c.eff5],
+    [c.effTyp6, c.eff6],
   ];
   for (const [t, p] of slots) if (t) out.push([t, p ?? 0]);
   return out;

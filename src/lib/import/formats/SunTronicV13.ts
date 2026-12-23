@@ -488,6 +488,14 @@ export function noteToSunPitch(note: number): number {
 }
 
 /**
+ * The stream pitch a typed or played note goes to: its own table entry, or the next lower one the table has (57 is
+ * absent), or the lowest entry the grid can name (68).
+ */
+export function nearestSunPitch(note: number): number {
+  return SUN_PERIODS.findIndex((_, i) => i === 68 || sunPitchToNote(i) <= note);
+}
+
+/**
  * Map an instrument-select stream byte to a display instrument number.
  * Sampled selects (0x01-0x3F) are 1-based record indices used directly;
  * synth selects (0x40-0x7F) are offset past the sampled range so both

@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { NuadeHeadless } from '@/engine/nuade/nuadeHeadless';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { NOTE_OFF_VALUE, noteValueToPitch } from '@/lib/tracker/noteValue';
+import type { Pattern } from '@/types';
 import { parseSeanConnollyFile } from '../SeanConnollyParser';
 import {
   applySeanConnollyGridEdits, buildSeanConnollyGrid, seanConnollySample, seanConnollySubsongCount, seanConnollyV2Tables,
@@ -182,10 +183,13 @@ describe('Sean Connolly: the pattern grid is what the player plays', () => {
     expect(heard.rests).toBeGreaterThan(34);
   }, 300_000);
 
-  it('writes a note edit into its own byte and refuses the rest', () => {
+  const cell = (of: Pattern[], tick: number, voice: number) => of[Math.floor(tick / R)].channels[voice].rows[tick % R];
+  const place = (e: { voice: number; tick: number }) => ` voice ${e.voice + 1}, pattern ${Math.floor(e.tick / R)}, row ${e.tick % R}: `;
+  const notesOf = (patterns: Pattern[]) => patterns.flatMap((p) => p.channels.flatMap((c, v) => c.rows.map((x, r) => `${p.id} ${v} ${r} ${x.note} ${x.instrument}`)));
+
+  it('changes a note, also across C-0, and refuses what is no note', () => {
     const { patterns, placements, effects } = buildSeanConnollyGrid(surf)!;
     expect(applySeanConnollyGridEdits(surf, patterns)).toEqual({ data: surf, patched: 0, warnings: [] });
-    const cell = (of: typeof patterns, tick: number, voice: number) => of[Math.floor(tick / R)].channels[voice].rows[tick % R];
     const pl = placements[0];
     const edited = structuredClone(patterns);
     for (const p of placements) if (p.offset === pl.offset) cell(edited, p.tick, p.voice).note = p.note + 1;
@@ -193,24 +197,95 @@ describe('Sean Connolly: the pattern grid is what the player plays', () => {
     want[pl.offset]++;
     expect(applySeanConnollyGridEdits(surf, edited)).toEqual({ data: want, patched: 1, warnings: [] });
 
-    // B-(-1) to C-0: the exporter would miss by a semitone, so the edit is refused
     const low = buildSeanConnollyGrid(surf, '', 4)!;
     const deep = low.placements.find((p) => p.note < 0)!;
     const crossed = structuredClone(low.patterns);
     cell(crossed, deep.tick, deep.voice).note = 1;
-    expect(applySeanConnollyGridEdits(surf, crossed, 4)).toMatchObject({ patched: 0, warnings: [expect.stringContaining('no such note')] });
+    const up = applySeanConnollyGridEdits(surf, crossed, 4);
+    expect(up).toMatchObject({ patched: 1, warnings: [] });
+    expect(cell(buildSeanConnollyGrid(up.data, '', 4)!.patterns, deep.tick, deep.voice).note).toBe(1);
 
     const other = structuredClone(patterns);
-    cell(other, pl.tick, pl.voice).note = 0;
+    cell(other, pl.tick, pl.voice).note = NOTE_OFF_VALUE;
     const next = placements[1];
     cell(other, next.tick, next.voice).instrument = 9;
-    const empty = other[0].channels[3].rows.findIndex((c) => !c.note && !c.effTyp);
-    other[0].channels[3].rows[empty].note = 30;
-    const places = [[pl.voice, pl.tick], [next.voice, next.tick], [3, empty]];
-    if (effects.length) { const e = effects.find((x) => !places.some(([v, k]) => v === x.voice && k === x.tick))!; cell(other, e.tick, e.voice)[EFFECT_SLOTS[e.slot][1]] = e.value ^ 1; places.push([e.voice, e.tick]); }
+    const places = [pl, next];
+    if (effects.length) { const e = effects.find((x) => !places.some((q) => q.voice === x.voice && q.tick === x.tick))!; cell(other, e.tick, e.voice)[EFFECT_SLOTS[e.slot][1]] = e.value ^ 1; places.push(e as never); }
     const { data, warnings } = applySeanConnollyGridEdits(surf, other);
     expect(data).toEqual(surf);
     expect(warnings).toHaveLength(places.length);
-    for (const [v, k] of places) expect(warnings).toContainEqual(expect.stringContaining(` voice ${v + 1}, pattern ${Math.floor(k / R)}, row ${k % R}: `));
+    for (const e of places) expect(warnings).toContainEqual(expect.stringContaining(place(e)));
+  });
+
+  it('removes a note: a rest of the same length, and the player agrees', async () => {
+    const { patterns, placements, events } = buildSeanConnollyGrid(surf)!;
+    const slides = new Set(events.filter((e) => e.kind === 'slide').map((e) => e.offset));
+    const pl = placements.find((p) => !slides.has(p.offset))!;
+    const edited = structuredClone(patterns);
+    Object.assign(cell(edited, pl.tick, pl.voice), { note: 0, instrument: 0 });
+    const { data, warnings } = applySeanConnollyGridEdits(surf, edited);
+    expect(warnings).toEqual([]);
+    for (const p of placements) if (p.offset === pl.offset) Object.assign(cell(edited, p.tick, p.voice), { note: 0, instrument: 0 });
+    expect(notesOf(buildSeanConnollyGrid(data)!.patterns)).toEqual(notesOf(edited));
+    await compare(data, 0);
+  }, 300_000);
+
+  it('adds notes: on every unit of an event, with the voice\'s or another instrument, in tunes and in the command module', async () => {
+    const report: string[] = [];
+    for (const [name, bytes, tune] of [...[0, 1, 2, 3, 4, 5, 6].map((k) => [`tune ${k}`, surf, k] as const), ['commands', commandModule(), 0] as const]) {
+      const grid = buildSeanConnollyGrid(bytes, '', tune)!;
+      const seen = new Set<number>();
+      let done = 0, refused = 0, player: Uint8Array | null = null;
+      const why = new Map<string, number>();
+      for (const e of grid.events) {
+        if (seen.has(e.offset) || seen.size >= 40) continue;
+        const unit = e.kind === 'rest' ? 0 : Math.floor(e.length / 2);
+        if (e.kind !== 'rest' && e.length < 2) continue;
+        seen.add(e.offset);
+        const tick = e.tick + unit * e.speed;
+        if (tick >= grid.ticks) continue;
+        const instrument = seen.size % 2 ? e.instrument + 1 : e.instrumentOffset + 1;
+        const edited = structuredClone(grid.patterns);
+        Object.assign(cell(edited, tick, e.voice), { note: 30, instrument });
+        const { data, warnings } = applySeanConnollyGridEdits(bytes, edited, tune);
+        if (warnings.length) {
+          expect(warnings).toEqual([expect.stringContaining(place({ voice: e.voice, tick }))]);
+          expect(data).toEqual(bytes);
+          refused++;
+          const text = warnings[0].replace(/.*row \d+: /, '');
+          why.set(text, (why.get(text) ?? 0) + 1);
+          continue;
+        }
+        // the edit at every play of the event (the voice's own instrument stays each play's own), and nothing else, is what the written module shows
+        for (const x of grid.events) if (x.offset === e.offset && x.rep === e.rep && x.tick + unit * x.speed < grid.ticks) {
+          Object.assign(cell(edited, x.tick + unit * x.speed, x.voice), { note: 30, instrument: instrument === e.instrument + 1 ? x.instrument + 1 : instrument - e.instrumentOffset + x.instrumentOffset });
+        }
+        const written = buildSeanConnollyGrid(data, '', tune)!;
+        // A typed instrument can make the tune repeat sooner (the voices reach the same state earlier): the grid then ends there, and
+        // the rows it no longer lists are the ones its own loop plays.
+        const at = (g: typeof written, patterns: Pattern[], t: number) => {
+          const r = t < g.ticks ? t : g.loopTick + ((t - g.loopTick) % (g.ticks - g.loopTick));
+          return [0, 1, 2, 3].map((v) => { const c = cell(patterns, r, v); return `${c.note} ${c.instrument} ${c.effTyp} ${c.eff}`; }).join(' | ');
+        };
+        const ticks = [...Array(Math.max(grid.ticks, written.ticks)).keys()];
+        expect(ticks.map((t) => at(written, written.patterns, t)), `${name} tick ${tick} voice ${e.voice}`).toEqual(ticks.map((t) => at(grid, edited, t)));
+        done++;
+        if (data.length > bytes.length) player = data;
+      }
+      report.push(`${name}: ${done} written, ${refused} refused ${JSON.stringify([...why])}, rests ${grid.events.filter((e) => e.kind === 'rest').length}, repeats ${grid.events.filter((e) => e.rep).length}, speeds ${[...new Set(grid.events.map((e) => e.speed))]}, grown ${player !== null}`);
+      expect(done, name).toBeGreaterThan(0);
+      if (player && (name === 'commands' || tune === 0 || tune === 4)) await compare(player, tune);
+    }
+    if (process.env.SC_REPORT) console.log(report.join('\n'));
+  }, 600_000);
+
+  it('refuses a note between two units, naming the rows that can take one', () => {
+    const { patterns, events } = buildSeanConnollyGrid(surf)!;
+    const e = events.find((x) => x.speed > 1 && x.kind === 'note')!;
+    const edited = structuredClone(patterns);
+    Object.assign(cell(edited, e.tick + 1, e.voice), { note: 30, instrument: e.instrument + 1 });
+    const { data, warnings } = applySeanConnollyGridEdits(surf, edited);
+    expect(data).toEqual(surf);
+    expect(warnings).toEqual([expect.stringContaining(`only every ${e.speed} rows`)]);
   });
 });

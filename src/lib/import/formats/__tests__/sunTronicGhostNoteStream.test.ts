@@ -28,6 +28,7 @@ import { describe, it, expect } from 'vitest';
 import { readFixture } from './sunTestUtil';
 import { parseSunTronicFile } from '../SunTronicParser';
 import { parseSunTronicV13Score, sunPitchToNote } from '../SunTronicV13';
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { SunTronicPlayer } from '../../../../engine/suntronic/SunTronicPlayer';
 
 /** Ordered per-voice note-on pitch sequences: grid (walk) vs player (fire). */
@@ -37,10 +38,11 @@ function noteStreams(name: string): { grid: number[][]; play: number[][] } {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const song: any = parseSunTronicFile(ab, name);
   const grid: number[][] = [[], [], [], []];
-  for (const pat of song.patterns) {
+  for (const [p, pat] of song.patterns.entries()) {
     for (let ch = 0; ch < Math.min(4, pat.channels.length); ch++) {
-      for (const cell of pat.channels[ch].rows) {
-        if (cell && cell.note && cell.note > 0) grid[ch].push(cell.note);
+      for (const [r, cell] of pat.channels[ch].rows.entries()) {
+        // The sounded note: the typed one with the position transpose, as the player fires it.
+        if (cell && cell.note && cell.note > 0) grid[ch].push(soundedGridNote(song.uadeVariableLayout, cell.note, p, r, ch));
       }
     }
   }

@@ -2,10 +2,10 @@
  * sunReproject.ts — SunTronic V1.3 pool writeback + cross-position re-projection.
  *
  * SunTronic shares command-stream blocks across order positions. When the user
- * edits a display note in the grid (which is transpose-baked), we must:
- *   1. Remove the position transpose to recover the raw pitch.
- *   2. Write the raw pitch back to the shared pool block.
- *   3. Re-project every grid cell that references the same pool block so all
+ * edits a note in the grid we must:
+ *   1. Write it to the shared pool block. The grid shows the note the block stores (the typed note); the position's
+ *      transpose is applied at play time only (layout playTranspose, docs/FORMAT_TYPED_NOTE_GRID.md).
+ *   2. Re-project every grid cell that references the same pool block so all
  *      positions that reuse the block see the updated note.
  *
  * Out-of-range guard strategy: no-op with early return.
@@ -14,8 +14,8 @@
  */
 import type { SunTronicNativeData } from './sunNativeData';
 import type { Pattern } from '../../../types/tracker';
-import { decodeSunGroup } from './sunGroupCodec';
-import { sunPitchToNote, noteToSunPitch, SUN_PERIODS } from './SunTronicV13';
+import { decodeSunGroup, patchSunGroup } from './sunGroupCodec';
+import { sunPitchToNote, nearestSunPitch } from './SunTronicV13';
 import { isPitchedNote } from '@/lib/tracker/noteValue';
 
 // ---------------------------------------------------------------------------
@@ -23,15 +23,16 @@ import { isPitchedNote } from '@/lib/tracker/noteValue';
 // ---------------------------------------------------------------------------
 
 /**
- * Write an edited display note back into the shared pool at raw pitch and
- * invalidate the affected pool cell's sunRaw.
+ * Write an edited note into the shared pool, changing only the note's own byte of
+ * the group (patchSunGroup). A group that has no place for it drops its sunRaw and is
+ * re-encoded from the cell on export.
  *
  * @param native      The SunTronicNativeData model to mutate.
  * @param blockIndex  Pool block index (same as `sunBlockIndex` on the cell).
  * @param rowInBlock  Row within the block (same as `sunRowInBlock` on the cell).
- * @param voice       Channel 0-3 — selects which transpose was applied for display.
- * @param editedNote  The note the user typed (transpose-baked display pitch).
- * @param position    The order-position index whose transpose should be undone.
+ * @param voice       Channel 0-3.
+ * @param editedNote  The note the user typed.
+ * @param position    The order position the edit was made at.
  */
 export function applySunNoteEdit(
   native: SunTronicNativeData,
@@ -53,29 +54,18 @@ export function applySunNoteEdit(
   const block = native.blocks[blockIndex];
   if (rowInBlock < 0 || rowInBlock >= block.length) return;
 
-  const sunPosition = native.positions[position];
   if (voice < 0 || voice > 3) return;
 
-  const transpose = sunPosition.transpose[voice as 0 | 1 | 2 | 3];
-  // Invert the display transform: the grid shows the note of table index (pool index - transpose).
-  // Table index, not note arithmetic: the replayer reads PERIODS[~byte - transpose], so the
-  // pool index is the typed note's index plus the transpose (kept inside the nameable 0..68).
-  // A typed note the table lacks (57, above 58, below index 68) goes to the next lower table
-  // note, or the lowest one; only an empty or note-off cell writes a rest.
-  let rawNote = 0;
-  if (isPitchedNote(editedNote)) {
-    const typedPitch = SUN_PERIODS.findIndex((_, i) => i === 68 || sunPitchToNote(i) <= editedNote);
-    rawNote = sunPitchToNote(Math.max(0, Math.min(68, typedPitch + transpose)));
-  }
+  // A note the table lacks goes to the nearest one below; only an empty or note-off cell writes a rest.
+  const note = isPitchedNote(editedNote) ? sunPitchToNote(nearestSunPitch(editedNote)) : 0;
 
   const poolCell = block[rowInBlock];
-  poolCell.note = rawNote;
-  poolCell.sunRaw = undefined; // forces re-encode on next export
+  poolCell.note = note;
+  poolCell.sunRaw = poolCell.sunRaw && patchSunGroup(poolCell.sunRaw, { note }, native.numSampled, native.widths);
 }
 
 /**
- * Rebuild every display cell in `patterns` from `native` (pool note + the
- * position/voice transpose). Keeps the flat grid in sync after any pool edit,
+ * Rebuild every display cell in `patterns` from `native` (the pool's typed note). Keeps the flat grid in sync after any pool edit,
  * so editing a shared block shows in every position that reuses it.
  *
  * Cells without provenance (`sunBlockIndex` undefined or < 0) are skipped.
@@ -117,20 +107,17 @@ export function reprojectSunGrid(
         }
 
         const poolCell = native.blocks[bi!][ri!];
-        const transpose = native.positions[pos!].transpose[ch as 0 | 1 | 2 | 3];
 
         // Faithful path: re-run the SAME decoder the display walk uses on the
-        // pool cell's stored group bytes, at this position's transpose AND the
-        // threaded curInstr. A linear `poolNote ± transpose` model is LOSSY for
-        // glide (0x94) and any clamp-to-zero fallback, because the pool note and
-        // the display note can derive from DIFFERENT stream carriers. Re-decoding
-        // sunRaw reproduces the display note exactly (proven corpus-wide).
+        // pool cell's stored group bytes with the threaded curInstr: the pool is
+        // decoded without a staged instrument, so its own note field reads 0 for a
+        // bare note byte.
         const raw = poolCell.sunRaw;
         if (raw && raw.length > 0) {
           const decoded = decodeSunGroup(
             Uint8Array.from(raw),
             0,
-            transpose,
+            0,
             curInstr,
             native.numSampled,
             native.widths,
@@ -139,12 +126,10 @@ export function reprojectSunGrid(
           cell.note = decoded.cell.note;
           curInstr = decoded.curInstr;
         } else {
-          // Fallback for cells with no carrier bytes (e.g. an edit that cleared
-          // sunRaw via applySunNoteEdit): the linear inverse is correct for a
-          // plain note. displayNote = poolNote - transpose. Advance curInstr from
-          // the grid cell's original group bytes so later cells stay in sync.
-          const poolNote = poolCell.note;
-          cell.note = poolNote === 0 ? 0 : sunPitchToNote((noteToSunPitch(poolNote) - transpose) & 0xff);
+          // Fallback for cells with no carrier bytes (an edit that cleared sunRaw).
+          // Advance curInstr from the grid cell's original group bytes so later
+          // cells stay in sync.
+          cell.note = poolCell.note;
           curInstr = advanceCurInstr(cell.sunRaw, curInstr, native);
         }
       }

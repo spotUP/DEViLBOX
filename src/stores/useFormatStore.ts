@@ -654,7 +654,7 @@ async function rebuildSunTronicFromPositions(get: () => FormatStore): Promise<vo
     }
 
     const buffer = bytes.slice().buffer as ArrayBuffer;
-    const parsed = parseSunTronicFile(buffer.slice(0), fmt.uadeEditableFileName ?? song.name ?? 'song');
+    const parsed = parseSunTronicFile(buffer.slice(0), fmt.uadeEditableFileName ?? song.name ?? 'song', undefined, song.fileSubsongs);
     const samplesEdited = gridBaseline.sampleIsEdited();
     gridBaseline.setGridBaseline(gridBaseline.baselineOf(parsed.patterns), gridBaseline.extraBaselineOf(parsed.patterns));
     if (samplesEdited) gridBaseline.markSampleEdited();

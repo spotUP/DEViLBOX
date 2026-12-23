@@ -64,16 +64,17 @@ function commandsOf(op: number, args: number[]): Array<[number, number]> {
   return out;
 }
 
-/** What the player shows per voice per row: the note that sounds (the group's last note-on) and the commands it ran. */
+/** What the player shows per voice per row: the typed note of the one that sounds (the group's last note-on) and the commands it ran. */
 function walkCells(score: SunV13Score, walk: SunSongWalk): WalkCell[][] {
   const numSampled = score.sampledInstruments.length;
   return walk.voices.map((rows) => rows.map((g): WalkCell => {
     const fired = g.notes.filter((n) => n.fired);
     const last = fired[fired.length - 1];
-    const fx = g.ops.flatMap((o) => commandsOf(o.op, o.args)).slice(0, 5);
+    const fx = g.ops.flatMap((o) => commandsOf(o.op, o.args)).slice(0, 6);
     if (!last) return { note: 0, instrument: 0, fx };
     const instrument = last.sel >= 0x40 ? numSampled + (last.sel & 0x3f) + 1 : last.sel;
-    return { note: sunPitchToNote(last.pitch), instrument, fx };
+    // The grid holds the typed note: the byte before the position transpose.
+    return { note: sunPitchToNote((last.pitch + g.transpose) & 0xff), instrument, fx };
   }));
 }
 
@@ -110,10 +111,10 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
         // The parser's honest notices for row-aligned songs, each re-derived here from the walk.
         const base = walk.voices[0];
         const rowLengths = new Set(base.slice(1).map((g, i) => g.step - base[i].step));
-        const unnamed = walk.voices.flat().flatMap((g) => g.notes).some((n) => n.fired && n.pitch > 68);
+        const unnamed = walk.voices.flat().some((g) => g.notes.some((n) => n.fired && ((n.pitch + g.transpose) & 0xff) > 68));
         const reason = song.gridUnmatchedReason;
-        if (rowLengths.size > 1) {
-          if (!/row length changes/.test(reason)) failures.push(`${name}: row length varies but reason is "${reason}"`);
+        if (/row length changes/.test(reason)) {
+          if (rowLengths.size < 2) failures.push(`${name}: one row length but reason is "${reason}"`);
         } else if (unnamed) {
           if (!/outside the range the grid can name/.test(reason)) failures.push(`${name}: unnamed pitch but reason is "${reason}"`);
         } else if (/not at their row/.test(reason)) {
@@ -126,15 +127,16 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
       aligned++;
       const bad = compareGridToWalk(song, walkCells(score, walk), { limit: 4 });
       for (const b of bad) failures.push(`${name}: ${b}`);
-      // Rows: the grid holds exactly the rows the walk decoded (padding to whole patterns is empty).
-      const rows = song.patterns.reduce((n, p) => n + p.length, 0);
-      if (rows < walk.voices[0].length) failures.push(`${name}: grid has ${rows} rows, the walk ${walk.voices[0].length}`);
+      // Rows: the grid holds exactly the rows the walk decoded, no padding after the end.
+      const rows = song.songPositions.reduce((n, p) => n + song.patterns[p].length, 0);
+      if (rows !== walk.voices[0].length) failures.push(`${name}: grid has ${rows} rows, the walk ${walk.voices[0].length}`);
     }
     expect(failures.slice(0, 20)).toEqual([]);
     expect(unmatched.sort()).toEqual(PER_VOICE_SPEED);
     // Sentinel: the comparison ran over every aligned song and many thousands of rows.
     expect(notAtRow.sort()).toEqual(NOT_AT_ROW);
     expect(aligned + noticed).toBe(ALL.length - PER_VOICE_SPEED.length);
+    console.info(`[suntronic] grid ${aligned}, notice ${noticed + unmatched.length}`);
     expect(aligned).toBeGreaterThan(150);
     expect(walkStats.rows - rowsBefore).toBeGreaterThan(100_000);
   }, 120_000);
@@ -146,9 +148,10 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
     const g = walk.voices[2][57];
     expect(g.notes.map((n) => n.sel)).toEqual([1, 2, 1, 2]);
     const song = parseSunTronicFile(toBuffer(e), e.name);
-    const cell = song.patterns[0].channels[2].rows[57];
+    const first = walk.voices[2].findIndex((r) => r.position === g.position);
+    const cell = song.patterns[song.songPositions[g.position]].channels[2].rows[57 - first];
     expect(cell.instrument).toBe(2);
-    expect(cell.note).toBe(sunPitchToNote(g.notes[3].pitch));
+    expect(cell.note).toBe(sunPitchToNote((g.notes[3].pitch + g.transpose) & 0xff));
   });
 
   it('a grid shifted one row off the walk is reported (the comparison has teeth)', () => {
@@ -159,6 +162,28 @@ describe('SunTronic V1.3 grid is the replayer walk', () => {
     expect(compareGridToWalk(song, cells)).toEqual([]);
     const shifted = cells.map((v) => [{ note: 0, instrument: 0, fx: [] as Array<[number, number]> }, ...v]);
     expect(compareGridToWalk(song, shifted).length).toBeGreaterThan(0);
+  });
+
+  it('a file with several tunes: the grid of each tune is the walk of that tune', () => {
+    const failures: string[] = [];
+    let gridded = 0;
+    let tunesSeen = 0;
+    for (const e of ALL) {
+      const score = parseSunTronicV13Score(e.bytes);
+      const count = score.subsongs.length;
+      for (let tune = 1; tune < count; tune++) {
+        tunesSeen++;
+        const song = parseSunTronicFile(toBuffer(e), e.name, undefined, { count, current: tune, fileName: e.name });
+        const walk = walkSunTronic(score, { subsong: tune });
+        if (song.gridUnmatchedReason) continue;
+        gridded++;
+        expect(song.sunTronicNative!.subsong).toBe(tune);
+        for (const b of compareGridToWalk(song, walkCells(score, walk), { limit: 2 })) failures.push(`${e.name} tune ${tune}: ${b}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    console.info(`[suntronic] tunes above the first: ${tunesSeen}, shown as a grid: ${gridded}`);
+    expect(gridded).toBeGreaterThan(0);
   });
 
   it('smooth: voices on their own row clocks (per-voice speed) open the scope view with the reason recorded', () => {
