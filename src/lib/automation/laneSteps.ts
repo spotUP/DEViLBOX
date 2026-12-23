@@ -10,6 +10,12 @@ export const WOBBLE_SYNC_STEPS = [
   'free', '1/1', '1/2D', '1/2', '1/2T', '1/4D', '1/4', '1/4T', '1/8D', '1/8', '1/8T', '1/16D', '1/16', '1/16T', '1/32', '1/32T',
 ] as const satisfies readonly WobbleLFOSync[];
 
+/** Cycles per 4 beats of each tempo step: the Wobble Bass LFO and the modulators run on these. */
+export const WOBBLE_SYNC_CYCLES: Readonly<Record<string, number>> = {
+  '1/1': 1, '1/2': 2, '1/2T': 3, '1/2D': 1.5, '1/4': 4, '1/4T': 6, '1/4D': 3, '1/8': 8, '1/8T': 12, '1/8D': 6,
+  '1/16': 16, '1/16T': 24, '1/16D': 12, '1/32': 32, '1/32T': 48,
+};
+
 export const WOBBLE_VOICE_STEPS: readonly string[] = Array.from({ length: 16 }, (_, i) => String(i + 1));
 
 const STEPPED_LANES: Readonly<Record<string, readonly string[]>> = {

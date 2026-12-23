@@ -2192,6 +2192,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <Suspense fallback={<LoadingControls />}>
             <WobbleBassControls
               config={wbConfig}
+              instrumentId={instrument.id}
               onChange={(wb) => handleChange({ wobbleBass: wb })}
             />
           </Suspense>

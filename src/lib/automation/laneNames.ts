@@ -16,6 +16,12 @@ export function laneLabel(parameter: string): string {
     return `Dub ${DUB_LANE_NAMES[id] ?? words(id)}`;
   }
   if (parameter.startsWith('pad.')) return `Effect Pad ${words(parameter.slice(4))}`;
+  if (parameter.startsWith('macro.')) return words(parameter.slice('macro.'.length)).replace(/(\d+)$/, ' $1');
+  // 'knob.<block>.<key>': the block is the synth's own name, which the lane's channel shows already.
+  if (parameter.startsWith('knob.')) {
+    const path = parameter.split('.').slice(1);
+    return (path.length > 1 ? path.slice(1) : path).map(words).join(' ');
+  }
   if (parameter.startsWith('performance.')) return words(parameter.slice('performance.'.length));
   const parts = parameter.split('.');
   if (parts.length >= 3) {

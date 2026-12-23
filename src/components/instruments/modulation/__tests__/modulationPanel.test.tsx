@@ -1,0 +1,179 @@
+/**
+ * The macro and modulator panel on a Wobble Bass, through the real store: choose a source, connect a knob, change the
+ * amount, remove the connection, undo; and the bar under the knob follows the running modulator without a React render.
+ */
+import React, { Profiler } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+
+const synth = vi.hoisted(() => ({ applyConfig: vi.fn(), output: { connect() {}, disconnect() {}, numberOfOutputs: 1 } }));
+vi.mock('@/engine/ToneEngine', () => ({
+  getToneEngine: () => ({
+    instruments: new Map([[1 << 16, synth]]), instancesOf: (id: number) => (id === 1 ? [synth] : []), getInstrumentSynthType: () => 'WobbleBass',
+  }),
+}));
+
+import { WOBBLE_BASS_LAYOUT } from '@/constants/synthLayouts/wobbleBass';
+import { modulationClock, readModulation } from '@/engine/modulation/modulationState';
+import { useHistoryStore } from '@/stores/useHistoryStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { useTrackerStore } from '@/stores/useTrackerStore';
+import { addModulator, setModulationRoute } from '@/stores/instrumentModulators';
+import { DEFAULT_WOBBLE_BASS, type InstrumentConfig } from '@typedefs/instrument';
+import { DOMSynthPanel } from '../../controls/DOMSynthPanel';
+import { WobbleBassControls } from '../../controls/WobbleBassControls';
+import { EditorHeader } from '../../shared/EditorHeader';
+import { ModulationPanel } from '../ModulationPanel';
+import { useModulationAssign } from '../modulationAssign';
+
+class FakeResizeObserver { observe() {} unobserve() {} disconnect() {} }
+const LEVEL = 'wobblebass.osc1.level'; // a knob of the first page
+const LEVEL_NAME = 'Oscillator 1 Level';
+const CUTOFF_NAME = 'Cutoff'; // a knob of another page
+const bass = { id: 1, name: 'Bass', type: 'synth', synthType: 'WobbleBass', effects: [], volume: -12, pan: 0, wobbleBass: { ...structuredClone(DEFAULT_WOBBLE_BASS), osc1: { ...DEFAULT_WOBBLE_BASS.osc1, level: 40 } } } as unknown as InstrumentConfig;
+const stored = () => useInstrumentStore.getState().instruments[0];
+const routes = () => stored().modulators?.routes ?? [];
+
+let now = 0;
+let renders = 0;
+const run = (seconds: number) => act(() => { now += seconds; vi.advanceTimersByTime(20); });
+const Panel: React.FC = () => {
+  const instrument = useInstrumentStore((s) => s.instruments[0]);
+  return (
+    <Profiler id="panel" onRender={() => { renders++; }}>
+      <ModulationPanel instrumentId={1} />
+      <DOMSynthPanel layout={WOBBLE_BASS_LAYOUT} config={instrument as unknown as Record<string, unknown>} onChange={() => {}} instrumentId={1} />
+    </Profiler>
+  );
+};
+const open = () => {
+  const view = render(<Panel />);
+  const card = (id: string) => within(view.container.querySelector<HTMLElement>(`[data-source="${id}"]`)!);
+  const bar = () => view.container.querySelector<HTMLElement>(`[data-modulation-bar="${LEVEL}"]`)!;
+  return { ...view, card, bar };
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  now = 0;
+  modulationClock.now = () => now;
+  modulationClock.bpm = () => 120;
+  useInstrumentStore.setState({ instruments: [bass] });
+  useHistoryStore.getState().clearHistory();
+  useModulationAssign.setState({ assigning: null, shown: {} });
+});
+afterEach(() => {
+  cleanup();
+  useInstrumentStore.setState({ instruments: [] });
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it('shows four macros, every knob, and no Add button until a source is chosen', () => {
+  const { container, queryByText, getAllByRole, bar } = open();
+  expect([...container.querySelectorAll('[data-source]')].map((e) => e.getAttribute('data-source'))).toEqual(['macro1', 'macro2', 'macro3', 'macro4']);
+  expect(queryByText('Add')).toBeNull();
+  expect(bar().dataset.modulated).toBe('false');
+  for (const knob of getAllByRole('slider')) expect(knob.closest('[data-disabled]')).toBeNull();
+});
+
+it('choose a source, connect a knob, change the amount, remove the connection, undo', () => {
+  const { card, bar, getByLabelText, getByRole, queryByText, queryByLabelText } = open();
+  fireEvent.click(card('macro1').getByText('Assign'));
+  expect(getByRole('status').textContent).toBe('Assigning Macro 1. Press Add under a knob.');
+  expect(card('macro1').getByText('Assigning').getAttribute('aria-pressed')).toBe('true');
+  // A macro may not move a macro: its own knobs offer no Add.
+  expect(queryByLabelText('Add Macro 2 to Macro 1')).toBeNull();
+  // A knob of another page has its Add button in the panel, a knob of this page only under itself.
+  expect(getByLabelText(`Add ${CUTOFF_NAME} to Macro 1`)).toBeTruthy();
+
+  fireEvent.click(getByLabelText(`Add ${LEVEL_NAME} to Macro 1`));
+  expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: 0.5 }]);
+  expect((getByLabelText(`Macro 1 already moves ${LEVEL_NAME}`) as HTMLButtonElement).disabled).toBe(true);
+  expect(card('macro1').getByText(LEVEL_NAME)).toBeTruthy();
+  expect(bar().dataset.modulated).toBe('true');
+
+  const amount = card('macro1').getByLabelText('Amount (%)');
+  fireEvent.keyDown(amount, { key: 'ArrowDown', shiftKey: true });
+  fireEvent.keyDown(amount, { key: 'ArrowDown', shiftKey: true });
+  expect(routes()[0].amount).toBeLessThan(0.5);
+  const turned = routes()[0].amount;
+  // The knob of the sound did not move: only the connection changed.
+  expect((stored() as unknown as { wobbleBass: { osc1: { level: number } } }).wobbleBass.osc1.level).toBe(40);
+
+  fireEvent.click(getByLabelText(`Remove ${LEVEL_NAME} from Macro 1`));
+  expect(routes()).toEqual([]);
+  expect(bar().dataset.modulated).toBe('false');
+  expect(card('macro1').getByText('Moves no knob yet.')).toBeTruthy();
+
+  const { undoEdit } = useTrackerStore.getState();
+  act(() => { undoEdit(); });
+  expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: turned }]);
+  act(() => { undoEdit(); }); // both key presses were one turn of the Amount knob
+  expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: 0.5 }]);
+  act(() => { undoEdit(); });
+  expect(routes()).toEqual([]);
+
+  fireEvent.click(card('macro1').getByText('Assigning'));
+  expect(queryByText('Add')).toBeNull();
+});
+
+it('a modulator is added, connected and removed with its connections', () => {
+  const { card, getByText, getByLabelText, container } = open();
+  fireEvent.click(getByText('Add LFO'));
+  expect(stored().modulators?.sources.at(-1)).toMatchObject({ id: 'lfo1', kind: 'lfo', name: 'LFO 1' });
+  fireEvent.click(card('lfo1').getByText('Assign'));
+  // A modulator may move a macro.
+  fireEvent.click(getByLabelText('Add Macro 2 to LFO 1'));
+  fireEvent.click(getByLabelText(`Add ${LEVEL_NAME} to LFO 1`));
+  expect(routes().map((r) => r.parameter)).toEqual(['macro.macro2', LEVEL]);
+  fireEvent.click(getByLabelText('Remove LFO 1'));
+  expect(routes()).toEqual([]);
+  expect(container.querySelector('[data-source="lfo1"]')).toBeNull();
+  expect(useModulationAssign.getState().assigning).toBeNull();
+});
+
+it('the bar under the knob follows the running modulator, with no React render', () => {
+  act(() => {
+    const lfo = addModulator(1, 'lfo')!;
+    setModulationRoute(1, lfo, LEVEL, 0.25);
+  });
+  const { bar } = open();
+  const [band, line] = [...bar().children] as HTMLElement[];
+  const reading = () => readModulation(stored(), LEVEL)!;
+  expect(band.hidden).toBe(false);
+  expect(band.style.left).toBe(`${reading().low * 100}%`);
+  expect(band.style.width).toBe(`${(reading().high - reading().low) * 100}%`);
+
+  const seen = new Set<string>();
+  renders = 0;
+  for (let i = 0; i < 8; i++) {
+    run(0.06);
+    expect(line.style.left).toBe(`${reading().now * 100}%`);
+    seen.add(line.style.left);
+  }
+  expect(seen.size, 'the line moved').toBeGreaterThan(3);
+  expect(renders, 'React renders while the bar moved').toBe(0);
+});
+
+it('the instrument editor header always shows the macros, and the knobs below offer the connection', () => {
+  const Editor: React.FC = () => {
+    const instrument = useInstrumentStore((s) => s.instruments[0]);
+    return (
+      <>
+        <EditorHeader instrument={instrument} onChange={() => {}} vizMode="oscilloscope" onVizModeChange={() => {}} hideVisualization />
+        <WobbleBassControls config={instrument.wobbleBass!} instrumentId={1} onChange={() => {}} />
+      </>
+    );
+  };
+  const { container, getAllByText } = render(<Editor />);
+  expect(container.querySelectorAll('[data-source]').length).toBe(4);
+
+  fireEvent.click(getAllByText('Assign')[0]);
+  // The knobs of the Wobble Bass editor offer the connection themselves.
+  const bar = () => container.querySelector<HTMLElement>(`[data-modulation-bar="${LEVEL}"]`)!;
+  fireEvent.click(within(bar().parentElement!).getByText('Add'));
+  expect(routes()).toEqual([{ sourceId: 'macro1', parameter: LEVEL, amount: 0.5 }]);
+  expect(bar().dataset.modulated).toBe('true');
+});

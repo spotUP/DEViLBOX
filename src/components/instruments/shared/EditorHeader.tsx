@@ -52,6 +52,8 @@ import { SynthTypeTile } from './SynthTypeTile';
 import { Button } from '../../ui/Button';
 import { Toggle } from '@components/controls/Toggle';
 import { FormatDocsHelp } from './FormatDocsHelp';
+import { ModulationPanel } from '../modulation/ModulationPanel';
+import { modulationTargets } from '@hooks/useInstrumentModulators';
 export type VizMode = 'oscilloscope' | 'spectrum' | 'spectrogram' | 'lissajous';
 
 export interface EditorHeaderProps {
@@ -243,12 +245,20 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
     </span>
   );
 
+  // Always visible, and drawn here so every editor has them, whatever draws its knobs.
+  const macrosPanel = (instrument.modulators !== undefined || modulationTargets(instrument).length > 0) && (
+    <div className="px-3 py-2 max-h-[45vh] overflow-y-auto flex-shrink-0 bg-dark-bg border-b border-dark-border">
+      <ModulationPanel instrumentId={instrument.id} />
+    </div>
+  );
+
   // If custom header is provided, render it instead of the default
   if (customHeader) {
     return (
       <>
         {customHeader}
         <div className="flex items-center gap-2 px-4 empty:hidden bg-dark-bgSecondary">{notExportable}<FormatDocsHelp /></div>
+        {macrosPanel}
         {!hideVisualization && (
           <VisualizationRow
             instrument={instrument}
@@ -429,6 +439,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
           )}
         </div>
       )}
+
+      {macrosPanel}
 
       {/* Visualization Row */}
       {!hideVisualization && (

@@ -201,6 +201,7 @@ import {
   cloneChainInput as _cloneChainInput,
   getInstrumentEffectAnalysers, getInstrumentEffectNodes,
 } from './tone/InstrumentEffectsChain';
+import { modulationNoteOn } from './modulation/modulationState';
 import { getLiveEffectNodes, getRoutedEffectAnalysers } from './tone/liveEffectNodes';
 import { connectAudio } from './tone/connectAudio';
 import { StereoSeparationNode } from './StereoSeparationNode';
@@ -3430,6 +3431,7 @@ export class ToneEngine {
       this.retryAfterLoad(this.getInstrumentKey(instrumentId, channelIndex), instrumentId, note, givenVelocity, config, keyed, accent, slide, channelIndex, hammer);
       return;
     }
+    modulationNoteOn(instrumentId, instrument, safeTime);
 
     if (keyed && isDevilboxSynth(instrument)) claimEngineOutput(instrument.output as GainNode);
 
@@ -4289,6 +4291,7 @@ export class ToneEngine {
       }
       return;
     }
+    modulationNoteOn(instrumentId, instrument, safeTime);
     
     if (channelIndex !== undefined) {
       // 1. Handle Past Note Actions (NNA)

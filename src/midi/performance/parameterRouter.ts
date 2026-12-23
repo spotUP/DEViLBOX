@@ -10,12 +10,15 @@
  */
 
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
+import { modulatorsOf, turnMacroParameter } from '../../stores/instrumentModulators';
+import { MACRO_PREFIX, macroParameter, type MacroSource } from '../../types/instrument/modulators';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFxLaneFlush } from '../../engine/automation/MasterFxAutomationParams';
 import type { EffectConfig, InstrumentConfig } from '../../types/instrument';
 import { getManualOverrideManager } from '../../engine/ManualOverrideManager';
-import { isToneParameterSynth, normalizedFor, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
+import { isToneParameterSynth, normalizedFor, toneKnobLanes, toneParameterEdit, toneParameterMoves, toneParameterValue } from '../../engine/tone/toneParameterPath';
+import { knobLane, knobLanes, readAt, type KnobLane } from '../../lib/automation/layoutLanes';
 import { holdToneParameter, releaseToneParameters } from '../../engine/tone/SynthParameterUpdates';
 import { getNKSParametersForSynth } from './synthParameterMaps';
 import { STANDALONE_ROUTES } from './standalonePages';
@@ -1284,6 +1287,10 @@ function noteKnobMove(param: string, value: number, instrumentId?: number): void
   const id = instrumentId ?? store.currentInstrumentId;
   const instrument = store.instruments.find((i) => i.id === id);
   if (!instrument) return;
+  if (param.startsWith(MACRO_PREFIX)) {
+    getManualOverrideManager().setOverride(param, value, instrument.id);
+    return;
+  }
   const lane = getNKSParametersForSynth(instrument.synthType)
     .find((p) => p.id === param || withoutPrefix(p.id) === param || withoutPrefix(p.id) === withoutPrefix(param));
   if (lane) getManualOverrideManager().setOverride(lane.id, value, instrument.id);
@@ -1292,25 +1299,54 @@ function noteKnobMove(param: string, value: number, instrumentId?: number): void
 const readPath = (config: InstrumentConfig, path: string): unknown =>
   path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], config);
 
+/** The panel knobs of an instrument whose lane is the knob's own: those no named parameter covers. */
+export function ownKnobLanes(instrument: InstrumentConfig): KnobLane[] {
+  if (isToneParameterSynth(instrument.synthType)) return toneKnobLanes(instrument.synthType);
+  const named = new Set(getNKSParametersForSynth(instrument.synthType).map(({ id }) => {
+    const route = PARAMETER_ROUTES[id] ?? PARAMETER_ROUTES[withoutPrefix(id)];
+    return route?.type === 'config' ? route.path : null;
+  }));
+  return knobLanes(instrument).filter(({ path }) => !named.has(path.join('.')));
+}
+
+const inKnobRange = ({ min, max }: KnobLane, stored: number): number => Math.max(0, Math.min(1, (stored - min) / (max - min)));
+
 /** The 0-1 lane value of an instrument knob as it is stored now; null when the config holds no such knob. */
 export function knobValue(param: string, config: InstrumentConfig): number | null {
+  if (param.startsWith(MACRO_PREFIX)) {
+    return modulatorsOf(config).sources.find((s): s is MacroSource => s.kind === 'macro' && macroParameter(s.id) === param)?.value ?? null;
+  }
   if (isToneParameterSynth(config.synthType)) return toneParameterValue(config, param);
+  const own = knobLane(config, param);
+  if (own) {
+    const value = readAt(config, own.path);
+    return typeof value === 'number' ? inKnobRange(own, value) : null;
+  }
   const route = PARAMETER_ROUTES[param] ?? PARAMETER_ROUTES[withoutPrefix(param)];
   if (route?.type !== 'config') return null;
   const stored = readPath(config, route.path);
   return typeof stored === 'number' ? normalizedFor(route.transform ?? ((v) => v), stored) : null;
 }
 
+function macroMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
+  return modulatorsOf(next).sources.flatMap((s) => (
+    s.kind === 'macro' && s.value !== knobValue(macroParameter(s.id), prev) ? [{ param: macroParameter(s.id), value: s.value }] : []));
+}
+
 /** The lanes an edit of an instrument moved, with their 0-1 values: the way back from a stored config to its lanes. */
 export function knobLaneMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
-  if (isToneParameterSynth(next.synthType)) return toneParameterMoves(prev, next);
-  const moves: Array<{ param: string; value: number }> = [];
+  const moves = prev.modulators === next.modulators ? [] : macroMoves(prev, next);
+  if (isToneParameterSynth(next.synthType)) return [...moves, ...toneParameterMoves(prev, next)];
   for (const { id } of getNKSParametersForSynth(next.synthType)) {
     const route = PARAMETER_ROUTES[id] ?? PARAMETER_ROUTES[withoutPrefix(id)];
     if (route?.type !== 'config') continue;
     const after = readPath(next, route.path);
     if (typeof after !== 'number' || after === readPath(prev, route.path)) continue;
     moves.push({ param: id, value: normalizedFor(route.transform ?? ((v) => v), after) });
+  }
+  for (const lane of ownKnobLanes(next)) {
+    const after = readAt(next, lane.path);
+    if (typeof after === 'number' && after !== readAt(prev, lane.path)) moves.push({ param: lane.id, value: inKnobRange(lane, after) });
   }
   return moves;
 }
@@ -1346,6 +1382,13 @@ export function routeParameterToEngine(
   // before; one implementation keeps them from drifting apart again.
   if (param.startsWith('transport.')) {
     routeTransportParameter(param, normalizedValue);
+    return;
+  }
+
+  // Macros belong to the instrument; what they move follows from there.
+  if (param.startsWith(MACRO_PREFIX)) {
+    const id = instrumentId ?? useInstrumentStore.getState().currentInstrumentId;
+    if (id !== null) turnMacroParameter(id, param, normalizedValue);
     return;
   }
 

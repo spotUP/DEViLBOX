@@ -29,6 +29,8 @@ import type { ChannelData } from '@typedefs/tracker';
 import { laneColor } from '@/lib/automation/laneColors';
 import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automation/performanceLanes';
 import { PAD_ON_LANE, PAD_X_LANE, PAD_Y_LANE, padLaneRest } from '@/lib/automation/padLanes';
+import { DEFAULT_MODULATORS, macroParameter } from '@typedefs/instrument/modulators';
+import { ownKnobLanes } from '@/midi/performance/parameterRouter';
 import { laneLabel } from '@/lib/automation/laneNames';
 import { hasAftertouch, hasPitchBend } from '@/engine/pitchWheel';
 import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
@@ -211,11 +213,23 @@ export function resolveAutomationParams(opts: {
   return params;
 }
 
+/** The panel knobs without a named parameter: each has a lane of its own when the running synth follows it. */
+function knobLaneParams(instrumentId: number | null): AutomatableParamInfo[] {
+  const instrument = instrumentId === null ? undefined : useInstrumentStore.getState().getInstrument(instrumentId);
+  return instrument ? ownKnobLanes(instrument).map(({ id, name, section, min, max }) => (
+    { key: id, name, shortLabel: makeShortLabel(name), section, color: laneColor(id), min, max })) : [];
+}
+
 /** The player's hand on the keyboard: offered for every instrument, with a note where the engine cannot take it. */
 const PERFORMANCE_PARAMS: AutomatableParamInfo[] = [
   { key: PITCH_BEND_LANE, name: 'Pitch Bend', shortLabel: 'Pit' },
   { key: AFTERTOUCH_LANE, name: 'Aftertouch', shortLabel: 'Aft' },
 ].map((p) => ({ ...p, section: 'Performance', color: laneColor(p.key), min: 0, max: 1 }));
+
+/** The macro knobs of an instrument that uses them. */
+const MACRO_PARAMS: AutomatableParamInfo[] = DEFAULT_MODULATORS.sources.map((s, i) => ({
+  key: macroParameter(s.id), name: s.name, shortLabel: `M${i + 1}`, section: 'Macros', color: laneColor(macroParameter(s.id)), min: 0, max: 1,
+}));
 
 /** The X/Y effect pad: on every channel for that channel, on the Global row for the master. */
 const PAD_PARAMS: AutomatableParamInfo[] = [[PAD_ON_LANE, 'Pad'], [PAD_X_LANE, 'Pad X'], [PAD_Y_LANE, 'Pad Y']]
@@ -255,7 +269,8 @@ export function getAutomatableParamsForChannel(
     synthType: instrument?.synthType ?? null,
     editorMode: useFormatStore.getState().editorMode,
     songEngineSynthType: getSongEngineSynthType(),
-  }), ...(instrument ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
+    dynamicParams: knobLaneParams(instrumentId),
+  }), ...(instrument?.modulators ? MACRO_PARAMS : []), ...(instrument ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
 }
 
 /** Picker entries for Global lane curves whose master effect is gone; they play nothing. */
@@ -379,7 +394,7 @@ export function useChannelAutomationParams(channelIndex: number): {
     useShallow((s) => {
       if (instrumentId === null) return null;
       const inst = s.instruments.find((i) => i.id === instrumentId);
-      return inst ? { synthType: inst.synthType, name: inst.name } : null;
+      return inst ? { synthType: inst.synthType, name: inst.name, macros: !!inst.modulators } : null;
     })
   );
 
@@ -422,8 +437,9 @@ export function useChannelAutomationParams(channelIndex: number): {
       editorMode,
       songEngineSynthType,
       // VST Bridge synths expose hundreds of params from the live instance.
-      dynamicParams: instrumentId !== null && synthType ? getDynamicParamsForInstrument(instrumentId) : null,
-    }), ...(synthType ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
+      dynamicParams: instrumentId !== null && synthType
+        ? [...(getDynamicParamsForInstrument(instrumentId) ?? []), ...knobLaneParams(instrumentId)] : null,
+    }), ...(instrumentInfo?.macros ? MACRO_PARAMS : []), ...(synthType ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
 
     const groups = groupParamsBySection(params);
 

@@ -7,6 +7,7 @@
 import * as Tone from 'tone';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
+import { WOBBLE_SYNC_CYCLES } from '@/lib/automation/laneSteps';
 import {
   DEFAULT_SYNARE,
   DEFAULT_SAM,
@@ -314,12 +315,6 @@ export function createFormantSynth(config: InstrumentConfig): Tone.ToneAudioNode
   } as unknown as Tone.ToneAudioNode, source);
 }
 
-/** LFO cycles per 4 beats for each tempo-synced division. */
-const WOBBLE_SYNC_DIVISOR: Record<string, number> = {
-  '1/1': 1, '1/2': 2, '1/2T': 3, '1/2D': 1.5, '1/4': 4, '1/4T': 6, '1/4D': 3, '1/8': 8, '1/8T': 12, '1/8D': 6,
-  '1/16': 16, '1/16T': 24, '1/16D': 12, '1/32': 32, '1/32T': 48,
-};
-
 /** Samples of one LFO cycle, and how many different steps sample and hold plays before it repeats. */
 const WOBBLE_LFO_CYCLE = 1024;
 const WOBBLE_SAMPLE_HOLD_STEPS = 32;
@@ -352,7 +347,7 @@ export function wobbleLfoLoop(shape: WobbleBassConfig['wobbleLFO']['shape']): Fl
 export function wobbleFilterModulation(config: WobbleBassConfig, bpm: number) {
   const { sync, rate, amount, enabled } = config.wobbleLFO;
   return {
-    lfoRate: sync === 'free' ? rate : (bpm / 60) * ((WOBBLE_SYNC_DIVISOR[sync] || 4) / 4),
+    lfoRate: sync === 'free' ? rate : (bpm / 60) * ((WOBBLE_SYNC_CYCLES[sync] || 4) / 4),
     lfoCents: enabled ? (amount / 100) * 3000 : 0,
     envelopeCents: (config.filterEnvelope.amount / 100) * 4800,
     /** Cents per semitone above C3. */

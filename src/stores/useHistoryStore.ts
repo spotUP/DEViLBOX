@@ -3,6 +3,7 @@
  * Tracks all pattern modifications with action types and state snapshots
  */
 
+import type { InstrumentModulators } from '@typedefs/instrument/modulators';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type { Pattern, InstrumentConfig, CursorPosition } from '@typedefs';
@@ -17,6 +18,7 @@ function currentCursor(): CursorPosition | undefined {
 
 export type ActionType =
   | 'EDIT_CELL'
+  | 'INSTRUMENT_MODULATORS'
   | 'PASTE_BLOCK'
   | 'DELETE_BLOCK'
   | 'CUT_BLOCK'
@@ -100,6 +102,8 @@ export interface HistoryAction {
   curves?: { before: AutomationCurve[]; after: AutomationCurve[] };
   /** A ProTrekkr TRACK STATE toggle (track on/off at one song position); undo and redo resend it to the replayer. */
   trackState?: { position: number; track: number; before: boolean; after: boolean };
+  /** An edit of one instrument's macros and modulators; its knobs are no part of the step. */
+  modulators?: { instrumentId: number; before?: InstrumentModulators; after?: InstrumentModulators };
 }
 
 interface HistoryStore {
@@ -134,6 +138,8 @@ interface HistoryStore {
   pushCurvesAction: (description: string, before: AutomationCurve[], after: AutomationCurve[]) => void;
   /** One undo step for a ProTrekkr TRACK STATE toggle. */
   pushTrackStateAction: (description: string, trackState: NonNullable<HistoryAction['trackState']>) => void;
+  /** One undo step for an edit of macros or modulators. With the top step's coalesceKey it amends that step. */
+  pushModulatorsAction: (description: string, modulators: NonNullable<HistoryAction['modulators']>, coalesceKey?: string) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
   redo: () => HistoryAction | null;
@@ -177,7 +183,7 @@ function amendTop(
 /** Push a step that changes no pattern (automation curves, a track state toggle). */
 function pushSideAction(
   state: Pick<HistoryStore, 'undoStack' | 'redoStack' | 'maxStackSize' | 'currentActionId'>,
-  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState'>,
+  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState' | 'modulators' | 'coalesceKey'>,
 ): void {
   const action: HistoryAction = {
     id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -247,6 +253,19 @@ export const useHistoryStore = create<HistoryStore>()(
 
     pushTrackStateAction: (description, trackState) =>
       set((state) => pushSideAction(state, { type: 'TRACK_STATE', description, trackState: { ...trackState } })),
+
+    pushModulatorsAction: (description, modulators, coalesceKey) =>
+      set((state) => {
+        const top = state.undoStack[state.undoStack.length - 1];
+        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey && top.modulators) {
+          top.modulators.after = modulators.after;
+          state.redoStack = [];
+          return;
+        }
+        pushSideAction(state, {
+          type: 'INSTRUMENT_MODULATORS', description, modulators: { ...modulators }, ...(coalesceKey !== undefined ? { coalesceKey } : {}),
+        });
+      }),
 
     // Undo last action
     undo: () => {
@@ -405,6 +424,7 @@ export const getActionTypeName = (type: ActionType): string => {
     BULK_BLOCK_EDIT: 'Block Edit',
     AUTOMATION_EDIT: 'Automation Edit',
     TRACK_STATE: 'Track State',
+    INSTRUMENT_MODULATORS: 'Macros and Modulators',
   };
   return names[type] || type;
 };

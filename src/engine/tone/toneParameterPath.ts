@@ -14,6 +14,7 @@ import {
 import { getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
 import { WOBBLE_SYNC_STEPS } from '@/lib/automation/laneSteps';
 import { TONE_KNOB_SYNTH_TYPES } from './toneSynthKnobs';
+import { knobLane, knobLanes, type KnobLane } from '@/lib/automation/layoutLanes';
 
 type Path = readonly string[];
 type Node = Record<string, unknown>;
@@ -135,6 +136,8 @@ const inRange = ({ range: [min, max], log }: Address, v: number): number => (log
 
 function addressOf(synthType: string, name: string): Address | null {
   if (!isToneParameterSynth(synthType)) return null;
+  const knob = knobLane({ synthType: synthType as InstrumentConfig['synthType'] }, name);
+  if (knob) return { paths: [knob.path], stored: same, range: [knob.min, knob.max] };
   const raw = withoutNamespace(name);
   const params = getNKSParametersForSynth(synthType as InstrumentConfig['synthType']);
   const listed = (key: string) => params.find((p) => withoutNamespace(p.id) === key);
@@ -215,11 +218,15 @@ export function toneParameterValue(config: InstrumentConfig, name: string): numb
   return Array.from({ length: steps + 1 }, (_, i) => i / steps).find((v) => forward(v) === stored) ?? null;
 }
 
+/** The panel knobs of a Tone.js synth that none of its named parameters covers. */
+export const toneKnobLanes = (synthType: InstrumentConfig['synthType']): KnobLane[] =>
+  knobLanes({ synthType }).filter(({ path }) => toneParameterAtPath(synthType, path.join('.')) === null);
+
 /** The lanes whose value differs between two configs of one instrument, with the 0-1 value the lane needs. */
 export function toneParameterMoves(prev: InstrumentConfig, next: InstrumentConfig): Array<{ param: string; value: number }> {
   if (!isToneParameterSynth(next.synthType)) return [];
   const moves: Array<{ param: string; value: number }> = [];
-  for (const definition of getNKSParametersForSynth(next.synthType)) {
+  for (const definition of [...getNKSParametersForSynth(next.synthType), ...toneKnobLanes(next.synthType)]) {
     const address = addressOf(next.synthType, definition.id);
     if (!address) continue;
     const after = read(next, address.paths[0]);
@@ -228,4 +235,20 @@ export function toneParameterMoves(prev: InstrumentConfig, next: InstrumentConfi
     if (value !== null) moves.push({ param: definition.id, value });
   }
   return moves;
+}
+
+const lanesAtPaths = new Map<string, Map<string, string>>();
+
+/** The lane name of the knob that stores its value at `path` (dotted, from the config root); null when it has none. */
+export function toneParameterAtPath(synthType: string, path: string): string | null {
+  let lanes = lanesAtPaths.get(synthType);
+  if (!lanes) {
+    lanes = new Map();
+    for (const definition of isToneParameterSynth(synthType) ? getNKSParametersForSynth(synthType as InstrumentConfig['synthType']) : []) {
+      const at = addressOf(synthType, definition.id)?.paths[0].join('.');
+      if (at !== undefined && !lanes.has(at)) lanes.set(at, definition.id);
+    }
+    lanesAtPaths.set(synthType, lanes);
+  }
+  return lanes.get(path) ?? null;
 }

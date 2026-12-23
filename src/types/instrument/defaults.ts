@@ -280,6 +280,8 @@ export interface InstrumentConfig {
   modulationEnvelope?: Partial<EnvelopeConfig>;
   /** Tone FMSynth / AMSynth: the modulator's waveform. */
   modulation?: { type?: WaveformType };
+  /** Macro knobs, modulators and what they move; absent until the first is used. */
+  modulators?: import('./modulators').InstrumentModulators;
   tb303?: TB303Config;
   wavetable?: WavetableConfig;
   harmonicSynth?: HarmonicSynthConfig;

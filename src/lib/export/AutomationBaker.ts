@@ -1034,6 +1034,19 @@ export function laneDropWarnings(curves: readonly AutomationCurve[], formatLabel
   return [...(lanes.length ? [droppedLanesWarning(lanes.map((c) => c.parameter), formatLabel)] : []), ...masterFxLaneWarnings(curves)];
 }
 
+/**
+ * Macros and modulators live on the instrument and move knobs while the song plays: no module format has a place for
+ * them. Names the instruments that lose theirs; an instrument whose macros move nothing loses nothing.
+ */
+export function modulationDropWarnings(
+  instruments: ReadonlyArray<{ name: string; modulators?: { routes: readonly unknown[] } }>, formatLabel: string,
+): string[] {
+  const names = [...new Set(instruments.filter((i) => (i.modulators?.routes.length ?? 0) > 0).map((i) => i.name))];
+  return names.length
+    ? [`Macros and modulators not saved: ${names.join(', ')} - ${formatLabel} has no place for them. They stay in the DEViLBOX project and in audio renders.`]
+    : [];
+}
+
 export const MASTER_FX_LANE_WARNING =
   'Master effect sweeps are not part of this format. They stay in the DEViLBOX project and in audio renders.';
 

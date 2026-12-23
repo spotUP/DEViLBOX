@@ -15,7 +15,7 @@
  */
 import { liveTrackerSong } from '@/lib/song/liveSong';
 import { useAutomationStore } from '@/stores/useAutomationStore';
-import { laneDropWarnings } from './AutomationBaker';
+import { laneDropWarnings, modulationDropWarnings } from './AutomationBaker';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { furnaceSettingsForExport } from './furnaceSongSettings';
 import { exportFurnaceModule, type FurnaceModuleResult } from './FurnaceModuleExporter';
@@ -33,13 +33,14 @@ export async function exportModuleFile(
   options: Pick<OpenMPTExportOptions, 'format'> & Partial<Omit<OpenMPTExportOptions, 'format'>>,
 ): Promise<OpenMPTExportResult> {
   const song = liveTrackerSong();
-  return exportWithOpenMPT(song.patterns, song.instruments, song.songPositions, {
+  const r = await exportWithOpenMPT(song.patterns, song.instruments, song.songPositions, {
     moduleName: song.name,
     initialBPM: song.initialBPM,
     initialSpeed: song.initialSpeed,
     songFormat: song.format,
     ...options,
   });
+  return { ...r, warnings: [...r.warnings, ...modulationDropWarnings(song.instruments, options.format.toUpperCase())] };
 }
 
 /**
@@ -51,7 +52,8 @@ export async function exportNativeFile(options: ExportNativeOptions = {}): Promi
   const { exportNativeSong } = await import('./nativeExportRouter');
   const r = await exportNativeSong(null, options);
   if (!r || r.filename.endsWith('.dbx')) return r; // the project file holds the automation lanes
-  return { ...r, warnings: [...r.warnings, ...laneDropWarnings(useAutomationStore.getState().curves, r.filename.split('.').pop()?.toUpperCase() ?? 'this format')] };
+  const label = r.filename.split('.').pop()?.toUpperCase() ?? 'this format';
+  return { ...r, warnings: [...r.warnings, ...laneDropWarnings(useAutomationStore.getState().curves, label), ...modulationDropWarnings(liveTrackerSong().instruments, label)] };
 }
 
 /**
@@ -122,7 +124,7 @@ export function exportFurnaceModuleFile(): FurnaceModuleResult {
   // furtool / nullsound play one sample per instrument: a drum kit goes out as one instrument per sample.
   const modSong = expandNeoGeoDrumKits({ ...song, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
   const r = exportFurnaceModule(modSong);
-  return { ...r, warnings: [...r.warnings, ...neoGeoExportLint(modSong), ...laneDropWarnings(useAutomationStore.getState().curves, 'Furnace .fur')] };
+  return { ...r, warnings: [...r.warnings, ...neoGeoExportLint(modSong), ...laneDropWarnings(useAutomationStore.getState().curves, 'Furnace .fur'), ...modulationDropWarnings(song.instruments, 'Furnace .fur')] };
 }
 
 /** AY-3-8910 song as a Furnace .fur for the BossGame Scramble player, from the live song. Warnings include the tempo check. */
@@ -130,7 +132,7 @@ export function exportFurnaceAyScrambleFile(target: AyScrambleTarget = 'arcade')
   const song = liveTrackerSong();
   const result = exportFurnaceAyScramble(song, target);
   const tempo = ayScrambleTempoWarning(song.initialBPM, target);
-  const lanes = laneDropWarnings(useAutomationStore.getState().curves, 'Furnace .fur');
+  const lanes = [...laneDropWarnings(useAutomationStore.getState().curves, 'Furnace .fur'), ...modulationDropWarnings(song.instruments, 'Furnace .fur')];
   return { ...result, warnings: [...result.warnings, ...(tempo ? [tempo] : []), ...lanes] };
 }
 

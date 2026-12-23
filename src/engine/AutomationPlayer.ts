@@ -9,7 +9,11 @@ import { getToneEngine } from './ToneEngine';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { DB303Synth as JC303Synth } from './db303/DB303Synth';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { holdToneParameter, releaseToneParameters } from './tone/SynthParameterUpdates';
+import { holdToneParameter, holdToneParameters, releaseToneParameters } from './tone/SynthParameterUpdates';
+import { configInForce, endAllLanes, endLane, overLane, setMacroLane } from './modulation/modulationState';
+import { refreshModulation, startModulationAt } from './modulation/modulationRuntime';
+import type { InstrumentConfig } from '@typedefs/instrument';
+import { MACRO_PREFIX } from '@typedefs/instrument/modulators';
 import { getManualOverrideManager } from './ManualOverrideManager';
 import { getChannelFilterManager } from './ChannelFilterManager';
 import { isDevilboxSynth } from '@typedefs/synth';
@@ -24,6 +28,8 @@ import { readLaneBase } from './automation/laneBase';
 import { applyAftertouch, applyPitchWheel } from './pitchWheel';
 import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automation/performanceLanes';
 import { isPadLane } from '@/lib/automation/padLanes';
+import { KNOB_LANE_PREFIX } from '@/lib/automation/layoutLanes';
+import { holdKnobLane, releaseKnobLanes } from './automation/knobLanePlayback';
 
 /**
  * Is a live performer already driving the dub bus?
@@ -84,6 +90,8 @@ function ownEchoes(parameter: string): number {
   return parameter.startsWith('global.') || parseMasterFxParam(parameter) ? 1 : 0;
 }
 
+type LiveInstrument = ReturnType<ReturnType<typeof getToneEngine>['instancesOf']>[number];
+
 export class AutomationPlayer {
   private currentPattern: Pattern | null = null;
   private automationData: AutomationData = {};
@@ -94,6 +102,14 @@ export class AutomationPlayer {
   private heldInstances = new Map<object, number>();
   /** The instrument last named on each channel since playback started: a held note sounds on it through the empty rows. */
   private heardInstrument = new Map<number, number>();
+  /** False until the first row after a stop or jump: that row sets the modulators to their place in the song. */
+  private running = false;
+
+  /** Give an instance the sums of its macros and modulators. */
+  public sendModulation(instance: object, stored: InstrumentConfig, values: Array<[string, number]>): void {
+    if (holdToneParameters(instance, configInForce(instance, stored), values)) return;
+    for (const [parameter, value] of values) this.sendByName(instance as LiveInstrument, parameter, value);
+  }
 
   /**
    * Set automation curve data
@@ -199,6 +215,10 @@ export class AutomationPlayer {
     const overrideManager = getManualOverrideManager();
     if (!followsKnob && overrideManager.isOverridden(parameter, instrumentId)) {
       return; // Manual control takes precedence
+    }
+    if (parameter.startsWith(MACRO_PREFIX)) {
+      setMacroLane(instrumentId, parameter, value, followsKnob);
+      return;
     }
 
     const engine = getToneEngine();
@@ -358,11 +378,27 @@ export class AutomationPlayer {
 
     try {
       // Tone.js synths: their own set() takes an options object and ignores a name and a value.
-      const config = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
-      if (config && holdToneParameter(instrument, config, parameter, value)) {
+      const stored = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+      const config = stored && configInForce(instrument, stored);
+      const sum = overLane(instrument, parameter, value, followsKnob);
+      if (config && holdToneParameter(instrument, config, parameter, sum)) {
         this.heldInstances.set(instrument, instrumentId);
         return;
       }
+      if (parameter.startsWith(KNOB_LANE_PREFIX)) {
+        if (stored) holdKnobLane(engine, stored, parameter, value);
+        return;
+      }
+      this.sendByName(instrument, parameter, sum);
+    } catch (error) {
+      console.error(`Failed to apply automation for ${parameter}:`, error);
+    }
+  }
+
+  /** Every synth that is not a Tone.js one takes a parameter by its short name. */
+  private sendByName(instrument: LiveInstrument, parameter: string, value: number): void {
+    const shortName = parameter.includes('.') ? parameter.split('.').pop()! : parameter;
+    try {
 
       // Any instrument with a set() method — delegate directly
       if (isDevilboxSynth(instrument) && instrument.set) {
@@ -522,6 +558,10 @@ export class AutomationPlayer {
   public processPatternRow(row: number, timing?: { time: number; duration: number }, songRow?: number): void {
     if (!this.currentPattern) return;
     this.heldThisRow.clear();
+    if (timing && !this.running) {
+      this.running = true;
+      startModulationAt((songRow ?? row) * timing.duration, timing.time);
+    }
 
     const intRow = Math.floor(row);
 
@@ -652,8 +692,10 @@ export class AutomationPlayer {
   private letGo(key: string, target: HeldTarget, time: number = Tone.now()): void {
     this.held.delete(key);
     const { parameter, channelIndex, instrumentId, base } = target;
-    if (channelIndex >= 0) this.applyParameter(instrumentId ?? 0, parameter, base, channelIndex);
-    else if (parseMasterFxParam(parameter) || !liveDubPerformerActive()) {
+    if (channelIndex >= 0) {
+      this.applyParameter(instrumentId ?? 0, parameter, base, channelIndex);
+      endLane(instrumentId, parameter);
+    } else if (parseMasterFxParam(parameter) || !liveDubPerformerActive()) {
       this.applyGlobal(parameter, base, base, { time, duration: 0.01 });
     }
   }
@@ -661,6 +703,8 @@ export class AutomationPlayer {
   /** Playback stopped or jumped: every knob, fader and wheel gets back what its lanes moved. */
   public releaseLanes(): void {
     for (const [key, target] of [...this.held]) this.letGo(key, target);
+    endAllLanes();
+    this.running = false;
     for (const [instance, id] of this.heldInstances) {
       const config = useInstrumentStore.getState().instruments.find((i) => i.id === id);
       try {
@@ -668,7 +712,9 @@ export class AutomationPlayer {
       } catch { /* the instance was replaced and disposed while it played */ }
     }
     this.heldInstances.clear();
+    releaseKnobLanes();
     this.heardInstrument.clear();
+    refreshModulation();
   }
 
   /**

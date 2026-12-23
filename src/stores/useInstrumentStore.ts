@@ -52,6 +52,9 @@ import { getDevilboxAudioContext } from '@utils/audio-context';
 import { touchesToneVoice } from '@engine/tone/toneSynthKnobs';
 import { dx7SysexFromBase64 } from '@engine/dx7/dx7sysex';
 import { peekTrackerReplayer } from '@engine/TrackerReplayer';
+import { getAutomationPlayer } from '@engine/AutomationPlayer';
+import { startModulation } from '@engine/modulation/modulationRuntime';
+import { knobValue } from '@/midi/performance/parameterRouter';
 import * as OpenMPTEditBridge from '@engine/libopenmpt/OpenMPTEditBridge';
 import { recognizeCinter4Instruments } from '@engine/cinter4/cinter4Recognize';
 import { getFormatStoreRefOrNull, getTrackerStoreRef, registerInstrumentStore } from './storeAccess';
@@ -503,11 +506,11 @@ const DUB_DERIVED_CONFIG_KEYS: Partial<Record<InstrumentConfig['synthType'], 'os
 };
 
 /**
- * The per-synth live engine update, shared by updateInstrument and updateInstrumentRealtime so the two
+ * The per-synth live engine update, shared by updateInstrument, updateInstrumentRealtime and knob lanes so the
  * chains cannot drift apart (TR-909 and DrumMachine knobs were dead because only one chain had a branch).
  * `inst` is the instrument with `updates` applied; `prev` is the instrument before them.
  */
-function routeEngineUpdate(
+export function routeEngineUpdate(
   engine: ReturnType<typeof getToneEngine>,
   id: number,
   inst: InstrumentConfig,
@@ -2695,6 +2698,14 @@ export const useInstrumentStore = create<InstrumentStore>()(
 useInstrumentStore.subscribe((state, prev) => {
   if (state.instruments === prev.instruments || !OpenMPTEditBridge.isActive()) return;
   void OpenMPTEditBridge.syncSamplerInstruments(state.instruments);
+});
+
+// Macros and modulators sound from the first edit, also before the song was ever played.
+startModulation({
+  store: useInstrumentStore,
+  engine: () => getToneEngine(),
+  send: (instance, instrument, values) => getAutomationPlayer().sendModulation(instance, instrument, values),
+  knobOf: (parameter, config) => knobValue(parameter, config),
 });
 
 /**

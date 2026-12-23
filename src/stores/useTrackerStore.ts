@@ -38,6 +38,7 @@ import { SYSTEM_PRESETS, DivChanType } from '../constants/systemPresets';
 import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
+import { writeModulators } from './instrumentModulators';
 import { noteVoiceKindError } from '@/engine/furnace-dispatch/noteVoiceKindGuard';
 import { useProjectStore } from './useProjectStore';
 import { songToSongFile, type SongMeta } from '@lib/uprough/songFile';
@@ -679,6 +680,10 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
     const { position, track, before, after } = action.trackState;
     void import('@/engine/protrekkr/protrekkrLiveEdits').then(({ setProTrekkrTrackState }) =>
       setProTrekkrTrackState(position, track, dir === 'undo' ? before : after));
+  }
+  if (action.modulators) {
+    const { instrumentId, before, after } = action.modulators;
+    writeModulators(instrumentId, dir === 'undo' ? before : after);
   }
   if (action.cursor) restoreCursor(action.cursor);
 }

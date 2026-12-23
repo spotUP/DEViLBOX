@@ -9,7 +9,9 @@ import { applyToneVoiceOptions, staticFilterOptions, toneVoiceTypeOf } from './t
 import { voiceFilterOf, voiceSourceOf } from './toneVoiceProbe';
 import { getNormalizedVolume } from '../factories/volumeNormalization';
 import { applyInstrumentOutputLevel } from '../instrumentOutputLevel';
+import { soundsTheSame, withModulation, withModulationInBlock, withModulationInConfig } from '../modulation/modulationState';
 import { TONE_BLOCK_SYNTHS, isToneParameterSynth, toneParameterEdit } from './toneParameterPath';
+import { withShownKnobs } from '@/lib/automation/layoutLanes';
 
 /** Ramp time for smooth parameter transitions (seconds) */
 export const EFFECT_RAMP_TIME = 0.02;
@@ -572,7 +574,7 @@ export function updateComplexSynthParameters(ctx: SynthUpdateContext, instrument
   ctx.instruments.forEach((instrument, key) => {
     if (ctx.instrumentIdFromKey(key) === instrumentId) {
       if (instrument && typeof (instrument as unknown as { applyConfig?: unknown }).applyConfig === 'function') {
-        (instrument as unknown as { applyConfig: (config: unknown) => void }).applyConfig(config);
+        (instrument as unknown as { applyConfig: (config: unknown) => void }).applyConfig(withModulationInBlock(instrument, config));
       }
     }
   });
@@ -585,7 +587,7 @@ export function updateComplexSynthParameters(ctx: SynthUpdateContext, instrument
  */
 export function updateToneJsSynthInPlace(ctx: SynthUpdateContext, instrumentId: number, config: InstrumentConfig): void {
   ctx.instruments.forEach((instrument, key) => {
-    if (ctx.instrumentIdFromKey(key) === instrumentId) applyToneConfig(instrument, config);
+    if (ctx.instrumentIdFromKey(key) === instrumentId) applyToneConfig(instrument, withModulationInConfig(instrument, config));
   });
 }
 
@@ -617,7 +619,7 @@ export function applyToneConfig(instrument: unknown, config: InstrumentConfig): 
   }
 }
 
-/** What lanes and the pad stick hold on an instance, over the config it was held against. An edit to the config starts afresh. */
+/** What lanes, the pad stick and modulators hold on an instance, over the config it was held against. An edit to the sound starts afresh. */
 const heldToneValues = new WeakMap<object, { config: InstrumentConfig; live: InstrumentConfig; values: Map<string, number> }>();
 
 /**
@@ -627,26 +629,43 @@ const heldToneValues = new WeakMap<object, { config: InstrumentConfig; live: Ins
 export function holdToneParameter(
   instrument: object, config: InstrumentConfig, name: string, value: number, unit: 'normalized' | 'lane' = 'normalized',
 ): boolean {
+  return holdToneParameters(instrument, config, [[name, value]], unit);
+}
+
+/** The same for several parameters at once: the synth gets one new config. */
+export function holdToneParameters(
+  instrument: object, config: InstrumentConfig, values: ReadonlyArray<readonly [string, number]>, unit: 'normalized' | 'lane' = 'normalized',
+): boolean {
   if (!isToneParameterSynth(config.synthType)) return false;
   let held = heldToneValues.get(instrument);
-  if (held?.config !== config) heldToneValues.set(instrument, held = { config, live: config, values: new Map() });
-  if (held.values.get(name) === value) return true;
-  const edit = toneParameterEdit(held.live, name, value, unit);
-  if (!edit) return true;
-  held.values.set(name, value);
-  held.live = { ...held.live, ...edit };
-  if ('volume' in edit) applyInstrumentOutputLevel(instrument, config.synthType, edit.volume);
-  else applyToneConfig(instrument, held.live);
+  if (!held || !soundsTheSame(held.config, config)) {
+    heldToneValues.set(instrument, held = { config, live: withModulation(instrument, config), values: new Map() });
+  }
+  let edited = false;
+  for (const [name, value] of values) {
+    if (held.values.get(name) === value) continue;
+    const edit = toneParameterEdit(held.live, name, value, unit);
+    if (!edit) continue;
+    held.values.set(name, value);
+    held.live = { ...held.live, ...edit };
+    if ('volume' in edit) applyInstrumentOutputLevel(instrument, config.synthType, edit.volume);
+    else edited = true;
+  }
+  if (edited) applyToneConfig(instrument, held.live);
   return true;
 }
 
 /** Put an instance back to its stored config. */
-export function releaseToneParameters(instrument: object, config: InstrumentConfig): void {
-  if (!heldToneValues.delete(instrument)) return;
+export function releaseToneParameters(instrument: object, stored: InstrumentConfig): void {
+  const held = heldToneValues.get(instrument);
+  if (!heldToneValues.delete(instrument) || !held) return;
+  const config = withShownKnobs(stored, held.values.keys());
   // A wrapper keeps what a config leaves out, so a section the song does not store would keep the held value.
   const block = TONE_BLOCK_SYNTHS[config.synthType];
-  const stored = block && (config as unknown as Record<string, object | undefined>)[block.key];
-  applyToneConfig(instrument, stored ? { ...config, [block.key]: { ...(block.defaults as object), ...stored } } : config);
+  const section = block && (config as unknown as Record<string, object | undefined>)[block.key];
+  applyToneConfig(instrument, withModulation(
+    instrument, section ? { ...config, [block.key]: { ...(block.defaults as object), ...section } } : config,
+  ));
   applyInstrumentOutputLevel(instrument, config.synthType, config.volume);
 }
 

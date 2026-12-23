@@ -13,6 +13,10 @@ import { CurveCanvas, type ResolvedCurve } from '../curves/CurveCanvas';
 import { SELECT_WIDTH, TOGGLE_CELL, knobCellWidth, sectionFlexBasis } from './synthPanelSizing';
 import { Button } from '../../ui/Button';
 import { BADGE_ALPHA, themeHue } from '../../ui/controlColor';
+import { useKnobLanes } from '@hooks/useInstrumentModulators';
+import { KnobModulation } from '../modulation/KnobModulation';
+type ModulationTarget = NonNullable<ReturnType<ReturnType<typeof useKnobLanes>>>;
+
 interface DOMSynthPanelProps {
   layout: SynthPanelLayout;
   config: Record<string, unknown>;
@@ -93,6 +97,10 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
   }, [onChange, layout.configKey]);
 
   const getValue = (key: string): unknown => deepGet(config, resolveKey(key));
+
+  // The lane name of a knob, when macros and modulators can move it: such a knob carries a travel bar.
+  const laneAt = useKnobLanes(instrumentId);
+  const laneOf = (key: string): ModulationTarget | null => laneAt(resolveKey(key));
 
   // Get sections for current view
   const sections: SectionDescriptor[] = layout.tabs
@@ -178,6 +186,7 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
             accent={SECTION_ACCENTS[sIdx % SECTION_ACCENTS.length]}
             enclosure={enc}
             instrumentId={instrumentId}
+            laneOf={laneOf}
           />
         ))}
       </div>
@@ -195,9 +204,10 @@ interface SectionProps {
   accent: string;
   enclosure: EnclosureColors;
   instrumentId?: number;
+  laneOf: (key: string) => ModulationTarget | null;
 }
 
-const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue, updateParam, accent, enclosure, instrumentId }) => {
+const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue, updateParam, accent, enclosure, instrumentId, laneOf }) => {
   const knobs = section.controls.filter((c: ControlDescriptor) => c.type === 'knob' || c.type === 'slider');
   const switches = section.controls.filter((c: ControlDescriptor) => c.type === 'toggle' || c.type === 'switch3way');
   const selects = section.controls.filter((c: ControlDescriptor) => c.type === 'select');
@@ -258,6 +268,8 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
               value={getValue(ctrl.key)}
               onChange={(v) => updateParam(ctrl.key, v)}
               accent={accent}
+              instrumentId={instrumentId}
+              lane={ctrl.type === 'knob' ? laneOf(ctrl.key) : null}
             />
           ))}
         </div>
@@ -309,9 +321,12 @@ interface ControlProps {
   value: unknown;
   onChange: (v: unknown) => void;
   accent: string;
+  instrumentId?: number;
+  /** Lane and name of a knob that macros and modulators can move. */
+  lane?: ModulationTarget | null;
 }
 
-const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, accent }) => {
+const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, accent, instrumentId, lane }) => {
   switch (descriptor.type) {
     case 'knob': {
       const numVal = typeof value === 'number' ? value : (descriptor.defaultValue ?? 0.5);
@@ -327,6 +342,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
             color={descriptor.color ?? accent}
             formatValue={descriptor.formatValue}
           />
+          {lane && instrumentId !== undefined && <KnobModulation instrumentId={instrumentId} parameter={lane.parameter} name={lane.name} />}
         </div>
       );
     }

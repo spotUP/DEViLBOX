@@ -12,3 +12,4 @@ export * from './furnace';
 export * from './exotic';
 export * from './drums';
 export * from './defaults';
+export * from './modulators';
