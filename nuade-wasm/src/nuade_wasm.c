@@ -77,6 +77,8 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/dariuszendeh.h"
 #include "nuade/players/fredgray.h"
 #include "nuade/players/fcbsi.h"
+/* the readers of the step table and the pattern stream are not in the public header */
+#include "../../third-party/nuade/players/suntronic/sun_internal.h"
 
 #define NW_MAX_VOICES 64
 #define NW_SNAPSHOT_MAX_VOICES 32
@@ -1004,4 +1006,114 @@ EMSCRIPTEN_KEEPALIVE int nw_fcbsi_walk(const uint8_t *data, int len, int maxTick
   nuade_mixer_destroy(mix);
   fcbsi_destroy(p);
   return n;
+}
+
+/**
+ * SunTronic raw rips (generations A, B, C): the score as the replayer reads it. The player runs until a step comes back,
+ * so the play order, row times and pitches are its own; the pattern bytes go through its own reader (sun_read_item).
+ * out[0] generation (0 A, 1 B, 2 C), [1] rows played, [2] row the song loops to (-1: maxTicks came first), [3] steps,
+ * [4] periods, [5] items, [6] instruments, [7] ticks traced. Then, in this order:
+ *   rows:        tick, index into steps, row in the step
+ *   steps:       step number in the song's table, then per voice the transpose
+ *   periods:     the module's period table, one per note index (note byte complemented)
+ *   items:       index into steps, voice, row, kind (SunItemKind), file offset (-1: not in the file), value, 2 arguments
+ *   instruments: file offset (-1 none), length, loop start, loop length
+ *   ticks:       per voice pitch (index in the high byte), period, instrument (-1 none), pitch slide per tick
+ * Returns the longs written, -1 when the module is refused or `cap` is too small.
+ */
+#define NW_SUN_MAX_STEPS 256
+EMSCRIPTEN_KEEPALIVE int nw_sun_walk(const uint8_t *data, int len, int maxTicks, int32_t *out, int cap) {
+  if (!data || len <= 0 || !out || cap < 8 || maxTicks <= 0) return -1;
+  SunPlayer *p = sun_create(data, (size_t)len).player;
+  if (!p) return -1;
+  NuadeVoices *mix = nuade_mixer_create(SUN_VOICES, SUN_VOICES, false);
+  int32_t *trace = malloc((size_t)maxTicks * SUN_VOICES * 4 * sizeof(int32_t));
+  int result = -1;
+  if (!mix || !trace || !sun_start(p, mix)) goto done;
+
+  const SunMemory *mem = &p->module.memory;
+  const SunGen gen = p->module.build->gen;
+  int n = 8, rows = 0, loop = -1, steps = 0, ticks = 0, step = -1;
+  int number[NW_SUN_MAX_STEPS], first_row[NW_SUN_MAX_STEPS];
+  /* generation C starts on a step number of its own that plays step 0's patterns (reset_song) */
+  const uint16_t lead_in = gen == SunGen_C ? p->step_index : 0xffff;
+  for (; ticks < maxTicks; ticks++) {
+    sun_tick(p, mix);
+    if (p->tick_count == 0) {
+      if (p->row_count == 0) {
+        for (step = 0; step < steps && number[step] != p->step_index; step++) {}
+        if (step < steps) { loop = first_row[step]; break; }
+        if (steps == NW_SUN_MAX_STEPS) goto done;
+        number[steps] = p->step_index; first_row[steps] = rows; steps++;
+      }
+      if (n + 3 > cap) goto done;
+      out[n++] = ticks; out[n++] = step; out[n++] = p->row_count;
+      rows++;
+    }
+    for (int v = 0; v < SUN_VOICES; v++) {
+      const SunVoice *sv = &p->voices[v];
+      int32_t *t = trace + (ticks * SUN_VOICES + v) * 4;
+      t[0] = sv->pitch; t[1] = sv->period; t[2] = sv->instrument; t[3] = sv->pitch_slide;
+    }
+  }
+
+  SunStep table[NW_SUN_MAX_STEPS];
+  if (n + steps * (1 + SUN_VOICES) > cap) goto done;
+  for (int s = 0; s < steps; s++) {
+    bool end = false;
+    const int index = number[s] == lead_in ? 0 : number[s];
+    table[s] = sun_module_step(&p->module, (uint32_t)index, &end);
+    out[n++] = index;
+    for (int v = 0; v < SUN_VOICES; v++) out[n++] = table[s].transpose[v];
+  }
+
+  /* The table rises to its last entry; what follows it in memory is other data. */
+  const uint32_t periods_at = p->module.vars + p->module.build->period_table;
+  int periods = 0;
+  for (int last = 0; periods < 0x80; periods++) {
+    const int period = sun_mem_u16(mem, periods_at + 2 * (uint32_t)periods);
+    if (period <= last) break;
+    if (n >= cap) goto done;
+    out[n++] = last = period;
+  }
+
+  int items = 0;
+  for (int s = 0; s < steps; s++) for (int v = 0; v < SUN_VOICES; v++) {
+    uint32_t at = table[s].pattern[v];
+    for (int row = 0; row < SUN_ROWS_PER_STEP;) {
+      const uint32_t start = at;
+      const SunItem item = sun_read_item(mem, gen, &at);
+      if (n + 8 > cap || at - table[s].pattern[v] > SUN_ROWS_PER_STEP * SUN_MAX_ROW_BYTES) goto done;
+      int32_t *o = out + n;
+      o[0] = s; o[1] = v; o[2] = row; o[3] = (int32_t)item.kind;
+      o[4] = start >= SUN_MODULE_BASE && at - SUN_MODULE_BASE <= (uint32_t)len ? (int32_t)(start - SUN_MODULE_BASE) : -1;
+      o[5] = item.value; o[6] = item.args[0]; o[7] = item.args[1];
+      n += 8; items++;
+      if (item.kind == SunItem_RowEnd) row++;
+    }
+  }
+
+  const int instruments = (int)sun_instrument_count(p);
+  if (n + instruments * 4 + ticks * SUN_VOICES * 4 > cap) goto done;
+  for (int i = 0; i < instruments; i++) {
+    const int8_t *pcm;
+    uint32_t frames, loop_start, loop_frames;
+    const bool has = sun_instrument_pcm(p, (uint32_t)i, &pcm, &frames, &loop_start, &loop_frames);
+    const ptrdiff_t at = has ? (const uint8_t *)pcm - mem->bytes : -1;
+    const bool inside = has && at >= 0 && at + (ptrdiff_t)frames <= len;
+    out[n++] = inside ? (int32_t)at : -1;
+    out[n++] = inside ? (int32_t)frames : 0;
+    out[n++] = inside ? (int32_t)loop_start : 0;
+    out[n++] = inside ? (int32_t)loop_frames : 0;
+  }
+  memcpy(out + n, trace, (size_t)ticks * SUN_VOICES * 4 * sizeof(int32_t));
+  n += ticks * SUN_VOICES * 4;
+  out[0] = (int32_t)gen; out[1] = rows; out[2] = loop; out[3] = steps;
+  out[4] = periods; out[5] = items; out[6] = instruments; out[7] = ticks;
+  result = n;
+done:
+  free(trace);
+  if (mix) nuade_mixer_destroy(mix);
+  sun_destroy(p);
+  return result;
 }

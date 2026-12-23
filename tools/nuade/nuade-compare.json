@@ -1,7 +1,7 @@
 {
  "version": 1,
  "instrument": {
-  "wasm": "b23f8718d26a",
+  "wasm": "febd946fe4ab",
   "known_good": {
    "song": "public/data/songs/bp-soundmon-3/antidust.bp3",
    "correlation": 0.9739032057230175,
@@ -4162,12 +4162,12 @@
    "voices": 4,
    "player": "fcbsi",
    "uadeRms": 0.06727097882980117,
-   "swapMs": 137.81966699999998,
+   "swapMs": 134.73183399999994,
    "format": "fcbsi",
    "song": "public/data/songs/future-composer-bsi/newtek.bsi",
    "songPass": false,
-   "sha": "b7d0f9e894d1b23f8718d26anoown",
-   "ms": 442
+   "sha": "b7d0f9e894d1febd946fe4abnoown",
+   "ms": 420
   }
  ]
 }

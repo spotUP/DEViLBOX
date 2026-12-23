@@ -24,7 +24,7 @@ import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { parseSunTronicFile, isSunTronicFormat, isSunTronicRawRip } from '../SunTronicParser';
+import { parseSunTronicFile, parseSunTronicSong, isSunTronicFormat, isSunTronicRawRip } from '../SunTronicParser';
 import { isSunTronicV13Format, parseSunTronicV13Score, decodeSunSynthInstrument } from '../SunTronicV13';
 
 const CORPUS = join(process.cwd(), 'public/data/songs/suntronic');
@@ -258,13 +258,13 @@ describe('SunTronic V1.3 score decode (Delirium hunk executables)', () => {
 });
 
 describe('SunTronic raw rips (early replayer generations)', () => {
-  const dir = join(process.cwd(), 'public/data/songs/suntronic');
-  for (const name of ['msx-cracktro 2.sun', 'msx-cracktro.sun', 'msx-intro.sun', 'shades.sun', 'shades2.sun']) {
-    it(`${name}: no decoded score, so the song says so instead of showing an empty grid as data`, () => {
-      const data = readFileSync(join(dir, name));
-      const song = parseSunTronicFile(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer, name);
-      expect(song.gridUnmatchedReason).toMatch(/not decoded/);
-      expect(song.patterns.every((p) => p.channels.every((c) => c.rows.every((r) => r.note === 0)))).toBe(true);
-    });
-  }
+  // The five songs' own grids are proven in src/engine/__tests__/sunTronicRawTickExactUade.test.ts.
+  it('a rip whose replayer the decoder does not know says so instead of showing an empty grid as data', async () => {
+    const data = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/suntronic/shades.sun')));
+    data[0x20] ^= 0xff;
+    const song = await parseSunTronicSong(data.slice().buffer as ArrayBuffer, 'changed.sun');
+    expect(song.gridUnmatchedReason).toMatch(/no pattern data is shown/);
+    expect(song.uadePatternLayout).toBeUndefined();
+    expect(song.patterns.every((p) => p.channels.every((c) => c.rows.every((r) => r.note === 0)))).toBe(true);
+  });
 });

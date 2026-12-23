@@ -2776,7 +2776,7 @@ export async function tryRouteFormat(
   const suntronicByExt = matchesExt(filename, ['sun', 'tsm', 'src', 'pc']);
   const suntronicByHeader = !suntronicByExt && isSunTronicV13Format(new Uint8Array(buffer));
   if (suntronicByExt || suntronicByHeader) {
-    const { isSunTronicFormat, parseSunTronicFile } = await import('@lib/import/formats/SunTronicParser');
+    const { isSunTronicFormat, parseSunTronicFile, parseSunTronicSong } = await import('@lib/import/formats/SunTronicParser');
     const sunTunes = isSunTronicV13Format(new Uint8Array(buffer)) ? await chooseFileSubsong(fileSubsongFormatByKey('suntronic')!, buffer, originalFileName, requestedSubsong) : undefined;
     // Native browser playback (Gate B.2): only for V1.3 "Delirium" score
     // executables (the byte-exact native player supports these; raw .sun/.tsm
@@ -2807,7 +2807,7 @@ export async function tryRouteFormat(
     }
     return withNativeThenUADE('suntronic', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
-        if (isSunTronicFormat(buf)) return parseSunTronicFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, companionFiles, sunTunes);
+        if (isSunTronicFormat(buf)) return parseSunTronicSong(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, companionFiles, sunTunes);
         return null;
       },
       'SunTronicParser', { injectUADE: true });

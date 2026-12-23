@@ -45,6 +45,7 @@ import {
   parseSunTronicV13Score,
 } from '@/lib/import/formats/SunTronicV13';
 import { parseSunTronicFile } from '@/lib/import/formats/SunTronicParser';
+import { patchModuleByLayout } from './layoutPatch';
 import { applySunNoteEdit } from '@/lib/import/formats/sunReproject';
 import { patchSunGroup, type SunGroupEdit } from '@/lib/import/formats/sunGroupCodec';
 import type { SunTronicNativeData } from '@/lib/import/formats/sunNativeData';
@@ -452,6 +453,12 @@ function writeSunPositions(data: Uint8Array, native: SunTronicNativeData): Uint8
 export function exportAsSunTronic(song: TrackerSong): NativeExportResult {
   const layout = song.uadeVariableLayout;
   const editable = song.uadeEditableFileData;
+
+  // A raw rip (sunRawGrid.ts): its cells are written over the module's own bytes.
+  const raw = song.uadePatternLayout;
+  if (raw?.formatId === 'sunTronic' && editable) {
+    return { data: patchModuleByLayout(editable, raw, song.patterns).bytes, filename: `${sanitizeBaseName(song)}.sun`, warnings: [] };
+  }
 
   // No sunTronic layout / no original bytes → author a new module from the wrap.
   if (!layout || layout.formatId !== 'sunTronic' || !editable ||

@@ -41,6 +41,9 @@ import { walkSunTronic, sunWalkClockSkew, type SunSongWalk } from '@/engine/sunt
 import type { SunWalkGroup } from '@/engine/suntronic/SunTronicPlayer';
 import { fileSubsongsField, type FileSubsongs } from '@/lib/import/fileSubsongs';
 import { timeOrderPositions } from '@/lib/tracker/orderWalk';
+import { sunWalkIn } from '@/engine/nuade/nuadeSunWalk';
+import { nuadeImportModule } from '@/engine/nuade/nuadeProbe';
+import { sunRawGrid } from './sunRawGrid';
 
 // ── Binary helpers ──────────────────────────────────────────────────────────
 
@@ -425,16 +428,10 @@ export function parseSunTronicFile(
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
-    // NO uadePatternLayout: a raw rip is a compiled 68k player with no
-    // on-disk score structure to decode — the grid above is an empty
-    // placeholder and UADE handles the audio. A fake offset-0 MOD-cell
-    // layout would only game the round-trip ratchet (carrier over garbage),
-    // which the honesty rule forbids. Editable score lives on the V1.3 path.
-    // An empty editable grid over a playing song is itself a false statement, so
-    // the song opens in the scope view with the reason (grammar for these
-    // generations: thoughts/shared/research/suntronic-true-pattern-data-2026-12-18.md).
-    gridUnmatchedReason:
-      'this SunTronic file is a raw rip of an early replayer generation; its score is not decoded yet, so no pattern data is shown',
+    // The score is read by nuade's replayer port in WASM (parseSunTronicSong). Until then, and for a rip that port or
+    // the grid check refuses, the grid is empty, and an empty editable grid over a playing song is a false statement:
+    // the song opens in the scope view with the reason.
+    gridUnmatchedReason: sunRawReason('its replayer build is not one the decoder knows'),
   };
 
   // Smoke validation
@@ -442,6 +439,31 @@ export function parseSunTronicFile(
   if (song.instruments.length === 0) console.warn('[SunTronic] no instruments extracted');
 
   return song;
+}
+
+const sunRawReason = (why: string): string =>
+  `this SunTronic file is a raw rip of an early replayer generation; ${why}, so no pattern data is shown`;
+
+/**
+ * Any SunTronic module. A raw rip gets its patterns from nuade's port of its replayer; one that port does not know, or
+ * whose grid does not come out as the replayer plays it, keeps the empty grid and says why.
+ */
+export async function parseSunTronicSong(
+  buffer: ArrayBuffer,
+  filename: string,
+  companionFiles?: Map<string, ArrayBuffer>,
+  tunes?: FileSubsongs,
+): Promise<TrackerSong> {
+  const song = parseSunTronicFile(buffer, filename, companionFiles, tunes);
+  const bytes = new Uint8Array(buffer);
+  if (!isSunTronicRawRip(bytes)) return song;
+  const walk = sunWalkIn(await nuadeImportModule(), bytes);
+  if (!walk) return song;
+  try {
+    return { ...song, ...sunRawGrid(walk, bytes, filename), gridUnmatchedReason: undefined };
+  } catch (err) {
+    return { ...song, gridUnmatchedReason: sunRawReason(err instanceof Error ? err.message : String(err)) };
+  }
 }
 
 // ── SunTronic V1.3 (Delirium generation) ───────────────────────────────────

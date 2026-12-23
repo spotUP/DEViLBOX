@@ -2547,7 +2547,7 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     extRegex: /\.(sun|tsm|src|pc)$/i,
     prefixes: ['tsm.'],
     prefKey: 'suntronic',
-    nativeParser: { module: '@lib/import/formats/SunTronicParser', parseFn: 'parseSunTronicFile', detectFn: 'isSunTronicFormat' },
+    nativeParser: { module: '@lib/import/formats/SunTronicParser', parseFn: 'parseSunTronicSong', detectFn: 'isSunTronicFormat' },
     uadeFallback: true,
   },
 

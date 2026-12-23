@@ -20,7 +20,7 @@ export interface EditorModeSongFields extends GridMatchFields {
 export function editorModeOfSong(song: EditorModeSongFields): EditorMode {
   if (song.furnaceNative) return 'furnace';
   if (song.hivelyNative) return 'hively';
-  // sunTronicNative is built only by parseSunTronicV13File, so non-V1.3 SunTronic stays play-only.
+  // sunTronicNative is built only by parseSunTronicV13File, so a raw rip opens in the tracker grid.
   if (song.sunTronicNative) return 'suntronic';
   if (song.klysNative) return 'klystrack';
   if (song.tfmxNative) return 'tfmx';
