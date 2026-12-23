@@ -287,7 +287,7 @@ export async function parseFredEditorFile(
     if (sample.type === 1) {
       // PWM synth instrument — FredSynth
       instr = {
-        id: instId, name: `${name} (PWM)`, type: 'synth' as const, synthType: 'FredSynth' as const,
+        id: instId, name, type: 'synth' as const, synthType: 'FredSynth' as const,
         fred: fredConfigOf(sample), effects: [],
         // 0 dB: fred_synth.c already renders at the replayer's per-voice level.
         volume: 0, pan: 0,
@@ -295,8 +295,8 @@ export async function parseFredEditorFile(
     } else if (sample.type === 2) {
       // Wavetable blend — Sampler approximation with the PCM data if available
       instr = pcm
-        ? createSamplerInstrument(instId, `${name} (Blend)`, pcm, Math.min(64, sample.envelopeVol || 64), pcmRate, 0, 0)
-        : makePlaceholderInstrument(instId, `${name} (Blend)`);
+        ? createSamplerInstrument(instId, name, pcm, Math.min(64, sample.envelopeVol || 64), pcmRate, 0, 0)
+        : makePlaceholderInstrument(instId, name);
     } else if (sample.type === 0 && pcm) {
       const loop = sample.loopPtr > 0;
       instr = createSamplerInstrument(instId, name, pcm, Math.min(64, sample.envelopeVol || 64), pcmRate,
@@ -310,7 +310,7 @@ export async function parseFredEditorFile(
     instr.uadeChipRam = chipRam;
     instruments.push(instr);
   });
-  if (instruments.length === 0) instruments.push(makePlaceholderInstrument(1, 'Default'));
+  if (instruments.length === 0) instruments.push(makePlaceholderInstrument(1, ''));
 
   // ── Grid: every voice's line on one timeline, cut into 64-row patterns ──
   const walk = walkFredSong(module, song);

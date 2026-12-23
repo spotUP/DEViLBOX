@@ -483,7 +483,7 @@ export async function parseCheeseCutterFile(
   if (instruments.length === 0) {
     instruments.push({
       id: 1,
-      name: 'Default',
+      name: '',
       type: 'synth',
       synthType: 'C64SID',
     } as unknown as InstrumentConfig);

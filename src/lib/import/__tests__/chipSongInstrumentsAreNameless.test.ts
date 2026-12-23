@@ -56,6 +56,9 @@ describe('instruments the file does not name are nameless', () => {
     'studio-pixel---piyopiyo/obj0176-1.pmd',
     "digital-sonix-and-chrome/dragon'sbreath_fanfares.dsc",
     "sound-master/rackney'sisland 4.sm",
+    'tfmx/mdat.acieed1',
+    'fredmon/fireworks ii.fred',
+    'fredmon/rebels.fred',
   ])('%s', async (path) => {
     const song = await parseModuleToSong(new File([new Uint8Array(readFileSync(join(SONGS, path)))], basename(path)));
     expect(song.instruments.length).toBeGreaterThan(0);

@@ -201,8 +201,6 @@ export interface TFMXMacro {
   length: number;
   /** Decoded command list (terminated by 0x07 Stop or end-of-data) */
   commands: TFMXMacroCommand[];
-  /** Optional human-readable name (synthesized — TFMX files don't store macro names) */
-  name?: string;
 }
 
 // ── Native Data ──────────────────────────────────────────────────────────────

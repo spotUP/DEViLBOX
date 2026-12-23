@@ -184,7 +184,6 @@ function decodeTFMXMacro(buf: Uint8Array, macroOffset: number, macroIndex: numbe
     fileOffset: macroOffset,
     length: commands.length,
     commands,
-    name: `Macro ${macroIndex + 1}`,
   };
 }
 
@@ -1278,7 +1277,7 @@ export function parseTFMXFile(
 
     instruments.push({
       id: i + 1,
-      name: `Macro ${i + 1}`,
+      name: '',
       type: 'synth' as const,
       synthType: 'TFMXSynth' as const,
       tfmx: tfmxConfig,
