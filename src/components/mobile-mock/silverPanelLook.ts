@@ -76,7 +76,7 @@ export function silverCaseLayoutCss(night: boolean): string {
   const DESK = `${ROOT} :is(#root .h-screen.w-screen,[data-tracker-case],[data-dj-view],[data-dock-frame=drumpad])`;
   const ring = night ? '#000' : '#0b0a0d';
   // A docked panel sits in two `display:contents` wrappers; a closed one (`data-open=false`) has no width.
-  const HOME = `${ROOT} [data-order-host] [data-dock-panel]>:not([data-open=false])`;
+  const HOME = `${ROOT} [data-order-host] [data-dock-panel]>:not([data-open=false],[data-dock-buttons])`;
   return `/* Separate cases on the desk (silverCaseLayoutCss). */
 /* !important: the whole-app look paints the metal on these same elements, later in the sheet. */
 ${DESK}{background:${desk(night)}!important}

@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Star, X, ChevronRight } from 'lucide-react';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useSidePanelResize } from '@hooks/useSidePanelResize';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -311,6 +312,7 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
           <div className="text-xs text-text-muted whitespace-nowrap">
             {filtered.length} presets
           </div>
+          <PanelBarButtons />
           <button
             onClick={onClose}
             className="p-1.5 rounded hover:bg-dark-bgHover text-text-muted hover:text-text-primary transition-colors"

@@ -27,7 +27,7 @@ import { useProjectStore } from '@stores/useProjectStore';
 import { useTabsStore } from '@stores/useTabsStore';
 import { AgentControlSign } from './AgentControlSign';
 import { MainMenu } from './MainMenu';
-import { useMoreControls } from '@components/ui/CalmLayout';
+import { useCalmLayout, useMoreControls } from '@components/ui/CalmLayout';
 import { useQuietTextColor } from './quietText';
 import { useThemeStore, exclusiveThemeActive } from '@stores/useThemeStore';
 import { ServerStatusBadges } from './ServerStatusBadges';
@@ -88,6 +88,7 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
   const showSongTabs = n.activeView !== 'dj' && n.activeView !== 'vj' && !editorFullscreen;
   // Modern Dark only: the secondary buttons sit behind one More button.
   const more = useMoreControls('md', 'ghost');
+  const calm = useCalmLayout();
   // "Quiet line": the bar sits on the page colour, only Menu has a fill, all other text rests in the inactive colour.
   const quietText = useQuietTextColor();
   const rest = 'text-[color:var(--quiet-text)]';
@@ -335,7 +336,8 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
       </nav>
 
       {/* Tab Bar — hidden in DJ/VJ views and editor fullscreen */}
-      {showSongTabs && <div data-song-tabs className="flex items-center px-3 py-1 border-b border-dark-border bg-dark-bgTertiary">
+      {/* Calmer Modern Dark: no strip under the tabs, they stand on the row's bottom line and the active one has the panel's colour. */}
+      {showSongTabs && <div data-song-tabs className={`flex items-center px-3 ${calm ? 'pt-1' : 'py-1'} border-b border-dark-border bg-dark-bgTertiary`}>
         <div className="flex-shrink-0 mr-2"><MainMenu /></div>
         {/* Tabs */}
         {/* scrollbar-hidden: the active tab's -mb-px overflows by 1px, which drew a vertical scrollbar beside the tab */}
@@ -350,8 +352,8 @@ const NavBarComponent: React.FC<{ showAgentSign?: boolean }> = ({ showAgentSign 
                 group flex items-center gap-2 px-3 py-1.5 rounded-t-md text-sm font-medium
                 transition-all duration-150 flex-shrink-0
                 ${n.activeTabId === tab.id
-                  ? 'bg-dark-bg text-text-primary border-t border-x border-dark-border -mb-px'
-                  : 'bg-dark-bgSecondary text-text-secondary hover:text-text-primary hover:bg-dark-bg/50'
+                  ? `${calm ? 'bg-dark-bgSecondary' : 'bg-dark-bg'} text-text-primary border-t border-x border-dark-border -mb-px`
+                  : `${calm ? 'bg-dark-bg hover:bg-dark-bgHover' : 'bg-dark-bgSecondary hover:bg-dark-bg/50'} text-text-secondary hover:text-text-primary`
                 }
               `}
             >

@@ -23,6 +23,7 @@ import { DJ_ONE_SHOT_PRESETS } from '@constants/djOneShotPresets';
 import { PAD_INSTRUMENT_BASE } from '@/types/drumpad';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { X, Trash2, Play } from 'lucide-react';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 
 // Legacy DJ FX oneshot actions that duplicate the DubSiren synth.
 // When a pad is opened that still uses one of these, auto-upgrade it to a
@@ -189,6 +190,8 @@ export const PadEditor: React.FC<PadEditorProps> = ({ padId, onClose, initialSho
             </button>
           )}
         </div>
+        <div className="flex-1" />
+        <PanelBarButtons />
         {onClose && (
           <button
             onClick={onClose}

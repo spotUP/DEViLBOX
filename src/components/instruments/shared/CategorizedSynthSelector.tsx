@@ -306,6 +306,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
       <div
         key={synth.name}
         data-synth-type={synth.type}
+        data-synth-card={isSelected ? undefined : ''}
         onClick={() => handleSelectSynth(synth.type)}
         title={synthLock.disabledReason(synth.type) || undefined}
         aria-disabled={!synthLock.isAllowed(synth.type)}
@@ -403,6 +404,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
               <Button variant="default" size="sm"
                 key={synth.name}
                 data-synth-type={synth.type}
+                data-synth-card={isSelected ? undefined : ''}
                 onClick={() => handleSelectSynth(synth.type)}
                 disabled={!synthLock.isAllowed(synth.type)}
                 title={synthLock.disabledReason(synth.type) || undefined}
@@ -447,7 +449,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
       className="space-y-4 max-h-full overflow-y-auto overflow-x-hidden"
     >
       {/* Search and Filter Header */}
-      <div className="space-y-3 sticky top-0 bg-dark-bg pb-3 z-10">
+      <div data-synth-browser-ground className="space-y-3 sticky top-0 bg-dark-bg pb-3 z-10">
         {/* Search bar */}
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />

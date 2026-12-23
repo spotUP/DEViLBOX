@@ -21,9 +21,9 @@ import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor
 import type { MainView } from '@stores/uiViews';
 import { FloatLayer } from './FloatLayer';
 import { setPanelPoppedOut, useDockLayoutStore } from '@stores/useDockLayoutStore';
-import { DOCK_PANELS, type DockPanelId } from '@/lib/layout/dockPanels';
+import { DOCK_PANELS, homeButtons, type DockPanelId } from '@/lib/layout/dockPanels';
 import { PopOutWindow } from '@components/ui/PopOutWindow';
-import { DockHostContext, dockSlotKey, useDockHost, type DockHostApi } from './dockHostContext';
+import { DockHostContext, PanelControlsContext, dockSlotKey, useDockHost, type DockHostApi, type PanelControls } from './dockHostContext';
 import { applyDockDrop, dockCollision, dockKeyboardCoordinates } from './dockDrag';
 import { HomeDropTarget, PanelHeader } from './PanelHeader';
 
@@ -156,13 +156,30 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, hom
 
   // Pop out remembers where the panel was (placement.from); closing the popup puts it back (home when that is gone).
   const popOut = useCallback(() => {
-    // Largest child: at home the first child is the zero-size grip anchor, not the panel.
+    // Largest child: the first child is the window buttons, not the panel.
     const rects = Array.from(node.children).map((k) => k.getBoundingClientRect());
     const w = Math.max(0, ...rects.map((r) => r.width));
     const h = Math.max(0, ...rects.map((r) => r.height));
     setPanelPoppedOut(id, true, { w: w || 640, h: h || 480 });
   }, [id, node]);
   const popBack = useCallback(() => setPanelPoppedOut(id, false), [id]);
+
+  // A panel whose own title bar draws the window buttons (PanelBarButtons) claims them: no second group at home.
+  const [claims, setClaims] = useState(0);
+  const claim = useCallback(() => {
+    setClaims((n) => n + 1);
+    return () => setClaims((n) => n - 1);
+  }, []);
+  const onPopOut = placement?.kind !== 'popout' ? popOut : undefined;
+  const onHide = onClose ? undefined : hide;
+  // Memoised: a context value, a new object would re-render every consumer in the panel.
+  const controls = useMemo<PanelControls>(() => ({ id, moved, onPopOut, onHide, claim }), [id, moved, onPopOut, onHide, claim]);
+
+  // A strip at home is a row (buttons at its left edge, then the panel); everywhere else the node has no box.
+  const leftGroup = !moved && homeButtons(id) === 'left';
+  useLayoutEffect(() => {
+    node.className = leftGroup ? 'flex shrink-0 min-w-0 [&>:last-child]:flex-1 [&>:last-child]:min-w-0' : 'contents';
+  }, [node, leftGroup]);
 
   return (
     <>
@@ -174,7 +191,13 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, hom
       <div ref={homeRefCallback} className="contents" data-dock-home={id} />
       <HomeDropTarget id={id} moved={moved} />
       {/* Header first, children second: the children keep their position, so switching header kind never remounts them. */}
-      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} onPopOut={placement?.kind !== 'popout' ? popOut : undefined} onClose={moved ? onClose : undefined} onHide={onClose ? undefined : hide} />{children}</>, node)}
+      {createPortal(
+        <PanelControlsContext.Provider value={controls}>
+          <PanelHeader id={id} moved={moved} claimed={claims > 0} onHome={goHome} onPopOut={onPopOut} onClose={moved ? onClose : undefined} onHide={onHide} />
+          {children}
+        </PanelControlsContext.Provider>,
+        node,
+      )}
     </>
   );
 };

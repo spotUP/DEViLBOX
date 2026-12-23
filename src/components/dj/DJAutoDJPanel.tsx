@@ -16,6 +16,7 @@ import { enableAutoDJ, disableAutoDJ, skipAutoDJ, pauseAutoDJ, resumeAutoDJ, pla
 import { analyzePlaylist, trackAnalysisOutdated, trackNeedsAnalysis, type AnalysisProgress, type ModlandFixCandidate } from '@/engine/dj/DJPlaylistAnalyzer';
 import { Modal } from '@/components/ui/Modal';
 import { ModalHeader } from '@/components/ui/ModalHeader';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { Button } from '@/components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Toggle } from '@components/controls/Toggle';
@@ -238,6 +239,8 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
           <span className="text-xs text-text-primary font-bold uppercase tracking-wider">Auto DJ</span>
           <span className="text-text-muted">{STATUS_LABELS[status]}</span>
         </div>
+        <div className="flex-1" />
+        <PanelBarButtons />
         {onClose && (
           <Button variant="icon" size="icon" onClick={onClose} title="Close" aria-label="Close">
             <X size={14} />

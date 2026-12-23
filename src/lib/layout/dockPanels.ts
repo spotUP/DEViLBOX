@@ -93,6 +93,24 @@ export function dockPanelsOfView(view: MainView): DockPanelId[] {
   return (Object.keys(DOCK_PANELS) as DockPanelId[]).filter((id) => DOCK_PANELS[id].view === view);
 }
 
+/**
+ * Where the move, pop out and hide buttons of a panel at home sit (PanelHeader). Always in flow, never over content.
+ *   left    a fixed-width group at the strip's left edge: costs no height, lines up across strips
+ *   column  stacked icons, 20 px wide, at the side panel's left edge: costs no height
+ *   row     a 20 px row above the panel
+ * `left` wraps the panel in a row box, so only strips with ONE root element that sizes itself are listed. The order
+ * matrices draw a canvas at the width their view measured and the GoatTracker panels are a resize handle plus a
+ * panel, so those keep the row. Side panels are several flex items of their row (resize handle, reveal), which no
+ * box can wrap without taking over their width: they get the column.
+ */
+export type HomeButtons = 'left' | 'column' | 'row';
+const LEFT_GROUP: ReadonlySet<string> = new Set<DockPanelId>(['instrument-knobs', 'scopes', 'chop', 'dub-deck', 'dj-waveforms']);
+
+export function homeButtons(id: DockPanelId): HomeButtons {
+  if (LEFT_GROUP.has(id)) return 'left';
+  return isZoneAllowed(id, 'left') ? 'column' : 'row';
+}
+
 export function isZoneAllowed(id: DockPanelId, zone: DockZone): boolean {
   return (DOCK_PANELS[id].zones as readonly DockZone[]).includes(zone);
 }

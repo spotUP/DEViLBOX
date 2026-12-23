@@ -326,9 +326,22 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
     font-size: 10px;
   }
 
-  /* A left-aligned button is a list row: it may hold two lines, so no fixed height. */
-  .btn.text-left {
+  /* A left-aligned button is a list row: it may hold two lines, so no fixed height. Every variant: a ghost
+     row has the class .btn-ghost, not .btn, and was cut to the 20px of .btn-sm. */
+  .btn.text-left,
+  .btn-primary.text-left,
+  .btn-ghost.text-left,
+  .btn-danger.text-left {
     height: auto;
+  }
+
+  /* The old fixed height stays as the least height there, so a one-line row keeps its size. */
+  :is(.btn-primary, .btn-ghost, .btn-danger).text-left {
+    min-height: 24px;
+  }
+
+  :is(.btn-primary, .btn-ghost, .btn-danger).btn-sm.text-left {
+    min-height: 20px;
   }
 
   .btn-md {
@@ -2032,9 +2045,10 @@ pre.font-mono, code.font-mono, kbd.font-mono, samp.font-mono, textarea.font-mono
   min-height: 0 !important;
 }
 
-/* Calmer Modern Dark: the bar on the base surface (groups sit one step up, controls one more), and larger buttons. */
-.ft2-toolbar.ft2-toolbar-calm {
-  background: var(--color-bg);
+/* Calmer Modern Dark: the bar is one lighter surface (the toolbar's own secondary colour), its groups have no box
+   and are told apart by a wider gap; value inputs stay darker. Larger buttons. */
+.ft2-toolbar.ft2-toolbar-calm .ft2-toolbar-row {
+  column-gap: 16px;
 }
 
 .ft2-toolbar.ft2-toolbar-calm .btn-sm {
@@ -2447,6 +2461,16 @@ html[data-theme="modern-light"]:not([data-format-device], [data-format-treatment
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+}
+
+/* Synth cards of the synth browser (Add Instrument, Built-in; Browse Synth Types) in Modern Dark: each card is a
+   darker surface on the lighter dialog. Format looks and the 303 themes keep their own grounds. */
+html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [data-silver-look]) [data-synth-card] {
+  background-color: var(--color-bg);
+}
+
+html[data-theme="modern"]:not([data-format-device], [data-format-treatments], [data-silver-look]) [data-synth-browser-ground] {
+  background-color: var(--color-bg-secondary);
 }
 
 /* Responsive two-column control modules when instrument panel is wide (Studio canvas view).

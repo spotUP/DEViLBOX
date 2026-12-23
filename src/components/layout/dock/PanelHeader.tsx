@@ -1,19 +1,21 @@
 /**
- * The grip a dockable panel is dragged by (plan thoughts/shared/plans/2026-12-15-panel-docking.md, section 3).
+ * The window buttons of a dockable panel: move (the grip it is dragged by), pop out, hide
+ * (plan thoughts/shared/plans/2026-12-15-panel-docking.md, section 3).
  *
- * Home placement: a zero-size anchor before the panel with the grip on the panel's top-left corner, shown only
- * while the pointer is over the panel or the grip (or the grip has keyboard focus), so the default layout stays
- * as dense as today. Moved placement: a slim header row (grip, title, "Return to its home place") that is always
- * shown (owner decision 6).
+ * Always shown and always in flow, never over the panel's content and never on hover (owner 2026-12-23: the
+ * floating hover version did not work). Home placement: one group whose shape follows `homeButtons` in the dock
+ * table; a panel with its own title bar renders `PanelBarButtons` in that bar and then gets no second group.
+ * Moved placement: a slim header row (grip, title, "Return to its home place").
  *
  * Keyboard: focus the grip, Space picks the panel up, arrow keys cycle the drop targets, Space drops, Escape cancels.
  */
-import React from 'react';
+import React, { useContext, useLayoutEffect } from 'react';
 import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core';
 import { EyeOff, ExternalLink, GripVertical, House, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import type { DockPanelId } from '@/lib/layout/dockPanels';
-import { DOCK_PANELS } from '@/lib/layout/dockPanels';
+import { DOCK_PANELS, homeButtons, type HomeButtons } from '@/lib/layout/dockPanels';
+import { PanelControlsContext } from './dockHostContext';
 import { draggedPanel, gripId, homeTargetId, type DockDragData } from './dockDrag';
 
 const Grip: React.FC<{ id: DockPanelId; className: string }> = ({ id, className }) => {
@@ -38,6 +40,8 @@ export interface PanelHeaderProps {
   id: DockPanelId;
   /** The panel has a placement (it is not home). */
   moved: boolean;
+  /** The panel's own bar draws the buttons (PanelBarButtons): none here while at home. */
+  claimed?: boolean;
   onHome: () => void;
   /** Opens the panel in its own browser window. */
   onPopOut?: () => void;
@@ -47,44 +51,70 @@ export interface PanelHeaderProps {
   onHide?: () => void;
 }
 
+/** 20 px targets, muted on the panel's surface, primary text on hover (the Button adds the focus ring). */
+const BUTTON = '!p-0 w-5 h-5 shrink-0 rounded-sm flex items-center justify-center text-text-muted hover:text-text-primary';
+
 const HideButton: React.FC<{ id: DockPanelId; onHide: () => void; className: string }> = ({ id, onHide, className }) => (
   <Button variant="ghost" size="sm" onClick={onHide} title="Hide (show it again from the Panels menu)"
-    aria-label={`Hide ${DOCK_PANELS[id].title}`} className={`!p-0 w-4 h-4 flex items-center justify-center ${className}`}>
+    aria-label={`Hide ${DOCK_PANELS[id].title}`} className={`${BUTTON} ${className}`}>
     <EyeOff size={11} />
   </Button>
 );
 
 const PopOutButton: React.FC<{ id: DockPanelId; onPopOut: () => void; className: string }> = ({ id, onPopOut, className }) => (
   <Button variant="ghost" size="sm" onClick={onPopOut} title="Pop out into its own window"
-    aria-label={`Pop ${DOCK_PANELS[id].title} out into its own window`} className={`!p-0 w-4 h-4 flex items-center justify-center ${className}`}>
+    aria-label={`Pop ${DOCK_PANELS[id].title} out into its own window`} className={`${BUTTON} ${className}`}>
     <ExternalLink size={11} />
   </Button>
 );
 
-export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome, onPopOut, onClose, onHide }) => {
+/** Move, pop out and hide as one group in flow. */
+const WindowButtons: React.FC<Pick<PanelHeaderProps, 'id' | 'onPopOut' | 'onHide'> & { className: string }> = ({ id, onPopOut, onHide, className }) => (
+  <div role="group" aria-label={`${DOCK_PANELS[id].title} panel`} data-dock-buttons={id} className={`shrink-0 flex ${className}`}>
+    <Grip id={id} className="w-5 h-5 shrink-0 rounded-sm" />
+    {onPopOut && <PopOutButton id={id} onPopOut={onPopOut} className="" />}
+    {onHide && <HideButton id={id} onHide={onHide} className="" />}
+  </div>
+);
+
+/** 20 px buttons plus the 1 px edge. `last:hidden`: a panel that renders nothing shows no buttons. */
+const HOME_SHAPE: Record<HomeButtons, string> = {
+  left: 'w-[61px] items-start bg-dark-bgSecondary border-r border-dark-border last:hidden',
+  // A side panel that is slid shut (HorizontalReveal, data-open=false) shows none either.
+  column: 'w-[21px] flex-col items-center bg-dark-bgSecondary border-r border-dark-border last:hidden [&:has(+[data-open=false])]:hidden',
+  row: 'h-[21px] items-center bg-dark-bgSecondary border-b border-dark-border last:hidden',
+};
+
+/**
+ * The window buttons inside a panel's own title bar. Renders nothing outside a dock host and while the panel is
+ * away from home (the moved header row has them).
+ */
+export const PanelBarButtons: React.FC = () => {
+  const controls = useContext(PanelControlsContext);
+  const claim = controls?.claim;
+  useLayoutEffect(() => claim?.(), [claim]);
+  if (!controls || controls.moved) return null;
+  return <WindowButtons id={controls.id} onPopOut={controls.onPopOut} onHide={controls.onHide} className="items-center" />;
+};
+
+export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, claimed, onHome, onPopOut, onClose, onHide }) => {
   if (!moved) {
-    // Zero-size flex item; the grip hangs over the next sibling (the panel root) and shows while that is hovered.
-    return (
-      <div className="relative w-0 h-0 shrink-0 self-start z-30 [&:has(+*:hover)>button]:opacity-100" data-dock-grip-anchor={id}>
-        <Grip id={id} className="absolute left-0 top-0 w-4 h-4 rounded-sm bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100" />
-        {onPopOut && <PopOutButton id={id} onPopOut={onPopOut} className="!absolute left-4 top-0 rounded-sm !bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100" />}
-        {onHide && <HideButton id={id} onHide={onHide} className={`!absolute ${onPopOut ? 'left-8' : 'left-4'} top-0 rounded-sm !bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100`} />}
-      </div>
-    );
+    if (claimed) return null;
+    return <WindowButtons id={id} onPopOut={onPopOut} onHide={onHide} className={HOME_SHAPE[homeButtons(id)]} />;
   }
   return (
     <div className="flex items-center gap-1 h-5 px-1 shrink-0 bg-dark-bgSecondary border-b border-dark-border text-text-secondary">
-      <Grip id={id} className="w-4 h-4" />
+      <Grip id={id} className="w-5 h-5 shrink-0 rounded-sm" />
       <span className="flex-1 min-w-0 truncate text-[10px] font-mono">{DOCK_PANELS[id].title}</span>
       <Button variant="ghost" size="sm" onClick={onHome} title="Return to its home place"
-        aria-label={`Return ${DOCK_PANELS[id].title} to its home place`} className="!p-0 w-4 h-4 flex items-center justify-center">
+        aria-label={`Return ${DOCK_PANELS[id].title} to its home place`} className={BUTTON}>
         <House size={11} />
       </Button>
       {onPopOut && <PopOutButton id={id} onPopOut={onPopOut} className="" />}
       {onHide && <HideButton id={id} onHide={onHide} className="" />}
       {onClose && (
         <Button variant="ghost" size="sm" onClick={onClose} title="Close"
-          aria-label={`Close ${DOCK_PANELS[id].title}`} className="!p-0 w-4 h-4 flex items-center justify-center">
+          aria-label={`Close ${DOCK_PANELS[id].title}`} className={BUTTON}>
           <X size={11} />
         </Button>
       )}

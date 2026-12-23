@@ -453,7 +453,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
   const actionButtons = (
     <>
       {topBarHidden && <MainMenu size="sm" />}
-      <CalmGroup label="Transport">
+      <CalmGroup label="Transport" flat hideLabel>
       <div className="ft2-section shrink-0">
       {/* Transport buttons never take focus: keys belong to the pattern editor, and a focused button shows the focus ring on the next key press. */}
       <Button variant={isPlayingSong ? 'danger' : 'primary'} size="sm" aria-pressed={isPlayingSong}
@@ -494,7 +494,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
         className="min-w-[88px]">Play Pattern</Button>
       </div>
       </CalmGroup>
-      <CalmGroup label="File">
+      <CalmGroup label="File" flat hideLabel>
       <div className="ft2-section ft2-file-section shrink-0">
       <DropdownButton
         items={() => fileMenuItems(isLoading, handleLoad)}
@@ -566,7 +566,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
               <div className="ft2-toolbar-row">
                 {/* Hidden while the dub deck is expanded: the NavBar shows the transport there */}
                 {stripCollapsed && actionButtons}
-                <CalmGroup label="Song position">
+                <CalmGroup label="Song position" flat hideLabel>
                 <div className="ft2-section ft2-col-1">
                   <FT2NumericInput label="Position" value={displayPositionIndex} onChange={handlePositionChange} min={0} max={patternOrder.length - 1} />
                 </div>
@@ -603,7 +603,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
                 <div className="ft2-section ft2-col-4">
                   <FT2NumericInput label="Edit Step" value={editStep} onChange={setEditStep} min={0} max={16} />
                 </div>)}
-                <CalmGroup label="Tempo">
+                <CalmGroup label="Tempo" flat>
                 {more.wrap(
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Speed" value={speed} onChange={setSpeed} min={1} max={31} />
@@ -622,7 +622,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(() => {
                 </div>
                 </>)}
                 <FT2SubsongInput className="ft2-section ft2-col-3" />
-                <CalmGroup label="Instrument">
+                <CalmGroup label="Instrument" flat>
                     <div className="ft2-section">
                   <InstrumentSelector />
                 </div>

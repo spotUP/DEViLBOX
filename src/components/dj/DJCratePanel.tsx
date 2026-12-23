@@ -11,6 +11,7 @@ import { DJFileBrowser } from './DJFileBrowser';
 import { DJModlandBrowser } from './DJModlandBrowser';
 import { DJSeratoBrowser } from './DJSeratoBrowser';
 import type { SeratoTrack } from '@/lib/serato';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 
 type CrateTab = 'browser' | 'online' | 'serato';
 
@@ -47,6 +48,7 @@ export const DJCratePanel: React.FC<DJCratePanelProps> = ({ onClose, onLoadSerat
           </button>
         ))}
         <div className="flex-1" />
+        <PanelBarButtons />
         <button
           onClick={onClose}
           className="p-1.5 text-text-muted hover:text-text-primary transition-colors mr-1"

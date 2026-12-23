@@ -14,12 +14,14 @@ import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { getSynthInfo } from '@constants/synthCategories';
 import { getToneEngine } from '@engine/ToneEngine';
 import * as LucideIcons from 'lucide-react';
-import { X, Search, Check, Zap, Trash2, Download, Upload, Tag, Library, FolderOpen } from 'lucide-react';
+import { X, Search, Check, Zap, Trash2, Download, Upload, Tag, FolderOpen } from 'lucide-react';
 import * as Tone from 'tone';
 import type { InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { NKSLibraryBrowser, type PresetLoadEvent } from '@components/midi/NKSLibraryBrowser';
 import { setPendingPresetData } from '@lib/pendingPresetData';
 import { Button } from '@components/ui/Button';
+import { TabStrip } from '@components/ui/TabStrip';
+import { CustomSelect } from '@components/common/CustomSelect';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { importPresetFiles, presetFileExtensions } from '@/lib/presetImport';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
@@ -361,22 +363,12 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
     if (result.presets.length > 0) notify.success(`Imported ${result.presets.length} preset${result.presets.length === 1 ? '' : 's'}${result.applied ? `, ${result.applied.name} loaded` : ''}`, 2000);
   };
 
-  // Get category color
-  const getCategoryColor = (category: string) => {
-    const colors: Record<string, string> = {
-      Bass: 'text-blue-400', Leads: 'text-yellow-400', Pads: 'text-purple-400',
-      Drums: 'text-accent-error', 'TR-808': 'text-accent-error', 'TR-909': 'text-accent-warning',
-      'TR-707': 'text-accent-error', 'TR-505': 'text-accent-warning', Chip: 'text-accent-highlight',
-      Furnace: 'text-accent-success', FX: 'text-accent-success', Dub: 'text-accent-success',
-      DubSiren: 'text-red-500', SpaceLaser: 'text-green-500', V2: 'text-amber-500',
-      Sam: 'text-accent-warning', Synare: 'text-accent-warning', Drumnibus: 'text-accent-success',
-      Keys: 'text-amber-600', MAME: 'text-pink-400', Module: 'text-lime-400',
-      // User categories
-      Lead: 'text-yellow-400', Pad: 'text-purple-400', Drum: 'text-red-400',
-      User: 'text-text-secondary', All: 'text-ft2-highlight',
-    };
-    return colors[category] || 'text-ft2-highlight';
-  };
+  // One card look for factory and user presets. In Modern Dark the unselected card takes the darker ground of the synth cards (data-synth-card).
+  const presetCardClass = (isSelected: boolean) => `p-2 rounded border text-left whitespace-normal flex-col min-w-0 overflow-hidden items-stretch !justify-start transition-colors group ${
+    isSelected
+      ? 'bg-ft2-cursor text-ft2-bg border-ft2-cursor hover:bg-ft2-cursor hover:text-ft2-bg'
+      : 'bg-ft2-header text-ft2-text border-ft2-border hover:border-ft2-highlight'
+  }`;
 
   const presetCount = browseMode === 'factory' ? filteredFactoryPresets.length : filteredUserPresets.length;
 
@@ -384,162 +376,89 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   const activeBrowseMode: BrowseMode = embedded && browseMode === 'library' ? 'factory' : browseMode;
 
   const innerContent = (
-    <div className={`${embedded ? 'h-full' : 'w-full h-full'} bg-ft2-bg flex flex-col overflow-hidden`}>
+    <div data-synth-browser-ground className={`${embedded ? 'h-full' : 'w-full h-full'} bg-ft2-bg flex flex-col overflow-hidden`}>
       {/* Header — only in standalone mode */}
       {!embedded && (
-        <div className="flex items-center justify-between px-4 py-3 bg-ft2-header border-b-2 border-ft2-border">
-          <div>
-            <h2 className="text-ft2-highlight font-bold text-sm uppercase tracking-widest">LOAD PRESET</h2>
-            <p className="text-ft2-textDim text-[10px]">Browse, Jam and Load sounds</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex bg-ft2-bg rounded overflow-hidden border border-ft2-border">
-              <Button variant="ghost" size="sm" data-ui="button"
-                onClick={() => handleModeChange('factory')}
-                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all ${
-                  activeBrowseMode === 'factory' ? 'bg-ft2-cursor text-ft2-bg' : 'text-ft2-textDim hover:text-ft2-text'
-                }`}
-              >Factory</Button>
-              <Button variant="ghost" size="sm"
-                onClick={() => handleModeChange('user')}
-                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all ${
-                  activeBrowseMode === 'user' ? 'bg-accent-warning text-text-inverse' : 'text-ft2-textDim hover:text-ft2-text'
-                }`}
-              >User ({userPresets.length})</Button>
-              <Button variant="primary" size="sm" data-ui="button" aria-pressed={activeBrowseMode === 'library'}
-                onClick={() => handleModeChange('library')}
-                className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all flex items-center gap-1 ${
-                  activeBrowseMode === 'library' ? 'bg-accent-primary text-text-inverse' : 'text-ft2-textDim hover:text-ft2-text'
-                }`}
-              ><Library size={10} /> Library</Button>
+        <div className="flex items-center justify-between px-4 py-2 bg-ft2-header border-b border-ft2-border">
+          <h2 className="text-ft2-text font-medium text-xs">Load preset</h2>
+          <Button variant="icon" size="icon" onClick={onClose} title="Close" aria-label="Close">
+            <X size={16} />
+          </Button>
+        </div>
+      )}
+
+      {/* One toolbar row: source, search, category, and for user presets import and export. It wraps in a narrow
+          window. The category is a select, not a list at the left: 48 names fit no side list without taking card
+          width, and a select works the same on a phone. */}
+      <div data-preset-toolbar className="flex flex-wrap items-center gap-2 px-4 py-2 bg-ft2-header border-b border-ft2-border">
+        <TabStrip
+          ariaLabel="Preset source"
+          className="shrink-0"
+          tabHeight={coarsePointer ? 32 : undefined}
+          tabs={[
+            { id: 'factory' as const, label: 'Factory' },
+            { id: 'user' as const, label: `User (${userPresets.length})` },
+            // Embedded: Library is a top-level tab of Add Instrument.
+            ...(embedded ? [] : [{ id: 'library' as const, label: 'Library' }]),
+          ]}
+          active={activeBrowseMode}
+          onChange={handleModeChange}
+        />
+        {activeBrowseMode !== 'library' && (
+          <>
+            <div className="relative flex-1 min-w-[140px]">
+              <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-text-muted" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={activeBrowseMode === 'factory' ? 'Search factory presets' : 'Search user presets by name, synth type or tag'}
+                className="w-full h-6 pl-7 pr-2 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] focus:outline-none focus:ring-1 focus:ring-accent-primary placeholder:text-text-muted"
+                autoFocus
+              />
             </div>
-            <Button variant="ghost" size="sm" onClick={onClose} className="p-2 text-ft2-textDim hover:text-ft2-text hover:bg-ft2-border rounded transition-colors">
-              <X size={20} />
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Embedded mode: Factory/User sub-tabs */}
-      {embedded && (
-        <div className="flex items-center gap-2 px-4 py-2 bg-dark-bgSecondary border-b border-dark-border">
-          <div className="flex bg-dark-bgTertiary rounded overflow-hidden border border-dark-border">
-            <Button variant="primary" size="sm" data-ui="button" aria-pressed={activeBrowseMode === 'factory'}
-              onClick={() => handleModeChange('factory')}
-              className={`px-3 py-1 text-[10px] uppercase tracking-wide transition-all ${
-                activeBrowseMode === 'factory' ? 'bg-accent-primary text-text-inverse' : 'text-text-muted hover:text-text-primary'
-              }`}
-            >Factory</Button>
-            <Button variant="primary" size="sm" data-ui="button" aria-pressed={activeBrowseMode === 'user'}
-              onClick={() => handleModeChange('user')}
-              className={`px-3 py-1 text-[10px] uppercase tracking-wide transition-all ${
-                activeBrowseMode === 'user' ? 'bg-accent-primary text-text-inverse' : 'text-text-muted hover:text-text-primary'
-              }`}
-            >User ({userPresets.length})</Button>
-          </div>
-        </div>
-      )}
-
-        {/* Search Bar — hidden in Library mode (has its own search) */}
-        {activeBrowseMode !== 'library' && (
-        <div className="px-4 py-3 bg-ft2-header border-b border-ft2-border">
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ft2-textDim" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={activeBrowseMode === 'factory' ? 'Search factory presets...' : 'Search user presets by name, synth type, or tag...'}
-              className="w-full pl-10 pr-4 py-2 bg-ft2-bg border border-ft2-border text-ft2-text rounded focus:border-ft2-highlight focus:outline-none placeholder:text-ft2-textDim/50"
-              autoFocus
-            />
-          </div>
-        </div>
-        )}
-
-        {/* Category Tabs — hidden in Library mode */}
-        {activeBrowseMode !== 'library' && (
-        <div className="flex flex-wrap gap-1 px-4 py-2 bg-ft2-header border-b border-ft2-border">
-          {activeBrowseMode === 'factory' ? (
-            factoryCategories.map((category) => {
-              const isActive = activeCategory === category;
-              return (
-                <Button variant="ghost" size="sm" data-ui="button"
-                  key={category}
-                  onClick={() => handleCategoryChange(category)}
-                  className={`
-                    px-3 py-1.5 text-[10px] font-black rounded transition-all uppercase tracking-tighter
-                    ${isActive
-                      ? 'bg-ft2-cursor text-ft2-bg shadow-[0_0_15px_rgba(255,255,255,0.2)]'
-                      : `bg-ft2-bg border border-ft2-border hover:border-ft2-highlight ${getCategoryColor(category)}`
-                    }
-                  `}
-                >
-                  {category}
-                </Button>
-              );
-            })
-          ) : (
-            <>
-              {userCategories.map((category) => {
-                const isActive = userFilterCategory === category;
-                return (
-                  <Button variant="ghost" size="sm"
-                    key={category}
-                    onClick={() => { setUserFilterCategory(category); setSelectedUserPresetId(null); }}
-                    className={`
-                      px-3 py-1.5 text-[10px] font-black rounded transition-all uppercase tracking-tighter
-                      ${isActive
-                        ? 'bg-accent-warning text-text-inverse shadow-[0_0_15px_rgba(245,158,11,0.2)]'
-                        : `bg-ft2-bg border border-ft2-border hover:border-accent-warning/50 ${getCategoryColor(category)}`
-                      }
-                    `}
-                  >
-                    {category}
+            {activeBrowseMode === 'factory' ? (
+              <CustomSelect
+                prefix="Category"
+                title="Preset category"
+                value={activeCategory}
+                onChange={(v) => handleCategoryChange(v as PresetCategory)}
+                options={[...factoryCategories].sort((a, b) => byName({ name: a }, { name: b })).map((c) => ({ value: c, label: c }))}
+              />
+            ) : (
+              <>
+                <CustomSelect
+                  prefix="Category"
+                  title="Preset category"
+                  value={userFilterCategory}
+                  onChange={(v) => { setUserFilterCategory(v as UserPresetCategory | 'All'); setSelectedUserPresetId(null); }}
+                  options={userCategories.map((c) => ({ value: c, label: c }))}
+                />
+                <div data-preset-transfer className="flex flex-wrap items-center gap-1">
+                  <Button size="sm" variant="default" icon={<Upload size={10} />} onClick={() => fileInputRef.current?.click()} title="Import presets from JSON file">
+                    Import JSON
                   </Button>
-                );
-              })}
-              {/* Import/Export buttons in tab bar for user mode */}
-              <div className="ml-auto flex items-center gap-1">
-                <Button variant="ghost" size="sm" data-ui="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
-                  title="Import presets from JSON file"
-                >
-                  <Upload size={10} /> Import
-                </Button>
-                <Button variant="ghost" size="sm" data-ui="button"
-                  onClick={() => nksfInputRef.current?.click()}
-                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
-                  title="Import .nksf preset files"
-                >
-                  <Upload size={10} /> NKSF
-                </Button>
-                <Button size="sm" variant="ghost" icon={<Upload size={10} />} onClick={() => presetFileInputRef.current?.click()} title={`Import synth preset files (${presetFileExtensions().join(', ')})`}>
-                  SysEx
-                </Button>
-                <Button size="sm" variant="ghost" icon={<FolderOpen size={10} />} onClick={() => presetFolderInputRef.current?.click()} title="Import a folder: an .sfz with its samples, or a bank of preset files">
-                  Folder
-                </Button>
-                <Button variant="ghost" size="sm" data-ui="button"
-                  onClick={handleExportJSON}
-                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
-                  title="Export all user presets as JSON"
-                >
-                  <Download size={10} /> Export
-                </Button>
-                <Button variant="ghost" size="sm" data-ui="button"
-                  onClick={() => exportAllPresetsAsNKSF('DEViLBOX User')}
-                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
-                  title="Export all presets as .nksf files"
-                >
-                  <Download size={10} /> NKS
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-        )} {/* end category tabs */}
+                  <Button size="sm" variant="default" icon={<Upload size={10} />} onClick={() => nksfInputRef.current?.click()} title="Import .nksf preset files">
+                    Import NKSF
+                  </Button>
+                  <Button size="sm" variant="default" icon={<Upload size={10} />} onClick={() => presetFileInputRef.current?.click()} title={`Import synth preset files (${presetFileExtensions().join(', ')})`}>
+                    Import SysEx
+                  </Button>
+                  <Button size="sm" variant="default" icon={<FolderOpen size={10} />} onClick={() => presetFolderInputRef.current?.click()} title="Import a folder: an .sfz with its samples, or a bank of preset files">
+                    Import folder
+                  </Button>
+                  <Button size="sm" variant="default" icon={<Download size={10} />} onClick={handleExportJSON} title="Export all user presets as JSON">
+                    Export JSON
+                  </Button>
+                  <Button size="sm" variant="default" icon={<Download size={10} />} onClick={() => exportAllPresetsAsNKSF('DEViLBOX User')} title="Export all presets as .nksf files">
+                    Export NKSF
+                  </Button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
 
         {/* Library Browser (NKS + DEViLBOX presets) */}
         {activeBrowseMode === 'library' ? (
@@ -576,11 +495,11 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
           {activeBrowseMode === 'factory' ? (
             // Factory presets
             filteredFactoryPresets.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-ft2-textDim font-mono text-sm uppercase">
+              <div className="flex items-center justify-center h-full text-ft2-textDim text-xs">
                 No presets found matching &quot;{searchQuery}&quot;
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              <div data-preset-grid className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))]">
                 {filteredFactoryPresets.map((preset, index) => {
                   const synthInfo = getSynthInfo(preset.synthType || 'Synth');
                   const IconComponent = getIcon(synthInfo.icon);
@@ -589,29 +508,25 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                   return (
                     <Button variant="ghost" size="sm"
                       key={`${activeCategory}-${preset.name}-${index}`}
+                      data-synth-card={isSelected ? undefined : ''}
+                      aria-pressed={isSelected}
                       onClick={() => coarsePointer ? handleLoadPreset(preset) : handleFactoryPresetClick(preset)}
                       onDoubleClick={() => handleLoadPreset(preset)}
-                      className={`
-                        p-3 rounded border-2 text-left whitespace-normal flex-col min-w-0 overflow-hidden transition-all group
-                        ${isSelected
-                          ? 'bg-ft2-cursor text-ft2-bg border-ft2-cursor shadow-[0_0_20px_rgba(255,255,255,0.1)]'
-                          : 'bg-ft2-header border-ft2-border hover:border-ft2-highlight hover:bg-ft2-bg'
-                        }
-                      `}
+                      className={presetCardClass(isSelected)}
                     >
-                      <div className="flex items-center gap-2 mb-1 w-full min-w-0">
-                        <IconComponent size={14} className={`shrink-0 ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
-                        <span title={preset.name} className={`font-bold text-sm min-w-0 break-words line-clamp-2 ${isSelected ? 'text-ft2-bg' : 'text-ft2-text'}`}>
+                      <div className="flex items-start gap-2 w-full min-w-0">
+                        <IconComponent size={14} className={`shrink-0 mt-px ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
+                        <span title={preset.name} className="font-medium text-xs leading-4 min-w-0 break-words line-clamp-2">
                           {preset.name}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-1 w-full min-w-0">
-                        <span className={`text-[10px] font-mono uppercase min-w-0 truncate ${isSelected ? 'text-ft2-bg/80' : 'text-ft2-textDim'}`}>
+                        <span className="text-[10px] leading-4 min-w-0 truncate opacity-70">
                           {preset.synthType}
                         </span>
                         {preset.effects && preset.effects.length > 0 && (
-                          <span data-ui="badge" className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-success/20 text-accent-success'}`}>
-                            {preset.effects.length} FX
+                          <span data-ui="badge" className={`text-[9px] leading-4 px-1 rounded shrink-0 ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-success/20 text-accent-success'}`}>
+                            {preset.effects.length} effects
                           </span>
                         )}
                       </div>
@@ -624,7 +539,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
             // User presets
             filteredUserPresets.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full gap-3 text-ft2-textDim">
-                <span className="font-mono text-sm uppercase">
+                <span className="text-xs">
                   {userPresets.length === 0 ? 'No user presets yet' : `No presets matching "${searchQuery}"`}
                 </span>
                 {userPresets.length === 0 && (
@@ -635,7 +550,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              <div data-preset-grid className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))]">
                 {filteredUserPresets.map((preset) => {
                   const synthInfo = getSynthInfo(preset.synthType);
                   const IconComponent = getIcon(synthInfo.icon);
@@ -644,38 +559,32 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                   return (
                     <div
                       key={preset.id}
+                      data-synth-card={isSelected ? undefined : ''}
                       onClick={() => coarsePointer ? handleLoadUserPreset(preset.id, preset.config) : handleUserPresetClick(preset.id, preset.config)}
                       onDoubleClick={() => handleLoadUserPreset(preset.id, preset.config)}
-                      className={`
-                        p-3 rounded border-2 text-left min-w-0 overflow-hidden transition-all group cursor-pointer relative
-                        ${isSelected
-                          ? 'bg-accent-warning text-text-inverse border-accent-warning shadow-[0_0_20px_rgba(245,158,11,0.2)]'
-                          : 'bg-ft2-header border-ft2-border hover:border-accent-warning/50 hover:bg-ft2-bg'
-                        }
-                      `}
+                      className={`flex cursor-pointer relative ${presetCardClass(isSelected)}`}
                     >
                       {/* Delete button */}
-                      <Button variant="default" size="sm"
+                      <Button variant="icon" size="icon"
                         onClick={(e) => handleDeleteUserPreset(e, preset.id)}
-                        className={`absolute top-1 right-1 p-1 rounded opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity ${
-                          isSelected ? 'hover:bg-dark-bg/20 text-text-inverse/60' : 'hover:bg-accent-error/20 text-accent-error/60 hover:text-accent-error'
-                        }`}
+                        className={`absolute top-1 right-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity ${isSelected ? 'text-ft2-bg' : 'text-accent-error'}`}
                         title="Delete preset"
+                        aria-label={`Delete ${preset.name}`}
                       >
                         <Trash2 size={12} />
                       </Button>
 
-                      <div className="flex items-center gap-2 mb-1 min-w-0">
-                        <IconComponent size={14} className={`shrink-0 ${isSelected ? 'text-text-inverse' : synthInfo.color}`} />
-                        <span title={preset.name} className={`font-bold text-sm min-w-0 break-words line-clamp-2 ${isSelected ? 'text-text-inverse' : 'text-ft2-text'}`}>
+                      <div className="flex items-start gap-2 min-w-0 pr-5">
+                        <IconComponent size={14} className={`shrink-0 mt-px ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
+                        <span title={preset.name} className="font-medium text-xs leading-4 min-w-0 break-words line-clamp-2">
                           {preset.name}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-1 mb-1 min-w-0">
-                        <span className={`text-[10px] font-mono uppercase min-w-0 truncate ${isSelected ? 'text-text-inverse/70' : 'text-ft2-textDim'}`}>
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <span className="text-[10px] leading-4 min-w-0 truncate opacity-70">
                           {preset.synthType}
                         </span>
-                        <span data-ui="badge" className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-dark-bg/10 text-text-inverse/70' : 'bg-accent-warning/10 text-accent-warning'}`}>
+                        <span data-ui="badge" className={`text-[9px] leading-4 px-1 rounded shrink-0 ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-warning/10 text-accent-warning'}`}>
                           {preset.category}
                         </span>
                       </div>
@@ -685,8 +594,8 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                           {preset.tags.slice(0, 3).map((tag) => (
                             <span
                               key={tag}
-                              className={`text-[8px] px-1 rounded flex items-center gap-0.5 ${
-                                isSelected ? 'bg-dark-bg/10 text-text-inverse/60' : 'bg-ft2-bg text-ft2-textDim'
+                              className={`text-[9px] px-1 rounded flex items-center gap-0.5 ${
+                                isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-ft2-header text-ft2-textDim'
                               }`}
                             >
                               <Tag size={7} />
@@ -706,30 +615,32 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
 
         {/* Footer — hidden in Library mode */}
         {activeBrowseMode !== 'library' && (
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-4 py-3 pb-6 sm:pb-3 bg-ft2-header border-t-2 border-ft2-border safe-area-bottom">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-4 py-2 pb-6 sm:pb-2 bg-ft2-header border-t border-ft2-border safe-area-bottom">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
-            <div className="text-ft2-textDim text-xs font-mono truncate">
-              {presetCount} PRESET{presetCount !== 1 ? 'S' : ''} • {activeBrowseMode === 'factory' ? activeCategory.toUpperCase() : (userFilterCategory === 'All' ? 'ALL USER' : userFilterCategory.toUpperCase())}
-              {(selectedPresetName || selectedUserPresetId) && <span className="ml-2 text-ft2-text hidden sm:inline">• DOUBLE-CLICK TO APPLY</span>}
+            <div className="text-ft2-textDim text-[11px] truncate">
+              {presetCount} preset{presetCount !== 1 ? 's' : ''} in {activeBrowseMode === 'factory' ? activeCategory : (userFilterCategory === 'All' ? 'all user categories' : userFilterCategory)}
+              {(selectedPresetName || selectedUserPresetId) && <span className="ml-2 text-ft2-text hidden sm:inline">Double-click to apply</span>}
             </div>
 
             {/* Jam Indicator - Hidden on mobile */}
             {selectedPreset && (
-              <div className="hidden sm:flex items-center gap-2 px-2 py-1 bg-accent-warning/10 border border-accent-warning/30 rounded animate-pulse-glow">
-                <Zap size={12} className="text-accent-warning fill-accent-warning" />
-                <span className="text-[10px] font-black text-accent-warning uppercase tracking-widest">JAM ACTIVE</span>
+              <div className="hidden sm:flex items-center gap-1 text-[11px] text-accent-warning">
+                <Zap size={12} className="fill-accent-warning" />
+                Jam active
               </div>
             )}
           </div>
 
           <div className="flex gap-2 w-full sm:w-auto">
-            <Button variant="ghost" size="sm" data-ui="button"
+            <Button variant="default" data-ui="button"
               onClick={onClose}
-              className="flex-1 sm:flex-none px-4 py-3 sm:py-2 bg-ft2-bg border border-ft2-border text-ft2-text hover:border-ft2-highlight rounded transition-colors text-xs uppercase"
+              className="flex-1 sm:flex-none"
+              style={coarsePointer ? { height: 40 } : undefined}
             >
               Cancel
             </Button>
-            <Button variant="ghost" size="sm" data-ui="button"
+            <Button variant="primary" data-ui="button" icon={<Check size={12} />}
+              style={coarsePointer ? { height: 40 } : undefined}
               onClick={() => {
                 if (activeBrowseMode === 'user' && selectedUserPresetId) {
                   const preset = userPresets.find(p => p.id === selectedUserPresetId);
@@ -739,10 +650,9 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                 }
               }}
               disabled={!selectedPreset}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-3 sm:py-2 bg-ft2-cursor text-ft2-bg font-black hover:bg-ft2-highlight rounded transition-all disabled:opacity-30 disabled:cursor-not-allowed uppercase text-xs"
+              className="flex-1 sm:flex-none"
             >
-              <Check size={16} />
-              Load Preset
+              Load preset
             </Button>
           </div>
         </div>

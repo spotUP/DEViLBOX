@@ -155,9 +155,9 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
     >
         {/* Header with tabs */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border flex-shrink-0">
-          <div className="flex items-center gap-4">
-            <h3 className="text-lg font-semibold text-text-primary flex items-center gap-2">
-              <Music2 size={20} className="text-accent-primary" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-w-0">
+            <h3 className="text-sm font-medium text-text-primary flex items-center gap-2">
+              <Music2 size={16} className="text-accent-primary" />
               Add Instrument
             </h3>
             <div className="flex bg-dark-bgSecondary rounded overflow-hidden border border-dark-border">
@@ -165,7 +165,7 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
                 <Button variant="default" size="sm" data-ui="button" aria-pressed={activeTab === tab.id}
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] uppercase tracking-wide transition-all ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] transition-colors ${
                     activeTab === tab.id
                       ? 'bg-accent-primary text-text-inverse'
                       : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'

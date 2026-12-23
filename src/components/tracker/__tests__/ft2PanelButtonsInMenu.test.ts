@@ -98,7 +98,7 @@ describe('FT2 panel buttons', () => {
 
   it('has one row: Play Song, Play Pattern, File, Share, then Position; Transport group first, File group second', () => {
     const at = (needle: string): number => panel.indexOf(needle);
-    const order = ['label="Transport"', 'data-transport="play-song"', 'data-transport="play-pattern"', 'label="File"', 'File <ChevronDown', 'Share <ChevronDown', 'handleReviewReply'].map(at);
+    const order = ['label="Transport" flat hideLabel', 'data-transport="play-song"', 'data-transport="play-pattern"', 'label="File" flat hideLabel', 'File <ChevronDown', 'Share <ChevronDown', 'handleReviewReply'].map(at);
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const view = toolbar.slice(toolbar.indexOf('return (', toolbar.indexOf('const actionButtons = (')));

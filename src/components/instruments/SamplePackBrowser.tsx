@@ -15,6 +15,7 @@ import { getAudioContext } from '../../audio/AudioContextSingleton';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { SampleData } from '@typedefs/drumpad';
 import { Modal } from '@components/ui/Modal';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 
 import { Button } from '../ui/Button';
@@ -690,7 +691,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
               title="Upload single audio file"
             >
               <FileAudio size={14} />
-              AUDIO
+              Audio file
             </Button>
             <Button variant="default" size="sm" data-ui="button" aria-pressed={embedded}
               onClick={() => zipInputRef.current?.click()}
@@ -698,7 +699,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
               title="Upload ZIP pack"
             >
               <Upload size={14} />
-              ZIP
+              ZIP pack
             </Button>
             <Button variant="default" size="sm" data-ui="button" aria-pressed={embedded}
               onClick={() => dirInputRef.current?.click()}
@@ -706,8 +707,9 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
               title="Upload Folder (supports Max for Live device folders)"
             >
               <Folder size={14} />
-              FOLDER / M4L
+              Folder or Max for Live
             </Button>
+            <PanelBarButtons />
             {!embedded && (
               <Button variant="ghost" size="sm"
                 onClick={onClose}
@@ -744,81 +746,61 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
 
         <div className="flex-1 flex overflow-hidden">
           {/* Left Sidebar - Pack List */}
-          <div className="w-64 bg-ft2-header border-r border-ft2-border flex flex-col">
-            <div className="p-3 border-b border-ft2-border">
-              <h3 className="text-ft2-text font-bold text-xs mb-2">AVAILABLE PACKS</h3>
+          <div data-synth-browser-ground className="w-40 sm:w-64 shrink-0 bg-ft2-header border-r border-ft2-border flex flex-col">
+            <div className="px-3 py-2 border-b border-ft2-border">
+              <h3 className="text-ft2-text font-medium text-[11px]">Available packs</h3>
             </div>
             <div className="flex-1 overflow-y-auto p-2 scrollbar-ft2">
-              {allPacks.map((pack: SamplePack) => (
-                <Button variant="ghost" size="sm"
-                  key={pack.id}
-                  onClick={() => {
-                    setSelectedPack(pack);
-                    // Reset to first available category
-                    if (pack.categories.length > 0) {
-                      setActiveCategory(pack.categories[0]);
-                    }
-                  }}
-                  className={`w-full p-3 rounded mb-2 text-left transition-all group ${
-                    selectedPack?.id === pack.id
-                      ? 'bg-ft2-cursor text-ft2-bg'
-                      : 'bg-ft2-bg border border-ft2-border hover:border-ft2-highlight'
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    {pack.coverImage ? (
-                      <img
-                        src={normalizeUrl(pack.coverImage)}
-                        alt={pack.name}
-                        className="w-12 h-12 rounded object-cover shrink-0"
-                      />
-                    ) : (
-                      <div className={`w-12 h-12 rounded shrink-0 flex items-center justify-center border ${
-                        selectedPack?.id === pack.id 
-                          ? 'bg-ft2-bg/20 border-ft2-bg/30 text-ft2-bg' 
-                          : 'bg-ft2-bg border-ft2-border text-ft2-highlight'
-                      }`}>
-                        <Package size={20} />
-                      </div>
+              {allPacks.map((pack: SamplePack) => {
+                const isSelected = selectedPack?.id === pack.id;
+                return (
+                  // The delete button is a sibling of the row button, never inside it.
+                  <div key={pack.id} data-pack-row className="relative mb-1 group">
+                    <Button variant="ghost" size="sm"
+                      data-synth-card={isSelected ? undefined : ''}
+                      aria-pressed={isSelected}
+                      title={`${pack.name}, by ${pack.author}`}
+                      onClick={() => {
+                        setSelectedPack(pack);
+                        // Reset to first available category
+                        if (pack.categories.length > 0) {
+                          setActiveCategory(pack.categories[0]);
+                        }
+                      }}
+                      className={`w-full gap-2 p-2 rounded border text-left ${pack.isUserUploaded ? 'pr-8' : ''} ${
+                        isSelected
+                          ? 'bg-ft2-cursor text-ft2-bg border-ft2-cursor hover:bg-ft2-cursor hover:text-ft2-bg'
+                          : 'bg-ft2-bg text-ft2-text border-ft2-border hover:border-ft2-highlight'
+                      }`}
+                    >
+                      {pack.coverImage ? (
+                        <img src={normalizeUrl(pack.coverImage)} alt="" className="w-9 h-9 rounded object-cover shrink-0" />
+                      ) : (
+                        <span className="w-9 h-9 rounded shrink-0 flex items-center justify-center border border-current opacity-70">
+                          <Package size={16} />
+                        </span>
+                      )}
+                      <span className="flex-1 min-w-0 flex flex-col">
+                        <span className="text-[11px] leading-4 truncate">{pack.name}</span>
+                        <span className="text-[10px] leading-4 truncate opacity-70">{pack.author}</span>
+                        <span className="text-[10px] leading-4 truncate opacity-70">{pack.sampleCount} samples</span>
+                      </span>
+                    </Button>
+                    {pack.isUserUploaded && (
+                      <Button variant="icon" size="icon"
+                        onClick={(e) => handleDeletePack(e, pack.id)}
+                        title={`Delete ${pack.name}`}
+                        aria-label={`Delete ${pack.name}`}
+                        className={`absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity ${
+                          isSelected ? 'text-ft2-bg' : 'text-accent-error'
+                        }`}
+                      >
+                        <Trash2 size={12} />
+                      </Button>
                     )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <div
-                          className={`font-bold text-sm truncate ${
-                            selectedPack?.id === pack.id ? 'text-ft2-bg' : 'text-ft2-text'
-                          }`}
-                        >
-                          {pack.name}
-                        </div>
-                        {pack.isUserUploaded && (
-                          <Button variant="ghost" size="sm"
-                            onClick={(e) => handleDeletePack(e, pack.id)}
-                            className={`p-1 rounded opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity ${
-                              selectedPack?.id === pack.id ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-error'
-                            }`}
-                          >
-                            <Trash2 size={12} />
-                          </Button>
-                        )}
-                      </div>
-                      <div
-                        className={`text-xs truncate ${
-                          selectedPack?.id === pack.id ? 'text-ft2-bg/70' : 'text-ft2-textDim'
-                        }`}
-                      >
-                        by {pack.author}
-                      </div>
-                      <div
-                        className={`text-xs mt-1 ${
-                          selectedPack?.id === pack.id ? 'text-ft2-bg/70' : 'text-ft2-textDim'
-                        }`}
-                      >
-                        {pack.sampleCount} samples
-                      </div>
-                    </div>
                   </div>
-                </Button>
-              ))}
+                );
+              })}
             </div>
           </div>
 

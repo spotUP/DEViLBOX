@@ -12,6 +12,7 @@ import {
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { Button } from '../ui/Button';
 import { usePanelMoved } from '@stores/useDockLayoutStore';
+import { PanelBarButtons } from '@components/layout/dock/PanelHeader';
 
 interface UndoHistoryPanelProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
           <span className="text-xs font-semibold text-text-primary">History</span>
         </div>
         <div className="flex items-center gap-1">
+          <PanelBarButtons />
           <Button variant="default" size="sm"
             onClick={() => undoEdit()}
             disabled={undoStack.length === 0}

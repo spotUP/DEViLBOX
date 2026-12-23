@@ -10,12 +10,17 @@ import { Button } from './Button';
 /** True in the Modern Dark theme. */
 export const useCalmLayout = (): boolean => useThemeStore((s) => s.currentThemeId) === 'modern';
 
-/** A labelled group of controls, one surface step above its bar. */
-export const CalmGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => {
+/**
+ * A labelled group of controls, one surface step above its bar.
+ * `flat`: no box, for a bar that is one surface itself (groups are told apart by the bar's spacing).
+ * `hideLabel`: the label is the group's accessible name only.
+ */
+export const CalmGroup: React.FC<{ label: string; flat?: boolean; hideLabel?: boolean; children: React.ReactNode }> = ({ label, flat, hideLabel, children }) => {
   if (!useCalmLayout()) return <>{children}</>;
   return (
-    <div data-calm-group={label} className="flex items-center gap-1.5 shrink-0 rounded border border-dark-border bg-dark-bgSecondary px-2 py-0.5">
-      <span className="text-[10px] text-text-muted whitespace-nowrap">{label}</span>
+    <div role="group" aria-label={label} data-calm-group={label}
+      className={`flex items-center gap-1.5 shrink-0${flat ? '' : ' rounded border border-dark-border bg-dark-bgSecondary px-2 py-0.5'}`}>
+      {!hideLabel && <span className="text-[10px] text-text-muted whitespace-nowrap">{label}</span>}
       {children}
     </div>
   );

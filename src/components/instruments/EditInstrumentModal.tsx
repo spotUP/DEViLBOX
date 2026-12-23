@@ -595,7 +595,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                 {/* Synth Browser Modal */}
                 {showSynthBrowser && (
                   <div className="absolute inset-0 z-[99990] bg-dark-bg/80 flex items-center justify-center">
-                    <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[90%] max-w-4xl max-h-[85vh] flex flex-col">
+                    <div data-synth-browser-ground className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[90%] max-w-4xl max-h-[85vh] flex flex-col">
                       <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
                         <h3 className="text-lg font-semibold text-text-primary flex items-center gap-2">
                           <Music2 size={20} className="text-accent-primary" />
