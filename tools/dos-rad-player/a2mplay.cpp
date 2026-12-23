@@ -17,7 +17,7 @@
 // (insts.dat), a .sci tune (adlplay.exe) by the patch.003 of its game, both as the bank of a .rol is.
 // A sixth time with -DADL -DMORE (public/dos/adlplay5.exe) for .pis .mtr .plx .m .dtm .fmk, and the Herad songs (.sdb .agd .sqx .hsq .ha2).
 // A seventh time with -DADL -DMORE -DWESTWOOD (public/dos/adlplay6.exe) for Westwood .adl, which is past 64 KB with the others. An .adl file holds several tunes: the number of the one to play follows it as a bank of one byte.
-// An eighth time with -DADL -DPIXEL (public/dos/adlplay7.exe) for the Pixel Painters songs .fmf and .ftf and Sound Images Generation 2 .sig, by bbmp's
+// An eighth time with -DADL -DPIXEL (public/dos/adlplay7.exe) for the Pixel Painters songs .fmf and .ftf and Sound Images Generation 2 .sig and Sound Interface System .lem, by bbmp's
 // replayers, and Faust Music Creator .sng. A .sig file holds several songs: the number of the one to play follows it as a bank of one byte.
 #include <stdint.h>
 #include <stddef.h>
@@ -206,7 +206,7 @@ namespace std { using ::memcmp; using ::memcpy; using ::strlen; }
 #include "psi.cpp"
 #include "rat.cpp"
 #elif defined(PIXEL)
-// ppf.inc and sig.inc (cut out by build.sh) are bbmp's ppf_cr.cpp and sig_cr.cpp; this is what they use of common.h. The log is never on.
+// ppf.inc, sig.inc and lem.inc (cut out by build.sh) are bbmp's ppf_cr.cpp, sig_cr.cpp and lem_cr.cpp; this is what they use of common.h. The log is never on.
 #include <vector>
 #include "player.h"
 namespace adlib {
@@ -224,6 +224,7 @@ struct OplLog {
 }
 #include "ppf.inc"
 #include "sig.inc"
+#include "lem.inc"
 #include "protrack.cpp"
 #include "fmc.cpp"
 #elif defined(WESTWOOD)
@@ -370,6 +371,21 @@ struct SigPlayer : CPlayer {
     return true;
   }
   void rewind(int) override { delete song; song = new adlib::Sig(file, number, *opl, 0); }
+  bool update() override { return song->tick(); }
+  float getrefresh() override { return (float)song->hz(); }
+  std::string gettype() override { return std::string(); }
+};
+struct LemPlayer : CPlayer {
+  std::vector<uint8_t> file;
+  adlib::Lem *song = 0;
+  explicit LemPlayer(Copl *o) : CPlayer(o) {}
+  bool load(const std::string &, const CFileProvider &) override {
+    file = std::vector<uint8_t>(tuneStream.data, tuneStream.data + tuneStream.size);
+    if (!adlib::Lem::ok(file)) return false;
+    rewind(0);
+    return true;
+  }
+  void rewind(int) override { delete song; song = new adlib::Lem(file, *opl, 0); }
   bool update() override { return song->tick(); }
   float getrefresh() override { return (float)song->hz(); }
   std::string gettype() override { return std::string(); }
@@ -538,6 +554,7 @@ extern "C" void radMain() {
   x87Single();
   if (tuneProvider.ext[0] == 'f') { atEnd = true; player = new PixelPlayer(opl); }
   else if (tuneProvider.ext[1] == 'i') { atEnd = true; openBank(); player = new SigPlayer(opl); }
+  else if (tuneProvider.ext[0] == 'l') { atEnd = true; player = new LemPlayer(opl); }
   else player = new CfmcLoader(opl);
   // FTF ticks 16.4 times a second, slower than the PC timer can: wait in periods of at most 1/60 s.
   maxPeriod = 19886;

@@ -66,8 +66,7 @@ describe('ZX Spectrum 128 PT3 tape export wiring', () => {
     expect(hook).not.toContain('zxTapCapture');
     expect(hook).not.toContain('recordZxTap');
     expect(hook).toContain('exportZxFurnaceAyTap(');
-    expect(exp).toContain("exportFurnaceAyScrambleFile('zx128')");
-    expect(exp).toContain('packFurnaceAyTap(m, { fur, pt3 }');
+    expect(exp).toContain('packFurnaceAyTap(live.module, { fur, pt3 }');
   });
 
   it('a converted Furnace AY song packs onto the tape as PT3 song data', () => {

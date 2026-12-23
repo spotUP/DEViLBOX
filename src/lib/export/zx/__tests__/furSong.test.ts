@@ -43,4 +43,23 @@ describe('Furnace AY song on our own ZX Spectrum 128 player', () => {
     expect(m.version).toBeLessThan(245);
     expect(Buffer.from(now.common).equals(Buffer.from(raw.common)) && now.banks.every((b, i) => Buffer.from(b).equals(Buffer.from(raw.banks[i])))).toBe(false);
   });
+
+  it('holds the chip for one tick where the song stops, then ends the notes', async () => {
+    // Furnace runs no macro on the tick of FF. Channel A holds the tick for all three channels, before anything moves.
+    const s = furnaceToZx(await song('AyMate'), players.fur);
+    const all = Buffer.concat([s.common, ...s.banks].map((b) => Buffer.from(b)));
+    expect(all.includes(Buffer.from([0xf2, 0xb4]))).toBe(true);
+    const looped = furnaceToZx(await song('demoscenetypebeat'), players.fur);
+    expect(Buffer.concat([looped.common, ...looped.banks].map((b) => Buffer.from(b))).includes(Buffer.from([0xf2, 0xb4]))).toBe(false);
+  });
+
+  it('keeps the envelope period on the chip when the song loops with a reset', () => {
+    // tools/zx-fur-check.ts proves it on the emulated machine (demoscenetypebeat, tick 6144); this guards the source.
+    const asm = readFileSync(join(root, 'public/zx/furplayer.asm'), 'latin1');
+    const loop = asm.slice(asm.indexOf('the song asks for a reset on loop'));
+    expect(loop.match(/CALL\s+(\w+)/)?.[1]).toBe('RESET');
+    const reset = asm.slice(asm.indexOf('\nRESET'), asm.indexOf('SLOTS', asm.indexOf('\nRESET')));
+    expect(reset).toMatch(/LD BC,AYREGS-VARS-1/);
+    expect(reset).not.toMatch(/AYW/);
+  });
 });

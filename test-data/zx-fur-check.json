@@ -1,0 +1,138 @@
+{
+ "Vectrex_Torture": {
+  "inputHash": "2f95f74682857ba96cdb8247c1de5f99225dbdea",
+  "pass": true,
+  "frames": 2337,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 4576,
+  "bytes": 3611,
+  "banks": 1,
+  "hz": 50,
+  "maxCycles": 34016,
+  "warnings": []
+ },
+ "Drifting in Colour": {
+  "inputHash": "f862b34ffc551b5e88bad55e988167012ef417ca",
+  "pass": true,
+  "frames": 7177,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 7176,
+  "bytes": 15704,
+  "banks": 1,
+  "hz": 60,
+  "maxCycles": 39250,
+  "warnings": []
+ },
+ "Second_Addition": {
+  "inputHash": "b631c5bd066f1b25bfab98db8ebcf0ad2fbb7276",
+  "pass": true,
+  "frames": 9000,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 10921,
+  "bytes": 10069,
+  "banks": 1,
+  "hz": 60,
+  "maxCycles": 36834,
+  "warnings": [
+   "an arpeggio macro during a portamento can differ from Furnace"
+  ]
+ },
+ "AY-3-8910_Jam": {
+  "inputHash": "e8a794bd462d9b80792659ac96eeb29678be3160",
+  "pass": true,
+  "frames": 5377,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 5376,
+  "bytes": 4135,
+  "banks": 1,
+  "hz": 50,
+  "maxCycles": 47031,
+  "warnings": []
+ },
+ "AyMate": {
+  "inputHash": "e27ab96935249ec88723e1f3b839cf362ebc0135",
+  "pass": true,
+  "frames": 4993,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 4992,
+  "bytes": 3397,
+  "banks": 1,
+  "hz": 60,
+  "maxCycles": 32605,
+  "warnings": []
+ },
+ "Flat Wave Society": {
+  "inputHash": "8b7f5effd9c520e119b000b4e624a1362a1ae9cf",
+  "pass": true,
+  "frames": 9000,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 10370,
+  "bytes": 6826,
+  "banks": 1,
+  "hz": 60,
+  "maxCycles": 32046,
+  "warnings": []
+ },
+ "cardboardmywater": {
+  "inputHash": "e9c299980674bff7c0085ba7f9737a42568cf934",
+  "pass": true,
+  "frames": 4441,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 8736,
+  "bytes": 3363,
+  "banks": 1,
+  "hz": 60,
+  "maxCycles": 31494,
+  "warnings": []
+ },
+ "demoscenetypebeat": {
+  "inputHash": "91448fc512d0a67873b0707d42e636fc55086557",
+  "pass": true,
+  "frames": 6145,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 6144,
+  "bytes": 4167,
+  "banks": 1,
+  "hz": 60,
+  "maxCycles": 32394,
+  "warnings": [
+   "a volume slide past its limit can differ from Furnace"
+  ]
+ },
+ "remark_music": {
+  "inputHash": "bdb8373d9a721be7435b11c2154cc82e34f2a14c",
+  "pass": true,
+  "frames": 3181,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 4800,
+  "bytes": 4139,
+  "banks": 1,
+  "hz": 50,
+  "maxCycles": 38651,
+  "warnings": [
+   "an arpeggio macro during a portamento can differ from Furnace"
+  ]
+ },
+ "vibe_zone": {
+  "inputHash": "abdf9a9eb0f413541ca683106e21f4d76d8a25d4",
+  "pass": true,
+  "frames": 3073,
+  "badFrames": 0,
+  "byReg": {},
+  "ticks": 4608,
+  "bytes": 4179,
+  "banks": 1,
+  "hz": 50,
+  "maxCycles": 32977,
+  "warnings": []
+ }
+}

@@ -128,14 +128,14 @@ static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   if (is("sdb") || is("agd") || is("sqx") || is("hsq") || is("ha2")) return new CheradPlayer(o);
   if (is("adl")) return new CadlPlayer(o);
   if (is("sng")) return new CfmcLoader(o);
-  if (is("fmf") || is("ftf") || is("sig")) return bbmpAdlibFactory(o);
+  if (is("fmf") || is("ftf") || is("sig") || is("lem")) return bbmpAdlibFactory(o);
   return 0;
 }
 int main(int c, char **v) {
   LogOpl opl;
   CProvider_Filesystem fp;
   const char *ext = strrchr(v[1], '.') + 1;
-  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk"), pixel = !strcasecmp(ext, "fmf") || !strcasecmp(ext, "ftf") || !strcasecmp(ext, "sig");
+  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk"), pixel = !strcasecmp(ext, "fmf") || !strcasecmp(ext, "ftf") || !strcasecmp(ext, "sig") || !strcasecmp(ext, "lem");
   const bool sig = !strcasecmp(ext, "sig"), tuneOnly = !strcmp(v[2], "tune");
   quiet = tuneOnly || sig; // loading a .sig starts its first song: only the picked one is logged
   CPlayer *tracker = pickTracker(v[1], ext, &opl);

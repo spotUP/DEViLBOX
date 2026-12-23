@@ -98,10 +98,10 @@ const isPlayer5Ext = (ext: string): ext is Player5Ext => (PLAYER5_EXTS as readon
  * The one exception is IMF / WLF (owner decision 2026-12-23): it holds register writes too, but it is the file the
  * original games stored on their disks and played with their own driver, so it goes on the disk unchanged. .adlib is the same music with a header that names the song and the game.
  */
-export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00' | 'cmf' | 'laa' | 'edl' | 'rol' | 'imf' | 'wlf' | 'adlib' | 'sci' | 'ksm' | 'xad' | 's3m' | 'as3m' | 'fmf' | 'ftf' | 'sig' | 'sng' | TrackerExt | Player5Ext;
+export type AdlTuneExt = 'hsc' | 'lds' | 'ld0' | 'd00' | 'cmf' | 'laa' | 'edl' | 'rol' | 'imf' | 'wlf' | 'adlib' | 'sci' | 'ksm' | 'xad' | 's3m' | 'as3m' | 'fmf' | 'ftf' | 'sig' | 'lem' | 'sng' | TrackerExt | Player5Ext;
 
 export function adlTuneExt(fileName: string | null | undefined): AdlTuneExt | null {
-  const ext = /\.(hsc|lds|ld0|d00|cmf|laa|edl|rol|imf|wlf|adlib|sci|ksm|xad|s3m|as3m|fmf|ftf|sig|sng|amd|xms|sa2|sat|dfm|cff|mad|bam|mkj|jbm|xsm|mtk|dmo|pis|mtr|plx|m|dtm|fmk|sdb|agd|sqx|hsq|ha2|adl)$/i.exec(fileName ?? '');
+  const ext = /\.(hsc|lds|ld0|d00|cmf|laa|edl|rol|imf|wlf|adlib|sci|ksm|xad|s3m|as3m|fmf|ftf|sig|lem|sng|amd|xms|sa2|sat|dfm|cff|mad|bam|mkj|jbm|xsm|mtk|dmo|pis|mtr|plx|m|dtm|fmk|sdb|agd|sqx|hsq|ha2|adl)$/i.exec(fileName ?? '');
   return ext ? ext[1].toLowerCase() as AdlTuneExt : null;
 }
 
@@ -109,7 +109,7 @@ export function adlTuneExt(fileName: string | null | undefined): AdlTuneExt | nu
 export function adlPlayerFile(ext: AdlTuneExt): string {
   if (isTrackerExt(ext)) return 'adlplay3.exe';
   if (ext === 'adl') return 'adlplay6.exe';
-  if (ext === 'fmf' || ext === 'ftf' || ext === 'sig' || ext === 'sng') return 'adlplay7.exe';
+  if (ext === 'fmf' || ext === 'ftf' || ext === 'sig' || ext === 'lem' || ext === 'sng') return 'adlplay7.exe';
   if (isPlayer5Ext(ext)) return 'adlplay5.exe';
   if (ext === 'ksm' || ext === 'xad' || ext === 's3m' || ext === 'as3m') return 'adlplay4.exe';
   return ext === 'edl' || ext === 'rol' || ext === 'imf' || ext === 'wlf' || ext === 'adlib' ? 'adlplay2.exe' : 'adlplay.exe';
@@ -300,6 +300,18 @@ function assertSig(tune: Uint8Array): void {
   }
 }
 
+/** Sound Interface System (Xmas Lemmings), by the check of the replayer (lem_cr.cpp Lem::ok). Positions count from the driver's song area; the first order list follows the header. */
+function assertLem(tune: Uint8Array): void {
+  const need = (ok: boolean) => { if (!ok) throw new Error('Not a Sound Interface System song.'); };
+  const tracks = tune[5];
+  need(tune.length >= 16 && tune[0] === 0x1C && tune[1] === 0x52 && tune[4] !== 0 && tracks >= 1 && tracks <= 9 && 6 + 2 * tracks <= tune.length);
+  const word = (at: number) => tune[at] | tune[at + 1] << 8;
+  const base = 6 + 2 * tracks - word(6);
+  const within = (at: number, room: number) => at + base >= 0 && at + base + room <= tune.length;
+  need(within(word(2), 16));
+  for (let t = 0; t < tracks; t++) need(within(word(6 + 2 * t), 2));
+}
+
 /** Other AdLib programs use .sng too: SNGPlay files are register recordings, and AdLib Tracker songs keep their instruments in a second file. */
 const isFaustSong = (tune: Uint8Array): boolean => String.fromCharCode(...tune.subarray(0, 4)) === 'FMC!';
 
@@ -335,6 +347,7 @@ export function packDosAdl(driver: Uint8Array, tune: Uint8Array, ext: AdlTuneExt
   if (ext === 's3m' || ext === 'as3m') assertS3m(tune);
   if (ext === 'fmf' || ext === 'ftf') assertPixelPainters(tune, ext);
   if (ext === 'sig') assertSig(tune);
+  if (ext === 'lem') assertLem(tune);
   if (ext === 'sng' && !isFaustSong(tune)) throw new Error('Not a Faust Music Creator song.');
   // .as3m is a Scream Tracker 3 song under another name, and .adlib plays at the 700 Hz of a .wlf (imf.cpp getrate). The player reads the song 4 bytes on, so a one letter extension (Ultima 6 .m) is filled up with zeros.
   return packDosExe(driver, tune, ascii(ext === 'as3m' ? 's3m' : ext === 'adlib' ? 'wlf' : ext, 3).concat(0, 0, 0).slice(0, 4), text, ext === 'rol' || ext === 'sci' || ext === 'ksm' || ext === 'adl' || ext === 'sig' ? bank : undefined);

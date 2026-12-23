@@ -1081,10 +1081,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   <div className="space-y-3 text-sm font-mono text-text-secondary">
                     <div>{ex.zxPt3Available
                       ? 'Writes the ProTracker 3 module, edits included, with the Vortex Tracker II PT3 player. The tape loads and plays on a ZX Spectrum 128 or an emulator.'
-                      : 'Converts the song to ProTracker 3 song data for the Vortex Tracker II PT3 player (the current subsong). The tape loads and plays on a ZX Spectrum 128 or an emulator.'}</div>
-                    {ex.zxTapTempoWarning && (
-                      <div className="text-xs font-mono text-accent-warning">{ex.zxTapTempoWarning}</div>
-                    )}
+                      : 'Writes the current subsong, with its instruments, macros and effects, for the DEViLBOX Furnace player. A song with non-linear pitch uses the ProTracker 3 player. The tape loads and plays on a ZX Spectrum 128 or an emulator.'}</div>
                     {ex.zxTapBusy && <div className="text-xs font-mono text-accent-primary">Building the tape.</div>}
                   </div>
                 </div>

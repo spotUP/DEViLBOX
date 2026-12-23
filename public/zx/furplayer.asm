@@ -206,9 +206,9 @@ PAGE	PUSH BC
 	POP BC
 	RET
 
-INIT	LD HL,VARS
-	LD DE,VARS+1
-	LD BC,VARSEND-VARS-1
+INIT	LD HL,AYREGS
+	LD DE,AYREGS+1
+	LD BC,VARSEND-AYREGS-1
 	LD (HL),0
 	LDIR
 	LD C,12			; the chip starts from zeros, as AYOLD does: only changes are written later
@@ -216,6 +216,20 @@ IN0	XOR A
 	CALL AYW
 	DEC C
 	JP P,IN0
+; Furnace's reset at the loop silences the channels and closes the mixer (softReset, ay.cpp). The other registers keep
+; what they hold until the song writes them, so AYREGS and AYOLD stay.
+; shortcut: an envelope slide after the loop starts from the kept period, Furnace's from 0; matters only when the song sets no period first.
+RESET	LD HL,VARS
+	LD DE,VARS+1
+	LD BC,AYREGS-VARS-1
+	LD (HL),0
+	LDIR
+	LD HL,(AYREGS)
+	LD (CHA+CH.TONE),HL
+	LD HL,(AYREGS+2)
+	LD (CHB+CH.TONE),HL
+	LD HL,(AYREGS+4)
+	LD (CHC+CH.TONE),HL
 	LD IX,CHA
 	LD HL,SONG+6
 	LD DE,SLOTS
@@ -348,8 +362,16 @@ CTAB	DW C_OFF,C_REL,C_MREL,C_DONE,C_INSP,C_INSN,C_ENDB,C_ARPPOS	; B4-BB
 	DW C_VIB,C_PITCH,C_VSL,C_VSLT,C_TREM,C_LEG,C_CUT,C_VCUT		; D8-DF
 	DW C_NONE,C_LDEL,C_RTRG,C_VSTEP,C_ONCE,C_RSTARP,C_FIRST,C_MOFF	; E0-E7
 	DW C_MON,C_MRST,C_MODE,C_NOISE,C_ENV,C_ENVL,C_ENVH,C_ENVS	; E8-EF
-	DW C_AUTO,C_TEMPO,C_NONE						; F0-F2
+	DW C_AUTO,C_TEMPO,C_STOP						; F0-F2
 
+; The song stops (FF): Furnace leaves the chip as it is for this tick, no macro runs. First command of channel A, so
+; nothing else has moved yet; the rest of the block plays on the next tick.
+C_STOP	LD (IX+CH.PTR),L
+	LD (IX+CH.PTR+1),H
+	LD (IX+CH.WAIT),1
+	POP HL			; back to RLOOP
+	POP HL			; back to PLAY
+	RET
 C_TEMPO	CALL GETBC
 	LD (STEP),BC
 	RET
@@ -377,7 +399,7 @@ CE0	LD A,(HL)
 	BIT LOOPRST,A
 	JR Z,CE0
 ; the song asks for a reset on loop: start all channels again, at their loop points
-	CALL INIT
+	CALL RESET
 	LD HL,(SONG+16)
 	LD (CHB+CH.ORD),HL
 	LD HL,(SONG+18)
@@ -1918,11 +1940,11 @@ CHA	CH
 CHB	CH
 CHC	CH
 SLOTS	DS NSLOT*SLOT*3
-AYREGS	DS 14
-AYOLD	DS 14
 SHPOK	DB 0
 SHPFRC	DB 0
 ESLD	DW 0
 ELOW	DW 0
+AYREGS	DS 14			; from here on kept by RESET
+AYOLD	DS 14
 VARSEND
 	ASSERT VARSEND <= SONG

@@ -31,7 +31,7 @@ nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Oz -std=c++11
   -c "$here/a2mplay.cpp" -o "$out/a2mplay.o"
 node "$here/link-flat.mjs" "$out/a2mplay.o" "$root/public/dos/a2mplay.exe" --exe
 
-# HSC, LDS, D00, CMF, LAA and SCI (adlplay), ROL, EDL and IMF (adlplay2), the small tracker formats (adlplay3), KSM, XAD and S3M (adlplay4), PIS, MTR, PLX, Ultima 6, DTM, FMK and Herad (adlplay5), Westwood ADL (adlplay6), FMF, FTF, SIG and Faust Music Creator (adlplay7), each a segment of its own: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
+# HSC, LDS, D00, CMF, LAA and SCI (adlplay), ROL, EDL and IMF (adlplay2), the small tracker formats (adlplay3), KSM, XAD and S3M (adlplay4), PIS, MTR, PLX, Ultima 6, DTM, FMK and Herad (adlplay5), Westwood ADL (adlplay6), FMF, FTF, SIG, LEM and Faust Music Creator (adlplay7), each a segment of its own: AdPlug's players over the same libc, heap and glue (a2mplay.cpp with ADL set).
 for f in hsc.cpp hsc.h lds.cpp lds.h d00.cpp d00.h cmf.cpp cmf.h cmfmcsop.cpp cmfmcsop.h mid.cpp mid.h mididata.h load_helper.h strnlen.h rol.cpp rol.h imf.cpp imf.h composer.cpp composer.h \
   protrack.cpp protrack.h amd.cpp amd.h sa2.cpp sa2.h dfm.cpp dfm.h cff.cpp cff.h mad.cpp mad.h bam.cpp bam.h mkj.cpp mkj.h xsm.cpp xsm.h \
   mtk.cpp mtk.h jbm.cpp jbm.h s3m.cpp s3m.h dmo.cpp dmo.h \
@@ -50,6 +50,8 @@ sed -e '/^#include <setjmp.h>/d' -e 's/longjmp(s->env, 1)/badSong()/' -e 's/setj
 # SIG: bbmp's sig_cr.cpp up to its command line program. The 32-bit product fits (r is below 3009), and there is no 64-bit division here. Two tables share a name with ppf.inc.
 sed "s/<cstdint>/<stdint.h>/" "$bbmp/adlib/sig_cr_tables.h" > "$out/sig_cr_tables.h"
 { sed -e '/^#include "common.h"/d' -e 's/static_cast<uint64_t>(r)/static_cast<uint32_t>(r)/' -e 's/kModOp/kSigModOp/g; s/kCarOp/kSigCarOp/g' -e '/^\/\/ The ticks a song lasts/,$d' "$bbmp/adlib/sig_cr.cpp"; echo '} }'; } > "$out/sig.inc"
+# LEM: bbmp's lem_cr.cpp without its command line program.
+{ sed -e '/^#include "common.h"/d' -e 's/kModOp/kLemModOp/g; s/kCarOp/kLemCarOp/g' -e '/^int playLemCr/,$d' "$bbmp/adlib/lem_cr.cpp"; echo '}'; } > "$out/lem.inc"
 for f in adlplay adlplay2 adlplay3 adlplay4 adlplay5 adlplay6 adlplay7; do
   case $f in adlplay) def= ;; adlplay2) def=-DROL_EDL ;; adlplay3) def=-DTRACKERS ;; adlplay4) def=-DKSM_XAD ;; adlplay5) def=-DMORE ;; adlplay7) def=-DPIXEL ;; *) def="-DMORE -DWESTWOOD" ;; esac
   nice -n 19 clang++ -DADL $def -target i386-unknown-none-elf -m16 -march=i386 -Oz -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \

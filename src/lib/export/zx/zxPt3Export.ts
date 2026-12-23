@@ -50,23 +50,54 @@ export async function exportZxPt3Tap(title: string): Promise<{ tap: Uint8Array; 
  * plays Furnace's macros, slides and vibrato itself. That player works in linear pitch, so a song with non-linear pitch
  * is converted to PT3 instead.
  */
-export function packFurnaceAyTap(m: FurnaceModule, players: { fur: FurPlayer; pt3: Pt3Player }, title: string, author = ''): { tap: Uint8Array; moduleBytes: number; frames: number; warnings: string[] } {
-  const hz = playerHzFor(m);
+export function packFurnaceAyTap(m: FurnaceModule, players: { fur: FurPlayer; pt3: Pt3Player }, title: string, author = '', subsong = 0): { tap: Uint8Array; moduleBytes: number; seconds: number; warnings: string[] } {
+  const hz = playerHzFor(m, subsong);
   if (m.compatFlags?.linearPitch === 0) {
-    const song = furnaceToPt3(m, 0, title, author, undefined, hz);
-    return { tap: packPt3Tap(song.module, players.pt3, title, hz), moduleBytes: song.module.length, frames: song.frames, warnings: ['The song uses non-linear pitch, so it plays through the ProTracker 3 player.', ...song.lossy] };
+    const song = furnaceToPt3(m, subsong, title, author, undefined, hz);
+    return { tap: packPt3Tap(song.module, players.pt3, title, hz), moduleBytes: song.module.length, seconds: song.frames / hz, warnings: ['The song uses non-linear pitch, so it plays through the ProTracker 3 player.', ...song.lossy] };
   }
-  const song = furnaceToZx(m, players.fur, { title, author });
-  return { tap: buildFurTap(song, players.fur, title, hz), moduleBytes: song.banks.reduce((n, b) => n + b.length, song.common.length), frames: song.ticks, warnings: song.warnings };
+  const song = furnaceToZx(m, players.fur, { title, author, subsong });
+  const seconds = song.tempo.reduce((n, t, i) => n + ((song.tempo[i + 1]?.tick ?? song.ticks) - t.tick) / t.hz, 0);
+  return { tap: buildFurTap(song, players.fur, title, hz), moduleBytes: song.banks.reduce((n, b) => n + b.length, song.common.length), seconds, warnings: song.warnings };
+}
+
+/** Furnace's file id of the AY-3-8910. */
+const AY_CHIP = 0x80;
+
+/**
+ * The live AY song as a Furnace module with nothing left out: a loaded .fur through Furnace's own writer (edits
+ * included), a song composed for the AY through the writer that also feeds its playback. Only a song that mixes other
+ * instruments or chips goes through the Scramble writer, which takes the AY voices out but keeps one speed, 50 Hz and
+ * the arcade player's macros and effects.
+ */
+export async function liveAyModule(): Promise<{ module: FurnaceModule; subsong: number; warnings: string[] }> {
+  const [{ parseFurnaceSong }, { liveTrackerSong }, { composedFurnaceChip, withFurnaceDefaults }] = await Promise.all([
+    import('@lib/import/formats/FurnaceSongParser'), import('@/lib/song/liveSong'), import('../furnaceChipSpec'),
+  ]);
+  const song = liveTrackerSong();
+  if (song.furnaceNative && song.furnaceFileData) {
+    const { exportNativeSong } = await import('../nativeExportRouter');
+    const file = await exportNativeSong(song);
+    const module = file && await parseFurnaceSong(file.data.slice().buffer);
+    if (module && module.systems.length === 1 && module.systems[0] === AY_CHIP) return { module, subsong: song.furnaceActiveSubsong ?? 0, warnings: file.warnings };
+  }
+  const chip = song.furnaceNative || song.instruments.some((i) => i.synthType !== 'FurnaceAY') ? null : composedFurnaceChip(song.instruments);
+  if (chip?.id === AY_CHIP) {
+    const [{ exportFurnaceModule }, { furnaceSettingsForExport }, { useProjectStore }] = await Promise.all([
+      import('../FurnaceModuleExporter'), import('../furnaceSongSettings'), import('@/stores/useProjectStore'),
+    ]);
+    const file = exportFurnaceModule({ ...song, instruments: [...withFurnaceDefaults(song.instruments)], chip, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
+    return { module: await parseFurnaceSong(file.bytes.slice().buffer), subsong: 0, warnings: file.warnings };
+  }
+  const { exportFurnaceAyScrambleFile } = await import('../moduleExportService');
+  const file = exportFurnaceAyScrambleFile('zx128');
+  return { module: await parseFurnaceSong(file.bytes.slice().buffer), subsong: 0, warnings: file.warnings };
 }
 
 /** A song with AY-3-8910 instruments (Furnace, VGM, PMD, Quartet or built here) as a ZX Spectrum 128 tape. One subsong per tape. */
-export async function exportZxFurnaceAyTap(title: string, author = ''): Promise<{ tap: Uint8Array; moduleBytes: number; frames: number; warnings: string[] }> {
-  const { exportFurnaceAyScrambleFile } = await import('../moduleExportService');
-  const { parseFurnaceSong } = await import('@lib/import/formats/FurnaceSongParser');
-  const file = exportFurnaceAyScrambleFile('zx128');
-  const m = await parseFurnaceSong(file.bytes.slice().buffer);
+export async function exportZxFurnaceAyTap(title: string, author = ''): Promise<{ tap: Uint8Array; moduleBytes: number; seconds: number; warnings: string[] }> {
+  const live = await liveAyModule();
   const [fur, pt3] = await Promise.all([fetchFurPlayer(), fetchPt3Player()]);
-  const out = packFurnaceAyTap(m, { fur, pt3 }, title, author);
-  return { ...out, warnings: [...file.warnings, ...out.warnings] };
+  const out = packFurnaceAyTap(live.module, { fur, pt3 }, title, author, live.subsong);
+  return { ...out, warnings: [...live.warnings, ...out.warnings] };
 }

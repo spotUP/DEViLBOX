@@ -32,7 +32,7 @@ const C = {
   arp: 0xd6, arpSpeed: 0xd7, vibrato: 0xd8, pitch: 0xd9, volumeSlide: 0xda, volumeSlideTo: 0xdb, tremolo: 0xdc, legato: 0xdd,
   cut: 0xde, volumeCut: 0xdf, legatoDelay: 0xe1, retrig: 0xe2, volumeStep: 0xe3, pitchStep: 0xe4, arpReset: 0xe5, noSlides: 0xe6,
   macroOff: 0xe7, macroOn: 0xe8, macroRestart: 0xe9, mode: 0xea, noise: 0xeb, envelope: 0xec, envelopeLow: 0xed, envelopeHigh: 0xee,
-  envelopeSlide: 0xef, autoEnvelope: 0xf0, tempo: 0xf1, wait: 0xf3,
+  envelopeSlide: 0xef, autoEnvelope: 0xf0, tempo: 0xf1, stop: 0xf2, wait: 0xf3,
 } as const;
 
 /** Furnace macro code -> the player's macro number, in the order ay.cpp's tick reads them (HTAB in furplayer.asm). */
@@ -349,14 +349,14 @@ export function furnaceToZx(m: FurnaceModule, p: Pick<FurPlayer, 'songAddress' |
     if (!items.has(key)) items.set(key, { bytes, vibs, bank: 0, addr: 0 });
     return items.get(key)!;
   };
-  const lists = events.map((list) => {
+  const lists = events.map((list, ch) => {
     let i = 0;
     const out = bounds.map((from, k) => {
       const to = bounds[k + 1] ?? songTicks, parts: Event[] = [];
       while (i < list.length && list[i].tick < to) parts.push(list[i++]);
       return { from, item: block(parts, from, to) };
     });
-    if (loopTick < 0) out.push({ from: songTicks, item: block([{ tick: 0, bytes: [C.noteOff] }], 0, 255) });
+    if (loopTick < 0) out.push({ from: songTicks, item: block([{ tick: 0, bytes: ch === 0 ? [C.stop, C.noteOff] : [C.noteOff] }], 0, 255) });
     return out;
   });
 

@@ -184,12 +184,12 @@ describe('packDosAdl', () => {
     }
   });
 
-  it('packs .adlib, Sound Images and Faust Music Creator songs, and refuses other .sng files', () => {
+  it('packs .adlib, Sound Images, Xmas Lemmings and Faust Music Creator songs, and refuses other .sng files', () => {
     const text = { title: '', author: '' };
     const dir = resolve(root, 'public/data/songs/ad-lib');
     const all = readdirSync(dir, { recursive: true, encoding: 'utf8' });
     // Extension the player sees, program, bytes after the song, songs here.
-    const cases = [['adlib', 'wlf', 'adlplay2.exe', 0, 38], ['sig', 'sig', 'adlplay7.exe', 5, 4], ['sng', 'sng', 'adlplay7.exe', 0, 7]] as const;
+    const cases = [['adlib', 'wlf', 'adlplay2.exe', 0, 38], ['sig', 'sig', 'adlplay7.exe', 5, 4], ['lem', 'lem', 'adlplay7.exe', 0, 3], ['sng', 'sng', 'adlplay7.exe', 0, 7]] as const;
     for (const [ext, seen, program, after, count] of cases) {
       const player = new Uint8Array(readFileSync(resolve(root, 'public/dos', program)));
       // loader.adlib gives an odd length: AdPlug refuses it, so the app does not play it either.

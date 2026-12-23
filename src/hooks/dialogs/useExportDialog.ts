@@ -389,7 +389,6 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   }, [metadata, ayTarget]);
 
   const zxPt3Available = zxPt3TapAvailable(useFormatStore((s) => s.zxtuneFileData));
-  const zxTapTempoWarning = zxPt3Available ? null : ayScrambleTempoWarning(bpm, 'zx128');
   const [zxTapBusy, setZxTapBusy] = useState(false);
 
   const handleExportZxTap = useCallback(async (
@@ -408,13 +407,13 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
         onClose();
         return;
       }
-      // Any other AY song: its grid as PT3 song data on the same player (never a register recording).
+      // Any other AY song: its song data on our own Furnace player (never a register recording).
       const { exportZxFurnaceAyTap } = await import('@lib/export/zx/zxPt3Export');
       const r = await exportZxFurnaceAyTap(metadata.name || 'song', metadata.author && metadata.author !== 'Unknown' ? metadata.author : '');
       r.warnings.forEach((w) => notify.warning(w));
-      if ((useFormatStore.getState().furnaceSubsongs?.length ?? 0) > 1) notify.warning('The PT3 player plays one song: only the current subsong is on the tape.');
+      if ((useFormatStore.getState().furnaceSubsongs?.length ?? 0) > 1) notify.warning('The tape holds one song: only the current subsong is on the tape.');
       downloadFn(new Blob([r.tap as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.tap`);
-      notify.success(`ZX Spectrum 128 tape exported (PT3 song data ${r.moduleBytes} bytes, ${Math.round(r.frames / 50)} s, ${r.tap.byteLength} bytes).`);
+      notify.success(`ZX Spectrum 128 tape exported (song data ${r.moduleBytes} bytes, ${Math.round(r.seconds)} s, ${r.tap.byteLength} bytes).`);
       onClose();
     } catch (e) {
       notify.error(e instanceof Error ? e.message : 'ZX Spectrum tape export failed.');
@@ -1008,7 +1007,6 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     furnaceModuleAvailable,
     handleExportFurAy,
     handleExportZxTap,
-    zxTapTempoWarning,
     zxTapBusy,
     handleExportVectrexCart,
     vectrexCartTempoWarning,

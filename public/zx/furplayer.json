@@ -1,7 +1,7 @@
 {
  "loadAddress": 32768,
  "entry": 32768,
- "size": 6966,
+ "size": 7010,
  "songAddress": 40960,
  "pitchTable": 41216,
  "dataAddress": 49152,
@@ -17,6 +17,6 @@
  "macroSlots": 12,
  "rateOffset": 123,
  "tickAddress": 32896,
- "playAddress": 33041,
- "varsEnd": 39734
+ "playAddress": 33072,
+ "varsEnd": 39778
 }
