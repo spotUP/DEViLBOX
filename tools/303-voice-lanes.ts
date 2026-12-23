@@ -22,7 +22,7 @@ export const VOICE_RATE = 22050;
 export const VOICE_PEAK_DB = -1;
 
 /** One effect chain each: see CHAINS. */
-export type Sound = 'room' | 'dub' | 'phone' | 'hall' | 'ring' | 'phaser' | 'wah' | 'low' | 'mid';
+export type Sound = 'room' | 'dub' | 'phone' | 'hall' | 'dark' | 'ring' | 'phaser' | 'wah' | 'low' | 'mid';
 export interface VoiceSample {
   /** Instrument name: the pack file's own name. */
   name: string;
@@ -53,7 +53,16 @@ export interface VoiceHit {
   /** Any other XM command as [effect, parameter]: [0xE, 0x93] retriggers every 3 ticks, [2, 0x10] slides the pitch down. */
   fx?: [number, number];
 }
-export interface VoiceSpec { samples: VoiceSample[]; lanes: Record<string, VoiceHit[]> }
+export interface VoiceSpec {
+  /** Guide section 11: which vocal personality the song has (documentation; the tests read it). */
+  profile?: string;
+  /** Pack file of the main hook: the one voice that returns at a fixed step and bar interval. */
+  hook?: string;
+  /** The 303 makes room: its volume knob is multiplied by this (0 to 1) while a whole hook plays. */
+  room?: number;
+  samples: VoiceSample[];
+  lanes: Record<string, VoiceHit[]>;
+}
 
 /** The pack recording as mono at half its rate (the pack is 44.1 kHz PCM, 16 or 24 bit). */
 export function packSample(file: string): Float32Array {
@@ -114,7 +123,9 @@ const CHAINS: Record<Sound, Array<Step | ((bpm: number) => Step)>> = {
   // Telephone band, driven.
   phone: [pass('highpass', 600), ['Distortion', 100, { drive: 0.4, oversample: '2x' }], pass('bandpass', 1800, 1.2)],
   // Long dark reverb throw.
-  hall: [pass('highpass', 400), tape(30), room(7, 55), pass('lowpass', 2800, 0.7)],
+  hall: [pass('highpass', 400), tape(30), room(4, 50), pass('lowpass', 2800, 0.7)],
+  // Dark: closed to 1.1 kHz, a dotted-eighth echo that sinks into a long room.
+  dark: [pass('highpass', 200), pass('lowpass', 1100, 1.5), tape(40), echo(0.75, 0.5, 40), room(3, 35)],
   // Frequency shift (the nearest thing to ring modulation among the effects): inharmonic, robot.
   ring: [pass('highpass', 300), ['FrequencyShifter', 85, { frequency: 180 }], tape(50), echo(0.5, 0.3, 25)],
   // Scratches: a slow deep phaser.
@@ -146,7 +157,7 @@ export function voiceLanes(spec: VoiceSpec, firstId: number, bpm: number) {
     sample: { url: wavDataUrl(data[n]), baseNote: 'C4', detune: 0, loop: false, loopStart: 0, loopEnd: 0, sampleRate: VOICE_RATE, reverse: false, playbackRate: 1 },
   } as InstrumentConfig));
   const rowSeconds = 2.5 * 6 / bpm;
-  const starts: Array<{ lane: string; row: number; end: number }> = [];
+  const starts: Array<{ lane: string; row: number; end: number; hook: boolean }> = [];
   const lanes = Object.entries(spec.lanes).map(([name, hits]) => {
     const cells = new Map<number, TrackerCell>();
     for (const hit of hits) {
@@ -163,7 +174,10 @@ export function voiceLanes(spec: VoiceSpec, firstId: number, bpm: number) {
       });
       if (n >= 0) {
         const seconds = (data[n].length - (hit.offset ?? 0) * 256) / VOICE_RATE / Math.pow(2, (hit.pitch ?? 0) / 12);
-        starts.push({ lane: name, row, end: row + Math.min(seconds, hit.cut === undefined ? Infinity : hit.cut * rowSeconds / 6) / rowSeconds });
+        starts.push({
+          lane: name, row, end: row + Math.min(seconds, hit.cut === undefined ? Infinity : hit.cut * rowSeconds / 6) / rowSeconds,
+          hook: spec.samples[n].file === spec.hook && hit.offset === undefined && hit.cut === undefined && !hit.pitch,
+        });
       }
     }
     return { name, cells };
@@ -173,8 +187,13 @@ export function voiceLanes(spec: VoiceSpec, firstId: number, bpm: number) {
     const next = starts.slice(i + 1).find((o) => o.lane !== s.lane);
     if (next && next.row < s.end) throw new Error(`voices: lane ${s.lane} still sounds at row ${next.row} (bar ${Math.floor(next.row / 16) + 1}), where ${next.lane} starts`);
   });
+  // Rows where the 303 steps back: from each whole hook's first row to its last.
+  const spans = spec.room === undefined ? [] : starts.filter((s) => s.hook).map((s) => [s.row, Math.ceil(s.end)] as const);
   return {
     instruments,
+    /** Factor on the 303's volume knob at a song row, and the rows where it turns (a one-row ramp in and out). */
+    roomAt: (row: number) => (spans.some(([from, to]) => row >= from && row < to) ? spec.room! : 1),
+    roomTurns: spans.flatMap(([from, to]) => [from - 1, from, to - 1, to]),
     /** One channel's rows per lane for the pattern that starts at this song row. */
     rows: (patternIndex: number) => lanes.map(({ name, cells }) => ({
       name,

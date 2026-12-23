@@ -1,0 +1,55 @@
+{
+  "base": "303-demo-songs-alt/downfall.json",
+  "name": "Armando - Downfall (Voices)",
+  "id": "downfall-demo-voices",
+  "description": "The Alt arrangement with a few dark voices from the scratch-originals pack. The hook, scratch_021 closed to 1.1 kHz with a dotted echo, comes on step 10 of the fourth bar of every 8 bars from bar 20; its second word answers alone a bar later, three times. A reversed scratch_022 swells into three section changes, scratch_036 plays once where the kick stops, and the scratch is a low stab five times in the whole song. Most bars hold nothing.",
+  "voices": {
+    "profile": "C dark acid",
+    "hook": "scratch_021.wav",
+    "room": 0.7,
+    "samples": [
+      { "name": "scratch_021 dark", "file": "scratch_021.wav", "from": 0, "to": 808, "sound": "dark", "volume": -30 },
+      { "name": "scratch_021 hall", "file": "scratch_021.wav", "from": 0, "to": 808, "sound": "hall", "volume": -30 },
+      { "name": "scratch_022 reversed hall", "file": "scratch_022.wav", "from": 0, "to": 978, "reverse": true, "sound": "hall", "volume": -31 },
+      { "name": "scratch_022 hall", "file": "scratch_022.wav", "from": 0, "to": 978, "sound": "hall", "volume": -31 },
+      { "name": "scratch_020 dark", "file": "scratch_020.wav", "from": 0, "to": 670, "sound": "dark", "volume": -31 },
+      { "name": "scratch_036 phone", "file": "scratch_036.wav", "from": 0, "to": 1580, "sound": "phone", "volume": -33 },
+      { "name": "scratch_027", "file": "scratch_027.wav", "from": 0, "to": 1143, "sound": "room", "volume": -31 }
+    ],
+    "lanes": {
+      "Voices": [
+        { "at": [16, 6], "play": "scratch_022 reversed hall" },
+        { "at": [20, 10], "play": "scratch_021 dark" },
+        { "at": [28, 10], "play": "scratch_021 dark" },
+        { "at": [29, 3], "play": "scratch_021 dark", "offset": 14, "vol": 44 },
+        { "at": [30, 4], "play": "scratch_020 dark" },
+        { "at": [34, 2], "play": "scratch_036 phone" },
+        { "at": [37, 4], "play": "scratch_022 hall" },
+        { "at": [40, 8], "play": "scratch_021 dark", "cut": 8 },
+        { "at": [40, 11], "play": "scratch_021 dark", "cut": 8 },
+        { "at": [40, 14], "play": "scratch_021 dark", "cut": 8 },
+        { "at": [44, 10], "play": "scratch_021 dark" },
+        { "at": [50, 4], "play": "scratch_020 dark" },
+        { "at": [52, 10], "play": "scratch_021 dark" },
+        { "at": [53, 3], "play": "scratch_021 dark", "offset": 14, "vol": 44 },
+        { "at": [60, 10], "play": "scratch_021 dark" },
+        { "at": [64, 6], "play": "scratch_022 reversed hall" },
+        { "at": [68, 10], "play": "scratch_021 dark" },
+        { "at": [74, 12], "play": "scratch_020 dark" },
+        { "at": [76, 10], "play": "scratch_021 dark" },
+        { "at": [77, 3], "play": "scratch_021 dark", "offset": 14, "vol": 44 },
+        { "at": [84, 10], "play": "scratch_021 hall" },
+        { "at": [88, 6], "play": "scratch_022 reversed hall" },
+        { "at": [92, 10], "play": "scratch_021 dark" }
+      ],
+      "Scratches": [
+        { "at": [32, 14], "play": "scratch_027", "cut": 8, "pitch": -3 },
+        { "at": [39, 11], "play": "scratch_027", "cut": 7, "pitch": -3, "vol": 44 },
+        { "at": [39, 14], "play": "scratch_027", "cut": 7, "pitch": -5 },
+        { "at": [56, 14], "play": "scratch_027", "cut": 8, "pitch": -3 },
+        { "at": [80, 11], "play": "scratch_027", "cut": 7, "pitch": -3, "vol": 44 },
+        { "at": [80, 14], "play": "scratch_027", "cut": 7, "pitch": -5 }
+      ]
+    }
+  }
+}

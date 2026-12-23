@@ -1,10 +1,10 @@
 /**
  * The tour's 303 demo (.dbx) loads with its tempo and a playable TB-303.
- * The voices test song carries its pack samples and has its voice rows where its spec puts them,
- * with one effect chain per sound on the instruments.
+ * Every voices song (tools/303-voice-songs) carries its pack samples, has its voice rows where its spec puts them,
+ * one effect chain per sound on the instruments, and places voices and scratches by the owner's guide (placementFaults).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { decompressProject } from '@/lib/projectCompression';
 import { savedSongToApply } from '../savedSong';
@@ -18,6 +18,11 @@ const load = (file = '303-Demo.dbx') => {
   const bytes = readFileSync(join(process.cwd(), 'public/data/songs/devilbox', file));
   const text = decompressProject(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
   return savedSongToApply(JSON.parse(text));
+};
+/** The saved project as written, for what savedSongToApply does not pass on in this test's shape (automation curves). */
+const raw = (file: string): Record<string, unknown> => {
+  const bytes = readFileSync(join(process.cwd(), 'public/data/songs/devilbox', file));
+  return JSON.parse(decompressProject(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer));
 };
 
 describe('303-Demo.dbx', () => {
@@ -33,19 +38,105 @@ describe('303-Demo.dbx', () => {
   });
 });
 
-describe('303-alt/Phuture - Acid Traxx (Voices).dbx', () => {
-  const spec = JSON.parse(readFileSync(join(process.cwd(), 'tools/303-voice-songs/acid-traxx-voices.json'), 'utf8')) as {
-    voices: {
-      samples: Array<{ name: string; file: string; from: number; to: number; sound: string; reverse?: boolean }>;
-      lanes: Record<string, Array<{ at: [number, number]; play?: string; vol?: number; offset?: number; cut?: number; fx?: [number, number] }>>;
-    };
-  };
+interface VoiceHit { at: [number, number]; play?: string; vol?: number; pitch?: number; offset?: number; cut?: number; fx?: [number, number] }
+interface Voices {
+  hook: string; room: number;
+  samples: Array<{ name: string; file: string; from: number; to: number; sound: string; reverse?: boolean }>;
+  lanes: Record<string, VoiceHit[]>;
+}
+interface BaseSpec { name: string; bpm?: number; kit: string; drums: { character: string }; sections: Array<{ name: string; bars: number }> }
+
+/**
+ * What is wrong with where the voices and scratches of a song sit (docs: the owner's guide, summed up in
+ * thoughts/spot/303-voices-report.md). Empty for a song that follows it. From the spec alone, so a new song is held to it.
+ */
+function placementFaults(voices: Voices, sections: BaseSpec['sections'], bpm: number): string[] {
+  const faults: string[] = [];
+  const rowOf = (h: VoiceHit) => (h.at[0] - 1) * 16 + h.at[1];
+  const share = (n: number, of: number) => (of === 0 ? 0 : n / of);
+  const top = (values: number[]) => Math.max(0, ...[...values.reduce((m, v) => m.set(v, (m.get(v) ?? 0) + 1), new Map<number, number>()).values()]);
+  const starts = (lane: string) => (voices.lanes[lane] ?? []).filter((h) => h.play);
+  const voice = starts('Voices'), scratch = starts('Scratches');
+  const bars = sections.reduce((n, s) => n + s.bars, 0);
+
+  // The fault of round 2: most onsets on the same step. One step may hold the hook, not everything.
+  const steps = voice.map((h) => h.at[1]);
+  if (share(top(steps), voice.length) > 0.5) faults.push(`one step holds ${Math.round(100 * share(top(steps), voice.length))}% of the voice onsets (limit 50%)`);
+  if (new Set(steps).size < 5) faults.push(`voice onsets use ${new Set(steps).size} steps of the bar (at least 5)`);
+  // Not every voice on beat 1: a downbeat is for the one phrase that opens a section.
+  if (share(steps.filter((s) => s === 0).length, voice.length) > 0.1) faults.push('more than 10% of the voice onsets are on beat 1');
+
+  // One hook, whole, on one step, at an interval that is a multiple of the 4-bar phrase, after the groove has started.
+  const file = new Map(voices.samples.map((s) => [s.name, s.file]));
+  const hook = voice.filter((h) => file.get(h.play!) === voices.hook && h.offset === undefined && h.cut === undefined && !h.pitch);
+  if (hook.length < 4) faults.push(`the hook plays whole ${hook.length} times (at least 4)`);
+  if (new Set(hook.map((h) => h.at[1])).size > 1) faults.push('the hook does not return on one step');
+  if (hook.some((h, i) => i > 0 && (h.at[0] - hook[i - 1].at[0]) % 4 !== 0)) faults.push('the hook does not return at a multiple of 4 bars');
+  if (hook.length > 0 && hook[0].at[0] <= 8) faults.push('the hook plays in the first 8 bars');
+
+  // Real silence, and a density that changes with the section; the intro is never the busiest.
+  const used = new Set(Object.values(voices.lanes).flat().map((h) => h.at[0]));
+  if (share(bars - used.size, bars) < 0.4) faults.push(`${Math.round(100 * share(bars - used.size, bars))}% of the bars are empty (at least 40%)`);
+  let bar = 1;
+  const density = sections.map((s) => { const n = [...voice, ...scratch].filter((h) => h.at[0] >= bar && h.at[0] < bar + s.bars).length; bar += s.bars; return Math.round(100 * n / s.bars); });
+  if (new Set(density).size < 3) faults.push('the density is the same in nearly every section');
+  if (density[0] >= Math.max(...density)) faults.push('the first section is the busiest');
+
+  // Scratches are phrases that answer at the end of a 4-bar phrase. A phrase: onsets no more than 4 steps apart.
+  const phrases = scratch.map(rowOf).sort((a, b) => a - b).filter((row, i, all) => i === 0 || row - all[i - 1] > 4);
+  const ends = phrases.filter((row) => Math.floor(row / 16) % 4 === 3 && row % 16 >= 8);
+  if (share(ends.length, phrases.length) < 0.5) faults.push(`${Math.round(100 * share(ends.length, phrases.length))}% of the scratch phrases are at a phrase end (at least 50%)`);
+
+  // Never two at once: no sample of one lane sounds dry when the other lane starts one.
+  const rowSeconds = 60 / bpm / 4;
+  const length = new Map(voices.samples.map((s) => [s.name, (s.to - s.from) / 1000]));
+  const sounding = Object.entries(voices.lanes).flatMap(([lane, hits]) => hits.filter((h) => h.play).map((h) => {
+    const seconds = (length.get(h.play!)! - (h.offset ?? 0) * 256 / 22050) / Math.pow(2, (h.pitch ?? 0) / 12);
+    return { lane, row: rowOf(h), end: rowOf(h) + Math.min(seconds, h.cut === undefined ? Infinity : h.cut * rowSeconds / 6) / rowSeconds };
+  })).sort((a, b) => a.row - b.row);
+  sounding.forEach((s, i) => {
+    const next = sounding.slice(i + 1).find((o) => o.lane !== s.lane);
+    if (next && next.row < s.end) faults.push(`two lanes sound at once at bar ${Math.floor(next.row / 16) + 1}`);
+  });
+  return faults;
+}
+
+// Kick peak in dBFS through its chain, per kit and drum character: thoughts/spot/303-drums-report.md (offline render).
+const KICK_PEAK: Record<string, number> = { 'TR808/chicago808': -8.7, 'TR808/dubby': -8.8, 'TR909/warehouse': -18.3, 'TR909/dubby': -17.7 };
+const VOICE_SPECS = join(process.cwd(), 'tools/303-voice-songs');
+
+describe('placementFaults', () => {
+  const spec = JSON.parse(readFileSync(join(VOICE_SPECS, 'acid-traxx-voices.json'), 'utf8')) as { base: string; voices: Voices };
+  const base = JSON.parse(readFileSync(join(process.cwd(), 'tools', spec.base), 'utf8')) as BaseSpec;
+  const moved = (lane: string, at: (h: VoiceHit, i: number) => [number, number]): Voices => ({ ...spec.voices, lanes: { ...spec.voices.lanes, [lane]: spec.voices.lanes[lane].filter((h) => h.play).map((h, i) => ({ ...h, at: at(h, i) })) } });
+
+  it('fails a song with every voice on one step', () => {
+    expect(placementFaults(moved('Voices', (h) => [h.at[0], 8]), base.sections, base.bpm!).join('; ')).toMatch(/one step holds 100% of the voice onsets.*use 1 steps/);
+  });
+
+  it('fails a song with every voice on beat 1, a hook that wanders, and scratches away from the phrase ends', () => {
+    expect(placementFaults(moved('Voices', (h) => [h.at[0], 0]), base.sections, base.bpm!).join('; ')).toMatch(/on beat 1/);
+    expect(placementFaults(moved('Voices', (h, i) => [h.at[0], (h.at[1] + i) % 16]), base.sections, base.bpm!).join('; ')).toMatch(/hook does not return on one step/);
+    expect(placementFaults(moved('Scratches', (h) => [h.at[0] - 1, h.at[1]]), base.sections, base.bpm!).join('; ')).toMatch(/scratch phrases are at a phrase end/);
+  });
+});
+
+describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voices song %s', (specFile) => {
+  const spec = JSON.parse(readFileSync(join(VOICE_SPECS, specFile), 'utf8')) as { base: string; name: string; voices: Voices };
+  const baseSpec = JSON.parse(readFileSync(join(process.cwd(), 'tools', spec.base), 'utf8')) as BaseSpec;
+  // A voices version is written next to its base song.
+  const folder = spec.base.startsWith('303-own-songs/') ? '303-own' : '303-alt';
   /** An effect chain without its ids: instruments with equal chains share one output in the song. */
   const chainOf = (inst: { effects: Array<{ id: string; enabled: boolean }> }) => JSON.stringify(inst.effects.filter((e) => e.enabled).map(({ id: _id, ...rest }) => rest));
-  const song = load('303-alt/Phuture - Acid Traxx (Voices).dbx');
-  const alt = load('303-alt/Phuture - Acid Traxx (Alt).dbx');
+  const song = load(`${folder}/${spec.name}.dbx`);
+  const alt = load(`${folder}/${baseSpec.name}.dbx`);
   const samplers = song.instruments.filter((i) => i.synthType === 'Sampler');
   const pcm = (url: string) => decodeWavBytes(new Uint8Array(Buffer.from(url.split(',')[1], 'base64')));
+  const kick = KICK_PEAK[`${baseSpec.kit}/${baseSpec.drums.character}`];
+
+  it('places voices and scratches by the guide', () => {
+    expect(placementFaults(spec.voices, baseSpec.sections, song.bpm)).toEqual([]);
+  });
 
   it('carries every sample of its spec as a WAV that decodes, with the pack name and effects on the instrument', () => {
     expect(samplers.map((i) => i.name)).toEqual(spec.voices.samples.map((s) => s.name));
@@ -63,7 +154,7 @@ describe('303-alt/Phuture - Acid Traxx (Voices).dbx', () => {
     expect(song.extras?.masterEffects ?? []).toEqual([]);
   });
 
-  it('has one effect chain per sound: more than three, and few enough for the outputs of a song', () => {
+  it('has one effect chain per sound: at least three, few enough for the outputs of a song, and none of the heavy ones', () => {
     const bySound = new Map<string, Set<string>>();
     samplers.forEach((inst, n) => bySound.set(spec.voices.samples[n].sound, (bySound.get(spec.voices.samples[n].sound) ?? new Set()).add(chainOf(inst))));
     for (const [sound, chains] of bySound) expect(chains.size, sound).toBe(1);
@@ -72,25 +163,32 @@ describe('303-alt/Phuture - Acid Traxx (Voices).dbx', () => {
     expect(chains.size).toBeGreaterThanOrEqual(3);
     expect(chains.size).toBeLessThanOrEqual(10);
     const types = new Set<string>(samplers.flatMap((i) => i.effects.map((e) => e.type)));
-    for (const type of ['FeedbackDelay', 'Reverb', 'Distortion', 'Phaser', 'FrequencyShifter', 'AutoFilter']) expect(types.has(type), type).toBe(true);
+    for (const type of ['FeedbackDelay', 'Reverb']) expect(types.has(type), type).toBe(true);
+    // The first voices song was too heavy to play: no phaser on a voice.
+    expect(types.has('Phaser')).toBe(false);
     // Echo times are seconds, not synced: a synced time only follows the tempo on a rebuild.
     for (const e of samplers.flatMap((i) => i.effects)) if (e.type === 'FeedbackDelay') expect(e.parameters.bpmSync ?? 0, e.id).toBe(0);
   });
 
   it('carries a reversed sample backwards', () => {
     const at = (name: string) => pcm(samplers.find((i) => i.name === name)!.sample!.url!)!.pcm;
-    const forward = at('scratch_022 wah'), backward = at('scratch_022 reversed hall');
-    expect(backward.length).toBe(forward.length);
-    // Away from the fades at both ends.
-    for (let i = 2000; i < forward.length - 2000; i += 97) expect(backward[i]).toBeCloseTo(forward[forward.length - 1 - i], 3);
+    for (const s of spec.voices.samples.filter((x) => x.reverse)) {
+      const same = spec.voices.samples.find((o) => !o.reverse && o.file === s.file && o.from === s.from && o.to === s.to);
+      expect(same, `${s.name} has no forward twin to compare with`).toBeDefined();
+      const forward = at(same!.name), backward = at(s.name);
+      expect(backward.length).toBe(forward.length);
+      // Away from the fades at both ends.
+      for (let i = 2000; i < forward.length - 2000; i += 97) expect(backward[i]).toBeCloseTo(forward[forward.length - 1 - i], 3);
+    }
   });
 
-  it('plays no sample above the kick: peak at the level the module plays it under -8.7 dBFS', () => {
+  it('plays no sample above the kick: peak at the level the module plays it, under the kick of its drum character', () => {
+    expect(kick, `${baseSpec.kit}/${baseSpec.drums.character} has no measured kick peak in this test`).toBeDefined();
     for (const inst of samplers) {
       const peak = pcm(inst.sample!.url!)!.pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
       const db = 20 * Math.log10(peak * samplerSampleGain(inst)) + instrumentOffsetDb('Sampler');
-      expect(db, inst.name).toBeLessThan(-8.7);
-      expect(db, inst.name).toBeGreaterThan(-20);
+      expect(db, inst.name).toBeLessThan(kick);
+      expect(db, inst.name).toBeGreaterThan(kick - 12);
     }
   });
 
@@ -111,29 +209,27 @@ describe('303-alt/Phuture - Acid Traxx (Voices).dbx', () => {
     });
   });
 
-  it('leaves the 303, the drums and their curves as the Alt version has them', () => {
+  it('leaves the 303 notes, the drums and the instruments as the base song has them', () => {
     const base = alt.patterns[0].channels.length;
     expect(song.patterns.map((p) => p.channels.slice(0, base).map((c) => c.rows))).toEqual(alt.patterns.map((p) => p.channels.map((c) => c.rows)));
     expect(song.instruments.filter((i) => i.synthType !== 'Sampler')).toEqual(alt.instruments);
   });
 
-  it('does something with the voice in every 8 bars, and is silent in the bar before the drop', () => {
-    const starts = Object.values(spec.voices.lanes).flat().filter((h) => h.play);
-    for (let block = 0; block < 19; block++) expect(starts.some((h) => Math.floor((h.at[0] - 1) / 8) === block), `bars ${block * 8 + 1}-${block * 8 + 8}`).toBe(true);
-    const cells = Object.values(spec.voices.lanes).flat();
-    // Bar 81 (the kick has just gone) and bar 88 (before the drop) hold no cell but the one that closes the lane.
-    expect(cells.filter((h) => h.at[0] === 81)).toEqual([]);
-    expect(cells.filter((h) => h.at[0] === 88)).toEqual([{ at: [88, 0], vol: 0 }]);
-    // The run into the silence is on a sound without a tail.
-    expect(starts.filter((h) => h.at[0] === 87).every((h) => h.play === 'scratch_034 phone')).toBe(true);
-  });
-
-  it('cuts the phrase short until the drop, where it plays whole', () => {
-    const voices = spec.voices.lanes.Voices;
-    const phrase = voices.filter((h) => h.play?.startsWith('scratch_014') && h.offset === undefined);
-    const cut = (h: { at: [number, number] }) => voices.some((o) => o.at[0] === h.at[0] && o.at[1] === h.at[1] + 6 && o.vol === 0 && !o.play);
-    expect(phrase.filter((h) => h.at[0] < 89).map((h) => [h.at[0], cut(h)])).toEqual([[8, true], [32, true]]);
-    expect(phrase.find((h) => h.at[0] === 89)).toEqual({ at: [89, 0], play: 'scratch_014 hall' });
-    expect(voices.some((h) => h.at[0] === 89 && h.at[1] > 0)).toBe(false);
+  it('turns the 303 down to make room while the hook plays, and nowhere else', () => {
+    const curves = (file: string) => (raw(file).automationCurves as Array<{ patternId: string; parameter: string; points: Array<{ row: number; value: number }> }>).filter((c) => c.parameter === 'tb303.volume');
+    const mine = curves(`${folder}/${spec.name}.dbx`);
+    const file = new Map(spec.voices.samples.map((s) => [s.name, s.file]));
+    const hooks = spec.voices.lanes.Voices.filter((h) => h.play && file.get(h.play) === spec.voices.hook && h.offset === undefined && h.cut === undefined && !h.pitch);
+    const hookPatterns = new Set(hooks.map((h) => song.patterns[Math.floor((h.at[0] - 1) / 4)].id));
+    expect(hookPatterns.size).toBeGreaterThan(0);
+    for (const curve of mine) {
+      const values = curve.points.map((p) => p.value), high = Math.max(...values), low = Math.min(...values);
+      if (!hookPatterns.has(curve.patternId)) continue;
+      if (high === 0) continue; // a 303 that is off in this pattern
+      expect(low / high, curve.patternId).toBeLessThanOrEqual(spec.voices.room + 0.01);
+      // Down on the hook's own row.
+      const starts = hooks.filter((h) => song.patterns[Math.floor((h.at[0] - 1) / 4)].id === curve.patternId).map((h) => ((h.at[0] - 1) % 4) * 16 + h.at[1]);
+      for (const row of starts) expect(curve.points.find((p) => p.row === row)?.value, `${curve.patternId} row ${row}`).toBeLessThan(high);
+    }
   });
 });

@@ -101,6 +101,7 @@ const [SPEC_DIR, SONG_DIR] = process.argv.includes('--dirty') ? ['tools/303-dirt
   : process.argv.includes('--own') ? ['tools/303-own-songs', 'devilbox/303-own']
   : process.argv.includes('--voices') ? ['tools/303-voice-songs', 'devilbox/303-alt']
   : process.argv.includes('--alt') ? ['tools/303-demo-songs-alt', 'devilbox/303-alt'] : ['tools/303-demo-songs', 'devilbox'];
+let songDir = SONG_DIR; // a voices spec is written next to its base song
 const SPECS = path.join(ROOT, SPEC_DIR);
 const SONGS = path.join(ROOT, 'public/data/songs');
 const DATE = '2026-12-22T00:00:00.000Z';
@@ -251,7 +252,7 @@ async function build(spec: Spec): Promise<string> {
   const harmonies = lines.map((line) => harmonyOf(line.cells));
   const playing = spec.sections.filter((s) => voicesIn(s).length > 0);
 
-  const moved = [...new Set(spec.sections.flatMap((s) => voicesIn(s).flatMap((v) => Object.keys(v.knobs ?? {}))))] as Knob[];
+  const moved = [...new Set([...spec.sections.flatMap((s) => voicesIn(s).flatMap((v) => Object.keys(v.knobs ?? {}))), ...(voice?.roomTurns.length ? ['volume'] : [])])] as Knob[];
   for (const knob of moved) if (!(knob in KNOB_OF)) throw new Error(`${spec.name}: "${knob}" is not a 303 knob the player automates`);
   const beat = (name: string | undefined): string[] => {
     if (name === undefined) return [];
@@ -269,7 +270,11 @@ async function build(spec: Spec): Promise<string> {
     const fill = beat(section.fill);
     const voices = voicesIn(section);
     for (const { line, vary } of voices) if (vary && !varied[line][vary]) throw new Error(`${spec.name}: line ${line} has no variation "${vary}"`);
-    const sweeps = lines.map((line, i) => moved.map((knob) => {
+    const sectionStart = songPatterns.length * ROWS;
+    // The 303 makes room for the voice hook: its volume steps back while the hook plays (303-voice-lanes.ts).
+    const withRoom = <T extends { knob: Knob; value: (row: number) => number }>(sweep: T) => (sweep.knob !== 'volume' || !voice?.roomTurns.length ? { ...sweep, turns: [] as number[] }
+      : { ...sweep, value: (row: number) => sweep.value(row) * voice.roomAt(sectionStart + row), turns: voice.roomTurns.map((row) => row - sectionStart) });
+    const sweeps = lines.map((line, i) => moved.map((knob) => withRoom((() => {
       const to = voices.find((v) => v.line === i)?.knobs?.[knob];
       if (to !== undefined && isPoints(to)) {
         if (to.some((point, n) => knobRow(point) < 0 || knobRow(point) >= total || (n > 0 && knobRow(point) <= knobRow(to[n - 1])))) throw new Error(`${spec.name}: ${knob} points in "${section.name}" are out of order or outside it`);
@@ -279,7 +284,7 @@ async function build(spec: Spec): Promise<string> {
       const [from, end] = Array.isArray(to) ? to as [number, number] : [to ?? line.knobs[knob], to ?? line.knobs[knob]];
       line.knobs[knob] = end;
       return { knob, points: [] as KnobPoint[], value: (row: number) => from + (end - from) * row / total };
-    }));
+    })())));
     const move = moves[section.name] ?? {};
     // The parallel dirt amount of the section, written as send A values on the drum lanes (the pattern mix column).
     const dirtTo = move.dirt ?? dirtNow;
@@ -360,8 +365,8 @@ async function build(spec: Spec): Promise<string> {
       });
       songPatterns.push({ id, name: `${section.name} ${p + 1}`, length: ROWS, channels });
       // A pattern's first and last row, so the next pattern carries on where this one ends, and the points between.
-      sweeps.forEach((knobs, channelIndex) => knobs.forEach(({ knob, points, value }) => {
-        const between = points.flatMap((point) => (point[2] === 'jump' ? [knobRow(point) - 1, knobRow(point)] : [knobRow(point)])).map((row) => row - p * ROWS);
+      sweeps.forEach((knobs, channelIndex) => knobs.forEach(({ knob, points, value, turns }) => {
+        const between = [...points.flatMap((point) => (point[2] === 'jump' ? [knobRow(point) - 1, knobRow(point)] : [knobRow(point)])), ...turns].map((row) => row - p * ROWS);
         const rows = [...new Set([0, ...between.filter((row) => row > 0 && row < ROWS - 1), ROWS - 1])].sort((a, b) => a - b);
         automationCurves.push({
           id: `${id}-${channelIndex}-${knob}`, patternId: id, channelIndex, parameter: `tb303.${knob}`, mode: 'curve', interpolation: 'linear', enabled: true,
@@ -384,7 +389,7 @@ async function build(spec: Spec): Promise<string> {
 
   const bars = songPatterns.length * 4;
   const seconds = Math.round(bars * 240 / bpm);
-  const file = path.join(SONGS, SONG_DIR, `${spec.name}.dbx`);
+  const file = path.join(SONGS, songDir, `${spec.name}.dbx`);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, new Uint8Array(compressProject(JSON.stringify({
     format: 'devilbox-song', version: APP_VERSION,
@@ -413,5 +418,6 @@ if (files.length === 0) throw new Error(`no spec matches "${only}" in ${SPECS}`)
 const read = (file: string): Spec & { base?: string } => JSON.parse(readFileSync(file, 'utf8'));
 for (const f of files) {
   const { base, ...own } = read(path.join(SPECS, f));
+  if (base && SPEC_DIR === 'tools/303-voice-songs') songDir = base.startsWith('303-own-songs/') ? 'devilbox/303-own' : 'devilbox/303-alt';
   console.log(await build(base ? { ...read(path.join(ROOT, 'tools', base)), ...own } : own));
 }
