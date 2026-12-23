@@ -3,10 +3,10 @@
  *
  * Supports multiple sub-formats common in PC AdLib/OPL music:
  *   - RAD (Reality AdLib Tracker) v1/v2 — full pattern import
- *   - HSC (HSC-Tracker) — pattern import
+ *   - HSC (HSC-Tracker) — the stored patterns, exact and editable in place (hscGrid.ts)
  *   - DRO (DOSBox Raw OPL) v1/v2 — register dump → pattern reconstruction
  *   - IMF (Apogee id Music Format) — register dump → pattern reconstruction
- *   - CMF (Creative Music File) — MIDI-like event stream
+ *   - CMF (Creative Music File) — MIDI-like event stream, exact and editable in place (cmfGrid.ts)
  *
  * Detects sub-format from magic bytes / file extension and builds a TrackerSong
  * with Furnace OPL instruments and 9 OPL2 channels (or 18 for OPL3).
@@ -17,6 +17,10 @@ import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import { DEFAULT_OPL3 } from '@/types/instrument';
 import { totalLevelToLevel } from '@/engine/opl3/oplLevel';
+import { cmfGrid } from './cmfGrid';
+import { lucasGrid } from './lucasGrid';
+import { HSC_START_SPEED, HSC_UPDATES_PER_SECOND, HSC_VOICES, hscGrid, hscInstrumentRegisters, isHscFile } from './hscGrid';
+import { LUCAS_VOICES, readLucasHeader } from './lucasStream';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -131,7 +135,7 @@ function buildSong(
 
 // ── Sub-format Detection ──────────────────────────────────────────────────────
 
-type SubFormat = 'RAD' | 'HSC' | 'DRO' | 'IMF' | 'CMF' | 'UNKNOWN';
+type SubFormat = 'RAD' | 'HSC' | 'DRO' | 'IMF' | 'CMF' | 'LAA' | 'UNKNOWN';
 
 function detectSubFormat(buf: Uint8Array, filename: string): SubFormat {
   // RAD: "RAD by REALiTY!!" at offset 0 (16 bytes)
@@ -159,10 +163,11 @@ function detectSubFormat(buf: Uint8Array, filename: string): SubFormat {
     return 'CMF';
   }
 
+  if (readLucasHeader(buf)) return 'LAA';
+
   const ext = filename.toLowerCase().split('.').pop() || '';
 
-  // HSC: extension-based, file must be >= 1280 bytes (128 order + 48×12 instruments)
-  if (ext === 'hsc' && buf.length >= 1280) return 'HSC';
+  if (isHscFile(buf, filename)) return 'HSC';
 
   // IMF: extension or structural check (4-byte aligned OPL records)
   if (ext === 'imf' || ext === 'wlf') return 'IMF';
@@ -343,81 +348,22 @@ function parseRADv2(buf: Uint8Array, filename: string): TrackerSong {
 
 // ── HSC Parser ────────────────────────────────────────────────────────────────
 
+/** The grid is the stored patterns (hscGrid.ts); AdPlug plays the file. */
 function parseHSC(buf: Uint8Array, filename: string): TrackerSong {
-  const NUM_CH = 9;
-  const ROWS = 64;
-
-  // Order table: 128 entries at offset 0
-  const songPositions: number[] = [];
-  let maxPat = 0;
-  for (let i = 0; i < 128; i++) {
-    const val = buf[i];
-    if (val === 0xFF) break; // end marker
-    songPositions.push(val);
-    if (val > maxPat) maxPat = val;
-  }
-  if (songPositions.length === 0) songPositions.push(0);
-
-  // Instruments: 48 instruments × 12 bytes at offset 128
-  const instruments: InstrumentConfig[] = [];
-  for (let i = 0; i < 48; i++) {
-    const off = 128 + i * 12;
-    if (off + 12 > buf.length) break;
-
+  const grid = hscGrid(buf, filename);
+  if (!grid) throw new Error(`AdPlugParser: ${filename} is not an HSC-Tracker song`);
+  const instruments = Array.from({ length: grid.instrumentCount }, (_, i) => {
     const inst = makeOPLInstrument(i + 1, '');
-    applyOPLRegisters(inst, buf, off);
-    // Byte 11: unused/padding
-    instruments.push(inst);
-  }
-  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
-
-  // Pattern data starts at offset 1280 (128 + 48*12)
-  // Each pattern: 64 rows × 9 channels × 2 bytes per cell
-  const PATTERN_SIZE = ROWS * NUM_CH * 2;
-  const patDataStart = 1280;
-  const patterns: Pattern[] = [];
-
-  for (let p = 0; p <= maxPat; p++) {
-    const pat = emptyPattern(`p${p}`, `Pattern ${p}`, NUM_CH, ROWS);
-    const pBase = patDataStart + p * PATTERN_SIZE;
-
-    if (pBase + PATTERN_SIZE > buf.length) {
-      patterns.push(pat);
-      continue;
-    }
-
-    for (let row = 0; row < ROWS; row++) {
-      for (let ch = 0; ch < NUM_CH; ch++) {
-        const off = pBase + (row * NUM_CH + ch) * 2;
-        const b0 = buf[off];     // note (low nibble) + octave (high nibble)
-        const b1 = buf[off + 1]; // instrument (high nibble) + effect (low nibble)
-
-        const cell = pat.channels[ch].rows[row];
-
-        // Note: high nibble = octave (1-8), low nibble = note (1-12), 0 = empty
-        const noteVal = b0 & 0x0F;
-        const octave = (b0 >> 4) & 0x0F;
-        if (noteVal > 0 && noteVal <= 12 && octave > 0) {
-          cell.note = Math.max(1, Math.min(96, (octave - 1) * 12 + noteVal));
-        } else if (b0 === 0x80) {
-          cell.note = 97; // note off / rest
-        }
-
-        // Instrument
-        const instVal = (b1 >> 4) & 0x0F;
-        if (instVal > 0) cell.instrument = instVal;
-
-        // Effect in low nibble
-        const fx = b1 & 0x0F;
-        if (fx > 0) cell.effTyp = fx;
-      }
-    }
-
-    patterns.push(pat);
-  }
-
-  const title = filename.replace(/\.hsc$/i, '');
-  return buildSong(`${title} (HSC)`, patterns, instruments, songPositions, NUM_CH, 6, 125);
+    applyOPLRegisters(inst, hscInstrumentRegisters(buf, i), 0);
+    return inst;
+  });
+  const bpm = Math.round(HSC_UPDATES_PER_SECOND * 2.5);
+  return {
+    ...buildSong(`${filename.replace(/\.hsc$/i, '')} (HSC)`, grid.patterns, instruments, grid.positions, HSC_VOICES, HSC_START_SPEED, bpm),
+    adplugFileData: buf.slice().buffer as ArrayBuffer,
+    adplugFileName: filename,
+    uadePatternLayout: grid.layout,
+  };
 }
 
 // ── OPL Register Dump → Note Events ──────────────────────────────────────────
@@ -644,170 +590,52 @@ function parseIMF(buf: Uint8Array, filename: string): TrackerSong {
 
 // ── CMF Parser ────────────────────────────────────────────────────────────────
 
+/** The grid is the event stream as the player plays it (cmfGrid.ts); AdPlug plays the file, one grid row per player update. */
 function parseCMF(buf: Uint8Array, filename: string): TrackerSong {
-  const NUM_CH = 9;
-  const ROWS = 64;
-
-  const instOffset = le16(buf, 6);
-  const musicOffset = le16(buf, 8);
-  const ticksPerSecond = le16(buf, 12);
-  const titleOffset = le16(buf, 14);
-  const authorOffset = le16(buf, 16);
-  const numInstruments = le16(buf, 36);
-
-  // Read title/author strings
-  let title = '';
-  if (titleOffset > 0 && titleOffset < buf.length) {
-    let i = titleOffset;
-    while (i < buf.length && buf[i] !== 0) title += String.fromCharCode(buf[i++]);
-  }
-  let author = '';
-  if (authorOffset > 0 && authorOffset < buf.length) {
-    let i = authorOffset;
-    while (i < buf.length && buf[i] !== 0) author += String.fromCharCode(buf[i++]);
-  }
-
-  // Parse instruments (16 bytes each: OPL2 register values)
+  const grid = cmfGrid(buf, filename);
+  if (!grid) throw new Error(`AdPlugParser: ${filename} is not a Creative Music File version 1.0 or 1.1`);
+  const { header, patterns, layout, numChannels } = grid;
   const instruments: InstrumentConfig[] = [];
-  for (let i = 0; i < numInstruments; i++) {
-    const off = instOffset + i * 16;
+  for (let i = 0; i < header.instrumentCount; i++) {
+    const off = header.instruments + i * 16;
     if (off + 16 > buf.length) break;
-
     const inst = makeOPLInstrument(i + 1, '');
-    // CMF instruments: 16 bytes, first 11 map to standard OPL registers
     applyOPLRegisters(inst, buf, off);
     instruments.push(inst);
   }
   if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
+  const bpm = header.ticksPerQuarter > 0 ? Math.round(header.ticksPerSecond * 60 / header.ticksPerQuarter) : 125;
+  const name = `${header.title || filename.replace(/\.cmf$/i, '')}${header.composer ? ` — ${header.composer}` : ''} (CMF)`;
+  return {
+    ...buildSong(name, patterns, instruments, patterns.map((_, i) => i), numChannels, 1, bpm),
+    adplugFileData: buf.slice().buffer as ArrayBuffer,
+    adplugFileName: filename,
+    adplugTicksPerRow: 1,
+    uadePatternLayout: layout,
+  };
+}
 
-  // Parse MIDI-like event stream → note events
-  const tickRate = ticksPerSecond > 0 ? ticksPerSecond : 120;
-  // Channel assignment for CMF: channels 0-8 → OPL2 channels
-  const channelMap = new Map<number, number>(); // MIDI ch → OPL ch
-  let nextOPLCh = 0;
+// ── LucasArts AdLib Parser ───────────────────────────────────────────────────
 
-  interface CMFNote { tick: number; ch: number; note: number; inst: number; on: boolean; }
-  const noteEvents: CMFNote[] = [];
-  let pos = musicOffset;
-  let tick = 0;
-
-  while (pos < buf.length) {
-    // Read variable-length delta time
-    let delta = 0;
-    let b: number;
-    do {
-      if (pos >= buf.length) break;
-      b = buf[pos++];
-      delta = (delta << 7) | (b & 0x7F);
-    } while (b & 0x80);
-    tick += delta;
-
-    if (pos >= buf.length) break;
-    const status = buf[pos];
-
-    // Running status handling
-    let cmd: number;
-    if (status & 0x80) {
-      cmd = status;
-      pos++;
-    } else {
-      // Running status not fully supported; bail
-      break;
-    }
-
-    const msgType = cmd & 0xF0;
-    const midiCh = cmd & 0x0F;
-
-    // Map MIDI channel to OPL channel
-    if (!channelMap.has(midiCh) && nextOPLCh < NUM_CH) {
-      channelMap.set(midiCh, nextOPLCh++);
-    }
-    const oplCh = channelMap.get(midiCh) ?? 0;
-
-    if (msgType === 0x90) {
-      // Note on
-      if (pos + 1 >= buf.length) break;
-      const note = buf[pos++];
-      const vel = buf[pos++];
-      if (vel > 0 && note > 0) {
-        const midiNote = Math.max(1, Math.min(96, note));
-        noteEvents.push({ tick, ch: oplCh, note: midiNote, inst: midiCh + 1, on: true });
-      } else {
-        noteEvents.push({ tick, ch: oplCh, note: 97, inst: 0, on: false });
-      }
-    } else if (msgType === 0x80) {
-      // Note off
-      if (pos + 1 >= buf.length) break;
-      pos += 2; // note + velocity
-      noteEvents.push({ tick, ch: oplCh, note: 97, inst: 0, on: false });
-    } else if (msgType === 0xC0) {
-      // Program change
-      if (pos >= buf.length) break;
-      pos++; // skip program
-    } else if (msgType === 0xB0 || msgType === 0xE0) {
-      // Control change / pitch bend
-      if (pos + 1 >= buf.length) break;
-      pos += 2;
-    } else if (msgType === 0xD0) {
-      // Channel pressure
-      if (pos >= buf.length) break;
-      pos++;
-    } else if (msgType === 0xF0) {
-      // SysEx or meta event
-      if (cmd === 0xFF) {
-        if (pos >= buf.length) break;
-        const metaType = buf[pos++];
-        // Read meta length
-        let metaLen = 0;
-        do {
-          if (pos >= buf.length) break;
-          b = buf[pos++];
-          metaLen = (metaLen << 7) | (b & 0x7F);
-        } while (b & 0x80);
-        if (metaType === 0x2F) break; // End of track
-        pos += metaLen;
-      } else if (cmd === 0xF0) {
-        // SysEx: skip until 0xF7
-        while (pos < buf.length && buf[pos] !== 0xF7) pos++;
-        if (pos < buf.length) pos++;
-      }
-    }
-  }
-
-  // Convert note events to patterns
-  const ticksPerRow = Math.max(1, Math.round(tickRate / 8));
-  const totalRows = noteEvents.length > 0
-    ? Math.ceil(Math.max(...noteEvents.map(e => e.tick)) / ticksPerRow) + 1
-    : ROWS;
-  const ROWS_PER_PAT = ROWS;
-  const numPats = Math.max(1, Math.ceil(totalRows / ROWS_PER_PAT));
-  const patterns: Pattern[] = [];
-
-  for (let p = 0; p < numPats; p++) {
-    patterns.push(emptyPattern(`p${p}`, `Pattern ${p + 1}`, NUM_CH, ROWS_PER_PAT));
-  }
-
-  for (const ev of noteEvents) {
-    const globalRow = Math.floor(ev.tick / ticksPerRow);
-    const patIdx = Math.min(Math.floor(globalRow / ROWS_PER_PAT), numPats - 1);
-    const row = Math.min(globalRow % ROWS_PER_PAT, ROWS_PER_PAT - 1);
-    const ch = Math.min(ev.ch, NUM_CH - 1);
-    const cell = patterns[patIdx].channels[ch].rows[row];
-
-    if (ev.on && cell.note === 0) {
-      cell.note = ev.note;
-      if (ev.inst > 0 && ev.inst <= instruments.length) {
-        cell.instrument = ev.inst;
-      }
-    } else if (!ev.on && cell.note === 0) {
-      cell.note = 97;
-    }
-  }
-
-  const songPositions = patterns.map((_, i) => i);
-  const displayName = title || filename.replace(/\.cmf$/i, '');
-  const suffix = author ? ` — ${author}` : '';
-  return buildSong(`${displayName}${suffix} (CMF)`, patterns, instruments, songPositions, NUM_CH, 6, 125);
+/** The grid is the event stream as the player plays it (lucasGrid.ts); AdPlug plays the file, one grid row per player update. */
+function parseLucasArts(buf: Uint8Array, filename: string): TrackerSong {
+  const grid = lucasGrid(buf, filename);
+  if (!grid) throw new Error(`AdPlugParser: ${filename} is not a LucasArts AdLib song`);
+  const { patterns, layout, stream } = grid;
+  const instruments = grid.sounds.map((registers, i) => {
+    const inst = makeOPLInstrument(i + 1, '');
+    applyOPLRegisters(inst, Uint8Array.from(registers), 0);
+    return inst;
+  });
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
+  const bpm = stream.tempo > 0 ? Math.round(60e6 / stream.tempo) : 125;
+  return {
+    ...buildSong(`${filename.replace(/\.laa$/i, '')} (LAA)`, patterns, instruments, patterns.map((_, i) => i), LUCAS_VOICES, 1, bpm),
+    adplugFileData: buf.slice().buffer as ArrayBuffer,
+    adplugFileName: filename,
+    adplugTicksPerRow: 1,
+    uadePatternLayout: layout,
+  };
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -830,8 +658,9 @@ export function parseAdPlugFile(buffer: ArrayBuffer, filename?: string): Tracker
     case 'DRO': return parseDRO(buf, name);
     case 'IMF': return parseIMF(buf, name);
     case 'CMF': return parseCMF(buf, name);
+    case 'LAA': return parseLucasArts(buf, name);
     default:
       // Not a TS-parsed sub-format: the caller falls through to the AdPlug WASM extractor.
-      throw new Error(`AdPlugParser: ${name} is not RAD/HSC/DRO/IMF/CMF`);
+      throw new Error(`AdPlugParser: ${name} is not RAD/HSC/DRO/IMF/CMF/LAA`);
   }
 }

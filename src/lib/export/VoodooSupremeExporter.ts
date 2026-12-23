@@ -51,7 +51,7 @@ export async function exportVoodooSupreme(song: TrackerSong): Promise<VoodooSupr
     if (n.cut && note === NOTE_OFF) continue;
     const label = where(n.pattern, n.channel, n.row, col);
     let nb: number;
-    if (note < 1 || note === NOTE_OFF) {
+    if (note === 0 || note === NOTE_OFF) {
       // A removed note or a note-off: the note cut (0xFF) followed by the same wait is the same size as note + wait.
       if (n.cut) { warnings.push(`${label}: a note cut cannot be removed (the player has no command for a rest on a sounding voice); kept`); continue; }
       if (n.porta) { warnings.push(`${label}: a portamento is four bytes and a note cut two; a removed note there is not written`); continue; }

@@ -3514,8 +3514,10 @@ export class TrackerReplayer {
         const { getAdPlugPlayer } = await import('@/lib/import/AdPlugPlayer');
         if (gen !== this._playGeneration) return;
         const adplugPlayer = getAdPlugPlayer();
+        const { adplugModuleForPlay } = await import('@/lib/export/CmfExporter');
+        if (gen !== this._playGeneration) return;
         const ok = await adplugPlayer.load(
-          this.song.adplugFileData,
+          adplugModuleForPlay(this.song, this.song.adplugFileData),
           this.song.adplugFileName || 'song.d00',
           [...this.song.uadeCompanionFiles ?? []].map(([name, data]) => ({ name, data: new Uint8Array(data) })),
           true,
@@ -3556,7 +3558,8 @@ export class TrackerReplayer {
           // This enriches the statically-extracted pattern data with real-time
           // note/instrument/effect data from the player's internal state.
           adplugPlayer.onChannelNotes = (notes, order, row) => {
-            if (!this.playing || !this.song) return;
+            // A grid read from the file itself is complete: an empty cell is empty.
+            if (!this.playing || !this.song || this.song.uadePatternLayout) return;
             const patIdx = this.song.songPositions?.[order];
             if (patIdx == null || patIdx < 0) return;
             const isEmpty = (c: { note: number; instrument: number } | undefined) => !c || (c.note === 0 && c.instrument === 0);

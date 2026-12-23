@@ -66,7 +66,8 @@ bool ChscPlayer::load(const std::string &filename, const CFileProvider &fp)
       || ((song[i] & 0x7F) >= total_patterns_in_hsc)
     ) song[i] = 0xFF;
   }
-  for(i=0;i<50*64*9;i++)			// load patterns
+  // DEViLBOX: a cell is two bytes; 50*64*9 read only the first 25 patterns and played memory for the rest
+  for(i=0;i<(int)sizeof(patterns);i++)			// load patterns
     *((char *)patterns + i) = f->readInt(1);
 
   fp.close(f);
@@ -245,6 +246,8 @@ void ChscPlayer::rewind(int subsong)
   // rewind HSC player
   pattpos = 0; songpos = 0; pattbreak = 0; speed = 2;
   del = 1; songend = 0; mode6 = 0; bd = 0; fadein = 0;
+  // DEViLBOX: never set before the first note, so a slide or pause ahead of it wrote whatever memory held
+  memset(channel, 0, sizeof(channel)); memset(adl_freq, 0, sizeof(adl_freq));
 
   opl->init();						// reset OPL chip
   opl->write(1,32); opl->write(8,128); opl->write(0xbd,0);

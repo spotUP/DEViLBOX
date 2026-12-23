@@ -144,6 +144,14 @@
       "cells": 156532,
       "bytes": 156532
     },
+    "creativeMusicFile": {
+      "exporter": "CmfExporter.exportCmf",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 11440,
+      "bytes": 11440
+    },
     "customMade": {
       "exporter": "CustomMadeExporter.exportCustomMade",
       "tier": "byte-exact",
@@ -448,6 +456,14 @@
       "cells": 92244,
       "bytes": 92244
     },
+    "hscTracker": {
+      "exporter": "CmfExporter.exportHsc",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 8499,
+      "bytes": 8499
+    },
     "iffSmus": {
       "exporter": "IffSmusExporter.exportIffSmus",
       "tier": "byte-exact",
@@ -591,6 +607,14 @@
       "matchPct": 1,
       "cells": 7510,
       "bytes": 7510
+    },
+    "lucasArtsAdLib": {
+      "exporter": "CmfExporter.exportLucasArts",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 17770,
+      "bytes": 17770
     },
     "majortom": {
       "exporter": "MajorTomExporter.exportMajorTom",
@@ -887,6 +911,14 @@
       "matchPct": 1,
       "cells": 8911,
       "bytes": 8911
+    },
+    "quartetSt": {
+      "exporter": "QuartetExporter.exportQuartet",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 1036,
+      "bytes": 1036
     },
     "richardJoseph": {
       "exporter": "RichardJosephExporter.exportRichardJoseph",

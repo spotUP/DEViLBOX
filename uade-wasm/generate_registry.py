@@ -66,6 +66,17 @@ PLAYER_PATCHES = {
     'RichardJoseph_Player': [
         (936, bytes.fromhex('4a906602'), bytes.fromhex('4a904e71')),
     ],
+    # Quartet ST_v1.asm, lbC00DB44 (the slide): the SetPer call Wanted Team added
+    # for the analyzer returns the Paula period in D0, so the compare with the
+    # target frequency that follows ends a slide down at once and lets a slide up
+    # run past its target. The original Atari ST player (sc68 quartet.bin @0x34e8)
+    # has no such call. Patch: drop the first "bsr.w SetPer" (two nops) and send
+    # the two "not there yet" branches to the last one instead of to the rts.
+    'Quartet_ST': [
+        (0x7e8, bytes.fromhex('6100fb7c'), bytes.fromhex('4e714e71')),
+        (0x7f2, bytes.fromhex('b0ac001a6d28'), bytes.fromhex('b0ac001a6d24')),
+        (0x80a, bytes.fromhex('b0ac001a6e10'), bytes.fromhex('b0ac001a6e0c')),
+    ],
 }
 
 
@@ -92,6 +103,9 @@ def generate_player_registry():
 
     players = []
     for name in sorted(os.listdir(PLAYERS_DIR)):
+        # Native uade copies the module here as "custom" when it plays a custom song; that is not a player.
+        if name == 'custom':
+            continue
         path = os.path.join(PLAYERS_DIR, name)
         if os.path.isfile(path):
             with open(path, 'rb') as f:

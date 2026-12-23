@@ -231,7 +231,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       const newTfmxNote = macro !== undefined && !!cell && !getColumnField(cell, nci, 'note') && !getColumnField(cell, nci, 'volume');
       Object.assign(cellUpdate, columnPatchAt(targetChannel, targetRow, nci, {
         note: xmNote,
-        instrument: currentInstrumentId !== null ? currentInstrumentId : undefined,
+        ...(useFormatStore.getState().uadePatternLayout?.instrumentRows ? {} : { instrument: currentInstrumentId !== null ? currentInstrumentId : undefined }),
         ...(newTfmxNote ? { volume: tfmxTypedVolume(useFormatStore.getState().tfmxNative, macro) * 4 } : {}),
       }));
 

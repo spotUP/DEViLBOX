@@ -108,6 +108,12 @@
       "slotClean": true,
       "detail": ""
     },
+    "creativeMusicFile": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": false,
+      "detail": ""
+    },
     "customMade": {
       "verdict": "pass",
       "edited": "note",
@@ -330,6 +336,12 @@
       "slotClean": null,
       "detail": ""
     },
+    "hscTracker": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
     "iffSmus": {
       "verdict": "pass",
       "edited": "note",
@@ -436,6 +448,12 @@
       "verdict": "pass",
       "edited": "note",
       "slotClean": true,
+      "detail": ""
+    },
+    "lucasArtsAdLib": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": false,
       "detail": ""
     },
     "majortom": {
@@ -649,6 +667,12 @@
       "detail": ""
     },
     "quartetPcm": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
+    "quartetSt": {
       "verdict": "pass",
       "edited": "note",
       "slotClean": true,

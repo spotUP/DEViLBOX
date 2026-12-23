@@ -13,6 +13,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTransportStore, useTrackerStore, useCursorStore, useInstrumentStore, useEditorStore } from '@stores';
+import { useFormatStore } from '@stores/useFormatStore';
 import { useOrientation } from '@/hooks/useOrientation';
 import { haptics } from '@/utils/haptics';
 import { refuseEffect, limitedEntry } from '@/hooks/tracker/input/useEffectInput';
@@ -118,7 +119,7 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
     haptics.medium();
     const { cursor } = useCursorStore.getState();
     if (limitedEntry('note', note) === null) return;
-    setCell(cursor.channelIndex, cursor.rowIndex, { note, instrument: currentInstrumentId ?? 1 });
+    setCell(cursor.channelIndex, cursor.rowIndex, useFormatStore.getState().uadePatternLayout?.instrumentRows ? { note } : { note, instrument: currentInstrumentId ?? 1 });
     if (recordMode && editStep > 0) {
       const patternLength = patterns[currentPatternIndex]?.length ?? 64;
       moveCursorToRow((cursor.rowIndex + editStep) % patternLength);
@@ -129,13 +130,14 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
   const handleHexInput = useCallback((value: number) => {
     haptics.medium();
     const { channelIndex, rowIndex, columnType } = useCursorStore.getState().cursor;
+    const onlyEffect = useFormatStore.getState().uadePatternLayout?.onlyEffect;
     switch (columnType) {
       case 'instrument': setCell(channelIndex, rowIndex, { instrument: limitedEntry('instrument', value) ?? value }); break;
       case 'volume': { const v = limitedEntry('volumeColumn', value); if (v === null) return; setCell(channelIndex, rowIndex, { volume: v }); break; }
-      case 'effTyp': if (refuseEffect(value)) return; setCell(channelIndex, rowIndex, { effTyp: value }); break;
+      case 'effTyp': if (!onlyEffect && refuseEffect(value)) return; setCell(channelIndex, rowIndex, { effTyp: onlyEffect ?? value }); break;
       case 'effParam': {
         const cell = useTrackerStore.getState().patterns[useTrackerStore.getState().currentPatternIndex]?.channels[channelIndex]?.rows[rowIndex];
-        setCell(channelIndex, rowIndex, { eff: limitedEntry('effectParam', value, cell?.effTyp ?? 0) ?? value });
+        setCell(channelIndex, rowIndex, { ...(onlyEffect ? { effTyp: onlyEffect } : {}), eff: limitedEntry('effectParam', value, cell?.effTyp ?? 0) ?? value });
         break;
       }
     }

@@ -13,6 +13,8 @@ import { soundMasterEffectToString } from './import/formats/soundMasterEffectGly
 import { actionamicsEffectToString } from './import/formats/actionamicsEffectGlyphs';
 import { activisionProEffectToString } from './import/formats/activisionProEffectGlyphs';
 import { jesperOlsenEffectToString } from './import/formats/jesperOlsenEffectGlyphs';
+import { quartetStEffectToString } from './import/formats/quartetStEffectGlyphs';
+import { cmfEffectToString } from './import/formats/cmfEffectGlyphs';
 import { tonyWilliamsEffectToString } from './import/formats/tonyWilliamsEffectGlyphs';
 import { daveLoweEffectToString } from './import/formats/daveLoweEffectGlyphs';
 import { synTrackerEffectToString } from './import/formats/synTrackerEffectGlyphs';
@@ -275,6 +277,10 @@ export function xmEffectToString(effTyp: number, eff: number): string {
   if (dw !== null) return dw;
 
   // Jesper Olsen set-words (reserved block 0x80..0x8E).
+  const qst = quartetStEffectToString(effTyp, eff);
+  if (qst !== null) return qst;
+  const cmf = cmfEffectToString(effTyp, eff);
+  if (cmf !== null) return cmf;
   const jo = jesperOlsenEffectToString(effTyp, eff);
   if (jo !== null) return jo;
 

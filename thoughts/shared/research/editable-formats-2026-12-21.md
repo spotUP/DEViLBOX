@@ -159,7 +159,7 @@ Players: `markii.c`, `mk2_module.c` (five version layouts). Two ticks per step. 
 - A row stores one 2-byte word per voice (`src/lib/import/formats/quartetPcmGrid.ts`, layout `quartetPcm`). Editable in place: note, sample 1 to 16, volume 1 to 64, and a glide (3) on a row without a note. Refused with a notice: any other effect, a glide with a value or on a note, a sample or volume out of range, a note that has no period at that volume.
 - Not refused, only not stored: an instrument or volume left on a row without a note. Rows added past the song end make the exported song longer.
 - The player reads row r at tick (r + 1) * tempo, so the playhead may run one row early. Not checked on screen.
-- Quartet PSG (sqt) and ST (qts, .4v) share the registry key `quartet`. Only UADE plays them; no per-tick test exists. The key therefore stays in RECONSTRUCTED_GRIDS.
+- Quartet PSG (sqt) and ST (qts, .4v) share the registry key `quartet`. Only UADE plays them; no per-tick test exists. The key therefore stays in RECONSTRUCTED_GRIDS. (2026-12-23: Quartet ST is now proven, see its section at the end, and the key moved to WALK_GRIDS. PSG still has note-on proof only.)
 
 ## ashleyHogg, old family: proven per tick (2026-12-23)
 
@@ -291,3 +291,91 @@ Test: `src/lib/import/formats/__tests__/jesperOlsenTickExactNuade.test.ts`. Orac
 - The voice transpose left the cell (layout `playTranspose`). A cell the format cannot hold is refused with a reason; before, a removed note was dropped silently.
 - An edit of a stored row shows at every place that plays it (layout hook `sharedCells`).
 - Not covered: A1 and Format 1 (no song in the project), a tempo command inside a track, repeat count edits (refused, they would move rows), commands the songs do not store. A voice transpose edit changes the played pitch shown only after a reload.
+
+## quartetSt (.4v, qts): stored records against the real player (2026-12-23)
+
+Test: `src/lib/import/formats/__tests__/quartetStTickExactUade.test.ts`. nuade has no Quartet ST player, so the oracle is the Wanted Team replayer run by UADE, its Paula writes read on every tick. Compared: the period of all four voices on every tick and the sample length at the start of every sound. The expected values come from the grid cells alone. Each song is compared as written and again after every stored record the compared rows read was edited.
+
+| Song (under `public/data/songs/quartet-st`) | Ticks | Starts and rests | Wrong |
+|---|---|---|---|
+| demo5.4v | 5120 | 330 | 0 |
+| MIG.4v | 6000 | 268 | 0 |
+| tfc-tune1.4v | 6000 | 446 | 0 |
+| Spaz, Zonk.4v (50 Hz) | 6000 | 1903 | 0 |
+| Spaz, What a bummer.4v (46 Hz) | 6000 | 2040 | 0 |
+| Wrath of the demon, tune 1.4v | 5888 | 62 | 0 |
+| Mr. Saigon, 06 Perfection.4v | 6000 | 310 | 0 |
+| Echo, Triumphant.4v | 6000 | 323 | 0 |
+| Budgie, Newone.4v | 6000 | 209 | 0 |
+| Simon, tune 1.4v | 6000 | 517 | 0 |
+
+The first three run in the test. The other seven ran once through the environment variable `QST_EXTRA`. The compare stops at 6000 ticks.
+
+- One stored 12-byte record is one cell on the row where it starts. P is a note, S is a note reached by a slide (effects I and J: high and low byte of the signed slide speed), R is a note off. Rests and slide speeds were not in the grid before.
+- An edit is written inside the record, so the timing never moves. A cleared note becomes a rest and shows as note off after a reload.
+- The instrument belongs to the sample select record (V) in force. An instrument change changes every note under that record, and the grid shows it at all of them.
+- Refused with a reason: a row where the voice holds, volume, other effects, a note without a pitch in the player, an instrument the sample set does not have, a slide on a rest. Note lengths are not editable.
+- Loop stack: 'F' does not reset it, as in the player.
+- Defect in the replayer, not fixed: `SetPer`, added in the Wanted Team version, overwrites D0 before lbC00DB44 compares it with the target frequency. A slide down therefore jumps to its target on the first tick, and a slide up runs past it until the next record. The 563 songs hold 21,169 slide records; how many sound wrong was not counted. The test models the replayer as it is. The fix belongs in `Quartet ST_v1.asm` (keep D0 in SetPer), then a rebuilt player binary.
+- Limits: 2 songs (`Quartet Demo Tunes 06.4v`, `dem06.4v`) have a second record inside one row, which has no cell. Songs whose outer loop runs 99 times, or never closes, fill up to 200,000 rows (82 songs pass 200 patterns); that was so before.
+
+## adplug / Creative Music File (CMF): choice (2026-12-23, edits21)
+
+- Count: the registry's own `detectFormat` over the 46,992 files in `public/data/songs` sends 3425 songs to the key `adplug`
+  (3421 of them in `ad-lib`). Every other key still in RECONSTRUCTED_GRIDS has far fewer (uade_cust 63, uade_synmod 16,
+  midiLoriciel 14, the rest 7 or less; amiga_formats_catchall shows 354 by name only, mostly sndh and richard-joseph).
+- `adplug` is about 60 file types. The largest one that stores notes is CMF: 469 files `.cmf`, of which 459 start with
+  `CTMF` (453 version 1.1, 6 version 1.0). The other 10 start with `A.H.` and are another format.
+- Player source: `wasm/chip-players/adplug-wasm/adplug-adplug-2.4/src/cmf.cpp`. It is also the player that runs in the app
+  (`public/adplug/AdPlugPlayer.wasm`), so `adplug_tick_writes` gives its OPL writes per tick without a build.
+- The key itself stays RECONSTRUCTED: one proven file type does not prove the other 60.
+
+### CMF: result (2026-12-23, edits21)
+
+- Decoder `cmfStream.ts` + `cmfGrid.ts`: one row is one player update, 64 rows per pattern, one column per OPL voice (9 melodic,
+  or 6 plus the drums in percussion mode). The cell holds the note of the file; velocity, pitch bend and tuning are effects.
+- Per-update match with the AdPlug WASM, as loaded, all 459 songs: 0 differences in 379,219 melodic notes and 102,359 drum hits.
+- The same after one edit of each kind (1787 edits: note 459, clear 459, instrument 441, velocity 261, pitch 167): 0 differences.
+  In 5 of them (4 pitch edits, 1 instrument edit) the re-loaded grid shows a note start elsewhere than the edited grid did;
+  the sound still equals the re-loaded grid.
+- Corpus runs used scratch scripts on the decoder. `cmfTickExactAdplug.test.ts` repeats them on 8 songs through the importer,
+  the exporter and the session restore.
+- Not stored by the format, so refused with the reason: a note in an empty cell, a moved note end, a volume column, an
+  instrument number the file does not have.
+- Limits: 320 notes in 19 songs start and end inside one update, so the grid cannot show them. The last update of a song wraps to
+  its start and is not compared. An edit is heard on the next play, not while playing.
+
+## adplug / LucasArts AdLib (.laa): done (2026-12-23, edits22)
+
+- 284 songs: 257 of the newer type ('ADL', then a one-track MIDI file) and 27 of the older one (file size, 'AD', eight sounds).
+  Player source: `adplug-adplug-2.4/src/mid.cpp`, the one that runs in the app.
+- Grid: one row per player update, one column per OPL voice. The player hands out voices by age, and also a note off sent as
+  velocity 0 ages them and can cut the oldest voice. Stored note 25 is the lowest the chip plays; a stored note sounds an octave
+  below its MIDI number, so the grid shows stored - 12, checked against the frequency registers.
+- Instruments are the distinct sounds the stream loads, nameless. An instrument edit copies the bytes of another sound of the same
+  kind (message, record or program change) and reaches every note of that sound.
+- Not stored, so refused with the reason: a note in an empty cell, a moved note end, a volume column, a General MIDI program where
+  the song stores a sound of its own and the other way round.
+- Limits: 175 notes start and are replaced on one voice within one update and have no cell. The last update is not compared. Pitch
+  bend and controllers other than volume are in the files, but the player ignores them, so the grid does not show them. After an
+  edit later notes can move to another voice. An edit is heard on the next play.
+
+## adplug / HSC-Tracker (.hsc): done (2026-12-23, edits23)
+
+- 236 songs. Player source: `adplug-adplug-2.4/src/hsc.cpp`, the one that runs in the app. The larger folders were not chosen: `.raw`
+  (316) is a register dump without notes, `.a2m` (277) is packed in several versions, `.rol` (247) needs an external sound bank.
+- Grid (`hscGrid.ts`): one grid pattern is one stored pattern, 64 rows by 9 voices, and the song positions are the stored order up to
+  its first end or jump. Note byte 1 is C-0. Bytes 97 to 127 are a pause; the stored byte is kept until the note changes. A byte with
+  bit 7 set selects the instrument of the voice. The effect byte is shown whole, also when the player ignores it.
+- Per-update match of every OPL register write with the AdPlug WASM, as loaded: 236 of 236 songs. The same after one edit of each
+  kind, through the exporter and a reload: note, note off, clear, new note, effect and new instrument row in 236 songs, changed
+  instrument in the 102 songs that have an instrument row to change. A changed order and an added pattern are checked on one song.
+- Unedited songs save byte-identical, all 236. A restored session shows the same grid.
+- Not stored, so refused with the reason: a volume column, a second effect, an instrument on a row that holds a note or an effect,
+  a note below C-0, more than 50 patterns or order positions.
+- Two defects of the player were fixed in `hsc.cpp`, and the WASM was rebuilt. (1) The loader read half of the 50 patterns, so
+  patterns 25 to 49 played uninitialised memory; `Beat/2.hsc` starts in pattern 49 and `Hannes Seifert/Out$pace/niterise.hsc` also
+  uses them. (2) The frequency of a voice was not cleared before its first note, so a pause ahead of it wrote leftover memory (28 songs,
+  key off, not heard). `public/dos/adlplay.exe` has the same player and was not rebuilt.
+- Limits: an instrument parameter edit is not written to the file. A typed note sounds with the running instrument of its voice.
+  An edit is heard on the next play.

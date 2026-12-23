@@ -88,6 +88,8 @@ export function joInstrumentRefusal(shown: number, stored: number, playable: (in
 export interface JoGridCodec<R> {
   /** Layout format id when another format uses these cells (Quartet ST). */
   formatId?: string;
+  /** Grid channels, 4 when not given (Creative Music File has 9 or 11). */
+  numChannels?: number;
   numPatterns: number;
   moduleSize: number;
   /** The stored row a grid row (counted from the song start) of a voice reads. */
@@ -109,9 +111,10 @@ const NO_ROW = 'the voice holds the row above here; the song stores no byte for 
 const isEmpty = (c: TrackerCell) => !c.note && !c.instrument && !c.volume && joEffectsOf(c).length === 0;
 
 export function joLayout<R>(codec: JoGridCodec<R>): UADEPatternLayout {
+  const numChannels = codec.numChannels ?? 4;
   const at = (p: number, r: number, ch: number) => codec.rowAt(p * JO_ROWS_PER_PATTERN + r, ch);
   const readers = new Map<number, Array<{ pattern: number; row: number; channel: number }>>();
-  for (let g = 0; g < codec.gridRows; g++) for (let channel = 0; channel < 4; channel++) {
+  for (let g = 0; g < codec.gridRows; g++) for (let channel = 0; channel < numChannels; channel++) {
     const stored = codec.rowAt(g, channel);
     if (!stored) continue;
     for (const o of codec.bytesOf(stored)) {
@@ -131,7 +134,7 @@ export function joLayout<R>(codec: JoGridCodec<R>): UADEPatternLayout {
     patternDataFileOffset: 0,
     bytesPerCell: 2,
     rowsPerPattern: JO_ROWS_PER_PATTERN,
-    numChannels: 4,
+    numChannels,
     numPatterns: codec.numPatterns,
     moduleSize: codec.moduleSize,
     // effectPatches always answers for the whole cell (noteUnchanged), so no writer comes here.

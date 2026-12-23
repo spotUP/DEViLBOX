@@ -41,6 +41,7 @@ import { cellIsEdited, extraBaselineOf, hashCell, type GridBaseline } from './gr
 import { FILE_DATA_FIELDS } from '@/engine/formatFileDataFields';
 import { WASM_ENGINES } from '@/engine/replayer/wasmEngineRegistry';
 import { base64ToBuffer } from '@/lib/export/exporters';
+import { hasExactAdPlugGrid } from '@/lib/import/formats/lucasStream';
 
 type Parse = typeof import('@/lib/import/parseModuleToSong').parseModuleToSong;
 
@@ -80,6 +81,9 @@ export function storedModuleOf(eng: Record<string, unknown>): { bytes?: ArrayBuf
     const bytes = eng[data] as ArrayBuffer | undefined;
     if (bytes && bytes.byteLength > 0) return { bytes, name: eng[fileName] as string | undefined };
   }
+  // An AdPlug song: only a Creative Music File, a LucasArts or an HSC-Tracker song, whose grid is decoded from the file; the other types' grids are captures.
+  const adplug = eng.adplugFileData;
+  if (adplug instanceof ArrayBuffer && hasExactAdPlugGrid(new Uint8Array(adplug), (eng.adplugFileName as string | undefined) ?? '')) return { bytes: adplug, name: eng.adplugFileName as string | undefined };
   // Any other whole-song engine: its module bytes sit under the registry's fileDataKey, the name is the one the song was opened under.
   for (const desc of WASM_ENGINES) {
     const bytes = eng[desc.fileDataKey as string];

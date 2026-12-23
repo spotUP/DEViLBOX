@@ -180,12 +180,13 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         const effKey = EFFECT_TYPE_KEY_MAP[keyLower];
         if (effKey !== undefined) {
           e.preventDefault();
-          if (refuseEffect(effKey)) return true;
+          const onlyEffect = useFormatStore.getState().uadePatternLayout?.onlyEffect;
+          if (!onlyEffect && refuseEffect(effKey)) return true;
           const effChar = effKey < 10 ? effKey.toString() : String.fromCharCode(55 + effKey);
           const effParam = currentCell.eff || 0;
           const effectString = effChar + effParam.toString(16).padStart(2, '0').toUpperCase();
           setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, {
-            effTyp: storedChipGrid(useFormatStore.getState()) === 'strc' ? strcTypedEffect(effKey) : voices8TypedEffect(pattern.importMetadata?.sourceFormat, effKey),
+            effTyp: onlyEffect ?? (storedChipGrid(useFormatStore.getState()) === 'strc' ? strcTypedEffect(effKey) : voices8TypedEffect(pattern.importMetadata?.sourceFormat, effKey)),
             effect: effectString
           });
           applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
@@ -211,7 +212,9 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         const effChar = effTyp < 10 ? effTyp.toString() : String.fromCharCode(55 + effTyp);
         const effectString = effChar + newValue.toString(16).padStart(2, '0').toUpperCase();
 
+        const onlyEffect = useFormatStore.getState().uadePatternLayout?.onlyEffect;
         setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, {
+          ...(onlyEffect ? { effTyp: onlyEffect } : {}),
           eff: newValue,
           effect: effectString
         });

@@ -47,6 +47,9 @@ registerEditableFormat({ formatId: "monotone", label: "MONOTONE", newSong: { tem
 registerEditableFormat({ formatId: "ansiMusic", label: "ANSI Music", newSong: { template: "templates/ansimusic.ans" }, patternCodec: { kind: "fixed" }, exporter: { module: "AnsiMusicExporter", fn: "exportAnsiMusic" } });
 registerEditableFormat({ formatId: "activisionPro", label: "Activision Pro", newSong: { template: "templates/activisionPro.avp" }, patternCodec: { kind: "fixed" }, exporter: { module: "ActivisionProExporter", fn: "exportActivisionPro", byLayout: true } });
 registerEditableFormat({ formatId: "adplug", label: "AdPlug", newSong: { template: "templates/adplug.rad" }, exporter: { module: "AdPlugExporter", fn: "exportAdPlug" } });
+registerEditableFormat({ formatId: "creativeMusicFile", label: "Creative Music File", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportCmf", byLayout: true } });
+registerEditableFormat({ formatId: "lucasArtsAdLib", label: "LucasArts AdLib", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportLucasArts", byLayout: true } });
+registerEditableFormat({ formatId: "hscTracker", label: "HSC-Tracker", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportHsc", byLayout: true } });
 registerEditableFormat({ formatId: "amf", label: "", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "psa", label: "Professional Sound Artists", patternCodec: { kind: "fixed" }, exporter: { module: "PSAExporter", fn: "exportPSA", ext: "psa", byLayout: true } });
 registerEditableFormat({ formatId: "thomasHermann", label: "Thomas Hermann", patternCodec: { kind: "fixed" }, exporter: { module: "ThomasHermannExporter", fn: "exportThomasHermann", ext: "thm", byLayout: true } });
@@ -135,6 +138,7 @@ registerEditableFormat({ formatId: "maniacsOfNoise", label: "Maniacs of Noise", 
 registerEditableFormat({ formatId: "paulSummers", label: "Paul Summers", patternCodec: { kind: "variable" }, exporter: { module: "PaulSummersExporter", fn: "exportPaulSummers", byLayout: true } });
 registerEditableFormat({ formatId: "quartet", label: "Quartet PSG", patternCodec: { kind: "variable" }, exporter: { module: "QuartetExporter", fn: "exportQuartet", byLayout: true } });
 registerEditableFormat({ formatId: "quartetPcm", label: "Quartet", patternCodec: { kind: "fixed" }, exporter: { module: "QuartetPcmExporter", fn: "exportQuartetPcm", byLayout: true } });
+registerEditableFormat({ formatId: "quartetSt", label: "Quartet ST", patternCodec: { kind: "fixed" }, exporter: { module: "QuartetExporter", fn: "exportQuartet", byLayout: true } });
 registerEditableFormat({ formatId: "plm", label: "Disorder Tracker 2", patternCodec: { kind: "fixed" }, exporter: { module: "PLMExporter", fn: "exportPLM", byLayout: true } });
 registerEditableFormat({ formatId: "preTracker", label: "PreTracker", exporter: { module: "PreTrackerExporter", fn: "exportAsPreTracker" } });
 registerEditableFormat({ formatId: "psm", label: "", patternCodec: { kind: "variable" } });

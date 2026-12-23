@@ -37,6 +37,7 @@ const PARSE_FALLBACK: Record<string, { module: string; fn: string }> = {
   hot: { module: '@lib/import/formats/Anders0landParser', fn: 'parseAnders0landFile' },
   mso: { module: '@lib/import/formats/MedleyParser', fn: 'parseMedleyFile' },
   sqt: { module: '@lib/import/formats/QuartetParser', fn: 'parseQuartetFile' },
+  '4v': { module: '@lib/import/formats/QuartetParser', fn: 'parseQuartetFile' },
   mmdc: { module: '@lib/import/formats/MMDCParser', fn: 'parseMMDCFile' },
   vss: { module: '@lib/import/formats/VoodooSupremeSynthesizerParser', fn: 'parseVoodooSupremeSynthesizerFile' },
   dz: { module: '@lib/import/formats/DariusZendehParser', fn: 'parseDariusZendehFile' },

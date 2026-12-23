@@ -52,7 +52,7 @@ export function saveModule(): boolean {
       const song = replayer.getSong();
 
       // UADE chip RAM export (all UADE formats with encoder)
-      if (song?.uadePatternLayout) {
+      if (song?.uadePatternLayout && !song.adplugFileData) {
         const { UADEChipEditor } = await import('@engine/uade/UADEChipEditor');
         const { UADEEngine } = await import('@engine/uade/UADEEngine');
         if (UADEEngine.hasInstance()) {

@@ -122,6 +122,10 @@ export interface UADEPatternLayout {
   /** Grids laid on a shared time line: the per-channel position-list entry a cell plays from (Ron Klaren's replayer setCell takes it). */
   sourcePosition?: (pattern: number, row: number, channel: number) => number;
   playTranspose?: (pattern: number, row: number, channel: number) => number;
+  /** The one effect id of a format whose effect is a plain byte (HSC-Tracker): typing in the effect column writes this id. */
+  onlyEffect?: number;
+  /** The instrument is changed on a row of its own (HSC-Tracker), so a typed note is stored without an instrument number. */
+  instrumentRows?: true;
   /** The transpose the player adds to the STORED note, also where the cell already shows the note heard and playTranspose is 0 (Ron Klaren samples). */
   entryTranspose?: (pattern: number, row: number, channel: number) => number;
 

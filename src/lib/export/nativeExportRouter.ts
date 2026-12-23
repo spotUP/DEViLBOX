@@ -734,7 +734,8 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // An Adlib Tracker II file of a version with an editable grid is written back as its own .a2m, not converted to RAD.
   { id: 'a2m', matches: (s) => songIds(s).format === 'AdPlug' && writableA2mVersion(s.adplugFileData) > 0,
     run: async (s) => { const { exportA2m } = await import('./A2mExporter'); return exportA2m(s); } },
-  { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug',
+  // A Creative Music File, a LucasArts AdLib or an HSC-Tracker song is written back by its layout (CmfExporter), not converted to RAD.
+  { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug' && songIds(s).layoutFormatId !== 'creativeMusicFile' && songIds(s).layoutFormatId !== 'lucasArtsAdLib' && songIds(s).layoutFormatId !== 'hscTracker',
     run: async (s) => {
       // Unedited, the loaded file is the song: .adl/.cff/... have no writer of their own, and their captured grids rarely fit RAD v1.
       if (s.adplugFileData && !gridIsEdited(s.patterns)) return { data: new Uint8Array(s.adplugFileData.slice(0)), filename: s.adplugFileName ?? 'song.bin', warnings: [] };
@@ -804,11 +805,13 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
   // Fred Gray (storeNote takes the shift between the stored byte and the note it plays), and
   // SynTracker (synTrackerNoteByte looks the note up in the player's period table, which holds that whole octave), and
   // GlueMon (glueMonNoteToByte writes the index into the player's period table, which starts two octaves below period 856), and
-  // Jesper Olsen (joEdit and joOldEdit write that same kind of index; the table reaches four octaves below).
+  // Jesper Olsen (joEdit and joOldEdit write that same kind of index; the table reaches four octaves below), and
+  // Delta Music 2 (noteToDm2Byte adds the player's two octaves back, so stored byte 13 is the note c_1), and
+  // Voodoo Supreme (voodooByteFor looks the note up in the player's period table).
   // The project file (.dbx) stores the grid as it is. Every other native writer would drop such a note or write it an octave off: refuse the song instead.
   const exporter = NATIVE_EXPORTERS.find((e) => e.matches(song));
   const holdsLowOctave = exporter?.id === 'dbx' || (!!song.hippelFileData && (layoutFormatId === 'hippelCoSo' || layoutFormatId === 'tfmx7v'))
-    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren' || layoutFormatId === 'synTracker' || layoutFormatId === 'fredGray' || layoutFormatId === 'glueMon' || layoutFormatId === 'jesperOlsen';
+    || layoutFormatId === 'futurePlayer' || layoutFormatId === 'customMade' || layoutFormatId === 'majortom' || layoutFormatId === 'infogrames' || layoutFormatId === 'lme' || layoutFormatId === 'silmarils' || layoutFormatId === 'robHubbardST' || layoutFormatId === 'jankoMrsicFlogel' || layoutFormatId === 'tronic' || layoutFormatId === 'steveBarrett' || layoutFormatId === 'dariusZendeh' || layoutFormatId === 'pumaTracker' || layoutFormatId === 'sunTronic' || layoutFormatId === 'ronKlaren' || layoutFormatId === 'synTracker' || layoutFormatId === 'fredGray' || layoutFormatId === 'glueMon' || layoutFormatId === 'jesperOlsen' || layoutFormatId === 'deltaMusic2' || layoutFormatId === 'uade_vss';
   if (!holdsLowOctave) {
     const refusal = lowOctaveExportRefusal(song.patterns ?? [], layoutFormatId || format || 'This format');
     if (refusal) throw new Error(refusal);

@@ -41,6 +41,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | SunTronic (`SunTronicParser.ts`, fixed 2026-12-23) | per-voice step transpose of the sequence table | typed note: table index `~byte`; the player sounds index `~byte - transpose` (a lower index is a higher note) |
 | Thomas Hermann (`thomasHermannGrid.ts`, 2026-12-23) | per-voice transposition of the position | typed note; the position transposition is `playTranspose` |
 | Jesper Olsen (`jesperOlsenGrid.ts`, `jesperOlsenOldGrid.ts`, 2026-12-23) | voice transpose; the older song form also adds a song transpose and the sample's note offset | typed note; the sum is `playTranspose` |
+| Quartet ST (`quartetStGrid.ts`, 2026-12-23) | none in the format | typed note, stored as the editor's 32-bit frequency value; the instrument is the sample select record in force |
 | Major Tom (`MajorTomParser.ts`, fixed 2026-12-23) | transpose byte per position, added to the note byte | typed note; `playTranspose`, one grid pattern per distinct transpose |
 | Jason Page (`jasonPageGrid.ts`, fixed 2026-12-23) | track word transpose | typed note; the Graftgold and Virocop replayers have different period tables, so the same byte names a different note in each |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |

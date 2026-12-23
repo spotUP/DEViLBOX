@@ -56,7 +56,7 @@ import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder'
 import { quartetEncoder } from '@/engine/uade/encoders/QuartetEncoder';
 import { buildQuartetGrid, QUARTET_ROWS_PER_PATTERN } from './quartetPsgGrid';
 import { decodeQuartetPsgInstruments, quartetPsgMacros } from './QuartetPsgInstrWasm';
-import { buildQuartetStGrid, buildQuartetStInstruments, QUARTET_ST_VOICES, QUARTET_ST_ROWS_PER_PATTERN } from './quartetStGrid';
+import { buildQuartetStGrid, buildQuartetStInstruments, quartetStLayout, readQuartetStSamples, QUARTET_ST_VOICES } from './quartetStGrid';
 import {
   buildQuartetPcmGrid, buildQuartetPcmInstruments, quartetPcmLayout, QUARTET_PCM_TICK_HZ, QUARTET_PCM_VOICES,
 } from './quartetPcmGrid';
@@ -618,11 +618,12 @@ export async function parseQuartetFile(
   // ── QTS: the grid is read from the four voice streams (quartetStGrid.ts), samples from the SMP file ──
   const stGrid = variant === 'qts' ? buildQuartetStGrid(buf, filename) : null;
   if (stGrid) {
+    const smp = findQuartetSamples(moduleName, companionFiles);
     return {
       name: `${moduleName} [${label}]`,
       format: 'MOD' as TrackerFormat,
       patterns: stGrid.patterns,
-      instruments: buildQuartetStInstruments(stGrid, findQuartetSamples(moduleName, companionFiles)),
+      instruments: buildQuartetStInstruments(stGrid, smp),
       songPositions: stGrid.patterns.map((_, i) => i),
       songLength: stGrid.patterns.length,
       restartPosition: 0,
@@ -634,19 +635,8 @@ export async function parseQuartetFile(
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
       uadeEditableFileName: filename,
       uadePlayerTickGrid: true,
-      // same carrier and exporter as SQT: note edits rewrite the stored frequency long in place (QuartetExporter)
-      uadeVariableLayout: {
-        formatId: 'quartet',
-        numChannels: QUARTET_ST_VOICES,
-        numFilePatterns: stGrid.blockRows.length,
-        rowsPerPattern: QUARTET_ST_ROWS_PER_PATTERN,
-        moduleSize: buffer.byteLength,
-        encoder: quartetEncoder,
-        filePatternAddrs: stGrid.filePatternAddrs,
-        filePatternSizes: stGrid.filePatternSizes,
-        trackMap: stGrid.patterns.map(() => stGrid.blockRows.map((_, v) => v)),
-        blockRows: stGrid.blockRows,
-      },
+      // every cell is one stored record, written over in place (live edit, next play and QuartetExporter)
+      uadePatternLayout: quartetStLayout(buf, stGrid, smp ? new Set(readQuartetStSamples(smp).map((x) => x.slot)) : null),
     };
   }
 

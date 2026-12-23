@@ -247,6 +247,7 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   ptm: 'pass',
   pumaTracker: 'pass',
   quadraComposer: 'pass',
+  quartet: 'pass',
   robHubbard: 'pass',
   rtm: 'pass',
   s3m: 'pass',
@@ -495,6 +496,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   ptm: 'pass',
   pumaTracker: 'pass',
   quadraComposer: 'pass',
+  // quartet: the measured song is Quartet ST; a note on a blank row has no byte in its event stream and is refused with the reason.
+  quartet: 'fail',
   robHubbard: 'pass',
   rtm: 'pass',
   s3m: 'pass',
@@ -622,6 +625,8 @@ export const WALK_GRIDS: Record<string, string> = {
   sidmon1: 'src/engine/__tests__/sidmon1GridMatchesUade.test.ts',
   ronKlaren: 'src/lib/import/formats/__tests__/ronKlarenTickExactNuade.test.ts',
   soundFactory: 'src/lib/import/formats/__tests__/soundFactoryTickExactNuade.test.ts',
+  // All three Quartet forms: this test is Quartet ST; PCM is quartetTickExactNuade, PSG quartetPsgGridMatchesUade (note-ons only).
+  quartet: 'src/lib/import/formats/__tests__/quartetStTickExactUade.test.ts',
   fred: 'src/lib/import/__tests__/fredEditorGridMatchesPlayer.test.ts',
   robHubbard: 'src/engine/__tests__/robHubbardGridIsPlayersWalk.test.ts',
   davidWhittaker: 'src/engine/__tests__/davidWhittakerGridVoices.test.ts',
@@ -722,7 +727,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   musicLine: 'U9',
   sawteeth: 'U13',
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
-  quartet: 'G11-quartet',
   laxity: 'G11-laxity',
   timeTracker: 'G11-timeTracker',
   cinemaware: 'G11-cinemaware',

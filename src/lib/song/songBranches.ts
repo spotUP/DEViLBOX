@@ -1009,7 +1009,7 @@ async function applyAdPlugSong(song: import('@/engine/TrackerReplayer').TrackerS
       adplugFileName: song.adplugFileName,
       adplugTicksPerRow: (song as { adplugTicksPerRow?: number }).adplugTicksPerRow,
       // The tunes of the file (Westwood ADL, ...): the tracker's live subsong switch reopens at one.
-      ...({ fileSubsongs: song.fileSubsongs, uadeCompanionFiles: song.uadeCompanionFiles } as object),
+      ...({ uadePatternLayout: song.uadePatternLayout, fileSubsongs: song.fileSubsongs, uadeCompanionFiles: song.uadeCompanionFiles } as object),
     },
     // OPL3Synth is created on demand at play; creating it during the drop
     // makes an audible transient.
@@ -1075,9 +1075,12 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
       useTransportStore.getState().stop();
       getToneEngine().releaseAll();
 
-      const { extractAdPlugPatterns } = await import('@/lib/import/formats/AdPlugWasmExtractor');
+      // A Creative Music File, a LucasArts AdLib song and an HSC-Tracker song have an exact grid of their own; the extractor would capture a playback instead.
+      const { hasExactAdPlugGrid } = await import('@/lib/import/formats/lucasStream');
       const extractCompanions = companions.length > 0 ? companions : undefined;
-      const song = await extractAdPlugPatterns(arrayBuffer, file.name, extractCompanions, subsong);
+      const song = hasExactAdPlugGrid(new Uint8Array(arrayBuffer), file.name)
+        ? (await import('@/lib/import/formats/AdPlugParser')).parseAdPlugFile(arrayBuffer, file.name)
+        : await (await import('@/lib/import/formats/AdPlugWasmExtractor')).extractAdPlugPatterns(arrayBuffer, file.name, extractCompanions, subsong);
       if (song) {
         await applyAdPlugSong(song, file.name);
         // A subsong switch is not an import: the SUBSONG box shows the tune, no toast.

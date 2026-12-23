@@ -143,6 +143,34 @@ describe('the octave below C-0', () => {
   });
 });
 
+describe('formats whose player has that octave save a song that uses it', () => {
+  it.each([
+    ['Delta Music 2', 'delta-music-2/anthrox_intro.dm2'],
+    ['Voodoo Supreme', 'voodoo/voo8.vss'],
+  ])('%s: unedited byte for byte, and a low note raised one step is there after a reload', async (_label, file) => {
+    const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
+    const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+    const { baselineOf, setGridBaseline } = await import('@/lib/song/gridBaseline');
+    const bytes = readFileSync(join(process.cwd(), 'public/data/songs', file));
+    const load = (data: Uint8Array) => parseModuleToSong(new File([data.slice()], file.split('/').pop()!));
+    const song = await load(bytes) as import('@/engine/TrackerReplayer').TrackerSong;
+    setGridBaseline(baselineOf(song.patterns)); // as applySong does; the layout writers save only edited cells
+    expect(Buffer.compare((await exportNativeSong(song))!.data, bytes)).toBe(0);
+
+    // Every cell with that note, so the cells that play one stored note several times agree.
+    const cells = (p: typeof song.patterns) => p.flatMap((q) => q.channels.flatMap((c) => c.rows));
+    const low = cells(song.patterns).map((c) => c.note).find((n) => isLowOctaveNote(n) && n < -1)!;
+    const raised = cells(song.patterns).filter((c) => c.note === low);
+    expect(raised.length).toBeGreaterThan(0);
+    for (const c of raised) c.note = low + 1;
+    const out = (await exportNativeSong(song))!;
+    expect(Buffer.compare(out.data, bytes)).not.toBe(0);
+    const again = await load(out.data) as typeof song;
+    expect(cells(again.patterns).map((c) => c.note)).toEqual(cells(song.patterns).map((c) => c.note));
+    setGridBaseline(null);
+  });
+});
+
 describe('saved songs', () => {
   const fixture = JSON.parse(readFileSync(join(__dirname, 'fixtures/autosave-schema24.json'), 'utf8')) as {
     plain: { patterns: Pattern[]; instruments: unknown[] };

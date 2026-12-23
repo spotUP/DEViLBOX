@@ -103,6 +103,8 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   // PC formats (669, MTM, FAR, PLM, STM, STP, UNIC, NRU) keep a layout for export, but the edit reaches libopenmpt through
   // OpenMPTEditBridge.syncCellEdit (useTrackerStore.setCell); a chip-RAM write would land in whatever song UADE last held.
   if (libopenmptOnly && !desc) return at('none');
+  // Creative Music File: AdPlug plays the file and takes no live cell write; the edit is in the next play (TrackerReplayer).
+  if (song.adplugFileData) return at('none');
   if (song.uadePatternLayout) return at('chip-ram');
   // A module UADE plays whose edit only the exporter can place (G24): the exported bytes are diffed into chip RAM.
   if (song.uadeEditableFileData && !song.libopenmptFileData) return at('uade-module');
