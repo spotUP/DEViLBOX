@@ -4,6 +4,7 @@
   "id": "own-twin-solder-dirty",
   "title": "Twin Solder (Dirty)",
   "description": "Two TB-303s and a shuffled TR-909, nothing else. The low one, a saw, plays a sparse 16-step line in G with a held first note, a slide down from B flat and an accented jump to D. The high one, a square two octaves up, has its own 32-step line that plays in the low one's gaps and meets it on two steps. They take turns alone, answer each other, swap which one is open, and for sixteen bars the high one crowds onto the low one's beats and screams while the low one stays underneath. Both lines, the drums, the arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing. Test version with the dirty drum profile rawChicago808; the 303 lines are the original's.",
+  "drumLevels": [100, 80, 30, 60],
   "drums": {
     "character": "rawChicago808",
     "kits": {

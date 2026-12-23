@@ -116,15 +116,17 @@ export const DRUM_CHARACTERS: Record<string, Character> = {
   rawChicago808: {
     mood: 'Raw Chicago 808: even harmonics and warm tape on the kick, a driven mid snare, 10-bit hats, a tape bus, a third-harmonic overdrive beside it',
     chains: {
-      kick: [cheb(2, 20), hp(25), sat(55, 8000), dist(0.22, 40), eq(2, 0.5, -1, 80, 3000), comp(-20, 4, 0.02, 0.1)],
+      // Owner 2026-12-23: "a bit too dirty", "dirtier than most". Measured: the long TR-808 kick through tape 55 and Distortion 0.22 had the most
+      // added 300 to 2000 Hz of the six kicks (+10.7 dB, middle of the others +5.8) and the flattest kit (group crest 6.7 dB, others 8.4 to 13.1).
+      kick: [cheb(2, 20), hp(25), sat(40, 8000), dist(0.15, 35), eq(2, 0.5, -1, 80, 3000), comp(-20, 4, 0.02, 0.1)],
       snare: [sat(62, 10000), eq(-1, 3, 1, 250, 4000), dist(0.35, 70), comp(-22, 3, 0.01, 0.1)],
       hats: [crush(10), hp(6000), sat(45, 11000), comp(-28, 2, 0.005, 0.08)],
-      perc: [sat(60, 8000), dist(0.2, 50), eq(-2, 2, 0, 300, 4000), comp(-26, 3, 0.01, 0.1)],
+      perc: [sat(45, 8000), dist(0.12, 40), eq(-2, 2, 0, 300, 4000), comp(-26, 3, 0.01, 0.1)],
       snareWet: [sat(62, 10000), eq(-1, 3, 1, 250, 4000), dist(0.35, 70), verb(0.4, 14, 0.003), comp(-22, 3, 0.01, 0.1)],
-      percWet: [sat(60, 8000), dist(0.2, 50), eq(-2, 2, 0, 300, 4000), echo(0.5, 0.25, 16), comp(-26, 3, 0.01, 0.1)],
+      percWet: [sat(45, 8000), dist(0.12, 40), eq(-2, 2, 0, 300, 4000), echo(0.5, 0.25, 16), comp(-26, 3, 0.01, 0.1)],
     },
     pan: { hats: 12, perc: -18 },
-    bus: [sat(32, 12000), comp(-18, 2.5, 0.03, 0.12)],
+    bus: [sat(18, 12000), comp(-18, 2.5, 0.03, 0.12)],
     parallel: { chain: [hp(120), push(1), cheb(3, 100), lp(6000), comp(-12, 3, 0.01, 0.1)], send: { kick: 0.45, snare: 0.5, hats: 0.35, perc: 0.45 } },
   },
   chicago909Acid: {
@@ -243,8 +245,8 @@ export const DRUM_TRIM: Record<string, Record<Kit, Record<DrumVoice, number>>> =
   },
   // The six dirty profiles (thoughts/spot/303-drums-report.md, "Dirty drums"), measured 2026-12-23 with the same rule.
   rawChicago808: {
-    TR909: { kick: -0.1, snare: -15.4, hats: 2.8, perc: -13.9, snareWet: -15.2, percWet: -13.6 },
-    TR808: { kick: -2, snare: -6.2, hats: 4.8, perc: 3.3, snareWet: -6.1, percWet: 3.3 },
+    TR909: { kick: -0.1, snare: -15.4, hats: 2.8, perc: -12, snareWet: -15.2, percWet: -11.7 },
+    TR808: { kick: -2, snare: -6.2, hats: 4.8, perc: 5.2, snareWet: -6.1, percWet: 5.2 },
   },
   chicago909Acid: {
     TR909: { kick: -9.6, snare: -17.4, hats: -1.2, perc: -16.8, snareWet: -17.1, percWet: -16.6 },
@@ -317,7 +319,10 @@ export function laneTrim(character: string, voice: DrumVoice, kit: Kit, songKit:
  */
 // Third pass 2026-12-23: lane and bus trims of the six dirty profiles re-measured with tools/303-dirt-measure.ts.
 // shortcut: one measured change per lane is applied to both kits and the wet voices, re-measure per kit if a profile is used on the other kit.
-const DRUM_BUS_TRIM: Record<string, number> = { rawChicago808: -1, chicago909Acid: -5.4, dirtyWarehouse: -3.1, hardAcidTechno: -8.5, lofiHouse: -4.2, raw909Jam: -6.3 };
+// Owner 2026-12-23 on Twin Solder (Dirty): the drums "are much louder than the rest". Measured over the whole songs on their own beats
+// (tools/303-song-balance-measure.ts): its drum group was the loudest of the six (-15.2 dBFS RMS, others -15.8 to -23.6) and sat a
+// median 6.8 dB over its 303 lines per section (others -2.9 to 3.7); the 303 lines were as loud as the others'. rawChicago808 -2.4 -> -5.9.
+const DRUM_BUS_TRIM: Record<string, number> = { rawChicago808: -5.9, chicago909Acid: -5.4, dirtyWarehouse: -3.1, hardAcidTechno: -8.5, lofiHouse: -4.2, raw909Jam: -6.3 };
 
 /** Volume 0 to 1 of the drum group and of the parallel return of a dirty profile. */
 export function busFader(character: string, trim = DRUM_BUS_TRIM[character]): number {
