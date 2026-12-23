@@ -1,0 +1,1050 @@
+---
+date: 2026-12-23
+topic: Amiga hybrid format, realtime synth plus samples, Amiga with 68020 or better, main target A1200 with 68060
+tags: [amiga, 68060, softsynth, format, paula, 14-bit, replayer, wasm]
+status: owner answers applied (all 19), ready for build step 0
+brief: thoughts/spot/briefs/amiga-hybrid-synth.md
+questions: thoughts/spot/briefs/amiga-hybrid-synth-questions.md
+---
+
+# Amiga hybrid synth format: plan, second draft, owner answers applied
+
+Paper plan only. Nothing here was compiled, assembled, run or measured. No
+source file was changed. All 19 owner questions are answered (questions file,
+"Owner answers", rounds 1 to 5); this draft follows the answers, also where
+they differ from the option the first draft recommended. No OPEN marks are
+left; what is still uncertain is marked **guess** and listed in section 14.
+
+Owner's hard rule, verbatim: "the amiga hybrid format needs to be 100%
+optimized asm for all time critical parts".
+
+How numbers are marked in this plan:
+
+- **calculated**: summed by hand from the timing table in 5.1 or derived by
+  arithmetic from a constant. Never measured.
+- **from a source**: taken from a named document. Where the document was not
+  reread in this session it says "from memory".
+- **guess**: no source and no derivation; a placeholder until a build step
+  replaces it.
+
+Nothing in this plan is measured. The only measured figure quoted is the
+68020 ladder cost from the Up Rough demo system, and it is labelled as such.
+
+## Interpreted
+
+Answers that contradict each other, or that I had to read in one of several
+ways. Each line is my reading; the owner can overrule any of them.
+
+1. **Q3 (no limit) against Q12 (one block per frame) and Q16 (the player
+   never refuses and never lowers quality).** A song may cost more than one
+   frame of processor time per frame of sound. Reading: this is allowed and
+   the result is defined, not prevented. Section 4.3 states exactly what is
+   heard: blocks repeat, the song slows down, nothing is dropped. DEViLBOX
+   warns; it does not block the export.
+2. **Q16 "does not refuse" against the instruction set.** The player uses
+   68020 instructions (scaled indexing, 32-bit multiply). A 68000 or 68010
+   cannot execute it at all. Reading: "does not refuse" means no refusal and
+   no change because of speed. The start-up code still checks for a 68020 or
+   better and prints one line instead of crashing. That is the only check.
+3. **Q10 "8-bit only, one loop family" against Q4 "sample voice with optional
+   filter".** Reading: one source format (8-bit signed). The family still has
+   variants picked per instrument: with or without linear interpolation, with
+   or without filter and drive. There is no 16-bit sample path anywhere.
+4. **Q8 "all of them, each switchable" for master level and limit.** A master
+   level cannot be off; off means unity. The clip at the output cannot be off
+   either (without it a loud sum wraps around). Reading: "limit off" means a
+   hard clip, "limit on" means a soft knee below the clip.
+5. **Q1 four 8-bit channels against Q8 stereo effects and pan.** Four hard
+   panned channels have no pan. Reading: in that mode every track names its
+   Paula channel, the pan byte is ignored, and the effects return on channel
+   0 (left) and channel 1 (right). Design choice of mine, not an owner answer.
+6. **Q9 "integer only" against the first draft's "floating point at load
+   time".** Reading: no floating point instruction anywhere in the player,
+   also not at load. All tables (wavetables, pitch steps, filter
+   coefficients, envelope rates, saturation curves) are generated on the host
+   when the player is built and are data inside the player binary. Q19 (no
+   size limit) allows that.
+7. **Q12 "one block per frame (about 572 samples)" against Q2 (two rates).**
+   A block is 572 samples at 28604 Hz and 440 at 22030 Hz, timed by Paula.
+   That is 50.007 and 50.069 blocks per second against 49.970 video frames
+   (calculated), so the mixer's place inside the video frame drifts: one full
+   turn in about 27 s and 10 s (calculated). Reading: accepted for the first
+   version; locking the block to the vertical blank is listed in section 14.
+8. **Q11 "only how channels and the interrupt are obtained differs".** Under
+   the operating system a mixer that runs for a large part of a frame inside
+   an interrupt stops task switching. Reading: the layer also decides where
+   the mixer is called from. Takeover: inside the audio interrupt, with the
+   interrupt level lowered. System-friendly: the interrupt signals a task,
+   the task calls the same mixer. The mixer itself is identical.
+9. **Q7 "one byte per parameter" against values that do not fit a byte.**
+   Sample length, loop points and sample rate are not parameters a composer
+   turns; they live in the instrument table as 32-bit and 16-bit fields. The
+   patch block holds only byte parameters.
+10. **Q15 "any patch parameter".** Instruments are shared between tracks, so
+    a command cannot change the stored patch. Reading: every track holds a
+    working copy of its current patch block; set and slide act on that copy.
+    The same two commands also reach the effect block (delay time, reverb
+    decay and so on), which is the patch of the effects.
+11. **Q3 "DEViLBOX shows the cost" against Q9 "DEViLBOX runs the 68k code in
+    its emulator".** The emulator does not model 68060 timing. Reading: the
+    player counts how many samples each loop variant ran; DEViLBOX multiplies
+    those counts with a cost table per target machine (section 11). The cost
+    shown is therefore calculated, and becomes measured only after the timing
+    step on real hardware.
+12. **Q5 "reserved".** Instrument kind 3 (rendered at load) exists in the
+    file layout. The first player plays it as silence and DEViLBOX does not
+    offer it.
+13. **Q14 "working name".** Working magic `HYB1`, working extension `.hyb`,
+    working prefix `hy_`. All three are named in one constants file so the
+    owner's name replaces them in one place.
+
+## 1. Decisions, from the owner's answers
+
+| Q | Decision | Where in this plan |
+|---|----------|--------------------|
+| Q3 | No fixed limit on processor use. Voice count per song. DEViLBOX shows the cost. | 4.3, 7, 11 |
+| Q1 | Output mode per song: 14-bit stereo mix on four Paula channels, or four 8-bit channels each with its own mix. | 3, 5.9 |
+| Q9 | Integer only. DEViLBOX runs the assembled 68k player. No TypeScript player. | 6 |
+| Q4 | Three voice types: subtractive synth, sample voice with optional filter, acid voice (303-style ladder). No FM. | 5, 9 |
+| Q5 | Rendered-at-load instruments later; kind reserved. | 8 |
+| Q2 | Mixing rate per song: 28604 Hz (period 124) or 22030 Hz (period 161). | 2, 8 |
+| Q6 | New voices designed for realtime; presets tuned by ear. No equality test against the old engine. | 9 |
+| Q8 | All effects: per-voice filter and soft drive; sends delay, second delay, reverb, chorus; master level and soft limit. Each switchable. | 5, 11 |
+| Q18 | One voice per track. Track count per song. | 8 |
+| Q12 | One mix block per frame. | 4.2 |
+| Q11 | Takeover and system-friendly through one small layer. | 4.1 |
+| Q16 | "the musician has to adapt his song for the target he has in mind". The song names a target machine. The player does not refuse and does not lower quality. | 4.3, 4.4 |
+| Q10 | Samples are 8-bit only. | 5.2, 5.3 |
+| Q7 | Fixed-size patch block per voice type, one byte per parameter, stored as the player uses it. | 9 |
+| Q15 | One set command and one slide command reach any patch parameter; plus the usual pitch and volume commands. | 10 |
+| Q13 | One built-in correction table for the 14-bit output, measured once on the owner's A1200; plain split as fallback. | 5.9, 13 |
+| Q17 | No import of `.uprough-song.json`. | - |
+| Q19 | No size limit. The 4k and 64k softsynth stays a separate track. | - |
+| Q14 | Working name until the first song plays. | Interpreted 13 |
+
+### What the 14-bit output is used for when samples are 8-bit
+
+- The synth and acid voices are computed in 16 bits.
+- A sample multiplied by its volume and envelope: an 8-bit sample at one
+  sixteenth of full level still has all 8 bits of signal, where an 8-bit
+  output would leave 4.
+- Interpolated sample points lie between the 8-bit steps.
+- The filter and drive of a sample voice produce 16-bit results.
+- The sum of many voices needs headroom; 14 bits keep quiet voices audible
+  under loud ones.
+- Effect tails (delay, reverb) fade far below the 8-bit floor.
+
+## 2. Hardware facts and their sources
+
+| Fact | Value | Mark |
+|------|-------|------|
+| PAL colour clock | 3546895 Hz | from a source: Amiga Hardware Reference Manual, 3rd edition, audio chapter (from memory); same constant in the demo system, `thoughts/shared/research/2026-12-05-tiny-voice-parameter-block.md` section 5 (read) |
+| Lowest Paula period with DMA on a 15 kHz screen | 124 | from a source: same manual (from memory) |
+| Rate at period 124 | 3546895 / 124 = 28604.0 Hz | calculated |
+| Rate at period 161 | 3546895 / 161 = 22030.4 Hz | calculated |
+| PAL frame rate | 3546895 / (227.5 x 312) = 49.970 Hz | calculated from the line and frame length in the manual |
+| Block length | 572 samples at 28604 Hz (20.00 ms), 440 at 22030 Hz (19.97 ms); both even, Paula counts words | calculated |
+| 68060 cycles per sample at 50 MHz | 1748 at 28604 Hz, 2269 at 22030 Hz | calculated |
+| Any other machine | cycles per sample = clock in Hz / rate | calculated |
+| Paula data: chip RAM, 8-bit signed, length in words, pointer and length reloaded when a block ends, level 4 interrupt at that moment | - | from a source: same manual (from memory); the demo system's `amiga/synth_glue.s` lines 11-14 does exactly this (read) |
+| Stereo wiring | channels 0 and 3 left, 1 and 2 right | from a source: same manual (from memory) |
+| Volume register | 0 to 64 | from a source: same manual (from memory) |
+| 14-bit method: one channel at volume 64 carries the high 8 bits, its partner at volume 1 the low 6 bits | - | from a source: method of the AHI Paula driver and CyberSound (from memory; not in the manual) |
+| A1200 output filter corner | about 7 kHz | from a source: demo system `tools/softsynth_engine.py`, `PAULA_MODELS` (read) |
+| 68060 lacks the 64-bit multiply and divide forms, `movep`, `cas2`, `chk2`, `cmp2` (they trap) | - | from a source: MC68060 User's Manual (from memory). The player uses none of them |
+| 68060 caches | 8 KB instruction, 8 KB data | from a source: same manual (from memory) |
+| Chip RAM longword write from an accelerator | 28 cycles at 50 MHz | **guess**: two colour-clock slots; differs per accelerator card |
+| Interrupt request must be cleared twice on fast processors | - | **guess** from common practice, not from a source |
+| DEViLBOX 68k host | `musashi-host/src/amiga_host.c` sets a 68020 | read this session |
+| Assembler and linker on the build Mac | `vasmm68k_mot`, `vlink` in `/opt/homebrew/bin` | read this session |
+
+No 68060 measurement exists in either project (the demo system says so
+itself: `2026-10-26-device-speed/profile-68060-jit.md`, "NOT a valid 68060
+cost"). The one measured relative: the present device ladder filter costs
+about 660 cycles per sample on a 68020 (measured, demo system,
+`2026-12-05-tiny-voice-parameter-block.md` section 5). My calculated ladder
+voice is 45 cycles on the 68060. That gap is larger than the usual rule of
+thumb between the two processors, so my figures may be optimistic; this is
+why every total in section 11 is also shown times 1.5.
+
+## 3. Output modes (Q1) and rates (Q2)
+
+Both are fields of the song header. The player has both paths; the song
+picks one.
+
+| | 14-bit stereo | Four 8-bit channels |
+|---|---|---|
+| Buses | one stereo mix bus, 32-bit | four mono mix buses, 32-bit, one per Paula channel |
+| Paula | left: channel 0 at volume 64 (high byte), channel 3 at volume 1 (low 6 bits); right: channel 1 at 64, channel 2 at 1 | channels 0 to 3 each play their own bus |
+| Pan | free, per voice | none; each track names its channel |
+| Voice loops | stereo (two gains) | mono (one gain), 4 cycles cheaper per voice |
+| Master level | a multiply in the output stage | Paula volume registers, free |
+| Effect returns | into the stereo bus | left into channel 0, right into channel 1 (Interpreted 5) |
+| Correction table (Q13) | yes, default; plain split as fallback | not applicable |
+
+Chip RAM: two buffers per Paula channel, 572 bytes each at most: 4 x 2 x 572
+= 4576 bytes (calculated). Everything else is in fast RAM when the machine
+has any.
+
+## 4. Player structure
+
+### 4.1 Two parts: the core and the layer (Q9, Q11)
+
+- **Core** (`hy_core`): one position-independent 68k binary, all assembly,
+  integer only, 68020 instruction set. It touches no hardware register and
+  calls no operating system function. It gets pointers: the song, a block of
+  work memory, the output buffers. Entry points, through a jump table at the
+  start of the binary:
+
+  | Entry | Purpose |
+  |-------|---------|
+  | `hy_size` | work memory the song needs |
+  | `hy_init` | set up tables, voices, effects for a song |
+  | `hy_mix_block` | run ticks, voices, effects and the output stage for one block into the given buffers |
+  | `hy_note_on`, `hy_note_off` | play a note on a track (keyboard in the editor) |
+  | `hy_set_param` | write one byte of a track's working patch or of the effect block |
+  | `hy_set_pos` | jump to an order position and row |
+  | `hy_state` | pointer to the public state: position now mixing, block counter, overrun counter, loop statistics |
+
+- **Layer** (`hy_amiga`): the only code that knows Paula and interrupts.
+  - Takeover: owns the level 4 vector and the four channels. The handler
+    calls `hy_mix_block` with the interrupt level lowered to 2, so vertical
+    blank and audio interrupts are still served during the mix.
+  - System-friendly: allocates the four channels through audio.device and
+    sets the channel 0 audio interrupt vector through the operating system;
+    the handler signals a mixer task, which calls `hy_mix_block`. (From
+    memory of the ROM Kernel Reference Manual, Devices, audio chapter: a
+    program that holds the channels may drive the hardware itself. To be
+    reread in the step that builds it.)
+- **DEViLBOX**: runs the same core binary on the Musashi host and reads the
+  four output buffers. It needs no Paula emulation: it rebuilds the level
+  from the bytes (high byte x 64 + low 6 bits per side in 14-bit mode;
+  channels 0 + 3 and 1 + 2 in four-channel mode).
+
+The file validator is the only C: it is not time-critical, and the same
+source is compiled for the Amiga loader and into the DEViLBOX host. It checks
+every offset and count against the file length before the core sees the song.
+
+### 4.2 One block (Q12)
+
+1. Clear the mix bus (and the send buses that are switched on).
+2. Cut the block into control slices of at most 32 samples. A song tick that
+   falls inside the block ends a slice early, so ticks land on exact sample
+   positions. Tempo is counted in samples; no CIA timer.
+3. Per slice: run the tick if due (pattern row, commands), then per active
+   track: step envelopes, LFO and glide, look up filter coefficients, compute
+   the gains, pick the loop variant, run it over the slice.
+4. Per slice: run the send effects that are switched on.
+5. Output stage: bus to bytes, into the chip RAM buffers that are not
+   playing.
+
+One voice at a time over a slice: all data registers serve one voice, tables
+stay in the cache, the loop branch is always predicted. End conditions
+(sample end, loop point) cut the slice into runs outside the inner loop.
+Voices are specialised loops picked per slice, never flags tested per sample.
+Finished voices are skipped.
+
+Sound is heard one to two blocks (20 to 40 ms) after it is mixed
+(calculated). `hy_state` gives the position of the block that is playing, so
+a demo can sync to what is heard.
+
+### 4.3 What happens when a frame is overrun (Q3, Q16)
+
+Stated plainly, because the player has no limit and never adapts:
+
+- The handler runs at the start of every Paula block. If the mixer is idle
+  it points Paula's next block at the other buffer and mixes into it. That
+  mix has one block of time.
+- If the mix is not finished when that time is up, Paula starts playing the
+  buffer that is still being filled. The interrupt arrives while the mixer
+  is busy; the handler adds one to the overrun counter, writes nothing and
+  returns. Paula therefore plays the same buffer once more.
+- **What is heard:** that block twice in a row. The first time its
+  unfinished part still holds sound from two blocks earlier; the second time
+  it is complete. A click or a 20 ms stutter.
+- **What happens to the song:** song time is counted in mixed samples, so
+  the song falls behind by one block per overrun. A song that always costs
+  between one and two frames plays at half speed with every block doubled;
+  between two and three frames, at a third.
+- **What happens to the rest of the machine:** the program below the
+  interrupt gets only what is left. At a cost of 1.5 frames it gets half a
+  frame out of every two. At an exact multiple it gets almost nothing.
+- **What the player never does:** drop a voice, switch off an effect, lower
+  the rate, or stop.
+- The overrun counter is in `hy_state`. A demo or a test can read it.
+- DEViLBOX itself never overruns (the emulator is not tied to real time
+  there). It shows the cost against the target instead, marks rows above 100
+  percent, and still lets the song be saved and exported.
+
+### 4.4 Target machine (Q16)
+
+The song header names the target: a processor family (68020, 68030, 68040,
+68060) and a clock. The player ignores both fields. DEViLBOX uses them to
+turn loop counts into a share of that machine (section 11).
+
+What a machine without a 68060 needs:
+
+1. A 68020 or better. The same binary runs: it uses no instruction the 68060
+   added, none the 68060 removed, no floating point unit, no memory
+   management unit.
+2. A song written for it: fewer tracks, the 22030 Hz rate, cheaper voice
+   variants (no interpolation, no filter), effects switched off. The player
+   plays whatever the song asks for; too much gives section 4.3.
+3. Fast RAM, strongly advised. Without it the mix buffers and tables sit in
+   chip RAM and every access is slower (**guess**: unusable for more than a
+   few plain sample voices).
+4. A cost table for that processor in DEViLBOX. Only the 68060 table is
+   calculated in this plan. The older processors are dominated by the
+   multiply: `muls.w` and `muls.l` take about 16 and 20 cycles on a 68040 and
+   about 28 and 44 on a 68030 or 68020, against 2 on the 68060 (from a
+   source: the Motorola manuals of those processors, from memory, not
+   reread). Rough consequence (**guess**): a synth voice costs about 4 times
+   the 68060 cycle count on a 68040 and about 8 times on a 68030; a 40 MHz
+   68040 carries about 7 synth voices at 28604 Hz, a 50 MHz 68030 about 5, a
+   stock 14 MHz A1200 two or three plain sample voices at 22030 Hz. DEViLBOX
+   labels these targets "estimated" until someone measures them.
+5. A 68000 or 68010: cannot run the player; one line of text at start
+   (Interpreted 2).
+
+Left out on purpose: a second set of multiply-free loops (volume tables) for
+slow processors. It would be a second loop family; add it only if the owner
+wants songs for machines below a 68040.
+
+## 5. Inner loops in 68060 assembly
+
+### 5.1 Timing table used
+
+From a source: MC68060 User's Manual, instruction execution times, from
+memory, not reread. Build step 0 rereads it and corrects every sum.
+
+| Instruction class | Cycles |
+|-------------------|--------|
+| Register or immediate arithmetic, logic, move, shift, swap, ext | 1 |
+| Move or arithmetic with one memory operand, data cache hit, also `(d8,An,Xn*scale)` | 1 |
+| `muls.w`, `muls.l` with 32-bit result | 2 |
+| Conditional branch predicted right: taken 0, not taken 1 | 0 or 1 |
+| Conditional branch predicted wrong | 7 |
+
+Counting rule: one instruction per cycle, no credit for the 68060 running two
+instructions at once. Every total below is **calculated** with this rule.
+
+Number formats: a voice signal is 16-bit signed. A gain word is 0 to 32767
+with 2048 as unity. The mix bus is 32-bit; a full-level voice at unity gain
+reaches 2^26. The bus wraps above 32 such voices in phase; DEViLBOX warns
+from the sum of the gains (**guess** that this headroom is enough).
+
+### 5.2 Sample voice, plain, straight to the stereo bus: 12 cycles
+
+```
+; a0 sample, d0 position, d1 fraction, d5/d6 step
+; d4 left gain, d7 right gain (long, already shifted for an 8-bit source)
+.loop   move.b  (a0,d0.l),d2    ; 1
+        extb.l  d2              ; 1
+        move.l  d2,d3           ; 1
+        muls.l  d4,d2           ; 2  left
+        muls.l  d7,d3           ; 2  right
+        add.l   d2,(a1)+        ; 1
+        add.l   d3,(a1)+        ; 1
+        add.l   d5,d1           ; 1  fraction
+        addx.l  d6,d0           ; 1  position plus carry
+        cmpa.l  a4,a1           ; 1
+        bne.s   .loop           ; 0
+```
+
+### 5.3 Sample voice, linear interpolation, straight to the stereo bus: 22 cycles
+
+```
+.loop   move.b  (a0,d0.l),d2    ; 1  s0
+        move.b  1(a0,d0.l),d3   ; 1  s1
+        ext.w   d2              ; 1
+        ext.w   d3              ; 1
+        sub.w   d2,d3           ; 1  s1 - s0
+        move.l  d1,d7           ; 1
+        swap    d7              ; 1
+        lsr.w   #8,d7           ; 1  fraction, 8 bits
+        muls.w  d7,d3           ; 2
+        asl.w   #8,d2           ; 1  s0 to 16 bits
+        add.w   d3,d2           ; 1  interpolated, 16 bits (word wrap is exact here)
+        move.w  d2,d3           ; 1
+        muls.w  (a5),d2         ; 2  left gain
+        muls.w  2(a5),d3        ; 2  right gain
+        add.l   d2,(a1)+        ; 1
+        add.l   d3,(a1)+        ; 1
+        add.l   d5,d1           ; 1
+        addx.l  d6,d0           ; 1
+        cmpa.l  a4,a1           ; 1
+        bne.s   .loop           ; 0
+```
+
+### 5.4 Source loops into the 16-bit scratch block
+
+Every voice with a filter, a drive or a send is a source loop into a scratch
+block of one slice, then a post loop (5.5).
+
+| Source | Cycles | How counted |
+|--------|--------|-------------|
+| Sample, plain | 7 | `move.b`, `ext.w`, `asl.w #8`, store, `add.l`, `addx.l`, `cmpa` |
+| Sample, interpolated | 16 | loop 5.3 without its 7 gain and bus cycles, plus one store |
+| One wavetable oscillator | 6 | `add.l`, `addx.w`, `and.w`, read, store, `cmpa` |
+| Two wavetable oscillators | 14 | loop below |
+| Pulse with variable width (two saw reads) plus a second oscillator | 19 | loop below plus one more phase, read and subtract (5); instruction list only, loop not written out |
+
+Each wavetable holds one cycle of 2048 words, band-limited for its octave;
+the note's step picks the table. Saw, triangle, sine, square and noise are
+tables.
+
+```
+; two oscillators
+.loop   add.l   d5,d1           ; 1  osc 1 fraction
+        addx.w  8(a5),d0        ; 1  osc 1 index (step in memory)
+        and.w   d7,d0           ; 1  wrap 2047
+        move.w  (a0,d0.w*2),d2  ; 1
+        add.l   (a5),d4         ; 1  osc 2 fraction
+        addx.w  4(a5),d3        ; 1  osc 2 index
+        and.w   d7,d3           ; 1
+        move.w  (a2,d3.w*2),d6  ; 1
+        muls.w  6(a5),d6        ; 2  osc 2 level
+        asr.l   #7,d6           ; 1
+        add.w   d6,d2           ; 1
+        move.w  d2,(a1)+        ; 1
+        cmpa.l  a4,a1           ; 1
+        bne.s   .loop           ; 0
+```
+
+### 5.5 Post loops: filter, drive, gain, pan
+
+| Post loop (stereo) | Cycles | How counted |
+|--------------------|--------|-------------|
+| Gain and pan only | 9 | read, copy, two `muls.w`, two `add.l`, `cmpa` |
+| Filter, gain, pan | 27 | loop below |
+| Drive, gain, pan | 18 | 9 plus drive 9 |
+| Filter, drive, gain, pan | 36 | 27 plus drive 9 |
+| Keep the mono result for sends | +1 | one store |
+| Mono form of any of them (four-channel mode) | -4 | no copy, one `muls.w`, one `add.l` fewer |
+
+Filter: Chamberlin state variable, 32-bit states, coefficients constant
+inside a slice.
+
+```
+; d1 low, d2 band, d5 f, d6 q, a5 -> left gain, right gain
+.loop   move.w  (a1)+,d0        ; 1  from the scratch block
+        ext.l   d0              ; 1
+        move.l  d2,d3           ; 1
+        muls.l  d5,d3           ; 2  f * band
+        asr.l   #8,d3           ; 1
+        add.l   d3,d1           ; 1  low += f * band
+        move.l  d2,d4           ; 1
+        muls.l  d6,d4           ; 2  q * band
+        asr.l   #8,d4           ; 1
+        sub.l   d1,d0           ; 1
+        sub.l   d4,d0           ; 1  high = in - low - q * band
+        muls.l  d5,d0           ; 2
+        asr.l   #8,d0           ; 1
+        add.l   d0,d2           ; 1  band += f * high
+        move.l  d1,d3           ; 1  low-pass out (band or high: another register)
+        asr.l   #2,d3           ; 1
+        move.w  d3,d4           ; 1
+        muls.w  (a5),d3         ; 2  left gain
+        muls.w  2(a5),d4        ; 2  right gain
+        add.l   d3,(a2)+        ; 1
+        add.l   d4,(a2)+        ; 1
+        cmpa.l  a4,a1           ; 1
+        bne.s   .loop           ; 0
+```
+
+Drive, 9 cycles (instruction list, not written out): amount `muls.w` 2,
+shift 1, clamp with two compare-and-branch pairs 4 (both normally not
+taken), index shift 1, read from a 4096-word saturation table 1. A driven
+signal that clips takes a wrongly predicted branch at each edge of the
+clipped stretch: **guess** under 2 cycles per sample on average.
+
+### 5.6 Acid voice: one oscillator and a 4-pole ladder with saturation: 45 cycles
+
+```
+.loop   add.l   d5,d1           ; 1  oscillator
+        addx.w  (a5),d2         ; 1
+        and.w   2(a5),d2        ; 1
+        move.w  (a0,d2.w*2),d0  ; 1
+        move.l  d7,d3           ; 1  feedback from stage 4
+        muls.l  4(a5),d3        ; 2  resonance
+        asr.l   #8,d3           ; 1
+        sub.l   d3,d0           ; 1
+        asr.w   #4,d0           ; 1  table index
+        move.l  (a3,d0.w*4),d0  ; 1  saturation table, 4096 entries
+        ; stage 1 of 4, state in d4; stages 2 to 4 alike
+        move.l  d0,d3           ; 1
+        sub.l   d4,d3           ; 1
+        muls.l  8(a5),d3        ; 2  g
+        asr.l   #8,d3           ; 1
+        add.l   d3,d4           ; 1  6 per stage, 24 for four
+        ; ... stages 2, 3, 4 ...
+        move.l  d7,d3           ; 1
+        asr.l   #2,d3           ; 1
+        move.w  d3,d0           ; 1
+        muls.w  12(a5),d3       ; 2  left gain
+        muls.w  14(a5),d0       ; 2  right gain
+        add.l   d3,(a2)+        ; 1
+        add.l   d0,(a2)+        ; 1
+        cmpa.l  a4,a2           ; 1
+        bne.s   .loop           ; 0
+```
+
+4 + 7 + 24 + 9 + 1 = 45. No clamp is needed before the table: with the
+oscillator at 8192 at most, the table output at 6000 at most and resonance at
+4.0 at most, the table input stays below 8192 + 4 x 6000 = 32192 (calculated).
+This is a new ladder (Q6), not the device ladder `SYNTH_LADDER_DEV`.
+
+### 5.7 Sends
+
+Each voice has four send levels (delay 1, delay 2, reverb, chorus). A send is
+a small loop over the voice's mono result into a mono send bus: read 1,
+`muls.w` 2, `add.l` 1, `cmpa` 1 = 5 cycles per send that is not zero. A send
+bus of an effect that is switched off does not exist; sends to it cost
+nothing.
+
+### 5.8 Effects
+
+| Effect | Cycles per output sample | How counted |
+|--------|--------------------------|-------------|
+| Delay, stereo, feedback, own time per side | 26 | loop below, twice |
+| Second delay | 26 | the same loop |
+| Reverb: 4 damped combs, 2 allpasses, run at half rate | 57 | below |
+| Chorus: one line, two modulated taps with interpolation | 37 | below; instruction list only |
+| Clearing a send bus | 1 each | one `clr.l` per sample |
+
+Delay, one side, 13 cycles:
+
+```
+.loop   move.w  (a2,d4.w*2),d3  ; 1  read the tap
+        move.w  d3,d2           ; 1
+        muls.w  d6,d2           ; 2  feedback
+        add.l   d2,d2           ; 1
+        swap    d2              ; 1
+        add.w   (a0)+,d2        ; 1  plus the send bus
+        move.w  d2,(a2,d4.w*2)  ; 1  write
+        ext.l   d3              ; 1
+        add.l   d3,(a1)+        ; 1  into the mix
+        addq.w  #1,d4           ; 1
+        and.w   d7,d4           ; 1
+        cmpa.l  a4,a0           ; 1
+        bne.s   .loop           ; 0
+```
+
+Reverb: one damped comb is 18 cycles (read 1, copy 1, subtract 1, damping
+multiply and shift 4, add to state 1, copy 1, feedback multiply and shift 4,
+add input 1, write 1, sum 1, index 2). One allpass is 17 (read 1, copy 1, two
+multiplies with shifts 8, subtract 1, copy 1, add 1, write 1, index 2, pass
+on 1). Per reverb sample 4 x 18 + 2 x 17 + 4 = 110; at half rate 55 per
+output sample, plus 2 to repeat each sample: 57. The long lines do not fit
+the data cache; they are read in order, so **guess** 2 to 3 more cycles per
+sample.
+
+Chorus: write the send sample into the line 2; per tap 16 (position step 2,
+wrap 1, two reads 2, difference 1, fraction 2, multiply 2, shift 2, add 1,
+copy 1, extend 1, add to the mix 1), two taps 32; line index 2; `cmpa` 1:
+2 + 32 + 2 + 1 = 37.
+
+### 5.9 Output stage
+
+14-bit stereo, per side, unrolled four times so each Paula buffer gets one
+longword per four samples:
+
+```
+        move.l  (a0)+,d0        ; 1  from the mix bus
+        asr.l   #8,d0           ; 1
+        muls.l  d5,d0           ; 2  master level
+        asr.l   #8,d0           ; 1
+        asr.l   #5,d0           ; 1  to 16 bits
+        cmp.l   d6,d0           ; 1
+        bgt.s   .high           ; 1  not taken: below the knee
+        cmp.l   d7,d0           ; 1
+        blt.s   .low            ; 1
+        move.w  d0,d1           ; 1
+        lsr.w   #8,d1           ; 1
+        lsl.l   #8,d2           ; 1
+        move.b  d1,d2           ; 1  high 8 bits
+        lsr.b   #2,d0           ; 1
+        lsl.l   #8,d3           ; 1
+        move.b  d0,d3           ; 1  low 6 bits
+; after four samples: move.l d2,(a1)+ and move.l d3,(a2)+ to chip RAM,
+; counted as 1 per sample
+```
+
+17 per sample plus 1 for the writes = 18 per side, 36 stereo, 1 for the loop:
+**37 calculated**. Chip RAM: one longword per sample over the four channels,
+**guess 28 cycles** of bus wait. Total 65.
+
+- Soft limit (Q8): the two branches compare against the knee. Below the knee
+  nothing more happens. Above it, code outside the loop reads the limited
+  value from a small curve table. Cost in the normal path: none. "Limit off"
+  sets the knee at the clip level.
+- Master level: the multiply above (2 cycles per side, already counted).
+- Correction table (Q13): the split (7 cycles) becomes one read of a
+  two-byte entry from a table indexed by the 14-bit level, 32 KB. Same
+  instruction count; the table is four times the data cache, so loud
+  wideband music misses the cache often. **Guess: 0 to 30 cycles per sample
+  more.** Step 2 measures it.
+
+Four 8-bit channels, per channel: read 1, `swap` 1, shift 1, clamp 4, pack
+2, write 1 = 10; four channels 40, loop 1: **41 calculated**, plus the same
+**guess 28** for chip RAM. Total 69. Master level is the Paula volume
+register.
+
+### 5.10 Control rate and fixed work
+
+| Item | Cycles per sample | Mark |
+|------|-------------------|------|
+| Per active voice: envelopes, LFO, glide, coefficient lookup, gains, loop choice, register load | 4 (about 120 per slice of 32 samples) | **guess** |
+| Song tick, interrupt entry, buffer swap | 4 | **guess** |
+| Clearing the mix bus | 2 in 14-bit mode, 4 in four-channel mode | calculated |
+
+The first draft put all control work for 16 voices at 9 cycles per sample.
+That was too low; this draft uses 4 per voice.
+
+## 6. DEViLBOX side (Q9, Q3)
+
+- One new engine: the Musashi host (`musashi-host/`, as `eagleplayer-wasm`
+  and `stonetracker-wasm` use it) loads the core binary and the song image,
+  calls `hy_mix_block` per block and turns the output bytes into audio. No
+  TypeScript player, no C twin, no translated copy. The worklet node is
+  dropped with `endWorklet`.
+- Emulator speed in the browser for a full song is not measured (**guess**:
+  fine; step 3 measures it as a multiple of realtime).
+- File reading, writing and checking is C++ in the same WebAssembly module
+  (project rule: importers in WebAssembly). It uses the validator of 4.1.
+- Editing: the editor writes bytes into the song image in emulated memory
+  through `hy_set_param`, so a knob turn is heard through the real player.
+- Three instrument editors (sample, subtractive, acid) and one effects
+  editor, built from `Knob` (with `paramKey`), `Toggle`, `CustomSelect`.
+  Each is usable without a loaded song: the engine starts with an empty song
+  and takes `hy_note_on` from the keyboard.
+- The patch layouts of section 9 live in one layout file. The assembler
+  include, the editor controls and the automation command help are generated
+  from it, so there is one list of parameters.
+- Pattern grid: standard cells; the cell holds the note as typed, transpose
+  is a patch byte applied at play time (`docs/FORMAT_TYPED_NOTE_GRID.md`).
+  The commands of section 10 get an MCP help topic.
+- Cost meter: per block the core reports, in `hy_state`, how many samples
+  each loop variant and each effect ran. DEViLBOX multiplies with the cost
+  table of the song's target, adds the fixed work, and shows: percent of the
+  target now, the peak of the song, and the rows above 100 percent. The cost
+  table is one data file, filled from section 11 and later from measurements.
+  Targets other than the 68060 are labelled "estimated".
+- Song settings in the editor: target machine, rate, output mode, track
+  count, effect switches.
+- Export: the song file; an Amiga disk through
+  `src/lib/export/amiga/adfExport.ts` with a new template built by
+  `third-party/amiga-adf/build_adf.py`, the way the ProTracker 4 template was
+  added. The export never refuses a heavy song; it shows the cost.
+- The existing `UpRoughSoftsynth` instrument stays untouched.
+
+## 7. What the first version leaves out
+
+Named so nobody takes them for forgotten: FM voice (Q4), 16-bit samples
+(Q10), rendered-at-load instruments (Q5, kind reserved), import of old songs
+(Q17), size targets (Q19), a damping filter inside the delays, return-level
+knobs per effect (the send level sets the amount), dither or noise shaping in
+four-channel mode, ping-pong sample loops, multiply-free loops for slow
+processors, locking the block to the vertical blank.
+
+## 8. File layout, byte by byte
+
+Working extension `.hyb`. Big-endian. All offsets are from the start of the
+file. The file is loaded in one piece and used in place; samples stay where
+they are (fast RAM). Reserved bytes are zero and the validator rejects
+anything else, so later versions can use them.
+
+### 8.1 Header, 64 bytes
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0x00 | 4 | magic `HYB1` (working name) |
+| 0x04 | 2 | format version, 1 |
+| 0x06 | 2 | flags: bit 0 output mode (0 = 14-bit stereo, 1 = four 8-bit channels); bit 1 use the 14-bit correction table (0 = plain split); bits 2 to 15 zero |
+| 0x08 | 2 | Paula period: 124 or 161, nothing else |
+| 0x0A | 2 | block length in samples: 572 with period 124, 440 with period 161 |
+| 0x0C | 1 | target processor: 2, 3, 4 or 6 (68020, 68030, 68040, 68060). The player ignores it |
+| 0x0D | 1 | reserved |
+| 0x0E | 2 | target clock in units of 10 kHz (5000 = 50 MHz, 1419 = 14.19 MHz). The player ignores it |
+| 0x10 | 1 | track count, 1 to 255 (one voice per track) |
+| 0x11 | 1 | instrument count, 1 to 255 |
+| 0x12 | 2 | pattern count |
+| 0x14 | 2 | order list length |
+| 0x16 | 2 | restart position in the order list |
+| 0x18 | 1 | ticks per row at start |
+| 0x19 | 1 | effect switches: bit 0 delay 1, bit 1 delay 2, bit 2 reverb, bit 3 chorus, bit 4 soft limit; bits 5 to 7 zero |
+| 0x1A | 2 | samples per tick at start (572 at 28604 Hz is 50 ticks per second) |
+| 0x1C | 4 | reserved |
+| 0x20 | 4 | offset of the track table |
+| 0x24 | 4 | offset of the order list |
+| 0x28 | 4 | offset of the pattern table |
+| 0x2C | 4 | offset of the instrument table |
+| 0x30 | 4 | offset of the effect block |
+| 0x34 | 4 | offset of the text block, 0 = none |
+| 0x38 | 4 | file length |
+| 0x3C | 4 | reserved |
+
+### 8.2 Track table: one byte per track
+
+14-bit mode: start pan, 0 left, 128 centre, 255 right. Four-channel mode:
+Paula channel 0 to 3.
+
+### 8.3 Order list: one word per position
+
+Pattern number.
+
+### 8.4 Pattern table: 8 bytes per pattern
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0 | 4 | offset of the pattern data |
+| 4 | 2 | row count, 1 to 256 |
+| 6 | 2 | reserved |
+
+Pattern data: rows x tracks x 6 bytes, not packed.
+
+| Byte | Field |
+|------|-------|
+| 0 | note: 0 none, 1 to 96 = C-0 to B-7, 97 = note off |
+| 1 | instrument: 0 none, else 1 to instrument count. A number reloads the track's working patch |
+| 2 | volume: 0 none, 1 to 65 = volume 0 to 64 |
+| 3 | command (section 10) |
+| 4 | first parameter |
+| 5 | second parameter |
+
+### 8.5 Instrument table: 24 bytes per instrument
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0 | 1 | kind: 0 sample, 1 subtractive synth, 2 acid, 3 rendered at load (reserved, silent in version 1) |
+| 1 | 1 | reserved |
+| 2 | 2 | sample rate in Hz at the base note (kind 0, else 0) |
+| 4 | 4 | offset of the patch block, 48 bytes |
+| 8 | 4 | offset of the sample data, 8-bit signed (kind 0, else 0) |
+| 12 | 4 | sample length in bytes |
+| 16 | 4 | loop start in bytes |
+| 20 | 4 | loop length in bytes, 0 = no loop |
+
+### 8.6 Effect block: 32 bytes
+
+Section 9.5.
+
+### 8.7 Text block (optional; the player never reads it)
+
+32 bytes song title, then 24 bytes per instrument name, padded with zero.
+Names are what the composer typed; none are invented.
+
+### 8.8 Patch blocks and sample data
+
+Anywhere after the tables, at the offsets given. Sample data is followed by
+one extra byte equal to the loop start sample (or zero), so the interpolating
+loop may read one byte past the end.
+
+## 9. Patch block per voice type
+
+48 bytes for every kind, one byte per parameter. A byte is what the player
+uses: mostly an index into a table inside the player (times, cutoff,
+levels). "Signed" means -128 to 127. Bytes not listed are reserved and zero.
+The byte offset is the parameter number used by the pattern commands.
+
+### 9.1 Bytes 0 to 11, the same for every kind
+
+| Byte | Parameter |
+|------|-----------|
+| 0 | volume |
+| 1 | pan (ignored in four-channel mode) |
+| 2 | transpose, signed semitones |
+| 3 | fine tune, signed, 1/64 semitone |
+| 4 | send to delay 1 |
+| 5 | send to delay 2 |
+| 6 | send to reverb |
+| 7 | send to chorus |
+| 8 | amplitude attack |
+| 9 | amplitude decay |
+| 10 | amplitude sustain |
+| 11 | amplitude release |
+
+### 9.2 Kind 0, sample voice
+
+| Byte | Parameter |
+|------|-----------|
+| 12 | switches: bit 0 linear interpolation, bit 1 filter, bit 2 drive |
+| 13 | base note (the note that plays the sample at its stored rate) |
+| 14 | filter type: 0 low pass, 1 band pass, 2 high pass |
+| 15 | cutoff |
+| 16 | resonance |
+| 17 | filter envelope amount, signed |
+| 18 | filter attack |
+| 19 | filter decay |
+| 20 | filter sustain |
+| 21 | filter release |
+| 22 | cutoff key follow |
+| 23 | drive amount |
+| 24 | LFO rate |
+| 25 | LFO shape: 0 sine, 1 triangle, 2 saw, 3 square |
+| 26 | LFO to pitch |
+| 27 | LFO to cutoff |
+
+### 9.3 Kind 1, subtractive synth
+
+| Byte | Parameter |
+|------|-----------|
+| 12 | switches: bit 0 oscillator 2, bit 1 filter, bit 2 drive |
+| 13 | oscillator 1 wave: 0 saw, 1 pulse (variable width), 2 triangle, 3 sine, 4 noise |
+| 14 | oscillator 1 pulse width |
+| 15 | oscillator 2 wave: 0 saw, 1 square, 2 triangle, 3 sine, 4 noise |
+| 16 | oscillator 2 pitch, signed semitones |
+| 17 | oscillator 2 detune, signed, 1/64 semitone |
+| 18 | oscillator 2 level |
+| 19 | glide time |
+| 20 | filter type |
+| 21 | cutoff |
+| 22 | resonance |
+| 23 | filter envelope amount, signed |
+| 24 | filter attack |
+| 25 | filter decay |
+| 26 | filter sustain |
+| 27 | filter release |
+| 28 | cutoff key follow |
+| 29 | drive amount |
+| 30 | LFO rate |
+| 31 | LFO shape |
+| 32 | LFO to pitch |
+| 33 | LFO to cutoff |
+| 34 | LFO to pulse width |
+| 35 | pitch envelope amount, signed |
+| 36 | pitch envelope decay |
+
+Variable pulse width exists on oscillator 1 only (it uses two table reads);
+oscillator 2 has a fixed square. Design choice of mine.
+
+### 9.4 Kind 2, acid voice
+
+| Byte | Parameter |
+|------|-----------|
+| 12 | wave: 0 saw, 1 square |
+| 13 | cutoff |
+| 14 | resonance |
+| 15 | envelope modulation |
+| 16 | decay |
+| 17 | accent amount |
+| 18 | slide time |
+| 19 | drive (level into the saturation) |
+
+Accent and slide per note come from pattern command 0x12.
+
+### 9.5 Effect block, 32 bytes, parameter numbers 0x80 to 0x9F
+
+| Byte | Parameter |
+|------|-----------|
+| 0 | delay 1 time left, units of 128 samples |
+| 1 | delay 1 time right |
+| 2 | delay 1 feedback |
+| 4 | delay 2 time left |
+| 5 | delay 2 time right |
+| 6 | delay 2 feedback |
+| 8 | reverb size |
+| 9 | reverb decay |
+| 10 | reverb damping |
+| 12 | chorus rate |
+| 13 | chorus depth |
+| 14 | chorus base delay |
+| 16 | master level |
+| 17 | soft limit knee |
+
+Delay memory is 32768 words per side (**guess** at the size; up to 1.1 s at
+28604 Hz, calculated). Which effects run is the switch byte in the header.
+
+## 10. Pattern commands
+
+Two parameter bytes per cell, p1 and p2. "p1p2" is one 16-bit value. Pitch
+units are 1/64 semitone.
+
+| Command | Name | Parameters |
+|---------|------|------------|
+| 0x00 | none | - |
+| 0x01 | pitch slide up | p1p2: step per tick |
+| 0x02 | pitch slide down | p1p2: step per tick |
+| 0x03 | slide to the note in the cell | p1p2: step per tick |
+| 0x04 | vibrato | p1 rate, p2 depth |
+| 0x05 | arpeggio | p1, p2: semitones |
+| 0x06 | volume slide | p1 up per tick, p2 down per tick |
+| 0x07 | set pan | p2 (14-bit mode only) |
+| 0x08 | note cut | p2: after this many ticks |
+| 0x09 | note delay | p2: ticks |
+| 0x0A | sample offset | p1p2: units of 256 bytes (sample voice only) |
+| 0x0B | position jump | p1p2: order position |
+| 0x0C | pattern break | p2: row in the next pattern |
+| 0x0D | set speed | p2: ticks per row |
+| 0x0E | set tempo | p1p2: samples per tick |
+| 0x10 | set parameter | p1: parameter number, p2: value |
+| 0x11 | slide parameter | p1: parameter number, p2: signed step per tick, stops at 0 and 255 |
+| 0x12 | acid note | p2: bit 0 accent, bit 1 slide into this note |
+
+Parameter numbers: 0x00 to 0x2F are the bytes of the track's working patch
+(section 9); 0x80 to 0x9F are the effect block (9.5). Other numbers do
+nothing. A working patch keeps its changes until a cell names an instrument
+again.
+
+## 11. Cycle budget
+
+Cycles per output sample. The cost per sample does not depend on the rate;
+the share does: 1748 cycles per sample at 28604 Hz, 2269 at 22030 Hz, for a
+68060 at 50 MHz (calculated). "Calculated" figures come from the timing table
+in 5.1, which is from a source from memory. Nothing here is measured.
+
+### 11.1 Per voice (14-bit mode; four-channel mode is 4 less)
+
+| Voice | Cycles | Mark | Share at 28604 Hz | Share at 22030 Hz |
+|-------|--------|------|-------------------|-------------------|
+| Sample, plain | 12 | calculated | 0.69 % | 0.53 % |
+| Sample, interpolated | 22 | calculated | 1.26 % | 0.97 % |
+| Sample, plain, filter | 34 | calculated | 1.95 % | 1.50 % |
+| Sample, interpolated, filter | 43 | calculated | 2.46 % | 1.90 % |
+| Synth, one oscillator, no filter | 15 | calculated | 0.86 % | 0.66 % |
+| Synth, one oscillator, filter | 33 | calculated | 1.89 % | 1.45 % |
+| Synth, two oscillators, filter | 41 | calculated | 2.35 % | 1.81 % |
+| Synth, pulse plus second oscillator, filter | 46 | calculated | 2.63 % | 2.03 % |
+| Acid | 45 | calculated | 2.57 % | 1.98 % |
+| Add: drive | 9 | calculated | 0.51 % | 0.40 % |
+| Add: first send (keep the mono result 1, send 5) | 6 | calculated | 0.34 % | 0.26 % |
+| Add: first send on a sample voice without filter (it leaves its direct loop) | 9 to 10 | calculated | 0.57 % | 0.44 % |
+| Add: each further send | 5 | calculated | 0.29 % | 0.22 % |
+| Add: control work, every active voice | 4 | guess | 0.23 % | 0.18 % |
+
+### 11.2 Per effect
+
+| Effect | Cycles | Mark | Share at 28604 Hz | Share at 22030 Hz |
+|--------|--------|------|-------------------|-------------------|
+| Filter (inside a voice) | 18 over the gain-only post loop | calculated | 1.03 % | 0.79 % |
+| Drive (inside a voice) | 9 | calculated | 0.51 % | 0.40 % |
+| Delay 1 | 26 + 1 bus | calculated | 1.54 % | 1.19 % |
+| Delay 2 | 26 + 1 bus | calculated | 1.54 % | 1.19 % |
+| Reverb, half rate | 57 + 1 bus | calculated | 3.32 % | 2.56 % |
+| Chorus | 37 + 1 bus | calculated | 2.17 % | 1.67 % |
+| Master level, 14-bit mode | 4, inside the output stage | calculated | 0.23 % | 0.18 % |
+| Master level, four-channel mode | 0 (Paula volume) | calculated | 0 | 0 |
+| Soft limit | 0 below the knee | calculated | 0 | 0 |
+| All four sends on | 150 | calculated | 8.58 % | 6.61 % |
+
+An effect that is switched off costs nothing.
+
+### 11.3 Per output mode, with the fixed work
+
+| Mode | Output stage | Chip RAM wait | Bus clear | Tick and interrupt | Total | Share at 28604 Hz | Share at 22030 Hz |
+|------|--------------|---------------|-----------|--------------------|-------|-------------------|-------------------|
+| 14-bit stereo, plain split | 37 calculated | 28 guess | 2 calculated | 4 guess | 71 | 4.06 % | 3.13 % |
+| 14-bit stereo, correction table | 37 calculated | 28 guess | 2 calculated | 4 guess | 71, plus 0 to 30 guess for cache misses | 4.06 to 5.78 % | 3.13 to 4.45 % |
+| Four 8-bit channels | 41 calculated | 28 guess | 4 calculated | 4 guess | 77 | 4.41 % | 3.39 % |
+
+### 11.4 How many voices fit in one frame, 68060 at 50 MHz
+
+Calculated: (cycles per sample - fixed work - effects) / (voice + 4). The
+second figure in each cell divides the whole machine by 1.5 first, the
+safety factor against my timing table and cache misses (the factor itself is
+a **guess**). Pairing of instructions on the 68060 should pull the truth
+toward the first figure.
+
+| Case | 28604 Hz | 22030 Hz |
+|------|----------|----------|
+| 14-bit, no effects, synth voices (two oscillators, filter) | 37 / 24 | 48 / 32 |
+| 14-bit, no effects, acid voices | 34 / 22 | 44 / 29 |
+| 14-bit, no effects, interpolated sample voices | 64 / 42 | 84 / 55 |
+| 14-bit, no effects, plain sample voices | 104 / 68 | 137 / 90 |
+| 14-bit, all four send effects, synth voices each with one send | 29 / 18 | 40 / 25 |
+| Four 8-bit channels, no effects, synth voices | 40 / 26 | 53 / 35 |
+
+Two whole songs, as examples (14-bit, calculated):
+
+| Song | Cycles | 28604 Hz | 22030 Hz |
+|------|--------|----------|----------|
+| Demo soundtrack: 4 synth voices with a delay send, 4 plain sample voices, delay 1 | 366 | 20.9 % (31.4 % times 1.5) | 16.1 % (24.2 %) |
+| Competition song: 8 synth and 2 acid voices each with one send, 8 interpolated sample voices each with one send, all four effects | 1019 | 58.3 % (87.4 % times 1.5) | 44.9 % (67.4 %) |
+
+### 11.5 Other targets
+
+No table is calculated for the 68040, 68030 and 68020; see 4.4 for the
+guesses. Build step 0 calculates them from their manuals; until then
+DEViLBOX shows them as "estimated".
+
+## 12. Build steps, in order
+
+Every step ends with a proof a machine can check. Builds go through the
+project's build queue; tests are the affected files only.
+
+| Step | Work | Finish line | Proof a machine can check |
+|------|------|-------------|---------------------------|
+| 0 | Reread the MC68060 timing chapter (and the multiply and branch timings of the 68040, 68030, 68020). Write the cost table as one data file: per loop variant its instruction list with cycles, per target | No "from memory" left on a timing row of this plan; the data file exists | A test sums each instruction list and compares with the totals in the data file and with section 11 of this plan |
+| 1 | Smallest core: jump table, `hy_init`, `hy_mix_block` with the plain sample loop and the 14-bit plain split. Assembled with `vasmm68k_mot`, run on the Musashi host from a test | One block comes out of the real 68k code in DEViLBOX's host | A test feeds a sample with known bytes at known gain and compares every output byte with values worked out by hand in the test |
+| 2 | Timing program for the real A1200 (needs the owner, section 13): each loop of step 0 for 50 blocks, timed with a CIA timer; chip RAM write time; correction-table cache cost. Runs beside the later steps; nothing waits for it | A result file from the real machine | A script reads the result file into the "measured" column of the cost data file and reports each loop's ratio to the calculated figure |
+| 3 | Amiga takeover layer: buffers, interrupt, overrun counter; a boot disk that plays one sample in a loop | The disk plays in the emulator rig | The rig dumps the first 250 blocks of the Paula buffers; a script compares them byte for byte with the Musashi output of step 1's test. Overrun counter read back as 0. Emulator speed in the browser logged as a multiple of realtime |
+| 4 | Control slices, envelopes, LFO, pitch tables; sample voice variants (interpolation, filter, drive) | A fixed test instrument plays a scale | Buffer equality as in step 3; closed-form tests: a constant input through the open low pass comes out at the same level, an envelope reaches sustain at the slice the table says |
+| 5 | Subtractive synth voice | Fixed test patch plays | Buffer equality; the loop statistics show the expected variant for each switch combination |
+| 6 | Acid voice with accent and slide | Fixed test line plays | Buffer equality; the ladder input stays in the table range for every cutoff and resonance byte (a test runs all 65536 pairs on the host) |
+| 7 | Song layer: validator, patterns, ticks, all commands of section 10, working patch copies | A hand-written test song plays to the end and loops | Per-tick dump of the track state equal on emulator rig and Musashi host; the validator rejects a truncated file, a bad offset and a nonzero reserved byte (three tests) |
+| 8 | Sends and effects: delay 1, delay 2, reverb, chorus, soft limit; switches | Each effect audible alone | Impulse tests: delay echo at exactly time x 128 samples with the feedback ratio; with a switch off the effect's sample counter stays 0 and the output equals a song without that send |
+| 9 | Four-channel output mode, 22030 Hz rate, correction-table path (filled with the plain split until step 13) | The test song plays in all four combinations | Buffer equality in each; the correction path with the plain table gives the same bytes as the plain split |
+| 10 | DEViLBOX engine and editors: instrument kinds, effects editor, song settings, grid, save and load, cost meter, command help topic | A song can be written from an empty project and saved | Type-check passes; load, save, load gives identical bytes; a test walks the layout file and finds a control for every parameter (count stated); the dropped-worklet gate test passes; the meter test: a song with known voices shows the percentage of section 11.4 |
+| 11 | System-friendly layer (audio.device, mixer task) | A player starts from Workbench in the emulator rig and quits cleanly | The rig runs it, then a second program allocates all four channels and succeeds |
+| 12 | Disk export and the demo system music backend | An exported disk boots and plays; the demo system builds with the player | Rig: block counter advances, overrun counter 0; the demo build exits 0 |
+| 13 | Real A1200 session with the owner (section 13) | Correction table measured and built in; timings in the cost file | The table file exists and the step 9 test still passes with the plain table selected; cost file has no empty "measured" cell for the 68060 |
+| 14 | Owner listens on the real machine; owner names the format | Verdict and name | Name replaces the working constants in the one constants file; a search finds no `HYB1` outside old test files |
+
+## 13. What needs the owner's real A1200
+
+1. **Timing (step 2).** Real cycles per loop, the chip RAM write wait, the
+   cache cost of the correction table. No emulator in either project gives
+   real 68060 timing.
+2. **The 14-bit correction table (Q13, step 13).** A test disk plays every
+   high-byte level and the low-bit steps; the line output is recorded on a
+   sound card of at least 16 bits; a script turns the recording into the
+   table. The owner runs the disk and makes the recording.
+3. **Overrun behaviour (4.3).** A test song set far above 100 percent: the
+   overrun counter rises, the machine does not hang, the sound is the
+   repeated block described.
+4. **Drift of the mixer inside the video frame (Interpreted 7)** next to a
+   running demo effect: whether it is visible.
+5. **Listening:** treble at 28604 against 22030 Hz, the 14-bit mode against
+   the four-channel mode, with and without the correction table.
+6. **A fact only the owner has:** which accelerator card and clock the A1200
+   carries. It sets the default target of a new song and the chip RAM speed.
+
+## 14. Open risks
+
+1. **The timing table is from memory and nothing is measured.** Every total
+   may be off by a factor 1.5 either way. Steps 0 and 2 close this.
+2. **Control work per voice (4 cycles) is a guess.** It weighs as much as
+   10 percent of a synth voice and more than a third of a plain sample
+   voice.
+3. **Chip RAM bus speed differs per accelerator card;** 28 cycles per
+   longword is a guess. If it is several times worse, the output stage is
+   the largest fixed cost in both modes.
+4. **The correction table may cost more than it gains** on a 68060 with an
+   8 KB data cache (guess: up to 30 cycles per sample). The plain split
+   stays selectable.
+5. **Overruns are legal (4.3).** A song over budget stutters and slows
+   instead of failing cleanly, and in system-friendly mode a song far over
+   budget leaves the desktop very little time. This follows from Q3 and Q16;
+   the meter in DEViLBOX is the only guard.
+6. **Mixer position drifts through the video frame** (Interpreted 7). A demo
+   with tight raster timing may need the block locked to the vertical blank
+   (alternating block lengths). Not in version 1.
+7. **System-friendly mode is the least certain part:** the audio.device
+   rules are from memory, and the mixer task's priority and behaviour under
+   load are guesses.
+8. **Integer filters at extreme settings** (very low cutoff, high resonance)
+   can ring or become unstable. The cutoff and resonance tables must cap the
+   range; the caps are found in steps 4 to 6.
+9. **Mix bus headroom:** more than 32 full-level voices in phase wrap the
+   bus. A warning in the editor, not a guard in the player.
+10. **Targets below the 68060 are guesses.** Their cost tables need the
+    manuals (step 0) and, to be trusted, a measurement on such a machine,
+    which the owner may not have.
+11. **Emulator speed in the browser** for a heavy song is unmeasured.
+12. **Sound against the existing softsynth:** the new integer voices will not
+    match the old float voices; "resembles" is the owner's ear (Q6).
+13. **Loops marked "instruction list only"** (pulse oscillator, chorus,
+    drive, reverb allpass) are less certain than the loops written out.
+14. **Scope:** three voice types, four send effects, two output modes, two
+    rates, two layers, an editor, an export and a demo backend. Step 1 is
+    small on purpose so the one-source route is proven before the rest.
