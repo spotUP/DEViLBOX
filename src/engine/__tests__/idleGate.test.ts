@@ -106,6 +106,36 @@ describe('the effect idle gate', () => {
     expect(started).toBe(1);
   });
 
+  it('rests an instrument only with no key down and nothing scheduled, and only a listed one', () => {
+    const g = globalThis as unknown as Record<string, unknown>;
+    const had = g.currentTime;
+    try {
+      g.currentTime = 1;
+      class Synth {
+        port = { onmessage: (() => {}) as Listener, addEventListener() {}, start() {} };
+        dsp = 0;
+        process() { this.dsp++; return true; }
+      }
+      (g.registerProcessor as (n: string, c: unknown) => void)('vstbridge-processor', Synth);
+      const make = (synthClassName: string) => new (registered.get('vstbridge-processor') as unknown as
+        new (o: object) => Proc)({ processorOptions: { synthClassName } });
+      const ran = (p: Proc, n: number) => { const from = p.dsp; run(p, n); return p.dsp - from; };
+      const helm = make('HelmSynth');
+      expect(ran(helm, 3000)).toBe(1500);
+      const send = (data: unknown) => helm.port.onmessage!({ data });
+      send({ type: 'noteOn', note: 60 });
+      expect(ran(helm, 3000), 'a held key, still silent').toBe(3000);
+      send({ type: 'noteOff', note: 60 });
+      expect(ran(helm, 3000)).toBe(1500);
+      send({ type: 'noteOn', note: 60, time: 5 });
+      send({ type: 'noteOff', note: 60, time: 6 });
+      expect(ran(helm, 3000), 'notes scheduled ahead').toBe(3000);
+      g.currentTime = 7;
+      expect(ran(helm, 3000)).toBe(0);
+      expect(ran(make('VitalSynth'), 3000), 'a free-running LFO').toBe(3000);
+    } finally { g.currentTime = had; }
+  });
+
   it('leaves processors outside the list alone', () => {
     const p = new (registered.get('tfmx-processor')!)();
     run(p, 1000);

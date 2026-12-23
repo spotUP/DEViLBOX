@@ -15,6 +15,12 @@
  * on any message to its port (a parameter change can make a generator such
  * as vinyl noise sound without input). Requiring the output to be silent too
  * keeps a ringing reverb or a self-oscillating echo running.
+ *
+ * Instruments are gated too, under stricter rules (`Instrument` below), but
+ * only those whose output after a pause is the output without it. A synth with
+ * a free-running oscillator, LFO or noise source would come back at another
+ * phase; which ones do is measured in
+ * thoughts/shared/research/idle-worklet-cost-2026-12-23.md.
  */
 if (!globalThis.__dbxIdleGate) {
   const GATED = new Set([
@@ -32,13 +38,19 @@ if (!globalThis.__dbxIdleGate) {
   const SILENT = 1e-4;
   const QUIET_QUANTA = 375;     // ~1 s at 48 kHz
 
-  const silent = (ports) => {
+  // By processor name; the VSTBridge synths share one processor, so those go by synth class.
+  const GATED_INSTRUMENTS = new Set(['amsynth-processor', 'HelmSynth']);
+  // -120 dBFS for 4 s: a tail rings out fully, and a long echo may pause between repeats.
+  const INSTRUMENT_SILENT = 1e-6;
+  const INSTRUMENT_QUIET_QUANTA = 1500;
+
+  const silent = (ports, limit = SILENT) => {
     for (const port of ports) {
       if (!port) continue;
       for (const ch of port) {
         for (let i = 0; i < ch.length; i++) {
           const v = ch[i];
-          if (v > SILENT || v < -SILENT) return false;
+          if (v > limit || v < -limit) return false;
         }
       }
     }
@@ -78,10 +90,44 @@ if (!globalThis.__dbxIdleGate) {
     return Disposable;
   };
 
+  /** An instrument idles only with no key down (a slow attack is silent too) and no scheduled event still to come. */
+  const gateInstrument = (name, cls) => {
+    const process = cls.prototype.process;
+    class Instrument extends cls {
+      constructor(options) {
+        super(options);
+        this.__gated = GATED_INSTRUMENTS.has(options?.processorOptions?.synthClassName ?? name);
+        this.__quiet = 0;
+        this.__held = new Set();
+        this.__lastEvent = 0;
+        const port = this.port;
+        const handler = port.onmessage;
+        port.onmessage = (e) => {
+          const d = e.data;
+          this.__quiet = 0;
+          if (d?.time > this.__lastEvent) this.__lastEvent = d.time;
+          if (d?.type === 'noteOn') this.__held.add(d.note);
+          else if (d?.type === 'allNotesOff' || (d?.type === 'noteOff' && d.note === undefined)) this.__held.clear();
+          else if (d?.type === 'noteOff') this.__held.delete(d.note);
+          if (handler) handler.call(port, e);
+        };
+      }
+    }
+    Instrument.prototype.process = function (inputs, outputs, parameters) {
+      if (this.__quiet >= INSTRUMENT_QUIET_QUANTA && currentTime > this.__lastEvent) { zero(outputs); return true; }
+      const keep = process.call(this, inputs, outputs, parameters);
+      if (this.__gated && this.__held.size === 0 && silent(outputs, INSTRUMENT_SILENT)) this.__quiet++;
+      else this.__quiet = 0;
+      return keep;
+    };
+    return Instrument;
+  };
+
   const originalRegister = globalThis.registerProcessor;
   globalThis.registerProcessor = function (name, rawCls) {
     if (typeof rawCls?.prototype?.process !== 'function') return originalRegister.call(this, name, rawCls);
     const cls = stopOnDispose(rawCls);
+    if (name === 'vstbridge-processor' || GATED_INSTRUMENTS.has(name)) return originalRegister.call(this, name, gateInstrument(name, cls));
     if (!GATED.has(name)) return originalRegister.call(this, name, cls);
     const process = cls.prototype.process;
     class Gated extends cls {
