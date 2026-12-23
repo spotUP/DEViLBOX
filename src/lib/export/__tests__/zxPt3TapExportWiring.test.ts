@@ -59,15 +59,15 @@ describe('ZX Spectrum 128 PT3 tape export wiring', () => {
   });
 
   // House rule: native export = song data for a real driver. Before 2026-12-12 a non-.pt3 AY song recorded its
-  // register writes (zxTapCapture.recordZxTap); now its grid goes through furnaceToPt3 onto the same PT3 player.
-  it('a non-.pt3 AY song goes through furnaceToPt3, never the register recording', () => {
+  // register writes (zxTapCapture.recordZxTap); since 2026-12-23 it is song data for our own Furnace player.
+  it('a non-.pt3 AY song becomes song data for the Furnace player, never the register recording', () => {
     const hook = readFileSync(join(root, 'src/hooks/dialogs/useExportDialog.ts'), 'utf8');
     const exp = readFileSync(join(root, 'src/lib/export/zx/zxPt3Export.ts'), 'utf8');
     expect(hook).not.toContain('zxTapCapture');
     expect(hook).not.toContain('recordZxTap');
     expect(hook).toContain('exportZxFurnaceAyTap(');
     expect(exp).toContain("exportFurnaceAyScrambleFile('zx128')");
-    expect(exp).toMatch(/packPt3Tap\(song\.module, await fetchPt3Player\(\)/);
+    expect(exp).toContain('packFurnaceAyTap(m, { fur, pt3 }');
   });
 
   it('a converted Furnace AY song packs onto the tape as PT3 song data', () => {

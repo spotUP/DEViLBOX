@@ -5,6 +5,8 @@
  * tone table, samples, ornaments and effects.
  */
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
+import type { FurnaceModule } from '@lib/import/formats/FurnaceSongParser';
+import { buildFurTap, fetchFurPlayer, furnaceToZx, type FurPlayer } from './furSong';
 import { buildZxPt3Tap, furnaceToPt3, playerHzFor, type Pt3Player } from './pt3Song';
 
 /** The player loads the module into one 16 KB bank at 49152. */
@@ -44,16 +46,27 @@ export async function exportZxPt3Tap(title: string): Promise<{ tap: Uint8Array; 
 }
 
 /**
- * A song with AY-3-8910 instruments (Furnace, VGM, PMD, Quartet or built here) as a ZX Spectrum 128 tape: the grid
- * converted to PT3 song data (furnaceToPt3) on the same PT3 player, the route the Vectrex cartridge takes. Replaces the
- * register recording (zxTapCapture.ts): a native export is song data for a real driver. One subsong per tape.
+ * Tape of a Furnace module with one AY: the song data for our own player (furSong.ts, public/zx/furplayer.asm), which
+ * plays Furnace's macros, slides and vibrato itself. That player works in linear pitch, so a song with non-linear pitch
+ * is converted to PT3 instead.
  */
+export function packFurnaceAyTap(m: FurnaceModule, players: { fur: FurPlayer; pt3: Pt3Player }, title: string, author = ''): { tap: Uint8Array; moduleBytes: number; frames: number; warnings: string[] } {
+  const hz = playerHzFor(m);
+  if (m.compatFlags?.linearPitch === 0) {
+    const song = furnaceToPt3(m, 0, title, author, undefined, hz);
+    return { tap: packPt3Tap(song.module, players.pt3, title, hz), moduleBytes: song.module.length, frames: song.frames, warnings: ['The song uses non-linear pitch, so it plays through the ProTracker 3 player.', ...song.lossy] };
+  }
+  const song = furnaceToZx(m, players.fur, { title, author });
+  return { tap: buildFurTap(song, players.fur, title, hz), moduleBytes: song.banks.reduce((n, b) => n + b.length, song.common.length), frames: song.ticks, warnings: song.warnings };
+}
+
+/** A song with AY-3-8910 instruments (Furnace, VGM, PMD, Quartet or built here) as a ZX Spectrum 128 tape. One subsong per tape. */
 export async function exportZxFurnaceAyTap(title: string, author = ''): Promise<{ tap: Uint8Array; moduleBytes: number; frames: number; warnings: string[] }> {
   const { exportFurnaceAyScrambleFile } = await import('../moduleExportService');
   const { parseFurnaceSong } = await import('@lib/import/formats/FurnaceSongParser');
-  const fur = exportFurnaceAyScrambleFile('zx128');
-  const m = await parseFurnaceSong(fur.bytes.slice().buffer), hz = playerHzFor(m);
-  const song = furnaceToPt3(m, 0, title, author, undefined, hz);
-  const tap = packPt3Tap(song.module, await fetchPt3Player(), title, hz);
-  return { tap, moduleBytes: song.module.length, frames: song.frames, warnings: [...fur.warnings, ...song.lossy] };
+  const file = exportFurnaceAyScrambleFile('zx128');
+  const m = await parseFurnaceSong(file.bytes.slice().buffer);
+  const [fur, pt3] = await Promise.all([fetchFurPlayer(), fetchPt3Player()]);
+  const out = packFurnaceAyTap(m, { fur, pt3 }, title, author);
+  return { ...out, warnings: [...file.warnings, ...out.warnings] };
 }
