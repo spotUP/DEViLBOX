@@ -91,6 +91,8 @@ export class AutomationPlayer {
   private heldThisRow = new Set<string>();
   /** Tone.js instances a lane holds away from their stored config, with their instrument id. */
   private heldInstances = new Map<object, number>();
+  /** The instrument last named on each channel since playback started: a held note sounds on it through the empty rows. */
+  private heardInstrument = new Map<number, number>();
 
   /**
    * Set automation curve data
@@ -538,11 +540,15 @@ export class AutomationPlayer {
         }
       }
 
+      // A tracker channel has no instrument of its own: on an empty row its lanes move the one still sounding there.
+      if (cell.instrument) this.heardInstrument.set(channelIndex, cell.instrument);
+      const laneInstrumentId = this.heardInstrument.get(channelIndex) ?? instrumentId;
+
       // Curve-based params — interpolate at the exact fractional row position
       for (const parameter of this.laneParameters(channelIndex, songRow)) {
-        const lane = this.laneValue(parameter, channelIndex, instrumentId, row, songRow);
+        const lane = this.laneValue(parameter, channelIndex, laneInstrumentId, row, songRow);
         if (lane === null) continue;
-        this.applyParameter(instrumentId, parameter, lane.value, channelIndex, lane.blended);
+        this.applyParameter(laneInstrumentId, parameter, lane.value, channelIndex, lane.blended);
       }
     });
 
@@ -662,6 +668,7 @@ export class AutomationPlayer {
       } catch { /* the instance was replaced and disposed while it played */ }
     }
     this.heldInstances.clear();
+    this.heardInstrument.clear();
   }
 
   /**

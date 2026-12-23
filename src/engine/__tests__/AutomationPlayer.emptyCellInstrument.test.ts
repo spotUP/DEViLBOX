@@ -27,4 +27,30 @@ describe('AutomationPlayer: lanes on rows without a note', () => {
     player.processPatternRow(5); // a cell's own instrument still wins
     expect(apply).toHaveBeenCalledWith(3, 'fm1dub.236', expect.any(Number), 0, false);
   });
+
+  it('keeps moving the instrument of the held note when the channel has none of its own', () => {
+    const player = new AutomationPlayer();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const apply = vi.spyOn(player as any, 'applyParameter').mockImplementation(() => {});
+    const lane = (patternId: string) => ({ 0: { 'wobblebass.filter.drive': {
+      id: patternId, patternId, channelIndex: 0, parameter: 'wobblebass.filter.drive', mode: 'curve', interpolation: 'linear',
+      points: [{ row: 0, value: 0 }, { row: 3, value: 1 }], enabled: true,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any } });
+    player.setAutomationData({ p0: lane('p0'), p1: lane('p1') });
+    const cell = (instrument: number) => ({ note: 0, instrument, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+    const pattern = (id: string, first: number) => ({
+      id, name: id, length: 4, channels: [{ id: 'ch0', name: 'Bass', instrumentId: null, rows: [cell(first), cell(0), cell(0), cell(0)] }],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
+    player.setPattern(pattern('p0', 2));
+    for (let row = 0; row < 4; row++) player.processPatternRow(row);
+    player.setPattern(pattern('p1', 0)); // the note is held into the next pattern
+    player.processPatternRow(1);
+    expect(apply.mock.calls.map((c) => c[0])).toEqual([2, 2, 2, 2, 2]);
+    apply.mockClear();
+    player.releaseLanes(); // stop: nothing sounds any more
+    player.processPatternRow(1);
+    expect(apply).toHaveBeenCalledWith(0, 'wobblebass.filter.drive', expect.any(Number), 0, false);
+  });
 });
