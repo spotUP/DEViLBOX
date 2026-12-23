@@ -3,42 +3,12 @@ import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { endWorklet } from '@engine/audio/endWorklet';
+import { cloneFil4Params, fil4FromStored, fil4ToStored, type Fil4Params } from './fil4Bands';
 
-export interface Fil4Params {
-  hp:  { enabled: boolean; freq: number; q: number };
-  lp:  { enabled: boolean; freq: number; q: number };
-  ls:  { enabled: boolean; freq: number; gain: number; q: number };
-  hs:  { enabled: boolean; freq: number; gain: number; q: number };
-  p:   Array<{ enabled: boolean; freq: number; bw: number; gain: number }>;
-  masterGain: number;
-}
+export type { Fil4Params };
 
 type ParamsListener = (params: Fil4Params) => void;
-
-const DEFAULT_PARAMS: Fil4Params = {
-  hp: { enabled: false, freq: 20, q: 0.7 },
-  lp: { enabled: false, freq: 20000, q: 0.7 },
-  ls: { enabled: false, freq: 80, gain: 0, q: 0.7 },
-  hs: { enabled: false, freq: 8000, gain: 0, q: 0.7 },
-  p: [
-    { enabled: false, freq: 200,  bw: 1.0, gain: 0 },
-    { enabled: false, freq: 500,  bw: 1.0, gain: 0 },
-    { enabled: false, freq: 2000, bw: 1.0, gain: 0 },
-    { enabled: false, freq: 8000, bw: 1.0, gain: 0 },
-  ],
-  masterGain: 1.0,
-};
-
-function deepClone(p: Fil4Params): Fil4Params {
-  return {
-    hp: { ...p.hp },
-    lp: { ...p.lp },
-    ls: { ...p.ls },
-    hs: { ...p.hs },
-    p: p.p.map(b => ({ ...b })),
-    masterGain: p.masterGain,
-  };
-}
+type EditListener = (stored: Record<string, number>) => void;
 
 export class Fil4EqEffect extends Tone.ToneAudioNode {
   readonly name = 'Fil4EQ';
@@ -51,16 +21,20 @@ export class Fil4EqEffect extends Tone.ToneAudioNode {
   private pendingMessages: Array<Record<string, unknown>> = [];
   private _magHandlers = new Set<() => void>();
 
-  private params: Fil4Params = deepClone(DEFAULT_PARAMS);
+  private params: Fil4Params = fil4FromStored({});
   private listeners = new Set<ParamsListener>();
+  private editListeners = new Set<EditListener>();
+  private editPending = false;
 
   private static wasmBinary: ArrayBuffer | null = null;
   private static jsCode: string | null = null;
   private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
 
-  constructor() {
+  /** `stored`: the effect's parameters; without bands in it the EQ is flat. */
+  constructor(stored: Record<string, unknown> = {}) {
     super();
+    this.params = fil4FromStored(stored);
 
     this.input            = new Tone.Gain(1);
     this.output           = new Tone.Gain(1);
@@ -162,8 +136,20 @@ export class Fil4EqEffect extends Tone.ToneAudioNode {
   }
 
   private _notifyListeners(): void {
-    const snapshot = deepClone(this.params);
+    const snapshot = cloneFil4Params(this.params);
     for (const fn of this.listeners) fn(snapshot);
+  }
+
+  /** A band was set by hand: tell the store once per batch (a preset sets all bands in a row). */
+  private _edited(): void {
+    this._notifyListeners();
+    if (this.editPending || this.editListeners.size === 0) return;
+    this.editPending = true;
+    queueMicrotask(() => {
+      this.editPending = false;
+      const stored = fil4ToStored(this.params);
+      for (const fn of this.editListeners) fn(stored);
+    });
   }
 
   // ── Public API ────────────────────────────────────────────────────────────
@@ -171,42 +157,60 @@ export class Fil4EqEffect extends Tone.ToneAudioNode {
   setHP(enabled: boolean, freq: number, q: number): void {
     this.params.hp = { enabled, freq, q };
     this._send({ type: 'set_hp', enabled, freq, q });
-    this._notifyListeners();
+    this._edited();
   }
 
   setLP(enabled: boolean, freq: number, q: number): void {
     this.params.lp = { enabled, freq, q };
     this._send({ type: 'set_lp', enabled, freq, q });
-    this._notifyListeners();
+    this._edited();
   }
 
   setLowShelf(enabled: boolean, freq: number, gain: number, q: number): void {
     this.params.ls = { enabled, freq, gain, q };
     this._send({ type: 'set_shelf', which: 0, enabled, freq, gain, q });
-    this._notifyListeners();
+    this._edited();
   }
 
   setHighShelf(enabled: boolean, freq: number, gain: number, q: number): void {
     this.params.hs = { enabled, freq, gain, q };
     this._send({ type: 'set_shelf', which: 1, enabled, freq, gain, q });
-    this._notifyListeners();
+    this._edited();
   }
 
   setBand(band: number, enabled: boolean, freq: number, bw: number, gain: number): void {
     if (band < 0 || band >= this.params.p.length) return;
     this.params.p[band] = { enabled, freq, bw, gain };
     this._send({ type: 'set_band', band, enabled, freq, bw, gain });
-    this._notifyListeners();
+    this._edited();
   }
 
   setMasterGain(gain: number): void {
     this.params.masterGain = gain;
     this._send({ type: 'set_gain', gain });
+    this._edited();
+  }
+
+  setParams(params: Fil4Params): void {
+    this.params = cloneFil4Params(params);
+    this._sendAllParams();
     this._notifyListeners();
   }
 
+  /** Take changed stored parameters. Never an 'edit', and silent when nothing differs, so a store write does not echo. */
+  applyStored(changed: Record<string, unknown>): void {
+    const next = fil4FromStored(changed, this.params);
+    const held = fil4ToStored(this.params);
+    if (Object.entries(fil4ToStored(next)).some(([key, value]) => held[key] !== value)) this.setParams(next);
+  }
+
+  /** One stored parameter (the master chain's parameter-only update). */
+  setParam(key: string, value: number | string): void {
+    this.applyStored({ [key]: value });
+  }
+
   getParams(): Fil4Params {
-    return deepClone(this.params);
+    return cloneFil4Params(this.params);
   }
 
   // ── Backwards-compat aliases for DubBus ──────────────────────────────────
@@ -287,13 +291,20 @@ export class Fil4EqEffect extends Tone.ToneAudioNode {
 
   // ── Event emitter ─────────────────────────────────────────────────────────
 
-  on(event: 'params', listener: ParamsListener): this {
-    if (event === 'params') this.listeners.add(listener);
+  /** 'params': any change, for the display. 'edit': a band set by hand, as the parameters to store. */
+  on(event: 'params', listener: ParamsListener): this;
+  on(event: 'edit', listener: EditListener): this;
+  on(event: 'params' | 'edit', listener: ParamsListener | EditListener): this {
+    if (event === 'params') this.listeners.add(listener as ParamsListener);
+    else this.editListeners.add(listener as EditListener);
     return this;
   }
 
-  off(event: 'params', listener: ParamsListener): this {
-    if (event === 'params') this.listeners.delete(listener);
+  off(event: 'params', listener: ParamsListener): this;
+  off(event: 'edit', listener: EditListener): this;
+  off(event: 'params' | 'edit', listener: ParamsListener | EditListener): this {
+    if (event === 'params') this.listeners.delete(listener as ParamsListener);
+    else this.editListeners.delete(listener as EditListener);
     return this;
   }
 
@@ -307,6 +318,7 @@ export class Fil4EqEffect extends Tone.ToneAudioNode {
       this.workletNode = null;
     }
     this.listeners.clear();
+    this.editListeners.clear();
     this.passthroughGain.dispose();
     this.input.dispose();
     this.output.dispose();

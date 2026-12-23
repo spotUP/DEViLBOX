@@ -80,7 +80,7 @@ describe('master effect presets', () => {
       const desc = await EffectRegistry.ensure(type).catch(() => undefined);
       // No descriptor: EffectFactory builds it, the picker reads EffectRegistry.getPresets()
       // and the EffectFactory defaults. Skipped when it has no store parameters at all
-      // (Fil4EQ: bands live on the node, its card has its own genre-curve picker).
+      // (Fil4EQ: no stored bands means flat, its card has its own genre-curve picker).
       const defaults = desc ? desc.getDefaultParameters() : getDefaultEffectParameters(type);
       if (!desc && Object.keys(defaults).length === 0) continue;
       const presets = desc ? desc.presets ?? [] : EffectRegistry.getPresets(type);

@@ -201,6 +201,7 @@ import {
   cloneChainInput as _cloneChainInput,
   getInstrumentEffectAnalysers, getInstrumentEffectNodes,
 } from './tone/InstrumentEffectsChain';
+import { getLiveEffectNodes, getRoutedEffectAnalysers } from './tone/liveEffectNodes';
 import { connectAudio } from './tone/connectAudio';
 import { StereoSeparationNode } from './StereoSeparationNode';
 import { xmNoteToNoteName } from './replayer/PeriodTables';
@@ -5779,14 +5780,16 @@ export class ToneEngine {
     return _getMasterEffectNode(this._masterFxCtx, effectId);
   }
 
-  /** Every live node of an effect: its master or channel-aimed node, else one per instance of its instrument. */
+  /** Every live node of an effect: master, isolation slots, mixer chains, and one per instance of its instrument. */
   public getEffectNodes(effectId: string): Tone.ToneAudioNode[] {
-    const master = this.getMasterEffectNode(effectId);
-    return master ? [master] : getInstrumentEffectNodes(this.instrumentEffectNodes, effectId);
+    const master = this.masterEffectConfigs.get(effectId)?.node;
+    return getLiveEffectNodes(effectId, master, getInstrumentEffectNodes(this.instrumentEffectNodes, effectId));
   }
 
   public getMasterEffectAnalysers(id: string): { pre: AnalyserNode; post: AnalyserNode } | null {
-    return _getMasterEffectAnalysers(this._masterFxCtx, id) ?? getInstrumentEffectAnalysers(this.instrumentEffectNodes, id);
+    return _getMasterEffectAnalysers(this._masterFxCtx, id)
+      ?? getRoutedEffectAnalysers(id, getInstrumentEffectNodes(this.instrumentEffectNodes, id))
+      ?? getInstrumentEffectAnalysers(this.instrumentEffectNodes, id);
   }
 
   public updateMasterEffectParams(effectId: string, config: EffectConfig): void {

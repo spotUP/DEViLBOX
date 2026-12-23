@@ -8,7 +8,7 @@ import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope, WaveshaperCurve } from '../EffectVisualizer';
 import { Knob } from '@components/controls/Knob';
 import { isEffectBpmSynced } from '@engine/bpmSync';
-import { getToneEngine } from '@engine/ToneEngine';
+import { usePreviewWhileOpen } from './usePreviewWhileOpen';
 import { useAudioStore } from '@stores/useAudioStore';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { Button } from '../../ui/Button';
@@ -220,15 +220,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
   onUpdateParameters,
   onUpdateWet,
 }) => {
-  // Notify the worklet that the editor is open so it produces audio for preview
-  useEffect(() => {
-    const node = getToneEngine().getMasterEffectNode(effect.id);
-    if (node && 'setEditorOpen' in node) (node as { setEditorOpen(o: boolean): void }).setEditorOpen(true);
-    return () => {
-      const n = getToneEngine().getMasterEffectNode(effect.id);
-      if (n && 'setEditorOpen' in n) (n as { setEditorOpen(o: boolean): void }).setEditorOpen(false);
-    };
-  }, [effect.id]);
+  usePreviewWhileOpen(effect.id);
 
   const hiss            = getParam(effect, 'hiss',            50);
   const dust            = getParam(effect, 'dust',            50);

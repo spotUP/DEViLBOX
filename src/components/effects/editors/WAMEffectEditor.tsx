@@ -140,11 +140,11 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
 
         // The WAM node may not exist yet — rebuildMasterEffects is async.
         // Poll until the node is available (up to ~5s).
-        let node: ReturnType<typeof engine.getMasterEffectNode> = null;
+        const liveNode = () => engine.getEffectNodes(effect.id).find((n) => n instanceof WAMEffectNode) ?? null;
+        let node = liveNode();
         for (let attempt = 0; attempt < 25; attempt++) {
-          node = engine.getMasterEffectNode(effect.id);
-          if (node && node instanceof WAMEffectNode) break;
-          node = null;
+          node = liveNode();
+          if (node) break;
           await new Promise(r => setTimeout(r, 200));
           if (!isMounted) return;
         }
@@ -155,8 +155,8 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         // shortcut: polls node identity; swap for an engine rebuild event if one is added.
         const boundNode = node;
         nodeWatch = setInterval(() => {
-          const live = getToneEngine().getMasterEffectNode(effect.id);
-          if (live instanceof WAMEffectNode && live !== boundNode) setNodeGeneration(g => g + 1);
+          const live = liveNode();
+          if (live && live !== boundNode) setNodeGeneration(g => g + 1);
         }, 500);
 
         if (!node || !(node instanceof WAMEffectNode)) {

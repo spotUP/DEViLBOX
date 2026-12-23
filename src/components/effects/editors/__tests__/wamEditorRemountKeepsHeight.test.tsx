@@ -32,7 +32,7 @@ vi.mock('@engine/wam/WAMEffectNode', () => {
 });
 let liveNode: unknown = null;
 vi.mock('@engine/ToneEngine', () => ({
-  getToneEngine: () => ({ getMasterEffectNode: () => liveNode }),
+  getToneEngine: () => ({ getEffectNodes: () => (liveNode ? [liveNode] : []) }),
 }));
 vi.mock('@components/controls/Knob', () => ({ Knob: () => null }));
 vi.mock('@hooks/useEffectAnalyser', () => ({ useEffectAnalyser: () => ({ pre: null, post: null }) }));

@@ -52,12 +52,14 @@ interface HandleDef {
 
 interface Props {
   effect: Fil4EqEffect;
+  /** Every playing copy of the effect, for the spectrum; `effect` alone when left out. */
+  copies?: readonly Fil4EqEffect[];
   width?: number;
   height?: number;
   onBandChange?: (bandId: BandId, patch: { freq?: number; gain?: number; q?: number; bw?: number; enabled?: boolean }) => void;
 }
 
-export const Fil4EqCurve: React.FC<Props> = ({ effect, width = W, height = H, onBandChange }) => {
+export const Fil4EqCurve: React.FC<Props> = ({ effect, copies, width = W, height = H, onBandChange }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   // Canvas CSS size is fixed to the props; the hook supplies dpr and its changes.
@@ -120,7 +122,7 @@ export const Fil4EqCurve: React.FC<Props> = ({ effect, width = W, height = H, on
   }, [onBandChange]);
 
   const drawRef = useRef<(() => void) | null>(null);
-  const getNodes = useCallback(() => [effect], [effect]);
+  const getNodes = useCallback(() => copies ?? [effect], [copies, effect]);
   const paintSpectrum = useEqSpectrum(getNodes, drawRef);
 
   const draw = useCallback(() => {

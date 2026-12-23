@@ -19,7 +19,7 @@
  *   AelapseEffect.worklet.js posts RMS snapshots every ~30Hz
  *               → AelapseEffect.rmsStack / rmsPos updated on main thread
  *               → this editor's `getRMSSnapshot()` callback reads from
- *                 ToneEngine.getMasterEffectNode(effect.id)
+ *                 ToneEngine.getEffectNodes(effect.id)
  *               → AelapseHardwareUI feeds the snapshot to its WebGL2 canvas
  */
 
@@ -77,9 +77,8 @@ export const AelapseEditor: React.FC<VisualEffectEditorProps> = ({
       // Direct DSP path: forward the 0..1 value to the live effect
       // instance immediately, bypassing the store round-trip.
       const engine = useAudioStore.getState().toneEngineInstance;
-      const node = engine?.getMasterEffectNode(effect.id);
-      if (node instanceof AelapseEffect) {
-        node.forwardJuceParam(juceIndex, value01);
+      for (const node of engine?.getEffectNodes(effect.id) ?? []) {
+        if (node instanceof AelapseEffect) node.forwardJuceParam(juceIndex, value01);
       }
 
       // Store path: persist the value for save/load.
@@ -97,16 +96,13 @@ export const AelapseEditor: React.FC<VisualEffectEditorProps> = ({
   );
 
   // Pull the RMS snapshot directly off the live effect instance. We look it
-  // up every frame via ToneEngine.getMasterEffectNode(effectId) rather than
+  // up every frame via ToneEngine.getEffectNodes(effectId) rather than
   // caching — the instance pointer changes if the user removes + re-adds
   // the effect.
   const getRMSSnapshot = useCallback(() => {
     const engine = useAudioStore.getState().toneEngineInstance;
-    const node = engine?.getMasterEffectNode(effect.id);
-    if (node instanceof AelapseEffect) {
-      return node.getRMSSnapshot();
-    }
-    return null;
+    const node = engine?.getEffectNodes(effect.id).find((n) => n instanceof AelapseEffect);
+    return node?.getRMSSnapshot() ?? null;
   }, [effect.id]);
 
   return (

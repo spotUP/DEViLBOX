@@ -178,6 +178,12 @@ class ChannelEffectsManager {
     return chain.effects[effectIndex].node;
   }
 
+  /** The loaded nodes of an effect, by its id, in every chain. */
+  getEffectNodes(effectId: string): Tone.ToneAudioNode[] {
+    return [...this.chains.values()].flatMap((chain) =>
+      chain.effects.flatMap((fx) => (fx.node && fx.config.id === effectId ? [fx.node] : [])));
+  }
+
   /**
    * Update parameters for a specific channel insert effect.
    * Mirrors MasterEffectsChain.updateMasterEffectParams() pattern.

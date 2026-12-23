@@ -81,9 +81,9 @@ const CURVE_PADDING = 16;
 /** Room for two slider rows side by side, each still long enough to aim with. */
 const TWO_COLUMN_WIDTH = 720;
 
-interface Props { effect: Fil4EqEffect; }
+interface Props { effect: Fil4EqEffect; copies?: readonly Fil4EqEffect[] }
 
-export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
+export const Fil4EqPanel: React.FC<Props> = ({ effect, copies }) => {
   const dubBus    = useDrumPadStore(s => s.dubBus);
   const setDubBus = useDrumPadStore(s => s.setDubBus);
 
@@ -298,7 +298,7 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
       </div>
 
       {/* Curve */}
-      <Fil4EqCurve effect={effect} width={curveWidth} height={120} onBandChange={handleBandChange} />
+      <Fil4EqCurve effect={effect} copies={copies} width={curveWidth} height={120} onBandChange={handleBandChange} />
 
       {/* The two slider rows, side by side when there is room for both.
           Stacked they took two rows of height to carry one control each. */}

@@ -1517,12 +1517,13 @@ export class ChannelRoutedEffectsManager {
    * look here when the master chain does not hold the effect.
    */
   getRoutedMasterEffectNode(effectId: string): Tone.ToneAudioNode | null {
-    for (const slot of this.slots) {
-      if (!slot) continue;
-      const i = slot.effectConfigs.findIndex((c) => c.id === effectId);
-      if (i >= 0 && i < slot.effectNodes.length) return slot.effectNodes[i] as Tone.ToneAudioNode;
-    }
-    return null;
+    return this.getSlotEffectNodes(effectId)[0] ?? null;
+  }
+
+  /** The node of an effect in every slot that runs it. */
+  getSlotEffectNodes(effectId: string): Tone.ToneAudioNode[] {
+    return this.slots.flatMap((slot) =>
+      (slot?.effectNodes ?? []).filter((_, i) => slot!.effectConfigs[i]?.id === effectId) as Tone.ToneAudioNode[]);
   }
 
   private applyEffectUpdate(slot: IsolationSlot, effectIndex: number, config: EffectConfig): void {

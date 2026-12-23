@@ -9,6 +9,7 @@ import type * as Tone from 'tone';
 import type { EffectConfig, AudioEffectType as EffectType } from '@typedefs/instrument';
 import type { ToneEngine } from '@engine/ToneEngine';
 import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParameters';
+import { fil4FromStored, fil4ToStored } from '@engine/effects/fil4Bands';
 import { getDefaultEffectWet } from '@engine/factories/EffectFactory';
 import { createBatchedSet } from '@/utils/batchedSet';
 import { targetsChannels } from '@engine/tone/sidechainKey';
@@ -319,7 +320,8 @@ export const useAudioStore = create<AudioStore>()(
         // Engine rebuild handled by usePatternPlayback's useEffect on masterEffectsKey
       }),
 
-    setMasterEffects: (effects, presetGainCompensationDb) =>
+    setMasterEffects: (effects, presetGainCompensationDb) => {
+      const before = get().masterEffects;
       set((state) => {
         // Store preset-level gain compensation (0 = no compensation)
         state.presetGainCompensationDb = presetGainCompensationDb ?? 0;
@@ -351,12 +353,25 @@ export const useAudioStore = create<AudioStore>()(
             };
           }
 
+          // Songs saved before the bands were stored open flat, also on a node that is already playing.
+          if (withCategory.type === 'Fil4EQ') {
+            return { ...withCategory, parameters: { ...withCategory.parameters, ...fil4ToStored(fil4FromStored(withCategory.parameters)) } };
+          }
+
           return withCategory;
         });
 
         state.masterEffects = migratedEffects;
         // Engine rebuild handled by usePatternPlayback's useEffect on masterEffectsKey
-      }),
+      });
+      // That key holds the structure only: an effect that stays (same id and type,
+      // as when a song is reopened) is not rebuilt and must be given its new values.
+      const engine = get().toneEngineInstance;
+      if (!engine) return;
+      for (const fx of get().masterEffects) {
+        if (fx.enabled && before.some((e) => e.id === fx.id && e.type === fx.type && e.enabled)) engine.updateMasterEffectParams(fx.id, fx);
+      }
+    },
   };
   })
 );

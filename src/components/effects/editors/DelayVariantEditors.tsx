@@ -7,7 +7,7 @@ import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope } from '../EffectVisualizer';
 import { Knob } from '@components/controls/Knob';
 import { isEffectBpmSynced } from '@engine/bpmSync';
-import { getToneEngine } from '@engine/ToneEngine';
+import { usePreviewWhileOpen } from './usePreviewWhileOpen';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { RE_TAPE_ECHO_PRESETS, type RETapeEchoPreset } from '@constants/reTapeEchoPresets';
 import { Button } from '../../ui/Button';
@@ -574,15 +574,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
   const configRef = useRef(effect);
   useEffect(() => { configRef.current = effect; }, [effect]);
 
-  // Notify the worklet that the editor is open so it produces audio for preview
-  useEffect(() => {
-    const node = getToneEngine().getMasterEffectNode(effect.id);
-    if (node && 'setEditorOpen' in node) (node as { setEditorOpen(o: boolean): void }).setEditorOpen(true);
-    return () => {
-      const n = getToneEngine().getMasterEffectNode(effect.id);
-      if (n && 'setEditorOpen' in n) (n as { setEditorOpen(o: boolean): void }).setEditorOpen(false);
-    };
-  }, [effect.id]);
+  usePreviewWhileOpen(effect.id);
 
   const p = (key: string, def: number) => getParam(effect, key, def);
 

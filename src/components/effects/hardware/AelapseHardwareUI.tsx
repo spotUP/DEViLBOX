@@ -197,7 +197,7 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
 
   // Direct reference to the live AelapseEffect instance for DSP writes
   // that bypass the store. Updated every frame from ToneEngine.
-  const directEffectRef = useRef<AelapseEffect | null>(null);
+  const directEffectsRef = useRef<AelapseEffect[]>([]);
 
   const [loaded, setLoaded] = useState(false);
   const [error,  setError]  = useState<string | null>(null);
@@ -406,20 +406,19 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
           // Keep the direct DSP effect ref fresh
           if (effectId) {
             const eng = useAudioStore.getState().toneEngineInstance;
-            const n = eng?.getMasterEffectNode(effectId);
-            directEffectRef.current = n instanceof AelapseEffect ? n : null;
+            directEffectsRef.current = (eng?.getEffectNodes(effectId) ?? []).filter((n) => n instanceof AelapseEffect);
           }
 
           // Poll JUCE params and write directly to DSP — bypasses the
           // store round-trip which may not be propagating changes.
           // Only every 10th frame (~3Hz) to keep overhead low.
           pollCounter = (pollCounter + 1) % 10;
-          if (pollCounter === 0 && directEffectRef.current) {
+          if (pollCounter === 0 && directEffectsRef.current.length > 0) {
             for (let i = 0; i < paramCount; i++) {
               const cur = modRef._aelapse_ui_get_param(i);
               if (Math.abs(cur - prevParams[i]) > 0.001) {
                 prevParams[i] = cur;
-                directEffectRef.current.forwardJuceParam(i, cur);
+                for (const n of directEffectsRef.current) n.forwardJuceParam(i, cur);
               }
             }
           }

@@ -61,6 +61,7 @@ import { DragonflyPlateEffect } from '../effects/DragonflyPlateEffect';
 import { DragonflyHallEffect } from '../effects/DragonflyHallEffect';
 import { DragonflyRoomEffect } from '../effects/DragonflyRoomEffect';
 import { JunoChorusEffect } from '../effects/JunoChorusEffect';
+import { Fil4EqEffect } from '../effects/Fil4EqEffect';
 import { ParametricEQEffect } from '../effects/ParametricEQEffect';
 import { CabinetSimEffect } from '../effects/CabinetSimEffect';
 import { TubeAmpEffect } from '../effects/TubeAmpEffect';
@@ -689,6 +690,10 @@ export function applyEffectParametersDiff(
         if ('mode' in changed) node.setMode(Number(changed.mode));
         if ('mix' in changed) node.setMix(Number(changed.mix) / 100);
       }
+      break;
+
+    case 'Fil4EQ':
+      if (node instanceof Fil4EqEffect) node.applyStored(changed);
       break;
 
     case 'ParametricEQ':

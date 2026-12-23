@@ -661,7 +661,7 @@ export async function createEffect(
 
     case 'Fil4EQ': {
       const { Fil4EqEffect } = await import('../effects/Fil4EqEffect');
-      node = new Fil4EqEffect();
+      node = new Fil4EqEffect(p);
       break;
     }
 
