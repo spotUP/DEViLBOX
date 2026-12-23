@@ -3,11 +3,14 @@
 // renders a front-panel <svg> (ModulePanel: aria-label "... front panel"); icon SVGs do not count. The per-control inventory lives in
 // thoughts/shared/research/<name>-parameter-audit-<date>.md (skill synth-port, step 0 and 9).
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import { HardwareUIWrapper } from '../HardwareUIWrapper';
 import { MODULE_VIEW_SYNTHS, setVibeView } from '../vibeView';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import type { InstrumentConfig } from '@typedefs/instrument';
+import { CloudsEditor, WarpsEditor } from '@components/effects/editors/CloudsWarpsEditors';
+import { CLOUDS_PARAMS, WARPS_PARAMS, type MutableParam } from '@constants/cloudsWarps';
+import { hasRoute } from '@/midi/performance/parameterRouter';
+import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 
 afterEach(() => { cleanup(); setVibeView('editor'); });
 
@@ -22,4 +25,35 @@ describe('module-view port gate', () => {
       expect(container.querySelectorAll('svg[aria-label$="front panel"]').length).toBe(1);
     });
   }
+});
+
+describe('effect module port gate', () => {
+  const effects = [
+    ['Clouds', CloudsEditor, CLOUDS_PARAMS as readonly MutableParam[]],
+    ['Warps', WarpsEditor, WARPS_PARAMS as readonly MutableParam[]],
+  ] as const;
+  for (const [type, Editor, params] of effects) {
+    it(`${type}: a drawn panel, every parameter named in both views, a MIDI route for each`, () => {
+      const effect = { id: `${type}-1`, category: 'wasm', type, enabled: true, wet: 100, parameters: {} } as EffectConfig;
+      const { container, getByText } = render(
+        <Editor effect={effect} onUpdateParameter={() => undefined} onUpdateWet={() => undefined} />,
+      );
+      expect(container.querySelectorAll('svg[aria-label$="front panel"]').length).toBe(1);
+      const shown = () => container.innerHTML;
+      const inBlend = ['dryWet', 'stereoSpread', 'feedback', 'reverb']; // one knob, chosen by the Mode button
+      for (const p of params) if (!inBlend.includes(p.key)) expect(shown(), `faceplate ${p.key}`).toContain(p.label);
+      fireEvent.click(getByText('Show Knobs'));
+      for (const p of params) expect(shown(), `editor ${p.key}`).toContain(p.label);
+      for (const p of params) expect(hasRoute(`${type.toLowerCase()}.${p.key}`), p.key).toBe(true);
+    });
+  }
+
+  it('Clouds: the Mode button steps the Blend knob through its four functions', () => {
+    const effect = { id: 'c', category: 'wasm', type: 'Clouds', enabled: true, wet: 100, parameters: {} } as EffectConfig;
+    const { getByRole } = render(<CloudsEditor effect={effect} onUpdateParameter={() => undefined} onUpdateWet={() => undefined} />);
+    for (const label of ['Dry/Wet', 'Stereo Spread', 'Feedback', 'Reverb', 'Dry/Wet']) {
+      expect(getByRole('slider', { name: `Blend: ${label}` })).toBeTruthy();
+      fireEvent.click(getByRole('button', { name: 'Mode' }));
+    }
+  });
 });

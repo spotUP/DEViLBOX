@@ -9,9 +9,19 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { paramNumber } from './paramNumber';
 import { TAPE_ECHO_2_PRESETS, getTapeEcho2Defaults } from '@constants/tapeEcho2Presets';
 import { TAPE_ECHO_PRESETS } from '@constants/tapeEchoPresets';
+import {
+  CLOUDS_PARAMS, CLOUDS_PRESETS, WARPS_PARAMS, WARPS_PRESETS, getCloudsDefaults, getWarpsDefaults, type MutableParam,
+} from '@constants/cloudsWarps';
 import type { EffectDescriptor } from '../EffectDescriptor';
 import { EffectRegistry } from '../EffectRegistry';
 import type { MoogFilterModel as MoogModel, MoogFilterMode as MoogMode } from '@engine/effects/MoogFilterEffect';
+
+/** Stored parameters of a Mutable Instruments module, by its table. */
+const mutableOptions = (params: readonly MutableParam[], c: EffectConfig): Record<string, number> => ({
+  ...Object.fromEntries(params.map((d) => [d.key, paramNumber(c.parameters[d.key], d.def)])), wet: c.wet / 100,
+});
+const mutableParameters = (params: readonly MutableParam[]) =>
+  params.map((d) => ({ key: d.key, label: d.label, type: 'knob' as const, min: d.min, max: d.max, default: d.def }));
 
 const wasmEffects: EffectDescriptor[] = [
   {
@@ -1987,6 +1997,30 @@ const wasmEffects: EffectDescriptor[] = [
       { name: '303 Lo-Fi Tape', params: { tight: 0, pedalGain: 40, ampGain: 30, bass: 70, middle: 40, treble: 35, volume: 60 } },
       { name: '303 Techno Crunch', params: { tight: 100, pedalGain: 50, ampGain: 40, bass: 45, middle: 50, treble: 70, volume: 60 } },
     ],
+  },
+  {
+    id: 'Clouds', name: 'Clouds', category: 'wasm', group: 'Creative',
+    loadMode: 'eager',
+    description: 'Mutable Instruments Clouds: granular clouds, time stretch, looping delay and spectral processor. Original C++ by Emilie Gillet (MIT).',
+    create: async (c: EffectConfig) => {
+      const { CloudsEffect } = await import('@engine/effects/CloudsWarpsEffect');
+      return new CloudsEffect(mutableOptions(CLOUDS_PARAMS, c));
+    },
+    getDefaultParameters: () => ({ ...getCloudsDefaults() }),
+    parameters: mutableParameters(CLOUDS_PARAMS),
+    presets: CLOUDS_PRESETS.map((pr) => ({ name: pr.name, params: { ...pr.params } })),
+  },
+  {
+    id: 'Warps', name: 'Warps', category: 'wasm', group: 'Creative',
+    loadMode: 'eager',
+    description: 'Mutable Instruments Warps: crossfade, wave folder, ring modulators, logic, vocoder and frequency shifter. Original C++ by Emilie Gillet (MIT).',
+    create: async (c: EffectConfig) => {
+      const { WarpsEffect } = await import('@engine/effects/CloudsWarpsEffect');
+      return new WarpsEffect(mutableOptions(WARPS_PARAMS, c));
+    },
+    getDefaultParameters: () => ({ ...getWarpsDefaults() }),
+    parameters: mutableParameters(WARPS_PARAMS),
+    presets: WARPS_PRESETS.map((pr) => ({ name: pr.name, params: { ...pr.params } })),
   },
 ];
 

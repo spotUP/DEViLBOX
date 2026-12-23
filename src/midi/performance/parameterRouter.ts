@@ -44,6 +44,7 @@ const DJActions = new Proxy({} as DJActionsModule, {
   },
 });
 import type { MappableParameter } from '../types';
+import { CLOUDS_PARAMS, WARPS_PARAMS, fromNormalized, type MutableParam } from '../../constants/cloudsWarps';
 import { LATCHING_MOVES } from '../../engine/dub/latchingMoves';
 import { DUB_RETURN_GAIN_MAX } from '../../types/dub';
 import { encodeChannelShapeLane, type ChannelShapeKind } from '../../lib/dub/channelShape';
@@ -781,6 +782,10 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
 // but in a data-driven format keyed by MappableParameter.
 // ============================================================================
 
+/** One route per parameter of a Mutable Instruments effect module, from its table. */
+const mutableRoutes = (prefix: string, effectType: string, params: readonly MutableParam[]): Record<string, ParameterRoute> =>
+  Object.fromEntries(params.map((p) => [`${prefix}.${p.key}`, { type: 'effect', effectType, param: p.key, transform: (n: number) => fromNormalized(p, n) }]));
+
 const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   // ── TR-808: panel keys are 0-100 ──
   'tr808.kick': { type: 'config', path: 'parameters.kick_level', transform: (n) => n * 100 },
@@ -1008,6 +1013,10 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'echo.echoVolume':   { type: 'effect', effectType: 'SpaceEcho', param: 'echoVolume' },
   'echo.reverbVolume': { type: 'effect', effectType: 'SpaceEcho', param: 'reverbVolume' },
   'echo.mode':         { type: 'effect', effectType: 'SpaceEcho', param: 'mode',         transform: n => Math.floor(1 + n * 11) },
+
+  // ── FX (Mutable Instruments Clouds and Warps) ────────────────────
+  ...mutableRoutes('clouds', 'Clouds', CLOUDS_PARAMS),
+  ...mutableRoutes('warps', 'Warps', WARPS_PARAMS),
 
   // ── FX (Bi-Phase) ────────────────────────────────────────────────
   'biphase.rateA':    { type: 'effect', effectType: 'BiPhase', param: 'rateA',    transform: n => 0.1 + (n * 9.9) },

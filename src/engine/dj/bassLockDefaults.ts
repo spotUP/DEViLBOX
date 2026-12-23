@@ -31,7 +31,7 @@ const BASS_LOCK_ON_BY_DEFAULT: ReadonlySet<string> = new Set([
   // Modulation — phasers/choruses sound muddy on bass
   'Phaser', 'Chorus', 'Vibrato', 'BiPhase',
   // Granular / freeze — same rationale as reverb
-  'GranularFreeze',
+  'GranularFreeze', 'Clouds',
 ]);
 
 /**

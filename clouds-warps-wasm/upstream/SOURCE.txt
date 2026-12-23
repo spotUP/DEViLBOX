@@ -1,0 +1,12 @@
+Mutable Instruments Clouds and Warps, Copyright Emilie Gillet, MIT License (upstream/LICENSE, stmlib/LICENSE).
+
+github.com/pichenettes/eurorack f4cfa7697095a28d292bff758beb51deb49b5a86
+github.com/pichenettes/stmlib  d18def816c51d1da0c108236928b2bbd25c17481 (the eurorack submodule pin)
+
+clouds/dsp/**, clouds/resources.{cc,h}, clouds/drivers/debug_pin.h: copied unmodified, except one line:
+  clouds/dsp/window.h, Window::Start(): "done_ = false;" restored. It was there twice; commits fbb53ba24b and
+  0e3756fd56 (2023) each removed one, and their merge d1d8839c11 left none, so Stretch mode played silence.
+warps/dsp/**, warps/resources.{cc,h}, warps/drivers/debug_pin.h: copied unmodified.
+stmlib/**: copied from rings-wasm/upstream/stmlib (same pin), plus fft/shy_fft.h.
+Control laws in src/ follow clouds/cv_scaler.cc, clouds/ui.cc, warps/cv_scaler.cc and warps/ui.cc of the same pin.
+Built with -DTEST, as the upstream desktop test build.

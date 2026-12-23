@@ -484,6 +484,8 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
 
   // ── Granular ──
   { category: 'wasm', type: 'GranularFreeze', label: 'Granular Freeze', group: 'Creative', description: 'Granular freeze/sustain effect' },
+  { category: 'wasm', type: 'Clouds', label: 'Clouds', group: 'Creative', description: 'Mutable Instruments Clouds: granular clouds, time stretch, looping delay and spectral processor (WASM)' },
+  { category: 'wasm', type: 'Warps', label: 'Warps', group: 'Creative', description: 'Mutable Instruments Warps: wave folder, ring modulators, logic, vocoder and frequency shifter (WASM)' },
 
   // ── Lo-Fi ──
   { category: 'wasm', type: 'Bitta', label: 'Bitta Crusher', group: 'Lo-Fi', description: 'Bit-crushing and sample-rate reduction' },

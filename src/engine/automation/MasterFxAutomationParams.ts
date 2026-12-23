@@ -144,6 +144,18 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
     { key: 'gain', label: 'Drive', min: 0.5, max: 2, scale: 'linear', unit: '' },
     MIX,
   ],
+  // Mutable Instruments: the continuous controls (the switches and modes are not lanes).
+  Clouds: [
+    lin('position', 'Position', 0, 1, ''), lin('size', 'Size', 0, 1, ''), lin('pitch', 'Pitch', -24, 24, 'semitones'),
+    lin('density', 'Density', 0, 1, ''), lin('texture', 'Texture', 0, 1, ''), lin('dryWet', 'Dry/Wet', 0, 1, ''),
+    lin('stereoSpread', 'Stereo Spread', 0, 1, ''), lin('feedback', 'Feedback', 0, 1, ''), lin('reverb', 'Reverb', 0, 1, ''),
+    MIX,
+  ],
+  Warps: [
+    lin('algorithm', 'Algorithm', 0, 1, ''), lin('timbre', 'Timbre', 0, 1, ''),
+    lin('level1', 'Level 1', 0, 1, ''), lin('level2', 'Level 2', 0, 1, ''),
+    MIX,
+  ],
 };
 
 /** Every master effect type the Global lane can drive. */

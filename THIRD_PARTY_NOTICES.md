@@ -623,6 +623,12 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 - **License:** GPL-3.0
 - **Used for:** "Tape Echo 2" insert effect and dub bus echo engine (12-mode 3-head tape echo with spring reverb, compiled to WASM)
 
+### Clouds and Warps
+- **Author:** Emilie Gillet (Mutable Instruments)
+- **Source:** https://github.com/pichenettes/eurorack (vendored as `clouds-warps-wasm/upstream`, with `stmlib`)
+- **License:** MIT
+- **Used for:** "Clouds" and "Warps" effects (original DSP compiled to WASM). Not affiliated with or endorsed by Mutable Instruments.
+
 ### Buzz machines
 - **Source:** https://github.com/Buzztrax/buzzmachines (vendored as `third-party/buzzmachines-master`)
 - **License:** per machine - "There is no single license that applies to all machines. Please check individual author directories or machine sources." Each machine DEViLBOX ships is credited in its own directory's README.

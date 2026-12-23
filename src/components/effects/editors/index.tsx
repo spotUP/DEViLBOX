@@ -33,6 +33,7 @@ import { Fil4EqEditor } from './Fil4EqEditor';
 import { SpaceyDelayerEditor, RETapeEchoEditor, SpaceEchoEditor, ToneArmEditor, TumultEditor } from './DelayVariantEditors';
 import { TapeEchoEditor } from './TapeEchoEditor';
 import { TapeEcho2Editor } from './TapeEcho2Editor';
+import { CloudsEditor, WarpsEditor } from './CloudsWarpsEditors';
 import { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 import { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
 import { TapeDegradationEditor, AmbientDelayEditor, ShimmerReverbEditor, GranularFreezeEditor } from './AdditionalEffectEditors';
@@ -76,6 +77,7 @@ export { AutoFilterEditor, CompressorEditor, EQ3Editor, FilterEditor, DubFilterE
 export { BiPhaseEditor, TapeSaturationEditor, VinylNoiseEditor, MVerbEditor, MadProfessorPlateEditor, DattorroPlateEditor, LeslieEditor, SpringReverbEditor, KissOfShameEditor } from './VintageEffectEditors';
 export { SpaceyDelayerEditor, RETapeEchoEditor, SpaceEchoEditor, ToneArmEditor, TumultEditor } from './DelayVariantEditors';
 export { TapeEcho2Editor } from './TapeEcho2Editor';
+export { CloudsEditor, WarpsEditor } from './CloudsWarpsEditors';
 export { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 export { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
 export { TapeDegradationEditor, AmbientDelayEditor, ShimmerReverbEditor, GranularFreezeEditor } from './AdditionalEffectEditors';
@@ -134,6 +136,8 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   AmbientDelay: AmbientDelayEditor,
   ShimmerReverb: ShimmerReverbEditor,
   GranularFreeze: GranularFreezeEditor,
+  Clouds: CloudsEditor,
+  Warps: WarpsEditor,
   // Zynthian-ported dynamics effects
   NoiseGate: NoiseGateEditor,
   Limiter: LimiterEditor,
@@ -316,6 +320,8 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     SidechainCompressor: <Gauge size={18} className="text-text-primary" />,
     RETapeEcho: <Disc size={18} className="text-text-primary" />,
     TapeEcho2: <Disc size={18} className="text-text-primary" />,
+    Clouds: <Waves size={18} className="text-text-primary" />,
+    Warps: <Radio size={18} className="text-text-primary" />,
     TapeSimulator: <Disc size={18} className="text-text-primary" />,
     TapeDelay: <Clock size={18} className="text-text-primary" />,
     MoogFilter: <Sliders size={18} className="text-text-primary" />,
