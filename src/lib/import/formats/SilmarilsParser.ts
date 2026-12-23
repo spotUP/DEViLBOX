@@ -8,8 +8,8 @@
  *
  * UADE eagleplayer.conf: Silmarils  prefixes=mok
  *
- * The grid is the music blocks' command streams (third-party/nuade/players/silmarils/sil_music.c): one pattern per
- * music block, one row per wait byte, a Note command's note byte is the editable cell. Waits, volumes, Select
+ * One subsong per music block (the player's own count); the song's script, run with the subsong's number, names the block.
+ * The grid is that block's command stream (third-party/nuade/players/silmarils/sil_music.c): one pattern, one row per wait byte (it lasts what the player counts that wait down in: layout rowTicks), a Note command's note byte is the editable cell. Waits, volumes, Select
  * and Tail commands stay carrier bytes. A note's instrument is the slot the voice's last Select command chose, plus 1; the
  * song's script names each slot's sample and note base (silmarilsScript.ts).
  */
@@ -19,7 +19,9 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeSilmarilsCell, decodeSilmarilsCell } from '@/engine/uade/encoders/SilmarilsEncoder';
 import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
-import { SIL_SLOTS, readSilmarilsSlots } from './silmarilsScript';
+import { SIL_SLOTS, readSilmarilsSubsong, silmarilsMusicBlocks } from './silmarilsScript';
+import { tempoForRowMs } from '../rowTempo';
+import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 
 export function isSilmarilsFormat(_buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
   if (filename) {
@@ -35,15 +37,31 @@ const MAX_BLOCKS = 4096;
 const u16 = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1];
 const u32 = (b: Uint8Array, o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
 
-/** One row of a music block, per voice: the file offset of the note byte and the instrument slot it plays, each -1 for none. */
-interface StreamRow { at: number[]; slot: number[] }
+/** The player's timer interrupt: 0xCD0 counts of the PAL CIA clock (SIL_TICK_LENGTH). */
+const TICK_MS = 1000 * 0xCD0 / 709379;
+
+/**
+ * One row of a music block, per voice: the file offset of the note byte and the instrument slot it plays, each -1 for none.
+ * `wait`: the units of the wait byte that closes the row, -1 when no wait does (the next row starts on the same tick).
+ */
+interface StreamRow { at: number[]; slot: number[]; wait: number }
 type Stream = StreamRow[];
+
+/** The command a byte behind 0xFF introduces (decode_command); 0xFF itself is the end command. */
+const commandOf = (byte: number) => (byte === 0xFF ? 0 : byte & 0x3F);
+
+/**
+ * Two songs come with their last music block one byte short: its end command 0xFF 0x00 has lost the 0x00. The player knows
+ * them by a long in the file and writes the 0x00 when it starts a subsong (sil_patch_find).
+ */
+const CUT_ENDS = [{ at: 0x3E78, mark: 0x9BFF020A }, { at: 0x3410, mark: 0xCFFF020A }];
+const endIsCut = (buf: Uint8Array, end: number) => CUT_ENDS.some(({ at, mark }) => end === at + 2 && at + 4 <= buf.length && u32(buf, at) === mark);
 
 /** Walk one command stream (run_batch): 0xFF + command introduces, a byte below 0x80 repeats, from 0x80 a wait. */
 function readStream(buf: Uint8Array, start: number, end: number): Stream | null {
   const rows: Stream = [];
   const selected = [-1, -1, -1];
-  const emptyRow = (): StreamRow => ({ at: [-1, -1, -1], slot: [-1, -1, -1] });
+  const emptyRow = (): StreamRow => ({ at: [-1, -1, -1], slot: [-1, -1, -1], wait: -1 });
   let cur = emptyRow();
   let used = false;
   const flush = () => { rows.push(cur); cur = emptyRow(); used = false; };
@@ -52,11 +70,11 @@ function readStream(buf: Uint8Array, start: number, end: number): Stream | null 
   let ch = 0;
   while (pos < end) {
     const byte = buf[pos++];
-    if (byte >= 0x80 && byte !== 0xFF) { flush(); continue; }
+    if (byte >= 0x80 && byte !== 0xFF) { cur.wait = byte - 0x80; flush(); continue; }
     if (byte === 0xFF) {
-      if (pos >= end) return null;
-      const c = buf[pos++];
-      command = c & 0x3F;
+      if (pos >= end && !endIsCut(buf, end)) return null;
+      const c = pos >= end ? 0 : buf[pos++];
+      command = commandOf(c);
       ch = c >> 6;
     } else {
       pos--;
@@ -100,27 +118,45 @@ function readContainer(buf: Uint8Array): { base: number; blocks: Array<{ entry: 
   return { base, blocks };
 }
 
-function musicBlocks(buf: Uint8Array): Array<{ entry: number; block: number; rows: Stream }> {
-  return (readContainer(buf)?.blocks ?? []).flatMap(({ entry, block }) => {
-    if (u16(buf, block + 6) !== 0xFF02) return [];
-    const rows = readStream(buf, block + 6, Math.min(buf.length, block + u32(buf, block + 2)));
-    return rows ? [{ entry, block, rows }] : [];
-  });
+/** The subsongs the player offers: one per music block. 0 when the file is no Silmarils song. */
+export function silmarilsSubsongCount(buf: Uint8Array): number {
+  return silmarilsMusicBlocks(buf, (readContainer(buf)?.blocks ?? []).map((b) => b.block)).length;
+}
+
+/** Does the subsong's stream hold a note? */
+export function silmarilsSubsongAudible(buf: Uint8Array, subsong: number): boolean {
+  const container = readContainer(buf);
+  const start = container && readSilmarilsSubsong(buf, container.base, container.blocks.map((b) => b.block), subsong);
+  return !!start && !!blockRows(buf, start.block)?.some((row) => row.at.some((at) => at >= 0));
+}
+
+const blockEnd = (buf: Uint8Array, block: number) => Math.min(buf.length, block + u32(buf, block + 2));
+const blockRows = (buf: Uint8Array, block: number) => readStream(buf, block + 6, blockEnd(buf, block));
+
+/** Ticks a row lasts (sil_music_tick): the wait counts down from units * 256 and is over on the tick that finds at most one rate left. */
+const ticksOf = (row: StreamRow, rate: number) => (row.wait < 0 ? 0 : Math.max(1, Math.ceil(row.wait * 256 / rate)));
+
+/** The length most rows with a note have: what the speed and tempo shown stand for. */
+function usualRowTicks(rows: Stream, ticks: readonly number[]): number {
+  const counts = new Map<number, number>();
+  rows.forEach((row, r) => { if (ticks[r] > 0 && row.at.some((at) => at >= 0)) counts.set(ticks[r], (counts.get(ticks[r]) ?? 0) + 1); });
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
 }
 
 /**
  * A note on an empty row: a Note command for the voice goes in at the end of the row (before the wait, the same-voice
  * note or the end command that closes it), with the volume of the voice's last note. The running command the stream
  * had there is re-sent before the next repeat byte, so the bytes behind keep their meaning. The grown block is copied
- * to the file end (even address) and its table entry repointed; no other block moves.
+ * to the file end (even address) and its table entry (`entry`, a file offset) repointed; no other block moves.
  */
-function insertSilmarilsNote(buf: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell): Uint8Array | null {
-  const b = musicBlocks(buf)[pattern];
-  if (!b || channel >= NUM_CH) return null;
+function insertSilmarilsNote(buf: Uint8Array, entry: number, row: number, channel: number, cell: TrackerCell): Uint8Array | null {
+  if (channel >= NUM_CH) return null;
+  const b = { entry, block: entry + u32(buf, entry) };
   const noteByte = encodeSilmarilsCell({ ...cell, period: undefined })[0];
   if (decodeSilmarilsCell(new Uint8Array([noteByte])).note !== cell.note) return null;
   const size = u32(buf, b.block + 2);
-  const end = Math.min(buf.length, b.block + size);
+  const end = blockEnd(buf, b.block);
+  const cut = endIsCut(buf, end);
 
   // Re-walk the stream as readStream does, up to the byte that closes `row`.
   let r = 0;
@@ -140,7 +176,7 @@ function insertSilmarilsNote(buf: Uint8Array, pattern: number, row: number, chan
       continue;
     }
     const prev = { command, ch };
-    if (byte === 0xFF) { command = buf[pos] & 0x3F; ch = buf[pos] >> 6; pos++; } else pos--;
+    if (byte === 0xFF) { const c = pos >= end ? 0 : buf[pos]; command = commandOf(c); ch = c >> 6; pos++; } else pos--;
     if (command === 0) { if (r === row) { at = here; runAt = prev; } break; }
     if (command === 1) {
       if (cur[ch] >= 0) {
@@ -166,7 +202,8 @@ function insertSilmarilsNote(buf: Uint8Array, pattern: number, row: number, chan
     ? [0xFF, (runAt.ch << 6) | runAt.command] : [];
 
   const note = [0xFF, (channel << 6) | 1, noteByte, vol];
-  const grown = new Uint8Array(size + note.length + restore.length);
+  // A block whose end command the player completes in place gets its 0x00 here: the copy is out of the patch's reach.
+  const grown = new Uint8Array(size + note.length + restore.length + (cut ? 1 : 0));
   const rel = (o: number) => o - b.block;
   grown.set(buf.subarray(b.block, at), 0);
   grown.set(note, rel(at));
@@ -186,14 +223,22 @@ function insertSilmarilsNote(buf: Uint8Array, pattern: number, row: number, chan
   return out;
 }
 
-export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** @param tunes  The file's subsongs and the one to draw (0-based); absent, the first. */
+export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string, tunes?: FileSubsongs): TrackerSong {
   const buf = new Uint8Array(buffer);
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^mok\./i, '').replace(/\.mok$/i, '') || baseName;
-  const streams = musicBlocks(buf).map((b) => b.rows);
   const container = readContainer(buf);
-  if (!container || streams.length === 0) throw new Error('Silmarils: no readable music block');
-  const slots = readSilmarilsSlots(buf, container.base, container.blocks.map((b) => b.block));
+  const start = container && readSilmarilsSubsong(buf, container.base, container.blocks.map((b) => b.block), tunes?.current ?? 0);
+  const rows = start && blockRows(buf, start.block);
+  if (!container || !start || !rows) throw new Error('Silmarils: the subsong names no readable music block');
+  const { slots } = start;
+  const streams = [rows];
+  const rowTicks = [rows.map((row) => ticksOf(row, start.rate))];
+  // The player finds a skipped stream by its distance from the block before it, so that one stays where it is.
+  const entry = start.skipped ? undefined : container.blocks.find((b) => b.block === start.block)?.entry;
+  const usual = usualRowTicks(rows, rowTicks[0]);
+  const tempo = usual ? tempoForRowMs(usual * TICK_MS) : { speed: 6, bpm: 125 };
 
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
   const patterns: Pattern[] = streams.map((rows, k) => ({
@@ -226,7 +271,7 @@ export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): Track
     format: 'MOD' as TrackerFormat,
     patterns, instruments,
     songPositions: patterns.map((_, k) => k), songLength: patterns.length, restartPosition: 0,
-    numChannels: NUM_CH, initialSpeed: 6, initialBPM: 125, linearPeriods: false,
+    numChannels: NUM_CH, initialSpeed: tempo.speed, initialBPM: tempo.bpm, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer, uadeEditableFileName: filename,
     uadePatternLayout: {
       formatId: 'silmarils',
@@ -241,7 +286,9 @@ export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): Track
       decodeCell: decodeSilmarilsCell,
       getCellFileOffset: (p, r, c) => streams[p]?.[r]?.at[c] ?? -1,
       ...(transposed ? { playTranspose: (p: number, r: number, c: number) => ((slots?.get(streams[p]?.[r]?.slot[c] ?? -1)?.noteBase ?? 0) << 16) >> 16 } : {}),
-      insertNote: insertSilmarilsNote,
+      insertNote: (b, _pattern, r, c, cell) => (entry === undefined ? null : insertSilmarilsNote(b, entry, r, c, cell)),
+      rowTicks,
     } satisfies UADEPatternLayout,
+    ...(tunes ? fileSubsongsField(tunes) : {}),
   };
 }

@@ -55,13 +55,13 @@ const song = {
   gmeFileData: new ArrayBuffer(16), gmeTrack: 1,
 } as unknown as TrackerSong;
 
-async function start(): Promise<{ transportStop: ReturnType<typeof vi.fn> }> {
+async function start(playing: TrackerSong = song): Promise<{ transportStop: ReturnType<typeof vi.fn> }> {
   const { useTransportStore } = await import('@stores/useTransportStore');
   const transportStop = vi.fn();
   useTransportStore.setState({ isPlaying: true, stop: transportStop } as never);
   const routing = await import('../replayer/NativeEngineRouting');
   routing.clearRunningEngineKeys();
-  await routing.startNativeEngines(song, {} as never, true, false, new Set());
+  await routing.startNativeEngines(playing, {} as never, true, false, new Set());
   return { transportStop };
 }
 
@@ -112,6 +112,18 @@ describe('a whole-song engine subsong that ends', () => {
     const { transportStop } = await start();
     await subsongEnds();
     expect(played).toEqual([]);
+    expect(transportStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays through a rest the song itself has (bostonbombclub.mok stopped before its loop)', async () => {
+    const { useSettingsStore } = await import('@stores/useSettingsStore');
+    useSettingsStore.setState({ autoAdvanceSubsongs: false });
+    // One note, then rows to the loop: 80 rows of 0.12 s, a rest of 9.6 s.
+    const rows = Array.from({ length: 80 }, (_, r) => ({ note: r === 0 ? 37 : 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }));
+    const { transportStop } = await start({ ...song, patterns: [{ id: 'p', name: 'p', length: 80, channels: [{ rows }] }] } as unknown as TrackerSong);
+    await subsongEnds(); // 7.5 s of silence: still the song's rest
+    expect(transportStop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(6_000); // longer than any rest it has: the end
     expect(transportStop).toHaveBeenCalledTimes(1);
   });
 });

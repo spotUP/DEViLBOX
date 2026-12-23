@@ -12,7 +12,7 @@
 import { dubOutputBaseOf } from '@/engine/tone/dubOutputBase';
 
 const SILENCE_THRESHOLD = 0.0005;  // RMS below this = silence
-const SILENCE_DURATION_S = 5;      // seconds of silence before triggering
+const SILENCE_DURATION_S = 5;      // least seconds of silence before triggering
 const FADE_DURATION_S = 2;         // fade-out length
 const POLL_INTERVAL_MS = 250;      // check 4x per second
 
@@ -33,8 +33,11 @@ export class SilenceDetector {
   /** The output's gain before the fade, for resume(). */
   private gainBeforeFade = 1;
   private sampleRate: number;
+  private readonly silenceDuration: number;
 
-  constructor(context: AudioContext | BaseAudioContext) {
+  /** `longestRest`: seconds the song itself may rest (longestRestSeconds); only a longer silence is its end. */
+  constructor(context: AudioContext | BaseAudioContext, longestRest = 0) {
+    this.silenceDuration = Math.max(SILENCE_DURATION_S, longestRest + 1);
     this.analyser = (context as AudioContext).createAnalyser();
     this.analyser.fftSize = 2048;
     this.timeDomainData = new Float32Array(this.analyser.fftSize) as Float32Array<ArrayBuffer>;
@@ -131,7 +134,7 @@ export class SilenceDetector {
       this.silentSamples += (POLL_INTERVAL_MS / 1000) * this.sampleRate;
       const silentSeconds = this.silentSamples / this.sampleRate;
 
-      if (silentSeconds >= SILENCE_DURATION_S) {
+      if (silentSeconds >= this.silenceDuration) {
         this.triggered = true;
         this.fadeOutAndStop();
       }

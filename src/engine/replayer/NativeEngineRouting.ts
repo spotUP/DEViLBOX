@@ -26,6 +26,7 @@ import type { KlysEngine } from '../klystrack/KlysEngine';
 import { C64SIDEngine } from '../C64SIDEngine';
 import { SF2Engine } from '../sf2/SF2Engine';
 import { SilenceDetector } from './SilenceDetector';
+import { longestRestSeconds } from './longestRest';
 import { engineStartFailureMessage } from './engineStartFailure';
 import { notify } from '@stores/useNotificationStore';
 import { advanceNativeSubsong } from './nativeSubsongPlayback';
@@ -982,7 +983,7 @@ export async function startNativeEngines(
         openEngineRouting(desc, instance, separationInputTone, isDJDeck, routedNativeEngines);
         // Start silence detection for looping formats
         if (desc.needsDirectRouting) {
-          const detector = new SilenceDetector(instance.output.context);
+          const detector = new SilenceDetector(instance.output.context, longestRestSeconds(song));
           detector.start(instance.output, instance.output, () => {
             void onNativeSongSilence(desc.key, instance, detector);
           }, silenceIsNotTheSongs, (instance as { getWorkletNode?(): AudioWorkletNode | null }).getWorkletNode?.());

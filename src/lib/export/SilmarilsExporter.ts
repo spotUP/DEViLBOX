@@ -23,7 +23,7 @@ export async function exportSilmarils(song: TrackerSong): Promise<SilmarilsExpor
   const warnings: string[] = [];
   if (r.unplaced.length > 0) warnings.push(`${r.unplaced.length} note(s) typed on rows the module has no place for were not saved`);
   // The module names an instrument for a voice until the next Select command, not per note; the export writes note bytes only.
-  const saved = parseSilmarilsFile(r.bytes.slice().buffer as ArrayBuffer, name).patterns;
+  const saved = parseSilmarilsFile(r.bytes.slice().buffer as ArrayBuffer, name, song.fileSubsongs).patterns;
   const lost = song.patterns.flatMap((p, pi) => p.channels.flatMap((c, ci) => c.rows.filter((cell, ri) =>
     cell.note > 0 && cell.instrument > 0 && cell.instrument !== saved[pi]?.channels[ci]?.rows[ri]?.instrument))).length;
   if (lost > 0) warnings.push(`${lost} instrument change(s) were not saved: the format sets the instrument for a voice, not for a note`);

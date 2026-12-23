@@ -2756,9 +2756,10 @@ export async function tryRouteFormat(
   if (matchesExt(filename, ['mok'])) {
     const { parseSilmarilsFile } = await import('@lib/import/formats/SilmarilsParser');
     const mokCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['mok']) };
+    const mokTunes = await chooseFileSubsong(fileSubsongFormatByKey('silmarils')!, buffer, originalFileName, requestedSubsong);
     return withNativeThenUADE('silmarils', mokCtx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
-        try { return parseSilmarilsFile(buf instanceof Uint8Array ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer : buf, name); } catch { return null; }
+        try { return parseSilmarilsFile(buf instanceof Uint8Array ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer : buf, name, mokTunes); } catch { return null; }
       },
       'SilmarilsParser', { injectUADE: true });
   }

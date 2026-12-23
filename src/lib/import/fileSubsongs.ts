@@ -109,6 +109,13 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/medleyGrid')).medleySubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/medleyGrid')).medleySubsongAudible(new Uint8Array(bytes), subsong),
   },
+  // Silmarils (.mok): one subsong per music block, the player's own count; nuade numbers them from 0.
+  silmarils: {
+    key: 'silmarils',
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/SilmarilsParser')).silmarilsSubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => (await import('./formats/SilmarilsParser')).silmarilsSubsongAudible(new Uint8Array(bytes), subsong),
+  },
   // Paul Summers (.snk): the song table's entries 1..N; tune i here is entry i + 1 (PAUL_SUMMERS_FIRST_TUNE).
   paulSummers: {
     key: 'paulSummers',

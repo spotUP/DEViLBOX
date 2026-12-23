@@ -327,6 +327,27 @@ describe('Rob Hubbard budokan.rh: 6 songs, played by UADE', { timeout: 180_000 }
   });
 });
 
+describe('Silmarils silmarils_smallest.mok: 2 subsongs', { timeout: 120_000 }, () => {
+  it('opens on the first tune as one pattern, and the subsong switch reopens on the second with the player on it too', async () => {
+    const name = 'silmarils_smallest.mok';
+    const bytes = bytesOf(`public/data/songs/silmarils/${name}`);
+    const { parseSilmarilsFile } = await import('@/lib/import/formats/SilmarilsParser');
+    const oracle = (current: number) => noteCells(parseSilmarilsFile(bytes.slice(0), name, { count: 2, current, fileName: name }).patterns);
+    expect(await scanFileSubsongs(name, bytes)).toEqual({ count: 2, first: 0 });
+    await openAt(name, bytes);
+    expect(useTrackerStore.getState().patterns).toHaveLength(1);
+    expect(shownNotes()).toEqual(oracle(0));
+    expect(subsongStatus(useFormatStore.getState())).toMatchObject({ count: 2, current: 0 });
+    await switchSubsong(1);
+    expect(subsongStatus(useFormatStore.getState())).toMatchObject({ count: 2, current: 1 });
+    expect(useTrackerStore.getState().patterns).toHaveLength(1);
+    expect(shownNotes()).toEqual(oracle(1));
+    expect(oracle(1)).not.toEqual(oracle(0));
+    expect(await unchangedAfterExport(bytes)).toBe(true);
+    expect(await changedBytesAfterOneEdit(bytes)).toBe(1);
+  });
+});
+
 describe('a restore re-decodes the tune the saved grid shows', () => {
   it('hands the re-decode the saved fileSubsongs.current, not subsong 0', async () => {
     const { restoreFromStoredBytes } = await import('@/lib/song/restoreFromStoredBytes');

@@ -1,5 +1,5 @@
 /**
- * silmarilsScript.ts - the instrument slots of a Silmarils (.mok) song.
+ * silmarilsScript.ts - the music block, tempo and instrument slots of each subsong of a Silmarils (.mok) song.
  *
  * A song names its samples in a small script the player runs before it plays. This is a port of that interpreter
  * (third-party/nuade/players/silmarils/sil_script.c), of the block reader and unpacker (sil_module.c) and of the start
@@ -22,6 +22,8 @@ const FLAG_VARIABLE = 0x0C;
 const CALL_DEPTH = 2;
 const MAX_NESTING = 64;
 const MAX_STEPS = 100_000;
+/** The word at a music block's stream start: its first command. */
+const MUSIC_MARK = 0xFF02;
 /** Up to this many sample blocks the player takes its samples from a separate main file. */
 const MAIN_FILE_SAMPLES = 2;
 const DELTAS = [0xDE, 0xEB, 0xF3, 0xF8, 0xFB, 0xFD, 0xFE, 0xFF, 0x01, 0x02, 0x03, 0x05, 0x08, 0x0D, 0x15, 0x22];
@@ -81,6 +83,9 @@ class Script {
   private nesting = 0;
   private calls: number[] = [];
 
+  /** The music block the last run chose (0 none) and its tempo. */
+  music = 0;
+  tempo = 0;
   private readonly m: Memory;
   private readonly base: number;
   private readonly blocks: readonly number[];
@@ -98,6 +103,11 @@ class Script {
     this.pc = this.base + 0x18;
     if (this.m.u16(this.pc) === 0xA142) this.pc += 2;
     this.calls = [];
+    this.continue();
+  }
+
+  /** sil_script_continue: goes on behind the statement that ended the last run. */
+  continue(): void {
     this.value = 0;
     for (let steps = 0; steps < MAX_STEPS; steps++) {
       this.nesting = 0;
@@ -238,13 +248,24 @@ class Script {
       case 0x2F: this.indexJump(); break;
       case 0x3F: case 0x42: return false;
       case 0x40: this.fetch16(); this.value = -1; this.assign(); break;
-      // Music: the block, then five values (the tempo is the second). The grid shows every music block, so none is kept.
-      case 0x95:
+      // Music: the block, then five values; the second is the tempo.
+      case 0x95: {
         this.evaluate();
-        this.block(this.value);
-        for (let i = 0; i < 5; i++) this.evaluate();
+        const block = this.block(this.value);
+        const isMusic = !isSample(this.m.u8(block)) && this.m.u16(block + 6) === MUSIC_MARK;
+        if (isMusic) this.music = block;
+        for (let i = 0; i < 5; i++) {
+          this.evaluate();
+          if (isMusic && i === 1) this.tempo = this.value & 0xFF;
+        }
         break;
-      case 0x97: case 0xD5: this.evaluate(); break;
+      }
+      // Tempo.
+      case 0x97:
+        this.evaluate();
+        this.tempo = this.value === 0 ? 1 : this.value & 0xFF;
+        break;
+      case 0xD5: this.evaluate(); break;
       case 0xA1: break;
       case 0xCD: this.defineSample(); break;
       default: throw new Refused();
@@ -253,33 +274,73 @@ class Script {
   }
 }
 
+/** InitPlayer's runs of the script (run_first_script): the second has the flag set. */
+function firstRuns(m: Memory, base: number, blocks: readonly number[]): { script: Script; flag: number } {
+  const script = new Script(m, base, blocks);
+  script.run(0);
+  const again = m.u16(0x18) === 0xCD00 || script.slots.every((s) => s.sample === script.slots[0].sample);
+  if (again) script.run(1);
+  return { script, flag: again ? 1 : 0 };
+}
+
+/** What the player starts for one subsong (silmarils.c start_subsong). */
+export interface SilmarilsSubsong {
+  /** File offset of the music block whose stream plays. */
+  block: number;
+  /** True when the player starts behind the block the script named (SIL_SKIP): that block's place and size are fixed. */
+  skipped: boolean;
+  /** What the wait counter loses per tick (sil_music_start). */
+  rate: number;
+  /** The slots the script filled, by slot number; null when the samples come from a separate main file. */
+  slots: Map<number, SilmarilsSlot> | null;
+}
+
+/** The subsong the player looks for SKIP_MARK at: the long before its stream says the stream starts SKIP_BYTES further on. */
+const SKIP_SUBSONG = 2;
+const SKIP_MARK = 0x03B0FF02;
+const SKIP_BYTES = 0x3B0;
+
+/** The music blocks among `blocks` (file offsets). The player's subsong range is their number: one subsong per music block. */
+export function silmarilsMusicBlocks(file: Uint8Array, blocks: readonly number[]): number[] {
+  return blocks.filter((at) => ((file[at + 6] << 8) | file[at + 7]) === MUSIC_MARK);
+}
+
 /**
- * The slots the song's script fills, by slot number. `base` is where the song starts in the file (0 or 6), `blocks` the file
- * offsets of its blocks. Null when they are not in this file (they come from a separate main file) or the player refuses the song.
- * shortcut: the slots of the first subsong; read them per subsong if a song turns up that swaps samples between subsongs.
+ * Subsong `subsong` (0-based) as the player starts it: the song's script, run with the subsong's number, names the block, the
+ * tempo and the slots. `base` is where the song starts in the file (0 or 6), `blocks` the file offsets of its blocks. Null when
+ * the player refuses the song or the script names no music for that number.
+ * shortcut: a main file is not read, so a note base set there (rate 7 higher) is missed; read it when the importer gets companions.
  */
-export function readSilmarilsSlots(file: Uint8Array, base: number, blocks: readonly number[]): Map<number, SilmarilsSlot> | null {
+export function readSilmarilsSubsong(file: Uint8Array, base: number, blocks: readonly number[], subsong: number): SilmarilsSubsong | null {
+  const samples = blocks.length - silmarilsMusicBlocks(file, blocks).length;
+  const hasMain = samples <= MAIN_FILE_SAMPLES;
   const m = new Memory(file.slice());
   try {
-    if (blocks.filter((at) => m.u16(at + 6) !== 0xFF02).length <= MAIN_FILE_SAMPLES) return null;
-    unpackBlocks(m);
-    const script = new Script(m, base, blocks);
-    script.run(0);
-    const startsWithSample = m.u16(0x18) === 0xCD00;
-    // The second run is InitPlayer's with the flag set; the player's own start of the subsong repeats the last run.
-    if (startsWithSample || script.slots.every((s) => s.sample === script.slots[0].sample)) script.run(1);
-    const slots = new Map<number, SilmarilsSlot>();
-    script.slots.forEach(({ sample, noteBase }, slot) => {
-      if (sample === 0) return;
-      const data = sample + SAMPLE_HEADER;
-      const pcm = m.data.slice(data, sample + m.u32(sample + 2));
-      const loopStart = m.u32(sample + 8);
-      const loopEnd = loopStart === 0 ? 0 : m.u32(sample + 12) || pcm.length;
-      slots.set(slot, { pcm, loopStart, loopEnd, noteBase });
-    });
-    return slots;
+    if (samples > 0) unpackBlocks(m);
+    const { script, flag } = firstRuns(m, base, blocks);
+    const noteBases = m.u16(base + 0x18) !== 0xA142 && script.slots.some((s) => s.noteBase !== 0);
+    script.music = 0;
+    script.run((hasMain ? 1 : flag) + subsong);
+    if (hasMain) script.continue();
+    const rate = ((script.tempo & 0x7F) << 3) - (noteBases ? 0 : 7);
+    if (script.music === 0 || rate <= 0) return null;
+    const skipped = subsong === SKIP_SUBSONG && m.u32(script.music + 4) === SKIP_MARK;
+    return { block: script.music + (skipped ? SKIP_BYTES : 0), skipped, rate, slots: hasMain ? null : filledSlots(m, script) };
   } catch (e) {
     if (e instanceof Refused) return null;
     throw e;
   }
+}
+
+function filledSlots(m: Memory, script: Script): Map<number, SilmarilsSlot> {
+  const slots = new Map<number, SilmarilsSlot>();
+  script.slots.forEach(({ sample, noteBase }, slot) => {
+    if (sample === 0) return;
+    const data = sample + SAMPLE_HEADER;
+    const pcm = m.data.slice(data, sample + m.u32(sample + 2));
+    const loopStart = m.u32(sample + 8);
+    const loopEnd = loopStart === 0 ? 0 : m.u32(sample + 12) || pcm.length;
+    slots.set(slot, { pcm, loopStart, loopEnd, noteBase });
+  });
+  return slots;
 }
