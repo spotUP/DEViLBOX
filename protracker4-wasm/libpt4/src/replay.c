@@ -791,6 +791,7 @@ void pt4__reset(pt4_song *s)
     int n;
     memset(st, 0, sizeof(*st));
     st->playing = 1;
+    st->cur_row = -1;   /* DEViLBOX: no row is played until the start speed's ticks have passed */
     st->speed = 6;
     st->tempo = (uint16_t)s->opt_tempo;
     st->lowmask = 0xff;

@@ -5,6 +5,7 @@
  */
 
 import { encodeOktalyzerCell } from '@/engine/uade/encoders/OktalyzerEncoder';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
@@ -15,7 +16,7 @@ import {
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
 
-function oktalyzerTransform(code: string): string {
+export function oktalyzerTransform(code: string): string {
   return code
     .replace(/import\.meta\.url/g, "'.'")
     .replace(/export\s+default\s+\w+;?/g, '')
@@ -29,6 +30,8 @@ function oktalyzerTransform(code: string): string {
 export class OktalyzerEngine extends WASMChannelOutputsEngine {
   private static instance: OktalyzerEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
+
+  private readonly _positions = new PositionCallbacks();
 
   private _songEndCallback: (() => void) | null = null;
 
@@ -91,6 +94,9 @@ export class OktalyzerEngine extends WASMChannelOutputsEngine {
         case 'oscData':
           useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame, data.sampleRate);
           break;
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'songEnd':
           this._songEndCallback?.();
           break;
@@ -129,6 +135,11 @@ export class OktalyzerEngine extends WASMChannelOutputsEngine {
 
   onSongEnd(callback: () => void): void { this._songEndCallback = callback; }
 
+  /** The row and song-order index the replayer is on, as the grid shows them. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void {
+    return this._positions.add(cb);
+  }
+
   /** Edit a pattern cell in the WASM replayer. Takes the grid's terms; the replayer stores the module's own note index and effect command. */
   setCell(index: number, row: number, channel: number, note: number, instrument: number, effTyp: number, eff: number, _volume = 0): void {
     const raw = encodeOktalyzerCell({ note, instrument, volume: 0, effTyp, eff, effTyp2: 0, eff2: 0 });
@@ -141,6 +152,7 @@ export class OktalyzerEngine extends WASMChannelOutputsEngine {
   }
 
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (OktalyzerEngine.instance === this) OktalyzerEngine.instance = null;
   }

@@ -80,6 +80,9 @@ int player_is_finished(void) {
     return aon_song_is_finished(g_song) ? 1 : 0;
 }
 
+int player_get_play_pos(void) { return aon_song_get_play_pos(g_song); }
+int player_get_play_row(void) { return aon_song_get_play_row(g_song); }
+
 int player_get_subsong_count(void) {
     return 1; // AoN modules have a single song
 }

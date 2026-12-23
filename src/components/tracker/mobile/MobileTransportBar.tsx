@@ -156,7 +156,7 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
       <div className="flex items-center gap-0.5 flex-shrink-0">
         <span className="text-[8px] text-text-muted font-mono">BPM</span>
         <MiniStepper
-          value={bpm}
+          value={Number(bpm.toFixed(2))}
           onStep={(dir, big) => setBPM(Math.max(20, Math.min(999, useTransportStore.getState().bpm + dir * (big ? 10 : 1))))}
           disabled={{ min: bpm <= 20, max: bpm >= 999 }}
         />

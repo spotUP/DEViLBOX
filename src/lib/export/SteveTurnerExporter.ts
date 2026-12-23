@@ -29,7 +29,7 @@ type BlockEntry = NonNullable<UADEVariablePatternLayout['steveTurnerBlocks']>['e
 
 /**
  * One block's bytes with its edited cells written, walked as the player walks it (steveturner.c parse_data_stream) with the
- * parser's row clock (a note byte or $B0-$CF trigger takes `duration` rows). A pitch on a note byte rewrites that byte; a pitch
+ * parser's row clock (a note byte, $B0-$CF trigger or $FE pause takes `duration` rows). A pitch on a note byte rewrites that byte; a pitch
  * on a $B0+i trigger (the instrument's own pitch) becomes $D0+i, the note byte, and $D0 back to the player's instrument; a note
  * on a held row cuts the hold there with duration bytes and inserts the note byte, then restores the duration. Unedited bytes
  * are copied as they are, so a block without a size change keeps its place.
@@ -55,7 +55,8 @@ function rebuildBlock(src: Uint8Array, entry: BlockEntry, edits: Map<number, Tra
     if (b >= 0xf9 && b !== 0xfe) { o.push(b); break; }
     if (b >= 0x80 && b <= 0xaf) { dur = b - 0x7f; o.push(b); continue; }
     if (b >= 0xd0 && b <= 0xef) { inst = b - 0xd0; o.push(b); continue; }
-    if (b > 0xcf) { o.push(b); continue; } // $F0-$F8 pitch effect, $FE loop point
+    const isPause = b === 0xfe; // takes `duration` rows like a note, plays nothing
+    if (b > 0xcf && !isPause) { o.push(b); continue; } // $F0-$F8 pitch effect
     const r = row;
     const cell = r < rows ? edits.get(r) : undefined;
     if (cell) used.add(r);
@@ -63,11 +64,12 @@ function rebuildBlock(src: Uint8Array, entry: BlockEntry, edits: Map<number, Tra
     const held: number[] = [];
     for (let q = r + 1; q < r + dur && q < rows; q++) { const c = edits.get(q); if (c && c.note > 0 && noteByte(c, q) !== null) held.push(q); }
     if (held.length > 0) o.push(0x7f + (held[0] - r));
-    const isTrigger = b >= 0xb0;
-    if (cell && cell.note === 0) warnings.push(`${where} row ${r}: a removed note is not written`);
+    const isTrigger = b >= 0xb0 && !isPause;
+    if (cell && cell.note === 0 && !isPause) warnings.push(`${where} row ${r}: a removed note is not written`);
     // A trigger keeps its byte unless its pitch changed (an instrument-only edit is not written).
     const nb = cell && cell.note > 0 && !(isTrigger && shown.get(r) === cell.note) ? noteByte(cell, r) : null;
     if (nb === null) o.push(b);
+    else if (isPause) o.push(...pitched(nb, cell!.instrument > 0 ? cell!.instrument - 1 : inst));
     else if (isTrigger) o.push(...pitched(nb, cell!.instrument > 0 ? cell!.instrument - 1 : b - 0xb0));
     else o.push(nb); // shortcut: an instrument change on a note byte is not written, only the pitch
     held.forEach((q, i) => {

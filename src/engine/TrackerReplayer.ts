@@ -651,6 +651,8 @@ export interface TrackerSong {
   uadeFirstTick?: number;
   /** Rows of the loop the UADE scan stopped on: playback past the grid's end repeats its last uadeLoopRows rows. */
   uadeLoopRows?: number;
+  /** Song positions in the order the player plays them, for a format whose loops are no cell effects (Face The Music). */
+  playedPositions?: number[];
 
   /** The grid was decoded from the module by its parser: each row is `initialSpeed`
    *  player interrupts and row 0 plays on the first one. UADE's player-tick count

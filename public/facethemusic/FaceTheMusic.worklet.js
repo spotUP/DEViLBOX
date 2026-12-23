@@ -17,6 +17,8 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
     this.initializing = false;
     // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this._lastSongPos = -1;
+    this._lastRow = -1;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
@@ -45,7 +47,7 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': this.playing = true; this.keyHeld = false; if (this.handle) this.module._ftm_key(this.handle, 0, 0); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._ftm_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': this.playing = true; this._lastSongPos = -1; this._lastRow = -1; this.keyHeld = false; if (this.handle) this.module._ftm_key(this.handle, 0, 0); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._ftm_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._ftm_select_subsong(this.handle, 0);
@@ -150,6 +152,17 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
     this.interleavedBuf = null; this.chBufs = null; this.module = null; this.initialized = false; this.playing = false; this.lastHeapBuffer = null;
   }
 
+  /** Posts the row the replayer plays when it changes; the grid follows it (NativeEngineRouting onPositionUpdate). */
+  postPosition() {
+    const row = this.module._ftm_get_play_row ? this.module._ftm_get_play_row(this.handle) : -1;
+    if (row < 0) return;
+    const songPos = this.module._ftm_get_play_pos(this.handle);
+    if (songPos === this._lastSongPos && row === this._lastRow) return;
+    this._lastSongPos = songPos;
+    this._lastRow = row;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
   process(inputs, outputs) {
     if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.keyHeld)) return true;
     const output = outputs[0];
@@ -189,6 +202,7 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
       }
     }
 
+    if (this.playing) this.postPosition();
     if (this.module._ftm_has_ended(this.handle)) this.port.postMessage({ type: 'songEnd' });
     return true;
   }

@@ -5,7 +5,9 @@
  * Follows the JamCrackerEngine/FCEngine/PreTrackerEngine singleton pattern.
  */
 
+import { decodeOrganyaModule } from '@/lib/import/formats/organyaGrid';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -15,6 +17,7 @@ import {
 } from '@engine/wasm/WASMSingletonBase';
 
 export class OrganyaEngine extends WASMSingletonBase {
+  private readonly _positions = new PositionCallbacks();
   private static instance: OrganyaEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
   private static soundbankData: ArrayBuffer | null = null;
@@ -100,6 +103,9 @@ export class OrganyaEngine extends WASMSingletonBase {
           console.log('[OrganyaEngine] Module loaded');
           break;
 
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[OrganyaEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -117,20 +123,26 @@ export class OrganyaEngine extends WASMSingletonBase {
     this.workletNode.connect(this.output);
   }
 
+  /** How the grid cuts the song's position ticks into rows; the worklet reports its position in them. */
+  private _gridShape(buffer: ArrayBuffer): { ticksPerRow?: number; patterns?: number } {
+    const m = decodeOrganyaModule(new Uint8Array(buffer));
+    return m ? { ticksPerRow: m.zoom, patterns: m.patterns } : {};
+  }
+
   async loadTune(buffer: ArrayBuffer): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('OrganyaEngine not initialized');
 
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage(
-      { type: 'loadModule', moduleData: buffer },
+      { type: 'loadModule', moduleData: buffer, ...this._gridShape(buffer) },
     );
     await answered;
   }
 
   /** Swap an edited module in while the song plays (the core restarts it from the top). */
   replaceModule(buffer: ArrayBuffer): void {
-    this.workletNode?.port.postMessage({ type: 'replaceModule', moduleData: buffer });
+    this.workletNode?.port.postMessage({ type: 'replaceModule', moduleData: buffer, ...this._gridShape(buffer) });
   }
 
   play(): void {
@@ -150,7 +162,11 @@ export class OrganyaEngine extends WASMSingletonBase {
     this.workletNode.port.postMessage({ type: 'setMuteMask', mask });
   }
 
+  /** The row and song-order index the replayer is on, as the grid shows them. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (OrganyaEngine.instance === this) {
       OrganyaEngine.instance = null;

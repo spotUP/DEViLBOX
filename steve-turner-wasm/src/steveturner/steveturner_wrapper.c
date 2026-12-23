@@ -112,6 +112,9 @@ void player_set_sample_rate(float rate) {
 
 int player_is_finished(void) { return s_finished ? 1 : 0; }
 
+int player_get_play_pos(void) { return s_loaded ? st_get_play_pos() : -1; }
+int player_get_play_row(void) { return s_loaded ? st_get_play_row() : -1; }
+
 int player_get_subsong_count(void) { return st_get_subsong_count(); }
 
 void player_set_subsong(int n) {

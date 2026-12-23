@@ -17,6 +17,10 @@ class OrganyaProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
 
+    this.ticksPerRow = 1;       // position ticks of one grid row (organyaGrid.ts zoom)
+    this.patterns = Infinity;   // grid patterns: the loop end can lie after the last event
+    this._lastSongPos = -1;
+    this._lastRow = -1;
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
@@ -98,6 +102,10 @@ class OrganyaProcessor extends AudioWorkletProcessor {
               meta.channels = this.module._organya_get_num_channels();
             }
 
+            this.ticksPerRow = data.ticksPerRow || 1;
+            this.patterns = data.patterns || Infinity;
+            this._lastSongPos = -1;
+            this._lastRow = -1;
             if (data.type === 'replaceModule' && this.muteMask !== undefined) this.applyMuteMask(this.muteMask);
             this.port.postMessage({ type: 'moduleLoaded', meta });
           } catch (error) {
@@ -260,6 +268,18 @@ class OrganyaProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
   }
 
+  /** Posts the grid row the player is on when it changes; the grid follows it (NativeEngineRouting onPositionUpdate). */
+  postPosition() {
+    const ticks = this.module._organya_get_position ? this.module._organya_get_position() : -1;
+    if (ticks < 0) return;
+    const at = Math.floor(ticks / this.ticksPerRow);
+    const songPos = Math.floor(at / 64), row = at % 64;
+    if (songPos >= this.patterns || (songPos === this._lastSongPos && row === this._lastRow)) return;
+    this._lastSongPos = songPos;
+    this._lastRow = row;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
@@ -279,6 +299,7 @@ class OrganyaProcessor extends AudioWorkletProcessor {
             outputL[i] = this.interleavedBuf[i * 2];
             outputR[i] = this.interleavedBuf[i * 2 + 1];
           }
+          this.postPosition();
         }
       }
     }

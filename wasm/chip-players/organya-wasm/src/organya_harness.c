@@ -180,6 +180,11 @@ EXPORT int organya_get_tempo(void) {
     return (int)g_ctx.song.tempo_ms;
 }
 
+/* The song position (in ticks) that was played last, -1 with no song. */
+EXPORT int organya_get_position(void) {
+    return g_initialized && g_song_loaded ? (int)g_ctx.last_position : -1;
+}
+
 EXPORT int organya_get_num_channels(void) {
     return 16; /* 8 melody + 8 percussion */
 }

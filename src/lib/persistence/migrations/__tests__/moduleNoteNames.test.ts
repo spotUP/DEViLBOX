@@ -137,6 +137,21 @@ describe('Delta Music 2 and Sound Control 3.x', () => {
     }
   });
 
+  it('Delta Music 2: a saved speed command moves to the ticks a row lasts, once, and an edited one stays an edit', () => {
+    const s = load(CASES[6]);
+    const speeds = s.patterns.flatMap((p) => p.channels.flatMap((ch) => ch.rows.filter((c) => c.effTyp === 0x0f)));
+    expect(speeds.length).toBeGreaterThan(10);
+    for (const c of speeds) c.eff--; // the old code showed the file's speed
+    const baseline = baselineOf(s.patterns);
+    speeds[0].eff = 9;
+    s.song.patterns.flatMap((p) => p.channels.flatMap((ch) => ch.rows.filter((c) => c.effTyp === 0x0f)))[0].eff = 10;
+    for (let run = 0; run < 2; run++) {
+      migrateModuleNoteNames(s.patterns, s.instruments, s.engine, baseline);
+      expect(s.patterns).toEqual(s.song.patterns);
+    }
+    expect(baselineOf(s.patterns).flat().filter((h, i) => h !== baseline.flat()[i])).toHaveLength(1);
+  });
+
   it('Delta Music 2 waveforms get the rate of a fresh load', () => {
     const s = load(DM2);
     const synths = s.instruments.filter((i) => i.synthType === 'DeltaMusic2Synth' && i.sample);

@@ -30,6 +30,8 @@ size_t okt_render_multi(OktModule* module,
     size_t frames);
 
 bool okt_has_ended(const OktModule* module);
+int okt_get_play_pos(const OktModule* module);
+int okt_get_play_row(const OktModule* module);
 
 // Edit API
 int okt_get_instrument_count(const OktModule* module);

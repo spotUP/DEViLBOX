@@ -43,6 +43,10 @@ bool dm2_preview_note(Dm2Module* module, int instrument, int note);
 void dm2_preview_stop(Dm2Module* module);
 void dm2_preview_release(Dm2Module* module);
 
+// The track position and block row whose notes play now, -1 before the first row and on a preview module
+int dm2_get_play_pos(const Dm2Module* module);
+int dm2_get_play_row(const Dm2Module* module);
+
 
 #ifdef __cplusplus
 }

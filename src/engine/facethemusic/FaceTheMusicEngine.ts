@@ -6,6 +6,7 @@
 
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import {
   WASMChannelOutputsEngine,
   channelOutputNodeOptions,
@@ -27,6 +28,7 @@ function faceTheMusicTransform(code: string): string {
 }
 
 export class FaceTheMusicEngine extends WASMChannelOutputsEngine {
+  private readonly _positions = new PositionCallbacks();
   /** The worklet narrows its Amiga L/R mix by the stereo separation setting (worklets/channel-outputs.js). */
   protected override supportsStereoSeparation(): boolean { return true; }
 
@@ -92,6 +94,9 @@ export class FaceTheMusicEngine extends WASMChannelOutputsEngine {
           break;
         case 'songEnd':
           this._songEndCallback?.();
+          break;
+        case 'position':
+          this._positions.emit(data);
           break;
         case 'error':
           console.error('[FaceTheMusicEngine]', data.message);
@@ -167,7 +172,11 @@ export class FaceTheMusicEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setInstrumentParam', instrument, param, value });
   }
 
+  /** The row and song-order index the replayer is on, as the grid shows them. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (FaceTheMusicEngine.instance === this) FaceTheMusicEngine.instance = null;
   }

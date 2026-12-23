@@ -119,6 +119,8 @@ typedef struct {
     FuncState pat_func;       // $4C
     uint8_t *pat_pos;         // $50: pattern order pointer
     uint8_t *pat_return;      // $54: data stream return pointer
+    int32_t  blk;             // blocks begun since the subsong started, minus 1 (not in the player: the shown position)
+    int32_t  blk_row;         // rows played of that block (the shown row)
 
     // Note state
     uint8_t  note_dur_set;    // $58: note duration (from command)
@@ -772,6 +774,8 @@ static void parse_data_stream(Voice *v, uint8_t *ptr) {
             v->pat_pos++;
             // Look up in offset table
             uint16_t ofs = rd16(ps.ofs_base + order_byte * 2);
+            v->blk++;
+            v->blk_row = 0;
             ptr = ps.ofs_base + ofs;
             continue;
         }
@@ -804,6 +808,8 @@ static void parse_pattern_byte(Voice *v) {
 
     // Look up in offset table
     uint16_t ofs = rd16(ps.ofs_base + byte * 2);
+    v->blk++;
+    v->blk_row = 0;
     uint8_t *stream = ps.ofs_base + ofs;
     parse_data_stream(v, stream);
 }
@@ -821,6 +827,7 @@ static void continue_from_return(Voice *v) {
 static void wait_duration(Voice *v) {
     if (ps.speed_counter == 0) {
         // Row boundary: decrement duration
+        v->blk_row++;
         if (v->note_dur > 0) v->note_dur--;
         if (v->note_dur == 0) {
             continue_from_return(v);
@@ -883,6 +890,8 @@ static void trigger_subsong(uint8_t subsong_byte) {
         // Initialize voice with pattern data
         v->pat_pos = ps.seq_base + pat_offset;
         reset_voice(v);
+        v->blk = -1;
+        v->blk_row = 0;
         v->pat_func = FN_PARSE_PATTERN;
     }
 }
@@ -1012,6 +1021,16 @@ static void update_tempo(void) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 void st_reset_note_starts(void) { memset(note_starts, 0, sizeof(note_starts)); }
+
+// The first voice that still plays its blocks holds the position (the blocks of one step are equally long).
+static const Voice *shown_voice(void) {
+    for (int i = 0; i < NUM_VOICES; i++)
+        if (ps.voices[i].pat_func != FN_NOP && ps.voices[i].blk >= 0) return &ps.voices[i];
+    return NULL;
+}
+
+int st_get_play_pos(void) { const Voice *v = shown_voice(); return v ? v->blk : -1; }
+int st_get_play_row(void) { const Voice *v = shown_voice(); return v ? v->blk_row : -1; }
 
 uint32_t st_get_note_starts(int voice) {
     return (voice >= 0 && voice < NUM_VOICES) ? note_starts[voice] : 0;

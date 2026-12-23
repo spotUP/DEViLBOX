@@ -135,6 +135,9 @@ function buildGridSong(m: OrganyaModule, buffer: ArrayBuffer, filename: string):
     },
   }));
   const positions = patterns.map((_, p) => p);
+  // One row is `zoom` position ticks of `wait` ms. A speed tick is about 20 ms; the BPM carries the exact row length.
+  const rowMs = Math.max(1, m.zoom * m.wait);
+  const speed = Math.max(1, Math.round(rowMs / 20));
   const baseName = songNameFromFilename(filename);
   return {
     name: `${baseName} [Organya]`,
@@ -148,9 +151,8 @@ function buildGridSong(m: OrganyaModule, buffer: ArrayBuffer, filename: string):
     songLength: positions.length,
     restartPosition: 0,
     numChannels: m.channels,
-    // One row is `zoom` position ticks of `wait` ms; at 125 BPM a speed of 1 is 20 ms.
-    initialSpeed: Math.max(1, Math.round(m.zoom * m.wait / 20)),
-    initialBPM: 125,
+    initialSpeed: speed,
+    initialBPM: 2500 * speed / rowMs,
     linearPeriods: false,
     organyaFileData: buffer.slice(0),
   };

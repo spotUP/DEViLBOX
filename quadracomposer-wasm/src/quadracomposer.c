@@ -1577,3 +1577,11 @@ size_t qc_export(const QcModule* module, uint8_t* out, size_t max_size) {
     memcpy(out, module->original_data, total);
     return total;
 }
+
+int qc_get_play_pos(const QcModule* m) {
+    return m && !m->playing_info.intro_row ? m->playing_info.current_position : -1;
+}
+
+int qc_get_play_row(const QcModule* m) {
+    return m && !m->playing_info.intro_row ? m->playing_info.row_count : -1;
+}

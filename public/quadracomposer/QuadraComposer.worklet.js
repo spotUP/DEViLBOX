@@ -17,6 +17,8 @@ class QuadraComposerProcessor extends AudioWorkletProcessor {
     this.initializing = false;
     // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this._lastSongPos = -1;
+    this._lastRow = -1;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
@@ -49,7 +51,7 @@ class QuadraComposerProcessor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': if (this.previewActive && this.handle && this.module._qc_note_off) { this.module._qc_note_off(this.handle); this.previewActive = false; } this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._qc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': if (this.previewActive && this.handle && this.module._qc_note_off) { this.module._qc_note_off(this.handle); this.previewActive = false; } this.playing = true; this._lastSongPos = -1; this._lastRow = -1; this.skipLeadIn(); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._qc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._qc_select_subsong(this.handle, 0);
@@ -76,6 +78,16 @@ class QuadraComposerProcessor extends AudioWorkletProcessor {
       }
       case 'dispose': this.cleanup(); break;
     }
+  }
+
+  /**
+   * The player waits its start speed's ticks before it plays row 0; the seek target counts from row 0. So a seek runs
+   * them away first, or a start at a row plays the row before it.
+   */
+  skipLeadIn() {
+    if (!(this._outs?.seekFrames > 0) || !this.handle || !this.module?._qc_get_play_row) return;
+    // At most a second: a broken file's speed must not hang the audio thread.
+    for (let n = 0; n < sampleRate && this.module._qc_get_play_row(this.handle) < 0; n++) this.module._qc_render_multi(this.handle, ...this.chPtrs, 1);
   }
 
   async initWasm(rate, wasmBinary, jsCode) {
@@ -154,6 +166,17 @@ class QuadraComposerProcessor extends AudioWorkletProcessor {
     this.interleavedBuf = null; this.chBufs = null; this.module = null; this.initialized = false; this.playing = false; this.lastHeapBuffer = null;
   }
 
+  /** Posts the row the replayer plays when it changes; the grid follows it (NativeEngineRouting onPositionUpdate). */
+  postPosition() {
+    const row = this.module._qc_get_play_row ? this.module._qc_get_play_row(this.handle) : -1;
+    if (row < 0) return;
+    const songPos = this.module._qc_get_play_pos(this.handle);
+    if (songPos === this._lastSongPos && row === this._lastRow) return;
+    this._lastSongPos = songPos;
+    this._lastRow = row;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
   process(inputs, outputs) {
     if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.previewActive)) return true;
     const output = outputs[0];
@@ -193,6 +216,7 @@ class QuadraComposerProcessor extends AudioWorkletProcessor {
       }
     }
 
+    if (this.playing) this.postPosition();
     if (this.module._qc_has_ended(this.handle)) this.port.postMessage({ type: 'songEnd' });
     return true;
   }

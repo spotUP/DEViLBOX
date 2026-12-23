@@ -57,10 +57,11 @@ void player_voice_scope(int chan, int16_t *out256) { if (g_song) pt4_voice_scope
 
 int player_get_channels(void) { return g_song ? pt4_channels(g_song) : 0; }
 
-/* (order << 8) | row, -1 with no song */
+/* (order << 8) | row, -1 with no song or before the first row */
 int player_get_position(void) {
     int order = 0, row = 0;
     if (!g_song) return -1;
     pt4_position(g_song, &order, &row);
+    if (row < 0) return -1;
     return (order << 8) | (row & 0xff);
 }

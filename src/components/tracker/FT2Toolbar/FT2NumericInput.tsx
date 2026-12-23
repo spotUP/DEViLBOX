@@ -97,7 +97,7 @@ export const FT2NumericInput: React.FC<FT2NumericInputProps> = ({
     if (format === 'hex') {
       return val.toString(16).toUpperCase().padStart(2, '0');
     }
-    return val.toString().padStart(3, '0');
+    return Number(val.toFixed(2)).toString().padStart(3, '0');
   };
 
   // Enter type-in mode: seed the draft with the raw current value (no zero

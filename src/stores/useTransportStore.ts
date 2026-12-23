@@ -234,8 +234,9 @@ export const useTransportStore = create<TransportStore>()(
         state.bpm = Math.max(20, Math.min(999, clamped));
         // Add status message
         try {
+          const shown = Number(state.bpm.toFixed(2));
           useUIStore.getState().setStatusMessage(
-            check.ok ? `BPM ${state.bpm}` : `BPM ${state.bpm} (${check.reason})`, false, check.ok ? 1500 : 3000);
+            check.ok ? `BPM ${shown}` : `BPM ${shown} (${check.reason})`, false, check.ok ? 1500 : 3000);
         } catch {
           // Ignore errors if store is being cleaned up
         }

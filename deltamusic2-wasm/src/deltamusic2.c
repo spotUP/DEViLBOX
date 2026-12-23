@@ -1291,3 +1291,22 @@ void dm2_preview_release(Dm2Module* m) {
     if (!m) return;
     for (int i = 0; i < 4; i++) m->channels[i].hold = false;
 }
+
+// The grid has one pattern per track position of the longest track; the channels step their rows together.
+static const Dm2ChannelInfo* dm2_play_channel(const Dm2Module* m) {
+    if (!m || m->preview) return nullptr;
+    const Dm2ChannelInfo* longest = &m->channels[0];
+    for (int i = 1; i < 4; i++)
+        if (m->channels[i].track_length > longest->track_length) longest = &m->channels[i];
+    return longest->track_length > 0 && longest->current_track_position >= 0 ? longest : nullptr;
+}
+
+int dm2_get_play_pos(const Dm2Module* m) {
+    const Dm2ChannelInfo* ch = dm2_play_channel(m);
+    return ch ? ch->current_track_position : -1;
+}
+
+int dm2_get_play_row(const Dm2Module* m) {
+    const Dm2ChannelInfo* ch = dm2_play_channel(m);
+    return ch ? (ch->block_position - 1) & 0x0f : -1;   // block_position is already the next row
+}

@@ -7,7 +7,7 @@
  *   0xB0-0xCF: instrument change + retrigger (b = 0xB0 + instrIdx_0based)
  *   0xD0-0xEF: select instrument without trigger (b = 0xD0 + instrIdx_0based)
  *   0xF0-0xF8: pitch effect (b = 0xF0 + effectNum)
- *   0xFE:      loop point marker
+ *   0xFE:      pause for the running duration
  *   0xFF:      end of pattern block
  *
  * The parser decodes these into sparse NoteEvents placed at specific rows.

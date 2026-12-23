@@ -39,7 +39,7 @@ describe('PiyoPiyo', () => {
   });
 
   it('tempo: the smallest speed that keeps the BPM in range', () => {
-    expect(piyoPiyoTempo(120)).toEqual({ speed: 2, bpm: 42 });
-    expect(piyoPiyoTempo(40)).toEqual({ speed: 1, bpm: 63 });
+    expect(piyoPiyoTempo(120)).toEqual({ speed: 2, bpm: 5000 / 120 });
+    expect(piyoPiyoTempo(40)).toEqual({ speed: 1, bpm: 62.5 });
   });
 });

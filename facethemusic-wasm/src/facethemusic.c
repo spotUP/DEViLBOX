@@ -176,6 +176,7 @@ typedef struct FtmGlobalInfo {
     bool do_pat_loop;
     uint16_t speed_counter;
     uint16_t current_row;
+    int32_t shown_row;           // the row whose notes play now (current_row is the next one), -1 before the first
     int16_t detune_values[4];
 } FtmGlobalInfo;
 
@@ -892,6 +893,7 @@ static void ftm_take_next_row(FtmModule* m) {
         pi->do_pat_loop = false;
         pi->current_row = pi->pat_loop_start_row;
     } else {
+        pi->shown_row = pi->current_row;
         for (int i = 0; i < 8; i++)
             if (m->channel_mapping[i] != -1)
                 ftm_handle_row(m, &m->voices[i]);
@@ -1123,6 +1125,7 @@ static void ftm_initialize_sound(FtmModule* m, uint16_t start_row, uint16_t end_
     pi->speed = m->start_speed;
     pi->speed_counter = 1;
     pi->current_row = start_row;
+    pi->shown_row = -1;
 
     for (int i = 0; i < 8; i++) {
         FtmVoiceInfo* v = &m->voices[i];
@@ -1160,6 +1163,7 @@ static void ftm_initialize_sound(FtmModule* m, uint16_t start_row, uint16_t end_
         memset(&m->channels[i], 0, sizeof(FtmChannel));
 
     ftm_set_cia_tempo(m, m->start_cia);
+    m->tick_accumulator = m->ticks_per_frame; // the first tick, and row 0 with it, plays on frame 0
     m->has_ended = false;
 }
 
@@ -1557,4 +1561,12 @@ int ftm_key(FtmModule* m, int instrument, int period) {
     v->note_index = (uint16_t)(idx * 2);
     ftm_setup_voice_hardware(m, 0);
     return ftm_periods[idx];
+}
+
+int ftm_get_play_pos(const FtmModule* m) {
+    return m && m->playing_info.shown_row >= 0 ? m->playing_info.shown_row / m->rows_per_measure : -1;
+}
+
+int ftm_get_play_row(const FtmModule* m) {
+    return m && m->playing_info.shown_row >= 0 ? m->playing_info.shown_row % m->rows_per_measure : -1;
 }

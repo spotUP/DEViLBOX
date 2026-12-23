@@ -9,6 +9,7 @@
 
 import { decodePiyoPiyoModule, piyoPiyoTrackMask } from '@/lib/import/formats/piyoPiyoGrid';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -19,6 +20,7 @@ import {
 const DRUM_NAMES = ['bass1', 'bass2', 'snare', 'hat1', 'hat2', 'cymbal'] as const;
 
 export class PiyoPiyoEngine extends WASMSingletonBase {
+  private readonly _positions = new PositionCallbacks();
   private static instance: PiyoPiyoEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
   private static drums: Record<string, ArrayBuffer> | null = null;
@@ -75,6 +77,9 @@ export class PiyoPiyoEngine extends WASMSingletonBase {
           this.settleModuleLoad();
           console.log(`[PiyoPiyoEngine] loaded: ${data.records} records, ${data.waitMs} ms each`);
           break;
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[PiyoPiyoEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -124,7 +129,11 @@ export class PiyoPiyoEngine extends WASMSingletonBase {
     this.sendMuteMask();
   }
 
+  /** The row and song-order index the replayer is on, as the grid shows them. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (PiyoPiyoEngine.instance === this) PiyoPiyoEngine.instance = null;
   }

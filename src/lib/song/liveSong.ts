@@ -103,6 +103,7 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     // The grid's UADE clock and the subsong played: the playhead follow and the row preview read them from the song.
     uadeFirstTick: fmt.uadeFirstTick ?? undefined,
     uadeLoopRows: fmt.uadeLoopRows ?? undefined,
+    playedPositions: fmt.playedPositions ?? undefined,
     uadePlayerTickGrid: fmt.uadePlayerTickGrid || undefined,
     uadePassTicks: fmt.uadePassTicks ?? undefined,
     // The David Whittaker row clock: the engine's load args read it from the song (wasmEngineRegistry getLoadArgs).

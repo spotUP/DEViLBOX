@@ -44,6 +44,18 @@ describe('Face The Music edit -> export -> import', () => {
     expect(Array.from(encodeFtmEventStream(rows, 2))).toEqual([0xF0, 2, 0x00, 2, 0x00, 4]);
   });
 
+  it('an exported song is not silent: every channel is on in the file, except the muted one', async () => {
+    const { song } = load('public/data/songs/face-the-music/rock.ftm');
+    expect(song.patterns[0].channels.map((c) => c.muted)).toEqual(Array(8).fill(false));
+    const scratch: TrackerSong = { ...song, faceTheMusicFileData: undefined };
+    const write = async () => new Uint8Array(await (await exportFaceTheMusic(scratch)).data.arrayBuffer());
+    expect((await write())[11]).toBe(0xFF);
+    song.patterns[song.songPositions[0]].channels[3].muted = true;
+    const bytes = await write();
+    expect(bytes[11]).toBe(0xF7);
+    expect(parseFaceTheMusicFile(bytes, 'back.ftm')!.patterns[0].channels.map((c) => c.muted)).toEqual([false, false, false, true, false, false, false, false]);
+  });
+
   for (const rel of ['public/data/songs/face-the-music/rock.ftm', 'public/data/songs/face-the-music/staticoscillations.ftm']) {
     it(`${rel.split('/').pop()}: re-imports as the edited grid`, async () => {
       const { file, song } = load(rel);

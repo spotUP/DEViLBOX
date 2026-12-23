@@ -35,6 +35,7 @@ import { parseDigitalMugicianFile } from '@/lib/import/formats/DigitalMugicianPa
 import { parseSoundMonFile } from '@/lib/import/formats/SoundMonParser';
 import { parseFCFile } from '@/lib/import/formats/FCParser';
 import { parseSidMon2File } from '@/lib/import/formats/SidMon2Parser';
+import { parseOktalyzerFile } from '@/lib/import/formats/OktalyzerParser';
 import { parseSoundFactoryFile } from '@/lib/import/formats/SoundFactoryParser';
 import { parseBenDaglishFile } from '@/lib/import/formats/BenDaglishParser';
 import { BD_FX } from '@/lib/import/formats/benDaglishEffectGlyphs';
@@ -117,6 +118,9 @@ const CASES: Case[] = [
   { name: 'Digital Mugician (believe.dmu)', dir: 'digmug', stem: 'DigMug', file: 'public/data/songs/digital-mugician/believe.dmu',
     transform: emscriptenTransform, voices: 4, gridClock: false,
     parse: (b) => parseDigitalMugicianFile(ab(b), 'believe.dmu') },
+  { name: 'Oktalyzer (45.okta)', dir: 'oktalyzer', stem: 'Oktalyzer', file: 'public/data/songs/oktalyzer/45.okta',
+    transform: emscriptenTransform, voices: 8, gridClock: false, breaks: true,
+    parse: (b) => parseOktalyzerFile(ab(b), '45.okta') },
   // Sound Factory: the grid is a fixed row clock (initialSpeed ticks a row, passed as rowStep); off-step notes carry a delay effect. im maien is only 2 order
   // positions on that clock, too short for the walk, so goldrunner (long) stands in.
   { name: 'Sound Factory (goldrunner.psf)', dir: 'soundfactory', stem: 'SoundFactory2', file: 'public/data/songs/soundfactory/goldrunner.psf',
@@ -261,6 +265,7 @@ describe('every position-reporting replayer engine is wirable by NativeEngineRou
     ['FutureComposerReplayer', () => import('@/engine/futurecomposer/FutureComposerEngine').then((m) => m.FutureComposerEngine)],
     ['SidMon2', () => import('@/engine/sidmon2/Sd2Engine').then((m) => m.Sd2Engine)],
     ['SoundFactory2Replayer', () => import('@/engine/soundfactory/SoundFactory2Engine').then((m) => m.SoundFactory2Engine)],
+    ['OktalyzerReplayer', () => import('@/engine/oktalyzer/OktalyzerEngine').then((m) => m.OktalyzerEngine)],
     ['BenDaglish', () => import('@/engine/bd/BdEngine').then((m) => m.BdEngine)],
   ])('%s has onPositionUpdate', async (_key, load) => {
     const Engine = await load();

@@ -114,6 +114,10 @@ uint32_t aon_song_get_scope_data(AonSong* song, int channel, float* buffer, uint
 /** Cumulative note starts of a channel since aon_song_start (the replayer's own trigger count). */
 uint32_t aon_song_get_note_starts(const AonSong* song, int channel);
 
+/** The song position and row whose notes play now, -1 before the first row. */
+int aon_song_get_play_pos(const AonSong* song);
+int aon_song_get_play_row(const AonSong* song);
+
 #ifdef __cplusplus
 }
 #endif

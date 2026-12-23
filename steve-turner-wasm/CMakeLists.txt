@@ -33,6 +33,7 @@ if(EMSCRIPTEN)
         "_player_get_num_instruments"
         "_player_get_instrument_param" "_player_set_instrument_param"
         "_player_note_on" "_player_note_off"
+        "_player_get_play_pos" "_player_get_play_row"
     )
     string(JOIN "," EXPORT_STR ${EXPORTED_FUNCTIONS})
     target_link_options(${OUTPUT_NAME} PRIVATE

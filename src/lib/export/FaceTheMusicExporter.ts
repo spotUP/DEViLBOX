@@ -10,9 +10,9 @@
  *     version(u8)     3
  *     numSamples(u8)  0-63
  *     numMeasures(u16BE)
- *     tempo(u16BE)    BPM → tempo = round(1777517.482 / BPM)
+ *     tempo(u16BE)    BPM → tempo = round(FTM_TEMPO_CLOCK / BPM)
  *     tonality(u8)    0
- *     muteStatus(u8)  bitmask
+ *     muteStatus(u8)  bitmask, bit N set = channel N is played
  *     globalVolume(u8) 0-63
  *     flags(u8)       0x01 = embedded samples
  *     ticksPerRow(u8)
@@ -38,7 +38,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { EMPTY_CELL, type TrackerCell } from '@/types';
 import { encodeFtmEventStream } from '@/engine/uade/encoders/FaceTheMusicEncoder';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
-import { parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
+import { FTM_TEMPO_CLOCK, parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
 import { exportLoopPoints } from './exportLoopPoints';
 
 // -- Constants ---------------------------------------------------------------
@@ -246,20 +246,20 @@ export async function exportFaceTheMusic(
 
   const numMeasures = song.songPositions.length;
   const initialBPM = song.initialBPM ?? 125;
-  const tempo = Math.round(1777517.482 / initialBPM);
+  const tempo = Math.round(FTM_TEMPO_CLOCK / initialBPM);
   const clampedTempo = Math.max(0x1000, Math.min(0x4FFF, tempo));
 
   const ticksPerRow = Math.max(1, Math.min(24, song.initialSpeed ?? 6));
   const rowsPerMeasure = Math.floor(96 / ticksPerRow);
 
   // Derive mute status from first pattern's channel mute flags
-  let muteStatus = 0;
+  let muteStatus = 0xFF; // a set bit is a channel the player runs
   if (song.patterns.length > 0) {
     const firstPat = song.patterns[song.songPositions[0] ?? 0];
     if (firstPat) {
       for (let ch = 0; ch < NUM_CHANNELS; ch++) {
         if (firstPat.channels[ch]?.muted) {
-          muteStatus |= (1 << ch);
+          muteStatus &= ~(1 << ch);
         }
       }
     }

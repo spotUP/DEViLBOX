@@ -45,3 +45,6 @@ int  st_preview_active(void);
 /* Cumulative note starts of a song voice (trigger_note), restarting at 0 on load / subsong change. */
 uint32_t st_get_note_starts(int voice);
 void st_reset_note_starts(void);
+/* The block (one per order step) and the row in it that plays now, -1 when no voice plays. */
+int st_get_play_pos(void);
+int st_get_play_row(void);

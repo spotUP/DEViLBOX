@@ -31,6 +31,8 @@ class ArtOfNoiseProcessor extends AudioWorkletProcessor {
       replay: ['stop', 'setSubsong', 'setChannelGain', 'setMuteMask', 'setInstrumentParam'],
     });
 
+    this._lastSongPos = -1;
+    this._lastRow = -1;
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
@@ -83,6 +85,8 @@ class ArtOfNoiseProcessor extends AudioWorkletProcessor {
             if (ok) {
               this.framesPlayed = 0;
               this.subsong = 0;
+              this._lastSongPos = -1;
+              this._lastRow = -1;
               this.applyMuteMask();
               this.port.postMessage({ type: 'moduleLoaded' });
             } else {
@@ -303,6 +307,17 @@ class ArtOfNoiseProcessor extends AudioWorkletProcessor {
     return true;
   }
 
+  /** Posts the row the replayer plays when it changes; the grid follows it (NativeEngineRouting onPositionUpdate). */
+  postPosition() {
+    const row = this.module._player_get_play_row ? this.module._player_get_play_row() : -1;
+    if (row < 0) return;
+    const songPos = this.module._player_get_play_pos();
+    if (songPos === this._lastSongPos && row === this._lastRow) return;
+    this._lastSongPos = songPos;
+    this._lastRow = row;
+    this.port.postMessage({ type: 'position', songPos, row });
+  }
+
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
     this.songSwap.step();
@@ -324,6 +339,7 @@ class ArtOfNoiseProcessor extends AudioWorkletProcessor {
             outputL[i] = this.interleavedBuf[i * 2];
             outputR[i] = this.interleavedBuf[i * 2 + 1];
           }
+          this.postPosition();
         }
       }
     }

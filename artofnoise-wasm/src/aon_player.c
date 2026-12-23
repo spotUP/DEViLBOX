@@ -425,6 +425,7 @@ struct AonSong {
     AonGlobalState global;
     AonVoice voices[AON_MAX_CHANNELS];
     uint32_t note_starts[AON_MAX_CHANNELS]; // cumulative note starts per channel since aon_song_start
+    int play_pos, play_row; // the position and row whose notes play now, -1 before the first row
     AonMixerChannel mixer[AON_MAX_CHANNELS];
 
     // Configuration
@@ -767,6 +768,7 @@ static bool aon_load(AonSong* song, const u8* data, u32 size) {
 static void aon_init_playback(AonSong* song, u8 start_position) {
     memset(&song->global, 0, sizeof(song->global));
     memset(song->note_starts, 0, sizeof(song->note_starts));
+    song->play_pos = song->play_row = -1;
     song->global.tempo = 125;
     song->global.speed = 6;
     song->global.position = start_position;
@@ -1349,6 +1351,8 @@ static void play_new_step(AonSong* song) {
                 g->current_pattern = 0;
             }
             AonPattern* pattern = &song->patterns[g->current_pattern];
+            song->play_pos = g->position;
+            song->play_row = g->pat_cnt;
             for (int i = 0; i < song->num_channels; i++) {
                 get_da_channel(song, &pattern->cells[g->pat_cnt][i], &song->voices[i]);
             }
@@ -2374,3 +2378,6 @@ uint32_t aon_song_get_note_starts(const AonSong* song, int channel) {
     if (!song || channel < 0 || channel >= AON_MAX_CHANNELS) return 0;
     return song->note_starts[channel];
 }
+
+int aon_song_get_play_pos(const AonSong* song) { return song ? song->play_pos : -1; }
+int aon_song_get_play_row(const AonSong* song) { return song ? song->play_row : -1; }

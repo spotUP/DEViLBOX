@@ -6,6 +6,7 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import {
   WASMSingletonBase,
@@ -17,6 +18,7 @@ import {
 const meterFeed = new ChannelMeterFeed();
 
 export class SteveTurnerEngine extends WASMSingletonBase {
+  private readonly _positions = new PositionCallbacks();
   private static instance: SteveTurnerEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
@@ -102,6 +104,9 @@ export class SteveTurnerEngine extends WASMSingletonBase {
           break;
         }
 
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[SteveTurnerEngine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -211,7 +216,11 @@ export class SteveTurnerEngine extends WASMSingletonBase {
     this.workletNode.port.postMessage({ type: 'setMuteMask', mask });
   }
 
+  /** The row and song-order index the replayer is on, as the grid shows them. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (SteveTurnerEngine.instance === this) {
       SteveTurnerEngine.instance = null;

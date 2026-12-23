@@ -18,6 +18,8 @@ class OktalyzerProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this._lastSongPos = -1;
+    this._lastRow = -1;
     // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
@@ -51,7 +53,7 @@ class OktalyzerProcessor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._okt_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], this.chPtrs[4], this.chPtrs[5], this.chPtrs[6], this.chPtrs[7], n), this.bufferSize); break;
+      case 'play': this.playing = true; this._lastSongPos = -1; this._lastRow = -1; this.skipLeadIn(); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._okt_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], this.chPtrs[4], this.chPtrs[5], this.chPtrs[6], this.chPtrs[7], n), this.bufferSize); break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._okt_select_subsong(this.handle, 0);
@@ -62,6 +64,16 @@ class OktalyzerProcessor extends AudioWorkletProcessor {
       case 'setChannelMask': if (this.handle) this.module._okt_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._okt_set_cell) {          this.module._okt_set_cell(this.handle, data.index, data.row, data.channel, data.note, data.instrument, data.effect, data.effectArg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._okt_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._okt_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'getInstrumentParam': {        if (this.handle && this.module._okt_get_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          var val = this.module._okt_get_instrument_param(this.handle, data.inst, pPtr);          this.module._free(pPtr);          this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: val });        }        break;      }      case 'dispose': this.cleanup(); break;
     }
+  }
+
+  /**
+   * The player waits its first row's ticks before it plays row 0; a seek target counts from row 0. Render those frames
+   * away first, or a start at a row plays the row before it.
+   */
+  skipLeadIn() {
+    if (!(this._outs?.seekFrames > 0) || !this.handle || !this.module?._okt_get_play_row) return;
+    // At most a second: a broken file's speed word must not hang the audio thread.
+    for (let n = 0; n < sampleRate && this.module._okt_get_play_row(this.handle) < 0; n++) this.module._okt_render_multi(this.handle, ...this.chPtrs, 1);
   }
 
   async initWasm(rate, wasmBinary, jsCode) {
@@ -178,6 +190,16 @@ class OktalyzerProcessor extends AudioWorkletProcessor {
       }
     }
 
+    // Playhead: the order position and row the music is on, posted when they change (the
+    // engine's onPositionUpdate; the grid is songPositions x rows).
+    const playRow = this.module._okt_get_play_row ? this.module._okt_get_play_row(this.handle) : -1;
+    if (playRow >= 0) {
+      const songPos = this.module._okt_get_play_pos(this.handle);
+      if (songPos !== this._lastSongPos || playRow !== this._lastRow) {
+        this._lastSongPos = songPos; this._lastRow = playRow;
+        this.port.postMessage({ type: 'position', songPos, row: playRow });
+      }
+    }
     if (this.module._okt_has_ended(this.handle)) this.port.postMessage({ type: 'songEnd' });
     return true;
   }

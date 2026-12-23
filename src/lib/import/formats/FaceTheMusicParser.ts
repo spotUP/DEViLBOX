@@ -11,9 +11,9 @@
  *     version(u8)     must be 3
  *     numSamples(u8)  0-63
  *     numMeasures(u16BE)
- *     tempo(u16BE)    default 14209 ≈ 125 BPM; BPM = 1777517.482 / tempo
+ *     tempo(u16BE)    default 14209 ≈ 125 BPM; BPM = FTM_TEMPO_CLOCK / tempo
  *     tonality(u8)    0-11
- *     muteStatus(u8)  bitmask, bit N = channel N muted
+ *     muteStatus(u8)  bitmask, bit N set = channel N is played, clear = muted (FaceTheMusicWorker.cs InitPlayer)
  *     globalVolume(u8) 0-63
  *     flags(u8)       bit 0 = module (embedded samples), bit 1 = LED filter
  *     ticksPerRow(u8)  1-24
@@ -139,6 +139,46 @@ export function isFaceTheMusicFormat(bytes: Uint8Array): boolean {
 
 // ── Main parser ────────────────────────────────────────────────────────────────
 
+/** The player's tick is a CIA timer of `tempo` counts at 709379 Hz; a BPM is 2.5 ticks a second. */
+export const FTM_TEMPO_CLOCK = 2.5 * 709379;
+
+interface FtmLoopCommand { row: number; line: number; arg: number }
+
+/**
+ * The measures in the order the player plays them, or undefined when no loop moves it: ftm_parse_track_effect and
+ * ftm_take_next_row (facethemusic.c) on the loop commands alone. A command with a count starts a loop at its measure;
+ * one with count 0 ends it, and the player goes back once the measure is over. `commands` is in voice order.
+ */
+function ftmPlayedMeasures(commands: FtmLoopCommand[], numMeasures: number, rowsPerMeasure: number): number[] | undefined {
+  if (commands.length === 0) return undefined;
+  const atRow = new Map<number, FtmLoopCommand[]>();
+  for (const c of commands) atRow.set(c.row, [...(atRow.get(c.row) ?? []), c]);
+  const stack: Array<{ line: number; start: number; count: number; endless: boolean }> = [];
+  const played: number[] = [];
+  let stopRow = 0, startRow = 0, endless = false;
+  // 65536 measures: hours of music; a file of nested loops must not hang the import.
+  for (let row = 0; row < numMeasures * rowsPerMeasure && played.length < 0x10000;) {
+    const measure = Math.floor(row / rowsPerMeasure);
+    if (row % rowsPerMeasure === 0) {
+      if (endless) break;
+      played.push(measure);
+    }
+    for (const { line, arg } of atRow.get(row) ?? []) {
+      const top = stack[stack.length - 1];
+      if (arg > 0) {
+        if (stopRow !== 0) { if (top?.line === line) stopRow = 0; }
+        else if (stack.length < 16) stack.push({ line, start: measure * rowsPerMeasure, count: arg - 1, endless: arg === 63 });
+      } else if (top && stopRow === 0) {
+        if (top.endless) endless = true;
+        if (--top.count < 0) stack.pop();
+        else { stopRow = (measure + 1) * rowsPerMeasure; startRow = top.start; }
+      }
+    }
+    row = ++row === stopRow ? startRow : row;
+  }
+  return played.length === numMeasures && played.every((m, i) => m === i) ? undefined : played;
+}
+
 /**
  * Parse a Face The Music (.ftm) file into a TrackerSong.
  * Returns null if the file does not match the format.
@@ -164,8 +204,7 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
 
   const moduleWithSamples = !!(flags & 0x01);
 
-  // BPM from tempo: BPM = 1777517.482 / tempo (per Load_ftm.cpp)
-  const initialBPM = Math.round(1777517.482 / tempo);
+  const initialBPM = FTM_TEMPO_CLOCK / tempo; // not rounded: at 125 against 124.8 the grid drifts off the player
 
   // ── Sample headers ─────────────────────────────────────────────────────────
   const sampleNames: string[] = [];
@@ -206,6 +245,7 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
   const channelStreamAddrs: number[] = [];
   const channelStreamSizes: number[] = [];
   const channelDefaultSpacings: number[] = [];
+  const loopCommands: FtmLoopCommand[] = [];
 
   // Read each channel's event stream and place events into the grid.
   for (let chn = 0; chn < NUM_CHANNELS; chn++) {
@@ -222,6 +262,7 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
     channelStreamSizes.push(chunkSize);
 
     if (pos + chunkSize > bytes.byteLength) return null;
+    const chunkStart = pos;
     const chunkEnd = pos + chunkSize;
 
     // PlayFTM's track walk ($bee/$ed0): the first event sits on row 0 unless a
@@ -275,8 +316,8 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
           cell.eff    = param;
           break;
         case 0xE0:
-          // Loop point — skip (handled by OpenMPT's pattern loop expansion;
-          // we don't replicate that here)
+          // Loop point: not a cell effect; the measures it repeats are in playedPositions (a set bit is a voice the player runs)
+          if (muteStatus & (1 << chn)) loopCommands.push({ row: eventRow, line: (pos - 2 - chunkStart) / 2, arg: param });
           break;
         default: {
           // High nibble 1-9: set channel volume (1-9, scaled 0..64) + instrument
@@ -424,7 +465,7 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
       return {
         id:           `channel-${ch}`,
         name:         `Channel ${ch + 1}`,
-        muted:        !!(muteStatus & (1 << ch)),
+        muted:        !(muteStatus & (1 << ch)),
         solo:         false,
         collapsed:    false,
         volume:       100,
@@ -536,6 +577,7 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
     instruments,
     songPositions,
     songLength:      songPositions.length,
+    playedPositions: ftmPlayedMeasures(loopCommands, numMeasures, rowsPerMeasure),
     restartPosition: 0,
     numChannels:     NUM_CHANNELS,
     initialSpeed:    ticksPerRow,

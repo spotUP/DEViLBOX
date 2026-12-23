@@ -45,6 +45,10 @@ size_t qc_export(const QcModule* module, uint8_t* out, size_t max_size);
 void qc_note_on(QcModule* module, int instrument, int period, int velocity);
 void qc_note_off(QcModule* module);
 
+// The song position and row whose notes play now, -1 until the start speed's ticks have passed
+int qc_get_play_pos(const QcModule* module);
+int qc_get_play_row(const QcModule* module);
+
 
 #ifdef __cplusplus
 }

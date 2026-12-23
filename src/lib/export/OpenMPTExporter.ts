@@ -124,7 +124,7 @@ export async function exportWithOpenMPT(
   try {
     // Set speed/tempo
     await osl.setInitialSpeed(options.initialSpeed ?? 6);
-    await osl.setInitialTempo(options.initialBPM ?? 125);
+    await osl.setInitialTempo(Math.round(options.initialBPM ?? 125));
 
     // Write pattern data. Cells are named by their song's own format.
     const cellFormat = patterns[0]?.importMetadata?.sourceFormat;

@@ -13,7 +13,7 @@ import { breakRow, flowRules } from '@/lib/tracker/flowRules';
 import type { PlayedRows } from '@/lib/tracker/tickGridPosition';
 
 /** What the walk reads of a song. */
-export type WalkedSong = Pick<TrackerSong, 'format' | 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'> & Partial<Pick<TrackerSong, 'uadePatternLayout'>>;
+export type WalkedSong = Pick<TrackerSong, 'format' | 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'> & Partial<Pick<TrackerSong, 'uadePatternLayout' | 'playedPositions'>>;
 
 /** Seconds per row from speed and BPM, as the replayer does it (speed ticks of 2.5/BPM s). */
 export function rowSeconds(speed: number, bpm: number): number {
@@ -92,6 +92,9 @@ export function timeOrderPositions(
   let t = 0;
   const length = Math.max(0, Math.min(song.songLength || song.songPositions.length, song.songPositions.length));
   const visited = new Set<string>();
+  // The player's own loops, as long as the order still has the positions they name.
+  const played = song.playedPositions?.every((p) => p < length) ? song.playedPositions : undefined;
+  let playedIndex = played?.indexOf(opts.startPos ?? 0) ?? -1;
   let pos = opts.startPos ?? 0;
   let startRow = 0;
   let stop = false;
@@ -112,7 +115,7 @@ export function timeOrderPositions(
   while (!stop && pos < length) {
     const key = `${pos}:${startRow}`;
     if (!loopPass) {
-      if (visited.has(key)) { songLoop = { pos, row: startRow }; break; }
+      if (playedIndex < 0 && visited.has(key)) { songLoop = { pos, row: startRow }; break; }
       if (opts.stopAt?.has(pos)) break;
       visited.add(key);
       loopStart = [];
@@ -125,7 +128,7 @@ export function timeOrderPositions(
     const start = t;
     const times: number[] = [];
     const ticks: number[] = [];
-    let nextPos = pos + 1;
+    let nextPos = playedIndex >= 0 ? played![playedIndex + 1] ?? length : pos + 1;
     let nextRow = 0;
     let loopTo: number | null = null;
     for (let r = startRow; r < rows; r++) {
@@ -190,6 +193,7 @@ export function timeOrderPositions(
       continue;
     }
     loopPass = false;
+    if (playedIndex >= 0) playedIndex++;
     pos = nextPos;
     startRow = nextRow;
   }

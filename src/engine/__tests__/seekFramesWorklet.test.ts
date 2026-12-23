@@ -68,18 +68,19 @@ const SONGS = resolve(ROOT, 'public/data/songs');
 /**
  * load: the engine's load message; play: the message its play() posts; startsAtLoad: the song renders from load
  * (the worklet subtracts frames already played), so a few blocks run before the seek; noReplay: 'stop' unloads (or, for JamCracker, keeps the position of) the
- * song, so a second play has nothing to start from the top.
+ * song, so a second play has nothing to start from the top; leadIn: frames the player waits before row 0, which the
+ * worklet adds to a seek (the target counts from row 0).
  */
 type SeekCase = {
   name: string; dir: string; file: string; js: string; song: string;
-  load?: (ab: ArrayBuffer) => object; play?: string; startsAtLoad?: boolean; noReplay?: boolean;
+  load?: (ab: ArrayBuffer) => object; play?: string; startsAtLoad?: boolean; noReplay?: boolean; leadIn?: number;
 };
 const CASES: SeekCase[] = [
   { name: 'DeltaMusic2', dir: 'deltamusic2', file: 'DeltaMusic2', js: 'DeltaMusic2', song: 'anthrox_intro.dm2' },
   { name: 'SoundFx', dir: 'soundfx', file: 'SoundFx', js: 'SoundFx', song: 'operation_stealth.sfx' },
   { name: 'Voices8', dir: 'voices8', file: 'Voices8', js: 'Voices8', song: 'Demo-SongI' },
   { name: 'Monotone', dir: 'monotone', file: 'Monotone', js: 'Monotone', song: resolve(ROOT, 'src/lib/import/__tests__/fixtures/monotone/SWINGIN1.MON') },
-  { name: 'ProTracker4', dir: 'protracker4', file: 'ProTracker4', js: 'ProTracker4', song: `${ROOT}/public/data/songs/mod/libpt4-pt4x_40.mod`, startsAtLoad: true },
+  { name: 'ProTracker4', dir: 'protracker4', file: 'ProTracker4', js: 'ProTracker4', song: `${ROOT}/public/data/songs/mod/libpt4-pt4x_40.mod`, startsAtLoad: true, leadIn: 4799 }, // 5 ticks at 125 BPM on the Amiga clock (709379 Hz / 14187): 4799.8 frames, so row 0 starts on frame 4799
   { name: 'JamCracker', dir: 'jamcracker', file: 'JamCracker', js: 'JamCracker', song: `${SONGS}/jamcracker/analogue_vibes.jam`, load: (buffer) => ({ type: 'loadTune', buffer }), noReplay: true },
   { name: 'SidMon2', dir: 'sidmon2', file: 'Sd2', js: 'Sd2', song: `${SONGS}/sidmon-2/bruno_time.sid2`, startsAtLoad: true, noReplay: true },
   { name: 'SidMon1Replayer', dir: 'sidmon1', file: 'SidMon1Replayer', js: 'SidMon1Replayer', song: `${SONGS}/sidmon-1/anarchy.sid1`, play: 'resume', startsAtLoad: true, noReplay: true },
@@ -102,7 +103,7 @@ describe('seekFrames then play on a real worklet', () => {
       const seeked = await makeProc(c.dir, c.file, c.js, data, c.load);
       // A song that plays from load has rendered a few quanta before the start seam's seekFrames arrives.
       if (c.startsAtLoad) for (let i = 0; i < 3; i++) block(seeked);
-      await seeked.handleMessage({ type: 'seekFrames', frame: target * BLOCK });
+      await seeked.handleMessage({ type: 'seekFrames', frame: target * BLOCK - (c.leadIn ?? 0) });
       await seeked.handleMessage(play);
       const first = block(seeked);
 

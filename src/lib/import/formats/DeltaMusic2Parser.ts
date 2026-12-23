@@ -68,7 +68,7 @@ function s8(v: number): number {
 /** The grid's XM view of a DM2 effect (SetVolume lands in the volume column). One place; effectPatches is its inverse. */
 function dm2EffectToGrid(effect: number, arg: number, arpeggios: ArrayLike<number>[]): { effTyp: number; eff: number; volume: number } {
   switch (effect) {
-    case 0x01: return { effTyp: 0x0F, eff: Math.max(1, arg & 0x0f), volume: 0 }; // SetSpeed
+    case 0x01: return { effTyp: 0x0F, eff: (arg & 0x0f) + 1, volume: 0 }; // SetSpeed: the player counts down past 0, so a row lasts speed + 1 ticks
     case 0x03: return { effTyp: 0x01, eff: arg & 0xff, volume: 0 }; // bend up
     case 0x04: return { effTyp: 0x02, eff: arg & 0xff, volume: 0 }; // bend down
     case 0x05: return { effTyp: 0x03, eff: arg, volume: 0 }; // tone portamento
@@ -87,7 +87,7 @@ function dm2EffectToGrid(effect: number, arg: number, arpeggios: ArrayLike<numbe
 function gridEffectToDm2(effTyp: number, eff: number, volume: number, arpeggios: ArrayLike<number>[]): [number, number] | null {
   if (volume >= 0x10 && volume <= 0x50) return [0x06, Math.min(63, Math.round((volume - 0x10) / 64 * 63))];
   if (effTyp === 0 && eff === 0) return [0, 0];
-  if (effTyp === 0x0F) return [0x01, eff & 0x0f];
+  if (effTyp === 0x0F) return [0x01, Math.max(0, Math.min(15, eff - 1))];
   if (effTyp === 0x01) return [0x03, eff];
   if (effTyp === 0x02) return [0x04, eff];
   if (effTyp === 0x03) return [0x05, eff];
@@ -163,7 +163,8 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
 
   // ── Start speed (int8 at 0xBBB) ───────────────────────────────────────
   const startSpeed = s8(bytes[0xBBB]);
-  const speed = Math.max(1, Math.min(15, startSpeed > 0 ? startSpeed : 3));
+  // The player's tick counts from the speed down past 0 (deltamusic2.c), so a row lasts speed + 1 ticks and 0 is a speed.
+  const speed = Math.min(15, startSpeed >= 0 ? startSpeed : 3) + 1;
 
   // ── Arpeggios (64 × 16 signed bytes at 0xBCA) ─────────────────────────
   const arpeggios: Int8Array[] = [];

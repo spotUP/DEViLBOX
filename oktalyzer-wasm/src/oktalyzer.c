@@ -1192,6 +1192,15 @@ void okt_set_channel_mask(OktModule* module, uint32_t mask) {
         module->mix_channels[i].muted = ((mask >> i) & 1) == 0;
 }
 
+/* The order position and pattern row being played; -1 until the first row starts (speed ticks into the song). */
+int okt_get_play_pos(const OktModule* module) {
+    return module && module->patt_pos >= 0 ? module->song_pos : -1;
+}
+
+int okt_get_play_row(const OktModule* module) {
+    return module ? module->patt_pos : -1;
+}
+
 bool okt_has_ended(const OktModule* module) {
     if (!module) return true;
     return module->has_ended;

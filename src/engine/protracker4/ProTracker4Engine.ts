@@ -4,6 +4,7 @@
  * swapped in while the song plays (swapModule).
  */
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -14,6 +15,7 @@ import { ChannelMeterFeed } from '@engine/tone/channelMeterFeed';
 import { useOscilloscopeStore } from '@/stores/useOscilloscopeStore';
 
 export class ProTracker4Engine extends WASMSingletonBase {
+  private readonly _positions = new PositionCallbacks();
   private static instance: ProTracker4Engine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
@@ -65,6 +67,9 @@ export class ProTracker4Engine extends WASMSingletonBase {
         case 'oscData':
           useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame, data.sampleRate);
           break;
+        case 'position':
+          this._positions.emit(data);
+          break;
         case 'error':
           console.error('[ProTracker4Engine]', data.message);
           this.failModuleLoad(String(data.message ?? 'module load failed'));
@@ -101,7 +106,11 @@ export class ProTracker4Engine extends WASMSingletonBase {
   /** Bit N set = channel N audible. */
   setMuteMask(mask: number): void { this.workletNode?.port.postMessage({ type: 'setMuteMask', mask }); }
 
+  /** The row and song-order index the replayer is on, as the grid shows them. */
+  onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void { return this._positions.add(cb); }
+
   override dispose(): void {
+    this._positions.clear();
     super.dispose();
     if (ProTracker4Engine.instance === this) ProTracker4Engine.instance = null;
   }

@@ -44,7 +44,7 @@
  *   0xB0-0xCF: trigger note at current pitch with instrument (byte - 0xB0)
  *   0xD0-0xEF: select instrument (byte - 0xD0), no trigger
  *   0xF0-0xF8: set pitch effect = byte - 0xF0
- *   0xFE: set loop-back point (next duration expiry resumes after this byte)
+ *   0xFE: pause for the running duration (no note), resume after this byte
  *   0xFF (or 0xF9-0xFD): end of pattern block → back to position list
  *
  * Period table (84 entries, 7 octaves × 12 semitones, index 0 = C-1 lowest):
@@ -142,6 +142,9 @@ function deriveNoteFromInstrument(buf: Uint8Array, instrOffset: number, instIdx:
 }
 
 // ── Format detection ───────────────────────────────────────────────────────
+
+/** The player's timer $1BC0 on a PAL CIA: 709379 / 7104 = 99.86 ticks a second (s_ticks_per_sec in steveturner_wrapper.c). BPM = ticks a second * 2.5. */
+const STEVE_TURNER_BPM = 99.86 * 2.5;
 
 /**
  * Return true if the buffer is a Steve Turner format module.
@@ -358,7 +361,8 @@ function decodeChannel(
           last.eff = (5 << 4) | (effectNum & 0x0f);
         }
       } else if (b === 0xfe) {
-        // Loop point marker — continue decoding
+        // Pause: the player waits the running duration here, as it does after a note.
+        row += duration;
       } else {
         blockDone = true;
       }
@@ -531,7 +535,7 @@ function buildPattern(
       originalInstrumentCount: 16,
       modData: {
         initialSpeed: _subsong.speed,
-        initialBPM: 250,
+        initialBPM: STEVE_TURNER_BPM,
       },
     },
   };
@@ -723,9 +727,7 @@ export function parseSteveTurnerFile(buffer: ArrayBuffer, filename: string): Tra
     restartPosition: 0,
     numChannels: 4,
     initialSpeed: subsongs[0]?.speed ?? 6,
-    // Steve Turner timer $1BC0 = 100Hz (2× standard 50Hz VBlank).
-    // BPM 250 gives 250*2/5 = 100 ticks/sec, matching the engine.
-    initialBPM: 250,
+    initialBPM: STEVE_TURNER_BPM,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,

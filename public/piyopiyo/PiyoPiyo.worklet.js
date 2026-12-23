@@ -85,6 +85,8 @@ class PiyoPiyoProcessor extends AudioWorkletProcessor {
     this.muteMask = 0xf;
     this.waitTimer = 0;
     this.cursor = 0;
+    this.row = -1;       // the record whose events play now (cursor is the next one)
+    this._lastRow = -1;
     this.port.onmessage = (e) => { this.handleMessage(e.data); };
   }
 
@@ -121,7 +123,7 @@ class PiyoPiyoProcessor extends AudioWorkletProcessor {
           this.port.postMessage({ type: 'error', message: String(err && err.message || err) });
         }
         break;
-      case 'play': if (this.song) this.playing = true; break;
+      case 'play': if (this.song) this.playing = true; this._lastRow = -1; break;
       case 'stop': this.playing = false; this.reset(); break;
       case 'setMuteMask': this.muteMask = d.mask; break;
       default: break;
@@ -136,6 +138,8 @@ class PiyoPiyoProcessor extends AudioWorkletProcessor {
     this.drumVolMixLow = Math.pow(10, ((((7 * s.drumVol) / 10 | 0) - 300) * 8) / 2000);
     this.waitTimer = 0;
     this.cursor = 0;
+    this.row = -1;
+    this._lastRow = -1;
   }
 
   drumSample(k) { return this.drums ? this.drums[DRUM_KEYS[k]] : null; }
@@ -146,6 +150,7 @@ class PiyoPiyoProcessor extends AudioWorkletProcessor {
     if (this.waitTimer === 0) {
       this.waitTimer = Math.floor(this.rate * s.waitMs / 1000);
       if (this.cursor < s.records) {
+        this.row = this.cursor;
         for (let t = 0; t < 3; t++) {
           const m = s.melody[t];
           this.tracks[t].doEvent(this.tracks[t].events[this.cursor], () => m.len);
@@ -223,6 +228,11 @@ class PiyoPiyoProcessor extends AudioWorkletProcessor {
       const r = Math.max(-32768, Math.min(32767, acc[1]));
       outL[i] = l / 32768;
       if (outR !== outL) outR[i] = r / 32768;
+    }
+    // The grid shows the records in 64-row patterns and follows this row (NativeEngineRouting onPositionUpdate).
+    if (this.row !== this._lastRow) {
+      this._lastRow = this.row;
+      this.port.postMessage({ type: 'position', songPos: Math.floor(this.row / 64), row: this.row % 64 });
     }
     return true;
   }

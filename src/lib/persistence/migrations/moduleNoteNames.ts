@@ -24,7 +24,7 @@ import { hashCell } from '@/lib/song/gridBaseline';
 import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument';
-import type { Pattern } from '@/types/tracker';
+import type { Pattern, TrackerCell } from '@/types/tracker';
 
 type Bytes = ArrayBuffer | Uint8Array | null | undefined;
 export interface ModuleNoteBytes {
@@ -146,6 +146,33 @@ function decodeSaved(engine: ModuleNoteBytes): SavedModule | null {
   return null;
 }
 
+/**
+ * Delta Music 2 grids saved before 2026-12-23 show the file's speed; a row lasts one tick more, which the grid shows now.
+ * Told apart as the notes are: by the cells whose speed command stands in the module. Without one the grid is left alone.
+ */
+function migrateDm2Speeds(patterns: Pattern[], song: TrackerSong, baseline?: number[][] | null): void {
+  let old = 0, named = 0;
+  const speeds: Array<{ cell: TrackerCell; pattern: number; index: number }> = [];
+  patterns.forEach((p, pi) => {
+    let index = 0;
+    p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+      const at = index++;
+      if (cell.effTyp !== 0x0f || cell.eff === 0) return;
+      speeds.push({ cell, pattern: pi, index: at });
+      const fresh = song.patterns[pi]?.channels[c]?.rows[r];
+      if (fresh?.effTyp !== 0x0f || fresh.eff < 2) return; // file speeds 0 and 1 both showed as 1
+      if (cell.eff === fresh.eff - 1) old++;
+      else if (cell.eff === fresh.eff) named++;
+    }));
+  });
+  if (old <= named) return;
+  for (const { cell, pattern, index } of speeds) {
+    const unedited = baseline?.[pattern]?.[index] === hashCell(cell);
+    cell.eff = (cell.eff & 0x0f) + 1;
+    if (unedited) baseline![pattern][index] = hashCell(cell);
+  }
+}
+
 /** Mutates its arguments. `baseline` (hashes of the unedited cells) moves along, or every note would count as an edit. */
 export function migrateModuleNoteNames(
   patterns: Pattern[], instruments: InstrumentConfig[], engine: ModuleNoteBytes, baseline?: number[][] | null,
@@ -153,6 +180,7 @@ export function migrateModuleNoteNames(
   const decoded = decodeSaved(engine);
   if (!decoded) return;
   const { song, oldNote, move } = decoded;
+  if (engine.deltaMusic2FileData) migrateDm2Speeds(patterns, song, baseline);
 
   let old = 0, named = 0;
   patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {

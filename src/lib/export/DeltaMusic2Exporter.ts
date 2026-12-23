@@ -154,7 +154,7 @@ function buildBlock(
       switch (effTyp) {
         case 0x0F: // Set speed → DM2 0x01
           dm2Eff = 0x01;
-          dm2Param = eff & 0x0F;
+          dm2Param = Math.max(0, Math.min(15, eff - 1)); // the player's row lasts speed + 1 ticks
           break;
         case 0x01: // Portamento up → DM2 0x03
           dm2Eff = 0x03;
@@ -475,7 +475,7 @@ export async function exportDeltaMusic2(
   }
 
   // Start speed at 0xBBB
-  const speed = Math.max(1, Math.min(15, song.initialSpeed ?? 3));
+  const speed = Math.max(0, Math.min(15, (song.initialSpeed ?? 4) - 1)); // the player's row lasts speed + 1 ticks
   output[START_SPEED_OFFSET] = speed & 0xFF;
 
   // ".FNL" magic at 0xBC6

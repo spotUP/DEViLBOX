@@ -49,6 +49,10 @@ void ftm_set_instrument_param(FtmModule* module, int inst, const char* param, fl
 
 size_t ftm_export(const FtmModule* module, uint8_t* out, size_t max_size);
 
+// The measure and the row in it whose notes play now, -1 before the first row
+int ftm_get_play_pos(const FtmModule* module);
+int ftm_get_play_row(const FtmModule* module);
+
 
 #ifdef __cplusplus
 }
