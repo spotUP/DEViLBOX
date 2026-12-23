@@ -7,6 +7,7 @@ import { immer } from 'zustand/middleware/immer';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { canBakeParameter } from '@/lib/export/AutomationBaker';
 import { laneMode } from '@/lib/automation/laneSteps';
+import type { PadSetup } from '@/lib/automation/padLanes';
 import type {
   AutomationCurve,
   AutomationPreset,
@@ -125,6 +126,10 @@ interface AutomationStore {
   recordMode: boolean;
   setRecordMode: (enabled: boolean) => void;
   recordPoint: (patternId: string, channelIndex: number, parameter: string, row: number, value: number) => void;
+
+  /** The effect pad's slots and Space the song's pad lanes were recorded with; null: none recorded. */
+  padSetup: PadSetup | null;
+  setPadSetup: (setup: PadSetup | null) => void;
 
   // Reset to initial state
   reset: () => void;
@@ -708,6 +713,9 @@ export const useAutomationStore = create<AutomationStore>()(
     editingLane: null,
     setEditingLane: (lane) => set((state) => { state.editingLane = lane; }),
 
+    padSetup: null,
+    setPadSetup: (setup) => set({ padSetup: setup }),
+
     // Automation recording
     recordMode: false,
 
@@ -762,6 +770,7 @@ export const useAutomationStore = create<AutomationStore>()(
         channelLanes: new Map<number, ChannelLaneState>(),
         copiedCurvePoints: null,
         editingLane: null,
+        padSetup: null,
         recordMode: false,
       }),
   }))

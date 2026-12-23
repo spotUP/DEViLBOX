@@ -23,6 +23,7 @@ import { applyWholeSongAutomation } from './wholeSongAutomation';
 import { readLaneBase } from './automation/laneBase';
 import { applyAftertouch, applyPitchWheel } from './pitchWheel';
 import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automation/performanceLanes';
+import { isPadLane } from '@/lib/automation/padLanes';
 
 /**
  * Is a live performer already driving the dub bus?
@@ -590,12 +591,11 @@ export class AutomationPlayer {
     }
   }
 
-  /** Parameters with a lane on this channel, in the playing pattern or over the whole song. */
+  /** Parameters with a lane on this channel, in the playing pattern or over the whole song. Pad lanes play in padLanePlayback. */
   private laneParameters(channelIndex: number, songRow?: number): string[] {
     const pattern = this.automationData[this.currentPattern!.id]?.[channelIndex];
     const song = songRow === undefined ? undefined : this.automationData[SONG_LANE_PATTERN_ID]?.[channelIndex];
-    if (!song) return pattern ? Object.keys(pattern) : [];
-    return [...new Set([...Object.keys(song), ...Object.keys(pattern ?? {})])];
+    return [...new Set([...Object.keys(song ?? {}), ...Object.keys(pattern ?? {})])].filter((p) => !isPadLane(p));
   }
 
   /**

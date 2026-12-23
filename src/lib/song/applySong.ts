@@ -34,6 +34,7 @@ import { getToneEngine } from '@/engine/ToneEngine';
 import { liveEngines } from '@/engine/wasm/WASMSingletonBase';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { routesThroughLibopenmpt, warmLibopenmptPlayback } from '@/engine/libopenmpt/warmLibopenmptPlayback';
+import type { PadSetup } from '@/lib/automation/padLanes';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { EffectConfig } from '@typedefs/instrument';
 import type { MixerSnapshot } from '@stores/useMixerStore';
@@ -92,6 +93,8 @@ export interface SongToApply {
 /** A saved project's state beyond the song (see savedSong.ts). */
 export interface ProjectExtras {
   automation?: AutomationCurve[];
+  /** What the song's pad lanes play; the user's own pad slots stay as they are. */
+  padSetup?: PadSetup;
   /** A project restores its own master chain; an import keeps the user's. */
   masterEffects?: EffectConfig[];
   /** The chain's preset make-up gain, dB: restored with the chain it was measured for. */
@@ -212,6 +215,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // A project's automation, and its old dubLane.events[] converted to curves
   // (one-time) - BEFORE the patterns enter the store, which freezes them.
   if (song.extras?.automation?.length) useAutomationStore.getState().loadCurves(song.extras.automation);
+  if (song.extras?.padSetup) useAutomationStore.getState().setPadSetup(song.extras.padSetup);
   if (song.extras) {
     for (const p of song.patterns) migrateDubLaneEvents(p as Parameters<typeof migrateDubLaneEvents>[0]);
   }

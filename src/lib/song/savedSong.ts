@@ -22,6 +22,7 @@ import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts
 import type { TrackerFormat, TrackerSong } from '@/engine/TrackerReplayer';
 import { decompressProject } from '@/lib/projectCompression';
 import type { SongToApply, ProjectExtras } from './applySong';
+import { readPadSetup, type PadSetup } from '@/lib/automation/padLanes';
 import type { GridBaseline } from './gridBaseline';
 import type { LauncherScene } from '@/lib/launcher/clipLauncher';
 
@@ -40,6 +41,8 @@ export interface SavedSongFields {
   automation?: AutomationCurve[] | Record<string, unknown>;
   /** SongExport: the automation curves. */
   automationCurves?: AutomationCurve[];
+  /** The effect pad's slots and Space; only in a song with pad lanes. */
+  padSetup?: PadSetup;
   masterEffects?: EffectConfig[];
   /** The master chain's preset make-up gain, dB (absent: none). */
   masterGainCompensationDb?: number;
@@ -131,6 +134,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
 
   const extras: ProjectExtras = {
     automation: curves,
+    padSetup: readPadSetup(data.padSetup) ?? undefined,
     masterEffects: data.masterEffects,
     masterGainCompensationDb: data.masterGainCompensationDb,
     grooveTemplateId: data.grooveTemplateId,

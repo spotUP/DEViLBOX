@@ -3,6 +3,7 @@
  * mode 'steps'): a line between two steps would play every step in between.
  */
 import type { WobbleLFOSync } from '@/types/instrument/tonejs';
+import { PAD_ON_LANE } from './padLanes';
 
 /** Slow to fast. A lane stores the place in this list, so songs depend on it: never reorder, insert or remove. */
 export const WOBBLE_SYNC_STEPS = [
@@ -14,6 +15,7 @@ export const WOBBLE_VOICE_STEPS: readonly string[] = Array.from({ length: 16 }, 
 const STEPPED_LANES: Readonly<Record<string, readonly string[]>> = {
   'wobblebass.lfo.sync': WOBBLE_SYNC_STEPS,
   'wobblebass.unison.voices': WOBBLE_VOICE_STEPS,
+  [PAD_ON_LANE]: ['Off', 'On'],
 };
 
 /** The step names of a lane, first step at value 0 and last at 1; null for a lane that moves freely. */

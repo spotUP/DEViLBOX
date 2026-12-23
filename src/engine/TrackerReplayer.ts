@@ -40,6 +40,7 @@ import { StereoSeparationNode } from './StereoSeparationNode';
 import { resolveTrackerNodeSeparation } from './stereoSeparationPolicy';
 // getNativeAudioNode used in audio-context utilities
 import { getAutomationPlayer } from './AutomationPlayer';
+import { playPadLanes, releasePadLanes } from './automation/padLanePlayback';
 import { playingSongRow } from '@/lib/automation/songRows';
 import { flushMasterFxLaneValues } from '@/midi/performance/parameterRouter';
 import { syncCaptureToStore, resetCaptureSync } from './automation/AutomationCaptureSync';
@@ -1484,10 +1485,14 @@ export class TrackerReplayer {
     ap.setPattern(curPattern);
     ap.setAutomationData(useAutomationStore.getState().buildAutomationData());
     const { patternOrder, currentPositionIndex } = useTrackerStore.getState();
-    ap.processPatternRow(this.pattPos, timing, playingSongRow(
+    const songRow = playingSongRow(
       { order: this.song.songPositions, position: this.songPos, row: this.pattPos },
       { order: patternOrder, loopPosition: currentPositionIndex, patterns: this.song.patterns },
-    ));
+    );
+    ap.processPatternRow(this.pattPos, timing, songRow);
+    if (!this.isDJDeck) {
+      playPadLanes(curPattern.id, this.pattPos, songRow, timing ? timing.time - Tone.getContext().rawContext.currentTime : 0);
+    }
   }
 
   /**
@@ -3643,6 +3648,7 @@ export class TrackerReplayer {
   stop(preservePosition = true, skipNativeStop = false): void {
     // Add and multiply lanes give their knobs back first, so the flush below stores the knob, not the lane's result.
     getAutomationPlayer().releaseLanes();
+    if (!this.isDJDeck) releasePadLanes();
     // Lane playback moved master effect nodes without store writes; settle the store on them.
     flushMasterFxLaneValues();
     // Sync transport store to the last visually-displayed row before stopping.
@@ -3870,6 +3876,7 @@ export class TrackerReplayer {
       this.schedulerTimerId = null;
     }
     this.playing = false;
+    if (!this.isDJDeck) releasePadLanes();
     // A tied note has no gate end of its own (triggerNote), so it would sound through the pause.
     this.channels.forEach((ch, i) => { if (ch.previousTieFlag) this.stopChannel(ch, i); });
 

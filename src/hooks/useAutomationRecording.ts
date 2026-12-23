@@ -12,6 +12,7 @@ import { useTrackerStore } from '@stores';
 import { getManualOverrideManager } from '@/engine/ManualOverrideManager';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { startPadLaneRecorder } from '@engine/automation/padLaneRecorder';
 import { knobLaneMoves } from '@/midi/performance/parameterRouter';
 import {
   findMasterFxParamDef, masterFxLaneFlush, masterFxParamId, normalizeMasterFx,
@@ -143,23 +144,28 @@ export function useAutomationRecording(): void {
       if (!pattern) return;
       for (const { param, value } of masterFxChanges(prevState.masterEffects, state.masterEffects)) {
         recordTouch(pattern.id, -1, param, transport.currentRow, value);
-        touched.add(`${pattern.id}|${param}`);
+        touched.add(`${pattern.id}|-1|${param}`);
       }
+    });
+    // The X/Y effect pad: down, X and Y of the hand, on the lanes of the pad's target.
+    const pad = startPadLaneRecorder((patternId, channelIndex, param, row, value) => {
+      recordTouch(patternId, channelIndex, param, row, value);
+      touched.add(`${patternId}|${channelIndex}|${param}`);
     });
     const thinTouched = () => {
       const auto = useAutomationStore.getState();
       for (const key of touched) {
-        const [patternId, param] = key.split('|');
-        const curve = auto.curves.find((c) => c.patternId === patternId && c.channelIndex === -1 && c.parameter === param);
+        const [patternId, channel, param] = key.split('|');
+        const curve = auto.curves.find((c) => c.patternId === patternId && c.channelIndex === Number(channel) && c.parameter === param);
         if (curve && !isBlended(curve)) auto.thinCurve(curve.id);
       }
       touched.clear();
     };
     // Thin first, so the undo step holds the lanes as they stay.
-    const endPass = () => { thinTouched(); closeRecordingPass(); };
+    const endPass = () => { pad.lift(); thinTouched(); closeRecordingPass(); };
     const unsubTransport = useTransportStore.subscribe((state, prevState) => {
       if (prevState.isPlaying && !state.isPlaying) endPass();
     });
-    return () => { unsubFx(); unsubTransport(); endPass(); };
+    return () => { unsubFx(); unsubTransport(); pad.stop(); endPass(); };
   }, [recordMode]);
 }

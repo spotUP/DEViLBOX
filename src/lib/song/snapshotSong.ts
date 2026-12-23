@@ -24,6 +24,8 @@ import { getPerformanceJournal } from '@/engine/dub/performanceJournalBridge';
 import {
   getOriginalModuleDataForExport, getNativeEngineDataForExport, getNativeEngineMetaForExport, getNativeCompanionFilesForExport,
 } from '@/lib/export/exporters';
+import { useXyPadStore } from '@/stores/useXyPadStore';
+import { hasPadLanes } from '@/lib/automation/padLanes';
 import type { SavedSongFields } from './savedSong';
 import { getGridBaseline, getGridBaselineExtra } from './gridBaseline';
 
@@ -86,6 +88,10 @@ export function snapshotSong(): SavedSongFields {
       return inst;
     }),
     automation: automationState.curves,
+    // The effect pad belongs to the user, not the song, unless the song plays it.
+    ...(hasPadLanes(automationState.curves) ? {
+      padSetup: automationState.padSetup ?? { slots: useXyPadStore.getState().slots, space: useXyPadStore.getState().space },
+    } : {}),
     masterEffects: audioState.masterEffects,
     // The chain's make-up gain belongs to the chain: without it a restored preset plays 3-5 dB quieter than it was calibrated.
     ...(audioState.presetGainCompensationDb !== 0 ? { masterGainCompensationDb: audioState.presetGainCompensationDb } : {}),

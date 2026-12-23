@@ -28,6 +28,8 @@ import { WHOLE_SONG_AUTOMATION, getSongEngineSynthType } from '@/engine/wholeSon
 import type { ChannelData } from '@typedefs/tracker';
 import { laneColor } from '@/lib/automation/laneColors';
 import { AFTERTOUCH_LANE, PITCH_BEND_LANE, performanceRest } from '@/lib/automation/performanceLanes';
+import { PAD_ON_LANE, PAD_X_LANE, PAD_Y_LANE, padLaneRest } from '@/lib/automation/padLanes';
+import { laneLabel } from '@/lib/automation/laneNames';
 import { hasAftertouch, hasPitchBend } from '@/engine/pitchWheel';
 import { SONG_LANE_PATTERN_ID } from '@typedefs/automation';
 
@@ -215,6 +217,10 @@ const PERFORMANCE_PARAMS: AutomatableParamInfo[] = [
   { key: AFTERTOUCH_LANE, name: 'Aftertouch', shortLabel: 'Aft' },
 ].map((p) => ({ ...p, section: 'Performance', color: laneColor(p.key), min: 0, max: 1 }));
 
+/** The X/Y effect pad: on every channel for that channel, on the Global row for the master. */
+const PAD_PARAMS: AutomatableParamInfo[] = [[PAD_ON_LANE, 'Pad'], [PAD_X_LANE, 'Pad X'], [PAD_Y_LANE, 'Pad Y']]
+  .map(([key, shortLabel]) => ({ key, name: laneLabel(key), shortLabel, section: 'Effect Pad', color: laneColor(key), min: 0, max: 1 }));
+
 /**
  * Why a lane for this parameter would play nothing on the channel, or null. Read from the live synth: before its
  * first note an instrument has none, and nothing is claimed about it.
@@ -249,7 +255,7 @@ export function getAutomatableParamsForChannel(
     synthType: instrument?.synthType ?? null,
     editorMode: useFormatStore.getState().editorMode,
     songEngineSynthType: getSongEngineSynthType(),
-  }), ...(instrument ? PERFORMANCE_PARAMS : [])];
+  }), ...(instrument ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
 }
 
 /** Picker entries for Global lane curves whose master effect is gone; they play nothing. */
@@ -352,7 +358,7 @@ export function toggleChannelAutomationParam(channelIndex: number, patternId: st
   if (patternId) {
     const existing = s.getCurvesForPattern(patternId, channelIndex).find((c) => c.parameter === key);
     const curveId = existing?.id ?? s.addCurve(patternId, channelIndex, key);
-    if (curveId && (!existing || existing.points.length === 0)) s.addPoint(curveId, 0, performanceRest(key) ?? 1);
+    if (curveId && (!existing || existing.points.length === 0)) s.addPoint(curveId, 0, performanceRest(key) ?? padLaneRest(key) ?? 1);
   }
 }
 
@@ -401,10 +407,10 @@ export function useChannelAutomationParams(channelIndex: number): {
       const globalParams = nksToAutomatable(GLOBAL_NKS_PARAMETERS);
       const fxGroups = masterFxAutomationGroups(useAudioStore.getState().masterEffects);
       if (missingFxKey) fxGroups.push(missingMasterFxGroup(missingFxKey.split('|')));
-      const params = [...globalParams, ...dubParams, ...fxGroups.flatMap((g) => g.params)];
+      const params = [...globalParams, ...dubParams, ...PAD_PARAMS, ...fxGroups.flatMap((g) => g.params)];
       return {
         params,
-        groups: [...groupParamsBySection([...globalParams, ...dubParams]), ...fxGroups],
+        groups: [...groupParamsBySection([...globalParams, ...dubParams, ...PAD_PARAMS]), ...fxGroups],
         synthType: null,
         instrumentName: 'Global',
       };
@@ -417,7 +423,7 @@ export function useChannelAutomationParams(channelIndex: number): {
       songEngineSynthType,
       // VST Bridge synths expose hundreds of params from the live instance.
       dynamicParams: instrumentId !== null && synthType ? getDynamicParamsForInstrument(instrumentId) : null,
-    }), ...(synthType ? PERFORMANCE_PARAMS : [])];
+    }), ...(synthType ? PERFORMANCE_PARAMS : []), ...PAD_PARAMS];
 
     const groups = groupParamsBySection(params);
 

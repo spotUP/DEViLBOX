@@ -60,10 +60,17 @@ describe('song round trip', () => {
     } as never, { useLibopenmpt: true } as never);
     // Something beyond the song itself, so the extras are exercised.
     useMixerStore.getState().loadMixerState({ channels: [{ volume: 0.42 }] });
+    const { useAutomationStore } = await import('@stores/useAutomationStore');
+    const { useTrackerStore } = await import('@stores/useTrackerStore');
+    const { DEFAULT_PAD_SLOTS } = await import('@/stores/useXyPadStore');
+    expect(snapshotSong()).not.toHaveProperty('padSetup');
+    useAutomationStore.getState().recordPoint(useTrackerStore.getState().patterns[0].id, -1, 'pad.on', 0, 1);
+    useAutomationStore.getState().setPadSetup({ slots: DEFAULT_PAD_SLOTS.slice(0, 2), space: 0.3 });
 
     const first = structuredClone(snapshotSong());
     await applySong(savedSongToApply(structuredClone(first)), 'project');
     const second = structuredClone(snapshotSong());
+    expect(second).toMatchObject({ padSetup: { slots: DEFAULT_PAD_SLOTS.slice(0, 2), space: 0.3 } });
 
     const a = comparable(first as never), c = comparable(second as never);
     const diffs: string[] = [];
