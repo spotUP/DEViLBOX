@@ -98,25 +98,31 @@ const TrackerGridFirst: React.FC = () => {
   );
 };
 
-/** What the Menu tab owns. `id` names the mock screen a row opens; rows without one come in round 3. */
+/** What the Menu tab owns. `id` names the mock screen a row opens. */
 const MENU_GROUPS: ReadonlyArray<{ title: string; rows: ReadonlyArray<{ title: string; detail?: string; id?: string }> }> = [
   { title: 'Song', rows: [
-    { title: 'Save', detail: 'Song file or a copy' },
+    { title: 'Save', detail: 'Song file or a copy', id: 'save' },
     { title: 'Export', detail: 'Audio, module, cartridge', id: 'export' },
-    { title: 'Song information' },
+    { title: 'Song information', id: 'song-information' },
   ] },
   { title: 'Views', rows: [
     { title: 'Instruments', detail: 'Plain synth editor', id: 'instrument' },
     { title: 'DB303', detail: 'Phone version of the hardware panel', id: 'db303' },
     { title: 'Hardware faceplate', detail: 'Elements', id: 'faceplate' },
+    { title: 'Rings', detail: 'Hardware faceplate', id: 'rings' },
+    { title: 'Plaits', detail: 'Hardware faceplate', id: 'plaits' },
+    { title: 'Braids', detail: 'Hardware faceplate', id: 'braids' },
+    { title: 'Lace', detail: 'Hardware faceplate', id: 'lace' },
+    { title: 'TR-808', detail: 'Hardware faceplate', id: 'tr808' },
+    { title: 'TR-707', detail: 'Hardware faceplate', id: 'tr707' },
     { title: 'Mixer', id: 'mixer' },
     { title: 'Master effects', id: 'effects' },
     { title: 'Dub deck', id: 'dub' },
     { title: 'VJ', id: 'vj' },
-    { title: 'Piano roll' },
-    { title: 'Arrangement' },
+    { title: 'Piano roll', id: 'piano-roll' },
+    { title: 'Arrangement', id: 'arrangement' },
   ] },
-  { title: 'Application', rows: [{ title: 'Settings', id: 'settings' }, { title: 'Help' }] },
+  { title: 'Application', rows: [{ title: 'Settings', id: 'settings' }, { title: 'Help', id: 'help' }] },
 ];
 
 /** The fifth entry: everything that is not one of the four main views. Opening a song is the Browse tab's job, so it is not repeated here. */

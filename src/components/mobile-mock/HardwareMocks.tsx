@@ -15,6 +15,7 @@ import {
   DB303_CONTROLS, ELEMENTS_BUTTONS, ELEMENTS_EXCITER, ELEMENTS_JACKS, ELEMENTS_LEDS, ELEMENTS_MODELS, ELEMENTS_RESONATOR, ELEMENTS_SETTINGS,
   db303Section, type Db303Control, type Db303Section, type ElementsColumn,
 } from './mockInventories';
+import { BRAIDS_MODULE, LACE_MODULE, PLAITS_MODULE, RINGS_MODULE, type ModuleControl, type ModuleFaceplate } from './moduleInventories';
 
 /* ------------------------------------------------------------------ DB303 */
 
@@ -356,6 +357,72 @@ export const FaceplateMock: React.FC<RoomPanelProps> = ({ light, spill }) => {
   };
   return <Db303Casing light={light} spill={spill} rig={useMockLight(light)} parts={parts} />;
 };
+
+/* ------------------------------------------------ the other Eurorack modules */
+
+/** One control of a module list (moduleInventories.ts), drawn with the parts of the Elements panel. */
+const ModuleCell: React.FC<{ control: ModuleControl; seed: number; size?: 'md' | 'lg' }> = ({ control, seed, size }) => {
+  const silver = useContext(Db303Silver);
+  const [on, setOn] = useState(false);
+  switch (control.kind) {
+    case 'button': return <ElementsKey label={control.label} value={on} onChange={setOn} />;
+    case 'jack': {
+      const name = control.label.replace(/ Jack$/, '');
+      if (!control.fixed) return <ElementsJack name={name} />;
+      return (
+        <div role="img" aria-label={control.label} className="db303-cell flex flex-col items-center gap-1">
+          <span className="db303-led" /><span className={CELL_TEXT}>{name}</span>
+        </div>
+      );
+    }
+    case 'select': return silver
+      ? <Db303Selector label={control.label} options={control.options ?? []} className="col-span-2" />
+      : <LabeledSelect label={control.label} options={control.options ?? []} className="col-span-2 w-full px-1" />;
+    default: return <ElementsKnob label={control.label} seed={seed} size={size} />;
+  }
+};
+
+/**
+ * Any Eurorack module by the Elements pattern, drawn from its control list so no control can be left out:
+ * lights on the top plate, buttons and settings on the strip that never leaves the screen, one page per printed
+ * section on a phone and every page open on a tablet.
+ */
+const ModuleFaceplateMock: React.FC<RoomPanelProps & { plate: ModuleFaceplate }> = ({ plate, light, spill }) => {
+  const parts: CasingParts = {
+    title: plate.patch,
+    head: (
+      <>
+        <Db303NamePlate name={plate.name}><Waves size={18} /></Db303NamePlate>
+        {plate.lights.map((l) => (
+          <div key={l} role="img" aria-label={`${l} light on`} className="flex-1 min-w-0 flex flex-col items-center">
+            <span className="db303-led" /><span className={CELL_TEXT}>{l}</span>
+          </div>
+        ))}
+      </>
+    ),
+    scope: <Waveform seed={plate.name.length} played={1} className="db303-scope h-9" />,
+    strip: (cols, className, size) => (
+      <Db303Rows cols={cols} className={className}>{plate.strip.map((c, i) => <ModuleCell key={c.label} control={c} seed={90 + i} size={size} />)}</Db303Rows>
+    ),
+    stripCols: plate.stripCols,
+    tabs: plate.pages,
+    twoRows: plate.twoRows,
+    page: (id) => plate.pages.filter((p) => p.id === id).flatMap((p) => p.sections).map((s, si) => (
+      <React.Fragment key={s.title ?? si}>
+        {s.title && <h3 className={`${CELL_TEXT} mt-3 mb-1`}>{s.title}</h3>}
+        <Db303Rows cols={s.cols} className={si > 0 && !s.title ? 'mt-3' : ''}>
+          {s.cells.map((c, i) => (c ? <ModuleCell key={`${c.label} ${i}`} control={c} seed={si * 20 + i} /> : <span key={i} aria-hidden="true" />))}
+        </Db303Rows>
+      </React.Fragment>
+    )),
+  };
+  return <Db303Casing light={light} spill={spill} rig={useMockLight(light)} parts={parts} />;
+};
+
+export const RingsMock: React.FC<RoomPanelProps> = (props) => <ModuleFaceplateMock plate={RINGS_MODULE} {...props} />;
+export const PlaitsMock: React.FC<RoomPanelProps> = (props) => <ModuleFaceplateMock plate={PLAITS_MODULE} {...props} />;
+export const BraidsMock: React.FC<RoomPanelProps> = (props) => <ModuleFaceplateMock plate={BRAIDS_MODULE} {...props} />;
+export const LaceMock: React.FC<RoomPanelProps> = (props) => <ModuleFaceplateMock plate={LACE_MODULE} {...props} />;
 
 /* ------------------------------------------------------------------ one room */
 

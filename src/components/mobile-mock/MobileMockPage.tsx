@@ -13,8 +13,13 @@ import { SolidBadge } from '@components/drafts/draftParts';
 import { Shell, type ShellView } from './ShellTrackerMocks';
 import { FrameSize } from './mockParts';
 import { InstrumentMock, MixerMock, SettingsMock } from './PanelMocks';
-import { Db303Mock, FaceplateMock, RoomMock, RoomNightMock } from './HardwareMocks';
-import { DubDeckMock, ExportMock, MasterEffectsMock, VjMock } from './MoreMocks';
+import { BraidsMock, Db303Mock, FaceplateMock, LaceMock, PlaitsMock, RingsMock, RoomMock, RoomNightMock } from './HardwareMocks';
+import { ExportMock, MasterEffectsMock, VjMock } from './MoreMocks';
+import { Tr707Mock, Tr808Mock } from './DrumMachineMocks';
+import { TR707_CONTROLS, TR808_CONTROLS } from './drumInventories';
+import { ArrangementMock, DubDeckMock, HelpMock, PianoRollMock, SaveMock, SongInformationMock } from './Round3Mocks';
+import { MODULE_FACEPLATES, moduleControls, type ModuleFaceplate } from './moduleInventories';
+import { ARRANGEMENT_CONTROLS, DUB_DECK_CONTROLS, HELP_CONTROLS, PIANO_ROLL_CONTROLS, SAVE_CONTROLS, SONG_INFORMATION_CONTROLS, placedCount, type ViewControl } from './round3Inventories';
 import { SILVER_MOCK_SCREENS } from './SilverComponentMocks';
 
 interface MockScreen {
@@ -35,6 +40,17 @@ useThemeStore.getState().setFormatThemesEnabled(false);
 useThemeStore.getState().setTheme('modern');
 
 const inShell = (view: ShellView): React.FC => () => <Shell initial={view} />;
+
+/** "N of M controls placed", counted from the control list the screen is drawn from. */
+const placed = (controls: readonly ViewControl[]): string => {
+  const { placed: n, total } = placedCount(controls);
+  return `${n} of ${total} controls placed${n < total ? ` (${total - n} have no place on a touch page; each has a written reason)` : ''}.`;
+};
+const MODULE_MOCKS: Record<string, React.FC> = { rings: RingsMock, plaits: PlaitsMock, braids: BraidsMock, lace: LaceMock };
+const moduleScreen = (plate: ModuleFaceplate): MockScreen => ({
+  id: plate.id, title: `Hardware faceplate: ${plate.name}`, Component: MODULE_MOCKS[plate.id],
+  tradeOff: `${moduleControls(plate).length} controls placed, by the Elements pattern: buttons and settings never leave the screen, the printed sections are pages.`,
+});
 
 const SCREENS: MockScreen[] = [
   { id: 'db303', title: 'DB303 for a phone', Component: Db303Mock,
@@ -62,13 +78,28 @@ const SCREENS: MockScreen[] = [
   { id: 'effects', title: 'Master effects', Component: MasterEffectsMock,
     tradeOff: 'The chain is a list with move, switch and remove at finger size; the open effect\'s knobs sit under or beside it.' },
   { id: 'dub', title: 'Dub deck', Component: DubDeckMock,
-    tradeOff: 'Move pads take the screen; sends and bus are tabs on a phone, side panels on a tablet. Not yet the full control inventory.' },
+    tradeOff: `${placed(DUB_DECK_CONTROLS)} Move pads take the screen; Hold All Channels, Tape Stop and Kill stay pinned. The channel card is drawn once, for the aimed channel.` },
   { id: 'vj', title: 'VJ view', Component: VjMock,
     tradeOff: 'The picture fills the screen; five actions in thumb reach; presets in a sheet or a side panel.' },
   { id: 'export', title: 'Export', Component: ExportMock,
     tradeOff: 'A full page in place of a dialog: nine kinds as a grid, targets as tall rows, one export button pinned.' },
   { id: 'settings', title: 'Settings', Component: SettingsMock,
     tradeOff: 'A full page with groups, in place of a small centred dialog.' },
+  ...MODULE_FACEPLATES.map(moduleScreen),
+  { id: 'tr808', title: 'Hardware faceplate: TR-808', Component: Tr808Mock,
+    tradeOff: `${TR808_CONTROLS.length} of ${TR808_CONTROLS.length} controls placed, none on a tab. The columns of the panel stay columns; a phone in portrait lays each on its side as a row, with the step keys pinned.` },
+  { id: 'tr707', title: 'Hardware faceplate: TR-707', Component: Tr707Mock,
+    tradeOff: `${TR707_CONTROLS.length} of ${TR707_CONTROLS.length} controls placed, none on a tab. Twelve level faders in one row, or two rows of six on a phone in portrait.` },
+  { id: 'piano-roll', title: 'Piano roll', Component: PianoRollMock,
+    tradeOff: `${placed(PIANO_ROLL_CONTROLS)} A tap removes a note, Erase wipes every note under a dragged finger, Undo stays pinned; every note has a grip for its length; a fader does what the scroll wheel does.` },
+  { id: 'arrangement', title: 'Arrangement', Component: ArrangementMock,
+    tradeOff: `${placed(ARRANGEMENT_CONTROLS)} Order and matrix are two tabs; a held finger opens the menu of the right mouse button.` },
+  { id: 'song-information', title: 'Song information', Component: SongInformationMock,
+    tradeOff: `${placed(SONG_INFORMATION_CONTROLS)} A full page in place of a dialog; Cancel and Save stay pinned.` },
+  { id: 'help', title: 'Help', Component: HelpMock,
+    tradeOff: `${placed(HELP_CONTROLS)} The five tabs of the dialog as a full page.` },
+  { id: 'save', title: 'Save', Component: SaveMock,
+    tradeOff: `${placed(SAVE_CONTROLS)} Save is one press; Save As is the file browser as a page with filename and Save pinned.` },
   ...SILVER_MOCK_SCREENS,
 ];
 
