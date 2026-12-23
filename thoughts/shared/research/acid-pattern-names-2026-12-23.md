@@ -7,7 +7,7 @@ Date: 2026-12-23. Research only; no song file, spec or manifest was changed.
 - No song title is proven for any of the ten. Do not rename any of them to a song.
 - Six of the ten are patterns published on acidvoice.com ("Famous TB 303 Patterns"): 1, 2, 4, 5, 6 and 7. The site numbers its patterns but gives no artist or title for any of them.
 - Four (3, 8, 9, 10) match nothing on the site and nothing we hold.
-- The site shows 83 sheets. 71 are not held here (this counts sheet 14, a different version of a pattern we hold). Their notes are in Table B. None can be named from the site.
+- The site shows 83 sheets. 71 are not held here (this counts sheet 14, a different version of a pattern we hold). Their notes are in Table B. None can be named from the site itself; "Naming round 2" at the end names one and finds two likely ones.
 
 ## Verdict per pattern
 
@@ -227,7 +227,7 @@ Steps use the notation of `tools/acidmachine-303-patterns.json`: `U` octave up, 
 | 5-78 | greggorio | 16 | `G#D:1 -:2 FD:1 -:2 C#D:1 -:2 D#:1 -:3 CD:1 -:2 A#D:1 -:2 G#D:1 C#D:1 -:2 -:2` |  |
 | 5-79 | abe_duque | 16 | `E/A:1 -:2 -:2 F/A:1 -:2 -:2 -:3 E/A:1 -:2 -:2 F/AS:1 -:2 E:1 -:3 -:3 -:3` |  |
 
-Id hints only, not proof: 12 and 13 (`ldn1`, `ldn2`), 15, 16 and 60 to 62 (`hf`, `ace`), 43 (`keep`), 46 (`confus`) resemble names of tracks. We hold TD-3 files for some tracks of such names, but their notes do not match these sheets.
+Id hints only, not proof: 12 and 13 (`ldn1`, `ldn2`), 15, 16 and 60 to 62 (`hf`, `ace`), 43 (`keep`), 46 (`confus`) resemble names of tracks. Corrected in round 2: 15 matches Hardfloor - Funalogue and 16 is close to it; for the others no match was found.
 
 One more pattern from another site: Fast Eddie - Acid Thunder, https://djjondent.blogspot.com/2020/04/famous-303-bassline-patterns-page-1.html: `D# ~ F#(accent) E ~ ~ G(accent) ~ ~ C(high) ~ B D ~ D# ~`. Read through a page-to-text tool; check the page again before use. BPM and knobs open.
 
@@ -244,4 +244,123 @@ Terms: neither site states a licence or reuse terms for its patterns. Ask before
 
 ## Not checked
 
-PresetPatch pages 3 and 4; the site's x0xb0x sheets, MIDI files and audio previews (no permission asked); shared links; `303-own/` songs.
+The site's x0xb0x sheets, MIDI files and audio previews (no permission asked); shared links; `303-own/` songs.
+
+## Naming round 2 (2026-12-23, evening)
+
+### Result
+
+- PROVEN: 1 of 71 sheets. Sheet 1-15 is Hardfloor - Funalogue, part 1.
+- LIKELY: 2 of 71. Sheet 1-16 is close to Funalogue part 2; sheet 1-14 is close to Josh Wink - Higher State Of Consciousness.
+- NONE: 68 of 71, and all ten of our Acid Patterns.
+- The two Funalogue names were already in the project (`tools/acidmachine-303-patterns.json`). The first round missed them because it read a slide into the same note as a new note. On a 303 that is one held note, the same as a tie. This round treats both the same. Tables A and B above keep the first round's numbers.
+
+### Method
+
+Each sheet was compared with 93 named or numbered patterns (59 TD-3 records, 26 parts in the acidmachine file, 8 typed from the djjondent page), at every start step and every transposition, and also with octaves ignored. Shorter patterns were repeated to equal length. acidmachine.de and djjondent may share one origin, so their agreement is not two independent proofs.
+
+"Differing" in a NONE row counts steps, scaled to 16, where a note start or its pitch differs at the best start step and transposition. Accent, slide and tie against rest are not in that number. Sheets 2-31 and 2-32 hold one note name only; with octaves ignored they equal Emmanuel Top - Tone and Boston 168 - Acid Morning, as any such pattern would, so they stay NONE.
+
+### Table C: grade per sheet
+
+| Sheet | Grade | Artist | Title | Source | Differing steps |
+|---|---|---|---|---|---|
+| 1-01 ins | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 5 of 16 |
+| 1-10 aph | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 10 of 16 |
+| 1-11 dav | NONE |  |  |  | closest named: Josh Wink - Higher State of Consciousness part 1, 7 of 16 |
+| 1-12 ldn1 | NONE |  |  |  | closest named: Lochi - London Acid City, 6 of 16 |
+| 1-13 ldn2 | NONE |  |  |  | closest named: Public Energy - Three o Three part 2, 6 of 16 |
+| 1-14 wks | LIKELY | Josh Wink | Higher State Of Consciousness | https://djjondent.blogspot.com/2020/04/famous-303-bassline-patterns-page-1.html | step 2 (sheet: tie; published: G one octave up) and the accent on step 12. The acidmachine.de version has the same notes but no accents |
+| 1-15 hf1 | PROVEN | Hardfloor | Funalogue (part 1 of 4) | https://acidmachine.de/patterns/funalogue-35 and https://djjondent.blogspot.com/2020/04/famous-303-bassline-patterns-page-1.html | none of 12; accents and slides equal too |
+| 1-16 hf2 | LIKELY | Hardfloor | Funalogue (part 2 of 4) | https://acidmachine.de/patterns/funalogue-35 and https://djjondent.blogspot.com/2020/04/famous-303-bassline-patterns-page-1.html | steps 1, 2, 3 of 12. Sheet: low A (slide), tie, rest. Published: rest, rest, A two octaves up with accent. Steps 4 to 12 equal |
+| 2-17 rob | NONE |  |  |  | closest named: Cut & Paste - Forget it part 2, 6 of 16 |
+| 2-18 liquid | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 8 of 16 |
+| 2-19 www | NONE |  |  |  | closest named: Union Jack - Two Full Moons and a Trout, 7 of 16 |
+| 2-22 geezer | NONE |  |  |  | closest named: Seven Nation Acid (Part 1), 6 of 16 |
+| 2-23 vvv | NONE |  |  |  | closest named: Boston 168 - Acid Morning part 1, 9 of 16 |
+| 2-24 esp | NONE |  |  |  | closest named: Cut & Paste - Forget it part 2, 12 of 16 |
+| 2-25 acidhouse1 | NONE |  |  |  | closest named: Seven Nation Acid (Part 4), 4 of 16 |
+| 2-26 bedoubass | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 7 of 16 |
+| 2-27 clapme | NONE |  |  |  | closest named: Seven Nation Acid (Part 4), 7 of 16 |
+| 2-28 uuu | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 9 of 16 |
+| 2-31 yyy | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 8 of 16 |
+| 2-32 xxx | NONE |  |  |  | closest named: Boston 168 - Acid Morning part 1, 6 of 16 |
+| 3-33 crash | NONE |  |  |  | closest named: Lochi - London Acid City, 8 of 16 |
+| 3-34 humanoid | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 7 of 16 |
+| 3-35 world | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 8 of 16 |
+| 3-36 acidmonk | NONE |  |  |  | closest named: Seven Nation Acid (Part 1), 6 of 16 |
+| 3-37 tbor | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 6 of 16 |
+| 3-38 acidjack | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 6 of 16 |
+| 3-39 plastic | NONE |  |  |  | closest named: Public Energy - Three o Three part 1, 5 of 16 |
+| 3-40 alternative | NONE |  |  |  | closest named: Union Jack - Two Full Moons and a Trout, 10 of 16 |
+| 3-41 prince | NONE |  |  |  | closest named: Regal - Still Raving, 8 of 16 |
+| 3-42 nitro | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 5 of 16 |
+| 3-43 keep | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 6 of 16 |
+| 3-44 croydon | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 6 of 16 |
+| 3-45 humintro | NONE |  |  |  | closest named: Drax Ltd II - Amphetamine (Silent Breed Remix) (Melody) part 1, 8 of 16 |
+| 3-46 confus01 | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 6 of 16 |
+| 3-46 confus02 | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 6 of 16 |
+| 3-47 liberator | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 4 of 16 |
+| 4-48 high | NONE |  |  |  | closest named: Lochi - London Acid City, 6 of 16 |
+| 4-49 rebelleyelle | NONE |  |  |  | closest named: DJ Misjah - Keep Your Love, 7 of 16 |
+| 4-50 jambon | NONE |  |  |  | closest named: Eurythmics - Sweet Dreams 1, 7 of 16 |
+| 4-51 starpower | NONE |  |  |  | closest named: Public Energy - Three o Three part 1, 7 of 16 |
+| 4-52 rabbitname | NONE |  |  |  | closest named: Public Energy - Three o Three part 2, 4 of 16 |
+| 4-53 cosmic | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 4 of 16 |
+| 4-54 wherethechild | NONE |  |  |  | closest named: Emanuel Top - Rubicon, 7 of 16 |
+| 4-55 sauce | NONE |  |  |  | closest named: Seven Nation Acid (Part 1), 9 of 16 |
+| 4-56 giveittome | NONE |  |  |  | closest named: Cut & Paste - Forget it part 2, 9 of 16 |
+| 4-57 funky | NONE |  |  |  | closest named: Cut & Paste - Forget it part 2, 5 of 16 |
+| 4-58 lazy | NONE |  |  |  | closest named: Seven Nation Acid (Part 4), 6 of 16 |
+| 4-59 moelleux | NONE |  |  |  | closest named: Cut & Paste - Forget it part 2, 9 of 16 |
+| 4-60 acperiance1 | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 7 of 16 |
+| 4-61 acperiance2 | NONE |  |  |  | closest named: Hardfloor - Funalogue part 3, 6.67 of 16 |
+| 4-62 acperiance3 | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 6 of 16 |
+| 5-63 acrid_01 | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 6 of 16 |
+| 5-63 acrid_02 | NONE |  |  |  | closest named: Emmanuel Top - Turkish Bazar part 1, 6 of 16 |
+| 5-64 cirq01 | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 5 of 16 |
+| 5-65 cirq02 | NONE |  |  |  | closest named: Lochi - London Acid City, 6 of 16 |
+| 5-66 ego | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 7 of 16 |
+| 5-67A 303_power_01_A | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 4 of 16 |
+| 5-67B 303_power_01_B | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 4 of 16 |
+| 5-68 303_power_02 | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 5 of 16 |
+| 5-69 acid_dreamer | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 6 of 16 |
+| 5-70A dr_octopus_01 | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 4 of 16 |
+| 5-70B dr_octopus_02 | NONE |  |  |  | closest named: Seven Nation Acid (Part 2), 2 of 16 |
+| 5-71 its_not_over | NONE |  |  |  | closest named: Public Energy - Three o Three part 1, 6 of 16 |
+| 5-72 acidmonk_2019 | NONE |  |  |  | closest named: Charanjit Singh - Teen Ragas to a Disco Beat, 8 of 16 |
+| 5-73 cooper_bady | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 7 of 16 |
+| 5-74 acid_face | NONE |  |  |  | closest named: Seven Nation Acid (Part 5), 6 of 16 |
+| 5-75 club_303 | NONE |  |  |  | closest named: Seven Nation Acid (Part 4), 5 of 16 |
+| 5-76 ruthless | NONE |  |  |  | closest named: New Order - Confusion part 1, 8 of 16 |
+| 5-77 pion_pion | NONE |  |  |  | closest named: Hardfloor - Funalogue part 3, 6 of 16 |
+| 5-78 greggorio | NONE |  |  |  | closest named: Woody McBride - The Birdman, 6 of 16 |
+| 5-79 abe_duque | NONE |  |  |  | closest named: Seven Nation Acid (Part 4), 4 of 16 |
+| Acid Pattern 1 | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 8 of 16 |
+| Acid Pattern 2 | NONE |  |  |  | closest named: Boston 168 - Acid Morning part 1, 7 of 16 |
+| Acid Pattern 3 | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 6 of 16 |
+| Acid Pattern 4 | NONE |  |  |  | closest named: DJ Tim & Misjah - Access part 1, 9 of 16 |
+| Acid Pattern 5 | NONE |  |  |  | closest named: DJ Misjah & DJ Timm - Acces, 7 of 16 |
+| Acid Pattern 6 | NONE |  |  |  | closest named: Seven Nation Acid (Part 1), 6 of 16 |
+| Acid Pattern 7 | NONE |  |  |  | closest named: Emmanuel Top - Tone part 1, 8 of 16 |
+| Acid Pattern 8 | NONE |  |  |  | closest named: Boston 168 - Acid Morning part 1, 9 of 16 |
+| Acid Pattern 9 | NONE |  |  |  | closest named: Emmanuel Top - Tone part 1, 6 of 16 |
+| Acid Pattern 10 | NONE |  |  |  | closest named: Lochi - London Acid City, 9 of 16 |
+
+### Sources read in this round
+
+- PresetPatch TD-3 pages 3 and 4: 57 names. No name of a classic acid track; two name other songs (`Under_Me_Sleng_Teng.seq`, `canttouchthis(mcHammer_cover).seq`). Notes are only in the files.
+- acidmachine.de: the list shows 15 entries, all held here. Its "26" equals the number of parts in our file.
+- x0xb0x pattern lists: none with track names found by search. The acidvoice MIDI page numbers its four files and names none.
+- No note data on the page: Elektronauts threads 9797 and 30939, the KVR thread, GearNews "famous 303 basslines", Syntorial Acperience, Acid Tabs page 1 (own numbered patterns), 303patterns.com, the DP-303 page, Synthstrom forum, two papers by D. Davis (Cambridge, TENOR 2019). The Cambridge paper also says that acidvoice.com numbers its patterns and gives no titles.
+- Not readable: D16 forum thread t=8 (forum disabled), Gearspace 1425981 (HTTP 403), both Scribd copies (text cut off, login needed). Books quoted online: nothing found by search.
+
+### Files that would need a download
+
+| File | Source | Size | Why |
+|---|---|---|---|
+| `TB-303/SONGS/ACID.XML` | https://github.com/weavermedia/deluge-synths | 56,503 bytes | "12 famous acid lines"; the readme does not name them, so titles may be missing |
+| Famous TB-303 Patterns Source (47 patterns) | https://www.scribd.com/document/481240011/Famous-TB-303-Patterns-Source | not shown, login needed | may carry titles |
+| Famous TB-303 Patterns (5 pages) | https://www.scribd.com/doc/297007696/Famous-TB-303-Patterns | not shown, login needed | may carry titles |
+
+The D16 thread has a Wayback copy the tool cannot open. The owner can open it in a browser: http://web.archive.org/web/20251231051103/https://d16.pl/forum/viewtopic.php?t=8
