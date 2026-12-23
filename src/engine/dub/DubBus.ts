@@ -142,6 +142,7 @@ import { sweepBranchNorm, sweepMix } from '@/lib/dub/sweepLevel';
 import { settingsWriteChangesBus } from '@/lib/dub/settingsWrite';
 import { generatedPeak, getProgrammeLevel } from './programmeReference';
 import { loadedSongChip } from '@/lib/autoFx/loadedSongChip';
+import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
 import type { ChipDubSynths, ChipDubSynthsClass } from './chipDubSynths';
 import {
   SILENT_PROGRAMME_PEAK,
@@ -1889,6 +1890,7 @@ export class DubBus {
   private _furnaceSynths: import('./FurnaceDubSynths').FurnaceDubSynths | null = null;
   private _furnaceSynthsLoad: Promise<void> | null = null;
   private _chipSynthsDisposed = false;
+  private _sidSynthsLoaded = false;
   // SID echo throw: reference to the C64SIDEngine's dubSendGain node.
   // When an echo throw fires in SID mode, we boost this gain temporarily
   // (full-mix throw — authentic dub technique since SID is monolithic).
@@ -3005,21 +3007,23 @@ export class DubBus {
     this._sidMode = true;
 
     try {
-      const { SIDDubSynths } = await import('./SIDDubSynths');
-      if (!this._sidSynths) {
-        this._sidSynths = new SIDDubSynths();
-      }
-      await this._sidSynths.init(this.context);
-      // Route SID synth output into the dub bus input chain
-      const output = this._sidSynths.output;
-      if (output) {
-        try { output.connect(this.input); } catch { /* already connected */ }
-      }
+      await this._loadSidSynths();
       console.log('[DubBus] SID mode enabled — dub synths use real SID chip emulation');
     } catch (err) {
       console.warn('[DubBus] SID mode init failed, falling back to WebAudio:', err);
       this._sidMode = false;
     }
+  }
+
+  /** The SID sounds, wired into the bus. Safe to call again: disableSIDMode unplugs them. */
+  private async _loadSidSynths(): Promise<void> {
+    const { SIDDubSynths } = await import('./SIDDubSynths');
+    if (this._chipSynthsDisposed) return;
+    this._sidSynths ??= new SIDDubSynths();
+    await this._sidSynths.init(this.context);
+    // Route SID synth output into the dub bus input chain
+    try { this._sidSynths?.output?.connect(this.input); } catch { /* already connected */ }
+    this._sidSynthsLoaded = true;
   }
 
   /**
@@ -3031,6 +3035,11 @@ export class DubBus {
     if (this._sidMode) return this._sidSynths?.isReady ? this._sidSynths : null;
     const platform = loadedSongChip();
     if (platform === null) return null;
+    // A Furnace C64 song: the SID sounds without SID mode, whose sends and boost belong to the SID file engine.
+    if (platform === FurnaceDispatchPlatform.C64_6581) {
+      this._loadSidSynths().catch((err) => console.warn('[DubBus] SID dub synths failed, falling back to WebAudio:', err));
+      return this._sidSynthsLoaded ? this._sidSynths : null;
+    }
     if (!this._furnaceSynths) {
       this._furnaceSynthsLoad ??= this._loadFurnaceSynths(platform);
       return null;
@@ -7822,10 +7831,7 @@ export class DubBus {
       if (chip) {
         try {
           const clamped = Math.max(30, Math.min(120, atHz));
-          // The SID voice keeps its linear 0x48-0x60 note band; the other chips play the pitch asked for.
-          const noteByte = chip === this._sidSynths
-            ? Math.round(0x48 + ((clamped - 30) / 90) * 0x18)
-            : Math.round(0x60 + 12 * Math.log2(clamped / 65.41));
+          const noteByte = Math.round(0x60 + 12 * Math.log2(clamped / 65.41));
           chip.fireSubBooster(noteByte, 120);
         } catch { /* ok */ }
         return;
@@ -8930,6 +8936,7 @@ export class DubBus {
     if (this._sidSynths) {
       this._sidSynths.dispose();
       this._sidSynths = null;
+      this._sidSynthsLoaded = false;
     }
     this._chipSynthsDisposed = true;
     this._furnaceSynths?.dispose();

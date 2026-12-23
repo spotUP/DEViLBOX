@@ -12,7 +12,7 @@ import { encodeFurnaceInstrument } from '@lib/export/FurnaceInstrumentEncoder';
 import type { FurnaceConfig, FurnaceOperatorConfig } from '@/types/instrument';
 import type { SIDSirenPreset } from './SIDDubSynths';
 
-/** The sounds the dub deck generates. Notes are GoatTracker bytes, as SIDDubSynths takes them. */
+/** The sounds the dub deck generates. Notes are bytes, 0x60 = C-2 on every chip. */
 export interface ChipDubSynths {
   readonly isReady: boolean;
   readonly output: AudioNode | null;
@@ -49,7 +49,10 @@ export interface ChipUploads {
   renderSamples(platform?: number): void;
 }
 
-/** `mode` is the chip's duty (NES, Game Boy) or tone/noise mixer (AY: 0 tone, 1 noise, 2 both). */
+/**
+ * `mode` is what STD_NOISE_MODE sets: the duty (NES, Game Boy), the tone/noise mixer (AY: 0 tone, 1 noise,
+ * 2 both), the noise switch (PC Engine, SNES), the noise type (Sega PSG: 1 white) or POKEY's AUDCTL.
+ */
 interface Patch {
   chan: number;
   ins: number;
@@ -57,6 +60,8 @@ interface Patch {
   wave?: number;
   /** Semitones that bring this channel to concert pitch: Furnace's note numbers sit an octave off on some channels. */
   transpose?: number;
+  /** Lowest note (MIDI) of a channel that cannot reach the bass: lower notes are raised by whole octaves. */
+  minNote?: number;
 }
 
 export interface ChipDubFamily {
@@ -127,32 +132,72 @@ function uploadAmiga(to: ChipUploads, p: number): void {
 const op = (o: Partial<FurnaceOperatorConfig>): FurnaceOperatorConfig =>
   ({ enabled: true, mult: 1, tl: 0, ar: 15, dr: 0, d2r: 0, sl: 0, rr: 9, dt: 0, sus: true, ...o });
 
-function uploadOpl(to: ChipUploads, p: number): void {
-  const patches: Array<[feedback: number, modulator: Partial<FurnaceOperatorConfig>]> = [
-    [2, { mult: 2, tl: 34 }],           // siren: square-like; a louder modulator cancels the fundamental
-    [6, { mult: 1, tl: 20 }],           // osc bass: saw-like
-    [7, { mult: 3, tl: 10 }],           // crush bass: hard and buzzy
-    [0, { mult: 1, tl: 63 }],           // ping, subs: sine
-    [7, { mult: 15, tl: 0 }],           // noise: feedback chaos on the carrier
-  ];
-  patches.forEach(([feedback, modulator], i) => {
-    const config: FurnaceConfig = {
-      chipType: 2, algorithm: 0, feedback, fms: 0, ams: 0, fms2: 0, ams2: 0, ops: 2, opllPreset: 0, fixedDrums: false,
-      operators: [op(modulator), op({})], macros: [], opMacros: [{}, {}], wavetables: [],
-    };
-    to.setInstrumentFull(i, encodeFurnaceInstrument(config, `Dub ${i}`), p);
+type FmPatch = [feedback: number, modulator: Partial<FurnaceOperatorConfig>, opllPreset?: number];
+
+const FM_PATCHES: FmPatch[] = [
+  [2, { mult: 2, tl: 34 }],           // siren: square-like; a louder modulator cancels the fundamental
+  [6, { mult: 1, tl: 20 }],           // osc bass: saw-like
+  [7, { mult: 3, tl: 10 }],           // crush bass: hard and buzzy
+  [0, { mult: 1, tl: 63 }],           // ping, subs: sine
+  [7, { mult: 15, tl: 0 }],           // noise: feedback chaos on the carrier
+];
+
+const instrument = (config: Partial<FurnaceConfig>): Uint8Array => encodeFurnaceInstrument({
+  chipType: 2, algorithm: 0, feedback: 0, fms: 0, ams: 0, fms2: 0, ams2: 0, ops: 2, opllPreset: 0, fixedDrums: false,
+  operators: [op({}), op({})], macros: [], opMacros: [{}, {}], wavetables: [], ...config,
+}, 'Dub');
+
+const upload2op = (chipType: number, patches: FmPatch[]) => (to: ChipUploads, p: number): void =>
+  patches.forEach(([feedback, modulator, opllPreset = 0], i) =>
+    to.setInstrumentFull(i, instrument({ chipType, feedback, opllPreset, operators: [op(modulator), op({})] }), p));
+
+/** Four-operator chips modulate deeper than the OPL: their own modulator levels, so the fundamental stays loudest. */
+const MODULATOR_TL_4OP = [42, 40, 36, 127, 0];
+
+/** The same patches on a four-operator chip: algorithm 4 with its second pair silent. */
+const upload4op = (chipType: number) => (to: ChipUploads, p: number): void =>
+  FM_PATCHES.forEach(([feedback, modulator], i) => {
+    const on = { ar: 31, dt: 3 }; // Furnace's detune counts from 3
+    const off = op({ enabled: false, tl: 127, ...on });
+    to.setInstrumentFull(i, instrument({
+      chipType, feedback, algorithm: 4, ops: 4, opMacros: [{}, {}, {}, {}],
+      operators: [op({ ...on, ...modulator, tl: MODULATOR_TL_4OP[i] }), off, op(on), off],
+    }), p);
   });
+
+/** 32-step wave in the dispatch upload layout: length, highest value, then the steps, all int32. */
+function wavetable(max: number, f: (phase: number) => number): Uint8Array {
+  const wave = new Uint8Array(8 + 32 * 4);
+  const v = new DataView(wave.buffer);
+  v.setInt32(0, 32, true);
+  v.setInt32(4, max, true);
+  for (let i = 0; i < 32; i++) v.setInt32(8 + i * 4, Math.round((max / 2) * (1 + f(i / 32))), true);
+  return wave;
 }
 
 function uploadGameBoy(to: ChipUploads, p: number): void {
   // Software envelope on (byte 4), so volume commands reach a sounding note.
   to.setGBInstrument(0, new Uint8Array([15, 0, 0, 64, 1, 0, 0, 0]), p);
-  const wave = new Uint8Array(8 + 32 * 4);
-  const v = new DataView(wave.buffer);
-  v.setInt32(0, 32, true);
-  v.setInt32(4, 15, true);
-  for (let i = 0; i < 32; i++) v.setInt32(8 + i * 4, Math.round(7.5 + 7.5 * triangle(i / 32)), true);
-  to.setWavetable(0, wave, p);
+  to.setWavetable(0, wavetable(15, triangle), p);
+}
+
+const WAVES: Array<(phase: number) => number> = [
+  (x) => (x < 0.5 ? 1 : -1), (x) => 1 - 2 * x, (x) => (x < 0.125 ? 1 : -1), triangle,
+];
+
+const uploadPcEngine = (to: ChipUploads, p: number): void =>
+  WAVES.forEach((w, i) => to.setWavetable(i, wavetable(31, w), p));
+
+/** No noise channel: the noise is a voice whose wave is swapped for another random one on every tick. */
+function uploadScc(to: ChipUploads, p: number): void {
+  WAVES.forEach((w, i) => to.setWavetable(i, wavetable(255, w), p));
+  const noise = noisePcm();
+  const frames = 32;
+  for (let n = 0; n < frames; n++) to.setWavetable(4 + n, wavetable(255, (x) => noise[(n * 32 + x * 32) * 4] / 128), p);
+  to.setInstrumentFull(1, instrument({
+    divInsType: 18, // DIV_INS_SCC
+    macros: [{ code: 3, type: 0, data: Array.from({ length: frames }, (_, n) => 4 + n), loop: 0, release: -1, mode: 0 }],
+  }), p);
 }
 
 const NO_UPLOAD = (): void => { /* the chip's own waveforms need no instrument data */ };
@@ -173,7 +218,7 @@ export const CHIP_DUB_FAMILIES: ReadonlyMap<number, ChipDubFamily> = new Map(([
     tone: { chan: 2, ins: 3 }, noise: { chan: 3, ins: 4 },
     noisePitch: { move: 'legato', low: 84, high: 132, snare: 120 },
     peaks: { siren: 0.137, oscBass: 0.167, crushBass: 0.155, ping: 0.126, snare: 0.134, subSwell: 0.131, radioRiser: 0.140, subBooster: 0.142, slam: 0.250 },
-    upload: uploadOpl,
+    upload: upload2op(2, FM_PATCHES),
   },
   {
     // The triangle has no volume: the ping and the subs are switched on and off, as on the console.
@@ -202,6 +247,85 @@ export const CHIP_DUB_FAMILIES: ReadonlyMap<number, ChipDubFamily> = new Map(([
     peaks: { siren: 0.142, oscBass: 0.236, crushBass: 0.253, ping: 0.137, snare: 0.200, subSwell: 0.130, radioRiser: 0.183, subBooster: 0.130, slam: 0.265 },
     upload: uploadGameBoy,
   },
+  {
+    // Sega PSG: nothing below 109 Hz, so the basses and subs play an octave or more up. White noise has three pitches.
+    platform: P.SMS, volMax: 15, volDb: 2, minNote: 45, maxNote: 96,
+    siren: { chan: 0, ins: 0, transpose: -24 }, oscBass: { chan: 1, ins: 0, minNote: 45, transpose: -24 }, crushBass: { chan: 1, ins: 0, minNote: 45, transpose: -24 },
+    tone: { chan: 2, ins: 0, minNote: 45, transpose: -24 }, noise: { chan: 3, ins: 0, mode: 1 },
+    noisePitch: { move: 'legato', low: 60, high: 62, snare: 61 },
+    peaks: { siren: 0.28, oscBass: 0.28, crushBass: 0.28, ping: 0.28, snare: 0.34, subSwell: 0.25, radioRiser: 0.27, subBooster: 0.28, slam: 0.43 },
+    upload: NO_UPLOAD,
+  },
+  {
+    platform: P.YM2612, volMax: 127, volDb: 0.75, minNote: 24, maxNote: 96,
+    siren: { chan: 0, ins: 0 }, oscBass: { chan: 1, ins: 1 }, crushBass: { chan: 1, ins: 2 },
+    tone: { chan: 2, ins: 3 }, noise: { chan: 3, ins: 4 },
+    noisePitch: { move: 'legato', low: 84, high: 132, snare: 120 },
+    peaks: { siren: 0.41, oscBass: 0.43, crushBass: 0.47, ping: 0.39, snare: 0.43, subSwell: 0.4, radioRiser: 0.44, subBooster: 0.43, slam: 0.77 },
+    upload: upload4op(0),
+  },
+  {
+    platform: P.SNES, volMax: 127, minNote: 24, maxNote: 93,
+    siren: { chan: 0, ins: 0, mode: 0, transpose: -12 }, oscBass: { chan: 1, ins: 1, mode: 0, transpose: -12 },
+    crushBass: { chan: 1, ins: 2, mode: 0, transpose: -12 },
+    tone: { chan: 2, ins: 3, mode: 0, transpose: -12 }, noise: { chan: 3, ins: 3, mode: 1 },
+    noisePitch: { move: 'ayRegister', low: 12, high: 31, snare: 28 },
+    peaks: { siren: 0.79, oscBass: 0.82, crushBass: 1.08, ping: 0.75, snare: 0.99, subSwell: 0.77, radioRiser: 0.98, subBooster: 0.7, slam: 1.04 },
+    upload: uploadAmiga,
+  },
+  {
+    // Noise is on the last two of the six channels only.
+    platform: P.PCE, volMax: 31, volDb: 1.5, minNote: 24, maxNote: 96,
+    siren: { chan: 0, ins: 0, wave: 0, transpose: -12 }, oscBass: { chan: 1, ins: 0, wave: 1, transpose: -12 }, crushBass: { chan: 1, ins: 0, wave: 2, transpose: -12 },
+    tone: { chan: 2, ins: 0, wave: 3, transpose: -12 }, noise: { chan: 4, ins: 0, mode: 1 },
+    noisePitch: { move: 'noteOn', low: 60, high: 91, snare: 84 },
+    peaks: { siren: 0.23, oscBass: 0.23, crushBass: 0.31, ping: 0.23, snare: 0.24, subSwell: 0.17, radioRiser: 0.19, subBooster: 0.18, slam: 0.35 },
+    upload: uploadPcEngine,
+  },
+  {
+    // AUDCTL 0x28 joins channels 3 and 4 into one 16-bit voice that reaches the subs; tone and noise share it.
+    platform: P.POKEY, volMax: 15, minNote: 24, maxNote: 93,
+    siren: { chan: 0, ins: 0, mode: 0x28, wave: 5, minNote: 48 },
+    oscBass: { chan: 1, ins: 0, mode: 0x28, wave: 7 }, crushBass: { chan: 1, ins: 0, mode: 0x28, wave: 6, minNote: 33 },
+    tone: { chan: 2, ins: 0, mode: 0x28, wave: 5 }, noise: { chan: 2, ins: 0, mode: 0x28, wave: 0 },
+    noisePitch: { move: 'legato', low: 120, high: 168, snare: 156 },
+    peaks: { siren: 0.21, oscBass: 0.23, crushBass: 0.27, ping: 0.22, snare: 0.22, subSwell: 0.21, radioRiser: 0.18, subBooster: 0.22, slam: 0.22 },
+    upload: NO_UPLOAD,
+  },
+  {
+    platform: P.SCC, volMax: 15, minNote: 24, maxNote: 96,
+    siren: { chan: 0, ins: 0, wave: 0, transpose: -12 }, oscBass: { chan: 1, ins: 0, wave: 1, transpose: -12 }, crushBass: { chan: 1, ins: 0, wave: 2, transpose: -12 },
+    tone: { chan: 2, ins: 0, wave: 3, transpose: -12 }, noise: { chan: 3, ins: 1 },
+    noisePitch: { move: 'legato', low: 84, high: 132, snare: 114 },
+    peaks: { siren: 0.13, oscBass: 0.15, crushBass: 0.23, ping: 0.11, snare: 0.13, subSwell: 0.12, radioRiser: 0.12, subBooster: 0.12, slam: 0.24 },
+    upload: uploadScc,
+  },
+  {
+    // One user patch for the whole chip: it is the noise, the tuned sounds are the chip's ROM voices.
+    platform: P.OPLL, volMax: 15, volDb: 3, minNote: 24, maxNote: 96,
+    siren: { chan: 0, ins: 0 }, oscBass: { chan: 1, ins: 1 }, crushBass: { chan: 1, ins: 2 },
+    tone: { chan: 2, ins: 3 }, noise: { chan: 3, ins: 4 },
+    noisePitch: { move: 'legato', low: 84, high: 132, snare: 120 },
+    peaks: { siren: 0.21, oscBass: 0.37, crushBass: 0.28, ping: 0.21, snare: 0.29, subSwell: 0.28, radioRiser: 0.1, subBooster: 0.1, slam: 0.29 },
+    upload: upload2op(11, [[0, {}, 8], [0, {}, 7], [0, {}, 10], [0, {}, 4], [7, { mult: 15, tl: 0 }]]),
+  },
+  {
+    // PC-98: three FM voices, so tone and noise share the third.
+    platform: P.YM2203, volMax: 127, volDb: 0.75, minNote: 24, maxNote: 96,
+    siren: { chan: 0, ins: 0 }, oscBass: { chan: 1, ins: 1 }, crushBass: { chan: 1, ins: 2 },
+    tone: { chan: 2, ins: 3 }, noise: { chan: 2, ins: 4 },
+    noisePitch: { move: 'legato', low: 84, high: 132, snare: 120 },
+    peaks: { siren: 0.27, oscBass: 0.28, crushBass: 0.31, ping: 0.25, snare: 0.27, subSwell: 0.26, radioRiser: 0.27, subBooster: 0.28, slam: 0.27 },
+    upload: upload4op(0),
+  },
+  {
+    platform: P.YM2151, volMax: 127, volDb: 0.75, minNote: 24, maxNote: 96,
+    siren: { chan: 0, ins: 0 }, oscBass: { chan: 1, ins: 1 }, crushBass: { chan: 1, ins: 2 },
+    tone: { chan: 2, ins: 3 }, noise: { chan: 3, ins: 4 },
+    noisePitch: { move: 'legato', low: 84, high: 132, snare: 120 },
+    peaks: { siren: 0.27, oscBass: 0.28, crushBass: 0.31, ping: 0.25, snare: 0.27, subSwell: 0.26, radioRiser: 0.27, subBooster: 0.29, slam: 0.48 },
+    upload: upload4op(1),
+  },
 ] satisfies ChipDubFamily[]).map((f) => [f.platform, f]));
 
 // ── Command builder ─────────────────────────────────────────────────────────
@@ -210,6 +334,10 @@ export const CHIP_DUB_FAMILIES: ReadonlyMap<number, ChipDubFamily> = new Map(([
 export const midiOfNoteByte = (byte: number): number => byte - 0x60 + 36;
 /** Furnace counts notes from C-5. */
 const furnaceNote = (midi: number, p?: Patch): number => Math.round(midi) + 48 + (p?.transpose ?? 0);
+
+/** The pitch a patch really plays: a note below its channel is raised by whole octaves. */
+export const playedMidi = (p: Patch, midi: number): number =>
+  p.minNote === undefined || midi >= p.minNote ? midi : midi + 12 * Math.ceil((p.minNote - midi) / 12);
 
 const FRAME = 1 / 60;
 const clamp = (x: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, x));
@@ -263,7 +391,7 @@ const decay = (x: number): number => Math.exp(-3.5 * x);
 export function shotCommands(f: ChipDubFamily, sound: ShotSound, durationMs: number, midi: number): ChipCommand[] {
   const sec = durationMs / 1000;
   const n = f.noisePitch;
-  const at = (offset: number) => furnaceNote(midi + offset, f.tone);
+  const at = (offset: number) => furnaceNote(playedMidi(f.tone, midi) + offset, f.tone);
   switch (sound) {
     case 'ping': return voice(f, f.tone, sec, decay, () => at(0));
     case 'subSwell': return voice(f, f.tone, sec, (x) => Math.sin(Math.PI * clamp(x, 0.08, 1)), () => at(0));
@@ -274,12 +402,14 @@ export function shotCommands(f: ChipDubFamily, sound: ShotSound, durationMs: num
     case 'slam': {
       const thump = (x: number) => at(12 * Math.max(0, 1 - 4 * x));
       // One voice for both (AY): tone and noise together, through the chip's mixer.
-      if (f.tone.chan === f.noise.chan) {
+      if (n.move === 'ayRegister' && f.tone.chan === f.noise.chan) {
         return [
           ...voice(f, { ...f.tone, mode: 2 }, sec, decay, thump),
           { at: 0, cmd: DivCmd.STD_NOISE_FREQ, chan: f.noise.chan, v1: n.snare, v2: 0 },
         ].sort((a, b) => a.at - b.at);
       }
+      // One voice without a mixer: noise that falls.
+      if (f.tone.chan === f.noise.chan) return voice(f, f.noise, sec, decay, (x) => n.snare - 24 * Math.min(1, 4 * x), n.move);
       return [...voice(f, f.noise, sec, decay, () => n.snare, n.move), ...voice(f, f.tone, sec, decay, thump)]
         .sort((a, b) => a.at - b.at);
     }
@@ -292,4 +422,4 @@ export function heldCommands(f: ChipDubFamily, sound: HeldSound, midi: number): 
 
 /** The Furnace note of a held sound, kept inside what the chip's channel can play. */
 export const heldNote = (f: ChipDubFamily, sound: HeldSound, midi: number): number =>
-  furnaceNote(clamp(midi, f.minNote, f.maxNote), f[sound]);
+  furnaceNote(clamp(playedMidi(f[sound], midi), f.minNote, f.maxNote), f[sound]);

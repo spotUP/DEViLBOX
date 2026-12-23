@@ -23,6 +23,12 @@ const NOISE_GATE = 0x81;  // Noise + gate
 /** Pack two 4-bit nibbles into one byte (attack/decay or sustain/release). */
 const adsr = (hi: number, lo: number) => ((hi & 0xF) << 4) | (lo & 0xF);
 
+/**
+ * GoatTracker's note for a dub note byte. The dub deck's 0x60 is C-2 on every chip; GoatTracker's 0x60
+ * (FIRSTNOTE) is C-0, and a note outside 0x60-0xBC reads past its frequency table and is silent.
+ */
+const gtNote = (note: number): number => Math.max(0x60, Math.min(0xBC, note + 24));
+
 // Channel allocation
 const CH_SIREN = 0;
 const CH_BASS = 1;
@@ -98,7 +104,7 @@ export interface SIDSirenPreset {
   id: string;
   name: string;
   inst: number;
-  baseNote: number;   // MIDI-ish (0x60=low, 0x80=mid, 0xA0=high)
+  baseNote: number;   // Dub note byte: 0x60 = C-2, 0x80 = G#4
   range: number;      // Sweep range in semitones
   rateHz: number;     // Sweep speed
 }
@@ -259,13 +265,12 @@ export class SIDDubSynths {
     const step = (rate * 2 * Math.PI) / 20; // 20 Hz update → smooth-ish steps
 
     // playTestNote works even when no song is loaded (jamNoteOn doesn't)
-    engine.playTestNote(CH_SIREN, bn, inst);
+    engine.playTestNote(CH_SIREN, gtNote(bn), inst);
 
     this._sirenInterval = setInterval(() => {
       const offset = Math.sin(this._sirenPhase) * rn;
       const note = Math.round(bn + offset);
-      const clamped = Math.max(0x60, Math.min(0xBC, note));
-      engine.playTestNote(CH_SIREN, clamped, inst);
+      engine.playTestNote(CH_SIREN, gtNote(note), inst);
       this._sirenPhase += step;
     }, 50);
 
@@ -283,7 +288,7 @@ export class SIDDubSynths {
     const engine = this.engine;
     if (!engine) return;
     const t = engine.currentTime;
-    engine.playTestNote(CH_ONESHOT, note, INST.PING, t);
+    engine.playTestNote(CH_ONESHOT, gtNote(note), INST.PING, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
   }
 
@@ -300,7 +305,7 @@ export class SIDDubSynths {
   startOscBass(note = 0x60): () => void {
     const engine = this.engine;
     if (!engine) return () => {};
-    engine.playTestNote(CH_BASS, note, INST.OSC_BASS);
+    engine.playTestNote(CH_BASS, gtNote(note), INST.OSC_BASS);
     return () => engine.releaseTestNote(CH_BASS);
   }
 
@@ -308,7 +313,7 @@ export class SIDDubSynths {
   startCrushBass(note = 0x60): () => void {
     const engine = this.engine;
     if (!engine) return () => {};
-    engine.playTestNote(CH_BASS, note, INST.CRUSH_BASS);
+    engine.playTestNote(CH_BASS, gtNote(note), INST.CRUSH_BASS);
     return () => engine.releaseTestNote(CH_BASS);
   }
 
@@ -317,7 +322,7 @@ export class SIDDubSynths {
     const engine = this.engine;
     if (!engine) return;
     const t = engine.currentTime;
-    engine.playTestNote(CH_ONESHOT, note, INST.SUB_SWELL, t);
+    engine.playTestNote(CH_ONESHOT, gtNote(note), INST.SUB_SWELL, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
   }
 
@@ -335,7 +340,7 @@ export class SIDDubSynths {
     const engine = this.engine;
     if (!engine) return;
     const t = engine.currentTime;
-    engine.playTestNote(CH_ONESHOT, note, INST.LASER, t);
+    engine.playTestNote(CH_ONESHOT, gtNote(note), INST.LASER, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
   }
 
@@ -362,7 +367,7 @@ export class SIDDubSynths {
     const engine = this.engine;
     if (!engine) return;
     const t = engine.currentTime;
-    engine.playTestNote(CH_ONESHOT, note, INST.BELL, t);
+    engine.playTestNote(CH_ONESHOT, gtNote(note), INST.BELL, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
   }
 
@@ -370,7 +375,7 @@ export class SIDDubSynths {
   startSubBass(note = 0x60): () => void {
     const engine = this.engine;
     if (!engine) return () => {};
-    engine.playTestNote(CH_BASS, note, INST.SUB_BASS);
+    engine.playTestNote(CH_BASS, gtNote(note), INST.SUB_BASS);
     return () => engine.releaseTestNote(CH_BASS);
   }
 
@@ -379,7 +384,7 @@ export class SIDDubSynths {
     const engine = this.engine;
     if (!engine) return;
     const t = engine.currentTime;
-    engine.playTestNote(CH_BASS, note, INST.STAB, t);
+    engine.playTestNote(CH_BASS, gtNote(note), INST.STAB, t);
     engine.releaseTestNote(CH_BASS, t + durationMs / 1000);
   }
 
@@ -393,7 +398,7 @@ export class SIDDubSynths {
     const engine = this.engine;
     if (!engine) return;
     const t = engine.currentTime;
-    engine.playTestNote(CH_ONESHOT, note, INST.SUB_BASS, t);
+    engine.playTestNote(CH_ONESHOT, gtNote(note), INST.SUB_BASS, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
   }
 
@@ -410,8 +415,8 @@ export class SIDDubSynths {
     // Metal shang: short noise burst on CH_ONESHOT
     const t = engine.currentTime;
     engine.playTestNote(CH_ONESHOT, 0x80, INST.SNARE, t);
-    // Tank whump: low triangle on CH_BASS (instant attack, full sustain)
-    engine.playTestNote(CH_BASS, 0x48, INST.SUB_BASS, t);
+    // Tank whump: 55 Hz triangle on CH_BASS (instant attack, full sustain)
+    engine.playTestNote(CH_BASS, gtNote(0x5d), INST.SUB_BASS, t);
     engine.releaseTestNote(CH_ONESHOT, t + durationMs / 1000);
     engine.releaseTestNote(CH_BASS, t + durationMs / 1000);
   }

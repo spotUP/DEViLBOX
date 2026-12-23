@@ -1,5 +1,5 @@
 /**
- * Dub deck sounds on the loaded song's chip (Paula, OPL, NES, AY/YM, Game Boy), through Furnace's chip
+ * Dub deck sounds on the loaded song's chip (every family in chipDubSynths.ts), through Furnace's chip
  * emulation in WASM. The counterpart of SIDDubSynths for every chip that is not a SID.
  *
  * It runs its own dispatch node, so it never takes a voice from the song. The chip exists only while

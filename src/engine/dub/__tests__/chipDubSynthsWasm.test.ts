@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import {
-  CHIP_DUB_FAMILIES, heldCommands, heldNote, midiOfNoteByte, shotCommands,
+  CHIP_DUB_FAMILIES, heldCommands, heldNote, midiOfNoteByte, playedMidi, shotCommands,
   type ChipCommand, type ChipDubFamily, type ChipUploads, type HeldSound, type ShotSound,
 } from '../chipDubSynths';
 import { DivCmd } from '@/engine/furnace-dispatch/FurnaceDispatchEngine';
@@ -19,7 +19,8 @@ const DIR = resolve(__dirname, '../../../../public/furnace-dispatch');
 const RATE = 44100;
 const BLOCK = 735; // one 60 Hz tick
 /** The worklet's POST_AMP for these chips. */
-const postAmp = (platform: number): number => (platform === P.NES ? 2 : 1);
+const POST_AMP: Readonly<Record<number, number>> = { [P.NES]: 2, [P.YM2612]: 2, [P.POKEY]: 2, [P.SMS]: 1.5, [P.OPLL]: 1.5 };
+const postAmp = (platform: number): number => POST_AMP[platform] ?? 1;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function loadWasm(): Promise<{ m: any; heap: () => ArrayBuffer }> {
@@ -122,6 +123,8 @@ function frequency(audio: Float32Array): number {
 
 const NAMES: ReadonlyMap<number, string> = new Map([
   [P.AMIGA, 'Amiga'], [P.OPL3, 'OPL'], [P.NES, 'NES'], [P.AY8910, 'AY'], [P.GB, 'Game Boy'],
+  [P.SMS, 'Sega PSG'], [P.YM2612, 'Genesis'], [P.SNES, 'SNES'], [P.PCE, 'PC Engine'], [P.POKEY, 'POKEY'], [P.SCC, 'SCC'],
+  [P.OPLL, 'OPLL'], [P.YM2203, 'OPN'], [P.YM2151, 'OPM'],
 ]);
 const SHOTS: ReadonlyArray<[ShotSound, ms: number, midi: number]> = [
   ['ping', 200, 84], ['snare', 80, 36], ['subSwell', 400, 33], ['radioRiser', 1200, 36], ['subBooster', 120, 33], ['slam', 250, 33],
@@ -156,10 +159,10 @@ describe.each([...CHIP_DUB_FAMILIES.values()].map((f): [string, ChipDubFamily] =
 
   it('every tuned sound plays the pitch it is told, not an octave beside it', async () => {
     for (const [sound, midi] of [['siren', 68], ['oscBass', 36], ['crushBass', 36]] as const) {
-      expect.soft(loudestMultiple(await render(f, heldCommands(f, sound, midi), 0.7), midi), sound).toBe(1);
+      expect.soft(loudestMultiple(await render(f, heldCommands(f, sound, midi), 0.7), playedMidi(f[sound], midi)), sound).toBe(1);
     }
     for (const [sound, midi] of [['ping', 84], ['subSwell', 33]] as const) {
-      expect.soft(loudestMultiple(await render(f, shotCommands(f, sound, 1200, midi), 0.7), midi), sound).toBe(1);
+      expect.soft(loudestMultiple(await render(f, shotCommands(f, sound, 1200, midi), 0.7), playedMidi(f.tone, midi)), sound).toBe(1);
     }
   });
 
