@@ -124,8 +124,8 @@ void DecoderProxy::setPreviewOnly(bool on) {
     if (pDecoder) pDecoder->setPreviewOnly(on);
 }
 
-void DecoderProxy::previewStop() {
-    if (pDecoder) pDecoder->previewStop();
+void DecoderProxy::previewStop(bool release) {
+    if (pDecoder) pDecoder->previewStop(release);
 }
 
 // --------------------------------------------------------------------------

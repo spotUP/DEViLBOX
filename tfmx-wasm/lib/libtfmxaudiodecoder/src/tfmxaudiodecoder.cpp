@@ -243,7 +243,7 @@ void tfmxdec_set_preview_only(void* decoder, int on) {
     p->dec.setPreviewOnly(on != 0);
 }
 
-void tfmxdec_preview_stop(void* decoder) {
+void tfmxdec_preview_stop(void* decoder, int release) {
     TFMX_DECLARE_DECODER;
-    p->dec.previewStop();
+    p->dec.previewStop(release != 0);
 }

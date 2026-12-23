@@ -11,6 +11,8 @@ import { sid303FirstSlot } from '@/lib/gtultra/sid303';
 const isLegatoInstrument = (i: { id: number; synthType?: string } | undefined): boolean =>
   isTd3LegatoSynth(i?.synthType) || (i?.synthType === 'GTUltraSynth' && sid303FirstSlot(i.id) !== undefined);
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
+import { getColumnField } from '@/lib/tracker/noteColumns';
+import { tfmxTypedVolume } from '@/engine/tfmx/tfmxKeyNote';
 import { useCallback, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useCursorStore, useTransportStore, useInstrumentStore } from '@stores';
@@ -222,9 +224,15 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       // Write to the correct note column field based on noteColumnIndex
       const cellUpdate: Partial<import('@typedefs').TrackerCell> = {};
+      // A TFMX note always has a volume, and an empty cell's 0 is the quietest: a new note gets the one its key sounded with
+      const macro = (instruments.find((i) => i.id === currentInstrumentId)?.metadata as { tfmxMacroIndex?: number } | undefined)?.tfmxMacroIndex;
+      const tracker = useTrackerStore.getState();
+      const cell = tracker.patterns[tracker.currentPatternIndex]?.channels[targetChannel]?.rows[targetRow];
+      const newTfmxNote = macro !== undefined && !!cell && !getColumnField(cell, nci, 'note') && !getColumnField(cell, nci, 'volume');
       Object.assign(cellUpdate, columnPatchAt(targetChannel, targetRow, nci, {
         note: xmNote,
         instrument: currentInstrumentId !== null ? currentInstrumentId : undefined,
+        ...(newTfmxNote ? { volume: tfmxTypedVolume(useFormatStore.getState().tfmxNative, macro) * 4 } : {}),
       }));
 
       setCell(targetChannel, targetRow, cellUpdate);

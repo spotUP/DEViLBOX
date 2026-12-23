@@ -66,7 +66,7 @@ class TFMXDecoder : public Decoder {
 
     /** DEViLBOX extension: keyboard decoder - the sequencer never steps, only previewMacro voices sound. */
     void setPreviewOnly(bool on) override { previewOnly = on; }
-    void previewStop() override;
+    void previewStop(bool release) override;
 
     /** DEViLBOX extension: the trackstep playing and the file offset of the
      *  pattern command the first playing voice is on (same contract as Hippel). */
@@ -180,6 +180,7 @@ class TFMXDecoder : public Decoder {
         uword period;
         sword detune;
         bool keyUp;
+        bool loopsForever;  // DEViLBOX: a released keyboard voice reached an endless macro loop
         
         struct {
             udword offset, offsetSaved;
@@ -272,6 +273,7 @@ class TFMXDecoder : public Decoder {
     void toPaulaLength(VoiceVars&,uword);
     void takeNextBufChecked(VoiceVars&);
     void noteCmd();
+    void endReleasedVoice(VoiceVars&);  // DEViLBOX extension
     uword noteToPeriod(int);
     void processPTTR(Track&);
 

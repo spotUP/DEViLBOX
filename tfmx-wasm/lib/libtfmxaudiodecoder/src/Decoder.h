@@ -49,10 +49,11 @@ public:
 
     /**
      * DEViLBOX extension: a keyboard decoder runs only what previewMacro starts. Its sequencer is off
-     * (the song never plays) and previewStop() silences every voice. No-ops for non-TFMX decoders.
+     * (the song never plays). previewStop(false) silences every voice; previewStop(true) is the replayer's key-up:
+     * a voice plays its release, and is silenced only once its macro would ring for ever. No-ops for non-TFMX decoders.
      */
     virtual void setPreviewOnly(bool /*on*/) { }
-    virtual void previewStop() { }
+    virtual void previewStop(bool /*release*/) { }
 
     /**
      * DEViLBOX extension: where voice 0 is reading. `step` counts track

@@ -478,6 +478,8 @@ int tfmx_load_module(void* /*ctx*/, const uint8_t* mdatData, uint32_t mdatLen,
       fwrite(smplData, 1, smplLen, fs);
       fclose(fs);
     }
+  } else {
+    remove("/tmp/smpl.song");  // never the previous song's samples
   }
 
   // Load from MEMFS path — library handles mdat+smpl pairing internally
@@ -800,11 +802,11 @@ static void*   gKeyDecoder = nullptr;
 /**
  * Load a second copy of the module for keyboard notes (mdat + smpl). The decoder never steps its
  * sequencer, so the song does not play: only tfmx_key_note's macro sounds, through the replayer's
- * own note command, macro interpreter and Paula mixer. Returns 0 on success.
+ * own note command, macro interpreter and Paula mixer, at the tempo of `subsong`. Returns 0 on success.
  */
 EMSCRIPTEN_KEEPALIVE
 int tfmx_key_load(void* /*ctx*/, const uint8_t* mdatData, uint32_t mdatLen,
-                  const uint8_t* smplData, uint32_t smplLen) {
+                  const uint8_t* smplData, uint32_t smplLen, int subsong) {
   if (!gInit) return -1;
   if (gKeyDecoder) { tfmxdec_delete(gKeyDecoder); gKeyDecoder = nullptr; }
   void* dec = tfmxdec_new();
@@ -817,15 +819,17 @@ int tfmx_key_load(void* /*ctx*/, const uint8_t* mdatData, uint32_t mdatLen,
   if (smplData && smplLen > 0) {
     FILE* fs = fopen("/tmp/key/smpl.song", "wb");
     if (fs) { fwrite(smplData, 1, smplLen, fs); fclose(fs); }
+  } else {
+    remove("/tmp/key/smpl.song");  // never the previous song's samples
   }
-  if (!tfmxdec_load(dec, "/tmp/key/mdat.song", 0)) {
+  if (!tfmxdec_load(dec, "/tmp/key/mdat.song", subsong)) {
     tfmxdec_set_path(dec, "/tmp/key/mdat.song");
-    if (!tfmxdec_init(dec, (void*)mdatData, mdatLen, 0)) { tfmxdec_delete(dec); return -3; }
+    if (!tfmxdec_init(dec, (void*)mdatData, mdatLen, subsong)) { tfmxdec_delete(dec); return -3; }
   }
   tfmxdec_mixer_init(dec, gSampleRate, 16, 2, 0, 75);
   tfmxdec_set_loop_mode(dec, 1);
   tfmxdec_set_preview_only(dec, 1);
-  tfmxdec_preview_stop(dec);
+  tfmxdec_preview_stop(dec, 0);
   gKeyDecoder = dec;
   return 0;
 }
@@ -838,9 +842,10 @@ int tfmx_key_note(void* /*ctx*/, int macroIdx, int note, int volume, int channel
   return 0;
 }
 
+/** `release` 1: the replayer's key-up (the macro plays its release); 0: silence at once. */
 EMSCRIPTEN_KEEPALIVE
-void tfmx_key_stop(void* /*ctx*/) {
-  if (gKeyDecoder) tfmxdec_preview_stop(gKeyDecoder);
+void tfmx_key_stop(void* /*ctx*/, int release) {
+  if (gKeyDecoder) tfmxdec_preview_stop(gKeyDecoder, release);
 }
 
 EMSCRIPTEN_KEEPALIVE

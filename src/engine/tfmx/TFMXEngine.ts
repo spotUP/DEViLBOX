@@ -62,6 +62,10 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
 
   /** The subsong loadTune started; a reload (a macro edit, a grid edit) keeps it. */
   private _subsong = 0;
+  /** The song and subsong the keyboard decoder holds; null after an edit of the module (its bytes change in place). */
+  private _keySong: { mdat: ArrayBuffer; subsong: number } | null = null;
+  /** The key the keyboard decoder sounds (it plays one at a time, as a channel does). */
+  private _heldKey: { macroIdx: number; note: number } | null = null;
   private _smplData: ArrayBuffer | null = null;
   /** The module the decoder plays now: the one loadTune started, or the last reloadModule. */
   private _mdatData: ArrayBuffer | null = null;
@@ -248,6 +252,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
 
   reloadModule(mdatData: ArrayBuffer, smplData?: ArrayBuffer | null): void {
     if (!this.workletNode) return;
+    this._keySong = null;
     this._mdatData = mdatData;
     const mdatCopy = mdatData.slice(0);
     const smplCopy = smplData ? smplData.slice(0) : null;
@@ -319,22 +324,35 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
 
   /**
    * Hand the worklet the song's mdat (and smpl) for its keyboard decoder: the song's own replayer with
-   * its sequencer off, so a key plays only the macro it starts (tfmx_key_load).
+   * its sequencer off, so a key plays only the macro it starts, at the subsong's tempo (tfmx_key_load).
+   * Loaded once per song and subsong for all instruments, and again after an edit of the module.
    */
-  keyLoad(mdat: ArrayBuffer, smpl: ArrayBuffer | null): void {
+  keyLoad(mdat: ArrayBuffer, smpl: ArrayBuffer | null, subsong = 0): void {
+    if (!this.workletNode || this._keySong?.mdat === mdat && this._keySong.subsong === subsong) return;
+    this._keySong = { mdat, subsong };
     const mdatCopy = mdat.slice(0);
     const smplCopy = smpl ? smpl.slice(0) : null;
     const transfers: Transferable[] = [mdatCopy];
     if (smplCopy) transfers.push(smplCopy);
-    this.sendMessage({ type: 'keyLoad', mdatBuffer: mdatCopy, smplBuffer: smplCopy }, transfers);
+    this.sendMessage({ type: 'keyLoad', mdatBuffer: mdatCopy, smplBuffer: smplCopy, subsong }, transfers);
   }
 
   /** One key on the keyboard decoder: macro `macroIdx` (0..127) at TFMX note `note` (0..63), relative volume 0..15. */
   keyNote(macroIdx: number, note: number, volume: number): void {
+    this._heldKey = { macroIdx, note };
     this.sendMessage({ type: 'keyNote', macroIdx, note, volume, channel: 0 });
   }
 
+  /** The replayer's key-up for the key that sounds. A key that a later one replaced has no voice left to release. */
+  keyRelease(macroIdx: number, note: number): void {
+    if (this._heldKey?.macroIdx !== macroIdx || this._heldKey.note !== note) return;
+    this._heldKey = null;
+    this.sendMessage({ type: 'keyOff', release: true });
+  }
+
+  /** Silence the keyboard decoder at once. */
   keyOff(): void {
+    this._heldKey = null;
     this.sendMessage({ type: 'keyOff' });
   }
 

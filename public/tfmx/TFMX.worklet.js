@@ -127,7 +127,7 @@ class TFMXProcessor extends AudioWorkletProcessor {
           smplPtr = this.wasm._malloc(smplLen);
           this.wasm.HEAPU8.set(smpl, smplPtr);
         }
-        const ret = this.wasm._tfmx_key_load(this.ctx, mdatPtr, mdat.byteLength, smplPtr, smplLen);
+        const ret = this.wasm._tfmx_key_load(this.ctx, mdatPtr, mdat.byteLength, smplPtr, smplLen, data.subsong | 0);
         this.wasm._free(mdatPtr);
         if (smplPtr) this.wasm._free(smplPtr);
         this._keyLoaded = ret === 0;
@@ -144,7 +144,7 @@ class TFMXProcessor extends AudioWorkletProcessor {
         break;
 
       case 'keyOff':
-        if (this._keyLoaded) this.wasm._tfmx_key_stop(this.ctx);
+        if (this._keyLoaded) this.wasm._tfmx_key_stop(this.ctx, data.release ? 1 : 0);
         break;
 
       // ── Full-module playback messages ────────────────────────────────────

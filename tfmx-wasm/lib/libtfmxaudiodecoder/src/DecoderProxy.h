@@ -78,7 +78,7 @@ class DecoderProxy {
 
     /** DEViLBOX extension: forward to the underlying decoder (keyboard decoder: no sequencer). */
     void setPreviewOnly(bool on);
-    void previewStop();
+    void previewStop(bool release);
 
     /** DEViLBOX extension: forward to the underlying decoder. */
     bool getPlayPosition(int& step, udword& offset, int& wait);

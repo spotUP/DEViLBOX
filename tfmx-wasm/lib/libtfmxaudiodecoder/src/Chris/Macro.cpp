@@ -203,6 +203,7 @@ void TFMXDecoder::macroFunc_Loop(VoiceVars& voice) {
     else {
         if (voice.macro.loop == 0xff) {
             voice.macro.loop = cmd.bb-1;
+            voice.loopsForever = voice.keyUp && cmd.bb == 0;  // DEViLBOX: see endReleasedVoice
         }
         else {
             voice.macro.loop--;

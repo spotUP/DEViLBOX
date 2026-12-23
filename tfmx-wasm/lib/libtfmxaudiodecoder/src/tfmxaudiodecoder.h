@@ -195,9 +195,9 @@ extern "C" {
                                int volume, int channel);
 
     /* DEViLBOX extension: a keyboard decoder - the sequencer never steps (the song does not play), only
-     * tfmxdec_preview_macro voices sound; tfmxdec_preview_stop silences them. */
+     * tfmxdec_preview_macro voices sound; tfmxdec_preview_stop silences them at once (release 0) or gives them the replayer's key-up (release 1). */
     void tfmxdec_set_preview_only(void* decoder, int on);
-    void tfmxdec_preview_stop(void* decoder);
+    void tfmxdec_preview_stop(void* decoder, int release);
 
 #ifdef __cplusplus
 }

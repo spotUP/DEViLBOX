@@ -87,6 +87,7 @@ void TFMXDecoder::reset() {
         voice.envelope.flag = 0;
         voice.portamento.speed = 0;
         voice.keyUp = true;
+        voice.loopsForever = false;
         voice.vibrato.time = voice.vibrato.delta = 0;
         voice.waitOnDMACount = -1;
         voice.waitOnDMAPrevLoops = 0;
@@ -638,6 +639,9 @@ int TFMXDecoder::run() {
 
             processMacroMain( voice );
             processModulation( voice );
+            if (previewOnly && voice.keyUp) {
+                endReleasedVoice( voice );
+            }
 
             voice.ch->paula.period = voice.outputPeriod;
 
@@ -735,6 +739,7 @@ void TFMXDecoder::noteCmd() {
         v.notePrevious = v.note;
         v.note = cmd.aa;
         v.keyUp = false;
+        v.loopsForever = false;
         v.macro.offset = getMacroOffset(cmd.bb & 0x7f);
         v.macro.step = 0;
         v.macro.wait = 0;
@@ -788,10 +793,26 @@ void TFMXDecoder::previewMacro(int macroIdx, int note, int volume, int channel) 
     noteCmd();
 }
 
-void TFMXDecoder::previewStop() {
+void TFMXDecoder::previewStop(bool release) {
     for (ubyte v = 0; v < voices; v++) {
+        if (release) {
+            voiceVars[v].keyUp = true;
+            continue;
+        }
         voiceVars[v].macro.skip = true;
         voiceVars[v].ch->off();
+    }
+}
+
+// In a song the next note ends a sound that sustains for ever; a key has no next note. So a released
+// voice is switched off when nothing of its macro can end it: the macro stopped or loops endlessly,
+// no envelope runs down to zero, and Paula repeats more than the one silent word of a one-shot.
+void TFMXDecoder::endReleasedVoice(VoiceVars& voice) {
+    bool stopped = voice.macro.skip && (pBuf[voice.macro.offset + (voice.macro.step<<2)] & 0x3f) == 7;
+    bool fadesOut = voice.envelope.flag != 0 && voice.envelope.target == 0;
+    if ((stopped || voice.loopsForever) && !fadesOut && voice.ch->paula.length > 1) {
+        voice.macro.skip = true;
+        voice.ch->off();
     }
 }
 

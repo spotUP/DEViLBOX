@@ -20,9 +20,11 @@ import type { TFMXConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { TFMXEngine } from './TFMXEngine';
-import { tfmxNoteForKey } from './tfmxKeyNote';
+import { tfmxNoteForKey, tfmxTypedVolume } from './tfmxKeyNote';
 import { hippelNoteByteFor } from '@/lib/import/formats/HippelTfmxWalk';
 import { midiToNoteValue, noteValueToPitch } from '@/lib/tracker/noteValue';
+
+const macroNote = (note: string | number) => tfmxNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
 
 export class TFMXSynth implements DevilboxSynth {
   readonly name = 'TFMXSynth';
@@ -34,7 +36,6 @@ export class TFMXSynth implements DevilboxSynth {
   private _playerHandle = -1;
   /** TFMX Professional: the instrument is a macro of the module; its keys go to the keyboard decoder. */
   private _macroIndex = -1;
-  private _keyLoadedFor: ArrayBuffer | null = null;
   /** Hippel TFMX: the sequence transpose the decoder adds to a note this instrument starts (0 = none). */
   private _keySeq = 0;
 
@@ -54,14 +55,11 @@ export class TFMXSynth implements DevilboxSynth {
   /** Make this a TFMX Professional macro instrument (the module's macro table index). */
   setMacroIndex(index: number): void { this._macroIndex = index; }
 
-  /** The loaded song's mdat/smpl become the engine's keyboard decoder (once per song). */
+  /** The loaded song's mdat/smpl become the engine's keyboard decoder (the engine loads each song once). */
   private loadKeyDecoder(): boolean {
-    const { tfmxFileData: mdat, tfmxSmplData: smpl } = useFormatStore.getState();
+    const { tfmxFileData: mdat, tfmxSmplData: smpl, tfmxNative } = useFormatStore.getState();
     if (!mdat) return false;
-    if (mdat !== this._keyLoadedFor) {
-      this.engine.keyLoad(mdat, smpl);
-      this._keyLoadedFor = mdat;
-    }
+    this.engine.keyLoad(mdat, smpl, tfmxNative?.activeSubsong ?? 0);
     return true;
   }
 
@@ -108,7 +106,7 @@ export class TFMXSynth implements DevilboxSynth {
     if (this._macroIndex >= 0) {
       // TFMX Professional: the replayer's own note command and macro interpreter, sequencer off
       if (note === undefined || !this.loadKeyDecoder()) return;
-      this.engine.keyNote(this._macroIndex, tfmxNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), 15);
+      this.engine.keyNote(this._macroIndex, macroNote(note), tfmxTypedVolume(useFormatStore.getState().tfmxNative, this._macroIndex));
       return;
     }
     if (this._playerHandle < 0) return;
@@ -133,9 +131,13 @@ export class TFMXSynth implements DevilboxSynth {
     });
   }
 
-  triggerRelease(_note?: string | number, time?: number): void {
+  triggerRelease(note?: string | number, time?: number): void {
     if (this._disposed) return;
-    if (this._macroIndex >= 0) { this.engine.keyOff(); return; }
+    if (this._macroIndex >= 0) {
+      if (note === undefined) this.engine.keyOff();
+      else this.engine.keyRelease(this._macroIndex, macroNote(note));
+      return;
+    }
     if (this._playerHandle < 0) return;
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
