@@ -178,6 +178,7 @@ class AelapseProcessor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.inputPtrL)  this.Module._free(this.inputPtrL);
       if (this.inputPtrR)  this.Module._free(this.inputPtrR);
@@ -210,6 +211,7 @@ class AelapseProcessor extends AudioWorkletProcessor {
       }
 
       const Module = await getOrCreateModule(wasmBinary, jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
 
       this.effect = new Module.AelapseEffect();
       this.effect.initialize(sampleRate);

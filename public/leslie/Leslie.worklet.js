@@ -144,6 +144,7 @@ class LeslieProcessor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.inputPtrL) this.Module._free(this.inputPtrL);
       if (this.inputPtrR) this.Module._free(this.inputPtrR);
@@ -177,6 +178,7 @@ class LeslieProcessor extends AudioWorkletProcessor {
 
       // Get or create the shared WASM module (single instance for all processors)
       const Module = await getOrCreateModule(wasmBinary, jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
 
       // Create a NEW effect instance from the shared module
       this.effect = new Module.LeslieEffect();

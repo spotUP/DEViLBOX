@@ -127,6 +127,7 @@ class ResonanceTamerProcessor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    this.disposed = true;
     if (this.Module) {
       if (this.inputPtrL) this.Module._free(this.inputPtrL);
       if (this.inputPtrR) this.Module._free(this.inputPtrR);
@@ -148,6 +149,7 @@ class ResonanceTamerProcessor extends AudioWorkletProcessor {
       if (!wasmBinary || !jsCode) throw new Error('Missing wasmBinary or jsCode');
 
       const Module = await getOrCreateModule(wasmBinary, jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
       this.effect = new Module.ResonanceTamerEffect();
       this.effect.initialize(sampleRate);
 

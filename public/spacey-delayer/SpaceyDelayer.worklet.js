@@ -117,6 +117,7 @@ class SpaceyDelayerProcessor extends AudioWorkletProcessor {
         this.setParameter(data.param, data.value);
         break;
       case 'dispose':
+        this.disposed = true; // not in cleanup(): initModule calls that too
         this.cleanup();
         break;
     }
@@ -127,6 +128,7 @@ class SpaceyDelayerProcessor extends AudioWorkletProcessor {
       this.cleanup();
 
       const Module = await getOrCreateModule(wasmBinary, jsCode);
+      if (this.disposed) return; // removed while loading: an instance made now is never freed
       this.module = Module;
 
       this.wasm = {
