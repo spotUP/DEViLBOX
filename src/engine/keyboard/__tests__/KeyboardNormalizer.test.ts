@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { KeyComboFormatter } from '../KeyComboFormatter';
 import { KeyboardNormalizer } from '../KeyboardNormalizer';
 
 describe('KeyboardNormalizer', () => {
@@ -87,6 +88,17 @@ describe('KeyboardNormalizer', () => {
       expect(normalized.ctrl).toBe(true);
       expect(normalized.alt).toBe(true);
       expect(normalized.shift).toBe(true);
+    });
+
+    it.each([
+      ['MacIntel', '’', 'KeyM', 'Alt+M'],
+      ['MacIntel', '©', 'Digit1', 'Alt+1'],
+      ['MacIntel', 'ArrowUp', 'ArrowUp', 'Alt+ArrowUp'],
+      ['Win32', 'm', 'KeyM', 'Alt+M'],
+    ])('names an Alt shortcut by its key on %s (%s)', (platform, key, code, combo) => {
+      vi.stubGlobal('navigator', { platform });
+      const event = new KeyboardEvent('keydown', { key, code, altKey: true });
+      expect(KeyComboFormatter.format(KeyboardNormalizer.normalize(event))).toBe(combo);
     });
   });
 });
