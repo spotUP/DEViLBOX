@@ -173,7 +173,7 @@ function renderFrame(): void {
   if (!renderer || (!dirty && !isPlaying)) return;
   dirty = false;
   const patterns = pattern ? [pattern] : [];
-  renderer.render({
+  const drawn = renderer.render({
     patterns,
     currentPatternIndex: 0,
     scrollX: 0,
@@ -198,4 +198,5 @@ function renderFrame(): void {
     layout,
     dragOver: null,
   });
+  if (drawn === false) dirty = true; // GPU still busy with earlier frames
 }

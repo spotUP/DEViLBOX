@@ -2232,7 +2232,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [pattern?.channels.length]);
 
   // ─── Worker bridge initialisation ──────────────────────────────────────────
-  // Runs once after the canvas mounts. Transfers control to the worker,
+  // Runs after the canvas mounts and when the visual background is switched. Transfers control to the worker,
   // sends the initial snapshot, then subscribes to stores to forward deltas.
   useEffect(() => {
     const container = containerRef.current;
@@ -2301,6 +2301,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         bridge.post(buildLayoutMsg());
         bridge.post({ type: 'previewCells', preview: useVoicePreviewStore.getState().preview });
         if (lanesSnapshotRef.current) bridge.post({ type: 'lanes', lanes: lanesSnapshotRef.current });
+        // A worker started by the visual-background switch missed the messages sent before it.
+        if (scrollLeftRef.current) bridge.post({ type: 'scroll', x: scrollLeftRef.current });
+        if (useSongLoadStore.getState().depth > 0) bridge.post({ type: 'cover', covered: true });
       },
       onMessage: (msg) => {
         if (msg.type === 'drawn') {
@@ -2564,8 +2567,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       }
       canvasRef.current = null;
     };
+  // A canvas is opaque or translucent for life, so the visual background needs a new one.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Only on mount
+  }, [trackerVisualBg]);
 
   // ─── iOS/Canvas2D main-thread renderer ────────────────────────────────────
   // When WebGL2+OffscreenCanvas worker is unavailable, create a Canvas2D renderer

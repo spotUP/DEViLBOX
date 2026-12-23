@@ -240,9 +240,23 @@ const RECT_FLOATS = 8;
 // Glyph instance: posX, posY, sizeW, sizeH, u0, v0, u1, v1, r, g, b, a  (12 floats)
 const GLYPH_FLOATS = 12;
 
-// Maximum instances per frame (grown if needed)
+// Instances the buffers start with; the CPU arrays and the GPU buffers grow together past them.
 const RECT_CAPACITY  = 4096;
-const GLYPH_CAPACITY = 65536;
+const GLYPH_CAPACITY = 8192;
+
+/**
+ * Submitted frames the GPU may still be working on. A slow GPU used to get a new frame every
+ * refresh regardless; the queue grew until Chrome's watchdog killed the GPU process.
+ */
+const MAX_FRAMES_IN_FLIGHT = 3;
+
+/** What the canvas shows; a frame equal to it needs no upload, no draw and no compositing. */
+interface SentFrame { clear: string; width: number; height: number; atlas: GlyphAtlas; rects: number; glyphs: number }
+
+function sameFloats(a: Float32Array, b: Float32Array, n: number): boolean {
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 
 // ─── Main renderer class ──────────────────────────────────────────────────────
 
@@ -276,10 +290,17 @@ export class TrackerGLRenderer {
   private atlas: GlyphAtlas | null = null;
 
   // Instance data
-  private rectData: Float32Array;
-  private glyphData: Float32Array;
+  private rectData: Float32Array<ArrayBuffer>;
+  private glyphData: Float32Array<ArrayBuffer>;
   private rectCount = 0;
   private glyphCount = 0;
+  private rectBufferBytes = 0;
+  private glyphBufferBytes = 0;
+  // The last submitted frame: its instance arrays swap with the ones being filled.
+  private sent: SentFrame | null = null;
+  private sentRectData = new Float32Array(RECT_CAPACITY * RECT_FLOATS);
+  private sentGlyphData = new Float32Array(GLYPH_CAPACITY * GLYPH_FLOATS);
+  private readonly inFlight: WebGLSync[] = [];
 
   // Canvas size in logical CSS pixels
   private width = 1;
@@ -344,12 +365,15 @@ export class TrackerGLRenderer {
   private caretY0 = 0;
   private caretY1 = 0;
 
-  constructor(canvas: OffscreenCanvas) {
+  /**
+   * `translucent`: something shows through the grid (the visual background). Otherwise the canvas
+   * is opaque, so the window compositor need not blend its full area on every frame.
+   */
+  constructor(canvas: OffscreenCanvas, translucent = false) {
     const gl = canvas.getContext('webgl2', {
       antialias: false,
-      alpha: true,
+      alpha: translucent,
       premultipliedAlpha: false,
-      desynchronized: true,
     });
     if (!gl) throw new Error('[TrackerGLRenderer] WebGL2 not supported');
     this.gl = gl;
@@ -379,7 +403,8 @@ export class TrackerGLRenderer {
     this.rectInstanceBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.rectInstanceBuf);
     this.rectData = new Float32Array(RECT_CAPACITY * RECT_FLOATS);
-    gl.bufferData(gl.ARRAY_BUFFER, this.rectData.byteLength, gl.DYNAMIC_DRAW);
+    this.rectBufferBytes = this.rectData.byteLength;
+    gl.bufferData(gl.ARRAY_BUFFER, this.rectBufferBytes, gl.DYNAMIC_DRAW);
 
     const stride = RECT_FLOATS * 4;
     // location 1 = aRect (vec4: x,y,w,h)
@@ -406,7 +431,8 @@ export class TrackerGLRenderer {
     this.glyphInstanceBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.glyphInstanceBuf);
     this.glyphData = new Float32Array(GLYPH_CAPACITY * GLYPH_FLOATS);
-    gl.bufferData(gl.ARRAY_BUFFER, this.glyphData.byteLength, gl.DYNAMIC_DRAW);
+    this.glyphBufferBytes = this.glyphData.byteLength;
+    gl.bufferData(gl.ARRAY_BUFFER, this.glyphBufferBytes, gl.DYNAMIC_DRAW);
 
     const gStride = GLYPH_FLOATS * 4;
     // loc 1 = aPos   (vec2: x, y)
@@ -447,13 +473,6 @@ export class TrackerGLRenderer {
     this.height = logicalH;
     this.referenceHeight = referenceH;
     this.dpr    = dpr;
-    // Set physical pixel dimensions on the backing store — without this the
-    // OffscreenCanvas stays at its default 300×150 and gets stretched to fill
-    // the CSS display area, making everything look zoomed in on retina screens.
-    const canvas = this.gl.canvas as OffscreenCanvas;
-    canvas.width  = Math.ceil(logicalW * dpr);
-    canvas.height = Math.ceil(logicalH * dpr);
-    this.gl.viewport(0, 0, canvas.width, canvas.height);
     // Rebuild atlas at new DPR if needed
     if (!this.atlas || this.atlas.dpr !== dpr) {
       this.buildAtlas();
@@ -477,11 +496,12 @@ export class TrackerGLRenderer {
   /**
    * Render one frame of the tracker pattern editor.
    * All state is provided as plain data — no Zustand, no React.
+   * Returns false when the GPU is still busy with earlier frames: the caller asks again next frame.
    */
-  render(opts: TrackerRenderInput): void {
+  render(opts: TrackerRenderInput): boolean {
+    if (this.gpuBusy()) return false;
     if (!this.atlas) this.buildAtlas();
     const atlas = this.atlas!;
-    const gl = this.gl;
 
     // Reset instance counts
     this.rectCount  = 0;
@@ -502,7 +522,7 @@ export class TrackerGLRenderer {
     // Skip rendering when dimensions are too small (e.g. during init before
     // the ResizeObserver fires). With height ≤ rowHeight the center line rect
     // overflows NDC and fills the entire viewport.
-    if (height < 48 || width < 48) return;
+    if (height < 48 || width < 48) return true;
 
     // Re-parse theme colors only when theme reference changes
     if (theme !== this.cachedTheme) {
@@ -568,22 +588,19 @@ export class TrackerGLRenderer {
     const hlInterval = ui.rowHighlightInterval ?? 4;
     const hl2Interval = ui.rowSecondaryHighlightInterval ?? 0;
 
-    // ── Clear ─────────────────────────────────────────────────────────────────
+    // ── Clear colour ─────────────────────────────────────────────────────────────────
     // Over the visual background the rows are not filled, so the wash takes their colour: a fixed black one hid the
     // notes of every look with dark text.
     const row = colors.rowNormal;
     const clear: [number, number, number, number] = ui.trackerVisualBg ? [row[0], row[1], row[2], 0.75] : colors.bg;
-    gl.clearColor(...clear);
-    gl.clear(gl.COLOR_BUFFER_BIT);
 
     // ═══════════════════════════════════════════════════════════════════════════
     // PASS 1 — Row backgrounds + channel backgrounds
     // ═══════════════════════════════════════════════════════════════════════════
 
     if (!pattern) {
-      this.flushRects();
-      this.flushGlyphs();
-      return;
+      this.submit(clear, 1);
+      return true;
     }
 
     const numChannels = pattern.channels.length;
@@ -839,8 +856,6 @@ export class TrackerGLRenderer {
         this.addRect(colX, 0, stripeW, height, [c[0], c[1], c[2], 0.4]);
       }
     }
-
-    this.flushRects();
 
     // ═══════════════════════════════════════════════════════════════════════════
     // PASS 2 — Glyphs (all visible cell text)
@@ -1350,16 +1365,8 @@ export class TrackerGLRenderer {
 
     this.rowText = null;
 
-    // Flush final batches
-    this.flushRects();
-    this.flushGlyphs();
-
-    if (opts.fade !== undefined && opts.fade < 1) {
-      // Same colour the frame was cleared with (see Clear above).
-      const [fr, fg, fb, fa] = clear;
-      this.addRect(0, 0, this.width, this.height, [fr, fg, fb, fa * (1 - opts.fade)]);
-      this.flushRects();
-    }
+    this.submit(clear, opts.fade ?? 1);
+    return true;
   }
 
   // ─── Instance data helpers ───────────────────────────────────────────────────
@@ -1454,17 +1461,87 @@ export class TrackerGLRenderer {
 
   // ─── GPU flush ───────────────────────────────────────────────────────────────
 
-  private flushRects(): void {
-    if (this.rectCount === 0) return;
+  /** True while the GPU has MAX_FRAMES_IN_FLIGHT unfinished frames of this canvas. */
+  private gpuBusy(): boolean {
+    const { gl, inFlight } = this;
+    // Only UNSIGNALED counts: a lost context answers null and must not block the renderer.
+    while (inFlight.length > 0 && gl.getSyncParameter(inFlight[0], gl.SYNC_STATUS) !== gl.UNSIGNALED) {
+      gl.deleteSync(inFlight.shift()!);
+    }
+    return inFlight.length >= MAX_FRAMES_IN_FLIGHT;
+  }
+
+  /** Send the collected instances: one upload per buffer, then rects, glyphs and the fade over both. */
+  private submit(clear: [number, number, number, number], fade: number): void {
+    const gl = this.gl;
+    const atlas = this.atlas!;
+    const underText = this.rectCount;
+    if (fade < 1) this.addRect(0, 0, this.width, this.height, [clear[0], clear[1], clear[2], clear[3] * (1 - fade)]);
+
+    const next: SentFrame = {
+      clear: clear.join(), width: this.width, height: this.height, atlas, rects: this.rectCount, glyphs: this.glyphCount,
+    };
+    const last = this.sent;
+    if (last && last.clear === next.clear && last.width === next.width && last.height === next.height
+        && last.atlas === atlas && last.rects === next.rects && last.glyphs === next.glyphs
+        && sameFloats(this.rectData, this.sentRectData, next.rects * RECT_FLOATS)
+        && sameFloats(this.glyphData, this.sentGlyphData, next.glyphs * GLYPH_FLOATS)) return;
+
+    // Physical pixel size of the backing store. Set here, with the draw, because setting it clears the canvas:
+    // a frame held back by a busy GPU would leave it blank.
+    const canvas = gl.canvas as OffscreenCanvas;
+    const w = Math.ceil(this.width * this.dpr);
+    const h = Math.ceil(this.height * this.dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    gl.viewport(0, 0, w, h);
+
+    gl.clearColor(...clear);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.rectBufferBytes = this.upload(this.rectInstanceBuf, this.rectData, this.rectCount * RECT_FLOATS, this.rectBufferBytes);
+    this.glyphBufferBytes = this.upload(this.glyphInstanceBuf, this.glyphData, this.glyphCount * GLYPH_FLOATS, this.glyphBufferBytes);
+    this.flushRects(0, underText);
+    this.flushGlyphs();
+    if (fade < 1) this.flushRects(underText, 1);
+
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) this.inFlight.push(sync);
+    gl.flush();
+
+    this.sent = next;
+    [this.rectData, this.sentRectData] = [this.sentRectData, this.rectData];
+    [this.glyphData, this.sentGlyphData] = [this.sentGlyphData, this.glyphData];
+  }
+
+  /** Write `floats` of `data` into `buffer`, growing it when the array has outgrown it. Returns its size. */
+  private upload(buffer: WebGLBuffer, data: Float32Array, floats: number, bufferBytes: number): number {
+    if (floats === 0) return bufferBytes;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    if (floats * 4 > bufferBytes) {
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      return data.byteLength;
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, floats);
+    return bufferBytes;
+  }
+
+  /** Draw `count` uploaded rects from instance `first`. */
+  private flushRects(first: number, count: number): void {
+    if (count === 0) return;
     const gl = this.gl;
     gl.useProgram(this.rectProg);
     gl.uniform2f(this.rectResLoc, this.width, this.height);
     gl.bindVertexArray(this.rectVAO);
+    // WebGL2 has no base instance: move the attributes to the first rect instead.
+    const stride = RECT_FLOATS * 4;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.rectInstanceBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rectData, 0, this.rectCount * RECT_FLOATS);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.rectCount);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, first * stride);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, first * stride + 16);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
     gl.bindVertexArray(null);
-    this.rectCount = 0;
   }
 
   private flushGlyphs(): void {
@@ -1476,12 +1553,9 @@ export class TrackerGLRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.atlas.texture);
     gl.bindVertexArray(this.glyphVAO);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.glyphInstanceBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.glyphData, 0, this.glyphCount * GLYPH_FLOATS);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.glyphCount);
     gl.bindVertexArray(null);
     gl.bindTexture(gl.TEXTURE_2D, null);
-    this.glyphCount = 0;
   }
 
   dispose(): void {

@@ -124,10 +124,10 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
 
       let glErr: unknown = null;
       try {
-        renderer = new TrackerGLRenderer(msg.canvas);
+        renderer = new TrackerGLRenderer(msg.canvas, ui.trackerVisualBg);
         renderer.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
         recoverLostContext(msg.canvas, () => {
-          renderer = new TrackerGLRenderer(msg.canvas);
+          renderer = new TrackerGLRenderer(msg.canvas, ui.trackerVisualBg);
           renderer.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
           dirty = true;
           frameLoop?.wake();
@@ -309,7 +309,7 @@ function renderFrame(): void {
 
   if (tween.fadingOut) {
     // workerPlayback is only written below, so the stored frame's playback is still the frozen one.
-    if (lastPicture) renderer.render({ ...lastPicture, fade: tween.fade });
+    if (lastPicture && renderer.render({ ...lastPicture, fade: tween.fade }) === false) dirty = true;
     return;
   }
 
@@ -339,7 +339,10 @@ function renderFrame(): void {
     lanes,
     fade: tween.fade,
   };
-  renderer.render(lastPicture);
+  if (renderer.render(lastPicture) === false) { // GPU still busy with earlier frames
+    dirty = true;
+    return;
+  }
   if (width !== drawnW || height !== drawnH || theme !== drawnTheme) {
     drawnW = width; drawnH = height; drawnTheme = theme;
     (self as unknown as Worker).postMessage({ type: 'drawn', w: width, h: height, bg: theme.bg } satisfies TrackerWorkerReply);
