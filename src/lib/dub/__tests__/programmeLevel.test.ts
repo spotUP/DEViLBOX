@@ -32,7 +32,7 @@ describe('generatedPeakFor — referenced to the music, not to full scale', () =
 
   it('still rises with a programme above the minimum', () => {
     const hot: ProgrammeLevel = { rms: 0.5, peak: 1, lowShare: 0.4, valid: true };
-    expect(generatedPeakFor('siren', hot)).toBeCloseTo(0.3, 6);
+    expect(generatedPeakFor('siren', hot)).toBeCloseTo(hot.rms * GENERATED_PRESENCE.siren, 6);
     expect(generatedPeakFor('sonarPing', hot)).toBeCloseTo(0.45, 6);
   });
 

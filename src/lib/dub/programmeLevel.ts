@@ -104,11 +104,12 @@ export const GENERATED_PRESENCE: Readonly<Record<string, number>> = {
    *  the siren was referenced to programme PEAK and came out "MUCH louder than
    *  the music". That guard is worth more than the extra 0.1, so the value
    *  moved rather than the test. */
-  siren: 0.6,   // 1.25 -> 1.6 (+2 dB), 2026-09-30: owner "crack, siren, radio -> louder".
+  siren: 0.85,  // 1.25 -> 1.6 (+2 dB), 2026-09-30: owner "crack, siren, radio -> louder".
                 // 1.6 -> 0.6 (-8.5 dB), 2026-12-05: owner "siren, crack, slam ... really
                 // loud compared to the music". overlayLevelVsMusic.test.ts measured 1.6
                 // at +2.7 dB OVER the music's RMS at the bus output; 0.6 puts it about
                 // 6 dB under, where an overlay sits WITH the mix. It also feeds the echo.
+                // 0.6 -> 0.85 (+3 dB), 2026-12-23: owner "it can be louder", on an SPC song.
   /** A marker, not an event. */
   sonarPing: 0.45,
   /** A shriek — the loudest thing here by design, still bounded.

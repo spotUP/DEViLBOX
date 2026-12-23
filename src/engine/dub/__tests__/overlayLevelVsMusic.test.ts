@@ -10,7 +10,7 @@
  * out more on purpose. The echo/spring tails an overlay also feeds only ADD to
  * this, so these numbers are a floor.
  *
- * Target: overlay RMS about 6 dB under the music's RMS, and its peak never
+ * Target: overlay RMS about 6 dB under the music's RMS (siren about 3), and its peak never
  * above the music's peak.
  *
  * shortcut: the routing multipliers below are copied from DubBus.ts (return
@@ -135,11 +135,12 @@ const OVERLAYS: Record<string, () => Float32Array> = {
 describe('generated overlays sit under the music', () => {
   const musicRmsDb = db(PROGRAMME.rms), musicPeakDb = db(PROGRAMME.peak);
   for (const [name, render] of Object.entries(OVERLAYS)) {
-    it(`${name}: RMS about 6 dB under the music, peak not above it`, () => {
+    it(`${name}: RMS under the music, peak not above it`, () => {
       const y = render();
       const r = db(rms(y)) - musicRmsDb, p = db(peak(y)) - musicPeakDb;
       console.log(`[overlay level] ${name.padEnd(10)} rms ${r.toFixed(1)} dB  peak ${p.toFixed(1)} dB  (vs music)`);
-      expect(r, `${name} RMS vs music RMS`).toBeLessThanOrEqual(-4.5);
+      // The siren may stand 3 dB higher: owner, 2026-12-23, "it can be louder". At +2.7 it was too loud.
+      expect(r, `${name} RMS vs music RMS`).toBeLessThanOrEqual(name === 'siren' ? -2.5 : -4.5);
       // The ping and riser reach the output mostly through the echo, which this
       // direct-path model does not render, so they get no floor here.
       // A held sound is judged by its RMS, a short hit by its peak (see programmeLevel.ts).
