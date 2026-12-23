@@ -186,6 +186,7 @@ registerEditableFormat({ formatId: "timFollin", label: "Tim Follin", patternCode
 registerEditableFormat({ formatId: "beathoven", label: "Beathoven Synthesizer", patternCodec: { kind: "variable" }, exporter: { module: "BeathovenExporter", fn: "exportBeathoven", byLayout: true } });
 registerEditableFormat({ formatId: "midiLoriciel", label: "MIDI Loriciel", patternCodec: { kind: "variable" }, exporter: { module: "MIDILoricielExporter", fn: "exportMIDILoriciel" } });
 registerEditableFormat({ formatId: "musicMaker", label: "Music Maker", patternCodec: { kind: "variable" }, exporter: { module: "MusicMakerExporter", fn: "exportMusicMaker" } });
+registerEditableFormat({ formatId: "ayStructured", label: "AY (STRC)", patternCodec: { kind: "variable" }, exporter: { module: "StrcExporter", fn: "exportStrc" } });
 registerEditableFormat({ formatId: "howieDavies", label: "Howie Davies", patternCodec: { kind: "variable" }, exporter: { module: "HowieDaviesExporter", fn: "exportHowieDavies", byLayout: true } });
 registerEditableFormat({ formatId: "thePlayer40", label: "The Player 4.0A", patternCodec: { kind: "variable" }, exporter: { module: "ThePlayer40Exporter", fn: "exportThePlayer40", byLayout: true } });
 registerEditableFormat({ formatId: "riffRaff", label: "Riff Raff", patternCodec: { kind: "variable" }, exporter: { module: "RiffRaffExporter", fn: "exportRiffRaff", byLayout: true } });

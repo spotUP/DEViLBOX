@@ -80,7 +80,8 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.key === 'Pxtone') return at('pxtone-module');
   if (desc?.key === 'ArtOfNoise') return at('aon-module');
   if (desc?.key === 'PiyoPiyo') return at('piyopiyo-module');
-  if (desc?.key === 'Aylet' && storedChipGrid(song) === 'editable') return at('pt3-module');
+  if (desc?.key === 'Aylet' && storedChipGrid(song) === 'pt3') return at('pt3-module');
+  if (desc?.key === 'Aylet' && storedChipGrid(song) === 'strc') return at('engine-swap');
   if (desc?.key === 'JxsReplayer') return at('jxs-module');
   if (desc?.key === 'ActivisionProReplayer') return at('activisionPro-module');
   if (desc?.key === 'ProTrekkr') return at('protrekkr-module');

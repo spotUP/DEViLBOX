@@ -29,6 +29,7 @@ import '@lib/formats/EditableFormatRegistry.builtins';
 import { getLayoutExporters, songFormatId, songLayoutFormatId, type LayoutExporterEntry } from '@lib/formats/EditableFormatRegistry';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
+import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
 import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { writableA2mVersion } from './A2mExporter';
@@ -236,6 +237,7 @@ export async function nativeFileHoldsSong(song: TrackerSong | null): Promise<boo
 const NATIVE_FORMAT_LABELS: Record<string, string> = {
   chipDumpFur: 'Furnace module (.fur), same chip',
   mdx: 'MDX (.mdx), X68000',
+  strc: 'Compiled Sound Tracker (.strc), ZX Spectrum AY',
   pxtone: 'PxTone (.ptcop)',
   organya: 'Organya (.org)',
   piyoPiyo: 'PiyoPiyo (.pmd)',
@@ -409,6 +411,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // the module bytes: the live song (liveTrackerSong) carries zxtuneFileData but not the import-time pt3NoteOffsets.
   { id: 'pt3', matches: (s) => !!s.zxtuneFileData && isPt3(new Uint8Array(s.zxtuneFileData)),
     run: async (s) => { const { exportPt3 } = await import('./Pt3Exporter'); return exportPt3(s); } },
+  // ZXAY STRC, compiled Sound Tracker (format 'AY', so before chipDumpFur): its file with the grid's edits is the export.
+  { id: 'strc', matches: (s) => storedChipGrid(s) === 'strc',
+    run: async (s) => { const { exportStrc } = await import('./StrcExporter'); return exportStrc(s); } },
   // BeRoTracker: its song file (with the grid's edits and order list) is the export.
   { id: 'beRoTracker', matches: (s) => songIds(s).format === 'BeRoTracker' && !!s.beRoTrackerFileData,
     run: async (s) => { const { exportBeRoTracker } = await import('./BeRoTrackerExporter'); return exportBeRoTracker(s); } },

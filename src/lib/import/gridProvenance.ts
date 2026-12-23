@@ -163,7 +163,8 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
  */
 export type LiveEditStatus = 'pass' | 'fail' | 'n/a';
 export const LIVE_EDIT: Record<string, LiveEditStatus> = {
-  ayStructured: 'fail',
+  // ayStructured (ZXAY STRC): strcEditHeard.test.ts, the register log of the real player.
+  ayStructured: 'pass',
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
   // 'pass' rows below that have no chip-ram replayer play in libopenmpt from the serialized edit; 'n/a' rows play on the TypeScript scheduler.
   soundfx: 'pass',
@@ -347,6 +348,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
  * names the reason a row is 'fail' or absent.
  */
 export const LIVE_WHILE_PLAYING: Record<string, LiveEditStatus> = {
+  // ayStructured (ZXAY STRC): strcLiveSwap.test.ts, the aylet worklet runs the edited file up to the frame played and swaps it in.
+  ayStructured: 'pass',
   // davidWhittaker: a native worklet engine, measured by davidWhittakerLiveSwap.test.ts (the real worklet and WASM, the store's own route).
   davidWhittaker: 'pass',
   // benDaglish: likewise, benDaglishLiveSwap.test.ts (note edits; the exporter writes no other BD edit).
@@ -395,7 +398,6 @@ export const LIVE_WHILE_PLAYING_WHY: Record<string, string> = {
 
 /** Why a LIVE_EDIT row is 'fail' (plan unit in thoughts/shared/plans/2026-10-06-fix-all-open.md, G19). */
 export const LIVE_EDIT_WHY: Record<string, string> = {
-  ayStructured: 'measured 2026-12-23: the grid is read-only, no exporter writes the STRC module, so the aylet engine plays the file as loaded',
 };
 
 /**
@@ -405,7 +407,8 @@ export const LIVE_EDIT_WHY: Record<string, string> = {
  */
 export type AddOnEmptyRow = 'pass' | 'some' | 'fail' | 'n/a';
 export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
-  ayStructured: 'fail',
+  // ayStructured (ZXAY STRC): strcEditHeard.test.ts, the register log of the real player.
+  ayStructured: 'pass',
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
   // 'pass' rows below that have no chip-ram replayer play in libopenmpt from the serialized edit; 'n/a' rows play on the TypeScript scheduler.
   soundfx: 'pass',

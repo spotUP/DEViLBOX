@@ -30,7 +30,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData, InstrumentConfig } from '@/types';
 import { extractAYRegisterFrames, extractStrcGrid } from './AyletWasmExtractor';
-import { STRC_FX_BASE } from './commandStreamEffectGlyphs';
+import { strcCellFields } from './strcGrid';
 import type { CreatePt3Edit } from '@/engine/pt3/pt3EditWasm';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -194,9 +194,6 @@ export function isAYStructuredFormat(buffer: ArrayBuffer): boolean {
   return ayContainerType(buffer) === 'STRC';
 }
 
-/** STRC note index 0 (AY period 3832) is A#0 at the Spectrum's clock, XM note 11 (A-4 = 58). */
-const STRC_NOTE_BASE = 11;
-
 /**
  * The stored patterns of a STRC file, as its replayer reads them (strc_grid() in the aylet wasm). The pattern
  * transpose is not added to the notes: it stands in the pattern's name.
@@ -215,18 +212,10 @@ async function strcPatterns(buffer: ArrayBuffer, filename: string) {
     transposes.push((g[at++] << 24) >> 24);
     patterns.set(p, Array.from({ length: rows }, () => Array.from({ length: 3 }, () => {
       const cell = emptyCell();
-      const note = g[at], sample = g[at + 1] >> 4, command = g[at + 1] & 15, value = g[at + 2];
+      const stored = strcCellFields(g[at], g[at + 1], g[at + 2]);
       at += 3;
-      if (note === 0xff) cell.note = 97;
-      if (note >= 0x80) return cell;
-      // Indices 86..95 (above 3 kHz, used as drum hits) lie above the grid's top note B-7: such a cell shows its
-      // sample and command without a note name, never 97 (note off).
-      if (note + STRC_NOTE_BASE <= 96) cell.note = note + STRC_NOTE_BASE;
-      cell.instrument = sample; // 0 = the channel's last sample
-      if (sample) samples.add(sample);
-      if (command === 1) cell.ornament = 0;
-      else if (command === 15) cell.ornament = value & 15;
-      else if (command >= 7) { cell.effTyp = STRC_FX_BASE + command; cell.eff = value; }
+      if (stored.instrument) samples.add(stored.instrument);
+      Object.assign(cell, stored);
       return cell;
     })));
   }

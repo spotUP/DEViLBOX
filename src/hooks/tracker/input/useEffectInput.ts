@@ -24,6 +24,8 @@ import { SUNVOX_MAX_VELOCITY } from '@lib/song/sunvoxTimeline';
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
+import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
+import { strcTypedEffect } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { voices8TypedEffect } from '@/lib/import/formats/voices8EffectGlyphs';
 import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEffects';
 
@@ -183,7 +185,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
           const effParam = currentCell.eff || 0;
           const effectString = effChar + effParam.toString(16).padStart(2, '0').toUpperCase();
           setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, {
-            effTyp: voices8TypedEffect(pattern.importMetadata?.sourceFormat, effKey),
+            effTyp: storedChipGrid(useFormatStore.getState()) === 'strc' ? strcTypedEffect(effKey) : voices8TypedEffect(pattern.importMetadata?.sourceFormat, effKey),
             effect: effectString
           });
           applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
@@ -337,10 +339,10 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         return true;
       }
 
-      // ---------- ORNAMENT COLUMN (PT3): one hex digit 0-F ----------
-      // shortcut: only lines that already store an ornament are editable (byte rewritten in place); inserting one needs an encoder that grows the line.
+      // ---------- ORNAMENT COLUMN (PT3, STRC): one hex digit 0-F ----------
+      // shortcut: in PT3 only lines that already store an ornament are editable (byte rewritten in place); inserting one needs an encoder that grows the line.
       if (cursorRef.current.columnType === 'ornament' && /^[0-9a-f]$/i.test(key)) {
-        if ((currentCell.ornament ?? -1) < 0) return false;
+        if ((currentCell.ornament ?? -1) < 0 && storedChipGrid(useFormatStore.getState()) !== 'strc') return false;
         e.preventDefault();
         setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { ornament: parseInt(key, 16) });
         applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);

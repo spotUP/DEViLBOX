@@ -127,6 +127,11 @@ export const RK_FX = {
  * (register 11). The glyph is the command's hex digit.
  */
 export const STRC_FX_BASE = 0x550;
+
+/** Grid id of a typed effect letter in a STRC song: 7 to E are its envelope shapes, else unchanged. */
+export function strcTypedEffect(effTyp: number): number {
+  return effTyp >= 7 && effTyp <= 14 ? STRC_FX_BASE + effTyp : effTyp;
+}
 export const STRC_FX = {
   envelope7: STRC_FX_BASE + 7, envelope8: STRC_FX_BASE + 8, envelope9: STRC_FX_BASE + 9, envelopeA: STRC_FX_BASE + 10,
   envelopeB: STRC_FX_BASE + 11, envelopeC: STRC_FX_BASE + 12, envelopeD: STRC_FX_BASE + 13, envelopeE: STRC_FX_BASE + 14,

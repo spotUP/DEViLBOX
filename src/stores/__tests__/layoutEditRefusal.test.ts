@@ -31,14 +31,19 @@ describe('byte-exact edit refusal reaches the owner', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses an edit on a read-only STRC song with a notice', () => {
-    const ayFileData = new TextEncoder().encode('ZXAYSTRC').buffer as ArrayBuffer;
+  it('writes a STRC edit the file can hold and refuses one it cannot, with a notice', () => {
+    const file = readFileSync(join(process.cwd(), 'public/data/songs/ay-strc/mega mix 1.strc'));
+    const ayFileData = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
     useFormatStore.setState({ uadePatternLayout: null, ayFileData });
-    const before = { ...useTrackerStore.getState().patterns[0].channels[0].rows[0] };
     const warn = vi.spyOn(notify, 'warning').mockClear();
-    useTrackerStore.getState().setCell(0, 0, { note: before.note === 30 ? 31 : 30 }, 0);
-    expect(warn).toHaveBeenCalledWith('This song format is read-only: the edit was not written.');
-    expect(useTrackerStore.getState().patterns[0].channels[0].rows[0]).toEqual(before);
+    const cell = () => useTrackerStore.getState().patterns[0].channels[0].rows[0];
+    const edit = (change: object) => useTrackerStore.getState().setCell(0, 0, { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, ornament: undefined, ...change }, 0);
+    edit({ note: 30, instrument: 2 });
+    expect(warn).not.toHaveBeenCalled();
+    expect(cell()).toMatchObject({ note: 30, instrument: 2 });
+    edit({ note: 5, instrument: 2 });
+    expect(warn).toHaveBeenCalledWith('The lowest STRC note is A#0: the edit was not written.');
+    expect(cell()).toMatchObject({ note: 30, instrument: 2 });
     useFormatStore.setState({ ayFileData: null });
   });
 });

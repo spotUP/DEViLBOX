@@ -21,11 +21,13 @@ import { applyPaulSummersGridEdits } from './paulSummersGrid';
 import { applyPmdGridEdits } from './PMDGrid';
 import { applyScummGridEdits } from './SCUMMGrid';
 import { applySeanConnollyGridEdits } from './SeanConnollyGrid';
+import { applyStrcGridEdits } from './strcGrid';
 import { applyThePlayer40GridEdits } from './thePlayer40Codec';
 
 type Apply = (original: Uint8Array, patterns: readonly Pattern[], subsong: number) => { warnings: string[] };
 
 const APPLY: Record<string, Apply> = {
+  ayStructured: applyStrcGridEdits,
   ashleyHogg: applyAshleyHoggGridEdits,
   desire: applyDesireGridEdits,
   riffRaff: applyRiffRaffGridEdits,

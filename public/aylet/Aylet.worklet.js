@@ -6,6 +6,8 @@
  * buffer; the worklet deinterleaves into the WebAudio output channels.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class AyletProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -16,6 +18,17 @@ class AyletProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.loaded = false;        // a song is in the player (between a load and a stop)
+    this.framesPlayed = 0;      // frames rendered since the song started: a swapped-in song catches up to here
+    this.muteMask = null;
+
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, initialized: false }),
+      instance: true, // aylet holds one song in globals
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._aylet_wasm_render(p.interleavedPtr, n),
+      replay: ['stop', 'setMuteMask'],
+    });
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -23,6 +36,7 @@ class AyletProcessor extends AudioWorkletProcessor {
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
@@ -70,6 +84,8 @@ class AyletProcessor extends AudioWorkletProcessor {
             const free = this.module._free || this.module.free;
             if (free) free(wasmPtr);
 
+            this.loaded = result === 0;
+            this.framesPlayed = 0;
             if (result === 0) {
               this.port.postMessage({
                 type: 'moduleLoaded',
@@ -85,6 +101,11 @@ class AyletProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'swapModule':
+        // After a stop there is no position to take over: the next play loads the edited song.
+        if (this.module && this.loaded) this.songSwap.swap(data);
+        break;
+
       case 'poke':
         // Live edit: [addr, value] pairs into the tune's Z80 memory (song data the tune's player reads).
         if (this.module && typeof this.module._aylet_wasm_poke === 'function') {
@@ -95,13 +116,16 @@ class AyletProcessor extends AudioWorkletProcessor {
       case 'setMuteMask':
         // Bit N set = AY channel N (A, B, C) audible; DEViLBOX solo/mute.
         if (this.module && typeof this.module._aylet_wasm_set_mute_mask === 'function') {
-          this.module._aylet_wasm_set_mute_mask(data.mask >>> 0);
+          this.muteMask = data.mask >>> 0;
+          this.module._aylet_wasm_set_mute_mask(this.muteMask);
         }
         break;
 
       case 'stop':
         if (this.module && typeof this.module._aylet_wasm_stop === 'function') {
           this.module._aylet_wasm_stop();
+          this.loaded = false;
+          this.framesPlayed = 0;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -110,6 +134,20 @@ class AyletProcessor extends AudioWorkletProcessor {
         this.cleanup();
         break;
     }
+  }
+
+  /** Open the edited song of a swapModule message in this processor's own wasm (songSwap.js). */
+  openEdited(data) {
+    const m = this.module;
+    const bytes = new Uint8Array(data.moduleData);
+    const ptr = m._malloc(bytes.length);
+    if (!ptr) return false;
+    m._aylet_wasm_init(Math.round(sampleRate));
+    (m.HEAPU8 || new Uint8Array(m.wasmMemory.buffer)).set(bytes, ptr);
+    const result = m._aylet_wasm_load(ptr, bytes.length, typeof data.track === 'number' ? data.track : -1);
+    m._free(ptr);
+    if (result === 0 && this.muteMask !== null) m._aylet_wasm_set_mute_mask(this.muteMask);
+    return result === 0;
   }
 
   async initModule(sr, wasmBinary, jsCode) {
@@ -226,6 +264,7 @@ class AyletProcessor extends AudioWorkletProcessor {
 
   process(inputs, outputs, parameters) {
     if (!this.initialized || !this.module) return true;
+    this.songSwap.step();
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0];
@@ -239,6 +278,7 @@ class AyletProcessor extends AudioWorkletProcessor {
       if (this.interleavedBuf) {
         const rendered = this.module._aylet_wasm_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
+          if (this.loaded) this.framesPlayed += rendered;
           // Deinterleave LRLRLR... into separate L and R channels
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];

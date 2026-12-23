@@ -103,6 +103,10 @@ export class AyletEngine extends WASMSingletonBase {
   poke(bytes: Array<[number, number]>): void {
     this.workletNode?.port.postMessage({ type: 'poke', bytes });
   }
+  /** The edited song takes the playing one's place at the position heard ('engine-swap' route). */
+  swapModule(buffer: ArrayBuffer, track = -1): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer, track });
+  }
   stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
 
