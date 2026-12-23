@@ -1,10 +1,10 @@
 /**
- * DesireExporter.ts - save a Desire (DSR.*) song: the module it was loaded from with each edited note byte (and instrument
- * select operand) written in place where DesireParser's layout puts it. Same length, byte-exact where nothing was edited.
- * shortcut: length-changing edits (inserted notes, durations) are not written; they would need the W table and the streams repacked.
+ * DesireExporter.ts - save a Desire (DSR.*) song: the module it was loaded from with the grid's edits written into the bytes
+ * of the voice tracks (desireGrid.applyDesireGridEdits). An edit changes bytes in place, so an unedited export is
+ * byte-identical to the source. Edits a track has no byte for come back as warnings.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { patchModuleByLayout } from './layoutPatch';
+import { applyDesireGridEdits } from '@/lib/import/formats/desireGrid';
 
 export interface DesireExportResult {
   data: Uint8Array;
@@ -15,13 +15,7 @@ export interface DesireExportResult {
 export async function exportDesire(song: TrackerSong): Promise<DesireExportResult> {
   const src = song.uadeEditableFileData;
   if (!src) throw new Error('Desire export needs the module the song was loaded from');
-  const layout = song.uadePatternLayout;
-  if (!layout) throw new Error('Desire export needs the pattern layout the song was loaded with');
+  const res = applyDesireGridEdits(new Uint8Array(src), song.patterns, song.fileSubsongs?.current ?? 0);
   const name = (song.uadeEditableFileName ?? 'DSR.module').split('/').pop() ?? 'DSR.module';
-  const r = patchModuleByLayout(src, layout, song.patterns);
-  return {
-    data: r.bytes,
-    filename: name,
-    warnings: r.unplaced.length > 0 ? [`${r.unplaced.length} note(s) typed on rows the module has no place for were not saved`] : [],
-  };
+  return { data: res.data, filename: name, warnings: res.warnings };
 }

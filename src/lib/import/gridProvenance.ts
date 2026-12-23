@@ -108,7 +108,13 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   markCooksey: 'pass',
   scumm: 'pass',
   tme: 'pass',
+  desire: 'pass',
+  paulRobotham: 'pass',
   psa: 'pass',
+  thomasHermann: 'pass',
+  musicMaker: 'pass',
+  musicMaker4V: 'pass',
+  musicMaker8V: 'pass',
   seanConnolly: 'pass',
   markII: 'pass',
   mikeDavies: 'pass',
@@ -157,6 +163,7 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
  */
 export type LiveEditStatus = 'pass' | 'fail' | 'n/a';
 export const LIVE_EDIT: Record<string, LiveEditStatus> = {
+  ayStructured: 'fail',
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
   // 'pass' rows below that have no chip-ram replayer play in libopenmpt from the serialized edit; 'n/a' rows play on the TypeScript scheduler.
   soundfx: 'pass',
@@ -312,11 +319,17 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   seanConran: 'pass',
   maniacsOfNoise: 'pass',
   medley: 'pass',
+  desire: 'pass',
+  paulRobotham: 'pass',
   paulSummers: 'pass',
   markCooksey: 'pass',
   scumm: 'pass',
   tme: 'pass',
   psa: 'pass',
+  thomasHermann: 'pass',
+  musicMaker: 'pass',
+  musicMaker4V: 'pass',
+  musicMaker8V: 'pass',
   jasonPage: 'pass',
   seanConnolly: 'pass',
   markII: 'pass',
@@ -382,6 +395,7 @@ export const LIVE_WHILE_PLAYING_WHY: Record<string, string> = {
 
 /** Why a LIVE_EDIT row is 'fail' (plan unit in thoughts/shared/plans/2026-10-06-fix-all-open.md, G19). */
 export const LIVE_EDIT_WHY: Record<string, string> = {
+  ayStructured: 'measured 2026-12-23: the grid is read-only, no exporter writes the STRC module, so the aylet engine plays the file as loaded',
 };
 
 /**
@@ -391,6 +405,7 @@ export const LIVE_EDIT_WHY: Record<string, string> = {
  */
 export type AddOnEmptyRow = 'pass' | 'some' | 'fail' | 'n/a';
 export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
+  ayStructured: 'fail',
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
   // 'pass' rows below that have no chip-ram replayer play in libopenmpt from the serialized edit; 'n/a' rows play on the TypeScript scheduler.
   soundfx: 'pass',
@@ -558,12 +573,20 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   seanConran: 'fail',
   maniacsOfNoise: 'pass',
   medley: 'pass',
+  desire: 'some', // a stored rest takes a note in place; the rows of a wait have no byte
+  paulRobotham: 'some', // a stored tie takes a note in place; the rows of a wait have no byte
   paulSummers: 'fail',
   markCooksey: 'fail',
   // tme: every row of a track is a stored step; notes past the player's three octaves are refused.
   tme: 'pass',
   // psa: every row is a stored four-byte cell.
   psa: 'pass',
+  // thomasHermann: every row is a stored three-byte cell.
+  thomasHermann: 'pass',
+  // musicMaker: the event that covers the row is split; rows of a pause or a glide are refused (exportedEditRefusal.ts).
+  musicMaker: 'pass',
+  musicMaker4V: 'pass',
+  musicMaker8V: 'pass',
   // jasonPage: only a stored rest takes a note, and the songs hold 4 such rows (emptyRowRefusal lets those through); every other empty row is a wait.
   jasonPage: 'fail',
   // scumm: a new event in the voice's list; the list moves to the file end.
@@ -634,8 +657,14 @@ export const WALK_GRIDS: Record<string, string> = {
   scumm: 'src/lib/import/formats/__tests__/scummTickExactNuade.test.ts',
   tme: 'src/lib/import/formats/__tests__/tmeTickExactNuade.test.ts',
   psa: 'src/lib/import/formats/__tests__/psaTickExactNuade.test.ts',
+  thomasHermann: 'src/lib/import/formats/__tests__/thomasHermannTickExactNuade.test.ts',
+  musicMaker: 'src/lib/import/formats/__tests__/musicMakerTickExactNuade.test.ts',
+  musicMaker4V: 'src/lib/import/formats/__tests__/musicMakerTickExactNuade.test.ts',
+  musicMaker8V: 'src/lib/import/formats/__tests__/musicMakerTickExactNuade.test.ts',
   jasonPage: 'src/lib/import/formats/__tests__/jasonPageTickExactNuade.test.ts',
   seanConnolly: 'src/lib/import/formats/__tests__/seanConnollyTickExactNuade.test.ts',
+  desire: 'src/lib/import/formats/__tests__/desireTickExactNuade.test.ts',
+  paulRobotham: 'src/lib/import/formats/__tests__/paulRobothamTickExactNuade.test.ts',
   paulSummers: 'src/lib/import/formats/__tests__/paulSummersTickExactNuade.test.ts',
   krisHatlelid: 'src/lib/import/formats/__tests__/krisHatlelidTickExactNuade.test.ts',
   markII: 'src/lib/import/formats/__tests__/markIITickExactNuade.test.ts',
@@ -654,7 +683,9 @@ export const SCOPE_GRIDS: Record<string, string> = {
   sap: 'SAPParser 6502 emulation of POKEY writes; scope view (ledger: SAP/ASAP/AY/SNDH open in scope view) [h: 1p/900r',
   'asap-native': 'AsapParser: metadata only; ASAP engine plays',
   ay: 'AYParser: AY registers per frame from aylet = register view of the Z80 program [h: 1p/48r/0n]',
-  ayStructured: 'ZXAY STRC/AMAD payloads: parser refuses structured (data is Z80 code); research 2026-10-04_ay-strc-amad.md [h:',
+  snevenTracker: 'refused by name: no player here (songs open no grid)',
+  gsf: 'GsfParser: ARM program; engine only',
+  atariSequence: 'refused by name: no player here; sequencer unidentified',
   s98: 'S98Parser: header only; register log [h: 1p/64r/0n]',
   gbs: 'GameMusicParser header only [h: 1p/256r/0n]',
   hes: 'GameMusicParser header only [h: 1p/384r/0n]',
@@ -680,8 +711,6 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   magneticFieldsPacker: 'G11-magneticFieldsPacker',
   quartet: 'G11-quartet',
   laxity: 'G11-laxity',
-  musicMaker4V: 'G11-musicMaker4V',
-  musicMaker8V: 'U10',
   timeTracker: 'G11-timeTracker',
   cinemaware: 'G11-cinemaware',
   novoTradePacker: 'G11-novoTradePacker',
@@ -689,14 +718,11 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
   bladePacker: 'G11-bladePacker',
   tomyTracker: 'U19',
   multiMediaSound: 'G11-multiMediaSound',
-  thomasHermann: 'G11-thomasHermann',
   titanicsPacker: 'G11-titanicsPacker',
   ntsp: 'G11-ntsp',
   moshPacker: 'G11-moshPacker',
   nickPellingPacker: 'G11-nickPellingPacker',
-  desire: 'U26',
   martinWalker: 'G11-martinWalker',
-  paulRobotham: 'G11-paulRobotham',
   andrewParton: 'G11-andrewParton',
   jesperOlsen: 'U18',
   kimChristensen: 'G11-kimChristensen',
@@ -766,6 +792,8 @@ export const RECONSTRUCTED_GRIDS: Record<string, string> = {
 export const DIRECT_GRIDS: readonly string[] = [
   // pt3: pt3-wasm C++ decode, grid notes equal the Bulba player in aylet (pt3GridMatchesAylet.test.ts).
   'pt3',
+  // ayStructured (ZXAY STRC): bbmp's replayer in the aylet wasm reads the same patterns (strcGridMatchesAylet.test.ts).
+  'ayStructured',
   // MMDC: block bytes decoded by mmdcCodec.ts, grid + strans equals the MMDC player's notes in UADE (mmdcGridMatchesPlayer.test.ts).
   'fur', 'ned', 'dmf', 'hvl', 'okt', 'med', 'mmdc', 'digi', 'deltaMusic2', 'fc', 'soundmon', 'sidmon2', 'soundfx',
   'jamcracker', 'quadraComposer', 'amosMusicBank', 'sonicArranger', 'inStereo2', 'inStereo1',
@@ -773,7 +801,7 @@ export const DIRECT_GRIDS: readonly string[] = [
   'symphoniePro', 'digiBoosterPro', 'pumaTracker', 'synthesis', 'digitalSoundStudio',
   'chuckBiscuits', 'iceTracker', 'gameMusicCreator', 'faceTheMusic', 'soundControl', 'kris',
   'deltaMusic1', 'ams', 'iffSmus', 'richardJoseph', 'daveLowe', 'pt36', 'preTracker', 'jeroenTel',
-  'zoundMonitor', 'tcbTracker', 'steveTurner', 'musicMaker', 'maxTrax', 'fashionTracker',
+  'zoundMonitor', 'tcbTracker', 'steveTurner', 'maxTrax', 'fashionTracker',
   'soundPlayer', 'customMade', 'peterVerswyvelenPacker', 'tronic', 'anders0land', 'robHubbardST', 'artAndMagic', 'goatTracker',
   // SID-Wizard: sidwiz_bridge.cpp swm_decode reads the stored patterns and orderlists; edits go back through swm_set_cell/swm_encode and SID-Maker (sidWizardEditReachesPsid.test.ts).
   'sidWizard',
@@ -837,6 +865,10 @@ export const DIRECT_GRIDS: readonly string[] = [
   'fcBsi',
   // Drum Traker: dtl-wasm decodes the stored 16-row patterns (DtlParser.ts).
   'dtl',
+  // 8 Voices: the C++ loader (voices8.cpp, transcribed from the editor's 68k code) reads the stored 64-row, 8-channel cells (voices8_grid_pattern); checked on the one known song, no oracle yet.
+  'voices8',
+  // Behringer TD-3: the stored 16-step record by published layout documents (TD3PatternLoader.ts header), not from firmware; one song checked against its published step sheet, no oracle yet.
+  'td3',
 ];
 
 export function gridProvenanceOf(key: string): GridProvenance | null {

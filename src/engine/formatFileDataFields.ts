@@ -59,6 +59,7 @@ export const FILE_DATA_FIELDS = [
   'cinter4RawData',           // companion raw-sample PCM buffer for Cinter4
   'fmplayerFileData',
   'qsfFileData',
+  'gsfFileData',
   'startrekkerAMFileData',
   'startrekkerAMNtData',      // companion .nt synth data for Startrekker AM
   'soundMonFileData',

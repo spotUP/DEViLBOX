@@ -374,7 +374,7 @@ export async function renderWithRetro(
     renderLockStep(engine, rate, open, filename, postProgress, maxSeconds, withStems);
   switch (ext) {
     case 'kss': return renderWithConsole(fileBuffer, filename, subsong, postProgress, maxSeconds, withStems);
-    case 'ay': return lockStep('aylet', AY_RATE, openAylet(bytes, subsong > 0 ? subsong : -1, filename)); // negative = the file's FirstSong
+    case 'ay': case 'emul': case 'amad': case 'strc': return lockStep('aylet', AY_RATE, openAylet(bytes, subsong > 0 ? subsong : -1, filename)); // negative = the file's FirstSong
     case 'pt3': return lockStep('aylet', AY_RATE, openAylet(new Uint8Array((await pt3Grid(bytes)).ay), -1, filename));
     case 'sc68': case 'snd': case 'sndh':
       // The tracker's routing, by content (AmigaFormatParsers): SNDH on PSG play, an SC68 container on sc68.

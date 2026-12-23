@@ -1,12 +1,12 @@
 {
-  "generated": "2026-12-22T12:23:26.165Z",
+  "generated": "2026-12-23T10:46:56.943Z",
   "perEntry": 6,
-  "covered": 206,
+  "covered": 211,
   "entries": [
     {
       "id": "8 Voices",
       "label": "8 Voices",
-      "formatKey": null,
+      "formatKey": "voices8",
       "files": [
         "/data/songs/8 Voices/Demo-SongI"
       ],
@@ -54,9 +54,9 @@
       "dir": "/data/songs/ad-lib"
     },
     {
-      "id": "ad-lib-AdLib Tracker 2-unknown",
-      "label": "ad-lib / AdLib Tracker 2",
-      "formatKey": null,
+      "id": "ad-lib-AdLib Tracker 2-snevenTracker",
+      "label": "ad-lib / AdLib Tracker 2 / SnevenTracker",
+      "formatKey": "snevenTracker",
       "subformat": "AdLib Tracker 2",
       "files": [
         "/data/songs/ad-lib/AdLib Tracker 2/Konakonaa/matte-black-furnace.snm"
@@ -97,18 +97,6 @@
       "dir": "/data/songs/ad-lib/Drum Traker"
     },
     {
-      "id": "ad-lib-FM Tracker",
-      "label": "ad-lib / FM Tracker",
-      "formatKey": null,
-      "subformat": "FM Tracker",
-      "files": [
-        "/data/songs/ad-lib/FM Tracker/Morten Stenshorne/conquest of paradise (vangelis).fmt",
-        "/data/songs/ad-lib/FM Tracker/Morten Stenshorne/lassie come home (alphaville).fmt"
-      ],
-      "total": 2,
-      "dir": "/data/songs/ad-lib/FM Tracker"
-    },
-    {
       "id": "ad-lib-Screamtracker 3 AdLib-s3m",
       "label": "ad-lib / Screamtracker 3 AdLib / ScreamTracker 3",
       "formatKey": "s3m",
@@ -123,17 +111,6 @@
       ],
       "total": 35,
       "dir": "/data/songs/ad-lib/Screamtracker 3 AdLib"
-    },
-    {
-      "id": "ad-lib-Shadowlands",
-      "label": "ad-lib / Shadowlands",
-      "formatKey": null,
-      "subformat": "Shadowlands",
-      "files": [
-        "/data/songs/ad-lib/Shadowlands/Matt Furniss/shadowlands (roofworlds).cal"
-      ],
-      "total": 1,
-      "dir": "/data/songs/ad-lib/Shadowlands"
     },
     {
       "id": "advanced-music-format",
@@ -194,20 +171,6 @@
       ],
       "total": 3,
       "dir": "/data/songs/anders-oland"
-    },
-    {
-      "id": "appetizer-lieder",
-      "label": "appetizer / lieder",
-      "formatKey": null,
-      "subformat": "lieder",
-      "files": [
-        "/data/songs/appetizer/lieder/Klassik.song",
-        "/data/songs/appetizer/lieder/Klassik_A500!.song",
-        "/data/songs/appetizer/lieder/Pop.song",
-        "/data/songs/appetizer/lieder/Pop_A500!.song"
-      ],
-      "total": 4,
-      "dir": "/data/songs/appetizer/lieder"
     },
     {
       "id": "aprosys",
@@ -290,7 +253,7 @@
     {
       "id": "behringer-td-3",
       "label": "behringer-td-3",
-      "formatKey": null,
+      "formatKey": "td3",
       "files": [
         "/data/songs/behringer-td-3/Acid Pattern 1.seq",
         "/data/songs/behringer-td-3/Acid Pattern 10.seq",
@@ -347,7 +310,7 @@
     {
       "id": "bugmon",
       "label": "bugmon",
-      "formatKey": null,
+      "formatKey": "sidmon1",
       "files": [
         "/data/songs/bugmon/BOOM",
         "/data/songs/bugmon/MIN F0RSTE",
@@ -1737,9 +1700,12 @@
       "label": "medley",
       "formatKey": "uade_mso",
       "files": [
-        "/data/songs/medley/combat.mso"
+        "/data/songs/medley/atmos.mso",
+        "/data/songs/medley/birdfx.mso",
+        "/data/songs/medley/combat.mso",
+        "/data/songs/medley/imploder4.mso"
       ],
-      "total": 1,
+      "total": 4,
       "dir": "/data/songs/medley"
     },
     {
@@ -1874,19 +1840,19 @@
       "dir": "/data/songs/noiserunner"
     },
     {
-      "id": "nsf-Chiptune Artists-unknown",
-      "label": "nsf / Chiptune Artists",
-      "formatKey": null,
+      "id": "nsf-Chiptune Artists-atariSequence",
+      "label": "nsf / Chiptune Artists / Atari ST sequencer data",
+      "formatKey": "atariSequence",
       "subformat": "Chiptune Artists",
       "files": [
-        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GENSEQ.RSC",
         "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC1.ALL",
         "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC1.SEQ",
         "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC2.ALL",
         "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC2.SEQ",
-        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC3.ALL"
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC3.ALL",
+        "/data/songs/nsf/Chiptune Artists/Scott Marshall/Music/GHSC3.SEQ"
       ],
-      "total": 26,
+      "total": 24,
       "dir": "/data/songs/nsf/Chiptune Artists"
     },
     {
@@ -1900,9 +1866,9 @@
         "/data/songs/nsf/Development/00-FF for ASL",
         "/data/songs/nsf/Development/BITMASK INIT",
         "/data/songs/nsf/Development/ETV D68 .nes",
-        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/001 Aniki.minigsf"
+        "/data/songs/nsf/Development/Jackie Chan Debankswitch Attemtp - Buggy Triangle/2025/JP NOTE DATA"
       ],
-      "total": 329,
+      "total": 46,
       "dir": "/data/songs/nsf/Development"
     },
     {
@@ -1932,6 +1898,22 @@
         "/data/songs/nsf/Development/NSF Ripping SubFolder/2A03 Archive/S/Soiled_Bargains/Soiled_Bargains_-_slizz.xm"
       ],
       "total": 3,
+      "dir": "/data/songs/nsf/Development"
+    },
+    {
+      "id": "nsf-Development-gsf",
+      "label": "nsf / Development / Game Boy Advance GSF",
+      "formatKey": "gsf",
+      "subformat": "Development",
+      "files": [
+        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/001 Aniki.minigsf",
+        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/002 Crystal Symphony.minigsf",
+        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/003 Two Years Gone.minigsf",
+        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/004 Cloudy Stairway.minigsf",
+        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/005 Cold Play.minigsf",
+        "/data/songs/nsf/Development/GSF Rips/Iridion II (gsf, complete)/006 Tearing.minigsf"
+      ],
+      "total": 282,
       "dir": "/data/songs/nsf/Development"
     },
     {
@@ -2486,16 +2468,6 @@
       ],
       "total": 3,
       "dir": "/data/songs/sid-wizard"
-    },
-    {
-      "id": "sidmon-1-sidmon1",
-      "label": "sidmon-1 / SidMon 1",
-      "formatKey": "sidmon1",
-      "files": [
-        "/data/songs/sidmon-1/anarchy.sid1"
-      ],
-      "total": 1,
-      "dir": "/data/songs/sidmon-1"
     },
     {
       "id": "sidmon-2",
@@ -3485,7 +3457,57 @@
         ],
         "devilbox": [
           "303-Demo.dbx",
+          "303-alt",
+          "303-dirty",
+          "303-own",
+          "Acid Pattern 1.dbx",
+          "Acid Pattern 10.dbx",
+          "Acid Pattern 2.dbx",
+          "Acid Pattern 3.dbx",
+          "Acid Pattern 4.dbx",
+          "Acid Pattern 5.dbx",
+          "Acid Pattern 6.dbx",
+          "Acid Pattern 7.dbx",
+          "Acid Pattern 8.dbx",
+          "Acid Pattern 9.dbx",
+          "Aphex Twin - Orphans.dbx",
+          "Armando - Downfall.dbx",
+          "Boston 168 - Acid Morning.dbx",
+          "Charanjit Singh - Ten Ragas to a Disco Beat.dbx",
+          "Cut & Paste - Forget It.dbx",
+          "DJ Misjah & DJ Timm - Acces.dbx",
+          "DJ Misjah - Keep Your Love.dbx",
+          "Daft Punk - Da Funk.dbx",
+          "Donna Summer - I Feel Love.dbx",
+          "Drax Ltd II - Amphetamine (Silent Breed Remix).dbx",
+          "Emmanuel Top - Rubicon.dbx",
+          "Emmanuel Top - Tone.dbx",
+          "Emmanuel Top - Turkish Bazaar.dbx",
+          "Eurythmics - Sweet Dreams.dbx",
+          "Fatboy Slim - Everybody Needs A 303.dbx",
+          "Hardfloor - Acperience.dbx",
+          "Josh Wink - Are You There.dbx",
           "Josh Wink - Higher State Of Consciousness (Two 303s).dbx",
+          "Kai Tracid - Destructions.dbx",
+          "Lochi - London Acid City.dbx",
+          "Pepe Deluxe - Big Muff.dbx",
+          "Phuture - Acid Traxx.dbx",
+          "Pink Floyd - On the Run.dbx",
+          "Planetary Assault Systems - In From The Night.dbx",
+          "Public Energy - Three O Three.dbx",
+          "Regal - Still Raving.dbx",
+          "Rob Threezy - Chicago On Acid.dbx",
+          "Seven Nation Acid.dbx",
+          "Stamatis Stabos - Acid Trinity.dbx",
+          "Tame Impala - Breathe Deeper.dbx",
+          "The KLF - What Time Is Love.dbx",
+          "The Prodigy - Claustrophobic Sting.dbx",
+          "The Prodigy - Weather Experience.dbx",
+          "The Pump Panel - Confusion (Blade).dbx",
+          "The Subjects Vs. Jeff Mills - Beyond (1993).dbx",
+          "Underground Resistance - The Seawolf.dbx",
+          "Union Jack - Two Full Moons and a Trout.dbx",
+          "Woody McBride - The Birdman.dbx",
           "afterburn-run.fur",
           "ironwing.fur"
         ],
@@ -3937,7 +3959,10 @@
           "1943kaia.mdx"
         ],
         "medley": [
-          "combat.mso"
+          "atmos.mso",
+          "birdfx.mso",
+          "combat.mso",
+          "imploder4.mso"
         ],
         "michel-winogradoff": [
           "MIDI.Bumpy'sArcadeFantasy",
@@ -22080,12 +22105,205 @@
         "batmanreturns.dsr"
       ]
     },
+    "/data/songs/devilbox/303-alt": {
+      "siblings": [
+        "Acid Pattern 1 (Alt).dbx",
+        "Acid Pattern 10 (Alt).dbx",
+        "Acid Pattern 2 (Alt).dbx",
+        "Acid Pattern 3 (Alt).dbx",
+        "Acid Pattern 4 (Alt).dbx",
+        "Acid Pattern 5 (Alt).dbx",
+        "Acid Pattern 6 (Alt).dbx",
+        "Acid Pattern 7 (Alt).dbx",
+        "Acid Pattern 8 (Alt).dbx",
+        "Acid Pattern 9 (Alt).dbx",
+        "Aphex Twin - Orphans (Alt).dbx",
+        "Armando - Downfall (Alt).dbx",
+        "Boston 168 - Acid Morning (Alt).dbx",
+        "Charanjit Singh - Ten Ragas to a Disco Beat (Alt).dbx",
+        "Cut & Paste - Forget It (Alt).dbx",
+        "DJ Misjah & DJ Timm - Acces (Alt).dbx",
+        "DJ Misjah - Keep Your Love (Alt).dbx",
+        "Daft Punk - Da Funk (Alt).dbx",
+        "Donna Summer - I Feel Love (Alt).dbx",
+        "Drax Ltd II - Amphetamine (Silent Breed Remix) (Alt).dbx",
+        "Emmanuel Top - Rubicon (Alt).dbx",
+        "Emmanuel Top - Tone (Alt).dbx",
+        "Emmanuel Top - Turkish Bazaar (Alt).dbx",
+        "Eurythmics - Sweet Dreams (Alt).dbx",
+        "Fatboy Slim - Everybody Needs A 303 (Alt).dbx",
+        "Hardfloor - Acperience (Alt).dbx",
+        "Josh Wink - Are You There (Alt).dbx",
+        "Josh Wink - Higher State Of Consciousness (Two 303s) (Alt).dbx",
+        "Kai Tracid - Destructions (Alt).dbx",
+        "Lochi - London Acid City (Alt).dbx",
+        "Pepe Deluxe - Big Muff (Alt).dbx",
+        "Phuture - Acid Traxx (Alt).dbx",
+        "Phuture - Acid Traxx (Voices).dbx",
+        "Pink Floyd - On the Run (Alt).dbx",
+        "Planetary Assault Systems - In From The Night (Alt).dbx",
+        "Public Energy - Three O Three (Alt).dbx",
+        "Regal - Still Raving (Alt).dbx",
+        "Rob Threezy - Chicago On Acid (Alt).dbx",
+        "Seven Nation Acid (Alt).dbx",
+        "Stamatis Stabos - Acid Trinity (Alt).dbx",
+        "Tame Impala - Breathe Deeper (Alt).dbx",
+        "The KLF - What Time Is Love (Alt).dbx",
+        "The Prodigy - Claustrophobic Sting (Alt).dbx",
+        "The Prodigy - Weather Experience (Alt).dbx",
+        "The Pump Panel - Confusion (Blade) (Alt).dbx",
+        "The Subjects Vs. Jeff Mills - Beyond (1993) (Alt).dbx",
+        "Underground Resistance - The Seawolf (Alt).dbx",
+        "Union Jack - Two Full Moons and a Trout (Alt).dbx",
+        "Woody McBride - The Birdman (Alt).dbx"
+      ]
+    },
     "/data/songs/devilbox": {
       "siblings": [
         "303-Demo.dbx",
+        "Acid Pattern 1.dbx",
+        "Acid Pattern 10.dbx",
+        "Acid Pattern 2.dbx",
+        "Acid Pattern 3.dbx",
+        "Acid Pattern 4.dbx",
+        "Acid Pattern 5.dbx",
+        "Acid Pattern 6.dbx",
+        "Acid Pattern 7.dbx",
+        "Acid Pattern 8.dbx",
+        "Acid Pattern 9.dbx",
+        "Aphex Twin - Orphans.dbx",
+        "Armando - Downfall.dbx",
+        "Boston 168 - Acid Morning.dbx",
+        "Charanjit Singh - Ten Ragas to a Disco Beat.dbx",
+        "Cut & Paste - Forget It.dbx",
+        "DJ Misjah & DJ Timm - Acces.dbx",
+        "DJ Misjah - Keep Your Love.dbx",
+        "Daft Punk - Da Funk.dbx",
+        "Donna Summer - I Feel Love.dbx",
+        "Drax Ltd II - Amphetamine (Silent Breed Remix).dbx",
+        "Emmanuel Top - Rubicon.dbx",
+        "Emmanuel Top - Tone.dbx",
+        "Emmanuel Top - Turkish Bazaar.dbx",
+        "Eurythmics - Sweet Dreams.dbx",
+        "Fatboy Slim - Everybody Needs A 303.dbx",
+        "Hardfloor - Acperience.dbx",
+        "Josh Wink - Are You There.dbx",
         "Josh Wink - Higher State Of Consciousness (Two 303s).dbx",
+        "Kai Tracid - Destructions.dbx",
+        "Lochi - London Acid City.dbx",
+        "Pepe Deluxe - Big Muff.dbx",
+        "Phuture - Acid Traxx.dbx",
+        "Pink Floyd - On the Run.dbx",
+        "Planetary Assault Systems - In From The Night.dbx",
+        "Public Energy - Three O Three.dbx",
+        "Regal - Still Raving.dbx",
+        "Rob Threezy - Chicago On Acid.dbx",
+        "Seven Nation Acid.dbx",
+        "Stamatis Stabos - Acid Trinity.dbx",
+        "Tame Impala - Breathe Deeper.dbx",
+        "The KLF - What Time Is Love.dbx",
+        "The Prodigy - Claustrophobic Sting.dbx",
+        "The Prodigy - Weather Experience.dbx",
+        "The Pump Panel - Confusion (Blade).dbx",
+        "The Subjects Vs. Jeff Mills - Beyond (1993).dbx",
+        "Underground Resistance - The Seawolf.dbx",
+        "Union Jack - Two Full Moons and a Trout.dbx",
+        "Woody McBride - The Birdman.dbx",
         "afterburn-run.fur",
         "ironwing.fur"
+      ],
+      "subdirs": {
+        "303-alt": [
+          "Acid Pattern 1 (Alt).dbx",
+          "Acid Pattern 10 (Alt).dbx",
+          "Acid Pattern 2 (Alt).dbx",
+          "Acid Pattern 3 (Alt).dbx",
+          "Acid Pattern 4 (Alt).dbx",
+          "Acid Pattern 5 (Alt).dbx",
+          "Acid Pattern 6 (Alt).dbx",
+          "Acid Pattern 7 (Alt).dbx",
+          "Acid Pattern 8 (Alt).dbx",
+          "Acid Pattern 9 (Alt).dbx",
+          "Aphex Twin - Orphans (Alt).dbx",
+          "Armando - Downfall (Alt).dbx",
+          "Boston 168 - Acid Morning (Alt).dbx",
+          "Charanjit Singh - Ten Ragas to a Disco Beat (Alt).dbx",
+          "Cut & Paste - Forget It (Alt).dbx",
+          "DJ Misjah & DJ Timm - Acces (Alt).dbx",
+          "DJ Misjah - Keep Your Love (Alt).dbx",
+          "Daft Punk - Da Funk (Alt).dbx",
+          "Donna Summer - I Feel Love (Alt).dbx",
+          "Drax Ltd II - Amphetamine (Silent Breed Remix) (Alt).dbx",
+          "Emmanuel Top - Rubicon (Alt).dbx",
+          "Emmanuel Top - Tone (Alt).dbx",
+          "Emmanuel Top - Turkish Bazaar (Alt).dbx",
+          "Eurythmics - Sweet Dreams (Alt).dbx",
+          "Fatboy Slim - Everybody Needs A 303 (Alt).dbx",
+          "Hardfloor - Acperience (Alt).dbx",
+          "Josh Wink - Are You There (Alt).dbx",
+          "Josh Wink - Higher State Of Consciousness (Two 303s) (Alt).dbx",
+          "Kai Tracid - Destructions (Alt).dbx",
+          "Lochi - London Acid City (Alt).dbx",
+          "Pepe Deluxe - Big Muff (Alt).dbx",
+          "Phuture - Acid Traxx (Alt).dbx",
+          "Phuture - Acid Traxx (Voices).dbx",
+          "Pink Floyd - On the Run (Alt).dbx",
+          "Planetary Assault Systems - In From The Night (Alt).dbx",
+          "Public Energy - Three O Three (Alt).dbx",
+          "Regal - Still Raving (Alt).dbx",
+          "Rob Threezy - Chicago On Acid (Alt).dbx",
+          "Seven Nation Acid (Alt).dbx",
+          "Stamatis Stabos - Acid Trinity (Alt).dbx",
+          "Tame Impala - Breathe Deeper (Alt).dbx",
+          "The KLF - What Time Is Love (Alt).dbx",
+          "The Prodigy - Claustrophobic Sting (Alt).dbx",
+          "The Prodigy - Weather Experience (Alt).dbx",
+          "The Pump Panel - Confusion (Blade) (Alt).dbx",
+          "The Subjects Vs. Jeff Mills - Beyond (1993) (Alt).dbx",
+          "Underground Resistance - The Seawolf (Alt).dbx",
+          "Union Jack - Two Full Moons and a Trout (Alt).dbx",
+          "Woody McBride - The Birdman (Alt).dbx"
+        ],
+        "303-dirty": [
+          "Kiln Fever (Dirty).dbx",
+          "Mercury Stairs (Dirty).dbx",
+          "Phuture - Acid Traxx (Dirty).dbx",
+          "Slag Hammer (Dirty).dbx",
+          "Tidal Lathe (Dirty).dbx",
+          "Twin Solder (Dirty).dbx"
+        ],
+        "303-own": [
+          "Bent Ruler.dbx",
+          "Kiln Fever.dbx",
+          "Mercury Stairs.dbx",
+          "Rust Lullaby.dbx",
+          "Slag Hammer.dbx",
+          "Tidal Lathe.dbx",
+          "Twin Solder.dbx",
+          "Zinc Parade.dbx"
+        ]
+      }
+    },
+    "/data/songs/devilbox/303-dirty": {
+      "siblings": [
+        "Kiln Fever (Dirty).dbx",
+        "Mercury Stairs (Dirty).dbx",
+        "Phuture - Acid Traxx (Dirty).dbx",
+        "Slag Hammer (Dirty).dbx",
+        "Tidal Lathe (Dirty).dbx",
+        "Twin Solder (Dirty).dbx"
+      ]
+    },
+    "/data/songs/devilbox/303-own": {
+      "siblings": [
+        "Bent Ruler.dbx",
+        "Kiln Fever.dbx",
+        "Mercury Stairs.dbx",
+        "Rust Lullaby.dbx",
+        "Slag Hammer.dbx",
+        "Tidal Lathe.dbx",
+        "Twin Solder.dbx",
+        "Zinc Parade.dbx"
       ]
     },
     "/data/songs/digi-trakker": {
@@ -40249,7 +40467,10 @@
     },
     "/data/songs/medley": {
       "siblings": [
-        "combat.mso"
+        "atmos.mso",
+        "birdfx.mso",
+        "combat.mso",
+        "imploder4.mso"
       ]
     },
     "/data/songs/michel-winogradoff": {
@@ -93103,6 +93324,10 @@
     }
   ],
   "aliases": {
+    "8 Voices-unknown": "8 Voices",
+    "bugmon-unknown": "bugmon",
+    "medley-medley": "medley",
+    "nsf-Chiptune Artists-unknown": "nsf-Chiptune Artists-atariSequence",
     "paul-robotham-unknown": "paul-robotham",
     "tsm-aliens-uade_cust": "delitracker-custom",
     "tsm-amanzing-uade_cust": "delitracker-custom",
@@ -93185,6 +93410,7 @@
     "ad-lib-EdLib Packed": "ad-lib-Creative Music File",
     "ad-lib-Exotic AdLib": "ad-lib-Creative Music File",
     "ad-lib-Extra Simple Music": "ad-lib-Creative Music File",
+    "ad-lib-FM Tracker": "ad-lib-Creative Music File",
     "ad-lib-FM-Kingtracker": "ad-lib-Creative Music File",
     "ad-lib-Faust Music Creator": "ad-lib-Creative Music File",
     "ad-lib-HSC AdLib Composer": "ad-lib-Creative Music File",
@@ -93206,6 +93432,7 @@
     "ad-lib-Reality AdLib Tracker": "ad-lib-Creative Music File",
     "ad-lib-SNG Player": "ad-lib-Creative Music File",
     "ad-lib-Screamtracker 3 AdLib-adplug": "ad-lib-Creative Music File",
+    "ad-lib-Shadowlands": "ad-lib-Creative Music File",
     "ad-lib-Sierra": "ad-lib-Creative Music File",
     "ad-lib-Sound Images Generation 2": "ad-lib-Creative Music File",
     "ad-lib-Sound Interface System": "ad-lib-Creative Music File",
@@ -93216,6 +93443,7 @@
     "ad-lib-Ultima 6": "ad-lib-Creative Music File",
     "ad-lib-Vibrants": "ad-lib-Creative Music File",
     "ad-lib-Visual Composer-adplug": "ad-lib-Creative Music File",
+    "appetizer-lieder": "iff-smus-- unknown",
     "audio-sculpture-Beathoven": "dave-lowe-new",
     "audio-sculpture-Darren Ithell": "dave-lowe-new",
     "audio-sculpture-Forni": "amigaklang",
@@ -94138,6 +94366,7 @@
     "s3m": "ad-lib-Screamtracker 3 AdLib-s3m",
     "sc68": "sndh-modmate",
     "scott-johnston-jasonBrooke": "jason-brooke",
+    "sidmon-1-sidmon1": "bugmon",
     "sidmon-1-c64sid": "sid",
     "sndh-2spaces": "sndh-modmate",
     "sndh-40e0d0": "sndh-modmate",
@@ -94344,8 +94573,8 @@
     "formats-fc": "future-composer-1.3",
     "modland-soundmon": "bp-soundmon-2",
     "formats-soundmon": "bp-soundmon-2",
-    "modland-sidmon1": "sidmon-1-sidmon1",
-    "formats-sidmon1": "sidmon-1-sidmon1",
+    "modland-sidmon1": "bugmon",
+    "formats-sidmon1": "bugmon",
     "modland-sidmon2": "sidmon-2",
     "formats-sidmon2": "sidmon-2",
     "modland-fred": "fredmon",
@@ -94424,6 +94653,16 @@
     "formats-deltaMusic1": "delta-music",
     "modland-ams": "velvet-studio",
     "formats-ams": "velvet-studio",
+    "modland-voices8": "8 Voices",
+    "formats-voices8": "8 Voices",
+    "modland-td3": "behringer-td-3",
+    "formats-td3": "behringer-td-3",
+    "modland-snevenTracker": "ad-lib-AdLib Tracker 2-snevenTracker",
+    "formats-snevenTracker": "ad-lib-AdLib Tracker 2-snevenTracker",
+    "modland-gsf": "nsf-Development-gsf",
+    "formats-gsf": "nsf-Development-gsf",
+    "modland-atariSequence": "nsf-Chiptune Artists-atariSequence",
+    "formats-atariSequence": "nsf-Chiptune Artists-atariSequence",
     "modland-iffSmus": "iff-smus-- unknown",
     "formats-iffSmus": "iff-smus-- unknown",
     "formats-magneticFieldsPacker": "modland-magneticFieldsPacker",

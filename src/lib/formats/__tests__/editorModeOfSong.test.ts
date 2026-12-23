@@ -21,6 +21,17 @@ describe('editorModeOfSong', () => {
     expect(editorModeOfSong({ gridUnmatchedReason: 'walk mismatch' })).toBe('sc68');
   });
 
+  it('opens proven stored chip grids in the pattern editor, register views in the scope view', () => {
+    const ay = (type: string) => new TextEncoder().encode(`ZXAY${type}\0\0\0\0`).buffer as ArrayBuffer;
+    expect(editorModeOfSong({ ayFileData: ay('STRC') })).toBe('classic');
+    expect(editorModeOfSong({ ayFileData: ay('EMUL'), pt3NoteOffsets: [] })).toBe('classic'); // PT3 inside .ay
+    expect(editorModeOfSong({ ayFileData: ay('EMUL'), zxtuneFileData: buf })).toBe('classic'); // .pt3, also restored
+    expect(editorModeOfSong({ ayFileData: ay('EMUL') })).toBe('sc68');
+    expect(editorModeOfSong({ ayFileData: ay('AMAD') })).toBe('sc68');
+    expect(editorModeOfSong({ zxtuneFileData: buf })).toBe('sc68');
+    expect(editorModeOfSong({ ayFileData: ay('STRC'), gridUnmatchedReason: 'walk mismatch' })).toBe('sc68');
+  });
+
   it('follows the applyEditorMode priority (native editor before scope view)', () => {
     expect(editorModeOfSong({ furnaceNative: {}, hivelyNative: {} })).toBe('furnace');
     expect(editorModeOfSong({ hivelyNative: {}, gridEstimated: true })).toBe('hively');

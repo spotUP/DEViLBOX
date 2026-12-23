@@ -880,6 +880,14 @@
       "cells": 20888,
       "bytes": 20888
     },
+    "quartetPcm": {
+      "exporter": "QuartetPcmExporter.exportQuartetPcm",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 8911,
+      "bytes": 8911
+    },
     "richardJoseph": {
       "exporter": "RichardJosephExporter.exportRichardJoseph",
       "tier": "byte-exact",

@@ -39,7 +39,7 @@ export async function writePt3Edits(song: TrackerSong, file: Uint8Array, edits: 
 }
 
 export async function applyPt3ModuleEdits(song: TrackerSong, edits: readonly LiveCellEdit[]): Promise<void> {
-  if (!song.pt3NoteOffsets || !song.ayFileData) return;
+  if (!song.ayFileData) return;
   const embedded = song.pt3ModuleAt;
   if (!embedded && !song.zxtuneFileData) return;
   const ay = new Uint8Array(song.ayFileData);

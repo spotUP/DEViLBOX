@@ -136,6 +136,11 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
     description: 'Capcom QSound format. Z80 CPU + QSound DSP emulation for CPS1/CPS2 arcade music.',
     color: 'var(--color-error)',
   },
+  GsfSynth: {
+    name: 'GSF',
+    description: 'Game Boy Advance sound rip. The mGBA core runs the game\'s own music program; there are no notes to edit.',
+    color: 'var(--color-accent-highlight)',
+  },
   NuadeSynth: {
     name: 'nuade',
     description: 'nuade (emoon/nuade): native C ports of the UADE players, one engine for the whole song. The player that runs is named by the loaded format.',

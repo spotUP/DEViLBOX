@@ -1631,6 +1631,7 @@ export function getFormatState(): Record<string, unknown> {
       format.protracker4FileData && 'protracker4',
       format.artOfNoiseFileData && 'artofnoise',
       format.qsfFileData && 'qsf',
+      format.gsfFileData && 'gsf',
       format.bdFileData && 'bendaglish',
       format.sd2FileData && 'sidmon2',
       format.v2mFileData && 'v2m',

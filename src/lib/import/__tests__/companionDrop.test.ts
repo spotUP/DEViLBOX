@@ -39,4 +39,10 @@ describe('pickCompanionsFromDrop', () => {
     expect(picked.files.map(p => p.key)).toEqual(['bank.bin']);
     expect(picked.keptAll).toBe(true);
   });
+
+  it('hands over a bank the player opens under the song name, renamed (dawnpatrol-sad.dat with mdtest.ssd)', () => {
+    const [bank, ...rest] = pickCompanionsFromDrop(f('dawnpatrol-sad.dat'), [f('mdtest.ssd')]).files;
+    expect(rest).toEqual([]);
+    expect([bank.key, bank.file.name]).toEqual(['dawnpatrol-sad.SSD', 'dawnpatrol-sad.SSD']);
+  });
 });

@@ -16,7 +16,7 @@ import { loadModuleFile, type ModuleInfo } from './ModuleLoader';
 import { isUADEFormat, missingPokeynoiseInfo } from './formats/UADEParser';
 import { getNativeFormatMetadata, getNativeFormatExtendedMetadata } from './NativeFormatMetadata';
 import { FormatRefusedError } from './FormatRefusedError';
-import { detectFormat, detectFormatFromContent, isAceTrackerModule, ACE_TRACKER_NOT_PLAYABLE, isSnevenTrackerModule, SNEVEN_TRACKER_NOT_PLAYABLE, type FormatDefinition } from './FormatRegistry';
+import { detectFormat, detectFormatFromContent, isAceTrackerModule, ACE_TRACKER_NOT_PLAYABLE, isSnevenTrackerModule, SNEVEN_TRACKER_NOT_PLAYABLE, noPlayerNotice, type FormatDefinition } from './FormatRegistry';
 import type { UADEMetadata } from '@engine/uade/UADEEngine';
 import { parseSIDHeader, type SIDHeaderInfo } from '@/lib/sid/SIDHeaderParser';
 import { companionRelativeName } from './companionRelativeName';
@@ -80,6 +80,8 @@ export async function prepareModuleImport(file: File, companions: File[] = [], h
   const head = new Uint8Array(await file.slice(0, 128).arrayBuffer());
   if (isAceTrackerModule(head)) throw new FormatRefusedError(ACE_TRACKER_NOT_PLAYABLE);
   if (isSnevenTrackerModule(head)) throw new FormatRefusedError(SNEVEN_TRACKER_NOT_PLAYABLE);
+  const notice = noPlayerNotice(file.name, head, file.size);
+  if (notice) throw new FormatRefusedError(notice);
   const nativeFmt = detectNativeFormat(fname, head);
   const isFurnace = isFurnaceFormat(fname, head);
 

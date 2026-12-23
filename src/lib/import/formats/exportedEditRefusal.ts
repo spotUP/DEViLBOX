@@ -1,19 +1,22 @@
 /**
  * exportedEditRefusal.ts - per-cell refusal for the formats whose grid edits are only checked by their exporter
- * (Riff Raff, Howie Davies, Sound Programming Language, Beathoven, Paul Summers, Mark Cooksey, Sean Connolly, Mark II, PMD, Ashley Hogg, SCUMM, Jason Page). The exporter's own apply function is run on the
+ * (Riff Raff, Howie Davies, Sound Programming Language, Beathoven, Paul Summers, Mark Cooksey, Sean Connolly, Mark II, PMD, Ashley Hogg, SCUMM, Jason Page, Paul Robotham). The exporter's own apply function is run on the
  * grid as it would be after the edit; a "not written" warning for that cell is the refusal. No second copy of the
  * encoding rules lives here.
  */
 import type { Pattern } from '@/types';
 import { applyAshleyHoggGridEdits } from './AshleyHoggOldGrid';
+import { applyDesireGridEdits } from './desireGrid';
 import { applyRiffRaffGridEdits } from './riffRaffEdits';
 import { applyHowieDaviesGridEdits } from './howieDaviesEdits';
+import { applyMusicMakerGridEdits } from '@lib/export/MusicMakerExporter';
 import { applySplGridEdits } from './soundProgrammingLanguageEdits';
 import { applyBeathovenGridEdits } from './beathovenEdits';
 import { applyJasonPageGridEdits } from './jasonPageGrid';
 import { applyMarkCookseyGridEdits } from './markCookseyGrid';
 import { applyMarkIIGridEdits } from './markIIEdits';
 import { applyMikeDaviesGridEdits } from './MikeDaviesGrid';
+import { applyPRGridEdits } from './paulRobothamGrid';
 import { applyPaulSummersGridEdits } from './paulSummersGrid';
 import { applyPmdGridEdits } from './PMDGrid';
 import { applyScummGridEdits } from './SCUMMGrid';
@@ -24,11 +27,13 @@ type Apply = (original: Uint8Array, patterns: readonly Pattern[], subsong: numbe
 
 const APPLY: Record<string, Apply> = {
   ashleyHogg: applyAshleyHoggGridEdits,
+  desire: applyDesireGridEdits,
   riffRaff: applyRiffRaffGridEdits,
   howieDavies: applyHowieDaviesGridEdits,
   soundProgrammingLanguage: applySplGridEdits,
   beathoven: applyBeathovenGridEdits,
   thePlayer40: applyThePlayer40GridEdits,
+  paulRobotham: applyPRGridEdits,
   paulSummers: applyPaulSummersGridEdits,
   markCooksey: applyMarkCookseyGridEdits,
   scumm: applyScummGridEdits,
@@ -37,6 +42,7 @@ const APPLY: Record<string, Apply> = {
   mikeDavies: applyMikeDaviesGridEdits,
   pmd: applyPmdGridEdits,
   jasonPage: applyJasonPageGridEdits,
+  musicMaker: applyMusicMakerGridEdits,
 };
 
 // One export per grid state: a bulk edit checks every changed cell against the same patterns array.

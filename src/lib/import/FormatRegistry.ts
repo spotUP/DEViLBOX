@@ -22,6 +22,7 @@ import { isPaulRobothamFormat } from './formats/PaulRobothamParser';
 import { FORMAT_REGISTRY, type FormatDefinition } from './formatRegistryData';
 import { detectFormat } from './formatFilenameMatcher';
 import { isFamiTrackerModule } from './formats/FamiTrackerDetect';
+import { isGsfFormat } from './formats/GsfParser';
 
 // The data and the filename matcher live in leaf modules the API server can
 // reach without this file's app graph; they are re-exported so every existing
@@ -59,6 +60,38 @@ export const ACE_TRACKER_NOT_PLAYABLE = 'Ace Tracker (Atari Falcon) modules are 
 export const isSnevenTrackerModule = (b: Uint8Array): boolean =>
   b.length >= 20 && String.fromCharCode(...b.subarray(0, 20)) === 'SnevenTracker Module';
 export const SNEVEN_TRACKER_NOT_PLAYABLE = 'SnevenTracker modules are not playable yet';
+
+/**
+ * Songs no player here can play, told by their bytes: the registry key when the format has one, and the sentence
+ * the opener refuses the file with. `size` is the whole file's when `bytes` is only its head.
+ * Players that exist elsewhere: thoughts/shared/research/missing-players-2026-12-23.md
+ */
+function songWithoutPlayer(filename: string, bytes: Uint8Array, size: number): { key?: string; notice: string } | null {
+  const ext = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
+  const starts = (at: number, ...values: number[]): boolean => bytes.length >= at + values.length && values.every((v, i) => bytes[at + i] === v);
+  const u32 = (at: number): number => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(at);
+
+  // The program a GSF set shares ('PSF' + version 0x22)
+  if (ext === 'gsflib' && isGsfFormat(bytes)) return { notice: 'this is the library of a Game Boy Advance set, not a song. Open a .minigsf file from its folder' };
+  // Three files shelved as Karl Morton; that format opens with 'SONG' (2026-12-13-karl-morton-mus-identify.md).
+  if (ext === 'mus' && starts(0, 0x7d, 0x00) && starts(0x6d, 0x72, 0x73, 0x78, 0x78, 0x7d, 0x75)) {
+    return { notice: 'no player for this .mus - it is a MIDI event score of an unidentified game' };
+  }
+  // A 45-byte head and one 6-byte event for each count.
+  const isSequence = ext === 'seq' && starts(0, 0, 2) && bytes.length >= 6 && size === 45 + 6 * u32(2);
+  // A table of record numbers, FFFFFFFF where a sequence is unused.
+  const records = ext === 'all' && bytes.length >= 128 ? Array.from({ length: 32 }, (_, i) => u32(i * 4)) : [];
+  const isBank = records.some((o) => o === 0xffffffff) && records.some((o) => o < size)
+    && records.every((o) => o === 0xffffffff || o < size);
+  if (isSequence || isBank) return { key: 'atariSequence', notice: 'Atari ST sequencer data is not playable yet' };
+  return null;
+}
+
+/** Why this song cannot be played, or null when it is not one of the formats above. */
+export function noPlayerNotice(filename: string, bytes: Uint8Array, size = bytes.length): string | null {
+  const song = songWithoutPlayer(filename, bytes, size);
+  return song && `${filename}: ${song.notice}`;
+}
 
 export function isSupportedByHeader(bytes: Uint8Array, filename?: string): boolean {
   return isSunTronicV13Format(bytes) || isBugMonSave(bytes) || isIffSmusHeader(bytes) || isVoices8Format(bytes)
@@ -115,6 +148,12 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
 
   // A 7-Zip archive is no song whatever its name starts with (UFO.7z); nothing here unpacks one.
   if (ascii(0, '7z\xbc\xaf\x27\x1c')) return null;
+
+  const unplayed = songWithoutPlayer(filename, bytes, bytes.length)?.key;
+  if (unplayed) return byKey(unplayed);
+  if (isGsfFormat(bytes)) return lower.endsWith('.gsflib') ? null : byKey('gsf');
+  // This extension names one format, and its bytes are another program's.
+  if (byName?.key === 'gsf') return null;
 
   if (!byName && isExtensionlessZoundMonitor(filename, bytes)) return byKey('zoundMonitor');
 
@@ -202,9 +241,13 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
       if (ascii(0, 'SAdT')) return adplug;
       if (byName?.key === 'paulRobotham' && !isPaulRobothamFormat(bytes)) return null;
       break;
+    case 'cal':
+      // Shadowlands (bbmp's cal_cr.cpp, in the AdPlug module)
+      return ascii(0, '\x20\xad\x01') ? adplug : null;
     case 'fmt':
+      // Sagitta Software's FM Tracker (bbmp's fmt_cr.cpp, in the AdPlug module), new and old header.
+      if (ascii(0, 'FMTRK\x1a') || ascii(0, 'Sagitta FM Tracker File Copyright (C) 1993')) return adplug;
       // libopenmpt reads Davey W Taylor's FM Tracker, whose files open with this magic and version (Load_fmt.cpp).
-      // Morten Stenshorne's FMTRK editor shares the extension and no engine here reads it.
       if (!ascii(0, 'FMTracker\x01\x01')) return null;
       break;
     case 'dsm':

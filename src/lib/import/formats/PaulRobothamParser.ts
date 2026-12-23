@@ -33,8 +33,8 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { paulRobothamEncoder } from '@/engine/uade/encoders/PaulRobothamEncoder';
-import { buildPRGrid, PR_ROWS_PER_PATTERN } from './paulRobothamGrid';
-import { createSamplerInstrument } from './AmigaUtils';
+import { buildPRGrid, PR_EFFECT_SLOTS, PR_FIRST_TICK, PR_ROWS_PER_PATTERN } from './paulRobothamGrid';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
 
 // Header is 8 bytes + variable tables. The FinalCheck reads 128 words = 256 bytes
 // at the location pointed to by the first sequence pointer. A conservative minimum.
@@ -148,78 +148,42 @@ export function isPaulRobothamFormat(buffer: ArrayBuffer | Uint8Array): boolean 
   return true;
 }
 
-export function parsePaulRobothamFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+/** The sample file the player opens: `<song>.SSD` (companionResolver.ts registers a game's shared bank under that name), else the only .ssd. */
+function sampleFile(filename: string, companionFiles?: Map<string, ArrayBuffer>): Uint8Array | null {
+  const banks = [...(companionFiles ?? [])].map(([key, data]) => ({ name: (key.split('/').pop() ?? key).toLowerCase(), data })).filter(f => f.name.endsWith('.ssd'));
+  const own = `${(filename.split('/').pop() ?? filename).replace(/\.dat$/i, '')}.ssd`.toLowerCase();
+  const bank = banks.find(f => f.name === own) ?? (banks.length === 1 ? banks[0] : undefined);
+  return bank ? new Uint8Array(bank.data) : null;
+}
+
+/** @param companionFiles  the files loaded beside the module, by name; the samples are in a .ssd file of their own */
+export function parsePaulRobothamFile(buffer: ArrayBuffer, filename: string, companionFiles?: Map<string, ArrayBuffer>): TrackerSong {
   const buf = new Uint8Array(buffer);
   if (!isPaulRobothamFormat(buf)) throw new Error('Not a Paul Robotham module');
 
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^dat\./i, '') || baseName;
 
-  // ── Sample extraction ─────────────────────────────────────────────────────
-  //
-  // From the module header:
-  //   word[0] = D7 = number of voices (1-4)
-  //   word[2] = D6 = number of sequence pointers
-  //   word[4] = D5 = number of pattern pointers
-  //   word[6] = D4 = number of instruments
-  //
-  // After the 8-byte header:
-  //   D7 x 4 bytes: voice start positions
-  //   D6 x 4 bytes: sequence pointers
-  //   D5 x 4 bytes: pattern pointers
-  //   D4 x 12 bytes: instrument records (SampleInfoPtr points here)
-  //
-  // From SampleInit (6-byte descriptor per 12-byte entry):
-  //   move.l (A2)+,EPS_Adr   -> +0: u32 sample address
-  //   move.w (A2)+,D0        -> +4: u16 length in words
-  //   add.l  D0,D0           -> length in bytes
-  //   addq.l #6,A2           -> skip 6 bytes (total = 12 bytes per entry)
-  //
-  // Original addresses are offsets into the external sample file (.ssd).
-  // After Init_Mod, addresses get the sample file base added.
-  // Here we use the raw offsets to try extraction if sample data follows
-  // the module's 0x3F3F padding (single-file bundle scenario).
-
-  const D7 = safeU16(buf, 0); // voices
-  const D6 = safeU16(buf, 2); // sequence pointers
-  const D5 = safeU16(buf, 4); // pattern pointers
-  const D4 = safeU16(buf, 6); // instruments
-
-  // Instrument descriptor table offset in file
-  const instrTableOff = 8 + D7 * 4 + D6 * 4 + D5 * 4;
-  // End of instrument table = start of 0x3F3F padding
-  const instrTableEnd = instrTableOff + D4 * 12;
-  // The 0x3F3F padding is 127 words = 254 bytes after instrTableEnd
-  const sampleDataBase = instrTableEnd + 254;
-
+  // Instrument records (12 bytes, behind the three pointer tables): sample offset (long) and length (words), loop offset
+  // (long) and length (words; 0 = no loop), both offsets into the .ssd file. As the player reads them (pr_instrument_pcm).
+  const D4 = safeU16(buf, 6);
+  const records = 8 + (safeU16(buf, 0) + safeU16(buf, 2) + safeU16(buf, 4)) * 4;
+  const samples = sampleFile(filename, companionFiles);
   const instruments: InstrumentConfig[] = [];
   let samplesExtracted = false;
-
-  if (D4 > 0 && instrTableOff + D4 * 12 <= buf.length) {
-    for (let i = 0; i < D4 && i < 64; i++) {
-      const descOff = instrTableOff + i * 12;
-      if (descOff + 6 > buf.length) break;
-
-      const sampleAddr = u32BE(buf, descOff);       // offset into sample file
-      const lengthWords = safeU16(buf, descOff + 4);
-      const lengthBytes = lengthWords * 2;
-
-      // Try to find PCM at sampleDataBase + sampleAddr
-      const pcmOff = sampleDataBase + sampleAddr;
-      if (lengthBytes > 0 && pcmOff >= 0 && pcmOff + lengthBytes <= buf.length) {
-        const pcm = buf.slice(pcmOff, pcmOff + lengthBytes);
-        instruments.push(createSamplerInstrument(
-          i + 1, '', pcm, 64, 8287, 0, 0,
-        ));
-        samplesExtracted = true;
-      } else {
-        instruments.push({
-          id: i + 1, name: '',
-          type: 'synth' as const, synthType: 'Synth' as const,
-          effects: [], volume: 0, pan: 0,
-        } as InstrumentConfig);
-      }
+  for (let i = 0; i < D4 && records + i * 12 + 12 <= buf.length; i++) {
+    const at = records + i * 12;
+    const start = u32BE(buf, at) & ~1, words = u16BE(buf, at + 4);
+    const loop = u32BE(buf, at + 6) & ~1, loopWords = u16BE(buf, at + 10);
+    if (!samples || words === 0 || start >= samples.length) {
+      instruments.push({ id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
+      continue;
     }
+    const loops = loopWords > 1 && loop >= start && loop < samples.length;
+    const loopStart = loops ? loop - start : 0, loopEnd = loops ? Math.min(loopStart + loopWords * 2, samples.length - start) : 0;
+    const pcm = samples.slice(start, start + Math.max(words * 2, loopEnd));
+    instruments.push(createSamplerInstrument(i + 1, '', pcm, 64, AMIGA_RATE_AT_C2, loopStart, loopEnd));
+    samplesExtracted = true;
   }
 
   if (instruments.length === 0) {
@@ -231,7 +195,8 @@ export function parsePaulRobothamFile(buffer: ArrayBuffer, filename: string): Tr
   }
 
   // ── Voice command streams -> editable grid (paulRobothamGrid.ts) ────────
-  const grid = buildPRGrid(buf, filename, D4);
+  const grid = buildPRGrid(buf, filename);
+  const at = (it: { voice: number; tick: number }) => ({ pattern: Math.floor(it.tick / PR_ROWS_PER_PATTERN), channel: it.voice, row: it.tick % PR_ROWS_PER_PATTERN });
   const emptyRow = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
   const patterns = grid ? grid.patterns : [{
     id: 'pattern-0', name: 'Pattern 0', length: 64,
@@ -258,11 +223,13 @@ export function parsePaulRobothamFile(buffer: ArrayBuffer, filename: string): Tr
     patterns, instruments,
     songPositions: patterns.map((_, i) => i),
     songLength: patterns.length, restartPosition: 0, numChannels: grid ? grid.voices : 1,
-    initialSpeed: 6, initialBPM: 125, linearPeriods: false,
+    // one grid row is one player tick
+    initialSpeed: 1, initialBPM: 125, linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     ...(grid ? {
       uadePlayerTickGrid: true,
+      uadePlayerFirstTick: PR_FIRST_TICK,
       uadeVariableLayout: {
         formatId: 'paulRobotham',
         numChannels: grid.voices,
@@ -274,10 +241,13 @@ export function parsePaulRobothamFile(buffer: ArrayBuffer, filename: string): Tr
         filePatternSizes: grid.filePatternSizes,
         trackMap: grid.trackMap,
         blockRows: grid.blockRows,
-        noteBytes: grid.placements.map(pl => ({
-          pattern: Math.floor(pl.tick / PR_ROWS_PER_PATTERN), channel: pl.voice,
-          row: pl.tick % PR_ROWS_PER_PATTERN, offset: pl.offset, note: pl.note,
-        })),
+        // An event in a loop is stored once: an edit shows at every play.
+        propagateSharedCells: true,
+        noteBytes: grid.placements.map(pl => ({ ...at(pl), offset: pl.offset, note: pl.note })),
+        columnBytes: [
+          ...grid.placements.filter(pl => pl.note && pl.instOffset >= 0).map(pl => ({ ...at(pl), offset: pl.instOffset, fields: ['instrument' as const] })),
+          ...grid.effects.filter(fx => fx.offset >= 0).map(fx => ({ ...at(fx), offset: fx.offset, fields: [PR_EFFECT_SLOTS[fx.slot][1]] })),
+        ],
       } as UADEVariablePatternLayout,
     } : {}),
   };

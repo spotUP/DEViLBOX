@@ -2067,7 +2067,7 @@ export async function tryRouteFormat(
     return withNativeThenUADE('thomasHermann', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
         const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-        if (isThomasHermannFormat(u8)) return parseThomasHermannFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
+        if (isThomasHermannFormat(u8)) return parseThomasHermannFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, requestedSubsong, companionFiles);
         return null;
       },
       'ThomasHermannParser', { injectUADE: true });
@@ -2231,7 +2231,7 @@ export async function tryRouteFormat(
     const { isDesireFormat, parseDesireFile } = await import('@lib/import/formats/DesireParser');
     return withNativeThenUADE('desire', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => {
-        if (isDesireFormat(buf)) return parseDesireFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
+        if (isDesireFormat(buf)) return parseDesireFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, requestedSubsong);
         return null;
       },
       'DesireParser', { injectUADE: true });
@@ -2278,7 +2278,7 @@ export async function tryRouteFormat(
   if (matchesExt(filename, ['dat'])) {
     const { isPaulRobothamFormat, parsePaulRobothamFile } = await import('@lib/import/formats/PaulRobothamParser');
     return withNativeThenUADE('paulRobotham', ctx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isPaulRobothamFormat(buf as ArrayBuffer)) return parsePaulRobothamFile(buf as ArrayBuffer, name); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isPaulRobothamFormat(buf as ArrayBuffer)) return parsePaulRobothamFile(buf as ArrayBuffer, name, companionFiles); return null; },
       'PaulRobothamParser', { injectUADE: true });
   }
 

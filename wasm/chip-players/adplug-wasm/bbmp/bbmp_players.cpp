@@ -3,12 +3,20 @@
 // AdPlug format.
 #include "bbmp_players.h"
 
+#include <algorithm>
+
 #include <binstr.h>
 #include <fprovide.h>
 #include <player.h>
 #include <silentopl.h>
 
 #include "bbmp_capture.h"
+
+namespace adlib {
+// bbmp_fmt.cpp and bbmp_cal.cpp: the patterns as the replayers read them.
+bool fmtGrid(const std::vector<uint8_t>& d, const Capture& played, BbmpTrackerGrid& g);
+bool calGrid(const std::vector<uint8_t>& d, const Capture& played, BbmpTrackerGrid& g);
+}  // namespace adlib
 
 // The D01 replayer lives in an anonymous namespace of its file; it is compiled here.
 #include "adlib/d01_cr.cpp"
@@ -49,6 +57,10 @@ class CbbmpAdlibPlayer : public CPlayer {
       engine_ = adlib::playLemCr;
     else if (CFileProvider::extension(filename, ".vib"))
       engine_ = adlib::playVibCr;
+    else if (CFileProvider::extension(filename, ".fmt"))
+      engine_ = adlib::playFmtCr, readGrid_ = adlib::fmtGrid;
+    else if (CFileProvider::extension(filename, ".cal"))
+      engine_ = adlib::playCalCr, readGrid_ = adlib::calGrid;
     else
       return false;
     std::vector<unsigned char> d = bbmpReadAll(fp, filename);
@@ -84,7 +96,23 @@ class CbbmpAdlibPlayer : public CPlayer {
   unsigned int getsubsongs() override { return cap_.info.tracks > 0 ? cap_.info.tracks : 1; }
   unsigned int getsubsong() override { return track_ < 0 ? 0 : track_; }
 
+  // The formats with patterns (the others keep AdPlug's defaults).
+  const BbmpTrackerGrid* grid() const { return readGrid_ ? &grid_ : nullptr; }
+  unsigned int getpatterns() override { return grid_.cells.size() / (64 * BbmpTrackerGrid::kChannels); }
+  unsigned int getorders() override { return grid_.orders.size(); }
+  unsigned int getorder() override { return playing().order; }
+  unsigned int getrow() override { return playing().row; }
+  // The ticks of the song's first row.
+  unsigned int getspeed() override { return cap_.rows.size() > 1 ? cap_.rows[1].tick - cap_.rows[0].tick : 0; }
+  unsigned int getinstruments() override { return grid_.instruments.size(); }
+  std::string getinstrument(unsigned int i) override { return i < grid_.instruments.size() ? grid_.instruments[i].name : ""; }
+
  private:
+  adlib::Capture::Row playing() const {
+    auto next = std::upper_bound(cap_.rows.begin(), cap_.rows.end(), pos_,
+                                 [](size_t pos, const adlib::Capture::Row& r) { return pos < r.tick; });
+    return next == cap_.rows.begin() ? adlib::Capture::Row{0, 0, 0} : *(next - 1);
+  }
   bool capture(int track) {
     adlib::Capture& c = adlib::capture();
     c.error.clear();
@@ -95,7 +123,10 @@ class CbbmpAdlibPlayer : public CPlayer {
     c.reg.clear();
     c.val.clear();
     c.tickEnd.clear();
+    c.rows.clear();
     track_ = track;
+    grid_ = BbmpTrackerGrid();
+    if (readGrid_ && !readGrid_(adlib::memoryFiles()[name_], cap_, grid_)) return false;
     return true;
   }
 
@@ -114,6 +145,8 @@ class CbbmpAdlibPlayer : public CPlayer {
 
   int (*engine_)(const char*, int, int, long long) = nullptr;
   std::string name_;
+  bool (*readGrid_)(const std::vector<uint8_t>&, const adlib::Capture&, BbmpTrackerGrid&) = nullptr;
+  BbmpTrackerGrid grid_;
   adlib::Capture cap_;
   int track_ = -1;
   size_t pos_ = 0;
@@ -232,6 +265,11 @@ class Cd01Player : public CPlayer {
 
 CPlayer* bbmpAdlibFactory(Copl* opl) { return new CbbmpAdlibPlayer(opl); }
 CPlayer* bbmpD01Factory(Copl* opl) { return new Cd01Player(opl); }
+
+const BbmpTrackerGrid* bbmpTrackerGrid(CPlayer* p) {
+  auto* a = dynamic_cast<CbbmpAdlibPlayer*>(p);
+  return a ? a->grid() : nullptr;
+}
 
 bool bbmpD01Events(CPlayer* p, std::vector<BbmpD01Event>& events, int& rowTicks) {
   auto* d = dynamic_cast<Cd01Player*>(p);

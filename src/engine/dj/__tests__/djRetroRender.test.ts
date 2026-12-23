@@ -36,6 +36,7 @@ describe('a retro platform song renders for the DJ deck', () => {
 
   it.each([
     ['pt3', 'D-Juice_-_Plaintive__1999_.pt3'],
+    ['ay-strc', 'mega mix 1.strc'],
     ['kss', 'gradius 2.kss'],
     ['sndh/2spaces', 'wizards.snd'],
     ['sap', 'chop suey.sap'],

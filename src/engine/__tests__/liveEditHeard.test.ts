@@ -15,7 +15,7 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
-import { expectedCompanionNames } from '@/lib/import/companionResolver';
+import { expectedCompanionNames, resolveCompanions } from '@/lib/import/companionResolver';
 import { FORMAT_REGISTRY, detectFormatFromContent } from '@/lib/import/FormatRegistry';
 import { WALK_GRIDS, DIRECT_GRIDS, LIVE_EDIT, LIVE_WHILE_PLAYING, LIVE_WHILE_PLAYING_WHY, ADD_ON_EMPTY_ROW, type LiveEditStatus } from '@/lib/import/gridProvenance';
 import { pickDscNote } from './helpers/pickDscNote';
@@ -51,7 +51,7 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 const ROOT = process.cwd();
 const SONGS = join(ROOT, 'public/data/songs');
-const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['pxtone', 'Pxtone'], ['digmug', 'DigMugEdit'], ['ixalance', 'IxalanceEdit'], ['cpsycle', 'CpsycleEdit'], ['eupmini', 'EupminiEdit'], ['dtl', 'Dtl'], ['amf', 'AmfEdit'], ['psm', 'PsmEdit'], ['gdm', 'GdmEdit'], ['rtm', 'RtmEdit'], ['p40a', 'P40aEdit']];
+const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['pxtone', 'Pxtone'], ['digmug', 'DigMugEdit'], ['ixalance', 'IxalanceEdit'], ['cpsycle', 'CpsycleEdit'], ['eupmini', 'EupminiEdit'], ['dtl', 'Dtl'], ['amf', 'AmfEdit'], ['psm', 'PsmEdit'], ['gdm', 'GdmEdit'], ['rtm', 'RtmEdit'], ['p40a', 'P40aEdit'], ['aylet', 'Aylet']];
 
 // The app's module graph is transformed on first import (minutes on a busy machine, nice 19): paid here, under its
 // own limit, not inside the first row's 180 s. applySong awaits the AutoDub import after setPatternOrder.
@@ -119,15 +119,19 @@ const FILE: Record<string, string> = {
   fredGray: 'fred-gray/eco.gray',
   pierreAdane: 'pierre-adane-packer/Pierre-Eric Loriaux/Ivanhoe/ivanhoe - level1 (forest).pap',
   synthPack: 'synth-pack/centerbase soft.osp',
+  musicMaker: 'musicmaker-v8/old/- unknown/moveback.sdata',
   seanConran: 'sean-conran/count_duckula.scr',
   maniacsOfNoise: 'maniacs-of-noise/gyroscope.mon',
   medley: 'medley/combat.mso',
+  desire: 'desire/batmanreturns.dsr',
+  paulRobotham: 'paul-robotham/dawnpatrol-sad.dat',
   paulSummers: 'paul-summers/everton_fc_-_jingles.snk',
   markCooksey: 'mark-cooksey/mighty bombjack.mc',
   scumm: 'scumm/zaktitle.scumm',
   tme: 'the-musical-enlightenment/64_conversion.tme',
   seanConnolly: 'sean-connolly/surf ninjas.scn',
   psa: 'professional-sound-artists/the punisher - title.psa',
+  thomasHermann: 'thomas-hermann/Thomas Hermann/thm.nightdawn',
   jasonPage: 'jason-page/jpn.virocop-14',
   markII: 'mark-ii/astarrsonix.mk2',
   mikeDavies: 'mike-davies/strider.md',
@@ -243,7 +247,6 @@ export const UNMEASURED: Record<string, string> = {
   beRoTracker: 'plays in the BeRoTracker worklet, not the import path this table renders; its LIVE_EDIT row is measured by beRoTrackerLiveEditHeard.test.ts (OWN_TEST)',
   t0ast: 'no corpus song (test-data/t0ast is git-ignored Modland) and it plays in the T0ast worklet; its LIVE_EDIT and ADD_ON_EMPTY_ROW rows are measured by t0astLiveEditHeard.test.ts (OWN_TEST, OWN_ADD_TEST)',
   iceTracker: 'the registry match is an instrument file, no corpus module',
-  musicMaker: 'the song needs its instrument companion file, not in the corpus folder',
   stoneTracker: 'the song needs its sample bank companion file, not in the corpus folder',
   emsv6: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
   dariusZendeh: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
@@ -276,7 +279,9 @@ export const measured: Record<string, Measured> = {};
 
 // The app's own companion list (KDM waves.kwv), read from the song's directory.
 function companionsOf(rel: string): Map<string, ArrayBuffer> | undefined {
-  const found = expectedCompanionNames(basename(rel))
+  // MusicMaker: the folder says whether the instruments are packed (.ip) or not (.i).
+  const names = rel.endsWith('.sdata') ? resolveCompanions(basename(rel), { siblings: readdirSync(join(SONGS, dirname(rel))) }).companions : expectedCompanionNames(basename(rel));
+  const found = names
     .map((n) => [n, join(SONGS, dirname(rel), n)] as const)
     .filter(([, p]) => existsSync(p));
   return found.length ? new Map(found.map(([n, p]) => [n, new Uint8Array(readFileSync(p)).buffer as ArrayBuffer])) : undefined;
@@ -462,7 +467,11 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
         for (const c of after) byVoice.set(c.ch, [...(byVoice.get(c.ch) ?? []), c]);
         const interleaved: Cand[] = [];
         for (let q = 0; q < 3; q++) for (const list of byVoice.values()) if (list[q]) interleaved.push(list[q]);
-        const candidates = [...run, ...interleaved, ...after, ...other].filter((c) => c.any > 0).slice(0, 26);
+        // 'some' says which blank cells take a note: the ones the grid does not refuse. They are tried first, the reload still decides.
+        const { layoutEditRefusal } = await import('@/stores/useTrackerStore');
+        const takes = (c: Cand) => !layoutEditRefusal(c.p, c.ch, c.r, { ...s2.patterns[c.p].channels[c.ch].rows[c.r], note: c.any });
+        const blank = [...run, ...interleaved, ...after, ...other].filter((c) => c.any > 0);
+        const candidates = [...(ADD_ON_EMPTY_ROW[key] === 'some' ? blank.filter(takes) : []), ...blank].slice(0, 26);
         const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
         const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
         let ok = false;

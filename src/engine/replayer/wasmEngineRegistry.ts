@@ -477,6 +477,18 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     dynamicResolver: async () => (await import('@/engine/qsf/QsfEngine')).QsfEngine as unknown as WASMSingletonStatic,
   },
   {
+    key: 'Gsf',
+    synthType: 'GsfSynth',
+    suppressNotes: true,
+    fileDataKey: 'gsfFileData',
+    loadMethod: 'loadTune',
+    supportsPause: false,
+    supportsResume: false,
+    needsDirectRouting: true,
+    staticRef: null,
+    dynamicResolver: async () => (await import('@/engine/gsf/GsfEngine')).GsfEngine as unknown as WASMSingletonStatic,
+  },
+  {
     // ZX Spectrum .ay (ZXAY EMUL): aylet 0.5 compiled to wasm runs the tune's
     // own Z80 code with a real AY. The grid is a view (AYParser); the engine
     // plays the whole file (ledger F15).

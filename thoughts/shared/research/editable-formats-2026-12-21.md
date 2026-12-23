@@ -28,7 +28,7 @@ synthPack refuses, with a notice, to clear an event or to place one on an empty 
 
 ## Not started
 
-markCooksey (placeholder for other variants), seanConnolly (v3 placeholder), markII, mikeDavies, scumm, tme, ashleyHogg (new family unconfirmed), krisHatlelid (voices not on one time axis), quartet (its tests not examined). Their labels are unchanged.
+scumm, tme, ashleyHogg (new family unconfirmed), krisHatlelid (voices not on one time axis), quartet (its tests not examined). Their labels are unchanged.
 
 Many of these have one song on disk, so a proof on several songs needs more files first.
 
@@ -58,3 +58,207 @@ Different:
 Before the fix only subsong 1 was built, with 192 ticks and 68 notes. The grid note minus the stored byte is 0, 2, -24 or -36, per range.
 
 The two .snk files on disk are the same file, so the proof rests on one song with six tunes.
+
+## markCooksey: written, not yet proven (2026-12-22)
+
+Players: the new and the old Mark Cooksey player in `third-party/nuade/players`. Grid: `src/lib/import/formats/markCookseyGrid.ts`. The points below come from reading both; no test has run on the new grid, so the label stays RECONSTRUCTED.
+
+Changed in the working tree:
+
+1. The voice transpose was part of the grid note. The cell now holds the stored note and the transpose is in `playTranspose`.
+2. Rests and stream ends have a note-off.
+3. Volume and portamento commands have cells (effect ids 0x548 to 0x54a).
+4. The grid runs to the joint loop of all voices, at most 60000 ticks. If a song reaches that cap its loop is not exact.
+5. New-player modules open each of their tunes.
+6. Invented instruments are gone. A variant that is not decoded is read-only with a notice.
+
+Both players count note lengths in single ticks, so one row per tick is right for this format.
+
+Test to pass: `markCookseyTickExactNuade.test.ts`, every tune of three songs (1, 12 and 5 tunes) plus one loop.
+
+## seanConnolly: read, nothing changed (2026-12-22)
+
+Player: `third-party/nuade/players/seanconnolly/sc_v2.c`. Differences found by reading:
+
+1. A hold plays the note hold + 1 times, each a new start. The grid shows one note.
+2. The first event is on player tick 3, not 0, and speed 0 means 256 ticks, not 1.
+3. The transpose is inside the grid note.
+4. A stream jump goes to a position; the grid stops there. Only tune 0 is built, as one pattern of up to 4096 rows.
+5. The instrument count is guessed from a MOVE.W scan. It can be read from the tables.
+6. Slides, arpeggio, fades, rests and stream ends have no cell.
+7. The v3 Sequencer builds get an empty grid without a notice. No v3 song is on disk, so v3 can only be read-only.
+
+One distinct song is on disk (surf ninjas), so any proof rests on one song.
+
+## markCooksey: proven per tick (editable8, 2026-12-22)
+
+`markCookseyTickExactNuade.test.ts`: 0 wrong ticks on grand national (1 tune), mighty bombjack (12 tunes, 1 silent) and overlander (5 tunes, old player), plus a synthetic module for commands the songs never use. The second loop round of overlander tune 0 is not compared: its joint loop is 6759744 ticks.
+
+The "notes without a cell: 2 / 655" were overlander stream calls with transposes -24 and -14. They index before the period table, so the player plays its own code words as periods. These notes now have a cell and the flag `offTable`; the period is the word the player reads.
+
+A note edit is heard live, the native export reloads with the same sound, and a note typed on an empty row is refused (ADD_ON_EMPTY_ROW 'fail').
+
+## soundPlayer sjs.tune6: the test read the wrong bytes
+
+The working tree did not cause this, and neither the player nor the exporter is at fault. The test gave UADE `readFileSync(companion).buffer`. Node keeps small reads in a shared pool, so `.buffer` was a 65600-byte pool with the 27792-byte sample file at an offset that depends on earlier reads (3680, 31496, 0 and 27808 in four reads). The test now copies the file's own bytes.
+
+## seanConnolly: proven per tick (2026-12-22)
+
+`src/lib/import/formats/__tests__/seanConnollyTickExactNuade.test.ts`: 0 wrong ticks on all 7 tunes of surf ninjas, two rounds of each loop, plus a synthetic tune run by the real player for every command (chunk, keep and restart instrument, wave transpose, arpeggio, slide, fade, a repeated slide, a repeated rest, pattern repeat, instrument offset, speed 0, jump). Compared per tick: note byte, note, period, instrument, sample address and bytes, start of a note against a rest, voice end, and every command value followed from the effect columns alone.
+
+- Only one song is on disk, so the proof rests on it and on the synthetic tune. No v3 song is on disk; a v3 file opens read-only with a notice.
+- Typed notes go below C-0 (tunes 2, 3 and 4), so the grid counts in pitches, not in stored note values, which skip 0.
+- Effects are read-only, a note cannot be added or removed, and a note cannot cross C-0. All three limits are in `src/lib/export/SeanConnollyExporter.ts`, which writes note bytes only and subtracts stored note values. A removed note could be written as FC there.
+
+The prototype below came first; the test replaces its figures as proof.
+
+
+A prototype of the tick logic in `sc_v2.c` gave these tunes for surf ninjas. It has not been compared with the running player.
+
+| Tune | Loop or end (ticks) | Notes | Note bytes | Transposes |
+|---|---|---|---|---|
+| 0 | loop 4 to 2180 | 743 | 43..72 | 0, 3, 7 |
+| 1 | loop 4 to 9604 | 2841 | 43..81 | 0, 7 |
+| 2 | loop 28 to 5404 | 815 | 34..81 | 0, 3 |
+| 3 | loop 4 to 8452 | 2880 | 26..81 | 0, 2 |
+| 4 | ends at 164 | 27 | 24..62 | 0, 3, 12 |
+| 5 | ends at 100 | 28 | not recorded | not recorded |
+| 6 | loop 4 to 452 | 69 | not recorded | not recorded |
+
+Start values: speed 6, speed counter 4, length counter 1, voices run 3 to 0. Tick length 14187. Tunes = (streams - songs) / 16. When all voices end, the init runs and that same tick is tick 0.
+
+Stream byte: FE end; FD n fade, then read again; Fx speed; Cx transpose, 8x repeat, 6x/7x instrument offset, each then read on; otherwise pattern = b & 7F. FF after a pattern jumps to the next byte and clears transpose, instrument offset and fade.
+Pattern byte: FE start rate note (slide); FD n arpeggio; FC rest, the last note keeps sounding; FB hi lo chunk; FA/F9 retrigger; F8 n transpose of the wave sequence (not a fade); Cx instrument = (b & 3F) + offset; 8x length = b - 7F; 6x/7x hold = (b - 5D) & 3F; otherwise a note.
+Chunk, F8, FA and F9 are never used by this song, so they need a synthetic module.
+
+Design: copy the structure of `markCookseyGrid.ts`; one row per tick; transpose in `playTranspose`; a hold repeats the note as separate cells on one offset; a rest is a placement with note 0, so it can take a note and a removed note writes FC; stream end = note-off. Keep the exports `gcd`, `emptyCell` and `carrierRows`: `JasonBrookeGrid.ts` imports them. Free effect ids: 0x5b1 to 0x5bf. A v3 file stays read-only with a notice.
+
+## markII: proven per tick (2026-12-22)
+
+`src/lib/import/formats/__tests__/markIITickExactNuade.test.ts`: 0 wrong ticks of 29568 on astarrsonix, twice round (7392 steps, one tune), and 0 of 29568 on the same module with sequences made of every command (period up and down, hold, step slide up and down, voice swap, keep, fade in and out). Compared per tick: the note, period and channel of each column, and the sample, sample bytes, period, volume and restart of each Paula channel, all from the cells and the layout's transpose alone.
+
+- One song is on disk. It is one of the five player versions; the other four have layouts in the parser but no song, so they are not proven.
+- Note, instrument and volume can be edited, on empty steps too (a step always stores a note). A step shared by several song rows changes in all of them. Effects are read-only: `markIIEdits.ts`.
+- A slide on a step with a period move counts from that step's note byte, not from the last note.
+
+Players: `markii.c`, `mk2_module.c` (five version layouts). Two ticks per step. A song row is 8 bytes; column c has its cell at row + 2 * (3 - c): sequence byte, then flags (transpose & 1F, 80 = down, 40 = volume rise, 20 = volume fall). A step is 4 bytes: sample (bit 7 slide), note (bit 7 period slide), volume (& 7F, bit 7 swaps the voice with the column below), parameter (bit 7 up, bit 0 keeps DMA). The note is u8(note +/- transpose) into the period table; note 32 (hex) holds the last period in one version. Instrument record 8 bytes, count = (periods - instruments) / 8. Song: `mark-ii/astarrsonix.mk2`.
+
+## mikeDavies: proven per tick (2026-12-22)
+
+`src/lib/import/formats/__tests__/mikeDaviesTickExactNuade.test.ts`: 0 wrong ticks on all 5 tunes of strider (2688, 912, 264, 288 and 2944 ticks; the three that loop ran twice, tunes 2 and 3 stop), 0 on a synthetic tune with loops, a call inside a called track, a changed transpose and a rest, for each ending (restart, stop, track end). Compared on every tick: whether the voice reads a note, the stored word, note index, period, sample, sample length and volume.
+
+- One song is on disk. Four more drivers (Strider II, Dynasty Wars, Die Hard II, Indiana Jones) are recognised by their period table and read the same way, but no song of them is on disk: not proven. The byte-track, three-pass and interpolating drivers are not recognised; they play without this grid.
+- The old grid read tune 0 only, wrote an edit back through the first play of a repeated note only, and stopped a voice at a note 0, a nested call or a track end; the new one walks all voices together (`MikeDaviesGrid.ts`). One row is the greatest common divisor of the event times (3, 6 or 8 ticks in strider).
+- Only notes can be edited. A track that is called several times changes at every play. Refused: a note on an empty row, a removed note, instrument, volume and effects, and a note where the driver's period table holds 0 (it has gaps) under any of the transposes that play it.
+- A call inside a called track moves the main track on by 10 bytes a second time, as the player does.
+
+## quartet PCM (qpa): proven per tick (2026-12-23)
+
+`src/lib/import/formats/__tests__/quartetTickExactNuade.test.ts`: 0 wrong of 6665 ticks on qpa.DemoMusic (1674 notes, 2 glides). One song is on disk.
+
+- A row stores one 2-byte word per voice (`src/lib/import/formats/quartetPcmGrid.ts`, layout `quartetPcm`). Editable in place: note, sample 1 to 16, volume 1 to 64, and a glide (3) on a row without a note. Refused with a notice: any other effect, a glide with a value or on a note, a sample or volume out of range, a note that has no period at that volume.
+- Not refused, only not stored: an instrument or volume left on a row without a note. Rows added past the song end make the exported song longer.
+- The player reads row r at tick (r + 1) * tempo, so the playhead may run one row early. Not checked on screen.
+- Quartet PSG (sqt) and ST (qts, .4v) share the registry key `quartet`. Only UADE plays them; no per-tick test exists. The key therefore stays in RECONSTRUCTED_GRIDS.
+
+## ashleyHogg, old family: proven per tick (2026-12-23)
+
+`src/lib/import/formats/__tests__/ashleyHoggTickExactNuade.test.ts`: 0 wrong of 380 ticks on nobby the aardvark (two rounds), and 0 wrong on five synthetic modules in the same driver: restart, restart at an entry, stop, fade, and a driver that plays only voice 4. The synthetic songs use speeds, repeats, releases, sustain, slide, kept instruments and transpositions. Compared per tick: whether a voice reads an event, the note byte, the instrument, and the period written on the next tick.
+
+- One song is on disk, with two notes on voice 4. Everything else rests on the synthetic modules, which patch the code words the player uses to tell driver versions apart. No real four-voice song was tested.
+- The loop of nobby is 190 ticks (3.8 s): the last wait plays before the restart. UADE reports the end of the song at the restart entry, about 2 s in.
+- Editable: notes. Refused with a notice: removing a note, a note on an empty row, instrument, volume, effects, and a note outside the period table under any transposition that plays it. The file does store the instrument; the exporter writes notes only.
+- Not shown in the grid: sustain, slide, a release directly before a note, and a held note that a new track transposition bends during a wait.
+- The new family has no song on disk and still gets the placeholder grid.
+
+## seanConnolly: notes can be added and removed (2026-12-23)
+
+`SeanConnollyGrid.ts` (`applySeanConnollyGridEdits`), test `seanConnollyTickExactNuade.test.ts`. A note typed inside a sounding event cuts the event in two, a removed note becomes a rest or lengthens the event before it, and notes cross C-0. A pattern that grows moves to the file end and its pattern table entry is repointed; an unedited song exports byte for byte.
+
+- Refused with a notice: a note between two units of the event's speed, the instrument of an existing note, v3 builds (read-only).
+- The pattern is shared: every other play of it changes too, also in other tunes. A play under another speed, instrument or instrument offset shows the note only after a reload.
+- A typed instrument can make the voices reach an earlier state again sooner. The grid then ends sooner; the rows it drops are the ones its loop plays.
+
+## scumm: per-tick decode of the Quad driver (2026-12-23)
+
+`src/lib/import/formats/SCUMMGrid.ts`, test `scummTickExactNuade.test.ts`: four event lists, one row per tick, compared on every tick of zaktitle for start, instrument, period and silence. The driver stops for good when the first list ends, so the song is one pass of that list (5120 ticks) and does not loop; the other lists start over.
+
+- The app never used the parser for this song: `isSCUMMFormat` accepted only modules that start with a branch, so UADE scanned a grid. Every .scumm file now goes to the parser.
+- Only the `Quad` driver has notes. The other four driver versions open without notes, with the reason, because no song of them is on disk.
+- Editable: change, add and remove notes, move note offs. A grown list moves to the file end and its operands are repointed. Refused: volume, effects, an instrument that does not play on that voice yet, a note off on the row of a note.
+- A changed note keeps the tuning of the period it replaces.
+
+## tme: per-tick proof of the stored steps (2026-12-23)
+
+`src/lib/import/formats/__tests__/tmeTickExactNuade.test.ts` compares position, row, period index, base period, instrument, note start, release and DMA on every tick of one pass and two positions. One song is on disk (`64 conversion.tme` is the same file).
+
+- The parser already read the stored steps. Corrected: the speed (it was fixed at 6, the song says 3 ticks per row) and the number of subsongs (the end position was read as a count, so the name said 16).
+- Refused with a notice: a note below C-1, a note that any position's transpose puts outside the three octaves of the period table, an instrument without a sample, and a note without an instrument on a voice that has none yet.
+- Not checked for range: the target row of a portamento and the offsets of an arpeggio record that the user adds. The song on disk has no portamento, release or subsong; those branches rest on the player source only.
+
+## psa: per-tick proof of the stored cells (2026-12-23)
+
+`src/lib/import/formats/__tests__/psaTickExactNuade.test.ts` plays both songs on disk in the nuade player and compares the grid on every tick: `the punisher - title.psa` 8330 ticks, 972 notes; `test module.psa` 7291 ticks, 1947 notes, and subsong 1 with 1915 ticks, 495 notes; 0 wrong.
+
+- Every row is a stored four-byte cell (`psaGrid.ts`), so changing, adding and removing notes, instruments and effects is written in place.
+- Notes C-1 to C-4 only. Speeds of 32 and up and volume amounts above 15 have their own glyphs (S, U, D). F00 is accepted and reloads as F01.
+- An arpeggio needs the row after it; the check looks only inside the pattern as opened.
+- `src/engine/uade/encoders/PSAEncoder.ts` is the old codec. It is still registered, but the parser does not use it.
+
+## jasonPage: per-tick proof of the stored notes (2026-12-23)
+
+`src/lib/import/formats/__tests__/jasonPageTickExactNuade.test.ts` plays both songs on disk in the nuade player for one pass and 32 rows: `jpn.fire and ice-1` 4352 ticks, 1215 notes; `jpn.virocop-14` 1120 ticks, 392 notes; 0 wrong. Compared: speed, tick in the row, the module byte each voice reads its note from, note index and instrument.
+
+- Bug found: the Graftgold replayer (Fire and Ice) has its own period table. The parser used Virocop's table for both, so Fire and Ice notes were named about 14 semitones too high. The keyboard now opens there at octave 2, not 3.
+- The period on the first tick of a note confirms the table: Virocop always plays the table period; Fire and Ice plays it plus 1 or 2, or an octave away, by instrument. Only its percussion instrument 8 is elsewhere (plus 100).
+- The track transpose is beside the cell (`playTranspose`), not in it.
+- Editable: change a note, remove a note (its byte becomes a rest), type a note on a rest. The pattern length never changes, so notes can hardly be added: the two songs have 4 rows with a usable rest, all other empty rows are waits (ADD_ON_EMPTY_ROW 'fail').
+- Refused with a reason: volume, effects, another instrument, a row inside a wait, a rest that is also played before the voice has an instrument, a rest or a removal at a slide note, and a note outside bytes 0 to 0x3F.
+- Player rule the grid cannot show: a note whose instrument has a lower priority than the sound still playing is ignored. It does not occur in the two songs as stored, but a note typed on a rest can silence the next one this way.
+- Not shown: slide (FE), hold volume (FC) and slide speed. No song on disk has them; the bytes are kept.
+
+## desire: per-tick proof of the voice walk (2026-12-23)
+
+`src/lib/import/formats/__tests__/desireTickExactNuade.test.ts` plays all 10 tunes of `batmanreturns.dsr` (the only Desire song on disk) in the nuade player and compares every tick; 0 wrong. The walk is in `src/lib/import/formats/desireGrid.ts`.
+
+- The first tune (index 0) is silent: 12 rests. The grid therefore opens on tune 2 (`desireFirstAudible`), and a test that plays the module must ask the engine for tune 2 too.
+- The voices of one tune can loop out of phase. The grid runs to the common multiple of the voice loops, at most 60000 ticks (20 minutes). Tune 4 (index 3) does not realign within that limit, so its loop point is approximate. Tunes 9 and 10 (index 8 and 9) are cut at 60000 ticks and were compared to tick 27000 only.
+- A tune with a fade ends where the player's fade ends (index 1: tick 1949).
+- Editable in place: the note, the instrument and the values of commands that the song already stores. A stored rest takes a note. A row inside a wait has no byte and is refused with a notice (ADD_ON_EMPTY_ROW 'some').
+- Refused: adding or removing a command, and an instrument whose transpose differs from the old one.
+- Not shown as effects: envelope (0x85), timing, transpose and loop commands. Their bytes are kept.
+- `src/engine/uade/encoders/DesireEncoder.ts` is the old codec. It is still registered, but the parser does not use it.
+
+## thomasHermann: per-tick proof of the position walk (2026-12-23)
+
+`src/lib/import/formats/__tests__/thomasHermannTickExactNuade.test.ts` plays all five tunes of `thm.blueangel69` and `thm.nightdawn` in the nuade player: one pass plus two positions each, 31,686 ticks, 0 wrong. The walk is in `src/lib/import/formats/thomasHermannGrid.ts`.
+
+- A position byte wraps: a tune that starts at 0xff goes on at 0. Every voice has its own pattern table and its own list of 256 transpositions; the transposition is `playTranspose`, never in the cell.
+- The first player tick runs at time 0, so the state after tick n is sampled between n and n + 1 ticks.
+- A note at a period of 0x82 or less starts nothing (`thm_note_build`); nightdawn does this 7 times. The cell shows the stored note.
+- nightdawn has notes without an instrument. They play the empty record 0 at volume 0, whose type maps octaves to parts of a sample. The grid shows them with instrument 0. No real instrument in the two songs has that type.
+- Every row is a stored three-byte cell, so notes can be added anywhere. Refused: volume, notes outside C-0 to G#3 (also after the transposition of any position that plays the row), an instrument without a note, instruments outside the module, S without a note, voices the song switches off, and notes for instruments with several octaves in one sample.
+
+## paulRobotham: per-tick proof of the streams (2026-12-23)
+
+`src/lib/import/formats/__tests__/paulRobothamTickExactNuade.test.ts` plays `dawnpatrol-sad.dat` (the only song on disk) for two passes in the nuade player and compares every tick; 0 wrong (198 notes, 144 ties, 306 effect values). The walk is in `src/lib/import/formats/paulRobothamGrid.ts`.
+
+- Tempo belongs to the song, not to a voice: the streams are walked together, tick by tick. Grid row 0 is player tick 10.
+- The song starts over when voice 1 reaches its end, before voices 3 and 4 are done. Their last command (fade start, bytes 1843 and 2038) is never read, so 154 of the 156 stored commands are shown.
+- One tick can hold eight commands, so the grid has eight effect columns.
+- The player asks for `<song>.SSD`; the song on disk comes with `mdtest.ssd`. The importer takes the only .ssd file when none has the song's name.
+- Editable in place: notes, instruments and command values. A stored tie takes a note, and a removed note becomes a tie. An instrument command serves every note behind it, so those notes change together.
+- Refused: note off, notes outside C#1 to B-5, adding, changing or removing a command, a new tempo or loop count (it would move the notes), vibrato and envelope tables the module does not have, and any row without a stored note or command.
+
+## musicMaker (musicMaker, musicMaker4V, musicMaker8V): exact and editable (2026-12-23)
+
+Source: `third-party/nuade/players/musicmaker/` (mm_event.c, mm_file.c). Oracle: `musicMakerTickExactNuade.test.ts`, player id `musicmaker`.
+
+- Three-byte events; one grid row is 2 ticks. A quarter-tone note byte is shown with the N effect. All 18 commands have a glyph (`MM_FX`).
+- 0 wrong ticks on easystyleofmsx (3728 ticks, 1396 notes), moveback (5756, 3322), house2 (11280, 5721), roetzmegoem (9744, 4270) and best of guitars (5136, 2315). Also 0 wrong on moveback and best of guitars with every command and four timed glides written in.
+- Four voices: a note of an instrument slot without a sample is a rest in the player (106 notes in moveback). The grid still shows the stored note.
+- The player finds the next chunk without IFF padding, so an odd-length song is padded inside its SDAT chunk. Before this, `best of guitars.sdata` could not be opened by the player, and a typed note could make an exported file it could not open.
+- A pause at the end of a pattern lengthens the countdown of the last event, but not its glide.
+- A typed note splits the event that covers the row. Rows of a pause or a glide are refused. A command's parameter can change; a command cannot be added, removed or replaced, except R (loop).
+- Limits: a typed note without R01 plays its sample once. An event shared by several places changes everywhere it plays, while the other cells show the old value until reload. Volume goes to the nearest of 15 levels.
+- Not measured: an edit while the song plays.

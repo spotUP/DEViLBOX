@@ -810,6 +810,26 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     extRegex: /\.snm$/i,
   },
   {
+    key: 'gsf',
+    label: 'Game Boy Advance GSF',
+    description: 'Game Boy Advance sound rip (.gsf, .minigsf with its .gsflib)',
+    family: 'chip-dump',
+    matchMode: 'extension',
+    extRegex: /\.(gsf|minigsf)$/i,
+    nativeOnly: true,
+    nativeParser: { module: '@lib/import/formats/GsfParser', parseFn: 'parseGsfFile' },
+    hasMetadata: true,
+  },
+  // No player yet: opening one says so (songWithoutPlayer in FormatRegistry.ts).
+  {
+    key: 'atariSequence',
+    label: 'Atari ST sequencer data',
+    description: 'Sequencer data (.seq, .all) of an unidentified Atari ST sequencer, told by its structure - no player yet, opening it says so',
+    family: 'midi',
+    matchMode: 'extension',
+    customDispatch: true,
+  },
+  {
     key: 'iffSmus',
     label: 'IFF SMUS',
     description: 'IFF SMUS Sonix — native parser or UADE',
@@ -1957,17 +1977,13 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
   {
     key: 'ayStructured',
     label: 'AY (STRC)',
-    description: 'ZX Spectrum AY — ZXAY STRC payloads (no replayer available; refused with the reason)',
+    description: 'ZX Spectrum AY — ZXAY STRC payloads (compiled Sound Tracker; bbmp replayer in the aylet wasm)',
     family: 'chip-dump',
     matchMode: 'extension',
-    // Same ZXAY container as `ay`, different payload: `ZXAYSTRC` is data for
-    // a replayer that lived in the host (DeliAY / AY_Emul), not Z80 code, and
-    // no player in reach implements it (`ZXAYAMAD` plays: see `ay`). The
-    // parser throws the reason so the user reads that instead of
-    // "Unsupported file format". thoughts/shared/research/2026-10-04_ay-strc-amad.md
+    // Same ZXAY container as `ay`, but the payload has stored patterns, so its grid is DIRECT (gridProvenance.ts).
     extRegex: /\.strc$/i,
     nativeOnly: true,
-    nativeParser: { module: '@lib/import/formats/AYParser', parseFn: 'parseAYStructuredFile', detectFn: 'isAYStructuredFormat' },
+    nativeParser: { module: '@lib/import/formats/AYParser', parseFn: 'parseAYFile', detectFn: 'isAYStructuredFormat' },
   },
   {
     key: 's98',
@@ -2181,7 +2197,7 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     description: 'PC AdLib/OPL music formats',
     family: 'chip-dump',
     matchMode: 'extension',
-    extRegex: /\.(rad|hsc|cmf|d00|dro|imf|sa2|lds|sci|got|bam|cff|dtm|mkj|rix|jbm|a2m|a2t|amd|xad|adl|agd|bmf|dfm|dmo|ha2|hsp|hsq|laa|mad|mdi|mdy|mkf|msc|mtk|mtr|pis|plx|rac|rol|sat|sdb|sop|sqx|xms|xsm|edl|fmf|ftf|d01|sig|lem|vib|as3m|adlib|wlf|raw|ksm|fmk)$/i,
+    extRegex: /\.(rad|hsc|cmf|d00|dro|imf|sa2|lds|sci|got|bam|cff|dtm|mkj|rix|jbm|a2m|a2t|amd|xad|adl|agd|bmf|dfm|dmo|ha2|hsp|hsq|laa|mad|mdi|mdy|mkf|msc|mtk|mtr|pis|plx|rac|rol|sat|sdb|sop|sqx|xms|xsm|edl|fmf|ftf|d01|sig|lem|vib|as3m|adlib|wlf|raw|ksm|fmk|cal)$/i,
     nativeOnly: true,
     nativeParser: { module: '@lib/import/formats/AdPlugParser', parseFn: 'parseAdPlugFile' },
   },

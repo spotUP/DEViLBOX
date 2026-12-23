@@ -131,6 +131,7 @@ enum PlayerType {
     PT_BMF, PT_HERAD, PT_SOP, PT_JBM, PT_ROL,
     PT_D01,         // EdLib D01 (bbmp): grid from the replayer's own event walk
     PT_NICK_JONES,  // First Samurai's driver: its event walk fills the D00 grid
+    PT_BBMP_GRID,   // FM Tracker (.fmt), Shadowlands (.cal): bbmpTrackerGrid
     PT_OPL_CAPTURE  // fallback: OPL register capture for any format
 };
 static PlayerType g_playerType = PT_UNKNOWN;
@@ -255,6 +256,16 @@ static const uint8_t OPL_OP_OFFSETS[9][2] = {
     {0x10, 0x13}, {0x11, 0x14}, {0x12, 0x15}
 };
 
+// The songs of PT_BBMP_GRID with drums show 11 channels: 6 melodic, then these five, which share
+// the chip's channels 6-8 (snare and hihat 7, tom and cymbal 8) and sound by a bit of register 0xBD.
+static const uint8_t DRUM_BITS[5] = {0x10, 0x08, 0x04, 0x02, 0x01};   // bass drum, snare, tom, cymbal, hihat
+static const uint8_t DRUM_OPS[5] = {0x13, 0x14, 0x12, 0x15, 0x11};    // the operator heard
+static bool drumsAreChannels() {
+    if (g_playerType != PT_BBMP_GRID || !g_player) return false;
+    const BbmpTrackerGrid* grid = bbmpTrackerGrid(g_player);   // none while the next song loads
+    return grid && grid->channels == 11;
+}
+
 // Capture state
 static std::vector<CapturedNote> g_capturedNotes;
 static std::vector<InstrumentFingerprint> g_capturedInstruments;
@@ -336,6 +347,7 @@ static uint32_t g_channelMuteMask = 0x3FFFF;  // all 18 active by default
 
 // Per-channel level output buffer (filled during render from shadow regs)
 static float g_channelLevels[18];
+static float g_drumLevels[5];   // channels 6-10 when the drums are channels
 
 // ── Real-time channel state (updated every tick during streaming render) ──
 // This gives the worklet accurate per-channel note/instrument/volume/effect
@@ -503,6 +515,12 @@ public:
         int chip = currChip;
         if (writeLog) { writeLog->push_back((uint8_t)reg); writeLog->push_back((uint8_t)val); }
 
+        const bool drums = drumsAreChannels();
+        if (drums && reg == 0xBD) {
+            const int edges = val & ~g_oplRegs[0][0xBD];
+            for (int d = 0; d < 5; d++) if (edges & DRUM_BITS[d]) g_noteStarts[6 + d]++;
+        }
+
         // Track shadow registers for level metering
         if (chip >= 0 && chip <= 1) {
             g_oplRegs[chip][reg & 0xFF] = (uint8_t)val;
@@ -517,7 +535,9 @@ public:
         // Only do muting work if any channel is actually muted
         if (g_channelMuteMask != 0x3FFFF) {
             int ch = regToChannel(reg);
-            if (ch >= 0) {
+            if (drums && reg == 0xBD) {
+                for (int d = 0; d < 5; d++) if (!(g_channelMuteMask & (1u << (6 + d)))) val &= ~DRUM_BITS[d];
+            } else if (ch >= 0 && !(drums && ch >= 6)) {
                 int globalCh = chip * 9 + ch;
                 if (!(g_channelMuteMask & (1u << globalCh))) {
                     // Channel is muted — strip key-on, force max attenuation
@@ -552,6 +572,7 @@ public:
         memset(g_oplRegs, 0, sizeof(g_oplRegs));
         memset(g_oplKeyOn, 0, sizeof(g_oplKeyOn));
         memset(g_channelLevels, 0, sizeof(g_channelLevels));
+        memset(g_drumLevels, 0, sizeof(g_drumLevels));
     }
 
     void update(short* buf, int samples) override {
@@ -572,6 +593,14 @@ public:
                 float level = 1.0f - (tl / 63.0f);
                 float prev = g_channelLevels[globalCh] * 0.85f;
                 g_channelLevels[globalCh] = level > prev ? level : prev;
+            }
+        }
+        if (drumsAreChannels()) {
+            for (int d = 0; d < 5; d++) {
+                const bool on = g_oplRegs[0][0xBD] & DRUM_BITS[d];
+                const float level = on ? 1.0f - (g_oplRegs[0][0x40 + DRUM_OPS[d]] & 0x3F) / 63.0f : 0.0f;
+                g_channelLevels[6 + d] = std::max(level, g_drumLevels[d] * 0.85f);
+                g_drumLevels[d] = g_channelLevels[6 + d];
             }
         }
     }
@@ -772,10 +801,10 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
 EMSCRIPTEN_KEEPALIVE
 void adplug_rewind(uint32_t subsong) {
     if (g_player) {
+        g_mutingOpl->init();   // first: rewind() writes the song's opening registers
         g_player->rewind(static_cast<int>(subsong));
         // The grid capture follows the subsong that plays (live subsong switch reopens at it).
         g_defaultSubsong = static_cast<int>(subsong);
-        g_mutingOpl->init();
         g_sampleAccum = 0.0;
         g_renderTickCount = 0;
         memset(g_channelState, 0, sizeof(g_channelState));
@@ -891,9 +920,17 @@ void adplug_set_mute_mask(uint32_t mask) {
     g_channelMuteMask = mask;
     // When a channel is newly muted, immediately silence it in the OPL
     if (g_opl) {
+        const bool drums = drumsAreChannels();
+        if (drums) {
+            uint8_t bd = g_oplRegs[0][0xBD];
+            for (int d = 0; d < 5; d++) if (!(mask & (1u << (6 + d)))) bd &= ~DRUM_BITS[d];
+            g_opl->setchip(0);
+            g_opl->write(0xBD, bd);
+        }
         for (int chip = 0; chip < 2; chip++) {
             for (int ch = 0; ch < 9; ch++) {
                 int globalCh = chip * 9 + ch;
+                if (drums && globalCh >= 6) continue;
                 if (!(mask & (1u << globalCh)) && g_oplKeyOn[chip][ch]) {
                     // Force key-off + max attenuation
                     g_opl->setchip(chip);
@@ -929,6 +966,7 @@ uint32_t* adplug_get_note_starts() {
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_num_audio_channels() {
     if (!g_player) return 0;
+    if (drumsAreChannels()) return 11;
     // Most OPL2 formats use 9 channels
     return 9;
 }
@@ -1340,6 +1378,11 @@ static void detectPlayerType() {
         return;
     }
 
+    if (bbmpTrackerGrid(g_player)) {
+        g_playerType = PT_BBMP_GRID;
+        return;
+    }
+
     // CldsPlayer
     if (type.find("LOUDNESS") != std::string::npos) {
         g_playerType = PT_LDS;
@@ -1548,6 +1591,7 @@ uint32_t adplug_get_channels() {
     // D00 native extraction: always 9 channels
     if (g_playerType == PT_D00 && g_d00NativeExtracted) return 9;
     if (g_playerType == PT_D01) return D01_CHANNELS;
+    if (g_playerType == PT_BBMP_GRID) return (uint32_t)bbmpTrackerGrid(g_player)->channels;
     // OPL capture: count channels that have notes
     if (g_playerType == PT_OPL_CAPTURE || g_playerType == PT_D00 || g_playerType == PT_ROL) {
         uint8_t maxCh = 0;
@@ -1559,8 +1603,22 @@ uint32_t adplug_get_channels() {
     return 9;
 }
 
+// PT_BBMP_GRID: its timer runs several times for each step of a slow song, so a row can last longer
+// than a tracker speed can say. The same row length with a speed up to 31 and a BPM up to 300.
+static void bbmpGridTempo(uint32_t& speed, uint32_t& bpm) {
+    speed = g_player->getspeed();
+    double hz = g_player->getrefresh();
+    while (speed % 2 == 0 && (speed > 31 || hz * 2.5 > 300)) { speed /= 2; hz /= 2; }
+    bpm = (uint32_t)(hz * 2.5 + 0.5);
+}
+
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_speed() {
+    if (g_playerType == PT_BBMP_GRID) {
+        uint32_t speed, bpm;
+        bbmpGridTempo(speed, bpm);
+        return speed;
+    }
     if (g_playerType == PT_D01) return g_captureTicksPerRow;
     if (g_d00NativeExtracted) {   // rows may swing (v3/v4): the average
         const long long ticks = g_d00StepTicks.back() - g_d00StepTicks.front(), rows = g_d00GridRows - 1;
@@ -1578,6 +1636,11 @@ EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_bpm_value() {
     if (auto* mp = asModPlayer()) return mp->bpm;
     if (auto* sp = asS3mPlayer()) return sp->tempo;
+    if (g_playerType == PT_BBMP_GRID) {
+        uint32_t speed, bpm;
+        bbmpGridTempo(speed, bpm);
+        return bpm;
+    }
     // HSC, D00, LDS etc. don't have a BPM concept — return 0 to signal
     // the TS extractor to derive BPM from the refresh rate instead
     return 0;
@@ -1645,6 +1708,10 @@ uint32_t adplug_get_order_entry(uint32_t idx) {
     if (auto* pp = asPisPlayer()) {
         if (idx >= (uint32_t)pp->module.length) return 0xFFFF;
         return idx;
+    }
+    if (g_playerType == PT_BBMP_GRID) {
+        const auto& orders = bbmpTrackerGrid(g_player)->orders;
+        return idx < orders.size() ? orders[idx] : 0xFFFF;
     }
     // BMF, SOP, HERAD, JBM, ROL, OPL capture — identity mapping
     if (g_playerType == PT_BMF || g_playerType == PT_OPL_CAPTURE || g_playerType == PT_D00 ||
@@ -1858,6 +1925,12 @@ uint32_t adplug_get_note(uint32_t pattern, uint32_t row, uint32_t channel) {
                ((uint32_t)param << 24);
     }
 
+    if (g_playerType == PT_BBMP_GRID) {
+        const auto& cells = bbmpTrackerGrid(g_player)->cells;
+        const size_t i = (size_t)(pattern * 64 + row) * BbmpTrackerGrid::kChannels + channel;
+        return row < 64 && channel < BbmpTrackerGrid::kChannels && i < cells.size() ? cells[i] : 0;
+    }
+
     if (g_playerType == PT_D01) {
         uint32_t absRow = pattern * 64 + row;
         if (absRow >= g_d01GridRows || channel >= D01_CHANNELS) return 0;
@@ -2046,6 +2119,12 @@ int adplug_get_instrument_regs(uint32_t index, uint8_t* outRegs) {
         // file order: 20 20 C0 E0 E0 40 40 60 60 80 80 (modulator, carrier)
         static const uint8_t order[11] = {0, 1, 5, 6, 7, 8, 9, 10, 3, 4, 2};
         for (int i = 0; i < 11; i++) outRegs[i] = n[order[i]];
+        return 1;
+    }
+    if (g_playerType == PT_BBMP_GRID) {
+        const auto& list = bbmpTrackerGrid(g_player)->instruments;
+        if (index >= list.size()) return 0;
+        memcpy(outRegs, list[index].regs, 11);
         return 1;
     }
     const unsigned char* d = nullptr;

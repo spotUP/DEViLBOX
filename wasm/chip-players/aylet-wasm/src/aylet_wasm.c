@@ -51,6 +51,12 @@ extern int fxm_init(const unsigned char *fxm,unsigned int len);
 extern void fxm_loop(void);
 extern int *fxm_get_registers(void);
 
+/* STRC player (strc.cpp, bbmp's compiled Sound Tracker replayer): one
+ * strc_frame() per 1/50 s frame. */
+extern int strc_init(const unsigned char *data,int len,int track);
+extern int strc_frame(unsigned char *regs);
+extern const unsigned char *strc_grid(void);
+
 extern void z80_frame_reset(unsigned char *data,unsigned char *stacketc);
 extern void z80_run_frame(void);
 
@@ -60,6 +66,7 @@ static int g_sound_up=0;
 static int g_loaded=0;
 static int g_finished=0;
 static int g_amad=0;				/* playing a ZXAYAMAD file on the FXM player, not Z80 code */
+static int g_strc=0;				/* playing a ZXAYSTRC file on the STRC player */
 static unsigned char *g_amad_data=NULL;		/* FXM keeps pointers into the file: our own copy */
 static unsigned int g_mute_mask=0xffffffffu;	/* bit n set = AY channel n audible */
 static unsigned char g_ay_shadow[16];		/* last value the tune wrote per register */
@@ -383,6 +390,7 @@ void aylet_wasm_stop(void)
 {
 g_loaded=0;
 g_amad=0;
+g_strc=0;
 g_finished=0;
 g_ring_len=g_ring_pos=0;
 }
@@ -415,6 +423,28 @@ if(len>=8 && memcmp(data,"ZXAYAMAD",8)==0)
   g_fade_at=g_fade_len=0;
   g_finished=0;
   g_amad=1;
+  g_loaded=1;
+  return 0;
+  }
+if(len>=8 && memcmp(data,"ZXAYSTRC",8)==0)
+  {
+  /* Compiled Sound Tracker data, not Z80 code: played as AMAD is. */
+  free_aydata();
+  if(len<20) return -2;
+  if(track<0 || track>data[16]) track=data[17]<=data[16]?data[17]:0;
+  if(!strc_init(data,len,track)) return -2;
+  sound_end();
+  g_sound_up=0;
+  if(!sound_init()) return -1;
+  g_sound_up=1;
+  tsmax=FRAME_STATES_128;
+  sound_ay_reset();
+  memset(g_ay_shadow,0,sizeof(g_ay_shadow));
+  ay_track=track;
+  g_frames_played=0;
+  g_fade_at=g_fade_len=0;
+  g_finished=0;
+  g_strc=1;
   g_loaded=1;
   return 0;
   }
@@ -493,6 +523,18 @@ if(g_amad)
   tstates=0;
   return;
   }
+if(g_strc)
+  {
+  unsigned char regs[14];
+  int r,count=strc_frame(regs)?14:13;	/* writing register 13 restarts the envelope */
+  tstates=0;
+  for(r=0;r<count;r++) ay_write_masked(r,regs[r]);
+  tstates=tsmax;
+  g_frames_played++;
+  sound_frame(1);
+  tstates=0;
+  return;
+  }
 z80_run_frame();
 if(g_fade_at>0 && g_frames_played==(unsigned long)g_fade_at)
   {
@@ -519,6 +561,10 @@ return 1;
 
 EMSCRIPTEN_KEEPALIVE
 const unsigned char *aylet_wasm_get_regs(void) { return g_ay_shadow; }
+
+/* The stored song of a loaded STRC file (layout: strc.cpp), else NULL. */
+EMSCRIPTEN_KEEPALIVE
+const unsigned char *aylet_wasm_strc_grid(void) { return g_strc?strc_grid():NULL; }
 
 /* Live edit: write one byte of Z80 memory (the tune's song data), read by the
  * tune's own player on its next pass. A reload restores the file's bytes. */

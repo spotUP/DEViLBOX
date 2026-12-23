@@ -10,8 +10,22 @@ class Copl;
 class CFileProvider;
 
 // Pixel Painters (.fmf, .ftf), Sound Images Generation 2 (.sig), Lemmings (.lem),
-// Vibrants (.vib): the engine runs once at load, its chip writes are replayed tick by tick.
+// Vibrants (.vib), FM Tracker (.fmt), Shadowlands (.cal): the engine runs once at load, its chip writes are replayed tick by tick.
 CPlayer* bbmpAdlibFactory(Copl* opl);
+// The same class plays FM Tracker (.fmt) and Shadowlands (.cal), whose patterns it also shows:
+struct BbmpTrackerGrid {
+  static constexpr int kChannels = 11;   // the most: 6 melodic and bass drum, snare, tom, cymbal, hihat
+  struct Instrument {
+    std::string name;
+    unsigned char regs[11];              // 20 20 40 40 60 60 80 80 E0 E0 C0 (modulator, carrier)
+  };
+  int channels = 0;                      // 11: the last five are the chip's drums
+  std::vector<unsigned int> cells;       // [(pattern * 64 + row) * kChannels + channel]: note, instrument, effect, argument from the low byte up
+  std::vector<unsigned char> orders;
+  std::vector<Instrument> instruments;
+};
+// The grid of the playing subsong, or nullptr when `p` shows none.
+const BbmpTrackerGrid* bbmpTrackerGrid(CPlayer* p);
 // EdLib D01 (.d01, Sound Blaster samples in the .s01 beside it), played live.
 CPlayer* bbmpD01Factory(Copl* opl);
 // EdLib packed song (.edl), unpacked and converted to D00 for AdPlug's D00 player.

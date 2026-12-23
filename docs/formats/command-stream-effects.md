@@ -78,28 +78,28 @@ Formats: jochenHippelST.
 
 - effTyp 1392 (0x570), grid Pxx: portamento. Parameter: parameter meaning not documented.
 
-### Paul Robotham (voice-stream command 0x80..0xff, effTyp = 0x580 + command index & 0x1f, eff = first operand byte; fade also has a second operand)
+### Paul Robotham (voice-stream command 0x80..0xff, effTyp = 0x580 + command index & 0x1f, eff = first operand byte; master fade also has a second operand; a parameter can change, a command cannot be added, removed or replaced)
 
 Formats: paulRobotham.
 
-- effTyp 1409 (0x581), grid Lxx: loop count. Parameter: parameter meaning not documented.
-- effTyp 1410 (0x582), grid Exx: loop end. Parameter: parameter meaning not documented.
-- effTyp 1415 (0x587), grid Hxx: vibrato. Parameter: parameter meaning not documented.
-- effTyp 1416 (0x588), grid Ixx: vibrato speed. Parameter: parameter meaning not documented.
-- effTyp 1417 (0x589), grid Pxx: slide. Parameter: parameter meaning not documented.
-- effTyp 1419 (0x58B), grid Yxx: volume envelope. Parameter: parameter meaning not documented.
-- effTyp 1420 (0x58C), grid Zxx: pitch envelope. Parameter: parameter meaning not documented.
-- effTyp 1421 (0x58D), grid Vxx: volume. Parameter: parameter meaning not documented.
-- effTyp 1422 (0x58E), grid Txx: tempo. Parameter: parameter meaning not documented.
-- effTyp 1427 (0x593), grid Fxx: flags. Parameter: parameter meaning not documented.
-- effTyp 1428 (0x594), grid Mxx: mode. Parameter: parameter meaning not documented.
-- effTyp 1429 (0x595), grid Xxx: command21. Parameter: parameter meaning not documented.
-- effTyp 1430 (0x596), grid Dxx: fade. Parameter: parameter meaning not documented.
-- effTyp 1431 (0x597), grid Uxx: command23. Parameter: parameter meaning not documented.
-- effTyp 1432 (0x598), grid Kxx: command24. Parameter: parameter meaning not documented.
-- effTyp 1433 (0x599), grid Jxx: command25. Parameter: parameter meaning not documented.
-- effTyp 1434 (0x59A), grid Nxx: command26. Parameter: parameter meaning not documented.
-- effTyp 1435 (0x59B), grid Gxx: fade second. Parameter: parameter meaning not documented.
+- effTyp 1409 (0x581), grid Lxx: loop start. Parameter: times the part up to the loop end plays; read-only, it moves rows.
+- effTyp 1410 (0x582), grid Exx: loop end. Parameter: none.
+- effTyp 1415 (0x587), grid Hxx: vibrato depth. Parameter: 0 = off, higher is deeper.
+- effTyp 1416 (0x588), grid Ixx: vibrato speed. Parameter: vibrato table steps per tick.
+- effTyp 1417 (0x589), grid Pxx: portamento. Parameter: 0 = off, else the period step per tick, times 4.
+- effTyp 1419 (0x58B), grid Yxx: vibrato table. Parameter: table number from 0.
+- effTyp 1420 (0x58C), grid Zxx: envelope table. Parameter: table number from 0.
+- effTyp 1421 (0x58D), grid Vxx: volume. Parameter: 0..63.
+- effTyp 1422 (0x58E), grid Txx: tempo. Parameter: higher is slower; read-only, it moves rows.
+- effTyp 1427 (0x593), grid Fxx: options. Parameter: bit 0 legato, bit 1 the envelope runs on, bit 2 the vibrato runs on.
+- effTyp 1428 (0x594), grid Mxx: unused20. Parameter: the player ignores it.
+- effTyp 1429 (0x595), grid Xxx: unused21. Parameter: the player ignores it.
+- effTyp 1430 (0x596), grid Dxx: master fade. Parameter: volume of the whole song to go to, 0..63.
+- effTyp 1431 (0x597), grid Uxx: fade start. Parameter: none; the voice fades out from here.
+- effTyp 1432 (0x598), grid Kxx: fade step. Parameter: volume steps of the fade-out.
+- effTyp 1433 (0x599), grid Jxx: led off. Parameter: none.
+- effTyp 1434 (0x59A), grid Nxx: led on. Parameter: none.
+- effTyp 1435 (0x59B), grid Gxx: master fade ticks. Parameter: ticks per step of the master fade, 0 = at once.
 
 ### Medley (track-stream command 0x80 | command, effTyp = 0x5a0 + command number, eff = the parameter byte; Randomtrack picks its track at run time and ends the grid walk of that voice)
 
@@ -180,6 +180,46 @@ Formats: paulSummers.
 - effTyp 1534 (0x5FE), grid Pxx: slide step. Parameter: position of the slide, 0 = its start, 64 = the note played.
 - effTyp 1535 (0x5FF), grid Wxx: slide delay. Parameter: ticks before that position is set.
 
+### Desire (commands read before a note or rest, one effect column each; a parameter can change, a command cannot be added, removed or replaced)
+
+Formats: desire.
+
+- effTyp 1332 (0x534), grid Vxx: volume. Parameter: volume of the voice.
+- effTyp 1333 (0x535), grid Sxx: slide speed. Parameter: speed of the slide from the last note to the next, 0 = none.
+- effTyp 1334 (0x536), grid Pxx: pitch offset. Parameter: signed pitch offset, 96 = one octave.
+- effTyp 1335 (0x537), grid Mxx: modulation table. Parameter: number of the modulation table, 0..15.
+
+### Thomas Hermann (one of note, note off, R and X per row; S goes with a note or R)
+
+Formats: thomasHermann.
+
+- effTyp 1336 (0x538), grid Sxx: start. Parameter: 1 = slide from the last pitch, 2 = the voice is not stopped the tick before, 3 = both.
+- effTyp 1337 (0x539), grid Rxx: retrigger. Parameter: none; starts the instrument of the row at its own pitch.
+- effTyp 1338 (0x53A), grid Xxx: stop. Parameter: none.
+
+### MusicMaker V8 (one stored event per row; a parameter can change, a command cannot be added, removed or replaced, except R)
+
+Formats: musicMaker, musicMaker4V, musicMaker8V.
+
+- effTyp 1536 (0x600), grid Rxx: loop. Parameter: 1 = the note plays the loop of the sample; can be added and removed beside a note.
+- effTyp 1537 (0x601), grid Nxx: stored note. Parameter: the stored note, 0..63; shown where it is a quarter tone the note column cannot name.
+- effTyp 1538 (0x602), grid Lxx: legato. Parameter: none, eff 0.
+- effTyp 1539 (0x603), grid Gxx: glide. Parameter: signed nibbles: high = volume per tick, low = period per tick.
+- effTyp 1540 (0x604), grid Hxx: glide double. Parameter: as G, with the period slide doubled.
+- effTyp 1541 (0x605), grid Txx: glide to. Parameter: the stored note, 0..63, the glide ends on.
+- effTyp 1542 (0x606), grid Uxx: glide level. Parameter: volume level, 0..16, the glide ends on; read-only.
+- effTyp 1543 (0x607), grid Mxx: mark. Parameter: none, eff 0; 8 voices only, instrument 37 plays on from the marked place.
+- effTyp 1544 (0x608), grid Vxx: volume by note. Parameter: 0 = off, else on.
+- effTyp 1545 (0x609), grid Bxx: bend. Parameter: signed speed, 0 = off.
+- effTyp 1546 (0x60A), grid Cxx: pitch scale. Parameter: 0 = highest, else normal.
+- effTyp 1547 (0x60B), grid Pxx: period slide. Parameter: signed period change per tick.
+- effTyp 1548 (0x60C), grid Sxx: volume slide. Parameter: signed volume change per tick.
+- effTyp 1549 (0x60D), grid Xxx: alternate. Parameter: signed; negative = volume, positive = period; the sign changes every second tick.
+- effTyp 1550 (0x60E), grid Exx: table. Parameter: high nibble instrument, low nibble table, 0 = none.
+- effTyp 1551 (0x60F), grid Ixx: table bank. Parameter: number added to the instrument of E.
+- effTyp 1552 (0x610), grid Qxx: tempo ratio. Parameter: song tempo times the high nibble over the low nibble.
+- effTyp 1553 (0x611), grid Zxx: nothing. Parameter: the stored byte; the player does nothing with it.
+
 ### Mark Cooksey (commands read before a note; a parameter can change, a command cannot be added, removed or replaced)
 
 Formats: markCooksey.
@@ -224,6 +264,19 @@ Formats: psa.
 - effTyp 1348 (0x544), grid Sxx: speed. Parameter: ticks per row, 32..129.
 - effTyp 1349 (0x545), grid Uxx: volume up. Parameter: volume steps per tick, 16..127.
 - effTyp 1350 (0x546), grid Dxx: volume down. Parameter: volume steps per tick, 16..127.
+
+### ZX Spectrum AY, STRC (note played on the AY hardware envelope, effTyp = 0x550 + the envelope shape 7 to 14; read-only)
+
+Formats: ayStructured.
+
+- effTyp 1367 (0x557), grid 7xx: envelope7. Parameter: envelope period, low byte.
+- effTyp 1368 (0x558), grid 8xx: envelope8. Parameter: envelope period, low byte.
+- effTyp 1369 (0x559), grid 9xx: envelope9. Parameter: envelope period, low byte.
+- effTyp 1370 (0x55A), grid Axx: envelope a. Parameter: envelope period, low byte.
+- effTyp 1371 (0x55B), grid Bxx: envelope b. Parameter: envelope period, low byte.
+- effTyp 1372 (0x55C), grid Cxx: envelope c. Parameter: envelope period, low byte.
+- effTyp 1373 (0x55D), grid Dxx: envelope d. Parameter: envelope period, low byte.
+- effTyp 1374 (0x55E), grid Exx: envelope e. Parameter: envelope period, low byte.
 
 ## Not verified
 

@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x544..0x546, 0x548..0x54a, 0x550..0x554, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de and 0x5e0..0x5ff
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x534..0x537, 0x538..0x53a, 0x540..0x542, 0x544..0x546, 0x548..0x54a, 0x550..0x554, 0x557..0x55e, 0x560..0x56F, 0x5b0..0x5b9, 0x5c0..0x5cf, 0x5d0..0x5d4, 0x5d5..0x5de and 0x5e0..0x5ff
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -47,6 +47,30 @@ export const HC_FX = {
   portamento: HC_FX_BASE,
   /** F: frequency sequence number replacing the instrument's own (info bit 6). */
   altSequence: HC_FX_BASE + 1,
+} as const;
+
+export const DSR_FX_BASE = 0x534;
+/** Desire track commands that a grid row shows (third-party/nuade/players/desire/dsr_driver.c run_sequencer). */
+export const DSR_FX = {
+  /** V: volume of the voice (0x8B). */
+  volume: DSR_FX_BASE,
+  /** S: speed of the slide from the last note to the next, 0 = none (0x86). */
+  slideSpeed: DSR_FX_BASE + 1,
+  /** P: signed pitch offset in 96ths of an octave (0x8A). */
+  pitchOffset: DSR_FX_BASE + 2,
+  /** M: number of the modulation (vibrato, arpeggio) table, 0 to F (0x9x). */
+  modulationTable: DSR_FX_BASE + 3,
+} as const;
+
+export const THM_FX_BASE = 0x538;
+/** Thomas Hermann row commands and note flags (thomasHermannGrid.ts). */
+export const THM_FX = {
+  /** S: how the note starts. 1 = slide from the last pitch, 2 = the voice is not stopped the tick before, 3 = both. */
+  start: THM_FX_BASE,
+  /** R: the instrument starts again at its own pitch. */
+  retrigger: THM_FX_BASE + 1,
+  /** X: the voice stops. */
+  stop: THM_FX_BASE + 2,
 } as const;
 
 export const SPL_FX_BASE = 0x540;
@@ -97,6 +121,17 @@ export const RK_FX = {
   adsrSpeed: RK_FX_BASE + 4,
 } as const;
 
+/**
+ * ZXAY STRC note commands 7 to 14 (third-party/bbmp/ay/stc_cr.cpp Player::row): the note plays on the AY's hardware
+ * envelope. effTyp = STRC_FX_BASE + the command, which is the envelope shape (register 13); eff = the envelope period
+ * (register 11). The glyph is the command's hex digit.
+ */
+export const STRC_FX_BASE = 0x550;
+export const STRC_FX = {
+  envelope7: STRC_FX_BASE + 7, envelope8: STRC_FX_BASE + 8, envelope9: STRC_FX_BASE + 9, envelopeA: STRC_FX_BASE + 10,
+  envelopeB: STRC_FX_BASE + 11, envelopeC: STRC_FX_BASE + 12, envelopeD: STRC_FX_BASE + 13, envelopeE: STRC_FX_BASE + 14,
+} as const;
+
 export const ST_FX_BASE = 0x560;
 /**
  * Sawteeth part-step effect byte (Step.Eff: "4 bits eff, 4 bits value"): effTyp = ST_FX_BASE + the high nibble (0..15; high nibble 0 with a value still shows, as ST_FX_BASE itself),
@@ -120,46 +155,29 @@ export const PR_FX_BASE = 0x580;
 /**
  * Paul Robotham voice-stream commands (0x80..0xff, jump-table index = byte & 0x1f; docs in the header of paulRobothamGrid.ts):
  * effTyp = PR_FX_BASE + the command index, eff = its first operand byte (0 for a command without operand). The instrument
- * command (15) is the instrument column, so it has no id. Command 22 has two operands: the second is `fadeSecond`.
- * Command 21, 23, 24, 25 and 26 are named by number: the repo has no description of what they do.
+ * command (15) is the instrument column, so it has no id. Command 22 has two operands: the second is `masterFadeTicks`.
+ * Names from the replayer (third-party/nuade/players/paulrobotham/paulrobotham.c command_run).
  */
 export const PR_FX = {
-  /** Command 1: push loop count. */
-  loopCount: PR_FX_BASE + 1,
-  /** Command 2: loop end (no operand). */
+  loopStart: PR_FX_BASE + 1,
   loopEnd: PR_FX_BASE + 2,
-  /** Command 7: vibrato. */
-  vibrato: PR_FX_BASE + 7,
-  /** Command 8: vibrato speed. */
+  vibratoDepth: PR_FX_BASE + 7,
   vibratoSpeed: PR_FX_BASE + 8,
-  /** Command 9: slide. */
-  slide: PR_FX_BASE + 9,
-  /** Command 11: volume envelope. */
-  volumeEnvelope: PR_FX_BASE + 11,
-  /** Command 12: pitch envelope. */
-  pitchEnvelope: PR_FX_BASE + 12,
-  /** Command 13: volume. */
+  portamento: PR_FX_BASE + 9,
+  vibratoTable: PR_FX_BASE + 11,
+  envelopeTable: PR_FX_BASE + 12,
   volume: PR_FX_BASE + 13,
-  /** Command 14: tempo (multiplier = operand << 4). */
   tempo: PR_FX_BASE + 14,
-  /** Command 19: flags. */
-  flags: PR_FX_BASE + 19,
-  /** Command 20: mode. */
-  mode: PR_FX_BASE + 20,
-  /** Command 21 (operand meaning not documented). */
-  command21: PR_FX_BASE + 21,
-  /** Command 22: fade, first operand. */
-  fade: PR_FX_BASE + 22,
-  /** Command 23 (no operand, meaning not documented). */
-  command23: PR_FX_BASE + 23,
-  /** Command 24 (operand meaning not documented). */
-  command24: PR_FX_BASE + 24,
-  /** Command 25 (no operand, meaning not documented). */
-  command25: PR_FX_BASE + 25,
-  /** Command 26 (no operand, meaning not documented). */
-  command26: PR_FX_BASE + 26,
-  /** Command 22: fade, second operand. */
-  fadeSecond: PR_FX_BASE + 27,
+  options: PR_FX_BASE + 19,
+  /** Commands 20 and 21: one operand that nothing reads. */
+  unused20: PR_FX_BASE + 20,
+  unused21: PR_FX_BASE + 21,
+  masterFade: PR_FX_BASE + 22,
+  fadeStart: PR_FX_BASE + 23,
+  fadeStep: PR_FX_BASE + 24,
+  ledOff: PR_FX_BASE + 25,
+  ledOn: PR_FX_BASE + 26,
+  masterFadeTicks: PR_FX_BASE + 27,
 } as const;
 
 export const MD_FX_BASE = 0x5a0;
@@ -352,8 +370,49 @@ export const PS_FX = {
   slideDelay: PS_FX_BASE + 3,
 } as const;
 
+export const MM_FX_BASE = 0x600;
+/** MusicMaker V8 events (third-party/nuade/players/musicmaker/mm_event.c run_event, note_step, start_glide). */
+export const MM_FX = {
+  /** R01: the note plays the sample's loop (bit 7 of its second byte). */
+  loop: MM_FX_BASE,
+  /** N: the stored note, 0 to 63, where it is a quarter tone the note column cannot name. */
+  storedNote: MM_FX_BASE + 1,
+  /** L: the note changes pitch and volume without starting a sample. */
+  legato: MM_FX_BASE + 2,
+  /** G: the same with slides per tick, high nibble volume, low nibble period, both signed (0xF2). */
+  glide: MM_FX_BASE + 3,
+  /** H: G with the period slide doubled (0xFB). */
+  glideDouble: MM_FX_BASE + 4,
+  /** T: the same, gliding to this stored note over the length of the event. */
+  glideTo: MM_FX_BASE + 5,
+  /** U: the volume level (0 to 16) that glide ends on. */
+  glideLevel: MM_FX_BASE + 6,
+  /** M: 8 voices, the place in the sample is kept for a later note of instrument 37 (0xF1). */
+  mark: MM_FX_BASE + 7,
+  /** V: volume by note on or off (0xF4). */
+  volumeByNote: MM_FX_BASE + 8,
+  /** B: signed pitch bend speed, 0 = off (0xF6). */
+  bend: MM_FX_BASE + 9,
+  /** C: pitch scale, 0 = highest, else normal (0xF7). */
+  pitchScale: MM_FX_BASE + 10,
+  /** P: signed period slide per tick (0xF9). */
+  periodSlide: MM_FX_BASE + 11,
+  /** S: signed volume slide per tick (0xF9). */
+  volumeSlide: MM_FX_BASE + 12,
+  /** X: slide that changes sign every second tick, 0x80 up = of the volume, else of the period (0xF9). */
+  alternate: MM_FX_BASE + 13,
+  /** E: instrument (high nibble) gets vibrato and tremolo table (low nibble, 0 = none) (0xFA). */
+  table: MM_FX_BASE + 14,
+  /** I: number added to the instrument of E (0xF8). */
+  tableBank: MM_FX_BASE + 15,
+  /** Q: tempo as the song's tempo times the high nibble over the low one (0xFC). */
+  tempoRatio: MM_FX_BASE + 16,
+  /** Z: an event that does nothing in the player but takes time (0xF5, 0xFD). */
+  nothing: MM_FX_BASE + 17,
+} as const;
+
 export const CS_FX_MIN = RR_FX_BASE;
-export const CS_FX_MAX = PS_FX.slideDelay;
+export const CS_FX_MAX = MM_FX.nothing;
 
 export const CS_EFFECT_GLYPH: Record<number, string> = {
   [RR_FX.setVolume]: 'V', [RR_FX.volumeSlide]: 'S', [RR_FX.volumeSlideRate]: 'R', [RR_FX.masterFade]: 'F',
@@ -362,11 +421,12 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [HC_FX.portamento]: 'P', [HC_FX.altSequence]: 'F',
   [RK_FX.arpeggio]: 'A', [RK_FX.portamentoEnd]: 'P', [RK_FX.portamentoIncrement]: 'P', [RK_FX.portamentoWait]: 'W', [RK_FX.adsrSpeed]: 'S',
   ...Object.fromEntries(Object.values(ST_FX).map((id) => [id, (id - ST_FX_BASE).toString(16).toUpperCase()])),
+  ...Object.fromEntries(Object.values(STRC_FX).map((id) => [id, (id - STRC_FX_BASE).toString(16).toUpperCase()])),
   [HS_FX.portamento]: 'P',
-  [PR_FX.loopCount]: 'L', [PR_FX.loopEnd]: 'E', [PR_FX.vibrato]: 'H', [PR_FX.vibratoSpeed]: 'I', [PR_FX.slide]: 'P',
-  [PR_FX.volumeEnvelope]: 'Y', [PR_FX.pitchEnvelope]: 'Z', [PR_FX.volume]: 'V', [PR_FX.tempo]: 'T', [PR_FX.flags]: 'F',
-  [PR_FX.mode]: 'M', [PR_FX.command21]: 'X', [PR_FX.fade]: 'D', [PR_FX.fadeSecond]: 'G', [PR_FX.command23]: 'U',
-  [PR_FX.command24]: 'K', [PR_FX.command25]: 'J', [PR_FX.command26]: 'N',
+  [PR_FX.loopStart]: 'L', [PR_FX.loopEnd]: 'E', [PR_FX.vibratoDepth]: 'H', [PR_FX.vibratoSpeed]: 'I', [PR_FX.portamento]: 'P',
+  [PR_FX.vibratoTable]: 'Y', [PR_FX.envelopeTable]: 'Z', [PR_FX.volume]: 'V', [PR_FX.tempo]: 'T', [PR_FX.options]: 'F',
+  [PR_FX.unused20]: 'M', [PR_FX.unused21]: 'X', [PR_FX.masterFade]: 'D', [PR_FX.masterFadeTicks]: 'G', [PR_FX.fadeStart]: 'U',
+  [PR_FX.fadeStep]: 'K', [PR_FX.ledOff]: 'J', [PR_FX.ledOn]: 'N',
   [MD_FX.volume]: 'V', [MD_FX.randomTrack]: 'R', [MD_FX.transpose]: 'T', [MD_FX.tie]: 'L',
   [SPL_FX.extraNote1]: 'N', [SPL_FX.extraNote2]: 'N', [SPL_FX.extraNote3]: 'N',
   [AMC_FX.arpeggio]: 'J',
@@ -386,6 +446,12 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [SC_FX.chunkHigh]: 'H', [SC_FX.chunkLow]: 'L', [SC_FX.keepInstrument]: 'K', [SC_FX.restartInstrument]: 'I', [SC_FX.fade]: 'F',
   [PSA_FX.speed]: 'S', [PSA_FX.volumeUp]: 'U', [PSA_FX.volumeDown]: 'D',
   [MC_FX.volume]: 'V', [MC_FX.portamento]: 'P', [MC_FX.portamentoOff]: 'O',
+  [DSR_FX.volume]: 'V', [DSR_FX.slideSpeed]: 'S', [DSR_FX.pitchOffset]: 'P', [DSR_FX.modulationTable]: 'M',
+  [THM_FX.start]: 'S', [THM_FX.retrigger]: 'R', [THM_FX.stop]: 'X',
+  [MM_FX.loop]: 'R', [MM_FX.storedNote]: 'N', [MM_FX.legato]: 'L', [MM_FX.glide]: 'G', [MM_FX.glideDouble]: 'H',
+  [MM_FX.glideTo]: 'T', [MM_FX.glideLevel]: 'U', [MM_FX.mark]: 'M', [MM_FX.volumeByNote]: 'V', [MM_FX.bend]: 'B',
+  [MM_FX.pitchScale]: 'C', [MM_FX.periodSlide]: 'P', [MM_FX.volumeSlide]: 'S', [MM_FX.alternate]: 'X', [MM_FX.table]: 'E',
+  [MM_FX.tableBank]: 'I', [MM_FX.tempoRatio]: 'Q', [MM_FX.nothing]: 'Z',
   [PS_FX.volume]: 'V', [PS_FX.slideSteps]: 'N', [PS_FX.slideStep]: 'P', [PS_FX.slideDelay]: 'W',
 };
 

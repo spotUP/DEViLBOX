@@ -480,6 +480,17 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 - **License:** BSD 2-Clause (protrekkr-wasm/protrekkr/LICENSE)
 - **Used for:** .ptk and .ntk (ProTrekkr, NoiseTrekker) format playback (compiled to WASM)
 
+### mGBA
+- **Author:** Jeffrey Pfau and contributors
+- **Source:** https://github.com/mgba-emu/mgba, tag 0.10.5 (unmodified files in third-party/mgba)
+- **License:** MPL-2.0 (third-party/mgba/LICENSE); bundled blip_buf is LGPL-2.1, inih is BSD
+- **Used for:** .gsf and .minigsf (Game Boy Advance) format playback (compiled to WASM)
+
+### bbmp
+- **Source:** https://github.com/creep-ltx/bbmp (third-party/bbmp/README.md)
+- **License:** GPL-3.0-or-later (third-party/bbmp/COPYING)
+- **Used for:** FM Tracker, Shadowlands and STRC format playback (compiled into the AdPlug and Aylet WASM players)
+
 ### V2 Synthesizer / V2M Player
 - **Author:** Tammo "kb" Hinrichs (Farbrausch)
 - **License:** Public Domain

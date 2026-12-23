@@ -175,7 +175,7 @@ async function parsePt3(fileName: string, data: ArrayBuffer, create?: CreatePt3E
  * modules inside .ay). The instrument column is the PT3 sample number, so instrument id N is sample N; the aylet
  * engine plays the whole song, so the instruments are labels the sample column points at.
  */
-export function pt3GridPatterns(grid: Pt3Grid, fileName: string, sourceFormat: ImportMetadata['sourceFormat'] = 'ZXTune'): {
+export function pt3GridPatterns(grid: Omit<Pt3Grid, 'loop' | 'speed' | 'ay' | 'samples'> & { samples: { id: number }[] }, fileName: string, sourceFormat: ImportMetadata['sourceFormat'] = 'ZXTune'): {
   patterns: Pattern[]; songPositions: number[]; pt3NoteOffsets: number[][][]; pt3SampleOffsets: number[][][]; pt3OrnamentOffsets: number[][][];
   instruments: InstrumentConfig[];
 } {

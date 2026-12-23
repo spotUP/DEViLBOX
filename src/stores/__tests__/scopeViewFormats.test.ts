@@ -13,7 +13,7 @@ const bytes = () => new ArrayBuffer(16);
 describe('player-program formats open in the scope view', () => {
   for (const [field, format] of [
     ['sndhFileData', 'SNDH'], ['sc68FileData', 'SC68'], ['asapFileData', 'SAP'],
-    ['ayFileData', 'AY'], ['qsfFileData', 'QSF'], ['zxtuneFileData', 'ZXTune'],
+    ['ayFileData', 'AY'], ['qsfFileData', 'QSF'], ['gsfFileData', 'GSF'], ['zxtuneFileData', 'ZXTune'],
   ] as const) {
     it(`${format}: scope view, labelled ${format}`, () => {
       useFormatStore.getState().applyEditorMode({ [field]: bytes() });

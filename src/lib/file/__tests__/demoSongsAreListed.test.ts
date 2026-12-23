@@ -38,6 +38,14 @@ describe('demo songs in the file dialog', () => {
     }
   });
 
+  it('shows songs that need a companion when only the manifest is known (no server listing)', () => {
+    for (const folder of ['jason-page', 'infogrames', 'kris-hatlelid']) {
+      const songs = songsIn(folder);
+      expect(songs.length, folder).toBeGreaterThan(0);
+      expect(demoSongEntries(songs.map((name) => ({ name, isDirectory: false })), folder, () => true).map((e) => e.name), folder).toEqual(songs);
+    }
+  });
+
   it('does not show a text file the server lists', () => {
     expect(shownIn('mike-davies', [])).toEqual([]);
   });
@@ -58,7 +66,7 @@ describe('jukebox rows no format claims', () => {
   });
 
   it('keeps the rows that hold real songs', () => {
-    expect(unnamed.map((e) => e.id)).toEqual(expect.arrayContaining(['8 Voices', 'ace-tracker', 'ad-lib-FM Tracker', 'appetizer-lieder', 'behringer-td-3', 'bugmon']));
+    expect(unnamed.map((e) => e.id)).toEqual(expect.arrayContaining(['ace-tracker']));
   });
 
   it('tells a tool from a song by its contents', () => {

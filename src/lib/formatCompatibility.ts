@@ -302,7 +302,7 @@ export function loadedFormatLimits(): FormatConstraints | null {
       fmt.jamCrackerFileData || fmt.futurePlayerFileData || fmt.preTrackerFileData ||
       fmt.maFileData || fmt.hippelFileData || fmt.sonixFileData || fmt.pxtoneFileData ||
       fmt.organyaFileData || fmt.sawteethFileData || fmt.eupFileData || fmt.sc68FileData || fmt.zxtuneFileData ||
-      fmt.pumaTrackerFileData || fmt.protracker4FileData || fmt.artOfNoiseFileData || fmt.qsfFileData || fmt.bdFileData ||
+      fmt.pumaTrackerFileData || fmt.protracker4FileData || fmt.artOfNoiseFileData || fmt.qsfFileData || fmt.gsfFileData || fmt.bdFileData ||
       fmt.sd2FileData || fmt.symphonieFileData || fmt.v2mFileData || fmt.ayFileData || fmt.piyoPiyoFileData ||
       fmt.tfmFileData || fmt.sndhFileData || fmt.hippelStFileData || fmt.gmeFileData || fmt.s98FileData || fmt.stoneTrackerFileData || fmt.musicMakerFileData || fmt.eaglePlayerFileData || fmt.nuadeFileData
     );
@@ -352,7 +352,7 @@ export function channelCountIsFixed(): boolean {
   if (fmt.editorMode === 'furnace' || fmt.editorMode === 'klystrack') return false;
   return !!(
     fmt.uadeEditableFileData || fmt.gmeFileData || fmt.c64SidFileData || fmt.sc68FileData || fmt.sndhFileData || fmt.ayFileData ||
-    fmt.zxtuneFileData || fmt.s98FileData || fmt.qsfFileData || fmt.eaglePlayerFileData || fmt.nuadeFileData
+    fmt.zxtuneFileData || fmt.s98FileData || fmt.qsfFileData || fmt.gsfFileData || fmt.eaglePlayerFileData || fmt.nuadeFileData
   );
 }
 

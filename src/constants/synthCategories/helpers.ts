@@ -41,7 +41,7 @@ export function getCategoryForSynth(synthType: SynthType): SynthCategory | undef
  *   Fred Editor (FredReplayerWasm2), TFMXModule: whole-song replayers (WHOLE_SONG_SYNTH_TYPES) with no keyboard voice in
  *   InstrumentFactory; a key would fall to the default Tone synth. The browser lists RonKlarenWasm, Fred, TFMX, HippelCoSo
  *   and HippelSt for keys.
- * - PiyoPiyo, PxTone, Organya, Ixalance, Psycle, V2M, ZXTune, Aylet, Psgplay, GME, S98, TFM, QSF, ASAP, FMP, MDX, PMD:
+ * - PiyoPiyo, PxTone, Organya, Ixalance, Psycle, V2M, ZXTune, Aylet, Psgplay, GME, S98, TFM, QSF, GSF, ASAP, FMP, MDX, PMD:
  *   whole-song players of a song file (WHOLE_SONG_SYNTH_TYPES); no per-instrument key entry.
  */
 export const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
@@ -52,7 +52,7 @@ export const UNCATALOGED_NAMES: Partial<Record<SynthType, string>> = {
   DeltaMusic1WasmSynth: 'Delta Music 1', DeltaMusic2WasmSynth: 'Delta Music 2', DigMugWasmSynth: 'Digital Mugician', DssWasmSynth: 'Digital Sound Studio', FredReplayerWasmSynth2: 'Fred Editor', GmcWasmSynth: 'Game Music Creator',
   InStereo2WasmSynth: 'InStereo! 2.0', OktalyzerWasmSynth: 'Oktalyzer', SonicArrangerWasmSynth: 'Sonic Arranger', SoundFxWasmSynth: 'SoundFX', TFMXModuleSynth: 'TFMX',
   JxsSynth: 'JayTrax', KdmWasmSynth: 'Ken Silverman KDM', PiyoPiyoSynth: 'PiyoPiyo', PxtoneSynth: 'PxTone', OrganyaSynth: 'Organya', IxalanceSynth: 'Ixalance', CpsycleSynth: 'Psycle', V2MSynth: 'Farbrausch V2M',
-  ZxtuneSynth: 'ZXTune', AyletSynth: 'ZX Spectrum AY', PsgplaySynth: 'Atari ST SNDH', GmeSynth: 'Game Music Emu', S98Synth: 'S98', TFMSynth: 'TFM Music Maker', QsfSynth: 'Capcom QSound', AsapSynth: 'Atari POKEY',
+  ZxtuneSynth: 'ZXTune', AyletSynth: 'ZX Spectrum AY', PsgplaySynth: 'Atari ST SNDH', GmeSynth: 'Game Music Emu', S98Synth: 'S98', TFMSynth: 'TFM Music Maker', QsfSynth: 'Capcom QSound', GsfSynth: 'Game Boy Advance', AsapSynth: 'Atari POKEY',
   FmplayerSynth: 'FMP / PLAY6', MdxminiSynth: 'MDX', PmdminiSynth: 'PMD',
 };
 

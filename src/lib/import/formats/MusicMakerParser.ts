@@ -34,7 +34,8 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell, ChannelData } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
-import { periodToNote } from '@/lib/amiga/periodNotes';
+import { noteToPeriod, periodToNote } from '@/lib/amiga/periodNotes';
+import { MM_FX } from './commandStreamEffectGlyphs';
 import { tempoForRowMs, bpmForRowMs } from '../rowTempo';
 
 const MIN_IFF_SIZE = 12;
@@ -682,7 +683,8 @@ export function buildMusicMakerIff(sdata: Uint8Array, instruments: Uint8Array, p
     c.set(body, 8);
     return c;
   };
-  const sdat = new Uint8Array(4 + sdata.length);
+  // The player finds the next chunk without IFF padding (mm_file.c find_chunk), so an odd song is padded inside its chunk, as MusicMaker saves it.
+  const sdat = new Uint8Array(4 + sdata.length + (sdata.length & 1));
   new DataView(sdat.buffer).setUint32(0, sdata.length);
   sdat.set(sdata, 4);
   const parts = [chunk('SDAT', sdat), chunk(packed ? 'PINS' : 'INST', instruments)];
@@ -895,7 +897,62 @@ function sideNames(bytes: ArrayBuffer | undefined): string[] {
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
 /** Where a grid cell came from: the sdata offset of its NOTE/OFF triple and that triple's bank. */
-export interface MusicMakerCellSource { at: number; bank: number; legato: boolean; note: boolean }
+export interface MusicMakerCellSource {
+  at: number; bank: number; legato: boolean; note: boolean;
+  /** What the triple is; `mark` is an 8 voice $F1 with a note, which leaves the voice playing. */
+  kind: 'note' | 'off' | 'mark' | 'command';
+  /** Per effect column: the sdata byte and the bits its value is stored in, or null where a value is only shown. */
+  fx: ({ at: number; mask: number } | null)[];
+}
+
+/** The effect columns of a cell. */
+export const cellEffects = (c: TrackerCell): [number, number][] =>
+  [[c.effTyp, c.eff], [c.effTyp2, c.eff2], [c.effTyp3 ?? 0, c.eff3 ?? 0]];
+
+type CellFx = [type: number, value: number, stored: { at: number; mask: number } | null];
+
+/** The effect columns of a note: how it starts, and the stored note where the note column cannot name it. */
+function noteEffects(b: Uint8Array, e: MusicMakerEvent): CellFx[] {
+  const at = e.at!, out: CellFx[] = [];
+  const second = b[at + 3];
+  if (!e.legato) { if (e.loop) out.push([MM_FX.loop, 1, null]); }
+  else if (second !== 0xf2 && second !== 0xfb) out.push([MM_FX.legato, 0, null]);
+  else if (b[at + 5] & 0x40) {
+    // the timed form: note and volume level the glide ends on (mm_event.c start_glide)
+    out.push([MM_FX.glideTo, b[at + 2] & 0x3f, { at: at + 2, mask: 0x3f }]);
+    out.push([MM_FX.glideLevel, (b[at] >> 4) + (b[at + 5] >> 7), null]);
+  } else out.push([second === 0xfb ? MM_FX.glideDouble : MM_FX.glide, b[at + 4], { at: at + 4, mask: 0xff }]);
+  if (musicMakerNoteByte(musicMakerNoteOf(e.note!)) !== e.note) out.push([MM_FX.storedNote, e.note!, { at: at + 1, mask: 0x3f }]);
+  return out;
+}
+
+/** The effect column of a command that is not a note. */
+function commandEffects(b: Uint8Array, e: MusicMakerEvent): CellFx[] {
+  const at = e.at!;
+  const param = (type: number): CellFx => [type, b[at + 1], { at: at + 1, mask: 0xff }];
+  switch (e.op) {
+    case MM_OP.LOUDNESS: return [param(MM_FX.volumeByNote)];
+    case MM_OP.FADE: return [param(MM_FX.bend)];
+    case MM_OP.FADE_STATE: return [param(MM_FX.pitchScale)];
+    case MM_OP.PER_SLIDE: return [param(MM_FX.periodSlide)];
+    case MM_OP.VOL_SLIDE: return [param(MM_FX.volumeSlide)];
+    case MM_OP.TREMOLO: case MM_OP.VIBRATO: return [param(MM_FX.alternate)];
+    case MM_OP.HULL: return [param(MM_FX.table), ...(e.bank ? [[MM_FX.tableBank, e.bank, null] as CellFx] : [])];
+    case MM_OP.SPEED: return [param(MM_FX.tempoRatio)];
+    default: return [param(MM_FX.nothing)];
+  }
+}
+
+/** The note a stored note byte (0..63) shows; two quarter tones share one. */
+export const musicMakerNoteOf = (stored: number): number => periodToNote(MM_NOTE_PERIODS[stored]);
+
+/** The note byte a typed note is stored as: the entry nearest its period, or -1 outside the player's table. */
+export function musicMakerNoteByte(note: number): number {
+  const period = noteToPeriod(note);
+  let best = 0;
+  for (let i = 1; i < MM_NOTE_PERIODS.length; i++) if (Math.abs(MM_NOTE_PERIODS[i] - period) < Math.abs(MM_NOTE_PERIODS[best] - period)) best = i;
+  return musicMakerNoteOf(best) === note ? best : -1;
+}
 
 export interface MusicMakerGrid {
   patterns: Pattern[];
@@ -949,20 +1006,33 @@ export function buildMusicMakerGrid(song: MusicMakerSongData): MusicMakerGrid {
         const hit = cellAt(v, base + e.t);
         if (!hit) continue;
         const cell = hit.cell;
+        const put = (kind: MusicMakerCellSource['kind'], fx: CellFx[]) => {
+          [cell.effTyp, cell.eff] = fx[0] ?? [0, 0];
+          [cell.effTyp2, cell.eff2] = fx[1] ?? [0, 0];
+          if (fx[2]) {
+            [cell.effTyp3, cell.eff3] = fx[2];
+            patterns.forEach((pt) => { pt.channels[v].channelMeta = { importedFromMOD: false, effectCols: 3 }; });
+          }
+          hit.src[hit.row] = { at: e.at ?? 0, bank: e.bank ?? 0, legato: !!e.legato, note: kind === 'note', kind, fx: fx.map((f) => f[2]) };
+        };
         if (e.op === MM_OP.NOTE) {
-          cell.note = periodToNote(MM_NOTE_PERIODS[e.note ?? 0]);
+          cell.note = musicMakerNoteOf(e.note ?? 0);
           cell.instrument = e.legato ? 0 : (e.inst ?? 0) + 1;
           cell.volume = 0x10 + MM_VOLUMES[e.vol ?? 0];
-          hit.src[hit.row] = { at: e.at ?? 0, bank: e.bank ?? 0, legato: !!e.legato, note: true };
+          put('note', noteEffects(song.sdata, e));
         } else if (e.op === MM_OP.OFF) {
-          cell.note = 97;
-          hit.src[hit.row] = { at: e.at ?? 0, bank: e.bank ?? 0, legato: false, note: false };
-        } else if (e.op === MM_OP.SPEED && e.value2) {
+          // 8 voices: $F1 keeps the voice's place, and with a note in it the voice plays on (mm_event.c note_step).
+          const keeps = ext && song.sdata[e.at!] === 0xf1;
+          const plays = keeps && (song.sdata[e.at! + 1] & 0x3f) !== 0;
+          if (!plays) cell.note = 97;
+          put(plays ? 'mark' : 'off', keeps ? [[MM_FX.mark, 0, null]] : []);
+        } else if (e.op !== MM_OP.SPEED || !e.value2) {
+          put('command', commandEffects(song.sdata, e));
+        } else {
           const cs = ext
             ? Math.min(song.speed, Math.max(600, Math.floor(song.speed * (e.value ?? 0) / e.value2)))
             : Math.min(2800, Math.max(300, Math.floor(song.speed * (e.value ?? 0) / e.value2)));
-          cell.effTyp = 0x0f;
-          cell.eff = bpmForRowMs(2 * musicMakerTickSeconds(cs) * 1000, gridSpeed);
+          put('command', [...commandEffects(song.sdata, e), [0x0f, bpmForRowMs(2 * musicMakerTickSeconds(cs) * 1000, gridSpeed), null]]);
         }
       }
       if (!tl.cycle.length || tl.cycleTicks <= 0) break;

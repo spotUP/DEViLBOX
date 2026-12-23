@@ -96,11 +96,13 @@ export async function parseModuleToSong(file: File, requestedSubsong?: number, p
   // S3M, IT, XM, MOD native parsers, and UADE catch-all.
 
   // AdPlug OPL formats — try TS parser for editable pattern import
-  const { detectFormatFromContent, isAceTrackerModule, ACE_TRACKER_NOT_PLAYABLE, isSnevenTrackerModule, SNEVEN_TRACKER_NOT_PLAYABLE } = await import('./FormatRegistry');
+  const { detectFormatFromContent, isAceTrackerModule, ACE_TRACKER_NOT_PLAYABLE, isSnevenTrackerModule, SNEVEN_TRACKER_NOT_PLAYABLE, noPlayerNotice } = await import('./FormatRegistry');
   // The DJ deck parse (openDeckSong) skips prepareModuleImport: without this, tryRouteFormat
   // takes tiny.am by its `tiny.` prefix to Sonix/UADE.
   if (isAceTrackerModule(new Uint8Array(buffer))) throw new FormatRefusedError(ACE_TRACKER_NOT_PLAYABLE);
   if (isSnevenTrackerModule(new Uint8Array(buffer))) throw new FormatRefusedError(SNEVEN_TRACKER_NOT_PLAYABLE);
+  const notice = noPlayerNotice(file.name, new Uint8Array(buffer));
+  if (notice) throw new FormatRefusedError(notice);
   const fmt = detectFormatFromContent(filename, new Uint8Array(buffer));
   if (fmt?.nativeParser?.parseFn === 'parseAdPlugFile') {
     try {

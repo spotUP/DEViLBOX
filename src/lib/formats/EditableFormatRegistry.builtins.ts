@@ -266,7 +266,7 @@ registerEditableFormat({ formatId: "silmarils", label: "Silmarils", patternCodec
 registerEditableFormat({ formatId: "pierreAdane", label: "Pierre Adane Packer", patternCodec: { kind: "fixed" }, exporter: { module: "PierreAdaneExporter", fn: "exportPierreAdane", byLayout: true } });
 registerEditableFormat({ formatId: "synthPack", label: "SynthPack", patternCodec: { kind: "fixed" }, exporter: { module: "SynthPackExporter", fn: "exportSynthPack", byLayout: true } });
 registerEditableFormat({ formatId: "maximumEffect", label: "Maximum Effect", patternCodec: { kind: "fixed" }, exporter: { module: "MaximumEffectExporter", fn: "exportMaximumEffect", byLayout: true } });
-registerEditableFormat({ formatId: "desire", label: "Desire", patternCodec: { kind: "fixed" }, exporter: { module: "DesireExporter", fn: "exportDesire", byLayout: true } });
+registerEditableFormat({ formatId: "desire", label: "Desire", patternCodec: { kind: "variable" }, exporter: { module: "DesireExporter", fn: "exportDesire", byLayout: true } });
 registerEditableFormat({ formatId: "peterVerswyvelenPacker", label: "Peter Verswyvelen Packer", patternCodec: { kind: "fixed" }, exporter: { module: "PeterVerswyvelenPackerExporter", fn: "exportPeterVerswyvelenPacker", byLayout: true } });
 registerEditableFormat({ formatId: "dariusZendeh", label: "Darius Zendeh", patternCodec: { kind: "fixed" }, exporter: { module: "DariusZendehExporter", fn: "exportDariusZendeh", byLayout: true, ext: "dz" } });
 registerEditableFormat({ formatId: "tronic", label: "Tronic", patternCodec: { kind: "fixed" }, exporter: { module: "TronicExporter", fn: "exportTronic", byLayout: true, ext: "dp" } });

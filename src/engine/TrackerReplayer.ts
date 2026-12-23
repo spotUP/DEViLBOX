@@ -409,6 +409,7 @@ export interface TrackerSong {
   cinter4Music?: { ticksPerTrack: number; restartTick: number };
   /** Raw QSF (.qsf/.miniqsf) binary for QsfEngine WASM playback (Capcom QSound) */
   qsfFileData?: ArrayBuffer;
+  gsfFileData?: ArrayBuffer;
   /** Raw PMD (.m/.m2) binary for PmdminiEngine WASM playback (PC-98 YM2608) */
   pmdFileData?: ArrayBuffer;
   /** Raw FMP (.opi/.ovi/.ozi) binary for FmplayerEngine WASM playback (PC-98 YM2608 PLAY6) */

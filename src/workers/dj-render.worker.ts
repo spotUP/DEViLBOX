@@ -196,6 +196,7 @@ const CONSOLE_EXTENSIONS = new Set([
 const RETRO_EXTENSIONS = new Set([
   'sc68', 'snd', 'sndh',  // Atari ST (SC68)
   'ay', 'psg',            // ZX Spectrum/Amstrad (AY-3-8910)
+  'emul', 'amad', 'strc', // .ay files named after their payload
   'pt3',                  // Vortex Tracker (Spectrum)
   'kss',                  // MSX audio
   'mgs', 'bgm',           // MSX MuSICA

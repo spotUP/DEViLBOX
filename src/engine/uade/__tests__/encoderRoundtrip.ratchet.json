@@ -128,14 +128,6 @@
       "matchPct": 1,
       "cells": 7168
     },
-    "desire": {
-      "kind": "fixed",
-      "method": "decode-encode",
-      "status": "byte-exact",
-      "byteExact": true,
-      "matchPct": 1,
-      "cells": 134
-    },
     "digiBoosterPro": {
       "kind": "variable",
       "method": "encode-pattern",
@@ -872,6 +864,7 @@
     "c67",
     "chuckBiscuits",
     "composer667",
+    "desire",
     "digiBooster",
     "digitalSymphony",
     "dmf",

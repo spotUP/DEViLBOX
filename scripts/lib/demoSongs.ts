@@ -175,9 +175,10 @@ const NON_SONG_MAGIC: readonly RegExp[] = [
 /* eslint-enable no-control-regex */
 /**
  * Files whose bytes carry no mark, so only their place tells them: the AdLib instrument bank beside Ken's songs, Sonix's
- * own program parts, the data files of the NSF tools, and two drum samples in the Technocop source.
+ * own program parts, the data files of the NSF tools, two drum samples in the Technocop source, a sequencer's converter
+ * and the shared program of a GSF set.
  */
-const NON_SONG_PATH = /^(ad-lib\/ken's adlib music\/.*\/insts\.dat|sonix\/miscellaneous\/.*\.(tech|kybd|code)|nsf\/(chiptune tools|nsf players)\/.*\.(bin|dat|tmp)|nsf\/music source code\/.*\.s77)$/i;
+const NON_SONG_PATH = /^(ad-lib\/ken's adlib music\/.*\/insts\.dat|sonix\/miscellaneous\/.*\.(tech|kybd|code)|nsf\/(chiptune tools|nsf players)\/.*\.(bin|dat|tmp)|nsf\/music source code\/.*\.s77|nsf\/chiptune artists\/.*\.(rsc|prg)|nsf\/.*\.gsflib)$/i;
 
 /** For a file no format claims only: archives and Amiga programs are real songs in the formats that use them. */
 export function holdsNoSong(path: string): boolean {

@@ -1,12 +1,13 @@
 /**
- * AYParser.ts — ZX Spectrum .ay (Project AY "ZXAY" container, EMUL and AMAD payloads)
+ * AYParser.ts — ZX Spectrum .ay (Project AY "ZXAY" container, EMUL, AMAD and STRC payloads)
  *
  * Playback is aylet (third-party/aylet-0.5, GPL-2) compiled to wasm: the song
  * carries the whole file as `ayFileData` and `AyletEngine` runs the tune's
  * own Z80 code with a real AY. The grid is a VIEW of that: the same wasm
  * runs the tune for 300 frames (AyletWasmExtractor), the AY registers after
  * each frame become one 3-channel pattern. One Z80, so the grid shows what
- * plays.
+ * plays. A STRC file holds patterns, so its grid is the stored song
+ * (bbmp's replayer, third-party/bbmp/ay, plays it in the same wasm).
  *
  * Layout (Project AY / DeliAY, Patrik Rak; Amiga origin, so every word is
  * big-endian and every pointer a signed 16-bit offset RELATIVE TO ITS OWN
@@ -28,9 +29,9 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData, InstrumentConfig } from '@/types';
-import { extractAYRegisterFrames } from './AyletWasmExtractor';
+import { extractAYRegisterFrames, extractStrcGrid } from './AyletWasmExtractor';
+import { STRC_FX_BASE } from './commandStreamEffectGlyphs';
 import type { CreatePt3Edit } from '@/engine/pt3/pt3EditWasm';
-import { FormatRefusedError } from '../FormatRefusedError';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -182,32 +183,60 @@ export function ayContainerType(buffer: ArrayBuffer): string | null {
   return String.fromCharCode(b[4], b[5], b[6], b[7]);
 }
 
-/** True for the ZXAY payloads the wasm plays: EMUL (Z80 code) and AMAD (Amadeus, FXM song data). */
+/** True for the ZXAY payloads the wasm plays: EMUL (Z80 code), AMAD (Amadeus, FXM song data) and STRC (compiled Sound Tracker). */
 export function isAYFormat(buffer: ArrayBuffer): boolean {
   const t = ayContainerType(buffer);
-  return t === 'EMUL' || t === 'AMAD';
+  return t === 'EMUL' || t === 'AMAD' || t === 'STRC';
 }
 
-/** True for the ZXAY payloads that still need a host-side replayer nobody ported (STRC). */
+/** True for the ZXAY payload that is a compiled Sound Tracker song (STRC). */
 export function isAYStructuredFormat(buffer: ArrayBuffer): boolean {
   return ayContainerType(buffer) === 'STRC';
 }
 
+/** STRC note index 0 (AY period 3832) is A#0 at the Spectrum's clock, XM note 11 (A-4 = 58). */
+const STRC_NOTE_BASE = 11;
+
 /**
- * STRC is a ZXAY payload whose song data is NOT a Z80 program: it is a
- * structure for a replayer that lived in the host (DeliAY on the Amiga,
- * AY_Emul on Windows). No player in reach implements it, so the refusal says
- * exactly that instead of "Unsupported file format". (AMAD, the other such
- * payload, plays: the FXM player in the aylet wasm, third-party/fxm.)
- * See thoughts/shared/research/2026-10-04_ay-strc-amad.md.
+ * The stored patterns of a STRC file, as its replayer reads them (strc_grid() in the aylet wasm). The pattern
+ * transpose is not added to the notes: it stands in the pattern's name.
  */
-export async function parseAYStructuredFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
-  const type = ayContainerType(buffer);
-  const kind = type === 'STRC' ? 'STRC (structure)' : type ?? 'unknown';
-  throw new FormatRefusedError(
-    `${filename}: ZXAY ${kind} payload. The song is data for a replayer that lived in DeliAY / AY_Emul, ` +
-    `not Z80 code, and no available player implements it; only ZXAY EMUL and AMAD files play (via aylet).`,
-  );
+async function strcPatterns(buffer: ArrayBuffer, filename: string) {
+  const { pt3GridPatterns } = await import('./ZxtuneParser');
+  const g = await extractStrcGrid(buffer);
+  const word = (o: number) => g[o] | (g[o + 1] << 8);
+  const rows = g[0];
+  const positions = Array.from({ length: word(2) }, (_, i) => word(6 + i * 2));
+  const transposes: number[] = [];
+  const patterns = new Map<number, TrackerCell[][]>();
+  const samples = new Set<number>();
+  let at = 6 + positions.length * 2;
+  for (let p = 0; p < word(4); p++) {
+    transposes.push((g[at++] << 24) >> 24);
+    patterns.set(p, Array.from({ length: rows }, () => Array.from({ length: 3 }, () => {
+      const cell = emptyCell();
+      const note = g[at], sample = g[at + 1] >> 4, command = g[at + 1] & 15, value = g[at + 2];
+      at += 3;
+      if (note === 0xff) cell.note = 97;
+      if (note >= 0x80) return cell;
+      // Indices 86..95 (above 3 kHz, used as drum hits) lie above the grid's top note B-7: such a cell shows its
+      // sample and command without a note name, never 97 (note off).
+      if (note + STRC_NOTE_BASE <= 96) cell.note = note + STRC_NOTE_BASE;
+      cell.instrument = sample; // 0 = the channel's last sample
+      if (sample) samples.add(sample);
+      if (command === 1) cell.ornament = 0;
+      else if (command === 15) cell.ornament = value & 15;
+      else if (command >= 7) { cell.effTyp = STRC_FX_BASE + command; cell.eff = value; }
+      return cell;
+    })));
+  }
+  const noOffsets = new Map<number, number[][]>();
+  const grid = pt3GridPatterns({
+    patterns, positions, samples: [...samples].sort((a, b) => a - b).map((id) => ({ id })),
+    noteOffsets: noOffsets, sampleOffsets: noOffsets, ornamentOffsets: noOffsets,
+  }, filename, 'AY');
+  transposes.forEach((t, p) => { if (t) grid.patterns[p].name += ` (transpose ${t > 0 ? '+' : ''}${t})`; });
+  return { ...grid, speed: g[1] };
 }
 
 export async function parseAYFile(buffer: ArrayBuffer, filename: string, create?: CreatePt3Edit): Promise<TrackerSong> {
@@ -232,8 +261,17 @@ export async function parseAYFile(buffer: ArrayBuffer, filename: string, create?
     pan: 0,
   }));
 
-  const name = songName(buf, firstSong) || misc || filename.replace(/\.(ay|emul|amad)$/i, '');
+  const name = songName(buf, firstSong) || misc || filename.replace(/\.(ay|emul|amad|strc)$/i, '');
   const title = name + (author ? ` — ${author}` : '');
+
+  if (isAYStructuredFormat(buffer)) {
+    const { patterns, songPositions, instruments: samples, speed } = await strcPatterns(buffer, filename);
+    return {
+      name: title, format: 'AY' as TrackerFormat, patterns, instruments: samples,
+      songPositions, songLength: songPositions.length, restartPosition: 0, numChannels: 3,
+      initialSpeed: speed, initialBPM: 125, linearPeriods: false, ayFileData: buffer.slice(0),
+    };
+  }
 
   // A PT3 module in the song's memory: the C++ PT3 decoder gives the stored patterns (the tune's own player reads
   // the same bytes), so the grid is the song and a note edit is a poke into that module.

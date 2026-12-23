@@ -987,9 +987,9 @@ export async function startNativeEngines(
             void onNativeSongSilence(desc.key, instance, detector);
           }, silenceIsNotTheSongs, (instance as { getWorkletNode?(): AudioWorkletNode | null }).getWorkletNode?.());
           activeSilenceDetectors.set(desc.synthType, detector);
-          // The TFMX decoder says when a song is over and renders no more: end it now, not after the silence time
+          // The TFMX decoder and the GSF player say when a song is over and render no more: end it now, not after the silence time
           // (which a muted channel holds off for ever, so the transport stayed playing).
-          if (desc.key === 'TFMXModule' || desc.key === 'Hippel') {
+          if (desc.key === 'TFMXModule' || desc.key === 'Hippel' || desc.key === 'Gsf') {
             trackSubscription((instance as unknown as import('@/engine/tfmx/TFMXEngine').TFMXEngine).onSongEnd(() => {
               void onNativeSongSilence(desc.key, instance, detector);
             }));

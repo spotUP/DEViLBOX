@@ -506,8 +506,8 @@ export function buildPmdGrid(file: Uint8Array, sourceFile = ''): PmdGrid | null 
   for (const e of events) {
     if (e.kind !== 'note') continue;
     const kind = KIND.get(e.part)!, number = kind === 'ssg' ? 0 : e.voice;
-    const label = { fm: `FM Voice ${number}`, ssg: 'SSG', adpcm: `ADPCM Sample ${number}`, ppz: `PPZ8 Sample ${number}`, rhythm: '' }[kind];
-    used.set(`${kind}:${number}`, { kind, number, name: label });
+    // The song stores a number per voice and no name.
+    used.set(`${kind}:${number}`, { kind, number, name: '' });
   }
   const order: Array<PmdInstrument['kind']> = ['fm', 'ssg', 'adpcm', 'ppz'];
   const instruments = [...used.values()].sort((a, c) => order.indexOf(a.kind) - order.indexOf(c.kind) || a.number - c.number);

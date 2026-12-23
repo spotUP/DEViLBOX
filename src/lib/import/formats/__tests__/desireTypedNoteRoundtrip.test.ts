@@ -41,15 +41,23 @@ describe.each(FILES)('Desire typed note round trip: %s', (name) => {
 
   it('saves an unedited song byte-exact', async () => {
     const song = load(raw, name);
-    expect(song.uadePatternLayout).toBeTruthy();
+    expect(song.uadeVariableLayout).toBeTruthy();
     const out = await save(song);
     expect(Buffer.from(out).equals(Buffer.from(raw))).toBe(true);
     expect(rows(load(out, name))).toEqual(rows(song));
   });
 
+  it('lists a sample for every instrument number in the grid', () => {
+    const song = load(raw, name);
+    const used = new Set(song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.map((r) => r.instrument))).filter(Boolean));
+    expect(used.size).toBeGreaterThan(0);
+    for (const id of used) expect(song.instruments.find((i) => i.id === id)?.sample, `instrument ${id}`).toBeTruthy();
+  });
+
   it('reloads a note typed in an empty cell, leaving every other cell', async () => {
     const before = rows(load(raw, name));
-    const off = (s: TrackerSong) => s.uadePatternLayout!.getCellFileOffset!;
+    const off = (s: TrackerSong) => (p: number, r: number, ch: number) =>
+      s.uadeVariableLayout!.noteBytes!.find((b) => b.pattern === p && b.row === r && b.channel === ch)?.offset ?? -1;
     // the first empty row after a note of the same voice that the exporter can write
     let hit: { p: number; ch: number; r: number; instrument: number } | null = null;
     outer: for (let p = 0; p < before.length; p++) for (let ch = 0; ch < before[p].length; ch++) {

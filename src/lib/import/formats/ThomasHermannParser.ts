@@ -26,18 +26,23 @@
  * equal to (origin + fixedOffset). Subtracting origin recovers the deterministic
  * file layout regardless of where in Amiga memory the module was loaded.
  *
- * UADE handles actual audio playback. This parser extracts metadata only.
+ * UADE or nuade plays the module; the grid is decoded in thomasHermannGrid.ts.
  *
  * References:
  *   third-party/uade-3.05/amigasrc/players/wanted_team/ThomasHermann/
  *     src/Thomas Hermann_v2.asm  (DTP_Check2 routine)
+ *   third-party/nuade/players/thomashermann (thm_module.c, thomashermann.c)
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, Pattern } from '@/types';
+import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeThomasHermannCell, decodeThomasHermannCell } from '@/engine/uade/encoders/ThomasHermannEncoder';
-import { createSamplerInstrument } from './AmigaUtils';
+import { fileSubsongsField } from '@/lib/import/fileSubsongs';
+import { AMIGA_RATE_AT_C2, createSamplerInstrument } from './AmigaUtils';
+import {
+  decodeThomasHermannCell, encodeThomasHermannCell, THM_CELL_SIZE, THM_INSTRUMENT_SIZE, THM_INSTRUMENTS, THM_VOICES, thmCellOffset,
+  thmInstrumentCount, thmPositions, thmRows, thmTransposition, thmTunes, thomasHermannCellRefusal,
+} from './thomasHermannGrid';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────
 
@@ -56,6 +61,8 @@ function readString(buf: Uint8Array, off: number, maxLen: number): string {
   }
   return s;
 }
+
+const u16BE = (buf: Uint8Array, off: number): number => (buf[off]! << 8) | buf[off + 1]!;
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -113,101 +120,44 @@ export function isThomasHermannFormat(buf: Uint8Array): boolean {
 // ── Main parser ────────────────────────────────────────────────────────────
 
 /**
- * Parse a Thomas Hermann module file into a TrackerSong.
+ * Parse a Thomas Hermann module into a TrackerSong: one grid pattern per song position of the tune, in the order they play
+ * (thomasHermannGrid.ts). UADE or nuade plays the module. The samples are in a file of their own, smp.<name>.
  *
- * Thomas Hermann modules are structured Amiga binary files where the internal
- * data sections are located via a pointer table at the file start. Beyond the
- * detection-level layout revealed by DTP_Check2, there is no further public
- * specification of the sample or pattern structures.
- *
- * This parser creates a metadata-only TrackerSong with placeholder instruments.
- * Actual audio playback is always delegated to UADE.
- *
- * @param buffer   Raw file bytes (ArrayBuffer)
- * @param filename Original filename (used to derive the module name)
+ * @param subsong         0-based tune
+ * @param companionFiles  the files loaded beside the module, by name
  */
 export async function parseThomasHermannFile(
   buffer: ArrayBuffer,
   filename: string,
+  subsong = 0,
+  companionFiles?: Map<string, ArrayBuffer>,
 ): Promise<TrackerSong> {
   const buf = new Uint8Array(buffer);
-  const _base = filename.split('/').pop()?.toLowerCase() ?? '';
-
-  if (!_base.startsWith('thm.') && !_base.endsWith('.riff') && !isThomasHermannFormat(buf)) {
-    throw new Error('Not a Thomas Hermann module');
-  }
-
-  // ── Module name from filename ─────────────────────────────────────────────
+  if (!isThomasHermannFormat(buf)) throw new Error('Not a Thomas Hermann module');
 
   const baseName = filename.split('/').pop() ?? filename;
   // Strip "THM." / "TW." prefix and ".thm" / ".tw" suffix (case-insensitive)
   const moduleName = baseName.replace(/^thm\./i, '').replace(/^tw\./i, '').replace(/\.(thm|tw)$/i, '') || baseName;
 
-  // ── Extract samples from descriptor table ────────────────────────────────
+  const tunes = thmTunes(buf);
+  const current = subsong < tunes.length ? subsong : 0;
+  const tune = tunes[current]!;
+  const positions = thmPositions(tune);
+  const rows = thmRows(buf);
+  const instruments = readInstruments(buf, sampleFile(moduleName, companionFiles));
 
-  const sampleCount = buf[35]; // sample count at byte offset 35
-  const SAMPLE_TABLE_OFF = 5358; // fixed offset for sample table
-  const DESCRIPTOR_SIZE = 48; // each descriptor is 48 bytes
-
-  const instruments: InstrumentConfig[] = [];
-
-  for (let i = 0; i < sampleCount; i++) {
-    const descOff = SAMPLE_TABLE_OFF + i * DESCRIPTOR_SIZE;
-    if (descOff + DESCRIPTOR_SIZE > buf.length) break;
-
-    const sampleLen = u32BE(buf, descOff); // +0: u32 length
-    const name = readString(buf, descOff + 16, 22); // +16: name (22 bytes null-terminated)
-
-    // PCM data follows the descriptor table
-    // Compute PCM start by summing lengths of previous samples
-    let pcmStart = SAMPLE_TABLE_OFF + sampleCount * DESCRIPTOR_SIZE;
-    for (let j = 0; j < i; j++) {
-      const prevDescOff = SAMPLE_TABLE_OFF + j * DESCRIPTOR_SIZE;
-      if (prevDescOff + 4 <= buf.length) {
-        pcmStart += u32BE(buf, prevDescOff);
-      }
-    }
-
-    if (sampleLen > 0 && pcmStart + sampleLen <= buf.length) {
-      const pcm = buf.slice(pcmStart, pcmStart + sampleLen);
-      instruments.push(createSamplerInstrument(
-        i + 1, name || '', pcm, 64, 8287, 0, 0,
-      ));
-    } else {
-      instruments.push({
-        id: i + 1, name: name || '', type: 'synth' as const,
-        synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-      } as InstrumentConfig);
-    }
-  }
-
-  if (instruments.length === 0) {
-    instruments.push({
-      id: 1, name: '', type: 'synth' as const,
-      synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-    } as InstrumentConfig);
-  }
-
-  // ── Patterns: one grid pattern per song position, 4 voices x (last row + 1) x 3 bytes (thm_module.c) ──
-
-  const ROWS = buf[0x29] + 1;
-  const base = u32BE(buf, 0x2e);
-  const numPositions = buf[0x21] + 1;
-  const cellOffset = (p: number, row: number, ch: number): number => {
-    if (p < 0 || p >= numPositions || row < 0 || row >= ROWS || ch < 0 || ch >= 4) return -1;
-    const off = ((u32BE(buf, 0x40 + ch * 0x400 + p * 4) - base) >>> 0) + row * 3;
-    return off + 3 <= buf.length ? off : -1;
-  };
-  const cellAt = (p: number, r: number, ch: number) => {
-    const off = cellOffset(p, r, ch);
-    return decodeThomasHermannCell(off < 0 ? new Uint8Array([0xff, 0, 0]) : buf.subarray(off, off + 3));
+  const cellOffset = (pattern: number, row: number, channel: number): number =>
+    (positions[pattern] === undefined || row < 0 || row >= rows || channel < 0 || channel >= THM_VOICES ? -1 : thmCellOffset(buf, channel, positions[pattern]!, row));
+  const cellAt = (pattern: number, row: number, channel: number): TrackerCell => {
+    const off = cellOffset(pattern, row, channel);
+    return decodeThomasHermannCell(off < 0 ? Uint8Array.of(0xff, 0, 0) : buf.subarray(off, off + THM_CELL_SIZE));
   };
 
-  const patterns: Pattern[] = Array.from({ length: numPositions }, (_, p) => ({
+  const patterns: Pattern[] = positions.map((position, p) => ({
     id: `pattern-${p}`,
-    name: `Position ${p}`,
-    length: ROWS,
-    channels: Array.from({ length: 4 }, (_, ch) => ({
+    name: `Position ${position}`,
+    length: rows,
+    channels: Array.from({ length: THM_VOICES }, (_, ch) => ({
       id: `channel-${ch}`,
       name: `Channel ${ch + 1}`,
       muted: false,
@@ -217,14 +167,14 @@ export async function parseThomasHermannFile(
       pan: (ch === 0 || ch === 3) ? -50 : 50,
       instrumentId: null,
       color: null,
-      rows: Array.from({ length: ROWS }, (_, r) => cellAt(p, r, ch)),
+      rows: Array.from({ length: rows }, (_, r) => cellAt(p, r, ch)),
     })),
     importMetadata: {
       sourceFormat: 'MOD' as const,
       sourceFile: filename,
       importedAt: new Date().toISOString(),
-      originalChannelCount: 4,
-      originalPatternCount: numPositions,
+      originalChannelCount: THM_VOICES,
+      originalPatternCount: positions.length,
       originalInstrumentCount: instruments.length,
     },
   }));
@@ -235,27 +185,70 @@ export async function parseThomasHermannFile(
     patterns,
     instruments,
     songPositions: patterns.map((_, i) => i),
-    songLength: numPositions,
-    restartPosition: 0,
-    numChannels: 4,
-    initialSpeed: 6,
+    songLength: patterns.length,
+    restartPosition: (tune.loop - tune.start) & 0xff,
+    numChannels: THM_VOICES,
+    // The counter runs from the speed down to 0, then one interrupt reads the row ahead and the next one plays it.
+    initialSpeed: tune.speed + 2,
     initialBPM: 125,
     linearPeriods: false,
+    uadePlayerTickGrid: true,
+    uadePlayerFirstTick: tune.speed + 1,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
+    ...fileSubsongsField({ count: tunes.length, current, fileName: filename }),
     uadePatternLayout: {
       formatId: 'thomasHermann',
       patternDataFileOffset: 0,
-      bytesPerCell: 3,
-      rowsPerPattern: ROWS,
-      numChannels: 4,
-      numPatterns: numPositions,
+      bytesPerCell: THM_CELL_SIZE,
+      rowsPerPattern: rows,
+      numChannels: THM_VOICES,
+      numPatterns: positions.length,
       moduleSize: buffer.byteLength,
       encodeCell: encodeThomasHermannCell,
       encodeOverStored: true,
       decodeCell: decodeThomasHermannCell,
       getCellFileOffset: cellOffset,
+      effectPatches: (pattern, row, channel, cell) => {
+        const off = cellOffset(pattern, row, channel);
+        if (off < 0) return { patches: [], noteUnchanged: false };
+        const refusal = thomasHermannCellRefusal(buf, channel, off, cell);
+        if (refusal) return { patches: [], noteUnchanged: true, refusal };
+        const bytes = encodeThomasHermannCell(cell, buf.subarray(off, off + THM_CELL_SIZE));
+        return { patches: Array.from(bytes, (v, i): [number, number] => [off + i, v]), noteUnchanged: true };
+      },
       propagateSharedCells: true,
+      playTranspose: (pattern, _row, channel) => (positions[pattern] === undefined ? 0 : thmTransposition(buf, channel, positions[pattern]!)),
     } satisfies UADEPatternLayout,
   };
+}
+
+/** The bytes of smp.<name> among the files loaded beside the module. */
+function sampleFile(moduleName: string, companionFiles?: Map<string, ArrayBuffer>): Uint8Array | null {
+  const wanted = `smp.${moduleName}`.toLowerCase();
+  for (const [key, data] of companionFiles ?? []) if ((key.split('/').pop() ?? key).toLowerCase() === wanted) return new Uint8Array(data);
+  return null;
+}
+
+/** Instruments 1..n. The sample file holds their samples one after another; the long before each record is the sample's length. */
+function readInstruments(buf: Uint8Array, samples: Uint8Array | null): InstrumentConfig[] {
+  const out: InstrumentConfig[] = [];
+  let at = 0;
+  for (let id = 1; id <= thmInstrumentCount(buf); id++) {
+    const record = THM_INSTRUMENTS + id * THM_INSTRUMENT_SIZE;
+    if (record + THM_INSTRUMENT_SIZE > buf.length) break;
+    const name = readString(buf, record + 0xe, 20);
+    const bytes = u32BE(buf, record - 2);
+    const pcm = samples?.slice(at, at + bytes);
+    at += bytes;
+    if (!pcm || bytes === 0 || pcm.length < bytes) {
+      out.push({ id, name, type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
+      continue;
+    }
+    const loops = buf[record + 0x23] !== 0;
+    const loopStart = loops ? u16BE(buf, record + 8) : 0;
+    const loopEnd = loops ? loopStart + u16BE(buf, record + 0xa) : 0;
+    out.push(createSamplerInstrument(id, name, pcm, buf[record + 2]!, AMIGA_RATE_AT_C2, loopStart, Math.min(loopEnd, bytes)));
+  }
+  return out;
 }

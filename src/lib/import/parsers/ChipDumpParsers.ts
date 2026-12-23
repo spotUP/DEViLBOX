@@ -100,18 +100,9 @@ export async function tryChipDumpParse(
   // why registering `.emul` there was not enough on its own. Every branch in
   // this file re-decides what the registry already knows; deriving them from
   // the registry is the fix, and it is bigger than this change.
-  if (/\.(ay|emul|amad)$/.test(filename)) {
+  if (/\.(ay|emul|amad|strc)$/.test(filename)) {
     const { parseAYFile } = await import('@lib/import/formats/AYParser');
     return parseAYFile(buffer, originalFileName);
-  }
-
-  // ── AY STRC — same container, host-side replayer payload ────────────────
-  // No available player implements it; the parser throws the reason
-  // (thoughts/shared/research/2026-10-04_ay-strc-amad.md). `.amad` (Amadeus,
-  // FXM data) is an AY payload the aylet wasm plays, routed above.
-  if (/\.strc$/.test(filename)) {
-    const { parseAYStructuredFile } = await import('@lib/import/formats/AYParser');
-    return parseAYStructuredFile(buffer, originalFileName);
   }
 
   // ── MDX — Sharp X68000 (YM2151 + ADPCM) ─────────────────────────────────
@@ -216,6 +207,10 @@ export async function tryChipDumpParse(
       return parseQsfFile(buffer, filename);
     }
   }
+
+  // ── GSF — Game Boy Advance; a .minigsf needs the .gsflib beside it ─────────
+  const { isGsfFormat, parseGsfFile } = await import('@lib/import/formats/GsfParser');
+  if (isGsfFormat(new Uint8Array(buffer))) return parseGsfFile(buffer, originalFileName, companionFiles);
 
   return null;
 }

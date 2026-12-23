@@ -421,7 +421,7 @@ export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBa
 
     instruments.push({
       id: i,
-      name: `SM1 ${i}`,
+      name: '', // the 32-byte instrument record holds no name
       type: 'synth' as const,
       synthType: 'SidMon1Synth' as const,
       sidmon1: sm1Config,
@@ -712,7 +712,7 @@ function emptyCell(): TrackerCell {
 function makeDefaultInstrument(id: number): InstrumentConfig {
   return {
     id,
-    name: `SM1 ${id}`,
+    name: '',
     type: 'synth' as const,
     synthType: 'SidMon1Synth' as const,
     sidmon1: {

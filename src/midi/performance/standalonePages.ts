@@ -355,7 +355,7 @@ export const VOLUME_ONLY_TYPES = [
   'SunTronicSynth', 'HippelStSynth', 'MedleySynth', 'LMESynth', 'SynTrackerSynth', 'GlueMonSynth', 'AProSysSynth', 'JxsSynth',
   // Whole-song replayers.
   'V2MSynth', 'UADEEditableSynth', 'MaxTraxSynth', 'AyletSynth', 'PiyoPiyoSynth', 'PsgplaySynth', 'GmeSynth', 'S98Synth', 'TFMSynth',
-  'StoneTrackerSynth', 'NuadeSynth', 'EaglePlayerSynth', 'MusicMakerSynth', 'QsfSynth', 'FmplayerSynth', 'SawteethSynth', 'EupminiSynth',
+  'StoneTrackerSynth', 'NuadeSynth', 'EaglePlayerSynth', 'MusicMakerSynth', 'QsfSynth', 'GsfSynth', 'FmplayerSynth', 'SawteethSynth', 'EupminiSynth',
   'FutureComposerWasmSynth', 'QuadraComposerWasmSynth', 'ArtOfNoiseSynth', 'MusicAssemblerSynth', 'BenDaglishSynth',
   'SoundControlWasmSynth', 'ActionamicsWasmSynth', 'JxsWasmSynth', 'BeRoTrackerWasmSynth', 'AxsWasmSynth', 'BuzWasmSynth',
   'KdmWasmSynth', 'PieceWasmSynth', 'T0astWasmSynth', 'Voices8WasmSynth', 'MonotoneWasmSynth', 'ActivisionProWasmSynth',

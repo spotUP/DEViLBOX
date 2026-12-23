@@ -9,10 +9,8 @@
  * sound.c renders the AY.
  *
  * Drives the real bundle (public/aylet/Aylet.js + .wasm) on the corpus song
- * `spring.emul`, and proves the STRC sibling payload is refused, not
- * misplayed: it is a host-side replayer structure no player in reach
- * implements (thoughts/shared/research/2026-10-04_ay-strc-amad.md). The
- * AMAD payload plays on the FXM player: ayletPlaysAmad.test.ts.
+ * `spring.emul`. The other ZXAY payloads: ayletPlaysAmad.test.ts and
+ * strcGridMatchesAylet.test.ts.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -21,7 +19,6 @@ import { runInThisContext } from 'node:vm';
 
 const ROOT = resolve(__dirname, '../../..');
 const EMUL = resolve(ROOT, 'public/data/songs/ay-emul/spring.emul');
-const STRC = resolve(ROOT, 'public/data/songs/ay-strc/mega mix 1.strc');
 
 interface Mod {
   _malloc(n: number): number; _free(p: number): void;
@@ -109,11 +106,6 @@ describe('aylet plays a ZXAY EMUL file', { timeout: 120000 }, () => {
     expect(none).toBeLessThan(all / 100);
     expect(a).toBeGreaterThan(0);
     expect(a).toBeLessThan(all);
-  });
-
-  it('refuses the STRC payload instead of misplaying it', () => {
-    expect(load(STRC)).toBe(-2);
-    mod._aylet_wasm_stop();
   });
 
   it('the engine class carries setMuteMask for the mixer registry', async () => {

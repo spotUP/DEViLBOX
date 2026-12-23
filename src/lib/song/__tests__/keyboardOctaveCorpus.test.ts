@@ -81,7 +81,7 @@ david-hanney/tearaway thomas unused.dh | 2
 david-whittaker/apb.dw | 2
 delta-music/crusaders1.dm | 3
 delta-music-2/anthrox_intro.dm2 | 2
-desire/batmanreturns.dsr | 1
+desire/batmanreturns.dsr | 2
 devilbox/303-Demo.dbx | 4
 digi-trakker/mayday.mdl | 3
 digibooster-pro/invisibility.dbm | 2
@@ -108,7 +108,7 @@ fredmon/bomb jack.fred | 3
 furnace/a2600/Balmeranda.fur | 4
 future-composer-1.3/adept.smod | 3
 future-composer-1.4/anthrox.fc | 1
-future-composer-bsi/newtek.bsi | 1
+future-composer-bsi/newtek.bsi | 2
 future-player/hybris.fp | 2
 game-music-creator/barbarian 2 title.gmc | 2
 gbs/airforce delta.gbs | 4
@@ -135,7 +135,7 @@ jam/analogue vibes.jam | 3
 jamcracker/analogue_vibes.jam | 3
 janko-mrsic-flogel/spacestation.jmf | 2
 jason-brooke/feud pal.jb | 2
-jason-page/jpn.fire and ice-1 | 3
+jason-page/jpn.fire and ice-1 | 2
 jason-page-old/paradroid90 long patched.jpo | 3
 jaytrax/doodmars - death.jxs | 3
 jeroen-tel/insects_in_space.jt | 2
@@ -244,7 +244,7 @@ tcb-tracker/cannonfodder.tcb | 2
 tfm-music-maker/rainstorm.tfe | 4
 tfmx/mdat.hbtitle | 3
 the-musical-enlightenment/64 conversion.tme | 2
-thomas-hermann/Thomas Hermann/thm.blueangel69 | 3
+thomas-hermann/Thomas Hermann/thm.blueangel69 | 2
 tomy-tracker/inconvenient intro.sg | 2
 tunefish/tunefish-noremorse.xrns | 4
 ultra-tracker/nightmare on acid.s3m | 4
@@ -265,7 +265,7 @@ const UNMEASURED: Record<string, string> = {
   'ace-tracker': 'not playable yet',
   'appetizer': 'the corpus file is not a supported song',
   'audio-sculpture': 'needs a running audio engine (AudioWorklet) to open',
-  'ay-strc': 'no player for this payload',
+  'ay-strc': 'its player WASM module loads over fetch; strcGridMatchesAylet.test.ts checks its pitch',
   'berotracker': 'its editor WASM module loads only in a browser',
   'darius-zendeh': 'needs a running audio engine (AudioWorklet) to open',
   'dave-lowe-new': 'needs a running audio engine (AudioWorklet) to open',
@@ -319,6 +319,7 @@ uade_custom uade_dlw uade_dz uade_fc_bsi uade_fp2 uade_fredmon uade_fw uade_hip 
 uade_mkiio uade_mok uade_mso uade_mtp2 uade_mxt uade_mxtx uade_nt uade_ntsp uade_pn uade_psum uade_rhst uade_rkl
 uade_sa_old uade_sa_p uade_sc2 uade_sil uade_sog uade_st uade_sun uade_synmod uade_tfhd1_5 uade_tfhd7v uade_tfhdpro
 uade_tfmx1_5 uade_tfmx7v uade_tfmxpro uade_thn uade_thx uade_tomy uade_tw uade_vss uax ufo ult wow xmf zxtune
+voices8 td3 snevenTracker gsf atariSequence
 `.trim().split(/\s+/));
 
 /** Samplers whose key and cell pitch still differ, each with its open cause. */

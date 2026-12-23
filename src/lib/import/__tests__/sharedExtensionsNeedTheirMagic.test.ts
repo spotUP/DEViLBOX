@@ -28,10 +28,10 @@ describe('.dat, .dsm, .fmt and .7z are classified by their bytes', () => {
     expect(detectFormatFromContent('a.dsm', text('DSm\x1a\x20'))?.key).toBe('dsm');
   });
 
-  it('only Davey W Taylor\'s FM Tracker files go to libopenmpt; the FMTRK editor is another format', () => {
+  it('only Davey W Taylor\'s FM Tracker files go to libopenmpt; the FMTRK editor is AdPlug\'s', () => {
     expect(detectFormatFromContent('fm dance.fmt', song('fm-tracker/fm dance.fmt'))?.key).toBe('fmTracker');
     const other = song('ad-lib/FM Tracker/Morten Stenshorne/conquest of paradise (vangelis).fmt');
-    expect(detectFormatFromContent('conquest.fmt', other)).toBeNull();
+    expect(detectFormatFromContent('conquest.fmt', other)?.key).toBe('adplug');
   });
 
   it('a 7-Zip archive is no song, whatever format prefix its name carries', () => {

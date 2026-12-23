@@ -16,12 +16,15 @@ struct Capture {
   std::vector<uint8_t> val;
   uint32_t pre = 0;                           // writes before the first tick
   std::vector<uint32_t> tickEnd;              // end of each tick's writes
+  struct Row { uint32_t tick; int order, row; };   // tick: how many are done when it sounds
+  std::vector<Row> rows;                      // the pattern rows, for the engines that call onRow()
   double hz = 0;
   Info info;
   std::string error;
 };
 
 Capture& capture();
+void onRow(int order, int row);
 // readFile() serves these paths; the engines never touch a file system.
 std::map<std::string, std::vector<uint8_t>>& memoryFiles();
 

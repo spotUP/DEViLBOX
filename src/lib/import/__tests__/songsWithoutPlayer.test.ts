@@ -1,0 +1,73 @@
+/**
+ * Formats without a player (2026-12-23): opening one says so by name, on the import path and on the DJ path
+ * (parseModuleToSong alone), and the jukebox row carries the format's name.
+ * Players that exist elsewhere: thoughts/shared/research/missing-players-2026-12-23.md
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
+import { classifySong } from '@/lib/song/openSong';
+import { FORMAT_REGISTRY, detectFormatFromContent, noPlayerNotice } from '../FormatRegistry';
+import { FormatRefusedError } from '../FormatRefusedError';
+import { parseModuleToSong } from '../parseModuleToSong';
+import { prepareModuleImport } from '../prepareModuleImport';
+
+const SONGS = 'public/data/songs';
+const real = (path: string): Uint8Array<ArrayBuffer> => new Uint8Array(readFileSync(join(SONGS, path)));
+
+/** public/data/songs/nsf is not in git, so its three kinds are also built here from their structure. */
+const words = (...values: number[]): number[] => values.flatMap((v) => [v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
+const gsf = new Uint8Array([0x50, 0x53, 0x46, 0x22, ...new Array(60).fill(0)]);
+const sequence = new Uint8Array(45 + 6 * 3);
+sequence.set([0, 2, ...words(3)]);
+const bank = new Uint8Array(400);
+bank.set(words(...Array.from({ length: 32 }, (_, i) => (i < 4 ? 200 + i : 0xffffffff))));
+
+describe('a song without a player is refused by name', () => {
+  it.each([
+    ['boogie.mus', () => real('karl-morton/boogie.mus'), 'karlMorton', /no player/],
+    ['comic.mus', () => real('karl-morton/comic.mus'), 'karlMorton', /no player/],
+    ['doink.mus', () => real('karl-morton/doink.mus'), 'karlMorton', /no player/],
+    ['GHSC1.SEQ', () => sequence, 'atariSequence', /Atari ST sequencer/],
+    ['GHSC1.ALL', () => bank, 'atariSequence', /Atari ST sequencer/],
+  ] as const)('%s', async (name, read, key, reason) => {
+    const file = new File([read()], name);
+    expect(detectFormatFromContent(name.toLowerCase(), read())?.key).toBe(key);
+    expect(await classifySong(file)).toBe('module');
+    for (const opened of [prepareModuleImport(file), parseModuleToSong(file)]) {
+      const error = await opened.then(() => null, (e: unknown) => e);
+      expect(error).toBeInstanceOf(FormatRefusedError);
+      expect((error as Error).message).toMatch(reason);
+      expect((error as Error).message).toContain(name);
+    }
+  });
+
+  it('a .gsflib alone is a library, not a song', () => {
+    expect(noPlayerNotice('AGB-AI2E-USA.gsflib', gsf)).toMatch(/library of a Game Boy Advance set/);
+    expect(noPlayerNotice('AGB-AI2E-USA-0001.minigsf', gsf)).toBeNull();
+    expect(detectFormatFromContent('agb-ai2e-usa-0001.minigsf', gsf)?.key).toBe('gsf');
+    expect(detectFormatFromContent('agb-ai2e-usa.gsflib', gsf)).toBeNull();
+  });
+
+  it('leaves other files with these extensions alone', () => {
+    for (const name of ['a.seq', 'a.all', 'a.cal', 'a.mus', 'a.gsf', 'a.fmt']) {
+      expect(noPlayerNotice(name, new Uint8Array(400))).toBeNull();
+    }
+    expect(detectFormatFromContent('a.cal', new Uint8Array(400))).toBeNull();
+    expect(detectFormatFromContent('fm dance.fmt', real('fm-tracker/fm dance.fmt'))?.key).toBe('fmTracker');
+    expect(noPlayerNotice('acid pattern 1.seq', real('behringer-td-3/Acid Pattern 1.seq'))).toBeNull();
+  });
+
+  const NSF = join(SONGS, 'nsf');
+  // The folder itself is tracked, the collection in it is not: a clean checkout has the folder and none of these files.
+  const files = existsSync(NSF) ? readdirSync(NSF, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(minigsf|seq|all)$/i.test(f)) : [];
+  it.skipIf(files.length === 0)('names every sequencer and GSF file of the local collection', () => {
+    const unnamed = files.filter((f) => !['gsf', 'atariSequence'].includes(detectFormatFromContent(f.toLowerCase(), real(join('nsf', f)))?.key ?? ''));
+    expect(files.length).toBeGreaterThan(300);
+    expect(unnamed).toEqual([]);
+  });
+
+  it('has a registry name for each', () => {
+    expect(FORMAT_REGISTRY.find((f) => f.key === 'atariSequence')?.description).toMatch(/no player yet/);
+  });
+});

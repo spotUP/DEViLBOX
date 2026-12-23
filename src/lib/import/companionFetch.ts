@@ -51,7 +51,7 @@ function normaliseDir(dir: string): string {
 function expectsCompanions(filename: string, moduleBytes: ArrayBuffer | undefined): boolean {
   const head = moduleBytes ? new Uint8Array(moduleBytes, 0, Math.min(128, moduleBytes.byteLength)) : undefined;
   if (expectedCompanionNames(filename, head).length > 0) return true;
-  return !!moduleBytes && isZoundMonitorContent(filename, moduleBytes);
+  return /\.minigsf$/i.test(filename) || (!!moduleBytes && isZoundMonitorContent(filename, moduleBytes));
 }
 
 function isZoundMonitorContent(filename: string, moduleBytes: ArrayBuffer): boolean {

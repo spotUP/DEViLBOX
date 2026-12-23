@@ -74,9 +74,15 @@ Chip::Chip(int) {
   c.reg.clear();
   c.val.clear();
   c.tickEnd.clear();
+  c.rows.clear();
   c.pre = 0;
 }
 Chip::~Chip() {}
+
+void onRow(int order, int row) {
+  Capture& c = capture();
+  c.rows.push_back({static_cast<uint32_t>(c.tickEnd.size() + 1), order, row});
+}
 void Chip::write(int reg, int val) {
   const int r = (currChip << 8 | reg) & 0x1ff;
   regs_[r] = static_cast<uint8_t>(val);

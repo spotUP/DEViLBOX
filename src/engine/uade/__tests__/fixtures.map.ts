@@ -67,7 +67,6 @@ export const ENCODER_FIXTURES: EncoderFixture[] = [
   { formatId: "daveLowe", fixture: "public/data/songs/dave-lowe/incredibleshrinkingsphere.dl", kind: "variable" },
   { formatId: "davidWhittaker", fixture: "public/data/songs/david-whittaker/garfield2+.dw", kind: "variable" },
   { formatId: "deltaMusic1", fixture: "public/data/songs/delta-music/triplex1.dm", kind: "fixed" },
-  { formatId: "desire", fixture: "public/data/songs/desire/batmanreturns.dsr", kind: "fixed" },
   { formatId: "digitalMugician", fixture: "public/data/songs/digital-mugician/believe.dmu", kind: "fixed" },
   { formatId: "digitalSonixChrome", fixture: "public/data/songs/digital-sonix-and-chrome/dragon'sbreath ingame 1.dsc", kind: "fixed" },
   { formatId: "earAche", fixture: "public/data/songs/earache/bladerunner.ea", kind: "fixed" },

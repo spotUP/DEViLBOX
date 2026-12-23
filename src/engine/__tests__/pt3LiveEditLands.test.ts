@@ -11,6 +11,7 @@ import { resolve } from 'node:path';
 import { startWorklet, songBuffer, ROOT } from './workletHarness';
 import { AyletEngine } from '@engine/aylet/AyletEngine';
 import { liveEditRoute, sendCellEditsToEngine } from '@engine/replayer/liveCellEdits';
+import { editorModeOfSong } from '@/lib/formats/editorModeOfSong';
 import { parseZxtuneFile } from '@/lib/import/formats/ZxtuneParser';
 
 const createPt3 = async () => (await import('../../../public/pt3/Pt3Edit.js')).default({ locateFile: (f: string) => resolve(ROOT, 'public/pt3', f) });
@@ -23,6 +24,9 @@ describe('PT3 live edit', () => {
   it('pokes the typed note into the running tune and the player plays it', async () => {
     const song = await parseZxtuneFile(NAME, songBuffer(`public/data/songs/pt3/${NAME}`), createPt3);
     expect(liveEditRoute(song).route).toBe('pt3-module');
+    expect(editorModeOfSong(song), 'the page shows the patterns, not the scope').toBe('classic');
+    // a restored project carries the bytes, not the import-time offsets
+    expect(liveEditRoute({ ...song, pt3NoteOffsets: undefined }).route).toBe('pt3-module');
 
     const { proc, send } = await startWorklet('aylet', 'Aylet');
     const mod = () => proc.module as AyMod;

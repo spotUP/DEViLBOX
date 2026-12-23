@@ -469,6 +469,13 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing,
       if (/\.(fmb|pmb)$/i.test(n) && !companions.includes(n)) companions.push(n);
     }
   }
+  // GSF (Game Boy Advance): the song's `_lib` tag, at the file's end, names the library its set shares; the parser
+  // picks by the tag, like the Euphony banks above.
+  if (/\.(mini)?gsf$/i.test(moduleName)) {
+    for (const n of listing.siblings) {
+      if (/\.gsflib$/i.test(n) && !companions.includes(n)) companions.push(n);
+    }
+  }
   // MDX (X68000): the header names the PDX sample bank mdxmini loads for the ADPCM tracks. With the header in
   // hand only that one goes along; without it (a drop hands no bytes) every .pdx does and the importer picks by
   // the header, like the Euphony banks above.

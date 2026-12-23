@@ -300,10 +300,12 @@ No literal effect id found in the parser: it sets effect numbers from a table or
 
 ### musicMaker4V (parser: MusicMakerParser.ts)
 
+- The song's own commands are in command-stream-effects.md. A tempo command shows as Qxy there, with the resulting BPM beside it:
 - effTyp 15 (Fxx, Set Speed/BPM; parameter: xx=speed/BPM (01-1F=speed, 20-FF=BPM))
 
 ### musicMaker8V (parser: MusicMakerParser.ts)
 
+- The song's own commands are in command-stream-effects.md. A tempo command shows as Qxy there, with the resulting BPM beside it:
 - effTyp 15 (Fxx, Set Speed/BPM; parameter: xx=speed/BPM (01-1F=speed, 20-FF=BPM))
 
 ### c64sid (parser: SIDParser.ts)

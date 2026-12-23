@@ -25,7 +25,7 @@ import { pickDscNote } from './helpers/pickDscNote';
 import { loadTfmxWalkModule, type TfmxWalkHost } from './helpers/tfmxWalkHost';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
-import { expectedCompanionNames } from '@/lib/import/companionResolver';
+import { expectedCompanionNames, resolveCompanions } from '@/lib/import/companionResolver';
 
 vi.mock('@/engine/ToneEngine', () => {
   const engine = new Proxy({}, { get: () => () => Promise.resolve() });
@@ -233,6 +233,9 @@ const FORMATS: FormatRow[] = [
     if (e) e.note = s.patterns[e.p].channels[e.ch].rows[e.r].note + 2;
     return Promise.resolve(e);
   } },
+  { key: 'musicMaker4V', rig: 'paula', files: ['music-maker-4v/easystyleofmsx.mm4'] },
+  { key: 'musicMaker8V', rig: 'paula', files: ['musicmaker-v8/house2.mm8'] },
+  { key: 'musicMaker', rig: 'paula', files: ['musicmaker-v8/old/- unknown/moveback.sdata'] },
   { key: 'tfmMusicMaker', rig: 'paula', files: ['tfm-music-maker/rainstorm.tfe'] },
   { key: 'tfmx', rig: 'paula', files: ['tfmx/mdat.hbtitle'] },
   { key: 'daveLowe', rig: 'paula', files: ['dave-lowe/incredibleshrinkingsphere.dl'] },
@@ -242,7 +245,11 @@ const FORMATS: FormatRow[] = [
   { key: 'scumm', rig: 'paula', files: ['scumm/zaktitle.scumm'] },
   { key: 'tme', rig: 'paula', files: ['the-musical-enlightenment/64_conversion.tme'] },
   { key: 'seanConnolly', rig: 'paula', files: ['sean-connolly/surf ninjas.scn'] },
+  // The grid opens on the first tune that sounds: tune 2 (the first is silent).
+  { key: 'desire', rig: 'paula', subsong: 2, files: ['desire/batmanreturns.dsr'] },
   { key: 'psa', rig: 'paula', files: ['professional-sound-artists/the punisher - title.psa'] },
+  { key: 'thomasHermann', rig: 'paula', files: ['thomas-hermann/Thomas Hermann/thm.nightdawn'] },
+  { key: 'paulRobotham', rig: 'paula', files: ['paul-robotham/dawnpatrol-sad.dat'] },
   { key: 'markII', rig: 'paula', files: ['mark-ii/astarrsonix.mk2'] },
   { key: 'mikeDavies', rig: 'paula', files: ['mike-davies/strider.md'] },
   { key: 'ashleyHogg', rig: 'paula', files: ['ashley-hogg/ash.nobby the aardvark'] },
@@ -317,7 +324,9 @@ function firstByteDiff(a: Uint8Array, b: Uint8Array): string {
 /** The app's own companion list (KDM waves.kwv), read from the song's directory; the reload of the export opens with the same ones. */
 let companions: Map<string, ArrayBuffer> | undefined;
 function companionsOf(rel: string): Map<string, ArrayBuffer> | undefined {
-  const found = expectedCompanionNames(basename(rel)).map((n) => [n, join(SONGS, dirname(rel), n)] as const).filter(([, p]) => existsSync(p));
+  // MusicMaker: the folder says whether the instruments are packed (.ip) or not (.i).
+  const names = rel.endsWith('.sdata') ? resolveCompanions(basename(rel), { siblings: readdirSync(join(SONGS, dirname(rel))) }).companions : expectedCompanionNames(basename(rel));
+  const found = names.map((n) => [n, join(SONGS, dirname(rel), n)] as const).filter(([, p]) => existsSync(p));
   return found.length ? new Map(found.map(([n, p]) => [n, new Uint8Array(readFileSync(p)).buffer as ArrayBuffer])) : undefined;
 }
 
@@ -367,20 +376,24 @@ const EXPECTED_NO_RIG: string[] = [
   'composer-667/speed fighter.667', 'soundtracker-pro-ii/noname.stp', 'protracker-iff/rew_vibr.ptm',
   // Byte-exact since export saves the loaded soundlib module (unedited: its bytes); UADE refuses all three.
   'xm/flo boarding - level 1.xm', 'impulse-tracker/absm chain mod.it', 's3m/andante.s3m',
+  // UADE does not take the old MusicMaker save as loaded here. Its sound is held tick by tick on the player itself by musicMakerTickExactNuade.test.ts.
+  'musicmaker-v8/old/- unknown/moveback.sdata',
 ];
 /**
  * Files UADE takes but plays as noise, so its stream says nothing about the song: the .sog is the
  * Hippel ST SOURCE the editor packs for the player (the Compress step of jochenHippelSTGridMatchesPlayer),
  * not a module the 68k player reads. Their sound is held by that test's packed form; here only bytes and grid.
  */
-const NO_RIG_BY_DESIGN = new Set(['hippel-st/astaroth.sog', 'hippel-st/demo music10.sog', 'digibooster/the day after.digi']);
+const NO_RIG_BY_DESIGN = new Set(['hippel-st/astaroth.sog', 'hippel-st/demo music10.sog', 'digibooster/the day after.digi', 'musicmaker-v8/house2.mm8']);
+// musicmaker-v8/house2.mm8: 8 voices mixed in software, two on each Paula channel, so a grid column is not a Paula voice here. The sound of an edit is held
+// voice by voice on the player itself, all 8 of them, by musicMakerTickExactNuade.test.ts.
 // digibooster/the day after.digi: an 8-channel DigiBooster module; UADE has 4 Paula voices and plays it as a stub stream (6 distinct periods in 8 s, none of them the
 // edited cell's period 339 on voice 0), so its render cannot hear a note edit. The file edit is held by the byte diff (one period byte at the cell's offset) and the grid reload.
 /** The loaded file's own render, once per file. */
-async function originalTrace(rig: RigName, rel: string, bytes: Uint8Array, name: string): Promise<Trace | null> {
+async function originalTrace(rig: RigName, rel: string, bytes: Uint8Array, name: string, subsong?: number): Promise<Trace | null> {
   if (NO_RIG_BY_DESIGN.has(rel)) return null;
   if (!originals.has(rel)) {
-    const t = await traceOf(rig, bytes, name);
+    const t = await traceOf(rig, bytes, name, subsong);
     originals.set(rel, t);
     if (!t) NO_RIG.add(rel);
   }
@@ -422,6 +435,8 @@ interface FormatRow {
   files: string[];
   /** The name UADE is told (its eagleplayers pick a module by prefix or extension). */
   uadeName?: (name: string) => string;
+  /** UADE's number of the tune the grid opens on, when that is not the module's first. */
+  subsong?: number;
   /**
    * Run one song in this many (plus every KNOWN defect's song); G16_FULL=1 runs every song. Set only
    * where the corpus is large (SunTronic 193 songs, about 4 minutes of import, export and 68k rendering).
@@ -470,15 +485,17 @@ let tfmx: TfmxWalkHost | null = null;
  * 10 ms chunk it happened in (the exact input of the chip, so equal streams are equal sound).
  */
 /** Module name -> its sample companion (corpus path); the player asks UADE for it by the companion's own name. */
-const COMPANIONS: Record<string, string> = { 'sjs.tune6': 'scott-johnston/smp.tune6', 'jpn.virocop-14': 'jason-page/smp.virocop-14', 'dns.ptc': 'dynamic-synthesizer/smp.ptc' };
+const COMPANIONS: Record<string, string> = { 'sjs.tune6': 'scott-johnston/smp.tune6', 'jpn.virocop-14': 'jason-page/smp.virocop-14', 'thm.nightdawn': 'thomas-hermann/Thomas Hermann/smp.nightdawn', 'dns.ptc': 'dynamic-synthesizer/smp.ptc', 'dawnpatrol-sad.dat': 'paul-robotham/mdtest.ssd' };
+/** A sample file several songs share, under the name the player asks for (companionResolver.ts registers it the same way). */
+const COMPANION_AS: Record<string, string> = { 'dawnpatrol-sad.dat': 'dawnpatrol-sad.SSD' };
 
-async function paulaTrace(bytes: Uint8Array, name: string): Promise<Trace | null> {
+async function paulaTrace(bytes: Uint8Array, name: string, subsong?: number): Promise<Trace | null> {
   // A fresh UADE per render: one that has played other songs carries their state into the next.
   const uade = await openUade();
   const companion = COMPANIONS[name];
-  if (companion) addUadeCompanion(uade as unknown as UadeWasm, basename(companion), new Uint8Array(readFileSync(join(SONGS, companion))).buffer, 'G16');
+  if (companion) addUadeCompanion(uade as unknown as UadeWasm, COMPANION_AS[name] ?? basename(companion), new Uint8Array(readFileSync(join(SONGS, companion))).buffer, 'G16');
   let session: PaulaSession;
-  try { session = new PaulaSession(uade, bytes, name); } catch (e) {
+  try { session = new PaulaSession(uade, bytes, name, { subsong }); } catch (e) {
     if (/UADE refused/.test(String(e))) return null;
     throw e;
   }
@@ -520,7 +537,7 @@ async function tfmxTrace(bytes: Uint8Array): Promise<Trace> {
   return per;
 }
 
-const traceOf = (rig: RigName, bytes: Uint8Array, name: string): Promise<Trace | null> => (rig === 'paula' ? paulaTrace(bytes, name) : tfmxTrace(bytes));
+const traceOf = (rig: RigName, bytes: Uint8Array, name: string, subsong?: number): Promise<Trace | null> => (rig === 'paula' ? paulaTrace(bytes, name, subsong) : tfmxTrace(bytes));
 
 /** Period writes that differ by anything but the edited interval ("voice v: a -> b"): empty when only the edited notes moved. */
 function periodsNotMovedBy(a: Trace, b: Trace, semitones: number): string[] {
@@ -588,10 +605,10 @@ for (const fmt of FORMATS.filter((f) => !f.held)) {
         const diff = gridDiff(loaded, back);
         expect(diff.length, diff.slice(0, 6).join(' ; ')).toBe(0);
         // The sound: the format's own replayer, original against the exported file.
-        const was = await originalTrace(fmt.rig, rel, bytes, fmt.uadeName?.(name) ?? name);
+        const was = await originalTrace(fmt.rig, rel, bytes, fmt.uadeName?.(name) ?? name, fmt.subsong);
         if (!was) return;
         expect(was.some((v) => v.length > 0), 'the replayer ran and wrote to the chip (sentinel)').toBe(true);
-        expect(traceDiff(was, (await traceOf(fmt.rig, out!, fmt.uadeName?.(name) ?? name))!), 'rendered stream equal').toBe('equal');
+        expect(traceDiff(was, (await traceOf(fmt.rig, out!, fmt.uadeName?.(name) ?? name, fmt.subsong))!), 'rendered stream equal').toBe('equal');
       }));
 
       it(`${rel}: one edited note exports, reloads as that edit and nothing else moved`, (ctx) => holding(fmt.key, rel, 'edited', async () => {
@@ -639,9 +656,9 @@ for (const fmt of FORMATS.filter((f) => !f.held)) {
         for (const row of [at!, ...changed.map((d) => { const [p, , r] = d.split(' ')[0].split(':').map(Number); return { p, r }; })]) {
           before.patterns[row.p]?.channels.forEach((c, v) => { const n = c.rows[row.r]?.note; if (n === 1 || n === 96) touched.add(v); });
         }
-        const was = await originalTrace(fmt.rig, rel, bytes, fmt.uadeName?.(name) ?? name);
+        const was = await originalTrace(fmt.rig, rel, bytes, fmt.uadeName?.(name) ?? name, fmt.subsong);
         if (!was) return;
-        const now = (await traceOf(fmt.rig, out!, fmt.uadeName?.(name) ?? name))!;
+        const now = (await traceOf(fmt.rig, out!, fmt.uadeName?.(name) ?? name, fmt.subsong))!;
         if (process.env.G16_DEBUG) {
           const dif: number[] = [];
           for (let i = 0; i < Math.min(out!.length, bytes.length); i++) if (out![i] !== bytes[i]) dif.push(i);

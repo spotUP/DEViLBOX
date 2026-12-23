@@ -281,7 +281,7 @@ bar test first (revert check: it must fail on the old grid), then fix.
 
 ### Wave 4
 
-- **U10 MusicMaker V8 (M).** Confirm the single-file .mm8 route (MusicMakerParser.ts:289 stub,
+- **U10 MusicMaker V8 (M).** DONE 2026-12-23, checked by musicMakerTickExactNuade.test.ts (WALK). Confirm the single-file .mm8 route (MusicMakerParser.ts:289 stub,
   gVP 0 events on 8 channels); the worklet from the author's asm is the walk; oracle amigasrc/music_maker
   and UADE. Test: musicMakerGridMatchesPlayer.test.ts (musicMakerPlays.test.ts stays).
 - **U11 Digital Mugician I/II (M).** DigitalMugicianParser.ts:716 + digmug-wasm: walk including the
@@ -338,9 +338,9 @@ bar test first (revert check: it must fail on the old grid), then fix.
 
 ### Wave 9 (small corpora, asm available)
 
-- **U25 Infogrames (M)**: DONE 2026-12-21, checked by infogramesTickExactNuade.test.ts (WALK). InfogramesParser.ts:158; amigasrc/infogrames. **U26 Desire + Jason Page (M)**:
+- **U25 Infogrames (M)**: DONE 2026-12-21, checked by infogramesTickExactNuade.test.ts (WALK). InfogramesParser.ts:158; amigasrc/infogrames. **U26 Desire + Jason Page (M)** (Jason Page DONE 2026-12-23, jasonPageTickExactNuade.test.ts; Desire open):
   DesireParser.ts:298, JasonPageParser.ts:477; fix the SMP.virocop-14 companion path first (separate
-  open item). **U27 Ashley Hogg + Darius Zendeh (M)**: AshleyHoggParser.ts:324, no parser for dz.
+  open item). **U27 Ashley Hogg + Darius Zendeh (M)**: Ashley Hogg old family DONE 2026-12-23, checked by ashleyHoggTickExactNuade.test.ts (WALK). AshleyHoggParser.ts:324, no parser for dz.
 
 ### Wave 10 - owner decision (D1)
 
@@ -400,13 +400,13 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-medley | medley DONE 2026-12-22, checked by medleyTickExactNuade.test.ts (WALK) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/medley; Replayers/MedleySoundEditor | M |
 | G11-lme | lme | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by lmeGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/LME | M |
 | G11-markCooksey | markCooksey | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/mark_cooksey_old | M |
-| G11-quartet | quartet | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Quartet; Replayers/Quartet | M |
+| G11-quartet | quartet | UADE | PCM (qpa) DONE 2026-12-23, checked by quartetTickExactNuade.test.ts; PSG and ST open. UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Quartet; Replayers/Quartet | M |
 | G11-synthPack | synthPack DONE 2026-12-21, checked by synthPackTickExactNuade.test.ts (WALK) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Synth Pack | M |
 | G11-mmdc | mmdc | UADE | DONE 2026-11-25: the grid was already a direct decode (mmdcCodec.ts unpack -> MEDParser cells); grid note + instrument strans equals the MMDC player's Paula notes in UADE per voice (mmdcGridMatchesPlayer.test.ts, 5 songs, score >= 0.9 and absolute pitch); moved to DIRECT_GRIDS | M |
-| G11-psa | psa | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PSA | M |
-| G11-tme | tme | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/TME; Replayers/TheMusicalEnlightment | M |
+| G11-psa | psa (DONE 2026-12-23, psaTickExactNuade.test.ts) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PSA | M |
+| G11-tme | tme (DONE 2026-12-23, tmeTickExactNuade.test.ts) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/TME; Replayers/TheMusicalEnlightment | M |
 | G11-laxity | laxity | UADE | UADE Paula + traceModuleReads (binary only) | L |
-| G11-musicMaker4V | musicMaker4V | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/music_maker | M |
+| G11-musicMaker4V | musicMaker4V DONE 2026-12-23, checked by musicMakerTickExactNuade.test.ts (WALK) | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/music_maker | M |
 | G11-specialFX | specialFX | UADE | DONE 2026-12-21: the parser walks the song as the nuade player does, checked by specialFXGridMatchesUade.test.ts (WALK). UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/SpecialFX | M |
 | G11-timeTracker | timeTracker | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/TimeTracker | M |
 | G11-cinemaware | cinemaware | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Cinemaware | M |
@@ -442,7 +442,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-piyoPiyo | piyoPiyo | PiyoPiyo | PiyoPiyo replayer event stream (chords) | S |
 | G11-adplug | adplug | UADE | AdPlug OPL register writes | M |
 | G11-ufo | ufo | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/UFO | M |
-| G11-scumm | scumm | UADE | UADE Paula + traceModuleReads (binary only) | L |
+| G11-scumm | scumm (DONE 2026-12-23 for the Quad driver, scummTickExactNuade.test.ts) | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-seanConnolly | seanConnolly | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-artAndMagic | artAndMagic | UADE | UADE Paula + traceModuleReads (binary only) | L |
 | G11-mikeDavies | mikeDavies | UADE | UADE Paula + traceModuleReads (binary only) | L |

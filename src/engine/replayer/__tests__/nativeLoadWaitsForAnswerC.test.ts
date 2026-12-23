@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { installWorkletRig, until, type Rig } from '../../nuade/__tests__/nuadeEngineRig';
+import { GsfEngine } from '../../gsf/GsfEngine';
 import { PxtoneEngine } from '../../pxtone/PxtoneEngine';
 import { QsfEngine } from '../../qsf/QsfEngine';
 import { QuadraComposerEngine } from '../../quadracomposer/QuadraComposerEngine';
@@ -44,6 +45,7 @@ const stone = (e: Loadable) => loose(e).loadTune(buf(), buf());
 
 const ROWS: Record<string, Row> = {
   Pxtone: { dir: 'pxtone', stem: 'Pxtone', engine: PxtoneEngine, success: paula, load: simple },
+  Gsf: { dir: 'gsf', stem: 'Gsf', engine: GsfEngine, success: paula, load: simple },
   Qsf: { dir: 'qsf', stem: 'Qsf', engine: QsfEngine, success: paula, load: simple },
   QuadraComposer: { dir: 'quadracomposer', stem: 'QuadraComposer', engine: QuadraComposerEngine, success: paula, load: simple },
   S98: { dir: 's98', stem: 'S98', engine: S98Engine, success: { type: 'moduleLoaded', types: [0], plays: [true] }, load: simple },

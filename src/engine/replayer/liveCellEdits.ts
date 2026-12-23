@@ -30,6 +30,7 @@
 import type { TrackerSong } from '../TrackerReplayer';
 import type { TrackerCell, Pattern } from '@/types/tracker';
 import { takeRestoredEdits } from '@/lib/song/gridBaseline';
+import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { isTrackIndexEngine, applyTrackIndexEdits } from './trackIndexCellEdits';
 import { hasModuleEncoder } from '../eagleplayer/eaglePlayerModuleEdits';
 import { WASM_ENGINES, shouldActivate, type NativeEngineDescriptor } from './wasmEngineRegistry';
@@ -79,7 +80,7 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.key === 'Pxtone') return at('pxtone-module');
   if (desc?.key === 'ArtOfNoise') return at('aon-module');
   if (desc?.key === 'PiyoPiyo') return at('piyopiyo-module');
-  if (desc?.key === 'Aylet' && song.pt3NoteOffsets) return at('pt3-module');
+  if (desc?.key === 'Aylet' && storedChipGrid(song) === 'editable') return at('pt3-module');
   if (desc?.key === 'JxsReplayer') return at('jxs-module');
   if (desc?.key === 'ActivisionProReplayer') return at('activisionPro-module');
   if (desc?.key === 'ProTrekkr') return at('protrekkr-module');

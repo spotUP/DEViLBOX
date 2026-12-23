@@ -38,7 +38,7 @@ import type { SIDHeaderInfo } from '@/lib/sid/SIDHeaderParser';
 import { needsImportChoice } from '@/lib/song/importChoice';
 import { askImportDialog, type ImportAnswer } from '@/lib/song/importRequest';
 import { isAdPlugWasmFormat } from '@/lib/import/adplugFormats';
-import { detectFormat, detectFormatFromContent, isAceTrackerModule, isSupportedByHeader } from '@/lib/import/FormatRegistry';
+import { detectFormat, detectFormatFromContent, isAceTrackerModule, isSupportedByHeader, noPlayerNotice } from '@/lib/import/FormatRegistry';
 import { suppressFormatChecks, restoreFormatChecks } from '@/lib/formatCompatibility';
 import { acquire, companionList, unzippedSong } from './acquireSource';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
@@ -170,6 +170,8 @@ export async function classifySong(file: File): Promise<SongKind | null> {
   if (filename.endsWith('.dbox') || (filename.endsWith('.json') && (await file.text()).includes('"patterns"'))) return 'project';
 
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // A song without a player goes on: the importer refuses it by name (.seq must not reach the TD-3 reader).
+  if (noPlayerNotice(filename, bytes)) return 'module';
   const byContent = detectFormatFromContent(filename, bytes);
   // The name fits a format but the bytes are another program's file (an insts.dat instrument bank, an
   // assembler .dsm): not a song. An Ace Tracker module goes on, the importer refuses it by name.

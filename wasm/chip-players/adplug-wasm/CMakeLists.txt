@@ -102,12 +102,15 @@ set(ADPLUG_SOURCES
 )
 
 # bbmp's clean-room Ad Lib replayers (bbmp/PROVENANCE.md), C++17. d01_cr.cpp and
-# edl_cr.cpp are compiled inside bbmp_players.cpp and bbmp_edl.cpp.
+# edl_cr.cpp are compiled inside bbmp_players.cpp and bbmp_edl.cpp, fmt_cr.cpp and cal_cr.cpp
+# inside bbmp_fmt.cpp and bbmp_cal.cpp.
 set(BBMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/bbmp")
 add_library(bbmp_static STATIC
     ${BBMP_DIR}/bbmp_adlib_shim.cpp
     ${BBMP_DIR}/bbmp_players.cpp
     ${BBMP_DIR}/bbmp_edl.cpp
+    ${BBMP_DIR}/bbmp_fmt.cpp
+    ${BBMP_DIR}/bbmp_cal.cpp
     ${BBMP_DIR}/adlib/ppf_cr.cpp
     ${BBMP_DIR}/adlib/sig_cr.cpp
     ${BBMP_DIR}/adlib/lem_cr.cpp

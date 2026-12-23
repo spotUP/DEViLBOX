@@ -22,6 +22,10 @@ vi.mock('@engine/TrackerReplayer', async (orig) => {
 const path = 'public/data/songs/desire/batmanreturns.dsr';
 const load = () => { const b = readFileSync(path); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 
+type Song = ReturnType<typeof parseDesireFile>;
+const byteAt = (song: Song, pattern: number, row: number, channel: number) =>
+  song.uadeVariableLayout!.noteBytes!.find((b) => b.pattern === pattern && b.row === row && b.channel === channel);
+
 const run = async (edit: boolean) => {
   const { exportDesire } = await import('@/lib/export/DesireExporter');
   const song = parseDesireFile(load(), 'batmanreturns.dsr');
@@ -33,7 +37,7 @@ const run = async (edit: boolean) => {
     outer: for (let p = 0; p < song.patterns.length; p++) for (let c = 0; c < 4; c++) {
       const r = song.patterns[p].channels[c].rows.findIndex((x) => x.note > 0);
       if (r >= 0) {
-        off = song.uadePatternLayout!.getCellFileOffset!(p, r, c);
+        off = byteAt(song, p, r, c)!.offset;
         note = song.patterns[p].channels[c].rows[r].note + 1;
         song.patterns[p].channels[c].rows[r] = { ...song.patterns[p].channels[c].rows[r], note };
         break outer;
@@ -46,7 +50,7 @@ const run = async (edit: boolean) => {
 describe('Desire editable grid', () => {
   it('decodes the four voices of the first audible song into notes', () => {
     const song = parseDesireFile(load(), 'batmanreturns.dsr');
-    expect(song.uadePatternLayout!.getCellFileOffset).toBeDefined();
+    expect(song.uadeVariableLayout!.noteBytes!.length).toBeGreaterThan(20);
     const notes = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note > 0)));
     expect(notes.length).toBeGreaterThan(20);
     // Voices 2 and 3 open with looped rests (0x81 n ... 0x82), so their first notes land past pattern 0, as the player plays them.
@@ -64,8 +68,9 @@ describe('Desire editable grid', () => {
     const diff = [...out].map((v, i) => (v !== orig[i] ? i : -1)).filter((i) => i >= 0);
     expect(diff).toEqual([off]);
     const again = parseDesireFile(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer, 'batmanreturns.dsr');
-    const all = again.patterns.flatMap((p, pi) => p.channels.flatMap((c, ci) => c.rows.map((r, ri) => ({ r, o: again.uadePatternLayout!.getCellFileOffset!(pi, ri, ci) }))));
-    expect(all.find((x) => x.o === off)!.r.note).toBe(note);
+    const cells = again.uadeVariableLayout!.noteBytes!.filter((b) => b.offset === off);
+    expect(cells.length).toBeGreaterThan(0);
+    for (const b of cells) expect(again.patterns[b.pattern].channels[b.channel].rows[b.row].note).toBe(note);
   });
 
   it('grid note is the sounding pitch: stored byte + transpose - 24, i.e. note 22 (A-1, period 512) at pitch sum 46', async () => {
@@ -74,16 +79,40 @@ describe('Desire editable grid', () => {
     const periodOf = (sum: number) => Math.round(8192 / 2 ** ((sum + 2) / 12));
     expect(periodToNote(periodOf(46))).toBe(22) // period 512 -> nearest 508 = A-1;
     const song = parseDesireFile(load(), 'batmanreturns.dsr');
-    const layout = song.uadePatternLayout!;
+    const bytes = new Uint8Array(load());
     let checked = 0;
-    song.patterns.forEach((p, pi) => p.channels.forEach((c, ci) => c.rows.forEach((r, ri) => {
-      if (r.note === 0) return;
-      const stored = layout.decodeCell!(new Uint8Array([load().byteLength ? new Uint8Array(load())[layout.getCellFileOffset!(pi, ri, ci)] : 0])).note;
-      const sum = stored + layout.noteOffset!(pi, ri, ci)! + 24;
-      expect(r.note).toBe(periodToNote(periodOf(sum)));
+    for (const b of song.uadeVariableLayout!.noteBytes!) {
+      if (bytes[b.offset] === 0) continue;
+      expect(b.note).toBe(periodToNote(periodOf(bytes[b.offset] + b.transpose! + 24)));
       checked++;
-    })));
+    }
     expect(checked).toBeGreaterThan(20);
+  });
+
+  it('writes a note into a rest, an instrument and an effect value, and refuses what no byte holds', async () => {
+    const { applyDesireGridEdits, buildDesireGrid } = await import('@/lib/import/formats/desireGrid');
+    const src = new Uint8Array(load());
+    const grid = buildDesireGrid(src, '', 1)!;
+    const edit = (row: number, voice: number, change: object) => {
+      const patterns = structuredClone(grid.patterns);
+      Object.assign(patterns[Math.floor(row / 64)].channels[voice].rows[row % 64], change);
+      return applyDesireGridEdits(src, patterns, 1);
+    };
+    const rest = grid.placements.find((p) => p.gridNote === 0 && p.inst >= 0)!;
+    const typed = edit(rest.row, rest.voice, { note: 40, instrument: rest.inst + 1 });
+    expect([typed.warnings, typed.data[rest.off]]).toEqual([[], 40 - rest.shift]);
+    const other = buildDesireGrid(src, '', 2)!;
+    const fx = other.effects.find((f) => f.slot === 0 && f.value !== 5)!;
+    const patterns = structuredClone(other.patterns);
+    patterns[Math.floor(fx.row / 64)].channels[fx.voice].rows[fx.row % 64].eff = 5;
+    const changed = applyDesireGridEdits(src, patterns, 2);
+    expect([changed.warnings, changed.data[fx.offset] & 0xf]).toEqual([[], 5]);
+    const taken = new Set(grid.placements.map((p) => `${p.voice}:${p.row}`));
+    const wait = Array.from({ length: grid.rows }, (_, r) => r).find((r) => !taken.has(`0:${r}`))!;
+    for (const refused of [edit(wait, 0, { note: 40, instrument: 1 }), edit(rest.row, rest.voice, { volume: 0x20 }), edit(rest.row, rest.voice, { note: 97 })]) {
+      expect(refused.warnings).toHaveLength(1);
+      expect(refused.data).toEqual(src);
+    }
   });
 
   // The edit-to-play path itself runs in about 3 s; the cold Vite transform of the store graph it reads (useTrackerStore,
@@ -109,7 +138,7 @@ describe('Desire editable grid', () => {
     const desc = WASM_ENGINES.find((d) => d.key === 'UADEEditable')!;
     expect(await editedModuleForPlay(song, desc)).toBeNull();
     const row = song.patterns[0].channels[0].rows.findIndex((x) => x.note > 0);
-    const off = song.uadePatternLayout!.getCellFileOffset!(0, row, 0);
+    const off = byteAt(song, 0, row, 0)!.offset;
     song.patterns[0].channels[0].rows[row].note += 2;
     const played = new Uint8Array((await editedModuleForPlay(song, desc)) as ArrayBuffer);
     const orig = new Uint8Array(load());

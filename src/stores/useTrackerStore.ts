@@ -77,6 +77,7 @@ import { useFormatStore } from './useFormatStore';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { limitCellPatch, type LimitedCellField } from '@/lib/formats/songCapabilities';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
+import { storedChipGrid } from '@/lib/tracker/storedChipGrid';
 import { useMixerStore } from './useMixerStore';
 import { useUIStore } from './useUIStore';
 import { notify } from './useNotificationStore';
@@ -388,6 +389,7 @@ function cosoRefusesNote(cellUpdate: Partial<TrackerCell>): boolean {
  */
 export function layoutEditRefusal(pattern: number, channel: number, row: number, cell: TrackerCell, was?: TrackerCell): string | null {
   const fmt = useFormatStore.getState();
+  if (storedChipGrid(fmt) === 'read-only') return 'This song format is read-only';
   const byLayout = fmt.uadePatternLayout?.effectPatches?.(pattern, row, channel, cell).refusal;
   if (byLayout) return byLayout;
   // Riff Raff, Howie Davies, Sound Programming Language, Beathoven: their exporter decides, on the grid as it would be after the edit.
@@ -399,6 +401,8 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
     ...p, channels: p.channels.map((ch, ci) => ci !== channel ? ch : { ...ch, rows: ch.rows.map((c, ri) => ri === row ? cell : c) }),
   });
   // The module the exporter reads (nativeExportRouter): uadeEditableFileData, the nuade / EaglePlayer copy of it, or the PMD song.
+  const musicMaker = moduleHeldIn(fmt, 'musicMakerFileData');
+  if (musicMaker) return exportedEditRefusal('musicMaker', musicMaker, after, pattern, channel, row);
   const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData ?? fmt.pmdFileData;
   return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row, fmt.fileSubsongs?.current ?? 0);
 }

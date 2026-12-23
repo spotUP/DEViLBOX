@@ -28,9 +28,12 @@ export function pickCompanionsFromDrop(mainFile: File, dropped: File[]): PickedC
   if (resolved.companions.length === 0) {
     return { files: named, keptAll: named.length > 0 };
   }
-  const wanted = new Map(resolved.companions.map(c => [c.toLowerCase(), c]));
-  const files = named
-    .filter(n => wanted.has(n.key.toLowerCase()))
-    .map(n => ({ key: wanted.get(n.key.toLowerCase()) ?? n.key, file: n.file }));
+  const byName = new Map(named.map(n => [n.key.toLowerCase(), n.file]));
+  const files = resolved.companions.flatMap(key => {
+    const source = resolved.sources[key];
+    const file = byName.get((source ?? key).toLowerCase());
+    // The player opens some banks under the song's name (mdtest.ssd as dawnpatrol-sad.SSD): the file carries that name on.
+    return file ? [{ key, file: source ? new File([file], key) : file }] : [];
+  });
   return { files, keptAll: false };
 }

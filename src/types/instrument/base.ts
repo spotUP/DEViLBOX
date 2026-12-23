@@ -311,6 +311,7 @@ export type SynthType =
   | 'MusicMakerSynth'   // MusicMaker V8 (.sdata + .ip), worklet replayer from the author's player source
   // QSF Capcom QSound replayer
   | 'QsfSynth'          // QSF (Capcom CPS1/CPS2 Z80 + QSound DSP)
+  | 'GsfSynth'          // GSF (Game Boy Advance, mGBA core)
   | 'MAMEFZPCM'         // Casio FZ-1 8-Voice 16-bit PCM Sampler
   | 'MAMEPS1SPU'        // PlayStation 1 CXD2922BQ SPU (24-voice ADPCM)
   | 'MAMEZSG2'          // ZOOM ZSG-2 (48-channel ROM sampler)

@@ -30,4 +30,15 @@ describe('byte-exact edit refusal reaches the owner', () => {
     expect(useTrackerStore.getState().patterns[0].channels[0].rows[0].instrument).toBe(0x0a);
     expect(warn).toHaveBeenCalledTimes(1);
   });
+
+  it('refuses an edit on a read-only STRC song with a notice', () => {
+    const ayFileData = new TextEncoder().encode('ZXAYSTRC').buffer as ArrayBuffer;
+    useFormatStore.setState({ uadePatternLayout: null, ayFileData });
+    const before = { ...useTrackerStore.getState().patterns[0].channels[0].rows[0] };
+    const warn = vi.spyOn(notify, 'warning').mockClear();
+    useTrackerStore.getState().setCell(0, 0, { note: before.note === 30 ? 31 : 30 }, 0);
+    expect(warn).toHaveBeenCalledWith('This song format is read-only: the edit was not written.');
+    expect(useTrackerStore.getState().patterns[0].channels[0].rows[0]).toEqual(before);
+    useFormatStore.setState({ ayFileData: null });
+  });
 });

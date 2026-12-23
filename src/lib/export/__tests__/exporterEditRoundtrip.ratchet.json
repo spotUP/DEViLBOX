@@ -648,6 +648,12 @@
       "slotClean": null,
       "detail": ""
     },
+    "quartetPcm": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": true,
+      "detail": ""
+    },
     "richardJoseph": {
       "verdict": "pass",
       "edited": "note",

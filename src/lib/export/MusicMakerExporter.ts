@@ -1,14 +1,15 @@
 /**
  * MusicMakerExporter.ts - save a Music Maker 4V/8V song as `.sdata`: the sdata it was loaded from with the grid's note,
- * instrument and volume edits patched into the triples they came from (MusicMakerParser.buildMusicMakerGrid gives the
+ * instrument, volume and command value edits patched into the triples they came from (MusicMakerParser.buildMusicMakerGrid gives the
  * offsets). Byte-exact where nothing was edited. A note typed into an empty cell splits the triple that covers it: that
  * triple keeps the rows before the cell and a new triple after it plays the rest (3 bytes longer; the macro index is
  * rebuilt by scanning, so no pointer moves). A macro shared by several positions changes everywhere it is played.
- * Edits the triple cannot hold (legato instrument, note off, other bank, cell no triple covers) come back as warnings.
+ * Edits the triple cannot hold (legato instrument, other bank, cell no triple covers, a command added or removed) come back as
+ * warnings; exportedEditRefusal.ts turns them into refusals while typing.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { buildMusicMakerGrid, type MusicMakerGrid, type MusicMakerCellSource, buildMusicMakerIff, MM_NOTE_PERIODS, MM_VOLUMES, readChunks, readMusicMakerIff } from '@lib/import/formats/MusicMakerParser';
-import { noteToPeriod } from '@lib/amiga/periodNotes';
+import { buildMusicMakerGrid, cellEffects, musicMakerNoteByte, type MusicMakerGrid, type MusicMakerCellSource, buildMusicMakerIff, MM_INSTNUM, MM_VOLUMES, readChunks, readMusicMakerIff } from '@lib/import/formats/MusicMakerParser';
+import { MM_FX } from '@lib/import/formats/commandStreamEffectGlyphs';
 
 export interface MusicMakerExportResult { data: Uint8Array; filename: string; warnings: string[] }
 
@@ -18,80 +19,152 @@ const nearest = (table: readonly number[], v: number, from = 0): number => {
   return best;
 };
 
-/** The sdata with the grid's edits patched in, plus warnings for edits it cannot hold. Single patch path for export and playback. */
-function patchedSdata(song: TrackerSong): { out: Uint8Array; warnings: string[] } {
-  if (!song.musicMakerFileData) throw new Error('Music Maker export needs the song it was loaded from');
-  const { song: orig } = readMusicMakerIff(song.musicMakerFileData);
+type Cell = TrackerSong['patterns'][number]['channels'][number]['rows'][number];
+type Triple = { rows: number; bytes: number[] };
+const isNote = (note: number) => note > 0 && note < 97;
+const sameFx = (a: Cell, b: Cell) => cellEffects(a).every(([t, v], i) => { const o = cellEffects(b)[i]; return o[0] === t && o[1] === v; });
+
+/** The bytes [offset, value] an edited cell changes in its own triple, or why the triple cannot hold it. */
+function cellBytes(sdata: Uint8Array, src: MusicMakerCellSource, was: Cell, now: Cell): [number, number][] | string {
+  const { at } = src;
+  const pair = sdata[at + 3] === 0xf2 || sdata[at + 3] === 0xfb;
+  if (now.note === 0 && was.note !== 0) return 'a stored event cannot be removed, only changed to a note off';
+  if (src.kind === 'command' && (now.note || now.instrument || now.volume)) return 'a command uses this row, a note cannot be added';
+  if (now.note === 97) {
+    if (src.kind === 'mark') return 'the row keeps the place in the sample, a note off cannot be written over it';
+    if (src.kind === 'off') return sameFx(was, now) ? [] : 'a command cannot be added to a note off';
+    return pair ? 'a glide cannot become a note off' : [[at, sdata[at] & 0xf0]]; // volume level 0 is a rest
+  }
+  if (now.note > 97) return 'the note is outside C-1 to B-3';
+  const isNew = src.kind !== 'note' && isNote(now.note);
+  if (isNew) {
+    if (pair) return 'a glide follows this event';
+    const made = noteTriple(now, src.bank, 15);
+    return typeof made === 'string' ? made : [[at, made[0]], [at + 1, made[1]], [at + 2, sdata[at + 2] & 0x3f]];
+  }
+  const out = new Map<number, number>();
+  const put = (o: number, mask: number, value: number) => out.set(o, ((out.get(o) ?? sdata[o]) & ~mask) | value);
+  if (src.kind === 'note') {
+    if (now.note !== was.note) {
+      const stored = musicMakerNoteByte(now.note);
+      if (stored < 0) return 'the note is outside C-1 to B-3';
+      put(at + 1, 0x3f, stored);
+    }
+    if (now.instrument !== was.instrument) {
+      const inst = now.instrument - 1 - src.bank;
+      if (src.legato) return 'a legato note keeps the instrument that plays';
+      if (inst < 0 || inst > 14) return `the event holds instruments ${src.bank + 1} to ${src.bank + 15}`;
+      put(at, 0xf0, inst << 4);
+    }
+    if (now.volume !== was.volume) {
+      if (now.volume < 0x10 || now.volume > 0x50) return 'a note always stores a volume, 1 to 64';
+      put(at, 0x0f, nearest(MM_VOLUMES, now.volume - 0x10, 1));
+    }
+  } else if (now.instrument !== was.instrument || now.volume !== was.volume) return 'only a note holds an instrument and a volume';
+  if (!sameFx(was, now)) {
+    const before = cellEffects(was);
+    const looped = (c: Cell) => cellEffects(c).find(([t]) => t === MM_FX.loop);
+    if (src.kind === 'note' && !src.legato && looped(was)?.[1] !== looped(now)?.[1]) {
+      const v = looped(now)?.[1] ?? 0;
+      if (v > 1) return 'R takes 0 or 1';
+      put(at + 1, 0x80, v << 7);
+    }
+    const rest = (list: [number, number][]) => list.map(([t, v], col) => ({ t, v, col })).filter((f) => f.t && f.t !== MM_FX.loop);
+    const old = rest(before), cur = rest(cellEffects(now));
+    // A changed note names itself, so its stored quarter tone may stay in the cell or go.
+    const kept = (f: { t: number }) => !(f.t === MM_FX.storedNote && now.note !== was.note);
+    const o = old.filter(kept), n = cur.filter(kept);
+    if (o.length !== n.length || o.some((f, i) => f.t !== n[i].t)) return 'a command cannot be added, removed or replaced';
+    for (let i = 0; i < o.length; i++) {
+      if (o[i].v === n[i].v) continue;
+      const stored = src.fx[o[i].col];
+      if (!stored) return 'the value is only shown, it has no byte of its own';
+      if (n[i].v & ~stored.mask) return `the value takes 0 to ${stored.mask}`;
+      put(stored.at, stored.mask, n[i].v);
+    }
+  }
+  return [...out];
+}
+
+/** First two bytes of a new note event, or why there is none. `max`: instruments the bank leaves room for. */
+function noteTriple(now: Cell, bank: number, max: number, level = 15): [number, number] | string {
+  const stored = musicMakerNoteByte(now.note);
+  if (stored < 0) return 'the note is outside C-1 to B-3';
+  const inst = now.instrument - 1 - bank;
+  if (inst < 0 || inst >= max) return `the note needs an instrument, ${bank + 1} to ${bank + max}`;
+  const fx = cellEffects(now).filter(([t]) => t && t !== MM_FX.mark);
+  if (fx.some(([t, v]) => t !== MM_FX.loop || v > 1)) return 'a new note takes no command but R01';
+  const vol = now.volume >= 0x10 ? nearest(MM_VOLUMES, now.volume - 0x10, 1) : level;
+  return [(inst << 4) | vol, stored | (fx[0]?.[1] ? 0x80 : 0)];
+}
+
+/** The song's bytes with the grid's edits patched in, plus warnings for edits it cannot hold. Single patch path for export, playback and refusal. */
+function patchedSdata(iff: ArrayBuffer | Uint8Array | null | undefined, edited: TrackerSong['patterns']): { out: Uint8Array; warnings: string[] } {
+  if (!iff) throw new Error('Music Maker export needs the song it was loaded from');
+  const { song: orig } = readMusicMakerIff(iff);
   const out = orig.sdata.slice();
   const base = buildMusicMakerGrid(orig);
   const warnings: string[] = [];
   const written = new Map<number, string>();
-  const inserts = new Map<number, { rows: number; bytes: number[] }>();
+  const inserts = new Map<number, Triple>();
   base.patterns.forEach((bp, p) => bp.channels.forEach((bc, v) => bc.rows.forEach((was, r) => {
-    const now = song.patterns[p]?.channels[v]?.rows[r];
-    if (!now || (now.note === was.note && now.instrument === was.instrument && now.volume === was.volume)) return;
-    const where = `position ${p} voice ${v + 1} row ${r}`;
+    const now = edited[p]?.channels[v]?.rows[r];
+    if (!now || (now.note === was.note && now.instrument === was.instrument && now.volume === was.volume && sameFx(was, now))) return;
+    // The form exportedEditRefusal.ts looks a cell up by.
+    const refuse = (why: string) => { warnings.push(`Music Maker: voice ${v + 1}, pattern ${p}, row ${r}: ${why}; the edit was not written.`); };
     const src = base.sources[p][v][r];
     if (!src) {
-      const why = typedTriple(out, base.sources, p, v, r, now, inserts);
-      if (why) warnings.push(`${where}: ${why}`);
+      const why = typedTriple(orig.sdata, base.sources, p, v, r, now, inserts);
+      if (why) refuse(why);
       return;
     }
-    if (!src.note) { warnings.push(`${where}: no note triple here to edit`); return; }
-    const b0 = out[src.at], b1 = out[src.at + 1];
-    let n0 = b0, n1 = b1;
-    if (now.note !== was.note) {
-      if (now.note < 1 || now.note > 96) { warnings.push(`${where}: note off or empty is not written in place`); return; }
-      n1 = (b1 & 0xc0) | nearest(MM_NOTE_PERIODS, noteToPeriod(now.note));
-    }
-    if (now.instrument !== was.instrument) {
-      const inst = now.instrument - 1 - src.bank;
-      if (src.legato || inst < 0 || inst > 15) { warnings.push(`${where}: instrument ${now.instrument} cannot be held in this triple`); return; }
-      n0 = (n0 & 0x0f) | (inst << 4);
-    }
-    if (now.volume !== was.volume) {
-      n0 = (n0 & 0xf0) | nearest(MM_VOLUMES, now.volume - 0x10, 1);
-    }
-    const bytes = `${n0},${n1}`;
+    const bytes = cellBytes(orig.sdata, src, was, now);
+    if (typeof bytes === 'string') { refuse(bytes); return; }
+    const key = bytes.join(' ');
     const prev = written.get(src.at);
-    if (prev !== undefined && prev !== bytes) { warnings.push(`${where}: shares a macro triple with a differently edited cell; first edit kept`); return; }
-    written.set(src.at, bytes);
-    out[src.at] = n0; out[src.at + 1] = n1;
+    if (prev !== undefined && prev !== key) { refuse('the same event plays in another place and was edited differently there'); return; }
+    written.set(src.at, key);
+    for (const [o, b] of bytes) out[o] = b;
   })));
   // Splits, from the end so earlier offsets stay valid: the covering triple keeps `rows` rows, the new one takes the rest.
   let res = out;
   for (const [at, { rows, bytes }] of [...inserts].sort((x, y) => y[0] - x[0])) {
     const d = res[at + 2] & 0x3f;
     res[at + 2] = (res[at + 2] & 0xc0) | (rows - 1);
-    bytes[2] = d - rows;
-    res = Uint8Array.from([...res.subarray(0, at + 3), ...bytes, ...res.subarray(at + 3)]);
+    res = Uint8Array.from([...res.subarray(0, at + 3), ...bytes, d - rows, ...res.subarray(at + 3)]);
   }
   return { out: res, warnings };
 }
 
+/** What the exporter would refuse of a grid, for exportedEditRefusal.ts. `original`: the FORM/MMV8 the song plays from. */
+export const applyMusicMakerGridEdits = (original: Uint8Array, patterns: TrackerSong['patterns']): { warnings: string[] } => patchedSdata(original, patterns);
+
 /**
  * Plan a new triple for a note typed into an empty cell: find the triple played last before it in the same voice and,
- * when that triple's own duration covers the cell, split it there (no bank prefix, so instruments 1..16). Returns a
- * warning, or null when planned.
+ * when that triple's own duration covers the cell, split it there. An instrument above 15 gets a bank prefix ($F8).
+ * Returns why not, or null when planned.
  */
 function typedTriple(
-  sdata: Uint8Array, sources: MusicMakerGrid['sources'], p: number, v: number, r: number,
-  now: { note: number; instrument: number; volume: number }, inserts: Map<number, { rows: number; bytes: number[] }>,
+  sdata: Uint8Array, sources: MusicMakerGrid['sources'], p: number, v: number, r: number, now: Cell, inserts: Map<number, Triple>,
 ): string | null {
-  if (now.note < 1 || now.note > 96) return 'note off or empty is not written in an empty cell';
-  if (now.instrument < 1 || now.instrument > 16) return `instrument ${now.instrument} needs a bank prefix; not written in an empty cell`;
+  if (!isNote(now.note)) return 'an empty row takes only a note';
   let k = 0;
   let src: MusicMakerCellSource | null = null;
   for (let pp = p, rr = r - 1; pp >= 0 && !src; pp--, rr = (sources[pp]?.[v]?.length ?? 0) - 1) {
     for (; rr >= 0; rr--) { k++; if ((src = sources[pp][v][rr])) break; }
   }
-  if (!src) return 'no triple plays before this cell';
+  if (!src) return 'no event plays before this row';
   const at = src.at;
-  if (sdata[at + 3] === 0xf2 || sdata[at + 3] === 0xfb) return 'the triple before it carries a slide; not split';
-  if (k > (sdata[at + 2] & 0x3f)) return 'no note triple covers this cell (pause, effect or later macro)';
-  if (inserts.has(at)) return 'the triple before it is already split by another typed note';
-  const vol = now.volume >= 0x10 ? nearest(MM_VOLUMES, now.volume - 0x10, 1) : (src.note && sdata[at] & 0x0f) || 15;
-  inserts.set(at, { rows: k, bytes: [((now.instrument - 1) << 4) | vol, nearest(MM_NOTE_PERIODS, noteToPeriod(now.note)), 0] });
+  if (sdata[at + 3] === 0xf2 || sdata[at + 3] === 0xfb) return 'a glide runs over this row';
+  if (k > (sdata[at + 2] & 0x3f)) return 'the row lies in a pause no event covers';
+  const bank = now.instrument > 15 ? now.instrument - 1 : 0;
+  const made = noteTriple(now, bank, 15, (src.note && sdata[at] & 0x0f) || 15);
+  if (typeof made === 'string') return bank ? made : made.replace('1 to 15', '1 to 37');
+  if (now.instrument > MM_INSTNUM + 1) return 'the note needs an instrument, 1 to 37';
+  const bytes = [...(bank ? [0xf8, bank, 0] : []), ...made];
+  const prev = inserts.get(at);
+  if (prev && (prev.rows !== k || prev.bytes.join() !== bytes.join())) return 'the event before it is already split by another typed note';
+  inserts.set(at, { rows: k, bytes });
   return null;
 }
 
@@ -99,9 +172,10 @@ function typedTriple(
 export function editedMusicMakerIff(song: TrackerSong): ArrayBuffer {
   const iff = new Uint8Array(song.musicMakerFileData!);
   const sdat = readChunks(iff).get('SDAT')!;
-  const sdata = patchedSdata(song).out;
+  const sdata = patchedSdata(song.musicMakerFileData, song.patterns).out;
   const dv = new DataView(iff.buffer, iff.byteOffset);
   // Keep the chunk's pad bytes after the internal length (roetzmegoem.mm8); a typed note makes the body longer.
+  // An odd size is padded inside the chunk: the player finds the next chunk without IFF padding.
   const size = sdat.size + sdata.length - dv.getUint32(sdat.offset);
   const body = new Uint8Array(size + (size & 1));
   new DataView(body.buffer).setUint32(0, sdata.length);
@@ -109,13 +183,13 @@ export function editedMusicMakerIff(song: TrackerSong): ArrayBuffer {
   body.set(iff.subarray(sdat.offset + sdat.size - (size - 4 - sdata.length), sdat.offset + sdat.size), 4 + sdata.length);
   const out = Uint8Array.from([...iff.subarray(0, sdat.offset), ...body, ...iff.subarray(sdat.offset + sdat.size + (sdat.size & 1))]);
   const ov = new DataView(out.buffer);
-  ov.setUint32(sdat.offset - 4, size);
+  ov.setUint32(sdat.offset - 4, body.length);
   ov.setUint32(4, out.length - 8);
   return out.buffer;
 }
 
 export async function exportMusicMaker(song: TrackerSong): Promise<MusicMakerExportResult> {
-  const { out, warnings } = patchedSdata(song);
+  const { out, warnings } = patchedSdata(song.musicMakerFileData, song.patterns);
   const stem = (song.name || 'song').replace(/[^\w.-]+/g, '_');
   // A file loaded as a single FORM/MMV8 (.mm4/.mm8) leaves as that file; a split .sdata song (whose IFF the parser built) as .sdata.
   const orig = new Uint8Array(song.musicMakerFileData!);

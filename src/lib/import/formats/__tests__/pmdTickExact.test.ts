@@ -197,7 +197,9 @@ describe('PMD grid', () => {
     const song = parsePMDFile(REAL.slice().buffer);
     expect(song.name).toContain('Miniature Town');
     expect(song.author).toBe('Kazuhiro.Kanae');
-    expect(song.instruments.map((x) => x.name)).toEqual(['FM Voice 72', 'FM Voice 86', 'FM Voice 244', 'FM Voice 245', 'SSG']);
+    expect(grid.instruments.map((x) => [x.kind, x.number])).toEqual([['fm', 72], ['fm', 86], ['fm', 244], ['fm', 245], ['ssg', 0]]);
+    // The file stores no voice names, so none are shown.
+    expect(song.instruments.map((x) => x.name)).toEqual(['', '', '', '', '']);
   });
 
   it('names FM key 0x40 and SSG key 0x30 C-4 (261.6 Hz in the frequency tables)', () => {

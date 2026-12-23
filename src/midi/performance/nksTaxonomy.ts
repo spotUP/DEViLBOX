@@ -538,6 +538,7 @@ export const SYNTH_TYPE_TO_NKS: Record<SynthType, NKSTypeMapping> = {
   EaglePlayerSynth: CHIP_OR_HOST,
   MusicMakerSynth: CHIP_OR_HOST,
   QsfSynth: CHIP_OR_HOST,
+  GsfSynth: CHIP_OR_HOST,
   MAMEFZPCM: CHIP_OR_HOST,
   MAMEPS1SPU: CHIP_OR_HOST,
   MAMEZSG2: CHIP_OR_HOST,

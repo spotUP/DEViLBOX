@@ -116,6 +116,24 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/paulSummersGrid')).detectPaulSummers(new Uint8Array(bytes))?.subsongs ?? 0,
     audible: async (bytes, subsong) => (await import('./formats/paulSummersGrid')).paulSummersSubsongAudible(new Uint8Array(bytes), subsong),
   },
+  // Desire (.dsr): the song lists' entries 1..N; tune i here is entry i + 1 (DESIRE_FIRST_TUNE).
+  desire: {
+    key: 'desire',
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/desireGrid')).locateDesire(new Uint8Array(bytes))?.songs ?? 0,
+    audible: async (bytes, subsong) => {
+      const d = await import('./formats/desireGrid');
+      const tables = d.locateDesire(new Uint8Array(bytes));
+      return !!tables && d.desireTuneAudible(new Uint8Array(bytes), tables, subsong);
+    },
+  },
+  // Thomas Hermann (thm.*): the tunes the replayer names by module size, counted from 0 as UADE and nuade do (thmTunes).
+  thomasHermann: {
+    key: 'thomasHermann',
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/thomasHermannGrid')).thmTunes(new Uint8Array(bytes)).length,
+    audible: async (bytes, subsong) => (await import('./formats/thomasHermannGrid')).thmTuneAudible(new Uint8Array(bytes), subsong),
+  },
   // Digital Sonix & Chrome (.dsc): the repeats-0 entries start the tunes (dscSubsongCount); UADE and nuade number them from 0.
   digitalSonixChrome: {
     key: 'digitalSonixChrome',

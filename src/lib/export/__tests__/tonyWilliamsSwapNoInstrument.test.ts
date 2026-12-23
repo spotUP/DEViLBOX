@@ -19,7 +19,7 @@ describe('Tony Williams instrument swap before any Instrument command', () => {
     const probe = await parseTonyWilliamsFile(buf(), name).catch(() => null);
     if (!probe) return; // the walker does not understand this module (no grid to edit)
     let written = 0, refused = 0, tried = 0;
-    for (let p = 0; p < probe.patterns.length && tried < 40; p++) for (let c = 0; c < 4 && tried < 40; c++) {
+    for (let p = 0; p < probe.patterns.length && tried < 40; p++) for (let c = 0; c < probe.patterns[p].channels.length && tried < 40; c++) {
       const rows = probe.patterns[p].channels[c].rows;
       const firstInstr = rows.findIndex((x) => x.instrument > 0);
       if (p > 0 || firstInstr === 0) continue;

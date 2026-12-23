@@ -1,5 +1,5 @@
 import { isSongByName } from '@/lib/import/FormatRegistry';
-import { SAMPLE_DIR_NAMES, isDocumentFile, isNonSongAsset, nonSongFilesIn } from '@/lib/import/companionResolver';
+import { SAMPLE_DIR_NAMES, companionFilesIn, isDocumentFile, isNonSongAsset, partnerlessFilesIn } from '@/lib/import/companionResolver';
 
 /**
  * The entries of one demo song folder a person can open. Companion files and sample folders are hidden; they stay
@@ -10,10 +10,14 @@ import { SAMPLE_DIR_NAMES, isDocumentFile, isNonSongAsset, nonSongFilesIn } from
 export function demoSongEntries<T extends { name: string; isDirectory: boolean }>(
   entries: readonly T[], songsDir: string, fromManifest: (entry: T) => boolean,
 ): T[] {
-  const nonSongs = nonSongFilesIn({ siblings: entries.filter((e) => !e.isDirectory).map((e) => e.name) }, isSongByName);
+  const listing = { siblings: entries.filter((e) => !e.isDirectory).map((e) => e.name) };
+  const companions = new Set([...companionFilesIn(listing, isSongByName)].map((n) => n.toLowerCase()));
+  // The manifest leaves companions out, so a song it lists (jason-page/jpn.virocop-14) has its partner on disk even when
+  // no server listed the folder: only a file the server alone knows can lack one.
+  const partnerless = partnerlessFilesIn(listing);
   return entries.filter((e) => {
     if (e.isDirectory) return !SAMPLE_DIR_NAMES.has(e.name.toLowerCase());
-    if (nonSongs.has(e.name.toLowerCase()) || isNonSongAsset(songsDir ? `${songsDir}/${e.name}` : e.name)) return false;
-    return fromManifest(e) || (!isDocumentFile(e.name) && isSongByName(e.name));
+    if (companions.has(e.name.toLowerCase()) || isNonSongAsset(songsDir ? `${songsDir}/${e.name}` : e.name)) return false;
+    return fromManifest(e) || (!partnerless.has(e.name) && !isDocumentFile(e.name) && isSongByName(e.name));
   });
 }

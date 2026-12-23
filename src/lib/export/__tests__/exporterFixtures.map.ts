@@ -136,6 +136,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   jesperOlsen: 'public/data/songs/jesper-olsen/lollypop-subgame 01.jo',
   soundPlayer:'public/data/songs/scott-johnston/sjs.awesome',
   medley: 'public/data/songs/medley/combat.mso',
+  quartetPcm: 'public/data/songs/quartet/qpa.DemoMusic',
   quartet: 'public/data/songs/quartet-psg/horror zombies from crypt.sqt',
   mmdc: 'public/data/songs/octamed-mmdc/knightmare - ingame 3.mmdc',
   fashionTracker: 'public/data/songs/fashion-tracker/ivory tover ii.ex',
