@@ -19,5 +19,6 @@ describe('rowNumberText', () => {
   });
   it('does not wrap past 255', () => {
     expect(rowNumberText(256, undefined, false)).toBe('256');
+    expect(rowNumberText(-26, undefined, true)).toBe('-1A'); // SunVox lines before line 0
   });
 });

@@ -65,6 +65,20 @@ export function sliceSunVoxTimeline(patterns: readonly SunVoxPatternData[]): Sun
   });
 }
 
+/**
+ * The rows of a lane whose top edge is a pattern border: where the lane's own SunVox pattern starts and where it ends.
+ * A cut made for another lane's pattern gives none; `length` itself is the bottom edge of the last row.
+ */
+export function sunVoxPatternEdges(source: SunVoxSource | undefined, length: number): number[] | undefined {
+  return source && [-source.line, source.lines - source.line].filter((row) => row >= 0 && row <= length);
+}
+
+/** The song line of each row, the one ruler all lanes share; undefined for a pattern off the SunVox timeline. */
+export function sunVoxRowNumbers(pattern: { length: number; sunvoxStartLine?: number }): number[] | undefined {
+  const start = pattern.sunvoxStartLine;
+  return start === undefined ? undefined : Array.from({ length: pattern.length }, (_, row) => start + row);
+}
+
 interface SunVoxOrder {
   patterns: readonly { length: number; sunvoxStartLine?: number }[];
   songPositions: readonly number[];

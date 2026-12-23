@@ -240,15 +240,16 @@ export class TrackerCanvas2DRenderer {
     for (let r = startRow; r < endRow; r++) {
       const y = (r - scrollRow) * rowH;
       const isPast = r >= breakRow;
+      const rowNum = pattern.rowNumbers?.[r] ?? r;
 
       if (isPlaying && r === playRow) {
         ctx.fillStyle = 'rgba(233,69,96,0.18)';
       } else if (selection &&
         r >= selection.startRow && r <= selection.endRow) {
         ctx.fillStyle = theme.selection;
-      } else if (hi2Interval > 0 && r % hi2Interval === 0) {
+      } else if (hi2Interval > 0 && rowNum % hi2Interval === 0) {
         ctx.fillStyle = isPast ? theme.rowNormal : theme.rowSecondaryHighlight;
-      } else if (r % hiInterval === 0) {
+      } else if (rowNum % hiInterval === 0) {
         ctx.fillStyle = isPast ? theme.rowNormal : theme.rowHighlight;
       } else {
         ctx.fillStyle = theme.rowNormal;
@@ -274,13 +275,14 @@ export class TrackerCanvas2DRenderer {
     for (let r = startRow; r < endRow; r++) {
       const y = (r - scrollRow) * rowH;
       const isPast = r >= breakRow;
-      const isHi2 = !isPast && hi2Interval > 0 && r % hi2Interval === 0;
-      const isHi = !isPast && r % hiInterval === 0;
+      const rowNum = pattern.rowNumbers?.[r] ?? r;
+      const isHi2 = !isPast && hi2Interval > 0 && rowNum % hi2Interval === 0;
+      const isHi = !isPast && rowNum % hiInterval === 0;
       ctx.globalAlpha = isPast ? 0.3 : 1;
       ctx.fillStyle = (isHi2 || isHi) ? theme.lineNumberHighlight : theme.lineNumber;
       const label = ui.useHex
-        ? r.toString(16).toUpperCase().padStart(3, '0')
-        : r.toString().padStart(3, ' ');
+        ? rowNum.toString(16).toUpperCase().padStart(3, '0')
+        : rowNum.toString().padStart(3, ' ');
       ctx.fillText(label, 2, y + rowH - Math.round(6 * (this.mobile ? MOBILE_SCALE : 1)));
     }
     ctx.globalAlpha = 1;
@@ -307,6 +309,14 @@ export class TrackerCanvas2DRenderer {
       ctx.moveTo(x - 0.5, 0);
       ctx.lineTo(x - 0.5, H);
       ctx.stroke();
+    }
+
+    // Pattern borders of each lane (ChannelSnapshot.patternEdges), in the ruler's own colour.
+    ctx.fillStyle = theme.lineNumberHighlight;
+    for (let ch = 0; ch < numChan; ch++) {
+      for (const row of pattern.channels[ch]?.patternEdges ?? []) {
+        if (row >= startRow && row <= endRow) ctx.fillRect(lnw + (chanOffsets[ch] ?? 0), (row - scrollRow) * rowH, chanWidths[ch] ?? cw * 9, 1);
+      }
     }
 
     // ── Cell text ───────────────────────────────────────────────────────────

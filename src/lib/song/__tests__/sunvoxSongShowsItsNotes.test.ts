@@ -31,7 +31,7 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 import { openSong } from '@/lib/song/openSong';
 import { inlineWorkletImports, songBuffer, ROOT } from '@/engine/__tests__/workletHarness';
 import { setDevilboxAudioContext } from '@/utils/audio-context';
-import { sunVoxEventToCell, sunVoxPatternEvent } from '@/lib/song/sunvoxTimeline';
+import { sunVoxEventToCell, sunVoxPatternEdges, sunVoxPatternEvent, sunVoxRowNumbers } from '@/lib/song/sunvoxTimeline';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useMixerStore } from '@/stores/useMixerStore';
@@ -261,6 +261,55 @@ describe('a SunVox song in the tracker', () => {
     expect(shownEvents).toBe(events); // every event of every pattern is on the grid,
     expect(seen.size).toBe(events); // each one once
     expect(vi.mocked(notify.warning).mock.calls.map((call) => String(call[0])).filter((text) => text.includes('SunVox events'))).toEqual([]);
+  });
+
+  it.each([
+    'public/data/songs/sunvox/last blow.sunvox',
+    'public/sunvox/test-tune.sunvox',
+    'third-party/sunvox_sources-master/sunvox_api_examples/interactive_sound/make/tune.sunvox',
+  ])('draws a border where each pattern of %s starts and ends, and none where only another lane is cut', { timeout: 60000 }, async (song) => {
+    await openSong({ kind: 'bytes', name: song.split('/').pop()!, bytes: songBuffer(song) }, { origin: 'mcp' });
+    const inFile = patternsInFile(songBuffer(song)).filter((p) => p.lines > 0)
+      .flatMap((p) => Array.from({ length: p.tracks }, () => [p.x, p.x + p.lines]).flat());
+
+    const { patterns, patternOrder } = useTrackerStore.getState();
+    const drawn: number[] = [];
+    let next: number | undefined, uncut = 0;
+    for (const index of patternOrder) {
+      const pattern = patterns[index], ruler = sunVoxRowNumbers(pattern)!;
+      expect(ruler[0]).toBe(next ?? ruler[0]); // the ruler runs on from one position to the next
+      next = ruler[0] + ruler.length;
+      for (const channel of pattern.channels) {
+        const source = channel.channelMeta?.sunvoxSource;
+        const edges = sunVoxPatternEdges(source, pattern.length) ?? [];
+        drawn.push(...edges.map((row) => ruler[0] + row));
+        if (source && !edges.includes(0)) uncut++;
+      }
+    }
+    const sorted = (lines: number[]) => [...lines].sort((a, b) => a - b);
+    expect(sorted(drawn)).toEqual(sorted(inFile));
+    if (song === SONG) expect(uncut).toBeGreaterThan(0);
+  });
+
+  it('writes an edit in a pattern that starts later than its neighbour to the ruler line it was made on', { timeout: 60000 }, async () => {
+    await openSong({ kind: 'bytes', name: 'last blow.sunvox', bytes: songBuffer(SONG) }, { origin: 'mcp' });
+    const store = useTrackerStore.getState;
+    const project = () => SunVoxEngine.getInstance().getPatterns(getSharedSunVoxHandle());
+    const lanes = (p: number) => store().patterns[p].channels.map((ch, c) => ({ c, source: ch.channelMeta?.sunvoxSource }));
+    const position = store().patterns.findIndex((_, p) => lanes(p).some((l) => l.source?.line === 0) && lanes(p).some((l) => l.source && l.source.line > 0));
+    expect(position).toBeGreaterThan(0);
+    const later = lanes(position).find((l) => l.source?.line === 0)!, earlier = lanes(position).find((l) => l.source && l.source.line > 0)!;
+    const row = 2, line = sunVoxRowNumbers(store().patterns[position])![row];
+    store().setCurrentPattern(position);
+    store().setCell(later.c, row, { note: 31 });
+    store().setCell(earlier.c, row, { note: 33 });
+    await vi.waitFor(async () => {
+      const at = async ({ source }: typeof later) => {
+        const p = (await project()).find((q) => q.patIndex === source!.pattern)!;
+        return p.notes[source!.track][line - p.x].note;
+      };
+      expect([await at(later), await at(earlier)]).toEqual([31, 33]);
+    }, { timeout: 5000 });
   });
 
   it('leaves the tracker on a sub-view that TrackerView draws', () => {

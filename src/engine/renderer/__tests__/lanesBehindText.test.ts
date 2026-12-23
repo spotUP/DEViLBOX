@@ -83,7 +83,7 @@ function input(lanes: TrackerLanesSnapshot | null, collapsed: number[] = []): Tr
 }
 
 type Event = { kind: 'rect'; x: number; y: number; w: number; h: number; color: string; alpha: number }
-  | { kind: 'text'; x: number; y: number; alpha: number } | { kind: 'flushRects' } | { kind: 'flushGlyphs' };
+  | { kind: 'text'; s: string; x: number; y: number; alpha: number } | { kind: 'flushRects' } | { kind: 'flushGlyphs' };
 type Rect = Extract<Event, { kind: 'rect' }>;
 const isLane = (e: Event): e is Rect => e.kind === 'rect' && (e.color === CUTOFF || e.color === DECAY);
 const hex = (c: number[]) => `#${c.slice(0, 3).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
@@ -106,7 +106,7 @@ function renderGL(opts: TrackerRenderInput): Event[] {
     proto[k] = function (this: unknown, ...a: never[]) { events.push(note(a)); return real[k].apply(this, a); };
   };
   wrap('addRect', (a) => { const [x, y, w, h, c] = a as [number, number, number, number, number[]]; return { kind: 'rect', x, y, w, h, color: hex(c), alpha: c[3] }; });
-  wrap('addGlyphString', (a) => ({ kind: 'text', x: a[1] as number, y: a[2] as number, alpha: (a[4] as number[])[3] }));
+  wrap('addGlyphString', (a) => ({ kind: 'text', s: a[0] as string, x: a[1] as number, y: a[2] as number, alpha: (a[4] as number[])[3] }));
   wrap('flushRects', () => ({ kind: 'flushRects' }));
   wrap('flushGlyphs', () => ({ kind: 'flushGlyphs' }));
   try {
@@ -126,7 +126,7 @@ function render2D(opts: TrackerRenderInput): { events: Event[]; gutter: number }
   const ctx = new Proxy(t, {
     get: (o, k) => (k in o ? o[k as string]
       : k === 'fillRect' ? (x: number, y: number, w: number, h: number) => { events.push({ kind: 'rect', x, y, w, h, color: String(o.fillStyle), alpha: Number(o.globalAlpha) }); }
-      : k === 'fillText' ? (_s: string, x: number, y: number) => { events.push({ kind: 'text', x, y, alpha: Number(o.globalAlpha) }); }
+      : k === 'fillText' ? (s: string, x: number, y: number) => { events.push({ kind: 'text', s, x, y, alpha: Number(o.globalAlpha) }); }
       : k === 'measureText' ? () => ({ width: 10 }) : () => undefined),
     set: (o, k, v) => { o[k as string] = v; return true; },
   });
@@ -185,6 +185,20 @@ describe.each([
     expect(held.length).toBeGreaterThan(5);
     expect(new Set(held.map((r) => `${r.x} ${r.w}`)).size).toBe(1);
     expect(held[0].w).toBe(1);
+  });
+
+  it('draws a pattern border across its own lane only, on the row the shared ruler numbers', () => {
+    const opts = input(null);
+    opts.patterns[0].rowNumbers = Array.from({ length: ROWS }, (_, row) => 1000 + row);
+    opts.patterns[0].channels[1].patternEdges = [24, 36];
+    opts.patterns[0].channels[2].patternEdges = [30];
+    const { events, gutter } = render(opts);
+    const numberAt = (label: string) => events.find((e) => e.kind === 'text' && e.s === label) as Extract<Event, { kind: 'text' }>;
+    const labelDrop = name === 'WebGL' ? 0 : 24 - 6; // where each renderer puts the number inside its row
+    const borders = events.filter((e): e is Rect => e.kind === 'rect' && e.h === 1 && e.w === CH_W && e.color === '#ffffff');
+    expect(borders.map((r) => [r.x - gutter, r.y])).toEqual([
+      [OFFSETS[1], numberAt('400').y - labelDrop], [OFFSETS[1], numberAt('40C').y - labelDrop], [OFFSETS[2], numberAt('406').y - labelDrop],
+    ]);
   });
 
   it('draws every lane rectangle before the text over it', () => {

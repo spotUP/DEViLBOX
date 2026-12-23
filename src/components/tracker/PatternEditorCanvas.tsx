@@ -32,6 +32,7 @@ import { effectiveColumnVisibility, channelColumns } from '@stores/useCursorStor
 import { movePaneToRow, paneView, playheadInPane, usePaneView, useSplitPatternStore, type PaneIndex } from '@stores/useSplitPatternStore';
 import { useEffectCellHover } from './useEffectCellHover';
 import { sunVoxDescribeCell } from '@/lib/song/sunvoxEffectDescription';
+import { sunVoxPatternEdges, sunVoxRowNumbers } from '@/lib/song/sunvoxTimeline';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
@@ -542,7 +543,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const mobileCanvas = webglUnsupported && isMobile;
   const CW = mobileCanvas ? M_CHAR_WIDTH : CHAR_WIDTH;
   // The row-number gutter holds the digits the theme's row number format asks for (TFMX card: 4 hex digits).
-  const LINE_NUMBER_WIDTH = useThemeStore(s => formatGutterWidth(s.getCurrentTheme().layers?.rowNumber));
+  // SunVox songs count their rows along the whole song (sunVoxRowNumbers): a long one needs four places.
+  const longRuler = useTrackerStore(s => s.patterns.some((p) => p.sunvoxStartLine !== undefined
+    && (p.sunvoxStartLine <= -100 || p.sunvoxStartLine + p.length > 1000)));
+  const LINE_NUMBER_WIDTH = useThemeStore(s => formatGutterWidth(longRuler ? 'hex4' : s.getCurrentTheme().layers?.rowNumber));
   const rowNumberDigits = useThemeStore(s => Number(s.getCurrentTheme().layers?.rowNumber?.slice(-1) ?? 2));
   const baseRowUnits = useThemeStore(s => gridRowUnits(s.getCurrentTheme().layers?.font) ?? 24);
   // Gutter header as the original editor words it ("Pos", "STEP").
@@ -1449,10 +1453,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const lnw = mobileCanvas ? M_LINE_NUMBER_WIDTH : lnwPx;
     const noteWidth = cw * 3 + 4;
     const firstCell = pattern.channels[0]?.rows[0];
+    const moreDigits = (pattern.channels[0]?.channelMeta?.instrumentDigits ?? 2) - 2; // SunVox module numbers above 99
     const hasAcid = hasTd3FlagColumns(firstCell);
     const hasProb = firstCell?.probability !== undefined;
     const mixVis = effectiveColumnVisibility();
-    const paramWidth = cw * 10 + 16
+    const paramWidth = cw * (10 + moreDigits) + 16
       + (hasAcid ? td3FlagBlockWidth(cw) : 0)
       + (hasProb ? cw * 2 + 4 : 0)
       + mixBlockWidth(cw, mixVis)
@@ -1479,7 +1484,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (localX < noteWidth + 4) {
       columnType = 'note';
     } else {
-      const xInParams = localX - (noteWidth + 8);
+      const xAfterNote = localX - (noteWidth + 8);
+      // The layout below counts a two-digit instrument; a tap past its second digit steps back over the further ones.
+      const xInParams = xAfterNote < CHAR_WIDTH * 2 ? xAfterNote : Math.max(CHAR_WIDTH * 2, xAfterNote - cw * moreDigits);
       const mixCols = shownMixColumns(mixVis);
       const xInMix = xInParams - (CHAR_WIDTH * 10 + 16 + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0));
 
@@ -1859,6 +1866,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const snap: PatternSnapshot = {
         id: p.id,
         length: p.length,
+        rowNumbers: sunVoxRowNumbers(p),
         channels: p.channels.map((ch): ChannelSnapshot => ({
           id: ch.id,
           name: ch.name,
@@ -1867,6 +1875,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           solo: ch.solo,
           collapsed: ch.collapsed,
           ownRows: ch.ownRows,
+          patternEdges: sunVoxPatternEdges(ch.channelMeta?.sunvoxSource, p.length),
           rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
           effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
@@ -2731,10 +2740,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             const snap: PatternSnapshot = {
               id: p.id,
               length: p.length,
+              rowNumbers: sunVoxRowNumbers(p),
               channels: p.channels.map((ch): ChannelSnapshot => ({
                 id: ch.id, name: ch.name, color: ch.color ?? undefined,
                 muted: ch.muted, solo: ch.solo, collapsed: ch.collapsed,
                 ownRows: ch.ownRows,
+                patternEdges: sunVoxPatternEdges(ch.channelMeta?.sunvoxSource, p.length),
           rowTops: ch.rowTops, rowLanes: ch.rowLanes, textLanes: ch.textLanes, laneEffectCols: ch.laneEffectCols,
                 effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,

@@ -97,6 +97,8 @@ export interface ChannelSnapshot {
   rows: CellSnapshot[];
   /** ChannelData.ownRows: rows of the channel's own pattern; `rows` past it are padding and are not drawn. */
   ownRows?: number;
+  /** Rows whose top edge is a border of the lane's own pattern (SunVox, sunVoxPatternEdges); `length` = below the last row. */
+  patternEdges?: number[];
   /** ChannelData.rowTops: rows of unequal height (src/lib/tracker/rowHeights.ts). */
   rowTops?: number[];
   /** ChannelData.rowLanes / textLanes: the text column of each own row, and how many the channel is wide. */
@@ -112,7 +114,7 @@ export interface PatternSnapshot {
   id: string;
   length: number;
   channels: ChannelSnapshot[];
-  /** Row number shown in the gutter and used for highlights, per row (a DJ deck's joined pattern); the row index when absent. */
+  /** Row number shown in the gutter and used for highlights, per row (a DJ deck's joined pattern, the SunVox song line); the row index when absent. */
   rowNumbers?: number[];
 }
 

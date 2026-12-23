@@ -168,6 +168,7 @@ for (let i = 0; i < 256; i++) {
  * Digit count: the design card's `grid` format (hex2/dec2/dec3/hex4, which also sizes the gutter), else 2.
  */
 export function rowNumberText(rowNum: number, card: ThemeSnapshot['rowNumber'], useHex: boolean): string {
+  if (rowNum < 0) return `-${rowNumberText(-rowNum, card, useHex)}`; // SunVox lines before line 0
   const digits = card ? Number(card.slice(-1)) : 2;
   if (digits === 2 && rowNum < 256) return (useHex ? HEX_TABLE : DEC_TABLE)[rowNum];
   return rowNum.toString(useHex ? 16 : 10).toUpperCase().padStart(digits, '0');
@@ -868,6 +869,24 @@ export class TrackerGLRenderer {
     const ghostBase = isPlaying ? activePatternIdx : currentPatternIndex;
     const prevGhost = ghostBase - 1 >= 0 ? patterns[ghostBase - 1] : patterns[patterns.length - 1] ?? null;
     const nextGhost = ghostBase + 1 < patterns.length ? patterns[ghostBase + 1] : patterns[0] ?? null;
+
+    // Pattern borders of each lane (ChannelSnapshot.patternEdges), in the ruler's own colour.
+    const addEdges = (source: PatternSnapshot | null, firstRow: number, alpha: number) => {
+      const [r, g, b, a] = colors.lineNumberHighlight;
+      for (let ch = 0; source && ch < numChannels; ch++) {
+        const colX = channelOffsets[ch] - scrollX, chW = channelWidths[ch];
+        if (chW <= 0 || colX + chW < 0 || colX > width) continue;
+        for (const row of source.channels[ch]?.patternEdges ?? []) {
+          const y = baseY + (firstRow + row - vStart) * rowH;
+          if (y >= 0 && y <= height) this.addRect(colX, y, chW, 1, [r, g, b, a * alpha]);
+        }
+      }
+    };
+    if (showGhost) {
+      addEdges(prevGhost, -(prevGhost?.length ?? 0), 0.35);
+      addEdges(nextGhost, pattern.length, 0.35);
+    }
+    addEdges(pattern, 0, 1);
     // Columns with rows of unequal height (rowHeights.ts) place their rows themselves, and more of them can be in
     // view than the shared row count, so the loop runs wider for them; all other columns keep the shared rows.
     let varChannels: boolean[] | null = null;
