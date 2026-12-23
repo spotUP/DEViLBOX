@@ -152,6 +152,7 @@ static Cd00PlayerAccessor* asD00Player();
 #include "sop.h"
 #include "jbm.h"
 #include "rol.h"
+#include "cmf.h"
 
 // Accessor class for PIS (needed in both extern "C" blocks)
 class CpisPlayerAccessor : public CpisPlayer {
@@ -260,8 +261,12 @@ static const uint8_t OPL_OP_OFFSETS[9][2] = {
 // the chip's channels 6-8 (snare and hihat 7, tom and cymbal 8) and sound by a bit of register 0xBD.
 static const uint8_t DRUM_BITS[5] = {0x10, 0x08, 0x04, 0x02, 0x01};   // bass drum, snare, tom, cymbal, hihat
 static const uint8_t DRUM_OPS[5] = {0x13, 0x14, 0x12, 0x15, 0x11};    // the operator heard
+static uint8_t g_oplRegs[2][256];  // OPL shadow registers: [chip][register]
 static bool drumsAreChannels() {
-    if (g_playerType != PT_BBMP_GRID || !g_player) return false;
+    if (!g_player) return false;
+    // Visual Composer and Creative Music File grids have the same 11 columns while the chip is in rhythm mode.
+    if (g_playerType == PT_ROL || dynamic_cast<CcmfPlayer*>(g_player)) return (g_oplRegs[0][0xBD] & 0x20) != 0;
+    if (g_playerType != PT_BBMP_GRID) return false;
     const BbmpTrackerGrid* grid = bbmpTrackerGrid(g_player);   // none while the next song loads
     return grid && grid->channels == 11;
 }
@@ -336,8 +341,6 @@ static uint32_t computeCaptureTicksPerRow() {
     return gcd > 0 ? gcd : 6;
 }
 
-// OPL shadow registers for capture
-static uint8_t g_oplRegs[2][256];  // [chip][register]
 static bool g_oplKeyOn[2][9];      // per-chip per-channel key-on state
 static uint32_t g_noteStarts[18];  // cumulative key-on edges per channel (streaming), for the meters
 
@@ -917,6 +920,7 @@ void adplug_set_ticks_per_row(uint32_t tpr) {
  */
 EMSCRIPTEN_KEEPALIVE
 void adplug_set_mute_mask(uint32_t mask) {
+    const uint32_t unmuted = mask & ~g_channelMuteMask;
     g_channelMuteMask = mask;
     // When a channel is newly muted, immediately silence it in the OPL
     if (g_opl) {
@@ -930,6 +934,12 @@ void adplug_set_mute_mask(uint32_t mask) {
         for (int chip = 0; chip < 2; chip++) {
             for (int ch = 0; ch < 9; ch++) {
                 int globalCh = chip * 9 + ch;
+                // Muting overwrote the levels. A player may set them once for the whole song (Visual Composer), so
+                // give the voice its own back; it sounds again from its next note.
+                if (unmuted & (1u << globalCh)) {
+                    g_opl->setchip(chip);
+                    for (uint8_t op : OPL_OP_OFFSETS[ch]) g_opl->write(0x40 + op, g_oplRegs[chip][0x40 + op]);
+                }
                 if (drums && globalCh >= 6) continue;
                 if (!(mask & (1u << globalCh)) && g_oplKeyOn[chip][ch]) {
                     // Force key-off + max attenuation
@@ -1656,6 +1666,12 @@ uint32_t adplug_get_restart_pos() {
 
 // ── Playback Position (for live position reporting) ───────────────────────
 
+// The tick counter counts updates done. CMF and LucasArts grids start with an empty row, so update k is row k;
+// row 0 of a Visual Composer grid (rolGrid.ts) is update 1.
+static uint32_t playingGridRow() {
+    return (g_renderTickCount - (g_playerType == PT_ROL ? 1 : 0)) / g_captureTicksPerRow;
+}
+
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_position() {
     if (g_d00NativeExtracted) return d00PlayingRow() / 64;
@@ -1663,7 +1679,7 @@ uint32_t adplug_get_position() {
     // returns 0 because these formats don't track position internally.
     // Use tick-based computation from the render tick counter instead.
     if (g_captureTicksPerRow > 0 && g_renderTickCount > 0) {
-        uint32_t globalRow = g_renderTickCount / g_captureTicksPerRow;
+        uint32_t globalRow = playingGridRow();
         return globalRow / 64; // 64 rows per pattern
     }
     return g_player ? g_player->getorder() : 0;
@@ -1673,7 +1689,7 @@ EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_row() {
     if (g_d00NativeExtracted) return d00PlayingRow() % 64;
     if (g_captureTicksPerRow > 0 && g_renderTickCount > 0) {
-        uint32_t globalRow = g_renderTickCount / g_captureTicksPerRow;
+        uint32_t globalRow = playingGridRow();
         return globalRow % 64;
     }
     return g_player ? g_player->getrow() : 0;

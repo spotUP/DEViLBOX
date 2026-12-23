@@ -22,30 +22,64 @@ interface AdPlug {
   _adplug_load(data: number, length: number, name: number): number;
   _adplug_rewind(subsong: number): void;
   _adplug_tick_writes(out: number, maxPairs: number): number;
+  _adplug_set_ticks_per_row(ticks: number): void;
+  _adplug_get_position(): number;
+  _adplug_get_row(): number;
+  _adplug_render(out: number, frames: number): number;
+  _adplug_set_mute_mask(mask: number): void;
+}
+
+async function createAdplug(): Promise<AdPlug> {
+  const js = readFileSync(path.join(ROOT, 'public/adplug/AdPlugPlayer.js'), 'utf8');
+  const create = new Function(`${js}\nreturn createAdPlugPlayer;`)() as (o: object) => Promise<AdPlug>;
+  const m = await create({ wasmBinary: readFileSync(path.join(ROOT, 'public/adplug/AdPlugPlayer.wasm')) });
+  m._adplug_init(44100);
+  return m;
 }
 
 let shared: Promise<AdPlug> | undefined;
-function adplug(): Promise<AdPlug> {
-  return shared ??= (async () => {
-    const js = readFileSync(path.join(ROOT, 'public/adplug/AdPlugPlayer.js'), 'utf8');
-    const create = new Function(`${js}\nreturn createAdPlugPlayer;`)() as (o: object) => Promise<AdPlug>;
-    const m = await create({ wasmBinary: readFileSync(path.join(ROOT, 'public/adplug/AdPlugPlayer.wasm')) });
-    m._adplug_init(44100);
-    return m;
-  })();
-}
+const adplug = (): Promise<AdPlug> => shared ??= createAdplug();
 
 /** The register writes of the first `updates` player updates; element 0 is update 1. */
 export async function adplugUpdates(bytes: Uint8Array, updates: number, fileName = 'song.cmf'): Promise<Array<Array<[number, number]>>> {
+  return (await adplugRun(bytes, updates, fileName)).map((u) => u.writes);
+}
+
+/** The same with the grid row the player reports once the update is done, which the pattern cursor follows. */
+export async function adplugRun(bytes: Uint8Array, updates: number, fileName: string, ticksPerRow = 1): Promise<Array<{ writes: Array<[number, number]>; row: number }>> {
   const m = await adplug();
   const copy = (b: Uint8Array): number => { const p = m._malloc(b.length); m.HEAPU8.set(b, p); return p; };
   const data = copy(bytes), name = copy(new TextEncoder().encode(`${fileName}\0`)), out = m._malloc(8192);
   if (m._adplug_load(data, bytes.length, name) !== 0) throw new Error('AdPlug refuses the song');
+  m._adplug_set_ticks_per_row(ticksPerRow);
   m._adplug_rewind(0);
   const result = Array.from({ length: updates }, () => {
     const n = m._adplug_tick_writes(out, 4096);
-    return Array.from({ length: n }, (_, i): [number, number] => [m.HEAPU8[out + i * 2], m.HEAPU8[out + i * 2 + 1]]);
+    const writes = Array.from({ length: n }, (_, i): [number, number] => [m.HEAPU8[out + i * 2], m.HEAPU8[out + i * 2 + 1]]);
+    return { writes, row: m._adplug_get_position() * 64 + m._adplug_get_row() };
   });
+  for (const p of [data, name, out]) m._free(p);
+  return result;
+}
+
+/** Loudness (RMS) of each second of the song, with the mute mask `maskAt` gives at its start (bit set = the column sounds). */
+export async function adplugLoudness(bytes: Uint8Array, seconds: number, fileName: string, maskAt: (second: number) => number): Promise<number[]> {
+  // A player of its own: the chip's phases outlive a song, and the same render on a used one differs by up to 8 %.
+  const m = await createAdplug(), all = 0x3ffff;
+  const copy = (b: Uint8Array): number => { const p = m._malloc(b.length); m.HEAPU8.set(b, p); return p; };
+  const data = copy(bytes), name = copy(new TextEncoder().encode(`${fileName}\0`)), frames = 100, out = m._malloc(frames * 4);
+  if (m._adplug_load(data, bytes.length, name) !== 0) throw new Error('AdPlug refuses the song');
+  let was = -1;
+  const result = Array.from({ length: seconds }, (_, s) => {
+    if (maskAt(s) !== was) m._adplug_set_mute_mask(was = maskAt(s));
+    let sum = 0;
+    for (let i = 0; i < 44100; i += frames) {
+      m._adplug_render(out, frames);
+      for (const v of new Int16Array(m.HEAPU8.buffer, out, frames * 2)) sum += v * v;
+    }
+    return Math.sqrt(sum / 88200);
+  });
+  m._adplug_set_mute_mask(all);
   for (const p of [data, name, out]) m._free(p);
   return result;
 }

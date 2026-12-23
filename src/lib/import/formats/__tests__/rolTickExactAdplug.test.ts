@@ -17,7 +17,7 @@ import { CMF_FX, cmfEffectToString } from '../cmfEffectGlyphs';
 import { joEffectsOf, joSetEffects } from '../jesperOlsenCells';
 import { readBank, rolBank, rolNotice } from '../rolBank';
 import { ROL_FORMAT_ID, rolGrid, type RolGrid } from '../rolGrid';
-import { adplugUpdates, editOnce, effectEdit, ROOT } from './cmfAdPlugTicks';
+import { adplugLoudness, adplugRun, adplugUpdates, editOnce, effectEdit, ROOT } from './cmfAdPlugTicks';
 
 const DIR = path.join(ROOT, 'public/data/songs/ad-lib/Visual Composer');
 const every = (readdirSync(DIR, { recursive: true }) as string[]).filter((f) => /\.rol$/i.test(f)).sort();
@@ -164,6 +164,56 @@ describe('Visual Composer: the grid is what the player plays', () => {
     expect(wrong).toEqual([]);
     expect(total.notes).toBeGreaterThan(0);
   }, 900_000);
+
+  it('the reported row is the row that sounds, so the cursor is not one row ahead of the notes', async () => {
+    for (const file of [...new Set([...SONGS, '_unknown/startrek.rol'])]) {
+      const song = await load(file), rows = song.patterns.reduce((n, p) => n + p.length, 0);
+      expect(song.patterns.slice(0, -1).every((p) => p.length === 64), file).toBe(true);
+      // Update k + 1 writes the cells of row k (the test above); the reported row must be k too.
+      const run = await adplugRun(read(file), rows, 'song.rol', song.adplugTicksPerRow);
+      expect(run.findIndex((u, k) => u.row !== k), file).toBe(-1);
+    }
+    // A Creative Music File grid starts with an empty row, so there update k is row k.
+    const dir = path.join(ROOT, 'public/data/songs/ad-lib'), cmf = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.cmf$/i.test(f)).sort()[0];
+    const run = await adplugRun(new Uint8Array(readFileSync(path.join(dir, cmf))), 100, 'song.cmf');
+    expect(run.map((u) => u.row), cmf).toEqual(run.map((_, k) => k + 1));
+  }, 900_000);
+
+  it('a voice soloed after another voice was soloed sounds, though the song sets its level only once', async () => {
+    const bytes = read('_unknown/startrek.rol');
+    const alone = await adplugLoudness(bytes, 9, 'song.rol', () => 1);
+    const after = await adplugLoudness(bytes, 9, 'song.rol', (s) => (s < 3 ? 0x7ff : s < 6 ? 2 : 1));
+    for (const s of [7, 8]) {
+      expect(alone[s]).toBeGreaterThan(500);
+      expect(after[s] / alone[s], `second ${s}`).toBeCloseTo(1, 1);
+    }
+  });
+
+  it('solo of a melodic voice silences the drums, and a drum column sounds alone', async () => {
+    // The song of the folder with the most drum hits, and its drum column with the most.
+    const best = SONGS.map((file) => {
+      const grid = gridOf(read(file), file);
+      const hits = Array.from({ length: 11 }, (_, c) => (grid.header.rhythm ? grid.patterns.slice(0, 4).flatMap((p) => p.channels[c].rows).filter(PLAYED).length : 0));
+      return { file, column: hits.indexOf(Math.max(...hits.slice(6)), 6), most: Math.max(...hits.slice(6)) };
+    }).sort((a, b) => b.most - a.most)[0];
+    expect(best.most, best.file).toBeGreaterThan(8);
+    // Not the first seconds: the chip still rings from the song before.
+    const total = async (mask: number) => (await adplugLoudness(read(best.file), 10, 'song.rol', () => mask)).slice(4).reduce((a, b) => a + b, 0);
+    expect(await total(1 << best.column), `${best.file} column ${best.column + 1}`).toBeGreaterThan(100);
+    expect(await total(1 << 11), `${best.file} with no column on`).toBeLessThan(10);
+  });
+
+  it('an instrument the bank does not have makes no sound, also when its key is released', async () => {
+    const song = (name: string): string => SILENT.find((f) => f.endsWith(`${name}.rol`))!;
+    // Every note of straw.rol is on such an instrument.
+    const straw = await adplugLoudness(read(song('straw')), 30, 'straw.rol', () => 0x3ffff);
+    expect(straw.length).toBe(30);
+    expect(Math.max(...straw)).toBeLessThan(10);
+    // channels.rol is one song: piano1, with fmair in rows 22-53, 78-109 and from 138 on (8 rows a second, end at 186).
+    const channels = await adplugLoudness(read(song('channels')), 25, 'channels.rol', () => 0x3ffff);
+    const silent = channels.flatMap((level, second) => (level < 10 ? [second] : []));
+    expect(silent).toEqual([3, 4, 5, 10, 11, 12, 18, 19, 20, 21, 22, 23, 24]);
+  }, 60_000);
 
   it('sees one changed note', async () => {
     const bytes = read(PLAIN), grid = gridOf(bytes, PLAIN);
