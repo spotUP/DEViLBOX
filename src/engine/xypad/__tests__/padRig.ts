@@ -7,7 +7,8 @@ import type { PadSlot } from '@/lib/xypad/padPrograms';
 import type { XyPadEngine } from '../XyPadEngine';
 
 export const RATE = 48000;
-export interface Lane { slots: PadSlot[]; x: number; y: number }
+/** `space`: the pad's Space, 0 when left out (the bare effects). `moveTo`: where the touch jumps at `moveAt`. */
+export interface Lane { slots: PadSlot[]; x: number; y: number; space?: number; moveTo?: readonly [x: number, y: number] }
 
 export const padSlot = (program: string, depth = 1): PadSlot => ({ on: true, program, depth, axes: 'normal' });
 
@@ -40,15 +41,22 @@ function bridgeToBrowser(Tone: typeof import('tone')): void {
   globalThis.fetch = patched;
 }
 let setCurve: (node: WaveShaperNode, curve: Float32Array | null) => void = () => {};
+const settled = new WeakSet<WaveShaperNode>();
 function settleCurves(): void {
-  for (const [node, curve] of curves) setCurve(node, curve);
+  for (const [node, curve] of curves) {
+    // shortcut: the offline renderer takes a curve once, so a later one (a move while touched) is
+    // dropped and the first stays; upgrade when the renderer allows a second curve
+    if (settled.has(node)) continue;
+    settled.add(node);
+    setCurve(node, curve);
+  }
   curves.clear();
 }
 
 export interface Render { out: Float32Array[]; errors: string[] }
 
 /** Each lane plays `music`, is touched at `touchAt` seconds and let go at `letGoAt` (default: never). */
-export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number): Promise<Render> {
+export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: number, letGoAt?: number, moveAt?: number): Promise<Render> {
   installRealWebAudio();
   resolveWorkletsFromPublic();
   servePublicToFetch();
@@ -59,6 +67,8 @@ export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: nu
   const { realPadDeps } = await import('../padNodes');
   const ctx = new OfflineAudioContext(lanes.length, music.length, RATE);
   Tone.setContext(ctx as never);
+  // Tone's offline clock stands at 0 unless Tone renders, so every Tone ramp would lie in the past and jump.
+  Object.defineProperty(Tone.getContext(), 'currentTime', { get: () => ctx.currentTime });
   const errors: string[] = [];
   const deps = await realPadDeps((message) => errors.push(message));
   const buffer = ctx.createBuffer(2, music.length, RATE);
@@ -71,6 +81,7 @@ export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: nu
   const pads: XyPadEngine[] = [];
   for (const [i, lane] of lanes.entries()) {
     const pad = new Engine(deps);
+    pad.setSpace(lane.space ?? 0);
     await pad.setSlots(lane.slots);
     source.connect(pad.input);
     const left = ctx.createChannelSplitter(2);
@@ -89,6 +100,7 @@ export async function renderPads(lanes: Lane[], music: Float32Array, touchAt: nu
     });
   };
   at(touchAt, (pad, lane) => pad.down(lane.x, lane.y));
+  if (moveAt !== undefined) at(moveAt, (pad, lane) => { if (lane.moveTo) pad.move(lane.moveTo[0], lane.moveTo[1]); });
   if (letGoAt !== undefined) at(letGoAt, (pad) => pad.up());
   source.start();
   const rendered = await ctx.startRendering();

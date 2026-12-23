@@ -14,7 +14,7 @@ vi.mock('@hooks/useChannelIsolation', () => ({ useChannelIsolation: () => ({ usa
 import { XyPadBar, XyPadButton } from '../XyPadBar';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useTransportStore } from '@stores/useTransportStore';
-import { DEFAULT_PAD_KEY, DEFAULT_PAD_SETS, DEFAULT_PAD_SLOTS, useXyPadStore } from '@stores/useXyPadStore';
+import { DEFAULT_PAD_KEY, DEFAULT_PAD_SETS, DEFAULT_PAD_SLOTS, DEFAULT_PAD_SPACE, useXyPadStore } from '@stores/useXyPadStore';
 
 const state = () => useXyPadStore.getState();
 const keyDown = (target: Window | Element = window) => fireEvent.keyDown(target, { key: DEFAULT_PAD_KEY, code: 'Backquote' });
@@ -24,7 +24,7 @@ const status = () => screen.getByTestId('pad-status').textContent;
 beforeEach(() => {
   useXyPadStore.setState({
     open: true, hold: false, touch: null, pressed: false, layer: false, error: null, target: 'master',
-    padKey: DEFAULT_PAD_KEY, slots: DEFAULT_PAD_SLOTS, sets: DEFAULT_PAD_SETS,
+    padKey: DEFAULT_PAD_KEY, slots: DEFAULT_PAD_SLOTS, sets: DEFAULT_PAD_SETS, space: DEFAULT_PAD_SPACE,
   });
 });
 afterEach(cleanup);
@@ -261,6 +261,23 @@ describe('effect pad bar', () => {
     expect(state().slots[0]).toMatchObject({ program: 'reverse', depth: 0.4 });
   });
 
+  it('has one Space knob, well above 0 at first, kept between sessions and in a saved set', () => {
+    render(<XyPadBar />);
+    expect(screen.getAllByText('Space')).toHaveLength(1);
+    expect(state().space).toBeGreaterThanOrEqual(0.5);
+    state().setSpace(0.2);
+    expect(JSON.parse(localStorage.getItem('devilbox-xypad-v1') ?? '{}').state.space).toBe(0.2);
+    state().saveSet('Dry one');
+    state().setSpace(0.9);
+    state().loadSet('Dry one');
+    expect(state().space).toBe(0.2);
+    // A set saved before the pad had Space leaves it where it is.
+    state().loadSet('Dub wreck');
+    expect(state().space).toBe(0.2);
+    state().setSpace(7);
+    expect(state().space).toBe(1);
+  });
+
   it('a new target ends a held effect, and the order of the slots can change', () => {
     render(<XyPadBar />);
     state().setHold(true);
@@ -270,6 +287,31 @@ describe('effect pad bar', () => {
     expect(state()).toMatchObject({ target: 'deck:A', hold: false, touch: null });
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move slot 1' }), { key: 'ArrowRight' });
     expect(state().slots.map((s) => s.program).slice(0, 2)).toEqual(['lowPass', 'stutter']);
+  });
+
+  it('starts at full Depth and Space 90: a new pad, every factory set and a changed program', () => {
+    const fresh = useXyPadStore.getInitialState();
+    expect(fresh.space).toBe(0.9);
+    for (const slots of [fresh.slots, ...fresh.sets.map((s) => s.slots)]) expect(slots.map((s) => s.depth)).toEqual([1, 1, 1, 1]);
+    for (const { name } of fresh.sets) { state().loadSet(name); expect(state().space, name).toBe(0.9); }
+    state().setSlot(0, { program: 'warpsVocoder' });
+    expect(state().slots[0]).toMatchObject({ program: 'warpsVocoder', depth: 1 });
+  });
+
+  it('lifts the old Space default of a saved pad and keeps what was chosen', async () => {
+    const reopen = async (saved: object, version = 1) => {
+      useXyPadStore.setState({ space: DEFAULT_PAD_SPACE }); // first: a change is saved at once
+      localStorage.setItem('devilbox-xypad-v1', JSON.stringify({ state: { target: 'master', padKey: '#', sets: [], ...saved }, version }));
+      await useXyPadStore.persist.rehydrate();
+      return state();
+    };
+    const slots = DEFAULT_PAD_SLOTS.map((s) => ({ ...s, depth: 0.4 }));
+    const sets = [{ name: 'Left alone', slots, space: 0.6 }, { name: 'Chosen', slots, space: 0.3 }, { name: 'Before Space', slots }];
+    expect(await reopen({ slots, space: 0.6, sets })).toMatchObject({ slots, space: 0.9, padKey: '#' });
+    expect(state().sets.map((s) => s.space)).toEqual([0.9, 0.3, undefined]);
+    expect((await reopen({ slots, space: 0.35 })).space).toBe(0.35);
+    expect((await reopen({ slots })).space).toBe(0.9);
+    expect((await reopen({ slots, space: 0.6 }, 2)).space).toBe(0.6);
   });
 
   it('keeps slots, target, key and sets between sessions, but not Hold', () => {

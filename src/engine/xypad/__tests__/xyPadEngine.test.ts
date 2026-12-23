@@ -83,17 +83,17 @@ afterAll(async () => { await import('@/stores/useFormatStore'); }, 60_000);
 describe('X/Y pad engine', () => {
   it('is dry until touched, wet while touched, and exactly dry after the release fade', async () => {
     const { input, output } = await render(1, [true], {
-      0.25: (e) => e.down(0.5, 0.5),
+      0.25: (e) => e.down(0.5, 0), // the bottom edge: the low pass slot is at full level there
       0.5: (e) => e.up(),
     });
     expect(same(input, output, 0, 0.24)).toBe(true);
     const mid = at(0.4);
     expect(output[mid]).toBeCloseTo(input[mid] * WET, 5);
-    expect(same(input, output, 0.5 + 2 * engineModule.PAD_FADE_SECONDS, 1)).toBe(true);
+    expect(same(input, output, 0.5 + engineModule.PAD_RELEASE_SECONDS + 0.01, 1)).toBe(true);
   });
 
   it('runs the slots in series and leaves an off slot out, with no node for it', async () => {
-    const { input, output, made } = await render(0.5, [true, false, true], { 0.1: (e) => e.down(0.2, 0.8) });
+    const { input, output, made } = await render(0.5, [true, false, true], { 0.1: (e) => e.down(0.2, 0) });
     expect(made.map((m) => m.program.id)).toEqual(['lowPass', 'stutter']);
     expect(output[at(0.4)]).toBeCloseTo(input[at(0.4)] * WET * WET, 5);
     expect(made[0].applied.at(-1)?.on).toBe(true);
@@ -102,12 +102,12 @@ describe('X/Y pad engine', () => {
 
   it('keeps the effect after the pointer lets go while Hold is on, and returns to dry when Hold goes off', async () => {
     const { input, output } = await render(1, [true], {
-      0.1: (e) => { e.setHold(true); e.down(0.5, 0.5); },
+      0.1: (e) => { e.setHold(true); e.down(0.5, 0); },
       0.2: (e) => e.up(),
       0.6: (e) => e.setHold(false),
     });
     expect(output[at(0.5)]).toBeCloseTo(input[at(0.5)] * WET, 5);
-    expect(same(input, output, 0.6 + 2 * engineModule.PAD_FADE_SECONDS, 1)).toBe(true);
+    expect(same(input, output, 0.6 + engineModule.PAD_RELEASE_SECONDS + 0.01, 1)).toBe(true);
   });
 
   it('returns to dry when a release is forced during a touch, Hold or not', async () => {
@@ -115,7 +115,7 @@ describe('X/Y pad engine', () => {
       0.1: (e) => { e.setHold(true); e.down(0.5, 0.5); },
       0.3: (e) => e.release(),
     });
-    expect(same(input, output, 0.3 + 2 * engineModule.PAD_FADE_SECONDS, 0.6)).toBe(true);
+    expect(same(input, output, 0.3 + engineModule.PAD_RELEASE_SECONDS + 0.01, 0.6)).toBe(true);
   });
 
   it('drops the node of a slot that is switched off, and every node on dispose', async () => {

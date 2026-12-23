@@ -10,7 +10,8 @@ import { getDefaultEffectParameters } from '../factories/effectDefaultParameters
 import { applyEffectParametersDiff, setEffectWet } from '../tone/EffectParameterEngine';
 import { looperSettings, type PadProgram } from '../../lib/xypad/padPrograms';
 import type { EffectConfig } from '../../types/instrument/effects';
-import type { PadSlotNode, XyPadDeps } from './XyPadEngine';
+import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
+import { PAD_TAIL_SECONDS, type PadSlotNode, type XyPadDeps } from './XyPadEngine';
 
 const workletReady = new WeakMap<BaseAudioContext, Promise<void>>();
 
@@ -55,10 +56,19 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
   const node = await createEffect(config) as Tone.ToneAudioNode;
   setEffectWet(node, 1);
   let last: Record<string, number> = {};
+  let wasOn = false;
+  let silentFrom = 0;
+  // A low pass behind an effect whose highs fizz.
+  const soften = program.soften ? new Tone.Filter({ type: 'lowpass', frequency: program.soften, rolloff: -12, Q: 0.5 }) : null;
+  if (soften) node.connect(soften);
   return {
     input: node,
-    output: node,
-    apply(values) {
+    output: soften ?? node,
+    apply(values, _bpm, on) {
+      const now = node.context.currentTime;
+      if (wasOn && !on) silentFrom = now + PAD_TAIL_SECONDS;
+      const fromRest = on && !wasOn && now >= silentFrom;
+      wasOn = on;
       const changed: Record<string, number> = {};
       for (const [key, value] of Object.entries(values)) {
         if (last[key] === value) continue;
@@ -66,9 +76,15 @@ async function createEffectNode(program: PadProgram): Promise<PadSlotNode> {
         else changed[key] = value;
       }
       last = values;
+      // Pressed with an empty tape: straight to the delay time under the finger. The slow tape glide
+      // is for a move while it sounds.
+      if (fromRest && node instanceof SpaceEchoEffect && 'rate' in changed) {
+        node.setRate(changed.rate);
+        delete changed.rate;
+      }
       if (Object.keys(changed).length > 0) applyEffectParametersDiff(node, type, changed);
     },
-    dispose() { node.dispose(); },
+    dispose() { node.dispose(); soften?.dispose(); },
   };
 }
 
@@ -83,6 +99,10 @@ export async function realPadDeps(onError: (message: string) => void): Promise<X
     createLimiter() {
       const node = new AudioWorkletNode(ctx, 'xy-pad-limiter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       return { node, dispose: () => endWorklet(node) };
+    },
+    createSpace() {
+      const node = new AudioWorkletNode(ctx, 'xy-pad-space', { numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2] });
+      return { node, setSeconds: (seconds) => node.port.postMessage({ type: 'set', seconds }), dispose: () => endWorklet(node) };
     },
     onError,
   };

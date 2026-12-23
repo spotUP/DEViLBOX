@@ -2,7 +2,7 @@
  * Every program of the effect pad has a drawing, and the drawing follows both of its axes.
  */
 import { describe, expect, it } from 'vitest';
-import { PAD_PROGRAMS, type PadProgram } from '@/lib/xypad/padPrograms';
+import { PAD_PROGRAMS, getPadProgram, type PadProgram } from '@/lib/xypad/padPrograms';
 import { drawPadProgram, fieldGrid, padDrawing, type Pen } from '../padDrawings';
 
 const W = 160;
@@ -39,6 +39,15 @@ describe('effect pad drawings', () => {
     for (const x of [0, 0.5, 1]) for (const y of [0, 0.5, 1]) expect(drawn(program, x, y).length).toBeGreaterThan(0);
     expect(drawn(program, 0.1, 0.5)).not.toBe(drawn(program, 0.9, 0.5));
     expect(drawn(program, 0.5, 0.1)).not.toBe(drawn(program, 0.5, 0.9));
+  });
+
+  it('keeps the ids that saved slots, sets and songs hold: a new program never renames or replaces one', () => {
+    const first = ['stutter', 'loopRoll', 'reverse', 'tapeStop', 'halfSpeed', 'lowPass', 'highPass', 'bitCrusher', 'ringModulator',
+      'tapeDirt', 'frequencyShifter', 'tapeEcho', 'dubEcho', 'springReverb', 'grainCloud', 'vocoder'];
+    const ids = PAD_PROGRAMS.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of first) expect(getPadProgram(id)?.id, id).toBe(id);
+    expect(ids).toHaveLength(24);
   });
 
   it('the swapped direction draws X where Y was', () => {

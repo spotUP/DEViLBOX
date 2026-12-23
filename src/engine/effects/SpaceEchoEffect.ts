@@ -46,6 +46,8 @@ function rampFrequency(param: AudioParam, value: number, seconds: number, t: num
 }
 
 const dbToGain = (db: number): number => Math.pow(10, db / 20);
+/** Straight pieces in the eased glide of the delay time. */
+const RATE_GLIDE_STEPS = 32;
 
 /**
  * Tone.EQ3 built from native nodes: the same crossover (lowpass at the low
@@ -156,6 +158,8 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
   private reverbGain: Tone.Gain;
   private echoGain: Tone.Gain;
 
+  /** When the last eased delay time glide ends, in context seconds. */
+  private rateGlideEnd = 0;
   private wowLFO: OscillatorNode;
   private wowDepth: GainNode;
   private wowGain: Tone.Gain;
@@ -376,11 +380,34 @@ export class SpaceEchoEffect extends Tone.ToneAudioNode {
     this.reverbGain.gain.rampTo(reverbOn ? this._options.reverbVolume : 0, 0.1);
   }
 
-  setRate(ms: number) {
+  /**
+   * `smooth`: an eased glide, 0.1 s for a short step and longer for a far one (see below). The
+   * straight ramp turns the tape speed in one sample at both of its ends, and that corner is a click
+   * when the time jumps far (the X/Y pad, a knob, a lane). The dub bus keeps the straight ramp: its
+   * throws are tuned on it.
+   */
+  setRate(ms: number, smooth = false) {
     this._options.rate = Math.max(10, Math.min(ms, 1500));
-    this.head1.delayTime.rampTo(this._options.rate / 1000, 0.1);
-    this.head2.delayTime.rampTo((this._options.rate * 2) / 1000, 0.1);
-    this.head3.delayTime.rampTo((this._options.rate * 3) / 1000, 0.1);
+    const now = this.now();
+    // A new time while the tape is still on its way: it runs on from full speed, not from a stop.
+    const moving = now < this.rateGlideEnd;
+    [this.head1, this.head2, this.head3].forEach((head, i) => {
+      const to = (this._options.rate * (i + 1)) / 1000;
+      if (!smooth) { head.delayTime.rampTo(to, 0.1); return; }
+      head.delayTime.setRampPoint(now);
+      const from = head.delayTime.getValueAtTime(now) as number;
+      // A far jump in 0.1 s runs head 3 over the tape at many times the speed (150 ms further is 7
+      // times, backwards), a screech. The glide lasts as long as the motor needs: head 3 stays
+      // between standing still and double speed, up to 1.5 s. Measured from where the tape is, so a
+      // small move after a jump does not hurry the rest of that jump.
+      const glide = Math.max(0.1, Math.min(1.5, (Math.abs(to - from) / (i + 1)) * 3 * (Math.PI / 2)));
+      this.rateGlideEnd = now + glide;
+      for (let k = 1; k <= RATE_GLIDE_STEPS; k++) {
+        const u = k / RATE_GLIDE_STEPS;
+        const eased = moving ? Math.sin((Math.PI * u) / 2) : (1 - Math.cos(Math.PI * u)) / 2;
+        head.delayTime.linearRampToValueAtTime(from + (to - from) * eased, now + glide * u);
+      }
+    });
   }
 
   /**

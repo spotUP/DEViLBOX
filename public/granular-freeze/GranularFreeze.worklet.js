@@ -96,6 +96,8 @@ async function getOrCreateModule(wasmBinary, jsCode) {
   return sharedModulePromise;
 }
 
+const SILENCE = new Float32Array(128);
+
 class GranularFreezeProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -237,15 +239,17 @@ class GranularFreezeProcessor extends AudioWorkletProcessor {
     const outputL = output[0];
     const outputR = output[1] || output[0];
 
-    // If no input connected or no effect ready, passthrough silence
-    if (!input || !input[0] || !input[0].length) {
+    // No sound coming in (nothing connected, or the source went quiet): the grains still playing
+    // must ring out, so the effect runs on silence. Zeros here cut them off in one block, a click.
+    const quiet = !input || !input[0] || !input[0].length;
+    if (quiet && (!this.effect || !this.isInitialized)) {
       if (outputL) outputL.fill(0);
       if (outputR) outputR.fill(0);
       return true;
     }
 
-    const inputL = input[0];
-    const inputR = input[1] || input[0]; // Mono->stereo if needed
+    const inputL = quiet ? SILENCE : input[0];
+    const inputR = quiet ? SILENCE : input[1] || input[0]; // Mono->stereo if needed
     const numSamples = inputL.length;
 
     if (!this.effect || !this.isInitialized) {

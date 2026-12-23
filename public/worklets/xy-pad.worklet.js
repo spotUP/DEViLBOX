@@ -1,5 +1,5 @@
 /**
- * xy-pad.worklet.js: the two processors of the X/Y effect pad (src/engine/xypad).
+ * xy-pad.worklet.js: the three processors of the X/Y effect pad (src/engine/xypad).
  *
  * xy-beat-looper: records all the time and, while on, plays the past again.
  *   Input 0 is the signal it sits in (passed through while off). Input 1, when connected, is what it
@@ -13,12 +13,20 @@
  *                Tape stop, half speed.
  *   Off, it passes its input through untouched. In and out are 5 ms crossfades.
  *
+ * xy-pad-space: the pad's shared echo and reverb. Input 0 feeds the echo, input 1 the reverb; the
+ *   output holds no dry sound. The echo is a ping-pong of `seconds` per repeat (the pad sends a dotted
+ *   eighth), each repeat 4.4 dB under the last and duller. The reverb is three all-pass diffusers into
+ *   six delay lines that feed each other, about 1.8 s long. What goes in is high passed at 200 Hz and
+ *   low passed at 6.5 kHz so the space sits behind the music. With nothing coming in and its tail
+ *   gone it computes nothing.
+ *
  * xy-pad-limiter: a ceiling for the pad's wet path. Instant attack, so no sample leaves above the
  *   ceiling; below it the gain is exactly 1.
  */
 const RING = 1 << 19; // about 10.9 s at 48 kHz
 const MASK = RING - 1;
-const EDGE = 64; // samples faded at each end of a loop slice
+const EDGE = 64; // samples faded at each end of a loop slice when there is nothing to crossfade with
+const SEAM = 240; // samples of crossfade over the seam of a loop slice (5 ms at 48 kHz)
 
 class XyBeatLooper extends AudioWorkletProcessor {
   constructor() {
@@ -29,6 +37,7 @@ class XyBeatLooper extends AudioWorkletProcessor {
     this.quiet = 0;  // silent samples in a row
     this.asked = 0;  // loop: the length asked for last
     this.looping = false; // a slice is chosen and plays; the recording stands still
+    this.seamed = false;  // loop: the seam of the slice is a crossfade
     this.on = false;
     this.mode = 'loop';
     this.len = Math.round(sampleRate / 2);
@@ -88,6 +97,8 @@ class XyBeatLooper extends AudioWorkletProcessor {
       while (back + this.len < span && this.peak(back, this.len) <= floor) back += this.len;
     }
     this.anchor = this.w - back;
+    // Recorded sound lies in front of the slice: its seam can be a crossfade.
+    this.seamed = this.filled >= back + this.len + (this.len >> 2) + 2;
   }
 
   read(ch, at) {
@@ -131,9 +142,20 @@ class XyBeatLooper extends AudioWorkletProcessor {
       let wl, wr;
       if (loop) {
         const at = this.dir > 0 ? this.anchor - this.len + this.phase : this.anchor - 1 - this.phase;
-        const edge = Math.min(1, Math.min(this.phase, this.len - this.phase) / EDGE);
-        wl = this.read(0, at + RING) * edge;
-        wr = this.read(1, at + RING) * edge;
+        // The seam: the slice's end fades into the sound that led up to its start (forward), or its
+        // start fades in from the sound that follows its end (backward). No dip, no step.
+        const seam = Math.min(SEAM, this.len >> 2);
+        const k = this.dir > 0 ? this.len - this.phase : this.phase;
+        if (this.seamed && k < seam) {
+          const t = this.dir > 0 ? k / seam : 1 - k / seam;
+          const other = at - this.len + RING;
+          wl = this.read(0, at + RING) * (this.dir > 0 ? t : 1 - t) + this.read(0, other) * (this.dir > 0 ? 1 - t : t);
+          wr = this.read(1, at + RING) * (this.dir > 0 ? t : 1 - t) + this.read(1, other) * (this.dir > 0 ? 1 - t : t);
+        } else {
+          const edge = this.seamed ? 1 : Math.min(1, Math.min(this.phase, this.len - this.phase) / EDGE);
+          wl = this.read(0, at + RING) * edge;
+          wr = this.read(1, at + RING) * edge;
+        }
         this.phase += this.speed;
         if (this.phase >= this.len) this.phase -= this.len;
       } else {
@@ -153,6 +175,139 @@ class XyBeatLooper extends AudioWorkletProcessor {
       outL[i] = l + (wl - l) * this.mix;
       outR[i] = r + (wr - r) * this.mix;
     }
+    return true;
+  }
+}
+
+const pow2 = (n) => { let p = 1; while (p < n) p <<= 1; return p; };
+
+class XyPadSpace extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    const k = sampleRate / 48000;
+    const pole = (hz) => Math.exp((-2 * Math.PI * hz) / sampleRate);
+    this.size = pow2(Math.ceil(sampleRate * 1.25));
+    this.echo = [new Float32Array(this.size), new Float32Array(this.size)];
+    this.w = 0;
+    this.want = 0.375 * sampleRate; // echo: samples per repeat asked for
+    this.delay = this.want;         // and now: it glides there like a tape
+    this.repeat = 0.6;
+    this.echoDamp = pole(3500);
+    this.echoLow = 0;
+    // What comes in: two 200 Hz high passes and one 6.5 kHz low pass, per input.
+    this.hp = pole(200);
+    this.lp = pole(6500);
+    this.f = new Float64Array(6);
+    this.pre = new Float32Array(pow2(Math.ceil(0.02 * sampleRate) + 1));
+    this.preLen = Math.round(0.02 * sampleRate);
+    this.preW = 0;
+    this.pass = [229, 367, 521].map((n) => ({ buf: new Float32Array(Math.round(n * k)), at: 0 }));
+    this.lines = [1259, 1447, 1699, 1973, 2281, 2647].map((n) => {
+      const len = Math.round(n * k);
+      return { buf: new Float32Array(len), at: 0, gain: Math.pow(10, (-3 * len) / (1.8 * sampleRate)), low: 0 };
+    });
+    this.damp = pole(5000);
+    this.quiet = 0;   // quanta in a row with nothing coming in and nothing going out
+    this.idle = true; // every buffer is empty
+    this.idleAfter = Math.ceil((1.3 * sampleRate) / 128); // longer than one echo repeat
+    this.port.onmessage = (e) => {
+      const d = e.data;
+      if (!d || d.type !== 'set' || !Number.isFinite(d.seconds)) return;
+      this.want = Math.max(0.03, Math.min(1.1, d.seconds)) * sampleRate;
+      if (this.idle) this.delay = this.want; // nothing is ringing: no glide to hear
+    };
+  }
+
+  clear() {
+    for (const b of this.echo) b.fill(0);
+    this.pre.fill(0);
+    for (const p of this.pass) p.buf.fill(0);
+    for (const l of this.lines) { l.buf.fill(0); l.low = 0; }
+    this.f.fill(0);
+    this.echoLow = 0;
+    this.delay = this.want;
+  }
+
+  process(inputs, outputs) {
+    const out = outputs[0];
+    const outL = out[0];
+    const outR = out[1] || outL;
+    const n = outL.length;
+    const eIn = inputs[0] || [];
+    const vIn = inputs[1] || [];
+    const eL = eIn[0], eR = eIn[1] || eL, vL = vIn[0], vR = vIn[1] || vL;
+    let loud = false;
+    for (const ch of [eL, eR, vL, vR]) {
+      if (!ch || loud) continue;
+      for (let i = 0; i < n; i++) if (ch[i] > 1e-5 || ch[i] < -1e-5) { loud = true; break; }
+    }
+    if (this.idle) {
+      if (!loud) return true; // the output is already zeros
+      this.idle = false;
+      this.quiet = 0;
+    }
+    const { f, hp, lp, size, lines, pass } = this;
+    const mask = size - 1;
+    const preMask = this.pre.length - 1;
+    const glide = 1 - Math.exp(-1 / (0.15 * sampleRate));
+    let top = 0;
+    for (let i = 0; i < n; i++) {
+      // Mono sums of the two inputs, filtered.
+      let e = eL ? (eL[i] + eR[i]) * 0.5 : 0;
+      let v = vL ? (vL[i] + vR[i]) * 0.5 : 0;
+      f[0] = e + (f[0] - e) * hp; e -= f[0];
+      f[1] = e + (f[1] - e) * hp; e -= f[1];
+      f[2] = e + (f[2] - e) * lp; e = f[2];
+      f[3] = v + (f[3] - v) * hp; v -= f[3];
+      f[4] = v + (f[4] - v) * hp; v -= f[4];
+      f[5] = v + (f[5] - v) * lp; v = f[5];
+
+      // Echo: left after one repeat time, right after two, and round again.
+      this.delay += (this.want - this.delay) * glide;
+      const at = this.w - this.delay + size;
+      const j = Math.floor(at);
+      const fr = at - j;
+      const a = this.echo[0][j & mask] * (1 - fr) + this.echo[0][(j + 1) & mask] * fr;
+      const b = this.echo[1][j & mask] * (1 - fr) + this.echo[1][(j + 1) & mask] * fr;
+      this.echoLow = b + (this.echoLow - b) * this.echoDamp;
+      this.echo[0][this.w] = e + this.echoLow * this.repeat;
+      this.echo[1][this.w] = a * this.repeat;
+      this.w = (this.w + 1) & mask;
+
+      // Reverb: its send and a little of the echo, 20 ms late, smeared, then round the six lines.
+      this.pre[this.preW] = v + (a + b) * 0.2;
+      let x = this.pre[(this.preW - this.preLen) & preMask];
+      this.preW = (this.preW + 1) & preMask;
+      for (let p = 0; p < 3; p++) {
+        const q = pass[p];
+        const old = q.buf[q.at];
+        const into = x + old * 0.6;
+        q.buf[q.at] = into;
+        if (++q.at === q.buf.length) q.at = 0;
+        x = old - into * 0.6;
+      }
+      let sum = 0;
+      for (let l = 0; l < 6; l++) sum += lines[l].buf[lines[l].at];
+      sum /= 3;
+      let wl = 0, wr = 0;
+      for (let l = 0; l < 6; l++) {
+        const line = lines[l];
+        const y = line.buf[line.at];
+        if (l & 1) wr += l & 2 ? -y : y; else wl += l & 2 ? -y : y;
+        const back = (y - sum) * line.gain;
+        line.low = back + (line.low - back) * this.damp;
+        line.buf[line.at] = x + line.low;
+        if (++line.at === line.buf.length) line.at = 0;
+      }
+      const l = a + wl * 0.35;
+      const r = b + wr * 0.35;
+      outL[i] = l;
+      outR[i] = r;
+      const m = Math.max(Math.abs(l), Math.abs(r));
+      if (m > top) top = m;
+    }
+    if (loud || top > 1e-5) this.quiet = 0;
+    else if (++this.quiet >= this.idleAfter) { this.idle = true; this.clear(); }
     return true;
   }
 }
@@ -189,4 +344,5 @@ class XyPadLimiter extends AudioWorkletProcessor {
 }
 
 registerProcessor('xy-beat-looper', XyBeatLooper);
+registerProcessor('xy-pad-space', XyPadSpace);
 registerProcessor('xy-pad-limiter', XyPadLimiter);

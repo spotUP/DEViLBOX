@@ -67,6 +67,7 @@ beforeAll(() => {
 
 const looper = (): Processor => new (registered.get('xy-beat-looper')!)();
 const limiter = (): Processor => new (registered.get('xy-pad-limiter')!)();
+const space = (): Processor => new (registered.get('xy-pad-space')!)();
 
 describe('X/Y pad beat looper', () => {
   it('passes its input through untouched while off', () => {
@@ -158,12 +159,60 @@ describe('X/Y pad beat looper', () => {
   });
 
   it('stops running when it is dropped', () => {
-    for (const p of [looper(), limiter()]) {
+    for (const p of [looper(), limiter(), space()]) {
       const block = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
       expect(p.process(block, [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]])).toBe(true);
       send(p, { type: 'dispose' });
       expect(p.process(block, [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]])).toBe(false);
     }
+  });
+});
+
+describe('X/Y pad space', () => {
+  const level = (a: Float32Array, from: number, to: number): number => {
+    let sum = 0;
+    for (let i = from; i < to; i++) sum += a[i] * a[i];
+    return 10 * Math.log10(sum / (to - from) + 1e-20);
+  };
+  const tone = (hz: number, seconds: number): Float32Array => Float32Array.from({ length: RATE * seconds }, (_, i) => 0.25 * Math.sin((2 * Math.PI * hz * i) / RATE));
+  /** A 10 ms burst of a 1 kHz tone, then silence. */
+  const burst = (seconds: number): Float32Array => {
+    const a = new Float32Array(RATE * seconds);
+    a.set(tone(1000, 0.01));
+    return a;
+  };
+
+  it('repeats on the time it is given, each repeat quieter, and holds no dry sound', () => {
+    const p = space();
+    send(p, { type: 'set', seconds: 0.25 });
+    const out = run(p, burst(2)); // run() feeds the echo input only
+    const at = (seconds: number): number => level(out, RATE * seconds, RATE * seconds + 480);
+    expect(at(0)).toBeLessThan(-100);
+    expect(at(0.25)).toBeGreaterThan(-40);
+    expect(at(0.75)).toBeGreaterThan(-55);
+    expect(at(0.75)).toBeLessThan(at(0.25) - 6);
+  });
+
+  it('rings on as a reverb and then falls silent and stops computing', () => {
+    const p = space() as Processor & { idle: boolean };
+    const signal = burst(8);
+    const out = new Float32Array(signal.length);
+    for (let at = 0; at + QUANTUM <= signal.length; at += QUANTUM) {
+      const block = signal.subarray(at, at + QUANTUM);
+      const outputs = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
+      p.process([[], [block, block]], outputs); // the reverb input only
+      out.set(outputs[0][0], at);
+    }
+    expect(level(out, RATE * 0.1, RATE * 0.5)).toBeGreaterThan(-60);
+    expect(level(out, RATE * 1, RATE * 1.5)).toBeLessThan(level(out, RATE * 0.1, RATE * 0.5) - 15);
+    expect(level(out, RATE * 7, RATE * 8)).toBeLessThan(-190);
+    expect(p.idle).toBe(true);
+  });
+
+  it('keeps the lows of the music out of the space', () => {
+    const through = (hz: number): number => level(run(space(), tone(hz, 2)), RATE, RATE * 2);
+    expect(through(60)).toBeLessThan(through(1000) - 15);
+    expect(through(12000)).toBeLessThan(through(1000) - 4);
   });
 });
 

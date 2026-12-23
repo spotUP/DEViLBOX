@@ -119,6 +119,9 @@ public:
             ? static_cast<float>(sampleRate_) / density
             : static_cast<float>(sampleRate_);
 
+        const float seamFade = std::max(1.0f, std::min(0.005f * static_cast<float>(sampleRate_),
+                                                       0.25f * static_cast<float>(captureLength)));
+
         for (int i = 0; i < numSamples; i++) {
             const float inL = inputL[i];
             const float inR = inputR[i];
@@ -175,6 +178,16 @@ public:
 
                 const float sL = captureL_[safeIdx0] * (1.0f - frac) + captureL_[safeIdx1] * frac;
                 const float sR = captureR_[safeIdx0] * (1.0f - frac) + captureR_[safeIdx1] * frac;
+
+                // The ring's seam lies just behind the write head: the newest sample beside the
+                // oldest, a full capture apart in time. A grain that reads across it would play
+                // that step as a click, so it dips to nothing there (5 ms each side).
+                float toSeam = std::fmod(readPos, static_cast<float>(captureLength))
+                    - (static_cast<float>(writePos_) - 0.5f);
+                const float half = 0.5f * static_cast<float>(captureLength);
+                if (toSeam > half) toSeam -= 2.0f * half;
+                else if (toSeam < -half) toSeam += 2.0f * half;
+                env *= clamp((std::fabs(toSeam) - 0.5f) / seamFade, 0.0f, 1.0f);
 
                 // Pan: -1 = full left, +1 = full right
                 const float gainL = env * (1.0f - std::max(0.0f, grain.pan));

@@ -132,7 +132,9 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
         return;
       }
 
-      this.workletNode = new AudioWorkletNode(rawContext, 'granular-freeze-processor');
+      // Always two channels: left to follow the input, the output turns mono when the input rests, and
+      // the running grains jump to the right side's mix (a click after every release).
+      this.workletNode = new AudioWorkletNode(rawContext, 'granular-freeze-processor', { outputChannelCount: [2] });
 
       this.workletNode.port.onmessage = (event) => {
         if (event.data.type === 'ready') {

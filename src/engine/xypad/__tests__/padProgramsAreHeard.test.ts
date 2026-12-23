@@ -5,7 +5,7 @@
  * make the change its label promises along X and along Y, echoes and clouds must play on top of the
  * music at its full level, everything else in its place, and nothing may fall silent while music plays.
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { renderPads, padSlot, RATE, type Lane } from './padRig';
 import { drumLoop, lowpass, rmsDb, sine } from '@/test/audio/masterChainRig';
 import { PAD_PROGRAMS, type PadSlot } from '@/lib/xypad/padPrograms';
@@ -71,9 +71,13 @@ describe('every pad program', () => {
     }
   });
 
-  it('low pass takes the highs, high pass takes the lows, resonance rings', () => {
+  it('low pass takes the highs, high pass takes the lows, resonance does not jump in level', () => {
     expect(rmsDb(high(at('lowPass', 0, 0)), from)).toBeLessThan(rmsDb(high(at('lowPass', 1, 0)), from) - 5);
-    expect(rmsDb(at('lowPass', 0, 1), from)).toBeGreaterThan(rmsDb(at('lowPass', 0, 0), from) + 3);
+    // The peak is turned down as it grows (lift), so the top of Y is a colour and not a louder filter.
+    expect(Math.abs(rmsDb(at('lowPass', 0, 1), from) - rmsDb(at('lowPass', 0, 0), from))).toBeLessThan(4);
+    // And it is a resonance: the cutoff (80 Hz) grows against what lies an octave under it.
+    const grows = (hz: number): number => tone(at('lowPass', 0, 1), hz, TOUCH + 0.1, 4) - tone(at('lowPass', 0, 0), hz, TOUCH + 0.1, 4);
+    expect(grows(80) - grows(40)).toBeGreaterThan(6);
     expect(rmsDb(lowpass(at('highPass', 1, 0), 200), from)).toBeLessThan(rmsDb(lowpass(music, 200), from) - 40);
   });
 
@@ -93,7 +97,13 @@ describe('every pad program', () => {
   });
 
   it('crushes more with fewer bits, and dirt does not turn the music down', () => {
-    const crushed = (x: number): number => rmsDb(minus(at('bitCrusher', x, 1), music), from);
+    // Against the music through the program's own low pass (7 kHz, one Web Audio stage, Q 0.5 dB), so
+    // that what is measured is the crushing and not that filter's phase.
+    const w = (2 * Math.PI * 7000) / RATE, alpha = Math.sin(w) / (2 * Math.pow(10, 0.5 / 20)), a0 = 1 + alpha;
+    const b0 = (1 - Math.cos(w)) / 2 / a0, a1 = (-2 * Math.cos(w)) / a0, a2 = (1 - alpha) / a0;
+    const soft = new Float32Array(music.length);
+    for (let i = 2; i < music.length; i++) soft[i] = b0 * (music[i] + 2 * music[i - 1] + music[i - 2]) - a1 * soft[i - 1] - a2 * soft[i - 2];
+    const crushed = (x: number): number => rmsDb(minus(at('bitCrusher', x, 1), soft), from);
     expect(crushed(1)).toBeGreaterThan(crushed(0) + 3);
     for (const [x, y] of SPOTS) expect(rmsDb(at('tapeDirt', x, y), from)).toBeGreaterThan(rmsDb(music, from) - 5);
   });
@@ -141,11 +151,18 @@ describe('what plays on top of the music and what replaces it', () => {
     jobs.push(['half depth', [padSlot('dubEcho', 0.5)], [0.5, 0.5]]);
     jobs.push(['half filter', [padSlot('lowPass', 0.5)], [0, 0]]);
     await render(jobs, hit, 0.5, out);
-  }, 120_000);
+    // The dub echo takes its wow rate and its reverb from Math.random, so two echoes are never the same
+    // echo: 0.5 to 1 dB apart on this hit. Depth is measured on one echo, built twice from the same draws.
+    for (const [name, depth] of [['one echo', 1], ['one echo at half depth', 0.5], ['one echo again', 1]] as const) {
+      let seed = 1;
+      const dice = vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+      try { await render([[name, [padSlot('dubEcho', depth)], [0.5, 0.5]]], hit, 0.5, out); } finally { dice.mockRestore(); }
+    }
+  }, 180_000);
   const of = (name: string, x: number, y: number): Sound => out.get(key(name, x, y))!;
 
   it('says so in the table: echoes, reverb and cloud add, the rest replace', () => {
-    expect(PAD_PROGRAMS.filter((p) => p.adds).map((p) => p.id)).toEqual(['tapeEcho', 'dubEcho', 'springReverb', 'grainCloud']);
+    expect(PAD_PROGRAMS.filter((p) => p.adds).map((p) => p.id)).toEqual(['tapeEcho', 'dubEcho', 'springReverb', 'grainCloud', 'cloudsGranular', 'cloudsStretch', 'cloudsDelay', 'cloudsSpectral']);
   });
 
   it.each(adding)('%s keeps the music at full level, once, and plays on after it', (id) => {
@@ -173,7 +190,11 @@ describe('what plays on top of the music and what replaces it', () => {
   it('turns the echo down with Depth and not the music; a filter at half Depth lets half through', () => {
     expect(share(of('half depth', 0.5, 0.5))).toBeGreaterThan(0.85);
     const tail = (name: string): number => rmsDb(of(name, 0.5, 0.5), s(1.03), s(2.5));
-    expect(tail('dubEcho') - tail('half depth')).toBeCloseTo(6, 0);
+    console.log(`DEPTH two echoes ${(tail('dubEcho') - tail('half depth')).toFixed(2)} dB, one echo ${(tail('one echo') - tail('one echo at half depth')).toFixed(2)} dB,` +
+      ` the same echo twice ${(tail('one echo') - tail('one echo again')).toFixed(2)} dB, two echoes at one depth ${(tail('dubEcho') - tail('one echo')).toFixed(2)} dB`);
+    expect(tail('one echo') - tail('one echo again')).toBeCloseTo(0, 2);
+    // Half the depth is half the echo: 6.02 dB, within 0.05.
+    expect(tail('one echo') - tail('one echo at half depth')).toBeCloseTo(6.02, 1);
     expect(share(of('half filter', 0, 0))).toBeCloseTo(0.5, 1);
   });
 });

@@ -3,10 +3,15 @@
  *
  *   input -> dry -------------------------------------------> output
  *   input -> send -> slot 1 .. slot 4 -> limiter -> return --> output
+ *                    each slot's effect -> space (echo, reverb) -> limiter
  *
  * Down opens the send and closes the dry path; up does the reverse, and the return stays open for
- * TAIL seconds so echoes ring out, then closes: from then on the output is the input, sample for
- * sample. An off slot holds no node. The limiter sits on the pad's own path only.
+ * TAIL seconds so echoes ring out, fading over the last two, then is closed: from then on the output
+ * is the input, sample for sample. An off slot holds no node. The limiter sits on the pad's own path only.
+ *
+ * Space: one echo and one reverb shared by the slots. Each slot sends its effect only (never the
+ * music that passes it) by the amounts of its program, times the Space setting and shared out
+ * between the slots that are on. At Space 0 nothing reaches it.
  *
  * Mixing rule: a slot whose program `adds` lays its effect over all that reaches the slot; any other
  * slot replaces it. Depth is how much. So an echo behind a filter plays over the filtered music.
@@ -31,11 +36,22 @@ export interface XyPadDeps {
   /** `recordFeed` carries the target's sound ahead of the touch gate (the looper records it). */
   createSlotNode(program: PadProgram, recordFeed: AudioNode): Promise<PadSlotNode>;
   createLimiter(): { node: AudioNode; dispose(): void };
+  /** The shared echo (input 0) and reverb (input 1). Left out: the pad has no Space. */
+  createSpace?(): { node: AudioNode; setSeconds(seconds: number): void; dispose(): void };
   onError?(message: string): void;
 }
 
 export const PAD_FADE_SECONDS = 0.03;
+/** Letting go is slower than pressing: the effect fades, it is not switched off. */
+export const PAD_RELEASE_SECONDS = 0.1;
 export const PAD_TAIL_SECONDS = 6;
+const TAIL_FADE_SECONDS = 2;
+/** The echo repeats every dotted eighth; halved until it fits the echo's memory. */
+export function padEchoSeconds(bpm: number): number {
+  let seconds = 45 / (bpm > 0 ? bpm : 120);
+  while (seconds > 1) seconds /= 2;
+  return seconds;
+}
 
 interface Live {
   slot: PadSlot;
@@ -45,6 +61,8 @@ interface Live {
   outlet: GainNode;
   wet: GainNode;
   dry: GainNode;
+  echo: GainNode;
+  reverb: GainNode;
 }
 
 export class XyPadEngine {
@@ -54,6 +72,8 @@ export class XyPadEngine {
   private readonly send: GainNode;
   private readonly ret: GainNode;
   private readonly limiter: { node: AudioNode; dispose(): void };
+  private readonly spaceNode: ReturnType<NonNullable<XyPadDeps['createSpace']>> | null;
+  private space = 0; // the session sets it from the store
   private live: (Live | null)[] = [];
   /** Goes up on dispose, so a build that was waiting on a node drops it. */
   private generation = 0;
@@ -82,6 +102,9 @@ export class XyPadEngine {
     this.input.connect(this.dry).connect(this.output);
     this.input.connect(this.send);
     this.limiter.node.connect(this.ret).connect(this.output);
+    this.spaceNode = deps.createSpace?.() ?? null;
+    this.spaceNode?.node.connect(this.limiter.node);
+    this.spaceNode?.setSeconds(padEchoSeconds(this.bpm));
     this.wire();
   }
 
@@ -109,7 +132,13 @@ export class XyPadEngine {
         const node = await this.deps.createSlotNode(program, this.input);
         if (generation !== this.generation) { node.dispose(); return; }
         const { ctx } = this.deps;
-        const made: Live = { slot, program, node, inlet: ctx.createGain(), outlet: ctx.createGain(), wet: ctx.createGain(), dry: ctx.createGain() };
+        const made: Live = { slot, program, node, inlet: ctx.createGain(), outlet: ctx.createGain(), wet: ctx.createGain(), dry: ctx.createGain(),
+          echo: ctx.createGain(), reverb: ctx.createGain() };
+        made.echo.gain.value = made.reverb.gain.value = 0;
+        if (this.spaceNode) {
+          made.wet.connect(made.echo).connect(this.spaceNode.node, 0, 0);
+          made.wet.connect(made.reverb).connect(this.spaceNode.node, 0, 1);
+        }
         made.inlet.connect(made.dry).connect(made.outlet);
         connectAudio(made.inlet, node.input);
         connectAudio(node.output, made.wet);
@@ -162,6 +191,13 @@ export class XyPadEngine {
   setBpm(bpm: number): void {
     if (!(bpm > 0) || bpm === this.bpm) return;
     this.bpm = bpm;
+    this.spaceNode?.setSeconds(padEchoSeconds(bpm));
+    this.applyAll();
+  }
+
+  /** 0 = no echo or reverb behind the slots, 1 = all that the programs ask for. */
+  setSpace(space: number): void {
+    this.space = Math.min(1, Math.max(0, space));
     this.applyAll();
   }
 
@@ -171,12 +207,13 @@ export class XyPadEngine {
     if (!this.wetOpen) return;
     this.wetOpen = false;
     const now = this.deps.ctx.currentTime;
-    this.ramp(this.send.gain, 0, now);
-    this.ramp(this.dry.gain, 1, now);
+    this.ramp(this.send.gain, 0, now, PAD_RELEASE_SECONDS);
+    this.ramp(this.dry.gain, 1, now, PAD_RELEASE_SECONDS);
+    // An echo that never dies (full feedback) fades out; it is not cut.
     this.ret.gain.cancelScheduledValues(now);
     this.ret.gain.setValueAtTime(1, now);
-    this.ret.gain.setValueAtTime(1, now + PAD_TAIL_SECONDS);
-    this.ret.gain.linearRampToValueAtTime(0, now + PAD_TAIL_SECONDS + PAD_FADE_SECONDS);
+    this.ret.gain.setValueAtTime(1, now + PAD_TAIL_SECONDS - TAIL_FADE_SECONDS);
+    this.ret.gain.linearRampToValueAtTime(0, now + PAD_TAIL_SECONDS);
     this.applyAll();
   }
 
@@ -187,18 +224,19 @@ export class XyPadEngine {
     for (const live of this.live) if (live) this.drop(live);
     this.live = [];
     this.limiter.dispose();
+    this.spaceNode?.dispose();
     for (const node of [this.input, this.output, this.dry, this.send, this.ret]) node.disconnect();
   }
 
-  private ramp(param: AudioParam, to: number, now: number): void {
+  private ramp(param: AudioParam, to: number, now: number, seconds = PAD_FADE_SECONDS): void {
     param.cancelScheduledValues(now);
     param.setValueAtTime(param.value, now);
-    param.linearRampToValueAtTime(to, now + PAD_FADE_SECONDS);
+    param.linearRampToValueAtTime(to, now + seconds);
   }
 
   private drop(live: Live): void {
     try { live.node.dispose(); } catch { /* already gone */ }
-    for (const node of [live.inlet, live.outlet, live.wet, live.dry]) node.disconnect();
+    for (const node of [live.inlet, live.outlet, live.wet, live.dry, live.echo, live.reverb]) node.disconnect();
   }
 
   /** send -> every live slot in order -> limiter. */
@@ -215,12 +253,19 @@ export class XyPadEngine {
   }
 
   private applyAll(): void {
+    const now = this.deps.ctx.currentTime;
+    const share = this.space / Math.max(1, this.live.filter(Boolean).length);
     for (const live of this.live) {
       if (!live) continue;
       const depth = Math.min(1, Math.max(0, live.slot.depth));
       const values = padValues(live.program, live.slot.axes, this.x, this.y);
-      live.wet.gain.value = depth * (values.level ?? 1);
-      live.dry.gain.value = live.program.adds ? 1 : 1 - depth;
+      // Glided: the level follows the pad position, and a step in it is a click.
+      // Let go: a slot that hisses by itself steps aside, so the tail holds no noise.
+      const aside = !this.wetOpen && live.program.hiss;
+      live.wet.gain.setTargetAtTime(aside ? 0 : depth * (values.level ?? 1), now, aside ? 0.03 : 0.01);
+      live.dry.gain.setTargetAtTime(aside || live.program.adds ? 1 : 1 - depth, now, aside ? 0.03 : 0.01);
+      live.echo.gain.setTargetAtTime(share * (live.program.space?.[0] ?? 0), now, 0.02);
+      live.reverb.gain.setTargetAtTime(share * (live.program.space?.[1] ?? 0), now, 0.02);
       try {
         live.node.apply(values, this.bpm, this.wetOpen);
       } catch (error) {

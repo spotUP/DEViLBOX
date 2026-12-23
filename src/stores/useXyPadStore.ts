@@ -1,6 +1,6 @@
 /**
- * State of the X/Y effect pad: the four slots in playing order, the target, Hold, the pad key and
- * the saved sets. Slots, target, key and sets are kept between sessions; Hold and the touch are not.
+ * State of the X/Y effect pad: the four slots in playing order, Space, the target, Hold, the pad key and
+ * the saved sets. Slots, Space, target, key and sets are kept between sessions; Hold and the touch are not.
  * The sound follows this store through src/engine/xypad/padSession.ts.
  */
 import { create } from 'zustand';
@@ -10,7 +10,11 @@ import type { PadSlot } from '../lib/xypad/padPrograms';
 /** `master`, `channel:<index from 0>` or `deck:<A|B|C>`. */
 export type PadTarget = string;
 
-export interface PadSet { name: string; slots: PadSlot[] }
+/** `space` is missing in a set saved before the pad had Space: loading it leaves Space as it is. */
+export interface PadSet { name: string; slots: PadSlot[]; space?: number }
+
+/** Space of a new pad, 0..1. */
+export const DEFAULT_PAD_SPACE = 0.9;
 
 const slot = (program: string, on = true): PadSlot => ({ on, program, depth: 1, axes: 'normal' });
 
@@ -28,6 +32,8 @@ interface XyPadState {
   /** The bar is shown and the pad sits in the target's sound. */
   open: boolean;
   slots: PadSlot[];
+  /** 0..1: how much of the shared echo and reverb lies behind the slots. 0 is the bare effects. */
+  space: number;
   target: PadTarget;
   hold: boolean;
   padKey: string;
@@ -42,6 +48,7 @@ interface XyPadState {
   setOpen(open: boolean): void;
   setSlot(index: number, patch: Partial<PadSlot>): void;
   moveSlot(from: number, to: number): void;
+  setSpace(space: number): void;
   setTarget(target: PadTarget): void;
   setHold(hold: boolean): void;
   setPadKey(key: string): void;
@@ -62,6 +69,7 @@ export const useXyPadStore = create<XyPadState>()(
     (set, get) => ({
       open: false,
       slots: DEFAULT_PAD_SLOTS,
+      space: DEFAULT_PAD_SPACE,
       target: 'master',
       hold: false,
       padKey: DEFAULT_PAD_KEY,
@@ -78,6 +86,7 @@ export const useXyPadStore = create<XyPadState>()(
         slots.splice(to, 0, ...slots.splice(from, 1));
         set({ slots });
       },
+      setSpace: (space) => set({ space: Math.min(1, Math.max(0, space)) }),
       setTarget: (target) => set({ target, hold: false, touch: null, pressed: false }),
       // Hold off while nothing is pressed ends the effect; while pressed it plays on until let go.
       setHold: (hold) => set(hold || get().pressed ? { hold } : { hold, touch: null }),
@@ -87,12 +96,12 @@ export const useXyPadStore = create<XyPadState>()(
       saveSet: (name) => {
         const clean = name.trim();
         if (!clean) return;
-        const saved = { name: clean, slots: get().slots.map((s) => ({ ...s })) };
+        const saved = { name: clean, slots: get().slots.map((s) => ({ ...s })), space: get().space };
         set({ sets: [...get().sets.filter((s) => s.name !== clean), saved] });
       },
       loadSet: (name) => {
         const found = get().sets.find((s) => s.name === name);
-        if (found) set({ slots: found.slots.map((s) => ({ ...s })) });
+        if (found) set({ slots: found.slots.map((s) => ({ ...s })), space: found.space ?? get().space });
       },
       setLayer: (layer) => set(layer ? { layer } : { layer, pressed: false, touch: get().hold ? get().touch : null }),
       setError: (error) => set({ error }),
@@ -102,8 +111,16 @@ export const useXyPadStore = create<XyPadState>()(
     }),
     {
       name: 'devilbox-xypad-v1',
-      version: 1,
-      partialize: ({ slots, target, padKey, sets }) => ({ slots, target, padKey, sets }),
+      version: 2,
+      // Version 1 had Space 0.6 as its default: where it was left there it follows the new one.
+      migrate: (raw, version) => {
+        const saved = raw as Pick<XyPadState, 'slots' | 'space' | 'target' | 'padKey' | 'sets'>;
+        if (version >= 2) return saved;
+        const lift = <T extends { space?: number }>(s: T): T => (s.space === 0.6 ? { ...s, space: DEFAULT_PAD_SPACE } : s);
+        return { ...lift(saved), ...(saved.sets && { sets: saved.sets.map(lift) }) };
+      },
+      // Saved before Space existed: the key is missing and the default above stands.
+      partialize: ({ slots, space, target, padKey, sets }) => ({ slots, space, target, padKey, sets }),
     },
   ),
 );

@@ -295,7 +295,7 @@ export function applyEffectParametersDiff(
     case 'SpaceEcho':
       if (node instanceof SpaceEchoEffect) {
         if ('mode' in changed) node.setMode(Number(changed.mode));
-        if ('rate' in changed) node.setRate(Number(changed.rate));
+        if ('rate' in changed) node.setRate(Number(changed.rate), true);
         if ('intensity' in changed) node.setIntensity(Number(changed.intensity));
         if ('echoVolume' in changed) node.setEchoVolume(Number(changed.echoVolume));
         if ('reverbVolume' in changed) node.setReverbVolume(Number(changed.reverbVolume));
@@ -1297,7 +1297,7 @@ export function applyBpmSyncedParam(
         break;
       case 'SpaceEcho':
         if (paramKey === 'rate' && node instanceof SpaceEchoEffect) {
-          node.setRate(value);
+          node.setRate(value, true);
         }
         break;
       case 'SpaceyDelayer':

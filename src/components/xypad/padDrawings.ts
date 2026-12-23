@@ -230,12 +230,77 @@ const vocoder: PadDrawing = (g, w, h, v) => {
   }
 };
 
+/**
+ * Clouds, by playback mode. Granular: grains taken at Position along the recording (the faint line), as long
+ * as Size. Stretch: long overlapping pieces from Position, as far above or below the line as the pitch.
+ * Looping delay: one hit and its repeats. Spectral: frequency bands, a smooth hill that Texture breaks up.
+ */
+const clouds: PadDrawing = (g, w, h, v, p) => {
+  const mode = Number(p.parameters.playbackMode ?? 0);
+  const at = clamp(v.position ?? 0.5, 0, 1);
+  if (mode === 2) { repeats(g, w, h, 0.1 + at * 0.9, clamp(v.feedback ?? 0, 0, 0.95), 4); return; }
+  if (mode === 3) {
+    const rough = clamp(v.texture ?? 0.5, 0, 1);
+    const bands = 16;
+    const centre = 0.5 + 0.35 * ((v.pitch ?? 0) / top(p, 'pitch', 12));
+    for (let b = 0; b < bands; b++) {
+      const hill = Math.exp(-(((b + 0.5) / bands - centre) ** 2) / 0.05);
+      const level = clamp(hill * (1 - rough) + rough * scatter(b + 7) * (0.35 + 0.65 * hill), 0.04, 1);
+      g.fillRect((b / bands) * w + 0.5, h - level * h, w / bands - 1, level * h);
+    }
+    return;
+  }
+  const tall = Math.max(2, h * 0.12);
+  const long = Math.max(2, (mode === 1 ? 0.45 : 0.04 + 0.3 * clamp(v.size ?? 0.5, 0, 1)) * w);
+  const middle = h / 2 - ((v.pitch ?? 0) / top(p, 'pitch', 12)) * (h / 2 - tall * 1.5);
+  faded(g, 0.4, () => g.fillRect(0, h / 2 - 0.5, w, 1));
+  faded(g, 0.8, () => {
+    for (let n = 0; n < (mode === 1 ? 3 : 7); n++) {
+      const x = clamp(at * (w - long) + (scatter(n + 1) - 0.5) * w * 0.3, 0, w - long);
+      g.fillRect(x, clamp(middle + (scatter(n + 31) - 0.5) * tall * (mode === 1 ? 3 : 2) - tall / 2, 0, h - tall), long, tall);
+    }
+  });
+};
+
+/**
+ * Warps, by algorithm. Wave folder: a sine pushed past the top and folded back, more with Fold and Drive.
+ * Cross modulator: the sine times the internal oscillator, faster with its pitch, squarer with Timbre.
+ * Vocoder: the oscillator's harmonics under a voice hill that Formant moves. Frequency shifter: three
+ * partials moved by the same distance, with fainter copies further on for feedback.
+ */
+const warps: PadDrawing = (g, w, h, v, p) => {
+  const level1 = clamp(v.level1 ?? 0.5, 0, 1);
+  const timbre = clamp(v.timbre ?? 0.5, 0, 1);
+  const algorithm = Number(v.algorithm ?? p.parameters.algorithm ?? 0);
+  if (Number(p.parameters.frequencyShifter ?? 0) >= 1) {
+    const shift = (algorithm - 0.5) * 0.9;
+    floorLine(g, w, h);
+    for (let partial = 1; partial <= 3; partial++) {
+      const x = partial * 0.25;
+      faded(g, 0.3, () => spike(g, w, h, x * w, 0.5));
+      for (let pass = 0, level = 0.9; pass < 4 && level > 0.05; pass++, level *= level1) spike(g, w, h, clamp(x + shift * (pass + 1), 0, 1) * w, level);
+    }
+  } else if (algorithm < 0.2) {
+    wave(g, w, h, (u) => Math.sin((Math.PI / 2) * (0.6 + 4 * timbre) * (0.4 + 0.6 * level1) * Math.sin(TAU * 2 * u)));
+  } else if (algorithm < 0.7) {
+    const square = 1 + 6 * timbre;
+    wave(g, w, h, (u) => Math.sin(TAU * 2 * u) * (Math.tanh(square * Math.sin(TAU * (4 + 28 * level1) * u)) / Math.tanh(square)));
+  } else {
+    const spacing = 0.03 + 0.12 * level1;
+    floorLine(g, w, h);
+    for (let n = 1; n * spacing < 1; n++) {
+      const f = n * spacing;
+      spike(g, w, h, f * w, clamp(Math.exp(-((f - (0.2 + 0.6 * timbre)) ** 2) / 0.03) + 0.08, 0, 1));
+    }
+  }
+};
+
 /** Keyed by effect kind: the looper mode, or the id in the effect registry. */
 export const PAD_DRAWINGS: Record<string, PadDrawing> = {
   loop, tape,
   Filter: filter, BitCrusher: bitCrusher, RingMod: ringModulator, FrequencyShifter: frequencyShifter, TapeDegradation: tapeDirt,
   RETapeEcho: tapeEcho, SpaceEcho: dubEcho, SpringReverb: springReverb,
-  GranularFreeze: grainCloud, Vocoder: vocoder,
+  GranularFreeze: grainCloud, Vocoder: vocoder, Clouds: clouds, Warps: warps,
 };
 
 export const padDrawing = (program: PadProgram): PadDrawing | undefined => PAD_DRAWINGS[program.looper ?? program.effectType ?? ''];

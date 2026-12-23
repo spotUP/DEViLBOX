@@ -338,7 +338,7 @@ function useChannelProblem(target: string): string | null {
 }
 
 const OpenBar: React.FC = () => {
-  const { slots, target, hold, touch, layer, padKey, sets, error, setTarget, setHold, setLayer, saveSet, loadSet, setOpen, setError } = useXyPadStore();
+  const { slots, space, target, hold, touch, layer, padKey, sets, error, setTarget, setHold, setLayer, saveSet, loadSet, setOpen, setError, setSpace } = useXyPadStore();
   const channelCount = useMixerStore((s) => s.channels.length);
   const { down: keyDown, close } = usePadKey();
   const [setName, setSetName] = useState('');
@@ -372,6 +372,7 @@ const OpenBar: React.FC = () => {
         <Button size="sm" className="font-normal" disabled={!newName.trim()} onClick={() => { saveSet(newName); setSetName(newName.trim()); setNewName(''); }}>Save set</Button>
         <Button size="sm" variant={hold ? 'primary' : 'default'} aria-pressed={hold} className="font-normal" onClick={() => setHold(!hold)}>Hold</Button>
         <Button size="sm" className="font-normal" title="For touch screens: the same pad without the key" onClick={() => setLayer(true)}>Touch pad</Button>
+        <Knob size="xs" label="Space" unit="%" step={1} min={0} max={100} value={Math.round(space * 100)} onChange={(v) => setSpace(v / 100)} title="Echo and reverb behind the effects. 0 is the bare effects." />
         <span data-testid="pad-status" className="text-[11px] text-text-primary">{status}</span>
         {problem && <span role="status" data-testid="pad-problem" className="text-[11px] text-accent-warning">{problem}</span>}
         <span className="text-[10px] text-text-secondary">Hold {padKey} and move the pointer. Escape ends it, Hold included. Limiter after slot 4.</span>

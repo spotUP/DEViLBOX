@@ -92,6 +92,7 @@ async function open(makeDeps: (onError: (m: string) => void) => Promise<XyPadDep
     const pad = new XyPadEngine(deps);
     engine = pad;
     const state = useXyPadStore.getState();
+    pad.setSpace(state.space);
     await pad.setSlots(state.slots);
     const undo = await attachPad(state.target, pad);
     if (mine !== opening) { undo(); return; }
@@ -144,6 +145,7 @@ export function startPadSession(
     }
     if (!engine) return;
     if (state.slots !== prev.slots) void engine.setSlots(state.slots);
+    if (state.space !== prev.space) engine.setSpace(state.space);
     if (state.target !== prev.target) void retarget(state.target);
     // Hold lives in the store: with Hold on, letting go keeps the touch, so no release comes here.
     if (state.touch !== prev.touch) {
