@@ -33,6 +33,19 @@ describe('the jukebox loads a Sonix song with its instruments', () => {
     expect(mine.filter((n) => !got.has(n.toLowerCase()))).toEqual([]);
   });
 
+  // Opened with no instruments at all until 2026-12-23: only the song's own folder and its parent were looked in.
+  it.each([
+    ['sonix/scores/SLL/', 'never give up by sll.smus', 'instruments/vibes.instr'],
+    ['sonix/tiny/It Came From The Desert/', 'elmer.tiny', 'instruments/wt07.instr'],
+  ])('a song of the shared set %s%s finds the instruments it names at the root of the set', async (dir, name, one) => {
+    const file = `/data/songs/${dir}${name}`;
+    const bytes = new Uint8Array(readFileSync(join('public', file)));
+    const own = await gatherCompanions(name, directoryOfFile(file), bytes.buffer);
+    expect([...own.keys()]).toContain(one);
+    expect(own.size).toBeLessThan(40); // the names of this song, not the 800 files of the folder
+    for (const [key, data] of own) expect(new Uint8Array(data)).toEqual(new Uint8Array(readFileSync(join('public/data/songs/sonix', key))));
+  });
+
   it('the panel resolves against the song file directory and a failed load is a toast', () => {
     const src = readFileSync('src/components/jukebox/JukeboxPanel.tsx', 'utf8');
     // Since U2.5 (333e95e73) the panel hands openSong a url source and

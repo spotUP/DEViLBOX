@@ -2631,17 +2631,20 @@ export async function tryRouteFormat(
       },
       'RiffRaffParser', { injectUADE: true });
   }
-  if (matchesExt(filename, ['hd'])) {
-    const wtCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['hd']) };
+  if (matchesExt(filename, ['hd', 'nru'])) {
     // Howie Davies: read-only time-aligned grid (howieDaviesGrid.ts); UADE keeps playing the module
     const { isHowieDaviesFormat, parseHowieDaviesFile } =
       await import('@lib/import/formats/HowieDaviesParser');
-    return withNativeThenUADE('howieDavies', wtCtx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => {
-        if (isHowieDaviesFormat(buf)) return parseHowieDaviesFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
-        return null;
-      },
-      'HowieDaviesParser', { injectUADE: true });
+    // A .nru that is no NoiseRunner module (those returned above) can be a Howie Davies rip: noiserunner/howiedavies.nru
+    if (matchesExt(filename, ['hd']) || isHowieDaviesFormat(buffer)) {
+      const wtCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName.replace(/\.nru$/i, '.hd'), ['hd']) };
+      return withNativeThenUADE('howieDavies', wtCtx,
+        (buf: Uint8Array | ArrayBuffer, name: string) => {
+          if (isHowieDaviesFormat(buf)) return parseHowieDaviesFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name);
+          return null;
+        },
+        'HowieDaviesParser', { injectUADE: true });
+    }
   }
   // Beathoven Synthesizer: the BeathovenSynthesizer eagleplayer plays it on
   // the Musashi host (EaglePlayerEngine); the grid as before.

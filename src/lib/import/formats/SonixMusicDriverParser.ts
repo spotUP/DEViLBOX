@@ -897,6 +897,19 @@ function readTinyInstrumentNames(buf: Uint8Array, tableEnd: number): string[] {
   return names.slice(0, lastNamed + 1);
 }
 
+/** The instrument table ends where the first voice stream begins (smallest valid pointer). */
+function tinyTableEnd(buf: Uint8Array): number {
+  return [48, 52, 56, 60].map((at) => u32BE(buf, at))
+    .filter((p) => p > 0x40 && p <= buf.length)
+    .reduce((min, p) => Math.min(min, p), buf.length);
+}
+
+/** The instrument files a TINY module opens, by name; empty for any other file. */
+export function sonixTinyInstrumentFiles(buf: Uint8Array): string[] {
+  if (!isTinyFormat(buf)) return [];
+  return [...new Set(readTinyInstrumentNames(buf, tinyTableEnd(buf)).filter((n) => !/^Sample \d+$/.test(n)))];
+}
+
 /** Scan a TINY voice stream from ptr, returning its byte length up to and
  *  including the terminating 0xFFFF word (falls back to file end). */
 function tinyStreamLength(buf: Uint8Array, ptr: number): number {
@@ -952,11 +965,7 @@ function parseTinyBinary(
   }
 
   // Instruments named from the 0x40 table; ensure at least the used registers.
-  // The table ends where the first voice stream begins (smallest valid pointer).
-  const tableEnd = ptrs
-    .filter((p) => p > 0x40 && p <= fileSize)
-    .reduce((min, p) => Math.min(min, p), fileSize);
-  const tableNames = readTinyInstrumentNames(buf, tableEnd);
+  const tableNames = readTinyInstrumentNames(buf, tinyTableEnd(buf));
   let maxRegister = 0;
   for (const cells of channelFlat) {
     for (const cell of cells) {

@@ -18,6 +18,7 @@
 import { expectedCompanionNames, resolveCompanions, type CompanionListing } from './companionResolver';
 import { sunTronicCompanionPaths } from './formats/SunTronicV13';
 import { detectFormatFromContent } from './FormatRegistry';
+import { smusInstrumentNames } from './formats/IffSmusDetect';
 import { zoundMonitorUsesSample } from './formats/ZoundMonitorParser';
 import { listServerDirectory, readServerFile, readStaticFile } from '@/lib/serverFS';
 
@@ -100,6 +101,24 @@ export async function gatherCompanions(
     if (song && !zoundMonitorUsesSample(song, key)) continue;
     const buf = await io.read(base + (resolved.sources[key] ?? key));
     if (buf) companions.set(key, buf);
+  }
+  // Modland's Sonix songs (scores/<author>/<song>.smus, tiny/<game>/<song>.tiny) share one instruments/ folder at the root
+  // of the set, lower-case names. It holds 800 files, so read the ones the song names; a sampled one keeps its waveform in a .ss beside it.
+  if (companions.size === 0 && moduleBytes) {
+    const root = base.replace(/(?:[^/]+\/){2}$/, '');
+    const bytes = new Uint8Array(moduleBytes);
+    const names = /\.tiny$|^tiny\./i.test(filename)
+      ? (await import('./formats/SonixMusicDriverParser')).sonixTinyInstrumentFiles(bytes)
+      : smusInstrumentNames(bytes);
+    for (const name of names) {
+      const file = `instruments/${name.toLowerCase()}`;
+      const instr = await io.read(`${root}${file}.instr`);
+      if (!instr) continue;
+      companions.set(`${file}.instr`, instr);
+      const sampled = new TextDecoder('latin1').decode(new Uint8Array(instr, 0, Math.min(12, instr.byteLength))) === 'SampledSound';
+      const wave = sampled ? await io.read(`${root}${file}.ss`) : null;
+      if (wave) companions.set(`${file}.ss`, wave);
+    }
   }
   return companions;
 }

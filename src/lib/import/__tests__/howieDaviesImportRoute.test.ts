@@ -67,4 +67,11 @@ describe('howie davies import route', () => {
     expect([0, 1, 2, 3].map((v) => playedNotes(song, v).slice(0, 3))).toEqual([[18, 18, 18], [18, 18, 18], [37, 33, 26], [25, 48, 30]]);
     expectCarriers(layout, raw);
   });
+
+  // Opened as an empty scope-view song until 2026-12-23: the .nru route only knew NoiseRunner, the bytes are H.DAVIES.
+  it('a Howie Davies module named .nru opens with its notes', async () => {
+    const { song, raw, layout } = await load('public/data/songs/noiserunner/howiedavies.nru');
+    expect([0, 1, 2, 3].map((v) => playedNotes(song, v).length).every((n) => n > 0)).toBe(true);
+    expectCarriers(layout, raw);
+  });
 });
