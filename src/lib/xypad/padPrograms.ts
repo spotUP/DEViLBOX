@@ -13,7 +13,7 @@ export const PAD_GROUPS: { id: PadGroup; label: string }[] = [
 ];
 
 export interface PadAxis {
-  /** Effect parameter key, `wet` (0-100) for the effect's own mix, or a looper field. */
+  /** Effect parameter key, `wet` (0-100) for the effect's own mix, `level` (0-1) for its loudness in the slot, or a looper field. */
   param: string;
   label: string;
   min: number;
@@ -22,6 +22,8 @@ export interface PadAxis {
   unit?: string;
   /** Lengths in beats to step through in place of min..max. */
   beats?: readonly number[];
+  /** Decibels added to the slot at the top of this axis, for an effect that gets quieter along it. */
+  lift?: number;
 }
 
 export interface PadProgram {
@@ -32,6 +34,8 @@ export interface PadProgram {
   looper?: 'loop' | 'tape';
   /** Id in the effect registry. */
   effectType?: string;
+  /** The effect plays on top of the music (an echo); not set: in its place (a filter). Its own output must hold no dry sound. */
+  adds?: true;
   /** Laid over the effect's default parameters (looper: fixed looper fields). */
   parameters: Record<string, number | string>;
   x: PadAxis;
@@ -65,31 +69,34 @@ export const PAD_PROGRAMS: PadProgram[] = [
   { id: 'highPass', label: 'High pass filter', group: 'filter', effectType: 'Filter', parameters: { type: 'highpass', rolloff: -24 },
     x: { param: 'frequency', label: 'Cutoff', min: 40, max: 8000, curve: 'exp', unit: 'Hz' },
     y: { param: 'Q', label: 'Resonance', min: 0.7, max: 12 } },
+  // Not below 4 bits or fully wet: rounding would turn quiet music into silence.
   { id: 'bitCrusher', label: 'Bit crusher', group: 'filter', effectType: 'BitCrusher', parameters: {},
-    x: { param: 'bits', label: 'Bits', min: 16, max: 2 },
-    y: { param: 'wet', label: 'Mix', min: 30, max: 100, unit: '%' } },
+    x: { param: 'bits', label: 'Bits', min: 16, max: 4 },
+    y: { param: 'wet', label: 'Mix', min: 30, max: 90, unit: '%' } },
   { id: 'ringModulator', label: 'Ring modulator', group: 'filter', effectType: 'RingMod', parameters: {},
     x: { param: 'frequency', label: 'Frequency', min: 40, max: 4000, curve: 'exp', unit: 'Hz' },
     y: { param: 'mix', label: 'Mix', min: 0, max: 100, unit: '%' } },
   { id: 'tapeDirt', label: 'Tape dirt', group: 'filter', effectType: 'TapeDegradation', parameters: {},
     x: { param: 'wow', label: 'Wow', min: 0, max: 100, unit: '%' },
-    y: { param: 'saturation', label: 'Saturation', min: 0, max: 100, unit: '%' } },
+    y: { param: 'saturation', label: 'Saturation', min: 0, max: 100, unit: '%', lift: 12 } },
   { id: 'frequencyShifter', label: 'Frequency shifter', group: 'filter', effectType: 'FrequencyShifter', parameters: {},
     x: { param: 'frequency', label: 'Shift', min: -500, max: 500, unit: 'Hz' },
     y: { param: 'wet', label: 'Mix', min: 0, max: 100, unit: '%' } },
 
-  { id: 'tapeEcho', label: 'Tape echo', group: 'echo', effectType: 'RETapeEcho', parameters: {},
+  // Feedback stops at 0.68 (reTapeEchoIntensity(1) of the dub bus): above it the echo howls louder than the music.
+  { id: 'tapeEcho', label: 'Tape echo', group: 'echo', effectType: 'RETapeEcho', adds: true, parameters: {},
     x: { param: 'repeatRate', label: 'Repeat rate', min: 0, max: 1 },
-    y: { param: 'intensity', label: 'Feedback', min: 0, max: 1 } },
-  { id: 'dubEcho', label: 'Dub echo', group: 'echo', effectType: 'SpaceEcho', parameters: {},
+    y: { param: 'intensity', label: 'Feedback', min: 0, max: 0.68 } },
+  { id: 'dubEcho', label: 'Dub echo', group: 'echo', effectType: 'SpaceEcho', adds: true, parameters: {},
     x: { param: 'rate', label: 'Delay time', min: 50, max: 800, unit: 'ms' },
     y: { param: 'intensity', label: 'Feedback', min: 0, max: 1 } },
-  { id: 'springReverb', label: 'Spring reverb', group: 'echo', effectType: 'SpringReverb', parameters: {},
+  { id: 'springReverb', label: 'Spring reverb', group: 'echo', effectType: 'SpringReverb', adds: true, parameters: { mix: 1 },
     x: { param: 'decay', label: 'Decay', min: 0.1, max: 1 },
-    y: { param: 'mix', label: 'Mix', min: 0, max: 1 } },
+    y: { param: 'level', label: 'Mix', min: 0, max: 1 } },
 
-  { id: 'grainCloud', label: 'Grain cloud', group: 'cloud', effectType: 'GranularFreeze', parameters: {},
-    x: { param: 'grainSize', label: 'Grain size', min: 20, max: 400, unit: 'ms' },
+  // Freeze 2 takes grains of the live sound; scatter and spray reach the whole half second it keeps.
+  { id: 'grainCloud', label: 'Grain cloud', group: 'cloud', effectType: 'GranularFreeze', adds: true, parameters: { freeze: 2, density: 20, scatter: 50, spray: 100 },
+    x: { param: 'grainSize', label: 'Grain size', min: 50, max: 250, unit: 'ms' },
     y: { param: 'pitch', label: 'Pitch', min: -12, max: 12, unit: 'st' } },
   { id: 'vocoder', label: 'Vocoder', group: 'cloud', effectType: 'Vocoder', parameters: { source: 'self' },
     x: { param: 'carrierFreq', label: 'Carrier', min: 55, max: 440, curve: 'exp', unit: 'Hz' },
@@ -131,7 +138,9 @@ export function axisValue(axis: PadAxis, t: number): number {
 export function padValues(program: PadProgram, axes: PadAxes, x: number, y: number): Record<string, number> {
   const fx = axes === 'swap' ? y : axes === 'flipX' || axes === 'flipBoth' ? 1 - x : x;
   const fy = axes === 'swap' ? x : axes === 'flipY' || axes === 'flipBoth' ? 1 - y : y;
-  return { [program.x.param]: axisValue(program.x, fx), [program.y.param]: axisValue(program.y, fy) };
+  const values = { [program.x.param]: axisValue(program.x, fx), [program.y.param]: axisValue(program.y, fy) };
+  if (program.y.lift) values.level = Math.pow(10, (program.y.lift * clamp01(fy)) / 20);
+  return values;
 }
 
 export function formatAxis(axis: PadAxis, value: number): string {

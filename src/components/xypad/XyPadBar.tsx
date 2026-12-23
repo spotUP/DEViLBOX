@@ -1,12 +1,13 @@
 /**
  * The X/Y effect pad's bar: four slots in series, Hold, target and saved sets, under the tracker,
- * the clip launcher and the DJ view. While the pad key is held (or "Touch pad" is on) a clear layer
- * over the whole window is the pad: left to right is X, bottom to top is Y.
+ * the clip launcher and the DJ view. While the pad key is held (or "Touch pad" is on) a layer over
+ * the whole window is the pad: left to right is X, bottom to top is Y. It dims the view and shows,
+ * as pictures (padDrawings.ts), what every switched-on slot does at each place.
  * State is useXyPadStore; the sound follows it in src/engine/xypad/padSession.ts.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GripVertical, X } from 'lucide-react';
+import { GripVertical, Lock, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
@@ -17,7 +18,8 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
 import { startPadSession } from '@/engine/xypad/padSession';
-import { PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, getPadProgram, padReadout, padZoneText, type PadAxes, type PadSlot } from '@/lib/xypad/padPrograms';
+import { PAD_AXES, PAD_GROUPS, PAD_PROGRAMS, formatAxis, getPadProgram, padReadout, padValues, type PadAxes, type PadSlot } from '@/lib/xypad/padPrograms';
+import { PAD_SLOT_COLOURS, drawPadField, drawPadProgram, type FieldSlot } from './padDrawings';
 
 const SELECT_CLASS = 'h-6 bg-dark-bgTertiary text-text-primary text-[11px] border border-dark-borderLight rounded hover:bg-dark-bgHover';
 const INPUT_CLASS = 'h-6 w-28 px-1.5 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] focus:outline-none focus:ring-1 focus:ring-accent-primary';
@@ -105,49 +107,119 @@ function usePadKey(): { down: boolean; close: () => void } {
   return { down, close };
 }
 
-const ZONES = 4;
-const ZONE_LABEL = 'absolute rounded border bg-dark-bgSecondary px-2 py-1 text-[11px]';
+const LENS_WIDTH = 224;
+const LENS_GLYPH = 40;
+const LENS_GAP = 16;
+/** Canvas pixels per CSS pixel: sharp on a dense screen, never more than twice the work. */
+const pixelRatio = (): number => Math.min(2, window.devicePixelRatio || 1);
 
-/** Four columns and four rows over the window, each saying what every switched-on slot does there. */
-const PadZones: React.FC<{ slots: { slot: PadSlot; index: number }[]; at: { x: number; y: number } | null }> = ({ slots, at }) => {
-  const label = (along: 'x' | 'y', zone: number): React.ReactNode => slots.map(({ slot, index }) => (
-    <div key={index}>
-      <span className="text-text-secondary">{index + 1} {getPadProgram(slot.program)?.label}: </span>{padZoneText(slot, along, (zone + 0.5) / ZONES)}
-    </div>
-  ));
-  const border = (t: number | undefined, zone: number): string =>
-    t !== undefined && Math.min(ZONES - 1, Math.floor(t * ZONES)) === zone ? 'border-accent-primary' : 'border-dark-borderLight';
-  return (
-    <div data-testid="pad-zones" className="absolute inset-0 bg-dark-bg/50 pointer-events-none">
-      {Array.from({ length: ZONES }, (_, zone) => (
-        <React.Fragment key={zone}>
-          <div className="absolute top-0 bottom-0 border-r border-dark-borderLight" style={{ left: `${(zone * 100) / ZONES}%`, width: `${100 / ZONES}%` }}>
-            <div data-testid={`pad-column-${zone}`} className={`${ZONE_LABEL} ${border(at?.x, zone)} bottom-2 left-1/2 -translate-x-1/2 w-max max-w-[95%]`}>{label('x', zone)}</div>
-          </div>
-          <div className="absolute left-0 right-0 border-t border-dark-borderLight" style={{ bottom: `${(zone * 100) / ZONES}%`, height: `${100 / ZONES}%` }}>
-            <div data-testid={`pad-row-${zone}`} className={`${ZONE_LABEL} ${border(at?.y, zone)} top-2 left-2 max-w-[45%]`}>{label('y', zone)}</div>
-          </div>
-        </React.Fragment>
-      ))}
-    </div>
-  );
-};
+/** A canvas of a CSS size, ready to draw in CSS pixels. Null where there is no canvas (tests). */
+function sizedContext(canvas: HTMLCanvasElement | null, width: number, height: number): CanvasRenderingContext2D | null {
+  const g = canvas?.getContext('2d') ?? null;
+  if (!canvas || !g) return null;
+  const ratio = pixelRatio();
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return g;
+}
 
-/** The layer over the whole window while the pad is on. Takes all pointer input. */
+/** The switched-on slots with their programs and their colours as the canvas needs them (resolved from the theme). */
+function fieldSlots(slots: PadSlot[], probe: HTMLElement): (FieldSlot & { index: number })[] {
+  return slots.flatMap((slot, index) => {
+    const program = getPadProgram(slot.program);
+    if (!slot.on || !program) return [];
+    probe.style.color = PAD_SLOT_COLOURS[index % PAD_SLOT_COLOURS.length];
+    return [{ slot, program, index, colour: getComputedStyle(probe).color }];
+  });
+}
+
+/**
+ * The layer over the whole window while the pad is on. Takes all pointer input.
+ * The field of pictures is drawn once per slot or window change; a pointer move only moves the
+ * cross and the lens and redraws the lens, once per frame, without a React render.
+ */
 const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, onClose }) => {
-  const { slots, touch, hold, target, padKey, touchAt, letGo, setHold } = useXyPadStore();
+  const slots = useXyPadStore((s) => s.slots);
+  const hold = useXyPadStore((s) => s.hold);
+  const { touchAt, letGo, setHold } = useXyPadStore.getState();
   const pressed = useRef(false);
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const field = useRef<HTMLCanvasElement>(null);
+  const lens = useRef<HTMLDivElement>(null);
+  const lensCanvas = useRef<HTMLCanvasElement>(null);
+  const lineX = useRef<HTMLDivElement>(null);
+  const lineY = useRef<HTMLDivElement>(null);
+  const values = useRef<(HTMLSpanElement | null)[]>([]);
+  const onSlots = slots.map((slot, index) => ({ slot, index })).filter(({ slot }) => slot.on && getPadProgram(slot.program));
+  const lane = LENS_GLYPH + LENS_GAP;
+  const lensHeight = Math.max(1, onSlots.length) * lane;
+
   const steer = (e: React.PointerEvent) => { const p = padPosition(e.clientX, e.clientY); touchAt(p.x, p.y); };
   const release = () => { if (pressed.current) { pressed.current = false; letGo(); } };
-  const onSlots = slots.map((slot, index) => ({ slot, index })).filter(({ slot }) => slot.on);
-  const at = touch ?? { x: 0.5, y: 0.5 };
-  const left = `${at.x * 100}%`;
-  const top = `${(1 - at.y) * 100}%`;
+
+  useEffect(() => {
+    const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const probe = lens.current;
+    if (!probe) return;
+    const drawn = fieldSlots(slots, probe);
+    const fieldPen = sizedContext(field.current, size.w, size.h);
+    if (fieldPen) drawPadField(fieldPen, size.w, size.h, drawn);
+    const lensPen = sizedContext(lensCanvas.current, LENS_WIDTH, lensHeight);
+    if (lensPen) lensPen.lineWidth = 1.75;
+
+    const paint = () => {
+      const at = useXyPadStore.getState().touch;
+      const show = at ? '' : 'none';
+      probe.style.display = show;
+      if (lineX.current) lineX.current.style.display = show;
+      if (lineY.current) lineY.current.style.display = show;
+      if (!at) return;
+      const px = at.x * size.w;
+      const py = (1 - at.y) * size.h;
+      if (lineX.current) lineX.current.style.transform = `translate3d(${px}px,0,0)`;
+      if (lineY.current) lineY.current.style.transform = `translate3d(0,${py}px,0)`;
+      // Beside and above the pointer, so a finger does not cover it; the other side near an edge.
+      const left = Math.min(Math.max(4, at.x > 0.6 ? px - LENS_WIDTH - 28 : px + 20), Math.max(4, size.w - LENS_WIDTH - 12));
+      const top = Math.max(4, at.y > 0.6 ? py + 20 : py - lensHeight - 28);
+      probe.style.transform = `translate3d(${left}px,${top}px,0)`;
+      lensPen?.clearRect(0, 0, LENS_WIDTH, lensHeight);
+      drawn.forEach(({ slot, program, colour }, i) => {
+        const v = padValues(program, slot.axes, at.x, at.y);
+        const text = `${formatAxis(program.x, v[program.x.param])}  ${formatAxis(program.y, v[program.y.param])}`;
+        const span = values.current[i];
+        if (span && span.textContent !== text) span.textContent = text;
+        if (!lensPen) return;
+        lensPen.save();
+        lensPen.translate(0, i * lane);
+        lensPen.fillStyle = colour;
+        lensPen.strokeStyle = colour;
+        lensPen.fillRect(0, 0, 3, LENS_GLYPH);
+        lensPen.translate(9, 0);
+        drawPadProgram(lensPen, program, slot.axes, at.x, at.y, LENS_WIDTH - 9, LENS_GLYPH);
+        lensPen.restore();
+      });
+    };
+
+    let frame = 0;
+    paint();
+    const unsubscribe = useXyPadStore.subscribe((now, before) => {
+      if (now.touch !== before.touch && !frame) frame = requestAnimationFrame(() => { frame = 0; paint(); });
+    });
+    return () => { unsubscribe(); cancelAnimationFrame(frame); };
+  }, [slots, size, lensHeight, lane]);
+
+  const line = `absolute top-0 left-0 pointer-events-none ${hold ? 'bg-accent-warning' : 'bg-accent-primary'}`;
   return createPortal(
     <div
       data-testid="pad-layer"
       aria-label="Effect pad"
-      className="fixed inset-0 z-[9999] touch-none select-none cursor-crosshair font-sans text-text-primary"
+      className="fixed inset-0 z-[9999] touch-none select-none cursor-crosshair font-sans text-text-primary bg-dark-bg/85"
       onContextMenu={(e) => e.preventDefault()}
       onPointerMove={(e) => { if (byKey || pressed.current) steer(e); }}
       onPointerDown={(e) => {
@@ -159,34 +231,37 @@ const PadLayer: React.FC<{ byKey: boolean; onClose: () => void }> = ({ byKey, on
       onPointerUp={release}
       onPointerCancel={release}
     >
-      {onSlots.length > 0 && <PadZones slots={onSlots} at={touch} />}
-      {touch && (
-        <>
-          <div className="absolute top-0 bottom-0 w-px bg-accent-primary pointer-events-none" style={{ left }} />
-          <div className="absolute left-0 right-0 h-px bg-accent-primary pointer-events-none" style={{ top }} />
-        </>
-      )}
-      <div className={`absolute inset-0 border-2 pointer-events-none ${hold ? 'border-accent-warning' : 'border-accent-primary'}`} />
-      {touch && (
-        <div
-          data-testid="pad-readout"
-          className="absolute pointer-events-none rounded border border-dark-borderLight bg-dark-bgSecondary px-2 py-1 shadow-lg whitespace-nowrap text-[11px]"
-          // Stays inside the window: flips to the other side of the pointer near the right and bottom edges.
-          style={{ left, top, transform: `translate(${at.x > 0.6 ? 'calc(-100% - 16px)' : '16px'}, ${at.y < 0.4 ? 'calc(-100% - 16px)' : '16px'})` }}
-        >
-          <div className="text-text-secondary">{targetLabel(target)}{hold ? ', Hold on' : ''}</div>
-          {onSlots.length === 0 && <div>Nothing switched on</div>}
-          {onSlots.map(({ slot, index }) => (
-            <div key={index}>
-              <span className="text-text-secondary">{index + 1} </span>{getPadProgram(slot.program)?.label}: <span className="font-mono">{padReadout(slot, at.x, at.y)}</span>
-            </div>
+      <canvas ref={field} data-testid="pad-field" aria-hidden className="absolute inset-0 w-full h-full pointer-events-none" />
+      <div ref={lineX} className={`${line} bottom-0 w-px`} />
+      <div ref={lineY} className={`${line} right-0 h-px`} />
+      {/* Hold is the frame: thick and in the warning colour, with a lock on the lens. */}
+      <div className={`absolute inset-0 pointer-events-none ${hold ? 'border-4 border-accent-warning' : 'border-2 border-accent-primary'}`} />
+      <div
+        ref={lens}
+        data-testid="pad-readout"
+        className={`absolute top-0 left-0 pointer-events-none rounded border bg-dark-bgSecondary p-2 shadow-lg ${hold ? 'border-accent-warning' : 'border-dark-borderLight'}`}
+      >
+        <div className="relative" style={{ width: LENS_WIDTH, height: lensHeight }}>
+          <canvas ref={lensCanvas} aria-hidden className="absolute inset-0 w-full h-full" />
+          {onSlots.map(({ index }, i) => (
+            <span
+              key={index}
+              ref={(el) => { values.current[i] = el; }}
+              data-testid={`pad-lens-value-${index}`}
+              className="absolute left-[9px] right-0 font-mono text-[10px] leading-[12px] text-text-primary whitespace-nowrap overflow-hidden"
+              style={{ top: i * lane + LENS_GLYPH + 1 }}
+            />
           ))}
         </div>
-      )}
-      <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded border border-dark-borderLight bg-dark-bgSecondary px-2 py-1 text-[11px]" onPointerDown={(e) => e.stopPropagation()}>
-        <span>{byKey ? `Pad on. Click to switch Hold. Let go of ${padKey} to end, or press Escape.` : 'Pad on. Press and drag. Escape ends it.'}</span>
-        {!byKey && <Button size="sm" variant={hold ? 'primary' : 'default'} aria-pressed={hold} className="font-normal" onClick={() => setHold(!hold)}>Hold</Button>}
-        <Button size="sm" className="font-normal" onClick={onClose}>Close pad</Button>
+        {hold && (
+          <div data-testid="pad-hold-mark" className="absolute -top-2.5 -right-2.5 rounded bg-accent-warning text-text-inverse p-0.5">
+            <Lock size={12} />
+          </div>
+        )}
+      </div>
+      <div className="absolute top-2 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded border border-dark-borderLight bg-dark-bgSecondary px-2 py-1" onPointerDown={(e) => e.stopPropagation()}>
+        <Button size="sm" variant={hold ? 'primary' : 'default'} aria-pressed={hold} className="font-normal" icon={<Lock size={12} />} onClick={() => setHold(!hold)}>Hold</Button>
+        <Button size="sm" className="font-normal" title="Escape closes the pad too" onClick={onClose}>Close pad</Button>
       </div>
     </div>,
     document.body,
@@ -222,6 +297,8 @@ const Slot: React.FC<{ index: number }> = ({ index }) => {
         >
           <GripVertical size={14} />
         </Button>
+        {/* The slot's colour on the pad; an empty box while the slot is off. */}
+        <span aria-hidden data-testid={`pad-slot-mark-${index}`} className="w-2 h-3 rounded-sm shrink-0 border border-dark-borderLight" style={slot.on ? { background: PAD_SLOT_COLOURS[index % PAD_SLOT_COLOURS.length], borderColor: 'transparent' } : undefined} />
         <span className="text-[10px] text-text-secondary">{number}</span>
         <Toggle label={`Slot ${number} on`} hideLabel size="sm" value={slot.on} onChange={(on) => setSlot(index, { on })} />
         <CustomSelect value={slot.program} onChange={(program) => setSlot(index, { program })} options={PROGRAM_OPTIONS} title={`Slot ${number} effect`} className={`${SELECT_CLASS} flex-1 min-w-0`} />

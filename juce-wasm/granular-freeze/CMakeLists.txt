@@ -26,7 +26,8 @@ target_link_options(GranularFreezeWASM PRIVATE
     "SHELL:-s EXPORT_ES6=0"
     "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME='createGranularFreezeModule'"
-    "SHELL:-s ALLOW_MEMORY_GROWTH=0"
+    # All instances share one module and each holds 1.5 MB of capture: a fixed 4 MB stopped the third.
+    "SHELL:-s ALLOW_MEMORY_GROWTH=1"
     "SHELL:-s INITIAL_MEMORY=4194304"
     "SHELL:-s ENVIRONMENT='web,worker'"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','setValue','getValue']"

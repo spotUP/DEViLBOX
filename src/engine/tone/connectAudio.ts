@@ -39,7 +39,9 @@ export function connectAudio(src: unknown, dst: unknown): void {
     const dstNative = getNativeAudioNode(dst as never);
     srcOut().connect((dstNative ?? dst) as AudioNode);
   } else {
-    const srcNative = getNativeAudioNode(src as never);
+    // From the output: getNativeAudioNode looks at `.input` first, and joining a Tone effect's input
+    // to the next node plays the music past the effect.
+    const srcNative = getNativeAudioNode(((src as { output?: unknown }).output ?? src) as never);
     if (srcNative) srcNative.connect(dstIn());
     else (src as Tone.ToneAudioNode).connect(dstIn() as unknown as Tone.InputNode);
   }

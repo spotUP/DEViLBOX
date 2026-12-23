@@ -6,9 +6,11 @@
  *   records: the pad feeds it the target's sound ahead of the touch gate, so the last beat is there
  *   the moment the pad is touched. With input 1 open it records input 0.
  *   mode 'loop': the last `seconds` before the touch, over and over, forward or backward, at `speed`.
- *                Loop roll, stutter, reverse, half speed.
+ *                Loop roll, stutter, reverse. Touched before that much is recorded, it plays the input
+ *                and records on until it is. When the slice is a gap between hits it takes the last
+ *                slice that is not, whole slices back, so it never repeats silence while music plays.
  *   mode 'tape': the live input read by a head that slows from full speed to `speed` in `glide` seconds.
- *                Tape stop.
+ *                Tape stop, half speed.
  *   Off, it passes its input through untouched. In and out are 5 ms crossfades.
  *
  * xy-pad-limiter: a ceiling for the pad's wet path. Instant attack, so no sample leaves above the
@@ -23,6 +25,10 @@ class XyBeatLooper extends AudioWorkletProcessor {
     super();
     this.ring = [new Float32Array(RING), new Float32Array(RING)];
     this.w = 0;
+    this.filled = 0; // samples recorded since the last second of silence, up to the ring's length
+    this.quiet = 0;  // silent samples in a row
+    this.asked = 0;  // loop: the length asked for last
+    this.looping = false; // a slice is chosen and plays; the recording stands still
     this.on = false;
     this.mode = 'loop';
     this.len = Math.round(sampleRate / 2);
@@ -30,7 +36,7 @@ class XyBeatLooper extends AudioWorkletProcessor {
     this.speed = 1;
     this.glide = 0;
     this.rate = 1;   // tape: speed of the read head now
-    this.anchor = 0; // loop: the slice ends here
+    this.anchor = 0; // loop: the slice ends here, counted back from w at the touch
     this.phase = 0;  // loop: place in the slice
     this.pos = 0;    // tape: read head
     this.mix = 0;    // 0 = input, 1 = looper
@@ -41,16 +47,47 @@ class XyBeatLooper extends AudioWorkletProcessor {
     if (!d || d.type !== 'set') return;
     if (d.mode === 'loop' || d.mode === 'tape') this.mode = d.mode;
     if (Number.isFinite(d.seconds)) {
-      this.len = Math.max(EDGE * 2, Math.min(RING >> 1, Math.round(d.seconds * sampleRate)));
-      this.phase %= this.len;
+      const len = Math.max(EDGE * 2, Math.min(RING >> 1, Math.round(d.seconds * sampleRate)));
+      if (len !== this.asked) {
+        this.asked = this.len = len;
+        this.phase %= len;
+        if (this.on && this.looping) this.pick();
+      }
     }
     if (Number.isFinite(d.dir)) this.dir = d.dir < 0 ? -1 : 1;
     if (Number.isFinite(d.speed)) this.speed = Math.max(0, Math.min(4, d.speed));
     if (Number.isFinite(d.glide)) this.glide = Math.max(0, d.glide);
     if (d.on !== undefined && !!d.on !== this.on) {
       this.on = !!d.on;
-      if (this.on) { this.anchor = this.w; this.phase = 0; this.pos = this.w; this.rate = 1; }
+      if (this.on) { this.looping = false; this.len = this.asked || this.len; this.phase = 0; this.pos = this.w; this.rate = 1; }
     }
+  }
+
+  /** The loudest sample of the `len` samples that end `back` samples before w. */
+  peak(back, len) {
+    let top = 0;
+    for (let i = 1; i <= len; i++) {
+      const at = (this.w - back - i + RING) & MASK;
+      top = Math.max(top, Math.abs(this.ring[0][at]), Math.abs(this.ring[1][at]));
+    }
+    return top;
+  }
+
+  /**
+   * Where the slice ends: at the touch, or whole slices earlier when what is there is 20 dB or more
+   * under the second before it. A second or more is never all silence (see `filled`), so a long
+   * slice stays at the touch. A length longer than the recording is halved, which keeps it on the beat.
+   */
+  pick() {
+    while (this.len > this.filled) this.len >>= 1;
+    this.phase %= this.len;
+    let back = 0;
+    if (this.len < sampleRate) {
+      const span = Math.min(this.filled, sampleRate + this.len);
+      const floor = this.peak(0, span) * 0.1;
+      while (back + this.len < span && this.peak(back, this.len) <= floor) back += this.len;
+    }
+    this.anchor = this.w - back;
   }
 
   read(ch, at) {
@@ -73,16 +110,23 @@ class XyBeatLooper extends AudioWorkletProcessor {
     const n = outL.length;
     const fade = 1 / (0.005 * sampleRate);
     const loop = this.mode === 'loop';
+    if (this.on && loop && !this.looping && this.filled >= this.len) { this.looping = true; this.phase = 0; this.pick(); }
+    const replay = this.on && (!loop || this.looping);
     for (let i = 0; i < n; i++) {
       const l = inL ? inL[i] : 0;
       const r = inR ? inR[i] : 0;
       // A loop keeps its slice: nothing is recorded while it plays.
-      if (!(this.on && loop)) {
-        this.ring[0][this.w] = recL ? recL[i] : 0;
-        this.ring[1][this.w] = recR ? recR[i] : 0;
+      if (!(this.on && loop && this.looping)) {
+        const a = recL ? recL[i] : 0;
+        const b = recR ? recR[i] : 0;
+        this.ring[0][this.w] = a;
+        this.ring[1][this.w] = b;
         this.w = (this.w + 1) & MASK;
+        this.quiet = Math.abs(a) < 1e-4 && Math.abs(b) < 1e-4 ? this.quiet + 1 : 0;
+        if (this.quiet >= sampleRate) this.filled = 0;
+        else if (this.filled < RING && (this.filled > 0 || this.quiet === 0)) this.filled++;
       }
-      this.mix = this.on ? Math.min(1, this.mix + fade) : Math.max(0, this.mix - fade);
+      this.mix = replay ? Math.min(1, this.mix + fade) : Math.max(0, this.mix - fade);
       if (this.mix === 0) { outL[i] = l; outR[i] = r; continue; }
       let wl, wr;
       if (loop) {

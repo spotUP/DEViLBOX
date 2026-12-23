@@ -121,6 +121,28 @@ describe('X/Y pad beat looper', () => {
     expect(indexOf(out[5000])).toBe(second - RATE / 4 + 5000);
   });
 
+  it('plays the music until a whole slice is recorded when touched too early', () => {
+    const p = looper();
+    const start = QUANTUM * 10;
+    run(p, counter(start, 100));
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.25, dir: 1, speed: 1 });
+    const out = run(p, counter(RATE, 100 + start));
+    expect(indexOf(out[5000])).toBe(100 + start + 5000);
+    const length = RATE / 4;
+    expect(out[30000 + length]).toBe(out[30000]);
+    expect(indexOf(out[30000])).toBeGreaterThan(0);
+  });
+
+  it('repeats the last hit, not the gap after it', () => {
+    const p = looper();
+    const second = QUANTUM * 375;
+    const signal = new Float32Array(second);
+    signal.fill(0.5, second - 14000, second - 12500);
+    run(p, signal);
+    send(p, { type: 'set', on: true, mode: 'loop', seconds: 0.125, dir: 1, speed: 1 });
+    expect(Math.max(...run(p, new Float32Array(second)).subarray(6000, 12000))).toBeCloseTo(0.5, 3);
+  });
+
   it('slows to silence for a tape stop and comes back', () => {
     const p = looper();
     const second = QUANTUM * 375;

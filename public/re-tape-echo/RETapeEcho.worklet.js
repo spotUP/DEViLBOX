@@ -31,6 +31,9 @@ if (typeof self === 'undefined') {
 
 let sharedModule = null;
 let sharedModulePromise = null;
+// Kept here and not on the module: reading Module.wasmMemory or Module.HEAPF32 aborts, because the
+// glue does not export them, and the effect then stayed on its plain delay fallback.
+let sharedMemory = null;
 
 async function getOrCreateModule(wasmBinary, jsCode) {
   if (sharedModule) return sharedModule;
@@ -70,9 +73,7 @@ async function getOrCreateModule(wasmBinary, jsCode) {
       WebAssembly.instantiate = origInstantiate;
     }
 
-    if (capturedMemory && !Module.wasmMemory) {
-      Module.wasmMemory = capturedMemory;
-    }
+    sharedMemory = capturedMemory;
 
     sharedModule = Module;
     return Module;
@@ -160,10 +161,8 @@ class RETapeEchoProcessor extends AudioWorkletProcessor {
       this.handle = this.wasm.create(sr || sampleRate);
 
       // Get WASM memory buffer
-      const wasmMem = Module.wasmMemory;
-      const heapBuffer = Module.HEAPF32
-        ? Module.HEAPF32.buffer
-        : (wasmMem ? wasmMem.buffer : null);
+      const wasmMem = sharedMemory;
+      const heapBuffer = wasmMem ? wasmMem.buffer : null;
 
       if (!heapBuffer) {
         throw new Error('Cannot access WASM memory buffer');

@@ -8,6 +8,9 @@
  * TAIL seconds so echoes ring out, then closes: from then on the output is the input, sample for
  * sample. An off slot holds no node. The limiter sits on the pad's own path only.
  *
+ * Mixing rule: a slot whose program `adds` lays its effect over all that reaches the slot; any other
+ * slot replaces it. Depth is how much. So an echo behind a filter plays over the filtered music.
+ *
  * The nodes come from `deps`, so a test renders the engine offline with plain nodes.
  * Gains move with linear ramps on the audio clock (no timers: an offline render has none).
  */
@@ -215,10 +218,11 @@ export class XyPadEngine {
     for (const live of this.live) {
       if (!live) continue;
       const depth = Math.min(1, Math.max(0, live.slot.depth));
-      live.wet.gain.value = depth;
-      live.dry.gain.value = 1 - depth;
+      const values = padValues(live.program, live.slot.axes, this.x, this.y);
+      live.wet.gain.value = depth * (values.level ?? 1);
+      live.dry.gain.value = live.program.adds ? 1 : 1 - depth;
       try {
-        live.node.apply(padValues(live.program, live.slot.axes, this.x, this.y), this.bpm, this.wetOpen);
+        live.node.apply(values, this.bpm, this.wetOpen);
       } catch (error) {
         this.deps.onError?.(`${live.program.label}: ${error instanceof Error ? error.message : String(error)}`);
       }

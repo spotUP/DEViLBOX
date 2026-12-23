@@ -92,7 +92,7 @@ describe('effect pad bar', () => {
     expect(state().touch).not.toBeNull();
     expect(status()).toBe('Playing');
     expect(screen.getByTestId('pad-layer')).toBeTruthy();
-    expect(screen.getByTestId('pad-readout').textContent).toContain('Stutter');
+    expect(screen.getByTestId('pad-readout').textContent).toContain('1/8  1.50 x'); // values only, no words
     fireEvent.keyDown(window, { key: DEFAULT_PAD_KEY, code: 'Backquote', repeat: true });
     expect(state().touch).not.toBeNull(); // auto-repeat changes nothing
     keyUp();
@@ -216,19 +216,22 @@ describe('effect pad bar', () => {
     }
   });
 
-  it('labels each zone with what the switched-on slots do there', () => {
+  it('shows pictures, not words: one value line and one bar mark per switched-on slot, and a lock for Hold', () => {
     render(<XyPadBar />); // Stutter and Low pass filter are on
     keyDown();
-    const text = (id: string) => screen.getByTestId(id).textContent;
-    expect(text('pad-column-0')).toContain('1 Stutter: Length 1/32');
-    expect(text('pad-column-3')).toContain('1 Stutter: Length 1/4');
-    expect(text('pad-column-0')).toContain('2 Low pass filter: Cutoff 155 Hz');
-    expect(text('pad-row-0')).toContain('Pitch 1.13 x');
-    expect(text('pad-column-0')).not.toContain('Dub echo');
-    state().setSlot(0, { axes: 'swap' });
-    keyUp();
-    keyDown();
-    expect(text('pad-row-3')).toContain('Length 1/4');
+    expect(screen.getByTestId('pad-field')).toBeTruthy();
+    expect(screen.getByTestId('pad-lens-value-0').textContent).toBe('1/8  1.50 x');
+    expect(screen.getByTestId('pad-lens-value-1').textContent).toMatch(/^\d+ Hz {2}[\d.]+$/);
+    expect(screen.queryByTestId('pad-lens-value-2')).toBeNull();
+    // No program or parameter names anywhere on the layer: only the two buttons carry words.
+    const words = screen.getByTestId('pad-layer').textContent ?? '';
+    for (const word of ['Stutter', 'Low pass', 'Cutoff', 'Length', 'Pad on']) expect(words).not.toContain(word);
+    expect(screen.getByTestId('pad-slot-mark-0').style.background).toContain('--hue-');
+    expect(screen.getByTestId('pad-slot-mark-2').style.background).toBe('');
+    expect(screen.queryByTestId('pad-hold-mark')).toBeNull();
+    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
+    expect(screen.getByTestId('pad-hold-mark')).toBeTruthy();
+    fireEvent.pointerDown(screen.getByTestId('pad-layer'));
     keyUp();
   });
 

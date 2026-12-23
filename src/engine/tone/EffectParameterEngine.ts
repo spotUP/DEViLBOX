@@ -540,7 +540,8 @@ export function applyEffectParametersDiff(
       if (node instanceof Tone.FrequencyShifter) {
         if ('frequency' in changed) {
           const freq = Number(changed.frequency);
-          node.frequency.rampTo(freq, R);
+          // Not rampTo: it is exponential for a frequency, which holds a shift down at 0 Hz.
+          node.frequency.linearRampTo(freq, R);
         }
       } else {
         console.warn('[EffectParameterEngine] FrequencyShifter instanceof check failed:', node?.constructor?.name);

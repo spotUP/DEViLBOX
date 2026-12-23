@@ -42,6 +42,15 @@ describe('connecting an effect chain', () => {
     expect(fx.output.connect).toHaveBeenCalledWith(dst.__native);
   });
 
+  // The X/Y pad's effects did nothing: a Tone effect's own node is its input, so the wire left before the effect.
+  it('takes the sound of a Tone effect after the effect when a native node follows', () => {
+    const effect = Object.assign(toneNode(), { output: toneNode() });
+    const native = nativeEffect();
+    connectAudio(effect, native);
+    expect(effect.output.__native.connect).toHaveBeenCalledWith(native.input);
+    expect(effect.__native.connect).not.toHaveBeenCalled();
+  });
+
   it('uses Tone\'s own connect between two Tone nodes', () => {
     const a = toneNode(), b = toneNode();
     connectAudio(a, b);

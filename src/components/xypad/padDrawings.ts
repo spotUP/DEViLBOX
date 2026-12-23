@@ -1,0 +1,286 @@
+/**
+ * The pictures of the X/Y effect pad: what a program does at one place of the pad, drawn from the
+ * values the program table gives for that place (padValues). One drawing per effect kind (the
+ * looper mode or the registry effect), so a new program on a known effect is drawn from its own
+ * axes; a new effect kind has no drawing until one is added here (padDrawings.test.ts fails).
+ * Canvas 2D only. Colour is set by the caller; a drawing only fades it.
+ */
+import { padValues, type PadAxes, type PadProgram, type PadSlot } from '@/lib/xypad/padPrograms';
+
+/** The part of CanvasRenderingContext2D the drawings use. */
+export type Pen = Pick<CanvasRenderingContext2D,
+  'beginPath' | 'moveTo' | 'lineTo' | 'closePath' | 'stroke' | 'fill' | 'fillRect' | 'globalAlpha' | 'lineWidth'>;
+
+type Values = Record<string, number>;
+/** Draws into the box 0,0 to w,h. */
+export type PadDrawing = (g: Pen, w: number, h: number, v: Values, p: PadProgram) => void;
+
+/** One colour per slot place, from the theme's own hues. The bar marks each slot with the same one. */
+export const PAD_SLOT_COLOURS = ['var(--hue-sky)', 'var(--hue-pink)', 'var(--hue-lime)', 'var(--hue-violet)'] as const;
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const TAU = Math.PI * 2;
+/** Same number for the same n every time: scattered parts must not jump between redraws. */
+const scatter = (n: number): number => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
+
+/** The largest size a parameter reaches on this program's axes, to scale a drawing by. */
+function top(p: PadProgram, param: string, fallback: number): number {
+  const axis = p.x.param === param ? p.x : p.y.param === param ? p.y : undefined;
+  if (!axis) return fallback;
+  return axis.beats ? Math.max(...axis.beats) : Math.max(Math.abs(axis.min), Math.abs(axis.max)) || fallback;
+}
+
+function faded(g: Pen, factor: number, draw: () => void): void {
+  const before = g.globalAlpha;
+  g.globalAlpha = before * factor;
+  draw();
+  g.globalAlpha = before;
+}
+
+/** A line across the box: f gives -1..1 for 0..1 along it. */
+function wave(g: Pen, w: number, h: number, f: (u: number) => number): void {
+  g.beginPath();
+  for (let x = 0; x <= w; x++) {
+    const y = h / 2 - clamp(f(x / w), -1, 1) * (h / 2 - 1);
+    if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+  g.stroke();
+}
+
+/** A spectrum line standing on the floor of the box. */
+function spike(g: Pen, w: number, h: number, x: number, level: number): void {
+  const wide = Math.max(2, w / 70);
+  g.fillRect(clamp(x, 0, w - wide), h - level * h, wide, level * h);
+}
+
+const floorLine = (g: Pen, w: number, h: number): void => faded(g, 0.4, () => g.fillRect(0, h - 1, w, 1));
+
+/**
+ * Beat looper, mode 'loop': one block per pass through the recorded piece. A pass lasts
+ * length / speed (the worklet steps its read head by `speed`), the block's height is the speed,
+ * and the slope leans the way the head runs: up for forward, mirrored for reverse.
+ */
+const loop: PadDrawing = (g, w, h, v, p) => {
+  const speed = Math.max(0.05, v.speed ?? 1);
+  const across = 2 * top(p, 'beats', 1);
+  const block = Math.max(2, ((v.beats ?? 1) / speed / across) * w);
+  const rise = (h - 1) * Math.min(1, speed / Math.max(1, top(p, 'speed', 1)));
+  const back = Number(p.parameters.dir ?? 1) < 0;
+  const gap = block > 5 ? 1.5 : 0.5;
+  const yAt = (f: number): number => h - rise * (back ? 1 - f : f);
+  for (let x = 0; x < w - 1; x += block) {
+    const end = Math.min(w, x + block - gap);
+    g.beginPath();
+    g.moveTo(x, h);
+    g.lineTo(x, yAt(0));
+    g.lineTo(end, yAt((end - x) / block));
+    g.lineTo(end, h);
+    g.closePath();
+    g.fill();
+  }
+};
+
+/**
+ * Beat looper, mode 'tape': a tone read by a head that slows from full speed to `speed`, losing
+ * 1/glide of full speed per second as the worklet does. The wave stretches out; a stopped tape is flat.
+ */
+const tape: PadDrawing = (g, w, h, v, p) => {
+  const glide = Math.max(0, v.glide ?? 0);
+  const target = clamp(v.speed ?? 0, 0, 1);
+  const seconds = 1.25 * top(p, 'glide', 1);
+  const slowing = glide * (1 - target);
+  const travelled = (t: number): number =>
+    t < slowing ? t - (t * t) / (2 * glide) : slowing - (glide > 0 ? (slowing * slowing) / (2 * glide) : 0) + target * (t - slowing);
+  wave(g, w, h, (u) => {
+    const t = u * seconds;
+    const rate = t < slowing ? 1 - t / glide : target;
+    return Math.min(1, rate * 20) * Math.sin((TAU * 14 * travelled(t)) / seconds);
+  });
+};
+
+/**
+ * The filter's own response from 20 Hz to 20 kHz: cascaded Web Audio biquads (12 dB per octave
+ * each), whose Q for low and high pass is the height of the peak in dB.
+ */
+const filter: PadDrawing = (g, w, h, v, p) => {
+  const cutoff = Math.max(1, v.frequency ?? 1000);
+  const q = Math.pow(10, (v.Q ?? 0) / 20);
+  const stages = Math.max(1, Math.abs(Number(p.parameters.rolloff ?? -12)) / 12);
+  const high = p.parameters.type === 'highpass';
+  const ceiling = stages * top(p, 'Q', 6);
+  const floor = -36;
+  const yAt = (x: number): number => {
+    const f = 20 * Math.pow(1000, x / w);
+    const r = high ? cutoff / f : f / cutoff;
+    const dB = -10 * stages * Math.log10((1 - r * r) ** 2 + (r / q) ** 2);
+    return 1 + ((h - 1) * (ceiling - clamp(dB, floor, ceiling))) / (ceiling - floor);
+  };
+  const trace = (): void => { g.beginPath(); for (let x = 0; x <= w; x++) { if (x === 0) g.moveTo(x, yAt(x)); else g.lineTo(x, yAt(x)); } };
+  faded(g, 0.3, () => { trace(); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fill(); });
+  trace();
+  g.stroke();
+};
+
+/** One and a half sine waves through the crusher: 2^bits levels, mixed with the clean wave by `wet`. */
+const bitCrusher: PadDrawing = (g, w, h, v) => {
+  const half = Math.pow(2, v.bits ?? 16) / 2;
+  const wet = clamp((v.wet ?? 100) / 100, 0, 1);
+  const clean = (u: number): number => Math.sin(TAU * 1.5 * u);
+  faded(g, 0.35, () => wave(g, w, h, clean));
+  wave(g, w, h, (u) => clean(u) * (1 - wet) + (Math.round(clean(u) * half) / half) * wet);
+};
+
+/** A 440 Hz tone into the ring modulator, 20 Hz to 20 kHz: it leaves as two lines, 440 minus and plus the frequency. */
+const ringModulator: PadDrawing = (g, w, h, v) => {
+  const tone = 440;
+  const mod = v.frequency ?? tone;
+  const mix = clamp((v.mix ?? 100) / 100, 0, 1);
+  const xAt = (f: number): number => (w * Math.log(clamp(f, 20, 20000) / 20)) / Math.log(1000);
+  floorLine(g, w, h);
+  faded(g, 0.4, () => spike(g, w, h, xAt(tone), 1 - mix));
+  spike(g, w, h, xAt(Math.abs(tone - mod)), mix);
+  spike(g, w, h, xAt(tone + mod), mix);
+};
+
+/** Three partials of one note on a linear scale: all move by the same number of Hz, so they stop being harmonic. */
+const frequencyShifter: PadDrawing = (g, w, h, v, p) => {
+  const shift = v.frequency ?? 0;
+  const wet = clamp((v.wet ?? 100) / 100, 0, 1);
+  const range = 4 * top(p, 'frequency', 500);
+  floorLine(g, w, h);
+  for (let partial = 1; partial <= 3; partial++) {
+    const f = partial * 0.3 * range;
+    faded(g, 0.4, () => spike(g, w, h, (f / range) * w, 1 - wet));
+    spike(g, w, h, (clamp(f + shift, 0, range) / range) * w, wet);
+  }
+};
+
+/** A tone off worn tape: wow bends its pitch slowly, saturation flattens its tops. */
+const tapeDirt: PadDrawing = (g, w, h, v, p) => {
+  const wow = (v.wow ?? 0) / top(p, 'wow', 100);
+  const drive = 1 + 9 * ((v.saturation ?? 0) / top(p, 'saturation', 100));
+  wave(g, w, h, (u) => Math.tanh(drive * Math.sin(TAU * 5 * u + wow * 3 * Math.sin(TAU * u))) / Math.tanh(drive));
+};
+
+/** One hit and its repeats: spaced by the delay time, each `feedback` times the one before. */
+function repeats(g: Pen, w: number, h: number, delay: number, feedback: number, seconds: number): void {
+  const step = Math.max(1.5, (delay / seconds) * w);
+  const wide = clamp(step * 0.45, 1, w / 14);
+  g.fillRect(0, 0, wide, h);
+  let level = 0.8;
+  for (let x = step; x < w - wide && level * h >= 1; x += step, level *= feedback) g.fillRect(x, h - level * h, wide, level * h);
+}
+
+// shortcut: RETapeEchoEffect.rateToDelaySec copied (a higher repeat rate is a shorter delay); if the effect's formula changes, change this.
+const tapeEchoDelay = (rate: number): number => clamp((2 - rate * 2.3) * 47, 10, 500) / 1000;
+
+const tapeEcho: PadDrawing = (g, w, h, v, p) => {
+  const axis = p.x.param === 'repeatRate' ? p.x : p.y.param === 'repeatRate' ? p.y : undefined;
+  const longest = tapeEchoDelay(axis ? Math.min(axis.min, axis.max) : 0);
+  repeats(g, w, h, tapeEchoDelay(v.repeatRate ?? 0.5), clamp(v.intensity ?? 0.5, 0, 1), 5 * longest);
+};
+
+const dubEcho: PadDrawing = (g, w, h, v, p) =>
+  repeats(g, w, h, (v.rate ?? 300) / 1000, clamp(v.intensity ?? 0.5, 0, 1), (3 * top(p, 'rate', 800)) / 1000);
+
+/** One hit and the spring's tail: as loud as the mix, fading in a straight line (as a level in dB does) to nothing where `decay` of the box is reached. */
+const springReverb: PadDrawing = (g, w, h, v, p) => {
+  const decay = Math.max(0.01, (v.decay ?? 0.5) / top(p, 'decay', 1));
+  // `level` (0..1) is the slot's own loudness for the effect; an older table steered the effect's `mix`.
+  const mix = clamp(v.level ?? (v.mix ?? 0.5) / top(p, 'mix', 1), 0, 1);
+  g.fillRect(0, 0, 2, h);
+  for (let x = 5; x < w; x += 2.5) {
+    const tall = h * mix * Math.max(0, 1 - x / w / decay) * (0.55 + 0.45 * scatter(x));
+    if (tall < 0.75) break;
+    g.fillRect(x, (h - tall) / 2, 1.25, tall);
+  }
+};
+
+/** Grains over one second or so: as long as the grain size, as far above or below the middle line as the pitch. */
+const grainCloud: PadDrawing = (g, w, h, v, p) => {
+  const long = Math.max(2, ((v.grainSize ?? 100) / (2.5 * top(p, 'grainSize', 400))) * w);
+  const tall = Math.max(2, h * 0.12);
+  const middle = h / 2 - ((v.pitch ?? 0) / top(p, 'pitch', 12)) * (h / 2 - tall * 1.5);
+  faded(g, 0.4, () => g.fillRect(0, h / 2 - 0.5, w, 1));
+  faded(g, 0.8, () => {
+    for (let n = 0; n < 9; n++) g.fillRect(scatter(n + 1) * (w - long), clamp(middle + (scatter(n + 31) - 0.5) * tall * 2 - tall / 2, 0, h - tall), long, tall);
+  });
+};
+
+/** Vocoder, 50 Hz to 8 kHz: the bands follow a two-peak voice shape moved by the formant, the lines are the carrier's harmonics. */
+const vocoder: PadDrawing = (g, w, h, v) => {
+  const carrier = Math.max(20, v.carrierFreq ?? 110);
+  const formant = Math.max(0.1, v.formantShift ?? 1);
+  const low = 50;
+  const octaves = Math.log2(8000 / low);
+  const peak = (f: number, at: number, wide: number): number => Math.exp(-(Math.log2(f / (at * formant)) ** 2) / wide);
+  const voice = (f: number): number => Math.max(peak(f, 600, 0.6), 0.7 * peak(f, 1800, 0.35));
+  const bands = 12;
+  faded(g, 0.35, () => {
+    for (let b = 0; b < bands; b++) {
+      const level = voice(low * Math.pow(2, ((b + 0.5) / bands) * octaves));
+      g.fillRect((b / bands) * w + 0.5, h - level * h, w / bands - 1, level * h);
+    }
+  });
+  for (let n = 1; n <= 48 && n * carrier < 8000; n++) {
+    const f = n * carrier;
+    if (f < low) continue;
+    const level = voice(f);
+    g.fillRect(Math.min(w - 1.25, (Math.log2(f / low) / octaves) * w), h - level * h, 1.25, level * h);
+  }
+};
+
+/** Keyed by effect kind: the looper mode, or the id in the effect registry. */
+export const PAD_DRAWINGS: Record<string, PadDrawing> = {
+  loop, tape,
+  Filter: filter, BitCrusher: bitCrusher, RingMod: ringModulator, FrequencyShifter: frequencyShifter, TapeDegradation: tapeDirt,
+  RETapeEcho: tapeEcho, SpaceEcho: dubEcho, SpringReverb: springReverb,
+  GranularFreeze: grainCloud, Vocoder: vocoder,
+};
+
+export const padDrawing = (program: PadProgram): PadDrawing | undefined => PAD_DRAWINGS[program.looper ?? program.effectType ?? ''];
+
+/** Draws what a program does at a pad position (x left to right, y bottom to top, 0..1) into the box 0,0 to w,h. */
+export function drawPadProgram(g: Pen, program: PadProgram, axes: PadAxes, x: number, y: number, w: number, h: number): void {
+  padDrawing(program)?.(g, w, h, padValues(program, axes, x, y), program);
+}
+
+export interface FieldSlot { slot: PadSlot; program: PadProgram; colour: string }
+
+/** How the window is cut into places: fewer and taller when more slots share each place. */
+export function fieldGrid(width: number, height: number, slotCount: number): { columns: number; rows: number } {
+  return {
+    columns: clamp(Math.round(width / 200), 3, 8),
+    rows: clamp(Math.round(height / (Math.max(1, slotCount) * 44 + 40)), 2, 6),
+  };
+}
+
+/**
+ * The whole field: at every place one lane per switched-on slot, in slot order and in the slot's
+ * colour, each showing that slot's program at the middle of the place.
+ */
+export function drawPadField(g: CanvasRenderingContext2D, width: number, height: number, slots: FieldSlot[]): void {
+  g.clearRect(0, 0, width, height);
+  if (slots.length === 0) return;
+  const { columns, rows } = fieldGrid(width, height, slots.length);
+  const cellW = width / columns;
+  const cellH = height / rows;
+  const padX = Math.min(20, cellW * 0.1);
+  const padY = Math.min(20, cellH * 0.14);
+  const gap = 6;
+  const lane = (cellH - 2 * padY - (slots.length - 1) * gap) / slots.length;
+  g.lineWidth = 1.25;
+  g.globalAlpha = 0.6;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      slots.forEach(({ slot, program, colour }, i) => {
+        g.save();
+        g.translate(column * cellW + padX, row * cellH + padY + i * (lane + gap));
+        g.strokeStyle = colour;
+        g.fillStyle = colour;
+        drawPadProgram(g, program, slot.axes, (column + 0.5) / columns, 1 - (row + 0.5) / rows, cellW - 2 * padX, lane);
+        g.restore();
+      });
+    }
+  }
+}

@@ -12,16 +12,18 @@ import { looperSettings, type PadProgram } from '../../lib/xypad/padPrograms';
 import type { EffectConfig } from '../../types/instrument/effects';
 import type { PadSlotNode, XyPadDeps } from './XyPadEngine';
 
-let workletReady: Promise<void> | null = null;
+const workletReady = new WeakMap<BaseAudioContext, Promise<void>>();
 
 function ensurePadWorklet(ctx: AudioContext): Promise<void> {
-  if (!workletReady) {
+  let ready = workletReady.get(ctx);
+  if (!ready) {
     const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     // The idle gate first: it is what makes endWorklet stop a dropped processor.
-    workletReady = installIdleGate(ctx).then(() => ctx.audioWorklet.addModule(`${base}worklets/xy-pad.worklet.js`));
-    workletReady.catch(() => { workletReady = null; });
+    ready = installIdleGate(ctx).then(() => ctx.audioWorklet.addModule(`${base}worklets/xy-pad.worklet.js`));
+    ready.catch(() => { workletReady.delete(ctx); });
+    workletReady.set(ctx, ready);
   }
-  return workletReady;
+  return ready;
 }
 
 function createLooperNode(ctx: AudioContext, program: PadProgram, recordFeed: AudioNode): PadSlotNode {

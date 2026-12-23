@@ -26,7 +26,7 @@ struct Grain {
 };
 
 enum GranularParam {
-    PARAM_FREEZE       = 0,   // 0 or 1
+    PARAM_FREEZE       = 0,   // 0: input passes, 1: grains of the held capture, 2: grains while the capture keeps running
     PARAM_GRAIN_SIZE   = 1,   // 0.01 - 0.5 seconds
     PARAM_DENSITY      = 2,   // 1 - 50 grains/sec
     PARAM_SCATTER      = 3,   // 0 - 1
@@ -90,6 +90,7 @@ public:
         }
 
         const bool frozen     = params_[PARAM_FREEZE] >= 0.5f;
+        const bool capturing  = !frozen || params_[PARAM_FREEZE] >= 1.5f;
         const float grainSize = params_[PARAM_GRAIN_SIZE];
         const float density   = params_[PARAM_DENSITY];
         const float scatter   = params_[PARAM_SCATTER];
@@ -123,7 +124,7 @@ public:
             const float inR = inputR[i];
 
             // --- Capture ---
-            if (!frozen) {
+            if (capturing) {
                 captureL_[writePos_ % captureLength] = inL;
                 captureR_[writePos_ % captureLength] = inR;
                 writePos_ = (writePos_ + 1) % captureLength;
@@ -269,7 +270,7 @@ public:
 
     float getParameterMax(int paramId) const override {
         switch (paramId) {
-            case PARAM_FREEZE:       return 1.0f;
+            case PARAM_FREEZE:       return 2.0f;
             case PARAM_GRAIN_SIZE:   return 0.5f;
             case PARAM_DENSITY:      return 50.0f;
             case PARAM_SCATTER:      return 1.0f;

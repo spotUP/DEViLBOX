@@ -20,7 +20,7 @@ const PARAM_THRU         = 12;
 const PARAM_MIX          = 13;
 
 export interface GranularFreezeOptions {
-  freeze?: number;          // 0 or 1
+  freeze?: number;          // 0: input passes, 1: grains of the held capture, 2: grains of the live input
   grainSize?: number;       // 0.01-0.5 seconds
   density?: number;         // 1-50 grains/sec
   scatter?: number;         // 0-1
@@ -101,7 +101,7 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
     this.initWasm();
   }
 
-  setFreeze(v: number) { this._options.freeze = v >= 0.5 ? 1 : 0; this.sendParam(PARAM_FREEZE, this._options.freeze); if (this.fallbackFreeze) this.fallbackFreeze.frozen = this._options.freeze === 1; }
+  setFreeze(v: number) { this._options.freeze = v >= 1.5 ? 2 : v >= 0.5 ? 1 : 0; this.sendParam(PARAM_FREEZE, this._options.freeze); if (this.fallbackFreeze) this.fallbackFreeze.frozen = this._options.freeze > 0; }
   setGrainSize(v: number) { this._options.grainSize = clamp(v, 0.01, 0.5); this.sendParam(PARAM_GRAIN_SIZE, v); }
   setDensity(v: number) { this._options.density = clamp(v, 1, 50); this.sendParam(PARAM_DENSITY, v); }
   setScatter(v: number) { this._options.scatter = clamp01(v); this.sendParam(PARAM_SCATTER, v); }
@@ -237,6 +237,7 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
       const rawContext = Tone.getContext().rawContext as AudioContext;
       this.fallbackNode = rawContext.createScriptProcessor(256, 2, 2);
       this.fallbackFreeze = new FreezeFallback(rawContext.sampleRate, this._options.captureLength);
+      this.fallbackFreeze.frozen = this._options.freeze > 0;
 
       this.fallbackNode.onaudioprocess = (e) => {
         const inL = e.inputBuffer.getChannelData(0);
