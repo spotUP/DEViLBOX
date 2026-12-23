@@ -22,7 +22,7 @@ import { compressProject } from '../src/lib/projectCompression';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '../src/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '../src/midi/sysex/TD3PatternTranslator';
 import { DRUM_CHARACTERS, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, busChain, busFader, channelChain, laneTrim, type DrumLane, type DrumVoice } from './303-drum-characters';
-import { voiceLanes, type VoiceSpec } from './303-voice-lanes';
+import { PASSED_BEFORE_PLAN_RULES, planFaults, voiceLanes, type VoiceSpec } from './303-voice-lanes';
 import { harmonyOf, partInstrument, partRows, sectionsOf, voicesOf, writtenRows, type PartSpec } from './303-demo-parts';
 
 type Knob = 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent' | 'volume' | 'delayMix';
@@ -263,6 +263,8 @@ async function build(spec: Spec): Promise<string> {
   const drumNow = Object.fromEntries(drumMoved.map((key) => [key, key === 'hatsRes' ? 0.05 : 0])) as Record<DrumKey, number>; // 0.05 is the filter's resting Q of 1
 
   const parts = spec.parts.map((part, i) => partInstrument(part, drumId + 1 + i));
+  const faults = spec.voices && !PASSED_BEFORE_PLAN_RULES.includes(spec.name) ? planFaults(spec.voices, bpm) : [];
+  if (faults.length) throw new Error(`${spec.name}: voices and scratches break the plan rules:\n  ${faults.join('\n  ')}`);
   const voice = spec.voices && voiceLanes(spec.voices, drumId + spec.parts.length + kits.length, bpm);
   for (const part of spec.parts) for (const name of sectionsOf(part)) if (!spec.sections.some((s) => s.name === name)) throw new Error(`${spec.name}: ${part.sound} names no section "${name}"`);
   const harmonies = lines.map((line) => harmonyOf(line.cells));

@@ -13,6 +13,7 @@ import { samplerSampleGain } from '@/engine/libopenmpt/OpenMPTEditBridge';
 import { instrumentOffsetDb } from '@/engine/factories/volumeNormalization';
 // Registers the Sampler with its level offset, as the app does; without it the offset reads 0.
 import '@/engine/registry/builtin/sampler';
+import { PASSED_BEFORE_PLAN_RULES, planFaults, type VoiceSpec } from '../../../../tools/303-voice-lanes';
 
 const load = (file = '303-Demo.dbx') => {
   const bytes = readFileSync(join(process.cwd(), 'public/data/songs/devilbox', file));
@@ -41,8 +42,14 @@ describe('303-Demo.dbx', () => {
 interface VoiceHit { at: [number, number]; play?: string; vol?: number; pitch?: number; offset?: number; cut?: number; fx?: [number, number] }
 interface Voices {
   hook: string; room: number;
-  samples: Array<{ name: string; file: string; from: number; to: number; sound: string; reverse?: boolean }>;
+  samples: Array<{ name: string; file: string; word?: string; from: number; to: number; sound: string; reverse?: boolean }>;
   lanes: Record<string, VoiceHit[]>;
+}
+/** A whole play of the hook: its first piece (a chopped phrase has one instrument per word), with no command on it. */
+function isHook(voices: Voices, h: VoiceHit): boolean {
+  const pieces = voices.samples.filter((s) => s.file === voices.hook);
+  const first = Math.min(...pieces.map((s) => s.from));
+  return pieces.some((s) => s.name === h.play && s.from === first) && h.offset === undefined && h.cut === undefined && !h.pitch;
 }
 interface BaseSpec { name: string; bpm?: number; kit: string; drums: { character: string }; sections: Array<{ name: string; bars: number }> }
 
@@ -67,8 +74,7 @@ function placementFaults(voices: Voices, sections: BaseSpec['sections'], bpm: nu
   if (share(steps.filter((s) => s === 0).length, voice.length) > 0.1) faults.push('more than 10% of the voice onsets are on beat 1');
 
   // One hook, whole, on one step, at an interval that is a multiple of the 4-bar phrase, after the groove has started.
-  const file = new Map(voices.samples.map((s) => [s.name, s.file]));
-  const hook = voice.filter((h) => file.get(h.play!) === voices.hook && h.offset === undefined && h.cut === undefined && !h.pitch);
+  const hook = voice.filter((h) => isHook(voices, h));
   if (hook.length < 4) faults.push(`the hook plays whole ${hook.length} times (at least 4)`);
   if (new Set(hook.map((h) => h.at[1])).size > 1) faults.push('the hook does not return on one step');
   if (hook.some((h, i) => i > 0 && (h.at[0] - hook[i - 1].at[0]) % 4 !== 0)) faults.push('the hook does not return at a multiple of 4 bars');
@@ -123,6 +129,54 @@ describe('placementFaults', () => {
   });
 });
 
+/**
+ * The owner's three rules of 2026-12-24 (planFaults, tools/303-voice-lanes.ts; the builder refuses a song that breaks them):
+ * no raw sample, a phrase of several words chopped with each piece on the beat grid, and a call with its answer through the
+ * song. Chicago On Acid and Downfall were passed by ear before the rules and are not held to them.
+ */
+describe('planFaults', () => {
+  const read = (f: string) => JSON.parse(readFileSync(join(VOICE_SPECS, f), 'utf8')) as { base: string; name: string; voices: VoiceSpec };
+  const bpmOf = (base: string) => (JSON.parse(readFileSync(join(process.cwd(), 'tools', base), 'utf8')) as BaseSpec).bpm ?? 127;
+  const files = readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json'));
+  const held = files.filter((f) => !PASSED_BEFORE_PLAN_RULES.includes(read(f).name));
+
+  it('holds every voices song but the two passed before the rules', () => {
+    expect(files.length - held.length).toBe(PASSED_BEFORE_PLAN_RULES.length);
+    expect(held.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(held)('%s: no raw sample, phrases chopped on the grid, each call answered', (f) => {
+    expect(planFaults(read(f).voices, bpmOf(read(f).base))).toEqual([]);
+  });
+
+  const acid = read('acid-traxx-voices.json').voices;
+  const faults = (v: VoiceSpec) => planFaults(v, 120).join('; ');
+  const samples = (change: (s: VoiceSpec['samples'][number]) => VoiceSpec['samples'][number]): VoiceSpec => ({ ...acid, samples: acid.samples.map(change) });
+  const voices = (change: (h: VoiceSpec['lanes'][string][number]) => VoiceSpec['lanes'][string][number]): VoiceSpec => ({ ...acid, lanes: { ...acid.lanes, Voices: acid.lanes.Voices.map(change) } });
+
+  it('fails a sample in the light room or the bare phone filter', () => {
+    expect(faults(samples((s) => (s.word === 'do' ? { ...s, sound: 'room' } : s)))).toMatch(/the sound "room" is too dry \(raw sample\)/);
+    expect(faults(samples((s) => (s.word === 'say' ? { ...s, sound: 'phone' } : s)))).toMatch(/the sound "phone" is too dry/);
+  });
+
+  it('fails a phrase of several words in one piece, and a piece cut inside a word', () => {
+    expect(faults(samples((s) => (s.word === 'do' ? { ...s, word: undefined, to: 789 } : s)))).toMatch(/"do it again" has 3 words and is not chopped/);
+    expect(faults(samples((s) => (s.word === 'do' ? { ...s, word: 'do it again', to: 789 } : s)))).toMatch(/is no piece of one or two words/);
+    expect(faults(samples((s) => (s.word === 'again' ? { ...s, from: 520 } : s)))).toMatch(/"again" starts at 520 ms inside a sound, not at a word start/);
+  });
+
+  it('fails a piece off the beat grid', () => {
+    expect(faults(voices((h) => (h.play?.includes(' it ') && h.at[1] === 6 ? { ...h, at: [h.at[0], 7] } : h)))).not.toBe('');
+    expect(faults(voices((h) => (h.play?.includes(' it ') ? { ...h, fx: [0x0e, 0xd3] } : h)))).not.toBe('');
+  });
+
+  it('fails a song with no call and answer, a call left unanswered, and an answer that never changes', () => {
+    expect(faults({ ...acid, answers: undefined })).toMatch(/no call and answer/);
+    expect(faults({ ...acid, lanes: { ...acid.lanes, Scratches: acid.lanes.Scratches.filter((h) => h.at[0] !== 44) } })).not.toBe('');
+    expect(faults({ ...acid, lanes: { ...acid.lanes, Scratches: acid.lanes.Scratches.filter((h) => h.at[1] === 12).map((h) => ({ at: h.at, play: h.play, cut: 5 })) } })).toMatch(/never changes/);
+  });
+});
+
 describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voices song %s', (specFile) => {
   const spec = JSON.parse(readFileSync(join(VOICE_SPECS, specFile), 'utf8')) as { base: string; name: string; voices: Voices };
   const baseSpec = JSON.parse(readFileSync(join(process.cwd(), 'tools', spec.base), 'utf8')) as BaseSpec;
@@ -147,8 +201,8 @@ describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voic
       expect(wav?.sampleRate, inst.name).toBe(22050);
       expect(Math.abs(wav!.pcm.length / 22.05 - (spec.voices.samples[n].to - spec.voices.samples[n].from)), inst.name).toBeLessThan(2);
       // The pack file's own name, then what was done to it.
-      const { file, sound, reverse } = spec.voices.samples[n];
-      expect(inst.name).toBe(`${file.replace('.wav', '')}${reverse ? ' reversed' : ''}${sound === 'room' ? '' : ` ${sound}`}`);
+      const { file, word, sound, reverse } = spec.voices.samples[n];
+      expect(inst.name).toBe(`${file.replace('.wav', '')}${word ? ` ${word}` : ''}${reverse ? ' reversed' : ''}${sound === 'room' ? '' : ` ${sound}`}`);
       expect(inst.effects[0].type, inst.name).toBe('Filter');
       // tone is in Hz: under 2000 the saturation's low-pass would close on the voice.
       for (const e of inst.effects) if (e.type === 'TapeSaturation') expect(Number(e.parameters.tone), inst.name).toBeGreaterThanOrEqual(2000);
@@ -220,8 +274,7 @@ describe.each(readdirSync(VOICE_SPECS).filter((f) => f.endsWith('.json')))('voic
   it('turns the 303 down to make room while the hook plays, and nowhere else', () => {
     const curves = (file: string) => (raw(file).automationCurves as Array<{ patternId: string; parameter: string; points: Array<{ row: number; value: number }> }>).filter((c) => c.parameter === 'tb303.volume');
     const mine = curves(`${folder}/${spec.name}.dbx`);
-    const file = new Map(spec.voices.samples.map((s) => [s.name, s.file]));
-    const hooks = spec.voices.lanes.Voices.filter((h) => h.play && file.get(h.play) === spec.voices.hook && h.offset === undefined && h.cut === undefined && !h.pitch);
+    const hooks = spec.voices.lanes.Voices.filter((h) => h.play && isHook(spec.voices, h));
     const hookPatterns = new Set(hooks.map((h) => song.patterns[Math.floor((h.at[0] - 1) / 4)].id));
     expect(hookPatterns.size).toBeGreaterThan(0);
     for (const curve of mine) {

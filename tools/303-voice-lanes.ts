@@ -28,6 +28,8 @@ export interface VoiceSample {
   name: string;
   /** File in the pack. */
   file: string;
+  /** The word or pair of words this piece holds, for a recording with several words (planFaults): one instrument per piece. */
+  word?: string;
   /** Part of the recording that is kept, in milliseconds. */
   from: number;
   to: number;
@@ -60,9 +62,14 @@ export interface VoiceSpec {
   hook?: string;
   /** The 303 makes room: its volume knob is multiplied by this (0 to 1) while a whole hook plays. */
   room?: number;
+  /** Call and answer: every plain start of `call` (pack file; its first piece) has `answer` (pack file) exactly `rows` rows later. The first pair's call is the hook. */
+  answers?: Array<{ call: string; answer: string; rows: number }>;
   samples: VoiceSample[];
   lanes: Record<string, VoiceHit[]>;
 }
+
+/** Passed by the owner's ear on 2026-12-23, before the plan rules of 2026-12-24 (planFaults): built as they are, never held to them. */
+export const PASSED_BEFORE_PLAN_RULES = ['Rob Threezy - Chicago On Acid (Voices)', 'Armando - Downfall (Voices)'];
 
 /** The pack recording as mono at half its rate (the pack is 44.1 kHz PCM, 16 or 24 bit). */
 export function packSample(file: string): Float32Array {
@@ -147,6 +154,92 @@ const CHAINS: Record<Sound, Array<Step | ((bpm: number) => Step)>> = {
   // `phone` with a tail: the telephone band into a dotted-eighth echo and a room.
   radio: [pass('highpass', 600), ['Distortion', 100, { drive: 0.4, oversample: '2x' }], pass('bandpass', 1800, 1.2), echo(0.75, 0.55, 45), room(1.5, 20)],
 };
+/** A sound the owner hears as raw: no echo or reverb at 25 % or more, or nothing with character (echo or reverb from 35 %, a modulation from 60 %). */
+export function isDry(sound: Sound, bpm: number): boolean {
+  const steps = CHAINS[sound].map((step) => (typeof step === 'function' ? step(bpm) : step));
+  const space = (least: number) => steps.some(([type, wet]) => (type === 'FeedbackDelay' || type === 'Reverb') && wet >= least);
+  return !space(25) || !(space(35) || steps.some(([type, wet]) => ['Chorus', 'Tremolo', 'FrequencyShifter', 'AutoFilter', 'Phaser'].includes(type) && wet >= 60));
+}
+
+/** The words of a pack recording by its catalogue phrase; one entry for a scratch, a single word or a file without a record. */
+function phraseWords(file: string): string[] {
+  const records = Object.values(JSON.parse(readFileSync(path.join(PACK, 'scratch_bank_metadata.json'), 'utf8'))) as Array<{ packFile: string; literal_phrase: string; category: string }>;
+  const record = records.find((r) => r.packFile === file);
+  if (!record || record.category === 'PRE_RENDERED_SCRATCH') return [file];
+  const words = record.literal_phrase.toLowerCase().split(/[\s.]+/);
+  const alt = words.findIndex((w) => /^alt\d*$/.test(w)); // "fresh alt 4" is a take number, not words
+  return alt < 0 ? words : words.slice(0, alt);
+}
+
+const rowOf = (hit: VoiceHit) => (hit.at[0] - 1) * 16 + hit.at[1];
+/** The plain starts of a pack file: its first piece, at its own pitch, not cut and not started inside. */
+function plainStarts(spec: VoiceSpec, file: string): Array<{ lane: string; hit: VoiceHit }> {
+  const first = Math.min(...spec.samples.filter((s) => s.file === file).map((s) => s.from));
+  const names = new Set(spec.samples.filter((s) => s.file === file && s.from === first).map((s) => s.name));
+  return Object.entries(spec.lanes).flatMap(([lane, hits]) => hits.filter((h) => h.play !== undefined && names.has(h.play) && h.offset === undefined && h.cut === undefined && !h.pitch).map((hit) => ({ lane, hit })));
+}
+
+/**
+ * What breaks the owner's rules of 2026-12-24 (empty for a song that follows them): no raw voice or scratch, a recording with
+ * several words is chopped into pieces that start on the beat grid, and every call has its answer at a fixed distance.
+ * The builder refuses a song with faults; the test of the voices songs holds the same list.
+ */
+export function planFaults(spec: VoiceSpec, bpm: number): string[] {
+  const faults: string[] = [];
+  const byName = new Map(spec.samples.map((s) => [s.name, s]));
+  for (const s of spec.samples) if (isDry(s.sound, bpm)) faults.push(`${s.name}: the sound "${s.sound}" is too dry (raw sample)`);
+
+  // Chopped: a piece holds one word or two, never the whole phrase, and the pieces of a recording do not overlap.
+  for (const file of new Set(spec.samples.map((s) => s.file))) {
+    const words = phraseWords(file);
+    const pieces = spec.samples.filter((s) => s.file === file);
+    if (words.length < 2) continue;
+    for (const s of pieces) {
+      const mine = (s.word ?? '').toLowerCase().split(' ').filter(Boolean);
+      const at = words.findIndex((_, i) => mine.length > 0 && mine.every((w, n) => words[i + n] === w));
+      if (mine.length === 0) faults.push(`${s.name}: "${words.join(' ')}" has ${words.length} words and is not chopped (no "word")`);
+      else if (at < 0 || mine.length > 2 || mine.length >= words.length) faults.push(`${s.name}: "${s.word}" is no piece of one or two words of "${words.join(' ')}"`);
+      else {
+        // The word's attack is on the row: it starts where the recording is quiet and is up within 60 ms.
+        const all = packSample(file), from = Math.round(s.from * VOICE_RATE / 1000), to = Math.round(s.to * VOICE_RATE / 1000);
+        const peak = (a: number, b: number) => all.slice(Math.max(0, a), b).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        if (!s.reverse && peak(from, Math.min(to, from + 0.06 * VOICE_RATE)) < 0.5 * peak(from, to)) faults.push(`${s.name}: "${s.word}" is not up within 60 ms of its start, so it would land late on the grid`);
+        if (s.from > 0 && peak(from - 0.01 * VOICE_RATE, from) > 0.5 * peak(from, to)) faults.push(`${s.name}: "${s.word}" starts at ${s.from} ms inside a sound, not at a word start`);
+      }
+    }
+    const windows = [...new Map(pieces.map((s) => [`${s.from}-${s.to}`, s])).values()].sort((a, b) => a.from - b.from);
+    windows.forEach((s, i) => { if (i > 0 && s.from < windows[i - 1].to) faults.push(`${s.name}: overlaps the piece before it`); });
+  }
+
+  // On the grid: no late start (EDx), and a word that is not a cut stutter starts on an eighth.
+  for (const [lane, hits] of Object.entries(spec.lanes)) for (const h of hits) {
+    const where = `lane ${lane}, bar ${h.at[0]} step ${h.at[1]}`;
+    if (!Number.isInteger(h.at[0]) || !Number.isInteger(h.at[1]) || h.at[1] < 0 || h.at[1] > 15) faults.push(`${where}: not a row of the grid`);
+    if (h.fx && h.fx[0] === 0xE && h.fx[1] >> 4 === 0xD) faults.push(`${where}: a late start (EDx) is off the grid`);
+    if (h.play && byName.get(h.play)?.word && h.cut === undefined && h.at[1] % 2 === 1) faults.push(`${where}: the word "${byName.get(h.play)!.word}" starts between the eighths`);
+  }
+
+  // Call and answer.
+  if (!spec.answers?.length) faults.push('no call and answer ("answers")');
+  else if (spec.answers[0].call !== spec.hook) faults.push('the first call is not the hook');
+  for (const pair of spec.answers ?? []) {
+    const calls = plainStarts(spec, pair.call);
+    const replies = Object.entries(spec.lanes).flatMap(([lane, hits]) => hits.filter((h) => h.play && byName.get(h.play)?.file === pair.answer).map((hit) => ({ lane, hit })));
+    if (pair.call === pair.answer) faults.push(`${pair.call} answers itself`);
+    if (calls.length < 4) faults.push(`the call ${pair.call} comes ${calls.length} times (at least 4)`);
+    const shapes = new Set<string>();
+    for (const call of calls) {
+      const row = rowOf(call.hit) + pair.rows;
+      const reply = replies.find((r) => rowOf(r.hit) === row);
+      if (call.hit.at[1] + pair.rows >= 32 || pair.rows < 1) faults.push(`the answer to ${pair.call} is not in the same bar or the next`);
+      if (!reply) faults.push(`the call ${pair.call} in bar ${call.hit.at[0]} has no answer ${pair.answer} ${pair.rows} rows later`);
+      else shapes.add(`${reply.hit.play}/${reply.hit.pitch ?? 0}/${replies.filter((r) => rowOf(r.hit) > row && rowOf(r.hit) <= row + 4).map((r) => `${rowOf(r.hit) - row}:${r.hit.pitch ?? 0}`).join(',')}`);
+    }
+    if (calls.length >= 4 && shapes.size < 2) faults.push(`the answer to ${pair.call} never changes`);
+  }
+  return faults;
+}
+
 function chain(sound: Sound, id: number, bpm: number): EffectConfig[] {
   return CHAINS[sound].map((step, n) => {
     const [type, wet, parameters] = typeof step === 'function' ? step(bpm) : step;
@@ -168,7 +261,8 @@ export function voiceLanes(spec: VoiceSpec, firstId: number, bpm: number) {
     sample: { url: wavDataUrl(data[n]), baseNote: 'C4', detune: 0, loop: false, loopStart: 0, loopEnd: 0, sampleRate: VOICE_RATE, reverse: false, playbackRate: 1 },
   } as InstrumentConfig));
   const rowSeconds = 2.5 * 6 / bpm;
-  const starts: Array<{ lane: string; row: number; end: number; hook: boolean }> = [];
+  const starts: Array<{ lane: string; row: number; end: number; hook: boolean; piece: boolean }> = [];
+  const hookFrom = Math.min(...spec.samples.filter((s) => s.file === spec.hook).map((s) => s.from));
   const lanes = Object.entries(spec.lanes).map(([name, hits]) => {
     const cells = new Map<number, TrackerCell>();
     for (const hit of hits) {
@@ -187,7 +281,8 @@ export function voiceLanes(spec: VoiceSpec, firstId: number, bpm: number) {
         const seconds = (data[n].length - (hit.offset ?? 0) * 256) / VOICE_RATE / Math.pow(2, (hit.pitch ?? 0) / 12);
         starts.push({
           lane: name, row, end: row + Math.min(seconds, hit.cut === undefined ? Infinity : hit.cut * rowSeconds / 6) / rowSeconds,
-          hook: spec.samples[n].file === spec.hook && hit.offset === undefined && hit.cut === undefined && !hit.pitch,
+          hook: spec.samples[n].file === spec.hook && spec.samples[n].from === hookFrom && hit.offset === undefined && hit.cut === undefined && !hit.pitch,
+          piece: spec.samples[n].file === spec.hook && spec.samples[n].word !== undefined,
         });
       }
     }
@@ -199,7 +294,9 @@ export function voiceLanes(spec: VoiceSpec, firstId: number, bpm: number) {
     if (next && next.row < s.end) throw new Error(`voices: lane ${s.lane} still sounds at row ${next.row} (bar ${Math.floor(next.row / 16) + 1}), where ${next.lane} starts`);
   });
   // Rows where the 303 steps back: from each whole hook's first row to its last.
-  const spans = spec.room === undefined ? [] : starts.filter((s) => s.hook).map((s) => [s.row, Math.ceil(s.end)] as const);
+  // A chopped hook: through its last piece, as long as the next piece starts within 2 rows of the end of the one before.
+  const hookEnd = (s: (typeof starts)[number]) => starts.filter((o) => o.lane === s.lane && o.piece && o.row > s.row).reduce((end, o) => (s.piece && o.row <= end + 2 ? Math.max(end, o.end) : end), s.end);
+  const spans = spec.room === undefined ? [] : starts.filter((s) => s.hook).map((s) => [s.row, Math.ceil(hookEnd(s))] as const);
   return {
     instruments,
     /** Factor on the 303's volume knob at a song row, and the rows where it turns (a one-row ramp in and out). */
