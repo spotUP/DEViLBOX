@@ -1006,8 +1006,9 @@ project's build queue; tests are the affected files only.
    running demo effect: whether it is visible.
 5. **Listening:** treble at 28604 against 22030 Hz, the 14-bit mode against
    the four-channel mode, with and without the correction table.
-6. **A fact only the owner has:** which accelerator card and clock the A1200
-   carries. It sets the default target of a new song and the chip RAM speed.
+6. **Chip RAM speed of the owner's card.** The owner chose a 68060 at 50 MHz
+   as the target (2026-12-23) and confirmed: a song over budget gets a
+   warning in DEViLBOX, never a blocked export.
 
 ## 14. Open risks
 
