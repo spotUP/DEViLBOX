@@ -9,7 +9,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadSharedWorkletScripts, startWorklet, songBuffer, stereoOutputs } from '../../src/engine/__tests__/workletHarness';
+import { inlineWorkletImports, loadSharedWorkletScripts, startWorklet, songBuffer, stereoOutputs } from '../../src/engine/__tests__/workletHarness';
 import { levelOf, sha1, ROOT, companionsOf } from './nuadeCompare';
 import { NUADE_FORMATS } from '../../src/engine/nuade/nuadeFormats';
 import { EAGLE_PLAYER_FORMATS, eaglePlayerModuleName, type EaglePlayerFormat } from '../../src/engine/eagleplayer/eaglePlayerFormats';
@@ -100,7 +100,7 @@ async function renderMusicMaker(songPath: string, seconds: number): Promise<OwnR
     registerProcessor: (_n: string, cls: typeof Processor) => { Processor = cls; },
     sampleRate: 48000, currentTime: 0,
   };
-  new Function(...Object.keys(scope), readFileSync(join(ROOT, 'public/musicmaker/MusicMaker.worklet.js'), 'utf8'))(...Object.values(scope));
+  new Function(...Object.keys(scope), inlineWorkletImports(readFileSync(join(ROOT, 'public/musicmaker/MusicMaker.worklet.js'), 'utf8'), 'musicmaker'))(...Object.values(scope));
   const proc = new Processor();
   await proc.handleMessage({ type: 'init', sampleRate: 48000 });
   await proc.handleMessage({ type: 'loadModule', module: musicMakerWorkletModule(data) });

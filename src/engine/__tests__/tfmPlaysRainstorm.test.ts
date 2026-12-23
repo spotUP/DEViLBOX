@@ -13,6 +13,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInThisContext } from 'node:vm';
+import { inlineWorkletImports } from './workletHarness';
 
 const ROOT = resolve(__dirname, '../../..');
 const TFE = resolve(ROOT, 'public/data/songs/tfm-music-maker/rainstorm.tfe');
@@ -143,7 +144,7 @@ describe('the TFM wasm plays a TFM Music Maker song', { timeout: 120000 }, () =>
     let Ctor: (new () => Proc) | null = null;
     g.registerProcessor = (_n: string, c: new () => Proc) => { Ctor = c; };
     runInThisContext(readFileSync(resolve(ROOT, 'public/worklets/channel-stream.js'), 'utf8'));
-    runInThisContext(readFileSync(resolve(ROOT, 'public/tfm/TFM.worklet.js'), 'utf8'));
+    runInThisContext(inlineWorkletImports(readFileSync(resolve(ROOT, 'public/tfm/TFM.worklet.js'), 'utf8'), 'tfm'));
     const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
     Object.defineProperty(process, 'versions', { value: {}, configurable: true });
     const p = new Ctor!();

@@ -165,6 +165,10 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
  */
 export type LiveEditStatus = 'pass' | 'fail' | 'n/a';
 export const LIVE_EDIT: Record<string, LiveEditStatus> = {
+  // replayerSongSwap.test.ts: the edited module the next play loads sounds different in the real worklet.
+  mdx: 'pass',
+  sawteeth: 'pass',
+  stoneTracker: 'pass',
   // ayStructured (ZXAY STRC): strcEditHeard.test.ts, the register log of the real player.
   ayStructured: 'pass',
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
@@ -387,9 +391,22 @@ export const LIVE_WHILE_PLAYING: Record<string, LiveEditStatus> = {
   soundMaster: 'pass',
   suntronic: 'fail',
   tcbTracker: 'pass',
+  // eupmini, musicMaker, soundfx, gameMusicCreator, soundFactory: replayerSongSwap.test.ts (the real
+  // worklet and WASM, sample for sample with the edited module played from the start).
+  eupmini: 'pass',
+  musicMaker: 'pass',
+  soundfx: 'pass',
+  gameMusicCreator: 'pass',
+  soundFactory: 'pass',
   // tfmx: tfmxLiveSwap.test.ts - the worklet reloads the module and seeks to the time played; the position is kept to ~30 ms
   // (envelope-correlated with the edited module played from the start), not sample for sample.
   tfmx: 'pass',
+  // replayerSongSwap.test.ts and pmdLiveSwap.test.ts: the real worklet catches the edited song up beside the playing one.
+  mdx: 'pass',
+  tfmMusicMaker: 'pass',
+  sawteeth: 'pass',
+  stoneTracker: 'pass',
+  pmd: 'pass',
 };
 
 /** Why a LIVE_WHILE_PLAYING row is 'fail', and why the other formats are not in the table (G24). */
@@ -398,7 +415,7 @@ export const LIVE_WHILE_PLAYING_WHY: Record<string, string> = {
   digi: 'UADE refuses the file (DigiBooster plays through the native engine only)',
   pt3: 'not a G19 row (liveEditHeard runs UADE); note edits poke the running Bulba player module in aylet memory and patch the saved module, measured by pt3LiveEditLands.test.ts (D-Juice Plaintive, row 1 ch 0: 47 -> 52 heard as AY tone period). Instrument/volume/effect columns and notes on empty lines are not routed',
   mmdc: 'not a G19 row (direct grid, mmdcGridMatchesPlayer.test.ts); plays on nuade by engine swap, edit heard while playing measured by nuadeEditsAreHeard.test.ts (mmdc case: voice 2 +2 semitones from the edited row, 1.55 s)',
-  pmd: 'plays in the pmdmini worklet, which has no message that swaps the song while it plays (no liveSwap on the Pmdmini descriptor): an edit is heard on the next play',
+  cpsycle: 'heard at the next play: both corpus songs (acidate, 8bit05) render silence in the WASM player, which has no native Windows plugins, so a swap could not be measured',
 };
 
 /** Why a LIVE_EDIT row is 'fail' (plan unit in thoughts/shared/plans/2026-10-06-fix-all-open.md, G19). */

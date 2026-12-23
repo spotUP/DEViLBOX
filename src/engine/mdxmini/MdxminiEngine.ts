@@ -97,6 +97,11 @@ export class MdxminiEngine extends WASMSingletonBase {
     if (pdx) await this.loadPdx(pdx);
   }
 
+  /** An edited song takes the place of the playing one at the position it has reached. */
+  swapModule(buffer: ArrayBuffer, pdx?: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer, pdxData: pdx });
+  }
+
   async loadPdx(buffer: ArrayBuffer): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('MdxminiEngine not initialized');

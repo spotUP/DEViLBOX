@@ -16,6 +16,8 @@ import { openWorklet, type WorkletHarness } from './workletHarness';
 
 export interface LiveSwapSpec {
   file: string;
+  /** Files the song is opened with (StoneTracker's sample bank). */
+  companions?: string[];
   worklet: { dir: string; name: string; factory: string; worklet?: string };
   /** Messages that start the song in the worklet. */
   start(module: ArrayBuffer): Array<Record<string, unknown>>;
@@ -46,6 +48,9 @@ export interface LiveSwapResult {
   plainAll: Float32Array[];
 }
 
+/** LIVE_SWAP_OFF=1: the edited module never reaches the worklet. Every test of this rig must then fail (it proves they measure the swap). */
+const SWAP_OFF = process.env.LIVE_SWAP_OFF === '1';
+
 const settle = () => new Promise((r) => setTimeout(r, 200));
 /** How long the store's send (export, parse, swap) may take before the swap counts as missing. */
 const SWAP_WAIT_MS = 10_000;
@@ -68,23 +73,27 @@ async function play(spec: LiveSwapSpec, bytes: ArrayBuffer): Promise<WorkletHarn
   return h;
 }
 
-export async function importSong(file: string): Promise<ArrayBuffer> {
+const readSong = (file: string): ArrayBuffer => {
   const f = readFileSync(resolve(process.cwd(), file));
-  const bytes = f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer;
+  return f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer;
+};
+
+export async function importSong(file: string, companions: string[] = []): Promise<ArrayBuffer> {
+  const bytes = readSong(file);
   const name = file.split('/').pop()!;
   const blob = new File([bytes.slice(0)], name);
   const { importTrackerModule } = await import('@/lib/song/songBranches');
   await importTrackerModule({
     metadata: { title: name, type: 'MOD', channels: -1, patterns: -1, orders: -1, instruments: -1, samples: -1, duration: 0 },
     arrayBuffer: await blob.arrayBuffer(), file: blob,
-  } as never, { useLibopenmpt: true } as never);
+  } as never, { useLibopenmpt: true, companionFiles: new Map(companions.map((c) => [c.split('/').pop()!, readSong(c)])) } as never);
   const { liveTrackerSong } = await import('@/lib/song/liveSong');
   (globalThis as { __liveSong?: () => unknown }).__liveSong = () => liveTrackerSong();
   return bytes;
 }
 
 export async function measureLiveSwap(spec: LiveSwapSpec, at: { p: number; ch: number; row: number }, edit: () => void): Promise<LiveSwapResult> {
-  const bytes = await importSong(spec.file);
+  const bytes = await importSong(spec.file, spec.companions);
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
   const { liveTrackerSong } = await import('@/lib/song/liveSong');
   const { liveEditRoute, playingDescriptor } = await import('@/engine/replayer/liveCellEdits');
@@ -96,14 +105,15 @@ export async function measureLiveSwap(spec: LiveSwapSpec, at: { p: number; ch: n
   // The module the route handed the engine: the oracle for routes editedModuleForPlay does not cover (Art of Noise).
   let sent: ArrayBuffer | null = null;
   let cellsTaken = 0;
+  let handed = false;
   const swapMsg = (module: ArrayBuffer, loadArgs: unknown[]) => {
     if (!spec.swapMessage) throw new Error('the route swapped a module, the spec names no swapMessage');
     return spec.swapMessage(module, loadArgs);
   };
   (globalThis as { __liveEngine?: unknown }).__liveEngine = {
-    swapModule: (module: ArrayBuffer, ...loadArgs: unknown[]) => { sent = module.slice(0); live.send(swapMsg(module, loadArgs)).catch((err) => { swapError = String(err); }); },
+    swapModule: (module: ArrayBuffer, ...loadArgs: unknown[]) => { handed = true; if (SWAP_OFF) return; sent = module.slice(0); live.send(swapMsg(module, loadArgs)).catch((err) => { swapError = String(err); }); },
     // Art of Noise's route hands the engine its module by this name.
-    replaceModule: (module: ArrayBuffer) => { sent = module.slice(0); live.send(swapMsg(module, [])).catch((err) => { swapError = String(err); }); },
+    replaceModule: (module: ArrayBuffer) => { handed = true; if (SWAP_OFF) return; sent = module.slice(0); live.send(swapMsg(module, [])).catch((err) => { swapError = String(err); }); },
     // The 'grid-cell' route writes the edited cell into the playing replayer.
     setCell: (...args: unknown[]) => {
       if (!spec.cellMessage) { swapError = 'the route wrote a cell, the spec names no cellMessage'; return; }
@@ -122,17 +132,19 @@ export async function measureLiveSwap(spec: LiveSwapSpec, at: { p: number; ch: n
   let during = 0;
   const swapDone = () => live.posted.some(isSwap);
   if (!spec.cellMessage) {
-    for (let waited = 0; waited < SWAP_WAIT_MS && !sent; waited += 20) await new Promise((r) => setTimeout(r, 20));
+    for (let waited = 0; waited < SWAP_WAIT_MS && !handed; waited += 20) await new Promise((r) => setTimeout(r, 20));
     await settle();
     for (; during < 20_000 && sent && !swapDone(); during++) { live.render(1); await new Promise((r) => setTimeout(r, 0)); }
   }
-  const swapped = await awaitSwap(live, spec.cellMessage ? () => cellsTaken > 0 : undefined);
+  // Nothing handed over (an edit the exporter refuses): there is no swap to wait for.
+  const swapped = sent || spec.cellMessage ? await awaitSwap(live, spec.cellMessage ? () => cellsTaken > 0 : undefined) : false;
   if (!swapped && process.env.LS_DEBUG) console.log('[ls] not swapped; worklet posted', JSON.stringify(live.posted.map((m) => [m.type, m.message])), 'swap error', swapError);
   const after = live.render(spec.post);
   (globalThis as { __liveEngine?: unknown }).__liveEngine = undefined;
 
   const withoutCatchUp = (blocks: Float32Array[]) => [...blocks.slice(0, spec.pre), ...blocks.slice(spec.pre + during)];
-  const edited = ((await editedModuleForPlay(liveTrackerSong(), playingDescriptor(liveTrackerSong())!)) ?? sent)!;
+  // No edited module: the exporter refused the edit (a PMD drum has no pitch), so the next play loads the song as it was.
+  const edited = (await editedModuleForPlay(liveTrackerSong(), playingDescriptor(liveTrackerSong())!)) ?? sent ?? bytes;
   const oracle = await play(spec, (edited instanceof Uint8Array ? edited.slice().buffer : edited) as ArrayBuffer);
   const oracleAll = withoutCatchUp(oracle.render(spec.pre + during + spec.post));
   const plain = await play(spec, bytes);

@@ -5,10 +5,13 @@
  * pmdmini WASM. Renders S16 stereo, converts to float for WebAudio output.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class PmdminiProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.module = null;
+    this.memory = null; // the instance's WebAssembly.Memory: the module does not export it, and reading module.wasmMemory aborts
     this.s16Ptr = 0;
     this.s16Buf = null;
     this.initialized = false;
@@ -16,6 +19,15 @@ class PmdminiProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
     this.muteMask = null; // { parts, drums, chipDrums }, 1 = audible
+    this.framesPlayed = 0; // frames rendered since the song started: a swapped-in song catches up to here
+
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, memory: null, s16Ptr: 0, s16Buf: null, lastHeapBuffer: null }),
+      instance: true, // the driver is one global instance
+      open: (p, data) => p.openSong(data.moduleData),
+      render: (p, n) => { p.module._pmdmini_wasm_render(p.s16Ptr, n); return n; },
+      replay: ['stop', 'setMuteMask'],
+    });
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -28,7 +40,29 @@ class PmdminiProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** Opens a song in this processor's driver, with the listener's mutes; false (and an error message) when it does not open. */
+  openSong(moduleData) {
+    const fail = (message) => { this.port.postMessage({ type: 'error', message }); return false; };
+    const bytes = new Uint8Array(moduleData);
+    const malloc = this.module._malloc || this.module.malloc;
+    if (!malloc) return fail('malloc not available');
+    const ptr = malloc(bytes.length);
+    if (!ptr) return fail('malloc failed for module data');
+    const free = this.module._free || this.module.free;
+    if (!this.memory) {
+      if (free) free(ptr);
+      return fail('WASM memory not available');
+    }
+    new Uint8Array(this.memory.buffer).set(bytes, ptr);
+    const result = this.module._pmdmini_wasm_load(ptr, bytes.length);
+    if (free) free(ptr);
+    if (result !== 0) return fail('pmdmini_wasm_load failed: ' + result);
+    this.applyMuteMask();
+    return true;
+  }
+
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type === 'setMuteMask') {
       // Kept here too: a mask sent while the module is still loading is applied after init.
       this.muteMask = data;
@@ -47,36 +81,8 @@ class PmdminiProcessor extends AudioWorkletProcessor {
       case 'loadModule':
         if (this.module && typeof this.module._pmdmini_wasm_load === 'function') {
           try {
-            const uint8Data = new Uint8Array(data.moduleData);
-            const malloc = this.module._malloc || this.module.malloc;
-            if (!malloc) {
-              this.port.postMessage({ type: 'error', message: 'malloc not available' });
-              return;
-            }
-
-            const wasmPtr = malloc(uint8Data.length);
-            if (!wasmPtr) {
-              this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
-              return;
-            }
-
-            const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
-            if (!heapU8) {
-              const free = this.module._free || this.module.free;
-              if (free) free(wasmPtr);
-              this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
-              return;
-            }
-
-            heapU8.set(uint8Data, wasmPtr);
-            const result = this.module._pmdmini_wasm_load(wasmPtr, uint8Data.length);
-            const free = this.module._free || this.module.free;
-            if (free) free(wasmPtr);
-
-            if (result !== 0) {
-              this.port.postMessage({ type: 'error', message: 'pmdmini_wasm_load failed: ' + result });
-              return;
-            }
+            if (!this.openSong(data.moduleData)) return;
+            this.framesPlayed = 0;
 
             const meta = {};
             if (typeof this.module._pmdmini_wasm_get_tracks === 'function') {
@@ -96,9 +102,15 @@ class PmdminiProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'swapModule':
+        // A stopped song takes no swap: opening a song starts it, and the next play loads the edited module.
+        if (this.module && this.module._pmdmini_wasm_is_playing()) this.songSwap.swap(data);
+        break;
+
       case 'stop':
         if (this.module && typeof this.module._pmdmini_wasm_stop === 'function') {
           this.module._pmdmini_wasm_stop();
+          this.framesPlayed = 0;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -176,9 +188,7 @@ class PmdminiProcessor extends AudioWorkletProcessor {
         WebAssembly.instantiate = origInstantiate;
       }
 
-      if (!this.module.wasmMemory && capturedMemory) {
-        this.module.wasmMemory = capturedMemory;
-      }
+      this.memory = capturedMemory;
 
       // Allocate S16 stereo buffer: frames * 2 channels * 2 bytes
       const malloc = this.module._malloc || this.module.malloc;
@@ -206,12 +216,10 @@ class PmdminiProcessor extends AudioWorkletProcessor {
   }
 
   updateBufferViews() {
-    if (!this.module || !this.s16Ptr) return;
-    const mem = this.module.wasmMemory || (this.module.HEAP16 && { buffer: this.module.HEAP16.buffer });
-    if (!mem) return;
-    if (this.lastHeapBuffer !== mem.buffer) {
-      this.s16Buf = new Int16Array(mem.buffer, this.s16Ptr, this.bufferSize * 2);
-      this.lastHeapBuffer = mem.buffer;
+    if (!this.memory || !this.s16Ptr) return;
+    if (this.lastHeapBuffer !== this.memory.buffer) {
+      this.s16Buf = new Int16Array(this.memory.buffer, this.s16Ptr, this.bufferSize * 2);
+      this.lastHeapBuffer = this.memory.buffer;
     }
   }
 
@@ -223,11 +231,13 @@ class PmdminiProcessor extends AudioWorkletProcessor {
     if (free && this.s16Ptr) { free(this.s16Ptr); this.s16Ptr = 0; }
     this.s16Buf = null;
     this.module = null;
+    this.memory = null;
     this.initialized = false;
     this.lastHeapBuffer = null;
   }
 
   process(inputs, outputs, parameters) {
+    this.songSwap.step();
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -243,6 +253,7 @@ class PmdminiProcessor extends AudioWorkletProcessor {
       this.updateBufferViews();
       if (this.s16Buf) {
         this.module._pmdmini_wasm_render(this.s16Ptr, numSamples);
+        this.framesPlayed += numSamples;
         // Convert S16 interleaved stereo to float [-1, 1]
         const norm = 1.0 / 32768.0;
         for (let i = 0; i < numSamples; i++) {

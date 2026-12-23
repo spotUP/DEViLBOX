@@ -22,7 +22,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { ST_FX_BASE } from '../import/formats/commandStreamEffectGlyphs';
-import { sawteethGridLayout } from '../import/formats/SawteethParser';
+import { parseSawteethFile, sawteethGridLayout } from '../import/formats/SawteethParser';
 import type { SawteethStored, SawteethPart } from '../import/formats/SawteethParser';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -313,15 +313,23 @@ function planFlatten(song: SongWithCarrier, warnings: string[]): Layout {
   };
 }
 
+/** The song with its stored structure. The stores keep the opened file, not the structure parsed from it: read it again from the file. */
+function withCarrier(song: SongWithCarrier): SongWithCarrier {
+  if ((song.sawteethStored && song.sawteethGridSource) || !song.sawteethFileData) return song;
+  const opened = parseSawteethFile(new Uint8Array(song.sawteethFileData), song.name) as SongWithCarrier | null;
+  return opened ? { ...song, sawteethStored: opened.sawteethStored, sawteethGridSource: opened.sawteethGridSource } : song;
+}
+
 export async function exportSawteeth(
-  song: TrackerSong,
+  edited: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
-  const carried = planFromCarrier(song as SongWithCarrier);
+  const song = withCarrier(edited);
+  const carried = planFromCarrier(song);
   let layout: Layout;
   if (typeof carried === 'string') {
     warnings.push(`Sawteeth export rewrote the song structure (parts not shared, loop points and break points reset): ${carried}.`);
-    layout = planFlatten(song as SongWithCarrier, warnings);
+    layout = planFlatten(song, warnings);
   } else {
     layout = carried;
   }

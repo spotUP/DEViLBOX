@@ -15,7 +15,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { inlineWorkletImports } from './workletHarness';
 
 const ROOT = resolve(__dirname, '../../..');
 
@@ -31,7 +32,7 @@ function load(file: string): new () => Proc {
     registerProcessor: (_n: string, cls: new () => Proc) => { Processor = cls; },
     sampleRate: 48000, currentTime: 0,
   };
-  new Function(...Object.keys(scope), readFileSync(resolve(ROOT, file), 'utf8'))(...Object.values(scope));
+  new Function(...Object.keys(scope), inlineWorkletImports(readFileSync(resolve(ROOT, file), 'utf8'), dirname(file).replace('public/', '')))(...Object.values(scope));
   return Processor;
 }
 

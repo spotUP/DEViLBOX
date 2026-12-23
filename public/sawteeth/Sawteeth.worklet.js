@@ -6,6 +6,11 @@
  * single float buffer. We deinterleave into the WebAudio output channels.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
+/** What resampleInto carries from one call to the next. */
+const newResampler = () => ({ q: new Float32Array(1024), qlen: 0, frac: 0 });
+
 class SawteethProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -16,65 +21,134 @@ class SawteethProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.playing = false;
+    this.framesPlayed = 0; // frames rendered since the song started: where an edited song has to come in
+    this.channelGains = new Map(); // the listener's mix, for the edited song of a swap
+    this.previewModule = null; // see previewHost()
+    this.previewPtr = 0;
+    this.previewBuf = null;
+    const silentL = new Float32Array(this.bufferSize), silentR = new Float32Array(this.bufferSize);
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, songResampler: null, tapPtrs: [], tapViews: null, tapHeap: null }),
+      instance: true, // the player is one global instance
+      open: (p, data) => {
+        if (!p.openSong(data.moduleData)) return false;
+        for (const [ch, gain] of p.channelGains) p.module._sawteeth_set_channel_gain(ch, gain);
+        return true;
+      },
+      render: (p, n) => p.renderSong(silentL, silentR, n),
+      replay: ['stop', 'setMuteMask', 'setChannelGain', 'setParam', 'setAmpEnv', 'setFilterEnv', 'setStep'],
+    });
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
+  /** Opens a song in this instance's player, from its start. Posts why when it does not open. */
+  openSong(moduleData) {
+    if (!this.initSong(this.module, moduleData)) return false;
+    this.songResampler = newResampler();
+    this.setupChannelTaps(typeof this.module._sawteeth_get_num_channels === 'function' ? this.module._sawteeth_get_num_channels() : 0);
+    return true;
+  }
+
+  initSong(m, moduleData) {
+    const bytes = new Uint8Array(moduleData);
+    const malloc = m._malloc || m.malloc;
+    const free = m._free || m.free;
+    const wasmPtr = malloc ? malloc(bytes.length) : 0;
+    if (!wasmPtr) {
+      this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
+      return false;
+    }
+    const heapU8 = m.HEAPU8 || (m.wasmMemory && new Uint8Array(m.wasmMemory.buffer));
+    if (!heapU8) {
+      if (free) free(wasmPtr);
+      this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
+      return false;
+    }
+    heapU8.set(bytes, wasmPtr);
+    const result = m._sawteeth_init(wasmPtr, bytes.length);
+    if (free) free(wasmPtr);
+    if (result !== 0) {
+      this.port.postMessage({ type: 'error', message: 'sawteeth_init failed: ' + result });
+      return false;
+    }
+    return true;
+  }
+
+  setGain(ch, gain) {
+    this.channelGains.set(ch, gain);
+    this.module._sawteeth_set_channel_gain(ch, gain);
+  }
+
+  /**
+   * The wasm instance that holds the keyboard preview voices. A swap exchanges the song's instance, and a typed note both
+   * previews and swaps: the voices stay where they are. A voice owns its copy of the instrument, so a song opened in the
+   * same instance does not disturb it.
+   */
+  previewHost() {
+    if (!this.previewModule && this.module) {
+      this.previewModule = this.module;
+      this.previewPtr = (this.module._malloc || this.module.malloc)(this.bufferSize * 2 * 4);
+      this.previewBuf = null;
+    }
+    return this.previewModule;
+  }
+
+  /** An instrument edit goes to the song and to the instance the preview voices copy their instruments from. */
+  editInstrument(ins, apply) {
+    const host = this.previewHost();
+    if (!host) return;
+    apply(this.module);
+    if (host !== this.module) apply(host);
+    this.resyncPreviews(ins);
+  }
+
+  setEnvelope(m, setter, { ins, times, levs }) {
+    const malloc = m._malloc || m.malloc;
+    const free = m._free || m.free;
+    if (typeof m[setter] !== 'function' || !malloc || !free) return;
+    const count = times.length;
+    const tPtr = malloc(count);
+    const lPtr = malloc(count);
+    const heapU8 = m.HEAPU8 || new Uint8Array(m.wasmMemory.buffer);
+    heapU8.set(times, tPtr);
+    heapU8.set(levs, lPtr);
+    m[setter](ins, tPtr, lPtr, count);
+    free(tPtr); free(lPtr);
+  }
+
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) return;
 
     switch (data.type) {
       case 'init':
+        this.previewModule = null;
         await this.initModule(data.sampleRate, data.wasmBinary, data.jsCode);
         break;
 
       case 'loadModule':
+        this.playing = false;
         if (this.module && typeof this.module._sawteeth_init === 'function') {
           try {
-            const uint8Data = new Uint8Array(data.moduleData);
-            const malloc = this.module._malloc || this.module.malloc;
-            if (!malloc) {
-              this.port.postMessage({ type: 'error', message: 'malloc not available' });
-              return;
-            }
-
-            const wasmPtr = malloc(uint8Data.length);
-            if (!wasmPtr) {
-              this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
-              return;
-            }
-
-            const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
-            if (!heapU8) {
-              const free = this.module._free || this.module.free;
-              if (free) free(wasmPtr);
-              this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
-              return;
-            }
-
-            heapU8.set(uint8Data, wasmPtr);
-            const result = this.module._sawteeth_init(wasmPtr, uint8Data.length);
-            const free = this.module._free || this.module.free;
-            if (free) free(wasmPtr);
-
-            if (result !== 0) {
-              this.port.postMessage({ type: 'error', message: 'sawteeth_init failed: ' + result });
-              return;
-            }
+            this.channelGains.clear(); // sawteeth_init opens every channel
+            if (!this.openSong(data.moduleData)) return;
+            // New preview voices copy this song's instruments, also when a swap has left them in the other instance.
+            if (this.previewModule && this.previewModule !== this.module) this.initSong(this.previewModule, data.moduleData);
 
             // Loaded only so keyboard preview voices can copy instruments: do not play the song.
             // (sawteeth_stop would free the instruments the voices copy, so only skip rendering the song.)
             this.songSilent = !!data.previewOnly;
+            this.framesPlayed = 0;
+            this.playing = !this.songSilent;
 
             const meta = {};
             if (typeof this.module._sawteeth_get_num_channels === 'function') {
               meta.channels = this.module._sawteeth_get_num_channels();
             }
-
-            this.setupChannelTaps(meta.channels || 0);
-
             this.port.postMessage({ type: 'moduleLoaded', meta });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
@@ -85,9 +159,15 @@ class SawteethProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'swapModule': // a stopped song takes no swap: the next play loads the edited song
+        if (this.playing) this.songSwap.swap(data);
+        break;
+
       case 'stop':
         if (this.module && typeof this.module._sawteeth_stop === 'function') {
           this.module._sawteeth_stop();
+          this.playing = false;
+          this.framesPlayed = 0;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -99,7 +179,7 @@ class SawteethProcessor extends AudioWorkletProcessor {
             ? this.module._sawteeth_get_num_channels() : 12;
           for (let ch = 0; ch < numCh; ch++) {
             const muted = (mask & (1 << ch)) === 0;
-            this.module._sawteeth_set_channel_gain(ch, muted ? 0.0 : 1.0);
+            this.setGain(ch, muted ? 0.0 : 1.0);
           }
         }
         break;
@@ -107,15 +187,12 @@ class SawteethProcessor extends AudioWorkletProcessor {
 
       case 'setChannelGain':
         if (this.module && typeof this.module._sawteeth_set_channel_gain === 'function') {
-          this.module._sawteeth_set_channel_gain(data.channel, data.gain);
+          this.setGain(data.channel, data.gain);
         }
         break;
 
       case 'setParam':
-        if (this.module && typeof this.module._sawteeth_set_param === 'function') {
-          this.module._sawteeth_set_param(data.ins, data.paramId, data.value);
-          this.resyncPreviews(data.ins);
-        }
+        this.editInstrument(data.ins, (m) => { if (typeof m._sawteeth_set_param === 'function') m._sawteeth_set_param(data.ins, data.paramId, data.value); });
         break;
 
       case 'getInstrument': {
@@ -202,59 +279,24 @@ class SawteethProcessor extends AudioWorkletProcessor {
         break;
       }
 
-      case 'setAmpEnv': {
-        if (!this.module || typeof this.module._sawteeth_set_amp_env !== 'function') break;
-        const m = this.module;
-        const malloc = m._malloc || m.malloc;
-        const free = m._free || m.free;
-        if (!malloc || !free) break;
-        const { ins, times, levs } = data;
-        const count = times.length;
-        const tPtr = malloc(count);
-        const lPtr = malloc(count);
-        const heapU8 = m.HEAPU8 || new Uint8Array(m.wasmMemory.buffer);
-        for (let i = 0; i < count; i++) {
-          heapU8[tPtr + i] = times[i];
-          heapU8[lPtr + i] = levs[i];
-        }
-        m._sawteeth_set_amp_env(ins, tPtr, lPtr, count);
-        free(tPtr); free(lPtr);
-        this.resyncPreviews(ins);
+      case 'setAmpEnv':
+        this.editInstrument(data.ins, (m) => this.setEnvelope(m, '_sawteeth_set_amp_env', data));
         break;
-      }
 
-      case 'setFilterEnv': {
-        if (!this.module || typeof this.module._sawteeth_set_filter_env !== 'function') break;
-        const m = this.module;
-        const malloc = m._malloc || m.malloc;
-        const free = m._free || m.free;
-        if (!malloc || !free) break;
-        const { ins, times, levs } = data;
-        const count = times.length;
-        const tPtr = malloc(count);
-        const lPtr = malloc(count);
-        const heapU8 = m.HEAPU8 || new Uint8Array(m.wasmMemory.buffer);
-        for (let i = 0; i < count; i++) {
-          heapU8[tPtr + i] = times[i];
-          heapU8[lPtr + i] = levs[i];
-        }
-        m._sawteeth_set_filter_env(ins, tPtr, lPtr, count);
-        free(tPtr); free(lPtr);
-        this.resyncPreviews(ins);
+      case 'setFilterEnv':
+        this.editInstrument(data.ins, (m) => this.setEnvelope(m, '_sawteeth_set_filter_env', data));
         break;
-      }
 
-      case 'setStep': {
-        if (!this.module || typeof this.module._sawteeth_set_step !== 'function') break;
-        this.module._sawteeth_set_step(data.ins, data.stepIdx, data.note, data.wForm, data.relative ? 1 : 0);
-        this.resyncPreviews(data.ins);
+      case 'setStep':
+        this.editInstrument(data.ins, (m) => {
+          if (typeof m._sawteeth_set_step === 'function') m._sawteeth_set_step(data.ins, data.stepIdx, data.note, data.wForm, data.relative ? 1 : 0);
+        });
         break;
-      }
 
       // Standalone preview voices (keyboard notes). Own state, own copy of the
       // instrument; run the replayer's instrument code, independent of the song.
       case 'createPlayer': {
-        const m = this.module;
+        const m = this.previewHost();
         const handle = m && typeof m._sawteeth_preview_create === 'function'
           ? m._sawteeth_preview_create(data.ins | 0) : -1;
         this.port.postMessage({ type: 'playerCreated', requestId: data.requestId, handle });
@@ -262,24 +304,25 @@ class SawteethProcessor extends AudioWorkletProcessor {
       }
 
       case 'noteOn':
-        if (this.module && typeof this.module._sawteeth_preview_note_on === 'function') {
-          this.module._sawteeth_preview_note_on(data.handle, data.note | 0, data.velocity | 0);
+        if (this.previewModule && typeof this.previewModule._sawteeth_preview_note_on === 'function') {
+          this.previewModule._sawteeth_preview_note_on(data.handle, data.note | 0, data.velocity | 0);
         }
         break;
 
       case 'noteOff':
-        if (this.module && typeof this.module._sawteeth_preview_note_off === 'function') {
-          this.module._sawteeth_preview_note_off(data.handle);
+        if (this.previewModule && typeof this.previewModule._sawteeth_preview_note_off === 'function') {
+          this.previewModule._sawteeth_preview_note_off(data.handle);
         }
         break;
 
       case 'destroyPlayer':
-        if (this.module && typeof this.module._sawteeth_preview_free === 'function') {
-          this.module._sawteeth_preview_free(data.handle);
+        if (this.previewModule && typeof this.previewModule._sawteeth_preview_free === 'function') {
+          this.previewModule._sawteeth_preview_free(data.handle);
         }
         break;
 
       case 'dispose':
+        this.previewModule = null;
         this.cleanup();
         break;
     }
@@ -449,30 +492,30 @@ class SawteethProcessor extends AudioWorkletProcessor {
   }
 
   resyncPreviews(ins) {
-    if (this.module && typeof this.module._sawteeth_preview_resync === 'function') {
-      this.module._sawteeth_preview_resync(ins);
+    if (this.previewModule && typeof this.previewModule._sawteeth_preview_resync === 'function') {
+      this.previewModule._sawteeth_preview_resync(ins);
     }
   }
 
   /**
-   * Pull engine frames (44100 Hz, interleaved stereo in interleavedBuf) through
+   * Pull engine frames (44100 Hz, interleaved stereo in `buf`) through
    * `render` and write `n` linearly interpolated frames at the context rate.
-   * Same scheme as Kdm.worklet.js. `render(frames)` fills interleavedBuf; frames
+   * Same scheme as Kdm.worklet.js. `render(frames)` fills `buf`; frames
    * it does not write stay zero.
    */
-  resampleInto(state, outL, outR, n, render) {
+  resampleInto(state, buf, outL, outR, n, render) {
     const ratio = 44100 / sampleRate;
     const need = Math.floor(state.frac + (n - 1) * ratio) + 2;
     while (state.qlen < need) {
       const frames = Math.min(this.bufferSize, need - state.qlen);
-      this.interleavedBuf.fill(0);
+      buf.fill(0);
       render(frames);
       if ((state.qlen + frames) * 2 > state.q.length) {
         const bigger = new Float32Array((state.qlen + frames) * 4);
         bigger.set(state.q.subarray(0, state.qlen * 2));
         state.q = bigger;
       }
-      state.q.set(this.interleavedBuf.subarray(0, frames * 2), state.qlen * 2);
+      state.q.set(buf.subarray(0, frames * 2), state.qlen * 2);
       state.qlen += frames;
     }
     for (let i = 0; i < n; i++) {
@@ -489,7 +532,31 @@ class SawteethProcessor extends AudioWorkletProcessor {
     state.qlen = Math.max(0, state.qlen - used);
   }
 
+  /** n frames of the song at the context rate; `made` hears how many engine frames each pull gave. */
+  renderSong(outL, outR, n, made) {
+    this.updateBufferViews();
+    this.songResampler ||= newResampler();
+    this.resampleInto(this.songResampler, this.interleavedBuf, outL, outR, n, (frames) => {
+      const written = this.module._sawteeth_render(this.interleavedPtr, frames);
+      if (written > 0 && made) made(written);
+    });
+    return n;
+  }
+
+  renderPreviews(outL, outR, n) {
+    const m = this.previewHost();
+    if (!m || !this.previewPtr || typeof m._sawteeth_preview_render !== 'function') return;
+    const heapF32 = m.HEAPF32 || (m.wasmMemory && new Float32Array(m.wasmMemory.buffer));
+    if (!heapF32) return;
+    if (!this.previewBuf || this.previewBuf.buffer !== heapF32.buffer) {
+      this.previewBuf = new Float32Array(heapF32.buffer, this.previewPtr, this.bufferSize * 2);
+    }
+    this.previewResampler ||= newResampler();
+    this.resampleInto(this.previewResampler, this.previewBuf, outL, outR, n, (frames) => m._sawteeth_preview_render(this.previewPtr, frames));
+  }
+
   process(inputs, outputs, parameters) {
+    this.songSwap.step();
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -507,24 +574,15 @@ class SawteethProcessor extends AudioWorkletProcessor {
         // 48000 Hz context unchanged plays the song 8.8 % fast and 1.5 semitones
         // sharp, and the grid clock (20 ms ticks) leaves the audio behind. Resample
         // both outputs from 44100 Hz to the context rate.
-        if (!this.songResampler) this.songResampler = { q: new Float32Array(1024), qlen: 0, frac: 0 };
-        if (!this.previewResampler) this.previewResampler = { q: new Float32Array(1024), qlen: 0, frac: 0 };
-        const songSilent = this.songSilent;
-        this.resampleInto(this.songResampler, outputL, outputR, numSamples, (frames) => {
-          if (songSilent) return 0;
-          const written = this.module._sawteeth_render(this.interleavedPtr, frames);
-          if (written > 0) this.streamChannelTaps(written);
-          return written;
-        });
-        // Keyboard preview voices leave on their own output (outputs[1]), so the
-        // song output is never doubled by them.
-        const preview = outputs[1];
-        if (preview && preview.length >= 2 && typeof this.module._sawteeth_preview_render === 'function') {
-          this.resampleInto(this.previewResampler, preview[0], preview[1], numSamples, (frames) =>
-            this.module._sawteeth_preview_render(this.interleavedPtr, frames));
-        }
+        if (this.songSilent) { outputL.fill(0); outputR.fill(0); }
+        else this.renderSong(outputL, outputR, numSamples, (written) => this.streamChannelTaps(written));
+        if (this.playing) this.framesPlayed += numSamples;
       }
     }
+    // Keyboard preview voices leave on their own output (outputs[1]), so the
+    // song output is never doubled by them.
+    const preview = outputs[1];
+    if (preview && preview.length >= 2) this.renderPreviews(preview[0], preview[1], numSamples);
     return true;
   }
 }

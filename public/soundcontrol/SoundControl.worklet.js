@@ -66,7 +66,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': this.playing = true; this.keyHeld = false; if (this.handle) this.module._sc_key(this.handle, 0, -1); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._sc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': this.playing = true; this.keyHeld = false; if (this.handle) this.module._sc_key(this.handle, 0, -1); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => { const got = this.module._sc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n); if (got > 0) this.framesPlayed += got; return got; }, this.bufferSize); break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._sc_select_subsong(this.handle, this.subsong || 0);

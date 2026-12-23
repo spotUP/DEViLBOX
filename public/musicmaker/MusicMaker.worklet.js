@@ -17,6 +17,7 @@
  * Messages in: init {sampleRate}, loadModule {module}, play, stop, setMuteMask {mask}.
  * Messages out: ready, moduleLoaded {kind, voices}, error {message}.
  */
+import { SongSwap } from '../shared/songSwap.js';
 
 const PAULA_HZ = 3546895;
 const CIA_HZ = 709379;
@@ -126,11 +127,20 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
     this.ticksPlayed = 0;
     this.eventsApplied = 0;
     this.framesPlayed = 0;      // frames rendered since load: the start-at-position seek subtracts them
+    this.bufferSize = 128;
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    const silentL = new Float32Array(this.bufferSize), silentR = new Float32Array(this.bufferSize);
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ mod: null }),
+      open: (p, d) => { p.load(d.module); delete p.playing; return true; }, // a stopped song stays stopped
+      render: (p, n) => { p.renderFrames(silentL.subarray(0, n), silentR.subarray(0, n)); return n; },
+      replay: [],
+    });
     this.port.onmessage = (e) => { void this.handleMessage(e.data); };
   }
 
   async handleMessage(d) {
+    this.songSwap.note(d);
     if (this._outs && this._outs.handleMessage(d)) return;
     switch (d && d.type) {
       case 'init':
@@ -157,6 +167,7 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
           this._outs.discardSeek((n) => (this.process([], [[L.subarray(0, n), R.subarray(0, n)]]), n), 128);
         }
         break;
+      case 'swapModule': if (this.mod) this.songSwap.swap(d); break;
       case 'stop': this.playing = false; break;
       case 'setMuteMask': this.muteMask = d.mask | 0; break;
     }
@@ -370,11 +381,18 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs, outputs) {
+    this.songSwap.step();
     const out = outputs[0];
     const L = out[0], R = out[1] || out[0];
     L.fill(0); if (R !== L) R.fill(0);
     if (!this.mod || !this.playing) return true;
     this.framesPlayed += L.length;
+    this.renderFrames(L, R);
+    return true;
+  }
+
+  /** The song's next frames into L and R. */
+  renderFrames(L, R) {
     const ext = this.mod.ext;
     for (let i = 0; i < L.length; i++) {
       if (this.tickFrac <= 0) { this.runTick(); this.tickFrac += this.tickSamples(); }
@@ -399,7 +417,6 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
       L[i] = l / (128 * 64 * 2);
       R[i] = r / (128 * 64 * 2);
     }
-    return true;
   }
 }
 

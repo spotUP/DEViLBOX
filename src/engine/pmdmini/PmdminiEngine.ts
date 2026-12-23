@@ -120,6 +120,11 @@ export class PmdminiEngine extends WASMSingletonBase {
     await answered;
   }
 
+  /** Swap the playing song for an edited one without restarting: the worklet runs it silently up to the position played. */
+  swapModule(buffer: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer });
+  }
+
   play(): void {
     // pmdmini starts playing on load, so play is a no-op
   }

@@ -2,6 +2,8 @@
  * SoundFactory2.worklet.js — AudioWorklet processor for SoundFactory2 WASM replayer
  * Whole-song replayer with per-channel output for oscilloscope.
  */
+import { SongSwap } from '../shared/songSwap.js';
+
 class SoundFactory2Processor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -17,10 +19,22 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
     this.initializing = false;
     // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this.framesPlayed = 0;    // frames the song rendered since it started: a swapped-in module catches up to here
+    this.subsong = 0;
+    this.muteMask = null;
+    this.startTick = 0; // the tick a start-at-position play began on
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ handle: 0 }),
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._sf_render_multi(p.handle, p.chPtrs[0], p.chPtrs[1], p.chPtrs[2], p.chPtrs[3], n),
+      close: (p) => { if (p.handle) { p.module._sf_destroy(p.handle); p.handle = 0; } },
+      replay: ['setSubsong', 'setChannelMask', 'setInstrumentParam'],
+    });
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
@@ -48,6 +62,10 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
           const subsongCount = this.module._sf_subsong_count(this.handle);
           if (typeof data.subsong === 'number' && data.subsong > 0) this.module._sf_select_subsong(this.handle, data.subsong);
           this.playing = false;
+          this.framesPlayed = 0;
+          this.subsong = data.subsong > 0 ? data.subsong : 0;
+          this.muteMask = null;
+          this.startTick = 0;
           this.port.postMessage({ type: 'moduleLoaded', subsongCount, channels: 4 });
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
@@ -58,11 +76,18 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
         break;
       case 'play':
         // Start-at-position: the sequencer runs silently to the asked tick (C sf_seek_tick), then plays on from it.
-        if (this._seekTick > 0 && this.handle) this.module._sf_seek_tick(this.handle, this._seekTick);
+        if (this._seekTick > 0 && this.handle && this.module._sf_seek_tick(this.handle, this._seekTick) >= 0) {
+          this.startTick = this._seekTick; // an edited song starts from the same tick, then catches up the frames since
+          this.framesPlayed = 0;
+        }
         this._seekTick = 0;
         this.playing = true; this.keyHeld = false; if (this.handle) this.module._sf_key(this.handle, 0, 0); this._lastSongPos = -1; this._lastRow = -1; break;
+      case 'swapModule': if (this.handle) this.songSwap.swap(data); break;
       case 'stop':
         this.playing = false;
+        this.framesPlayed = 0;
+        this.subsong = 0;
+        this.startTick = 0;
         if (this.handle) this.module._sf_select_subsong(this.handle, 0);
         this.port.postMessage({ type: 'stopped' });
         break;
@@ -70,10 +95,30 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
       // Keyboard preview: voice 0 sounds the instrument (C sf_key) and the song waits until noteOff.
       case 'noteOn': if (this.handle) { this.module._sf_key(this.handle, data.instrument | 0, data.period | 0); this.keyHeld = true; } break;
       case 'noteOff': if (this.handle) this.module._sf_key(this.handle, 0, 0); this.keyHeld = false; break;
-      case 'setSubsong': if (this.handle) this.module._sf_select_subsong(this.handle, data.subsong); break;
-      case 'setChannelMask': if (this.handle) this.module._sf_set_channel_mask(this.handle, data.mask); break;
+      case 'setSubsong': if (this.handle) { this.module._sf_select_subsong(this.handle, data.subsong); this.subsong = data.subsong; this.framesPlayed = 0; this.startTick = 0; } break;
+      case 'setChannelMask': this.muteMask = data.mask; if (this.handle) this.module._sf_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._sf_set_cell) {          this.module._sf_set_cell(this.handle, data.index, data.row, data.channel, data.note, data.instrument, data.effect, data.effectArg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._sf_set_instrument_param_at_offset) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._sf_set_instrument_param_at_offset(this.handle, data.recordOffset, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'getInstrumentParam': {        if (this.handle && this.module._sf_get_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          var val = this.module._sf_get_instrument_param(this.handle, data.inst, pPtr);          this.module._free(pPtr);          this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: val });        }        break;      }      case 'dispose': this.cleanup(); break;
     }
+  }
+
+  /** Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position. */
+  openEdited(data) {
+    if (!data.moduleData) return false;
+    const bytes = new Uint8Array(data.moduleData);
+    const ptr = this.module._malloc(bytes.length);
+    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return false; }
+    this.module.HEAPU8.set(bytes, ptr);
+    this.handle = this.module._sf_create(ptr, bytes.length, sampleRate);
+    this.module._free(ptr);
+    if (!this.handle) { this.port.postMessage({ type: 'error', message: 'swapModule: sf_create failed' }); return false; }
+    if (this.subsong > 0) this.module._sf_select_subsong(this.handle, this.subsong);
+    if (this.muteMask !== null) this.module._sf_set_channel_mask(this.handle, this.muteMask);
+    this.keyHeld = false;
+    this.rowStep = data.rowStep > 0 ? data.rowStep : 1;
+    this.totalRows = data.totalRows > 0 ? data.totalRows : 0;
+    this.loopRows = data.loopRows > 0 ? data.loopRows : 0;
+    if (this.startTick > 0) this.module._sf_seek_tick(this.handle, this.startTick);
+    return true;
   }
 
   async initWasm(rate, wasmBinary, jsCode) {
@@ -153,6 +198,7 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
+    if (!this.keyHeld) this.songSwap.step(); // a held key stops the song: its edit waits for the release
     if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.keyHeld)) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -167,6 +213,7 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
       this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], numSamples);
 
     if (rendered > 0) {
+      if (!this.keyHeld) this.framesPlayed += rendered;
       // Mix to stereo: channels 0,3 → left; channels 1,2 → right (Amiga panning)
       // A voice in an isolation slot leaves the mix; channel-outputs.js
       // carries it (and the per-channel dub sends).

@@ -150,6 +150,11 @@ export class SoundFactory2Engine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'seek', tick });
   }
 
+  /** Swap the playing module for an edited one without restarting: the worklet runs it silently up to the position played. */
+  swapModule(buffer: ArrayBuffer, rowStep = 1, totalRows = 0, loopRows = 0): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer, rowStep, totalRows, loopRows });
+  }
+
   play(): void {
     this.workletNode?.port.postMessage({ type: 'play' });
     this.afterPlay();

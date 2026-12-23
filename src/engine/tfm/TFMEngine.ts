@@ -104,6 +104,11 @@ export class TFMEngine extends WASMSingletonBase {
     await answered;
   }
 
+  /** An edited song takes the place of the playing one at the position it has reached. */
+  swapModule(buffer: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer });
+  }
+
   play(): void { /* the tune starts on load */ }
 
   /** Bit N set = TFM channel N (0-5; 0-2 chip 1, 3-5 chip 2) audible - the mixer's solo/mute. */

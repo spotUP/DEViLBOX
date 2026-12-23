@@ -200,6 +200,11 @@ export class SawteethEngine extends WASMSingletonBase {
     await answered;
   }
 
+  /** An edited song takes the place of the playing one at the position it has reached. */
+  swapModule(buffer: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer });
+  }
+
   play(): void {
     // Sawteeth starts playing on loadModule — no separate play command needed
   }

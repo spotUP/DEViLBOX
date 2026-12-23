@@ -139,6 +139,11 @@ export class EupminiEngine extends WASMSingletonBase {
     await answered;
   }
 
+  /** Swap the playing module for an edited one without restarting: the worklet runs it silently up to the position played. */
+  swapModule(buffer: ArrayBuffer, fmBank?: ArrayBuffer, pcmBank?: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer, fmBank, pcmBank });
+  }
+
   play(): void {
     this.workletNode?.port.postMessage({ type: 'play' });
   }

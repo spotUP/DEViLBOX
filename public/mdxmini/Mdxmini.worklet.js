@@ -5,6 +5,8 @@
  * into a buffer. We deinterleave into the WebAudio output channels.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class MdxminiProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -15,13 +17,81 @@ class MdxminiProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.playing = false;
+    this.framesPlayed = 0; // frames rendered since the song started: where an edited song has to come in
+    this.muteMask = null; // the listener's mix, for the edited song of a swap
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null }),
+      instance: true, // the player is one global instance
+      open: (p, data) => p.openSong(data.moduleData) && (!data.pdxData || p.openPdx(data.pdxData)),
+      render: (p, n) => p.module._mdxmini_wasm_render(p.interleavedPtr, n),
+      replay: ['stop', 'setMuteMask'],
+    });
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
+  /** Opens a song in this instance's player, from its start. Posts why when it does not open. The mixer's mask outlives it. */
+  openSong(moduleData) {
+    if (typeof this.module._mdxmini_wasm_stop === 'function') this.module._mdxmini_wasm_stop();
+    this.module._mdxmini_wasm_init(Math.round(sampleRate));
+    if (this.muteMask !== null) this.module._mdxmini_wasm_set_mute_mask(this.muteMask);
+    const bytes = new Uint8Array(moduleData);
+    const malloc = this.module._malloc || this.module.malloc;
+    const free = this.module._free || this.module.free;
+    const wasmPtr = malloc ? malloc(bytes.length) : 0;
+    if (!wasmPtr) {
+      this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
+      return false;
+    }
+    const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
+    if (!heapU8) {
+      if (free) free(wasmPtr);
+      this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
+      return false;
+    }
+    heapU8.set(bytes, wasmPtr);
+    const result = this.module._mdxmini_wasm_load(wasmPtr, bytes.length);
+    if (free) free(wasmPtr);
+    if (result !== 0) {
+      this.port.postMessage({ type: 'error', message: 'mdxmini_wasm_load failed with code ' + result });
+      return false;
+    }
+    // Set max loops to 2 for reasonable playback length
+    if (typeof this.module._mdxmini_wasm_set_max_loop === 'function') this.module._mdxmini_wasm_set_max_loop(2);
+    return true;
+  }
+
+  /** Gives the open song its PDX sample bank. */
+  openPdx(pdxData) {
+    const bytes = new Uint8Array(pdxData);
+    const malloc = this.module._malloc || this.module.malloc;
+    const free = this.module._free || this.module.free;
+    const wasmPtr = malloc ? malloc(bytes.length) : 0;
+    if (!wasmPtr) {
+      this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
+      return false;
+    }
+    const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
+    if (!heapU8) {
+      if (free) free(wasmPtr);
+      this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
+      return false;
+    }
+    heapU8.set(bytes, wasmPtr);
+    const result = this.module._mdxmini_wasm_load_pdx(wasmPtr, bytes.length);
+    if (free) free(wasmPtr);
+    if (result !== 0) {
+      this.port.postMessage({ type: 'error', message: 'mdxmini_wasm_load_pdx failed with code ' + result });
+      return false;
+    }
+    return true;
+  }
+
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
@@ -32,51 +102,13 @@ class MdxminiProcessor extends AudioWorkletProcessor {
         break;
 
       case 'loadModule':
+        this.playing = false;
         if (this.module && typeof this.module._mdxmini_wasm_init === 'function') {
           try {
-            // Stop any currently playing song
-            if (typeof this.module._mdxmini_wasm_stop === 'function') {
-              this.module._mdxmini_wasm_stop();
-            }
-
-            // Init engine at current sample rate
-            this.module._mdxmini_wasm_init(Math.round(sampleRate));
-
-            const uint8Data = new Uint8Array(data.moduleData);
-            const malloc = this.module._malloc || this.module.malloc;
-            if (!malloc) {
-              this.port.postMessage({ type: 'error', message: 'malloc not available' });
-              return;
-            }
-
-            const wasmPtr = malloc(uint8Data.length);
-            if (!wasmPtr) {
-              this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
-              return;
-            }
-
-            const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
-            if (!heapU8) {
-              const free = this.module._free || this.module.free;
-              if (free) free(wasmPtr);
-              this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
-              return;
-            }
-
-            heapU8.set(uint8Data, wasmPtr);
-            const result = this.module._mdxmini_wasm_load(wasmPtr, uint8Data.length);
-            const free = this.module._free || this.module.free;
-            if (free) free(wasmPtr);
-
-            if (result === 0) {
-              // Set max loops to 2 for reasonable playback length
-              if (typeof this.module._mdxmini_wasm_set_max_loop === 'function') {
-                this.module._mdxmini_wasm_set_max_loop(2);
-              }
-              this.port.postMessage({ type: 'moduleLoaded' });
-            } else {
-              this.port.postMessage({ type: 'error', message: 'mdxmini_wasm_load failed with code ' + result });
-            }
+            if (!this.openSong(data.moduleData)) return;
+            this.framesPlayed = 0;
+            this.playing = true;
+            this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
           }
@@ -86,29 +118,14 @@ class MdxminiProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'swapModule': // a stopped song takes no swap: the next play loads the edited song
+        if (this.playing) this.songSwap.swap(data);
+        break;
+
       case 'loadPdx':
         if (this.module && typeof this.module._mdxmini_wasm_load_pdx === 'function') {
           try {
-            const uint8Data = new Uint8Array(data.pdxData);
-            const malloc = this.module._malloc || this.module.malloc;
-            if (!malloc) return;
-
-            const wasmPtr = malloc(uint8Data.length);
-            if (!wasmPtr) return;
-
-            const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
-            if (!heapU8) { this.module._free(wasmPtr); return; }
-
-            heapU8.set(uint8Data, wasmPtr);
-            const result = this.module._mdxmini_wasm_load_pdx(wasmPtr, uint8Data.length);
-            const free = this.module._free || this.module.free;
-            if (free) free(wasmPtr);
-
-            if (result === 0) {
-              this.port.postMessage({ type: 'pdxLoaded' });
-            } else {
-              this.port.postMessage({ type: 'error', message: 'mdxmini_wasm_load_pdx failed with code ' + result });
-            }
+            if (this.openPdx(data.pdxData)) this.port.postMessage({ type: 'pdxLoaded' });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
           }
@@ -118,13 +135,16 @@ class MdxminiProcessor extends AudioWorkletProcessor {
       case 'setMuteMask':
         // Bit N set = track N audible (0-7 FM, 8-15 PCM); DEViLBOX solo/mute.
         if (this.module && typeof this.module._mdxmini_wasm_set_mute_mask === 'function') {
-          this.module._mdxmini_wasm_set_mute_mask(data.mask >>> 0);
+          this.muteMask = data.mask >>> 0;
+          this.module._mdxmini_wasm_set_mute_mask(this.muteMask);
         }
         break;
 
       case 'stop':
         if (this.module && typeof this.module._mdxmini_wasm_stop === 'function') {
           this.module._mdxmini_wasm_stop();
+          this.playing = false;
+          this.framesPlayed = 0;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -248,6 +268,7 @@ class MdxminiProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, parameters) {
+    this.songSwap.step();
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -262,6 +283,7 @@ class MdxminiProcessor extends AudioWorkletProcessor {
       if (this.interleavedBuf) {
         const rendered = this.module._mdxmini_wasm_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
+          if (this.playing) this.framesPlayed += rendered;
           // Deinterleave LRLRLR... into separate L and R channels
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];

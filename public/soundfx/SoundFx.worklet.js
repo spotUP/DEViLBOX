@@ -2,6 +2,8 @@
  * SoundFx.worklet.js — AudioWorklet processor for SoundFx WASM replayer
  * Whole-song replayer with per-channel output for oscilloscope.
  */
+import { SongSwap } from '../shared/songSwap.js';
+
 class SoundFxProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -21,10 +23,21 @@ class SoundFxProcessor extends AudioWorkletProcessor {
     this.reportCounter = 0;
     // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this.framesPlayed = 0;    // frames the song rendered since it started: a swapped-in module catches up to here
+    this.subsong = 0;
+    this.muteMask = null;
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ handle: 0 }),
+      open: (p, data) => p.openEdited(data),
+      render: (p, n) => p.module._sfx_render_multi(p.handle, p.chPtrs[0], p.chPtrs[1], p.chPtrs[2], p.chPtrs[3], n),
+      close: (p) => { if (p.handle) { p.module._sfx_destroy(p.handle); p.handle = 0; } },
+      replay: ['setSubsong', 'setChannelMask', 'setInstrumentParam'],
+    });
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
@@ -49,13 +62,19 @@ class SoundFxProcessor extends AudioWorkletProcessor {
           const subsongCount = this.module._sfx_subsong_count(this.handle);
           if (typeof data.subsong === 'number' && data.subsong > 0) this.module._sfx_select_subsong(this.handle, data.subsong);
           this.playing = false;
+          this.framesPlayed = 0;
+          this.subsong = data.subsong > 0 ? data.subsong : 0;
+          this.muteMask = null;
           this.port.postMessage({ type: 'moduleLoaded', subsongCount, channels: 4 });
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': if (this.previewActive && this.handle && this.module._sfx_note_off) { this.module._sfx_note_off(this.handle); this.previewActive = false; } this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._sfx_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': if (this.previewActive && this.handle && this.module._sfx_note_off) { this.module._sfx_note_off(this.handle); this.previewActive = false; } this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => { const got = this.module._sfx_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n); if (got > 0) this.framesPlayed += got; return got; }, this.bufferSize); break;
+      case 'swapModule': if (this.handle) this.songSwap.swap(data); break;
       case 'stop':
         this.playing = false;
+        this.framesPlayed = 0;
+        this.subsong = 0;
         if (this.handle) this.module._sfx_select_subsong(this.handle, 0);
         this.port.postMessage({ type: 'stopped' });
         break;
@@ -63,8 +82,8 @@ class SoundFxProcessor extends AudioWorkletProcessor {
       // Keyboard preview: same shape as the JamCracker worklet (voice 0, song tick held in C).
       case 'noteOn': if (this.handle && this.module._sfx_note_on) { this.module._sfx_note_on(this.handle, data.instrument, data.period, data.velocity); this.previewActive = true; } break;
       case 'noteOff': if (this.handle && this.module._sfx_note_off) { this.module._sfx_note_off(this.handle); this.previewActive = false; } break;
-      case 'setSubsong': if (this.handle) this.module._sfx_select_subsong(this.handle, data.subsong); break;
-      case 'setChannelMask': if (this.handle) this.module._sfx_set_channel_mask(this.handle, data.mask); break;
+      case 'setSubsong': if (this.handle) { this.module._sfx_select_subsong(this.handle, data.subsong); this.subsong = data.subsong; this.framesPlayed = 0; } break;
+      case 'setChannelMask': this.muteMask = data.mask; if (this.handle) this.module._sfx_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._sfx_set_cell) {          this.module._sfx_set_cell(this.handle, data.index, data.row, data.channel, data.note, data.instrument, data.effect, data.effectArg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._sfx_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._sfx_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }            case 'getInstrumentParam': {
         if (!this.handle || !this.module) break;
         const m = this.module;
@@ -80,6 +99,22 @@ class SoundFxProcessor extends AudioWorkletProcessor {
       }
       case 'dispose': this.cleanup(); break;
     }
+  }
+
+  /** Opens the edited song of a swap message with the listener's mix; SongSwap runs it silently up to the playing position. */
+  openEdited(data) {
+    if (!data.moduleData) return false;
+    const bytes = new Uint8Array(data.moduleData);
+    const ptr = this.module._malloc(bytes.length);
+    if (!ptr) { this.port.postMessage({ type: 'error', message: 'malloc failed for module data' }); return false; }
+    this.module.HEAPU8.set(bytes, ptr);
+    this.handle = this.module._sfx_create(ptr, bytes.length, sampleRate);
+    this.module._free(ptr);
+    if (!this.handle) { this.port.postMessage({ type: 'error', message: 'swapModule: sfx_create failed' }); return false; }
+    if (this.subsong > 0) this.module._sfx_select_subsong(this.handle, this.subsong);
+    if (this.muteMask !== null) this.module._sfx_set_channel_mask(this.handle, this.muteMask);
+    this.previewActive = false;
+    return true;
   }
 
   async initWasm(rate, wasmBinary, jsCode) {
@@ -163,6 +198,7 @@ class SoundFxProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
+    if (!this.previewActive) this.songSwap.step(); // a held key stops the song: its edit waits for the release
     if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.previewActive)) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -177,6 +213,7 @@ class SoundFxProcessor extends AudioWorkletProcessor {
       this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], numSamples);
 
     if (rendered > 0) {
+      if (!this.previewActive) this.framesPlayed += rendered;
       // Mix to stereo: channels 0,3 → left; channels 1,2 → right (Amiga panning)
       // A voice in an isolation slot leaves the mix; channel-outputs.js
       // carries it (and the per-channel dub sends).

@@ -71,7 +71,7 @@ class InStereo1Processor extends AudioWorkletProcessor {
       case 'previewLoad': this.previewLoad(data.buffer); break;
       case 'noteOn': if (this.previewHandle) this.module._is1_preview_note(this.previewHandle, data.instrument, data.note); break;
       case 'noteOff': if (this.previewHandle) this.module._is1_preview_stop(this.previewHandle); break;
-      case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._is1_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); this.lastPosPattern = -1; this.lastPosRow = -1; break;
+      case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => { const got = this.module._is1_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n); if (got > 0) this.framesPlayed += got; return got; }, this.bufferSize); this.lastPosPattern = -1; this.lastPosRow = -1; break;
       case 'stop':
         this.playing = false;
         this.framesPlayed = 0;

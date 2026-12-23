@@ -15,6 +15,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInThisContext } from 'node:vm';
+import { inlineWorkletImports } from './workletHarness';
 
 const ROOT = resolve(__dirname, '../../..');
 const SPM = resolve(ROOT, 'public/data/songs/stonetracker/hypnosphere.spm');
@@ -158,16 +159,16 @@ describe('the StoneTracker wasm plays a StoneTracker song', { timeout: 180000 },
     const posted: Array<{ type: string; channels?: Int16Array[]; frame?: number; sampleRate?: number; message?: string }> = [];
     g.sampleRate = SR;
     g.AudioWorkletProcessor = class { port = { onmessage: null as unknown, postMessage: (m: never) => { posted.push(m); } }; };
-    type Proc = { initModule(w: Buffer, js: string): Promise<void>; handleMessage(d: object): Promise<void>; process(i: unknown[], o: Float32Array[][]): boolean };
+    type Proc = { initModule(sr: number, w: Buffer, js: string): Promise<void>; handleMessage(d: object): Promise<void>; process(i: unknown[], o: Float32Array[][]): boolean };
     let Ctor: (new () => Proc) | null = null;
     g.registerProcessor = (_n: string, c: new () => Proc) => { Ctor = c; };
     runInThisContext(readFileSync(resolve(ROOT, 'public/worklets/channel-stream.js'), 'utf8'));
-    runInThisContext(readFileSync(resolve(ROOT, 'public/stonetracker/StoneTracker.worklet.js'), 'utf8'));
+    runInThisContext(inlineWorkletImports(readFileSync(resolve(ROOT, 'public/stonetracker/StoneTracker.worklet.js'), 'utf8'), 'stonetracker'));
     const versions = Object.getOwnPropertyDescriptor(process, 'versions')!;
     Object.defineProperty(process, 'versions', { value: {}, configurable: true });
     const p = new Ctor!();
     try {
-      await p.initModule(readFileSync(resolve(ROOT, 'public/stonetracker/StoneTracker.wasm')), readFileSync(resolve(ROOT, 'public/stonetracker/StoneTracker.js'), 'utf8'));
+      await p.initModule(SR, readFileSync(resolve(ROOT, 'public/stonetracker/StoneTracker.wasm')), readFileSync(resolve(ROOT, 'public/stonetracker/StoneTracker.js'), 'utf8'));
     } finally { Object.defineProperty(process, 'versions', versions); }
     await p.handleMessage({
       type: 'loadModule',

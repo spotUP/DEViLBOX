@@ -289,7 +289,7 @@ function companionsOf(rel: string): Map<string, ArrayBuffer> | undefined {
   return found.length ? new Map(found.map(([n, p]) => [n, new Uint8Array(readFileSync(p)).buffer as ArrayBuffer])) : undefined;
 }
 
-/** UNMEASURED formats whose LIVE_EDIT row a test of their own measures in the real worklet and WASM. */
+/** Formats this table does not run whose LIVE_EDIT row a test of their own measures in the real worklet and WASM. */
 const OWN_TEST: Record<string, string> = {
   piece: 'src/engine/__tests__/pieceLiveEditHeard.test.ts',
   beRoTracker: 'src/engine/__tests__/beRoTrackerLiveEditHeard.test.ts',
@@ -297,6 +297,9 @@ const OWN_TEST: Record<string, string> = {
   t0ast: 'src/engine/__tests__/t0astLiveEditHeard.test.ts',
   goatTracker: 'src/engine/__tests__/goatTrackerLiveEditHeard.test.ts',
   sidWizard: 'src/lib/import/__tests__/sidWizardEditReachesPsid.test.ts',
+  mdx: 'src/engine/__tests__/replayerSongSwap.test.ts',
+  sawteeth: 'src/engine/__tests__/replayerSongSwap.test.ts',
+  stoneTracker: 'src/engine/__tests__/replayerSongSwap.test.ts',
 };
 /** UNMEASURED formats whose ADD_ON_EMPTY_ROW row a test of their own measures (live and through the exporter). */
 const OWN_ADD_TEST: Record<string, string> = {

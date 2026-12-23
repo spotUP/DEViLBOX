@@ -6,6 +6,8 @@
  * single float buffer. We deinterleave into the WebAudio output channels.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class EupminiProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -17,13 +19,79 @@ class EupminiProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
     this.lastPosition = -1;
+    this.playing = false;
+    this.framesPlayed = 0; // frames rendered since the song started: a swapped-in song catches up to here
+    this.mix = new Map();  // the listener's mutes and FM edits, newest last: an edited song opens with them
+
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, initialized: false, initializing: false }),
+      instance: true, // the player is one global instance
+      open: (p, data) => {
+        if (!p.openSong(data)) return false;
+        for (const m of p.mix.values()) p.applyMix(m);
+        p.lastPosition = -1;
+        return true;
+      },
+      render: (p, n) => p.module._eupmini_render(p.interleavedPtr, n),
+      replay: ['stop', 'setChannelMute', 'setMuteMask', 'setFmSlotParam', 'setFmChParam'],
+    });
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
+  /** Opens a song with the banks its header names in this processor's player; false (and an error message) when it does not open. */
+  openSong(data) {
+    const fail = (message) => { this.port.postMessage({ type: 'error', message }); return false; };
+    const m = this.module;
+    const malloc = m._malloc || m.malloc;
+    if (!malloc) return fail('malloc not available');
+    const free = m._free || m.free;
+    const put = (bytes) => {
+      if (!bytes.length) return 0;
+      const ptr = malloc(bytes.length);
+      if (ptr) (m.HEAPU8 || new Uint8Array(m.wasmMemory.buffer)).set(bytes, ptr);
+      return ptr;
+    };
+    const song = new Uint8Array(data.moduleData);
+    const songPtr = put(song);
+    if (!songPtr) return fail('malloc failed for module data');
+    // The FMB / PMB banks the header names; the player copies them.
+    const banks = [data.fmBank, data.pcmBank].map((bank) => {
+      const bytes = new Uint8Array(bank || 0);
+      const ptr = put(bytes);
+      return [ptr, ptr ? bytes.length : 0];
+    });
+    const result = m._eupmini_init(songPtr, song.length, banks[0][0], banks[0][1], banks[1][0], banks[1][1]);
+    if (free) for (const ptr of [songPtr, banks[0][0], banks[1][0]]) if (ptr) free(ptr);
+    return result === 0 || fail('eupmini_init failed: ' + result);
+  }
+
+  /** Keeps a mix message for the songs that are swapped in later, and applies it. */
+  setMix(data) {
+    if (data.type === 'setMuteMask') for (const [key, m] of this.mix) if (m.type === 'setChannelMute') this.mix.delete(key);
+    const key = [data.type, data.channel ?? data.inst, data.op, data.paramId].join();
+    this.mix.delete(key);
+    this.mix.set(key, data);
+    if (this.module) this.applyMix(data);
+  }
+
+  applyMix(data) {
+    const m = this.module;
+    switch (data.type) {
+      case 'setChannelMute': m._eupmini_set_channel_mute?.(data.channel, data.muted); break;
+      case 'setMuteMask':
+        // EUP has up to 32 tracks. Mute mask bit N = track N audible.
+        for (let ch = 0; ch < 32; ch++) m._eupmini_set_channel_mute?.(ch, ((data.mask || 0) & (1 << ch)) === 0 ? 1 : 0);
+        break;
+      case 'setFmSlotParam': m._eupmini_set_fm_slot_param?.(data.inst, data.op, data.paramId, data.value); break;
+      case 'setFmChParam': m._eupmini_set_fm_ch_param?.(data.inst, data.paramId, data.value); break;
+    }
+  }
+
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
@@ -36,48 +104,12 @@ class EupminiProcessor extends AudioWorkletProcessor {
       case 'loadModule':
         if (this.module && typeof this.module._eupmini_init === 'function') {
           try {
-            const uint8Data = new Uint8Array(data.moduleData);
-            const malloc = this.module._malloc || this.module.malloc;
-            if (!malloc) {
-              this.port.postMessage({ type: 'error', message: 'malloc not available' });
-              return;
-            }
-
-            const wasmPtr = malloc(uint8Data.length);
-            if (!wasmPtr) {
-              this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
-              return;
-            }
-
-            const heapU8 = this.module.HEAPU8 || (this.module.wasmMemory && new Uint8Array(this.module.wasmMemory.buffer));
-            if (!heapU8) {
-              const free = this.module._free || this.module.free;
-              if (free) free(wasmPtr);
-              this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
-              return;
-            }
-
-            heapU8.set(uint8Data, wasmPtr);
-            // The FMB / PMB banks the header names; the player copies them.
-            const put = (bank) => {
-              if (!bank || !bank.byteLength) return [0, 0];
-              const bytes = new Uint8Array(bank);
-              const ptr = malloc(bytes.length);
-              if (!ptr) return [0, 0];
-              (this.module.HEAPU8 || new Uint8Array(this.module.wasmMemory.buffer)).set(bytes, ptr);
-              return [ptr, bytes.length];
-            };
-            const [fmbPtr, fmbLen] = put(data.fmBank);
-            const [pmbPtr, pmbLen] = put(data.pcmBank);
-            const result = this.module._eupmini_init(wasmPtr, uint8Data.length, fmbPtr, fmbLen, pmbPtr, pmbLen);
-            const free = this.module._free || this.module.free;
-            if (free) { free(wasmPtr); if (fmbPtr) free(fmbPtr); if (pmbPtr) free(pmbPtr); }
-
-            if (result !== 0) {
-              this.port.postMessage({ type: 'error', message: 'eupmini_init failed: ' + result });
-              return;
-            }
-
+            this.playing = false;
+            if (!this.openSong(data)) return;
+            this.playing = true; // the player sounds from the load on
+            this.framesPlayed = 0;
+            // The bank of the new song replaces the edited FM instruments; the mutes stay with the listener.
+            for (const [key, m] of this.mix) if (m.type.startsWith('setFm')) this.mix.delete(key);
             this.lastPosition = -1;
             this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
@@ -86,7 +118,14 @@ class EupminiProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'swapModule':
+        // A stopped song takes no swap: opening a song starts it, and the next play loads the edited module.
+        if (this.module && this.playing) this.songSwap.swap(data);
+        break;
+
       case 'stop':
+        this.playing = false;
+        this.framesPlayed = 0;
         if (this.module && typeof this.module._eupmini_stop === 'function') {
           this.module._eupmini_stop();
           this.port.postMessage({ type: 'stopped' });
@@ -94,32 +133,10 @@ class EupminiProcessor extends AudioWorkletProcessor {
         break;
 
       case 'setChannelMute':
-        if (this.module && typeof this.module._eupmini_set_channel_mute === 'function') {
-          this.module._eupmini_set_channel_mute(data.channel, data.muted);
-        }
-        break;
-
       case 'setMuteMask':
-        // EUP has up to 32 tracks. Mute mask bit N = track N muted.
-        if (this.module && typeof this.module._eupmini_set_channel_mute === 'function') {
-          const mask = data.mask || 0;
-          for (let ch = 0; ch < 32; ch++) {
-            const muted = (mask & (1 << ch)) === 0;
-            this.module._eupmini_set_channel_mute(ch, muted ? 1 : 0);
-          }
-        }
-        break;
-
       case 'setFmSlotParam':
-        if (this.module && typeof this.module._eupmini_set_fm_slot_param === 'function') {
-          this.module._eupmini_set_fm_slot_param(data.inst, data.op, data.paramId, data.value);
-        }
-        break;
-
       case 'setFmChParam':
-        if (this.module && typeof this.module._eupmini_set_fm_ch_param === 'function') {
-          this.module._eupmini_set_fm_ch_param(data.inst, data.paramId, data.value);
-        }
+        this.setMix(data);
         break;
 
       case 'getFmInstrument': {
@@ -279,6 +296,7 @@ class EupminiProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs, parameters) {
+    this.songSwap.step();
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -298,6 +316,7 @@ class EupminiProcessor extends AudioWorkletProcessor {
           this.port.postMessage({ type: 'position', songPos: position >> 16, row: position & 0xffff });
         }
         if (rendered > 0) {
+          if (this.playing) this.framesPlayed += rendered;
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];
             outputR[i] = this.interleavedBuf[i * 2 + 1];

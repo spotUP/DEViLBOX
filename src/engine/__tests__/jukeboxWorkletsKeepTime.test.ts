@@ -7,6 +7,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inlineWorkletImports } from './workletHarness';
 import { ixalanceEditModule, ixalanceGrid } from '@/engine/ixalance/ixalanceEditWasm';
 import { eupGrid } from '@/engine/eupmini/eupminiEditWasm';
 
@@ -25,7 +26,7 @@ interface Played { rows: { songPos: number; row: number; at: number }[]; firstSo
 async function play(name: 'ixalance/Ixalance' | 'eupmini/Eupmini', song: Record<string, unknown>, rate: number, seconds: number): Promise<Played> {
   let Ctor: (new () => Processor) | undefined;
   class Base { port = { onmessage: null, postMessage() {} }; }
-  new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', readFileSync(join(PUBLIC, `${name}.worklet.js`), 'utf8'))(
+  new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', inlineWorkletImports(readFileSync(join(PUBLIC, `${name}.worklet.js`), 'utf8'), name.split('/')[0]))(
     Base, (_: string, c: new () => Processor) => { Ctor = c; }, rate);
   const proc = new Ctor!();
   const out: Played = { rows: [], firstSound: -1, rowAtFirstSound: '' };

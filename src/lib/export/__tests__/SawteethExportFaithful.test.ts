@@ -81,6 +81,18 @@ describe.each(FILES)('Sawteeth faithful export: %s', (file) => {
       .toBe((song as unknown as { sawteethStored: { parts: unknown[] } }).sawteethStored.parts.length);
   });
 
+  it('an edit of a song as the stores hold it (the file, not the parsed structure) keeps the stored structure', async () => {
+    const song = parseSawteethFile(original, file)! as TrackerSong & { sawteethStored?: unknown; sawteethGridSource?: unknown };
+    delete song.sawteethStored;
+    delete song.sawteethGridSource;
+    const cell = song.patterns.flatMap((p) => p.channels[0].rows).find((c) => c.note > 0 && c.note < 90)!;
+    cell.note += 1;
+    const { bytes, warnings } = await exportBytes(song);
+    expect(warnings).toEqual([]);
+    expect(bytes.length).toBe(original.length);
+    expect(bytes.filter((b, i) => b !== original[i]).length).toBe(1);
+  });
+
   it('structural edits fall back to the flatten export and warn', async () => {
     const added = parseSawteethFile(original, file)!;
     added.patterns.push(JSON.parse(JSON.stringify(added.patterns[0])));
@@ -112,6 +124,7 @@ describe.each(FILES)('Sawteeth faithful export: %s', (file) => {
 
     const scratch = parseSawteethFile(original, file)!;
     delete (scratch as unknown as { sawteethStored?: unknown }).sawteethStored;
+    delete scratch.sawteethFileData;
     expect((await exportBytes(scratch)).warnings.length).toBeGreaterThan(0);
   });
 });

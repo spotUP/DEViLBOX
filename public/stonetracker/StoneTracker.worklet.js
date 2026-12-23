@@ -6,6 +6,8 @@
  * stereo float (LRLR...); the worklet deinterleaves into the outputs.
  */
 
+import { SongSwap } from '../shared/songSwap.js';
+
 class StoneTrackerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -18,57 +20,84 @@ class StoneTrackerProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.playing = false;
+    this.framesPlayed = 0; // frames rendered since the song started: where an edited song has to come in
+    this.muteMask = null; // the listener's mix, for the edited song of a swap
+    this.songSwap = new SongSwap(this, {
+      own: () => ({ module: null, interleavedPtr: 0, interleavedBuf: null, lastHeapBuffer: null, chPtr: 0, chBufs: [] }),
+      instance: true, // the player is one global instance
+      open: (p, data) => p.openSong(data.moduleData, data.sampleData),
+      render: (p, n) => p.renderSong(n),
+      replay: ['stop', 'setMuteMask'],
+    });
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
   }
 
+  /** Opens a song and its bank in this instance's player, from the start. Posts why when it does not open. The mixer's mask outlives it. */
+  openSong(moduleData, sampleData) {
+    this.module._st_wasm_stop();
+    this.module._st_wasm_init(Math.round(sampleRate));
+    if (this.muteMask !== null) this.module._st_wasm_set_mute_mask(this.muteMask);
+
+    const song = new Uint8Array(moduleData);
+    const bank = new Uint8Array(sampleData || new ArrayBuffer(0));
+    if (bank.length === 0) {
+      this.port.postMessage({ type: 'error', message: 'StoneTracker needs the SPS sample bank beside the SPM song' });
+      return false;
+    }
+    const malloc = this.module._malloc;
+    const free = this.module._free;
+    const songPtr = malloc(song.length);
+    const bankPtr = malloc(bank.length);
+    if (!songPtr || !bankPtr) {
+      if (songPtr) free(songPtr);
+      if (bankPtr) free(bankPtr);
+      this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
+      return false;
+    }
+    this.module.HEAPU8.set(song, songPtr);
+    this.module.HEAPU8.set(bank, bankPtr);
+    const result = this.module._st_wasm_load(songPtr, song.length, bankPtr, bank.length);
+    free(songPtr);
+    free(bankPtr);
+    if (result !== 0) {
+      const why = { '-2': 'not a StoneTracker SPM song', '-3': 'not a StoneTracker SPS bank (or an unsupported packing)', '-4': 'the player refused the module', '-5': 'the 68k player crashed' }[String(result)] || '';
+      this.port.postMessage({ type: 'error', message: 'st_wasm_load failed with code ' + result + (why ? ' (' + why + ')' : '') });
+      return false;
+    }
+    this._lastSongPos = -1; this._lastRow = -1;
+    return true;
+  }
+
+  /** Renders n frames into the wasm buffers: the mix, and the eight tracks when they have buffers. */
+  renderSong(n) {
+    return this.chBufs.length === 8
+      ? this.module._st_wasm_render_channels(this.interleavedPtr, this.chPtr, n, this.bufferSize)
+      : this.module._st_wasm_render(this.interleavedPtr, n);
+  }
+
   async handleMessage(data) {
+    this.songSwap.note(data);
     if (data.type !== 'init' && !this.module && this.initializing) {
       return;
     }
 
     switch (data.type) {
       case 'init':
-        await this.initModule(data.wasmBinary, data.jsCode);
+        await this.initModule(data.sampleRate, data.wasmBinary, data.jsCode);
         break;
 
       case 'loadModule':
+        this.playing = false;
         if (this.module && typeof this.module._st_wasm_load === 'function') {
           try {
-            this.module._st_wasm_stop();
-            this.module._st_wasm_init(Math.round(sampleRate));
-
-            const song = new Uint8Array(data.moduleData);
-            const bank = new Uint8Array(data.sampleData || new ArrayBuffer(0));
-            if (bank.length === 0) {
-              this.port.postMessage({ type: 'error', message: 'StoneTracker needs the SPS sample bank beside the SPM song' });
-              return;
-            }
-            const malloc = this.module._malloc;
-            const free = this.module._free;
-            const songPtr = malloc(song.length);
-            const bankPtr = malloc(bank.length);
-            if (!songPtr || !bankPtr) {
-              if (songPtr) free(songPtr);
-              if (bankPtr) free(bankPtr);
-              this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
-              return;
-            }
-            this.module.HEAPU8.set(song, songPtr);
-            this.module.HEAPU8.set(bank, bankPtr);
-            const result = this.module._st_wasm_load(songPtr, song.length, bankPtr, bank.length);
-            free(songPtr);
-            free(bankPtr);
-
-            if (result === 0) {
-              this._lastSongPos = -1; this._lastRow = -1;
-              this.port.postMessage({ type: 'moduleLoaded' });
-            } else {
-              const why = { '-2': 'not a StoneTracker SPM song', '-3': 'not a StoneTracker SPS bank (or an unsupported packing)', '-4': 'the player refused the module', '-5': 'the 68k player crashed' }[String(result)] || '';
-              this.port.postMessage({ type: 'error', message: 'st_wasm_load failed with code ' + result + (why ? ' (' + why + ')' : '') });
-            }
+            if (!this.openSong(data.moduleData, data.sampleData)) return;
+            this.framesPlayed = 0;
+            this.playing = true;
+            this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
           }
@@ -78,16 +107,23 @@ class StoneTrackerProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'swapModule': // a stopped song takes no swap: the next play loads the edited song
+        if (this.playing) this.songSwap.swap(data);
+        break;
+
       case 'setMuteMask':
         // Bit N set = track N+1 (0-7) audible; DEViLBOX solo/mute.
         if (this.module && typeof this.module._st_wasm_set_mute_mask === 'function') {
-          this.module._st_wasm_set_mute_mask(data.mask >>> 0);
+          this.muteMask = data.mask >>> 0;
+          this.module._st_wasm_set_mute_mask(this.muteMask);
         }
         break;
 
       case 'stop':
         if (this.module && typeof this.module._st_wasm_stop === 'function') {
           this.module._st_wasm_stop();
+          this.playing = false;
+          this.framesPlayed = 0;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
@@ -98,7 +134,7 @@ class StoneTrackerProcessor extends AudioWorkletProcessor {
     }
   }
 
-  async initModule(wasmBinary, jsCode) {
+  async initModule(sr, wasmBinary, jsCode) {
     this.initializing = true;
     try {
       this.cleanup();
@@ -193,6 +229,7 @@ class StoneTrackerProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
+    this.songSwap.step();
     if (!this.initialized || !this.module) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
@@ -204,9 +241,8 @@ class StoneTrackerProcessor extends AudioWorkletProcessor {
     this.updateBufferViews();
     if (this.interleavedBuf) {
       const withChannels = this.chBufs.length === 8;
-      const rendered = withChannels
-        ? this.module._st_wasm_render_channels(this.interleavedPtr, this.chPtr, numSamples, this.bufferSize)
-        : this.module._st_wasm_render(this.interleavedPtr, numSamples);
+      const rendered = this.renderSong(numSamples);
+      if (this.playing && rendered > 0) this.framesPlayed += rendered;
       // Every sample of each of the eight tracks, for the oscilloscopes, VU
       // meters and per-channel role classifiers (worklets/channel-stream.js).
       if (withChannels && rendered > 0 && globalThis.DevilboxChannelStream) {

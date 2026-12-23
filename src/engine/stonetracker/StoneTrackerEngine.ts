@@ -106,6 +106,11 @@ export class StoneTrackerEngine extends WASMSingletonBase {
     await answered;
   }
 
+  /** An edited song takes the place of the playing one at the position it has reached. */
+  swapModule(song: ArrayBuffer, sampleBank?: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: song, sampleData: sampleBank });
+  }
+
   play(): void { /* the song starts on load */ }
 
   /** Bit N set = track N+1 (0-7) audible - the mixer's solo/mute. */

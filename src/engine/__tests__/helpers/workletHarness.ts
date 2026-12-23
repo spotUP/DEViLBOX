@@ -82,9 +82,12 @@ export async function openWorklet(opts: { dir: string; name: string; factory: st
   try {
     await send({
       type: 'init', sampleRate: SAMPLE_RATE,
-      wasmBinary: exactArrayBuffer(readFileSync(resolve(ROOT, 'public', opts.dir, `${opts.name}.wasm`))),
-      // The same glue the engine class hands its worklet (its `transformJS`).
-      jsCode: (opts.transformJs ?? ((c: string) => c))(readFileSync(resolve(ROOT, 'public', opts.dir, `${opts.name}.js`), 'utf8')),
+      // MusicMaker's replayer is the worklet itself: factory '' = no wasm to hand over.
+      ...(opts.factory && {
+        wasmBinary: exactArrayBuffer(readFileSync(resolve(ROOT, 'public', opts.dir, `${opts.name}.wasm`))),
+        // The same glue the engine class hands its worklet (its `transformJS`).
+        jsCode: (opts.transformJs ?? ((c: string) => c))(readFileSync(resolve(ROOT, 'public', opts.dir, `${opts.name}.js`), 'utf8')),
+      }),
     });
   } finally {
     Object.defineProperty(process, 'versions', versions);

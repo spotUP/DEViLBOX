@@ -179,6 +179,6 @@ describe('a live edit after an edit that made the module longer', () => {
     const read = (f: string) => new Uint8Array(readFileSync(f));
     const song = parseStoneTrackerFile(read(`${STONE}.spm`), 'hypnosphere.spm', read(`${STONE}.sps`));
     expect(song.uadePatternLayout).toBeDefined();
-    expect(liveEditRoute(song)).toEqual({ route: 'none', engine: 'StoneTracker' });
+    expect(liveEditRoute(song)).toEqual({ route: 'engine-swap', engine: 'StoneTracker' });
   });
 });

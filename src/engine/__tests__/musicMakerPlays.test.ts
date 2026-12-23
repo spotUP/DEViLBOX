@@ -20,6 +20,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { resolveCompanions } from '@lib/import/companionResolver';
 import { musicMakerWorkletModule } from '@lib/import/formats/MusicMakerParser';
 import { playingEngineFor } from '@/engine/replayer/NativeEngineRouting';
+import { inlineWorkletImports } from './workletHarness';
 
 const ROOT = process.cwd();
 const DIR = resolve(ROOT, 'public/data/songs/musicmaker-v8/old/- unknown');
@@ -42,7 +43,7 @@ function newProcessor(): { proc: Proc; posted: { type?: string; kind?: string; v
     registerProcessor: (_n: string, cls: new () => Proc) => { Processor = cls; },
     sampleRate: 44100, currentTime: 0,
   };
-  new Function(...Object.keys(scope), readFileSync(resolve(ROOT, 'public/musicmaker/MusicMaker.worklet.js'), 'utf8'))(...Object.values(scope));
+  new Function(...Object.keys(scope), inlineWorkletImports(readFileSync(resolve(ROOT, 'public/musicmaker/MusicMaker.worklet.js'), 'utf8'), 'musicmaker'))(...Object.values(scope));
   return { proc: new Processor(), posted };
 }
 
