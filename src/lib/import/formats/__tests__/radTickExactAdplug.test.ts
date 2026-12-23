@@ -161,7 +161,7 @@ describe('Reality AdLib Tracker 2 export', () => {
     const song = parse(file), was = readRad2(file);
     const cell = song.patterns[song.songPositions[0]].channels.flatMap((c) => c.rows).find((c) => c.note > 0 && c.note < 90)!;
     cell.note += 2;
-    song.instruments[0].opl3!.op1Attack ^= 1;
+    song.instruments[0].opl3!.op1Attack! ^= 1;
     song.initialSpeed = 7;
     song.initialBPM = 140;
     const out = new Uint8Array(exportToRAD(song)), back = parse(out), now = readRad2(out);
