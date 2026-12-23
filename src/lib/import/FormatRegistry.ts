@@ -56,6 +56,10 @@ export const isAceTrackerModule = (b: Uint8Array): boolean =>
   b.length >= 4 && b[0] === 0x41 && b[1] === 0x4d && b[2] === 0x30 && b[3] === 0x31;
 export const ACE_TRACKER_NOT_PLAYABLE = 'Ace Tracker (Atari Falcon) modules are not playable yet';
 
+export const isSnevenTrackerModule = (b: Uint8Array): boolean =>
+  b.length >= 20 && String.fromCharCode(...b.subarray(0, 20)) === 'SnevenTracker Module';
+export const SNEVEN_TRACKER_NOT_PLAYABLE = 'SnevenTracker modules are not playable yet';
+
 export function isSupportedByHeader(bytes: Uint8Array, filename?: string): boolean {
   return isSunTronicV13Format(bytes) || isBugMonSave(bytes) || isIffSmusHeader(bytes) || isVoices8Format(bytes)
     || (filename !== undefined && isExtensionlessZoundMonitor(filename, bytes));
@@ -122,7 +126,19 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
   // FamiTracker / Dn-FamiTracker by magic under any name; Face the Music ('FTMN') stays the name-only answer for .ftm.
   if (isFamiTrackerModule(bytes)) return byKey('famitracker');
 
+  // Saves whose name says nothing: only their bytes name them.
+  if (!byName) {
+    if (isIffSmusHeader(bytes)) return byKey('iffSmus');
+    if (isBugMonSave(bytes)) return byKey('sidmon1');
+    if (isVoices8Format(bytes)) return byKey('voices8');
+  }
+
   switch (ext) {
+    case 'seq':
+    case 'sqs':
+      // Atari sequencers use .seq too: only the TD-3 magic names one.
+      if (ascii(0, '\x23\x98\x54\x76')) return byKey('td3');
+      break;
     case 'm':
       // Ultima 6 music (AdPlug u6m): the pseudo-header u6m.cpp checks; PMD98 is the name-only answer.
       if (isUltima6Music(bytes)) return adplug;

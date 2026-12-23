@@ -784,6 +784,31 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     uadeFallback: true,
     libopenmptPlayable: true,
   },
+  // No name rule: 8 Voices songs and TD-3 patterns are told by their bytes (detectFormatFromContent).
+  {
+    key: 'voices8',
+    label: '8 Voices',
+    description: '8 Voices (Amiga) - own WASM player, told by its structure',
+    family: 'amiga-native',
+    matchMode: 'extension',
+    customDispatch: true,
+  },
+  {
+    key: 'td3',
+    label: 'Behringer TD-3',
+    description: 'TD-3 pattern file (.seq), told by its header',
+    family: 'midi',
+    matchMode: 'extension',
+    customDispatch: true,
+  },
+  {
+    key: 'snevenTracker',
+    label: 'SnevenTracker',
+    description: 'SnevenTracker module (.snm) - no player yet, opening it says so',
+    family: 'pc-tracker',
+    matchMode: 'extension',
+    extRegex: /\.snm$/i,
+  },
   {
     key: 'iffSmus',
     label: 'IFF SMUS',
