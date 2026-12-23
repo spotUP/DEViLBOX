@@ -53,6 +53,8 @@ export interface CellHitInput {
   hasOrn?: boolean;
   /** Volume column shown (default true); hidden = the slot is gone and a click never lands on it. */
   hasVolume?: boolean;
+  /** Digits of the instrument column (channelMeta.instrumentDigits, default 2). */
+  instrumentDigits?: number;
   /** The mix columns drawn, and where their block starts (they stand last). */
   mixStart?: number;
   mixColumns?: readonly MixColumn[];
@@ -69,8 +71,9 @@ export interface CellHit {
 export function resolveCellColumn(input: CellHitInput): CellHit {
   const CW = input.charWidth;
   const noteWidth = CW * 3 + 4;
-  const instWidth = CW * 2;
-  const NOTE_COL_GROUP_W = noteColGroupWidth(CW, input.hasVolume);
+  const instDigits = input.instrumentDigits ?? 2;
+  const instWidth = CW * instDigits;
+  const NOTE_COL_GROUP_W = noteColGroupWidth(CW, input.hasVolume, instDigits);
   const effWidth = effectCellWidth(CW, input.effectNotation);
   const typDigits = effectTypeDigits(input.effectNotation);
   const paramBase = noteWidth + 4; // where the instrument field starts in a group
@@ -98,7 +101,7 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
     const instStart = paramBase;
     const volStart = instStart + instWidth + 4;
     if (xInGroup < volStart || input.hasVolume === false) {
-      return { columnType: 'instrument', noteColumnIndex, digitIndex: nibbleOf(xInGroup - instStart, 2) };
+      return { columnType: 'instrument', noteColumnIndex, digitIndex: nibbleOf(xInGroup - instStart, instDigits) };
     }
     return { columnType: 'volume', noteColumnIndex, digitIndex: nibbleOf(xInGroup - volStart, 2) };
   }

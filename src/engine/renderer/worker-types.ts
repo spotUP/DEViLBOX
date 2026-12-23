@@ -92,6 +92,8 @@ export interface ChannelSnapshot {
   noteColDelay?: boolean;
   /** from channelMeta.volumeHex: the volume field draws as a plain hex byte (any value). */
   volumeHex?: boolean;
+  /** from channelMeta.instrumentDigits: width of the instrument column in digits (default 2). */
+  instrumentDigits?: number;
   rows: CellSnapshot[];
   /** ChannelData.ownRows: rows of the channel's own pattern; `rows` past it are padding and are not drawn. */
   ownRows?: number;

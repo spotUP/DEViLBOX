@@ -36,7 +36,7 @@ import { computeSongDBHash, lookupSongDB } from '@/lib/songdb';
 
 import { clearExplicitlySaved } from '@/lib/persistence/explicitSave';
 import { applySong } from '@/lib/song/applySong';
-import { countSunVoxEventsNotShown, sliceSunVoxTimeline, sunVoxEventToCell } from '@/lib/song/sunvoxTimeline';
+import { sliceSunVoxTimeline, sunVoxInstrumentDigits, sunVoxEventToCell } from '@/lib/song/sunvoxTimeline';
 import { parseSongFile, songFileToSong } from '@/lib/uprough/songFile';
 import { emptyPattern } from '@/lib/import/formats/Sc68Parser';
 import { nativeGridHasNotes } from '@/lib/import/uadeScanQuality';
@@ -720,6 +720,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
       ];
 
       let patternsToLoad: Pattern[];
+      const instrumentDigits = sunVoxInstrumentDigits(svPatterns ?? [], svInstruments.map((i) => i.id)) === 4 ? 4 : undefined;
       if (svPatterns && svPatterns.length > 0) {
         patternsToLoad = sliceSunVoxTimeline(svPatterns).map((slice, sliceIdx) => ({
           id: `svpat-${Date.now()}-${sliceIdx}`,
@@ -738,16 +739,12 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
               instrumentId: svModToInstrIdx.get(module) ?? svInstruments[0].id,
               color: channelColors[c % channelColors.length],
               // SunVox's own columns: velocity as a hex byte, then CCEE and XXYY as four hex digits each.
-              channelMeta: { importedFromMOD: false, effectCols: 2, effectNotation: 'furnace' as const, volumeHex: true, sunvoxSource: ch?.source },
+              channelMeta: { importedFromMOD: false, effectCols: 2, effectNotation: 'furnace' as const, volumeHex: true, instrumentDigits, sunvoxSource: ch?.source },
               rows: Array.from({ length: slice.length }, (_, r) =>
                 ch?.events[r] ? sunVoxEventToCell(ch.events[r]) : { ...emptyRow }),
             };
           }),
         }));
-        const notShown = countSunVoxEventsNotShown(svPatterns);
-        if (notShown > 0) {
-          notify.warning(`${notShown} SunVox events hold a value the grid cannot show in full. The song plays them as written.`);
-        }
       } else {
         // A project without patterns: one empty channel per generator.
         patternsToLoad = [{
@@ -756,6 +753,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
             id: `ch-svox-${Date.now()}-${idx}`, name: gen.name, muted: false, solo: false, collapsed: false,
             volume: 100, pan: 0, instrumentId: gen.id + 1,
             color: channelColors[idx % channelColors.length],
+            ...(instrumentDigits ? { channelMeta: { importedFromMOD: false, instrumentDigits } } : {}),
             rows: Array.from({ length: PATTERN_LEN }, () => ({ ...emptyRow })),
           })),
         }];

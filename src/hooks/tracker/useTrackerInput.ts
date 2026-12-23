@@ -20,6 +20,7 @@ import { toggleCentraliseCursor, toggleCurrentRowHighlight } from '@engine/keybo
 import { playRow } from '@engine/keyboard/commands/playRow';
 import { parseMPTClipboard } from '@lib/import/MPTClipboardParser';
 import { xmNoteToString } from '@lib/xmConversions';
+import { playerNoteByte, playerNoteName } from '@lib/tracker/noteValue';
 import { useNoteInput, useEffectInput, useNavigationInput } from './input';
 import { amplifySelectionHelper } from '@stores/tracker/patternEditActions';
 import { resolveFt2BlockKey } from '@lib/tracker/blockKeymap';
@@ -629,6 +630,7 @@ export const useTrackerInput = () => {
               const note = cell.note > 0 && cell.note < 97
                 ? xmNoteToString(cell.note)
                 : cell.note === 97 ? '==='
+                : playerNoteByte(cell.note) !== null ? playerNoteName(cell.note)
                 : cell.note === 254 ? '^^^'
                 : cell.note === 255 ? '~~~'
                 : '...';
@@ -1013,9 +1015,7 @@ export const useTrackerInput = () => {
           e.preventDefault();
           const sel = selectionRef.current;
           if (sel) {
-            const { currentInstrumentId, instruments } = useInstrumentStore.getState();
-            const instIdx = instruments.findIndex((i) => i.id === currentInstrumentId);
-            const inst = instIdx >= 0 ? instIdx + 1 : 1;
+            const inst = useInstrumentStore.getState().currentInstrumentId || 1; // cells hold ids, which can have gaps
             const startRow = Math.min(sel.startRow, sel.endRow);
             const endRow = Math.max(sel.startRow, sel.endRow);
             const startCh = Math.min(sel.startChannel, sel.endChannel);
@@ -1490,13 +1490,12 @@ export const useTrackerInput = () => {
               const row = cursorRef.current.rowIndex;
               const cell = pattern.channels[ch]?.rows[row];
               if (cell && cell.note === 0) {
-                const { currentInstrumentId, instruments } = useInstrumentStore.getState();
+                const { currentInstrumentId } = useInstrumentStore.getState();
                 const copyMask = useEditorStore.getState().copyMask;
                 const updates: Record<string, any> = {};
                 // Paste instrument if mask bit set
                 if (copyMask & 0b00010) { // MASK_INSTRUMENT
-                  const idx = instruments.findIndex((i: any) => i.id === currentInstrumentId);
-                  if (idx >= 0) updates.instrument = idx + 1;
+                  if (currentInstrumentId) updates.instrument = currentInstrumentId;
                 }
                 // Paste last volume if mask bit set
                 if (copyMask & 0b00100) { // MASK_VOLUME

@@ -68,8 +68,9 @@ const DIGIT_COUNTS: Record<string, number> = {
 };
 
 /** Digits of a column in a channel: the effect type has 1 (tracker glyph) or 2 (Furnace code). */
-function digitCount(columnType: string, channel: { channelMeta?: { effectNotation?: EffectNotation } } | undefined): number {
+function digitCount(columnType: string, channel: { channelMeta?: { effectNotation?: EffectNotation; instrumentDigits?: number } } | undefined): number {
   if (columnType === 'effTyp' || columnType === 'effTyp2') return effectTypeDigits(effectNotationOf(channel?.channelMeta));
+  if (columnType === 'instrument') return channel?.channelMeta?.instrumentDigits ?? DIGIT_COUNTS.instrument;
   return DIGIT_COUNTS[columnType] || 0;
 }
 
@@ -383,6 +384,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         sourceFormat: pattern.importMetadata?.sourceFormat,
       }),
       effectTypeDigits: digitCount(columnType, pattern.channels[cur.channelIndex]),
+      instrumentDigits: digitCount('instrument', pattern.channels[cur.channelIndex]),
     });
     switch (adv.kind) {
       case 'nibble':

@@ -24,6 +24,8 @@ export interface NibbleAdvanceInput {
   profile?: EntryAdvanceProfile;
   /** Digits of the effect TYPE field: 1 (tracker glyph, default) or 2 (Furnace code, effectNotation.ts). */
   effectTypeDigits?: number;
+  /** Digits of the instrument column (default 2). */
+  instrumentDigits?: number;
 }
 
 /** Number of editable nibbles/characters in each data column. */
@@ -80,7 +82,7 @@ export function computeNibbleAdvance(input: NibbleAdvanceInput): NibbleAdvance {
       ? { kind: 'row', rowIndex: (input.currentRow + input.editStep) % input.patternLength, columnType: to, digitIndex: digit }
       : { kind: 'none' };
 
-  switch (moveFor(profile, columnType, digitIndex)) {
+  switch (moveFor(profile, columnType, columnType === 'instrument' && digitIndex < (input.instrumentDigits ?? 2) - 1 ? 0 : digitIndex)) {
     case 'stay': return { kind: 'none' };
     case 'nextDigit': return { kind: 'nibble', digitIndex: digitIndex + 1 };
     case 'toParam': return { kind: 'column', columnType: columnType === 'effTyp2' ? 'effParam2' : 'effParam' };

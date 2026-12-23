@@ -89,14 +89,11 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         const hexDigit = parseInt(key, 16);
         const currentValue = currentCell.instrument || 0;
 
-        let newValue: number;
-        if (cursorRef.current.digitIndex === 0) {
-          newValue = (hexDigit << 4) | (currentValue & 0x0F);
-        } else {
-          newValue = (currentValue & 0xF0) | hexDigit;
-        }
-
-        newValue = limitedEntry('instrument', Math.min(pattern.channels[cursorRef.current.channelIndex].channelMeta?.sunvoxSource ? 0xff : 128, newValue)) ?? newValue;
+        const meta = pattern.channels[cursorRef.current.channelIndex].channelMeta;
+        const digits = meta?.instrumentDigits ?? 2;
+        const shift = 4 * Math.max(0, digits - 1 - cursorRef.current.digitIndex);
+        const typed = (currentValue & (16 ** digits - 1) & ~(0xf << shift)) | (hexDigit << shift);
+        const newValue = limitedEntry('instrument', Math.min(meta?.sunvoxSource ? 16 ** digits - 1 : 128, typed)) ?? typed;
         setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { instrument: newValue });
         applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
         return true;

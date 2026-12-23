@@ -42,7 +42,7 @@ import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
 } from './channelOverlayStyle';
-import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
+import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
 import { hasTd3FlagColumns, td3FlagBlockWidth } from '../td3Step';
 import { drawsLanes, laneCellRects, LANE_EDIT_TEXT_ALPHA, type LaneRectSink } from './laneRects';
 import { songLaneKey } from './worker-types';
@@ -88,7 +88,7 @@ export function noteStr(n: number, displayOffset: number): string {
     return (p !== null ? pitchName(p + displayOffset) : null) ?? '???';
   }
   const table = NOTE_CACHE.get(displayOffset) ?? buildNoteTable(displayOffset);
-  return n === 0 ? '···' : (table[n] ?? '???');
+  return n === 0 ? '···' : (table[n] ?? playerNoteName(n, displayOffset) ?? '???');
 }
 
 const HEX: string[] = Array.from({ length: 256 }, (_, i) => i.toString(16).toUpperCase().padStart(2, '0'));
@@ -99,7 +99,7 @@ function hex2(v: number): string { return HEX[v & 0xff] ?? '00'; }
 /** Where a channel's mix columns start: behind every column that PatternEditorCanvas gives width to. */
 function mixBlockOffset(cw: number, { ui, layout }: TrackerRenderInput, chan: ChannelSnapshot | undefined, ch: number): number {
   const vis = ui.columnVisibility;
-  return (chan?.noteCols ?? 1) * noteColGroupWidth(cw, vis.volume !== false)
+  return (chan?.noteCols ?? 1) * noteColGroupWidth(cw, vis.volume !== false, chan?.instrumentDigits)
     + (layout.effectCols?.[ch] ?? chan?.effectCols ?? 2) * effectCellWidth(cw, chan?.effectNotation)
     + (vis.flag1 || vis.flag2 || vis.flag3 || vis.flag4 ? td3FlagBlockWidth(cw) : 0)
     + (vis.probability ? cw * 2 + 4 : 0)
@@ -421,8 +421,9 @@ export class TrackerCanvas2DRenderer {
           // FIXED-COLUMN PATH (Note / Inst / Vol / Eff)
           // Render all note column groups
           const totalNoteCols = chan.noteCols ?? 1;
+          const instDigits = chan.instrumentDigits ?? 2;
           const showVolume = ui.columnVisibility.volume !== false;
-          const NOTE_COL_GROUP_W = noteColGroupWidth(cw, showVolume); // note+inst+vol+gaps
+          const NOTE_COL_GROUP_W = noteColGroupWidth(cw, showVolume, chan.instrumentDigits); // note+inst+vol+gaps
           for (let nc = 0; nc < totalNoteCols; nc++) {
             const ncX = chanX + 2 + nc * NOTE_COL_GROUP_W;
             const isPreviewNc = nc === 0 && previewNote !== null;
@@ -446,7 +447,7 @@ export class TrackerCanvas2DRenderer {
               : (cell ? getColumnField(cell, nc, 'instrument') ?? 0 : 0);
             if (isPlayRow) ctx.fillStyle = playText;
             else tint(inst === 0 ? theme.textMuted : theme.textInstrument, inst === 0, true);
-            ctx.fillText(inst === 0 ? '··' : hex2(inst), ncX + cw * 3 + 2, y);
+            ctx.fillText(inst === 0 ? '·'.repeat(instDigits) : instDigits > 2 ? inst.toString(16).toUpperCase().padStart(instDigits, '0') : hex2(inst), ncX + cw * 3 + 2, y);
 
             if (!showVolume) continue;
             const vol = nc === 0 ? (cell?.volume ?? 0)
@@ -456,7 +457,7 @@ export class TrackerCanvas2DRenderer {
             const sub = showDelay ? delay : vol;
             if (isPlayRow) ctx.fillStyle = playText;
             else tint(sub === 0 ? theme.textMuted : showDelay ? theme.textEffect : theme.textVolume, sub === 0);
-            ctx.fillText(sub === 0 ? '··' : hex2(sub), ncX + cw * 5 + 4, y);
+            ctx.fillText(sub === 0 ? '··' : hex2(sub), ncX + cw * (3 + instDigits) + 4, y);
           }
 
           // Effects start after all note column groups
@@ -532,6 +533,7 @@ export class TrackerCanvas2DRenderer {
           effectNotation: chan?.effectNotation,
           hasAcid,
           hasVolume: ui.columnVisibility.volume !== false,
+          instrumentDigits: chan?.instrumentDigits,
           mixOff: mixBlockOffset(cw, opts, chan, ch),
           mixColumns: mixCols,
         };

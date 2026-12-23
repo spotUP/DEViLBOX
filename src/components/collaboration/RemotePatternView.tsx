@@ -70,6 +70,7 @@ export const RemotePatternView: React.FC = () => {
         const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, caps.ui);
         const effectWidth = effectCols * effectCellWidth(CHAR_WIDTH, channel?.channelMeta?.effectNotation);
         const paramWidth = (showVolume ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4) + effectWidth
+          + CHAR_WIDTH * ((channel?.channelMeta?.instrumentDigits ?? 2) - 2)
           + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0)
           + (showProb ? CHAR_WIDTH * 2 + 4 : 0);
         const w = noteWidth + paramWidth + 60;

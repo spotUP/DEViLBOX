@@ -39,7 +39,8 @@ import { SunVoxEngine } from '@/engine/sunvox/SunVoxEngine';
 import { getSharedSunVoxHandle } from '@/engine/sunvox-modular/SunVoxModularSynth';
 import { useUIStore } from '@/stores/useUIStore';
 import { TRACKER_SUB_VIEWS } from '@/stores/uiViews';
-import { getNoteTable } from '@/engine/renderer/TrackerGLRenderer';
+import { getNoteTable, instrumentGlyphs, noteGlyphs } from '@/engine/renderer/TrackerGLRenderer';
+import { playerNoteByte } from '@/lib/tracker/noteValue';
 import { furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { notify } from '@/stores/useNotificationStore';
 import { getToneEngine } from '@/engine/ToneEngine';
@@ -147,25 +148,21 @@ function patternsInFile(buf: ArrayBuffer): FilePattern[] {
 const hex = (value: number, digits: number) => value.toString(16).toUpperCase().padStart(digits, '0');
 const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
-/** One event as SunVox's editor writes it (NN VV MM CCEE XXYY). `hidden`: a value the grid has no cell for. */
-function sunVoxText([nn, vv, mm, ccee, xxyy]: number[]): { text: string; hidden: boolean } {
-  const pitch = nn >= 1 && nn <= 96;
-  return {
-    hidden: (nn > 96 && nn !== 128) || mm > 0xff,
-    text: [
-      nn === 128 ? 'OFF' : pitch ? `${NOTE_NAMES[(nn - 1) % 12]}${Math.floor((nn - 1) / 12)}` : '---',
-      vv ? hex(vv, 2) : '..', mm > 0 && mm <= 0xff ? hex(mm, 2) : '..',
-      ccee ? hex(ccee, 4) : '....', xxyy ? hex(xxyy, 4) : '....',
-    ].join(' '),
-  };
+/** One event as SunVox's editor writes it (NN VV MM CCEE XXYY), the module number in `digits` digits. */
+function sunVoxText([nn, vv, mm, ccee, xxyy]: number[], digits = 2): string {
+  return [
+    nn === 128 ? 'OFF' : nn > 128 ? `$${hex(nn, 2)}` : nn ? `${NOTE_NAMES[(nn - 1) % 12]}${hex(Math.floor((nn - 1) / 12), 1)}` : '---',
+    vv ? hex(vv, 2) : '..', mm ? hex(mm, digits) : '.'.repeat(digits),
+    ccee ? hex(ccee, 4) : '....', xxyy ? hex(xxyy, 4) : '....',
+  ].join(' ');
 }
 
 /** A cell as TrackerGLRenderer draws it with hex numbers: note, volume, instrument, two effect columns. */
-function gridText(cell: { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number }, volumeHex: boolean | undefined): string {
+function gridText(cell: { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number }, volumeHex: boolean | undefined, digits = 2): string {
   const drawsVolume = volumeHex === true ? cell.volume !== 0 : cell.volume >= 0x10 && cell.volume <= 0x50;
   const effect = (type: number, value: number) => (type || value ? furnaceEffectText(type, value) : '....');
   return [
-    getNoteTable(0)[cell.note], drawsVolume ? hex(cell.volume & 0xff, 2) : '..', cell.instrument ? hex(cell.instrument & 0xff, 2) : '..',
+    noteGlyphs(getNoteTable(0), cell.note, 0), drawsVolume ? hex(cell.volume & 0xff, 2) : '..', cell.instrument ? instrumentGlyphs(cell.instrument, digits, true) : '.'.repeat(digits),
     effect(cell.effTyp, cell.eff), effect(cell.effTyp2 ?? 0, cell.eff2 ?? 0),
   ].join(' ');
 }
@@ -198,7 +195,7 @@ describe('a SunVox song in the tracker', () => {
         expect(channel.rows).toHaveLength(pattern.length);
         channel.rows.forEach((cell, row) => {
           const ctl = (cell.effTyp << 8) | cell.eff;
-          if (cell.note || ctl) shown.push(eventKey(start + row, cell.note === 97 ? 128 : cell.note, ctl, ((cell.effTyp2 ?? 0) << 8) | (cell.eff2 ?? 0)));
+          if (cell.note || ctl) shown.push(eventKey(start + row, cell.note === 97 ? 128 : playerNoteByte(cell.note) ?? cell.note, ctl, ((cell.effTyp2 ?? 0) << 8) | (cell.eff2 ?? 0)));
         });
       }
       start += pattern.length;
@@ -221,7 +218,7 @@ describe('a SunVox song in the tracker', () => {
     const event = (pattern: number, track: number, line: number) =>
       [0, 1, 2, 3, 4].map((column) => sunvox._sv_get_pattern_event(0, pattern, track, line, column));
 
-    let events = 0, hidden = 0, firstLine = 0;
+    let events = 0, firstLine = 0;
     for (let p = 0; p < sunvox._sv_get_number_of_patterns(0); p++) {
       const lines = sunvox._sv_get_pattern_lines(0, p);
       if (lines <= 0) continue;
@@ -229,7 +226,6 @@ describe('a SunVox song in the tracker', () => {
       for (let t = 0; t < sunvox._sv_get_pattern_tracks(0, p); t++) for (let l = 0; l < lines; l++) {
         const ev = event(p, t, l);
         if (ev.some((value) => value)) events++;
-        if (sunVoxText(ev).hidden) hidden++;
       }
     }
     expect(events).toBeGreaterThan(10);
@@ -252,8 +248,9 @@ describe('a SunVox song in the tracker', () => {
             shownEvents++;
             seen.add(`${source.pattern}:${source.track}:${source.line + row}`);
           }
-          const shown = gridText(cell, channel.channelMeta?.volumeHex);
-          const { text } = sunVoxText(ev);
+          const digits = channel.channelMeta?.instrumentDigits;
+          const shown = gridText(cell, channel.channelMeta?.volumeHex, digits);
+          const text = sunVoxText(ev, digits);
           if (shown !== text) wrong.push(`position ${position} channel ${c + 1} row ${row}: grid "${shown}", SunVox "${text}"`);
         });
       });
@@ -263,8 +260,7 @@ describe('a SunVox song in the tracker', () => {
     expect(wrong).toHaveLength(0);
     expect(shownEvents).toBe(events); // every event of every pattern is on the grid,
     expect(seen.size).toBe(events); // each one once
-    expect(vi.mocked(notify.warning).mock.calls.map((call) => String(call[0])).filter((text) => text.includes('SunVox events'))).toEqual(
-      hidden > 0 ? [expect.stringContaining(`${hidden} SunVox events`)] : []);
+    expect(vi.mocked(notify.warning).mock.calls.map((call) => String(call[0])).filter((text) => text.includes('SunVox events'))).toEqual([]);
   });
 
   it('leaves the tracker on a sub-view that TrackerView draws', () => {

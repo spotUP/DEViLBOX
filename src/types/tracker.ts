@@ -227,6 +227,8 @@ export interface ChannelData {
     noteColDelay?: boolean;
     /** The volume field is a raw byte of two hex nibbles, drawn and typed as hex (Speedy A1 System: attack high, release low). */
     volumeHex?: boolean;
+    /** Digits of the instrument column (default 2); SunVox's module column holds 16 bits. */
+    instrumentDigits?: number;
     maxVoices?: number;  // Max simultaneous voices per channel (default unlimited; 1-16)
     systemId?: number | string; // System preset identifier (number for Furnace fileID)
     sunvoxModuleId?: number; // SunVox module ID for SunVox channels

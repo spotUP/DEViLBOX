@@ -40,7 +40,7 @@ import { V8_EFFECT_GLYPH } from '@/lib/import/formats/voices8EffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, computeFormatCaretRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
-import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
+import { formatNoteText, noteValueToPitch, pitchName, playerNoteName } from '@/lib/tracker/noteValue';
 import { columnBarRow, editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { rowsHeight, rowTop, textLaneLeft, unitsAtRow } from '@/lib/tracker/rowHeights';
 import { effectTypeAt, effectValueAt, hasHiddenEffect, HIDDEN_EFFECT_MARK_PX, shownLaneEffectColumns } from '@/lib/tracker/shownEffectColumns';
@@ -194,9 +194,16 @@ export function getNoteTable(displayOffset: number): string[] {
   return table;
 }
 
+/** An instrument number in a column of `digits`; two digits read the byte tables. */
+export function instrumentGlyphs(inst: number, digits: number, useHex: boolean): string {
+  if (digits === 2) return (useHex ? HEX_TABLE : DEC_TABLE)[inst & 0xFF];
+  // shortcut: a decimal number above 9999 is one glyph wider than four digits; add a fifth when a song has such a module.
+  return inst.toString(useHex ? 16 : 10).toUpperCase().padStart(digits, '0');
+}
+
 /** The glyphs of a stored note: the table for 0..191, the octave below C-0 (stored -12..-1) by its own name. */
 export function noteGlyphs(table: string[], v: number, displayOffset: number): string {
-  if (v >= 0) return table[v] ?? '---';
+  if (v >= 0) return table[v] ?? playerNoteName(v, displayOffset) ?? '---';
   const p = noteValueToPitch(v);
   return (p !== null ? pitchName(p + displayOffset) : null) ?? '---';
 }
@@ -741,7 +748,7 @@ export class TrackerGLRenderer {
         const cursorLaneCols = shownLaneEffectColumns(chData?.laneEffectCols, cursorEffectCols);
         const cursorNotation = chData?.effectNotation;
         const cursorNoteCols = chData?.noteCols ?? 1;
-        const CURSOR_NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
+        const CURSOR_NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume, chData?.instrumentDigits);
         let cursorContentWidth = CURSOR_NOTE_COL_GROUP_W * cursorNoteCols + cursorEffectCols * effectCellWidth(CHAR_WIDTH, cursorNotation)
           + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
           + (chData?.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
@@ -774,6 +781,7 @@ export class TrackerGLRenderer {
           mixOff: cursorContentWidth - mixW,
           mixColumns: mixCols,
           hasVolume: showVolume,
+          instrumentDigits: chData?.instrumentDigits,
         };
         const rect = computeCaretRect(caretInput);
         caretOffX = rect.offX;
@@ -977,7 +985,7 @@ export class TrackerGLRenderer {
         const textLanes = isCollapsed ? 1 : chData.textLanes ?? 1;
         if (textLanes > 1) {
           const lane = chData.rowLanes?.[cellRow] ?? 0;
-          const content = noteColGroupWidth(CHAR_WIDTH, showVolume) * (chData.noteCols ?? 1) + effectCols * effCellW
+          const content = noteColGroupWidth(CHAR_WIDTH, showVolume, chData.instrumentDigits) * (chData.noteCols ?? 1) + effectCols * effCellW
             + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
             + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
           const laneCols = shownLaneEffectColumns(chData.laneEffectCols, effectCols);
@@ -1090,7 +1098,8 @@ export class TrackerGLRenderer {
         } else {
           // FIXED-COLUMN PATH (note/inst/vol/eff) — supports multi-note columns
           const totalNoteCols = chData.noteCols ?? 1;
-          const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
+          const instDigits = chData.instrumentDigits ?? 2;
+          const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume, instDigits);
           const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effCellW
             + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
             + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0) + mixW;
@@ -1124,12 +1133,12 @@ export class TrackerGLRenderer {
             if (inst !== 0) {
               this.setTmpColor(this.lit(pair ? pair[1] : colors.textInstrument, glow), cellAlpha);
               // Instrument numbers follow Number Format like the instrument list; effect and volume bytes stay hex (nibble commands).
-              this.addGlyphString((ui.useHex ? HEX_TABLE : DEC_TABLE)[inst & 0xFF], px, gy, atlas, this.tmpColor, bold);
+              this.addGlyphString(instrumentGlyphs(inst, instDigits, ui.useHex), px, gy, atlas, this.tmpColor, bold);
             } else if (!ui.blankEmpty) {
               this.setTmpColor(this.lit(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
-              this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
+              this.addGlyphString('.'.repeat(instDigits), px, gy, atlas, this.tmpColor, false);
             }
-            px += CHAR_WIDTH * 2 + 4;
+            px += CHAR_WIDTH * instDigits + 4;
 
             if (!showVolume) continue;
             const vol = nc === 0 ? (cell.volume ?? 0)

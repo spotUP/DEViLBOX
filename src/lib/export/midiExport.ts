@@ -5,6 +5,7 @@
 import type { Pattern, ChannelData, TrackerCell } from '../../types/tracker';
 import { isBlended, type AutomationCurve } from '../../types/automation';
 import { xmNoteToMidi } from '../xmConversions';
+import { playerNoteByte } from '../tracker/noteValue';
 import {
   MIDI_TICKS_PER_QUARTER_NOTE,
   ROWS_PER_BEAT,
@@ -257,8 +258,8 @@ function calculateNoteDuration(
     if (cell.note === 97) {
       return row - startRow;
     }
-    // Next note starts (not empty)
-    if (cell.note && cell.note !== 0 && cell.note !== 97) {
+    // Next note starts (not empty, not a SunVox command)
+    if (cell.note && cell.note !== 97 && (playerNoteByte(cell.note) ?? 0) < 128) {
       return row - startRow;
     }
   }

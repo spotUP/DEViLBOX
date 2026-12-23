@@ -210,8 +210,8 @@ function convertCellToXMNote(cell: TrackerCell): XMNoteData {
 
   if (noteValue) {
     if (typeof noteValue === 'number') {
-      // Already in XM numeric format (1-96 = notes, 97 = note off)
-      note = noteValue;
+      // Already in XM numeric format (1-96 = notes, 97 = note off); a SunVox-only value (above 255) has no XM byte
+      note = noteValue > 0xff ? 0 : noteValue;
     } else if (noteValue === '===') {
       note = 97; // Note off
     } else if (noteValue !== '---') {
@@ -221,7 +221,7 @@ function convertCellToXMNote(cell: TrackerCell): XMNoteData {
   }
 
   // Convert instrument
-  const instrument = cell.instrument || 0;
+  const instrument = cell.instrument > 0xff ? 0 : cell.instrument || 0;
 
   // Convert volume (combine direct volume and effTyp2/eff2 volume column)
   let volume = 0;

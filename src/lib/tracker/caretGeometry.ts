@@ -35,11 +35,13 @@ export interface CaretGeometryInput {
   mixColumns?: readonly MixColumn[];
   /** Whether the volume column is shown (default true); a format without one drops the slot. */
   hasVolume?: boolean;
+  /** Digits of the instrument column (channelMeta.instrumentDigits, default 2). */
+  instrumentDigits?: number;
 }
 
 /** Width of one note column group: note | instrument | volume, the volume slot dropped when hidden. */
-export function noteColGroupWidth(charWidth: number, hasVolume = true): number {
-  return charWidth * 3 + 4 + 4 + charWidth * 2 + 4 + (hasVolume ? charWidth * 2 + 4 : 0);
+export function noteColGroupWidth(charWidth: number, hasVolume = true, instrumentDigits = 2): number {
+  return charWidth * 3 + 4 + 4 + charWidth * instrumentDigits + 4 + (hasVolume ? charWidth * 2 + 4 : 0);
 }
 
 /**
@@ -63,7 +65,7 @@ export interface CaretRect {
 export function computeCaretRect(input: CaretGeometryInput): CaretRect {
   const cw = input.charWidth;
   const noteWidth = cw * 3 + 4;
-  const NOTE_COL_GROUP_W = noteColGroupWidth(cw, input.hasVolume);
+  const NOTE_COL_GROUP_W = noteColGroupWidth(cw, input.hasVolume, input.instrumentDigits);
   const paramBase = noteWidth + 4;
 
   const noteCols = Math.max(1, input.noteCols);
@@ -82,7 +84,7 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
     // off-centre in the block, so the caret spans the glyphs only.
     case 'note':       return { offX: noteColOffset, width: cw * 3 };
     case 'instrument': return { offX: noteColOffset + paramBase + d * cw, width: cw };
-    case 'volume':     return { offX: noteColOffset + paramBase + (cw * 2 + 4) + d * cw, width: cw };
+    case 'volume':     return { offX: noteColOffset + paramBase + (cw * (input.instrumentDigits ?? 2) + 4) + d * cw, width: cw };
     case 'effTyp':     return { offX: effBase + (typW > cw ? d * cw : 0), width: cw };
     case 'effParam':   return { offX: effBase + typW + d * cw, width: cw };
     case 'effTyp2':    return { offX: effBase + effW + (typW > cw ? d * cw : 0), width: cw };
@@ -112,7 +114,7 @@ export function computeFieldRect(input: CaretGeometryInput): CaretRect {
   const effW = effectCellWidth(cw, input.effectNotation) - 4;
   const caret = computeCaretRect({ ...input, digitIndex: 0 });
   switch (input.columnType) {
-    case 'instrument':
+    case 'instrument':  return { offX: caret.offX, width: cw * (input.instrumentDigits ?? 2) };
     case 'volume':
     case 'probability':
     case 'mixPan':

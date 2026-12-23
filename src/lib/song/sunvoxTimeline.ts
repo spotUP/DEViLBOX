@@ -6,6 +6,7 @@
  */
 import type { SunVoxNoteEvent, SunVoxPatternData } from '@/engine/sunvox/SunVoxEngine';
 import type { Pattern, TrackerCell } from '@/types';
+import { playerNoteByte, playerNoteValue } from '@/lib/tracker/noteValue';
 
 const NOTE_OFF_SUNVOX = 128;
 const NOTE_OFF_CELL = 97;
@@ -87,29 +88,23 @@ export function sunVoxPositionToLine(songPos: number, row: number, song: SunVoxO
   return Math.max(0, pattern.sunvoxStartLine + (row < pattern.length ? row : 0)); // SunVox plays from line 0 on
 }
 
-/** SunVox notes the cell format has no value for: pitches above B-7, and the player commands (129 and up). */
-export function sunVoxNoteFitsCell(note: number): boolean {
-  return note < NOTE_OFF_CELL || note === NOTE_OFF_SUNVOX;
-}
-
 /**
  * A cell holds the event's own bytes, in the columns SunVox's editor writes them: note, module column MM
  * (module number + 1), velocity VV (1..81 hex), then CCEE and XXYY as the two effect columns. Nothing is scaled.
  */
 export function sunVoxEventToCell(ev: SunVoxNoteEvent): TrackerCell {
-  const mm = ev.module + 1;
   return {
-    note: ev.note === NOTE_OFF_SUNVOX ? NOTE_OFF_CELL : sunVoxNoteFitsCell(ev.note) ? ev.note : 0,
-    instrument: mm > 0xff ? 0 : mm,
+    note: ev.note === NOTE_OFF_SUNVOX ? NOTE_OFF_CELL : ev.note < NOTE_OFF_CELL ? ev.note : playerNoteValue(ev.note),
+    instrument: ev.module + 1,
     volume: ev.vel,
     effTyp: ev.ctl >> 8, eff: ev.ctl & 0xff,
     effTyp2: ev.ctlVal >> 8, eff2: ev.ctlVal & 0xff,
   };
 }
 
-/** How many events the grid cannot show in full; the SunVox player still plays them. */
-export function countSunVoxEventsNotShown(patterns: readonly SunVoxPatternData[]): number {
-  return patterns.flatMap((p) => p.notes.flat()).filter((ev) => !sunVoxNoteFitsCell(ev.note) || ev.module + 1 > 0xff).length;
+/** Digits of the module column: SunVox's MM is 16 bits; two hold every number up to 99 in hex and in decimal. */
+export function sunVoxInstrumentDigits(patterns: readonly SunVoxPatternData[], instrumentIds: readonly number[]): 2 | 4 {
+  return instrumentIds.some((id) => id > 99) || patterns.some((p) => p.notes.some((track) => track.some((ev) => ev.module + 1 > 99))) ? 4 : 2;
 }
 
 export interface SunVoxEventWrite { pat: number; track: number; line: number; nn: number; vv: number; mm: number; ccee: number; xxyy: number }
@@ -125,7 +120,7 @@ export function sunVoxPatternEvent(
   const effect = ['effTyp', 'eff', 'effTyp2', 'eff2'].some((k) => k in changed);
   return {
     pat: source.pattern, track: source.track, line: source.line + row,
-    nn: 'note' in changed ? (cell.note === NOTE_OFF_CELL ? NOTE_OFF_SUNVOX : cell.note) : -1,
+    nn: 'note' in changed ? (cell.note === NOTE_OFF_CELL ? NOTE_OFF_SUNVOX : playerNoteByte(cell.note) ?? cell.note) : -1,
     vv: 'volume' in changed ? Math.min(SUNVOX_MAX_VELOCITY, Math.max(0, cell.volume)) : -1,
     mm: 'instrument' in changed ? cell.instrument : -1,
     ccee: effect ? ((cell.effTyp & 0xff) << 8) | (cell.eff & 0xff) : -1,

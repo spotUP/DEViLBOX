@@ -27,6 +27,7 @@ import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
 import { columnChars, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
+import { NOTE_HIGHEST } from '@/lib/tracker/noteValue';
 import { effectiveColumnVisibility, channelColumns } from '@stores/useCursorStore';
 import { movePaneToRow, paneView, playheadInPane, usePaneView, useSplitPatternStore, type PaneIndex } from '@stores/useSplitPatternStore';
 import { useEffectCellHover } from './useEffectCellHover';
@@ -665,6 +666,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           - (columnVisibility.volume ? 0 : noteCols * (CW * 2 + 4))
           + effectWidth
           + extraNoteColWidth
+          + noteCols * CW * ((channel?.channelMeta?.instrumentDigits ?? 2) - 2)
           + (showAcid ? td3FlagBlockWidth(CW) : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0)
@@ -916,7 +918,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
     // For multi-note cols: each group = note+inst+vol+gaps
     const hasVolume = vis.volume;
-    const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, hasVolume);
+    const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, hasVolume, channel?.channelMeta?.instrumentDigits);
     const effectNotation = channel?.channelMeta?.effectNotation;
     const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
     const fullContentWidth = NOTE_COL_GROUP_W * totalNoteCols + channelEffectCols * effCellW
@@ -955,6 +957,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       hasProb,
       hasOrn,
       hasVolume,
+      instrumentDigits: channel?.channelMeta?.instrumentDigits,
       mixStart: chContentWidth - mixBlockWidth(CHAR_WIDTH, vis),
       mixColumns: shownMixColumns(vis),
     });
@@ -1876,6 +1879,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           noteCols: ch.channelMeta?.noteCols,
           noteColDelay: ch.channelMeta?.noteColDelay,
           volumeHex: ch.channelMeta?.volumeHex,
+          instrumentDigits: ch.channelMeta?.instrumentDigits,
           rows: ch.rows.map((cell): CellSnapshot => ({
             note: cell.note ?? 0,
             instrument: cell.instrument ?? 0,
@@ -2055,7 +2059,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (!pattern) return;
     for (let row = 0; row < pattern.length; row++) {
       const cell = pattern.channels[channelIndex].rows[row];
-      if (cell.note && cell.note !== 0 && cell.note !== 97) {
+      if (cell.note && cell.note <= NOTE_HIGHEST) {
         let newNote = cell.note + semitones;
         newNote = Math.max(1, Math.min(96, newNote));
         setCell(channelIndex, row, { ...cell, note: newNote });
@@ -2739,6 +2743,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 noteCols: ch.channelMeta?.noteCols,
                 noteColDelay: ch.channelMeta?.noteColDelay,
                 volumeHex: ch.channelMeta?.volumeHex,
+                instrumentDigits: ch.channelMeta?.instrumentDigits,
                 rows: ch.rows.map((cell): CellSnapshot => ({
                   note: cell.note ?? 0, instrument: cell.instrument ?? 0,
                   volume: cell.volume ?? 0, effTyp: cell.effTyp ?? 0, eff: cell.eff ?? 0,

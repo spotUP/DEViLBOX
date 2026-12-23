@@ -6,6 +6,7 @@
  *   1 .. 96     C-0 .. B-7 (1 = C-0; Amiga periods in ProTracker naming, 428 = 25 = C-2)
  *   97          note-off (98 fade, 254 cut, 255 fade in the formats that have them)
  *   -12 .. -1   the octave below C-0: c_1 .. b_1 (owner decision 2026-10-07, G15)
+ *   353 .. 511  0x100 + a player's own note byte 97..255 (SunVox), see playerNoteByte
  *
  * The octave below C-0 is stored below zero so that every value a song saved
  * before it existed keeps its meaning. Pitch is linear (1 = C-0, 0 = B below
@@ -84,6 +85,28 @@ export function pitchName(p: number): string | null {
 export function noteValueName(v: number): string | null {
   const p = noteValueToPitch(v);
   return p === null ? null : pitchName(p);
+}
+
+/** Added to a player's own note byte (97..255) that has no grid value, so it cannot be read as 97 off, 98 fade, 254 cut. */
+const PLAYER_NOTE_BYTE = 0x100;
+
+/** The stored value of a player's note byte above B-7. */
+export function playerNoteValue(byte: number): number {
+  return PLAYER_NOTE_BYTE + byte;
+}
+
+/** The player's note byte a stored value holds, or null when it is one of the grid's own values. */
+export function playerNoteByte(v: number): number | null {
+  return v > PLAYER_NOTE_BYTE + NOTE_HIGHEST && v <= PLAYER_NOTE_BYTE + 0xff ? v - PLAYER_NOTE_BYTE : null;
+}
+
+/** Three glyphs for a player's note byte: 97..127 a pitch from C-8 up (octave 10 = A), 128..255 a command as its hex byte ($81). */
+export function playerNoteName(v: number, displayOffset = 0): string | null {
+  const byte = playerNoteByte(v);
+  if (byte === null) return null;
+  if (byte > 127) return `$${byte.toString(16).toUpperCase()}`;
+  const i = byte - 1 + displayOffset;
+  return `${UPPER[((i % 12) + 12) % 12]}${Math.floor(i / 12).toString(36).toUpperCase()}`;
 }
 
 const SEMITONE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

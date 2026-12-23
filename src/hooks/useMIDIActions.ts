@@ -108,18 +108,15 @@ export function useMIDIActions() {
           break;
         case 'edit.instrumentUp':
           if (currentInstrumentId !== null) {
-            const nextId = currentInstrumentId + 1;
-            if (instruments.some(i => i.id === nextId)) {
-              setCurrentInstrument(nextId);
-            }
+            // Ids can have gaps (SunVox module numbers): the next higher id, not id + 1.
+            const higher = instruments.map(i => i.id).filter(id => id > currentInstrumentId);
+            if (higher.length > 0) setCurrentInstrument(Math.min(...higher));
           }
           break;
         case 'edit.instrumentDown':
-          if (currentInstrumentId !== null && currentInstrumentId > 1) {
-            const prevId = currentInstrumentId - 1;
-            if (instruments.some(i => i.id === prevId)) {
-              setCurrentInstrument(prevId);
-            }
+          if (currentInstrumentId !== null) {
+            const lower = instruments.map(i => i.id).filter(id => id < currentInstrumentId);
+            if (lower.length > 0) setCurrentInstrument(Math.max(...lower));
           }
           break;
         case 'edit.undo':

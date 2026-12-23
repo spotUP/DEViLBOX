@@ -1,5 +1,6 @@
 /**
- * The velocity column of a SunVox song ends at 81 (hexadecimal), the module column at FF. The grid took
+ * The velocity column of a SunVox song ends at 81 (hexadecimal), the module column at FF, or at FFFF in a song
+ * with that many modules. The grid took
  * any velocity byte, so it showed a value SunVox never got, and stopped module numbers at 80.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -37,5 +38,8 @@ describe('Typing in the columns of a SunVox song', () => {
     expect(type('volume', '41')).toBe(0x41);
     expect(type('volume', '95')).toBe(0x81);
     expect(type('instrument', '9c')).toBe(0x9c);
+    useTrackerStore.setState((state) => { state.patterns[0].channels[0].channelMeta!.instrumentDigits = 4; });
+    expect(type('instrument', '12ab')).toBe(0x12ab);
+    expect(type('instrument', 'ffff')).toBe(0xffff);
   });
 });

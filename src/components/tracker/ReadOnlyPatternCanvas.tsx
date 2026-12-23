@@ -144,6 +144,8 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
         id:         ch.id,
         effectCols: formatEffectColumns(ch.channelMeta?.effectCols, capsRef.current?.ui ?? null),
         effectNotation: ch.channelMeta?.effectNotation,
+        volumeHex: ch.channelMeta?.volumeHex,
+        instrumentDigits: ch.channelMeta?.instrumentDigits,
         color:      ch.color ?? undefined,
         rows: ch.rows.map((cell): CellSnapshot => ({
           note:       cell.note ?? 0,
@@ -174,7 +176,9 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   // Each channel's effect notation (Furnace songs draw 4-char effects): read through a ref like the mask.
   const notationsRef = useRef<readonly (EffectNotation | undefined)[]>([]);
   notationsRef.current = pattern?.channels.map((ch) => ch.channelMeta?.effectNotation) ?? [];
-  const notationKey = notationsRef.current.join(',');
+  const instDigitsRef = useRef<readonly number[]>([]);
+  instDigitsRef.current = pattern?.channels.map((ch) => ch.channelMeta?.instrumentDigits ?? 2) ?? [];
+  const notationKey = `${notationsRef.current.join(',')}:${instDigitsRef.current.join(',')}`;
 
   // Columns the drawn song's format stores (volume, effect count per channel): read through a ref like the mask.
   const capsRef = useRef(caps);
@@ -190,6 +194,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     const noteWidth   = CHAR_WIDTH * 3 + 4;
     const contentWidth = (i: number) =>
       noteWidth + 4 + (showVolumeRef.current ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4)
+      + CHAR_WIDTH * ((instDigitsRef.current[i] ?? 2) - 2)
       + (effColsRef.current[i] ?? 2) * effectCellWidth(CHAR_WIDTH, notationsRef.current[i]);
     const minWidths   = Array.from({ length: nc }, (_, i) => (isChannelVisible(maskRef.current, i) ? contentWidth(i) + 16 : 0));
     // No readable-text floor (last argument 0): this view cannot scroll sideways, so the floor would cut channels off.

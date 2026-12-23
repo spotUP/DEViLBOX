@@ -221,6 +221,7 @@ export function usePatternEditor(pane?: PaneIndex) {
         const paramWidth = Math.round((CHAR_WIDTH * 4 + 8) * zoomFactor)
           - (columnVisibility.volume ? 0 : Math.round(noteCols * (CHAR_WIDTH * 2 + 4) * zoomFactor))
           + effectWidth
+          + Math.round(noteCols * CHAR_WIDTH * ((channel?.channelMeta?.instrumentDigits ?? 2) - 2) * zoomFactor)
           + (showAcid ? Math.round(td3FlagBlockWidth(CHAR_WIDTH) * zoomFactor) : 0)
           + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0)
           + (channel?.rows[0]?.ornament !== undefined ? Math.round((CHAR_WIDTH + 4) * zoomFactor) : 0)
