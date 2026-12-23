@@ -7,6 +7,19 @@
   "bpm": 130,
   "description": "The line as in the file, sliding between the bottom E and the top of the range, on a sawtooth 303 over a raw TR-909: kick, clap, offbeat open hat, snare rolls and toms, in the manner of 1990 Chicago. 130 BPM is a third-party figure. Knob values are ours, no source gives the record's; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Intro": {"kick": [0.3, 0.0], "hats": 0.5},
+      "Claps": {"hats": [0.5, 0.35], "wet": ["snare"]},
+      "Line in": {"hats": [0.35, 0.15], "hatsRes": 0.2},
+      "Snares": {"hats": [0.15, 0.0], "snare": [0.25, 0.0]},
+      "Claps only": {"wet": ["snare"], "hats": 0.5, "hatsRes": 0.4},
+      "Toms": {"hats": [0.5, 0.1], "hatsRes": [0.4, 0.05], "wet": ["perc"], "perc": [0.3, 0.0]},
+      "Snares again": {"hats": 0.0, "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.6], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

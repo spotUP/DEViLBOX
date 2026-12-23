@@ -4,6 +4,18 @@
   "source": "Emmanuel Top - Tone",
   "description": "A minimal song: the three-step octave figure at full resonance with the filter shut, opened very slowly over a bare kick, then a hat, then a rimshot. Eight bars alone in the middle, one opening to the top, and it closes to nothing again. The cutoff carries the whole song. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Kick": {"kick": [0.5, 0.15]},
+      "Tone": {"kick": [0.15, 0.0], "hats": 0.6},
+      "Tick": {"hats": [0.6, 0.3], "hatsRes": 0.3},
+      "Rimshot": {"hats": [0.3, 0.15], "perc": [0.3, 0.0], "wet": ["perc"]},
+      "Alone": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Open": {"hats": [0.5, 0.0], "hatsRes": [0.45, 0.05], "wetFill": ["snare"]},
+      "Close": {"hats": [0.0, 0.3, 0.65], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

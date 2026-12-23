@@ -6,6 +6,22 @@
   "bpm": 142,
   "description": "Hard acid techno: one TB-303 and a TR-909, nothing else. The line gallops on a low E, leans a semitone up from E to F in the middle of the bar and ends on an accented B flat that slides back down into the root over the bar line. The notes hardly change for four minutes; the song is the playing: the cutoff moves in steps and last-beat flicks, the resonance climbs while the filter closes in the two passages without kick, and twelve bars of scream come once, after sixteen bars that hold just under it. Line, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Door": {"kick": [0.5, 0.2], "hats": 0.65},
+      "Draft": {"kick": [0.2, 0.0], "hats": [0.65, 0.45], "hatsRes": 0.4},
+      "Stoke": {"hats": [0.45, 0.2], "hatsRes": [0.4, 0.15]},
+      "Cold spot": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"], "kick": 0.45},
+      "Burn": {"hats": [0.2, 0.0, 0.15, 0.0], "hatsRes": [0.15, 0.05], "kick": 0.0},
+      "Glow": {"hats": [0.0, 0.2], "perc": [0.25, 0.0], "wet": ["perc"]},
+      "Roar": {"hats": [0.2, 0.0], "wetFill": ["perc"]},
+      "White heat": {"hats": 0.0, "wetFill": ["snare"]},
+      "Cool": {"hats": [0.0, 0.3], "perc": 0.2},
+      "Embers": {"hats": [0.3, 0.5], "wet": ["perc"]},
+      "Ash": {"hats": [0.5, 0.7], "wet": ["snare", "perc"], "kick": [0.0, 0.45]}
+    }
+  },
   "drumLevels": [100, 80, 55, 55],
   "lines": [
     {

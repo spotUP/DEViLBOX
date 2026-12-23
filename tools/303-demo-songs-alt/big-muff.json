@@ -8,6 +8,18 @@
   "bpmEstimate": true,
   "description": "An alternative version, as slow hypnotic acid on a swung TR-808: the sliding funk riff starts over maracas and congas alone and then runs 24 bars over a plain kick and rimshot. Here the decay knob is the player: the notes go from short plucks to long wailing slides while the cutoff hardly moves, the kick leaves once for four bars, and the filter is open for eight bars only. No other parts. The few changed steps (accents, slides, rests in the bars without kick) and all knob moves are ours. Knob values and drum levels are ours; nothing was heard, nothing measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Maracas": {"perc": [0.4, 0.2], "wet": ["perc"], "hats": 0.5},
+      "Slow": {"hats": [0.5, 0.3, 0.4, 0.2], "hatsRes": 0.25},
+      "Cowbell": {"hats": [0.2, 0.05], "perc": [0.3, 0.0], "wet": ["perc"]},
+      "Long": {"hats": [0.05, 0.2, 0.0], "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Gap": {"hats": 0.55, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Wail": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["perc"]},
+      "Out": {"hats": [0.0, 0.3, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
   "drumSwing": [0, 1, 2, 1],
   "lines": [
     {

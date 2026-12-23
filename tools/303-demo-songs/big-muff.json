@@ -8,6 +8,18 @@
   "bpmEstimate": true,
   "description": "The sliding funk riff over a slow TR-808 breakbeat with congas, maracas and cowbell. The cutoff opens with the beat, closes for a conga break and opens again with resonance and accent for the cowbell part. Knob values and drum levels are ours and not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Beat": {"hats": [0.5, 0.3]},
+      "Riff": {"hats": 0.3, "hatsRes": 0.2},
+      "Funk": {"hats": [0.3, 0.1, 0.25, 0.1], "hatsRes": [0.2, 0.05]},
+      "Congas": {"wet": ["perc"], "hats": 0.4, "perc": [0.3, 0.0]},
+      "Rise": {"hats": [0.4, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Cowbell": {"hats": 0.0, "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

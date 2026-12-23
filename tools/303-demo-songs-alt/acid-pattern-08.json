@@ -6,6 +6,21 @@
  "bpm": 150,
  "description": "An alternative version for two 303s in the Hardfloor manner: a D line that jumps wildly at the end of the bar, square wave, over a TR-909, with nothing else. The first 303 starts on the D part alone and shows the wild ending only every eighth bar; later a second 303 plays that ending half a bar early as a call the first one answers, and at the peak it doubles the ending an octave up while the first is fully open for a few bars. The removed steps, the moved ending, the accents, the second 303, which is made from the file's own steps, the echo throws and all knob moves are ours, and so is the tempo. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "D": {"kick": [0.5, 0.2], "hats": 0.6},
+      "Body": {"kick": [0.2, 0.0], "hats": [0.6, 0.4], "hatsRes": 0.3},
+      "Whole": {"hats": [0.4, 0.15], "hatsRes": [0.3, 0.1]},
+      "Answer": {"hats": [0.15, 0.3], "wet": ["perc"]},
+      "Break": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare", "perc"], "kick": 0.45},
+      "Drive": {"hats": [0.4, 0.0], "hatsRes": [0.4, 0.05], "kick": 0.0},
+      "Shut": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare"], "snare": 0.3},
+      "Peak": {"hats": [0.2, 0.0], "hatsRes": 0.05, "snare": 0.0, "wetFill": ["perc"]},
+      "After": {"hats": [0.0, 0.25], "perc": 0.2},
+      "Out": {"hats": [0.25, 0.6], "wet": ["perc", "snare"], "kick": [0.0, 0.35]}
+    }
+  },
  "drumSwing": [
   0,
   0,

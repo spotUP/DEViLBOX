@@ -4,6 +4,19 @@
  "source": "Cut & Paste - Forget It",
  "description": "An alternative version as a jacking Chicago-style track: one square-wave 303 and a swung TR-909 with rimshots, no other parts. The file's two patterns are chained one bar each, octave pairs joined by slides, with no accent and no rest anywhere. So the song is about where the weight falls: sixteen bars plain, then accents on the upper note of the pairs, then two holes punched into the low pairs, and at the peak every step of the chromatic climb accented and the last low F lifted an octave. The accents, the holes, the octave F, the echo throws and all knob moves are ours. Tempo and knob start values from the instrument file. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Count": {"hats": 0.55, "kick": [0.3, 0.0]},
+      "Plain": {"hats": [0.55, 0.25], "hatsRes": 0.25},
+      "Lean": {"hats": [0.25, 0.4, 0.2], "wet": ["perc"]},
+      "Holes": {"hats": [0.2, 0.05], "perc": [0.3, 0.0], "wetFill": ["perc"]},
+      "Under": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"], "kick": 0.35},
+      "Climb": {"hats": [0.5, 0.0], "hatsRes": [0.45, 0.05], "kick": 0.0, "wetFill": ["snare"]},
+      "Drop": {"hats": 0.65, "hatsRes": 0.55, "wet": ["snare"]},
+      "Home": {"hats": [0.2, 0.0, 0.3, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [0, 1, 2, 2],
  "lines": [
   {

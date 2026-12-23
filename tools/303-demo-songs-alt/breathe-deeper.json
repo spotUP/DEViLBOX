@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "Alternative version. The busy, melodic line full of accented slides on one 303 over a slow, swung TR-808: rimshot and hats first, then kick, clap, congas and cowbell. The file's line has no rests, so this version makes it breathe: steps are taken out and given back, the cutoff moves in 3-bar breaths against the 4-bar drums, and the filter stays round and low in resonance until a stretch without kick, where the second half of every other bar is left to the 303's own echo. The peak opens after one bar without kick. The rests, the few changed notes at the peak and every knob move are ours; no source gives knob values, and nothing was measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Bones": {"hats": 0.65, "hatsRes": 0.35, "kick": [0.3, 0.1]},
+      "Whole": {"hats": [0.65, 0.4], "hatsRes": [0.35, 0.2], "kick": [0.1, 0.0]},
+      "Congas": {"hats": [0.4, 0.2], "perc": [0.4, 0.1], "wet": ["perc"]},
+      "Hold": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare"]},
+      "Deeper": {"hats": [0.3, 0.1], "hatsRes": [0.3, 0.05]},
+      "Gasp": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Out breath": {"hats": [0.4, 0.0, 0.2, 0.0], "hatsRes": [0.3, 0.05]},
+      "Congas again": {"wet": ["perc"], "perc": [0.0, 0.3], "hats": 0.3},
+      "Last": {"hats": [0.3, 0.65], "wet": ["snare", "perc"]}
+    }
+  },
   "drumSwing": [0, 1, 1, 2],
   "lines": [
     {

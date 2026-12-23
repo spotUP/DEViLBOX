@@ -7,6 +7,20 @@
   "bpm": 130,
   "description": "Alternative version. The line as in the file, between the bottom E and the top of the range, on a sawtooth 303 over a raw TR-909. It starts at once with only the line's low notes, the filter decides how much of the top is heard, a four-bar peak comes late, and then the line loses its notes from the end of the bar backwards until the low notes are left. A sine sub marks the first beat at the peak only. 130 BPM is a third-party figure. The step changes (rests only, a slide and an accent at phrase ends, two top notes from the line's own pitches at the peak) and every knob move are ours; nothing was measured and no source gives the record's knob values.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Bones": {"hats": 0.55, "kick": [0.35, 0.1]},
+      "Line": {"hats": [0.55, 0.35], "hatsRes": 0.25, "kick": [0.1, 0.0]},
+      "Hats": {"hats": [0.35, 0.1], "hatsRes": [0.25, 0.05]},
+      "Claps only": {"wet": ["snare"], "hats": 0.5, "hatsRes": 0.45, "snare": [0.0, 0.3]},
+      "Toms": {"wet": ["perc"], "perc": [0.35, 0.0], "hats": [0.3, 0.1], "snare": 0.0},
+      "Top": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare"]},
+      "Snares": {"hats": [0.1, 0.0], "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Fall": {"hats": [0.0, 0.4], "wet": ["perc"], "kick": [0.0, 0.3]},
+      "Kick": {"kick": [0.3, 0.55], "wet": ["snare"]}
+    }
+  },
   "drumSwing": [
     0,
     0,

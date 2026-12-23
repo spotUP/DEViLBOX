@@ -6,6 +6,22 @@
  "bpm": 126,
  "description": "Experimental acid on a TR-808. The main TB-303 plays a 10-step line in C sharp with a tritone that slides down and a final D that slides onto the root, so it never lines up with the bar the same way twice running. A second, square 303 three octaves up plays a 6-step figure of two notes, a clock that turns against the line; together they repeat only every 30 steps. The kick is a broken electro figure for most of the song and straight only around the peak, a clave follows the 10-step line, and the sections are uneven on purpose: four bars with no drums, twenty of drift. The cutoff moves in steps and triangles, not sweeps. Both lines, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
  "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Zero mark": {"hats": 0.5, "kick": [0.3, 0.0]},
+      "Inch": {"hats": [0.5, 0.3], "hatsRes": 0.25},
+      "Off by one": {"hats": [0.3, 0.45, 0.2], "wet": ["perc"]},
+      "Parallax": {"hats": [0.2, 0.05], "hatsRes": [0.25, 0.05]},
+      "Snap": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Warp": {"hats": [0.3, 0.0, 0.2, 0.0], "hatsRes": 0.2},
+      "Long side": {"hats": 0.0, "wetFill": ["perc"]},
+      "Bent": {"hats": [0.0, 0.4], "hatsRes": 0.4, "perc": 0.3},
+      "True": {"hats": [0.4, 0.0], "hatsRes": [0.4, 0.05], "perc": [0.3, 0.0], "wetFill": ["snare"]},
+      "Snap back": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare"]},
+      "Scale": {"hats": [0.3, 0.65], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [
   0,
   0,

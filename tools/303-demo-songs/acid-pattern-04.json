@@ -6,6 +6,19 @@
   "bpm": 138,
   "description": "An F line with slides that climbs two octaves at the end of the bar, played as acid trance: sawtooth 303 over a TR-909 with offbeat open hats, long snare rolls into each part and a 16-bar breakdown without kick. Knob values and tempo are ours; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Intro": {"kick": [0.45, 0.1]},
+      "Offbeat": {"kick": [0.1, 0.0], "hats": [0.5, 0.3]},
+      "Line in": {"hats": [0.3, 0.2], "hatsRes": 0.2},
+      "Trance": {"hats": [0.2, 0.0, 0.15, 0.0]},
+      "Breakdown": {"hats": [0.2, 0.55], "hatsRes": 0.45, "wet": ["snare", "perc"], "kick": 0.5},
+      "Build": {"hats": [0.55, 0.0], "hatsRes": [0.45, 0.05], "kick": [0.5, 0.0], "wetFill": ["snare", "perc"]},
+      "Peak": {"hats": 0.0},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

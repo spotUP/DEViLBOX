@@ -6,6 +6,21 @@
  "bpm": 140,
  "description": "An alternative version: hard acid techno for two square-wave 303s and a straight TR-909, no other parts. The line has no rests, so the song is about taking steps out and giving them back: it starts with holes, fills up, and later hands its last six steps, the drop from A to G, to a second 303. That second 303 is the same file with its first ten steps taken out; it first doubles the drop an octave higher, then plays it alone while the first leaves it out. The kick leaves once, for four bars; at the peak the resonance rises first and the cutoff follows in three steps. The changed steps (the holes, the split, slides and accents at the peak), the echo throws and all knob moves are ours, and so is the tempo. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Gaps": {"hats": 0.6, "hatsRes": 0.4, "kick": [0.3, 0.1]},
+      "Whole": {"hats": [0.6, 0.4], "hatsRes": [0.4, 0.2], "kick": [0.1, 0.0]},
+      "Drive": {"hats": [0.4, 0.1], "hatsRes": [0.2, 0.05]},
+      "Tail": {"hats": [0.1, 0.25], "perc": 0.2},
+      "Split": {"hats": 0.5, "hatsRes": 0.5, "wet": ["perc", "snare"]},
+      "Hole": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare"], "kick": 0.5},
+      "Scream": {"hats": [0.3, 0.0], "hatsRes": [0.2, 0.05], "kick": 0.0},
+      "Pound": {"hats": 0.0, "wetFill": ["perc"]},
+      "Echo": {"hats": [0.0, 0.3], "wet": ["perc"], "perc": 0.3},
+      "Out": {"hats": [0.3, 0.6], "wet": ["snare", "perc"]}
+    }
+  },
  "lines": [
   {
    "name": "TB-303",

@@ -13,12 +13,14 @@ import { td3StepsToTrackerCells } from '@/midi/sysex/TD3PatternTranslator';
 import { xmNoteToString } from '@/lib/xmConversions';
 import { cellHasTd3Flag } from '@engine/td3Step';
 import { savedSongToApply } from '../savedSong';
+import { DRUM_CURVE, expectFatDrums } from './demo303Drums';
 
 interface Spec {
   name: string;
   source: string;
   bpm?: number;
   kit: string;
+  drums?: { character: string };
   /** The owner's words for a song whose parts stay as they are, outside the rules for a lead. */
   keepParts?: string;
   parts: Array<{ kind: 'bass' | 'chord' | 'melody' | 'riser'; sound: string; steps?: string; play?: Record<string, string[]> }>;
@@ -68,7 +70,8 @@ describe.each(specs)('303 demo song $name', (spec) => {
     // One 303 per line with the .dbi's knobs, then the drum machine, then the song's own parts.
     const drumId = lines.length + 1;
     expect(song.instruments.slice(0, drumId).map((i) => i.synthType)).toEqual([...lines.map(() => 'TB303'), spec.kit]);
-    expect(song.instruments.map((i) => i.id)).toEqual(Array.from({ length: drumId + spec.parts.length }, (_, i) => i + 1));
+    expect(song.instruments.map((i) => i.id)).toEqual(Array.from({ length: spec.drums ? song.instruments.length : drumId + spec.parts.length }, (_, i) => i + 1));
+    expectFatDrums(song, spec, lines.length);
     // Every 303 is driven and has an echo, and keeps the effects its spec or .dbi names, in order.
     spec.lines.forEach((line, i) => {
       const chain = song.instruments[i].effects;
@@ -100,7 +103,6 @@ describe.each(specs)('303 demo song $name', (spec) => {
         for (const r of rows) if (r.note) expect(r.instrument).toBe(i + 1);
       });
       const drumNotes = pattern.channels.slice(lines.length, lines.length + 4).flatMap((c) => c.rows.filter((r) => r.note));
-      for (const r of drumNotes) expect(r.instrument).toBe(drumId);
       if (drumNotes.length > 0) drumPatterns++;
       const partLanes = pattern.channels.slice(lines.length + 4);
       expect(partLanes).toHaveLength(partOfLane.length);
@@ -155,7 +157,7 @@ describe.each(specs)('303 demo song $name', (spec) => {
     const patternIndex = new Map(song.patterns.map((pattern, i) => [pattern.id, i]));
     const ends = new Map<string, number>();
     let moving = 0;
-    for (const curve of curves) {
+    for (const curve of curves.filter((c) => !DRUM_CURVE.test(c.parameter))) {
       const [prefix, knob] = curve.parameter.split('.');
       expect(prefix).toBe('tb303');
       expect(['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'volume']).toContain(knob);

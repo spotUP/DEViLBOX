@@ -6,6 +6,18 @@
  "bpm": 104,
  "description": "An alternative version, slow and hypnotic. The line has two low notes, A sharp and G, and three long tied ones; here the ties are where the filter is heard. A shuffled TR-808 with maracas, clave and congas runs four to the floor, the resonance is high from the 303's first bar over a low cutoff that moves in small steps for 28 bars, the kick leaves for twelve bars while the filter rocks slowly, and a second 303, made from only the file's tied notes an octave up, sings over the first with its own slow swell before the first one opens alone for a few bars. The step changes, the second 303 and all knob moves are ours; so are tempo and knob values. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR808",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Count": {"kick": [0.4, 0.1], "hats": 0.5},
+      "Low": {"hats": [0.5, 0.3], "hatsRes": 0.25, "kick": [0.1, 0.0]},
+      "Rock": {"hats": [0.3, 0.15], "perc": [0.3, 0.1]},
+      "Ties": {"hats": [0.15, 0.3, 0.1], "wetFill": ["snare"]},
+      "Open": {"hats": [0.1, 0.0], "hatsRes": 0.05},
+      "Dub": {"hats": 0.45, "hatsRes": 0.45, "wet": ["snare", "perc"], "kick": 0.3},
+      "Out": {"hats": [0.45, 0.7], "wet": ["perc", "snare"], "kick": [0.3, 0.5]}
+    }
+  },
  "drumSwing": [0, 0, 2, 1],
  "lines": [
   {

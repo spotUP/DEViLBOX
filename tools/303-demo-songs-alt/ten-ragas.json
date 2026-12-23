@@ -8,6 +8,19 @@
   "bpmEstimate": true,
   "description": "Alternative version. The octave line as in the file, F then F sharp, on one sawtooth 303 over a swung TR-808 disco beat with maracas, congas and clave. The half step is the whole story: the first eight bars hold back the F sharp notes, a long middle lets the resonance climb in steps while the cutoff only opens on phrase ends, the F sharp is taken away once more before the peak and comes back accented and wide open. A sine sub marks F off the kick in the peak only. The rests, the added accents and slide, and every knob move are ours; no source gives the record's knob values, and nothing was measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Beat": {"hats": 0.5, "kick": [0.3, 0.0]},
+      "F only": {"hats": [0.5, 0.4], "hatsRes": 0.3},
+      "Half step": {"hats": [0.4, 0.15, 0.3, 0.1], "hatsRes": [0.3, 0.1]},
+      "No kick": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Kick back": {"hats": [0.3, 0.1], "kick": [0.3, 0.0]},
+      "Sting": {"hats": [0.1, 0.0, 0.15, 0.0], "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Congas": {"wet": ["perc"], "perc": [0.35, 0.0], "hats": [0.2, 0.0]},
+      "Out": {"hats": [0.0, 0.6], "wet": ["perc", "snare"], "perc": [0.0, 0.4]}
+    }
+  },
   "drumSwing": [0, 0, 1, 1],
   "lines": [
     {

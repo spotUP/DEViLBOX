@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "The one-note line with its semitone step and octave slide, with the delay and reverb of the pattern's instrument file, over a TR-909 led by a tom figure. The cutoff creeps up from nearly shut; decay and envelope come in later. Knob start values from the instrument file. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Kick": {"kick": [0.4, 0.1]},
+      "Toms": {"kick": [0.1, 0.0], "perc": [0.5, 0.2], "wet": ["perc"]},
+      "Line": {"perc": [0.2, 0.0], "hats": 0.6},
+      "Hats": {"hats": [0.6, 0.2], "hatsRes": [0.35, 0.1]},
+      "Full": {"hats": [0.2, 0.0], "hatsRes": 0.05},
+      "Toms alone": {"wet": ["perc"], "perc": [0.0, 0.3, 0.0], "hats": 0.5, "hatsRes": 0.4},
+      "Return": {"hats": [0.5, 0.05], "hatsRes": [0.4, 0.05], "wetFill": ["snare"]},
+      "Peak": {"hats": 0.0, "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

@@ -4,6 +4,21 @@
  "source": "DJ Misjah & DJ Timm - Acces",
  "description": "An alternative version: hard acid techno for two square-wave 303s and a TR-909, no other parts. The line starts at once with the kick, nearly shut, and the filter decides how much of its two octave jumps is heard. The kick leaves twice. A second 303, made from the file's own steps an octave up with most of them taken out, takes over the octave jumps for sixteen bars and returns after the peak; the peak itself is the first 303 alone. The changed steps (accents, one slide, phrase endings, the thinned second 303), the echo throws and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Low": {"kick": [0.5, 0.25], "hats": 0.6},
+      "Hats": {"kick": [0.25, 0.0], "hats": [0.6, 0.35], "hatsRes": 0.35},
+      "Grind": {"hats": [0.35, 0.15, 0.3], "hatsRes": [0.35, 0.15]},
+      "No kick": {"hats": 0.5, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Two": {"hats": [0.5, 0.1], "hatsRes": [0.5, 0.1], "wetFill": ["snare"]},
+      "Cut": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare"]},
+      "Scream": {"hats": [0.2, 0.0], "hatsRes": 0.05},
+      "Both": {"hats": 0.0, "wetFill": ["perc"]},
+      "Down": {"hats": [0.0, 0.3], "perc": 0.25, "wet": ["perc"]},
+      "Out": {"hats": [0.3, 0.65], "wet": ["snare"], "kick": [0.0, 0.4]}
+    }
+  },
  "lines": [
   {
    "name": "TB-303",

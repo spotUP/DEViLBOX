@@ -8,6 +8,20 @@
  "bpmEstimate": true,
  "description": "An alternative version, acid trance. The eight-step line rubs a C sharp against a C pedal twice a bar. Here the 303 opens the song without a kick, the kick joins under a filter that stays low and opens on phrase ends, and a second 303, made from the second half of the file's own eight steps an octave up, answers at the end of every bar while the main line leaves those steps out. A sixteen-bar breakdown without kick closes the filter and lets the resonance and decay grow; the two 303s lift together for eight bars, then the first one screams alone, briefly, with the phrase end climbing to a high C sharp. A sub on the off-beats plays in the last third only. The step changes, the second 303 and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Pedal": {"hats": 0.6, "hatsRes": 0.4},
+      "Kick": {"hats": [0.6, 0.4], "hatsRes": [0.4, 0.25], "kick": [0.45, 0.0]},
+      "Trance": {"hats": [0.4, 0.1], "hatsRes": [0.25, 0.05]},
+      "Answer": {"hats": [0.1, 0.25, 0.05], "perc": [0.25, 0.0], "wet": ["perc"]},
+      "Breakdown": {"hats": [0.3, 0.65], "hatsRes": 0.6, "wet": ["snare", "perc"], "kick": [0.0, 0.45]},
+      "Lift": {"hats": [0.65, 0.2], "hatsRes": [0.6, 0.2], "kick": [0.45, 0.0], "wet": ["snare"]},
+      "Destruction": {"hats": [0.2, 0.0], "hatsRes": 0.05, "wetFill": ["perc"]},
+      "Drive": {"hats": 0.0, "wetFill": ["snare"]},
+      "Out": {"hats": [0.0, 0.55], "wet": ["perc", "snare"]}
+    }
+  },
  "lines": [
   {
    "name": "TB-303",

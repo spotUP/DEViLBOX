@@ -6,6 +6,19 @@
   "bpm": 132,
   "description": "A leaping line around C with sliding accents and a high C at the end of the bar, played as big beat: sawtooth 303 screaming over a TR-909 breakbeat with snare on two and four, ghost snares, crashes and tom fills. Knob values and tempo are ours; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Intro break": {"snare": [0.3, 0.0], "hats": 0.5},
+      "Hats": {"hats": [0.5, 0.25], "hatsRes": 0.3},
+      "Line in": {"hats": [0.25, 0.1], "hatsRes": [0.3, 0.1]},
+      "Big": {"hats": 0.0, "hatsRes": 0.05},
+      "Hats only": {"hats": [0.1, 0.6, 0.1], "hatsRes": 0.55},
+      "Bigger": {"hats": 0.0, "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Second big": {"hats": [0.0, 0.15, 0.0], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.55], "wet": ["snare"], "kick": [0.0, 0.35]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

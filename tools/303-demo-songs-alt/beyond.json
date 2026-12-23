@@ -8,6 +8,21 @@
  "bpmEstimate": true,
  "description": "An alternative version as hypnotic acid techno: a low E hammered in sixteenths with accented notes that shoot up almost three octaves, over a clap-less TR-909 with soft sixteenth hats and a tom that turns in threes across the bar. Very short decay, so the low notes are clicks and the high ones stabs. The filter moves little for a long time; twice the high notes are taken away, and for twenty-four bars a second 303 plays only those high notes, every second bar, with its own filter and echo, while the first leaves them out. The filter is fully open only for a few bars near the end. The removed steps, two added slides, the second 303, which is made from the file's own steps, and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Hammer": {"kick": [0.5, 0.2]},
+      "Pulse": {"kick": [0.2, 0.0], "hats": [0.55, 0.4], "hatsRes": 0.3},
+      "Rim": {"hats": [0.4, 0.2], "perc": [0.35, 0.1], "wet": ["perc"]},
+      "Threes": {"hats": [0.2, 0.35, 0.1], "hatsRes": [0.3, 0.1]},
+      "Under": {"hats": 0.4, "hatsRes": 0.4, "wet": ["perc"], "kick": 0.35},
+      "Answer": {"hats": [0.3, 0.1], "kick": 0.0, "hatsRes": [0.3, 0.05]},
+      "Ride": {"hats": [0.1, 0.0], "wetFill": ["perc"]},
+      "Still": {"hats": 0.55, "hatsRes": 0.5, "wet": ["perc"]},
+      "Beyond": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05]},
+      "Out": {"hats": [0.0, 0.6], "wet": ["perc"], "kick": [0.0, 0.4]}
+    }
+  },
  "drumSwing": [
   0,
   0,

@@ -4,6 +4,21 @@
   "source": "The Pump Panel - Confusion (Blade)",
   "description": "The octave-jumping square-wave line on one 303 over a hard TR-909: off-beat open hat from the start, clap, a snare on every beat through the build, and two long snare-roll rises as the cutoff and resonance go to the top. Tempo 134 BPM and a guitar-pedal distortion as a blog gives them for the record; the pedal is unknown, so its drive is an estimate. Knob start values from the pattern's instrument file. Nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Kick and hat": {"kick": [0.4, 0.0], "hats": [0.6, 0.45]},
+      "Line in": {"hats": [0.45, 0.25], "hatsRes": 0.25},
+      "March": {"hats": 0.25, "snare": [0.35, 0.1]},
+      "Club": {"hats": [0.25, 0.05], "snare": 0.0},
+      "First rise": {"hats": [0.5, 0.1], "hatsRes": 0.5, "wetFill": ["snare"]},
+      "Ride": {"hats": 0.0, "hatsRes": 0.05},
+      "Hat alone": {"hats": [0.1, 0.65], "hatsRes": 0.6},
+      "Second rise": {"hats": [0.65, 0.1], "hatsRes": [0.6, 0.2], "wetFill": ["snare"]},
+      "Peak": {"hats": 0.0, "hatsRes": 0.05},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc"], "kick": [0.0, 0.35]}
+    }
+  },
   "bpm": 134,
   "lines": [
     {

@@ -8,6 +8,18 @@
   "bpmEstimate": true,
   "description": "A line of tied, accented notes that climbs two octaves and then leaves a bar-end silent, on one 303 over a TR-909. It begins without drums but a ride, like weather coming in, and only then gets a rolling breakbeat with toms. Long decay throughout; the storm is the resonance and cutoff rising together. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Ride": {"hats": 0.5, "hatsRes": 0.3},
+      "Line in the distance": {"hats": [0.5, 0.35], "kick": [0.4, 0.1], "hatsRes": 0.3},
+      "Breakbeat": {"hats": [0.35, 0.15], "kick": [0.1, 0.0], "snare": [0.3, 0.0]},
+      "Toms": {"hats": [0.15, 0.05], "wet": ["perc"], "perc": [0.3, 0.0]},
+      "Calm": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare", "perc"], "snare": 0.3},
+      "Storm": {"hats": [0.55, 0.0], "hatsRes": [0.5, 0.05], "snare": [0.3, 0.0], "wetFill": ["snare", "perc"]},
+      "Clearing": {"hats": [0.0, 0.6], "wet": ["snare", "perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "The two bass figures of the song as two 303s that take turns, never together: the first on a sawtooth, the second on a square wave, over a plain TR-808 pop beat with the snare on two and four. The record played this on a Roland SH-101, not a 303. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Intro kick": {"kick": [0.35, 0.1]},
+      "Intro pulse": {"kick": [0.1, 0.0], "hats": 0.55},
+      "First figure": {"hats": [0.55, 0.3], "hatsRes": 0.25},
+      "Second figure": {"hats": [0.3, 0.2], "perc": [0.3, 0.1]},
+      "First figure opens": {"hats": [0.2, 0.0], "hatsRes": [0.25, 0.05], "perc": 0.0},
+      "Half time": {"hats": 0.45, "hatsRes": 0.4, "wet": ["snare", "perc"]},
+      "First figure rises": {"hats": [0.45, 0.05], "hatsRes": [0.4, 0.05], "wetFill": ["snare"]},
+      "Second figure peak": {"hats": 0.0, "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.6], "wet": ["snare", "perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303 1",

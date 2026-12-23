@@ -6,6 +6,18 @@
   "bpm": 126,
   "description": "A low C and A sharp drone held with ties, played as minimal techno: square-wave 303 over a bare TR-909 with rimshot and closed hats; little happens fast, each sweep takes 16 bars, and one part lifts the line a fourth. Knob values and tempo are ours; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Intro": {"kick": [0.5, 0.2], "hats": 0.6},
+      "Drone in": {"kick": [0.2, 0.0], "hats": [0.6, 0.45], "hatsRes": 0.25},
+      "Tick": {"hats": [0.45, 0.25], "hatsRes": 0.25, "perc": [0.3, 0.1]},
+      "Lifted": {"hats": [0.25, 0.0], "hatsRes": 0.05, "perc": 0.0},
+      "Bare": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Ride": {"hats": [0.5, 0.0], "hatsRes": [0.45, 0.05], "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.6], "perc": [0.0, 0.4], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

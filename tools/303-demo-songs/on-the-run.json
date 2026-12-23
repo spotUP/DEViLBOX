@@ -7,6 +7,19 @@
   "bpm": 165,
   "description": "The eight-note sequence (an EMS Synthi AKS on the record, here a 303) at 165 BPM, driven by sixteenth hi-hats as on the record, with only a sparse kick and maracas later. Cutoff and resonance are swept all the way through, which is what the record does. Tempo from the research file. Knob values and drum levels are ours and not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Hats": {"hats": [0.6, 0.4], "hatsRes": 0.4},
+      "Sequence": {"hats": [0.4, 0.3], "hatsRes": [0.4, 0.2]},
+      "Open hats": {"hats": [0.3, 0.05], "hatsRes": [0.2, 0.05]},
+      "Pulse": {"hats": [0.05, 0.3, 0.05], "perc": 0.3, "wet": ["perc"]},
+      "Run": {"hats": 0.0, "perc": [0.3, 0.0]},
+      "Sweep": {"hats": [0.0, 0.6, 0.0], "hatsRes": 0.5},
+      "Rise": {"hats": [0.4, 0.0], "hatsRes": [0.5, 0.05], "wetFill": ["perc"]},
+      "Fade": {"hats": [0.0, 0.75], "wet": ["perc"], "perc": [0.0, 0.5]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

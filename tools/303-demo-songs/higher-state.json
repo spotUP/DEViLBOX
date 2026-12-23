@@ -4,6 +4,21 @@
   "source": "Josh Wink - Higher State Of Consciousness",
   "description": "Two 303s that take turns, never together, half the song each: channel 1 plays the TD-3 pattern (saw), channel 2 the pattern sheet \"Tweekin Acid Funk\" (square). TR-909 drums. The cutoff, resonance, envelope, decay and volume sweeps are ours: the 303 enters quiet and dark and opens slowly to the peak.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Intro kick": {"kick": [0.5, 0.2]},
+      "Intro hats": {"kick": [0.2, 0.0], "hats": [0.6, 0.4], "hatsRes": 0.3},
+      "First 303 opens": {"hats": [0.4, 0.15], "hatsRes": [0.3, 0.1]},
+      "First 303 main": {"hats": [0.15, 0.0], "hatsRes": 0.05},
+      "First 303 breakdown": {"hats": 0.5, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Second 303 opens": {"hats": [0.5, 0.2], "hatsRes": [0.5, 0.2], "wetFill": ["snare"]},
+      "Second 303 main": {"hats": [0.2, 0.0], "hatsRes": 0.05},
+      "Second 303 drop": {"hats": [0.2, 0.6], "hatsRes": 0.55, "wet": ["snare"], "perc": 0.35},
+      "First 303 peak": {"hats": [0.6, 0.0], "hatsRes": [0.55, 0.05], "perc": [0.35, 0.0]},
+      "Second 303 outro": {"hats": [0.0, 0.55], "wet": ["perc", "snare"], "kick": [0.0, 0.3]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303 1",

@@ -4,6 +4,22 @@
   "source": "Josh Wink - Higher State Of Consciousness",
   "description": "Alternative version. Two 303s that never sound together and answer each other in turns that get shorter: 16 bars each, then 8, then four trades of 4 bars, then the first 303 takes the peak and the second has the last word. Channel 1 plays the TD-3 pattern (saw), channel 2 the pattern sheet \"Tweekin Acid Funk\" (square). TR-909 broken beat with swung hats; a sub comes in only for the trades and the peak. The few step changes (accents, one slide, phrase endings), the turn-taking and every knob move are ours. Nothing here was measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Break alone": {"snare": [0.35, 0.1], "hats": 0.5},
+      "First calls": {"hats": [0.5, 0.3], "hatsRes": 0.3, "snare": 0.0},
+      "Second answers": {"hats": [0.3, 0.1], "hatsRes": [0.3, 0.1]},
+      "First, shorter": {"hats": [0.1, 0.3], "perc": 0.25, "wet": ["perc"]},
+      "Kick out": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Trade one": {"hats": 0.3, "hatsRes": 0.4, "wetFill": ["snare"]},
+      "Trade two": {"hats": [0.3, 0.15], "hatsRes": [0.4, 0.3], "wetFill": ["snare"]},
+      "Trade three": {"hats": [0.15, 0.05], "hatsRes": [0.3, 0.2], "wetFill": ["snare"]},
+      "Trade four": {"hats": 0.0, "hatsRes": 0.1, "wetFill": ["snare", "perc"]},
+      "Scream": {"hats": 0.0, "hatsRes": 0.05},
+      "Last word": {"hats": [0.0, 0.3, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
   "drumSwing": [0, 1, 1, 0],
   "lines": [
     {

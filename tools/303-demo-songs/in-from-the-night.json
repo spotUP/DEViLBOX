@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "A line with no accents and no slides, treated as a techno loop: TR-909 kick, a rimshot figure, straight sixteenth hats and an eighth-note ride. The filter does the work, opening in three steps with one kickless stretch. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Kick": {"kick": [0.55, 0.1]},
+      "Rimshots": {"kick": [0.1, 0.0], "perc": [0.4, 0.15], "wet": ["perc"]},
+      "Loop in": {"perc": [0.15, 0.0], "hats": 0.5},
+      "Hats": {"hats": [0.5, 0.15], "hatsRes": [0.3, 0.05]},
+      "Ride": {"hats": [0.15, 0.0]},
+      "No kick": {"hats": 0.5, "hatsRes": 0.5, "wet": ["snare", "perc"], "perc": 0.25},
+      "Peak": {"hats": [0.5, 0.0], "hatsRes": [0.5, 0.05], "perc": [0.25, 0.0]},
+      "Strip": {"hats": [0.0, 0.3], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.3, 0.65], "wet": ["snare", "perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

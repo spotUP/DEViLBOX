@@ -8,6 +8,12 @@ allowed = set()
 for line in open('thoughts/spot/303-sounds-in-tune.md').read().split('## Do not use')[0].splitlines():
     allowed.update(re.findall(r'[A-Z]\w+/[A-Za-z0-9 \[\]-]+[A-Za-z0-9\]]', line))
 specs = {os.path.basename(f)[:-5]: json.load(open(f)) for f in sorted(glob.glob(f"tools/{'303-own-songs' if own else '303-demo-songs-alt' if alt else '303-demo-songs'}/*.json"))}
+# Drums: every song but The Birdman picks a character (tools/303-drum-characters.ts) and has drum movement no other 303 song has.
+characters = set(re.findall(r'^  (\w+): \{\n    mood', open('tools/303-drum-characters.ts').read(), re.M))
+movement = lambda spec: json.dumps(list(spec.get('drums', {}).get('moves', {}).values()))
+movements = {}
+for f in sorted(glob.glob('tools/303-demo-songs/*.json') + glob.glob('tools/303-demo-songs-alt/*.json') + glob.glob('tools/303-own-songs/*.json')):
+    movements.setdefault(movement(json.load(open(f))), []).append(f[6:-5])
 figures, shapes, bad = {}, {}, 0
 for name, spec in specs.items():
     faults, parts = [], spec['parts']
@@ -31,6 +37,17 @@ for name, spec in specs.items():
             if p['kind'] in ('bass', 'melody') and len(pitches) > (4 if p['kind'] == 'bass' else 2): faults.append(f"{p['sound']} plays a tune in {section}")
             bars = {' '.join(v[k:k + 16]) for v in steps for k in range(0, len(v), 16)}
             if p['kind'] == 'melody' and sum(1 for b in bars if re.search('[A-G]', b)) > 2: faults.append(f"{p['sound']} does not repeat in {section}")
+    drums = spec.get('drums')
+    if name == 'the-birdman':
+        if drums: faults.append('The Birdman keeps its bare drum machine')
+    elif not drums or drums.get('character') not in characters: faults.append('no drum character')
+    else:
+        moves = drums.get('moves', {})
+        faults += [f'drums: {section} is not a section' for section in moves if section not in known]
+        rides = [v for m in moves.values() for k, v in m.items() if k not in ('wet', 'wetFill')]
+        if any(not 0 <= x <= 1 for v in rides for x in (v if isinstance(v, list) else [v])): faults.append('a drum move is not 0 to 1')
+        if sum(isinstance(v, list) for v in rides) < 3: faults.append('fewer than three drum sweeps')
+        if len(movements[movement(spec)]) > 1: faults.append(f'same drum movement as {movements[movement(spec)]}')
     if own:
         if spec.get('source') or any(not l.get('sheet') for l in spec['lines']): faults.append('a line is not our own sheet')
     if alt:

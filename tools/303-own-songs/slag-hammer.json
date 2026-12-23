@@ -6,6 +6,23 @@
  "bpm": 146,
  "description": "Industrial acid: one square-wave TB-303 hammering a low B over a heavy TR-909 with toms, and a metal hit as the only other sound. The line rests on every third step, so a three-step machine runs against the four-beat kick; a C grinds a semitone down onto the root in the middle of the bar and an F falls a tritone onto it at the end. Short decay and a hard envelope for most of the song, then eight bars where only the first kick of each bar is left, and sixteen bars with the filter open and the decay long. Line, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Strike": {"kick": [0.4, 0.0]},
+      "Shift start": {"hats": [0.6, 0.4], "hatsRes": 0.3},
+      "Press": {"hats": [0.4, 0.2], "hatsRes": [0.3, 0.15]},
+      "Belt": {"hats": [0.2, 0.05], "perc": [0.3, 0.0]},
+      "Jam": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Furnace line": {"hats": [0.2, 0.0, 0.15, 0.0], "hatsRes": [0.15, 0.05]},
+      "Stop": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare"], "kick": 0.5},
+      "Hammer": {"hats": 0.0, "hatsRes": 0.05, "kick": 0.0, "wetFill": ["perc"]},
+      "Quench": {"hats": 0.4, "hatsRes": 0.4, "wet": ["perc", "snare"]},
+      "Night shift": {"hats": [0.2, 0.0], "hatsRes": [0.2, 0.05], "wetFill": ["snare"]},
+      "Sweep up": {"hats": [0.0, 0.4], "wet": ["perc"]},
+      "Lights": {"hats": [0.4, 0.7], "wet": ["snare", "perc"], "kick": [0.0, 0.4]}
+    }
+  },
  "drumLevels": [
   100,
   85,

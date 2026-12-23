@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "A low E hammered in sixteenths with accented notes that shoot up almost three octaves, on one 303 over a hard, clap-less TR-909: straight sixteenth hats, a rimshot figure, a looping tom and ride at the peak. Decay very short so the low notes are clicks and the high ones stabs; resonance is ridden close to the top. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Kick": {"kick": [0.45, 0.15]},
+      "Hats": {"kick": [0.15, 0.0], "hats": [0.55, 0.35]},
+      "Hammer": {"hats": [0.35, 0.15], "hatsRes": 0.25},
+      "Rimshot": {"hats": 0.15, "perc": [0.3, 0.0]},
+      "Tom loop": {"hats": [0.15, 0.0], "hatsRes": 0.05, "wetFill": ["perc"]},
+      "Stripped": {"hats": 0.55, "hatsRes": 0.5, "wet": ["perc", "snare"]},
+      "Beyond": {"hats": [0.55, 0.0], "hatsRes": [0.5, 0.05], "wetFill": ["snare"]},
+      "Ride on": {"hats": 0.0},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "The eight-step line, twice a bar, over a driving TR-909: claps, off-beat open hats, a rimshot break and a ride at the peak. Cutoff and resonance climb to the peak, accent after it. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Kick": {"kick": [0.4, 0.1]},
+      "Claps": {"kick": [0.1, 0.0], "wet": ["snare"]},
+      "Line closed": {"hats": [0.5, 0.35], "hatsRes": 0.3},
+      "Drive": {"hats": [0.35, 0.1], "hatsRes": [0.3, 0.05]},
+      "Rim break": {"wet": ["perc"], "hats": 0.45, "perc": 0.3},
+      "Climb": {"hats": [0.45, 0.05], "hatsRes": [0.35, 0.05], "perc": [0.3, 0.0], "wetFill": ["snare"]},
+      "Peak": {"hats": 0.0},
+      "Wind down": {"hats": [0.0, 0.3], "wet": ["perc"]},
+      "Outro": {"hats": [0.3, 0.6], "wet": ["snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

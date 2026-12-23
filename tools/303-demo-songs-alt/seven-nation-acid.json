@@ -8,6 +8,20 @@
  "bpmEstimate": true,
  "description": "An alternative version as a multi-303 track: the seven pattern files on seven 303s over a TR-909 stomp with floor toms, no other parts. Here the riff is a conversation: one 303 plays its bar and falls silent, another answers with the two long low notes, each with its own filter movement, first parts 1 and 2, then parts 3 and 4. Parts 5 and 6, the square-wave pulses, press without and with half a kick; then the busy part 7 runs tight and dark underneath while part 1 sings the riff an octave up every second bar, and after four bars of part 2 alone part 7 takes the peak by itself. Every 303 plays its file's steps; the bars left silent for the answers, a few accents and octave notes, the echo throws and all knob moves are ours. Tempo is an estimate. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Stomp": {"kick": [0.4, 0.1], "snare": 0.3},
+      "Riff": {"hats": [0.5, 0.3], "hatsRes": 0.3, "kick": [0.1, 0.0], "snare": [0.3, 0.0]},
+      "Turn": {"hats": [0.3, 0.1], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Pulse": {"hats": 0.4, "hatsRes": 0.4, "wet": ["perc"], "perc": 0.3},
+      "Press": {"hats": [0.4, 0.15], "perc": [0.3, 0.0]},
+      "Over": {"hats": [0.15, 0.0], "wetFill": ["perc"]},
+      "Hole": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare"]},
+      "Run": {"hats": 0.0, "wetFill": ["snare"]},
+      "Out": {"hats": [0.0, 0.3, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [0, 0, 1, 1],
  "lines": [
   { "name": "Part 1", "source": "Seven Nation Acid (Part 1)", "tb303": { "filter": { "cutoff": 0.25, "resonance": 0.6 } },

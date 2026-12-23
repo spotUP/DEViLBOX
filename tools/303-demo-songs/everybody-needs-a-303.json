@@ -4,6 +4,19 @@
   "source": "Fatboy Slim - Everybody Needs A 303",
   "description": "The all-accent line over a big-beat breakbeat on the TR-909, no four-on-the-floor. As on the record the cutoff rises from closed to open, here twice, with a clap-and-hat break between. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Breakbeat": {"snare": [0.35, 0.1], "hats": 0.4},
+      "Closed": {"hats": [0.4, 0.5], "hatsRes": 0.35, "snare": [0.1, 0.0]},
+      "Opening": {"hats": [0.5, 0.15], "hatsRes": [0.35, 0.1]},
+      "Open": {"hats": [0.15, 0.0], "hatsRes": 0.05},
+      "Claps": {"wet": ["snare"], "hats": 0.3, "perc": 0.3},
+      "Second rise": {"hats": [0.3, 0.55, 0.0], "hatsRes": [0.45, 0.05], "perc": [0.3, 0.0], "wetFill": ["snare"]},
+      "Peak": {"hats": 0.0},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

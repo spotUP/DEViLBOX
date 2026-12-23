@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "The one-note accented line with its octave jumps over fast, hard TR-909 acid techno: hat pairs on the off-beat, a doubled clap, kick rolls for fills. Accent and resonance are pushed in the middle, the decay shortened, and the cutoff opens fully after the break. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Kick": {"kick": [0.3, 0.0]},
+      "Hats": {"hats": [0.7, 0.3], "hatsRes": [0.45, 0.2]},
+      "Line in": {"hats": [0.3, 0.15], "hatsRes": 0.2},
+      "Full": {"hats": [0.15, 0.0], "hatsRes": 0.05},
+      "Twist": {"hats": [0.0, 0.25, 0.0, 0.25], "hatsRes": 0.3},
+      "Break": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare", "perc"], "kick": 0.4},
+      "Rise": {"hats": [0.6, 0.0], "hatsRes": [0.6, 0.05], "kick": [0.4, 0.0], "wetFill": ["snare", "perc"]},
+      "Peak": {"hats": 0.0, "hatsRes": 0.05},
+      "Outro": {"hats": [0.0, 0.4, 0.7], "wet": ["snare", "perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

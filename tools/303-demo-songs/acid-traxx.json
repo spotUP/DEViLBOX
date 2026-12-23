@@ -7,6 +7,20 @@
   "bpm": 120,
   "description": "The eight-step line, twice a bar, on a stock 303 over a TR-808, with the knobs moving all the way through as on the record: cutoff, resonance, envelope, decay and accent. The knob values are ours, no source gives the record's; levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Intro kick": {"kick": [0.4, 0.15]},
+      "Intro hats": {"kick": [0.15, 0.0], "hats": [0.6, 0.35]},
+      "303 enters": {"hats": 0.35, "hatsRes": 0.2},
+      "Main": {"hats": [0.35, 0.1], "hatsRes": [0.2, 0.05]},
+      "Squelch": {"hats": [0.1, 0.3, 0.1, 0.3], "perc": 0.3},
+      "Break": {"hats": 0.5, "hatsRes": 0.4, "wet": ["snare", "perc"]},
+      "Rise": {"hats": [0.5, 0.0], "hatsRes": [0.4, 0.05], "perc": [0.3, 0.0], "wetFill": ["snare"]},
+      "Peak": {"hats": 0.0},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

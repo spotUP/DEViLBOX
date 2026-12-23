@@ -8,6 +8,21 @@
   "bpmEstimate": true,
   "description": "The seven pattern files in order, one 303 each, taking turns and never together, sixteen bars a part, over a TR-909 stomp with floor toms. Parts 1 to 6 are long held notes, so the decay is long and the cutoff does the talking; parts 5 and 6 are square waves and build to part 7, the busy one, at the peak. Parts 1 and 3 hold the same steps. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Stomp": {"kick": [0.4, 0.2]},
+      "Stomp and clap": {"kick": [0.2, 0.0], "wet": ["snare"]},
+      "Part 1": {"hats": [0.5, 0.3], "hatsRes": 0.3},
+      "Part 2": {"hats": [0.3, 0.15], "hatsRes": [0.3, 0.1]},
+      "Part 3": {"hats": [0.15, 0.0], "wetFill": ["snare"]},
+      "Part 4": {"hats": 0.45, "hatsRes": 0.45, "wet": ["perc"], "perc": 0.3},
+      "Part 5": {"hats": [0.45, 0.1], "hatsRes": [0.45, 0.05], "perc": [0.3, 0.0]},
+      "Part 6": {"hats": [0.1, 0.0], "wetFill": ["snare"]},
+      "Part 7": {"hats": 0.0, "wetFill": ["perc"]},
+      "End": {"wet": ["snare", "perc"], "hats": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "Part 1",

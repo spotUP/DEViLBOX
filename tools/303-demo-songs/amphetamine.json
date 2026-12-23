@@ -4,6 +4,21 @@
   "source": "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline)",
   "description": "The octave-jumping, sliding bassline, the file's four patterns chained one bar each, over a fast TR-909: rolling hats, a ride-only breakdown and a four-bar snare build into the peak. The cutoff starts muffled and opens fully; resonance comes in for the breakdown. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Kick": {"kick": [0.6, 0.3]},
+      "Off-beat hats": {"kick": [0.3, 0.1], "hats": 0.5, "hatsRes": 0.3},
+      "Bass muffled": {"kick": [0.1, 0.0], "hats": [0.5, 0.4], "hatsRes": 0.3},
+      "Opening": {"hats": [0.4, 0.1], "hatsRes": [0.3, 0.05]},
+      "Main": {"hats": [0.1, 0.0, 0.1, 0.0]},
+      "Breakdown": {"hats": 0.6, "hatsRes": 0.55, "wet": ["perc", "snare"]},
+      "Snare build": {"hats": [0.6, 0.0], "hatsRes": [0.55, 0.05], "snare": [0.5, 0.0]},
+      "Peak": {"hats": 0.0},
+      "Second main": {"hats": [0.0, 0.15], "perc": 0.2},
+      "Outro": {"hats": [0.15, 0.6], "wet": ["perc"], "kick": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

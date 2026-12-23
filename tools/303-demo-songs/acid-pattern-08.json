@@ -6,6 +6,20 @@
   "bpm": 150,
   "description": "A D line that jumps wildly at the end of the bar, played fast as early rave: square-wave 303 over a TR-909 with a doubled kick, claps on every beat at the peak, 16th hats and short breaks; short decay, high resonance. Knob values and tempo are ours; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Intro": {"kick": [0.4, 0.0], "hats": 0.6},
+      "Stomp": {"hats": [0.6, 0.35], "hatsRes": 0.35},
+      "Line in": {"hats": [0.35, 0.15], "hatsRes": [0.35, 0.1]},
+      "Rave": {"hats": [0.15, 0.0]},
+      "Gap": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Mad": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05]},
+      "Second gap": {"hats": 0.65, "hatsRes": 0.65, "wet": ["snare"], "perc": 0.4},
+      "Rave again": {"hats": [0.2, 0.0], "hatsRes": 0.05, "perc": [0.4, 0.0]},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc"], "kick": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

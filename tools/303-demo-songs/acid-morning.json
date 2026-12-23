@@ -4,6 +4,20 @@
   "source": "Boston 168 - Acid Morning",
   "description": "A six-step octave line of slides that turns against the four-beat bar, on the square-wave 303 of the pattern's instrument file over a steady TR-909 with rolling closed hats. The cutoff starts shut, as in the file, and takes the whole song to open; the breakdown is long. Tempo and knob start values from the instrument file; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Intro": {"kick": [0.5, 0.15]},
+      "Hats": {"kick": [0.15, 0.0], "hats": [0.65, 0.45], "hatsRes": 0.3},
+      "Shut": {"hats": 0.45, "hatsRes": 0.3},
+      "Opening": {"hats": [0.45, 0.1], "hatsRes": [0.3, 0.05]},
+      "Main": {"hats": [0.1, 0.0]},
+      "Breakdown": {"hats": [0.35, 0.6], "hatsRes": 0.5, "wet": ["snare", "perc"], "snare": 0.25},
+      "Build": {"hats": [0.6, 0.0], "hatsRes": [0.5, 0.05], "snare": [0.25, 0.0], "wetFill": ["snare"]},
+      "Peak": {"hats": 0.0},
+      "Outro": {"hats": [0.0, 0.55], "wet": ["perc"], "kick": [0.0, 0.3]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

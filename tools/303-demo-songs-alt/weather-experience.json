@@ -8,6 +8,19 @@
  "bpmEstimate": true,
  "description": "An alternative version in the experimental manner: two 303s over a broken TR-909 beat that only becomes four-to-the-floor for the storm, no other parts. The line is a low F sharp pedal, a leap two octaves up and a silent bar-end. It first plays whole without a kick, its echo thrown into the silence; then the leap is taken away, and comes back on a second 303 made from the same file with the pedal removed, whose filter moves in five-bar waves against the four-bar drums. For the storm the first 303 takes the whole line back alone and for once fills the silent bar-end. The removed and changed steps, the second 303, the echo throws and all knob moves are ours. Tempo is an estimate. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Front": {"hats": 0.55, "hatsRes": 0.3, "kick": [0.35, 0.0]},
+      "Low": {"hats": [0.55, 0.35], "hatsRes": 0.3},
+      "Split": {"hats": [0.35, 0.1, 0.25, 0.05], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Eye": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Storm": {"hats": 0.0, "wetFill": ["perc"]},
+      "After": {"hats": [0.0, 0.3], "wet": ["perc"]},
+      "Calm": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Gone": {"hats": [0.5, 0.7], "wet": ["snare", "perc"]}
+    }
+  },
  "drumSwing": [0, 1, 1, 2],
  "lines": [
   {

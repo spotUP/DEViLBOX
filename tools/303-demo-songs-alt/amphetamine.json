@@ -4,6 +4,20 @@
  "source": "Drax Ltd II - Amphetamine (Silent Breed Remix) (Bassline)",
  "description": "An alternative version. The file's four patterns chained one bar each: a line with no rests that jumps an octave on every step. Here one 303 and a fast, straight TR-909 are the whole song. The line first gets a breath at the end of each bar, then runs unbroken; the filter decides how much of the upper octave is heard, the resonance climbs while the cutoff stays low, the kick leaves for eight bars under a ride and for one bar before the scream, where the last low note of each bar is lifted an octave. The step changes and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Kick": {"kick": [0.55, 0.2]},
+      "Under": {"kick": [0.2, 0.0], "hats": [0.65, 0.45], "hatsRes": 0.35},
+      "Roll": {"hats": [0.45, 0.15], "hatsRes": [0.35, 0.1]},
+      "Ride only": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Drive": {"hats": [0.3, 0.05, 0.2, 0.0], "hatsRes": [0.3, 0.05]},
+      "Hold": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare"]},
+      "Amphetamine": {"hats": 0.0, "hatsRes": 0.05, "wetFill": ["perc"]},
+      "Roll on": {"hats": [0.0, 0.2, 0.0], "wetFill": ["snare"]},
+      "Out": {"hats": [0.0, 0.6], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
  "lines": [
   {
    "name": "TB-303",

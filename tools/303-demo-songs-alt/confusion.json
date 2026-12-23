@@ -5,6 +5,20 @@
  "bpm": 134,
  "description": "An alternative version. The bar is cut in two, a G half and an A sharp half, each jumping an octave; here the 303 starts with the kick on the first bar, dark and already resonant, and opens only on the last beat of a phrase for a long time. The kick leaves twice: once for eight bars under a snare figure while the resonance climbs against a closing filter, once for four bars before the one short scream. A second 303, made from the file's own A sharp half an octave up with most steps taken out, answers in gaps the main line leaves. The step changes, the second 303 and all knob moves are ours. Tempo 134 BPM and a guitar-pedal distortion as a blog gives them for the record; the pedal is unknown, so its drive is an estimate. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Blade in": {"hats": [0.65, 0.4], "hatsRes": 0.35, "kick": [0.4, 0.0]},
+      "Hats": {"hats": [0.4, 0.15], "hatsRes": [0.35, 0.1]},
+      "No kick": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Second blade": {"hats": [0.3, 0.15], "hatsRes": 0.3},
+      "Two blades": {"hats": [0.15, 0.0, 0.1, 0.0], "hatsRes": 0.05},
+      "Cut": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare"]},
+      "Blade": {"hats": 0.0, "wetFill": ["perc"]},
+      "Drive on": {"hats": [0.0, 0.15], "perc": 0.2},
+      "Out": {"hats": [0.15, 0.6], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
  "drumSwing": [0, 0, 0, 1],
  "lines": [
   {

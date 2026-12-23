@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "An alternative version as Chicago acid: one 303 and a swung, jacking TR-808 with claps, maracas, clave and cowbell, no other parts. In the file every one of the sixteen steps is accented; here the line first plays with the accents taken off its low notes, so only the upper notes ping over a nearly shut filter, and the full row of accents arrives as an event after 32 bars. From there the accent knob is played in jumps like a second filter, the kick leaves once for eight bars, and the filter opens fully only for a short stretch near the end. The removed accents, the few rests and phrase endings, one octave B and all knob moves are ours. Tempo is an estimate. Nothing was measured or heard.",
   "kit": "TR808",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Jack": {"hats": 0.5, "kick": [0.3, 0.0]},
+      "Shut": {"hats": [0.5, 0.3, 0.45, 0.3], "hatsRes": 0.3},
+      "Clave": {"hats": [0.3, 0.1], "perc": [0.35, 0.1], "wet": ["perc"]},
+      "Holes": {"hats": [0.1, 0.3, 0.1], "hatsRes": 0.25},
+      "Claps": {"wet": ["snare"], "hats": 0.4, "snare": [0.2, 0.0]},
+      "Cow": {"hats": [0.4, 0.05], "hatsRes": [0.25, 0.05], "perc": [0.3, 0.0]},
+      "Acid": {"hats": 0.0, "wetFill": ["perc", "snare"]},
+      "Drop": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Out": {"hats": [0.3, 0.7], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
   "drumSwing": [0, 0, 1, 1],
   "lines": [
     {

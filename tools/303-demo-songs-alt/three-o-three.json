@@ -4,6 +4,19 @@
  "source": "Publlic Energy - Three O Three",
  "description": "An alternative version, as raw Chicago-style acid: one 303, a TR-909 and a sub that only sounds in the hole the line leaves. The tension is the empty first half of every bar against the rising run at its end; the filter decides whether the run's top note is heard. The song starts without a kick, the resonance climbs while the cutoff falls before the main part, and for eight bars only the run screams with its top note held over the bar line. The few changed steps (accents, slides, one repeated note, the held top note) and all knob moves are ours. Tempo from the pattern's instrument file; nothing was heard, levels not measured.",
  "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Run": {"hats": 0.6, "hatsRes": 0.35},
+      "Kick": {"hats": [0.6, 0.35], "hatsRes": [0.35, 0.2], "kick": [0.4, 0.0]},
+      "Empty": {"hats": 0.55, "hatsRes": 0.5, "wet": ["perc", "snare"]},
+      "Jack": {"hats": [0.35, 0.05, 0.2, 0.05], "hatsRes": [0.2, 0.05]},
+      "Hole": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Scream": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["perc"]},
+      "Jack again": {"hats": 0.0, "wetFill": ["snare"]},
+      "Out": {"hats": [0.0, 0.55], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [
   0,
   0,

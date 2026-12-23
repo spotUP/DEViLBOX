@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "An alternative version as hypnotic acid techno. The file's line has no accents and no slides; it runs unchanged for forty bars over a TR-909 loop while the cutoff moves in small terraces and resonance and decay take turns. Then the articulation arrives one piece at a time: two accents, then two slides in the stretch without kick, then both together at the peak, where the filter opens fully for a few bars only. A sub on the root, off the kick, comes in for the last third. The added accents and slides, one changed phrase-end note and all knob moves are ours. Tempo is an estimate. Nothing was measured or heard.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Kick": {"kick": [0.5, 0.2]},
+      "In": {"kick": [0.2, 0.0], "hats": [0.6, 0.4], "hatsRes": 0.3},
+      "Loop": {"hats": [0.4, 0.15, 0.3, 0.1], "hatsRes": [0.3, 0.1]},
+      "Accents": {"hats": [0.1, 0.0], "perc": [0.3, 0.0], "wet": ["perc"]},
+      "Float": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Drive": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Peak": {"hats": 0.0, "wetFill": ["perc"]},
+      "Strip": {"hats": [0.0, 0.35], "perc": 0.25, "wet": ["perc"]},
+      "Out": {"hats": [0.35, 0.7], "wet": ["snare", "perc"], "kick": [0.0, 0.4]}
+    }
+  },
   "drumSwing": [0, 1, 1, 0],
   "lines": [
     {

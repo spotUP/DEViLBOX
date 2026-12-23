@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "A rolling sixteenth-note line on one note with three accented turns, on one 303 over a fast TR-909: sixteenth hats, off-beat open hat, clap, and a long snare rise into the peak. Because the line hardly leaves its root, the knobs make the song: short decay and a slow cutoff climb, then the decay opens at the peak. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Intro kick": {"kick": [0.5, 0.2]},
+      "Hats": {"kick": [0.2, 0.0], "hats": [0.65, 0.4], "hatsRes": 0.35},
+      "Rolling in": {"hats": [0.4, 0.15], "hatsRes": [0.35, 0.1]},
+      "Rave": {"hats": [0.15, 0.0], "hatsRes": 0.05},
+      "Break": {"hats": 0.55, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Snare rise": {"hats": [0.55, 0.1], "hatsRes": [0.55, 0.1], "snare": [0.45, 0.0], "wet": ["snare"]},
+      "Peak": {"hats": 0.0, "hatsRes": 0.05},
+      "Still raving": {"hats": [0.0, 0.15, 0.0], "perc": [0.15, 0.0]},
+      "Outro": {"hats": [0.0, 0.55], "wet": ["perc", "snare"], "kick": [0.0, 0.35]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

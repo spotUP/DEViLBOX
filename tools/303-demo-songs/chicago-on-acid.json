@@ -8,6 +8,19 @@
   "bpmEstimate": true,
   "description": "Sixteen notes, every one accented, jumping octaves: one 303 over a jacking TR-808 with an extra kick before the four, claps, clave and cowbell. Since every step carries the accent, the accent knob is swept like a second filter, with resonance high and decay short. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Jack": {"hats": 0.45, "kick": [0.25, 0.0]},
+      "Claps": {"hats": [0.45, 0.3], "wet": ["snare"]},
+      "Acid in": {"hats": [0.3, 0.1]},
+      "House": {"hats": [0.1, 0.2, 0.0]},
+      "Cowbell": {"hats": 0.0, "perc": [0.4, 0.1]},
+      "Claps only": {"wet": ["snare"], "hats": 0.5, "hatsRes": 0.35, "snare": [0.0, 0.25, 0.0]},
+      "Back in": {"hats": [0.5, 0.0], "hatsRes": [0.35, 0.05], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.45], "wet": ["snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

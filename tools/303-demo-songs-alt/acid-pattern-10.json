@@ -6,6 +6,19 @@
   "bpm": 128,
   "description": "An alternative version, as terraced hard acid techno: one sawtooth 303 and a four-on-the-floor TR-909 with shuffling hats, nothing else. In the first half the cutoff does not sweep at all: it steps up a terrace every four or eight bars and each return of the kick finds the filter on a new level, while resonance and envelope take turns between the steps. Only the last climb glides, and the filter is fully open for its last four bars, after which the song cuts straight back to a dark, short 303. The few changed steps (the high A left out at the start and end, the high B notes left out over the toms, accents and slides at the peak) and all knob moves are ours. Knob values and tempo are ours; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Tied": {"hats": [0.6, 0.35], "hatsRes": 0.3, "kick": [0.3, 0.0]},
+      "Shuffle": {"hats": 0.35, "hatsRes": [0.3, 0.15], "wet": ["perc"]},
+      "Drive": {"hats": [0.35, 0.05, 0.2, 0.05], "hatsRes": [0.15, 0.05]},
+      "Toms": {"wet": ["perc"], "perc": [0.0, 0.35, 0.0], "hats": 0.45, "hatsRes": 0.4},
+      "One": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare"]},
+      "Climb": {"hats": [0.4, 0.0], "hatsRes": [0.4, 0.05], "wetFill": ["snare", "perc"]},
+      "After": {"hats": [0.0, 0.3], "perc": 0.25},
+      "Out": {"hats": [0.3, 0.7], "wet": ["perc", "snare"], "kick": [0.0, 0.45]}
+    }
+  },
   "drumSwing": [0, 0, 1, 1],
   "lines": [
     {

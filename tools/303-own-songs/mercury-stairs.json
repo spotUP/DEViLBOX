@@ -6,6 +6,23 @@
  "bpm": 138,
  "description": "Acid trance with the 303 in front: one TB-303 plays a two-bar line in A minor whose second bar is the first one stepped down to F and up to G, ending on an E that slides back to the start. An off-beat sub follows those three roots between the kicks and a one-note square riff answers on E. The long middle has no drums at all: the line goes up an octave with a long decay and an echo and opens slowly. The scream comes once, on the roof, after eight bars where the filter is pulled shut again. Line, parts, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
  "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Ground floor": {"hats": 0.65, "hatsRes": 0.35, "kick": [0.4, 0.1]},
+      "Landing": {"hats": [0.65, 0.5], "hatsRes": 0.35, "kick": [0.1, 0.0]},
+      "Turn": {"hats": [0.5, 0.35], "wetFill": ["snare"]},
+      "Flight": {"hats": [0.35, 0.2], "hatsRes": [0.35, 0.2]},
+      "Second flight": {"hats": [0.2, 0.05], "hatsRes": [0.2, 0.05]},
+      "Stairwell": {"hats": 0.5, "hatsRes": 0.5, "wet": ["perc"], "perc": 0.3},
+      "Hold": {"hats": 0.6, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Roof": {"hats": [0.2, 0.0], "hatsRes": 0.05, "perc": [0.3, 0.0]},
+      "Down": {"hats": [0.0, 0.2], "wetFill": ["perc"]},
+      "Half landing": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare"]},
+      "Street": {"hats": [0.2, 0.4], "wet": ["perc"]},
+      "Out": {"hats": [0.4, 0.7], "wet": ["snare", "perc"]}
+    }
+  },
  "drumLevels": [
   100,
   80,

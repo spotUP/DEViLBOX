@@ -6,6 +6,19 @@
   "bpm": 112,
   "description": "An alternative version, as bare electro: a square-wave 303 and a TR-808, nothing else. The line is all D sharps and C sharps except for two F sharps near the end of the bar, and here those two notes are the event: for the first 20 bars they are played as D sharp (shown once every fourth bar from bar 9), then they arrive with the cowbell, are accented and lifted an octave at the peak, and are gone again in the last eight bars. The accent knob is ridden as much as the cutoff. These step changes and all knob moves are ours. Knob values and tempo are ours; nothing was heard, levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Electro": {"hats": 0.5, "snare": [0.3, 0.1]},
+      "Hats": {"hats": [0.5, 0.2], "hatsRes": [0.3, 0.1], "snare": 0.0},
+      "Sharp": {"hats": [0.2, 0.35], "hatsRes": 0.3},
+      "Machine": {"hats": [0.35, 0.05], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Clave": {"wet": ["perc"], "hats": 0.45, "perc": 0.3},
+      "Peak": {"hats": [0.2, 0.0], "perc": [0.3, 0.0], "wetFill": ["perc"]},
+      "Down": {"hats": [0.0, 0.4], "wet": ["snare"]},
+      "Out": {"hats": [0.4, 0.65], "wet": ["perc", "snare"]}
+    }
+  },
   "drumSwing": [0, 0, 0, 1],
   "lines": [
     {

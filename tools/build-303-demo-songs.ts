@@ -21,6 +21,7 @@ import { APP_VERSION } from '../src/constants/version';
 import { compressProject } from '../src/lib/projectCompression';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '../src/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '../src/midi/sysex/TD3PatternTranslator';
+import { DRUM_CHARACTERS, DRUM_INPUT, DRUM_LANE_KEYS, DRUM_VOICE_NAMES, drumChain, type DrumLane, type DrumVoice } from './303-drum-characters';
 import { harmonyOf, partInstrument, partRows, sectionsOf, voicesOf, writtenRows, type PartSpec } from './303-demo-parts';
 
 type Knob = 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent' | 'volume' | 'delayMix';
@@ -58,6 +59,14 @@ interface Section {
   /** For the line that plays. A knob left out holds. */
   knobs?: Partial<Record<Knob, KnobMove>>;
 }
+/** A number sets and holds; several values are spread evenly over the section and joined by straight lines. A lane left out holds. */
+type LaneMove = number | number[];
+/**
+ * What the drums do in one section. kick, snare, hats, perc: the lane's channel filter, 0 open to 1 closed (a low-pass,
+ * 0.3 is about 4 kHz, 0.5 about 1.4 kHz). hatsRes: that filter's resonance on the hats, 0 to 1. wet: lanes (snare, perc)
+ * that play their wet instrument through the section; wetFill: only in its last bar.
+ */
+type DrumMove = Partial<Record<DrumLane | 'hatsRes', LaneMove>> & { wet?: DrumLane[]; wetFill?: DrumLane[] };
 interface Spec {
   name: string;
   id: string;
@@ -72,6 +81,8 @@ interface Spec {
   /** What plays beside the 303 and the drums, each with its own sound, figure and sections (303-demo-parts.ts). */
   parts: PartSpec[];
   drumVolume?: number;
+  /** One instrument and effect chain per drum lane (303-drum-characters.ts) and its moves, by section name. Left out: one bare drum machine. */
+  drums?: { character: string; moves?: Record<string, DrumMove> };
   /** Channel volume 0 to 100 of the four drum lanes. */
   drumLevels?: number[];
   /** Ticks (0 to 3, a step has 6) by which every second step of a drum lane comes late. */
@@ -191,7 +202,37 @@ async function build(spec: Spec): Promise<string> {
   }
   const varied = lines.map((line, i) => Object.fromEntries(Object.entries(spec.lines[i].variations ?? {}).map(([name, v]) => [name, variedCells(line.cells, v, i + 1)])));
   const drumId = lines.length + 1;
-  const drums: InstrumentConfig = { id: drumId, name: spec.kit === 'TR909' ? 'TR-909' : 'TR-808', type: 'synth', synthType: spec.kit, effects: [], volume: spec.drumVolume ?? -10, pan: 0 };
+  const kitName = spec.kit === 'TR909' ? 'TR-909' : 'TR-808';
+  const character = spec.drums?.character;
+  const moves = spec.drums?.moves ?? {};
+  if (character && spec.drumVolume !== undefined) throw new Error(`${spec.name}: drumVolume does nothing beside drums.character (the chains set the level); use drumLevels`);
+  if (character && !DRUM_CHARACTERS[character]) throw new Error(`${spec.name}: no drum character "${character}"`);
+  for (const name of Object.keys(moves)) if (!spec.sections.some((s) => s.name === name)) throw new Error(`${spec.name}: drums name no section "${name}"`);
+  // One instrument per lane that plays, and a wet one for a snare or percussion lane that a section opens up.
+  const laneUsed = DRUM_LANE_KEYS.map((_, lane) => Object.values(spec.beats).some((b) => /[a-zA-Z]/.test((b[lane] ?? '').split('/')[0])));
+  const opens = (lane: DrumLane) => Object.values(moves).some((m) => m.wet?.includes(lane) || m.wetFill?.includes(lane));
+  const drumVoices: DrumVoice[] = !character ? [] : [
+    ...DRUM_LANE_KEYS.filter((_, lane) => laneUsed[lane]),
+    ...(['snare', 'perc'] as const).filter((lane) => laneUsed[DRUM_LANE_KEYS.indexOf(lane)] && opens(lane)).map((lane) => `${lane}Wet` as DrumVoice),
+  ];
+  // The first keeps the drum machine's place after the 303s; the others follow the parts, whose ids stay.
+  const voiceId = new Map(drumVoices.map((voice, n) => [voice, n === 0 ? drumId : drumId + spec.parts.length + n]));
+  const drums: InstrumentConfig[] = character
+    ? drumVoices.map((voice) => ({
+      id: voiceId.get(voice)!, name: `${kitName} ${DRUM_VOICE_NAMES[voice]}`, type: 'synth', synthType: spec.kit, effects: drumChain(character, voice, bpm, spec.kit),
+      volume: Math.round((-10 + DRUM_INPUT[spec.kit][voice.replace('Wet', '') as DrumLane]) * 10) / 10, pan: 0,
+    }))
+    : [{ id: drumId, name: kitName, type: 'synth', synthType: spec.kit, effects: [], volume: spec.drumVolume ?? -10, pan: 0 }];
+  // The channel filter of a drum lane (AutomationPlayer "mixer." targets). The filter keeps its place after a stop,
+  // so every lane that plays has its curves in every pattern, moved or not.
+  const DRUM_TARGET = { kick: 'mixer.filterPosition', snare: 'mixer.filterPosition', hats: 'mixer.filterPosition', perc: 'mixer.filterPosition', hatsRes: 'mixer.filterResonance' } as const;
+  type DrumKey = keyof typeof DRUM_TARGET;
+  const laneOf = (key: DrumKey) => DRUM_LANE_KEYS.indexOf(key === 'hatsRes' ? 'hats' : key);
+  const drumMoved = !character ? [] : (Object.keys(DRUM_TARGET) as DrumKey[]).filter((key) => laneUsed[laneOf(key)]);
+  for (const [name, m] of Object.entries(moves)) for (const key of Object.keys(m)) {
+    if (key !== 'wet' && key !== 'wetFill' && !drumMoved.includes(key as DrumKey)) throw new Error(`${spec.name}: drums in "${name}" move "${key}", which is no lane that plays`);
+  }
+  const drumNow = Object.fromEntries(drumMoved.map((key) => [key, key === 'hatsRes' ? 0.05 : 0])) as Record<DrumKey, number>; // 0.05 is the filter's resting Q of 1
 
   const parts = spec.parts.map((part, i) => partInstrument(part, drumId + 1 + i));
   for (const part of spec.parts) for (const name of sectionsOf(part)) if (!spec.sections.some((s) => s.name === name)) throw new Error(`${spec.name}: ${part.sound} names no section "${name}"`);
@@ -227,6 +268,19 @@ async function build(spec: Spec): Promise<string> {
       line.knobs[knob] = end;
       return { knob, points: [] as KnobPoint[], value: (row: number) => from + (end - from) * row / total };
     }));
+    const move = moves[section.name] ?? {};
+    const drumSweeps = drumMoved.map((key) => {
+      const to = move[key];
+      const values = to === undefined ? [drumNow[key], drumNow[key]] : Array.isArray(to) ? to : [to, to];
+      if (values.length < 2 || values.some((v) => !(v >= 0 && v <= 1))) throw new Error(`${spec.name}: drums ${key} in "${section.name}" is not 0 to 1`);
+      drumNow[key] = values[values.length - 1];
+      const turns = values.map((_, n) => Math.round(n * total / (values.length - 1)));
+      const value = (row: number): number => {
+        const n = Math.min(values.length - 2, Math.max(0, turns.findIndex((turn) => turn > row) - 1));
+        return values[n] + (values[n + 1] - values[n]) * (row - turns[n]) / (turns[n + 1] - turns[n]);
+      };
+      return { key, lane: laneOf(key), turns, value };
+    });
     const sectionRow = songPatterns.length * ROWS;
     if (new Set(voices.map((v) => v.line)).size < voices.length) throw new Error(`${spec.name}: "${section.name}" plays one line twice; give the second its own entry in lines`);
     if (voices.length > 1) count.together += section.bars;
@@ -254,7 +308,7 @@ async function build(spec: Spec): Promise<string> {
       }));
       DRUM_LANES.forEach((name, lane) => channels.push({
         id: `ch-${lines.length + lane + 1}`, name, muted: false, solo: false, collapsed: false,
-        volume: (spec.drumLevels ?? [100, 80, 60, 60])[lane], pan: 0, instrumentId: drumId, color: '#f59e0b',
+        volume: (spec.drumLevels ?? [100, 80, 60, 60])[lane], pan: Math.round((character && DRUM_CHARACTERS[character].pan[DRUM_LANE_KEYS[lane] as 'hats' | 'perc']) || 0), instrumentId: voiceId.get(DRUM_LANE_KEYS[lane]) ?? drumId, color: '#f59e0b',
         rows: Array.from({ length: ROWS }, (_, row) => {
           const inFill = fill.length > 0 && at(row) >= total - 16;
           const [steps, levels = ''] = ((inFill ? fill : lanes)[lane] ?? '').split('/');
@@ -266,7 +320,9 @@ async function build(spec: Spec): Promise<string> {
           const level = Number(levels[step % (levels.length || 1)] ?? 0);
           if (levels && !(level >= 1 && level <= 9)) throw new Error(`${spec.name}: drum volumes "${levels}" are not 1 to 9`);
           const late = row % 2 ? spec.drumSwing?.[lane] ?? 0 : 0;
-          return { ...EMPTY, note: DRUM_C + drum, instrument: drumId, ...(levels ? { volume: 0x10 + Math.round(level * 64 / 9) } : {}), ...(late ? { effTyp: 0xe, eff: 0xd0 + late } : {}) };
+          const key = DRUM_LANE_KEYS[lane];
+          const wet = (key === 'snare' || key === 'perc') && (move.wet?.includes(key) || (move.wetFill?.includes(key) && at(row) >= total - 16));
+          return { ...EMPTY, note: DRUM_C + drum, instrument: voiceId.get(wet ? `${key}Wet` : key) ?? drumId, ...(levels ? { volume: 0x10 + Math.round(level * 64 / 9) } : {}), ...(late ? { effTyp: 0xe, eff: 0xd0 + late } : {}) };
         }),
       }));
       spec.parts.forEach((part, n) => {
@@ -287,6 +343,13 @@ async function build(spec: Spec): Promise<string> {
           points: rows.map((row) => ({ row, value: Math.round(value(at(row)) * 10000) / 10000 })),
         });
       }));
+      const drumCurve = (lane: number, parameter: string, points: Array<{ row: number; value: number }>) => automationCurves.push({
+        id: `${id}-drum${lane}-${parameter.split('.')[1]}`, patternId: id, channelIndex: lines.length + lane, parameter, mode: 'curve', interpolation: 'linear', enabled: true, points,
+      });
+      for (const { key, lane, turns, value } of drumSweeps) {
+        const rows = [...new Set([0, ...turns.map((turn) => turn - p * ROWS).filter((row) => row > 0 && row < ROWS - 1), ROWS - 1])].sort((a, b) => a - b);
+        drumCurve(lane, DRUM_TARGET[key], rows.map((row) => ({ row, value: Math.round(value(at(row)) * 10000) / 10000 })));
+      }
     }
   }
 
@@ -301,7 +364,7 @@ async function build(spec: Spec): Promise<string> {
       createdAt: DATE, modifiedAt: DATE, version: '1.0.0',
       description: `${spec.description}${spec.source ? ' Arrangement, drums and all other parts by DEViLBOX, not the record\'s.' : ''}${spec.bpmEstimate ? ' The tempo is an estimate.' : ''}`,
     },
-    bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums, ...parts],
+    bpm, speed: 6, instruments: [...lines.map((l) => l.instrument), drums[0], ...parts, ...drums.slice(1)],
     patterns: songPatterns, sequence: songPatterns.map((p) => (p as { id: string }).id), patternOrder: songPatterns.map((_, i) => i),
     automationCurves, masterEffects: [],
   }))));

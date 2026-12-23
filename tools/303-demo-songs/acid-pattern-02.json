@@ -6,6 +6,19 @@
   "bpm": 140,
   "description": "A dense octave line on A that drops to G in the last quarter, played as hard acid techno: square-wave 303 over a driving TR-909 with offbeat open hats and a ride at the peak; envelope and accent carry the build. Knob values and tempo are ours; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Intro": {"kick": [0.6, 0.25]},
+      "Hats": {"kick": [0.25, 0.0], "hats": [0.7, 0.4], "hatsRes": 0.4},
+      "Tease": {"hats": [0.4, 0.2], "hatsRes": [0.4, 0.2]},
+      "Drive": {"hats": [0.2, 0.0], "hatsRes": 0.05},
+      "Break": {"hats": [0.3, 0.65], "hatsRes": 0.6, "wet": ["snare"]},
+      "Scream": {"hats": [0.65, 0.0], "hatsRes": [0.6, 0.1], "wetFill": ["snare"]},
+      "Pound": {"hats": 0.0, "perc": [0.2, 0.0]},
+      "Outro": {"hats": [0.0, 0.6], "kick": [0.0, 0.45], "wet": ["perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

@@ -8,6 +8,21 @@
  "bpmEstimate": true,
  "description": "An alternative version, as acid trance where the 303 stays the centre: the line on E across three octaves starts on the kick without its octave jump, gets the jump after sixteen bars, and for sixteen bars hands it to a second 303 that plays the same file's steps an octave up, three notes at a time. In the long part without kick the high note is held, the line moves up a minor third for eight bars, and the kick comes back under a shut filter before the eight-bar scream. A sub sounds between the kicks in the main parts. The step changes, the second 303, the transposed eight bars and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Tide": {"hats": 0.65, "hatsRes": 0.4, "kick": [0.5, 0.2]},
+      "Jump": {"hats": [0.65, 0.4], "hatsRes": [0.4, 0.2], "kick": [0.2, 0.0]},
+      "Gallop": {"hats": [0.4, 0.15], "hatsRes": [0.2, 0.05]},
+      "Second moon": {"hats": [0.15, 0.3, 0.1], "perc": [0.3, 0.0], "wet": ["perc"]},
+      "Ebb": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"], "kick": 0.4},
+      "Lift": {"hats": [0.6, 0.2], "hatsRes": [0.55, 0.2], "kick": [0.4, 0.0], "wetFill": ["snare"]},
+      "Hush": {"hats": 0.7, "hatsRes": 0.65, "wet": ["snare"]},
+      "Two full moons": {"hats": 0.0, "hatsRes": 0.05},
+      "Trout": {"hats": [0.0, 0.25], "wetFill": ["perc"]},
+      "Out": {"hats": [0.25, 0.7], "wet": ["perc", "snare"], "kick": [0.0, 0.45]}
+    }
+  },
  "drumSwing": [
   0,
   0,

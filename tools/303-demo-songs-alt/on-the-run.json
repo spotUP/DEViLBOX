@@ -7,6 +7,22 @@
   "bpm": 165,
   "description": "Alternative version. The eight-note sequence (an EMS Synthi AKS on the record, here a 303) at 165 BPM over sixteenth hi-hats, with a two-beat kick like a heartbeat in place of a drum beat. The line has no accents and no rests, so the filter does the playing: it moves in 5-bar and 3-bar waves against the 4-bar drums, and one accent wanders through the sequence. A second 303 on a square wave, made from the same file (its last four notes, an octave up), comes in above, plays against the first at the peak with the opposite filter move, and once stands alone. The added accents, the second 303 and every knob move are ours. Tempo from the research file. Nothing was measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Hats": {"hats": 0.65, "hatsRes": 0.4},
+      "Sequence": {"hats": [0.65, 0.35], "hatsRes": [0.4, 0.2]},
+      "Heartbeat": {"hats": [0.35, 0.2], "perc": 0.35, "wet": ["perc"]},
+      "Above": {"hats": [0.2, 0.4], "hatsRes": 0.3},
+      "Run": {"hats": [0.4, 0.05], "hatsRes": [0.3, 0.05], "perc": [0.35, 0.0]},
+      "Stop": {"hats": 0.7, "hatsRes": 0.6, "wet": ["perc"]},
+      "Both": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05]},
+      "Pulse": {"hats": [0.0, 0.3], "perc": 0.3, "wet": ["perc"]},
+      "Above alone": {"hats": [0.3, 0.5], "hatsRes": 0.4},
+      "Last run": {"hats": [0.5, 0.0], "hatsRes": [0.4, 0.05], "wetFill": ["perc"]},
+      "Away": {"hats": [0.0, 0.75], "wet": ["perc"]}
+    }
+  },
   "drumSwing": [0, 0, 0, 1],
   "lines": [
     {

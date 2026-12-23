@@ -4,6 +4,23 @@
   "source": "Donna Summer - I Fel Love",
   "description": "The eight-step sequencer line (a Moog on the record, here a 303) over a disco beat. Whole sections are moved to C, D sharp, F and G, the four roots the pattern file names. The cutoff opens through the first half and closes in the break. The record's left-right delay is not here. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Intro": {"hats": [0.6, 0.45]},
+      "Sequence in C": {"hats": [0.45, 0.25], "hatsRes": 0.2},
+      "D sharp": {"hats": [0.25, 0.15]},
+      "F": {"hats": [0.15, 0.05]},
+      "G": {"hats": [0.05, 0.0], "wetFill": ["perc"]},
+      "Break in C": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Return in C": {"hats": [0.5, 0.1], "hatsRes": [0.45, 0.05]},
+      "D sharp again": {"hats": [0.1, 0.0]},
+      "F again": {"hats": 0.0, "wetFill": ["snare"]},
+      "G again": {"hats": [0.0, 0.15]},
+      "F last": {"hats": [0.15, 0.0], "wetFill": ["snare"]},
+      "Outro in C": {"hats": [0.0, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

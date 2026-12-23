@@ -8,6 +8,20 @@
  "bpmEstimate": true,
  "description": "An alternative version as a slow acid trance build with two square-wave 303s and a bare TR-808, no other parts. The bar has two halves: the A sharp octave bounce and the three-note hook. The bounce plays alone first and the hook is let in one bar in four; later a second 303, made from the same file with the bounce taken out, plays only the hook an octave up, answers in the bars the first leaves empty, and falls silent before the peak, which the first 303 takes alone. The record played the riff on an Oberheim OB-8, not a 303. The removed and changed steps, the second 303, the echo throws and all knob moves are ours. Tempo is an estimate. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR808",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Thud": {"kick": [0.5, 0.15]},
+      "Riff": {"kick": [0.15, 0.0], "hats": [0.6, 0.4], "hatsRes": 0.3},
+      "Walk": {"hats": [0.4, 0.15], "hatsRes": [0.3, 0.1]},
+      "Answer": {"hats": [0.15, 0.3], "wet": ["snare"]},
+      "Both": {"hats": [0.3, 0.05], "hatsRes": [0.2, 0.05]},
+      "Hold": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Peak": {"hats": 0.0, "wetFill": ["perc"]},
+      "Down": {"hats": [0.0, 0.3], "perc": 0.25, "wet": ["perc"]},
+      "Out": {"hats": [0.3, 0.65], "wet": ["snare", "perc"]}
+    }
+  },
  "drumSwing": [0, 0, 1, 1],
  "lines": [
   {

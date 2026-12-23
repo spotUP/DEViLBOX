@@ -4,6 +4,20 @@
   "source": "Boston 168 - Acid Morning",
   "description": "An alternative version as hypnotic acid: the six-step octave line of slides turns against the four-beat bar on the square-wave 303 of the pattern's instrument file, over a TR-909 with rolling hats and a rimshot that follows the line's three-step turn. The filter stays low for a long time and breathes in the line's own three-bar cycle; for sixteen bars a second 303, made from the file's last two steps an octave up, takes the rising slide away from the first on every second time round. The kick leaves once. The few changed steps, the second 303, the echo throws and all knob moves are ours. Tempo and knob start values from the instrument file. Nothing was measured or heard.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Pulse": {"hats": 0.6, "hatsRes": 0.3, "kick": [0.35, 0.1]},
+      "Turn": {"hats": [0.6, 0.3], "hatsRes": [0.3, 0.15], "kick": [0.1, 0.0]},
+      "Rim": {"hats": 0.3, "perc": [0.35, 0.1], "wet": ["perc"]},
+      "Answer": {"hats": [0.3, 0.1], "hatsRes": [0.15, 0.05]},
+      "Mist": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Back": {"hats": [0.5, 0.15], "hatsRes": [0.45, 0.1], "wetFill": ["snare"]},
+      "Morning": {"hats": [0.15, 0.0, 0.1, 0.0]},
+      "Ebb": {"hats": [0.0, 0.35], "wetFill": ["perc"]},
+      "Out": {"hats": [0.35, 0.65], "wet": ["snare", "perc"]}
+    }
+  },
   "drumSwing": [0, 0, 0, 1],
   "lines": [
     {

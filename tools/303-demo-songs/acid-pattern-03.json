@@ -6,6 +6,19 @@
   "bpm": 104,
   "description": "A low A sharp and G line with long tied notes, played slow and half-time: sawtooth 303 with a long decay over a sparse TR-808, snare on the third beat, congas and rimshots; the filter breathes in slow 16-bar sweeps. Knob values and tempo are ours; levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Intro": {"hats": 0.55, "hatsRes": 0.3},
+      "Half-time": {"hats": [0.55, 0.4]},
+      "Low line": {"hats": [0.4, 0.3], "perc": 0.3},
+      "Dub": {"hats": [0.3, 0.45, 0.3], "wet": ["perc", "snare"]},
+      "Open": {"hats": [0.3, 0.05], "perc": [0.3, 0.0]},
+      "Space": {"hats": 0.5, "hatsRes": 0.5, "wet": ["snare", "perc"], "kick": 0.3},
+      "Heavy": {"hats": [0.5, 0.1], "hatsRes": [0.5, 0.05], "kick": [0.3, 0.0]},
+      "Fade": {"hats": [0.1, 0.7], "perc": [0.0, 0.5], "wet": ["snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

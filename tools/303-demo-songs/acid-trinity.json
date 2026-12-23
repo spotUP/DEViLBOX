@@ -8,6 +8,19 @@
   "bpmEstimate": true,
   "description": "A line that leaps over three octaves of C with a sliding accent in the cracks, on one 303 over a TR-909 with a tom figure that answers the leaps, rimshots and a ride. Envelope amount is the main mover here, so the high notes bite harder as the song goes; the cutoff follows more slowly. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Intro kick": {"kick": [0.5, 0.1]},
+      "Toms": {"kick": [0.1, 0.0], "perc": [0.5, 0.2]},
+      "Leaps": {"perc": [0.2, 0.0], "hats": [0.4, 0.2]},
+      "Rimshots": {"hats": [0.2, 0.3, 0.1], "hatsRes": 0.25},
+      "Ride": {"hats": [0.1, 0.0], "hatsRes": 0.05},
+      "Toms alone": {"wet": ["perc"], "perc": [0.0, 0.35, 0.0], "hats": 0.5, "hatsRes": 0.4},
+      "Trinity": {"hats": [0.5, 0.0], "hatsRes": [0.4, 0.05], "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.6], "wet": ["perc"], "perc": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

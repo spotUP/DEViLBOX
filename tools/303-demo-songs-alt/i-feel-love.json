@@ -4,6 +4,21 @@
   "source": "Donna Summer - I Fel Love",
   "description": "Alternative version. The eight-step sequencer line (a Moog on the record, here a 303) starts alone over off-beat hats and keeps its key for 36 bars before the first lift; then D sharp, F, a stretch without kick back in C, four bars of G and the open part in C. For 16 bars a second 303, made from the same file's steps, takes over the two upper C notes while the first leaves them out. The step changes (accents taken off, two rests, phrase endings), the second 303 and every knob move are ours. The record's left-right delay is not here; the 303's own echo is used for throws only. Nothing was measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Alone": {"hats": 0.7, "hatsRes": 0.45},
+      "Kick": {"hats": [0.7, 0.4], "hatsRes": [0.45, 0.25], "kick": [0.35, 0.0]},
+      "Hand over": {"hats": [0.4, 0.15], "hatsRes": [0.25, 0.05]},
+      "D sharp": {"hats": [0.15, 0.25], "wetFill": ["snare"]},
+      "F": {"hats": [0.25, 0.05], "wetFill": ["perc"]},
+      "No kick": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "G": {"hats": [0.4, 0.2], "hatsRes": 0.4},
+      "Open": {"hats": [0.2, 0.0], "hatsRes": [0.4, 0.05]},
+      "D sharp down": {"hats": [0.0, 0.15], "perc": 0.2},
+      "Out": {"hats": [0.15, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

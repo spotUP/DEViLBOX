@@ -6,6 +6,19 @@
   "bpm": 118,
   "description": "A sparse A line with rests and slides, played as deep acid house: sawtooth 303 leaving room for a TR-808 with congas, maracas and a rimshot figure; the knobs move gently, envelope more than cutoff. Knob values and tempo are ours; levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Intro": {"hats": [0.6, 0.4], "kick": [0.3, 0.0]},
+      "Rimshot": {"hats": 0.4, "perc": [0.4, 0.2]},
+      "Line in": {"hats": [0.4, 0.2], "perc": [0.2, 0.0]},
+      "Deep": {"hats": [0.2, 0.35, 0.2], "hatsRes": 0.2},
+      "Congas": {"hats": 0.5, "wet": ["perc"], "hatsRes": 0.3},
+      "Warm": {"hats": [0.5, 0.15], "hatsRes": [0.3, 0.05]},
+      "Scream": {"hats": 0.0, "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.45], "wet": ["perc"], "perc": [0.0, 0.35]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

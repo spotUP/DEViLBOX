@@ -6,6 +6,20 @@
  "bpm": 112,
  "description": "Slow dub acid on a TR-808. One square-wave TB-303 rocks between F and the notes around it: two long held notes per bar, a C that slides up to the root, and a high C that slides down to A flat at the end of the bar. The drums are a half-time dub figure with a rimshot on the third beat and off-beat hats, a sub bass answers in the gaps the kick leaves, and the 303's own echo is thrown open at the ends of phrases and left to ring through two sections with no kick. The filter opens fully only once, for eight bars. Line, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
  "kit": "TR808",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Cradle": {"hats": 0.6, "hatsRes": 0.3, "kick": [0.4, 0.1]},
+      "Rocking": {"hats": [0.6, 0.35], "kick": [0.1, 0.0], "wet": ["perc"]},
+      "Slow tide": {"hats": [0.35, 0.2, 0.4, 0.2], "hatsRes": [0.3, 0.1]},
+      "Hush": {"hats": 0.55, "hatsRes": 0.45, "wet": ["snare", "perc"], "perc": 0.3},
+      "Sway": {"hats": [0.55, 0.15], "hatsRes": [0.45, 0.1], "perc": [0.3, 0.0]},
+      "Hollow": {"hats": [0.3, 0.5], "wet": ["snare"], "kick": [0.0, 0.35]},
+      "Rust": {"hats": [0.5, 0.1], "kick": [0.35, 0.0], "hatsRes": 0.2, "wetFill": ["perc"]},
+      "Lullaby": {"hats": [0.1, 0.25, 0.05], "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Sleep": {"hats": [0.1, 0.7], "perc": [0.0, 0.5], "kick": [0.0, 0.5], "wet": ["snare", "perc"]}
+    }
+  },
  "drumSwing": [
   0,
   0,

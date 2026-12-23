@@ -4,6 +4,18 @@
   "source": "Cut & Paste - Forget It",
   "description": "The file's two patterns chained one bar each: octave pairs joined by slides, on the square-wave 303 of the pattern's instrument file over a swung TR-909 house beat with rimshots and a ride. Tempo and knob start values from the instrument file; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Intro": {"kick": [0.3, 0.0], "hats": 0.55},
+      "Rimshots": {"hats": [0.55, 0.4], "perc": [0.4, 0.2]},
+      "Line in": {"hats": [0.4, 0.2], "perc": [0.2, 0.0]},
+      "House": {"hats": [0.2, 0.0]},
+      "Rims only": {"wet": ["perc"], "hats": 0.45, "hatsRes": 0.35, "perc": [0.0, 0.3]},
+      "Ride": {"hats": [0.45, 0.0], "hatsRes": [0.35, 0.05], "perc": [0.3, 0.0], "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

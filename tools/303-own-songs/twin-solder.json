@@ -6,6 +6,23 @@
   "bpm": 134,
   "description": "Two TB-303s and a shuffled TR-909, nothing else. The low one, a saw, plays a sparse 16-step line in G with a held first note, a slide down from B flat and an accented jump to D. The high one, a square two octaves up, has its own 32-step line that plays in the low one's gaps and meets it on two steps. They take turns alone, answer each other, swap which one is open, and for sixteen bars the high one crowds onto the low one's beats and screams while the low one stays underneath. Both lines, the drums, the arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Tin": {"hats": 0.6, "hatsRes": 0.3, "kick": [0.35, 0.1]},
+      "Flux": {"hats": [0.6, 0.35], "hatsRes": [0.3, 0.15], "kick": [0.1, 0.0]},
+      "Second iron": {"hats": [0.35, 0.15], "hatsRes": [0.15, 0.05]},
+      "High alone": {"hats": 0.55, "hatsRes": 0.5, "wet": ["perc", "snare"]},
+      "Joint": {"hats": [0.15, 0.0], "wetFill": ["snare"]},
+      "Low alone": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare"], "kick": 0.4},
+      "Bridge": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05], "kick": 0.0, "wetFill": ["perc"]},
+      "Cold joint": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Weld": {"hats": 0.0, "hatsRes": 0.05},
+      "Apart": {"hats": [0.0, 0.3], "perc": 0.25, "wet": ["perc"]},
+      "Tail": {"hats": [0.3, 0.55], "wet": ["snare"]},
+      "Out": {"hats": [0.55, 0.7], "wet": ["snare", "perc"]}
+    }
+  },
   "drumSwing": [0, 0, 2, 1],
   "lines": [
     {

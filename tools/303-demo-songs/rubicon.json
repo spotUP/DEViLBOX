@@ -8,6 +8,16 @@
   "bpmEstimate": true,
   "description": "A ten-step line, so it shifts against the bar and comes round every five bars, over a pounding TR-909 with rimshots and tom fills, no hats until the march. The line runs unbroken from the first bar, quiet and shut at first; resonance and envelope tighten in the third part and the cutoff opens fully at the peak. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Line in": {"kick": [0.5, 0.0], "hats": [0.6, 0.4], "hatsRes": 0.3},
+      "March": {"hats": [0.4, 0.2], "hatsRes": [0.3, 0.15], "snare": [0.3, 0.0]},
+      "Tension": {"hats": [0.2, 0.5, 0.3, 0.6], "hatsRes": 0.55, "wet": ["snare"]},
+      "Peak": {"hats": [0.6, 0.0], "hatsRes": [0.55, 0.05], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.25, 0.6], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

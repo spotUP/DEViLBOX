@@ -6,6 +6,19 @@
   "bpm": 112,
   "description": "A D sharp octave figure with two F sharps near the end, played as electro: square-wave 303 over a syncopated TR-808 beat with snare on two and four, cowbell and cymbal; the accent knob does as much as the cutoff. Knob values and tempo are ours; levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Intro": {"kick": [0.35, 0.1]},
+      "Hats": {"kick": [0.1, 0.0], "hats": [0.55, 0.3]},
+      "Line in": {"hats": [0.3, 0.2]},
+      "Cowbell": {"hats": 0.2, "perc": [0.35, 0.0]},
+      "Bells only": {"wet": ["perc"], "hats": 0.45, "hatsRes": 0.3, "perc": 0.2},
+      "Funk": {"hats": [0.45, 0.1], "hatsRes": [0.3, 0.05], "perc": [0.2, 0.0]},
+      "Peak": {"hats": 0.0, "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.4], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

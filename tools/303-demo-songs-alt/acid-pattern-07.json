@@ -6,6 +6,20 @@
  "bpm": 132,
  "description": "An alternative version as Chicago acid: a leaping line around C with sliding accents and a high C at the end of the bar, on one 303 over a swung TR-808 with maracas, clave and cowbell, and nothing else. The 303 plays from the first bar; the resonance goes up in steps while the cutoff waits, the repeated C notes are punched out to leave the leaps, and after twelve dark bars the filter is torn fully open for eight. The few changed steps (rests, accents, one slide), the echo throws and all knob moves are ours, and so is the tempo. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Jack": {"hats": 0.5, "kick": [0.3, 0.0]},
+      "Clave": {"hats": [0.5, 0.35], "perc": [0.4, 0.15], "wet": ["perc"]},
+      "Work": {"hats": [0.35, 0.1, 0.2, 0.05], "hatsRes": 0.2},
+      "Drop": {"hats": 0.5, "hatsRes": 0.4, "wet": ["snare"]},
+      "Leap": {"hats": [0.2, 0.0], "hatsRes": [0.2, 0.05], "wetFill": ["perc"]},
+      "Dark": {"hats": [0.3, 0.5], "hatsRes": 0.4, "kick": 0.35, "wet": ["perc"]},
+      "Tear": {"hats": [0.5, 0.1], "hatsRes": [0.4, 0.1], "kick": [0.35, 0.0], "wetFill": ["snare"]},
+      "Work again": {"hats": [0.1, 0.0]},
+      "Gone": {"hats": 0.6, "wet": ["snare", "perc"]}
+    }
+  },
  "drumSwing": [
   0,
   0,

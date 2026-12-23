@@ -4,6 +4,18 @@
   "source": "The Prodigy - Claustrophobic String",
   "description": "An eight-step line, twice a bar, on one 303 over a TR-909 breakbeat instead of a four-on-the-floor: syncopated kick, snare with ghost notes, ride. The line loops so fast that resonance and accent are pushed hard and the cutoff is swept in long waves. Tempo from the pattern's instrument file; its knobs are all at the middle, so the sweeps are ours; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Hat": {"hats": [0.7, 0.5], "hatsRes": 0.5},
+      "Break and sting": {"hats": 0.5, "hatsRes": [0.5, 0.3], "snare": 0.3},
+      "Open": {"hats": [0.5, 0.1], "hatsRes": [0.3, 0.05], "snare": [0.3, 0.0]},
+      "Snare alone": {"wet": ["snare"], "snare": [0.0, 0.35], "hats": 0.6, "hatsRes": 0.5},
+      "Ride": {"hats": [0.6, 0.1], "snare": 0.0, "hatsRes": [0.5, 0.1]},
+      "Sting": {"hats": [0.1, 0.0], "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.6], "wet": ["snare", "perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

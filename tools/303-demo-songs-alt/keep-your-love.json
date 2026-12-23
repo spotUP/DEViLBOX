@@ -8,6 +8,18 @@
  "bpmEstimate": true,
  "description": "An alternative version in the Chicago manner: one 303 and a raw TR-909 with late hats, no other parts. The eight-step line, twice a bar, first plays only its three low notes; then the whole loop runs unchanged for long stretches while the filter breathes, the resonance rises against a closing cutoff, and the kick leaves once for four bars before the peak. The few changed steps (the low-note opening, phrase endings, accents, one octave E at the peak), the echo throws and all knob moves are ours. Tempo is an estimate. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Low": {"hats": 0.6, "hatsRes": 0.35, "kick": [0.4, 0.15]},
+      "Line": {"hats": [0.6, 0.3], "hatsRes": [0.35, 0.15], "kick": [0.15, 0.0]},
+      "Turn": {"hats": [0.3, 0.1, 0.25], "perc": [0.3, 0.0]},
+      "Hold": {"hats": [0.25, 0.0, 0.15, 0.0], "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Gap": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Peak": {"hats": 0.0, "wetFill": ["perc"]},
+      "Leave": {"hats": [0.0, 0.3, 0.65], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [0, 0, 1, 1],
  "lines": [
   {

@@ -8,6 +8,19 @@
   "bpmEstimate": true,
   "description": "The octave line as in the file, F then F sharp, on a sawtooth 303 over a TR-808 disco beat: four on the floor, open hat off the beat, clap on two and four, cowbell and conga, as the 1982 album's title promises. Knob values are ours, no source gives the record's; levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Intro": {"hats": 0.5, "kick": [0.3, 0.0]},
+      "Clap": {"hats": [0.5, 0.35], "wet": ["snare"]},
+      "Line in": {"hats": [0.35, 0.15]},
+      "Cowbell": {"hats": 0.15, "perc": [0.35, 0.05]},
+      "Percussion": {"wet": ["perc"], "hats": 0.45, "hatsRes": 0.3, "perc": [0.0, 0.3]},
+      "Congas": {"hats": [0.45, 0.1], "hatsRes": [0.3, 0.05], "perc": [0.3, 0.0]},
+      "Cowbell again": {"hats": [0.1, 0.0], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["perc"], "perc": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

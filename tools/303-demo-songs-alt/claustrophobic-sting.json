@@ -4,6 +4,20 @@
   "source": "The Prodigy - Claustrophobic String",
   "description": "Alternative version, short and boxed in. An eight-step line, twice a bar, that never gets out of its loop, so everything around it is knocked out of place: the 303 opens alone with a rimshot, the TR-909 breakbeat loses its snare for a bar while the kick counts in threes, the 303 stops for four bars before the peak, and the knobs snap from value to value instead of sweeping. Every fourth time round the loop sticks on its top note and the closing G sharp is held back; in two places half a loop is punched out, and once every four bars the loop comes one step late. A sub and a short hoover stab are the only other parts. The step changes and every knob move are ours. Tempo from the pattern's instrument file; its knobs are all at the middle; nothing was heard, nothing was measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Cell": {"hats": 0.7, "hatsRes": 0.55, "kick": [0.4, 0.2]},
+      "Walls": {"hats": [0.7, 0.45], "hatsRes": [0.55, 0.3], "kick": [0.2, 0.0]},
+      "Stuck": {"hats": [0.45, 0.6], "hatsRes": 0.5},
+      "Airlock": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Sting": {"hats": [0.4, 0.1], "hatsRes": [0.4, 0.1], "wetFill": ["snare"]},
+      "Blackout": {"hats": 0.7, "hatsRes": 0.65, "wet": ["snare"]},
+      "Crush": {"hats": [0.3, 0.05], "hatsRes": [0.3, 0.05], "wetFill": ["perc"]},
+      "Shrink": {"hats": [0.05, 0.45], "hatsRes": [0.3, 0.5], "wet": ["perc"]},
+      "Cell again": {"hats": 0.7, "hatsRes": 0.6, "wet": ["snare", "perc"]}
+    }
+  },
   "drumSwing": [
     0,
     1,

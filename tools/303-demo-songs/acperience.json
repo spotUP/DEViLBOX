@@ -7,6 +7,21 @@
   "bpm": 133,
   "description": "One of the record's three 303 lines, through an overdrive, over a TR-909 with shuffled hats and rolling snares. A long slow build: the cutoff takes 48 bars to open, falls in the break, and a four-bar snare roll leads to the peak. Tempo 133 from the research file; the drive amount is an estimate. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Kick": {"kick": [0.35, 0.0]},
+      "Hats": {"hats": [0.65, 0.45], "hatsRes": 0.3},
+      "Closed": {"hats": 0.45, "hatsRes": [0.3, 0.2]},
+      "Groove": {"hats": [0.45, 0.15], "hatsRes": [0.2, 0.05]},
+      "Snares": {"hats": [0.15, 0.0], "snare": [0.3, 0.0]},
+      "Break": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Snare roll": {"hats": [0.55, 0.1], "hatsRes": [0.5, 0.1], "snare": [0.4, 0.0], "wet": ["snare"]},
+      "Peak": {"hats": 0.0, "hatsRes": 0.05},
+      "After": {"hats": [0.0, 0.2], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.2, 0.6], "wet": ["snare"], "kick": [0.0, 0.3]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

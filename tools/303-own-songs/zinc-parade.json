@@ -6,6 +6,21 @@
   "bpm": 122,
   "description": "Jacking Chicago-style acid: one TB-303 over a TR-808 and nothing else. The line is a low A that keeps popping up an octave and ends on an accented D sharp, the one wrong note, which falls back into the root. The 303 is played by hand: it starts dark, the resonance and the envelope move before the cutoff does, the kick leaves for eight bars while the filter closes and the resonance climbs, and the scream is kept for eight bars near the end. Line, drums, arrangement and every knob move are DEViLBOX originals. Nothing was measured or heard while composing.",
   "kit": "TR808",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Box": {"hats": 0.5, "kick": [0.3, 0.0]},
+      "Hats": {"hats": [0.7, 0.35], "hatsRes": [0.45, 0.2]},
+      "Clap": {"hats": [0.35, 0.15], "hatsRes": [0.2, 0.05], "wet": ["snare"]},
+      "Bell": {"hats": [0.15, 0.3, 0.1], "perc": [0.35, 0.05]},
+      "No kick": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Return": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Squeal": {"hats": 0.5, "hatsRes": 0.6, "wet": ["perc"]},
+      "Jack": {"hats": 0.0, "hatsRes": 0.05, "wetFill": ["perc"]},
+      "Strip": {"hats": [0.0, 0.45], "wet": ["perc", "snare"]},
+      "Out": {"hats": [0.45, 0.7], "wet": ["snare", "perc"]}
+    }
+  },
   "drumSwing": [0, 0, 1, 1],
   "lines": [
     {

@@ -6,6 +6,20 @@
  "bpm": 138,
  "description": "An alternative version for two 303s. The line is a question and an answer in one bar: a sparse F pedal, then a sliding climb of two octaves. Here the answer comes first: a second 303, made from the file's own climb an octave up with the pedal taken out, opens the song alone over hats. The first 303 then plays the whole line dark under the kick; in the trade it gives up the climb every second bar and the high 303 takes it; later the high one climbs in every bar above it. The kick leaves for four bars, the hats leave for eight while the filter closes and the resonance rises, and the first 303 screams alone for a few bars. No other parts: two 303s and a shuffled TR-909. The step changes, the second 303 and all knob moves are ours; so are tempo and knob values. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Answer first": {"hats": 0.55, "hatsRes": 0.3, "kick": [0.3, 0.0]},
+      "Question": {"hats": [0.55, 0.3], "hatsRes": [0.3, 0.15]},
+      "Trade": {"hats": [0.3, 0.1], "wetFill": ["snare"]},
+      "Drop": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Both": {"hats": [0.3, 0.1], "hatsRes": [0.3, 0.05]},
+      "Above": {"hats": [0.1, 0.0], "wetFill": ["perc"]},
+      "Bare": {"hats": 0.5, "hatsRes": 0.5, "wet": ["perc"], "perc": 0.3},
+      "Climb": {"hats": [0.5, 0.0], "hatsRes": [0.5, 0.05], "perc": [0.3, 0.0], "wetFill": ["snare"]},
+      "Out": {"hats": [0.0, 0.55], "wet": ["snare", "perc"]}
+    }
+  },
  "drumSwing": [0, 0, 1, 1],
  "lines": [
   {

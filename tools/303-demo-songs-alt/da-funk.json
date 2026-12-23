@@ -7,6 +7,18 @@
   "bpm": 111,
   "description": "An alternative version: the 303 bassline (saw) through a distortion pedal with a swung TR-909 and nothing else. The line is there from the first bar with its top note held back; the filter stays half shut under the pedal while the envelope talks in bursts, the kick leaves once for four bars, and the filter is fully open for about six bars only. The few changed steps (rests, accents, one octave G) and all knob moves are ours. Tempo 111 and the pedal are from the research file, the drive amount is an estimate. Nothing was heard, knob values and drum levels are not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Kick": {"kick": [0.45, 0.0], "snare": 0.3},
+      "Strut": {"hats": [0.5, 0.25], "hatsRes": 0.3, "snare": [0.3, 0.0]},
+      "Pedal": {"hats": [0.25, 0.1, 0.2, 0.05], "hatsRes": 0.2},
+      "Drop": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Scream": {"hats": [0.3, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Ride": {"hats": [0.0, 0.1], "wetFill": ["perc"]},
+      "Out": {"hats": [0.1, 0.55], "wet": ["perc", "snare"]}
+    }
+  },
   "drumSwing": [0, 0, 1, 1],
   "lines": [
     {

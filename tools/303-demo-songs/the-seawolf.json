@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "Sixteen even notes with no accent and no slide in the file, two of them far above the rest like a sonar ping, on one 303 over a Detroit-style TR-909: shuffled closed hats, clap with a ghost snare, toms and a ride. With no accents to shape it, the line is phrased by slow resonance and cutoff waves, like the record's rising and sinking filter. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Kick": {"kick": [0.6, 0.4]},
+      "Shuffle": {"kick": [0.4, 0.3], "hats": 0.7, "hatsRes": 0.4},
+      "Submerged": {"kick": [0.3, 0.1], "hats": [0.7, 0.5], "hatsRes": 0.4},
+      "Detroit": {"kick": [0.1, 0.0], "hats": [0.5, 0.2], "hatsRes": [0.4, 0.1]},
+      "Deep": {"hats": [0.2, 0.4], "kick": [0.0, 0.3], "wet": ["perc"]},
+      "Under": {"hats": 0.65, "hatsRes": 0.55, "kick": 0.5, "wet": ["snare", "perc"]},
+      "Surfacing": {"hats": [0.65, 0.05], "hatsRes": [0.55, 0.05], "kick": [0.5, 0.0], "wetFill": ["snare"]},
+      "Seawolf": {"hats": 0.0},
+      "Outro": {"hats": [0.0, 0.7], "kick": [0.0, 0.55], "wet": ["snare", "perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

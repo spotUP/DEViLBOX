@@ -7,6 +7,17 @@
   "bpm": 111,
   "description": "The 303 bassline (saw) through a distortion pedal over a slow TR-909 funk beat with a syncopated kick. The cutoff opens through the first half, closes in the hat break and opens again; resonance and accent rise at the peak. Tempo 111 and the pedal are from the research file, the drive amount is an estimate. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Intro beat": {"hats": 0.5, "snare": 0.3},
+      "Bassline closed": {"hats": [0.5, 0.3], "snare": [0.3, 0.1], "hatsRes": 0.25},
+      "Main": {"hats": [0.3, 0.05], "snare": 0.0, "hatsRes": 0.05},
+      "Hat break": {"hats": [0.1, 0.5, 0.2, 0.6], "hatsRes": 0.55, "wet": ["perc"]},
+      "Peak": {"hats": [0.6, 0.0], "hatsRes": [0.55, 0.05], "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.45], "wet": ["snare", "perc"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

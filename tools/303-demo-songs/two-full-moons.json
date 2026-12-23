@@ -8,6 +8,21 @@
   "bpmEstimate": true,
   "description": "A line on E across three octaves with slides into tied notes, on one 303 over a trance TR-909: off-beat open hat, clap only once the line is open, and a sixteen-bar breakdown without kick where the decay is long and the filter nearly shut, before a snare roll brings the peak. The sweeps are the longest of the set, as the style asks. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Kick": {"kick": [0.6, 0.35]},
+      "Off-beat": {"kick": [0.35, 0.25], "hats": 0.6, "hatsRes": 0.35},
+      "Line under water": {"kick": [0.25, 0.0], "hats": [0.6, 0.45], "hatsRes": 0.35},
+      "Gallop": {"hats": [0.45, 0.2], "hatsRes": [0.35, 0.1]},
+      "Trance": {"hats": [0.2, 0.0], "hatsRes": 0.05},
+      "Breakdown": {"hats": [0.3, 0.6], "hatsRes": 0.55, "wet": ["snare", "perc"]},
+      "Roll": {"hats": [0.6, 0.1], "hatsRes": [0.55, 0.1], "snare": [0.5, 0.0], "wet": ["snare"]},
+      "Two full moons": {"hats": 0.0, "hatsRes": 0.05},
+      "And a trout": {"hats": [0.0, 0.2], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.2, 0.6], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

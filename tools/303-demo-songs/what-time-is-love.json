@@ -8,6 +8,19 @@
   "bpmEstimate": true,
   "description": "The three-note riff on one 303 over a bare TR-808, as spare as the 1988 Pure Trance original: kick, clap, a hat that only arrives late, and a cymbal for the peaks. The riff starts as a dull thud and is opened very slowly, sixteen bars at a time. The record played it on an Oberheim OB-8, not a 303. Knob values are ours, no source gives them; nothing was heard, levels not measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Kick": {"kick": [0.45, 0.15]},
+      "Riff in the dark": {"kick": [0.15, 0.0], "hats": [0.6, 0.45], "hatsRes": 0.3},
+      "Clap": {"hats": [0.45, 0.3], "wet": ["snare"]},
+      "Open hat": {"hats": [0.3, 0.05], "hatsRes": [0.3, 0.05]},
+      "Riff alone": {"hats": 0.5, "hatsRes": 0.45, "wet": ["perc", "snare"]},
+      "What time": {"hats": [0.5, 0.1], "hatsRes": [0.45, 0.05], "wetFill": ["snare"]},
+      "Is love": {"hats": 0.0, "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.55], "wet": ["snare", "perc"], "kick": [0.0, 0.3]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

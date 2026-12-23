@@ -14,10 +14,11 @@ import { td3StepsToTrackerCells } from '@/midi/sysex/TD3PatternTranslator';
 import { xmNoteToString } from '@/lib/xmConversions';
 import { cellHasTd3Flag } from '@engine/td3Step';
 import { savedSongToApply } from '../savedSong';
+import { DRUM_CURVE, expectFatDrums } from './demo303Drums';
 
 interface Voice { line: number; vary?: string; transpose?: number }
 interface Spec {
-  name: string; source?: string; own: boolean; bpm?: number; kit: string;
+  name: string; source?: string; own: boolean; bpm?: number; kit: string; drums?: { character: string };
   parts: unknown[];
   lines: Array<{ source?: string; sheet?: string; variations?: Record<string, { repeat: number; steps: Record<string, string> }> }>;
   drumSwing?: number[];
@@ -59,6 +60,7 @@ describe.each(specs)('303 demo song $name', (spec) => {
     expect(song.extras!.masterEffects).toEqual([]);
     expect(song.instruments.slice(0, lines.length + 1).map((i) => i.synthType)).toEqual([...lines.map(() => 'TB303'), spec.kit]);
     expect(spec.parts.length).toBeLessThanOrEqual(3);
+    expectFatDrums(song, spec, lines.length);
 
     let steps = 0;
     let changed = 0;
@@ -95,7 +97,7 @@ describe.each(specs)('303 demo song $name', (spec) => {
     // The tune stays the tune: at most a quarter of what the 303s play is ours.
     expect(changed / steps).toBeLessThanOrEqual(0.25);
 
-    for (const curve of song.extras!.automation as AutomationCurve[]) {
+    for (const curve of (song.extras!.automation as AutomationCurve[]).filter((c) => !DRUM_CURVE.test(c.parameter))) {
       expect(curve.parameter).toMatch(/^tb303\.(cutoff|resonance|envMod|decay|accent|volume|delayMix)$/);
       expect(curve.channelIndex).toBeLessThan(lines.length);
       const at = curve.points.map((point) => point.row);

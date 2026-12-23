@@ -8,6 +8,20 @@
  "bpmEstimate": true,
  "description": "An alternative version, as fast hypnotic acid: one 303 and a TR-909, no other parts. The one-note line hammers its accents from the first bar with the octave ping as the only event, and the filter decides how far that ping sticks out; the kick leaves twice, and the filter is fully open for eight bars only. For twelve bars a second 303 plays the same file's steps an octave up, cut down to the chatter at the bar's end, while the first leaves those steps out. The step changes, the second 303 and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Hammer": {"kick": [0.4, 0.0], "hats": 0.65},
+      "Roll": {"hats": [0.65, 0.3], "hatsRes": [0.4, 0.15]},
+      "Off": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare"]},
+      "Drive": {"hats": [0.3, 0.05, 0.2, 0.0], "hatsRes": [0.3, 0.05]},
+      "Two": {"hats": [0.0, 0.2], "perc": 0.25, "wet": ["perc"]},
+      "Cut": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Scream": {"hats": 0.0, "hatsRes": 0.05, "wetFill": ["perc"]},
+      "After": {"hats": [0.0, 0.2, 0.0], "wetFill": ["snare"]},
+      "Out": {"hats": [0.0, 0.6], "wet": ["perc", "snare"], "kick": [0.0, 0.4]}
+    }
+  },
  "drumSwing": [
   0,
   0,

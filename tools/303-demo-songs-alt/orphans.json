@@ -8,6 +8,21 @@
   "bpmEstimate": true,
   "description": "An alternative version as experimental acid: short, uneven sections over a skittering, late-clapped TR-808. The eight-step line first plays with every second half missing, and the filter is played in steps and sudden jumps, not sweeps. For eight bars a second 303, made from the file's first step and its odd B an octave down, takes the B away from the first; twice the line drops an octave for four bars. A drum-synth hit marks the busy part and the peak. The removed steps, three changed accents and slides, the second 303, the echo throw and all knob moves are ours. Tempo is an estimate. Nothing was measured or heard.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Skitter": {"hats": [0.5, 0.35], "hatsRes": 0.3},
+      "Half": {"hats": [0.35, 0.5], "kick": [0.3, 0.0]},
+      "Line": {"hats": [0.5, 0.15], "hatsRes": [0.3, 0.05]},
+      "Stop": {"hats": 0.6, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Two": {"hats": [0.3, 0.1], "wetFill": ["snare"]},
+      "Busy": {"hats": [0.1, 0.0, 0.15, 0.0], "wetFill": ["perc"]},
+      "Hole": {"hats": 0.65, "hatsRes": 0.55, "wet": ["snare"]},
+      "Peak": {"hats": 0.0, "hatsRes": 0.05},
+      "Low": {"hats": [0.0, 0.4], "kick": [0.0, 0.4], "wet": ["perc"]},
+      "Out": {"hats": [0.4, 0.65], "wet": ["snare", "perc"]}
+    }
+  },
   "drumSwing": [0, 1, 0, 2],
   "lines": [
     {

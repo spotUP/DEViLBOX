@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "Alternative version, deep and slow. Sixteen even notes with no accent and no slide in the file, two of them far above the rest like a sonar ping, over a Detroit-style TR-909 with shuffled hats. The 303 starts with the kick, almost shut, and stays under water for most of the song: cutoff, resonance, envelope and decay move one at a time, with long still stretches, and the echo is thrown only on the ping at a phrase's end. In the breakdown the low G leaves the line with the kick. Later a second 303 answers an octave higher in a three-bar cycle, made only from the file's own steps with most of them taken out; the first 303 surfaces alone at the peak, with accents and one slide into the ping. The step changes, the second 303 and every knob move are ours; nothing was heard, nothing was measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Dive": {"kick": [0.65, 0.4], "hats": 0.7, "hatsRes": 0.4},
+      "Pressure": {"kick": [0.4, 0.15], "hats": [0.7, 0.5], "hatsRes": 0.4},
+      "Sonar": {"kick": [0.15, 0.0], "hats": [0.5, 0.3], "hatsRes": [0.4, 0.2], "wet": ["perc"]},
+      "Silent running": {"hats": 0.7, "hatsRes": 0.6, "kick": 0.5, "wet": ["snare", "perc"]},
+      "Deep": {"hats": [0.3, 0.15, 0.25, 0.1], "kick": [0.2, 0.0], "hatsRes": 0.2},
+      "Two wolves": {"hats": [0.1, 0.0], "hatsRes": 0.05, "wetFill": ["perc"]},
+      "Surface": {"hats": [0.0, 0.15], "wetFill": ["snare"]},
+      "Sinking": {"hats": [0.15, 0.5], "kick": [0.0, 0.4], "wet": ["perc"]},
+      "Dark": {"hats": [0.5, 0.75], "kick": [0.4, 0.65], "wet": ["snare", "perc"]}
+    }
+  },
   "drumSwing": [
     0,
     0,

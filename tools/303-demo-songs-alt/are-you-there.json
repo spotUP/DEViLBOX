@@ -4,6 +4,20 @@
  "source": "Josh Wink - Are You There",
  "description": "An alternative version in an acid trance shape: the ten-step square-wave line with its slides, which drifts against the bar and meets it again every five bars, over a swung TR-909 house beat, with no other instrument. The knob moves follow the line's five-bar turn while the drums count in fours. For twelve bars a second 303 plays only the line's octave drop, an octave down, in the holes the first one leaves. The filter is fully open with high resonance only for five bars near the end. The few changed steps (accents, rests, one octave C), the second 303, which is made from the file's own steps, the echo throws and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Slip": {"hats": 0.6, "hatsRes": 0.3, "snare": [0.3, 0.0]},
+      "Floor": {"hats": [0.6, 0.35], "hatsRes": 0.3, "kick": [0.3, 0.0]},
+      "Swing": {"hats": [0.35, 0.1], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Drift": {"hats": 0.4, "hatsRes": 0.4, "wet": ["perc", "snare"]},
+      "Low": {"hats": [0.4, 0.2], "kick": [0.3, 0.1]},
+      "Climb": {"hats": [0.2, 0.5, 0.1], "hatsRes": 0.5, "kick": 0.0},
+      "Hold": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "There": {"hats": [0.1, 0.0], "hatsRes": 0.05, "wetFill": ["perc"]},
+      "Out": {"hats": [0.0, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [
   0,
   0,

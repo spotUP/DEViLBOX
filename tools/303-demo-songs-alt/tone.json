@@ -4,6 +4,18 @@
  "source": "Emmanuel Top - Tone",
  "description": "An alternative version: hypnotic acid for two 303s and a TR-909, no other parts. The three-step octave figure runs against the four-beat kick with the resonance high and the filter nearly shut. At first only the octave is accented; then every step is, as in the file, and thirty-two bars move almost nothing. A second 303, the file's octave notes alone an octave higher with a long decay and its own echo, rings over the line twice. The kick leaves once, for eight bars, before the only full opening. The changed steps (removed accents at the start, a phrase ending, rests in the break, the thinned second 303), the echo and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Tone": {"hats": 0.65, "hatsRes": 0.35, "kick": [0.45, 0.15]},
+      "Drift": {"hats": [0.65, 0.35, 0.5, 0.3], "hatsRes": 0.35, "kick": [0.15, 0.0]},
+      "Ping": {"hats": [0.3, 0.15], "perc": [0.3, 0.0], "wet": ["perc"]},
+      "Alone": {"hats": 0.55, "hatsRes": 0.5, "wet": ["snare", "perc"]},
+      "Open": {"hats": [0.15, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["snare"]},
+      "Ring": {"hats": [0.0, 0.25], "wet": ["perc"]},
+      "Close": {"hats": [0.25, 0.7], "wet": ["snare", "perc"], "kick": [0.0, 0.45]}
+    }
+  },
  "drumSwing": [0, 0, 1, 0],
  "lines": [
   {

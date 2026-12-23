@@ -4,6 +4,20 @@
   "source": "Fatboy Slim - Everybody Needs A 303",
   "description": "An alternative version: the all-accent line over a TR-909 breakbeat, no four-on-the-floor, with two 303s and nothing else. Every step of the line is accented, so the accent knob is played like a fader. Twice the line is split between two 303s: one keeps the low D sharp pedal, dark and short, the other takes the climbing upper notes with its own filter and echo throws; between the two splits one 303 plays the whole line open for eight bars. The second 303 is made from the file's own steps. The split, the few other changed steps and all knob moves are ours. Nothing was heard, knob values and drum levels are not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Break": {"snare": [0.3, 0.1], "hats": 0.45},
+      "Pedal": {"hats": [0.45, 0.3], "hatsRes": 0.3, "snare": 0.0},
+      "Lift": {"hats": [0.3, 0.1], "hatsRes": [0.3, 0.05]},
+      "Split": {"hats": 0.4, "hatsRes": 0.4, "wet": ["perc"], "perc": 0.3},
+      "Together": {"hats": [0.2, 0.0], "perc": 0.0, "wetFill": ["snare"]},
+      "Hold": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare", "perc"]},
+      "Peak": {"hats": 0.0, "hatsRes": 0.05},
+      "Split open": {"hats": [0.0, 0.3, 0.0], "wetFill": ["perc"]},
+      "Out": {"hats": [0.0, 0.3, 0.65], "wet": ["perc", "snare"]}
+    }
+  },
   "drumSwing": [0, 0, 1, 0],
   "lines": [
     {

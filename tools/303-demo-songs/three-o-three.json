@@ -4,6 +4,19 @@
   "source": "Publlic Energy - Three O Three",
   "description": "A sparse line, a low accented slide and a rising run at the end of each bar, on one 303 over a TR-909 with off-beat open hats and a ride at the peak. The space in the line is left open; the cutoff and resonance climb so the last four notes scream by the peak. Tempo from the pattern's instrument file; its knobs are all at the middle, so the sweeps are ours; nothing was heard, levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "london909",
+    "moves": {
+      "Intro kick": {"kick": [0.35, 0.0]},
+      "Hats in": {"hats": [0.6, 0.3], "hatsRes": 0.3},
+      "Line enters": {"hats": [0.3, 0.2], "hatsRes": [0.3, 0.15]},
+      "Main": {"hats": [0.2, 0.0], "hatsRes": 0.05},
+      "Break": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Climb": {"hats": [0.5, 0.0], "hatsRes": [0.45, 0.05], "wetFill": ["perc"]},
+      "Peak": {"hats": 0.0, "wetFill": ["snare"]},
+      "Outro": {"hats": [0.0, 0.5], "wet": ["snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

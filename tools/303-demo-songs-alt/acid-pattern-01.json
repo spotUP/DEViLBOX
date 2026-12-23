@@ -6,6 +6,19 @@
  "bpm": 122,
  "description": "An alternative version: a Chicago jack track for one sawtooth 303 and a swung TR-808 with clave, conga and cowbell, no other parts. The two-note D and F line starts as a short stutter; over the song the decay, not the cutoff, does most of the playing and stretches the tied accented F notes into long moans at the peak, then snaps them short again. The kick leaves once, for four bars. The few changed steps (phrase endings with an octave D or F sliding back into the line, accents, two rests), the echo throws and all knob moves are ours, and so is the tempo. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR808",
+  "drums": {
+    "character": "dubby",
+    "moves": {
+      "Box": {"hats": 0.5, "kick": [0.3, 0.0]},
+      "Stutter": {"hats": [0.5, 0.3, 0.45], "hatsRes": 0.3},
+      "Jack": {"hats": [0.45, 0.1], "hatsRes": [0.3, 0.05]},
+      "Clap": {"wet": ["snare"], "hats": 0.4},
+      "Moan": {"hats": [0.4, 0.2, 0.35], "hatsRes": 0.3, "wet": ["perc"]},
+      "Jack again": {"hats": [0.35, 0.0], "hatsRes": [0.3, 0.05], "wetFill": ["perc"]},
+      "Thin": {"hats": [0.2, 0.5], "hatsRes": 0.4, "perc": 0.3},
+      "Out": {"hats": [0.5, 0.7], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [0, 0, 2, 1],
  "lines": [
   {

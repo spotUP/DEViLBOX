@@ -8,6 +8,21 @@
   "bpmEstimate": true,
   "description": "Alternative version. The two bass figures of the song as two 303s, the first on a sawtooth, the second on a square wave, over a lightly swung TR-808. The first figure starts as half a bar with its own echo in the gap; later the second 303 fills that gap, half a bar each, and for 16 bars both play whole, the second an octave up and off the downbeats. The first 303 takes the peak alone; then they trade again with the halves swapped. The record played this on a Roland SH-101, not a 303. The halved bars, the few changed notes at the peak and every knob move are ours; no source gives knob values, and nothing was measured.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Half a figure": {"hats": 0.55, "perc": 0.4, "wet": ["perc"]},
+      "Whole figure": {"hats": [0.55, 0.4], "perc": [0.4, 0.2]},
+      "Answer": {"hats": [0.4, 0.2], "hatsRes": 0.25, "perc": [0.2, 0.0]},
+      "Second figure": {"hats": [0.2, 0.35, 0.15], "wetFill": ["snare"]},
+      "Float": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Together": {"hats": [0.3, 0.05], "hatsRes": [0.3, 0.05]},
+      "Drop": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare"]},
+      "Peak": {"hats": 0.0, "wetFill": ["perc"]},
+      "Trade again": {"hats": [0.0, 0.2, 0.0], "wetFill": ["snare"]},
+      "Out": {"hats": [0.0, 0.55], "wet": ["perc", "snare"]}
+    }
+  },
   "drumSwing": [0, 0, 1, 1],
   "lines": [
     {

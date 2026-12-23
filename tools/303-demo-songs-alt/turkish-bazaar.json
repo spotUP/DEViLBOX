@@ -8,6 +8,19 @@
  "bpmEstimate": true,
  "description": "An alternative version: only one 303 and a TR-909. The one-note line with its semitone step and octave slide, with the delay and reverb of the pattern's instrument file, starts alone and nearly shut with the resonance already high, so it pings; a forty-bar stretch moves almost nothing, the kick leaves twice, and the filter opens fully only for eight bars near the end. The few changed steps (accents, rests, one octave), the echo throws and all knob moves are ours. Nothing was measured: knob values and drum levels are unheard.",
  "kit": "TR909",
+  "drums": {
+    "character": "distorted",
+    "moves": {
+      "Alone": {"hats": 0.6, "hatsRes": 0.4},
+      "Kick": {"hats": [0.6, 0.4], "hatsRes": [0.4, 0.25], "kick": [0.4, 0.0]},
+      "Trance": {"hats": [0.4, 0.1, 0.25, 0.05], "hatsRes": [0.25, 0.05], "perc": [0.3, 0.0]},
+      "Hang": {"hats": 0.6, "hatsRes": 0.55, "wet": ["perc", "snare"]},
+      "Push": {"hats": [0.3, 0.05], "hatsRes": [0.3, 0.05]},
+      "Gap": {"hats": 0.65, "hatsRes": 0.6, "wet": ["snare"]},
+      "Peak": {"hats": 0.0, "wetFill": ["perc", "snare"]},
+      "Out": {"hats": [0.0, 0.3, 0.6], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [
   0,
   0,

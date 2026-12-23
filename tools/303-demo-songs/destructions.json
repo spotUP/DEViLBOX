@@ -8,6 +8,20 @@
   "bpmEstimate": true,
   "description": "The eight-step line over a trance arrangement on the TR-909: off-beat open hats, a breakdown with no drums at all while the filter closes and the decay lengthens, an eight-bar snare build, then the peak with ride. Knob values and drum levels are ours and not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Kick": {"kick": [0.55, 0.25]},
+      "Off-beat": {"kick": [0.25, 0.0], "hats": 0.5, "hatsRes": 0.3},
+      "Line in": {"hats": [0.5, 0.3], "hatsRes": 0.3},
+      "Trance": {"hats": [0.3, 0.05], "hatsRes": [0.3, 0.05]},
+      "Breakdown": {"hats": 0.6, "hatsRes": 0.55, "wet": ["snare", "perc"], "kick": 0.45},
+      "Build": {"hats": [0.6, 0.05], "hatsRes": [0.55, 0.1], "kick": [0.45, 0.0], "wet": ["snare"]},
+      "Peak": {"hats": 0.0, "hatsRes": 0.05},
+      "Drive": {"hats": [0.0, 0.2, 0.0], "wetFill": ["perc"]},
+      "Outro": {"hats": [0.0, 0.55], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

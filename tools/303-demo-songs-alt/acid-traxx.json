@@ -7,6 +7,20 @@
   "bpm": 120,
   "description": "Alternative version. The eight-step line, twice a bar, on a stock 303 over a TR-808 and nothing else: a long Chicago knob ride in which the loop stays put and the resonance climbs against a filter that stays low, with one short stretch without the kick and one four-bar scream. The step changes (two rests in the stretch without kick, a slide at phrase ends, one octave note at the peak) and every knob move are ours; nothing was measured and no source gives the record's knob values.",
   "kit": "TR808",
+  "drums": {
+    "character": "chicago808",
+    "moves": {
+      "Kick and maracas": {"hats": [0.5, 0.3], "kick": [0.3, 0.0]},
+      "Dark": {"hats": [0.3, 0.45, 0.25], "hatsRes": 0.25},
+      "Clap": {"hats": [0.25, 0.1], "hatsRes": [0.25, 0.05], "wetFill": ["snare"]},
+      "Squelch": {"hats": [0.1, 0.3, 0.05, 0.25], "perc": [0.4, 0.1]},
+      "No kick": {"hats": 0.5, "hatsRes": 0.4, "wet": ["perc", "snare"], "snare": 0.3},
+      "Jack": {"hats": [0.5, 0.0], "hatsRes": [0.4, 0.05], "snare": [0.3, 0.0], "wetFill": ["perc"]},
+      "Scream": {"hats": 0.0, "wet": ["snare"]},
+      "Wind down": {"hats": [0.0, 0.4], "perc": [0.0, 0.4], "wet": ["perc"]},
+      "Kick out": {"kick": [0.0, 0.5]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303",

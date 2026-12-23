@@ -6,6 +6,19 @@
   "bpm": 128,
   "description": "A B line that keeps jumping up to a high A, played as Detroit-style techno: sawtooth 303 over a TR-909 with shuffling closed hats, a tom figure and the ride from the middle on; resonance and decay move against each other. Knob values and tempo are ours; levels not measured.",
   "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Intro": {"hats": 0.55, "kick": [0.3, 0.0]},
+      "Toms": {"perc": [0.45, 0.1], "hats": [0.55, 0.4]},
+      "Line in": {"hats": [0.4, 0.2], "hatsRes": 0.2},
+      "Detroit": {"hats": [0.2, 0.05]},
+      "Toms only": {"wet": ["perc"], "perc": [0.1, 0.4, 0.1], "hats": 0.5, "hatsRes": 0.4},
+      "Ride": {"hats": [0.5, 0.0], "hatsRes": [0.4, 0.05], "wetFill": ["perc"]},
+      "Ride on": {"hats": 0.0},
+      "Outro": {"hats": [0.0, 0.5], "perc": [0.0, 0.45], "wet": ["perc", "snare"]}
+    }
+  },
   "lines": [
     {
       "name": "TB-303"

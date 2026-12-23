@@ -6,6 +6,19 @@
  "bpm": 126,
  "description": "An alternative version, as hypnotic minimal acid: two 303s and a bare TR-909, no other parts. The low C and A sharp drone on a square wave starts alone and held; for thirty-two bars almost nothing changes but small last-beat openings, one step of resonance and a shorter decay. With the kick out the cutoff rocks slowly over the held notes. Then a second 303 plays the same file's three fast notes two octaves up, short, while the drone leaves them out, and for eight bars the resonance whistles over a slowly moving cutoff. The step changes, the second 303 and all knob moves are ours. Knob values and tempo are ours; nothing was heard, levels not measured.",
  "kit": "TR909",
+  "drums": {
+    "character": "warehouse",
+    "moves": {
+      "Drone": {"hats": 0.65, "hatsRes": 0.35, "kick": [0.4, 0.15]},
+      "Tick": {"hats": [0.65, 0.3, 0.45, 0.15], "hatsRes": [0.35, 0.1], "kick": [0.15, 0.0]},
+      "Bare": {"hats": 0.5, "hatsRes": 0.45, "wet": ["snare", "perc"]},
+      "Knock": {"hats": [0.5, 0.2], "hatsRes": [0.45, 0.2], "perc": [0.4, 0.0], "wet": ["perc"]},
+      "Two": {"hats": [0.2, 0.0], "hatsRes": 0.05, "wetFill": ["snare"]},
+      "Whistle": {"hats": [0.0, 0.15, 0.0], "wetFill": ["perc"]},
+      "Settle": {"hats": [0.0, 0.3], "perc": 0.2},
+      "Out": {"hats": [0.3, 0.65], "wet": ["perc", "snare"]}
+    }
+  },
  "drumSwing": [
   0,
   0,
