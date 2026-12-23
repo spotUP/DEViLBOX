@@ -51,7 +51,7 @@ function mameRegs(tap: string, frames: number, dir: string): number[][] {
   const log = path.join(dir, 'ay.log'), lua = path.join(dir, 'ay.lua');
   writeFileSync(lua, LUA(log, frames));
   try {
-    execFileSync('nice', ['-n', '19', 'mame', 'spec128', '-rompath', path.join(homedir(), 'mame/roms'), '-cassette', tap, '-video', 'none', '-sound', 'none',
+    execFileSync('nice', ['-n', '19', 'mame', 'spec128', '-rompath', path.join(homedir(), 'mame/roms'), '-cfg_directory', dir, '-nvram_directory', dir, '-cassette', tap, '-video', 'none', '-sound', 'none',
       '-nothrottle', '-skip_gameinfo', '-seconds_to_run', '600', '-autoboot_script', lua], { timeout: 600000, stdio: 'ignore' });
   } catch { /* a script-ended run's exit code is not trusted; the log decides */ }
   if (!existsSync(log)) return [];

@@ -514,3 +514,27 @@ Open decision: which Furnace the export follows. The app's own engine is dev258.
   - Byte-Sized Bop VRC7, 9,615 frames: pitch 104 on channels 1-4 (first 3279), note on/off 0/0/2/6. Not traced.
   - smashtv VRC6, 10,817 frames: pitch 0; volume 748 on pulse 1 (first frame 5) and 7,577 on the saw. Not traced; the saw has 16 volume steps against 64.
   - oby1_ingame VRC6, 11,501 frames, lag -2 (on/off, pitch, wrong, volume, tone): 1900/1001/0/1179/1444, 15/3155/1898/2972/3619, 12/6061/5131/7965/0. Not traced.
+
+## rom22 (2026-12-23, uncommitted): ZX Spectrum PT3, Vectrex, AdLib plan
+
+**ZX Spectrum PT3** (`src/lib/export/zx/pt3Song.ts`, against `tools/zx-pt3-check.ts`: 1,500 frames in MAME, reference is the headless Furnace dev258 build in third-party). 8 of 10 songs pass, 2 fail; no song got worse. Three converter faults, all heard in Vectrex_Torture channel 1 (off-pitch frames 296 -> 59 -> 34 of 1,434):
+1. Songs older than format 237 with linearPitch 1 were converted with the partial pitch model of Furnace 0.6.8.3. dev258 (`fur.cpp` 2453-2457), which the app and the reference use, loads them as full linear pitch. This follows the owner's choice of dev258 for the NES export (ROM-NES-REFERENCE); played in Furnace 0.6.8.3 such a song sounds different from the export.
+2. An EC, FC or E7 cut ended the running 00 arpeggio. In Furnace the key stays on after a timed cut, so the arpeggio runs on (`playback.cpp` 2558-2600).
+3. A note without its own 03 during a running 03, E1 or E2 started at its own pitch. In Furnace it only moves the target (`playback.cpp` 1680-1697).
+
+Still failing:
+- Vectrex_Torture: pitch is now inside the limit (34 of 1,434, 2.4%). It fails on the envelope period: 21 of 112 frames on channel 1 and 34 of 607 on channel 2. The periods are 22 to 54, so one register step is 30 to 78 cents, and the check allows 35. 12 of those frames already hold the nearest register. In order 6 the reference is one step above the auto-envelope formula of `ay.cpp` 644-648; the cause was not found. The check was not loosened.
+- Drifting in Colour: unchanged (168, 10 and 195 frames off pitch, envelope 193 of 1,180). The tape is near the 16 KB module limit, so the converter drops 53 pitch macro and 33 vibrato notes and the EC/ED cuts. A larger module needs a second memory bank (owner decision of 15 December: one bank).
+
+**Vibrato phase drift is a limit of the PT3 format player.** `public/zx/pt3player.asm` (SamClc2) multiplies the sample position by 4 in an 8-bit register, so a sample holds at most 64 frames. A vibrato cycle that starts after the attack, or at an odd rate, needs more. The converter picks the loop point with the least pitch error. AY-3-8910_Jam, AyMate, Flat Wave Society, Second_Addition and vibe_zone pass with it; Drifting in Colour fails for other reasons. Removing it needs a player with 16-bit sample positions, on both machines, and modules that other PT3 players cannot play.
+
+**Vectrex** (`tools/vectrex-pt3-check.ts`): all 10 songs, 0 register differences over 3,012 ticks against the Z80 player on the same module. It does not compare with Furnace; the ZX check does that. No Vectrex defect is open.
+
+**AY8930 songs** (`--dir ay8930`): no valid result. The check does not read VGM command 0x94 (6 songs stop there) or the AY8930 extended registers (2 songs compare as nonsense). These rows were not kept.
+
+**MAME settings.** `cfg/` in the project root (ignored by git, from 17-19 November) was rewritten by every MAME check. The three PT3 check tools now pass `-cfg_directory` and `-nvram_directory` with their own temporary folder; checked: a run leaves `cfg/` untouched.
+
+**AdLib, plan only.** dtl (15) is the largest family without an MS-DOS export, but it is mainly not AdLib: 8 of its 16 channels are Sound Blaster samples from DB.LIB (`DtlParser.ts`), and the app itself plays its FM channels muted. It needs a sample player first. The largest true AdLib group is fmf (11) and ftf (8), 19 songs with one replayer, `wasm/chip-players/adplug-wasm/bbmp/adlib/ppf_cr.cpp` (372 lines). Steps:
+1. Add `ppf_cr.cpp` to a new `adlplay7.exe` in `tools/dos-rad-player/build.sh`; the others stay unchanged. It needs `std::vector`, `std::to_string` and the `Copl` writer; the shim has vector, the info/facts and log parts can be left out.
+2. Add fmf and ftf to `a2mplay.cpp` and `src/lib/export/dos/dosRadExport.ts`; the song file goes on the disk unchanged.
+3. `verify.sh 3000` on all 19 songs against the native bbmp replayer, then one DOSBox-X run per format. sig (4), lem (3) and d01 (1 of 3 plays) use the same pattern next.

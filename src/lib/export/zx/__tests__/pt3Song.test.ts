@@ -45,11 +45,31 @@ describe('furnaceToPt3', () => {
     const r = furnaceToPt3(mod);
     expect(r.lossy.some((x) => x.startsWith('effect E1'))).toBe(false);
     expect(r.module.length).toBeGreaterThan(plain.module.length);
-    // linearPitch 1 before format 237 is partial linearity: Furnace slides the AY period, a different glissando.
+    // Furnace dev258 (fur.cpp) loads linearPitch 1 of an old song as full linear pitch, so the glissando is the same.
     Object.assign(mod as unknown as Record<string, unknown>, { version: 228, compatFlags: { linearPitch: 1 } });
-    const partial = furnaceToPt3(mod);
-    expect(partial.lossy.some((x) => x.startsWith('effect E1'))).toBe(false);
-    expect(Buffer.from(partial.module).equals(Buffer.from(r.module))).toBe(false);
+    expect(Buffer.from(furnaceToPt3(mod).module).equals(Buffer.from(r.module))).toBe(true);
+    Object.assign(mod as unknown as Record<string, unknown>, { compatFlags: { linearPitch: 0 } });
+    expect(Buffer.from(furnaceToPt3(mod).module).equals(Buffer.from(r.module))).toBe(false);
+  });
+  type Fx = { type: number; value: number }[];
+  /** tinyModule with notes and effects per row on channel 0, as PT3 bytes. */
+  const moduleOf = (cells: { note?: number; effects?: Fx }[]): Buffer => {
+    const mod = tinyModule();
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; effects: Fx }[] }).rows;
+    cells.forEach((c, i) => { rows[i].note = c.note ?? rows[i].note; rows[i].effects = c.effects ?? []; });
+    return Buffer.from(furnaceToPt3(mod).module);
+  };
+  it('keeps the 00 arpeggio on the note after an EC cut (Vectrex_Torture)', () => {
+    const cut: Fx = [{ type: 0x00, value: 0x37 }, { type: 0xec, value: 3 }];
+    const kept = moduleOf([{ effects: cut }, { note: 50 }]);
+    expect(kept.equals(moduleOf([{ effects: cut }, { note: 50, effects: [{ type: 0x00, value: 0x37 }] }]))).toBe(true);
+    expect(kept.equals(moduleOf([{ effects: cut }, { note: 50, effects: [{ type: 0x00, value: 0 }] }]))).toBe(false);
+  });
+  it('slides to a note without its own 03 while a 03 still runs (Vectrex_Torture)', () => {
+    const slide: Fx = [{ type: 0x03, value: 2 }];
+    const runs = moduleOf([{}, { note: 60, effects: slide }, { note: 65 }]);
+    expect(runs.equals(moduleOf([{}, { note: 60, effects: slide }, { note: 65, effects: slide }]))).toBe(true);
+    expect(runs.equals(moduleOf([{}, { note: 60, effects: slide }, { note: 65, effects: [{ type: 0x03, value: 0 }] }]))).toBe(false);
   });
   it('encodes 03 on a note row as PT3 portamento (C_PORTM), which starts at the old note, not as a glissando from the new one', () => {
     const mod = tinyModule();

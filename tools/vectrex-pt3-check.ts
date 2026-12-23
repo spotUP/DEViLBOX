@@ -106,7 +106,7 @@ end)`;
 
 function mame(machine: string, media: string[], lua: string, log: string): Tick[] {
   try {
-    execFileSync('nice', ['-n', '19', 'mame', machine, '-rompath', path.join(homedir(), 'mame/roms'), ...media, '-video', 'none', '-sound', 'none', '-nothrottle',
+    execFileSync('nice', ['-n', '19', 'mame', machine, '-rompath', path.join(homedir(), 'mame/roms'), '-cfg_directory', path.dirname(log), '-nvram_directory', path.dirname(log), ...media, '-video', 'none', '-sound', 'none', '-nothrottle',
       '-skip_gameinfo', '-seconds_to_run', '1500', '-autoboot_script', lua], { timeout: 900000, stdio: 'ignore' });
   } catch { /* exit code of a script-ended run is not trusted; the log decides */ }
   if (!existsSync(log)) return [];
