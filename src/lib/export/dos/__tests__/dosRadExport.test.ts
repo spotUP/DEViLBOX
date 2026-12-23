@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
 import { resolve } from 'path';
-import { packDosRad, packDosA2m, packDosAdl, adlPlayerFile, dosComExportAvailable, exportDosCom, sciPatchName, findsSciPatch, DOS_COM_MAX_BYTES } from '../dosRadExport';
+import { packDosRad, packDosA2m, packDosAdl, adlPlayerFile, adlTuneExt, dosComExportAvailable, exportDosCom, sciPatchName, findsSciPatch, DOS_COM_MAX_BYTES } from '../dosRadExport';
 
 const root = resolve(__dirname, '../../../../..');
 const driver = new Uint8Array(readFileSync(resolve(root, 'public/dos/radplay.com')));
@@ -137,6 +137,54 @@ describe('packDosAdl', () => {
     expect(adlPlayerFile('dmo')).toBe('adlplay3.exe');
   });
 
+  it('sends the formats of the fifth player there, unchanged, and refuses other files with their endings', () => {
+    const text = { title: '', author: '' };
+    const songs: Array<[Parameters<typeof adlPlayerFile>[0], string]> = [
+      ['pis', 'Beni Tracker/The Hardliner/cnnnball.pis'],
+      ['mtr', 'Master Tracker/_unknown/title.mtr'],
+      ['plx', 'Palladix/Jochen Hess/logical - 13310.plx'],
+      ['m', 'Ultima 6/_unknown/stones.m'],
+      ['dtm', 'DeFy AdLib Tracker/Hector/infopack track.dtm'],
+      ['fmk', 'FM-Kingtracker/Sami Wilenius/stereo.fmk'],
+      ['sdb', 'Herad Music System/Stephane Picq/dune - sietchm.sdb'],
+      ['agd', 'Herad Music System/Stephane Picq/dune - bagdad.agd'],
+      ['sqx', 'Herad Music System/Stephane Picq/kgb - machine.sqx'],
+    ];
+    const player = new Uint8Array(readFileSync(resolve(root, 'public/dos/adlplay5.exe')));
+    for (const [ext, path] of songs) {
+      const tune = new Uint8Array(readFileSync(resolve(root, 'public/data/songs/ad-lib', path)));
+      expect(adlTuneExt(path), path).toBe(ext);
+      expect(adlPlayerFile(ext), ext).toBe('adlplay5.exe');
+      const out = packDosAdl(player, tune, ext, text);
+      expect(out.subarray(out.length - tune.length), ext).toEqual(tune);
+      // The player reads the song 8 bytes after the length: a one letter extension must still take 4 bytes.
+      const head = out.subarray(out.length - tune.length - 8, out.length - tune.length);
+      expect([...head], ext).toEqual([tune.length & 255, tune.length >> 8 & 255, tune.length >> 16, 0, ...[0, 1, 2, 3].map((i) => ext.charCodeAt(i) || 0)]);
+      // Beni Tracker songs have no signature, and Herad songs only a size limit.
+      if (ext === 'pis') continue;
+      expect(() => packDosAdl(player, new Uint8Array(ext === 'sdb' || ext === 'agd' || ext === 'sqx' ? 5 : 2048), ext, text), ext).toThrow(/^Not a /);
+    }
+  });
+
+  it('puts the number of the open tune after a Westwood song, and refuses a Coktel Vision song', async () => {
+    const { useFormatStore } = await import('@stores');
+    const before = useFormatStore.getState();
+    const adl = new Uint8Array(readFileSync(resolve(root, 'public/data/songs/ad-lib/ADL/Paul Mudra/eob2 - finale1.adl')));
+    expect(adlPlayerFile('adl')).toBe('adlplay6.exe');
+    vi.stubGlobal('fetch', async (url: string) => new Response(readFileSync(resolve(root, 'public/dos', String(url).split('/').pop()!.split('?')[0]))));
+    useFormatStore.setState({ radFileData: null, adplugFileData: adl.slice().buffer, adplugFileName: 'eob2 - finale1.adl', uadeCompanionFiles: new Map(), fileSubsongs: { count: 9, current: 7, fileName: 'eob2 - finale1.adl' } });
+    try {
+      const { data } = await exportDosCom({ title: '', author: '' });
+      expect([...data.subarray(-5)]).toEqual([1, 0, 0, 0, 7]);
+      expect(data.subarray(data.length - 5 - adl.length, data.length - 5)).toEqual(adl);
+    } finally {
+      useFormatStore.setState(before, true);
+      vi.unstubAllGlobals();
+    }
+    expect(() => packDosAdl(exe, adl, 'adl', { title: '', author: '' })).toThrow(/number of the tune/);
+    expect(() => packDosAdl(exe, new Uint8Array(2048), 'adl', { title: '', author: '' }, new Uint8Array(1))).toThrow(/Coktel Vision/);
+  });
+
   it('the export of a Sierra song loaded without its instrument file names that file', async () => {
     const { useFormatStore } = await import('@stores');
     const before = useFormatStore.getState();
@@ -233,7 +281,7 @@ describe('packDosAdl', () => {
 
   it('enables export by file name, because HSC and LDS have no signature', () => {
     const tune = new ArrayBuffer(8);
-    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA', 'g.edl', 'h.ROL', 'i.amd', 'j.SA2', 'k.dmo']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
+    for (const name of ['a.hsc', 'B.LDS', 'c.ld0', 'd.D00', 'e.cmf', 'f.LAA', 'g.edl', 'h.ROL', 'i.amd', 'j.SA2', 'k.dmo', 'l.adl', 'stones.m', 'm.PLX']) expect(dosComExportAvailable(null, tune, name)).toBe(true);
     expect(dosComExportAvailable(null, tune, 'e.mid')).toBe(false);
     expect(dosComExportAvailable(null, null, 'a.hsc')).toBe(false);
   });

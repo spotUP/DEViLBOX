@@ -17,6 +17,7 @@ for r in (UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS): mu.reg_wr
 mu.reg_write(UC_X86_REG_SP, 0xFFFE)
 st = {'vec': None, 'tick': 0, 'addr': {0x388: 0, 0x38A: 0}, 'polls': 0, 'pit': [], 'period': 0, 'clock': 0, 'latch': []}
 out = []
+regs, opl3 = {}, False                              # what the card holds, and whether the song switched it to OPL3 mode
 def push16(v):
     sp = (mu.reg_read(UC_X86_REG_SP) - 2) & 0xFFFF
     mu.reg_write(UC_X86_REG_SP, sp)
@@ -64,13 +65,23 @@ def outp(uc, port, size, val, _):
             out.append('%d pit %d' % (st['tick'], st['period']))
     elif port in (0x388, 0x38A): st['addr'][port] = val
     elif port in (0x389, 0x38B):
+        global opl3
         b = port - 1
-        out.append('%d %03x %02x' % (st['tick'], st['addr'][b] | (0x100 if b == 0x38A else 0), val))
+        reg = st['addr'][b] | (0x100 if b == 0x38A else 0)
+        regs[reg] = val; opl3 |= reg == 0x105 and val & 1 == 1
+        out.append('%d %03x %02x' % (st['tick'], reg, val))
 def inp(uc, port, size, _): return st['latch'].pop(0) if port == 0x42 else 0
 mu.hook_add(UC_HOOK_INTR, intr)
 mu.hook_add(UC_HOOK_INSN, outp, None, 1, 0, UC_X86_INS_OUT)
 mu.hook_add(UC_HOOK_INSN, inp, None, 1, 0, UC_X86_INS_IN)
 mu.emu_start(SEG * 16 + 0x100, 0)
+# The key has ended the program: every channel keyed off, rhythm off, levels and releases at silence, card back in OPL2 mode.
+ringing = [r for bank in ([0, 0x100] if opl3 else [0]) for r in
+           [bank | 0xB0 + c for c in range(9) if regs.get(bank | 0xB0 + c, 0) & 0x20] +
+           [bank | 0x40 + s for g in (0, 8, 16) for s in range(g, g + 6) if regs.get(bank | 0x40 + s, 0) & 0x3F != 0x3F or regs.get(bank | 0x80 + s, 0) & 0x0F != 0x0F]]
+if regs.get(0xBD, 0): ringing.append(0xBD)
+if regs.get(0x105, 0): ringing.append(0x105)
 print('\n'.join(out))
+print('%d exit %s' % (ticks + 1, 'rings ' + ' '.join('%03x' % r for r in ringing) if ringing else 'silent'))
 vram = mu.mem_read(0xB8000, 4000)
 sys.stderr.write('\n'.join(bytes(vram[r*160:(r+1)*160:2]).decode('latin1') for r in range(25)) + '\n')

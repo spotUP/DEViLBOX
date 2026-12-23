@@ -15,6 +15,7 @@ static uint32_t maxPeriod = 65536; // the longest period the PIT can count
 static volatile uint32_t frames;   // 50 Hz screen motion, whatever the song's tick rate
 static volatile uint8_t level[9];
 static uint8_t keyOn[18];
+static bool usesOpl3; // the song switched the card to OPL3 mode
 
 // Real AdLib timing: 3.3 us after the address write, 23 us after the data write (6 and 35 status reads).
 static void oplWrite(void *, uint16_t reg, uint8_t val) {
@@ -23,12 +24,27 @@ static void oplWrite(void *, uint16_t reg, uint8_t val) {
   for (int i = 0; i < 6; i++) inb(base);
   outb(base + 1, val);
   for (int i = 0; i < 35; i++) inb(base);
+  if (reg == 0x105 && (val & 1)) usesOpl3 = true;
   uint8_t r = (uint8_t)reg;
   if (r >= 0xB0 && r <= 0xB8) {
     int ch = r - 0xB0, k = ch + ((reg & 0x100) ? 9 : 0);
     if ((val & 0x20) && !keyOn[k]) level[ch] = 60;
     keyOn[k] = val & 0x20;
   }
+}
+
+// After the last tick: no sound from any channel, and the card as a program finds it after a reset (OPL2 mode, no rhythm).
+// Going up from 40h, the level (3Fh) and the fastest release (FFh) are in place before the key-off at B0h and the
+// rhythm bits at BDh, so a long release cannot ring on. The second bank exists only in OPL3 mode, so that ends last.
+static void silenceChip() {
+  for (uint16_t reg = 0x40; reg < 0xF6; reg++) {
+    uint8_t val = reg < 0x60 ? 0x3F : reg < 0xA0 ? 0xFF : 0;
+    oplWrite(0, reg, val);
+    if (usesOpl3) oplWrite(0, reg | 0x100, val);
+  }
+  oplWrite(0, 0x08, 0);
+  oplWrite(0, 0x01, 0);
+  if (usesOpl3) { oplWrite(0, 0x104, 0); oplWrite(0, 0x105, 0); }
 }
 
 // Timer interrupt body. Returns 1 when the BIOS 18.2 Hz handler is due (the asm stub chains to it).
@@ -215,7 +231,7 @@ static const uint8_t *readTail() {
   return (const uint8_t *)p;
 }
 
-// Hook INT 8 at `divisor`, draw until a key, unhook. The player is running from the first tick.
+// Hook INT 8 at `divisor`, draw until a key, unhook, silence the card. The player is running from the first tick.
 static void runUntilKey(bool opl3) {
   asm volatile("movw $0x0003, %%ax; int $0x10" : : : "ax");
   asm volatile("movb $0x01, %%ch; movb $0x20, %%cl; movb $0x01, %%ah; int $0x10" : : : "ax", "cx"); // hide cursor
@@ -246,4 +262,5 @@ static void runUntilKey(bool opl3) {
   outb(0x61, oldPort61);
   setVector(oldIsr8);
   asm volatile("sti");
+  silenceChip();
 }

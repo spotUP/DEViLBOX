@@ -1,0 +1,13 @@
+// std::stack for u6m.cpp, over the shim's vector.
+#pragma once
+#include <vector>
+namespace std {
+template <class T> class stack {
+  vector<T> v;
+public:
+  void push(const T &x) { v.push_back(x); }
+  void pop() { v.resize(v.size() - 1); }
+  T &top() { return v[v.size() - 1]; }
+  bool empty() const { return v.empty(); }
+};
+}

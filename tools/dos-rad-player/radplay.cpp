@@ -45,6 +45,5 @@ extern "C" void radMain() {
   player.Init(tune, oplWrite, 0);
 
   runUntilKey(ver == 0x21);
-  player.Stop();
   asm volatile("movw $0x0003, %%ax; int $0x10" : : : "ax");
 }

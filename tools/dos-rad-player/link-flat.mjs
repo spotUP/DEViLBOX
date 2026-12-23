@@ -51,6 +51,9 @@ for (const s of alloc) {
   addr = (addr + s.align - 1) & ~(s.align - 1); s.addr = addr; addr += s.size;
 }
 const end = addr;
+// Code and data alone past the segment: say so here, not as the first 16-bit address that no longer fits.
+const low = Math.max(...alloc.filter((s) => !exe || rank(s) < 3).map((s) => s.addr + s.size));
+if (exe && low > 0xF000) throw new Error(`code and data reach the stack: ${low} bytes`);
 if (!exe && end > 0xF000) throw new Error(`image too large for a .COM: ${end} bytes`);
 const img = Buffer.alloc(end - BASE);
 for (const s of alloc) if (s.type !== NOBITS) f.copy(img, s.addr - BASE, s.off, s.off + s.size);

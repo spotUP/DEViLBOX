@@ -1,7 +1,8 @@
 // Reference: the vendored AdPlug HSC, LDS, D00, CMF, LAA and ROL players, the small tracker players of adlplay3.exe and bbmp's EdLib player, logging every OPL write per tick plus the PIT divisor the
 // tick rate needs. CMF and LAA wait from event to event, ROL and EDL may tick slowly: each wait is split into timer periods of at most 1/60 s, and
-// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf> <ticks>
+// `tick` counts those periods. usage: ref-adl <song.hsc|.lds|.ld0|.d00|.cmf|.laa|.edl|.rol|.amd|.xms|.sa2|.sat|.dfm|.cff|.mad|.bam|.mkj|.jbm|.xsm|.mtk|.dmo|.s3m|.ksm|.xad|.sci|.imf|.wlf|.pis|.mtr|.plx|.m|.dtm|.fmk|.sdb|.agd|.sqx|.hsq|.ha2|.adl> <ticks>
 // (a .rol takes the standard.bnk beside it, a .ksm the insts.dat, a .sci the patch.003 whose name starts with the same three letters)
+// An .adl holds several tunes: SUBSONG=<number> picks one; ticks "tune" prints the one the app opens (adplug_wasm.cpp chooseDefaultSubsong).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +34,14 @@
 #include "hyp.h"
 #include "psi.h"
 #include "rat.h"
+#include "mtr.h"
+#include "dtm.h"
+#include "pis.h"
+#include "plx.h"
+#include "u6m.h"
+#include "herad.h"
+#include "fmk.h"
+#include "adl.h"
 #include "bbmp_players.h"
 #include "fprovide.h"
 #include "adplug.h"
@@ -50,10 +59,38 @@ std::vector<unsigned char> bbmpReadAll(const CFileProvider &fp, const std::strin
   return out;
 }
 static int tick;
+static bool quiet, keyOn;
 struct LogOpl : Copl {
-  void write(int reg, int val) { printf("%d %03x %02x\n", tick, reg & 0xff, val & 0xff); }
+  void write(int reg, int val) {
+    if (((reg & 0xF0) == 0xB0 && (reg & 15) < 9 && (val & 0x20)) || ((reg & 0xff) == 0xBD && (val & 0x20) && (val & 0x1F))) keyOn = true;
+    if (!quiet) printf("%d %03x %02x\n", tick, (currChip ? 0x100 : 0) | (reg & 0xff), val & 0xff);
+  }
   void init() {}
 };
+// Seconds between the first and the last key-on in the first 10 s, or -1 without one.
+static double keyOnSpan(CPlayer *p) {
+  double t = 0, first = -1, last = -1;
+  while (t < 10) {
+    keyOn = false;
+    bool more = p->update();
+    if (keyOn) { if (first < 0) first = t; last = t; }
+    t += 1 / p->getrefresh();
+    if (!more) break;
+  }
+  return first < 0 ? -1 : last - first;
+}
+static int openedTune(CPlayer *p) {
+  const int start = p->getsubsong(), n = p->getsubsongs();
+  if (n < 2 || keyOnSpan(p) >= 0) return start;
+  int any = -1;
+  for (int s = 0; s < n && s < 256; s++) {
+    p->rewind(s);
+    double span = keyOnSpan(p);
+    if (span >= 2) return s;
+    if (span >= 0 && any < 0) any = s;
+  }
+  return any < 0 ? start : any;
+}
 static CPlayer *pickCmf(const char *name, Copl *opl) {
   char sig[4] = {};
   if (FILE *f = fopen(name, "rb")) { fread(sig, 1, 4, f); fclose(f); }
@@ -71,7 +108,7 @@ static CPlayer *pickXad(const char *name, Copl *o) {
     default: return new CxadhybridPlayer(o);
   }
 }
-// The formats of adlplay3.exe and adlplay4.exe.
+// The formats of adlplay3.exe to adlplay6.exe.
 static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   auto is = [ext](const char *e) { return !strcasecmp(ext, e); };
   if (is("amd") || is("xms")) return new CamdLoader(o);
@@ -89,21 +126,32 @@ static CPlayer *pickTracker(const char *name, const char *ext, Copl *o) {
   if (is("imf") || is("wlf")) return new CimfPlayer(o);
   if (is("ksm")) return new CksmPlayer(o);
   if (is("xad")) return pickXad(name, o);
+  if (is("pis")) return new CpisPlayer(o);
+  if (is("mtr")) return new CmtrLoader(o);
+  if (is("plx")) return new CplxPlayer(o);
+  if (is("m")) return new Cu6mPlayer(o);
+  if (is("dtm")) return new CdtmLoader(o);
+  if (is("fmk")) return new CfmkPlayer(o);
+  if (is("sdb") || is("agd") || is("sqx") || is("hsq") || is("ha2")) return new CheradPlayer(o);
+  if (is("adl")) return new CadlPlayer(o);
   return 0;
 }
 int main(int c, char **v) {
   LogOpl opl;
   CProvider_Filesystem fp;
   const char *ext = strrchr(v[1], '.') + 1;
-  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl");
+  bool laa = !strcasecmp(ext, "laa") || !strcasecmp(ext, "sci"), cmf = !strcasecmp(ext, "cmf"), rol = !strcasecmp(ext, "rol"), edl = !strcasecmp(ext, "edl"), fmk = !strcasecmp(ext, "fmk");
+  quiet = !strcmp(v[2], "tune");
   CPlayer *tracker = pickTracker(v[1], ext, &opl);
   CPlayer *p = tracker ? tracker : rol ? new CrolPlayer(&opl) : edl ? bbmpEdlFactory(&opl) : (*ext | 32) == 'h' ? (CPlayer *)new ChscPlayer(&opl) : laa ? new CmidPlayer(&opl) : cmf ? pickCmf(v[1], &opl) : (*ext | 32) == 'l' ? (CPlayer *)new CldsPlayer(&opl) : new Cd00Player(&opl);
   if (!p->load(v[1], fp)) { fprintf(stderr, "load failed\n"); return 1; }
+  if (quiet) { printf("%d\n", openedTune(p)); return 0; }
+  if (!strcasecmp(ext, "adl")) p->rewind(atoi(getenv("SUBSONG")));
   // (adlplay.exe clears OPL3 mode, register 105h, before the player starts; verify.sh drops that one line.)
   int ticks = atoi(v[2]); unsigned last = 0, left = 0, wait = 17045, parts = 0, most = tracker || laa || cmf || rol || edl ? 19886 : 65536;
   for (tick = 0; tick <= ticks; tick++) {
     if (!left) {
-      if (tick && !p->update() && (laa || rol)) {
+      if (tick && !p->update() && (laa || rol || fmk)) {
         for (int i = 0; i < 9; i++) opl.write(0xB0 + i, 0);
         opl.write(0xBD, 0);
         p->rewind(0);

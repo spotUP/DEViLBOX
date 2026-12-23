@@ -26,6 +26,7 @@ int stricmp(const char *a, const char *b);
 int toupper(int c);
 int snprintf(char *s, size_t n, const char *fmt, ...);
 int printf(const char *fmt, ...);
+int sscanf(const char *s, const char *fmt, ...); // adlplay5.exe only, hexadecimal fields
 void abort(void);
 #ifdef __cplusplus
 }

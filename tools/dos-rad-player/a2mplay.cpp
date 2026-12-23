@@ -15,9 +15,14 @@
 // .bam .mkj .jbm .xsm .mtk .dmo.
 // A fifth time with -DADL -DKSM_XAD (public/dos/adlplay4.exe) for .ksm, .xad and .s3m songs with AdLib instruments. A .ksm tune is followed by its instrument file
 // (insts.dat), a .sci tune (adlplay.exe) by the patch.003 of its game, both as the bank of a .rol is.
+// A sixth time with -DADL -DMORE (public/dos/adlplay5.exe) for .pis .mtr .plx .m .dtm .fmk, and the Herad songs (.sdb .agd .sqx .hsq .ha2).
+// A seventh time with -DADL -DMORE -DWESTWOOD (public/dos/adlplay6.exe) for Westwood .adl, which is past 64 KB with the others. An .adl file holds several tunes: the number of the one to play follows it as a bank of one byte.
 #include <stdint.h>
 #include <stddef.h>
 #include "libc.h"
+#ifdef MORE
+#include <stdarg.h>
+#endif
 
 static void dosPrint(const char *s);
 static void xmsRelease();
@@ -112,6 +117,33 @@ int abs(int v) { return v < 0 ? -v : v; }
 double round(double v) { return v < 0 ? -(double)(int32_t)(-v + 0.5) : (double)(int32_t)(v + 0.5); }
 int snprintf(char *s, size_t n, const char *, ...) { if (n) *s = 0; return 0; }
 int printf(const char *, ...) { return 0; }
+#ifdef MORE
+// Hexadecimal fields of a fixed width ("%02x"), all that mtr.cpp reads.
+int sscanf(const char *s, const char *fmt, ...) {
+  va_list to;
+  va_start(to, fmt);
+  int fields = 0;
+  while (*fmt) {
+    if (*fmt++ != '%') continue;
+    int width = 0;
+    while (*fmt >= '0' && *fmt <= '9') width = width * 10 + *fmt++ - '0';
+    fmt++;
+    while (*s == ' ' || (*s >= 9 && *s <= 13)) s++;
+    unsigned v = 0;
+    int digits = 0;
+    for (; digits < width; digits++, s++) {
+      const int c = *s | 32, d = *s >= '0' && *s <= '9' ? *s - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+      if (d < 0) break;
+      v = v << 4 | d;
+    }
+    if (!digits) break;
+    *va_arg(to, unsigned *) = v;
+    fields++;
+  }
+  va_end(to);
+  return fields;
+}
+#endif
 void abort(void) { xmsRelease(); asm volatile("movw $0x4C01, %%ax; int $0x21" : : : "ax"); for (;;) {} }
 void __cxa_pure_virtual() { abort(); }
 }
@@ -171,6 +203,19 @@ namespace std { using ::memcmp; using ::memcpy; using ::strlen; }
 #include "hyp.cpp"
 #include "psi.cpp"
 #include "rat.cpp"
+#elif defined(WESTWOOD)
+#include "adl.cpp"
+#undef override
+#elif defined(MORE)
+#include "protrack.cpp"
+#include "mtr.cpp"
+#include "dtm.cpp"
+#include "pis.cpp"
+#include "plx.cpp"
+#include "u6m.cpp"
+#include "herad.cpp"
+#include "fmk.cpp"
+#undef override
 #else
 #include "hsc.cpp"
 #include "lds.cpp"
@@ -210,7 +255,9 @@ struct CVoidPtr { void *p; template <class T> operator T *() const { return (T *
 #include "dosglue.h"
 
 struct DosOpl : Copl {
-  void write(int reg, int val) { oplWrite(0, (uint16_t)((currChip ? 0x100 : 0) | (reg & 0xff)), (uint8_t)val); }
+  void write(int reg, int val) {
+    oplWrite(0, (uint16_t)((currChip ? 0x100 : 0) | (reg & 0xff)), (uint8_t)val);
+  }
   void init() {}
 };
 #ifdef ADL
@@ -413,6 +460,21 @@ extern "C" void radMain() {
   }
   // Flash songs tick 17.5 times a second, slower than the PC timer can: wait in periods of at most 1/60 s.
   maxPeriod = 19886;
+#elif defined(WESTWOOD)
+  player = new CadlPlayer(opl);
+  maxPeriod = 19886;
+#elif defined(MORE)
+  x87Single(); // plx.cpp works out its rate in floats
+  const char *ext = tuneProvider.ext;
+  switch (ext[0]) {
+    case 'p': if (ext[1] == 'i') player = new CpisPlayer(opl); else player = new CplxPlayer(opl); break;
+    case 'm': if (ext[1]) player = new CmtrLoader(opl); else player = new Cu6mPlayer(opl); break;
+    case 'd': player = new CdtmLoader(opl); break;
+    case 'f': atEnd = true; player = new CfmkPlayer(opl); break; // stands still at the end of the song
+    default: player = new CheradPlayer(opl);
+  }
+  // DeFy songs tick 18.2 times a second: wait in periods of at most 1/60 s.
+  maxPeriod = 19886;
 #else
   switch (tuneProvider.ext[0]) {
 #ifndef ROL_EDL
@@ -459,9 +521,13 @@ extern "C" void radMain() {
   player = new (playerMem) Ca2mv2Player(new (oplMem) DosOpl);
 #endif
   if (!player->load(std::string("tune.a2m"), tuneProvider)) { dosPrint("Cannot load this song.\r\n$"); xmsRelease(); return; }
+#ifdef WESTWOOD
+  openBank();
+  player->rewind(*bankStream.data);
+#endif
   setDivisor();
 #ifdef ADL
-  runUntilKey(false);
+  runUntilKey(usesOpl3);
 #else
   runUntilKey(true);
 #endif
