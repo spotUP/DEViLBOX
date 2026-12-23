@@ -340,7 +340,7 @@ export const Db303Selector: React.FC<{ label: string; options: readonly string[]
 export const Db303Switch: React.FC<{ label: string; value: boolean; onChange: (value: boolean) => void }> = ({ label, value, onChange }) => (
   <div role="switch" aria-checked={value} aria-label={label} tabIndex={0} onClick={() => onChange(!value)}
     onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChange(!value); } }}
-    className="shrink-0 min-w-[60px] min-h-[44px] pt-1 flex flex-col items-center justify-center cursor-pointer rounded focus:outline-none focus:ring-1 focus:ring-accent-primary">
+    className="shrink-0 min-w-[60px] min-h-[44px] pt-1 flex flex-col items-center justify-center cursor-pointer rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary">
     <span className="db303-led" /><span className="db303-key" />
   </div>
 );

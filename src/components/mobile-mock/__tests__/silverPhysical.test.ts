@@ -117,4 +117,23 @@ describe('silver physical controls', () => {
       expect(css).toMatch(/:not\(\.absolute,\.fixed,\.sticky,\[style\*="position"\]\)\{position:relative\}/);
     });
   }
+
+  for (const light of ['day', 'night'] as const) {
+    it(`${light}: the on-screen keyboard, tooltips and toasts are 303 parts, in the silver themes only`, () => {
+      applySilverLook(light);
+      const css = sheet();
+      for (const part of ['.piano-key-white', '.piano-key-black', '[role=tooltip]', '[data-ui=toast]']) {
+        const selectors = selectorsWith(css, part);
+        expect(selectors.length, part).toBeGreaterThan(0);
+        for (const selector of selectors) for (const one of parts(selector)) expect(one.trim().startsWith(ROOT), one).toBe(true);
+      }
+    });
+  }
+
+  it('the DB303 editor prints its legends in mixed case, like the drawing', () => {
+    const forced = selectorsWith(sheet(), '.uppercase,[style*="uppercase"]');
+    expect(forced.length).toBe(1);
+    expect(forced[0].startsWith(ROOT)).toBe(true);
+    expect(sheet()).toContain(`${forced[0]}{text-transform:none!important`);
+  });
 });

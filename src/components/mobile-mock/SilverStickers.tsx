@@ -20,7 +20,6 @@ export const STICKER_ART = [
 /** Every 303 synth UI: each mounts <SilverStickers> under its id and always carries at least one sticker. */
 export const STICKER_SURFACES_303 = {
   db303: 'instruments/controls/JC303StyledKnobPanel.tsx',
-  'tb303-hardware': 'instruments/hardware/TB303Hardware.tsx',
   rebirth303: 'instruments/controls/ReBirth303Controls.tsx',
   bass303: 'instruments/controls/Bass303Controls.tsx',
   atek303: 'instruments/controls/Atek303Controls.tsx',

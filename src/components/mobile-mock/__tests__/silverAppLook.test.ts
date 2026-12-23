@@ -9,8 +9,9 @@ describe('silver app look contrast', () => {
     it(`${name}: body text reads at 4.5:1 or more on every surface`, () => {
       const rows = silverContrast(silverTheme(light, color), light === 'day' ? null : lightRig(color));
       if (process.env.SILVER_CONTRAST_REPORT) console.log(name, rows.filter((row) => row.ratio < 4.5).map((row) => `${row.text} on ${row.surface} ${row.ratio.toFixed(2)}`).join('\n'), '\nmin', Math.min(...rows.map((row) => row.ratio)).toFixed(2), 'of', rows.length);
-      // Known and reported: the neutral night's dim ink drops to 4.04 at the very peak of the pool. Flat surfaces hold 4.5.
-      for (const row of rows.filter((candidate) => BODY_TEXT.includes(candidate.text))) expect(row.ratio, `${row.text} on ${row.surface}`).toBeGreaterThanOrEqual(row.text === 'textMuted' && row.surface.endsWith('under the pool') ? 4 : 4.5);
+      for (const row of rows.filter((candidate) => BODY_TEXT.includes(candidate.text))) expect(row.ratio, `${row.text} on ${row.surface}`).toBeGreaterThanOrEqual(4.5);
+      // SILVER-FULL-UI-MATCH: at night the accent print was 2.27 to 4.36 under the pool; it is lifted for the lamp in use.
+      if (light !== 'day') for (const row of rows.filter((candidate) => !BODY_TEXT.includes(candidate.text) && !candidate.text.startsWith('cell') && !candidate.surface.startsWith('tracker'))) expect(row.ratio, `${row.text} on ${row.surface}`).toBeGreaterThanOrEqual(4.5);
     });
   }
 

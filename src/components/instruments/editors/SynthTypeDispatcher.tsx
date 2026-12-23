@@ -10,7 +10,7 @@ import { lazyNoSuspend } from '@/lib/perf/lazyNoSuspend';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
 import { gtPresetBank } from '@lib/gtultra/gtPresets';
 import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOpenMarks';
-import type { InstrumentConfig, EffectConfig, ReBirth303Config, ReBirth808Config, ReBirth909Config } from '@typedefs/instrument';
+import type { InstrumentConfig, ReBirth303Config, ReBirth808Config, ReBirth909Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import type { GTUltraConfig } from '@typedefs/instrument/exotic';
 import {
@@ -48,6 +48,7 @@ import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
 import { PresetDropdown } from '../presets/PresetDropdown';
 import { ChannelOscilloscope } from '../../visualization/ChannelOscilloscope';
 import { getToneEngine } from '@engine/ToneEngine';
+import { applyTB303Preset } from '../controls/applyTB303Preset';
 import { getChipSynthDef, resolveChipParameters } from '@constants/chipParameters';
 import { getChipCapabilities } from '@engine/mame/MAMEMacroTypes';
 import { Radio, MessageSquare, Music, Mic, Cpu, SlidersHorizontal } from 'lucide-react';
@@ -347,32 +348,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   }, [handleChange, latestInstrument]);
 
   // Handle full TB303 preset load (synth config + effects chain)
-  const handleTB303PresetLoad = useCallback(async (preset: Record<string, unknown>) => {
-    // Apply TB-303 synth config
-    if (preset.tb303) {
-      handleChange({
-        tb303: { ...latestInstrument.current.tb303, ...preset.tb303 as Record<string, unknown> } as typeof instrument.tb303,
-      });
-    }
-
-    // Apply effects chain (or clear if preset has none)
-    if (preset.effects !== undefined) {
-      const fxArray = preset.effects as Array<Record<string, unknown>>;
-      const effects = fxArray.map((fx, i: number) => ({
-        ...fx,
-        id: (fx.id as string) || `tb303-fx-${Date.now()}-${i}`,
-      })) as EffectConfig[];
-      handleChange({ effects });
-
-      // Rebuild audio chain immediately
-      try {
-        const engine = getToneEngine();
-        await engine.rebuildInstrumentEffects(instrument.id, effects);
-      } catch {
-        // Engine not initialized yet
-      }
-    }
-  }, [instrument.id, handleChange, latestInstrument]);
+  const handleTB303PresetLoad = useCallback(
+    (preset: Record<string, unknown>) => applyTB303Preset(latestInstrument.current, preset, handleChange),
+    [handleChange, latestInstrument],
+  );
 
   // Handle Dub Siren config updates
   const handleDubSirenChange = useCallback((updates: Partial<typeof instrument.dubSiren>) => {

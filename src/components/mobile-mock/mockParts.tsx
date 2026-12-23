@@ -110,7 +110,7 @@ export const TopBar: React.FC<{ title: React.ReactNode; children?: React.ReactNo
 /** The real Toggle at one and a half size inside a 60 x 44 finger target. The whole box switches it. */
 export const TouchToggle: React.FC<{ label: string; value: boolean; onChange: (value: boolean) => void }> = ({ label, value, onChange }) => (
   <div role="switch" aria-checked={value} aria-label={label} tabIndex={0} onClick={(e) => { e.stopPropagation(); onChange(!value); }}
-    className="shrink-0 min-w-[60px] min-h-[44px] flex items-center justify-center rounded focus:outline-none focus:ring-1 focus:ring-accent-primary">
+    className="shrink-0 min-w-[60px] min-h-[44px] flex items-center justify-center rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary">
     <div aria-hidden className="pointer-events-none scale-150"><Toggle label="" hideLabel value={value} onChange={onChange} /></div>
   </div>
 );

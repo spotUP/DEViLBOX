@@ -15,7 +15,9 @@ import { createRoot } from 'react-dom/client';
 import { createJSONStorage } from 'zustand/middleware';
 import { modernTheme, showExclusiveTheme, useThemeStore, type Theme, type ThemeColors } from '@stores/useThemeStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { instrumentColor, washOn } from '@stores/instrumentCategoryColors';
+import { useSettingsStore } from '@stores/useSettingsStore';
+import { washOn } from '@stores/instrumentCategoryColors';
+import { instrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { contrastRatio } from '@components/ui/controlColor';
 import { setKnobFace } from '@components/controls/knobFace';
 import { capPaint, DB303_CAP_STOPS, DB303_SILVER, Db303KnobFace, Db303SilverDefs, FLAKE_IMAGE, SILVER_LAMP_OFF, SILVER_LAMP_ON, SILVER_POOL, SILVER_SHADE } from './Db303SilverLook';
@@ -66,6 +68,29 @@ const DAY_PRINT = {
   error: DAY_TRACKER.cellAccent,
   success: DAY_TRACKER.cellVolume,
 } satisfies Partial<ThemeColors>;
+
+/** The peak of the light pool as a wash: SILVER_POOL (white at .3) by day, NIGHT_POOL (the lamp's wash at POOL_PEAK) at night. */
+const poolPeak = (rig: LightRig | null): string => (rig ? `rgba(${rig['--hwl-wash-rgb'].split(' ').join(',')},${POOL_PEAK})` : 'rgba(255,255,255,.3)');
+
+const NIGHT_PRINT_KEYS = ['textMuted', 'accent', 'accentSecondary', 'accentHighlight', 'warning', 'error', 'success'] as const satisfies readonly (keyof ThemeColors)[];
+/**
+ * Coloured print on the metal at night: the lamp colours fall to 2.3:1 as text where the pool lights the metal, so
+ * each is lifted toward white in 5 % steps until it reads at 4.5:1 on every metal surface, the pool's peak included.
+ * Computed for the rig in use, so a coloured lamp gets print that reads under its own light.
+ */
+function nightPrint(colors: ThemeColors, rig: LightRig): ThemeColors {
+  const peak = poolPeak(rig);
+  const surfaces = [colors.bg, colors.bgSecondary, colors.bgTertiary].flatMap((surface) => [surface, washOn(peak, surface)]);
+  const lifted = { ...colors };
+  for (const key of NIGHT_PRINT_KEYS) {
+    for (let step = 0; step <= 20; step++) {
+      const print = step === 0 ? colors[key] : washOn(`rgba(255,255,255,${step / 20})`, colors[key]);
+      lifted[key] = print;
+      if (surfaces.every((surface) => contrastRatio(print, surface) >= 4.5)) break;
+    }
+  }
+  return lifted;
+}
 
 const nightTracker = (rig: LightRig) => ({
   trackerRowEven: LCD_NIGHT.window,
@@ -124,7 +149,7 @@ export function silverTheme(light: SilverLight, color: string | null = null): Th
     ...modernTheme,
     id: `${SILVER_THEME_ID}${light}${light === 'colour' && color ? `-${color}` : ''}`,
     name: light === 'day' ? 'Silver' : 'Silver Night',
-    colors: { ...modernTheme.colors, ...(rig ? { ...tokenColors(NIGHT_TOKENS, rig), ...nightTracker(rig) } : { ...tokenColors(DB303_SILVER as Record<string, string>, null), ...DAY_PRINT, ...DAY_TRACKER }) },
+    colors: { ...modernTheme.colors, ...(rig ? nightPrint({ ...modernTheme.colors, ...tokenColors(NIGHT_TOKENS, rig), ...nightTracker(rig) }, rig) : { ...tokenColors(DB303_SILVER as Record<string, string>, null), ...DAY_PRINT, ...DAY_TRACKER }) },
     // The scopes strip draws on the window with the window's print (its existing one-trace input).
     layers: { cssVars: { '--ft-scope-trace': rig ? LCD_NIGHT.display : LCD_DAY.print, ...pianoRollVars(rig !== null) } },
   };
@@ -140,8 +165,7 @@ const WINDOW_KEYS = ['trackerRowEven', 'trackerRowHighlight'] as const satisfies
  * (panel print only: pattern cells are never on the metal), and the display window (every token; no pool in the window).
  */
 export function silverContrast(theme: Theme, rig: LightRig | null): { text: string; surface: string; ratio: number }[] {
-  // The peaks of SILVER_POOL (white at .3) and NIGHT_POOL (the wash at POOL_PEAK).
-  const peak = rig ? `rgba(${rig['--hwl-wash-rgb'].split(' ').join(',')},${POOL_PEAK})` : 'rgba(255,255,255,.3)';
+  const peak = poolPeak(rig);
   return [
     ...METAL_KEYS.flatMap((surfaceKey) => TEXT_KEYS.filter((textKey) => !CELL_KEYS.includes(textKey)).flatMap((textKey) => [
       { text: textKey, surface: surfaceKey, ratio: contrastRatio(theme.colors[textKey], theme.colors[surfaceKey]) },
@@ -294,6 +318,16 @@ ${HANDLE}:is([aria-orientation=vertical],.cursor-col-resize){${grip(180, '30px')
 ${HANDLE}:is(:hover,:active,:focus-visible){filter:none;${grip(90, '48px', cleanDown)}}
 ${HANDLE}:is([aria-orientation=vertical],.cursor-col-resize):is(:hover,:active,:focus-visible){${grip(180, '48px', cleanDown)}}
 ${HANDLE}[data-corner]{box-shadow:none!important;background-color:transparent!important;background-image:repeating-linear-gradient(135deg,transparent 0 2px,${night ? wash(0.45) : '#fff'} 2px 3px,${night ? '#000' : '#5c5862'} 3px 4px)!important;background-size:100% 100%!important;clip-path:polygon(100% 0,100% 100%,0 100%)}`;
+  // Group 4 parts. The on-screen keyboard is the 303's key row, a tooltip is a printed label stuck on the case, a toast is a small display window.
+  const lcd = night ? LCD_NIGHT : LCD_DAY;
+  const lcdPrint = night ? LCD_NIGHT.display : LCD_DAY.print;
+  const group4Css = `${ROOT} .piano-key-white{${important(cleanKey)};border-radius:0 0 2px 2px!important;color:${ink}!important;font-weight:400!important;transition:none!important}
+${ROOT} .piano-key-white:active{${important(cleanDown)};transform:translateY(1px)!important}
+${ROOT} .piano-key-black{background:${night ? '#000' : '#1a1a1d'}!important;border-radius:0 0 2px 2px!important;color:${night ? ink : '#e2e2e5'}!important;font-weight:400!important;box-shadow:0 0 0 1px ${night ? nightEdge(0.3) : '#000'},${cast}!important;transition:none!important}
+${ROOT} .piano-key-black:active{background:${night ? '#16161a' : '#38383b'}!important;box-shadow:inset 0 1px 2px #000,0 0 0 1px #000!important;transform:translateY(1px)!important}
+${ROOT} [role=tooltip]{background-color:${keyColor}!important;background-image:none!important;color:${ink}!important;border:0!important;border-radius:1px!important;box-shadow:0 0 0 1px ${night ? '#000' : '#77787a'},${cast}!important}
+${ROOT} [data-ui=toast]{background-color:${lcd.window}!important;background-image:none!important;border:0!important;border-radius:2px!important;box-shadow:inset 0 0 0 1px ${night ? '#000' : '#1c1c20'},inset 2px 3px 4px rgba(0,0,0,${night ? 1 : 0.45}),${cast}!important}
+${ROOT} [data-ui=toast] p{color:${lcdPrint}!important;font-weight:400!important}`;
   const rangeCss = (track: string, thumb: string, lift: string): string => `${RANGE}${track}{height:4px;border:0;border-radius:1px;${slot}}
 ${RANGE}${thumb}{-webkit-appearance:none;appearance:none;width:10px;height:18px;${lift}${cap(90)}}
 ${RANGE}:focus-visible${thumb}{background-image:${ridge(90)},${image(cleanDown)}!important}
@@ -398,6 +432,7 @@ ${ROOT} [data-ui=meter]>div[style]{background-image:none!important} /* [style] l
 /* A lit segment is the one whose inline colour is a level token; it glows like the lit keys. */
 ${ROOT} [data-ui=meter]>div:is([style*="--color-success"],[style*="--color-warning"],[style*="--color-error"]){box-shadow:0 0 6px 1px rgba(255,95,86,.6)!important}
 ${physicalCss}
+${group4Css}
 /* The shared synth and effect panel (DOMSynthPanel and its siblings set a brand gradient inline): the edge of its sections is in silverPanelLook.ts. */
 ${ROOT} .synth-editor-container .backdrop-blur-sm{background-color:transparent!important}
 ${silverPanelCss(night)}
@@ -422,6 +457,8 @@ function editorCss(night: boolean, key: string, keyDown: string): string {
   const tabBlock = `linear-gradient(${block},${block}) left/calc(100% - 46px) 100% no-repeat`;
   return `${EDITOR}{border:0!important;border-radius:5px!important;box-shadow:${night ? `inset 1px 1px 0 ${nightEdge(0.35)},0 2px 0 #000,5px 8px 14px rgba(0,0,0,.8)` : 'inset 1px 1px 0 #fff,inset -1px -1px 0 #938b94,0 2px 0 #85787d,5px 8px 14px rgba(10,8,16,.4)'}!important}
 ${EDITOR} :is(.knob-label,.knob-value,label,[style*="uppercase"]){color:${ink}!important;font-weight:500!important}
+/* The drawing prints its legends in mixed case: no forced capitals in the editor. */
+${EDITOR} :is(.uppercase,[style*="uppercase"]){text-transform:none!important;letter-spacing:normal!important}
 ${EDITOR} .text-xl{color:${ink};font-weight:300;font-style:normal;letter-spacing:0;padding-bottom:1px;border-bottom:4px double ${ink}}
 ${EDITOR} .h-\\[2px\\]{opacity:1;background:${night ? '#000' : '#938b94'};box-shadow:${night ? `0 1px 0 ${nightEdge(0.3)}` : '0 -1px 0 rgba(255,255,255,.6),0 2px 0 #a39fac,0 4px 0 #a9a3ae,0 5.5px 0 #d9d8e0'}}
 ${EDITOR} .viz-frame{border-width:1px;border-style:solid}
@@ -658,11 +695,14 @@ let current: Theme = silverTheme('day');
 let currentLight: SilverLight = 'day';
 let style: HTMLStyleElement | null = null;
 
-/** The lamp colour of the instrument-colour night: the selected instrument's colour, null (neutral) without one. */
-function instrumentLamp(): string | null {
-  const { instruments, currentInstrumentId } = useInstrumentStore.getState();
-  const inst = instruments.find((candidate) => candidate.id === currentInstrumentId);
-  return inst ? instrumentColor(inst, silverTheme('night'))[0] : null;
+/**
+ * The lamp colour of the instrument-colour night: the colour the pattern grid and the instrument list give the selected
+ * instrument (same table, so the same palette and the same on/off setting). Null is the neutral lamp: no instrument,
+ * or Settings > Instrument Colors off (owner 2026-12-20: "neutral light while instrument colouring is off").
+ */
+export function instrumentLamp(): string | null {
+  const id = useInstrumentStore.getState().currentInstrumentId;
+  return (id !== null && instrumentColorTable(silverTheme('night'))?.[id]?.[0]) || null;
 }
 
 export function applySilverLook(light: SilverLight): void {
@@ -711,6 +751,10 @@ export function showSilverLook(light: SilverLight): void {
     });
     useInstrumentStore.subscribe((state, previous) => {
       if (currentLight === 'colour' && useThemeStore.getState().currentThemeId.startsWith(SILVER_THEME_ID) && state.currentInstrumentId !== previous.currentInstrumentId && instrumentLamp() !== null) applySilverLook('colour');
+    });
+    // The lamp follows Settings > Instrument Colors and Color By, like the pattern grid does.
+    useSettingsStore.subscribe((state, previous) => {
+      if (currentLight === 'colour' && useThemeStore.getState().currentThemeId.startsWith(SILVER_THEME_ID) && (state.instrumentColors !== previous.instrumentColors || state.instrumentColorMode !== previous.instrumentColorMode)) applySilverLook('colour');
     });
     createRoot(document.body.appendChild(document.createElement('div'))).render(<SilverDefs />);
   }
