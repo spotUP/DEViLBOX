@@ -5,9 +5,10 @@
  * really loud compared to the music now". Each overlay is rendered here in
  * plain JS along its DIRECT path to the bus output, with the gains `DubBus.ts`
  * gives it, at the level `generatedPeakFor` asks for against a measured
- * programme: pink noise at 0.1 RMS (a typical tracker module, and the same
- * pink-noise measure the tape-delay level match uses). The echo/spring tails
- * an overlay also feeds only ADD to this, so these numbers are a floor.
+ * programme: pink noise at the level of a loud module. A quieter song gets the
+ * same overlays (owner, 2026-12-23: "same loudness always"), so there they stand
+ * out more on purpose. The echo/spring tails an overlay also feeds only ADD to
+ * this, so these numbers are a floor.
  *
  * Target: overlay RMS about 6 dB under the music's RMS, and its peak never
  * above the music's peak.
@@ -18,7 +19,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { generatedPeakFor, SILENT_PROGRAMME_PEAK, type ProgrammeLevel } from '@/lib/dub/programmeLevel';
+import { generatedPeakFor, MIN_REFERENCE, SILENT_PROGRAMME_PEAK, type ProgrammeLevel } from '@/lib/dub/programmeLevel';
 import { DEFAULT_DUB_BUS } from '../../../types/dub';
 
 const SR = 44100;
@@ -67,7 +68,8 @@ function biquad(x: Float32Array, type: 'bandpass' | 'highpass' | 'peaking', f: n
   return y;
 }
 
-const music = pink(SR * 4, 0.1);
+// Clipped at the peak of a loud module: unclipped noise this loud peaks above full scale.
+const music = pink(SR * 4, MIN_REFERENCE.rms).map((v) => Math.max(-MIN_REFERENCE.peak, Math.min(MIN_REFERENCE.peak, v)));
 const PROGRAMME: ProgrammeLevel = { rms: rms(music), peak: peak(music), lowShare: 0.4, valid: true };
 const g = (id: string, intent = 1): number => generatedPeakFor(id, PROGRAMME, intent);
 const len = (sec: number): number => Math.round(sec * SR);
@@ -140,7 +142,9 @@ describe('generated overlays sit under the music', () => {
       expect(r, `${name} RMS vs music RMS`).toBeLessThanOrEqual(-4.5);
       // The ping and riser reach the output mostly through the echo, which this
       // direct-path model does not render, so they get no floor here.
-      if (name !== 'sonarPing' && name !== 'radioRiser') expect(r, `${name} still audible`).toBeGreaterThanOrEqual(-10);
+      // A held sound is judged by its RMS, a short hit by its peak (see programmeLevel.ts).
+      if (name === 'crack' || name === 'slam') expect(p, `${name} still audible`).toBeGreaterThanOrEqual(-6);
+      else if (name !== 'sonarPing' && name !== 'radioRiser') expect(r, `${name} still audible`).toBeGreaterThanOrEqual(-10);
       expect(p, `${name} peak vs music peak`).toBeLessThanOrEqual(0);
     });
   }

@@ -183,27 +183,23 @@ export const GENERATED_PRESENCE: Readonly<Record<string, number>> = {
                      // echo on top; 1.15 leaves the repeats room under the music's peak.
 };
 
-/**
- * Floor for the reference.
- *
- * When the programme is silent — an intro, a drop, the user auditioning a
- * move with nothing loaded — there is nothing to be relative TO. Scaling to
- * zero would make the move inaudible and scaling to full scale would make it
- * deafening, so the reference falls back to a modest fixed peak: audible on
- * its own, not painful.
- */
+/** Normaliser for call sites whose gains were set at this programme peak. */
 export const SILENT_PROGRAMME_PEAK = 0.25;
 
-/** Programme quieter than this is treated as silence for referencing. */
+/** Programme quieter than this is treated as silence. */
 const SILENCE_THRESHOLD = 0.005;
 
 /**
- * RMS as a fraction of peak for typical programme material — about -12 dB.
+ * The quietest programme a generated sound is scaled to: the level of a loud
+ * module. Owner, 2026-12-23: sirens "too low" on an SPC song, then "same
+ * loudness always". Quieter songs, and no song at all, get the same dub sounds
+ * as a loud one; only a louder programme still raises them.
  *
- * Only used for the silent fallback, so a sustained source with nothing to
- * reference is quiet in the same proportion it would be against real music.
+ * rms: the reference behind the siren on the MOD "break the box", measured in
+ * the app (0.229 / 0.6); the SPC song gave 0.287. peak: that rms times the
+ * song's measured peak-to-RMS ratio (0.461 / 0.193).
  */
-const TYPICAL_CREST_RATIO = 0.25;
+export const MIN_REFERENCE = { rms: 0.38, peak: 0.9 } as const;
 
 /**
  * Peak gain for a generated sound.
@@ -219,12 +215,8 @@ export function generatedPeakFor(
   intent = 1,
 ): number {
   const presence = GENERATED_PRESENCE[moveId] ?? 0.5;
-  const sustained = SUSTAINED_SOURCES.has(moveId);
-  const measured = sustained ? programme.rms : programme.peak;
-  const fallback = sustained
-    ? SILENT_PROGRAMME_PEAK * TYPICAL_CREST_RATIO
-    : SILENT_PROGRAMME_PEAK;
-  const reference = programme.valid && measured > SILENCE_THRESHOLD ? measured : fallback;
+  const key = SUSTAINED_SOURCES.has(moveId) ? 'rms' : 'peak';
+  const reference = Math.max(programme.valid ? programme[key] : 0, MIN_REFERENCE[key]);
   const scaled = reference * presence * clamp01(intent);
   // Never silent enough to be a no-op, never loud enough to clip on its own.
   return Math.max(0.01, Math.min(0.95, scaled));

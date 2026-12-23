@@ -10,25 +10,30 @@ import {
   smoothProgrammeLevel,
   GENERATED_PRESENCE,
   SUSTAINED_SOURCES,
-  SILENT_PROGRAMME_PEAK,
+  MIN_REFERENCE,
   type ProgrammeLevel,
 } from '../programmeLevel';
 
 const QUIET: ProgrammeLevel = { rms: 0.05, peak: 0.2, lowShare: 0.4, valid: true };
-const LOUD: ProgrammeLevel = { rms: 0.25, peak: 0.9, lowShare: 0.4, valid: true };
+const LOUD: ProgrammeLevel = { rms: 0.39, peak: 0.98, lowShare: 0.4, valid: true };
 const SILENT: ProgrammeLevel = { rms: 0, peak: 0, lowShare: 0.4, valid: false };
 
 describe('generatedPeakFor — referenced to the music, not to full scale', () => {
-  it('is quieter on a quiet tune and louder on a loud one', () => {
-    expect(generatedPeakFor('sonarPing', QUIET))
-      .toBeLessThan(generatedPeakFor('sonarPing', LOUD));
+  it('is as loud over a quiet song, or none, as over a loud module', () => {
+    // Owner, 2026-12-23: sirens "too low" on an SPC song; "same loudness always".
+    const spc: ProgrammeLevel = { rms: 0.287, peak: 0.66, lowShare: 0.4, valid: true };
+    const mod: ProgrammeLevel = { ...MIN_REFERENCE, lowShare: 0.4, valid: true };
+    for (const moveId of Object.keys(GENERATED_PRESENCE)) {
+      for (const programme of [spc, QUIET, SILENT]) {
+        expect(generatedPeakFor(moveId, programme), moveId).toBe(generatedPeakFor(moveId, mod));
+      }
+    }
   });
 
-  it('fixes the reported case: a ping no longer sits 15 dB over the music', () => {
-    // The old behaviour was a flat 0.8 peak whatever the programme did.
-    const peak = generatedPeakFor('sonarPing', QUIET);
-    expect(peak).toBeLessThan(0.2);            // below the programme's own peak
-    expect(peak).toBeGreaterThan(0.01);        // still audible
+  it('still rises with a programme above the minimum', () => {
+    const hot: ProgrammeLevel = { rms: 0.5, peak: 1, lowShare: 0.4, valid: true };
+    expect(generatedPeakFor('siren', hot)).toBeCloseTo(0.3, 6);
+    expect(generatedPeakFor('sonarPing', hot)).toBeCloseTo(0.45, 6);
   });
 
   it('keeps the musical ranking among transients', () => {
@@ -81,24 +86,6 @@ describe('generatedPeakFor — referenced to the music, not to full scale', () =
 
   it('holds a sustained low end under the mix rather than over it', () => {
     expect(generatedPeakFor('oscBass', LOUD)).toBeLessThan(LOUD.rms);
-  });
-
-  it('falls back to a modest fixed level when nothing is playing', () => {
-    // A transient falls back to the fixed peak; a sustained source falls back
-    // to the RMS that peak implies, so it stays quiet in the same proportion
-    // it would be against real music.
-    expect(generatedPeakFor('sonarPing', SILENT))
-      .toBeCloseTo(SILENT_PROGRAMME_PEAK * GENERATED_PRESENCE.sonarPing, 6);
-    const siren = generatedPeakFor('siren', SILENT);
-    expect(siren).toBeLessThan(0.125);
-    expect(siren).toBeGreaterThan(0.01);
-  });
-
-  it('treats a programme reading of near-silence as silence', () => {
-    const almost: ProgrammeLevel = { rms: 0.001, peak: 0.002, lowShare: 0.4, valid: true };
-    expect(generatedPeakFor('siren', almost)).toBeCloseTo(generatedPeakFor('siren', SILENT), 6);
-    expect(generatedPeakFor('sonarPing', almost))
-      .toBeCloseTo(generatedPeakFor('sonarPing', SILENT), 6);
   });
 
   it('scales the caller intent instead of being replaced by it', () => {
