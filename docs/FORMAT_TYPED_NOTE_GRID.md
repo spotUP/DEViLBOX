@@ -46,6 +46,9 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Quartet ST (`quartetStGrid.ts`, 2026-12-23) | none in the format | typed note, stored as the editor's 32-bit frequency value; the instrument is the sample select record in force |
 | Major Tom (`MajorTomParser.ts`, fixed 2026-12-23) | transpose byte per position, added to the note byte | typed note; `playTranspose`, one grid pattern per distinct transpose |
 | Jason Page (`jasonPageGrid.ts`, fixed 2026-12-23) | track word transpose | typed note; the Graftgold and Virocop replayers have different period tables, so the same byte names a different note in each |
+| Visual Composer (`rolGrid.ts`, 2026-12-23) | none: the format has no transposition | stored number = MIDI note, 0 = rest (shown as note off); a number above the grid stays as the N effect |
+| Reality AdLib Tracker 1 and 2 (`radFormat.ts`, 2026-12-23) | none in patterns; an instrument riff or a T effect takes the note as the riff's transposition | stored octave and note, octave * 12 + 1-12, 15 = note off; "last instrument again" shows the instrument the player starts, blank when it differs between plays; riffs are not in the grid |
+| Sound Images, Tony Williams (`tonyWilliamsGrid.ts`, fixed 2026-12-23) | transpose commands per voice (87) or for all voices | typed note = note byte + 13 (period 856, the first entry of the module's own table); `playTranspose` |
 | Sound Factory (`SoundFactoryParser.ts`, fixed 2026-12-19) | voice transpose opcode | typed note; a looped wave is named by the pitch it sounds at (`audibleShift.ts`) |
 | CustomMade (`CustomMadeParser.ts`, 2026-12-17) | none: EXCEPTION, the voice-list entry transpose is baked into the cell (owner decision 2026-12-17: compiled driver with no editor, so the grid shows the heard note; layout `storeNote` / `playedNote` map it back to the track byte) | heard note = byte + 1 + transpose - $18 |
 

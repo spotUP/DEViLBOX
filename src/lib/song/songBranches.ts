@@ -1007,6 +1007,7 @@ async function applyAdPlugSong(song: import('@/engine/TrackerReplayer').TrackerS
     engine: {
       adplugFileData: song.adplugFileData,
       adplugFileName: song.adplugFileName,
+      radFileData: song.radFileData,
       adplugTicksPerRow: (song as { adplugTicksPerRow?: number }).adplugTicksPerRow,
       // The tunes of the file (Westwood ADL, ...): the tracker's live subsong switch reopens at one.
       ...({ uadePatternLayout: song.uadePatternLayout, fileSubsongs: song.fileSubsongs, uadeCompanionFiles: song.uadeCompanionFiles } as object),
@@ -1085,6 +1086,8 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
         await applyAdPlugSong(song, file.name);
         // A subsong switch is not an import: the SUBSONG box shows the tune, no toast.
         if (subsong === undefined) notify.success(`Imported "${song.name}" — ${song.patterns.length} patterns, ${song.instruments.length} instruments`);
+        const notice = song.uadePatternLayout?.formatId === 'visualComposer' ? (await import('@/lib/import/formats/rolBank')).rolNotice(new Uint8Array(arrayBuffer), file.name) : (await import('@/lib/import/formats/radFormat')).radNotice(new Uint8Array(arrayBuffer));
+        if (notice) notify.warning(notice);
         return { success: true, message: `Imported editable: ${song.name}` };
       }
     } catch (err) {

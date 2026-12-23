@@ -1304,6 +1304,14 @@
       "cells": 100942,
       "bytes": 100942
     },
+    "visualComposer": {
+      "exporter": "CmfExporter.exportRol",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 2787,
+      "bytes": 2787
+    },
     "wallyBeben": {
       "exporter": "WallyBebenExporter.exportWallyBeben",
       "tier": "byte-exact",

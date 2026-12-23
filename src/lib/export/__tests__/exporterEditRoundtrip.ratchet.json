@@ -966,6 +966,12 @@
       "slotClean": true,
       "detail": ""
     },
+    "visualComposer": {
+      "verdict": "pass",
+      "edited": "note",
+      "slotClean": false,
+      "detail": ""
+    },
     "wallyBeben": {
       "verdict": "pass",
       "edited": "note",

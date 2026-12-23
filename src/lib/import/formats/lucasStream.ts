@@ -13,7 +13,9 @@
  * - The player plays stored note 25 as the chip's lowest note, so a stored note sounds an octave below its MIDI number.
  *   Notes below 25 take a voice and make no sound. Pitch bend and all controllers but the volume (7) are ignored.
  */
+import { isRadFile } from './radFormat';
 import { isHscFile } from './hscGrid';
+import { isRolFile } from './rolGrid';
 import { readCmfHeader } from './cmfStream';
 import { midiOplProgram } from './midiOplBank';
 
@@ -70,7 +72,7 @@ export function readLucasHeader(b: Uint8Array): LucasHeader | null {
 }
 
 /** True for an AdPlug song whose grid is decoded from the file; the grids of the other types are captures of a playback. */
-export const hasExactAdPlugGrid = (b: Uint8Array, filename: string): boolean => !!(readCmfHeader(b) ?? readLucasHeader(b)) || isHscFile(b, filename);
+export const hasExactAdPlugGrid = (b: Uint8Array, filename: string): boolean => !!(readCmfHeader(b) ?? readLucasHeader(b)) || isHscFile(b, filename) || isRolFile(b, filename) || isRadFile(b);
 
 /** Record bytes of an older file in register order. */
 const RECORD = [3, 8, 4, 9, 5, 10, 6, 11, 7, 12, 2];

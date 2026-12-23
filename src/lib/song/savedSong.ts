@@ -12,6 +12,7 @@ import { migrateModuleNoteNames } from '@/lib/persistence/migrations/moduleNoteN
 import { migrateOktalyzerCells, migrateOktalyzerOrder } from '@/lib/persistence/migrations/oktalyzerCells';
 import { migrateModuleCommands } from '@/lib/persistence/migrations/moduleCommands';
 import { migratePtmVolumes } from '@/lib/persistence/migrations/ptmVolumes';
+import { migrateRadSong } from '@/lib/persistence/migrations/radSong';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { EffectConfig, InstrumentConfig } from '@typedefs/instrument';
 import type { Pattern } from '@/types';
@@ -122,6 +123,9 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
   migratePtmVolumes(patterns, engine, data.gridBaseline);
   // KDM instrument numbers, S3M / IT Sxy and long speeds, MED 8 / E / FFF.
   migrateModuleCommands(patterns, engine, data.gridBaseline);
+  // RAD 1 instruments saved with modulator and carrier exchanged, RAD 2 songs saved without their notes.
+  const rad = migrateRadSong(patterns, instruments as InstrumentConfig[], engine);
+  if (rad) ({ patterns, instruments } = rad);
   // SunVoxModular instruments are SunVoxSynth graphs now (schema 26).
   migrateSunVoxModularInstruments(instruments);
 
@@ -133,7 +137,7 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     } as Pattern['importMetadata'];
   }
 
-  let order = data.patternOrder ?? [];
+  let order = rad?.song?.songPositions ?? data.patternOrder ?? [];
   if (order.length === 0 && Array.isArray(data.sequence)) {
     const indexById = new Map(patterns.map((p, i) => [p.id, i]));
     order = data.sequence.map((id) => indexById.get(id)).filter((i): i is number => i !== undefined);
@@ -164,14 +168,14 @@ export function savedSongToApply(data: SavedSongFields): SongToApply {
     instruments,
     patterns,
     order,
-    bpm: data.bpm,
-    speed: data.speed ?? 6,
+    bpm: rad?.song?.initialBPM ?? data.bpm,
+    speed: rad?.song?.initialSpeed ?? data.speed ?? 6,
     metadata: data.metadata,
     originalModuleData: data.originalModuleData?.base64 ? (data.originalModuleData as SongToApply['originalModuleData']) : null,
     engine,
     extras,
-    gridBaseline: data.gridBaseline ?? null,
-    gridBaselineExtra: data.gridBaselineExtra ?? null,
+    gridBaseline: rad?.song ? null : data.gridBaseline ?? null,
+    gridBaselineExtra: rad?.song ? null : data.gridBaselineExtra ?? null,
   };
 }
 

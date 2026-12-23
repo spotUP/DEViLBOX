@@ -21,6 +21,9 @@ import { cmfGrid } from './cmfGrid';
 import { lucasGrid } from './lucasGrid';
 import { HSC_START_SPEED, HSC_UPDATES_PER_SECOND, HSC_VOICES, hscGrid, hscInstrumentRegisters, isHscFile } from './hscGrid';
 import { LUCAS_VOICES, readLucasHeader } from './lucasStream';
+import { isRolFile, rolGrid } from './rolGrid';
+import { rolBank } from './rolBank';
+import { RAD_BPM, RAD_CHANNELS, RAD_ROWS, RAD_SLOW_BPM, rad2Retriggers, radDescription, radOrders, radV1InstrumentSwap, readRad2, type Rad2Instrument } from './radFormat';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -135,7 +138,7 @@ function buildSong(
 
 // ── Sub-format Detection ──────────────────────────────────────────────────────
 
-type SubFormat = 'RAD' | 'HSC' | 'DRO' | 'IMF' | 'CMF' | 'LAA' | 'UNKNOWN';
+type SubFormat = 'RAD' | 'HSC' | 'DRO' | 'IMF' | 'CMF' | 'LAA' | 'ROL' | 'UNKNOWN';
 
 function detectSubFormat(buf: Uint8Array, filename: string): SubFormat {
   // RAD: "RAD by REALiTY!!" at offset 0 (16 bytes)
@@ -168,6 +171,7 @@ function detectSubFormat(buf: Uint8Array, filename: string): SubFormat {
   const ext = filename.toLowerCase().split('.').pop() || '';
 
   if (isHscFile(buf, filename)) return 'HSC';
+  if (isRolFile(buf, filename)) return 'ROL';
 
   // IMF: extension or structural check (4-byte aligned OPL records)
   if (ext === 'imf' || ext === 'wlf') return 'IMF';
@@ -192,49 +196,48 @@ function parseRAD(buf: Uint8Array, filename: string): TrackerSong {
   return parseRADv1(buf, filename);
 }
 
-/** RAD v1 stores an instrument as 20m 23c 40m 43c 60m 63c 80m 83c C0 E0m E0c; applyOPLRegisters reads C0 last. */
-function radV1InstrumentToRegs(buf: Uint8Array, pos: number): Uint8Array {
-  const r = new Uint8Array(11);
-  r.set(buf.subarray(pos, pos + 8), 0);
-  r[8] = buf[pos + 9]; r[9] = buf[pos + 10]; r[10] = buf[pos + 8];
-  return r;
+/**
+ * Song instruments by the file's numbers, dense and 1-based. A number the file does not define is a silent instrument
+ * of its own, as in the player.
+ */
+function radInstrumentIds(instruments: InstrumentConfig[]): { add: (number: number, name: string, regs: Uint8Array) => void; idOf: (number: number) => number } {
+  const ids = new Map<number, number>();
+  const add = (number: number, name: string, regs: Uint8Array): void => {
+    const inst = makeOPLInstrument(instruments.length + 1, name);
+    applyOPLRegisters(inst, regs, 0);
+    instruments.push(inst);
+    ids.set(number, instruments.length);
+  };
+  return {
+    add,
+    idOf: (number) => {
+      if (!ids.has(number)) add(number, '', Uint8Array.of(0, 0, 0, 0x3f, 0, 0, 0, 0, 0, 0, 0));
+      return ids.get(number)!;
+    },
+  };
 }
 
 /** Layout per adplug rad2.cpp (RADCheckPatternOld / GetNote, version 1.0). */
 function parseRADv1(buf: Uint8Array, filename: string): TrackerSong {
   const flags = buf[17];
   const speed = (flags & 0x1F) || 6;
-  let pos = 18;
-
-  // Bit 7: null-terminated description
-  if (flags & 0x80) {
-    while (pos < buf.length && buf[pos] !== 0) pos++;
-    pos++;
-  }
+  let pos = radDescription(buf).end;
 
   // Instruments: number byte (0 ends the list) + 11 register bytes. Cells are remapped to dense 1-based ids.
   const instruments: InstrumentConfig[] = [];
-  const instIndex = new Map<number, number>();
+  const { add, idOf } = radInstrumentIds(instruments);
   while (pos < buf.length) {
     const instNum = buf[pos++];
     if (instNum === 0) break;
     if (pos + 11 > buf.length) break;
-    const inst = makeOPLInstrument(instruments.length + 1, '');
-    applyOPLRegisters(inst, radV1InstrumentToRegs(buf, pos), 0);
+    add(instNum, '', radV1InstrumentSwap(buf.subarray(pos, pos + 11)));
     pos += 11;
-    instruments.push(inst);
-    instIndex.set(instNum, instruments.length);
   }
-  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
 
   // Order list: count byte, then entries; bit 7 marks a jump to order index (low 7 bits), kept in radOrderJumps.
-  const songPositions: number[] = [];
-  const radOrderJumps: Array<{ pos: number; target: number }> = [];
   const orderLen = buf[pos++] ?? 0;
-  for (let i = 0; i < orderLen && pos < buf.length; i++, pos++) {
-    if (buf[pos] & 0x80) radOrderJumps.push({ pos: songPositions.length, target: buf[pos] & 0x7F });
-    else songPositions.push(buf[pos]);
-  }
+  const { positions: songPositions, jumps: radOrderJumps } = radOrders(buf.subarray(pos, pos + orderLen));
+  pos += orderLen;
   if (songPositions.length === 0) songPositions.push(0);
 
   // 32 absolute LE uint16 pattern offsets, 0 = empty pattern
@@ -259,7 +262,7 @@ function parseRADv1(buf: Uint8Array, filename: string): TrackerSong {
         const noteByte = buf[ppos++];
         const instByte = buf[ppos++];
         const effect = instByte & 0x0F;
-        const param = effect ? buf[ppos++] : 0;
+        const param = effect ? buf[ppos++] ?? 0 : 0;
         const ch = chanDef & 0x0F;
         if (ch >= NUM_CH || row >= ROWS) continue;
         const cell = pat.channels[ch].rows[row];
@@ -267,83 +270,60 @@ function parseRADv1(buf: Uint8Array, filename: string): TrackerSong {
         if (noteVal === 0x0F) cell.note = 97;
         else if (noteVal >= 1 && noteVal <= 12) cell.note = ((noteByte >> 4) & 7) * 12 + noteVal;
         const instNum = ((noteByte & 0x80) ? 16 : 0) | (instByte >> 4);
-        if (instNum) cell.instrument = instIndex.get(instNum) ?? instNum;
+        if (instNum) cell.instrument = idOf(instNum);
         if (effect) { cell.effTyp = effect; cell.eff = param; }
       }
     }
   }
-  // Trim trailing unused patterns but keep every referenced one
-  const keep = Math.max(...songPositions) + 1;
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
+  // Trim trailing empty patterns but keep every referenced or stored one
+  const keep = Math.max(...songPositions, ...patterns.map((p, i) => (p.channels.some((c) => c.rows.some((r) => r.note || r.instrument || r.effTyp)) ? i : 0))) + 1;
   patterns.length = Math.min(32, Math.max(keep, 1));
 
   const title = filename.replace(/\.rad$/i, '');
-  return { ...buildSong(`${title} (RAD v1)`, patterns, instruments, songPositions, NUM_CH, speed, 125), radOrderJumps, radSlowTimer: (flags & 0x40) !== 0 };
+  return { ...buildSong(`${title} (RAD v1)`, patterns, instruments, songPositions, NUM_CH, speed, flags & 0x40 ? RAD_SLOW_BPM : RAD_BPM), radOrderJumps, radSlowTimer: (flags & 0x40) !== 0 };
 }
 
+/** Registers of a version 2 instrument's first operator pair, with the instrument volume in the carriers as the player loads them. */
+export function rad2InstrumentRegs(buf: Uint8Array, { body, algorithm }: Rad2Instrument): Uint8Array {
+  if (algorithm === 7) return Uint8Array.of(0, 0, 0, 0x3f, 0, 0, 0, 0, 0, 0, 0); // MIDI: the player is silent
+  const volume = buf[body + 3], car = body + 4, mod = body + 9;
+  const level = (v: number, scaled: boolean) => (scaled ? (v & 0xc0) | (63 - Math.floor((~v & 63) * volume / 64)) : v);
+  const both = algorithm === 1 || algorithm === 6;
+  return Uint8Array.of(
+    buf[mod], buf[car], level(buf[mod + 1], both), level(buf[car + 1], true), buf[mod + 2], buf[car + 2], buf[mod + 3], buf[car + 3],
+    buf[mod + 4], buf[car + 4], (buf[body + 1] & 7) << 1 | (both ? 1 : 0),
+  );
+}
+
+/** Version 2.1 (radFormat.ts). Riffs, further operators, detune and panning stay in the file: radNotice tells the user. */
 function parseRADv2(buf: Uint8Array, filename: string): TrackerSong {
-  // RAD v2 has a more complex header; extract what we can
-  const NUM_CH = 9;
-  const ROWS = 64;
-  let pos = 17; // after version byte
-
-  // v2 header: byte 17 = flags
-  const flags = buf[pos++];
-  const speed = buf[pos++] || 6;
-  const hasBPM = (flags & 0x20) !== 0;
-  let bpm = 125;
-  if (hasBPM && pos < buf.length) {
-    bpm = buf[pos++];
-  }
-
-  // Skip description if present (bit 7)
-  if (flags & 0x80) {
-    while (pos < buf.length && buf[pos] !== 0) pos++;
-    pos++;
-  }
-
-  // Skip slow-timer flag string (bit 6)
-  if (flags & 0x40) {
-    while (pos < buf.length && buf[pos] !== 0) pos++;
-    pos++;
-  }
-
-  // Read instruments
+  const file = readRad2(buf), retriggers = rad2Retriggers(file);
   const instruments: InstrumentConfig[] = [];
-  while (pos < buf.length) {
-    const instNum = buf[pos];
-    if (instNum === 0) { pos++; break; }
-    pos++;
-    if (pos + 11 > buf.length) break;
+  const { add, idOf } = radInstrumentIds(instruments);
+  for (const inst of file.instruments) add(inst.number, inst.name, rad2InstrumentRegs(buf, inst));
 
-    const inst = makeOPLInstrument(instruments.length + 1, '');
-    applyOPLRegisters(inst, buf, pos);
-    pos += 11;
-    instruments.push(inst);
-  }
-
+  const { positions, jumps } = radOrders(file.orders);
+  if (positions.length === 0) positions.push(0);
+  const count = Math.max(...positions, ...file.patterns.keys()) + 1;
+  const patterns = Array.from({ length: count }, (_, p) => {
+    const pat = emptyPattern(`p${p}`, `Pattern ${p}`, RAD_CHANNELS, RAD_ROWS);
+    for (const stored of file.patterns.get(p) ?? []) {
+      const cell = pat.channels[stored.channel]?.rows[stored.row];
+      if (!cell) continue;
+      const note = stored.note & 15, number = stored.instrument || retriggers.get(stored);
+      if (note === 15) cell.note = 97;
+      else if (note >= 1 && note <= 12) cell.note = (stored.note >> 4) * 12 + note;
+      if (number) cell.instrument = idOf(number);
+      cell.effTyp = stored.effect;
+      cell.eff = stored.param;
+    }
+    return pat;
+  });
   if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
 
-  // Read order list
-  const songPositions: number[] = [];
-  if (pos < buf.length) {
-    const orderLen = buf[pos++];
-    for (let i = 0; i < orderLen && pos < buf.length; i++) {
-      songPositions.push(le16(buf, pos));
-      pos += 2;
-    }
-  }
-  if (songPositions.length === 0) songPositions.push(0);
-
-  // RAD v2 pattern data is complex with variable encoding;
-  // create a stub pattern per unique order entry
-  const maxPat = Math.max(...songPositions) + 1;
-  const patterns: Pattern[] = [];
-  for (let p = 0; p < maxPat; p++) {
-    patterns.push(emptyPattern(`p${p}`, `Pattern ${p}`, NUM_CH, ROWS));
-  }
-
   const title = filename.replace(/\.rad$/i, '');
-  return buildSong(`${title} (RAD v2)`, patterns, instruments, songPositions, NUM_CH, speed, bpm);
+  return { ...buildSong(`${title} (RAD v2)`, patterns, instruments, positions, RAD_CHANNELS, file.speed || 1, file.bpm), radOrderJumps: jumps, radSlowTimer: file.slow };
 }
 
 // ── HSC Parser ────────────────────────────────────────────────────────────────
@@ -638,6 +618,28 @@ function parseLucasArts(buf: Uint8Array, filename: string): TrackerSong {
   };
 }
 
+// ── Visual Composer Parser ───────────────────────────────────────────────────
+
+/** The grid is what the player does in each update (rolGrid.ts); AdPlug plays the file, one grid row per player update. */
+function parseROL(buf: Uint8Array, filename: string): TrackerSong {
+  const bank = rolBank(), grid = rolGrid(buf, filename, new Set(bank.keys()));
+  if (!grid) throw new Error(`AdPlugParser: ${filename} is not a Visual Composer song`);
+  const instruments = grid.instruments.map((name, i) => {
+    const inst = makeOPLInstrument(i + 1, name);
+    applyOPLRegisters(inst, Uint8Array.from(bank.get(name.toLowerCase()) ?? Array.from({ length: 11 }, () => 0)), 0);
+    return inst;
+  });
+  if (instruments.length === 0) instruments.push(makeOPLInstrument(1, ''));
+  const { patterns, header, layout } = grid;
+  return {
+    ...buildSong(`${filename.replace(/\.rol$/i, '')} (ROL)`, patterns, instruments, patterns.map((_, i) => i), header.numVoices, 1, Math.round(header.basicTempo) || 125),
+    adplugFileData: buf.slice().buffer as ArrayBuffer,
+    adplugFileName: filename,
+    adplugTicksPerRow: 1,
+    uadePatternLayout: layout,
+  };
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /** Detect if buffer is a supported AdPlug format. */
@@ -653,14 +655,15 @@ export function parseAdPlugFile(buffer: ArrayBuffer, filename?: string): Tracker
   const subFormat = detectSubFormat(buf, name);
 
   switch (subFormat) {
-    case 'RAD': return { ...parseRAD(buf, name), radFileData: buf.slice() };
+    case 'RAD': return { ...parseRAD(buf, name), radFileData: buf.slice(), adplugFileData: buf.slice().buffer as ArrayBuffer, adplugFileName: name };
     case 'HSC': return parseHSC(buf, name);
     case 'DRO': return parseDRO(buf, name);
     case 'IMF': return parseIMF(buf, name);
     case 'CMF': return parseCMF(buf, name);
     case 'LAA': return parseLucasArts(buf, name);
+    case 'ROL': return parseROL(buf, name);
     default:
       // Not a TS-parsed sub-format: the caller falls through to the AdPlug WASM extractor.
-      throw new Error(`AdPlugParser: ${name} is not RAD/HSC/DRO/IMF/CMF/LAA`);
+      throw new Error(`AdPlugParser: ${name} is not RAD/HSC/DRO/IMF/CMF/LAA/ROL`);
   }
 }

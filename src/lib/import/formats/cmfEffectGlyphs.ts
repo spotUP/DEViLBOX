@@ -1,8 +1,10 @@
 /**
  * cmfEffectGlyphs.ts - Creative Music File (.cmf) private effect ids and glyphs: the bytes a note is played with that are
  * neither its note nor its instrument. The ids are in the GLOBAL space every format's display path shares
- * (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer): 0x518..0x51E, 0x52B and 0x52C.
+ * (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer): 0x518..0x51E and 0x52B..0x52E.
  * HSC-Tracker (.hsc, hscGrid.ts) shows its effect byte with HSC_EFFECT.
+ * Visual Composer songs (.rol, rolGrid.ts) show channelVolume, bendHigh, bendLow (0000-7F7F is 0 to 2 times the player's pitch
+ * variation), noteByte and the tempo pair.
  * LucasArts AdLib songs (.laa, lucasGrid.ts) show velocity, noteByte and keyOff too, and channelVolume.
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -22,6 +24,9 @@ export const CMF_FX = {
   keyOff: 0x51e,
   /** LucasArts: the volume (controller 7, 00-7F) of the MIDI channel when the note starts. */
   channelVolume: 0x52b,
+  /** Visual Composer: the tempo multiplier from here on, whole part and 1/256 part (01 00 = the song's own tempo). */
+  tempoWhole: 0x52d,
+  tempoPart: 0x52e,
 } as const;
 
 /** HSC-Tracker: the whole effect byte; its high digit is the command, so 1x, Fx and the rest are read from the two digits. */
@@ -37,6 +42,8 @@ export const CMF_EFFECT_GLYPH: Record<number, string> = {
   [CMF_FX.keyOff]: 'K',
   [CMF_FX.channelVolume]: 'L',
   [HSC_EFFECT]: 'H',
+  [CMF_FX.tempoWhole]: 'T',
+  [CMF_FX.tempoPart]: 'M',
 };
 
 /** A Creative Music File private effect as a 3-char grid token, or null outside the block. */

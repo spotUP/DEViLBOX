@@ -141,6 +141,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   creativeMusicFile: 'public/data/songs/ad-lib/Creative Music File/Dan Froelich/donka.cmf',
   lucasArtsAdLib: "public/data/songs/ad-lib/LucasArts/Michael Land/dott - dwayne's room.laa",
   hscTracker: 'public/data/songs/ad-lib/HSC AdLib Composer/_unknown/rainyday.hsc',
+  visualComposer: 'public/data/songs/ad-lib/Visual Composer/_unknown/romanza.rol',
   quartet: 'public/data/songs/quartet-psg/horror zombies from crypt.sqt',
   mmdc: 'public/data/songs/octamed-mmdc/knightmare - ingame 3.mmdc',
   fashionTracker: 'public/data/songs/fashion-tracker/ivory tover ii.ex',

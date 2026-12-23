@@ -50,6 +50,7 @@ registerEditableFormat({ formatId: "adplug", label: "AdPlug", newSong: { templat
 registerEditableFormat({ formatId: "creativeMusicFile", label: "Creative Music File", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportCmf", byLayout: true } });
 registerEditableFormat({ formatId: "lucasArtsAdLib", label: "LucasArts AdLib", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportLucasArts", byLayout: true } });
 registerEditableFormat({ formatId: "hscTracker", label: "HSC-Tracker", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportHsc", byLayout: true } });
+registerEditableFormat({ formatId: "visualComposer", label: "Visual Composer", patternCodec: { kind: "fixed" }, exporter: { module: "CmfExporter", fn: "exportRol", byLayout: true } });
 registerEditableFormat({ formatId: "amf", label: "", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "psa", label: "Professional Sound Artists", patternCodec: { kind: "fixed" }, exporter: { module: "PSAExporter", fn: "exportPSA", ext: "psa", byLayout: true } });
 registerEditableFormat({ formatId: "thomasHermann", label: "Thomas Hermann", patternCodec: { kind: "fixed" }, exporter: { module: "ThomasHermannExporter", fn: "exportThomasHermann", ext: "thm", byLayout: true } });

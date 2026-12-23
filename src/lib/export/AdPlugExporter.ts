@@ -1,5 +1,5 @@
 /**
- * AdPlug RAD (Reality AdLib Tracker) v1 Exporter
+ * AdPlug RAD (Reality AdLib Tracker) Exporter: version 1, and version 2 for a song loaded from a version 2 file
  * Converts a TrackerSong to RAD v1 binary format for OPL2 (layout per adplug rad2.cpp, file version 0x10):
  *   "RAD by REALiTY!!" (16) + version 0x10 + flags (bits 0-4 speed, bit 7 description follows)
  *   description (null-terminated) + instruments (number byte, 11 bytes; 0 ends) + order count + orders
@@ -10,9 +10,10 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, FurnaceOperatorConfig, FurnaceConfig } from '@/types';
+import type { InstrumentConfig, FurnaceOperatorConfig, FurnaceConfig, TrackerCell } from '@/types';
 import { DEFAULT_OPL3, type OPL3Config } from '@/types/instrument';
 import { parseAdPlugFile } from '@/lib/import/formats/AdPlugParser';
+import { RAD2_MAX_PATTERNS, RAD_CHANNELS, RAD_ROWS, isRad2File, radDescription, radOrderBytes, radV1InstrumentSwap, radV1Instruments, readRad2, type Rad2Cell } from '@/lib/import/formats/radFormat';
 import { levelToTotalLevel } from '@/engine/opl3/oplLevel';
 
 // RAD v1 header magic
@@ -59,36 +60,15 @@ function isOPLInstrument(inst: InstrumentConfig): boolean {
  *   Byte 3: SL[3:0] | RR[3:0]                          (reg 0x80+offset)
  *   Byte 4: WS[1:0]                                    (reg 0xE0+offset)
  *
- * Full 11-byte layout:
- *   [0-4]  Modulator (op[0]): char, attack/sustain, waveSel, fbConn
- *   [5-9]  Carrier (op[1]): same 5 bytes
- *   [10]   FB[3:1] | CNT[0]                             (reg 0xC0+ch)
+ * Byte order: the two operators in turn (modulator, carrier), then FB[3:1] | CNT[0] (reg 0xC0+ch), as encodeOPL3Instrument.
  */
 function encodeOPLInstrument(config: FurnaceConfig): Uint8Array {
-  const bytes = new Uint8Array(11);
   const mod = config.operators[0] || createDefaultOperator();
   const car = config.operators[1] || createDefaultOperator();
-
-  // Modulator bytes (0-4)
-  bytes[0] = encodeCharByte(mod);
-  bytes[1] = encodeKslTl(mod);
-  bytes[2] = encodeArDr(mod);
-  bytes[3] = encodeSlRr(mod);
-  bytes[4] = (mod.ws ?? 0) & 0x07;
-
-  // Carrier bytes (5-9)
-  bytes[5] = encodeCharByte(car);
-  bytes[6] = encodeKslTl(car);
-  bytes[7] = encodeArDr(car);
-  bytes[8] = encodeSlRr(car);
-  bytes[9] = (car.ws ?? 0) & 0x07;
-
-  // FB/CNT byte
-  const fb = (config.feedback & 0x07) << 1;
-  const cnt = config.algorithm & 0x01;
-  bytes[10] = fb | cnt;
-
-  return bytes;
+  return Uint8Array.of(
+    ...[encodeCharByte, encodeKslTl, encodeArDr, encodeSlRr, (op: FurnaceOperatorConfig) => (op.ws ?? 0) & 0x07].flatMap((encode) => [encode(mod), encode(car)]),
+    (config.feedback & 0x07) << 1 | (config.algorithm & 0x01),
+  );
 }
 
 /** AM | VIB | EGT(sus) | KSR | MULT[3:0] */
@@ -169,7 +149,8 @@ function encodePatternData(
       const noteVal = cell.note === 97 ? 0x0F : cell.note >= 1 && cell.note <= 96 ? ((cell.note - 1) % 12) + 1 : 0;
       const octave = cell.note >= 1 && cell.note <= 96 ? Math.floor((cell.note - 1) / 12) : 0;
       const inst = cell.instrument > 0 ? (instrumentMap.get(cell.instrument) ?? cell.instrument) & 0x1F : 0;
-      const effect = RAD_V1_EFFECTS.has(cell.effTyp) ? cell.effTyp : 0;
+      // A .rad's own cells keep the numbers its player ignores.
+      const effect = RAD_V1_EFFECTS.has(cell.effTyp) || (song.radFileData && cell.effTyp < 16) ? cell.effTyp : 0;
       if (!noteVal && !inst && !effect) continue;
       const rec = [ch, ((inst & 0x10) << 3) | (octave << 4) | noteVal, ((inst & 0x0F) << 4) | effect];
       if (effect) rec.push(cell.eff & 0xFF);
@@ -184,24 +165,161 @@ function encodePatternData(
   return lines.flat();
 }
 
-/**
- * Export a TrackerSong to RAD v1 binary format
- */
-/** What the RAD encoder writes: cells, order list, speed and OPL patches. */
-function radContent(s: TrackerSong): string {
+const cellValues = (c: TrackerCell): number[] => [c.note || 0, c.instrument || 0, c.volume || 0, c.effTyp || 0, c.eff || 0, c.effTyp2 || 0, c.eff2 || 0];
+
+function instrumentRegs(inst: InstrumentConfig): Uint8Array | null {
+  if (!isOPLInstrument(inst)) return null;
+  return inst.opl3 ? encodeOPL3Instrument(inst.opl3) : inst.furnace ? encodeOPLInstrument(inst.furnace) : new Uint8Array(11);
+}
+
+/** What the RAD encoder writes: cells, order list, speed and OPL patches (and the tempo of a version 2 song). */
+function radContent(s: TrackerSong, tempo: boolean): string {
   return JSON.stringify([
-    s.patterns.map(p => p.channels.map(c => c.rows)), s.songPositions, s.initialSpeed, s.radOrderJumps ?? [], !!s.radSlowTimer,
-    s.instruments.map(i => [i.opl3, i.furnace]),
+    s.patterns.map(p => p.channels.map(c => c.rows.map(cellValues))), s.songPositions, s.initialSpeed, s.radOrderJumps ?? [], !!s.radSlowTimer,
+    s.instruments.map(i => [...instrumentRegs(i) ?? []]), tempo && s.initialBPM,
   ]);
 }
 
-export function exportToRAD(song: TrackerSong): ArrayBuffer {
+/** The jump markers and the timer flag are not in the song stores: a live song takes them from its file. A marker behind the last position stays there. */
+function withRadHeader(song: TrackerSong, orig: TrackerSong): TrackerSong {
+  const atEnd = orig.songPositions.length;
+  return {
+    ...song,
+    radOrderJumps: song.radOrderJumps ?? orig.radOrderJumps?.map((j) => (j.pos === atEnd ? { ...j, pos: song.songPositions.length } : j)),
+    radSlowTimer: song.radSlowTimer ?? orig.radSlowTimer,
+  };
+}
+
+/** The effects a version 2 pattern has: 1 2 3 5 A C D F, I (ignore), M (multiplier), R (riff), T (transposed riff), U (feedback), V (volume). */
+const RAD_V2_EFFECTS = new Set([0, 0x1, 0x2, 0x3, 0x5, 0xA, 0xC, 0xD, 0xF, 18, 22, 27, 29, 30, 31]);
+
+/**
+ * An edited version 2 song: the file with its patterns, orders, speed, tempo and the first operator pair of edited
+ * instruments written new. Riffs, further operators, panning and the description are copied. Refuses what has no place.
+ */
+function exportToRAD2(song: TrackerSong, src: Uint8Array, orig: TrackerSong): ArrayBuffer {
+  const file = readRad2(src), refused = new Set<string>();
+  const speed = song.initialSpeed;
+  if (speed < 1 || speed > 31) refused.add('a speed outside 1 to 31');
+
+  // Instruments: by id, the file's own first, then the numbers it uses without defining them.
+  const numbers = new Map<number, number>(file.instruments.map((inst, i) => [i + 1, inst.number]));
+  const storedCells = new Map<TrackerCell, Rad2Cell>();
+  for (const [p, cells] of file.patterns) for (const stored of cells) {
+    const cell = orig.patterns[p]?.channels[stored.channel]?.rows[stored.row];
+    if (!cell) continue;
+    storedCells.set(cell, stored);
+    if (stored.instrument) numbers.set(cell.instrument, stored.instrument);
+  }
+  const records: number[] = [];
+  file.instruments.forEach((inst, i) => {
+    const record = src.slice(inst.at, inst.end), was = instrumentRegs(orig.instruments[i])!;
+    const now = song.instruments.find((x) => x.id === i + 1), regs = now ? instrumentRegs(now) : was;
+    if (!regs) refused.add('an instrument that is not an OPL instrument');
+    else if (regs.some((v, r) => v !== was[r])) {
+      const body = inst.body - inst.at, volume = record[body + 3], additive = regs[10] & 1;
+      if (inst.algorithm === 7) refused.add('changes to a MIDI instrument');
+      else if (inst.algorithm > 1 && additive !== (was[10] & 1)) refused.add('another connection in an instrument with four operators');
+      else {
+        if (inst.algorithm < 2) record[body] = (record[body] & ~7) | additive;
+        record[body + 1] = (record[body + 1] & 0xf0) | regs[10] >> 1;
+        for (let r = 0; r < 10; r++) {
+          if (regs[r] === was[r] && !(r === 2 && additive !== (was[10] & 1))) continue;
+          let value = regs[r];
+          // The player scales a carrier's level by the instrument volume: store the level that gives this one.
+          if (r === 3 || (r === 2 && additive)) {
+            const level = volume ? Math.ceil((~value & 63) * 64 / volume) : ~value & 63 ? 64 : 0;
+            if (level > 63) refused.add('an operator louder than its instrument volume');
+            value = (value & 0xc0) | (63 - Math.min(63, level));
+          }
+          record[body + (r & 1 ? 4 : 9) + (r >> 1)] = value;
+        }
+      }
+    }
+    records.push(...record);
+  });
+  const free = Array.from({ length: 127 }, (_, i) => i + 1).filter((n) => ![...numbers.values()].includes(n));
+  for (const inst of song.instruments) {
+    if (inst.id <= file.instruments.length) continue;
+    const regs = instrumentRegs(inst), before = orig.instruments.find((x) => x.id === inst.id);
+    if (!regs || (before && regs.every((v, r) => v === instrumentRegs(before)![r]))) continue;
+    const number = numbers.get(inst.id) ?? free.shift();
+    if (!number) { refused.add('more than 127 instruments'); break; }
+    numbers.set(inst.id, number);
+    const name = new TextEncoder().encode(inst.name).subarray(0, 32), op = (first: number): number[] => [0, 2, 4, 6, 8].map((r) => regs[r + first]);
+    records.push(number, name.length, ...name, regs[10] & 1, regs[10] >> 1, 0, 64, ...op(1), ...op(0), ...new Array<number>(10).fill(0));
+  }
+
+  const patterns: number[] = [];
+  song.patterns.forEach((pat, p) => {
+    if (pat.length !== RAD_ROWS) refused.add(`patterns that do not have ${RAD_ROWS} rows`);
+    if (pat.channels.length > RAD_CHANNELS) refused.add(`more than ${RAD_CHANNELS} channels`);
+    const lines: number[][] = [];
+    for (let row = 0; row < RAD_ROWS; row++) {
+      const records: number[][] = [];
+      pat.channels.slice(0, RAD_CHANNELS).forEach((channel, ch) => {
+        const cell = channel.rows[row], was = orig.patterns[p]?.channels[ch]?.rows[row];
+        if (!cell) return;
+        const stored = was && storedCells.get(was);
+        const same = !!was && cellValues(cell).every((v, i) => v === cellValues(was)[i]);
+        // "Last instrument again" is written as the instrument the grid shows, so an edit before it cannot change it.
+        if (same && stored && !(stored.retrigger && !stored.instrument && was.instrument)) {
+          records.push([src[stored.at] & 0x7f, ...src.subarray(stored.at + 1, stored.end)]);
+          return;
+        }
+        const { note, instrument, effTyp, eff } = cell;
+        if (!cellValues(cell).some((v) => v)) return;
+        if (cell.volume || cell.effTyp2 || cell.eff2) refused.add('a volume column or a second effect');
+        if (note < 0 || note > 97) refused.add('notes outside C-0 to B-7');
+        if (!RAD_V2_EFFECTS.has(effTyp) && !(was && was.effTyp === effTyp)) refused.add('effects Reality AdLib Tracker does not have');
+        const number = instrument ? numbers.get(instrument) : 0;
+        if (number === undefined) refused.add('an instrument that is not an OPL instrument');
+        const effect = effTyp || eff;
+        records.push([
+          ch | (note ? 0x40 : 0) | (number ? 0x20 : 0) | (effect ? 0x10 : 0),
+          ...(note ? [note === 97 ? 15 : Math.floor((note - 1) / 12) << 4 | (note - 1) % 12 + 1] : []),
+          ...(number ? [number] : []), ...(effect ? [effTyp, eff & 0xff] : []),
+        ]);
+      });
+      if (!records.length) continue;
+      records[records.length - 1][0] |= 0x80;
+      lines.push([row, ...records.flat()]);
+    }
+    if (!lines.length) return;
+    if (p >= RAD2_MAX_PATTERNS) refused.add(`more than ${RAD2_MAX_PATTERNS} patterns`);
+    lines[lines.length - 1][0] |= 0x80;
+    const data = lines.flat();
+    patterns.push(p, data.length & 0xff, data.length >> 8, ...data);
+  });
+
+  const order = radOrderBytes({ positions: song.songPositions, jumps: song.radOrderJumps ?? [] });
+  if (order.length > 128) refused.add('more than 128 orders');
+  if (song.songPositions.some((p) => p >= RAD2_MAX_PATTERNS)) refused.add(`more than ${RAD2_MAX_PATTERNS} patterns`);
+  const retimed = song.initialBPM !== orig.initialBPM, slow = !!song.radSlowTimer && !retimed;
+  if (retimed && (song.initialBPM < 46 || song.initialBPM > 300)) refused.add('a tempo outside 46 to 300');
+  if (refused.size) throw new Error(`RAD v2 cannot hold this song (${[...refused].join(', ')}); not exported, so nothing is dropped`);
+
+  const text = radDescription(src), bpm = Math.round(song.initialBPM);
+  const word = retimed ? [bpm & 0xff, bpm >> 8] : [...src.subarray(18, text.at)];
+  const flags = (src[17] & 0x80) | (slow ? 0x40 : 0) | (word.length ? 0x20 : 0) | speed;
+  return Uint8Array.from([
+    ...src.subarray(0, 17), flags, ...word, ...src.subarray(text.at, text.end),
+    ...records, 0, order.length, ...order, ...patterns, ...src.subarray(file.tailAt),
+  ]).buffer as ArrayBuffer;
+}
+
+/** The song as a .rad file: version 2 when it was loaded from one, else version 1. */
+export function exportToRAD(input: TrackerSong): ArrayBuffer {
   // Source bytes are kept while nothing the encoder writes was edited. The variable-length
   // event stream is not patched in place; an edit falls through to the full encoder.
-  const src = song.radFileData;
+  const src = input.radFileData && new Uint8Array(input.radFileData);
+  let song = input, orig: TrackerSong | undefined;
   if (src) {
-    const orig = parseAdPlugFile(src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength) as ArrayBuffer, 'x.rad');
-    if (radContent(orig) === radContent(song)) return src.slice().buffer as ArrayBuffer;
+    orig = parseAdPlugFile(src.slice().buffer as ArrayBuffer, 'x.rad');
+    const v2 = isRad2File(src);
+    song = withRadHeader(input, orig);
+    if (radContent(orig, v2) === radContent(song, v2)) return src.slice().buffer as ArrayBuffer;
+    if (v2) return exportToRAD2(song, src, orig);
   }
   // RAD v1 holds 32 patterns of 64 rows, 128 orders, 9 channels and 31 instruments: refuse rather than drop what does not fit.
   const tooBig = [
@@ -226,15 +344,10 @@ export function exportToRAD(song: TrackerSong): ArrayBuffer {
     const xmIndex = inst.id || (i + 1); // 1-based
     instrumentMap.set(xmIndex, radIndex);
 
-    let bytes: Uint8Array;
-    if (inst.opl3) {
-      bytes = encodeOPL3Instrument(inst.opl3);
-    } else if (inst.furnace) {
-      bytes = encodeOPLInstrument(inst.furnace);
-    } else {
-      bytes = new Uint8Array(11); // empty patch
-    }
-    oplInstrumentBytes.push({ radIndex, bytes });
+    const bytes = instrumentRegs(inst)!;
+    // A number the file uses without defining it stays undefined: the player gives it another volume than a stored one.
+    const unset = src && xmIndex > radV1Instruments(src).count ? orig?.instruments.find((x) => x.id === xmIndex) : undefined;
+    if (!unset || String(instrumentRegs(unset)) !== String(bytes)) oplInstrumentBytes.push({ radIndex, bytes });
     radIndex++;
   }
 
@@ -244,21 +357,18 @@ export function exportToRAD(song: TrackerSong): ArrayBuffer {
 
   // Flags: speed in bits 0-4, bit 7 = description follows
   out.push(0x80 | (song.radSlowTimer ? 0x40 : 0) | Math.max(1, Math.min(31, song.initialSpeed || 6)));
-  out.push(...encoder.encode(song.name || 'DEViLBOX Export'), 0x00);
+  const text = src && radDescription(src);
+  if (text && text.end > text.at) out.push(...src.subarray(text.at, text.end));
+  else out.push(...encoder.encode(song.name || 'DEViLBOX Export'), 0x00);
 
-  // Instruments: number + 11 bytes (internal order ends C0 last; file order has C0 before the two waveforms), 0 ends
+  // Instruments: number + 11 bytes in the file's order, 0 ends
   for (const { radIndex: idx, bytes: b } of oplInstrumentBytes) {
-    out.push(idx, ...b.subarray(0, 8), b[10], b[8], b[9]);
+    out.push(idx, ...radV1InstrumentSwap(b));
   }
   out.push(0x00);
 
   // Order list (patterns 0-31)
-  const jumps = song.radOrderJumps ?? [];
-  const order: number[] = [];
-  for (let i = 0; i <= song.songPositions.length; i++) {
-    for (const j of jumps) if (j.pos === i) order.push(0x80 | (j.target & 0x7F));
-    if (i < song.songPositions.length) order.push(song.songPositions[i] & 0x1F);
-  }
+  const order = radOrderBytes({ positions: song.songPositions, jumps: song.radOrderJumps ?? [] });
   const orderLen = Math.min(128, order.length);
   out.push(orderLen, ...order.slice(0, orderLen));
 
@@ -567,6 +677,11 @@ export function exportAdPlug(
     case 'rad':
     default:
       buf = exportToRAD(song);
+      {
+        const lost = new Uint8Array(buf)[16] === RAD_VERSION && !song.radFileData
+          ? song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).filter((c) => c.effTyp && !RAD_V1_EFFECTS.has(c.effTyp)).length : 0;
+        if (lost) warnings.push(`${lost} effects are not in the file: Reality AdLib Tracker does not have them`);
+      }
       break;
   }
 

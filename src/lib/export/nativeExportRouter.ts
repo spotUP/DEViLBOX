@@ -735,10 +735,11 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   { id: 'a2m', matches: (s) => songIds(s).format === 'AdPlug' && writableA2mVersion(s.adplugFileData) > 0,
     run: async (s) => { const { exportA2m } = await import('./A2mExporter'); return exportA2m(s); } },
   // A Creative Music File, a LucasArts AdLib or an HSC-Tracker song is written back by its layout (CmfExporter), not converted to RAD.
-  { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug' && songIds(s).layoutFormatId !== 'creativeMusicFile' && songIds(s).layoutFormatId !== 'lucasArtsAdLib' && songIds(s).layoutFormatId !== 'hscTracker',
+  { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug' && songIds(s).layoutFormatId !== 'creativeMusicFile' && songIds(s).layoutFormatId !== 'lucasArtsAdLib' && songIds(s).layoutFormatId !== 'hscTracker' && songIds(s).layoutFormatId !== 'visualComposer',
     run: async (s) => {
       // Unedited, the loaded file is the song: .adl/.cff/... have no writer of their own, and their captured grids rarely fit RAD v1.
-      if (s.adplugFileData && !gridIsEdited(s.patterns)) return { data: new Uint8Array(s.adplugFileData.slice(0)), filename: s.adplugFileName ?? 'song.bin', warnings: [] };
+      // A .rad has its own writer, which also sees order, speed and instrument edits.
+      if (s.adplugFileData && !s.radFileData && !gridIsEdited(s.patterns)) return { data: new Uint8Array(s.adplugFileData.slice(0)), filename: s.adplugFileName ?? 'song.bin', warnings: [] };
       const { exportAdPlug } = await import('./AdPlugExporter'); return exportAdPlug(s, 'rad');
     } },
   // The module as loaded with the grid's edits patched in - the same bytes the TFMX decoder plays. Byte-exact where nothing was

@@ -9,6 +9,7 @@ import { cmfNotesNotPlayed } from '@/lib/import/formats/cmfGrid';
 import { lucasNotesNotPlayed } from '@/lib/import/formats/lucasGrid';
 import { HSC_FORMAT_ID, HSC_MAX_PATTERNS, HSC_MAX_POSITIONS, HSC_PATTERN_BYTES, HSC_PATTERNS_AT, HSC_ROWS, hscOrder, hscPatternCount, hscWriteOrder } from '@/lib/import/formats/hscGrid';
 import { editedCells, gridIsEdited } from '@/lib/song/gridBaseline';
+import { exportToRAD } from './AdPlugExporter';
 import { patchModuleByLayout } from './layoutPatch';
 
 export interface CmfExportResult {
@@ -18,7 +19,13 @@ export interface CmfExportResult {
 }
 
 /** The file AdPlug plays: as loaded, or with the grid's edits when the song has an exact grid of its own (Creative Music File, LucasArts AdLib, HSC-Tracker). */
-export function adplugModuleForPlay(song: Pick<TrackerSong, 'patterns' | 'uadePatternLayout' | 'songPositions'>, file: ArrayBuffer): ArrayBuffer {
+export function adplugModuleForPlay(song: TrackerSong, file: ArrayBuffer): ArrayBuffer {
+  if (song.radFileData) {
+    try { return exportToRAD(song); } catch (err) {
+      console.warn('[AdPlug] the edits do not fit the .rad file, playing it as loaded:', err);
+      return file;
+    }
+  }
   if (song.uadePatternLayout?.formatId === HSC_FORMAT_ID) return hscModule(song, file).bytes.slice().buffer as ArrayBuffer;
   if (!song.uadePatternLayout || !gridIsEdited(song.patterns)) return file;
   return patchModuleByLayout(file, song.uadePatternLayout, song.patterns).bytes.slice().buffer as ArrayBuffer;
@@ -26,6 +33,8 @@ export function adplugModuleForPlay(song: Pick<TrackerSong, 'patterns' | 'uadePa
 
 export const exportCmf = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'Creative Music File', 'song.cmf', cmfNotesNotPlayed);
 export const exportLucasArts = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'LucasArts AdLib', 'song.laa', lucasNotesNotPlayed);
+/** Every Visual Composer edit keeps the event times, so no other note can change. */
+export const exportRol = (song: TrackerSong): Promise<CmfExportResult> => exportStream(song, 'Visual Composer', 'song.rol', () => []);
 
 /** The edits of an HSC-Tracker song: its cells, its order list, and patterns added behind the stored ones. */
 function hscModule(song: Pick<TrackerSong, 'patterns' | 'uadePatternLayout' | 'songPositions'>, file: ArrayBuffer): { bytes: Uint8Array; warnings: string[] } {

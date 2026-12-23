@@ -3523,8 +3523,12 @@ export class TrackerReplayer {
         const adplugPlayer = getAdPlugPlayer();
         const { adplugModuleForPlay } = await import('@/lib/export/CmfExporter');
         if (gen !== this._playGeneration) return;
+        const { radPositionOf } = await import('@/lib/import/formats/radFormat');
+        if (gen !== this._playGeneration) return;
+        const adplugFile = adplugModuleForPlay(this.song, this.song.adplugFileData);
+        const positionOf = radPositionOf(new Uint8Array(adplugFile));
         const ok = await adplugPlayer.load(
-          adplugModuleForPlay(this.song, this.song.adplugFileData),
+          adplugFile,
           this.song.adplugFileName || 'song.d00',
           [...this.song.uadeCompanionFiles ?? []].map(([name, data]) => ({ name, data: new Uint8Array(data) })),
           true,
@@ -3549,8 +3553,9 @@ export class TrackerReplayer {
           // Use dispatchEnginePosition() — same path as libopenmpt/Furnace —
           // which computes stable, theoretical row duration from BPM/speed
           // and handles latency compensation, hybrid notes, VU, automation.
-          adplugPlayer.onPosition = (order: number, row: number, audioTime?: number) => {
+          adplugPlayer.onPosition = (fileOrder: number, row: number, audioTime?: number) => {
             if (!this.playing || !this.song) return;
+            const order = positionOf(fileOrder);
             if (order >= 0 && order < (this.song.songPositions?.length ?? 0)) {
               this.coordinator.dispatchEnginePosition(row, order, audioTime, true);
             }
@@ -3566,7 +3571,7 @@ export class TrackerReplayer {
           // note/instrument/effect data from the player's internal state.
           adplugPlayer.onChannelNotes = (notes, order, row) => {
             // A grid read from the file itself is complete: an empty cell is empty.
-            if (!this.playing || !this.song || this.song.uadePatternLayout) return;
+            if (!this.playing || !this.song || this.song.uadePatternLayout || this.song.radFileData) return;
             const patIdx = this.song.songPositions?.[order];
             if (patIdx == null || patIdx < 0) return;
             const isEmpty = (c: { note: number; instrument: number } | undefined) => !c || (c.note === 0 && c.instrument === 0);
