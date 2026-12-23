@@ -64,13 +64,15 @@ async function analyse(...fileNames: string[]): Promise<PlaylistTrack[]> {
 }
 
 let onServer: ServerAnalysis | null = null;
+let requests: string[] = [];
 beforeEach(() => {
   const track = corpusTrack('tracker');
   holder.analysis = corpusPipelineAnalysis(track, { extended: computeExtendedAnalysis(track.pcm, track.sampleRate, { beats: track.beats }) });
   Object.assign(holder, { duration: SONG_SECONDS, renders: [], cachedSource: true, renderMs: 0, events: [] });
   onServer = null;
+  requests = [];
   for (const name of ['song.xm', 'modland:Protracker/x/song.mod', 'modland:Fasttracker 2/x/song.xm']) cacheSong(name, song);
-  vi.stubGlobal('fetch', async (url: string) => (String(url).includes('/analysis/lookup/')
+  vi.stubGlobal('fetch', async (url: string) => (requests.push(String(url)), String(url).includes('/analysis/lookup/')
     ? new Response(JSON.stringify(onServer ? { found: true, analysis: onServer } : { found: false }))
     : new Response(JSON.stringify({ bpm: 77, musicalKey: 'F#m', energy: 0.99, duration: SONG_SECONDS }))));
 });
@@ -99,6 +101,7 @@ describe('a song the server already analysed', () => {
     expect(holder.renders, 'rendered although the server had the analysis').toHaveLength(1);
     expect(served.djSummary).toBeDefined();
     for (const field of RESULTS) expect(served[field], field).toEqual(rendered[field]);
+    expect(requests.filter((url) => url.includes('/render/')), 'a second render, on the server').toEqual([]);
   }, 60_000);
 
   it('is rendered when the server analysis covers only part of the song', async () => {

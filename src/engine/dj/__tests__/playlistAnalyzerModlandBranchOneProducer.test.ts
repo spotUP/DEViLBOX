@@ -1,9 +1,8 @@
 /**
- * The Modland server branch of the playlist analyser (audit m4): the server answers with its own tempo,
- * key and energy, and the local piggyback render supplies the analysis. The playlist row takes tempo, key
- * and energy from that one analysis (the server's tempo is the fallback only), an unknown key writes no
- * key (never `musicalKey: undefined` over a stored one), and a failed piggyback keeps the server tempo
- * without inventing a key. Fake pipeline, audio cache and fetch.
+ * A Modland row of the playlist analyser: tempo, key and energy come from the one local analysis, an unknown
+ * key writes no key (never `musicalKey: undefined` over a stored one), and a failed render writes nothing but
+ * the skip mark. No server render: the stubbed fetch answers 77 BPM, which must never show. Fake pipeline,
+ * audio cache and fetch.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -62,10 +61,11 @@ describe('the Modland branch of the playlist analyser', () => {
     expect(t.musicalKey, 'musicalKey: undefined was written over the stored key').toBe('5A');
   }, 30_000);
 
-  it('a failed piggyback render keeps the server tempo and writes no key or summary', async () => {
+  it('a failed render writes no tempo, key or summary and marks the row skipped', async () => {
     holder.pipelineFails = true;
     const t = await analyseModland({});
-    expect(t.bpm).toBe(77);
+    expect(t.bpm).toBe(0);
+    expect(t.analysisSkipped).toBe(true);
     expect(t.musicalKey).toBeUndefined();
     expect(t.djSummary).toBeUndefined();
   }, 30_000);

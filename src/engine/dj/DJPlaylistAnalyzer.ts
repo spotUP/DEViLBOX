@@ -8,7 +8,6 @@
  * Used by Auto DJ to ensure smart sort has the metadata it needs.
  */
 
-import { API_URL } from '@lib/apiBase';
 import { useDJPlaylistStore, type PlaylistTrack, type DJPlaylist } from '@/stores/useDJPlaylistStore';
 import { lookupServerAnalysis } from '@/lib/analysisCache';
 import { notify } from '@/stores/useNotificationStore';
@@ -62,11 +61,6 @@ async function politePause(site: keyof typeof DOWNLOAD_PAUSE_MS, signal?: AbortS
 export function isAnalysisInflight(playlistId: string): boolean {
   return inflightAnalyses.has(playlistId);
 }
-
-// Per-track server render timeout (ms). The /render/analyze endpoint can hang
-// indefinitely on a malformed file or stuck emulator — without this, one sick
-// track stalls the whole run. 60 s is generous: most tracks render in <5 s.
-const SERVER_RENDER_TIMEOUT_MS = 60_000;
 
 /**
  * Sleep that rejects immediately on AbortSignal instead of waiting out the
@@ -449,15 +443,6 @@ export async function analyzePlaylist(
           : track.fileName.slice('modland:'.length);
         let filename = remotePath.split('/').pop() || 'download.mod';
 
-        // Extensions the server's UADE renderer cannot handle — these must go
-        // through the local DJ pipeline (libopenmpt et al.) instead.
-        const ext = filename.toLowerCase().split('.').pop() || '';
-        const lcFilename = filename.toLowerCase();
-        const needsLocalPipeline = isHVSC || [
-          'xm', 'it', 's3m', 'mptm', 'umx', 'dbm', 'mo3',
-          'fred',   // server UADE returns 422 for Fred Editor
-        ].includes(ext) || lcFilename.startsWith('mdat.');  // TFMX needs companion (smpl.*) — local pipeline handles it
-
         // Cache check before throttling — skip the 4s delay if bytes are local.
         const cached = await getCachedAudioByFilename(filename, { allowPreview: true }).catch(() => null);
         const cachedBuffer = cached?.sourceData && cached.sourceData.byteLength > 0
@@ -543,7 +528,7 @@ export async function analyzePlaylist(
                         queueMetaUpdate(curr.index, { fileName: newFileName });
                       }
                       // Update the outer-scope remotePath + filename so
-                      // downstream code (server /render/analyze query,
+                      // downstream code (render file name,
                       // TFMX smpl dirPath, UADE companion probes) uses the
                       // NEW path. Without this, a 404 auto-fix redirect
                       // succeeded at download but poisoned every subsequent
@@ -562,12 +547,6 @@ export async function analyzePlaylist(
           }
         }
 
-        // Route SIDs through the local pipeline — the server's /render/analyze
-        // only has UADE, which can't handle SIDs (every HVSC track was failing
-        // with 422). The client-side pipeline has WebSID rendering + Essentia
-        // analysis baked in and already returns bpm/musicalKey/energy/duration.
-        let result: { bpm: number; musicalKey: string; energy: number | null; duration: number; rmsDb?: number; peakDb?: number; djSummary?: DJTrackSummary | null };
-
         // Pre-fetch companion files (TFMX smpl, Startrekker .nt, etc.) BEFORE
         // any render call — the render worker needs them in virtual FS.
         let companions: Array<{ filename: string; buffer: ArrayBuffer }> | undefined;
@@ -584,83 +563,25 @@ export async function analyzePlaylist(
           } catch { /* non-fatal */ }
         }
 
-        let rendered = true;
-        if (needsLocalPipeline) {
-          const served = await servedAnalysis();
-          rendered = !served;
-          const pipelineResult = served ?? await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
-          if (!pipelineResult.analysis) {
-            throw new Error(pipelineResult.analysisError ?? 'Local pipeline returned no analysis');
-          }
-          const song = await songForAnalysis(track, buffer, filename);
-          const summary = summaryFromPipeline(pipelineResult, track.id, song);
-          const meta: { bpm: number; musicalKey?: string; energy?: number; duration?: number } = summary ? playlistMetaFromSummary(summary) : { bpm: pipelineResult.analysis.bpm };
-          result = {
-            bpm: meta.bpm,
-            musicalKey: meta.musicalKey ?? '',
-            energy: meta.energy ?? null,
-            duration: meta.duration ?? pipelineResult.duration,
-            rmsDb: pipelineResult.analysis.rmsDb,
-            peakDb: pipelineResult.analysis.peakDb,
-            djSummary: summary,
-          };
-        } else {
-          // Modland tracker formats → server-side UADE (fast, uses server cache).
-          // Guarded with AbortController + hard timeout so one sick track
-          // can't stall the whole run. Caller signal is forwarded too, so
-          // closing the modal cancels in-flight work.
-
-          // Detect TFMX companion file: mdat.* needs smpl.* from same directory
-          let companionParam = '';
-          const baseName = filename.toLowerCase();
-          if (baseName.startsWith('mdat.')) {
-            const smplName = 'smpl.' + filename.slice(5);
-            const dirPath = remotePath.split('/').slice(0, -1).join('/');
-            companionParam = `&companion=${encodeURIComponent(dirPath + '/' + smplName)}`;
-          }
-
-          const fetchAbort = new AbortController();
-          const timeoutId = setTimeout(
-            () => fetchAbort.abort(new Error('Server render timeout')),
-            SERVER_RENDER_TIMEOUT_MS,
-          );
-          const onCallerAbort = () => fetchAbort.abort(new Error('Aborted'));
-          opts?.signal?.addEventListener('abort', onCallerAbort);
-
-          let response: Response;
-          try {
-            response = await fetch(
-              `${API_URL}/render/analyze?filename=${encodeURIComponent(filename)}${companionParam}`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/octet-stream' },
-                body: buffer,
-                signal: fetchAbort.signal,
-              },
-            );
-          } finally {
-            clearTimeout(timeoutId);
-            opts?.signal?.removeEventListener('abort', onCallerAbort);
-          }
-
-          if (!response.ok) {
-            const errText = await response.text().catch(() => 'unknown');
-            throw new Error(`Server render failed (${response.status}): ${errText}`);
-          }
-
-          const served = await response.json() as {
-            bpm: number;
-            musicalKey: string;
-            energy: number;
-            duration: number;
-          };
-          // The server's own key and energy are another producer's numbers (an unscaled key fit, RMS energy):
-          // only its tempo and length are used; key and energy come from the analysis below (piggyback render).
-          result = { bpm: served.bpm, musicalKey: '', energy: null, duration: served.duration };
-          // One tempo per track: the module's own timing over the server's full render, as on the deck.
-          const mg = moduleTempo(await songForAnalysis(track, buffer, filename), result.duration);
-          if (mg) result.bpm = mg.bpm;
+        // The shared store is asked by file hash; a song it does not have is rendered once, here, and
+        // DJPipeline stores that analysis for everybody.
+        const served = await servedAnalysis();
+        const pipelineResult = served ?? await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
+        if (!pipelineResult.analysis) {
+          throw new Error(pipelineResult.analysisError ?? 'Local pipeline returned no analysis');
         }
+        const song = await songForAnalysis(track, buffer, filename);
+        const summary = summaryFromPipeline(pipelineResult, track.id, song);
+        const summaryMeta: { bpm: number; musicalKey?: string; energy?: number; duration?: number } = summary ? playlistMetaFromSummary(summary) : { bpm: pipelineResult.analysis.bpm };
+        const result: { bpm: number; musicalKey: string; energy: number | null; duration: number; rmsDb?: number; peakDb?: number; djSummary?: DJTrackSummary | null } = {
+          bpm: summaryMeta.bpm,
+          musicalKey: summaryMeta.musicalKey ?? '',
+          energy: summaryMeta.energy ?? null,
+          duration: summaryMeta.duration ?? pipelineResult.duration,
+          rmsDb: pipelineResult.analysis.rmsDb,
+          peakDb: pipelineResult.analysis.peakDb,
+          djSummary: summary,
+        };
 
         // Update the playlist track with analysis results — by id, so a
         // mid-run reorder doesn't land the write on the wrong row.
@@ -670,11 +591,8 @@ export async function analyzePlaylist(
         if (result.musicalKey) meta.musicalKey = result.musicalKey;
         if (result.energy != null) meta.energy = result.energy;
         if (result.duration > 0) meta.duration = result.duration;
-        // HVSC path: loudness comes from the same pipeline call. Modland gets
-        // these via the piggyback render further down (server doesn't return
-        // rmsDb). Either way, persisting to the track lets DJTrackLoader /
-        // DJPlaylistModal apply auto-gain even when the IndexedDB cache is
-        // cold (e.g. after a cache eviction or on a different device).
+        // Loudness on the track lets DJTrackLoader / DJPlaylistModal apply auto-gain even when the IndexedDB
+        // cache is cold (e.g. after a cache eviction or on a different device).
         if (result.rmsDb != null) meta.rmsDb = result.rmsDb;
         if (result.peakDb != null) meta.peakDb = result.peakDb;
 
@@ -683,41 +601,16 @@ export async function analyzePlaylist(
           if (curr) {
             queueMetaUpdate(curr.index, { ...meta, analysisSkipped: false });
             // The render that produced this analysis is a successful load.
-            if (rendered) useDJPlaylistStore.getState().recordTrackLoad(curr.track.fileName, { ok: true });
+            if (!served) useDJPlaylistStore.getState().recordTrackLoad(curr.track.fileName, { ok: true });
           }
         }
 
         // Cache the source bytes so first-play is instant.
-        // For needsLocalPipeline tracks, the loadOrEnqueue above already
-        // rendered + cached the audio — skip the piggyback re-render.
         try {
           await cacheSourceFile(buffer, filename);
-          if (!needsLocalPipeline && !isAudioFile(filename) && !isHVSC) {
-            const piggybackResult = await servedAnalysis() ?? await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
-            // Capture loudness from the local render for Modland tracks —
-            // the server's /render/analyze response only returns bpm / key /
-            // energy / duration, so without this the track has no rmsDb for
-            // auto-gain normalization. Save alongside the server metadata.
-            if (piggybackResult.analysis) {
-              // The same analysis as the deck's: key, energy (and the module tempo) from its summary - one producer.
-              const song = await songForAnalysis(track, buffer, filename);
-              const summary = summaryFromPipeline(piggybackResult, track.id, song);
-              const curr2 = resolveCurrent(trackId);
-              if (curr2) {
-                queueMetaUpdate(curr2.index, {
-                  rmsDb: piggybackResult.analysis.rmsDb,
-                  peakDb: piggybackResult.analysis.peakDb,
-                  // One producer: tempo, key and energy all from this summary; an unknown key writes none (never `musicalKey: undefined`).
-                  ...(summary ? { ...playlistMetaFromSummary(summary), djSummary: summary } : {}),
-                  // The server rendered the whole song: its length stands over the local render (UADE stops at the songdb length).
-                  ...(result.duration > 0 ? { duration: result.duration } : {}),
-                });
-              }
-            }
-          }
           // Companions already downloaded and cached before the render step above.
         } catch (cacheErr) {
-          console.warn(`[PlaylistAnalyzer] Cache+render failed for ${filename} (analysis metadata still saved):`, cacheErr);
+          console.warn(`[PlaylistAnalyzer] Caching the source failed for ${filename} (analysis metadata still saved):`, cacheErr);
         }
 
         consecutiveNetworkFailures = 0; // Reset on success
